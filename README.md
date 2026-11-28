@@ -34,6 +34,10 @@ on-screen tips gone). Older steps below may still use a long name for a setting:
 The rig computer itself runs Linux. [docs/linux-setup.md](docs/linux-setup.md) sets one up with a
 single script, including a free trial on the laptop from a USB stick.
 
+New to the rig, or building one of your own? [docs/starter-manual.md](docs/starter-manual.md) is the
+first draft of a set-up manual for someone who is not Tom. Chapter 1 (install, and tuning the audio
+for low delay with no glitches) is written; the other chapters are outlines.
+
 ## Getting the app (no tools needed)
 
 1. Open the [latest release](https://github.com/TomBoothMusic/gig-rig/releases/latest). If the repository is private at the time, you need to be signed in to GitHub first.

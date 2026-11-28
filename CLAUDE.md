@@ -75,6 +75,13 @@ Real audio and MIDI are proven only on Tom's hardware.
   options or restart the app while Tom might be playing. Ask first. Changes go
   through the scripts in `linux/` so they can be repeated on a fresh install.
 
+## The starter manual
+
+First draft 28 Nov 2026, for the blank-slate starter (someone who is not Tom). **`docs/starter-manual.md`
+is the guide. Keep it true:** chapter 1 (install, interface tuning, glitch and load checks) repeats
+facts from `docs/linux-setup.md` and the README's Stage 1, so change them together. Chapters 2 to 8
+are outlines. Its **Today** boxes list what the starter version still has to change.
+
 ## Songs and their sounds
 
 Built 25 Nov 2026 (the song-linking batch); **`docs/songs.md` is the guide. Keep it true.**
