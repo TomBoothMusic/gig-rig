@@ -5,6 +5,9 @@ namespace gigrig
 
 MainComponent::MainComponent()
 {
+    // The carry lock (docs/carry-lock.md): a rig that was locked when the app closed or crashed wakes up locked.
+    engine.rigLock().loadFrom (RigLock::stateFile());
+
     title.setText ("Gig Rig", juce::dontSendNotification);
     title.setFont (juce::Font (juce::FontOptions (24.0f, juce::Font::bold)));
     title.setColour (juce::Label::textColourId, style::textMain);
@@ -39,6 +42,13 @@ MainComponent::MainComponent()
     // A switch the Effects tab has taken goes to the effects instead.
     pedal.onEvent = [this] (const PedalEvent& event)
     {
+        // The carry lock: a foot on a switch while the two encoders are held spoils that count, and a locked rig turns the press away.
+        if (event.kind == PedalEvent::Kind::down)
+            engine.rigLock().otherControl (juce::Time::getMillisecondCounterHiRes());
+
+        if (! engine.rigLock().admitSwitch (event.sw, event.kind == PedalEvent::Kind::down, event.kind == PedalEvent::Kind::hold))
+            return;
+
         // A foot on any switch is Tom starting to play: the break music fades down (if that is ticked on its tab).
         if (event.kind == PedalEvent::Kind::down)
             engine.breakMusic().startedPlaying (BreakMusic::Started::footswitch);
@@ -58,13 +68,13 @@ MainComponent::MainComponent()
         pedal.handleMidi (deviceName, message);
         // A real expression pedal, once one has been learned on the Pedal tab. What the board's
         // controller says about its kick pad is never a pedal, so a Learn cannot pick it up.
-        if (! isBoardPadMessage (deviceName, message))
+        if (! isBoardPadMessage (deviceName, message) && ! engine.rigLock().isLocked())     // locked: a pedal being knocked changes nothing
             expression.handleMidi (deviceName, message);
 
         engine.kick().handleMidi (deviceName, message);     // the kick pad test: a note from the SPD::ONE plays the kick
         switchScreens.handleMidi (deviceName, message);     // the footswitch screens: the board's controller answering
 
-        if (message.isProgramChange())
+        if (message.isProgramChange() && engine.rigLock().admit())
             juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this), deviceName, program = message.getProgramChangeNumber() + 1]
             {
                 if (safe != nullptr)
@@ -205,6 +215,18 @@ MainComponent::MainComponent()
     tabs.addTab ("Switch screens", style::background, &switchScreensPanel, false);
     engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + switchScreens.reportText(); };
 
+    // The carry lock's screen, over everything (so it is added after the strobe tuner and every tab). The Songs window, if lifted out, is switched off while it shows.
+    addChildComponent (lockOverlay);
+    lockOverlay.onChanged = [this] (bool locked)
+    {
+        if (songsWindow != nullptr)
+            songsWindow->setEnabled (! locked);
+
+        if (locked)
+            lockOverlay.setBounds (getLocalBounds());
+    };
+    engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + engine.rigLock().reportText(); };
+
     songsPanel.onWindowButton = [this] { moveSongsPanel (songsWindow == nullptr); };
     songsPanel.refresh();       // the effects panel has read the rack's memory by now
     if (juce::SystemStats::getEnvironmentVariable ("GIGRIG_SONGS_WINDOW", {}).isNotEmpty())
@@ -304,6 +326,7 @@ void MainComponent::resized()
     area.removeFromTop (6);
     tabs.setBounds (area);
     strobeTuner.setBounds (getLocalBounds());
+    lockOverlay.setBounds (getLocalBounds());
 }
 
 void MainComponent::timerCallback()

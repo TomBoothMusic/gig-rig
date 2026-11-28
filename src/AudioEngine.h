@@ -238,6 +238,9 @@ public:
     /** The kick pad test (docs/kick-pad.md): a pad's hits play a kick made in here, straight onto a pair of returns. */
     KickPad& kick() noexcept                        { return kickCore; }
 
+    /** The carry lock (docs/carry-lock.md): every control locked while the sound carries on. */
+    RigLock& rigLock() noexcept                     { return lockCore; }
+
     /** The break music between sets (docs/break-music.md), and the knob that works it and the venue presets (ENC 5). */
     BreakMusic& breakMusic() noexcept               { return breakCore; }
     Tuner& tuner() noexcept                         { return tunerCore; }
@@ -334,6 +337,7 @@ private:
     std::vector<LatencyRow> rows;
     Looper loopCore;
     double loopTrimMs = 0.0;
+    RigLock lockCore;       // before the kick pad, which keeps a pointer to it
     KickPad kickCore;
     BreakMusic breakCore;
     Tuner tunerCore;

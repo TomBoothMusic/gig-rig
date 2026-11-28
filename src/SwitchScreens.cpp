@@ -161,6 +161,7 @@ juce::Image SwitchScreens::picture (const Tile& t, bool flashOn)
 SwitchScreens::Inputs SwitchScreens::readRig (AudioEngine& engine, PedalInput& pedal)
 {
     Inputs in;
+    in.locked = engine.rigLock().isLocked();
     const auto snap = engine.looper().snapshot();
     const auto song = engine.looper().song();
     in.bank = juce::jlimit (0, numLoopBanks - 1, snap.bank);
@@ -292,6 +293,15 @@ SwitchScreens::Face SwitchScreens::effectFace (int sw, const Inputs& in) const
 
 SwitchScreens::Face SwitchScreens::faceFor (int sw, const Inputs& in) const
 {
+    if (in.locked)
+    {
+        // The carry lock: every screen dim grey, and one says why. Words only, so no new controller program is needed.
+        Face f;
+        f.tile = dimTile (sw == 0 ? "LOCKED" : " ");
+        f.words = sw == 0 ? "\"LOCKED\", the controls are locked" : "dim, the controls are locked";
+        return f;
+    }
+
     if (in.effect[(size_t) sw].used)
         return effectFace (sw, in);
 

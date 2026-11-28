@@ -97,7 +97,7 @@ MixerPanel::MixerPanel (AudioEngine& e) : engine (e), mixer (e.mixer())
     };
     addAndMakeVisible (onButton);
 
-    for (auto* b : { &recordButton, &recordFolderButton, &resetButton, &copyButton, &folderButton, &turnLeft, &turnRight, &push, &hold })
+    for (auto* b : { &recordButton, &recordFolderButton, &resetButton, &copyButton, &folderButton, &turnLeft, &turnRight, &push, &hold, &lockButton })
     {
         styleButton (*b);
         addAndMakeVisible (b);
@@ -212,6 +212,8 @@ MixerPanel::MixerPanel (AudioEngine& e) : engine (e), mixer (e.mixer())
     turnRight.onClick = [this, knob]  { knob (engine.venueKnob().turn (1, juce::Time::getMillisecondCounterHiRes())); };
     push.onClick = [this, knob]       { knob (engine.venueKnob().push (juce::Time::getMillisecondCounterHiRes())); };
     hold.onClick = [this, knob]       { knob (engine.venueKnob().hold (juce::Time::getMillisecondCounterHiRes())); };
+    // Stands in for pushing ENC 1 and the Adjust encoder together (the carry lock). The screen that follows says how to unlock.
+    lockButton.onClick = [this, knob] { if (const auto why = engine.rigLock().lock ("the Lock button"); why.isNotEmpty()) knob (why); };
 
     // ---- the strips ----
     for (int i = 0; i < numStrips; ++i)
@@ -1322,6 +1324,8 @@ void MixerPanel::resized()
     push.setBounds (row.removeFromLeft (56));
     row.removeFromLeft (4);
     hold.setBounds (row.removeFromLeft (56));
+    row.removeFromLeft (8);
+    lockButton.setBounds (row.removeFromLeft (56));
     row.removeFromLeft (8);
     venueScreen.setBounds (row);
 

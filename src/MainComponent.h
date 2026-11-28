@@ -9,6 +9,7 @@
 #include "EffectsPanel.h"
 #include "ExpressionPedal.h"
 #include "KickPadPanel.h"
+#include "LockOverlay.h"
 #include "LooperPanel.h"
 #include "MixerPanel.h"
 #include "PedalPanel.h"
@@ -67,6 +68,7 @@ private:
     StrobeTuner strobeTuner { engine };                     // the tuner filling the whole window while it is on
     SwitchScreens switchScreens;                            // the footswitch screens: a tile per switch, sent to the board's controller when switched on
     SwitchScreensPanel switchScreensPanel { switchScreens };
+    LockOverlay lockOverlay { engine.rigLock() };          // the carry lock's screen and clock; the last child, so it covers everything
     juce::TooltipWindow tooltips { this };
     std::unique_ptr<juce::DocumentWindow> songsWindow;      // the Songs tab while it is lifted out; declared after the panel so it goes first
 

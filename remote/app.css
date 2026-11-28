@@ -460,3 +460,14 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
 .eq-band { display: flex; flex-direction: column; gap: 10px; }
 .eq-rta { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
 @media (orientation: landscape) and (max-height: 520px) { .eq-box { height: clamp(190px, 62vh, 300px); } }
+
+/* The carry lock: one dim amber screen over everything (docs/carry-lock.md). */
+.lockscreen { position: fixed; inset: 0; z-index: 90; background: #1f1500; color: #e0a020; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; touch-action: none; user-select: none; }
+.lockscreen h1 { margin: 0; font-size: clamp(28px, 9vw, 72px); line-height: 1.05; }
+.lockscreen p { margin: 0; max-width: 34em; font-size: clamp(14px, 3.4vw, 20px); opacity: .85; }
+.lock-pad { position: relative; width: 84px; height: 96px; }
+.lock-arch { position: absolute; left: 22px; top: 0; width: 40px; height: 44px; border: 8px solid #e0a020; border-bottom: 0; border-radius: 24px 24px 0 0; box-sizing: border-box; }
+.lock-body { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; background: #e0a020; border-radius: 8px; }
+.lock-hold { position: relative; overflow: hidden; min-width: 240px; min-height: 64px; margin-top: 8px; border: 2px solid #7a5810; border-radius: 12px; background: transparent; color: #e0a020; font: 700 22px system-ui, sans-serif; touch-action: none; }
+.lock-hold > span { position: relative; }
+.lock-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #e0a02073; }

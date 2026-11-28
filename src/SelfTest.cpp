@@ -18,6 +18,7 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
 void runBreakMusicSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runExpressionSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runSwitchScreensSelfTest (const std::function<void (bool, const juce::String&)>& check);
+void runRigLockSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runTunerSelfTest (const std::function<void (bool, const juce::String&)>& check);
 
 namespace
@@ -69,7 +70,7 @@ juce::String runSelfTest (bool& passed)
     };
 
     // For working on one part without waiting for the rest (never used by the automatic builds):
-    // GIGRIG_SELFTEST_ONLY=break runs only that part's checks. Parts: break, pedal, tuner, remote, mixer, recordings, songs, screens, kick.
+    // GIGRIG_SELFTEST_ONLY=break runs only that part's checks. Parts: break, pedal, tuner, remote, mixer, recordings, songs, screens, kick, lock.
     if (const auto only = juce::SystemStats::getEnvironmentVariable ("GIGRIG_SELFTEST_ONLY", {}); only.isNotEmpty())
     {
         if (only == "break")        runBreakMusicSelfTest (check);
@@ -81,6 +82,7 @@ juce::String runSelfTest (bool& passed)
         else if (only == "songs")   runSongSelfTest (check);
         else if (only == "screens") runSwitchScreensSelfTest (check);
         else if (only == "kick")    runKickPadSelfTest (check);
+        else if (only == "lock")    runRigLockSelfTest (check);
 
         passed = failures == 0;
         log.add ({});
@@ -573,6 +575,7 @@ juce::String runSelfTest (bool& passed)
     runExpressionSelfTest (check);
     runTunerSelfTest (check);
     runSwitchScreensSelfTest (check);
+    runRigLockSelfTest (check);
 
     passed = failures == 0;
     log.add ({});

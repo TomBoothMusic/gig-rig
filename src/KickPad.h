@@ -2,6 +2,8 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include "RigLock.h"
+
 #include <array>
 #include <atomic>
 #include <memory>
@@ -51,6 +53,11 @@ public:
     /** Starts any hits that arrived since the last block and adds the kick to left and right
         (either may be null). With quiet true the hits are dropped: a measurement is running. */
     void process (float* left, float* right, int numSamples, bool quiet) noexcept;
+
+    /** The carry lock (docs/carry-lock.md): while it is locked every hit, from the SPD::ONE, the board's
+        pad, a bare piezo or a soundcheck, is turned away at the moment it would start a kick. A kick already
+        sounding rings on. Set once, before the audio starts. */
+    void setLock (RigLock* l) noexcept          { lockCore = l; }
 
     /** The piezo pad test: looks at one block of the piezo's socket for knocks, and starts a kick
         for each. Call it before process, every block; input may be null (nothing plugged in or
@@ -242,6 +249,7 @@ private:
     };
 
     // ---- settings, read by the audio thread ----
+    RigLock* lockCore = nullptr;        // the carry lock; never owned here
     std::atomic<bool> on { true }, learning { false };
     // Where a fresh install starts: the settings Tom settled on with the SPD::ONE on his studio
     // monitors (27 Nov 2026, build 103, "we'll lock that sound in"). A big PA may move them.

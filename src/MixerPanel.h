@@ -104,7 +104,7 @@ private:
     std::array<PresetRow, 3> presets;
 
     juce::Label venueKnobLabel, venueScreen;
-    juce::TextButton turnLeft { "Turn left" }, turnRight { "Turn right" }, push { "Push" }, hold { "Hold" };
+    juce::TextButton turnLeft { "Turn left" }, turnRight { "Turn right" }, push { "Push" }, hold { "Hold" }, lockButton { "Lock" };
     juce::String lastKnobLine;
     double lastKnobMs = -1.0e12;
 
