@@ -302,6 +302,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | --- | --- |
 | `pedal` | `sw` (0 to 8 = switches 1 to 9, 9 = CTL3, 10 = CTL4), `down` |
 | `looper.clearAll`, `report` | |
+| `lock.set` | `on` (true locks, false unlocks): the carry lock (`docs/carry-lock.md`). While the rig is locked every other order except `report` is refused with an error; the page shows the amber locked screen (`GR.drawLock`) and unlocks with a button held for 2 seconds. The state's `rig.locked` says which. A lock is refused while a loop is being recorded. |
 | `song.load` | `index` |
 | `song.program` | `program` |
 | `song.keep`, `song.again` | |

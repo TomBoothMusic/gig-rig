@@ -302,3 +302,13 @@ pictures and pedal kinds are shared by two programs updated separately, and the 
 `switch-screens.txt` are on Tom's disk: never renumber or rename, only add. The app still knows
 the RC-600's 11 switches, not the board's 17; the switch assignment screen comes with the enclosure.
 `firmware/shared/` is also used by the kick pad's messages: keep the two apart.
+
+## The carry lock
+
+Planned 28 Nov 2026 and decided 29 Nov 2026 (Tom's idea, from the Behringer Wing); **`docs/carry-lock.md` is the guide. Keep it true.**
+One combination (ENC 1 and the Adjust encoder pushed together for 2 seconds; a Lock button on the Mixer tab stands in until the
+controller reads encoders) locks every footswitch, encoder, the kick pad, the expression pedal, Songbook Pro's program changes, the
+screen and the phone while **the sound carries on untouched** (a check: a kick sounding at lock rings out to the last sample).
+Logic in `src/RigLock.*` (no screen, checked by `src/RigLockSelfTest.cpp`), screen and clock in `src/LockOverlay.*`. Tom's rule: it must be
+blatantly obvious (dim amber, ALL CONTROLS LOCKED). **Any new way to control the rig must ask `RigLock` too.** The state is kept in
+`lock.txt` (saved on Tom's disk: never rename), so a restart after a crash stays locked. No battery inside the enclosure (Tom, 29 Nov 2026): he carries his own USB-C bank.

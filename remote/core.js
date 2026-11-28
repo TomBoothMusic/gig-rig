@@ -537,7 +537,50 @@ GR.render = (force) =>
     liveHead.song.textContent = (s.songs[s.current] || { name: 'No song' }).name;
 
     GR.renderSheets();
+    GR.drawLock();
     if (GR.live) liveTick();
+};
+
+// The carry lock (docs/carry-lock.md): while the rig is locked, one dim amber screen covers the page, says so in huge letters,
+// and is the only thing that answers: a button held for two seconds unlocks. Words match the rig's own locked screen (src/RigLock.h).
+GR.drawLock = () =>
+{
+    const locked = !! (GR.state && GR.state.rig && GR.state.rig.locked);
+    let el = document.getElementById ('lockscreen');
+
+    if (! locked) { if (el) el.remove(); return; }
+    if (el) return;     // leave it alone, so a hold in progress is not interrupted
+
+    const bar = h ('i', { class: 'lock-fill' });
+    let timer = 0, started = 0;
+    const label = h ('span', {}, 'Hold to unlock');
+    const stop = () => { clearInterval (timer); timer = 0; bar.style.width = '0%'; label.textContent = 'Hold to unlock'; };
+    const button = h ('button', { class: 'lock-hold', oncontextmenu: (ev) => ev.preventDefault(),
+        onpointerdown: (ev) =>
+        {
+            ev.preventDefault();
+            if (timer) return;
+            started = performance.now();
+            label.textContent = 'Keep holding...';
+            timer = setInterval (() =>
+            {
+                const f = Math.min (1, (performance.now() - started) / 2000);
+                bar.style.width = (f * 100) + '%';
+
+                if (f >= 1)
+                {
+                    stop();
+                    GR.send ({ op: 'lock.set', on: false }, true).then (() => { if (GR.demo) GR.render(); });
+                }
+            }, 30);
+        },
+        onpointerup: stop, onpointerleave: stop, onpointercancel: stop }, bar, label);
+    el = h ('div', { id: 'lockscreen', class: 'lockscreen', role: 'alert' },
+        h ('div', { class: 'lock-pad' }, h ('i', { class: 'lock-arch' }), h ('i', { class: 'lock-body' })),
+        h ('h1', {}, 'ALL CONTROLS LOCKED'),
+        h ('p', {}, 'Push ENC 1 and the Adjust encoder together and hold for 2 seconds. Or hold the button below.'),
+        button);
+    document.body.append (el);
 };
 
 document.addEventListener ('focusout', () => { setTimeout (() => { if (renderOwed) GR.render(); }, 50); });

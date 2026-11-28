@@ -375,9 +375,14 @@ void KickPad::process (float* left, float* right, int numSamples, bool quiet) no
 
     startedCount = 0;
 
+    // The carry lock turns hits away (a kick already sounding rings on, so nothing clicks).
+    const bool turnedAway = lockCore != nullptr && lockCore->isLocked();
+
     // A soundcheck's hits, made again.
     for (int i = 0; i < numNow; ++i)
-        if (! quiet && on.load (std::memory_order_relaxed))
+        if (turnedAway && ! quiet && on.load (std::memory_order_relaxed))
+            lockCore->noteTurnedAway();
+        else if (! quiet && on.load (std::memory_order_relaxed))
         {
             startVoice (hitsNow[(size_t) i]);
 
@@ -400,6 +405,12 @@ void KickPad::process (float* left, float* right, int numSamples, bool quiet) no
 
             if (quiet || ! on.load (std::memory_order_relaxed))
                 continue;
+
+            if (turnedAway)
+            {
+                lockCore->noteTurnedAway();
+                continue;
+            }
 
             if (q.ticks > 0)
             {

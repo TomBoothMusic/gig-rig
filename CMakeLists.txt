@@ -153,6 +153,9 @@ target_sources(GigRig PRIVATE
     src/SongSelfTest.cpp
     src/SwitchScreens.cpp
     src/SwitchScreensPanel.cpp
+    src/RigLock.cpp
+    src/RigLockSelfTest.cpp
+    src/LockOverlay.cpp
     src/SwitchScreensSelfTest.cpp
     firmware/shared/SwitchTile.cpp
     src/Style.cpp

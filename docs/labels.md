@@ -34,6 +34,7 @@ user (the blank-slate starter) can be built from this page.
 | **Point** | On the Mixer tab's EQ curve: which of the eight points the Freq, Gain and Q sliders beside the graph belong to. |
 | **HP**, **LP**, **L**, **H**, **1** to **4** | The marks on the EQ curve's points: HPF, LPF, low shelf, high shelf and bands B1 to B4. |
 | **Flat** | Puts the whole EQ back to no boost or cut. On the Mixer tab it acts on the second press. |
+| **Lock** | On the Mixer tab: locks every control while the sound carries on (stands in for pushing ENC 1 and the Adjust encoder together for 2 seconds). The locked screen's **Hold to unlock** is a button held for 2 seconds. |
 | **FX** | Effects. On the mixer: its four reverbs and delays. |
 | **Mon** | A monitor output. |
 | **PC** | The program change number Songbook Pro sends to load a song. 0 means none. |

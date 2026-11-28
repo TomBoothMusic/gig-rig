@@ -26,7 +26,7 @@ GR.makeDemoRig = (data) =>
         rig.state = copy (data.state);
         rig.state.demo = true;
         rig.state.build = 'the demo (a copy of ' + data.state.build + ')';
-        rig.state.rig = { open: true, device: 'Pretend audio (the demo)', rate: 96000, buffer: 64, pedal: false, warnings: [] };
+        rig.state.rig = { open: true, device: 'Pretend audio (the demo)', rate: 96000, buffer: 64, pedal: false, locked: false, warnings: [] };
         perSong = copy (data.songs);
         lo = freshLooper();
         // The demo has no files, so it pretends three mixes are in the break music folder.
@@ -482,6 +482,10 @@ GR.makeDemoRig = (data) =>
         const num = (v, lo2, hi) => Math.min (hi, Math.max (lo2, Number (v) || 0));
         const level = (v) => num (v, m.offDb, 10);
 
+        // The carry lock: locked, the demo (like the rig) turns everything away except unlocking.
+        if (op === 'lock.set')          { if (c.on && lo.tracks.some ((t) => t.s === 1 || t.s === 2 || t.s === 3 || t.s === 5)) return { ok: false, error: 'A loop is being recorded. Finish it first, then lock: nothing could end it while the controls are locked.' };
+                                          s.rig.locked = !! c.on; touch(); return ok(); }
+        if (s.rig.locked && op !== 'report') return { ok: false, error: 'The rig is locked. Hold Unlock to carry on.' };
         if (op === 'pedal')             { pedal (c.sw, !! c.down); return ok(); }
 
         commands++;

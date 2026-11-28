@@ -157,6 +157,17 @@ LatencyRow summarisePings (const std::vector<std::vector<PingHit>>& pings, int n
 //==============================================================================
 AudioEngine::AudioEngine()
 {
+    kickCore.setLock (&lockCore);
+    // Nothing can end a loop that is being recorded once the controls are locked, so locking waits.
+    lockCore.whyNotNow = [this]() -> juce::String
+    {
+        for (const auto& t : loopCore.snapshot().track)
+            if (t.state == TrackState::armed || t.state == TrackState::recording || t.state == TrackState::closing || t.state == TrackState::overdubbing)
+                return "A loop is being recorded. Finish it first, then lock: nothing could end it while the controls are locked.";
+
+        return {};
+    };
+
     tunerCore.beforeTick = [this] { tellTunerTheGuitars(); };
 
     replay.recordingFolder = [this] { return mixCore.recorder().folder(); };

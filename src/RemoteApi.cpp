@@ -396,6 +396,7 @@ juce::var RemoteApi::state()
         r->setProperty ("rate", engine.sampleRate());
         r->setProperty ("buffer", engine.bufferSize());
         r->setProperty ("pedal", pedalInput.rc600Connected());
+        r->setProperty ("locked", engine.rigLock().isLocked());     // the carry lock (docs/carry-lock.md)
         juce::StringArray warnings;
         if (const auto slow = engine.slowBufferWarning(); slow.isNotEmpty())
             warnings.add (slow);
@@ -1384,6 +1385,34 @@ juce::var RemoteApi::command (const juce::var& c)
     const auto op = c.getProperty ("op", {}).toString();
     juce::var answer;
     juce::String error = "unknown";
+
+    // The carry lock: locked, the phone can read the rig and ask to unlock, and does nothing else.
+    if (op == "lock.set")
+    {
+        auto& lock = engine.rigLock();
+        const bool wantLocked = (bool) c.getProperty ("on", false);
+        const auto why = wantLocked ? lock.lock ("the phone") : juce::String();
+
+        if (! wantLocked)
+            lock.unlock ("the phone");
+
+        if (why.isNotEmpty())
+            return failed (why);
+
+        ++done;
+        listsRead = false;
+
+        if (onRigChanged != nullptr)
+            onRigChanged();
+
+        return ok();
+    }
+
+    if (engine.rigLock().isLocked() && op != "report")
+    {
+        engine.rigLock().noteTurnedAway();
+        return failed ("The rig is locked. Hold Unlock to carry on.");
+    }
 
     if (op == "pedal")
     {

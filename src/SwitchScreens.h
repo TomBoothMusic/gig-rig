@@ -53,6 +53,7 @@ public:
             int toggle = -1;                // 1 on, 0 off, -1 not an on/off action
         };
 
+        bool locked = false;                // the carry lock: every screen goes dim, one says LOCKED
         std::array<Track, numLoopTracks> track {};
         int bank = 0, currentTrack = 0;
         std::array<SwitchFunction, numPedalSwitches> looperJob {};      // what the looper does with each switch in this bank
