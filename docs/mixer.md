@@ -279,6 +279,33 @@ you raise a send.
 Outputs on the CQ12T: **Main** on returns 5 and 6 (the USB stereo channel), **Monitor 1**
 on return 3 and **Monitor 2** on return 4 (ST1 left and right). All mono to start with.
 
+### Getting the monitors out of the CQ12T (29 Nov 2026)
+
+The CQ12T cannot send a sound from the computer straight to one of its output sockets. Every
+return arrives on one of the CQ's **input channels** (channels 9 and 10, ST1, or the USB
+stereo channel), and from there the CQ's own faders and sends decide where it goes. So when
+the app's meters move and the CQ's output meters do not, nothing is wrong in the app: the CQ
+has not been told to send ST1 to its outputs yet. The return meters that light up on the
+app's audio test are the CQ's own copies sent back over USB (its USB pairs 11/12 = ST IN and
+15/16 = Main LR, the CQ12T's defaults), which proves the sound reached the CQ.
+
+Set up once on the CQ, then store it as a Scene:
+
+1. **CONFIG**, **INPUTS**, touch **ST IN**: set **Input Source** to **USB/SD**.
+2. **CONFIG**, **OUTPUTS**, touch **Out 1/2**: turn **Stereo Link** on, **Input Send Levels**
+   to **Pre Fader**, **Follow Main LR Pan** to **Off**. A linked pair takes ST1's left
+   (return 3, Monitor 1) to Out 1 and its right (return 4, Monitor 2) to Out 2, kept apart.
+3. Select the **ST IN** channel, open **SENDS**: send to **Out 1/2** at **0 dB**, **Pan** in
+   the middle; **Main LR** at **Off**, so the monitor mixes never reach the PA.
+4. Select the **USB** channel (the main mix): **Main LR** at **0 dB**, its send to Out 1/2 off.
+5. Bring the **Out 1/2** fader to **0 dB**. Tom's in-ears or wedge go in **Out 1**, the duo
+   partner's in **Out 2**.
+6. With the app's mixer on, pull the CQ's own input channels that the app now mixes (6 to 10)
+   down in Main LR and Out 1/2, or the PA and monitors get the dry sound as well.
+
+Stereo in-ears (the **Two in-ears (stereo)** monitor set-up, returns 1 to 4) also need
+channels 9 and 10 set to **USB/SD**, which takes the bass socket off channel 9.
+
 ## Presets
 
 Four kinds, loaded independently, as in the design. They are small text files in
