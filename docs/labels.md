@@ -37,6 +37,12 @@ user (the blank-slate starter) can be built from this page.
 | **Lock** | On the Mixer tab: locks every control while the sound carries on (stands in for pushing ENC 1 and the Adjust encoder together for 2 seconds). The locked screen's **Hold to unlock** is a button held for 2 seconds. |
 | **FX** | Effects. On the mixer: its four reverbs and delays. |
 | **Mon** | A monitor output. |
+| **IEM** | In-ear monitors. On a monitor's page, **Type: IEM** means that monitor is in-ears, not a wedge. On a channel, **IEM** says which singer's in-ears it is an in-ear channel for (Off = an ordinary channel). Over a fader, **IEM 1** or **IEM Tom** (teal) marks an in-ear channel: its fader is its send into that singer's in-ears, not a main fader. |
+| **IEM ch** | An in-ear channel. On a monitor's page, **IEM ch 8** switches that in-ear channel on or off (one that is off is not drawn on the faders). Beside an ordinary channel's monitor send it means the send is taken over by that channel. |
+| **Fill** | A fill speaker output (Fill 1, Fill 2): a delay speaker at the back, or an aux or sub send. |
+| **Feed** | Where a fill gets its sound: **Main mix** (the main as the PA gets it, delayed) or **Own sends** (each channel sends to it, an aux). |
+| **Dist** | A speaker delay set as a distance, in metres, from the main speakers. The **Delay** in ms beside it follows (about 2.9 ms a metre). |
+| **aux**, **fill** (under an output's fader on the phone) | That fill is on its own sends, or follows the main mix. |
 | **PC** | The program change number Songbook Pro sends to load a song. 0 means none. |
 | **DSP** | How much of its time the computer is using for the sound. |
 | **GR** | Gain reduction: how much the compressors are turning a channel down. |

@@ -267,6 +267,14 @@ juce::var RemoteApi::mixerJson()
         o->setProperty ("link", ch.link);
         o->setProperty ("linked", c > 0 && now.channel[(size_t) c - 1].link);      // the right side of the channel before it
         o->setProperty ("mon", floats (ch.monDb.data(), numMixMonitors));
+        o->setProperty ("fill", floats (ch.fillDb.data(), numMixFills));
+        // In-ear channels (29 Nov 2026): iem is the monitor it feeds (1 or 2, 0 = an ordinary channel); live = it sounds and is shown.
+        o->setProperty ("iem", ch.iem);
+        o->setProperty ("iemLive", mixer.inEarLive (c));
+        juce::Array<juce::var> taken;
+        for (int m = 0; m < numMixMonitors; ++m)
+            taken.add (mixer.sendTakenByInEars (c, m));
+        o->setProperty ("monTaken", taken);
 
         juce::Array<juce::var> sends, own;
         for (int f = 0; f < numMixFx; ++f)
@@ -291,6 +299,7 @@ juce::var RemoteApi::mixerJson()
         o->setProperty ("on", e.on);
         o->setProperty ("ret", tidy (e.returnDb));
         o->setProperty ("mon", floats (e.monDb.data(), numMixMonitors));
+        o->setProperty ("fill", floats (e.fillDb.data(), numMixFills));
         o->setProperty ("lowCut", tidy (e.lowCutHz));
         o->setProperty ("highCut", tidy (e.highCutHz));
         o->setProperty ("song", mixer.hasSongFx (f));
@@ -310,6 +319,10 @@ juce::var RemoteApi::mixerJson()
         o->setProperty ("mute", out.mute);
         o->setProperty ("mono", out.mono);
         o->setProperty ("connected", out.firstReturn >= 0);
+        o->setProperty ("isFill", isFillOutput (i));
+        o->setProperty ("inEars", out.inEars);
+        o->setProperty ("follow", out.follow);
+        o->setProperty ("preFader", out.preFader);
         o->setProperty ("chain", chainJson (out.chain));
         outputs.add (juce::var (o));
     }
@@ -1085,6 +1098,9 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         else if (key == "on")           ch.on = (bool) value;
         else if (key == "mon0")         ch.monDb[0] = db (mixOffDb, 10.0f);
         else if (key == "mon1")         ch.monDb[1] = db (mixOffDb, 10.0f);
+        else if (key == "fill0")        ch.fillDb[0] = db (mixOffDb, 10.0f);
+        else if (key == "fill1")        ch.fillDb[1] = db (mixOffDb, 10.0f);
+        else if (key == "iem")          ch.iem = juce::jlimit (0, numMixMonitors, (int) value);
         else if (key == "recLevel")     ch.recDb = db (mixOffDb, 12.0f);
         else if (key == "recPan")       ch.recPan = db (-1.0f, 1.0f);
         else if (key == "rec")
@@ -1131,6 +1147,9 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
 
         if (key == "level")             out.levelDb = db (mixOffDb, 10.0f);
         else if (key == "mute")         out.mute = (bool) value;
+        else if (key == "inEars" && isMonitorOutput (i))    out.inEars = (bool) value;
+        else if (key == "follow" && isFillOutput (i))       out.follow = (bool) value;
+        else if (key == "preFader" && i > 0)                out.preFader = (bool) value;
         else                            return "An output has no \"" + key + "\".";
 
         mixer.setOutput (i, out);
@@ -1149,6 +1168,8 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         else if (key == "on")           e.on = (bool) value;
         else if (key == "mon0")         e.monDb[0] = db (mixOffDb, 10.0f);
         else if (key == "mon1")         e.monDb[1] = db (mixOffDb, 10.0f);
+        else if (key == "fill0")        e.fillDb[0] = db (mixOffDb, 10.0f);
+        else if (key == "fill1")        e.fillDb[1] = db (mixOffDb, 10.0f);
         else if (key == "lowCut")       e.lowCutHz = db (20.0f, 2000.0f);
         else if (key == "highCut")      e.highCutHz = db (1000.0f, 20000.0f);
         else if (key == "recLevel")     e.recDb = db (mixOffDb, 12.0f);

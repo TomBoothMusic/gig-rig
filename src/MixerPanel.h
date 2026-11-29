@@ -63,10 +63,13 @@ private:
     };
 
     void timerCallback() override;
+    /** False for an in-ear channel that is off or whose monitor is a wedge: it is not drawn. */
+    bool stripShown (const Strip&) const;
     void choose (int strip);
     void refreshStrips();
     void refreshPresetBoxes();
     void rebuildDetail();
+    void finishDetail();        // the block buttons and their sliders, under what rebuildDetail made
     void rebuildGrid();
     void layoutDetail();
     juce::String socketNote (int socket) const;

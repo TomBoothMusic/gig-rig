@@ -407,6 +407,18 @@ GR.makeDemoRig = (data) =>
         m.rec.files = files;
     };
 
+    // In-ear channels, as Mixer::inEarLive and Mixer::sendTakenByInEars work them out.
+    const inEarsNow = () =>
+    {
+        const m = st().mixer;
+        m.channels.forEach ((ch) => { ch.iemLive = !! ch.iem && !! (m.outputs[ch.iem] || {}).inEars; });
+        m.channels.forEach ((ch, c) =>
+        {
+            ch.monTaken = [0, 1].map ((k) => ! ch.iem && ch.socket > 0
+                && m.channels.some ((d, i) => i !== c && d.iem === k + 1 && d.on && d.socket === ch.socket && d.iemLive));
+        });
+    };
+
     const blocksAt = (c) =>
     {
         const m = st().mixer;
@@ -672,9 +684,12 @@ GR.makeDemoRig = (data) =>
                 if (k === 'fader') ch.fader = level (c.value); else if (k === 'mute') ch.mute = !! c.value; else if (k === 'pan') ch.pan = num (c.value, -1, 1);
                 else if (k === 'trim') ch.trim = num (c.value, -24, 24); else if (k === 'on') { ch.on = !! c.value; recFiles(); }
                 else if (/^mon[01]$/.test (k)) ch.mon[Number (k[3])] = level (c.value); else if (/^fx[0-3]$/.test (k)) ch.fx[Number (k[2])] = level (c.value);
+                else if (/^fill[01]$/.test (k)) (ch.fill = ch.fill || [m.offDb, m.offDb])[Number (k[4])] = level (c.value);
+                else if (k === 'iem') ch.iem = Math.round (num (c.value, 0, 2));
                 else if (k === 'recLevel') ch.recLevel = num (c.value, m.offDb, 12); else if (k === 'recPan') ch.recPan = num (c.value, -1, 1);
                 else if (k === 'rec') { if (! m.rec.points.some ((p) => p.id === c.value)) return fail ('A channel can record "none", "raw", "effects", "looper" or "processed".'); ch.rec = c.value; recFiles(); }
                 else return fail ('A channel has no "' + k + '".');
+                inEarsNow();
                 m.actChanged = true;
                 return ok();
             }
@@ -682,8 +697,13 @@ GR.makeDemoRig = (data) =>
             {
                 const o = m.outputs[c.o];
                 if (! o) return fail ('There is no output with that number.');
-                if (c.key === 'level') o.level = level (c.value); else if (c.key === 'mute') o.mute = !! c.value; else return fail ('An output has no "' + c.key + '".');
-                m.venueChanged = true;
+                if (c.key === 'level') o.level = level (c.value); else if (c.key === 'mute') o.mute = !! c.value;
+                else if (c.key === 'inEars' && c.o > 0 && ! o.isFill) o.inEars = !! c.value;
+                else if (c.key === 'follow' && o.isFill) o.follow = !! c.value;
+                else if (c.key === 'preFader' && c.o > 0) o.preFader = !! c.value;
+                else return fail ('An output has no "' + c.key + '".');
+                inEarsNow();
+                if (c.o === 0 || o.isFill) m.venueChanged = true; else m.monitorsChanged = true;
                 return ok();
             }
             case 'mix.fx':
@@ -691,6 +711,7 @@ GR.makeDemoRig = (data) =>
                 const e = m.fx[c.f], k = c.key;
                 if (! e) return fail ('There is no mixer effect with that number.');
                 if (k === 'ret') e.ret = level (c.value); else if (k === 'on') e.on = !! c.value; else if (/^mon[01]$/.test (k)) e.mon[Number (k[3])] = level (c.value);
+                else if (/^fill[01]$/.test (k)) (e.fill = e.fill || [m.offDb, m.offDb])[Number (k[4])] = level (c.value);
                 else if (k === 'lowCut') e.lowCut = num (c.value, 20, 2000); else if (k === 'highCut') e.highCut = num (c.value, 1000, 20000);
                 else if (k === 'recLevel') e.recLevel = num (c.value, m.offDb, 12);
                 else return fail ('A mixer effect has no "' + k + '".');

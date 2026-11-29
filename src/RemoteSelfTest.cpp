@@ -404,6 +404,26 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                    "remote: an act, a venue and a monitor set-up are saved from the page under typed names, show in the lists and load back");
         }
 
+        // In-ear channels and fills from the page (29 Nov 2026): mix.ch iem / fill0, mix.out inEars / follow / preFader.
+        {
+            const bool iemSet = fine (cmd ("{\"op\":\"mix.ch\",\"c\":7,\"key\":\"iem\",\"value\":1}"));
+            const bool earsOn = fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"inEars\",\"value\":true}"));
+            cmd ("{\"op\":\"mix.ch\",\"c\":7,\"key\":\"on\",\"value\":true}");
+            const auto st = api.state();
+            const bool shown = (int) st["mixer"]["channels"][7]["iem"] == 1 && (bool) st["mixer"]["channels"][7]["iemLive"] && (bool) st["mixer"]["outputs"][1]["inEars"];
+            const bool own = fine (cmd ("{\"op\":\"mix.out\",\"o\":3,\"key\":\"follow\",\"value\":false}"))
+                          && fine (cmd ("{\"op\":\"mix.out\",\"o\":3,\"key\":\"preFader\",\"value\":true}"))
+                          && fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"fill0\",\"value\":-3}"))
+                          && fine (cmd ("{\"op\":\"mix.fx\",\"f\":0,\"key\":\"fill1\",\"value\":-9}"));
+            const auto& now = mixer.setup();
+            const bool refused = ! fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"inEars\",\"value\":true}")) && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"follow\",\"value\":false}"));
+            check (iemSet && earsOn && shown && own && refused && ! now.output[3].follow && now.output[3].preFader && std::abs (now.channel[0].fillDb[0] + 3.0f) < 0.01f
+                     && std::abs (now.fx[0].fillDb[1] + 9.0f) < 0.01f && (bool) api.state()["mixer"]["outputs"][3]["isFill"],
+                   "remote: the page makes a channel an in-ear channel, sets a monitor to in-ears (the channel then shows as live), puts a fill on its own sends with a channel's and an effect's send to it, and the main cannot be in-ears nor a monitor a fill");
+            cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"inEars\",\"value\":false}");
+            cmd ("{\"op\":\"mix.out\",\"o\":3,\"key\":\"follow\",\"value\":true}");
+        }
+
         {
             auto& music = engine.breakMusic();
             const auto folder = root.getChildFile ("Break music");

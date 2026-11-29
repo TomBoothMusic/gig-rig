@@ -108,6 +108,11 @@ lines, an overlay on the venue; Tom's decision, 27 Nov 2026), and nothing else i
 **a song never changes the venue itself** (each effect's EQ, cuts and levels, the main output).
 Tom's split (27 Nov 2026): the song carries a reverb's or delay's own settings, the send level is
 the venue's choice. `moveToMixer` in `src/SongBook.cpp` (the Songs tab button) moves old songs over.
+Since 29 Nov 2026 (Tom's ask): **in-ear channels** (`MixChannelSetup::iem`, channels 8 and 9, socket shared with
+a vocal): the fader is the send to one monitor only, after all its own processing; never in the main mix, a
+reverb, a fill or the recording mix, and silent unless that monitor is ticked **IEM** (`inears`); drawn teal.
+**Fill 1 and Fill 2** (outputs 3 and 4, on no socket by default, saved with the venue): follow the main mix as
+the PA gets it with their own EQ, speaker delay (set in metres) and level, or take their own sends (an aux or sub).
 
 ## Recording
 

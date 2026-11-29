@@ -8,6 +8,7 @@ namespace gigrig
 namespace
 {
     constexpr double faderLowDb = -60.0;        // the bottom of a fader or send: off
+    const juce::Colour iemColour { 0xff2bb5c8 };  // in-ear sends: teal, unlike any chain colour
 
     float fromFader (double v)      { return v <= faderLowDb + 0.05 ? mixOffDb : (float) v; }
     double toFader (float db)       { return juce::jmax (faderLowDb, (double) db); }
@@ -397,6 +398,15 @@ void MixerPanel::setCurrentChain (const fx::ChainModel& m)
 }
 
 //==============================================================================
+bool MixerPanel::stripShown (const Strip& s) const
+{
+    if (s.kind != Kind::channel)
+        return true;
+
+    const auto& c = mixer.setup().channel[(size_t) s.index];
+    return c.iem == 0 || (c.on && mixer.inEarLive (s.index));
+}
+
 void MixerPanel::choose (int strip)
 {
     chosen = juce::jlimit (0, numStrips - 1, strip);
@@ -441,6 +451,8 @@ void MixerPanel::refreshStrips()
         {
             const auto& c = now.channel[(size_t) s.index];
             s.select.setButtonText (c.name.isNotEmpty() ? c.name : "Ch " + juce::String (s.index + 1));
+            // An in-ear channel's fader is its send to that singer's in-ears: teal, not a main fader.
+            s.fader.setColour (juce::Slider::trackColourId, c.iem > 0 ? iemColour.withAlpha (0.75f) : style::green.withAlpha (0.6f));
             s.select.setColour (juce::TextButton::textColourOffId, c.on ? style::textMain : style::textDim.withAlpha (0.6f));
             s.fader.setValue (toFader (c.faderDb), juce::dontSendNotification);
             s.fader.setEnabled (c.on);
@@ -459,12 +471,33 @@ void MixerPanel::refreshStrips()
         else
         {
             const auto& o = now.output[(size_t) s.index];
-            s.select.setButtonText (s.index == 0 ? juce::String ("Main") : "Mon " + juce::String (s.index) + (o.name.isNotEmpty() ? " " + o.name : juce::String()));
+            s.select.setButtonText (s.index == 0 ? juce::String ("Main")
+                                    : isFillOutput (s.index) ? (o.name.isNotEmpty() ? o.name : mixOutputName (s.index))
+                                    : "Mon " + juce::String (s.index) + (o.name.isNotEmpty() ? " " + o.name : juce::String()));
             s.fader.setValue (toFader (o.levelDb), juce::dontSendNotification);
             s.mute.setButtonText (o.mute ? "MUTED" : "Mute");
             s.mute.setColour (juce::TextButton::buttonColourId, o.mute ? style::red.withAlpha (0.7f) : style::panel);
         }
     }
+
+    // In-ear channels show only for a gig on in-ears, and only while they are on (Mon page: IEM ch).
+    bool shownChanged = false;
+    for (auto& s : strips)
+    {
+        const bool show = stripShown (s);
+        shownChanged = shownChanged || show != s.select.isVisible();
+        for (auto* c : std::initializer_list<juce::Component*> { &s.select, &s.fader, &s.mute })
+            c->setVisible (show);
+    }
+
+    if (! stripShown (strips[(size_t) chosen]))
+    {
+        chosen = 0;
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MixerPanel> (this)] { if (safe != nullptr) safe->rebuildDetail(); });
+    }
+
+    if (shownChanged)
+        resized();
 
     static const char* const words[3] { "Act", "Venue / PA", "Monitors" };
     const bool changed[3] { mixer.actChanged(), mixer.venueChanged(), mixer.monitorsChanged() };
@@ -621,7 +654,9 @@ void MixerPanel::rebuildDetail()
         const int lead = rightSide ? index - 1 : index;
         detailTitle.setText ("Ch " + juce::String (index + 1) + ": " + c.name + (c.on ? "" : "  (off)")
                              + (rightSide ? "   (R of ch " + juce::String (index) + ")"
-                                : c.link ? "   (L, linked with ch " + juce::String (index + 2) + ")" : juce::String()), juce::dontSendNotification);
+                                : c.link ? "   (L, linked with ch " + juce::String (index + 2) + ")" : juce::String())
+                             + (c.iem > 0 ? "   IEM send to Mon " + juce::String (c.iem) + " " + now.output[(size_t) c.iem].name + " (pre-fader, not in main)" : juce::String()),
+                             juce::dontSendNotification);
 
         const auto change = [this, index] (std::function<void (MixChannelSetup&)> edit)
         {
@@ -650,12 +685,44 @@ void MixerPanel::rebuildDetail()
         addCombo (0, 150, "Direct out", returns, c.directReturn >= 0 ? c.directReturn + 1 : noneId,
                   [change] (int id) { change ([id] (MixChannelSetup& n) { n.directReturn = id == noneId ? -1 : id - 1; }); });
 
+        // In-ear channel (29 Nov 2026): its fader is the send to one monitor, and it has no other sends.
+        std::vector<std::pair<int, juce::String>> iems { { 1, "Off" } };
+        for (int m = 0; m < numMixMonitors; ++m)
+            iems.push_back ({ m + 2, "Mon " + juce::String (m + 1) + " " + now.output[(size_t) m + 1].name });
+
+        addCombo (2, 160, "IEM", iems, c.iem + 1, [this, change, later, index] (int id)
+        {
+            const int iem = juce::jlimit (0, numMixMonitors, id - 1);
+            change ([iem] (MixChannelSetup& n) { n.iem = iem; });
+
+            if (iem > 0 && ! mixer.inEarLive (index))
+                note = "Ch " + juce::String (index + 1) + " is now an in-ear channel for Mon " + juce::String (iem)
+                       + ". It is heard and shown only when Mon " + juce::String (iem) + " is set to in-ears (press Mon " + juce::String (iem) + ", IEM).";
+            else
+                note = {};
+            noteTicks = 0;
+            later();
+        });
+
+        if (c.iem > 0)
+        {
+            finishDetail();
+            return;
+        }
+
         for (int m = 0; m < numMixMonitors; ++m)
         {
             const auto& out = now.output[(size_t) m + 1];
-            addSend (1, 150, "Mon " + juce::String (m + 1) + (out.name.isNotEmpty() ? " " + out.name : juce::String()), c.monDb[(size_t) m],
-                     [change, m] (float v) { change ([v, m] (MixChannelSetup& n) { n.monDb[(size_t) m] = v; }); });
+            const bool taken = mixer.sendTakenByInEars (index, m);
+            auto* send = addSend (1, 150, "Mon " + juce::String (m + 1) + (out.name.isNotEmpty() ? " " + out.name : juce::String()) + (taken ? " (IEM ch)" : ""), c.monDb[(size_t) m],
+                                  [change, m] (float v) { change ([v, m] (MixChannelSetup& n) { n.monDb[(size_t) m] = v; }); });
+            send->setEnabled (! taken);     // its in-ear channel sends this voice there instead
         }
+
+        for (int m = 0; m < numMixFills; ++m)
+            if (! now.output[(size_t) (firstFillOutput + m)].follow)
+                addSend (1, 150, now.output[(size_t) (firstFillOutput + m)].name, c.fillDb[(size_t) m],
+                         [change, m] (float v) { change ([v, m] (MixChannelSetup& n) { n.fillDb[(size_t) m] = v; }); });
 
         bool songs = false;
         for (int f = 0; f < numMixFx; ++f)
@@ -766,6 +833,10 @@ void MixerPanel::rebuildDetail()
         for (int m = 0; m < numMixMonitors; ++m)
             addSend (0, 140, "To mon " + juce::String (m + 1), f.monDb[(size_t) m], [change, m] (float v) { change ([v, m] (MixFxSetup& n) { n.monDb[(size_t) m] = v; }); });
 
+        for (int m = 0; m < numMixFills; ++m)
+            if (! now.output[(size_t) (firstFillOutput + m)].follow)
+                addSend (0, 140, "To fill " + juce::String (m + 1), f.fillDb[(size_t) m], [change, m] (float v) { change ([v, m] (MixFxSetup& n) { n.fillDb[(size_t) m] = v; }); });
+
         // The EQ on what goes into the effect (Tom, 27 Nov 2026): the low and high cuts above do the
         // filtering, these shape what the reverb or delay is fed.
         const auto eqNow = [&f] (const char* id, float fallback) { return f.eq.slots.empty() ? fallback : f.eq.slots[0].param (id, fallback); };
@@ -798,7 +869,7 @@ void MixerPanel::rebuildDetail()
     else
     {
         const auto& o = now.output[(size_t) index];
-        detailTitle.setText (mixOutputName (index) + " output" + (index == 0 ? "   (venue preset)" : "   (monitor preset)"),
+        detailTitle.setText (mixOutputName (index) + " output" + (index == 0 || isFillOutput (index) ? "   (venue preset)" : "   (monitor preset)"),
                              juce::dontSendNotification);
 
         const auto change = [this, index] (std::function<void (MixOutputSetup&)> edit)
@@ -818,11 +889,31 @@ void MixerPanel::rebuildDetail()
         addToggle (0, 90, "Pair", "Stereo", o.pair, [change] (bool on) { change ([on] (MixOutputSetup& n) { n.pair = on; }); });
         addToggle (0, 80, "Width", "Mono", o.mono, [change] (bool on) { change ([on] (MixOutputSetup& n) { n.mono = on; }); });
 
-        if (index > 0)
+        if (isMonitorOutput (index))
         {
             addToggle (0, 90, "Sends", "Pre-fader", o.preFader, [change] (bool on) { change ([on] (MixOutputSetup& n) { n.preFader = on; }); });
             addCombo (0, 120, "Tap", { { 1, "Pre all" }, { 2, "Post EQ" }, { 3, "Post comp" } }, (int) o.tap + 1,
                       [change] (int id) { change ([id] (MixOutputSetup& n) { n.tap = (TapPoint) juce::jlimit (0, 2, id - 1); }); });
+            addToggle (2, 90, "Type", "IEM", o.inEars, [change, later] (bool on) { change ([on] (MixOutputSetup& n) { n.inEars = on; }); later(); });
+
+            // Its in-ear channel(s): on and off from here, because an in-ear channel that is off is not drawn.
+            for (int c = 0; c < numMixChannels; ++c)
+                if (now.channel[(size_t) c].iem == index && o.inEars)
+                    addToggle (2, 170, "IEM ch " + juce::String (c + 1), now.channel[(size_t) c].name, now.channel[(size_t) c].on, [this, c, later] (bool on)
+                    {
+                        auto ch = mixer.setup().channel[(size_t) c];
+                        ch.on = on;
+                        mixer.setChannel (c, ch);
+                        later();
+                    });
+        }
+
+        if (isFillOutput (index))
+        {
+            addCombo (0, 130, "Feed", { { 1, "Main mix" }, { 2, "Own sends" } }, o.follow ? 1 : 2,
+                      [change, later] (int id) { change ([id] (MixOutputSetup& n) { n.follow = id == 1; }); later(); });
+            if (! o.follow)
+                addToggle (0, 90, "Sends", "Pre-fader", o.preFader, [change] (bool on) { change ([on] (MixOutputSetup& n) { n.preFader = on; }); });
         }
 
         std::vector<std::pair<int, juce::String>> names;
@@ -850,6 +941,12 @@ void MixerPanel::rebuildDetail()
         });
     }
 
+    finishDetail();
+}
+
+void MixerPanel::finishDetail()
+{
+    const auto& s = strips[(size_t) chosen];
     // ---- which block's sliders are shown ----
     const auto chain = currentChain();
     block = juce::jlimit (0, juce::jmax (0, (int) chain.slots.size() - 1), block);
@@ -969,6 +1066,32 @@ void MixerPanel::rebuildGrid()
             addAndMakeVisible (t);
         }
     }
+
+    // A speaker delay is set by distance too (Tom, 29 Nov 2026): Dist in metres moves the ms, and the ms moves Dist.
+    if (slot.type == "linedelay" && gridControls.size() == 1)
+        if (auto* ms = dynamic_cast<juce::Slider*> (gridControls[0]))
+        {
+            auto* label = gridLabels.add (new juce::Label());
+            small (*label, "Dist", style::textMain);
+            addAndMakeVisible (label);
+
+            auto* dist = new juce::Slider();
+            gridControls.add (dist);
+            styleBar (*dist);
+            dist->setRange (0.0, ms->getMaximum() * metresPerMs, 0.1);
+            dist->setTextValueSuffix (" m");
+            dist->setDoubleClickReturnValue (true, 0.0);
+            dist->setValue (ms->getValue() * metresPerMs, juce::dontSendNotification);
+            dist->onValueChange = [ms, dist] { ms->setValue (dist->getValue() / metresPerMs, juce::sendNotificationSync); };
+            const auto oldChange = ms->onValueChange;
+            ms->onValueChange = [ms, dist, oldChange]
+            {
+                dist->setValue (ms->getValue() * metresPerMs, juce::dontSendNotification);
+                if (oldChange != nullptr)
+                    oldChange();
+            };
+            addAndMakeVisible (dist);
+        }
 
     resized();
 }
@@ -1226,7 +1349,10 @@ void MixerPanel::paint (juce::Graphics& g)
     g.setColour (style::textDim);
     const auto heading = [&] (int first, int last, const juce::String& text)
     {
-        const auto a = strips[(size_t) first].area.getUnion (strips[(size_t) last].area);
+        juce::Rectangle<int> a;
+        for (int k = first; k <= last; ++k)
+            if (! strips[(size_t) k].area.isEmpty())
+                a = a.isEmpty() ? strips[(size_t) k].area : a.getUnion (strips[(size_t) k].area);
         g.drawText (text, a.getX(), stripsArea.getY(), a.getWidth(), 14, juce::Justification::centredLeft);
         g.setColour (style::panel.brighter (0.05f));
         g.fillRoundedRectangle (a.toFloat().expanded (2.0f, 2.0f), 4.0f);
@@ -1239,6 +1365,23 @@ void MixerPanel::paint (juce::Graphics& g)
     for (int i = 0; i < numStrips; ++i)
     {
         const auto& s = strips[(size_t) i];
+
+        if (s.area.isEmpty())
+            continue;
+
+        // An in-ear channel: a teal frame and "IEM" over it, so it never reads as a main fader.
+        if (s.kind == Kind::channel && mixer.setup().channel[(size_t) s.index].iem > 0)
+        {
+            const int iem = mixer.setup().channel[(size_t) s.index].iem;
+            g.setColour (iemColour.withAlpha (0.18f));
+            g.fillRoundedRectangle (s.area.toFloat(), 4.0f);
+            g.setColour (iemColour);
+            g.drawRoundedRectangle (s.area.toFloat().reduced (0.5f), 4.0f, 1.0f);
+            g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
+            g.drawText ("IEM " + juce::String (iem), s.area.getX(), stripsArea.getY(), s.area.getWidth(), 14, juce::Justification::centredRight);
+            g.setColour (style::textDim);
+            g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
+        }
 
         if (i == chosen)
         {
@@ -1341,7 +1484,10 @@ void MixerPanel::resized()
     stripsArea = area.removeFromTop (juce::jmax (150, area.getHeight() - (eqView != nullptr ? 430 : 330)));
     auto stripRow = stripsArea.withTrimmedTop (18).reduced (2, 2);
     const int groupGap = 12;
-    const int width = (stripRow.getWidth() - 2 * groupGap) / numStrips;
+    int shown = 0;
+    for (const auto& s : strips)
+        shown += stripShown (s) ? 1 : 0;
+    const int width = (stripRow.getWidth() - 2 * groupGap) / juce::jmax (1, shown);
 
     for (int i = 0; i < numStrips; ++i)
     {
@@ -1349,6 +1495,13 @@ void MixerPanel::resized()
             stripRow.removeFromLeft (groupGap);
 
         auto& s = strips[(size_t) i];
+
+        if (! stripShown (s))
+        {
+            s.area = {};
+            continue;
+        }
+
         s.area = stripRow.removeFromLeft (width).reduced (2, 0);
         auto a = s.area.reduced (2, 2);
         s.select.setBounds (a.removeFromTop (24));

@@ -6,7 +6,7 @@
     --bg: #11151a; --panel: #171c23; --panel2: #1e252e; --raise: #28313c; --line: #2a333e;
     --fg: #e8edf2; --muted: #95a1af; --accent: #f2a93b; --accent-ink: #1a1203;
     --rec: #ff4b4b; --play: #34d27b; --dub: #ffd23f; --empty: #3d7fe6; --stopped: #7b8794;
-    --ok: #34d27b; --warn: #ffb020; --bad: #ff5a52; --mon: #58a6ff; --fx: #c08cff;
+    --ok: #34d27b; --warn: #ffb020; --bad: #ff5a52; --mon: #58a6ff; --fx: #c08cff; --iem: #2bb5c8; --fill: #e0a458;
     --gut-l: max(16px, env(safe-area-inset-left, 0px)); --gut-r: max(16px, env(safe-area-inset-right, 0px));
     --tap: 44px;
 }
@@ -273,6 +273,11 @@ summary { cursor: pointer; color: var(--muted); }
 .sends { display: flex; flex-direction: column; gap: 4px; } .sends-none { min-height: 40px; display: flex; align-items: center; }
 .strips { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; --view: var(--accent); flex: 1 1 auto; min-height: 320px; max-width: 1180px; }
 .strips.v-mon { --view: var(--mon); } .strips.v-fx { --view: var(--fx); }
+/* in-ear channels (29 Nov 2026): teal, so an IEM send never reads as a main fader */
+.strips.v-fill { --view: var(--fill); } .chip.v-fill.on { background: var(--fill); border-color: var(--fill); }
+.strip.iem { --view: var(--iem); background: #10262a; border-color: #1d5a63; border-top-color: var(--iem); }
+.strip.iem .strip-name small { color: var(--iem); font-weight: 700; }
+.note.iem { border-left: 3px solid var(--iem); }
 .strip { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--view); border-radius: 10px; display: flex; flex-direction: column; gap: 4px; padding: 3px; min-height: 0; }
 .strip.fxret { background: #1a1826; } .strip.master { background: #221d12; border-color: #4a3a17; border-top-color: var(--view); }
 .strip.picked { box-shadow: 0 0 0 2px var(--fg); }

@@ -519,11 +519,22 @@ GR.screens.effects = (root) =>
 
 // ---------------------------------------------------------------- Mixer: the faders, and a page for each channel, effect and output
 
+// The outputs after the main: the monitors, then the fill speakers (29 Nov 2026). A fill that follows
+// the main mix has no sends of its own; one on its own sends (an aux, a sub) does.
+const monitorsOf = (m) => m.outputs.slice (1).filter ((o) => ! o.isFill);
+const fillsOf = (m) => m.outputs.filter ((o) => o.isFill);
+const ownFills = (m) => fillsOf (m).map ((o, i) => ({ o, i })).filter ((x) => ! x.o.follow);
+
+/** An in-ear channel is drawn only while it sounds: its monitor is set to in-ears, and it is on. */
+const shownChannel = (ch) => ! ch.iem || (ch.iemLive && ch.on);
+const iemName = (ch) => 'IEM ' + ((GR.state.mixer.outputs[ch.iem] || {}).name || ch.iem);
+
 const mixViews = () =>
 {
     const m = GR.state.mixer;
     return [{ id: 'main', label: 'Main', cls: 'v-main' }]
-        .concat (m.outputs.slice (1).map ((o, i) => ({ id: 'mon' + i, label: o.name, cls: 'v-mon' })))
+        .concat (monitorsOf (m).map ((o, i) => ({ id: 'mon' + i, label: o.name, cls: 'v-mon' })))
+        .concat (ownFills (m).map ((x) => ({ id: 'fill' + x.i, label: x.o.name, cls: 'v-fill' })))
         .concat (m.fx.map ((f, i) => ({ id: 'fx' + i, label: f.name, cls: 'v-fx' })));
 };
 
@@ -533,21 +544,32 @@ function channelItems (c)
     const m = GR.state.mixer, ch = m.channels[c];
     const set = (key, value) => { GR.sendValue ('ch' + c + key, { op: 'mix.ch', c, key, value }); };
 
+    const iemChoices = [{ id: 0, label: 'Off' }].concat (monitorsOf (m).map ((o, i) => ({ id: i + 1, label: 'Mon ' + (i + 1) + ' ' + o.name })));
+
     return [
         { ico: 'input', label: 'Input', build: () => [
             h ('div', { class: 'row between' },
                 h ('span', { class: 'hint', text: 'In ' + ch.socket + (ch.linked ? ' · R of pair' : ch.link ? ' · L of pair' : '') }),
                 h ('label', { class: 'inline' }, ch.on ? 'On' : 'Off', GR.toggle (ch.on, (on) => { ch.on = on; GR.send ({ op: 'mix.ch', c, key: 'on', value: on }); GR.render(); }))),
             GR.param ({ id: 'trim', label: 'Trim', unit: 'dB', min: -24, max: 24, def: 0, kind: 'knob' }, ch.trim, (v) => { ch.trim = v; set ('trim', v); }),
-            GR.param ({ id: 'pan', label: 'Pan', unit: '', min: -1, max: 1, def: 0, kind: 'knob' }, ch.pan, (v) => { ch.pan = v; set ('pan', v); }) ] },
+            GR.param ({ id: 'pan', label: 'Pan', unit: '', min: -1, max: 1, def: 0, kind: 'knob' }, ch.pan, (v) => { ch.pan = v; set ('pan', v); }),
+            h ('div', { class: 'param' }, h ('label', { text: 'IEM' }),
+                GR.select (iemChoices, ch.iem || 0, (v) => { ch.iem = Number (v); GR.send ({ op: 'mix.ch', c, key: 'iem', value: ch.iem }, true).then (() => GR.render()); }, 'IEM')) ] },
     ].concat (ch.strip.map ((b, i) => blockItem ('ch' + c + '.' + i, b, {
         rta: { where: 'ch', i: c },
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'ch', i: c, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('chp' + c + '.' + i + id, { op: 'mix.param', where: 'ch', i: c, slot: i, id, value }),
     })), [
-        { ico: 'sends', label: 'Sends', build: () => [
+        // An in-ear channel has one send: its fader, into that singer's in-ears, before any main fader.
+        ch.iem ? { ico: 'sends', label: 'IEM', title: iemName (ch) + ' (pre-fader)', build: () => [
+            h ('p', { class: 'note iem', text: ch.iemLive ? 'Not in the main mix.' : 'Silent: that monitor is set to a wedge.' }),
+            GR.level (iemName (ch), ch.fader, (v) => { ch.fader = v; set ('fader', v); }) ] }
+        : { ico: 'sends', label: 'Sends', build: () => [
             GR.level ('Main', ch.fader, (v) => { ch.fader = v; set ('fader', v); }),
-            m.outputs.slice (1).map ((o, i) => GR.level (o.name, ch.mon[i], (v) => { ch.mon[i] = v; set ('mon' + i, v); })),
+            monitorsOf (m).map ((o, i) => (ch.monTaken || [])[i]
+                ? h ('p', { class: 'hint', text: o.name + ': IEM ch' })
+                : GR.level (o.name, ch.mon[i], (v) => { ch.mon[i] = v; set ('mon' + i, v); })),
+            ownFills (m).map ((x) => GR.level (x.o.name, (ch.fill || [])[x.i], (v) => { ch.fill[x.i] = v; set ('fill' + x.i, v); })),
             m.fx.map ((f, i) => GR.level (f.name + (ch.fxSong[i] ? ' (song)' : ''), ch.fx[i], (v) => { ch.fx[i] = v; set ('fx' + i, v); })) ] },
     ]);
 }
@@ -564,7 +586,8 @@ function fxItems (f)
                 h ('span', { class: 'hint', text: e.song ? 'Song settings' : 'Venue settings' }),
                 h ('label', { class: 'inline' }, e.on ? 'On' : 'Off', GR.toggle (e.on, (on) => { e.on = on; GR.send ({ op: 'mix.fx', f, key: 'on', value: on }); GR.render(); }))),
             GR.level ('Return', e.ret, (v) => { e.ret = v; set ('ret', v); }),
-            m.outputs.slice (1).map ((o, i) => GR.level ('To ' + o.name, e.mon[i], (v) => { e.mon[i] = v; set ('mon' + i, v); })) ] },
+            monitorsOf (m).map ((o, i) => GR.level ('To ' + o.name, e.mon[i], (v) => { e.mon[i] = v; set ('mon' + i, v); })),
+            ownFills (m).map ((x) => GR.level ('To ' + x.o.name, (e.fill || [])[x.i], (v) => { e.fill[x.i] = v; set ('fill' + x.i, v); })) ] },
     ].concat (e.effect.map ((b, i) => blockItem ('mfx' + f + '.' + i, b, {
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'fx', i: f, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('mfxp' + f + '.' + i + id, { op: 'mix.param', where: 'fx', i: f, slot: i, id, value }),
@@ -578,10 +601,33 @@ function fxItems (f)
     })));
 }
 
+/** A fill speaker's delay as a distance (Tom, 29 Nov 2026): metres, with the milliseconds beside them. */
+const metresPerMs = 0.343;
+
+function distanceParam (o, out)
+{
+    const slot = out.chain.findIndex ((b) => b.type === 'linedelay');
+    if (slot < 0) return null;
+    const b = out.chain[slot];
+    const ms = Number (b.v.ms) || 0;
+    const shown = h ('span', { class: 'hint', text: ms.toFixed (1) + ' ms' });
+    return [
+        GR.param ({ id: 'dist', label: 'Dist', unit: 'm', min: 0, max: 240, def: 0, kind: 'knob' }, Math.round (ms * metresPerMs * 10) / 10, (m) =>
+        {
+            const v = Math.round (m / metresPerMs * 10) / 10;
+            b.v.ms = v;
+            if (! b.on) { b.on = true; GR.send ({ op: 'mix.param', where: 'out', i: o, slot, id: 'on', value: true }); }
+            shown.textContent = v.toFixed (1) + ' ms';
+            GR.sendValue ('outd' + o, { op: 'mix.param', where: 'out', i: o, slot, id: 'ms', value: v });
+        }),
+        shown ];
+}
+
 /** One output: its chain, then its level. */
 function outputItems (o)
 {
-    const out = GR.state.mixer.outputs[o];
+    const m = GR.state.mixer, out = m.outputs[o];
+    const setOut = (key, value) => GR.send ({ op: 'mix.out', o, key, value }, true).then (() => GR.render());
 
     return out.chain.map ((b, i) => blockItem ('out' + o + '.' + i, b, {
         rta: { where: 'out', i: o },
@@ -589,8 +635,19 @@ function outputItems (o)
         setParam: (id, value) => GR.sendValue ('outp' + o + '.' + i + id, { op: 'mix.param', where: 'out', i: o, slot: i, id, value }),
     })).concat ([
         { ico: 'level', label: 'Level', build: () => [
-            h ('p', { class: 'hint', text: (out.connected ? '' : 'No output socket set. ') + (out.mono ? 'Mono' : 'Stereo') + ' · venue' }),
-            GR.level ('Level', out.level, (v) => { out.level = v; GR.sendValue ('out' + o, { op: 'mix.out', o, key: 'level', value: v }); }) ] },
+            h ('p', { class: 'hint', text: (out.connected ? '' : 'No output socket set. ') + (out.mono ? 'Mono' : 'Stereo') + (o === 0 || out.isFill ? ' · venue' : ' · monitors') }),
+            GR.level ('Level', out.level, (v) => { out.level = v; GR.sendValue ('out' + o, { op: 'mix.out', o, key: 'level', value: v }); }),
+            // A monitor: wedge or in-ears, and its in-ear channels on and off (one that is off is not drawn on the faders).
+            o > 0 && ! out.isFill ? [
+                h ('label', { class: 'inline' }, 'IEM', GR.toggle (!! out.inEars, (on) => { out.inEars = on; setOut ('inEars', on); }, 'In-ears')),
+                out.inEars ? m.channels.map ((ch, c) => ch.iem === o ? h ('label', { class: 'inline' }, 'IEM ch ' + (c + 1) + ' ' + ch.name,
+                    GR.toggle (ch.on, (on) => { ch.on = on; GR.send ({ op: 'mix.ch', c, key: 'on', value: on }, true).then (() => GR.render()); }, ch.name)) : null) : null ] : null,
+            // A fill: a delayed copy of the main mix, or its own sends; and its delay as a distance.
+            out.isFill ? [
+                h ('div', { class: 'param' }, h ('label', { text: 'Feed' }),
+                    GR.select ([{ id: 1, label: 'Main mix' }, { id: 0, label: 'Own sends' }], out.follow ? 1 : 0, (v) => { out.follow = v === '1'; setOut ('follow', out.follow); }, 'Feed')),
+                ! out.follow ? h ('label', { class: 'inline' }, 'Pre-fader', GR.toggle (!! out.preFader, (on) => { out.preFader = on; setOut ('preFader', on); }, 'Pre-fader')) : null,
+                distanceParam (o, out) ] : null ] },
     ]);
 }
 
@@ -681,10 +738,12 @@ GR.screens.mixer = (root) =>
     // An upright phone has room for five faders wide enough for a thumb, so there the inputs take two banks.
     const narrow = window.matchMedia && window.matchMedia ('(max-width: 520px)').matches;
     const per = narrow ? 5 : 8;
+    // An in-ear channel is left out unless the gig is on in-ears and it is on (Tom, 29 Nov 2026).
+    const shown = m.channels.map ((ch, c) => ({ ch, c })).filter ((x) => shownChannel (x.ch));
     const inBanks = [];
-    for (let from = 0; from < m.channels.length; from += per)
-        inBanks.push ({ id: 'in' + inBanks.length, from, to: Math.min (m.channels.length, from + per),
-                        label: m.channels.length <= per ? 'Inputs' : 'In ' + (from + 1) + '-' + Math.min (m.channels.length, from + per) });
+    for (let from = 0; from < shown.length; from += per)
+        inBanks.push ({ id: 'in' + inBanks.length, from, to: Math.min (shown.length, from + per),
+                        label: shown.length <= per ? 'Inputs' : 'In ' + (from + 1) + '-' + Math.min (shown.length, from + per) });
     const banks = inBanks.concat ([{ id: 'fx', label: 'FX' }, { id: 'out', label: 'Outputs' }]);
     const bank = banks.some ((b) => b.id === GR.ui.mixBank) ? GR.ui.mixBank : 'in0';
     const inBank = inBanks.find ((b) => b.id === bank);
@@ -746,16 +805,24 @@ GR.screens.mixer = (root) =>
     const strips = [];
 
     if (inBank)
-        m.channels.forEach ((ch, c) =>
+        shown.forEach (({ ch, c }, at) =>
         {
-            if (c < inBank.from || c >= inBank.to) return;
-            const key = kind === 'main' ? 'fader' : kind === 'mon' ? 'mon' + n : 'fx' + n;
-            const db = kind === 'main' ? ch.fader : kind === 'mon' ? ch.mon[n] : ch.fx[n];
+            if (at < inBank.from || at >= inBank.to) return;
+            // An in-ear channel's fader is always its send into that singer's in-ears, whatever the faders show.
+            const own = ch.iem ? 'main' : kind;
+            const key = own === 'main' ? 'fader' : own === 'mon' ? 'mon' + n : own === 'fill' ? 'fill' + n : 'fx' + n;
+            const taken = own === 'mon' && (ch.monTaken || [])[n];
+            const db = own === 'main' ? ch.fader : own === 'mon' ? ch.mon[n] : own === 'fill' ? (ch.fill || [])[n] : ch.fx[n];
 
             strips.push (strip ({
-                key: 'ch' + c, name: ch.name, db, dim: ! ch.on || ch.mute, colour: channelColour (ch),
-                sub: ! ch.on ? 'off' : kind === 'fx' && ch.fxSong[n] ? 'song' : ch.linked ? 'R' : '',
-                change: (v) => { if (kind === 'main') ch.fader = v; else if (kind === 'mon') ch.mon[n] = v; else ch.fx[n] = v; GR.sendValue ('ch' + c + key, { op: 'mix.ch', c, key, value: v }); },
+                key: 'ch' + c, name: ch.name, db: taken ? m.offDb : db, dim: ! ch.on || ch.mute || taken, colour: ch.iem ? '' : channelColour (ch), cls: ch.iem ? 'iem' : '',
+                sub: ch.iem ? iemName (ch) : ! ch.on ? 'off' : taken ? 'IEM ch' : kind === 'fx' && ch.fxSong[n] ? 'song' : ch.linked ? 'R' : '',
+                change: (v) =>
+                {
+                    if (taken) return;
+                    if (own === 'main') ch.fader = v; else if (own === 'mon') ch.mon[n] = v; else if (own === 'fill') ch.fill[n] = v; else ch.fx[n] = v;
+                    GR.sendValue ('ch' + c + key, { op: 'mix.ch', c, key, value: v });
+                },
                 open: () => { GR.ui.mixPage = { kind: 'ch', i: c }; GR.render(); },
                 meter: (el) => { meters.ch[c] = el; },
                 gr: (el) => { meters.gr[c] = el; },
@@ -767,10 +834,10 @@ GR.screens.mixer = (root) =>
     if (bank === 'fx')
         m.fx.forEach ((e, f) =>
         {
-            const toMon = kind === 'mon', key = toMon ? 'mon' + n : 'ret';
+            const toMon = kind === 'mon', toFill = kind === 'fill', key = toMon ? 'mon' + n : toFill ? 'fill' + n : 'ret';
             strips.push (strip ({
-                key: 'fx' + f, name: e.name, cls: 'fxret', colour: colourOfName (e.name), db: toMon ? e.mon[n] : e.ret, dim: ! e.on, sub: e.on ? '' : 'off',
-                change: (v) => { if (toMon) e.mon[n] = v; else e.ret = v; GR.sendValue ('fx' + f + key, { op: 'mix.fx', f, key, value: v }); },
+                key: 'fx' + f, name: e.name, cls: 'fxret', colour: colourOfName (e.name), db: toMon ? e.mon[n] : toFill ? (e.fill || [])[n] : e.ret, dim: ! e.on, sub: e.on ? '' : 'off',
+                change: (v) => { if (toMon) e.mon[n] = v; else if (toFill) e.fill[n] = v; else e.ret = v; GR.sendValue ('fx' + f + key, { op: 'mix.fx', f, key, value: v }); },
                 open: () => { GR.ui.mixPage = { kind: 'fx', i: f }; GR.render(); },
                 meter: (el) => { meters.fx[f] = el; },
             }));
@@ -780,7 +847,8 @@ GR.screens.mixer = (root) =>
         m.outputs.forEach ((out, o) =>
         {
             strips.push (strip ({
-                key: 'out' + o, name: out.name, cls: 'master', db: out.level, dim: out.mute, sub: out.connected ? '' : 'no socket',
+                key: 'out' + o, name: out.name, cls: 'master', db: out.level, dim: out.mute,
+                sub: ! out.connected ? 'no socket' : out.isFill ? (out.follow ? 'fill' : 'aux') : o > 0 && out.inEars ? 'IEM' : '',
                 change: (v) => { out.level = v; GR.sendValue ('out' + o, { op: 'mix.out', o, key: 'level', value: v }); },
                 open: () => { GR.ui.mixPage = { kind: 'out', i: o }; GR.render(); },
                 meter: (el) => { meters.out[o] = el; },

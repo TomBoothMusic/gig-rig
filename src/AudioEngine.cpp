@@ -208,7 +208,8 @@ juce::StringArray AudioEngine::tunerChannels (bool silent) const
         const bool goes = c > 0 && setup.channel[(size_t) (c - 1)].link ? follows : tunerCore.goesSilent (ch.name);
         follows = goes;
 
-        if (ch.on && goes == silent)
+        // An in-ear channel on a night of wedges is not heard at all, so it is not listed (29 Nov 2026).
+        if (ch.on && goes == silent && (ch.iem == 0 || mixCore.inEarLive (c)))
             names.add (ch.name);
     }
 
