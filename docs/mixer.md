@@ -22,9 +22,12 @@ a socket, after its effects chain
   (the direct out for a sound crew and the record point "after the looper" carry the channel
    after its Trim and before its processing, plus its loops)
   -> sends: the four reverbs and delays (after everything), and monitor 1 and monitor 2
-     (each monitor chooses: before the processing, after the EQ, or after the compressors)
-reverbs and delays -> low cut and high cut on the wet sound -> main mix (and the monitors, if sent)
+     (each monitor chooses: before the processing, after the EQ, or after the compressors),
+     and fill 1 and fill 2 when a fill is on its own sends
+reverbs and delays -> low cut and high cut on the wet sound -> main mix (and the monitors and fills, if sent)
 main mix and each monitor -> EQ, notches, compressor, bus compressor, tape, limiter, speaker delay, level -> a return
+the main output as the PA gets it -> each fill that follows it -> its own EQ ... speaker delay, level -> a return
+an in-ear channel -> its fader -> one monitor only (nothing else)
 ```
 
 What follows from that order:
@@ -46,8 +49,9 @@ What follows from that order:
 
 ## The screen
 
-One row of strips: eight **channels**, four **reverbs and delays**, three **outputs** (Main,
-Monitor 1, Monitor 2). Each strip has a name, a fader, a meter and a button underneath.
+One row of strips: nine **channels**, four **reverbs and delays**, five **outputs** (Main,
+Monitor 1, Monitor 2, Fill 1, Fill 2). An in-ear channel is drawn only on a night of in-ears
+(next section). Each strip has a name, a fader, a meter and a button underneath.
 The thin amber bar beside a meter shows how far the compressor (or limiter) is turning down.
 
 **Press a strip's name** and everything about it appears underneath:
@@ -176,6 +180,53 @@ thing a true stereo channel would do differently.
 In-ears in stereo use four returns: the starter monitor set-up **Two in-ears (stereo)** puts
 Monitor 1 on returns 1 and 2 and Monitor 2 on returns 3 and 4.
 
+### In-ear channels (29 Nov 2026)
+
+Tom's ask: on in-ears each singer's vocal needs its own processing (its own EQ and compressor,
+little or no reverb), sent before any fader, and the front-of-house fader never matters to it.
+So a channel can be an **in-ear channel** for one monitor. Channel 8 (**Vocal (in-ears)**) is
+Tom's and channel 9 (**Duo vocal (in-ears)**) the duo partner's; any channel can be made one.
+
+- **Its fader is its send** into that singer's in-ears, after all of its own processing. It is
+  never in the main mix, a reverb, a fill or the recording mix, whatever its other sends say,
+  and the monitor's **Pre-fader** and **Tap** choices do not touch it. Mute mutes it.
+- **It is heard and drawn only when its monitor is set to in-ears.** Press **Mon 1** (or Mon 2)
+  and tick **Type: IEM**. On a night of wedges the in-ear channels are silent and not drawn,
+  and the ordinary vocal's monitor send works as before. A monitor saved before 29 Nov 2026 is
+  in-ears if it was stereo and a wedge if it was mono.
+- **It takes over the send of its own voice.** While an in-ear channel sounds, the ordinary
+  channel on the same socket sends nothing to that monitor (its send reads **(IEM ch)**), so
+  the voice is not in the in-ears twice. Back on wedges the ordinary send is used again.
+- **On and off from the monitor's page.** An in-ear channel that is off is not drawn, so the
+  monitor's page has **IEM ch 8** (and **IEM ch 9**) to switch it. Solo on in-ears: channel 9 off.
+- **To make a channel one:** press it, then **IEM** at the bottom: **Mon 1** or **Mon 2**.
+  The strip has a teal frame and **IEM 1** over it; on the phone it is teal with **IEM Tom**
+  under its name, and shows its own fader whatever the faders are showing.
+- Its loops: a loop recorded from its socket (the vocal's) comes back in it as well, so a vocal
+  loop is in the in-ears through this channel.
+
+### Fill speakers, aux and sub sends (29 Nov 2026)
+
+Two more outputs, **Fill 1** and **Fill 2**, for delay speakers down the back of a long room, a
+pub's house system, or a sub. They start on no socket, so nothing changes until one is chosen.
+They are saved with the **venue** (a delay speaker belongs to the room), and the sockets they
+use stay with the rig, as the main's do.
+
+- **Feed: Main mix** (how it starts): the main output as the PA gets it (its level, EQ, limiter,
+  its own speaker delay, the tuner's mute and the break music all included), then the fill's
+  own EQ, notches, compressor, limiter, **speaker delay** and level. Turning the main down
+  turns the fill down with it.
+- **Feed: Own sends**: an aux. Each channel and each reverb or delay gets a send to it (on the
+  channel's page, beside the monitor sends), taken after the faders unless **Pre-fader** is
+  ticked. For a sub: send the kick and bass, and set the fill's EQ **LPF**.
+- **The delay by distance.** Press the fill, then **Delay** under it: **Dist** is the distance
+  in metres from the main speakers to the fill speaker, and the **Delay** in ms follows (sound
+  travels about 0.343 m in a millisecond, 2.9 ms a metre, at about 20 degrees). The same
+  **Dist** is on the main's and the monitors' speaker delay. A metre or two more than the
+  measured distance (3 to 6 ms) makes the stage sound arrive first, so the room still hears the
+  sound coming from the band. With the main's own speaker delay set, the fill's delay adds to it.
+- The report gives each speaker delay in ms and metres.
+
 ### Sends that belong to a song
 
 A song can set how much of a channel goes to a reverb or a delay. It can also say which
@@ -270,14 +321,16 @@ return 0 dB, and the effect's own **Mix** does the same job in both places.
 | Bass | 9 | on |
 | Duo vocal | 1 | off |
 | Duo instrument | 2 | off |
-| Vocal (in-ears) | 6 | off: a second, separately processed copy of the vocal that feeds only Tom's monitor |
+| Vocal (in-ears) | 6 | on: an in-ear channel for Monitor 1 (Tom), heard only when that monitor is set to in-ears |
+| Duo vocal (in-ears) | 1 | off: an in-ear channel for Monitor 2 (the duo partner) |
 
 Reverbs and delays: **Vocal plate**, **Vocal delay** (follows the song's tempo), **Instrument
 room**, and a spare tape echo (off). Every send starts at off, so nothing has reverb until
 you raise a send.
 
 Outputs on the CQ12T: **Main** on returns 5 and 6 (the USB stereo channel), **Monitor 1**
-on return 3 and **Monitor 2** on return 4 (ST1 left and right). All mono to start with.
+on return 3 and **Monitor 2** on return 4 (ST1 left and right). All mono to start with, the
+monitors as wedges. **Fill 1** and **Fill 2** on no socket.
 
 ### Getting the monitors out of the CQ12T (29 Nov 2026)
 
@@ -314,8 +367,8 @@ Four kinds, loaded independently, as in the design. They are small text files in
 | Kind | Holds | Loading it leaves alone |
 |---|---|---|
 | **Act** | Every channel: what is plugged in where, names, levels, EQ, gate, compressors, sends, record points | the venue and the monitors |
-| **Venue / PA** | The main output's whole chain and level, and the four reverbs and delays | the act and the monitors |
-| **Monitors** | Both monitor outputs: where they go, mono or stereo, processing | the act and the venue |
+| **Venue / PA** | The main output's whole chain and level, the four reverbs and delays, and the two fills (never their sockets) | the act and the monitors |
+| **Monitors** | Both monitor outputs: where they go, mono or stereo, wedge or in-ears, processing | the act and the venue |
 | **Output** | One output's processing, loadable into any output | everything else, and that output's level and sockets |
 
 To save: type a name in the box and press **Save**. A star beside **Act**, **Venue / PA** or
@@ -412,8 +465,8 @@ file the words are `switch CTL4 = chain 2 / toe switch`.
 - The pedal's real toe switch (it needs the board; CTL4 stands in). The pedal itself works now, over MIDI.
 - Partial recall (only a venue's room EQ, say), and backing presets up.
 - Virtual soundcheck and the Recordings tab (copy to USB, delete).
-- More than two monitor mixes (Tom: two is enough), spare sends for delay speakers, stereo
-  channels whose compressors are tied together, a stereo main mix by default (mono for now).
+- More than two monitor mixes (Tom: two is enough), stereo channels whose compressors are
+  tied together, a stereo main mix by default (mono for now).
 - Looping a duo partner (Tom wants the option later): today a loop returns to the channel of
   the socket it was recorded from, so it already works for any socket a track records.
 - Remote preamp gain: that needs the real interface.
@@ -450,7 +503,9 @@ file the words are `switch CTL4 = chain 2 / toe switch`.
 - **The words in preset files are on Tom's disk: never rename them, only add.** That is the
   section names (`[channel 1]`, `[fx 1 effect]`, `[output main processing]` and so on), the
   keys (`name`, `on`, `socket`, `trim`, `fader`, `mute`, `pan`, `monitor1`, `fx1`, `record`,
-  `direct`, `link`, `lowcut`, `highcut`, `return`, `level`, `mono`, `prefader`, `tap`, `pair`),
+  `direct`, `link`, `lowcut`, `highcut`, `return`, `level`, `mono`, `prefader`, `tap`, `pair`,
+  and since 29 Nov 2026 `fill1`, `fill2`, `iem`, `inears`, `source` with its words `main` and
+  `sends`, and the sections `[output fill 1]` and `[output fill 2]`),
   the record words (`none`, `raw`, `effects`, `looper`), the tap words (`pre`, `eq`, `all`),
   the `[song sends]` section of `mixer.txt`, and the block and setting ids.
 - A channel's blocks run as two chains (`Chan::strip`, the tone blocks up to `stripSplit`, and
@@ -458,5 +513,10 @@ file the words are `switch CTL4 = chain 2 / toe switch`.
   files is one list all the same.
 - A song's sends are `Mixer::setSongSends` (from `resolveSends` in `src/SongBook.cpp`): an
   overlay read through `Mixer::sendDb`, never written into the act.
-- Screenshots in the cloud: `GIGRIG_TAB=7` opens on the Mixer tab and `GIGRIG_MIXER_STRIP=12.3`
-  chooses strip 12 (the main output) with its fourth block shown.
+- In-ear channels: `MixChannelSetup::iem`; `Mixer::inEarLive` and `Mixer::sendTakenByInEars`
+  are worked out on the message thread and handed to the audio thread as `Chan::iemTo` and
+  `Chan::monTaken` (`pushInEars`). A file with no `iem` line is an ordinary channel, so files
+  from before mean what they did. Fills: outputs `firstFillOutput` and after (`isFillOutput`);
+  a following fill is worked on last in `Mixer::process`, from `outs[0].buf`.
+- Screenshots in the cloud: `GIGRIG_TAB=7` opens on the Mixer tab and `GIGRIG_MIXER_STRIP=14.3`
+  chooses strip 14 (the main output, after nine channels and four effects) with its fourth block shown.

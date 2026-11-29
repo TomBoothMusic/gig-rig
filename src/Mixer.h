@@ -42,10 +42,16 @@ namespace gigrig
 
     Nothing here adds delay (except the line delay, when it is set). */
 
-constexpr int numMixChannels = 8;
+constexpr int numMixChannels = 9;       // channel 9 (the duo partner's in-ear vocal) added 29 Nov 2026
 constexpr int numMixFx = 4;
-constexpr int numMixOutputs = 3;        // 0 = main, 1 = monitor 1 (Tom), 2 = monitor 2 (the duo partner)
 constexpr int numMixMonitors = 2;
+constexpr int numMixFills = 2;          // delay fill speakers, or aux / sub sends (Tom, 29 Nov 2026)
+constexpr int numMixOutputs = 1 + numMixMonitors + numMixFills;    // 0 = main, 1 = monitor 1 (Tom), 2 = monitor 2 (the duo partner), 3 and 4 = fill 1 and fill 2
+constexpr int firstFillOutput = 1 + numMixMonitors;
+constexpr bool isFillOutput (int o) noexcept    { return o >= firstFillOutput && o < numMixOutputs; }
+constexpr bool isMonitorOutput (int o) noexcept { return o >= 1 && o < firstFillOutput; }
+/** Sound in air at about 20 degrees: metres in one millisecond. A fill speaker's delay is shown in metres with it. */
+constexpr float metresPerMs = 0.343f;
 constexpr int numMixSockets = 16;
 constexpr float mixOffDb = -90.0f;      // a fader or send at or below this is off
 
@@ -80,7 +86,13 @@ struct MixChannelSetup
     float faderDb = 0.0f;               // into the main mix
     float pan = 0.0f;                   // -1 left .. 1 right
     std::array<float, numMixMonitors> monDb { mixOffDb, mixOffDb };
+    std::array<float, numMixFills> fillDb { mixOffDb, mixOffDb };     // to a fill output that takes its own sends (not one that follows the main mix)
     std::array<float, numMixFx> fxDb { mixOffDb, mixOffDb, mixOffDb, mixOffDb };
+    /** 0: an ordinary channel. 1 or 2: an in-ear channel for monitor 1 or 2 (Tom, 29 Nov 2026). Its fader is
+        its send into that monitor alone, taken after its own processing: it is never in the main mix, a
+        reverb, a fill or the recording mix. It sounds only while that monitor is set to in-ears, and then a
+        channel on the same socket sends nothing to that monitor (the in-ear channel takes its place). */
+    int iem = 0;
     RecordPoint record = RecordPoint::afterLooper;
     int directReturn = -1;              // sound-crew direct out: this channel alone (live and looped, before its EQ) on a return; -1 = none
     bool link = false;                  // stereo: the next channel is this one's right side and follows every setting (this one pans left, that one right)
@@ -98,6 +110,7 @@ struct MixFxSetup
     float lowCutHz = 20.0f, highCutHz = 20000.0f;   // on the wet sound only
     float returnDb = 0.0f;              // into the main mix
     std::array<float, numMixMonitors> monDb { mixOffDb, mixOffDb };
+    std::array<float, numMixFills> fillDb { mixOffDb, mixOffDb };     // to a fill output that takes its own sends
     fx::ChainModel eq;                  // one mixeq, on what goes INTO the effect (Tom, 27 Nov 2026)
     float recDb = 0.0f;                 // in the recording mix: this much louder or quieter than its return into the main mix
 };
@@ -112,6 +125,8 @@ struct MixOutputSetup
     TapPoint tap = TapPoint::afterCompressors;   // monitors: where in each channel the sends are taken
     int firstReturn = -1;               // 0-based return, -1 = not connected
     bool pair = true;                   // also on the next return (the right side, or the same mono signal again)
+    bool inEars = false;                // monitors: in-ears, not a wedge (the in-ear channels sound only then)
+    bool follow = true;                 // fills: a copy of the main mix as the PA gets it; off = its own sends from each channel (an aux, a sub)
     fx::ChainModel chain;               // mixeq, notches, mixcomp, buscomp, tape, limiter, linedelay
 };
 
@@ -197,6 +212,12 @@ public:
 
     /** What a channel sends to an effect right now: the song's value where it has one, else the act's. */
     float sendDb (int c, int f) const noexcept;
+
+    // ---- in-ear channels and fills (29 Nov 2026) ----
+    /** An in-ear channel that sounds now, because its monitor is set to in-ears (the screens show it then). False for any other channel. */
+    bool inEarLive (int c) const noexcept;
+    /** An ordinary channel whose send to monitor m is taken over by an in-ear channel on the same socket. */
+    bool sendTakenByInEars (int c, int m) const noexcept;
 
     // ---- presets: small text files anyone can read ----
     enum class Preset { act, venue, monitors, output };
@@ -430,13 +451,17 @@ private:
         std::atomic<int> socket { -1 }, record { 0 }, direct { -1 };
         std::atomic<float> trim { 1.0f }, fader { 1.0f }, pan { 0.0f };
         std::array<std::atomic<float>, numMixMonitors> mon {};
+        std::array<std::atomic<float>, numMixFills> fill {};
         std::array<std::atomic<float>, numMixFx> fx {};
         std::atomic<float> peak { 0.0f };
         std::atomic<float> recGain { 1.0f }, recPan { 0.0f };
+        std::atomic<int> iemTo { -1 };          // an in-ear channel: the monitor it feeds (0 or 1), or -2 while that monitor is not in-ears; -1 = an ordinary channel
+        std::atomic<int> monTaken { 0 };        // an ordinary channel: the monitors (one bit each) whose send an in-ear channel on its socket has taken
 
         // audio thread
         Glide trimG, mainL, mainR, directG, recL, recR;
         std::array<Glide, numMixMonitors> monL, monR;
+        std::array<Glide, numMixFills> fillL, fillR;
         std::array<Glide, numMixFx> fxG;
         bool wasOn = false;
         bool tunedOut = false;          // silent for the tuner, or on the way back from it
@@ -450,12 +475,14 @@ private:
         std::atomic<bool> on { true };
         std::atomic<float> ret { 1.0f };
         std::array<std::atomic<float>, numMixMonitors> mon {};
+        std::array<std::atomic<float>, numMixFills> fill {};
         std::atomic<float> peak { 0.0f };
 
         std::atomic<float> recGain { 1.0f };
 
         Glide retG, recG;
         std::array<Glide, numMixMonitors> monG;
+        std::array<Glide, numMixFills> fillG;
         std::vector<float> in, wet;
         bool live = false;
     };
@@ -466,7 +493,7 @@ private:
         // chain there and the audio thread fades across.
         std::array<std::array<fx::Chain, 2>, 2> chain;
         std::atomic<float> level { 1.0f };
-        std::atomic<bool> mute { false }, mono { true }, preFader { true }, pair { true };
+        std::atomic<bool> mute { false }, mono { true }, preFader { true }, pair { true }, inEars { false }, follow { true };
         std::atomic<int> firstReturn { -1 }, tap { 2 };
         std::array<std::atomic<float>, 2> peak {};
 
@@ -488,6 +515,7 @@ private:
     void pushChannel (int c, bool first = false);
     void pushFx (int f, bool first = false);
     void pushOutput (int o, bool first = false);
+    void pushInEars() noexcept;         // which in-ear channels sound, and which sends they take over
     void rebuildBuses() noexcept;
     void followLinks();
     juce::String applyVenue (const MixerSetup& from, const juce::String& name);
@@ -547,7 +575,7 @@ private:
 
     // the live frequency picture
     SpectrumTap lookTap;
-    std::atomic<int> lookCode { -1 };                   // audio thread reads: -1 nothing, else index | 8 (before) | 16 (an output)
+    std::atomic<int> lookCode { -1 };                   // audio thread reads: -1 nothing, else index | 32 (before) | 64 (an output)
     Look look = Look::nothing;
     int lookIndex = 0, lookCount = 0;
     bool lookBefore = false;

@@ -1156,6 +1156,143 @@ void runMixerSelfTest (const Check& check)
                "mixer: the tap point is kept in the monitor set-up, and a file from before tap points existed takes its sends after the compressors, as build 95 did");
     }
 
+    // ---- in-ear channels (Tom, 29 Nov 2026): the fader is the send to one singer's in-ears ----
+    {
+        Bench b;
+        auto s = bareSetup();
+        s.channel[0].on = true;
+        s.channel[0].socket = vocalSocket;
+        s.channel[0].monDb = { 0.0f, mixOffDb };             // the front-of-house vocal into Tom's monitor, as on a wedge
+        s.channel[7].on = true;
+        s.channel[7].socket = vocalSocket;
+        s.channel[7].iem = 1;
+        s.channel[7].faderDb = -6.0f;                         // the in-ear vocal's own fader: its send into Tom's in-ears
+        s.channel[7].fxDb[0] = 0.0f;                          // a reverb send it must not use
+        s.channel[7].monDb = { mixOffDb, 0.0f };              // and a send to the other monitor it must not use either
+        s.fx[0].on = true;
+        s.output[1].preFader = false;                         // the monitor's sends after the faders: the in-ear channel does not care
+        s.output[1].inEars = false;
+        b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket ? tone (440.0, 0.25, t, b.rate) : 0.0f; };
+        auto& mixer = b.engine.mixer();
+        mixer.setAll (s);
+        mixer.setOn (true);
+        b.run (0.6);
+        const int mon1 = s.output[1].firstReturn, mon2 = s.output[2].firstReturn;
+        const double wedge = strength (b.last (mon1, 0.2), 440.0, b.rate), wedgeMain = strength (b.last (4, 0.2), 440.0, b.rate);
+
+        check (std::abs (wedge - 0.25) < 0.005 && std::abs (wedgeMain - 0.25) < 0.005 && peak (b.last (mon2, 0.2)) == 0.0f && ! mixer.inEarLive (7),
+               "mixer: with Tom's monitor set to a wedge the in-ear vocal channel is silent everywhere: the wedge gets the ordinary vocal send (" + db (wedge)
+               + "), the main gets the vocal once (" + db (wedgeMain) + ") and the other monitor nothing");
+
+        auto inEars = s.output[1];
+        inEars.inEars = true;
+        mixer.setOutput (1, inEars);
+        b.run (0.6);
+        const double iem = strength (b.last (mon1, 0.2), 440.0, b.rate), main = strength (b.last (4, 0.2), 440.0, b.rate);
+        check (mixer.inEarLive (7) && mixer.sendTakenByInEars (0, 0) && std::abs (iem - 0.125) < 0.003 && std::abs (main - 0.25) < 0.005 && peak (b.last (mon2, 0.2)) == 0.0f,
+               "mixer: set to in-ears, Tom's monitor gets the in-ear vocal channel alone at its fader's -6 dB (" + db (iem) + ", not the ordinary vocal's send as well), even with that monitor's sends after the faders; the main is untouched ("
+               + db (main) + "), and the in-ear channel's sends to the other monitor and to a reverb go nowhere");
+
+        auto louder = s.channel[7];
+        louder.faderDb = 0.0f;
+        mixer.setChannel (7, louder);
+        auto quiet = s.channel[0];
+        quiet.faderDb = mixOffDb;                              // the front-of-house fader all the way down
+        mixer.setChannel (0, quiet);
+        b.run (0.4);
+        const double iemUp = strength (b.last (mon1, 0.2), 440.0, b.rate);
+        check (std::abs (iemUp - 0.25) < 0.005 && peak (b.last (4, 0.2)) < 1.0e-6f,
+               "mixer: the in-ear channel's fader moves only the in-ears (" + db (iemUp) + " at 0 dB), and the front-of-house vocal's fader down to off takes the vocal out of the main and not out of the in-ears");
+
+        // The words on Tom's disk: iem and inears, and files from before them mean what they did.
+        const auto saved = mixer.stateText();
+        Mixer back, old, oldStereo;
+        back.loadStateText (saved);
+        old.loadStateText ("[channel 8]\nname=Vocal (in-ears)\non=1\nfader=-90\nmonitor1=0\n[output monitor 1]\nmono=1\n");
+        oldStereo.loadStateText ("[output monitor 1]\nmono=0\n[output monitor 2]\nmono=1\n");
+        check (saved.contains ("iem=1") && saved.contains ("inears=1") && back.setup().channel[7].iem == 1 && back.setup().output[1].inEars
+               && old.setup().channel[7].iem == 0 && ! old.setup().output[1].inEars && oldStereo.setup().output[1].inEars && ! oldStereo.setup().output[2].inEars,
+               "mixer: an in-ear channel and an in-ears monitor are saved (iem=, inears=) and come back; a file from before 29 Nov 2026 keeps every channel ordinary, and calls a stereo monitor in-ears and a mono one a wedge");
+    }
+
+    // ---- fill speakers (Tom, 29 Nov 2026): a delayed copy of the main mix, or an aux / sub on its own sends ----
+    {
+        Bench b;
+        auto s = bareSetup();
+        s.channel[0].on = true;
+        s.channel[0].socket = vocalSocket;
+        auto& fill = s.output[firstFillOutput];
+        constexpr int fillReturn = 6;
+        fill.firstReturn = fillReturn;
+        fill.pair = false;
+        fill.follow = true;
+        fill.chain.slots[outDelay].on = true;
+        fill.chain.slots[outDelay].setParam ("ms", 10.0f);   // 3.43 m
+        auto& mixer = b.engine.mixer();
+        mixer.setAll (s);
+        mixer.setOn (true);
+        b.run (0.3);
+
+        const auto clickAt = b.t + 10;
+        b.source = [clickAt] (int socket, juce::int64 t) { return socket == vocalSocket && t >= clickAt && t < clickAt + 96 ? 0.5f : 0.0f; };
+        const auto from = b.heard[(size_t) fillReturn].size();
+        b.run (0.05);
+        const auto firstAbove = [&b, from] (int ret)
+        {
+            size_t i = from;
+            while (i < b.heard[(size_t) ret].size() && std::abs (b.heard[(size_t) ret][i]) < 0.05f)
+                ++i;
+            return (juce::int64) i;
+        };
+        const auto late = firstAbove (fillReturn) - clickAt, mainLate = firstAbove (4) - clickAt;
+        const auto want = (juce::int64) std::lround (10.0 * 0.001 * b.rate);
+        check (late == want && mainLate == 0 && std::abs (10.0f * metresPerMs - 3.43f) < 0.001f,
+               "mixer: a fill that follows the main mix plays it held back by its own delay, to the sample: 10 ms (3.43 m) is " + juce::String (late) + " samples at "
+               + juce::String (b.rate / 1000.0, 0) + " kHz (wanted " + juce::String (want) + "), while the main is on time (" + juce::String (mainLate) + ")");
+
+        // It follows the main's level, and has its own.
+        b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket ? tone (440.0, 0.25, t, b.rate) : 0.0f; };
+        b.run (0.4);
+        const double same = strength (b.last (fillReturn, 0.2), 440.0, b.rate);
+        auto main = mixer.setup().output[0];
+        main.levelDb = -6.0f;
+        mixer.setOutput (0, main);
+        b.run (0.4);
+        const double followed = strength (b.last (fillReturn, 0.2), 440.0, b.rate);
+        auto f = mixer.setup().output[(size_t) firstFillOutput];
+        f.levelDb = -6.0f;
+        mixer.setOutput (firstFillOutput, f);
+        b.run (0.4);
+        const double both = strength (b.last (fillReturn, 0.2), 440.0, b.rate);
+        check (std::abs (same - 0.25) < 0.005 && std::abs (followed - 0.125) < 0.003 && std::abs (both - 0.0627) < 0.002,
+               "mixer: a fill that follows the main mix comes down with the main's level (" + db (same) + " to " + db (followed) + ") and has its own level as well (" + db (both) + ")");
+
+        // On its own sends it is an aux: only what is sent to it, the main untouched.
+        f.follow = false;
+        f.levelDb = 0.0f;
+        f.chain.slots[outDelay].setParam ("ms", 0.0f);
+        mixer.setOutput (firstFillOutput, f);
+        b.run (0.4);
+        const float nothing = peak (b.last (fillReturn, 0.2));
+        auto ch = mixer.setup().channel[0];
+        ch.fillDb[0] = -6.0f;
+        mixer.setChannel (0, ch);
+        b.run (0.4);
+        const double aux = strength (b.last (fillReturn, 0.2), 440.0, b.rate), mainNow = strength (b.last (4, 0.2), 440.0, b.rate);
+        check (nothing < 1.0e-6f && std::abs (aux - 0.125) < 0.003 && std::abs (mainNow - 0.125) < 0.003,
+               "mixer: a fill on its own sends (an aux or a sub) carries nothing until a channel is sent to it, then just that send (" + db (aux)
+               + " for a -6 dB send), and the main stays as it was (" + db (mainNow) + ")");
+
+        // Saved with the venue (a delay speaker belongs to the room), not with the monitors.
+        const auto venueText = mixer.venueText(), monitorsText = mixer.monitorsText();
+        Mixer other;
+        other.loadStateText (mixer.stateText());
+        check (venueText.contains ("[output fill 1]") && venueText.contains ("source=sends") && ! monitorsText.contains ("fill")
+               && ! other.setup().output[(size_t) firstFillOutput].follow && other.setup().output[(size_t) firstFillOutput].firstReturn == fillReturn
+               && other.setup().channel[0].fillDb[0] == -6.0f && defaultMixerSetup().output[(size_t) firstFillOutput].firstReturn < 0,
+               "mixer: the fills are saved with the venue and their sends with the act, come back after a restart on their sockets, and start on no socket so a new install changes nothing");
+    }
+
     // ---- a stereo channel: two channels linked (Tom, 26 Nov 2026: stereo keys) ----
     {
         Bench b;

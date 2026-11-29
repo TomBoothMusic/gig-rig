@@ -96,11 +96,16 @@ namespace
         return m;
     }
 
-    const char* const outputKeys[numMixOutputs] { "main", "monitor 1", "monitor 2" };
+    const char* const outputKeys[numMixOutputs] { "main", "monitor 1", "monitor 2", "fill 1", "fill 2" };
     const char* const recordWords[] { "none", "raw", "effects", "looper", "processed" };
     const char* const tapWords[] { "pre", "eq", "all" };
 
     juce::String num (float v)              { return juce::String (v, 2); }
+
+    // What the live picture looks at, as one number the audio thread reads: the index, and a bit
+    // each for "before its processing" and "an output". (Was 8 and 16 until a ninth channel came.)
+    constexpr int lookBeforeBit = 32, lookOutputBit = 64;
+    static_assert (numMixChannels < lookBeforeBit && numMixOutputs < lookBeforeBit);
 
     //==============================================================================
     // The text files. A file is a list of sections; a section starts with a line in square
@@ -120,8 +125,11 @@ namespace
         t << "pan=" << num (s.pan) << "\n";
         for (int m = 0; m < numMixMonitors; ++m)
             t << "monitor" << (m + 1) << "=" << num (s.monDb[(size_t) m]) << "\n";
+        for (int m = 0; m < numMixFills; ++m)
+            t << "fill" << (m + 1) << "=" << num (s.fillDb[(size_t) m]) << "\n";
         for (int f = 0; f < numMixFx; ++f)
             t << "fx" << (f + 1) << "=" << num (s.fxDb[(size_t) f]) << "\n";
+        t << "iem=" << s.iem << "\n";
         t << "record=" << recordWords[(int) s.record] << "\n";
         t << "direct=" << (s.directReturn + 1) << "\n";
         t << "link=" << (s.link ? 1 : 0) << "\n";
@@ -140,6 +148,8 @@ namespace
         t << "return=" << num (s.returnDb) << "\n";
         for (int m = 0; m < numMixMonitors; ++m)
             t << "monitor" << (m + 1) << "=" << num (s.monDb[(size_t) m]) << "\n";
+        for (int m = 0; m < numMixFills; ++m)
+            t << "fill" << (m + 1) << "=" << num (s.fillDb[(size_t) m]) << "\n";
         t << "reclevel=" << num (s.recDb) << "\n";
         t << "[fx " << (f + 1) << " effect]\n" << juce::String (s.effect.toText());
         t << "[fx " << (f + 1) << " eq]\n" << juce::String (s.eq.toText());
@@ -153,10 +163,14 @@ namespace
         t << "mute=" << (s.mute ? 1 : 0) << "\n";
         t << "mono=" << (s.mono ? 1 : 0) << "\n";
         if (o > 0)
-        {
             t << "prefader=" << (s.preFader ? 1 : 0) << "\n";
+        if (isMonitorOutput (o))
+        {
             t << "tap=" << tapWords[(int) s.tap] << "\n";
+            t << "inears=" << (s.inEars ? 1 : 0) << "\n";
         }
+        if (isFillOutput (o))
+            t << "source=" << (s.follow ? "main" : "sends") << "\n";
         if (withSockets)
         {
             t << "return=" << (s.firstReturn + 1) << "\n";
@@ -250,9 +264,14 @@ namespace
                 for (int m = 0; m < numMixMonitors; ++m)
                     if (const auto key = "monitor" + juce::String (m + 1); sec.values.containsKey (key))
                         ch.monDb[(size_t) m] = juce::jlimit (mixOffDb, 10.0f, sec.values[key].getFloatValue());
+                for (int m = 0; m < numMixFills; ++m)
+                    if (const auto key = "fill" + juce::String (m + 1); sec.values.containsKey (key))
+                        ch.fillDb[(size_t) m] = juce::jlimit (mixOffDb, 10.0f, sec.values[key].getFloatValue());
                 for (int k = 0; k < numMixFx; ++k)
                     if (const auto key = "fx" + juce::String (k + 1); sec.values.containsKey (key))
                         ch.fxDb[(size_t) k] = juce::jlimit (mixOffDb, 10.0f, sec.values[key].getFloatValue());
+                // A file from before the in-ear channels has no iem line: every channel in it is an ordinary one, as it was.
+                ch.iem = juce::jlimit (0, numMixMonitors, sec.values["iem"].getIntValue());
                 if (has ("link"))    ch.link = b ("link") && c + 1 < numMixChannels;
                 if (has ("direct"))  ch.directReturn = juce::jlimit (-1, 7, sec.values["direct"].getIntValue() - 1);
                 if (has ("record"))
@@ -308,6 +327,9 @@ namespace
                 for (int m = 0; m < numMixMonitors; ++m)
                     if (const auto key = "monitor" + juce::String (m + 1); sec.values.containsKey (key))
                         fxs.monDb[(size_t) m] = juce::jlimit (mixOffDb, 10.0f, sec.values[key].getFloatValue());
+                for (int m = 0; m < numMixFills; ++m)
+                    if (const auto key = "fill" + juce::String (m + 1); sec.values.containsKey (key))
+                        fxs.fillDb[(size_t) m] = juce::jlimit (mixOffDb, 10.0f, sec.values[key].getFloatValue());
             }
             else if (words[0] == "output")
             {
@@ -318,7 +340,8 @@ namespace
                     if (key == outputKeys[k])
                         o = k;
 
-                const int part = o == 0 ? mainPart : monitorParts;
+                // The fills belong to the venue, with the main output: a delay speaker is part of the room.
+                const int part = o == 0 || isFillOutput (o) ? mainPart : monitorParts;
                 if (o < 0 || (wanted & part) == 0)
                     continue;
 
@@ -340,8 +363,13 @@ namespace
                     for (int k = 0; k < 3; ++k)
                         if (sec.values["tap"] == tapWords[k])
                             out.tap = (TapPoint) k;
+                // A monitor saved before 29 Nov 2026 has no inears line: in stereo it was the in-ears, in mono a wedge.
+                if (isMonitorOutput (o))
+                    out.inEars = has ("inears") ? b ("inears") : (has ("mono") ? ! out.mono : out.inEars);
+                if (has ("source"))   out.follow = sec.values["source"] != "sends";
 
-                if ((wanted & socketParts) != 0 || o > 0)
+                // The main's and the fills' sockets belong to the rig, not to a venue, so only the app's own memory sets them.
+                if ((wanted & socketParts) != 0 || isMonitorOutput (o))
                 {
                     if (has ("return")) out.firstReturn = juce::jlimit (-1, 7, sec.values["return"].getIntValue() - 1);
                     if (has ("pair"))   out.pair = b ("pair");
@@ -428,6 +456,9 @@ const std::vector<std::string>& mixerFxChoices()
 
 juce::String mixOutputName (int output)
 {
+    if (isFillOutput (output))
+        return "Fill " + juce::String (output - firstFillOutput + 1);
+
     return output == 0 ? "Main" : "Monitor " + juce::String (output);
 }
 
@@ -445,7 +476,8 @@ MixerSetup defaultMixerSetup()
         { "Bass",            8, true,  20.0f },
         { "Duo vocal",       0, false, 90.0f },
         { "Duo instrument",  1, false, 60.0f },
-        { "Vocal (in-ears)", 5, false, 90.0f } };
+        { "Vocal (in-ears)", 5, false, 90.0f },
+        { "Duo vocal (in-ears)", 0, false, 90.0f } };
 
     for (int c = 0; c < numMixChannels; ++c)
     {
@@ -461,10 +493,16 @@ MixerSetup defaultMixerSetup()
     // The stomp has no effects chain: its EQ and compressor are here (Tom, 25 Nov 2026).
     s.channel[2].strip.slots[stripComp].on = true;
     s.channel[2].strip.slots[stripComp].setParam ("ratio", 4.0f);
-    // The in-ear copy of the vocal feeds no speakers, only Tom's monitor.
-    s.channel[7].faderDb = mixOffDb;
-    s.channel[7].monDb = { 0.0f, mixOffDb };
-    s.channel[7].record = RecordPoint::none;
+    // The in-ear copies of the two vocals (Tom, 29 Nov 2026): each one's fader is its send into
+    // that singer's in-ears alone, and each sounds only while its monitor is set to in-ears.
+    for (const int c : { 7, 8 })
+    {
+        s.channel[(size_t) c].iem = c == 7 ? 1 : 2;
+        s.channel[(size_t) c].faderDb = 0.0f;
+        s.channel[(size_t) c].monDb = { mixOffDb, mixOffDb };
+        s.channel[(size_t) c].record = RecordPoint::none;
+    }
+    s.channel[7].on = true;         // silent until monitor 1 is set to in-ears
 
     s.fx[0] = { "Vocal plate", true, {}, 180.0f, 9000.0f, 0.0f, { mixOffDb, mixOffDb } };
     s.fx[0].effect.slots.push_back (slot ("plate", true, { { "reverb", 5.0f }, { "decay", 5.0f }, { "predelay", 30.0f }, { "tone", 6.0f }, { "lowcut", 20.0f } }));
@@ -480,11 +518,12 @@ MixerSetup defaultMixerSetup()
     for (int o = 0; o < numMixOutputs; ++o)
     {
         auto& out = s.output[(size_t) o];
-        out.name = o == 0 ? juce::String ("Main") : (o == 1 ? juce::String ("Tom") : juce::String ("Duo partner"));
+        out.name = o == 0 ? juce::String ("Main") : o == 1 ? juce::String ("Tom") : o == 2 ? juce::String ("Duo partner") : mixOutputName (o);
         out.chain = defaultOutputModel();
         out.mono = true;
-        out.firstReturn = o == 0 ? 4 : o + 1;
+        out.firstReturn = o == 0 ? 4 : isFillOutput (o) ? -1 : o + 1;      // the fills start on no socket, so they change nothing until one is chosen
         out.pair = o == 0;
+        out.preFader = ! isFillOutput (o);      // a fill on its own sends is an aux: after the faders
     }
 
     s.rec.chain = defaultRecordModel();
@@ -526,8 +565,10 @@ void Mixer::pushChannel (int c, bool first)
     a.recPan.store (s.recPan);
     a.mute.store (s.mute);
     for (int m = 0; m < numMixMonitors; ++m)   a.mon[(size_t) m].store (gainOf (s.monDb[(size_t) m]));
+    for (int m = 0; m < numMixFills; ++m)      a.fill[(size_t) m].store (gainOf (s.fillDb[(size_t) m]));
     for (int f = 0; f < numMixFx; ++f)         a.fx[(size_t) f].store (gainOf (sendDb (c, f)));
     a.on.store (s.on);
+    pushInEars();
 
     fx::ChainModel tone, squeeze;
     tone.slots.assign (s.strip.slots.begin(), s.strip.slots.begin() + stripSplit);
@@ -556,6 +597,7 @@ void Mixer::pushFx (int f, bool first)
     a.ret.store (gainOf (s.returnDb));
     a.recGain.store (gainOf (s.recDb));
     for (int m = 0; m < numMixMonitors; ++m)   a.mon[(size_t) m].store (gainOf (s.monDb[(size_t) m]));
+    for (int m = 0; m < numMixFills; ++m)      a.fill[(size_t) m].store (gainOf (s.fillDb[(size_t) m]));
     a.filter.setParam ("lowcut", s.lowCutHz);
     a.filter.setParam ("highcut", s.highCutHz);
     a.on.store (s.on);
@@ -580,6 +622,9 @@ void Mixer::pushOutput (int o, bool first)
     a.tap.store ((int) s.tap);
     a.pair.store (s.pair);
     a.firstReturn.store (s.firstReturn);
+    a.inEars.store (isMonitorOutput (o) && s.inEars);
+    a.follow.store (isFillOutput (o) && s.follow);
+    pushInEars();
 
     const auto set = (size_t) (o == 0 ? mainSet.load() : 0);
 
@@ -592,6 +637,46 @@ void Mixer::pushOutput (int o, bool first)
     if (first && o == 0)
         for (auto& side : a.chain[1 - set])
             side.setModel (s.chain);
+}
+
+bool Mixer::inEarLive (int c) const noexcept
+{
+    if (c < 0 || c >= numMixChannels)
+        return false;
+
+    const int iem = now.channel[(size_t) c].iem;
+    return iem >= 1 && iem <= numMixMonitors && now.output[(size_t) iem].inEars;
+}
+
+bool Mixer::sendTakenByInEars (int c, int m) const noexcept
+{
+    if (c < 0 || c >= numMixChannels || m < 0 || m >= numMixMonitors || now.channel[(size_t) c].iem != 0)
+        return false;
+
+    const int socket = now.channel[(size_t) c].socket;
+
+    for (int d = 0; d < numMixChannels; ++d)
+        if (d != c && now.channel[(size_t) d].iem == m + 1 && now.channel[(size_t) d].on && socket >= 0
+            && now.channel[(size_t) d].socket == socket && inEarLive (d))
+            return true;
+
+    return false;
+}
+
+void Mixer::pushInEars() noexcept
+{
+    for (int c = 0; c < numMixChannels; ++c)
+    {
+        const int iem = now.channel[(size_t) c].iem;
+        chans[(size_t) c].iemTo.store (iem <= 0 ? -1 : inEarLive (c) ? iem - 1 : -2);
+
+        int taken = 0;
+        for (int m = 0; m < numMixMonitors; ++m)
+            if (sendTakenByInEars (c, m))
+                taken |= 1 << m;
+
+        chans[(size_t) c].monTaken.store (taken);
+    }
 }
 
 void Mixer::pushRecord (bool first)
@@ -812,13 +897,14 @@ void Mixer::setOutput (int o, const MixOutputSetup& s)
     before.firstReturn = after.firstReturn = 0;
     before.pair = after.pair = true;
     const bool sameSound = before.levelDb == after.levelDb && before.mute == after.mute && before.mono == after.mono
-                           && before.preFader == after.preFader && before.name == after.name && before.chain.toText() == after.chain.toText();
+                           && before.preFader == after.preFader && before.name == after.name && before.chain.toText() == after.chain.toText()
+                           && before.follow == after.follow;
 
     now.output[(size_t) o] = s;
     pushOutput (o);
 
-    if (o == 0)     venueDirty = venueDirty || ! sameSound;
-    else            monitorsDirty = true;
+    if (o == 0 || isFillOutput (o))     venueDirty = venueDirty || ! sameSound;
+    else                                monitorsDirty = true;
 
     markChanged();
 }
@@ -884,13 +970,15 @@ juce::String Mixer::venueText() const
     writeOutput (t, 0, now.output[0], false);
     for (int f = 0; f < numMixFx; ++f)
         writeFx (t, f, now.fx[(size_t) f]);
+    for (int o = firstFillOutput; o < numMixOutputs; ++o)
+        writeOutput (t, o, now.output[(size_t) o], false);     // the delay fills: part of the room
     return t;
 }
 
 juce::String Mixer::monitorsText() const
 {
     juce::String t ("# GigRig mixer: MONITORS. How the two monitor mixes go out: sockets, mono or stereo, level and processing.\n");
-    for (int o = 1; o < numMixOutputs; ++o)
+    for (int o = 1; o < firstFillOutput; ++o)
         writeOutput (t, o, now.output[(size_t) o], true);
     return t;
 }
@@ -994,7 +1082,7 @@ juce::String Mixer::loadMonitors (const juce::String& name)
     if ((readInto (next, text, monitorParts) & monitorParts) == 0)
         return "'" + name + "' holds no monitor outputs.";
 
-    for (int o = 1; o < numMixOutputs; ++o)
+    for (int o = 1; o < firstFillOutput; ++o)
     {
         now.output[(size_t) o] = next.output[(size_t) o];
         pushOutput (o);
@@ -1082,6 +1170,18 @@ juce::String Mixer::applyVenue (const MixerSetup& from, const juce::String& name
     now.fx = from.fx;
     for (int f = 0; f < numMixFx; ++f)
         pushFx (f);
+
+    // The fills come with the venue, on the rig's own sockets, and never louder in a jump either.
+    for (int o = firstFillOutput; o < numMixOutputs; ++o)
+    {
+        auto fill = from.output[(size_t) o];
+        const auto& was = now.output[(size_t) o];
+        fill.firstReturn = was.firstReturn;
+        fill.pair = was.pair;
+        fill.levelDb = juce::jmin (fill.levelDb, was.levelDb);
+        now.output[(size_t) o] = fill;
+        pushOutput (o);
+    }
 
     venue = name;
     venueDirty = false;
@@ -1367,7 +1467,7 @@ void Mixer::lookAt (Look what, int index, bool beforeEq, juce::uint32 nowMs)
     lookIndex = what == Look::nothing ? 0 : index;
     lookBefore = what != Look::nothing && beforeEq;
     lookAskedAt = nowMs;
-    lookCode.store (what == Look::nothing ? -1 : (lookIndex | (lookBefore ? 8 : 0) | (what == Look::output ? 16 : 0)));
+    lookCode.store (what == Look::nothing ? -1 : (lookIndex | (lookBefore ? lookBeforeBit : 0) | (what == Look::output ? lookOutputBit : 0)));
 }
 
 void Mixer::stopLookingIfUnasked (juce::uint32 nowMs)
@@ -1549,8 +1649,9 @@ int Mixer::writeStarterPresets()
     write (Preset::monitors, "Two wedges (mono)", monitorsText());
     write (Preset::output, "Flat", outputText (0));
 
-    // A duo partner who sings and plays one instrument: the two duo channels on, into both monitors.
-    now.channel[5].on = now.channel[6].on = true;
+    // A duo partner who sings and plays one instrument: the two duo channels on, into both monitors,
+    // and the partner's in-ear vocal (heard only when the monitors are in-ears).
+    now.channel[5].on = now.channel[6].on = now.channel[8].on = true;
     write (Preset::act, "Duo (partner sings and plays)", actText());
 
     // In-ears: each monitor in stereo on its own pair of sockets.
@@ -1558,6 +1659,7 @@ int Mixer::writeStarterPresets()
     now.output[1].mono = now.output[2].mono = false;
     now.output[1].firstReturn = 0;  now.output[1].pair = true;
     now.output[2].firstReturn = 2;  now.output[2].pair = true;
+    now.output[1].inEars = now.output[2].inEars = true;
     write (Preset::monitors, "Two in-ears (stereo)", monitorsText());
 
     // A small powered PA whose own limiter acts early and sounds bad: this one catches the peaks first.
@@ -1598,7 +1700,7 @@ juce::StringArray Mixer::warnings (const std::function<juce::String (int)>& sock
         {
             const auto& other = now.channel[(size_t) d];
             if (other.on && other.socket == ch.socket && ch.socket >= 0 && ! ch.mute && ! other.mute
-                && ch.faderDb > mixOffDb && other.faderDb > mixOffDb)
+                && ch.faderDb > mixOffDb && other.faderDb > mixOffDb && ch.iem == 0 && other.iem == 0)
                 w.add ("Channels " + juce::String (c + 1) + " and " + juce::String (d + 1) + " both listen to socket " + juce::String (ch.socket + 1)
                        + " and both feed the main mix, so that sound is in it twice.");
         }
@@ -1660,10 +1762,19 @@ juce::String Mixer::reportText() const
             continue;
         }
 
+        if (ch.iem > 0)
+            t << "IN-EAR channel for monitor " << ch.iem << " (" << now.output[(size_t) ch.iem].name << "), "
+              << (inEarLive (c) ? juce::String ("sounding: that monitor is set to in-ears") : juce::String ("silent: that monitor is set to a wedge")) << "; its fader is its send there, ";
         t << "socket " << (ch.socket >= 0 ? juce::String (ch.socket + 1) : juce::String ("none")) << ", trim " << juce::String (ch.trimDb, 1) << " dB, fader "
           << (ch.mute ? juce::String ("MUTED") : dbText (ch.faderDb)) << ", pan " << (std::abs (ch.pan) < 0.01f ? juce::String ("centre") : juce::String (ch.pan, 2));
-        for (int m = 0; m < numMixMonitors; ++m)
-            t << ", monitor " << (m + 1) << " " << dbText (ch.monDb[(size_t) m]);
+        if (ch.iem == 0)
+        {
+            for (int m = 0; m < numMixMonitors; ++m)
+                t << ", monitor " << (m + 1) << " " << (sendTakenByInEars (c, m) ? juce::String ("taken by its in-ear channel") : dbText (ch.monDb[(size_t) m]));
+            for (int m = 0; m < numMixFills; ++m)
+                if (! now.output[(size_t) (firstFillOutput + m)].follow)
+                    t << ", fill " << (m + 1) << " " << dbText (ch.fillDb[(size_t) m]);
+        }
         for (int f = 0; f < numMixFx; ++f)
             if (sendDb (c, f) > mixOffDb || hasSongSend (c, f))
                 t << ", to " << now.fx[(size_t) f].name << " " << dbText (sendDb (c, f)) << (hasSongSend (c, f) ? " (this song's own; the act says " + dbText (ch.fxDb[(size_t) f]) + ")" : juce::String());
@@ -1693,6 +1804,9 @@ juce::String Mixer::reportText() const
         for (int m = 0; m < numMixMonitors; ++m)
             if (s.monDb[(size_t) m] > mixOffDb)
                 t << ", to monitor " << (m + 1) << " " << dbText (s.monDb[(size_t) m]);
+        for (int m = 0; m < numMixFills; ++m)
+            if (s.fillDb[(size_t) m] > mixOffDb && ! now.output[(size_t) (firstFillOutput + m)].follow)
+                t << ", to fill " << (m + 1) << " " << dbText (s.fillDb[(size_t) m]);
         t << "\n";
     }
 
@@ -1703,15 +1817,20 @@ juce::String Mixer::reportText() const
         if (s.firstReturn < 0)  t << "not connected";
         else                    t << "return " << (s.firstReturn + 1) << (s.pair ? " and " + juce::String (s.firstReturn + 2) : juce::String());
         t << ", " << (s.mono ? "mono" : "stereo") << ", level " << (s.mute ? juce::String ("MUTED") : dbText (s.levelDb));
-        if (o > 0)
+        if (isMonitorOutput (o))
+            t << ", " << (s.inEars ? "IN-EARS" : "wedge");
+        if (isFillOutput (o))
+            t << ", " << (s.follow ? juce::String ("follows the main mix") : juce::String ("its own sends, taken ") + (s.preFader ? "before" : "after") + " the faders");
+        if (isMonitorOutput (o))
             t << ", sends taken " << (s.preFader ? "before" : "after") << " the faders";
-        if (o > 0)
+        if (isMonitorOutput (o))
             t << " and " << (s.tap == TapPoint::beforeProcessing ? "before each channel's processing" : s.tap == TapPoint::afterEq ? "after each channel's EQ (before its compressors)" : "after each channel's compressors");
         t << ", EQ " << (s.chain.slots[outEq].on ? "on" : "off") << ", notches " << (s.chain.slots[outNotches].on ? "on" : "off")
           << ", compressor " << (s.chain.slots[outComp].on ? "on" : "off") << ", bus compressor " << (s.chain.slots[outBus].on ? "on" : "off")
           << ", tape " << (s.chain.slots[outTape].on ? "on" : "off")
           << ", limiter " << (s.chain.slots[outLimiter].on ? "on at " + juce::String (s.chain.slots[outLimiter].param ("ceiling", -1.0f), 1) + " dB" : juce::String ("off"))
-          << ", delay " << juce::String (s.chain.slots[outDelay].on ? s.chain.slots[outDelay].param ("ms", 0.0f) : 0.0f, 1) << " ms\n";
+          << ", delay " << juce::String (s.chain.slots[outDelay].on ? s.chain.slots[outDelay].param ("ms", 0.0f) : 0.0f, 1) << " ms"
+          << " (" << juce::String ((s.chain.slots[outDelay].on ? s.chain.slots[outDelay].param ("ms", 0.0f) : 0.0f) * metresPerMs, 1) << " m)\n";
     }
 
     const auto l = load();
@@ -1759,7 +1878,7 @@ void Mixer::prepare (double sampleRate, int maxBlock)
         c.strip2.prepare (rate, capacity);
         c.wasOn = false;
         c.trimG = c.mainL = c.mainR = c.directG = c.recL = c.recR = {};
-        c.monL = {}; c.monR = {}; c.fxG = {};
+        c.monL = {}; c.monR = {}; c.fillL = {}; c.fillR = {}; c.fxG = {};
     }
 
     for (auto& f : fxs)
@@ -1769,7 +1888,7 @@ void Mixer::prepare (double sampleRate, int maxBlock)
         f.filter.prepare (rate, capacity);
         f.in.assign ((size_t) capacity, 0.0f);
         f.wet.assign ((size_t) capacity, 0.0f);
-        f.retG = {}; f.recG = {}; f.monG = {};
+        f.retG = {}; f.recG = {}; f.monG = {}; f.fillG = {};
         f.live = false;
     }
 
@@ -1840,7 +1959,8 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
     for (int c = 0; c < numMixChannels; ++c)
     {
         auto& ch = chans[(size_t) c];
-        const bool on = ch.on.load (std::memory_order_relaxed);
+        // An in-ear channel whose monitor is not set to in-ears is as good as off.
+        const bool on = ch.on.load (std::memory_order_relaxed) && ch.iemTo.load (std::memory_order_relaxed) != -2;
 
         // A channel switched off fades out before it stops being worked on.
         if (! on && ! ch.wasOn)
@@ -1863,7 +1983,7 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
 
         // The EQ curve's live picture: a copy of this channel for the screen, read only (Spectrum.h).
         const int looking = lookCode.load (std::memory_order_relaxed);
-        if (looking == (c | 8))
+        if (looking == (c | lookBeforeBit))
             lookTap.write (pre, nullptr, n);
 
         juce::FloatVectorOperations::copy (post, pre, n);
@@ -1923,7 +2043,10 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
     for (int c = 0; c < numMixChannels; ++c)
     {
         auto& ch = chans[(size_t) c];
-        const bool on = ch.on.load (std::memory_order_relaxed);
+        const int iemTo = ch.iemTo.load (std::memory_order_relaxed);
+        const bool on = ch.on.load (std::memory_order_relaxed) && iemTo != -2;
+        const bool inEar = iemTo >= 0;      // its fader is its send to that one monitor, and it goes nowhere else
+        const int taken = ch.monTaken.load (std::memory_order_relaxed);
 
         // A channel switched off fades out before it stops being worked on. (Its file, if it has
         // one, still gets this block, as silence, so every file of a recording stays the same length.)
@@ -2015,14 +2138,15 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         raise (ch.peak, peakOf (work, n));
 
         const float fader = on && ! ch.mute.load (std::memory_order_relaxed) ? ch.fader.load (std::memory_order_relaxed) : 0.0f;
+        const float toMain = inEar ? 0.0f : fader;     // an in-ear channel is never in the main mix, a reverb or the recording mix
         const float pan = ch.pan.load (std::memory_order_relaxed);
         const float left = juce::jmin (1.0f, 1.0f - pan), right = juce::jmin (1.0f, 1.0f + pan);    // centre is full level on both sides
         bool sounding = false;
 
-        ch.mainL.advance (fader * left, fastStep, n, start, step);
+        ch.mainL.advance (toMain * left, fastStep, n, start, step);
         addGliding (outs[0].bus[0].data(), forMain, start, step, n);
         sounding = sounding || ch.mainL.now != 0.0f;
-        ch.mainR.advance (fader * right, fastStep, n, start, step);
+        ch.mainR.advance (toMain * right, fastStep, n, start, step);
         addGliding (outs[0].bus[1].data(), forMain, start, step, n);
         sounding = sounding || ch.mainR.now != 0.0f;
 
@@ -2031,7 +2155,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         if (recMixing)
         {
             const float recPan = ch.recPan.load (std::memory_order_relaxed);
-            const float recLevel = fader * ch.recGain.load (std::memory_order_relaxed);
+            const float recLevel = toMain * ch.recGain.load (std::memory_order_relaxed);
             ch.recL.advance (recLevel * juce::jmin (1.0f, 1.0f - recPan), fastStep, n, start, step);
             addGliding (recOut.bus[0].data(), forMain, start, step, n);
             ch.recR.advance (recLevel * juce::jmin (1.0f, 1.0f + recPan), fastStep, n, start, step);
@@ -2041,8 +2165,14 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         for (int m = 0; m < numMixMonitors; ++m)
         {
             auto& out = outs[(size_t) (m + 1)];
-            const float send = ! on ? 0.0f : ch.mon[(size_t) m].load (std::memory_order_relaxed) * (out.preFader.load (std::memory_order_relaxed) ? 1.0f : fader);
-            const int tap = out.tap.load (std::memory_order_relaxed);
+            // An in-ear channel: its fader into its own monitor, after all its processing, whatever the
+            // monitor's tap point or pre/post choice. An ordinary channel whose send an in-ear channel has
+            // taken sends nothing there, so the voice is not in the in-ears twice.
+            const float send = ! on ? 0.0f
+                             : inEar ? (m == iemTo ? fader : 0.0f)
+                             : (taken & (1 << m)) != 0 ? 0.0f
+                             : ch.mon[(size_t) m].load (std::memory_order_relaxed) * (out.preFader.load (std::memory_order_relaxed) ? 1.0f : fader);
+            const int tap = inEar ? 2 : out.tap.load (std::memory_order_relaxed);
             const float* from = tap == 0 ? tapPre : tap == 1 ? tapMid : work;
             ch.monL[(size_t) m].advance (send * left, fastStep, n, start, step);
             addGliding (out.bus[0].data(), from, start, step, n);
@@ -2051,9 +2181,23 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
             sounding = sounding || ch.monL[(size_t) m].now != 0.0f || ch.monR[(size_t) m].now != 0.0f;
         }
 
+        // A fill on its own sends (an aux, a sub): the channel as the main mix hears it, before or after its fader.
+        for (int m = 0; m < numMixFills; ++m)
+        {
+            auto& out = outs[(size_t) (firstFillOutput + m)];
+            const bool own = ! out.follow.load (std::memory_order_relaxed);
+            const float send = ! on || inEar || ! own ? 0.0f
+                             : ch.fill[(size_t) m].load (std::memory_order_relaxed) * (out.preFader.load (std::memory_order_relaxed) ? 1.0f : fader);
+            ch.fillL[(size_t) m].advance (send * left, fastStep, n, start, step);
+            addGliding (out.bus[0].data(), forMain, start, step, n);
+            ch.fillR[(size_t) m].advance (send * right, fastStep, n, start, step);
+            addGliding (out.bus[1].data(), forMain, start, step, n);
+            sounding = sounding || ch.fillL[(size_t) m].now != 0.0f || ch.fillR[(size_t) m].now != 0.0f;
+        }
+
         for (int f = 0; f < numMixFx; ++f)
         {
-            ch.fxG[(size_t) f].advance (fader * ch.fx[(size_t) f].load (std::memory_order_relaxed), fastStep, n, start, step);
+            ch.fxG[(size_t) f].advance (toMain * ch.fx[(size_t) f].load (std::memory_order_relaxed), fastStep, n, start, step);
             addGliding (fxs[(size_t) f].in.data(), forMain, start, step, n);
             sounding = sounding || ch.fxG[(size_t) f].now != 0.0f;
         }
@@ -2126,6 +2270,16 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
             sounding = sounding || f.monG[(size_t) m].now != 0.0f;
         }
 
+        for (int m = 0; m < numMixFills; ++m)
+        {
+            auto& out = outs[(size_t) (firstFillOutput + m)];
+            const bool own = ! out.follow.load (std::memory_order_relaxed);
+            f.fillG[(size_t) m].advance (on && own ? f.fill[(size_t) m].load (std::memory_order_relaxed) : 0.0f, fastStep, n, start, step);
+            addGliding (out.bus[0].data(), wet, start, step, n);
+            addGliding (out.bus[1].data(), wet, start, step, n);
+            sounding = sounding || f.fillG[(size_t) m].now != 0.0f;
+        }
+
         f.live = on || sounding;
     }
 
@@ -2156,6 +2310,11 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
     for (int o = 0; o < numMixOutputs; ++o)
     {
         auto& out = outs[(size_t) o];
+
+        // A fill that follows the main mix is worked on last, from what the main output sends (below).
+        if (isFillOutput (o) && out.follow.load (std::memory_order_relaxed))
+            continue;
+
         const bool mono = out.mono.load (std::memory_order_relaxed);
         float* left = out.bus[0].data();
         float* right = out.bus[1].data();
@@ -2168,7 +2327,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         float* const bus[2] { left, right };
         const int looking = lookCode.load (std::memory_order_relaxed);
 
-        if (looking == (o | 16 | 8))
+        if (looking == (o | lookOutputBit | lookBeforeBit))
             lookTap.write (left, mono ? nullptr : right, n);
 
         if (o == 0)
@@ -2230,7 +2389,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
             raise (out.peak[(size_t) s], peakOf (to, n));
         }
 
-        if (looking == (o | 16))
+        if (looking == (o | lookOutputBit))
             lookTap.write (out.buf[0].data(), out.buf[1].data(), n);
     }
 
@@ -2265,11 +2424,22 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         auto& out = outs[0];
         float g = tuneGain;
 
+        // A fill on its own sends is part of the front of house too, so it goes silent with the main.
+        std::array<Out*, 1 + numMixFills> front { &out };
+        int fronts = 1;
+        for (int m = 0; m < numMixFills; ++m)
+            if (! outs[(size_t) (firstFillOutput + m)].follow.load (std::memory_order_relaxed))
+                front[(size_t) fronts++] = &outs[(size_t) (firstFillOutput + m)];
+
         for (int i = 0; i < n; ++i)
         {
             g = target > g ? juce::jmin (target, g + step) : juce::jmax (target, g - step);
-            out.buf[0][(size_t) i] *= g;
-            out.buf[1][(size_t) i] *= g;
+
+            for (int k = 0; k < fronts; ++k)
+            {
+                front[(size_t) k]->buf[0][(size_t) i] *= g;
+                front[(size_t) k]->buf[1][(size_t) i] *= g;
+            }
         }
 
         tuneGain = g;
@@ -2295,6 +2465,56 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         }
 
         breakL = breakR = nullptr;
+    }
+
+    // ---- the fills that follow the main mix: what the main output sends (its level, its own delay,
+    // the tuner and the break music all in it), then the fill's own EQ, limiter, delay and level ----
+    for (int o = firstFillOutput; o < numMixOutputs; ++o)
+    {
+        auto& out = outs[(size_t) o];
+
+        if (! out.follow.load (std::memory_order_relaxed))
+            continue;
+
+        const bool mono = out.mono.load (std::memory_order_relaxed);
+        float* left = out.bus[0].data();
+        float* right = out.bus[1].data();
+
+        if (mono)
+            for (int i = 0; i < n; ++i)
+                left[i] = 0.5f * (outs[0].buf[0][(size_t) i] + outs[0].buf[1][(size_t) i]);
+        else
+        {
+            juce::FloatVectorOperations::copy (left, outs[0].buf[0].data(), n);
+            juce::FloatVectorOperations::copy (right, outs[0].buf[1].data(), n);
+        }
+
+        const int sides = mono ? 1 : 2;
+        float* const bus[2] { left, right };
+        const int looking = lookCode.load (std::memory_order_relaxed);
+
+        if (looking == (o | lookOutputBit | lookBeforeBit))
+            lookTap.write (left, mono ? nullptr : right, n);
+
+        for (int s = 0; s < sides; ++s)
+            out.chain[0][(size_t) s].process (bus[s], n);
+
+        float start, step;
+        out.levelG.advance (out.mute.load (std::memory_order_relaxed) ? 0.0f : out.level.load (std::memory_order_relaxed), fastStep, n, start, step);
+
+        for (int s = 0; s < 2; ++s)
+        {
+            const float* from = bus[mono ? 0 : s];
+            float* to = out.buf[(size_t) s].data();
+
+            for (int i = 0; i < n; ++i)
+                to[i] = from[i] * (start + step * (float) i);       // the main's own fade is already in it
+
+            raise (out.peak[(size_t) s], peakOf (to, n));
+        }
+
+        if (looking == (o | lookOutputBit))
+            lookTap.write (out.buf[0].data(), out.buf[1].data(), n);
     }
 
     rec.endBlock (n);

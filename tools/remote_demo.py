@@ -72,6 +72,11 @@ HEAD = "/* The demo's copy of a real rig's state. MADE BY tools/remote_demo.py c
 TAIL = "window.GIGRIG_DEMO.songs.forEach(function (s) { s.effects = window.GIGRIG_DEMO.fxSets[s.fx]; });\n"
 
 
+# Lists that grow when the app gains one more of something (a mixer channel, an output). Only these
+# are lengthened by top-up; other lists (songs, chains) are Tom's own and stay as captured.
+GROWING = {"mixer.channels", "mixer.outputs"}
+
+
 def top_up(base):
     path = ROOT / "demo-data.js"
     text = path.read_text(encoding="utf-8")
@@ -89,9 +94,13 @@ def top_up(base):
             elif isinstance(value, dict) and isinstance(have[key], dict) and where + key != "types":
                 fill(have[key], value, where + key + ".")
             elif isinstance(value, list) and value and isinstance(value[0], dict) and isinstance(have[key], list):
-                for item in have[key]:
+                for i, item in enumerate(have[key]):
                     if isinstance(item, dict):
-                        fill(item, value[0], where + key + "[].")
+                        fill(item, value[i] if i < len(value) and isinstance(value[i], dict) else value[0], where + key + "[].")
+                # The mixer gained a channel and outputs (29 Nov 2026): the demo takes the new ones as the app has them.
+                if where + key in GROWING and len(value) > len(have[key]):
+                    have[key].extend(value[len(have[key]):])
+                    added.append(where + key + " (more of them)")
 
     fill(data["state"], real, "")
 
