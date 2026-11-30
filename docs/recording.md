@@ -197,6 +197,14 @@ copied to USB and playable as a soundcheck.
 | **Clear the copied ones** | Deletes every recording that is copied and checked, except kept ones. |
 | **Clear all but the kept ones** | Deletes every recording that is not kept, copied or not. |
 
+**Which drives are offered.** On Windows, every drive except the one Windows is on, the one the
+recordings are on, and a CD drive. Up to build 192 only drives Windows calls "removable" were
+offered, and Windows calls a USB hard drive or SSD (and some USB sticks) an ordinary fixed
+drive, so Tom's drive was not found (30 Nov 2026). A second drive inside the computer is
+offered too, which does no harm. The report lists every drive the computer has and what
+Windows calls it. On the rig computer (Linux) it is whatever the desktop has mounted under
+`/media`.
+
 Copying is refused while recording or while a soundcheck plays, and it asks first, because a
 USB drive at work made the sound click on the laptop (20 Nov 2026). **Only copy when nobody is
 listening.** A recording that is being recorded or played cannot be deleted or cleared.
