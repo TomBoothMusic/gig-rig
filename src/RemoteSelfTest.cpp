@@ -416,7 +416,17 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             const bool kept = std::abs (rack.chain (0).model().slots[0].param (first0.id.toStdString(), -999.0f) - first0.max) < 1.0e-4f;
             check (fine (swapped) && types() == "comp,klon,ts,amp" && kept && rack.recipe (0) == juce::StringArray ("Swap base", "Swap drive B")
                      && ! rack.chain (0).model().slots[1].on && rack.chain (0).model().slots[2].on && (bool) api.state()["effects"]["chains"][0]["matches"],
-                   "remote: swapping the drive replaces only the drive's effects, fresh from the new preset (boost off, drive on), and the comp keeps the knob turned before (" + types() + ")");
+                   "remote: swapping the drive replaces only the drive's effects, fresh from the new preset, and the comp keeps the knob turned before (" + types() + ")");
+
+            // A swap by hand keeps the boost as it was (Tom, 1 Dec 2026): the Klon switched on stays on in the new drive.
+            presetDir.getChildFile ("Swap drive C.txt").replaceWithText ("slot=klon\non=0\nslot=fuzz\non=1\n");
+            cmd ("{\"op\":\"fx.slotOn\",\"chain\":0,\"slot\":1,\"on\":true}");
+            const auto boosted = cmd ("{\"op\":\"fx.swap\",\"chain\":0,\"part\":1,\"name\":\"Swap drive C\"}");
+            const bool boostKept = fine (boosted) && types() == "comp,klon,fuzz,amp" && rack.chain (0).model().slots[1].on && rack.chain (0).model().slots[2].on;
+            cmd ("{\"op\":\"fx.slotOn\",\"chain\":0,\"slot\":1,\"on\":false}");
+            cmd ("{\"op\":\"fx.swap\",\"chain\":0,\"part\":1,\"name\":\"Swap drive B\"}");
+            check (boostKept && ! rack.chain (0).model().slots[1].on && types() == "comp,klon,ts,amp",
+                   "remote: swapping the drive by hand keeps the boost as it was, on or off (" + types() + ")");
 
             cmd ("{\"op\":\"fx.move\",\"chain\":0,\"slot\":0,\"to\":3}");
             const bool unmatched = ! (bool) api.state()["effects"]["chains"][0]["matches"];

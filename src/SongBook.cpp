@@ -1115,8 +1115,20 @@ ChainEdit stackPreset (const fx::ChainModel& now, const fx::ChainModel& baseline
     return e;
 }
 
+int boostSlot (const std::vector<fx::SlotModel>& slots)
+{
+    const bool marshall = std::any_of (slots.begin(), slots.end(), [] (const auto& s) { return s.type == "marshall"; });
+    const std::string boost = marshall ? "ts" : "klon";
+
+    for (size_t k = 0; k < slots.size(); ++k)
+        if (slots[k].type == boost)
+            return (int) k;
+
+    return -1;
+}
+
 ChainEdit swapPreset (const fx::ChainModel& now, const fx::ChainModel& baseline, const juce::StringArray& recipe,
-                      int part, const juce::String& name, const PresetLoader& load)
+                      int part, const juce::String& name, const PresetLoader& load, bool keepBoost)
 {
     ChainEdit e;
 
@@ -1151,6 +1163,19 @@ ChainEdit swapPreset (const fx::ChainModel& now, const fx::ChainModel& baseline,
     {
         e.model = keepOthers (fresh, newOwners, now, oldOwners, part);
         e.baseline = sameTypes (baseline, now) ? keepOthers (fresh, newOwners, baseline, oldOwners, part) : e.model;
+
+        // A swap by hand keeps the boost as it was (Tom, 1 Dec 2026): on stays on, off stays off. A song load never comes here.
+        if (keepBoost)
+        {
+            std::vector<fx::SlotModel> oldPart, newPart;
+            std::vector<size_t> newAt;
+            for (size_t k = 0; k < now.slots.size(); ++k)       if (oldOwners[k] == part) oldPart.push_back (now.slots[k]);
+            for (size_t k = 0; k < e.model.slots.size(); ++k)   if (newOwners[k] == part) { newPart.push_back (e.model.slots[k]); newAt.push_back (k); }
+
+            const int was = boostSlot (oldPart), will = boostSlot (newPart);
+            if (was >= 0 && will >= 0)
+                e.model.slots[newAt[(size_t) will]].on = oldPart[(size_t) was].on;
+        }
     }
     else
     {

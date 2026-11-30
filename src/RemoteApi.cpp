@@ -941,7 +941,7 @@ juce::String RemoteApi::doEffects (const juce::String& op, const juce::var& c, j
         readLists();
         const auto name = c.getProperty ("name", {}).toString();
         const auto edit = op == "fx.stack" ? stackPreset (rack.chain (chain).model(), rack.baseline (chain), rack.recipe (chain), name, cachedLoader())
-                                           : swapPreset (rack.chain (chain).model(), rack.baseline (chain), rack.recipe (chain), (int) c.getProperty ("part", -1), name, cachedLoader());
+                                           : swapPreset (rack.chain (chain).model(), rack.baseline (chain), rack.recipe (chain), (int) c.getProperty ("part", -1), name, cachedLoader(), true);
         if (! edit.ok)
             return edit.note;
 

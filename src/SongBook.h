@@ -183,7 +183,11 @@ ChainEdit stackPreset (const fx::ChainModel& now, const fx::ChainModel& baseline
     effect keeps its knobs as they are now; otherwise the chain is built afresh from the new
     recipe ('rebuilt'). A volume pedal keeps where the pedal stands. */
 ChainEdit swapPreset (const fx::ChainModel& now, const fx::ChainModel& baseline, const juce::StringArray& recipe,
-                      int part, const juce::String& name, const PresetLoader&);
+                      int part, const juce::String& name, const PresetLoader&, bool keepBoost = false);
+
+/** Tom's rule (30 Nov 2026): in a drive preset the Klon is the boost; in a preset with the Marshall the
+    Tube Screamer is. The boost's slot in a list of slots, or -1. */
+int boostSlot (const std::vector<fx::SlotModel>&);
 
 /** True when every effect in a preset is a drive (the "Drive" group: the presets the Drive page swaps). */
 bool isDrivePreset (const fx::ChainModel&);

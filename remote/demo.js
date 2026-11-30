@@ -590,6 +590,10 @@ GR.makeDemoRig = (data) =>
                 let at = ampAt (ch);
                 if (op === 'fx.swap')
                 {
+                    // A swap by hand keeps the boost as it was (Tom, 1 Dec 2026): the Klon, or the Tube Screamer beside a Marshall.
+                    const drv = ch.slots.filter ((x) => isDrive (x.type)), boostOf = (list) => list.find ((x) => x.type === (list.some ((y) => y.type === 'marshall') ? 'ts' : 'klon'));
+                    const was = boostOf (drv), will = boostOf (add);
+                    if (was && will) will.on = was.on;
                     const first = ch.slots.findIndex ((x) => isDrive (x.type));
                     if (first >= 0) at = first;
                     ch.slots = ch.slots.filter ((x) => ! isDrive (x.type));

@@ -261,7 +261,8 @@ as a soft tint. Under the pedalboard are three ways in (`remote/fxpages.js`):
   row switches it on or off, **Edit** opens its own page. Its settings travel with it (`fx.move`).
 - **Drive.** The chain's drives as big on/off buttons (a boost and a drive side by side), a way to
   each one's knobs, and the drive **Preset**: one tap swaps the drive preset (`fx.swap`) and every
-  other effect in the chain keeps its knobs. A chain whose drives sit inside one preset (an older
+  other effect in the chain keeps its knobs. The boost stays as it was, on or off (Tom, 1 Dec 2026:
+  only for a swap by hand; a song still loads its drive exactly as saved). A chain whose drives sit inside one preset (an older
   electric preset) gets one tap to rebuild it as **Electric Base 1** + a drive preset, after which
   swaps are one tap. A chain with no drive can **Add drive**. **Update preset** saves the knobs
   turned back into the presets, **Keep for song** keeps the whole chain (which drive included) for
