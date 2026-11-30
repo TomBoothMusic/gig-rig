@@ -298,6 +298,14 @@ What it is and is not:
 - Tap tempo (a tap over Wi-Fi arrives late by a different amount each time, so it belongs on a foot switch).
 - Choosing which effect goes where in one go (drag and drop); for now an effect moves one place at a time.
 
+**A box being typed in is never drawn again under your fingers.** The page draws a screen
+afresh whenever the rig changes or the page changes size, and a phone's keyboard opening
+changes the page's size. Drawn afresh, a box loses the keyboard. So `GR.render` in
+`remote/core.js` waits while a text box has the keyboard, on a screen or in a sheet over it,
+and catches up when the box is left. Up to build 192 it only waited for boxes on a screen, so
+on a Samsung phone the keyboard flashed up and vanished in **Save preset** (Tom, 30 Nov 2026).
+Any new text box gets this for nothing as long as it is inside `#main` or `#sheets`.
+
 ## For developers
 
 ```

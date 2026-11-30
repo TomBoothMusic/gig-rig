@@ -165,6 +165,29 @@ juce::String RecordingLibrary::clear (bool copiedOnly)
 }
 
 //==============================================================================
+bool RecordingLibrary::worthOffering (const juce::File& root, const juce::File& systemRoot, const juce::File& recordingsHome, bool cdRom)
+{
+    if (cdRom || root == juce::File())
+        return false;
+
+    if (root == systemRoot || systemRoot.isAChildOf (root))
+        return false;
+
+    return ! (recordingsHome == root || recordingsHome.isAChildOf (root));
+}
+
+#if ! JUCE_LINUX
+static juce::File systemDriveRoot()
+{
+   #if JUCE_WINDOWS
+    const auto system = juce::File::getSpecialLocation (juce::File::windowsSystemDirectory);
+    return juce::File (system.getFullPathName().substring (0, 3));      // "C:\"
+   #else
+    return juce::File ("/");
+   #endif
+}
+#endif
+
 std::vector<RecordingLibrary::Drive> RecordingLibrary::drives() const
 {
     std::vector<juce::File> roots;
@@ -188,8 +211,11 @@ std::vector<RecordingLibrary::Drive> RecordingLibrary::drives() const
         juce::Array<juce::File> all;
         juce::File::findFileSystemRoots (all);
 
+        const auto systemRoot = systemDriveRoot();
+        const auto home = rootNow();
+
         for (const auto& f : all)
-            if (f.isOnRemovableDrive() && f.isDirectory())
+            if (worthOffering (f, systemRoot, home, f.isOnCDRomDrive()) && f.isDirectory())
                 roots.push_back (f);
        #endif
     }
@@ -464,6 +490,21 @@ juce::String RecordingLibrary::reportText() const
         names.add (d.name + " (" + juce::String (d.freeGb, 1) + " GB free)");
 
     t << "USB drives: " << (names.isEmpty() ? juce::String ("none plugged in") : names.joinIntoString ("; ")) << ".\n";
+
+   #if ! JUCE_LINUX
+    if (! useDrivesOverride)
+    {
+        // Every drive the system has, so a drive that is not offered can be seen and explained.
+        juce::Array<juce::File> every;
+        juce::File::findFileSystemRoots (every);
+        juce::StringArray seen;
+
+        for (const auto& f : every)
+            seen.add (f.getFullPathName() + (f.isOnCDRomDrive() ? " CD" : f.isOnRemovableDrive() ? " removable" : " fixed") + (f.isDirectory() ? "" : ", nothing in it"));
+
+        t << "Drives this computer has: " << seen.joinIntoString ("; ") << ". The system's own: " << systemDriveRoot().getFullPathName() << ".\n";
+    }
+   #endif
 
     if (const auto p = progress(); p.running)
         t << "Copying now: " << p.now << " (" << juce::roundToInt (p.done * 100.0) << "%).\n";

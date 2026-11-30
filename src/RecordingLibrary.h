@@ -71,8 +71,14 @@ public:
     /** Deletes every recording that is not kept (copiedOnly: and has been copied to USB). Says what it did. */
     juce::String clear (bool copiedOnly);
 
-    /** The USB drives plugged in now. */
+    /** The drives a recording can be copied to now. On Linux, what the desktop has mounted. On Windows and the Mac, every
+        drive but the one the system is on and the one the recordings are on (see worthOffering). */
     std::vector<Drive> drives() const;
+
+    /** Windows and Mac: is this drive one to offer? Not only drives Windows calls "removable": a USB hard drive or SSD, and
+        many USB sticks, are reported as ordinary fixed drives, which is why Tom's drive was not found (30 Nov 2026, build 192).
+        So: any drive that is not the system's own, not the one holding the recordings and not a CD. No disk is touched here. */
+    static bool worthOffering (const juce::File& root, const juce::File& systemRoot, const juce::File& recordingsHome, bool cdRom);
     /** Set, these are the drives instead (the self-test does). */
     static inline std::vector<juce::File> drivesOverride;
     static inline bool useDrivesOverride = false;

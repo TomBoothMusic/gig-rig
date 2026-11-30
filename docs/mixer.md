@@ -184,8 +184,8 @@ Monitor 1 on returns 1 and 2 and Monitor 2 on returns 3 and 4.
 
 Tom's ask: on in-ears each singer's vocal needs its own processing (its own EQ and compressor,
 little or no reverb), sent before any fader, and the front-of-house fader never matters to it.
-So a channel can be an **in-ear channel** for one monitor. Channel 8 (**Vocal (in-ears)**) is
-Tom's and channel 9 (**Duo vocal (in-ears)**) the duo partner's; any channel can be made one.
+So a channel can be an **in-ear channel** for one monitor. Channel 8 (**Vocal (IEM)**) is
+Tom's and channel 9 (**Duo vocal (IEM)**) the duo partner's; any channel can be made one.
 
 - **Its fader is its send** into that singer's in-ears, after all of its own processing. It is
   never in the main mix, a reverb, a fill or the recording mix, whatever its other sends say,
@@ -345,8 +345,8 @@ return 0 dB, and the effect's own **Mix** does the same job in both places.
 | Bass | 9 | on |
 | Duo vocal | 1 | off |
 | Duo instrument | 2 | off |
-| Vocal (in-ears) | 6 | on: an in-ear channel for Monitor 1 (Tom), heard only when that monitor is set to in-ears |
-| Duo vocal (in-ears) | 1 | off: an in-ear channel for Monitor 2 (the duo partner) |
+| Vocal (IEM) | 6 | on: an in-ear channel for Monitor 1 (Tom), heard only when that monitor is set to in-ears |
+| Duo vocal (IEM) | 1 | on: an in-ear channel for Monitor 2 (the duo partner), heard only when that monitor is set to in-ears and the duo vocal is on |
 
 Reverbs and delays: **Vocal plate**, **Vocal delay** (follows the song's tempo), **Instrument
 room**, and a spare tape echo (off). Every send starts at off, so nothing has reverb until
