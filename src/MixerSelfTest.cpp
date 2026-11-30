@@ -1192,7 +1192,9 @@ void runMixerSelfTest (const Check& check)
 
     // ---- a muted or unconnected monitor is not worked on (Tom, 30 Nov 2026: crackles in IEM mode) ----
     {
-        Bench b;
+        // On the heap: another Bench on this function's stack overflowed Windows' 1 MB stack.
+        const auto bench = std::make_unique<Bench>();
+        auto& b = *bench;
         auto s = bareSetup();
         s.channel[0].on = true;
         s.channel[0].socket = vocalSocket;
