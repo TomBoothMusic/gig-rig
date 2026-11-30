@@ -613,6 +613,175 @@ void runTunerSelfTest (const std::function<void (bool, const juce::String&)>& ch
         }
     }
 
+    // ---- what the screens show (30 Nov 2026, Tom's first sitting with a real guitar) ----
+    {
+        // A string whose pitch is set moment by moment, with overtones.
+        struct Played
+        {
+            Bench b { 48000.0 };
+            double phase = 0.0, note = 196.0;
+            juce::int64 lastT = -1;
+            std::function<double (double seconds)> cents = [] (double) { return 0.0; };
+
+            Played()
+            {
+                b.source = [this] (int socket, juce::int64 t)
+                {
+                    if (socket != 7)
+                        return 0.0f;
+
+                    if (t != lastT)
+                    {
+                        phase += note * std::pow (2.0, cents ((double) t / b.rate) / 1200.0) / b.rate;
+                        lastT = t;
+                    }
+
+                    return (float) (0.1 * std::sin (twoPi * phase) + 0.04 * std::sin (2.0 * twoPi * phase) + 0.02 * std::sin (3.0 * twoPi * phase));
+                };
+            }
+        };
+
+        // A stiff, bright plain string (Tom's third string tuned down to F sharp): its overtones
+        // are sharp of whole multiples, which pulls the rough reading sharp. The figure must be the
+        // string's own note, the one the strobe shows, and never the rough reading.
+        {
+            const double note = 184.997, stiff = 0.0004;
+            const auto sample = [&] (double x)
+            {
+                double v = 0.0;
+
+                for (int k = 1; k <= 14; ++k)
+                    v += std::pow ((double) k, -0.6) * std::exp (-x * 0.15 * (double) k) * std::sin (twoPi * note * (double) k * std::sqrt (1.0 + stiff * (double) (k * k)) / std::sqrt (1.0 + stiff) * x + 0.7 * (double) k);
+
+                return 0.05 * v;
+            };
+
+            std::vector<float> x (4096);
+            for (size_t i = 0; i < x.size(); ++i)
+                x[i] = (float) sample (0.5 + (double) i / 24000.0);
+
+            double clarity = 0.0;
+            const double rough = centsBetween (Tuner::pitchOf (x.data(), 4096, 24000.0, clarity), note);
+
+            Bench b (96000.0);
+            auto& tuner = b.engine.tuner();
+            b.source = [&] (int socket, juce::int64 t) { return socket == 7 ? (float) sample ((double) t / b.rate) : 0.0f; };
+            tuner.setOn (true);
+            b.run (1.0);
+            const auto r1 = tuner.reading();
+            b.run (1.0);
+            const auto r2 = tuner.reading();
+            check (rough > 6.0 && rough < 20.0 && r2.strobing && r2.name == "F#3" && std::abs (r1.cents) < 0.3 && std::abs (r2.cents) < 0.3 && r2.whole == 0 && r2.inTune
+                       && std::abs (r2.strobe - r1.strobe) < 0.02 && std::abs (r2.picture - r1.picture) < 0.002,
+                   "tuner figure: on a stiff plain string, where the rough reading is " + juce::String (rough, 1) + " cents sharp of the string's own note, the figure is the strobe's ("
+                       + juce::String (r2.cents, 2) + " cents, shown as " + juce::String (r2.whole) + ", in tune) and the picture stands still");
+        }
+
+        // A ringing string wanders a little. The whole figure does not flicker and "in tune" does not come and go.
+        {
+            Played p;
+            std::mt19937 rng (7);
+            std::uniform_real_distribution<double> jitter (-0.6, 0.6);
+            double wobble = 0.0;
+            p.cents = [&] (double x) { wobble += 0.002 * (jitter (rng) - wobble); return 1.5 + 1.2 * std::sin (twoPi * 1.5 * x) + 0.5 * std::sin (twoPi * 4.3 * x) + wobble; };
+            auto& tuner = p.b.engine.tuner();
+            tuner.setOn (true);
+            p.b.run (1.0);
+            int changes = 0, last = tuner.reading().whole, outs = 0;
+            double least = 100.0, most = -100.0;
+
+            for (int i = 0; i < 80; ++i)
+            {
+                p.b.run (0.05);
+                const auto r = tuner.reading();
+                changes += r.whole != last ? 1 : 0;
+                last = r.whole;
+                outs += r.inTune ? 0 : 1;
+                least = juce::jmin (least, r.cents);
+                most = juce::jmax (most, r.cents);
+            }
+
+            check (changes <= 2 && outs == 0 && last >= 1 && last <= 2 && most - least > 0.8,
+                   "tuner figure: a string wandering between " + juce::String (least, 1) + " and " + juce::String (most, 1) + " cents shows whole cents that hold still ("
+                       + juce::String (changes) + " changes in four seconds, resting on " + juce::String (last) + ") and stays in tune throughout");
+        }
+
+        // The in-tune window: 3 cents unless changed, and a string in tune has to go a cent further out to lose it.
+        {
+            Played p;
+            double now = 7.4;
+            p.cents = [&] (double) { return now; };
+            auto& tuner = p.b.engine.tuner();
+            tuner.setOn (true);
+            p.b.run (1.5);
+            const auto far = tuner.reading();
+            now = 2.4;
+            p.b.run (1.5);
+            const auto in = tuner.reading();
+            now = 3.6;
+            p.b.run (1.5);
+            const auto held = tuner.reading();
+            now = 4.6;
+            p.b.run (1.5);
+            const auto out = tuner.reading();
+            now = 3.6;
+            p.b.run (1.5);
+            const auto stillOut = tuner.reading();
+            now = -2.4;
+            p.b.run (1.5);
+            const auto flat = tuner.reading();
+            tuner.setWindow (1.0);
+            p.b.run (0.3);
+            const auto narrow = tuner.reading();
+            tuner.setWindow (3.0);
+            // The whole figure holds until the steadied one is clearly nearer another number, so it is right to within a cent.
+            const auto near = [] (const Tuner::Reading& r, double truth) { return std::abs ((double) r.whole - truth) < 0.85 && std::abs (r.smooth - truth) < 0.25; };
+            check (far.whole == 7 && ! far.inTune && near (in, 2.4) && in.inTune && near (held, 3.6) && held.inTune && near (out, 4.6) && ! out.inTune && ! stillOut.inTune
+                       && near (flat, -2.4) && flat.whole < 0 && flat.inTune && ! narrow.inTune && tuner.statusLine().contains ("cents flat"),
+                   "tuner figure: whole cents (7.4 sharp shows " + juce::String (far.whole) + "; then " + juce::String (in.whole) + ", " + juce::String (held.whole) + ", " + juce::String (out.whole) + ", " + juce::String (flat.whole) + "), in tune within 3 cents either side, held until 4, and the window can be changed");
+        }
+
+        // The bands: the same speed for the same number of cents on every string, slow near the note, still in tune.
+        {
+            const auto moves = [] (double note, double cents, double speed)
+            {
+                Played p;
+                p.note = note;
+                p.cents = [cents] (double) { return cents; };
+                auto& tuner = p.b.engine.tuner();
+                tuner.setSpeed (speed);
+                tuner.setOn (true);
+                p.b.run (1.0);
+                const auto r1 = tuner.reading();
+                const auto t1 = p.b.t;
+                p.b.run (2.0);
+                const auto r2 = tuner.reading();
+                const double rate = (r2.picture - r1.picture) / ((double) (p.b.t - t1) / p.b.rate);
+                tuner.setSpeed (1.0);
+                return std::abs (r2.rate - rate) < 0.002 + 0.02 * std::abs (rate) ? rate : 1000.0;      // the rate it reports is the rate it moves at
+            };
+
+            const double low = moves (82.407, 4.0, 1.0), high = moves (329.628, 4.0, 1.0), flat = moves (196.0, -4.0, 1.0), still = moves (196.0, 0.0, 1.0), twice = moves (196.0, 4.0, 2.0);
+            const double want = 4.0 * Tuner::periodsPerCentSecond;
+            check (std::abs (low - want) < 0.002 && std::abs (high - want) < 0.002 && std::abs (flat + want) < 0.002 && std::abs (still) < 0.0005 && std::abs (twice - 2.0 * want) < 0.004,
+                   "strobe picture: 4 cents out moves the bands as fast on a low E (" + juce::String (low, 4) + ") as on a high E (" + juce::String (high, 4)
+                       + " band widths a second), the other way when flat, not at all in tune (" + juce::String (still, 5) + "), and twice as fast at twice the speed");
+        }
+
+        // The window and the speed are remembered.
+        {
+            Tuner a, c;
+            a.setWindow (4.0);
+            a.setSpeed (2.0);
+            c.loadStateText (a.stateText());
+            Tuner old;
+            old.loadStateText ("[tuner]\nsocket=2\n");
+            check (std::abs (c.inTuneWindow() - 4.0) < 0.01 && std::abs (c.speed() - 2.0) < 0.01 && std::abs (old.inTuneWindow() - 3.0) < 0.01 && std::abs (old.speed() - 1.0) < 0.01
+                       && a.reportText().contains ("In tune within 4.0 cents"),
+                   "tuner figure: the in-tune window and the strobe speed are remembered, and an older memory file gets the usual ones");
+        }
+    }
+
     // ---- a real take (not in the automatic builds: there is no recording in the repository) ----
     // GIGRIG_TUNER_TAKE=<a WAV of a guitar> plays it into the tuner and says what it read, twenty
     // times a second, in tuner-take.txt beside the WAV. For checking on a played

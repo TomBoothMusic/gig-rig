@@ -741,6 +741,9 @@ juce::var RemoteApi::live()
         to->setProperty ("socket", r.socket);
         to->setProperty ("strobing", r.strobing);
         to->setProperty ("strength", tidy ((double) r.strength));
+        to->setProperty ("whole", r.whole);                 // the cents to show: whole, steadied
+        to->setProperty ("inTune", r.inTune);
+        to->setProperty ("rate", std::round (r.rate * 10000.0) / 10000.0);     // how fast the strobe's coarse row moves, periods a second
         l->setProperty ("tuner", juce::var (to));
     }
 

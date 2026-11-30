@@ -166,6 +166,12 @@ Hz, the socket). `fxCatalogue` and `fxMaxSlots` sit at the top of the state, not
 and `strength`. The page's strobe (`GR.strobe` in `remote/screens.js`, called from the live tick
 in `core.js`) moves its bands by the cents and Hz in the live part.
 
+**30 Nov 2026, the tuner's figure:** the live `tuner` gained `whole` (the cents to show: whole,
+steadied), `inTune` and `rate` (how fast the strobe's coarse row moves, in bands a second). The
+page shows these and no longer works them out from `cents`, so the phone and the rig's own
+screen always agree. The in-tune window and the strobe speed are set on the laptop only
+(Tuner, Options); they are not in the state, so the demo data did not change.
+
 The state never holds a folder path or anything else from the computer's own disk layout: the
 demo's data is a copy of a real state and is committed to a repository that may be public.
 

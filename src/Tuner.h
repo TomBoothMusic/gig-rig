@@ -28,6 +28,19 @@ namespace gigrig
     stands still when the string is in tune and drifts faster the further out it is. The cents
     shown come from the same drift, so the figure and the picture always agree.
 
+    Since 30 Nov 2026 (Tom's first sitting with a real guitar, against his pedal strobe):
+    - The figure the screens show is Reading::whole, whole cents, steadied so that the small
+      wander of a ringing string does not make it flicker; Reading::cents is still the exact one.
+    - "In tune" is Reading::inTune: within setWindow() cents (3 unless changed), and a string that
+      is in tune has to go a cent further out before it stops being so.
+    - The bands move by Reading::picture, which is the same slip geared down and counted in cents,
+      so every string moves at the same speed for the same error and it is slow near the note
+      (setSpeed() makes it faster or slower). Still when in tune, exactly as before.
+    - The figure always comes from the string's own note (the strobe's measurement), never from
+      the rough reading that finds the note's name. A stiff plain string's overtones are sharp of
+      it and pull the rough reading several cents sharp: Tom's third string, tuned down to F
+      sharp, read 7 cents sharp while the strobe stood still.
+
     Threads: the audio thread only copies the socket into a queue (thinned to about 24 kHz).
     The message thread empties the queue and works out the note; nothing here uses a lock or
     the heap on the audio thread. Off, the audio thread does nothing but read one flag. */
@@ -76,6 +89,17 @@ public:
     void setMonitorsKeepGuitars (bool k)                { if (monitorsKeep.exchange (k) != k) dirty = true; }
     bool monitorsKeepGuitars() const noexcept           { return monitorsKeep.load (std::memory_order_relaxed); }
 
+    /** How near the note counts as in tune, in cents either side. */
+    static constexpr double minWindow = 1.0, maxWindow = 8.0;
+    void setWindow (double cents);
+    double inTuneWindow() const noexcept                     { return inTuneWithin; }
+
+    /** How fast the strobe's bands move: 1 is the usual, 2 twice as fast. At 1 the coarse row
+        moves one band along in a second for a string `1 / periodsPerCentSecond` cents out. */
+    static constexpr double minSpeed = 0.25, maxSpeed = 8.0, periodsPerCentSecond = 0.015;
+    void setSpeed (double times);
+    double speed() const noexcept                       { return bandSpeed; }
+
     /** Whether the rig's own screen fills with the strobe tuner while the tuner is on. */
     void setFillsScreen (bool f)                        { if (fills != f) { fills = f; dirty = true; } }
     bool fillsScreen() const noexcept                   { return fills; }
@@ -98,6 +122,11 @@ public:
         bool strobing = false;      // the strobe has locked on to the note
         double strobe = 0.0;        // cycles the sound has slipped against the note's exact frequency since the note began; grows while sharp, shrinks while flat
         float strength = 0.0f;      // how strongly the note is there, 0 to 1 (the strobe's brightness)
+        int whole = 0;              // the cents the screens show: whole, steadied; minus is flat
+        bool inTune = false;        // within the in-tune window (it lets go a cent further out than it takes hold)
+        double smooth = 0.0;        // the steadied cents `whole` and `inTune` come from
+        double picture = 0.0;       // what the bands are drawn from: periods the coarse row has moved (the slip, in cents, geared down)
+        double rate = 0.0;          // how fast `picture` is moving now, periods a second (for a screen that only hears the figures)
     };
 
     /** Works out the note from what has arrived. Call about 20 times a second. */
@@ -145,6 +174,7 @@ private:
     static constexpr int maxSockets = 32;
 
     void restStrobe();
+    void steadyFigure (double seconds);
     void strobeStep (double steadyHz, int newSamples);
 
     std::atomic<bool> on { false }, monitorsKeep { true };
@@ -181,7 +211,9 @@ private:
     bool clearNow = false;              // the last look found a clear note
     juce::int64 strobeAt = 0;
     std::vector<Mark> marks;
-    double refHz = 440.0;
+    double refHz = 440.0, inTuneWithin = 3.0, bandSpeed = 1.0;
+    int fineMidi = -1, smoothMidi = -1; // the note the last exact figure, and the steadied figure, belong to
+    double lastFine = 0.0;
     Reading shown;
     bool dirty = false;
     int readings = 0, timesOn = 0;

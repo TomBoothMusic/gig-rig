@@ -338,7 +338,7 @@ GR.makeDemoRig = (data) =>
         const string = [['E2', 82.41], ['A2', 110], ['D3', 146.83], ['G3', 196], ['B3', 246.94], ['E4', 329.63]][Math.floor (tuning / 9) % 6];
         const ref = st().tuner.reference / 440;
         live.tuner = { on: tuner.on, heard: tuner.on && turn >= 1, name: tuner.on && turn >= 1 ? string[0] : '', cents: tuner.on && turn >= 1 ? Math.round (cents * 10) / 10 : 0,
-                       hz: tuner.on && turn >= 1 ? Math.round (string[1] * ref * Math.pow (2, cents / 1200) * 100) / 100 : 0, strobing: tuner.on && turn >= 1.2, strength: tuner.on && turn >= 1 ? Math.round (Math.max (0.3, 1 - (turn - 1) / 10) * 100) / 100 : 0, socket: tuner.on ? (st().tuner.socket >= 0 ? st().tuner.socket : st().effects.chains[0].socket - 1) : -1 };
+                       hz: tuner.on && turn >= 1 ? Math.round (string[1] * ref * Math.pow (2, cents / 1200) * 100) / 100 : 0, strobing: tuner.on && turn >= 1.2, whole: tuner.on && turn >= 1 ? Math.round (cents) : 0, inTune: tuner.on && turn >= 1 && Math.abs (cents) <= 3, rate: tuner.on && turn >= 1 ? Math.round (cents * 0.015 * 10000) / 10000 : 0, strength: tuner.on && turn >= 1 ? Math.round (Math.max (0.3, 1 - (turn - 1) / 10) * 100) / 100 : 0, socket: tuner.on ? (st().tuner.socket >= 0 ? st().tuner.socket : st().effects.chains[0].socket - 1) : -1 };
 
         const m = st().mixer;
 

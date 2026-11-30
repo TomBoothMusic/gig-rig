@@ -141,6 +141,28 @@ void Tuner::setReference (double hz)
     }
 }
 
+void Tuner::setWindow (double cents)
+{
+    cents = juce::jlimit (minWindow, maxWindow, cents);
+
+    if (std::abs (cents - inTuneWithin) > 1.0e-6)
+    {
+        inTuneWithin = cents;
+        dirty = true;
+    }
+}
+
+void Tuner::setSpeed (double times)
+{
+    times = juce::jlimit (minSpeed, maxSpeed, times);
+
+    if (std::abs (times - bandSpeed) > 1.0e-6)
+    {
+        bandSpeed = times;
+        dirty = true;
+    }
+}
+
 //==============================================================================
 void Tuner::prepare (double sampleRate)
 {
@@ -421,8 +443,38 @@ void Tuner::restStrobe()
     strobeBase = 0.0;
     clearNow = false;
     marks.clear();
+    fineMidi = -1;
+    smoothMidi = -1;
     shown.strobing = false;
     shown.strength = 0.0f;
+}
+
+void Tuner::steadyFigure (double seconds)
+{
+    // What the screens show (Tom, 30 Nov 2026): whole cents that do not flicker with the small
+    // wander of a ringing string, and an "in tune" that such a wander does not switch on and off.
+    const double c = shown.cents;
+
+    if (shown.midi != smoothMidi)
+    {
+        smoothMidi = shown.midi;
+        shown.smooth = c;
+        shown.whole = (int) std::floor (c + 0.5);
+        shown.inTune = false;
+    }
+    else
+    {
+        // Four tenths of a second of steadying; a real move (a peg being turned) is followed at once.
+        const double time = std::abs (c - shown.smooth) > 3.0 ? 0.05 : 0.4;
+        shown.smooth += (c - shown.smooth) * (1.0 - std::exp (-juce::jmax (0.0, seconds) / time));
+    }
+
+    // The whole figure changes only when the steadied one is clearly nearer another number.
+    if (std::abs (shown.smooth - (double) shown.whole) > 0.8)
+        shown.whole = (int) std::floor (shown.smooth + 0.5);
+
+    shown.inTune = std::abs (shown.smooth) <= inTuneWithin + (shown.inTune ? 1.0 : 0.0);
+    shown.rate = shown.cents * periodsPerCentSecond * bandSpeed;
 }
 
 void Tuner::strobeStep (double steadyHz, int newSamples)
@@ -447,7 +499,7 @@ void Tuner::strobeStep (double steadyHz, int newSamples)
     }
 
     const float* x = recent.data() + (kept - n);
-    double size = 0.0;
+    double size = 0.0, moved = 0.0;     // moved: cycles of the note the sound has slipped since the last look
 
     // After a gap (a fresh pluck is all noise for a moment) the count of whole cycles is lost: begin again.
     if (midi != strobeMidi || (double) (total - strobeAt) > 0.15 * fs)
@@ -478,6 +530,7 @@ void Tuner::strobeStep (double steadyHz, int newSamples)
         const double want = strobeTurn + (double) strobePartial * (steadyHz - note) * (double) (total - strobeAt) / fs;
         double gap = raw - (want - std::floor (want));
         gap -= std::floor (gap + 0.5);
+        moved = (want + gap - strobeTurn) / (double) strobePartial;
         strobeTurn = want + gap;
         strobeRaw = raw;
         strobeAt = total;
@@ -506,15 +559,19 @@ void Tuner::strobeStep (double steadyHz, int newSamples)
 
     const auto& old = marks.front();
     const double span = (double) (total - old.at) / fs;
+    bool exact = false;
 
     if (span >= 0.12)
     {
         const double fine = note + (strobeTurn - old.turn) / ((double) strobePartial * span);
         const double fineCents = fine > 0.0 ? 1200.0 * std::log2 (fine / note) : roughCents;
 
-        if (std::abs (fineCents - roughCents) > 6.0)
+        // The rough reading is no judge of a few cents: a stiff plain string's sharp overtones
+        // pull it sharp (Tom's F sharp, 30 Nov 2026: 7 cents), and until that day anything over 6
+        // threw the exact figure away and showed the rough one beside a strobe standing still.
+        // Only a wild difference (a noisy start, a peg spun fast) begins again from here.
+        if (std::abs (fineCents - roughCents) > 25.0)
         {
-            // The two ways of measuring disagree (a peg turned fast, or a noisy start): begin again from here.
             marks.clear();
             marks.push_back ({ total, strobeTurn });
         }
@@ -522,11 +579,23 @@ void Tuner::strobeStep (double steadyHz, int newSamples)
         {
             shown.hz = fine;
             shown.cents = fineCents;
+            fineMidi = midi;
+            lastFine = fineCents;
+            exact = true;
         }
+    }
+
+    // A fresh pluck of the same note: until the slope is known again, the last exact figure
+    // stands, so the figure never drops back to the rough reading for a moment.
+    if (! exact && fineMidi == midi)
+    {
+        shown.cents = lastFine;
+        shown.hz = note * std::pow (2.0, lastFine / 1200.0);
     }
 
     shown.strobing = true;
     shown.strobe = strobeTurn / (double) strobePartial + strobeBase;
+    shown.picture += moved * (1200.0 / std::log (2.0)) / note * periodsPerCentSecond * bandSpeed;
     shown.strength = (float) juce::jlimit (0.0, 1.0, (20.0 * std::log10 (juce::jmax (1.0e-6, size)) + 60.0) / 40.0);
 }
 
@@ -574,7 +643,9 @@ void Tuner::tick()
         // The note has gone: the needle rests.
         const auto socketNow = shown.socket;
         const auto levelWas = shown.level;
+        const auto pictureWas = shown.picture;
         shown = {};
+        shown.picture = pictureWas;     // the bands stay where they were
         shown.socket = socketNow;
         shown.level = levelWas;
         lastCount = 0;
@@ -665,6 +736,8 @@ void Tuner::tick()
             nearestNote (steady, refHz, shown.midi, shown.cents);
             shown.name = noteName (shown.midi);
         }
+
+        steadyFigure ((double) brought / fs);
     }
 }
 
@@ -679,8 +752,8 @@ juce::String Tuner::statusLine() const
     if (! shown.heard)
         return "Tuner: play one string (" + where + ").";
 
-    const int c = (int) std::floor (std::abs (shown.cents) + 0.5);
-    const auto how = c == 0 ? juce::String ("in tune") : juce::String (c) + (c == 1 ? " cent " : " cents ") + (shown.cents < 0.0 ? "flat" : "sharp");
+    const int c = std::abs (shown.whole);
+    const auto how = c == 0 ? juce::String ("in tune") : juce::String (c) + (c == 1 ? " cent " : " cents ") + (shown.whole < 0 ? "flat" : "sharp") + (shown.inTune ? " (in tune)" : "");
     return "Tuner: " + shown.name + ", " + how + " (" + juce::String (shown.hz, 1) + " Hz), " + where;
 }
 
@@ -693,6 +766,7 @@ juce::String Tuner::reportText() const
                                               + (monitorsKeepGuitars() ? "The monitors keep the guitars." : "The monitors lose the guitars too.")
           : silence() == Silence::mainMix ? "The whole main mix goes silent while it is on (mixer on only)." : "Nothing goes silent while it is on.")
       << (fills ? " It fills the screen." : " It shows in the header strip.") << "\n";
+    t << "  In tune within " << juce::String (inTuneWithin, 1) << " cents. Strobe speed " << juce::String (bandSpeed, 2) << " times the usual.\n";
 
     if (silentByHand.size() + liveByHand.size() > 0)
         t << "  Chosen by hand: silent " << (silentByHand.isEmpty() ? juce::String ("none") : silentByHand.joinIntoString (", "))
@@ -715,6 +789,8 @@ juce::String Tuner::stateText() const
     t << "silence=" << silenceWord (silence()) << "\n";
     t << "guitars in monitors=" << (monitorsKeepGuitars() ? 1 : 0) << "\n";
     t << "full screen=" << (fills ? 1 : 0) << "\n";
+    t << "in tune within=" << juce::String (inTuneWithin, 2) << "\n";
+    t << "strobe speed=" << juce::String (bandSpeed, 2) << "\n";
 
     if (! silentByHand.isEmpty())
         t << "silent channels=" << silentByHand.joinIntoString ("|") << "\n";
@@ -750,6 +826,8 @@ void Tuner::loadStateText (const juce::String& text)
         else if (key == "mute main")    { if (! worded) quiet.store ((int) (value.getIntValue() != 0 ? Silence::guitars : Silence::nothing)); }
         else if (key == "silence")      { Silence w; if (silenceFromWord (value, w)) { quiet.store ((int) w); worded = true; } }
         else if (key == "full screen")  fills = value.getIntValue() != 0;
+        else if (key == "in tune within")   setWindow (value.getDoubleValue());
+        else if (key == "strobe speed")     setSpeed (value.getDoubleValue());
         else if (key == "guitars in monitors")  monitorsKeep.store (value.getIntValue() != 0);
         else if (key == "silent channels")  silentByHand = names (value);
         else if (key == "live channels")    liveByHand = names (value);
