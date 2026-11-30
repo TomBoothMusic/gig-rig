@@ -436,8 +436,9 @@ can feel it.
 
 ### Part A: try the drives (as long as you like)
 
-- The row of boxes is the chain, in order: Tube Screamer, Blues Driver, Klon and
-  Marshall in a box. Tick **On** under each to switch it in or out.
+- A new Chain 1 starts as your go-to electric sound: Blues Driver, Klon, then the gate, all on
+  (the "Blues Drive + Klon Boost" preset). The Tube Screamer and the Marshall in a box are in
+  the **Add** list. Tick **On** under each box to switch it in or out.
 - Click a box to see its knobs below. They work like the pedal's knobs while you play.
   Double-click a slider to put it back to its starting point.
 - **Move left** and **Move right** change the order. **Add** puts in another effect: the new

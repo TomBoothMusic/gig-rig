@@ -83,12 +83,12 @@ EffectsRack::EffectsRack()
         r.source = c == 0 ? 9 : 9 - c;
     }
 
-    // A first chain to start from: the drives Tom asked for, the boost after them, all off but one.
+    // A first chain to start from: Tom's go-to electric sound, the Blues Driver into the Klon boost, then the gate
+    // (the "Blues Drive + Klon Boost" preset; Tom, 30 Nov 2026: not the Tube Screamer and Marshall).
     fx::ChainModel m;
-    m.slots.push_back ({ "ts", true, {}, {} });
-    m.slots.push_back ({ "bd", false, {}, {} });
-    m.slots.push_back ({ "klon", false, {}, {} });
-    m.slots.push_back ({ "marshall", false, {}, {} });
+    m.slots.push_back ({ "bd", true, { { "gain", 5.2f }, { "tone", 5.9f }, { "level", -9.1f } }, {} });
+    m.slots.push_back ({ "klon", true, { { "treble", 1.3f }, { "gain", 2.2f }, { "output", -1.2f } }, {} });
+    m.slots.push_back ({ "gate", true, { { "threshold", -47.4f }, { "depth", -25.9f }, { "release", 600.0f } }, {} });
     chains[0].chain.setModel (m);
 
     for (int c = 0; c < numChains; ++c)
