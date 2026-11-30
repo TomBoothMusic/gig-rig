@@ -666,14 +666,30 @@ void EffectsPanel::refreshTakes()
     takeBox.setTextWhenNothingSelected (takeFiles.isEmpty() ? "No saved takes yet" : "Saved takes");
 }
 
+juce::Array<juce::File> EffectsPanel::presetsIn (const juce::File& folder)
+{
+    auto files = folder.findChildFiles (juce::File::findFiles, false, "*.txt");
+    files.sort();
+    return files;
+}
+
 void EffectsPanel::refreshPresets()
 {
-    presetFiles = presetFolder().findChildFiles (juce::File::findFiles, false, "*.txt");
-    presetFiles.sort();
+    // The one that is chosen stays chosen: the list is also made again when a preset
+    // arrives from somewhere else (the phone, or a file dropped into the folder).
+    const auto chosenAt = presetBox.getSelectedId() - 1;
+    const auto chosen = chosenAt >= 0 && chosenAt < presetFiles.size() ? presetFiles[chosenAt] : juce::File();
+
+    presetFiles = presetsIn (presetFolder());
     presetBox.clear (juce::dontSendNotification);
 
     for (int i = 0; i < presetFiles.size(); ++i)
+    {
         presetBox.addItem (presetFiles[i].getFileNameWithoutExtension(), i + 1);
+
+        if (presetFiles[i] == chosen)
+            presetBox.setSelectedId (i + 1, juce::dontSendNotification);
+    }
 
     presetBox.setTextWhenNothingSelected (presetFiles.isEmpty() ? "No presets saved yet" : "Choose a preset");
 }
@@ -835,6 +851,16 @@ void EffectsPanel::timerCallback()
 
     if (copiedTicks > 0 && --copiedTicks == 0)
         copyButton.setButtonText ("Copy effects results");
+
+    // A preset saved from the phone, or a file put in the folder by hand, joins the list by
+    // itself: looked for once a second, and never while the list is open under the mouse.
+    if (++presetLookTicks >= timerHz)
+    {
+        presetLookTicks = 0;
+
+        if (! presetBox.isPopupActive() && presetsIn (presetFolder()) != presetFiles)
+            refreshPresets();
+    }
 
     // The level match, counting while the guitar is played.
     if ((bool) matchButton.getProperties()["matching"])

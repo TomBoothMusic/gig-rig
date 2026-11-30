@@ -2,6 +2,7 @@
 #include "LooperLayout.h"
 #include "BinaryData.h"
 #include "effects/Registry.h"
+#include "EffectsPanel.h"
 
 namespace gigrig
 {
@@ -379,6 +380,9 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             check (savedOk && gone && fine (loaded) && slotsOf().size() == 2 && juce::JSON::toString (api.state()["effects"]["presets"]).contains ("Remote test sound"),
                    "remote: a chain is saved as a preset under a typed name, a blank name is refused, and the preset loads back ("
                    + juce::String (savedOk ? "" : "not saved: " + saved["error"].toString() + " ") + (gone ? "" : "not removed ") + (fine (loaded) ? "" : "not loaded ") + juce::String ((int) slotsOf().size()) + " effects)");
+
+            check (EffectsPanel::presetsIn (presetDir).contains (presetFile),
+                   "remote: a preset saved from the phone is in what the laptop's own preset list finds in the folder (it looks once a second)");
 
             // Update its presets: a change made on the page goes back into the preset the chain was made from.
             const auto p0 = firstParam (slotsOf()[0].type);
