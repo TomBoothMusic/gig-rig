@@ -232,7 +232,10 @@ The glitch check runs with an empty rig. A gig does not.
 2. Play for 10 minutes, then click **Copy report**.
 3. Find the **Dropout watch**. You want **Late blocks of audio: 0**, and **Busiest moment** under
    about 50% of the time available. 50 to 80% works but is worth a look; over 80% is too close.
-   These percentages are a rule of thumb from the project, not a measured limit.
+   These percentages are a rule of thumb from the project, not a measured limit. Busiest moment is
+   one block, the worst since the watch began: a single stray reading over 100% with no late
+   blocks is the computer looking away for a moment. The line under it says when it happened and
+   how many blocks took longer than their own time; many of those is the real warning.
 4. The Effects tab's **Processor** line shows which chain is the heavy one if you need to trim.
 
 ### 1.10 If the rig computer is a Linux PC: the start-up tests

@@ -104,7 +104,11 @@ struct DropoutStats
     int lateCallbacks = 0;      // times the computer kept the audio waiting
     double worstGapMs = 0.0;    // longest wait between two blocks of audio
     double expectedGapMs = 0.0;
-    double peakLoad = 0.0;      // busiest block: share of the available time used, 0..1
+    double peakLoad = 0.0;      // busiest block: share of the available time used (over 1 = that one block took longer than its own time)
+    int overTimeBlocks = 0;     // blocks that took longer than their own time. One now and then is the computer looking away
+                                // for a moment and is covered by the driver's own buffer; many means the load is too high.
+    double peakAtSeconds = 0.0; // when the busiest block was, in seconds since the counters started
+    juce::int64 blocks = 0;     // blocks counted
 };
 
 /** The stage 1 audio engine: opens one audio device with every channel,
@@ -306,7 +310,9 @@ private:
     std::array<std::atomic<float>, numMeteredInputs> inputPeaks {};
     std::array<std::atomic<float>, numReturns> returnPeaks {};
     std::atomic<int> lateCallbacks { 0 };
-    std::atomic<double> worstGapSeconds { 0.0 }, peakLoad { 0.0 };
+    std::atomic<double> worstGapSeconds { 0.0 }, peakLoad { 0.0 }, peakAtSeconds { 0.0 };
+    std::atomic<int> overTimeBlocks { 0 };
+    std::atomic<juce::int64> blocksCounted { 0 };
     std::atomic<bool> statsResetRequested { true };
 
     // ---- audio thread only ----
@@ -314,6 +320,7 @@ private:
     std::array<const float*, 64> withKick {};
     juce::int64 lastCallbackTicks = 0;
     int samplesSinceReset = 0;
+    juce::int64 samplesCounted = 0;
     double tonePhase = 0.0;
     int hotSamples = 0;
 
