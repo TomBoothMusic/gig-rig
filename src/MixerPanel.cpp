@@ -706,6 +706,20 @@ void MixerPanel::rebuildDetail()
 
         if (c.iem > 0)
         {
+            // Its own reverb, heard only in these in-ears (Tom, 30 Nov 2026).
+            const auto verb = c.iemVerb.slots.empty() ? defaultIemVerbModel().slots[0] : c.iemVerb.slots[0];
+            const auto setVerb = [change] (std::function<void (fx::SlotModel&)> edit)
+            {
+                change ([edit] (MixChannelSetup& n)
+                {
+                    if (n.iemVerb.slots.empty())
+                        n.iemVerb = defaultIemVerbModel();
+                    edit (n.iemVerb.slots[0]);
+                });
+            };
+            addToggle (2, 80, "Rev", "On", verb.on, [setVerb] (bool on) { setVerb ([on] (fx::SlotModel& v) { v.on = on; }); });
+            addSlider (2, 110, "Rev", 0.0, 10.0, 0.1, {}, verb.param ("reverb", 2.0f), 2.0, [setVerb] (float v) { setVerb ([v] (fx::SlotModel& m) { m.setParam ("reverb", v); }); });
+            addSlider (2, 110, "Decay", 0.0, 10.0, 0.1, {}, verb.param ("decay", 3.0f), 3.0, [setVerb] (float v) { setVerb ([v] (fx::SlotModel& m) { m.setParam ("decay", v); }); });
             finishDetail();
             return;
         }
@@ -894,7 +908,7 @@ void MixerPanel::rebuildDetail()
             addToggle (0, 90, "Sends", "Pre-fader", o.preFader, [change] (bool on) { change ([on] (MixOutputSetup& n) { n.preFader = on; }); });
             addCombo (0, 120, "Tap", { { 1, "Pre all" }, { 2, "Post EQ" }, { 3, "Post comp" } }, (int) o.tap + 1,
                       [change] (int id) { change ([id] (MixOutputSetup& n) { n.tap = (TapPoint) juce::jlimit (0, 2, id - 1); }); });
-            addToggle (2, 90, "Type", "IEM", o.inEars, [change, later] (bool on) { change ([on] (MixOutputSetup& n) { n.inEars = on; }); later(); });
+            addToggle (2, 90, "Type", "IEM", o.inEars, [change, later] (bool on) { change ([on] (MixOutputSetup& n) { setMonitorInEars (n, on); }); later(); });
 
             // Its in-ear channel(s): on and off from here, because an in-ear channel that is off is not drawn.
             for (int c = 0; c < numMixChannels; ++c)
@@ -1078,15 +1092,17 @@ void MixerPanel::rebuildGrid()
             auto* dist = new juce::Slider();
             gridControls.add (dist);
             styleBar (*dist);
-            dist->setRange (0.0, ms->getMaximum() * metresPerMs, 0.1);
+            // A fill is held back a little more than the distance (fillLeadMs), so the band still leads.
+            const bool fill = strips[(size_t) chosen].kind == Kind::output && isFillOutput (strips[(size_t) chosen].index);
+            dist->setRange (0.0, speakerDistanceM ((float) ms->getMaximum(), fill), 0.1);
             dist->setTextValueSuffix (" m");
             dist->setDoubleClickReturnValue (true, 0.0);
-            dist->setValue (ms->getValue() * metresPerMs, juce::dontSendNotification);
-            dist->onValueChange = [ms, dist] { ms->setValue (dist->getValue() / metresPerMs, juce::sendNotificationSync); };
+            dist->setValue (speakerDistanceM ((float) ms->getValue(), fill), juce::dontSendNotification);
+            dist->onValueChange = [ms, dist, fill] { ms->setValue (speakerDelayMs ((float) dist->getValue(), fill), juce::sendNotificationSync); };
             const auto oldChange = ms->onValueChange;
-            ms->onValueChange = [ms, dist, oldChange]
+            ms->onValueChange = [ms, dist, oldChange, fill]
             {
-                dist->setValue (ms->getValue() * metresPerMs, juce::dontSendNotification);
+                dist->setValue (speakerDistanceM ((float) ms->getValue(), fill), juce::dontSendNotification);
                 if (oldChange != nullptr)
                     oldChange();
             };

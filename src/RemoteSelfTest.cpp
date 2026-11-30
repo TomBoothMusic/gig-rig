@@ -420,6 +420,16 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             check (iemSet && earsOn && shown && own && refused && ! now.output[3].follow && now.output[3].preFader && std::abs (now.channel[0].fillDb[0] + 3.0f) < 0.01f
                      && std::abs (now.fx[0].fillDb[1] + 9.0f) < 0.01f && (bool) api.state()["mixer"]["outputs"][3]["isFill"],
                    "remote: the page makes a channel an in-ear channel, sets a monitor to in-ears (the channel then shows as live), puts a fill on its own sends with a channel's and an effect's send to it, and the main cannot be in-ears nor a monitor a fill");
+            // 30 Nov 2026: in-ears also makes the monitor stereo on its pair; the in-ear channel's own reverb.
+            const bool stereo = ! mixer.setup().output[1].mono && mixer.setup().output[1].pair;
+            const bool verb = fine (cmd ("{\"op\":\"mix.ch\",\"c\":7,\"key\":\"iemVerb\",\"value\":true}"))
+                           && fine (cmd ("{\"op\":\"mix.ch\",\"c\":7,\"key\":\"iemVerbAmount\",\"value\":4.5}"))
+                           && fine (cmd ("{\"op\":\"mix.ch\",\"c\":7,\"key\":\"iemVerbDecay\",\"value\":2}"));
+            const auto vs = api.state()["mixer"]["channels"][7]["iemVerb"];
+            check (stereo && verb && (bool) vs["on"] && std::abs ((double) vs["amount"] - 4.5) < 0.01 && std::abs ((double) vs["decay"] - 2.0) < 0.01
+                     && mixer.setup().channel[7].iemVerb.slots[0].on,
+                   "remote: in-ears makes the monitor stereo on its pair of sockets, and the page switches an in-ear channel's own reverb on and sets it");
+            cmd ("{\"op\":\"mix.ch\",\"c\":7,\"key\":\"iemVerb\",\"value\":false}");
             cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"inEars\",\"value\":false}");
             cmd ("{\"op\":\"mix.out\",\"o\":3,\"key\":\"follow\",\"value\":true}");
         }

@@ -52,6 +52,12 @@ constexpr bool isFillOutput (int o) noexcept    { return o >= firstFillOutput &&
 constexpr bool isMonitorOutput (int o) noexcept { return o >= 1 && o < firstFillOutput; }
 /** Sound in air at about 20 degrees: metres in one millisecond. A fill speaker's delay is shown in metres with it. */
 constexpr float metresPerMs = 0.343f;
+/** A fill speaker set by distance is held back this much more than the sound takes to reach it, so the
+    sound still seems to come from the stage (Tom, 30 Nov 2026: "less than you might think"). */
+constexpr float fillLeadMs = 2.0f;
+/** The speaker delay for a distance in metres, and back. A fill adds fillLeadMs; the main output does not. */
+inline float speakerDelayMs (float metres, bool fill) noexcept   { return metres <= 0.0f ? 0.0f : metres / metresPerMs + (fill ? fillLeadMs : 0.0f); }
+inline float speakerDistanceM (float ms, bool fill) noexcept     { const float m = (ms - (fill ? fillLeadMs : 0.0f)) * metresPerMs; return m > 0.0f ? m : 0.0f; }
 constexpr int numMixSockets = 16;
 constexpr float mixOffDb = -90.0f;      // a fader or send at or below this is off
 
@@ -93,6 +99,9 @@ struct MixChannelSetup
         reverb, a fill or the recording mix. It sounds only while that monitor is set to in-ears, and then a
         channel on the same socket sends nothing to that monitor (the in-ear channel takes its place). */
     int iem = 0;
+    /** An in-ear channel's own reverb (Tom, 30 Nov 2026): one plate, off until switched on, after the
+        channel's own processing. It is heard only in that singer's in-ears, never in the main mix. */
+    fx::ChainModel iemVerb;
     RecordPoint record = RecordPoint::afterLooper;
     int directReturn = -1;              // sound-crew direct out: this channel alone (live and looped, before its EQ) on a return; -1 = none
     bool link = false;                  // stereo: the next channel is this one's right side and follows every setting (this one pans left, that one right)
@@ -156,6 +165,11 @@ struct MixerSetup
     every send off, everything flat. */
 MixerSetup defaultMixerSetup();
 fx::ChainModel defaultStripModel();
+/** An in-ear channel's own reverb: one plate, switched off. */
+fx::ChainModel defaultIemVerbModel();
+/** A monitor set to in-ears goes stereo on its pair of sockets; set back to a wedge it is mono on its first socket
+    (the board's in-ear jacks are wired across each pair of XLRs, so one click swaps them, Tom 30 Nov 2026). */
+void setMonitorInEars (MixOutputSetup&, bool inEars);
 fx::ChainModel defaultOutputModel();
 fx::ChainModel defaultRecordModel();
 /** "after the looper" and so on: a record point as a file name and the screens show it. */
@@ -447,6 +461,7 @@ private:
     struct Chan
     {
         fx::Chain strip, strip2;        // the tone blocks, then the compressors (stripSplit)
+        fx::Chain verb;                 // an in-ear channel's own reverb (worked on only while it feeds its monitor)
         std::atomic<bool> on { false }, mute { false };
         std::atomic<int> socket { -1 }, record { 0 }, direct { -1 };
         std::atomic<float> trim { 1.0f }, fader { 1.0f }, pan { 0.0f };

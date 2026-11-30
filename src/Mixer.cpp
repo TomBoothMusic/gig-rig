@@ -136,6 +136,8 @@ namespace
         t << "reclevel=" << num (s.recDb) << "\n";
         t << "recpan=" << num (s.recPan) << "\n";
         t << "[channel " << (c + 1) << " processing]\n" << juce::String (s.strip.toText());
+        if (s.iem > 0)
+            t << "[channel " << (c + 1) << " in-ear reverb]\n" << juce::String (s.iemVerb.toText());
     }
 
     void writeFx (juce::String& t, int f, const MixFxSetup& s)
@@ -251,6 +253,12 @@ namespace
                 if (words.size() > 2 && words[2] == "processing")
                 {
                     ch.strip = conform (fx::ChainModel::fromText (sec.body.toStdString()), defaultStripModel());
+                    continue;
+                }
+
+                if (words.size() > 2 && words[2] == "in-ear")
+                {
+                    ch.iemVerb = conform (fx::ChainModel::fromText (sec.body.toStdString()), defaultIemVerbModel());
                     continue;
                 }
 
@@ -412,6 +420,21 @@ fx::ChainModel defaultStripModel()
     return m;
 }
 
+fx::ChainModel defaultIemVerbModel()
+{
+    fx::ChainModel m;
+    // A short, gentle plate: just enough to sing into (Tom, 30 Nov 2026). The dry voice always stays at full level.
+    m.slots.push_back (slot ("plate", false, { { "reverb", 2.0f }, { "decay", 3.0f }, { "predelay", 20.0f }, { "tone", 6.0f }, { "lowcut", 180.0f } }));
+    return m;
+}
+
+void setMonitorInEars (MixOutputSetup& out, bool inEars)
+{
+    out.inEars = inEars;
+    out.mono = ! inEars;
+    out.pair = inEars;
+}
+
 fx::ChainModel defaultOutputModel()
 {
     fx::ChainModel m;
@@ -502,7 +525,9 @@ MixerSetup defaultMixerSetup()
         s.channel[(size_t) c].monDb = { mixOffDb, mixOffDb };
         s.channel[(size_t) c].record = RecordPoint::none;
     }
-    s.channel[7].on = true;         // silent until monitor 1 is set to in-ears
+    // Both stay on: each sounds only while its monitor is set to in-ears and the voice it copies is on
+    // (Tom, 30 Nov 2026), so the in-ears preset alone brings Tom's in, and a duo act brings the partner's.
+    s.channel[7].on = s.channel[8].on = true;
 
     s.fx[0] = { "Vocal plate", true, {}, 180.0f, 9000.0f, 0.0f, { mixOffDb, mixOffDb } };
     s.fx[0].effect.slots.push_back (slot ("plate", true, { { "reverb", 5.0f }, { "decay", 5.0f }, { "predelay", 30.0f }, { "tone", 6.0f }, { "lowcut", 20.0f } }));
@@ -554,6 +579,7 @@ void Mixer::pushChannel (int c, bool first)
     auto& a = chans[(size_t) c];
     auto& s = now.channel[(size_t) c];
     s.strip = conform (s.strip, defaultStripModel());
+    s.iemVerb = conform (s.iemVerb, defaultIemVerbModel());
 
     a.socket.store (s.socket);
     a.record.store ((int) s.record);
@@ -577,11 +603,8 @@ void Mixer::pushChannel (int c, bool first)
     if (first)  { a.strip.setModel (tone);        a.strip2.setModel (squeeze); }
     else        { a.strip.setModelGently (tone);  a.strip2.setModelGently (squeeze); }
 
-    int mask = 0;
-    for (const auto& ch : now.channel)
-        if (ch.on && ch.socket >= 0 && ch.socket < numMixSockets)
-            mask |= 1 << ch.socket;
-    socketMask.store (mask);
+    if (first)  a.verb.setModel (s.iemVerb);
+    else        a.verb.setModelGently (s.iemVerb);
 }
 
 void Mixer::pushFx (int f, bool first)
@@ -644,8 +667,25 @@ bool Mixer::inEarLive (int c) const noexcept
     if (c < 0 || c >= numMixChannels)
         return false;
 
-    const int iem = now.channel[(size_t) c].iem;
-    return iem >= 1 && iem <= numMixMonitors && now.output[(size_t) iem].inEars;
+    const auto& ch = now.channel[(size_t) c];
+    const int iem = ch.iem;
+    if (iem < 1 || iem > numMixMonitors || ! now.output[(size_t) iem].inEars)
+        return false;
+
+    // It copies the voice on its socket, so it comes on with that voice (Tom, 30 Nov 2026): the duo partner's
+    // in-ear vocal sounds only in a duo act. With no ordinary channel on its socket it stands alone.
+    bool twin = false;
+    for (int d = 0; d < numMixChannels; ++d)
+    {
+        const auto& other = now.channel[(size_t) d];
+        if (d == c || other.iem != 0 || ch.socket < 0 || other.socket != ch.socket)
+            continue;
+        if (other.on)
+            return true;
+        twin = true;
+    }
+
+    return ! twin;
 }
 
 bool Mixer::sendTakenByInEars (int c, int m) const noexcept
@@ -677,6 +717,13 @@ void Mixer::pushInEars() noexcept
 
         chans[(size_t) c].monTaken.store (taken);
     }
+
+    // The sockets the mixer listens to: every channel that is on (an in-ear channel only while it sounds).
+    int mask = 0;
+    for (int d = 0; d < numMixChannels; ++d)
+        if (const auto& ch = now.channel[(size_t) d]; ch.on && (ch.iem == 0 || inEarLive (d)) && ch.socket >= 0 && ch.socket < numMixSockets)
+            mask |= 1 << ch.socket;
+    socketMask.store (mask);
 }
 
 void Mixer::pushRecord (bool first)
@@ -1285,7 +1332,8 @@ std::vector<Mixer::RecordTrack> Mixer::recordTracks() const
         {
             const auto& ch = now.channel[(size_t) c];
 
-            if (! ch.on || ch.socket < 0 || ch.socket >= 32 || (covered & (1u << ch.socket)) != 0)
+            // An in-ear channel that is not sounding is as good as off (its voice is off, or the monitor is a wedge).
+            if (! ch.on || (ch.iem != 0 && ! inEarLive (c)) || ch.socket < 0 || ch.socket >= 32 || (covered & (1u << ch.socket)) != 0)
                 continue;
 
             covered |= 1u << ch.socket;
@@ -1512,7 +1560,7 @@ void Mixer::tick()
 {
     stopLookingIfUnasked (juce::Time::getMillisecondCounter());
 
-    for (auto& c : chans)   { c.strip.collectGarbage(); c.strip2.collectGarbage(); }
+    for (auto& c : chans)   { c.strip.collectGarbage(); c.strip2.collectGarbage(); c.verb.collectGarbage(); }
     for (auto& f : fxs)     f.chain.collectGarbage();
     for (auto& side : recOut.chain) side.collectGarbage();
 
@@ -1764,7 +1812,12 @@ juce::String Mixer::reportText() const
 
         if (ch.iem > 0)
             t << "IN-EAR channel for monitor " << ch.iem << " (" << now.output[(size_t) ch.iem].name << "), "
-              << (inEarLive (c) ? juce::String ("sounding: that monitor is set to in-ears") : juce::String ("silent: that monitor is set to a wedge")) << "; its fader is its send there, ";
+              << (inEarLive (c) ? juce::String ("sounding: that monitor is set to in-ears")
+                                : ! now.output[(size_t) ch.iem].inEars ? juce::String ("silent: that monitor is set to a wedge")
+                                                                       : juce::String ("silent: the voice on its socket is off")) << "; its fader is its send there, "
+              << "own reverb " << (! ch.iemVerb.slots.empty() && ch.iemVerb.slots[0].on
+                                    ? "on (" + juce::String (ch.iemVerb.slots[0].param ("reverb", 2.0f), 1) + ", decay " + juce::String (ch.iemVerb.slots[0].param ("decay", 3.0f), 1) + ")"
+                                    : juce::String ("off")) << ", ";
         t << "socket " << (ch.socket >= 0 ? juce::String (ch.socket + 1) : juce::String ("none")) << ", trim " << juce::String (ch.trimDb, 1) << " dB, fader "
           << (ch.mute ? juce::String ("MUTED") : dbText (ch.faderDb)) << ", pan " << (std::abs (ch.pan) < 0.01f ? juce::String ("centre") : juce::String (ch.pan, 2));
         if (ch.iem == 0)
@@ -1830,7 +1883,8 @@ juce::String Mixer::reportText() const
           << ", tape " << (s.chain.slots[outTape].on ? "on" : "off")
           << ", limiter " << (s.chain.slots[outLimiter].on ? "on at " + juce::String (s.chain.slots[outLimiter].param ("ceiling", -1.0f), 1) + " dB" : juce::String ("off"))
           << ", delay " << juce::String (s.chain.slots[outDelay].on ? s.chain.slots[outDelay].param ("ms", 0.0f) : 0.0f, 1) << " ms"
-          << " (" << juce::String ((s.chain.slots[outDelay].on ? s.chain.slots[outDelay].param ("ms", 0.0f) : 0.0f) * metresPerMs, 1) << " m)\n";
+          << " (" << juce::String (speakerDistanceM (s.chain.slots[outDelay].on ? s.chain.slots[outDelay].param ("ms", 0.0f) : 0.0f, isFillOutput (o)), 1) << " m"
+          << (isFillOutput (o) ? " + " + juce::String (fillLeadMs, 0) + " ms lead" : juce::String()) << ")\n";
     }
 
     const auto l = load();
@@ -1876,6 +1930,7 @@ void Mixer::prepare (double sampleRate, int maxBlock)
     {
         c.strip.prepare (rate, capacity);
         c.strip2.prepare (rate, capacity);
+        c.verb.prepare (rate, capacity);
         c.wasOn = false;
         c.trimG = c.mainL = c.mainR = c.directG = c.recL = c.recR = {};
         c.monL = {}; c.monR = {}; c.fillL = {}; c.fillR = {}; c.fxG = {};
@@ -1993,6 +2048,9 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
         if (looking == c)
             lookTap.write (mid, nullptr, n);
         ch.strip2.process (post, n);
+        // An in-ear channel's own reverb, after all its processing: only its in-ears ever hear this channel.
+        if (ch.iemTo.load (std::memory_order_relaxed) >= 0)
+            ch.verb.process (post, n);
         stripped[(size_t) c] = true;
 
         // The looper hears the first channel that is on and listens to this socket.
