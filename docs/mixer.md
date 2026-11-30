@@ -547,5 +547,8 @@ file the words are `switch CTL4 = chain 2 / toe switch`.
   made the in-ear channel for that monitor goes back to ordinary. Every file written since has
   `iemset=1`, so the mend is never made twice. Fills: outputs `firstFillOutput` and after (`isFillOutput`);
   a following fill is worked on last in `Mixer::process`, from `outs[0].buf`.
+- A monitor or fill that is muted (once faded out) or on no return is not worked on (`Out::idle`,
+  30 Nov 2026): it sends exact silence and costs nothing, and its blocks are reset when it comes
+  back so a speaker delay never replays what it held. The main output is always worked on.
 - Screenshots in the cloud: `GIGRIG_TAB=7` opens on the Mixer tab and `GIGRIG_MIXER_STRIP=14.3`
   chooses strip 14 (the main output, after nine channels and four effects) with its fourth block shown.

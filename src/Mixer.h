@@ -514,6 +514,7 @@ private:
 
         Glide levelG;
         std::array<std::vector<float>, 2> bus, buf, other;
+        bool idle = false;      // audio thread: muted and faded out, or on no return, so not worked on
     };
 
     /** The recording mix: a stereo bus that is only worked on while it is being recorded. */
