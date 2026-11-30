@@ -205,6 +205,9 @@ expression pedal is in `docs/mixer.md`. Keep them true.**
   tails carry on; the monitors keep them unless that is unticked, Tom's 19 Nov decision that the
   in-ears stay live); "the whole main mix" is still a choice. The strobe's picture and its cents both come from `Tuner::phaseAgainst` (the
   sound against the note's exact frequency): the checks hold it to a tenth of a cent, keep them.
+  Since 30 Nov 2026 (Tom's first sitting with a guitar): every screen shows `Reading::whole` (whole, steadied cents),
+  `Reading::inTune` (3 cents, settable) and moves its bands by `Reading::picture` (geared down, by cents); the figure shown
+  is always the strobe's, never the rough pitch reading (a stiff plain string pulls that one sharp).
   **Mixer off, it must change no sample** (a check).
 - **The expression pedal** (`src/ExpressionPedal.*`, checks `src/ExpressionSelfTest.cpp`): a MIDI
   controller found by Learn on the Pedal tab; every move goes to

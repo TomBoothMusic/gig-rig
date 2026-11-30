@@ -2,6 +2,8 @@
 
 #include "Style.h"
 
+#include <array>
+
 namespace gigrig
 {
 
@@ -45,7 +47,7 @@ void TunerStrip::timerCallback()
 void TunerStrip::showOptions (AudioEngine& engine, juce::Component& target)
 {
     auto& tuner = engine.tuner();
-    juce::PopupMenu menu, quiet, guitars, inputs, pitch;
+    juce::PopupMenu menu, quiet, guitars, inputs, pitch, within, speeds;
     const auto how = tuner.silence();
 
     quiet.addItem (60, "The guitars (voices and the stomp stay live)", true, how == Tuner::Silence::guitars);
@@ -82,6 +84,19 @@ void TunerStrip::showOptions (AudioEngine& engine, juce::Component& target)
     menu.addSubMenu ("Tune to", pitch);
     menu.addItem (50, "Fill the screen while tuning", true, tuner.fillsScreen());
 
+    // Tom, 30 Nov 2026: a wider "in tune" and a slower strobe near the note. Both can be set here, so neither needs a new build.
+    for (int c = 1; c <= 6; ++c)
+        within.addItem (300 + c, juce::String (c) + (c == 1 ? " cent" : " cents") + " either side" + (c == 3 ? " (the usual)" : ""), true, std::abs (tuner.inTuneWindow() - (double) c) < 0.05);
+
+    static const double times[] { 0.5, 1.0, 2.0, 4.0, 8.0 };
+    static const char* const timesNames[] { "Half speed", "The usual", "Twice as fast", "Four times as fast", "Eight times as fast" };
+
+    for (int i = 0; i < 5; ++i)
+        speeds.addItem (320 + i, timesNames[i], true, std::abs (tuner.speed() - times[i]) < 0.01);
+
+    menu.addSubMenu ("In tune within", within);
+    menu.addSubMenu ("Strobe speed", speeds);
+
     juce::Component::SafePointer<juce::Component> safe (&target);
 
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target).withStandardItemHeight (34), [&engine, channels, safe] (int picked)
@@ -94,6 +109,8 @@ void TunerStrip::showOptions (AudioEngine& engine, juce::Component& target)
         else if (picked == 61)          t.setSilence (Tuner::Silence::mainMix);
         else if (picked == 62)          t.setSilence (Tuner::Silence::nothing);
         else if (picked >= 500)         t.setReference ((double) (picked - 500));
+        else if (picked >= 320)         t.setSpeed (std::array<double, 5> { 0.5, 1.0, 2.0, 4.0, 8.0 }[(size_t) juce::jlimit (0, 4, picked - 320)]);
+        else if (picked >= 300)         t.setWindow ((double) (picked - 300));
         else if (picked >= 200)         t.setGoesSilent (channels[picked - 200], ! t.goesSilent (channels[picked - 200]));
         else if (picked >= 1)           t.setSocket (picked - 2);
 
@@ -123,7 +140,7 @@ void TunerStrip::paint (juce::Graphics& g)
     g.fillRoundedRectangle (area, 6.0f);
 
     const auto r = tuner.reading();
-    const bool close = r.heard && std::abs (r.cents) < 3.0;
+    const bool close = r.heard && r.inTune;
     auto note = area.removeFromLeft (76.0f);
 
     g.setColour (! r.heard ? style::textDim : close ? style::green : style::textMain);
@@ -133,9 +150,9 @@ void TunerStrip::paint (juce::Graphics& g)
     auto words = area.removeFromRight (112.0f).reduced (6.0f, 0.0f);
     g.setFont (juce::Font (juce::FontOptions (13.0f)));
     g.setColour (style::textDim);
-    const int c = (int) std::floor (std::abs (r.cents) + 0.5);
+    const int c = std::abs (r.whole);
     g.drawFittedText (! r.heard ? "Play one string" + (r.socket >= 0 ? " (input " + juce::String (r.socket + 1) + ")" : juce::String())
-                                : (c == 0 ? juce::String ("In tune") : juce::String (c) + (r.cents < 0.0 ? " flat" : " sharp")) + "\n" + juce::String (r.hz, 1) + " Hz, input " + juce::String (r.socket + 1),
+                                : (c == 0 ? juce::String ("In tune") : juce::String (c) + (r.whole < 0 ? " flat" : " sharp")) + "\n" + juce::String (r.hz, 1) + " Hz, input " + juce::String (r.socket + 1),
                       words.toNearestInt(), juce::Justification::centredLeft, 2);
 
     // The needle: the middle is in tune, the ends are 50 cents flat and sharp.

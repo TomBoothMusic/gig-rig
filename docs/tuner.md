@@ -11,8 +11,18 @@ switch 8 of the finished board. **Keep this page true when the code changes.**
 - **The bands are a strobe.** They **stand still when the string is in tune**, slide **right
   when it is sharp** and **left when it is flat**, slower the closer you get. The top row is
   the finest: when even that one has stopped, the string is within a small fraction of a cent.
-- It also shows the **cents** as a figure (hundredths of a semitone, to one decimal place) and
-  lights **FLAT** or **SHARP**. Within one cent the note turns bright and says **In tune**.
+- **The bands are geared down so they are slow near the note** (Tom, 30 Nov 2026, against his
+  pedal strobe: the first version moved too fast when the string was already close). The speed
+  goes by how many cents out the string is, so every string moves the same for the same error.
+  **Options, Strobe speed** makes it faster or slower without a new build.
+- It also shows the **cents** as a figure (hundredths of a semitone, in **whole cents**, steadied
+  so it does not flicker) and lights **FLAT** or **SHARP**. **Within 3 cents the note turns bright
+  and says In tune**, and it stays so until the string is 4 cents out, so the small wander of a
+  ringing string does not switch it on and off. **Options, In tune within** changes the 3
+  (1 to 6 cents). The strobe is the fine tool: the figure is right to within a cent.
+- **The figure and the strobe are the same measurement** (the string's own note). Until 30 Nov
+  2026 a stiff plain string could show a figure several cents sharp beside a strobe standing
+  still (Tom's third string, tuned down to F sharp, 7 cents): see "The figure" under For developers.
 - It listens to **one input socket as it arrives, before any effect**, so drives, the Bass9
   copy and the harmony never confuse it.
 - **With the mixer on, only the guitars go silent in the PA while the tuner is on** (Tom, 28
@@ -58,6 +68,8 @@ switch 8 of the finished board. **Keep this page true when the code changes.**
 | **Guitar channels** | Which mixer channels count as guitars. To start with it goes by the channel's name: a name with *electric*, *acoustic*, *guitar*, *bass*, *uke*, *mandolin* or *banjo* in it is a guitar. Tick or untick a channel to overrule its name. |
 | **Keep the guitars in the monitors while tuning** | Ticked to start with: the guitars leave the PA only, and the monitors (your in-ears, a wedge) still carry them. Unticked, the guitars are silent everywhere, and anything looped while tuning has no guitar in it. |
 | **Listen to** | **Whichever guitar is being played** (the usual), or one input socket. |
+| **In tune within** | How near the note counts as in tune: **1 to 6 cents either side**, 3 to start with. |
+| **Strobe speed** | **Half speed**, **The usual**, **Twice**, **Four times** or **Eight times as fast**. The bands still stand still only when the string is in tune. Set on the laptop; the phone's strobe follows. |
 | **Tune to** | What A is tuned to. 440 Hz unless a piano or a recording needs something else. |
 | **Fill the screen while tuning** | Ticked to start with. Unticked, the tuner is a small strip with a needle beside the Tuner button, and the rest of the window stays in view. |
 
@@ -114,14 +126,29 @@ took, and the note it is reading if it is on (with **Strobe locked.** when the s
   strobe disc shows. `Tuner::strobeStep` unwraps it (the McLeod figure says roughly how far it
   should have turned, so nothing is lost between ticks) into `Reading::strobe`, and the slope
   of the last 0.4 seconds is the cents shown (`Reading::cents`, `Reading::hz`), so the figure and
-  the picture always agree. If the two methods disagree by more than 6 cents the slope starts
-  again. A string whose own note is more than 30 dB under its first overtone is followed by
+  the picture always agree. Only if the two methods disagree by more than 25 cents (a noisy
+  start, a peg spun fast) does the slope start again. A string whose own note is more than 30 dB under its first overtone is followed by
   that overtone. The checks hold the cents to a tenth of a cent and the slip to a twentieth, on
   made-up plucked strings with overtones a little sharp, from a bass's low B to a high E.
-- **The picture.** Row *n* (from the bottom) has bands twice as fine as the row below and shows
-  `strobe` times 2, 4, 8, so every row slides at the same speed across the screen, as the rings
-  of one disc do. A row slipping more than about 7 of its own bands a second fades to an even
-  glow (a real strobe blurs too, and a screen cannot show it).
+- **The figure** (30 Nov 2026). The McLeod figure only finds the note's name and helps the
+  unwrapping; it is never shown once the strobe has the note. It reads the whole sound, and a
+  stiff plain string's overtones are sharp of whole multiples, which pulls it sharp: 7 cents on
+  Tom's third string tuned down to F sharp. Before that day a difference over 6 cents threw the
+  exact figure away and showed the McLeod one, beside a strobe that stood still. After a fresh
+  pluck of the same note the last exact figure stands until the slope is known again.
+  `Tuner::steadyFigure` then makes what the screens show: `Reading::smooth` (0.4 seconds of
+  steadying; a move of more than 3 cents is followed at once), `Reading::whole` (whole cents,
+  changed only when `smooth` is more than 0.8 from it) and `Reading::inTune` (within
+  `Tuner::inTuneWindow()`, let go one cent further out). `Reading::cents` stays the exact one,
+  and the checks hold it. Every screen shows `whole` and `inTune`; none works them out itself.
+- **The picture.** `Reading::picture` is `strobe` geared down and counted in cents: the coarse
+  row moves `Tuner::periodsPerCentSecond` (0.015) of a band and a gap each second for each cent
+  the string is out, times `Tuner::speed()`, whatever the note. Row *n* (from the bottom) has
+  bands twice as fine as the row below and shows `picture` times 2, 4, 8, so every row slides at
+  the same speed across the screen, as the rings of one disc do. It is still made from the
+  sound's own slip, so it stands still exactly when the string is in tune. `Reading::rate` is
+  how fast it is moving now, for the phone, which only hears figures. A row slipping more than
+  about 7 of its own bands a second fades to an even glow.
 - **The silence.** `Tuner::silence()`: `guitars`, `mainMix` or `nothing`. For `guitars` the
   engine tells the mixer which channels (`AudioEngine::tellTunerTheGuitars`, called at the
   start of every tick; `Mixer::setTunerChannels`). With the monitors kept
@@ -137,13 +164,13 @@ took, and the note it is reading if it is on (with **Strobe locked.** when the s
   before the break music joins. **Mixer off, tuner on must stay sample for sample the same as
   tuner off** (a check).
 - **Memory.** `~/.config/GigRig/tuner.txt`: `socket`, `reference`, `silence` (`guitars`, `main`,
-  `nothing`), `guitars in monitors`, `full screen`, and `silent channels` / `live channels` (names chosen by hand,
+  `nothing`), `guitars in monitors`, `full screen`, `in tune within` (cents), `strobe speed` (1 = the usual), and `silent channels` / `live channels` (names chosen by hand,
   joined with `|`; written only when there are some). `mute main` is still written and read for
   builds before 28 Nov 2026: a file with only `mute main=1` now means the guitars.
 - **The remote screen:** `tuner.on` and `tuner.set` orders, `tuner` in the state and the live
   part (`docs/remote.md`).
 - **Pictures without a guitar:** `GIGRIG_TUNER=demo` opens the app on the full-screen tuner with
-  a pretend A string 3 cents sharp.
+  a pretend A string 6 cents sharp.
 - **A real recording:** `GIGRIG_TUNER_TAKE=<a WAV>` in front of the self-test plays it into the
   tuner and writes what it read, twenty times a second, to `tuner-take.txt` beside the WAV.
   Never commit a recording.

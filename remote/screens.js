@@ -991,14 +991,14 @@ GR.screens.tools = (root) =>
         const t = l.tuner || {}, b = l.breakMusic || {};
         if (!! t.on !== wasOn) { wasOn = !! t.on; GR.render(); return; }
 
-        const cents = Math.round (Math.abs (t.cents || 0));
-        const close = t.heard && Math.abs (t.cents) < 3;
+        const whole = t.whole === undefined ? Math.round (t.cents || 0) : t.whole, cents = Math.abs (whole);
+        const close = !! (t.heard && (t.inTune === undefined ? Math.abs (t.cents) < 3 : t.inTune));
         note.textContent = t.on && t.heard ? t.name : '--';
         note.className = 'tuner-note' + (close ? ' good' : '');
         needle.style.left = (50 + GR.clamp (t.heard ? t.cents : 0, -50, 50)) + '%';
         needle.className = ! t.heard ? 'rest' : close ? 'good' : Math.abs (t.cents) < 15 ? 'near' : 'far';
         words.textContent = ! t.on ? 'Off' : ! t.heard ? 'No note' + (t.socket >= 0 ? ' (input ' + (t.socket + 1) + ')' : '')
-            : (cents === 0 ? 'In tune' : cents + (cents === 1 ? ' cent ' : ' cents ') + (t.cents < 0 ? 'flat' : 'sharp')) + '. ' + Number (t.hz).toFixed (1) + ' Hz, input ' + (t.socket + 1) + '.';
+            : (cents === 0 ? 'In tune' : cents + (cents === 1 ? ' cent ' : ' cents ') + (whole < 0 ? 'flat' : 'sharp')) + '. ' + Number (t.hz).toFixed (1) + ' Hz, input ' + (t.socket + 1) + '.';
 
         state.textContent = ! b.playing ? 'Stopped' : b.up ? 'Playing' : 'Playing, faded down';
         state.className = ! b.playing ? 'tag dim' : b.up ? 'tag ok' : 'tag warn';
@@ -1291,7 +1291,8 @@ GR.screens.rig = (root) =>
  * purple bands that stand still when the string is in tune, slide right when it is sharp and
  * left when it is flat. The rig's own screen draws its bands from the sound itself; a phone
  * hears about the note eight times a second, so here the bands are moved along by how far out
- * the note is (the same speed, a moment behind). */
+ * the note is (the same speed, a moment behind). The rig works out the whole cents to show,
+ * whether that is in tune and how fast the bands move (30 Nov 2026), so the two screens agree. */
 GR.strobe = (() =>
 {
     let box = null, canvas, note, octave, line, foot, flat, sharp, shown = false;
@@ -1383,8 +1384,9 @@ GR.strobe = (() =>
         if (! shown) return;
 
         heard = !! t.heard;
-        const cents = Number (t.cents) || 0, hz = Number (t.hz) || 0, c = Math.abs (cents), inTune = heard && c < 1;
-        target = heard ? hz - hz / Math.pow (2, cents / 1200) : 0;            // how many cycles a second the string slips against the note
+        const cents = t.whole === undefined ? Math.round (Number (t.cents) || 0) : t.whole, c = Math.abs (cents);
+        const inTune = heard && (t.inTune === undefined ? c < 3 : !! t.inTune);
+        target = heard ? (t.rate === undefined ? (Number (t.cents) || 0) * 0.015 : Number (t.rate)) : 0;      // periods a second the coarse row moves
         glow = ! heard ? 0.16 : 0.45 + 0.55 * (t.strength === undefined ? 0.8 : t.strength);
         const name = heard ? String (t.name) : '-';
         note.textContent = name.replace (/[-0-9]/g, '');
@@ -1392,7 +1394,7 @@ GR.strobe = (() =>
         box.className = 'strobe' + (! heard ? ' rest' : inTune ? ' good' : '');
         flat.className = 'strobe-side' + (heard && ! inTune && cents < 0 ? ' on' : '');
         sharp.className = 'strobe-side' + (heard && ! inTune && cents > 0 ? ' on' : '');
-        line.textContent = ! heard ? 'Play one string' : inTune ? 'In tune' : (c < 10 ? c.toFixed (1) : Math.round (c)) + (c < 1.05 ? ' cent ' : ' cents ') + (cents < 0 ? 'flat' : 'sharp');
+        line.textContent = ! heard ? 'Play one string' : inTune ? 'In tune' : c + (c === 1 ? ' cent ' : ' cents ') + (cents < 0 ? 'flat' : 'sharp');
         foot.textContent = GR.state ? words (GR.state) + (t.socket >= 0 ? ' Listening to input ' + (t.socket + 1) + '.' : '') : '';
     };
 

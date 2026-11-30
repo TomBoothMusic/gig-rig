@@ -68,7 +68,7 @@ void StrobeTuner::timerCallback()
     tuner.tick();
 
     if (pretending)
-        pretendTurn += 0.19 / 60.0;     // an A string 3 cents sharp slips about a fifth of a cycle a second
+        pretendTurn += 6.0 * Tuner::periodsPerCentSecond * tuner.speed() / 60.0;     // a string 6 cents sharp
 
     // Which channels are silent: worked out twice a second, not sixty times.
     if (++sinceWords > 30)
@@ -113,9 +113,12 @@ void StrobeTuner::paint (juce::Graphics& g)
         r.heard = r.strobing = true;
         r.name = "A2";
         r.midi = 45;
-        r.cents = 3.0;
-        r.hz = 110.0 * std::pow (2.0, 3.0 / 1200.0);
-        r.strobe = pretendTurn;
+        r.cents = r.smooth = 6.0;
+        r.whole = 6;
+        r.inTune = false;
+        r.hz = 110.0 * std::pow (2.0, 6.0 / 1200.0);
+        r.picture = pretendTurn;
+        r.rate = 6.0 * Tuner::periodsPerCentSecond * tuner.speed();
         r.strength = 0.9f;
         r.socket = 7;
     }
@@ -140,7 +143,7 @@ void StrobeTuner::paint (juce::Graphics& g)
 
     // ---- the note, with flat on its left and sharp on its right ----
     auto noteArea = area.removeFromTop (area.getHeight() * 0.46f);
-    const bool inTune = r.heard && std::abs (r.cents) < 1.0;
+    const bool inTune = r.heard && r.inTune;
     const auto name = r.heard ? r.name.retainCharacters ("ABCDEFG#") : juce::String ("-");
     const auto octave = r.heard ? r.name.retainCharacters ("-0123456789") : juce::String();
     const float big = noteArea.getHeight() * 0.86f;
@@ -160,7 +163,7 @@ void StrobeTuner::paint (juce::Graphics& g)
 
     const auto side = [&] (bool sharp)
     {
-        const bool lit = r.heard && ! inTune && (r.cents > 0.0) == sharp;
+        const bool lit = r.heard && ! inTune && r.whole != 0 && (r.whole > 0) == sharp;
         auto box = sharp ? noteArea.withTrimmedLeft (w * 0.72f) : noteArea.withTrimmedRight (w * 0.72f);
         const float s = juce::jmin (box.getWidth() * 0.3f, box.getHeight() * 0.3f);
         const auto mid = box.getCentre().translated (0.0f, -s * 0.35f);
@@ -183,10 +186,10 @@ void StrobeTuner::paint (juce::Graphics& g)
     auto line = area.removeFromTop (juce::jmax (30.0f, h * 0.085f));
     g.setFont (juce::Font (juce::FontOptions (line.getHeight() * 0.62f, juce::Font::bold)));
     g.setColour (! r.heard ? purple.withAlpha (0.45f) : inTune ? lilac : purple);
-    const double c = std::abs (r.cents);
+    const int c = std::abs (r.whole);       // whole cents, steadied (Tom, 30 Nov 2026: the decimals jumped about)
     g.drawText (! r.heard ? juce::String ("Play one string")
                           : inTune ? juce::String ("In tune")
-                                   : juce::String (c, c < 10.0 ? 1 : 0) + (c < 1.05 ? " cent " : " cents ") + (r.cents < 0.0 ? "flat" : "sharp"),
+                                   : juce::String (c) + (c == 1 ? " cent " : " cents ") + (r.whole < 0 ? "flat" : "sharp"),
                 line, juce::Justification::centred);
 
     // ---- the strobe ----
@@ -195,8 +198,7 @@ void StrobeTuner::paint (juce::Graphics& g)
     const int rows = 4;
     const float gap = juce::jmax (4.0f, area.getHeight() * 0.035f);
     const float rowHeight = (area.getHeight() - gap * (float) (rows - 1)) / (float) rows;
-    const double noteHz = tuner.reference() * std::pow (2.0, (double) (r.midi - 69) / 12.0);
-    const double slip = r.heard ? std::abs (r.hz - noteHz) : 0.0;       // cycles a second
+    const double slip = r.heard ? std::abs (r.rate) : 0.0;      // periods of the coarse row a second
     const float glow = ! r.heard ? 0.16f : 0.45f + 0.55f * r.strength;
 
     g.saveState();
@@ -208,7 +210,7 @@ void StrobeTuner::paint (juce::Graphics& g)
         const auto band = juce::Rectangle<float> (area.getX(), area.getBottom() - rowHeight * (float) (row + 1) - gap * (float) row, area.getWidth(), rowHeight);
         const int times = 1 << row;
         const float period = area.getWidth() / (float) (3 * times);
-        const double turn = r.strobe * (double) times;
+        const double turn = r.picture * (double) times;
         const float offset = (float) (turn - std::floor (turn)) * period;
 
         // A row slipping faster than the eye (or the screen) can follow becomes an even glow, as on a real strobe.
