@@ -215,3 +215,21 @@ with no sound card and writes one line per song: `ok` or `PROBLEM`, with the sam
 Songs tab shows (a missing preset, a line not understood). Add `--every-setting` and it also
 lists every effect in every chain with every setting as the song leaves it. Run it on a folder
 before and after a tidy-up and compare the two files: if they match, every song sounds the same.
+
+## Built-in electric starters (30 Nov 2026)
+
+The app carries Tom's electric sound as starter presets, copied into `Documents/GigRig/Effect presets`
+at start-up only when no preset of that name exists anywhere in the folder (his own versions are never
+overwritten, and one he tidied into "Not used" stays away):
+
+- **Electric Base 1**: the electric chain with no drive (comp, EQ, wah, gate, amp, modulation, delays, spring, tremolo).
+- **Blues Driver Baseline 1** (Blues Driver on: gain 6.55, tone 5.9, level -11.3; Klon off: gain 8.35, treble 1.3, output -17.5),
+  **Tube Screamer Baseline 1**, **Marshall Baseline 1**, **Fuzz Baseline 1**. Stack ONE of them on Electric Base 1 (Add to chain).
+- Rule (Tom, 30 Nov): the Klon is the boost wherever it appears, and in the Marshall preset the Tube Screamer is; **boosts start off, the main drive starts on.**
+
+A **fresh install** (a songs folder with no text file in it at all) also gets a `Default sounds.txt`: chain 2 = Electric Base 1 + Blues Driver
+Baseline 1, with CTL3 = chain 2 wah and CTL4 = chain 4 delay throw. An existing Default sounds file, or any songs folder that already has songs, is never touched.
+The ids and file names are saved on Tom's disk: never rename them, only add. The values are Tom's starting point; he keeps tweaking and saves over them from the app.
+
+**Ideas for swapping and editing drives (undecided, for the design doc):** a drive picker on the chain's page that swaps the drive preset in one tap
+(keeping the boost state); "Update preset" as the one obvious way to keep a tweak; a boost switch beside the drive. Nothing built yet.

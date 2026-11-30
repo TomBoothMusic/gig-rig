@@ -36,4 +36,9 @@ std::vector<std::pair<juce::String, juce::String>> all();
     (Tom's own version is never overwritten). Returns how many were written. */
 int setUp (const juce::File& presetFolder);
 
+/** The Default sounds a fresh install starts with: Electric Base 1 + Blues Driver Baseline 1 on
+    chain 2. Written only into a songs folder that has no text file in it at all. */
+const char* defaultSoundsText();
+bool setUpDefaultSounds (const juce::File& songFolder);
+
 } // namespace gigrig::starterpresets

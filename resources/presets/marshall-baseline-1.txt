@@ -1,0 +1,17 @@
+# GigRig effect preset "Marshall Baseline 1" (built into the app)
+# GigRig effect chain. One effect per 'slot=' line, its settings below it.
+# Main drive (the amp) on; the Tube Screamer is the boost here and starts off.
+slot=ts
+on=0
+drive=1.5
+tone=3.7
+low=1.55
+level=0.5
+slot=marshall
+on=1
+level=-17.2
+gain=6.85
+middle=5.85
+presence=4.45
+bass=3.65
+treble=5.9

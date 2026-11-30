@@ -1,0 +1,14 @@
+# GigRig effect preset "Tube Screamer Baseline 1" (built into the app)
+# GigRig effect chain. One effect per 'slot=' line, its settings below it.
+# Main drive on; the Klon is the boost and starts off.
+slot=klon
+on=0
+treble=0.45
+gain=2.3
+output=1.2
+slot=ts
+on=1
+level=-14.1
+drive=6.8
+low=3
+tone=6.6

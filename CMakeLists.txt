@@ -79,6 +79,11 @@ juce_add_binary_data(GigRigData SOURCES
     resources/presets/starter-vocal.txt
     resources/presets/starter-bass.txt
     resources/presets/vocal-for-the-mixer.txt
+    resources/presets/electric-base-1.txt
+    resources/presets/blues-driver-baseline-1.txt
+    resources/presets/tube-screamer-baseline-1.txt
+    resources/presets/marshall-baseline-1.txt
+    resources/presets/fuzz-baseline-1.txt
     # The remote screen: the page a phone or tablet opens (docs/remote.md). RemoteServer hands these out.
     remote/index.html
     remote/app.css

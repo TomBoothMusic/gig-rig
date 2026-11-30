@@ -68,6 +68,7 @@ public:
         ampmodels::setUp (ampmodels::folder());
         responses::setUp();
         starterpresets::setUp (EffectsPanel::presetFolder());
+        starterpresets::setUpDefaultSounds (SongBook::defaultSongFolder());
 
         //   GigRig --check-songs <songs folder> <presets folder> <result file> [--every-setting]
         //   loads every song and lists its problems (and, when asked, every effect setting it ends up with)
