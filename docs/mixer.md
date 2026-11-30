@@ -198,9 +198,12 @@ Tom's and channel 9 (**Duo vocal (in-ears)**) the duo partner's; any channel can
   and the ordinary vocal's monitor send works as before. A monitor saved before 29 Nov 2026 is
   in-ears if it was stereo and a wedge if it was mono.
 - **Type: IEM makes the monitor stereo** on its pair of sockets, and unticked it is a mono wedge
-  on its first socket again. The board's two in-ear jacks are wired across XLR 5+6 and 7+8, so
-  the same sockets serve a wedge (XLR 5 or 7) or a stereo in-ear pack (the jack), one click apart.
-  On in-ears nights XLR 6 and 8 carry the right side, so a fill cannot use them then.
+  on its first socket again. The board's outputs each keep one job (Tom, 30 Nov 2026): XLR 1 and 2
+  main, 3 and 4 the delay speakers (the fills), 5 and 6 the wedges, 7 and 8 the right side of the
+  in-ears. In-ear jack 1 is wired across XLR 5+7 and jack 2 across 6+8, so a wedge and that singer's
+  in-ears are one click apart but never both at once. Inside, the interface's outputs 5, 6, 7 and
+  8 go to XLR 5, 7, 6 and 8, so each in-ear pair is two side-by-side outputs, as the app sends a
+  stereo monitor. On wedge nights XLR 7 and 8 are spare; the delay speakers never move.
 - **Its own reverb** (Tom, 30 Nov 2026): **Rev** on the channel's page, with **Rev** (how much)
   and **Decay**. A short plate after all its processing, off to start with. Only its in-ears hear
   it; the main mix never does.
