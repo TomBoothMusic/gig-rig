@@ -115,13 +115,49 @@ void RemoteServer::stop()
     boundPort.store (0);
 }
 
+RemoteServer::AddressKind RemoteServer::kindOf (const juce::IPAddress& a)
+{
+    if (a.isNull() || a.isIPv6)
+        return AddressKind::notAnAddress;
+
+    const int b0 = a.address[0], b1 = a.address[1];
+
+    if (b0 == 127)                              return AddressKind::thisComputerOnly;
+    if (b0 == 0 || b0 >= 224)                   return AddressKind::notAnAddress;      // group and broadcast numbers: no computer answers at them
+    if (b0 == 169 && b1 == 254)                 return AddressKind::noNetwork;         // a socket or adapter that was given no address by a router
+    if (b0 == 192 && b1 == 168)                 return AddressKind::home;
+    if (b0 == 10)                               return AddressKind::home;
+    if (b0 == 172 && b1 >= 16 && b1 <= 31)      return AddressKind::home;
+    return AddressKind::other;
+}
+
+juce::StringArray RemoteServer::usable (const juce::Array<juce::IPAddress>& all, juce::StringArray* leftOut)
+{
+    juce::StringArray home, other;
+
+    for (const auto& a : all)
+    {
+        const auto kind = kindOf (a);
+        const auto text = a.toString();
+
+        if (kind == AddressKind::home)             home.addIfNotAlreadyThere (text);
+        else if (kind == AddressKind::other)       other.addIfNotAlreadyThere (text);
+        else if (leftOut != nullptr && kind == AddressKind::noNetwork)
+            leftOut->addIfNotAlreadyThere (text + " (a socket with no network on it)");
+        else if (leftOut != nullptr && kind == AddressKind::notAnAddress && ! a.isNull())
+            leftOut->addIfNotAlreadyThere (text + " (not a computer's address)");
+    }
+
+    home.addArray (other);      // a home or venue network's address first: it is nearly always the one wanted
+    return home;
+}
+
 juce::StringArray RemoteServer::addresses() const
 {
     juce::StringArray list;
 
-    for (const auto& a : juce::IPAddress::getAllAddresses (false))
-        if (a != juce::IPAddress::local (false) && ! a.isNull())
-            list.add ("http://" + a.toString() + ":" + juce::String (port()));
+    for (const auto& a : usable (juce::IPAddress::getAllAddresses (false)))
+        list.add ("http://" + a + ":" + juce::String (port()));
 
     return list;
 }
@@ -141,6 +177,12 @@ juce::String RemoteServer::reportText() const
 
     t << "On, port " << port() << ". Addresses to type into a phone or tablet on the same network: "
       << (addresses().isEmpty() ? juce::String ("none (this computer is not on a network)") : addresses().joinIntoString (", ")) << "\n";
+
+    juce::StringArray leftOut;
+    usable (juce::IPAddress::getAllAddresses (false), &leftOut);
+
+    if (! leftOut.isEmpty())
+        t << "Left out of that list, because no phone can reach them: " << leftOut.joinIntoString (", ") << "\n";
 
     const auto since = secondsSinceRequest();
     t << "Requests answered: " << requestsServed() << ", commands carried out: " << api.commandsDone()

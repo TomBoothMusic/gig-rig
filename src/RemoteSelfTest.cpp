@@ -562,6 +562,31 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                  && server.handle ("GET", "/api/report", {}).status == 200 && server.handle ("DELETE", "/api/state", {}).status >= 400,
                "remote server: anything that is not one of the page's files or the four addresses is refused");
 
+        // ---- the addresses offered to a phone: only ones it can reach (Tom, 30 Nov 2026: Windows offered a group number and a dead socket) ----
+        {
+            using Kind = RemoteServer::AddressKind;
+            juce::Array<juce::IPAddress> all;
+
+            for (const auto* text : { "224.0.0.251", "169.254.92.60", "127.0.0.1", "100.72.3.9", "192.168.1.20", "239.255.255.250", "0.0.0.0", "10.0.0.7", "172.20.1.2", "255.255.255.255", "192.168.1.20" })
+                all.add (juce::IPAddress (text));
+
+            juce::StringArray leftOut;
+            const auto offered = RemoteServer::usable (all, &leftOut);
+
+            check (offered == juce::StringArray { "192.168.1.20", "10.0.0.7", "172.20.1.2", "100.72.3.9" }
+                     && RemoteServer::kindOf (juce::IPAddress ("224.0.0.251")) == Kind::notAnAddress && RemoteServer::kindOf (juce::IPAddress ("169.254.92.60")) == Kind::noNetwork
+                     && RemoteServer::kindOf (juce::IPAddress ("172.32.0.1")) == Kind::other && RemoteServer::kindOf (juce::IPAddress ("127.0.0.1")) == Kind::thisComputerOnly
+                     && RemoteServer::kindOf (juce::IPAddress ("192.169.0.1")) == Kind::other,
+                   "remote server: a phone is offered only addresses it can reach, a home network's first (" + offered.joinIntoString (", ") + ")");
+            check (leftOut.size() == 4 && leftOut.joinIntoString (" ").contains ("169.254.92.60") && leftOut.joinIntoString (" ").contains ("224.0.0.251")
+                     && RemoteServer::usable ({ juce::IPAddress ("224.0.0.22"), juce::IPAddress ("169.254.1.1") }).isEmpty(),
+                   "remote server: group numbers and sockets with no network are left out and named in the report, and with only those there is nothing to offer");
+
+            for (const auto& a : server.addresses())
+                check (! a.contains ("//224.") && ! a.contains ("//169.254.") && ! a.contains ("//127."),
+                       "remote server: this computer's own list holds only addresses a phone can reach (" + a + ")");
+        }
+
         const auto error = server.start (0);
         juce::String firstLine;
 

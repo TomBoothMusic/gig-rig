@@ -11,8 +11,12 @@ RemotePanel::RemotePanel (RemoteServer& s) : server (s)
                  "Tick the box, then type one of the addresses below into the browser of a phone, tablet or laptop that is on the same "
                  "Wi-Fi or network cable as this computer. The page shows the looper, the songs, the looper builder, the effects and the mixer, "
                  "and it follows whatever is done here too.\n\n"
-                 "The first time, Windows may ask whether GigRig may use the network: answer Allow. There is no password, so anyone on the "
-                 "same network can open the page: use it on your own Wi-Fi, not a venue's guest Wi-Fi.\n\n"
+                 "The first time, Windows may ask whether GigRig may use the network: tick both boxes and answer Allow.\n\n"
+                 "If the phone sits loading and never shows the page: check the phone is on Wi-Fi (not mobile data) and on the same Wi-Fi as this "
+                 "computer, and type the address in full, http:// and :port included. On Windows the firewall may be in the way: press the Windows key, "
+                 "type Allow an app through Windows Firewall, open it, click Change settings, and tick both Private and Public beside GigRig. "
+                 "The button above proves the page itself works on this computer.\n\n"
+                 "There is no password, so anyone on the same network can open the page: use it on your own Wi-Fi, not a venue's guest Wi-Fi.\n\n"
                  "Switched off, nothing is open to the network and the app runs exactly as it did before this tab existed. "
                  "Timing-critical presses still belong on the foot switches: a tap on a phone travels over Wi-Fi and can arrive a few hundredths of a second late.");
     explain.setJustificationType (juce::Justification::topLeft);
@@ -97,7 +101,7 @@ void RemotePanel::timerCallback()
         status.set (Tone::caution, "WAITING", "On, and waiting for a phone or tablet", "Type one of the addresses below into its browser.");
 
     const auto text = ! server.isRunning() ? juce::String ("(switched off)")
-                                           : server.addresses().isEmpty() ? juce::String ("This computer is not on a network yet.\nOn this computer itself: http://localhost:" + juce::String (server.port()))
+                                           : server.addresses().isEmpty() ? juce::String ("This computer is not on a network a phone can reach.\nJoin it to the same Wi-Fi as the phone and the address appears here.\nOn this computer itself: http://localhost:" + juce::String (server.port()))
                                                                           : server.addresses().joinIntoString ("\n");
     if (addressView.getText() != text)
         addressView.setText (text, false);
