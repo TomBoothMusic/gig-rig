@@ -1834,6 +1834,23 @@ void runMixerSelfTest (const Check& check)
                 if (dynamic_cast<EqCurveView*> (child) != nullptr && child->isVisible())
                     ++curvesLeft;
 
+            // Stepping across stays on the part chosen (Tom, 1 Dec 2026): Input on channel 1 is Input on channel 2,
+            // the 1176 on one channel is the 1176 on the next, and an effect without a 1176 falls back to its effect.
+            const auto shownName = [&panel] { return panel.railNames()[panel.railShown()]; };
+            panel.openPage (1);
+            const auto inputStays = shownName();
+            panel.showRail (panel.railNames().indexOf ("1176"));
+            panel.openPage (2);
+            const auto blockStays = shownName();
+            panel.openPage (numMixChannels);
+            const auto fxFallback = shownName();
+            panel.showRail (panel.railNames().indexOf ("Levels"));
+            panel.openPage (numMixChannels + numMixFx);
+            const auto outFallback = shownName();
+            check (inputStays == "Input" && blockStays == "1176" && fxFallback != "Levels" && fxFallback != "Send EQ" && outFallback == "Output",
+                   "Mixer tab channel page: stepping to another strip stays on the part chosen (Input stays Input, 1176 stays 1176); "
+                   "where it has none, an effect opens on " + fxFallback + " and an output, from Levels, on " + outFallback);
+
             panel.openPage (numMixChannels + numMixFx);
             const auto outRail = panel.railNames();
             panel.openPage (numMixChannels);
@@ -1843,7 +1860,7 @@ void runMixerSelfTest (const Check& check)
 
             check (chainInOrder && bigFields >= 2 && curvesLeft == 0 && outRail.size() >= 2 && outRail[outRail.size() - 1] == "Output"
                        && fxRail.size() == 3 && fxRail[0] == "Levels" && fxRail[2] == "Send EQ"
-                       && panel.pageShown() == MixerPanel::Page::faders && report.contains ("Mixer tab: on the faders page") && report.contains ("channel pages opened 3"),
+                       && panel.pageShown() == MixerPanel::Page::faders && report.contains ("Mixer tab: on the faders page") && report.contains ("channel pages opened 7"),
                    "Mixer tab channel page: down the left " + railNames.joinIntoString (", ") + " (opens on the EQ); Input shows its own big controls and no curve ("
                    + juce::String (bigFields) + " sliders); an output's ends with Output, an effect's reads " + fxRail.joinIntoString (", ")
                    + "; Back returns to the faders and the report counts the pages opened");

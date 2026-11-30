@@ -69,10 +69,10 @@ The mouse wheel over a fader and dragging work as before; double-click puts it t
 **A strip's page.** **Open** fills the tab with that strip. Down the left is its chain in the
 order the sound meets it; press one and its controls fill the middle. Its own fader, meter and
 mute stay on the right. **< Faders** goes back (so does Esc), and **<** and **>** step to the
-strip before or after without going back. A block that is switched out reads **(off)** on its
+strip before or after without going back. Stepping across stays on the part you were on (Input stays Input, the 1176 on the vocal goes to the 1176 on the acoustic); a strip without it opens on the nearest thing it has (its EQ, or its effect). A block that is switched out reads **(off)** on its
 button; **On** above its controls switches it.
 
-- **A channel:** **Input**, then its blocks, then **Sends**. It opens on its **EQ**.
+- **A channel:** **Input**, then its blocks, then **Sends**. The first page opened is on its **EQ**.
 - **A reverb or delay:** **Levels**, the effect itself, **Send EQ**.
 - **An output:** its blocks, then **Output**.
 

@@ -529,9 +529,11 @@ void MixerPanel::openPage (int strip)
 
     if (! same)
     {
-        // A channel opens on its EQ, as the one-page tab did; an effect and an output on their first item.
+        // The first page opened is a channel's EQ, as the one-page tab was; after that a strip opens on the
+        // part last chosen down the left (Tom, 1 Dec 2026: the 1176 on the vocal goes to the 1176 on the acoustic).
         railPick = 0;
-        if (wantBlock < 0)
+        followRail = wantBlock < 0 && lastRail.isNotEmpty();
+        if (wantBlock < 0 && ! followRail)
             wantBlock = strips[(size_t) chosen].kind == Kind::channel ? stripEq : -1;
     }
 
@@ -610,6 +612,7 @@ void MixerPanel::showRail (int item)
         return;
 
     railPick = item;
+    lastRail = rail[(size_t) item].name;
 
     for (int k = 0; k < railButtons.size(); ++k)
         railButtons[k]->setToggleState (k == railPick, juce::dontSendNotification);
@@ -624,6 +627,38 @@ void MixerPanel::showRail (int item)
         clearGrid();
         resized();
     }
+}
+
+int MixerPanel::railFor (const juce::String& name) const
+{
+    const auto find = [this] (std::initializer_list<const char*> names)
+    {
+        for (const auto* n : names)
+            for (size_t r = 0; r < rail.size(); ++r)
+                if (rail[r].name == n)
+                    return (int) r;
+        return -1;
+    };
+
+    // The same part, by name: a block (1176, EQ, Gate...) or Input, Sends and the like.
+    for (size_t r = 0; r < rail.size(); ++r)
+        if (rail[r].name == name)
+            return (int) r;
+
+    // Not on this strip: the nearest kind of thing it has.
+    const bool setUp = name == "Input" || name == "Levels" || name == "Output";
+    const bool sends = name == "Sends" || name == "Send EQ";
+    int r = setUp ? find ({ "Input", "Levels", "Output" }) : sends ? find ({ "Sends", "Send EQ", "Input", "Levels", "Output" }) : -1;
+
+    if (r < 0)      // a block this strip does not have: its EQ, or else its first block
+    {
+        r = find ({ "EQ" });
+        for (size_t k = 0; r < 0 && k < rail.size(); ++k)
+            if (rail[k].blockIndex >= 0)
+                r = (int) k;
+    }
+
+    return juce::jmax (0, r);
 }
 
 juce::StringArray MixerPanel::railNames() const
@@ -1227,7 +1262,11 @@ void MixerPanel::finishDetail()
             if (rail[r].blockIndex == wantBlock)
                 railPick = (int) r;
 
+    if (followRail)
+        railPick = railFor (lastRail);
+
     wantBlock = -1;
+    followRail = false;
     railPick = juce::jlimit (0, (int) rail.size() - 1, railPick);
 
     railButtons.clear();

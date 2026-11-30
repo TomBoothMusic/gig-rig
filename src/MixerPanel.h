@@ -141,6 +141,11 @@ private:
     std::vector<RailItem> rail;
     juce::OwnedArray<juce::TextButton> railButtons;
     int railPick = 0, wantBlock = -1;
+    // The part Tom last chose down the left (Tom, 1 Dec 2026): stepping to another strip stays on it,
+    // or on the nearest thing that strip has (railFor).
+    juce::String lastRail;
+    bool followRail = false;
+    int railFor (const juce::String& name) const;
 
     juce::ToggleButton onButton { "Mixer on (the app mixes, not the CQ)" };
     juce::TextButton recordButton { "Record" }, recordFolderButton { "Open recordings" }, resetButton { "Reset" }, copyButton { "Copy mixer results" }, folderButton { "Open presets folder" };
