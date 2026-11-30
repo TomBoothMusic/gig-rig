@@ -26,6 +26,7 @@ public:
     void refresh();
 
     static juce::File presetFolder();
+    static juce::Array<juce::File> presetsIn (const juce::File& folder);   // what the preset list shows, in its order
 
     /** One row of "which switch does what", shared with the Songs tab: fills the two boxes
         from the rack's switch i, and writes them back. */
@@ -98,6 +99,7 @@ private:
     juce::TextEditor presetName;
     juce::TextButton loadButton { "Load" }, addPresetButton { "Add to chain" }, saveButton { "Save as" }, updateButton { "Update its presets" }, folderButton { "Open folder" };
     juce::Array<juce::File> presetFiles;
+    int presetLookTicks = 0;
 
     // Pedal switches.
     static constexpr int shownPedalRows = 2;     // the first two of the rack's six; the Songs tab shows all six

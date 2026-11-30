@@ -1276,6 +1276,26 @@ void MixerPanel::timerCallback()
     mixer.tick();
     ++ticks;
 
+    // A set-up saved from the phone, or a file put in the folder by hand, joins its list by
+    // itself: looked for about once a second, never while a list is open under the mouse.
+    if (ticks % 15 == 0)
+    {
+        bool stale = false, open = false;
+
+        for (auto& p : presets)
+        {
+            const auto names = mixer.presetNames (p.kind);
+            open = open || p.box.isPopupActive();
+            stale = stale || names.size() != p.box.getNumItems();
+
+            for (int i = 0; ! stale && i < names.size(); ++i)
+                stale = p.box.getItemText (i) != names[i];
+        }
+
+        if (stale && ! open)
+            refreshPresetBoxes();
+    }
+
     const auto db = [] (float peak) { return peak > 1.0e-5f ? juce::Decibels::gainToDecibels (peak) : -100.0f; };
 
     for (auto& s : strips)
