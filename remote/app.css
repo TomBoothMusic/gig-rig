@@ -213,25 +213,25 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
 summary { cursor: pointer; color: var(--muted); }
 .build-switches .pads, .build-switches .pads.ctl { max-width: 700px; }
 /* Colour by place: --hue on a button (its track, input or page), --page on a whole builder page. Tints, never solid, until picked. */
-.tinted { --hue-soft: color-mix(in srgb, var(--hue) 18%, var(--panel2)); }
-.pick.tinted { border-color: color-mix(in srgb, var(--hue) 45%, var(--line)); background: linear-gradient(180deg, var(--hue-soft), var(--panel2) 85%); }
-.pick.tinted b { color: color-mix(in srgb, var(--hue) 55%, #fff); }
-.pick.tinted.on { background: var(--hue); border-color: var(--hue); color: #14110a; } .pick.tinted.on b, .pick.tinted.on small { color: #14110a; }
-.btile.tinted { border-color: var(--hue); background: linear-gradient(180deg, color-mix(in srgb, var(--hue) 24%, var(--panel2)), var(--panel2) 80%); }
-.btile.tinted b { color: var(--hue); }
+.tinted { --hue-soft: color-mix(in srgb, var(--hue) 11%, var(--panel2)); --hue-solid: color-mix(in srgb, var(--hue) 82%, var(--panel2)); }
+.pick.tinted { border-color: color-mix(in srgb, var(--hue) 32%, var(--line)); background: linear-gradient(180deg, var(--hue-soft), var(--panel2) 85%); }
+.pick.tinted b { color: color-mix(in srgb, var(--hue) 40%, #fff); }
+.pick.tinted.on { background: var(--hue-solid); border-color: var(--hue-solid); color: #14110a; } .pick.tinted.on b, .pick.tinted.on small { color: #14110a; }
+.btile.tinted { border-color: color-mix(in srgb, var(--hue) 70%, var(--line)); background: linear-gradient(180deg, color-mix(in srgb, var(--hue) 14%, var(--panel2)), var(--panel2) 80%); }
+.btile.tinted b { color: color-mix(in srgb, var(--hue) 85%, #fff); }
 .btile.idle { border-color: color-mix(in srgb, var(--hue, var(--line)) 30%, var(--line)); background: var(--panel2); opacity: .55; }
 .btile { position: relative; } .btile-dots { position: absolute; top: 10px; right: 10px; display: flex; gap: 3px; }
 .btile-dots i { width: 9px; height: 9px; border-radius: 50%; display: block; box-shadow: 0 0 0 1px #0006; }
 .btile.idle .btile-dots { display: none; }
 .bnav.tinted, .blink.tinted { border-left: 6px solid var(--hue); background: linear-gradient(90deg, var(--hue-soft), var(--panel) 70%); }
-.bnav.tinted b { color: color-mix(in srgb, var(--hue) 60%, #fff); }
-.pad.build.tinted { --c: color-mix(in srgb, var(--hue) 80%, var(--line)); background: linear-gradient(180deg, var(--hue-soft), var(--panel2) 80%); }
+.bnav.tinted b { color: color-mix(in srgb, var(--hue) 45%, #fff); }
+.pad.build.tinted { --c: color-mix(in srgb, var(--hue) 65%, var(--line)); background: linear-gradient(180deg, var(--hue-soft), var(--panel2) 80%); }
 .pad.build.tinted .pad-who { color: var(--hue); font-weight: 700; }
 .bpage .page-head { border-left: 6px solid var(--page); padding-left: 8px; border-radius: 4px; }
 .bpage .page-title b { color: color-mix(in srgb, var(--page) 60%, #fff); }
-.bpage > .card:not(.bbar) { border-color: color-mix(in srgb, var(--page) 28%, var(--line)); background: linear-gradient(180deg, color-mix(in srgb, var(--page) 7%, var(--panel)), var(--panel) 60%); }
+.bpage > .card:not(.bbar) { border-color: color-mix(in srgb, var(--page) 20%, var(--line)); background: linear-gradient(180deg, color-mix(in srgb, var(--page) 5%, var(--panel)), var(--panel) 60%); }
 .bpage > .card .label { color: color-mix(in srgb, var(--page) 55%, var(--muted)); }
-.bpage .pick.on:not(.tinted) { background: var(--page); border-color: var(--page); color: #14110a; } .bpage .pick.on:not(.tinted) small { color: #14110a; }
+.bpage .pick.on:not(.tinted) { background: color-mix(in srgb, var(--page) 82%, var(--panel2)); border-color: color-mix(in srgb, var(--page) 82%, var(--panel2)); color: #14110a; } .bpage .pick.on:not(.tinted) small { color: #14110a; }
 @media (min-width: 760px) { .btiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } .btile { min-height: 120px; } .picks.tracks7 { grid-template-columns: repeat(8, minmax(0, 1fr)); } .pick { min-height: 60px; } }
 @media (max-width: 380px) { .bnavs { grid-template-columns: 1fr; } .bnav { min-height: 52px; } }
 

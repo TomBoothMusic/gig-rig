@@ -54,8 +54,8 @@ const cap = (t) => t.charAt (0).toUpperCase() + t.slice (1);
 // Each track keeps one colour everywhere in the builder, in rainbow order so the place gives the colour;
 // each input wears its chain's colour from the mixer; each of the three pages behind Home has its own.
 const trackColours = ['#ff6b6b', '#ffa94d', '#f5d63d', '#5ed38a', '#4fb3ff', '#b68cff'];
-const pageColours = { switches: '#f2a93b', links: '#2bc4b4', song: '#e86fd0' };
-const trackColour = (n) => n === -2 ? pageColours.switches : n < 0 ? '#95a1af' : trackColours[n] || '';
+const pageColours = { switches: '#e86fd0', links: '#2bc4b4', song: '#f2a93b' };    // Song in the Songs list's orange (Tom, 1 Dec 2026)
+const trackColour = (n) => n === -2 ? '#f2a93b' : n < 0 ? '#95a1af' : trackColours[n] || '';
 const sourceColour = (name) => (GR.chainColours || {})[name] || '';
 const hue = (el, colour) => { if (colour) { el.classList.add ('tinted'); el.style.setProperty ('--hue', colour); } return el; };
 

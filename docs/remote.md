@@ -108,7 +108,7 @@ Since 30 Nov 2026 (Tom's rule: many pages with few, big controls) the builder is
 that leads to one page per track and one page per switch, and every choice is a big button.
 Colour by place (Tom, 1 Dec 2026: he finds his way by how a page looks): each track keeps one
 colour everywhere (T1 red, T2 orange, T3 yellow, T4 green, T5 blue, T6 violet), each input
-wears its mixer chain's colour, and Switches (amber), Links (teal) and Song (pink) each tint
+wears its mixer chain's colour, and Switches (pink), Links (teal) and Song (the Songs list's orange) each tint
 their own pages. Tints, not solid colours, until a button is picked.
 
 | Page | What you set |
