@@ -49,12 +49,34 @@ What follows from that order:
 
 ## The screen
 
-One row of strips: nine **channels**, four **reverbs and delays**, five **outputs** (Main,
-Monitor 1, Monitor 2, Fill 1, Fill 2). An in-ear channel is drawn only on a night of in-ears
-(next section). Each strip has a name, a fader, a meter and a button underneath.
-The thin amber bar beside a meter shows how far the compressor (or limiter) is turning down.
+Since 30 Nov 2026 the Mixer tab has two pages, the same layout as the phone and tablet screen
+and the final 8 inch screen (design doc, "Faders screen and channel pages"). The rows along the
+top (Mixer on, Record, the presets, ENC 5 and Lock, the notes and warnings) stay on both pages.
 
-**Press a strip's name** and everything about it appears underneath:
+**The faders page.** Three tabs, like the CQ12T: **Inputs** (nine channels; an in-ear channel
+is drawn only on a night of in-ears, next section), **FX** (the four reverbs and delays) and
+**Outputs** (Main, Monitor 1, Monitor 2, Fill 1, Fill 2). Every fader is the same width on every
+tab. Each strip has a name, a fader, a meter, a mute (On for an effect) and **Open**. A
+channel's fader takes the colour of its name (red vocal, yellow acoustic, blue electric, orange
+bass, purple stomp, green duo). The thin amber bar beside a meter shows how far the compressor
+(or limiter) is turning down.
+
+Press a strip's **name** to pick it (a green frame). **-1**, **-0.1**, **+0.1** and **+1** move
+the picked fader by that many dB, standing in for ENC 6. The keyboard does the same: up and
+down arrows 1 dB (with Shift 0.1 dB), left and right pick the strip beside it, Enter opens it.
+The mouse wheel over a fader and dragging work as before; double-click puts it to 0 dB.
+
+**A strip's page.** **Open** fills the tab with that strip. Down the left is its chain in the
+order the sound meets it; press one and its controls fill the middle. Its own fader, meter and
+mute stay on the right. **< Faders** goes back (so does Esc), and **<** and **>** step to the
+strip before or after without going back. A block that is switched out reads **(off)** on its
+button; **On** above its controls switches it.
+
+- **A channel:** **Input**, then its blocks, then **Sends**. It opens on its **EQ**.
+- **A reverb or delay:** **Levels**, the effect itself, **Send EQ**.
+- **An output:** its blocks, then **Output**.
+
+What each part holds:
 
 - **A channel:** its name, which socket it comes from, trim, pan, what it records, a direct
   out, its sends to each monitor and each reverb or delay, and seven blocks of processing:
@@ -258,8 +280,8 @@ reverb or delay one of the mixer's four effects is and how that is set (next sec
 changes nothing else in the mixer: **the venue keeps** each effect's EQ, cuts and levels, and
 the main output.
 
-1. Load the song. On the **Mixer** tab press the channel's name (say **Vocal**).
-2. Tick **Belong to this song, not the act**. The four reverb and delay sends are now marked
+1. Load the song. On the **Mixer** tab press **Open** under the channel (say **Vocal**), then **Sends**.
+2. Tick **Belong to this song, not the act** (on screen: **FX sends: Per song (not act)**). The four reverb and delay sends are now marked
    **(song)**.
 3. Set them.
 4. On the **Songs** tab press **Keep these sounds for this song**. The song's file gets a line for each,
@@ -276,8 +298,8 @@ name or by number (`channel 1`, `fx 2`).
 Tom's decision, 27 Nov 2026: the vocal's delay and reverb and the acoustic's room live in the
 mixer, after the looper, and a song that has its own delay time or its own tape echo keeps it.
 
-1. Load the song. On the **Mixer** tab press the effect's name (say **Vocal delay**).
-2. Tick **Belong to this song, not the venue**. The **Effect** box now reads **Effect (this
+1. Load the song. On the **Mixer** tab press **FX**, then **Open** under the effect (say **Vocal delay**), then **Levels**.
+2. Tick **Belong to this song, not the venue** (on screen: **Type + settings: Per song (not venue)**). The **Effect** box now reads **Effect (this
    song's)**.
 3. Choose the delay or reverb and set its sliders.
 4. On the **Songs** tab press **Keep these sounds for this song**. The song's file gets a line
@@ -550,5 +572,8 @@ file the words are `switch CTL4 = chain 2 / toe switch`.
 - A monitor or fill that is muted (once faded out) or on no return is not worked on (`Out::idle`,
   30 Nov 2026): it sends exact silence and costs nothing, and its blocks are reset when it comes
   back so a speaker delay never replays what it held. The main output is always worked on.
-- Screenshots in the cloud: `GIGRIG_TAB=7` opens on the Mixer tab and `GIGRIG_MIXER_STRIP=14.3`
-  chooses strip 14 (the main output, after nine channels and four effects) with its fourth block shown.
+- Screenshots in the cloud: `GIGRIG_TAB=7` opens on the Mixer tab; `GIGRIG_MIXER_STRIP=13.3`
+  opens the page of strip 13 counted from 0 (the main output, after nine channels and four effects) with its
+  fourth block shown, and `GIGRIG_MIXER_BANK=2` shows the Outputs faders. In the self-test,
+  `GIGRIG_MIXER_SHOT=<file.png>` keeps a picture of channel 1's page and `GIGRIG_MIXER_SHOT_FADERS=<file.png>`
+  one of the faders page.

@@ -91,13 +91,23 @@ The file names are unchanged, so old and new recordings sit together.
 | **Sends: Pre-fader** (an output) | Its sends are taken: Before the faders |
 | **Tap: Pre all, Post EQ, Post comp** | From where in each channel: before its processing, after its gate and EQ, after its compressors |
 | **Pair: Stereo** | Two returns: And the next one |
-| **INPUTS**, **FX**, **OUTPUTS** | The headings over the strips |
+| **Inputs**, **FX**, **Outputs** (Mixer, faders page) | The three fader banks, as tabs (30 Nov 2026; were the headings INPUTS, FX, OUTPUTS over one row of strips) |
+| **-1**, **-0.1**, **+0.1**, **+1** (Mixer, faders page) | Moves the picked fader by that many dB, standing in for ENC 6. The arrow keys do the same: up and down 1 dB, with Shift 0.1 dB. |
+| **Open** (under a fader) | Opens that strip's own page |
+| **< Faders**, **<**, **>** (a strip's page) | Back to the faders; the strip before or after this one |
+| **Input**, **Sends** (a channel's page) | Its socket, name, Trim, Pan, Rec point, Direct out, IEM and link; its sends to monitors, fills and the four FX |
+| **Levels**, **Send EQ** (a mixer effect's page) | Its type, cuts and sends to monitors; the EQ on what goes into it |
+| **Output** (an output's page) | Which return it goes out on, stereo or mono, and its presets |
+| **(off)** after a block's name | That block is switched out |
 | **Looper in** (Effects) | Looper hears it as |
 | **Monitor** (Effects) | Listen to |
 | **Spillover** (Songs) | Delays and reverbs ring out when the sound changes |
 | **Auto fade down on: Footswitch, Song load, Input above** (Break music) | Fade down by itself when ... |
 
 The laptop's buttons kept their names, so the click-by-click steps in the guides still work.
+Since 30 Nov 2026 a mixer strip's controls are on its own page: where an older step says to
+press a strip's name on the Mixer tab, press **Open** under it (on the **FX** or **Outputs** tab
+for an effect or an output), then the button down the left that holds the control.
 
 ## Phone and tablet screen
 

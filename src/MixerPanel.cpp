@@ -76,6 +76,22 @@ namespace
     }
 
     constexpr int noneId = 100;
+
+    /** A channel's colour from its name, as on the phone and the footswitch screens (Tom, 28 Nov 2026):
+        red vocal, yellow acoustic, blue electric, orange bass, purple stomp, green duo. */
+    juce::Colour nameColour (const juce::String& name)
+    {
+        const auto n = name.toLowerCase();
+        return n.startsWith ("duo") ? juce::Colour (0xff34d27b)
+             : n.contains ("vocal") || n.contains ("vox") ? juce::Colour (0xffff5a52)
+             : n.contains ("acoustic") ? juce::Colour (0xffffd23f)
+             : n.contains ("electric") ? juce::Colour (0xff4c8dff)
+             : n.contains ("bass") ? juce::Colour (0xffff9330)
+             : n.contains ("stomp") || n.contains ("kick") ? juce::Colour (0xffc08cff)
+             : style::green;
+    }
+
+    const char* const bankWords[3] { "Inputs", "FX", "Outputs" };
 }
 
 //==============================================================================
@@ -225,7 +241,9 @@ MixerPanel::MixerPanel (AudioEngine& e) : engine (e), mixer (e.mixer())
 
         styleButton (s.select);
         s.select.setClickingTogglesState (false);
-        s.select.onClick = [this, i] { choose (i); };
+        s.select.onClick = [this, i] { pick (i); };
+        styleButton (s.open);
+        s.open.onClick = [this, i] { openPage (i); };
 
         s.fader.setSliderStyle (juce::Slider::LinearVertical);
         s.fader.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 60, 16);
@@ -259,9 +277,52 @@ MixerPanel::MixerPanel (AudioEngine& e) : engine (e), mixer (e.mixer())
             refreshStrips();
         };
 
-        for (auto* c : std::initializer_list<juce::Component*> { &s.select, &s.fader, &s.mute })
+        for (auto* c : std::initializer_list<juce::Component*> { &s.select, &s.fader, &s.mute, &s.open })
             addAndMakeVisible (c);
     }
+
+    // ---- the faders page: bank tabs and the nudges that stand in for ENC 6 ----
+    for (int b = 0; b < 3; ++b)
+    {
+        auto& tab = bankButtons[(size_t) b];
+        tab.setButtonText (bankWords[b]);
+        styleButton (tab);
+        tab.onClick = [this, b] { showBank (b); };
+        addAndMakeVisible (tab);
+    }
+
+    static const double nudgeDb[4] { -1.0, -0.1, 0.1, 1.0 };
+    static const char* const nudgeWords[4] { "-1", "-0.1", "+0.1", "+1" };
+    for (int n = 0; n < 4; ++n)
+    {
+        auto& b = nudgeButtons[(size_t) n];
+        b.setButtonText (nudgeWords[n]);
+        styleButton (b);
+        b.setTooltip ("Moves the picked fader, as ENC 6 will. Arrow keys: up and down 1 dB (with Shift 0.1 dB), left and right pick a strip, Enter opens it.");
+        b.onClick = [this, n] { nudge (nudgeDb[n]); };
+        addAndMakeVisible (b);
+    }
+
+    // ---- the channel page's top row ----
+    for (auto* b : { &backButton, &prevButton, &nextButton })
+    {
+        styleButton (*b);
+        addChildComponent (b);
+    }
+    backButton.onClick = [this] { showFaders(); };
+    const auto step = [this] (int by)
+    {
+        // The next strip that is drawn, round the end and on into the next bank.
+        for (int k = 1; k <= numStrips; ++k)
+        {
+            const int next = ((chosen + by * k) % numStrips + numStrips) % numStrips;
+            if (stripShown (strips[(size_t) next]))
+                return openPage (next);
+        }
+    };
+    prevButton.onClick = [step] { step (-1); };
+    nextButton.onClick = [step] { step (1); };
+    setWantsKeyboardFocus (true);
 
     detailTitle.setFont (juce::Font (juce::FontOptions (15.0f, juce::Font::bold)));
     detailTitle.setColour (juce::Label::textColourId, style::textMain);
@@ -280,20 +341,30 @@ MixerPanel::MixerPanel (AudioEngine& e) : engine (e), mixer (e.mixer())
             if (eqView != nullptr)
                 eqView->setDimmed (! blockOn.getToggleState());
 
-            for (int b = 0; b < blockButtons.size(); ++b)
-                blockButtons[b]->setButtonText (blockName (m.slots[(size_t) b].type) + (m.slots[(size_t) b].on ? ": on" : ": off"));
+            for (int r = 0; r < railButtons.size() && r < (int) rail.size(); ++r)
+                if (const int b = rail[(size_t) r].blockIndex; b >= 0 && b < (int) m.slots.size())
+                {
+                    railButtons[r]->setButtonText (rail[(size_t) r].name + (m.slots[(size_t) b].on ? "" : " (off)"));
+                    railButtons[r]->setColour (juce::TextButton::textColourOffId, m.slots[(size_t) b].on ? style::textMain : style::textDim);
+                }
         }
     };
     addAndMakeVisible (blockOn);
 
-    // For screenshots in the cloud (no mouse there): GIGRIG_MIXER_STRIP=12 opens with the main output chosen, =12.3 with its fourth block shown.
+    refresh();
+
+    // For screenshots in the cloud (no mouse there): GIGRIG_MIXER_STRIP=13 opens the main output's page
+    // (after nine channels and four effects), =13.3 with its fourth block shown; GIGRIG_MIXER_BANK=2 shows the Outputs faders.
     if (const auto strip = juce::SystemStats::getEnvironmentVariable ("GIGRIG_MIXER_STRIP", {}); strip.isNotEmpty())
     {
-        chosen = juce::jlimit (0, numStrips - 1, strip.getIntValue());
-        block = strip.fromFirstOccurrenceOf (".", false, false).getIntValue();
+        if (strip.contains ("."))
+            wantBlock = strip.fromFirstOccurrenceOf (".", false, false).getIntValue();
+        openPage (strip.getIntValue());
+        pagesOpened = 0;
     }
+    else if (const auto b = juce::SystemStats::getEnvironmentVariable ("GIGRIG_MIXER_BANK", {}); b.isNotEmpty())
+        showBank (b.getIntValue());
 
-    refresh();
     startTimerHz (15);
 }
 
@@ -360,6 +431,8 @@ juce::String MixerPanel::reportText() const
         }
     }
 
+    t << "Mixer tab: on the " << (page == Page::faders ? "faders page (" + juce::String (bankWords[bank]) + ")" : "page of strip " + juce::String (chosen + 1))
+      << "; channel pages opened " << pagesOpened << ", fader nudges " << nudgesMade << " since the app started.\n";
     t << "EQ curve on the Mixer tab: " << (eqMoves + (eqView != nullptr ? eqView->changesMade() : 0)) << " changes made on it since the app started; its RTA is set to "
       << (eqRta == 0 ? "Off" : eqRta == 1 ? "Pre" : "Post") << ".\n";
     return t;
@@ -407,12 +480,158 @@ bool MixerPanel::stripShown (const Strip& s) const
     return c.iem == 0 || (c.on && mixer.inEarLive (s.index));
 }
 
-void MixerPanel::choose (int strip)
+void MixerPanel::showBank (int b)
 {
-    chosen = juce::jlimit (0, numStrips - 1, strip);
-    block = strips[(size_t) chosen].kind == Kind::channel ? stripEq : 0;       // a channel opens on its EQ
+    bank = juce::jlimit (0, 2, b);
+
+    // The picked strip follows to the bank on show, so the nudges never move a fader out of sight.
+    if (bankOf (strips[(size_t) chosen]) != bank || ! stripShown (strips[(size_t) chosen]))
+        for (int i = 0; i < numStrips; ++i)
+            if (bankOf (strips[(size_t) i]) == bank && stripShown (strips[(size_t) i]))
+            {
+                chosen = i;
+                break;
+            }
+
+    page = Page::faders;
+    refreshStrips();
+    resized();
+    repaint();
+}
+
+void MixerPanel::pick (int strip)
+{
+    if (strip < 0 || strip >= numStrips || ! stripShown (strips[(size_t) strip]))
+        return;
+
+    const bool changed = strip != chosen;
+    chosen = strip;
+    bank = bankOf (strips[(size_t) chosen]);
+    refreshStrips();
+    grabKeyboardFocus();
+
+    if (page == Page::channel && changed)
+        openPage (strip);
+    else
+        repaint();
+}
+
+void MixerPanel::openPage (int strip)
+{
+    if (strip < 0 || strip >= numStrips || ! stripShown (strips[(size_t) strip]))
+        return;
+
+    const bool same = page == Page::channel && strip == chosen;
+    chosen = strip;
+    bank = bankOf (strips[(size_t) chosen]);
+    page = Page::channel;
+    ++pagesOpened;
+
+    if (! same)
+    {
+        // A channel opens on its EQ, as the one-page tab did; an effect and an output on their first item.
+        railPick = 0;
+        if (wantBlock < 0)
+            wantBlock = strips[(size_t) chosen].kind == Kind::channel ? stripEq : -1;
+    }
+
     refreshStrips();
     rebuildDetail();
+    resized();
+    repaint();
+}
+
+void MixerPanel::showFaders()
+{
+    page = Page::faders;
+    clearGrid();
+    resized();
+    repaint();
+    grabKeyboardFocus();
+}
+
+void MixerPanel::nudge (double db)
+{
+    auto& s = strips[(size_t) chosen];
+
+    if (! s.fader.isEnabled() || ! s.fader.isVisible())
+        return;
+
+    // From off, the first nudge up lands on the bottom of the fader's travel.
+    const double now = s.fader.getValue();
+    const double next = juce::jlimit (faderLowDb, s.fader.getMaximum(), std::round ((now + db) * 10.0) / 10.0);
+    s.fader.setValue (next, juce::sendNotificationSync);
+    ++nudgesMade;
+}
+
+bool MixerPanel::keyPressed (const juce::KeyPress& key)
+{
+    const int code = key.getKeyCode();
+    const double size = key.getModifiers().isShiftDown() ? 0.1 : 1.0;
+
+    if (code == juce::KeyPress::upKey)      { nudge (size); return true; }
+    if (code == juce::KeyPress::downKey)    { nudge (-size); return true; }
+
+    if (code == juce::KeyPress::escapeKey && page == Page::channel)
+    {
+        showFaders();
+        return true;
+    }
+
+    if (page != Page::faders)
+        return false;
+
+    if (code == juce::KeyPress::returnKey)
+    {
+        openPage (chosen);
+        return true;
+    }
+
+    if (code == juce::KeyPress::leftKey || code == juce::KeyPress::rightKey)
+    {
+        const int by = code == juce::KeyPress::leftKey ? -1 : 1;
+
+        for (int i = chosen + by; i >= 0 && i < numStrips; i += by)
+            if (bankOf (strips[(size_t) i]) == bank && stripShown (strips[(size_t) i]))
+            {
+                pick (i);
+                break;
+            }
+
+        return true;
+    }
+
+    return false;
+}
+
+void MixerPanel::showRail (int item)
+{
+    if (item < 0 || item >= (int) rail.size())
+        return;
+
+    railPick = item;
+
+    for (int k = 0; k < railButtons.size(); ++k)
+        railButtons[k]->setToggleState (k == railPick, juce::dontSendNotification);
+
+    if (rail[(size_t) item].blockIndex >= 0)
+    {
+        block = rail[(size_t) item].blockIndex;
+        rebuildGrid();
+    }
+    else
+    {
+        clearGrid();
+        resized();
+    }
+}
+
+juce::StringArray MixerPanel::railNames() const
+{
+    juce::StringArray names;
+    for (const auto& r : rail)
+        names.add (r.name);
+    return names;
 }
 
 void MixerPanel::refresh()
@@ -450,10 +669,12 @@ void MixerPanel::refreshStrips()
         if (s.kind == Kind::channel)
         {
             const auto& c = now.channel[(size_t) s.index];
-            s.select.setButtonText (c.name.isNotEmpty() ? c.name : "Ch " + juce::String (s.index + 1));
+            s.select.setButtonText ((c.name.isNotEmpty() ? c.name : "Ch " + juce::String (s.index + 1)) + (c.iem > 0 ? " IEM " + juce::String (c.iem) : juce::String()));
             // An in-ear channel's fader is its send to that singer's in-ears: teal, not a main fader.
             s.fader.setColour (juce::Slider::trackColourId, c.iem > 0 ? iemColour.withAlpha (0.75f) : style::green.withAlpha (0.6f));
             s.select.setColour (juce::TextButton::textColourOffId, c.on ? style::textMain : style::textDim.withAlpha (0.6f));
+            if (c.iem == 0)
+                s.fader.setColour (juce::Slider::trackColourId, nameColour (c.name).withAlpha (0.6f));
             s.fader.setValue (toFader (c.faderDb), juce::dontSendNotification);
             s.fader.setEnabled (c.on);
             s.mute.setEnabled (c.on);
@@ -481,23 +702,25 @@ void MixerPanel::refreshStrips()
     }
 
     // In-ear channels show only for a gig on in-ears, and only while they are on (Mon page: IEM ch).
-    bool shownChanged = false;
-    for (auto& s : strips)
-    {
-        const bool show = stripShown (s);
-        shownChanged = shownChanged || show != s.select.isVisible();
-        for (auto* c : std::initializer_list<juce::Component*> { &s.select, &s.fader, &s.mute })
-            c->setVisible (show);
-    }
+    juce::uint32 mask = 0;
+    for (int i = 0; i < numStrips; ++i)
+        mask |= stripShown (strips[(size_t) i]) ? (1u << i) : 0u;
 
     if (! stripShown (strips[(size_t) chosen]))
     {
         chosen = 0;
-        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MixerPanel> (this)] { if (safe != nullptr) safe->rebuildDetail(); });
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MixerPanel> (this)]
+        {
+            if (safe != nullptr && safe->page == Page::channel)
+                safe->openPage (safe->chosen);
+        });
     }
 
-    if (shownChanged)
+    if (mask != shownMask)
+    {
+        shownMask = mask;
         resized();
+    }
 
     static const char* const words[3] { "Act", "Venue / PA", "Monitors" };
     const bool changed[3] { mixer.actChanged(), mixer.venueChanged(), mixer.monitorsChanged() };
@@ -968,33 +1191,71 @@ void MixerPanel::rebuildDetail()
 void MixerPanel::finishDetail()
 {
     const auto& s = strips[(size_t) chosen];
-    // ---- which block's sliders are shown ----
     const auto chain = currentChain();
-    block = juce::jlimit (0, juce::jmax (0, (int) chain.slots.size() - 1), block);
-    blockButtons.clear();
 
-    if (s.kind != Kind::fx)
+    // ---- the chain down the left of the page, in the order the sound meets it ----
+    rail.clear();
+    const auto blocks = [&]
+    {
         for (int b = 0; b < (int) chain.slots.size(); ++b)
-        {
-            auto* button = blockButtons.add (new juce::TextButton (blockName (chain.slots[(size_t) b].type) + (chain.slots[(size_t) b].on ? ": on" : ": off")));
-            styleButton (*button);
-            button->setToggleState (b == block, juce::dontSendNotification);
-            button->onClick = [this, b]
-            {
-                block = b;
+            rail.push_back ({ blockName (chain.slots[(size_t) b].type), 0, b });
+    };
 
-                for (int k = 0; k < blockButtons.size(); ++k)
-                    blockButtons[k]->setToggleState (k == block, juce::dontSendNotification);
+    if (s.kind == Kind::channel)
+    {
+        const bool iem = mixer.setup().channel[(size_t) s.index].iem > 0;
+        rail.push_back ({ "Input", 0b101, -1 });
+        blocks();
+        if (! iem)                  // an in-ear channel's only send is its fader
+            rail.push_back ({ "Sends", 0b010, -1 });
+    }
+    else if (s.kind == Kind::fx)
+    {
+        rail.push_back ({ "Levels", 0b101, -1 });
+        if (! chain.slots.empty())
+            rail.push_back ({ blockName (chain.slots[0].type), 0, 0 });
+        rail.push_back ({ "Send EQ", 0b010, -1 });
+    }
+    else
+    {
+        blocks();
+        rail.push_back ({ "Output", 0b111, -1 });
+    }
 
-                rebuildGrid();
-            };
-            addAndMakeVisible (button);
-        }
+    if (wantBlock >= 0)
+        for (size_t r = 0; r < rail.size(); ++r)
+            if (rail[r].blockIndex == wantBlock)
+                railPick = (int) r;
 
-    rebuildGrid();
+    wantBlock = -1;
+    railPick = juce::jlimit (0, (int) rail.size() - 1, railPick);
+
+    railButtons.clear();
+    for (int r = 0; r < (int) rail.size(); ++r)
+    {
+        const auto& item = rail[(size_t) r];
+        const bool off = item.blockIndex >= 0 && s.kind != Kind::fx && ! chain.slots[(size_t) item.blockIndex].on;
+        auto* button = railButtons.add (new juce::TextButton (item.name + (off ? " (off)" : "")));
+        styleButton (*button);
+        button->setToggleState (r == railPick, juce::dontSendNotification);
+        button->setColour (juce::TextButton::textColourOffId, off ? style::textDim : style::textMain);
+        button->onClick = [this, r] { showRail (r); };
+        addChildComponent (button);
+    }
+
+    if (rail[(size_t) railPick].blockIndex >= 0)
+    {
+        block = rail[(size_t) railPick].blockIndex;
+        rebuildGrid();
+    }
+    else
+    {
+        clearGrid();
+        resized();
+    }
 }
 
-void MixerPanel::rebuildGrid()
+void MixerPanel::clearGrid()
 {
     if (eqView != nullptr)
         eqMoves += eqView->changesMade();
@@ -1006,10 +1267,17 @@ void MixerPanel::rebuildGrid()
     eqFlatArmed = 0;
     gridLabels.clear();
     gridControls.clear();
+    blockOn.setVisible (false);
+    blockHint.setText ({}, juce::dontSendNotification);
+}
+
+void MixerPanel::rebuildGrid()
+{
+    clearGrid();
 
     const auto chain = currentChain();
     const bool isFx = strips[(size_t) chosen].kind == Kind::fx;
-    blockOn.setVisible (! isFx && ! chain.slots.empty());
+    blockOn.setVisible (page == Page::channel && ! isFx && ! chain.slots.empty());
 
     if (block >= (int) chain.slots.size())
     {
@@ -1327,7 +1595,7 @@ void MixerPanel::timerCallback()
         const auto& s = strips[(size_t) chosen];
         const auto what = s.kind == Kind::channel ? Mixer::Look::channel : Mixer::Look::output;
 
-        if (eqRta != 0 && mixer.isOn() && isShowing() && s.kind != Kind::fx)
+        if (eqRta != 0 && mixer.isOn() && isShowing() && eqView->isVisible() && page == Page::channel && s.kind != Kind::fx)
         {
             mixer.lookAt (what, s.index, eqRta == 1);
             eqView->setPicture (mixer.picture());
@@ -1387,24 +1655,6 @@ void MixerPanel::paint (juce::Graphics& g)
 {
     g.fillAll (style::background);
 
-    // Group headings over the strips.
-    g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
-    g.setColour (style::textDim);
-    const auto heading = [&] (int first, int last, const juce::String& text)
-    {
-        juce::Rectangle<int> a;
-        for (int k = first; k <= last; ++k)
-            if (! strips[(size_t) k].area.isEmpty())
-                a = a.isEmpty() ? strips[(size_t) k].area : a.getUnion (strips[(size_t) k].area);
-        g.drawText (text, a.getX(), stripsArea.getY(), a.getWidth(), 14, juce::Justification::centredLeft);
-        g.setColour (style::panel.brighter (0.05f));
-        g.fillRoundedRectangle (a.toFloat().expanded (2.0f, 2.0f), 4.0f);
-        g.setColour (style::textDim);
-    };
-    heading (0, numMixChannels - 1, "INPUTS");
-    heading (numMixChannels, numMixChannels + numMixFx - 1, "FX");
-    heading (numMixChannels + numMixFx, numStrips - 1, "OUTPUTS");
-
     for (int i = 0; i < numStrips; ++i)
     {
         const auto& s = strips[(size_t) i];
@@ -1412,24 +1662,23 @@ void MixerPanel::paint (juce::Graphics& g)
         if (s.area.isEmpty())
             continue;
 
-        // An in-ear channel: a teal frame and "IEM" over it, so it never reads as a main fader.
+        g.setColour (style::panel.brighter (0.05f));
+        g.fillRoundedRectangle (s.area.toFloat(), 5.0f);
+
+        // An in-ear channel: a teal frame, so it never reads as a main fader.
         if (s.kind == Kind::channel && mixer.setup().channel[(size_t) s.index].iem > 0)
         {
-            const int iem = mixer.setup().channel[(size_t) s.index].iem;
             g.setColour (iemColour.withAlpha (0.18f));
-            g.fillRoundedRectangle (s.area.toFloat(), 4.0f);
+            g.fillRoundedRectangle (s.area.toFloat(), 5.0f);
             g.setColour (iemColour);
-            g.drawRoundedRectangle (s.area.toFloat().reduced (0.5f), 4.0f, 1.0f);
-            g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
-            g.drawText ("IEM " + juce::String (iem), s.area.getX(), stripsArea.getY(), s.area.getWidth(), 14, juce::Justification::centredRight);
-            g.setColour (style::textDim);
-            g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
+            g.drawRoundedRectangle (s.area.toFloat().reduced (0.5f), 5.0f, 1.0f);
         }
 
-        if (i == chosen)
+        // The picked strip, the one the nudges and arrow keys move.
+        if (i == chosen && page == Page::faders)
         {
-            g.setColour (style::green.withAlpha (0.8f));
-            g.drawRoundedRectangle (s.area.toFloat().expanded (1.0f, 1.0f), 4.0f, 1.5f);
+            g.setColour (style::green.withAlpha (0.9f));
+            g.drawRoundedRectangle (s.area.toFloat().expanded (1.0f, 1.0f), 5.0f, 2.0f);
         }
 
         // The meter: one bar (two for an output), green to -12, amber to -3, red above; the amber bar from the top is how far the compressor and limiter turn down.
@@ -1520,42 +1769,128 @@ void MixerPanel::resized()
     auto warn = area.removeFromTop (30);
     resetButton.setBounds (warn.removeFromRight (70).reduced (0, 3));
     warningLabel.setBounds (warn);
+    area.removeFromTop (4);
 
-    // ---- the strips ----
-    area.removeFromTop (2);
-    // The EQ curve wants height to drag in, so the faders give it some while it is on screen.
-    stripsArea = area.removeFromTop (juce::jmax (150, area.getHeight() - (eqView != nullptr ? 430 : 330)));
-    auto stripRow = stripsArea.withTrimmedTop (18).reduced (2, 2);
-    const int groupGap = 12;
-    int shown = 0;
-    for (const auto& s : strips)
-        shown += stripShown (s) ? 1 : 0;
-    const int width = (stripRow.getWidth() - 2 * groupGap) / juce::jmax (1, shown);
+    // ---- what each page shows ----
+    const bool faders = page == Page::faders;
+    const bool hasRail = ! rail.empty() && railPick < (int) rail.size();
+    const int rows = faders || ! hasRail ? 0 : rail[(size_t) railPick].rows;
+
+    for (auto& b : bankButtons)     b.setVisible (faders);
+    for (auto& b : nudgeButtons)    b.setVisible (faders);
+    for (auto* b : { &backButton, &prevButton, &nextButton })
+        b->setVisible (! faders);
+    detailTitle.setVisible (! faders);
+    blockHint.setVisible (! faders);
+
+    for (auto& f : fields)
+    {
+        const bool show = (rows & (1 << f.row)) != 0;
+        f.label->setVisible (show);
+        f.control->setVisible (show);
+    }
+
+    for (auto* b : railButtons)     b->setVisible (! faders);
+    for (auto* c : gridLabels)      c->setVisible (! faders);
+    for (auto* c : gridControls)    c->setVisible (! faders);
+    if (eqView != nullptr)          eqView->setVisible (! faders);
+    if (faders)                     blockOn.setVisible (false);
 
     for (int i = 0; i < numStrips; ++i)
     {
-        if (i == numMixChannels || i == numMixChannels + numMixFx)
-            stripRow.removeFromLeft (groupGap);
-
         auto& s = strips[(size_t) i];
-
-        if (! stripShown (s))
-        {
-            s.area = {};
-            continue;
-        }
-
-        s.area = stripRow.removeFromLeft (width).reduced (2, 0);
-        auto a = s.area.reduced (2, 2);
-        s.select.setBounds (a.removeFromTop (24));
-        s.mute.setBounds (a.removeFromBottom (22));
-        a.removeFromTop (2);
-        a.removeFromBottom (2);
-        s.meter = a.removeFromRight (13).withTrimmedBottom (18);
-        s.fader.setBounds (a);
+        const bool show = stripShown (s) && (faders ? bankOf (s) == bank : i == chosen);
+        for (auto* c : std::initializer_list<juce::Component*> { &s.select, &s.fader, &s.mute })
+            c->setVisible (show);
+        s.open.setVisible (show && faders);
+        s.area = {};
     }
 
-    area.removeFromTop (6);
+    if (faders)
+        layoutFaders (area);
+    else
+        layoutPage (area);
+}
+
+void MixerPanel::layoutStrip (Strip& s, juce::Rectangle<int> a, bool withOpen)
+{
+    s.area = a;
+    auto r = a.reduced (4, 4);
+    s.select.setBounds (r.removeFromTop (30));
+
+    if (withOpen)
+    {
+        s.open.setBounds (r.removeFromBottom (30));
+        r.removeFromBottom (4);
+    }
+
+    s.mute.setBounds (r.removeFromBottom (28));
+    r.removeFromTop (4);
+    r.removeFromBottom (4);
+    s.meter = r.removeFromRight (16).withTrimmedBottom (18);
+    s.fader.setBounds (r);
+}
+
+void MixerPanel::layoutFaders (juce::Rectangle<int> area)
+{
+    auto tabs = area.removeFromTop (34);
+
+    for (int b = 0; b < 3; ++b)
+    {
+        bankButtons[(size_t) b].setBounds (tabs.removeFromLeft (140).reduced (0, 1));
+        bankButtons[(size_t) b].setToggleState (b == bank, juce::dontSendNotification);
+        tabs.removeFromLeft (6);
+    }
+
+    tabs.removeFromLeft (30);
+    for (auto& n : nudgeButtons)
+    {
+        n.setBounds (tabs.removeFromLeft (60).reduced (0, 1));
+        tabs.removeFromLeft (4);
+    }
+
+    area.removeFromTop (8);
+    stripsArea = area;
+
+    // The fullest bank sets the width, so a fader is the same size on every tab (Tom, 28 Nov 2026).
+    std::array<int, 3> counts {};
+    for (const auto& s : strips)
+        if (stripShown (s))
+            ++counts[(size_t) bankOf (s)];
+
+    const int most = juce::jmax (1, counts[0], counts[1], counts[2]);
+    const int width = juce::jmin (150, area.getWidth() / most);
+
+    for (auto& s : strips)
+        if (s.select.isVisible())
+            layoutStrip (s, area.removeFromLeft (width).reduced (3, 0), true);
+}
+
+void MixerPanel::layoutPage (juce::Rectangle<int> area)
+{
+    auto top = area.removeFromTop (34);
+    backButton.setBounds (top.removeFromLeft (110).reduced (0, 1));
+    top.removeFromLeft (8);
+    prevButton.setBounds (top.removeFromLeft (44).reduced (0, 1));
+    top.removeFromLeft (4);
+    nextButton.setBounds (top.removeFromLeft (44).reduced (0, 1));
+    top.removeFromLeft (12);
+    detailTitle.setBounds (top);
+    area.removeFromTop (8);
+    stripsArea = area;
+
+    // Down the left: the chain, top to bottom.
+    auto railColumn = area.removeFromLeft (170);
+    area.removeFromLeft (12);
+    const int buttonHeight = juce::jlimit (28, 46, railColumn.getHeight() / juce::jmax (1, railButtons.size()));
+    for (auto* b : railButtons)
+        b->setBounds (railColumn.removeFromTop (buttonHeight).withTrimmedBottom (5));
+
+    // On the right: this strip's own fader, mute and meter.
+    auto stripColumn = area.removeFromRight (130);
+    area.removeFromRight (12);
+    layoutStrip (strips[(size_t) chosen], stripColumn, false);
+
     detailArea = area;
     layoutDetail();
 }
@@ -1564,60 +1899,67 @@ void MixerPanel::layoutDetail()
 {
     auto area = detailArea;
 
-    if (area.isEmpty())
+    if (area.isEmpty() || rail.empty())
         return;
 
-    detailTitle.setBounds (area.removeFromTop (20));
+    const auto& item = rail[(size_t) juce::jlimit (0, (int) rail.size() - 1, railPick)];
 
-    int rows = 0;
-    for (const auto& f : fields)
-        rows = juce::jmax (rows, f.row + 1);
-
-    for (int r = 0; r < rows; ++r)
+    if (item.blockIndex < 0)
     {
-        auto row = area.removeFromTop (40);
+        // A group of the strip's own settings, a size bigger than the one-page tab had them, wrapping as they fill a line.
+        constexpr int lineHeight = 62;
+        int x = area.getX(), y = area.getY();
 
-        for (auto& f : fields)
-            if (f.row == r)
+        for (int r = 0; r < 3; ++r)
+        {
+            if ((item.rows & (1 << r)) == 0)
+                continue;
+
+            bool any = false;
+            for (auto& f : fields)
+                if (f.row == r)
+                {
+                    const int w = juce::jmin (area.getWidth(), f.width * 5 / 4);
+                    if (x > area.getX() && x + w > area.getRight())
+                    {
+                        x = area.getX();
+                        y += lineHeight;
+                    }
+
+                    juce::Rectangle<int> cell (x, y, w, lineHeight - 10);
+                    f.label->setBounds (cell.removeFromTop (18));
+                    f.control->setBounds (cell.reduced (0, 2));
+                    x += w + 12;
+                    any = true;
+                }
+
+            if (any)
             {
-                auto cell = row.removeFromLeft (f.width);
-                row.removeFromLeft (8);
-                f.label->setBounds (cell.removeFromTop (15));
-                f.control->setBounds (cell.reduced (0, 1));
+                x = area.getX();
+                y += lineHeight + 6;
             }
+        }
 
-        area.removeFromTop (2);
+        return;
     }
 
-    area.removeFromTop (2);
-    auto blockRow = area.removeFromTop (24);
-
-    for (auto* b : blockButtons)
-    {
-        b->setBounds (blockRow.removeFromLeft (blockButtons.size() > 6 ? 112 : blockButtons.size() > 4 ? 128 : 150));
-        blockRow.removeFromLeft (4);
-    }
-
+    auto onRow = area.removeFromTop (30);
     if (blockOn.isVisible())
-    {
-        blockRow.removeFromLeft (8);
-        blockOn.setBounds (blockRow.removeFromLeft (130));
-    }
-
-    blockHint.setBounds (area.removeFromTop (blockHint.getText().isEmpty() ? 0 : 18));
-    area.removeFromTop (2);
+        blockOn.setBounds (onRow.removeFromLeft (130));
+    blockHint.setBounds (onRow);
+    area.removeFromTop (6);
 
     if (eqView != nullptr)
     {
         // The curve takes the room, the picked point's settings go in one column on its right.
-        auto side = area.removeFromRight (juce::jmin (300, area.getWidth() / 3));
+        auto side = area.removeFromRight (juce::jmin (280, area.getWidth() / 3));
         area.removeFromRight (10);
         eqView->setBounds (area);
-        const int rowHeight = juce::jlimit (21, 28, side.getHeight() / juce::jmax (1, gridControls.size()));
+        const int rowHeight = juce::jlimit (24, 38, side.getHeight() / juce::jmax (1, gridControls.size()));
 
         for (int i = 0; i < gridControls.size(); ++i)
         {
-            auto cell = side.removeFromTop (rowHeight).withTrimmedBottom (2);
+            auto cell = side.removeFromTop (rowHeight).withTrimmedBottom (4);
             gridLabels[i]->setBounds (cell.removeFromLeft (46));
             gridControls[i]->setBounds (cell);
         }
@@ -1625,13 +1967,16 @@ void MixerPanel::layoutDetail()
         return;
     }
 
-    const int columns = juce::jmax (1, gridColumns);
+    // A block's own settings: two columns of big sliders (three for the notches' many).
+    const int columns = gridColumns == 4 ? 3 : 2;
     const int cellWidth = area.getWidth() / columns;
-    const int labelWidth = columns == 4 ? 96 : 150;
+    const int rowsNeeded = (gridControls.size() + columns - 1) / columns;
+    const int rowHeight = juce::jlimit (24, 40, area.getHeight() / juce::jmax (1, rowsNeeded));
+    const int labelWidth = columns == 3 ? 110 : 140;
 
     for (int i = 0; i < gridControls.size(); ++i)
     {
-        juce::Rectangle<int> cell (area.getX() + (i % columns) * cellWidth, area.getY() + (i / columns) * 23, cellWidth - 10, 21);
+        juce::Rectangle<int> cell (area.getX() + (i % columns) * cellWidth, area.getY() + (i / columns) * rowHeight, cellWidth - 14, rowHeight - 6);
         gridLabels[i]->setBounds (cell.removeFromLeft (labelWidth));
         gridControls[i]->setBounds (cell);
     }

@@ -12,9 +12,17 @@ namespace gigrig
 {
 
 /** The "Mixer" tab (built 26 Nov 2026, see docs/mixer.md): the workstation view of the mixer
-    inside the engine. One row of strips (eight channels, four effects, three outputs), each
-    with a fader, a meter and a mute; press a strip's name and everything about it is below:
-    where it comes from, its sends, and its EQ, compressor and the rest as live sliders.
+    inside the engine. Since 30 Nov 2026 it has two pages, as the final screen will (design doc,
+    "Faders screen and channel pages"):
+
+    - the faders page: three banks as tabs, Inputs, FX and Outputs, like the CQ12T. Each strip has
+      a name, a fader, a meter, a mute and Open. A press on the name picks the strip, and the
+      nudge buttons or the arrow keys move its fader (standing in for ENC 6);
+    - a channel page: Open fills the tab with one strip. Down the left, its chain in signal order
+      (Input, its blocks, Sends), and the chosen one's controls fill the middle; its own fader
+      stays on the right. Back returns to the faders.
+
+    Screen only: every control writes the mixer exactly as the one-page tab did.
 
     The four kinds of preset (act, venue, monitors, one output) load and save along the top,
     and the three "Venue knob" buttons stand in for the board's ENC 5 until the board exists. */
@@ -39,6 +47,22 @@ public:
     /** The mixer's part of the report, with what this tab knows about the sockets added. */
     juce::String reportText() const;
 
+    bool keyPressed (const juce::KeyPress&) override;
+
+    // The two pages. Public so the self-test can press them as Tom would.
+    enum class Page { faders, channel };
+    Page pageShown() const                  { return page; }
+    int bankShown() const                   { return bank; }
+    int pickedStrip() const                 { return chosen; }
+    void showBank (int bankIndex);          // 0 Inputs, 1 FX, 2 Outputs
+    void pick (int strip);                  // the strip the nudges and arrow keys move
+    void openPage (int strip);              // that strip's channel page
+    void showFaders();                      // Back
+    void nudge (double db);                 // the picked strip's fader, as ENC 6 will
+    void showRail (int item);               // a button on the channel page's left strip
+    juce::StringArray railNames() const;
+    int railShown() const                   { return railPick; }
+
 private:
     enum class Kind { channel, fx, output };
     static constexpr int numStrips = numMixChannels + numMixFx + numMixOutputs;
@@ -47,7 +71,7 @@ private:
     {
         Kind kind = Kind::channel;
         int index = 0;
-        juce::TextButton select, mute;
+        juce::TextButton select, mute, open { "Open" };
         juce::Slider fader;
         juce::Rectangle<int> area, meter;
         std::array<float, 2> shownDb { -100.0f, -100.0f };
@@ -65,7 +89,11 @@ private:
     void timerCallback() override;
     /** False for an in-ear channel that is off or whose monitor is a wedge: it is not drawn. */
     bool stripShown (const Strip&) const;
-    void choose (int strip);
+    static int bankOf (const Strip& s)      { return s.kind == Kind::channel ? 0 : s.kind == Kind::fx ? 1 : 2; }
+    void layoutFaders (juce::Rectangle<int>);
+    void layoutPage (juce::Rectangle<int>);
+    void layoutStrip (Strip&, juce::Rectangle<int>, bool withOpen);
+    void clearGrid();
     void refreshStrips();
     void refreshPresetBoxes();
     void rebuildDetail();
@@ -92,6 +120,27 @@ private:
     AudioEngine& engine;
     Mixer& mixer;
     int chosen = 0, block = stripEq;
+    Page page = Page::faders;
+    int bank = 0;
+    int pagesOpened = 0, nudgesMade = 0;
+    juce::uint32 shownMask = 0;             // which strips are drawn, to notice an in-ear channel coming or going
+
+    // The faders page: the bank tabs and the nudges.
+    std::array<juce::TextButton, 3> bankButtons;
+    std::array<juce::TextButton, 4> nudgeButtons;
+    // The channel page: Back, the strips either side, and the chain down the left.
+    juce::TextButton backButton { "< Faders" }, prevButton { "<" }, nextButton { ">" };
+
+    /** One button of the chain down the left: a group of the fields (by their rows) or one block. */
+    struct RailItem
+    {
+        juce::String name;
+        int rows = 0;           // bit r set: the fields on row r are shown
+        int blockIndex = -1;    // or this block's controls
+    };
+    std::vector<RailItem> rail;
+    juce::OwnedArray<juce::TextButton> railButtons;
+    int railPick = 0, wantBlock = -1;
 
     juce::ToggleButton onButton { "Mixer on (the app mixes, not the CQ)" };
     juce::TextButton recordButton { "Record" }, recordFolderButton { "Open recordings" }, resetButton { "Reset" }, copyButton { "Copy mixer results" }, folderButton { "Open presets folder" };
@@ -116,7 +165,6 @@ private:
 
     juce::Label detailTitle, blockHint;
     std::vector<Field> fields;
-    juce::OwnedArray<juce::TextButton> blockButtons;
     juce::ToggleButton blockOn { "On" };
     juce::OwnedArray<juce::Label> gridLabels;
     juce::OwnedArray<juce::Component> gridControls;
