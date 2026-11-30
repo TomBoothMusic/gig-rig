@@ -133,6 +133,9 @@ const picks = (cls, kids) => h ('div', { class: 'picks ' + (cls || '') }, kids);
 
 const section = (label, ...kids) => h ('section', { class: 'card' }, h ('div', { class: 'label', text: label }), kids);
 
+// The same big buttons for the Effects screen's pages (fxpages.js).
+GR.bkit = { pick, picks, section, paint, hue, pageColours, trackColour };
+
 // ---------------------------------------------------------------- the switches, as numbers
 
 const switchSource = (bank, sw) => sw >= 9 ? 42 + (sw - 9) : 13 + bank * 9 + sw;

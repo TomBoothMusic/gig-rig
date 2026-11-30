@@ -5,6 +5,7 @@
 #include "SongBook.h"
 
 #include <functional>
+#include <map>
 
 namespace gigrig
 {
@@ -68,6 +69,9 @@ private:
     bool listsRead = false;
     juce::uint32 listsAt = 0;
     juce::StringArray presetList, actList, venueList, monitorList;
+    juce::StringArray drivePresets;                         // presets made only of drives (the Drive page swaps them)
+    std::map<juce::String, fx::ChainModel> presetModels;    // every preset as read with the lists, so the state can trace chains to presets cheaply
+    PresetLoader cachedLoader() const;
     std::vector<RecordingLibrary::Info> recordingList;
     std::vector<RecordingLibrary::Drive> driveList;
     double recordingsFreeGb = 0.0;

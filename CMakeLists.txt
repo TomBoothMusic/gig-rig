@@ -92,6 +92,7 @@ juce_add_binary_data(GigRigData SOURCES
     remote/screens.js
     remote/eq-curve.js
     remote/builder.js
+    remote/fxpages.js
     remote/demo-data.js)
 
 # ---------------------------------------------------------------------------

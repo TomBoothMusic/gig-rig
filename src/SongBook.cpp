@@ -972,6 +972,201 @@ std::vector<int> slotOwners (const juce::StringArray& recipe, const PresetLoader
     return owners;
 }
 
+//==============================================================================
+// Stacking and swapping presets on a chain (the remote screen's Drive page, 1 Dec 2026).
+namespace
+{
+    /** The chain a recipe gives, stacked as a song load stacks it. False when a preset is missing or would not all fit. */
+    bool buildRecipe (const juce::StringArray& recipe, const PresetLoader& load, fx::ChainModel& built)
+    {
+        built = {};
+
+        for (int i = 0; i < recipe.size(); ++i)
+        {
+            fx::ChainModel m;
+
+            if (! load (recipe[i], m))
+                return false;
+
+            if (i == 0)
+                built = m;
+            else if (built.addFrom (m, fx::Chain::maxSlots) < (int) m.slots.size())
+                return false;
+        }
+
+        return ! recipe.isEmpty();
+    }
+
+    bool sameTypes (const fx::ChainModel& a, const fx::ChainModel& b)
+    {
+        if (a.slots.size() != b.slots.size())
+            return false;
+
+        for (size_t k = 0; k < a.slots.size(); ++k)
+            if (a.slots[k].type != b.slots[k].type)
+                return false;
+
+        return true;
+    }
+
+    /** 'fresh' (built from newOwners' recipe), with every slot that does not belong to 'part' taken from 'from'
+        (which matches oldOwners): the n-th slot of preset i in one is the n-th slot of preset i in the other. */
+    fx::ChainModel keepOthers (fx::ChainModel fresh, const std::vector<int>& newOwners, const fx::ChainModel& from, const std::vector<int>& oldOwners, int part)
+    {
+        for (size_t k = 0; k < fresh.slots.size() && k < newOwners.size(); ++k)
+        {
+            const int owner = newOwners[k];
+
+            if (owner == part)
+                continue;
+
+            int nth = 0;
+            for (size_t j = 0; j < k; ++j)
+                nth += newOwners[j] == owner ? 1 : 0;
+
+            for (size_t j = 0; j < oldOwners.size() && j < from.slots.size(); ++j)
+                if (oldOwners[j] == owner && nth-- == 0)
+                {
+                    fresh.slots[k] = from.slots[j];
+                    break;
+                }
+        }
+
+        return fresh;
+    }
+
+    /** A volume pedal is where the foot is, never where a preset saved it. */
+    void keepPedal (fx::ChainModel& m, const fx::ChainModel& now)
+    {
+        for (const auto& s : now.slots)
+            if (s.type == "volume")
+            {
+                const float at = s.param ("pedal", 100.0f);
+                for (auto& x : m.slots)
+                    if (x.type == "volume")
+                        x.setParam ("pedal", at);
+                return;
+            }
+    }
+}
+
+bool chainMatchesRecipe (const fx::ChainModel& now, const juce::StringArray& recipe, const PresetLoader& load)
+{
+    fx::ChainModel built;
+    return buildRecipe (recipe, load, built) && sameTypes (built, now);
+}
+
+bool isDrivePreset (const fx::ChainModel& m)
+{
+    if (m.slots.empty())
+        return false;
+
+    for (const auto& s : m.slots)
+    {
+        const auto* t = fx::findEffectType (s.type);
+
+        if (t == nullptr || t->group != "Drive")
+            return false;
+    }
+
+    return true;
+}
+
+ChainEdit stackPreset (const fx::ChainModel& now, const fx::ChainModel& baseline, const juce::StringArray& recipe,
+                       const juce::String& name, const PresetLoader& load)
+{
+    ChainEdit e;
+    fx::ChainModel extra;
+
+    if (name.trim().isEmpty() || ! load (name, extra))
+    {
+        e.note = "There is no preset called \"" + name + "\".";
+        return e;
+    }
+
+    if ((int) now.slots.size() >= fx::Chain::maxSlots)
+    {
+        e.note = "The chain is full: it holds " + juce::String (fx::Chain::maxSlots) + " effects. Take one out first.";
+        return e;
+    }
+
+    // The same as "Add to chain" on the Effects tab (EffectsPanel::addPreset).
+    e.model = now;
+    const bool wasEmpty = now.slots.empty();
+    const int added = e.model.addFrom (extra, fx::Chain::maxSlots);
+
+    e.baseline = baseline;
+    if (sameTypes (baseline, now))
+        e.baseline.addFrom (extra, fx::Chain::maxSlots);
+    else
+        e.baseline = e.model;
+
+    if (wasEmpty || ! recipe.isEmpty())
+    {
+        e.recipe = recipe;
+        e.recipe.add (name);
+        if (added < (int) extra.slots.size())
+            e.recipe.clear();
+    }
+
+    e.ok = true;
+    e.note = "Added \"" + name + "\" to the chain" + (added < (int) extra.slots.size()
+                 ? ", but the chain is full: " + juce::String ((int) extra.slots.size() - added) + " effect(s) left out." : juce::String ("."));
+    return e;
+}
+
+ChainEdit swapPreset (const fx::ChainModel& now, const fx::ChainModel& baseline, const juce::StringArray& recipe,
+                      int part, const juce::String& name, const PresetLoader& load)
+{
+    ChainEdit e;
+
+    if (part < 0 || part >= recipe.size())
+    {
+        e.note = "The chain has no preset at that place.";
+        return e;
+    }
+
+    fx::ChainModel incoming;
+
+    if (name.trim().isEmpty() || ! load (name, incoming))
+    {
+        e.note = "There is no preset called \"" + name + "\".";
+        return e;
+    }
+
+    auto newRecipe = recipe;
+    newRecipe.set (part, name);
+    fx::ChainModel fresh, old;
+
+    if (! buildRecipe (newRecipe, load, fresh))
+    {
+        e.note = "\"" + name + "\" does not fit: the chain holds " + juce::String (fx::Chain::maxSlots) + " effects.";
+        return e;
+    }
+
+    const bool matches = buildRecipe (recipe, load, old) && sameTypes (old, now);
+    const auto oldOwners = slotOwners (recipe, load), newOwners = slotOwners (newRecipe, load);
+
+    if (matches && oldOwners.size() == now.slots.size() && newOwners.size() == fresh.slots.size())
+    {
+        e.model = keepOthers (fresh, newOwners, now, oldOwners, part);
+        e.baseline = sameTypes (baseline, now) ? keepOthers (fresh, newOwners, baseline, oldOwners, part) : e.model;
+    }
+    else
+    {
+        e.model = e.baseline = fresh;
+        e.rebuilt = true;
+    }
+
+    keepPedal (e.model, now);
+    keepPedal (e.baseline, now);
+    e.recipe = newRecipe;
+    e.ok = true;
+    e.note = "Swapped \"" + recipe[part] + "\" for \"" + name + "\"."
+           + (e.rebuilt ? juce::String (" The chain had been changed by hand, so it was built afresh from its presets.") : juce::String());
+    return e;
+}
+
 // "Update its presets" after an effect was added to or taken out of a chain built from presets.
 // Each effect that was there when the chain loaded stays with the preset it came from. A new
 // effect joins the first preset (the base), unless it sits between two effects of one other
@@ -1867,6 +2062,81 @@ juce::String SongBook::keepForCurrent()
          + (notes.isEmpty() ? juce::String() : " " + notes.joinIntoString (" "));
     changed();
     return note;
+}
+
+juce::String SongBook::keepSwitches (bool asDefault)
+{
+    auto& rack = engine.effects();
+    const auto e = currentEntry();
+    auto s = asDefault ? defaultSounds : e.sounds;
+    s.notUnderstood.clear();
+    s.hasSwitches = true;
+    s.switches.clear();
+
+    // The same lines as "Keep these sounds" writes (capture).
+    for (int i = 0; i < EffectsRack::numPedalAssigns; ++i)
+        if (const auto a = rack.pedalAssign (i); a.sw >= 0)
+            if (const auto words = switchActionWords (a.action, rack.chain (a.chain).model()); words.isNotEmpty())
+                s.switches.push_back ({ a.sw, a.action == 2 || a.action == 4 || a.action == EffectsRack::actionPedalToe ? juce::String() : chainWordsFor (a.chain), words });
+
+    if (asDefault && s.switches.empty())
+        s.hasSwitches = false;
+
+    if (! asDefault && ! e.hasFile)
+    {
+        if (! e.builtIn)
+            s.looper = builtInSong (e.layout).title();
+        if (! e.builtIn || e.program != builtInSong (e.layout).rcMemory)
+            s.program = e.program;
+    }
+
+    if (! writeSong (asDefault ? juce::String (defaultFileName) : e.name, s))
+        return note = "Could not write the song's file in " + songFolder.getFullPathName();
+
+    rescan();       // the rack already has these rows: nothing is set again
+    note = juce::String (asDefault ? "Kept as the default's switches" : "Kept the switches for \"" + e.name + "\"")
+         + (s.switches.empty() ? juce::String (": none.") : ": " + juce::String ((int) s.switches.size()) + (s.switches.size() == 1 ? " line." : " lines."));
+    changed();
+    return note;
+}
+
+juce::String SongBook::forgetSwitches()
+{
+    auto& rack = engine.effects();
+    const auto e = currentEntry();
+
+    if (e.hasFile && e.sounds.hasSwitches)
+    {
+        auto s = e.sounds;
+        s.notUnderstood.clear();
+        s.hasSwitches = false;
+        s.switches.clear();
+
+        if (! writeSong (e.name, s))
+            return note = "Could not write the song's file in " + songFolder.getFullPathName();
+
+        rescan();
+    }
+
+    // The default's switches on the rack now (or none, when the default says nothing about them).
+    std::array<fx::ChainModel, EffectsRack::numChains> now;
+    for (int c = 0; c < numChains; ++c)
+        now[(size_t) c] = rack.chain (c).model();
+
+    const auto r = resolveSounds (SongSounds {}, hasDefault() ? &defaultSounds : nullptr, chainNames(), now, loader());
+
+    for (int i = 0; i < EffectsRack::numPedalAssigns; ++i)
+        rack.setPedalAssign (i, r.hasSwitches && i < (int) r.switches.size() ? r.switches[(size_t) i] : EffectsRack::PedalAssign {});
+
+    rack.markChanged();
+    note = "\"" + e.name + "\" follows the default's switches" + (r.hasSwitches ? juce::String (".") : juce::String (" (the default has none)."));
+    changed();
+    return note;
+}
+
+juce::String SongBook::switchesFrom() const
+{
+    return currentEntry().sounds.hasSwitches ? "song" : defaultSounds.hasSwitches ? "default" : "";
 }
 
 juce::String SongBook::keepAsDefault()

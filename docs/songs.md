@@ -231,5 +231,8 @@ A **fresh install** (a songs folder with no text file in it at all) also gets a 
 Baseline 1, with CTL3 = chain 2 wah and CTL4 = chain 4 delay throw. An existing Default sounds file, or any songs folder that already has songs, is never touched.
 The ids and file names are saved on Tom's disk: never rename them, only add. The values are Tom's starting point; he keeps tweaking and saves over them from the app.
 
-**Ideas for swapping and editing drives (undecided, for the design doc):** a drive picker on the chain's page that swaps the drive preset in one tap
-(keeping the boost state); "Update preset" as the one obvious way to keep a tweak; a boost switch beside the drive. Nothing built yet.
+**Swapping and editing drives (built 1 Dec 2026, on the phone's Effects screen, Drive page):** one tap swaps the drive preset
+(`swapPreset` in `src/SongBook.cpp`: only that preset's effects change, fresh from the new preset, so its boost starts off and its drive on;
+every other effect keeps its knobs), the boost and drive have big on/off buttons side by side, and **Update preset** keeps a tweak.
+A chain built from one older preset with the drives inside is rebuilt as Electric Base 1 + a drive preset in one tap. **Keep for song**
+writes `chain 2 = Electric Base 1 + <drive>` as usual. See [remote.md](remote.md), "The Effects screen's pages".

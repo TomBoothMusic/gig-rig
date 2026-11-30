@@ -131,6 +131,33 @@ for an effect or an output), then the button down the left that holds the contro
 | **Copy from song**, **Save as new song** (Build) | Start from another song, Save as a new song |
 | **DSP peak** (Rig) | Busiest moment |
 
+## The Effects screen's pages (on the phone)
+
+Added 1 Dec 2026 with the Order, Drive and Switches pages. The words saved in song files did not change.
+
+| Label | Means |
+| --- | --- |
+| **Order** | The chain's effects in order, to move them. **Moving**: the one picked up. **▲ Here**, **▼ Here**: tap to put it there. |
+| **Edit** | Opens that effect's own page with its knobs. |
+| **Drive** | The chain's drives and boosts, and the drive preset. **Preset**: which drive preset the chain uses; one tap swaps it. **Baseline** under a name: one of the starters built into the app. |
+| **Add drive** | Stacks a drive preset on a chain that has none, in front of the amp. |
+| **Update preset** | Saves the knobs turned back into the presets the chain was made from (every song that names them gets the change). |
+| **Keep for song** | Keeps the chain as it is now (which presets, which knobs) for the loaded song. |
+| **Looper** | On a switch: the effects leave it alone and the looper has it. |
+| **FX on/off** | A switch turns one effect on and off. **FX** then picks which. |
+| **Chain** | A switch turns a whole chain on and off. |
+| **A/B** | A switch flips a chain between its effects and the dry or reference sound. |
+| **Wah**, **Whammy** | The wah or whammy rocks toe down while the switch is held. |
+| **Throw** | Delay throw: the chain's delay catches what is played or sung while held. |
+| **Harmony** | The harmony sings only while the switch is held. |
+| **Next amp** | Steps the chain's amp to the next amp sound. |
+| **Toe sw** | The expression pedal's toe switch. |
+| **Tap**, **Take** | Tap tempo; the test take (record, play round and round, stop). |
+| **Pedal toe** | The switch stands in for the expression pedal: toe down while held. |
+| **Held** | Under an action: it lasts only while the switch is held down. |
+| **Song's own**, **Default's**, **None saved** | Where the switches shown came from. **Changed, not saved**: changed since, and not in the song yet. |
+| **Save as default**, **Use default** | The switches as they are now become the default's; take the song's own out so it follows the default. |
+
 ## What was left alone
 
 - The names of the effects themselves.
