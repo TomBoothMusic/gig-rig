@@ -151,6 +151,7 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 | **Tap only** | No hold or double press. |
 | **Hold:**, **2x:** | What holding the switch, or pressing it twice quickly, does. **Undo/Clr** is undo, or clear when the track is stopped. |
 | **Also on this press** | Extra actions the same press makes (on the RC-600: assigns). |
+| **Combo**, **Does (combo)** | One press that does several things, usually on a spare switch. **Spare**: a switch with nothing of its own to do. |
 | **Recs**, **Plays** | On a link: when the track starts to record, or to play. |
 | **After Rec: Play, Dub** | After recording a track plays, or overdubs first. |
 | **Rec start: Bar, Now** | A later track starts recording on the next bar, or at once. |

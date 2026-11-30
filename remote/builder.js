@@ -50,6 +50,15 @@ const familyOf = (words) => families.find ((f) => f.variants.some ((v) => v[0] =
 const fnFor = (words) => GR.state.functions.find ((f) => f.words === words);
 const cap = (t) => t.charAt (0).toUpperCase() + t.slice (1);
 
+// Colour by place (Tom, 1 Dec 2026: he finds his way by how a page looks more than by what it says).
+// Each track keeps one colour everywhere in the builder, in rainbow order so the place gives the colour;
+// each input wears its chain's colour from the mixer; each of the three pages behind Home has its own.
+const trackColours = ['#ff6b6b', '#ffa94d', '#f5d63d', '#5ed38a', '#4fb3ff', '#b68cff'];
+const pageColours = { switches: '#f2a93b', links: '#2bc4b4', song: '#e86fd0' };
+const trackColour = (n) => n === -2 ? pageColours.switches : n < 0 ? '#95a1af' : trackColours[n] || '';
+const sourceColour = (name) => (GR.chainColours || {})[name] || '';
+const hue = (el, colour) => { if (colour) { el.classList.add ('tinted'); el.style.setProperty ('--hue', colour); } return el; };
+
 /** "T1 Acoustic + Stomp" style names for a track's inputs. */
 const inputsShort = (inputs) =>
 {
@@ -73,6 +82,9 @@ GR.linkTarget = (tgt) =>
 
 /** False for a target the looper does not copy (kept in the layout so nothing from the RC-600 is lost). */
 GR.linkKnown = (tgt) => ! GR.linkTarget (tgt).startsWith ('An RC-600');
+
+/** The track a link acts on: 0 to 5, -1 the current track, -2 all of them. */
+GR.linkTrack = (tgt) => tgt === 80 ? -2 : tgt >= 66 && tgt < 77 ? -1 : Math.floor (tgt / 11);
 
 const linkSource = (src) =>
 {
@@ -111,8 +123,11 @@ const go = (page) => { GR.ui.buildPage = page; const m = document.getElementById
 
 /** A big button that is picked or not. */
 const pick = (label, on, onclick, o) =>
-    h ('button', Object.assign ({ class: 'pick' + (on ? ' on' : '') + (o && o.cls ? ' ' + o.cls : ''), 'aria-pressed': on ? 'true' : 'false', onclick }, o && o.attrs),
-        h ('b', { text: label }), o && o.sub ? h ('small', { text: o.sub }) : null);
+    hue (h ('button', Object.assign ({ class: 'pick' + (on ? ' on' : '') + (o && o.cls ? ' ' + o.cls : ''), 'aria-pressed': on ? 'true' : 'false', onclick }, o && o.attrs),
+        h ('b', { text: label }), o && o.sub ? h ('small', { text: o.sub }) : null), o && o.colour);
+
+/** Colours a whole builder page: its head and its picked buttons. */
+const paint = (root, colour) => { root.classList.add ('bpage'); root.style.setProperty ('--page', colour); };
 
 const picks = (cls, kids) => h ('div', { class: 'picks ' + (cls || '') }, kids);
 
@@ -154,7 +169,7 @@ function targetPicks (tgt, set)
 
     return [
         h ('div', { class: 'label', text: 'Track' }),
-        picks ('tracks7', [0, 1, 2, 3, 4, 5].map ((n) => pick ('T' + (n + 1), track === n, () => set (make (n, kind)), { sub: inputsShort (d.tracks[n].inputs) }))
+        picks ('tracks7', [0, 1, 2, 3, 4, 5].map ((n) => pick ('T' + (n + 1), track === n, () => set (make (n, kind)), { sub: inputsShort (d.tracks[n].inputs), colour: trackColour (n) }))
             .concat ([pick ('Cur', track === -1, () => set (make (-1, kind)), { sub: 'Last used' }), pick ('All', all, () => set (80), { sub: 'Start/stop' })])),
         all ? null : h ('div', { class: 'label', text: 'Does' }),
         all ? null : picks ('', kinds.map ((k) => pick (k.label, kind === k.id, () => set (make (track, k.id))))),
@@ -187,20 +202,21 @@ function home (root, d)
         // A track no switch or link reaches is drawn quiet, so a one-track song reads as one track (Tom, 30 Nov 2026).
         const lanes = Math.min (GR.lanesFor (t.inputs), s.maxLanes);
         const used = t.inputs && switchesOn (d, i).length > 0;
-        return h ('button', { class: 'btile' + (used ? '' : ' idle'), onclick: () => go ({ kind: 'track', i }) },
+        return hue (h ('button', { class: 'btile' + (used ? '' : ' idle'), onclick: () => go ({ kind: 'track', i }) },
             h ('b', { text: 'T' + (i + 1) }),
             h ('span', { class: 'btile-in', text: used ? inputsShort (t.inputs) : 'Unused' }),
-            h ('small', { text: used ? barsText (t.bars) + (lanes > 1 ? ' · ' + lanes + ' lanes' : '') : t.inputs ? 'No switch' : 'No input' }));
+            h ('small', { text: used ? barsText (t.bars) + (lanes > 1 ? ' · ' + lanes + ' lanes' : '') : t.inputs ? 'No switch' : 'No input' }),
+            h ('span', { class: 'btile-dots' }, s.sources.filter ((x) => t.inputs & x.bit).map ((x) => h ('i', { style: { background: sourceColour (x.name) } })))), trackColour (i));
     };
 
-    const nav = (label, sub, page) => h ('button', { class: 'bnav', onclick: () => go (page) }, h ('b', { text: label }), h ('small', { text: sub }), h ('span', { class: 'bnav-go', text: '›' }));
+    const nav = (label, sub, page) => hue (h ('button', { class: 'bnav', onclick: () => go (page) }, h ('b', { text: label }), h ('small', { text: sub }), h ('span', { class: 'bnav-go', text: '›' })), pageColours[page.kind]);
     const extras = d.links.filter ((l) => l.src > 11).length, links = d.links.length - extras;
 
     root.append (
         h ('div', { class: 'btiles' }, d.tracks.map (tile)),
         h ('div', { class: 'bnavs' },
-            nav ('Switches', '2 banks' + (extras ? ' · ' + extras + ' extra' : ''), { kind: 'switches' }),
-            nav ('Links', links ? links + (links === 1 ? ' link' : ' links') : 'None', { kind: 'links' }),
+            nav ('Switches', '2 banks', { kind: 'switches' }),
+            nav ('Links', (links ? links + (links === 1 ? ' link' : ' links') : 'No links') + (extras ? ' · ' + extras + ' in combos' : ''), { kind: 'links' }),
             nav ('Song', d.beats + ' beats' + (GR.ui.draftTempo ? ' · ' + d.tempo + ' BPM' : ''), { kind: 'song' })));
 }
 
@@ -218,13 +234,14 @@ function trackPage (root, d, i)
     if (t.stop === 1) stops.splice (1, 0, { id: 1, label: 'Fade (old)' });
 
     const uses = switchesOn (d, i);
+    paint (root, trackColour (i));
 
     root.append (
         GR.pageHead (() => go (null), 'Build', 'Track ' + (i + 1),
             lanes === 0 ? 'No input' : lanes === 1 ? '1 lane' : Math.min (lanes, s.maxLanes) + ' lanes',
             GR.stepButtons (i, 6, (to) => go ({ kind: 'track', i: to }), 'track')),
         section ('In',
-            picks ('sources', s.sources.map ((src) => pick (cap (src.name), !! (t.inputs & src.bit), () => set ((x) => { x.inputs ^= src.bit; })))),
+            picks ('sources', s.sources.map ((src) => pick (cap (src.name), !! (t.inputs & src.bit), () => set ((x) => { x.inputs ^= src.bit; }), { colour: sourceColour (src.name), cls: 'own' }))),
             lanes > s.maxLanes ? h ('div', { class: 'note', text: lanes + ' sockets, ' + s.maxLanes + ' lanes max: the last share a lane.' }) : null),
         section ('Length',
             picks ('lengths', lengths.map ((b) => pick (b === 0 ? 'Free' : String (b), t.bars === b, () => set ((x) => { x.bars = b; }))))),
@@ -259,13 +276,15 @@ function switchesPage (root, d)
         const idle = ! what.short && ! extras.length;
         const who = what.track === null ? '' : what.track < 0 ? 'Cur' : 'T' + (what.track + 1);
 
-        return h ('button', { class: 'pad build' + (idle ? ' idle' : ''), onclick: () => go ({ kind: 'switch', bank, sw }) },
+        const colour = what.track !== null ? trackColour (what.track) : what.short && what.short !== 'Bank' ? pageColours.switches : extras.length ? trackColour (GR.linkTrack (extras[0].tgt)) : '';
+        return hue (h ('button', { class: 'pad build' + (idle ? ' idle' : ''), onclick: () => go ({ kind: 'switch', bank, sw }) },
             h ('span', { class: 'pad-n', text: sw < 9 ? String (sw + 1) : sw === 9 ? 'CTL3' : 'CTL4' }),
             h ('span', { class: 'pad-who', text: who }),
             h ('span', { class: 'pad-fn', text: what.short || (extras.length ? '' : 'None') }),
-            extras.map ((l) => h ('span', { class: 'pad-fx', text: '+ ' + GR.linkTarget (l.tgt) })));
+            extras.map ((l) => h ('span', { class: 'pad-fx', text: '+ ' + GR.linkTarget (l.tgt) }))), colour);
     };
 
+    paint (root, pageColours.switches);
     root.append (
         GR.pageHead (() => go (null), 'Build', 'Switches', 'Bank ' + (bank + 1),
             h ('button', { class: 'btn tiny ghost', onclick: () => GR.ask ('Copy every switch of bank ' + (bank + 1) + ' onto bank ' + (2 - bank) + '?', 'Copy the bank', () => change ((x) => { x.banks[1 - bank] = x.banks[bank].slice(); })) }, 'Copy to B' + (2 - bank))),
@@ -294,6 +313,8 @@ function switchPage (root, d, bank, sw)
         if (fn) x.banks[bank][sw] = fn.words === 'nothing' ? 0 : GR.codeFor (fn, tr);
     });
 
+    paint (root, pageColours.switches);
+
     // Step along the 11 switches of this bank (SW1 to SW9, CTL3, CTL4).
     const steps = GR.stepButtons (sw, 11, (to) => go ({ kind: 'switch', bank, sw: to }), 'switch');
 
@@ -306,7 +327,7 @@ function switchPage (root, d, bank, sw)
                 picks ('variants', fam.variants.map ((v) => pick (v[1], now.fn.words === v[0], () => setWords (v[0], track)))),
             ] : null),
         fam && fam.track ? section ('Track',
-            picks ('tracks7', [0, 1, 2, 3, 4, 5].map ((n) => pick ('T' + (n + 1), now.track === n, () => setWords (now.fn.words, n), { sub: inputsShort (d.tracks[n].inputs) }))
+            picks ('tracks7', [0, 1, 2, 3, 4, 5].map ((n) => pick ('T' + (n + 1), now.track === n, () => setWords (now.fn.words, n), { sub: inputsShort (d.tracks[n].inputs), colour: trackColour (n) }))
                 .concat ([pick ('Cur', now.track === -1, () => setWords (now.fn.words, -1), { sub: 'Last used' })])),
             now.fn.index === 26 && now.track === -1 ? h ('p', { class: 'hint', text: 'Cur Play/Stop is saved as Play/Stop with Hold: Undo (the nearest the RC-600 has).' }) : null) : null,
     ] : null;
@@ -314,10 +335,10 @@ function switchPage (root, d, bank, sw)
     root.append (
         GR.pageHead (() => go ({ kind: 'switches' }), 'Switches', switchName (bank, sw), sw < 9 ? 'Bank ' + (bank + 1) : 'Both banks', steps),
         main,
-        section (sw < 9 ? 'Also on this press' : 'Does',
+        section (sw < 9 && code ? 'Also on this press' : 'Does (combo)',
             extras.length ? h ('div', { class: 'blinks' }, extras.map (({ l, i }) =>
                 GR.linkKnown (l.tgt)
-                    ? h ('button', { class: 'blink', onclick: () => targetSheet (switchName (bank, sw) + ': also', i) }, h ('b', { text: GR.linkTarget (l.tgt) }), h ('span', { class: 'bnav-go', text: '›' }))
+                    ? hue (h ('button', { class: 'blink', onclick: () => targetSheet (switchName (bank, sw) + ': also', i) }, h ('b', { text: GR.linkTarget (l.tgt) }), h ('span', { class: 'bnav-go', text: '›' })), trackColour (GR.linkTrack (l.tgt)))
                     : h ('div', { class: 'blink dim' }, h ('span', { text: GR.linkTarget (l.tgt) }),
                         h ('button', { class: 'btn tiny danger-ghost', onclick: () => change ((x) => { x.links.splice (i, 1); }) }, 'Remove'))))
                 : h ('p', { class: 'hint', text: 'Nothing else.' }),
@@ -341,7 +362,7 @@ function linkSheet (i)
 
         return [
             h ('div', { class: 'label', text: 'When' }),
-            picks ('tracks7', [0, 1, 2, 3, 4, 5].map ((n) => pick ('T' + (n + 1), t === n, () => setSrc (n, plays), { sub: inputsShort (GR.ui.draft.tracks[n].inputs) }))),
+            picks ('tracks7', [0, 1, 2, 3, 4, 5].map ((n) => pick ('T' + (n + 1), t === n, () => setSrc (n, plays), { sub: inputsShort (GR.ui.draft.tracks[n].inputs), colour: trackColour (n) }))),
             picks ('', [pick ('Recs', ! plays, () => setSrc (t, false)), pick ('Plays', plays, () => setSrc (t, true))]),
             h ('div', { class: 'label', text: 'Then' }),
             targetPicks (l.tgt, (tgt) => change ((x) => { x.links[i].tgt = tgt; })),
@@ -356,20 +377,75 @@ function linksPage (root, d)
 {
     const s = GR.state;
     const mine = d.links.map ((l, i) => ({ l, i })).filter ((x) => x.l.src <= 11);
-    const others = d.links.filter ((l) => l.src > 11);
+    paint (root, pageColours.links);
 
     root.append (
         GR.pageHead (() => go (null), 'Build', 'Links', d.links.length + ' of ' + s.maxLinks + ' used'),
         section ('Track links',
             mine.length ? h ('div', { class: 'blinks' }, mine.map (({ l, i }) =>
-                h ('button', { class: 'blink', onclick: () => linkSheet (i) },
-                    h ('b', { text: linkSource (l.src) + ' → ' + GR.linkTarget (l.tgt) }), h ('span', { class: 'bnav-go', text: '›' }))))
+                hue (h ('button', { class: 'blink', onclick: () => linkSheet (i) },
+                    h ('b', { text: linkSource (l.src) + ' → ' + GR.linkTarget (l.tgt) }), h ('span', { class: 'bnav-go', text: '›' })), trackColour (l.src % 6))))
                 : h ('p', { class: 'hint', text: 'None.' }),
             d.links.length < s.maxLinks
                 ? h ('button', { class: 'btn', onclick: () => { change ((x) => { x.links.push ({ src: 6, tgt: 22 }); }); linkSheet (GR.ui.draft.links.length - 1); } }, '+ Add')
                 : h ('p', { class: 'hint', text: 'Full (' + s.maxLinks + ' in all).' })),
-        others.length ? section ('On switches (set on each switch)',
-            others.map ((l) => h ('p', { class: 'hint', text: linkSource (l.src) + ': ' + GR.linkTarget (l.tgt) }))) : null);
+        combosSection (d));
+}
+
+/** Combos (Tom, 1 Dec 2026): one press that does several things, usually on a spare switch (a CTL, the bank
+ *  switch, an unused track switch), so a track can start recording the moment another starts to play
+ *  only where the song needs it, with the other foot busy. These are a switch's extra actions; the
+ *  looper has always fired them on every press of that switch, whatever its own action is. */
+function combosSection (d)
+{
+    const s = GR.state;
+    const rows = [];
+    [0, 1].forEach ((bank) => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach ((sw) =>
+    {
+        if (bank === 1 && sw >= 9) return;      // CTL3 and CTL4 are the same in both banks
+        const src = switchSource (bank, sw);
+        const extras = d.links.filter ((l) => l.src === src);
+        if (! extras.length) return;
+        const own = sw < 9 ? GR.describe (d.banks[bank][sw]) : null;
+        const ownWords = own && own.short ? (own.track === null ? '' : own.track < 0 ? 'Cur ' : 'T' + (own.track + 1) + ' ') + own.short : '';
+        const what = [ownWords].concat (extras.map ((l) => GR.linkKnown (l.tgt) ? GR.linkTarget (l.tgt) : 'RC-600 action ' + l.tgt + ' (kept)')).filter (Boolean).join (' + ');
+        rows.push (hue (h ('button', { class: 'blink', onclick: () => go ({ kind: 'switch', bank, sw }) },
+            h ('b', { text: switchName (bank, sw) + (sw < 9 ? ' (B' + (bank + 1) + ')' : '') + ': ' + what }), h ('span', { class: 'bnav-go', text: '›' })), pageColours.switches));
+    }));
+
+    return section ('Combos: one press, several actions',
+        rows.length ? h ('div', { class: 'blinks' }, rows) : h ('p', { class: 'hint', text: 'None.' }),
+        d.links.length < s.maxLinks
+            ? h ('button', { class: 'btn', onclick: () => comboSheet (d) }, '+ New combo')
+            : h ('p', { class: 'hint', text: 'Full (' + s.maxLinks + ' in all).' }));
+}
+
+/** Pick the switch for a new combo: spare ones first, then any other. */
+function comboSheet (d)
+{
+    GR.openSheet ({ title: 'Which switch?', build: (close) =>
+    {
+        const bank = GR.ui.buildBank || 0;
+        const tile = (sw) =>
+        {
+            const code = sw < 9 ? d.banks[bank][sw] : 0;
+            const w = GR.describe (code);
+            const spare = ! code || (w.fn && w.fn.words === 'bank');
+            const now = ! code ? 'Spare' : (w.track === null ? '' : w.track < 0 ? 'Cur ' : 'T' + (w.track + 1) + ' ') + w.short;
+            return pick (switchName (bank, sw), false, () =>
+            {
+                close();
+                change ((x) => { x.links.push ({ src: switchSource (bank, sw), tgt: 1 }); });
+                go ({ kind: 'switch', bank, sw });
+                targetSheet (switchName (bank, sw) + ': also', GR.ui.draft.links.length - 1);
+            }, { sub: now, cls: spare ? '' : 'dim', colour: spare ? pageColours.switches : '' });
+        };
+        return [
+            GR.chips ([{ id: 0, label: 'Bank 1' }, { id: 1, label: 'Bank 2' }], bank, (b) => { GR.ui.buildBank = b; GR.render(); }),
+            h ('p', { class: 'hint', text: 'A spare switch (None, Bank or a CTL) is the usual choice. Any switch works: its own action stays and the combo comes on top.' }),
+            picks ('', [9, 10, 0, 1, 2, 3, 4, 5, 6, 7, 8].map (tile)),
+        ];
+    } });
 }
 
 // ---------------------------------------------------------------- the song's options
@@ -379,6 +455,7 @@ function songPage (root, d)
     const beats = [2, 3, 4, 5, 6, 7, 8, 9, 12];
     if (! beats.includes (d.beats)) beats.push (d.beats);
     const tempo = (v) => change ((x) => { x.tempo = GR.clamp (Math.round (v * 2) / 2, 30, 300); });
+    paint (root, pageColours.song);
 
     root.append (
         GR.pageHead (() => go (null), 'Build', 'Song', 'Whole layout'),

@@ -105,7 +105,11 @@ along the top of every builder page shows the song, whether the draft is saved, 
   song's own layout out of its file again) and the song file lines.
 
 Since 30 Nov 2026 (Tom's rule: many pages with few, big controls) the builder is a home page
-that leads to one page per track and one page per switch, and every choice is a big button:
+that leads to one page per track and one page per switch, and every choice is a big button.
+Colour by place (Tom, 1 Dec 2026: he finds his way by how a page looks): each track keeps one
+colour everywhere (T1 red, T2 orange, T3 yellow, T4 green, T5 blue, T6 violet), each input
+wears its mixer chain's colour, and Switches (amber), Links (teal) and Song (pink) each tint
+their own pages. Tints, not solid colours, until a button is picked.
 
 | Page | What you set |
 | --- | --- |
@@ -114,6 +118,7 @@ that leads to one page per track and one page per switch, and every choice is a 
 | **Switches** | Bank 1 and bank 2, the nine switches laid out as on the RC-600, plus CTL3 and CTL4. **Copy to B2** copies a whole bank. Tap a switch for its page. |
 | **Switch** (tap one) | **Does**: Rec/Play, Play/Stop, Stop, Clear, Undo, All, Clr all, Bank or None. **Hold / 2x**: what a hold or a double press adds. **Track**: T1 to T6 or Cur. **Also on this press**: more actions on the same press (**+ Add**: a track and what it does, or All). ◂ ▸ step along the switches. CTL3 and CTL4 have only the extra actions, in both banks. |
 | **Links** | Something a track does by itself when another track records or plays: "T1 plays → T3 Rec/Play". **+ Add**, or tap one to change or remove it. |
+| **Links: Combos** | One press that does several things (Tom's RC-600 trick): **+ New combo** picks a switch, spare ones first (None, Bank, a CTL), and opens its page with a first action to set. Any switch works: its own action stays and the combo comes on top. Use it where a track must start recording the moment another starts to play, but only at that point in the song. These are the same "also on this press" actions as on the switch's own page; the looper has always fired them on every press of that switch. |
 | **Song** | **Beats / bar**, **After Rec** (Play or Dub), **Rec start** (Bar: a new track waits for the bar; Now), **Tempo** (Free: the first loop sets it; Saved: a BPM kept with the song). |
 
 **Lanes.** A track that records sources from different sockets keeps them apart: each gets

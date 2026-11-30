@@ -283,6 +283,7 @@ const typeOf = (id) => (GR.state.types || {})[id] || { name: id, params: [] };
 // takes the colour of the effects chain on its input socket, so one colour means one sound
 // everywhere. The stomp is purple and the duo partner green (Tom, 28 Nov 2026).
 const chainColours = { vocal: '#ff5a52', acoustic: '#ffd23f', electric: '#4c8dff', bass: '#ff9330', stomp: '#c08cff', kick: '#c08cff' };
+GR.chainColours = chainColours;
 
 const colourOfName = (name) =>
 {
