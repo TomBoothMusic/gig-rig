@@ -514,8 +514,13 @@ GR.render = (force) =>
     const main = document.getElementById ('main');
     if (! main || ! GR.state) return;
 
-    const typing = document.activeElement && main.contains (document.activeElement)
-                   && (document.activeElement.tagName === 'INPUT' && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox');
+    // A box being typed in may be on the screen or in a sheet over it (a preset's name). Drawing either again would take the box
+    // away and with it the phone's keyboard: on Tom's Samsung the keyboard opening makes the page narrower, which asks for a new
+    // drawing, so the keyboard flashed up and vanished (30 Nov 2026).
+    const sheets = document.getElementById ('sheets');
+    const typing = document.activeElement && (main.contains (document.activeElement) || (sheets && sheets.contains (document.activeElement)))
+                   && ((document.activeElement.tagName === 'INPUT' && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox')
+                       || document.activeElement.tagName === 'TEXTAREA');
 
     if (! force && (GR.dragging > 0 || typing)) { renderOwed = true; return; }
     renderOwed = false;

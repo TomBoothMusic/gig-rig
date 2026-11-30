@@ -28,6 +28,13 @@ at 48 kHz even when the app runs at 96 kHz (Tom's decision, 20 Nov 2026). The fo
 Storage: one single (mono) file takes about 0.52 GB an hour and a stereo file twice that. Five
 channels and both mixes come to about 4.7 GB an hour.
 
+**If the app is closed while it is recording**, the recording stops there and every file is
+finished off properly, as if you had pressed Stop: nothing is lost up to that moment, and the
+recording is in the Recordings tab the next time the app opens. (The Recording tab's own line
+then says "nothing recorded yet", because it only counts since the app started.) A recording
+does not carry on by itself after a restart. A check in the self-test holds this. A crash or a
+power cut is a different matter and can leave the last files unfinished.
+
 ## Where each channel is recorded (its tap point)
 
 Each mixer channel chooses one. In the file names they are the words in brackets.
