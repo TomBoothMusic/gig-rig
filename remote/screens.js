@@ -149,8 +149,11 @@ GR.screens.looper = (root) =>
             {
                 p.was = key;
                 p.whoEl.textContent = d.track === null ? '' : d.track < 0 ? 'Current' : 'Track ' + (d.track + 1);
-                p.fnEl.textContent = d.short || (extra.length ? GR.linkTarget (extra[0].tgt).replace (/^.*: /, '').replace ('Record, play, overdub', 'Rec / Play').replace (' or ', ' / ') : '');
-                if (! d.short && extra.length) p.whoEl.textContent = GR.linkTarget (extra[0].tgt).includes (':') ? GR.linkTarget (extra[0].tgt).replace (/:.*$/, '') : '';
+                // A link's target reads "T2 Play/Stop" or "All": the first word is the track, the rest what it does.
+                const first = extra.length ? GR.linkTarget (extra[0].tgt) : '';
+                const gap = first.indexOf (' ');
+                p.fnEl.textContent = d.short || (gap > 0 ? first.slice (gap + 1) : first);
+                if (! d.short && extra.length) p.whoEl.textContent = gap > 0 ? first.slice (0, gap).replace (/^T/, 'Track ').replace ('Cur', 'Current') : '';
                 if (extra.length && d.short) p.fnEl.textContent += ' +' + extra.length;
             }
 
@@ -234,11 +237,15 @@ const pageHead = (back, backTo, title, sub, right) =>
         h ('div', { class: 'page-title' }, h ('b', { text: title }), sub ? h ('small', { text: sub }) : null),
         right ? h ('div', { class: 'row' }, right) : null);
 
+GR.pageHead = pageHead;
+
 /** Previous and next, for stepping along a row of channels or a chain of pedals without going back. */
 const stepButtons = (i, count, go, what) => [
     h ('button', { class: 'btn step', disabled: i <= 0, 'aria-label': 'Previous ' + what, onclick: () => go (i - 1) }, '◂'),
     h ('button', { class: 'btn step', disabled: i >= count - 1, 'aria-label': 'Next ' + what, onclick: () => go (i + 1) }, '▸'),
 ];
+
+GR.stepButtons = stepButtons;
 
 // Line drawings for the signal chain strip, 24 by 24, drawn with the text colour.
 const icons = {
@@ -276,6 +283,7 @@ const typeOf = (id) => (GR.state.types || {})[id] || { name: id, params: [] };
 // takes the colour of the effects chain on its input socket, so one colour means one sound
 // everywhere. The stomp is purple and the duo partner green (Tom, 28 Nov 2026).
 const chainColours = { vocal: '#ff5a52', acoustic: '#ffd23f', electric: '#4c8dff', bass: '#ff9330', stomp: '#c08cff', kick: '#c08cff' };
+GR.chainColours = chainColours;
 
 const colourOfName = (name) =>
 {

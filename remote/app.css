@@ -181,13 +181,59 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
 .song-title { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .song-tags { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 
-/* ---- builder */
-.track-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
-.track-card h3 { margin: 0; }
-.link-row { flex-wrap: wrap; } .link-row select { flex: 1 1 150px; width: auto; }
+/* ---- builder: a bar with Try and Save, a home page of track tiles, one page per track and per switch */
+.bbar { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 12px; }
+.bbar-name { display: flex; flex-direction: column; min-width: 0; flex: 1 1 140px; line-height: 1.2; }
+.bbar-name b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bbar-name small { color: var(--muted); font-size: 12px; } .bbar-name small.dirty { color: var(--accent); font-weight: 700; }
+.btiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.btile { min-height: 96px; border-radius: 14px; border: 2px solid var(--empty); background: var(--panel2); display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 4px; padding: 8px 10px; text-align: left; }
+.btile.idle { border-color: var(--line); opacity: .6; }
+.btile b { font-size: 20px; } .btile-in { font-weight: 600; font-size: 13px; line-height: 1.2; overflow-wrap: anywhere; } .btile small { color: var(--muted); font-size: 12px; }
+.bnavs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bnav, .blink { position: relative; min-height: 64px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 8px 28px 8px 12px; text-align: left; }
+.bnav b { font-size: 17px; } .bnav small { color: var(--muted); font-size: 12px; line-height: 1.2; }
+.bnav-go { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 22px; color: var(--muted); }
+.blinks { display: flex; flex-direction: column; gap: 6px; }
+.blink { min-height: 52px; background: var(--panel2); } .blink.dim { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 13px; padding-right: 8px; }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.picks.lengths { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); }
+.picks.tracks7 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.picks.variants { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.pick { min-height: 52px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px; text-align: center; }
+.pick.dim:not(.on) b { color: var(--muted); }
+.pick b { font-size: 16px; line-height: 1.15; } .pick small { color: var(--muted); font-size: 11px; line-height: 1.15; overflow-wrap: anywhere; }
+.pick.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); } .pick.on small { color: var(--accent-ink); opacity: .8; }
+.bpair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.blevel { display: flex; align-items: center; gap: 8px; } .blevel input[type=range] { flex: 1; min-width: 0; }
+.blevel input[type=number] { width: 110px; text-align: center; font-size: 20px; font-weight: 700; }
+.blevel output { min-width: 3ch; text-align: right; font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+.bmore { display: flex; flex-direction: column; gap: 8px; }
 .words { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 summary { cursor: pointer; color: var(--muted); }
 .build-switches .pads, .build-switches .pads.ctl { max-width: 700px; }
+/* Colour by place: --hue on a button (its track, input or page), --page on a whole builder page. Tints, never solid, until picked. */
+.tinted { --hue-soft: color-mix(in srgb, var(--hue) 11%, var(--panel2)); --hue-solid: color-mix(in srgb, var(--hue) 82%, var(--panel2)); }
+.pick.tinted { border-color: color-mix(in srgb, var(--hue) 32%, var(--line)); background: linear-gradient(180deg, var(--hue-soft), var(--panel2) 85%); }
+.pick.tinted b { color: color-mix(in srgb, var(--hue) 40%, #fff); }
+.pick.tinted.on { background: var(--hue-solid); border-color: var(--hue-solid); color: #14110a; } .pick.tinted.on b, .pick.tinted.on small { color: #14110a; }
+.btile.tinted { border-color: color-mix(in srgb, var(--hue) 70%, var(--line)); background: linear-gradient(180deg, color-mix(in srgb, var(--hue) 14%, var(--panel2)), var(--panel2) 80%); }
+.btile.tinted b { color: color-mix(in srgb, var(--hue) 85%, #fff); }
+.btile.idle { border-color: color-mix(in srgb, var(--hue, var(--line)) 30%, var(--line)); background: var(--panel2); opacity: .55; }
+.btile { position: relative; } .btile-dots { position: absolute; top: 10px; right: 10px; display: flex; gap: 3px; }
+.btile-dots i { width: 9px; height: 9px; border-radius: 50%; display: block; box-shadow: 0 0 0 1px #0006; }
+.btile.idle .btile-dots { display: none; }
+.bnav.tinted, .blink.tinted { border-left: 6px solid var(--hue); background: linear-gradient(90deg, var(--hue-soft), var(--panel) 70%); }
+.bnav.tinted b { color: color-mix(in srgb, var(--hue) 45%, #fff); }
+.pad.build.tinted { --c: color-mix(in srgb, var(--hue) 65%, var(--line)); background: linear-gradient(180deg, var(--hue-soft), var(--panel2) 80%); }
+.pad.build.tinted .pad-who { color: var(--hue); font-weight: 700; }
+.bpage .page-head { border-left: 6px solid var(--page); padding-left: 8px; border-radius: 4px; }
+.bpage .page-title b { color: color-mix(in srgb, var(--page) 60%, #fff); }
+.bpage > .card:not(.bbar) { border-color: color-mix(in srgb, var(--page) 20%, var(--line)); background: linear-gradient(180deg, color-mix(in srgb, var(--page) 5%, var(--panel)), var(--panel) 60%); }
+.bpage > .card .label { color: color-mix(in srgb, var(--page) 55%, var(--muted)); }
+.bpage .pick.on:not(.tinted) { background: color-mix(in srgb, var(--page) 82%, var(--panel2)); border-color: color-mix(in srgb, var(--page) 82%, var(--panel2)); color: #14110a; } .bpage .pick.on:not(.tinted) small { color: #14110a; }
+@media (min-width: 760px) { .btiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } .btile { min-height: 120px; } .picks.tracks7 { grid-template-columns: repeat(8, minmax(0, 1fr)); } .pick { min-height: 60px; } }
+@media (max-width: 380px) { .bnavs { grid-template-columns: 1fr; } .bnav { min-height: 52px; } }
 
 /* ---- pages inside a screen: the way back, and a signal chain down the left */
 .page-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
