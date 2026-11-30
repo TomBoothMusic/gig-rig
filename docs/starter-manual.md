@@ -236,6 +236,12 @@ The glitch check runs with an empty rig. A gig does not.
    one block, the worst since the watch began: a single stray reading over 100% with no late
    blocks is the computer looking away for a moment. The line under it says when it happened and
    how many blocks took longer than their own time; many of those is the real warning.
+   On a Windows laptop the report also has an **Audio thread** line and, on a processor with fast
+   and slow cores (most recent Intel laptops), an **On slow (efficiency) cores** line. The app asks
+   Windows to treat its sound as "Pro Audio" and never to slow it down to save power; the first line
+   says whether Windows agreed. The second says how many blocks Windows ran on its slow cores and
+   how many of the late-running blocks were there. If most of them were, the crackles are Windows'
+   choice of core, not the rig's load.
 4. The Effects tab's **Processor** line shows which chain is the heavy one if you need to trim.
 
 ### 1.10 If the rig computer is a Linux PC: the start-up tests

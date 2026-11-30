@@ -2,6 +2,7 @@
 
 #include <juce_audio_devices/juce_audio_devices.h>
 
+#include "AudioThreadOs.h"
 #include "BreakMusic.h"
 #include "Tuner.h"
 #include "Soundcheck.h"
@@ -109,6 +110,8 @@ struct DropoutStats
                                 // for a moment and is covered by the driver's own buffer; many means the load is too high.
     double peakAtSeconds = 0.0; // when the busiest block was, in seconds since the counters started
     juce::int64 blocks = 0;     // blocks counted
+    juce::int64 blocksOnSlowCores = 0;  // hybrid processors only: blocks worked on an efficiency core
+    int overTimeOnSlowCores = 0;        // blocks over their own time that were on an efficiency core
 };
 
 /** The stage 1 audio engine: opens one audio device with every channel,
@@ -294,7 +297,10 @@ private:
     // ---- shared with the audio thread ----
     // Linux: JUCE's ALSA thread is not a realtime thread, so the first callback asks the
     // system to make it one. 0 = not tried yet, 1 = done, -1 = refused (errno in rtError).
+    // Windows: the first callback asks for "Pro Audio" scheduling and no power saving
+    // (AudioThreadOs.h); winTuning is written before rtState becomes 1 and only read after.
     std::atomic<int> rtState { 0 }, rtError { 0 }, rtPriority { 0 };
+    AudioThreadOs::Tuning winTuning;
     void makeAudioThreadRealtime() noexcept;
     LatencyProbe probe;
     EffectsRack fxRack;
@@ -313,6 +319,8 @@ private:
     std::atomic<double> worstGapSeconds { 0.0 }, peakLoad { 0.0 }, peakAtSeconds { 0.0 };
     std::atomic<int> overTimeBlocks { 0 };
     std::atomic<juce::int64> blocksCounted { 0 };
+    std::atomic<juce::int64> blocksOnSlowCores { 0 };     // hybrid processors: blocks that ran on an efficiency core
+    std::atomic<int> overTimeOnSlowCores { 0 };           // ... and of the blocks over time, how many were there
     std::atomic<bool> statsResetRequested { true };
 
     // ---- audio thread only ----

@@ -488,7 +488,11 @@ void AudioEngine::makeAudioThreadRealtime() noexcept
     rtPriority.store (result == 0 ? 70 : 0);
     rtState.store (result == 0 ? 1 : -1);
    #else
-    rtState.store (1);   // Windows: the ASIO driver runs its own high-priority thread
+    // Windows: the ASIO driver runs its own high-priority thread, but on a hybrid processor
+    // Windows may still move it to a slow core or slow it to save power (30 Nov 2026, Tom's
+    // crackles at light load). Ask for Pro Audio scheduling and no power saving, once.
+    winTuning = AudioThreadOs::tuneThisThread();
+    rtState.store (1);
    #endif
 }
 
@@ -586,6 +590,8 @@ DropoutStats AudioEngine::dropoutStats() const
         stats.overTimeBlocks = overTimeBlocks.load();
         stats.peakAtSeconds = peakAtSeconds.load();
         stats.blocks = blocksCounted.load();
+        stats.blocksOnSlowCores = blocksOnSlowCores.load();
+        stats.overTimeOnSlowCores = overTimeOnSlowCores.load();
     }
 
     stats.expectedGapMs = currentSampleRate > 0.0 ? currentBufferSize * 1000.0 / currentSampleRate : 0.0;
@@ -793,6 +799,8 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
         peakAtSeconds.store (0.0);
         overTimeBlocks.store (0);
         blocksCounted.store (0);
+        blocksOnSlowCores.store (0);
+        overTimeOnSlowCores.store (0);
         samplesCounted = 0;
     }
 
@@ -825,8 +833,19 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
         samplesCounted += numSamples;
         blocksCounted.fetch_add (1, std::memory_order_relaxed);
 
+        // Asked after the work, so it is the core the block finished on.
+        const bool slowCore = AudioThreadOs::coreKind() == AudioThreadOs::Core::efficiency;
+
+        if (slowCore)
+            blocksOnSlowCores.fetch_add (1, std::memory_order_relaxed);
+
         if (load > 1.0)
+        {
             overTimeBlocks.fetch_add (1, std::memory_order_relaxed);
+
+            if (slowCore)
+                overTimeOnSlowCores.fetch_add (1, std::memory_order_relaxed);
+        }
 
         if (load > peakLoad.load (std::memory_order_relaxed))
         {
@@ -1335,7 +1354,33 @@ juce::String AudioEngine::latencyText() const
             else
                 add ("Audio thread: not started yet.");
         }
+       #elif JUCE_WINDOWS
+        if (device != nullptr)
+        {
+            if (rtState.load() != 1)
+            {
+                add ("Audio thread: not started yet.");
+            }
+            else
+            {
+                const auto& t = winTuning;
+                add ("Audio thread: Pro Audio scheduling "
+                       + (t.proAudio ? juce::String ("on") : "REFUSED (Windows error " + juce::String ((juce::int64) t.proAudioError) + ")")
+                       + ", power saving " + juce::String (t.threadPowerSavingOff ? "off" : "NOT turned off") + " for it"
+                       + " and " + juce::String (t.appPowerSavingOff ? "off" : "NOT turned off") + " for the app"
+                       + ", priority " + juce::String (t.priorityBefore) + " -> " + juce::String (t.priorityAfter) + ".");
+            }
+        }
        #endif
+
+        {
+            int fast = 0, slow = 0;
+            AudioThreadOs::coreCounts (fast, slow);
+
+            if (fast > 0 && slow > 0)
+                add ("Processor: hybrid, " + juce::String (fast) + " fast (performance) and " + juce::String (slow)
+                       + " slow (efficiency) threads.");
+        }
 
         if (device != nullptr)
             add ("Driver's own latency figure: in " + ms (device->getInputLatencyInSamples() * 1000.0 / currentSampleRate)
@@ -1453,6 +1498,17 @@ juce::String AudioEngine::dropoutText() const
     const auto at = (int) stats.peakAtSeconds;
     add ("  That was " + juce::String (at / 60) + " min " + juce::String (at % 60) + " s into the watch. Blocks that took longer than their own time: "
            + juce::String (stats.overTimeBlocks) + " of " + juce::String (stats.blocks));
+
+    {
+        int fast = 0, slow = 0;
+        AudioThreadOs::coreCounts (fast, slow);
+
+        // Says whether Windows put the audio on its slow cores, and whether that is where blocks ran over.
+        if (fast > 0 && slow > 0)
+            add ("  On slow (efficiency) cores: " + juce::String (stats.blocksOnSlowCores) + " of " + juce::String (stats.blocks)
+                   + " blocks, and " + juce::String (stats.overTimeOnSlowCores) + " of the " + juce::String (stats.overTimeBlocks)
+                   + " that took longer than their own time.");
+    }
 
     const auto found = glitchStats();
     const auto clock = [] (double s) { const auto whole = (int) s; return juce::String (whole / 60) + ":" + juce::String (whole % 60).paddedLeft ('0', 2); };
