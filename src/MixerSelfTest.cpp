@@ -1711,12 +1711,100 @@ void runMixerSelfTest (const Check& check)
         check (still && stopped && mixer.lookingAt() == Mixer::Look::nothing && mixer.reportText().contains ("EQ curve's live picture"),
                "live picture: it stops by itself five seconds after the last screen asked, a channel that is not there is not looked at, and the report has its line");
 
-        // The Mixer tab itself opens on channel 1's EQ, which is the curve: it is built and drawn here with
+        // The Mixer tab itself: channel 1's page opens on its EQ, which is the curve. It is built and drawn here with
         // no screen, so a mistake in putting it together fails the build and not Tom's sitting.
-        // (GIGRIG_MIXER_SHOT=<file.png> in front of the self-test keeps the picture, for a developer to look at.)
+        // (GIGRIG_MIXER_SHOT=<file.png> in front of the self-test keeps the picture, for a developer to look at;
+        // GIGRIG_MIXER_SHOT_FADERS=<file.png> the faders page.)
         {
             MixerPanel panel (looked.engine);
             panel.setSize (1280, 760);
+
+            // ---- the faders page (30 Nov 2026): three banks, a picked strip, nudges that move exactly what they say ----
+            {
+                const auto visibleOpens = [&panel]
+                {
+                    int n = 0, wide = 0;
+                    for (auto* child : panel.getChildren())
+                        if (auto* b = dynamic_cast<juce::TextButton*> (child); b != nullptr && b->isVisible() && b->getButtonText() == "Open")
+                        {
+                            ++n;
+                            wide += b->getWidth() >= 100 ? 1 : 0;
+                        }
+                    return std::make_pair (n, wide);
+                };
+
+                auto& m = looked.engine.mixer();
+                auto ch = m.setup().channel[0];
+                const auto before = ch;
+                ch.on = true;
+                ch.iem = 0;
+                ch.faderDb = -6.0f;
+                m.setChannel (0, ch);
+                panel.refresh();
+                panel.showBank (0);
+                panel.pick (0);
+
+                int inputsShown = 0;
+                for (int c = 0; c < numMixChannels; ++c)
+                    inputsShown += m.setup().channel[(size_t) c].iem == 0 || (m.setup().channel[(size_t) c].on && m.inEarLive (c)) ? 1 : 0;
+
+                const auto inputs = visibleOpens();
+                panel.nudge (1.0);
+                panel.nudge (0.1);
+                panel.nudge (0.1);
+                const float up = m.setup().channel[0].faderDb;
+                panel.nudge (-1.0);
+                const float down = m.setup().channel[0].faderDb;
+                const bool keyUp = panel.keyPressed (juce::KeyPress (juce::KeyPress::upKey));
+                const float keyed = m.setup().channel[0].faderDb;
+                // A strip that is off has its fader greyed: a nudge leaves it alone.
+                ch = m.setup().channel[0];
+                ch.on = false;
+                m.setChannel (0, ch);
+                panel.refresh();
+                panel.nudge (1.0);
+                const float offLeft = m.setup().channel[0].faderDb;
+
+                panel.showBank (2);
+                const auto outputs = visibleOpens();
+                const bool outPicked = panel.pickedStrip() == numMixChannels + numMixFx;
+                const float mainBefore = m.setup().output[0].levelDb;
+                panel.nudge (-1.0);
+                const float mainAfter = m.setup().output[0].levelDb;
+                panel.showBank (1);
+                const auto fxs = visibleOpens();
+
+                if (const auto shot = juce::SystemStats::getEnvironmentVariable ("GIGRIG_MIXER_SHOT_FADERS", {}); shot.isNotEmpty())
+                {
+                    panel.showBank (0);
+                    const auto picture = panel.createComponentSnapshot (panel.getLocalBounds(), true, 1.0f);
+                    juce::File file (shot);
+                    file.deleteFile();
+                    if (auto out = file.createOutputStream())
+                        juce::PNGImageFormat().writeImageToStream (picture, *out);
+                }
+
+                m.setChannel (0, before);
+                auto o = m.setup().output[0];
+                o.levelDb = mainBefore;
+                m.setOutput (0, o);
+                panel.refresh();
+
+                check (panel.pageShown() == MixerPanel::Page::faders && inputs.first == inputsShown && inputs.second == inputs.first
+                           && outputs.first == numMixOutputs && fxs.first == numMixFx && outPicked
+                           && std::abs (up - (-4.8f)) < 1.0e-4f && std::abs (down - (-5.8f)) < 1.0e-4f && keyUp && std::abs (keyed - (-4.8f)) < 1.0e-4f
+                           && std::abs (offLeft - keyed) < 1.0e-4f && std::abs (mainAfter - (mainBefore - 1.0f)) < 1.0e-4f,
+                       "Mixer tab faders page: it opens on the faders, " + juce::String (inputs.first) + " inputs, " + juce::String (fxs.first) + " FX and "
+                       + juce::String (outputs.first) + " outputs on their own tabs, each with Open, every fader 100 px or wider; +1, +0.1, +0.1 from -6 dB reads "
+                       + juce::String (up, 1) + " dB, -1 then " + juce::String (down, 1) + ", the up arrow " + juce::String (keyed, 1)
+                       + " dB; a channel that is off is not moved; the Outputs tab picks Main and its nudge moves it 1 dB");
+            }
+
+            // ---- a channel page: the chain down the left, in the order the sound meets it ----
+            panel.openPage (0);
+            const auto railNames = panel.railNames();
+            const bool chainInOrder = panel.pageShown() == MixerPanel::Page::channel && railNames.size() >= 3 && railNames[0] == "Input"
+                                      && railNames[railNames.size() - 1] == "Sends" && railNames[panel.railShown()].startsWith ("EQ");
             const auto image = panel.createComponentSnapshot (panel.getLocalBounds(), true, 1.0f);
             int curves = 0;
 
@@ -1733,7 +1821,32 @@ void runMixerSelfTest (const Check& check)
             }
 
             check (curves == 1 && image.isValid() && panel.reportText().contains ("EQ curve on the Mixer tab"),
-                   "EQ curve on the Mixer tab: the tab opens on channel 1's EQ as a curve with room to work in, and the report has its line");
+                   "EQ curve on the Mixer tab: channel 1's page opens on its EQ as a curve with room to work in, and the report has its line");
+
+            // The other buttons down the left, Back, and the report's line.
+            panel.showRail (0);
+            int bigFields = 0;
+            for (auto* child : panel.getChildren())
+                if (dynamic_cast<juce::Slider*> (child) != nullptr && child->isVisible() && child->getHeight() >= 30 && child->getX() > 170)
+                    ++bigFields;
+            int curvesLeft = 0;
+            for (auto* child : panel.getChildren())
+                if (dynamic_cast<EqCurveView*> (child) != nullptr && child->isVisible())
+                    ++curvesLeft;
+
+            panel.openPage (numMixChannels + numMixFx);
+            const auto outRail = panel.railNames();
+            panel.openPage (numMixChannels);
+            const auto fxRail = panel.railNames();
+            panel.showFaders();
+            const auto report = panel.reportText();
+
+            check (chainInOrder && bigFields >= 2 && curvesLeft == 0 && outRail.size() >= 2 && outRail[outRail.size() - 1] == "Output"
+                       && fxRail.size() == 3 && fxRail[0] == "Levels" && fxRail[2] == "Send EQ"
+                       && panel.pageShown() == MixerPanel::Page::faders && report.contains ("Mixer tab: on the faders page") && report.contains ("channel pages opened 3"),
+                   "Mixer tab channel page: down the left " + railNames.joinIntoString (", ") + " (opens on the EQ); Input shows its own big controls and no curve ("
+                   + juce::String (bigFields) + " sliders); an output's ends with Output, an effect's reads " + fxRail.joinIntoString (", ")
+                   + "; Back returns to the faders and the report counts the pages opened");
         }
     }
 
