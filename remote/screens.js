@@ -292,6 +292,8 @@ const colourOfName = (name) =>
     return chainColours[Object.keys (chainColours).find ((k) => n.includes (k))] || '';
 };
 
+GR.colourOfName = colourOfName;
+
 const channelColour = (ch) =>
 {
     if (String (ch.name).toLowerCase().startsWith ('duo')) return colourOfName (ch.name);
@@ -308,6 +310,9 @@ const shortName = (name) =>
     const s = name.replace (/\s*\(.*?\)/g, '').replace (/ style/i, '').replace (/^Mixer /, '').replace (/compressor/i, 'comp').replace (/ (pedal|copy)$/i, '').trim();
     return s ? s[0].toUpperCase() + s.slice (1) : name;
 };
+
+GR.shortName = shortName;
+GR.typeOf = typeOf;
 
 /** A page made of a signal chain: the chain runs down the left as small pictures, and the one that is picked fills the rest. */
 const chainPage = (items, picked, pick) =>
@@ -377,6 +382,8 @@ const pedalPicture = (slot) =>
     el.querySelectorAll ('.pedal-sliders i').forEach ((e, i) => e.style.setProperty ('--t', [55, 35, 20, 30, 50, 40, 60][i % 7] + '%'));
     return el;
 };
+
+GR.pedalPicture = pedalPicture;
 
 /** The list "Add an effect" offers: every effect the rig has, under its kind. */
 function addEffectSheet (c)
@@ -474,6 +481,7 @@ GR.screens.effects = (root) =>
 
     if (page && page.c === c && chain.slots[page.i]) return pedalPage (root, c, page.i);
     GR.ui.fxPage = null;
+    if (GR.fxView && GR.fxView (root, c)) return;       // Order, Drive, Switches (fxpages.js)
 
     // The pedalboard: the sound comes in at the top left and snakes along each row and back along the next.
     const main = document.getElementById ('main');
@@ -522,7 +530,8 @@ GR.screens.effects = (root) =>
         board,
         h ('div', { class: 'row between' },
             h ('button', { class: 'btn primary', onclick: () => addEffectSheet (c) }, 'Add effect'),
-            h ('span', { class: 'hint', text: chain.slots.length + '/' + GR.state.fxMaxSlots + ' · Tempo ' + fx.tempo })));
+            h ('span', { class: 'hint', text: chain.slots.length + '/' + GR.state.fxMaxSlots + ' · Tempo ' + fx.tempo })),
+        GR.fxNavs ? GR.fxNavs (c) : null);
 };
 
 // ---------------------------------------------------------------- Mixer: the faders, and a page for each channel, effect and output

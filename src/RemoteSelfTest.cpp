@@ -393,6 +393,82 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             check (fine (updated) && presetFile.loadFileAsString() != textBefore, "remote: 'update its presets' writes the chain's changes back into the preset it was made from (" + updated["note"].toString() + ")");
         }
 
+        // ---- the Drive page (1 Dec 2026): stack a drive preset on a chain, swap it for another in place ----
+        {
+            auto& rack = engine.effects();
+            const auto types = [&rack] { juce::StringArray t; for (const auto& s : rack.chain (0).model().slots) t.add (juce::String (s.type)); return t.joinIntoString (","); };
+            presetDir.getChildFile ("Swap base.txt").replaceWithText ("slot=comp\non=1\nslot=amp\non=1\n");
+            presetDir.getChildFile ("Swap drive A.txt").replaceWithText ("slot=bd\non=1\n");
+            presetDir.getChildFile ("Swap drive B.txt").replaceWithText ("slot=klon\non=0\nslot=ts\non=1\n");
+
+            cmd ("{\"op\":\"fx.preset\",\"chain\":0,\"name\":\"Swap base\"}");
+            const auto stacked = cmd ("{\"op\":\"fx.stack\",\"chain\":0,\"name\":\"Swap drive A\"}");
+            auto st = api.state();
+            const bool stackOk = fine (stacked) && types() == "comp,bd,amp" && rack.recipe (0) == juce::StringArray ("Swap base", "Swap drive A")
+                              && (bool) st["effects"]["chains"][0]["matches"] && st["fxDrives"].indexOf ("Swap drive A") >= 0
+                              && st["fxDrives"].indexOf ("Swap drive B") >= 0 && st["fxDrives"].indexOf ("Swap base") < 0;
+            check (stackOk, "remote: a drive preset stacks in front of the amp, the chain still matches its presets, and only drive-only presets are offered as drives (" + types() + ")");
+
+            const auto p0 = api.state()["types"]["comp"]["params"][0];
+            struct { juce::String id; float max; } first0 { p0["id"].toString(), (float) (double) p0["max"] };
+            cmd ("{\"op\":\"fx.param\",\"chain\":0,\"slot\":0,\"id\":\"" + first0.id + "\",\"value\":" + juce::String (first0.max) + "}");
+            const auto swapped = cmd ("{\"op\":\"fx.swap\",\"chain\":0,\"part\":1,\"name\":\"Swap drive B\"}");
+            const bool kept = std::abs (rack.chain (0).model().slots[0].param (first0.id.toStdString(), -999.0f) - first0.max) < 1.0e-4f;
+            check (fine (swapped) && types() == "comp,klon,ts,amp" && kept && rack.recipe (0) == juce::StringArray ("Swap base", "Swap drive B")
+                     && ! rack.chain (0).model().slots[1].on && rack.chain (0).model().slots[2].on && (bool) api.state()["effects"]["chains"][0]["matches"],
+                   "remote: swapping the drive replaces only the drive's effects, fresh from the new preset, and the comp keeps the knob turned before (" + types() + ")");
+
+            // A swap by hand keeps the boost as it was (Tom, 1 Dec 2026): the Klon switched on stays on in the new drive.
+            presetDir.getChildFile ("Swap drive C.txt").replaceWithText ("slot=klon\non=0\nslot=fuzz\non=1\n");
+            cmd ("{\"op\":\"fx.slotOn\",\"chain\":0,\"slot\":1,\"on\":true}");
+            const auto boosted = cmd ("{\"op\":\"fx.swap\",\"chain\":0,\"part\":1,\"name\":\"Swap drive C\"}");
+            const bool boostKept = fine (boosted) && types() == "comp,klon,fuzz,amp" && rack.chain (0).model().slots[1].on && rack.chain (0).model().slots[2].on;
+            cmd ("{\"op\":\"fx.slotOn\",\"chain\":0,\"slot\":1,\"on\":false}");
+            cmd ("{\"op\":\"fx.swap\",\"chain\":0,\"part\":1,\"name\":\"Swap drive B\"}");
+            check (boostKept && ! rack.chain (0).model().slots[1].on && types() == "comp,klon,ts,amp",
+                   "remote: swapping the drive by hand keeps the boost as it was, on or off (" + types() + ")");
+
+            cmd ("{\"op\":\"fx.move\",\"chain\":0,\"slot\":0,\"to\":3}");
+            const bool unmatched = ! (bool) api.state()["effects"]["chains"][0]["matches"];
+            const auto rebuilt = cmd ("{\"op\":\"fx.swap\",\"chain\":0,\"part\":1,\"name\":\"Swap drive A\"}");
+            check (unmatched && fine (rebuilt) && rebuilt["note"].toString().contains ("afresh") && types() == "comp,bd,amp"
+                     && ! fine (cmd ("{\"op\":\"fx.swap\",\"chain\":0,\"part\":5,\"name\":\"Swap drive B\"}"))
+                     && ! fine (cmd ("{\"op\":\"fx.swap\",\"chain\":0,\"part\":1,\"name\":\"No such drive\"}"))
+                     && ! fine (cmd ("{\"op\":\"fx.stack\",\"chain\":0,\"name\":\"No such drive\"}")),
+                   "remote: a chain rearranged by hand is built afresh from its presets on a swap (and says so), and a place or preset that is not there is refused");
+        }
+
+        // ---- the Switches page (1 Dec 2026): the rows are set live, kept in the song only on Save, and forgotten again ----
+        {
+            auto& rack = engine.effects();
+            const bool wasEnabled = rack.isEnabled();
+            rack.setEnabled (true);
+            const auto set = cmd ("{\"op\":\"fx.switches\",\"rows\":[{\"sw\":9,\"chain\":0,\"action\":11},{\"sw\":10,\"chain\":1,\"action\":7}]}");
+            const auto a0 = rack.pedalAssign (0), a1 = rack.pedalAssign (1), a2 = rack.pedalAssign (2);
+            const auto rows = api.state()["fxSwitches"]["rows"];
+            check (fine (set) && a0.sw == 9 && a0.chain == 0 && a0.action == 11 && a1.sw == 10 && a1.action == 7 && a2.sw == -1
+                     && rows.size() == EffectsRack::numPedalAssigns && (int) rows[0]["sw"] == 9 && rack.takePedal (9, true) && rack.pedalUse (9).isNotEmpty()
+                     && ! fine (cmd ("{\"op\":\"fx.switches\",\"rows\":[{\"sw\":50,\"chain\":0,\"action\":1}]}"))
+                     && ! fine (cmd ("{\"op\":\"fx.switches\",\"rows\":[{\"sw\":1,\"chain\":0,\"action\":99}]}"))
+                     && ! fine (cmd ("{\"op\":\"fx.switches\",\"rows\":[{\"sw\":1,\"chain\":7,\"action\":1}]}"))
+                     && rack.pedalAssign (0).sw == 9,
+                   "remote: the switch rows are set from the page and the effects take those switches at once; a switch, chain or action that is not there is refused and changes nothing ("
+                   + set["error"].toString() + " " + juce::String (a0.sw) + "/" + juce::String (a0.action) + " " + juce::String (a1.sw) + " " + juce::String (rows.size()) + ")");
+            rack.takePedal (9, false);
+            rack.setEnabled (wasEnabled);
+
+            const auto songFile = songDir.getChildFile (juce::File::createLegalFileName (book.currentEntry().name) + ".txt");
+            const auto kept = cmd ("{\"op\":\"fx.keepSwitches\"}");
+            const auto text = songFile.loadFileAsString();
+            const bool keptOk = fine (kept) && text.contains ("switch CTL3 = chain 1 /") && text.contains ("switch CTL4 = chain 2 / next amp")
+                              && api.state()["fxSwitches"]["from"].toString() == "song" && rack.pedalAssign (0).sw == 9;
+            const auto forgot = cmd ("{\"op\":\"fx.forgetSwitches\"}");
+            check (keptOk && fine (forgot) && ! songFile.loadFileAsString().contains ("switch CTL") && api.state()["fxSwitches"]["from"].toString() != "song",
+                   "remote: Save writes the switch lines into the loaded song's file and nothing is set again; Use default takes them out again ("
+                   + kept["note"].toString() + " / " + forgot["note"].toString() + ")");
+            cmd ("{\"op\":\"fx.switches\",\"rows\":[]}");
+        }
+
         {
             cmd ("{\"op\":\"mix.ch\",\"c\":3,\"key\":\"fader\",\"value\":-7.5}");
             auto a = cmd ("{\"op\":\"mix.save\",\"kind\":\"act\",\"name\":\"Remote act\"}");

@@ -250,6 +250,38 @@ orders as before, and nothing about the sound.
   build one. A new kind of page should start with `pageHead` so the way back is always in the
   same place.
 
+## The Effects screen's pages (1 Dec 2026)
+
+Tom's ask after the big-button looper builder: "something similar in the effects", with the same
+rule (many pages, few big buttons, short labels) and each page in its chain's colour from the mixer
+as a soft tint. Under the pedalboard are three ways in (`remote/fxpages.js`):
+
+- **Order.** One big row per effect, in chain order. Tap one (it says **Moving**), then tap its new
+  place (the rows say **▲ Here** or **▼ Here**); tap it again to put it back. The lamp beside each
+  row switches it on or off, **Edit** opens its own page. Its settings travel with it (`fx.move`).
+- **Drive.** The chain's drives as big on/off buttons (a boost and a drive side by side), a way to
+  each one's knobs, and the drive **Preset**: one tap swaps the drive preset (`fx.swap`) and every
+  other effect in the chain keeps its knobs. The boost stays as it was, on or off (Tom, 1 Dec 2026:
+  only for a swap by hand; a song still loads its drive exactly as saved). A chain whose drives sit inside one preset (an older
+  electric preset) gets one tap to rebuild it as **Electric Base 1** + a drive preset, after which
+  swaps are one tap. A chain with no drive can **Add drive**. **Update preset** saves the knobs
+  turned back into the presets, **Keep for song** keeps the whole chain (which drive included) for
+  the song.
+- **Switches.** Every foot switch as a tile: what it does for the effects (in its chain's colour) or
+  **Looper** and the looper's job there (dim). A switch's page picks what it does (**Looper**,
+  **FX on/off**, **Chain**, **A/B**, **Wah**, **Whammy**, **Throw**, **Harmony**, **Next amp**,
+  **Toe sw**, **Tap**, **Take**, **Pedal toe**), then the chain and the effect, plus **Also on this
+  press** for more actions on the same press (6 rows in all, as the Songs tab has). Changes work at
+  once; **Save** writes them into the song, **⋯** has **Save as default** and **Use default**.
+- **A spare effects switch for the looper** (Tom's idea, for songs with a silly amount of loops):
+  set the switch to **Looper**, then **Looper job in Build** (or **Combo in Build** on a CTL) opens
+  that switch on the Build screen, where a combo can be put on it. A switch the effects have is
+  never heard by the looper, so a switch is one or the other.
+
+The tiles follow the rig's own list of switches (`switches` in the state), so when the board's 17
+switches arrive the page grows with them. The demo makes switch rows from the words the captured
+data has, and drive presets from their names (it has no preset files).
+
 ## The EQ curve (28 Nov 2026)
 
 Tom's ask (27 and 28 Nov 2026): the mixer's EQ as a curve with a point to drag for each band, as
@@ -371,6 +403,11 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `fx.move` | `chain`, `slot`, `to` (the place it ends up in) |
 | `fx.save` | `chain`, `name`: the whole chain as one preset |
 | `fx.update` | `chain`: the chain's changes back into the presets it was made from |
+| `fx.stack` | `chain`, `name`: one more preset stacked on the chain, in front of the amp, as "Add to chain" does |
+| `fx.swap` | `chain`, `part` (its place in the chain's `recipe`, 0 first), `name`: swaps that preset for another. Only its effects change when the chain still matches its presets (`matches` in the state); otherwise the chain is built afresh from them, and the answer says so |
+| `fx.switches` | `rows`: up to 6 `{ sw, chain, action }` (the state's `fxSwitches.rows`; `action` as in `EffectsRack::PedalAssign`, 10 + k = effect k on or off). Live at once; a switch with no row is the looper's |
+| `fx.keepSwitches` | `asDefault`: writes the switch rows into the loaded song's file (or the default sounds) as `switch` lines, and nothing else |
+| `fx.forgetSwitches` | Takes the loaded song's own `switch` lines out, so it follows the default's switches |
 | `mix.on` | `on` |
 | `mix.ch` | `c`, `key` (`fader`, `mute`, `pan`, `trim`, `on`, `mon0`, `mon1`, `fill0`, `fill1`, `fx0` to `fx3`, `iem` (0 ordinary, 1 or 2 an in-ear channel for that monitor), an in-ear channel's own reverb `iemVerb` (on or off), `iemVerbAmount` and `iemVerbDecay` (0 to 10), `recLevel`, `recPan`, and `rec` whose value is `none`, `raw`, `effects`, `looper` or `processed`), `value` |
 | `mix.out` | `o`, `key` (`level`, `mute`; a monitor's `inEars`, which also makes it stereo on its pair of sockets, or mono as a wedge; a fill's `follow`; `preFader` on any but the main), `value`. Outputs are 0 main, 1 and 2 the monitors, 3 and 4 the fills |

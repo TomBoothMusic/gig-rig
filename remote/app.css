@@ -522,3 +522,26 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
 .lock-hold { position: relative; overflow: hidden; min-width: 240px; min-height: 64px; margin-top: 8px; border: 2px solid #7a5810; border-radius: 12px; background: transparent; color: #e0a020; font: 700 22px system-ui, sans-serif; touch-action: none; }
 .lock-hold > span { position: relative; }
 .lock-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #e0a02073; }
+
+/* The Effects screen's Order page (fxpages.js): one big row per effect; tap one, then tap its new place. Tinted by the chain (--page). */
+.forder { display: flex; flex-direction: column; gap: 6px; }
+.forder-jack { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .04em; padding: 2px 10px; }
+.forder-row { display: grid; grid-template-columns: minmax(0, 1fr) 64px 52px; gap: 6px; align-items: stretch; }
+.forder-main { position: relative; min-height: 58px; display: flex; align-items: center; gap: 10px; padding: 6px 34px 6px 10px; text-align: left; border-radius: 12px;
+               border: 1px solid color-mix(in srgb, var(--page, var(--line)) 30%, var(--line)); border-left: 6px solid color-mix(in srgb, var(--page, var(--line)) 70%, var(--line));
+               background: linear-gradient(90deg, color-mix(in srgb, var(--page, var(--panel2)) 9%, var(--panel2)), var(--panel2) 70%); }
+.forder-n { min-width: 2ch; font-size: 18px; font-weight: 700; color: color-mix(in srgb, var(--page, #fff) 55%, #fff); text-align: right; }
+.forder-name { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.forder-name b { font-size: 16px; } .forder-name small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.forder-row.off .forder-name b { color: var(--muted); }
+.forder-row.moving .forder-main { background: color-mix(in srgb, var(--page, var(--accent)) 70%, var(--panel2)); color: #14110a; transform: scale(.98); }
+.forder-row.moving .forder-name b, .forder-row.moving .forder-name small, .forder-row.moving .forder-n, .forder-row.moving .bnav-go { color: #14110a; }
+.forder-row.target .forder-main { border-style: dashed; }
+.forder-row.target .forder-name small { color: color-mix(in srgb, var(--page, var(--accent)) 70%, #fff); font-weight: 700; }
+.forder-led { border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.forder-led i { width: 14px; height: 14px; border-radius: 50%; background: #3a3f46; }
+.forder-led.on i { background: var(--page, var(--play)); box-shadow: 0 0 8px var(--page, var(--play)); }
+.forder-led small { font-size: 11px; color: var(--muted); }
+.forder-open { min-height: 58px; }
+.forder-note { margin: 0; }
+.picks.fdrives { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }

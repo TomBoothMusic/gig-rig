@@ -49,8 +49,47 @@ GR.makeDemoRig = (data) =>
         vsc = { on: false, name: '', since: 0, len: 0 };
         usb = { on: false, since: 0, names: [], result: '', ms: 6000 };
         recFiles();     // the list of files a recording would write, worked out for the demo's own mixer
+        // The app carries Tom's electric starters built in (30 Nov 2026); data captured before then has none in its lists.
+        const builtIn = ['Electric Base 1'].concat (rig.state.fxDrives || []);
+        [rig.state.effects].concat (perSong.map ((p) => p.effects).filter (Boolean)).forEach ((e) =>
+            builtIn.forEach ((n) => { if (! e.presets.includes (n)) { e.presets.push (n); e.presets.sort(); } }));
+        fxSwitchesFor (rig.state.current);
+        // The demo cannot read presets, so it takes every captured chain as matching its presets until it is rearranged.
+        [rig.state.effects].concat (perSong.map ((p) => p.effects).filter (Boolean)).forEach ((e) => e.chains.forEach ((ch) => { ch.matches = true; }));
         rig.changed = true;
     };
+
+    // ---- the effects' switch rows (the Effects screen's Switches page). The captured data says what each switch
+    // does in words (the Looper tab's "Effects:" line), so the demo reads the rows back out of those words.
+    const actionWords = [['A/B', 0], ['chain on/off', 1], ['tap tempo', 2], ['whammy bend while held', 3], ['test take', 4], ['delay throw while held', 5],
+                         ['wah sweep while held', 6], ['next amp sound', 7], ['harmony while held', 8], ['toe switch', 9], ['pedal toe down while held', 90]];
+    function fxSwitchesFor (index)
+    {
+        const s = rig.state, p = perSong[index] || {};
+        if (p.fxSwitches) { s.fxSwitches = copy (p.fxSwitches); return; }
+        const rows = [];
+        (p.switches || s.switches || []).forEach ((x, sw) => String (x.effects || '').split (' + ').filter (Boolean).forEach ((w) =>
+        {
+            const m = /^chain (\d+) (.*)$/.exec (w), what = m ? m[2] : w, chain = m ? Number (m[1]) - 1 : 0;
+            const slot = /^slot (\d+)/.exec (what);
+            const known = actionWords.find ((a) => what.startsWith (a[0]));
+            if (slot) rows.push ({ sw, chain, action: 9 + Number (slot[1]) });
+            else if (known) rows.push ({ sw, chain, action: known[1] });
+        }));
+        while (rows.length < 6) rows.push ({ sw: -1, chain: 0, action: 0 });
+        s.fxSwitches = { rows: rows.slice (0, 6), from: rows.some ((r) => r.sw >= 0) ? 'default' : '' };
+    }
+
+    // ---- stacking and swapping drive presets: the demo has no preset files, so it makes the drive from the preset's name.
+    const driveSlots = (name) =>
+    {
+        const n = name.toLowerCase(), slot = (type, on) => { const v = {}; ((st().types[type] || {}).params || []).forEach ((p) => { v[p.id] = p.def; }); return { type, on, v }; };
+        const main = n.includes ('marshall') ? 'marshall' : n.includes ('fuzz') ? 'fuzz' : n.includes ('screamer') ? 'ts' : 'bd';
+        // Tom's rule (30 Nov 2026): the boost starts off, the main drive on. The Klon is the boost; in the Marshall preset the Tube Screamer is.
+        return main === 'marshall' ? [slot ('ts', false), slot ('marshall', true)] : [slot ('klon', false), slot (main, true)];
+    };
+    const isDrive = (type) => (st().fxCatalogue.find ((e) => e.id === type) || {}).group === 'Drive';
+    const ampAt = (ch) => { const k = ch.slots.findIndex ((x) => x.type === 'amp'); return k < 0 ? ch.slots.length : k; };
 
     const st = () => rig.state;
     const looksLikeGuitar = (name) => { const n = name.toLowerCase(); return ! /drum|kick|vocal|mic/.test (n) && /guitar|gtr|electric|acoustic|bass|uke|mandolin|banjo/.test (n); };
@@ -456,6 +495,7 @@ GR.makeDemoRig = (data) =>
         s.songProblems = p.songProblems || [];
         if (p.effects) s.effects = copy (p.effects);
         if (p.switches) s.switches = copy (p.switches);
+        fxSwitchesFor (index);
         clearAll();
         startedPlaying ('onSong');
         return ok();
@@ -529,7 +569,62 @@ GR.makeDemoRig = (data) =>
             }
             case 'fx.enabled':          fx.enabled = !! c.on; return ok();
             case 'fx.chainOn':          if (! fx.chains[c.chain]) return fail ('There is no chain with that number.'); fx.chains[c.chain].on = !! c.on; return ok();
-            case 'fx.preset':           return ok ('On the rig this loads the preset "' + c.name + '". The demo does not have the preset files, so nothing changed.');
+            case 'fx.preset':
+            {
+                // The one preset the demo can make: Electric Base 1 is the electric chain with no drive (the Drive page builds on it).
+                const ch = fx.chains[c.chain];
+                if (! ch || c.name !== 'Electric Base 1') return ok ('On the rig this loads the preset "' + c.name + '". The demo does not have the preset files, so nothing changed.');
+                ch.slots = ch.slots.filter ((x) => ! isDrive (x.type));
+                ch.recipe = [c.name];
+                ch.matches = true;
+                return ok();
+            }
+            case 'fx.stack':
+            case 'fx.swap':
+            {
+                const ch = fx.chains[c.chain], name = String (c.name || '');
+                if (! ch) return fail ('There is no chain with that number.');
+                if (! fx.presets.includes (name)) return fail ('There is no preset called "' + name + '".');
+                if (op === 'fx.swap' && ! (c.part >= 0 && c.part < ch.recipe.length)) return fail ('The chain has no preset at that place.');
+                const add = driveSlots (name);
+                let at = ampAt (ch);
+                if (op === 'fx.swap')
+                {
+                    // A swap by hand keeps the boost as it was (Tom, 1 Dec 2026): the Klon, or the Tube Screamer beside a Marshall.
+                    const drv = ch.slots.filter ((x) => isDrive (x.type)), boostOf = (list) => list.find ((x) => x.type === (list.some ((y) => y.type === 'marshall') ? 'ts' : 'klon'));
+                    const was = boostOf (drv), will = boostOf (add);
+                    if (was && will) will.on = was.on;
+                    const first = ch.slots.findIndex ((x) => isDrive (x.type));
+                    if (first >= 0) at = first;
+                    ch.slots = ch.slots.filter ((x) => ! isDrive (x.type));
+                    at = Math.min (at, ch.slots.length);
+                }
+                if (ch.slots.length + add.length > s.fxMaxSlots) return fail ('"' + name + '" does not fit: the chain holds ' + s.fxMaxSlots + ' effects.');
+                ch.slots.splice (at, 0, ...add);
+                const was = ch.recipe[c.part];
+                if (op === 'fx.swap') ch.recipe[c.part] = name; else ch.recipe.push (name);
+                ch.matches = true;
+                return ok (op === 'fx.swap' ? 'Swapped "' + was + '" for "' + name + '".' : 'Added "' + name + '" to the chain.');
+            }
+            case 'fx.switches':
+            {
+                const rows = (c.rows || []).filter ((r) => r.sw >= 0);
+                if (rows.length > 6) return fail ('Send up to 6 switch rows.');
+                const bad = rows.find ((r) => ! (r.sw < s.switches.length) || ! fx.chains[r.chain] || ! ((r.action >= 0 && r.action <= 9) || r.action === 90 || (r.action >= 10 && r.action - 10 < fx.chains[r.chain].slots.length)));
+                if (bad) return fail ('A switch cannot do that.');
+                const padded = rows.map ((r) => ({ sw: r.sw, chain: r.chain, action: r.action }));
+                while (padded.length < 6) padded.push ({ sw: -1, chain: 0, action: 0 });
+                s.fxSwitches = { rows: padded, from: s.fxSwitches.from };
+                return ok();
+            }
+            case 'fx.keepSwitches':
+                s.fxSwitches.from = c.asDefault ? (s.fxSwitches.from === 'song' ? 'song' : 'default') : 'song';
+                if (! c.asDefault) perSong[s.current].fxSwitches = copy (s.fxSwitches);
+                return ok ((c.asDefault ? 'Kept as the default\'s switches.' : 'Kept the switches for "' + s.songs[s.current].name + '".') + ' (In the demo they last until the demo starts again.)');
+            case 'fx.forgetSwitches':
+                delete perSong[s.current].fxSwitches;
+                fxSwitchesFor (s.current);
+                return ok ('"' + s.songs[s.current].name + '" follows the default\'s switches.');
             case 'fx.slotOn':           return setBlock ((fx.chains[c.chain] || { slots: [] }).slots[c.slot], 'on', c.on);
             case 'fx.param':            return setBlock ((fx.chains[c.chain] || { slots: [] }).slots[c.slot], c.id, c.value);
             case 'fx.add':
@@ -542,6 +637,7 @@ GR.makeDemoRig = (data) =>
                 const v = {};
                 ((s.types[c.type] || {}).params || []).forEach ((p) => { v[p.id] = p.def; });
                 ch.slots.splice (at, 0, { type: c.type, on: true, v });
+                ch.matches = false;
                 return ok ('Added at place ' + (at + 1) + '.');
             }
             case 'fx.remove':
@@ -550,6 +646,7 @@ GR.makeDemoRig = (data) =>
                 const ch = fx.chains[c.chain];
                 if (! ch) return fail ('There is no chain with that number.');
                 if (! ch.slots[c.slot]) return fail ('That effect is not there any more.');
+                ch.matches = false;
                 if (op === 'fx.remove') { ch.slots.splice (c.slot, 1); return ok(); }
                 if (! (c.to >= 0 && c.to < ch.slots.length)) return fail ('It is already at that end of the chain.');
                 ch.slots.splice (c.to, 0, ch.slots.splice (c.slot, 1)[0]);

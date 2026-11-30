@@ -157,6 +157,41 @@ juce::String saveBackToPresets (EffectsRack&, int chain, const juce::File& prese
     end up inside it, and every song would get them twice. Sets 'saved' and returns a line for the screen. */
 juce::String saveChainAsPreset (EffectsRack&, int chain, const juce::File& presetFolder, const juce::String& typedName, bool& saved);
 
+/** A chain made from stacked presets after one more preset is stacked on it, or one of its presets
+    is swapped for another (the remote screen's Drive page, Tom 1 Dec 2026: swapping drives should be
+    one tap). 'ok' false: nothing changes, 'note' says why. */
+struct ChainEdit
+{
+    bool ok = false;
+    bool rebuilt = false;               // swap only: the chain no longer matched its presets, so it was built afresh from them
+    fx::ChainModel model, baseline;     // the chain, and its "as loaded" copy (what Update its presets compares with)
+    juce::StringArray recipe;
+    juce::String note;
+};
+
+/** True when the chain holds exactly the effects its presets, stacked, would give it (in that order),
+    so each slot can be traced back to the preset it came from. */
+bool chainMatchesRecipe (const fx::ChainModel& now, const juce::StringArray& recipe, const PresetLoader&);
+
+/** Stacks one more preset on a chain, as "Add to chain" on the Effects tab does: in front of the amp,
+    knobs turned before this kept. The recipe gains the name when every effect of it fits. */
+ChainEdit stackPreset (const fx::ChainModel& now, const fx::ChainModel& baseline, const juce::StringArray& recipe,
+                       const juce::String& name, const PresetLoader&);
+
+/** Swaps the preset at place 'part' of the recipe for another. When the chain still matches its
+    presets, only that preset's effects are replaced (fresh from the new preset) and every other
+    effect keeps its knobs as they are now; otherwise the chain is built afresh from the new
+    recipe ('rebuilt'). A volume pedal keeps where the pedal stands. */
+ChainEdit swapPreset (const fx::ChainModel& now, const fx::ChainModel& baseline, const juce::StringArray& recipe,
+                      int part, const juce::String& name, const PresetLoader&, bool keepBoost = false);
+
+/** Tom's rule (30 Nov 2026): in a drive preset the Klon is the boost; in a preset with the Marshall the
+    Tube Screamer is. The boost's slot in a list of slots, or -1. */
+int boostSlot (const std::vector<fx::SlotModel>&);
+
+/** True when every effect in a preset is a drive (the "Drive" group: the presets the Drive page swaps). */
+bool isDrivePreset (const fx::ChainModel&);
+
 /** Reads presets from a folder by name. */
 PresetLoader presetLoaderFor (const juce::File& presetFolder);
 
@@ -241,6 +276,16 @@ public:
     juce::String forgetLayout();
     /** The layout a song would load, without loading it (for the builder's "start from a copy of"). */
     SongSetup layoutOf (int index) const;
+
+    /** Writes the effects' switch rows as they are now into the loaded song's file (or the default
+        sounds) as "switch" lines, and nothing else: the chains are not touched (the remote screen's
+        Switches page). Returns a line for the screen. */
+    juce::String keepSwitches (bool asDefault);
+    /** Takes the loaded song's own switch lines out of its file, so it follows the default's switches
+        again, and puts those on the rack now. Returns a line for the screen. */
+    juce::String forgetSwitches();
+    /** Where the switch rows of the loaded song come from: "song", "default", or "" (neither says). */
+    juce::String switchesFrom() const;
 
     /** Writes one mixer reverb or delay as it is now (which it is, every setting) into the loaded
         song's file, or into the default sounds, and nothing else: the chains are not touched. */

@@ -115,16 +115,39 @@ void RemoteApi::readLists()
     listsAt = now;
     presetList.clear();
 
+    presetModels.clear();
+    drivePresets.clear();
+
     for (const auto& f : book.presetsFolder().findChildFiles (juce::File::findFiles, false, "*.txt"))
+    {
         presetList.add (f.getFileNameWithoutExtension());
+        const auto m = fx::ChainModel::fromText (f.loadFileAsString().toStdString());
+        presetModels[f.getFileNameWithoutExtension()] = m;
+
+        if (isDrivePreset (m))
+            drivePresets.add (f.getFileNameWithoutExtension());
+    }
 
     presetList.sortNatural();
+    drivePresets.sortNatural();
     actList = engine.mixer().presetNames (Mixer::Preset::act);
     venueList = engine.mixer().presetNames (Mixer::Preset::venue);
     monitorList = engine.mixer().presetNames (Mixer::Preset::monitors);
     recordingList = engine.recordings().list();
     driveList = engine.recordings().drives();
     recordingsFreeGb = engine.recordings().freeGb();
+}
+
+PresetLoader RemoteApi::cachedLoader() const
+{
+    return [this] (const juce::String& name, fx::ChainModel& m)
+    {
+        const auto it = presetModels.find (name);
+        if (it == presetModels.end())
+            return false;
+        m = it->second;
+        return true;
+    };
 }
 
 //==============================================================================
@@ -227,6 +250,12 @@ juce::var RemoteApi::effectsJson()
     fxo->setProperty ("chains", chains);
 
     readLists();
+
+    // Whether each chain still holds exactly what its presets give it (the Drive page swaps a preset in place only then).
+    for (int c = 0; c < EffectsRack::numChains; ++c)
+        if (auto* o = chains.getReference (c).getDynamicObject())
+            o->setProperty ("matches", chainMatchesRecipe (rack.chain (c).model(), rack.recipe (c), cachedLoader()));
+
     fxo->setProperty ("presets", strings (presetList));
 
     return juce::var (fxo);
@@ -552,6 +581,28 @@ juce::var RemoteApi::state()
 
         s->setProperty ("fxCatalogue", catalogue);
         s->setProperty ("fxMaxSlots", fx::Chain::maxSlots);
+        s->setProperty ("fxDrives", strings (drivePresets));     // effectsJson read the lists just now
+    }
+
+    // The effects' switch rows (the Switches page on the Effects screen, 1 Dec 2026): which switch, which chain, what it does.
+    {
+        auto& rack = engine.effects();
+        juce::Array<juce::var> rows;
+
+        for (int i = 0; i < EffectsRack::numPedalAssigns; ++i)
+        {
+            const auto a = rack.pedalAssign (i);
+            auto* o = obj();
+            o->setProperty ("sw", a.sw);
+            o->setProperty ("chain", a.chain);
+            o->setProperty ("action", a.action);
+            rows.add (juce::var (o));
+        }
+
+        auto* sw = obj();
+        sw->setProperty ("rows", rows);
+        sw->setProperty ("from", book.switchesFrom());
+        s->setProperty ("fxSwitches", juce::var (sw));
     }
 
     {
@@ -839,10 +890,69 @@ juce::String RemoteApi::doEffects (const juce::String& op, const juce::var& c, j
         return {};
     }
 
+    // ---- the switch rows (the Switches page): set as a whole, live at once; kept in the song only on Save ----
+    if (op == "fx.switches")
+    {
+        const auto* list = c.getProperty ("rows", {}).getArray();
+
+        if (list == nullptr || list->size() > EffectsRack::numPedalAssigns)
+            return "Send up to " + juce::String (EffectsRack::numPedalAssigns) + " switch rows.";
+
+        std::vector<EffectsRack::PedalAssign> rows;
+
+        for (const auto& r : *list)
+        {
+            EffectsRack::PedalAssign a { (int) r.getProperty ("sw", -1), (int) r.getProperty ("chain", 0), (int) r.getProperty ("action", 0) };
+
+            if (a.sw < 0)
+                continue;
+            if (a.sw >= numPedalSwitches)
+                return "There is no switch with that number.";
+            if (a.chain < 0 || a.chain >= EffectsRack::numChains)
+                return "There is no chain with that number.";
+
+            const bool known = (a.action >= 0 && a.action <= 9) || a.action == EffectsRack::actionPedalToe
+                            || (a.action >= 10 && a.action - 10 < (int) rack.chain (a.chain).model().slots.size());
+            if (! known)
+                return "A switch cannot do that (action " + juce::String (a.action) + ").";
+
+            rows.push_back (a);
+        }
+
+        for (int i = 0; i < EffectsRack::numPedalAssigns; ++i)
+            rack.setPedalAssign (i, i < (int) rows.size() ? rows[(size_t) i] : EffectsRack::PedalAssign {});
+
+        rack.markChanged();
+        return {};
+    }
+
+    if (op == "fx.keepSwitches")    { answer = book.keepSwitches ((bool) c.getProperty ("asDefault", false)); return {}; }
+    if (op == "fx.forgetSwitches")  { answer = book.forgetSwitches(); return {}; }
+
     const int chain = (int) c.getProperty ("chain", -1);
 
     if (chain < 0 || chain >= EffectsRack::numChains)
         return "There is no chain with that number.";
+
+    // ---- stacking a preset on a chain, or swapping one of its presets (the Drive page) ----
+    if (op == "fx.stack" || op == "fx.swap")
+    {
+        listsRead = false;      // a preset saved a moment ago must be found
+        readLists();
+        const auto name = c.getProperty ("name", {}).toString();
+        const auto edit = op == "fx.stack" ? stackPreset (rack.chain (chain).model(), rack.baseline (chain), rack.recipe (chain), name, cachedLoader())
+                                           : swapPreset (rack.chain (chain).model(), rack.baseline (chain), rack.recipe (chain), (int) c.getProperty ("part", -1), name, cachedLoader(), true);
+        if (! edit.ok)
+            return edit.note;
+
+        rack.chain (chain).setModelGently (edit.model);
+        rack.setBaseline (chain, edit.baseline);
+        rack.setRecipe (chain, edit.recipe);
+        rack.markChanged();
+        answer = edit.note;
+        rack.panelNote = "Phone: " + edit.note;      // so the report says which drive went in
+        return {};
+    }
 
     if (op == "fx.chainOn")
     {

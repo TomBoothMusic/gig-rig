@@ -1,0 +1,364 @@
+/* The remote screen: the Effects screen's big-button pages (docs/remote.md, "The Effects screen's pages").
+ *
+ * Tom, 1 Dec 2026, after the looper builder: "something similar in the effects". Below the
+ * pedalboard sit three ways in, each a page of a few big buttons:
+ *
+ *   Order     which place each effect has in the chain: tap one, then tap its new place.
+ *   Drive     the chain's drives on and off, and the drive preset swapped in one tap.
+ *   Switches  what each foot switch does for the effects, or hands it back to the looper
+ *             (and from there to a looper combo on the Build screen).
+ *
+ * Colour by place (Tom, 1 Dec 2026): a chain's pages wear the mixer's colour for that chain as a soft
+ * tint; the Switches pages wear the builder's switch colour, and each switch the colour of its chain.
+ *
+ * Orders: fx.move, fx.slotOn, fx.stack, fx.swap, fx.update, song.keep, fx.switches, fx.keepSwitches,
+ * fx.forgetSwitches. Switch rows are live the moment they change; only Save puts them in the song.
+ */
+'use strict';
+
+(() =>
+{
+const h = GR.h;
+const kit = () => GR.bkit;
+
+const chainColour = (c) => GR.colourOfName (((GR.state.effects.chains || [])[c] || {}).name) || '#8fa3b8';
+const switchColour = () => kit().pageColours.switches;
+const go = (view) => { GR.ui.fxView = view; GR.ui.fxMoving = null; const m = document.getElementById ('main'); if (m) m.scrollTop = 0; GR.render(); };
+const isDriveType = (type) => ((GR.state.fxCatalogue || []).find ((e) => e.id === type) || {}).group === 'Drive';
+
+/** The chain picker along the top of a chain's page, each chip in its chain's colour. */
+function chainChips (c, then)
+{
+    const fx = GR.state.effects;
+    const chips = GR.chips (fx.chains.map ((ch, i) => ({ id: i, label: ch.name, cls: ch.on ? '' : 'dim' })), c, (i) => { GR.ui.fxChain = i; GR.ui.fxMoving = null; then(); }, 'scroll');
+    [...chips.children].forEach ((chip, i) => { const col = chainColour (i); if (col) { chip.classList.add ('hue'); chip.style.setProperty ('--chain', col); } });
+    return chips;
+}
+
+// ---------------------------------------------------------------- the ways in, under the pedalboard
+
+GR.fxNavs = (c) =>
+{
+    const { hue } = kit();
+    const s = GR.state, chain = s.effects.chains[c];
+    const drives = chain.slots.filter ((x) => isDriveType (x.type));
+    const rows = ((s.fxSwitches || {}).rows || []).filter ((r) => r.sw >= 0);
+    const nav = (label, sub, view, colour) => hue (h ('button', { class: 'bnav', onclick: () => go (view) }, h ('b', { text: label }), h ('small', { text: sub }), h ('span', { class: 'bnav-go', text: '›' })), colour);
+
+    return h ('div', { class: 'bnavs' },
+        nav ('Order', chain.slots.length + ' FX', { kind: 'order' }, chainColour (c)),
+        nav ('Drive', drives.length ? drives.map ((x) => GR.shortName (GR.typeOf (x.type).name) + (x.on ? '' : ' off')).join (' · ') : 'None', { kind: 'drive' }, chainColour (c)),
+        nav ('Switches', rows.length ? rows.length + ' in use' : 'Looper only', { kind: 'switches' }, switchColour()));
+};
+
+// ---------------------------------------------------------------- Order: tap an effect, then tap its new place
+
+function orderPage (root, c)
+{
+    const { paint } = kit();
+    const chain = GR.state.effects.chains[c];
+    const moving = GR.ui.fxMoving;
+    const back = () => go (null);
+
+    const tapRow = async (i) =>
+    {
+        if (moving === null || moving === undefined) { GR.ui.fxMoving = i; GR.render(); return; }
+        GR.ui.fxMoving = null;
+        if (moving !== i) await GR.send ({ op: 'fx.move', chain: c, slot: moving, to: i }, true);
+        GR.render();
+    };
+
+    const row = (slot, i) =>
+    {
+        const picked = moving === i, target = moving !== null && moving !== undefined && ! picked;
+        const type = GR.typeOf (slot.type);
+        return h ('div', { class: 'forder-row' + (picked ? ' moving' : '') + (target ? ' target' : '') + (slot.on ? '' : ' off') },
+            h ('button', { class: 'forder-main', onclick: () => tapRow (i), 'aria-label': picked ? 'Put ' + type.name + ' back' : target ? 'Move here' : 'Move ' + type.name },
+                h ('span', { class: 'forder-n', text: String (i + 1) }),
+                h ('span', { class: 'forder-name' }, h ('b', { text: GR.shortName (type.name) }), h ('small', { text: picked ? 'Moving' : target ? (i < moving ? '▲ Here' : '▼ Here') : type.name })),
+                h ('span', { class: 'bnav-go', text: picked ? '✕' : target ? '⇥' : '⇅' })),
+            h ('button', { class: 'forder-led' + (slot.on ? ' on' : ''), 'aria-label': type.name + (slot.on ? ' on' : ' off'),
+                onclick: () => { slot.on = ! slot.on; GR.send ({ op: 'fx.slotOn', chain: c, slot: i, on: slot.on }, true); GR.render(); } }, h ('i'), h ('small', { text: slot.on ? 'On' : 'Off' })),
+            h ('button', { class: 'btn tiny ghost forder-open', 'aria-label': 'Open ' + type.name, onclick: () => { GR.ui.fxView = null; GR.ui.fxPage = { c, i }; GR.render(); } }, 'Edit'));
+    };
+
+    paint (root, chainColour (c));
+    root.append (
+        GR.pageHead (back, 'Pedalboard', 'Order', chain.name + ' · ' + chain.slots.length + ' FX'),
+        chainChips (c, () => GR.render()),
+        moving !== null && moving !== undefined && chain.slots[moving]
+            ? h ('div', { class: 'note forder-note', text: 'Moving ' + GR.shortName (GR.typeOf (chain.slots[moving].type).name) + ': tap its new place.' }) : null,
+        h ('div', { class: 'forder' },
+            h ('div', { class: 'forder-jack', text: 'IN · socket ' + chain.socket }),
+            chain.slots.length ? chain.slots.map (row) : h ('p', { class: 'hint', text: 'Empty chain.' }),
+            h ('div', { class: 'forder-jack', text: 'OUT · mixer' })));
+}
+
+// ---------------------------------------------------------------- Drive: on and off, and swapping the drive preset
+
+function drivePage (root, c)
+{
+    const { pick, picks, section, paint } = kit();
+    const s = GR.state, fx = s.effects, chain = fx.chains[c];
+    const drives = (s.fxDrives || []);
+    const parts = chain.recipe.map ((name, i) => ({ name, i })).filter ((p) => p.i > 0 && drives.includes (p.name));
+    const colour = chainColour (c);
+    const slots = chain.slots.map ((slot, i) => ({ slot, i })).filter ((x) => isDriveType (x.slot.type));
+    const base = 'Electric Base 1';     // Tom's electric chain with no drive, built into the app (30 Nov 2026)
+    const canSplit = fx.presets.includes (base) && /electric/i.test (chain.name) && drives.length > 0;
+
+    const swap = (part, name) =>
+    {
+        const doIt = async () => { const r = await GR.send ({ op: 'fx.swap', chain: c, part: part.i, name }); if (r.ok) GR.render(); };
+        if (chain.matches === false)
+            GR.ask (chain.name + ' was changed by hand since it loaded. Swapping builds it afresh from its presets, so knobs turned since then go back to the presets.', 'Swap anyway', doIt);
+        else
+            doIt();
+    };
+    const stack = (name) => GR.send ({ op: 'fx.stack', chain: c, name }).then (() => GR.render());
+
+    paint (root, colour);
+    root.append (
+        GR.pageHead (() => go (null), 'Pedalboard', 'Drive', chain.name),
+        chainChips (c, () => GR.render()),
+        section ('On / Off',
+            slots.length ? picks ('', slots.map (({ slot, i }) => pick (GR.shortName (GR.typeOf (slot.type).name), slot.on, () =>
+            {
+                slot.on = ! slot.on;
+                GR.send ({ op: 'fx.slotOn', chain: c, slot: i, on: slot.on }, true);
+                GR.render();
+            }, { sub: slot.on ? 'On' : 'Off', colour }))) : h ('p', { class: 'hint', text: 'No drive in ' + chain.name + '.' })),
+        slots.length ? section ('Knobs', h ('div', { class: 'blinks' }, slots.map (({ slot, i }) =>
+            kit().hue (h ('button', { class: 'blink', onclick: () => { GR.ui.fxView = null; GR.ui.fxPage = { c, i }; GR.render(); } },
+                h ('b', { text: GR.typeOf (slot.type).name }), h ('span', { class: 'bnav-go', text: '›' })), colour)))) : null,
+        parts.length
+            ? parts.map ((part) => section (parts.length > 1 ? 'Preset ' + part.i : 'Preset',
+                  picks ('fdrives', drives.map ((name) => pick (name.replace (/ Baseline 1$/i, ''), name === part.name, () => { if (name !== part.name) swap (part, name); }, { sub: /Baseline/i.test (name) ? 'Baseline' : '', colour })))))
+            : slots.length && canSplit
+            // The drives are inside one preset (an older electric preset): one tap rebuilds the chain as Electric Base 1 + a drive preset, after which swaps are one tap.
+            ? section ('Preset', h ('p', { class: 'hint', text: 'Drives are inside "' + (chain.recipe[0] || 'the chain') + '". Pick one to rebuild as ' + base + ' + drive.' }),
+                  picks ('fdrives', drives.map ((name) => pick (name.replace (/ Baseline 1$/i, ''), false, () =>
+                      GR.ask ('Rebuild ' + chain.name + ' as "' + base + '" + "' + name + '"? Knobs turned since it loaded go back to the presets.', 'Rebuild', async () =>
+                      {
+                          const r = await GR.send ({ op: 'fx.preset', chain: c, name: base }, true);
+                          if (r.ok) await GR.send ({ op: 'fx.stack', chain: c, name });
+                          GR.render();
+                      }), { colour }))))
+            : slots.length
+            ? section ('Preset', h ('p', { class: 'hint', text: 'Drives are inside "' + (chain.recipe[0] || 'the chain') + '".' }))
+            : section ('Add drive',
+                  drives.length ? picks ('fdrives', drives.map ((name) => pick (name.replace (/ Baseline 1$/i, ''), false, () =>
+                      GR.ask ('Add "' + name + '" to ' + chain.name + '? It goes in front of the amp.', 'Add it', () => stack (name)), { colour })))
+                                : h ('p', { class: 'hint', text: 'No drive presets.' })),
+        h ('div', { class: 'row wrap' },
+            chain.recipe.length ? h ('button', { class: 'btn', onclick: () => GR.ask ('Save the knobs turned on ' + chain.name + ' back into ' + chain.recipe.join (' + ')
+                + '? Every song that uses ' + (chain.recipe.length === 1 ? 'that preset' : 'those presets') + ' gets the change.', 'Update', () => GR.send ({ op: 'fx.update', chain: c })) }, 'Update preset') : null,
+            h ('button', { class: 'btn', onclick: () => GR.ask ('Keep the sounds as they are now for "' + ((s.songs[s.current] || {}).name || 'this song') + '"? This includes which drive preset each chain uses.', 'Keep',
+                () => GR.send ({ op: 'song.keep' })) }, 'Keep for song')),
+        h ('p', { class: 'hint', text: 'From: ' + (chain.recipe.length ? chain.recipe.join (' + ') : 'no preset') }));
+}
+
+// ---------------------------------------------------------------- Switches: what each foot switch does for the effects
+
+// What a switch row can do (EffectsRack::PedalAssign). 'slot' stands for 10 + the effect's place.
+const actions = [
+    { id: 'looper', label: 'Looper' },
+    { id: 'slot',   label: 'FX on/off', chain: true },
+    { id: 1,        label: 'Chain',     chain: true, sub: 'On/off' },
+    { id: 0,        label: 'A/B',       chain: true },
+    { id: 6,        label: 'Wah',       chain: true, sub: 'Held' },
+    { id: 3,        label: 'Whammy',    chain: true, sub: 'Held' },
+    { id: 5,        label: 'Throw',     chain: true, sub: 'Held' },
+    { id: 8,        label: 'Harmony',   chain: true, sub: 'Held' },
+    { id: 7,        label: 'Next amp',  chain: true },
+    { id: 9,        label: 'Toe sw',    chain: true },
+    { id: 2,        label: 'Tap' },
+    { id: 4,        label: 'Take' },
+    { id: 90,       label: 'Pedal toe', sub: 'Held' },
+];
+const actionOf = (a) => a >= 10 && a < 90 ? actions[1] : actions.find ((x) => x.id === a) || actions[0];
+
+/** "Electric Wah", "Tap", "Klon on/off" for a row. */
+function rowWords (r)
+{
+    const chain = GR.state.effects.chains[r.chain] || { name: 'Chain ' + (r.chain + 1), slots: [] };
+    const act = actionOf (r.action);
+    if (r.action >= 10 && r.action < 90)
+    {
+        const slot = chain.slots[r.action - 10];
+        return { who: chain.name, what: slot ? GR.shortName (GR.typeOf (slot.type).name) : 'FX ' + (r.action - 9) };
+    }
+    return { who: act.chain ? chain.name : 'Any', what: act.label };
+}
+
+const allRows = () => ((GR.state.fxSwitches || {}).rows || []).filter ((r) => r.sw >= 0).map ((r) => ({ sw: r.sw, chain: r.chain, action: r.action }));
+
+/** Sends the whole list of rows; the rig takes them at once. */
+function sendRows (rows)
+{
+    const sw = GR.state.fxSwitches || (GR.state.fxSwitches = { rows: [], from: '' });
+    const padded = rows.slice (0, 6);
+    while (padded.length < 6) padded.push ({ sw: -1, chain: 0, action: 0 });
+    sw.rows = padded;
+    GR.ui.fxSwDirty = GR.state.current;
+    GR.send ({ op: 'fx.switches', rows: rows.slice (0, 6) }, true);
+    GR.render();
+}
+
+/** The looper's job on a switch in bank 1, in a few words: "T1 Rec/Play", "2 combos", or ''. */
+function looperJob (sw)
+{
+    const s = GR.state, lay = s.layout || { banks: [[]], links: [] };
+    const src = sw >= 9 ? 42 + (sw - 9) : 13 + sw;
+    const combos = (lay.links || []).filter ((l) => l.src === src).length;
+    let words = '';
+    if (sw < 9)
+    {
+        const w = GR.describe ((lay.banks[0] || [])[sw] || 0);
+        words = w.short && w.short !== 'None' ? (w.track === null ? '' : w.track < 0 ? 'Cur ' : 'T' + (w.track + 1) + ' ') + w.short : '';
+    }
+    return [words, combos ? combos + (combos === 1 ? ' combo' : ' combos') : ''].filter (Boolean).join (' + ');
+}
+
+function switchesPage (root)
+{
+    const { paint, hue } = kit();
+    const s = GR.state, names = (s.switches || []).map ((x) => x.name);
+    const rows = allRows();
+    const from = (s.fxSwitches || {}).from || '';
+    if (GR.ui.fxSwDirty !== undefined && GR.ui.fxSwDirty !== s.current) GR.ui.fxSwDirty = undefined;
+    const dirty = GR.ui.fxSwDirty !== undefined;
+
+    const tile = (sw) =>
+    {
+        const mine = rows.filter ((r) => r.sw === sw);
+        const first = mine[0];
+        const words = first ? rowWords (first) : null;
+        const job = looperJob (sw);
+        const name = names[sw] || (sw < 9 ? String (sw + 1) : sw === 9 ? 'CTL3' : 'CTL4');
+        const colour = first ? (actionOf (first.action).chain || first.action >= 10 ? chainColour (first.chain) : switchColour()) : '';
+        return hue (h ('button', { class: 'pad build' + (first ? '' : ' idle'), onclick: () => go ({ kind: 'switch', sw }) },
+            h ('span', { class: 'pad-n', text: name.replace (/^(SW|Switch) ?/, '') }),
+            h ('span', { class: 'pad-who', text: first ? words.who : 'Looper' }),
+            h ('span', { class: 'pad-fn', text: first ? words.what : (job || 'None') }),
+            mine.slice (1).map ((r) => h ('span', { class: 'pad-fx', text: '+ ' + rowWords (r).what }))), colour);
+    };
+
+    const save = (asDefault) => GR.ask (asDefault ? 'Make these switches the default, for every song without switches of its own?' : 'Save these switches into "' + ((s.songs[s.current] || {}).name || 'this song') + '"?',
+        'Save', async () => { const r = await GR.send ({ op: 'fx.keepSwitches', asDefault: !! asDefault }); if (r.ok) { GR.ui.fxSwDirty = undefined; GR.render(); } });
+    const useDefault = () => GR.ask ('Take this song\'s own switches out, so it uses the default\'s?', 'Use default',
+        async () => { const r = await GR.send ({ op: 'fx.forgetSwitches' }); if (r.ok) { GR.ui.fxSwDirty = undefined; GR.render(); } });
+
+    paint (root, switchColour());
+    root.append (
+        h ('section', { class: 'card now bbar' },
+            h ('div', { class: 'bbar-name' }, h ('b', { text: (s.songs[s.current] || { name: 'No song' }).name }),
+                h ('small', { class: dirty ? 'dirty' : '', text: dirty ? 'Changed, not saved' : from === 'song' ? 'Song\'s own' : from === 'default' ? 'Default\'s' : 'None saved' })),
+            h ('div', { class: 'row' },
+                h ('button', { class: 'btn primary', onclick: () => save (false) }, 'Save'),
+                h ('button', { class: 'btn ghost', 'aria-label': 'More', onclick: () => GR.openSheet ({ title: 'Switches', build: (close) => [h ('div', { class: 'bmore' },
+                    h ('button', { class: 'btn', onclick: () => { close(); save (true); } }, 'Save as default'),
+                    from === 'song' ? h ('button', { class: 'btn danger-ghost', onclick: () => { close(); useDefault(); } }, 'Use default') : null)] }) }, '⋯'))),
+        GR.pageHead (() => go (null), 'Pedalboard', 'Switches', rows.length + ' of 6 rows'),
+        h ('div', { class: 'build-switches' },
+            h ('div', { class: 'pads' }, [0, 1, 2, 3, 4, 5, 6, 7, 8].filter ((sw) => sw < names.length).map (tile)),
+            h ('div', { class: 'pads ctl' }, [9, 10].filter ((sw) => sw < names.length).map (tile)),
+            names.length > 11 ? h ('div', { class: 'pads' }, names.slice (11).map ((n, k) => tile (11 + k))) : null));
+}
+
+/** The picks for one row: what it does, which chain, which effect. 'set' gets the changed row. */
+function rowPicks (r, set, allowLooper)
+{
+    const { pick, picks, section } = kit();
+    const fx = GR.state.effects;
+    const act = r ? actionOf (r.action) : actions[0];
+    const choose = (a) =>
+    {
+        if (a.id === 'looper') return set (null);
+        const chain = r ? r.chain : 0;
+        const action = a.id === 'slot' ? 10 + Math.max (0, (fx.chains[chain].slots.findIndex ((x) => isDriveType (x.type)))) : a.id;
+        set ({ chain, action });
+    };
+
+    const chainPick = r && act.chain ? section ('Chain', picks ('', fx.chains.map ((ch, i) => pick (ch.name, r.chain === i,
+        () => set ({ chain: i, action: r.action >= 10 && r.action < 90 ? 10 : r.action }), { colour: chainColour (i) })))) : null;
+
+    const slotPick = r && r.action >= 10 && r.action < 90 ? section ('FX', picks ('', (fx.chains[r.chain] || { slots: [] }).slots.map ((slot, k) =>
+        pick (GR.shortName (GR.typeOf (slot.type).name), r.action === 10 + k, () => set ({ chain: r.chain, action: 10 + k }), { sub: String (k + 1), colour: chainColour (r.chain) })))) : null;
+
+    return [
+        section ('Does', picks ('', actions.filter ((a) => allowLooper || a.id !== 'looper').map ((a) =>
+            pick (a.label, r ? act === a : a.id === 'looper', () => choose (a), { sub: a.sub || '', colour: a.id === 'looper' ? '' : r && a.chain ? chainColour (r.chain) : '' })))),
+        chainPick, slotPick,
+    ];
+}
+
+function switchPage (root, sw)
+{
+    const { section, paint, hue } = kit();
+    const s = GR.state, names = (s.switches || []).map ((x) => x.name);
+    const name = names[sw] || 'Switch';
+    const rows = allRows();
+    const mineAt = rows.map ((r, i) => ({ r, i })).filter ((x) => x.r.sw === sw);
+    const first = mineAt[0];
+    const job = looperJob (sw);
+
+    const setRow = (at, row) =>
+    {
+        const next = allRows();
+        if (row === null)
+        {
+            // Looper: every row of this switch goes, so the looper has the switch again.
+            sendRows (next.filter ((r) => r.sw !== sw));
+            return;
+        }
+        if (at === null) { if (next.length >= 6) return GR.toast ('All 6 rows are in use.', true); next.push (Object.assign ({ sw }, row)); }
+        else next[at] = Object.assign ({ sw }, row);
+        sendRows (next);
+    };
+
+    const extraSheet = (at) => GR.openSheet ({ title: name + ': also', build: (close) =>
+    {
+        const r = allRows()[at];
+        if (! r) { close(); return []; }
+        return [
+            rowPicks (r, (row) => setRow (at, row), false),
+            h ('div', { class: 'row end' },
+                h ('button', { class: 'btn danger-ghost', onclick: () => { close(); const next = allRows(); next.splice (at, 1); sendRows (next); } }, 'Remove'),
+                h ('button', { class: 'btn primary', onclick: close }, 'Done')),
+        ];
+    } });
+
+    const looperEdit = () => { GR.ui.buildPage = { kind: 'switch', bank: 0, sw }; GR.ui.fxView = { kind: 'switch', sw }; GR.go ('build'); };
+
+    paint (root, first ? (actionOf (first.r.action).chain || first.r.action >= 10 ? chainColour (first.r.chain) : switchColour()) : switchColour());
+    root.append (
+        GR.pageHead (() => go ({ kind: 'switches' }), 'Switches', name, first ? 'FX' : 'Looper', GR.stepButtons (sw, names.length, (to) => go ({ kind: 'switch', sw: to }), 'switch')),
+        rowPicks (first ? first.r : null, (row) => setRow (first ? first.i : null, row), true),
+        first ? section ('Also on this press',
+            mineAt.length > 1 ? h ('div', { class: 'blinks' }, mineAt.slice (1).map (({ r, i }) =>
+                hue (h ('button', { class: 'blink', onclick: () => extraSheet (i) }, h ('b', { text: rowWords (r).who + ' ' + rowWords (r).what }), h ('span', { class: 'bnav-go', text: '›' })), chainColour (r.chain))))
+                : h ('p', { class: 'hint', text: 'Nothing else.' }),
+            rows.length < 6 ? h ('button', { class: 'btn', onclick: () => { setRow (null, { chain: first.r.chain, action: 1 }); extraSheet (allRows().length - 1); } }, '+ Add')
+                            : h ('p', { class: 'hint', text: 'Full (6 rows in all).' })) : null,
+        section ('Looper',
+            h ('p', { class: 'hint', text: first ? 'FX has this switch. Looper job waiting: ' + (job || 'none') + '.' : 'Bank 1: ' + (job || 'nothing') + '.' }),
+            first ? null : h ('button', { class: 'btn', onclick: looperEdit }, (sw >= 9 ? 'Combo' : 'Looper job') + ' in Build ›')));
+}
+
+// ---------------------------------------------------------------- the way the Effects screen asks for a page
+
+/** Draws the page GR.ui.fxView asks for. False when there is none (the pedalboard is drawn). */
+GR.fxView = (root, c) =>
+{
+    const v = GR.ui.fxView;
+    if (! v) return false;
+    if (v.kind === 'order')                       orderPage (root, c);
+    else if (v.kind === 'drive')                  drivePage (root, c);
+    else if (v.kind === 'switches')               switchesPage (root);
+    else if (v.kind === 'switch' && v.sw >= 0)    switchPage (root, v.sw);
+    else { GR.ui.fxView = null; return false; }
+    return true;
+};
+
+})();
