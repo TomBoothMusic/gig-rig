@@ -694,7 +694,7 @@ New effects, each its own box that can go anywhere in any chain:
 | **Plate reverb** | Bright, smooth studio plate for the voice. | Reverb, Decay, Pre-delay, Tone, Low cut |
 | **Room reverb** | A small room, a room or a hall. | Reverb, Size, Decay, Tone, Low cut |
 
-The acoustic chain uses the **Analog delay** and **Chorus** you already have, as you suggested.
+The acoustic chain uses the **Analog delay** you already have, as you suggested. It has no chorus (Tom, 30 Nov 2026); you can still add one from the effects list if you want it.
 
 **Where the vocal delays and reverbs will live.** As decided on 25 November, vocal delay and
 reverb belong in the mixer stage, after the looper. The plate, the room and the delays are in
@@ -757,7 +757,7 @@ Good to know:
    0 (nothing) and 10. Say what you would change: more low end, less top, more or less of the
    squeeze on hard strums (the line "Turning down by" shows it working).
 2. Tick the others on one at a time: **Channel EQ** (set up as a finger-style boost: change it
-   to taste), **Chorus**, **Tremolo**, **Vibrato**, **Uni-Vibe**, and **Room reverb** as a
+   to taste), **Tremolo**, **Vibrato**, **Uni-Vibe**, and **Room reverb** as a
    stand-in for the mixer's reverb. The **Analog delay** is on with your electric settings.
 3. Save what you like as your own preset.
 

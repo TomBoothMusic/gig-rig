@@ -1,5 +1,5 @@
 # GigRig effect preset "Starter - Acoustic": a place to start the acoustic chain from.
-# Tom's acoustic today: body resonance and a short analog delay always on, chorus on a switch,
+# Tom's acoustic today: body resonance and a short analog delay always on,
 # tremolo and vibrato in a few songs, a Uni-Vibe wanted for one, a boost and EQ for finger style.
 # The room reverb at the end stands in for the mixer's reverb until the mixer stage is built.
 # GigRig effect chain. One effect per 'slot=' line, its settings below it.
@@ -25,11 +25,6 @@ tone=6.15
 feedback=13.4
 mod=2.95
 mix=9.9
-slot=chorus
-on=0
-speed=0.8
-depth=45
-mix=40
 slot=tremolo
 on=0
 speed=3.8
