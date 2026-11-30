@@ -90,6 +90,10 @@ void runEffectsSelfTest (const Check& check)
     }
 
     // ---- every effect, the chain and the oversampler ----
+    for (const auto& [name, text] : starterpresets::all())
+        if (name == "Starter - Acoustic")
+            check (! text.contains ("slot=chorus"), "starter: the acoustic starter has no chorus in it (Tom, 30 Nov 2026)");
+
     fx::runEffectChecks ([&check] (bool ok, const std::string& what) { check (ok, "effects: " + juce::String (what)); });
 
     // ---- the rack inside the engine ----
