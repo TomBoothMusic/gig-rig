@@ -2406,12 +2406,40 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
     const float masterInc = (master - masterStart) / (float) n;
     float mainStart = 0.0f, mainStep = 0.0f;
 
+    // A monitor or fill that is muted (and has faded out) or on no return is not worked on: it sends
+    // silence and costs nothing (Tom, 30 Nov 2026: crackles with two stereo in-ear monitors, one muted).
+    // Its blocks are cleared when it comes back, so a speaker delay never replays what it held.
+    const auto restsNow = [n] (Out& out) noexcept
+    {
+        const bool rest = out.firstReturn.load (std::memory_order_relaxed) < 0
+                          || (out.mute.load (std::memory_order_relaxed) && out.levelG.now == 0.0f);
+
+        if (rest)
+        {
+            out.idle = true;
+            for (auto& side : out.buf)
+                std::fill_n (side.begin(), n, 0.0f);
+        }
+        else if (out.idle)
+        {
+            out.idle = false;
+            for (auto& set : out.chain)
+                for (auto& side : set)
+                    side.reset();
+        }
+
+        return rest;
+    };
+
     for (int o = 0; o < numMixOutputs; ++o)
     {
         auto& out = outs[(size_t) o];
 
         // A fill that follows the main mix is worked on last, from what the main output sends (below).
         if (isFillOutput (o) && out.follow.load (std::memory_order_relaxed))
+            continue;
+
+        if (o != 0 && restsNow (out))
             continue;
 
         const bool mono = out.mono.load (std::memory_order_relaxed);
@@ -2572,7 +2600,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
     {
         auto& out = outs[(size_t) o];
 
-        if (! out.follow.load (std::memory_order_relaxed))
+        if (! out.follow.load (std::memory_order_relaxed) || restsNow (out))
             continue;
 
         const bool mono = out.mono.load (std::memory_order_relaxed);

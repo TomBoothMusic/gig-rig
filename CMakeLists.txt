@@ -103,6 +103,7 @@ target_sources(GigRig PRIVATE
     src/MainComponent.cpp
     src/AmpModels.cpp
     src/AudioEngine.cpp
+    src/AudioThreadOs.cpp
     src/AudioPanel.cpp
     src/BreakMusic.cpp
     src/BreakMusicPanel.cpp

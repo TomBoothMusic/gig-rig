@@ -1190,6 +1190,55 @@ void runMixerSelfTest (const Check& check)
                "mixer: the tap point is kept in the monitor set-up, and a file from before tap points existed takes its sends after the compressors, as build 95 did");
     }
 
+    // ---- a muted or unconnected monitor is not worked on (Tom, 30 Nov 2026: crackles in IEM mode) ----
+    {
+        // On the heap: another Bench on this function's stack overflowed Windows' 1 MB stack.
+        const auto bench = std::make_unique<Bench>();
+        auto& b = *bench;
+        auto s = bareSetup();
+        s.channel[0].on = true;
+        s.channel[0].socket = vocalSocket;
+        s.channel[0].monDb = { 0.0f, mixOffDb };
+        s.output[1].chain.slots[outDelay].on = true;
+        s.output[1].chain.slots[outDelay].setParam ("ms", 50.0f);     // a speaker delay full of the note when it is muted
+        bool playing = true;
+        b.source = [&b, &playing] (int socket, juce::int64 t) { return socket == vocalSocket && playing ? tone (440.0, 0.25, t, b.rate) : 0.0f; };
+        const int ret = s.output[1].firstReturn;
+        b.engine.mixer().setAll (s);
+        b.engine.mixer().setOn (true);
+        b.run (0.5);
+        const double before = strength (b.last (ret, 0.2), 440.0, b.rate);
+
+        s.output[1].mute = true;
+        b.engine.mixer().setAll (s);
+        b.run (0.3);
+        const float muted = peak (b.last (ret, 0.2));
+        const float fadeStep = biggestStep (b.last (ret, 0.3));
+
+        playing = false;                       // the voice stops while the monitor is muted
+        b.run (0.1);
+        s.output[1].mute = false;
+        b.engine.mixer().setAll (s);
+        b.run (0.2);
+        const float stale = peak (b.last (ret, 0.2));
+
+        playing = true;
+        b.run (0.4);
+        const double after = strength (b.last (ret, 0.2), 440.0, b.rate);
+
+        s.output[1].firstReturn = -1;          // on no return: nothing to send, so nothing to work on
+        b.engine.mixer().setAll (s);
+        b.run (0.2);
+        s.output[1].firstReturn = ret;
+        b.engine.mixer().setAll (s);
+        b.run (0.4);
+        const double back = strength (b.last (ret, 0.2), 440.0, b.rate);
+
+        check (std::abs (before - 0.25) < 0.005 && muted == 0.0f && fadeStep < 0.05f && stale == 0.0f && std::abs (after - before) < 0.002 && std::abs (back - before) < 0.002,
+               "mixer: a muted monitor fades out and then is not worked on (exact silence), unmuted it brings back nothing its speaker delay held from before the mute ("
+               + juce::String (stale, 6) + "), and it sounds as before (" + db (before) + ", then " + db (after) + "; " + db (back) + " after a spell on no return)");
+    }
+
     // ---- in-ear channels (Tom, 29 Nov 2026): the fader is the send to one singer's in-ears ----
     {
         Bench b;
