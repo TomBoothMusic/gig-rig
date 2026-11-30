@@ -263,6 +263,11 @@ namespace
                 }
 
                 if (has ("name"))    ch.name = sec.values["name"];
+
+                // Tom, 30 Nov 2026: the label is IEM, as on a sound desk. Files saved before that say "(in-ears)".
+                if (ch.name.endsWith (" (in-ears)"))
+                    ch.name = ch.name.dropLastCharacters (10) + " (IEM)";
+
                 if (has ("on"))      ch.on = b ("on");
                 if (has ("socket"))  ch.socket = juce::jlimit (-1, numMixSockets - 1, sec.values["socket"].getIntValue() - 1);
                 if (has ("trim"))    ch.trimDb = juce::jlimit (-24.0f, 24.0f, f ("trim"));
@@ -499,8 +504,8 @@ MixerSetup defaultMixerSetup()
         { "Bass",            8, true,  20.0f },
         { "Duo vocal",       0, false, 90.0f },
         { "Duo instrument",  1, false, 60.0f },
-        { "Vocal (in-ears)", 5, false, 90.0f },
-        { "Duo vocal (in-ears)", 0, false, 90.0f } };
+        { "Vocal (IEM)", 5, false, 90.0f },
+        { "Duo vocal (IEM)", 0, false, 90.0f } };
 
     for (int c = 0; c < numMixChannels; ++c)
     {

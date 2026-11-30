@@ -28,6 +28,13 @@ at 48 kHz even when the app runs at 96 kHz (Tom's decision, 20 Nov 2026). The fo
 Storage: one single (mono) file takes about 0.52 GB an hour and a stereo file twice that. Five
 channels and both mixes come to about 4.7 GB an hour.
 
+**If the app is closed while it is recording**, the recording stops there and every file is
+finished off properly, as if you had pressed Stop: nothing is lost up to that moment, and the
+recording is in the Recordings tab the next time the app opens. (The Recording tab's own line
+then says "nothing recorded yet", because it only counts since the app started.) A recording
+does not carry on by itself after a restart. A check in the self-test holds this. A crash or a
+power cut is a different matter and can leave the last files unfinished.
+
 ## Where each channel is recorded (its tap point)
 
 Each mixer channel chooses one. In the file names they are the words in brackets.
@@ -189,6 +196,14 @@ copied to USB and playable as a soundcheck.
 | **Copy this one to the drive** / **Copy all that are not copied yet** | Copies into a folder called `GigRig recordings` on the USB drive chosen, then reads every file back and compares it. Only then is the recording marked "copied to USB". |
 | **Clear the copied ones** | Deletes every recording that is copied and checked, except kept ones. |
 | **Clear all but the kept ones** | Deletes every recording that is not kept, copied or not. |
+
+**Which drives are offered.** On Windows, every drive except the one Windows is on, the one the
+recordings are on, and a CD drive. Up to build 192 only drives Windows calls "removable" were
+offered, and Windows calls a USB hard drive or SSD (and some USB sticks) an ordinary fixed
+drive, so Tom's drive was not found (30 Nov 2026). A second drive inside the computer is
+offered too, which does no harm. The report lists every drive the computer has and what
+Windows calls it. On the rig computer (Linux) it is whatever the desktop has mounted under
+`/media`.
 
 Copying is refused while recording or while a soundcheck plays, and it asks first, because a
 USB drive at work made the sound click on the laptop (20 Nov 2026). **Only copy when nobody is

@@ -583,6 +583,9 @@ DropoutStats AudioEngine::dropoutStats() const
         stats.lateCallbacks = lateCallbacks.load();
         stats.worstGapMs = worstGapSeconds.load() * 1000.0;
         stats.peakLoad = peakLoad.load();
+        stats.overTimeBlocks = overTimeBlocks.load();
+        stats.peakAtSeconds = peakAtSeconds.load();
+        stats.blocks = blocksCounted.load();
     }
 
     stats.expectedGapMs = currentSampleRate > 0.0 ? currentBufferSize * 1000.0 / currentSampleRate : 0.0;
@@ -787,6 +790,10 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
         lateCallbacks.store (0);
         worstGapSeconds.store (0.0);
         peakLoad.store (0.0);
+        peakAtSeconds.store (0.0);
+        overTimeBlocks.store (0);
+        blocksCounted.store (0);
+        samplesCounted = 0;
     }
 
     // The first half second after a start or a reset is left out: a device
@@ -815,8 +822,17 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
     {
         const auto load = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - startTicks) / period;
 
+        samplesCounted += numSamples;
+        blocksCounted.fetch_add (1, std::memory_order_relaxed);
+
+        if (load > 1.0)
+            overTimeBlocks.fetch_add (1, std::memory_order_relaxed);
+
         if (load > peakLoad.load (std::memory_order_relaxed))
+        {
             peakLoad.store (load, std::memory_order_relaxed);
+            peakAtSeconds.store ((double) samplesCounted / currentSampleRate, std::memory_order_relaxed);
+        }
     }
 }
 
@@ -1431,6 +1447,12 @@ juce::String AudioEngine::dropoutText() const
     add ("  Late blocks of audio: " + juce::String (stats.lateCallbacks)
            + " (longest wait " + ms (stats.worstGapMs) + ", normal is " + ms (stats.expectedGapMs) + ")");
     add ("  Busiest moment: " + juce::String (stats.peakLoad * 100.0, 1) + "% of the time available");
+
+    // One block, the worst since the watch began. Over 100% means that one block took longer than its own time; the driver's
+    // own buffer covers one now and then (a late block or a driver dropout is what a click looks like). How many says which it is.
+    const auto at = (int) stats.peakAtSeconds;
+    add ("  That was " + juce::String (at / 60) + " min " + juce::String (at % 60) + " s into the watch. Blocks that took longer than their own time: "
+           + juce::String (stats.overTimeBlocks) + " of " + juce::String (stats.blocks));
 
     const auto found = glitchStats();
     const auto clock = [] (double s) { const auto whole = (int) s; return juce::String (whole / 60) + ":" + juce::String (whole % 60).paddedLeft ('0', 2); };

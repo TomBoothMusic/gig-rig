@@ -738,6 +738,22 @@ void runRecordingsSelfTest (const Check& check)
         b.engine.soundcheck().stop();
         const auto usb = root.getChildFile ("USB STICK");
         usb.createDirectory();
+        {
+            // Which drives are offered (Tom, 30 Nov 2026: Windows calls a USB hard drive "fixed", and it was not offered).
+            const auto offer = [] (const char* root, const char* system, const char* recordings, bool cd)
+            {
+                return RecordingLibrary::worthOffering (juce::File (root), juce::File (system), juce::File (recordings), cd);
+            };
+           #if JUCE_WINDOWS
+            const bool right = offer ("G:\\", "C:\\", "C:\\Users\\someone\\Documents\\GigRig\\Recordings", false) && ! offer ("C:\\", "C:\\", "C:\\Users\\someone\\Documents\\GigRig\\Recordings", false)
+                               && ! offer ("D:\\", "C:\\", "D:\\Recordings", false) && ! offer ("E:\\", "C:\\", "C:\\Recordings", true);
+           #else
+            const bool right = offer ("/Volumes/Stick", "/", "/Users/someone/Documents/GigRig/Recordings", false) && ! offer ("/", "/", "/Users/someone/Documents/GigRig/Recordings", false)
+                               && ! offer ("/Volumes/Big", "/", "/Volumes/Big/Recordings", false) && ! offer ("/Volumes/Disc", "/", "/Users/someone/Recordings", true);
+           #endif
+            check (right, "recordings: any drive but the system's own, the one the recordings are on and a CD is offered for a copy, whether or not the system calls it removable");
+        }
+
         RecordingLibrary::drivesOverride = { usb };
         RecordingLibrary::useDrivesOverride = true;
 

@@ -1056,6 +1056,40 @@ void runMixerSelfTest (const Check& check)
                "recording: a mixer reverb can be written as a file of its own (" + files.joinIntoString (", ") + "; the plate alone peaks at " + db (peak (wet)) + "), and the folder gets a note saying what each file is");
     }
     {
+        // The app closed while a recording runs (Tom, 30 Nov 2026, a restart in the middle of a long take): no Stop is pressed,
+        // and the files must still be whole.
+        juce::File folder;
+        juce::StringArray files;
+        juce::String error;
+        {
+            // On the heap: this function already holds many pretend rigs, and one more on the stack was one too many for Windows.
+            const auto rig = std::make_unique<Bench> (48000.0);
+            auto& b = *rig;
+            auto s = bareSetup();
+            s.channel[0].on = true;
+            b.engine.mixer().setAll (s);
+            b.engine.mixer().setOn (true);
+            b.source = band (b.rate);
+            error = b.engine.mixer().startRecording (temp.getChildFile ("recordings closed"));
+            b.run (1.0);
+            folder = b.engine.mixer().recorder().folder();
+            files = b.engine.mixer().recorder().fileNames();
+        }
+        juce::WavAudioFormat wav;
+        int whole = 0;
+        float loudest = 0.0f;
+        for (const auto& name : files)
+            if (auto reader = std::unique_ptr<juce::AudioFormatReader> (openWav (wav, folder.getChildFile (name))))
+            {
+                juce::AudioBuffer<float> buffer ((int) reader->numChannels, (int) reader->lengthInSamples);
+                reader->read (&buffer, 0, buffer.getNumSamples(), 0, true, true);
+                whole += reader->lengthInSamples == 48000 ? 1 : 0;
+                loudest = juce::jmax (loudest, buffer.getMagnitude (0, buffer.getNumSamples()));
+            }
+        check (error.isEmpty() && files.size() >= 2 && whole == files.size() && loudest > 0.005f && folder.getChildFile ("About this recording.txt").existsAsFile(),
+               "recording: closing the app while it records leaves every file whole and the same length (" + juce::String (whole) + " of " + juce::String (files.size()) + " files), with the folder's note");
+    }
+    {
         // Mixer off: the sockets can still be recorded, and nothing the returns carry changes.
         Bench quiet (48000.0), b (48000.0);
         for (auto* bench : { &quiet, &b })
@@ -1210,6 +1244,8 @@ void runMixerSelfTest (const Check& check)
         back.loadStateText (saved);
         old.loadStateText ("[channel 8]\nname=Vocal (in-ears)\non=1\nfader=-90\nmonitor1=0\n[output monitor 1]\nmono=1\n");
         oldStereo.loadStateText ("[output monitor 1]\nmono=0\n[output monitor 2]\nmono=1\n");
+        check (old.setup().channel[7].name == "Vocal (IEM)" && std::make_unique<Mixer>()->setup().channel[8].name == "Duo vocal (IEM)",
+               "mixer: the in-ear channels are labelled IEM, and a file saved with the old (in-ears) label comes back as (IEM)");
         check (saved.contains ("iem=1") && saved.contains ("inears=1") && back.setup().channel[7].iem == 1 && back.setup().output[1].inEars
                && old.setup().channel[7].iem == 0 && ! old.setup().output[1].inEars && oldStereo.setup().output[1].inEars && ! oldStereo.setup().output[2].inEars,
                "mixer: an in-ear channel and an in-ears monitor are saved (iem=, inears=) and come back; a file from before 29 Nov 2026 keeps every channel ordinary, and calls a stereo monitor in-ears and a mono one a wedge");
