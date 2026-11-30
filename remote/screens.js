@@ -562,8 +562,13 @@ function channelItems (c)
     })), [
         // An in-ear channel has one send: its fader, into that singer's in-ears, before any main fader.
         ch.iem ? { ico: 'sends', label: 'IEM', title: iemName (ch) + ' (pre-fader)', build: () => [
-            h ('p', { class: 'note iem', text: ch.iemLive ? 'Not in the main mix.' : 'Silent: that monitor is set to a wedge.' }),
-            GR.level (iemName (ch), ch.fader, (v) => { ch.fader = v; set ('fader', v); }) ] }
+            h ('p', { class: 'note iem', text: ch.iemLive ? 'Not in the main mix.' : (GR.state.mixer.outputs[ch.iem] || {}).inEars ? 'Silent: the voice it copies is off.' : 'Silent: that monitor is set to a wedge.' }),
+            GR.level (iemName (ch), ch.fader, (v) => { ch.fader = v; set ('fader', v); }),
+            // Its own reverb, heard only in these in-ears (30 Nov 2026).
+            ch.iemVerb ? [
+                h ('label', { class: 'inline' }, 'Rev', GR.toggle (!! ch.iemVerb.on, (on) => { ch.iemVerb.on = on; set ('iemVerb', on); }, 'Rev')),
+                GR.param ({ id: 'rev', label: 'Rev', unit: '', min: 0, max: 10, def: 2, kind: 'knob' }, ch.iemVerb.amount, (v) => { ch.iemVerb.amount = v; set ('iemVerbAmount', v); }),
+                GR.param ({ id: 'decay', label: 'Decay', unit: '', min: 0, max: 10, def: 3, kind: 'knob' }, ch.iemVerb.decay, (v) => { ch.iemVerb.decay = v; set ('iemVerbDecay', v); }) ] : null ] }
         : { ico: 'sends', label: 'Sends', build: () => [
             GR.level ('Main', ch.fader, (v) => { ch.fader = v; set ('fader', v); }),
             monitorsOf (m).map ((o, i) => (ch.monTaken || [])[i]
@@ -603,6 +608,8 @@ function fxItems (f)
 
 /** A fill speaker's delay as a distance (Tom, 29 Nov 2026): metres, with the milliseconds beside them. */
 const metresPerMs = 0.343;
+/** A fill is held back this much more than the distance, so the band still leads (Mixer.h, fillLeadMs). */
+const fillLeadMs = 2;
 
 function distanceParam (o, out)
 {
@@ -610,11 +617,12 @@ function distanceParam (o, out)
     if (slot < 0) return null;
     const b = out.chain[slot];
     const ms = Number (b.v.ms) || 0;
+    const lead = out.isFill ? fillLeadMs : 0;
     const shown = h ('span', { class: 'hint', text: ms.toFixed (1) + ' ms' });
     return [
-        GR.param ({ id: 'dist', label: 'Dist', unit: 'm', min: 0, max: 240, def: 0, kind: 'knob' }, Math.round (ms * metresPerMs * 10) / 10, (m) =>
+        GR.param ({ id: 'dist', label: 'Dist', unit: 'm', min: 0, max: 240, def: 0, kind: 'knob' }, Math.round (Math.max (0, ms - lead) * metresPerMs * 10) / 10, (m) =>
         {
-            const v = Math.round (m / metresPerMs * 10) / 10;
+            const v = m <= 0 ? 0 : Math.round ((m / metresPerMs + lead) * 10) / 10;
             b.v.ms = v;
             if (! b.on) { b.on = true; GR.send ({ op: 'mix.param', where: 'out', i: o, slot, id: 'on', value: true }); }
             shown.textContent = v.toFixed (1) + ' ms';

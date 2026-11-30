@@ -190,15 +190,26 @@ Tom's and channel 9 (**Duo vocal (in-ears)**) the duo partner's; any channel can
 - **Its fader is its send** into that singer's in-ears, after all of its own processing. It is
   never in the main mix, a reverb, a fill or the recording mix, whatever its other sends say,
   and the monitor's **Pre-fader** and **Tap** choices do not touch it. Mute mutes it.
-- **It is heard and drawn only when its monitor is set to in-ears.** Press **Mon 1** (or Mon 2)
-  and tick **Type: IEM**. On a night of wedges the in-ear channels are silent and not drawn,
+- **It is heard and drawn only when its monitor is set to in-ears, and the voice it copies is
+  on** (Tom, 30 Nov 2026). Press **Mon 1** (or Mon 2) and tick **Type: IEM**, or load the
+  **Two in-ears (stereo)** monitors set-up. Both in-ear channels are switched on to start with,
+  so nothing else is needed: Tom's comes in with the in-ears, and the duo partner's only when
+  the duo vocal is on as well (a duo act). On a night of wedges they are silent and not drawn,
   and the ordinary vocal's monitor send works as before. A monitor saved before 29 Nov 2026 is
   in-ears if it was stereo and a wedge if it was mono.
+- **Type: IEM makes the monitor stereo** on its pair of sockets, and unticked it is a mono wedge
+  on its first socket again. The board's two in-ear jacks are wired across XLR 5+6 and 7+8, so
+  the same sockets serve a wedge (XLR 5 or 7) or a stereo in-ear pack (the jack), one click apart.
+  On in-ears nights XLR 6 and 8 carry the right side, so a fill cannot use them then.
+- **Its own reverb** (Tom, 30 Nov 2026): **Rev** on the channel's page, with **Rev** (how much)
+  and **Decay**. A short plate after all its processing, off to start with. Only its in-ears hear
+  it; the main mix never does.
 - **It takes over the send of its own voice.** While an in-ear channel sounds, the ordinary
   channel on the same socket sends nothing to that monitor (its send reads **(IEM ch)**), so
   the voice is not in the in-ears twice. Back on wedges the ordinary send is used again.
 - **On and off from the monitor's page.** An in-ear channel that is off is not drawn, so the
-  monitor's page has **IEM ch 8** (and **IEM ch 9**) to switch it. Solo on in-ears: channel 9 off.
+  monitor's page has **IEM ch 8** (and **IEM ch 9**) to switch it off by hand. Solo on in-ears needs
+  nothing: with the duo vocal off, channel 9 stays silent by itself.
 - **To make a channel one:** press it, then **IEM** at the bottom: **Mon 1** or **Mon 2**.
   The strip has a teal frame and **IEM 1** over it; on the phone it is teal with **IEM Tom**
   under its name, and shows its own fader whatever the faders are showing.
@@ -222,9 +233,10 @@ use stay with the rig, as the main's do.
 - **The delay by distance.** Press the fill, then **Delay** under it: **Dist** is the distance
   in metres from the main speakers to the fill speaker, and the **Delay** in ms follows (sound
   travels about 0.343 m in a millisecond, 2.9 ms a metre, at about 20 degrees). The same
-  **Dist** is on the main's and the monitors' speaker delay. A metre or two more than the
-  measured distance (3 to 6 ms) makes the stage sound arrive first, so the room still hears the
-  sound coming from the band. With the main's own speaker delay set, the fill's delay adds to it.
+  **Dist** is on the main's and the monitors' speaker delay. On a fill, **Dist** also adds 2 ms
+  (Tom, 30 Nov 2026: a little, less than you might think), so the stage sound arrives first and
+  the room still hears the sound coming from the band: 10 m is about 31.2 ms. With the main's
+  own speaker delay set, the fill's delay adds to it.
 - The report gives each speaker delay in ms and metres.
 
 ### Sends that belong to a song

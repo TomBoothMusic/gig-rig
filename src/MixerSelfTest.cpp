@@ -1213,6 +1213,61 @@ void runMixerSelfTest (const Check& check)
         check (saved.contains ("iem=1") && saved.contains ("inears=1") && back.setup().channel[7].iem == 1 && back.setup().output[1].inEars
                && old.setup().channel[7].iem == 0 && ! old.setup().output[1].inEars && oldStereo.setup().output[1].inEars && ! oldStereo.setup().output[2].inEars,
                "mixer: an in-ear channel and an in-ears monitor are saved (iem=, inears=) and come back; a file from before 29 Nov 2026 keeps every channel ordinary, and calls a stereo monitor in-ears and a mono one a wedge");
+
+        // Its own reverb (Tom, 30 Nov 2026): a tail in the in-ears only, never in the main.
+        auto front = mixer.setup().channel[0];
+        front.faderDb = 0.0f;
+        mixer.setChannel (0, front);
+        auto wet = mixer.setup().channel[7];
+        wet.iemVerb.slots[0].on = true;
+        wet.iemVerb.slots[0].setParam ("reverb", 6.0f);
+        wet.iemVerb.slots[0].setParam ("decay", 6.0f);
+        mixer.setChannel (7, wet);
+        b.run (0.5);
+        b.source = [] (int, juce::int64) { return 0.0f; };
+        b.run (0.15);
+        const float tail = peak (b.last (mon1, 0.05)), mainTail = peak (b.last (4, 0.05));
+        const auto withVerb = mixer.stateText();
+        Mixer verbBack;
+        verbBack.loadStateText (withVerb);
+        check (tail > 1.0e-3f && mainTail == 0.0f && withVerb.contains ("[channel 8 in-ear reverb]") && verbBack.setup().channel[7].iemVerb.slots[0].on
+               && std::abs (verbBack.setup().channel[7].iemVerb.slots[0].param ("reverb", 0.0f) - 6.0f) < 0.01f && ! defaultIemVerbModel().slots[0].on,
+               "mixer: an in-ear channel's own reverb rings on in its in-ears after the voice stops (" + juce::String (tail, 4) + ") and puts nothing in the main ("
+               + juce::String (mainTail, 6) + "); it starts off, and is saved and comes back");
+
+        // It comes on with the voice it copies: the duo partner's in-ear vocal sounds only while the duo vocal is on.
+        b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket ? tone (440.0, 0.25, t, b.rate) : 0.0f; };
+        wet.iemVerb.slots[0].on = false;
+        mixer.setChannel (7, wet);
+        front.on = false;
+        mixer.setChannel (0, front);
+        b.run (0.6);
+        const float voiceOff = peak (b.last (mon1, 0.2));
+        const bool offNow = ! mixer.inEarLive (7);
+        front.on = true;
+        mixer.setChannel (0, front);
+        b.run (0.6);
+        const double voiceOn = strength (b.last (mon1, 0.2), 440.0, b.rate);
+        check (offNow && voiceOff == 0.0f && mixer.inEarLive (7) && std::abs (voiceOn - 0.25) < 0.005,
+               "mixer: an in-ear channel is silent while the channel it copies (the same socket) is off, and comes on with it (" + db (voiceOn) + "), so a duo act brings in the partner's in-ears and a solo act does not");
+
+        // One click swaps a monitor between a wedge and stereo in-ears on the same pair of sockets.
+        MixOutputSetup swap;
+        setMonitorInEars (swap, true);
+        const bool stereoNow = swap.inEars && ! swap.mono && swap.pair;
+        setMonitorInEars (swap, false);
+        const auto starting = defaultMixerSetup();
+        check (stereoNow && ! swap.inEars && swap.mono && ! swap.pair && starting.channel[7].on && starting.channel[8].on && starting.channel[7].iem == 1 && starting.channel[8].iem == 2,
+               "mixer: set to in-ears a monitor goes stereo on its pair of sockets and back to a mono wedge on its first; both in-ear channels start switched on, so they sound as soon as their monitor is in-ears and their voice is on");
+    }
+
+    // ---- a speaker delay set by distance (Tom, 30 Nov 2026): a fill is held back a little more, so the band still leads ----
+    {
+        const float fillMs = speakerDelayMs (10.0f, true), mainMs = speakerDelayMs (10.0f, false);
+        check (std::abs (fillMs - (10.0f / 0.343f + 2.0f)) < 0.001f && std::abs (mainMs - 10.0f / 0.343f) < 0.001f
+               && std::abs (speakerDistanceM (fillMs, true) - 10.0f) < 0.001f && speakerDelayMs (0.0f, true) == 0.0f && speakerDistanceM (1.0f, true) == 0.0f,
+               "mixer: a fill 10 m away is held back " + juce::String (fillMs, 2) + " ms (the distance plus " + juce::String (fillLeadMs, 0) + " ms), the main output "
+               + juce::String (mainMs, 2) + " ms, and the ms turn back into the same metres");
     }
 
     // ---- fill speakers (Tom, 29 Nov 2026): a delayed copy of the main mix, or an aux / sub on its own sends ----

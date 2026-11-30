@@ -271,6 +271,15 @@ juce::var RemoteApi::mixerJson()
         // In-ear channels (29 Nov 2026): iem is the monitor it feeds (1 or 2, 0 = an ordinary channel); live = it sounds and is shown.
         o->setProperty ("iem", ch.iem);
         o->setProperty ("iemLive", mixer.inEarLive (c));
+        {
+            // An in-ear channel's own reverb (30 Nov 2026): heard only in its in-ears.
+            const auto verb = ch.iemVerb.slots.empty() ? defaultIemVerbModel().slots[0] : ch.iemVerb.slots[0];
+            auto* v = new juce::DynamicObject();
+            v->setProperty ("on", verb.on);
+            v->setProperty ("amount", tidy (verb.param ("reverb", 2.0f)));
+            v->setProperty ("decay", tidy (verb.param ("decay", 3.0f)));
+            o->setProperty ("iemVerb", juce::var (v));
+        }
         juce::Array<juce::var> taken;
         for (int m = 0; m < numMixMonitors; ++m)
             taken.add (mixer.sendTakenByInEars (c, m));
@@ -1101,6 +1110,15 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         else if (key == "fill0")        ch.fillDb[0] = db (mixOffDb, 10.0f);
         else if (key == "fill1")        ch.fillDb[1] = db (mixOffDb, 10.0f);
         else if (key == "iem")          ch.iem = juce::jlimit (0, numMixMonitors, (int) value);
+        else if (key == "iemVerb" || key == "iemVerbAmount" || key == "iemVerbDecay")
+        {
+            if (ch.iemVerb.slots.empty())
+                ch.iemVerb = defaultIemVerbModel();
+            auto& v = ch.iemVerb.slots[0];
+            if (key == "iemVerb")               v.on = (bool) value;
+            else if (key == "iemVerbAmount")    v.setParam ("reverb", db (0.0f, 10.0f));
+            else                                v.setParam ("decay", db (0.0f, 10.0f));
+        }
         else if (key == "recLevel")     ch.recDb = db (mixOffDb, 12.0f);
         else if (key == "recPan")       ch.recPan = db (-1.0f, 1.0f);
         else if (key == "rec")
@@ -1147,7 +1165,7 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
 
         if (key == "level")             out.levelDb = db (mixOffDb, 10.0f);
         else if (key == "mute")         out.mute = (bool) value;
-        else if (key == "inEars" && isMonitorOutput (i))    out.inEars = (bool) value;
+        else if (key == "inEars" && isMonitorOutput (i))    setMonitorInEars (out, (bool) value);
         else if (key == "follow" && isFillOutput (i))       out.follow = (bool) value;
         else if (key == "preFader" && i > 0)                out.preFader = (bool) value;
         else                            return "An output has no \"" + key + "\".";

@@ -411,7 +411,12 @@ GR.makeDemoRig = (data) =>
     const inEarsNow = () =>
     {
         const m = st().mixer;
-        m.channels.forEach ((ch) => { ch.iemLive = !! ch.iem && !! (m.outputs[ch.iem] || {}).inEars; });
+        // An in-ear channel sounds while its monitor is in-ears and the voice on its socket is on (Mixer::inEarLive).
+        m.channels.forEach ((ch, c) =>
+        {
+            const twins = m.channels.filter ((d, i) => i !== c && ! d.iem && ch.socket > 0 && d.socket === ch.socket);
+            ch.iemLive = !! ch.iem && !! (m.outputs[ch.iem] || {}).inEars && (twins.length === 0 || twins.some ((d) => d.on));
+        });
         m.channels.forEach ((ch, c) =>
         {
             ch.monTaken = [0, 1].map ((k) => ! ch.iem && ch.socket > 0
@@ -686,6 +691,11 @@ GR.makeDemoRig = (data) =>
                 else if (/^mon[01]$/.test (k)) ch.mon[Number (k[3])] = level (c.value); else if (/^fx[0-3]$/.test (k)) ch.fx[Number (k[2])] = level (c.value);
                 else if (/^fill[01]$/.test (k)) (ch.fill = ch.fill || [m.offDb, m.offDb])[Number (k[4])] = level (c.value);
                 else if (k === 'iem') ch.iem = Math.round (num (c.value, 0, 2));
+                else if (k === 'iemVerb' || k === 'iemVerbAmount' || k === 'iemVerbDecay')
+                {
+                    const v = ch.iemVerb = ch.iemVerb || { on: false, amount: 2, decay: 3 };
+                    if (k === 'iemVerb') v.on = !! c.value; else if (k === 'iemVerbAmount') v.amount = num (c.value, 0, 10); else v.decay = num (c.value, 0, 10);
+                }
                 else if (k === 'recLevel') ch.recLevel = num (c.value, m.offDb, 12); else if (k === 'recPan') ch.recPan = num (c.value, -1, 1);
                 else if (k === 'rec') { if (! m.rec.points.some ((p) => p.id === c.value)) return fail ('A channel can record "none", "raw", "effects", "looper" or "processed".'); ch.rec = c.value; recFiles(); }
                 else return fail ('A channel has no "' + k + '".');
@@ -698,7 +708,7 @@ GR.makeDemoRig = (data) =>
                 const o = m.outputs[c.o];
                 if (! o) return fail ('There is no output with that number.');
                 if (c.key === 'level') o.level = level (c.value); else if (c.key === 'mute') o.mute = !! c.value;
-                else if (c.key === 'inEars' && c.o > 0 && ! o.isFill) o.inEars = !! c.value;
+                else if (c.key === 'inEars' && c.o > 0 && ! o.isFill) { o.inEars = !! c.value; o.mono = ! o.inEars; }   // setMonitorInEars
                 else if (c.key === 'follow' && o.isFill) o.follow = !! c.value;
                 else if (c.key === 'preFader' && c.o > 0) o.preFader = !! c.value;
                 else return fail ('An output has no "' + c.key + '".');

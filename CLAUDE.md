@@ -110,9 +110,11 @@ Tom's split (27 Nov 2026): the song carries a reverb's or delay's own settings, 
 the venue's choice. `moveToMixer` in `src/SongBook.cpp` (the Songs tab button) moves old songs over.
 Since 29 Nov 2026 (Tom's ask): **in-ear channels** (`MixChannelSetup::iem`, channels 8 and 9, socket shared with
 a vocal): the fader is the send to one monitor only, after all its own processing; never in the main mix, a
-reverb, a fill or the recording mix, and silent unless that monitor is ticked **IEM** (`inears`); drawn teal.
+reverb, a fill or the recording mix, and silent unless that monitor is ticked **IEM** (`inears`) and the ordinary
+channel on its socket is on (Tom, 30 Nov 2026: both start on and come in by themselves); drawn teal; its own reverb
+(`iemVerb`, section `[channel N in-ear reverb]`) is heard only there. IEM makes a monitor stereo on its pair (`setMonitorInEars`).
 **Fill 1 and Fill 2** (outputs 3 and 4, on no socket by default, saved with the venue): follow the main mix as
-the PA gets it with their own EQ, speaker delay (set in metres) and level, or take their own sends (an aux or sub).
+the PA gets it with their own EQ, speaker delay (set in metres, plus `fillLeadMs`) and level, or take their own sends (an aux or sub).
 
 ## Recording
 
