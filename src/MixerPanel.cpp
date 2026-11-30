@@ -693,9 +693,16 @@ void MixerPanel::rebuildDetail()
         addCombo (2, 160, "IEM", iems, c.iem + 1, [this, change, later, index] (int id)
         {
             const int iem = juce::jlimit (0, numMixMonitors, id - 1);
+            int already = -1;   // another channel that is already the in-ear send for that monitor
+            for (int d = 0; d < numMixChannels; ++d)
+                if (d != index && iem > 0 && mixer.setup().channel[(size_t) d].iem == iem)
+                    already = d;
             change ([iem] (MixChannelSetup& n) { n.iem = iem; });
 
-            if (iem > 0 && ! mixer.inEarLive (index))
+            if (already >= 0)
+                note = "Ch " + juce::String (already + 1) + " (" + mixer.setup().channel[(size_t) already].name + ") is already the in-ear send for Mon " + juce::String (iem)
+                       + ". This channel is now one too, so it has left the main mix. Set IEM back to Off to make it an ordinary channel again.";
+            else if (iem > 0 && ! mixer.inEarLive (index))
                 note = "Ch " + juce::String (index + 1) + " is now an in-ear channel for Mon " + juce::String (iem)
                        + ". It is heard and shown only when Mon " + juce::String (iem) + " is set to in-ears (press Mon " + juce::String (iem) + ", IEM).";
             else

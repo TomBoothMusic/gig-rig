@@ -213,6 +213,15 @@ Tom's and channel 9 (**Duo vocal (IEM)**) the duo partner's; any channel can be 
 - **On and off from the monitor's page.** An in-ear channel that is off is not drawn, so the
   monitor's page has **IEM ch 8** (and **IEM ch 9**) to switch it off by hand. Solo on in-ears needs
   nothing: with the duo vocal off, channel 9 stays silent by itself.
+- **Do not make the vocal itself an in-ear channel.** Channels 8 and 9 are the in-ear vocals.
+  Setting the ordinary Vocal's **IEM** to Mon 1 turns that very channel into the in-ear send: it
+  leaves the main mix, it vanishes on wedge nights and its EQ is the main vocal's EQ. The app
+  warns when a second channel is made the in-ear send for the same monitor. A mixer saved by
+  build 180 had channels 8 and 9 as ordinary channels, so the in-ear channels never appeared on
+  Tom's rig until the mend of 30 Nov 2026 (below, "For developers").
+- **Mute and the monitors.** A monitor set to **Pre-fader** hears a channel whatever its fader
+  and mute say, as on a desk where the mute is part of the fader. So with the vocal muted, a
+  pre-fader monitor's meter still moves. Untick **Pre-fader** to make the mute reach it.
 - **To make a channel one:** press it, then **IEM** at the bottom: **Mon 1** or **Mon 2**.
   The strip has a teal frame and **IEM 1** over it; on the phone it is teal with **IEM Tom**
   under its name, and shows its own fader whatever the faders are showing.
@@ -337,7 +346,7 @@ return 0 dB, and the effect's own **Mix** does the same job in both places.
 | Duo vocal | 1 | off |
 | Duo instrument | 2 | off |
 | Vocal (IEM) | 6 | on: an in-ear channel for Monitor 1 (Tom), heard only when that monitor is set to in-ears |
-| Duo vocal (IEM) | 1 | off: an in-ear channel for Monitor 2 (the duo partner) |
+| Duo vocal (IEM) | 1 | on: an in-ear channel for Monitor 2 (the duo partner), heard only when that monitor is set to in-ears and the duo vocal is on |
 
 Reverbs and delays: **Vocal plate**, **Vocal delay** (follows the song's tempo), **Instrument
 room**, and a spare tape echo (off). Every send starts at off, so nothing has reverb until
@@ -519,7 +528,7 @@ file the words are `switch CTL4 = chain 2 / toe switch`.
   section names (`[channel 1]`, `[fx 1 effect]`, `[output main processing]` and so on), the
   keys (`name`, `on`, `socket`, `trim`, `fader`, `mute`, `pan`, `monitor1`, `fx1`, `record`,
   `direct`, `link`, `lowcut`, `highcut`, `return`, `level`, `mono`, `prefader`, `tap`, `pair`,
-  and since 29 Nov 2026 `fill1`, `fill2`, `iem`, `inears`, `source` with its words `main` and
+  and since 29 Nov 2026 `fill1`, `fill2`, `iem`, `iemset` (30 Nov), `inears`, `source` with its words `main` and
   `sends`, and the sections `[output fill 1]` and `[output fill 2]`),
   the record words (`none`, `raw`, `effects`, `looper`), the tap words (`pre`, `eq`, `all`),
   the `[song sends]` section of `mixer.txt`, and the block and setting ids.
@@ -531,7 +540,12 @@ file the words are `switch CTL4 = chain 2 / toe switch`.
 - In-ear channels: `MixChannelSetup::iem`; `Mixer::inEarLive` and `Mixer::sendTakenByInEars`
   are worked out on the message thread and handed to the audio thread as `Chan::iemTo` and
   `Chan::monTaken` (`pushInEars`). A file with no `iem` line is an ordinary channel, so files
-  from before mean what they did. Fills: outputs `firstFillOutput` and after (`isFillOutput`);
+  from before mean what they did, with one mend (`mendOldInEarChannels`, 30 Nov 2026): a channel
+  section with no `iemset` line whose channel 8 or 9 still has its starting name and `iem=0` was
+  saved before the in-ear channels existed (build 180) or re-saved that way (184 to 192). It gets
+  its in-ear set-up back (on, fader 0 dB, no other sends), and a channel 1 to 7 in the same file
+  made the in-ear channel for that monitor goes back to ordinary. Every file written since has
+  `iemset=1`, so the mend is never made twice. Fills: outputs `firstFillOutput` and after (`isFillOutput`);
   a following fill is worked on last in `Mixer::process`, from `outs[0].buf`.
 - Screenshots in the cloud: `GIGRIG_TAB=7` opens on the Mixer tab and `GIGRIG_MIXER_STRIP=14.3`
   chooses strip 14 (the main output, after nine channels and four effects) with its fourth block shown.

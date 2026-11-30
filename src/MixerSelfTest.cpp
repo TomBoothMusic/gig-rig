@@ -1242,13 +1242,38 @@ void runMixerSelfTest (const Check& check)
         const auto saved = mixer.stateText();
         Mixer back, old, oldStereo;
         back.loadStateText (saved);
-        old.loadStateText ("[channel 8]\nname=Vocal (in-ears)\non=1\nfader=-90\nmonitor1=0\n[output monitor 1]\nmono=1\n");
+        old.loadStateText ("[channel 3]\nname=Stomp\non=1\nfader=0\n[channel 8]\nname=Keys\non=1\nfader=-90\nmonitor1=0\n[output monitor 1]\nmono=1\n");
         oldStereo.loadStateText ("[output monitor 1]\nmono=0\n[output monitor 2]\nmono=1\n");
-        check (old.setup().channel[7].name == "Vocal (IEM)" && std::make_unique<Mixer>()->setup().channel[8].name == "Duo vocal (IEM)",
-               "mixer: the in-ear channels are labelled IEM, and a file saved with the old (in-ears) label comes back as (IEM)");
-        check (saved.contains ("iem=1") && saved.contains ("inears=1") && back.setup().channel[7].iem == 1 && back.setup().output[1].inEars
-               && old.setup().channel[7].iem == 0 && ! old.setup().output[1].inEars && oldStereo.setup().output[1].inEars && ! oldStereo.setup().output[2].inEars,
-               "mixer: an in-ear channel and an in-ears monitor are saved (iem=, inears=) and come back; a file from before 29 Nov 2026 keeps every channel ordinary, and calls a stereo monitor in-ears and a mono one a wedge");
+        check (saved.contains ("iem=1") && saved.contains ("iemset=1") && saved.contains ("inears=1") && back.setup().channel[7].iem == 1 && back.setup().output[1].inEars
+               && old.setup().channel[7].iem == 0 && old.setup().channel[2].iem == 0 && ! old.setup().output[1].inEars && oldStereo.setup().output[1].inEars && ! oldStereo.setup().output[2].inEars,
+               "mixer: an in-ear channel and an in-ears monitor are saved (iem=, inears=) and come back; a file from before 29 Nov 2026 keeps a channel 8 that was put to other use ordinary, and calls a stereo monitor in-ears and a mono one a wedge");
+
+        // Tom's own file (30 Nov 2026): saved by build 180 with channels 8 and 9 as ordinary channels that
+        // were off, then saved again with iem=0, so no in-ear channel ever appeared; and the vocal itself
+        // was made the in-ear channel for Monitor 1 to get one. Read again, the in-ear channels are back
+        // and the vocal is an ordinary channel again, so its EQ is its own and it is heard on wedge nights.
+        {
+            Mixer tom;
+            tom.loadStateText ("[channel 1]\nname=Vocal\non=1\nsocket=6\nfader=0\nmonitor1=0\niem=1\n"
+                               "[channel 8]\nname=Vocal (in-ears)\non=0\nsocket=6\nfader=-90\nmonitor1=0\niem=0\n"
+                               "[channel 9]\nname=Duo vocal (in-ears)\non=0\nsocket=1\nfader=-90\niem=0\n"
+                               "[output monitor 1]\nmono=0\ninears=1\n");
+            const auto& t = tom.setup();
+            const bool mended = t.channel[0].iem == 0 && t.channel[7].iem == 1 && t.channel[7].on && t.channel[7].faderDb == 0.0f
+                                && t.channel[7].monDb[0] == mixOffDb && t.channel[8].iem == 2 && t.channel[8].on && tom.inEarLive (7);
+
+            // Saved again by this build, the mend is not made twice: a channel 8 set ordinary by hand stays ordinary.
+            auto byHand = t.channel[7];
+            byHand.iem = 0;
+            tom.setChannel (7, byHand);
+            Mixer again;
+            again.loadStateText (tom.stateText());
+            check (t.channel[7].name == "Vocal (IEM)" && std::make_unique<Mixer>()->setup().channel[8].name == "Duo vocal (IEM)",
+                   "mixer: the in-ear channels are labelled IEM, and a file saved with the old (in-ears) label comes back as (IEM)");
+            check (mended && again.setup().channel[7].iem == 0 && again.setup().channel[0].iem == 0,
+                   "mixer: a mixer saved before the in-ear channels were mended (no iemset line) gets channels 8 and 9 back as the in-ear channels, switched on, and a vocal made "
+                   "an in-ear channel in their place goes back to ordinary; a file saved since keeps what was set by hand");
+        }
 
         // Its own reverb (Tom, 30 Nov 2026): a tail in the in-ears only, never in the main.
         auto front = mixer.setup().channel[0];

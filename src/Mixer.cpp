@@ -130,6 +130,7 @@ namespace
         for (int f = 0; f < numMixFx; ++f)
             t << "fx" << (f + 1) << "=" << num (s.fxDb[(size_t) f]) << "\n";
         t << "iem=" << s.iem << "\n";
+        t << "iemset=1\n";   // marks a file written since the in-ear channels were mended (30 Nov 2026)
         t << "record=" << recordWords[(int) s.record] << "\n";
         t << "direct=" << (s.directReturn + 1) << "\n";
         t << "link=" << (s.link ? 1 : 0) << "\n";
@@ -227,12 +228,45 @@ namespace
         return sections;
     }
 
+    /** A file saved before the in-ear channels existed (build 180 and before) has channels 8 and 9
+        as ordinary channels that are off, and builds 184 to 192 saved them again that way, so the
+        in-ear channels never appeared (Tom, 30 Nov 2026). Such a channel, still with its starting
+        name, becomes the in-ear channel it was meant to be. And because, with no in-ear channel to
+        be found, the only way to get one was to make the vocal itself one, an ordinary vocal in the
+        same old file that was made the in-ear channel for that monitor goes back to being ordinary. */
+    void mendOldInEarChannels (MixerSetup& s, const std::array<bool, numMixChannels>& oldChannel)
+    {
+        const MixerSetup fresh = defaultMixerSetup();
+
+        for (const int c : { 7, 8 })
+        {
+            auto& ch = s.channel[(size_t) c];
+            const auto& start = fresh.channel[(size_t) c];
+            if (! oldChannel[(size_t) c] || ch.iem != 0 || ch.name != start.name)
+                continue;
+
+            ch.iem = start.iem;
+            ch.on = start.on;
+            ch.faderDb = start.faderDb;
+            ch.monDb = start.monDb;
+            ch.fillDb = start.fillDb;
+            ch.fxDb = start.fxDb;
+            ch.record = start.record;
+            ch.link = false;
+
+            for (int d = 0; d < 7; ++d)
+                if (auto& other = s.channel[(size_t) d]; oldChannel[(size_t) d] && other.iem == start.iem)
+                    other.iem = 0;
+        }
+    }
+
     enum Parts { channelParts = 1, fxParts = 2, mainPart = 4, monitorParts = 8, socketParts = 16, recordParts = 32 };
 
     /** Reads the sections a file has into 's' (what a file leaves out stays as it was). Returns the parts it found. */
     int readInto (MixerSetup& s, const juce::String& text, int wanted)
     {
         int found = 0;
+        std::array<bool, numMixChannels> oldChannel {};   // a channel section with no iemset line (written before 30 Nov 2026)
 
         for (const auto& sec : parseSections (text))
         {
@@ -285,6 +319,7 @@ namespace
                         ch.fxDb[(size_t) k] = juce::jlimit (mixOffDb, 10.0f, sec.values[key].getFloatValue());
                 // A file from before the in-ear channels has no iem line: every channel in it is an ordinary one, as it was.
                 ch.iem = juce::jlimit (0, numMixMonitors, sec.values["iem"].getIntValue());
+                oldChannel[(size_t) c] = ! has ("iemset");
                 if (has ("link"))    ch.link = b ("link") && c + 1 < numMixChannels;
                 if (has ("direct"))  ch.directReturn = juce::jlimit (-1, 7, sec.values["direct"].getIntValue() - 1);
                 if (has ("record"))
@@ -390,6 +425,7 @@ namespace
             }
         }
 
+        mendOldInEarChannels (s, oldChannel);
         return found;
     }
 
