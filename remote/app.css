@@ -181,13 +181,38 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
 .song-title { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .song-tags { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 
-/* ---- builder */
-.track-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
-.track-card h3 { margin: 0; }
-.link-row { flex-wrap: wrap; } .link-row select { flex: 1 1 150px; width: auto; }
+/* ---- builder: a bar with Try and Save, a home page of track tiles, one page per track and per switch */
+.bbar { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 12px; }
+.bbar-name { display: flex; flex-direction: column; min-width: 0; flex: 1 1 140px; line-height: 1.2; }
+.bbar-name b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bbar-name small { color: var(--muted); font-size: 12px; } .bbar-name small.dirty { color: var(--accent); font-weight: 700; }
+.btiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.btile { min-height: 96px; border-radius: 14px; border: 2px solid var(--empty); background: var(--panel2); display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 4px; padding: 8px 10px; text-align: left; }
+.btile.idle { border-color: var(--line); opacity: .6; }
+.btile b { font-size: 20px; } .btile-in { font-weight: 600; font-size: 13px; line-height: 1.2; overflow-wrap: anywhere; } .btile small { color: var(--muted); font-size: 12px; }
+.bnavs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bnav, .blink { position: relative; min-height: 64px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 8px 28px 8px 12px; text-align: left; }
+.bnav b { font-size: 17px; } .bnav small { color: var(--muted); font-size: 12px; line-height: 1.2; }
+.bnav-go { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 22px; color: var(--muted); }
+.blinks { display: flex; flex-direction: column; gap: 6px; }
+.blink { min-height: 52px; background: var(--panel2); } .blink.dim { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 13px; padding-right: 8px; }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.picks.lengths { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); }
+.picks.tracks7 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.picks.variants { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.pick { min-height: 52px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px; text-align: center; }
+.pick b { font-size: 16px; line-height: 1.15; } .pick small { color: var(--muted); font-size: 11px; line-height: 1.15; overflow-wrap: anywhere; }
+.pick.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); } .pick.on small { color: var(--accent-ink); opacity: .8; }
+.bpair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.blevel { display: flex; align-items: center; gap: 8px; } .blevel input[type=range] { flex: 1; min-width: 0; }
+.blevel input[type=number] { width: 110px; text-align: center; font-size: 20px; font-weight: 700; }
+.blevel output { min-width: 3ch; text-align: right; font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+.bmore { display: flex; flex-direction: column; gap: 8px; }
 .words { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 summary { cursor: pointer; color: var(--muted); }
 .build-switches .pads, .build-switches .pads.ctl { max-width: 700px; }
+@media (min-width: 760px) { .btiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } .btile { min-height: 120px; } .picks.tracks7 { grid-template-columns: repeat(8, minmax(0, 1fr)); } .pick { min-height: 60px; } }
+@media (max-width: 380px) { .bnavs { grid-template-columns: 1fr; } .bnav { min-height: 52px; } }
 
 /* ---- pages inside a screen: the way back, and a signal chain down the left */
 .page-head { display: flex; align-items: center; gap: 8px; min-width: 0; }

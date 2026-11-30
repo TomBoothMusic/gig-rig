@@ -129,3 +129,31 @@ The laptop's buttons kept their names, so the click-by-click steps in the guides
 - Questions that ask before something is lost, and every warning.
 - The report (**Copy report**), apart from the settings' new names.
 - Pop-up tips that only show when the mouse rests on a control: they take no room.
+
+## The Build screen (the looper arrangement builder, on the phone)
+
+Added 30 Nov 2026 with the big-button builder. The words saved in song files did not change.
+
+| Label | Means |
+| --- | --- |
+| **T1** to **T6** | Looper tracks 1 to 6. |
+| **Cur** | The current track: the one used last. |
+| **SW1** to **SW9**, **B2** | The looper's nine switches; B2 means bank 2. |
+| **In** | The inputs a track records. Each socket gets its own lane. |
+| **Every input** | All five inputs (vocal, acoustic, stomp, bass, electric). |
+| **Unused** | A track no switch or link reaches. |
+| **Restart: In place, Bar 1, 1st note** | Where a stopped track starts again: where the loop is now, its first bar, or its first note. |
+| **Stop: Now, Loop end** | A track stops at once, or at the end of its loop. **Fade (old)** shows only on a layout from the RC-600 that already fades. |
+| **Rec/Play** | Record, then play, then overdub, press by press. |
+| **Play/Stop**, **Stop**, **Clear**, **Undo** | What a press does to its track. Undo undoes, a second press redoes. |
+| **All**, **Clr all** | All tracks start or stop together; clear every track. |
+| **Bank** | Changes between bank 1 and bank 2. |
+| **Tap only** | No hold or double press. |
+| **Hold:**, **2x:** | What holding the switch, or pressing it twice quickly, does. **Undo/Clr** is undo, or clear when the track is stopped. |
+| **Also on this press** | Extra actions the same press makes (on the RC-600: assigns). |
+| **Recs**, **Plays** | On a link: when the track starts to record, or to play. |
+| **After Rec: Play, Dub** | After recording a track plays, or overdubs first. |
+| **Rec start: Bar, Now** | A later track starts recording on the next bar, or at once. |
+| **Tempo: Free, Saved** | The first loop sets the tempo, or a BPM saved with the song is used. |
+| **Try**, **Save**, **⋯** | Put the draft on the looper without saving; save it into the song; more choices. |
+

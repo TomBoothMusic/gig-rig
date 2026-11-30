@@ -93,24 +93,28 @@ phones can be open at once.
 Until this build a song's looper layout (which switch does what, what each track records)
 could only be one copied from the RC-600. The **Build** screen makes and changes them.
 
-It works on a **draft**. Nothing reaches the looper or the disk until you press a button:
+It works on a **draft**. Nothing reaches the looper or the disk until you press a button. A bar
+along the top of every builder page shows the song, whether the draft is saved, and:
 
-- **Try it** puts the draft on the looper so you can play it. Nothing is saved. Loops that are
-  running are cleared (it asks first).
-- **Save to this song** writes the layout into the song's file.
-- **Save as new song** makes a new song with this layout and the sounds loaded now.
-- **Copy from song** copies any song's layout into the draft.
-- **Undo my changes** throws the draft away.
-- **Go back to the built-in layout** takes the song's own layout out of its file again.
+- **Try** puts the draft on the looper so you can play it. Nothing is saved. Loops that are
+  running are cleared (it asks first). While a layout is on trial the button reads **Stop trying**.
+- **Save** writes the layout into the song's file.
+- **⋯** (More) holds the rest: **Save as new song** (a new song with this layout and the sounds
+  loaded now), **Copy from song** (any song's layout into the draft), **Start blank** (no inputs,
+  nothing on any switch, no links), **Undo my changes**, **Back to built-in layout** (takes the
+  song's own layout out of its file again) and the song file lines.
 
-The four pages of the builder:
+Since 30 Nov 2026 (Tom's rule: many pages with few, big controls) the builder is a home page
+that leads to one page per track and one page per switch, and every choice is a big button:
 
 | Page | What you set |
 | --- | --- |
-| **Tracks** | For each of the six tracks: what it records (vocal, acoustic, stomp, bass, electric), its length (free, or a number of bars), how it comes back when started again, whether it stops at once or at the end of its loop, and its playback level. |
-| **Switches** | Bank 1 and bank 2, the nine switches laid out as on the RC-600, plus CTL3 and CTL4. Tap a switch to choose what it does and on which track. **Add another action to this press** makes one press do two things. **Copy to bank 2** copies a whole bank. |
-| **Links** | Something a track does by itself when another track starts: "when track 1 starts to play, track 3 starts to record". |
-| **Song options** | Beats in a bar, whether a track goes to play or to overdub after recording, whether a new track waits for the bar, and a tempo to save with the song. |
+| **Home** | Six track tiles (T1 to T6: what each records, its length and lanes) and three big buttons: Switches, Links, Song. A track that no switch or link reaches is drawn quiet and says **Unused**, so a one-track song reads as one track. |
+| **Track** (tap a tile) | **In**: the inputs it records (Vocal, Acoustic, Stomp, Bass, Electric). **Length**: Free or a number of bars. **Restart**: In place, Bar 1 or 1st note. **Stop**: Now or Loop end. **Level** (100 = as played). Underneath: which switches use the track. ◂ ▸ step to the next track. |
+| **Switches** | Bank 1 and bank 2, the nine switches laid out as on the RC-600, plus CTL3 and CTL4. **Copy to B2** copies a whole bank. Tap a switch for its page. |
+| **Switch** (tap one) | **Does**: Rec/Play, Play/Stop, Stop, Clear, Undo, All, Clr all, Bank or None. **Hold / 2x**: what a hold or a double press adds. **Track**: T1 to T6 or Cur. **Also on this press**: more actions on the same press (**+ Add**: a track and what it does, or All). ◂ ▸ step along the switches. CTL3 and CTL4 have only the extra actions, in both banks. |
+| **Links** | Something a track does by itself when another track records or plays: "T1 plays → T3 Rec/Play". **+ Add**, or tap one to change or remove it. |
+| **Song** | **Beats / bar**, **After Rec** (Play or Dub), **Rec start** (Bar: a new track waits for the bar; Now), **Tempo** (Free: the first loop sets it; Saved: a BPM kept with the song). |
 
 **Lanes.** A track that records sources from different sockets keeps them apart: each gets
 its own lane, loops side by side with the others, and comes back on its own mixer channel.
