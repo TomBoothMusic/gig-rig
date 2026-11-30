@@ -1,0 +1,13 @@
+# GigRig effect preset "Blues Driver Baseline 1" (built into the app)
+# GigRig effect chain. One effect per 'slot=' line, its settings below it.
+# Main drive on; the Klon is the boost and starts off.
+slot=bd
+on=1
+gain=6.55
+tone=5.9
+level=-11.3
+slot=klon
+on=0
+treble=1.3
+gain=8.35
+output=-17.5

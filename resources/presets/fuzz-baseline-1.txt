@@ -1,0 +1,14 @@
+# GigRig effect preset "Fuzz Baseline 1" (built into the app)
+# GigRig effect chain. One effect per 'slot=' line, its settings below it.
+# Main drive on; the Klon is the boost and starts off.
+slot=klon
+on=0
+treble=3.4
+gain=1.35
+output=1.6
+slot=fuzz
+on=1
+fuzz=6.05
+volume=-19
+tone=6.9
+bias=9.25

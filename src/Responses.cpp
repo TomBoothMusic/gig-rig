@@ -90,6 +90,13 @@ std::vector<std::pair<juce::String, juce::String>> all()
         { "startervocal_txt",    "Starter - Vocal" },
         { "starterbass_txt",     "Starter - Bass (Bass9 copy)" },
         { "vocalforthemixer_txt", "Vocal - for the mixer" },
+        // Tom's electric (30 Nov 2026): the chain without a drive, then one drive on top. The boost
+        // (the Klon; the Tube Screamer in the Marshall one) starts off and the main drive starts on.
+        { "electricbase1_txt",         "Electric Base 1" },
+        { "bluesdriverbaseline1_txt",  "Blues Driver Baseline 1" },
+        { "tubescreamerbaseline1_txt", "Tube Screamer Baseline 1" },
+        { "marshallbaseline1_txt",     "Marshall Baseline 1" },
+        { "fuzzbaseline1_txt",         "Fuzz Baseline 1" },
     };
 
     std::vector<std::pair<juce::String, juce::String>> list;
@@ -122,6 +129,29 @@ int setUp (const juce::File& presetFolder)
     }
 
     return wrote;
+}
+
+const char* defaultSoundsText()
+{
+    return "# GigRig song: Default sounds\n"
+           "# What the rig starts with. Each 'chain' line names a preset from the Effect presets folder;\n"
+           "# several lines for one chain stack them, like Add to chain. Change it on the Songs tab with\n"
+           "# 'Keep these sounds as the default'. Guide: docs/songs.md\n"
+           "chain 2 = Electric Base 1\n"
+           "chain 2 = Blues Driver Baseline 1\n"
+           "switch CTL3 = chain 2 / wah\n"
+           "switch CTL4 = chain 4 / delay throw\n";
+}
+
+bool setUpDefaultSounds (const juce::File& songFolder)
+{
+    // Only a songs folder with nothing in it (a fresh install) gets one: never a folder that has songs,
+    // and never over a Default sounds file, so a default Tom has kept (or deleted) is left alone.
+    if (songFolder.exists() && ! songFolder.findChildFiles (juce::File::findFiles, true, "*.txt").isEmpty())
+        return false;
+
+    songFolder.createDirectory();
+    return songFolder.getChildFile ("Default sounds.txt").replaceWithText (defaultSoundsText());
 }
 
 } // namespace gigrig::starterpresets

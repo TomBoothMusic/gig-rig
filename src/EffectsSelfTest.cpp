@@ -1,6 +1,7 @@
 #include "AmpModels.h"
 #include "AudioEngine.h"
 #include "Responses.h"
+#include "SongBook.h"
 #include "effects/EffectChecks.h"
 #include "effects/ir/IrTools.h"
 
@@ -700,7 +701,7 @@ void runEffectsSelfTest (const Check& check)
     // ---- the starter presets built into the app ----
     {
         const auto presets = starterpresets::all();
-        bool sound = presets.size() == 4;
+        bool sound = presets.size() == 9;
         juce::String detail;
 
         for (const auto& [name, text] : presets)
@@ -722,7 +723,7 @@ void runEffectsSelfTest (const Check& check)
             detail << (detail.isEmpty() ? "" : ", ") << name << " (" << (int) m.slots.size() << " effects)";
         }
 
-        check (sound, "starter presets: all four load, and every effect and setting in them exists: " + detail);
+        check (sound, "starter presets: all nine load, and every effect and setting in them exists: " + detail);
 
         const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("GigRig self-test presets");
         folder.deleteRecursively();
@@ -731,7 +732,7 @@ void runEffectsSelfTest (const Check& check)
         mine.replaceWithText ("slot=peq\non=1\n");
         const int wroteAgain = starterpresets::setUp (folder);
         const auto kept = mine.loadFileAsString();
-        check (wrote == 4 && wroteAgain == 0 && kept.contains ("slot=peq") && ! kept.contains ("slot=harmony"),
+        check (wrote == 9 && wroteAgain == 0 && kept.contains ("slot=peq") && ! kept.contains ("slot=harmony"),
                "starter presets: copied into the presets folder once; a starter preset Tom has changed is never overwritten");
         const auto aside = folder.getChildFile ("Not used (moved 2026-11-27 120000)");
         aside.createDirectory();
@@ -739,6 +740,79 @@ void runEffectsSelfTest (const Check& check)
         check (movedAside && starterpresets::setUp (folder) == 0 && ! mine.existsAsFile(),
                "starter presets: a starter that was tidied away into a Not used folder is not copied in again at the next start");
         folder.deleteRecursively();
+
+        // Tom's electric (30 Nov 2026): the main drive starts on and the boost starts off; a fresh
+        // install's Default sounds is Electric Base 1 + Blues Driver Baseline 1 on chain 2.
+        {
+            const auto load = [&presets] (const juce::String& name)
+            {
+                for (const auto& [n, t] : presets)
+                    if (n == name)
+                        return fx::ChainModel::fromText (t.toStdString());
+                return fx::ChainModel();
+            };
+            const auto slotOn = [] (const fx::ChainModel& m, const char* type, int& found)
+            {
+                for (const auto& sl : m.slots)
+                    if (sl.type == type)
+                    {
+                        ++found;
+                        return sl.on;
+                    }
+                return false;
+            };
+            int found = 0;
+            const bool rule = slotOn (load ("Blues Driver Baseline 1"), "bd", found) && ! slotOn (load ("Blues Driver Baseline 1"), "klon", found)
+                           && slotOn (load ("Tube Screamer Baseline 1"), "ts", found) && ! slotOn (load ("Tube Screamer Baseline 1"), "klon", found)
+                           && slotOn (load ("Marshall Baseline 1"), "marshall", found) && ! slotOn (load ("Marshall Baseline 1"), "ts", found)
+                           && slotOn (load ("Fuzz Baseline 1"), "fuzz", found) && ! slotOn (load ("Fuzz Baseline 1"), "klon", found);
+            const auto bd = load ("Blues Driver Baseline 1");
+            const bool values = bd.slots.size() == 2 && std::abs (bd.slots[0].param ("gain", 0.0f) - 6.55f) < 0.001f
+                             && std::abs (bd.slots[0].param ("tone", 0.0f) - 5.9f) < 0.001f
+                             && std::abs (bd.slots[0].param ("level", 0.0f) + 11.3f) < 0.001f
+                             && std::abs (bd.slots[1].param ("gain", 0.0f) - 8.35f) < 0.001f
+                             && std::abs (bd.slots[1].param ("treble", 0.0f) - 1.3f) < 0.001f
+                             && std::abs (bd.slots[1].param ("output", 0.0f) + 17.5f) < 0.001f;
+            check (found == 8 && rule && values, "starter presets: in every drive preset the boost (the Klon; the Tube Screamer in the Marshall one) starts off and the main drive on, at Tom's Blues Driver values");
+
+            auto chain = load ("Electric Base 1");
+            chain.addFrom (load ("Blues Driver Baseline 1"), fx::Chain::maxSlots);
+            juce::StringArray order;
+            for (const auto& sl : chain.slots)
+                order.add (sl.type);
+            int f2 = 0;
+            check (order.joinIntoString (" ").contains ("gate bd klon amp") && slotOn (chain, "bd", f2) && ! slotOn (chain, "klon", f2),
+                   "starter presets: Electric Base 1 with Blues Driver Baseline 1 stacked in front of the amp is Tom's electric (" + order.joinIntoString (" > ") + ")");
+
+            const auto songs = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("GigRig self-test songs");
+            songs.deleteRecursively();
+            const bool wroteDefault = starterpresets::setUpDefaultSounds (songs);
+            const auto text = songs.getChildFile ("Default sounds.txt").loadFileAsString();
+            songs.getChildFile ("Default sounds.txt").replaceWithText ("chain 2 = Mine\n");
+            const bool leaves = ! starterpresets::setUpDefaultSounds (songs) && songs.getChildFile ("Default sounds.txt").loadFileAsString().contains ("Mine");
+            const auto other = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("GigRig self-test songs 2");
+            other.deleteRecursively();
+            other.createDirectory();
+            other.getChildFile ("A song.txt").replaceWithText ("chain 1 = Mine\n");
+            const bool notIntoSongs = ! starterpresets::setUpDefaultSounds (other) && ! other.getChildFile ("Default sounds.txt").existsAsFile();
+            check (text.contains ("switch CTL3 = chain 2 / wah") && text.contains ("switch CTL4 = chain 4 / delay throw"),
+                   "starter presets: the starter Default sounds carries the CTL3 and CTL4 footswitch lines");
+            {
+                // It loads with no problem: the lines name real presets, and the switches real effects.
+                const auto def = SongSounds::fromText (text);
+                const auto vocal = fx::ChainModel::fromText (presets[2].second.toStdString());
+                std::array<fx::ChainModel, EffectsRack::numChains> now;
+                now[3] = vocal;
+                const juce::StringArray names { "Acoustic", "Electric", "Bass", "Vocal" };
+                const auto r = resolveSounds ({}, &def, names, now, [&load] (const juce::String& n, fx::ChainModel& out) { out = load (n); return ! out.slots.empty(); });
+                check (r.problems.isEmpty() && r.hasSwitches && r.switches.size() == 2,
+                       "starter presets: the starter Default sounds resolves with no problem (" + r.problems.joinIntoString (" | ") + ")");
+            }
+            check (wroteDefault && text.contains ("chain 2 = Electric Base 1") && text.contains ("chain 2 = Blues Driver Baseline 1") && leaves && notIntoSongs,
+                   "starter presets: a fresh install's Default sounds is Electric Base 1 + Blues Driver Baseline 1, and a songs folder that already has anything in it is left alone");
+            songs.deleteRecursively();
+            other.deleteRecursively();
+        }
     }
 
     // ---- the amp capture ----
