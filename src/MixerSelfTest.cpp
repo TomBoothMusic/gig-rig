@@ -1062,7 +1062,9 @@ void runMixerSelfTest (const Check& check)
         juce::StringArray files;
         juce::String error;
         {
-            Bench b (48000.0);
+            // On the heap: this function already holds many pretend rigs, and one more on the stack was one too many for Windows.
+            const auto rig = std::make_unique<Bench> (48000.0);
+            auto& b = *rig;
             auto s = bareSetup();
             s.channel[0].on = true;
             b.engine.mixer().setAll (s);
@@ -1242,7 +1244,7 @@ void runMixerSelfTest (const Check& check)
         back.loadStateText (saved);
         old.loadStateText ("[channel 8]\nname=Vocal (in-ears)\non=1\nfader=-90\nmonitor1=0\n[output monitor 1]\nmono=1\n");
         oldStereo.loadStateText ("[output monitor 1]\nmono=0\n[output monitor 2]\nmono=1\n");
-        check (old.setup().channel[7].name == "Vocal (IEM)" && Mixer().setup().channel[8].name == "Duo vocal (IEM)",
+        check (old.setup().channel[7].name == "Vocal (IEM)" && std::make_unique<Mixer>()->setup().channel[8].name == "Duo vocal (IEM)",
                "mixer: the in-ear channels are labelled IEM, and a file saved with the old (in-ears) label comes back as (IEM)");
         check (saved.contains ("iem=1") && saved.contains ("inears=1") && back.setup().channel[7].iem == 1 && back.setup().output[1].inEars
                && old.setup().channel[7].iem == 0 && ! old.setup().output[1].inEars && oldStereo.setup().output[1].inEars && ! oldStereo.setup().output[2].inEars,
