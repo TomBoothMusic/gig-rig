@@ -1118,7 +1118,9 @@ arrangement builder), **Effects**, **Mixer** and **Rig**.
 3. Tick **Let a phone or tablet on the same network control the rig**. If Windows asks whether
    GigRig may use the network, click **Allow**.
 4. The tab shows an address like `http://192.168.1.20:8080`. Type it into the browser on the
-   phone or tablet, exactly as shown.
+   phone or tablet, exactly as shown. If the phone sits loading and never shows the page, see
+   "If the phone cannot open the page" in [docs/remote.md](docs/remote.md): it is nearly
+   always the Wi-Fi the phone is on, or Windows' firewall.
 5. The tab should now say **A phone, tablet or browser is connected**.
 
 ### Part A: the looper and the songs (10 minutes)

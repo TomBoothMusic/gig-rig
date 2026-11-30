@@ -19,12 +19,40 @@ A demo that needs no rig at all is at the link in the design doc, and inside the
 3. Tick **Let a phone or tablet on the same network control the rig**. The first time on Windows, a box may ask whether GigRig may use
    the network: click **Allow**.
 4. The tab lists one or more addresses that look like `http://192.168.1.20:8080`. Type one
-   into the phone's or tablet's browser, exactly as shown. The tab says "A phone, tablet or
-   browser is connected" when it worked.
+   into the phone's or tablet's browser, exactly as shown, the `http://` and the `:8080`
+   included. The tab says "A phone, tablet or browser is connected" when it worked. If there
+   is more than one, try the top one first.
 5. To keep it handy: in the phone's browser menu choose **Add to Home screen**.
 
 The tick is remembered, so it is on again the next time the app starts. Untick it to close the
 door. If 8080 is taken by something else, change the port number on the tab.
+
+### If the phone cannot open the page
+
+Work down this list. Each step takes a minute.
+
+1. **Does the page work on the computer itself?** On the Remote screen tab click **Open it on
+   this computer**. If the page opens there, the app is fine and the trouble is between the
+   phone and the computer.
+2. **Is the phone on the same Wi-Fi as the computer?** The phone must be on Wi-Fi, not mobile
+   data, and not on a "guest" network (guest networks keep devices apart on purpose). If the
+   tab says **This computer is not on a network a phone can reach**, the computer itself is
+   not on the Wi-Fi: join it and the address appears.
+3. **Was the address typed in full?** `http://` at the front and `:8080` at the end. Without
+   the `http://` some phones search the web for the number instead.
+4. **On Windows, is the firewall in the way?** This is the usual cause when the phone sits
+   loading for minutes and never shows anything. Press the Windows key, type
+   `Allow an app through Windows Firewall` and open it. Click **Change settings**. Find
+   **GigRig** in the list and tick both **Private** and **Public** on its row, then **OK**. If
+   GigRig is not in the list: **Allow another app**, **Browse**, pick the GigRig program
+   file, **Add**, then tick both boxes. Reload the page on the phone.
+5. **Still nothing?** Click **Copy report** and paste it. Its "Remote screen" part lists the
+   addresses offered and the ones left out.
+
+Up to build 190 the tab also listed numbers that no phone can reach: ones starting `224.` or
+`239.` (not a computer's address at all) and ones starting `169.254.` (a socket on the
+computer with no network on it). Windows hands these to the app along with the real ones. The
+app now leaves them out of the list and names them in the report instead.
 
 **There is no password.** Anyone on the same network who knows the address can open the page
 and move a fader. Use it on your own Wi-Fi or the rig's own network, never on a venue's guest
@@ -150,8 +178,9 @@ at the top.
 
 ## In the report
 
-The Copy report text has a "Remote screen" part: on or off, the port, the addresses, how many
-requests were answered, how many commands were carried out, and when a page last asked.
+The Copy report text has a "Remote screen" part: on or off, the port, the addresses, any
+numbers left out of that list because no phone can reach them, how many requests were
+answered, how many commands were carried out, and when a page last asked.
 
 ## What the second phase added (27 Nov 2026)
 

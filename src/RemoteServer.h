@@ -49,8 +49,21 @@ public:
     bool isRunning() const noexcept             { return listening.load(); }
     int port() const noexcept                   { return boundPort.load(); }
 
-    /** "http://192.168.1.20:8080" for every network this computer is on. */
+    /** "http://192.168.1.20:8080" for every network this computer is on, the likeliest first.
+        Only addresses a phone can really reach: see usable(). */
     juce::StringArray addresses() const;
+
+    /** What kind of number the system handed us. Windows lists far more than a computer's own
+        addresses: group numbers (224.0.0.251 and the like, which no computer answers at) and the
+        169.254 numbers an adapter gives itself when no router gave it one. Tom's first try from a
+        phone (30 Nov 2026) was offered exactly those two and nothing worked. */
+    enum class AddressKind { home, other, noNetwork, thisComputerOnly, notAnAddress };
+    static AddressKind kindOf (const juce::IPAddress&);
+
+    /** The addresses out of 'all' that a phone on the same network can reach, home and venue
+        network addresses (192.168, 10, 172.16 to 172.31) first. The ones dropped that are worth
+        a word in the report go into leftOut. No network in here: the self-test checks it. */
+    static juce::StringArray usable (const juce::Array<juce::IPAddress>& all, juce::StringArray* leftOut = nullptr);
 
     /** Message thread: writes the two JSON texts afresh. The timer does this by itself; the self-test calls it. */
     void refreshNow();
