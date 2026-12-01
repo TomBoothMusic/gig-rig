@@ -1,6 +1,8 @@
 #include "RemoteApi.h"
 #include "LooperLayout.h"
 #include "effects/Registry.h"
+#include "effects/amp/NamAmp.h"
+#include "AmpModels.h"
 
 #include <map>
 
@@ -130,6 +132,7 @@ void RemoteApi::readLists()
 
     presetList.sortNatural();
     drivePresets.sortNatural();
+    ampModels = ampmodels::names (juce::File (juce::String (fx::NamAmp::modelFolder())));
     actList = engine.mixer().presetNames (Mixer::Preset::act);
     venueList = engine.mixer().presetNames (Mixer::Preset::venue);
     monitorList = engine.mixer().presetNames (Mixer::Preset::monitors);
@@ -582,6 +585,7 @@ juce::var RemoteApi::state()
         s->setProperty ("fxCatalogue", catalogue);
         s->setProperty ("fxMaxSlots", fx::Chain::maxSlots);
         s->setProperty ("fxDrives", strings (drivePresets));     // effectsJson read the lists just now
+        s->setProperty ("fxAmps", strings (ampModels));          // the amp models to pick from (names only, never a path: the demo data is public)
     }
 
     // The effects' switch rows (the Switches page on the Effects screen, 1 Dec 2026): which switch, which chain, what it does.
@@ -1076,6 +1080,32 @@ juce::String RemoteApi::doEffects (const juce::String& op, const juce::var& c, j
         m.slots.insert (m.slots.begin() + to, std::move (moving));
         rack.chain (chain).setModel (m);
         rack.markChanged();
+        return {};
+    }
+
+    if (op == "fx.text")
+    {
+        // The amp's model (a .nam file in the models folder) or a response file, by name. A name only: never a path from the phone.
+        const auto key = c.getProperty ("key", {}).toString().toStdString();
+        const auto value = c.getProperty ("value", {}).toString();
+        const auto& keys = factsFor (model.slots[(size_t) slot].type).textKeys;
+
+        if (std::find (keys.begin(), keys.end(), key) == keys.end())
+            return "That effect has no setting called \"" + juce::String (key) + "\".";
+
+        if (value.containsAnyOf ("/\\:") || value.contains (".."))
+            return "Give the name of a file in its folder, not a path.";
+
+        if (key == "model")
+        {
+            readLists();
+            if (! ampModels.contains (value))
+                return "There is no amp model called \"" + value + "\" in the models folder.";
+        }
+
+        rack.chain (chain).setText (slot, key, value.toStdString());
+        rack.markChanged();
+        answer = "Model: " + value;
         return {};
     }
 
