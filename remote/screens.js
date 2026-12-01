@@ -93,7 +93,7 @@ GR.screens.looper = (root) =>
         const fnEl = h ('span', { class: 'pad-fn' });
         const whoEl = h ('span', { class: 'pad-who' });
         const use = s.switches[sw] && s.switches[sw].effects;
-        const el = h ('button', { class: 'pad' + (GR.switchHeld (sw) ? ' down' : ''), 'data-sw': sw,
+        const el = h ('button', { class: 'pad' + (GR.switchHeld (sw) ? ' down' : ''), 'data-sw': sw, 'data-foot': sw,
                                   onpointerdown: (ev) => GR.switchDown (ev, sw), oncontextmenu: (ev) => ev.preventDefault() },
             h ('span', { class: 'pad-n', text: sw < 9 ? String (sw + 1) : sw === 9 ? 'CTL3' : 'CTL4' }),
             whoEl, fnEl,
@@ -158,7 +158,8 @@ GR.screens.looper = (root) =>
             }
 
             const t = d.track === null ? null : lo.tracks[d.track < 0 ? lo.cur : d.track];
-            const want = 'pad' + (t ? ' ' + stateClass[t.s] : '') + (p.el.classList.contains ('down') ? ' down' : '') + (! d.short && ! extra.length && ! (s.switches[sw] || {}).effects ? ' idle' : '');
+            const want = 'pad' + (t ? ' ' + stateClass[t.s] : '') + (p.el.classList.contains ('down') ? ' down' : '') + (p.el.classList.contains ('foot') ? ' foot' : '')
+                         + (p.el.classList.contains ('stepped') ? ' stepped' : '') + (! d.short && ! extra.length && ! (s.switches[sw] || {}).effects ? ' idle' : '');
             if (p.el.className !== want) p.el.className = want;
         });
     };
@@ -726,24 +727,11 @@ function presetSheet()
     } });
 }
 
-// The fader that is picked moves by the nudge buttons, and by the up and down arrow keys on a
-// keyboard. Both stand in for the board's Adjust knob (ENC 6) until the board exists.
-let nudgePicked = null;
-
-window.addEventListener ('keydown', (ev) =>
-{
-    if (GR.ui.tab !== 'mixer' || GR.ui.mixPage || GR.sheetStack.length || ! nudgePicked) return;
-    if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
-    const t = ev.target;
-    if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
-    ev.preventDefault();
-    nudgePicked ((ev.key === 'ArrowUp' ? 1 : -1) * (ev.shiftKey ? 0.1 : 1));
-});
-
+// The fader that is picked moves by the nudge buttons, and by the Adjust knob (ENC 6) and its stand-ins, the arrow keys
+// and a mouse wheel (GR.adjustable in core.js).
 GR.screens.mixer = (root) =>
 {
     const m = GR.state.mixer;
-    nudgePicked = null;
 
     if (! m.on)
     {
@@ -792,21 +780,17 @@ GR.screens.mixer = (root) =>
         nudgeBtns.forEach ((b) => { b.disabled = ! p; });
     };
 
-    const pick = (key) => { GR.ui.mixSel = key; showPicked(); };
+    const pick = (key) => { GR.ui.mixSel = key; showPicked(); if (GR.adj.key !== 'mix:' + key) GR.pickAdjust ('mix:' + key); };
 
     function nudge (d)
     {
         const p = built[GR.ui.mixSel];
         if (! p) return;
-        const from = p.o.db <= m.offDb + 0.5 ? (d > 0 ? -60 - d : m.offDb) : p.o.db;
-        const to = Math.round ((from + d) * 10) / 10;
-        const v = to < -60 ? m.offDb : Math.min (10, to);
+        const v = GR.stepDb (p.o.db, d);
         p.o.db = v;
         p.o.change (v);
         GR.render();
     }
-
-    nudgePicked = nudge;
 
     const strip = (o) =>
     {
@@ -824,6 +808,8 @@ GR.screens.mixer = (root) =>
 
         tint (el, o.colour);
         built[o.key] = { el, o };
+        GR.adjustable (el, o.name, { key: 'mix:' + o.key, text: () => GR.db (o.db), onPick: () => pick (o.key),
+                                    step: (dir, fine) => { GR.ui.mixSel = o.key; nudge (dir * (fine ? 0.1 : 1)); } });
         return el;
     };
 

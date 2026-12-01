@@ -280,7 +280,7 @@ function switchesPage (root, d)
         const who = what.track === null ? '' : what.track < 0 ? 'Cur' : 'T' + (what.track + 1);
 
         const colour = what.track !== null ? trackColour (what.track) : what.short && what.short !== 'Bank' ? pageColours.switches : extras.length ? trackColour (GR.linkTrack (extras[0].tgt)) : '';
-        return hue (h ('button', { class: 'pad build' + (idle ? ' idle' : ''), onclick: () => go ({ kind: 'switch', bank, sw }) },
+        return hue (h ('button', { class: 'pad build' + (idle ? ' idle' : ''), 'data-foot': sw, onclick: () => go ({ kind: 'switch', bank, sw }) },
             h ('span', { class: 'pad-n', text: sw < 9 ? String (sw + 1) : sw === 9 ? 'CTL3' : 'CTL4' }),
             h ('span', { class: 'pad-who', text: who }),
             h ('span', { class: 'pad-fn', text: what.short || (extras.length ? '' : 'None') }),

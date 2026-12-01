@@ -162,6 +162,8 @@ if grep -qsE '^on *= *1' "$remote"; then
 else
     line "      Phone screen: switched off (the Remote screen tab in the app switches it on)."
 fi
+if [ -f "$HOME/.config/autostart/gigrig-board-screen.desktop" ]; then line "      Board's screen: opens full screen after log-in (linux/board-screen.sh --off stops that)."
+else line "      Board's screen: not set to open after log-in (linux/board-screen.sh --on-start)."; fi
 line ""
 
 # ---- Claude Code ---------------------------------------------------------

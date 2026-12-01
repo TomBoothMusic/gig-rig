@@ -140,6 +140,20 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
         check (has (live, { "looper", "load", "late", "open" }) && live["looper"]["tracks"].size() == numLoopTracks && ! live.hasProperty ("mix"),
                "remote: the live part has the six tracks, and no mixer meters while the mixer is off");
 
+        {
+            // The board's screen lights the switch a foot is on and shows which one was stepped on last (live "feet").
+            const auto feet = [&api] { return api.live()["feet"]; };
+            const int pressesBefore = (int) feet()["p"][2];
+            const bool noneDown = feet()["d"].size() == 0 && feet()["p"].size() == numPedalSwitches;
+            api.pedal (2, true);
+            const auto held = feet();
+            const bool shownDown = held["d"].size() == 1 && (int) held["d"][0] == 2 && (int) held["p"][2] == pressesBefore + 1;
+            api.pedal (2, false);
+            const auto after = feet();
+            check (noneDown && shownDown && after["d"].size() == 0 && (int) after["p"][2] == pressesBefore + 1,
+                   "remote: the live part says which foot switch is down and counts each press, so the board's screen can light it");
+        }
+
         const int wicked = book.entryNamed ("Wicked Game");
         auto r = cmd ("{\"op\":\"song.load\",\"index\":" + juce::String (wicked) + "}");
         check (fine (r) && book.currentIndex() == wicked && told == 1 && api.commandsDone() == 1 && ! fine (cmd ("{\"op\":\"song.load\",\"index\":999}")),

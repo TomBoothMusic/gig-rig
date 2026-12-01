@@ -20,6 +20,10 @@
       Joins remote/index.html and its files into one file with no outside links, set to run
       as the demo only: the page to publish or to open straight from a disk.
 
+  python3 tools/remote_demo.py board out.html
+      The same demo inside a frame the size of the board's 8 inch screen, shrunk to fit, with a
+      pretend Adjust knob under it: the board screen demo, for looking at the layout on a phone.
+
 Only Python's own library is used.
 """
 import json, pathlib, re, sys, urllib.request
@@ -138,7 +142,7 @@ def top_up(base):
           f"described afresh {sorted(refreshed) or 'none'}, {len(out) // 1024} KB")
 
 
-def build(out):
+def build(out, board=False):
     page = (ROOT / "index.html").read_text(encoding="utf-8")
     body = re.search(r"<body>(.*)</body>", page, re.S).group(1)
     title = re.search(r"<title>.*?</title>", page, re.S).group(0)
@@ -151,9 +155,60 @@ def build(out):
     # Demo-only extras (not in index.html, so not in the rig's own page): the gear look sample.
     extras = "".join("<script>\n" + f.read_text(encoding="utf-8").replace("</script", "<\\/script") + "\n</script>\n"
                      for f in [ROOT / "gear-sample.js"] if f.exists())
-    body = body.replace("<script>GR.start();</script>", extras + "<script>window.GIGRIG_DEMO_ONLY = true; GR.start();</script>")
+    body = body.replace("<script>GR.start();</script>", extras + "<script>window.GIGRIG_DEMO_ONLY = true;"
+                        + (" window.GIGRIG_BOARD = true;" if board else "") + " GR.start();</script>")
     css = (ROOT / "app.css").read_text(encoding="utf-8")
     html = title + '\n<meta name="claude:viewport-fit-sides" content="cover">\n<style>\n' + css + "\n</style>\n" + body.strip() + "\n"
+    if board:
+        return html
+    pathlib.Path(out).write_text(html, encoding="utf-8")
+    print(f"Wrote {out}: {len(html) // 1024} KB")
+
+
+def build_board(out):
+    """The demo inside a frame the size of the board's 8 inch screen (1024 x 640 points, as linux/board-screen.sh
+    shows it), shrunk to fit whatever opens it, with a pretend Adjust knob underneath: for looking at the board's
+    layout on a phone. The page inside is exactly the demo, so it lays itself out as it would on the board."""
+    inner = build(None, board=True)
+    inner = "<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=1024'>" + inner + "</html>"
+    escaped = inner.replace("&", "&amp;").replace('"', "&quot;")
+    html = """<title>Board screen demo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root { color-scheme: dark; --bg: #0b0e12; --fg: #e8edf2; --muted: #95a1af; --line: #2a333e; --accent: #f2a93b; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, sans-serif; }
+body { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px));
+       padding-right: max(16px, env(safe-area-inset-right, 0px)); box-sizing: border-box; }
+.bezel { background: #050607; border: 1px solid var(--line); border-radius: 14px; padding: 10px; box-shadow: 0 10px 30px #000a; }
+.fit { position: relative; overflow: hidden; }
+iframe { position: absolute; left: 0; top: 0; width: 1024px; height: 640px; border: 0; transform-origin: 0 0; background: #11151a; }
+.knob { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.knob button { min-width: 64px; min-height: 48px; border-radius: 999px; border: 1px solid var(--line); background: #1e252e; color: var(--fg); font: 600 15px system-ui; }
+.knob button:active { background: var(--accent); color: #1a1203; }
+.knob span { color: var(--muted); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; font-size: 12px; }
+p { margin: 0; color: var(--muted); max-width: 640px; text-align: center; }
+@media (orientation: landscape) and (max-height: 560px) {
+  body { flex-direction: row; justify-content: center; padding-block: 6px; }
+  .knob { flex-direction: column; flex-wrap: nowrap; } p { display: none; } .bezel { padding: 6px; }
+}
+</style>
+<div class="bezel"><div class="fit" id="fit"><iframe id="screen" title="The board's screen" srcdoc="__INNER__"></iframe></div></div>
+<div class="knob"><button data-adj="-1" aria-label="Adjust anticlockwise">&#x21BA;</button><span>Adjust</span><button data-adj="1" aria-label="Adjust clockwise">&#x21BB;</button><button data-push="1">Push</button></div>
+<p>The board's 8 inch screen, drawn to scale (1024 x 640 points). Turn a phone on its side for a bigger view. Tap a fader or a setting, then turn Adjust. This is the demo: nothing reaches a rig.</p>
+<script>
+const frame = document.getElementById ('screen'), fit = document.getElementById ('fit');
+function size() {
+  const side = window.innerWidth > window.innerHeight && window.innerHeight <= 560;
+  const room = side ? Math.min (window.innerWidth - 120, (window.innerHeight - 26) * 1.6) : Math.min (window.innerWidth - 52, (window.innerHeight - 150) * 1.6);
+  const s = Math.max (0.25, Math.min (1.25, room / 1024));
+  frame.style.transform = 'scale(' + s + ')';
+  fit.style.width = Math.round (1024 * s) + 'px'; fit.style.height = Math.round (640 * s) + 'px';
+}
+window.addEventListener ('resize', size); size();
+document.querySelectorAll ('[data-adj]').forEach ((b) => b.addEventListener ('click', () => frame.contentWindow.postMessage ({ adjust: Number (b.dataset.adj) }, '*')));
+document.querySelector ('[data-push]').addEventListener ('click', () => frame.contentWindow.postMessage ({ push: true }, '*'));
+</script>
+""".replace("__INNER__", escaped)
     pathlib.Path(out).write_text(html, encoding="utf-8")
     print(f"Wrote {out}: {len(html) // 1024} KB")
 
@@ -165,5 +220,7 @@ if __name__ == "__main__":
         top_up(sys.argv[2].rstrip("/"))
     elif len(sys.argv) == 3 and sys.argv[1] == "build":
         build(sys.argv[2])
+    elif len(sys.argv) == 3 and sys.argv[1] == "board":
+        build_board(sys.argv[2])
     else:
         sys.exit(__doc__)

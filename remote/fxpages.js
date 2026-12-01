@@ -237,7 +237,7 @@ function switchesPage (root)
         const job = looperJob (sw);
         const name = names[sw] || (sw < 9 ? String (sw + 1) : sw === 9 ? 'CTL3' : 'CTL4');
         const colour = first ? (actionOf (first.action).chain || first.action >= 10 ? chainColour (first.chain) : switchColour()) : '';
-        return hue (h ('button', { class: 'pad build' + (first ? '' : ' idle'), onclick: () => go ({ kind: 'switch', sw }) },
+        return hue (h ('button', { class: 'pad build' + (first ? '' : ' idle'), 'data-foot': sw, onclick: () => go ({ kind: 'switch', sw }) },
             h ('span', { class: 'pad-n', text: name.replace (/^(SW|Switch) ?/, '') }),
             h ('span', { class: 'pad-who', text: first ? words.who : 'Looper' }),
             h ('span', { class: 'pad-fn', text: first ? words.what : (job || 'None') }),

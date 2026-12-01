@@ -798,6 +798,24 @@ juce::var RemoteApi::live()
         l->setProperty ("tuner", juce::var (to));
     }
 
+    // ---- the foot switches (the board's screen lights the switch a foot is on, and a switch page shows the one stepped on) ----
+    {
+        auto* fo = obj();
+        juce::Array<juce::var> down, presses;
+        const auto seen = pedalInput.seen();
+
+        for (int sw = 0; sw < numPedalSwitches; ++sw)
+        {
+            if (seen[(size_t) sw].down)
+                down.add (sw);
+            presses.add (seen[(size_t) sw].presses);
+        }
+
+        fo->setProperty ("d", down);
+        fo->setProperty ("p", presses);
+        l->setProperty ("feet", juce::var (fo));
+    }
+
     const auto drops = engine.dropoutStats();
     l->setProperty ("load", tidy (drops.peakLoad));
     l->setProperty ("late", drops.lateCallbacks);

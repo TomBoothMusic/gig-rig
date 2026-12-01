@@ -242,8 +242,11 @@ GR.makeDemoRig = (data) =>
         if (st().breakMusic[kind] && bm.playing && bm.up) { breakStep(); bm.up = false; bm.faded++; bm.knobOnBreak = false; }
     };
 
+    const feet = { down: new Set(), presses: Array (11).fill (0) };     // what the rig's live "feet" says (a finger on a pad is a foot)
+
     const pedal = (sw, down) =>
     {
+        if (sw >= 0 && sw < 11) { if (down) { if (! feet.down.has (sw)) feet.presses[sw]++; feet.down.add (sw); } else feet.down.delete (sw); }
         clearTimeout (press.timers[sw]);
         if (! down) return;
         startedPlaying ('onSwitch');
@@ -348,6 +351,7 @@ GR.makeDemoRig = (data) =>
             looper: { running: running(), bpm: beatMs > 0 ? Math.round (600000 / beatMs) / 10 : 0, bank: lo.bank, cur: lo.cur,
                       beat: beatMs > 0 ? Math.floor (since / beatMs) % beats : 0, bar: lo.bar > 0 ? Math.floor (since / lo.bar) : 0, ms: beatMs > 0 ? Math.round (since % beatMs) : -1, tracks },
             load: 0.21, late: 0, open: true,
+            feet: { d: [...feet.down], p: feet.presses.slice() },
         };
 
         const recSec = rec.on ? Math.round ((t - rec.since) / 1000) : rec.sec;

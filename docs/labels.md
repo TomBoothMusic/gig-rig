@@ -130,6 +130,8 @@ for an effect or an output), then the button down the left that holds the contro
 | **Stop: Immediate / Loop end** (Build) | When stopped it stops ... |
 | **Copy from song**, **Save as new song** (Build) | Start from another song, Save as a new song |
 | **DSP peak** (Rig) | Busiest moment |
+| **Adj** (top bar, board's screen and tablet) | The control the Adjust knob (ENC 6) is working on, and its value |
+| **Fine** (top bar) | The Adjust knob is moving in small steps (push the knob, or tap the Adj box, for big steps) |
 
 ## The Effects screen's pages (on the phone)
 

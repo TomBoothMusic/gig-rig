@@ -545,3 +545,71 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
 .forder-open { min-height: 58px; }
 .forder-note { margin: 0; }
 .picks.fdrives { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+
+/* ---- colour by place (Tom, 1 Dec 2026): each screen's own colour (core.js, tabs) on its button and along the top bar */
+.top { border-bottom: 2px solid color-mix(in srgb, var(--place, var(--accent)) 70%, transparent); }
+.tab .tab-ico { color: color-mix(in srgb, var(--place) 70%, var(--muted)); }
+.tab.on { color: var(--place); border-top-color: var(--place); background: color-mix(in srgb, var(--place) 10%, transparent); }
+.tab.on .tab-ico { color: var(--place); }
+@media (orientation: landscape) and (max-height: 520px) { .tab.on { border-left-color: var(--place); } }
+
+/* ---- the Adjust knob (ENC 6): the picked control, and what it is set to in the top bar */
+.adjustable.adj-on { outline: 2px solid var(--place, var(--accent)); outline-offset: 3px; border-radius: 10px; }
+.strip.adj-on { outline-offset: 1px; }
+.adj-read { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 42vw; border: 1px solid color-mix(in srgb, var(--place) 60%, var(--line));
+            background: color-mix(in srgb, var(--place) 14%, var(--panel2)); border-radius: 999px; padding: 3px 10px; font-size: 13px; white-space: nowrap; }
+.adj-read b { color: var(--place); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
+.adj-read .adj-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--muted); }
+.adj-read .adj-val { font-weight: 700; font-variant-numeric: tabular-nums; }
+.adj-read i { font-style: normal; font-size: 11px; font-weight: 800; background: var(--place); color: #111; border-radius: 999px; padding: 0 6px; }
+@media (max-width: 520px) { .adj-read .adj-name { display: none; } }
+
+/* ---- the real foot switches on the screen: a foot on a switch lights it, a switch stepped on flashes */
+.pad.foot { background: var(--accent); color: var(--accent-ink); }
+.pad.foot .pad-n, .pad.foot .pad-who, .pad.foot .pad-fx { color: inherit; }
+@keyframes stepped { from { box-shadow: 0 0 0 4px var(--fg); } to { box-shadow: 0 0 0 4px transparent; } }
+.stepped { animation: stepped 1.2s ease-out; }
+
+/* ---- the board's screen and a tablet on its side (html.rail, set by core.js): the screens' buttons as big coloured tiles
+   down the left edge, and each screen laid out to fit the 8 inch screen (1024 x 640 at the board's zoom) without scrolling */
+html.board-screen, html.board-screen body { user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+html.rail #app { grid-template: "tabs top" auto "tabs banner" auto "tabs main" 1fr / 104px minmax(0, 1fr); }
+html.rail .tabs { flex-direction: column; gap: 6px; padding: 8px 6px; border-top: 0; border-right: 1px solid var(--line); }
+html.rail .tab { flex: 1 1 0; min-height: 0; flex-direction: column; justify-content: center; gap: 6px; padding: 4px; font-size: 14px; color: var(--fg);
+                 border: 0; border-left: 5px solid color-mix(in srgb, var(--place) 55%, transparent); border-radius: 12px;
+                 background: color-mix(in srgb, var(--place) 9%, var(--panel2)); }
+html.rail .tab .tab-ico { display: block; width: 30px; height: 20px; color: var(--place); }
+html.rail .tab.on { background: color-mix(in srgb, var(--place) 34%, var(--panel2)); border-left-color: var(--place); color: #fff; }
+html.rail .tab.on .tab-ico { color: #fff; }
+html.rail .top { min-height: 48px; padding-left: 14px; }
+html.rail .song-name { font-size: 18px; }
+html.rail .toast { bottom: 20px; left: calc(50% + 52px); }
+html.rail .screen { padding: 10px 14px 12px; gap: 10px; }
+
+/* Looper: the six tracks along the top, the switches filling the rest of the screen */
+html.rail .screen-looper { height: 100%; }
+html.rail .looper-grid { flex: 1 1 auto; min-height: 0; grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
+html.rail .tracks { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+html.rail .track { min-height: 92px; }
+html.rail .looper-pads { display: flex; flex-direction: column; min-height: 0; max-width: none; }
+html.rail .looper-pads .pads:not(.ctl) { flex: 1 1 auto; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
+html.rail .pad { min-height: 0; } html.rail .pads.ctl .pad { min-height: 56px; } html.rail .pads.ctl { margin: 8px 0 0; }
+html.rail .pad-fn { font-size: 18px; } html.rail .pad-who, html.rail .pad-n { font-size: 13px; }
+
+/* Mixer: the faders run the whole height */
+html.rail .screen-mixer.faders { height: 100%; gap: 8px; }
+html.rail .screen-mixer .strips { min-height: 0; flex: 1 1 0; max-width: none; }
+html.rail .screen-mixer .nudge { max-width: none; }
+html.rail .screen-mixer .sends > .hint { display: none; }
+
+/* Pages of cards (Record, Tools, Rig, Songs' loaded song): two columns side by side instead of one long column */
+html.rail .screen-tools, html.rail .screen-rig { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; max-width: none; }
+html.rail .screen-tools > .note, html.rail .screen-rig > .note { grid-column: 1 / -1; }
+html.rail .screen-songs { max-width: none; }
+html.rail .screen-songs .songs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+html.rail .screen-effects, html.rail .screen-build { max-width: none; }
+/* Build: bigger track tiles and page buttons, as there is height to spare */
+html.rail .btile { min-height: 168px; } html.rail .btile b { font-size: 26px; } html.rail .btile-in { font-size: 15px; }
+html.rail .bnav { min-height: 84px; }
+/* Switch pages (Build and Effects): switch tiles as big as the Looper's pads */
+html.rail .pad.build { min-height: 104px; } html.rail .pads.ctl .pad.build { min-height: 72px; }
