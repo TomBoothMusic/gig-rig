@@ -813,6 +813,7 @@ juce::var RemoteApi::live()
 
         fo->setProperty ("d", down);
         fo->setProperty ("p", presses);
+        fo->setProperty ("pick", pedalInput.pickingSwitches());
         l->setProperty ("feet", juce::var (fo));
     }
 
@@ -1582,6 +1583,13 @@ juce::var RemoteApi::command (const juce::var& c)
     {
         engine.rigLock().noteTurnedAway();
         return failed ("The rig is locked. Hold Unlock to carry on.");
+    }
+
+    // A Switches page is open on a screen: feet pick a switch to edit and play nothing (asked again every second).
+    if (op == "feet.pick")
+    {
+        pedalInput.pickSwitches ((bool) c.getProperty ("on", false));
+        return ok();
     }
 
     if (op == "pedal")

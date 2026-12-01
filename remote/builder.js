@@ -289,8 +289,8 @@ function switchesPage (root, d)
 
     paint (root, pageColours.switches);
     root.append (
-        GR.pageHead (() => go (null), 'Build', 'Switches', 'Bank ' + (bank + 1),
-            h ('button', { class: 'btn tiny ghost', onclick: () => GR.ask ('Copy every switch of bank ' + (bank + 1) + ' onto bank ' + (2 - bank) + '?', 'Copy the bank', () => change ((x) => { x.banks[1 - bank] = x.banks[bank].slice(); })) }, 'Copy to B' + (2 - bank))),
+        GR.pageHead (() => go (null), 'Build', 'Switches', 'Bank ' + (bank + 1), [GR.feetChip(),
+            h ('button', { class: 'btn tiny ghost', onclick: () => GR.ask ('Copy every switch of bank ' + (bank + 1) + ' onto bank ' + (2 - bank) + '?', 'Copy the bank', () => change ((x) => { x.banks[1 - bank] = x.banks[bank].slice(); })) }, 'Copy to B' + (2 - bank))]),
         GR.chips ([{ id: 0, label: 'Bank 1' }, { id: 1, label: 'Bank 2' }], bank, (b) => { GR.ui.buildBank = b; GR.render(); }),
         h ('div', { class: 'build-switches' },
             h ('div', { class: 'pads' }, [0, 1, 2, 3, 4, 5, 6, 7, 8].map (tile)),
@@ -336,7 +336,7 @@ function switchPage (root, d, bank, sw)
     ] : null;
 
     root.append (
-        GR.pageHead (() => go ({ kind: 'switches' }), 'Switches', switchName (bank, sw), sw < 9 ? 'Bank ' + (bank + 1) : 'Both banks', steps),
+        GR.pageHead (() => go ({ kind: 'switches' }), 'Switches', switchName (bank, sw), sw < 9 ? 'Bank ' + (bank + 1) : 'Both banks', [GR.feetChip()].concat (steps || [])),
         main,
         section (sw < 9 && code ? 'Also on this press' : 'Does (combo)',
             extras.length ? h ('div', { class: 'blinks' }, extras.map (({ l, i }) =>

@@ -259,7 +259,7 @@ function switchesPage (root)
                 h ('button', { class: 'btn ghost', 'aria-label': 'More', onclick: () => GR.openSheet ({ title: 'Switches', build: (close) => [h ('div', { class: 'bmore' },
                     h ('button', { class: 'btn', onclick: () => { close(); save (true); } }, 'Save as default'),
                     from === 'song' ? h ('button', { class: 'btn danger-ghost', onclick: () => { close(); useDefault(); } }, 'Use default') : null)] }) }, '⋯'))),
-        GR.pageHead (() => go (null), 'Pedalboard', 'Switches', rows.length + ' of 6 rows'),
+        GR.pageHead (() => go (null), 'Pedalboard', 'Switches', rows.length + ' of 6 rows', GR.feetChip()),
         h ('div', { class: 'build-switches' },
             h ('div', { class: 'pads' }, [0, 1, 2, 3, 4, 5, 6, 7, 8].filter ((sw) => sw < names.length).map (tile)),
             h ('div', { class: 'pads ctl' }, [9, 10].filter ((sw) => sw < names.length).map (tile)),
@@ -333,7 +333,7 @@ function switchPage (root, sw)
 
     paint (root, first ? (actionOf (first.r.action).chain || first.r.action >= 10 ? chainColour (first.r.chain) : switchColour()) : switchColour());
     root.append (
-        GR.pageHead (() => go ({ kind: 'switches' }), 'Switches', name, first ? 'FX' : 'Looper', GR.stepButtons (sw, names.length, (to) => go ({ kind: 'switch', sw: to }), 'switch')),
+        GR.pageHead (() => go ({ kind: 'switches' }), 'Switches', name, first ? 'FX' : 'Looper', [GR.feetChip()].concat (GR.stepButtons (sw, names.length, (to) => go ({ kind: 'switch', sw: to }), 'switch'))),
         rowPicks (first ? first.r : null, (row) => setRow (first ? first.i : null, row), true),
         first ? section ('Also on this press',
             mineAt.length > 1 ? h ('div', { class: 'blinks' }, mineAt.slice (1).map (({ r, i }) =>

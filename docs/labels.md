@@ -132,6 +132,7 @@ for an effect or an output), then the button down the left that holds the contro
 | **DSP peak** (Rig) | Busiest moment |
 | **Adj** (top bar, board's screen and tablet) | The control the Adjust knob (ENC 6) is working on, and its value |
 | **Fine** (top bar) | The Adjust knob is moving in small steps (push the knob, or tap the Adj box, for big steps) |
+| **Feet: Pick** / **Feet: Play** (Switches pages) | Pick: stepping on a switch opens its page and nothing plays. Play: the switches work as on stage |
 
 ## The Effects screen's pages (on the phone)
 

@@ -622,11 +622,14 @@ function followFeet (f)
         e.classList.toggle ('foot', down.has (sw));
     });
 
+    let stepped = -1;
+
     if (feetSeen && f.p)
         f.p.forEach ((n, sw) =>
         {
             if (n > (feetSeen[sw] || 0))
             {
+                stepped = sw;
                 GR.lastFoot = { sw, at: performance.now() };
                 document.querySelectorAll ('[data-foot="' + sw + '"]').forEach ((e) =>
                 {
@@ -638,6 +641,55 @@ function followFeet (f)
         });
 
     feetSeen = (f.p || []).slice();
+
+    // On a Switches page a foot picks: stepping on a switch opens that switch's page (Tom, 1 Dec 2026).
+    if (stepped >= 0 && f.pick && GR.pickingSwitches())
+        GR.openSwitch (stepped);
+}
+
+// ---------------------------------------------------------------- the Switches pages: feet pick, nothing plays
+
+// While a Switches page (Build or Effects) is open, the rig sends a foot's press nowhere but here, so editing a song
+// never starts a loop or switches an effect (Tom, 1 Dec 2026). The page asks every second; if it stops (closed, frozen,
+// off the Wi-Fi) the rig lets the feet play again by itself within three seconds. Feet: Play hands them back by hand.
+const onSwitchesPage = () =>
+    (GR.ui.tab === 'build' && !! GR.ui.buildPage && /^switch/.test (GR.ui.buildPage.kind))
+ || (GR.ui.tab === 'effects' && !! GR.ui.fxView && /^switch/.test (GR.ui.fxView.kind));
+
+GR.pickingSwitches = () => ! GR.ui.feetPlay && onSwitchesPage();
+
+GR.openSwitch = (sw) =>
+{
+    if (GR.ui.tab === 'build') GR.ui.buildPage = { kind: 'switch', bank: GR.ui.buildBank || 0, sw };
+    else                       GR.ui.fxView = { kind: 'switch', sw };
+    const m = document.getElementById ('main');
+    if (m) m.scrollTop = 0;
+    GR.render();
+};
+
+/** The chip on the Switches pages: Feet: Pick (a foot opens that switch, nothing plays) or Feet: Play (as on stage). */
+GR.feetChip = () => h ('button', {
+        class: 'btn tiny feet-chip' + (GR.ui.feetPlay ? '' : ' on'),
+        onclick: () => { GR.ui.feetPlay = ! GR.ui.feetPlay; GR.render(); } },
+    GR.ui.feetPlay ? 'Feet: Play' : 'Feet: Pick');
+
+let pickAsked = false, pickAskedAt = 0, pickTab = '';
+
+// Feet: Play lasts until you leave these Switches pages (another screen, or a page that is not a Switches page).
+function settleFeetPlay()
+{
+    if (! onSwitchesPage() || GR.ui.tab !== pickTab) GR.ui.feetPlay = false;
+    pickTab = GR.ui.tab;
+}
+
+function askPicking()
+{
+    settleFeetPlay();
+    const want = GR.pickingSwitches();
+    if (want === pickAsked && (! want || performance.now() - pickAskedAt < 900)) return;
+    pickAsked = want;
+    pickAskedAt = performance.now();
+    backend.cmd ({ op: 'feet.pick', on: want }).catch (() => {});     // quiet: a locked rig or a lost connection just lapses
 }
 
 // ---------------------------------------------------------------- the frame and the loop
@@ -696,6 +748,7 @@ let renderOwed = false;
 
 GR.render = (force) =>
 {
+    settleFeetPlay();
     const main = document.getElementById ('main');
     if (! main || ! GR.state) return;
 
@@ -732,6 +785,7 @@ GR.render = (force) =>
     GR.renderSheets();
     GR.drawLock();
     GR.showAdjust();
+    askPicking();
     if (GR.live) liveTick();
 };
 
@@ -867,6 +921,7 @@ GR.start = () =>
     if (! tabs.some ((t) => t.id === GR.ui.tab)) GR.ui.tab = 'looper';
     frame();
     document.getElementById ('main').append (h ('p', { class: 'hint pad', text: 'Asking the rig…' }));
+    setInterval (askPicking, 1000);
     loop();
 };
 
