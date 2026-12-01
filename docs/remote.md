@@ -328,6 +328,11 @@ F13, F14 and F15 are keys an ordinary keyboard does not have. The plan is for th
 controller to send them for the knob (a Teensy can be a keyboard and a MIDI device at once), so
 the knob reaches the page with no delay over the network. Nothing is decided on the controller side yet.
 
+**Each screen's button opens its home page (Tom, 1 Dec 2026).** Tapping Build, Effects, Mixer or Record (a
+tile down the left, or a button along the bottom) always opens that screen's first page, never the switch,
+strip, effect or recording page that was last open there: you finish a job on a page and leave, and coming
+back you most likely want something else. Choices such as the mixer's bank and a strip's block are kept.
+
 **The foot switches.** The rig tells the page which switches a foot is on (the live part's
 `feet`). On the Looper a switch lights up while a foot is on it, exactly as when a finger is on
 it, and a switch that is stepped on flashes wherever the page draws it: the Looper's switches and

@@ -726,7 +726,7 @@ function frame()
         h ('div', { id: 'banner', class: 'banner', hidden: true }),
         h ('main', { id: 'main' }),
         h ('nav', { class: 'tabs', 'aria-label': 'Screens' }, tabs.map ((t) =>
-            h ('button', { class: 'tab', 'data-tab': t.id, style: { '--place': t.colour }, onclick: () => GR.go (t.id) },
+            h ('button', { class: 'tab', 'data-tab': t.id, style: { '--place': t.colour }, onclick: () => GR.go (t.id, true) },
                 h ('span', { class: 'tab-ico ico-' + t.id }), h ('span', { text: t.label })))),
         h ('div', { id: 'sheets' }),
         h ('div', { id: 'toast', class: 'toast', role: 'status' }));
@@ -734,8 +734,14 @@ function frame()
     liveHead = { beat, tempo, song, dot, beats: 0 };
 }
 
-GR.go = (tab) =>
+// A screen's own pages (a switch, a strip, an effect, a recording) live in these. A tap on a screen's tile or button opens
+// that screen's home page, never the page last left open there (Tom, 1 Dec 2026: you finish a job on a page and leave;
+// coming back you most likely want something else). Choices like the mixer's bank or a strip's block are kept.
+const subPages = ['buildPage', 'fxView', 'fxPage', 'fxMoving', 'mixPage', 'recPage'];
+
+GR.go = (tab, home) =>
 {
+    if (home) subPages.forEach ((k) => { GR.ui[k] = null; });
     GR.ui.tab = tab;
     GR.remember ('tab', tab);
     const main = document.getElementById ('main');
