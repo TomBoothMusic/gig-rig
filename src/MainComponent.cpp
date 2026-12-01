@@ -56,6 +56,15 @@ MainComponent::MainComponent()
         if (engine.effects().takePedal (event.sw, event.kind == PedalEvent::Kind::down, event.kind == PedalEvent::Kind::hold))
         {
             engine.loopReplay().noteSwitch (event);     // while recording, so a soundcheck can press it again
+
+            // A combo (linked looper actions) on this switch still fires: Tom put one on CTL3, which also
+            // switched an effect, and nothing happened (1 Dec 2026). The switch's own looper action stays away.
+            if (event.kind == PedalEvent::Kind::down)
+            {
+                auto links = event;
+                links.linksOnly = true;
+                engine.looper().pedal (links);
+            }
             return;
         }
 

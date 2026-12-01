@@ -656,6 +656,19 @@ void Looper::handle (const Message& m) noexcept
 
     runningBefore = running;
 
+    // A switch the effects took (MainComponent): its own looper action stays away, as it always has,
+    // but the combo the builder put on it still fires, on the press only.
+    if (m.event.linksOnly)
+    {
+        if (m.event.kind == PedalEvent::Kind::down)
+        {
+            fireAssigns (LoopAssign::Source::pedal, bank, sw);
+            drainAssigns();
+            placeReturningTracks();
+        }
+        return;
+    }
+
     switch (m.event.kind)
     {
         case PedalEvent::Kind::down:  handleDown (sw, m.event.isDouble); break;

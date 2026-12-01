@@ -55,7 +55,8 @@ juce::String LoopReplay::lineFor (const Step& s)
         t << "effect switch " << (s.event.sw + 1) << " " << (s.event.kind == PedalEvent::Kind::down ? "down" : "up");
     else
         t << "switch " << (s.event.sw + 1) << " "
-          << (s.event.kind == PedalEvent::Kind::up ? "up" : s.event.kind == PedalEvent::Kind::hold ? "hold" : (s.event.isDouble ? "down double" : "down"));
+          << (s.event.kind == PedalEvent::Kind::up ? "up" : s.event.kind == PedalEvent::Kind::hold ? "hold" : (s.event.isDouble ? "down double" : "down"))
+          << (s.event.linksOnly && s.event.kind == PedalEvent::Kind::down ? " links" : "");
 
     return t + "\n";
 }
@@ -158,7 +159,7 @@ LoopReplay::Tape LoopReplay::parse (const juce::String& text)
             if (s.event.sw < 0 || s.event.sw >= numPedalSwitches)
                 continue;
 
-            if (words[2] == "down")         { s.event.kind = PedalEvent::Kind::down; s.event.isDouble = words.size() > 3 && words[3] == "double"; }
+            if (words[2] == "down")         { s.event.kind = PedalEvent::Kind::down; s.event.isDouble = words.contains ("double"); s.event.linksOnly = words.contains ("links"); }
             else if (words[2] == "up")      s.event.kind = PedalEvent::Kind::up;
             else if (words[2] == "hold")    s.event.kind = PedalEvent::Kind::hold;
             else                            continue;

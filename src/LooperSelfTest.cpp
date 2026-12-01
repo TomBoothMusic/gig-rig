@@ -1100,6 +1100,44 @@ void runLooperSelfTest (const Check& check)
     }
 
     {
+        // A switch the effects took (1 Dec 2026): Tom's combo on CTL3 did nothing, because CTL3 also switched
+        // an effect and the looper never heard it. Now the looper hears such a press as "links only": the
+        // combo fires, and the switch's own looper action still stays away.
+        Rig rig (96000.0, 64, 384, 448, "Dancing Moon");
+        const auto start = rig.tap (3);
+        rig.run (192000 - (rig.time - start));
+        rig.tap (3);
+        const auto bar = rig.bar();
+        rig.run ((start + 2 * bar - 4992) - rig.time);
+        rig.tap (4);
+        rig.run ((start + 3 * bar - 4992) - rig.time);
+        rig.tap (4);
+        rig.run ((start + 4 * bar + 30016) - rig.time);
+        rig.tap (8);
+        rig.runSeconds (1.0);
+
+        const auto linksOnly = [&] (int sw)
+        {
+            PedalEvent e;
+            e.kind = PedalEvent::Kind::down;
+            e.sw = sw;
+            e.linksOnly = true;
+            rig.looper.pedal (e);
+            rig.run (rig.block * 8);
+            e.kind = PedalEvent::Kind::up;
+            rig.looper.pedal (e);       // ignored: only the press counts
+            rig.run (rig.block);
+        };
+
+        linksOnly (3);                  // switch 4 has its own action (track 4) and no links: nothing happens
+        check (rig.track (3).state == TrackState::stopped && rig.track (4).state == TrackState::stopped && rig.track (5).state == TrackState::empty,
+               "a switch the effects took does not do its own looper action");
+        linksOnly (9);                  // CTL3's links
+        check (rig.track (3).state == TrackState::playing && rig.track (4).state == TrackState::playing && rig.track (5).state == TrackState::recording,
+               "a switch the effects took still fires its combo: CTL3 plays tracks 4 and 5 and records track 6");
+    }
+
+    {
         const auto zombie = selfTestSong ("Zombie");
         check (decodeRcFunction (218).push == LoopAction::playStop && decodeRcFunction (218).track == 1
                  && describeSong (zombie).contains ("Switch 6: T2 play/stop"),

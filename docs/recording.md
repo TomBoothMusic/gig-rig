@@ -241,6 +241,6 @@ Saved words, never to be renamed: record points `none`, `raw`, `effects`, `loope
 name words `raw`, `after effects`, `after looper` are in recordings Tom already has. So are the
 `soundcheck: <file> = socket <n>` lines of `About this recording.txt`, and the marker files
 `Keep.txt` and `Copied to USB.txt`. So is `Looper presses.txt` and its lines (`rate =`, `start: song = ..., loops = none`,
-`<sample>: switch <n> down|down double|up|hold`, `<sample>: clear all`, `<sample>: song = <name>`,
+`<sample>: switch <n> down|down double|down links|up|hold` (`links`, added 1 Dec 2026: a switch the effects took, only its combo fires), `<sample>: clear all`, `<sample>: song = <name>`,
 `<sample>: kick <strength>`, `<sample>: effect switch <n> down|up`, `<sample>: pedal <position>`,
 `switch at start: <n> chain <c> action <a> = on|off`, `pedal at start = <position>`).
