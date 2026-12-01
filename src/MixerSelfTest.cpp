@@ -7,6 +7,7 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <memory>
 
 // Checks for the mixer stage (26 Nov 2026), run by the automatic builds (GigRig --self-test).
 // The mixer's own blocks (EQ, compressor, notches, limiter, delay) are checked in
@@ -26,7 +27,10 @@ namespace
 
     struct Bench
     {
-        AudioEngine engine;
+        // The engine lives on the heap (1 Dec 2026): it is about 270 KB, this file makes two dozen benches in one
+        // function, and the Windows compiler gives each its own room on the stack, which overflowed 8 MB.
+        std::unique_ptr<AudioEngine> ownEngine = std::make_unique<AudioEngine>();
+        AudioEngine& engine = *ownEngine;
         double rate;
         std::vector<std::vector<float>> ins, outs;
         std::vector<const float*> inPtrs;

@@ -34,9 +34,10 @@ struct PedalEvent
     Kind kind = Kind::down;
     int sw = 0;
     bool isDouble = false;      // down only: the second press of a double-press
-    double seconds = 0.0;       // when it happened, on the decoder's clock
     bool linksOnly = false;     // down only: the effects took this switch, so the looper does only the
-                                // switch's linked actions (its combo), never its own (Tom, 1 Dec 2026)
+                                // switch's linked actions (its combo), never its own (Tom, 1 Dec 2026).
+                                // Kept beside isDouble so a PedalEvent stays 24 bytes.
+    double seconds = 0.0;       // when it happened, on the decoder's clock
 };
 
 /** Turns presses and releases into press, hold and double-press. Pure logic
