@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <map>
+#include <memory>
 
 // Checks for stage 2 (press, hold, double-press) and stage 3 (the looper),
 // run by the automatic builds. The looper is driven the way the audio device
@@ -291,7 +292,8 @@ void runLooperSelfTest (const Check& check)
     // The first loop: it sets the tempo, and comes back exactly where it was played
     // =========================================================================
     {
-        Rig rig (48000.0, 64, 150, 250, "Standard layout");
+        auto rigOwner = std::make_unique<Rig> (48000.0, 64, 150, 250, "Standard layout");
+        auto& rig = *rigOwner;
         const auto f = [&] (juce::int64 t) { return rig.instrument (t, 6); };      // track 1 hears socket 7 (acoustic and stomp)
 
         const auto start = rig.tap (0);
@@ -331,7 +333,8 @@ void runLooperSelfTest (const Check& check)
 
     // ---- no click at the loop point, with a real-world mismatch -----------------
     {
-        Rig rig (48000.0, 64, 150, 250, "Standard layout");
+        auto rigOwner = std::make_unique<Rig> (48000.0, 64, 150, 250, "Standard layout");
+        auto& rig = *rigOwner;
         // A steady low note that does not fit the loop: with no crossfade it would jump at the loop point.
         rig.instrument = [] (juce::int64 t, int) { return 0.5f * (float) std::sin ((double) t * 2.0 * juce::MathConstants<double>::pi * 110.3 / 48000.0); };
 
@@ -362,7 +365,8 @@ void runLooperSelfTest (const Check& check)
     // A second track: waits for the bar, ends on the bar, stays lined up
     // =========================================================================
     {
-        Rig rig (48000.0, 64, 150, 250, "Standard layout");
+        auto rigOwner = std::make_unique<Rig> (48000.0, 64, 150, 250, "Standard layout");
+        auto& rig = *rigOwner;
 
         const auto start = rig.tap (0);
         rig.run (192000 - (rig.time - start));
@@ -416,7 +420,8 @@ void runLooperSelfTest (const Check& check)
     // A press just after the bar line counts as on it, and nothing played is lost
     // =========================================================================
     {
-        Rig rig (96000.0, 64, 384, 448, "Standard layout");
+        auto rigOwner = std::make_unique<Rig> (96000.0, 64, 384, 448, "Standard layout");
+        auto& rig = *rigOwner;
 
         const auto start = rig.tap (0);
         rig.run (384000 - (rig.time - start));
@@ -459,7 +464,8 @@ void runLooperSelfTest (const Check& check)
     // The first loop starts a little before the press, so an attack struck with the switch is kept
     // =========================================================================
     {
-        Rig rig (96000.0, 64, 384, 448, "Standard layout", false, 0, 30);
+        auto rigOwner = std::make_unique<Rig> (96000.0, 64, 384, 448, "Standard layout", false, 0, 30);
+        auto& rig = *rigOwner;
         const auto lead = (juce::int64) 2880;           // 30 ms
 
         rig.runSeconds (1.0);
@@ -487,7 +493,8 @@ void runLooperSelfTest (const Check& check)
     // Tom's presses on 22 Nov 2026, replayed: four bass takes on track 2, cleared or undone between
     // =========================================================================
     {
-        Rig rig (96000.0, 64, 384, 448, "Standard layout", false, 0, 0);
+        auto rigOwner = std::make_unique<Rig> (96000.0, 64, 384, 448, "Standard layout", false, 0, 0);
+        auto& rig = *rigOwner;
         rig.runSeconds (1.0);
         const auto start = rig.tap (0);
         rig.run (437568 - (rig.time - start));
@@ -534,7 +541,8 @@ void runLooperSelfTest (const Check& check)
     // Tom's Dreams session of 23 Nov 2026, replayed press for press
     // =========================================================================
     {
-        Rig rig (96000.0, 64, 384, 448, "Dreams", false, 0, 0);
+        auto rigOwner = std::make_unique<Rig> (96000.0, 64, 384, 448, "Dreams", false, 0, 0);
+        auto& rig = *rigOwner;
         rig.runSeconds (1.0);
         const auto zero = rig.time;
         const auto at = [&] (double seconds) { const auto t = zero + (juce::int64) (seconds * 96000.0 / 64) * 64; if (t > rig.time) rig.run (t - rig.time); };
@@ -580,7 +588,8 @@ void runLooperSelfTest (const Check& check)
     // Dreams: switch 4 plays track 4 and stops every other track, so track 4 starts from its own beginning
     // =========================================================================
     {
-        Rig rig (96000.0, 64, 384, 448, "Dreams");
+        auto rigOwner = std::make_unique<Rig> (96000.0, 64, 384, 448, "Dreams");
+        auto& rig = *rigOwner;
         const auto start = rig.tap (0);
         rig.run (192000 - (rig.time - start));
         rig.tap (0);                                    // track 1: one bar of 2 s
@@ -620,7 +629,8 @@ void runLooperSelfTest (const Check& check)
     // =========================================================================
     for (const auto pressInBar : { 70016, 150016 })       // a bit after a bar line, and a bit before the next one
     {
-        Rig rig (96000.0, 64, 384, 448, "Dreams");
+        auto rigOwner = std::make_unique<Rig> (96000.0, 64, 384, 448, "Dreams");
+        auto& rig = *rigOwner;
         const auto start = rig.tap (0);
         rig.run (192000 - (rig.time - start));
         rig.tap (0);                                    // track 1: one bar of 2 s
@@ -670,7 +680,8 @@ void runLooperSelfTest (const Check& check)
     // Preset bar counts: Dirty Slap (4, 4, free, 4, 12 and 2 bars)
     // =========================================================================
     {
-        Rig rig (96000.0, 64, 300, 594, "Fixture: preset bars");
+        auto rigOwner = std::make_unique<Rig> (96000.0, 64, 300, 594, "Fixture: preset bars");
+        auto& rig = *rigOwner;
         const auto start = rig.tap (0);
         rig.run (609600 - (rig.time - start));          // 6.35 s: 4 bars at 151.2 BPM
         rig.tap (0);
@@ -696,7 +707,8 @@ void runLooperSelfTest (const Check& check)
 
     // ---- the other way to treat the first loop: the song's saved tempo ----------
     {
-        Rig rig (48000.0, 64, 150, 250, "Fixture: preset bars", true);
+        auto rigOwner = std::make_unique<Rig> (48000.0, 64, 150, 250, "Fixture: preset bars", true);
+        auto& rig = *rigOwner;
         check (rig.looper.snapshot().tempoKnown && rig.bar() == 76190, "with the saved-tempo option, the tempo is known before anything is recorded");
         const auto start = rig.tap (0);
         rig.run ((start + 4 * 76190 + 64) - rig.time);
@@ -708,7 +720,8 @@ void runLooperSelfTest (const Check& check)
     // =========================================================================
     {
         // Track 1 of this layout hears the vocal (socket 6) and the acoustic (socket 7).
-        Rig rig (48000.0, 64, 150, 250, "Two sources per track", false, 3);
+        auto rigOwner = std::make_unique<Rig> (48000.0, 64, 150, 250, "Two sources per track", false, 3);
+        auto& rig = *rigOwner;
         const auto start = rig.tap (0);
         rig.run (96000 - (rig.time - start));
         rig.tap (0);
@@ -763,7 +776,8 @@ void runLooperSelfTest (const Check& check)
 
     // Three sources on one track (26 Nov 2026: vocal, a guitar and the stomp in one press): three lanes.
     {
-        Rig rig (48000.0, 64, 150, 250, "Two sources per track");
+        auto rigOwner = std::make_unique<Rig> (48000.0, 64, 150, 250, "Two sources per track");
+        auto& rig = *rigOwner;
         rig.tap (7 - 1);                                // bank 2
         const auto start = rig.tap (4);                 // track 6 rec/play: vocal (socket 6), acoustic (7) and electric (8)
         rig.run (96000 - (rig.time - start));
@@ -778,7 +792,8 @@ void runLooperSelfTest (const Check& check)
 
     // The default routing mixes the lanes back together, so nothing changes for a song that does not split.
     {
-        Rig rig (48000.0, 64, 150, 250, "Two sources per track");
+        auto rigOwner = std::make_unique<Rig> (48000.0, 64, 150, 250, "Two sources per track");
+        auto& rig = *rigOwner;
         const auto start = rig.tap (0);
         rig.run (96000 - (rig.time - start));
         rig.tap (0);
@@ -793,7 +808,8 @@ void runLooperSelfTest (const Check& check)
     // A hold on the very press that started a recording throws the take away
     // =========================================================================
     {
-        Rig rig (48000.0, 64, 150, 250, "One press per track");
+        auto rigOwner = std::make_unique<Rig> (48000.0, 64, 150, 250, "One press per track");
+        auto& rig = *rigOwner;
         rig.hold (0);
         check (rig.track (0).state == TrackState::empty && ! rig.track (0).hasAudio && rig.count (LoopLogEntry::Kind::recordingCancelled, 0) == 1,
                "holding the switch that just started a first recording cancels it and leaves the track empty");
@@ -813,7 +829,8 @@ void runLooperSelfTest (const Check& check)
     // Overdub, undo and redo, and a press that turns into a hold or a double-press
     // =========================================================================
     {
-        Rig rig (48000.0, 64, 150, 250, "One press per track");
+        auto rigOwner = std::make_unique<Rig> (48000.0, 64, 150, 250, "One press per track");
+        auto& rig = *rigOwner;
         const auto f = [&] (juce::int64 t) { return rig.instrument (t, 6); };
         const auto start = rig.tap (0);
         rig.run (96000 - (rig.time - start));
@@ -917,7 +934,8 @@ void runLooperSelfTest (const Check& check)
     // Stop and start again from the top; all start/stop; undo of a whole recording
     // =========================================================================
     {
-        Rig rig (48000.0, 256, 150, 250, "Standard layout");
+        auto rigOwner = std::make_unique<Rig> (48000.0, 256, 150, 250, "Standard layout");
+        auto& rig = *rigOwner;
         const auto f = [&] (juce::int64 t) { return rig.instrument (t, 6); };
         const auto start = rig.tap (0);
         rig.run (192000 - (rig.time - start));
@@ -977,7 +995,8 @@ void runLooperSelfTest (const Check& check)
     // =========================================================================
     {
         // One recording at a time: pressing another track finishes the one being recorded and plays it.
-        Rig rig (96000.0, 64, 384, 448, "Dirty Slap");
+        auto rigOwner = std::make_unique<Rig> (96000.0, 64, 384, 448, "Dirty Slap");
+        auto& rig = *rigOwner;
         const auto start = rig.tap (0);                 // track 1 records
         rig.run (192000 - (rig.time - start));
         rig.tap (2);                                    // switch 3 = track 2 rec/play, pressed while track 1 is still recording
@@ -1025,7 +1044,8 @@ void runLooperSelfTest (const Check& check)
 
     {
         // Throw Your Arms: track 3 goes into record each time track 1 plays.
-        Rig rig (96000.0, 64, 384, 448, "Throw Arms");
+        auto rigOwner = std::make_unique<Rig> (96000.0, 64, 384, 448, "Throw Arms");
+        auto& rig = *rigOwner;
         const auto start = rig.tap (0);
         rig.run (192000 - (rig.time - start));
         rig.tap (0);
@@ -1046,7 +1066,8 @@ void runLooperSelfTest (const Check& check)
 
     {
         // Kiss Me: switch 5 records track 5 and brings track 3 in under it, from track 3's first bar.
-        Rig rig (96000.0, 64, 384, 448, "Kiss Me");
+        auto rigOwner = std::make_unique<Rig> (96000.0, 64, 384, 448, "Kiss Me");
+        auto& rig = *rigOwner;
         const auto start = rig.tap (0);                 // track 1: one bar of 2 s
         rig.run (192000 - (rig.time - start));
         rig.tap (0);
@@ -1075,7 +1096,8 @@ void runLooperSelfTest (const Check& check)
 
     {
         // Dancing in the Moonlight: CTL3 plays tracks 4, 5 and 6. Play on an empty track records (the RC-600's rule).
-        Rig rig (96000.0, 64, 384, 448, "Dancing Moon");
+        auto rigOwner = std::make_unique<Rig> (96000.0, 64, 384, 448, "Dancing Moon");
+        auto& rig = *rigOwner;
         const auto start = rig.tap (3);                 // track 4: one bar of 2 s
         rig.run (192000 - (rig.time - start));
         rig.tap (3);
@@ -1103,7 +1125,8 @@ void runLooperSelfTest (const Check& check)
         // A switch the effects took (1 Dec 2026): Tom's combo on CTL3 did nothing, because CTL3 also switched
         // an effect and the looper never heard it. Now the looper hears such a press as "links only": the
         // combo fires, and the switch's own looper action still stays away.
-        Rig rig (96000.0, 64, 384, 448, "Dancing Moon");
+        auto rigOwner = std::make_unique<Rig> (96000.0, 64, 384, 448, "Dancing Moon");
+        auto& rig = *rigOwner;
         const auto start = rig.tap (3);
         rig.run (192000 - (rig.time - start));
         rig.tap (3);
@@ -1148,7 +1171,8 @@ void runLooperSelfTest (const Check& check)
     // Linked actions (Dreams) and stopping at the end of the loop (the "loop-end stops" fixture, once Songbird)
     // =========================================================================
     {
-        Rig rig (48000.0, 64, 150, 250, "Dreams");
+        auto rigOwner = std::make_unique<Rig> (48000.0, 64, 150, 250, "Dreams");
+        auto& rig = *rigOwner;
         const auto start = rig.tap (0);
         rig.run (96000 - (rig.time - start));
         rig.tap (0);                                    // T1: 1 bar
@@ -1174,7 +1198,8 @@ void runLooperSelfTest (const Check& check)
 
     // ---- the saved tempo as a guide: it says how many bars the first loop was ----
     {
-        Rig rig (48000.0, 64, 150, 250, "Dreams");      // saved at 120.6 BPM, track 1 has no preset length
+        auto rigOwner = std::make_unique<Rig> (48000.0, 64, 150, 250, "Dreams");      // saved at 120.6 BPM, track 1 has no preset length
+        auto& rig = *rigOwner;
         const auto start = rig.tap (0);
         rig.run (64 * 4600 - (rig.time - start));       // 6.13 s: three bars played a touch fast, at 117.4 BPM
         rig.tap (0);
@@ -1183,7 +1208,8 @@ void runLooperSelfTest (const Check& check)
     }
 
     {
-        Rig rig (48000.0, 64, 150, 250, "Fixture: slow tempo");    // saved at 88.2 BPM
+        auto rigOwner = std::make_unique<Rig> (48000.0, 64, 150, 250, "Fixture: slow tempo");    // saved at 88.2 BPM
+        auto& rig = *rigOwner;
         const auto start = rig.tap (0);
         rig.run (64 * 4000 - (rig.time - start));           // 5.33 s: two bars at 90 BPM
         rig.tap (0);
@@ -1192,7 +1218,8 @@ void runLooperSelfTest (const Check& check)
     }
 
     {
-        Rig rig (48000.0, 64, 150, 250, "Fixture: loop-end stops");
+        auto rigOwner = std::make_unique<Rig> (48000.0, 64, 150, 250, "Fixture: loop-end stops");
+        auto& rig = *rigOwner;
         const juce::int64 bar = 48000;
         const auto start = rig.tap (0);
         rig.run (bar - (rig.time - start));
@@ -1219,7 +1246,8 @@ void runLooperSelfTest (const Check& check)
     // Five minutes: no drift
     // =========================================================================
     {
-        Rig rig (96000.0, 64, 300, 594, "Standard layout");
+        auto rigOwner = std::make_unique<Rig> (96000.0, 64, 300, 594, "Standard layout");
+        auto& rig = *rigOwner;
         const auto start = rig.tap (0);
         rig.run (64 * 5777 - (rig.time - start));       // an awkward length: 3.851 s
         rig.tap (0);
