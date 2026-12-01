@@ -70,6 +70,7 @@ private:
     juce::uint32 listsAt = 0;
     juce::StringArray presetList, actList, venueList, monitorList;
     juce::StringArray drivePresets;                         // presets made only of drives (the Drive page swaps them)
+    juce::StringArray ampModels;                            // the amp models (.nam) in the models folder, by name (the Amp page picks one)
     std::map<juce::String, fx::ChainModel> presetModels;    // every preset as read with the lists, so the state can trace chains to presets cheaply
     PresetLoader cachedLoader() const;
     std::vector<RecordingLibrary::Info> recordingList;

@@ -308,6 +308,8 @@ summary { cursor: pointer; color: var(--muted); }
 .pedal-page { display: grid; grid-template-columns: 1fr; gap: 12px; }
 .pedal-hero { width: 96px; margin: 0 auto; }
 .pedal-page > .blocks { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.pedal-model { grid-column: 1 / -1; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.pedal-model h3 { margin: 0 0 8px; }
 @media (min-width: 700px) { .pedal-page { grid-template-columns: 150px minmax(0, 1fr); align-items: start; } .pedal-hero { width: 150px; } .pedal-name { font-size: 13px; } .pedal-hero .pedal-name { font-size: 14px; } .pedal-lamp { width: 10px; height: 10px; } }
 @media (orientation: landscape) and (max-height: 520px) { .pedal-page { grid-template-columns: 84px minmax(0, 1fr); align-items: start; } .pedal-hero { width: 84px; } }
 

@@ -467,7 +467,9 @@ function pedalPage (root, c, i)
                     h ('button', { class: 'btn tiny', disabled: i === chain.slots.length - 1, onclick: () => move (i + 1) }, 'Move ▸'),
                     h ('button', { class: 'btn tiny danger-ghost', onclick: remove }, 'Remove'),
                 ],
-            }))));
+            })),
+            // The amp's model, as big buttons (Tom, 1 Dec 2026: tapping the amp gave no way to choose the model).
+            slot.type === 'amp' && GR.ampPicks ? h ('div', { class: 'pedal-model' }, h ('h3', { text: 'Model' }), GR.ampPicks (c, i)) : null));
 }
 
 // The pedalboard's rows and the number of faders in a bank follow the width of the screen.

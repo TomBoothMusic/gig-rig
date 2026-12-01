@@ -143,6 +143,7 @@ Added 1 Dec 2026 with the Order, Drive and Switches pages. The words saved in so
 | **Order** | The chain's effects in order, to move them. **Moving**: the one picked up. **▲ Here**, **▼ Here**: tap to put it there. |
 | **Edit** | Opens that effect's own page with its knobs. |
 | **Drive** | The chain's drives and boosts, and the drive preset. **Preset**: which drive preset the chain uses; one tap swaps it. **Baseline** under a name: one of the starters built into the app. |
+| **Amp** | The chain's amp: which amp model it plays. **Model**: the amp models as buttons (**Clean**, **Break Up**, **Driven**; the name under each is the amp they were captured from, **Dream 65**). Also under the knobs on the amp's own page. **Input / Output**: the amp's two knobs (how hard the model is driven, and its level). |
 | **Add drive** | Stacks a drive preset on a chain that has none, in front of the amp. |
 | **Update preset** | Saves the knobs turned back into the presets the chain was made from (every song that names them gets the change). |
 | **Keep for song** | Keeps the chain as it is now (which presets, which knobs) for the loaded song. |

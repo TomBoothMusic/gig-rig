@@ -634,6 +634,15 @@ GR.makeDemoRig = (data) =>
                 return ok ('"' + s.songs[s.current].name + '" follows the default\'s switches.');
             case 'fx.slotOn':           return setBlock ((fx.chains[c.chain] || { slots: [] }).slots[c.slot], 'on', c.on);
             case 'fx.param':            return setBlock ((fx.chains[c.chain] || { slots: [] }).slots[c.slot], c.id, c.value);
+            case 'fx.text':
+            {
+                // The amp's model by name (the Amp page): the demo has no sound, so only the name changes.
+                const slot = (fx.chains[c.chain] || { slots: [] }).slots[c.slot];
+                if (! slot) return fail ('That effect is not there any more.');
+                if (c.key === 'model' && ! (s.fxAmps || []).includes (c.value)) return fail ('There is no amp model called "' + c.value + '" in the models folder.');
+                slot.t = Object.assign ({}, slot.t, { [c.key]: c.value });
+                return ok ('Model: ' + c.value);
+            }
             case 'fx.add':
             {
                 const ch = fx.chains[c.chain], type = s.fxCatalogue.find ((e) => e.id === c.type);

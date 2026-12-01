@@ -258,7 +258,7 @@ orders as before, and nothing about the sound.
 
 Tom's ask after the big-button looper builder: "something similar in the effects", with the same
 rule (many pages, few big buttons, short labels) and each page in its chain's colour from the mixer
-as a soft tint. Under the pedalboard are three ways in (`remote/fxpages.js`):
+as a soft tint. Under the pedalboard are the ways in (`remote/fxpages.js`):
 
 - **Order.** One big row per effect, in chain order. Tap one (it says **Moving**), then tap its new
   place (the rows say **▲ Here** or **▼ Here**); tap it again to put it back. The lamp beside each
@@ -271,6 +271,14 @@ as a soft tint. Under the pedalboard are three ways in (`remote/fxpages.js`):
   swaps are one tap. A chain with no drive can **Add drive**. **Update preset** saves the knobs
   turned back into the presets, **Keep for song** keeps the whole chain (which drive included) for
   the song.
+- **Amp** (added 1 Dec 2026, Tom: tapping the amp gave no way to choose the model, so a new song's
+  chain could only get the clean amp by copying it from another song). Shown when the chain has an
+  amp. One big button per amp model in the models folder (`fxAmps` in the state: **Clean**,
+  **Break Up**, **Driven**, with **Dream 65** under each); one tap plays it at once (`fx.text`,
+  `key` `model`), fading across with no click. The same buttons sit under the knobs on the amp's own
+  page, so tapping the amp on the pedalboard shows them too. **Keep for song** keeps it for the song
+  (the song file's `model` setting, as the laptop's Model box writes it); **Update preset** writes
+  it into the chain's presets.
 - **Switches.** Every foot switch as a tile: what it does for the effects (in its chain's colour) or
   **Looper** and the looper's job there (dim). A switch's page picks what it does (**Looper**,
   **FX on/off**, **Chain**, **A/B**, **Wah**, **Whammy**, **Throw**, **Harmony**, **Next amp**,
@@ -466,6 +474,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `fx.save` | `chain`, `name`: the whole chain as one preset |
 | `fx.update` | `chain`: the chain's changes back into the presets it was made from |
 | `fx.stack` | `chain`, `name`: one more preset stacked on the chain, in front of the amp, as "Add to chain" does |
+| `fx.text` | `chain`, `slot`, `key` (`model` for the amp, `file` for a response file), `value`: a name in its folder, never a path. An amp model must be one of the state's `fxAmps` |
 | `fx.swap` | `chain`, `part` (its place in the chain's `recipe`, 0 first), `name`: swaps that preset for another. Only its effects change when the chain still matches its presets (`matches` in the state); otherwise the chain is built afresh from them, and the answer says so |
 | `fx.switches` | `rows`: up to 6 `{ sw, chain, action }` (the state's `fxSwitches.rows`; `action` as in `EffectsRack::PedalAssign`, 10 + k = effect k on or off). Live at once; a switch with no row is the looper's |
 | `fx.keepSwitches` | `asDefault`: writes the switch rows into the loaded song's file (or the default sounds) as `switch` lines, and nothing else |

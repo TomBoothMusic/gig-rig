@@ -5,13 +5,14 @@
  *
  *   Order     which place each effect has in the chain: tap one, then tap its new place.
  *   Drive     the chain's drives on and off, and the drive preset swapped in one tap.
+ *   Amp       which amp model the chain's amp plays (Tom's Dream '65 captures), one tap each.
  *   Switches  what each foot switch does for the effects, or hands it back to the looper
  *             (and from there to a looper combo on the Build screen).
  *
  * Colour by place (Tom, 1 Dec 2026): a chain's pages wear the mixer's colour for that chain as a soft
  * tint; the Switches pages wear the builder's switch colour, and each switch the colour of its chain.
  *
- * Orders: fx.move, fx.slotOn, fx.stack, fx.swap, fx.update, song.keep, fx.switches, fx.keepSwitches,
+ * Orders: fx.move, fx.slotOn, fx.stack, fx.swap, fx.text, fx.update, song.keep, fx.switches, fx.keepSwitches,
  * fx.forgetSwitches. Switch rows are live the moment they change; only Save puts them in the song.
  */
 'use strict';
@@ -45,9 +46,12 @@ GR.fxNavs = (c) =>
     const rows = ((s.fxSwitches || {}).rows || []).filter ((r) => r.sw >= 0);
     const nav = (label, sub, view, colour) => hue (h ('button', { class: 'bnav', onclick: () => go (view) }, h ('b', { text: label }), h ('small', { text: sub }), h ('span', { class: 'bnav-go', text: '›' })), colour);
 
+    const amps = chain.slots.filter ((x) => x.type === 'amp');
+
     return h ('div', { class: 'bnavs' },
         nav ('Order', chain.slots.length + ' FX', { kind: 'order' }, chainColour (c)),
         nav ('Drive', drives.length ? drives.map ((x) => GR.shortName (GR.typeOf (x.type).name) + (x.on ? '' : ' off')).join (' · ') : 'None', { kind: 'drive' }, chainColour (c)),
+        amps.length ? nav ('Amp', amps.map ((x) => ampLabel (modelOf (x)).label + (x.on ? '' : ' off')).join (' · '), { kind: 'amp' }, chainColour (c)) : null,
         nav ('Switches', rows.length ? rows.length + ' in use' : 'Looper only', { kind: 'switches' }, switchColour()));
 };
 
@@ -92,6 +96,72 @@ function orderPage (root, c)
             h ('div', { class: 'forder-jack', text: 'IN · socket ' + chain.socket }),
             chain.slots.length ? chain.slots.map (row) : h ('p', { class: 'hint', text: 'Empty chain.' }),
             h ('div', { class: 'forder-jack', text: 'OUT · mixer' })));
+}
+
+// ---------------------------------------------------------------- Amp: which amp model the chain's amp plays
+
+const modelOf = (slot) => ((slot.t || {}).model || '').replace (/\.nam$/i, '');
+
+/** "Dream 65 - Clean" shows as "Clean" with "Dream 65" under it; a name with no " - " shows whole. */
+function ampLabel (name)
+{
+    const at = name.lastIndexOf (' - ');
+    return at > 0 ? { label: name.slice (at + 3), sub: name.slice (0, at) } : { label: name || 'None', sub: '' };
+}
+
+/** The big buttons for one amp's model: one tap plays it (live at once; Keep for song saves it). Also used on the amp's own pedal page. */
+GR.ampPicks = (c, i) =>
+{
+    const { pick, picks } = kit();
+    const slot = GR.state.effects.chains[c].slots[i];
+    const now = modelOf (slot);
+    const list = (GR.state.fxAmps || []).slice();
+    if (now && ! list.some ((n) => n.toLowerCase() === now.toLowerCase())) list.push (now);     // a model the song names but the folder lacks still shows
+    if (! list.length) return h ('p', { class: 'hint', text: 'No amp models in the models folder.' });
+    // Clean, then Break Up, then Driven: by how much they break up, as on the amp; anything else after them by name.
+    const rank = (n) => { const i = [/clean/i, /break/i, /driv/i].findIndex ((re) => re.test (n)); return i < 0 ? 9 : i; };
+    list.sort ((a, b) => rank (a) - rank (b) || a.localeCompare (b));
+
+    return picks ('fdrives', list.map ((name) =>
+    {
+        const l = ampLabel (name), here = name.toLowerCase() === now.toLowerCase();
+        return pick (l.label, here, async () =>
+        {
+            if (here) return;
+            const r = await GR.send ({ op: 'fx.text', chain: c, slot: i, key: 'model', value: name }, true);
+            if (r.ok) { slot.t = Object.assign ({}, slot.t, { model: name }); GR.render(); }
+        }, { sub: l.sub, colour: chainColour (c) });
+    }));
+};
+
+function ampPage (root, c)
+{
+    const { pick, picks, section, paint } = kit();
+    const s = GR.state, chain = s.effects.chains[c];
+    const colour = chainColour (c);
+    const amps = chain.slots.map ((slot, i) => ({ slot, i })).filter ((x) => x.slot.type === 'amp');
+
+    paint (root, colour);
+    root.append (
+        GR.pageHead (() => go (null), 'Pedalboard', 'Amp', chain.name),
+        chainChips (c, () => GR.render()),
+        amps.length ? amps.map (({ slot, i }, n) => [
+            section (amps.length > 1 ? 'Model ' + (n + 1) : 'Model', GR.ampPicks (c, i)),
+            section ('On / Off', picks ('', [pick (GR.shortName (GR.typeOf (slot.type).name), slot.on, () =>
+            {
+                slot.on = ! slot.on;
+                GR.send ({ op: 'fx.slotOn', chain: c, slot: i, on: slot.on }, true);
+                GR.render();
+            }, { sub: slot.on ? 'On' : 'Off', colour })])),
+            section ('Knobs', h ('div', { class: 'blinks' },
+                kit().hue (h ('button', { class: 'blink', onclick: () => { GR.ui.fxView = null; GR.ui.fxPage = { c, i }; GR.render(); } },
+                    h ('b', { text: 'Input / Output' }), h ('span', { class: 'bnav-go', text: '›' })), colour))),
+        ]) : h ('p', { class: 'hint', text: 'No amp in ' + chain.name + '.' }),
+        h ('div', { class: 'row wrap' },
+            h ('button', { class: 'btn', onclick: () => GR.ask ('Keep the sounds as they are now for "' + ((s.songs[s.current] || {}).name || 'this song') + '"? This includes the amp model.', 'Keep',
+                () => GR.send ({ op: 'song.keep' })) }, 'Keep for song'),
+            chain.recipe.length ? h ('button', { class: 'btn', onclick: () => GR.ask ('Save the amp model and knobs on ' + chain.name + ' back into ' + chain.recipe.join (' + ')
+                + '? Every song that uses ' + (chain.recipe.length === 1 ? 'that preset' : 'those presets') + ' gets the change.', 'Update', () => GR.send ({ op: 'fx.update', chain: c })) }, 'Update preset') : null));
 }
 
 // ---------------------------------------------------------------- Drive: on and off, and swapping the drive preset
@@ -355,6 +425,7 @@ GR.fxView = (root, c) =>
     if (! v) return false;
     if (v.kind === 'order')                       orderPage (root, c);
     else if (v.kind === 'drive')                  drivePage (root, c);
+    else if (v.kind === 'amp')                    ampPage (root, c);
     else if (v.kind === 'switches')               switchesPage (root);
     else if (v.kind === 'switch' && v.sw >= 0)    switchPage (root, v.sw);
     else { GR.ui.fxView = null; return false; }

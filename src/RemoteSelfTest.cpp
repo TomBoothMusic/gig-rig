@@ -1,3 +1,5 @@
+#include "AmpModels.h"
+#include "effects/amp/NamAmp.h"
 #include "RemoteServer.h"
 #include "LooperLayout.h"
 #include "BinaryData.h"
@@ -488,6 +490,33 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                      && ! fine (cmd ("{\"op\":\"fx.swap\",\"chain\":0,\"part\":1,\"name\":\"No such drive\"}"))
                      && ! fine (cmd ("{\"op\":\"fx.stack\",\"chain\":0,\"name\":\"No such drive\"}")),
                    "remote: a chain rearranged by hand is built afresh from its presets on a swap (and says so), and a place or preset that is not there is refused");
+        }
+
+        // ---- the Amp page (1 Dec 2026): the amp model is picked by name from the models folder ----
+        {
+            auto& rack = engine.effects();
+            const auto modelsBefore = fx::NamAmp::modelFolder();      // put back after: other parts' checks use the models folder too
+            ampmodels::setUp (root.getChildFile ("Amp models"));      // the three built-in models, as the app copies them on start
+            presetDir.getChildFile ("Amp pick base.txt").replaceWithText ("slot=comp\non=1\nslot=amp\non=1\n");
+            cmd ("{\"op\":\"fx.preset\",\"chain\":0,\"name\":\"Amp pick base\"}");
+            const auto amps = api.state()["fxAmps"];
+            const auto modelNow = [&rack] { return juce::String (rack.chain (0).model().slots[1].text ("model")); };
+            const juce::String want = amps.size() > 1 ? amps[amps.size() - 1].toString() : juce::String();
+            const auto picked = cmd ("{\"op\":\"fx.text\",\"chain\":0,\"slot\":1,\"key\":\"model\",\"value\":" + juce::JSON::toString (want) + "}");
+            const bool pickedOk = fine (picked) && modelNow() == want
+                               && api.state()["effects"]["chains"][0]["slots"][1]["t"]["model"].toString() == want
+                               && juce::JSON::toString (amps).indexOf ("/") < 0 && juce::JSON::toString (amps).indexOf ("\\\\") < 0;
+            const bool refused = ! fine (cmd ("{\"op\":\"fx.text\",\"chain\":0,\"slot\":1,\"key\":\"model\",\"value\":\"No such amp\"}"))
+                              && ! fine (cmd ("{\"op\":\"fx.text\",\"chain\":0,\"slot\":1,\"key\":\"model\",\"value\":\"../../secret\"}"))
+                              && ! fine (cmd ("{\"op\":\"fx.text\",\"chain\":0,\"slot\":0,\"key\":\"model\",\"value\":" + juce::JSON::toString (want) + "}"))
+                              && ! fine (cmd ("{\"op\":\"fx.text\",\"chain\":0,\"slot\":9,\"key\":\"model\",\"value\":" + juce::JSON::toString (want) + "}"))
+                              && modelNow() == want;
+            check (amps.size() >= 3 && pickedOk && refused,
+                   "remote: the Amp page lists the amp models by name (no paths), one tap sets the chain's amp model, and a name not in the folder, a path, "
+                   "an effect with no model or a place with no effect is refused and changes nothing (" + juce::String (amps.size()) + " models, now " + modelNow() + ", "
+                   + picked["error"].toString() + ")");
+            if (! modelsBefore.empty())
+                fx::NamAmp::setModelFolder (modelsBefore);
         }
 
         // ---- the Switches page (1 Dec 2026): the rows are set live, kept in the song only on Save, and forgotten again ----
