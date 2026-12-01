@@ -613,3 +613,6 @@ html.rail .btile { min-height: 168px; } html.rail .btile b { font-size: 26px; } 
 html.rail .bnav { min-height: 84px; }
 /* Switch pages (Build and Effects): switch tiles as big as the Looper's pads */
 html.rail .pad.build { min-height: 104px; } html.rail .pads.ctl .pad.build { min-height: 72px; }
+
+/* The Switches pages' Feet chip: Pick (lit, a foot opens that switch and nothing plays) or Play (as on stage). */
+.feet-chip.on { background: color-mix(in srgb, var(--place, #e879b9) 30%, transparent); border-color: var(--place, #e879b9); }

@@ -187,7 +187,8 @@ run on the audio thread, and the looper engine was not changed for it.
 landscape first; the laptop tabs are for set-up and testing. Landscape at 900 points or wider puts the screens' buttons
 down the left (`html.rail`); the layout is aimed at 1024 x 640 (1280 x 800 at zoom 1.25). Each screen has a fixed colour
 (`tabs` in `remote/core.js`). The Adjust knob is `GR.adjustable` (arrow keys, wheel, and F13/F14/F15 for the controller
-later); a new control that the knob should move registers there. Live `feet` lights the switches a foot is on.
+later); a new control that the knob should move registers there. Live `feet` lights the switches a foot is on. On Build's and Effects' Switches pages feet only pick a switch (`feet.pick`, `SwitchPicking` in `src/Pedal.h`, Tom 1 Dec 2026):
+nothing reaches the looper or effects, and the rig lets go by itself if the page stops asking.
 
 ## Break music, the tuner and the expression pedal
 

@@ -159,6 +159,44 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
         check (fine (r) && book.currentIndex() == wicked && told == 1 && api.commandsDone() == 1 && ! fine (cmd ("{\"op\":\"song.load\",\"index\":999}")),
                "remote: the page loads a song by its place in the list, and a place that is not there is refused");
 
+        {
+            // The Switches pages (Tom, 1 Dec 2026): a foot there only picks a switch to edit. The screen still sees
+            // the press, but nothing reaches the looper or the effects, so editing a song never starts a loop.
+            int reached = 0;
+            pedal.onEvent = [&reached] (const PedalEvent&) { ++reached; };
+            const auto presses = [&api] { return (int) api.live()["feet"]["p"][4]; };
+            const int before = presses();
+
+            const bool on = fine (cmd ("{\"op\":\"feet.pick\",\"on\":true}")) && (bool) api.live()["feet"]["pick"];
+            api.pedal (4, true);
+            api.pedal (4, false);
+            const bool pickedOnly = reached == 0 && presses() == before + 1;
+
+            const bool off = fine (cmd ("{\"op\":\"feet.pick\",\"on\":false}")) && ! (bool) api.live()["feet"]["pick"];
+            api.pedal (4, true);
+            api.pedal (4, false);
+            const bool playsAgain = reached == 2 && presses() == before + 2;
+            pedal.onEvent = nullptr;
+
+            check (on && pickedOnly && off && playsAgain,
+                   "remote: with a Switches page open a foot only picks the switch (the looper and effects get nothing), and after it they play again");
+
+            // The rules on their own, with the time passed in: the page must keep asking, and a press keeps its release.
+            SwitchPicking p;
+            PedalEvent down, up, hold;
+            down.sw = up.sw = hold.sw = 3;
+            up.kind = PedalEvent::Kind::up;
+            hold.kind = PedalEvent::Kind::hold;
+            p.set (true, 10.0);
+            const bool taken = ! p.admit (down, 10.5) && ! p.admit (hold, 12.5) && ! p.admit (up, 20.0);     // released long after picking ran out
+            const bool lapsed = ! p.active (10.0 + SwitchPicking::leaseSeconds) && p.admit (down, 14.0);
+            p.set (true, 14.5);
+            const bool keptRelease = p.admit (up, 14.6);         // that press went to the looper, so its release does too
+            p.set (false, 15.0);
+            check (taken && lapsed && keptRelease && ! p.active (15.0) && p.pickedCount() == 1,
+                   "remote: switch picking lapses by itself when the screen stops asking, and a press keeps its release where it went");
+        }
+
         // Build: take the loaded layout, change it, try it, save it, find it in the file, read it back.
         r = cmd ("{\"op\":\"layout.of\",\"index\":" + juce::String (wicked) + "}");
         auto wanted = r["layout"].clone();

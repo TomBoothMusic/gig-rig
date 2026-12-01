@@ -73,6 +73,50 @@ private:
     double doubleWindow = 0.4;
 };
 
+/** The Switches pages (Tom, 1 Dec 2026): while one is open on a screen, a foot on a switch only picks
+    that switch to edit. Its press, hold and release go nowhere else (no loop starts, no effect switches),
+    so editing a song never sets it playing. The screen asks again every second; if it stops asking
+    (closed, frozen, out of Wi-Fi) the feet play again within leaseSeconds by themselves.
+    A press taken here keeps its hold and release here too, even if picking ends before the foot
+    comes up, and a press that went to the looper keeps its release there. Pure logic, time passed in. */
+class SwitchPicking
+{
+public:
+    static constexpr double leaseSeconds = 3.0;
+
+    void set (bool on, double now) noexcept             { until = on ? now + leaseSeconds : -1.0; }
+    bool active (double now) const noexcept             { return now < until; }
+
+    /** True when the event should go on to the looper and effects as usual. */
+    bool admit (const PedalEvent& event, double now) noexcept
+    {
+        if (event.sw < 0 || event.sw >= numPedalSwitches)
+            return true;
+
+        auto& taken = held[(size_t) event.sw];
+
+        if (event.kind == PedalEvent::Kind::down)
+        {
+            taken = active (now);
+            if (taken)
+                ++picked;
+            return ! taken;
+        }
+
+        const bool pass = ! taken;
+        if (event.kind == PedalEvent::Kind::up)
+            taken = false;
+        return pass;
+    }
+
+    int pickedCount() const noexcept                    { return picked; }
+
+private:
+    double until = -1.0;
+    std::array<bool, numPedalSwitches> held {};
+    int picked = 0;
+};
+
 /** What has been seen from each switch since the last reset: the stage 2 checklist. */
 struct PedalSeen
 {
@@ -112,6 +156,10 @@ public:
     std::array<PedalSeen, numPedalSwitches> seen() const;
     void resetSeen();
 
+    /** A Switches page is open (true, asked again every second) or was left (false): see SwitchPicking. */
+    void pickSwitches (bool on);
+    bool pickingSwitches() const;
+
     /** Counts since the last resetCounts(): for the glitch check with the RC-600 on USB. */
     void resetCounts();
 
@@ -131,6 +179,7 @@ private:
 
     mutable juce::CriticalSection lock;
     GestureDecoder decoder;
+    SwitchPicking picking;
     std::array<PedalSeen, numPedalSwitches> seenSwitches {};
     std::array<double, numPedalSwitches> downAt {};
     juce::StringArray pending;

@@ -324,7 +324,17 @@ the knob reaches the page with no delay over the network. Nothing is decided on 
 `feet`). On the Looper a switch lights up while a foot is on it, exactly as when a finger is on
 it, and a switch that is stepped on flashes wherever the page draws it: the Looper's switches and
 the switch tiles on Build's and Effects' Switches pages. So on the board you can find which tile
-is which switch by stepping on it. Stepping on a switch still does its job: nothing is captured.
+is which switch by stepping on it. Away from the Switches pages, stepping on a switch still does its job.
+
+**Feet pick on the Switches pages (Tom, 1 Dec 2026).** While Build's or Effects' Switches page (the
+grid or one switch's page) is open, stepping on a switch opens that switch's page and does nothing
+else: no loop starts, no effect switches, so a song can be edited with your feet without it starting
+to play. The page tells the rig with the `feet.pick` order once a second; if it stops (the page
+closed, froze or lost the Wi-Fi) the rig lets the feet play again by itself within three seconds
+(`SwitchPicking` in `src/Pedal.h`). A press taken this way keeps its hold and release too, and the
+report's pedal part says whether picking is on and how many presses it has taken. The **Feet: Pick**
+chip at the top of those pages turns it off (**Feet: Play**) when you want to try the switches there
+as on stage; it goes back to Pick when the page is opened again.
 
 **Opening it on the rig computer.** `linux/board-screen.sh` opens the page full screen at
 `http://127.0.0.1:8080/?board`, and `linux/board-screen.sh --on-start` makes it open by itself after
@@ -436,6 +446,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | Order | Fields |
 | --- | --- |
 | `pedal` | `sw` (0 to 8 = switches 1 to 9, 9 = CTL3, 10 = CTL4), `down` |
+| `feet.pick` | `on`: a Switches page is open, so feet only pick a switch (sent every second; lapses after 3 seconds) |
 | `looper.clearAll`, `report` | |
 | `lock.set` | `on` (true locks, false unlocks): the carry lock (`docs/carry-lock.md`). While the rig is locked every other order except `report` is refused with an error; the page shows the amber locked screen (`GR.drawLock`) and unlocks with a button held for 2 seconds. The state's `rig.locked` says which. A lock is refused while a loop is being recorded. |
 | `song.load` | `index` |

@@ -159,6 +159,18 @@ void PedalInput::resetSeen()
     }
 }
 
+void PedalInput::pickSwitches (bool on)
+{
+    const juce::ScopedLock sl (lock);
+    picking.set (on, now());
+}
+
+bool PedalInput::pickingSwitches() const
+{
+    const juce::ScopedLock sl (lock);
+    return picking.active (now());
+}
+
 void PedalInput::resetCounts()
 {
     const juce::ScopedLock sl (lock);
@@ -217,10 +229,14 @@ void PedalInput::dispatch (const PedalEvent& event)
             break;
     }
 
-    if (pending.size() < 2000)
-        pending.add (juce::Time::getCurrentTime().toString (false, true, true, true) + "  " + describe (event, held));
+    // A Switches page is open: the foot only picks the switch on the screen (see SwitchPicking).
+    const bool play = picking.admit (event, now());
 
-    if (onEvent != nullptr)
+    if (pending.size() < 2000)
+        pending.add (juce::Time::getCurrentTime().toString (false, true, true, true) + "  " + describe (event, held)
+                     + (play ? juce::String() : juce::String ("  (picked on the Switches page, not played)")));
+
+    if (play && onEvent != nullptr)
         onEvent (event);
 }
 
@@ -299,6 +315,8 @@ juce::String PedalInput::reportText() const
         lines.add ("NOTE: " + juce::String (otherChannelMessages) + " messages for CC 20 to 30 arrived on another MIDI channel "
                    "and were ignored. The MIDI CTRL memory sends on channel 1.");
 
+    lines.add (juce::String ("Switches page picking: ") + (picking.active (now()) ? "ON (feet pick a switch to edit, nothing plays)" : "off")
+                 + ", " + juce::String (picking.pickedCount()) + " presses picked since the app opened");
     lines.add ("Double-press window: " + juce::String (juce::roundToInt (decoder.getDoubleWindow() * 1000.0))
                  + " ms" + (followBeat.load() ? " (following the beat: one beat of the song plus a fifth)" : "") + ". Hold: 2 seconds.");
     lines.add ("Seen from each switch (presses / releases / holds / double-presses):");

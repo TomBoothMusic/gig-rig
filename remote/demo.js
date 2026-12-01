@@ -242,11 +242,13 @@ GR.makeDemoRig = (data) =>
         if (st().breakMusic[kind] && bm.playing && bm.up) { breakStep(); bm.up = false; bm.faded++; bm.knobOnBreak = false; }
     };
 
-    const feet = { down: new Set(), presses: Array (11).fill (0) };     // what the rig's live "feet" says (a finger on a pad is a foot)
+    const feet = { down: new Set(), presses: Array (11).fill (0), taken: Array (11).fill (false), pickUntil: 0 };     // what the rig's live "feet" says (a finger on a pad is a foot)
 
     const pedal = (sw, down) =>
     {
         if (sw >= 0 && sw < 11) { if (down) { if (! feet.down.has (sw)) feet.presses[sw]++; feet.down.add (sw); } else feet.down.delete (sw); }
+        // A Switches page is open: the foot only picks the switch (src/Pedal.h, SwitchPicking), and its release stays here too.
+        if (sw >= 0 && sw < 11 && (down ? (feet.taken[sw] = feet.pickUntil > now()) : feet.taken[sw])) { if (! down) feet.taken[sw] = false; return; }
         clearTimeout (press.timers[sw]);
         if (! down) return;
         startedPlaying ('onSwitch');
@@ -351,7 +353,7 @@ GR.makeDemoRig = (data) =>
             looper: { running: running(), bpm: beatMs > 0 ? Math.round (600000 / beatMs) / 10 : 0, bank: lo.bank, cur: lo.cur,
                       beat: beatMs > 0 ? Math.floor (since / beatMs) % beats : 0, bar: lo.bar > 0 ? Math.floor (since / lo.bar) : 0, ms: beatMs > 0 ? Math.round (since % beatMs) : -1, tracks },
             load: 0.21, late: 0, open: true,
-            feet: { d: [...feet.down], p: feet.presses.slice() },
+            feet: { d: [...feet.down], p: feet.presses.slice(), pick: feet.pickUntil > now() },
         };
 
         const recSec = rec.on ? Math.round ((t - rec.since) / 1000) : rec.sec;
@@ -547,6 +549,7 @@ GR.makeDemoRig = (data) =>
         if (op === 'lock.set')          { if (c.on && lo.tracks.some ((t) => t.s === 1 || t.s === 2 || t.s === 3 || t.s === 5)) return { ok: false, error: 'A loop is being recorded. Finish it first, then lock: nothing could end it while the controls are locked.' };
                                           s.rig.locked = !! c.on; touch(); return ok(); }
         if (s.rig.locked && op !== 'report') return { ok: false, error: 'The rig is locked. Hold Unlock to carry on.' };
+        if (op === 'feet.pick')         { feet.pickUntil = c.on ? now() + 3000 : 0; return ok(); }
         if (op === 'pedal')             { pedal (c.sw, !! c.down); return ok(); }
 
         commands++;
