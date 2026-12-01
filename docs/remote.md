@@ -101,7 +101,8 @@ along the top of every builder page shows the song, whether the draft is saved, 
 - **Save** writes the layout into the song's file.
 - **⋯** (More) holds the rest: **Save as new song** (a new song with this layout and the sounds
   loaded now), **Copy from song** (any song's layout into the draft), **Start blank** (no inputs,
-  nothing on any switch, no links), **Undo my changes**, **Back to built-in layout** (takes the
+  no links, switches 1 to 6 empty; 7, 8 and 9 as on the RC-600 in both banks: Bank, Undo on the
+  current track, All start/stop), **Undo my changes**, **Back to built-in layout** (takes the
   song's own layout out of its file again) and the song file lines.
 
 Since 30 Nov 2026 (Tom's rule: many pages with few, big controls) the builder is a home page
@@ -118,7 +119,7 @@ their own pages. Tints, not solid colours, until a button is picked.
 | **Switches** | Bank 1 and bank 2, the nine switches laid out as on the RC-600, plus CTL3 and CTL4. **Copy to B2** copies a whole bank. Tap a switch for its page. |
 | **Switch** (tap one) | **Does**: Rec/Play, Play/Stop, Stop, Clear, Undo, All, Clr all, Bank or None. **Hold / 2x**: what a hold or a double press adds. **Track**: T1 to T6 or Cur. **Also on this press**: more actions on the same press (**+ Add**: a track and what it does, or All). ◂ ▸ step along the switches. CTL3 and CTL4 have only the extra actions, in both banks. |
 | **Links** | Something a track does by itself when another track records or plays: "T1 plays → T3 Rec/Play". **+ Add**, or tap one to change or remove it. |
-| **Links: Combos** | One press that does several things (Tom's RC-600 trick): **+ New combo** picks a switch, spare ones first (None, Bank, a CTL), and opens its page with a first action to set. Any switch works: its own action stays and the combo comes on top. Use it where a track must start recording the moment another starts to play, but only at that point in the song. These are the same "also on this press" actions as on the switch's own page; the looper has always fired them on every press of that switch. |
+| **Links: Combos** | One press that does several things (Tom's RC-600 trick): **+ New combo** picks a switch, spare ones first (None, Bank, a CTL), and opens its page with a first action to set. Any switch works: its own action stays and the combo comes on top. Use it where a track must start recording the moment another starts to play, but only at that point in the song. These are the same "also on this press" actions as on the switch's own page; the looper has always fired them on every press of that switch. A switch that also has an FX job (from the song's sounds) does the FX job and the combo; only its own looper action stays away, as before (fixed 1 Dec 2026: until build 222 the combo did nothing on such a switch). |
 | **Song** | **Beats / bar**, **After Rec** (Play or Dub), **Rec start** (Bar: a new track waits for the bar; Now), **Tempo** (Free: the first loop sets it; Saved: a BPM kept with the song). |
 
 **Lanes.** A track that records sources from different sockets keeps them apart: each gets

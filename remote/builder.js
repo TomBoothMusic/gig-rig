@@ -348,7 +348,7 @@ function switchPage (root, d, bank, sw)
             d.links.length < s.maxLinks
                 ? h ('button', { class: 'btn', onclick: () => { change ((x) => { x.links.push ({ src, tgt: 1 }); }); targetSheet (switchName (bank, sw) + ': also', GR.ui.draft.links.length - 1); } }, '+ Add')
                 : h ('p', { class: 'hint', text: 'Full (' + s.maxLinks + ' links in all).' })),
-        use ? h ('div', { class: 'note', text: 'FX: ' + use + ' (set in the song\'s sounds).' }) : null);
+        use ? h ('div', { class: 'note', text: 'FX: ' + use + ' (set in the song\'s sounds). The FX job wins over the switch\'s own looper action; its combo still fires.' }) : null);
 }
 
 // ---------------------------------------------------------------- links between tracks
@@ -433,8 +433,9 @@ function comboSheet (d)
         {
             const code = sw < 9 ? d.banks[bank][sw] : 0;
             const w = GR.describe (code);
-            const spare = ! code || (w.fn && w.fn.words === 'bank');
-            const now = ! code ? 'Spare' : (w.track === null ? '' : w.track < 0 ? 'Cur ' : 'T' + (w.track + 1) + ' ') + w.short;
+            const fx = (GR.state.switches[sw] || {}).effects;
+            const spare = ! fx && (! code || (w.fn && w.fn.words === 'bank'));
+            const now = fx ? 'FX' + (code ? '' : ' + combo') : ! code ? 'Spare' : (w.track === null ? '' : w.track < 0 ? 'Cur ' : 'T' + (w.track + 1) + ' ') + w.short;
             return pick (switchName (bank, sw), false, () =>
             {
                 close();
@@ -445,7 +446,7 @@ function comboSheet (d)
         };
         return [
             GR.chips ([{ id: 0, label: 'Bank 1' }, { id: 1, label: 'Bank 2' }], bank, (b) => { GR.ui.buildBank = b; GR.render(); }),
-            h ('p', { class: 'hint', text: 'A spare switch (None, Bank or a CTL) is the usual choice. Any switch works: its own action stays and the combo comes on top.' }),
+            h ('p', { class: 'hint', text: 'A spare switch (None or Bank, no FX) is the usual choice. Any switch works: its own action and any FX stay, and the combo comes on top.' }),
             picks ('', [9, 10, 0, 1, 2, 3, 4, 5, 6, 7, 8].map (tile)),
         ];
     } });
@@ -516,14 +517,18 @@ function copySheet()
          } }, h ('span', { class: 'song-pc', text: song.program > 0 ? String (song.program) : '' }), h ('span', { class: 'song-title', text: song.name }))))] });
 }
 
-/** A blank layout: no inputs, nothing on the switches, no links. Tracks free, restart in place, stop now, level 100. */
+/** A blank layout: no inputs, no links, tracks free, restart in place, stop now, level 100. Switches 1 to 6 are
+ *  empty; 7, 8 and 9 start as on the RC-600 in both banks: Bank, Undo on the current track, All (tap only)
+ *  (Tom, 1 Dec 2026). */
 function startBlank()
 {
     GR.ask ('Start the draft again from a blank layout? Nothing is saved until you press Save.', 'Start blank', () =>
     {
         const d = GR.ui.draft;
         d.tracks = d.tracks.map (() => ({ inputs: 0, bars: 0, stop: 0, ret: 0, level: 100 }));
-        d.banks = [d.banks[0].map (() => 0), d.banks[1].map (() => 0)];
+        const code = (words, track) => { const fn = fnFor (words); return fn ? GR.codeFor (fn, track) : 0; };
+        const fixed = [0, 0, 0, 0, 0, 0, code ('bank', -1), code ('undo redo', -1), code ('all start stop', -1)];
+        d.banks = [fixed.slice(), fixed.slice()];
         d.links = [];
         GR.ui.buildPage = null;
         touch();
