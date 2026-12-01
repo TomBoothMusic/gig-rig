@@ -42,7 +42,7 @@ function h (tag, attrs, ...kids)
 
         if (k === 'class')                      e.className = v;
         else if (k === 'text')                  e.textContent = v;
-        else if (k === 'style')                 Object.assign (e.style, v);
+        else if (k === 'style')                 Object.keys (v).forEach ((p) => { if (p.startsWith ('--')) e.style.setProperty (p, v[p]); else e.style[p] = v[p]; });
         else if (k.startsWith ('on'))           e.addEventListener (k.slice (2), v);
         else if (k === 'value' || k === 'checked' || k === 'disabled' || k === 'selected') e[k] = v;
         else                                    e.setAttribute (k, v === true ? '' : v);
@@ -297,6 +297,7 @@ GR.renderSheets = () =>
     GR.sheetStack.forEach ((sheet, i) =>
     {
         const close = () => { GR.sheetStack.splice (i, 1); GR.renderSheets(); if (sheet.onClose) sheet.onClose(); };
+        GR.adjScope ('sheet' + i);
         const body = h ('div', { class: 'sheet-body' }, sheet.build (close));
 
         host.append (h ('div', { class: 'sheet-back', onclick: (ev) => { if (ev.target === ev.currentTarget) close(); } },
@@ -308,6 +309,9 @@ GR.renderSheets = () =>
 
         if (keep[i]) body.scrollTop = keep[i];
     });
+
+    GR.adjScope ('main');
+    if (GR.showAdjust) GR.showAdjust();
 };
 
 // ---------------------------------------------------------------- controls shared by the screens
@@ -339,11 +343,15 @@ const paramText = (p, v) =>
 GR.param = (p, value, change) =>
 {
     if (p.kind === 'toggle')
-        return h ('div', { class: 'param' }, h ('label', { text: p.label }), GR.toggle (value >= 0.5, (on) => change (on ? 1 : 0, true), p.label));
+        return GR.adjustable (h ('div', { class: 'param' }, h ('label', { text: p.label }), GR.toggle (value >= 0.5, (on) => change (on ? 1 : 0, true), p.label)), p.label, {
+            text: () => paramText (p, value),
+            step: (dir) => { const v = dir > 0 ? 1 : 0; if ((value >= 0.5) !== (v === 1)) { value = v; change (v, true); } } });
 
     if (p.kind === 'choice' && p.choices)
-        return h ('div', { class: 'param' }, h ('label', { text: p.label }),
-            GR.select (p.choices.map ((c, i) => ({ id: i, label: c })), Math.round (value), (v) => change (Number (v), true), p.label));
+        return GR.adjustable (h ('div', { class: 'param' }, h ('label', { text: p.label }),
+            GR.select (p.choices.map ((c, i) => ({ id: i, label: c })), Math.round (value), (v) => change (Number (v), true), p.label)), p.label, {
+            text: () => paramText (p, value),
+            step: (dir) => { const v = GR.clamp (Math.round (value) + dir, 0, p.choices.length - 1); if (v !== Math.round (value)) { value = v; change (v, true); } } });
 
     // Frequencies and times that span a wide range move evenly by ratio, as on a real knob.
     const log = p.min > 0 && p.max / p.min >= 20;
@@ -361,10 +369,28 @@ GR.param = (p, value, change) =>
     slider.addEventListener ('pointerup', release);
     slider.addEventListener ('pointercancel', release);
 
-    return h ('div', { class: 'param' },
+    const el = h ('div', { class: 'param' },
         h ('label', {}, p.label, out),
         slider,
         h ('button', { class: 'btn tiny ghost', title: 'Default', onclick: () => change (p.def, true) }, 'Reset'));
+
+    // The Adjust knob (ENC 6): a click of the knob moves the slider 2% of its travel, or 0.4% when fine.
+    let now = GR.clamp (value, p.min, p.max);
+    slider.addEventListener ('input', () => { now = tidy (toVal (Number (slider.value))); });
+    GR.adjustable (el, p.label, {
+        text: () => paramText (p, now),
+        step: (dir, fine) =>
+        {
+            let x = toPos (now), v = now;
+            for (let i = 0; i < 40 && v === now; ++i) { x = GR.clamp (x + dir * (fine ? 4 : 20), 0, 1000); v = tidy (toVal (x)); if (x <= 0 || x >= 1000) break; }
+            if (v === now) return;
+            now = v;
+            slider.value = String (Math.round (toPos (v)));
+            out.textContent = paramText (p, v);
+            change (v, false);
+            GR.adjustDone (() => change (now, true));
+        } });
+    return el;
 };
 
 /** One effect block (a pedal in a chain, or a block of a mixer channel): its name, on/off, and its settings when opened. */
@@ -457,27 +483,185 @@ GR.level = (label, db, change) =>
     const release = () => { if (GR.dragging > 0) GR.dragging--; };
     slider.addEventListener ('pointerup', release);
     slider.addEventListener ('pointercancel', release);
-    return h ('div', { class: 'param' }, h ('label', {}, label, out), slider);
+    let now = db;
+    slider.addEventListener ('input', () => { now = Math.round (GR.faderDb (Number (slider.value) / 1000) * 10) / 10; });
+    return GR.adjustable (h ('div', { class: 'param' }, h ('label', {}, label, out), slider), label, {
+        text: () => GR.db (now),
+        step: (dir, fine) =>
+        {
+            now = GR.stepDb (now, dir * (fine ? 0.1 : 1));
+            slider.value = String (Math.round (GR.faderPos (now) * 1000));
+            out.textContent = GR.db (now);
+            change (now);
+        } });
 };
+
+/** A level moved by d decibels the way a fader's nudge moves it: up from off starts at -60, below -60 is off, +10 at most. */
+GR.stepDb = (db, d) =>
+{
+    const off = GR.state ? GR.state.mixer.offDb : -90;
+    const from = db <= off + 0.5 ? (d > 0 ? -60 - d : off) : db;
+    const to = Math.round ((from + d) * 10) / 10;
+    return to < -60 ? off : Math.min (10, to);
+};
+
+// ---------------------------------------------------------------- the Adjust knob (ENC 6)
+
+// Tap a control and it is "picked" (outlined); the board's Adjust knob then moves it, as on the CQ12T (design doc, Control).
+// Until the board's controller reads its knobs, the keyboard and a mouse wheel stand in:
+//   up or right arrow, F14 = one click clockwise     down or left arrow, F13 = one click anticlockwise
+//   Shift with an arrow = a fine click               F15 = the knob's push (fine and coarse steps); tapping the top bar's Adj box does the same
+// F13 to F15 are keys no ordinary keyboard has, which is what the controller will send for the knob (docs/remote.md, "The board's screen").
+// A control says what it can do with GR.adjustable; the picked one is remembered by a name that stays the same when the screen is
+// built again, so the knob keeps working on it after any change.
+GR.adj = { key: null, fine: false, items: new Map(), scope: 'main', seen: new Map(), doneTimer: 0 };
+
+/** Starts naming controls afresh for one part of the page (the screen, or a sheet over it). */
+GR.adjScope = (scope) => { GR.adj.scope = scope; GR.adj.seen = new Map(); };
+
+/** Lets the Adjust knob work el. o = { text () -> the value in words, step (dir, fine), onPick, key }. Returns el. */
+GR.adjustable = (el, name, o) =>
+{
+    let key = o.key;
+
+    if (! key)
+    {
+        const base = GR.adj.scope + ':' + GR.ui.tab + ':' + name;
+        const n = (GR.adj.seen.get (base) || 0) + 1;
+        GR.adj.seen.set (base, n);
+        key = base + '#' + n;
+    }
+
+    GR.adj.items.set (key, { el, name, o });
+    el.dataset.adj = key;
+    el.classList.add ('adjustable');
+    if (key === GR.adj.key) el.classList.add ('adj-on');
+    el.addEventListener ('pointerdown', () => GR.pickAdjust (key), true);
+    return el;
+};
+
+GR.pickAdjust = (key) =>
+{
+    const it = GR.adj.items.get (key);
+    GR.adj.key = key;
+    document.querySelectorAll ('.adj-on').forEach ((e) => { if (e.dataset.adj !== key) e.classList.remove ('adj-on'); });
+    if (it) { it.el.classList.add ('adj-on'); if (it.o.onPick) it.o.onPick(); }
+    GR.showAdjust();
+};
+
+const pickedAdjust = () =>
+{
+    const it = GR.adj.items.get (GR.adj.key);
+    return it && it.el.isConnected ? it : null;
+};
+
+/** Turns the knob: clicks > 0 clockwise. */
+GR.adjustBy = (clicks) =>
+{
+    const it = pickedAdjust();
+    if (! it) { GR.toast ('Tap a control first, then turn Adjust.'); return; }
+    const dir = clicks > 0 ? 1 : -1;
+    for (let i = 0; i < Math.min (20, Math.abs (clicks)); ++i) it.o.step (dir, GR.adj.fine);
+    GR.showAdjust();
+};
+
+/** For a control that sends while it moves: the last click is sent as the finished value once the knob rests. */
+GR.adjustDone = (fn) => { clearTimeout (GR.adj.doneTimer); GR.adj.doneTimer = setTimeout (fn, 400); };
+
+GR.showAdjust = () =>
+{
+    if (! adjRead) return;
+    const it = pickedAdjust();
+    adjRead.hidden = ! it;
+    if (! it) return;
+    adjRead.replaceChildren (h ('b', { text: 'Adj' }), h ('span', { class: 'adj-name', text: it.name }), h ('span', { class: 'adj-val', text: it.o.text ? it.o.text() : '' }),
+                             ...(GR.adj.fine ? [h ('i', { text: 'Fine' })] : []));
+};
+
+window.addEventListener ('keydown', (ev) =>
+{
+    const t = ev.target;
+    if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || (t.tagName === 'INPUT' && t.type !== 'range' && t.type !== 'checkbox'))) return;
+    if (document.getElementById ('lockscreen')) return;
+
+    if (ev.key === 'F15') { ev.preventDefault(); GR.adj.fine = ! GR.adj.fine; GR.showAdjust(); return; }
+    const up = ev.key === 'ArrowUp' || ev.key === 'ArrowRight' || ev.key === 'F14';
+    const down = ev.key === 'ArrowDown' || ev.key === 'ArrowLeft' || ev.key === 'F13';
+    if ((! up && ! down) || ! pickedAdjust()) return;
+    ev.preventDefault();
+    const was = GR.adj.fine;
+    if (ev.shiftKey) GR.adj.fine = true;
+    GR.adjustBy (up ? 1 : -1);
+    GR.adj.fine = was;
+});
+
+// A mouse wheel over the picked control turns it (anywhere else the page scrolls as usual).
+window.addEventListener ('wheel', (ev) =>
+{
+    const it = pickedAdjust();
+    if (! it || ! it.el.contains (ev.target) || ev.target.closest ('svg')) return;
+    ev.preventDefault();
+    GR.adjustBy (ev.deltaY < 0 ? 1 : -1);
+}, { passive: false });
+
+// ---------------------------------------------------------------- the real foot switches, on the screen
+
+// The rig says which switches a foot is on (live "feet"): those light up like a finger on them, and a switch stepped on
+// flashes wherever the page shows it (the Looper's pads, the switch tiles in Build and Effects), so on the board you can
+// see which tile is which switch by stepping on it.
+let feetSeen = null;
+
+function followFeet (f)
+{
+    if (! f) return;
+    const down = new Set (f.d || []);
+
+    document.querySelectorAll ('[data-sw]').forEach ((e) =>
+    {
+        const sw = Number (e.dataset.sw);
+        e.classList.toggle ('foot', down.has (sw));
+    });
+
+    if (feetSeen && f.p)
+        f.p.forEach ((n, sw) =>
+        {
+            if (n > (feetSeen[sw] || 0))
+            {
+                GR.lastFoot = { sw, at: performance.now() };
+                document.querySelectorAll ('[data-foot="' + sw + '"]').forEach ((e) =>
+                {
+                    e.classList.remove ('stepped');
+                    void e.offsetWidth;     // start the flash again if it was already running
+                    e.classList.add ('stepped');
+                });
+            }
+        });
+
+    feetSeen = (f.p || []).slice();
+}
 
 // ---------------------------------------------------------------- the frame and the loop
 
+// Each screen has its own colour (Tom finds his way by colour more than by words, 1 Dec 2026): a soft tint on its
+// button and a line along the top of the screen. Songs is the Songs list's orange; the rest are fixed, never shuffled.
 const tabs = [
-    { id: 'looper',  label: 'Looper' },
-    { id: 'songs',   label: 'Songs' },
-    { id: 'build',   label: 'Build' },
-    { id: 'effects', label: 'Effects' },
-    { id: 'mixer',   label: 'Mixer' },
-    { id: 'record',  label: 'Record' },
-    { id: 'tools',   label: 'Tools' },
-    { id: 'rig',     label: 'Rig' },
+    { id: 'looper',  label: 'Looper',  colour: '#34d27b' },
+    { id: 'songs',   label: 'Songs',   colour: '#f2a93b' },
+    { id: 'build',   label: 'Build',   colour: '#e879b9' },
+    { id: 'effects', label: 'Effects', colour: '#c08cff' },
+    { id: 'mixer',   label: 'Mixer',   colour: '#58a6ff' },
+    { id: 'record',  label: 'Record',  colour: '#ff5a52' },
+    { id: 'tools',   label: 'Tools',   colour: '#2bb5c8' },
+    { id: 'rig',     label: 'Rig',     colour: '#95a1af' },
 ];
+GR.placeColour = (tab) => (tabs.find ((t) => t.id === tab) || tabs[0]).colour;
 
-let liveHead = null;
+let liveHead = null, adjRead = null;
 
 function frame()
 {
     const app = document.getElementById ('app');
+    adjRead = h ('button', { class: 'adj-read', hidden: true, title: 'Fine', onclick: () => { GR.adj.fine = ! GR.adj.fine; GR.showAdjust(); } });
     const beat = h ('div', { class: 'beat', 'aria-hidden': 'true' });
     const tempo = h ('span', { class: 'tempo' });
     const song = h ('button', { class: 'song-name', onclick: () => GR.go ('songs') });
@@ -486,11 +670,12 @@ function frame()
     app.replaceChildren (
         h ('header', { class: 'top' },
             h ('div', { class: 'top-left' }, dot, song),
-            h ('div', { class: 'top-right' }, tempo, beat, GR.demo ? h ('button', { class: 'tag demo', onclick: () => GR.go ('rig') }, 'DEMO') : null)),
+            h ('div', { class: 'top-right' }, adjRead, tempo, beat, GR.demo ? h ('button', { class: 'tag demo', onclick: () => GR.go ('rig') }, 'DEMO') : null)),
         h ('div', { id: 'banner', class: 'banner', hidden: true }),
         h ('main', { id: 'main' }),
         h ('nav', { class: 'tabs', 'aria-label': 'Screens' }, tabs.map ((t) =>
-            h ('button', { class: 'tab', 'data-tab': t.id, onclick: () => GR.go (t.id) }, h ('span', { class: 'tab-ico ico-' + t.id }), h ('span', { text: t.label })))),
+            h ('button', { class: 'tab', 'data-tab': t.id, style: { '--place': t.colour }, onclick: () => GR.go (t.id) },
+                h ('span', { class: 'tab-ico ico-' + t.id }), h ('span', { text: t.label })))),
         h ('div', { id: 'sheets' }),
         h ('div', { id: 'toast', class: 'toast', role: 'status' }));
 
@@ -527,6 +712,9 @@ GR.render = (force) =>
 
     document.querySelectorAll ('.tab').forEach ((b) => b.classList.toggle ('on', b.dataset.tab === GR.ui.tab));
     document.getElementById ('app').dataset.screen = GR.ui.tab;
+    document.getElementById ('app').style.setProperty ('--place', GR.placeColour (GR.ui.tab));
+    GR.adj.items.clear();
+    GR.adjScope ('main');
 
     const top = main.scrollTop;
     const sides = [...main.querySelectorAll ('[data-keep-scroll]')].map ((e) => [e.dataset.keepScroll, e.scrollLeft]);
@@ -543,6 +731,7 @@ GR.render = (force) =>
 
     GR.renderSheets();
     GR.drawLock();
+    GR.showAdjust();
     if (GR.live) liveTick();
 };
 
@@ -608,6 +797,7 @@ function liveTick()
     liveHead.dot.className = 'dot ' + (GR.lost ? 'bad' : l.open || GR.demo ? 'ok' : 'warn');
     liveHead.dot.title = GR.lost ? 'No answer from the rig' : l.open ? 'Connected, audio running' : 'Connected, but the rig has no audio device open';
 
+    followFeet (l.feet);
     if (GR.strobe) GR.strobe.follow (l);
     if (GR.onLive) GR.onLive (l);
 }
@@ -645,11 +835,33 @@ GR.start = () =>
 {
     GR.demo = !! (window.GIGRIG_DEMO && (window.GIGRIG_DEMO_ONLY || location.hash === '#demo'));
 
+    // The board's own screen opens the page as http://127.0.0.1:8080/?board (linux/board-screen.sh): always the side
+    // buttons, no text picking up under a finger, no long-press menu.
+    GR.board = !! window.GIGRIG_BOARD || /[?&]board\b/.test (location.search);
+    if (GR.board)
+    {
+        document.documentElement.classList.add ('board-screen');
+        window.addEventListener ('contextmenu', (ev) => ev.preventDefault());
+    }
+
     if (GR.demo)
     {
         GR.demoRig = GR.makeDemoRig (window.GIGRIG_DEMO);
         backend = demoBackend;
     }
+
+    // Landscape on a screen of tablet size or more (the board's 8 inch screen, a tablet on its side, a laptop): the screens'
+    // buttons go down the left edge as big coloured tiles and each screen is laid out to fit without scrolling where it can.
+    const railNow = () => GR.board || window.matchMedia ('(orientation: landscape) and (min-width: 900px) and (min-height: 521px)').matches;
+    const setRail = () =>
+    {
+        const on = railNow();
+        if (on === document.documentElement.classList.contains ('rail')) return;
+        document.documentElement.classList.toggle ('rail', on);
+        GR.render();
+    };
+    document.documentElement.classList.toggle ('rail', railNow());
+    window.addEventListener ('resize', setRail);
 
     GR.ui.tab = GR.recall ('tab', 'looper');
     if (! tabs.some ((t) => t.id === GR.ui.tab)) GR.ui.tab = 'looper';
@@ -657,5 +869,13 @@ GR.start = () =>
     document.getElementById ('main').append (h ('p', { class: 'hint pad', text: 'Asking the rig…' }));
     loop();
 };
+
+// The demo's board preview (tools/remote_demo.py board) has a pretend Adjust knob beside the screen, which sends its turns here.
+window.addEventListener ('message', (ev) =>
+{
+    if (! GR.demo || ! ev.data || typeof ev.data !== 'object') return;
+    if (ev.data.adjust) GR.adjustBy (ev.data.adjust);
+    if (ev.data.push) { GR.adj.fine = ! GR.adj.fine; GR.showAdjust(); }
+});
 
 window.addEventListener ('hashchange', () => { if (window.GIGRIG_DEMO && ! window.GIGRIG_DEMO_ONLY) location.reload(); });

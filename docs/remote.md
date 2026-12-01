@@ -68,7 +68,10 @@ recording loops in time at a gig.
 On a phone or tablet the **right-hand edge of every screen is a strip to scroll by** (it is
 the colour of the background). No slider or fader reaches into it, so a thumb there always scrolls and never moves a level.
 
-The eight buttons along the bottom (down the left side when a phone is on its side):
+The eight buttons along the bottom (down the left side when a phone is on its side, and as big
+coloured tiles down the left on a tablet on its side and on the board's own screen; see "The
+board's screen" below). Each screen has its own colour, on its button and along the top bar:
+Looper green, Songs orange, Build pink, Effects purple, Mixer blue, Record red, Tools teal, Rig grey.
 
 | Screen | What it does |
 | --- | --- |
@@ -76,7 +79,7 @@ The eight buttons along the bottom (down the left side when a phone is on its si
 | **Songs** | The same list as the Songs tab. Tap a song to load it (it asks first if loops are running). **Save sounds to song** and **Reload sounds** do what **Keep these sounds for this song** and **Put the song's sounds back** do on the Songs tab, and **New song** adds one. |
 | **Build** | The looper arrangement builder. See the next part. |
 | **Effects** | A pedalboard for each of the four chains. Every effect is a small drawing of a pedal, a rack unit or an amp, joined by a line that runs from IN to OUT in the order the sound meets them, snaking back along the next row. A lit lamp means the effect is on. Tap a drawing and the screen becomes that effect's own page: its on switch, its settings, **◂ Move**, **Move ▸** (earlier and later in the chain) and **Remove** (its settings travel with it), and two arrows to step to the effect before or after it. **‹ Pedalboard** goes back. **Add effect** lists every effect the rig has, by kind, puts the one you tap on the end of the chain and opens its page. **Presets** opens a sheet to load a preset onto the chain, **Save as** a new preset, and **Update** (saves the chain's changes back into the preset or presets it was made from, exactly as **Update its presets** on the Effects tab does). A preset saved here joins the laptop's own preset list within a second. |
-| **Mixer** | Faders only, in three banks chosen by the tabs along the top: **Inputs**, **FX** (the four reverbs and delays) and **Outputs**. Every fader is the same width in every bank and nothing scrolls sideways. An upright phone shows five faders to a bank, so there the inputs take two tabs (**In 1-5** and **In 6-8**) and the faders run most of the height of the screen. Each strip is tinted with its sound's colour: red for the vocal, yellow for the acoustic, blue for the electric, orange for the bass (a channel takes the colour of the effects chain on its input socket), and the same colours mark the chains on the Effects screen. On Inputs the row of buttons above the faders chooses what they send to: the main mix, a monitor, or one of the four effects. Drag a fader from anywhere on it (it never jumps to your finger). Tap a fader to pick it, then the four buttons under the faders move it by 1 dB or 0.1 dB (on a keyboard, the up and down arrows; hold Shift for 0.1). They stand in for the board's Adjust knob. **Open** on a fader leaves the faders for that channel's own page: its signal chain runs down the left as small pictures, top to bottom in the order the sound meets them (Input, each block of processing, Sends), and the one you tap fills the rest of the screen. A green dot on a picture means that block is on. The two arrows step to the next channel and stay on the same block. **‹ Faders** goes back. **Presets** loads an act, a venue or a monitor set-up, and saves each one: **Save** over the one that is loaded, or **Save as** under a name you type. If the mixer is off the screen says so and offers to switch it on. |
+| **Mixer** | Faders only, in three banks chosen by the tabs along the top: **Inputs**, **FX** (the four reverbs and delays) and **Outputs**. Every fader is the same width in every bank and nothing scrolls sideways. An upright phone shows five faders to a bank, so there the inputs take two tabs (**In 1-5** and **In 6-8**) and the faders run most of the height of the screen. Each strip is tinted with its sound's colour: red for the vocal, yellow for the acoustic, blue for the electric, orange for the bass (a channel takes the colour of the effects chain on its input socket), and the same colours mark the chains on the Effects screen. On Inputs the row of buttons above the faders chooses what they send to: the main mix, a monitor, or one of the four effects. Drag a fader from anywhere on it (it never jumps to your finger). Tap a fader to pick it, then the four buttons under the faders move it by 1 dB or 0.1 dB (the Adjust knob does the same: see "The board's screen" below). **Open** on a fader leaves the faders for that channel's own page: its signal chain runs down the left as small pictures, top to bottom in the order the sound meets them (Input, each block of processing, Sends), and the one you tap fills the rest of the screen. A green dot on a picture means that block is on. The two arrows step to the next channel and stay on the same block. **‹ Faders** goes back. **Presets** loads an act, a venue or a monitor set-up, and saves each one: **Save** over the one that is loaded, or **Save as** under a name you type. If the mixer is off the screen says so and offers to switch it on. |
 | **Record** | One big **Record** button with the time, a meter and how many hours fit on the drive. Under it, two big buttons that each open a page: **Channels** (tap a channel, then tap where it is recorded; channels that are switched off, such as the duo partner's on a solo night, are listed underneath, and a tap switches one on; a channel's own page has **Switch this channel off**) and **Rec mix** (the recording mix: its balance, pans, EQ, bus compressor, limiter and level, laid out like a mixer channel's page). A third, **Recordings**, lists what is on the drive: tap one to play it back as a virtual soundcheck, keep it, copy it to USB or delete it, and at the bottom copy or clear all of them. Then the mixes to write and the list of files Record will make. What is recorded is locked while it records; the recording mix is not. `docs/recording.md` explains every choice. |
 | **Tools** | **Tuner**: on and off, a small note and needle, what goes silent while tuning (the guitars, the whole main mix or nothing), which channels are guitars, which input it listens to and what A is (`docs/tuner.md`). While the tuner is on, the **full-screen strobe** lies over every screen (Done switches the tuner off, Options comes here). **Break music**: choose a mix, Play, Restart, Stop, Fade up, Fade down, its level, the fade times and what counts as starting to play (`docs/break-music.md`). **ENC 5** (the venue knob): Turn left, Turn right, Push and Hold, with the line the board's screen would show. |
 | **Rig** | Whether audio is running, the warnings, and **Copy report**: the same text as the Copy report button in the app. |
@@ -282,6 +285,53 @@ The tiles follow the rig's own list of switches (`switches` in the state), so wh
 switches arrive the page grows with them. The demo makes switch rows from the words the captured
 data has, and drive presets from their names (it has no preset files).
 
+## The board's screen (1 Dec 2026)
+
+Tom's decision (1 Dec 2026): the board's built-in 8 inch touchscreen shows **this same page**, full
+screen, and a tablet on its side looks and works exactly the same, only bigger. The laptop's own
+tabs stay for setting up and testing. Every new screen is made here first, on its side first.
+
+**How it looks on its side.** When the page is wider than it is tall and at least 900 points wide
+(the board's screen, a tablet on its side, a laptop), the eight screens' buttons become big tiles
+down the left edge, each tinted with its screen's colour; the one showing is the strongest. The
+screens are laid out to fit 1024 x 640 points, which is what the board's 1280 x 800 screen shows at
+the zoom `linux/board-screen.sh` uses (1.25): the Looper's switches fill the height under the six
+tracks, the Mixer's faders run the full height, Tools and Rig sit in two columns, Songs in two
+columns, and Build's tiles grow. An upright tablet or phone is unchanged.
+
+**The Adjust knob (ENC 6).** Tap a control and it is outlined in the screen's colour: a fader, a
+setting's slider, a list or an on/off switch, on a screen or in a sheet. The top bar then shows
+**Adj**, the control's name and its value. Turning Adjust moves it: a fader 1 dB a click (0.1 dB
+when fine), a slider 2% of its travel (0.4% when fine), a list one choice, an on/off switch on
+(clockwise) or off. Pushing Adjust swaps between fine and coarse, and the top bar shows **Fine**;
+tapping the **Adj** box in the top bar does the same. The control stays picked when the screen is
+drawn again, so the knob keeps working on it. Until the board's controller reads its knobs, these
+stand in for it on any computer:
+
+| Knob | Keyboard | Mouse |
+| --- | --- | --- |
+| One click clockwise | Up or Right arrow (F14) | Wheel up over the picked control |
+| One click anticlockwise | Down or Left arrow (F13) | Wheel down over the picked control |
+| A fine click | Shift with an arrow | |
+| Push (fine or coarse) | F15 | Tap the **Adj** box in the top bar |
+
+F13, F14 and F15 are keys an ordinary keyboard does not have. The plan is for the board's
+controller to send them for the knob (a Teensy can be a keyboard and a MIDI device at once), so
+the knob reaches the page with no delay over the network. Nothing is decided on the controller side yet.
+
+**The foot switches.** The rig tells the page which switches a foot is on (the live part's
+`feet`). On the Looper a switch lights up while a foot is on it, exactly as when a finger is on
+it, and a switch that is stepped on flashes wherever the page draws it: the Looper's switches and
+the switch tiles on Build's and Effects' Switches pages. So on the board you can find which tile
+is which switch by stepping on it. Stepping on a switch still does its job: nothing is captured.
+
+**Opening it on the rig computer.** `linux/board-screen.sh` opens the page full screen at
+`http://127.0.0.1:8080/?board`, and `linux/board-screen.sh --on-start` makes it open by itself after
+every log-in, a few seconds after the app (steps in `docs/linux-setup.md`, "The board's screen"). The
+`?board` on the end always uses the side tiles and stops a finger from picking up text or opening a
+menu. The Remote screen must be switched on in the app. The sound never depends on the page: if the
+browser closed or froze, the audio carries on, and the page picks up again when it comes back.
+
 ## The EQ curve (28 Nov 2026)
 
 Tom's ask (27 and 28 Nov 2026): the mixer's EQ as a curve with a point to drag for each band, as
@@ -335,7 +385,7 @@ What it is and is not:
 ## Not built yet
 
 - A password or a "look but do not touch" mode.
-- The page as the rig's own built-in touchscreen (it is the same page in a browser on the rig).
+- The board's controller sending the Adjust knob as keys (F13, F14, F15): it comes when the controller reads its knobs.
 - Tap tempo (a tap over Wi-Fi arrives late by a different amount each time, so it belongs on a foot switch).
 - Choosing which effect goes where in one go (drag and drop); for now an effect moves one place at a time.
 

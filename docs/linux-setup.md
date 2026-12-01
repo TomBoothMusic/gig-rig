@@ -221,6 +221,29 @@ itself, so it cannot break a build.
 2. Do the tests in [Part D](#part-d-the-acceptance-tests).
 3. Install Claude on it ([Part F](#part-f-claude-on-the-rig-computer)), so problems can be looked at on the machine itself.
 
+### B6. The board's screen (optional, 10 minutes)
+
+The board's own screen shows the same control page as the tablet, full screen (`docs/remote.md`,
+"The board's screen"). It can be tried on any screen plugged into the mini PC before the board exists.
+
+1. In the app, open the **Remote screen** tab and tick **Remote screen on**.
+2. Open a Terminal and run `~/gig-rig-code/linux/board-screen.sh`. After a few seconds the page
+   fills the screen, with the eight screens' buttons as coloured tiles down the left.
+3. Try it: tap **Mixer**, tap a fader, then press the **Up arrow** key a few times. The fader
+   rises 1 dB a press and the top bar shows **Adj** with the fader's name and level. The arrow keys
+   and the mouse wheel stand in for the Adjust knob until the board is built.
+4. To leave the full-screen page, press **Alt+F4** (the app keeps running).
+5. If you want it to open by itself every time the computer starts, run
+   `~/gig-rig-code/linux/board-screen.sh --on-start`. To stop that: `--off`.
+
+If everything looks too big or too small, add `--zoom` and a number: `--zoom 1` is smaller,
+`--zoom 1.5` bigger. On its own it works the size out from the screen's width.
+
+**A camera monitor as a stand-in screen.** It should show the page over HDMI like any monitor,
+but most camera monitors have no touch over USB, so use the mouse to tap and the arrow keys for
+the Adjust knob. A small 1920 x 1080 monitor is drawn at about 1.75 times, which keeps the
+buttons finger-sized; try `--zoom 1.5` if the page feels cramped.
+
 ---
 
 ## Part C: audio interface settings
@@ -290,6 +313,8 @@ Update **between gigs, never on the day of one**, and run the glitch check after
 - **Check the computer's set-up:** the **Gig Rig: health check** icon, or `linux/rig-check.sh`.
 - **Run the whole set-up again** (after an Ubuntu upgrade, or if the health check finds
   something): `~/gig-rig-code/linux/install.sh`. It is safe to repeat.
+- **The board's screen** (the control page full screen on the PC's own screen): `~/gig-rig-code/linux/board-screen.sh`,
+  `--on-start` to open it after every log-in, `--off` to stop. See [B6](#b6-the-boards-screen-optional-10-minutes).
 - **The phone as break music over Bluetooth** (optional, not proven on hardware yet):
   `~/gig-rig-code/linux/break-music.sh`. See `docs/break-music.md`, "The phone".
 - **Update Ubuntu itself:** only now and then, between gigs, and run the glitch
@@ -383,6 +408,15 @@ code to `~/gig-rig-code` and runs `install.sh`.
 | The phone's sound poured into the app's pipe (`bluealsa-cli open ... > pipe`), as a user service | `~/.local/bin/gigrig-phone-audio`, `~/.config/systemd/user/gigrig-phone-audio.service`, pipe `~/gigrig/break-music.pipe` |
 
 PipeWire stays masked: BlueALSA talks to BlueZ directly, so the app keeps the interface to itself.
+
+`linux/board-screen.sh` (optional, never run by `install.sh`; `--off` undoes it). It opens
+`http://127.0.0.1:<port>/?board` full screen, in Chromium if one is installed, else Ubuntu's Firefox:
+
+| What | Where |
+| --- | --- |
+| The browser's own profile for the board's screen (Firefox: `user.js` written each time, zoom `layout.css.devPixelsPerPx`, no first-run pages, no pinch zoom; Chromium: `--force-device-scale-factor`) | `~/gigrig/board-screen-browser/` |
+| With `--on-start`: opens after log-in, 6 s after the app | `~/.config/autostart/gigrig-board-screen.desktop` |
+| With `--on-start`, only if the user says yes: the Remote screen switched on for the next start | `~/.config/GigRig/remote.txt` (`on = 1`, port kept) |
 
 The app's own files on Linux are in `~/.config/GigRig/`: `audio-settings.txt`
 (device, rate and buffer to open at start-up), `loop-timing-2.txt` (measured
