@@ -314,8 +314,12 @@ setting's slider, a list or an on/off switch, on a screen or in a sheet. The top
 when fine), a slider 2% of its travel (0.4% when fine), a list one choice, an on/off switch on
 (clockwise) or off. Pushing Adjust swaps between fine and coarse, and the top bar shows **Fine**;
 tapping the **Adj** box in the top bar does the same. The control stays picked when the screen is
-drawn again, so the knob keeps working on it. Until the board's controller reads its knobs, these
-stand in for it on any computer:
+drawn again, so the knob keeps working on it. **The real knob** (the plywood test board's controller,
+2 Dec 2026): the app counts its clicks and pushes and sends the counts in the live data (`adj`: `t`
+clicks, `p` pushes, `s` a number that changes when the app starts again); only a page opened with
+`?board` on the end follows them, so a phone or a second tablet keeps its own picked control. On the
+test board the tablet stands in for the board's screen: open it with `?board`. These stand in for
+the knob on any computer:
 
 | Knob | Keyboard | Mouse |
 | --- | --- | --- |

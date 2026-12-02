@@ -137,6 +137,7 @@ const real =
     {
         const l = await real.get ('/api/live');
         GR.live = l.l;
+        GR.followBoardKnob (l.l && l.l.adj);
 
         if (l.v !== real.stateV)
         {
@@ -594,6 +595,19 @@ window.addEventListener ('keydown', (ev) =>
     GR.adjustBy (up ? 1 : -1);
     GR.adj.fine = was;
 });
+
+// The board's own Adjust knob (ENC 6, read by the board's controller: the plywood test board first). The rig counts its clicks
+// and pushes ("adj" in the live data) and only the board's screen (the page opened with ?board) follows them, so a phone or a
+// second tablet keeps its picked control to itself. On the test board the tablet stands in: open it with ?board on the end.
+GR.followBoardKnob = (adj) =>
+{
+    if (! adj || ! GR.board) return;
+    const was = GR.adj.board;
+    GR.adj.board = { t: adj.t, p: adj.p, s: adj.s };
+    if (! was || was.s !== adj.s) return;       // the first look, or the app was started again: nothing to do yet
+    if ((adj.p - was.p) % 2 !== 0) { GR.adj.fine = ! GR.adj.fine; GR.showAdjust(); }
+    if (adj.t !== was.t) GR.adjustBy (adj.t - was.t);
+};
 
 // A mouse wheel over the picked control turns it (anywhere else the page scrolls as usual).
 window.addEventListener ('wheel', (ev) =>

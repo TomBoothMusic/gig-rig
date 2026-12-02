@@ -821,6 +821,15 @@ juce::var RemoteApi::live()
         l->setProperty ("feet", juce::var (fo));
     }
 
+    // ---- the board's Adjust knob (ENC 6): running counts, which the board's screen (?board) follows ----
+    {
+        auto* ao = obj();
+        ao->setProperty ("t", adjustClicks);
+        ao->setProperty ("p", adjustPushes);
+        ao->setProperty ("s", adjustSession);       // a new number each time the app starts, so the page never follows a count that started again
+        l->setProperty ("adj", juce::var (ao));
+    }
+
     const auto drops = engine.dropoutStats();
     l->setProperty ("load", tidy (drops.peakLoad));
     l->setProperty ("late", drops.lateCallbacks);

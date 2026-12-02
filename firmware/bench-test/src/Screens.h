@@ -14,4 +14,8 @@ void service();
 /** A read-out across the bottom of screen 1 for a few seconds (the kick pad's "hit" numbers). */
 void note (const char* big, const char* small);
 
+/** The same on any screen (0 = footswitch 1's), but only while the sample pages are showing: the
+    test board's "this switch works" read-out. Once the app is sending tiles it shows nothing. */
+void noteOn (int screen, const char* big, const char* small);
+
 }

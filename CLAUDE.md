@@ -50,7 +50,7 @@ xvfb-run -a build/GigRig_artefacts/Release/GigRig --self-test result.txt
 ```
 
 The whole self-test takes a few minutes. While working on one part,
-`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `mixer`, `recordings`, `songs`, `screens`, `kick`) in front of the
+`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`) in front of the
 last line runs only that part's checks. CI always runs all of them.
 
 Real audio and MIDI are proven only on Tom's hardware.
@@ -299,6 +299,15 @@ page and can never hold up an app release. **`docs/bench-test.md` is the guide. 
 and keep its pin tables in step with Tom's own step-by-step page (the "Gig Rig bench tests"
 artifact in the project). CI proves it compiles (and the app's self-test checks its pad logic, `firmware/shared/`) and nothing more: it has not run on hardware
 until Tom says so. It is a test program, not the final board's controller program.
+
+**The plywood test board** (Tom's decision, 2 Dec 2026): the same program built with `GIGRIG_BOARD`
+(`[env:board]`, CI's `GigRig-Controller-Board.hex`) drives all 17 screens through the 74HC595 chips and
+reads 17 footswitches (an MCP23017) and 6 knobs. The messages and the switch and knob logic are one shared
+file, `firmware/shared/BoardControls.h` (only add numbers), checked by `src/BoardSelfTest.cpp` (part `board`).
+The app takes them in `src/BoardInput.*` (board switches stand in for the RC-600's by a fixed table until the
+switch assignment screen) and `src/BoardKnobs.*` (ENC 5 the venue knob, ENC 6 the board screen's Adjust knob
+through the live data's `adj`, ENC 1 + ENC 6 the carry lock; every knob asks `RigLock`). Guide: `docs/bench-test.md`,
+"The plywood test board"; Tom's build page is the "Plywood test board" artifact (sources in the project files, `test-board/`).
 
 ## The footswitch screens
 

@@ -39,6 +39,10 @@ public:
     /** A touch on one of the page's switches: the same as a foot on the real one. Any thread but the audio thread. */
     void pedal (int sw, bool isDown);
 
+    /** The board's Adjust knob (ENC 6): its clicks (clockwise above 0) and pushes are counted here, and the board's
+        screen (the page opened with ?board) follows the counts in live() ("adj"). Message thread. */
+    void boardAdjust (int clicks, bool push) noexcept   { adjustClicks += clicks; adjustPushes += push ? 1 : 0; }
+
     /** The whole report (the Copy report button's text), supplied by the window. */
     std::function<juce::String()> wholeReport;
 
@@ -65,6 +69,8 @@ private:
     PedalInput& pedalInput;
     SongBook& book;
     int done = 0;
+    int adjustClicks = 0, adjustPushes = 0;
+    const int adjustSession = juce::Random::getSystemRandom().nextInt (1000000);
     void readLists();
     bool listsRead = false;
     juce::uint32 listsAt = 0;

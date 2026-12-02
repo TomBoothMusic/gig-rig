@@ -1,0 +1,234 @@
+// The test board's 17 footswitches and 6 knobs (encoders), read by the controller (Teensy 4.1) and
+// sent to the app as MIDI. Built only in the "board" build (GIGRIG_BOARD); the bench build has none
+// of it. Guide: docs/bench-test.md, "The plywood test board".
+//
+// Wiring (the test board guide page has the pictures):
+//   Footswitches 1 to 16: an MCP23017 board on the Teensy's I2C pins (SDA 18, SCL 19), address 0x20
+//       (A0, A1, A2 to GND). Switch 1 to 8 on GPA0 to GPA7, switch 9 to 16 on GPB0 to GPB7. Each
+//       switch is wired between its pin and GND; the chip's own pull-ups hold the pin high.
+//   Footswitch 17: Teensy pin 33 and GND.
+//   ENC 1 to ENC 6 (MAIN, MON 1, MON 2, SONG, PA/VENUE, ADJUST): A, B and push on
+//       0-1-2, 3-4-5, 24-25-26, 27-28-29, 30-31-32, 36-37-38. The middle leg of the two-leg side
+//       and one push leg go to GND.
+//
+// What the switches and knobs mean is all in firmware/shared/BoardControls.h, which the app is
+// built from too, and which the app's self-test checks.
+//
+// Rules agreed with the rest of this program: nothing here waits, reads an analogue pin or
+// switches interrupts off. The knobs are watched by their own timer (a fast turn moves their
+// contacts every millisecond or two); the switches are read once a millisecond from loop().
+//
+// NOT YET RUN ON HARDWARE. GitHub proves it compiles, the app's self-test checks the shared
+// logic, and nothing more until Tom's test board says otherwise.
+#include "Board.h"
+
+#ifdef GIGRIG_BOARD
+
+#include "BoardControls.h"
+#include "Screens.h"
+
+#include <Arduino.h>
+#include <Wire.h>
+
+namespace board
+{
+
+namespace
+{
+using namespace gigrig::board;
+
+constexpr int expanderAddress = 0x20;
+constexpr uint8_t regIoDirA = 0x00, regIoDirB = 0x01, regPullUpA = 0x0C, regPullUpB = 0x0D, regGpioA = 0x12;
+constexpr int switch17Pin = 33;
+
+struct EncoderPins { int a, b, push; };
+constexpr EncoderPins encoderPins[numEncoders] = { { 0, 1, 2 }, { 3, 4, 5 }, { 24, 25, 26 }, { 27, 28, 29 }, { 30, 31, 32 }, { 36, 37, 38 } };
+const char* const encoderNames[numEncoders] = { "MAIN", "MON 1", "MON 2", "SONG", "PA/VENUE", "ADJUST" };
+
+Debouncer switches[numSwitches];
+Debouncer pushes[numEncoders];
+
+// The knobs' timer only ever adds to its running count; loop() sends the difference from what it
+// sent last. One writer, one reader, whole 32-bit numbers: nothing needs interrupts switched off.
+IntervalTimer knobTimer;
+Quadrature knobs[numEncoders];                  // used by the timer only
+volatile int32_t clicksCounted[numEncoders];    // the timer moves these
+int32_t clicksSent[numEncoders];                // loop() moves these
+int32_t clicksShown[numEncoders];
+
+bool expanderFound = false, somethingSent = false;
+elapsedMillis sinceRead, sinceLookedForExpander = 60000;
+uint16_t lastPins = 0xFFFF;
+
+void readKnobs()
+{
+    for (int i = 0; i < numEncoders; ++i)
+        clicksCounted[i] += knobs[i].read (digitalReadFast (encoderPins[i].a), digitalReadFast (encoderPins[i].b));
+}
+
+void send (const Message& m)
+{
+    usbMIDI.sendControlChange (m.number, m.value, channel);
+    somethingSent = true;
+}
+
+bool writeExpander (uint8_t reg, uint8_t value)
+{
+    Wire.beginTransmission (expanderAddress);
+    Wire.write (reg);
+    Wire.write (value);
+    return Wire.endTransmission() == 0;
+}
+
+/** Sets up the MCP23017: every pin an input with its pull-up. Returns false if it did not answer. */
+bool startExpander()
+{
+    return writeExpander (regIoDirA, 0xFF) && writeExpander (regIoDirB, 0xFF)
+        && writeExpander (regPullUpA, 0xFF) && writeExpander (regPullUpB, 0xFF);
+}
+
+/** All 16 pins in one go: bit 0 = switch 1. A pin reads low while its switch is down. */
+bool readExpander (uint16_t& pins)
+{
+    Wire.beginTransmission (expanderAddress);
+    Wire.write (regGpioA);
+
+    if (Wire.endTransmission (false) != 0 || Wire.requestFrom (expanderAddress, 2) != 2)
+        return false;
+
+    const uint8_t a = (uint8_t) Wire.read();
+    const uint8_t b = (uint8_t) Wire.read();
+    pins = (uint16_t) (a | (b << 8));
+    return true;
+}
+
+void showSwitch (int sw, bool down)
+{
+    Serial.printf ("footswitch %d %s\n", sw + 1, down ? "down" : "up");
+
+    if (down)
+    {
+        char big[16];
+        snprintf (big, sizeof big, "SW %d", sw + 1);
+        screens::noteOn (sw, big, "pressed");
+    }
+}
+
+void readSwitches()
+{
+    const uint32_t now = millis();
+
+    if (! expanderFound && sinceLookedForExpander > 1000)
+    {
+        sinceLookedForExpander = 0;
+        expanderFound = startExpander();
+        Serial.println (expanderFound ? "footswitch chip (MCP23017) found" : "no footswitch chip (MCP23017) answering at 0x20: switches 1 to 16 are not read");
+    }
+
+    if (expanderFound && ! readExpander (lastPins))
+    {
+        expanderFound = false;
+        lastPins = 0xFFFF;
+        Serial.println ("the footswitch chip stopped answering: looking for it again");
+    }
+
+    for (int sw = 0; sw < numSwitches; ++sw)
+    {
+        const bool closed = sw < 16 ? (lastPins & (1u << sw)) == 0 : digitalReadFast (switch17Pin) == LOW;
+        const auto change = switches[sw].read (closed, now);
+
+        if (change != Debouncer::nothing)
+        {
+            send (switchMessage (sw, change == Debouncer::wentDown));
+            showSwitch (sw, change == Debouncer::wentDown);
+        }
+    }
+
+    for (int enc = 0; enc < numEncoders; ++enc)
+    {
+        const auto change = pushes[enc].read (digitalReadFast (encoderPins[enc].push) == LOW, now);
+
+        if (change != Debouncer::nothing)
+        {
+            send (pushMessage (enc, change == Debouncer::wentDown));
+            Serial.printf ("ENC %d (%s) push %s\n", enc + 1, encoderNames[enc], change == Debouncer::wentDown ? "down" : "up");
+
+            if (change == Debouncer::wentDown)
+            {
+                char big[16];
+                snprintf (big, sizeof big, "ENC %d", enc + 1);
+                screens::noteOn (0, big, "pushed");
+            }
+        }
+    }
+}
+
+void sendTurns()
+{
+    for (int enc = 0; enc < numEncoders; ++enc)
+    {
+        const int32_t counted = clicksCounted[enc];
+        const int clicks = clicksInOneMessage ((int) (counted - clicksSent[enc]));
+
+        if (clicks == 0)
+            continue;
+
+        send (turnMessage (enc, clicks));
+        clicksSent[enc] += clicks;
+
+        Serial.printf ("ENC %d (%s) turned %+d\n", enc + 1, encoderNames[enc], clicks);
+        clicksShown[enc] += clicks;
+        char big[16], small[28];
+        snprintf (big, sizeof big, "ENC %d", enc + 1);
+        snprintf (small, sizeof small, "%s %+ld", encoderNames[enc], (long) clicksShown[enc]);
+        screens::noteOn (0, big, small);
+    }
+}
+} // namespace
+
+void begin()
+{
+    pinMode (switch17Pin, INPUT_PULLUP);
+
+    for (const auto& p : encoderPins)
+    {
+        pinMode (p.a, INPUT_PULLUP);
+        pinMode (p.b, INPUT_PULLUP);
+        pinMode (p.push, INPUT_PULLUP);
+    }
+
+    Wire.begin();
+    Wire.setClock (400000);
+
+    knobTimer.begin (readKnobs, 200);       // 5,000 times a second
+    Serial.println ("test board: 17 footswitches, 6 knobs");
+}
+
+void service()
+{
+    if (sinceRead >= 1)
+    {
+        sinceRead = 0;
+        readSwitches();
+    }
+
+    sendTurns();
+
+    if (somethingSent)
+    {
+        usbMIDI.send_now();
+        somethingSent = false;
+    }
+}
+
+} // namespace board
+
+#else
+
+namespace board
+{
+void begin()    {}
+void service()  {}
+}
+
+#endif

@@ -36,7 +36,12 @@ namespace
 {
 using namespace gigrig::tile;
 
-constexpr int programVersion = 2;       // 1 was the first bench test (three fixed pages). The app's report shows it.
+// 1 was the first bench test (three fixed pages), 2 the bench build of this one, 3 its test board build. The app's report shows it.
+#ifdef GIGRIG_BOARD
+constexpr int programVersion = 3;
+#else
+constexpr int programVersion = 2;
+#endif
 
 //==============================================================================
 // Wiring. The same as the first bench test, so nothing on the breadboard moves.
@@ -46,17 +51,23 @@ constexpr int programVersion = 2;       // 1 was the first bench test (three fix
 //
 //   selectByChips = false (the bench): one Teensy pin per screen, listed in selectPins.
 //       Add a screen by adding its pin to the list.
-//   selectByChips = true (the plan for the finished board, untried): the CS pins of all 17
+//   selectByChips = true (the "board" build, for the plywood test board and the finished board; untried): the CS pins of all 17
 //       screens come from three 74HC595 chips in a chain, which listen to the same clock and
 //       data wires as the screens and need ONE Teensy pin (chipLatchPin) between them. That is
 //       how 17 screens fit the Teensy's pin budget. Screen 1 is the first chip's output QA,
-//       screen 9 the second chip's QA, screen 17 the third chip's QA.
+//       screen 9 the second chip's QA, screen 17 the third chip's QA. The first chip is the one
+//       whose SER (pin 14) is wired to the Teensy's pin 11; its QH' (pin 9) feeds the next chip's SER.
+#ifdef GIGRIG_BOARD
+constexpr bool selectByChips = true;
+constexpr uint32_t screenSpeed = 12000000;      // 17 screens on long wires: a little gentler
+#else
 constexpr bool selectByChips = false;
+constexpr uint32_t screenSpeed = 16000000;      // gentle enough for breadboard jumper wires
+#endif
 constexpr int selectPins[] = { 10, 7, 6 };
 constexpr int chipLatchPin = 10;
 constexpr int dcPin = 9;
 constexpr int resetPin = 8;
-constexpr uint32_t screenSpeed = 16000000;      // gentle enough for breadboard jumper wires
 
 constexpr int numScreens = selectByChips ? maxScreens : (int) (sizeof selectPins / sizeof selectPins[0]);
 
@@ -96,6 +107,8 @@ int sending = -1, sendRow = 0, sendEnd = 0;
 int lookNext = 0;
 
 char noteBig[16] = "", noteSmall[28] = "";
+int noteScreen = 0;                     // the screen the read-out is on
+bool noteIsPad = false;                 // the kick pad's numbers, which a switch's read-out does not cover
 bool noteShowing = false, noteStale = false;
 elapsedMillis sinceNote;
 
@@ -113,27 +126,18 @@ void chipsWrite (uint32_t pattern)      // one bit per screen, 0 = chosen. Scree
     SPI.transfer ((uint8_t) pattern);
     SPI.endTransaction();
     digitalWriteFast (chipLatchPin, HIGH);
+    delayNanoseconds (100);             // the chips need the latch high for a moment; the Teensy is faster than that
     digitalWriteFast (chipLatchPin, LOW);
-}
-
-/** 74HC595 outputs run QA..QH from the LAST bit shifted in, so each byte is sent back to front. */
-uint8_t backToFront (uint8_t b)
-{
-    uint8_t r = 0;
-    for (int i = 0; i < 8; ++i)
-        if (b & (1 << i))
-            r |= (uint8_t) (0x80 >> i);
-    return r;
 }
 
 void chooseOnly (uint32_t chosenBits)   // bit i set = screen i + 1 listens
 {
     if (selectByChips)
     {
-        const uint32_t idle = ~chosenBits;
-        chipsWrite (((uint32_t) backToFront ((uint8_t) (idle >> 16)) << 16)
-                    | ((uint32_t) backToFront ((uint8_t) (idle >> 8)) << 8)
-                    | (uint32_t) backToFront ((uint8_t) idle));
+        // Sent highest bit first, so each byte's bit 0 is the last in and lands on its chip's QA:
+        // bit 0 = screen 1 = the first chip's QA, as the wiring says. (Until 2 Dec 2026 each byte was
+        // turned back to front here, which would have put screen 1 on QH: caught before any was wired.)
+        chipsWrite (~chosenBits);
         return;
     }
 
@@ -202,7 +206,7 @@ void decide()
     if (noteShowing && sinceNote > noteMillis)
     {
         noteShowing = false;
-        all[0].stale = true;
+        all[noteScreen].stale = true;
     }
 }
 
@@ -234,7 +238,7 @@ void startSending (int screen, int firstRow)
 {
     draw (all[screen].showing, all[screen].flashOn, frame);
 
-    if (screen == 0 && noteShowing)
+    if (screen == noteScreen && noteShowing)
         drawNote (frame, noteBig, noteSmall);
 
     sending = screen;
@@ -357,9 +361,9 @@ void service()
     if (noteStale && noteShowing)
     {
         noteStale = false;
-        const bool wholeTile = all[0].stale;
-        all[0].stale = false;
-        startSending (0, wholeTile ? 0 : noteTop);
+        const bool wholeTile = all[noteScreen].stale;
+        all[noteScreen].stale = false;
+        startSending (noteScreen, wholeTile ? 0 : noteTop);
         return;
     }
 
@@ -379,6 +383,33 @@ void service()
 
 void note (const char* big, const char* small)
 {
+    if (noteShowing && noteScreen != 0)
+        all[noteScreen].stale = true;   // the read-out leaves the screen it was on
+
+    noteScreen = 0;
+    noteIsPad = true;
+    snprintf (noteBig, sizeof noteBig, "%s", big);
+    snprintf (noteSmall, sizeof noteSmall, "%s", small);
+    noteShowing = true;
+    noteStale = true;
+    sinceNote = 0;
+}
+
+void noteOn (int screen, const char* big, const char* small)
+{
+    // Only over the sample pages: once the app sends tiles, a switch's screen is the app's.
+    if (screen < 0 || screen >= numScreens || ! showingDemo())
+        return;
+
+    // The pad's read-out on screen 1 is left alone while it is up.
+    if (noteShowing && noteIsPad && sinceNote < noteMillis)
+        return;
+
+    if (noteShowing && noteScreen != screen)
+        all[noteScreen].stale = true;
+
+    noteScreen = screen;
+    noteIsPad = false;
     snprintf (noteBig, sizeof noteBig, "%s", big);
     snprintf (noteSmall, sizeof noteSmall, "%s", small);
     noteShowing = true;
