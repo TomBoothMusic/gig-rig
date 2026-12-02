@@ -269,6 +269,20 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                  && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":40,\"key\":\"fader\",\"value\":0}")) && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"volume\",\"value\":0}")),
                "remote: faders, sends, effect returns and the output level are set from the page, kept inside their limits, and moving them does not switch the mixer on");
 
+        // Rearrange (3 Dec 2026): a channel's blocks in a new order, and orders that are refused.
+        {
+            const bool standardFirst = api.state()["mixer"]["channels"][2]["order"].size() == numStripBlocks && (int) api.state()["mixer"]["channels"][2]["order"][3] == stripEq;
+            const auto set = cmd ("{\"op\":\"mix.order\",\"c\":2,\"order\":[0,1,2,4,3,5,6]}");
+            const bool moved = fine (set) && mixer.setup().channel[2].order == StripOrder { stripGate, stripEnhancer, stripWarmth, stripComp, stripEq, stripInsert, stripOpto }
+                               && (int) api.state()["mixer"]["channels"][2]["order"][3] == stripComp;
+            const bool refused = ! fine (cmd ("{\"op\":\"mix.order\",\"c\":2,\"order\":[0,1,2,3,3,5,6]}")) && ! fine (cmd ("{\"op\":\"mix.order\",\"c\":2,\"order\":[0,1,2]}"))
+                                 && ! fine (cmd ("{\"op\":\"mix.order\",\"c\":40,\"order\":[0,1,2,3,4,5,6]}")) && ! fine (cmd ("{\"op\":\"mix.order\",\"c\":2,\"order\":[0,1,2,3,4,5,9]}"))
+                                 && mixer.setup().channel[2].order[3] == stripComp;
+            cmd ("{\"op\":\"mix.order\",\"c\":2,\"order\":[0,1,2,3,4,5,6]}");
+            check (standardFirst && moved && refused && mixer.setup().channel[2].order == standardStripOrder,
+                   "remote: a channel's blocks are put in a new order from the page (mix.order) and back, and an order that leaves a block out or has one twice is refused and changes nothing");
+        }
+
         cmd ("{\"op\":\"mix.on\",\"on\":true}");
         const bool nowOn = mixer.isOn() && api.live().hasProperty ("mix");
         cmd ("{\"op\":\"mix.on\",\"on\":false}");

@@ -752,7 +752,7 @@ function frame()
 // A screen's own pages (a switch, a strip, an effect, a recording) live in these. A tap on a screen's tile or button opens
 // that screen's home page, never the page last left open there (Tom, 1 Dec 2026: you finish a job on a page and leave;
 // coming back you most likely want something else). Choices like the mixer's bank or a strip's block are kept.
-const subPages = ['buildPage', 'fxView', 'fxPage', 'fxMoving', 'mixPage', 'recPage', 'rigPage'];
+const subPages = ['buildPage', 'fxView', 'fxPage', 'fxMoving', 'mixPage', 'mixMoving', 'recPage', 'rigPage'];
 
 GR.go = (tab, home) =>
 {

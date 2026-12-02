@@ -115,6 +115,10 @@ channel on its socket is on (Tom, 30 Nov 2026: both start on and come in by them
 (`iemVerb`, section `[channel N in-ear reverb]`) is heard only there. IEM makes a monitor stereo on its pair (`setMonitorInEars`).
 **Fill 1 and Fill 2** (outputs 3 and 4, on no socket by default, saved with the venue): follow the main mix as
 the PA gets it with their own EQ, speaker delay (set in metres, plus `fillLeadMs`) and level, or take their own sends (an aux or sub).
+**Rearrange** (3 Dec 2026, Tom's end-of-project goal): a channel's blocks can run in another order (`MixChannelSetup::order`,
+key `order=` written only when not standard, so old files and the standard order are untouched). The strip stays in its fixed
+places; a new order warms up on a second pair of chains and fades across (`Mixer::reorderWarmSeconds`): no click, no swell (checks).
+Input first and loops, fader, sends after the whole chain, whatever the order. Page: **Order** on a channel's page (`mix.order`).
 
 ## Recording
 

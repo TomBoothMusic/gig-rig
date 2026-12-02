@@ -546,6 +546,15 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
 .forder-led small { font-size: 11px; color: var(--muted); }
 .forder-open { min-height: 58px; }
 .forder-note { margin: 0; }
+/* A channel's Sends as upright faders, well apart (Tom, 3 Dec 2026): one per send, coloured by where it goes. */
+.sends { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 88px)); gap: 18px 16px; justify-content: start; padding: 4px 2px; }
+.send { --view: var(--accent); display: flex; flex-direction: column; gap: 4px; height: clamp(230px, 52vh, 360px); min-width: 0; padding: 3px;
+        background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--view); border-radius: 10px; }
+.send.v-mon { --view: var(--mon); } .send.v-fx { --view: var(--fx); } .send.v-fill { --view: var(--fill); } .send.v-iem { --view: var(--iem); }
+.send-name { font-weight: 700; font-size: 11px; height: 30px; line-height: 1.15; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden; overflow-wrap: anywhere; }
+.send .meter { display: none; }
+.send.none { justify-content: flex-start; } .send.none .hint { text-align: center; margin: 12px 0 0; }
+@media (max-width: 600px) { .sends { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 12px 10px; } .send { height: 240px; } }
 .picks.fdrives { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 
 /* ---- colour by place (Tom, 1 Dec 2026): each screen's own colour (core.js, tabs) on its button and along the top bar */

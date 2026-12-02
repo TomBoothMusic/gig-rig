@@ -335,6 +335,13 @@ juce::var RemoteApi::mixerJson()
         o->setProperty ("fx", sends);
         o->setProperty ("fxSong", own);
         o->setProperty ("strip", chainJson (ch.strip));
+        {
+            // The order the sound meets the strip's blocks (Rearrange, 3 Dec 2026): places in "strip", first to last.
+            juce::Array<juce::var> order;
+            for (const int k : ch.order)
+                order.add (k);
+            o->setProperty ("order", order);
+        }
         o->setProperty ("rec", recordWord (ch.record));
         o->setProperty ("recLevel", tidy (ch.recDb));
         o->setProperty ("recPan", tidy (ch.recPan));
@@ -1476,6 +1483,31 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         else
             return "A channel has no \"" + key + "\".";
 
+        mixer.setChannel (i, ch);
+        return {};
+    }
+
+    // A channel's blocks in a new order (Rearrange, 3 Dec 2026): every block's place in "strip", first to last.
+    // Input stays first and the sends last; a new order warms up unheard and fades in (Mixer::reorderWarmSeconds).
+    if (op == "mix.order")
+    {
+        const int i = (int) c.getProperty ("c", -1);
+        if (i < 0 || i >= numMixChannels)
+            return "There is no channel with that number.";
+
+        const auto list = c.getProperty ("order", {});
+        if (! list.isArray() || list.size() != numStripBlocks)
+            return "A channel's order needs all " + juce::String (numStripBlocks) + " of its blocks.";
+
+        StripOrder order {};
+        for (int k = 0; k < numStripBlocks; ++k)
+            order[(size_t) k] = (int) list[k];
+
+        if (! validStripOrder (order))
+            return "That order leaves out a block or has one twice.";
+
+        auto ch = now.channel[(size_t) i];
+        ch.order = order;
         mixer.setChannel (i, ch);
         return {};
     }

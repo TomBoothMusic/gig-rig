@@ -46,6 +46,45 @@ What follows from that order:
   mixer and before the direct outs to a sound crew.
 - **The mixer adds no delay.** A click comes out on the very sample it went in (checked by the
   self-test), unless the speaker delay is set, which adds exactly what it is set to.
+- **The order of a channel's blocks can be changed** (Rearrange, next section). Trim stays first,
+  and the loops, fader and sends stay after the whole chain, whatever the order.
+
+### Rearranging a channel (3 Dec 2026)
+
+Tom's end-of-project goal from the Behringer Wing: put a channel's blocks in another order, for
+example the LA-2A style compressor before the EQ. On the board screen, tablet or phone, open a
+channel's page and press **Order** (top right). It works like the Effects screen's Order page:
+tap a block (it reads **Moving**), then tap where it should go (**▲ Here** or **▼ Here**). Tap it
+again to put it down where it was. The light beside each block switches it on and off, and
+**Edit** opens it on the channel's page. **Reset** puts the standard order back (it asks first).
+A channel's page shows **⇅** beside its number when its order is not the standard one.
+
+What stays put, whatever the order:
+
+- **Input (Trim) is always first,** and the tuner's mute is there too.
+- **Loops leave and rejoin after the whole chain,** so a loop is still processed once, as it was
+  played, through the blocks in the order they were in when it was recorded. Changing the order
+  later does not change a loop already down (like changing the EQ later).
+- **The fader, pan, mute and sends come after the whole chain,** as before. The direct out and
+  the "after the looper" record point stay before the chain, and "after processing" after it.
+- **A monitor that takes its sends "after the EQ"** takes them straight after the EQ block,
+  wherever it is now. With a compressor moved in front of the EQ, that monitor gets the
+  compressor too. The EQ curve's "after" picture is taken at the same point.
+- **A stereo pair** is one channel: both sides take the order.
+- **Songs never change it.** The order belongs to the act, like the rest of the channel.
+
+**Changing it while playing is safe.** The new order is not heard at once: the rig builds it
+beside the one playing, runs it silently on the same sound for a tenth of a second so its
+compressors and gates have settled, then fades across in 20 milliseconds. So there is no click
+and no swell from a compressor starting from nothing (both checked by the self-test). While it
+changes, that one channel costs twice its usual work for that tenth of a second.
+
+**Files.** The order is saved in the act as one line in the channel's section, the blocks' ids
+in order: `order=gate,enhancer,warmth,mixcomp,mixeq,comp,la2a`. The line is written only when the
+order is not the standard one, so an act in the standard order saves exactly as before, and an
+act with no `order` line (every act from before) is the standard order. An older build ignores
+the line and plays the standard order, so rolling back is safe. The report's channel line ends
+with **REARRANGED:** and the order when a channel is rearranged.
 
 ## The screen
 
@@ -72,7 +111,7 @@ mute stay on the right. **< Faders** goes back (so does Esc), and **<** and **>*
 strip before or after without going back. Stepping across stays on the part you were on (Input stays Input, the 1176 on the vocal goes to the 1176 on the acoustic); a strip without it opens on the nearest thing it has (its EQ, or its effect). A block that is switched out reads **(off)** on its
 button; **On** above its controls switches it.
 
-- **A channel:** **Input**, then its blocks, then **Sends**. The first page opened is on its **EQ**.
+- **A channel:** **Input**, then its blocks in the order the sound meets them (a rearranged channel shows its own order), then **Sends**. The first page opened is on its **EQ**.
 - **A reverb or delay:** **Levels**, the effect itself, **Send EQ**.
 - **An output:** its blocks, then **Output**.
 
@@ -549,14 +588,23 @@ file the words are `switch CTL4 = chain 2 / toe switch`.
 - **The words in preset files are on Tom's disk: never rename them, only add.** That is the
   section names (`[channel 1]`, `[fx 1 effect]`, `[output main processing]` and so on), the
   keys (`name`, `on`, `socket`, `trim`, `fader`, `mute`, `pan`, `monitor1`, `fx1`, `record`,
-  `direct`, `link`, `lowcut`, `highcut`, `return`, `level`, `mono`, `prefader`, `tap`, `pair`,
+  `direct`, `link`, `order` (3 Dec 2026), `lowcut`, `highcut`, `return`, `level`, `mono`, `prefader`, `tap`, `pair`,
   and since 29 Nov 2026 `fill1`, `fill2`, `iem`, `iemset` (30 Nov), `inears`, `source` with its words `main` and
   `sends`, and the sections `[output fill 1]` and `[output fill 2]`),
   the record words (`none`, `raw`, `effects`, `looper`), the tap words (`pre`, `eq`, `all`),
   the `[song sends]` section of `mixer.txt`, and the block and setting ids.
-- A channel's blocks run as two chains (`Chan::strip`, the tone blocks up to `stripSplit`, and
-  `Chan::strip2`, the compressors) so a monitor can tap between them. The block order in the
-  files is one list all the same.
+- A channel's blocks run as two chains (`Chan::strip`, the blocks up to and including the EQ, and
+  `Chan::strip2`, the rest; in the standard order the tone blocks, then the compressors) so a monitor
+  can tap between them. The block order in the files is one list all the same, always in the
+  standard order (`MixChannelSetup::strip`, indexed by `stripGate` ... `stripOpto`); the order the
+  sound meets them is `MixChannelSetup::order` (`StripOrder`, places in that list, key `order` with
+  block ids, written only when not `standardStripOrder`). Rearrange (3 Dec 2026): each channel has
+  two pairs of chains (`Chan::strip[2]`, `strip2[2]`). `pushChannel` builds a new order on the pair
+  not playing and sets `Chan::pair`; `stripChannels` resets that pair, runs it beside the playing one
+  for `Mixer::reorderWarmSeconds`, fades across over `reorderFadeSeconds` (the sound after the EQ,
+  `mid`, too) and tells `Chan::livePair`. Settings alone go to the pair set up, gently, as before.
+  Never rearranged, only pair 0 runs, sample for sample as before. `Chan::place` finds each block for
+  its meter (`channelCompDb`). Checks: "rearrange" in `src/MixerSelfTest.cpp`.
 - A song's sends are `Mixer::setSongSends` (from `resolveSends` in `src/SongBook.cpp`): an
   overlay read through `Mixer::sendDb`, never written into the act.
 - In-ear channels: `MixChannelSetup::iem`; `Mixer::inEarLive` and `Mixer::sendTakenByInEars`
