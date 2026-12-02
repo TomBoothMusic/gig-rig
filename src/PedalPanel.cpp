@@ -108,7 +108,7 @@ void SwitchTile::mouseUp (const juce::MouseEvent&)
 
 void layOutSwitches (juce::Rectangle<int> area, juce::OwnedArray<SwitchTile>& tiles)
 {
-    if (tiles.size() < numPedalSwitches)
+    if (tiles.size() < numRc600Switches)
         return;
 
     const int gap = 6;
@@ -172,7 +172,7 @@ PedalPanel::PedalPanel (PedalInput& pedalToUse, ExpressionInput& expressionToUse
     help.setJustificationType (juce::Justification::topLeft);
     help.setMinimumHorizontalScale (1.0f);
 
-    for (int sw = 0; sw < numPedalSwitches; ++sw)
+    for (int sw = 0; sw < numRc600Switches; ++sw)
     {
         auto* tile = tiles.add (new SwitchTile());
         tile->setText (pedalSwitchName (sw), "CC " + juce::String (firstPedalCC + sw) + "  " + pedalSwitchRole (sw));
@@ -286,7 +286,7 @@ void PedalPanel::timerCallback()
     const auto seen = pedal.seen();
     int complete = 0, started = 0;
 
-    for (int sw = 0; sw < numPedalSwitches; ++sw)
+    for (int sw = 0; sw < numRc600Switches; ++sw)
     {
         const auto& s = seen[(size_t) sw];
         tiles[sw]->setDown (s.down);
@@ -301,9 +301,9 @@ void PedalPanel::timerCallback()
     if (key != shownStatus)
     {
         shownStatus = key;
-        const auto progress = juce::String (complete) + " of " + juce::String (numPedalSwitches) + " switches have shown a press, a hold and a double-press.";
+        const auto progress = juce::String (complete) + " of " + juce::String (numRc600Switches) + " switches have shown a press, a hold and a double-press.";
 
-        if (complete == numPedalSwitches)
+        if (complete == numRc600Switches)
             status.set (StatusRow::Tone::good, "ALL SEEN", "Every switch has shown a press, a hold and a double-press",
                         "Press Copy pedal results and paste them to Claude.");
         else if (connected)

@@ -59,7 +59,7 @@ namespace
 
     juce::String switchName (int sw)
     {
-        return sw < 9 ? "Switch " + juce::String (sw + 1) : sw == 9 ? juce::String ("CTL3") : juce::String ("CTL4");
+        return pedalSwitchName (sw);
     }
 }
 
@@ -775,7 +775,7 @@ void EffectsPanel::fillPedalRow (EffectsRack& rack, int i, juce::ComboBox& sb, j
     ab.clear (juce::dontSendNotification);
     sb.addItem ("No switch", 1);
 
-    for (int sw = 0; sw < 11; ++sw)
+    for (int sw = 0; sw < numPedalSwitches; ++sw)
         sb.addItem (switchName (sw), 10 + sw);
 
     ab.addItem ("Tap tempo (for synced delays)", 3);

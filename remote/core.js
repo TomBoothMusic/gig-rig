@@ -955,3 +955,60 @@ window.addEventListener ('message', (ev) =>
 });
 
 window.addEventListener ('hashchange', () => { if (window.GIGRIG_DEMO && ! window.GIGRIG_DEMO_ONLY) location.reload(); });
+
+// ---------------------------------------------------------------- the pedal: the RC-600's switches or the board's
+//
+// The rig numbers its switches as Pedal.h does: 0 to 8 the RC-600's switches 1 to 9, 9 CTL3, 10 CTL4, and
+// (2 Dec 2026) 11 to 16 the board's own: SW 8 tuner, SW 9 tap, FX B to E. The board's other switches stand on
+// the RC-600's numbers, so a song is the same from either pedal; only the pictures differ. Board view shows the
+// three rows as they sit on the board, back row (FX) at the top of the screen and the tracks nearest Tom.
+
+/** Board switch (0 = SW 1) to pedal switch: Pedal.cpp boardTable. Keep the two the same. */
+GR.boardTable = [0, 1, 2, 3, 4, 5, 9, 11, 12, 6, 7, 8, 10, 13, 14, 15, 16];
+const boardJobs = ['1', '2', '3', '4', '5', '6', 'Bass', 'Tuner', 'Tap', 'Bank', 'Undo', 'All', 'FX A', 'FX B', 'FX C', 'FX D', 'FX E'];
+
+/** True to draw the board's three rows: the choice on a Switches page, else the board when its controller has been heard. */
+GR.boardView = () =>
+{
+    const chosen = GR.ui.pedalView !== undefined ? GR.ui.pedalView : GR.recall ('pedalView', null);
+    return chosen === 'board' || (chosen !== 'rc600' && !! (GR.state && GR.state.board));
+};
+
+/** The rows of pedal switches to draw, top of the screen first. */
+GR.padRows = () => GR.boardView()
+    ? [[12, 13, 14, 15, 16], [6, 7, 8, 9, 10, 11], [0, 1, 2, 3, 4, 5]].map ((row) => row.map ((b) => GR.boardTable[b]))
+    : [[0, 1, 2, 3, 4, 5, 6, 7, 8], [9, 10]];
+
+/** Every switch in the order the pages step through them. */
+GR.padOrder = () => GR.boardView() ? GR.boardTable.slice() : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+/** The small number or word in a pad's corner: "3", "CTL3"; on the board "SW 10". */
+GR.padNumber = (sw) =>
+{
+    if (GR.boardView()) { const b = GR.boardTable.indexOf (sw); return b < 0 ? '' : 'SW ' + (b + 1); }
+    return sw < 9 ? String (sw + 1) : sw === 9 ? 'CTL3' : sw === 10 ? 'CTL4' : '';
+};
+
+/** A switch's name on a page head: "SW3", "CTL4"; on the board "SW10 Bank", "SW14 FX B". */
+GR.padName = (sw) =>
+{
+    if (GR.boardView()) { const b = GR.boardTable.indexOf (sw); return b < 0 ? '' : 'SW' + (b + 1) + (b >= 6 ? ' ' + boardJobs[b] : ''); }
+    return sw < 9 ? 'SW' + (sw + 1) : sw === 9 ? 'CTL3' : sw === 10 ? 'CTL4' : (GR.state.switches[sw] || {}).name || '';
+};
+
+/** The link source number for a press of a switch in a bank (Looper.h, linkSourceForSwitch). */
+GR.switchSource = (bank, sw) => sw < 9 ? 13 + bank * 9 + sw : sw < 11 ? 42 + (sw - 9) : 200 + (sw - 11);
+
+/** The switch a link source number is a press of, or -1 (any bank for CTL3, CTL4 and the board's own). */
+GR.sourceSwitch = (src) => src >= 13 && src <= 30 ? (src - 13) % 9 : src === 42 || src === 43 ? src - 33 : src >= 200 && src <= 205 ? src - 189 : -1;
+
+/** The RC-600 / Board choice for the switch pages. */
+GR.pedalViewChips = () => GR.chips ([{ id: 'rc600', label: 'RC-600' }, { id: 'board', label: 'Board' }], GR.boardView() ? 'board' : 'rc600',
+    (v) => { GR.ui.pedalView = v; GR.remember ('pedalView', v); GR.render(); });
+
+/** The pads of a switch page, in rows, from a tile function. */
+GR.padGrid = (tile) => h ('div', { class: 'pad-rows' + (GR.boardView() ? ' board' : '') },
+    GR.padRows().map ((row, i) => h ('div', { class: 'pads' + (GR.boardView() ? ' brow n' + row.length : i ? ' ctl' : '') }, row.map (tile))));
+
+/** What the board's SW 8 and SW 9 do when nothing else is on them (MainComponent): "Tuner", "Tap"; else ''. */
+GR.ownJob = (sw) => sw === 11 ? 'Tuner' : sw === 12 ? 'Tap' : '';

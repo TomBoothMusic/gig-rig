@@ -1,4 +1,5 @@
 #include "EffectsRack.h"
+#include "Pedal.h"
 #include "effects/Registry.h"
 #include "effects/amp/NamAmp.h"
 
@@ -601,7 +602,7 @@ juce::String EffectsRack::pedalText() const
         if (a.sw < 0)
             continue;
 
-        t << "Pedal switch " << (a.sw < 9 ? juce::String (a.sw + 1) : a.sw == 9 ? juce::String ("CTL3") : juce::String ("CTL4"))
+        t << "Pedal switch " << (a.sw < 9 ? juce::String (a.sw + 1) : pedalSwitchName (a.sw))
           << ": " << pedalAssignText (a, false) << " (the looper no longer hears this switch)\n";
     }
 

@@ -77,13 +77,14 @@ are not in this repository.
 
 ## What is not built yet (on purpose)
 
-- **The board's 17 switches.** The app still knows the RC-600's nine switches and CTL3 and CTL4,
-  because that is the pedal in use. Each of those has a tile. Which of the board's 17 screens
-  shows which job waits for the switch assignment screen Tom decided on (28 Nov 2026), which is
-  built once the enclosure and switches exist. Until then screen N shows switch N.
+- **The board's 17 switches: built 2 Dec 2026.** The app knows all 17 (`src/Pedal.h`): the RC-600's
+  nine and CTL3 and CTL4, and the board's own SW 8 (tuner), SW 9 (tap) and FX B to E. A controller
+  that says it has more than three screens (the board program) gets screen N above board switch N;
+  the bench's three screens still show the switches picked on the tab. SW 8 shows **Tuner**
+  (purple when on) and SW 9 **Tap** with the tempo, unless the song's effects take them.
 - **Secondary jobs** (hold and double-press) are not shown, by Tom's choice: he plays those from memory.
 - **Real pedal pictures** sent from the computer. The messages have room for new kinds of item.
-- **The tuner and bass switches**, which the app does not yet have as switch jobs of their own.
+- **The bass switch** as a job of its own: SW 7 is CTL3, which songs give the bass (an effects row).
 
 ## For whoever works on this next
 

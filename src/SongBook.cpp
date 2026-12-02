@@ -13,16 +13,9 @@ namespace
 
     juce::String chainWordsFor (int c)      { return "chain " + juce::String (c + 1); }
 
-    juce::String switchWords (int sw)       { return sw < 9 ? juce::String (sw + 1) : sw == 9 ? juce::String ("CTL3") : juce::String ("CTL4"); }
+    juce::String switchWords (int sw)       { return pedalSwitchWords (sw); }
 
-    int switchFromWords (const juce::String& w)
-    {
-        const auto t = w.trim();
-        if (t.equalsIgnoreCase ("ctl3"))    return 9;
-        if (t.equalsIgnoreCase ("ctl4"))    return 10;
-        const int n = t.getIntValue();
-        return t.containsOnly ("0123456789") && n >= 1 && n <= 9 ? n - 1 : -1;
-    }
+    int switchFromWords (const juce::String& w)     { return pedalSwitchFromWords (w); }
 
     juce::String squash (const juce::String& s)     { return s.toLowerCase().removeCharacters (" -_'"); }
 

@@ -60,6 +60,7 @@ public:
         std::array<Effect, numPedalSwitches> effect {};
         std::array<bool, numPedalSwitches> held {};
         double bpm = 0.0;
+        bool tunerOn = false;               // the board's SW 8 shows it (when nothing else is on that switch)
     };
 
     /** Reads the rig as it is now. Message thread. */
@@ -99,9 +100,11 @@ public:
     const Face& face (int sw) const                     { return faces[(size_t) juce::jlimit (0, numPedalSwitches - 1, sw)]; }
     UndoLamp undoLamp() const noexcept                  { return lamp; }
 
-    /** Which switch a screen on the board shows, or -1. The three bench screens are chosen on
-        the tab; the rest follow the switch numbers until the board's own layout is decided. */
+    /** Which pedal switch a screen shows, or -1. With a controller of three screens (the bench) they show
+        the switches chosen on the tab; with more (the board) screen N is the one above board switch N
+        (Pedal.h, pedalSwitchForBoardSwitch). */
     int switchForScreen (int screen) const;
+    int switchForScreen (int screen, int screensOnController) const;
 
     /** Where messages go. Unset, they go to the controller's MIDI output (found by its name);
         the self-test sets it to catch them. */

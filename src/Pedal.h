@@ -9,18 +9,45 @@
 namespace gigrig
 {
 
-/** The RC-600 as a foot controller. In its MIDI CTRL memory (slot 65) the nine
-    switches send CC 20 to 28 on channel 1 and the external footswitches CTL3
-    and CTL4 send CC 29 and 30: value 127 on press, 0 on release. */
-constexpr int numPedalSwitches = 11;    // 0 to 8 = switches 1 to 9, 9 = CTL3, 10 = CTL4
+/** The rig's footswitches, as the looper, the effects and the songs number them.
+
+    0 to 10 are the RC-600's: in its MIDI CTRL memory (slot 65) the nine switches send CC 20 to 28
+    on channel 1 and the external footswitches CTL3 and CTL4 send CC 29 and 30: value 127 on press,
+    0 on release. 11 to 16 (2 Dec 2026) are the board's switches that the RC-600 has no switch for:
+    SW 8 tuner, SW 9 tap tempo and SW 14 to 17 (FX B to E). The board's other eleven switches stand
+    on the RC-600's numbers (boardSwitchFor below), so a song works the same from either pedal.
+    These numbers are saved in song files (as the words of pedalSwitchWords): never renumber, only add. */
+constexpr int numPedalSwitches = 17;    // 0 to 8 = switches 1 to 9, 9 = CTL3, 10 = CTL4, 11 to 16 the board's own
+constexpr int numRc600Switches = 11;    // the ones the RC-600 can press
+constexpr int tunerSwitch = 11;         // board SW 8: the tuner, unless the song's effects take it
+constexpr int tapSwitch = 12;           // board SW 9: tap tempo, unless the song's effects take it
 constexpr int firstPedalCC = 20;
 constexpr int pedalChannel = 1;
+constexpr int numBoardSwitches = 17;    // the board's footswitches, SW 1 to SW 17 (firmware/shared/BoardControls.h)
 
-/** "Switch 3", "CTL4". */
+/** True once the board's controller has sent a switch or knob since the app opened (BoardInput sets it), so the
+    phone and tablet draw the board's three rows of switches rather than the RC-600's (RemoteApi, "board"). */
+inline std::atomic<bool> boardControllerHeard { false };
+
+/** "Switch 3", "CTL4", "SW 8 Tuner", "FX B". */
 juce::String pedalSwitchName (int sw);
 
 /** What the switch is for in the MIDI CTRL memory: "track", "bank", "undo / redo"... */
 juce::String pedalSwitchRole (int sw);
+
+/** The words a song file uses for a switch: "3", "CTL3", "TUNER", "TAP", "FX B" to "FX E".
+    SAVED ON TOM'S DISK: never change one, only add. */
+juce::String pedalSwitchWords (int sw);
+/** Back from those words (any case, spaces ignored; "BASS" and "FX A" are read as CTL3 and CTL4,
+    the board switches that stand on them). -1 for words that name no switch. */
+int pedalSwitchFromWords (const juce::String& words);
+
+/** The board's layout (design doc, Control, Tom's order of 19 Nov 2026): front row SW 1 to 6 the
+    tracks; middle row SW 7 bass, SW 8 tuner, SW 9 tap, SW 10 bank, SW 11 undo, SW 12 all start/stop;
+    back row SW 13 to 17 FX A to E. The pedal switch a board switch (0 = SW 1) is, or -1. */
+int pedalSwitchForBoardSwitch (int boardSw) noexcept;
+/** The other way: the board switch (0 = SW 1) a pedal switch sits under. Every pedal switch has one. */
+int boardSwitchForPedalSwitch (int sw) noexcept;
 
 /** The switch a CC number belongs to, or -1. */
 int pedalSwitchForCC (int channel, int controller) noexcept;

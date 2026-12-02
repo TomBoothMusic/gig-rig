@@ -530,6 +530,8 @@ juce::var RemoteApi::state()
         s->setProperty ("switches", switches);
         s->setProperty ("maxLanes", maxLoopLanes);
         s->setProperty ("maxLinks", maxLoopAssigns);
+        s->setProperty ("maxSwitchRows", EffectsRack::numPedalAssigns);
+        s->setProperty ("board", boardControllerHeard.load());     // the board's controller has been heard: draw its three rows
     }
 
     s->setProperty ("effects", effectsJson());

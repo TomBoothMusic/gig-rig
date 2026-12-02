@@ -304,8 +304,8 @@ until Tom says so. It is a test program, not the final board's controller progra
 (`[env:board]`, CI's `GigRig-Controller-Board.hex`) drives all 17 screens through the 74HC595 chips and
 reads 17 footswitches (an MCP23017) and 6 knobs. The messages and the switch and knob logic are one shared
 file, `firmware/shared/BoardControls.h` (only add numbers), checked by `src/BoardSelfTest.cpp` (part `board`).
-The app takes them in `src/BoardInput.*` (board switches stand in for the RC-600's by a fixed table until the
-switch assignment screen) and `src/BoardKnobs.*` (ENC 5 the venue knob, ENC 6 the board screen's Adjust knob
+The app takes them in `src/BoardInput.*` (every board switch is a pedal switch, `src/Pedal.h`
+`pedalSwitchForBoardSwitch`: eleven on the RC-600's numbers, SW 8 tuner, SW 9 tap and FX B to E the board's own, 11 to 16) and `src/BoardKnobs.*` (ENC 5 the venue knob, ENC 6 the board screen's Adjust knob
 through the live data's `adj`, ENC 1 + ENC 6 the carry lock; every knob asks `RigLock`). Guide: `docs/bench-test.md`,
 "The plywood test board"; Tom's build page is the "Plywood test board" artifact (sources in the project files, `test-board/`).
 
@@ -325,8 +325,10 @@ pages by itself when no computer is talking. **Colours, words and rules change i
 keep it that way, so a look never needs a new hex file.** Sending is **off by default and off
 must open no MIDI output** (a check). The numbers of the message commands, item kinds, text sizes,
 pictures and pedal kinds are shared by two programs updated separately, and the keys in
-`switch-screens.txt` are on Tom's disk: never renumber or rename, only add. The app still knows
-the RC-600's 11 switches, not the board's 17; the switch assignment screen comes with the enclosure.
+`switch-screens.txt` are on Tom's disk: never renumber or rename, only add. Since 2 Dec 2026 the app knows
+the board's 17 switches (`numPedalSwitches` 17, `numRc600Switches` 11; the song-file words `TUNER`, `TAP`,
+`FX B` to `FX E` and link sources 200 to 205 are saved on Tom's disk: never renumber, only add). The Build and
+Effects Switches pages draw the board's three rows or the RC-600's (`GR.boardView` in `remote/core.js`).
 `firmware/shared/` is also used by the kick pad's messages: keep the two apart.
 
 ## The carry lock
