@@ -133,6 +133,9 @@ that file too, so the app's self-test checks it against bouncing pretend contact
   on the end, which on the test board is the tablet), and its push swaps fine and coarse steps.
 - **ENC 1 and ENC 6 pushed together for 2 seconds** lock and unlock the rig (`docs/carry-lock.md`).
 - ENC 1 to ENC 4 have no job yet: they are only reported.
+- The board's screen (the `?board` page) shows for a moment what ENC 1 to ENC 5 just did, in words
+  ("ENC 2 (MON 1): no job yet", "ENC 5 (PA/VENUE): Venue: ..."), and lights each footswitch while it is down,
+  so every switch and knob can be checked against the screen.
 - The report has a part **THE BOARD'S SWITCHES AND KNOBS** listing every switch and knob, what
   it does today, and which have not been seen yet.
 

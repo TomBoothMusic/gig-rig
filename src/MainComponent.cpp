@@ -102,7 +102,13 @@ MainComponent::MainComponent()
         const auto line = boardKnobs.knob (event, juce::Time::getMillisecondCounterHiRes());
 
         if (line.isNotEmpty())
+        {
             board.noteKnobLine (event.enc, line);
+
+            // The board's screen shows what the knob did. Not the Adjust knob's: the control it moves shows that itself.
+            if (event.enc != RigLock::comboSecond)
+                remoteApi.boardKnob (boardEncoderName (event.enc) + ": " + line);
+        }
     };
     boardKnobs.onAdjust = [this] (int clicks, bool push) { remoteApi.boardAdjust (clicks, push); };
 

@@ -318,7 +318,9 @@ drawn again, so the knob keeps working on it. **The real knob** (the plywood tes
 2 Dec 2026): the app counts its clicks and pushes and sends the counts in the live data (`adj`: `t`
 clicks, `p` pushes, `s` a number that changes when the app starts again); only a page opened with
 `?board` on the end follows them, so a phone or a second tablet keeps its own picked control. On the
-test board the tablet stands in for the board's screen: open it with `?board`. These stand in for
+test board the tablet stands in for the board's screen: open it with `?board`. The other knobs show up there too: whatever
+ENC 1 to ENC 5 did comes as `kn` (a count) and `kt` (the words, such as "ENC 5 (PA/VENUE): Venue: Town hall"), and the
+`?board` page shows the words for a moment, so each turn, push and hold can be seen to land. These stand in for
 the knob on any computer:
 
 | Knob | Keyboard | Mouse |
