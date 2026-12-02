@@ -12,6 +12,11 @@
 //      Kick pad tab; the controller remembers them. What the two say to each other is all in
 //      firmware/shared/PadMessages.h, which both programs are built from.
 //
+// Its "board" build (GIGRIG_BOARD, the file GigRig-Controller-Board.hex) is for the plywood test
+// board and adds a third job: 17 footswitches and 6 knobs (Board.cpp), and all 17 screens chosen
+// through three 74HC595 chips. The wiring below is the bench build's; Board.cpp and Screens.cpp
+// give the board build's.
+//
 // Wiring (the guide has the pictures):
 //   Screens: GND -> GND, VCC -> 3.3V, SCL -> 13, SDA -> 11, RST -> 8, DC -> 9, BL -> 3.3V,
 //            CS -> 10 (screen 1), 7 (screen 2), 6 (screen 3).
@@ -23,6 +28,7 @@
 #include <math.h>
 
 #include "PadMessages.h"
+#include "Board.h"
 #include "Screens.h"
 
 namespace padmsg = gigrig::padmsg;
@@ -205,6 +211,7 @@ void setup()
     padTimer.begin (readPad, padmsg::readEveryMicros);
 
     screens::begin();
+    board::begin();         // the test board's switches and knobs (nothing in the bench build)
 }
 
 void loop()
@@ -214,4 +221,5 @@ void loop()
     saveLevelsWhenQuiet();
 
     screens::service();     // the footswitch screens: one small piece of work each pass
+    board::service();       // the test board's switches and knobs (nothing in the bench build)
 }

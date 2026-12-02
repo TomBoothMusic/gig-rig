@@ -4,6 +4,7 @@
 
 #include "AudioEngine.h"
 #include "AudioPanel.h"
+#include "BoardKnobs.h"
 #include "BreakMusicPanel.h"
 #include "DeviceCheckPanel.h"
 #include "EffectsPanel.h"
@@ -42,6 +43,8 @@ private:
 
     AudioEngine engine;     // declared first: the panels below use it, so it must outlive them
     PedalInput pedal;       // the RC-600's switches; feeds the looper inside the engine
+    BoardInput board;       // the board's own switches and knobs (the plywood test board's controller); its switches go through the pedal
+    BoardKnobs boardKnobs { engine };       // what the board's knobs do
     ExpressionInput expression;     // a real expression pedal arriving as MIDI; feeds the blend, the wah and the whammy
 
     SongBook songBook { engine, SongBook::defaultSongFolder(), EffectsPanel::presetFolder() };     // the song list: looper layouts and sounds

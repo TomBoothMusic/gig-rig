@@ -111,6 +111,9 @@ target_sources(GigRig PRIVATE
     src/AudioEngine.cpp
     src/AudioThreadOs.cpp
     src/AudioPanel.cpp
+    src/BoardInput.cpp
+    src/BoardKnobs.cpp
+    src/BoardSelfTest.cpp
     src/BreakMusic.cpp
     src/BreakMusicPanel.cpp
     src/BreakMusicSelfTest.cpp

@@ -75,9 +75,11 @@ MainComponent::MainComponent()
     devicePanel.midi().onMessage = [this] (const juce::String& deviceName, const juce::MidiMessage& message)
     {
         pedal.handleMidi (deviceName, message);
+        board.handleMidi (deviceName, message);     // the board's own switches and knobs (the test board's controller)
         // A real expression pedal, once one has been learned on the Pedal tab. What the board's
-        // controller says about its kick pad is never a pedal, so a Learn cannot pick it up.
-        if (! isBoardPadMessage (deviceName, message) && ! engine.rigLock().isLocked())     // locked: a pedal being knocked changes nothing
+        // controller says about its kick pad, switches and knobs is never a pedal, so a Learn cannot pick it up.
+        if (! isBoardPadMessage (deviceName, message) && ! isBoardControlMessage (deviceName, message)
+              && ! engine.rigLock().isLocked())     // locked: a pedal being knocked changes nothing
             expression.handleMidi (deviceName, message);
 
         engine.kick().handleMidi (deviceName, message);     // the kick pad test: a note from the SPD::ONE plays the kick
@@ -90,6 +92,19 @@ MainComponent::MainComponent()
                     safe->songBook.programChange (program, deviceName);
             });
     };
+
+    // The board's own footswitches and knobs (the plywood test board first, then the enclosure). Its switches are a
+    // foot on the RC-600's (a fixed table until the switch assignment screen); its knobs do what BoardKnobs says.
+    board.onPedalSwitch = [this] (int sw, bool isDown) { pedal.screenSwitch (sw, isDown); };
+    board.onOtherSwitch = [this] (int) { boardKnobs.otherSwitch (juce::Time::getMillisecondCounterHiRes()); };
+    board.onKnob = [this] (const KnobEvent& event)
+    {
+        const auto line = boardKnobs.knob (event, juce::Time::getMillisecondCounterHiRes());
+
+        if (line.isNotEmpty())
+            board.noteKnobLine (event.enc, line);
+    };
+    boardKnobs.onAdjust = [this] (int clicks, bool push) { remoteApi.boardAdjust (clicks, push); };
 
     mixerPanel.onKeepEffect = [this] (int fx, bool asDefault) { return songBook.keepMixerEffect (fx, asDefault); };
     mixerPanel.onDropEffect = [this] (int fx) { return songBook.dropMixerEffect (fx); };
@@ -148,7 +163,7 @@ MainComponent::MainComponent()
                 safe->songBook.programChange (program, "GIGRIG_PROGRAM");
         });
 
-    engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + kickPanel.reportText(); };
+    engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + kickPanel.reportText() + "\n" + board.reportText(); };
 
     // The remote screen: a phone or tablet on the same network. Its tab goes last so the tab numbers before it stay as they were.
     tabs.addTab ("Remote screen", style::background, &remotePanel, false);

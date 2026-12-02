@@ -84,8 +84,61 @@ messages to USB.
 uses pin 14, A0), and the design doc's pin budget has all 42 easy pins spoken for. That is to
 be settled before the final wiring; the design doc has the suggestion (Hardware, "Teensy pin budget").
 
+## The plywood test board (the "board" program)
+
+Decided by Tom on 2 Dec 2026: a plywood board with the real control parts (17 footswitches, 17
+screens, 6 knobs, the Teensy and the pad) run from the laptop, so the control side is proven
+before the PC, the interface and the enclosure. Every part moves into the enclosure later. Tom's
+step-by-step page is the "Plywood test board" artifact in the project (layout, hole template,
+shopping list, build and wiring); its sources are in the project files, `test-board/`.
+
+It has its own program, `GigRig-Controller-Board.hex`, beside the bench one on the Releases page
+and loaded the same way. It is the same code built with `GIGRIG_BOARD` (the `board` part of
+`firmware/bench-test/platformio.ini`), and adds:
+
+- **All 17 screens** chosen through three 74HC595 chips (`selectByChips` in `Screens.cpp`):
+  Teensy pin 10 is the chips' latch, the chips share the screens' clock (13) and data (11).
+  Screen 1 is the first chip's QA. The screens run a little slower than on the bench (12 MHz).
+- **17 footswitches**: 1 to 16 on an MCP23017 at address 0x20 on pins 18 (SDA) and 19 (SCL),
+  switch 1 to 8 on GPA0 to GPA7, 9 to 16 on GPB0 to GPB7; switch 17 on pin 33. Each switch goes
+  to ground. Read once a millisecond; a press is sent about 2 ms after the contact closes.
+- **6 knobs** (ENC 1 to 6: MAIN, MON 1, MON 2, SONG, PA/VENUE, ADJUST): A, B and push on pins
+  0-1-2, 3-4-5, 24-25-26, 27-28-29, 30-31-32, 36-37-38, the common legs to ground. Watched 5,000
+  times a second by their own timer. If a knob counts the wrong way round, swap its A and B wires.
+- **Its own check, with no app:** while the sample pages are showing, a footswitch press shows
+  **SW n pressed** on that switch's own screen, and a knob shows **ENC n** with its running count
+  on screen 1. So one walk along the board proves every switch, its screen and its wiring.
+- The pad is as on the bench (pin 14).
+
+**The screens' power.** With more than three screens the backlights are too much for the
+Teensy's 3.3V pin: the screens take 3.3 V from a separate regulator (a Pololu D24V22F3 fed by a
+phone charger), sharing only ground with the Teensy. The finished board needs its own 3.3 V rail
+for the same reason (design doc, Power).
+
+**What the messages are.** `firmware/shared/BoardControls.h`, built into the controller and the
+app: channel 1, switches CC 40 to 56 (127 down, 0 up), knob turns CC 60 to 65 (64 plus the
+clicks), knob pushes CC 70 to 75. The switch and knob logic (debouncing, counting clicks) is in
+that file too, so the app's self-test checks it against bouncing pretend contacts
+(`src/BoardSelfTest.cpp`, part `board`). Only add numbers, never change one.
+
+**What the app does with them** (`src/BoardInput.*`, `src/BoardKnobs.*`):
+
+- Until the switch assignment screen (it comes with the enclosure), the board's switches stand in
+  for the RC-600's by a fixed table: SW 1 to 6 are tracks 1 to 6, SW 10 bank, SW 11 undo/redo,
+  SW 12 all start/stop, SW 7 (bass) is CTL3 and SW 13 (FX A) is CTL4, so the looper, the Effects
+  tab's switches and songs work unchanged. SW 8, 9 and 14 to 17 are only reported for now.
+- **ENC 5** is the venue knob, exactly as its four stand-in buttons: turn browses, push loads,
+  hold (1 second) hands it to the break music and back.
+- **ENC 6** turns whatever is picked on the board's screen (the remote page opened with `?board`
+  on the end, which on the test board is the tablet), and its push swaps fine and coarse steps.
+- **ENC 1 and ENC 6 pushed together for 2 seconds** lock and unlock the rig (`docs/carry-lock.md`).
+- ENC 1 to ENC 4 have no job yet: they are only reported.
+- The report has a part **THE BOARD'S SWITCHES AND KNOBS** listing every switch and knob, what
+  it does today, and which have not been seen yet.
+
 ## What is proven and what is not
 
-GitHub proves the program compiles, and the app's self-test proves the pad's thinking (what
+GitHub proves both programs compile, and the app's self-test proves the pad's thinking and the
+test board's switch and knob logic (what
 counts as a stomp, how strong, what is sent) against a pretend pin. It has **not** run on a real
 Teensy, screen or piezo yet: the first bench test is that proof.

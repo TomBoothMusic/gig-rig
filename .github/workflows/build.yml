@@ -159,9 +159,10 @@ jobs:
       - name: The phone sound script reports without changing anything
         run: linux/break-music.sh --status
 
-  # The test program for the board's controller (a Teensy 4.1): three small screens and the
-  # piezo kick pad. Built here so Tom gets one file to load; there is no Teensy on a build
-  # machine, so this proves only that it compiles. Guide: docs/bench-test.md.
+  # The test programs for the board's controller (a Teensy 4.1): the bench build (three small
+  # screens and the piezo kick pad) and the test board build (17 screens, 17 footswitches, 6
+  # knobs and the pad). Built here so Tom gets one file to load; there is no Teensy on a build
+  # machine, so this proves only that they compile. Guide: docs/bench-test.md.
   controller:
     name: Controller test program
     runs-on: ubuntu-24.04
@@ -178,11 +179,14 @@ jobs:
           pio run -d firmware/bench-test
           pio pkg list -d firmware/bench-test
           cp firmware/bench-test/.pio/build/teensy41/firmware.hex GigRig-Controller-Test.hex
+          cp firmware/bench-test/.pio/build/board/firmware.hex GigRig-Controller-Board.hex
 
       - uses: actions/upload-artifact@v6
         with:
           name: Controller
-          path: GigRig-Controller-Test.hex
+          path: |
+            GigRig-Controller-Test.hex
+            GigRig-Controller-Board.hex
           if-no-files-found: error
 
   release:
@@ -216,6 +220,7 @@ jobs:
 
           `GigRig-Controller-Test.hex` is the test program for the board's controller (the Teensy),
           for the bench test of the small screens and the piezo pad. The bench test guide says how to load it.
+          `GigRig-Controller-Board.hex` is the same for the plywood test board (all 17 screens, the footswitches and knobs).
           NOTES
           gh release create "build-$BUILD" downloads/* \
             --target "$GITHUB_SHA" \
