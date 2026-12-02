@@ -261,9 +261,14 @@ orders as before, and nothing about the sound.
   `--view` or `--chain`), a recessed slot with dB marks beside it (`GR.faderMarks`, numbers on
   `GR.faderNumbers`, placed by `GR.faderPos`, so they always match where the fader sits), the
   name on a paper scribble strip tinted with the same colour, LED-segment meters and a dark
-  readout. It is looks only (the block "the console look" in `remote/app.css`): the faders drag,
-  pick and turn with the Adjust knob as before. No maker's desk is copied or named. An upright
-  phone's narrow strips keep the marks but drop their numbers.
+  readout. Tom then said it may look exactly like a classic British desk as long as no maker's
+  name is on it, so each fader sits on a blue-grey metal plate with white printed marks and two
+  screws, and the Mixer screen's labels use an old-school condensed typeface, its buttons in
+  capitals (same words as before). The typeface is Barlow Condensed Bold (SIL Open Font Licence),
+  the footswitch screens' letters, packed into `remote/desk-font.css` by `tools/make_desk_font.py`
+  (never edit that file by hand), so the page still needs no internet. It is looks only (the
+  block "the console look" in `remote/app.css`): the faders drag, pick and turn with the Adjust
+  knob as before. An upright phone's narrow strips keep the marks but drop their numbers.
 - For a developer: a page is kept in `GR.ui.mixPage` (`{ kind: 'ch' | 'fx' | 'out', i }`) or
   `GR.ui.fxPage` (`{ c, i }`), and `chainPage`, `blockItem` and `pageHead` in `remote/screens.js`
   build one. A new kind of page should start with `pageHead` so the way back is always in the

@@ -154,7 +154,7 @@ def build(out, board=False):
     body = re.sub(r'<script src="([^"]+)"></script>', script, body)
     body = body.replace("<script>GR.start();</script>", "<script>window.GIGRIG_DEMO_ONLY = true;"
                         + (" window.GIGRIG_BOARD = true;" if board else "") + " GR.start();</script>")
-    css = (ROOT / "app.css").read_text(encoding="utf-8")
+    css = "".join((ROOT / name).read_text(encoding="utf-8") for name in re.findall(r'<link rel="stylesheet" href="([^"]+)">', page))
     html = title + '\n<meta name="claude:viewport-fit-sides" content="cover">\n<style>\n' + css + "\n</style>\n" + body.strip() + "\n"
     if board:
         return html
