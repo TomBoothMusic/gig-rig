@@ -618,3 +618,20 @@ html.rail .pad.build { min-height: 104px; } html.rail .pads.ctl .pad.build { min
 
 /* The Switches pages' Feet chip: Pick (lit, a foot opens that switch and nothing plays) or Play (as on stage). */
 .feet-chip.on { background: color-mix(in srgb, var(--place, #e879b9) 30%, transparent); border-color: var(--place, #e879b9); }
+
+/* The board's three rows of switches (2 Dec 2026): back row FX A to E at the top, set between the middle row's
+   switches as on the board; middle row SW 7 to 12; front row the tracks, nearest Tom. */
+.pad-rows { display: flex; flex-direction: column; gap: 8px; }
+.pad-rows .pads.ctl { margin: 0; }
+.pads.brow { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.pads.brow > * { grid-column: span 2; }
+.pads.brow.n5 > :first-child { grid-column: 2 / span 2; }
+.pads.brow .pad { min-height: 64px; }
+.pads.brow .pad-n { font-size: 10px; left: 6px; }
+.pads.brow .pad-fn { font-size: 13px; }
+html.rail .looper-pads .pad-rows { flex: 1 1 auto; min-height: 0; }
+html.rail .pad-rows.board .pads.brow { flex: 1 1 0; grid-auto-rows: minmax(0, 1fr); }
+html.rail .pads.brow .pad { min-height: 0; }
+html.rail .pads.brow .pad-fn { font-size: 16px; }
+.build-switches .pad-rows.board .pads { max-width: none; }
+@media (max-width: 599px) { .pads.brow .pad-who { display: none; } .pads.brow { gap: 5px; } .pads.brow .pad-fn { font-size: 12px; } }

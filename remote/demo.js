@@ -21,12 +21,24 @@ GR.makeDemoRig = (data) =>
     // Track states, as in the rig: 0 empty, 1 armed, 2 recording, 3 closing, 4 playing, 5 overdubbing, 6 stopping, 7 stopped
     const freshLooper = () => ({ bank: 0, cur: 0, bar: 0, t0: 0, tracks: Array.from ({ length: 6 }, () => ({ s: 0, a: false, d: false, u: false, len: 0, start: 0, at: 0, next: 4, last: 0, downAt: 0, hold: 0 })) });
 
+    /** A song captured before 2 Dec 2026 lists the RC-600's 11 switches: the board's own six (src/Pedal.h) are added. */
+    const allSwitches = (list) =>
+    {
+        const boardOwn = ['SW 8 Tuner', 'SW 9 Tap', 'FX B', 'FX C', 'FX D', 'FX E'];
+        while (list.length < 17) list.push ({ name: boardOwn[list.length - 11], effects: '' });
+        return list;
+    };
+
     rig.reset = () =>
     {
         rig.state = copy (data.state);
         rig.state.demo = true;
         rig.state.build = 'the demo (a copy of ' + data.state.build + ')';
         rig.state.rig = { open: true, device: 'Pretend audio (the demo)', rate: 96000, buffer: 64, pedal: false, locked: false, warnings: [] };
+        // Data captured before 2 Dec 2026 knows the RC-600's 11 switches only: add the board's own six (src/Pedal.h) and the 12 rows.
+        rig.state.switches = allSwitches (rig.state.switches);
+        if (! rig.state.maxSwitchRows) rig.state.maxSwitchRows = 12;
+        if (rig.state.board === undefined) rig.state.board = false;
         perSong = copy (data.songs);
         lo = freshLooper();
         // The demo has no files, so it pretends three mixes are in the break music folder.
@@ -242,19 +254,20 @@ GR.makeDemoRig = (data) =>
         if (st().breakMusic[kind] && bm.playing && bm.up) { breakStep(); bm.up = false; bm.faded++; bm.knobOnBreak = false; }
     };
 
-    const feet = { down: new Set(), presses: Array (11).fill (0), taken: Array (11).fill (false), pickUntil: 0 };     // what the rig's live "feet" says (a finger on a pad is a foot)
+    const feet = { down: new Set(), presses: Array (17).fill (0), taken: Array (17).fill (false), pickUntil: 0 };     // what the rig's live "feet" says (a finger on a pad is a foot)
 
     const pedal = (sw, down) =>
     {
-        if (sw >= 0 && sw < 11) { if (down) { if (! feet.down.has (sw)) feet.presses[sw]++; feet.down.add (sw); } else feet.down.delete (sw); }
+        if (sw >= 0 && sw < 17) { if (down) { if (! feet.down.has (sw)) feet.presses[sw]++; feet.down.add (sw); } else feet.down.delete (sw); }
         // A Switches page is open: the foot only picks the switch (src/Pedal.h, SwitchPicking), and its release stays here too.
-        if (sw >= 0 && sw < 11 && (down ? (feet.taken[sw] = feet.pickUntil > now()) : feet.taken[sw])) { if (! down) feet.taken[sw] = false; return; }
+        if (sw >= 0 && sw < 17 && (down ? (feet.taken[sw] = feet.pickUntil > now()) : feet.taken[sw])) { if (! down) feet.taken[sw] = false; return; }
         clearTimeout (press.timers[sw]);
         if (! down) return;
         startedPlaying ('onSwitch');
 
         const bank = lo.bank;
-        fire (sw >= 9 ? 42 + (sw - 9) : 13 + bank * 9 + sw, 0);
+        fire (GR.switchSource (bank, sw), 0);
+        if (sw === 11) { tuner.on = ! tuner.on; tuner.since = now(); rig.changed = true; }     // the board's SW 8 and SW 9 have their own jobs (MainComponent)
         if (sw >= 9) return;
 
         const d = GR.describe (lay().banks[bank][sw]);
@@ -500,7 +513,7 @@ GR.makeDemoRig = (data) =>
         s.songNote = 'Loaded "' + s.songs[index].name + '" (' + why + ').';
         s.songProblems = p.songProblems || [];
         if (p.effects) s.effects = copy (p.effects);
-        if (p.switches) s.switches = copy (p.switches);
+        if (p.switches) s.switches = allSwitches (copy (p.switches));
         fxSwitchesFor (index);
         clearAll();
         startedPlaying ('onSong');
@@ -616,11 +629,11 @@ GR.makeDemoRig = (data) =>
             case 'fx.switches':
             {
                 const rows = (c.rows || []).filter ((r) => r.sw >= 0);
-                if (rows.length > 6) return fail ('Send up to 6 switch rows.');
+                if (rows.length > st().maxSwitchRows) return fail ('Send up to ' + st().maxSwitchRows + ' switch rows.');
                 const bad = rows.find ((r) => ! (r.sw < s.switches.length) || ! fx.chains[r.chain] || ! ((r.action >= 0 && r.action <= 9) || r.action === 90 || (r.action >= 10 && r.action - 10 < fx.chains[r.chain].slots.length)));
                 if (bad) return fail ('A switch cannot do that.');
                 const padded = rows.map ((r) => ({ sw: r.sw, chain: r.chain, action: r.action }));
-                while (padded.length < 6) padded.push ({ sw: -1, chain: 0, action: 0 });
+                while (padded.length < st().maxSwitchRows) padded.push ({ sw: -1, chain: 0, action: 0 });
                 s.fxSwitches = { rows: padded, from: s.fxSwitches.from };
                 return ok();
             }

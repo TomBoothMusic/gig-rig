@@ -9,18 +9,6 @@ namespace gigrig
 
 namespace bc = gigrig::board;
 
-int pedalSwitchForBoardSwitch (int boardSw) noexcept
-{
-    // The design doc's mock-up (Control): front row 1 to 6 the tracks; middle row bass, tuner, tap,
-    // bank, undo, all start/stop (Tom's order, 19 Nov 2026); back row FX A to E. The RC-600 has nine
-    // switches and two external ones (CTL3, CTL4); the bass and FX A take those two, so whatever the
-    // Effects tab or a song puts on CTL3 and CTL4 is under them.
-    static constexpr int table[bc::numSwitches] = { 0, 1, 2, 3, 4, 5,       // SW 1 to 6: tracks
-                                                     9, -1, -1, 6, 7, 8,     // SW 7 bass = CTL3, SW 10 bank, SW 11 undo, SW 12 all start/stop
-                                                     10, -1, -1, -1, -1 };   // SW 13 FX A = CTL4
-    return boardSw >= 0 && boardSw < bc::numSwitches ? table[boardSw] : -1;
-}
-
 juce::String boardSwitchName (int boardSw)
 {
     static const char* const jobs[bc::numSwitches] = { "track 1", "track 2", "track 3", "track 4", "track 5", "track 6",
@@ -66,6 +54,7 @@ void BoardInput::handleMidi (const juce::String& deviceName, const juce::MidiMes
         return;
 
     const auto e = bc::decode (message.getChannel(), message.getControllerNumber(), message.getControllerValue());
+    boardControllerHeard.store (true);
 
     if (e.kind == bc::Event::switchDown || e.kind == bc::Event::switchUp)
     {
@@ -203,7 +192,8 @@ juce::String BoardInput::reportText() const
         seen += s.presses > 0 ? 1 : 0;
         lines.add ("  " + boardSwitchName (i).paddedRight (' ', 26) + juce::String (s.presses).paddedLeft (' ', 4)
                      + (s.down ? "  DOWN NOW" : "")
-                     + "   " + (sw >= 0 ? "as the RC-600's " + pedalSwitchName (sw) : juce::String ("nothing yet (reported only)"))
+                     + "   " + (sw >= 0 && sw < numRc600Switches ? "as the RC-600's " + pedalSwitchName (sw)
+                              : sw >= 0 ? "the board's own (" + pedalSwitchName (sw) + ")" : juce::String ("nothing (reported only)"))
                      + (s.presses == 0 ? "   NOT SEEN YET" : ""));
     }
 

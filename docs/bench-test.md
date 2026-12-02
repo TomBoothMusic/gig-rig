@@ -123,10 +123,14 @@ that file too, so the app's self-test checks it against bouncing pretend contact
 
 **What the app does with them** (`src/BoardInput.*`, `src/BoardKnobs.*`):
 
-- Until the switch assignment screen (it comes with the enclosure), the board's switches stand in
-  for the RC-600's by a fixed table: SW 1 to 6 are tracks 1 to 6, SW 10 bank, SW 11 undo/redo,
-  SW 12 all start/stop, SW 7 (bass) is CTL3 and SW 13 (FX A) is CTL4, so the looper, the Effects
-  tab's switches and songs work unchanged. SW 8, 9 and 14 to 17 are only reported for now.
+- Every board switch is a switch the songs know (`src/Pedal.h`, `pedalSwitchForBoardSwitch`; since
+  2 Dec 2026 all 17): SW 1 to 6 are the RC-600's track switches 1 to 6, SW 10 its bank switch (7),
+  SW 11 undo/redo (8), SW 12 all start/stop (9), SW 7 (bass) is CTL3 and SW 13 (FX A) is CTL4, so
+  a song does the same from either pedal. SW 8 (tuner), SW 9 (tap) and SW 14 to 17 (FX B to E) are
+  the board's own. With nothing else on them SW 8 turns the tuner on and off and SW 9 taps the
+  tempo; any of them can take an effect (Effects > Switches) or a combo (Build > Links). The phone
+  and tablet draw the three rows once the controller has been heard, or when **Board** is picked
+  on a Switches page. Each of the 17 screens shows the switch under it.
 - **ENC 5** is the venue knob, exactly as its four stand-in buttons: turn browses, push loads,
   hold (1 second) hands it to the break music and back.
 - **ENC 6** turns whatever is picked on the board's screen (the remote page opened with `?board`

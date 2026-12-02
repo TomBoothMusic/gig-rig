@@ -423,9 +423,28 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
         for (auto& m : got)
             if (m.command == commandTile && m.screen == 0)
                 toFirst = &m;
-        check (toFirst != nullptr && sameTile (toFirst->tile, screens.face (5).tile) && screens.switchForScreen (0) == 5 && screens.switchForScreen (2) == 1 && screens.switchForScreen (7) == 7
-               && screens.switchForScreen (12) == -1,
+        check (toFirst != nullptr && sameTile (toFirst->tile, screens.face (5).tile) && screens.switchForScreen (0) == 5 && screens.switchForScreen (2) == 1,
                "switch screens: each bench screen shows the switch chosen for it");
+
+        // The board (2 Dec 2026): a controller with 17 screens puts each one above its own switch.
+        check (screens.switchForScreen (0, 17) == 0 && screens.switchForScreen (2, 17) == 2 && screens.switchForScreen (7, 17) == tunerSwitch
+                 && screens.switchForScreen (9, 17) == 6 && screens.switchForScreen (12, 17) == 10 && screens.switchForScreen (16, 17) == 16
+                 && screens.switchForScreen (17, 17) == -1 && screens.switchForScreen (0, 3) == 5,
+               "switch screens: on the board each screen shows the switch under it (SW 8 the tuner, SW 10 bank, SW 13 FX A), on the bench the ones picked");
+
+        {
+            auto board = in;
+            board.tunerOn = true;
+            screens.update (board);
+            const bool tunerLit = screens.face (tunerSwitch).tile.background == tile::colours::purple && screens.face (tunerSwitch).words.contains ("Tuner");
+            board.tunerOn = false;
+            board.bpm = 96.0;
+            screens.update (board);
+            check (tunerLit && screens.face (tunerSwitch).tile.background == tile::colours::white
+                     && screens.face (tapSwitch).words.contains ("Tap 96") && screens.face (15).words.contains ("does nothing"),
+                   "switch screens: SW 8 shows the tuner (purple when on), SW 9 the tapped tempo, an FX switch with nothing on it says so");
+            screens.update (in);
+        }
 
         // The controller answers: the app believes it, and sends as many screens as it says it has.
         check (! screens.controllerAnswering(), "switch screens: before the controller answers, the tab says it has not");

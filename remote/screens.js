@@ -95,7 +95,7 @@ GR.screens.looper = (root) =>
         const use = s.switches[sw] && s.switches[sw].effects;
         const el = h ('button', { class: 'pad' + (GR.switchHeld (sw) ? ' down' : ''), 'data-sw': sw, 'data-foot': sw,
                                   onpointerdown: (ev) => GR.switchDown (ev, sw), oncontextmenu: (ev) => ev.preventDefault() },
-            h ('span', { class: 'pad-n', text: sw < 9 ? String (sw + 1) : sw === 9 ? 'CTL3' : 'CTL4' }),
+            h ('span', { class: 'pad-n', text: GR.padNumber (sw) }),
             whoEl, fnEl,
             use ? h ('span', { class: 'pad-fx', text: use }) : null);
         pads[sw] = { el, fnEl, whoEl, was: null };
@@ -112,12 +112,11 @@ GR.screens.looper = (root) =>
                     h ('span', {}, 'Switches, ', bankLabel),
                     h ('button', { class: 'btn tiny danger-ghost', onclick: () => GR.ask ('Clear every loop on every track? This cannot be undone.', 'Clear all loops',
                         () => GR.send ({ op: 'looper.clearAll' }), { danger: true }) }, 'Clear all loops')),
-                h ('div', { class: 'pads' }, [0, 1, 2, 3, 4, 5, 6, 7, 8].map (pad)),
-                h ('div', { class: 'pads ctl' }, pad (9), pad (10)))));
+                GR.padGrid (pad))));
 
     const linksFor = (bank, sw) =>
     {
-        const src = sw >= 9 ? 42 + (sw - 9) : 13 + bank * 9 + sw;
+        const src = GR.switchSource (bank, sw);
         return lay.links.filter ((l) => l.src === src && GR.linkKnown (l.tgt));
     };
 
@@ -152,14 +151,14 @@ GR.screens.looper = (root) =>
                 // A link's target reads "T2 Play/Stop" or "All": the first word is the track, the rest what it does.
                 const first = extra.length ? GR.linkTarget (extra[0].tgt) : '';
                 const gap = first.indexOf (' ');
-                p.fnEl.textContent = d.short || (gap > 0 ? first.slice (gap + 1) : first);
+                p.fnEl.textContent = d.short || (gap > 0 ? first.slice (gap + 1) : first) || GR.ownJob (sw);
                 if (! d.short && extra.length) p.whoEl.textContent = gap > 0 ? first.slice (0, gap).replace (/^T/, 'Track ').replace ('Cur', 'Current') : '';
                 if (extra.length && d.short) p.fnEl.textContent += ' +' + extra.length;
             }
 
             const t = d.track === null ? null : lo.tracks[d.track < 0 ? lo.cur : d.track];
             const want = 'pad' + (t ? ' ' + stateClass[t.s] : '') + (p.el.classList.contains ('down') ? ' down' : '') + (p.el.classList.contains ('foot') ? ' foot' : '')
-                         + (p.el.classList.contains ('stepped') ? ' stepped' : '') + (! d.short && ! extra.length && ! (s.switches[sw] || {}).effects ? ' idle' : '');
+                         + (p.el.classList.contains ('stepped') ? ' stepped' : '') + (! d.short && ! extra.length && ! (s.switches[sw] || {}).effects && ! GR.ownJob (sw) ? ' idle' : '');
             if (p.el.className !== want) p.el.className = want;
         });
     };

@@ -17,12 +17,12 @@ namespace gigrig
     enclosure. The messages are in firmware/shared/BoardControls.h. Guide: docs/bench-test.md,
     "The plywood test board".
 
-    Until the switch assignment screen exists (it comes with the enclosure), the board's switches
-    stand in for the RC-600's 11 by a fixed table, so the looper and the Effects tab's switches
-    work unchanged; the board's other switches are only reported. Checked by src/BoardSelfTest.cpp. */
+    Each board switch is a pedal switch by a fixed table (Pedal.h, pedalSwitchForBoardSwitch): eleven
+    stand on the RC-600's numbers, so the looper and the songs work unchanged, and SW 8, SW 9 and
+    FX B to E are the board's own (11 to 16). What each does is the song's (Build and Effects pages).
+    Checked by src/BoardSelfTest.cpp. */
 
-/** The RC-600 switch (0 to 10, see Pedal.h) the board's switch (0 = footswitch 1) stands in for, or -1. */
-int pedalSwitchForBoardSwitch (int boardSw) noexcept;
+/** Which pedal switch each board switch is: pedalSwitchForBoardSwitch in Pedal.h (all 17 since 2 Dec 2026). */
 
 /** "SW 7 (bass)". */
 juce::String boardSwitchName (int boardSw);

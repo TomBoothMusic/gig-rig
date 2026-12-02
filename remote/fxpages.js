@@ -261,17 +261,20 @@ function rowWords (r)
     return { who: act.chain ? chain.name : 'Any', what: act.label };
 }
 
+/** How many switch rows a song can hold (EffectsRack::numPedalAssigns: 6 until 2 Dec 2026, now 12). */
+const maxRows = () => GR.state.maxSwitchRows || 6;
+
 const allRows = () => ((GR.state.fxSwitches || {}).rows || []).filter ((r) => r.sw >= 0).map ((r) => ({ sw: r.sw, chain: r.chain, action: r.action }));
 
 /** Sends the whole list of rows; the rig takes them at once. */
 function sendRows (rows)
 {
     const sw = GR.state.fxSwitches || (GR.state.fxSwitches = { rows: [], from: '' });
-    const padded = rows.slice (0, 6);
-    while (padded.length < 6) padded.push ({ sw: -1, chain: 0, action: 0 });
+    const padded = rows.slice (0, maxRows());
+    while (padded.length < maxRows()) padded.push ({ sw: -1, chain: 0, action: 0 });
     sw.rows = padded;
     GR.ui.fxSwDirty = GR.state.current;
-    GR.send ({ op: 'fx.switches', rows: rows.slice (0, 6) }, true);
+    GR.send ({ op: 'fx.switches', rows: rows.slice (0, maxRows()) }, true);
     GR.render();
 }
 
@@ -279,7 +282,7 @@ function sendRows (rows)
 function looperJob (sw)
 {
     const s = GR.state, lay = s.layout || { banks: [[]], links: [] };
-    const src = sw >= 9 ? 42 + (sw - 9) : 13 + sw;
+    const src = GR.switchSource (0, sw);
     const combos = (lay.links || []).filter ((l) => l.src === src).length;
     let words = '';
     if (sw < 9)
@@ -305,12 +308,12 @@ function switchesPage (root)
         const first = mine[0];
         const words = first ? rowWords (first) : null;
         const job = looperJob (sw);
-        const name = names[sw] || (sw < 9 ? String (sw + 1) : sw === 9 ? 'CTL3' : 'CTL4');
+        const own = GR.ownJob (sw);
         const colour = first ? (actionOf (first.action).chain || first.action >= 10 ? chainColour (first.chain) : switchColour()) : '';
         return hue (h ('button', { class: 'pad build' + (first ? '' : ' idle'), 'data-foot': sw, onclick: () => go ({ kind: 'switch', sw }) },
-            h ('span', { class: 'pad-n', text: name.replace (/^(SW|Switch) ?/, '') }),
-            h ('span', { class: 'pad-who', text: first ? words.who : 'Looper' }),
-            h ('span', { class: 'pad-fn', text: first ? words.what : (job || 'None') }),
+            h ('span', { class: 'pad-n', text: GR.padNumber (sw) }),
+            h ('span', { class: 'pad-who', text: first ? words.who : own && ! job ? '' : 'Looper' }),
+            h ('span', { class: 'pad-fn', text: first ? words.what : (job || own || 'None') }),
             mine.slice (1).map ((r) => h ('span', { class: 'pad-fx', text: '+ ' + rowWords (r).what }))), colour);
     };
 
@@ -329,11 +332,8 @@ function switchesPage (root)
                 h ('button', { class: 'btn ghost', 'aria-label': 'More', onclick: () => GR.openSheet ({ title: 'Switches', build: (close) => [h ('div', { class: 'bmore' },
                     h ('button', { class: 'btn', onclick: () => { close(); save (true); } }, 'Save as default'),
                     from === 'song' ? h ('button', { class: 'btn danger-ghost', onclick: () => { close(); useDefault(); } }, 'Use default') : null)] }) }, '⋯'))),
-        GR.pageHead (() => go (null), 'Pedalboard', 'Switches', rows.length + ' of 6 rows', GR.feetChip()),
-        h ('div', { class: 'build-switches' },
-            h ('div', { class: 'pads' }, [0, 1, 2, 3, 4, 5, 6, 7, 8].filter ((sw) => sw < names.length).map (tile)),
-            h ('div', { class: 'pads ctl' }, [9, 10].filter ((sw) => sw < names.length).map (tile)),
-            names.length > 11 ? h ('div', { class: 'pads' }, names.slice (11).map ((n, k) => tile (11 + k))) : null));
+        GR.pageHead (() => go (null), 'Pedalboard', 'Switches', rows.length + ' of ' + maxRows() + ' rows', [GR.feetChip(), GR.pedalViewChips()]),
+        h ('div', { class: 'build-switches' }, GR.padGrid (tile)));
 }
 
 /** The picks for one row: what it does, which chain, which effect. 'set' gets the changed row. */
@@ -367,7 +367,7 @@ function switchPage (root, sw)
 {
     const { section, paint, hue } = kit();
     const s = GR.state, names = (s.switches || []).map ((x) => x.name);
-    const name = names[sw] || 'Switch';
+    const name = GR.padName (sw) || names[sw] || 'Switch';
     const rows = allRows();
     const mineAt = rows.map ((r, i) => ({ r, i })).filter ((x) => x.r.sw === sw);
     const first = mineAt[0];
@@ -382,7 +382,7 @@ function switchPage (root, sw)
             sendRows (next.filter ((r) => r.sw !== sw));
             return;
         }
-        if (at === null) { if (next.length >= 6) return GR.toast ('All 6 rows are in use.', true); next.push (Object.assign ({ sw }, row)); }
+        if (at === null) { if (next.length >= maxRows()) return GR.toast ('All ' + maxRows() + ' rows are in use.', true); next.push (Object.assign ({ sw }, row)); }
         else next[at] = Object.assign ({ sw }, row);
         sendRows (next);
     };
@@ -403,16 +403,17 @@ function switchPage (root, sw)
 
     paint (root, first ? (actionOf (first.r.action).chain || first.r.action >= 10 ? chainColour (first.r.chain) : switchColour()) : switchColour());
     root.append (
-        GR.pageHead (() => go ({ kind: 'switches' }), 'Switches', name, first ? 'FX' : 'Looper', [GR.feetChip()].concat (GR.stepButtons (sw, names.length, (to) => go ({ kind: 'switch', sw: to }), 'switch'))),
+        GR.pageHead (() => go ({ kind: 'switches' }), 'Switches', name, first ? 'FX' : 'Looper', [GR.feetChip()].concat (GR.stepButtons (Math.max (0, GR.padOrder().indexOf (sw)), GR.padOrder().length, (to) => go ({ kind: 'switch', sw: GR.padOrder()[to] }), 'switch'))),
         rowPicks (first ? first.r : null, (row) => setRow (first ? first.i : null, row), true),
         first ? section ('Also on this press',
             mineAt.length > 1 ? h ('div', { class: 'blinks' }, mineAt.slice (1).map (({ r, i }) =>
                 hue (h ('button', { class: 'blink', onclick: () => extraSheet (i) }, h ('b', { text: rowWords (r).who + ' ' + rowWords (r).what }), h ('span', { class: 'bnav-go', text: '›' })), chainColour (r.chain))))
                 : h ('p', { class: 'hint', text: 'Nothing else.' }),
-            rows.length < 6 ? h ('button', { class: 'btn', onclick: () => { setRow (null, { chain: first.r.chain, action: 1 }); extraSheet (allRows().length - 1); } }, '+ Add')
-                            : h ('p', { class: 'hint', text: 'Full (6 rows in all).' })) : null,
+            rows.length < maxRows() ? h ('button', { class: 'btn', onclick: () => { setRow (null, { chain: first.r.chain, action: 1 }); extraSheet (allRows().length - 1); } }, '+ Add')
+                            : h ('p', { class: 'hint', text: 'Full (' + maxRows() + ' rows in all).' })) : null,
         section ('Looper',
-            h ('p', { class: 'hint', text: first ? 'FX has this switch. Looper job waiting: ' + (job || 'none') + '.' : 'Bank 1: ' + (job || 'nothing') + '.' }),
+            h ('p', { class: 'hint', text: first ? 'FX has this switch. Looper job waiting: ' + (job || 'none') + '.' : 'Bank 1: ' + (job || 'nothing') + '.'
+                + (GR.ownJob (sw) ? ' Its own job, ' + GR.ownJob (sw) + (first ? ', waits too.' : ', is on.') : '') }),
             first ? null : h ('button', { class: 'btn', onclick: looperEdit }, (sw >= 9 ? 'Combo' : 'Looper job') + ' in Build ›')));
 }
 

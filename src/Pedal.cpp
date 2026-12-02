@@ -4,12 +4,49 @@
 namespace gigrig
 {
 
+namespace
+{
+    // Board switch (0 = SW 1) -> pedal switch. See pedalSwitchForBoardSwitch in Pedal.h.
+    constexpr int boardTable[numBoardSwitches] = { 0, 1, 2, 3, 4, 5,          // SW 1 to 6: tracks
+                                                   9, 11, 12, 6, 7, 8,        // SW 7 bass = CTL3, SW 8 tuner, SW 9 tap, SW 10 bank, SW 11 undo, SW 12 all
+                                                   10, 13, 14, 15, 16 };      // SW 13 FX A = CTL4, SW 14 to 17 FX B to E
+
+    // SAVED IN SONG FILES (switch lines, looper links). Never change one, only add.
+    const char* const fileWords[numPedalSwitches] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "CTL3", "CTL4",
+                                                      "TUNER", "TAP", "FX B", "FX C", "FX D", "FX E" };
+}
+
+int pedalSwitchForBoardSwitch (int boardSw) noexcept
+{
+    return boardSw >= 0 && boardSw < numBoardSwitches ? boardTable[boardSw] : -1;
+}
+
+int boardSwitchForPedalSwitch (int sw) noexcept
+{
+    for (int b = 0; b < numBoardSwitches; ++b)
+        if (boardTable[b] == sw)
+            return b;
+
+    return -1;
+}
+
 juce::String pedalSwitchName (int sw)
 {
     if (sw >= 0 && sw < 9)
         return "Switch " + juce::String (sw + 1);
 
-    return sw == 9 ? "CTL3" : sw == 10 ? "CTL4" : juce::String();
+    switch (sw)
+    {
+        case 9:  return "CTL3";
+        case 10: return "CTL4";
+        case 11: return "SW 8 Tuner";
+        case 12: return "SW 9 Tap";
+        case 13: return "FX B";
+        case 14: return "FX C";
+        case 15: return "FX D";
+        case 16: return "FX E";
+        default: return {};
+    }
 }
 
 juce::String pedalSwitchRole (int sw)
@@ -19,13 +56,39 @@ juce::String pedalSwitchRole (int sw)
     if (sw == 7)            return "undo / redo";
     if (sw == 8)            return "all start / stop";
     if (sw == 9 || sw == 10) return "external footswitch";
+    if (sw == tunerSwitch)  return "tuner";
+    if (sw == tapSwitch)    return "tap tempo";
+    if (sw >= 13 && sw < numPedalSwitches) return "effect switch";
     return {};
+}
+
+juce::String pedalSwitchWords (int sw)
+{
+    return sw >= 0 && sw < numPedalSwitches ? juce::String (fileWords[sw]) : juce::String();
+}
+
+int pedalSwitchFromWords (const juce::String& words)
+{
+    const auto squash = [] (const juce::String& w) { return w.toUpperCase().removeCharacters (" \t"); };
+    const auto w = squash (words);
+
+    if (w.isEmpty())
+        return -1;
+
+    for (int sw = 0; sw < numPedalSwitches; ++sw)
+        if (w == squash (fileWords[sw]))
+            return sw;
+
+    if (w == "BASS" || w == "FXA")
+        return w == "BASS" ? 9 : 10;
+
+    return -1;
 }
 
 int pedalSwitchForCC (int channel, int controller) noexcept
 {
     const auto sw = controller - firstPedalCC;
-    return channel == pedalChannel && sw >= 0 && sw < numPedalSwitches ? sw : -1;
+    return channel == pedalChannel && sw >= 0 && sw < numRc600Switches ? sw : -1;
 }
 
 //==============================================================================
@@ -261,7 +324,7 @@ void PedalInput::handleMidi (const juce::String& deviceName, const juce::MidiMes
 
     if (sw < 0)
     {
-        if (message.getControllerNumber() >= firstPedalCC && message.getControllerNumber() < firstPedalCC + numPedalSwitches)
+        if (message.getControllerNumber() >= firstPedalCC && message.getControllerNumber() < firstPedalCC + numRc600Switches)
             ++otherChannelMessages;
 
         return;
@@ -323,7 +386,7 @@ juce::String PedalInput::reportText() const
 
     int complete = 0;
 
-    for (int sw = 0; sw < numPedalSwitches; ++sw)
+    for (int sw = 0; sw < numRc600Switches; ++sw)
     {
         const auto& s = seenSwitches[(size_t) sw];
         const bool all = s.presses > 0 && s.releases > 0 && s.holds > 0 && s.doubles > 0;
@@ -337,7 +400,15 @@ juce::String PedalInput::reportText() const
                             + (s.releases == 0 ? " release" : "")));
     }
 
-    lines.add (juce::String (complete) + " of " + juce::String (numPedalSwitches) + " switches have shown a press, a hold and a double-press.");
+    lines.add (juce::String (complete) + " of " + juce::String (numRc600Switches) + " switches have shown a press, a hold and a double-press.");
+
+    // The board's own switches with no RC-600 switch under them: pressed on the board or on a screen.
+    juce::StringArray board;
+    for (int sw = numRc600Switches; sw < numPedalSwitches; ++sw)
+        if (seenSwitches[(size_t) sw].presses > 0)
+            board.add (pedalSwitchName (sw) + " " + juce::String (seenSwitches[(size_t) sw].presses));
+
+    lines.add ("Board-only switches pressed (SW 8, SW 9, FX B to E): " + (board.isEmpty() ? juce::String ("none") : board.joinIntoString (", ")));
     return lines.joinIntoString ("\n") + "\n";
 }
 

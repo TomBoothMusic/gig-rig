@@ -160,7 +160,7 @@ juce::String linkWords (const LoopAssign& a)
     switch (a.source)
     {
         case LoopAssign::Source::off:            return {};
-        case LoopAssign::Source::pedal:          when = a.sw >= 9 ? juce::String (a.sw == 9 ? "switch CTL3" : "switch CTL4")
+        case LoopAssign::Source::pedal:          when = a.sw >= 9 ? "switch " + pedalSwitchWords (a.sw)
                                                                   : "switch " + juce::String (a.bank + 1) + "." + juce::String (a.sw + 1); break;
         case LoopAssign::Source::trackRecDub:    when = "track " + juce::String (a.sourceTrack + 1) + " records"; break;
         case LoopAssign::Source::trackPlayStop:  when = "track " + juce::String (a.sourceTrack + 1) + " plays"; break;
@@ -216,8 +216,10 @@ bool linkFromWords (const juce::String& words, LoopAssign& out)
     {
         const auto which = when.substring (6).trim();
 
-        if (which == "ctl3")        src = 42;
-        else if (which == "ctl4")   src = 43;
+        const int named = which.containsChar ('.') ? -1 : pedalSwitchFromWords (which);
+
+        if (named >= 9)
+            src = linkSourceForSwitch (0, named);       // CTL3, CTL4 and the board's own: the same in both banks
         else
         {
             const int bank = which.upToFirstOccurrenceOf (".", false, false).getIntValue();

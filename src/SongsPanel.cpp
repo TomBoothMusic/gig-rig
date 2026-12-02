@@ -278,13 +278,15 @@ void SongsPanel::resized()
 
     const int half = (area.getWidth() - 14) / 2;
 
-    for (int row = 0; row < 3; ++row)
+    constexpr int rows = (EffectsRack::numPedalAssigns + 1) / 2;
+
+    for (int row = 0; row < rows; ++row)
     {
         auto line = area.removeFromTop (28);
 
         for (int column = 0; column < 2; ++column)
         {
-            const int i = row + column * 3;
+            const int i = row + column * rows;
 
             if (i >= EffectsRack::numPedalAssigns)
                 continue;

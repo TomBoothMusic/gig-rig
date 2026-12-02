@@ -180,6 +180,9 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 | **T1** to **T6** | Looper tracks 1 to 6. |
 | **Cur** | The current track: the one used last. |
 | **SW1** to **SW9**, **B2** | The looper's nine switches; B2 means bank 2. |
+| **RC-600**, **Board** | Which footswitches the Switches pages and the Looper screen draw: the RC-600's eleven, or the board's 17 in three rows. Picks itself once the board has been heard. |
+| **SW 8 Tuner**, **SW 9 Tap** | The board's own tuner and tap tempo switches. They keep these jobs unless a song's effects take the switch. |
+| **FX A** to **FX E** | The board's five effect switches along the top row. FX A is the RC-600's CTL4; FX B to E exist only on the board. **Bass** is SW 7, the RC-600's CTL3. |
 | **In** | The inputs a track records. Each socket gets its own lane. |
 | **Every input** | All five inputs (vocal, acoustic, stomp, bass, electric). |
 | **Unused** | A track no switch or link reaches. |

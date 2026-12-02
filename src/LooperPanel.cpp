@@ -158,7 +158,7 @@ LooperPanel::LooperPanel (AudioEngine& engineToUse, PedalInput& pedalToUse, Song
     for (int t = 0; t < numLoopTracks; ++t)
         addAndMakeVisible (trackTiles.add (new TrackTile()));
 
-    for (int sw = 0; sw < numPedalSwitches; ++sw)
+    for (int sw = 0; sw < numRc600Switches; ++sw)
     {
         auto* tile = switchTiles.add (new SwitchTile());
         tile->onSwitch = [this, sw] (bool isDown) { pedal.screenSwitch (sw, isDown); };
@@ -281,7 +281,7 @@ void LooperPanel::labelSwitches (int bank)
 {
     shownBank = bank;
 
-    for (int sw = 0; sw < numPedalSwitches; ++sw)
+    for (int sw = 0; sw < numRc600Switches; ++sw)
     {
         juce::String detail;
 
@@ -408,7 +408,7 @@ void LooperPanel::timerCallback()
 
     const auto seen = pedal.seen();
 
-    for (int sw = 0; sw < numPedalSwitches; ++sw)
+    for (int sw = 0; sw < numRc600Switches; ++sw)
         switchTiles[sw]->setDown (seen[(size_t) sw].down);
 
     if (ticks % (timerHz / 2) == 0)

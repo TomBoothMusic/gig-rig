@@ -78,7 +78,7 @@ TAIL = "window.GIGRIG_DEMO.songs.forEach(function (s) { s.effects = window.GIGRI
 
 # Lists that grow when the app gains one more of something (a mixer channel, an output). Only these
 # are lengthened by top-up; other lists (songs, chains) are Tom's own and stay as captured.
-GROWING = {"mixer.channels", "mixer.outputs"}
+GROWING = {"mixer.channels", "mixer.outputs", "switches"}     # switches: the board's own six (2 Dec 2026)
 
 
 def top_up(base):

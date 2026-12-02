@@ -176,7 +176,7 @@ SwitchScreens::Inputs SwitchScreens::readRig (AudioEngine& engine, PedalInput& p
     for (int sw = 0; sw < 9; ++sw)
         in.looperJob[(size_t) sw] = decodeRcFunction (song.bank[in.bank][sw]);
 
-    // CTL3 and CTL4 have no bank function: what they do comes from the song's assigns.
+    // CTL3, CTL4 and the board's own switches have no bank function: what they do comes from the song's assigns.
     for (const auto& a : song.assign)
         if (a.source == LoopAssign::Source::pedal && a.sw >= 9 && a.sw < numPedalSwitches && a.action != LoopAction::none
             && in.looperJob[(size_t) a.sw].push == LoopAction::none)
@@ -188,6 +188,8 @@ SwitchScreens::Inputs SwitchScreens::readRig (AudioEngine& engine, PedalInput& p
     const auto seen = pedal.seen();
     for (int sw = 0; sw < numPedalSwitches; ++sw)
         in.held[(size_t) sw] = seen[(size_t) sw].down;
+
+    in.tunerOn = engine.tuner().isOn();
 
     auto& rack = engine.effects();
     in.bpm = rack.effectsTempo() > 0.0 ? rack.effectsTempo() : snap.bpm;
@@ -400,7 +402,15 @@ SwitchScreens::Face SwitchScreens::faceFor (int sw, const Inputs& in) const
             break;
     }
 
-    return dimmed (sw < 9 ? "Switch " + juce::String (sw + 1) : sw == 9 ? juce::String ("CTL3") : juce::String ("CTL4"), "does nothing in this song");
+    // The board's SW 8 and SW 9 have a job of their own when nothing else is on them (MainComponent).
+    if (sw == tunerSwitch)
+        return in.tunerOn ? plain (colours::purple, "Tuner", "the tuner is on") : plain (colours::white, "Tuner", "the tuner is off");
+
+    if (sw == tapSwitch)
+        return in.bpm > 0.0 ? plain (colours::white, "Tap " + juce::String (juce::roundToInt (in.bpm)), "tap tempo, the tempo now")
+                            : plain (colours::white, "Tap", "tap tempo, no tempo yet");
+
+    return dimmed (pedalSwitchName (sw), "does nothing in this song");
 }
 
 void SwitchScreens::followUndo (const Inputs& in)
@@ -433,10 +443,24 @@ void SwitchScreens::followUndo (const Inputs& in)
 
 int SwitchScreens::switchForScreen (int screen) const
 {
-    if (screen >= 0 && screen < (int) now.bench.size())
+    int screens = 3;
+    {
+        const juce::ScopedLock sl (statusLock);
+        if (everAnswered)
+            screens = status.screens;
+    }
+
+    return switchForScreen (screen, screens);
+}
+
+int SwitchScreens::switchForScreen (int screen, int screensOnController) const
+{
+    // The bench: three screens, each showing the switch picked for it on the tab.
+    if (screensOnController <= (int) now.bench.size() && screen >= 0 && screen < (int) now.bench.size())
         return juce::jlimit (0, numPedalSwitches - 1, now.bench[(size_t) screen]);
 
-    return screen >= 0 && screen < numPedalSwitches ? screen : -1;
+    // The board: each screen sits above its own switch.
+    return pedalSwitchForBoardSwitch (screen);
 }
 
 //==============================================================================
@@ -567,7 +591,7 @@ void SwitchScreens::update (const Inputs& in)
 
     for (int screen = 0; screen < screens; ++screen)
     {
-        const int sw = switchForScreen (screen);
+        const int sw = switchForScreen (screen, screens);
 
         if (sw < 0)
             continue;

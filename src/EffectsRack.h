@@ -80,11 +80,11 @@ public:
         These belong to the song: loading a song that names switches replaces them all (SongBook). */
     struct PedalAssign
     {
-        int sw = -1;        // pedal switch (0..8 = switches 1 to 9, 9 = CTL3, 10 = CTL4), -1 = none
+        int sw = -1;        // pedal switch (0..8 = switches 1 to 9, 9 = CTL3, 10 = CTL4, 11 to 16 the board's own, Pedal.h), -1 = none
         int chain = 0;
         int action = 0;
     };
-    static constexpr int numPedalAssigns = 6;
+    static constexpr int numPedalAssigns = 12;     // 6 until 2 Dec 2026; the board has five FX switches, a bass swap takes two rows
     static constexpr int actionPedalToe = 90;       // a held switch stands in for the expression pedal: toe down while held, heel down when let go
     PedalAssign pedalAssign (int i) const noexcept;
     void setPedalAssign (int i, PedalAssign a) noexcept;

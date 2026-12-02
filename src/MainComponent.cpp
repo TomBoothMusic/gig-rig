@@ -68,6 +68,18 @@ MainComponent::MainComponent()
             return;
         }
 
+        // The board's SW 8 and SW 9 (Pedal.h) have a job of their own when the song's effects have not
+        // taken them: the tuner on and off, and tap tempo. A combo the builder put on them still fires.
+        if (event.kind == PedalEvent::Kind::down && event.sw == tapSwitch)
+            engine.effects().tap (juce::Time::getMillisecondCounterHiRes());
+
+        if (event.kind == PedalEvent::Kind::down && event.sw == tunerSwitch)
+            juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this)]
+            {
+                if (safe != nullptr)
+                    safe->engine.tuner().setOn (! safe->engine.tuner().isOn());
+            });
+
         engine.looper().pedal (event);
     };
     // A program change from any MIDI device (Songbook Pro through its Bluetooth receiver)
@@ -93,8 +105,8 @@ MainComponent::MainComponent()
             });
     };
 
-    // The board's own footswitches and knobs (the plywood test board first, then the enclosure). Its switches are a
-    // foot on the RC-600's (a fixed table until the switch assignment screen); its knobs do what BoardKnobs says.
+    // The board's own footswitches and knobs (the plywood test board first, then the enclosure). Each switch is a
+    // pedal switch (Pedal.h: the RC-600's numbers, plus the board's own six); its knobs do what BoardKnobs says.
     board.onPedalSwitch = [this] (int sw, bool isDown) { pedal.screenSwitch (sw, isDown); };
     board.onOtherSwitch = [this] (int) { boardKnobs.otherSwitch (juce::Time::getMillisecondCounterHiRes()); };
     board.onKnob = [this] (const KnobEvent& event)

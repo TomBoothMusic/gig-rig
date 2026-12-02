@@ -78,6 +78,16 @@ struct LoopAssign
     int rcSource = 0, rcTarget = 0;
 };
 
+/** The source number the app gives a link from one of the board's own switches (Pedal.h, 11 to 16):
+    200 to 205. The RC-600 has no such switches, so these numbers never come from its files. */
+constexpr int firstBoardOnlySource = 200;
+
+/** The source number for a press of a pedal switch in a bank (the RC-600's numbering, plus the board's own). */
+constexpr int linkSourceForSwitch (int bank, int sw) noexcept
+{
+    return sw < 9 ? 13 + bank * 9 + sw : sw < numRc600Switches ? 42 + (sw - 9) : firstBoardOnlySource + (sw - numRc600Switches);
+}
+
 /** Decodes an assign's source and target numbers from an RC-600 memory file. */
 LoopAssign decodeRcAssign (int rcSource, int rcTarget) noexcept;
 juce::String describeAssign (const LoopAssign&);

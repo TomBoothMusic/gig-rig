@@ -102,7 +102,7 @@ private:
     int presetLookTicks = 0;
 
     // Pedal switches.
-    static constexpr int shownPedalRows = 2;     // the first two of the rack's six; the Songs tab shows all six
+    static constexpr int shownPedalRows = 2;     // the first two of the rack's rows; the Songs tab shows them all
     std::array<juce::ComboBox, shownPedalRows> pedalSwitchBoxes, pedalActionBoxes;
 
     juce::Rectangle<int> meterArea;

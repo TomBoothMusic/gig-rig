@@ -172,6 +172,9 @@ LoopAssign decodeRcAssign (int rcSource, int rcTarget) noexcept
     else if (rcSource >= 6 && rcSource <= 11)       { a.source = LoopAssign::Source::trackPlayStop; a.sourceTrack = rcSource - 6; }
     else if (rcSource >= 13 && rcSource <= 30)      { a.source = LoopAssign::Source::pedal; a.bank = (rcSource - 13) / 9; a.sw = (rcSource - 13) % 9; }
     else if (rcSource == 42 || rcSource == 43)      { a.source = LoopAssign::Source::pedal; a.bank = -1; a.sw = 9 + (rcSource - 42); }
+    // Not the RC-600's: the board's own switches (Pedal.h, 11 to 16), any bank. Saved in song files: only add.
+    else if (rcSource >= firstBoardOnlySource && rcSource < firstBoardOnlySource + numPedalSwitches - numRc600Switches)
+                                                    { a.source = LoopAssign::Source::pedal; a.bank = -1; a.sw = numRc600Switches + (rcSource - firstBoardOnlySource); }
 
     const auto kind = [] (int k)
     {

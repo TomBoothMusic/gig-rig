@@ -2,6 +2,7 @@
 #include "BoardInput.h"
 #include "BoardKnobs.h"
 #include "KickPad.h"
+#include "LooperLayout.h"
 #include "Pedal.h"
 #include "PadMessages.h"
 #include "RemoteApi.h"
@@ -223,7 +224,39 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
         }
 
         const bool once = std::all_of (uses.begin(), uses.end(), [] (int n) { return n == 1; });
-        check (once && unmapped == bc::numSwitches - numPedalSwitches, "board: each of the RC-600's 11 switches has exactly one board switch, the other 6 are reported only");
+        check (once && unmapped == 0 && numBoardSwitches == bc::numSwitches,
+               "board: every one of the 17 pedal switches has exactly one board switch, and every board switch is one");
+
+        bool back = true;
+        for (int sw = 0; sw < numPedalSwitches; ++sw)
+            back = back && pedalSwitchForBoardSwitch (boardSwitchForPedalSwitch (sw)) == sw;
+        check (back && boardSwitchForPedalSwitch (tunerSwitch) == 7 && boardSwitchForPedalSwitch (tapSwitch) == 8
+                 && pedalSwitchForBoardSwitch (13) == 13 && pedalSwitchForBoardSwitch (16) == 16 && pedalSwitchForBoardSwitch (17) == -1,
+               "board: SW 8 is the tuner switch, SW 9 tap tempo, SW 14 to 17 FX B to E, and the table reads both ways");
+
+        // The words saved in song files: the RC-600's as before, the board's own added, every one read back.
+        bool words = true;
+        for (int sw = 0; sw < numPedalSwitches; ++sw)
+            words = words && pedalSwitchFromWords (pedalSwitchWords (sw)) == sw && pedalSwitchWords (sw).isNotEmpty();
+        check (words && pedalSwitchWords (0) == "1" && pedalSwitchWords (8) == "9" && pedalSwitchWords (9) == "CTL3" && pedalSwitchWords (10) == "CTL4"
+                 && pedalSwitchWords (tunerSwitch) == "TUNER" && pedalSwitchWords (tapSwitch) == "TAP" && pedalSwitchWords (13) == "FX B"
+                 && pedalSwitchFromWords ("fx e") == 16 && pedalSwitchFromWords ("FXB") == 13 && pedalSwitchFromWords ("bass") == 9
+                 && pedalSwitchFromWords ("FX A") == 10 && pedalSwitchFromWords ("10") == -1 && pedalSwitchFromWords ("") == -1,
+               "board: switch words in song files read back (1 to 9, CTL3, CTL4, TUNER, TAP, FX B to FX E; BASS and FX A are CTL3 and CTL4)");
+
+        // The RC-600 still presses only its own 11: CC 31 and on are no switch of its.
+        check (pedalSwitchForCC (1, 30) == 10 && pedalSwitchForCC (1, 31) == -1 && pedalSwitchForCC (1, 36) == -1,
+               "board: the RC-600's CC 20 to 30 are its 11 switches, and CC 31 on presses none of the board's own");
+
+        // A combo on a board-only switch is written in the song file and read back the same.
+        {
+            LoopAssign a = decodeRcAssign (linkSourceForSwitch (1, 15), 2 * 11 + 1);     // FX D: track 3 play/stop
+            LoopAssign back2;
+            const auto w = layout::linkWords (a);
+            check (a.source == LoopAssign::Source::pedal && a.sw == 15 && a.bank == -1 && w == "switch FX D / track 3 / play stop"
+                     && layout::linkFromWords (w, back2) && back2.sw == 15 && back2.rcSource == linkSourceForSwitch (0, 15),
+                   "board: a combo on FX D is saved as \"switch FX D / track 3 / play stop\" and read back");
+        }
 
         bool tracks = true;
         for (int i = 0; i < 6; ++i)
@@ -249,16 +282,17 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
         board.handleMidi (name, cc (1, bc::firstSwitchCC + 2, 127));       // SW 3 (track 3)
         board.handleMidi (name, cc (1, bc::firstSwitchCC + 2, 0));
         board.handleMidi (name, cc (1, bc::firstSwitchCC + 9, 127));       // SW 10 (bank)
-        board.handleMidi (name, cc (1, bc::firstSwitchCC + 7, 127));       // SW 8 (tuner): nothing to stand in for yet
+        board.handleMidi (name, cc (1, bc::firstSwitchCC + 7, 127));       // SW 8 (tuner): the board's own switch 11
+        board.handleMidi (name, cc (1, bc::firstSwitchCC + 15, 127));      // SW 16 (FX D): the board's own switch 15
         board.handleMidi ("RC-600", cc (1, bc::firstSwitchCC + 3, 127));   // the RC-600 never speaks for the board
         board.handleMidi (name, cc (padmsg::channel, padmsg::ccPeakHigh, 9));
 
-        check (got == std::vector<std::pair<int, bool>> { { 2, true }, { 2, false }, { 6, true } },
-               "board: its switches reach the pedal at once as the RC-600's, in order, and nothing else does");
+        check (got == std::vector<std::pair<int, bool>> { { 2, true }, { 2, false }, { 6, true }, { tunerSwitch, true }, { 15, true } },
+               "board: its switches reach the pedal at once, in order (the RC-600's numbers, and the board's own for SW 8 and FX D), and nothing else does");
 
         const auto report = board.reportText();
-        check (report.contains ("SW 3 (track 3)") && report.contains ("SW 8 (tuner)") && report.contains ("3 of 17 footswitches seen")
-                 && report.contains ("as the RC-600's Switch 3") && report.contains ("nothing yet (reported only)"),
+        check (report.contains ("SW 3 (track 3)") && report.contains ("SW 8 (tuner)") && report.contains ("4 of 17 footswitches seen")
+                 && report.contains ("as the RC-600's Switch 3") && report.contains ("the board's own (SW 8 Tuner)"),
                "board: the report lists every switch, what it stands in for, and which have been seen");
 
         BoardInput quiet;
