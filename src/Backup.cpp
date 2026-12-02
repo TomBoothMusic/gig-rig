@@ -120,6 +120,7 @@ namespace
           << "made: " << nowWords() << "\n"
           << "made-at: " << juce::String (juce::Time::currentTimeMillis()) << "\n"
           << "build: " << build << "\n"
+          << "computer: " << juce::SystemStats::getComputerName() << "\n"
           << "files: " << relative.size() << "\n"
           << "bytes: " << juce::String (bytes) << "\n";
 
@@ -171,6 +172,11 @@ juce::StringArray Backup::skippedFolders()
 juce::StringArray Backup::skippedSettings()
 {
     return { "lock.txt" };
+}
+
+juce::StringArray Backup::machineSettings()
+{
+    return { "audio-settings.txt", "loop-timing-2.txt", "driver-delay.txt" };
 }
 
 juce::Array<juce::File> Backup::filesToSave (const juce::File& docs, const juce::File& sets, juce::StringArray& relative)
@@ -230,6 +236,7 @@ std::vector<Backup::Info> Backup::backupsIn (const juce::File& folder)
         i.made = valueOf (lines, "made");
         i.build = valueOf (lines, "build");
         i.madeMs = valueOf (lines, "made-at").getLargeIntValue();
+        i.computer = valueOf (lines, "computer");
         found.push_back (i);
     }
 
@@ -367,9 +374,23 @@ juce::String Backup::restore (const juce::String& placeName, const juce::String&
     jobs.clear();
     juce::int64 total = 0;
 
+    // A backup from another computer keeps this computer's own sound device and timing.
+    juce::StringArray aboutLines;
+    from.getChildFile (aboutFile).readLines (aboutLines);
+    const auto madeOn = valueOf (aboutLines, "computer");
+    const auto here = computerName != nullptr ? computerName() : juce::String();
+    const bool otherComputer = madeOn.isNotEmpty() && here.isNotEmpty() && ! madeOn.equalsIgnoreCase (here);
+    int keptHere = 0;
+
     for (const auto& part : { juce::String ("Documents"), juce::String ("Settings") })
         for (const auto& f : from.getChildFile (part).findChildFiles (juce::File::findFiles, true))
         {
+            if (otherComputer && part == "Settings" && machineSettings().contains (f.getFileName()))
+            {
+                ++keptHere;
+                continue;
+            }
+
             jobs.push_back ({ f, pending.getChildFile (part).getChildFile (f.getRelativePathFrom (from.getChildFile (part))) });
             total += f.getSize();
         }
@@ -381,6 +402,9 @@ juce::String Backup::restore (const juce::String& placeName, const juce::String&
     jobMarker = pending.getChildFile (readyFile);
     jobMarkerText = "backup: " + backupName + "\nfrom: " + placeName + "\nchecked: " + nowWords() + "\n";
     jobDone = "The backup \"" + backupName + "\" is checked and waiting. It is put in place when the app starts again: press Restart now.";
+
+    if (keptHere > 0)
+        jobDone << " It was made on another computer (\"" << madeOn << "\"), so this computer keeps its own sound device and timing.";
     totalBytes = total;
     doneBytes.store (0);
 
