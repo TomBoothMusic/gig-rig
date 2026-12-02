@@ -45,7 +45,7 @@ Three tick boxes on the tab, under **Fade down by itself when**:
 
 | Tick box | Starts ticked | What it means |
 | --- | --- | --- |
-| **a footswitch is pressed** | Yes | Any press of any RC-600 switch, CTL3 or CTL4. |
+| **a footswitch is pressed** | Yes | Any press of any RC-600 switch, CTL3, CTL4 or board switch, except PAGE and PAGE with FX D or FX E (picking a song is not playing). |
 | **a song loads** | No | A song loaded by hand or by a program change from Songbook Pro. |
 | **an input is louder than** | No | Sound on any input socket above the level on the slider beside it (start with -30 dB). Leave this off if a microphone is open in a noisy room, or the crowd will fade your music. |
 

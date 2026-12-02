@@ -38,6 +38,7 @@ public:
         juce::String made;              // "3 Dec 2026 at 21:15"
         juce::String build;             // the build that made it
         juce::int64 madeMs = 0;         // when, for sorting and the health list
+        juce::String computer;          // the computer it was made on (empty in backups from before 3 Dec 2026)
     };
 
     struct Place
@@ -64,6 +65,8 @@ public:
     std::function<juce::File()> documents, settings;
     std::function<std::vector<RecordingLibrary::Drive>()> drives;
     std::function<juce::String()> copyBlocked;
+    /** This computer's name: a backup made on another computer does not bring back machineSettings(). */
+    std::function<juce::String()> computerName { [] { return juce::SystemStats::getComputerName(); } };
     juce::String buildName { GIGRIG_BUILD_LABEL };
 
     static juce::File defaultDocuments();
@@ -104,6 +107,9 @@ public:
     static juce::StringArray skippedFolders();
     /** Settings files never put back: the carry lock (a restore must never lock the rig). */
     static juce::StringArray skippedSettings();
+    /** Settings files that belong to one computer (its sound device and its own timing). Backed up, but only put back
+        on the computer that made the backup: a laptop's backup put onto the rig keeps the rig's own. */
+    static juce::StringArray machineSettings();
 
     static constexpr const char* thisComputer = "This computer";
     static constexpr const char* driveFolder = "GigRig backups";

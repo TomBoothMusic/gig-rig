@@ -244,9 +244,9 @@ orders as before, and nothing about the sound.
 - **Effects.** The chain is a pedalboard picture, and each effect has its own page. It looks
   different from a mixer channel on purpose, so nobody mistakes one for the other.
 - **One colour for one sound.** `chainColours` in `remote/screens.js` holds Tom's chain colours, the same ones planned for the foot switch screens. `tint` sets `--chain` on a strip, a page or the pedalboard and the last rules of `remote/app.css` paint it. The stomp is purple and the duo partner green (Tom's choice, 28 Nov 2026).
-- **The drawings are stand-ins.** A pedal's drawing is a shape and a colour chosen in
-  `pedalLook` in `remote/screens.js`, not a likeness. The finished look of each piece of gear
-  comes last (see "The gear look sample" below).
+- **The drawings.** On the pedalboard each effect is a small drawing (`pedalLook` in
+  `remote/screens.js`). Its own page shows it as a full face, drawn like the gear it copies (see
+  "The gear faces" below).
 - **The picked fader.** The buttons under the faders and the arrow keys stand in for the board's
   Adjust knob (ENC 6), which will turn whichever fader was last touched.
 - **Rearrange** (3 Dec 2026, `docs/mixer.md` "Rearranging a channel"). A channel's page has
@@ -561,24 +561,37 @@ python3 tools/remote_demo.py build demo.html      # the one-file demo page
 
 `GIGRIG_REMOTE=<port>` switches the server on for that run without touching the saved tick.
 
-### The gear look sample (demo only)
+### The gear faces (2 Dec 2026)
 
-Tom's idea (27 Nov 2026) is that each effect should look like the gear it copies. One sample
-exists so he can judge the look: `remote/gear-sample.js` draws the 1176 style compressor
-(effect id `comp`) as a black studio face with knobs that turn by dragging, ratio buttons and
-a backlit VU meter whose needle follows the gain reduction.
+Tom's idea (27 Nov 2026) is that each effect should look like the gear it copies; he approved a
+1176 style sample ("Brilliant, I love it") and on 2 Dec 2026 asked for all of them, "as close as we
+can to the original look ... without disrupting the layout to a point where it is less useful".
+Where an effect copies no one unit, its face borrows the look of well-known gear with the same
+controls (the chorus is a light blue pedal with Rate and Depth, the tape delay a cream tape echo).
 
-- It is **in the demo only**. It is not in `index.html` and not in the app's built-in files;
-  `tools/remote_demo.py build` adds it to the one-file demo page when the file exists.
-- It changes no other file: it wraps `GR.block` and brings its own styles. Taking it out is
-  deleting the file.
-- In the demo the needle follows a pretend signal, because the demo has no sound. A real
-  version reads the figure the engine already reports (`live.mix.gr` for a mixer channel).
-  A compressor in an effects chain has no such figure in `RemoteApi::live` yet: it would need
-  one, read from a value the effect already keeps and passed across without any work on the
-  audio thread.
-- The drawing costs the audio nothing: it is done in the browser, one needle turn per screen
-  frame, only while a meter is on screen and the page is showing.
-- To make it real: move the look into the page proper, give every effect type a face (or a
-  plain rack face for ones that copy nothing), print each knob's scale as the real gear does,
-  and take the names shown from Tom's local names file (design doc, "Real gear names").
+- `remote/gear.js` holds it all. `FACES` has one entry per effect type: what kind of face it is
+  (a pedal, a round pedal, a studio unit, an amp panel, an amp head, a rocker pedal), its finish
+  (a class in the last part of `remote/app.css`), its knob style, the words printed on it, and its
+  controls row by row. A setting the face does not name is still added, as a small knob on a last
+  row, so an effect that gains a setting never loses it from the screen.
+- It wraps `GR.block` (core.js): the face replaces the sliders and sends the same settings through
+  the same doors (`o.setParam`, `o.setOn`). Nothing about the sound, the orders or the files changes.
+- Knobs turn by dragging up or right (240 points of finger for the whole turn), two quick taps
+  put one back where it starts, and every control registers with `GR.adjustable`, so the board's
+  Adjust knob and the arrow keys turn whichever one was touched last. Settings with many choices
+  are a lit display window (tap it for the list, or step it with the arrows); two-way settings
+  are bat-handle switches; the graphic EQ has upright sliders; a rocker pedal's treadle is dragged.
+- **Sliders** at the foot of a face turns that kind of effect back into plain sliders on that
+  device (kept in its browser); **Face** turns it back. The mixer's EQ stays its curve.
+- **No maker's names or logos are printed** (the repository is public): only generic words such
+  as PEAK LIMITER or BLUES OVERDRIVE. The effect's own name, as the rig calls it, is above the face.
+  Tom's own names for his screens are still a plan (design doc, "Real gear names").
+- The VU meters (the 1176 and levelling amplifier styles, the mixer and bus compressors) follow
+  the engine's own meters: `live.fxm[chain][slot]` for an effect in a chain (added 2 Dec 2026: it
+  only reads the figure an effect already keeps, `Effect::meterValue`, so the audio thread does
+  no extra work; a self-test check holds its shape) and `live.mix.gr[channel]` for a mixer
+  channel. A mixer output's or effect's compressor has no figure yet, so its needle rests. The
+  needles are drawn in the browser, one turn per screen frame and only while a meter is showing.
+  In the demo, which has no sound, they follow a pretend guitar.
+- To add a face for a new effect: add its entry to `FACES` (copy the nearest one), and a finish
+  class in `remote/app.css` if none fits. Without an entry an effect keeps its sliders.

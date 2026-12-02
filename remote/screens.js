@@ -338,15 +338,15 @@ const blockItem = (key, block, o, after) =>
 
 // ---------------------------------------------------------------- Effects: the pedalboard, and a page for each pedal
 
-// How each effect is drawn on the pedalboard. These are simple stand-ins (a shape and a colour),
-// not likenesses: the finished look of each one comes last (docs/remote.md, "The gear look sample").
+// How each effect is drawn small on the pedalboard: a shape and a colour, in step with its full face on its
+// own page (remote/gear.js, docs/remote.md "The gear faces").
 // k: stomp (a pedal), rack (a studio unit), amp, rocker (a pedal the foot tilts), sliders (a graphic EQ).
 const pedalLook = {
     comp: { k: 'rack', c: '#17181b' }, la2a: { k: 'rack', c: '#b9bcc0' }, peq: { k: 'rack', c: '#2b3440' }, plate: { k: 'rack', c: '#8f979f' }, room: { k: 'rack', c: '#3a4652' },
     harmony: { k: 'rack', c: '#4a3a6e' }, ir: { k: 'rack', c: '#4f4436' }, body: { k: 'stomp', c: '#8a5a2b' },
-    eq: { k: 'sliders', c: '#c9d2d8' }, gate: { k: 'stomp', c: '#6b7480' },
-    bd: { k: 'stomp', c: '#2f6fd0' }, klon: { k: 'stomp', c: '#b89b4a' }, ts: { k: 'stomp', c: '#3fa35a' }, marshall: { k: 'stomp', c: '#26262a' },
-    fuzz: { k: 'stomp', c: '#b23a2e' }, boost: { k: 'stomp', c: '#e6e6e2' }, bass9: { k: 'stomp', c: '#1c1c1f' },
+    eq: { k: 'sliders', c: '#c9d2d8' }, gate: { k: 'stomp', c: '#e4e6e4' },
+    bd: { k: 'stomp', c: '#2f6fd0' }, klon: { k: 'stomp', c: '#b89b4a' }, ts: { k: 'stomp', c: '#3fa35a' }, marshall: { k: 'stomp', c: '#d9b24a' },
+    fuzz: { k: 'stomp', c: '#b23a2e' }, boost: { k: 'stomp', c: '#e6e6e2' }, bass9: { k: 'stomp', c: '#c4c8cc' },
     amp: { k: 'amp', c: '#20201f' },
     wah: { k: 'rocker', c: '#1b1b1d' }, whammy: { k: 'rocker', c: '#b3202a' }, volume: { k: 'rocker', c: '#5a6068' },
     flanger: { k: 'stomp', c: '#7d4bc2' }, chorus: { k: 'stomp', c: '#5db6e8' }, vibrato: { k: 'stomp', c: '#2aa39a' }, univibe: { k: 'stomp', c: '#3b3f46' },
@@ -456,8 +456,9 @@ function pedalPage (root, c, i)
 
     root.append (
         pageHead (back, 'Pedalboard', shortName (type.name), chain.name + ', ' + (i + 1) + ' of ' + chain.slots.length, stepButtons (i, chain.slots.length, go, 'effect')),
-        h ('div', { class: 'pedal-page' },
-            h ('div', { class: 'pedal-hero' }, pedalPicture (slot)),
+        h ('div', { class: 'pedal-page' + (GR.hasFace && GR.hasFace (slot) ? ' faced' : '') },
+            // A pedal drawn as a face (gear.js) is its own picture; the small one is only for the sliders.
+            GR.hasFace && GR.hasFace (slot) ? null : h ('div', { class: 'pedal-hero' }, pedalPicture (slot)),
             h ('div', { class: 'blocks solo' }, GR.block (key, slot, {
                 setOn: (on) => GR.send ({ op: 'fx.slotOn', chain: c, slot: i, on }, true),
                 setParam: (id, value) => GR.sendValue ('fx' + c + '.' + i + id, { op: 'fx.param', chain: c, slot: i, id, value }),

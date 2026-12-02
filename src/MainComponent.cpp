@@ -50,12 +50,15 @@ MainComponent::MainComponent()
         if (! engine.rigLock().admitSwitch (event.sw, event.kind == PedalEvent::Kind::down, event.kind == PedalEvent::Kind::hold))
             return;
 
-        // A foot on any switch is Tom starting to play: the break music fades down (if that is ticked on its tab).
-        if (event.kind == PedalEvent::Kind::down)
+        // The board's PAGE switch (SW 18): a page turner, and held, FX D and FX E change song (Pedal.h, PageModifier).
+        // Turning a page or picking the next song is not playing, so these never fade the break music.
+        const auto paged = pedal.page().event (event);
+
+        // A foot on any other switch is Tom starting to play: the break music fades down (if that is ticked on its tab).
+        if (event.kind == PedalEvent::Kind::down && paged == PageModifier::Does::pass)
             engine.breakMusic().startedPlaying (BreakMusic::Started::footswitch);
 
-        // The board's PAGE switch (SW 18): a page turner, and held, FX D and FX E change song (Pedal.h, PageModifier).
-        switch (pedal.page().event (event))
+        switch (paged)
         {
             case PageModifier::Does::pass:      break;
             case PageModifier::Does::swallow:   return;
