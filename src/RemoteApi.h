@@ -43,6 +43,10 @@ public:
         screen (the page opened with ?board) follows the counts in live() ("adj"). Message thread. */
     void boardAdjust (int clicks, bool push) noexcept   { adjustClicks += clicks; adjustPushes += push ? 1 : 0; }
 
+    /** What one of the board's other knobs just did, in words ("ENC 5 (PA/VENUE): Venue: Town hall"). The board's
+        screen shows it for a moment, so a turn, push or hold can be seen to land (Tom, 2 Dec 2026). Message thread. */
+    void boardKnob (const juce::String& text)           { ++knobCount; knobText = text; }
+
     /** The whole report (the Copy report button's text), supplied by the window. */
     std::function<juce::String()> wholeReport;
 
@@ -69,7 +73,8 @@ private:
     PedalInput& pedalInput;
     SongBook& book;
     int done = 0;
-    int adjustClicks = 0, adjustPushes = 0;
+    int adjustClicks = 0, adjustPushes = 0, knobCount = 0;
+    juce::String knobText;
     const int adjustSession = juce::Random::getSystemRandom().nextInt (1000000);
     void readLists();
     bool listsRead = false;

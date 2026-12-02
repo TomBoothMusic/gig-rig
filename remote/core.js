@@ -603,8 +603,9 @@ GR.followBoardKnob = (adj) =>
 {
     if (! adj || ! GR.board) return;
     const was = GR.adj.board;
-    GR.adj.board = { t: adj.t, p: adj.p, s: adj.s };
+    GR.adj.board = { t: adj.t, p: adj.p, s: adj.s, kn: adj.kn };
     if (! was || was.s !== adj.s) return;       // the first look, or the app was started again: nothing to do yet
+    if (adj.kn !== was.kn && adj.kt) GR.toast (adj.kt);     // another knob did something: say what, so a turn, push or hold is seen to land
     if ((adj.p - was.p) % 2 !== 0) { GR.adj.fine = ! GR.adj.fine; GR.showAdjust(); }
     if (adj.t !== was.t) GR.adjustBy (adj.t - was.t);
 };

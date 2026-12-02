@@ -402,6 +402,11 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
             const auto then = api.live()["adj"];
             check ((int) first["t"] == 0 && (int) first["p"] == 0 && (int) then["t"] == 2 && (int) then["p"] == 1 && then["s"] == first["s"],
                    "board knob: the live data carries the Adjust knob's running clicks and pushes for the board's screen");
+
+            api.boardKnob ("ENC 5 (PA/VENUE): Venue: Hall");
+            const auto said = api.live()["adj"];
+            check ((int) said["kn"] == 1 && said["kt"].toString() == "ENC 5 (PA/VENUE): Venue: Hall",
+                   "board knob: what the other knobs did reaches the board's screen in words, with a count so each one shows");
         }
 
         root.deleteRecursively();

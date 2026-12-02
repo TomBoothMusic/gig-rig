@@ -826,6 +826,8 @@ juce::var RemoteApi::live()
         auto* ao = obj();
         ao->setProperty ("t", adjustClicks);
         ao->setProperty ("p", adjustPushes);
+        ao->setProperty ("kn", knobCount);         // the other knobs: how many things they have done, and the last in words
+        ao->setProperty ("kt", knobText);
         ao->setProperty ("s", adjustSession);       // a new number each time the app starts, so the page never follows a count that started again
         l->setProperty ("adj", juce::var (ao));
     }
