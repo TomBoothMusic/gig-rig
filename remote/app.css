@@ -319,6 +319,11 @@ summary { cursor: pointer; color: var(--muted); }
 .bank { min-height: var(--tap); border-radius: 10px 10px 0 0; border: 1px solid var(--line); border-bottom: 3px solid var(--line); background: var(--panel2); font-weight: 700; color: var(--muted); }
 .bank.on { border-bottom-color: var(--accent); color: var(--accent); background: var(--panel); }
 .sends { display: flex; flex-direction: column; gap: 4px; } .sends-none { min-height: 40px; display: flex; align-items: center; }
+.mix-bar { display: flex; align-items: center; gap: 10px; max-width: 1180px; min-width: 0; }
+.mix-bar > .sends, .mix-bar > .sends-none { flex: 1 1 auto; min-width: 0; margin: 0; }
+.mix-bar-tools { display: flex; align-items: center; gap: 6px; flex: none; }
+.mix-presets { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; padding: 4px 12px; min-height: 44px; max-width: 220px; }
+.mix-presets small { color: var(--muted); font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .strips { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; --view: var(--accent); flex: 1 1 auto; min-height: 320px; max-width: 1180px; }
 .strips.v-mon { --view: var(--mon); } .strips.v-fx { --view: var(--fx); }
 /* in-ear channels (29 Nov 2026): teal, so an IEM send never reads as a main fader */
@@ -349,7 +354,6 @@ summary { cursor: pointer; color: var(--muted); }
 .fader-val { text-align: center; font-variant-numeric: tabular-nums; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .mute { min-height: 36px; padding: 0; border-radius: 8px; border: 1px solid var(--line); background: var(--raise); font-size: 11px; font-weight: 700; }
 .mute.on { background: var(--bad); border-color: var(--bad); color: #fff; } .mute.none { visibility: hidden; }
-.mix-top { flex-wrap: wrap; } .mix-top > .btn { min-width: 0; flex: 1 1 200px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nudge { display: flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 1180px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px 6px 12px; }
 .nudge-what { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; } .nudge-what b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .nudge-what output { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); min-height: 1.2em; }
@@ -362,7 +366,7 @@ summary { cursor: pointer; color: var(--muted); }
 /* An upright phone: five faders to a bank, and everything but the faders squeezed so they run most of the screen's height with nothing to scroll. */
 @media (max-width: 520px) {
     .screen-mixer.faders { gap: 8px; padding-top: 8px; padding-bottom: 8px; }
-    .mix-top { flex-wrap: nowrap; } .mix-top > .btn { flex: 1 1 0; } .setups-now { display: none; }
+    .mix-bar { flex-wrap: wrap; gap: 6px; } .mix-bar > .sends, .mix-bar > .sends-none { flex-basis: 100%; } .mix-bar-tools { margin-left: auto; } .setups-now { display: none; } .mix-presets { min-height: 40px; justify-content: center; }
     .screen-mixer .sends > .hint, .sends-none { display: none; }
     .bank { font-size: 12px; line-height: 1.1; padding: 2px; }
     .strips { gap: 6px; min-height: 300px; } .strip { padding: 4px; }
@@ -597,15 +601,16 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
 .forder-led small { font-size: 11px; color: var(--muted); }
 .forder-open { min-height: 58px; }
 .forder-note { margin: 0; }
-/* A channel's Sends as upright faders, well apart (Tom, 3 Dec 2026): one per send, coloured by where it goes. */
-.sends { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 88px)); gap: 18px 16px; justify-content: start; padding: 4px 2px; }
+/* A channel's Sends as upright faders, well apart (Tom, 3 Dec 2026): one per send, coloured by where it goes.
+   (Its own class: .sends is the faders screen's row of send choices, which a shared name squashed in build 250.) */
+.send-faders { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 88px)); gap: 18px 16px; justify-content: start; padding: 4px 2px; }
 .send { --view: var(--accent); display: flex; flex-direction: column; gap: 4px; height: clamp(230px, 52vh, 360px); min-width: 0; padding: 3px;
         background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--view); border-radius: 10px; }
 .send.v-mon { --view: var(--mon); } .send.v-fx { --view: var(--fx); } .send.v-fill { --view: var(--fill); } .send.v-iem { --view: var(--iem); }
 .send-name { font-weight: 700; font-size: 11px; height: 30px; line-height: 1.15; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden; overflow-wrap: anywhere; }
 .send .meter { display: none; }
 .send.none { justify-content: flex-start; } .send.none .hint { text-align: center; margin: 12px 0 0; }
-@media (max-width: 600px) { .sends { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 12px 10px; } .send { height: 240px; }
+@media (max-width: 600px) { .send-faders { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 12px 10px; } .send { height: 240px; }
     .send-name { height: 36px; font-size: 10px; line-height: 1.08; letter-spacing: -.3px; } }
 .picks.fdrives { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 
