@@ -434,6 +434,19 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             check (addedFirst && afterAdd.size() == before0.size() + 2 && afterAdd.back().type == "tremolo" && ! fine (cmd ("{\"op\":\"fx.add\",\"chain\":0,\"type\":\"flux capacitor\"}")),
                    "remote: an effect is added where the page says (or at the end), switched on, and a type that does not exist is refused");
 
+            {
+                // The gear faces' VU needles (live "fxm"): one reading per slot, a number for an effect with a meter, empty for one without.
+                const bool addedComp = fine (cmd ("{\"op\":\"fx.add\",\"chain\":0,\"type\":\"comp\"}"));
+                const auto fxm = api.live()["fxm"];
+                const int n = (int) slotsOf().size();
+                const bool shaped = fxm.size() == EffectsRack::numChains && fxm[0].size() == n;
+                const bool compReads = shaped && (fxm[0][n - 1].isDouble() || fxm[0][n - 1].isInt()) && (double) fxm[0][n - 1] <= 0.0;
+                const bool boostSilent = shaped && fxm[0][0].isVoid();
+                cmd ("{\"op\":\"fx.remove\",\"chain\":0,\"slot\":" + juce::String (n - 1) + "}");
+                check (addedComp && shaped && compReads && boostSilent && (int) slotsOf().size() == n - 1,
+                       "remote: the live part carries each effect's own meter for the gear faces (a compressor reads, a boost has none)");
+            }
+
             // Its settings travel with it when it moves.
             struct First { juce::String id; float min = 0.0f, max = 1.0f; };
             const auto firstParam = [&api] (const std::string& type)

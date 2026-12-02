@@ -92,9 +92,12 @@ input socket --> chain (effect 1 -> effect 2 -> ...) --> chain level --> Listen 
    **Anything that follows pitch or splits the sound into bands must also be checked on a
    played instrument, not only on test tones** (see "The bass, reworked" below for why, and
    for a made-up guitar to borrow).
-6. Open a PR. CI must be green. Tom tries it on the laptop or on the rig with
+6. Give it a face on the phone and board screen: one entry in `FACES` in `remote/gear.js`
+   (copy the nearest look; docs/remote.md, "The gear faces"). Without one it shows sliders.
+   Generic words only on the face, never a maker's name.
+7. Open a PR. CI must be green. Tom tries it on the laptop or on the rig with
    `linux/install.sh --version <build>` between gigs; `linux/rollback.sh` goes back.
-7. Keep the design doc's effects list in step.
+8. Keep the design doc's effects list in step.
 
 ## Meters, and moving filters without clicks
 

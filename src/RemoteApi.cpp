@@ -723,6 +723,29 @@ juce::var RemoteApi::live()
         l->setProperty ("looper", juce::var (lo));
     }
 
+    // ---- the effects' own meters (a compressor's or gate's turning down, in dB), for the gear faces'
+    //      VU needles. Only figures the effects already keep are read: nothing is asked of the audio thread.
+    {
+        auto& rack = engine.effects();
+        juce::Array<juce::var> chains;
+
+        for (int c = 0; c < EffectsRack::numChains; ++c)
+        {
+            juce::Array<juce::var> slots;
+            const int n = (int) rack.chain (c).model().slots.size();
+
+            for (int s = 0; s < n; ++s)
+            {
+                const auto* f = rack.chain (c).effect (s);
+                slots.add (f != nullptr && f->hasMeter() ? juce::var (tidy ((double) f->meterValue())) : juce::var());
+            }
+
+            chains.add (slots);
+        }
+
+        l->setProperty ("fxm", chains);
+    }
+
     auto& mixer = engine.mixer();
 
     if (mixer.isOn())
