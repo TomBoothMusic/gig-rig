@@ -146,6 +146,9 @@ target_sources(GigRig PRIVATE
     src/MixerSelfTest.cpp
     src/MixRecorder.cpp
     src/RecordingPanel.cpp
+    src/Backup.cpp
+    src/BackupSelfTest.cpp
+    src/Health.cpp
     src/RecordingLibrary.cpp
     src/RecordingsPanel.cpp
     src/RecordingsSelfTest.cpp

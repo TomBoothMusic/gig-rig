@@ -1,4 +1,5 @@
 #include "MainComponent.h"
+#include "Health.h"
 
 namespace gigrig
 {
@@ -268,6 +269,12 @@ MainComponent::MainComponent()
             lockOverlay.setBounds (getLocalBounds());
     };
     engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + engine.rigLock().reportText(); };
+    engine.extraReport = [this, rest = engine.extraReport]
+    {
+        const auto notes = rignotes::load().trim();
+        return rest() + "\n" + health::reportText (health::lines (remoteApi.healthInputs())) + "\n" + engine.backup().reportText()
+             + "\nNOTES FOR CLAUDE (the Rig screen's Notes box)\n" + (notes.isNotEmpty() ? notes : juce::String ("  (none)")) + "\n";
+    };
 
     songsPanel.onWindowButton = [this] { moveSongsPanel (songsWindow == nullptr); };
     songsPanel.refresh();       // the effects panel has read the rack's memory by now

@@ -1,4 +1,5 @@
 #include "RemoteApi.h"
+#include "Health.h"
 #include "LooperLayout.h"
 #include "effects/Registry.h"
 #include "effects/amp/NamAmp.h"
@@ -139,6 +140,14 @@ void RemoteApi::readLists()
     recordingList = engine.recordings().list();
     driveList = engine.recordings().drives();
     recordingsFreeGb = engine.recordings().freeGb();
+    backupPlaces = engine.backup().places();
+    restorePending = engine.backup().pendingName();
+    newestBackupMs = 0;
+
+    for (const auto& p : backupPlaces)
+        for (const auto& b : p.backups)
+            if (! b.name.startsWith ("Before restore"))
+                newestBackupMs = juce::jmax (newestBackupMs, b.madeMs);
 }
 
 PresetLoader RemoteApi::cachedLoader() const
@@ -570,6 +579,41 @@ juce::var RemoteApi::state()
         s->setProperty ("recordings", juce::var (r));
     }
 
+    // The safety net (the Rig screen's Backup card, docs/backup.md). Names only: never a path from the disk.
+    {
+        juce::Array<juce::var> places;
+
+        for (const auto& p : backupPlaces)
+        {
+            juce::Array<juce::var> list;
+
+            for (const auto& b : p.backups)
+            {
+                auto* o = obj();
+                o->setProperty ("name", b.name);
+                o->setProperty ("files", b.files);
+                o->setProperty ("mb", tidy ((double) b.bytes / 1.0e6));
+                o->setProperty ("made", b.made);
+                o->setProperty ("build", b.build);
+                list.add (juce::var (o));
+            }
+
+            auto* o = obj();
+            o->setProperty ("name", p.name);
+            o->setProperty ("free", tidy (p.freeGb));
+            o->setProperty ("usb", p.name != Backup::thisComputer);
+            o->setProperty ("list", list);
+            places.add (juce::var (o));
+        }
+
+        auto* b = obj();
+        b->setProperty ("places", places);
+        b->setProperty ("pending", restorePending);
+        b->setProperty ("atStart", Backup::atStart);
+        s->setProperty ("backup", juce::var (b));
+        s->setProperty ("notes", rignotes::load());
+    }
+
     {
         // Top-level, not inside "effects": a song's sounds replace "effects" whole (in the demo too), and these never change.
         // What "Add an effect" offers, in the Effects tab's order.
@@ -838,6 +882,34 @@ juce::var RemoteApi::live()
     l->setProperty ("load", tidy (drops.peakLoad));
     l->setProperty ("late", drops.lateCallbacks);
     l->setProperty ("open", engine.isOpen());
+
+    // ---- the safety net's copy, and the health list (the Rig screen) ----
+    {
+        const auto p = engine.backup().progress();
+        auto* bo = obj();
+        bo->setProperty ("on", p.running);
+        bo->setProperty ("done", tidy (p.done));
+        bo->setProperty ("now", p.now);
+        bo->setProperty ("result", p.result);
+        bo->setProperty ("failed", p.failed);
+        l->setProperty ("backup", juce::var (bo));
+
+        juce::Array<juce::var> list;
+        const auto all = health::lines (healthInputs());
+
+        for (const auto& h : all)
+        {
+            auto* o = obj();
+            o->setProperty ("id", h.id);
+            o->setProperty ("level", (int) h.level);
+            o->setProperty ("label", h.label);
+            o->setProperty ("text", h.text);
+            list.add (juce::var (o));
+        }
+
+        l->setProperty ("health", list);
+        l->setProperty ("worst", (int) health::worst (all));
+    }
     return juce::var (l);
 }
 
@@ -1253,6 +1325,84 @@ juce::String RemoteApi::doRecordings (const juce::String& op, const juce::var& c
     return "unknown";
 }
 
+health::Inputs RemoteApi::healthInputs()
+{
+    health::Inputs in;
+    const auto drops = engine.dropoutStats();
+    in.audioOpen = engine.isOpen();
+    in.device = engine.isOpen() ? engine.currentChoice().label() : juce::String();
+    in.rate = engine.sampleRate();
+    in.buffer = engine.bufferSize();
+    in.dspPeak = drops.peakLoad;
+    in.lateBlocks = drops.lateCallbacks;
+    in.rc600 = pedalInput.rc600Connected();
+    in.board = boardControllerHeard.load();
+    readLists();
+    in.freeGb = recordingsFreeGb;
+    in.newestBackupMs = newestBackupMs;
+    in.nowMs = juce::Time::currentTimeMillis();
+    in.restoreAtStart = Backup::atStart;
+    in.restorePending = restorePending;
+    in.locked = engine.rigLock().isLocked();
+    return in;
+}
+
+juce::String RemoteApi::doBackup (const juce::String& op, const juce::var& c, juce::var& answer)
+{
+    auto& backup = engine.backup();
+    const auto place = c.getProperty ("place", {}).toString();
+
+    if (op == "backup.make")
+    {
+        if (const auto error = backup.make (place); error.isNotEmpty())
+            return error;
+
+        answer = "Backing up. Leave the drive in until it says it has finished.";
+        return {};
+    }
+
+    if (op == "backup.restore")
+    {
+        if (const auto error = backup.restore (place, c.getProperty ("name", {}).toString()); error.isNotEmpty())
+            return error;
+
+        answer = "Reading the backup. Nothing changes until the app starts again.";
+        return {};
+    }
+
+    if (op == "backup.cancelRestore")   return backup.cancelRestore();
+
+    if (op == "backup.cancel")
+    {
+        backup.cancel();
+        return {};
+    }
+
+    if (op == "backup.restart")
+    {
+        if (backup.progress().running)
+            return "Wait for the copy to finish first.";
+
+        if (engine.mixer().recorder().isRecording())
+            return "Stop the recording first.";
+
+        juce::MessageManager::callAsync ([] { restartTheApp(); });
+        answer = "Restarting. The screen comes back in a few seconds.";
+        return {};
+    }
+
+    if (op == "notes.set")
+    {
+        if (! rignotes::save (c.getProperty ("text", {}).toString()))
+            return "The notes could not be saved.";
+
+        answer = "Notes saved.";
+        return {};
+    }
+
+    return "unknown";
+}
+
 juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juce::var& answer)
 {
     auto& mixer = engine.mixer();
@@ -1657,6 +1807,7 @@ juce::var RemoteApi::command (const juce::var& c)
     else if (op.startsWith ("mix."))                                error = doMixer (op, c, answer);
     else if (op.startsWith ("rec."))                                error = doRecord (op, c, answer);
     else if (op.startsWith ("recs.") || op.startsWith ("check."))   error = doRecordings (op, c, answer);
+    else if (op.startsWith ("backup.") || op == "notes.set")        error = doBackup (op, c, answer);
 
     if (error == "unknown")
         return failed ("This build of the rig does not know \"" + op + "\". The page may be newer than the rig.");

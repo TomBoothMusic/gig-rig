@@ -1,0 +1,82 @@
+# The safety net: backing up and putting back
+
+Built 3 Dec 2026. The code is `src/Backup.*` (no screen), the screen is the **Rig** screen of the remote page
+(the tablet, the phone and the board's own screen), and the checks are `src/BackupSelfTest.cpp` (part `backup`).
+
+## What it is for
+
+Tom's songs, effect presets, mixer set-ups and the app's settings live on the rig's own drive. If that drive dies,
+or a power cut or a bad change spoils something, one press on a USB stick gets him back to how things were.
+
+## What a backup holds
+
+- Everything in `Documents/GigRig` **except** `Recordings`, `Break music`, `Test takes`, `Amp captures` and `Backups`.
+  Those are big, and are kept some other way: recordings copy to USB from the Recordings page, and the other three
+  are Tom's own files he has elsewhere. Songs, effect presets, effect captures, amp models, response files, kick
+  sounds, mixer set-ups and the Notes file are all in it.
+- Every file in the app's settings folder (`~/.config/GigRig` on the rig, `AppData\Roaming\GigRig` on Windows) **except**
+  `lock.txt`: putting a backup back must never lock the controls.
+
+A backup is a folder named by its date and time, inside `GigRig backups` on the USB drive (or `Documents/GigRig/Backups`
+for one kept on this computer). Inside it are `Documents` and `Settings`, laid out exactly as on the rig, so the files can
+be copied back by hand too. `About this backup.txt` lists every file and is written **last**: a folder without it is a
+backup that did not finish, and the app never offers it.
+
+Every file is read back from the drive and compared with the original before the backup counts as done. If anything
+goes wrong part way, the half-made folder is deleted.
+
+## Putting one back
+
+1. **Put one back** on the Rig screen, pick the backup, say yes. The app reads it from the drive into the settings
+   folder's `Restore pending` folder and checks every file. **Nothing in use changes yet.**
+2. **Restart now** (or close the app and open it again). At the start, before anything reads a setting, the app:
+   - keeps what is there now as a backup called `Before restore <date>` on this computer (so a restore can be undone
+     by putting that one back),
+   - puts each file from the backup in place (each one written whole beside the old one and then swapped in, so a power
+     cut can never leave half a file),
+   - then deletes `Restore pending`.
+3. The health list and the report say what was put back.
+
+Files that are **not** in the backup are left alone: a song made after the backup stays.
+
+A power cut during step 2 is safe: `Restore pending` is still there, so the next start finishes the job (and does not
+make a second "Before restore" copy of the half-done state). A restore that was still being read from the drive when
+the app closed is thrown away.
+
+On the rig, **Restart now** ends the app with code 75 and its launcher (`linux/install.sh` writes it) opens it again.
+On Windows and the Mac it starts a new copy with `--wait-for-window`, which waits up to 15 seconds for the old window
+to close.
+
+**Moving to a new computer:** putting a backup back also brings the old computer's audio settings and measured loop
+timing. Run the latency test again on the new computer.
+
+## Saves and power cuts
+
+Every settings, song, preset and mixer file the app writes goes through JUCE's `File::replaceWithText`, which writes a
+hidden file beside the old one, flushes it to the disk and then swaps it in. A power cut while saving leaves the old
+file or the new one, never half of either. Keep it that way: never write one of Tom's files with a plain
+`FileOutputStream` over the old file.
+
+## Never rename
+
+`GigRig backups`, `Backups`, `About this backup.txt` and its `made:`, `made-at:`, `build:`, `files:`, `bytes:` and
+`file:` lines, `Restore pending`, `Ready.txt`, `Kept before.txt`, `Before restore` and `Notes for Claude.txt` are on Tom's
+disk and his USB sticks: only add.
+
+## The health list
+
+`src/Health.*` works out one line per thing that must be right before a gig, from what the rig already knows; RemoteApi
+fills its inputs and sends the lines in `live` ten times a second. Green, amber (**Check**) or red (**Fix first**):
+
+| Line | Green | Amber | Red |
+|---|---|---|---|
+| Audio | open, 96 kHz, 128 samples or less | buffer over 128, or under 88 kHz | no device open |
+| DSP | busiest block under 60% | 60 to 84% | 85% or more |
+| Late | no late blocks | 1 to 9 | 10 or more |
+| Pedal | RC-600 or board heard | neither | |
+| Disk | 20 GB or more free for recordings | 5 to 20 GB | under 5 GB |
+| Backup | made in the last 7 days | older, or none | |
+| Restore | | a backup waiting for a restart | a restore that failed at the start |
+| Lock | (a grey note while locked) | | |
+
+The lines are also in the report, under HEALTH. Change the limits in `src/Health.cpp` and its checks together.

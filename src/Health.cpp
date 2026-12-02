@@ -1,0 +1,115 @@
+#include "Health.h"
+
+namespace gigrig
+{
+
+namespace health
+{
+    std::vector<Line> lines (const Inputs& in)
+    {
+        std::vector<Line> all;
+        const auto add = [&all] (const char* id, Level level, const char* label, const juce::String& text) { all.push_back ({ id, level, label, text }); };
+
+        if (! in.audioOpen)
+            add ("audio", bad, "Audio", "No audio device is open, so nothing can be heard or looped.");
+        else
+        {
+            const auto what = in.device + ", " + juce::String (in.rate / 1000.0, in.rate == std::floor (in.rate / 1000.0) * 1000.0 ? 0 : 1) + " kHz, " + juce::String (in.buffer) + " samples";
+
+            if (in.buffer > 128)
+                add ("audio", check, "Audio", what + ". The buffer is big, so playing will feel late.");
+            else if (in.rate < 88000.0)
+                add ("audio", check, "Audio", what + ". The rig is set up for 96 kHz.");
+            else
+                add ("audio", good, "Audio", what + ".");
+        }
+
+        const int pct = juce::roundToInt (in.dspPeak * 100.0);
+        add ("dsp", pct >= 85 ? bad : pct >= 60 ? check : good, "DSP",
+             "The busiest block so far used " + juce::String (pct) + "% of its time." + (pct >= 85 ? " Close to clicking: take an effect out." : pct >= 60 ? " Some room left." : ""));
+
+        add ("late", in.lateBlocks >= 10 ? bad : in.lateBlocks > 0 ? check : good, "Late",
+             in.lateBlocks == 0 ? juce::String ("No late blocks since the app started.")
+                                : juce::String (in.lateBlocks) + (in.lateBlocks == 1 ? " late block" : " late blocks") + " since the app started (each one can be a click).");
+
+        if (in.rc600 || in.board)
+            add ("pedal", good, "Pedal", juce::String (in.board && in.rc600 ? "The board and the RC-600 are both heard." : in.board ? "The board is heard." : "The RC-600 is connected."));
+        else
+            add ("pedal", check, "Pedal", "No RC-600 and no board heard: only the screens work the looper.");
+
+        if (in.freeGb >= 0.0)
+            add ("disk", in.freeGb < 5.0 ? bad : in.freeGb < 20.0 ? check : good, "Disk",
+                 juce::String (in.freeGb, in.freeGb < 10.0 ? 1 : 0) + " GB free for recordings." + (in.freeGb < 5.0 ? " A long recording will not fit: clear old ones." : ""));
+
+        if (in.newestBackupMs <= 0)
+            add ("backup", check, "Backup", "No backup found. Plug in a USB stick and press Back up now.");
+        else
+        {
+            const auto days = (int) ((in.nowMs - in.newestBackupMs) / (24LL * 60 * 60 * 1000));
+            add ("backup", days > 7 ? check : good, "Backup",
+                 days <= 0 ? juce::String ("Backed up today.") : "Last backed up " + juce::String (days) + (days == 1 ? " day ago." : " days ago.")
+                 + (days > 7 ? " Plug in a USB stick and press Back up now." : ""));
+        }
+
+        if (in.restorePending.isNotEmpty())
+            add ("restore", check, "Restore", "The backup \"" + in.restorePending + "\" is waiting to be put back: press Restart now.");
+        else if (in.restoreAtStart.isNotEmpty())
+            add ("restore", in.restoreAtStart.startsWith ("Put back") ? info : bad, "Restore", in.restoreAtStart);
+
+        if (in.locked)
+            add ("lock", info, "Lock", "The controls are locked (ENC 1 and ENC 6 for 2 seconds unlocks).");
+
+        return all;
+    }
+
+    Level worst (const std::vector<Line>& all)
+    {
+        Level w = good;
+
+        for (const auto& l : all)
+            if (l.level != info && l.level > w)
+                w = l.level;
+
+        return w;
+    }
+
+    juce::String reportText (const std::vector<Line>& all)
+    {
+        static const char* words[] = { "OK   ", "CHECK", "BAD  ", "NOTE " };
+        juce::String t;
+        t << "HEALTH (the Rig screen's list)\n";
+
+        for (const auto& l : all)
+            t << "  " << words[(int) l.level] << " " << l.label << ": " << l.text << "\n";
+
+        return t;
+    }
+}
+
+namespace rignotes
+{
+    juce::File file()
+    {
+        if (fileOverride != juce::File())
+            return fileOverride;
+
+        return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("GigRig").getChildFile ("Notes for Claude.txt");
+    }
+
+    juce::String load()
+    {
+        return file().existsAsFile() ? file().loadFileAsString() : juce::String();
+    }
+
+    bool save (const juce::String& text)
+    {
+        const auto t = text.substring (0, maxLength);
+
+        if (t.trim().isEmpty())
+            return ! file().existsAsFile() || file().deleteFile();
+
+        return file().getParentDirectory().createDirectory() && file().replaceWithText (t);
+    }
+}
+
+} // namespace gigrig

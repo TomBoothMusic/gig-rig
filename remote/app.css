@@ -635,3 +635,13 @@ html.rail .pads.brow .pad { min-height: 0; }
 html.rail .pads.brow .pad-fn { font-size: 16px; }
 .build-switches .pad-rows.board .pads { max-width: none; }
 @media (max-width: 599px) { .pads.brow .pad-who { display: none; } .pads.brow { gap: 5px; } .pads.brow .pad-fn { font-size: 12px; } }
+
+/* The Rig screen's health list (3 Dec 2026): a coloured dot, a short label and the words, one line each */
+.health { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.health li { display: grid; grid-template-columns: 14px 64px 1fr; gap: 8px; align-items: baseline; font-size: 14px; }
+.health li i { width: 12px; height: 12px; border-radius: 50%; background: #34d27b; align-self: center; }
+.health li.lv1 i { background: #f2a93b; } .health li.lv2 i { background: #ff5a52; } .health li.lv3 i { background: #95a1af; }
+.health li span { color: var(--muted); }
+.health li.lv1 span, .health li.lv2 span { color: inherit; }
+h2.lv1 { color: #f2a93b; } h2.lv2 { color: #ff5a52; }
+textarea.notes { width: 100%; box-sizing: border-box; min-height: 110px; font: inherit; font-size: 15px; background: var(--panel2); color: inherit; border: 1px solid var(--line, #333); border-radius: 6px; padding: 8px; }
