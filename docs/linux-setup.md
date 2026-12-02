@@ -9,8 +9,9 @@ There are two ways to use this guide:
 - **Part A: try it on the Lenovo laptop, for free.** The laptop starts from a USB
   stick, so Windows is not touched. Optional: useful to prove the CQ12T and the
   app on Linux before money is spent.
-- **Part B: set up the mini PC.** Tom bought a GMKtec M8 (Ryzen 5 PRO 6650H) on
-  25 November 2026, so the steps are written for that one.
+- **Part B: set up the mini PC.** Written for the ASUS PN54 (Ryzen 7 260), Tom's pick on
+  3 December 2026 after the GMKtec M8 he bought on 25 November turned out faulty. The PN54
+  is sold without memory or a drive: B0 fits them.
 
 Parts C to G apply to both: interface settings, the acceptance tests, updates,
 Claude on the machine, and troubleshooting.
@@ -125,36 +126,47 @@ About an hour, plus downloads. Everything on the mini PC's drive is wiped.
 - The mini PC, its power supply, a screen with HDMI or DisplayPort, a USB keyboard and mouse, and internet (a network cable is simplest; Wi-Fi works if the PC has it).
 - The Ubuntu USB stick from Part A (or make one the same way; persistence does not matter here).
 
-### B1. BIOS settings (GMKtec M8, 10 minutes)
+### B0. Fit the memory and drive (ASUS PN54, 20 minutes)
 
-These names come from GMKtec's own guides for its mini PCs, not from this exact unit, so a
-setting may sit under a slightly different name. If one is not there, skip it and tell Claude.
+The PN54 is a barebone: one DDR5 SO-DIMM (16 GB is enough) and one M.2 2280 NVMe drive go in.
+Unplugged, static drained on a metal tap: four screws out of the base, lift it off (leave any
+cable to the base plugged in), press the memory in at an angle until both clips click, slide the
+drive into its socket label up and fit its small screw, base back on. The first start can stay
+black for a minute or two while it trains the new memory. If the drive came out of the GMKtec,
+check it after Ubuntu is on: **Disks**, the drive, the three dots, **SMART Data & Self-Tests**,
+"Disk is OK" (anything else: don't trust it on stage).
 
-1. Switch on and tap **Esc** (or **Del**) over and over as the GMKtec logo shows, until the
-   set-up screen opens. If neither works, tap **F7** for the boot menu and choose **Enter Setup**.
+### B1. BIOS settings (ASUS PN54, 10 minutes)
+
+These names come from ASUS's own guides for its PCs, not from this exact unit, so a setting may
+sit under a slightly different name. If one is not there, skip it and tell Claude.
+
+1. Switch on and tap **F2** (or **Del**) over and over as the ASUS logo shows. If it opens in
+   **EZ Mode**, press **F7** for Advanced Mode. The first page should show the Ryzen 7 260 and
+   about 16384 MB of memory.
 2. Change these, if they are there:
 
    | Where | Setting | Set to | Why |
    | --- | --- | --- | --- |
-   | Advanced, or Chipset (look for a power or "AC" entry) | **AC Power Lost Policy** (also seen as "Restore on AC Power Loss" or "State After G3") | **Power On** | The rig starts the moment power reaches it: switch on at the wall and walk away |
-   | Advanced | Wake on LAN | **Disabled** | |
+   | Advanced, APM Configuration | **Restore AC Power Loss** (also seen as "AC Power Loss" or "State After G3") | **Power On** | The rig starts the moment power reaches it: switch on at the wall and walk away |
+   | Advanced, APM Configuration | Power On By PCI-E (Wake on LAN) | **Disabled** | |
    | Advanced, AMD CBS (if shown) | Global C-state Control | leave **on** for now | Turn off only if the glitch check finds trouble (Part G) |
-   | Security | Secure Boot | leave as it is | Ubuntu works with it on |
+   | Security / Boot | Secure Boot | leave as it is | Ubuntu works with it on |
 
 3. Press **F10** to save and leave.
 
-Before wiping it: the PC was sold as new with Windows on it. Start it once in Windows first to
-see that it works at all (screen, USB sockets, Wi-Fi), because that is the easy moment to send
-it back.
+The GMKtec M8 (returned) used **Esc** or **Del** for its settings, **F7** for the start-up list, and
+called the power setting **AC Power Lost Policy**, under Advanced or Chipset.
 
 Another make of mini PC: the same ideas apply. The BIOS key is often F2, Del or F1, and the boot
-menu key F12, F11 or F10. On a Dell OptiPlex Micro the key is **F2**, the start-on-power setting
+menu key F12, F11, F8 or F10. On an HP laptop or desktop the keys are **F10** (settings) and
+**F9** (start-up list). On a Dell OptiPlex Micro the key is **F2**, the start-on-power setting
 is **Power Management, AC Recovery = Power On**, and **SATA Operation** must be **AHCI** or
 Ubuntu may not see the drive.
 
 ### B2. Install Ubuntu (20 minutes)
 
-1. Plug in the USB stick, switch on, and tap **F7** for the boot menu (F12 on a Dell). Pick the USB stick.
+1. Plug in the USB stick, switch on, and tap **F8** for the boot menu (F7 on the GMKtec, F12 on a Dell, F9 on an HP). Pick the USB stick (the **UEFI** line if it is listed twice). If no menu comes up, open the BIOS with F2 and pick the stick under **Save & Exit, Boot Override**.
 2. Choose **Try or Install Ubuntu**, then in the installer choose **Install Ubuntu**.
 3. Answer the questions:
    - Language and keyboard: English (Australia).
