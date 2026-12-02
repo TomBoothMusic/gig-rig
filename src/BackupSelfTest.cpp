@@ -121,6 +121,28 @@ void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& c
                && Backup::backupsIn (docs.getChildFile (Backup::localFolder)).size() == keptBefore,
            "restore: after a power cut part way through it finishes without keeping the half-done state again");
 
+    // ---- a backup from another computer keeps this computer's sound device and timing ----
+    {
+        write (sets.getChildFile ("audio-settings.txt"), "device = the laptop's\n");
+        check (b.make ("STICK").isEmpty() && b.waitFor (10000), "other computer: a backup with the sound device in it");
+        const auto newest = b.places()[0].backups.front();
+        check (newest.computer == juce::SystemStats::getComputerName(), "other computer: the backup says which computer made it");
+        write (sets.getChildFile ("audio-settings.txt"), "device = the rig's\n");
+        b.computerName = [] { return juce::String ("the rig"); };
+        check (b.restore ("STICK", newest.name).isEmpty() && b.waitFor (10000) && b.progress().result.contains ("another computer"),
+               "other computer: putting it back on another computer says so");
+        Backup::applyPending (docs, sets, "test");
+        check (sets.getChildFile ("audio-settings.txt").loadFileAsString().trim() == "device = the rig's"
+                   && sets.getChildFile ("mixer.txt").loadFileAsString().trim() == "mixer on",
+               "other computer: everything else comes back, but the rig keeps its own sound device");
+        b.computerName = [] { return juce::SystemStats::getComputerName(); };
+        check (b.restore ("STICK", newest.name).isEmpty() && b.waitFor (10000) && ! b.progress().result.contains ("another computer"),
+               "other computer: on the computer that made it, the sound device comes back too");
+        Backup::applyPending (docs, sets, "test");
+        check (sets.getChildFile ("audio-settings.txt").loadFileAsString().trim() == "device = the laptop's",
+               "other computer: ... and is put back");
+    }
+
     // ---- cancelling ----
     check (b.restore ("STICK", backupName).isEmpty() && b.waitFor (10000) && b.cancelRestore().isEmpty() && b.pendingName().isEmpty(),
            "restore: one that is waiting can be forgotten");
