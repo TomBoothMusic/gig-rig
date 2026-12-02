@@ -255,6 +255,15 @@ orders as before, and nothing about the sound.
   down the left of a channel's page follows the channel's `order`, and the block picked is
   remembered by name, so stepping to a channel in another order stays on the same block.
   (`mixOrderPage`, `GR.ui.mixPage.order`, `GR.ui.mixMoving`.)
+- **The console look** (3 Dec 2026, Tom: "resemble an old ... console fader section"). Every fader
+  (`GR.fader`: the mixer's strips and a channel's send faders) is drawn like a large-format analog
+  desk: a dark cap with a line across it in the colour of the place or the sound (`--cap`, from
+  `--view` or `--chain`), a recessed slot with dB marks beside it (`GR.faderMarks`, numbers on
+  `GR.faderNumbers`, placed by `GR.faderPos`, so they always match where the fader sits), the
+  name on a paper scribble strip tinted with the same colour, LED-segment meters and a dark
+  readout. It is looks only (the block "the console look" in `remote/app.css`): the faders drag,
+  pick and turn with the Adjust knob as before. No maker's desk is copied or named. An upright
+  phone's narrow strips keep the marks but drop their numbers.
 - For a developer: a page is kept in `GR.ui.mixPage` (`{ kind: 'ch' | 'fx' | 'out', i }`) or
   `GR.ui.fxPage` (`{ c, i }`), and `chainPage`, `blockItem` and `pageHead` in `remote/screens.js`
   build one. A new kind of page should start with `pageHead` so the way back is always in the

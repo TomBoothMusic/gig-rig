@@ -378,6 +378,40 @@ summary { cursor: pointer; color: var(--muted); }
     .banks .bank { min-height: 36px; } .nudge { padding: 2px 8px; } .nudge-btn { min-height: 36px; }
 }
 
+
+/* ---- the console look (Tom, 3 Dec 2026: "like an old large-format desk"): dark caps with a coloured line, a recessed
+   slot with dB marks beside it, a paper scribble strip for the name, LED meters. Looks only: the faders work as before.
+   The line on each cap is the colour of the place (--view) or of the sound (--chain). No maker's look is copied. */
+.fader-zero { display: none; }
+.fader-track::before { width: 8px; margin-left: -4px; border-radius: 4px; background: #050607; box-shadow: inset 0 1px 3px #000, 0 0 0 1px #343c46; }
+.fader-fill { width: 4px; margin-left: -2px; border-radius: 2px; opacity: .55; }
+.fader-scale { position: absolute; inset: 0; pointer-events: none; }
+.fader-scale i { position: absolute; left: 0; right: 0; height: 0; }
+.fader-scale i::after { content: ""; position: absolute; left: calc(50% + 6px); width: 6px; top: -.5px; height: 1px; background: #7d8996; }
+.fader-scale i.zero::after { width: 9px; top: -1px; height: 2px; background: var(--fg); }
+.fader-scale b { position: absolute; right: calc(50% + 7px); bottom: 0; transform: translateY(50%); font-size: 9px; line-height: 1; font-weight: 700;
+                 color: #8c97a4; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fader-scale i.zero b { color: var(--fg); }
+.fader-cap { --cap: var(--view); left: 0; right: 0; width: min(40px, 92%); margin-left: auto; margin-right: auto; border-radius: 4px 4px 6px 6px; border: 1px solid #000;
+             background: repeating-linear-gradient(180deg, #ffffff0d 0 1px, #0000 1px 4px), linear-gradient(180deg, #646a73 0%, #30353c 16%, #1c1f23 50%, #2b3036 84%, #0f1113 100%);
+             box-shadow: 0 4px 7px #000b, inset 0 1px 0 #ffffff45; }
+.fader-cap::after { left: 2px; right: 2px; top: 50%; height: 4px; margin-top: -2px; border-radius: 1px; background: var(--cap); box-shadow: 0 0 5px color-mix(in srgb, var(--cap) 60%, transparent); }
+.strip.hue .fader-cap { --cap: var(--chain); } .strip.iem .fader-cap { --cap: var(--iem); }
+.fader-track.moving .fader-cap, .strip.picked .fader-cap {
+             background: repeating-linear-gradient(180deg, #ffffff12 0 1px, #0000 1px 4px), linear-gradient(180deg, #7a818b 0%, #424850 16%, #2a2e34 50%, #3a4047 84%, #15181b 100%);
+             box-shadow: 0 0 0 2px var(--cap), 0 4px 9px #000c, inset 0 1px 0 #ffffff55; }
+.fader .meter { background: #15201a; border-radius: 2px; box-shadow: inset 0 0 0 1px #000; }
+.fader .meter::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, #0000 0 3px, #050607 3px 5px); }
+.fader-val { align-self: center; min-width: 44px; padding: 1px 4px; border-radius: 3px; background: #07090b; box-shadow: inset 0 0 0 1px #000, 0 0 0 1px #2c343d;
+             font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: -.3px; }
+.strip-name, .send-name { margin: 0 1px; border-radius: 2px; color: #1c1913; background: linear-gradient(180deg, #f3ecd5, #e2d8b8);
+             border-bottom: 3px solid var(--view); box-shadow: 0 1px 2px #000a; }
+.strip-name small { color: #5d5648; }
+.strip.iem .strip-name { border-bottom-color: var(--iem); } .strip.iem .strip-name small { color: color-mix(in srgb, var(--iem) 55%, #000); }
+@media (min-width: 700px) { .fader-scale b { font-size: 10px; } .fader-cap { width: min(46px, 92%); } .fader-val { min-width: 54px; } }
+/* An upright phone's eight narrow strips: the marks stay, their numbers go (the send faders keep theirs). */
+@media (max-width: 520px) { .strip .fader-scale b { display: none; } .fader-val { min-width: 0; } }
+
 /* ---- rig */
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
 .facts dt { color: var(--muted); } .facts dd { margin: 0; overflow-wrap: anywhere; }
@@ -449,10 +483,11 @@ summary { cursor: pointer; color: var(--muted); }
    chain, and these rules paint it. Red vocal, yellow acoustic, blue electric, orange bass. */
 .strip.hue { border-top-color: var(--chain); border-color: color-mix(in srgb, var(--chain) 40%, var(--line)); border-top-color: var(--chain);
              background: linear-gradient(180deg, color-mix(in srgb, var(--chain) 26%, var(--panel)), color-mix(in srgb, var(--chain) 9%, var(--panel)) 70%); }
-.strip.hue .strip-name { color: color-mix(in srgb, var(--chain) 55%, #fff); }
+/* the scribble strip (console look, 3 Dec 2026): paper tinted with the sound's colour, dark ink */
+.strip.hue .strip-name { color: color-mix(in srgb, var(--chain) 35%, #17130c); border-bottom-color: var(--chain);
+             background: linear-gradient(180deg, color-mix(in srgb, var(--chain) 16%, #f3ecd5), color-mix(in srgb, var(--chain) 24%, #e2d8b8)); }
 .strip.hue .strip-open { border-color: color-mix(in srgb, var(--chain) 45%, var(--line)); background: color-mix(in srgb, var(--chain) 18%, var(--raise)); }
 .strip.hue.picked { box-shadow: 0 0 0 2px var(--chain), 0 0 14px color-mix(in srgb, var(--chain) 50%, transparent); }
-.strip.hue.picked .fader-cap { background: var(--chain); }
 .chip.hue { border-color: color-mix(in srgb, var(--chain) 70%, var(--line)); color: color-mix(in srgb, var(--chain) 60%, #fff); }
 .chip.hue.on { background: var(--chain); border-color: var(--chain); color: #14110a; }
 .board.hue { border: 2px solid var(--chain); background: repeating-linear-gradient(0deg, #0000 0 22px, #0003 22px 24px), color-mix(in srgb, var(--chain) 14%, #1c2027); }
@@ -554,7 +589,8 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
 .send-name { font-weight: 700; font-size: 11px; height: 30px; line-height: 1.15; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden; overflow-wrap: anywhere; }
 .send .meter { display: none; }
 .send.none { justify-content: flex-start; } .send.none .hint { text-align: center; margin: 12px 0 0; }
-@media (max-width: 600px) { .sends { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 12px 10px; } .send { height: 240px; } }
+@media (max-width: 600px) { .sends { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 12px 10px; } .send { height: 240px; }
+    .send-name { height: 36px; font-size: 10px; line-height: 1.08; letter-spacing: -.3px; } }
 .picks.fdrives { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 
 /* ---- colour by place (Tom, 1 Dec 2026): each screen's own colour (core.js, tabs) on its button and along the top bar */
