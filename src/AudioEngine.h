@@ -7,6 +7,7 @@
 #include "Tuner.h"
 #include "Soundcheck.h"
 #include "LoopReplay.h"
+#include "Backup.h"
 #include "RecordingLibrary.h"
 #include "EffectsRack.h"
 #include "GlitchWatch.h"
@@ -255,6 +256,8 @@ public:
     Soundcheck& soundcheck() noexcept               { return checkCore; }
     /** The recordings on the drive: keeping, copying to USB, clearing. */
     RecordingLibrary& recordings() noexcept         { return library; }
+    /** The safety net: songs, presets, mixer set-ups and settings to a USB drive and back (docs/backup.md). */
+    Backup& backup() noexcept                       { return backupCore; }
     /** Starts a recording (by its folder's name) playing as a virtual soundcheck. Returns an error, or empty. */
     juce::String startSoundcheck (const juce::String& recordingName, bool roundAndRound = true, bool withLoops = true, bool ownThread = true);
     /** The looper presses noted in recordings and made again in a soundcheck. */
@@ -360,6 +363,7 @@ private:
     LoopReplay replay { loopCore, fxRack, kickCore };
     std::array<Looper::Timed, 64> replayPresses {};
     RecordingLibrary library;
+    Backup backupCore;
     VenueKnob knob { mixCore, breakCore };
 
     // Measured corrections from this and earlier runs, kept in a small file so the latency

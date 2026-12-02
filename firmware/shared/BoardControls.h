@@ -9,12 +9,13 @@
 // Everything travels as ordinary MIDI over the controller's USB lead, on channel 1:
 //
 //   Controller to app:
-//     CC 40 to 56 = footswitch 1 to 17: 127 when it goes down, 0 when it comes up
+//     CC 40 to 57 = footswitch 1 to 18: 127 when it goes down, 0 when it comes up (18, PAGE, added 2 Dec 2026)
 //     CC 60 to 65 = ENC 1 to ENC 6 turned: 64 + clicks (65 = one click clockwise, 63 = one back)
 //     CC 70 to 75 = ENC 1 to ENC 6 pushed: 127 when it goes down, 0 when it comes up
 //
 // Footswitch numbers are the design doc's (Control, the mock-up): 1 to 6 the front row (the
-// tracks), 7 to 12 the middle row, 13 to 17 the back row. ENC 1 to 6 are MAIN, MON 1, MON 2,
+// tracks), 7 to 12 the middle row, 13 to 17 the back row, and 18 the back row's PAGE switch (where it sits
+// in that row is Tom's call). ENC 1 to 6 are MAIN, MON 1, MON 2,
 // SONG, PA/VENUE and ADJUST. What each one does is decided in the app, never here.
 //
 // A controller already loaded with this program keeps these numbers: add new CCs, never give an
@@ -29,10 +30,10 @@ namespace gigrig
 namespace board
 {
 constexpr int channel = 1;
-constexpr int numSwitches = 17;
+constexpr int numSwitches = 18;
 constexpr int numEncoders = 6;
 
-constexpr int firstSwitchCC = 40;       // 40 to 56
+constexpr int firstSwitchCC = 40;       // 40 to 57
 constexpr int firstTurnCC = 60;         // 60 to 65
 constexpr int firstPushCC = 70;         // 70 to 75
 constexpr int turnCentre = 64;

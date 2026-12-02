@@ -21,11 +21,11 @@ GR.makeDemoRig = (data) =>
     // Track states, as in the rig: 0 empty, 1 armed, 2 recording, 3 closing, 4 playing, 5 overdubbing, 6 stopping, 7 stopped
     const freshLooper = () => ({ bank: 0, cur: 0, bar: 0, t0: 0, tracks: Array.from ({ length: 6 }, () => ({ s: 0, a: false, d: false, u: false, len: 0, start: 0, at: 0, next: 4, last: 0, downAt: 0, hold: 0 })) });
 
-    /** A song captured before 2 Dec 2026 lists the RC-600's 11 switches: the board's own six (src/Pedal.h) are added. */
+    /** A song captured before 2 Dec 2026 lists the RC-600's 11 switches: the board's own seven (src/Pedal.h) are added. */
     const allSwitches = (list) =>
     {
-        const boardOwn = ['SW 8 Tuner', 'SW 9 Tap', 'FX B', 'FX C', 'FX D', 'FX E'];
-        while (list.length < 17) list.push ({ name: boardOwn[list.length - 11], effects: '' });
+        const boardOwn = ['SW 8 Tuner', 'SW 9 Tap', 'FX B', 'FX C', 'FX D', 'FX E', 'PAGE'];
+        while (list.length < 18) list.push ({ name: boardOwn[list.length - 11], effects: '' });
         return list;
     };
 
@@ -35,7 +35,7 @@ GR.makeDemoRig = (data) =>
         rig.state.demo = true;
         rig.state.build = 'the demo (a copy of ' + data.state.build + ')';
         rig.state.rig = { open: true, device: 'Pretend audio (the demo)', rate: 96000, buffer: 64, pedal: false, locked: false, warnings: [] };
-        // Data captured before 2 Dec 2026 knows the RC-600's 11 switches only: add the board's own six (src/Pedal.h) and the 12 rows.
+        // Data captured before 2 Dec 2026 knows the RC-600's 11 switches only: add the board's own seven (src/Pedal.h) and the 12 rows.
         rig.state.switches = allSwitches (rig.state.switches);
         if (! rig.state.maxSwitchRows) rig.state.maxSwitchRows = 12;
         if (rig.state.board === undefined) rig.state.board = false;
@@ -60,6 +60,14 @@ GR.makeDemoRig = (data) =>
             { name: '2026-11-20 16-02-05', files: 7, min: 6.2, gb: 0.3, kept: true, copied: true, check: 5 }] };
         vsc = { on: false, name: '', since: 0, len: 0 };
         usb = { on: false, since: 0, names: [], result: '', ms: 6000 };
+        // The safety net (docs/backup.md): the pretend USB stick holds two backups; the demo copies nothing.
+        rig.state.backup = { pending: '', atStart: '', places: [
+            { name: 'USB STICK', free: 58, usb: true, list: [
+                { name: '2026-11-30 17-12-40', files: 214, mb: 41.6, made: '30 Nov 2026 at 17:12', build: 'build-217' },
+                { name: '2026-11-24 22-40-03', files: 160, mb: 39.2, made: '24 Nov 2026 at 22:40', build: 'build-80' }] },
+            { name: 'This computer', free: 212, usb: false, list: [] }] };
+        rig.state.notes = rig.state.notes || '';
+        bk = { on: false, since: 0, ms: 4000, kind: '', place: '', name: '', result: '' };
         recFiles();     // the list of files a recording would write, worked out for the demo's own mixer
         // The app carries Tom's electric starters built in (30 Nov 2026); data captured before then has none in its lists.
         const builtIn = ['Electric Base 1'].concat (rig.state.fxDrives || []);
@@ -254,13 +262,13 @@ GR.makeDemoRig = (data) =>
         if (st().breakMusic[kind] && bm.playing && bm.up) { breakStep(); bm.up = false; bm.faded++; bm.knobOnBreak = false; }
     };
 
-    const feet = { down: new Set(), presses: Array (17).fill (0), taken: Array (17).fill (false), pickUntil: 0 };     // what the rig's live "feet" says (a finger on a pad is a foot)
+    const feet = { down: new Set(), presses: Array (18).fill (0), taken: Array (18).fill (false), pickUntil: 0 };     // what the rig's live "feet" says (a finger on a pad is a foot)
 
     const pedal = (sw, down) =>
     {
-        if (sw >= 0 && sw < 17) { if (down) { if (! feet.down.has (sw)) feet.presses[sw]++; feet.down.add (sw); } else feet.down.delete (sw); }
+        if (sw >= 0 && sw < 18) { if (down) { if (! feet.down.has (sw)) feet.presses[sw]++; feet.down.add (sw); } else feet.down.delete (sw); }
         // A Switches page is open: the foot only picks the switch (src/Pedal.h, SwitchPicking), and its release stays here too.
-        if (sw >= 0 && sw < 17 && (down ? (feet.taken[sw] = feet.pickUntil > now()) : feet.taken[sw])) { if (! down) feet.taken[sw] = false; return; }
+        if (sw >= 0 && sw < 18 && (down ? (feet.taken[sw] = feet.pickUntil > now()) : feet.taken[sw])) { if (! down) feet.taken[sw] = false; return; }
         clearTimeout (press.timers[sw]);
         if (! down) return;
         startedPlaying ('onSwitch');
@@ -383,6 +391,29 @@ GR.makeDemoRig = (data) =>
 
         live.check = { on: vsc.on, name: vsc.name, pos: vsc.on && vsc.len > 0 ? Math.floor ((t - vsc.since) / 1000) % vsc.len : 0, len: vsc.len, missed: 0,
                        loops: vsc.on && vsc.loops ? 'Made again as it plays: 6 looper presses, 48 kicks, 2 effect switch presses, all through the sound as it is now.' : '' };
+        if (bk.on && t - bk.since >= bk.ms)
+        {
+            bk.on = false;
+            const b = st().backup;
+            if (bk.kind === 'make')
+            {
+                const place = b.places.find ((p) => p.name === bk.place);
+                const d = new Date(), made = d.getDate() + ' ' + d.toLocaleString ('en-AU', { month: 'short' }) + ' ' + d.getFullYear() + ' at ' + String (d.getHours()).padStart (2, '0') + ':' + String (d.getMinutes()).padStart (2, '0');
+                if (place) place.list.unshift ({ name: stamp(), files: 214, mb: 41.7, made, build: st().build });
+                bk.result = 'Backed up 214 files (42 MB) to "' + bk.place + '". Every file was read back and matched. (The demo only pretends.)';
+                lastBackup = t;
+            }
+            else
+            {
+                b.pending = bk.name;
+                bk.result = 'The backup "' + bk.name + '" is checked and waiting. It is put in place when the app starts again: press Restart now.';
+            }
+            rig.changed = true;
+        }
+
+        live.backup = { on: bk.on, done: bk.on ? Math.min (1, (t - bk.since) / bk.ms) : 0, now: bk.on ? (bk.kind === 'make' ? 'Backing up to "' + bk.place + '"' : 'Reading "' + bk.name + '"') : '', result: bk.result, failed: false };
+        live.health = demoHealth (t);
+        live.worst = live.health.reduce ((w, x) => x.level !== 3 && x.level > w ? x.level : w, 0);
         live.copy = { on: usb.on, done: usb.on ? Math.min (1, (t - usb.since) / usb.ms) : 0, now: usb.on ? 'Copying ' + usb.names.length + (usb.names.length === 1 ? ' recording' : ' recordings') : '', result: usb.result, failed: false };
 
         const b = st().breakMusic;
@@ -451,6 +482,25 @@ GR.makeDemoRig = (data) =>
     const rec = { on: false, since: 0, sec: 0, files: 0, folder: '' };
     // The stand-ins for a virtual soundcheck and a copy to USB: they only count time.
     let vsc = { on: false, name: '', since: 0, len: 0 }, usb = { on: false, since: 0, names: [], result: '', ms: 6000 };
+    // The stand-in for a backup or a restore being read: it only counts time.
+    let bk = { on: false, since: 0, ms: 4000, kind: '', place: '', name: '', result: '' };
+    // The health list as RemoteApi::healthInputs and src/Health.cpp make it, for the pretend rig.
+    let lastBackup = 0;
+    const demoHealth = (t) =>
+    {
+        const b = st().backup, days = lastBackup ? 0 : 3;
+        const list = [
+            { id: 'audio', level: 0, label: 'Audio', text: 'Pretend audio (the demo), 96 kHz, 64 samples.' },
+            { id: 'dsp', level: 0, label: 'DSP', text: 'The busiest block so far used 21% of its time.' },
+            { id: 'late', level: 0, label: 'Late', text: 'No late blocks since the app started.' },
+            { id: 'pedal', level: 1, label: 'Pedal', text: 'No RC-600 and no board heard: only the screens work the looper.' },
+            { id: 'disk', level: 0, label: 'Disk', text: '212 GB free for recordings.' },
+            { id: 'backup', level: 0, label: 'Backup', text: days === 0 ? 'Backed up today.' : 'Last backed up ' + days + ' days ago.' }];
+        if (b.pending) list.push ({ id: 'restore', level: 1, label: 'Restore', text: 'The backup "' + b.pending + '" is waiting to be put back: press Restart now.' });
+        else if (b.atStart) list.push ({ id: 'restore', level: 3, label: 'Restore', text: b.atStart });
+        if (st().rig.locked) list.push ({ id: 'lock', level: 3, label: 'Lock', text: 'The controls are locked (ENC 1 and ENC 6 for 2 seconds unlocks).' });
+        return list;
+    };
     const recOf = (name) => (st().recordings.list || []).find ((x) => x.name === name);
     const stamp = () => { const d = new Date(), p = (n) => String (n).padStart (2, '0'); return d.getFullYear() + '-' + p (d.getMonth() + 1) + '-' + p (d.getDate()) + ' ' + p (d.getHours()) + '-' + p (d.getMinutes()) + '-' + p (d.getSeconds()); };
     const recFiles = () =>
@@ -799,6 +849,48 @@ GR.makeDemoRig = (data) =>
                 usb = { on: true, since: now(), names, result: '', ms: 6000 };
                 return ok ('Copying. Leave the drive in until it says it has finished.');
             }
+            case 'backup.make':
+            {
+                if (bk.on) return fail ('A backup or restore is already running.');
+                if (rec.on) return fail ('Stop the recording first: a USB drive at work can make the sound click.');
+                if (! st().backup.places.some ((p) => p.name === c.place)) return fail ('There is no drive called "' + c.place + '". Is it plugged in?');
+                bk = { on: true, since: now(), ms: 4000, kind: 'make', place: c.place, name: '', result: '' };
+                return ok ('Backing up. Leave the drive in until it says it has finished.');
+            }
+            case 'backup.restore':
+            {
+                if (bk.on) return fail ('A backup or restore is already running.');
+                const place = st().backup.places.find ((p) => p.name === c.place);
+                if (! place) return fail ('There is no drive called "' + c.place + '". Is it plugged in?');
+                if (! place.list.some ((x) => x.name === c.name)) return fail ('There is no finished backup called "' + c.name + '" on "' + c.place + '".');
+                bk = { on: true, since: now(), ms: 3000, kind: 'restore', place: c.place, name: c.name, result: '' };
+                return ok ('Reading the backup. Nothing changes until the app starts again.');
+            }
+            case 'backup.cancelRestore':
+                if (! st().backup.pending) return fail ('No restore is waiting.');
+                st().backup.pending = '';
+                return ok();
+            case 'backup.cancel':
+                bk.on = false; bk.result = 'It stopped and nothing was kept: It was stopped.';
+                return ok();
+            case 'backup.restart':
+            {
+                if (bk.on) return fail ('Wait for the copy to finish first.');
+                const b = st().backup;
+                if (b.pending)
+                {
+                    const local = b.places.find ((p) => ! p.usb);
+                    const kept = 'Before restore ' + stamp();
+                    local.list.unshift ({ name: kept, files: 214, mb: 41.7, made: 'just now', build: st().build });
+                    b.atStart = 'Put back the backup "' + b.pending + '" (214 files). What was there before is kept on this computer as "' + kept + '".';
+                    b.pending = '';
+                }
+                bk.result = '';
+                return ok ('Restarting. The screen comes back in a few seconds. (The demo only pretends.)');
+            }
+            case 'notes.set':
+                st().notes = String (c.text || '').slice (0, 20000);
+                return ok ('Notes saved.');
             case 'recs.cancel':
                 usb.on = false; usb.result = 'The copy stopped: The copy was stopped.';
                 return ok();

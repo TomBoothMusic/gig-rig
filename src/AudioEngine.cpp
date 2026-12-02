@@ -191,6 +191,8 @@ AudioEngine::AudioEngine()
         if (checkCore.isPlaying())              return "Stop the soundcheck first: a USB drive at work can make the sound click.";
         return {};
     };
+    backupCore.drives = [this] { return library.drives(); };
+    backupCore.copyBlocked = library.copyBlocked;
 
     juce::AudioDeviceManager manager;
     manager.createAudioDeviceTypes (types);

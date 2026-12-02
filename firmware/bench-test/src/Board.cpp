@@ -1,4 +1,4 @@
-// The test board's 17 footswitches and 6 knobs (encoders), read by the controller (Teensy 4.1) and
+// The test board's 18 footswitches and 6 knobs (encoders), read by the controller (Teensy 4.1) and
 // sent to the app as MIDI. Built only in the "board" build (GIGRIG_BOARD); the bench build has none
 // of it. Guide: docs/bench-test.md, "The plywood test board".
 //
@@ -6,7 +6,7 @@
 //   Footswitches 1 to 16: an MCP23017 board on the Teensy's I2C pins (SDA 18, SCL 19), address 0x20
 //       (A0, A1, A2 to GND). Switch 1 to 8 on GPA0 to GPA7, switch 9 to 16 on GPB0 to GPB7. Each
 //       switch is wired between its pin and GND; the chip's own pull-ups hold the pin high.
-//   Footswitch 17: Teensy pin 33 and GND.
+//   Footswitch 17: Teensy pin 33 and GND. Footswitch 18 (PAGE, added 2 Dec 2026): Teensy pin 34 and GND.
 //   ENC 1 to ENC 6 (MAIN, MON 1, MON 2, SONG, PA/VENUE, ADJUST): A, B and push on
 //       0-1-2, 3-4-5, 24-25-26, 27-28-29, 30-31-32, 36-37-38. The middle leg of the two-leg side
 //       and one push leg go to GND.
@@ -40,6 +40,7 @@ using namespace gigrig::board;
 constexpr int expanderAddress = 0x20;
 constexpr uint8_t regIoDirA = 0x00, regIoDirB = 0x01, regPullUpA = 0x0C, regPullUpB = 0x0D, regGpioA = 0x12;
 constexpr int switch17Pin = 33;
+constexpr int switch18Pin = 34;
 
 struct EncoderPins { int a, b, push; };
 constexpr EncoderPins encoderPins[numEncoders] = { { 0, 1, 2 }, { 3, 4, 5 }, { 24, 25, 26 }, { 27, 28, 29 }, { 30, 31, 32 }, { 36, 37, 38 } };
@@ -134,7 +135,7 @@ void readSwitches()
 
     for (int sw = 0; sw < numSwitches; ++sw)
     {
-        const bool closed = sw < 16 ? (lastPins & (1u << sw)) == 0 : digitalReadFast (switch17Pin) == LOW;
+        const bool closed = sw < 16 ? (lastPins & (1u << sw)) == 0 : digitalReadFast (sw == 16 ? switch17Pin : switch18Pin) == LOW;
         const auto change = switches[sw].read (closed, now);
 
         if (change != Debouncer::nothing)
@@ -189,6 +190,7 @@ void sendTurns()
 void begin()
 {
     pinMode (switch17Pin, INPUT_PULLUP);
+    pinMode (switch18Pin, INPUT_PULLUP);
 
     for (const auto& p : encoderPins)
     {
@@ -201,7 +203,7 @@ void begin()
     Wire.setClock (400000);
 
     knobTimer.begin (readKnobs, 200);       // 5,000 times a second
-    Serial.println ("test board: 17 footswitches, 6 knobs");
+    Serial.println ("test board: 18 footswitches, 6 knobs");
 }
 
 void service()

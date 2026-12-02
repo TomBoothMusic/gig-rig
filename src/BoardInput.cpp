@@ -13,7 +13,7 @@ juce::String boardSwitchName (int boardSw)
 {
     static const char* const jobs[bc::numSwitches] = { "track 1", "track 2", "track 3", "track 4", "track 5", "track 6",
                                                         "bass", "tuner", "tap", "bank", "undo", "all start/stop",
-                                                        "FX A", "FX B", "FX C", "FX D", "FX E" };
+                                                        "FX A", "FX B", "FX C", "FX D", "FX E", "PAGE" };
     if (boardSw < 0 || boardSw >= bc::numSwitches)
         return {};
 

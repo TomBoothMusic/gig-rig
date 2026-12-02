@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AudioEngine.h"
+#include "Health.h"
 #include "Pedal.h"
 #include "SongBook.h"
 
@@ -86,6 +87,14 @@ private:
     PresetLoader cachedLoader() const;
     std::vector<RecordingLibrary::Info> recordingList;
     std::vector<RecordingLibrary::Drive> driveList;
+    std::vector<Backup::Place> backupPlaces;
+    juce::int64 newestBackupMs = 0;
+    juce::String restorePending;
+    juce::String doBackup (const juce::String& op, const juce::var& c, juce::var& answer);
+public:
+    /** What the health list is worked out from (the Rig screen, and the report's HEALTH part). Message thread. */
+    health::Inputs healthInputs();
+private:
     double recordingsFreeGb = 0.0;
     juce::StringArray typesSeen;        // effect types the last state() used, so types are only described once each
 

@@ -14,16 +14,19 @@ namespace gigrig
     0 to 10 are the RC-600's: in its MIDI CTRL memory (slot 65) the nine switches send CC 20 to 28
     on channel 1 and the external footswitches CTL3 and CTL4 send CC 29 and 30: value 127 on press,
     0 on release. 11 to 16 (2 Dec 2026) are the board's switches that the RC-600 has no switch for:
-    SW 8 tuner, SW 9 tap tempo and SW 14 to 17 (FX B to E). The board's other eleven switches stand
+    SW 8 tuner, SW 9 tap tempo and SW 14 to 17 (FX B to E); 17 (the same night) is SW 18, PAGE. The board's other eleven switches stand
     on the RC-600's numbers (boardSwitchFor below), so a song works the same from either pedal.
     These numbers are saved in song files (as the words of pedalSwitchWords): never renumber, only add. */
-constexpr int numPedalSwitches = 17;    // 0 to 8 = switches 1 to 9, 9 = CTL3, 10 = CTL4, 11 to 16 the board's own
+constexpr int numPedalSwitches = 18;    // 0 to 8 = switches 1 to 9, 9 = CTL3, 10 = CTL4, 11 to 17 the board's own
 constexpr int numRc600Switches = 11;    // the ones the RC-600 can press
 constexpr int tunerSwitch = 11;         // board SW 8: the tuner, unless the song's effects take it
 constexpr int tapSwitch = 12;           // board SW 9: tap tempo, unless the song's effects take it
+constexpr int pageSwitch = 17;          // board SW 18 (2 Dec 2026, Tom's idea): PAGE, a modifier (PageModifier below)
+constexpr int previousSongSwitch = 15;  // FX D: previous song while PAGE is held
+constexpr int nextSongSwitch = 16;      // FX E: next song while PAGE is held
 constexpr int firstPedalCC = 20;
 constexpr int pedalChannel = 1;
-constexpr int numBoardSwitches = 17;    // the board's footswitches, SW 1 to SW 17 (firmware/shared/BoardControls.h)
+constexpr int numBoardSwitches = 18;    // the board's footswitches, SW 1 to SW 18 (firmware/shared/BoardControls.h)
 
 /** True once the board's controller has sent a switch or knob since the app opened (BoardInput sets it), so the
     phone and tablet draw the board's three rows of switches rather than the RC-600's (RemoteApi, "board"). */
@@ -65,6 +68,76 @@ struct PedalEvent
                                 // switch's linked actions (its combo), never its own (Tom, 1 Dec 2026).
                                 // Kept beside isDouble so a PedalEvent stays 24 bytes.
     double seconds = 0.0;       // when it happened, on the decoder's clock
+};
+
+/** The board's PAGE switch (SW 18, Tom's idea of 2 Dec 2026, design doc Control): a page turner for Songbook Pro and a
+    modifier. Pure logic with the time passed in, checked by src/BoardSelfTest.cpp.
+      - Tapped (let go within holdSeconds, nothing else pressed): page down.
+      - Held alone for holdSeconds or more and let go: page up.
+      - While it is down, FX D is previous song and FX E next song, and nothing else hears them (their effects and
+        combos are left alone, so a song change never also switches an effect). PAGE then does no page turn.
+    Every other switch, and FX D and E without PAGE, pass straight through. Pages are turned by the Bluetooth keyboard
+    part (not built yet); until then they are only counted for the report. */
+class PageModifier
+{
+public:
+    enum class Does { pass, swallow, previousSong, nextSong, pageDown, pageUp };
+    static constexpr double holdSeconds = 0.5;
+
+    Does event (const PedalEvent& e) noexcept
+    {
+        if (e.sw == pageSwitch)
+        {
+            if (e.kind == PedalEvent::Kind::down)       { pageDown = true; usedAsModifier = false; downAt = e.seconds; return Does::swallow; }
+            if (e.kind == PedalEvent::Kind::hold || ! pageDown)  return Does::swallow;
+
+            pageDown = false;
+            if (usedAsModifier)                          return Does::swallow;
+            return count (e.seconds - downAt >= holdSeconds ? Does::pageUp : Does::pageDown);
+        }
+
+        if (e.sw == previousSongSwitch || e.sw == nextSongSwitch)
+        {
+            auto& taken = takenBy[e.sw == nextSongSwitch ? 1 : 0];
+
+            if (e.kind == PedalEvent::Kind::down && pageDown)
+            {
+                usedAsModifier = true;
+                taken = true;
+                return count (e.sw == nextSongSwitch ? Does::nextSong : Does::previousSong);
+            }
+
+            if (taken)
+            {
+                if (e.kind == PedalEvent::Kind::up)
+                    taken = false;
+                return Does::swallow;           // its hold and release stay with PAGE too
+            }
+        }
+
+        return Does::pass;
+    }
+
+    bool isHeld() const noexcept                    { return pageDown; }
+    void forget() noexcept                          { pageDown = usedAsModifier = false; takenBy = {}; }
+
+    /** How many of each it has done since the app opened: previous, next, page down, page up. */
+    std::array<int, 4> counts() const noexcept      { return made; }
+
+private:
+    Does count (Does d) noexcept
+    {
+        if (d == Does::previousSong) ++made[0];
+        if (d == Does::nextSong)     ++made[1];
+        if (d == Does::pageDown)     ++made[2];
+        if (d == Does::pageUp)       ++made[3];
+        return d;
+    }
+
+    bool pageDown = false, usedAsModifier = false;
+    double downAt = 0.0;
+    std::array<bool, 2> takenBy {};
+    std::array<int, 4> made {};
 };
 
 /** Turns presses and releases into press, hold and double-press. Pure logic
@@ -181,6 +254,10 @@ public:
     bool rc600Connected() const;
 
     std::array<PedalSeen, numPedalSwitches> seen() const;
+
+    /** The board's PAGE switch and what it does to FX D and E (the window asks it first, MainComponent). */
+    PageModifier& page() noexcept                   { return pageKeys; }
+    const PageModifier& page() const noexcept       { return pageKeys; }
     void resetSeen();
 
     /** A Switches page is open (true, asked again every second) or was left (false): see SwitchPicking. */
@@ -207,6 +284,7 @@ private:
     mutable juce::CriticalSection lock;
     GestureDecoder decoder;
     SwitchPicking picking;
+    PageModifier pageKeys;
     std::array<PedalSeen, numPedalSwitches> seenSwitches {};
     std::array<double, numPedalSwitches> downAt {};
     juce::StringArray pending;

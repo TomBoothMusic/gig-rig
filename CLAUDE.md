@@ -50,7 +50,7 @@ xvfb-run -a build/GigRig_artefacts/Release/GigRig --self-test result.txt
 ```
 
 The whole self-test takes a few minutes. While working on one part,
-`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`) in front of the
+`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`) in front of the
 last line runs only that part's checks. CI always runs all of them.
 
 Real audio and MIDI are proven only on Tom's hardware.
@@ -340,3 +340,11 @@ screen and the phone while **the sound carries on untouched** (a check: a kick s
 Logic in `src/RigLock.*` (no screen, checked by `src/RigLockSelfTest.cpp`), screen and clock in `src/LockOverlay.*`. Tom's rule: it must be
 blatantly obvious (dim amber, ALL CONTROLS LOCKED). **Any new way to control the rig must ask `RigLock` too.** The state is kept in
 `lock.txt` (saved on Tom's disk: never rename), so a restart after a crash stays locked. No battery inside the enclosure (Tom, 29 Nov 2026): he carries his own USB-C bank.
+
+## The safety net and the Rig screen
+
+Built 3 Dec 2026; **`docs/backup.md` is the guide. Keep it true.** `src/Backup.*` copies songs, presets, mixer set-ups and
+settings to a USB drive (or this computer) and back, each file read back; a restore is read into `Restore pending` and only put
+in place at the next start (`Backup::applyPending` in `Main.cpp`, before anything reads a setting), after keeping what was there.
+`src/Health.*` is the Rig screen's health list (also in the report) and Tom's Notes box (`Notes for Claude.txt`, at the end of the
+report). Checks: `src/BackupSelfTest.cpp` (part `backup`). Folder and file names are on Tom's disk and USB sticks: never rename.

@@ -202,3 +202,13 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 | **Tempo: Free, Saved** | The first loop sets the tempo, or a BPM saved with the song is used. |
 | **Try**, **Save**, **⋯** | Put the draft on the looper without saving; save it into the song; more choices. |
 
+## Rig screen (3 Dec 2026)
+
+| Label | Means |
+|---|---|
+| **Health: All good, Check, Fix first** | The worst of the health list: everything green, something amber, something red. |
+| **Audio**, **DSP**, **Late**, **Pedal**, **Disk**, **Backup**, **Restore**, **Lock** | The health list's lines: the audio device, how busy the busiest block was, late blocks since the start, RC-600 or board heard, space for recordings, how old the newest backup is, a backup put back or waiting, the carry lock. |
+| **Back up now** | Copy songs, presets, mixer set-ups and settings to the chosen drive, each file read back and checked. |
+| **Put one back** | Pick a backup to put back. It goes in place when the app restarts; what was there is kept first as **Before restore**. |
+| **Restart now**, **Forget it** | Close and open the app so a waiting backup goes in; or drop the waiting backup. |
+| **Notes**, **Save notes** | Tom's notes for a later Claude: kept on the rig, backed up, and at the end of the report. |

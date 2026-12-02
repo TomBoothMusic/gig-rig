@@ -1241,8 +1241,11 @@ GR.screens.record = (root) =>
 GR.screens.rig = (root) =>
 {
     const s = GR.state, r = s.rig;
-    const load = h ('b'), late = h ('b');
+    const backup = s.backup || { places: [], pending: '', atStart: '' };
+    const live0 = GR.live || {};
     const reportBox = h ('textarea', { class: 'report', readonly: true, hidden: true, 'aria-label': 'The report' });
+    const order = (c) => GR.send (c).then (() => GR.render());
+    const page = GR.ui.rigPage;
 
     const copyReport = async () =>
     {
@@ -1258,12 +1261,87 @@ GR.screens.rig = (root) =>
         catch (e) { GR.toast ('The report did not arrive. Check the Wi-Fi.', true); }
     };
 
+    // Where a backup goes or comes from: a USB drive first, else this computer. The choice is kept on this screen only.
+    const places = backup.places || [];
+    const place = places.find ((p) => p.name === GR.ui.backupPlace) || places.find ((p) => p.usb) || places[0] || { name: '', list: [] };
+    const placeChips = places.length > 1 ? GR.chips (places.map ((p) => ({ id: p.name, label: p.usb ? p.name : 'This computer' })), place.name, (n) => { GR.ui.backupPlace = n; GR.render(); }) : null;
+    const backupLine = h ('p', { class: 'hint' });
+
+    // ---- a page of its own: the backups on one drive, to put one back ----
+    if (page && page.kind === 'restore')
+    {
+        const busy = !! (live0.backup && live0.backup.on);
+        root.append (
+            pageHead (() => { GR.ui.rigPage = null; GR.render(); }, 'Rig', 'Put back', place.name ? place.name : 'No drive'),
+            placeChips,
+            backupLine,
+            place.list.length
+                ? h ('div', { class: 'choices' }, place.list.map ((x) => h ('button', { class: 'choice', disabled: busy,
+                        onclick: () => GR.ask ('Put back the backup "' + x.name + '" from "' + place.name + '"? Songs, presets, mixer set-ups and settings go back to how they were then. '
+                                             + 'What is there now is kept on this computer first. Nothing changes until the app restarts.', 'Put back',
+                                             () => GR.send ({ op: 'backup.restore', place: place.name, name: x.name }).then (() => { GR.ui.rigPage = null; GR.render(); })) },
+                    h ('b', { text: x.name }), h ('small', { text: x.files + ' files, ' + Number (x.mb).toFixed (1) + ' MB, ' + x.build }))))
+                : h ('p', { class: 'hint', text: 'No backups on "' + place.name + '".' }));
+        watchBackup (backupLine);
+        return;
+    }
+
+    GR.ui.rigPage = null;
+
+    // ---- the health list: green, amber or red, one line each ----
+    const healthList = h ('ul', { class: 'health' });
+    const healthHead = h ('h2', { text: 'Health' });
+
+    const drawHealth = (l) =>
+    {
+        const lines = l.health || [];
+        const words = ['All good', 'Check', 'Fix first'];
+        healthHead.textContent = lines.length ? 'Health: ' + words[l.worst || 0] : 'Health';
+        healthHead.className = 'lv' + (l.worst || 0);
+        healthList.replaceChildren (...lines.map ((x) => h ('li', { class: 'lv' + x.level }, h ('i', { 'aria-hidden': 'true' }), h ('b', { text: x.label }), h ('span', { text: x.text }))));
+    };
+
+    // ---- the safety net ----
+    const busy = !! (live0.backup && live0.backup.on);
+    const backupCard = h ('section', { class: 'card' },
+        h ('h2', { text: 'Backup' }),
+        backup.pending ? h ('div', { class: 'note warn' },
+            h ('p', { text: 'Waiting to put back: ' + backup.pending + '. It goes in place when the app restarts.' }),
+            h ('div', { class: 'choices' },
+                h ('button', { class: 'choice', onclick: () => GR.ask ('Restart the app now? The sound stops for a few seconds.', 'Restart now', () => order ({ op: 'backup.restart' })) },
+                    h ('b', { text: 'Restart now' }), h ('small', { text: 'Not during a set.' })),
+                h ('button', { class: 'choice', onclick: () => order ({ op: 'backup.cancelRestore' }) }, h ('b', { text: 'Forget it' }), h ('small', { text: 'Nothing is put back.' })))) : null,
+        backup.atStart ? h ('p', { class: 'hint', text: backup.atStart }) : null,
+        placeChips,
+        h ('div', { class: 'choices' },
+            busy
+                ? h ('button', { class: 'choice', onclick: () => order ({ op: 'backup.cancel' }) }, h ('b', { text: 'Stop' }), h ('small', { text: 'Nothing half-done is kept.' }))
+                : h ('button', { class: 'choice', disabled: ! place.name, onclick: () => GR.ask ('Back up to "' + place.name + '"? ' + (place.usb ? 'USB copying can click the audio: not during a set.' : 'A copy on this computer does not save you if the computer dies: use a USB stick too.'), 'Back up',
+                        () => order ({ op: 'backup.make', place: place.name })) },
+                    h ('b', { text: 'Back up now' }), h ('small', { text: place.name ? 'Songs, presets, mixer, settings to "' + place.name + '", checked.' : 'No drive.' })),
+            h ('button', { class: 'choice go', disabled: busy || ! place.list.length, onclick: () => { GR.ui.rigPage = { kind: 'restore' }; GR.render(); } },
+                h ('b', { text: 'Put one back' }), h ('small', { text: place.list.length + (place.list.length === 1 ? ' backup' : ' backups') + ' on "' + place.name + '".' }))),
+        backupLine);
+
+    // ---- notes for a later Claude: kept on the rig, backed up, and at the end of the report ----
+    const notesBox = h ('textarea', { class: 'notes', rows: 5, maxlength: 20000, 'aria-label': 'Notes', placeholder: 'What happened, what to change, what to try. It goes with the report.' });
+    notesBox.value = s.notes || '';
+    const notesCard = h ('section', { class: 'card' },
+        h ('h2', { text: 'Notes' }),
+        notesBox,
+        h ('div', { class: 'row end' },
+            h ('button', { class: 'btn primary', onclick: () => { notesBox.blur(); GR.send ({ op: 'notes.set', text: notesBox.value }).then (() => GR.render (true)); } }, 'Save notes')));
+
+    const load = h ('b'), late = h ('b');
+
     root.append (
         GR.demo ? h ('section', { class: 'card demo-card' },
             h ('h2', { text: 'This is the demo' }),
             h ('p', { text: 'Nothing here is connected to the rig, so nothing can break. The songs, sounds and mixer are a copy of Tom\'s laptop set-up. The looper is a simple stand-in that follows the switches, so the loops are pretend and the meters are made up.' }),
             h ('p', { class: 'hint', text: 'Loading a preset or a mixer set-up only says what would happen, because the demo does not have those files. Everything else can be changed, built, tried and saved, and is forgotten when the demo starts again.' }),
             h ('button', { class: 'btn', onclick: () => GR.ask ('Start the demo again from the beginning?', 'Start again', () => { GR.demoRig.reset(); GR.toast ('The demo is back at the start.'); }) }, 'Start the demo again')) : null,
+        h ('section', { class: 'card' }, healthHead, healthList),
+        backupCard,
         h ('section', { class: 'card' },
             h ('h2', { text: 'Rig' }),
             h ('dl', { class: 'facts' },
@@ -1273,18 +1351,35 @@ GR.screens.rig = (root) =>
                 h ('dt', { text: 'DSP peak' }), h ('dd', {}, load),
                 h ('dt', { text: 'Late blocks' }), h ('dd', {}, late),
                 h ('dt', { text: 'Build' }), h ('dd', { text: s.build }))),
+        notesCard,
         r.warnings.map ((w) => h ('div', { class: 'note warn', text: w })),
         h ('section', { class: 'card' },
             h ('h2', { text: 'Report' }),
             h ('button', { class: 'btn primary', onclick: copyReport }, 'Copy report'),
             reportBox));
 
-    GR.onLive = (l) =>
+    watchBackup (backupLine, (l) =>
     {
         load.textContent = Math.round ((l.load || 0) * 100) + '%';
         late.textContent = String (l.late || 0);
-    };
+        drawHealth (l);
+    });
 };
+
+/** The Rig screen's backup line follows the copy; the screen is drawn again when a copy starts or ends. */
+function watchBackup (line, more)
+{
+    let was = !! (GR.live && GR.live.backup && GR.live.backup.on);
+    GR.onLive = (l) =>
+    {
+        const b = l.backup || {};
+        if (!! b.on !== was) { was = !! b.on; GR.render(); return; }
+        line.textContent = b.on ? b.now + ' (' + Math.round ((b.done || 0) * 100) + '%). Leave the drive in.' : (b.result || '');
+        line.className = 'hint' + (b.failed && ! b.on ? ' bad' : '');
+        if (more) more (l);
+    };
+    GR.onLive (GR.live || {});
+}
 
 })();
 

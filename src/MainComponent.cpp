@@ -1,4 +1,5 @@
 #include "MainComponent.h"
+#include "Health.h"
 
 namespace gigrig
 {
@@ -52,6 +53,31 @@ MainComponent::MainComponent()
         // A foot on any switch is Tom starting to play: the break music fades down (if that is ticked on its tab).
         if (event.kind == PedalEvent::Kind::down)
             engine.breakMusic().startedPlaying (BreakMusic::Started::footswitch);
+
+        // The board's PAGE switch (SW 18): a page turner, and held, FX D and FX E change song (Pedal.h, PageModifier).
+        switch (pedal.page().event (event))
+        {
+            case PageModifier::Does::pass:      break;
+            case PageModifier::Does::swallow:   return;
+            case PageModifier::Does::pageDown:
+            case PageModifier::Does::pageUp:    return;     // counted for the report; the Bluetooth keyboard part sends them later
+            case PageModifier::Does::previousSong:
+            case PageModifier::Does::nextSong:
+            {
+                const int step = event.sw == nextSongSwitch ? 1 : -1;
+                juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this), step]
+                {
+                    if (safe == nullptr || safe->songBook.numEntries() == 0)
+                        return;
+
+                    const int to = juce::jlimit (0, safe->songBook.numEntries() - 1, safe->songBook.currentIndex() + step);
+
+                    if (to != safe->songBook.currentIndex())
+                        safe->songBook.load (to, step > 0 ? "PAGE + FX E (next song)" : "PAGE + FX D (previous song)");
+                });
+                return;
+            }
+        }
 
         if (engine.effects().takePedal (event.sw, event.kind == PedalEvent::Kind::down, event.kind == PedalEvent::Kind::hold))
         {
@@ -253,6 +279,12 @@ MainComponent::MainComponent()
     if (SwitchScreens::memoryOnDisk.load() && SwitchScreens::stateFile().existsAsFile())
         switchScreens.loadStateText (SwitchScreens::stateFile().loadFileAsString());
 
+    switchScreens.songsAround = [this]
+    {
+        const int at = songBook.currentIndex(), n = songBook.numEntries();
+        return std::pair<juce::String, juce::String> { at > 0 && at - 1 < n ? songBook.entry (at - 1).name : juce::String(),
+                                                       at + 1 < n ? songBook.entry (at + 1).name : juce::String() };
+    };
     switchScreens.follow (engine, pedal);
     tabs.addTab ("Switch screens", style::background, &switchScreensPanel, false);
     engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + switchScreens.reportText(); };
@@ -268,6 +300,12 @@ MainComponent::MainComponent()
             lockOverlay.setBounds (getLocalBounds());
     };
     engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + engine.rigLock().reportText(); };
+    engine.extraReport = [this, rest = engine.extraReport]
+    {
+        const auto notes = rignotes::load().trim();
+        return rest() + "\n" + health::reportText (health::lines (remoteApi.healthInputs())) + "\n" + engine.backup().reportText()
+             + "\nNOTES FOR CLAUDE (the Rig screen's Notes box)\n" + (notes.isNotEmpty() ? notes : juce::String ("  (none)")) + "\n";
+    };
 
     songsPanel.onWindowButton = [this] { moveSongsPanel (songsWindow == nullptr); };
     songsPanel.refresh();       // the effects panel has read the rack's memory by now

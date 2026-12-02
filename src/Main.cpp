@@ -3,6 +3,7 @@
 #include <iostream>
 
 #include "AmpModels.h"
+#include "Backup.h"
 #include "DeviceReport.h"
 #include "MainComponent.h"
 #include "Responses.h"
@@ -106,7 +107,8 @@ public:
         // Only one window at a time. Two copies would both hear the pedal and both loop, each with
         // its own timing, which sounds like loops drifting apart (it happened on 23 Nov 2026).
         // The windowless modes above are not counted, so the checks can run beside an open app.
-        if (! onlyWindow.enter (0))
+        // After Restart now (a backup put back, docs/backup.md) the old window may take a moment to close.
+        if (! onlyWindow.enter (args.contains ("--wait-for-window") ? 15000 : 0))
         {
             juce::AlertWindow::showAsync (juce::MessageBoxOptions::makeOptionsOk (juce::MessageBoxIconType::WarningIcon,
                                                                                   "GigRig is already open",
@@ -117,6 +119,10 @@ public:
         }
 
         holdingWindowLock = true;
+
+        // A backup waiting to be put back goes in place now, before anything reads a setting (docs/backup.md).
+        Backup::atStart = Backup::applyPending (Backup::defaultDocuments(), Backup::defaultSettings(), GIGRIG_BUILD_LABEL);
+
         mainWindow = std::make_unique<MainWindow> (getApplicationName());
     }
 
@@ -157,6 +163,17 @@ private:
     juce::InterProcessLock onlyWindow { "GigRig-one-window" };
     bool holdingWindowLock = false;
 };
+
+void restartTheApp()
+{
+   #if JUCE_LINUX
+    // The rig's launcher (linux/install.sh) opens the app again after any end but a plain quit.
+    juce::JUCEApplicationBase::getInstance()->setApplicationReturnValue (75);
+   #else
+    juce::File::getSpecialLocation (juce::File::currentExecutableFile).startAsProcess ("--wait-for-window");
+   #endif
+    juce::JUCEApplicationBase::quit();
+}
 
 } // namespace gigrig
 

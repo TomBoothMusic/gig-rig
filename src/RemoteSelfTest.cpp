@@ -364,6 +364,43 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                 check (fine (kept) && keptRefuses && driveSeen && fine (copying) && finished && copied && fine (cleared) && listNow().size() == 0 && ! wholeText.contains (root.getFullPathName())
                          && ! fine (cmd ("{\"op\":\"recs.copy\",\"drive\":\"NOT A DRIVE\"}")) && ! fine (cmd ("{\"op\":\"recs.zap\"}")),
                        "remote: the page keeps a recording, copies it to a USB drive, clears the copied ones, and still no path from the disk is sent to the page");
+
+                // ---- the Rig screen: the Backup card, the notes and the health list (3 Dec 2026) ----
+                {
+                    auto& bk = engine.backup();
+                    const auto docs = root.getChildFile ("backup docs"), sets = root.getChildFile ("backup settings");
+                    docs.getChildFile ("Songs").createDirectory();
+                    docs.getChildFile ("Songs").getChildFile ("A song.txt").replaceWithText ("song\n");
+                    sets.createDirectory();
+                    sets.getChildFile ("mixer.txt").replaceWithText ("on = 1\n");
+                    bk.documents = [docs] { return docs; };
+                    bk.settings = [sets] { return sets; };
+                    rignotes::fileOverride = docs.getChildFile ("Notes for Claude.txt");
+                    const auto drive = q (usb.getFileName());
+
+                    const auto made = cmd ("{\"op\":\"backup.make\",\"place\":" + drive + "}");
+                    const bool madeDone = bk.waitFor (10000);
+                    const auto onDrive = api.state()["backup"]["places"][0];
+                    const auto name = onDrive["list"][0]["name"].toString();
+                    const auto restoring = cmd ("{\"op\":\"backup.restore\",\"place\":" + drive + ",\"name\":" + q (name) + "}");
+                    const bool restoreRead = bk.waitFor (10000);
+                    const bool waiting = api.state()["backup"]["pending"].toString() == name
+                                          && juce::JSON::toString (api.live()["health"]).contains ("\"restore\"");
+                    const auto forgot = cmd ("{\"op\":\"backup.cancelRestore\"}");
+                    const auto noted = cmd ("{\"op\":\"notes.set\",\"text\":\"The kick was late in song 3.\"}");
+                    const auto wholeText = juce::JSON::toString (api.state()) + juce::JSON::toString (api.live());
+                    check (fine (made) && madeDone && onDrive["name"].toString() == usb.getFileName() && (bool) onDrive["usb"] && onDrive["list"].size() == 1
+                             && fine (restoring) && restoreRead && waiting && fine (forgot) && api.state()["backup"]["pending"].toString().isEmpty()
+                             && fine (noted) && api.state()["notes"].toString() == "The kick was late in song 3." && api.live()["health"].size() >= 6
+                             && ! fine (cmd ("{\"op\":\"backup.make\",\"place\":\"NOT A DRIVE\"}")) && ! fine (cmd ("{\"op\":\"backup.restore\",\"place\":" + drive + ",\"name\":\"none\"}"))
+                             && ! wholeText.contains (root.getFullPathName()),
+                           "remote: the Rig screen backs up to a USB drive, reads a backup back to put in place at the next start and forgets it, saves the notes "
+                           "and shows the health list, and still no path from the disk is sent to the page");
+                    bk.documents = [] { return Backup::defaultDocuments(); };
+                    bk.settings = [] { return Backup::defaultSettings(); };
+                    rignotes::fileOverride = juce::File();
+                }
+
                 RecordingLibrary::useDrivesOverride = false;
                 RecordingLibrary::drivesOverride.clear();
             }
