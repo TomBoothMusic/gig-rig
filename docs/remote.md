@@ -570,10 +570,29 @@ Where an effect copies no one unit, its face borrows the look of well-known gear
 controls (the chorus is a light blue pedal with Rate and Depth, the tape delay a cream tape echo).
 
 - `remote/gear.js` holds it all. `FACES` has one entry per effect type: what kind of face it is
-  (a pedal, a round pedal, a studio unit, an amp panel, an amp head, a rocker pedal), its finish
-  (a class in the last part of `remote/app.css`), its knob style, the words printed on it, and its
-  controls row by row. A setting the face does not name is still added, as a small knob on a last
-  row, so an effect that gains a setting never loses it from the screen.
+  (`compact`, a small pedal with a name band and the plate a foot presses; `stomp`, a pedal with a
+  round or square switch; `round`; `rack`, a studio unit with rack ears; `amp` and `amphead`, an
+  amp's panel; `rocker`, a pedal the foot tilts), its finish (a class in the last part of
+  `remote/app.css`), its knob style, the words printed on it, and `lay`: what is on it, row by
+  row, written with a few short words that the comment above `FACES` explains (`K` a setting,
+  `ROW`, `COL` and `BOX` to group them, `VU` a meter, `TITLE`, `PWR` and `LED` to put the name,
+  the in/out switch and the lamp where that gear has them, `REEL`, `GAUGE` and `X` for tape
+  reels, a needle that shows a setting, and decoration). A setting the face does not name is
+  still added, as a small knob on a last row, so an effect that gains a setting never loses it.
+- Since 3 Dec 2026 (Tom: "less subtle ... a basic like for like copy") each face is laid out like
+  the unit itself, not as plain rows: the peak limiter has its two big knobs, the small
+  Attack and Release pair, the column of ratio buttons, the meter and the meter buttons (**GR**
+  is in, **OFF** is out); the bus compressor has its 0 to 20 dB meter and stepped rotary
+  switches; the room reverb is a remote with a red display and faders; the tape echo has its
+  mode dial and green panel; the compact pedals have the lamp, the name band, the thumb screw
+  and the rubber plate (tap the plate to switch the pedal on or off, as a foot would).
+  **The looks were drawn from memory of the gear, not checked against photographs** (the
+  build machine could not load any): where Tom says one is off, change its `FACES` entry.
+- **The pedalboard's small pictures** (the Effects screen's chain view and the board screen) are
+  the same gear drawn small: `GR.pedalPicture` in `gear.js` builds each from the `m` part of its
+  `FACES` entry (shape, which knobs show, a meter or display window), in the same finish class,
+  with the knobs standing where the settings are. Every one is the same size and outline as
+  before, so the chain view's layout is unchanged; an effect with no entry keeps the plain box.
 - It wraps `GR.block` (core.js): the face replaces the sliders and sends the same settings through
   the same doors (`o.setParam`, `o.setOn`). Nothing about the sound, the orders or the files changes.
 - Knobs turn by dragging up or right (240 points of finger for the whole turn), two quick taps
@@ -583,9 +602,9 @@ controls (the chorus is a light blue pedal with Rate and Depth, the tape delay a
   are bat-handle switches; the graphic EQ has upright sliders; a rocker pedal's treadle is dragged.
 - **Sliders** at the foot of a face turns that kind of effect back into plain sliders on that
   device (kept in its browser); **Face** turns it back. The mixer's EQ stays its curve.
-- **No maker's names or logos are printed** (the repository is public): only generic words such
-  as PEAK LIMITER or BLUES OVERDRIVE. The effect's own name, as the rig calls it, is above the face.
-  Tom's own names for his screens are still a plan (design doc, "Real gear names").
+- **No maker's names or logos are in the code** (the repository is public): only generic words
+  such as PEAK LIMITER or BLUES OVERDRIVE. Tom's own screens show the real names from a file of
+  his own: see "Real names on the faces" below.
 - The VU meters (the 1176 and levelling amplifier styles, the mixer and bus compressors) follow
   the engine's own meters: `live.fxm[chain][slot]` for an effect in a chain (added 2 Dec 2026: it
   only reads the figure an effect already keeps, `Effect::meterValue`, so the audio thread does
@@ -593,5 +612,38 @@ controls (the chorus is a light blue pedal with Rate and Depth, the tape delay a
   channel. A mixer output's or effect's compressor has no figure yet, so its needle rests. The
   needles are drawn in the browser, one turn per screen frame and only while a meter is showing.
   In the demo, which has no sound, they follow a pretend guitar.
-- To add a face for a new effect: add its entry to `FACES` (copy the nearest one), and a finish
-  class in `remote/app.css` if none fits. Without an entry an effect keeps its sliders.
+- To add a face for a new effect: add its entry to `FACES` (copy the nearest one, with its `m`
+  for the small picture), and a finish class in `remote/app.css` if none fits. Without an entry
+  an effect keeps its sliders. Tom may then add a line for it to his names file.
+
+#### Real names on the faces (3 Dec 2026)
+
+Tom asked (27 Nov and again 3 Dec 2026) for the real names of the gear on his own screens. The
+rig is his own and not for sale, so that is his to choose; but this repository is public, so the
+names are **not written anywhere in it**. They live in one text file on the rig:
+
+`Documents/GigRig/Gear names.txt`
+
+One line per effect, `id = Name on the face | small line under it | maker's line`. Only the name
+is needed. A line with nothing after the `=` keeps the generic words; anything after a `#` is a
+note. The app writes a starter file with every effect's id and nothing filled in the first time it
+runs, and reads the file again every few seconds with its other lists, so a change shows without
+a restart. Where a line is filled in, the name is printed on the face, on the small picture in
+the chain view, above the face and as the page's heading. Nothing else changes: ids, presets,
+songs and the report's own words stay as they are.
+
+To set it up (Tom has a ready-filled file from the project, never committed):
+
+1. Open the **Documents** folder, then **GigRig**. If there is no `Gear names.txt` yet, start
+   the app once and close it.
+2. Copy the ready-filled `Gear names.txt` over it (or open it in Notepad and type names in).
+3. Start the app and open the phone or board page: the faces carry the names. The report's
+   line `Gear names: 33 of your own` says how many were read.
+4. To change one, edit its line and save. To go back to plain words, empty the line after `=`.
+
+`src/GearNames.h` reads and writes the file (no screen; checks in `src/RemoteSelfTest.cpp`);
+`RemoteApi::state` carries them as `gearNames` (`id`, `name`, `sub`, `brand`: names only, never
+a path); `GR.gearName` in `gear.js` looks one up. The demo has none, so the public demo shows
+generic words; `python tools/remote_demo.py build out.html "Gear names.txt"` builds a demo page
+that carries a names file, for a page Tom publishes privately. **The file's name and its layout
+are on Tom's disk: never rename them, only add.**

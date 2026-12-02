@@ -106,6 +106,14 @@ void RemoteApi::pedal (int sw, bool isDown)
         pedalInput.screenSwitch (sw, isDown);
 }
 
+juce::String RemoteApi::gearNamesReport()
+{
+    readLists();
+    return "Gear names: " + (gearNames.empty() ? juce::String ("none of your own yet")
+                                                : juce::String ((int) gearNames.size()) + " of your own")
+         + " (the file " + gearnames::fileName + " in Documents, GigRig; docs/remote.md).\n";
+}
+
 void RemoteApi::readLists()
 {
     // Looking in folders is slow next to everything else here, so once every few seconds is enough.
@@ -134,6 +142,7 @@ void RemoteApi::readLists()
     presetList.sortNatural();
     drivePresets.sortNatural();
     ampModels = ampmodels::names (juce::File (juce::String (fx::NamAmp::modelFolder())));
+    gearNames = gearnames::read (book.presetsFolder().getParentDirectory());    // Documents/GigRig/Gear names.txt
     actList = engine.mixer().presetNames (Mixer::Preset::act);
     venueList = engine.mixer().presetNames (Mixer::Preset::venue);
     monitorList = engine.mixer().presetNames (Mixer::Preset::monitors);
@@ -639,6 +648,22 @@ juce::var RemoteApi::state()
         s->setProperty ("fxMaxSlots", fx::Chain::maxSlots);
         s->setProperty ("fxDrives", strings (drivePresets));     // effectsJson read the lists just now
         s->setProperty ("fxAmps", strings (ampModels));          // the amp models to pick from (names only, never a path: the demo data is public)
+
+        // Tom's own names for the gear faces (GearNames.h). A list, not an object, so the demo's copy need not hold the
+        // same effects; the repository's demo data holds none.
+        juce::Array<juce::var> names;
+
+        for (const auto& n : gearNames)
+        {
+            auto* o = obj();
+            o->setProperty ("id", n.id);
+            o->setProperty ("name", n.name);
+            o->setProperty ("sub", n.sub);
+            o->setProperty ("brand", n.brand);
+            names.add (juce::var (o));
+        }
+
+        s->setProperty ("gearNames", names);
     }
 
     // The effects' switch rows (the Switches page on the Effects screen, 1 Dec 2026): which switch, which chain, what it does.

@@ -61,16 +61,26 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | Label | Means |
 | --- | --- |
 | **IN** (a studio unit), **ON** (an amp's red lamp), the lamp and the foot switch (a pedal) | The effect on or off: the same as the switch beside its name. |
-| **Peak Red** | Peak reduction on the levelling amplifier: how hard it compresses. |
+| **Peak Reduction** | On the levelling amplifier: how hard it compresses. |
+| **Meter: GR, OFF** | The peak limiter's in/out switch, as that unit has it: GR is in (the meter shows gain reduction), OFF is out. |
+| **Engage** | The source enhancer's in/out button. |
+| **Time Constant** | The source enhancer's Time, as a stepped switch (A to F, fast to slow). |
+| **SC HPF** | The bus compressor's side-chain high-pass: bass below it does not make it compress. |
+| **Attack ms**, **Release s** | The bus compressor's stepped switches, in milliseconds and seconds. |
+| **LF**, **HF** | The Channel EQ's low and high bands. |
+| **Reverb Time** | The plate's needle: it shows the Decay setting, not a sound. |
+| **Record**, **Reproduce** | The tape machine's drive and output level. **Speed ips**: tape speed, inches a second. |
+| **Repeat Rate**, **Intensity**, **Echo Vol** | The tape echo's time, feedback and mix. Its **Mode** dial is the note length. |
+| **Res** | Resonance (the flanger). |
+| **Mixer**, **Dwell** | The spring reverb's mix, and how hard the springs are driven. |
+| **CHECK** | The lamp on a compact pedal: lit when it is on. |
 | **Mode** | Compress or Limit (levelling amplifier), Chorus or Vibrato (vibe), the whammy's interval, and the source enhancer's RMS or Peak. |
 | **Program** | The room reverb's size: Small room, Room or Hall. |
 | **Volume**, **Master** | The amp model's input and output. |
 | **E.Level**, **F.Back**, **D.Time** | The digital delay's mix, feedback and time, as a white delay pedal prints them. |
-| **Regen** | Feedback (the analog delay) or resonance (the flanger). |
-| **Repeats** | The tape echo's feedback. |
-| **Width**, **Manual** | The flanger's depth, and where its sweep sits. |
+| **Regen** | Feedback (the analog delay). |
+| **Manual** | Where the flanger's sweep sits. |
 | **Rate**, **Wave** | A modulation's speed, and the tremolo's shape. |
-| **Rec Level**, **Repro** | The tape machine's drive and output level. |
 | **LM Gain**, **HM Gain** | The Channel EQ's low-mid and high-mid boost or cut (LMF and HMF are where they sit). |
 | **Toe**, **Toe F**, **Heel** | Where a rocker pedal is now (drag the treadle up for toe), and the wah's frequency at the toe and the heel. |
 | **Sub**, **Track**, **Lo Mid** | The bass machine's sub octave mix, tracking speed and low-mid. |

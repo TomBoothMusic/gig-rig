@@ -2,6 +2,7 @@
 
 #include "AudioEngine.h"
 #include "Health.h"
+#include "GearNames.h"
 #include "Pedal.h"
 #include "SongBook.h"
 
@@ -54,6 +55,9 @@ public:
     /** Called after a command changed the rig, so the window's own tabs can follow. */
     std::function<void()> onRigChanged;
 
+    /** One line for the report: how many of the gear faces carry a name from Tom's own file. Message thread. */
+    juce::String gearNamesReport();
+
     /** How many commands have been carried out, for the report. */
     int commandsDone() const noexcept           { return done; }
 
@@ -83,6 +87,7 @@ private:
     juce::StringArray presetList, actList, venueList, monitorList;
     juce::StringArray drivePresets;                         // presets made only of drives (the Drive page swaps them)
     juce::StringArray ampModels;                            // the amp models (.nam) in the models folder, by name (the Amp page picks one)
+    std::vector<gearnames::Name> gearNames;                 // Tom's own names for the gear faces, from his file (GearNames.h)
     std::map<juce::String, fx::ChainModel> presetModels;    // every preset as read with the lists, so the state can trace chains to presets cheaply
     PresetLoader cachedLoader() const;
     std::vector<RecordingLibrary::Info> recordingList;

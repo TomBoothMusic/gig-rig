@@ -24,6 +24,10 @@
       The same demo inside a frame the size of the board's 8 inch screen, shrunk to fit, with a
       pretend Adjust knob under it: the board screen demo, for looking at the layout on a phone.
 
+  Either of the last two takes one more word, the path of a "Gear names.txt" (docs/remote.md, "Real names on the
+  faces"): the page then prints those names on the gear, as the rig does from Tom's own file. Only ever for a page
+  Tom publishes for himself: the names are never written into the repository.
+
 Only Python's own library is used.
 """
 import json, pathlib, re, sys, urllib.request
@@ -142,7 +146,21 @@ def top_up(base):
           f"described afresh {sorted(refreshed) or 'none'}, {len(out) // 1024} KB")
 
 
-def build(out, board=False):
+def gear_names(path):
+    """Reads a "Gear names.txt" the way src/GearNames.h does: id = name | small line | maker's line."""
+    names = {}
+    for line in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
+        line = line.split("#")[0].strip()
+        if "=" not in line:
+            continue
+        key, rest = line.split("=", 1)
+        parts = [p.strip()[:40] for p in rest.split("|")] + ["", "", ""]
+        if key.strip() and parts[0]:
+            names[key.strip()] = {"id": key.strip(), "name": parts[0], "sub": parts[1], "brand": parts[2]}
+    return list(names.values())
+
+
+def build(out, board=False, names=None):
     page = (ROOT / "index.html").read_text(encoding="utf-8")
     body = re.search(r"<body>(.*)</body>", page, re.S).group(1)
     title = re.search(r"<title>.*?</title>", page, re.S).group(0)
@@ -153,7 +171,8 @@ def build(out, board=False):
 
     body = re.sub(r'<script src="([^"]+)"></script>', script, body)
     body = body.replace("<script>GR.start();</script>", "<script>window.GIGRIG_DEMO_ONLY = true;"
-                        + (" window.GIGRIG_BOARD = true;" if board else "") + " GR.start();</script>")
+                        + (" window.GIGRIG_BOARD = true;" if board else "")
+                        + (" window.GIGRIG_GEAR_NAMES = " + json.dumps(names).replace("</", "<\\/") + ";" if names else "") + " GR.start();</script>")
     css = (ROOT / "app.css").read_text(encoding="utf-8")
     html = title + '\n<meta name="claude:viewport-fit-sides" content="cover">\n<style>\n' + css + "\n</style>\n" + body.strip() + "\n"
     if board:
@@ -162,11 +181,11 @@ def build(out, board=False):
     print(f"Wrote {out}: {len(html) // 1024} KB")
 
 
-def build_board(out):
+def build_board(out, names=None):
     """The demo inside a frame the size of the board's 8 inch screen (1024 x 640 points, as linux/board-screen.sh
     shows it), shrunk to fit whatever opens it, with a pretend Adjust knob underneath: for looking at the board's
     layout on a phone. The page inside is exactly the demo, so it lays itself out as it would on the board."""
-    inner = build(None, board=True)
+    inner = build(None, board=True, names=names)
     inner = "<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=1024'>" + inner + "</html>"
     escaped = inner.replace("&", "&amp;").replace('"', "&quot;")
     html = """<title>Board screen demo</title>
@@ -215,9 +234,9 @@ if __name__ == "__main__":
         capture(sys.argv[2].rstrip("/"))
     elif len(sys.argv) == 3 and sys.argv[1] == "top-up":
         top_up(sys.argv[2].rstrip("/"))
-    elif len(sys.argv) == 3 and sys.argv[1] == "build":
-        build(sys.argv[2])
-    elif len(sys.argv) == 3 and sys.argv[1] == "board":
-        build_board(sys.argv[2])
+    elif len(sys.argv) in (3, 4) and sys.argv[1] == "build":
+        build(sys.argv[2], names=gear_names(sys.argv[3]) if len(sys.argv) == 4 else None)
+    elif len(sys.argv) in (3, 4) and sys.argv[1] == "board":
+        build_board(sys.argv[2], names=gear_names(sys.argv[3]) if len(sys.argv) == 4 else None)
     else:
         sys.exit(__doc__)

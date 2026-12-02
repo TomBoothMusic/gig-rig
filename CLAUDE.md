@@ -188,7 +188,9 @@ The demo's looper is a stand-in, never evidence about timing. Nothing in the rem
 run on the audio thread, and the looper engine was not changed for it.
 **The gear faces** (2 Dec 2026, Tom's ask): every effect's page draws it like the gear it copies or borrows from
 (`remote/gear.js`, `FACES`, finishes at the end of `remote/app.css`); same settings, same orders, no maker's names
-printed. A new effect gets a `FACES` entry. VU needles read live `fxm` (each chain effect's `meterValue`) or `mix.gr`.
+in the code. A new effect gets a `FACES` entry (with its `m`, the small picture in the chain view, `GR.pedalPicture`).
+Tom's screens show the real names from his own file, `Documents/GigRig/Gear names.txt` (`src/GearNames.h`, state `gearNames`; on Tom's disk:
+never rename it or its layout; **never commit a maker's name, model number or logo**, `docs/remote.md` "Real names on the faces"). VU needles read live `fxm` (each chain effect's `meterValue`) or `mix.gr`.
 **The board's screen** (Tom's decision, 1 Dec 2026): the board's 8 inch screen shows this same page full screen
 (`linux/board-screen.sh`, `?board`), and a landscape tablet is the same layout. New screens are built in the page first,
 landscape first; the laptop tabs are for set-up and testing. Landscape at 900 points or wider puts the screens' buttons
