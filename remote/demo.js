@@ -921,6 +921,19 @@ GR.makeDemoRig = (data) =>
                 m.actChanged = true;
                 return ok();
             }
+            case 'mix.order':
+            {
+                // A channel's blocks in a new order (Rearrange): every place in its strip once. The rig warms it up and fades across.
+                const ch = m.channels[c.c], o = c.order, n = ch ? ch.strip.length : 0;
+                if (! ch) return fail ('There is no channel with that number.');
+                if (! Array.isArray (o) || o.length !== n) return fail ('A channel\'s order needs all ' + n + ' of its blocks.');
+                if (! o.every ((k, i) => Number.isInteger (k) && k >= 0 && k < n && o.indexOf (k) === i)) return fail ('That order leaves out a block or has one twice.');
+                ch.order = o.slice();
+                // A stereo pair is one channel: the right side follows.
+                if (ch.link && m.channels[c.c + 1]) m.channels[c.c + 1].order = o.slice();
+                if (c.c > 0 && m.channels[c.c - 1].link) m.channels[c.c - 1].order = o.slice();
+                return ok();
+            }
             case 'mix.out':
             {
                 const o = m.outputs[c.o];

@@ -1,5 +1,7 @@
 #include "Mixer.h"
 
+#include <algorithm>
+
 #include "effects/Registry.h"
 
 namespace gigrig
@@ -136,6 +138,8 @@ namespace
         t << "link=" << (s.link ? 1 : 0) << "\n";
         t << "reclevel=" << num (s.recDb) << "\n";
         t << "recpan=" << num (s.recPan) << "\n";
+        if (s.order != standardStripOrder)     // written only when rearranged, so a file in the standard order reads as it always did
+            t << "order=" << stripOrderText (s.order) << "\n";
         t << "[channel " << (c + 1) << " processing]\n" << juce::String (s.strip.toText());
         if (s.iem > 0)
             t << "[channel " << (c + 1) << " in-ear reverb]\n" << juce::String (s.iemVerb.toText());
@@ -328,6 +332,8 @@ namespace
                             ch.record = (RecordPoint) r;
                 if (has ("reclevel")) ch.recDb = juce::jlimit (mixOffDb, 12.0f, f ("reclevel"));
                 if (has ("recpan"))   ch.recPan = juce::jlimit (-1.0f, 1.0f, f ("recpan"));
+                // Rearranged blocks (3 Dec 2026). No order line is the standard order: a file from before keeps it.
+                ch.order = has ("order") ? stripOrderFromText (sec.values["order"]) : standardStripOrder;
             }
             else if (words[0] == "recording" && (wanted & recordParts) != 0)
             {
@@ -443,9 +449,59 @@ namespace
     {
         return gain <= 1.0e-5f ? juce::String ("silent") : juce::String (juce::Decibels::gainToDecibels (gain), 1) + " dB";
     }
+
+    /** A channel's blocks in their order, as the report says them: "gate > EQ > LA-2A > ...". */
+    juce::String stripOrderWords (const StripOrder& order)
+    {
+        const char* const words[numStripBlocks] { "gate", "source enhancer", "warmth", "EQ", "compressor", "1176 style", "LA-2A style" };
+        juce::StringArray said;
+        for (const int k : order)
+            said.add (words[k]);
+        return said.joinIntoString (" > ");
+    }
 }
 
 //==============================================================================
+bool validStripOrder (const StripOrder& order) noexcept
+{
+    std::array<bool, numStripBlocks> seen {};
+    for (const int k : order)
+    {
+        if (k < 0 || k >= numStripBlocks || seen[(size_t) k])
+            return false;
+        seen[(size_t) k] = true;
+    }
+    return true;
+}
+
+juce::String stripOrderText (const StripOrder& order)
+{
+    const auto shape = defaultStripModel();
+    juce::StringArray ids;
+    for (const int k : order)
+        ids.add (shape.slots[(size_t) k].type);
+    return ids.joinIntoString (",");
+}
+
+StripOrder stripOrderFromText (const juce::String& text)
+{
+    const auto shape = defaultStripModel();
+    std::vector<int> got;
+
+    for (const auto& word : juce::StringArray::fromTokens (text, ", ", {}))
+        for (int k = 0; k < numStripBlocks; ++k)
+            if (word.trim() == juce::String (shape.slots[(size_t) k].type) && std::find (got.begin(), got.end(), k) == got.end())
+                got.push_back (k);
+
+    for (const int k : standardStripOrder)
+        if (std::find (got.begin(), got.end(), k) == got.end())
+            got.push_back (k);
+
+    StripOrder order {};
+    std::copy (got.begin(), got.end(), order.begin());
+    return order;
+}
+
 fx::ChainModel defaultStripModel()
 {
     fx::ChainModel m;
@@ -637,12 +693,53 @@ void Mixer::pushChannel (int c, bool first)
     a.on.store (s.on);
     pushInEars();
 
-    fx::ChainModel tone, squeeze;
-    tone.slots.assign (s.strip.slots.begin(), s.strip.slots.begin() + stripSplit);
-    squeeze.slots.assign (s.strip.slots.begin() + stripSplit, s.strip.slots.end());
+    // The blocks in the order the sound meets them: up to and including the EQ in the first chain, the rest in
+    // the second. In the standard order that is the tone blocks, then the compressors, as it always was.
+    if (! validStripOrder (s.order))
+        s.order = standardStripOrder;
 
-    if (first)  { a.strip.setModel (tone);        a.strip2.setModel (squeeze); }
-    else        { a.strip.setModelGently (tone);  a.strip2.setModelGently (squeeze); }
+    fx::ChainModel tone, squeeze;
+    bool pastEq = false;
+    std::array<int, numStripBlocks> place {};
+    for (const int k : s.order)
+    {
+        auto& into = pastEq ? squeeze : tone;
+        place[(size_t) k] = (pastEq ? 100 : 0) + (int) into.slots.size();
+        into.slots.push_back (s.strip.slots[(size_t) k]);
+        pastEq = pastEq || k == stripEq;
+    }
+
+    if (first)
+    {
+        // Both pairs start built, the same; only pair 0 runs until the order is changed.
+        for (int p = 0; p < 2; ++p)
+        {
+            a.strip[(size_t) p].setModel (tone);
+            a.strip2[(size_t) p].setModel (squeeze);
+        }
+        a.runOrder = s.order;
+        a.place = place;
+    }
+    else if (s.order == a.runOrder)
+    {
+        // Only settings: the pair playing (or the one taking over) moves to them as it always has.
+        const int p = a.pair.load();
+        a.strip[(size_t) p].setModelGently (tone);
+        a.strip2[(size_t) p].setModelGently (squeeze);
+    }
+    else
+    {
+        // A new order: it is built on the pair not playing, and the audio thread warms it up beside the
+        // one playing before fading across (stripChannels). If a change is already under way, the pair
+        // coming in takes the newer order itself (it is still warming up, or nearly across).
+        const int wanted = a.pair.load();
+        const int p = a.livePair.load() != wanted ? wanted : 1 - wanted;
+        a.strip[(size_t) p].setModelGently (tone);
+        a.strip2[(size_t) p].setModelGently (squeeze);
+        a.runOrder = s.order;
+        a.place = place;
+        a.pair.store (p);
+    }
 
     if (first)  a.verb.setModel (s.iemVerb);
     else        a.verb.setModelGently (s.iemVerb);
@@ -1517,9 +1614,17 @@ float Mixer::channelCompDb (int c) const
     // The compressor and the 1176-style insert together.
     float down = 0.0f;
 
+    // Wherever the channel's order has put them (3 Dec 2026).
+    const auto& a = chans[(size_t) c];
+    const int p = a.pair.load();
+
     for (int k : { stripComp, stripInsert, stripOpto })
-        if (const auto* e = chans[(size_t) c].strip2.effect (k - stripSplit); e != nullptr && now.channel[(size_t) c].strip.slots[(size_t) k].on)
+    {
+        const int at = a.place[(size_t) k];
+        const auto& chain = at >= 100 ? a.strip2[(size_t) p] : a.strip[(size_t) p];
+        if (const auto* e = chain.effect (at % 100); e != nullptr && now.channel[(size_t) c].strip.slots[(size_t) k].on)
             down += std::abs (e->meterValue());
+    }
 
     return down;
 }
@@ -1601,7 +1706,11 @@ void Mixer::tick()
 {
     stopLookingIfUnasked (juce::Time::getMillisecondCounter());
 
-    for (auto& c : chans)   { c.strip.collectGarbage(); c.strip2.collectGarbage(); c.verb.collectGarbage(); }
+    for (auto& c : chans)
+    {
+        for (int p = 0; p < 2; ++p) { c.strip[(size_t) p].collectGarbage(); c.strip2[(size_t) p].collectGarbage(); }
+        c.verb.collectGarbage();
+    }
     for (auto& f : fxs)     f.chain.collectGarbage();
     for (auto& side : recOut.chain) side.collectGarbage();
 
@@ -1876,7 +1985,10 @@ juce::String Mixer::reportText() const
           << ", EQ " << (ch.strip.slots[stripEq].on ? "on" : "off") << " (low cut " << juce::String (ch.strip.slots[stripEq].param ("lowcut", 20.0f), 0) << " Hz)"
           << ", warmth " << (ch.strip.slots[stripWarmth].on ? "on" : "off")
           << ", compressor " << (ch.strip.slots[stripComp].on ? "on" : "off") << ", 1176 style " << (ch.strip.slots[stripInsert].on ? "on" : "off")
-          << ", LA-2A style " << (ch.strip.slots[stripOpto].on ? "on" : "off") << (ch.link ? ", STEREO with the next channel" : "")
+          << ", LA-2A style " << (ch.strip.slots[stripOpto].on ? "on" : "off") << (ch.link ? ", STEREO with the next channel" : "");
+        if (ch.order != standardStripOrder)
+            t << ", REARRANGED: " << stripOrderWords (ch.order);
+        t
           << ", records " << recordPointName (ch.record);
         if (ch.directReturn >= 0)
             t << ", direct out on return " << (ch.directReturn + 1);
@@ -1950,6 +2062,8 @@ void Mixer::prepare (double sampleRate, int maxBlock)
     chanPre.assign ((size_t) numMixChannels * (size_t) capacity, 0.0f);
     chanMid.assign ((size_t) numMixChannels * (size_t) capacity, 0.0f);
     chanPost.assign ((size_t) numMixChannels * (size_t) capacity, 0.0f);
+    altMid.assign ((size_t) capacity, 0.0f);
+    altPost.assign ((size_t) capacity, 0.0f);
     tuneFeed.assign ((size_t) capacity, 0.0f);
     tuneDirect.assign ((size_t) capacity, 0.0f);
     stripped.fill (false);
@@ -1969,8 +2083,11 @@ void Mixer::prepare (double sampleRate, int maxBlock)
 
     for (auto& c : chans)
     {
-        c.strip.prepare (rate, capacity);
-        c.strip2.prepare (rate, capacity);
+        for (int p = 0; p < 2; ++p) { c.strip[(size_t) p].prepare (rate, capacity); c.strip2[(size_t) p].prepare (rate, capacity); }
+        // Stopped audio finishes any change of order at once: the pair set up is the one that plays.
+        c.livePair.store (c.pair.load());
+        c.changeTo = -1;
+        c.changePos = 0;
         c.verb.prepare (rate, capacity);
         c.wasOn = false;
         c.trimG = c.mainL = c.mainR = c.directG = c.recL = c.recR = {};
@@ -2082,13 +2199,50 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
         if (looking == (c | lookBeforeBit))
             lookTap.write (pre, nullptr, n);
 
+        // A new order for the blocks (Rearrange) starts warming up on the other pair.
+        const int playing = ch.livePair.load (std::memory_order_relaxed);
+        if (const int wanted = ch.pair.load (std::memory_order_acquire); ch.changeTo < 0 && wanted != playing)
+        {
+            ch.changeTo = wanted;
+            ch.changePos = 0;
+            ch.strip[(size_t) wanted].reset();      // from fresh, not from where it stopped last time
+            ch.strip2[(size_t) wanted].reset();
+        }
+
         juce::FloatVectorOperations::copy (post, pre, n);
-        ch.strip.process (post, n);
+        ch.strip[(size_t) playing].process (post, n);
         juce::FloatVectorOperations::copy (mid, post, n);
+        ch.strip2[(size_t) playing].process (post, n);
+
+        if (ch.changeTo >= 0)
+        {
+            // The new order runs on the same sound beside the old one, unheard while it warms up, then the
+            // sound fades across to it. Both are whole, steady sounds, so the fade has nothing to click on.
+            const int to = ch.changeTo;
+            const int warm = (int) (reorderWarmSeconds * rate), fade = juce::jmax (1, (int) (reorderFadeSeconds * rate));
+            juce::FloatVectorOperations::copy (altPost.data(), pre, n);
+            ch.strip[(size_t) to].process (altPost.data(), n);
+            juce::FloatVectorOperations::copy (altMid.data(), altPost.data(), n);
+            ch.strip2[(size_t) to].process (altPost.data(), n);
+
+            if (ch.changePos + n > warm)
+                for (int i = 0; i < n; ++i)
+                {
+                    const float t = juce::jlimit (0.0f, 1.0f, (float) (ch.changePos + i - warm) / (float) fade);
+                    mid[i] += (altMid[(size_t) i] - mid[i]) * t;
+                    post[i] += (altPost[(size_t) i] - post[i]) * t;
+                }
+
+            ch.changePos += n;
+            if (ch.changePos >= warm + fade)
+            {
+                ch.livePair.store (to, std::memory_order_release);
+                ch.changeTo = -1;
+            }
+        }
 
         if (looking == c)
             lookTap.write (mid, nullptr, n);
-        ch.strip2.process (post, n);
         // An in-ear channel's own reverb, after all its processing: only its in-ears ever hear this channel.
         if (ch.iemTo.load (std::memory_order_relaxed) >= 0)
             ch.verb.process (post, n);

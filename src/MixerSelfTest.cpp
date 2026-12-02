@@ -616,6 +616,120 @@ void runMixerSelfTest (const Check& check)
                + juce::String (-highDrop, 1) + " dB, while 1 kHz stays (" + juce::String (midDrop, 1) + " dB)");
     }
 
+    // ---- Rearrange (3 Dec 2026): a channel's blocks in another order, changed while it plays ----
+    {
+        Bench b;
+        auto s = bareSetup();
+        auto& ch = s.channel[0];
+        ch.on = true;
+        ch.socket = vocalSocket;
+        ch.strip.slots[stripEq].on = true;
+        ch.strip.slots[stripEq].setParam ("b2f", 440.0f);
+        ch.strip.slots[stripEq].setParam ("b2g", 12.0f);
+        ch.strip.slots[stripComp].on = true;
+        ch.strip.slots[stripComp].setParam ("threshold", -30.0f);
+        ch.strip.slots[stripComp].setParam ("ratio", 8.0f);
+        b.engine.mixer().setAll (s);
+        b.engine.mixer().setOn (true);
+        b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket ? tone (440.0, 0.1, t, b.rate) : 0.0f; };
+        b.run (1.0);
+
+        const auto standardSound = b.last (4, 0.2);
+        const double eqFirst = strength (standardSound, 440.0, b.rate);
+
+        // The compressor moved in front of the EQ.
+        StripOrder compFirst { stripGate, stripEnhancer, stripWarmth, stripComp, stripEq, stripInsert, stripOpto };
+        auto moved = b.engine.mixer().setup().channel[0];
+        moved.order = compFirst;
+        const auto from = b.heard[4].size();
+        const auto changedAt = b.t;
+        b.engine.mixer().setChannel (0, moved);
+        b.run (0.02);
+        const double warming = strength (b.last (4, 0.015), 440.0, b.rate);      // still the old order, while the new one warms up
+        b.run (0.5);
+        const std::vector<float> change (b.heard[4].begin() + (std::ptrdiff_t) from, b.heard[4].begin() + (std::ptrdiff_t) from + (std::ptrdiff_t) (0.3 * b.rate));
+        const auto rearrangedSound = b.last (4, 0.2);
+        const double compFirstLevel = strength (rearrangedSound, 440.0, b.rate);
+        const float steadyStep = std::max (biggestStep (standardSound), biggestStep (rearrangedSound));
+        const float loudest = std::max (peak (standardSound), peak (rearrangedSound));
+
+        // What the rig now plays is the blocks run in that order, fresh from the moment of the change: one chain of the
+        // same blocks in the same order, fed the same notes from that sample, gives the same samples.
+        fx::Chain reference;
+        fx::ChainModel inOrder;
+        for (const int k : compFirst)
+            inOrder.slots.push_back (b.engine.mixer().setup().channel[0].strip.slots[(size_t) k]);
+        reference.setModel (inOrder);
+        reference.prepare (b.rate, block);
+        std::vector<float> expected;
+        std::vector<float> buffer ((size_t) block);
+        for (auto t = changedAt; t < b.t; t += block)
+        {
+            for (int i = 0; i < block; ++i)
+                buffer[(size_t) i] = b.source (vocalSocket, t + i);
+            reference.process (buffer.data(), block);
+            expected.insert (expected.end(), buffer.begin(), buffer.end());
+        }
+        const auto played = b.last (4, 0.2);
+        const float off = worstDifference (played, std::vector<float> (expected.end() - (std::ptrdiff_t) played.size(), expected.end()));
+
+        check (compFirstLevel > eqFirst * 1.6 && std::abs (warming / eqFirst - 1.0) < 0.03 && off < 1.0e-5f && b.engine.mixer().channelCompDb (0) > 3.0f,
+               "rearrange: with the compressor moved in front of the EQ the channel sounds as those blocks in that order (" + db (compFirstLevel) + ", it was " + db (eqFirst)
+                   + " with the EQ first; worst difference from the same blocks run in that order " + juce::String (off, 8) + "), the old order plays on while the new one warms up (" + db (warming) + "), and the compressor's meter follows it (" + juce::String (b.engine.mixer().channelCompDb (0), 1) + " dB)");
+        check (biggestStep (change) <= steadyStep * 1.1f && peak (change) <= loudest * 1.02f,
+               "rearrange: changing the order while a note plays has no click and no swell (biggest step " + juce::String (biggestStep (change), 4) + ", the note alone " + juce::String (steadyStep, 4)
+                   + "; loudest " + juce::String (peak (change), 4) + ", the note alone " + juce::String (loudest, 4) + ")");
+
+        // Back to the standard order: the sound it had before, and the act text it had before, byte for byte.
+        moved.order = standardStripOrder;
+        b.engine.mixer().setChannel (0, moved);
+        b.run (0.5);
+        const double back = strength (b.last (4, 0.2), 440.0, b.rate);
+        check (std::abs (back / eqFirst - 1.0) < 0.001 && ! b.engine.mixer().actText().contains ("order="),
+               "rearrange: put back in the standard order the channel sounds as it did (" + db (back) + ") and its act saves exactly as an act from before rearranging did (no order line)");
+
+        // Moves made faster than the warm-up still end on the last order asked for.
+        for (const auto& o : { compFirst, StripOrder { stripOpto, stripEq, stripGate, stripEnhancer, stripWarmth, stripComp, stripInsert }, compFirst })
+        {
+            moved.order = o;
+            b.engine.mixer().setChannel (0, moved);
+            b.run (0.03);
+        }
+        b.run (0.5);
+        check (std::abs (strength (b.last (4, 0.2), 440.0, b.rate) / compFirstLevel - 1.0) < 0.001,
+               "rearrange: three changes of order made quicker than the warm-up still end on the last one asked for");
+    }
+
+    // ---- Rearrange: the order in act files and the rig's memory, and what a stereo pair does with it ----
+    {
+        Mixer mixer;
+        auto s = defaultMixerSetup();
+        s.channel[2].order = { stripGate, stripEnhancer, stripWarmth, stripComp, stripEq, stripInsert, stripOpto };
+        s.channel[0].link = true;
+        s.channel[0].order = { stripOpto, stripGate, stripEnhancer, stripWarmth, stripEq, stripComp, stripInsert };
+        const auto plainAct = [] { Mixer m; return m.actText(); }();
+        mixer.setAll (s);
+        const auto text = mixer.stateText();
+
+        Mixer other;
+        other.loadStateText (text);
+        const auto& c2 = other.setup().channel[2];
+        const bool kept = c2.order == s.channel[2].order && other.setup().channel[1].order == s.channel[0].order && other.setup().channel[3].order == standardStripOrder;
+        const bool written = text.contains ("order=gate,enhancer,warmth,mixcomp,mixeq,comp,la2a") && ! plainAct.contains ("order=");
+
+        // Hand-made or damaged lines still give a whole order; a file with no order line is the standard order.
+        const auto partial = stripOrderFromText ("la2a, mixeq, mixeq, valve-echo");
+        const bool mended = partial == StripOrder { stripOpto, stripEq, stripGate, stripEnhancer, stripWarmth, stripComp, stripInsert }
+                            && stripOrderFromText ({}) == standardStripOrder && validStripOrder (partial) && ! validStripOrder ({ 0, 0, 1, 2, 3, 4, 5 })
+                            && stripOrderFromText (stripOrderText (s.channel[0].order)) == s.channel[0].order;
+        other.loadStateText (plainAct);
+        const bool oldFile = other.setup().channel[2].order == standardStripOrder;
+
+        check (kept && written && mended && oldFile && other.reportText().isNotEmpty() && mixer.reportText().contains ("REARRANGED: gate > source enhancer > warmth > compressor > EQ"),
+               "rearrange: an order is kept in the act (as block ids) and the rig's memory and comes back; the right side of a stereo pair takes the left's; an act from before (no order line) is the standard order; "
+               "a damaged order line still gives every block once; and the report says which channels are rearranged");
+    }
+
     // ---- presets: acts, venues, monitors, outputs ----
     {
         Bench b;

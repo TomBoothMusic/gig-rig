@@ -238,3 +238,16 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 | **Put one back** | Pick a backup to put back. It goes in place when the app restarts; what was there is kept first as **Before restore**. |
 | **Restart now**, **Forget it** | Close and open the app so a waiting backup goes in; or drop the waiting backup. |
 | **Notes**, **Save notes** | Tom's notes for a later Claude: kept on the rig, backed up, and at the end of the report. |
+
+## A mixer channel's Order page
+
+Added 3 Dec 2026 with Rearrange (`docs/mixer.md`, "Rearranging a channel").
+
+| Label | Means |
+| --- | --- |
+| **Order** (a channel's page, top right) | The channel's processing blocks in the order the sound meets them, to move them. **Moving**, **▲ Here**, **▼ Here** as on the Effects Order page. |
+| **⇅** (beside a channel's number) | This channel's blocks are not in the standard order. |
+| **Standard** / **Rearranged** | The channel's order is the one it starts with, or has been changed. |
+| **Reset** | Puts the standard order back (it asks first). |
+| **IN · In 5 · Trim** | The channel's input and Trim: always first, cannot be moved. |
+| **OUT · Loops · Fader · Sends** | Where loops leave and rejoin, then the fader and sends: always after the whole chain. |

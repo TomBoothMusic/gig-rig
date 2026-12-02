@@ -558,6 +558,30 @@ const mixViews = () =>
         .concat (m.fx.map ((f, i) => ({ id: 'fx' + i, label: f.name, cls: 'v-fx' })));
 };
 
+/** The order the sound meets a channel's blocks: their places in ch.strip, first to last (Rearrange, 3 Dec 2026).
+    A rig from before sends none, which is the standard order. */
+const standardOrder = (ch) => ch.strip.map ((b, i) => i);
+const stripOrder = (ch) =>
+{
+    const o = Array.isArray (ch.order) ? ch.order.slice() : [];
+    const whole = o.length === ch.strip.length && o.every ((k, i) => o.indexOf (k) === i && k >= 0 && k < ch.strip.length);
+    return whole ? o : standardOrder (ch);
+};
+const isStandardOrder = (ch) => stripOrder (ch).every ((k, i) => k === i);
+
+/** One send on a channel's Sends page as an upright fader, well apart from the next (Tom, 3 Dec 2026: sliders lying close
+    together are too easy to bump, mainly on the landscape screens). Dragged, never jumped, like the faders page; the
+    Adjust knob turns the one last touched. cls gives it the colour of where it goes (main, a monitor, a fill, an effect). */
+const sendFader = (label, cls, db, change) =>
+{
+    let now = db;
+    const f = GR.fader (db, (v) => { now = v; change (v); });
+    const el = h ('div', { class: 'send ' + cls }, h ('div', { class: 'send-name', text: label }), f);
+    return GR.adjustable (el, label, { text: () => GR.db (now),
+        step: (dir, fine) => { now = GR.stepDb (now, dir * (fine ? 0.1 : 1)); change (now); GR.render(); } });
+};
+const sendNote = (label, cls, text) => h ('div', { class: 'send none ' + cls }, h ('div', { class: 'send-name', text: label }), h ('p', { class: 'hint', text }));
+
 /** The signal chain of one mixer channel, top to bottom: the input, its own processing in the order the sound meets it, then where it is sent. */
 function channelItems (c)
 {
@@ -575,7 +599,7 @@ function channelItems (c)
             GR.param ({ id: 'pan', label: 'Pan', unit: '', min: -1, max: 1, def: 0, kind: 'knob' }, ch.pan, (v) => { ch.pan = v; set ('pan', v); }),
             h ('div', { class: 'param' }, h ('label', { text: 'IEM' }),
                 GR.select (iemChoices, ch.iem || 0, (v) => { ch.iem = Number (v); GR.send ({ op: 'mix.ch', c, key: 'iem', value: ch.iem }, true).then (() => GR.render()); }, 'IEM')) ] },
-    ].concat (ch.strip.map ((b, i) => blockItem ('ch' + c + '.' + i, b, {
+    ].concat (stripOrder (ch).map ((i) => blockItem ('ch' + c + '.' + i, ch.strip[i], {
         rta: { where: 'ch', i: c },
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'ch', i: c, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('chp' + c + '.' + i + id, { op: 'mix.param', where: 'ch', i: c, slot: i, id, value }),
@@ -583,19 +607,19 @@ function channelItems (c)
         // An in-ear channel has one send: its fader, into that singer's in-ears, before any main fader.
         ch.iem ? { ico: 'sends', label: 'IEM', title: iemName (ch) + ' (pre-fader)', build: () => [
             h ('p', { class: 'note iem', text: ch.iemLive ? 'Not in the main mix.' : (GR.state.mixer.outputs[ch.iem] || {}).inEars ? 'Silent: the voice it copies is off.' : 'Silent: that monitor is set to a wedge.' }),
-            GR.level (iemName (ch), ch.fader, (v) => { ch.fader = v; set ('fader', v); }),
+            h ('div', { class: 'sends' }, sendFader (iemName (ch), 'v-iem', ch.fader, (v) => { ch.fader = v; set ('fader', v); })),
             // Its own reverb, heard only in these in-ears (30 Nov 2026).
             ch.iemVerb ? [
                 h ('label', { class: 'inline' }, 'Rev', GR.toggle (!! ch.iemVerb.on, (on) => { ch.iemVerb.on = on; set ('iemVerb', on); }, 'Rev')),
                 GR.param ({ id: 'rev', label: 'Rev', unit: '', min: 0, max: 10, def: 2, kind: 'knob' }, ch.iemVerb.amount, (v) => { ch.iemVerb.amount = v; set ('iemVerbAmount', v); }),
                 GR.param ({ id: 'decay', label: 'Decay', unit: '', min: 0, max: 10, def: 3, kind: 'knob' }, ch.iemVerb.decay, (v) => { ch.iemVerb.decay = v; set ('iemVerbDecay', v); }) ] : null ] }
-        : { ico: 'sends', label: 'Sends', build: () => [
-            GR.level ('Main', ch.fader, (v) => { ch.fader = v; set ('fader', v); }),
+        : { ico: 'sends', label: 'Sends', build: () => h ('div', { class: 'sends' },
+            sendFader ('Main', 'v-main', ch.fader, (v) => { ch.fader = v; set ('fader', v); }),
             monitorsOf (m).map ((o, i) => (ch.monTaken || [])[i]
-                ? h ('p', { class: 'hint', text: o.name + ': IEM ch' })
-                : GR.level (o.name, ch.mon[i], (v) => { ch.mon[i] = v; set ('mon' + i, v); })),
-            ownFills (m).map ((x) => GR.level (x.o.name, (ch.fill || [])[x.i], (v) => { ch.fill[x.i] = v; set ('fill' + x.i, v); })),
-            m.fx.map ((f, i) => GR.level (f.name + (ch.fxSong[i] ? ' (song)' : ''), ch.fx[i], (v) => { ch.fx[i] = v; set ('fx' + i, v); })) ] },
+                ? sendNote (o.name, 'v-mon', 'IEM ch')
+                : sendFader (o.name, 'v-mon', ch.mon[i], (v) => { ch.mon[i] = v; set ('mon' + i, v); })),
+            ownFills (m).map ((x) => sendFader (x.o.name, 'v-fill', (ch.fill || [])[x.i], (v) => { ch.fill[x.i] = v; set ('fill' + x.i, v); })),
+            m.fx.map ((f, i) => sendFader (f.name + (ch.fxSong[i] ? ' (song)' : ''), 'v-fx', ch.fx[i], (v) => { ch.fx[i] = v; set ('fx' + i, v); }))) },
     ]);
 }
 
@@ -687,16 +711,83 @@ function mixPage (root, page)
     const items = kind === 'ch' ? channelItems (i) : kind === 'fx' ? fxItems (i) : outputItems (i);
     const what = kind === 'ch' ? 'channel' : kind === 'fx' ? 'effect' : 'output';
 
-    // The place in the chain is remembered by kind, so stepping to the next channel stays on the same block.
-    GR.ui.mixRail = GR.ui.mixRail || {};
-    const picked = GR.clamp (GR.ui.mixRail[kind] || 0, 0, items.length - 1);
     tint (root, kind === 'ch' ? channelColour (list[i]) : kind === 'fx' ? colourOfName (list[i].name) : '');
+    if (kind === 'ch' && page.order) return mixOrderPage (root, i);
+
+    // The place in the chain is remembered by kind and by name, so stepping to the next channel stays on the
+    // same block even where that channel's blocks are in another order.
+    GR.ui.mixRail = GR.ui.mixRail || {};
+    GR.ui.mixRailName = GR.ui.mixRailName || {};
+    const named = items.findIndex ((it) => it.label === GR.ui.mixRailName[kind]);
+    const picked = named >= 0 ? named : GR.clamp (GR.ui.mixRail[kind] || 0, 0, items.length - 1);
 
     root.append (
         pageHead (() => { GR.ui.mixPage = null; GR.render(); }, 'Faders', list[i].name + (kind === 'out' ? ' output' : ''),
-            (kind === 'ch' ? 'Ch ' : kind === 'fx' ? 'FX ' : 'Out ') + (i + 1) + '/' + list.length,
-            stepButtons (i, list.length, (to) => { GR.ui.mixPage = { kind, i: to }; GR.render(); }, what)),
-        chainPage (items, picked, (n) => { GR.ui.mixRail[kind] = n; GR.render(); }));
+            (kind === 'ch' ? 'Ch ' : kind === 'fx' ? 'FX ' : 'Out ') + (i + 1) + '/' + list.length + (kind === 'ch' && ! isStandardOrder (list[i]) ? ' · ⇅' : ''),
+            [kind === 'ch' ? h ('button', { class: 'btn', 'aria-label': 'Order of this channel\'s processing', onclick: () => { GR.ui.mixPage = { kind, i, order: true }; GR.ui.mixMoving = null; GR.render(); } }, 'Order') : null]
+                .concat (stepButtons (i, list.length, (to) => { GR.ui.mixPage = { kind, i: to }; GR.render(); }, what))),
+        chainPage (items, picked, (n) => { GR.ui.mixRail[kind] = n; GR.ui.mixRailName[kind] = items[n].label; GR.render(); }));
+}
+
+/** Rearrange (Tom's end-of-project goal, built 3 Dec 2026, docs/mixer.md "Rearranging a channel"): a channel's
+    blocks in a new order, the same way as the Effects screen's Order page: tap a block, then tap its new place.
+    Input (Trim) is always first and the sends always last; loops leave and rejoin after the whole chain. The rig
+    warms a new order up unheard and fades across to it, so it can be changed while playing. */
+function mixOrderPage (root, c)
+{
+    const m = GR.state.mixer, ch = m.channels[c];
+    const order = stripOrder (ch);
+    const moving = GR.ui.mixMoving;
+    const isMoving = moving !== null && moving !== undefined;
+    const toChannel = (label) =>
+    {
+        GR.ui.mixMoving = null;
+        GR.ui.mixPage = { kind: 'ch', i: c };
+        if (label) { GR.ui.mixRailName = GR.ui.mixRailName || {}; GR.ui.mixRailName.ch = label; }
+        GR.render();
+    };
+    const setOrder = async (next) =>
+    {
+        const r = await GR.send ({ op: 'mix.order', c, order: next }, true);
+        if (r && r.ok) ch.order = next;
+        GR.render();
+    };
+
+    const tapRow = (at) =>
+    {
+        if (! isMoving) { GR.ui.mixMoving = at; GR.render(); return; }
+        GR.ui.mixMoving = null;
+        if (moving === at) { GR.render(); return; }
+        const next = order.slice();
+        next.splice (at, 0, next.splice (moving, 1)[0]);
+        setOrder (next);
+    };
+
+    const row = (k, at) =>
+    {
+        const b = ch.strip[k], type = typeOf (b.type), name = shortName (type.name);
+        const picked = moving === at, target = isMoving && ! picked;
+        return h ('div', { class: 'forder-row' + (picked ? ' moving' : '') + (target ? ' target' : '') + (b.on ? '' : ' off') },
+            h ('button', { class: 'forder-main', onclick: () => tapRow (at), 'aria-label': picked ? 'Put ' + type.name + ' back' : target ? 'Move here' : 'Move ' + type.name },
+                h ('span', { class: 'forder-n', text: String (at + 1) }),
+                h ('span', { class: 'forder-name' }, h ('b', { text: name }), h ('small', { text: picked ? 'Moving' : target ? (at < moving ? '▲ Here' : '▼ Here') : type.name })),
+                h ('span', { class: 'bnav-go', text: picked ? '✕' : target ? '⇥' : '⇅' })),
+            h ('button', { class: 'forder-led' + (b.on ? ' on' : ''), 'aria-label': type.name + (b.on ? ' on' : ' off'),
+                onclick: () => { b.on = ! b.on; GR.send ({ op: 'mix.param', where: 'ch', i: c, slot: k, id: 'on', value: b.on }, true); GR.render(); } }, h ('i'), h ('small', { text: b.on ? 'On' : 'Off' })),
+            h ('button', { class: 'btn tiny ghost forder-open', 'aria-label': 'Open ' + type.name, onclick: () => toChannel (name) }, 'Edit'));
+    };
+
+    root.append (
+        pageHead (() => toChannel(), ch.name, 'Order', 'Ch ' + (c + 1) + ' · ' + (isStandardOrder (ch) ? 'Standard' : 'Rearranged'),
+            isStandardOrder (ch) ? null : h ('button', { class: 'btn', onclick: () => GR.ask ('Put this channel\'s processing back in the standard order?', 'Put it back',
+                () => setOrder (standardOrder (ch))) }, 'Reset')),
+        isMoving && ch.strip[order[moving]]
+            ? h ('div', { class: 'note forder-note', text: 'Moving ' + shortName (typeOf (ch.strip[order[moving]].type).name) + ': tap its new place.' }) : null,
+        ch.link || ch.linked ? h ('p', { class: 'hint', text: 'Stereo pair: both sides.' }) : null,
+        h ('div', { class: 'forder' },
+            h ('div', { class: 'forder-jack', text: 'IN · In ' + ch.socket + ' · Trim' }),
+            order.map (row),
+            h ('div', { class: 'forder-jack', text: 'OUT · Loops · ' + (ch.iem ? 'IEM' : 'Fader · Sends') })));
 }
 
 function presetSheet()

@@ -65,6 +65,20 @@ constexpr float mixOffDb = -90.0f;      // a fader or send at or below this is o
 constexpr int stripGate = 0, stripEnhancer = 1, stripWarmth = 2, stripEq = 3, stripComp = 4, stripInsert = 5, stripOpto = 6, numStripBlocks = 7;
 /** The first blocks (gate, source enhancer, warmth, EQ) are the channel's tone; from here on it is the compressors. A monitor can take its sends between the two. */
 constexpr int stripSplit = 4;
+/** The order a channel's blocks run in (Tom's Rearrange, 3 Dec 2026, docs/mixer.md "Rearranging a channel"):
+    each entry is a block's place in MixChannelSetup::strip (stripGate, stripEq ...), first to last. The
+    blocks keep their places in the strip whatever the order, so presets and the screens find them as
+    before. Input (Trim) is always first and is not in it; the sends, the fader and the loops come after it. */
+using StripOrder = std::array<int, numStripBlocks>;
+constexpr StripOrder standardStripOrder { stripGate, stripEnhancer, stripWarmth, stripEq, stripComp, stripInsert, stripOpto };
+/** Whether an order holds every block exactly once. */
+bool validStripOrder (const StripOrder&) noexcept;
+/** An order as act files keep it, the blocks' ids with commas ("gate,enhancer,warmth,mixeq,mixcomp,comp,la2a").
+    THE IDS ARE SAVED ON TOM'S DISK: never rename one. */
+juce::String stripOrderText (const StripOrder&);
+/** And back. An id not known or listed twice is passed over, and a block left out goes after the
+    ones listed, in the standard order, so any text gives a whole order. */
+StripOrder stripOrderFromText (const juce::String&);
 /** Where each block sits in an output's processing (MixOutputSetup::chain). */
 constexpr int outEq = 0, outNotches = 1, outComp = 2, outBus = 3, outTape = 4, outLimiter = 5, outDelay = 6, numOutBlocks = 7;
 
@@ -106,6 +120,7 @@ struct MixChannelSetup
     int directReturn = -1;              // sound-crew direct out: this channel alone (live and looped, before its EQ) on a return; -1 = none
     bool link = false;                  // stereo: the next channel is this one's right side and follows every setting (this one pans left, that one right)
     fx::ChainModel strip;               // gate, enhancer, warmth, mixeq | mixcomp, the 1176-style compressor (comp), the LA-2A style one (la2a)
+    StripOrder order = standardStripOrder;      // the order the sound meets those blocks (3 Dec 2026); the strip itself stays in the order above
     // The recording mix (Tom, 28 Nov 2026): a second balance of the same channels, only ever written to a file.
     float recDb = 0.0f;                 // this much louder or quieter than in the main mix (it follows the fader and the mute); mixOffDb = not in it
     float recPan = 0.0f;                // its own pan, -1 left .. 1 right
@@ -198,6 +213,10 @@ public:
     void setFx (int f, const MixFxSetup&);
     void setOutput (int o, const MixOutputSetup&);
     void setAll (const MixerSetup&);
+    /** A new order for a channel's blocks (Rearrange) is never heard at once: it runs silently beside the
+        old one for reorderWarmSeconds, so its compressors and gates have settled, then takes over in a
+        fade of reorderFadeSeconds. No click, no swell. */
+    static constexpr double reorderWarmSeconds = 0.1, reorderFadeSeconds = 0.02;
     /** The Recording tab's own settings. They are saved with the act. */
     void setRecord (const MixRecordSetup&);
 
@@ -460,7 +479,17 @@ private:
 
     struct Chan
     {
-        fx::Chain strip, strip2;        // the tone blocks, then the compressors (stripSplit)
+        // The blocks run as two chains: up to and including the EQ, then the rest (in the standard order: the
+        // tone blocks, then the compressors). A monitor taking its sends "after the EQ" and the EQ's live
+        // picture take the sound between the two. There are two pairs (3 Dec 2026): a new order is built on
+        // the pair not in use, which warms up beside the one playing and then takes over in a short fade, so
+        // its compressors and gates are already working when it is heard. In the standard order with no
+        // rearranging only pair 0 ever runs, exactly as before there were two.
+        std::array<fx::Chain, 2> strip, strip2;
+        std::atomic<int> pair { 0 };    // the pair the message thread has set up to play
+        std::atomic<int> livePair { 0 };    // the pair the audio thread plays now (told back for the message thread)
+        StripOrder runOrder = standardStripOrder;   // message thread: the order the set-up pair runs
+        std::array<int, numStripBlocks> place {};   // message thread: where each block runs, chain * 100 + index (for its meter)
         fx::Chain verb;                 // an in-ear channel's own reverb (worked on only while it feeds its monitor)
         std::atomic<bool> on { false }, mute { false };
         std::atomic<int> socket { -1 }, record { 0 }, direct { -1 };
@@ -479,6 +508,7 @@ private:
         std::array<Glide, numMixFills> fillL, fillR;
         std::array<Glide, numMixFx> fxG;
         bool wasOn = false;
+        int changeTo = -1, changePos = 0;   // a change of pair under way: the pair coming in, and how far it has got
         bool tunedOut = false;          // silent for the tuner, or on the way back from it
         float tuneMain = 1.0f;          // how much of the live sound the main mix gets: 0 while tuning with the monitors kept
     };
@@ -573,6 +603,7 @@ private:
     float fastStep = 0.0f, slowStep = 0.0f, masterStep = 0.0f;
     std::vector<float> laneData, stray, silence, directData;
     std::vector<float> chanPre, chanMid, chanPost;      // each channel's live sound before, between and after its two strips
+    std::vector<float> altMid, altPost;                 // a channel's new order warming up (one channel at a time)
     std::array<const float*, 64> loopFeed {};
     std::array<bool, numMixChannels> stripped {};
     std::array<bool, 8> directUsed {};

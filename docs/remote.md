@@ -249,6 +249,12 @@ orders as before, and nothing about the sound.
   "The gear faces" below).
 - **The picked fader.** The buttons under the faders and the arrow keys stand in for the board's
   Adjust knob (ENC 6), which will turn whichever fader was last touched.
+- **Rearrange** (3 Dec 2026, `docs/mixer.md` "Rearranging a channel"). A channel's page has
+  **Order** at the top right: its blocks as big rows, moved like the Effects Order page (tap one,
+  tap its new place), with Input fixed first and the loops, fader and sends fixed last. The rail
+  down the left of a channel's page follows the channel's `order`, and the block picked is
+  remembered by name, so stepping to a channel in another order stays on the same block.
+  (`mixOrderPage`, `GR.ui.mixPage.order`, `GR.ui.mixMoving`.)
 - For a developer: a page is kept in `GR.ui.mixPage` (`{ kind: 'ch' | 'fx' | 'out', i }`) or
   `GR.ui.fxPage` (`{ c, i }`), and `chainPage`, `blockItem` and `pageHead` in `remote/screens.js`
   build one. A new kind of page should start with `pageHead` so the way back is always in the
@@ -494,6 +500,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `mix.ch` | `c`, `key` (`fader`, `mute`, `pan`, `trim`, `on`, `mon0`, `mon1`, `fill0`, `fill1`, `fx0` to `fx3`, `iem` (0 ordinary, 1 or 2 an in-ear channel for that monitor), an in-ear channel's own reverb `iemVerb` (on or off), `iemVerbAmount` and `iemVerbDecay` (0 to 10), `recLevel`, `recPan`, and `rec` whose value is `none`, `raw`, `effects`, `looper` or `processed`), `value` |
 | `mix.out` | `o`, `key` (`level`, `mute`; a monitor's `inEars`, which also makes it stereo on its pair of sockets, or mono as a wedge; a fill's `follow`; `preFader` on any but the main), `value`. Outputs are 0 main, 1 and 2 the monitors, 3 and 4 the fills |
 | `mix.fx` | `f`, `key` (`ret`, `on`, `mon0`, `mon1`, `fill0`, `fill1`, `lowCut`, `highCut`, `recLevel`), `value` |
+| `mix.order` | `c`, `order`: every place in the channel's `strip`, first to last (the state's `order`, Rearrange, 3 Dec 2026). Refused unless each block is there once. The rig warms the new order up unheard and fades across |
 | `mix.param` | `where` (`ch`, `out`, `fx`, `fxeq`, `rec` for the recording mix's own chain), `i`, `slot`, `id` (`on` switches the block), `value` |
 | `mix.rta` | The EQ curve's live picture. `where` (`ch`, `out`, or `off` to stop), `i`, `before` (true = before its EQ). The page asks again every two seconds; the rig stops five seconds after the last ask. The picture comes in the live data as `rta` |
 | `mix.preset` | `kind` (`act`, `venue`, `monitors`), `name` |

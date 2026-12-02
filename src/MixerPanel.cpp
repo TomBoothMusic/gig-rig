@@ -1240,7 +1240,10 @@ void MixerPanel::finishDetail()
     {
         const bool iem = mixer.setup().channel[(size_t) s.index].iem > 0;
         rail.push_back ({ "Input", 0b101, -1 });
-        blocks();
+        // The blocks in the order the sound meets them (a channel can be rearranged on the board screen, 3 Dec 2026).
+        for (const int k : mixer.setup().channel[(size_t) s.index].order)
+            if (k >= 0 && k < (int) chain.slots.size())
+                rail.push_back ({ blockName (chain.slots[(size_t) k].type), 0, k });
         if (! iem)                  // an in-ear channel's only send is its fader
             rail.push_back ({ "Sends", 0b010, -1 });
     }
