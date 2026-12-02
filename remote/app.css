@@ -645,3 +645,4 @@ html.rail .pads.brow .pad-fn { font-size: 16px; }
 .health li.lv1 span, .health li.lv2 span { color: inherit; }
 h2.lv1 { color: #f2a93b; } h2.lv2 { color: #ff5a52; }
 textarea.notes { width: 100%; box-sizing: border-box; min-height: 110px; font: inherit; font-size: 15px; background: var(--panel2); color: inherit; border: 1px solid var(--line, #333); border-radius: 6px; padding: 8px; }
+.page-pad { opacity: .75; cursor: default; border-style: dashed; }

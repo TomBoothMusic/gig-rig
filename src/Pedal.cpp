@@ -9,11 +9,12 @@ namespace
     // Board switch (0 = SW 1) -> pedal switch. See pedalSwitchForBoardSwitch in Pedal.h.
     constexpr int boardTable[numBoardSwitches] = { 0, 1, 2, 3, 4, 5,          // SW 1 to 6: tracks
                                                    9, 11, 12, 6, 7, 8,        // SW 7 bass = CTL3, SW 8 tuner, SW 9 tap, SW 10 bank, SW 11 undo, SW 12 all
-                                                   10, 13, 14, 15, 16 };      // SW 13 FX A = CTL4, SW 14 to 17 FX B to E
+                                                   10, 13, 14, 15, 16,        // SW 13 FX A = CTL4, SW 14 to 17 FX B to E
+                                                   17 };                      // SW 18 PAGE (added 2 Dec 2026; where it sits in the top row is Tom's call)
 
     // SAVED IN SONG FILES (switch lines, looper links). Never change one, only add.
     const char* const fileWords[numPedalSwitches] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "CTL3", "CTL4",
-                                                      "TUNER", "TAP", "FX B", "FX C", "FX D", "FX E" };
+                                                      "TUNER", "TAP", "FX B", "FX C", "FX D", "FX E", "PAGE" };
 }
 
 int pedalSwitchForBoardSwitch (int boardSw) noexcept
@@ -45,6 +46,7 @@ juce::String pedalSwitchName (int sw)
         case 14: return "FX C";
         case 15: return "FX D";
         case 16: return "FX E";
+        case 17: return "PAGE";
         default: return {};
     }
 }
@@ -58,6 +60,7 @@ juce::String pedalSwitchRole (int sw)
     if (sw == 9 || sw == 10) return "external footswitch";
     if (sw == tunerSwitch)  return "tuner";
     if (sw == tapSwitch)    return "tap tempo";
+    if (sw == pageSwitch)   return "page, and held: FX D and E change song";
     if (sw >= 13 && sw < numPedalSwitches) return "effect switch";
     return {};
 }
@@ -408,7 +411,10 @@ juce::String PedalInput::reportText() const
         if (seenSwitches[(size_t) sw].presses > 0)
             board.add (pedalSwitchName (sw) + " " + juce::String (seenSwitches[(size_t) sw].presses));
 
-    lines.add ("Board-only switches pressed (SW 8, SW 9, FX B to E): " + (board.isEmpty() ? juce::String ("none") : board.joinIntoString (", ")));
+    lines.add ("Board-only switches pressed (SW 8, SW 9, FX B to E, PAGE): " + (board.isEmpty() ? juce::String ("none") : board.joinIntoString (", ")));
+    const auto made = pageKeys.counts();
+    lines.add ("PAGE: " + juce::String (made[0]) + " previous song, " + juce::String (made[1]) + " next song (PAGE held + FX D or E), "
+               + juce::String (made[2]) + " page down (tap), " + juce::String (made[3]) + " page up (hold); pages are not sent anywhere yet (no Bluetooth keyboard part)");
     return lines.joinIntoString ("\n") + "\n";
 }
 

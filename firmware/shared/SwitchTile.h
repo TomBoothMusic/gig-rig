@@ -23,7 +23,7 @@ constexpr int side = 240;               // the screens are 240 x 240 dots
 constexpr int maxItems = 4;             // things stacked on one tile, top to bottom
 constexpr int maxText = 15;             // letters in one item
 constexpr int maxLanePictures = 3;
-constexpr int maxScreens = 17;          // the board has 17 footswitches, each with its own screen
+constexpr int maxScreens = 18;          // the board has 18 footswitches (PAGE added 2 Dec 2026), each with its own screen
 
 /** A colour as the screens take it: 5 bits red, 6 green, 5 blue. */
 typedef uint16_t Colour;

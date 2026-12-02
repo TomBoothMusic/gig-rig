@@ -273,6 +273,7 @@ function switchesPage (root, d)
 
     const tile = (sw) =>
     {
+        if (sw === 17) return GR.pageTile();
         const code = sw < 9 ? d.banks[bank][sw] : 0;
         const what = GR.describe (code);
         const extras = d.links.filter ((l) => l.src === switchSource (bank, sw) && GR.linkKnown (l.tgt));
@@ -317,7 +318,7 @@ function switchPage (root, d, bank, sw)
 
     paint (root, pageColours.switches);
 
-    // Step along the switches of this bank, in the order they sit (the RC-600's 11, or the board's 17).
+    // Step along the switches of this bank, in the order they sit (the RC-600's 11, or the board's 18).
     const order = GR.padOrder ();
     const steps = GR.stepButtons (Math.max (0, order.indexOf (sw)), order.length, (to) => go ({ kind: 'switch', bank, sw: order[to] }), 'switch');
 

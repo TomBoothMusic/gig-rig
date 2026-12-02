@@ -644,7 +644,7 @@ function followFeet (f)
         {
             if (n > (feetSeen[sw] || 0))
             {
-                stepped = sw;
+                if (sw !== 17) stepped = sw;        // PAGE has no page of its own to open
                 GR.lastFoot = { sw, at: performance.now() };
                 document.querySelectorAll ('[data-foot="' + sw + '"]').forEach ((e) =>
                 {
@@ -964,8 +964,10 @@ window.addEventListener ('hashchange', () => { if (window.GIGRIG_DEMO && ! windo
 // three rows as they sit on the board, back row (FX) at the top of the screen and the tracks nearest Tom.
 
 /** Board switch (0 = SW 1) to pedal switch: Pedal.cpp boardTable. Keep the two the same. */
-GR.boardTable = [0, 1, 2, 3, 4, 5, 9, 11, 12, 6, 7, 8, 10, 13, 14, 15, 16];
-const boardJobs = ['1', '2', '3', '4', '5', '6', 'Bass', 'Tuner', 'Tap', 'Bank', 'Undo', 'All', 'FX A', 'FX B', 'FX C', 'FX D', 'FX E'];
+GR.boardTable = [0, 1, 2, 3, 4, 5, 9, 11, 12, 6, 7, 8, 10, 13, 14, 15, 16, 17];      // board SW 1 to 18 (src/Pedal.cpp)
+const boardJobs = ['1', '2', '3', '4', '5', '6', 'Bass', 'Tuner', 'Tap', 'Bank', 'Undo', 'All', 'FX A', 'FX B', 'FX C', 'FX D', 'FX E', 'Page'];
+// Where PAGE (SW 18, 2 Dec 2026) sits in the top row: Tom's call, 'left' until he says (design doc, Control).
+GR.pageAt = 'left';
 
 /** True to draw the board's three rows: the choice on a Switches page, else the board when its controller has been heard. */
 GR.boardView = () =>
@@ -976,11 +978,12 @@ GR.boardView = () =>
 
 /** The rows of pedal switches to draw, top of the screen first. */
 GR.padRows = () => GR.boardView()
-    ? [[12, 13, 14, 15, 16], [6, 7, 8, 9, 10, 11], [0, 1, 2, 3, 4, 5]].map ((row) => row.map ((b) => GR.boardTable[b]))
+    ? [GR.pageAt === 'left' ? [17, 12, 13, 14, 15, 16] : GR.pageAt === 'middle' ? [12, 13, 17, 14, 15, 16] : [12, 13, 14, 15, 16, 17],
+       [6, 7, 8, 9, 10, 11], [0, 1, 2, 3, 4, 5]].map ((row) => row.map ((b) => GR.boardTable[b]))
     : [[0, 1, 2, 3, 4, 5, 6, 7, 8], [9, 10]];
 
 /** Every switch in the order the pages step through them. */
-GR.padOrder = () => GR.boardView() ? GR.boardTable.slice() : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+GR.padOrder = () => GR.boardView() ? GR.boardTable.filter ((sw) => sw !== 17) : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];     // PAGE has no job to set
 
 /** The small number or word in a pad's corner: "3", "CTL3"; on the board "SW 10". */
 GR.padNumber = (sw) =>
@@ -1000,7 +1003,7 @@ GR.padName = (sw) =>
 GR.switchSource = (bank, sw) => sw < 9 ? 13 + bank * 9 + sw : sw < 11 ? 42 + (sw - 9) : 200 + (sw - 11);
 
 /** The switch a link source number is a press of, or -1 (any bank for CTL3, CTL4 and the board's own). */
-GR.sourceSwitch = (src) => src >= 13 && src <= 30 ? (src - 13) % 9 : src === 42 || src === 43 ? src - 33 : src >= 200 && src <= 205 ? src - 189 : -1;
+GR.sourceSwitch = (src) => src >= 13 && src <= 30 ? (src - 13) % 9 : src === 42 || src === 43 ? src - 33 : src >= 200 && src <= 206 ? src - 189 : -1;
 
 /** The RC-600 / Board choice for the switch pages. */
 GR.pedalViewChips = () => GR.chips ([{ id: 'rc600', label: 'RC-600' }, { id: 'board', label: 'Board' }], GR.boardView() ? 'board' : 'rc600',
@@ -1010,5 +1013,12 @@ GR.pedalViewChips = () => GR.chips ([{ id: 'rc600', label: 'RC-600' }, { id: 'bo
 GR.padGrid = (tile) => h ('div', { class: 'pad-rows' + (GR.boardView() ? ' board' : '') },
     GR.padRows().map ((row, i) => h ('div', { class: 'pads' + (GR.boardView() ? ' brow n' + row.length : i ? ' ctl' : '') }, row.map (tile))));
 
-/** What the board's SW 8 and SW 9 do when nothing else is on them (MainComponent): "Tuner", "Tap"; else ''. */
-GR.ownJob = (sw) => sw === 11 ? 'Tuner' : sw === 12 ? 'Tap' : '';
+/** What the board's SW 8, SW 9 and SW 18 do when nothing else is on them (MainComponent): "Tuner", "Tap", "Page"; else ''. */
+GR.ownJob = (sw) => sw === 11 ? 'Tuner' : sw === 12 ? 'Tap' : sw === 17 ? 'Page' : '';
+
+/** PAGE (board SW 18) on the Build and Effects Switches pages: nothing can be put on it, so it is a plain tile saying what it does. */
+GR.pageTile = () => h ('div', { class: 'pad build page-pad', 'data-foot': 17 },
+    h ('span', { class: 'pad-n', text: GR.padNumber (17) }),
+    h ('span', { class: 'pad-fn', text: 'Page' }),
+    h ('span', { class: 'pad-fx', text: 'Hold + D/E: song' }));
+

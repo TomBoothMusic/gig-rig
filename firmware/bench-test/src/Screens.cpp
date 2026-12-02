@@ -51,15 +51,15 @@ constexpr int programVersion = 2;
 //
 //   selectByChips = false (the bench): one Teensy pin per screen, listed in selectPins.
 //       Add a screen by adding its pin to the list.
-//   selectByChips = true (the "board" build, for the plywood test board and the finished board; untried): the CS pins of all 17
+//   selectByChips = true (the "board" build, for the plywood test board and the finished board; untried): the CS pins of all 18
 //       screens come from three 74HC595 chips in a chain, which listen to the same clock and
 //       data wires as the screens and need ONE Teensy pin (chipLatchPin) between them. That is
-//       how 17 screens fit the Teensy's pin budget. Screen 1 is the first chip's output QA,
-//       screen 9 the second chip's QA, screen 17 the third chip's QA. The first chip is the one
+//       how 18 screens fit the Teensy's pin budget. Screen 1 is the first chip's output QA,
+//       screen 9 the second chip's QA, screen 17 the third chip's QA and screen 18 (PAGE) its QB. The first chip is the one
 //       whose SER (pin 14) is wired to the Teensy's pin 11; its QH' (pin 9) feeds the next chip's SER.
 #ifdef GIGRIG_BOARD
 constexpr bool selectByChips = true;
-constexpr uint32_t screenSpeed = 12000000;      // 17 screens on long wires: a little gentler
+constexpr uint32_t screenSpeed = 12000000;      // 18 screens on long wires: a little gentler
 #else
 constexpr bool selectByChips = false;
 constexpr uint32_t screenSpeed = 16000000;      // gentle enough for breadboard jumper wires

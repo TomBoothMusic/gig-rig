@@ -61,6 +61,8 @@ public:
         std::array<bool, numPedalSwitches> held {};
         double bpm = 0.0;
         bool tunerOn = false;               // the board's SW 8 shows it (when nothing else is on that switch)
+        bool pageHeld = false;              // PAGE is down: FX D and FX E show the songs they would load
+        juce::String previousSong, nextSong;    // empty at the ends of the list
     };
 
     /** Reads the rig as it is now. Message thread. */
@@ -109,6 +111,8 @@ public:
     /** Where messages go. Unset, they go to the controller's MIDI output (found by its name);
         the self-test sets it to catch them. */
     std::function<void (const juce::MidiMessage&)> sendMidi;
+    /** The songs before and after the loaded one (empty at the ends), for FX D and E while PAGE is held. Message thread. */
+    std::function<std::pair<juce::String, juce::String>()> songsAround;
     /** False in the self-test: no real MIDI device is looked for or opened. */
     void setUseRealDevices (bool b) noexcept            { realDevices = b; }
     bool outputIsOpen() const noexcept                  { return output != nullptr; }

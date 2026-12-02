@@ -304,6 +304,7 @@ function switchesPage (root)
 
     const tile = (sw) =>
     {
+        if (sw === 17) return GR.pageTile();
         const mine = rows.filter ((r) => r.sw === sw);
         const first = mine[0];
         const words = first ? rowWords (first) : null;

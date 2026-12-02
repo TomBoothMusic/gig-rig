@@ -427,10 +427,11 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
                "switch screens: each bench screen shows the switch chosen for it");
 
         // The board (2 Dec 2026): a controller with 17 screens puts each one above its own switch.
-        check (screens.switchForScreen (0, 17) == 0 && screens.switchForScreen (2, 17) == 2 && screens.switchForScreen (7, 17) == tunerSwitch
-                 && screens.switchForScreen (9, 17) == 6 && screens.switchForScreen (12, 17) == 10 && screens.switchForScreen (16, 17) == 16
-                 && screens.switchForScreen (17, 17) == -1 && screens.switchForScreen (0, 3) == 5,
-               "switch screens: on the board each screen shows the switch under it (SW 8 the tuner, SW 10 bank, SW 13 FX A), on the bench the ones picked");
+        check (screens.switchForScreen (0, 18) == 0 && screens.switchForScreen (2, 18) == 2 && screens.switchForScreen (7, 18) == tunerSwitch
+                 && screens.switchForScreen (9, 18) == 6 && screens.switchForScreen (12, 18) == 10 && screens.switchForScreen (16, 18) == 16
+                 && screens.switchForScreen (17, 18) == pageSwitch && screens.switchForScreen (18, 18) == -1 && screens.switchForScreen (16, 17) == 16
+                 && screens.switchForScreen (0, 3) == 5,
+               "switch screens: on the board each screen shows the switch under it (SW 8 the tuner, SW 10 bank, SW 13 FX A, SW 18 PAGE), on the bench the ones picked");
 
         {
             auto board = in;
@@ -446,10 +447,28 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
             screens.update (in);
         }
 
+        // PAGE (2 Dec 2026): held, FX D and FX E show the songs they would load, over whatever effect is on them.
+        {
+            auto board = in;
+            board.effect[(size_t) nextSongSwitch].used = true;
+            board.pageHeld = true;
+            board.previousSong = "Wagon Wheel";
+            board.nextSong = "";
+            screens.update (board);
+            const bool heldLook = screens.face (pageSwitch).words.contains ("held") && screens.face (previousSongSwitch).words.contains ("< Prev")
+                                  && screens.face (previousSongSwitch).words.contains ("Wagon Wheel") && screens.face (nextSongSwitch).words.contains ("Last song");
+            board.pageHeld = false;
+            screens.update (board);
+            check (heldLook && screens.face (pageSwitch).words.contains ("tap page down") && ! screens.face (previousSongSwitch).words.contains ("Prev")
+                     && ! screens.face (nextSongSwitch).words.contains ("Last song"),
+                   "switch screens: PAGE held turns FX D and E into the previous and next song (\"Last song\" at the end), let go they are effects again");
+            screens.update (in);
+        }
+
         // The controller answers: the app believes it, and sends as many screens as it says it has.
         check (! screens.controllerAnswering(), "switch screens: before the controller answers, the tab says it has not");
         Status status;
-        status.program = 2; status.screens = 17; status.tilesHeard = 40;
+        status.program = 2; status.screens = 18; status.tilesHeard = 40;
         uint8_t body[maxMessage];
         const int n = encodeStatus (status, body);
         screens.handleMidi ("Teensy MIDI", juce::MidiMessage::createSysExMessage (body, n));
@@ -459,8 +478,8 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
         int newScreens = 0;      // the three bench screens have theirs already
         for (int s = 3; s < maxScreens; ++s)
             newScreens += tilesFor (s) > 0 ? 1 : 0;
-        check (screens.controllerAnswering() && screens.controllerStatus().screens == 17 && newScreens == numPedalSwitches - 3 && screens.statusLine().contains ("17 screens"),
-               "switch screens: when the controller answers that it has 17 screens, every switch the app knows gets a screen");
+        check (screens.controllerAnswering() && screens.controllerStatus().screens == 18 && newScreens == numPedalSwitches - 3 && screens.statusLine().contains ("18 screens"),
+               "switch screens: when the controller answers that it has 18 screens, every switch the app knows gets a screen");
 
         st.show = showDemoPage;
         st.page = 4;

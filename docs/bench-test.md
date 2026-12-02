@@ -86,7 +86,7 @@ be settled before the final wiring; the design doc has the suggestion (Hardware,
 
 ## The plywood test board (the "board" program)
 
-Decided by Tom on 2 Dec 2026: a plywood board with the real control parts (17 footswitches, 17
+Decided by Tom on 2 Dec 2026: a plywood board with the real control parts (18 footswitches, 18
 screens, 6 knobs, the Teensy and the pad) run from the laptop, so the control side is proven
 before the PC, the interface and the enclosure. Every part moves into the enclosure later. Tom's
 step-by-step page is the "Plywood test board" artifact in the project (layout, hole template,
@@ -96,11 +96,11 @@ It has its own program, `GigRig-Controller-Board.hex`, beside the bench one on t
 and loaded the same way. It is the same code built with `GIGRIG_BOARD` (the `board` part of
 `firmware/bench-test/platformio.ini`), and adds:
 
-- **All 17 screens** chosen through three 74HC595 chips (`selectByChips` in `Screens.cpp`):
+- **All 18 screens** chosen through three 74HC595 chips (`selectByChips` in `Screens.cpp`):
   Teensy pin 10 is the chips' latch, the chips share the screens' clock (13) and data (11).
   Screen 1 is the first chip's QA. The screens run a little slower than on the bench (12 MHz).
-- **17 footswitches**: 1 to 16 on an MCP23017 at address 0x20 on pins 18 (SDA) and 19 (SCL),
-  switch 1 to 8 on GPA0 to GPA7, 9 to 16 on GPB0 to GPB7; switch 17 on pin 33. Each switch goes
+- **18 footswitches** (the 18th, PAGE, added 2 Dec 2026; where it sits in the top row is Tom's call): 1 to 16 on an MCP23017 at address 0x20 on pins 18 (SDA) and 19 (SCL),
+  switch 1 to 8 on GPA0 to GPA7, 9 to 16 on GPB0 to GPB7; switch 17 on pin 33, switch 18 (PAGE) on pin 34; its screen is the third 74HC595's QB. Each switch goes
   to ground. Read once a millisecond; a press is sent about 2 ms after the contact closes.
 - **6 knobs** (ENC 1 to 6: MAIN, MON 1, MON 2, SONG, PA/VENUE, ADJUST): A, B and push on pins
   0-1-2, 3-4-5, 24-25-26, 27-28-29, 30-31-32, 36-37-38, the common legs to ground. Watched 5,000
@@ -116,7 +116,7 @@ phone charger), sharing only ground with the Teensy. The finished board needs it
 for the same reason (design doc, Power).
 
 **What the messages are.** `firmware/shared/BoardControls.h`, built into the controller and the
-app: channel 1, switches CC 40 to 56 (127 down, 0 up), knob turns CC 60 to 65 (64 plus the
+app: channel 1, switches CC 40 to 57 (127 down, 0 up), knob turns CC 60 to 65 (64 plus the
 clicks), knob pushes CC 70 to 75. The switch and knob logic (debouncing, counting clicks) is in
 that file too, so the app's self-test checks it against bouncing pretend contacts
 (`src/BoardSelfTest.cpp`, part `board`). Only add numbers, never change one.
@@ -124,10 +124,12 @@ that file too, so the app's self-test checks it against bouncing pretend contact
 **What the app does with them** (`src/BoardInput.*`, `src/BoardKnobs.*`):
 
 - Every board switch is a switch the songs know (`src/Pedal.h`, `pedalSwitchForBoardSwitch`; since
-  2 Dec 2026 all 17): SW 1 to 6 are the RC-600's track switches 1 to 6, SW 10 its bank switch (7),
+  2 Dec 2026 all 18): SW 1 to 6 are the RC-600's track switches 1 to 6, SW 10 its bank switch (7),
   SW 11 undo/redo (8), SW 12 all start/stop (9), SW 7 (bass) is CTL3 and SW 13 (FX A) is CTL4, so
-  a song does the same from either pedal. SW 8 (tuner), SW 9 (tap) and SW 14 to 17 (FX B to E) are
-  the board's own. With nothing else on them SW 8 turns the tuner on and off and SW 9 taps the
+  a song does the same from either pedal. SW 8 (tuner), SW 9 (tap), SW 14 to 17 (FX B to E) and SW 18 (PAGE) are
+  the board's own. PAGE is a modifier (`PageModifier` in `src/Pedal.h`): held, FX D is previous song and FX E
+  next song, and their effects never hear those presses; tapped alone it is page down, held alone page up (counted
+  in the report until the Bluetooth keyboard part exists). With nothing else on them SW 8 turns the tuner on and off and SW 9 taps the
   tempo; any of them can take an effect (Effects > Switches) or a combo (Build > Links). The phone
   and tablet draw the three rows once the controller has been heard, or when **Board** is picked
   on a Switches page. Each of the 17 screens shows the switch under it.

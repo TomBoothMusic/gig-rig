@@ -100,7 +100,7 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
             }
         }
 
-        check (all, "board: every footswitch, knob turn and knob push comes back as itself (17 switches, 6 knobs)");
+        check (all, "board: every footswitch, knob turn and knob push comes back as itself (18 switches, 6 knobs)");
 
         check (bc::turnMessage (0, 100).value == 127 && bc::turnMessage (0, -100).value == 1 && bc::clicksInOneMessage (100) == 63,
                "board: a fast turn of more clicks than one message carries is sent in pieces, never wrapped round");
@@ -225,14 +225,14 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
 
         const bool once = std::all_of (uses.begin(), uses.end(), [] (int n) { return n == 1; });
         check (once && unmapped == 0 && numBoardSwitches == bc::numSwitches,
-               "board: every one of the 17 pedal switches has exactly one board switch, and every board switch is one");
+               "board: every one of the 18 pedal switches has exactly one board switch, and every board switch is one");
 
         bool back = true;
         for (int sw = 0; sw < numPedalSwitches; ++sw)
             back = back && pedalSwitchForBoardSwitch (boardSwitchForPedalSwitch (sw)) == sw;
         check (back && boardSwitchForPedalSwitch (tunerSwitch) == 7 && boardSwitchForPedalSwitch (tapSwitch) == 8
-                 && pedalSwitchForBoardSwitch (13) == 13 && pedalSwitchForBoardSwitch (16) == 16 && pedalSwitchForBoardSwitch (17) == -1,
-               "board: SW 8 is the tuner switch, SW 9 tap tempo, SW 14 to 17 FX B to E, and the table reads both ways");
+                 && pedalSwitchForBoardSwitch (13) == 13 && pedalSwitchForBoardSwitch (16) == 16 && pedalSwitchForBoardSwitch (17) == pageSwitch && pedalSwitchForBoardSwitch (18) == -1,
+               "board: SW 8 is the tuner switch, SW 9 tap tempo, SW 14 to 17 FX B to E, SW 18 PAGE, and the table reads both ways");
 
         // The words saved in song files: the RC-600's as before, the board's own added, every one read back.
         bool words = true;
@@ -240,7 +240,7 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
             words = words && pedalSwitchFromWords (pedalSwitchWords (sw)) == sw && pedalSwitchWords (sw).isNotEmpty();
         check (words && pedalSwitchWords (0) == "1" && pedalSwitchWords (8) == "9" && pedalSwitchWords (9) == "CTL3" && pedalSwitchWords (10) == "CTL4"
                  && pedalSwitchWords (tunerSwitch) == "TUNER" && pedalSwitchWords (tapSwitch) == "TAP" && pedalSwitchWords (13) == "FX B"
-                 && pedalSwitchFromWords ("fx e") == 16 && pedalSwitchFromWords ("FXB") == 13 && pedalSwitchFromWords ("bass") == 9
+                 && pedalSwitchWords (pageSwitch) == "PAGE" && pedalSwitchFromWords ("page") == pageSwitch && pedalSwitchFromWords ("fx e") == 16 && pedalSwitchFromWords ("FXB") == 13 && pedalSwitchFromWords ("bass") == 9
                  && pedalSwitchFromWords ("FX A") == 10 && pedalSwitchFromWords ("10") == -1 && pedalSwitchFromWords ("") == -1,
                "board: switch words in song files read back (1 to 9, CTL3, CTL4, TUNER, TAP, FX B to FX E; BASS and FX A are CTL3 and CTL4)");
 
@@ -267,8 +267,8 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
                  && pedalSwitchName (pedalSwitchForBoardSwitch (6)) == "CTL3" && pedalSwitchName (pedalSwitchForBoardSwitch (12)) == "CTL4",
                "board: the front row is the six tracks, SW 10 bank, SW 11 undo, SW 12 all start/stop, SW 7 (bass) CTL3 and SW 13 (FX A) CTL4");
 
-        check (boardSwitchName (0) == "SW 1 (track 1)" && boardSwitchName (16) == "SW 17 (FX E)" && boardEncoderName (4) == "ENC 5 (PA/VENUE)"
-                 && boardSwitchName (17).isEmpty() && boardEncoderName (6).isEmpty(),
+        check (boardSwitchName (0) == "SW 1 (track 1)" && boardSwitchName (16) == "SW 17 (FX E)" && boardSwitchName (17) == "SW 18 (PAGE)" && boardEncoderName (4) == "ENC 5 (PA/VENUE)"
+                 && boardSwitchName (18).isEmpty() && boardEncoderName (6).isEmpty(),
                "board: switches and knobs are named as on the design doc's mock-up");
     }
 
@@ -291,12 +291,52 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
                "board: its switches reach the pedal at once, in order (the RC-600's numbers, and the board's own for SW 8 and FX D), and nothing else does");
 
         const auto report = board.reportText();
-        check (report.contains ("SW 3 (track 3)") && report.contains ("SW 8 (tuner)") && report.contains ("4 of 17 footswitches seen")
+        check (report.contains ("SW 3 (track 3)") && report.contains ("SW 8 (tuner)") && report.contains ("4 of 18 footswitches seen")
                  && report.contains ("as the RC-600's Switch 3") && report.contains ("the board's own (SW 8 Tuner)"),
                "board: the report lists every switch, what it stands in for, and which have been seen");
 
         BoardInput quiet;
         check (quiet.reportText().contains ("Nothing heard"), "board: with no controller the report says so");
+    }
+
+    // ---- PAGE (SW 18, Tom's idea of 2 Dec 2026): a page turner, and held, FX D and FX E change song ----
+    {
+        using D = PageModifier::Does;
+        const auto ev = [] (int sw, PedalEvent::Kind k, double t) { PedalEvent e; e.sw = sw; e.kind = k; e.seconds = t; return e; };
+        constexpr auto down = PedalEvent::Kind::down, up = PedalEvent::Kind::up, hold = PedalEvent::Kind::hold;
+
+        PageModifier p;
+        check (p.event (ev (pageSwitch, down, 1.0)) == D::swallow && p.isHeld() && p.event (ev (pageSwitch, up, 1.2)) == D::pageDown && ! p.isHeld(),
+               "page: a tap on PAGE is page down, and nothing else hears PAGE");
+        check (p.event (ev (pageSwitch, down, 2.0)) == D::swallow && p.event (ev (pageSwitch, up, 2.0 + PageModifier::holdSeconds + 0.1)) == D::pageUp,
+               "page: PAGE held alone and let go is page up");
+
+        p.event (ev (pageSwitch, down, 3.0));
+        const auto next = p.event (ev (nextSongSwitch, down, 3.3));
+        const auto nextHold = p.event (ev (nextSongSwitch, hold, 5.3));
+        const auto pageUpWhileFxHeld = p.event (ev (pageSwitch, up, 5.4));
+        const auto nextUp = p.event (ev (nextSongSwitch, up, 5.5));
+        check (next == D::nextSong && nextHold == D::swallow && pageUpWhileFxHeld == D::swallow && nextUp == D::swallow,
+               "page: PAGE held + FX E is next song; FX E's hold and release stay away from its effect even after PAGE is let go, and PAGE turns no page");
+
+        p.event (ev (pageSwitch, down, 6.0));
+        check (p.event (ev (previousSongSwitch, down, 6.1)) == D::previousSong && p.event (ev (previousSongSwitch, up, 6.2)) == D::swallow
+                 && p.event (ev (previousSongSwitch, down, 6.3)) == D::previousSong && p.event (ev (previousSongSwitch, up, 6.35)) == D::swallow
+                 && p.event (ev (pageSwitch, up, 6.4)) == D::swallow,
+               "page: PAGE held + FX D is previous song, again on a second press, and no page is turned");
+
+        check (p.event (ev (nextSongSwitch, down, 7.0)) == D::pass && p.event (ev (nextSongSwitch, up, 7.1)) == D::pass
+                 && p.event (ev (previousSongSwitch, down, 7.2)) == D::pass && p.event (ev (13, down, 7.3)) == D::pass && p.event (ev (2, down, 7.4)) == D::pass,
+               "page: without PAGE, FX D, FX E and every other switch pass straight through");
+
+        p.event (ev (pageSwitch, down, 8.0));
+        check (p.event (ev (2, down, 8.1)) == D::pass && p.event (ev (14, down, 8.1)) == D::pass,
+               "page: while PAGE is held, switches other than FX D and E still work (a loop can be played)");
+        p.event (ev (pageSwitch, up, 8.2));
+
+        const auto made = p.counts();
+        check (made[0] == 2 && made[1] == 1 && made[2] == 2 && made[3] == 1, "page: what it did is counted for the report");
+        check (pedalSwitchName (pageSwitch) == "PAGE" && pedalSwitchRole (pageSwitch).startsWith ("page"), "page: it is named PAGE");
     }
 
     // ---- a knob's push: a push, or a hold at one second ----

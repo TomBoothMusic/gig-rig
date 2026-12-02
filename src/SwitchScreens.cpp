@@ -1,5 +1,7 @@
 #include "SwitchScreens.h"
 
+#include <tuple>
+
 #include "effects/Registry.h"
 #include "effects/harmony/Harmony.h"
 
@@ -190,6 +192,7 @@ SwitchScreens::Inputs SwitchScreens::readRig (AudioEngine& engine, PedalInput& p
         in.held[(size_t) sw] = seen[(size_t) sw].down;
 
     in.tunerOn = engine.tuner().isOn();
+    in.pageHeld = pedal.page().isHeld();
 
     auto& rack = engine.effects();
     in.bpm = rack.effectsTempo() > 0.0 ? rack.effectsTempo() : snap.bpm;
@@ -301,6 +304,27 @@ SwitchScreens::Face SwitchScreens::faceFor (int sw, const Inputs& in) const
         Face f;
         f.tile = dimTile (sw == 0 ? "LOCKED" : " ");
         f.words = sw == 0 ? "\"LOCKED\", the controls are locked" : "dim, the controls are locked";
+        return f;
+    }
+
+    // The board's PAGE switch, and FX D and E while it is held (Pedal.h, PageModifier): the song each would load.
+    if (sw == pageSwitch)
+    {
+        Face f;
+        f.tile = wordsTile (in.pageHeld ? colours::yellow : colours::white, "Page", in.pageHeld ? "D/E: song" : "tap dn hold up", now.offLook);
+        f.words = in.pageHeld ? "\"Page\", held: FX D and E change song" : "\"Page\", tap page down, hold page up";
+        return f;
+    }
+
+    if (in.pageHeld && (sw == previousSongSwitch || sw == nextSongSwitch))
+    {
+        const bool next = sw == nextSongSwitch;
+        const auto& name = next ? in.nextSong : in.previousSong;
+        Face f;
+        f.tile = name.isEmpty() ? dimTile (next ? "Last song" : "First song")
+                                : wordsTile (colours::yellow, next ? "Next >" : "< Prev", name.substring (0, 14).toRawUTF8(), now.offLook);
+        f.words = name.isEmpty() ? juce::String (next ? "\"Last song\", no next song" : "\"First song\", no previous song")
+                                 : juce::String (next ? "\"Next >\", " : "\"< Prev\", ") + name;
         return f;
     }
 
@@ -493,7 +517,14 @@ void SwitchScreens::follow (AudioEngine& e, PedalInput& p)
 void SwitchScreens::timerCallback()
 {
     if (engine != nullptr && pedal != nullptr)
-        update (readRig (*engine, *pedal));
+    {
+        auto in = readRig (*engine, *pedal);
+
+        if (in.pageHeld && songsAround != nullptr)
+            std::tie (in.previousSong, in.nextSong) = songsAround();
+
+        update (in);
+    }
 }
 
 void SwitchScreens::lookForController()

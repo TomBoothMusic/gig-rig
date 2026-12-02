@@ -21,11 +21,11 @@ GR.makeDemoRig = (data) =>
     // Track states, as in the rig: 0 empty, 1 armed, 2 recording, 3 closing, 4 playing, 5 overdubbing, 6 stopping, 7 stopped
     const freshLooper = () => ({ bank: 0, cur: 0, bar: 0, t0: 0, tracks: Array.from ({ length: 6 }, () => ({ s: 0, a: false, d: false, u: false, len: 0, start: 0, at: 0, next: 4, last: 0, downAt: 0, hold: 0 })) });
 
-    /** A song captured before 2 Dec 2026 lists the RC-600's 11 switches: the board's own six (src/Pedal.h) are added. */
+    /** A song captured before 2 Dec 2026 lists the RC-600's 11 switches: the board's own seven (src/Pedal.h) are added. */
     const allSwitches = (list) =>
     {
-        const boardOwn = ['SW 8 Tuner', 'SW 9 Tap', 'FX B', 'FX C', 'FX D', 'FX E'];
-        while (list.length < 17) list.push ({ name: boardOwn[list.length - 11], effects: '' });
+        const boardOwn = ['SW 8 Tuner', 'SW 9 Tap', 'FX B', 'FX C', 'FX D', 'FX E', 'PAGE'];
+        while (list.length < 18) list.push ({ name: boardOwn[list.length - 11], effects: '' });
         return list;
     };
 
@@ -35,7 +35,7 @@ GR.makeDemoRig = (data) =>
         rig.state.demo = true;
         rig.state.build = 'the demo (a copy of ' + data.state.build + ')';
         rig.state.rig = { open: true, device: 'Pretend audio (the demo)', rate: 96000, buffer: 64, pedal: false, locked: false, warnings: [] };
-        // Data captured before 2 Dec 2026 knows the RC-600's 11 switches only: add the board's own six (src/Pedal.h) and the 12 rows.
+        // Data captured before 2 Dec 2026 knows the RC-600's 11 switches only: add the board's own seven (src/Pedal.h) and the 12 rows.
         rig.state.switches = allSwitches (rig.state.switches);
         if (! rig.state.maxSwitchRows) rig.state.maxSwitchRows = 12;
         if (rig.state.board === undefined) rig.state.board = false;
@@ -262,13 +262,13 @@ GR.makeDemoRig = (data) =>
         if (st().breakMusic[kind] && bm.playing && bm.up) { breakStep(); bm.up = false; bm.faded++; bm.knobOnBreak = false; }
     };
 
-    const feet = { down: new Set(), presses: Array (17).fill (0), taken: Array (17).fill (false), pickUntil: 0 };     // what the rig's live "feet" says (a finger on a pad is a foot)
+    const feet = { down: new Set(), presses: Array (18).fill (0), taken: Array (18).fill (false), pickUntil: 0 };     // what the rig's live "feet" says (a finger on a pad is a foot)
 
     const pedal = (sw, down) =>
     {
-        if (sw >= 0 && sw < 17) { if (down) { if (! feet.down.has (sw)) feet.presses[sw]++; feet.down.add (sw); } else feet.down.delete (sw); }
+        if (sw >= 0 && sw < 18) { if (down) { if (! feet.down.has (sw)) feet.presses[sw]++; feet.down.add (sw); } else feet.down.delete (sw); }
         // A Switches page is open: the foot only picks the switch (src/Pedal.h, SwitchPicking), and its release stays here too.
-        if (sw >= 0 && sw < 17 && (down ? (feet.taken[sw] = feet.pickUntil > now()) : feet.taken[sw])) { if (! down) feet.taken[sw] = false; return; }
+        if (sw >= 0 && sw < 18 && (down ? (feet.taken[sw] = feet.pickUntil > now()) : feet.taken[sw])) { if (! down) feet.taken[sw] = false; return; }
         clearTimeout (press.timers[sw]);
         if (! down) return;
         startedPlaying ('onSwitch');
