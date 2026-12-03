@@ -653,6 +653,9 @@ controls (the chorus is a light blue pedal with Rate and Depth, the tape delay a
   and gold overdrives, the amp, the amp head, the tape echo, the digital delay (now a wide green delay modeller with four small switches), the bass machine, the vocal harmony, the plate, and last the spring reverb unit, the round fuzz, the white booster, the red pitch pedal, the volume pedal and the tape machine); he passed the peak limiter, room reverb and wah as they were. His photographs are
   kept in the project's files (`gear-faces/reference-photos/`, one per effect id), never in this
   repository. Where Tom says a face is off, change its `FACES` entry and its finish class.
+  After his first look at the last six (3 Dec 2026): the round fuzz is a true circle with its name bent over a curve
+  (`nameArt: 'arc'`), the pitch pedal's name is drawn in straight-sided metal letters on the body and on the treadle's plate
+  (`nameArt: 'angular'`, `treadName`), and the spring reverb unit carries no badge (Tom: no logo rather than one that is not the real script).
 - **The pedalboard's small pictures** (the Effects screen's chain view and the board screen) are
   the same gear drawn small: `GR.pedalPicture` in `gear.js` builds each from the `m` part of its
   `FACES` entry (shape, which knobs show, a meter or display window), in the same finish class,
