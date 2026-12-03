@@ -160,9 +160,13 @@ void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& c
         health::Inputs in;
         in.audioOpen = true; in.device = "CQ12T"; in.rate = 96000.0; in.buffer = 64; in.dspPeak = 0.3; in.rc600 = true; in.freeGb = 200.0;
         in.nowMs = (juce::int64) 1000 * 24 * 60 * 60 * 1000; in.newestBackupMs = in.nowMs - 60 * 1000;
+        in.sockets = { { 0, "Vox 1", 0.2f }, { 2, "Elec", 0.5f } };
+        in.song = "Dirty Slap";
         auto lines = health::lines (in);
         check (health::worst (lines) == health::good, "health: a rig with everything right is all green");
-        check (lines.size() == 6 && lines[0].id == "audio" && lines[0].text == "CQ12T, 96 kHz, 64 samples.", "health: six lines, the audio line in words");
+        check (lines.size() == 8 && lines[0].id == "audio" && lines[0].text == "CQ12T, 96 kHz, 64 samples.", "health: eight lines, the audio line in words");
+        check (lines[1].id == "inputs" && lines[1].label == "In" && lines[1].text == "All 2 heard: Vox 1, Elec." && lines[2].id == "song" && lines[2].text == "\"Dirty Slap\" is loaded.",
+               "start-up check: the In and Song lines come straight after Audio, in words");
 
         const auto levelOf = [] (const health::Inputs& i, const char* id)
         {
@@ -201,6 +205,21 @@ void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& c
         x = in; x.locked = true;
         check (levelOf (x, "lock") == health::info, "health: the carry lock shows as a note");
         check (health::reportText (lines).contains ("OK    Audio: CQ12T"), "health: the report lists each line");
+
+        // ---- the start-up check's lines (3 Dec 2026) ----
+        x = in; x.sockets[1].held = 0.001f;         // -60 dBFS: only noise
+        check (levelOf (x, "inputs") == health::check && health::lines (x)[1].text.startsWith ("Not heard yet: Elec (in 3)."), "start-up check: a socket in use that has heard only noise is amber, by name and socket");
+        x.sockets[1].held = health::heardLevel;
+        check (levelOf (x, "inputs") == health::good, "start-up check: -50 dBFS counts as heard");
+        x.sockets[0].held = 1.0f;
+        check (levelOf (x, "inputs") == health::check && health::lines (x)[1].text.contains ("Hit full scale: Vox 1 (in 1). Turn its gain down."), "start-up check: a socket that touched full scale is amber");
+        x = in; x.sockets.clear();
+        check (levelOf (x, "inputs") == health::check, "start-up check: no socket in use is amber");
+        x = in; x.song = {};
+        check (levelOf (x, "song") == health::check, "start-up check: no song loaded is amber");
+        x = in; x.songProblems = { "The preset \"Gone\" is not in the Effect presets folder.", "Another." };
+        check (levelOf (x, "song") == health::check && health::lines (x)[2].text.contains ("\"Gone\"") && health::lines (x)[2].text.endsWith ("And 1 more on the Songs screen."),
+               "start-up check: a song that loaded with a problem is amber and says the first problem");
     }
 }
 

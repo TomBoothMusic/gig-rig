@@ -17,11 +17,23 @@ namespace health
 
     struct Line
     {
-        juce::String id;        // "audio", "dsp", "late", "pedal", "disk", "backup", "restore", "lock", "notes"
+        juce::String id;        // "audio", "inputs", "song", "dsp", "late", "pedal", "disk", "backup", "restore", "lock", "notes"
         Level level = good;
-        juce::String label;     // a short label: Audio, DSP, Late, Pedal, Disk, Backup, Restore, Lock
+        juce::String label;     // a short label: Audio, In, Song, DSP, Late, Pedal, Disk, Backup, Restore, Lock
         juce::String text;      // in words
     };
+
+    /** An input socket in use (a mixer channel that is on, or an effects chain that is on, with the mixer off), and the
+        loudest it has been since the app started or since the start-up check's Check again (AudioEngine::inputHeld). */
+    struct Socket
+    {
+        int socket = 0;                     // 0-based
+        juce::String name;
+        float held = 0.0f;                  // 0..1
+    };
+
+    /** Heard: the loudest moment reached -50 dBFS. Hot: it touched full scale (the interface's gain is too high). */
+    constexpr float heardLevel = 0.00316f, hotLevel = 0.99f;
 
     struct Inputs
     {
@@ -38,6 +50,9 @@ namespace health
         juce::String restoreAtStart;        // what Backup::applyPending said at this start
         juce::String restorePending;        // a backup waiting for the next start
         bool locked = false;
+        std::vector<Socket> sockets;        // the start-up check (3 Dec 2026): every socket in use, in socket order
+        juce::String song;                  // the loaded song's name; empty: none
+        juce::StringArray songProblems;     // what went wrong loading it (a preset not found ...)
     };
 
     std::vector<Line> lines (const Inputs&);

@@ -77,6 +77,8 @@ fills its inputs and sends the lines in `live` ten times a second. Green, amber 
 |---|---|---|---|
 | Audio | open, 96 kHz, 128 samples or less | buffer over 128, or under 88 kHz | no device open |
 | DSP | busiest block under 60% | 60 to 84% | 85% or more |
+| In | every socket in use has reached -50 dBFS since the start (or **Check again**) | one not heard yet, one that touched full scale, or none in use | |
+| Song | a song loaded with no problems | none loaded, or it loaded with a problem (a preset not found ...) | |
 | Late | no late blocks | 1 to 9 | 10 or more |
 | Pedal | RC-600 or board heard | neither | |
 | Disk | 20 GB or more free for recordings | 5 to 20 GB | under 5 GB |
@@ -85,3 +87,7 @@ fills its inputs and sends the lines in `live` ten times a second. Green, amber 
 | Lock | (a grey note while locked) | | |
 
 The lines are also in the report, under HEALTH. Change the limits in `src/Health.cpp` and its checks together.
+
+**In** and **Song** were added for the start-up check (3 Dec 2026, `docs/remote.md`, "The start-up check"). "In use" means the
+mixer's channels that are on (not in-ear channels, which share a voice's socket), or with the mixer off the effects chains that
+are on. The loudest each socket has been is kept by `AudioEngine::inputHeld`, beside the meters, and changes no sample.

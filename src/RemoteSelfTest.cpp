@@ -413,6 +413,16 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                     bk.documents = [] { return Backup::defaultDocuments(); };
                     bk.settings = [] { return Backup::defaultSettings(); };
                     rignotes::fileOverride = juce::File();
+
+                    // ---- the start-up check (3 Dec 2026): the In and Song lines, the meters, and Check again ----
+                    const auto l1 = api.live();
+                    const auto healthText = juce::JSON::toString (l1["health"]);
+                    const auto reset = cmd ("{\"op\":\"start.reset\"}");
+                    bool allUnheard = true;
+                    for (int i = 0; i < numMeteredInputs; ++i)
+                        allUnheard = allUnheard && engine.inputHeld (i) == 0.0f;
+                    check (healthText.contains ("\"inputs\"") && healthText.contains ("\"song\"") && l1["ins"].isArray() && fine (reset) && allUnheard,
+                           "remote: the start-up check has its In and Song lines and its meters, and Check again starts every socket unheard");
                 }
 
                 RecordingLibrary::useDrivesOverride = false;

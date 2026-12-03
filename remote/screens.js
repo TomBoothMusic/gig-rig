@@ -1383,6 +1383,13 @@ GR.screens.rig = (root) =>
         return;
     }
 
+    // ---- a page of its own: the start-up check (3 Dec 2026), the health list as big coloured tiles ----
+    if (page && page.kind === 'start')
+    {
+        startCheck (root);
+        return;
+    }
+
     GR.ui.rigPage = null;
 
     // ---- the health list: green, amber or red, one line each ----
@@ -1431,12 +1438,18 @@ GR.screens.rig = (root) =>
 
     const load = h ('b'), late = h ('b');
 
+    // The start-up check's door: one big button, coloured by the worst line (Tom: before every gig).
+    const startWord = h ('small');
+    const startButton = h ('button', { class: 'choice go start-door', onclick: () => { GR.ui.rigPage = { kind: 'start' }; GR.render(); } },
+        h ('b', { text: 'Start-up check' }), startWord);
+
     root.append (
         GR.demo ? h ('section', { class: 'card demo-card' },
             h ('h2', { text: 'This is the demo' }),
             h ('p', { text: 'Nothing here is connected to the rig, so nothing can break. The songs, sounds and mixer are a copy of Tom\'s laptop set-up. The looper is a simple stand-in that follows the switches, so the loops are pretend and the meters are made up.' }),
             h ('p', { class: 'hint', text: 'Loading a preset or a mixer set-up only says what would happen, because the demo does not have those files. Everything else can be changed, built, tried and saved, and is forgotten when the demo starts again.' }),
             h ('button', { class: 'btn', onclick: () => GR.ask ('Start the demo again from the beginning?', 'Start again', () => { GR.demoRig.reset(); GR.toast ('The demo is back at the start.'); }) }, 'Start the demo again')) : null,
+        startButton,
         h ('section', { class: 'card' }, healthHead, healthList),
         backupCard,
         h ('section', { class: 'card' },
@@ -1460,8 +1473,97 @@ GR.screens.rig = (root) =>
         load.textContent = Math.round ((l.load || 0) * 100) + '%';
         late.textContent = String (l.late || 0);
         drawHealth (l);
+        startButton.className = 'choice go start-door lv' + (l.worst || 0);
+        startWord.textContent = ['Ready to play.', 'Something to check first.', 'Something to fix first.'][l.worst || 0];
     });
 };
+
+/** The start-up check (3 Dec 2026, docs/remote.md "The start-up check"): one screen for the board, landscape first. Every line of
+ *  the health list (src/Health.cpp) as a big tile coloured green, amber or red, the In tile with a meter for each socket in use,
+ *  and one word across the top. Nothing here decides a colour: the rig does, so the report and the screen always agree. */
+function startCheck (root)
+{
+    const words = ['READY', 'CHECK', 'FIX FIRST'];
+    const banner = h ('div', { class: 'start-banner' });
+    const grid = h ('div', { class: 'start-grid' });
+    const tiles = {};
+    const meters = h ('div', { class: 'start-meters' });
+    const meterRows = {};
+    const back = () => { GR.ui.rigPage = null; GR.render(); };
+
+    // Where a tap on a tile goes: the place that fixes it.
+    const goes = {
+        song: () => GR.go ('songs', true),
+        backup: back,
+        restore: back,
+    };
+
+    const tileFor = (x) =>
+    {
+        if (tiles[x.id]) return tiles[x.id];
+        const label = h ('b'), word = h ('em'), text = h ('span');
+        const go = goes[x.id];
+        const el = h (go ? 'button' : 'div', { class: 'start-tile', onclick: go || null }, h ('div', { class: 'start-tile-head' }, label, word), text);
+        if (x.id === 'inputs') { el.classList.add ('wide'); el.append (meters); }
+        tiles[x.id] = { el, label, word, text };
+        return tiles[x.id];
+    };
+
+    const meterFor = (k) =>
+    {
+        if (meterRows[k.s]) return meterRows[k.s];
+        const bar = h ('i'), mark = h ('span', { class: 'start-mark' });
+        const row = h ('div', { class: 'start-meter' }, h ('b', { text: k.n }), h ('small', { text: 'in ' + k.s }), h ('div', { class: 'start-bar' }, bar), mark);
+        meterRows[k.s] = { row, bar, mark };
+        return meterRows[k.s];
+    };
+
+    const draw = (l) =>
+    {
+        const lines = l.health || [];
+        const worst = l.worst || 0;
+        banner.className = 'start-banner lv' + worst;
+        banner.textContent = lines.length ? words[worst] : 'Waiting for the rig';
+
+        const shown = lines.filter ((x) => x.id !== 'notes').map ((x) =>
+        {
+            const t = tileFor (x);
+            t.el.className = 'start-tile lv' + x.level + (x.id === 'inputs' ? ' wide' : '');
+            t.label.textContent = x.label;
+            t.word.textContent = ['OK', 'Check', 'Fix', 'Note'][x.level] || '';
+            t.text.textContent = x.text;
+            return t.el;
+        });
+
+        if (shown.length !== grid.children.length || shown.some ((el, i) => grid.children[i] !== el)) grid.replaceChildren (...shown);
+
+        const ins = l.ins || [];
+        const rows = ins.map ((k) =>
+        {
+            const m = meterFor (k);
+            m.bar.style.width = Math.round (GR.meterPos (k.pk) * 100) + '%';
+            m.row.className = 'start-meter' + (k.hot ? ' hot' : k.heard ? ' heard' : '');
+            m.mark.textContent = k.hot ? 'Full' : k.heard ? '\u2713' : '-';
+            return m.row;
+        });
+
+        if (rows.length !== meters.children.length || rows.some ((el, i) => meters.children[i] !== el)) meters.replaceChildren (...rows);
+    };
+
+    root.classList.add ('start-page');
+    root.append (
+        pageHead (back, 'Rig', 'Start-up check', 'Play or speak into every input.'),
+        h ('div', { class: 'start-top' },
+            banner,
+            h ('button', { class: 'choice start-act', onclick: () => GR.send ({ op: 'start.reset' }).then (() => GR.toast ('Every input starts again unheard.')) },
+                h ('b', { text: 'Check again' }), h ('small', { text: 'Inputs start unheard.' })),
+            h ('button', { class: 'choice start-act', onclick: () => GR.go ('looper', true) },
+                h ('b', { text: 'Ready' }), h ('small', { text: 'To the Looper.' }))),
+        grid);
+
+    GR.onLive = draw;
+    draw (GR.live || {});
+}
 
 /** The Rig screen's backup line follows the copy; the screen is drawn again when a copy starts or ends. */
 function watchBackup (line, more)

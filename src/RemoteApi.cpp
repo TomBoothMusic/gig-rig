@@ -966,6 +966,23 @@ juce::var RemoteApi::live()
 
         l->setProperty ("health", list);
         l->setProperty ("worst", (int) health::worst (all));
+
+        // The start-up check's meters (3 Dec 2026): each socket in use, its level now and the loudest since the start or Check again.
+        juce::Array<juce::var> ins;
+
+        for (const auto& k : socketsInUse())
+        {
+            auto* o = obj();
+            o->setProperty ("s", k.socket + 1);
+            o->setProperty ("n", k.name);
+            o->setProperty ("pk", tidy ((double) engine.takeRemoteInputPeak (k.socket)));
+            o->setProperty ("h", tidy ((double) k.held));
+            o->setProperty ("heard", k.held >= health::heardLevel);
+            o->setProperty ("hot", k.held >= health::hotLevel);
+            ins.add (juce::var (o));
+        }
+
+        l->setProperty ("ins", ins);
     }
     return juce::var (l);
 }
@@ -1410,7 +1427,51 @@ health::Inputs RemoteApi::healthInputs()
     in.restoreAtStart = Backup::atStart;
     in.restorePending = restorePending;
     in.locked = engine.rigLock().isLocked();
+    in.sockets = socketsInUse();
+
+    if (book.numEntries() > 0 && book.currentIndex() >= 0 && book.currentIndex() < book.numEntries())
+    {
+        in.song = book.currentEntry().name;
+        in.songProblems = book.lastProblems();
+    }
+
     return in;
+}
+
+std::vector<health::Socket> RemoteApi::socketsInUse() const
+{
+    std::vector<health::Socket> all;
+    const auto add = [&all, this] (int socket, const juce::String& name)
+    {
+        if (socket < 0 || socket >= numMeteredInputs)
+            return;
+
+        for (const auto& k : all)
+            if (k.socket == socket)
+                return;
+
+        all.push_back ({ socket, name, engine.inputHeld (socket) });
+    };
+
+    if (engine.mixer().isOn())
+    {
+        for (const auto& ch : engine.mixer().setup().channel)
+            if (ch.on && ch.iem == 0)           // an in-ear channel shares its socket with a voice
+                add (ch.socket, ch.name);
+    }
+    else
+    {
+        for (int c = 0; c < EffectsRack::numChains; ++c)
+        {
+            const auto r = engine.effects().routing (c);
+
+            if (r.on)
+                add (r.source, r.name.isNotEmpty() ? r.name : "Chain " + juce::String (c + 1));
+        }
+    }
+
+    std::sort (all.begin(), all.end(), [] (const health::Socket& a, const health::Socket& b) { return a.socket < b.socket; });
+    return all;
 }
 
 juce::String RemoteApi::doBackup (const juce::String& op, const juce::var& c, juce::var& answer)
@@ -1899,6 +1960,11 @@ juce::var RemoteApi::command (const juce::var& c)
     else if (op.startsWith ("rec."))                                error = doRecord (op, c, answer);
     else if (op.startsWith ("recs.") || op.startsWith ("check."))   error = doRecordings (op, c, answer);
     else if (op.startsWith ("backup.") || op == "notes.set")        error = doBackup (op, c, answer);
+    else if (op == "start.reset")       // the start-up check's Check again: every socket starts unheard
+    {
+        engine.resetInputHeld();
+        error = {};
+    }
 
     if (error == "unknown")
         return failed ("This build of the rig does not know \"" + op + "\". The page may be newer than the rig.");
