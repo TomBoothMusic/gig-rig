@@ -1,6 +1,7 @@
 #include "AudioEngine.h"
 #include "BoardInput.h"
 #include "BoardKnobs.h"
+#include "BoardPins.h"
 #include "KickPad.h"
 #include "LooperLayout.h"
 #include "Pedal.h"
@@ -117,6 +118,31 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
         check (bc::firstSwitchCC + bc::numSwitches <= bc::firstTurnCC && bc::firstTurnCC + bc::numEncoders <= bc::firstPushCC
                  && bc::channel != padmsg::channel,
                "board: the switch, turn and push numbers do not overlap, and the kick pad keeps its own channel");
+
+        // The controller's pins (firmware/shared/BoardPins.h, the numbers its program is built from). Sixteen
+        // footswitches on one chip is what leaves the kick pad a pin: here that is held to on every build.
+        {
+            namespace pn = gigrig::pins;
+
+            juce::StringArray spare, twice;
+
+            for (int pin = 0; pin < pn::numTeensyPins; ++pin)
+            {
+                if (pn::jobsOnBoard (pin) == 0)  spare.add (juce::String (pin));
+                if (pn::jobsOnBoard (pin) > 1)   twice.add (juce::String (pin));
+            }
+
+            check (pn::boardHasNoClash() && pn::benchHasNoClash() && twice.isEmpty(),
+                   "board pins: no pin of the controller has two jobs, on the bench or on the board" + (twice.isEmpty() ? juce::String() : " (twice: " + twice.joinIntoString (", ") + ")"));
+            check (pn::canMeasure (pn::pad) && pn::jobsOnBoard (pn::pad) == 1 && pn::jobsOnBench (pn::pad) == 1
+                     && pn::quietSpare (pn::padSecondChoice) && ! pn::canMeasure (pn::switch17) && ! pn::canMeasure (pn::chipLatch),
+                   "board pins: the kick pad has a pin of its own that can measure, and a quiet second choice is kept spare");
+            check (pn::switchesOnChip + 2 == bc::numSwitches && pn::switchChipData == 18 && pn::switchChipClock == 19
+                     && pn::screenData == 11 && pn::screenClock == 13,
+                   "board pins: 16 footswitches on the chip and two on the Teensy make all 18; the chip and the screens are on the Teensy's fixed wires");
+            check (spare.joinIntoString (" ") == "6 7 15 16 17 20 21 22 23 35 39 40 41" && pn::freeOnBoard() == 13,
+                   "board pins: thirteen pins are spare (" + spare.joinIntoString (", ") + "); change the pin map in docs/bench-test.md when this changes");
+        }
 
         const juce::String name ("Gig Rig Controller");
         check (isBoardControlMessage (name, cc (1, 40, 127)) && isBoardControlMessage ("Teensy MIDI", cc (1, 75, 0))

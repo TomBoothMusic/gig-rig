@@ -23,6 +23,7 @@
 #include "Screens.h"
 
 #include "../../shared/SwitchTile.h"
+#include "../../shared/BoardPins.h"
 
 #include <Arduino.h>
 #include <SPI.h>
@@ -64,12 +65,13 @@ constexpr uint32_t screenSpeed = 12000000;      // 18 screens on long wires: a l
 constexpr bool selectByChips = false;
 constexpr uint32_t screenSpeed = 16000000;      // gentle enough for breadboard jumper wires
 #endif
-constexpr int selectPins[] = { 10, 7, 6 };
-constexpr int chipLatchPin = 10;
-constexpr int dcPin = 9;
-constexpr int resetPin = 8;
+// The numbers are in firmware/shared/BoardPins.h, with every other pin of the controller.
+constexpr const int* selectPins = gigrig::pins::benchScreenSelect;
+constexpr int chipLatchPin = gigrig::pins::chipLatch;
+constexpr int dcPin = gigrig::pins::screenDC;
+constexpr int resetPin = gigrig::pins::screenReset;
 
-constexpr int numScreens = selectByChips ? maxScreens : (int) (sizeof selectPins / sizeof selectPins[0]);
+constexpr int numScreens = selectByChips ? maxScreens : gigrig::pins::numBenchScreens;
 
 constexpr int rowsPerSlice = 8;                 // 8 rows = 3,840 bytes = 1.9 ms at 16 MHz
 constexpr uint32_t pageMillis = 6000;           // how long each sample page stays

@@ -1223,6 +1223,7 @@ GigRig --report report.txt      # write the device report, no window
 | `src/Mixer.*`, `src/MixerPanel.*`, `src/MixRecorder.*`, `src/MixerSelfTest.cpp` | The mixer, its tab, recording and its checks ([docs/mixer.md](docs/mixer.md)) |
 | `src/KickPad.*`, `src/KickPadPanel.*`, `src/KickPadSelfTest.cpp` | The kick pad test ([docs/kick-pad.md](docs/kick-pad.md)) |
 | `firmware/shared/PadMessages.h` | What the app and the board's controller say to each other about the kick pad, and the controller's pad logic. Built into both programs ([docs/kick-pad.md](docs/kick-pad.md), "The board's own pad") |
+| `firmware/shared/BoardPins.h` | Every pin of the board's controller in one place, built into both programs so a build stops if two jobs land on one pin ([docs/bench-test.md](docs/bench-test.md), "The controller's pin map") |
 | `src/BreakMusic.*`, `src/BreakMusicPanel.*`, `src/BreakMusicSelfTest.cpp` | Break music and the venue knob's hold ([docs/break-music.md](docs/break-music.md)) |
 | `src/Tuner.*`, `src/StrobeTuner.*`, `src/TunerStrip.*`, `src/TunerSelfTest.cpp` | The tuner and its full-screen strobe ([docs/tuner.md](docs/tuner.md)) |
 | `src/ExpressionPedal.*`, `src/ExpressionSelfTest.cpp` | A real expression pedal over MIDI ([docs/mixer.md](docs/mixer.md)) |

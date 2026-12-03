@@ -1,0 +1,172 @@
+// Which wire goes to which pin of the board's controller (a Teensy 4.1): the one place the pin
+// numbers are written down. The controller's program takes its pins from here, and the app is
+// built from this file too, so the app's self-test (part "board") proves on every build that no
+// pin has two jobs, that the kick pad sits on a pin that can measure a voltage, and how many pins
+// are still free. The table Tom wires from is in docs/bench-test.md ("The controller's pin map")
+// and on his plywood test board page: change a number here and change it in both.
+//
+// How the pad got its pin (Tom's decision, 28 Nov 2026). Read one pin each, 18 footswitches,
+// 6 knobs and the screens' wires fill the Teensy's 42 easy pins, with nothing left for the pad.
+// So footswitches 1 to 16 are read by one MCP23017 chip, which talks to the Teensy over two
+// wires (pins 18 and 19). That hands back fourteen pins: the pad takes one that can measure a
+// voltage (pin 14), and the rest are spare for whatever comes later.
+//
+// Plain C++14 with no Arduino and no JUCE, like the rest of firmware/shared.
+//
+// NOT YET RUN ON HARDWARE (3 Dec 2026). Before Tom has soldered anything a pin may still move.
+// After that, moving one means moving a wire on his board: ask first.
+
+#pragma once
+
+#include "BoardControls.h"
+
+namespace gigrig
+{
+namespace pins
+{
+constexpr int numTeensyPins = 42;       // the pins along the Teensy 4.1's two edges, 0 to 41
+
+//==============================================================================
+// The kick pad (both builds). Through its resistors and diodes, never straight to the pin.
+constexpr int pad = 14;                 // marked 14 and A0 on the Teensy
+
+/** The pin to move the pad to if the screens' clock next door (pin 13) ever shows up in the
+    pad's readings: a pin that can measure, with nothing on either side of it. */
+constexpr int padSecondChoice = 22;
+
+//==============================================================================
+// The screens (both builds). The Teensy's own fast screen wires are fixed on 11, 12 and 13.
+constexpr int screenData = 11;          // to every screen's SDA, and the first 74HC595's SER
+constexpr int screenDataBack = 12;      // nothing is wired to it, but the Teensy keeps it for the screen wires
+constexpr int screenClock = 13;         // to every screen's SCL, and every 74HC595's SRCLK
+constexpr int screenDC = 9;
+constexpr int screenReset = 8;
+constexpr int chipLatch = 10;           // board build: the three 74HC595 chips' RCLK
+constexpr int numBenchScreens = 3;
+constexpr int benchScreenSelect[numBenchScreens] = { 10, 7, 6 };   // bench build: one CS wire per screen
+
+//==============================================================================
+// The footswitches (board build). 1 to 16 are on the MCP23017: switch 1 to 8 on its GPA0 to
+// GPA7, switch 9 to 16 on GPB0 to GPB7, its A0, A1 and A2 to ground (address 0x20).
+constexpr int switchChipData = 18;      // SDA: the Teensy's two-wire pins are fixed on 18 and 19
+constexpr int switchChipClock = 19;     // SCL
+constexpr int switchChipAddress = 0x20;
+constexpr int switchesOnChip = 16;
+constexpr int switch17 = 33;            // FX E, straight to the Teensy
+constexpr int switch18 = 34;            // PAGE, straight to the Teensy
+
+//==============================================================================
+// The knobs (board build): ENC 1 to 6 are MAIN, MON 1, MON 2, SONG, PA/VENUE, ADJUST.
+struct Knob { int a, b, push; };
+constexpr Knob knobs[board::numEncoders] = { { 0, 1, 2 }, { 3, 4, 5 }, { 24, 25, 26 }, { 27, 28, 29 }, { 30, 31, 32 }, { 36, 37, 38 } };
+
+//==============================================================================
+// The checks. Everything below only reads the numbers above.
+
+/** True for the pins of a Teensy 4.1 that can measure a voltage (marked A0 to A17). */
+constexpr bool canMeasure (int pin)
+{
+    return (pin >= 14 && pin <= 27) || (pin >= 38 && pin <= 41);
+}
+
+/** How many jobs a pin has in the board build (the plywood test board and the finished board). */
+constexpr int jobsOnBoard (int pin)
+{
+    int jobs = 0;
+
+    jobs += pin == pad;
+    jobs += pin == screenData;
+    jobs += pin == screenDataBack;
+    jobs += pin == screenClock;
+    jobs += pin == screenDC;
+    jobs += pin == screenReset;
+    jobs += pin == chipLatch;
+    jobs += pin == switchChipData;
+    jobs += pin == switchChipClock;
+    jobs += pin == switch17;
+    jobs += pin == switch18;
+
+    for (int i = 0; i < board::numEncoders; ++i)
+    {
+        jobs += pin == knobs[i].a;
+        jobs += pin == knobs[i].b;
+        jobs += pin == knobs[i].push;
+    }
+
+    return jobs;
+}
+
+/** The same for the bench build: three screens with a pin each, and the pad. */
+constexpr int jobsOnBench (int pin)
+{
+    int jobs = 0;
+
+    jobs += pin == pad;
+    jobs += pin == screenData;
+    jobs += pin == screenDataBack;
+    jobs += pin == screenClock;
+    jobs += pin == screenDC;
+    jobs += pin == screenReset;
+
+    for (int i = 0; i < numBenchScreens; ++i)
+        jobs += pin == benchScreenSelect[i];
+
+    return jobs;
+}
+
+/** True if no pin has two jobs and every pin used is one the Teensy has. */
+constexpr bool boardHasNoClash()
+{
+    for (int pin = 0; pin < numTeensyPins; ++pin)
+        if (jobsOnBoard (pin) > 1)
+            return false;
+
+    int jobs = 0;
+
+    for (int pin = 0; pin < numTeensyPins; ++pin)
+        jobs += jobsOnBoard (pin);
+
+    return jobs == 11 + 3 * board::numEncoders;     // a pin number off the end of the Teensy would be missing here
+}
+
+constexpr bool benchHasNoClash()
+{
+    int jobs = 0;
+
+    for (int pin = 0; pin < numTeensyPins; ++pin)
+    {
+        if (jobsOnBench (pin) > 1)
+            return false;
+
+        jobs += jobsOnBench (pin);
+    }
+
+    return jobs == 6 + numBenchScreens;
+}
+
+/** Pins with no job in the board build: what is left for later. */
+constexpr int freeOnBoard()
+{
+    int free = 0;
+
+    for (int pin = 0; pin < numTeensyPins; ++pin)
+        free += jobsOnBoard (pin) == 0;
+
+    return free;
+}
+
+/** True if a spare pin can measure a voltage and its neighbours along the Teensy's edge are spare too. */
+constexpr bool quietSpare (int pin)
+{
+    return canMeasure (pin) && jobsOnBoard (pin) == 0 && jobsOnBoard (pin - 1) == 0 && jobsOnBoard (pin + 1) == 0;
+}
+
+// A build with a clash stops here, in the controller's build and the app's alike.
+static_assert (boardHasNoClash(), "two jobs on one Teensy pin in the board build");
+static_assert (benchHasNoClash(), "two jobs on one Teensy pin in the bench build");
+static_assert (canMeasure (pad), "the kick pad must be on a pin that can measure a voltage");
+static_assert (quietSpare (padSecondChoice), "the pad's second-choice pin must be spare, able to measure, with spare neighbours");
+static_assert (switchesOnChip + 2 == board::numSwitches, "every footswitch needs a pin: 16 on the chip, two on the Teensy");
+
+} // namespace pins
+} // namespace gigrig
