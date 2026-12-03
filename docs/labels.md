@@ -70,7 +70,6 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Attack ms**, **Release s** | The bus compressor's stepped switches, in milliseconds and seconds. |
 | **LF**, **HF** | The Channel EQ's low and high bands. |
 | **Reverb Time** | The plate's needle: it shows the Decay setting, not a sound. |
-| **Record**, **Reproduce** | The tape machine's drive and output level. **Speed ips**: tape speed, inches a second. |
 | **Repeat Rate**, **Intensity**, **Echo Volume** | The tape echo's time, feedback and mix. Its **Mode Selector** dial is the note length. |
 | **Res** | Resonance (the flanger). |
 | **Overdrive** | The green overdrive's drive. |
@@ -93,6 +92,8 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Track**, **Vol**, **CTRL 1 Sub**, **CTRL 2 Tone**, **Lo Mid** | The bass machine's tracking speed, level, sub octave mix, tone and low-mid. |
 | **Harmony**, **Voice 2**, **Level 2** | The vocal harmony's first voice, its second voice and the second voice's level. |
 | **Reverberation Time**, **Input Filter**, **Equalizer**, **Blend**, **Pre Delay** | The plate's boxes: decay (the gauge with the red line, dragged up and down), the HPF, tone, and the pre-delay and mix. Its meter is only lit: the plate has no reading for it. |
+| **Treble** (the booster) | Its Bright setting, as a white booster pedal prints it. **Gain** is the boost. |
+| **Input**, **Output**, **IPS**, **REPRO** (the tape machine) | Its drive, its level, the tape speed in inches per second, and the button that switches it in. Its meter is only lit. |
 | **Rev** | On the volume pedal: reverse (toe down is quiet). |
 | **Throw**, **Hold** | Off, Ready or held, for the delay throw and the harmony's switch. |
 | **Sliders** | Turns that kind of effect back into plain sliders on this phone or screen. **Face** turns it back. |
