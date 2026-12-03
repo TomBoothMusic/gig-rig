@@ -157,8 +157,8 @@ MixerPanel::MixerPanel (AudioEngine& e) : engine (e), mixer (e.mixer())
     static const char* const presetWords[3] { "Act", "Venue / PA", "Monitors" };
     static const Mixer::Preset presetKinds[3] { Mixer::Preset::act, Mixer::Preset::venue, Mixer::Preset::monitors };
     static const char* const presetTips[3] {
-        "An act is every channel: what is plugged in where, levels, EQ, compressor and sends. Loading one leaves the venue and the monitors alone.",
-        "A venue is the main output's whole chain (EQ, notches, compressor, limiter, delay, level) and the mixer's reverbs and delays. It fades in over a second and never jumps louder.",
+        "An act is the mix, everything before the main fader: every channel (what is plugged in where, names, levels, EQ, compressors, sends) and the main output's compressors and tape. Loading one leaves the venue and the monitors alone.",
+        "A venue is what the room changes: the main output's EQ, notches, limiter, delay and level, the fills, and the mixer's reverbs and delays with their levels. It fades in over a second, never jumps louder, and leaves the main compressors and every channel alone.",
         "A monitor set-up is both monitor outputs: where they go, mono or stereo, their EQ, notches and limiter." };
 
     for (int i = 0; i < 3; ++i)

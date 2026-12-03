@@ -271,6 +271,11 @@ public:
     LoopReplay& loopReplay() noexcept               { return replay; }
     /** The mixer channels (switched on) that go silent while the tuner is on, or with false the ones that stay live. Message thread. */
     juce::StringArray tunerChannels (bool silent) const;
+    /** Whether mixer channel `c` (0-based) counts as a guitar for the tuner. It goes by the channel,
+        not by what tonight's act calls it (4 Dec 2026): see Tuner::goesSilent. Message thread. */
+    bool tunerChannelSilent (int c) const;
+    /** A tick by hand for the channel the screens show under this name. */
+    void setTunerChannelSilent (const juce::String& nameShown, bool silent);
     VenueKnob& venueKnob() noexcept                 { return knob; }
 
     //==============================================================================

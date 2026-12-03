@@ -457,6 +457,17 @@ void runTunerSelfTest (const std::function<void (bool, const juce::String&)>& ch
             check (byHand && ! tuner.stateText().contains ("channels=")
                        && Tuner::looksLikeGuitar ("Guitar 2") && Tuner::looksLikeGuitar ("Duo bass") && ! Tuner::looksLikeGuitar ("Duo vocal") && ! Tuner::looksLikeGuitar ("Bass drum") && ! Tuner::looksLikeGuitar ("Keys"),
                    "tuner: a channel ticked or unticked by hand wins over its name and is remembered; with none, nothing extra is written");
+
+            // The tuner goes by the channel, not by what tonight's act calls it (4 Dec 2026).
+            const bool followsChannel = tuner.goesSilent ("Electric", "Damien") && tuner.goesSilent ("Spare", "Duo bass") && ! tuner.goesSilent ("Vocal", "Bianca")
+                                            && ! tuner.goesSilent ("Electric", "Bianca vocal");
+            tuner.setGoesSilent ("Electric", "Damien", false);      // a tick by hand in one act...
+            Tuner third;
+            third.loadStateText (tuner.stateText());
+            const bool tickFollows = ! third.goesSilent ("Electric", "Damien") && ! third.goesSilent ("Electric", "Nikayla gtr") && ! third.goesSilent ("Electric", "Electric");
+            tuner.setGoesSilent ("Electric", "Nikayla gtr", true);  // ...is taken back in another
+            check (followsChannel && tickFollows && ! tuner.stateText().contains ("channels="),
+                   "tuner: a guitar channel that an act has renamed is still a guitar, a voice on a guitar's channel is not, and a tick by hand follows the channel into every act");
         }
 
         Bench plain (96000.0), tuning (96000.0);

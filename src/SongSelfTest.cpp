@@ -117,6 +117,23 @@ void runSongSelfTest (const Check& check)
                "songs: a 'send' line sets a mixer channel's send to a reverb or delay by name or by number; the song's line wins over the default's, a name the mixer does not have is reported, and the lines come back from the file as they were written");
     }
 
+    // ---- channels with other names (4 Dec 2026): a song's own channel names, and send lines under a renamed channel ----
+    {
+        const auto song = SongSounds::fromText ("channel name = 6 / Keys\nchannel name = 7 / Old\nchannel name = 7 / Sax\nchannel name = 99 / Nobody\nchannel name = Vocal / Lead\nchannel name = 3 /\n"
+                                                "send = Vocal / Vocal plate = -6\nsend = Damien vocal / Vocal plate = -2\n");
+        const auto again = SongSounds::fromText (song.toText ("x"));
+        auto mixer = defaultMixerSetup();
+        mixer.channel[0].name = "Tom vocal";
+        mixer.channel[5].name = "Damien vocal";
+        juce::StringArray problems;
+        const auto sends = resolveSends (song, nullptr, mixer, problems);
+        check (song.channelNames.size() == 2 && song.channelNames[0].channel == 5 && song.channelNames[0].name == "Keys" && song.channelNames[1].name == "Sax" && song.notUnderstood.size() == 3
+               && again.channelNames.size() == 2 && again.channelNames[1].channel == 6 && again.channelNames[1].name == "Sax" && song.toText ("x").contains ("channel name = 6 / Keys"),
+               "songs: a 'channel name' line names a mixer channel for the song by its number, a later line for the same channel wins, a line that makes no sense is reported, and the lines come back from the file as written");
+        check (problems.isEmpty() && sends.size() == 2 && sends[0].channel == 0 && sends[0].db == -6.0f && sends[1].channel == 5 && sends[1].db == -2.0f,
+               "songs: a send line written under a channel's starting name still finds that channel in an act that calls it something else, and a line under the act's own name finds it too");
+    }
+
     // ---- a song's own settings for the mixer's reverbs and delays (27 Nov 2026) ----
     {
         const auto song = SongSounds::fromText ("mixer effect = Vocal delay / tapedelay / time = 121 / feedback = 20\nmixer effect = fx 1 / plate / decay = 3.5\n"

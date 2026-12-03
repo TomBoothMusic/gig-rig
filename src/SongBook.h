@@ -27,6 +27,7 @@ namespace gigrig
         use looper = no
         send = Vocal / Vocal plate = -6
         mixer effect = Vocal delay / tapedelay / time = 121 / feedback = 20 / mix = 20
+        channel name = 6 / Keys
 
     A song NAMES presets (the files in Documents/GigRig/Effect presets); it does not copy them.
     So editing a preset changes every song that names it. 'set' lines are the song's own
@@ -38,6 +39,7 @@ struct SongSounds
     struct Switch       { int sw = -1; juce::String chain, action; };
     struct AmpList      { juce::String chain; juce::StringArray models; };
     struct Send         { juce::String channel, effect; float db = 0.0f; };      // a mixer channel's send to a mixer reverb or delay
+    struct ChannelName  { int channel = 0; juce::String name; };                // what a mixer channel (0-based here, counted from 1 in the file) is called while this song is loaded
     struct MixerEffect  { juce::String effect, type; std::vector<std::pair<juce::String, float>> values; };   // which reverb or delay a mixer effect is for this song, and its settings
 
     int program = 0;                    // 1 to 128 as Songbook Pro and the RC-600 count them, 0 = none
@@ -53,6 +55,7 @@ struct SongSounds
     std::vector<AmpList> amps;
     std::vector<Send> sends;            // on top of the act while this song is loaded; never changes the venue
     std::vector<MixerEffect> mixerEffects;  // on top of the venue while this song is loaded (Tom, 27 Nov 2026); the venue keeps its EQ, cuts and levels
+    std::vector<ChannelName> channelNames;  // "channel name = 6 / Keys" (Tom, 4 Dec 2026, band gigs): only what the screens show; the act keeps its own names
     std::vector<AmpList> drives;        // the drive presets the drive-stepping switches go through, chain by chain (3 Dec 2026)
     bool looperOff = false;             // "use looper = no" (Tom, 3 Dec 2026, band gigs): the looper is off and every switch
                                         // is free for the effects. The song's own line only; the Default sounds cannot set it.
@@ -322,6 +325,9 @@ public:
     /** Writes one mixer reverb or delay as it is now (which it is, every setting) into the loaded
         song's file, or into the default sounds, and nothing else: the chains are not touched. */
     juce::String keepMixerEffect (int fx, bool asDefault);
+    /** Writes what a mixer channel is called for the loaded song into its file ("channel name" line), and nothing
+        else. An empty name takes the song's line out again, so the channel shows the act's name. */
+    juce::String keepChannelName (int channel, const juce::String& name);
     /** "Back to default for this song": takes the loaded song's own line for one mixer reverb or
         delay out of its file, and nothing else, so the song follows the default sounds again. */
     juce::String dropMixerEffect (int fx);
