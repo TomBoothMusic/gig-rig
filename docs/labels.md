@@ -83,13 +83,15 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Mode** | Compress or Limit (levelling amplifier), Chorus or Vibrato (vibe), the whammy's interval, and the source enhancer's RMS or Peak. |
 | **Program** | The room reverb's size: Small room, Room or Hall. |
 | **Volume**, **Master** | The amp model's input and output. |
-| **E.Level**, **F.Back**, **D.Time** | The digital delay's mix, feedback and time, as a white delay pedal prints them. |
+| **Delay Time**, **Repeats**, **Tweak Rate**, **Tweez Mod**, **Mode** | The digital delay's time, feedback, modulation rate, modulation depth and note length, as a green delay modeller prints them. Its four small switches: **On**, **Sync** (follow the tempo), **Throw** (the delay throw made ready) and **Catch** (the throw catching, as while its switch is held). |
 | **Regen** | Feedback (the analog delay). |
 | **Manual** | Where the flanger's sweep sits. |
 | **Rate**, **Wave** | A modulation's speed, and the tremolo's shape. |
 | **LM Gain**, **HM Gain** | The Channel EQ's low-mid and high-mid boost or cut (LMF and HMF are where they sit). |
 | **Toe**, **Toe F**, **Heel** | Where a rocker pedal is now (drag the treadle up for toe), and the wah's frequency at the toe and the heel. |
-| **Sub**, **Track**, **Lo Mid** | The bass machine's sub octave mix, tracking speed and low-mid. |
+| **Track**, **Vol**, **CTRL 1 Sub**, **CTRL 2 Tone**, **Lo Mid** | The bass machine's tracking speed, level, sub octave mix, tone and low-mid. |
+| **Harmony**, **Voice 2**, **Level 2** | The vocal harmony's first voice, its second voice and the second voice's level. |
+| **Reverberation Time**, **Input Filter**, **Equalizer**, **Blend**, **Pre Delay** | The plate's boxes: decay (the gauge with the red line, dragged up and down), the HPF, tone, and the pre-delay and mix. Its meter is only lit: the plate has no reading for it. |
 | **Rev** | On the volume pedal: reverse (toe down is quiet). |
 | **Throw**, **Hold** | Off, Ready or held, for the delay throw and the harmony's switch. |
 | **Sliders** | Turns that kind of effect back into plain sliders on this phone or screen. **Face** turns it back. |
