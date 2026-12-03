@@ -776,6 +776,9 @@ textarea.notes { width: 100%; box-sizing: border-box; min-height: 110px; font: i
 .gk-knurl::after { top: 4%; height: 36%; width: 5px; margin-left: -2.5px; background: #ff6a1f; }
 .gl-band { flex-direction: column; gap: 2px; padding: 0 clamp(4px, 1.2cqi, 12px); border-left: 1.5px solid #ffffffb0; align-self: stretch; justify-content: flex-start; }
 .gl-band .gl-row { flex-wrap: nowrap; gap: 4px clamp(4px, 1cqi, 10px); }
+.gk-flat   { background: radial-gradient(circle at 40% 30%, #2c2c2c, #101010 70%); box-shadow: 0 3px 5px #0008, 0 0 0 1px #000; }
+.gk-flat::before { content: none; } .gk-flat::after { top: 5%; height: 14%; width: 5px; margin-left: -2.5px; background: #fff; border-radius: 1px; }
+.gl-black { align-self: flex-end; gap: 4px 10px; }
 .gx-tag { align-self: flex-start; padding: 1px 8px; border-radius: 2px; background: #f4f5f6; color: #1c1e21; font-size: 11px; font-weight: 800; letter-spacing: .06em; }
 .gx-cap { font-size: 8.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }
 .gl-frame { padding: 8px 14px 4px; border-radius: 10px; box-shadow: inset 0 0 0 1.5px #ffffffcc; align-items: flex-start; }
@@ -908,6 +911,13 @@ textarea.notes { width: 100%; box-sizing: border-box; min-height: 110px; font: i
 .gf-cloth .gf-words { align-items: flex-start; padding: 4px 14px; border-radius: 4px; }
 .gf-cloth .gf-words b { font: italic 700 clamp(22px, 3.8cqi, 32px) "Brush Script MT", "Segoe Script", "Snell Roundhand", cursive; letter-spacing: .02em; text-transform: none; }
 .gf-amp .gf-foot, .gf-amphead .gf-foot { padding: 0 8px; }
+.gf-amp .gf-panel { flex-wrap: nowrap; justify-content: space-between; }
+.gf-amp .gf-panel .gf-words { align-items: flex-end; flex: none; } .gf-amp .gf-panel .gf-words em { display: none; }
+.gf-amp .gf-panel .gf-words b { font: italic 700 clamp(22px, 4cqi, 34px) "Brush Script MT", "Segoe Script", "Snell Roundhand", cursive; letter-spacing: .02em; text-transform: none; line-height: 1; }
+.gf-amp .gf-panel .gf-words small { font-size: 9px; }
+.gf-amp .gf-cloth { min-height: 84px; align-items: flex-start; padding: 12px 22px; }
+.gf-badge { font: italic 800 clamp(24px, 4.4cqi, 36px) "Brush Script MT", "Segoe Script", "Snell Roundhand", cursive; color: #f4f4f4; text-shadow: 0 0 0 #000, 1.5px 1.5px 0 #111, -1.5px -1.5px 0 #111, 1.5px -1.5px 0 #111, -1.5px 1.5px 0 #111, 0 3px 4px #0009; transform: rotate(-8deg); padding: 0 6px 2px; border-bottom: 3px solid #f4f4f4; box-shadow: 0 2px 0 #111; }
+.f-head .gf-cloth { outline: 2px solid #ece8dc; outline-offset: -5px; }
 .gf-amphead { display: flex; flex-direction: column; }
 .gf-amphead .gf-cloth { order: -1; margin: 0 0 8px; }
 
@@ -969,8 +979,13 @@ textarea.notes { width: 100%; box-sizing: border-box; min-height: 110px; font: i
 .gl-faders { align-items: flex-end; gap: 0 clamp(6px, 2cqi, 22px); padding: 10px 18px 6px; border-radius: 6px; background: linear-gradient(180deg, #2b2f35, #1b1e22); box-shadow: inset 0 2px 5px #000, 0 1px 0 #ffffff70; --ink: #e9ebee; --ink2: #b3bac2; color: var(--ink); }
 .gl-faders .gs-track { width: 56px; }
 .gl-faders .gs-cap { background: linear-gradient(180deg, #f4f4f4, #c9c9c9 45%, #7d7d7d 55%, #dcdcdc); }
-.f-echo    { --body: linear-gradient(180deg, #1a1b1b, #0d0e0e); --ink: #e9ece6; --ink2: #a9b3a6; }
-.gl-green  { flex-direction: column; padding: 8px 14px 4px; border-radius: 6px; background: linear-gradient(180deg, #2f7a4d, #1f5c38); box-shadow: inset 0 0 0 2px #0b0b0b, inset 0 0 0 3px #ffffff30; --ink: #f3fff6; --ink2: #cfe9d6; color: var(--ink); }
+.f-echo    { --body: repeating-linear-gradient(90deg, #ffffff30 0 1px, #0000 1px 3px) 0 0 / 100% 26px no-repeat, linear-gradient(180deg, #d4d6d7 0 26px, #0a0a0a 26px 29px, #0000 29px), linear-gradient(0deg, #cfd1d2 0 14px, #0000 14px), linear-gradient(180deg, #1a1b1b, #101111); --ink: #f1f3ee; --ink2: #dfe4dc; }
+.f-echo.gf-rack { padding-top: 38px; padding-bottom: 22px; } .f-echo .gf-foot { margin-bottom: -14px; position: relative; } .f-echo .gf-plain { color: #222; }
+.f-echo .gl-green .gf-words { align-self: stretch; align-items: center; padding: 8px 10px; background: #111312; border-radius: 2px; }
+.f-echo .gf-words b { font-size: clamp(16px, 2.8cqi, 22px); letter-spacing: .08em; } .f-echo .gf-words small { font-size: 12px; font-weight: 800; letter-spacing: .08em; }
+.f-echo .gf-words em { position: absolute; left: 46px; top: 4px; color: #17191a; font-style: normal; font-weight: 800; font-size: 16px; letter-spacing: .02em; text-transform: none; }
+.f-echo .gk-size-L .gk-dial { --d: clamp(70px, 10cqi, 92px); } .f-echo .gf-row { flex-wrap: nowrap; }
+.gl-green  { flex-direction: column; align-self: stretch; padding: 8px 14px 4px; border-radius: 6px; background: linear-gradient(180deg, #356f38, #2a5c2e); box-shadow: inset 0 0 0 2px #0b0b0b, inset 0 0 0 3px #ffffff30; --ink: #f3fff6; --ink2: #e2f2e4; color: var(--ink); }
 .f-harm    { --body: linear-gradient(160deg, #2d2d33, #18181c); --ink: #efe9ff; --ink2: #b9b0d6; box-shadow: inset 0 0 0 3px #7b5cff55, inset 0 2px 0 #ffffff45, 0 6px 14px #000a; }
 .f-blackface { --tolex: repeating-linear-gradient(45deg, #151515 0 2px, #1d1d1d 2px 4px); --body: linear-gradient(180deg, #d3d6da 0 6px, #0000 6px), linear-gradient(0deg, #d3d6da 0 3px, #0000 3px), #101010; --ink: #f6f4ee; --ink2: #c9c6bc;
                --cloth: repeating-linear-gradient(45deg, #d9d8d0 0 2px, #9c9a8f 2px 4px), repeating-linear-gradient(-45deg, #0000 0 3px, #00000030 3px 4px); }
@@ -994,7 +1009,21 @@ textarea.notes { width: 100%; box-sizing: border-box; min-height: 110px; font: i
 .f-klon .gf-base { align-self: stretch; justify-content: flex-end; padding-right: 6%; } .f-klon .gf-base .gf-words { order: 2; align-items: flex-start; }
 .f-klon .gf-fsw { width: 54px; height: 54px; }
 .f-klon .gf-words b { font-family: Georgia, "Times New Roman", serif; letter-spacing: .14em; font-size: 15px; font-weight: 600; }
-.f-ts      { --body: linear-gradient(180deg, #5cc487, #3aa565); --ink: #f4fff7; --ink2: #e2f7e8; }
+.f-ts      { --body: linear-gradient(180deg, #2fb866, #23a257); --ink: #f6fff8; --ink2: #f6fff8; }
+.f-ts.gf-stomp { gap: 4px; padding: 10px 22px 8px; max-width: 520px; } .f-ts .gf-rows { gap: 2px; }
+.f-ts .gk-cap { font-size: 13px; font-weight: 500; letter-spacing: .04em; } .f-ts .gk-tick { stroke: #fff; }
+.f-ts .gf-base { align-self: stretch; flex-direction: column; gap: 4px; padding: 6px 10px 4px; border: 2px solid #f6fff8; border-radius: 4px; }
+
+.f-ts .gf-words small { text-transform: none; letter-spacing: .04em; font-size: 13px; font-weight: 700; }
+.f-ts .gf-words em { order: 9; position: absolute; left: 0; right: 0; bottom: -11px; text-align: center; font: italic 800 20px Georgia, "Times New Roman", serif; letter-spacing: 0; text-transform: none; }
+.f-ts .gf-words.own em { background: none; } .f-ts .gf-base { position: relative; padding-bottom: 14px; margin-bottom: 8px; }
+.f-ts .gf-sq { width: 92px; height: 56px; background: linear-gradient(180deg, #d9d6c8, #b3ae9c); box-shadow: 0 2px 0 #6d6a5e, 0 4px 8px #0007; }
+.f-ts .gf-sq i { inset: 6px 8px; background: linear-gradient(180deg, #e9e6da, #c2bdac); box-shadow: inset 0 0 0 1px #8d8979, 0 1px 0 #fff8; }
+.f-ts .gf-words b { text-transform: uppercase !important; }
+.f-ts .gf-words em { left: 50%; right: auto; transform: translateX(-50%); bottom: -12px; padding: 0 10px; background: #23a257; }
+.f-ts .gf-sq { height: 48px; }
+.f-echo .gf-power { padding: 0 8px; min-width: 0; font-size: 11px; } .f-echo .gf-power span { letter-spacing: .04em; } .f-echo .gl-green .gl-col { flex: none; }
+.f-echo .gf-row, .f-echo .gl-row { flex-wrap: nowrap; align-items: center; } .f-echo .gl-green { justify-content: center; } .f-echo .gk-size-M .gk-dial { --d: clamp(58px, 8.4cqi, 76px); } .f-echo .gl { gap: 6px clamp(6px, 1.6cqi, 14px); }
 .f-ts .gf-words b { letter-spacing: .04em; }
 .f-fuzz    { --body: radial-gradient(circle at 25% 25%, #ffffff18 0 2px, #0000 3px) 0 0 / 7px 7px, radial-gradient(circle at 40% 30%, #df5648, #b23a2e 55%, #7e2117); --ink: #fff3ee; --ink2: #ffd9d1; }
 .f-fuzz .gf-words { background: #0e0e0e; padding: 5px 30px 9px; border-radius: 6px 6px 60px 60px / 6px 6px 24px 24px; box-shadow: 0 0 0 2px #e9e5da, 0 2px 4px #0009; color: #f3efe4; }
@@ -1029,7 +1058,10 @@ textarea.notes { width: 100%; box-sizing: border-box; min-height: 110px; font: i
 .f-vib     { --body: linear-gradient(180deg, #5ea4e6, #4288d0); --ink: #0c1626; --ink2: #0c1626; }
 .f-vib .gk-size-L .gk-dial { --d: clamp(64px, 10cqi, 84px); }
 .f-trem    { --body: linear-gradient(180deg, #23998d, #18776d); --ink: #f6fffd; --ink2: #f6fffd; }
-.f-flanger { --body: linear-gradient(180deg, #8459cf, #6239ac); --ink: #f8f2ff; --ink2: #e6d9fb; }
+.f-flanger { --body: linear-gradient(180deg, #b23f9d, #8f2b7e); --ink: #fff6fd; --ink2: #fff6fd; }
+.f-flanger .gk-boss::before { inset: 16%; background: radial-gradient(circle at 40% 30%, #ffffff, #dcdcdc 75%); } .f-flanger .gk-boss::after { background: #111; top: 16%; height: 24%; }
+.f-flanger .gf-row { flex-wrap: nowrap; gap: 4px clamp(6px, 2cqi, 18px); } .f-flanger .gk-size-M .gk-dial { --d: clamp(56px, 11cqi, 78px); }
+.f-flanger.gf-compact { --ink: #0e0a0d; --ink2: #0e0a0d; }
 .f-vibe    { --body: linear-gradient(180deg, #131313, #080808); --ink: #f4f4f4; --ink2: #d8d8d8; }
 .f-vibe.gf-stomp { border: 12px solid #6e8088; border-radius: 6px; box-shadow: inset 0 0 0 2px #e9e9e9, inset 0 0 0 5px #0b0b0b, 0 6px 14px #000a; max-width: 720px; padding: 12px 22px 8px; }
 .f-vibe .gf-words b { font: italic 700 clamp(30px, 6cqi, 44px) "Brush Script MT", "Segoe Script", "Snell Roundhand", cursive; text-transform: none; letter-spacing: .04em; }

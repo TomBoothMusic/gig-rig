@@ -587,10 +587,10 @@ controls (the chorus is a light blue pedal with Rate and Depth, the tape delay a
   mode dial and green panel; the compact pedals have the lamp, the name band, the thumb screw
   and the rubber plate (tap the plate to switch the pedal on or off, as a foot would).
   The first drawing was from memory of the gear (the build machine could not load photographs).
-  On 3 Dec 2026 Tom sent photographs and fifteen faces were redrawn from them (the source
+  On 3 Dec 2026 Tom sent photographs and twenty faces were redrawn from them (the source
   enhancer, mixer and bus compressors, levelling amplifier, acoustic body, Channel EQ, analog
-  delay, chorus, tremolo, vibrato, vibe, graphic EQ, noise gate, blues drive and the gold
-  overdrive); he passed the peak limiter, room reverb and wah as they were. His photographs are
+  delay, chorus, tremolo, vibrato, flanger, vibe, graphic EQ, noise gate, blues drive, the green
+  and gold overdrives, the amp, the amp head and the tape echo); he passed the peak limiter, room reverb and wah as they were. His photographs are
   kept in the project's files (`gear-faces/reference-photos/`, one per effect id), never in this
   repository. Where Tom says a face is off, change its `FACES` entry and its finish class.
 - **The pedalboard's small pictures** (the Effects screen's chain view and the board screen) are

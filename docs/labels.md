@@ -70,8 +70,9 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **LF**, **HF** | The Channel EQ's low and high bands. |
 | **Reverb Time** | The plate's needle: it shows the Decay setting, not a sound. |
 | **Record**, **Reproduce** | The tape machine's drive and output level. **Speed ips**: tape speed, inches a second. |
-| **Repeat Rate**, **Intensity**, **Echo Vol** | The tape echo's time, feedback and mix. Its **Mode** dial is the note length. |
+| **Repeat Rate**, **Intensity**, **Echo Volume** | The tape echo's time, feedback and mix. Its **Mode Selector** dial is the note length. |
 | **Res** | Resonance (the flanger). |
+| **Overdrive** | The green overdrive's drive. |
 | **Mixer**, **Dwell** | The spring reverb's mix, and how hard the springs are driven. |
 | **CHECK** | The lamp on a compact pedal: lit when it is on. |
 | **Compression**, **Output Gain** | The mixer compressor's ratio and make-up gain, as that unit prints them. **Make Up** on the bus compressor is the same thing. |

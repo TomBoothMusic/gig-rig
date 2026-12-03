@@ -431,7 +431,7 @@ const meter = (key, block, look, words) =>
 //          square switch), round (a round pedal), rack (a studio unit), amp (an amp's control panel), amphead (an amp
 //          head's gold panel), rocker (a pedal the foot tilts)
 //   cls    the colours and finish, as a class in app.css ("The gear faces")
-//   knob   the knob style: black, boss, ua, chrome, captop (black with a silver cap), red, knurl (small black, orange line), skirt (numbered 1 to 10), gold, oxblood, cream, chicken, desk, grey
+//   knob   the knob style: black, boss, ua, chrome, captop (black with a silver cap), red, knurl (small black, orange line), flat (plain black, white mark), skirt (numbered 1 to 10), gold, oxblood, cream, chicken, desk, grey
 //   title  the big word printed on it; sub, the small line under it. GENERIC WORDS ONLY in this file: the repository is
 //          public, so no maker's name, model number or logo is written here. Tom's own names come from a file on his rig
 //          (Documents/GigRig/Gear names.txt, docs/remote.md "Real names on the faces") and replace title and sub.
@@ -526,8 +526,8 @@ const FACES =
           lay: [[K ('level', 'L', 'Level'), BOX ('low', K ('tone', 'M', 'Tone')), K ('gain', 'L', 'Gain')]] },
     klon: { kind: 'stomp', cls: 'f-klon', knob: 'oxblood', title: 'OVERDRIVE', sub: 'professional', foot: 'metal', under: true, m: { k: 'wide' },
             lay: [[K ('gain', 'L', 'Gain'), K ('treble', 'L', 'Treble'), K ('output', 'L', 'Output')]] },
-    ts: { kind: 'stomp', cls: 'f-ts', knob: 'black', title: 'OVERDRIVE', sub: 'screamer', foot: 'square', m: { k: 'ts', n: ['drive', 'tone', 'level'] },
-          lay: [[K ('drive', 'L', 'Drive'), BOX ('low', K ('tone', 'S', 'Tone'), K ('low', 'S', 'Low')), K ('level', 'L', 'Level')]] },
+    ts: { kind: 'stomp', cls: 'f-ts', knob: 'flat', title: 'OVERDRIVE', sub: 'screamer', foot: 'square', under: true, m: { k: 'ts', n: ['drive', 'tone', 'level'] },
+          lay: [[LED], [K ('drive', 'L', 'Overdrive'), BOX ('low', K ('tone', 'M', 'Tone'), K ('low', 'S', 'Low')), K ('level', 'L', 'Level')]] },
     fuzz: { kind: 'round', cls: 'f-fuzz', knob: 'black', title: 'Fuzz', foot: 'metal', m: { k: 'round', n: ['volume', 'fuzz'] },
             lay: [[K ('volume', 'L', 'Volume'), BOX ('low', K ('tone', 'S', 'Tone'), K ('bias', 'S', 'Bias')), K ('fuzz', 'L', 'Fuzz')]] },
     boost: { kind: 'stomp', cls: 'f-boost', knob: 'black', title: 'boost', sub: 'clean', foot: 'metal', m: { k: 'box', n: ['boost'] }, lay: [[K ('boost', 'L', 'Gain'), K ('bright', 'S', 'Bright')]] },
@@ -547,18 +547,18 @@ const FACES =
     vibrato: { kind: 'compact', cls: 'f-vib', knob: 'knurl', title: 'Vibrato', panel: true, m: { k: 'compact' }, lay: [[K ('speed', 'L', 'Rate'), K ('depth', 'L', 'Depth')]] },
     tremolo: { kind: 'compact', cls: 'f-trem', knob: 'boss', title: 'Tremolo', under: true, m: { k: 'compact', n: ['speed', 'shape', 'intensity'] },
                lay: [[K ('speed', 'L', 'Rate'), BOX ('low', K ('shape', 'S', 'Wave')), K ('intensity', 'L', 'Depth')]] },
-    flanger: { kind: 'compact', cls: 'f-flanger', knob: 'boss', title: 'Flanger', m: { k: 'compact', n: ['manual', 'depth', 'speed', 'resonance'] },
+    flanger: { kind: 'compact', cls: 'f-flanger', knob: 'boss', title: 'Flanger', panel: true, m: { k: 'compact', n: ['manual', 'depth', 'speed', 'resonance'] },
                lay: [[K ('manual', 'M', 'Manual'), K ('depth', 'M', 'Depth'), K ('speed', 'M', 'Rate'), K ('resonance', 'M', 'Res'), K ('mix', 'S', 'Mix')]] },
     univibe: { kind: 'stomp', cls: 'f-vibe', knob: 'chicken', title: 'Vibe', foot: 'none', m: { k: 'box', n: ['level', 'intensity'] },
                lay: [[TITLE], [K ('level', 'M', 'Volume'), K ('mode', 'S', '', { w: 'bat', ends: ['Chorus', 'Vibrato'] }), K ('intensity', 'M', 'Intensity'), K ('speed', 'M', 'Speed'), PWR ('bat')]] },
     // ---- time
     analogdelay: { kind: 'stomp', cls: 'f-carbon', knob: 'black', title: 'analog delay', sub: 'deluxe', foot: 'metal', lamp: 'blue', wide: true, under: true, m: { k: 'box', n: ['mix', 'feedback', 'time', 'tone', 'mod'] },
                    lay: [[K ('mix', 'L', 'Mix'), K ('feedback', 'L', 'Regen'), K ('time', 'L', 'Delay'), K ('tone', 'L', 'Tone'), K ('mod', 'L', 'Mod')]] },
-    tapedelay: { kind: 'rack', cls: 'f-echo', knob: 'boss', title: 'TAPE ECHO', sub: 'chorus echo', m: { k: 'rack', n: ['time', 'feedback', 'mix'], win: 'vu-left' },
-                 lay: [[COL (TITLE, K ('division', 'L', 'Mode', { w: 'rot', short: (c) => c.replace ('Dotted ', '').replace (' triplet', 'T').replace (/^(1\/\d)$/, '$1') + (/Dotted/.test (c) ? '.' : '') })),
-                        BOX ('green', ROW (K ('time', 'M', 'Repeat Rate'), K ('feedback', 'M', 'Intensity'), K ('mix', 'M', 'Echo Vol')),
-                                      ROW (K ('wow', 'S', 'Wow'), K ('flutter', 'S', 'Flutter'), K ('age', 'S', 'Age'))),
-                        COL (PWR ('in'), K ('follow', 'S', 'Sync', { w: 'bat' }))]] },
+    tapedelay: { kind: 'rack', cls: 'f-echo', knob: 'captop', title: 'TAPE ECHO', sub: 'chorus echo', m: { k: 'rack', n: ['time', 'feedback', 'mix'], win: 'vu-left' },
+                 lay: [[BOX ('black', K ('wow', 'S', 'Wow'), K ('flutter', 'S', 'Flutter'), K ('age', 'S', 'Age')),
+                        BOX ('green', K ('division', 'L', 'Mode Selector', { w: 'rot', short: (c) => c.replace ('Dotted ', '').replace (' triplet', 'T').replace (/^(1\/\d)$/, '$1') + (/Dotted/.test (c) ? '.' : '') })),
+                        BOX ('green', TITLE, ROW (K ('time', 'M', 'Repeat Rate'), K ('feedback', 'M', 'Intensity'), K ('mix', 'M', 'Echo Volume'),
+                                                  COL (PWR ('in', 'POWER'), K ('follow', 'S', 'Sync', { w: 'bat' }))))]] },
     digitaldelay: { kind: 'compact', cls: 'f-dd', knob: 'boss', title: 'Digital Delay', wide: true, m: { k: 'compact', n: ['mix', 'feedback', 'time'] },
                     lay: [[K ('mix', 'M', 'E.Level'), K ('feedback', 'M', 'F.Back'), K ('time', 'M', 'D.Time'),
                            K ('division', 'M', 'Mode', { w: 'rot', short: (c) => c.replace ('Dotted ', '').replace (' triplet', 'T') + (/Dotted/.test (c) ? '.' : '') })],
@@ -727,8 +727,8 @@ const buildFace = (key, block, o, type, f) =>
     {
         const jewel = h ('button', { class: 'gf-jewel' + (on ? ' lit' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': 'On', onclick: setOn }, h ('i'), h ('span', { text: on ? 'ON' : 'OFF' }));
         face = h ('div', { class: 'gf gf-' + f.kind + ' ' + f.cls + state },
-            h ('div', { class: 'gf-panel' }, h ('div', { class: 'gf-rows' }, rowEls), jewel),
-            h ('div', { class: 'gf-cloth' }, words ('plate')),
+            h ('div', { class: 'gf-panel' }, h ('div', { class: 'gf-rows' }, rowEls), f.kind === 'amp' ? words ('script') : null, jewel),
+            h ('div', { class: 'gf-cloth' }, f.kind === 'amp' ? (W.brand ? h ('span', { class: 'gf-badge', text: W.brand }) : null) : words ('plate')),
             foot);
     }
     else if (f.kind === 'rocker')
