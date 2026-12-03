@@ -424,6 +424,12 @@ the recording mix.
   **Pre** (before the EQ), **Post** (after it) or **Off**. It jumps up at once and falls back slowly, so
   a short hit (the stomp) can be read. A channel's picture is its live sound, not its loops: a
   loop was recorded after the EQ, so the EQ no longer changes it.
+- **Full** (3 Dec 2026, Tom's ask: the room EQ at soundcheck): pops the EQ out to fill the whole
+  screen, so the main output's EQ can be worked while walking the room with the tablet. On a
+  landscape screen the graph takes the left and the band names, sliders and RTA a column on the
+  right; upright, they sit under the graph. **Close** (or Escape on a keyboard) puts it back. It is
+  the same control on every EQ curve (channels, outputs, mixer effects), it only changes the
+  screen, and the tuner's strobe and the lock screen still cover it.
 
 What it is and is not:
 
