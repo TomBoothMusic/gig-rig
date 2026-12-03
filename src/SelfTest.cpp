@@ -1,3 +1,4 @@
+#include "PageTurner.h"
 #include "SelfTest.h"
 #include "AudioEngine.h"
 #include "DeviceReport.h"
@@ -22,6 +23,7 @@ void runRigLockSelfTest (const std::function<void (bool, const juce::String&)>& 
 void runTunerSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& check);
+void runPageTurnerSelfTest (const std::function<void (bool, const juce::String&)>& check);
 
 namespace
 {
@@ -59,6 +61,7 @@ juce::String runSelfTest (bool& passed)
     BreakMusic::memoryOnDisk = false;
     ExpressionInput::memoryOnDisk = false;
     Tuner::memoryOnDisk = false;
+    PageTurner::memoryOnDisk = false;
 
     juce::StringArray log;
     int failures = 0;
@@ -72,7 +75,7 @@ juce::String runSelfTest (bool& passed)
     };
 
     // For working on one part without waiting for the rest (never used by the automatic builds):
-    // GIGRIG_SELFTEST_ONLY=break runs only that part's checks. Parts: break, pedal, tuner, remote, mixer, recordings, songs, screens, kick, lock, board, backup.
+    // GIGRIG_SELFTEST_ONLY=break runs only that part's checks. Parts: break, pedal, tuner, remote, mixer, recordings, songs, screens, kick, lock, board, backup, pages.
     if (const auto only = juce::SystemStats::getEnvironmentVariable ("GIGRIG_SELFTEST_ONLY", {}); only.isNotEmpty())
     {
         if (only == "break")        runBreakMusicSelfTest (check);
@@ -87,6 +90,7 @@ juce::String runSelfTest (bool& passed)
         else if (only == "lock")    runRigLockSelfTest (check);
         else if (only == "board")   runBoardSelfTest (check);
         else if (only == "backup")  runBackupSelfTest (check);
+        else if (only == "pages")   runPageTurnerSelfTest (check);
 
         passed = failures == 0;
         log.add ({});
@@ -582,6 +586,7 @@ juce::String runSelfTest (bool& passed)
     runRigLockSelfTest (check);
     runBoardSelfTest (check);
     runBackupSelfTest (check);
+    runPageTurnerSelfTest (check);
 
     passed = failures == 0;
     log.add ({});

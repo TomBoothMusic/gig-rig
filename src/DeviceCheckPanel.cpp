@@ -98,6 +98,16 @@ void DeviceCheckPanel::runScan()
         onScanned (report);
 }
 
+void DeviceCheckPanel::listenAgain()
+{
+    const auto opened = midiMonitor.openAllInputs();
+    appendMidiLines ({ opened.isEmpty() ? juce::String ("No MIDI inputs to listen to.")
+                                        : "Listening again to: " + opened.joinIntoString (", ") });
+
+    if (onMidiOpened != nullptr)
+        onMidiOpened (opened);
+}
+
 void DeviceCheckPanel::appendMidiLines (const juce::StringArray& lines)
 {
     if (lines.isEmpty())

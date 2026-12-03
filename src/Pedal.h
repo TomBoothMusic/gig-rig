@@ -76,8 +76,9 @@ struct PedalEvent
       - Held alone for holdSeconds or more and let go: page up.
       - While it is down, FX D is previous song and FX E next song, and nothing else hears them (their effects and
         combos are left alone, so a song change never also switches an effect). PAGE then does no page turn.
-    Every other switch, and FX D and E without PAGE, pass straight through. Pages are turned by the Bluetooth keyboard
-    part (not built yet); until then they are only counted for the report. */
+    Every other switch, and FX D and E without PAGE, pass straight through. What it asks for is carried out by the page turner
+    (PageTurner.h, 3 Dec 2026): pages and songs go to Songbook Pro on the tablet, or, with no tablet, songs step the
+    rig's own list. */
 class PageModifier
 {
 public:

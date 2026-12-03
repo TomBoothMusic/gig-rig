@@ -1228,6 +1228,7 @@ GigRig --report report.txt      # write the device report, no window
 | `src/ExpressionPedal.*`, `src/ExpressionSelfTest.cpp` | A real expression pedal over MIDI ([docs/mixer.md](docs/mixer.md)) |
 | `src/RemoteApi.*`, `src/RemoteServer.*`, `src/RemotePanel.*`, `src/LooperLayout.*`, `src/RemoteSelfTest.cpp`, `remote/` | The remote screen for a phone or tablet ([docs/remote.md](docs/remote.md)) |
 | `src/SwitchScreens.*`, `src/SwitchScreensPanel.*`, `src/SwitchScreensSelfTest.cpp`, `firmware/shared/SwitchTile.*` | The footswitch screens: what each shows, the tab, the drawing shared with the controller's program, and the checks ([docs/switch-screens.md](docs/switch-screens.md)) |
+| `src/PageTurner.*`, `src/PageTurnerSelfTest.cpp`, `firmware/page-turner/`, `firmware/shared/PageMessages.h` | The page turner: Songbook Pro's pages and songs from the PAGE switch, the small Bluetooth board's program, and what the two say to each other ([docs/page-turner.md](docs/page-turner.md)) |
 | `firmware/bench-test/` | The controller's bench test program for the Teensy: the footswitch screens and the piezo pad ([docs/bench-test.md](docs/bench-test.md)) |
 | `tools/make_tile_art.py`, `tools/tile_sheet.cpp` | Make the letters and lane pictures for the footswitch screens, and draw every sample tile into one picture |
 | `src/ReconnectWatch.h` | Notices a lost audio device and opens it again |

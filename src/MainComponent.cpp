@@ -63,20 +63,20 @@ MainComponent::MainComponent()
             case PageModifier::Does::pass:      break;
             case PageModifier::Does::swallow:   return;
             case PageModifier::Does::pageDown:
-            case PageModifier::Does::pageUp:    return;     // counted for the report; the Bluetooth keyboard part sends them later
+            case PageModifier::Does::pageUp:
             case PageModifier::Does::previousSong:
             case PageModifier::Does::nextSong:
             {
-                const int step = event.sw == nextSongSwitch ? 1 : -1;
-                juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this), step]
+                // The page turner (PageTurner.h) sends it to the tablet, or steps the rig's own song list when
+                // no tablet is there to change the song. On the window's thread: a page can wait a moment.
+                const int action = paged == PageModifier::Does::pageDown ? pagemsg::pageDown
+                                 : paged == PageModifier::Does::pageUp ? pagemsg::pageUp
+                                 : paged == PageModifier::Does::nextSong ? pagemsg::nextSong : pagemsg::previousSong;
+
+                juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this), action]
                 {
-                    if (safe == nullptr || safe->songBook.numEntries() == 0)
-                        return;
-
-                    const int to = juce::jlimit (0, safe->songBook.numEntries() - 1, safe->songBook.currentIndex() + step);
-
-                    if (to != safe->songBook.currentIndex())
-                        safe->songBook.load (to, step > 0 ? "PAGE + FX E (next song)" : "PAGE + FX D (previous song)");
+                    if (safe != nullptr)
+                        safe->pageTurner.turn (action);
                 });
                 return;
             }
@@ -120,11 +120,13 @@ MainComponent::MainComponent()
         // A real expression pedal, once one has been learned on the Pedal tab. What the board's
         // controller says about its kick pad, switches and knobs is never a pedal, so a Learn cannot pick it up.
         if (! isBoardPadMessage (deviceName, message) && ! isBoardControlMessage (deviceName, message)
+              && ! PageTurner::isBoardMessage (deviceName, message)
               && ! engine.rigLock().isLocked())     // locked: a pedal being knocked changes nothing
             expression.handleMidi (deviceName, message);
 
         engine.kick().handleMidi (deviceName, message);     // the kick pad test: a note from the SPD::ONE plays the kick
         switchScreens.handleMidi (deviceName, message);     // the footswitch screens: the board's controller answering
+        pageTurner.handleMidi (deviceName, message);        // the page turner saying how it stands
 
         if (message.isProgramChange() && engine.rigLock().admit())
             juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this), deviceName, program = message.getProgramChangeNumber() + 1]
@@ -292,6 +294,25 @@ MainComponent::MainComponent()
                                                        at + 1 < n ? songBook.entry (at + 1).name : juce::String() };
     };
     switchScreens.follow (engine, pedal);
+
+    // The page turner: Songbook Pro's pages and songs from the PAGE switch. Off until switched on (the remote page's Tools screen).
+    pageTurner.onStepSong = [this] (int step, const juce::String& from)
+    {
+        if (songBook.numEntries() == 0)
+            return;
+
+        const int to = juce::jlimit (0, songBook.numEntries() - 1, songBook.currentIndex() + step);
+
+        if (to != songBook.currentIndex())
+            songBook.load (to, from);
+    };
+    pageTurner.onBoardNotHeard = [this] { devicePanel.listenAgain(); };
+    remoteApi.setPageTurner (&pageTurner);
+
+    if (PageTurner::memoryOnDisk.load() && PageTurner::stateFile().existsAsFile())
+        pageTurner.loadStateText (PageTurner::stateFile().loadFileAsString());
+
+    engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + pageTurner.reportText(); };
     tabs.addTab ("Switch screens", style::background, &switchScreensPanel, false);
     engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + switchScreens.reportText(); };
 
