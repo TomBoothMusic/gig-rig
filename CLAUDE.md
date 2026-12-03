@@ -189,6 +189,10 @@ run on the audio thread, and the looper engine was not changed for it.
 **The gear faces** (2 Dec 2026, Tom's ask): every effect's page draws it like the gear it copies or borrows from
 (`remote/gear.js`, `FACES`, finishes at the end of `remote/app.css`); same settings, same orders, no maker's names
 printed. A new effect gets a `FACES` entry. VU needles read live `fxm` (each chain effect's `meterValue`) or `mix.gr`.
+**The console look** (3 Dec 2026, Tom's ask): every `GR.fader` (mixer strips, a channel's send faders) is drawn like a large-format analog
+desk (dark cap with a coloured line on a blue-grey plate, dB marks from `GR.faderPos`, paper scribble strip, LED meters; block "the console look"
+in `remote/app.css`), and the Mixer screen's labels use the 'Desk' typeface (`remote/desk-font.css`, made by `tools/make_desk_font.py`: never
+edit it by hand). Looks only. Tom: it may look exactly like a classic desk, but no maker's name on it.
 **The board's screen** (Tom's decision, 1 Dec 2026): the board's 8 inch screen shows this same page full screen
 (`linux/board-screen.sh`, `?board`), and a landscape tablet is the same layout. New screens are built in the page first,
 landscape first; the laptop tabs are for set-up and testing. Landscape at 900 points or wider puts the screens' buttons

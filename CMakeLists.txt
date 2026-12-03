@@ -87,6 +87,7 @@ juce_add_binary_data(GigRigData SOURCES
     # The remote screen: the page a phone or tablet opens (docs/remote.md). RemoteServer hands these out.
     remote/index.html
     remote/app.css
+    remote/desk-font.css
     remote/core.js
     remote/demo.js
     remote/screens.js

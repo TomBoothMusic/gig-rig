@@ -607,13 +607,13 @@ function channelItems (c)
         // An in-ear channel has one send: its fader, into that singer's in-ears, before any main fader.
         ch.iem ? { ico: 'sends', label: 'IEM', title: iemName (ch) + ' (pre-fader)', build: () => [
             h ('p', { class: 'note iem', text: ch.iemLive ? 'Not in the main mix.' : (GR.state.mixer.outputs[ch.iem] || {}).inEars ? 'Silent: the voice it copies is off.' : 'Silent: that monitor is set to a wedge.' }),
-            h ('div', { class: 'sends' }, sendFader (iemName (ch), 'v-iem', ch.fader, (v) => { ch.fader = v; set ('fader', v); })),
+            h ('div', { class: 'send-faders' }, sendFader (iemName (ch), 'v-iem', ch.fader, (v) => { ch.fader = v; set ('fader', v); })),
             // Its own reverb, heard only in these in-ears (30 Nov 2026).
             ch.iemVerb ? [
                 h ('label', { class: 'inline' }, 'Rev', GR.toggle (!! ch.iemVerb.on, (on) => { ch.iemVerb.on = on; set ('iemVerb', on); }, 'Rev')),
                 GR.param ({ id: 'rev', label: 'Rev', unit: '', min: 0, max: 10, def: 2, kind: 'knob' }, ch.iemVerb.amount, (v) => { ch.iemVerb.amount = v; set ('iemVerbAmount', v); }),
                 GR.param ({ id: 'decay', label: 'Decay', unit: '', min: 0, max: 10, def: 3, kind: 'knob' }, ch.iemVerb.decay, (v) => { ch.iemVerb.decay = v; set ('iemVerbDecay', v); }) ] : null ] }
-        : { ico: 'sends', label: 'Sends', build: () => h ('div', { class: 'sends' },
+        : { ico: 'sends', label: 'Sends', build: () => h ('div', { class: 'send-faders' },
             sendFader ('Main', 'v-main', ch.fader, (v) => { ch.fader = v; set ('fader', v); }),
             monitorsOf (m).map ((o, i) => (ch.monTaken || [])[i]
                 ? sendNote (o.name, 'v-mon', 'IEM ch')
@@ -976,15 +976,17 @@ GR.screens.mixer = (root) =>
     const stripsRow = h ('div', { class: 'strips ' + (bank === 'out' ? 'v-main' : bank === 'fx' && kind === 'fx' ? 'v-main' : viewNow.cls) }, strips);
     stripsRow.style.gridTemplateColumns = 'repeat(' + per + ', minmax(0, 1fr))';
 
+    // Presets, the limiter and Mixer off share one row with what the faders send to (Tom, 3 Dec 2026), so the faders get the height.
     root.append (
-        h ('div', { class: 'row between mix-top' },
-            h ('button', { class: 'btn', onclick: presetSheet }, h ('b', { text: 'Presets' }), h ('span', { class: 'setups-now', text: ': ' + (m.act || 'no act') + ' / ' + (m.venue || 'no venue') })),
-            h ('div', { class: 'row' }, limit,
-                h ('button', { class: 'btn tiny ghost', onclick: () => GR.ask ('Switch the mixer off? The rig goes back to sounding exactly as it did without a mixer, at once.', 'Switch the mixer off',
-                    () => GR.send ({ op: 'mix.on', on: false }), { danger: true }) }, 'Mixer off'))),
         m.warnings.map ((w) => h ('div', { class: 'note warn', text: w })),
         bankTabs,
-        sendsRow,
+        h ('div', { class: 'mix-bar' }, sendsRow,
+            h ('div', { class: 'mix-bar-tools' },
+                h ('button', { class: 'btn mix-presets', onclick: presetSheet, title: (m.act || 'no act') + ' / ' + (m.venue || 'no venue') },
+                    h ('b', { text: 'Presets' }), h ('small', { class: 'setups-now', text: (m.act || 'no act') + ' / ' + (m.venue || 'no venue') })),
+                limit,
+                h ('button', { class: 'btn tiny ghost', onclick: () => GR.ask ('Switch the mixer off? The rig goes back to sounding exactly as it did without a mixer, at once.', 'Switch the mixer off',
+                    () => GR.send ({ op: 'mix.on', on: false }), { danger: true }) }, 'Mixer off'))),
         stripsRow,
         h ('div', { class: 'nudge' },
             h ('div', { class: 'nudge-what' }, nudgeName, nudgeVal),
