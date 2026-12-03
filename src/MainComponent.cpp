@@ -290,8 +290,8 @@ MainComponent::MainComponent()
     switchScreens.songsAround = [this]
     {
         const int at = songBook.currentIndex(), n = songBook.numEntries();
-        return std::pair<juce::String, juce::String> { at > 0 && at - 1 < n ? songBook.entry (at - 1).name : juce::String(),
-                                                       at + 1 < n ? songBook.entry (at + 1).name : juce::String() };
+        return std::pair<juce::String, juce::String> { at > 0 && at - 1 < n ? songBook.entry (at - 1).shown() : juce::String(),
+                                                       at + 1 < n ? songBook.entry (at + 1).shown() : juce::String() };
     };
     switchScreens.follow (engine, pedal);
 

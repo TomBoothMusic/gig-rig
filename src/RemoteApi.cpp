@@ -573,7 +573,7 @@ juce::var RemoteApi::state()
         {
             const auto& e = book.entry (i);
             auto* o = obj();
-            o->setProperty ("name", e.name);
+            o->setProperty ("name", e.shown());     // the full title (3 Dec 2026); the page loads a song by its place in the list
             o->setProperty ("program", e.program);
             o->setProperty ("sounds", e.sounds.saysAnything());
             o->setProperty ("ownLayout", ! e.sounds.layoutLines.isEmpty());
@@ -1520,7 +1520,7 @@ health::Inputs RemoteApi::healthInputs()
 
     if (book.numEntries() > 0 && book.currentIndex() >= 0 && book.currentIndex() < book.numEntries())
     {
-        in.song = book.currentEntry().name;
+        in.song = book.currentEntry().shown();
         in.songProblems = book.lastProblems();
     }
 
