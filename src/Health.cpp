@@ -24,6 +24,40 @@ namespace health
                 add ("audio", good, "Audio", what + ".");
         }
 
+        // ---- the start-up check's two lines (3 Dec 2026): something heard on every socket in use, and a song loaded ----
+        {
+            juce::StringArray quiet, hot, names;
+
+            for (const auto& k : in.sockets)
+            {
+                const auto name = (k.name.isNotEmpty() ? k.name : "Input " + juce::String (k.socket + 1));
+                names.add (name);
+
+                if (k.held < heardLevel)
+                    quiet.add (name + " (in " + juce::String (k.socket + 1) + ")");
+                else if (k.held >= hotLevel)
+                    hot.add (name + " (in " + juce::String (k.socket + 1) + ")");
+            }
+
+            if (in.sockets.empty())
+                add ("inputs", check, "In", "No input in use: switch on a mixer channel or an effects chain.");
+            else if (quiet.isEmpty() && hot.isEmpty())
+                add ("inputs", good, "In", (names.size() == 1 ? juce::String ("Heard: ") : "All " + juce::String (names.size()) + " heard: ") + names.joinIntoString (", ") + ".");
+            else
+                add ("inputs", check, "In",
+                     (quiet.isEmpty() ? juce::String() : "Not heard yet: " + quiet.joinIntoString (", ") + ". Play or speak into each.")
+                     + (quiet.isEmpty() || hot.isEmpty() ? "" : " ")
+                     + (hot.isEmpty() ? juce::String() : "Hit full scale: " + hot.joinIntoString (", ") + ". Turn its gain down."));
+
+            if (in.song.isEmpty())
+                add ("song", check, "Song", "No song loaded. Load the first song of the set.");
+            else if (! in.songProblems.isEmpty())
+                add ("song", check, "Song", "\"" + in.song + "\": " + in.songProblems[0]
+                     + (in.songProblems.size() > 1 ? " And " + juce::String (in.songProblems.size() - 1) + " more on the Songs screen." : juce::String()));
+            else
+                add ("song", good, "Song", "\"" + in.song + "\" is loaded.");
+        }
+
         const int pct = juce::roundToInt (in.dspPeak * 100.0);
         add ("dsp", pct >= 85 ? bad : pct >= 60 ? check : good, "DSP",
              "The busiest block so far used " + juce::String (pct) + "% of its time." + (pct >= 85 ? " Close to clicking: take an effect out." : pct >= 60 ? " Some room left." : ""));

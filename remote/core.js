@@ -138,6 +138,7 @@ const real =
         const l = await real.get ('/api/live');
         GR.live = l.l;
         GR.followBoardKnob (l.l && l.l.adj);
+        startCheckAtPowerOn (l.l);
 
         if (l.v !== real.stateV)
         {
@@ -161,6 +162,7 @@ const demoBackend =
         const changed = GR.demoRig.changed;
         if (changed) { GR.demoRig.changed = false; GR.state = GR.demoRig.state; }
         GR.live = GR.demoRig.live();
+        startCheckAtPowerOn (GR.live);
         return changed;
     },
     async report()   { return GR.demoRig.report(); },
@@ -763,6 +765,24 @@ function frame()
 // that screen's home page, never the page last left open there (Tom, 1 Dec 2026: you finish a job on a page and leave;
 // coming back you most likely want something else). Choices like the mixer's bank or a strip's block are kept.
 const subPages = ['buildPage', 'fxView', 'fxPage', 'fxMoving', 'mixPage', 'mixMoving', 'recPage', 'rigPage'];
+
+// The start-up check opens by itself on the board's own screen, once each time the app starts (Tom, 3 Dec 2026: the small
+// footswitch screens guide the looping, so the big screen may show the check at power-on). Live "start" is a new number at
+// each start; the page keeps the last one it opened for, so a reload or a second look does not open it again.
+let startSeen = null;
+function startCheckAtPowerOn (l)
+{
+    if (! GR.board || ! l || ! l.start) return;
+    if (startSeen === null) startSeen = GR.recall ('startSeen', 0);
+    if (startSeen === l.start) return;
+    startSeen = l.start;
+    GR.remember ('startSeen', l.start);
+    subPages.forEach ((k) => { GR.ui[k] = null; });
+    GR.ui.rigPage = { kind: 'start' };
+    GR.ui.tab = 'rig';
+    if (GR.state) GR.render (true);
+}
+GR.startCheckAtPowerOn = startCheckAtPowerOn;
 
 GR.go = (tab, home) =>
 {

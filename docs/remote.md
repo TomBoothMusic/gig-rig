@@ -82,7 +82,7 @@ Looper green, Songs orange, Build pink, Effects purple, Mixer blue, Record red, 
 | **Mixer** | Faders only, in three banks chosen by the tabs along the top: **Inputs**, **FX** (the four reverbs and delays) and **Outputs**. Every fader is the same width in every bank and nothing scrolls sideways. An upright phone shows five faders to a bank, so there the inputs take two tabs (**In 1-5** and **In 6-8**) and the faders run most of the height of the screen. Each strip is tinted with its sound's colour: red for the vocal, yellow for the acoustic, blue for the electric, orange for the bass (a channel takes the colour of the effects chain on its input socket), and the same colours mark the chains on the Effects screen. On Inputs the row of buttons above the faders chooses what they send to: the main mix, a monitor, or one of the four effects. Drag a fader from anywhere on it (it never jumps to your finger). Tap a fader to pick it, then the four buttons under the faders move it by 1 dB or 0.1 dB (the Adjust knob does the same: see "The board's screen" below). **Open** on a fader leaves the faders for that channel's own page: its signal chain runs down the left as small pictures, top to bottom in the order the sound meets them (Input, each block of processing, Sends), and the one you tap fills the rest of the screen. A green dot on a picture means that block is on. The two arrows step to the next channel and stay on the same block. **‹ Faders** goes back. **Presets** (at the right end of the row of send choices, with the act and venue loaded under it, so the faders get the height; 3 Dec 2026) loads an act, a venue or a monitor set-up, and saves each one: **Save** over the one that is loaded, or **Save as** under a name you type. If the mixer is off the screen says so and offers to switch it on. |
 | **Record** | One big **Record** button with the time, a meter and how many hours fit on the drive. Under it, two big buttons that each open a page: **Channels** (tap a channel, then tap where it is recorded; channels that are switched off, such as the duo partner's on a solo night, are listed underneath, and a tap switches one on; a channel's own page has **Switch this channel off**) and **Rec mix** (the recording mix: its balance, pans, EQ, bus compressor, limiter and level, laid out like a mixer channel's page). A third, **Recordings**, lists what is on the drive: tap one to play it back as a virtual soundcheck, keep it, copy it to USB or delete it, and at the bottom copy or clear all of them. Then the mixes to write and the list of files Record will make. What is recorded is locked while it records; the recording mix is not. `docs/recording.md` explains every choice. |
 | **Tools** | **Tuner**: on and off, a small note and needle, what goes silent while tuning (the guitars, the whole main mix or nothing), which channels are guitars, which input it listens to and what A is (`docs/tuner.md`). While the tuner is on, the **full-screen strobe** lies over every screen (Done switches the tuner off, Options comes here). **Break music**: choose a mix, Play, Restart, Stop, Fade up, Fade down, its level, the fade times and what counts as starting to play (`docs/break-music.md`). **ENC 5** (the venue knob): Turn left, Turn right, Push and Hold, with the line the board's screen would show. |
-| **Rig** | The **health list** (one line each for audio, DSP, late blocks, pedal, disk space, backup, a restore and the lock, green, amber or red: `src/Health.*`, live `health` and `worst`), the **Backup** card (back up to a USB drive or this computer, put one back: see `docs/backup.md`), whether audio is running, **Notes** (Tom's words for a later Claude, kept in `Documents/GigRig/Notes for Claude.txt` and put at the end of the report), the warnings, and **Copy report**: the same text as the Copy report button in the app. |
+| **Rig** | **Start-up check** (a big button coloured by the worst line, opening the page below), the **health list** (one line each for audio, inputs heard, the song loaded, DSP, late blocks, pedal, disk space, backup, a restore and the lock, green, amber or red: `src/Health.*`, live `health` and `worst`), the **Backup** card (back up to a USB drive or this computer, put one back: see `docs/backup.md`), whether audio is running, **Notes** (Tom's words for a later Claude, kept in `Documents/GigRig/Notes for Claude.txt` and put at the end of the report), the warnings, and **Copy report**: the same text as the Copy report button in the app. |
 
 The dot at the top left is green when the page is talking to the rig and audio is running,
 amber when the rig has no audio device open, red when the rig has stopped answering (the page
@@ -396,6 +396,26 @@ every log-in, a few seconds after the app (steps in `docs/linux-setup.md`, "The 
 menu. The Remote screen must be switched on in the app. The sound never depends on the page: if the
 browser closed or froze, the audio carries on, and the page picks up again when it comes back.
 
+## The start-up check (3 Dec 2026)
+
+One screen to look at before a gig: **Rig**, then **Start-up check** (the big button at the top, its edge green, amber or red).
+It is the health list (`src/Health.cpp`, the same lines as the Rig screen and the report's HEALTH part) drawn as big tiles for
+the board's 8 inch screen, landscape first:
+
+- A word across the top: **READY** (green), **CHECK** (amber) or **FIX FIRST** (red), from the worst line (grey notes do not count).
+- One tile per line, coloured the same way. **In** is wide and has a meter for each socket in use with a tick once it has been
+  heard (-50 dBFS), or **Full** in red if it touched full scale. **Song** says which song is loaded, or its first problem.
+- A tap on **Song** opens the Songs screen; a tap on **Backup** or **Restore** goes back to the Rig screen's Backup card.
+- **Check again** starts every socket unheard (order `start.reset`); **Ready** goes to the Looper.
+
+**It opens by itself on the board's own screen** (the page opened with `?board`), once each time the app starts (Tom, 3 Dec
+2026: the small footswitch screens guide the looping, so the big screen showing the check after a crash restart is fine). Live
+`start` is the time the app started; the page keeps the last one it opened for, so a reload does not open it again. A tablet or
+phone never opens it by itself. The page decides no colour: the rig does (`health::lines`), so the screen and the report always agree. Live data: `health`,
+`worst`, and `ins` (one per socket in use: `s` socket from 1, `n` name, `pk` level now, `h` loudest since the start or Check
+again, `heard`, `hot`), `start`, read through `AudioEngine::takeRemoteInputPeak` so the laptop's Audio tab keeps its own meters.
+Checks: `src/BackupSelfTest.cpp` (the lines) and `src/RemoteSelfTest.cpp` (the live data and `start.reset`).
+
 ## The EQ curve (28 Nov 2026)
 
 Tom's ask (27 and 28 Nov 2026): the mixer's EQ as a curve with a point to drag for each band, as
@@ -556,6 +576,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `backup.cancel` | Stops a backup or restore being read; nothing half-done is kept |
 | `backup.restart` | Closes the app and opens it again (on the rig through its launcher). Refused while a copy runs or while recording |
 | `notes.set` | `text`: the Rig screen's Notes, up to 20,000 characters (empty deletes the file) |
+| `start.reset` | The start-up check's **Check again**: every input socket starts again unheard (`AudioEngine::resetInputHeld`) |
 | `pages.set` | `key`, `value`: the page turner (`docs/page-turner.md`). Keys: `on`, `output` (empty = the rig's own page turner, otherwise a name from the state's `pages.outputs`), `kind` (`"cc"`, `"note"` or `"program"`), `channel` (1 to 16), `first` (the number of the first of the four messages), `songs` (`"automatic"`, `"songbook"` or `"rig"`) |
 | `pages.turn` | `action`: 1 page down, 2 page up, 3 next song, 4 previous song, as the PAGE switch asks for them. The answer's note says what became of it |
 | `pages.mode` | `mode`: 1 Bluetooth MIDI, 2 Bluetooth keyboard, 3 both. Refused unless the rig's own page turner is connected |

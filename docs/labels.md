@@ -269,6 +269,13 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 | **Put one back** | Pick a backup to put back. It goes in place when the app restarts; what was there is kept first as **Before restore**. |
 | **Restart now**, **Forget it** | Close and open the app so a waiting backup goes in; or drop the waiting backup. |
 | **Notes**, **Save notes** | Tom's notes for a later Claude: kept on the rig, backed up, and at the end of the report. |
+| **In**, **Song** | Two more health lines (3 Dec 2026): every input in use has been heard since the start (or since **Check again**), and which song is loaded. |
+| **Start-up check** | The page to look at before a gig: every health line as a big coloured tile. The board's screen opens it by itself each time the rig starts. |
+| **READY**, **CHECK**, **FIX FIRST** | Across the top of the start-up check: all green, something amber, something red. |
+| **OK**, **Check**, **Fix**, **Note** | The word on each tile: green, amber, red, grey. |
+| **in 3** | On the In tile's meters: the input socket number. A tick means heard; **Full** (red) means it touched full scale, so turn that input's gain down. |
+| **Check again** | Every input starts again unheard, so each one has to be played or spoken into again. |
+| **Ready** | Leave the start-up check and go to the Looper. |
 
 ## A mixer channel's Order page
 

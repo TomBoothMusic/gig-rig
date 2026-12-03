@@ -379,3 +379,6 @@ settings to a USB drive (or this computer) and back, each file read back; a rest
 in place at the next start (`Backup::applyPending` in `Main.cpp`, before anything reads a setting), after keeping what was there.
 `src/Health.*` is the Rig screen's health list (also in the report) and Tom's Notes box (`Notes for Claude.txt`, at the end of the
 report). Checks: `src/BackupSelfTest.cpp` (part `backup`). Folder and file names are on Tom's disk and USB sticks: never rename.
+**The start-up check** (3 Dec 2026, Tom's ask; `docs/remote.md` "The start-up check"): Rig, **Start-up check** draws the health
+list as big tiles for the board's screen, with two more lines, **In** (every socket in use heard since the start, kept by
+`AudioEngine::inputHeld`, changes no sample) and **Song**. Colours come from `health::lines` only; the board's screen opens it by itself once per app start (live `start`), never a tablet or phone.

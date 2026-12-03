@@ -203,6 +203,13 @@ public:
     /** Highest level since the last call, 0..1. Inputs first, then the returns. */
     float takeInputPeak (int input) noexcept        { return inputPeaks[(size_t) input].exchange (0.0f); }
     float takeReturnPeak (int ret) noexcept         { return returnPeaks[(size_t) ret].exchange (0.0f); }
+    /** The same input levels for the remote page's own meters, so the laptop's Audio tab and the page never take
+        each other's readings (the start-up check, 3 Dec 2026). */
+    float takeRemoteInputPeak (int input) noexcept  { return remoteInputPeaks[(size_t) input].exchange (0.0f); }
+    /** The loudest each input has been since the app started or since resetInputHeld (the start-up check's "heard"):
+        reading it changes nothing. */
+    float inputHeld (int input) const noexcept      { return inputHeldPeaks[(size_t) input].load(); }
+    void resetInputHeld() noexcept                  { for (auto& p : inputHeldPeaks) p.store (0.0f); }
 
     /** The stage 1 part of the report Tom pastes back: the device and the
         latency table, then the play-through and dropout counts. */
@@ -316,7 +323,7 @@ private:
     std::atomic<juce::int64> blockCount { 0 };
     std::atomic<bool> deviceError { false };
     std::atomic<bool> guardTripped { false };
-    std::array<std::atomic<float>, numMeteredInputs> inputPeaks {};
+    std::array<std::atomic<float>, numMeteredInputs> inputPeaks {}, remoteInputPeaks {}, inputHeldPeaks {};
     std::array<std::atomic<float>, numReturns> returnPeaks {};
     std::atomic<int> lateCallbacks { 0 };
     std::atomic<double> worstGapSeconds { 0.0 }, peakLoad { 0.0 }, peakAtSeconds { 0.0 };

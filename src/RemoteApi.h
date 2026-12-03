@@ -89,6 +89,8 @@ private:
     int adjustClicks = 0, adjustPushes = 0, knobCount = 0;
     juce::String knobText;
     const int adjustSession = juce::Random::getSystemRandom().nextInt (1000000);
+    /** When the app started (live "start"): the board's screen opens the start-up check once for each start. */
+    const juce::int64 startedAt = juce::Time::currentTimeMillis();
     void readLists();
     bool listsRead = false;
     juce::uint32 listsAt = 0;
@@ -108,6 +110,9 @@ public:
     /** What the health list is worked out from (the Rig screen, and the report's HEALTH part). Message thread. */
     health::Inputs healthInputs();
 private:
+    /** The sockets in use (the mixer's channels that are on, or with the mixer off the effects chains that are on), each
+        with the loudest it has been since the start or Check again: the start-up check's In line and meters. */
+    std::vector<health::Socket> socketsInUse() const;
     double recordingsFreeGb = 0.0;
     juce::StringArray typesSeen;        // effect types the last state() used, so types are only described once each
 

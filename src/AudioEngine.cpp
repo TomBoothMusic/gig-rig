@@ -879,7 +879,12 @@ void AudioEngine::processBlock (const float* const* inputs, int numIns,
 
     for (int ch = 0; ch < juce::jmin (numIns, numMeteredInputs); ++ch)
         if (inputs[ch] != nullptr)
-            raisePeak (inputPeaks[(size_t) ch], peakOf (inputs[ch], numSamples));
+        {
+            const auto peak = peakOf (inputs[ch], numSamples);
+            raisePeak (inputPeaks[(size_t) ch], peak);
+            raisePeak (remoteInputPeaks[(size_t) ch], peak);
+            raisePeak (inputHeldPeaks[(size_t) ch], peak);
+        }
 
     const auto output = [&] (int returnIndex) -> float*
     {

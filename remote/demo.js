@@ -420,7 +420,9 @@ GR.makeDemoRig = (data) =>
         }
 
         live.backup = { on: bk.on, done: bk.on ? Math.min (1, (t - bk.since) / bk.ms) : 0, now: bk.on ? (bk.kind === 'make' ? 'Backing up to "' + bk.place + '"' : 'Reading "' + bk.name + '"') : '', result: bk.result, failed: false };
-        live.health = demoHealth (t);
+        live.start = demoStart;          // the demo "starts" when the page opens (RemoteApi::startedAt)
+        live.ins = demoSockets (t);
+        live.health = demoHealth (t, live.ins);
         live.worst = live.health.reduce ((w, x) => x.level !== 3 && x.level > w ? x.level : w, 0);
         live.copy = { on: usb.on, done: usb.on ? Math.min (1, (t - usb.since) / usb.ms) : 0, now: usb.on ? 'Copying ' + usb.names.length + (usb.names.length === 1 ? ' recording' : ' recordings') : '', result: usb.result, failed: false };
 
@@ -499,11 +501,34 @@ GR.makeDemoRig = (data) =>
     let bk = { on: false, since: 0, ms: 4000, kind: '', place: '', name: '', result: '' };
     // The health list as RemoteApi::healthInputs and src/Health.cpp make it, for the pretend rig.
     let lastBackup = 0;
-    const demoHealth = (t) =>
+    // The start-up check's sockets (RemoteApi::socketsInUse): each is "heard" a few seconds after the start or Check again, one by one.
+    let heardFrom = 0;
+    const demoStart = Date.now();
+    const demoSockets = (t) =>
+    {
+        const m = st().mixer, seen = new Set();
+        if (! heardFrom) heardFrom = t;
+        const all = (m.on ? m.channels.filter ((ch) => ch.on && ! ch.iem).map ((ch) => ({ s: ch.socket, n: ch.name }))
+                          : (st().effects.chains || []).filter ((c) => c.on).map ((c, i) => ({ s: c.socket, n: c.name || 'Chain ' + (i + 1) })))
+            .filter ((k) => k.s > 0 && ! seen.has (k.s) && seen.add (k.s)).sort ((a, b) => a.s - b.s);
+        return all.map ((k, i) =>
+        {
+            const heard = t - heardFrom > 2500 * (i + 1);
+            const pk = heard ? Math.round ((0.12 + 0.25 * Math.abs (Math.sin (t / 210 + i * 1.3))) * 1000) / 1000 : 0.001;
+            return { s: k.s, n: k.n, pk, h: heard ? 0.4 : 0.001, heard, hot: false };
+        });
+    };
+    const demoHealth = (t, ins) =>
     {
         const b = st().backup, days = lastBackup ? 0 : 3;
+        const quiet = ins.filter ((k) => ! k.heard).map ((k) => k.n + ' (in ' + k.s + ')');
+        const song = (st().songs[st().current] || {}).name;
         const list = [
             { id: 'audio', level: 0, label: 'Audio', text: 'Pretend audio (the demo), 96 kHz, 64 samples.' },
+            ! ins.length ? { id: 'inputs', level: 1, label: 'In', text: 'No input in use: switch on a mixer channel or an effects chain.' }
+                : quiet.length ? { id: 'inputs', level: 1, label: 'In', text: 'Not heard yet: ' + quiet.join (', ') + '. Play or speak into each.' }
+                : { id: 'inputs', level: 0, label: 'In', text: (ins.length === 1 ? 'Heard: ' : 'All ' + ins.length + ' heard: ') + ins.map ((k) => k.n).join (', ') + '.' },
+            song ? { id: 'song', level: 0, label: 'Song', text: '"' + song + '" is loaded.' } : { id: 'song', level: 1, label: 'Song', text: 'No song loaded. Load the first song of the set.' },
             { id: 'dsp', level: 0, label: 'DSP', text: 'The busiest block so far used 21% of its time.' },
             { id: 'late', level: 0, label: 'Late', text: 'No late blocks since the app started.' },
             { id: 'pedal', level: 1, label: 'Pedal', text: 'No RC-600 and no board heard: only the screens work the looper.' },
@@ -950,6 +975,9 @@ GR.makeDemoRig = (data) =>
                 bk.result = '';
                 return ok ('Restarting. The screen comes back in a few seconds. (The demo only pretends.)');
             }
+            case 'start.reset':
+                heardFrom = now();
+                return ok();
             case 'notes.set':
                 st().notes = String (c.text || '').slice (0, 20000);
                 return ok ('Notes saved.');
