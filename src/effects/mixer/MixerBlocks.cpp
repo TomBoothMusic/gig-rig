@@ -132,12 +132,14 @@ MixComp::MixComp()
     pRelease   = addParam ("release",   "Release",   "ms", 20.0f, 1000.0f, 150.0f);
     pKnee      = addParam ("knee",      "Knee", "dB", 0.0f, 12.0f, 6.0f);
     pMakeup    = addParam ("makeup",    "Makeup", "dB", 0.0f, 24.0f, 0.0f);
+    pListenCut = addListenCut();
 }
 
 void MixComp::onPrepare (double, int)   { onReset(); }
 
 void MixComp::onReset() noexcept
 {
+    listen.clear();
     env = 0.0;
     gr = 0.0;
     setMeter (0.0f);
@@ -155,11 +157,17 @@ void MixComp::processChunk (float* const* ch, int numCh, int n) noexcept
     const double makeup = value (pMakeup);
     double deepest = 0.0;
 
+    if (anyChanged())
+        listen.set (rate, value (pListenCut));
+
     for (int i = 0; i < n; ++i)
     {
         double level = 0.0;
-        for (int c = 0; c < numCh; ++c)
-            level = std::max (level, (double) std::abs (ch[c][i]));
+        if (key != nullptr)
+            level = std::abs (listen.run (key[i], 0));
+        else
+            for (int c = 0; c < numCh; ++c)
+                level = std::max (level, (double) std::abs (listen.run (ch[c][i], c)));
 
         env = level > env ? level : env + ripple * (level - env);
         const double levelDb = env > 1.0e-9 ? 20.0 * std::log10 (env) : -180.0;
@@ -177,6 +185,9 @@ void MixComp::processChunk (float* const* ch, int numCh, int n) noexcept
         for (int c = 0; c < numCh; ++c)
             ch[c][i] *= g;
     }
+
+    if (key != nullptr)
+        key += n;
 
     setMeter ((float) -deepest);
 }

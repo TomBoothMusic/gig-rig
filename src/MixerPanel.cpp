@@ -1371,6 +1371,8 @@ void MixerPanel::rebuildGrid()
             if (info.unit == "Hz" && info.min > 0.0f)
                 slider->setSkewFactorFromMidPoint (std::sqrt ((double) info.min * (double) info.max));
             slider->setTextValueSuffix (info.unit.empty() ? "" : " " + juce::String (info.unit));
+            if (! info.minText.empty())     // a compressor's SC HPF reads "Off" fully down
+                slider->textFromValueFunction = [info] (double v) { return v <= info.min + 0.5 ? juce::String (info.minText) : juce::String (v, 0) + " " + juce::String (info.unit); };
             slider->setDoubleClickReturnValue (true, info.def);
             slider->setValue (value, juce::dontSendNotification);
             slider->onValueChange = [slider, set] { set ((float) slider->getValue()); };
@@ -1396,6 +1398,31 @@ void MixerPanel::rebuildGrid()
             t->onClick = [t, set] { set (t->getToggleState() ? 1.0f : 0.0f); };
             addAndMakeVisible (t);
         }
+    }
+
+    // A channel's own compressor can take another channel as its key (Tom, 4 Dec 2026; docs/mixer.md, "The compressor's key").
+    if (slot.type == "mixcomp" && strips[(size_t) chosen].kind == Kind::channel)
+    {
+        const int c = strips[(size_t) chosen].index;
+        auto* label = gridLabels.add (new juce::Label());
+        small (*label, "Key", style::textMain);
+        addAndMakeVisible (label);
+
+        auto* box = new juce::ComboBox();
+        gridControls.add (box);
+        style::combo (*box);
+        box->addItem ("Off", 1);
+        for (int k = 0; k < numMixChannels; ++k)
+            if (k != c)
+                box->addItem (juce::String (k + 1) + " " + mixer.setup().channel[(size_t) k].name, k + 2);
+        box->setSelectedId (mixer.setup().channel[(size_t) c].compKey + 2, juce::dontSendNotification);
+        box->onChange = [this, box, c]
+        {
+            auto ch = mixer.setup().channel[(size_t) c];
+            ch.compKey = box->getSelectedId() - 2;
+            mixer.setChannel (c, ch);
+        };
+        addAndMakeVisible (box);
     }
 
     // A speaker delay is set by distance too (Tom, 29 Nov 2026): Dist in metres moves the ms, and the ms moves Dist.

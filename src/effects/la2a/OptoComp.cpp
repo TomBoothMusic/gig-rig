@@ -24,12 +24,14 @@ OptoComp::OptoComp()
     pReduction = addParam ("reduction", "Peak reduction", "", 0.0f, 100.0f, 30.0f);
     pGain      = addParam ("gain", "Gain", "dB", -12.0f, 24.0f, 0.0f);
     pMode      = addChoice ("mode", "Mode", { "Compress", "Limit" }, 0);
+    pListenCut = addListenCut();
 }
 
 void OptoComp::onPrepare (double, int)  { onReset(); }
 
 void OptoComp::onReset() noexcept
 {
+    listen.clear();
     fast = slow = 0.0;
     setMeter (0.0f);
 }
@@ -45,11 +47,14 @@ void OptoComp::processChunk (float* const* ch, int numCh, int n) noexcept
     const bool off = value (pReduction) < 0.05f;
     double gr = 0.0;
 
+    if (anyChanged())
+        listen.set (rate, value (pListenCut));
+
     for (int i = 0; i < n; ++i)
     {
         double level = 0.0;
         for (int c = 0; c < numCh; ++c)
-            level = std::max (level, std::abs ((double) ch[c][i]));
+            level = std::max (level, std::abs ((double) listen.run (ch[c][i], c)));
 
         const double over = (level > 1.0e-9 ? 20.0 * std::log10 (level) : -180.0) - thresholdDb;
         double target = 0.0;

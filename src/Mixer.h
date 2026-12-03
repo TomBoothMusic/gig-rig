@@ -121,6 +121,12 @@ struct MixChannelSetup
     bool link = false;                  // stereo: the next channel is this one's right side and follows every setting (this one pans left, that one right)
     fx::ChainModel strip;               // gate, enhancer, warmth, mixeq | mixcomp, the 1176-style compressor (comp), the LA-2A style one (la2a)
     StripOrder order = standardStripOrder;      // the order the sound meets those blocks (3 Dec 2026); the strip itself stays in the order above
+    /** The key of this channel's own compressor (the mixcomp at stripComp), Tom, 4 Dec 2026: another channel
+        (0-based) whose sound the compressor listens to in place of this one's, so a stomp can duck the bass.
+        -1 = none: the compressor is an ordinary one, in its place in the strip, as it always was. With a key
+        (and the compressor switched on) it works AFTER the looper, on the channel's live sound and its loops
+        together, so a loop already playing is ducked too and no loop is recorded with the ducking in it. */
+    int compKey = -1;
     // The recording mix (Tom, 28 Nov 2026): a second balance of the same channels, only ever written to a file.
     float recDb = 0.0f;                 // this much louder or quieter than in the main mix (it follows the fader and the mute); mixOffDb = not in it
     float recPan = 0.0f;                // its own pan, -1 left .. 1 right
@@ -501,6 +507,11 @@ private:
         std::atomic<float> recGain { 1.0f }, recPan { 0.0f };
         std::atomic<int> iemTo { -1 };          // an in-ear channel: the monitor it feeds (0 or 1), or -2 while that monitor is not in-ears; -1 = an ordinary channel
         std::atomic<int> monTaken { 0 };        // an ordinary channel: the monitors (one bit each) whose send an in-ear channel on its socket has taken
+        // The keyed compressor (MixChannelSetup::compKey): the channel whose sound it listens to, or -1 while
+        // there is no key or the compressor is switched off. It is the strip's mixcomp settings on a compressor
+        // of its own that only ever works out a gain, after the looper (Mixer::process).
+        std::atomic<int> key { -1 };
+        fx::MixComp ducker;
 
         // audio thread
         Glide trimG, mainL, mainR, directG, recL, recR;
@@ -511,6 +522,8 @@ private:
         int changeTo = -1, changePos = 0;   // a change of pair under way: the pair coming in, and how far it has got
         bool tunedOut = false;          // silent for the tuner, or on the way back from it
         float tuneMain = 1.0f;          // how much of the live sound the main mix gets: 0 while tuning with the monitors kept
+        Glide duckG;                    // the keyed compressor fading in and out (0 = not working, 1 = all there)
+        bool ducking = false;           // it worked on the last block
     };
 
     struct Fx
@@ -615,6 +628,7 @@ private:
     const float* breakL = nullptr;
     const float* breakR = nullptr;
     bool tuningNow = false, tuningGuitars = false, tuningGuitarsMain = false;
+    std::vector<float> duckGain, duckKey;       // the keyed compressor's gain for this block, and the key it listens to
     std::vector<float> tuneFeed;        // a guitar channel as the main mix hears it while tuning: its loops without its live sound
     std::vector<float> tuneDirect;      // the same for the sound crew's direct out (before the channel's processing)
     std::atomic<juce::uint32> tunerChannels { 0 };

@@ -26,7 +26,9 @@ BusComp::BusComp()
     pAttack    = addChoice ("attack", "Attack", { "0.1 ms", "0.3 ms", "1 ms", "3 ms", "10 ms", "30 ms" }, 4);
     pRelease   = addChoice ("release", "Release", { "0.1 s", "0.3 s", "0.6 s", "1.2 s", "Auto" }, 4);
     pMakeup    = addParam ("makeup", "Makeup", "dB", 0.0f, 15.0f, 0.0f);
-    pListenCut = addParam ("listencut", "SC HPF", "Hz", 20.0f, 250.0f, 60.0f);
+    // Same knob as every compressor's SC HPF, but this one has always started at 60 Hz and
+    // cut at 6 dB per octave: both stay, so set-ups made with it sound as they did.
+    pListenCut = addListenCut (60.0f);
     pMix       = addParam ("mix", "Mix", "%", 0.0f, 100.0f, 100.0f);
 }
 
@@ -59,14 +61,19 @@ void BusComp::processChunk (float* const* ch, int numCh, int n) noexcept
     double gr = 0.0;
 
     if (anyChanged())
-        listen.highPass (rate, value (pListenCut));
+    {
+        const bool was = listenOff;
+        listenOff = ListenCut::isOff (value (pListenCut));
+        if (! listenOff)        listen.highPass (rate, value (pListenCut));
+        if (was != listenOff)   listen.clear();
+    }
 
     for (int i = 0; i < n; ++i)
     {
         // What it listens to: the loudest side, with the deep bass taken out.
         double level = 0.0;
         for (int c = 0; c < numCh; ++c)
-            level = std::max (level, std::abs ((double) listen.run (ch[c][i], c)));
+            level = std::max (level, std::abs ((double) (listenOff ? ch[c][i] : listen.run (ch[c][i], c))));
 
         env = level > env ? level : env + ripple * (level - env);
         const double over = (env > 1.0e-9 ? 20.0 * std::log10 (env) : -180.0) - thresholdDb;

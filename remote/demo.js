@@ -1193,6 +1193,12 @@ GR.makeDemoRig = (data) =>
                 else if (/^mon[01]$/.test (k)) ch.mon[Number (k[3])] = level (c.value); else if (/^fx[0-3]$/.test (k)) ch.fx[Number (k[2])] = level (c.value);
                 else if (/^fill[01]$/.test (k)) (ch.fill = ch.fill || [m.offDb, m.offDb])[Number (k[4])] = level (c.value);
                 else if (k === 'iem') ch.iem = Math.round (num (c.value, 0, 2));
+                else if (k === 'compKey')
+                {
+                    const key = Math.round (Number (c.value));
+                    if (! (key >= 0 && key <= m.channels.length) || key === c.c + 1) return fail ("A compressor's key is another channel's number, or 0 for none.");
+                    ch.compKey = key;
+                }
                 else if (k === 'iemVerb' || k === 'iemVerbAmount' || k === 'iemVerbDecay')
                 {
                     const v = ch.iemVerb = ch.iemVerb || { on: false, amount: 2, decay: 3 };

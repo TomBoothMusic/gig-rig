@@ -1392,10 +1392,118 @@ void wahChecks (const Check& check)
     }
 }
 
+/** Every compressor's SC HPF ("listencut"): a low cut on what it listens to, never on the sound.
+    Runs on every effect that has the setting, so a compressor added later is held to it too. */
+void listenCutChecks (const Check& check)
+{
+    constexpr double rate = 96000.0;
+    const size_t from = (size_t) (0.6 * rate);
+
+    // For each compressor: settings and a level that put a steady note about 12 dB over its threshold.
+    struct Setup { std::string type; std::vector<std::pair<std::string, float>> params; double noteDb; };
+    const std::vector<Setup> setups
+    {
+        { "mixcomp", { { "threshold", -20.0f }, { "ratio", 4.0f } }, -8.0 },
+        { "comp",    {}, -12.0 },
+        { "la2a",    { { "reduction", 60.0f } }, -12.0 },
+        { "buscomp", {}, -2.0 },
+    };
+
+    int found = 0;
+    const auto count = [&] (const std::vector<EffectType>& types)
+    {
+        for (const auto& t : types)
+            if (auto fx = t.make(); fx->paramIndex ("listencut") >= 0)
+            {
+                ++found;
+                const auto& info = fx->params()[(size_t) fx->paramIndex ("listencut")];
+                bool known = false;
+                for (const auto& s : setups)
+                    known = known || s.type == t.id;
+                check (known && info.label == "SC HPF" && info.min == ListenCut::offHz && info.max == ListenCut::maxHz && info.format (info.min) == "Off"
+                         && (info.def == info.min || t.id == "buscomp"),
+                       t.id + ": its SC HPF is the same knob as every compressor's, 20 Hz (shown as Off) to 500 Hz, and starts off" + (t.id == "buscomp" ? " (the bus compressor keeps its old start, 60 Hz)" : ""));
+            }
+    };
+    count (effectTypes());
+    count (mixerEffectTypes());
+    check (found == (int) setups.size(), "SC HPF: every compressor in the rig has one (" + std::to_string (found) + " of " + std::to_string (setups.size()) + ")");
+
+    for (const auto& s : setups)
+    {
+        auto fx = makeEffect (s.type);
+        if (fx == nullptr || fx->paramIndex ("listencut") < 0)
+            continue;
+
+        fx->prepare (rate, 64);
+        for (const auto& [id, v] : s.params)
+            fx->setParam (id, v);
+
+        // How far a steady note is turned down, and what the meter shows.
+        const auto changeDb = [&] (double hz, float cut)
+        {
+            fx->setParam ("listencut", cut);
+            fx->reset();
+            const auto x = sine (hz, 1.0, std::pow (10.0, s.noteDb / 20.0), rate);
+            const auto y = run (*fx, x);
+            return 20.0 * std::log10 (std::max (strength (y, from, hz, rate), 1.0e-12) / strength (x, from, hz, rate));
+        };
+
+        const double bassOff = changeDb (50.0, ListenCut::offHz);
+        const double midOff = changeDb (1000.0, ListenCut::offHz);
+        check (bassOff < -3.0 && std::abs (bassOff - midOff) < 1.0,
+               s.type + ": with SC HPF off it listens to everything: a 50 Hz note is turned down like a 1 kHz one (" + num (bassOff) + " dB against " + num (midOff) + " dB)");
+
+        const double bassCut = changeDb (50.0, 300.0f);
+        const float meterCut = fx->meterValue();
+        check (std::abs (bassCut) < 0.5 && meterCut > -0.5f,
+               s.type + ": with SC HPF at 300 Hz the same 50 Hz note no longer makes it duck, and comes out at full strength: the cut is on what it listens to, not on the sound (" + num (bassCut, 2) + " dB, meter " + num (meterCut, 2) + " dB)");
+
+        const double midCut = changeDb (1000.0, 300.0f);
+        check (std::abs (midCut - midOff) < 0.5,
+               s.type + ": with SC HPF at 300 Hz a 1 kHz note is still squeezed as before (" + num (midCut) + " dB against " + num (midOff) + " dB)");
+
+        // A stomp under a voice: the low thump at full level, a quiet 1 kHz note riding on it.
+        const auto voiceUnderStomp = [&] (float cut)
+        {
+            fx->setParam ("listencut", cut);
+            fx->reset();
+            auto x = sine (50.0, 1.0, std::pow (10.0, s.noteDb / 20.0), rate);
+            const auto voice = sine (1000.0, 1.0, std::pow (10.0, (s.noteDb - 30.0) / 20.0), rate);
+            for (size_t i = 0; i < x.size(); ++i)
+                x[i] += voice[i];
+            const auto y = run (*fx, x);
+            return 20.0 * std::log10 (std::max (strength (y, from, 1000.0, rate), 1.0e-12) / strength (x, from, 1000.0, rate));
+        };
+        const double ducked = voiceUnderStomp (ListenCut::offHz), held = voiceUnderStomp (300.0f);
+        check (ducked < -3.0 && std::abs (held) < 0.5,
+               s.type + ": a low thump ducks a quiet voice by " + num (-ducked) + " dB with SC HPF off, and by " + num (-held, 2) + " dB with it at 300 Hz");
+
+        // Turning the knob while it plays never clicks: the sound itself is not filtered, so a
+        // steady low note under the threshold must come out untouched while the knob sweeps.
+        fx->setParam ("listencut", ListenCut::offHz);
+        fx->reset();
+        auto x = sine (80.0, 1.0, std::pow (10.0, (s.noteDb - 30.0) / 20.0), rate);
+        const auto dry = x;
+        double worst = 0.0;
+        for (size_t at = 0, k = 0; at + 64 <= x.size(); at += 64, ++k)
+        {
+            fx->setParam ("listencut", k % 40 < 20 ? ListenCut::maxHz : ListenCut::offHz);
+            float* ptr = x.data() + at;
+            fx->process (&ptr, 1, 64);
+            for (size_t i = at; i < at + 64; ++i)
+                worst = std::max (worst, (double) std::abs (x[i] - dry[i]) / std::pow (10.0, (s.noteDb - 30.0) / 20.0));
+        }
+        check (worst < 0.02, s.type + ": sweeping SC HPF up and down under a quiet low note changes nothing in the sound (most " + num (worst * 100.0, 2) + "% of the note)");
+        fx->setParam ("listencut", ListenCut::offHz);
+    }
+}
+
 void runEffectChecks (const Check& check)
 {
     oversamplerChecks (check);
     chainChecks (check);
+    listenCutChecks (check);
 
     for (const auto& t : effectTypes())
     {

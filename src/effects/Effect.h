@@ -29,6 +29,7 @@ struct ParamInfo
     Kind kind = Kind::continuous;
     std::vector<std::string> choices;   // for Kind::choice: value 0 = choices[0] and so on
     float smoothingMs = 80.0f;          // a knob swept end to end glides there over this long (0 = at once)
+    std::string minText;                // if not empty, what the screen shows with the knob fully down ("Off")
 
     /** "3.5 dB", "On", "Built-in": the value as the screen should show it. */
     std::string format (float value) const;
@@ -112,6 +113,8 @@ protected:
     int addParam (std::string id, std::string label, std::string unit, float min, float max, float def, float smoothingMs = 80.0f);
     int addToggle (std::string id, std::string label, bool def);
     int addChoice (std::string id, std::string label, std::vector<std::string> choices, int def);
+    /** The "SC HPF" knob every compressor has (id "listencut"): see ListenCut below. Fully down is off. */
+    int addListenCut (float def = 20.0f);
 
     /** The current (gliding) value. Audio thread. */
     float value (int index) const noexcept                  { return smooth[(size_t) index].current; }
@@ -196,6 +199,37 @@ struct OnePole
     void clear() noexcept   { x1 = {}; y1 = {}; }
     void lowPass  (double rate, double hz);
     void highPass (double rate, double hz);
+};
+
+/** A compressor's side-chain high-pass ("SC HPF", setting id "listencut"): a low cut on what
+    the compressor LISTENS to, so a kick, a stomp box or a boomy low string does not make it
+    duck. It is never in the path of the sound itself: the lows come out as they went in.
+    With the knob fully down (offHz) it is out of the way altogether and the compressor
+    listens to exactly what it always did. 12 dB per octave. */
+struct ListenCut
+{
+    static constexpr float offHz = 20.0f, maxHz = 500.0f;
+
+    /** True when a knob value means "off". */
+    static bool isOff (double hz) noexcept      { return hz <= offHz + 0.5; }
+
+    /** Call when the knob has moved (and once after prepare). */
+    void set (double rate, double hz)
+    {
+        const bool now = ! isOff (hz);
+        if (now)            filter.highPass (rate, hz);
+        if (now != on)      filter.clear();
+        on = now;
+    }
+
+    /** What the compressor should listen to, given one sample of the sound. */
+    float run (float x, int ch) noexcept        { return on ? filter.run (x, ch) : x; }
+
+    void clear() noexcept                       { filter.clear(); }
+
+private:
+    Biquad filter;
+    bool on = false;
 };
 
 } // namespace gigrig::fx

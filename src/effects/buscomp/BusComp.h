@@ -26,6 +26,7 @@ private:
 
     int pThreshold, pRatio, pAttack, pRelease, pMakeup, pListenCut, pMix;
     OnePole listen;
+    bool listenOff = false;
     double env = 0.0, grFast = 0.0, grSlow = 0.0;
 };
 

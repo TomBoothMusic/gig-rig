@@ -140,6 +140,8 @@ namespace
         t << "recpan=" << num (s.recPan) << "\n";
         if (s.order != standardStripOrder)     // written only when rearranged, so a file in the standard order reads as it always did
             t << "order=" << stripOrderText (s.order) << "\n";
+        if (s.compKey >= 0)                    // the compressor's key, a channel number; written only when there is one
+            t << "compkey=" << (s.compKey + 1) << "\n";
         t << "[channel " << (c + 1) << " processing]\n" << juce::String (s.strip.toText());
         if (s.iem > 0)
             t << "[channel " << (c + 1) << " in-ear reverb]\n" << juce::String (s.iemVerb.toText());
@@ -334,6 +336,10 @@ namespace
                 if (has ("recpan"))   ch.recPan = juce::jlimit (-1.0f, 1.0f, f ("recpan"));
                 // Rearranged blocks (3 Dec 2026). No order line is the standard order: a file from before keeps it.
                 ch.order = has ("order") ? stripOrderFromText (sec.values["order"]) : standardStripOrder;
+                // The compressor's key (4 Dec 2026). No line is no key; a channel cannot be its own key.
+                ch.compKey = has ("compkey") ? sec.values["compkey"].getIntValue() - 1 : -1;
+                if (ch.compKey < 0 || ch.compKey >= numMixChannels || ch.compKey == c)
+                    ch.compKey = -1;
             }
             else if (words[0] == "recording" && (wanted & recordParts) != 0)
             {
@@ -698,6 +704,19 @@ void Mixer::pushChannel (int c, bool first)
     if (! validStripOrder (s.order))
         s.order = standardStripOrder;
 
+    // The compressor with a key: it leaves its place in the strip (switched off there, which fades) and its
+    // settings go to the channel's keyed compressor, which works after the looper (process).
+    if (s.compKey < 0 || s.compKey >= numMixChannels || s.compKey == c)
+        s.compKey = -1;
+
+    const auto& compSlot = s.strip.slots[(size_t) stripComp];
+    const bool keyed = s.compKey >= 0 && compSlot.on;
+
+    for (const auto& info : a.ducker.params())
+        a.ducker.setParam (info.id, compSlot.param (info.id, info.def));
+
+    a.key.store (keyed ? s.compKey : -1);
+
     fx::ChainModel tone, squeeze;
     bool pastEq = false;
     std::array<int, numStripBlocks> place {};
@@ -706,6 +725,8 @@ void Mixer::pushChannel (int c, bool first)
         auto& into = pastEq ? squeeze : tone;
         place[(size_t) k] = (pastEq ? 100 : 0) + (int) into.slots.size();
         into.slots.push_back (s.strip.slots[(size_t) k]);
+        if (keyed && k == stripComp)
+            into.slots.back().on = false;
         pastEq = pastEq || k == stripEq;
     }
 
@@ -1620,6 +1641,12 @@ float Mixer::channelCompDb (int c) const
 
     for (int k : { stripComp, stripInsert, stripOpto })
     {
+        if (k == stripComp && a.key.load() >= 0)
+        {
+            down += std::abs (a.ducker.meterValue());      // keyed: it works after the looper, on a compressor of its own
+            continue;
+        }
+
         const int at = a.place[(size_t) k];
         const auto& chain = at >= 100 ? a.strip2[(size_t) p] : a.strip[(size_t) p];
         if (const auto* e = chain.effect (at % 100); e != nullptr && now.channel[(size_t) c].strip.slots[(size_t) k].on)
@@ -1894,6 +1921,10 @@ juce::StringArray Mixer::warnings (const std::function<juce::String (int)>& sock
             if (const auto note = socketNote (ch.socket); note.isNotEmpty())
                 w.add ("Channel " + juce::String (c + 1) + " (" + ch.name + "): " + note);
 
+        if (ch.compKey >= 0 && ch.compKey < numMixChannels && ch.strip.slots[stripComp].on && ! now.channel[(size_t) ch.compKey].on)
+            w.add ("Channel " + juce::String (c + 1) + " (" + ch.name + "): its compressor's key is channel " + juce::String (ch.compKey + 1) + " ("
+                   + now.channel[(size_t) ch.compKey].name + "), which is off, so the compressor hears nothing and never turns down.");
+
         for (int d = c + 1; d < numMixChannels; ++d)
         {
             const auto& other = now.channel[(size_t) d];
@@ -1929,6 +1960,16 @@ juce::StringArray Mixer::warnings (const std::function<juce::String (int)>& sock
     }
 
     return w;
+}
+
+namespace
+{
+    /** " (SC HPF 120 Hz)" for a compressor that is on with its side-chain high-pass up, for the report. */
+    juce::String scHpfWords (const fx::SlotModel& slot)
+    {
+        const float hz = slot.param ("listencut", slot.type == "buscomp" ? 60.0f : fx::ListenCut::offHz);
+        return slot.on && ! fx::ListenCut::isOff (hz) ? " (SC HPF " + juce::String (hz, 0) + " Hz)" : juce::String();
+    }
 }
 
 juce::String Mixer::reportText() const
@@ -1984,8 +2025,12 @@ juce::String Mixer::reportText() const
         t << ", gate " << (ch.strip.slots[stripGate].on ? "on" : "off") << ", source enhancer " << (ch.strip.slots[stripEnhancer].on ? "on" : "off")
           << ", EQ " << (ch.strip.slots[stripEq].on ? "on" : "off") << " (low cut " << juce::String (ch.strip.slots[stripEq].param ("lowcut", 20.0f), 0) << " Hz)"
           << ", warmth " << (ch.strip.slots[stripWarmth].on ? "on" : "off")
-          << ", compressor " << (ch.strip.slots[stripComp].on ? "on" : "off") << ", 1176 style " << (ch.strip.slots[stripInsert].on ? "on" : "off")
-          << ", LA-2A style " << (ch.strip.slots[stripOpto].on ? "on" : "off") << (ch.link ? ", STEREO with the next channel" : "");
+          << ", compressor " << (ch.strip.slots[stripComp].on ? "on" : "off") << scHpfWords (ch.strip.slots[stripComp])
+          << (ch.compKey >= 0 ? ", KEY from channel " + juce::String (ch.compKey + 1) + " " + now.channel[(size_t) ch.compKey].name
+                                  + (ch.strip.slots[stripComp].on ? " (it ducks this channel, live and looped, after the looper)" : " (not working: the compressor is off)")
+                              : juce::String())
+          << ", 1176 style " << (ch.strip.slots[stripInsert].on ? "on" : "off") << scHpfWords (ch.strip.slots[stripInsert])
+          << ", LA-2A style " << (ch.strip.slots[stripOpto].on ? "on" : "off") << scHpfWords (ch.strip.slots[stripOpto]) << (ch.link ? ", STEREO with the next channel" : "");
         if (ch.order != standardStripOrder)
             t << ", REARRANGED: " << stripOrderWords (ch.order);
         t
@@ -2032,7 +2077,8 @@ juce::String Mixer::reportText() const
         if (isMonitorOutput (o))
             t << " and " << (s.tap == TapPoint::beforeProcessing ? "before each channel's processing" : s.tap == TapPoint::afterEq ? "after each channel's EQ (before its compressors)" : "after each channel's compressors");
         t << ", EQ " << (s.chain.slots[outEq].on ? "on" : "off") << ", notches " << (s.chain.slots[outNotches].on ? "on" : "off")
-          << ", compressor " << (s.chain.slots[outComp].on ? "on" : "off") << ", bus compressor " << (s.chain.slots[outBus].on ? "on" : "off")
+          << ", compressor " << (s.chain.slots[outComp].on ? "on" : "off") << scHpfWords (s.chain.slots[outComp])
+          << ", bus compressor " << (s.chain.slots[outBus].on ? "on" : "off") << scHpfWords (s.chain.slots[outBus])
           << ", tape " << (s.chain.slots[outTape].on ? "on" : "off")
           << ", limiter " << (s.chain.slots[outLimiter].on ? "on at " + juce::String (s.chain.slots[outLimiter].param ("ceiling", -1.0f), 1) + " dB" : juce::String ("off"))
           << ", delay " << juce::String (s.chain.slots[outDelay].on ? s.chain.slots[outDelay].param ("ms", 0.0f) : 0.0f, 1) << " ms"
@@ -2065,6 +2111,14 @@ void Mixer::prepare (double sampleRate, int maxBlock)
     altMid.assign ((size_t) capacity, 0.0f);
     altPost.assign ((size_t) capacity, 0.0f);
     tuneFeed.assign ((size_t) capacity, 0.0f);
+    duckGain.assign ((size_t) capacity, 1.0f);
+    duckKey.assign ((size_t) capacity, 0.0f);
+    for (auto& c : chans)
+    {
+        c.ducker.prepare (rate, capacity);
+        c.duckG = {};
+        c.ducking = false;
+    }
     tuneDirect.assign ((size_t) capacity, 0.0f);
     stripped.fill (false);
     silence.assign ((size_t) capacity, 0.0f);
@@ -2359,6 +2413,59 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
 
         juce::FloatVectorOperations::add (work, loops, n);
         float start, step;
+
+        // The compressor with a key (Tom, 4 Dec 2026: the stomp ducking the bass). It listens to another
+        // channel, live and looped, after that channel's own processing and before its fader, and turns this
+        // one down, live and looped alike. What it hears is not this channel, so its gain can be worked out
+        // by itself (the compressor is run on a row of ones) and then laid over whatever leaves here after the
+        // compressors. It fades in and out, and without a key none of this runs and no sample is touched.
+        {
+            const int k = ch.key.load (std::memory_order_relaxed);
+            const bool keyed = on && k >= 0 && k < numMixChannels && k != c;
+
+            if (keyed || ch.duckG.now != 0.0f)
+            {
+                const float* heard = silence.data();
+
+                if (keyed && stripped[(size_t) k])
+                {
+                    const float* theirs = chanPost.data() + (size_t) k * (size_t) capacity;
+
+                    if (k < c)
+                        heard = theirs;     // already worked on in this block: its loops are in it
+                    else
+                    {
+                        const int ks = chans[(size_t) k].socket.load (std::memory_order_relaxed);
+                        const float* theirLoops = ks >= 0 && ks < numIns && ks < numMixSockets && busPtrs[(size_t) ks] != nullptr ? busPtrs[(size_t) ks] : silence.data();
+                        for (int i = 0; i < n; ++i)
+                            duckKey[(size_t) i] = theirs[i] + theirLoops[i];
+                        heard = duckKey.data();
+                    }
+                }
+
+                if (! ch.ducking)
+                    ch.ducker.reset();
+
+                std::fill_n (duckGain.data(), n, 1.0f);
+                float* gains = duckGain.data();
+                ch.ducker.setKey (heard);
+                ch.ducker.process (&gains, 1, n);
+                ch.ducker.setKey (nullptr);
+
+                ch.duckG.advance (keyed ? 1.0f : 0.0f, fastStep, n, start, step);
+                for (int i = 0; i < n; ++i)
+                {
+                    const float g = 1.0f + (gains[i] - 1.0f) * (start + step * (float) i);
+                    work[i] *= g;
+                    gains[i] = g;
+                }
+
+                if (forMain != work)
+                    juce::FloatVectorOperations::multiply (tuneFeed.data(), gains, n);
+
+                ch.ducking = keyed || ch.duckG.now != 0.0f;
+            }
+        }
 
         if (rec.wants (c))
         {

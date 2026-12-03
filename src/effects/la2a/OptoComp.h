@@ -26,7 +26,8 @@ private:
     void onReset() noexcept override;
     void processChunk (float* const* ch, int numCh, int n) noexcept override;
 
-    int pReduction, pGain, pMode;
+    int pReduction, pGain, pMode, pListenCut;
+    ListenCut listen;                   // SC HPF: a low cut on what the cell sees, never on the sound
     double fast = 0.0, slow = 0.0;      // the cell's two memories, in dB of squeeze
 };
 

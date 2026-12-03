@@ -195,13 +195,58 @@ they can go in an effects chain as well.
 - **LA-2A style** (every channel, last): the slow, smooth studio leveller with two knobs,
   **Peak reduction** and **Gain**, and a Compress or Limit switch. Kind to a voice or a bass.
 - **Bus comp** (main and both monitors): the desk-style compressor that glues a mix together.
-  Threshold, ratio (2, 4 or 10), attack, release, make-up, a low cut on what it listens to (so
-  the stomp does not pump the mix) and **Mix** to blend the untouched sound back in.
+  Threshold, ratio (2, 4 or 10), attack, release, make-up, **SC HPF** (a low cut on what it
+  listens to, so the stomp does not pump the mix; see below) and **Mix** to blend the untouched sound back in.
 - **Tape** (main and both monitors): a tape machine across the mix. **Drive** pushes the tape,
   **Tape speed** chooses 7.5, 15 or 30 inches a second (slower is fatter and softer on top),
   **Level** trims.
 
 The amber bar beside a strip's meter adds up every compressor on that strip.
+
+### SC HPF: a low cut on what a compressor listens to (4 December 2026)
+
+Tom's ask: a compressor ducks audibly when something loud and low hits it, such as the stomp
+box in the main mix. Every compressor in the rig now has an **SC HPF** knob (side-chain
+high-pass): the channel **Compressor**, the **1176 style**, the **LA-2A style** and the
+**Bus comp**, wherever they are (a channel, the main mix, a monitor, a fill, the recording mix,
+an effects chain).
+
+- It cuts the lows out of **what the compressor listens to** only. The sound itself is never
+  filtered: the low end comes out exactly as it went in.
+- Fully down it reads **Off**, and the compressor listens to everything, as it always did. That
+  is where it starts on the Compressor, the 1176 style and the LA-2A style, so nothing saved
+  before sounds different. Turn it up until the ducking stops: it runs to 500 Hz.
+- The Bus comp has had this knob from the start. It still starts at 60 Hz and cuts more gently
+  (6 dB an octave, the others 12), so mixes made with it sound as they did. Its knob now also
+  goes down to Off and up to 500 Hz.
+- The setting is saved with everything else about that compressor: in the act for a channel's,
+  in the venue or output set-up for the main mix's, in a preset or song for an effect chain's.
+
+### The compressor's key: one channel ducked by another (4 December 2026)
+
+Tom's ask: turn the bass down a little each time the stomp hits, so the stomp can sit quieter
+in the mix and still be heard. A channel's own **Compressor** (the plain one, not the 1176 or
+LA-2A style) has a **Key** list under its controls: **Off**, or any other channel.
+
+- With a key chosen, the compressor **listens to that channel and turns this one down**. Its
+  Thresh, Ratio, Attack, Release and Makeup work as always, on the key's level. Its SC HPF works
+  on the key too.
+- It hears the key **after that channel's own processing and before its fader**, live and
+  looped. So a quiet stomp fader, or a muted stomp, still ducks the bass.
+- With a key the compressor works **after the looper**, on the channel's live sound and its loops
+  together. That is what makes it useful with a looped bass: a bass loop already playing is
+  ducked by each stomp, and a loop recorded while the stomp was going has no ducking in it (so
+  it is never ducked twice). A monitor that takes its sends "after its compressors" hears the
+  ducking; one that takes them earlier does not. Rearranging the channel does not move it.
+- Key **Off** is the ordinary compressor in its ordinary place, exactly as before.
+- The compressor must be switched on for the key to do anything. If the key's channel is
+  switched off the Mixer tab and the report say so.
+- The key is saved with the act (one line, `compkey=`, written only when there is one). The
+  report's channel line says `KEY from channel 3 Stomp`.
+
+A starting point for the stomp ducking the bass: on the Bass channel, Compressor on, Key =
+Stomp, Thresh about -30 dB, Ratio 3, Attack 1 ms, Release 120 ms, then move Thresh until the
+amber bar shows 3 to 6 dB on each stomp.
 
 ### Setting levels: the two marks on a channel's meter
 

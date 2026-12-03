@@ -83,8 +83,8 @@ private:
 //==============================================================================
 /** "mixcomp": a clean channel and output compressor, set the way a mixer's is: threshold,
     ratio, attack, release, knee and make-up gain. On two channels it turns both down
-    together, so a stereo picture does not wander. Its meter shows how far it is turning
-    down now. */
+    together, so a stereo picture does not wander. SC HPF is a low cut on what it listens to
+    only (off when fully down). Its meter shows how far it is turning down now. */
 class MixComp final : public Effect
 {
 public:
@@ -92,12 +92,20 @@ public:
     std::string typeId() const override         { return "mixcomp"; }
     bool hasMeter() const noexcept override     { return true; }
 
+    /** A key (an outside side-chain): for the next process() call the compressor listens to this
+        sound in place of the one it is working on, through its SC HPF, and turns the one it is
+        working on down by what it hears there. One sample for each sample of that call; only that
+        call. Audio thread. The mixer uses it to duck a channel by another (Mixer.h, compKey). */
+    void setKey (const float* keySound) noexcept    { key = keySound; }
+
 private:
     void onPrepare (double rate, int maxBlock) override;
     void onReset() noexcept override;
     void processChunk (float* const* ch, int numCh, int n) noexcept override;
 
-    int pThreshold, pRatio, pAttack, pRelease, pKnee, pMakeup;
+    int pThreshold, pRatio, pAttack, pRelease, pKnee, pMakeup, pListenCut;
+    ListenCut listen;
+    const float* key = nullptr;
     double env = 0.0, gr = 0.0;
 };
 

@@ -339,6 +339,7 @@ GR.select = (options, value, change, label) =>
 const paramText = (p, v) =>
 {
     if (p.kind === 'choice' && p.choices)   return p.choices[Math.round (v)] || String (v);
+    if (p.id === 'listencut' && v <= p.min + 0.5) return 'Off';     // a compressor's SC HPF, fully down
     if (p.kind === 'toggle')                return v >= 0.5 ? 'On' : 'Off';
     const span = p.max - p.min;
     const digits = span > 200 ? 0 : span > 20 ? 1 : 2;
