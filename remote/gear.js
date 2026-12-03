@@ -447,6 +447,7 @@ const meter = (key, block, look, words, rest) =>
 //   title  the big word printed on it; sub, the small line under it. GENERIC WORDS ONLY in this file: the repository is
 //          public, so no maker's name, model number or logo is written here. Tom's own names come from a file on his rig
 //          (Documents/GigRig/Gear names.txt, docs/remote.md "Real names on the faces") and replace title and sub.
+//   nameArt  'arc' (the name bent over a curve) or 'angular' (hollow straight-sided letters); treadName, the name on a treadle's own plate too
 //   lay    what is on it, top to bottom: each entry a row. A row holds controls and boxes:
 //            K (id, size, label, more)   a setting. size 'L' | 'M' | 'S'; more: { w: widget, marks, style, cap, ... }.
 //                                        Widgets: knob (the default), btns, rot (a rotary switch), bat, lit, lcd, slider, treadle, foot (a small footswitch under a lamp).
@@ -547,7 +548,7 @@ const FACES =
             lay: [[K ('gain', 'L', 'Gain'), K ('treble', 'L', 'Treble'), K ('output', 'L', 'Output')]] },
     ts: { kind: 'stomp', cls: 'f-ts', knob: 'flat', title: 'OVERDRIVE', sub: 'screamer', foot: 'square', under: true, m: { k: 'ts', n: ['drive', 'tone', 'level'] },
           lay: [[LED], [K ('drive', 'L', 'Overdrive'), BOX ('low', K ('tone', 'M', 'Tone'), K ('low', 'S', 'Low')), K ('level', 'L', 'Level')]] },
-    fuzz: { kind: 'round', cls: 'f-fuzz', knob: 'black', title: 'Fuzz', foot: 'metal', under: true, brandLast: true, m: { k: 'round', n: ['volume', 'fuzz'] },
+    fuzz: { kind: 'round', cls: 'f-fuzz', knob: 'black', title: 'Fuzz', foot: 'metal', under: true, brandLast: true, nameArt: 'arc', m: { k: 'round', n: ['volume', 'fuzz'] },
             lay: [[K ('volume', 'L', 'Volume'), COL (NAME, ROW (K ('tone', 'S', 'Tone'), K ('bias', 'S', 'Bias'))), K ('fuzz', 'L', 'Fuzz')]] },
     boost: { kind: 'stomp', cls: 'f-boost', knob: 'cream', title: 'boost', sub: 'clean', foot: 'metal', brandLast: true, m: { k: 'box', n: ['boost', 'bright'] },
              lay: [[K ('boost', 'L', 'Gain'), K ('bright', 'L', 'Treble')], [LED], [NAME]] },
@@ -590,7 +591,7 @@ const FACES =
     // ---- pedals the foot tilts
     wah: { kind: 'rocker', cls: 'f-wah', knob: 'black', title: 'WAH', sub: 'original', m: { k: 'rocker' },
            lay: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [K ('heel', 'S', 'Heel'), K ('toe', 'S', 'Toe F'), K ('q', 'S', 'Q')], [K ('depth', 'S', 'Depth'), K ('level', 'S', 'Level'), K ('glide', 'S', 'Glide')]] },
-    whammy: { kind: 'rocker', cls: 'f-whammy', knob: 'black', title: 'PITCH', sub: 'bend · harmony · detune', m: { k: 'rocker' },
+    whammy: { kind: 'rocker', cls: 'f-whammy', knob: 'black', title: 'PITCH', sub: 'bend · harmony · detune', nameArt: 'angular', treadName: true, m: { k: 'rocker' },
               lay: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [BOX ('modes', X ('leds'), K ('mode', 'M', 'Mode', { w: 'rot', short: (c) => c }), X ('leds'))], [K ('glide', 'S', 'Glide'), K ('mix', 'S', 'Mix')]] },
     volume: { kind: 'rocker', cls: 'f-volume', knob: 'black', title: 'VOLUME', m: { k: 'rocker' },
               lay: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [K ('heel', 'S', 'Heel'), K ('curve', 'S', 'Curve', { w: 'bat' }), K ('reverse', 'S', 'Rev', { w: 'bat' })]] },
@@ -652,6 +653,43 @@ const gauge = (words, marks) =>
     return { el: h ('div', { class: 'gg' }, face), set };
 };
 
+/** A name bent over a curve, as a round pedal prints it between its two knobs. */
+const arcName = (text, key) =>
+{
+    const id = 'ga' + String (key).replace (/[^a-z0-9]/gi, '');
+    const t = svg ('text', { 'text-anchor': 'middle', class: 'gf-arc-text' }, Object.assign (svg ('textPath', { href: '#' + id, startOffset: '50%' }), { textContent: text.toUpperCase() }));
+    return svg ('svg', { viewBox: '0 0 220 78', 'aria-hidden': 'true' }, svg ('path', { id, d: 'M10 74 Q110 2 210 74', fill: 'none' }), t);
+};
+
+// Straight-sided letters on a 4 by 6 grid, for a name drawn hollow and uneven the way one pitch pedal letters its own.
+const ANGULAR = {
+    A: [[0, 6, 0, 0, 4, 0, 4, 6], [0, 3, 4, 3]], B: [[0, 6, 0, 0, 3, 0, 3, 3, 0, 3], [3, 3, 4, 3, 4, 6, 0, 6]], C: [[4, 0, 0, 0, 0, 6, 4, 6]],
+    D: [[0, 0, 3, 0, 4, 1, 4, 6, 0, 6, 0, 0]], E: [[4, 0, 0, 0, 0, 6, 4, 6], [0, 3, 3, 3]], F: [[4, 0, 0, 0, 0, 6], [0, 3, 3, 3]],
+    G: [[4, 0, 0, 0, 0, 6, 4, 6, 4, 3, 2, 3]], H: [[0, 0, 0, 6], [4, 6, 4, 2.6, 0, 2.6]], I: [[2, 0, 2, 6]], J: [[4, 0, 4, 6, 0, 6, 0, 4]],
+    K: [[0, 0, 0, 6], [4, 0, 0, 3, 4, 6]], L: [[0, 0, 0, 6, 4, 6]], M: [[0, 6, 0, 0, 2, 3, 4, 0, 4, 6]], N: [[0, 6, 0, 0, 4, 6, 4, 0]],
+    O: [[0, 0, 4, 0, 4, 6, 0, 6, 0, 0]], P: [[0, 6, 0, 0, 4, 0, 4, 3, 0, 3]], Q: [[0, 0, 4, 0, 4, 6, 0, 6, 0, 0], [2, 4, 4, 6]],
+    R: [[0, 6, 0, 0, 4, 0, 4, 3, 0, 3], [2, 3, 4, 6]], S: [[4, 0, 0, 0, 0, 3, 4, 3, 4, 6, 0, 6]], T: [[0, 0, 4, 0], [2, 0, 2, 6]],
+    U: [[0, 0, 0, 6, 4, 6, 4, 0]], V: [[0, 0, 2, 6, 4, 0]], W: [[0, 0, 0, 6, 2, 3, 4, 6, 4, 0]], X: [[0, 0, 4, 6], [4, 0, 0, 6]],
+    Y: [[0, 0, 0, 3, 4, 3], [4, 0, 4, 6, 1, 6]], Z: [[0, 0, 4, 0, 0, 6, 4, 6]] };
+
+const angularName = (text) =>
+{
+    const letters = text.toUpperCase().split (''), u = 6, base = 50, tall = [1, 0.66, 0.84, 0.72, 0.8, 0.9, 0.7, 0.86];
+    let x = 8;
+    const lines = [];
+    letters.forEach ((c, i) =>
+    {
+        const g = ANGULAR[c], k = i === 0 ? 1.18 : tall[i % tall.length], wide = (i === 0 ? 1.25 : 1) * u;
+        if (g) g.forEach ((pts) => { const d = []; for (let j = 0; j < pts.length; j += 2) d.push ((x + pts[j] * wide).toFixed (1) + ',' + (base - (6 - pts[j + 1]) * u * k).toFixed (1)); lines.push (d.join (' ')); });
+        x += (g ? 4 * wide : 2 * u) + 11;
+    });
+    const end = x + 4;
+    lines.push ('4,-4 ' + end + ',-4');                                                   // the bar over the name
+    lines.push ('40,' + (base + 13) + ' ' + end + ',' + (base + 13) + ' ' + end + ',' + (base - 6));   // and the one under it
+    const layer = (cls) => lines.map ((p) => svg ('polyline', { points: p, class: cls }));
+    return svg ('svg', { viewBox: '-2 -10 ' + (end + 10) + ' ' + (base + 30), class: 'gf-angular', 'aria-hidden': 'true' }, layer ('ga-edge'), layer ('ga-metal'), layer ('ga-core'));
+};
+
 const buildFace = (key, block, o, type, f) =>
 {
     const P = {};
@@ -682,12 +720,16 @@ const buildFace = (key, block, o, type, f) =>
         return knob (p, val (p.id), set (p.id), opts);
     };
 
+    // The name as the gear letters it: 'arc' bends it over a curve, 'angular' draws it in hollow straight-sided letters.
+    const nameEl = () => f.nameArt === 'arc' ? h ('b', { class: 'gf-art', 'aria-label': W.title }, arcName (W.title, key))
+                       : f.nameArt === 'angular' ? h ('b', { class: 'gf-art', 'aria-label': W.title }, angularName (W.title))
+                       : h ('b', { text: W.title });
     const words = (cls, part) =>
     {
         if (! part && placed.brand) part = 'name';          // the maker's line already has its own place
         if (part === 'brand') return W.brand ? h ('div', { class: 'gf-words own brand-only' }, h ('em', { text: W.brand })) : null;
         return h ('div', { class: 'gf-words' + (W.own ? ' own' : '') + (cls ? ' ' + cls : '') },
-            W.brand && part !== 'name' ? h ('em', { text: W.brand }) : null, h ('b', { text: W.title }), W.sub ? h ('small', { text: W.sub }) : null);
+            W.brand && part !== 'name' ? h ('em', { text: W.brand }) : null, nameEl(), W.sub ? h ('small', { text: W.sub }) : null);
     };
     const lamp = () => h ('i', { class: 'gf-led' + (f.lamp ? ' ' + f.lamp : '') + (on ? ' lit' : '') });
 
@@ -763,7 +805,7 @@ const buildFace = (key, block, o, type, f) =>
     else if (f.kind === 'rocker')
     {
         face = h ('div', { class: 'gf gf-rocker ' + f.cls + (f.right ? ' tread-right' : '') + state },
-            h ('div', { class: 'gf-tread-side' }, rowEls[0]),
+            h ('div', { class: 'gf-tread-side' }, rowEls[0]),   // (a treadle with the name on its own plate: f.treadName, below)
             h ('div', { class: 'gf-trims' }, words(), lamp(), rowEls.slice (1),
                 h ('button', { class: 'gf-toeswitch' + (on ? ' on' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', onclick: setOn }, on ? 'On' : 'Off'),
                 foot));
@@ -789,6 +831,7 @@ const buildFace = (key, block, o, type, f) =>
             foot);
     }
 
+    if (f.treadName) { const grip = face.querySelector ('.gtr-grip'); if (grip) grip.append (h ('span', { class: 'gtr-name' }, angularName (W.title))); }
     return h ('div', { class: 'gface' }, face);
 };
 
