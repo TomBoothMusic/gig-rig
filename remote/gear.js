@@ -76,13 +76,15 @@ const knob = (p, value, change, o) =>
 {
     const size = o.size || 'M', style = o.style || 'black';
     const marks = o.marks ? o.marks.map ((m) => typeof m === 'number' ? { f: toFrac (p, m), t: String (m) } : m) : autoMarks (p, style, size);
+    const snap = (x) => o.step ? Math.round (x) : tidy (p, x);                 // o.step: a rotary switch, one click a choice
+    const say = (x) => o.say ? o.say (x) : valueText (p, x);
     const fontUnits = { L: 9.5, M: 11.5, S: 14 }[size];
     let v = clamp (value, p.min, p.max);
 
     const turn = h ('div', { class: 'gk-turn gk-' + style });
     const val = h ('div', { class: 'gk-val' });
     const ticks = svg ('svg', { viewBox: '0 0 100 100', 'aria-hidden': 'true' },
-        (style === 'skirt' ? [] : Array.from ({ length: 11 }, (x, i) => i / 10)).map ((f) =>
+        (style === 'skirt' ? [] : o.step ? marks.map ((m) => m.f) : Array.from ({ length: 11 }, (x, i) => i / 10)).map ((f) =>
         {
             const a = (-SWEEP + 2 * SWEEP * f) * Math.PI / 180;
             return svg ('line', { class: 'gk-tick', x1: 50 + 35 * Math.sin (a), y1: 50 - 35 * Math.cos (a), x2: 50 + 38.5 * Math.sin (a), y2: 50 - 38.5 * Math.cos (a) });
@@ -97,8 +99,8 @@ const knob = (p, value, change, o) =>
     const place = () =>
     {
         turn.style.transform = 'rotate(' + (-SWEEP + 2 * SWEEP * toFrac (p, v)).toFixed (1) + 'deg)';
-        val.textContent = valueText (p, v);
-        dial.setAttribute ('aria-valuetext', valueText (p, v));
+        val.textContent = say (v);
+        dial.setAttribute ('aria-valuetext', say (v));
     };
     place();
 
@@ -117,7 +119,9 @@ const knob = (p, value, change, o) =>
         const d = (from.y - ev.clientY) + (ev.clientX - from.x);     // up or right turns it up
         if (! from.moved && Math.abs (d) < 4) return;
         from.moved = true;
-        v = tidy (p, fromFrac (p, from.f + d / 240));                // 240 points of finger for the whole turn
+        const nv = snap (fromFrac (p, from.f + d / 240));            // 240 points of finger for the whole turn
+        if (nv === v) return;
+        v = nv;
         place();
         change (v, false);
     });
@@ -136,15 +140,17 @@ const knob = (p, value, change, o) =>
     dial.addEventListener ('pointerup', end);
     dial.addEventListener ('pointercancel', end);
 
-    const el = h ('div', { class: 'gk gk-size-' + size + (o.cls ? ' ' + o.cls : '') }, h ('div', { class: 'gk-cap', text: o.name || p.label }), dial, val);
+    const el = h ('div', { class: 'gk gk-size-' + size + (o.step ? ' gk-step' : '') + (o.cls ? ' ' + o.cls : '') }, h ('div', { class: 'gk-cap', text: o.name || p.label }), dial, val);
+    if (o.cap) el.style.setProperty ('--cap', o.cap);
 
-    // The Adjust knob (ENC 6) and the arrow keys: 2% of the turn a click, 0.4% when fine.
+    // The Adjust knob (ENC 6) and the arrow keys: 2% of the turn a click, 0.4% when fine; a rotary switch goes one choice a click.
     return GR.adjustable (el, o.name || p.label, {
-        text: () => valueText (p, v),
+        text: () => say (v),
         step: (dir, fine) =>
         {
             let f = toFrac (p, v), nv = v;
-            for (let i = 0; i < 40 && nv === v; ++i) { f = clamp (f + dir * (fine ? 0.004 : 0.02), 0, 1); nv = tidy (p, fromFrac (p, f)); if (f <= 0 || f >= 1) break; }
+            if (o.step) nv = clamp (v + dir, p.min, p.max);
+            else for (let i = 0; i < 40 && nv === v; ++i) { f = clamp (f + dir * (fine ? 0.004 : 0.02), 0, 1); nv = tidy (p, fromFrac (p, f)); if (f <= 0 || f >= 1) break; }
             if (nv === v) return;
             v = nv; place(); change (v, false);
             GR.adjustDone (() => change (v, true));
@@ -158,9 +164,10 @@ const buttons = (p, value, change, o) =>
 {
     const now = Math.round (value);
     const label = (c) => o.short ? o.short (c) : c.replace (/:.*$/, '');
-    const el = h ('div', { class: 'gb' + (o.cls ? ' ' + o.cls : '') }, h ('div', { class: 'gk-cap', text: o.name || p.label }),
-        h ('div', { class: 'gb-row' }, p.choices.map ((c, i) => h ('button', { class: 'gb-btn' + (i === now ? ' in' : ''), 'aria-pressed': i === now ? 'true' : 'false',
-            onclick: () => change (i, true) }, label (c)))));
+    const btns = p.choices.map ((c, i) => h ('button', { class: 'gb-btn' + (i === now ? ' in' : ''), 'aria-pressed': i === now ? 'true' : 'false',
+            onclick: () => change (i, true) }, label (c)));
+    const el = h ('div', { class: 'gb' + (o.col ? ' gb-col' : '') + (o.cls ? ' ' + o.cls : '') }, h ('div', { class: 'gk-cap', text: o.name || p.label }),
+        h ('div', { class: 'gb-row' }, o.col ? btns.reverse() : btns));     // a column reads upward, the highest at the top, as on a limiter's ratio buttons
     return GR.adjustable (el, o.name || p.label, {
         text: () => p.choices[Math.round (value)] || '',
         step: (dir) => { const v = clamp (Math.round (value) + dir, 0, p.choices.length - 1); if (v !== Math.round (value)) { value = v; change (v, true); } } });
@@ -176,6 +183,38 @@ const toggle = (p, value, change, o) =>
         h ('button', { class: 'gt-sw' + (on ? ' up' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': o.name || p.label, onclick: flip },
             h ('span', { class: 'gt-end hi', text: ends[1] }), h ('i', { class: 'gt-bat' }), h ('span', { class: 'gt-end', text: ends[0] })));
     return GR.adjustable (el, o.name || p.label, { text: () => ends[on ? 1 : 0], step: (dir) => { if ((dir > 0) !== on) flip(); } });
+};
+
+/** A rotary switch: a knob that clicks from one choice to the next, with the choices printed round it. */
+const rotary = (p, value, change, o) =>
+{
+    const n = p.choices.length, short = o.short || ((c) => c.replace (/:.*$/, ''));
+    const pp = { id: p.id, label: p.label, min: 0, max: n - 1, def: p.def, kind: 'choice', choices: p.choices, unit: '' };
+    const marks = n <= 8 ? p.choices.map ((c, i) => ({ f: i / (n - 1), t: short (c) })) : [];
+    return knob (pp, Math.round (value), change, Object.assign ({}, o, { marks, step: true, say: (x) => short (p.choices[Math.round (x)] || '') }));
+};
+
+/** A push button that lights when it is in (a two-way setting on gear that has lit buttons). */
+const litButton = (p, value, change, o) =>
+{
+    const on = Math.round (value) >= 1;
+    const flip = () => change (on ? 0 : 1, true);
+    const el = h ('div', { class: 'gb glit' + (o.cls ? ' ' + o.cls : '') }, h ('div', { class: 'gk-cap', text: o.name || p.label }),
+        h ('button', { class: 'glit-btn' + (on ? ' on' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': o.name || p.label, onclick: flip },
+            (o.ends || ['', ''])[on ? 1 : 0] || (p.choices ? p.choices[on ? 1 : 0] : on ? 'On' : 'Off')));
+    return GR.adjustable (el, o.name || p.label, { text: () => on ? 'On' : 'Off', step: (dir) => { if ((dir > 0) !== on) flip(); } });
+};
+
+/** A small footswitch with its lamp over it, for a two-way setting on a pedal with a row of switches. For a setting with more
+    choices, o.pick = [out, in] names the two it steps between: the lamp is lit from "in" upward. */
+const footSwitch = (p, value, change, o) =>
+{
+    const pick = o.pick || [0, 1], now = Math.round (value), on = now >= pick[1];
+    const flip = () => change (on ? pick[0] : pick[1], true);
+    const el = h ('div', { class: 'gfs' + (o.cls ? ' ' + o.cls : '') }, h ('i', { class: 'gf-led' + (on ? ' lit' : '') }),
+        h ('button', { class: 'gf-fsw', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': o.name || p.label, onclick: flip }, h ('i')),
+        h ('div', { class: 'gk-cap', text: o.name || p.label }));
+    return GR.adjustable (el, o.name || p.label, { text: () => on ? 'On' : 'Off', step: (dir) => { if ((dir > 0) !== on) flip(); } });
 };
 
 /** A lit display window for a setting with many choices (a pitch mode, a key), stepped with the arrows or picked from a list. */
@@ -227,7 +266,7 @@ const slider = (p, value, change, o) =>
     };
     track.addEventListener ('pointerup', end);
     track.addEventListener ('pointercancel', end);
-    const el = h ('div', { class: 'gs' }, val, track, h ('div', { class: 'gk-cap', text: o.name || p.label }));
+    const el = h ('div', { class: 'gs' + (o.cls ? ' ' + o.cls : '') }, val, track, h ('div', { class: 'gk-cap', text: o.name || p.label }));
     return GR.adjustable (el, o.name || p.label, { text: () => valueText (p, v),
         step: (dir, fine) => { const nv = tidy (p, fromFrac (p, toFrac (p, v) + dir * (fine ? 0.01 : 0.034))); if (nv === v) return; v = nv; place(); change (v, false); GR.adjustDone (() => change (v, true)); } });
 };
@@ -299,6 +338,28 @@ const vuFace = (look, words) =>
     return { face, needle };
 };
 
+/** A gain reduction meter as a mixing desk's bus compressor has it: 0 at the left, 20 dB at the right. */
+const grAngle = (db) => -42 + 84 * clamp (db / 20, 0, 1.03);
+const grFace = (dark) =>
+{
+    const cx = 100, cy = 122, r = 88;
+    const pt = (db, rad) => { const a = grAngle (db) * Math.PI / 180; return [cx + rad * Math.sin (a), cy - rad * Math.cos (a)]; };
+    const a = pt (0, r), b = pt (20, r), ink = dark ? '#f2f4f5' : '#141414';
+    const needle = svg ('g', { class: 'gvu-needle gr' }, svg ('line', { x1: cx, y1: cy - 14, x2: cx, y2: cy - r - 6, stroke: ink, 'stroke-width': 1.4, 'stroke-linecap': 'round' }));
+    const face = svg ('svg', { viewBox: '0 0 200 112', role: 'img', 'aria-label': 'Gain reduction meter' },
+        svg ('rect', { width: 200, height: 112, fill: dark ? '#050506' : '#3a3a36' }),
+        svg ('rect', { class: 'gvu-lamp', width: 200, height: 112, fill: dark ? '#17191c' : '#f4f1e6' }),
+        svg ('path', { d: 'M' + a[0] + ' ' + a[1] + ' A' + r + ' ' + r + ' 0 0 1 ' + b[0] + ' ' + b[1], fill: 'none', stroke: ink, 'stroke-width': 1.6 }),
+        [0, 4, 8, 12, 16, 20].map ((m) => { const p1 = pt (m, r), p2 = pt (m, r + 8), t = pt (m, r + 16);
+            return [svg ('line', { x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stroke: ink, 'stroke-width': 1.4 }),
+                    svgText ({ x: t[0], y: t[1] + 3, 'font-size': 9.5, 'font-weight': 700, 'text-anchor': 'middle', fill: ink, 'font-family': 'Helvetica, Arial, sans-serif' }, String (m))]; }),
+        [2, 6, 10, 14, 18].map ((m) => { const p1 = pt (m, r), p2 = pt (m, r + 4); return svg ('line', { x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stroke: ink, 'stroke-width': 1 }); }),
+        svgText ({ x: 100, y: 88, 'font-size': 7.5, 'font-weight': 700, 'text-anchor': 'middle', fill: ink, 'letter-spacing': '.1em', 'font-family': 'Helvetica, Arial, sans-serif' }, 'dB COMPRESSION'),
+        needle,
+        svg ('rect', { y: 100, width: 200, height: 12, fill: '#0d0d0e' }));
+    return { face, needle };
+};
+
 // What the needles are doing, kept by block so a redraw of the screen does not make them jump.
 const needles = new Map();
 let running = false, last = 0;
@@ -348,7 +409,7 @@ const frame = (t) =>
         alive++;
         n.seen = t;
         reductionNow (n, t, dt);
-        const target = vuAngle (n.off ? -60 : Math.max (-40, n.gr));
+        const target = /^gr/.test (n.look) ? grAngle (-n.gr) : vuAngle (n.off ? -60 : Math.max (-40, n.gr));
         // A real needle has weight: it swings to the reading and settles in about a third of a second.
         const steps = Math.max (1, Math.round (dt / 4)), hStep = dt / steps / 1000, w = 2 * Math.PI * 3.2, z = 0.72;
         for (let i = 0; i < steps; ++i) { n.vel += (w * w * (target - n.pos) - 2 * z * w * n.vel) * hStep; n.pos += n.vel * hStep; }
@@ -363,12 +424,12 @@ const startNeedles = () => { if (! running && needles.size) { running = true; la
 document.addEventListener ('visibilitychange', () => { if (! document.hidden) startNeedles(); });
 
 /** A VU meter that follows one block's gain reduction, with a lamp that is lit while the block is on. */
-const meter = (key, block, look, words) =>
+const meter = (key, block, look, words, rest) =>
 {
-    const m = vuFace (look, words);
+    const m = /^gr/.test (look) ? grFace (look === 'grd') : vuFace (look, words);
     const fx = /^fx(\d+)\.(\d+)/.exec (key), ch = /^ch(\d+)\./.exec (key);
-    const n = needles.get (key) || { pos: vuAngle (-60), vel: 0, gr: 0, seed: needles.size, off: false };
-    Object.assign (n, { el: m.needle, block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : -1, channel: ch ? Number (ch[1]) : -1, seen: performance.now() });
+    const n = needles.get (key) || { pos: /^gr/.test (look) ? grAngle (0) : vuAngle (-60), vel: 0, gr: 0, seed: needles.size, off: false };
+    Object.assign (n, { off: !! rest, look, el: m.needle, block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : -1, channel: ch ? Number (ch[1]) : -1, seen: performance.now() });
     m.needle.style.transform = 'rotate(' + n.pos.toFixed (2) + 'deg)';
     needles.set (key, n);
     startNeedles();
@@ -378,112 +439,177 @@ const meter = (key, block, look, words) =>
 // ---------------------------------------------------------------- the faces
 
 // One entry per effect type. A face is:
-//   kind   stomp (a pedal), round (a round pedal), rack (a studio unit), amp (an amp's control panel),
-//          amphead (an amp head's gold panel), rocker (a pedal the foot tilts)
+//   kind   compact (a compact pedal: knobs, name band, thumb screw, the plate a foot presses), stomp (a pedal with a round or
+//          square switch), round (a round pedal), rack (a studio unit), amp (an amp's control panel), amphead (an amp
+//          head's gold panel), rocker (a pedal the foot tilts)
 //   cls    the colours and finish, as a class in app.css ("The gear faces")
-//   knob   the knob style: black, boss, silver, chrome, skirt (numbered 1 to 10), gold, cream, chicken, red, grey, blue
-//   title  the big word printed on it; sub, the small line under it (generic words only: never a maker's name)
-//   rows   rows of controls, top to bottom: a setting id, or { id, s: 'L'|'M'|'S', n: label, w: widget, marks }.
-//          Widgets: knob (the default), btns, bat, lcd, slider, treadle. Any setting left out is added as a small
-//          control on a last row, so a setting the effect gains later is never lost from its face.
-//   vu     a VU meter for the gain reduction: 'amber' or 'cream'; foot: 'metal' (a round stomp switch) or 'pad' (a rubber plate)
+//   knob   the knob style: black, boss, ua, chrome, captop (black with a silver cap), red, knurl (small black, orange line), flat (plain black, white mark), skirt (numbered 1 to 10), gold, oxblood, cream, chicken, desk, grey, ivory (a cream pointer knob), white
+//   title  the big word printed on it; sub, the small line under it. GENERIC WORDS ONLY in this file: the repository is
+//          public, so no maker's name, model number or logo is written here. Tom's own names come from a file on his rig
+//          (Documents/GigRig/Gear names.txt, docs/remote.md "Real names on the faces") and replace title and sub.
+//   lay    what is on it, top to bottom: each entry a row. A row holds controls and boxes:
+//            K (id, size, label, more)   a setting. size 'L' | 'M' | 'S'; more: { w: widget, marks, style, cap, ... }.
+//                                        Widgets: knob (the default), btns, rot (a rotary switch), bat, lit, lcd, slider, treadle, foot (a small footswitch under a lamp).
+//            COL (...), ROW (...), BOX (cls, ...)   boxes that stack or sit side by side
+//            VU (look)        a meter for the gain reduction: 'amber', 'cream' (VU faces) or 'gr' (0 to 20 dB, left to right)
+//            TITLE, PWR (how), LED   the name, the in/out switch and the lamp, when the gear has them in a certain place.
+//                                    Left out, the frame puts them where that kind of gear usually has them.
+//            NAME, BRAND      the name alone and the maker's line alone (BRAND draws nothing until Tom's file names a maker)
+//            REEL, GAUGE (id), X (cls, text)   tape reels that turn, a needle that shows a setting, and plain decoration
+//          Any setting left out is added as a small control on a last row, so a setting the effect gains later is never
+//          lost from its face.
+//   m      how it is drawn small on the pedalboard: { k: shape, n: [the settings whose knobs are shown] }
 const K = (id, s, n, more) => Object.assign ({ id, s, n }, more || {});
+const ROW = (...kids) => ({ box: 'row', kids });
+const COL = (...kids) => ({ box: 'col', kids });
+const BOX = (cls, ...kids) => ({ box: cls, kids });
+const VU = (look, words, more) => Object.assign ({ vu: look, words }, more || {});   // more: { rest: true } for a meter that is only lit (the effect has no reading for it)
+const PWR = (how, text) => ({ power: how, text });
+const GAUGE = (id, words, marks) => ({ gauge: id, words, marks });
+const X = (cls, text) => ({ deco: cls, text });
+const TITLE = { title: true }, LED = { led: true }, REEL = { reel: true };
+const NAME = { title: true, part: 'name' }, BRAND = { title: true, part: 'brand' };   // the name and the maker's line, when the gear prints them apart
+const SCALE = (top, steps) => Array.from ({ length: steps + 1 }, (x, i) => ({ f: i / steps, t: String (Math.round (top * i / steps)) }));   // a printed scale that is not the setting's own units
+const SL = (id, n, more) => K (id, 'S', n, Object.assign ({ w: 'slider' }, more || {}));
 
 const FACES =
 {
     // ---- the studio units
-    comp: { kind: 'rack', cls: 'f-1176', knob: 'silver', title: 'PEAK LIMITER', vu: 'amber',
-            rows: [[K ('input', 'L', 'Input', { marks: [-20, -10, 0, 10, 20, 30] }), K ('attack', 'S', 'Attack', { marks: [1, 3, 5, 7] }),
-                    K ('release', 'S', 'Release', { marks: [1, 3, 5, 7] }), K ('output', 'L', 'Output', { marks: [-30, -20, -10, 0, 10, 20] })],
-                   [K ('ratio', 'S', 'Ratio', { w: 'btns' }), K ('mix', 'S', 'Mix')]] },
-    la2a: { kind: 'rack', cls: 'f-opto', knob: 'black', title: 'LEVELING AMPLIFIER', vu: 'cream', vuMid: true,
-            rows: [[K ('gain', 'L', 'Gain'), K ('reduction', 'L', 'Peak Red', { marks: [0, 20, 40, 60, 80, 100] })], [K ('mode', 'S', 'Mode', { w: 'bat' })]] },
-    mixcomp: { kind: 'rack', cls: 'f-silver', knob: 'black', title: 'COMPRESSOR', vu: 'amber',
-            rows: [[K ('threshold', 'L', 'Thresh'), K ('ratio', 'M', 'Ratio'), K ('makeup', 'M', 'Makeup')], [K ('attack', 'S', 'Attack'), K ('release', 'S', 'Release'), K ('knee', 'S', 'Knee')]] },
-    buscomp: { kind: 'rack', cls: 'f-bus', knob: 'grey', title: 'BUS COMPRESSOR', vu: 'amber',
-            rows: [[K ('threshold', 'L', 'Thresh'), K ('makeup', 'L', 'Makeup')], [K ('ratio', 'S', 'Ratio', { w: 'btns' }), K ('attack', 'S', 'Attack', { w: 'btns', short: (c) => c.replace (' ms', '') }),
-                   K ('release', 'S', 'Release', { w: 'btns', short: (c) => c.replace (' s', '') })], [K ('listencut', 'S', 'SC HPF'), K ('mix', 'S', 'Mix')]] },
-    tape: { kind: 'rack', cls: 'f-tape', knob: 'chicken', title: 'TAPE MACHINE', sub: 'Record · Reproduce',
-            rows: [[K ('drive', 'L', 'Rec Level'), K ('level', 'L', 'Repro')], [K ('speed', 'S', 'Speed', { w: 'btns', short: (c) => c.replace (' ips', '') })]] },
-    warmth: { kind: 'rack', cls: 'f-valve', knob: 'black', title: 'VALVE PREAMP', valve: true,
-            rows: [[K ('drive', 'L', 'Drive'), K ('colour', 'M', 'Colour'), K ('level', 'M', 'Level'), K ('mix', 'M', 'Mix')]] },
-    enhancer: { kind: 'rack', cls: 'f-beige', knob: 'black', title: 'SOURCE ENHANCER',
-            rows: [[K ('threshold', 'L', 'Thresh'), K ('depth', 'L', 'Depth')], [K ('time', 'S', 'Time', { w: 'btns', short: (c) => c.charAt (0) }), K ('mode', 'S', 'Mode', { w: 'btns' })]] },
-    limiter: { kind: 'rack', cls: 'f-black', knob: 'silver', title: 'LIMITER', rows: [[K ('ceiling', 'L', 'Ceiling'), K ('release', 'L', 'Release')]] },
-    linedelay: { kind: 'rack', cls: 'f-black', knob: 'silver', title: 'DELAY LINE', sub: 'speaker time', rows: [[K ('ms', 'L', 'Delay')]] },
-    peq: { kind: 'rack', cls: 'f-console', knob: 'red', title: 'CHANNEL EQ',
-           rows: [[K ('lowcut', 'S', 'HPF', { style: 'blue' }), K ('low', 'M', 'Low'), K ('lmf', 'S', 'LMF', { style: 'grey' }), K ('lmg', 'M', 'LM Gain'),
-                   K ('hmf', 'S', 'HMF', { style: 'grey' }), K ('hmg', 'M', 'HM Gain'), K ('high', 'M', 'High'), K ('highcut', 'S', 'LPF', { style: 'blue' })],
-                  [K ('width', 'S', 'Q', { style: 'grey' }), K ('level', 'S', 'Level', { style: 'grey' })]] },
-    notches: { kind: 'rack', cls: 'f-black', knob: 'silver', title: 'NOTCH FILTERS',
-           rows: [[1, 2, 3].map ((i) => [K ('n' + i + 'f', 'S', 'N' + i), K ('n' + i + 'g', 'S', 'N' + i + ' Cut')]).flat(),
-                  [4, 5, 6].map ((i) => [K ('n' + i + 'f', 'S', 'N' + i), K ('n' + i + 'g', 'S', 'N' + i + ' Cut')]).flat().concat ([K ('width', 'S', 'Q')])] },
-    plate: { kind: 'rack', cls: 'f-plate', knob: 'black', title: 'PLATE', sub: 'reverberation unit',
-             rows: [[K ('decay', 'L', 'Decay'), K ('reverb', 'L', 'Mix')], [K ('predelay', 'S', 'Pre'), K ('tone', 'S', 'Tone'), K ('lowcut', 'S', 'HPF')]] },
-    room: { kind: 'rack', cls: 'f-digital', knob: 'grey', title: 'DIGITAL REVERB',
-            rows: [[K ('size', 'M', 'Program', { w: 'lcd' })], [K ('decay', 'L', 'Decay'), K ('reverb', 'L', 'Mix'), K ('tone', 'M', 'Tone'), K ('lowcut', 'M', 'HPF')]] },
-    ir: { kind: 'rack', cls: 'f-black', knob: 'silver', title: 'RESPONSE', sub: 'file player', rows: [[K ('mix', 'L', 'Mix'), K ('level', 'L', 'Level')]] },
-    harmony: { kind: 'stomp', cls: 'f-harm', knob: 'black', title: 'HARMONY', foot: 'metal',
-               rows: [[K ('key', 'M', 'Key', { w: 'lcd' }), K ('voice', 'M', 'Voice 1', { w: 'lcd' })], [K ('level', 'M', 'Level 1'), K ('voice2', 'M', 'Voice 2', { w: 'lcd' }), K ('level2', 'M', 'Level 2')],
-                      [K ('hold', 'S', 'Hold', { w: 'btns' })]] },
-
+    comp: { kind: 'rack', cls: 'f-1176', knob: 'ua', title: 'PEAK LIMITER', sub: 'limiting amplifier', m: { k: 'rack', n: ['input', 'output'], win: 'vu', btns: 4 },
+            lay: [[K ('input', 'L', 'Input', { marks: [-20, -10, 0, 10, 20, 30] }), K ('output', 'L', 'Output', { marks: [-30, -20, -10, 0, 10, 20] }),
+                   COL (K ('attack', 'S', 'Attack', { marks: [1, 3, 5, 7] }), K ('release', 'S', 'Release', { marks: [1, 3, 5, 7] })),
+                   K ('ratio', 'S', 'Ratio', { w: 'btns', col: true }),
+                   COL (VU ('amber'), TITLE),
+                   COL (PWR ('meter'), K ('mix', 'S', 'Mix'))]] },
+    la2a: { kind: 'rack', cls: 'f-opto', knob: 'black', title: 'LEVELING AMPLIFIER', m: { k: 'rack', n: ['gain', 'reduction'], win: 'vu-mid' },
+            lay: [[COL (TITLE, ROW (K ('mode', 'S', '', { w: 'bat', ends: ['Compress', 'Limit'] }), K ('gain', 'L', 'Gain', { marks: SCALE (100, 10) }))),
+                   VU ('cream'),
+                   COL (X ('gap'), ROW (K ('reduction', 'L', 'Peak Reduction', { marks: SCALE (100, 10) }), PWR ('bat')))]] },
+    mixcomp: { kind: 'rack', cls: 'f-vca', knob: 'captop', title: 'COMPRESSOR', sub: 'limiter', m: { k: 'rack', n: ['threshold', 'ratio', 'makeup'], win: 'vu-right' },
+            lay: [[COL (ROW (K ('threshold', 'L', 'Threshold'), K ('ratio', 'L', 'Compression'), K ('makeup', 'L', 'Output Gain')),
+                        ROW (PWR ('in', 'POWER'), K ('attack', 'S', 'Attack'), K ('release', 'S', 'Release'), K ('knee', 'S', 'Knee'))),
+                   COL (VU ('amber'), TITLE)]] },
+    buscomp: { kind: 'rack', cls: 'f-bus', knob: 'desk', title: 'BUS COMPRESSOR', sub: 'stereo', m: { k: 'rack', n: ['threshold', 'attack', 'ratio'], win: 'vu-left', caps: ['#5b8fd0', '#5b8fd0', '#5b8fd0'] },
+            lay: [[COL (TITLE, VU ('grd')),
+                   BOX ('frame', COL (K ('threshold', 'M', 'Threshold', { cap: '#5b8fd0' }), K ('makeup', 'M', 'Make Up', { cap: '#5b8fd0' })),
+                                 COL (K ('attack', 'M', 'Attack ms', { w: 'rot', short: (c) => c.replace (' ms', ''), cap: '#5b8fd0' }),
+                                      K ('release', 'M', 'Release s', { w: 'rot', short: (c) => c.replace (' s', ''), cap: '#5b8fd0' })),
+                                 COL (K ('ratio', 'M', 'Ratio', { w: 'rot', cap: '#5b8fd0' }), K ('listencut', 'M', 'HPF', { cap: '#5b8fd0' }))),
+                   COL (PWR ('lit', 'IN'), K ('mix', 'S', 'Mix', { cap: '#5b8fd0' }))]] },
+    tape: { kind: 'rack', cls: 'f-tape', knob: 'chicken', title: 'TAPE MACHINE', sub: 'record · reproduce', m: { k: 'rack', n: ['drive', 'level'], win: 'reels' },
+            lay: [[REEL, COL (TITLE, ROW (K ('drive', 'L', 'Record'), K ('level', 'L', 'Reproduce')),
+                              ROW (K ('speed', 'S', 'Speed ips', { w: 'btns', short: (c) => c.replace (' ips', '') }), PWR ('in'))), REEL]] },
+    warmth: { kind: 'rack', cls: 'f-valve', knob: 'chicken', title: 'VALVE PREAMP', m: { k: 'rack', n: ['drive', 'colour', 'level'], win: 'valve' },
+            lay: [[K ('drive', 'L', 'Drive'), K ('colour', 'M', 'Colour'), K ('level', 'M', 'Level'), K ('mix', 'M', 'Mix'), X ('valve')]] },
+    enhancer: { kind: 'rack', cls: 'f-rnd', knob: 'cream', title: 'SOURCE ENHANCER', sub: 'primary source', m: { k: 'rack', n: ['time', 'threshold', 'depth'], caps: ['#c81f2b', '', ''] },
+            lay: [[TITLE, PWR ('lit', 'ENGAGE'), K ('time', 'L', 'Time Constant', { w: 'rot', style: 'red', short: (c) => c.charAt (0) }),
+                   K ('mode', 'S', 'RMS / Peak', { w: 'lit', ends: ['RMS', 'PEAK'] }), K ('threshold', 'M', 'Threshold'),
+                   COL (LED, X ('cap', 'Active')), K ('depth', 'M', 'Depth')]] },
+    limiter: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'LIMITER', sub: 'brick wall', m: { k: 'rack', n: ['ceiling', 'release'], win: 'leds' },
+            lay: [[K ('ceiling', 'L', 'Ceiling'), K ('release', 'L', 'Release')]] },
+    linedelay: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'DELAY LINE', sub: 'speaker time', m: { k: 'rack', n: ['ms'], win: 'lcd' }, lay: [[K ('ms', 'L', 'Delay')]] },
+    peq: { kind: 'rack', cls: 'f-console', knob: 'desk', title: 'CHANNEL EQ', sub: 'four band', m: { k: 'rack', n: ['low', 'lmg', 'hmg', 'high'], caps: ['#8a6248', '#5b8fd0', '#4f9a5e', '#c94a4f'] },
+           lay: [[BOX ('band', X ('tag', 'LF'), K ('low', 'M', 'dB', { cap: '#8a6248' })),
+                  BOX ('band', X ('tag', 'LMF'), ROW (K ('lmg', 'M', 'dB', { cap: '#5b8fd0' }), K ('lmf', 'M', 'Hz', { cap: '#5b8fd0' }))),
+                  BOX ('band', X ('tag', 'HMF'), ROW (K ('hmg', 'M', 'dB', { cap: '#4f9a5e' }), K ('hmf', 'M', 'Hz', { cap: '#4f9a5e' }))),
+                  BOX ('band', X ('tag', 'HF'), K ('high', 'M', 'dB', { cap: '#c94a4f' })),
+                  COL (TITLE, PWR ('lit', 'IN'))],
+                 [K ('lowcut', 'S', 'HPF', { cap: '#22252a' }), K ('width', 'S', 'Q', { cap: '#e9e9e4' }), K ('highcut', 'S', 'LPF', { cap: '#22252a' }), K ('level', 'S', 'Level', { cap: '#e9e9e4' })]] },
+    notches: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'NOTCH FILTERS', sub: 'six band', m: { k: 'rack', n: ['n1f', 'n2f', 'n3f', 'n4f'] },
+           lay: [[1, 2, 3].map ((i) => [K ('n' + i + 'f', 'S', 'N' + i), K ('n' + i + 'g', 'S', 'N' + i + ' Cut')]).flat(),
+                 [4, 5, 6].map ((i) => [K ('n' + i + 'f', 'S', 'N' + i), K ('n' + i + 'g', 'S', 'N' + i + ' Cut')]).flat().concat ([K ('width', 'S', 'Q')])] },
+    plate: { kind: 'rack', cls: 'f-plate', knob: 'black', title: 'PLATE', sub: 'plate reverb', m: { k: 'rack', n: ['predelay', 'reverb'], win: 'vu' },
+             lay: [[BOX ('sect', X ('sec', 'Reverberation Time'), SL ('decay', '', { cls: 'gs-gauge' })),
+                    BOX ('sect', X ('sec', 'Input Filter'), K ('lowcut', 'S', 'HPF')),
+                    COL (NAME, BRAND, PWR ('bat')),
+                    BOX ('sect', X ('sec', 'Equalizer'), K ('tone', 'S', 'Tone', { marks: SCALE (10, 2) })),
+                    COL (VU ('cream', 'LEVEL', { rest: true }), BOX ('sect', X ('sec', 'Blend'), ROW (K ('predelay', 'S', 'Pre Delay', { marks: [0, 150] }), K ('reverb', 'S', 'Mix', { marks: SCALE (100, 1) }))))]] },
+    room: { kind: 'rack', cls: 'f-remote', knob: 'grey', title: 'DIGITAL REVERB', sub: 'remote', m: { k: 'rack', n: [], win: 'remote' },
+            lay: [[COL (TITLE, K ('size', 'M', 'Program', { w: 'lcd' }), PWR ('in')),
+                   BOX ('faders', SL ('decay', 'Decay'), SL ('reverb', 'Mix'), SL ('tone', 'Tone'), SL ('lowcut', 'HPF'))]] },
+    ir: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'RESPONSE', sub: 'file player', m: { k: 'rack', n: ['mix', 'level'], win: 'lcd' }, lay: [[K ('mix', 'L', 'Mix'), K ('level', 'L', 'Level')]] },
+    harmony: { kind: 'stomp', cls: 'f-harm', knob: 'ivory', title: 'HARMONY', sub: 'vocal', foot: 'metal', m: { k: 'box', n: ['voice', 'level', 'voice2'] },
+               lay: [[BRAND],
+                     [BOX ('duo', K ('voice', 'L', 'Harmony', { w: 'rot' }), X ('join'), K ('level', 'L', 'Level', { marks: SCALE (10, 1) })),
+                      BOX ('duo', K ('voice2', 'M', 'Voice 2', { w: 'rot' }), X ('join'), K ('level2', 'M', 'Level 2', { marks: SCALE (10, 1) }))],
+                     [K ('key', 'S', 'Key', { w: 'lcd' }), K ('hold', 'S', 'Hold', { w: 'btns' })]] },
     // ---- the amp
-    amp: { kind: 'amp', cls: 'f-blackface', knob: 'skirt', title: 'AMP', sub: 'Dream ’65 captures',
-           rows: [[K ('input', 'L', 'Volume'), K ('output', 'L', 'Master')]] },
-    marshall: { kind: 'amphead', cls: 'f-head', knob: 'gold', title: 'AMP IN A BOX', foot: 'metal',
-                rows: [[K ('presence', 'M', 'Presence'), K ('bass', 'M', 'Bass'), K ('middle', 'M', 'Middle'), K ('treble', 'M', 'Treble'), K ('gain', 'M', 'Gain'), K ('level', 'M', 'Level')]] },
+    amp: { kind: 'amp', cls: 'f-blackface', knob: 'skirt', title: 'Amp', sub: 'captures', m: { k: 'amp', n: ['input', 'output'] },
+           lay: [[K ('input', 'L', 'Volume'), K ('output', 'L', 'Master')]] },
+    marshall: { kind: 'amphead', cls: 'f-head', knob: 'gold', title: 'Amp in a box', m: { k: 'head', n: ['presence', 'bass', 'middle', 'treble', 'gain', 'level'] },
+                lay: [[K ('presence', 'M', 'Presence'), K ('bass', 'M', 'Bass'), K ('middle', 'M', 'Middle'), K ('treble', 'M', 'Treble'), K ('gain', 'M', 'Gain'), K ('level', 'M', 'Volume')]] },
 
     // ---- the drives
-    bd: { kind: 'stomp', cls: 'f-bd', knob: 'boss', title: 'BLUES OVERDRIVE', foot: 'pad', rows: [[K ('level', 'L', 'Level'), K ('tone', 'L', 'Tone'), K ('gain', 'L', 'Gain')]] },
-    klon: { kind: 'stomp', cls: 'f-klon', knob: 'cream', title: 'OVERDRIVE', sub: 'transparent', foot: 'metal',
-            rows: [[K ('treble', 'M', 'Treble'), K ('gain', 'L', 'Gain'), K ('output', 'M', 'Output')]] },
-    ts: { kind: 'stomp', cls: 'f-ts', knob: 'black', title: 'OVERDRIVE', sub: 'screamer', foot: 'wide',
-          rows: [[K ('drive', 'L', 'Drive'), K ('tone', 'S', 'Tone'), K ('level', 'L', 'Level')], [K ('low', 'S', 'Low')]] },
-    fuzz: { kind: 'round', cls: 'f-fuzz', knob: 'black', title: 'FUZZ', foot: 'metal',
-            rows: [[K ('volume', 'M', 'Volume'), K ('tone', 'S', 'Tone'), K ('bias', 'S', 'Bias'), K ('fuzz', 'M', 'Fuzz')]] },
-    boost: { kind: 'stomp', cls: 'f-boost', knob: 'black', title: 'BOOST', sub: 'clean', foot: 'metal', rows: [[K ('boost', 'L', 'Boost'), K ('bright', 'S', 'Bright')]] },
-    bass9: { kind: 'stomp', cls: 'f-bass9', knob: 'black', title: 'BASS MACHINE', foot: 'metal', wide: true,
-             rows: [[K ('subMix', 'M', 'Sub'), K ('tone', 'M', 'Tone'), K ('tracking', 'M', 'Track'), K ('levelDb', 'M', 'Level')],
-                    [K ('lowDb', 'S', 'Low'), K ('lowMidDb', 'S', 'Lo Mid'), K ('midDb', 'S', 'Mid'), K ('brightDb', 'S', 'Bright'),
-                     K ('compress', 'S', 'Comp'), K ('drive', 'S', 'Drive'), K ('pluck', 'S', 'Pluck'), K ('gateDb', 'S', 'Gate')]] },
-    gate: { kind: 'stomp', cls: 'f-white', knob: 'boss', title: 'NOISE SUPPRESSOR', foot: 'pad', rows: [[K ('threshold', 'L', 'Thresh'), K ('release', 'M', 'Release'), K ('depth', 'M', 'Depth')]] },
-    body: { kind: 'stomp', cls: 'f-wood', knob: 'cream', title: 'ACOUSTIC', sub: 'body', foot: 'metal', rows: [[K ('body', 'L', 'Body'), K ('level', 'M', 'Level'), K ('phase', 'S', 'Phase', { w: 'bat', ends: ['0°', '180°'] })]] },
-    eq: { kind: 'stomp', cls: 'f-white', knob: 'boss', title: 'GRAPHIC EQUALIZER', foot: 'pad', wide: true,
-          rows: [[K ('b100', 'S', '100', { w: 'slider' }), K ('b200', 'S', '200', { w: 'slider' }), K ('b400', 'S', '400', { w: 'slider' }), K ('b800', 'S', '800', { w: 'slider' }),
-                  K ('b1k6', 'S', '1.6k', { w: 'slider' }), K ('b3k2', 'S', '3.2k', { w: 'slider' }), K ('b6k4', 'S', '6.4k', { w: 'slider' }), K ('level', 'S', 'Level', { w: 'slider', cls: 'gs-level' })]] },
-
+    bd: { kind: 'compact', cls: 'f-bd', knob: 'boss', title: 'Blues Overdrive', under: true, m: { k: 'compact', n: ['level', 'tone', 'gain'] },
+          lay: [[K ('level', 'L', 'Level'), BOX ('low', K ('tone', 'M', 'Tone')), K ('gain', 'L', 'Gain')]] },
+    klon: { kind: 'stomp', cls: 'f-klon', knob: 'oxblood', title: 'OVERDRIVE', sub: 'professional', foot: 'metal', under: true, m: { k: 'wide' },
+            lay: [[K ('gain', 'L', 'Gain'), K ('treble', 'L', 'Treble'), K ('output', 'L', 'Output')]] },
+    ts: { kind: 'stomp', cls: 'f-ts', knob: 'flat', title: 'OVERDRIVE', sub: 'screamer', foot: 'square', under: true, m: { k: 'ts', n: ['drive', 'tone', 'level'] },
+          lay: [[LED], [K ('drive', 'L', 'Overdrive'), BOX ('low', K ('tone', 'M', 'Tone'), K ('low', 'S', 'Low')), K ('level', 'L', 'Level')]] },
+    fuzz: { kind: 'round', cls: 'f-fuzz', knob: 'black', title: 'Fuzz', foot: 'metal', m: { k: 'round', n: ['volume', 'fuzz'] },
+            lay: [[K ('volume', 'L', 'Volume'), BOX ('low', K ('tone', 'S', 'Tone'), K ('bias', 'S', 'Bias')), K ('fuzz', 'L', 'Fuzz')]] },
+    boost: { kind: 'stomp', cls: 'f-boost', knob: 'black', title: 'boost', sub: 'clean', foot: 'metal', m: { k: 'box', n: ['boost'] }, lay: [[K ('boost', 'L', 'Gain'), K ('bright', 'S', 'Bright')]] },
+    bass9: { kind: 'stomp', cls: 'f-bass9', knob: 'flat', title: 'BASS MACHINE', sub: '', foot: 'metal', under: true, brandLast: true, m: { k: 'box', n: ['tracking', 'levelDb', 'subMix', 'tone'] },
+             lay: [[K ('tracking', 'M', 'Track'), K ('levelDb', 'M', 'Vol'), K ('subMix', 'M', 'CTRL 1 Sub'), K ('tone', 'M', 'CTRL 2 Tone')],
+                   [BOX ('art', X ('nine', '9'), NAME, LED),
+                    BOX ('list', ...[['lowDb', 'Low'], ['lowMidDb', 'Lo Mid'], ['midDb', 'Mid'], ['brightDb', 'Bright'], ['compress', 'Comp'], ['drive', 'Drive'], ['pluck', 'Pluck'], ['gateDb', 'Gate']]
+                        .map ((x) => K (x[0], 'S', x[1], { style: 'white' })))]] },
+    gate: { kind: 'compact', cls: 'f-ns', knob: 'boss', title: 'Noise Suppressor', panel: true, m: { k: 'compact' }, lay: [[K ('threshold', 'L', 'Threshold'), K ('release', 'L', 'Decay'), K ('depth', 'L', 'Depth')]] },
+    body: { kind: 'stomp', cls: 'f-rez', knob: 'black', title: 'BODY', sub: 'acoustic pickup enhancer', foot: 'metal', lamp: 'amber', m: { k: 'box', n: ['body'] },
+            lay: [[K ('level', 'S', 'Level'), K ('body', 'L', 'Body'), K ('phase', 'S', 'Phase', { w: 'bat', ends: ['0°', '180°'] })], [TITLE], [LED]] },
+    eq: { kind: 'compact', cls: 'f-ge', knob: 'boss', title: 'Equalizer', sub: 'graphic', wide: true, nocheck: true, m: { k: 'compact', sliders: ['b100', 'b200', 'b400', 'b800', 'b1k6', 'b3k2', 'b6k4', 'level'] },
+          lay: [[BOX ('slots', SL ('b100', '100'), SL ('b200', '200'), SL ('b400', '400'), SL ('b800', '800'), SL ('b1k6', '1.6k'), SL ('b3k2', '3.2k'), SL ('b6k4', '6.4k'),
+                      COL (LED), SL ('level', 'Level', { cls: 'gs-level' }))]] },
     // ---- modulation
-    chorus: { kind: 'stomp', cls: 'f-chorus', knob: 'boss', title: 'CHORUS', foot: 'pad', rows: [[K ('speed', 'L', 'Rate'), K ('depth', 'L', 'Depth'), K ('mix', 'M', 'Mix')]] },
-    vibrato: { kind: 'stomp', cls: 'f-vib', knob: 'boss', title: 'VIBRATO', foot: 'pad', rows: [[K ('speed', 'L', 'Rate'), K ('depth', 'L', 'Depth')]] },
-    tremolo: { kind: 'stomp', cls: 'f-trem', knob: 'boss', title: 'TREMOLO', foot: 'pad', rows: [[K ('shape', 'L', 'Wave'), K ('speed', 'L', 'Rate'), K ('intensity', 'L', 'Depth')]] },
-    flanger: { kind: 'stomp', cls: 'f-flanger', knob: 'black', title: 'FLANGER', foot: 'metal',
-               rows: [[K ('manual', 'M', 'Manual'), K ('depth', 'M', 'Width'), K ('speed', 'M', 'Speed'), K ('resonance', 'M', 'Regen')], [K ('mix', 'S', 'Mix')]] },
-    univibe: { kind: 'stomp', cls: 'f-vibe', knob: 'chrome', title: 'VIBE', foot: 'metal',
-               rows: [[K ('speed', 'L', 'Speed'), K ('intensity', 'M', 'Intensity'), K ('level', 'M', 'Volume')], [K ('mode', 'S', 'Mode', { w: 'bat' })]] },
-
+    chorus: { kind: 'compact', cls: 'f-chorus', knob: 'boss', title: 'Chorus', under: true, m: { k: 'compact', n: ['speed', 'depth'] },
+              lay: [[K ('speed', 'L', 'Rate'), BOX ('low', K ('mix', 'S', 'E.Level')), K ('depth', 'L', 'Depth')]] },
+    vibrato: { kind: 'compact', cls: 'f-vib', knob: 'knurl', title: 'Vibrato', panel: true, m: { k: 'compact' }, lay: [[K ('speed', 'L', 'Rate'), K ('depth', 'L', 'Depth')]] },
+    tremolo: { kind: 'compact', cls: 'f-trem', knob: 'boss', title: 'Tremolo', under: true, m: { k: 'compact', n: ['speed', 'shape', 'intensity'] },
+               lay: [[K ('speed', 'L', 'Rate'), BOX ('low', K ('shape', 'S', 'Wave')), K ('intensity', 'L', 'Depth')]] },
+    flanger: { kind: 'compact', cls: 'f-flanger', knob: 'boss', title: 'Flanger', panel: true, m: { k: 'compact', n: ['manual', 'depth', 'speed', 'resonance'] },
+               lay: [[K ('manual', 'M', 'Manual'), K ('depth', 'M', 'Depth'), K ('speed', 'M', 'Rate'), K ('resonance', 'M', 'Res'), K ('mix', 'S', 'Mix')]] },
+    univibe: { kind: 'stomp', cls: 'f-vibe', knob: 'chicken', title: 'Vibe', foot: 'none', m: { k: 'box', n: ['level', 'intensity'] },
+               lay: [[TITLE], [K ('level', 'M', 'Volume'), K ('mode', 'S', '', { w: 'bat', ends: ['Chorus', 'Vibrato'] }), K ('intensity', 'M', 'Intensity'), K ('speed', 'M', 'Speed'), PWR ('bat')]] },
     // ---- time
-    analogdelay: { kind: 'stomp', cls: 'f-carbon', knob: 'black', title: 'ANALOG DELAY', foot: 'metal',
-                   rows: [[K ('feedback', 'M', 'Regen'), K ('mix', 'M', 'Mix'), K ('time', 'M', 'Delay')], [K ('tone', 'S', 'Tone'), K ('mod', 'S', 'Mod')]] },
-    tapedelay: { kind: 'rack', cls: 'f-echo', knob: 'chicken', title: 'TAPE ECHO',
-                 rows: [[K ('time', 'L', 'Delay'), K ('feedback', 'L', 'Repeats'), K ('mix', 'L', 'Mix')],
-                        [K ('follow', 'S', 'Sync', { w: 'bat' }), K ('division', 'S', 'Div', { w: 'lcd' }), K ('wow', 'S', 'Wow'), K ('flutter', 'S', 'Flutter'), K ('age', 'S', 'Age')]] },
-    digitaldelay: { kind: 'stomp', cls: 'f-white', knob: 'boss', title: 'DIGITAL DELAY', foot: 'pad', wide: true,
-                    rows: [[K ('mix', 'M', 'E.Level'), K ('feedback', 'M', 'F.Back'), K ('time', 'M', 'D.Time')],
-                           [K ('tone', 'S', 'Tone'), K ('mod', 'S', 'Mod'), K ('modrate', 'S', 'Rate'), K ('follow', 'S', 'Sync', { w: 'bat' }), K ('division', 'S', 'Div', { w: 'lcd' }),
-                            K ('throw', 'S', 'Throw', { w: 'btns' })]] },
-    spring: { kind: 'amp', cls: 'f-spring', knob: 'skirt', title: 'REVERB', sub: 'spring tank',
-              rows: [[K ('dwell', 'M', 'Dwell'), K ('reverb', 'M', 'Mix'), K ('tone', 'M', 'Tone'), K ('decay', 'M', 'Decay')]] },
+    analogdelay: { kind: 'stomp', cls: 'f-carbon', knob: 'black', title: 'analog delay', sub: 'deluxe', foot: 'metal', lamp: 'blue', wide: true, under: true, m: { k: 'box', n: ['mix', 'feedback', 'time', 'tone', 'mod'] },
+                   lay: [[K ('mix', 'L', 'Mix'), K ('feedback', 'L', 'Regen'), K ('time', 'L', 'Delay'), K ('tone', 'L', 'Tone'), K ('mod', 'L', 'Mod')]] },
+    tapedelay: { kind: 'rack', cls: 'f-echo', knob: 'captop', title: 'TAPE ECHO', sub: 'chorus echo', m: { k: 'rack', n: ['time', 'feedback', 'mix'], win: 'vu-left' },
+                 lay: [[BOX ('black', K ('wow', 'S', 'Wow'), K ('flutter', 'S', 'Flutter'), K ('age', 'S', 'Age')),
+                        BOX ('green', K ('division', 'L', 'Mode Selector', { w: 'rot', short: (c) => c.replace ('Dotted ', '').replace (' triplet', 'T').replace (/^(1\/\d)$/, '$1') + (/Dotted/.test (c) ? '.' : '') })),
+                        BOX ('green', TITLE, ROW (K ('time', 'M', 'Repeat Rate'), K ('feedback', 'M', 'Intensity'), K ('mix', 'M', 'Echo Volume'),
+                                                  COL (PWR ('in', 'POWER'), K ('follow', 'S', 'Sync', { w: 'bat' }))))]] },
+    digitaldelay: { kind: 'stomp', cls: 'f-dd', knob: 'chicken', title: 'Digital Delay', sub: 'with modulation', foot: 'none', wide: true, under: true, m: { k: 'box', n: ['division', 'time', 'feedback', 'mix'] },
+                    lay: [[BRAND],
+                          [BOX ('strip', NAME, ROW (K ('division', 'M', 'Mode', { w: 'rot', short: (c) => c.replace ('Dotted ', '').replace (' triplet', 'T') + (/Dotted/.test (c) ? '.' : '') }),
+                                                    K ('time', 'M', 'Delay Time'), K ('feedback', 'M', 'Repeats'), K ('modrate', 'M', 'Tweak Rate'), K ('mod', 'M', 'Tweez Mod'), K ('mix', 'M', 'Mix'), K ('tone', 'S', 'Tone')))],
+                          [BOX ('feet', PWR ('foot', 'On'), K ('follow', 'S', 'Sync', { w: 'foot' }), K ('throw', 'S', 'Throw', { w: 'foot', pick: [0, 1] }), K ('throw', 'S', 'Catch', { w: 'foot', pick: [1, 2] }))]] },
+    spring: { kind: 'amp', cls: 'f-spring', knob: 'cream', title: 'Reverb', sub: 'spring tank', m: { k: 'amp', n: ['dwell', 'reverb', 'tone'] },
+              lay: [[K ('dwell', 'L', 'Dwell'), K ('reverb', 'L', 'Mixer'), K ('tone', 'L', 'Tone'), K ('decay', 'M', 'Decay')]] },
 
     // ---- pedals the foot tilts
-    wah: { kind: 'rocker', cls: 'f-wah', knob: 'black', title: 'WAH',
-           rows: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [K ('heel', 'S', 'Heel'), K ('toe', 'S', 'Toe F'), K ('q', 'S', 'Q'), K ('depth', 'S', 'Depth'), K ('level', 'S', 'Level'), K ('glide', 'S', 'Glide')]] },
-    whammy: { kind: 'rocker', cls: 'f-whammy', knob: 'black', title: 'PITCH',
-              rows: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [K ('mode', 'M', 'Mode', { w: 'lcd' })], [K ('glide', 'S', 'Glide'), K ('mix', 'S', 'Mix')]] },
-    volume: { kind: 'rocker', cls: 'f-volume', knob: 'black', title: 'VOLUME',
-              rows: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [K ('heel', 'S', 'Heel'), K ('curve', 'S', 'Curve', { w: 'bat' }), K ('reverse', 'S', 'Rev', { w: 'bat' })]] },
+    wah: { kind: 'rocker', cls: 'f-wah', knob: 'black', title: 'WAH', sub: 'original', m: { k: 'rocker' },
+           lay: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [K ('heel', 'S', 'Heel'), K ('toe', 'S', 'Toe F'), K ('q', 'S', 'Q')], [K ('depth', 'S', 'Depth'), K ('level', 'S', 'Level'), K ('glide', 'S', 'Glide')]] },
+    whammy: { kind: 'rocker', cls: 'f-whammy', knob: 'black', title: 'PITCH', sub: 'bend · harmony · detune', right: true, m: { k: 'rocker', right: true },
+              lay: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [K ('mode', 'M', 'Mode', { w: 'lcd' })], [K ('glide', 'S', 'Glide'), K ('mix', 'S', 'Mix')]] },
+    volume: { kind: 'rocker', cls: 'f-volume', knob: 'black', title: 'VOLUME', m: { k: 'rocker' },
+              lay: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [K ('heel', 'S', 'Heel'), K ('curve', 'S', 'Curve', { w: 'bat' }), K ('reverse', 'S', 'Rev', { w: 'bat' })]] },
 };
 
 GR.gearFaces = FACES;
+
+// ---------------------------------------------------------------- real names, from Tom's own file
+
+/** The name Tom's own file gives this type of effect (the state's "gearNames"), or null: { id, name, sub, brand }.
+    Nothing in the repository holds a maker's name; the rig reads them from Documents/GigRig/Gear names.txt. */
+GR.gearName = (type) => (window.GIGRIG_GEAR_NAMES || ((GR.state || {}).gearNames) || []).find ((x) => x.id === type) || null;
+// (GIGRIG_GEAR_NAMES: a demo page Tom builds for himself can carry his file's names, tools/remote_demo.py.)
+
+/** What a face prints: Tom's name for it when his file has one, else the generic words. */
+const wordsFor = (type, f) =>
+{
+    const own = GR.gearName (type);
+    return own && own.name ? { title: own.name, sub: own.sub || '', brand: own.brand || '', own: true } : { title: f.title, sub: f.sub || '', brand: '', own: false };
+};
 
 // ---------------------------------------------------------------- building a face
 
@@ -503,83 +629,235 @@ const widgetFor = (p, spec) =>
     return 'knob';
 };
 
+/** Every setting a layout names, however deep in its boxes. */
+const idsIn = (n, into) => { if (Array.isArray (n)) n.forEach ((x) => idsIn (x, into)); else if (n && n.id) into.push (n.id); else if (n && n.kids) idsIn (n.kids, into); return into; };
+
+/** A small meter whose needle shows a setting (a plate's reverb time), not a sound. */
+const gauge = (words, marks) =>
+{
+    const cx = 60, cy = 74, r = 52, at = (f, rad) => { const a = (-42 + 84 * f) * Math.PI / 180; return [cx + rad * Math.sin (a), cy - rad * Math.cos (a)]; };
+    const needle = svg ('line', { class: 'gg-needle', x1: cx, y1: cy - 8, x2: cx, y2: cy - r - 4, stroke: '#16110a', 'stroke-width': 1.2, 'stroke-linecap': 'round' });
+    const a = at (0, r), b = at (1, r);
+    const face = svg ('svg', { viewBox: '0 0 120 70', 'aria-hidden': 'true' },
+        svg ('rect', { width: 120, height: 70, fill: '#efe9d6' }),
+        svg ('path', { d: 'M' + a[0] + ' ' + a[1] + ' A' + r + ' ' + r + ' 0 0 1 ' + b[0] + ' ' + b[1], fill: 'none', stroke: '#16110a', 'stroke-width': 1.2 }),
+        (marks || []).map ((m, i, all) => { const f = i / (all.length - 1), p1 = at (f, r), p2 = at (f, r + 5), t = at (f, r + 11);
+            return [svg ('line', { x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stroke: '#16110a', 'stroke-width': 1 }),
+                    svgText ({ x: t[0], y: t[1] + 2, 'font-size': 7, 'font-weight': 700, 'text-anchor': 'middle', fill: '#16110a', 'font-family': 'Helvetica, Arial, sans-serif' }, m)]; }),
+        svgText ({ x: 60, y: 52, 'font-size': 5.5, 'text-anchor': 'middle', fill: '#16110a', 'letter-spacing': '.1em', 'font-family': 'Helvetica, Arial, sans-serif' }, words || ''),
+        needle,
+        svg ('rect', { y: 62, width: 120, height: 8, fill: '#0d0d0e' }));
+    const set = (f) => { needle.style.transform = 'rotate(' + (-42 + 84 * clamp (f, 0, 1)).toFixed (1) + 'deg)'; };
+    return { el: h ('div', { class: 'gg' }, face), set };
+};
+
 const buildFace = (key, block, o, type, f) =>
 {
     const P = {};
     type.params.forEach ((p) => { P[p.id] = p; });
     const val = (id) => block.v[id] !== undefined ? block.v[id] : P[id].def;
-    const set = (id) => (v, done) => { block.v[id] = v; o.setParam (id, v); if (done && ! GR.dragging) GR.render(); };
+    const watchers = {};
+    const set = (id) => (v, done) => { block.v[id] = v; (watchers[id] || []).forEach ((w) => w (v)); o.setParam (id, v); if (done && ! GR.dragging) GR.render(); };
+
+    const on = !! block.on;
+    const setOn = () => { block.on = ! block.on; o.setOn (block.on); GR.render(); };
+    const W = wordsFor (block.type, f);
+    const placed = { title: false, power: false, led: false, brand: false };
 
     const control = (spec) =>
     {
         const p = P[spec.id];
         if (! p) return null;
-        const w = widgetFor (p, spec), opts = { name: spec.n || p.label, size: spec.s || 'M', style: spec.style || f.knob, marks: spec.marks, cls: spec.cls, ends: spec.ends, short: spec.short, show: spec.show };
+        const w = widgetFor (p, spec), opts = { name: spec.n === '' ? ' ' : (spec.n || p.label), size: spec.s || 'M', style: spec.style || f.knob, marks: spec.marks, cls: spec.cls, ends: spec.ends, short: spec.short,
+                                                show: spec.show, col: spec.col, cap: spec.cap, pick: spec.pick };
         if (w === 'btns' && p.choices)   return buttons (p, val (p.id), set (p.id), opts);
+        if (w === 'rot' && p.choices)    return rotary (p, val (p.id), set (p.id), opts);
+        if (w === 'lit')                 return litButton (p, val (p.id), set (p.id), opts);
         if (w === 'bat')                 return toggle (p, val (p.id), set (p.id), opts);
         if (w === 'lcd' && p.choices)    return display (p, val (p.id), set (p.id), opts);
+        if (w === 'foot')                return footSwitch (p, val (p.id), set (p.id), opts);
         if (w === 'slider')              return slider (p, val (p.id), set (p.id), opts);
         if (w === 'treadle')             return treadle (p, val (p.id), set (p.id), opts);
         return knob (p, val (p.id), set (p.id), opts);
     };
 
-    // Every setting the type has is on the face: the ones the face names, then any others on a last row.
-    const named = new Set (f.rows.flat().map ((s) => s.id));
-    const rest = type.params.filter ((p) => ! named.has (p.id)).map ((p) => K (p.id, 'S'));
-    const rows = f.rows.concat (rest.length ? [rest] : []);
-    const rowCtls = rows.map ((r) => r.map (control));
-    const rowEls = rowCtls.map ((r, i) => h ('div', { class: 'gf-row' + (i === 0 ? ' first' : '') }, r));
+    const words = (cls, part) =>
+    {
+        if (! part && placed.brand) part = 'name';          // the maker's line already has its own place
+        if (part === 'brand') return W.brand ? h ('div', { class: 'gf-words own brand-only' }, h ('em', { text: W.brand })) : null;
+        return h ('div', { class: 'gf-words' + (W.own ? ' own' : '') + (cls ? ' ' + cls : '') },
+            W.brand && part !== 'name' ? h ('em', { text: W.brand }) : null, h ('b', { text: W.title }), W.sub ? h ('small', { text: W.sub }) : null);
+    };
+    const lamp = () => h ('i', { class: 'gf-led' + (f.lamp ? ' ' + f.lamp : '') + (on ? ' lit' : '') });
 
-    const on = !! block.on;
-    const setOn = () => { block.on = ! block.on; o.setOn (block.on); GR.render(); };
-    const lamp = h ('i', { class: 'gf-led' + (on ? ' lit' : '') });
-    const words = h ('div', { class: 'gf-words' }, h ('b', { text: f.title }), f.sub ? h ('small', { text: f.sub }) : null);
+    /** The in/out switch, drawn the way that gear has it. */
+    const power = (how, text) =>
+    {
+        const sw = { role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': 'In', onclick: setOn };
+        if (how === 'meter')       // a limiter's meter buttons: GR shows the reduction (in), OFF switches the unit off
+            return h ('div', { class: 'gb gb-col' }, h ('div', { class: 'gk-cap', text: 'Meter' }), h ('div', { class: 'gb-row' },
+                h ('button', { class: 'gb-btn' + (on ? ' in' : ''), 'aria-pressed': on ? 'true' : 'false', onclick: () => { if (! on) setOn(); } }, 'GR'),
+                h ('button', { class: 'gb-btn' + (on ? '' : ' in'), 'aria-pressed': on ? 'false' : 'true', onclick: () => { if (on) setOn(); } }, 'OFF')));
+        if (how === 'bat')         // a bat switch under a jewel lamp
+            return h ('div', { class: 'gt gf-pbat' }, h ('i', { class: 'gf-jewel-lamp' + (on ? ' lit' : '') }),
+                h ('button', Object.assign ({ class: 'gt-sw' + (on ? ' up' : '') }, sw), h ('span', { class: 'gt-end hi', text: 'On' }), h ('i', { class: 'gt-bat' }), h ('span', { class: 'gt-end', text: 'Off' })),
+                h ('div', { class: 'gk-cap', text: 'Power' }));
+        if (how === 'lit')         // a push button that lights
+            return h ('div', { class: 'gb glit' }, h ('button', Object.assign ({ class: 'glit-btn big' + (on ? ' on' : '') }, sw), text || 'IN'));
+        if (how === 'foot')        // a small footswitch under its lamp
+            return h ('div', { class: 'gfs' }, h ('i', { class: 'gf-led' + (on ? ' lit' : '') }), h ('button', Object.assign ({ class: 'gf-fsw' }, sw), h ('i')), h ('div', { class: 'gk-cap', text: text || 'On' }));
+        return h ('button', Object.assign ({ class: 'gf-power' + (on ? ' on' : '') }, sw), h ('i'), h ('span', { text: text || 'IN' }));
+    };
+
+    const node = (n) =>
+    {
+        if (! n) return null;
+        if (Array.isArray (n)) return h ('div', { class: 'gf-row' }, n.map (node));
+        if (n.id) return control (n);
+        if (n.box) return h ('div', { class: 'gl gl-' + n.box }, n.kids.map (node));
+        if (n.vu) return h ('div', { class: 'gf-side' }, meter (key, block, n.vu, n.words, n.rest));
+        if (n.title) { if (n.part === 'brand') { placed.brand = true; return words ('', 'brand'); } placed.title = true; return words ('', n.part); }
+        if (n.power) { placed.power = true; return power (n.power, n.text); }
+        if (n.led) { placed.led = true; return lamp(); }
+        if (n.reel) return h ('div', { class: 'gf-reel' + (on ? ' spin' : '') }, h ('i'));
+        if (n.gauge && P[n.gauge])
+        {
+            const g = gauge (n.words, n.marks), show = (v) => g.set (toFrac (P[n.gauge], v));
+            show (val (n.gauge));
+            (watchers[n.gauge] = watchers[n.gauge] || []).push (show);
+            return g.el;
+        }
+        if (n.deco === 'valve') return h ('div', { class: 'gf-valve' + (on ? ' lit' : '') }, h ('i'));
+        if (n.deco) return h ('div', { class: 'gx gx-' + n.deco, text: n.text || '' });
+        return null;
+    };
+
+    // Every setting the type has is on the face: the ones the face names, then any others on a last row.
+    const named = new Set (idsIn (f.lay, []));
+    const rest = type.params.filter ((p) => ! named.has (p.id)).map ((p) => K (p.id, 'S'));
+    const rowEls = f.lay.concat (rest.length ? [rest] : []).map (node);
+    if (rowEls[0]) rowEls[0].classList.add ('first');
+
     const asSliders = h ('button', { class: 'gf-plain', onclick: () => setPlain (block.type, true) }, 'Sliders');
+    const foot = h ('div', { class: 'gf-foot' }, h ('span'), asSliders);
+    const state = (on ? ' on' : ' off') + (W.own ? ' named' : '');
+    const sw = (cls, kids) => h ('button', { class: cls, role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': 'On', onclick: setOn }, kids);
 
     let face;
     if (f.kind === 'rack')
     {
-        const power = h ('button', { class: 'gf-power' + (on ? ' on' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': 'In', onclick: setOn }, h ('i'), h ('span', { text: 'IN' }));
-        const side = f.vu ? meter (key, block, f.vu, f.vuWords) : f.valve ? h ('div', { class: 'gf-valve' + (on ? ' lit' : '') }, h ('i')) : null;
-        face = h ('div', { class: 'gf gf-rack ' + f.cls + (f.vuMid ? ' vu-mid' : '') + (on ? ' on' : ' off') },
-            h ('div', { class: 'gf-head' }, words, h ('div', { class: 'gf-head-r' }, power)),
-            f.vuMid && side
-                // The meter in the middle with a big knob each side, as on an opto levelling amp.
-                ? h ('div', { class: 'gf-body' }, h ('div', { class: 'gf-mid' }, rowCtls[0][0], h ('div', { class: 'gf-side' }, side), rowCtls[0][1]), h ('div', { class: 'gf-rows' }, rowEls.slice (1)))
-                : h ('div', { class: 'gf-body' + (side ? ' with-side' : '') }, side ? h ('div', { class: 'gf-side' }, side) : null, h ('div', { class: 'gf-rows' }, rowEls)),
-            h ('div', { class: 'gf-foot' }, h ('span'), asSliders));
+        // Rack ears with screws; the name and the IN button on a head line unless the layout has put them somewhere of its own.
+        const head = placed.title && placed.power ? null
+            : h ('div', { class: 'gf-head' }, placed.title ? h ('span') : words(), placed.power ? null : h ('div', { class: 'gf-head-r' }, power ('in')));
+        face = h ('div', { class: 'gf gf-rack ' + f.cls + state }, h ('i', { class: 'gf-ear l' }), h ('i', { class: 'gf-ear r' }), head, h ('div', { class: 'gf-rows' }, rowEls), foot);
     }
     else if (f.kind === 'amp' || f.kind === 'amphead')
     {
         const jewel = h ('button', { class: 'gf-jewel' + (on ? ' lit' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': 'On', onclick: setOn }, h ('i'), h ('span', { text: on ? 'ON' : 'OFF' }));
-        face = h ('div', { class: 'gf gf-' + f.kind + ' ' + f.cls + (on ? ' on' : ' off') },
-            h ('div', { class: 'gf-panel' }, h ('div', { class: 'gf-rows' }, rowEls), jewel),
-            h ('div', { class: 'gf-cloth' }, words),
-            h ('div', { class: 'gf-foot' }, h ('span'), asSliders));
+        face = h ('div', { class: 'gf gf-' + f.kind + ' ' + f.cls + state },
+            h ('div', { class: 'gf-panel' }, h ('div', { class: 'gf-rows' }, rowEls), f.kind === 'amp' ? words ('script') : null, jewel),
+            h ('div', { class: 'gf-cloth' }, f.kind === 'amp' ? (W.brand ? h ('span', { class: 'gf-badge', text: W.brand }) : null) : words ('plate')),
+            foot);
     }
     else if (f.kind === 'rocker')
     {
-        face = h ('div', { class: 'gf gf-rocker ' + f.cls + (on ? ' on' : ' off') },
+        face = h ('div', { class: 'gf gf-rocker ' + f.cls + (f.right ? ' tread-right' : '') + state },
             h ('div', { class: 'gf-tread-side' }, rowEls[0]),
-            h ('div', { class: 'gf-trims' }, words, lamp, rowEls.slice (1),
+            h ('div', { class: 'gf-trims' }, words(), lamp(), rowEls.slice (1),
                 h ('button', { class: 'gf-toeswitch' + (on ? ' on' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', onclick: setOn }, on ? 'On' : 'Off'),
-                h ('div', { class: 'gf-foot' }, h ('span'), asSliders)));
+                foot));
+    }
+    else if (f.kind === 'compact')
+    {
+        // A compact pedal: the lamp over the knobs, the name band, then the plate the foot presses with its thumb screw and rubber.
+        face = h ('div', { class: 'gf gf-compact ' + f.cls + (f.wide ? ' wide' : '') + (f.under ? ' cap-under' : '') + (f.panel ? ' top-panel' : '') + state },
+            h ('div', { class: 'gf-deck' }, f.nocheck ? null : h ('div', { class: 'gf-check' }, h ('span', { text: 'CHECK' }), lamp()), h ('div', { class: 'gf-rows' }, rowEls)),
+            h ('div', { class: 'gf-io' }, h ('span', { text: '\u2190 OUTPUT' }), h ('span', { text: 'INPUT \u2190' })),
+            h ('div', { class: 'gf-band' }, words()),
+            sw ('gf-plate', [h ('span', { class: 'gf-rubber', text: W.brand || '' }), h ('i', { class: 'gf-thumb' })]),
+            foot);
     }
     else
     {
         // A pedal: knobs at the top, its words, the lamp, and the switch the foot presses.
-        const sw = f.foot === 'pad' || f.foot === 'wide'
-            ? h ('button', { class: 'gf-pad gf-pad-' + f.foot, role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': 'On', onclick: setOn }, h ('i'))
-            : h ('button', { class: 'gf-fsw', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': 'On', onclick: setOn }, h ('i'));
-        face = h ('div', { class: 'gf gf-' + f.kind + ' ' + f.cls + (f.wide ? ' wide' : '') + (on ? ' on' : ' off') + (f.foot ? ' foot-' + f.foot : '') },
-            h ('div', { class: 'gf-top' }, lamp),
+        face = h ('div', { class: 'gf gf-' + f.kind + ' ' + f.cls + (f.wide ? ' wide' : '') + (f.under ? ' cap-under' : '') + state + (f.foot ? ' foot-' + f.foot : '') },
+            placed.led || f.foot === 'none' ? null : h ('div', { class: 'gf-top' }, lamp()),
             h ('div', { class: 'gf-rows' }, rowEls),
-            words,
-            sw,
-            h ('div', { class: 'gf-foot' }, h ('span'), asSliders));
+            f.foot === 'none' ? null : h ('div', { class: 'gf-base' }, placed.title ? null : words(), f.foot === 'square' ? sw ('gf-sq', h ('i')) : sw ('gf-fsw', h ('i'))),
+            f.brandLast && W.brand ? h ('div', { class: 'gf-brandline', text: W.brand }) : null,
+            foot);
     }
 
     return h ('div', { class: 'gface' }, face);
+};
+
+// ---------------------------------------------------------------- the small faces on the pedalboard
+
+// Tom, 3 Dec 2026: the blocks of the chain view should mimic the gear too. Each is the same gear seen from further
+// off: the same finish (the classes of the big faces), the right shape, its lamp, and its main knobs standing where
+// they are set. Only a picture: the button round it (screens.js) opens the effect's page, as before.
+const plainPicture = GR.pedalPicture;
+
+GR.pedalPicture = (slot) =>
+{
+    const f = FACES[slot.type], type = (GR.state.types || {})[slot.type];
+    if (! f || ! type || ! f.m) return plainPicture (slot);
+
+    const m = f.m, P = {};
+    type.params.forEach ((p) => { P[p.id] = p; });
+    const v = slot.v || {};
+    const frac = (id) => P[id] ? toFrac (P[id], v[id] !== undefined ? v[id] : P[id].def) : 0.5;
+    const own = GR.gearName (slot.type);
+    const name = (own && own.name) || GR.shortName (type.name);
+
+    // The knobs shown: the ones the face names for its small picture, else the first row's.
+    const firstKnobs = idsIn (f.lay[0], []).filter ((id) => P[id] && (P[id].kind === 'knob' || ! P[id].kind));
+    const ids = (m.n || firstKnobs).filter ((id) => P[id]).slice (0, m.k === 'head' ? 6 : 4);
+    const kn = (id, i) =>
+    {
+        const el = h ('i', { class: 'gm-k' }, h ('b', { class: 'gk-turn gk-' + f.knob }));
+        el.firstChild.style.transform = 'rotate(' + (-SWEEP + 2 * SWEEP * frac (id)).toFixed (0) + 'deg)';
+        if (m.caps && m.caps[i]) el.style.setProperty ('--cap', m.caps[i]);
+        return el;
+    };
+    const knobs = (cls) => h ('div', { class: 'gm-knobs' + (cls ? ' ' + cls : '') + ' n' + ids.length }, ids.map (kn));
+    const lamp = h ('i', { class: 'gm-led' + (f.lamp ? ' ' + f.lamp : '') });
+    const label = h ('div', { class: 'gm-name', text: name });
+    const under = h ('div', { class: 'pedal-name', text: name });
+    let parts, outside = false;
+
+    if (m.k === 'compact')
+    {
+        const top = m.sliders
+            ? h ('div', { class: 'gm-slots' }, m.sliders.map ((id) => { const s = h ('i'); s.style.setProperty ('--t', (100 - frac (id) * 100).toFixed (0) + '%'); return s; }))
+            : knobs();
+        parts = [lamp, top, label, h ('div', { class: 'gm-plate' }, h ('i'), h ('span'))];
+    }
+    else if (m.k === 'ts')      parts = [lamp, knobs ('ts'), label, h ('div', { class: 'gm-sq' })];
+    else if (m.k === 'round')   parts = [knobs ('eyes'), label, h ('div', { class: 'gm-fsw' }), lamp];
+    else if (m.k === 'rocker')  parts = [h ('div', { class: 'gm-tread' }), label, lamp];
+    else if (m.k === 'amp')     parts = [h ('div', { class: 'gm-panel' }, knobs(), lamp), h ('div', { class: 'gm-cloth' }, label)];
+    else if (m.k === 'head')    parts = [h ('div', { class: 'gm-cloth' }, label), h ('div', { class: 'gm-panel' }, knobs(), lamp)];
+    else if (m.k === 'rack')
+    {
+        outside = true;
+        const win = /^vu/.test (m.win || '') ? h ('div', { class: 'gm-vu' }, h ('i'))
+                  : m.win === 'reels' ? h ('div', { class: 'gm-reels' }, h ('i'), h ('i'))
+                  : m.win === 'valve' ? h ('div', { class: 'gm-valve' })
+                  : m.win === 'gauge' ? h ('div', { class: 'gm-vu small' }, h ('i'))
+                  : m.win === 'remote' ? h ('div', { class: 'gm-remote' }, h ('b'), h ('i'), h ('i'), h ('i'), h ('i'))
+                  : m.win === 'lit' ? h ('div', { class: 'gm-lit' })
+                  : m.win === 'leds' ? h ('div', { class: 'gm-leds' }, h ('i'), h ('i'), h ('i'), h ('i'), h ('i'))
+                  : m.win === 'lcd' ? h ('div', { class: 'gm-lcd' }) : null;
+        const btns = m.btns ? h ('div', { class: 'gm-btns' }, Array.from ({ length: m.btns }, () => h ('i'))) : null;
+        const order = m.win === 'vu-left' ? [win, knobs()] : m.win === 'vu-mid' ? [knobs ('split'), win] : m.win === 'reels' ? [win, knobs()] : [knobs(), btns, win];
+        parts = [h ('div', { class: 'gm-unit ' + f.cls + (m.win ? ' w-' + m.win : '') }, h ('i', { class: 'gm-ear l' }), h ('i', { class: 'gm-ear r' }), order, lamp), under];
+    }
+    else                        parts = [lamp, knobs (m.tri ? 'tri' : ''), m.win === 'lcd' ? h ('div', { class: 'gm-lcd' }) : null, label, h ('div', { class: 'gm-fsw' })];
+
+    // The outer box is the block's place on the pedalboard (and what the sizes inside are measured from); the inner one is the gear.
+    return h ('div', { class: 'pedal gmw' + (slot.on ? ' on' : '') },
+        h ('div', { class: 'gm gm-' + m.k + (outside ? ' k-rack' : ' ' + f.cls) + (m.right ? ' right' : '') + (slot.on ? ' on' : '') }, parts));
 };
 
 // ---------------------------------------------------------------- hooking it in
@@ -592,6 +870,11 @@ GR.block = (key, block, o) =>
     const type = (GR.state.types || {})[block.type];
     const f = FACES[block.type];
     const body = el.querySelector ('.block-body');
+
+    // Tom's own name for the gear, over the name the rig has for it.
+    const own = GR.gearName (block.type), nameEl = el.querySelector ('.block-name b');
+    if (own && own.name && nameEl) { nameEl.textContent = own.name + (own.sub ? ' ' + own.sub : ''); nameEl.title = type ? type.name : ''; }
+
     if (! f || ! type || ! body) return el;
 
     if (isPlain (block.type))

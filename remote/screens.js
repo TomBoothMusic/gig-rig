@@ -455,7 +455,7 @@ function pedalPage (root, c, i)
     tint (root, colourOfName (chain.name));
 
     root.append (
-        pageHead (back, 'Pedalboard', shortName (type.name), chain.name + ', ' + (i + 1) + ' of ' + chain.slots.length, stepButtons (i, chain.slots.length, go, 'effect')),
+        pageHead (back, 'Pedalboard', ((GR.gearName && GR.gearName (slot.type)) || {}).name || shortName (type.name), chain.name + ', ' + (i + 1) + ' of ' + chain.slots.length, stepButtons (i, chain.slots.length, go, 'effect')),
         h ('div', { class: 'pedal-page' + (GR.hasFace && GR.hasFace (slot) ? ' faced' : '') },
             // A pedal drawn as a face (gear.js) is its own picture; the small one is only for the sliders.
             GR.hasFace && GR.hasFace (slot) ? null : h ('div', { class: 'pedal-hero' }, pedalPicture (slot)),
@@ -505,7 +505,7 @@ GR.screens.effects = (root) =>
             into ? h ('i', { class: 'cable ' + into }) : null,
             out ? h ('i', { class: 'cable ' + out }) : null,
             it.jack ? h ('div', { class: 'jack' }, h ('b', { text: it.jack }), h ('small', { text: it.sub }))
-                    : h ('button', { class: 'pedal-btn', 'aria-label': 'Open ' + type.name + (it.slot.on ? ', on' : ', off'), onclick: () => { GR.ui.fxPage = { c, i: it.i }; GR.render(); } }, pedalPicture (it.slot)));
+                    : h ('button', { class: 'pedal-btn', 'aria-label': 'Open ' + type.name + (it.slot.on ? ', on' : ', off'), onclick: () => { GR.ui.fxPage = { c, i: it.i }; GR.render(); } }, GR.pedalPicture (it.slot)));
         cell.style.gridRow = String (row + 1);
         cell.style.gridColumn = String (forward ? pos + 1 : cols - pos);
         return cell;

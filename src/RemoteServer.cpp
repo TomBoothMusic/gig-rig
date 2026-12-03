@@ -173,7 +173,7 @@ juce::String RemoteServer::reportText() const
     juce::String t = "--- Remote screen (phone and tablet) ---\n";
 
     if (! isRunning())
-        return t + "Off. No port is open. Switch it on from the Remote screen tab.\n";
+        return t + "Off. No port is open. Switch it on from the Remote screen tab.\n" + api.gearNamesReport();
 
     t << "On, port " << port() << ". Addresses to type into a phone or tablet on the same network: "
       << (addresses().isEmpty() ? juce::String ("none (this computer is not on a network)") : addresses().joinIntoString (", ")) << "\n";
@@ -187,6 +187,7 @@ juce::String RemoteServer::reportText() const
     const auto since = secondsSinceRequest();
     t << "Requests answered: " << requestsServed() << ", commands carried out: " << api.commandsDone()
       << (since < 0.0 ? juce::String (". No page has connected yet.") : ". A page last asked " + juce::String (since, 1) + " s ago.") << "\n";
+    t << api.gearNamesReport();
     return t;
 }
 

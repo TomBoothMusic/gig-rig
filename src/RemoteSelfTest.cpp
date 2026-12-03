@@ -837,6 +837,33 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
         check (error.isEmpty() && firstLine.startsWith ("HTTP/1.1 200") && ! server.isRunning() && server.reportText().isNotEmpty(),
                "remote server: a real request through a socket on this computer is answered (" + (error.isNotEmpty() ? error : firstLine) + ")");
 
+        // ---- Tom's own names for the gear faces (GearNames.h): a file of his, never in the repository ----
+        {
+            const auto names = gearnames::parse ("# a note\ncomp = My Limiter | limiting amp | Studio Co.\nklon = Gold One\nnosuch = Thing\nbd =\n"
+                                                 "comp = Second name | two   # the later line wins\n");
+            check (names.size() == 2 && names[0].id == "comp" && names[0].name == "Second name" && names[0].sub == "two" && names[0].brand.isEmpty()
+                   && names[1].id == "klon" && names[1].name == "Gold One",
+                   "gear names: a line gives an effect its name, small line and maker's line; empty lines, notes and unknown effects are skipped");
+
+            const auto first = gearnames::starter();
+            check (gearnames::parse (first).empty() && first.contains ("\ncomp ") && first.contains ("\nmixcomp "),
+                   "gear names: the file the app first writes lists every effect and names none");
+
+            const auto file = root.getChildFile (gearnames::fileName);
+            const auto before = api.state();
+            check (before["gearNames"].isArray() && before["gearNames"].size() == 0 && file.existsAsFile() && api.gearNamesReport().contains ("none of your own"),
+                   "gear names: with no file the page gets no names, and the file is written ready to fill in");
+
+            file.replaceWithText ("klon = Gold One | pro | Maker\n");
+            RemoteApi second (engine, pedal, book);
+            const auto after = second.state();
+            check (after["gearNames"].size() == 1 && after["gearNames"][0]["id"].toString() == "klon" && after["gearNames"][0]["name"].toString() == "Gold One"
+                   && after["gearNames"][0]["sub"].toString() == "pro" && after["gearNames"][0]["brand"].toString() == "Maker"
+                   && second.gearNamesReport().contains ("1 of your own"),
+                   "gear names: a name in the file reaches the page and the report");
+            file.deleteFile();
+        }
+
         // ---- the demo's copy of the state must have everything the real state has, or the demo page would break where the real one works ----
         int size = 0;
         const char* data = BinaryData::getNamedResource ("demodata_js", size);
