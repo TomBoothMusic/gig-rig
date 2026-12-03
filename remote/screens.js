@@ -1432,6 +1432,13 @@ GR.screens.rig = (root) =>
         return;
     }
 
+    // ---- a page of its own: the Board check (4 Dec 2026), the guided test of the plywood test board (boardcheck.js) ----
+    if (page && page.kind === 'bring')
+    {
+        GR.boardCheck (root);
+        return;
+    }
+
     GR.ui.rigPage = null;
 
     // ---- the health list: green, amber or red, one line each ----
@@ -1501,6 +1508,9 @@ GR.screens.rig = (root) =>
     const startButton = h ('button', { class: 'choice go start-door', onclick: () => { GR.ui.rigPage = { kind: 'start' }; GR.render(); } },
         h ('b', { text: 'Start-up check' }), startWord);
 
+    // The Board check's door: the plywood test board, part by part (boardcheck.js). A workshop tool, so it sits low on the screen.
+    const bringDoor = GR.boardCheckDoor();
+
     root.append (
         GR.demo ? h ('section', { class: 'card demo-card' },
             h ('h2', { text: 'This is the demo' }),
@@ -1520,6 +1530,7 @@ GR.screens.rig = (root) =>
                 h ('dt', { text: 'DSP peak' }), h ('dd', {}, load),
                 h ('dt', { text: 'Late blocks' }), h ('dd', {}, late),
                 h ('dt', { text: 'Build' }), h ('dd', { text: s.build }))),
+        bringDoor.el,
         notesCard,
         r.warnings.map ((w) => h ('div', { class: 'note warn', text: w })),
         h ('section', { class: 'card' },
@@ -1535,6 +1546,7 @@ GR.screens.rig = (root) =>
         drawRecover (l);
         startButton.className = 'choice go start-door lv' + (l.worst || 0);
         startWord.textContent = ['Ready to play.', 'Something to check first.', 'Something to fix first.'][l.worst || 0];
+        bringDoor.follow (l);
     });
 };
 

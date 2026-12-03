@@ -13,6 +13,19 @@
 //     CC 60 to 65 = ENC 1 to ENC 6 turned: 64 + clicks (65 = one click clockwise, 63 = one back)
 //     CC 70 to 75 = ENC 1 to ENC 6 pushed: 127 when it goes down, 0 when it comes up
 //
+//   The board check (added 4 Dec 2026; docs/bench-test.md, "The board check"):
+//   App to controller:
+//     CC 80 = "say how the board stands" (any value)
+//   Controller to app, in answer, all ten in one go:
+//     CC 81 to 84 = the contacts that are closed right now, seven to a message: footswitch 1 to 18,
+//                   then the pushes of ENC 1 to 6
+//     CC 85 = 1 if the footswitch chip (MCP23017) is answering, + 2 if it has stopped answering
+//             at least once since the last answer
+//     CC 86 / CC 87 = the lowest reading on the kick pad's pin since the last answer (upper part,
+//                     lower part; see checkHigh), CC 88 / CC 89 = the highest
+//     CC 90 = the number of this answer's kind (checkProgram); the answer is whole when it lands
+//   A controller with a program older than this says nothing to CC 80, which is how the app knows.
+//
 // Footswitch numbers are the design doc's (Control, the mock-up): 1 to 6 the front row (the
 // tracks), 7 to 12 the middle row, 13 to 17 the back row, and 18 the back row's PAGE switch (where it sits
 // in that row is Tom's call). ENC 1 to 6 are MAIN, MON 1, MON 2,
@@ -91,6 +104,101 @@ inline Event decode (int midiChannel, int number, int value) noexcept
 
     return e;
 }
+
+//==============================================================================
+// The board check: how the board stands, when the app asks (see the top of this file).
+
+constexpr int ccCheckAsk = 80;
+constexpr int firstCheckClosedCC = 81;  // 81 to 84
+constexpr int ccCheckChip = 85;
+constexpr int ccCheckPadLowHigh = 86, ccCheckPadLowLow = 87;
+constexpr int ccCheckPadHighHigh = 88, ccCheckPadHighLow = 89;
+constexpr int ccCheckEnd = 90;
+constexpr int checkProgram = 1;
+constexpr int numCheckMessages = 10;
+constexpr int numContacts = numSwitches + numEncoders;      // footswitches first, then the knobs' pushes
+
+/** A reading of the pad's pin, 0 to 4095, as the two parts a pair of CCs carries. */
+inline int checkHigh (int reading) noexcept                 { return (reading >> 6) & 63; }
+inline int checkLow (int reading) noexcept                  { return reading & 63; }
+inline int checkJoin (int high, int low) noexcept           { return ((high & 63) << 6) | (low & 63); }
+
+/** True for any message of the board check, either way. */
+inline bool isCheckMessage (int midiChannel, int number) noexcept
+{
+    return midiChannel == channel && number >= ccCheckAsk && number <= ccCheckEnd;
+}
+
+/** How the board stands at one moment, as the controller tells it. */
+struct Checkup
+{
+    uint32_t closed = 0;                // bit 0 = footswitch 1 ... bit 17 = footswitch 18, bit 18 = ENC 1's push ... bit 23 = ENC 6's
+    bool chipAnswering = false;         // the MCP23017 that reads footswitches 1 to 16
+    bool chipDropped = false;           // it stopped answering at least once since the last answer
+    int padLowest = 0, padHighest = 0;  // the pad's pin since the last answer, 0 to 4095
+    int program = 0;
+
+    bool isClosed (int contact) const noexcept              { return (closed & (1u << contact)) != 0; }
+
+    /** The controller's answer: numCheckMessages messages into out. */
+    int messages (Message* out) const noexcept
+    {
+        int n = 0;
+
+        for (int i = 0; i < 4; ++i)
+            out[n++] = { firstCheckClosedCC + i, (int) ((closed >> (7 * i)) & 127u) };
+
+        out[n++] = { ccCheckChip, (chipAnswering ? 1 : 0) | (chipDropped ? 2 : 0) };
+        out[n++] = { ccCheckPadLowHigh, checkHigh (padLowest) };
+        out[n++] = { ccCheckPadLowLow, checkLow (padLowest) };
+        out[n++] = { ccCheckPadHighHigh, checkHigh (padHighest) };
+        out[n++] = { ccCheckPadHighLow, checkLow (padHighest) };
+        out[n++] = { ccCheckEnd, checkProgram };
+        return n;
+    }
+};
+
+/** The app's side: takes the answer's messages as they arrive and hands over a Checkup when one is whole. */
+class CheckupReader
+{
+public:
+    /** True when this message completed an answer, which is then in whole. */
+    bool take (int midiChannel, int number, int value, Checkup& whole) noexcept
+    {
+        if (! isCheckMessage (midiChannel, number) || number == ccCheckAsk)
+            return false;
+
+        if (number >= firstCheckClosedCC && number < firstCheckClosedCC + 4)
+        {
+            const int shift = 7 * (number - firstCheckClosedCC);
+            part.closed = (part.closed & ~(127u << shift)) | ((uint32_t) (value & 127) << shift);
+            got |= 1 << (number - firstCheckClosedCC);
+        }
+        else if (number == ccCheckChip)         { part.chipAnswering = (value & 1) != 0; part.chipDropped = (value & 2) != 0; got |= 16; }
+        else if (number == ccCheckPadLowHigh)   { lowHigh = value; got |= 32; }
+        else if (number == ccCheckPadLowLow)    { part.padLowest = checkJoin (lowHigh, value); got |= 64; }
+        else if (number == ccCheckPadHighHigh)  { highHigh = value; got |= 128; }
+        else if (number == ccCheckPadHighLow)   { part.padHighest = checkJoin (highHigh, value); got |= 256; }
+        else if (number == ccCheckEnd)
+        {
+            const bool all = got == 511;        // an answer with a piece missing is thrown away, never half believed
+            got = 0;
+
+            if (! all)
+                return false;
+
+            part.program = value;
+            whole = part;
+            return true;
+        }
+
+        return false;
+    }
+
+private:
+    Checkup part;
+    int got = 0, lowHigh = 0, highHigh = 0;
+};
 
 //==============================================================================
 /** One switch contact (a footswitch, or an encoder's push), read every millisecond or so.

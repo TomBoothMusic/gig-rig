@@ -32,8 +32,9 @@ juce::String boardEncoderName (int enc)
 
 bool isBoardControlMessage (const juce::String& deviceName, const juce::MidiMessage& m)
 {
-    return m.isController() && bc::decode (m.getChannel(), m.getControllerNumber(), m.getControllerValue()).kind != bc::Event::none
-        && looksLikeController (deviceName);
+    return m.isController() && looksLikeController (deviceName)
+        && (bc::decode (m.getChannel(), m.getControllerNumber(), m.getControllerValue()).kind != bc::Event::none
+              || bc::isCheckMessage (m.getChannel(), m.getControllerNumber()));     // the board check's answers are never a pedal either
 }
 
 //==============================================================================
@@ -54,7 +55,12 @@ void BoardInput::handleMidi (const juce::String& deviceName, const juce::MidiMes
         return;
 
     const auto e = bc::decode (message.getChannel(), message.getControllerNumber(), message.getControllerValue());
+
+    if (e.kind == bc::Event::none)
+        return;     // the board check's own messages (BoardCheck.h listens to those)
+
     boardControllerHeard.store (true);
+    const bool checking = heldForCheck != nullptr && heldForCheck();
 
     if (e.kind == bc::Event::switchDown || e.kind == bc::Event::switchUp)
     {
@@ -66,6 +72,18 @@ void BoardInput::handleMidi (const juce::String& deviceName, const juce::MidiMes
             auto& s = switches[(size_t) e.index];
             s.presses += down && ! s.down ? 1 : 0;
             s.down = down;
+        }
+
+        // The board check's page is open: this press, and its let-go whenever that comes, are the check's alone.
+        auto& taken = takenByCheck[(size_t) e.index];
+        const bool wasTaken = taken;
+        taken = down ? checking : false;
+
+        if (down ? checking : wasTaken)
+        {
+            const juce::ScopedLock sl (lock);
+            ++heldBack;
+            return;
         }
 
         // Straight on, on this thread, as the RC-600's switches go: the looper gets the press without a wait.
@@ -90,6 +108,13 @@ void BoardInput::handleMidi (const juce::String& deviceName, const juce::MidiMes
         const juce::ScopedLock sl (lock);
         ++messages;
         lastMessageMs = juce::Time::getMillisecondCounterHiRes();
+    }
+
+    if (checking)
+    {
+        const juce::ScopedLock sl (lock);
+        ++heldBack;
+        return;
     }
 
     // Knobs work things that belong to the message thread (the venue list, the lock, the screens).
@@ -181,6 +206,9 @@ juce::String BoardInput::reportText() const
 
     const auto ago = (juce::Time::getMillisecondCounterHiRes() - lastMessageMs) / 1000.0;
     lines.add (juce::String (messages) + " messages, the last " + juce::String (ago, 1) + " s ago.");
+
+    if (heldBack > 0)
+        lines.add (juce::String (heldBack) + " of them went to the board check alone (its page was open), and did nothing else.");
     lines.add ("Footswitches (presses; what it does today):");
 
     int seen = 0;

@@ -117,6 +117,7 @@ MainComponent::MainComponent()
     {
         pedal.handleMidi (deviceName, message);
         board.handleMidi (deviceName, message);     // the board's own switches and knobs (the test board's controller)
+        boardCheck.handleMidi (deviceName, message);    // the board check: counts only while its page is open
         // A real expression pedal, once one has been learned on the Pedal tab. What the board's
         // controller says about its kick pad, switches and knobs is never a pedal, so a Learn cannot pick it up.
         if (! isBoardPadMessage (deviceName, message) && ! isBoardControlMessage (deviceName, message)
@@ -138,6 +139,7 @@ MainComponent::MainComponent()
 
     // The board's own footswitches and knobs (the plywood test board first, then the enclosure). Each switch is a
     // pedal switch (Pedal.h: the RC-600's numbers, plus the board's own six); its knobs do what BoardKnobs says.
+    board.heldForCheck = [this] { return boardCheck.isOn(); };     // the board check's page is open: nothing below gets a press or a turn
     board.onPedalSwitch = [this] (int sw, bool isDown) { pedal.screenSwitch (sw, isDown); };
     board.onOtherSwitch = [this] (int) { boardKnobs.otherSwitch (juce::Time::getMillisecondCounterHiRes()); };
     board.onKnob = [this] (const KnobEvent& event)
@@ -320,6 +322,20 @@ MainComponent::MainComponent()
     engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + pageTurner.reportText(); };
     tabs.addTab ("Switch screens", style::background, &switchScreensPanel, false);
     engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + switchScreens.reportText(); };
+
+    // The board check (the Rig screen's Board check): borrows the small screens and the lead to the controller while
+    // its page is open, and hands them back when the page stops asking. Off, it opens and sends nothing.
+    if (BoardCheck::memoryOnDisk.load() && BoardCheck::stateFile().existsAsFile())
+        boardCheck.loadStateText (BoardCheck::stateFile().loadFileAsString());
+
+    boardCheck.showTiles = [this] (const std::array<tile::Tile, tile::maxScreens>& tiles) { switchScreens.takeOver (tiles); };
+    boardCheck.giveScreensBack = [this] { switchScreens.giveBack(); };
+    boardCheck.sendToController = [this] (const juce::MidiMessage& m) { switchScreens.sendToController (m); };
+    boardCheck.controllerFound = [this] { return switchScreens.outputIsOpen(); };
+    boardCheck.onNotHeard = [this] { devicePanel.listenAgain(); };
+    boardCheck.follow();
+    remoteApi.setBoardCheck (&boardCheck);
+    engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + boardCheck.reportText(); };
 
     // The carry lock's screen, over everything (so it is added after the strobe tuner and every tab). The Songs window, if lifted out, is switched off while it shows.
     addChildComponent (lockOverlay);

@@ -136,8 +136,14 @@ void readFromComputer()
 {
     while (usbMIDI.read())
     {
-        if (usbMIDI.getType() != usbMIDI.ControlChange || usbMIDI.getChannel() != midiChannel)
+        if (usbMIDI.getType() != usbMIDI.ControlChange)
             continue;
+
+        if (usbMIDI.getChannel() != midiChannel)
+        {
+            board::fromComputer (usbMIDI.getChannel(), usbMIDI.getData1(), usbMIDI.getData2());     // the board check asking
+            continue;
+        }
 
         const auto took = levels.take (usbMIDI.getData1(), usbMIDI.getData2());
 
@@ -157,7 +163,13 @@ void readFromComputer()
 // Runs ten thousand times a second, in the middle of whatever else is happening. It must stay short.
 void readPad()
 {
-    const auto event = watcher.read (analogRead (piezoPin), micros(), timerThreshold, timerFull);
+    const int reading = analogRead (piezoPin);
+
+    // For the board check: how low and how high the pin has been since the app last asked.
+    if (reading < board::padLowest)   board::padLowest = reading;
+    if (reading > board::padHighest)  board::padHighest = reading;
+
+    const auto event = watcher.read (reading, micros(), timerThreshold, timerFull);
 
     if (event.kind == PadWatcher::none)
         return;

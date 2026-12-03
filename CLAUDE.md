@@ -50,7 +50,7 @@ xvfb-run -a build/GigRig_artefacts/Release/GigRig --self-test result.txt
 ```
 
 The whole self-test takes a few minutes. While working on one part,
-`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`) in front of the
+`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`) in front of the
 last line runs only that part's checks. CI always runs all of them.
 
 Real audio and MIDI are proven only on Tom's hardware.
@@ -66,7 +66,7 @@ Real audio and MIDI are proven only on Tom's hardware.
   PipeWire masked so the app opens the interface directly through ALSA.
 - Builds: `~/gigrig/builds/<tag>/GigRig`, the one in use at `~/gigrig/current`.
   Launcher `~/.local/bin/gigrig` (restarts after a crash). Logs: `~/gigrig/logs/`.
-- App data: `~/.config/GigRig/` (`audio-settings.txt`, `loop-timing-2.txt`, `driver-delay.txt`, `kick-pad.txt`, `effects-rack.txt`, `mixer.txt`, `remote.txt`, `break-music.txt`, `expression-pedal.txt`, `tuner.txt`, `switch-screens.txt`, `page-turner.txt`, `recovery.txt`, and the folder `Recovery`: see "Crash recovery").
+- App data: `~/.config/GigRig/` (`audio-settings.txt`, `loop-timing-2.txt`, `driver-delay.txt`, `kick-pad.txt`, `effects-rack.txt`, `mixer.txt`, `remote.txt`, `break-music.txt`, `expression-pedal.txt`, `tuner.txt`, `switch-screens.txt`, `page-turner.txt`, `recovery.txt`, `board-check.txt`, and the folder `Recovery`: see "Crash recovery").
   Tom's presets, songs and mixer set-ups: `~/Documents/GigRig/`. Moving them from the laptop: `docs/linux-setup.md`, B4.
 - Updates: `linux/update.sh` (the **Gig Rig: update** icon) fetches, self-tests and switches a build with no `sudo`; it never closes the running app without a yes. A fresh computer: `linux/bootstrap.sh`. The phone as break music: `linux/break-music.sh` (optional, unproven on hardware).
 - The desktop runs X11, so `import -window root shot.png` (ImageMagick) or
@@ -324,6 +324,15 @@ The app takes them in `src/BoardInput.*` (every board switch is a pedal switch, 
 `pedalSwitchForBoardSwitch`: eleven on the RC-600's numbers, SW 8 tuner, SW 9 tap and FX B to E the board's own, 11 to 16) and `src/BoardKnobs.*` (ENC 5 the venue knob, ENC 6 the board screen's Adjust knob
 through the live data's `adj`, ENC 1 + ENC 6 the carry lock; every knob asks `RigLock`). Guide: `docs/bench-test.md`,
 "The plywood test board"; Tom's build page is the "Plywood test board" artifact (sources in the project files, `test-board/`).
+
+**The board check** (4 Dec 2026, Tom's parts on the way; **not run on hardware until Tom says so**): the Rig screen's **Board check**
+(`remote/boardcheck.js`, live `bring`, orders `bring.*`) walks Tom through the test board part by part as he wires it: Controller, Power,
+Screens, Switches, Knobs, Kick pad. All the thinking is `src/BoardCheck.*` (no screen; checks `src/BoardCheckSelfTest.cpp`, part `bringup`);
+**the rig decides every state and word, the page only draws.** The controller answers one question (`BoardControls.h`, CC 80 asks, CC 81 to 90
+answer; only add). While the page asks (once a second, a three-second lease) `BoardInput` holds the board's switches and knobs and
+`SwitchScreens` is lent the check's tiles; **off, it opens, sends and holds nothing** (checks). Each line names the step of Tom's test board
+page that built it (`BoardCheck::guideUrl` and its anchors: keep in step with that page). `board-check.txt`'s ids are on Tom's disk: never
+rename, only add. Guide: `docs/bench-test.md`, "The board check".
 
 ## The footswitch screens
 

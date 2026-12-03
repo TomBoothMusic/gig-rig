@@ -1084,7 +1084,168 @@ juce::var RemoteApi::live()
         ro->setProperty ("done", recover == nullptr || recover->settled());
         l->setProperty ("recover", juce::var (ro));
     }
+
+    l->setProperty ("bring", boardCheckJson());     // the board check: a few numbers when its page is shut, every line while it is open
     return juce::var (l);
+}
+
+//==============================================================================
+// The board check (BoardCheck.h; docs/bench-test.md, "The board check"). The rig decides every state and word.
+juce::var RemoteApi::boardCheckJson()
+{
+    auto* o = obj();
+    o->setProperty ("can", bring != nullptr);
+
+    if (bring == nullptr)
+        return juce::var (o);
+
+    const bool on = bring->isOn();
+    const auto all = bring->lines();
+    o->setProperty ("on", on);
+    o->setProperty ("stage", bring->stageNow());
+
+    // Each stage's score, for the door on the Rig screen and the stage buttons.
+    juce::Array<juce::var> stages;
+    int pass = 0, fail = 0, look = 0;
+
+    for (int s = 0; s < BoardCheck::numStages; ++s)
+    {
+        BoardCheck::Sum sum;
+
+        for (const auto& l : all)
+            if (l.stage == s)
+            {
+                ++sum.of;
+                sum.pass += l.state == BoardCheck::State::pass ? 1 : 0;
+                sum.fail += l.state == BoardCheck::State::fail ? 1 : 0;
+                sum.look += l.state == BoardCheck::State::look ? 1 : 0;
+            }
+
+        auto* so = obj();
+        so->setProperty ("name", BoardCheck::stageName (s));
+        so->setProperty ("pass", sum.pass);
+        so->setProperty ("fail", sum.fail);
+        so->setProperty ("look", sum.look);
+        so->setProperty ("of", sum.of);
+        stages.add (juce::var (so));
+        pass += sum.pass;
+        fail += sum.fail;
+        look += sum.look;
+    }
+
+    o->setProperty ("stages", stages);
+    o->setProperty ("pass", pass);
+    o->setProperty ("fail", fail);
+    o->setProperty ("look", look);
+    o->setProperty ("of", (int) all.size());
+
+    if (! on)
+        return juce::var (o);
+
+    const auto target = bring->target();
+    o->setProperty ("aim", target.index);
+    o->setProperty ("phase", target.phase);
+    o->setProperty ("now", bring->doNow());
+    o->setProperty ("hint", bring->hint (target.stage));
+    o->setProperty ("guide", juce::String (BoardCheck::guideUrl));
+
+    juce::Array<juce::var> lines;
+
+    for (const auto& l : all)
+    {
+        if (l.stage != target.stage)
+            continue;
+
+        auto* lo = obj();
+        lo->setProperty ("id", l.id);
+        lo->setProperty ("i", l.index);
+        lo->setProperty ("label", l.label);
+        lo->setProperty ("st", (int) l.state);
+        lo->setProperty ("text", l.text);
+        lo->setProperty ("fix", l.fix);
+        lo->setProperty ("step", l.step);
+        lo->setProperty ("link", l.link);
+        lo->setProperty ("seen", l.seen);
+        lines.add (juce::var (lo));
+    }
+
+    o->setProperty ("lines", lines);
+    return juce::var (o);
+}
+
+juce::String RemoteApi::doBoardCheck (const juce::String& op, const juce::var& c, juce::var& answer)
+{
+    if (bring == nullptr)
+        return "The board check is not running in this window.";
+
+    const int stage = (int) c.getProperty ("stage", -1);
+    const int index = (int) c.getProperty ("i", -1);
+
+    if (op == "bring.on")
+    {
+        if (stage < 0 || stage >= BoardCheck::numStages)
+            return "There is no such stage.";
+
+        bring->keepOn (stage);      // asked again every second; the board's controls come back by themselves when it stops
+        return {};
+    }
+
+    if (op == "bring.off")
+    {
+        bring->stop();
+        return {};
+    }
+
+    if (op == "bring.aim")
+    {
+        bring->aim (stage, index);
+        return {};
+    }
+
+    if (op == "bring.volts")
+        return bring->setVolts (c.getProperty ("id", {}).toString(), (double) c.getProperty ("v", -1.0));
+
+    if (op == "bring.screen")
+    {
+        const int seen = (int) c.getProperty ("seen", -1);
+
+        if (index < 0 || index >= tile::maxScreens || seen < 0 || seen >= BoardCheck::numSeen)
+            return "There is no such screen, or no such answer.";
+
+        bring->markScreen (index, seen);
+        return {};
+    }
+
+    if (op == "bring.screens")
+    {
+        bring->markAllScreensGood();
+        answer = "Every screen is marked as showing its own number.";
+        return {};
+    }
+
+    if (op == "bring.fail")
+    {
+        if (stage != BoardCheck::stageSwitches && stage != BoardCheck::stageKnobs)
+            return "Only a switch or a knob can be marked as not working.";
+
+        bring->giveUp (stage, index);
+        return {};
+    }
+
+    if (op == "bring.reset")
+    {
+        bring->reset (stage);
+        answer = stage < 0 ? juce::String ("The whole board check starts again.") : BoardCheck::stageName (stage) + " starts again.";
+        return {};
+    }
+
+    if (op == "bring.report")
+    {
+        answer = bring->reportText();
+        return {};
+    }
+
+    return "unknown";
 }
 
 //==============================================================================
@@ -2041,6 +2202,13 @@ juce::var RemoteApi::command (const juce::var& c)
     {
         pedalInput.pickSwitches ((bool) c.getProperty ("on", false));
         return ok();
+    }
+
+    // The board check's page (asked again every second while it is open): nothing a window shows changes.
+    if (op.startsWith ("bring."))
+    {
+        if (const auto e = doBoardCheck (op, c, answer); e != "unknown")
+            return e.isNotEmpty() ? failed (e) : ok (answer.isString() ? answer.toString() : juce::String());
     }
 
     if (op == "pedal")

@@ -419,6 +419,22 @@ screen shows once, for 12 seconds, what came back (`recover.text`, once `recover
 again, `heard`, `hot`), `start`, read through `AudioEngine::takeRemoteInputPeak` so the laptop's Audio tab keeps its own meters.
 Checks: `src/BackupSelfTest.cpp` (the lines) and `src/RemoteSelfTest.cpp` (the live data and `start.reset`).
 
+## The Board check (4 Dec 2026)
+
+The Rig screen's **Board check** button (low on the screen: it is a workshop tool) opens the guided test of the
+plywood test board. What it checks and what each fail means is in `docs/bench-test.md`, "The board check".
+
+- The page is `remote/boardcheck.js`, landscape first: six stage buttons with their scores, the board's picture (or the
+  stage's few lines) on the left, and on the right what to do now, what to check, and the build step.
+- **The page decides nothing.** Every state (`st`: 0 to do, 1 pass, 2 fail, 3 look), sentence and "what to check" comes
+  from the rig (`src/BoardCheck.cpp`). Live data `bring`: `can`, `on`, `stage`, `stages` (name, pass, fail, look, of),
+  `pass`, `fail`, `look`, `of`; and only while the page is open, `aim`, `phase`, `now`, `hint`, `guide` and `lines`
+  (the open stage's lines: `id`, `i`, `label`, `st`, `text`, `fix`, `step`, `link`, `seen`).
+- The page asks `bring.on` once a second through `GR.sendQuiet` (an order that never shows a message). When it stops,
+  the rig lets go by itself.
+- The demo has a pretend board that does what is asked by itself, with one switch in another's place and one knob back
+  to front, so the page can be tried with no parts. Screens and the two voltages are answered by hand, as on the real page.
+
 ## The EQ curve (28 Nov 2026)
 
 Tom's ask (27 and 28 Nov 2026): the mixer's EQ as a curve with a point to drag for each band, as
@@ -584,6 +600,15 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `pages.set` | `key`, `value`: the page turner (`docs/page-turner.md`). Keys: `on`, `output` (empty = the rig's own page turner, otherwise a name from the state's `pages.outputs`), `kind` (`"cc"`, `"note"` or `"program"`), `channel` (1 to 16), `first` (the number of the first of the four messages), `songs` (`"automatic"`, `"songbook"` or `"rig"`) |
 | `pages.turn` | `action`: 1 page down, 2 page up, 3 next song, 4 previous song, as the PAGE switch asks for them. The answer's note says what became of it |
 | `pages.mode` | `mode`: 1 Bluetooth MIDI, 2 Bluetooth keyboard, 3 both. Refused unless the rig's own page turner is connected |
+| `bring.on` | `stage` (0 Controller, 1 Power, 2 Screens, 3 Switches, 4 Knobs, 5 Kick pad): the Board check's page is open on that stage. Asked again every second; three seconds after the last one the rig hands the board's switches, knobs and small screens back. Changes nothing a window shows |
+| `bring.off` | The Board check's page was left: everything is handed back now |
+| `bring.aim` | `stage`, `i`: the screen, switch or knob to ask for next (a tap on the page's picture) |
+| `bring.volts` | `id` (`power` or `powerload`), `v`: a multimeter reading of the screens' 3.3 V, in volts |
+| `bring.screen` | `i`, `seen` (1 its own number, 2 dark, 3 lit with no picture, 4 another number, 5 broken picture, 0 not looked at): what a small screen shows |
+| `bring.screens` | Every screen shows its own number |
+| `bring.fail` | `stage` (3 or 4), `i`: "I did it and nothing happened" for a switch or a knob |
+| `bring.reset` | `stage` (left out: every stage): starts it again from nothing |
+| `bring.report` | Answers with the Board check's part of the report in `note` |
 | `pages.forget` | The page turner forgets the tablet it is paired with. Refused unless the rig's own page turner is connected |
 | `break.play` | `name` (a mix from the state's `breakMusic.mixes`; left out = the last one), `fromStart` |
 | `break.stop`, `break.up`, `break.down` | |

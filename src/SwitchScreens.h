@@ -117,6 +117,15 @@ public:
     void setUseRealDevices (bool b) noexcept            { realDevices = b; }
     bool outputIsOpen() const noexcept                  { return output != nullptr; }
 
+    /** The board check (BoardCheck.h) borrows the screens: these tiles go out in place of the rig's, screen 1 first,
+        whether or not sending is switched on, until giveBack(). With sending off, giving back closes the output
+        again, and the controller goes back to its sample pages by itself. Message thread. */
+    void takeOver (const std::array<tile::Tile, tile::maxScreens>& tiles);
+    void giveBack();
+    bool takenOver() const noexcept                     { return taken; }
+    /** One message to the controller down the output the screens use. Only while that output is open. */
+    void sendToController (const juce::MidiMessage&);
+
     /** Raw MIDI from any device, on whichever thread it arrives: the controller's answers. */
     void handleMidi (const juce::String& deviceName, const juce::MidiMessage&);
     /** True when the controller answered in the last few seconds. */
@@ -168,6 +177,8 @@ private:
     std::array<tile::Tile, tile::maxScreens> sentTiles;
     std::array<bool, tile::maxScreens> hasSent {};
     int sentShow = -1, sentPage = -1;
+    bool taken = false;
+    std::array<tile::Tile, tile::maxScreens> takenTiles;
 
     mutable juce::CriticalSection statusLock;
     tile::Status status;
