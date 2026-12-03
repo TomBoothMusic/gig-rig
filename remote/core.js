@@ -1026,6 +1026,27 @@ GR.padGrid = (tile) => h ('div', { class: 'pad-rows' + (GR.boardView() ? ' board
 /** What the board's SW 8, SW 9 and SW 18 do when nothing else is on them (MainComponent): "Tuner", "Tap", "Page"; else ''. */
 GR.ownJob = (sw) => sw === 11 ? 'Tuner' : sw === 12 ? 'Tap' : sw === 17 ? 'Page' : '';
 
+/** Looper off (Tom, 3 Dec 2026, band gigs; docs/songs.md "Looper off"): the loaded song has no looper, and every switch
+ *  is free for the effects. Saved in the song (its "use looper = no" line) the moment it is changed. */
+GR.looperOff = () => !! GR.state.looperOff;
+
+/** Turns the looper off or on for the loaded song. Off asks first: it clears every loop. */
+GR.setLooper = (on) =>
+{
+    const name = (GR.state.songs[GR.state.current] || {}).name || 'this song';
+    const doIt = async () => { const r = await GR.send ({ op: 'song.looper', on }); if (r.ok) GR.render(); };
+    if (on) return doIt();
+    GR.ask ('Turn the looper off for "' + name + '"? Every loop is cleared, and every switch is free for the effects. This is saved in the song.', 'Looper off', doIt, { danger: true });
+};
+
+/** What the Looper and Build screens show while the looper is off. */
+GR.looperOffCard = (more) => h ('section', { class: 'card looper-off' },
+    h ('div', { class: 'card-title' }, h ('small', { text: (GR.state.songs[GR.state.current] || {}).name || '' }), h ('h2', { text: 'Looper off' })),
+    h ('p', { class: 'hint', text: 'No loops in this song. Every switch is free for the effects (Effects, Switches).' + (more ? ' ' + more : '') }),
+    h ('div', { class: 'row wrap' },
+        h ('button', { class: 'btn primary', onclick: () => GR.setLooper (true) }, 'Looper on'),
+        h ('button', { class: 'btn', onclick: () => { GR.ui.fxView = { kind: 'switches' }; GR.go ('effects'); } }, 'Switches ›')));
+
 /** PAGE (board SW 18) on the Build and Effects Switches pages: nothing can be put on it, so it is a plain tile saying what it does. */
 GR.pageTile = () => h ('div', { class: 'pad build page-pad', 'data-foot': 17 },
     h ('span', { class: 'pad-n', text: GR.padNumber (17) }),

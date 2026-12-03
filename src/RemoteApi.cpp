@@ -499,6 +499,7 @@ juce::var RemoteApi::state()
             o->setProperty ("program", e.program);
             o->setProperty ("sounds", e.sounds.saysAnything());
             o->setProperty ("ownLayout", ! e.sounds.layoutLines.isEmpty());
+            o->setProperty ("noLooper", e.sounds.looperOff);
             o->setProperty ("builtIn", e.builtIn);
             songs.add (juce::var (o));
         }
@@ -509,6 +510,7 @@ juce::var RemoteApi::state()
         s->setProperty ("songStatus", book.statusLine());
         s->setProperty ("songProblems", strings (book.lastProblems()));
         s->setProperty ("hasDefault", book.hasDefault());
+        s->setProperty ("looperOff", book.looperIsOff());      // the loaded song has the looper off (band gigs, 3 Dec 2026)
     }
 
     // ---- the looper's layout for the loaded song, and what the builder may choose from ----
@@ -992,6 +994,14 @@ juce::String RemoteApi::doSongs (const juce::String& op, const juce::var& c, juc
     if (op == "song.keep")          { answer = book.keepForCurrent(); return {}; }
     if (op == "song.again")         { book.applySounds ("the remote screen asked"); return {}; }
 
+    if (op == "song.looper")        // the looper on or off for the loaded song (docs/songs.md, "Looper off")
+    {
+        if (! c.hasProperty ("on"))
+            return "Say on or off.";
+        answer = book.setLooperOff (! (bool) c.getProperty ("on", true));
+        return {};
+    }
+
     if (op == "song.new")
         return book.addEntry (c.getProperty ("name", {}).toString(), (int) c.getProperty ("program", 0));
 
@@ -1075,7 +1085,8 @@ juce::String RemoteApi::doEffects (const juce::String& op, const juce::var& c, j
                 return "There is no chain with that number.";
 
             const bool known = (a.action >= 0 && a.action <= 9) || a.action == EffectsRack::actionPedalToe
-                            || (a.action >= 10 && a.action - 10 < (int) rack.chain (a.chain).model().slots.size());
+                            || a.action == EffectsRack::actionNextDrive || a.action == EffectsRack::actionPreviousDrive || a.action == EffectsRack::actionPreviousAmp
+                            || (EffectsRack::isSlotAction (a.action) && a.action - 10 < (int) rack.chain (a.chain).model().slots.size());
             if (! known)
                 return "A switch cannot do that (action " + juce::String (a.action) + ").";
 

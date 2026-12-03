@@ -68,7 +68,8 @@ const stateClass = ['empty', 'armed', 'rec', 'rec', 'play', 'dub', 'stopping', '
 
 GR.screens.looper = (root) =>
 {
-    const s = GR.state, lay = s.layout;
+    // Looper off: no tracks, and the switches show only what the effects (and the board's own jobs) do with them.
+    const s = GR.state, lay = GR.looperOff() ? { tracks: [], banks: [[], []], links: [] } : s.layout;
     const tiles = [], pads = [];
 
     const trackGrid = h ('div', { class: 'tracks' }, lay.tracks.map ((t, i) =>
@@ -104,13 +105,13 @@ GR.screens.looper = (root) =>
 
     root.append (
         s.rig.warnings.length && ! GR.demo ? h ('div', { class: 'note warn', text: s.rig.warnings[0] }) : null,
-        s.layoutTried ? h ('div', { class: 'note', text: 'Layout on trial, not saved (Build screen).' }) : null,
+        s.layoutTried && ! GR.looperOff() ? h ('div', { class: 'note', text: 'Layout on trial, not saved (Build screen).' }) : null,
         h ('div', { class: 'looper-grid' },
-            h ('section', { class: 'looper-tracks' }, trackGrid),
+            GR.looperOff() ? GR.looperOffCard() : h ('section', { class: 'looper-tracks' }, trackGrid),
             h ('section', { class: 'looper-pads' },
                 h ('div', { class: 'pad-head' },
                     h ('span', {}, 'Switches, ', bankLabel),
-                    h ('button', { class: 'btn tiny danger-ghost', onclick: () => GR.ask ('Clear every loop on every track? This cannot be undone.', 'Clear all loops',
+                    GR.looperOff() ? null : h ('button', { class: 'btn tiny danger-ghost', onclick: () => GR.ask ('Clear every loop on every track? This cannot be undone.', 'Clear all loops',
                         () => GR.send ({ op: 'looper.clearAll' }), { danger: true }) }, 'Clear all loops')),
                 GR.padGrid (pad))));
 
@@ -139,7 +140,7 @@ GR.screens.looper = (root) =>
 
         pads.forEach ((p, sw) =>
         {
-            const code = sw < 9 ? lay.banks[lo.bank][sw] : 0;
+            const code = sw < 9 ? (lay.banks[lo.bank] || [])[sw] || 0 : 0;
             const key = lo.bank + ':' + code;
             const d = GR.describe (code);
             const extra = linksFor (lo.bank, sw);
@@ -199,7 +200,8 @@ GR.screens.songs = (root) =>
             h ('div', { class: 'row wrap' },
                 h ('button', { class: 'btn', onclick: () => GR.ask ('Save the current sounds (all chains) to this song?', 'Save', () => GR.send ({ op: 'song.keep' })) }, 'Save sounds to song'),
                 h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'song.again' }) }, 'Reload sounds'),
-                h ('button', { class: 'btn', onclick: () => GR.go ('build') }, 'Looper layout'))),
+                h ('button', { class: 'btn', onclick: () => GR.go ('build') }, 'Looper layout'),
+                h ('button', { class: 'btn' + (GR.looperOff() ? ' on' : ''), onclick: () => GR.setLooper (GR.looperOff()) }, GR.looperOff() ? 'Looper on' : 'Looper off'))),
         h ('div', { class: 'row' },
             h ('input', { type: 'search', class: 'grow', placeholder: 'Search', value: GR.ui.songFilter, 'aria-label': 'Find a song',
                           oninput: (ev) => { GR.ui.songFilter = ev.target.value; list.replaceChildren (...rows()); } }),
@@ -215,6 +217,7 @@ GR.screens.songs = (root) =>
                 h ('span', { class: 'song-tags' },
                     song.sounds ? h ('span', { class: 'tag', text: 'sounds' }) : null,
                     song.ownLayout ? h ('span', { class: 'tag', text: 'own layout' }) : null,
+                    song.noLooper ? h ('span', { class: 'tag', text: 'no looper' }) : null,
                     song.builtIn ? h ('span', { class: 'tag dim', text: 'built in' }) : null)));
         return out.length ? out : [h ('p', { class: 'hint pad', text: 'No match.' })];
     };

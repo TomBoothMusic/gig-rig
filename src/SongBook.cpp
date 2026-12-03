@@ -116,6 +116,9 @@ namespace
     }
 
     constexpr const char* actionWords[] = { "compare", "chain on off", "tap tempo", "whammy", "test take", "delay throw", "wah", "next amp", "harmony", "toe switch" };
+    // The actions numbered 91 to 93 (EffectsRack, 3 Dec 2026). SAVED ON TOM'S DISK as song-file words: never change one, only add.
+    constexpr std::pair<int, const char*> moreActionWords[] = { { EffectsRack::actionNextDrive, "next drive" }, { EffectsRack::actionPreviousDrive, "previous drive" },
+                                                                { EffectsRack::actionPreviousAmp, "previous amp" } };
 }
 
 //==============================================================================
@@ -183,7 +186,11 @@ juce::String switchActionWords (int action, const fx::ChainModel& chain)
     if (action == EffectsRack::actionPedalToe)
         return "pedal toe";
 
-    if (action >= 10 && action - 10 < (int) chain.slots.size())
+    for (const auto& [n, words] : moreActionWords)
+        if (action == n)
+            return words;
+
+    if (EffectsRack::isSlotAction (action) && action - 10 < (int) chain.slots.size())
         return slotWords (chain, action - 10) + " on off";
 
     return {};
@@ -224,6 +231,14 @@ SongSounds SongSounds::fromText (const juce::String& text)
         else if (low.startsWith ("looper "))
         {
             s.layoutLines.add (line);       // the song's own looper layout; read by layout::fromLines when the song loads
+        }
+        else if (low == "use looper")
+        {
+            // "use looper = no" (Tom, 3 Dec 2026): the looper off for this song, every switch free for the effects.
+            const auto v = value.toLowerCase();
+            if (v == "no" || v == "off")            s.looperOff = true;
+            else if (v == "yes" || v == "on")       s.looperOff = false;
+            else                                    s.notUnderstood.add (line + "  (use looper = yes, or no)");
         }
         else if (low == "tempo")
         {
@@ -335,6 +350,18 @@ SongSounds SongSounds::fromText (const juce::String& text)
             list.models.remove (0);
             s.amps.push_back (list);
         }
+        else if (low == "drives")
+        {
+            if (parts.size() < 2)
+            {
+                s.notUnderstood.add (line);
+                continue;
+            }
+
+            AmpList list { parts[0], parts };
+            list.models.remove (0);
+            s.drives.push_back (list);
+        }
         else
         {
             // Anything else names a chain: one preset per line, stacked in the order written.
@@ -374,6 +401,7 @@ juce::String SongSounds::toText (const juce::String& title, const juce::StringAr
     if (program > 0)            t << "program = " << program << "\n";
     if (looper.isNotEmpty())    t << "looper = " << looper << "\n";
     if (tempo > 0.0)            t << "tempo = " << juce::String (tempo, 1) << "\n";
+    if (looperOff)              t << "# The looper is off for this song: every switch is free for the effects (docs/songs.md).\nuse looper = no\n";
 
     if (! layoutLines.isEmpty())
     {
@@ -403,6 +431,9 @@ juce::String SongSounds::toText (const juce::String& title, const juce::StringAr
 
     for (const auto& a : amps)
         t << "amps = " << a.chain << " / " << a.models.joinIntoString (" / ") << "\n";
+
+    for (const auto& d : drives)
+        t << "drives = " << d.chain << " / " << d.models.joinIntoString (" / ") << "\n";
 
     for (const auto& x : sends)
         t << "send = " << x.channel << " / " << x.effect << " = " << (x.db <= mixOffDb ? juce::String ("off") : juce::String (x.db, 1)) << "\n";
@@ -817,6 +848,10 @@ ResolvedSounds resolveSounds (const SongSounds& song, const SongSounds* fallback
             if (words == "pedal toe")
                 a.action = EffectsRack::actionPedalToe;
 
+            for (const auto& [n, w] : moreActionWords)
+                if (words == w)
+                    a.action = n;
+
             const bool anyChain = a.action == 2 || a.action == 4 || a.action == EffectsRack::actionPedalToe;
 
             if (! anyChain)
@@ -859,6 +894,15 @@ ResolvedSounds resolveSounds (const SongSounds& song, const SongSounds* fallback
                     r.amps[(size_t) c] = a.models;
                 else
                     r.problems.add ("\"amps = " + a.chain + " / ...\": there is no chain called \"" + a.chain + "\".");
+
+    // The drive-stepping lists, the same way.
+    for (int si = 1; si >= 0; --si)
+        if (sources[si] != nullptr)
+            for (const auto& d : sources[si]->drives)
+                if (const int c = chainFromWords (d.chain, chainNames); c >= 0)
+                    r.drives[(size_t) c] = d.models;
+                else
+                    r.problems.add ("\"drives = " + d.chain + " / ...\": there is no chain called \"" + d.chain + "\".");
 
     return r;
 }
@@ -1649,7 +1693,7 @@ void SongBook::load (int index, const juce::String& why, bool withSounds)
     current = index;
     loadedSong = layoutOf (index);
     tried = false;
-    engine.looper().setSong (loadedSong);
+    handLooper();
 
     if (withSounds)
         applySounds (why);
@@ -1658,6 +1702,24 @@ void SongBook::load (int index, const juce::String& why, bool withSounds)
 
     if (onLoaded != nullptr)
         onLoaded();
+}
+
+void SongBook::handLooper()
+{
+    // Looper off (docs/songs.md): an empty layout (no switch jobs, no combos, no track listens to a socket),
+    // under the song's name, and every press turned away. Either way a new layout clears every loop, as a song load always has.
+    looperOffNow = currentEntry().sounds.looperOff;
+    engine.looper().setSwitchedOff (looperOffNow);
+
+    if (! looperOffNow)
+    {
+        engine.looper().setSong (loadedSong);
+        return;
+    }
+
+    SongSetup empty;
+    std::memcpy (empty.name, loadedSong.name, sizeof (empty.name));
+    engine.looper().setSong (empty);
 }
 
 SongSetup SongBook::layoutOf (int index) const
@@ -1701,8 +1763,9 @@ void SongBook::tryLayout (const SongSetup& wanted)
     song.rcMemory = loadedSong.rcMemory;
     loadedSong = song;
     tried = true;
-    engine.looper().setSong (loadedSong);
-    note = "Trying a looper layout for \"" + currentEntry().name + "\". Nothing is saved yet.";
+    handLooper();
+    note = "Trying a looper layout for \"" + currentEntry().name + "\". Nothing is saved yet."
+         + (looperOffNow ? juce::String (" The looper is off for this song, so it stays silent until it is turned on.") : juce::String());
     changed();
 }
 
@@ -1789,6 +1852,7 @@ juce::String SongBook::forgetLayout()
 void SongBook::applySounds (const juce::String& why)
 {
     engine.effects().ampNote.clear();       // what the amp switch last did belongs to the sounds that were there before
+    engine.effects().driveNote.clear();
 
     auto& rack = engine.effects();
     const auto& e = currentEntry();
@@ -1829,6 +1893,7 @@ void SongBook::applySounds (const juce::String& why)
     {
         chainFrom[(size_t) c] = r.from[(size_t) c];
         rack.setAmpCycle (c, r.amps[(size_t) c]);
+        rack.setDriveCycle (c, r.drives[(size_t) c]);
 
         if (! r.has[(size_t) c])
             continue;
@@ -1840,9 +1905,16 @@ void SongBook::applySounds (const juce::String& why)
             rack.setRecipe (c, r.recipe[(size_t) c]);
     }
 
-    if (r.hasSwitches)
+    // Leaving a song with the looper off for one that says nothing about switches: that song's effect rows
+    // would stay and keep the looper's switches (they were laid out with no looper in mind), so the looper gets every switch back.
+    if (e.sounds.looperOff != looperOffNow)
+        handLooper();       // the song's file was changed on disk: hand the looper what it says now
+
+    if (r.hasSwitches || (rowsWithoutLooper && ! looperOffNow))
         for (int i = 0; i < EffectsRack::numPedalAssigns; ++i)
             rack.setPedalAssign (i, i < (int) r.switches.size() ? r.switches[(size_t) i] : EffectsRack::PedalAssign {});
+
+    rowsWithoutLooper = looperOffNow;
 
     rack.markChanged();
     problems = r.problems;
@@ -1963,6 +2035,9 @@ SongSounds SongBook::capture (const juce::String& songName, juce::StringArray& n
 
         if (const auto amps = rack.ampCycle (c); ! amps.isEmpty())
             s.amps.push_back ({ words, amps });
+
+        if (const auto drives = rack.driveCycle (c); ! drives.isEmpty())
+            s.drives.push_back ({ words, drives });
     }
 
     {
@@ -2024,6 +2099,7 @@ juce::String SongBook::keepForCurrent()
             for (const auto& x : src.chains)   if (mine (x.chain)) one.chains.push_back ({ words, x.presets });
             for (const auto& x : src.settings) if (mine (x.chain)) one.settings.push_back ({ words, x.effect, x.setting, x.value });
             for (const auto& x : src.amps)     if (mine (x.chain)) one.amps.push_back ({ words, x.models });
+            for (const auto& x : src.drives)   if (mine (x.chain)) one.drives.push_back ({ words, x.models });
             return one.chains.empty() ? juce::String() : one.toText ({});
         };
         const auto sameChain = [&] (int c)
@@ -2042,6 +2118,7 @@ juce::String SongBook::keepForCurrent()
             std::erase_if (s.chains,   [&] (const auto& x) { return x.chain == words; });
             std::erase_if (s.settings, [&] (const auto& x) { return x.chain == words; });
             std::erase_if (s.amps,     [&] (const auto& x) { return x.chain == words; });
+            std::erase_if (s.drives,   [&] (const auto& x) { return x.chain == words; });
             notes.add (words + " is the same as the default, so the song keeps following the default there.");
         }
 
@@ -2070,6 +2147,7 @@ juce::String SongBook::keepForCurrent()
 
     s.tempo = e.sounds.tempo;
     s.layoutLines = e.sounds.layoutLines;
+    s.looperOff = e.sounds.looperOff;       // keeping the sounds never turns the looper back on
 
     if (! writeSong (e.name, s))
         return note = "Could not write the song's file in " + songFolder.getFullPathName();
@@ -2116,6 +2194,94 @@ juce::String SongBook::keepSwitches (bool asDefault)
          + (s.switches.empty() ? juce::String (": none.") : ": " + juce::String ((int) s.switches.size()) + (s.switches.size() == 1 ? " line." : " lines."));
     changed();
     return note;
+}
+
+juce::String SongBook::setLooperOff (bool off)
+{
+    const auto e = currentEntry();
+
+    if (e.sounds.looperOff == off && looperOffNow == off)
+        return note = off ? "The looper is already off for \"" + e.name + "\"." : "The looper is already on for \"" + e.name + "\".";
+
+    auto s = e.sounds;
+    s.notUnderstood.clear();
+    s.looperOff = off;
+
+    if (! e.hasFile)
+    {
+        if (! e.builtIn)
+            s.looper = builtInSong (e.layout).title();
+        if (! e.builtIn || e.program != builtInSong (e.layout).rcMemory)
+            s.program = e.program;
+    }
+
+    if (! writeSong (e.name, s))
+        return note = "Could not write the song's file in " + songFolder.getFullPathName();
+
+    rescan();
+    handLooper();       // off: every loop is cleared and every press turned away; on: the song's own layout, fresh
+    note = off ? "The looper is off for \"" + e.name + "\": every loop was cleared, and every switch is free for the effects."
+               : "The looper is back on for \"" + e.name + "\", with its own layout. Switches the effects have no row for are the looper's again.";
+    changed();
+    return note;
+}
+
+juce::String SongBook::stepDrive (int c, int step)
+{
+    auto& rack = engine.effects();
+    c = juce::jlimit (0, numChains - 1, c);
+    const auto label = "Chain " + juce::String (c + 1) + " drive: ";
+    const auto recipe = rack.recipe (c);
+    const auto load = loader();
+
+    // The drive preset is the last preset in the recipe that is all drives (never the first: that is the chain's base).
+    int part = -1;
+
+    for (int i = recipe.size() - 1; i >= 1 && part < 0; --i)
+        if (fx::ChainModel m; load (recipe[i], m) && isDrivePreset (m))
+            part = i;
+
+    if (part < 0)
+        return rack.driveNote = label + (recipe.isEmpty() ? juce::String ("the chain was not built from presets, so there is no drive preset to swap")
+                                                          : "no drive preset of its own in " + recipe.joinIntoString (" + ") + " (the Drive page can split one off)");
+
+    auto list = rack.driveCycle (c);
+
+    if (list.isEmpty())
+    {
+        for (const auto& f : presetFolder.findChildFiles (juce::File::findFiles, false, "*.txt"))
+            if (fx::ChainModel m; load (f.getFileNameWithoutExtension(), m) && isDrivePreset (m))
+                list.add (f.getFileNameWithoutExtension());
+
+        list.sortNatural();     // the order the Drive page shows them in
+    }
+
+    if (list.isEmpty())
+        return rack.driveNote = label + "no drive presets to step through";
+
+    int at = -1;
+    for (int i = 0; i < list.size(); ++i)
+        if (list[i].equalsIgnoreCase (recipe[part]))
+            at = i;
+
+    // A drive that is not in the list: the next is the first, the previous the last.
+    const int n = list.size();
+    const auto next = list[at < 0 ? (step > 0 ? 0 : n - 1) : ((at + (step > 0 ? 1 : -1)) % n + n) % n];
+
+    if (next.equalsIgnoreCase (recipe[part]))
+        return rack.driveNote = label + next + " (the only one in the list)";
+
+    // As a swap on the Drive page by hand: the boost stays on or off as it was (Tom, 1 Dec 2026).
+    const auto edit = swapPreset (rack.chain (c).model(), rack.baseline (c), recipe, part, next, load, true);
+
+    if (! edit.ok)
+        return rack.driveNote = label + edit.note;
+
+    rack.chain (c).setModelGently (edit.model);
+    rack.setBaseline (c, edit.baseline);
+    rack.setRecipe (c, edit.recipe);
+    rack.markChanged();
+    return rack.driveNote = label + next + (edit.rebuilt ? juce::String (" (the chain had been changed by hand, so it was built afresh from its presets)") : juce::String());
 }
 
 juce::String SongBook::forgetSwitches()
@@ -2564,8 +2730,9 @@ juce::String SongBook::forgetCurrent()
     s.tempo = e.sounds.tempo;
     s.looper = e.sounds.looper;
     s.layoutLines = e.sounds.layoutLines;
+    s.looperOff = e.sounds.looperOff;       // like the layout, the looper being off is not one of the sounds
     const auto file = songFolder.getChildFile (juce::File::createLegalFileName (e.name) + ".txt");
-    const bool ok = e.builtIn && s.program == 0 && s.layoutLines.isEmpty() ? file.deleteFile() : writeSong (e.name, s);
+    const bool ok = e.builtIn && s.program == 0 && s.layoutLines.isEmpty() && ! s.looperOff ? file.deleteFile() : writeSong (e.name, s);
 
     if (! ok)
         return note = "Could not change " + file.getFullPathName();
@@ -2603,6 +2770,7 @@ juce::String SongBook::addEntry (const juce::String& wanted, int program)
     s.looper = builtInSong (currentEntry().layout).title();
     s.layoutLines = currentEntry().sounds.layoutLines;      // a copy of a song with its own layout keeps that layout
     s.tempo = currentEntry().sounds.tempo;
+    s.looperOff = currentEntry().sounds.looperOff;          // a copy of a band-gig song is a band-gig song
 
     if (! writeSong (name, s))
         return "Could not write the new entry in " + songFolder.getFullPathName();
@@ -2630,6 +2798,9 @@ juce::String SongBook::statusLine() const
     if (! own.isEmpty())    parts.add ("its own sounds on chain " + own.joinIntoString (", "));
     if (! def.isEmpty())    parts.add ("the default sounds on chain " + def.joinIntoString (", "));
     if (! alone.isEmpty())  parts.add ("chain " + alone.joinIntoString (", ") + " left as set by hand");
+
+    if (looperOffNow)
+        parts.add ("looper off");
 
     return t + parts.joinIntoString ("; ") + ".";
 }
@@ -2696,6 +2867,7 @@ juce::String SongBook::reportText() const
     t << "--- Songs ---\n";
     t << "Song loaded: " << statusLine() << "\n";
     t << "Looper layout: " << builtInSong (e.layout).title() << (e.builtIn ? "" : " (borrowed: this entry has no looper layout of its own)") << "\n";
+    t << "Looper: " << (looperOffNow ? "OFF for this song (use looper = no): no loops, every switch free for the effects" : "on") << "\n";
     t << "Tempo guide for the first loop: "
       << (e.sounds.tempo > 0.0 ? juce::String (e.sounds.tempo, 1) + " (the song's own tempo line)"
                                : e.builtIn && loadedSong.savedBpm > 0.0 ? juce::String (loadedSong.savedBpm, 1) + " (as saved in the RC-600 memory)"
@@ -2706,7 +2878,8 @@ juce::String SongBook::reportText() const
     for (int c = 0; c < numChains; ++c)
         if (const auto recipe = rack.recipe (c); ! recipe.isEmpty())
             t << "Chain " << (c + 1) << " presets: " << recipe.joinIntoString ("  +  ")
-              << (rack.ampCycle (c).isEmpty() ? juce::String() : "   (amp switch steps through: " + rack.ampCycle (c).joinIntoString (", ") + ")") << "\n";
+              << (rack.ampCycle (c).isEmpty() ? juce::String() : "   (amp switch steps through: " + rack.ampCycle (c).joinIntoString (", ") + ")")
+              << (rack.driveCycle (c).isEmpty() ? juce::String() : "   (drive switch steps through: " + rack.driveCycle (c).joinIntoString (", ") + ")") << "\n";
 
     if (e.hasFile && e.sounds.saysAnything())
         for (const auto& line : juce::StringArray::fromLines (e.sounds.toText (e.name)))
@@ -2724,6 +2897,9 @@ juce::String SongBook::reportText() const
 
     if (rack.ampNote.isNotEmpty())
         t << "Amp switch: " << rack.ampNote << "\n";
+
+    if (rack.driveNote.isNotEmpty())
+        t << "Drive switch: " << rack.driveNote << "\n";
 
     t << "Program changes heard: " << (programLog.isEmpty() ? "none yet" : "") << "\n";
 

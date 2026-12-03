@@ -590,6 +590,10 @@ GR.screens.build = (root) =>
                 h ('button', { class: 'btn', onclick: save }, 'Save'),
                 h ('button', { class: 'btn ghost', 'aria-label': 'More', onclick: () => moreSheet (guard) }, '⋯'))));
 
+    // Looper off for this song: the layout can still be built and saved, but the looper stays silent until it is turned on.
+    if (GR.looperOff() && ! ui.buildPage)
+        root.append (GR.looperOffCard ('A layout made here is kept for when the looper is on again.'));
+
     const p = ui.buildPage;
     if (p && p.kind === 'track' && d.tracks[p.i])        trackPage (root, d, p.i);
     else if (p && p.kind === 'switches')                  switchesPage (root, d);

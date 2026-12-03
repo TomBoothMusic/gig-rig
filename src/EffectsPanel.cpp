@@ -788,6 +788,9 @@ void EffectsPanel::fillPedalRow (EffectsRack& rack, int i, juce::ComboBox& sb, j
         ab.addItem ("Chain " + juce::String (c + 1) + " (" + r.name + "): A/B", c * 100 + 1);
         ab.addItem ("Chain " + juce::String (c + 1) + " (" + r.name + "): on/off", c * 100 + 2);
         ab.addItem ("Chain " + juce::String (c + 1) + ": next amp sound", c * 100 + 8);
+        ab.addItem ("Chain " + juce::String (c + 1) + ": previous amp sound", c * 100 + EffectsRack::actionPreviousAmp);
+        ab.addItem ("Chain " + juce::String (c + 1) + ": next drive preset", c * 100 + EffectsRack::actionNextDrive);
+        ab.addItem ("Chain " + juce::String (c + 1) + ": previous drive preset", c * 100 + EffectsRack::actionPreviousDrive);
         ab.addItem ("Chain " + juce::String (c + 1) + ": whammy bend while held", c * 100 + 4);
         ab.addItem ("Chain " + juce::String (c + 1) + ": delay throw while held", c * 100 + 6);
         ab.addItem ("Chain " + juce::String (c + 1) + ": wah sweep while held", c * 100 + 7);
@@ -803,6 +806,7 @@ void EffectsPanel::fillPedalRow (EffectsRack& rack, int i, juce::ComboBox& sb, j
     const auto a = rack.pedalAssign (i);
     sb.setSelectedId (a.sw < 0 ? 1 : 10 + a.sw, juce::dontSendNotification);
     ab.setSelectedId (a.action == 2 ? 3 : a.action == 4 ? 5 : a.action == EffectsRack::actionPedalToe ? 99
+                        : a.action > EffectsRack::actionPedalToe ? a.chain * 100 + a.action        // 91 to 93: the code is the action
                         : a.chain * 100 + (a.action == 0 ? 1 : a.action == 1 ? 2 : a.action == 3 ? 4 : a.action == 5 ? 6 : a.action == 6 ? 7 : a.action == 7 ? 8 : a.action == 8 ? 9 : a.action == 9 ? 10 : 11 + a.action - 10),
                       juce::dontSendNotification);
 }
@@ -815,7 +819,7 @@ void EffectsPanel::pushPedalRow (EffectsRack& rack, int i, const juce::ComboBox&
     a.sw = sid >= 10 ? sid - 10 : -1;
     a.chain = aid / 100;
     const auto code = aid % 100;
-    a.action = code == 99 ? EffectsRack::actionPedalToe : code == 1 ? 0 : code == 2 ? 1 : code == 3 ? 2 : code == 4 ? 3 : code == 5 ? 4 : code == 6 ? 5 : code == 7 ? 6 : code == 8 ? 7 : code == 9 ? 8 : code == 10 ? 9 : 10 + code - 11;
+    a.action = code == 99 ? EffectsRack::actionPedalToe : code > EffectsRack::actionPedalToe ? code : code == 1 ? 0 : code == 2 ? 1 : code == 3 ? 2 : code == 4 ? 3 : code == 5 ? 4 : code == 6 ? 5 : code == 7 ? 6 : code == 8 ? 7 : code == 9 ? 8 : code == 10 ? 9 : 10 + code - 11;
     rack.setPedalAssign (i, a);
 }
 

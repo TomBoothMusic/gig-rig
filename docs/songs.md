@@ -60,9 +60,11 @@ Every line is optional. Lines starting with `#` are notes.
 | `chain 1 = <preset name>` | Chain 1 is built from this preset. A second `chain 1 =` line stacks another preset on, exactly like **Add to chain** (it goes in front of the amp if the chain has one, and in front of a Volume pedal that sits right before that amp, so the drives push the pedal and the pedal pushes the amp). One preset per line, because preset names may contain `+`. `chain 1 = (empty)` empties the chain. |
 | `set = chain 1 / spring / reverb = 3.5` | The song's own change on top: chain, effect, setting, value. |
 | `set = chain 1 / tremolo / off` | Switches one effect off (or `on`) for this song. |
-| `switch CTL4 = chain 1 / next amp` | What a switch does in this song. Switches are `1` to `9`, `CTL3`, `CTL4` (the RC-600's, as on the Pedal tab), and since 2 Dec 2026 the board's own: `TUNER` (SW 8), `TAP` (SW 9), `FX B` to `FX E` (SW 14 to 17). `BASS` and `FX A` are read as `CTL3` and `CTL4`, the board switches that stand on them. A song can hold 12 switch rows (6 until 2 Dec 2026). A switch given to the effects stops working for the looper while it is assigned, so pick one the song's looping does not need (switch 9 is All start/stop). Two or more lines may name the same switch: every one of them acts on each press, so `switch CTL3 = chain 3 / chain on off` and `switch CTL3 = chain 2 / chain on off` swap bass and electric with one press (set one chain on and the other off first). |
+| `switch CTL4 = chain 1 / next amp` | What a switch does in this song. Switches are `1` to `9`, `CTL3`, `CTL4` (the RC-600's, as on the Pedal tab), and since 2 Dec 2026 the board's own: `TUNER` (SW 8), `TAP` (SW 9), `FX B` to `FX E` (SW 14 to 17). `BASS` and `FX A` are read as `CTL3` and `CTL4`, the board switches that stand on them. A song can hold 24 switch rows (6 until 2 Dec 2026, 12 until 3 Dec). A switch given to the effects stops working for the looper while it is assigned, so pick one the song's looping does not need (switch 9 is All start/stop). Two or more lines may name the same switch: every one of them acts on each press, so `switch CTL3 = chain 3 / chain on off` and `switch CTL3 = chain 2 / chain on off` swap bass and electric with one press (set one chain on and the other off first). |
 | `switches = none` | This song uses no switches for effects (overrides the default's). |
-| `amps = chain 1 / A / B` | The amp models the "next amp" switch steps through, in order. Without it the switch steps through every installed amp model. |
+| `amps = chain 1 / A / B` | The amp models the "next amp" and "previous amp" switches step through, in order. Without it they step through every installed amp model. |
+| `drives = chain 1 / A / B` | The drive presets the "next drive" and "previous drive" switches step through, in order (3 Dec 2026). Without it they step through every drive preset, in the order the Drive page shows them. |
+| `use looper = no` | **Looper off** for this song (3 Dec 2026, for band gigs): no loops, and every switch is free for the effects. See "Looper off" below. `use looper = yes`, or no line, is the looper as always. Only a song's own file can say it; the Default sounds cannot. |
 | `send = Vocal / Vocal plate = -6` | With the Mixer tab on: how much of a mixer channel goes to one of the mixer's reverbs or delays while this song is loaded (`off` for none). The channel and the effect by name, or `channel 1`, `fx 2`. It sits on top of the act and goes when another song loads; a song never changes the reverb or delay itself, which belongs to the venue. See `docs/mixer.md`, "Sends that belong to a song". |
 | `mixer effect = Vocal delay / tapedelay / time = 121 / feedback = 20` | With the Mixer tab on: which reverb or delay one of the mixer's four effects is while this song is loaded, and its settings (the effect's id, then `setting = value` for each; one left out takes the effect's starting value). The venue's own comes back when another song loads. The venue keeps the effect's EQ, cuts and levels. See `docs/mixer.md`, "A reverb or delay that belongs to a song". **Save to this song** on the Mixer tab writes this line and **Back to default for this song** takes it out again; **Move reverbs and delays to the mixer** on the Songs tab writes it for every song made before the mixer ("Moving songs made before the mixer"). |
 
@@ -73,7 +75,7 @@ Naming things:
   one of the same kind is `eq #2`.
 - A setting is its id or its name on screen. Ids are listed in `docs/effects.md`.
 - What a switch does: `compare`, `chain on off`, `tap tempo`, `whammy`, `wah`, `delay throw`,
-  `test take`, `next amp`, `pedal toe` (no chain needed: the switch stands in for the expression pedal, toe down while held and heel down when let go; for testing until the board has a pedal), `toe switch` (the expression pedal's toe switch: electric full, acoustic muted, the chain's wah or whammy on; see `docs/mixer.md`), `harmony` (the harmony sings only while the switch is held), or `<effect> on off` (for example `chain 1 / tubescreamer on off`).
+  `test take`, `next amp`, `previous amp`, `next drive`, `previous drive` (3 Dec 2026), `pedal toe` (no chain needed: the switch stands in for the expression pedal, toe down while held and heel down when let go; for testing until the board has a pedal), `toe switch` (the expression pedal's toe switch: electric full, acoustic muted, the chain's wah or whammy on; see `docs/mixer.md`), `harmony` (the harmony sings only while the switch is held), or `<effect> on off` (for example `chain 1 / tubescreamer on off`).
 
 When a line cannot be used (a preset that is not in the folder, a setting no effect has), the
 song still loads. The line is reported as `PROBLEM:` on the Songs tab and in the report, and a
@@ -174,6 +176,48 @@ The switch action **next amp sound** steps the chain's amp model to the next one
 `amps =` list, or through every installed model when there is no list. Only the model changes.
 The amp's gain, tone and level sliders stay where they are. The report line `Amp switch:` says
 which model it went to.
+
+## The drive and amp switches (3 Dec 2026)
+
+Tom's ask: step through drives and amps with his feet, not only on the screen.
+
+- **next drive** and **previous drive** swap the chain's drive preset for the next or previous one,
+  coming round at the ends. The drive preset is the last preset in the chain's list that holds only
+  drives (never the first, which is the chain's base), exactly the one the Drive page's **Preset**
+  buttons swap. The list is the song's `drives =` line, or else every drive preset in the Drive page's
+  order. The boost stays on or off as it was, as for a swap by hand on the Drive page (Tom, 1 Dec 2026).
+  A chain that was changed by hand since it loaded is built afresh from its presets (on the Drive page
+  that asks first; a foot cannot). A chain whose drives sit inside one preset says so and changes
+  nothing: split it once on the Drive page. Done by `SongBook::stepDrive` (the rack calls it through
+  `EffectsRack::onStepDrive`). Report line: `Drive switch:`.
+- **previous amp** is the next-amp switch going the other way (`EffectsRack::nextAmp (chain, -1)`).
+- The footswitch screens show **Next drive** / **Prev drive** with the drive preset in now underneath
+  (the name before its first `+`), and **Next amp** / **Prev amp** with the amp sound now (the part
+  after ` - `).
+- Action numbers (`EffectsRack`): 91 next drive, 92 previous drive, 93 previous amp. Slots stay
+  10 + k (`EffectsRack::isSlotAction`).
+
+## Looper off (3 Dec 2026)
+
+Tom's idea: a song for electric band gigs (no iPad, no loops), where every footswitch is free for
+effects and nothing can end up stacked (an effect and a looper job on one switch).
+
+- The song file says `use looper = no`. The **Looper off** button (Songs screen, Effects > Switches
+  as **Looper: On / Off**, and the Looper and Build screens' **Looper on**), or the tick box on the
+  laptop's Songs tab, writes or removes the line in the loaded song's file at once.
+- While it is off, the looper is handed an empty layout under the song's name (no switch jobs, no
+  combos, no track listens to a socket), which clears every loop, and `Looper::setSwitchedOff` turns
+  every press away before it reaches the looper, from a foot, a screen button or a combo. With no
+  loops the looper adds nothing to the sound; the audio thread was not changed.
+- The song's own layout is kept in its file: turning the looper on again hands it back, fresh. The
+  Build screen can still edit and save it while the looper is off.
+- Every switch the effects have no row for does nothing (its screen is dim with its name), except
+  the board's own jobs: SW 8 tuner, SW 9 tap and PAGE. A song may hold 24 switch rows.
+- Loading the next song with the looper on: if that song says nothing about switches, the band
+  song's effect rows are cleared, so the looper gets every switch back
+  (`SongBook::rowsWithoutLooper`).
+- Keep for song, Save switches, Forget and New song all keep the line (a copy of a band song is a band song).
+- Report: `Looper: OFF for this song ...` (or `Looper: on`), and "looper off" in the song's status line.
 
 ## The mixer comes back by itself
 

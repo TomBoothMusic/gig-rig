@@ -37,7 +37,8 @@ GR.makeDemoRig = (data) =>
         rig.state.rig = { open: true, device: 'Pretend audio (the demo)', rate: 96000, buffer: 64, pedal: false, locked: false, warnings: [] };
         // Data captured before 2 Dec 2026 knows the RC-600's 11 switches only: add the board's own seven (src/Pedal.h) and the 12 rows.
         rig.state.switches = allSwitches (rig.state.switches);
-        if (! rig.state.maxSwitchRows) rig.state.maxSwitchRows = 12;
+        rig.state.maxSwitchRows = Math.max (rig.state.maxSwitchRows || 0, 24);      // 24 rows since 3 Dec 2026 (EffectsRack::numPedalAssigns)
+        rig.state.looperOff = !! (rig.state.songs[rig.state.current] || {}).noLooper;
         if (rig.state.board === undefined) rig.state.board = false;
         perSong = copy (data.songs);
         lo = freshLooper();
@@ -272,6 +273,9 @@ GR.makeDemoRig = (data) =>
         clearTimeout (press.timers[sw]);
         if (! down) return;
         startedPlaying ('onSwitch');
+
+        // Looper off for this song (docs/songs.md): the looper hears nothing; the board's SW 8 keeps its own job.
+        if (st().looperOff) { if (sw === 11) { tuner.on = ! tuner.on; tuner.since = now(); rig.changed = true; } return; }
 
         const bank = lo.bank;
         fire (GR.switchSource (bank, sw), 0);
@@ -562,6 +566,7 @@ GR.makeDemoRig = (data) =>
         s.songStatus = p.songStatus || '';
         s.songNote = 'Loaded "' + s.songs[index].name + '" (' + why + ').';
         s.songProblems = p.songProblems || [];
+        s.looperOff = !! s.songs[index].noLooper;
         if (p.effects) s.effects = copy (p.effects);
         if (p.switches) s.switches = allSwitches (copy (p.switches));
         fxSwitchesFor (index);
@@ -626,6 +631,17 @@ GR.makeDemoRig = (data) =>
             case 'song.program':        { const i = s.songs.findIndex ((x) => x.program === c.program); return i < 0 ? fail ('No song has program number ' + c.program + '.') : loadSong (i, 'program ' + c.program); }
             case 'song.keep':           s.songs[s.current].sounds = true; perSong[s.current].effects = copy (s.effects); return ok ('The sounds are kept for "' + s.songs[s.current].name + '". (In the demo they last until the demo starts again.)');
             case 'song.again':          if (perSong[s.current].effects) s.effects = copy (perSong[s.current].effects); return ok ('The song\'s sounds are back.');
+            case 'song.looper':
+            {
+                if (c.on === undefined) return fail ('Say on or off.');
+                const song = s.songs[s.current];
+                if (s.looperOff === ! c.on) return ok ('The looper is already ' + (c.on ? 'on' : 'off') + ' for "' + song.name + '".');
+                song.noLooper = ! c.on;
+                s.looperOff = ! c.on;
+                clearAll();
+                return ok (c.on ? 'The looper is back on for "' + song.name + '", with its own layout.'
+                                : 'The looper is off for "' + song.name + '": every loop was cleared, and every switch is free for the effects. (In the demo this lasts until the demo starts again.)');
+            }
             case 'song.new':            { const e = addSong (String (c.name || '').trim(), c.program); if (e) return fail (e); return loadSong (s.songs.length - 1, 'just added'); }
             case 'layout.of':           return perSong[c.index] ? { ok: true, note: '', layout: copy (perSong[c.index].layout) } : fail ('There is no song with that number.');
             case 'layout.try':          { const e = goodLayout (c.layout); if (e) return fail (e); s.layout = copy (c.layout); if (! c.withTempo) s.layout.tempo = perSong[s.current].layout.tempo; s.layoutTried = true; clearAll(); return ok(); }
@@ -680,7 +696,7 @@ GR.makeDemoRig = (data) =>
             {
                 const rows = (c.rows || []).filter ((r) => r.sw >= 0);
                 if (rows.length > st().maxSwitchRows) return fail ('Send up to ' + st().maxSwitchRows + ' switch rows.');
-                const bad = rows.find ((r) => ! (r.sw < s.switches.length) || ! fx.chains[r.chain] || ! ((r.action >= 0 && r.action <= 9) || r.action === 90 || (r.action >= 10 && r.action - 10 < fx.chains[r.chain].slots.length)));
+                const bad = rows.find ((r) => ! (r.sw < s.switches.length) || ! fx.chains[r.chain] || ! ((r.action >= 0 && r.action <= 9) || (r.action >= 90 && r.action <= 93) || (r.action >= 10 && r.action - 10 < fx.chains[r.chain].slots.length)));
                 if (bad) return fail ('A switch cannot do that.');
                 const padded = rows.map ((r) => ({ sw: r.sw, chain: r.chain, action: r.action }));
                 while (padded.length < st().maxSwitchRows) padded.push ({ sw: -1, chain: 0, action: 0 });

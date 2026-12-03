@@ -302,9 +302,15 @@ as a soft tint. Under the pedalboard are the ways in (`remote/fxpages.js`):
 - **Switches.** Every foot switch as a tile: what it does for the effects (in its chain's colour) or
   **Looper** and the looper's job there (dim). A switch's page picks what it does (**Looper**,
   **FX on/off**, **Chain**, **A/B**, **Wah**, **Whammy**, **Throw**, **Harmony**, **Next amp**,
-  **Toe sw**, **Tap**, **Take**, **Pedal toe**), then the chain and the effect, plus **Also on this
-  press** for more actions on the same press (6 rows in all, as the Songs tab has). Changes work at
+  **Prev amp**, **Next drive**, **Prev drive** (3 Dec 2026), **Toe sw**, **Tap**, **Take**, **Pedal toe**),
+  then the chain and the effect, plus **Also on this press** for more actions on the same press (24 rows
+  in all since 3 Dec 2026; the laptop's Songs tab shows the first 12). Changes work at
   once; **Save** writes them into the song, **⋯** has **Save as default** and **Use default**.
+- **Looper: On / Off** (3 Dec 2026, Tom's band-gig idea; `song.looper`, docs/songs.md "Looper off"), on the
+  Switches page's bar: off clears every loop and saves `use looper = no` in the song. Then the tiles say
+  **Free** where they said **Looper**, the **Looper** pick reads **None**, and no looper job waits under any
+  switch. The Looper and Build screens show a **Looper off** card with **Looper on**, the Songs list tags the
+  song **no looper**, and the Songs screen's loaded card has the same button.
 - **A spare effects switch for the looper** (Tom's idea, for songs with a silly amount of loops):
   set the switch to **Looper**, then **Looper job in Build** (or **Combo in Build** on a CTL) opens
   that switch on the Build screen, where a combo can be put on it. A switch the effects have is
@@ -492,6 +498,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `song.program` | `program` |
 | `song.keep`, `song.again` | |
 | `song.new` | `name`, `program` |
+| `song.looper` | `on`: false turns the looper off for the loaded song (writes `use looper = no` into its file, clears every loop, every switch free for the effects); true turns it back on (docs/songs.md, "Looper off") |
 | `layout.of` | `index`; the answer has `layout` |
 | `layout.try`, `layout.save` | `layout`, `withTempo` |
 | `layout.saveAs` | `name`, `program`, `layout`, `withTempo` |
@@ -507,7 +514,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `fx.stack` | `chain`, `name`: one more preset stacked on the chain, in front of the amp, as "Add to chain" does |
 | `fx.text` | `chain`, `slot`, `key` (`model` for the amp, `file` for a response file), `value`: a name in its folder, never a path. An amp model must be one of the state's `fxAmps` |
 | `fx.swap` | `chain`, `part` (its place in the chain's `recipe`, 0 first), `name`: swaps that preset for another. Only its effects change when the chain still matches its presets (`matches` in the state); otherwise the chain is built afresh from them, and the answer says so |
-| `fx.switches` | `rows`: up to 6 `{ sw, chain, action }` (the state's `fxSwitches.rows`; `action` as in `EffectsRack::PedalAssign`, 10 + k = effect k on or off). Live at once; a switch with no row is the looper's |
+| `fx.switches` | `rows`: up to 24 (`maxSwitchRows`) `{ sw, chain, action }` (the state's `fxSwitches.rows`; `action` as in `EffectsRack::PedalAssign`, 10 + k = effect k on or off, 91 / 92 next / previous drive preset, 93 previous amp). Live at once; a switch with no row is the looper's |
 | `fx.keepSwitches` | `asDefault`: writes the switch rows into the loaded song's file (or the default sounds) as `switch` lines, and nothing else |
 | `fx.forgetSwitches` | Takes the loaded song's own `switch` lines out, so it follows the default's switches |
 | `mix.on` | `on` |

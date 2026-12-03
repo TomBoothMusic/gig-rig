@@ -199,7 +199,11 @@ Added 1 Dec 2026 with the Order, Drive and Switches pages. The words saved in so
 | **Wah**, **Whammy** | The wah or whammy rocks toe down while the switch is held. |
 | **Throw** | Delay throw: the chain's delay catches what is played or sung while held. |
 | **Harmony** | The harmony sings only while the switch is held. |
-| **Next amp** | Steps the chain's amp to the next amp sound. |
+| **Next amp**, **Prev amp** | Steps the chain's amp to the next (or previous) amp sound. |
+| **Next drive**, **Prev drive** | Swaps the chain's drive preset for the next (or previous) one (3 Dec 2026). On the switch's screen, the drive in now is under the words. |
+| **Looper: On**, **Looper: Off** | Whether the loaded song uses the looper (3 Dec 2026). Off: no loops, and every switch is free for the effects. |
+| **Free** | On a switch while the looper is off: nothing is on it. **None** (in place of **Looper**) takes a switch's effects off it. |
+| **no looper** | On a song in the Songs list: that song has the looper off. |
 | **Toe sw** | The expression pedal's toe switch. |
 | **Tap**, **Take** | Tap tempo; the test take (record, play round and round, stop). |
 | **Pedal toe** | The switch stands in for the expression pedal: toe down while held. |

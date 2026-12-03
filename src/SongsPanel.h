@@ -52,7 +52,9 @@ private:
                      moveButton { "Move reverbs and delays to the mixer" }, backButton { "Put the songs back" },
                      tidyButton { "Tidy unused presets" }, untidyButton { "Put the presets back" };
     juce::ToggleButton tailsBox { "Spillover (delay and reverb tails)" };
-    std::array<juce::ComboBox, EffectsRack::numPedalAssigns> switchBoxes, actionBoxes;
+    juce::ToggleButton looperOffBox { "Looper off (this song)" };
+    static constexpr int shownRows = 12;    // the rack holds 24 since 3 Dec 2026; the laptop shows the first 12, the tablet's Switches page all of them
+    std::array<juce::ComboBox, shownRows> switchBoxes, actionBoxes;
     juce::String said, shownNotes, shownFile;
     int copiedTicks = 0, ticks = 0;
 

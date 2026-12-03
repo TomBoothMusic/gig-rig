@@ -76,16 +76,23 @@ public:
         then play, then stop; any chain), 5 = a delay throw while the switch is held (the chain's
         delay catches what is played or sung; let go and the repeats ring out), 6 = rock the chain's
         wah while the switch is held (toe on the press, heel on the release), 7 = the chain's next
-        amp sound (steps round the amp models, see nextAmp), 10 + k = slot k on/off.
-        These belong to the song: loading a song that names switches replaces them all (SongBook). */
+        amp sound (steps round the amp models, see nextAmp), 10 + k = slot k on/off; 91 and 92 (3 Dec 2026) =
+        the chain's next and previous drive preset (stepDrive, done by SongBook through onStepDrive), 93 = the
+        previous amp sound. These belong to the song: loading a song that names switches replaces them all (SongBook).
+        The numbers are only in memory (song files use words), but keep them: the remote page sends them. */
     struct PedalAssign
     {
         int sw = -1;        // pedal switch (0..8 = switches 1 to 9, 9 = CTL3, 10 = CTL4, 11 to 16 the board's own, Pedal.h), -1 = none
         int chain = 0;
         int action = 0;
     };
-    static constexpr int numPedalAssigns = 12;     // 6 until 2 Dec 2026; the board has five FX switches, a bass swap takes two rows
+    static constexpr int numPedalAssigns = 24;     // 6 until 2 Dec 2026, 12 until 3 Dec (a song with the looper off can give all 17 switches to the effects)
     static constexpr int actionPedalToe = 90;       // a held switch stands in for the expression pedal: toe down while held, heel down when let go
+    static constexpr int actionNextDrive = 91;      // the chain's next drive preset (Tom, 3 Dec 2026)
+    static constexpr int actionPreviousDrive = 92;  // the chain's previous drive preset
+    static constexpr int actionPreviousAmp = 93;    // the chain's previous amp sound (7 is the next)
+    /** 10 + k: slot k on/off. Every other number at 10 or above is an action of its own. */
+    static constexpr bool isSlotAction (int action) noexcept    { return action >= 10 && action < actionPedalToe; }
     PedalAssign pedalAssign (int i) const noexcept;
     void setPedalAssign (int i, PedalAssign a) noexcept;
     /** Any thread. True if the effects use this switch (so the looper must not); presses are
@@ -116,7 +123,15 @@ public:
         model in the chain's list (setAmpCycle), or in the models folder when the list is empty,
         going round to the first after the last. The amp fades from one to the other by itself.
         Returns a line for the screen ("Chain 1 amp: Dream 65 - Driven"). */
-    juce::String nextAmp (int chain);
+    juce::String nextAmp (int chain, int step = 1);
+    /** Message thread: the drive-stepping switches. The rack does not know the presets, so SongBook does the
+        swap (SongBook::stepDrive); set once at start. step +1 next, -1 previous. */
+    std::function<void (int chain, int step)> onStepDrive;
+    /** The drive presets the drive-stepping switches step through on a chain ("drives =" lines; empty = every drive preset). */
+    void setDriveCycle (int chain, const juce::StringArray& presets);
+    juce::StringArray driveCycle (int chain) const;
+    /** The last thing a drive-stepping switch did, for the screen and the report (SongBook writes it). */
+    juce::String driveNote;
     /** The amp models the amp-cycling switch steps through on a chain (empty = every model installed). */
     void setAmpCycle (int chain, const juce::StringArray& models);
     juce::StringArray ampCycle (int chain) const;
@@ -340,7 +355,7 @@ private:
     {
         fx::Chain chain;
         Routing route;                                  // message thread's copy
-        juce::StringArray recipe, ampCycle;             // message thread
+        juce::StringArray recipe, ampCycle, driveCycle; // message thread
         fx::ChainModel baseline;                        // message thread
         std::atomic<bool> on { false };
         std::atomic<int> source { 9 }, outFirst { 2 }, looperHears { -2 }, reference { 7 }, listen { 0 };
