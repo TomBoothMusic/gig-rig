@@ -119,13 +119,13 @@ nothing (a check). Everything runs on the message thread, twenty times a second;
 is on the audio thread and the looper was not changed. A tile goes out when it changes, and one
 screen in turn is sent again four times a second so a controller that was unplugged catches up.
 
-**The pin budget (undecided, written but untried).** Seventeen screens each need their own
-"this is for you" wire (CS). Seventeen Teensy pins is too many: the switches and encoders
-already fill it. `Screens.cpp` has a second way, `selectByChips`: three 74HC595 chips in a chain
-make the 17 CS wires and listen to the screens' own clock and data wires, so all 17 screens cost
-five Teensy pins in total (clock 13, data 11, DC 9, reset 8, latch 10). The bench uses one pin
-per screen (10, 7, 6) as before. The chips are a few cents each; they are worth adding to the
-next small parts order (five, for spares) so this can be tried before the final wiring.
+**The pin budget (decided, built, untried on hardware).** Eighteen screens each need their own
+"this is for you" wire (CS), and eighteen Teensy pins is too many. In the board program
+(`selectByChips` in `Screens.cpp`) three 74HC595 chips in a chain make the 18 CS wires and listen
+to the screens' own clock and data wires, so all the screens cost five Teensy pins in total (clock
+13, data 11, DC 9, reset 8, latch 10). The bench program uses one pin per screen (10, 7, 6) as
+before. Every pin of the controller, and which are spare, is in `docs/bench-test.md`, "The
+controller's pin map".
 
 **Speed.** A tile is drawn in memory, then sent eight rows at a time, one slice per pass of the
 controller's loop, so the kick pad is never kept waiting more than about 2 ms. A whole screen

@@ -317,6 +317,9 @@ until Tom says so. It is a test program, not the final board's controller progra
 (`[env:board]`, CI's `GigRig-Controller-Board.hex`) drives all 17 screens through the 74HC595 chips and
 reads 17 footswitches (an MCP23017) and 6 knobs. The messages and the switch and knob logic are one shared
 file, `firmware/shared/BoardControls.h` (only add numbers), checked by `src/BoardSelfTest.cpp` (part `board`).
+Every pin of the controller is in `firmware/shared/BoardPins.h` (3 Dec 2026): sixteen footswitches on the MCP23017 leave the kick pad
+pin 14 and thirteen pins spare; a clash stops the build; the table is `docs/bench-test.md`, "The controller's pin map" (keep the file,
+that table and Tom's test board page in step; once Tom has soldered, a pin moves only with his say-so).
 The app takes them in `src/BoardInput.*` (every board switch is a pedal switch, `src/Pedal.h`
 `pedalSwitchForBoardSwitch`: eleven on the RC-600's numbers, SW 8 tuner, SW 9 tap and FX B to E the board's own, 11 to 16) and `src/BoardKnobs.*` (ENC 5 the venue knob, ENC 6 the board screen's Adjust knob
 through the live data's `adj`, ENC 1 + ENC 6 the carry lock; every knob asks `RigLock`). Guide: `docs/bench-test.md`,

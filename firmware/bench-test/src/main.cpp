@@ -22,6 +22,10 @@
 //            CS -> 10 (screen 1), 7 (screen 2), 6 (screen 3).
 //   Piezo:   red -> point P, black -> GND. At P: 1 M to GND, a diode up to 3.3V, a diode up
 //            from GND, and 10 k from P to pin 14 (A0).
+//
+// The pad keeps pin 14 in the board build too: sixteen of the footswitches are read through one
+// chip (Board.cpp), which is what leaves the pad a pin. Every pin number is in
+// firmware/shared/BoardPins.h, which stops the build if two jobs land on one pin.
 
 #include <Arduino.h>
 #include <EEPROM.h>
@@ -29,6 +33,7 @@
 
 #include "PadMessages.h"
 #include "Board.h"
+#include "BoardPins.h"
 #include "Screens.h"
 
 namespace padmsg = gigrig::padmsg;
@@ -38,7 +43,7 @@ using padmsg::PadWatcher;
 
 namespace
 {
-constexpr int piezoPin = A0;
+constexpr int piezoPin = gigrig::pins::pad;    // pin 14, marked A0 too (firmware/shared/BoardPins.h has every pin)
 constexpr int midiNote = padmsg::note;         // the note and channel the SPD::ONE Kick uses
 constexpr int midiChannel = padmsg::channel;
 

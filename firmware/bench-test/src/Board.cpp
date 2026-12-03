@@ -11,6 +11,10 @@
 //       0-1-2, 3-4-5, 24-25-26, 27-28-29, 30-31-32, 36-37-38. The middle leg of the two-leg side
 //       and one push leg go to GND.
 //
+// The pin numbers themselves are in firmware/shared/BoardPins.h (one place, checked for clashes
+// on every build); the lines above are a reading of it. Sixteen switches on the chip is what
+// leaves the kick pad a pin of its own (main.cpp).
+//
 // What the switches and knobs mean is all in firmware/shared/BoardControls.h, which the app is
 // built from too, and which the app's self-test checks.
 //
@@ -25,6 +29,7 @@
 #ifdef GIGRIG_BOARD
 
 #include "BoardControls.h"
+#include "BoardPins.h"
 #include "Screens.h"
 
 #include <Arduino.h>
@@ -37,13 +42,13 @@ namespace
 {
 using namespace gigrig::board;
 
-constexpr int expanderAddress = 0x20;
-constexpr uint8_t regIoDirA = 0x00, regIoDirB = 0x01, regPullUpA = 0x0C, regPullUpB = 0x0D, regGpioA = 0x12;
-constexpr int switch17Pin = 33;
-constexpr int switch18Pin = 34;
+namespace pins = gigrig::pins;
 
-struct EncoderPins { int a, b, push; };
-constexpr EncoderPins encoderPins[numEncoders] = { { 0, 1, 2 }, { 3, 4, 5 }, { 24, 25, 26 }, { 27, 28, 29 }, { 30, 31, 32 }, { 36, 37, 38 } };
+constexpr int expanderAddress = pins::switchChipAddress;
+constexpr uint8_t regIoDirA = 0x00, regIoDirB = 0x01, regPullUpA = 0x0C, regPullUpB = 0x0D, regGpioA = 0x12;
+constexpr int switch17Pin = pins::switch17;
+constexpr int switch18Pin = pins::switch18;
+constexpr const pins::Knob* encoderPins = pins::knobs;
 const char* const encoderNames[numEncoders] = { "MAIN", "MON 1", "MON 2", "SONG", "PA/VENUE", "ADJUST" };
 
 Debouncer switches[numSwitches];
@@ -135,7 +140,7 @@ void readSwitches()
 
     for (int sw = 0; sw < numSwitches; ++sw)
     {
-        const bool closed = sw < 16 ? (lastPins & (1u << sw)) == 0 : digitalReadFast (sw == 16 ? switch17Pin : switch18Pin) == LOW;
+        const bool closed = sw < pins::switchesOnChip ? (lastPins & (1u << sw)) == 0 : digitalReadFast (sw == pins::switchesOnChip ? switch17Pin : switch18Pin) == LOW;
         const auto change = switches[sw].read (closed, now);
 
         if (change != Debouncer::nothing)
@@ -192,11 +197,11 @@ void begin()
     pinMode (switch17Pin, INPUT_PULLUP);
     pinMode (switch18Pin, INPUT_PULLUP);
 
-    for (const auto& p : encoderPins)
+    for (int i = 0; i < numEncoders; ++i)
     {
-        pinMode (p.a, INPUT_PULLUP);
-        pinMode (p.b, INPUT_PULLUP);
-        pinMode (p.push, INPUT_PULLUP);
+        pinMode (encoderPins[i].a, INPUT_PULLUP);
+        pinMode (encoderPins[i].b, INPUT_PULLUP);
+        pinMode (encoderPins[i].push, INPUT_PULLUP);
     }
 
     Wire.begin();
