@@ -1479,12 +1479,14 @@ void listenCutChecks (const Check& check)
         check (ducked < -3.0 && std::abs (held) < 0.5,
                s.type + ": a low thump ducks a quiet voice by " + num (-ducked) + " dB with SC HPF off, and by " + num (-held, 2) + " dB with it at 300 Hz");
 
-        // Turning the knob while it plays never clicks: the sound itself is not filtered, so a
-        // steady low note under the threshold must come out untouched while the knob sweeps.
+        // Turning the knob while it plays: the sound itself is not filtered, so a steady low note under
+        // the threshold must come out as it does with the knob left alone, sample for sample near enough.
+        const double quiet = std::pow (10.0, (s.noteDb - 30.0) / 20.0);
         fx->setParam ("listencut", ListenCut::offHz);
         fx->reset();
-        auto x = sine (80.0, 1.0, std::pow (10.0, (s.noteDb - 30.0) / 20.0), rate);
-        const auto dry = x;
+        const auto left = run (*fx, sine (80.0, 1.0, quiet, rate));
+        fx->reset();
+        auto x = sine (80.0, 1.0, quiet, rate);
         double worst = 0.0;
         for (size_t at = 0, k = 0; at + 64 <= x.size(); at += 64, ++k)
         {
@@ -1492,9 +1494,9 @@ void listenCutChecks (const Check& check)
             float* ptr = x.data() + at;
             fx->process (&ptr, 1, 64);
             for (size_t i = at; i < at + 64; ++i)
-                worst = std::max (worst, (double) std::abs (x[i] - dry[i]) / std::pow (10.0, (s.noteDb - 30.0) / 20.0));
+                worst = std::max (worst, (double) std::abs (x[i] - left[i]) / quiet);
         }
-        check (worst < 0.02, s.type + ": sweeping SC HPF up and down under a quiet low note changes nothing in the sound (most " + num (worst * 100.0, 2) + "% of the note)");
+        check (worst < 0.002, s.type + ": sweeping SC HPF up and down under a quiet low note changes nothing in the sound (most " + num (worst * 100.0, 3) + "% of the note)");
         fx->setParam ("listencut", ListenCut::offHz);
     }
 }
