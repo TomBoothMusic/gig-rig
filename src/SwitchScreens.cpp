@@ -532,6 +532,39 @@ void SwitchScreens::setSettings (const Settings& s)
         output.reset();         // off: nothing stays open
 }
 
+void SwitchScreens::takeOver (const std::array<tile::Tile, tile::maxScreens>& tiles)
+{
+    if (! taken)
+    {
+        hasSent.fill (false);
+        sentShow = sentPage = -1;
+    }
+
+    taken = true;
+    takenTiles = tiles;
+}
+
+void SwitchScreens::giveBack()
+{
+    if (! taken)
+        return;
+
+    taken = false;
+    hasSent.fill (false);       // the rig's own tiles go out afresh, if sending is on
+    sentShow = sentPage = -1;
+
+    if (! now.send)
+        output.reset();         // off again: nothing stays open
+}
+
+void SwitchScreens::sendToController (const juce::MidiMessage& message)
+{
+    if (sendMidi != nullptr)
+        sendMidi (message);
+    else if (output != nullptr)
+        output->sendMessageNow (message);
+}
+
 void SwitchScreens::follow (AudioEngine& e, PedalInput& p)
 {
     engine = &e;
@@ -608,7 +641,7 @@ void SwitchScreens::update (const Inputs& in)
     for (int sw = 0; sw < numPedalSwitches; ++sw)
         faces[(size_t) sw] = faceFor (sw, in);
 
-    if (! now.send)
+    if (! now.send && ! taken)
         return;                 // off: no device, no messages
 
     if (sendMidi == nullptr)
@@ -624,12 +657,15 @@ void SwitchScreens::update (const Inputs& in)
     ++ticks;
 
     // "Are you there?" every two seconds, with what to show. It also tells the controller the app is alive.
-    if (sentShow != now.show || sentPage != now.page || time - lastHello >= 2000 || lastHello == 0)
+    // Lent to the board check, the controller shows what is sent, whatever the tab says.
+    const int show = taken ? (int) showRig : now.show, page = taken ? 0 : now.page;
+
+    if (sentShow != show || sentPage != page || time - lastHello >= 2000 || lastHello == 0)
     {
-        send (body, encodeShow (now.show, now.page, body));
+        send (body, encodeShow (show, page, body));
         send (body, encodeHello (body));
-        sentShow = now.show;
-        sentPage = now.page;
+        sentShow = show;
+        sentPage = page;
         lastHello = juce::jmax ((juce::uint32) 1, time);
     }
 
@@ -647,12 +683,12 @@ void SwitchScreens::update (const Inputs& in)
 
     for (int screen = 0; screen < screens; ++screen)
     {
-        const int sw = switchForScreen (screen, screens);
+        const int sw = taken ? 0 : switchForScreen (screen, screens);
 
         if (sw < 0)
             continue;
 
-        const auto& t = faces[(size_t) sw].tile;
+        const auto& t = taken ? takenTiles[(size_t) screen] : faces[(size_t) sw].tile;
 
         if (screen == again || ! hasSent[(size_t) screen] || ! sameTile (t, sentTiles[(size_t) screen]))
         {

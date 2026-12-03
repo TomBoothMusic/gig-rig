@@ -1423,3 +1423,55 @@ textarea.notes { width: 100%; box-sizing: border-box; min-height: 110px; font: i
 .gm-unit.f-tape .gm-reels i { background: radial-gradient(circle, #2a2a2a 0 12%, #d0d2d3 13% 30%, #b9bcbc 31% 62%, #e3e5e6 63%); } .gm-unit.f-tape .gm-reels i + i { background: radial-gradient(circle, #2a2a2a 0 12%, #e9d3a6 13% 26%, #caa46a 27% 66%, #e2c48e 67%); }
 .f-fuzz .gf-row { align-self: stretch; justify-content: space-between; } .f-fuzz .gf-rows { align-self: stretch; }
 .gx-heads  { flex: none; width: 130px; margin: 0 -10px; } .f-boost .gf-words small { margin-bottom: 2px; }
+
+/* ---- the Board check (4 Dec 2026, boardcheck.js): the guided test of the plywood test board. Landscape first. ---- */
+.bring-door.lv0 { border-color: var(--ok); } .bring-door.lv2 { border-color: var(--bad); }
+.bring-stages { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.bring-stage { font: inherit; color: var(--fg); background: var(--panel); border: 2px solid var(--line); border-radius: 10px; padding: 6px 8px; min-height: var(--tap);
+    display: flex; flex-direction: column; align-items: flex-start; gap: 1px; cursor: pointer; text-align: left; min-width: 0; }
+.bring-stage b { font-size: 15px; } .bring-stage small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.bring-stage.on { background: var(--raise); border-color: var(--fg); }
+.bring-stage.pass { border-bottom-color: var(--ok); } .bring-stage.pass small { color: var(--ok); }
+.bring-stage.fail { border-bottom-color: var(--bad); } .bring-stage.fail small { color: var(--bad); }
+.bring-stage.look { border-bottom-color: var(--warn); } .bring-stage.look small { color: var(--warn); }
+.bring-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+.bring-left, .bring-right { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.bring-now { font-size: 22px; font-weight: 700; line-height: 1.25; background: #1f1a10; border: 2px solid var(--accent); border-radius: 12px; padding: 12px 14px; }
+.bring-hint { margin: 0; }
+.bring-board { display: flex; flex-direction: column; gap: 8px; }
+.bring-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.bring-tile { font: inherit; color: var(--fg); background: var(--panel2); border: 3px solid var(--line); border-radius: 10px; min-height: 72px; padding: 6px 4px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; min-width: 0; }
+.bring-tile b { font-size: 17px; white-space: nowrap; } .bring-tile small { font-size: 11px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bring-tile.pass { background: #13261b; border-color: #2a7a4c; } .bring-tile.pass b { color: var(--ok); }
+.bring-tile.fail { background: #301312; border-color: #b23a35; } .bring-tile.fail b { color: var(--bad); }
+.bring-tile.look { background: #2b220e; border-color: #a8761a; } .bring-tile.look b { color: var(--warn); }
+.bring-tile.aim { border-color: var(--fg); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 70%, transparent); }
+.bring-line { background: var(--panel); border: 2px solid var(--line); border-left-width: 8px; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.bring-line-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.bring-line-head b { font-size: 17px; } .bring-line-head em { font-style: normal; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: 13px; color: var(--muted); }
+.bring-line.pass { border-left-color: var(--ok); } .bring-line.pass em { color: var(--ok); }
+.bring-line.fail { border-left-color: var(--bad); } .bring-line.fail em { color: var(--bad); }
+.bring-line.look { border-left-color: var(--warn); } .bring-line.look em { color: var(--warn); }
+.bring-text { margin: 0; font-size: 15px; }
+.bring-fix-head { color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; font-weight: 700; margin-top: 4px; }
+.bring-fix { margin: 0; font-size: 14px; color: var(--muted); }
+.bring-line.fail .bring-fix, .bring-line.look .bring-fix { color: var(--fg); }
+.bring-step { color: var(--accent); font-size: 13px; text-decoration: none; align-self: flex-start; padding: 6px 0; }
+.bring-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.bring-actions > .btn { grid-column: 1 / -1; min-height: var(--tap); }
+.bring-seen { min-height: 58px; padding: 8px 12px; } .bring-seen.pass { border-color: #2a7a4c; background: #13261b; }
+.bring-volts { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.bring-volts input { font: inherit; font-size: 20px; width: 110px; min-height: var(--tap); background: var(--panel2); color: var(--fg); border: 2px solid var(--line); border-radius: 10px; padding: 4px 10px; }
+@media (orientation: landscape) and (min-width: 700px) {
+    .bring-body { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+    .bring-body:not(.picture) .bring-left { display: grid; grid-template-columns: minmax(0, 1fr); }
+}
+html.rail .screen-rig.bring-page { display: flex; flex-direction: column; align-items: stretch; }
+html.rail .bring-tile { min-height: 84px; } html.rail .bring-tile b { font-size: 19px; }
+html.rail .bring-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html.rail .bring-seen { min-height: 52px; padding: 6px 10px; } html.rail .bring-seen b { font-size: 15px; } html.rail .bring-seen small { display: none; }
+html.rail .bring-now { font-size: 20px; padding: 10px 12px; }
+@media (max-width: 520px) { .bring-stages { grid-template-columns: repeat(3, minmax(0, 1fr)); } .bring-now { font-size: 18px; } .bring-tile { min-height: 56px; } .bring-tile b { font-size: 14px; } .bring-actions { grid-template-columns: 1fr; } }
+.bring-line[hidden], .bring-actions[hidden], .bring-hint[hidden], .bring-door[hidden] { display: none; }
+.bring-left .bring-line.pass .bring-fix, .bring-left .bring-line.pass .bring-fix-head { display: none; }

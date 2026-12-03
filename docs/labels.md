@@ -36,6 +36,7 @@ user (the blank-slate starter) can be built from this page.
 | **Flat** | Puts the whole EQ back to no boost or cut. On the Mixer tab it acts on the second press. |
 | **Full**, **Close** | On the phone or tablet's EQ curve: **Full** pops that EQ out to fill the whole screen (for walking the room at soundcheck); **Close** (or Escape on a keyboard) puts it back. |
 | **Lock** | On the Mixer tab: locks every control while the sound carries on (stands in for pushing ENC 1 and the Adjust encoder together for 2 seconds). The locked screen's **Hold to unlock** is a button held for 2 seconds. |
+| **To do**, **Pass**, **Fail**, **Look** | On the Board check (Rig screen): a part not tested yet, one that works, one that does not, and one that works with something worth a look (a contact that bounces, a supply that sags). |
 | **FX** | Effects. On the mixer: its four reverbs and delays. |
 | **Mon** | A monitor output. |
 | **IEM** | In-ear monitors. On a monitor's page, **Type: IEM** means that monitor is in-ears, not a wedge. On a channel, **IEM** says which singer's in-ears it is an in-ear channel for (Off = an ordinary channel). Over a fader, **IEM 1** or **IEM Tom** (teal) marks an in-ear channel: its fader is its send into that singer's in-ears, not a main fader. |

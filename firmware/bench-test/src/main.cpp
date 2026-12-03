@@ -136,8 +136,14 @@ void readFromComputer()
 {
     while (usbMIDI.read())
     {
-        if (usbMIDI.getType() != usbMIDI.ControlChange || usbMIDI.getChannel() != midiChannel)
+        if (usbMIDI.getType() != usbMIDI.ControlChange)
             continue;
+
+        if (usbMIDI.getChannel() != midiChannel)
+        {
+            board::fromComputer (usbMIDI.getChannel(), usbMIDI.getData1(), usbMIDI.getData2());     // the board check asking
+            continue;
+        }
 
         const auto took = levels.take (usbMIDI.getData1(), usbMIDI.getData2());
 
@@ -157,7 +163,29 @@ void readFromComputer()
 // Runs ten thousand times a second, in the middle of whatever else is happening. It must stay short.
 void readPad()
 {
-    const auto event = watcher.read (analogRead (piezoPin), micros(), timerThreshold, timerFull);
+    const int reading = analogRead (piezoPin);
+
+    // For the board check: how low and how high the pin has been since the app last asked.
+    if (reading < board::padLowest)   board::padLowest = reading;
+    if (reading > board::padHighest)  board::padHighest = reading;
+
+    // For the board check's sense wire: one reading every tenth of a second, and only for three seconds after
+    // the app last asked, so at a gig this pin is never read. It is read here, between two pad readings, because
+    // two readings at once would spoil each other. The first reading after a change of pin is thrown away.
+    static int untilSense = 0;
+
+    if (board::senseReadsLeft > 0 && ++untilSense >= 1000)
+    {
+        untilSense = 0;
+        board::senseReadsLeft = board::senseReadsLeft - 1;
+        analogRead (gigrig::pins::screenSense);
+        const int sense = analogRead (gigrig::pins::screenSense);
+        const int was = board::screenSense;
+        board::screenSense = was < 0 ? sense : (was * 3 + sense + 2) / 4;
+        analogRead (piezoPin);              // back to the pad's pin, so its next reading is a settled one
+    }
+
+    const auto event = watcher.read (reading, micros(), timerThreshold, timerFull);
 
     if (event.kind == PadWatcher::none)
         return;

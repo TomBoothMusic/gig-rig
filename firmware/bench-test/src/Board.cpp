@@ -62,7 +62,8 @@ volatile int32_t clicksCounted[numEncoders];    // the timer moves these
 int32_t clicksSent[numEncoders];                // loop() moves these
 int32_t clicksShown[numEncoders];
 
-bool expanderFound = false, somethingSent = false;
+bool expanderFound = false, expanderDropped = false, somethingSent = false;
+bool checkAsked = false;
 elapsedMillis sinceRead, sinceLookedForExpander = 60000;
 uint16_t lastPins = 0xFFFF;
 
@@ -134,6 +135,7 @@ void readSwitches()
     if (expanderFound && ! readExpander (lastPins))
     {
         expanderFound = false;
+        expanderDropped = true;
         lastPins = 0xFFFF;
         Serial.println ("the footswitch chip stopped answering: looking for it again");
     }
@@ -190,7 +192,53 @@ void sendTurns()
         screens::noteOn (0, big, small);
     }
 }
+/** The board check (the app's Rig screen, Board check): how every contact, the footswitch chip and the
+    pad's pin stand right now. Only ever sent when the app asks, so a gig carries none of it. */
+void answerCheck()
+{
+    Checkup c;
+
+    for (int sw = 0; sw < numSwitches; ++sw)
+        if (switches[sw].isDown())
+            c.closed |= 1u << sw;
+
+    for (int enc = 0; enc < numEncoders; ++enc)
+        if (pushes[enc].isDown())
+            c.closed |= 1u << (numSwitches + enc);
+
+    c.chipAnswering = expanderFound;
+    c.chipDropped = expanderDropped;
+    expanderDropped = false;
+
+    const int low = padLowest, high = padHighest;
+    padLowest = 4095;
+    padHighest = 0;
+    c.padLowest = low > high ? 0 : low;     // no reading in between (it cannot happen): say nothing alarming
+    c.padHighest = high;
+
+    if (senseReadsLeft <= 0)
+        screenSense = -1;                   // the last reading is from an earlier sitting: start again
+
+    const int sense = screenSense;
+    c.sense = sense < 0 ? 0 : sense;
+    senseReadsLeft = 30;                    // read the sense wire for the next three seconds, then leave the pin alone again
+
+    Message out[numCheckMessages];
+    const int n = c.messages (out);
+
+    for (int i = 0; i < n; ++i)
+        send (out[i]);
+}
 } // namespace
+
+volatile int padLowest = 4095, padHighest = 0;
+volatile int screenSense = -1, senseReadsLeft = 0;
+
+void fromComputer (int midiChannel, int number, int)
+{
+    if (midiChannel == channel && number == ccCheckAsk)
+        checkAsked = true;
+}
 
 void begin()
 {
@@ -221,6 +269,12 @@ void service()
 
     sendTurns();
 
+    if (checkAsked)
+    {
+        checkAsked = false;
+        answerCheck();
+    }
+
     if (somethingSent)
     {
         usbMIDI.send_now();
@@ -234,8 +288,12 @@ void service()
 
 namespace board
 {
+volatile int padLowest = 4095, padHighest = 0;
+volatile int screenSense = -1, senseReadsLeft = 0;
+
 void begin()    {}
 void service()  {}
+void fromComputer (int, int, int) {}
 }
 
 #endif

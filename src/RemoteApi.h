@@ -2,6 +2,7 @@
 
 #include "PageTurner.h"
 #include "Recovery.h"
+#include "BoardCheck.h"
 #include "AudioEngine.h"
 #include "Health.h"
 #include "GearNames.h"
@@ -57,6 +58,9 @@ public:
     /** Crash recovery (docs/crash-recovery.md), owned by the window. Unset, the page shows none. */
     void setRecovery (Recovery* r) noexcept              { recover = r; }
 
+    /** The board check (docs/bench-test.md, "The board check"), owned by the window. Unset, the page shows none. */
+    void setBoardCheck (BoardCheck* b) noexcept          { bring = b; }
+
     /** The whole report (the Copy report button's text), supplied by the window. */
     std::function<juce::String()> wholeReport;
 
@@ -77,8 +81,11 @@ private:
     juce::String doBreak (const juce::String& op, const juce::var& c, juce::var& answer);
     juce::var pagesJson();
     juce::String doPages (const juce::String& op, const juce::var& c, juce::var& answer);
+    juce::String doBoardCheck (const juce::String& op, const juce::var& c, juce::var& answer);
+    juce::var boardCheckJson();
     PageTurner* pages = nullptr;
     Recovery* recover = nullptr;
+    BoardCheck* bring = nullptr;
     juce::StringArray midiOutputList;                       // this computer's MIDI outputs, for the page turner's list
     juce::var effectsJson();
     juce::String doRecord (const juce::String& op, const juce::var& command, juce::var& answer);

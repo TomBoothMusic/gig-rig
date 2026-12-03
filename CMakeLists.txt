@@ -95,6 +95,7 @@ juce_add_binary_data(GigRigData SOURCES
     remote/builder.js
     remote/fxpages.js
     remote/gear.js
+    remote/boardcheck.js
     remote/demo-data.js)
 
 # ---------------------------------------------------------------------------
@@ -116,6 +117,8 @@ target_sources(GigRig PRIVATE
     src/BoardInput.cpp
     src/BoardKnobs.cpp
     src/BoardSelfTest.cpp
+    src/BoardCheck.cpp
+    src/BoardCheckSelfTest.cpp
     src/BreakMusic.cpp
     src/BreakMusicPanel.cpp
     src/BreakMusicSelfTest.cpp

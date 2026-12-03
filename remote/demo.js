@@ -421,6 +421,7 @@ GR.makeDemoRig = (data) =>
 
         live.backup = { on: bk.on, done: bk.on ? Math.min (1, (t - bk.since) / bk.ms) : 0, now: bk.on ? (bk.kind === 'make' ? 'Backing up to "' + bk.place + '"' : 'Reading "' + bk.name + '"') : '', result: bk.result, failed: false };
         live.recover = { back: false, text: '', keep: keepLoops, kept: 0, can: true, done: true };     // crash recovery: the demo never crashes
+        live.bring = bringLive (t);      // the Board check's pretend board
         live.start = demoStart;          // the demo "starts" when the page opens (RemoteApi::startedAt)
         live.ins = demoSockets (t);
         live.health = demoHealth (t, live.ins);
@@ -504,6 +505,193 @@ GR.makeDemoRig = (data) =>
     let lastBackup = 0;
     // The start-up check's sockets (RemoteApi::socketsInUse): each is "heard" a few seconds after the start or Check again, one by one.
     let heardFrom = 0;
+
+    // ---- the Board check's pretend board (boardcheck.js; the real thinking is src/BoardCheck.cpp). There is no board here, so
+    // while a stage is open the pretend board does what is asked by itself, a little at a time, with one fault of each kind to show
+    // what a fail looks like. Screens and the two voltage readings are answered by hand, as on the real page. ----
+    const bring = { until: 0, stage: 0, since: 0, sw: {}, enc: {}, scr: {}, volts: {}, aim: { 2: 0, 3: 0, 4: 0 }, phase: 0, step: 0 };
+    const bringJobs = ['track 1', 'track 2', 'track 3', 'track 4', 'track 5', 'track 6', 'bass', 'tuner', 'tap', 'bank', 'undo', 'all start/stop', 'FX A', 'FX B', 'FX C', 'FX D', 'FX E', 'PAGE'];
+    const bringKnobs = ['MAIN', 'MON 1', 'MON 2', 'SONG', 'PA/VENUE', 'ADJUST'];
+    const bringSeen = ['not looked at', 'its own number', 'dark', 'lit, no picture', 'another number', 'broken picture'];
+    const bringStages = ['Controller', 'Power', 'Screens', 'Switches', 'Knobs', 'Kick pad'];
+
+    const bringLines = (t) =>
+    {
+        const on = t < bring.until, age = on ? t - bring.since : 0;
+        const all = [];
+        const add = (stage, i, id, label, st, text, fix, step, link, seen) => all.push ({ stage, i, id, label, st, text, fix, step, link, seen: seen || 0 });
+        const wired = 'Step 3, Wiring: Teensy pins';
+
+        add (0, -1, 'controller', 'Controller', on ? 1 : 0, on ? 'The board\'s program is answering, and drives 18 screens.' : 'Open the Board check to ask the controller.',
+             'Plug the Teensy\'s USB lead into this computer, then load GigRig-Controller-Board.hex from the same release as this app.', 'Step 4, The program on the Teensy', 'program');
+        add (0, -1, 'chip', 'Switch chip', on ? 1 : 0, on ? 'The MCP23017 answers.' : 'Waits for the controller.',
+             'On the MCP23017 board: SDA to Teensy pin 18, SCL to pin 19 (these two swapped is the usual slip), VIN to the Teensy\'s 3.3V pin, GND to ground, and A0, A1 and A2 to ground.', wired, 'wiring');
+
+        ['power', 'powerload'].forEach ((id, k) =>
+        {
+            const v = bring.volts[id];
+            const st = v === undefined ? 0 : v > 3.45 ? 2 : v >= 3.15 ? 1 : k === 1 && v >= 3.0 ? 3 : 2;
+            add (1, -1, id, k ? '3.3 V, screens lit' : '3.3 V, no screens', st,
+                 v === undefined ? (k ? 'With every screen plugged in and lit: measure at the screen furthest from the Pololu board, and type the reading in.'
+                                      : 'Before any screen is plugged in: measure between the 3.3 V strip and the GND strip of a row, and type the reading in.')
+                                 : v.toFixed (2) + ' V: ' + (st === 1 ? 'good.' : st === 3 ? 'the screens will work, but it sags under their load.' : v > 3.45 ? 'too high for the screens. Unplug the charger before a screen goes on.' : 'too low.'),
+                 'The Pololu board takes the charger\'s 5 V on VIN and gives 3.3 V on VOUT; its GND joins the Teensy\'s ground. Never plug a screen into a strip that reads above 3.45 V.',
+                 'Step 3, Wiring: The rest, one line each (Screen power)', 'wiring');
+        });
+
+        add (1, -1, 'sense', '3.3 V, sense wire', on ? 1 : 0,
+             on ? 'Reads about 3.31 V now, steady (between 3.30 and 3.32 V this sitting). The sense wire is good to about 0.15 V: the multimeter\'s two lines are the exact ones.'
+                : 'Nothing on the sense wire yet. Once it is fitted and the screens\' supply is on, the rig reads the 3.3 V by itself.',
+             'The sense wire: from the screens\' 3.3 V strip through one 10 k resistor to Teensy pin 40, and a second 10 k resistor from pin 40 to ground. Never the strip straight to the pin.',
+             'Step 3, Wiring: The rest, one line each (Sense wire)', 'wiring');
+
+        for (let i = 0; i < 18; i++)
+        {
+            const seen = bring.scr[i] || 0;
+            add (2, i, 'scr' + (i + 1), 'Screen ' + (i + 1), seen === 1 ? 1 : seen ? 2 : 0, seen ? 'Tom saw: ' + bringSeen[seen] + '.' : 'Not looked at yet.',
+                 'Its CS wire comes from chip ' + (Math.floor (i / 8) + 1) + ', Q' + 'ABCDEFGH'[i % 8] + ' (pin ' + [15, 1, 2, 3, 4, 5, 6, 7][i % 8] + '); the other seven are shared along its row strip.',
+                 'Step 3, Wiring: Screens on plugs', 'screen-plugs', seen);
+        }
+
+        for (let i = 0; i < 18; i++)
+        {
+            const st = bring.sw[i] || 0;
+            const place = i < 8 ? 'the MCP23017\'s A' + i : i < 16 ? 'the MCP23017\'s B' + (i - 8) : 'Teensy pin ' + (i === 16 ? 33 : 34);
+            add (3, i, 'sw' + (i + 1), 'SW ' + (i + 1) + ' (' + bringJobs[i] + ')', st,
+                 st === 1 ? 'Pressed and let go (1 press).' : st === 2 ? 'A press arrived as SW 8 (tuner) while this switch was asked for.' : 'Not pressed yet.',
+                 'Its wire goes to ' + place + '. ' + (st === 2 ? 'If you did press this one, its wire sits where SW 8 (tuner)\'s belongs: swap the two.'
+                                                                  : 'Nothing arriving: a crimp pulled out of the plug, the wire off the switch\'s lug, or the plug\'s ground (pin 4).'),
+                 'Step 3, Wiring: Leads cut for the finished board', 'wiring');
+        }
+
+        const knobPins = [[0, 1, 2], [3, 4, 5], [24, 25, 26], [27, 28, 29], [30, 31, 32], [36, 37, 38]];
+
+        for (let i = 0; i < 6; i++)
+        {
+            const st = bring.enc[i] || 0, p = knobPins[i];
+            add (4, i, 'enc' + (i + 1), 'ENC ' + (i + 1) + ' (' + bringKnobs[i] + ')', st,
+                 st === 1 ? '6 clicks clockwise, 5 anticlockwise, 1 push.' : st === 2 ? 'Counts backwards: turned clockwise, it counted down.' : 'Still to do: turn clockwise, turn anticlockwise, push.',
+                 'A is Teensy pin ' + p[0] + ', B is pin ' + p[1] + ', the push is pin ' + p[2] + '; the middle leg of the three and one push leg go to ground. '
+                   + (st === 2 ? 'Swap its A and B wires (pins ' + p[0] + ' and ' + p[1] + '), then turn it clockwise again.' : 'No count when turned: A or B is not reaching its pin, or the ground is missing.'),
+                 'Step 3, Wiring: The rest, one line each (Encoders)', 'wiring');
+        }
+
+        const pad = bring.pad || 0;
+        const padFix = 'The pad\'s parts, as in bench Test D: red wire to point P, black to ground; at P a 1 M resistor to ground, a diode up to 3.3V (stripe at 3.3V), a diode up from ground (stripe at P), and 10 k from P to Teensy pin 14.';
+        add (5, -1, 'padrest', 'Pad at rest', pad >= 1 ? 1 : 0, pad >= 1 ? 'Quiet at rest: never above 7 of 4095.' : 'Leave the pad and the switches alone: listening (' + Math.min (3, Math.floor (age / 1000)) + ' of 3 seconds).', padFix, 'Step 3, Wiring: The rest, one line each (Kick pad)', 'wiring');
+        add (5, -1, 'padhit', 'Pad stomps', pad >= 2 ? 1 : 0, pad >= 2 ? '3 stomps heard, heights of 4095: 1180 (strength 71), 2240 (strength 99), 1730 (strength 87).' : 'Stomp the pad 3 times: 0 heard.', padFix, 'Step 3, Wiring: The rest, one line each (Kick pad)', 'wiring');
+        add (5, -1, 'padcross', 'Pad and switches', pad >= 3 ? 1 : 0, pad >= 3 ? '20 footswitch presses, and none set the pad off. The biggest knock a footswitch made on the pad was 31 of 4095.' : pad >= 2 ? 'Stomp the footswitches around the pad, hard.' : 'Waits for the three stomps above.',
+             'A footswitch that sets the pad off is shaking the board under it. On the Kick pad tab raise the board pad\'s Counts from to just above the height shown.', 'Step 5, Tests, in order (the kick pad on the board)', 'tests');
+        return all;
+    };
+
+    const bringNext = (stage, count, done) =>
+    {
+        for (let k = 1; k <= count; k++)
+        {
+            const i = (bring.aim[stage] + k) % count;
+            if (! done (i)) { bring.aim[stage] = i; return; }
+        }
+        bring.aim[stage] = -1;
+    };
+
+    // The pretend board does the next thing asked, about once a second.
+    const bringWork = (t) =>
+    {
+        if (t >= bring.until || t - bring.step < 1100) return;
+        bring.step = t;
+
+        if (bring.stage === 3 && bring.aim[3] >= 0)
+        {
+            const i = bring.aim[3];
+            bring.sw[i] = i === 8 && ! bring.swTried ? 2 : 1;       // SW 9's wire is in SW 8's place, the first time round
+            if (i === 8) bring.swTried = true;
+            bringNext (3, 18, (k) => !! bring.sw[k]);
+        }
+        else if (bring.stage === 4 && bring.aim[4] >= 0)
+        {
+            const i = bring.aim[4];
+            if (i === 2 && ! bring.encTried) { bring.encTried = true; bring.enc[i] = 2; bringNext (4, 6, (k) => !! bring.enc[k]); bring.phase = 0; }    // ENC 3 is back to front
+            else if (++bring.phase > 2) { bring.phase = 0; bring.enc[i] = 1; bringNext (4, 6, (k) => !! bring.enc[k]); }
+        }
+        else if (bring.stage === 5 && (bring.pad || 0) < 3 && t - bring.since > 3000)
+        {
+            bring.pad = (bring.pad || 0) + 1;
+        }
+    };
+
+    const bringLive = (t) =>
+    {
+        bringWork (t);
+        const all = bringLines (t), on = t < bring.until;
+        const stages = bringStages.map ((name, s) =>
+        {
+            const mine = all.filter ((x) => x.stage === s);
+            return { name, of: mine.length, pass: mine.filter ((x) => x.st === 1).length, fail: mine.filter ((x) => x.st === 2).length, look: mine.filter ((x) => x.st === 3).length };
+        });
+        const b = { can: true, on, stage: bring.stage, stages, of: all.length,
+                    pass: stages.reduce ((n, x) => n + x.pass, 0), fail: stages.reduce ((n, x) => n + x.fail, 0), look: stages.reduce ((n, x) => n + x.look, 0) };
+        if (! on) return b;
+
+        const s = bring.stage, aim = s >= 2 && s <= 4 ? bring.aim[s] : -1;
+        b.aim = aim;
+        b.phase = s === 4 ? bring.phase : 0;
+        b.guide = 'https://claude.ai/artifact/SiEsH3aNLyHxDgHJxQWNkC';
+        b.hint = '';
+        b.lines = all.filter ((x) => x.stage === s);
+        b.now = s === 0 ? 'Both answer. On to the next stage. (The demo\'s board is pretend.)'
+              : s === 1 ? (bring.volts.power === undefined ? 'Before any screen is plugged in, measure the screens\' 3.3 V with a multimeter and type it in.'
+                           : bring.volts.powerload === undefined ? 'With every screen lit, measure at the furthest screen and type it in.' : 'Both readings are in. Measure again any time and type the new one over.')
+              : s === 2 ? (aim < 0 ? 'Every screen is marked. Tap one to mark it again.' : 'Look at screen ' + (aim + 1) + '. It should flash green with a big ' + (aim + 1) + '. What does it show?')
+              : s === 3 ? (aim < 0 ? 'Every switch is done. Tap one to try it again.' : 'Press and let go of SW ' + (aim + 1) + ' (' + bringJobs[aim] + '). Its own screen flashes yellow.')
+              : s === 4 ? (aim < 0 ? 'Every knob is done. Tap one to try it again.'
+                           : ['Turn ENC ' + (aim + 1) + ' (' + bringKnobs[aim] + ') clockwise, a quarter of a turn.', 'Now turn ENC ' + (aim + 1) + ' (' + bringKnobs[aim] + ') anticlockwise, a quarter of a turn.', 'Now push ENC ' + (aim + 1) + ' (' + bringKnobs[aim] + ') and let go.'][bring.phase])
+              : ['Hands and feet off the board for five seconds.', 'Stomp the kick pad 3 times, a second apart.', 'Now stomp the footswitches around the pad, hard, 20 presses in all.', 'The pad is done.'][bring.pad || 0];
+        return b;
+    };
+
+    const bringCommand = (c) =>
+    {
+        const t = now(), s = Number (c.stage), i = Number (c.i);
+
+        switch (c.op)
+        {
+            case 'bring.on':
+                if (! (s >= 0 && s < 6)) return fail ('There is no such stage.');
+                if (t >= bring.until || s !== bring.stage) { bring.since = t; bring.step = t; bring.phase = 0; if (s >= 2 && s <= 4 && bring.aim[s] < 0) bring.aim[s] = 0; }
+                bring.stage = s; bring.until = t + 3000;
+                return ok();
+            case 'bring.off':       bring.until = 0; return ok();
+            case 'bring.aim':       if (s >= 2 && s <= 4 && i >= 0) { bring.aim[s] = i; bring.phase = 0; bring.step = t; } return ok();
+            case 'bring.volts':
+                if (c.id !== 'power' && c.id !== 'powerload') return fail ('There is no reading called "' + c.id + '".');
+                if (! (c.v >= 0 && c.v <= 30)) return fail ('Type the multimeter\'s reading in volts, for example 3.31.');
+                bring.volts[c.id] = Number (c.v); return ok();
+            case 'bring.screen':
+                if (! (i >= 0 && i < 18 && c.seen >= 0 && c.seen < 6)) return fail ('There is no such screen, or no such answer.');
+                bring.scr[i] = c.seen; if (c.seen && i === bring.aim[2]) bringNext (2, 18, (k) => !! bring.scr[k]); return ok();
+            case 'bring.screens':   for (let k = 0; k < 18; k++) bring.scr[k] = 1; bring.aim[2] = -1; return ok ('Every screen is marked as showing its own number.');
+            case 'bring.fail':
+                if (s !== 3 && s !== 4) return fail ('Only a switch or a knob can be marked as not working.');
+                (s === 3 ? bring.sw : bring.enc)[i] = 2; bringNext (s, s === 3 ? 18 : 6, (k) => !! (s === 3 ? bring.sw : bring.enc)[k]); return ok();
+            case 'bring.reset':
+                if (isNaN (s) || s < 0 || s === 1) bring.volts = {};
+                if (isNaN (s) || s < 0 || s === 2) { bring.scr = {}; bring.aim[2] = 0; }
+                if (isNaN (s) || s < 0 || s === 3) { bring.sw = {}; bring.aim[3] = 0; bring.swTried = false; }
+                if (isNaN (s) || s < 0 || s === 4) { bring.enc = {}; bring.aim[4] = 0; bring.phase = 0; bring.encTried = false; }
+                if (isNaN (s) || s < 0 || s === 5) { bring.pad = 0; bring.since = t; }
+                return ok (isNaN (s) || s < 0 ? 'The whole board check starts again.' : bringStages[s] + ' starts again.');
+            case 'bring.report':
+            {
+                const all = bringLines (t);
+                const marks = ['  ....  ', '  PASS  ', '  FAIL  ', '  LOOK  '];
+                return ok ('THE BOARD CHECK (plywood test board)\n------------------------------------\n(The demo\'s pretend board.)\n'
+                    + bringStages.map ((name, k) => name + ':\n' + all.filter ((x) => x.stage === k).map ((x) => marks[x.st] + x.label.padEnd (24) + ' ' + x.text
+                        + (x.st >= 2 ? '\n          Check: ' + x.fix + ' (' + x.step + ')' : '')).join ('\n')).join ('\n') + '\n');
+            }
+        }
+        return fail ('This build of the rig does not know "' + c.op + '". The page may be newer than the rig.');
+    };
     let keepLoops = true;       // crash recovery's Keep loops (the demo only remembers the switch)
     const demoStart = Date.now();
     const demoSockets = (t) =>
@@ -654,6 +842,7 @@ GR.makeDemoRig = (data) =>
                                           s.rig.locked = !! c.on; touch(); return ok(); }
         if (s.rig.locked && op !== 'report') return { ok: false, error: 'The rig is locked. Hold Unlock to carry on.' };
         if (op === 'feet.pick')         { feet.pickUntil = c.on ? now() + 3000 : 0; return ok(); }
+        if (op.startsWith ('bring.'))   return bringCommand (c);        // the Board check: nothing else on the pretend rig changes
         if (op === 'pedal')             { pedal (c.sw, !! c.down); return ok(); }
 
         commands++;

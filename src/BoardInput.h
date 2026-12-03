@@ -85,6 +85,11 @@ public:
         a push or a hold comes as well, between them. Set once, before use. */
     std::function<void (const KnobEvent&)> onKnob;
 
+    /** True while the board check has its page open (BoardCheck::isOn): a switch that goes down then, and its
+        let-go, and every knob message, go nowhere from here, so checking a switch starts no loop. Asked on the
+        MIDI thread. Set once, before use. */
+    std::function<bool()> heldForCheck;
+
     /** Raw MIDI from any device; only the board controller's switch and knob messages are used. Any thread. */
     void handleMidi (const juce::String& deviceName, const juce::MidiMessage& message);
 
@@ -105,6 +110,9 @@ private:
     std::array<KnobSeen, gigrig::board::numEncoders> knobs {};
     int messages = 0;
     double lastMessageMs = 0.0;
+
+    std::array<bool, gigrig::board::numSwitches> takenByCheck {};       // MIDI thread only: this press belongs to the board check
+    int heldBack = 0;
 
     std::array<PushOrHold, gigrig::board::numEncoders> pushes {};       // message thread only
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);

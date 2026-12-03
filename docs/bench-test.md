@@ -83,7 +83,7 @@ messages to USB.
 **The pin in the finished board.** Decided by Tom on 28 Nov 2026 and built into the board program:
 the pad keeps pin 14 (A0). Read one pin each, the footswitches, knobs and screens would fill all 42
 of the Teensy's easy pins and leave the pad nothing. So footswitches 1 to 16 are read by one small
-chip (an MCP23017) over two wires, which hands back fourteen pins: one for the pad, thirteen spare.
+chip (an MCP23017) over two wires, which hands back fourteen pins: one for the pad, one for the sense wire (4 Dec 2026), twelve spare.
 The whole map is below, under "The controller's pin map".
 
 ## The plywood test board (the "board" program)
@@ -143,10 +143,11 @@ a pin only moves with his say-so.
 | 34 | footswitch 18 (PAGE) |
 | 35 | spare |
 | 36, 37, 38 | ENC 6 (ADJUST): A, B, push |
-| 39, 40, 41 | spare (can measure a voltage) |
+| 39, 41 | spare (can measure a voltage) |
+| **40 (A16)** | **the sense wire**: the screens' 3.3 V through a 10 kΩ resistor, with a second 10 kΩ from this pin to ground |
 
-That is 28 pins with a job, pin 12 held, and 13 spare: 6, 7, 15, 16, 17, 20, 21, 22, 23, 35, 39,
-40, 41. Nothing is planned for the spares yet. Likely takers are the fan (a speed wire and a
+That is 29 pins with a job, pin 12 held, and 12 spare: 6, 7, 15, 16, 17, 20, 21, 22, 23, 35, 39,
+41. Nothing is planned for the spares yet. Likely takers are the fan (a speed wire and a
 "still turning" wire), and the Bluetooth keyboard part for turning Songbook Pro's pages if that is
 built (two wires).
 
@@ -195,6 +196,127 @@ that file too, so the app's self-test checks it against bouncing pretend contact
   so every switch and knob can be checked against the screen.
 - The report has a part **THE BOARD'S SWITCHES AND KNOBS** listing every switch and knob, what
   it does today, and which have not been seen yet.
+
+## The board check (4 Dec 2026)
+
+A guided test of the plywood test board, one part at a time, as you wire it. It is a screen of
+the phone and tablet page: **Rig**, then **Board check**, near the bottom. Prop the tablet
+beside the board in landscape. It needs this build of the app **and** the board program
+(`GigRig-Controller-Board.hex`) from the same release on the Teensy; an older board program, or
+the bench one, is told apart and you are asked to load the new one.
+
+**Nothing in it can hurt a gig.** With the page shut the app asks the controller nothing, sends
+the small screens nothing and counts nothing. With the page open, the board's footswitches and
+knobs go to the check alone: a press starts no loop and a turn moves nothing (the kick pad still
+plays its kick, so you can hear it). Close the page, or walk off with the tablet, and within
+three seconds the board plays again by itself.
+
+### The six stages
+
+Each is a button along the top with its score, and they can be done in any order and on
+different days: what a stage found is kept (in `board-check.txt` in the app's settings folder)
+and is marked "from an earlier sitting" next time. **Start again** clears one stage.
+
+| Stage | What it checks | How it knows |
+| --- | --- | --- |
+| **Controller** | The board's program answers, and so does the footswitch chip (MCP23017) | The app asks the controller once a second; the controller answers with every contact, the chip and the pad's pin |
+| **Power** | The screens' own 3.3 V: once before any screen is plugged in, once with every screen lit, and all the time through the sense wire | You measure with a multimeter and type the two readings in: 3.15 to 3.45 V passes. The sense wire's line fills itself in: a steady 3.0 to 3.6 V passes, and a drop of more than 0.15 V when the screens light is a Look |
+| **Screens** | Each of the 18 small screens shows its own number | Every screen shows its number; the one asked about flashes green. You tap what you see: its own number, another number, lit with no picture, dark, or a broken picture |
+| **Switches** | Each of the 18 footswitches, pressed and let go | The switch asked for flashes yellow on its own screen and on the page. It passes when its own press and let-go arrive |
+| **Knobs** | Each of the 6 encoders: clockwise, anticlockwise, push | The page asks for each move in turn and counts the clicks |
+| **Kick pad** | Quiet at rest, three stomps heard, and twenty footswitch presses that do not set it off | The controller reports how low and high the pad's pin has been each second, and every stomp with its height |
+
+On the left is the board as it sits in front of you (back row at the top, PAGE at its far left).
+Tap any tile to ask for that one out of turn. On the right is what to do now, what the rig saw,
+**what to check** when it has not passed (with the pin, the chip output or the plug by name), and
+a link to the step of the plywood test board page that built it.
+
+### What each fail means
+
+- **Controller, "No controller found"**: the USB lead, or the app was opened before the Teensy
+  was plugged in (the app listens again by itself once; if that does not find it, close and open
+  the app).
+- **Switch chip does not answer**: SDA and SCL (Teensy pins 18 and 19) swapped is the usual slip;
+  then VIN to the Teensy's 3.3V, GND, and A0 to A2 to ground. Until it answers, only SW 17 and
+  SW 18 can be read.
+- **A switch "arrived as SW n"**: you pressed the one asked for and another's number came in, so
+  the two wires are swapped at the plug or the chip. The page names both places.
+- **A switch "reads pressed all the time"**: its wire touches ground, or it is on the switch's
+  other pair of lugs (the pair that is joined until you press).
+- **A switch passes with "Look"**: its contact bounced for longer than most. It still works; it
+  may be one to swap for a spare.
+- **All three switches of one plug dead**: that plug's one ground wire (pin 4).
+- **A knob "counts backwards"**: swap its A and B wires. The page gives the two pin numbers.
+- **A knob sends nothing**: one of A or B is not reaching its pin, or the ground is missing (one
+  dead wire gives no count at all, not half).
+- **A screen dark**: its VCC, BL or ground. **Lit, no picture**: its CS wire, or a shared wire.
+  **Another number**: its CS wire is on the wrong chip output. **Broken picture**: a loose clock
+  or data wire, or the lead too long for the speed (one number in the controller's program: say
+  so in the report).
+- **Every screen on chip 2 or 3 wrong while chip 1's are right**: the wire that passes the data
+  along the chain (pin 9 of one chip to pin 14 of the next).
+- **Pad sits high at rest**: the diode to 3.3V is the wrong way round. **Pad jumps by itself**:
+  the 1 M resistor is missing, or the screens' clock next door is getting in (the cure is the
+  pad's second-choice pin, 22, and a new program).
+- **A footswitch sets the pad off**: raise the board pad's **Counts from** on the Kick pad tab
+  to just above the height shown, then **Start again** on that stage.
+
+### The sense wire (4 Dec 2026, Tom's go-ahead)
+
+One wire and two resistors let the rig read the screens' 3.3 V itself, so the Power stage shows it
+live and a sag when the screens light is caught without a multimeter in hand.
+
+- **Wiring:** from the screens' 3.3 V strip through a 10 kΩ resistor to **Teensy pin 40**, and a
+  second 10 kΩ resistor from pin 40 to ground. Both are in the resistor kit. **Never the strip
+  straight to the pin**: the two resistors halve the voltage and keep the Teensy safe if the screens'
+  supply is on while the Teensy is unplugged.
+- **What it is good for:** a supply that is missing, far too high (5 V on the strip) or too low, and
+  how far the voltage drops when the screens light. A drop is measured well, to about 0.01 V.
+- **What it is not:** exact. The Teensy measures against its own 3.3 V and the two resistors are only
+  nearly equal, so the figure can be about 0.15 V out either way (an estimate, not yet measured). The
+  multimeter's two lines stay, and stay the exact ones.
+- With no wire fitted the line waits at **To do** and nothing else is affected.
+- The pin is only read while the Board check page is asking, and for three seconds after.
+
+**Where the limits come from** (looked up 4 Dec 2026). The supply is a Pololu D24V22F3, which
+[Pololu gives](https://www.pololu.com/product/2857) as 3.3 V within 4%: 3.17 to 3.43 V. A
+[listing for this kind of 1.54 inch ST7789 screen](https://www.lcdwiki.com/1.54inch_IPS_Module)
+gives its supply as 3.3 V and its backlight as about 45 mA, so 18 screens draw about 0.8 A of the
+supply's 2.6 A. So the multimeter passes 3.15 to 3.45 V, and calls 3.0 to 3.15 V with every screen
+lit a Look. Tom's own screens' listing has not been read: if it gives other figures, change
+`voltsLow`, `voltsHigh` and `voltsSag` in `src/BoardCheck.h`.
+
+### Testing loose footswitches before they are fitted
+
+With only the Teensy and the board program (no chip, no screens): hold a loose footswitch's two
+lugs across Teensy pin 33 and GND, open **Switches**, tap **SW 17**, and press. It passes on a
+press and a let-go, and a switch whose contact bounces is marked **Look**. **Start again**
+between switches. Pin 34 and **SW 18** do the same, so two can be tried at once.
+
+### The report
+
+**Copy report** on the page copies the check's own part; the app's **Copy report** has it too,
+under **THE BOARD CHECK**. Every line is there with PASS, FAIL, LOOK or not done, and under each
+fail what to check and the build step.
+
+### For developers
+
+- Thinking: `src/BoardCheck.*` (no screen, no MIDI device; checked by `src/BoardCheckSelfTest.cpp`,
+  part `bringup`). Page: `remote/boardcheck.js`, live `bring`, orders `bring.*` (`docs/remote.md`).
+  **The rig decides every state and word; the page only draws.**
+- The controller's part is one question and one answer, in `firmware/shared/BoardControls.h`
+  (CC 80 asks; CC 81 to 92 answer: the closed contacts, the chip, the pad's lowest and highest
+  reading since the last answer, and the sense wire's reading; CC 90 is sent last). Only ever sent when asked. Only add numbers.
+- While the page asks (`bring.on`, once a second, a three-second lease): `BoardInput` holds the
+  board's switches and knobs (`heldForCheck`), and `SwitchScreens` is lent the check's tiles
+  (`takeOver`, `giveBack`) whether or not its own sending is on; handed back with sending off,
+  the output is shut again. **Off, the check opens, sends and holds nothing** (checks).
+- Each line's `step` and `link` point at Tom's plywood test board page (`BoardCheck::guideUrl`,
+  anchors `program`, `wiring`, `screen-plugs`, `tests`): if that page's steps are renumbered,
+  change the words here.
+- The ids in `board-check.txt` (`volts.*`, `seen.scr*`, `found.*`) are on Tom's disk: never
+  rename them, only add.
+- NOT YET RUN ON HARDWARE: every pass and fail above is proven against a pretend board only.
 
 ## What is proven and what is not
 

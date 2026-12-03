@@ -207,6 +207,9 @@ GR.sendValue = (key, c) =>
         }, 50);
 };
 
+/** An order that says nothing on the screen whatever comes back (a page asking again every second, as the Board check does). */
+GR.sendQuiet = (c) => backend.cmd (c).catch (() => ({ ok: false }));
+
 GR.report = () => backend.report();
 
 // ---------------------------------------------------------------- foot switches
