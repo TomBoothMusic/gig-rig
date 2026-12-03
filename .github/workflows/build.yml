@@ -189,10 +189,36 @@ jobs:
             GigRig-Controller-Board.hex
           if-no-files-found: error
 
+  # The page turner's program (a Seeed XIAO ESP32-S3: Songbook Pro's pages and songs over Bluetooth).
+  # Built here into the one file Tom loads; there is no board on a build machine, so this proves
+  # only that it compiles. Guide: docs/page-turner.md.
+  page-turner:
+    name: Page turner program
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install the build tool
+        run: pipx install platformio
+
+      - name: Build
+        run: |
+          pio run -d firmware/page-turner
+          pio pkg list -d firmware/page-turner
+          cp firmware/page-turner/.pio/build/xiao_esp32s3/GigRig-Page-Turner.bin GigRig-Page-Turner.bin
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: PageTurner
+          path: GigRig-Page-Turner.bin
+          if-no-files-found: error
+
   release:
     name: Publish download
-    # The controller's test program is added when it built, but can never hold up the app.
-    needs: [build, linux-install, controller]
+    # The controller's test program and the page turner's program are added when they built, but can never hold up the app.
+    needs: [build, linux-install, controller, page-turner]
     if: always() && needs.build.result == 'success' && needs.linux-install.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
@@ -221,6 +247,8 @@ jobs:
           `GigRig-Controller-Test.hex` is the test program for the board's controller (the Teensy),
           for the bench test of the small screens and the piezo pad. The bench test guide says how to load it.
           `GigRig-Controller-Board.hex` is the same for the plywood test board (all 17 screens, the footswitches and knobs).
+          `GigRig-Page-Turner.bin` is the program for the page turner (the small Bluetooth board that turns
+          Songbook Pro's pages). docs/page-turner.md in the project says how to load it.
           NOTES
           gh release create "build-$BUILD" downloads/* \
             --target "$GITHUB_SHA" \

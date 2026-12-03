@@ -35,6 +35,10 @@ public:
     /** Called after each scan with the names of the MIDI inputs now being listened to. */
     std::function<void (const juce::StringArray&)> onMidiOpened;
 
+    /** Opens every MIDI input afresh, with no scan of the audio devices: for a MIDI device plugged in after
+        the app opened (the page turner). */
+    void listenAgain();
+
     /** The MIDI listener, so the pedal can be given what arrives. */
     MidiMonitor& midi() noexcept        { return midiMonitor; }
 

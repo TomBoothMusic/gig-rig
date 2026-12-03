@@ -124,6 +124,7 @@ void RemoteApi::readLists()
 
     listsRead = true;
     listsAt = now;
+    midiOutputList = pages != nullptr ? pages->outputsAvailable() : juce::StringArray();
     presetList.clear();
 
     presetModels.clear();
@@ -460,6 +461,83 @@ juce::var RemoteApi::breakJson()
     return juce::var (b);
 }
 
+/** The page turner's settings (docs/page-turner.md). With no page turner (the self-test's pretend rigs) it reads as off. */
+juce::var RemoteApi::pagesJson()
+{
+    const auto set = pages != nullptr ? pages->settings() : PageTurner::Settings();
+    auto* p = obj();
+    p->setProperty ("on", set.on);
+    p->setProperty ("output", set.output);
+    p->setProperty ("outputs", strings (midiOutputList));
+    p->setProperty ("kind", set.kind == PageTurner::Kind::note ? "note" : set.kind == PageTurner::Kind::programChange ? "program" : "cc");
+    p->setProperty ("channel", set.channel);
+    p->setProperty ("first", set.first);
+    p->setProperty ("songs", set.songs == PageTurner::Songs::songbook ? "songbook" : set.songs == PageTurner::Songs::rig ? "rig" : "automatic");
+    p->setProperty ("messages", PageTurner::describeMessages (set));
+    return juce::var (p);
+}
+
+juce::String RemoteApi::doPages (const juce::String& op, const juce::var& c, juce::var& answer)
+{
+    if (pages == nullptr)
+        return "This rig has no page turner.";
+
+    if (op == "pages.set")
+    {
+        const auto key = c.getProperty ("key", {}).toString();
+        const auto value = c.getProperty ("value", {});
+        const auto word = value.toString();
+        auto s = pages->settings();
+
+        if (key == "on")                s.on = (bool) value;
+        else if (key == "output")       s.output = word;
+        else if (key == "kind")         s.kind = word == "note" ? PageTurner::Kind::note : word == "program" ? PageTurner::Kind::programChange : PageTurner::Kind::controlChange;
+        else if (key == "channel")      s.channel = (int) value;
+        else if (key == "first")        s.first = (int) value;
+        else if (key == "songs")        s.songs = word == "songbook" ? PageTurner::Songs::songbook : word == "rig" ? PageTurner::Songs::rig : PageTurner::Songs::automatic;
+        else                            return "The page turner has no \"" + key + "\".";
+
+        pages->setSettings (s);     // which limits every figure
+        return {};
+    }
+
+    if (op == "pages.turn")
+    {
+        const int action = (int) c.getProperty ("action", 0);
+
+        if (action < 1 || action > pagemsg::numActions)
+            return "The page turner can do 1 (page down), 2 (page up), 3 (next song) or 4 (previous song).";
+
+        answer = pages->turn (action);
+        return {};
+    }
+
+    if (op == "pages.mode")
+    {
+        const int mode = (int) c.getProperty ("mode", 0);
+
+        if (! pagemsg::isMode (mode))
+            return "The page turner can be 1 (Bluetooth MIDI), 2 (Bluetooth keyboard) or 3 (both).";
+
+        if (! pages->usesOwnBoard() || ! pages->canSend())
+            return "The rig's own page turner is not connected, so there is nothing to set.";
+
+        pages->setBoardMode (mode);
+        return {};
+    }
+
+    if (op == "pages.forget")
+    {
+        if (! pages->usesOwnBoard() || ! pages->canSend())
+            return "The rig's own page turner is not connected, so there is nothing to forget.";
+
+        pages->forgetTablet();
+        return {};
+    }
+
+    return "unknown";
+}
+
 juce::var RemoteApi::state()
 {
     typesSeen.clear();
@@ -564,6 +642,7 @@ juce::var RemoteApi::state()
     s->setProperty ("effects", effectsJson());
     s->setProperty ("mixer", mixerJson());
     s->setProperty ("breakMusic", breakJson());
+    s->setProperty ("pages", pagesJson());
 
     // The recordings on the drive (the Record screen's Recordings page). Names only: never a path from the disk.
     {
@@ -887,6 +966,15 @@ juce::var RemoteApi::live()
         bo->setProperty ("knobOnBreak", engine.venueKnob().onBreakMusic());
         bo->setProperty ("knob", engine.venueKnob().screen (juce::Time::getMillisecondCounterHiRes()));
         l->setProperty ("breakMusic", juce::var (bo));
+
+        // The page turner: how it stands just now (docs/page-turner.md).
+        auto* pg = obj();
+        pg->setProperty ("line", pages != nullptr ? pages->statusLine() : juce::String ("Off"));
+        pg->setProperty ("board", pages != nullptr && pages->usesOwnBoard() && pages->boardAnswering());
+        pg->setProperty ("mode", pages != nullptr && pages->boardAnswering() ? pagemsg::modeOfStatus (pages->boardStatus()) : 0);
+        pg->setProperty ("tablet", pages != nullptr && pages->songsGoToTablet());
+        pg->setProperty ("last", pages != nullptr ? pages->lastResult() : juce::String());
+        l->setProperty ("pages", juce::var (pg));
 
         auto& tuner = engine.tuner();
         const auto r = tuner.reading();
@@ -1895,6 +1983,7 @@ juce::var RemoteApi::command (const juce::var& c)
     else if (op.startsWith ("song.") || op.startsWith ("layout."))  error = doSongs (op, c, answer);
     else if (op.startsWith ("fx."))                                 error = doEffects (op, c, answer);
     else if (op.startsWith ("break.") || op.startsWith ("tuner.") || op == "knob")              error = doBreak (op, c, answer);
+    else if (op.startsWith ("pages."))                              error = doPages (op, c, answer);
     else if (op.startsWith ("mix."))                                error = doMixer (op, c, answer);
     else if (op.startsWith ("rec."))                                error = doRecord (op, c, answer);
     else if (op.startsWith ("recs.") || op.startsWith ("check."))   error = doRecordings (op, c, answer);

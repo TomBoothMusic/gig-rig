@@ -50,7 +50,7 @@ xvfb-run -a build/GigRig_artefacts/Release/GigRig --self-test result.txt
 ```
 
 The whole self-test takes a few minutes. While working on one part,
-`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`) in front of the
+`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`) in front of the
 last line runs only that part's checks. CI always runs all of them.
 
 Real audio and MIDI are proven only on Tom's hardware.
@@ -66,7 +66,7 @@ Real audio and MIDI are proven only on Tom's hardware.
   PipeWire masked so the app opens the interface directly through ALSA.
 - Builds: `~/gigrig/builds/<tag>/GigRig`, the one in use at `~/gigrig/current`.
   Launcher `~/.local/bin/gigrig` (restarts after a crash). Logs: `~/gigrig/logs/`.
-- App data: `~/.config/GigRig/` (`audio-settings.txt`, `loop-timing-2.txt`, `driver-delay.txt`, `kick-pad.txt`, `effects-rack.txt`, `mixer.txt`, `remote.txt`, `break-music.txt`, `expression-pedal.txt`, `tuner.txt`, `switch-screens.txt`).
+- App data: `~/.config/GigRig/` (`audio-settings.txt`, `loop-timing-2.txt`, `driver-delay.txt`, `kick-pad.txt`, `effects-rack.txt`, `mixer.txt`, `remote.txt`, `break-music.txt`, `expression-pedal.txt`, `tuner.txt`, `switch-screens.txt`, `page-turner.txt`).
   Tom's presets, songs and mixer set-ups: `~/Documents/GigRig/`. Moving them from the laptop: `docs/linux-setup.md`, B4.
 - Updates: `linux/update.sh` (the **Gig Rig: update** icon) fetches, self-tests and switches a build with no `sudo`; it never closes the running app without a yes. A fresh computer: `linux/bootstrap.sh`. The phone as break music: `linux/break-music.sh` (optional, unproven on hardware).
 - The desktop runs X11, so `import -window root shot.png` (ImageMagick) or
@@ -343,6 +343,21 @@ the board's 17 switches (`numPedalSwitches` 17, `numRc600Switches` 11; the song-
 `FX B` to `FX E` and link sources 200 to 205 are saved on Tom's disk: never renumber, only add). The Build and
 Effects Switches pages draw the board's three rows or the RC-600's (`GR.boardView` in `remote/core.js`).
 `firmware/shared/` is also used by the kick pad's messages: keep the two apart.
+
+## The page turner
+
+Built 3 Dec 2026 (Tom's go-ahead; **not run on hardware until Tom says so**); **`docs/page-turner.md` is the guide. Keep it true.**
+The PAGE switch (`PageModifier`, `src/Pedal.h`) asks for page down, page up, next song and previous song; `src/PageTurner.*` (no screen,
+checked by `src/PageTurnerSelfTest.cpp`, part `pages`) sends each as a MIDI message through one MIDI output: the rig's own page turner
+(`firmware/page-turner/`, a Seeed XIAO ESP32-S3 on a USB lead, a USB MIDI device named "GigRig Pages", CI's `GigRig-Page-Turner.bin`) or
+any other output Tom names (his WIDI Jack). The board is a Bluetooth MIDI device, a Bluetooth keyboard or both to the tablet (its mode);
+Songbook Pro learns the messages or keys as pedal actions, and its program changes come back through the board. **Songs stay Songbook
+Pro's job when a tablet is connected** (it sends its program change back); with none, the rig steps its own list. **Off by default, and
+off must open no MIDI output and send nothing** (a check). What the two programs say to each other **and the board's own logic** is one
+file built into both, `firmware/shared/PageMessages.h`: logic goes there, not in the board's `main.cpp`; only add message numbers. Which
+message turns a page is the app's choice (the board passes on whatever is not its own), so a change of mind never needs a new board
+program. Card: the remote page's Tools screen (`pages.*` orders). `page-turner.txt`'s words are on Tom's disk: never rename, only add.
+The app now opens up to three MIDI outputs (the controller for the pad, for the screens, and this one).
 
 ## The carry lock
 

@@ -128,8 +128,8 @@ that file too, so the app's self-test checks it against bouncing pretend contact
   SW 11 undo/redo (8), SW 12 all start/stop (9), SW 7 (bass) is CTL3 and SW 13 (FX A) is CTL4, so
   a song does the same from either pedal. SW 8 (tuner), SW 9 (tap), SW 14 to 17 (FX B to E) and SW 18 (PAGE) are
   the board's own. PAGE is a modifier (`PageModifier` in `src/Pedal.h`): held, FX D is previous song and FX E
-  next song, and their effects never hear those presses; tapped alone it is page down, held alone page up (counted
-  in the report until the Bluetooth keyboard part exists). With nothing else on them SW 8 turns the tuner on and off and SW 9 taps the
+  next song, and their effects never hear those presses; tapped alone it is page down, held alone page up (since
+  3 Dec 2026 the page turner sends all four to Songbook Pro, `docs/page-turner.md`). With nothing else on them SW 8 turns the tuner on and off and SW 9 taps the
   tempo; any of them can take an effect (Effects > Switches) or a combo (Build > Links). The phone
   and tablet draw the three rows once the controller has been heard, or when **Board** is picked
   on a Switches page. Each of the 17 screens shows the switch under it.

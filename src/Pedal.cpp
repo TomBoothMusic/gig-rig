@@ -414,7 +414,7 @@ juce::String PedalInput::reportText() const
     lines.add ("Board-only switches pressed (SW 8, SW 9, FX B to E, PAGE): " + (board.isEmpty() ? juce::String ("none") : board.joinIntoString (", ")));
     const auto made = pageKeys.counts();
     lines.add ("PAGE: " + juce::String (made[0]) + " previous song, " + juce::String (made[1]) + " next song (PAGE held + FX D or E), "
-               + juce::String (made[2]) + " page down (tap), " + juce::String (made[3]) + " page up (hold); pages are not sent anywhere yet (no Bluetooth keyboard part)");
+               + juce::String (made[2]) + " page down (tap), " + juce::String (made[3]) + " page up (hold); where they went is in the page turner's part of this report");
     return lines.joinIntoString ("\n") + "\n";
 }
 

@@ -170,6 +170,13 @@ for an effect or an output), then the button down the left that holds the contro
 | **Mute: Guitars only / Main mix / Nothing** (Tuner) | While tuning, silence |
 | **Input**, **A =**, **Full screen** (Tuner) | Listen to, Tune A to, Fill the screen |
 | **Restart**, **Fade up**, **Fade down** (Break music) | From the start, Bring the music up, Fade it down |
+| **Pages** (Tools, 3 Dec 2026) | The page turner: Songbook Pro's pages and songs from the rig (`docs/page-turner.md`) |
+| **Page ▾**, **Page ▴**, **◂ Song**, **Song ▸** (Pages) | Page down, Page up, Previous song, Next song: what the PAGE switch asks for, by hand |
+| **Tablet** / **No tablet** (Pages) | Next and previous song go to Songbook Pro / step the rig's own song list |
+| **Out** (Pages) | Where page turns are sent: **Rig page turner** (the small Bluetooth board) or another MIDI output |
+| **Songs: Auto / Songbook / Rig** (Pages) | Who changes the song: Songbook Pro when a tablet is connected and the rig when not / always Songbook Pro / always the rig's own list |
+| **Msg: CC / Note / PC**, **Ch**, **First** (Pages) | The kind of MIDI message that turns a page (control change, note, program change), its MIDI channel, and the number of the first of the four |
+| **Mode: BT MIDI / BT keys / Both** (Pages) | What the page turner is to the tablet: a Bluetooth MIDI device, a Bluetooth keyboard, or both |
 | **Rec > Play > Dub** (Build, Options) | After recording a track plays, then overdubs on the next press |
 | **Restart: In place / First bar / First note** (Build) | When started again it comes back ... |
 | **Stop: Immediate / Loop end** (Build) | When stopped it stops ... |
