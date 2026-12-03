@@ -1,5 +1,6 @@
 #include "AudioEngine.h"
 #include "BoardCheck.h"
+#include "BoardPins.h"
 #include "BoardInput.h"
 #include "KickPad.h"
 #include "PadMessages.h"
@@ -213,9 +214,9 @@ void runBoardCheckSelfTest (const Check& check)
         b.answer (healthy());
         b.run (3000.0, BoardCheck::stageSwitches, false);
         const auto total = b.check.sum (-1);
-        check (! b.check.isOn() && b.asked == 0 && b.tilesShown == 0 && b.givenBack == 0 && total.pass + total.fail + total.look == 0 && total.of == 49
+        check (! b.check.isOn() && b.asked == 0 && b.tilesShown == 0 && b.givenBack == 0 && total.pass + total.fail + total.look == 0 && total.of == 50
                  && b.check.reportText().contains ("Not started") && b.check.stateText().isEmpty(),
-               "board check: with its page shut it asks the controller nothing, shows nothing on the screens and counts nothing a gig sends (49 checks, none started)");
+               "board check: with its page shut it asks the controller nothing, shows nothing on the screens and counts nothing a gig sends (50 checks, none started)");
     }
 
     // ---- on: asks once a second, and lets go by itself when the page stops asking ----
@@ -502,6 +503,38 @@ void runBoardCheckSelfTest (const Check& check)
                "3.15 to 3.45 V passes, above is a fail before a screen is risked, and a sag under load is named");
     }
 
+    // ---- the same 3.3 V, read by the controller through the sense wire ----
+    {
+        const auto at = [] (double volts) { bc::Checkup c; c.chipAnswering = true; c.sense = juce::roundToInt (volts / 2.0 / 3.3 * 4095.0); return c; };
+        const auto roundTrip = std::abs (BoardCheck::senseVolts (at (3.3).sense) - 3.3) < 0.002 && bc::isCheckMessage (bc::channel, bc::ccCheckSenseLow);
+
+        Bench b;
+        b.runAnswering (3000.0, BoardCheck::stagePower, at (0.0));
+        const bool noWire = b.state ("sense") == State::waiting && b.line ("sense").fix.contains ("pin " + juce::String (gigrig::pins::screenSense));
+
+        b.runAnswering (1000.0, BoardCheck::stagePower, at (1.7));          // caught half way up as the supply comes on: not believed
+        b.runAnswering (3000.0, BoardCheck::stagePower, at (3.31));
+        const bool good = b.state ("sense") == State::pass && b.line ("sense").text.contains ("about 3.31 V now") && b.state ("power") == State::waiting;
+
+        b.runAnswering (3000.0, BoardCheck::stagePower, at (3.10));         // the screens light and it drops
+        const bool sags = b.state ("sense") == State::look && b.line ("sense").text.contains ("sags") && b.line ("sense").fix.contains ("thicker wire");
+
+        b.runAnswering (2000.0, BoardCheck::stagePower, at (0.0));          // the supply switched off: no new verdict
+        const bool offKeeps = b.state ("sense") == State::look && b.line ("sense").text.contains ("supply is off");
+
+        b.check.reset (BoardCheck::stagePower);
+        b.runAnswering (3000.0, BoardCheck::stagePower, at (4.95));
+        const bool high = b.state ("sense") == State::fail && b.line ("sense").text.contains ("too high");
+
+        b.check.reset (BoardCheck::stagePower);
+        b.runAnswering (3000.0, BoardCheck::stagePower, at (2.6));
+        const bool low = b.state ("sense") == State::fail && b.line ("sense").text.contains ("too low");
+
+        check (roundTrip && noWire && good && sags && offKeeps && high && low,
+               "board check: the sense wire lets the rig read the screens' 3.3 V itself: nothing fitted waits, a steady 3.0 to 3.6 V passes, a drop of more "
+               "than 0.15 V when the screens light is named, 5 V fails, a reading caught as the supply comes on is not believed, and it never fills in the multimeter's lines");
+    }
+
     // ---- the kick pad ----
     {
         Bench b;
@@ -710,7 +743,7 @@ void runBoardCheckSelfTest (const Check& check)
             Bench b;
             api.setBoardCheck (&b.check);
             const auto shut = api.live()["bring"];
-            const bool shutSmall = (bool) shut["can"] && ! (bool) shut["on"] && (int) shut["of"] == 49 && shut["stages"].size() == BoardCheck::numStages
+            const bool shutSmall = (bool) shut["can"] && ! (bool) shut["on"] && (int) shut["of"] == 50 && shut["stages"].size() == BoardCheck::numStages
                                 && shut["lines"].isVoid() && shut["stages"][3]["name"].toString() == "Switches" && (int) shut["stages"][3]["of"] == 18;
 
             const bool opened = fine (cmd ("{\"op\":\"bring.on\",\"stage\":3}")) && b.check.isOn() && ! fine (cmd ("{\"op\":\"bring.on\",\"stage\":9}"));

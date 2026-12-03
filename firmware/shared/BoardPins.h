@@ -46,6 +46,13 @@ constexpr int numBenchScreens = 3;
 constexpr int benchScreenSelect[numBenchScreens] = { 10, 7, 6 };   // bench build: one CS wire per screen
 
 //==============================================================================
+// The sense wire (board build; Tom's go-ahead, 4 Dec 2026): lets the board check read the screens' own
+// 3.3 V. Never straight to the pin: the screens' 3.3 V goes through one resistor to this pin, and a second
+// resistor of the same value goes from this pin to ground, so the pin sees half (and is safe if the
+// screens' supply is on while the Teensy is off). Only read while the board check is asking.
+constexpr int screenSense = 40;         // marked 40 and A16 on the Teensy; 39 and 41 beside it are spare
+
+//==============================================================================
 // The footswitches (board build). 1 to 16 are on the MCP23017: switch 1 to 8 on its GPA0 to
 // GPA7, switch 9 to 16 on GPB0 to GPB7, its A0, A1 and A2 to ground (address 0x20).
 constexpr int switchChipData = 18;      // SDA: the Teensy's two-wire pins are fixed on 18 and 19
@@ -85,6 +92,7 @@ constexpr int jobsOnBoard (int pin)
     jobs += pin == switchChipClock;
     jobs += pin == switch17;
     jobs += pin == switch18;
+    jobs += pin == screenSense;
 
     for (int i = 0; i < board::numEncoders; ++i)
     {
@@ -126,7 +134,7 @@ constexpr bool boardHasNoClash()
     for (int pin = 0; pin < numTeensyPins; ++pin)
         jobs += jobsOnBoard (pin);
 
-    return jobs == 11 + 3 * board::numEncoders;     // a pin number off the end of the Teensy would be missing here
+    return jobs == 12 + 3 * board::numEncoders;     // a pin number off the end of the Teensy would be missing here
 }
 
 constexpr bool benchHasNoClash()
@@ -161,11 +169,18 @@ constexpr bool quietSpare (int pin)
     return canMeasure (pin) && jobsOnBoard (pin) == 0 && jobsOnBoard (pin - 1) == 0 && jobsOnBoard (pin + 1) == 0;
 }
 
+/** The same for a pin that has its own job: able to measure, one job, nothing on either side of it. */
+constexpr bool quietSpareBut (int pin)
+{
+    return canMeasure (pin) && jobsOnBoard (pin) == 1 && jobsOnBoard (pin - 1) == 0 && jobsOnBoard (pin + 1) == 0;
+}
+
 // A build with a clash stops here, in the controller's build and the app's alike.
 static_assert (boardHasNoClash(), "two jobs on one Teensy pin in the board build");
 static_assert (benchHasNoClash(), "two jobs on one Teensy pin in the bench build");
 static_assert (canMeasure (pad), "the kick pad must be on a pin that can measure a voltage");
 static_assert (quietSpare (padSecondChoice), "the pad's second-choice pin must be spare, able to measure, with spare neighbours");
+static_assert (quietSpareBut (screenSense), "the sense wire must be on a pin that can measure a voltage, with spare neighbours");
 static_assert (switchesOnChip + 2 == board::numSwitches, "every footswitch needs a pin: 16 on the chip, two on the Teensy");
 
 } // namespace pins

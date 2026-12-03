@@ -16,14 +16,16 @@
 //   The board check (added 4 Dec 2026; docs/bench-test.md, "The board check"):
 //   App to controller:
 //     CC 80 = "say how the board stands" (any value)
-//   Controller to app, in answer, all ten in one go:
+//   Controller to app, in answer, all twelve in one go:
 //     CC 81 to 84 = the contacts that are closed right now, seven to a message: footswitch 1 to 18,
 //                   then the pushes of ENC 1 to 6
 //     CC 85 = 1 if the footswitch chip (MCP23017) is answering, + 2 if it has stopped answering
 //             at least once since the last answer
 //     CC 86 / CC 87 = the lowest reading on the kick pad's pin since the last answer (upper part,
 //                     lower part; see checkHigh), CC 88 / CC 89 = the highest
-//     CC 90 = the number of this answer's kind (checkProgram); the answer is whole when it lands
+//     CC 91 / CC 92 = the screens' 3.3 V as the sense wire reads it (upper part, lower part): half the
+//                     voltage, 0 to 4095 for 0 to the Teensy's own 3.3 V; near 0 with no wire fitted
+//     CC 90 = the number of this answer's kind (checkProgram), sent last; the answer is whole when it lands
 //   A controller with a program older than this says nothing to CC 80, which is how the app knows.
 //
 // Footswitch numbers are the design doc's (Control, the mock-up): 1 to 6 the front row (the
@@ -113,9 +115,11 @@ constexpr int firstCheckClosedCC = 81;  // 81 to 84
 constexpr int ccCheckChip = 85;
 constexpr int ccCheckPadLowHigh = 86, ccCheckPadLowLow = 87;
 constexpr int ccCheckPadHighHigh = 88, ccCheckPadHighLow = 89;
-constexpr int ccCheckEnd = 90;
+constexpr int ccCheckEnd = 90;                      // sent last, whatever its number
+constexpr int ccCheckSenseHigh = 91, ccCheckSenseLow = 92;
+constexpr int ccCheckLast = 92;
 constexpr int checkProgram = 1;
-constexpr int numCheckMessages = 10;
+constexpr int numCheckMessages = 12;
 constexpr int numContacts = numSwitches + numEncoders;      // footswitches first, then the knobs' pushes
 
 /** A reading of the pad's pin, 0 to 4095, as the two parts a pair of CCs carries. */
@@ -126,7 +130,7 @@ inline int checkJoin (int high, int low) noexcept           { return ((high & 63
 /** True for any message of the board check, either way. */
 inline bool isCheckMessage (int midiChannel, int number) noexcept
 {
-    return midiChannel == channel && number >= ccCheckAsk && number <= ccCheckEnd;
+    return midiChannel == channel && number >= ccCheckAsk && number <= ccCheckLast;
 }
 
 /** How the board stands at one moment, as the controller tells it. */
@@ -136,6 +140,7 @@ struct Checkup
     bool chipAnswering = false;         // the MCP23017 that reads footswitches 1 to 16
     bool chipDropped = false;           // it stopped answering at least once since the last answer
     int padLowest = 0, padHighest = 0;  // the pad's pin since the last answer, 0 to 4095
+    int sense = 0;                      // the sense wire's pin, 0 to 4095: half the screens' 3.3 V against the Teensy's own 3.3 V
     int program = 0;
 
     bool isClosed (int contact) const noexcept              { return (closed & (1u << contact)) != 0; }
@@ -153,6 +158,8 @@ struct Checkup
         out[n++] = { ccCheckPadLowLow, checkLow (padLowest) };
         out[n++] = { ccCheckPadHighHigh, checkHigh (padHighest) };
         out[n++] = { ccCheckPadHighLow, checkLow (padHighest) };
+        out[n++] = { ccCheckSenseHigh, checkHigh (sense) };
+        out[n++] = { ccCheckSenseLow, checkLow (sense) };
         out[n++] = { ccCheckEnd, checkProgram };
         return n;
     }
@@ -179,9 +186,11 @@ public:
         else if (number == ccCheckPadLowLow)    { part.padLowest = checkJoin (lowHigh, value); got |= 64; }
         else if (number == ccCheckPadHighHigh)  { highHigh = value; got |= 128; }
         else if (number == ccCheckPadHighLow)   { part.padHighest = checkJoin (highHigh, value); got |= 256; }
+        else if (number == ccCheckSenseHigh)    { senseHigh = value; got |= 512; }
+        else if (number == ccCheckSenseLow)     { part.sense = checkJoin (senseHigh, value); got |= 1024; }
         else if (number == ccCheckEnd)
         {
-            const bool all = got == 511;        // an answer with a piece missing is thrown away, never half believed
+            const bool all = got == 2047;        // an answer with a piece missing is thrown away, never half believed
             got = 0;
 
             if (! all)
@@ -197,7 +206,7 @@ public:
 
 private:
     Checkup part;
-    int got = 0, lowHigh = 0, highHigh = 0;
+    int got = 0, lowHigh = 0, highHigh = 0, senseHigh = 0;
 };
 
 //==============================================================================

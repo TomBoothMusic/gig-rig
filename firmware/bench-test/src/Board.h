@@ -19,4 +19,8 @@ void fromComputer (int midiChannel, int number, int value);
     with one writer each way, so nothing needs interrupts switched off. */
 extern volatile int padLowest, padHighest;
 
+/** The sense wire (pins::screenSense), for the board check: the latest steadied reading, 0 to 4095 (-1 = none yet), and how
+    many more readings to take. main.cpp's pad timer takes one every tenth of a second while the app is asking, and none otherwise. */
+extern volatile int screenSense, senseReadsLeft;
+
 }

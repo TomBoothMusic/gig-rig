@@ -318,7 +318,7 @@ until Tom says so. It is a test program, not the final board's controller progra
 reads 17 footswitches (an MCP23017) and 6 knobs. The messages and the switch and knob logic are one shared
 file, `firmware/shared/BoardControls.h` (only add numbers), checked by `src/BoardSelfTest.cpp` (part `board`).
 Every pin of the controller is in `firmware/shared/BoardPins.h` (3 Dec 2026): sixteen footswitches on the MCP23017 leave the kick pad
-pin 14 and thirteen pins spare; a clash stops the build; the table is `docs/bench-test.md`, "The controller's pin map" (keep the file,
+pin 14, the sense wire pin 40 (the screens' 3.3 V through two 10 k resistors, read only while the board check asks) and twelve pins spare; a clash stops the build; the table is `docs/bench-test.md`, "The controller's pin map" (keep the file,
 that table and Tom's test board page in step; once Tom has soldered, a pin moves only with his say-so).
 The app takes them in `src/BoardInput.*` (every board switch is a pedal switch, `src/Pedal.h`
 `pedalSwitchForBoardSwitch`: eleven on the RC-600's numbers, SW 8 tuner, SW 9 tap and FX B to E the board's own, 11 to 16) and `src/BoardKnobs.*` (ENC 5 the venue knob, ENC 6 the board screen's Adjust knob
@@ -328,7 +328,7 @@ through the live data's `adj`, ENC 1 + ENC 6 the carry lock; every knob asks `Ri
 **The board check** (4 Dec 2026, Tom's parts on the way; **not run on hardware until Tom says so**): the Rig screen's **Board check**
 (`remote/boardcheck.js`, live `bring`, orders `bring.*`) walks Tom through the test board part by part as he wires it: Controller, Power,
 Screens, Switches, Knobs, Kick pad. All the thinking is `src/BoardCheck.*` (no screen; checks `src/BoardCheckSelfTest.cpp`, part `bringup`);
-**the rig decides every state and word, the page only draws.** The controller answers one question (`BoardControls.h`, CC 80 asks, CC 81 to 90
+**the rig decides every state and word, the page only draws.** The controller answers one question (`BoardControls.h`, CC 80 asks, CC 81 to 92
 answer; only add). While the page asks (once a second, a three-second lease) `BoardInput` holds the board's switches and knobs and
 `SwitchScreens` is lent the check's tiles; **off, it opens, sends and holds nothing** (checks). Each line names the step of Tom's test board
 page that built it (`BoardCheck::guideUrl` and its anchors: keep in step with that page). `board-check.txt`'s ids are on Tom's disk: never

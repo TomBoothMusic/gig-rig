@@ -83,7 +83,7 @@ messages to USB.
 **The pin in the finished board.** Decided by Tom on 28 Nov 2026 and built into the board program:
 the pad keeps pin 14 (A0). Read one pin each, the footswitches, knobs and screens would fill all 42
 of the Teensy's easy pins and leave the pad nothing. So footswitches 1 to 16 are read by one small
-chip (an MCP23017) over two wires, which hands back fourteen pins: one for the pad, thirteen spare.
+chip (an MCP23017) over two wires, which hands back fourteen pins: one for the pad, one for the sense wire (4 Dec 2026), twelve spare.
 The whole map is below, under "The controller's pin map".
 
 ## The plywood test board (the "board" program)
@@ -143,10 +143,11 @@ a pin only moves with his say-so.
 | 34 | footswitch 18 (PAGE) |
 | 35 | spare |
 | 36, 37, 38 | ENC 6 (ADJUST): A, B, push |
-| 39, 40, 41 | spare (can measure a voltage) |
+| 39, 41 | spare (can measure a voltage) |
+| **40 (A16)** | **the sense wire**: the screens' 3.3 V through a 10 kΩ resistor, with a second 10 kΩ from this pin to ground |
 
-That is 28 pins with a job, pin 12 held, and 13 spare: 6, 7, 15, 16, 17, 20, 21, 22, 23, 35, 39,
-40, 41. Nothing is planned for the spares yet. Likely takers are the fan (a speed wire and a
+That is 29 pins with a job, pin 12 held, and 12 spare: 6, 7, 15, 16, 17, 20, 21, 22, 23, 35, 39,
+41. Nothing is planned for the spares yet. Likely takers are the fan (a speed wire and a
 "still turning" wire), and the Bluetooth keyboard part for turning Songbook Pro's pages if that is
 built (two wires).
 
@@ -219,7 +220,7 @@ and is marked "from an earlier sitting" next time. **Start again** clears one st
 | Stage | What it checks | How it knows |
 | --- | --- | --- |
 | **Controller** | The board's program answers, and so does the footswitch chip (MCP23017) | The app asks the controller once a second; the controller answers with every contact, the chip and the pad's pin |
-| **Power** | The screens' own 3.3 V: once before any screen is plugged in, once with every screen lit | You measure with a multimeter and type the reading in. 3.15 to 3.45 V passes. The controller cannot measure this itself |
+| **Power** | The screens' own 3.3 V: once before any screen is plugged in, once with every screen lit, and all the time through the sense wire | You measure with a multimeter and type the two readings in: 3.15 to 3.45 V passes. The sense wire's line fills itself in: a steady 3.0 to 3.6 V passes, and a drop of more than 0.15 V when the screens light is a Look |
 | **Screens** | Each of the 18 small screens shows its own number | Every screen shows its number; the one asked about flashes green. You tap what you see: its own number, another number, lit with no picture, dark, or a broken picture |
 | **Switches** | Each of the 18 footswitches, pressed and let go | The switch asked for flashes yellow on its own screen and on the page. It passes when its own press and let-go arrive |
 | **Knobs** | Each of the 6 encoders: clockwise, anticlockwise, push | The page asks for each move in turn and counts the clicks |
@@ -260,6 +261,31 @@ a link to the step of the plywood test board page that built it.
 - **A footswitch sets the pad off**: raise the board pad's **Counts from** on the Kick pad tab
   to just above the height shown, then **Start again** on that stage.
 
+### The sense wire (4 Dec 2026, Tom's go-ahead)
+
+One wire and two resistors let the rig read the screens' 3.3 V itself, so the Power stage shows it
+live and a sag when the screens light is caught without a multimeter in hand.
+
+- **Wiring:** from the screens' 3.3 V strip through a 10 kΩ resistor to **Teensy pin 40**, and a
+  second 10 kΩ resistor from pin 40 to ground. Both are in the resistor kit. **Never the strip
+  straight to the pin**: the two resistors halve the voltage and keep the Teensy safe if the screens'
+  supply is on while the Teensy is unplugged.
+- **What it is good for:** a supply that is missing, far too high (5 V on the strip) or too low, and
+  how far the voltage drops when the screens light. A drop is measured well, to about 0.01 V.
+- **What it is not:** exact. The Teensy measures against its own 3.3 V and the two resistors are only
+  nearly equal, so the figure can be about 0.15 V out either way (an estimate, not yet measured). The
+  multimeter's two lines stay, and stay the exact ones.
+- With no wire fitted the line waits at **To do** and nothing else is affected.
+- The pin is only read while the Board check page is asking, and for three seconds after.
+
+**Where the limits come from** (looked up 4 Dec 2026). The supply is a Pololu D24V22F3, which
+[Pololu gives](https://www.pololu.com/product/2857) as 3.3 V within 4%: 3.17 to 3.43 V. A
+[listing for this kind of 1.54 inch ST7789 screen](https://www.lcdwiki.com/1.54inch_IPS_Module)
+gives its supply as 3.3 V and its backlight as about 45 mA, so 18 screens draw about 0.8 A of the
+supply's 2.6 A. So the multimeter passes 3.15 to 3.45 V, and calls 3.0 to 3.15 V with every screen
+lit a Look. Tom's own screens' listing has not been read: if it gives other figures, change
+`voltsLow`, `voltsHigh` and `voltsSag` in `src/BoardCheck.h`.
+
 ### Testing loose footswitches before they are fitted
 
 With only the Teensy and the board program (no chip, no screens): hold a loose footswitch's two
@@ -279,8 +305,8 @@ fail what to check and the build step.
   part `bringup`). Page: `remote/boardcheck.js`, live `bring`, orders `bring.*` (`docs/remote.md`).
   **The rig decides every state and word; the page only draws.**
 - The controller's part is one question and one answer, in `firmware/shared/BoardControls.h`
-  (CC 80 asks; CC 81 to 90 answer: the closed contacts, the chip, the pad's lowest and highest
-  reading since the last answer). Only ever sent when asked. Only add numbers.
+  (CC 80 asks; CC 81 to 92 answer: the closed contacts, the chip, the pad's lowest and highest
+  reading since the last answer, and the sense wire's reading; CC 90 is sent last). Only ever sent when asked. Only add numbers.
 - While the page asks (`bring.on`, once a second, a three-second lease): `BoardInput` holds the
   board's switches and knobs (`heldForCheck`), and `SwitchScreens` is lent the check's tiles
   (`takeOver`, `giveBack`) whether or not its own sending is on; handed back with sending off,

@@ -216,6 +216,13 @@ void answerCheck()
     c.padLowest = low > high ? 0 : low;     // no reading in between (it cannot happen): say nothing alarming
     c.padHighest = high;
 
+    if (senseReadsLeft <= 0)
+        screenSense = -1;                   // the last reading is from an earlier sitting: start again
+
+    const int sense = screenSense;
+    c.sense = sense < 0 ? 0 : sense;
+    senseReadsLeft = 30;                    // read the sense wire for the next three seconds, then leave the pin alone again
+
     Message out[numCheckMessages];
     const int n = c.messages (out);
 
@@ -225,6 +232,7 @@ void answerCheck()
 } // namespace
 
 volatile int padLowest = 4095, padHighest = 0;
+volatile int screenSense = -1, senseReadsLeft = 0;
 
 void fromComputer (int midiChannel, int number, int)
 {
@@ -281,6 +289,7 @@ void service()
 namespace board
 {
 volatile int padLowest = 4095, padHighest = 0;
+volatile int screenSense = -1, senseReadsLeft = 0;
 
 void begin()    {}
 void service()  {}

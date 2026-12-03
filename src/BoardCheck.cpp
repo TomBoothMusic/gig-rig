@@ -297,6 +297,7 @@ void BoardCheck::forget (int s)
             break;
         case stagePower:
             volts[0] = volts[1] = -1.0;
+            senseLowest = senseHighest = -1.0;
             break;
         case stageScreens:
             screenSeen.fill (seenNothing);
@@ -650,6 +651,25 @@ void BoardCheck::checkup (const bc::Checkup& c, double t)
     asksUnanswered = 0;
     chipDrops += c.chipDropped ? 1 : 0;
 
+    // The sense wire. A reading counts once two answers in a row agree, so the moment the supply is switched on or off
+    // (a reading caught half way) is never taken for a low supply.
+    {
+        const double v = senseVolts (c.sense);
+        const double was = senseNow;
+        senseBefore = senseNow;
+        senseNow = v >= senseFitted ? v : -1.0;
+
+        if (senseNow >= 0.0 && senseBefore >= 0.0 && std::abs (senseNow - senseBefore) < 0.05)
+        {
+            const double steady = juce::jmin (senseNow, senseBefore);
+            senseLowest = senseLowest < 0.0 ? steady : juce::jmin (senseLowest, steady);
+            senseHighest = juce::jmax (senseHighest, juce::jmax (senseNow, senseBefore));
+        }
+
+        if (std::abs (senseNow - was) >= 0.02)
+            changed = true;
+    }
+
     for (int i = 0; i < bc::numContacts; ++i)
     {
         auto& since = closedSince[(size_t) i];
@@ -854,6 +874,47 @@ std::vector<BoardCheck::Line> BoardCheck::linesAt (double t) const
 
         add (stagePower, -1, i == 0 ? "power" : "powerload", i == 0 ? "3.3 V, no screens" : "3.3 V, screens lit", state, text, fix,
              "Step 3, Wiring: The rest, one line each (Screen power)", "wiring");
+    }
+
+    // The same 3.3 V as the controller reads it through the sense wire: rougher, but it is there all the time.
+    {
+        State state = State::waiting;
+        juce::String text = "Nothing on the sense wire yet. Once it is fitted and the screens' supply is on, the rig reads the 3.3 V by itself.";
+        juce::String fix = "The sense wire: from the screens' 3.3 V strip through one 10 k resistor to Teensy pin " + juce::String (pins::screenSense)
+                           + ", and a second 10 k resistor from pin " + juce::String (pins::screenSense) + " to ground. Never the strip straight to the pin. "
+                             "Reads nothing: the screens' supply is off, the wire is on another pin, or the controller's program is older than this check. "
+                             "Reads far off while the multimeter reads right: the two resistors are not the same value.";
+        const auto about = [] (double v) { return "about " + juce::String (v, 2) + " V"; };
+        const juce::String now = senseNow >= 0.0 ? about (senseNow) + " now" : juce::String ("nothing now (the supply is off)");
+
+        if (senseHighest >= 0.0)
+        {
+            if (senseHighest > senseHigh)
+            {
+                state = State::fail;
+                text = "Read " + about (senseHighest) + ", " + now + ": too high for the screens. Unplug the charger before a screen goes on.";
+            }
+            else if (senseLowest < senseLow)
+            {
+                state = State::fail;
+                text = "Read " + about (senseLowest) + ", " + now + ": too low.";
+            }
+            else if (senseHighest - senseLowest > senseSag)
+            {
+                state = State::look;
+                text = "Drops from " + about (senseHighest) + " to " + about (senseLowest) + " (" + now + "): it sags when the screens light.";
+                fix = "Run the 3.3 V in thicker wire, or feed each row strip with its own wire from the Pololu board's VOUT. "
+                      "Measure at the Pololu's VOUT too: if it is low there, the charger is too weak (it should give 2 A).";
+            }
+            else
+            {
+                state = State::pass;
+                text = "Reads " + now + ", steady (between " + juce::String (senseLowest, 2) + " and " + juce::String (senseHighest, 2)
+                         + " V this sitting). The sense wire is good to about " + juce::String (senseRough, 2) + " V: the multimeter's two lines are the exact ones.";
+            }
+        }
+
+        add (stagePower, -1, "sense", "3.3 V, sense wire", state, text, fix, "Step 3, Wiring: The rest, one line each (Sense wire)", "wiring");
     }
 
     //==============================================================================

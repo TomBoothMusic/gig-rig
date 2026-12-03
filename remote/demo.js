@@ -539,6 +539,12 @@ GR.makeDemoRig = (data) =>
                  'Step 3, Wiring: The rest, one line each (Screen power)', 'wiring');
         });
 
+        add (1, -1, 'sense', '3.3 V, sense wire', on ? 1 : 0,
+             on ? 'Reads about 3.31 V now, steady (between 3.30 and 3.32 V this sitting). The sense wire is good to about 0.15 V: the multimeter\'s two lines are the exact ones.'
+                : 'Nothing on the sense wire yet. Once it is fitted and the screens\' supply is on, the rig reads the 3.3 V by itself.',
+             'The sense wire: from the screens\' 3.3 V strip through one 10 k resistor to Teensy pin 40, and a second 10 k resistor from pin 40 to ground. Never the strip straight to the pin.',
+             'Step 3, Wiring: The rest, one line each (Sense wire)', 'wiring');
+
         for (let i = 0; i < 18; i++)
         {
             const seen = bring.scr[i] || 0;

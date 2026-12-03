@@ -62,7 +62,18 @@ public:
     static constexpr int padQuietLevel = 60;            // at rest the pad's pin stays under this (a hit counts from 80)
     static constexpr int padStuckLevel = 500;           // at rest it never sits this high unless something is wired wrong
     static constexpr int crossPressesWanted = 20;
+    /** The multimeter's limits. Where they come from (looked up 4 Dec 2026): the screens' 3.3 V is made by a Pololu D24V22F3,
+        which its maker gives as 3.3 V within 4% (3.17 to 3.43 V), and listings for this kind of 1.54 inch ST7789 screen give its
+        supply as 3.3 V with about 45 mA for the backlight. So a healthy supply reads 3.15 to 3.45 V; under load a reading down to
+        3.0 V still works but is worth a look. Tom's own screens' listing has not been read: change these if it says otherwise. */
     static constexpr double voltsLow = 3.15, voltsHigh = 3.45, voltsSag = 3.0;
+
+    /** The sense wire (pins::screenSense, through two equal resistors). It is rougher than a multimeter (the Teensy measures
+        against its own 3.3 V, and the two resistors are only nearly equal: about 0.15 V either way, an estimate), so its limits
+        are wider and it never stands in for the multimeter's lines. A change between two of its own readings is far more exact,
+        which is what the sag limit uses. */
+    static constexpr double senseFitted = 1.0, senseLow = 3.0, senseHigh = 3.6, senseSag = 0.15, senseRough = 0.15;
+    static double senseVolts (int reading) noexcept             { return reading / 4095.0 * 3.3 * 2.0; }
 
     struct Line
     {
@@ -214,6 +225,7 @@ private:
     std::array<double, board::numContacts> closedSince;
 
     double volts[2] = { -1.0, -1.0 };
+    double senseNow = -1.0, senseBefore = -1.0, senseLowest = -1.0, senseHighest = -1.0;     // volts; under 0 = nothing read
     std::array<int, tile::maxScreens> screenSeen {};
     std::array<Sw, board::numSwitches> switches {};
     std::array<Enc, board::numEncoders> knobs {};
