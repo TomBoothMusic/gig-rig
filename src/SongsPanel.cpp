@@ -22,7 +22,7 @@ SongsPanel::SongsPanel (AudioEngine& e, SongBook& b)
     style::body (statusLabel, {});
     style::body (programLabel, "Try a program number");
     style::body (newLabel, "New entry");
-    style::heading (switchHeading, "FX SWITCHES (THIS SONG)");
+    style::heading (switchHeading, "FX SWITCHES (THIS SONG, FIRST 12 ROWS; ALL 24 ON THE TABLET)");
     style::heading (fileHeading, "THIS SONG'S FILE");
     style::heading (notesHeading, "WHAT HAPPENED");
     style::body (helpLabel, {});
@@ -96,7 +96,11 @@ SongsPanel::SongsPanel (AudioEngine& e, SongBook& b)
     tailsBox.setTooltip ("On: when a song or preset changes a chain's effects, the old delay repeats and reverb fade away by themselves (up to 10 seconds). Off: they stop at once.");
     tailsBox.onClick = [this] { rack.setTailsRingOut (tailsBox.getToggleState()); };
 
-    for (int i = 0; i < EffectsRack::numPedalAssigns; ++i)
+    // Looper off (docs/songs.md): saved in the song's file at once; off clears every loop.
+    looperOffBox.setColour (juce::ToggleButton::textColourId, style::textMain);
+    looperOffBox.onClick = [this] { say (book.setLooperOff (looperOffBox.getToggleState())); };
+
+    for (int i = 0; i < shownRows; ++i)
         for (auto* box : { &switchBoxes[(size_t) i], &actionBoxes[(size_t) i] })
         {
             style::combo (*box);
@@ -111,7 +115,7 @@ SongsPanel::SongsPanel (AudioEngine& e, SongBook& b)
 
     for (auto* c : std::initializer_list<juce::Component*> { &songLabel, &statusLabel, &programLabel, &newLabel, &switchHeading, &fileHeading, &notesHeading, &helpLabel,
                                                              &songBox, &programEditor, &newName, &newProgram, &fileView, &notesView, &programButton, &copyButton,
-                                                             &keepButton, &defaultButton, &forgetButton, &folderButton, &addButton, &againButton, &windowButton, &moveButton, &backButton, &tidyButton, &untidyButton, &tailsBox })
+                                                             &keepButton, &defaultButton, &forgetButton, &folderButton, &addButton, &againButton, &windowButton, &moveButton, &backButton, &tidyButton, &untidyButton, &tailsBox, &looperOffBox })
         addAndMakeVisible (c);
 
     refresh();
@@ -143,9 +147,10 @@ void SongsPanel::refresh()
     songBox.setSelectedId (book.currentIndex() + 1, juce::dontSendNotification);
     statusLabel.setText (book.statusLine(), juce::dontSendNotification);
     tailsBox.setToggleState (rack.tailsRingOut(), juce::dontSendNotification);
+    looperOffBox.setToggleState (book.looperIsOff(), juce::dontSendNotification);
     forgetButton.setEnabled (book.currentEntry().hasFile);
 
-    for (int i = 0; i < EffectsRack::numPedalAssigns; ++i)
+    for (int i = 0; i < shownRows; ++i)
         EffectsPanel::fillPedalRow (rack, i, switchBoxes[(size_t) i], actionBoxes[(size_t) i]);
 
     refreshNotes();
@@ -278,7 +283,7 @@ void SongsPanel::resized()
 
     const int half = (area.getWidth() - 14) / 2;
 
-    constexpr int rows = (EffectsRack::numPedalAssigns + 1) / 2;
+    constexpr int rows = (shownRows + 1) / 2;
 
     for (int row = 0; row < rows; ++row)
     {
@@ -288,7 +293,7 @@ void SongsPanel::resized()
         {
             const int i = row + column * rows;
 
-            if (i >= EffectsRack::numPedalAssigns)
+            if (i >= shownRows)
                 continue;
 
             auto cell = column == 0 ? line.removeFromLeft (half) : line.removeFromRight (half);
@@ -298,7 +303,11 @@ void SongsPanel::resized()
     }
 
     area.removeFromTop (6);
-    tailsBox.setBounds (area.removeFromTop (24));
+    {
+        auto line = area.removeFromTop (24);
+        tailsBox.setBounds (line.removeFromLeft (half));
+        looperOffBox.setBounds (line.removeFromLeft (half));
+    }
     area.removeFromTop (8);
 
     auto left = area.removeFromLeft (half);

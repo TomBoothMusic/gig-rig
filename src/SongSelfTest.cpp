@@ -1005,6 +1005,157 @@ void runSongSelfTest (const Check& check)
             calm = calm && closed.tick (false, 10, false, false) == Action::none;
         check (calm, "reconnect: a device closed on purpose (the device check) is not taken for a loss");
     }
+    // ---- looper off (Tom, 3 Dec 2026: a song for band gigs) and the drive- and amp-stepping switches ----
+    {
+        // The song file's words: read, written back, and a word that is neither yes nor no reported.
+        const auto band = SongSounds::fromText ("use looper = no\ndrives = chain 1 / Drive A / Drive B\nswitch FX B = chain 1 / next drive\n"
+                                                "switch 2 = chain 1 / previous drive\nswitch 3 = chain 1 / previous amp\n");
+        const auto again = SongSounds::fromText (band.toText ("Band gig"));
+        check (band.looperOff && band.drives.size() == 1 && band.drives[0].models == juce::StringArray ("Drive A", "Drive B") && band.switches.size() == 3
+                 && band.notUnderstood.isEmpty() && band.saysAnything() && again.looperOff && again.drives.size() == 1 && again.switches.size() == 3
+                 && band.toText ("x").contains ("use looper = no\n") && ! SongSounds::fromText ("use looper = yes\n").looperOff && ! SongSounds{}.toText ("x").contains ("use looper")
+                 && SongSounds::fromText ("use looper = maybe\n").notUnderstood.size() == 1,
+               "looper off: 'use looper = no' and 'drives =' lines are read and written back, and a song without the line keeps its looper");
+
+        // The looper with its switches turned away: a press records nothing; turned back on, the same press records.
+        {
+            Looper looper;
+            looper.prepare (rate, 10.0);
+            looper.setSong (selfTestSong ("Dirty Slap"));
+            std::vector<std::vector<float>> in (16, std::vector<float> ((size_t) block, 0.1f)), out ((size_t) numLoopOutputs, std::vector<float> ((size_t) block));
+            std::vector<const float*> ins;
+            std::vector<float*> outs;
+            for (auto& c : in)  ins.push_back (c.data());
+            for (auto& c : out) outs.push_back (c.data());
+            const auto run = [&] (int blocks) { for (int b = 0; b < blocks; ++b) looper.process (ins.data(), 16, outs.data(), block); };
+            PedalEvent press;
+            press.sw = 0;
+            press.seconds = 1.0;
+
+            run (10);
+            looper.setSwitchedOff (true);
+            looper.pedal (press);
+            run (200);
+            const bool silent = looper.snapshot().track[0].state == TrackState::empty && ! looper.holdsAnything();
+            looper.setSwitchedOff (false);
+            looper.pedal (press);
+            run (200);
+            check (silent && looper.snapshot().track[0].state != TrackState::empty,
+                   "looper off: a press reaches the looper only while it is on (switch 1 is T1 rec/play in Dirty Slap)");
+        }
+
+        const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("GigRig self-test looper off");
+        root.deleteRecursively();
+        const auto songDir = root.getChildFile ("Songs"), presetDir = root.getChildFile ("Effect presets");
+        songDir.createDirectory();
+        presetDir.createDirectory();
+        presetDir.getChildFile ("LO base.txt").replaceWithText ("slot=comp\non=1\nslot=amp\non=1\n");
+        presetDir.getChildFile ("LO drive A.txt").replaceWithText ("slot=bd\non=1\n");
+        presetDir.getChildFile ("LO drive B.txt").replaceWithText ("slot=klon\non=0\nslot=ts\non=1\n");
+        presetDir.getChildFile ("LO drive C.txt").replaceWithText ("slot=fuzz\non=1\n");
+        songDir.getChildFile ("Band gig.txt").replaceWithText ("chain 1 = LO base\nchain 1 = LO drive A\nuse looper = no\n"
+                                                               "switch 1 = chain 1 / next drive\nswitch 2 = chain 1 / previous drive\nswitch 7 = chain 1 / previous amp\n");
+        songDir.getChildFile ("Loop song.txt").replaceWithText ("chain 1 = LO base\nchain 1 = LO drive A\n");
+
+        AudioEngine engine;
+        engine.openSimulated (rate, block, 16, 16);
+        auto& rack = engine.effects();
+        rack.setEnabled (true);
+        auto r = rack.routing (0);
+        r.on = true;
+        rack.setRouting (0, r);
+        SongBook book (engine, songDir, presetDir);
+        rack.onStepDrive = [&book] (int c, int step) { book.stepDrive (c, step); };
+        const auto types = [&rack] { juce::StringArray t; for (const auto& x : rack.chain (0).model().slots) t.add (juce::String (x.type)); return t.joinIntoString (","); };
+        const auto emptyLayout = [&engine]
+        {
+            const auto song = engine.looper().song();
+            for (int b = 0; b < numLoopBanks; ++b)
+                for (int sw = 0; sw < 9; ++sw)
+                    if (song.bank[b][sw] != 0)
+                        return false;
+            for (const auto& a : song.assign)
+                if (a.source != LoopAssign::Source::off)
+                    return false;
+            for (const auto& t : song.track)
+                if (t.rcInputs != 0)
+                    return false;
+            return true;
+        };
+
+        book.load (book.entryNamed ("Band gig"), "test");
+        check (book.looperIsOff() && engine.looper().isSwitchedOff() && emptyLayout() && engine.looper().song().title() == "Band gig"
+                 && book.song().title() == "Band gig" && book.statusLine().contains ("looper off") && book.reportText().contains ("Looper: OFF")
+                 && rack.pedalAssign (0).sw == 0 && rack.pedalAssign (0).action == EffectsRack::actionNextDrive
+                 && rack.pedalAssign (2).sw == 6 && rack.pedalAssign (2).action == EffectsRack::actionPreviousAmp && book.lastProblems().isEmpty(),
+               "looper off: a song with 'use looper = no' hands the looper an empty layout and turns every press away; its switches go to the effects ("
+                 + book.lastProblems().joinIntoString (" | ") + ")");
+
+        // Every drive preset in name order, going round, the boost kept as it was (Tom: by hand, the boost stays as set).
+        const auto stepped = [&] (int sw) { rack.doPedalAction (rack.pedalAssign (sw == 0 ? 0 : 1)); return rack.recipe (0)[1]; };
+        const auto b1 = stepped (0), c1 = stepped (0), a1 = stepped (0), c2 = stepped (1);
+        check (b1 == "LO drive B" && c1 == "LO drive C" && a1 == "LO drive A" && c2 == "LO drive C" && types() == "comp,fuzz,amp"
+                 && rack.recipe (0)[0] == "LO base" && rack.driveNote.contains ("LO drive C") && book.reportText().contains ("Drive switch: "),
+               "drive switch: each press swaps in the next drive preset (previous goes back), in the Drive page's order, coming round ("
+                 + b1 + " > " + c1 + " > " + a1 + " < " + c2 + ")");
+
+        rack.setDriveCycle (0, { "LO drive A", "LO drive C" });
+        const auto listed = stepped (0);
+        check (listed == "LO drive A" && stepped (0) == "LO drive C", "drive switch: a song's own 'drives =' list is the round it steps through");
+        rack.setDriveCycle (0, {});
+
+        // A chain with no drive preset of its own says so and changes nothing.
+        rack.setRecipe (1, juce::StringArray ("LO base"));
+        check (book.stepDrive (1, 1).contains ("no drive preset") && rack.recipe (1).size() == 1, "drive switch: a chain without a drive preset of its own is left alone, and says why");
+
+        // The switch words survive Save (keepSwitches) and a re-read; the looper stays off through it.
+        book.keepSwitches (false);
+        const auto saved = songDir.getChildFile ("Band gig.txt").loadFileAsString().replace ("\r\n", "\n");
+        check (saved.contains ("use looper = no\n") && saved.contains ("switch 1 = chain 1 / next drive\n") && saved.contains ("switch 2 = chain 1 / previous drive\n")
+                 && saved.contains ("switch 7 = chain 1 / previous amp\n") && book.looperIsOff(),
+               "looper off: saving the switches keeps the looper off and writes the new switch words");
+        book.keepForCurrent();
+        check (songDir.getChildFile ("Band gig.txt").loadFileAsString().contains ("use looper = no") && book.looperIsOff(), "looper off: keeping the sounds never turns the looper back on");
+
+        // On to a song that says nothing about switches: the looper gets every switch back, with its own layout.
+        book.load (book.entryNamed ("Loop song"), "test");
+        bool noRows = true;
+        for (int i = 0; i < EffectsRack::numPedalAssigns; ++i)
+            noRows = noRows && rack.pedalAssign (i).sw < 0;
+        check (! book.looperIsOff() && ! engine.looper().isSwitchedOff() && ! emptyLayout() && noRows && book.reportText().contains ("Looper: on"),
+               "looper off: the next song with the looper on gets its layout and every switch back (the band song's effect rows do not stay)");
+
+        // Turned off and on from the screen, saved in the song's file each time.
+        book.setLooperOff (true);
+        const bool offNow = book.looperIsOff() && engine.looper().isSwitchedOff() && emptyLayout()
+                         && songDir.getChildFile ("Loop song.txt").loadFileAsString().contains ("use looper = no");
+        book.setLooperOff (false);
+        check (offNow && ! book.looperIsOff() && ! emptyLayout() && ! songDir.getChildFile ("Loop song.txt").loadFileAsString().contains ("use looper")
+                 && songDir.getChildFile ("Loop song.txt").loadFileAsString().contains ("chain 1 = LO drive A"),
+               "looper off: the screen's Looper off and on change the song's file and nothing else in it");
+
+        // A song file edited on disk is followed at once.
+        songDir.getChildFile ("Loop song.txt").replaceWithText ("chain 1 = LO base\nchain 1 = LO drive A\nuse looper = no\n");
+        book.rescanIfChanged();
+        check (book.looperIsOff() && engine.looper().isSwitchedOff(), "looper off: a 'use looper = no' line written into the loaded song's file takes effect at once");
+
+        // The previous amp switch steps the other way round the amp models.
+        const auto installed = ampmodels::names (juce::File (juce::String (fx::NamAmp::modelFolder())));
+        if (installed.size() >= 3)
+        {
+            rack.chain (0).setText (2, "model", installed[0].toStdString());
+            rack.nextAmp (0, -1);
+            const auto back1 = juce::String (rack.chain (0).model().slots[2].text ("model"));
+            rack.setPedalAssign (0, { 6, 0, EffectsRack::actionPreviousAmp });
+            rack.doPedalAction (rack.pedalAssign (0));
+            check (back1 == installed[installed.size() - 1] && juce::String (rack.chain (0).model().slots[2].text ("model")) == installed[installed.size() - 2]
+                     && rack.pedalUse (6).contains ("previous amp"),
+                   "amp switch: the previous amp switch steps back round the amp models (" + back1 + ")");
+        }
+
+        rack.onStepDrive = nullptr;
+        root.deleteRecursively();
+    }
 }
 
 } // namespace gigrig

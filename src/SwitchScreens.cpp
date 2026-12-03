@@ -214,7 +214,7 @@ SwitchScreens::Inputs SwitchScreens::readRig (AudioEngine& engine, PedalInput& p
             e.toggle = rack.pedalToggleState (a);
             const auto& model = rack.chain (c).model();
 
-            if (a.action >= 10 && a.action != EffectsRack::actionPedalToe && a.action - 10 < (int) model.slots.size())
+            if (EffectsRack::isSlotAction (a.action) && a.action - 10 < (int) model.slots.size())
             {
                 e.effectId = model.slots[(size_t) (a.action - 10)].type;
                 if (const auto* type = fx::findEffectType (model.slots[(size_t) (a.action - 10)].type))
@@ -230,6 +230,27 @@ SwitchScreens::Inputs SwitchScreens::readRig (AudioEngine& engine, PedalInput& p
                         e.second = "Key of " + juce::String (keys[(size_t) k]).upToFirstOccurrenceOf (" /", false, false);
                         break;
                     }
+            }
+            else if (a.action == 7 || a.action == EffectsRack::actionPreviousAmp)
+            {
+                // The amp sound playing now, under the words ("Dream 65 - Clean" shows "Clean").
+                for (const auto& slot : model.slots)
+                    if (slot.type == "amp")
+                    {
+                        for (const auto& [key, text] : slot.texts)
+                            if (key == "model")
+                            {
+                                const auto name = juce::String (text).upToLastOccurrenceOf (".nam", false, true);
+                                e.second = (name.contains (" - ") ? name.fromLastOccurrenceOf (" - ", false, false) : name).substring (0, 12);
+                            }
+                        break;
+                    }
+            }
+            else if (a.action == EffectsRack::actionNextDrive || a.action == EffectsRack::actionPreviousDrive)
+            {
+                // The drive preset in the chain now: the last of its presets after the base ("TubeScreamer + Klon Boost" shows "TubeScreamer").
+                if (const auto recipe = rack.recipe (c); recipe.size() > 1)
+                    e.second = recipe[recipe.size() - 1].upToFirstOccurrenceOf (" +", false, false).substring (0, 12);
             }
             else if (a.action == 2 && in.bpm > 0.0)
             {
@@ -255,7 +276,7 @@ SwitchScreens::Face SwitchScreens::effectFace (int sw, const Inputs& in) const
         return f;
     };
 
-    if (e.action >= 10 && e.action != EffectsRack::actionPedalToe)
+    if (EffectsRack::isSlotAction (e.action))
     {
         const auto look = lookFor (e.effectId);
         const auto name = shortName (e.effectName.isNotEmpty() ? e.effectName : "Slot " + juce::String (e.action - 9));
@@ -287,9 +308,13 @@ SwitchScreens::Face SwitchScreens::effectFace (int sw, const Inputs& in) const
         case 4:  return words ("Test take", {}, held, "test take");
         case 5:  return words ("Delay throw", {}, held, "delay throw while held (" + chainWords + ")");
         case 6:  return words ("Wah", {}, held, "wah sweep while held (" + chainWords + ")");
-        case 7:  return words ("Next amp", {}, held, "next amp sound (" + chainWords + ")");
+        case 7:  return words ("Next amp", e.second, held, "next amp sound (" + chainWords + ")");
         case 8:  return words ("Harmony", e.second, held, "harmony while held (" + chainWords + ")");
         case 9:  return words ("Toe switch", e.toggle == 1 ? "On" : "Off", e.toggle == 1, "toe switch");
+        case EffectsRack::actionPreviousAmp:    return words ("Prev amp", e.second, held, "previous amp sound (" + chainWords + ")");
+        case EffectsRack::actionNextDrive:      return words ("Next drive", e.second, held, "next drive preset (" + chainWords + ")");
+        case EffectsRack::actionPreviousDrive:  return words ("Prev drive", e.second, held, "previous drive preset (" + chainWords + ")");
+        case EffectsRack::actionPedalToe:       break;
         default: break;
     }
 

@@ -153,6 +153,9 @@ MainComponent::MainComponent()
     };
     boardKnobs.onAdjust = [this] (int clicks, bool push) { remoteApi.boardAdjust (clicks, push); };
 
+    // The drive-stepping switches (3 Dec 2026): the rack does not know the presets, so the song book swaps the drive preset.
+    engine.effects().onStepDrive = [this] (int c, int step) { songBook.stepDrive (c, step); };
+
     mixerPanel.onKeepEffect = [this] (int fx, bool asDefault) { return songBook.keepMixerEffect (fx, asDefault); };
     mixerPanel.onDropEffect = [this] (int fx) { return songBook.dropMixerEffect (fx); };
     songBook.onChanged = [this]
@@ -327,6 +330,7 @@ MainComponent::~MainComponent()
 {
     stopTimer();
     remoteServer.stop();
+    engine.effects().onStepDrive = nullptr;
     engine.close();
 }
 

@@ -357,6 +357,16 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
         check (screens.face (2).tile.flashCentis == 0 && screens.face (2).tile.background == colours::black, "switch screens: with no tempo yet, tap tempo is steady and off");
         check (screens.reportText().contains ("Switch 1: Tube screamer") && screens.reportText().contains ("Sending") == false && screens.reportText().contains ("Off. Nothing is opened or sent."),
                "switch screens: the report says what each switch's screen shows, and that nothing is being sent");
+
+        // The drive- and amp-stepping switches (3 Dec 2026): words, with the drive or amp in now underneath, in the chain's colour.
+        in.effect[5].used = true; in.effect[5].action = EffectsRack::actionNextDrive; in.effect[5].chainName = "Electric"; in.effect[5].second = "TubeScreamer";
+        in.effect[6].used = true; in.effect[6].action = EffectsRack::actionPreviousDrive; in.effect[6].chainName = "Electric";
+        in.effect[7].used = true; in.effect[7].action = EffectsRack::actionPreviousAmp; in.effect[7].chainName = "Electric"; in.effect[7].second = "Clean";
+        screens.update (in);
+        const auto& nd = screens.face (5).tile;
+        check (firstWords (nd) == "Next drive" && nd.numItems == 2 && juce::String (nd.items[1].text) == "TubeScreamer" && nd.border == colours::electric
+                 && firstWords (screens.face (6).tile) == "Prev drive" && firstWords (screens.face (7).tile) == "Prev amp" && juce::String (screens.face (7).tile.items[1].text) == "Clean",
+               "switch screens: the next and previous drive and previous amp switches name themselves, with the drive or amp in now underneath");
     }
 
     // ---- sending ----

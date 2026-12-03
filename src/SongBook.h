@@ -22,6 +22,8 @@ namespace gigrig
         switch CTL4 = chain 1 / next amp
         switch CTL3 = chain 3 / delay throw
         amps = chain 1 / Dream 65 - Clean / Dream 65 - Break Up
+        drives = chain 1 / TubeScreamer + Klon Boost / Marshall + Klon Boost
+        use looper = no
         send = Vocal / Vocal plate = -6
         mixer effect = Vocal delay / tapedelay / time = 121 / feedback = 20 / mix = 20
 
@@ -48,11 +50,14 @@ struct SongSounds
     std::vector<AmpList> amps;
     std::vector<Send> sends;            // on top of the act while this song is loaded; never changes the venue
     std::vector<MixerEffect> mixerEffects;  // on top of the venue while this song is loaded (Tom, 27 Nov 2026); the venue keeps its EQ, cuts and levels
+    std::vector<AmpList> drives;        // the drive presets the drive-stepping switches go through, chain by chain (3 Dec 2026)
+    bool looperOff = false;             // "use looper = no" (Tom, 3 Dec 2026, band gigs): the looper is off and every switch
+                                        // is free for the effects. The song's own line only; the Default sounds cannot set it.
     juce::StringArray layoutLines;      // the song's own looper layout: every "looper <something> = ..." line as written (LooperLayout.h).
                                         // Empty = the layout comes from 'looper' above or the general one.
     juce::StringArray notUnderstood;    // lines the reader could not use, for the report
 
-    bool saysAnything() const noexcept  { return ! chains.empty() || ! settings.empty() || hasSwitches || ! amps.empty() || ! sends.empty() || ! mixerEffects.empty(); }
+    bool saysAnything() const noexcept  { return ! chains.empty() || ! settings.empty() || hasSwitches || ! amps.empty() || ! drives.empty() || looperOff || ! sends.empty() || ! mixerEffects.empty(); }
 
     juce::String toText (const juce::String& title, const juce::StringArray& chainNames = {}) const;
     static SongSounds fromText (const juce::String& text);
@@ -67,6 +72,7 @@ struct ResolvedSounds
     std::array<fx::ChainModel, EffectsRack::numChains> model;
     std::array<juce::StringArray, EffectsRack::numChains> recipe;
     std::array<juce::StringArray, EffectsRack::numChains> amps;
+    std::array<juce::StringArray, EffectsRack::numChains> drives;       // the drive-stepping lists ("drives =" lines)
     bool hasSwitches = false;
     std::vector<EffectsRack::PedalAssign> switches;
     juce::StringArray problems;                                         // a preset that is missing, a setting no effect has...
@@ -287,6 +293,22 @@ public:
     /** Where the switch rows of the loaded song come from: "song", "default", or "" (neither says). */
     juce::String switchesFrom() const;
 
+    // ---- looper off (Tom, 3 Dec 2026: a song for band gigs; docs/songs.md "Looper off") ----
+    /** True while the loaded song has the looper off: the looper holds an empty layout (no loops, no switch
+        jobs, no combos) and turns every press away (Looper::setSwitchedOff), so every switch is free for the effects. */
+    bool looperIsOff() const noexcept               { return looperOffNow; }
+    /** Turns the looper off or on for the loaded song and writes it in the song's file ("use looper = no"; on
+        takes the line out). Off clears every loop. Turning it back on hands the looper the song's own layout again
+        and gives back the switches the effects have no row for. Returns a line for the screen. */
+    juce::String setLooperOff (bool off);
+
+    // ---- the drive-stepping switches (Tom, 3 Dec 2026) ----
+    /** Swaps the chain's drive preset (the last preset in its recipe that is all drives) for the next (step +1) or
+        previous (-1) one in the chain's "drives =" list, or else every drive preset in name order, going round.
+        The boost stays on or off as it was, as on the Drive page. Message thread; the rack's onStepDrive calls it.
+        Returns a line for the screen (also kept in the rack's driveNote for the report). */
+    juce::String stepDrive (int chain, int step);
+
     /** Writes one mixer reverb or delay as it is now (which it is, every setting) into the loaded
         song's file, or into the default sounds, and nothing else: the chains are not touched. */
     juce::String keepMixerEffect (int fx, bool asDefault);
@@ -347,6 +369,9 @@ private:
     int current = 0;
     SongSetup loadedSong;
     bool tried = false;
+    bool looperOffNow = false;          // what the looper was last handed: off (an empty layout) or the song's layout
+    bool rowsWithoutLooper = false;     // the effects' switch rows on the rack came from a song with the looper off
+    void handLooper();                  // hands the looper the loaded song's layout, or an empty one when the song has it off
     juce::String note, soundsFrom, folderStamp;
     juce::StringArray problems, programLog, moveLog, tidyOffered;
     juce::int64 tidyOfferedAt = 0;

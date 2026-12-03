@@ -436,7 +436,17 @@ void EffectsRack::setAmpCycle (int c, const juce::StringArray& models)
     chains[(size_t) juce::jlimit (0, numChains - 1, c)].ampCycle = models;
 }
 
-juce::String EffectsRack::nextAmp (int c)
+void EffectsRack::setDriveCycle (int c, const juce::StringArray& presets)
+{
+    chains[(size_t) juce::jlimit (0, numChains - 1, c)].driveCycle = presets;
+}
+
+juce::StringArray EffectsRack::driveCycle (int c) const
+{
+    return chains[(size_t) juce::jlimit (0, numChains - 1, c)].driveCycle;
+}
+
+juce::String EffectsRack::nextAmp (int c, int step)
 {
     c = juce::jlimit (0, numChains - 1, c);
     auto& ch = chain (c);
@@ -471,7 +481,9 @@ juce::String EffectsRack::nextAmp (int c)
             if (list[i].equalsIgnoreCase (now))
                 at = i;
 
-        const auto next = list[(at + 1) % list.size()];
+        // Nothing found: the next starts at the first, the previous at the last.
+        const int n = list.size();
+        const auto next = list[at < 0 ? (step > 0 ? 0 : n - 1) : ((at + (step > 0 ? 1 : -1)) % n + n) % n];
         ch.setText (k, "model", next.toStdString());
         dirty = true;
         return ampNote = label + next + (fx->status().empty() ? juce::String() : "  [" + juce::String (fx->status()) + "]");
@@ -528,7 +540,7 @@ int EffectsRack::pedalToggleState (const PedalAssign& a) const
     if (a.action == 0)      return routing (c).listen == Listen::effects ? 1 : 0;
     if (a.action == 1)      return routing (c).on ? 1 : 0;
 
-    if (a.action >= 10 && a.action != actionPedalToe)
+    if (isSlotAction (a.action))
     {
         const auto& m = chains[(size_t) c].chain.model();
         const int k = a.action - 10;
@@ -546,8 +558,15 @@ void EffectsRack::doPedalAction (const PedalAssign& a)
         tap (juce::Time::getMillisecondCounterHiRes());
     else if (a.action == 4)
         takeNote = takeStep();
-    else if (a.action == 7)
-        nextAmp (c);
+    else if (a.action == 7 || a.action == actionPreviousAmp)
+        nextAmp (c, a.action == 7 ? 1 : -1);
+    else if (a.action == actionNextDrive || a.action == actionPreviousDrive)
+    {
+        if (onStepDrive != nullptr)
+            onStepDrive (c, a.action == actionNextDrive ? 1 : -1);
+        else
+            driveNote = "Chain " + juce::String (c + 1) + " drive: no presets to step through";
+    }
     else if (a.action == 9)
         toeSwitch (c);
     else if (a.action == 0)
@@ -558,7 +577,7 @@ void EffectsRack::doPedalAction (const PedalAssign& a)
         r.on = ! r.on;
         setRouting (c, r);
     }
-    else if (a.action >= 10 && a.action != actionPedalToe)
+    else if (isSlotAction (a.action))
     {
         const int k = a.action - 10;
         auto& ch = chain (c);
@@ -584,7 +603,9 @@ juce::String EffectsRack::pedalAssignText (const PedalAssign& a, bool brief) con
                       : a.action == 5 ? "delay throw while held" : a.action == 6 ? "wah sweep while held" : a.action == 8 ? "harmony while held"
                       : a.action == 9 ? (brief ? (toeOn ? "toe switch (ON)" : "toe switch (off)")
                                                : (toeOn ? "toe switch (ON: electric full, acoustic off, the pedal works the wah or whammy)" : "toe switch (off: the pedal is the acoustic and electric blend)"))
-                      : a.action == 7 ? "next amp sound" : a.action == 0 ? "A/B" : a.action == 1 ? "chain on/off"
+                      : a.action == 7 ? "next amp sound" : a.action == actionPreviousAmp ? "previous amp sound"
+                      : a.action == actionNextDrive ? "next drive preset" : a.action == actionPreviousDrive ? "previous drive preset"
+                      : a.action == 0 ? "A/B" : a.action == 1 ? "chain on/off"
                       : "slot " + juce::String (a.action - 9) + (a.action - 10 < (int) m.slots.size()
                             ? " (" + juce::String (fx::findEffectType (m.slots[(size_t) (a.action - 10)].type)->name) + ")" : juce::String()) + " on/off";
 

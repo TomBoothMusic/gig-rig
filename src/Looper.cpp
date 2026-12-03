@@ -399,6 +399,9 @@ LooperOptions Looper::options() const
 
 void Looper::pedal (const PedalEvent& event)
 {
+    if (switchedOff.load())
+        return;         // the song has the looper off: the switches belong to the effects
+
     const juce::SpinLock::ScopedLockType sl (producerLock);
     const auto scope = messageFifo.write (1);
 

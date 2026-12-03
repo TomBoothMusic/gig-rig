@@ -247,8 +247,15 @@ public:
     void setCompensation (int samples) noexcept     { compensation.store (juce::jmax (0, samples)); }
     int getCompensation() const noexcept            { return compensation.load(); }
 
-    /** A foot on a switch. Any thread but the audio thread. */
+    /** A foot on a switch. Any thread but the audio thread. Ignored while the looper is switched off. */
     void pedal (const PedalEvent&);
+
+    /** "Looper off" (Tom, 3 Dec 2026: a song for band gigs, docs/songs.md "Looper off"). While off, every
+        press is turned away before it reaches the looper, so no switch, combo or screen button can start a loop;
+        SongBook also hands it an empty layout, which clears every loop. Nothing on the audio thread reads
+        this: with no loops the looper adds nothing to the sound, as it always has. Any thread. */
+    void setSwitchedOff (bool off) noexcept         { switchedOff.store (off); }
+    bool isSwitchedOff() const noexcept             { return switchedOff.load(); }
 
     /** Clear every track, from the screen. */
     void clearAll();
@@ -457,6 +464,7 @@ private:
 
     // ---- shared ----
     std::atomic<int> compensation { 0 };
+    std::atomic<bool> switchedOff { false };
 
     juce::SpinLock producerLock;
     juce::AbstractFifo messageFifo { 256 };

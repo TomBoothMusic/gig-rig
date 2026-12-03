@@ -13,7 +13,10 @@
  * tint; the Switches pages wear the builder's switch colour, and each switch the colour of its chain.
  *
  * Orders: fx.move, fx.slotOn, fx.stack, fx.swap, fx.text, fx.update, song.keep, fx.switches, fx.keepSwitches,
- * fx.forgetSwitches. Switch rows are live the moment they change; only Save puts them in the song.
+ * fx.forgetSwitches, song.looper. Switch rows are live the moment they change; only Save puts them in the song.
+ *
+ * Looper off (Tom, 3 Dec 2026, band gigs): a song can have no looper. Then the Switches page says Free where it said
+ * Looper, the "Looper" pick reads None, and nothing waits under an effect switch, so nothing can be stacked on one.
  */
 'use strict';
 
@@ -52,7 +55,7 @@ GR.fxNavs = (c) =>
         nav ('Order', chain.slots.length + ' FX', { kind: 'order' }, chainColour (c)),
         nav ('Drive', drives.length ? drives.map ((x) => GR.shortName (GR.typeOf (x.type).name) + (x.on ? '' : ' off')).join (' · ') : 'None', { kind: 'drive' }, chainColour (c)),
         amps.length ? nav ('Amp', amps.map ((x) => ampLabel (modelOf (x)).label + (x.on ? '' : ' off')).join (' · '), { kind: 'amp' }, chainColour (c)) : null,
-        nav ('Switches', rows.length ? rows.length + ' in use' : 'Looper only', { kind: 'switches' }, switchColour()));
+        nav ('Switches', (rows.length ? rows.length + ' in use' : GR.looperOff() ? 'None' : 'Looper only') + (GR.looperOff() ? ' · no looper' : ''), { kind: 'switches' }, switchColour()));
 };
 
 // ---------------------------------------------------------------- Order: tap an effect, then tap its new place
@@ -241,6 +244,9 @@ const actions = [
     { id: 5,        label: 'Throw',     chain: true, sub: 'Held' },
     { id: 8,        label: 'Harmony',   chain: true, sub: 'Held' },
     { id: 7,        label: 'Next amp',  chain: true },
+    { id: 93,       label: 'Prev amp',  chain: true },
+    { id: 91,       label: 'Next drive', chain: true },
+    { id: 92,       label: 'Prev drive', chain: true },
     { id: 9,        label: 'Toe sw',    chain: true },
     { id: 2,        label: 'Tap' },
     { id: 4,        label: 'Take' },
@@ -261,7 +267,7 @@ function rowWords (r)
     return { who: act.chain ? chain.name : 'Any', what: act.label };
 }
 
-/** How many switch rows a song can hold (EffectsRack::numPedalAssigns: 6 until 2 Dec 2026, now 12). */
+/** How many switch rows a song can hold (EffectsRack::numPedalAssigns: 6 until 2 Dec 2026, 12 until 3 Dec, now 24). */
 const maxRows = () => GR.state.maxSwitchRows || 6;
 
 const allRows = () => ((GR.state.fxSwitches || {}).rows || []).filter ((r) => r.sw >= 0).map ((r) => ({ sw: r.sw, chain: r.chain, action: r.action }));
@@ -281,6 +287,7 @@ function sendRows (rows)
 /** The looper's job on a switch in bank 1, in a few words: "T1 Rec/Play", "2 combos", or ''. */
 function looperJob (sw)
 {
+    if (GR.looperOff()) return '';      // no looper in this song: no job waits on any switch
     const s = GR.state, lay = s.layout || { banks: [[]], links: [] };
     const src = GR.switchSource (0, sw);
     const combos = (lay.links || []).filter ((l) => l.src === src).length;
@@ -313,8 +320,8 @@ function switchesPage (root)
         const colour = first ? (actionOf (first.action).chain || first.action >= 10 ? chainColour (first.chain) : switchColour()) : '';
         return hue (h ('button', { class: 'pad build' + (first ? '' : ' idle'), 'data-foot': sw, onclick: () => go ({ kind: 'switch', sw }) },
             h ('span', { class: 'pad-n', text: GR.padNumber (sw) }),
-            h ('span', { class: 'pad-who', text: first ? words.who : own && ! job ? '' : 'Looper' }),
-            h ('span', { class: 'pad-fn', text: first ? words.what : (job || own || 'None') }),
+            h ('span', { class: 'pad-who', text: first ? words.who : own && ! job ? '' : GR.looperOff() ? '' : 'Looper' }),
+            h ('span', { class: 'pad-fn', text: first ? words.what : (job || own || (GR.looperOff() ? 'Free' : 'None')) }),
             mine.slice (1).map ((r) => h ('span', { class: 'pad-fx', text: '+ ' + rowWords (r).what }))), colour);
     };
 
@@ -329,6 +336,8 @@ function switchesPage (root)
             h ('div', { class: 'bbar-name' }, h ('b', { text: (s.songs[s.current] || { name: 'No song' }).name }),
                 h ('small', { class: dirty ? 'dirty' : '', text: dirty ? 'Changed, not saved' : from === 'song' ? 'Song\'s own' : from === 'default' ? 'Default\'s' : 'None saved' })),
             h ('div', { class: 'row' },
+                // Looper on or off for this song (saved at once): off frees every switch for the effects.
+                h ('button', { class: 'btn' + (GR.looperOff() ? ' on' : ''), onclick: () => GR.setLooper (GR.looperOff()) }, GR.looperOff() ? 'Looper: Off' : 'Looper: On'),
                 h ('button', { class: 'btn primary', onclick: () => save (false) }, 'Save'),
                 h ('button', { class: 'btn ghost', 'aria-label': 'More', onclick: () => GR.openSheet ({ title: 'Switches', build: (close) => [h ('div', { class: 'bmore' },
                     h ('button', { class: 'btn', onclick: () => { close(); save (true); } }, 'Save as default'),
@@ -359,7 +368,7 @@ function rowPicks (r, set, allowLooper)
 
     return [
         section ('Does', picks ('', actions.filter ((a) => allowLooper || a.id !== 'looper').map ((a) =>
-            pick (a.label, r ? act === a : a.id === 'looper', () => choose (a), { sub: a.sub || '', colour: a.id === 'looper' ? '' : r && a.chain ? chainColour (r.chain) : '' })))),
+            pick (a.id === 'looper' && GR.looperOff() ? 'None' : a.label, r ? act === a : a.id === 'looper', () => choose (a), { sub: a.sub || '', colour: a.id === 'looper' ? '' : r && a.chain ? chainColour (r.chain) : '' })))),
         chainPick, slotPick,
     ];
 }
@@ -404,7 +413,7 @@ function switchPage (root, sw)
 
     paint (root, first ? (actionOf (first.r.action).chain || first.r.action >= 10 ? chainColour (first.r.chain) : switchColour()) : switchColour());
     root.append (
-        GR.pageHead (() => go ({ kind: 'switches' }), 'Switches', name, first ? 'FX' : 'Looper', [GR.feetChip()].concat (GR.stepButtons (Math.max (0, GR.padOrder().indexOf (sw)), GR.padOrder().length, (to) => go ({ kind: 'switch', sw: GR.padOrder()[to] }), 'switch'))),
+        GR.pageHead (() => go ({ kind: 'switches' }), 'Switches', name, first ? 'FX' : GR.looperOff() ? 'Free' : 'Looper', [GR.feetChip()].concat (GR.stepButtons (Math.max (0, GR.padOrder().indexOf (sw)), GR.padOrder().length, (to) => go ({ kind: 'switch', sw: GR.padOrder()[to] }), 'switch'))),
         rowPicks (first ? first.r : null, (row) => setRow (first ? first.i : null, row), true),
         first ? section ('Also on this press',
             mineAt.length > 1 ? h ('div', { class: 'blinks' }, mineAt.slice (1).map (({ r, i }) =>
@@ -412,7 +421,10 @@ function switchPage (root, sw)
                 : h ('p', { class: 'hint', text: 'Nothing else.' }),
             rows.length < maxRows() ? h ('button', { class: 'btn', onclick: () => { setRow (null, { chain: first.r.chain, action: 1 }); extraSheet (allRows().length - 1); } }, '+ Add')
                             : h ('p', { class: 'hint', text: 'Full (' + maxRows() + ' rows in all).' })) : null,
-        section ('Looper',
+        GR.looperOff()
+            ? section ('Looper', h ('p', { class: 'hint', text: 'Off for this song: nothing else is on this switch.'
+                  + (GR.ownJob (sw) ? ' Its own job, ' + GR.ownJob (sw) + (first ? ', waits.' : ', is on.') : '') }))
+            : section ('Looper',
             h ('p', { class: 'hint', text: first ? 'FX has this switch. Looper job waiting: ' + (job || 'none') + '.' : 'Bank 1: ' + (job || 'nothing') + '.'
                 + (GR.ownJob (sw) ? ' Its own job, ' + GR.ownJob (sw) + (first ? ', waits too.' : ', is on.') : '') }),
             first ? null : h ('button', { class: 'btn', onclick: looperEdit }, (sw >= 9 ? 'Combo' : 'Looper job') + ' in Build ›')));
