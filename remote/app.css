@@ -322,6 +322,18 @@ summary { cursor: pointer; color: var(--muted); }
 .mix-bar { display: flex; align-items: center; gap: 10px; max-width: 1180px; min-width: 0; }
 .mix-bar > .sends, .mix-bar > .sends-none { flex: 1 1 auto; min-width: 0; margin: 0; }
 .mix-bar-tools { display: flex; align-items: center; gap: 6px; flex: none; }
+/* The Venue page (4 Dec 2026): one big row for each venue, for a finger on the board's screen. */
+.venue-name { font-size: 20px; }
+.ch-names .btn { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; min-height: 48px; max-width: 260px; }
+.ch-names .btn small { color: var(--muted); font-size: 11px; } .ch-names .btn b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-names .btn.on { border-color: var(--accent); }
+.venue-list { display: flex; flex-direction: column; gap: 6px; }
+.venue-row { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.venue-row.on { border-color: var(--accent); }
+.venue-row .venue-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.venue-row .venue-what b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.venue-row .venue-what small { color: var(--muted); font-size: 12px; }
+.venue-row .btn { min-height: 52px; min-width: 92px; }
 .mix-presets { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; padding: 4px 12px; min-height: 44px; max-width: 220px; }
 .mix-presets small { color: var(--muted); font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .strips { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; --view: var(--accent); flex: 1 1 auto; min-height: 320px; max-width: 1180px; }

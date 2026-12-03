@@ -107,6 +107,7 @@ private:
     bool listsRead = false;
     juce::uint32 listsAt = 0;
     juce::StringArray presetList, actList, venueList, monitorList;
+    std::vector<Mixer::VenueInfo> venueInfo;
     juce::StringArray drivePresets;                         // presets made only of drives (the Drive page swaps them)
     juce::StringArray ampModels;                            // the amp models (.nam) in the models folder, by name (the Amp page picks one)
     std::vector<gearnames::Name> gearNames;                 // Tom's own names for the gear faces, from his file (GearNames.h)

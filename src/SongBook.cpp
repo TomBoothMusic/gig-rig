@@ -314,6 +314,20 @@ SongSounds SongSounds::fromText (const juce::String& text)
             s.sends.push_back ({ parts[0], parts[1].upToLastOccurrenceOf ("=", false, false).trim(),
                                  level.equalsIgnoreCase ("off") ? mixOffDb : juce::jlimit (mixOffDb, 10.0f, level.getFloatValue()) });
         }
+        else if (low == "channel name")
+        {
+            // "channel name = 6 / Keys": what mixer channel 6 is called while this song is loaded
+            const int c = parts.size() == 2 && parts[0].containsOnly ("0123456789") ? parts[0].getIntValue() - 1 : -1;
+
+            if (c < 0 || c >= numMixChannels || parts[1].isEmpty())
+            {
+                s.notUnderstood.add (line + "  (a channel name line reads: channel name = the channel's number / its name for this song)");
+                continue;
+            }
+
+            std::erase_if (s.channelNames, [c] (const ChannelName& x) { return x.channel == c; });
+            s.channelNames.push_back ({ c, parts[1].substring (0, 40) });
+        }
         else if (low == "mixer effect")
         {
             // "mixer effect = Vocal delay / tapedelay / time = 121 / feedback = 20"
@@ -443,6 +457,9 @@ juce::String SongSounds::toText (const juce::String& title, const juce::StringAr
     for (const auto& x : sends)
         t << "send = " << x.channel << " / " << x.effect << " = " << (x.db <= mixOffDb ? juce::String ("off") : juce::String (x.db, 1)) << "\n";
 
+    for (const auto& x : channelNames)
+        t << "channel name = " << (x.channel + 1) << " / " << x.name << "\n";
+
     for (const auto& x : mixerEffects)
     {
         t << "mixer effect = " << x.effect << " / " << x.type;
@@ -471,6 +488,13 @@ std::vector<Mixer::SongSend> resolveSends (const SongSounds& song, const SongSou
     {
         for (int c = 0; c < numMixChannels; ++c)
             if (mixer.channel[(size_t) c].name.trim().equalsIgnoreCase (words.trim()))
+                return c;
+
+        // Channels can be renamed in an act (4 Dec 2026): a line written under a channel's starting name
+        // ("Vocal") still finds that channel in an act that calls it something else.
+        static const MixerSetup starting = defaultMixerSetup();
+        for (int c = 0; c < numMixChannels; ++c)
+            if (starting.channel[(size_t) c].name.trim().equalsIgnoreCase (words.trim()))
                 return c;
 
         return numbered (words, { "channel", "ch" }, numMixChannels);
@@ -1983,6 +2007,13 @@ void SongBook::applySounds (const juce::String& why)
     // song, and never a change to the venue (the reverbs and delays themselves).
     engine.mixer().setSongSends (resolveSends (e.sounds, hasDefault() ? &defaultSounds : nullptr, engine.mixer().setup(), problems));
     engine.mixer().setSongFx (resolveMixerEffects (e.sounds, hasDefault() ? &defaultSounds : nullptr, engine.mixer().setup(), problems));
+    {
+        // The song's own names for mixer channels: what the screens show while it is loaded, and nothing else.
+        std::vector<Mixer::SongName> names;
+        for (const auto& x : e.sounds.channelNames)
+            names.push_back ({ x.channel, x.name });
+        engine.mixer().setSongNames (names);
+    }
 
     for (const auto& line : e.sounds.notUnderstood)
         problems.add ("Line not understood in the song's file: " + line);
@@ -2113,10 +2144,16 @@ SongSounds SongBook::capture (const juce::String& songName, juce::StringArray& n
         {
             const auto& ch = mix.channel[(size_t) x.channel].name;
             const auto& fxName = mix.fx[(size_t) x.fx].name;
-            s.sends.push_back ({ unique (ch, mix.channel) ? ch.trim() : "channel " + juce::String (x.channel + 1),
+            // A channel that has been renamed is written by its number, so the line still finds it under another act's names (4 Dec 2026).
+            static const MixerSetup starting = defaultMixerSetup();
+            const bool ownName = ch.trim().equalsIgnoreCase (starting.channel[(size_t) x.channel].name.trim());
+            s.sends.push_back ({ unique (ch, mix.channel) && ownName ? ch.trim() : "channel " + juce::String (x.channel + 1),
                                  unique (fxName, mix.fx) ? fxName.trim() : "fx " + juce::String (x.fx + 1), x.db });
         }
     }
+
+    for (const auto& x : engine.mixer().songNames())
+        s.channelNames.push_back ({ x.channel, x.name });
 
     // The mixer reverbs and delays that belong to the song: which one, what it is, and every setting.
     for (const auto& x : engine.mixer().songFx())
@@ -2439,6 +2476,55 @@ juce::String SongBook::keepMixerEffect (int f, bool asDefault)
     note = asDefault ? "Saved " + name + " as it is now into the default sounds: every song without its own " + name + " uses it."
                        + (songHasOwn ? " \"" + e.shown() + "\" has its own, so it keeps its own." : juce::String())
                      : "Saved " + name + " as it is now for \"" + e.shown() + "\". Nothing else in the song's file was changed.";
+    changed();
+    return note;
+}
+
+juce::String SongBook::keepChannelName (int c, const juce::String& wanted)
+{
+    auto& mixer = engine.mixer();
+
+    if (c < 0 || c >= numMixChannels)
+        return note = "There is no channel with that number.";
+
+    const auto name = wanted.replaceCharacters ("/=\r\n", "    ").trim().substring (0, 40);
+    const auto e = currentEntry();
+    auto s = e.sounds;
+    const auto unread = s.notUnderstood;
+    s.notUnderstood.clear();
+
+    if (e.hasFile && ! unread.isEmpty())
+        return note = "\"" + e.shown() + "\" has a line the app does not understand, so its file was left alone. See the Songs tab.";
+
+    const bool had = std::erase_if (s.channelNames, [c] (const SongSounds::ChannelName& x) { return x.channel == c; }) > 0;
+
+    if (name.isNotEmpty())
+        s.channelNames.push_back ({ c, name });
+
+    if (name.isNotEmpty() || had)
+    {
+        if (! e.hasFile)
+        {
+            if (! e.builtIn)
+                s.looper = builtInSong (e.layout).title();
+            if (! e.builtIn || e.program != builtInSong (e.layout).rcMemory)
+                s.program = e.program;
+        }
+
+        if (! writeSong (e.name, s))
+            return note = "Could not write the file in " + songFolder.getFullPathName();
+
+        rescan();
+    }
+
+    auto names = mixer.songNames();
+    std::erase_if (names, [c] (const Mixer::SongName& x) { return x.channel == c; });
+    if (name.isNotEmpty())
+        names.push_back ({ c, name });
+    mixer.setSongNames (names);
+
+    note = name.isNotEmpty() ? "Channel " + juce::String (c + 1) + " is called \"" + name + "\" for \"" + e.shown() + "\". Nothing else in the song's file was changed."
+                             : "Channel " + juce::String (c + 1) + " shows the act's name again for \"" + e.shown() + "\".";
     changed();
     return note;
 }

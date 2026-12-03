@@ -123,6 +123,24 @@ The file names are unchanged, so old and new recordings sit together.
 | **Replay footwork** | With its loops, kicks and switches |
 | **Clear copied**, **Clear all** (phone) | Clear the copied ones, Clear all but the kept |
 
+## Recall (4 Dec 2026)
+
+| Label | Meaning |
+| --- | --- |
+| **Venues** (Presets) | Opens the Venue page: the list of venues, to load, save and make new ones. |
+| **Load** (a venue) | Load this venue as it was saved. |
+| **Last time** | Load this venue as it was left at the end of the last night there, where that night's changes were never saved. |
+| **Saved** | Load this venue as it was last saved (shown beside **Last time**). |
+| **New venue** | Save the room as it is set now under a new name. |
+| **Room EQ** | Jump to the main output's EQ, full screen. |
+| **Limiter on / off** (Venue page) | Jump to the main output's limiter; the words say whether it is on. |
+| **Recalls: ...** | What loading this preset brings back. **FX level** is the fader of each reverb and delay (FX bank). |
+| **Act keeps: ...** | What a venue never touches because it belongs to the act. |
+| **Main comp**, **Bus comp**, **Tape** | The main output's compressor, bus compressor and tape. They travel with the act. |
+| **Name** (a channel's Input page) | The channel's name, saved with the act. |
+| **Song name** | The channel's name while the loaded song is loaded. **Off** = it shows the act's name. |
+| **Song name off** | Take the song's own name for this channel out of the song's file. |
+
 ## Laptop tabs
 
 | Label | Was |

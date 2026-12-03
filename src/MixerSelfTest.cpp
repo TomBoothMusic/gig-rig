@@ -921,6 +921,171 @@ void runMixerSelfTest (const Check& check)
                "venue encoder: the reverb and delay settings travel with the venue, and loading a venue never touches the act");
     }
 
+    // ---- what an act and a venue recall, and "last time" (Tom, 4 Dec 2026) ----
+    {
+        Bench b;
+        auto& mixer = b.engine.mixer();
+        const auto folder = temp.getChildFile ("recall");
+        mixer.setPresetRoot (folder);
+        mixer.setAll (defaultMixerSetup());
+
+        const auto block = [&mixer] (int k)
+        {
+            fx::ChainModel one;
+            one.slots = { mixer.setup().output[0].chain.slots[(size_t) k] };
+            return juce::String (one.toText());
+        };
+        const auto channels = [&mixer]
+        {
+            juce::String t;
+            for (int c = 0; c < numMixChannels; ++c)
+            {
+                const auto& ch = mixer.setup().channel[(size_t) c];
+                t << ch.name << ch.faderDb << ch.trimDb << ch.pan << (int) ch.mute << (int) ch.on << ch.socket << ch.monDb[0] << ch.monDb[1]
+                  << ch.fxDb[0] << ch.fxDb[1] << ch.fxDb[2] << ch.fxDb[3] << juce::String (ch.strip.toText());
+            }
+            return t;
+        };
+        const auto room = [&] { return block (outEq) + block (outNotches) + block (outLimiter) + block (outDelay) + juce::String (mixer.setup().fx[0].returnDb); };
+        const auto mainComps = [&] { return block (outComp) + block (outBus) + block (outTape); };
+
+        // The duo's mix in the hall: the partner's channel named and on, sends set, the main compressor working; the hall's EQ, limiter and reverb level.
+        auto out = mixer.setup().output[0];
+        out.chain.slots[outEq].setParam ("b2g", -4.0f);
+        out.chain.slots[outNotches].setParam ("n1g", -6.0f);
+        out.chain.slots[outLimiter].on = true;
+        out.chain.slots[outLimiter].setParam ("ceiling", -3.0f);
+        out.chain.slots[outComp].on = true;
+        out.chain.slots[outComp].setParam ("ratio", 2.0f);
+        out.chain.slots[outBus].on = true;
+        mixer.setOutput (0, out);
+        auto fxs = mixer.setup().fx[0];
+        fxs.returnDb = -6.0f;
+        mixer.setFx (0, fxs);
+        auto ch = mixer.setup().channel[5];
+        ch.name = "Damien vocal";
+        ch.on = true;
+        ch.fxDb[0] = -4.0f;
+        ch.faderDb = -2.0f;
+        mixer.setChannel (5, ch);
+        const bool saved = mixer.saveAct ("Duo Damien").isEmpty() && mixer.saveVenue ("Hall").isEmpty() && ! mixer.actChanged() && ! mixer.venueChanged();
+        const auto duoChannels = channels(), duoComps = mainComps(), hallRoom = room();
+        check (saved && folder.getChildFile ("Acts").getChildFile ("Duo Damien.txt").loadFileAsString().contains ("[main compressors]")
+               && folder.getChildFile ("Acts").getChildFile ("Duo Damien.txt").loadFileAsString().contains ("name=Damien vocal"),
+               "recall: an act saves every channel with its name, and the main output's compressors and tape");
+
+        // Solo, at the pub: everything moves.
+        out = mixer.setup().output[0];
+        out.chain.slots[outEq].setParam ("b2g", 5.0f);
+        out.chain.slots[outNotches].setParam ("n1g", 0.0f);
+        out.chain.slots[outLimiter].on = false;
+        out.chain.slots[outComp].setParam ("ratio", 6.0f);
+        out.chain.slots[outBus].on = false;
+        out.chain.slots[outTape].on = ! out.chain.slots[outTape].on;
+        mixer.setOutput (0, out);
+        fxs = mixer.setup().fx[0];
+        fxs.returnDb = -15.0f;
+        mixer.setFx (0, fxs);
+        ch = mixer.setup().channel[5];
+        ch.name = "Duo vocal";
+        ch.on = false;
+        ch.fxDb[0] = mixOffDb;
+        mixer.setChannel (5, ch);
+        ch = mixer.setup().channel[0];
+        ch.faderDb = -7.0f;
+        ch.fxDb[0] = -12.0f;
+        ch.strip.slots[stripEq].setParam ("b2g", 3.0f);
+        mixer.setChannel (0, ch);
+        mixer.saveAct ("Solo test");
+        mixer.saveVenue ("Pub");
+        const auto soloChannels = channels(), soloComps = mainComps(), pubRoom = room();
+
+        // The venue alone: the room comes back, the mix does not move.
+        const auto note = mixer.loadVenue ("Hall");
+        check (note.contains ("loaded") && room() == hallRoom && mixer.setup().output[0].chain.slots[outLimiter].on,
+               "recall: loading a venue brings back its main EQ, notches, limiter (on or off, and its settings), speaker delay and the level of each reverb and delay");
+        check (mainComps() == soloComps && channels() == soloChannels && ! mixer.actChanged(),
+               "recall: loading a venue leaves the main output's compressors and tape and every channel exactly as they were (names, faders, EQ, compressors, every send)");
+
+        // The act alone: the mix comes back, the room does not move.
+        check (mixer.loadAct ("Duo Damien").isEmpty() && channels() == duoChannels && mainComps() == duoComps && mixer.setup().channel[5].name == "Damien vocal" && mixer.setup().channel[5].on,
+               "recall: loading an act brings back every channel (which are on, names, levels, EQ, compressors, every send) and the main output's compressors and tape");
+        check (room() == hallRoom && ! mixer.venueChanged() && mixer.venueName() == "Hall",
+               "recall: loading an act leaves the venue exactly as it was (main EQ, notches, limiter, delay, the reverbs' and delays' levels)");
+        mixer.loadVenue ("Pub");
+        check (room() == pubRoom && channels() == duoChannels && mainComps() == duoComps, "recall: the same act in another venue is the same mix with the other room's settings");
+
+        // What marks what as changed.
+        auto c2 = mixer.setup().output[0];
+        c2.chain.slots[outComp].setParam ("ratio", 3.0f);
+        mixer.setOutput (0, c2);
+        const bool compIsAct = mixer.actChanged() && ! mixer.venueChanged();
+        mixer.saveAct ("Duo Damien");
+        c2.chain.slots[outLimiter].setParam ("ceiling", -1.0f);
+        mixer.setOutput (0, c2);
+        check (compIsAct && mixer.venueChanged() && ! mixer.actChanged(),
+               "recall: moving a main compressor marks the act changed and not the venue, and moving the main limiter marks the venue changed and not the act");
+        mixer.saveVenue ("Pub");
+
+        // An act saved by an older build has no main compressors: it loads as before and leaves them alone.
+        const auto actFile = folder.getChildFile ("Acts").getChildFile ("Duo Damien.txt").loadFileAsString();
+        folder.getChildFile ("Acts").getChildFile ("Old act.txt").replaceWithText (actFile.upToFirstOccurrenceOf ("[main compressors]", false, false));
+        mixer.loadAct ("Solo test");
+        const auto compsNow = mainComps();
+        check (mixer.loadAct ("Old act").isEmpty() && mainComps() == compsNow && mixer.setup().channel[5].name == "Damien vocal",
+               "recall: an act saved before acts held the main compressors loads as it always did and leaves them as they are");
+
+        // Last time: the night ends with changes to the venue that were never saved.
+        mixer.loadVenue ("Hall");
+        const auto lastFile = folder.getChildFile ("Venues").getChildFile ("Last time").getChildFile ("Hall.txt");
+        const bool noneYet = ! mixer.hasVenueLastTime ("Hall");
+        auto eq = mixer.setup().output[0];
+        eq.chain.slots[outEq].setParam ("b2g", -8.0f);
+        mixer.setOutput (0, eq);
+        mixer.keepVenueLastTime();
+        const auto savedFile = folder.getChildFile ("Venues").getChildFile ("Hall.txt").loadFileAsString();
+        const bool kept = mixer.hasVenueLastTime ("Hall") && lastFile.loadFileAsString().contains ("left=") && savedFile.contains ("saved=") && ! savedFile.contains ("left=");
+        const auto wroteAt = lastFile.getLastModificationTime();
+        mixer.keepVenueLastTime();
+        check (noneYet && kept && lastFile.getLastModificationTime() == wroteAt,
+               "recall: changes to the venue in use that are not saved are kept beside it as its 'last time', the saved venue is not touched, and nothing is written again while nothing moves");
+
+        // Next gig elsewhere, then the return visit.
+        mixer.loadVenue ("Pub");
+        const bool pubClean = ! mixer.venueChanged() && mixer.setup().output[0].chain.slots[outEq].param ("b2g", 0.0f) == 5.0f;
+        const auto asSaved = mixer.loadVenue ("Hall");
+        const bool savedIsSaved = mixer.setup().output[0].chain.slots[outEq].param ("b2g", 0.0f) == -4.0f && ! mixer.venueChanged();
+        const auto asLeft = mixer.loadVenueLastTime ("Hall");
+        const bool leftIsLeft = mixer.setup().output[0].chain.slots[outEq].param ("b2g", 0.0f) == -8.0f && mixer.venueChanged() && mixer.venueName() == "Hall" && asLeft.contains ("last time");
+        check (pubClean && savedIsSaved && leftIsLeft && asSaved.contains ("loaded"),
+               "recall: on a return visit the venue loads as it was saved or as it was left last time (\"" + asLeft + "\")");
+
+        // Leaving a venue with changes not saved keeps them without being asked.
+        eq = mixer.setup().output[0];
+        eq.chain.slots[outEq].setParam ("b2g", -9.0f);
+        mixer.setOutput (0, eq);
+        mixer.loadVenue ("Pub");
+        check (mixer.loadVenueLastTime ("Hall").contains ("last time") && mixer.setup().output[0].chain.slots[outEq].param ("b2g", 0.0f) == -9.0f,
+               "recall: loading another venue over changes that were not saved keeps them as the last time of the venue being left");
+
+        bool listed = false;
+        for (const auto& v : mixer.venueInfos())
+            listed = listed || (v.name == "Hall" && v.hasLastTime && v.saved.isNotEmpty() && v.lastTime.isNotEmpty() && ! v.saved.containsChar ('-'));
+        const bool saidInReport = mixer.reportText().contains ("Last-time copies: 'Hall'");
+        check (listed && saidInReport && mixer.saveVenue ("Hall").isEmpty() && ! mixer.hasVenueLastTime ("Hall") && ! mixer.venueChanged()
+               && mixer.loadVenueLastTime ("Hall").contains ("no last-time copy"),
+               "recall: the venue list and the report say which venues have a last-time copy, and saving the venue makes the saved one the newest (the copy goes)");
+
+        // A song's own channel names: what the screens show, never the act.
+        const auto actBefore = mixer.actText();
+        mixer.setSongNames ({ { 6, "Keys" }, { 44, "Nowhere" } });
+        const bool shown = mixer.channelName (6) == "Keys" && mixer.hasSongName (6) && mixer.channelName (5) == "Damien vocal" && ! mixer.hasSongName (5)
+                           && mixer.actText() == actBefore && mixer.reportText().contains ("shows as 'Keys'");
+        mixer.setSongNames ({});
+        check (shown && mixer.channelName (6) == mixer.setup().channel[6].name && ! mixer.reportText().contains ("shows as"),
+               "recall: a song's own name for a channel is what the screens show while it is loaded; the act's name is untouched and is back with the next song");
+    }
+
     // ---- the recorder ----
     {
         // At 48 kHz the files hold exactly what was played, from the first sample.

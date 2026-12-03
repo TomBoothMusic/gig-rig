@@ -651,6 +651,37 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                    "remote: an act, a venue and a monitor set-up are saved from the page under typed names, show in the lists and load back");
         }
 
+        // Recall (4 Dec 2026): a venue as it was left last time, and channel names for the act and for the song.
+        {
+            cmd ("{\"op\":\"mix.preset\",\"kind\":\"venue\",\"name\":\"Remote venue\"}");
+            const bool none = ! fine (cmd ("{\"op\":\"mix.preset\",\"kind\":\"venue\",\"name\":\"Remote venue\",\"last\":true}"))
+                              || cmd ("{\"op\":\"mix.preset\",\"kind\":\"venue\",\"name\":\"Remote venue\",\"last\":true}")["note"].toString().contains ("no last-time");
+            cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"level\",\"value\":-12}");
+            mixer.keepVenueLastTime();
+            cmd ("{\"op\":\"mix.preset\",\"kind\":\"venue\",\"name\":\"Remote venue\"}");
+            const bool savedBack = ! mixer.venueChanged();
+            const auto last = cmd ("{\"op\":\"mix.preset\",\"kind\":\"venue\",\"name\":\"Remote venue\",\"last\":true}");
+            const auto info = juce::JSON::toString (api.state()["mixer"]["venueInfo"]);
+            check (none && savedBack && fine (last) && mixer.venueChanged() && mixer.venueName() == "Remote venue" && info.contains ("Remote venue") && info.contains ("\"hasLast\": true"),
+                   "remote: the page loads a venue as it was saved or as it was left last time, and the venue list says which venues have a last-time copy (" + last["error"].toString() + ")");
+
+            const auto actName = mixer.setup().channel[5].name;
+            const auto named = cmd ("{\"op\":\"mix.name\",\"c\":5,\"name\":\"Damien vocal\"}");
+            const bool actNamed = fine (named) && mixer.setup().channel[5].name == "Damien vocal" && api.state()["mixer"]["channels"][5]["name"].toString() == "Damien vocal" && mixer.actChanged();
+            const auto forSong = cmd ("{\"op\":\"mix.name\",\"c\":5,\"name\":\"Keys\",\"song\":true}");
+            const auto ch = api.state()["mixer"]["channels"][5];
+            const bool songNamed = fine (forSong) && ch["name"].toString() == "Keys" && ch["actName"].toString() == "Damien vocal" && (bool) ch["nameSong"]
+                                   && mixer.setup().channel[5].name == "Damien vocal" && book.currentEntry().sounds.channelNames.size() == 1;
+            const auto off = cmd ("{\"op\":\"mix.name\",\"c\":5,\"name\":\"\",\"song\":true}");
+            const bool songOff = fine (off) && api.state()["mixer"]["channels"][5]["name"].toString() == "Damien vocal" && book.currentEntry().sounds.channelNames.empty();
+            check (actNamed && songNamed && songOff && ! fine (cmd ("{\"op\":\"mix.name\",\"c\":5,\"name\":\" \"}")) && ! fine (cmd ("{\"op\":\"mix.name\",\"c\":77,\"name\":\"x\"}")),
+                   "remote: a channel is named from the page for the act, or for the loaded song alone (written into the song's file, the act's name untouched), and the song's name is taken off again ("
+                   + named["error"].toString() + forSong["error"].toString() + off["error"].toString() + ")");
+            auto back = mixer.setup().channel[5];
+            back.name = actName;
+            mixer.setChannel (5, back);
+        }
+
         // In-ear channels and fills from the page (29 Nov 2026): mix.ch iem / fill0, mix.out inEars / follow / preFader.
         {
             const bool iemSet = fine (cmd ("{\"op\":\"mix.ch\",\"c\":7,\"key\":\"iem\",\"value\":1}"));

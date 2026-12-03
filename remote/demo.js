@@ -46,6 +46,10 @@ GR.makeDemoRig = (data) =>
         rig.state.breakMusic.mixes = ['Dinner jazz', 'Sunset chill', 'Dance floor warm-up'];
         rig.state.breakMusic.mix = '';
         bm = { playing: false, up: false, fade: 0, at: now(), pos: 0, knobOnBreak: false, venueAt: -1, faded: 0 };
+        // The Venue page (4 Dec 2026): the demo's venues are the captured names, the first of them left changed last time.
+        rig.state.mixer.venueInfo = rig.state.mixer.venues.map ((name, i) => ({ name, saved: '28 Nov 2026', last: i === 0 ? '3 Dec 2026' : '', hasLast: i === 0 }));
+        // Channel names (4 Dec 2026): in the demo every channel starts with its act's name and no song name.
+        rig.state.mixer.channels.forEach ((ch) => { ch.actName = ch.name; ch.nameSong = false; });
         tuner = { on: false, since: 0 };
         // Data captured before 3 Dec 2026 has no page turner: off, as a fresh install is.
         if (! rig.state.pages) rig.state.pages = { on: false, output: '', outputs: [], kind: 'cc', channel: 16, first: 102, songs: 'automatic',
@@ -994,7 +998,13 @@ GR.makeDemoRig = (data) =>
                 if (! name) return fail ('Type a name to save it under first.');
                 if (! list) return fail ('There is no kind of preset called "' + c.kind + '".');
                 if (! list.includes (name)) { list.push (name); list.sort(); }
-                if (c.kind === 'act') { m.act = name; m.actChanged = false; } else if (c.kind === 'venue') { m.venue = name; m.venueChanged = false; } else { m.monitors = name; m.monitorsChanged = false; }
+                if (c.kind === 'act') { m.act = name; m.actChanged = false; }
+                else if (c.kind === 'venue')
+                {
+                    m.venue = name; m.venueChanged = false;
+                    m.venueInfo = m.venueInfo.filter ((v) => v.name !== name).concat ([{ name, saved: 'today', last: '', hasLast: false }]).sort ((a, b) => a.name.localeCompare (b.name));
+                }
+                else { m.monitors = name; m.monitorsChanged = false; }
                 return ok ('Saved the ' + (c.kind === 'monitors' ? 'monitor set-up' : c.kind) + ' "' + name + '". (In the demo it lasts until the demo starts again.)');
             }
             case 'break.play':
@@ -1249,7 +1259,36 @@ GR.makeDemoRig = (data) =>
                 if (c.where === 'off') { looking = null; return ok(); }
                 if ((c.where === 'ch' && m.channels[c.i]) || (c.where === 'out' && m.outputs[c.i])) { looking = { where: c.where, i: c.i, before: !! c.before, at: now() }; return ok(); }
                 return fail ('The live picture can look at a channel ("ch") or an output ("out"), or be switched "off".');
-            case 'mix.preset':          return ok ('On the rig this loads the ' + c.kind + ' set-up "' + c.name + '". The demo does not have the files, so nothing changed.');
+            case 'mix.name':
+            {
+                const ch = m.channels[c.c], name = String (c.name || '').trim().slice (0, 40);
+                if (! ch) return fail ('There is no channel with that number.');
+                if (c.song)
+                {
+                    ch.nameSong = !! name;
+                    ch.name = name || ch.actName;
+                    return ok (name ? 'Channel ' + (c.c + 1) + ' is called "' + name + '" for this song. (In the demo it lasts until the demo starts again.)'
+                                    : 'Channel ' + (c.c + 1) + ' shows the act\'s name again for this song.');
+                }
+                if (! name) return fail ('Type a name first.');
+                ch.actName = name;
+                if (! ch.nameSong) ch.name = name;
+                m.actChanged = true;
+                return ok ('Channel ' + (c.c + 1) + ' is now "' + name + '". Save the act to keep it.');
+            }
+            case 'mix.preset':
+                if (c.kind === 'venue')
+                {
+                    const v = (m.venueInfo || []).find ((x) => x.name === c.name);
+                    if (! v) return fail ('There is no preset called \'' + c.name + '\'.');
+                    if (c.last && ! v.hasLast) return fail ('There is no last-time copy of \'' + c.name + '\'.');
+                    // Tonight's unsaved changes to the venue being left are kept as its last time, as on the rig.
+                    const left = m.venueInfo.find ((x) => x.name === m.venue);
+                    if (left && m.venueChanged) { left.hasLast = true; left.last = 'today'; }
+                    m.venue = c.name; m.venueChanged = !! c.last;
+                    return ok ('Venue \'' + c.name + '\' loaded' + (c.last ? ' as it was left last time (not saved yet).' : '.') + ' (The demo does not have the files, so the sound settings did not change.)');
+                }
+                return ok ('On the rig this loads the ' + c.kind + ' set-up "' + c.name + '". The demo does not have the files, so nothing changed.');
             case 'mix.keepFx':          if (m.fx[c.f]) m.fx[c.f].song = true; return ok ('Kept for this song. (In the demo it lasts until the demo starts again.)');
             default:                    commands--; return fail ('This build of the rig does not know "' + op + '". The page may be newer than the rig.');
         }
