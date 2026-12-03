@@ -74,6 +74,9 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Res** | Resonance (the flanger). |
 | **Mixer**, **Dwell** | The spring reverb's mix, and how hard the springs are driven. |
 | **CHECK** | The lamp on a compact pedal: lit when it is on. |
+| **Compression**, **Output Gain** | The mixer compressor's ratio and make-up gain, as that unit prints them. **Make Up** on the bus compressor is the same thing. |
+| **Active** | The source enhancer's lamp: lit when it is in. |
+| **0 to 100** round a knob | The levelling amplifier's printed scale. It is only a scale: the figure under the knob is the real setting. |
 | **Mode** | Compress or Limit (levelling amplifier), Chorus or Vibrato (vibe), the whammy's interval, and the source enhancer's RMS or Peak. |
 | **Program** | The room reverb's size: Small room, Room or Hall. |
 | **Volume**, **Master** | The amp model's input and output. |

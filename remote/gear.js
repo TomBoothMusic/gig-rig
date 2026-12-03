@@ -328,15 +328,15 @@ const vuFace = (look, words) =>
 
 /** A gain reduction meter as a mixing desk's bus compressor has it: 0 at the left, 20 dB at the right. */
 const grAngle = (db) => -42 + 84 * clamp (db / 20, 0, 1.03);
-const grFace = () =>
+const grFace = (dark) =>
 {
     const cx = 100, cy = 122, r = 88;
     const pt = (db, rad) => { const a = grAngle (db) * Math.PI / 180; return [cx + rad * Math.sin (a), cy - rad * Math.cos (a)]; };
-    const a = pt (0, r), b = pt (20, r), ink = '#141414';
+    const a = pt (0, r), b = pt (20, r), ink = dark ? '#f2f4f5' : '#141414';
     const needle = svg ('g', { class: 'gvu-needle gr' }, svg ('line', { x1: cx, y1: cy - 14, x2: cx, y2: cy - r - 6, stroke: ink, 'stroke-width': 1.4, 'stroke-linecap': 'round' }));
     const face = svg ('svg', { viewBox: '0 0 200 112', role: 'img', 'aria-label': 'Gain reduction meter' },
-        svg ('rect', { width: 200, height: 112, fill: '#3a3a36' }),
-        svg ('rect', { class: 'gvu-lamp', width: 200, height: 112, fill: '#f4f1e6' }),
+        svg ('rect', { width: 200, height: 112, fill: dark ? '#050506' : '#3a3a36' }),
+        svg ('rect', { class: 'gvu-lamp', width: 200, height: 112, fill: dark ? '#17191c' : '#f4f1e6' }),
         svg ('path', { d: 'M' + a[0] + ' ' + a[1] + ' A' + r + ' ' + r + ' 0 0 1 ' + b[0] + ' ' + b[1], fill: 'none', stroke: ink, 'stroke-width': 1.6 }),
         [0, 4, 8, 12, 16, 20].map ((m) => { const p1 = pt (m, r), p2 = pt (m, r + 8), t = pt (m, r + 16);
             return [svg ('line', { x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stroke: ink, 'stroke-width': 1.4 }),
@@ -397,7 +397,7 @@ const frame = (t) =>
         alive++;
         n.seen = t;
         reductionNow (n, t, dt);
-        const target = n.look === 'gr' ? grAngle (-n.gr) : vuAngle (n.off ? -60 : Math.max (-40, n.gr));
+        const target = /^gr/.test (n.look) ? grAngle (-n.gr) : vuAngle (n.off ? -60 : Math.max (-40, n.gr));
         // A real needle has weight: it swings to the reading and settles in about a third of a second.
         const steps = Math.max (1, Math.round (dt / 4)), hStep = dt / steps / 1000, w = 2 * Math.PI * 3.2, z = 0.72;
         for (let i = 0; i < steps; ++i) { n.vel += (w * w * (target - n.pos) - 2 * z * w * n.vel) * hStep; n.pos += n.vel * hStep; }
@@ -414,9 +414,9 @@ document.addEventListener ('visibilitychange', () => { if (! document.hidden) st
 /** A VU meter that follows one block's gain reduction, with a lamp that is lit while the block is on. */
 const meter = (key, block, look, words) =>
 {
-    const m = look === 'gr' ? grFace() : vuFace (look, words);
+    const m = /^gr/.test (look) ? grFace (look === 'grd') : vuFace (look, words);
     const fx = /^fx(\d+)\.(\d+)/.exec (key), ch = /^ch(\d+)\./.exec (key);
-    const n = needles.get (key) || { pos: look === 'gr' ? grAngle (0) : vuAngle (-60), vel: 0, gr: 0, seed: needles.size, off: false };
+    const n = needles.get (key) || { pos: /^gr/.test (look) ? grAngle (0) : vuAngle (-60), vel: 0, gr: 0, seed: needles.size, off: false };
     Object.assign (n, { look, el: m.needle, block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : -1, channel: ch ? Number (ch[1]) : -1, seen: performance.now() });
     m.needle.style.transform = 'rotate(' + n.pos.toFixed (2) + 'deg)';
     needles.set (key, n);
@@ -431,7 +431,7 @@ const meter = (key, block, look, words) =>
 //          square switch), round (a round pedal), rack (a studio unit), amp (an amp's control panel), amphead (an amp
 //          head's gold panel), rocker (a pedal the foot tilts)
 //   cls    the colours and finish, as a class in app.css ("The gear faces")
-//   knob   the knob style: black, boss, ua, chrome, skirt (numbered 1 to 10), gold, oxblood, cream, chicken, desk, grey
+//   knob   the knob style: black, boss, ua, chrome, captop (black with a silver cap), red, skirt (numbered 1 to 10), gold, oxblood, cream, chicken, desk, grey
 //   title  the big word printed on it; sub, the small line under it. GENERIC WORDS ONLY in this file: the repository is
 //          public, so no maker's name, model number or logo is written here. Tom's own names come from a file on his rig
 //          (Documents/GigRig/Gear names.txt, docs/remote.md "Real names on the faces") and replace title and sub.
@@ -455,6 +455,7 @@ const PWR = (how, text) => ({ power: how, text });
 const GAUGE = (id, words, marks) => ({ gauge: id, words, marks });
 const X = (cls, text) => ({ deco: cls, text });
 const TITLE = { title: true }, LED = { led: true }, REEL = { reel: true };
+const SCALE = (top, steps) => Array.from ({ length: steps + 1 }, (x, i) => ({ f: i / steps, t: String (Math.round (top * i / steps)) }));   // a printed scale that is not the setting's own units
 const SL = (id, n, more) => K (id, 'S', n, Object.assign ({ w: 'slider' }, more || {}));
 
 const FACES =
@@ -467,27 +468,29 @@ const FACES =
                    COL (VU ('amber'), TITLE),
                    COL (PWR ('meter'), K ('mix', 'S', 'Mix'))]] },
     la2a: { kind: 'rack', cls: 'f-opto', knob: 'black', title: 'LEVELING AMPLIFIER', m: { k: 'rack', n: ['gain', 'reduction'], win: 'vu-mid' },
-            lay: [[COL (K ('mode', 'S', '', { w: 'bat', ends: ['Compress', 'Limit'] }), K ('gain', 'L', 'Gain', { marks: [-12, 0, 12, 24] })),
-                   COL (VU ('cream'), TITLE),
-                   COL (PWR ('bat'), K ('reduction', 'L', 'Peak Reduction', { marks: [0, 20, 40, 60, 80, 100] }))]] },
-    mixcomp: { kind: 'rack', cls: 'f-vca', knob: 'chrome', title: 'COMPRESSOR', sub: 'limiter', m: { k: 'rack', n: ['threshold', 'ratio', 'makeup'], win: 'vu-left' },
-            lay: [[VU ('amber'), COL (ROW (K ('threshold', 'L', 'Thresh'), K ('ratio', 'L', 'Ratio'), K ('makeup', 'L', 'Makeup')),
-                                      ROW (K ('attack', 'S', 'Attack'), K ('release', 'S', 'Release'), K ('knee', 'S', 'Knee')))]] },
-    buscomp: { kind: 'rack', cls: 'f-bus', knob: 'desk', title: 'BUS COMPRESSOR', sub: 'stereo', m: { k: 'rack', n: ['threshold', 'makeup', 'ratio'], win: 'vu-left' },
-            lay: [[COL (VU ('gr'), TITLE),
-                   COL (ROW (K ('threshold', 'M', 'Thresh', { cap: '#d8dadd' }), K ('makeup', 'M', 'Makeup', { cap: '#d8dadd' }), PWR ('lit', 'IN')),
-                        ROW (K ('attack', 'M', 'Attack ms', { w: 'rot', short: (c) => c.replace (' ms', ''), cap: '#3c4149' }),
-                             K ('release', 'M', 'Release s', { w: 'rot', short: (c) => c.replace (' s', ''), cap: '#3c4149' }),
-                             K ('ratio', 'M', 'Ratio', { w: 'rot', cap: '#3c4149' }))),
-                   COL (K ('listencut', 'S', 'SC HPF', { cap: '#5c7fb5' }), K ('mix', 'S', 'Mix', { cap: '#5c7fb5' }))]] },
+            lay: [[COL (TITLE, ROW (K ('mode', 'S', '', { w: 'bat', ends: ['Compress', 'Limit'] }), K ('gain', 'L', 'Gain', { marks: SCALE (100, 10) }))),
+                   VU ('cream'),
+                   COL (X ('gap'), ROW (K ('reduction', 'L', 'Peak Reduction', { marks: SCALE (100, 10) }), PWR ('bat')))]] },
+    mixcomp: { kind: 'rack', cls: 'f-vca', knob: 'captop', title: 'COMPRESSOR', sub: 'limiter', m: { k: 'rack', n: ['threshold', 'ratio', 'makeup'], win: 'vu-right' },
+            lay: [[COL (ROW (K ('threshold', 'L', 'Threshold'), K ('ratio', 'L', 'Compression'), K ('makeup', 'L', 'Output Gain')),
+                        ROW (PWR ('in', 'POWER'), K ('attack', 'S', 'Attack'), K ('release', 'S', 'Release'), K ('knee', 'S', 'Knee'))),
+                   COL (VU ('amber'), TITLE)]] },
+    buscomp: { kind: 'rack', cls: 'f-bus', knob: 'desk', title: 'BUS COMPRESSOR', sub: 'stereo', m: { k: 'rack', n: ['threshold', 'attack', 'ratio'], win: 'vu-left', caps: ['#5b8fd0', '#5b8fd0', '#5b8fd0'] },
+            lay: [[COL (TITLE, VU ('grd')),
+                   BOX ('frame', COL (K ('threshold', 'M', 'Threshold', { cap: '#5b8fd0' }), K ('makeup', 'M', 'Make Up', { cap: '#5b8fd0' })),
+                                 COL (K ('attack', 'M', 'Attack ms', { w: 'rot', short: (c) => c.replace (' ms', ''), cap: '#5b8fd0' }),
+                                      K ('release', 'M', 'Release s', { w: 'rot', short: (c) => c.replace (' s', ''), cap: '#5b8fd0' })),
+                                 COL (K ('ratio', 'M', 'Ratio', { w: 'rot', cap: '#5b8fd0' }), K ('listencut', 'M', 'HPF', { cap: '#5b8fd0' }))),
+                   COL (PWR ('lit', 'IN'), K ('mix', 'S', 'Mix', { cap: '#5b8fd0' }))]] },
     tape: { kind: 'rack', cls: 'f-tape', knob: 'chicken', title: 'TAPE MACHINE', sub: 'record · reproduce', m: { k: 'rack', n: ['drive', 'level'], win: 'reels' },
             lay: [[REEL, COL (TITLE, ROW (K ('drive', 'L', 'Record'), K ('level', 'L', 'Reproduce')),
                               ROW (K ('speed', 'S', 'Speed ips', { w: 'btns', short: (c) => c.replace (' ips', '') }), PWR ('in'))), REEL]] },
     warmth: { kind: 'rack', cls: 'f-valve', knob: 'chicken', title: 'VALVE PREAMP', m: { k: 'rack', n: ['drive', 'colour', 'level'], win: 'valve' },
             lay: [[K ('drive', 'L', 'Drive'), K ('colour', 'M', 'Colour'), K ('level', 'M', 'Level'), K ('mix', 'M', 'Mix'), X ('valve')]] },
-    enhancer: { kind: 'rack', cls: 'f-rnd', knob: 'chrome', title: 'SOURCE ENHANCER', sub: 'primary source', m: { k: 'rack', n: ['threshold', 'depth', 'time'], win: 'lit' },
-            lay: [[COL (TITLE, PWR ('lit', 'ENGAGE')), K ('threshold', 'L', 'Threshold'), K ('depth', 'L', 'Depth'),
-                   K ('time', 'M', 'Time Constant', { w: 'rot', short: (c) => c.charAt (0) }), K ('mode', 'S', 'RMS / Peak', { w: 'lit', ends: ['RMS', 'PEAK'] })]] },
+    enhancer: { kind: 'rack', cls: 'f-rnd', knob: 'cream', title: 'SOURCE ENHANCER', sub: 'primary source', m: { k: 'rack', n: ['time', 'threshold', 'depth'], caps: ['#c81f2b', '', ''] },
+            lay: [[TITLE, PWR ('lit', 'ENGAGE'), K ('time', 'L', 'Time Constant', { w: 'rot', style: 'red', short: (c) => c.charAt (0) }),
+                   K ('mode', 'S', 'RMS / Peak', { w: 'lit', ends: ['RMS', 'PEAK'] }), K ('threshold', 'M', 'Threshold'),
+                   COL (LED, X ('cap', 'Active')), K ('depth', 'M', 'Depth')]] },
     limiter: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'LIMITER', sub: 'brick wall', m: { k: 'rack', n: ['ceiling', 'release'], win: 'leds' },
             lay: [[K ('ceiling', 'L', 'Ceiling'), K ('release', 'L', 'Release')]] },
     linedelay: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'DELAY LINE', sub: 'speaker time', m: { k: 'rack', n: ['ms'], win: 'lcd' }, lay: [[K ('ms', 'L', 'Delay')]] },
@@ -531,8 +534,8 @@ const FACES =
                    [K ('lowDb', 'S', 'Low'), K ('lowMidDb', 'S', 'Lo Mid'), K ('midDb', 'S', 'Mid'), K ('brightDb', 'S', 'Bright'),
                     K ('compress', 'S', 'Comp'), K ('drive', 'S', 'Drive'), K ('pluck', 'S', 'Pluck'), K ('gateDb', 'S', 'Gate')]] },
     gate: { kind: 'compact', cls: 'f-ns', knob: 'boss', title: 'Noise Suppressor', m: { k: 'compact' }, lay: [[K ('threshold', 'L', 'Threshold'), K ('release', 'L', 'Decay'), K ('depth', 'M', 'Depth')]] },
-    body: { kind: 'stomp', cls: 'f-wood', knob: 'cream', title: 'body', sub: 'acoustic', foot: 'metal', m: { k: 'box', n: ['body'] },
-            lay: [[K ('body', 'L', 'Body'), K ('level', 'M', 'Level'), K ('phase', 'S', 'Phase', { w: 'bat', ends: ['0°', '180°'] })]] },
+    body: { kind: 'stomp', cls: 'f-rez', knob: 'black', title: 'BODY', sub: 'acoustic pickup enhancer', foot: 'metal', lamp: 'amber', m: { k: 'box', n: ['body'] },
+            lay: [[K ('level', 'S', 'Level'), K ('body', 'L', 'Body'), K ('phase', 'S', 'Phase', { w: 'bat', ends: ['0°', '180°'] })], [TITLE], [LED]] },
     eq: { kind: 'compact', cls: 'f-ge', knob: 'boss', title: 'Equalizer', sub: 'graphic', wide: true, m: { k: 'compact', sliders: ['b100', 'b200', 'b400', 'b800', 'b1k6', 'b3k2', 'b6k4', 'level'] },
           lay: [[BOX ('slots', SL ('b100', '100'), SL ('b200', '200'), SL ('b400', '400'), SL ('b800', '800'), SL ('b1k6', '1.6k'), SL ('b3k2', '3.2k'), SL ('b6k4', '6.4k'),
                       SL ('level', 'Level', { cls: 'gs-level' }))]] },
@@ -807,7 +810,7 @@ GR.pedalPicture = (slot) =>
     else if (m.k === 'rack')
     {
         outside = true;
-        const win = m.win === 'vu' || m.win === 'vu-mid' || m.win === 'vu-left' ? h ('div', { class: 'gm-vu' }, h ('i'))
+        const win = /^vu/.test (m.win || '') ? h ('div', { class: 'gm-vu' }, h ('i'))
                   : m.win === 'reels' ? h ('div', { class: 'gm-reels' }, h ('i'), h ('i'))
                   : m.win === 'valve' ? h ('div', { class: 'gm-valve' })
                   : m.win === 'gauge' ? h ('div', { class: 'gm-vu small' }, h ('i'))
