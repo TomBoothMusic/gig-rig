@@ -420,6 +420,7 @@ GR.makeDemoRig = (data) =>
         }
 
         live.backup = { on: bk.on, done: bk.on ? Math.min (1, (t - bk.since) / bk.ms) : 0, now: bk.on ? (bk.kind === 'make' ? 'Backing up to "' + bk.place + '"' : 'Reading "' + bk.name + '"') : '', result: bk.result, failed: false };
+        live.recover = { back: false, text: '', keep: keepLoops, kept: 0, can: true, done: true };     // crash recovery: the demo never crashes
         live.start = demoStart;          // the demo "starts" when the page opens (RemoteApi::startedAt)
         live.ins = demoSockets (t);
         live.health = demoHealth (t, live.ins);
@@ -503,6 +504,7 @@ GR.makeDemoRig = (data) =>
     let lastBackup = 0;
     // The start-up check's sockets (RemoteApi::socketsInUse): each is "heard" a few seconds after the start or Check again, one by one.
     let heardFrom = 0;
+    let keepLoops = true;       // crash recovery's Keep loops (the demo only remembers the switch)
     const demoStart = Date.now();
     const demoSockets = (t) =>
     {
@@ -978,6 +980,9 @@ GR.makeDemoRig = (data) =>
             case 'start.reset':
                 heardFrom = now();
                 return ok();
+            case 'recover.keep':
+                keepLoops = c.on !== false;
+                return ok (keepLoops ? 'Finished loops are kept, ready to come back after a crash.' : 'Loops are not kept: after a crash the song comes back, the loops do not.');
             case 'notes.set':
                 st().notes = String (c.text || '').slice (0, 20000);
                 return ok ('Notes saved.');

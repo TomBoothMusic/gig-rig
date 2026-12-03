@@ -170,6 +170,11 @@ MainComponent::MainComponent()
         // A moment later, because this can be called from one of that tab's own buttons.
         juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this)] { if (safe != nullptr) safe->mixerPanel.refresh(); });
     };
+    // Crash recovery (docs/crash-recovery.md): the song that was loaded last comes back at every start, and after
+    // a start that follows a crash the finished loops are put back, stopped, once the audio device is open.
+    recovery.begin();
+    remoteApi.setRecovery (&recovery);
+
     devicePanel.onMidiOpened = [this] (const juce::StringArray& names)
     {
         pedal.setOpenDevices (names);
@@ -327,6 +332,7 @@ MainComponent::MainComponent()
             lockOverlay.setBounds (getLocalBounds());
     };
     engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + engine.rigLock().reportText(); };
+    engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + recovery.reportText(); };
     engine.extraReport = [this, rest = engine.extraReport]
     {
         const auto notes = rignotes::load().trim();
@@ -349,6 +355,7 @@ MainComponent::MainComponent()
 
 MainComponent::~MainComponent()
 {
+    recovery.endCleanly();      // closed the ordinary way: the next start is a fresh one, with no loops put back
     stopTimer();
     remoteServer.stop();
     engine.effects().onStepDrive = nullptr;

@@ -17,7 +17,7 @@ namespace health
 
     struct Line
     {
-        juce::String id;        // "audio", "inputs", "song", "dsp", "late", "pedal", "disk", "backup", "restore", "lock", "notes"
+        juce::String id;        // "audio", "inputs", "song", "dsp", "late", "pedal", "disk", "backup", "restore", "lock", "notes", "recover"
         Level level = good;
         juce::String label;     // a short label: Audio, In, Song, DSP, Late, Pedal, Disk, Backup, Restore, Lock
         juce::String text;      // in words
@@ -53,6 +53,8 @@ namespace health
         std::vector<Socket> sockets;        // the start-up check (3 Dec 2026): every socket in use, in socket order
         juce::String song;                  // the loaded song's name; empty: none
         juce::StringArray songProblems;     // what went wrong loading it (a preset not found ...)
+        juce::String cameBack;              // crash recovery: what came back at this start (empty: an ordinary start)
+        juce::String recoverTrouble;        // crash recovery: why loops are not being kept (empty: fine)
     };
 
     std::vector<Line> lines (const Inputs&);

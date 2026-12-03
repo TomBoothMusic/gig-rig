@@ -314,6 +314,7 @@ juce::String describeLogEntry (const LoopLogEntry& e, double sampleRate)
         case K::bank:               return stamp + "Bank " + juce::String (e.a + 1);
         case K::recordingCancelled: return stamp + who + "recording cancelled";
         case K::recordingTooLong:   return stamp + who + "reached the longest loop this build allows and was closed";
+        case K::putBack:            return stamp + who + "loop put back after a crash, stopped: " + length();
         case K::unsupported:        return stamp + "That switch has an RC-600 function this build does not copy yet (number " + juce::String (e.a) + ")";
     }
 
@@ -329,6 +330,8 @@ Looper::Looper()
 
 void Looper::prepare (double sampleRate, double maxLoopSeconds)
 {
+    const juce::ScopedLock guard (bufferGuard);     // crash recovery's copier is not reading a buffer that is about to move
+
     rate = sampleRate;
     capacity = (juce::int64) (sampleRate * maxLoopSeconds);
 
@@ -367,6 +370,7 @@ void Looper::prepare (double sampleRate, double maxLoopSeconds)
 
     messageFifo.reset();
     publish();
+    publishKept();
 }
 
 void Looper::setSong (const SongSetup& s)
@@ -374,6 +378,7 @@ void Looper::setSong (const SongSetup& s)
     const juce::SpinLock::ScopedLockType sl (configLock);
     pendingSong = shownSong = s;
     songPending = true;
+    asked.fetch_add (1);
     anyPending.store (true);
 }
 
@@ -567,6 +572,8 @@ void Looper::applyPending() noexcept
         tap (Timed::Kind::song, 0, nullptr, activeSong.name);
     }
 
+    const auto askedNow = asked.load();
+
     songPending = optionsPending = false;
     anyPending.store (false);
 
@@ -580,6 +587,9 @@ void Looper::applyPending() noexcept
         resetAll (newSong);
     else
         rebuildRouting();
+
+    if (newSong)
+        taken.store (askedNow);     // crash recovery: the tracks now belong to this song
 }
 
 //==============================================================================
@@ -1732,6 +1742,7 @@ void Looper::fold (Track& tr, juce::int64 count) noexcept
 
         tr.foldNext += chunk;
         count -= chunk;
+        tr.touched = true;
     }
 
     if (tr.foldRemaining <= 0)
@@ -1751,6 +1762,7 @@ void Looper::runWriters (juce::int64 blockEnd) noexcept
         // ---- a recording: linear, shifted earlier by the round trip ----
         if (tr.recActive)
         {
+            tr.touched = true;
             const auto zero = tr.recStart + tr.recComp;     // when the sound for the loop's first sample arrives
 
             if (! tr.preCaptured && blockEnd >= zero)
@@ -1802,6 +1814,7 @@ void Looper::runWriters (juce::int64 blockEnd) noexcept
         // ---- an overdub: added round the loop, with a short fade at each end ----
         if (tr.dubActive && tr.length > 0)
         {
+            tr.touched = true;
             const auto closed = tr.gateOff >= never ? never : tr.gateOff + fadeSamples;
             const auto to = juce::jmin (blockEnd, closed);
             const auto startIndex = wrap (tr.dubWrittenTo - tr.dubComp - origin - tr.phase, tr.length);
@@ -1908,9 +1921,13 @@ void Looper::process (const float* const* inputs, int numInputs, float* const* o
     if (rate <= 0.0 || capacity <= 0 || numSamples <= 0)
         return;
 
+    inProcess.store (true);
     currentBlock = numSamples;
     tapCount = 0;
     applyPending();
+
+    if (restoreWaiting.load (std::memory_order_relaxed))
+        applyRestore();
 
     // Every track keeps the last few seconds of its own inputs, mixed. Recordings and overdubs
     // are copied out of this, which is what lets them reach back in time.
@@ -2004,6 +2021,303 @@ void Looper::process (const float* const* inputs, int numInputs, float* const* o
 
     runWriters (end);
     publish();
+    publishKept();
+    blocksDone.fetch_add (1);
+    inProcess.store (false);
+}
+
+//==============================================================================
+// Crash recovery (docs/crash-recovery.md).
+
+namespace
+{
+    enum KeptBits { keptBase = 1, keptUndone = 2, keptDub = 4, keptDubUndone = 8, keptQuiet = 16, keptStopped = 32, keptLaneShift = 8 };
+}
+
+void Looper::publishKept() noexcept
+{
+    for (int t = 0; t < numLoopTracks; ++t)
+    {
+        auto& tr = tracks[(size_t) t];
+        auto& k = said[(size_t) t];
+
+        const bool quiet = tr.hasBase && tr.length > 0 && (tr.state == TrackState::playing || tr.state == TrackState::stopped)
+                             && ! tr.recActive && ! tr.dubActive && ! tr.folding && ! tr.tentative;
+        const int flags = (tr.hasBase ? keptBase : 0) | (tr.baseUndone ? keptUndone : 0) | (tr.hasDub ? keptDub : 0) | (tr.dubUndone ? keptDubUndone : 0)
+                            | (quiet ? keptQuiet : 0) | (tr.state == TrackState::stopped ? keptStopped : 0) | (tr.numLanes << keptLaneShift);
+
+        // The sound may have changed: a buffer was written, or the loop is another length, or it has (or has lost) a loop or an overdub.
+        const bool sound = tr.touched || tr.length != tr.saidLength
+                             || ((flags ^ tr.saidFlags) & (keptBase | keptDub | (0xff << keptLaneShift))) != 0 || tr.saidFlags < 0;
+        tr.touched = false;
+
+        if (! sound && flags == tr.saidFlags && tr.phase == tr.saidPhase)
+            continue;
+
+        tr.saidFlags = flags;
+        tr.saidLength = tr.length;
+        tr.saidPhase = tr.phase;
+
+        k.meta.fetch_add (1);       // odd: being written
+        k.length.store (tr.length);
+        k.phase.store (tr.phase);
+        k.flags.store (flags);
+
+        if (sound)
+            k.audio.fetch_add (1);
+
+        k.meta.fetch_add (1);
+    }
+
+    saidBar.store (bar, std::memory_order_relaxed);
+    saidTransport.store ((bank & 0xff) | ((currentTrack & 0xff) << 8) | (((lastRecTrack + 1) & 0xff) << 16), std::memory_order_relaxed);
+}
+
+Looper::KeptView Looper::keptView (int track) const noexcept
+{
+    const auto& k = said[(size_t) juce::jlimit (0, numLoopTracks - 1, track)];
+    KeptView v;
+
+    for (int tries = 0; tries < 1000; ++tries)
+    {
+        const auto before = k.meta.load();
+        v.audio = k.audio.load();
+        v.length = k.length.load();
+        v.phase = k.phase.load();
+        const int flags = k.flags.load();
+
+        if ((before & 1u) == 0 && k.meta.load() == before)
+        {
+            v.meta = before;
+            v.hasBase = (flags & keptBase) != 0;
+            v.undone = (flags & keptUndone) != 0;
+            v.hasDub = (flags & keptDub) != 0;
+            v.dubUndone = (flags & keptDubUndone) != 0;
+            v.quiet = (flags & keptQuiet) != 0;
+            v.stopped = (flags & keptStopped) != 0;
+            v.lanes = juce::jlimit (1, maxLoopLanes, (flags >> keptLaneShift) & 0xff);
+            return v;
+        }
+    }
+
+    return {};      // the audio thread was writing every time: not quiet, so nothing is copied this round
+}
+
+Looper::KeptTransport Looper::keptTransport() const noexcept
+{
+    const int packed = saidTransport.load (std::memory_order_relaxed);
+    return { saidBar.load (std::memory_order_relaxed), packed & 0xff, (packed >> 8) & 0xff, ((packed >> 16) & 0xff) - 1 };
+}
+
+bool Looper::copyTrack (int track, KeptTrack& into, juce::uint32& audio)
+{
+    if (track < 0 || track >= numLoopTracks)
+        return false;
+
+    const juce::ScopedLock guard (bufferGuard);
+    const auto before = keptView (track);
+
+    if (! before.quiet || ! before.hasBase || before.length <= 0 || before.length > capacity)
+        return false;
+
+    const auto& tr = tracks[(size_t) track];
+    into = {};
+    into.length = before.length;
+    into.phase = before.phase;
+    into.lanes = before.lanes;
+    into.hasDub = before.hasDub;
+    into.dubUndone = before.dubUndone;
+    into.undone = before.undone;
+
+    for (int l = 0; l < before.lanes; ++l)
+    {
+        const auto& lane = tr.lanes[(size_t) l];
+
+        if ((juce::int64) lane.base.size() < before.length || (juce::int64) lane.dub.size() < before.length)
+            return false;
+
+        into.base[(size_t) l].assign (lane.base.begin(), lane.base.begin() + (std::ptrdiff_t) before.length);
+
+        if (before.hasDub)
+            into.dub[(size_t) l].assign (lane.dub.begin(), lane.dub.begin() + (std::ptrdiff_t) before.length);
+    }
+
+    // The copy is good only if the audio thread wrote nothing into the track while it was made. Each block says
+    // so as it ends, so wait until no block that was running during the copy is still running, then look again.
+    bool settled = false;
+
+    for (int tries = 0; tries < 500 && ! settled; ++tries)
+    {
+        const auto a = blocksDone.load();
+        const bool busy = inProcess.load();
+        settled = ! busy && blocksDone.load() == a;
+
+        if (! settled)
+            juce::Thread::sleep (1);
+    }
+
+    const auto after = keptView (track);
+    audio = before.audio;
+    return settled && after.audio == before.audio && after.quiet;
+}
+
+void Looper::restore (const RestoreSet& set)
+{
+    auto box = std::make_unique<RestoreBox>();
+    box->set.rate = set.rate;
+    box->set.bar = set.bar;
+    box->set.bank = set.bank;
+    box->set.currentTrack = set.currentTrack;
+    box->set.lastRecTrack = set.lastRecTrack;
+    std::memcpy (box->set.song, set.song, sizeof (set.song));
+
+    {
+        const juce::ScopedLock guard (bufferGuard);
+
+        for (int t = 0; t < numLoopTracks; ++t)
+        {
+            const auto& from = set.track[(size_t) t];
+            auto& to = box->set.track[(size_t) t];
+
+            if (from.length <= 0 || from.length > capacity || from.lanes < 1 || from.lanes > maxLoopLanes)
+                continue;
+
+            bool whole = true;
+
+            for (int l = 0; l < from.lanes; ++l)
+                whole = whole && (juce::int64) from.base[(size_t) l].size() == from.length
+                              && (! from.hasDub || (juce::int64) from.dub[(size_t) l].size() == from.length);
+
+            if (! whole)
+                continue;
+
+            to.length = from.length;
+            to.phase = from.phase;
+            to.lanes = from.lanes;
+            to.hasDub = from.hasDub;
+            to.dubUndone = from.dubUndone;
+            to.undone = from.undone;
+
+            for (int l = 0; l < from.lanes; ++l)
+            {
+                to.base[(size_t) l].assign ((size_t) capacity, 0.0f);
+                std::copy (from.base[(size_t) l].begin(), from.base[(size_t) l].end(), to.base[(size_t) l].begin());
+
+                if (from.hasDub)
+                {
+                    to.dub[(size_t) l].assign ((size_t) capacity, 0.0f);
+                    std::copy (from.dub[(size_t) l].begin(), from.dub[(size_t) l].end(), to.dub[(size_t) l].begin());
+                }
+            }
+        }
+    }
+
+    std::unique_ptr<RestoreBox> old;
+
+    {
+        const juce::SpinLock::ScopedLockType sl (restoreLock);
+        old = std::move (restoreBox);
+        restoreBox = std::move (box);
+        restoredMask.store (-1);
+        restoreWaiting.store (true);
+    }
+}
+
+int Looper::restoreResult()
+{
+    if (restoreWaiting.load())
+        return -1;
+
+    std::unique_ptr<RestoreBox> done;
+
+    {
+        const juce::SpinLock::ScopedLockType sl (restoreLock);
+        done = std::move (restoreBox);
+    }
+
+    {
+        const juce::ScopedLock guard (bufferGuard);     // the copier is not reading a buffer the swap handed back
+        done.reset();
+    }
+
+    return juce::jmax (0, restoredMask.load());
+}
+
+void Looper::applyRestore() noexcept
+{
+    if (anyPending.load (std::memory_order_relaxed))
+        return;         // a song is still waiting to be taken: it clears every loop, so it goes first
+
+    const juce::SpinLock::ScopedTryLockType sl (restoreLock);
+
+    if (! sl.isLocked())
+        return;
+
+    int mask = 0;
+
+    if (auto* box = restoreBox.get(); box != nullptr && std::abs (box->set.rate - rate) < 0.5 && ! holdsAnything()
+                                        && std::strncmp (box->set.song, activeSong.name, sizeof (activeSong.name)) == 0)
+    {
+        for (int t = 0; t < numLoopTracks; ++t)
+        {
+            auto& k = box->set.track[(size_t) t];
+            auto& tr = tracks[(size_t) t];
+
+            if (k.length <= 0 || k.length > capacity || k.lanes != tr.numLanes)
+                continue;
+
+            bool fits = true;
+
+            for (int l = 0; l < k.lanes; ++l)
+                fits = fits && k.base[(size_t) l].size() == tr.lanes[(size_t) l].base.size()
+                            && (! k.hasDub || k.dub[(size_t) l].size() == tr.lanes[(size_t) l].dub.size());
+
+            if (! fits)
+                continue;
+
+            // Swapping two vectors moves no sample and frees nothing: the looper's old buffers leave in the box.
+            for (int l = 0; l < k.lanes; ++l)
+            {
+                tr.lanes[(size_t) l].base.swap (k.base[(size_t) l]);
+
+                if (k.hasDub)
+                    tr.lanes[(size_t) l].dub.swap (k.dub[(size_t) l]);
+            }
+
+            tr.length = k.length;
+            tr.phase = wrap (k.phase, k.length);
+            tr.hasBase = true;
+            tr.baseUndone = k.undone;
+            tr.hasDub = k.hasDub;
+            tr.dubUndone = k.hasDub && k.dubUndone;
+            tr.dubDirty = true;         // the next overdub clears or folds the overdub layer first, as after any restart
+            tr.state = TrackState::stopped;
+            tr.gain = tr.gainTarget = 0.0f;
+            tr.gainUp = 1.0f / (float) startRamp;
+            tr.gainDown = 1.0f / (float) stopRamp;
+            tr.recActive = tr.dubActive = tr.tentative = tr.folding = tr.fadingOut = false;
+            tr.recEndAt = tr.stopAt = -1;
+            tr.touched = true;
+            mask |= 1 << t;
+            log (LoopLogEntry::Kind::putBack, t, k.length);
+        }
+
+        if (mask != 0)
+        {
+            if (box->set.bar > 0)
+                bar = box->set.bar;
+
+            origin = now;
+            running = false;
+            bank = juce::jlimit (0, numLoopBanks - 1, box->set.bank);
+            currentTrack = juce::jlimit (0, numLoopTracks - 1, box->set.currentTrack);
+            lastRecTrack = box->set.lastRecTrack >= 0 && box->set.lastRecTrack < numLoopTracks && (mask & (1 << box->set.lastRecTrack)) != 0
+                             ? box->set.lastRecTrack : -1;
+        }
+    }
+
+    restoredMask.store (mask);
+    restoreWaiting.store (false);
 }
 
 } // namespace gigrig

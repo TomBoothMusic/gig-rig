@@ -266,6 +266,8 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 |---|---|
 | **Health: All good, Check, Fix first** | The worst of the health list: everything green, something amber, something red. |
 | **Audio**, **DSP**, **Late**, **Pedal**, **Disk**, **Backup**, **Restore**, **Lock** | The health list's lines: the audio device, how busy the busiest block was, late blocks since the start, RC-600 or board heard, space for recordings, how old the newest backup is, a backup put back or waiting, the carry lock. |
+| **Recover** | A health line that is only there after a crash: what came back at this start (the song, how many loops), or amber when the drive will not take the loop files (`docs/crash-recovery.md`). |
+| **Keep loops** | Crash recovery: copy each finished loop to the computer's drive, so it comes back, stopped, if the app crashes and starts again. |
 | **Back up now** | Copy songs, presets, mixer set-ups and settings to the chosen drive, each file read back and checked. |
 | **Put one back** | Pick a backup to put back. It goes in place when the app restarts; what was there is kept first as **Before restore**. |
 | **Restart now**, **Forget it** | Close and open the app so a waiting backup goes in; or drop the waiting backup. |
