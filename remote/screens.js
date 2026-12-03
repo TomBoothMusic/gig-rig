@@ -609,6 +609,13 @@ function channelItems (c)
             h ('div', { class: 'row between' },
                 h ('span', { class: 'hint', text: 'In ' + ch.socket + (ch.linked ? ' · R of pair' : ch.link ? ' · L of pair' : '') }),
                 h ('label', { class: 'inline' }, ch.on ? 'On' : 'Off', GR.toggle (ch.on, (on) => { ch.on = on; GR.send ({ op: 'mix.ch', c, key: 'on', value: on }); GR.render(); }))),
+            // The channel's name (4 Dec 2026): the act's own, and what it is called while the loaded song is loaded.
+            h ('div', { class: 'row wrap ch-names' },
+                h ('button', { class: 'btn', onclick: () => GR.askName ('Channel ' + (c + 1) + ' name', 'Saved with the act.', ch.actName || '', 'Set',
+                    (name) => GR.send ({ op: 'mix.name', c, name })) }, h ('small', { text: 'Name' }), h ('b', { text: ch.actName || ch.name })),
+                h ('button', { class: 'btn' + (ch.nameSong ? ' on' : ''), onclick: () => GR.askName ('Channel ' + (c + 1) + ' name for this song', 'Shown only while this song is loaded. It is written into the song\'s file.', ch.nameSong ? ch.name : '', 'Set',
+                    (name) => GR.send ({ op: 'mix.name', c, name, song: true })) }, h ('small', { text: 'Song name' }), h ('b', { text: ch.nameSong ? ch.name : 'Off' })),
+                ch.nameSong ? h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'mix.name', c, name: '', song: true }) }, 'Song name off') : null),
             GR.param ({ id: 'trim', label: 'Trim', unit: 'dB', min: -24, max: 24, def: 0, kind: 'knob' }, ch.trim, (v) => { ch.trim = v; set ('trim', v); }),
             GR.param ({ id: 'pan', label: 'Pan', unit: '', min: -1, max: 1, def: 0, kind: 'knob' }, ch.pan, (v) => { ch.pan = v; set ('pan', v); }),
             h ('div', { class: 'param' }, h ('label', { text: 'IEM' }),
@@ -804,17 +811,71 @@ function mixOrderPage (root, c)
             h ('div', { class: 'forder-jack', text: 'OUT · Loops · ' + (ch.iem ? 'IEM' : 'Fader · Sends') })));
 }
 
+/** The Venue page (Tom, 4 Dec 2026; docs/mixer.md "What a venue recalls"): pick tonight's venue at soundcheck, start a
+ *  return visit from how it was saved or how it was left last time, and save a new one. A venue brings back only what
+ *  the room changes: the main EQ, notches, limiter and delay, the fills, and the reverbs and delays with their levels. */
+function venueSheet()
+{
+    // Straight to a block of the main output's page, the EQ full screen (walking the room with the tablet).
+    const jump = (block, full) =>
+    {
+        GR.sheetStack.length = 0;
+        GR.ui.mixPage = { kind: 'out', i: 0 };
+        GR.ui.mixRail = GR.ui.mixRail || {};
+        GR.ui.mixRailName = GR.ui.mixRailName || {};
+        GR.ui.mixRail.out = block;
+        GR.ui.mixRailName.out = null;
+        GR.ui.eqFull = full ? 'out0.0' : null;
+        GR.renderSheets();
+        GR.render();
+    };
+
+    GR.openSheet ({ title: 'Venue', build: () =>
+    {
+        const m = GR.state.mixer, now = m.venue, changed = m.venueChanged;
+        const list = m.venueInfo || m.venues.map ((name) => ({ name, saved: '', last: '', hasLast: false }));
+        const main = m.outputs[0], limiter = main && main.chain[5];
+        const kept = changed && list.some ((v) => v.name === now) ? ' Tonight\'s changes to "' + now + '" are kept as its last time.' : changed ? ' Tonight\'s changes are lost.' : '';
+        const load = (v, last) => GR.ask ('Load the venue "' + v.name + '"' + (last ? ' as it was left last time' : ' as it was saved') + '? It fades in over a second and never jumps louder.' + kept,
+            'Load it', () => GR.send ({ op: 'mix.preset', kind: 'venue', name: v.name, last }));
+
+        return [
+            h ('div', { class: 'card now venue-now' },
+                h ('div', { class: 'row between wrap' },
+                    h ('b', { class: 'venue-name', text: (now || 'No venue') + (changed ? ' *' : '') }),
+                    h ('span', { class: 'row wrap' },
+                        h ('button', { class: 'btn', onclick: () => jump (0, true) }, 'Room EQ'),
+                        h ('button', { class: 'btn', onclick: () => jump (5, false) }, 'Limiter' + (limiter ? (limiter.on ? ' on' : ' off') : '')))),
+                h ('p', { class: 'hint', text: 'Recalls: Main EQ · Notches · Limiter · Delay · Fills · FX + FX level' }),
+                h ('p', { class: 'hint', text: 'Act keeps: channels · sends · Main comp · Bus comp · Tape' }),
+                h ('div', { class: 'row wrap' },
+                    now ? h ('button', { class: 'btn primary', onclick: () => GR.ask ('Save tonight\'s settings over the venue "' + now + '"?', 'Save', () => GR.send ({ op: 'mix.save', kind: 'venue', name: now })) }, 'Save') : null,
+                    h ('button', { class: 'btn' + (now ? '' : ' primary'), onclick: () => GR.askName ('New venue', 'Saved as the room is set now. An existing name is overwritten.', '', 'Save',
+                        (name) => GR.send ({ op: 'mix.save', kind: 'venue', name })) }, 'New venue'))),
+            list.length ? h ('div', { class: 'venue-list' }, list.map ((v) =>
+                h ('div', { class: 'venue-row' + (v.name === now ? ' on' : '') },
+                    h ('div', { class: 'venue-what' },
+                        h ('b', { text: v.name }),
+                        h ('small', { text: [v.saved ? 'Saved ' + v.saved : '', v.hasLast ? 'Last time' + (v.last ? ' ' + v.last : '') : ''].filter (Boolean).join (' · ') })),
+                    v.hasLast ? h ('button', { class: 'btn primary', onclick: () => load (v, true) }, 'Last time') : null,
+                    h ('button', { class: 'btn' + (v.hasLast ? '' : ' primary'), onclick: () => load (v, false) }, v.hasLast ? 'Saved' : 'Load'))))
+                : h ('p', { class: 'hint', text: 'None saved.' }),
+        ];
+    } });
+}
+
 function presetSheet()
 {
     GR.openSheet ({ title: 'Presets', build: () =>
     {
         const m = GR.state.mixer;
 
-        const row = (kind, title, now, changed, list) =>
+        const row = (kind, title, now, changed, list, recalls) =>
         {
             let pick = list.includes (now) ? now : (list[0] || '');
             return h ('div', { class: 'card' },
                 h ('div', { class: 'row between' }, h ('b', { text: title }), h ('span', { class: 'hint', text: (now || 'none') + (changed ? ' *' : '') })),
+                recalls ? h ('p', { class: 'hint', text: 'Recalls: ' + recalls }) : null,
                 list.length ? h ('div', { class: 'row' },
                     GR.select (list.map ((n) => ({ id: n, label: n })), pick, (v) => { pick = v; }, title),
                     h ('button', { class: 'btn', onclick: () => GR.ask ('Load the ' + title.toLowerCase() + ' "' + pick + '"?' + (changed ? ' Unsaved changes are lost.' : ''), 'Load it',
@@ -827,8 +888,11 @@ function presetSheet()
         };
 
         return [
-            row ('act', 'Act', m.act, m.actChanged, m.acts),
-            row ('venue', 'Venue', m.venue, m.venueChanged, m.venues),
+            row ('act', 'Act', m.act, m.actChanged, m.acts, 'channels · names · sends · Main comp · Bus comp · Tape'),
+            h ('div', { class: 'card' },
+                h ('div', { class: 'row between' }, h ('b', { text: 'Venue' }), h ('span', { class: 'hint', text: (m.venue || 'none') + (m.venueChanged ? ' *' : '') })),
+                h ('p', { class: 'hint', text: 'Recalls: Main EQ · Notches · Limiter · Delay · Fills · FX + FX level' }),
+                h ('div', { class: 'row wrap' }, h ('button', { class: 'btn primary', onclick: venueSheet }, 'Venues'))),
             row ('monitors', 'Monitors', m.monitors, m.monitorsChanged, m.monitorSets),
         ];
     } });

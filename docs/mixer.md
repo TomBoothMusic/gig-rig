@@ -496,8 +496,8 @@ Four kinds, loaded independently, as in the design. They are small text files in
 
 | Kind | Holds | Loading it leaves alone |
 |---|---|---|
-| **Act** | Every channel: what is plugged in where, names, levels, EQ, gate, compressors, sends, record points | the venue and the monitors |
-| **Venue / PA** | The main output's whole chain and level, the four reverbs and delays, and the two fills (never their sockets) | the act and the monitors |
+| **Act** | The mix, everything before the main fader. Every channel: what is plugged in where, which are on, names, levels, EQ, gate, compressors, every send, record points. And the main output's compressor, bus compressor and tape | the venue and the monitors |
+| **Venue / PA** | What the room changes. The main output's EQ, notches, limiter, speaker delay and level, the four reverbs and delays with their levels, and the two fills (never their sockets) | the act (so every channel and the main output's compressors and tape) and the monitors |
 | **Monitors** | Both monitor outputs: where they go, mono or stereo, wedge or in-ears, processing | the act and the venue |
 | **Output** | One output's processing, loadable into any output | everything else, and that output's level and sockets |
 
@@ -512,6 +512,66 @@ The app writes a few starters the first time (it never overwrites a file that is
 acts **Solo** and **Duo (partner sings and plays)**, venues **Starting point (flat)** and
 **Own PA (limiter catches peaks first)**, monitors **Two wedges (mono)** and **Two in-ears
 (stereo)**, and the output preset **Flat**.
+
+### What an act and a venue recall (Tom, 4 Dec 2026)
+
+Tom's way of working: the mix is dialled in once, in a room that tells the truth, and then it
+stays. From gig to gig only the room changes. So the two presets split the mixer in two, and
+neither ever touches the other's half.
+
+- **The act is the mix: everything before the main fader.** Every channel as it stands (which
+  channels are on, their names, levels, EQ, compressors, and every send: to the monitors, the
+  fills and the reverbs and delays), and the main output's **compressor, bus compressor and
+  tape**. Those three travel with the act because more players or fewer hit them harder or
+  softer. A duo partner who needs more reverb than Tom has it in the act, as a send.
+- **The venue is the room.** The main output's **EQ** (the same curve that opens full screen
+  for walking the room), **notches**, **limiter** (on or off, and where it is set), speaker
+  delay and level, the two fills, and the four reverbs and delays. The **level of each reverb
+  and delay** (its fader in the FX bank) is how much reverb this room gets in total: turn it
+  down in a hall that rings and up outdoors, and the balance from channel to channel stays the
+  act's.
+- Loading a venue changes no channel and no main compressor. Loading an act changes no main
+  EQ, notch, limiter or reverb level. Both are checked on every build.
+- A star beside **Act** now also appears when a main compressor or the tape moves, and those
+  no longer put a star beside **Venue**.
+
+A venue file still holds the whole main chain, so a build from before this reads it as it
+always did; this build passes over the compressors and tape in it. An act saved before this
+has no main compressors in it and leaves them as they are until it is saved again.
+
+**The Venue page** (the board's screen and the tablet: Mixer, **Presets**, **Venues**):
+
+1. At soundcheck, press the venue's **Load**. It fades in over a second and never jumps louder.
+2. A venue you have not played before: press **New venue**, type its name, press **Save**. It
+   is saved as the room is set at that moment, so load the nearest thing first (your own PA,
+   or the flat starting point) and tune from there.
+3. **Room EQ** jumps straight to the main EQ, full screen. **Limiter** jumps to the main limiter.
+4. At the end of the night press **Save** to put tonight's changes back into the venue.
+
+**Last time.** If the night ends and Save was never pressed, nothing is lost. While the venue
+in use has changes that are not saved, the rig keeps a copy of how it stands beside the saved
+one (a moment after each change, and when another venue is loaded over it). On the return
+visit that venue shows two buttons: **Last time** (as the night ended, with the day) and
+**Saved** (as it was last saved). Loading **Last time** leaves the star on, because it is
+still not saved; **Save** makes it the saved one and the copy goes. The venue knob's push
+loads the saved one. The copies are files in `Documents\GigRig\Mixer\Venues\Last time`.
+
+### Channel names (4 Dec 2026)
+
+Every channel can be renamed, on its own page under **Input** (Mixer, **Open** on a fader):
+
+- **Name** is the act's name for the channel and is saved with the act. Name the duo partner's
+  channels after the partner ("Damien vocal"), and the faders show at a glance whose act is
+  loaded.
+- **Song name** is what the channel is called while one song is loaded, for a band gig where a
+  channel carries something else. It is written into the song's file (`channel name = 6 /
+  Keys`, see `docs/songs.md`), the act's name is untouched, and it is back with the next
+  song. **Song name off** takes the line out again.
+
+A recording's files are named after the channels, so they follow a new name. The tuner does
+not: it knows a guitar channel by the channel itself, whatever the act calls it (see
+`docs/tuner.md`, **Guitar channels**). A song's `send` lines still find a
+channel under its starting name ("Vocal") whatever the act calls it.
 
 The whole mixer is also remembered as it was left (`mixer.txt` beside the app's other
 settings), so after closing the app or a power cut it comes back as it was.
@@ -532,7 +592,7 @@ knob always rests on the venue list, and everything below is unchanged. See `doc
 - **Never louder in a jump.** If the venue was saved quieter, the main fades down to it. If it
   was saved louder, the level stays where it is and the screen says by how much it differs.
 - **Unsaved changes:** if tonight's changes to the venue in use are not saved, the first push
-  only warns; a second push loads over them.
+  only warns; a second push loads over them. Those changes are not lost either way: they are kept as that venue's **last time** (see "What an act and a venue recall").
 
 The **Load** button beside **Venue / PA** loads the same safe way.
 
@@ -593,7 +653,6 @@ file the words are `switch CTL4 = chain 2 / toe switch`.
 ## Not built yet
 
 - The pedal's real toe switch (it needs the board; CTL4 stands in). The pedal itself works now, over MIDI.
-- Partial recall (only a venue's room EQ, say), and backing presets up.
 - Virtual soundcheck and the Recordings tab (copy to USB, delete).
 - More than two monitor mixes (Tom: two is enough), stereo channels whose compressors are
   tied together, a stereo main mix by default (mono for now).

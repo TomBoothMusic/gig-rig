@@ -34,8 +34,12 @@ namespace gigrig
     and a monitor send carries its channel live and looped together with no extra rule.
 
     Four kinds of preset, loaded independently:
-      act       every channel (what is plugged in, levels, EQ, compressor, sends)
-      venue/PA  the main output's whole chain, and the mixer effects
+      act       the mix (Tom, 4 Dec 2026): everything before the main fader. Every channel (what is plugged in,
+                names, levels, EQ, compressors, every send) and the main output's compressors and tape, which
+                are hit harder or softer by more or fewer players.
+      venue/PA  what the room changes: the main output's EQ, notches, limiter, line delay and level, the fills,
+                and the mixer effects (each one's level is "how much reverb in this room").
+                Never the main output's compressors or tape, never anything on a channel.
       monitors  the two monitor outputs
       output    one output's processing, loadable into any output
     Changing songs never touches any of them.
@@ -249,6 +253,16 @@ public:
     /** The reverb or delay an effect is right now: the song's where it has one, else the venue's. */
     const fx::ChainModel& effectNow (int f) const noexcept  { return songFxHas[(size_t) f] ? songFxModel[(size_t) f] : now.fx[(size_t) f].effect; }
 
+    // ---- a song's own channel names (Tom, 4 Dec 2026: band gigs) ----
+    // A song may call a channel something else while it is loaded (its file's "channel name" lines). Only what
+    // the screens show: the act's own name is untouched and comes back with the next song.
+    struct SongName { int channel = 0; juce::String name; };
+    void setSongNames (const std::vector<SongName>&);
+    std::vector<SongName> songNames() const;
+    bool hasSongName (int c) const noexcept             { return c >= 0 && c < numMixChannels && songName[(size_t) c].isNotEmpty(); }
+    /** The name a channel shows right now: the song's where it has one, else the act's. */
+    juce::String channelName (int c) const;
+
     /** What a channel sends to an effect right now: the song's value where it has one, else the act's. */
     float sendDb (int c, int f) const noexcept;
 
@@ -286,6 +300,25 @@ public:
         level as it is and says by how much it differs). Returns a line for the screen. */
     juce::String loadVenue (const juce::String& name);
     static constexpr double venueFadeSeconds = 1.0;
+
+    // ---- what a venue recalls, and "last time" (Tom, 4 Dec 2026; docs/mixer.md "What an act and a venue recall") ----
+    // Tom's rule: the mix is dialled in once and stays; only what the room changes is recalled. So a venue
+    // load takes the main output's EQ, notches, limiter and line delay (the level by the never-louder rule),
+    // the fills and the four mixer effects, and LEAVES the main output's compressors and tape and every
+    // channel exactly as they are (checks). An act is the other half: every channel, and those compressors.
+    // A venue file still holds the whole main chain, so an older build reads it as it always did.
+    /** "Last time": while the venue in use has changes that are not saved, a copy of how it stands is kept
+        beside the saved one (Venues/Last time/<name>.txt), so a return visit can start from where the night
+        ended even if Save was never pressed. Saving the venue removes the copy (the saved one is then the
+        newest). Called by the mixer's own memory a moment after each change, and before another venue loads. */
+    void keepVenueLastTime();
+    bool hasVenueLastTime (const juce::String& name) const;
+    /** Loads a venue as it was left last time, the same safe way. It counts as changed, not saved. */
+    juce::String loadVenueLastTime (const juce::String& name);
+    static juce::File venueLastTimeFolder (const juce::File& root = presetRoot());
+    /** One line of the venue list: its name, the day it was saved and, if there is a last-time copy, its day ("4 Dec 2026"; empty = none or not known). */
+    struct VenueInfo { juce::String name, saved, lastTime; bool hasLastTime = false; };
+    std::vector<VenueInfo> venueInfos() const;
 
     juce::String actName() const                        { return act; }
     juce::String venueName() const                      { return venue; }
@@ -578,12 +611,14 @@ private:
     void rebuildBuses() noexcept;
     void followLinks();
     juce::String applyVenue (const MixerSetup& from, const juce::String& name);
+    juce::String loadVenueText (const juce::String& text, const juce::String& name, bool lastTime);
     juce::StringArray venueList() const;
 
     MixerSetup now;                                     // message thread's copy
     std::array<std::array<float, numMixFx>, numMixChannels> songDb {};
     std::array<std::array<bool, numMixFx>, numMixChannels> songHas {};
     std::array<bool, numMixFx> songFxHas {};
+    std::array<juce::String, numMixChannels> songName;
     std::array<fx::ChainModel, numMixFx> songFxModel;
     juce::String act, venue, monitors;
     bool actDirty = false, venueDirty = false, monitorsDirty = false;

@@ -65,7 +65,7 @@ switch 8 of the finished board. **Keep this page true when the code changes.**
 | Choice | What it does |
 | --- | --- |
 | **While tuning, silence** | **The guitars** (the usual), **The whole main mix** (the first version's way: everything in the PA goes silent, the monitors stay live), or **Nothing**. Mixer on only. |
-| **Guitar channels** | Which mixer channels count as guitars. To start with it goes by the channel's name: a name with *electric*, *acoustic*, *guitar*, *bass*, *uke*, *mandolin* or *banjo* in it is a guitar. Tick or untick a channel to overrule its name. |
+| **Guitar channels** | Which mixer channels count as guitars. To start with it goes by the channel's name: a name with *electric*, *acoustic*, *guitar*, *bass*, *uke*, *mandolin* or *banjo* in it is a guitar. Since 4 Dec 2026 it goes by the channel, not only by tonight's name: a guitar channel that an act has renamed ("Damien") is still a guitar, unless the new name says *vocal*, *mic*, *drum* or *kick*. Tick or untick a channel to overrule that; the tick stays with the channel in every act. |
 | **Keep the guitars in the monitors while tuning** | Ticked to start with: the guitars leave the PA only, and the monitors (your in-ears, a wedge) still carry them. Unticked, the guitars are silent everywhere, and anything looped while tuning has no guitar in it. |
 | **Listen to** | **Whichever guitar is being played** (the usual), or one input socket. |
 | **In tune within** | How near the note counts as in tune: **1 to 6 cents either side**, 3 to start with. |
@@ -164,7 +164,7 @@ took, and the note it is reading if it is on (with **Strobe locked.** when the s
   before the break music joins. **Mixer off, tuner on must stay sample for sample the same as
   tuner off** (a check).
 - **Memory.** `~/.config/GigRig/tuner.txt`: `socket`, `reference`, `silence` (`guitars`, `main`,
-  `nothing`), `guitars in monitors`, `full screen`, `in tune within` (cents), `strobe speed` (1 = the usual), and `silent channels` / `live channels` (names chosen by hand,
+  `nothing`), `guitars in monitors`, `full screen`, `in tune within` (cents), `strobe speed` (1 = the usual), and `silent channels` / `live channels` (channels chosen by hand, under their starting names, or under an act's name in files from before 4 Dec 2026;
   joined with `|`; written only when there are some). `mute main` is still written and read for
   builds before 28 Nov 2026: a file with only `mute main=1` now means the guitars.
 - **The remote screen:** `tuner.on` and `tuner.set` orders, `tuner` in the state and the live

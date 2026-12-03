@@ -44,6 +44,48 @@ bool Tuner::looksLikeGuitar (const juce::String& channelName)
     return false;
 }
 
+static bool looksLikeVoiceOrDrum (const juce::String& channelName)
+{
+    const auto n = channelName.toLowerCase();
+    return n.contains ("drum") || n.contains ("kick") || n.contains ("vocal") || n.contains ("mic");
+}
+
+static bool namesSayGuitar (const juce::String& starting, const juce::String& now)
+{
+    return Tuner::looksLikeGuitar (now) || (Tuner::looksLikeGuitar (starting) && ! looksLikeVoiceOrDrum (now));
+}
+
+bool Tuner::goesSilent (const juce::String& startingName, const juce::String& nameNow) const
+{
+    const auto s = startingName.trim().toLowerCase(), n = nameNow.trim().toLowerCase();
+
+    if (silentByHand.contains (s) || silentByHand.contains (n))     return true;
+    if (liveByHand.contains (s) || liveByHand.contains (n))         return false;
+
+    return namesSayGuitar (s, n);
+}
+
+void Tuner::setGoesSilent (const juce::String& startingName, const juce::String& nameNow, bool silent)
+{
+    const auto n = nameNow.trim().toLowerCase();
+    const auto s = startingName.trim().isEmpty() ? n : startingName.trim().toLowerCase();
+
+    if (s.isEmpty() || goesSilent (s, n) == silent)
+        return;
+
+    for (auto* list : { &silentByHand, &liveByHand })
+    {
+        list->removeString (s);
+        list->removeString (n);
+    }
+
+    // Only a choice that differs from what the names say needs remembering.
+    if (namesSayGuitar (s, n) != silent)
+        (silent ? silentByHand : liveByHand).add (s);
+
+    dirty = true;
+}
+
 bool Tuner::goesSilent (const juce::String& channelName) const
 {
     const auto n = channelName.trim().toLowerCase();

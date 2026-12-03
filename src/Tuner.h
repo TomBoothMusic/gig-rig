@@ -83,6 +83,15 @@ public:
     void setGoesSilent (const juce::String& channelName, bool silent);
     static bool looksLikeGuitar (const juce::String& channelName);
 
+    /** The same question for a mixer channel that an act may have renamed (4 Dec 2026): the tuner
+        knows the channel by its starting name ("Electric"), whatever the act calls it tonight
+        ("Damien gtr", or just "Damien"). A choice by hand, under either name, wins; then it is a
+        guitar if either name says so, unless tonight's name says voice or drum. */
+    bool goesSilent (const juce::String& startingName, const juce::String& nameNow) const;
+    /** A choice by hand for such a channel: kept under its starting name, so it follows the
+        channel through every act. */
+    void setGoesSilent (const juce::String& startingName, const juce::String& nameNow, bool silent);
+
     /** Under Silence::guitars: whether the monitors still carry the guitars (Tom, 19 Nov 2026: the
         in-ears stay live so he can hear the guitar while he tunes). Without it the guitars are
         silent everywhere, as with a tuner pedal at the front of a pedalboard. */

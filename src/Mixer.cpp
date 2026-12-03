@@ -266,6 +266,39 @@ namespace
         }
     }
 
+    // Sections added 4 Dec 2026. ON TOM'S DISK: never rename them or their keys.
+    const char* const venueDaySection = "venue";               // in a venue file: "saved=2026-12-04"; in a last-time copy: "left=2026-12-04"
+    const char* const actMainSection = "main compressors";     // in an act file: the main output's compressor, bus compressor and tape, as a row of blocks
+
+    /** The main output's compressor, bus compressor and tape as a row of blocks: the part of the main output an act holds. */
+    juce::String mainCompressorsText (const fx::ChainModel& chain)
+    {
+        fx::ChainModel part;
+        if (chain.slots.size() == (size_t) numOutBlocks)
+            for (const int k : { outComp, outBus, outTape })
+                part.slots.push_back (chain.slots[(size_t) k]);
+        return juce::String (part.toText());
+    }
+
+    juce::String dayStamp()
+    {
+        const auto t = juce::Time::getCurrentTime();
+        return juce::String (t.getYear()) + "-" + juce::String (t.getMonth() + 1).paddedLeft ('0', 2) + "-" + juce::String (t.getDayOfMonth()).paddedLeft ('0', 2);
+    }
+
+    /** "2026-12-04" as the screens say it, "4 Dec 2026". Anything else gives nothing. */
+    juce::String dayWords (const juce::String& stamp)
+    {
+        static const char* const months[] { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+        const auto parts = juce::StringArray::fromTokens (stamp.trim(), "-", {});
+        if (parts.size() != 3)
+            return {};
+        const int y = parts[0].getIntValue(), m = parts[1].getIntValue(), d = parts[2].getIntValue();
+        if (y < 2000 || m < 1 || m > 12 || d < 1 || d > 31)
+            return {};
+        return juce::String (d) + " " + months[m - 1] + " " + juce::String (y);
+    }
+
     enum Parts { channelParts = 1, fxParts = 2, mainPart = 4, monitorParts = 8, socketParts = 16, recordParts = 32 };
 
     /** Reads the sections a file has into 's' (what a file leaves out stays as it was). Returns the parts it found. */
@@ -973,8 +1006,38 @@ void Mixer::setChannel (int c, const MixChannelSetup& s)
     if (c > 0)                      pushChannel (c - 1);
     if (c + 1 < numMixChannels)     pushChannel (c + 1);
     pushChannel (c);
+
     actDirty = true;
     markChanged();
+}
+
+void Mixer::setSongNames (const std::vector<SongName>& names)
+{
+    for (auto& n : songName)
+        n.clear();
+
+    for (const auto& n : names)
+        if (n.channel >= 0 && n.channel < numMixChannels)
+            songName[(size_t) n.channel] = n.name.trim().substring (0, 40);
+
+    markChanged();
+}
+
+std::vector<Mixer::SongName> Mixer::songNames() const
+{
+    std::vector<SongName> list;
+    for (int c = 0; c < numMixChannels; ++c)
+        if (hasSongName (c))
+            list.push_back ({ c, songName[(size_t) c] });
+    return list;
+}
+
+juce::String Mixer::channelName (int c) const
+{
+    if (c < 0 || c >= numMixChannels)
+        return {};
+
+    return hasSongName (c) ? songName[(size_t) c] : now.channel[(size_t) c].name;
 }
 
 float Mixer::sendDb (int c, int f) const noexcept
@@ -1102,6 +1165,15 @@ void Mixer::setOutput (int o, const MixOutputSetup& s)
     auto before = old, after = s;
     before.firstReturn = after.firstReturn = 0;
     before.pair = after.pair = true;
+    // The main output's compressors and tape are the mix's own and travel with the act, not the venue (Tom, 4 Dec 2026).
+    if (o == 0 && before.chain.slots.size() == (size_t) numOutBlocks && after.chain.slots.size() == (size_t) numOutBlocks)
+    {
+        if (mainCompressorsText (before.chain) != mainCompressorsText (after.chain))
+            actDirty = true;
+
+        for (const int k : { outComp, outBus, outTape })
+            before.chain.slots[(size_t) k] = after.chain.slots[(size_t) k];
+    }
     const bool sameSound = before.levelDb == after.levelDb && before.mute == after.mute && before.mono == after.mono
                            && before.preFader == after.preFader && before.name == after.name && before.chain.toText() == after.chain.toText()
                            && before.follow == after.follow;
@@ -1161,18 +1233,21 @@ juce::StringArray Mixer::venueList() const   { return presetNames (Preset::venue
 
 juce::String Mixer::actText() const
 {
-    juce::String t ("# GigRig mixer: an ACT. Every channel for one line-up: what is plugged in where, levels, EQ, compressor and sends.\n"
-                    "# Loading it leaves the venue and the monitors alone.\n");
+    juce::String t ("# GigRig mixer: an ACT. The mix for one line-up, everything before the main fader: every channel (what is plugged in\n"
+                    "# where, names, levels, EQ, compressors, sends) and the main output's compressors and tape.\n"
+                    "# Loading it leaves the venue (the main EQ, notches, limiter, delay, the reverbs and delays) and the monitors alone.\n");
     for (int c = 0; c < numMixChannels; ++c)
         writeChannel (t, c, now.channel[(size_t) c]);
+    t << "[" << actMainSection << "]\n" << mainCompressorsText (now.output[0].chain);     // 4 Dec 2026
     writeRecord (t, now.rec);       // the recording mix is a balance of these channels, so it travels with them
     return t;
 }
 
 juce::String Mixer::venueText() const
 {
-    juce::String t ("# GigRig mixer: a VENUE (or PA). The main output's whole chain (level, EQ, notches, compressor, limiter, delay)\n"
-                    "# and the mixer's reverbs and delays. Loading it leaves the act and the monitors alone.\n");
+    juce::String t ("# GigRig mixer: a VENUE (or PA). What the room changes: the main output's EQ, notches, limiter, delay and level,\n"
+                    "# the fills, and the mixer's reverbs and delays. Loading it leaves the main output's compressors and tape\n"
+                    "# (they are written here only for older builds; they travel with the act), every channel and the monitors alone.\n");
     writeOutput (t, 0, now.output[0], false);
     for (int f = 0; f < numMixFx; ++f)
         writeFx (t, f, now.fx[(size_t) f]);
@@ -1250,6 +1325,23 @@ juce::String Mixer::loadAct (const juce::String& name)
         pushChannel (c);
     pushRecord();
 
+    // The main output's compressors and tape come with the act (more or fewer players hit them harder or softer).
+    // An act saved before 4 Dec 2026 has none and leaves them as they are. Nothing else of the main output moves.
+    for (const auto& sec : parseSections (text))
+        if (sec.name == actMainSection)
+        {
+            const auto part = fx::ChainModel::fromText (sec.body.toStdString());
+            auto& chain = now.output[0].chain;
+            chain = conform (chain, defaultOutputModel());
+
+            for (const int k : { outComp, outBus, outTape })
+                for (const auto& slot : part.slots)
+                    if (slot.type == chain.slots[(size_t) k].type)
+                        chain.slots[(size_t) k] = slot;
+
+            pushOutput (0);
+        }
+
     act = cleanName (name);
     actDirty = false;
     markChanged();
@@ -1258,11 +1350,12 @@ juce::String Mixer::loadAct (const juce::String& name)
 
 juce::String Mixer::saveVenue (const juce::String& name)
 {
-    if (const auto error = writePreset (presetFolder (Preset::venue, root), name, venueText()); error.isNotEmpty())
+    if (const auto error = writePreset (presetFolder (Preset::venue, root), name, venueText() + "[" + venueDaySection + "]\nsaved=" + dayStamp() + "\n"); error.isNotEmpty())
         return error;
 
     venue = cleanName (name);
     venueDirty = false;
+    venueLastTimeFolder (root).getChildFile (venue + ".txt").deleteFile();     // the saved one is now the newest
     markChanged();
     return {};
 }
@@ -1326,17 +1419,96 @@ juce::String Mixer::loadOutput (int output, const juce::String& name)
     return "'" + name + "' holds no output processing.";
 }
 
+juce::File Mixer::venueLastTimeFolder (const juce::File& rootFolder)
+{
+    return presetFolder (Preset::venue, rootFolder).getChildFile ("Last time");
+}
+
+bool Mixer::hasVenueLastTime (const juce::String& name) const
+{
+    return cleanName (name).isNotEmpty() && venueLastTimeFolder (root).getChildFile (cleanName (name) + ".txt").existsAsFile();
+}
+
+void Mixer::keepVenueLastTime()
+{
+    if (venue.isEmpty() || ! venueDirty)
+        return;
+
+    // Only for a venue that has a saved file: a name with nothing behind it could never be picked again.
+    if (! presetFolder (Preset::venue, root).getChildFile (venue + ".txt").existsAsFile())
+        return;
+
+    const auto folder = venueLastTimeFolder (root);
+    const auto file = folder.getChildFile (venue + ".txt");
+    const auto body = venueText();
+
+    // (Compared without line ends: a file on Windows comes back with its own.)
+    const auto plain = [] (const juce::String& t) { return t.removeCharacters ("\r\n"); };
+
+    if (file.existsAsFile() && plain (file.loadFileAsString()).startsWith (plain (body)))
+        return;                     // nothing moved since it was last kept
+
+    if (folder.createDirectory())
+        file.replaceWithText (body + "[" + venueDaySection + "]\nleft=" + dayStamp() + "\n");
+}
+
+std::vector<Mixer::VenueInfo> Mixer::venueInfos() const
+{
+    std::vector<VenueInfo> list;
+    const auto day = [] (const juce::File& file, const char* key)
+    {
+        for (const auto& sec : parseSections (file.loadFileAsString()))
+            if (sec.name == venueDaySection)
+                return dayWords (sec.values[key]);
+        return juce::String();
+    };
+
+    for (const auto& name : venueList())
+    {
+        const auto last = venueLastTimeFolder (root).getChildFile (name + ".txt");
+        list.push_back ({ name, day (presetFolder (Preset::venue, root).getChildFile (name + ".txt"), "saved"),
+                          last.existsAsFile() ? day (last, "left") : juce::String(), last.existsAsFile() });
+    }
+
+    return list;
+}
+
 juce::String Mixer::loadVenue (const juce::String& name)
 {
     juce::String text;
     if (const auto error = readPreset (presetFolder (Preset::venue, root), name, text); error.isNotEmpty())
         return error;
 
+    return loadVenueText (text, name, false);
+}
+
+juce::String Mixer::loadVenueLastTime (const juce::String& name)
+{
+    juce::String text;
+    if (const auto error = readPreset (venueLastTimeFolder (root), name, text); error.isNotEmpty())
+        return "There is no last-time copy of '" + name + "'.";
+
+    return loadVenueText (text, name, true);
+}
+
+juce::String Mixer::loadVenueText (const juce::String& text, const juce::String& name, bool lastTime)
+{
     auto next = now;
     if ((readInto (next, text, mainPart | fxParts) & mainPart) == 0)
         return "'" + name + "' holds no main output.";
 
-    return applyVenue (next, cleanName (name));
+    keepVenueLastTime();            // tonight's unsaved changes to the venue being left are kept as its "last time"
+
+    auto note = applyVenue (next, cleanName (name));
+
+    if (lastTime)
+    {
+        venueDirty = true;          // it is how the night ended, not what was saved
+        note = note.replace ("Venue '" + cleanName (name) + "' loaded.", "Venue '" + cleanName (name) + "' loaded as it was left last time (not saved yet).");
+        lastVenueNote = note;
+    }
+
+    return note;
 }
 
 juce::String Mixer::applyVenue (const MixerSetup& from, const juce::String& name)
@@ -1346,6 +1518,12 @@ juce::String Mixer::applyVenue (const MixerSetup& from, const juce::String& name
     main.firstReturn = old.firstReturn;         // the sockets belong to the rig
     main.pair = old.pair;
     main.chain = conform (main.chain, defaultOutputModel());
+
+    // Tom's rule (4 Dec 2026): the room changes the EQ, the notches, the limiter and the speaker delay.
+    // The main output's compressors and tape are part of the mix (they travel with the act), so they stay exactly as they are.
+    if (const auto mine = conform (old.chain, defaultOutputModel()); mine.slots.size() == main.chain.slots.size())
+        for (const int k : { outComp, outBus, outTape })
+            main.chain.slots[(size_t) k] = mine.slots[(size_t) k];
 
     // Never louder in a jump: a venue saved louder than the main is now keeps the level as it
     // is, and says by how much it differs so it can be raised by hand.
@@ -1430,7 +1608,8 @@ juce::String Mixer::pushVenue (double nowMs)
     {
         armedFor = name;
         armedAtMs = browseAtMs = nowMs;
-        return "Tonight's changes to '" + (venue.isEmpty() ? juce::String ("the venue settings") : venue) + "' are not saved. Push again to load '" + name + "' over them.";
+        return "Tonight's changes to '" + (venue.isEmpty() ? juce::String ("the venue settings") : venue) + "' are not saved. Push again to load '" + name + "' over them."
+               + (venue.isNotEmpty() && presetFolder (Preset::venue, root).getChildFile (venue + ".txt").existsAsFile() ? " (They are kept as its last time.)" : "");
     }
 
     browseIndex = -1;
@@ -1852,6 +2031,7 @@ void Mixer::saveState()
     auto f = stateFile();
     f.getParentDirectory().createDirectory();
     f.replaceWithText (stateText());
+    keepVenueLastTime();
 }
 
 int Mixer::writeStarterPresets()
@@ -1983,6 +2163,24 @@ juce::String Mixer::reportText() const
 
     if (lastVenueNote.isNotEmpty())
         t << "Last venue load: " << lastVenueNote << "\n";
+
+    {
+        juce::StringArray left;
+        for (const auto& v : venueInfos())
+            if (v.hasLastTime)
+                left.add ("'" + v.name + "'" + (v.lastTime.isNotEmpty() ? " (" + v.lastTime + ")" : juce::String()));
+
+        t << "Recall: an act brings back every channel (names, levels, EQ, compressors, every send) and the main output's compressors and tape. "
+             "A venue brings back the main EQ, notches, limiter, speaker delay and level (never louder), the fills and the four reverbs and delays, and leaves the act's part alone. "
+             "Last-time copies: " << (left.isEmpty() ? juce::String ("none") : left.joinIntoString (", ")) << ".\n";
+
+        juce::StringArray named;
+        for (int c = 0; c < numMixChannels; ++c)
+            if (hasSongName (c))
+                named.add (juce::String (c + 1) + " '" + now.channel[(size_t) c].name + "' shows as '" + songName[(size_t) c] + "'");
+        if (! named.isEmpty())
+            t << "Channel names from the song that is loaded: " << named.joinIntoString (", ") << ".\n";
+    }
 
     t << "EQ curve's live picture (phone and tablet screen): asked for " << lookCount << " time" << (lookCount == 1 ? "" : "s") << " since the app started";
     if (look != Look::nothing)

@@ -198,6 +198,34 @@ AudioEngine::AudioEngine()
     manager.createAudioDeviceTypes (types);
 }
 
+static const juce::String& startingChannelName (int c)
+{
+    static const MixerSetup starting = defaultMixerSetup();
+    return starting.channel[(size_t) juce::jlimit (0, numMixChannels - 1, c)].name;
+}
+
+bool AudioEngine::tunerChannelSilent (int c) const
+{
+    if (c < 0 || c >= numMixChannels)
+        return false;
+
+    return tunerCore.goesSilent (startingChannelName (c), mixCore.setup().channel[(size_t) c].name);
+}
+
+void AudioEngine::setTunerChannelSilent (const juce::String& nameShown, bool silent)
+{
+    const auto& setup = mixCore.setup();
+
+    for (int c = 0; c < numMixChannels; ++c)
+        if (setup.channel[(size_t) c].name.trim().equalsIgnoreCase (nameShown.trim()))
+        {
+            tunerCore.setGoesSilent (startingChannelName (c), setup.channel[(size_t) c].name, silent);
+            return;
+        }
+
+    tunerCore.setGoesSilent (nameShown, silent);     // no such channel in this act: kept under the name, as before
+}
+
 juce::StringArray AudioEngine::tunerChannels (bool silent) const
 {
     juce::StringArray names;
@@ -207,7 +235,7 @@ juce::StringArray AudioEngine::tunerChannels (bool silent) const
     for (int c = 0; c < numMixChannels; ++c)
     {
         const auto& ch = setup.channel[(size_t) c];
-        const bool goes = c > 0 && setup.channel[(size_t) (c - 1)].link ? follows : tunerCore.goesSilent (ch.name);
+        const bool goes = c > 0 && setup.channel[(size_t) (c - 1)].link ? follows : tunerChannelSilent (c);
         follows = goes;
 
         // An in-ear channel on a night of wedges is not heard at all, so it is not listed (29 Nov 2026).
@@ -227,7 +255,7 @@ void AudioEngine::tellTunerTheGuitars()
     for (int c = 0; c < numMixChannels; ++c)
     {
         const auto& ch = setup.channel[(size_t) c];
-        const bool goes = c > 0 && setup.channel[(size_t) (c - 1)].link ? follows : tunerCore.goesSilent (ch.name);
+        const bool goes = c > 0 && setup.channel[(size_t) (c - 1)].link ? follows : tunerChannelSilent (c);
         follows = goes;
 
         if (! ch.on || ! goes)

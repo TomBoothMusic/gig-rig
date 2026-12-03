@@ -115,6 +115,14 @@ channel on its socket is on (Tom, 30 Nov 2026: both start on and come in by them
 (`iemVerb`, section `[channel N in-ear reverb]`) is heard only there. IEM makes a monitor stereo on its pair (`setMonitorInEars`).
 **Fill 1 and Fill 2** (outputs 3 and 4, on no socket by default, saved with the venue): follow the main mix as
 the PA gets it with their own EQ, speaker delay (set in metres, plus `fillLeadMs`) and level, or take their own sends (an aux or sub).
+**What an act and a venue recall** (Tom's decision, 4 Dec 2026; `docs/mixer.md` has the section): **the act is the mix, everything before the
+main fader** (every channel with its names and every send, and the main output's compressor, bus compressor and tape, section
+`[main compressors]`); **the venue is the room** (the main output's EQ, notches, limiter, line delay and level, the fills, the four mixer effects
+with their levels). **A venue load must change no channel and no main compressor; an act load must change nothing of the venue** (checks).
+Venue files still hold the whole main chain for older builds. **Last time**: unsaved changes to the venue in use are kept in
+`Venues/Last time/<name>.txt` (`Mixer::keepVenueLastTime`) and load with `mix.preset`'s `last`; saving the venue removes the copy. Page: Mixer,
+Presets, **Venues** (`venueSheet` in `remote/screens.js`). **Channel names**: the act's (`mix.name`), or a song's own while it is loaded
+(`channel name = 6 / Keys` in the song file, `Mixer::setSongNames`: only what the screens show). New sections, keys and the folder name are on Tom's disk: never rename.
 **Rearrange** (3 Dec 2026, Tom's end-of-project goal): a channel's blocks can run in another order (`MixChannelSetup::order`,
 key `order=` written only when not standard, so old files and the standard order are untouched). The strip stays in its fixed
 places; a new order warms up on a second pair of chains and fades across (`Mixer::reorderWarmSeconds`): no click, no swell (checks).
@@ -229,7 +237,7 @@ expression pedal is in `docs/mixer.md`. Keep them true.**
 - **The tuner** (`src/Tuner.*`, full-screen strobe `src/StrobeTuner.*`, header strip `src/TunerStrip.*`,
   checks `src/TunerSelfTest.cpp`): listens to one socket before any effect; the note is worked out on
   the message thread. Since 28 Nov 2026 (Tom's ask) the tuner fills the screen with a purple strobe,
-  and with the mixer on **only the guitar channels go silent** (known by their names, or ticked by
+  and with the mixer on **only the guitar channels go silent** (known by the channel, whatever an act calls it: its starting name or tonight's, `Tuner::goesSilent`; or ticked by
   hand; they leave the main mix and the mixer's reverbs while voices, the stomp, playing loops and
   tails carry on; the monitors keep them unless that is unticked, Tom's 19 Nov decision that the
   in-ears stay live); "the whole main mix" is still a choice. The strobe's picture and its cents both come from `Tuner::phaseAgainst` (the

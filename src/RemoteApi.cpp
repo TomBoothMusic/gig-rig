@@ -146,6 +146,7 @@ void RemoteApi::readLists()
     gearNames = gearnames::read (book.presetsFolder().getParentDirectory());    // Documents/GigRig/Gear names.txt
     actList = engine.mixer().presetNames (Mixer::Preset::act);
     venueList = engine.mixer().presetNames (Mixer::Preset::venue);
+    venueInfo = engine.mixer().venueInfos();
     monitorList = engine.mixer().presetNames (Mixer::Preset::monitors);
     recordingList = engine.recordings().list();
     driveList = engine.recordings().drives();
@@ -298,6 +299,20 @@ juce::var RemoteApi::mixerJson()
     readLists();
     m->setProperty ("acts", strings (actList));
     m->setProperty ("venues", strings (venueList));
+    // The Venue page (4 Dec 2026): each venue's day saved and, where the night ended with changes not saved, the day of its last-time copy.
+    {
+        juce::Array<juce::var> info;
+        for (const auto& v : venueInfo)
+        {
+            auto* o = obj();
+            o->setProperty ("name", v.name);
+            o->setProperty ("saved", v.saved);
+            o->setProperty ("last", v.lastTime);
+            o->setProperty ("hasLast", v.hasLastTime);
+            info.add (juce::var (o));
+        }
+        m->setProperty ("venueInfo", info);
+    }
     m->setProperty ("monitorSets", strings (monitorList));
     m->setProperty ("offDb", (double) mixOffDb);
     m->setProperty ("warnings", strings (mixer.warnings()));
@@ -308,7 +323,10 @@ juce::var RemoteApi::mixerJson()
     {
         const auto& ch = now.channel[(size_t) c];
         auto* o = obj();
-        o->setProperty ("name", ch.name.isNotEmpty() ? ch.name : "Channel " + juce::String (c + 1));
+        // The name shown is the loaded song's where it has one (4 Dec 2026); the act's own is beside it for the Name page.
+        o->setProperty ("name", mixer.channelName (c).isNotEmpty() ? mixer.channelName (c) : "Channel " + juce::String (c + 1));
+        o->setProperty ("actName", ch.name);
+        o->setProperty ("nameSong", mixer.hasSongName (c));
         o->setProperty ("on", ch.on);
         o->setProperty ("socket", ch.socket + 1);
         o->setProperty ("trim", tidy (ch.trimDb));
@@ -2036,6 +2054,31 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         return {};
     }
 
+    // A channel's name (4 Dec 2026): the act's own, or what it is called while the loaded song is loaded.
+    if (op == "mix.name")
+    {
+        const int i = (int) c.getProperty ("c", -1);
+        if (i < 0 || i >= numMixChannels)
+            return "There is no channel with that number.";
+
+        const auto name = c.getProperty ("name", {}).toString().replaceCharacters ("/=[]\r\n", "      ").trim().substring (0, 40);
+
+        if ((bool) c.getProperty ("song", false))
+        {
+            answer = book.keepChannelName (i, name);      // an empty name puts the act's name back for this song
+            return {};
+        }
+
+        if (name.isEmpty())
+            return "Type a name first.";
+
+        auto ch = mixer.setup().channel[(size_t) i];
+        ch.name = name;
+        mixer.setChannel (i, ch);
+        answer = "Channel " + juce::String (i + 1) + " is now \"" + name + "\". Save the act to keep it.";
+        return {};
+    }
+
     if (op == "mix.preset")
     {
         const auto kind = c.getProperty ("kind", {}).toString();
@@ -2043,7 +2086,15 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
 
         if (kind == "act")          return mixer.loadAct (name);
         if (kind == "monitors")     return mixer.loadMonitors (name);
-        if (kind == "venue")        { answer = mixer.loadVenue (name); return {}; }     // the safe way: fades in, never jumps up
+        if (kind == "venue")        // the safe way: fades in, never jumps up; "last" = as it was left last time, not as saved
+        {
+            listsRead = false;
+            const auto line = (bool) c.getProperty ("last", false) ? mixer.loadVenueLastTime (name) : mixer.loadVenue (name);
+            if (! line.contains ("loaded"))
+                return line;            // no such venue, or no last-time copy of it
+            answer = line;
+            return {};
+        }
 
         return "There is no kind of preset called \"" + kind + "\".";
     }
@@ -2163,7 +2214,7 @@ juce::String RemoteApi::doBreak (const juce::String& op, const juce::var& c, juc
             if (name.trim().isEmpty())
                 return juce::String ("Which channel?");
 
-            tuner.setGoesSilent (name, (bool) value);
+            engine.setTunerChannelSilent (name, (bool) value);
         }
         else                            return "The tuner has no \"" + key + "\".";
 
