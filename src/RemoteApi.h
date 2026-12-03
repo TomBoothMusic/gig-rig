@@ -1,5 +1,6 @@
 #pragma once
 
+#include "PageTurner.h"
 #include "AudioEngine.h"
 #include "Health.h"
 #include "GearNames.h"
@@ -49,6 +50,9 @@ public:
         screen shows it for a moment, so a turn, push or hold can be seen to land (Tom, 2 Dec 2026). Message thread. */
     void boardKnob (const juce::String& text)           { ++knobCount; knobText = text; }
 
+    /** The page turner (Songbook Pro's pages and songs), owned by the window. Unset, the page shows it as off. */
+    void setPageTurner (PageTurner* p) noexcept          { pages = p; }
+
     /** The whole report (the Copy report button's text), supplied by the window. */
     std::function<juce::String()> wholeReport;
 
@@ -67,6 +71,10 @@ private:
     juce::var mixerJson();
     juce::var breakJson();
     juce::String doBreak (const juce::String& op, const juce::var& c, juce::var& answer);
+    juce::var pagesJson();
+    juce::String doPages (const juce::String& op, const juce::var& c, juce::var& answer);
+    PageTurner* pages = nullptr;
+    juce::StringArray midiOutputList;                       // this computer's MIDI outputs, for the page turner's list
     juce::var effectsJson();
     juce::String doRecord (const juce::String& op, const juce::var& command, juce::var& answer);
     juce::String doRecordings (const juce::String& op, const juce::var& command, juce::var& answer);

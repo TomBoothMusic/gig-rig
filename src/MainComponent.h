@@ -21,6 +21,7 @@
 #include "SongsPanel.h"
 #include "StrobeTuner.h"
 #include "SwitchScreensPanel.h"
+#include "PageTurner.h"
 #include "TunerStrip.h"
 
 namespace gigrig
@@ -61,6 +62,7 @@ private:
     EffectsPanel effectsPanel { engine };
     MixerPanel mixerPanel { engine };
     AmpCapturePanel ampPanel { engine };
+    PageTurner pageTurner;                                  // Songbook Pro's pages and songs from the PAGE switch (docs/page-turner.md); off until switched on
     RemoteApi remoteApi { engine, pedal, songBook };        // the remote screen (docs/remote.md): what a phone or tablet can see and do
     RemoteServer remoteServer { remoteApi };                // off until the Remote screen tab switches it on
     RemotePanel remotePanel { remoteServer };

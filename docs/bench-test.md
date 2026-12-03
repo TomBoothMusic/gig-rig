@@ -80,9 +80,11 @@ All the pad's thinking is in `firmware/shared/PadMessages.h`, which the app is b
 well, so the app's self-test checks it on every build. `main.cpp` only reads the pin and hands
 messages to USB.
 
-**The pin in the finished board.** The pad needs one of the Teensy's analog pins (this program
-uses pin 14, A0), and the design doc's pin budget has all 42 easy pins spoken for. That is to
-be settled before the final wiring; the design doc has the suggestion (Hardware, "Teensy pin budget").
+**The pin in the finished board.** Decided by Tom on 28 Nov 2026 and built into the board program:
+the pad keeps pin 14 (A0). Read one pin each, the footswitches, knobs and screens would fill all 42
+of the Teensy's easy pins and leave the pad nothing. So footswitches 1 to 16 are read by one small
+chip (an MCP23017) over two wires, which hands back fourteen pins: one for the pad, thirteen spare.
+The whole map is below, under "The controller's pin map".
 
 ## The plywood test board (the "board" program)
 
@@ -108,7 +110,56 @@ and loaded the same way. It is the same code built with `GIGRIG_BOARD` (the `boa
 - **Its own check, with no app:** while the sample pages are showing, a footswitch press shows
   **SW n pressed** on that switch's own screen, and a knob shows **ENC n** with its running count
   on screen 1. So one walk along the board proves every switch, its screen and its wiring.
-- The pad is as on the bench (pin 14).
+- The pad is as on the bench (pin 14), and works beside the switches and knobs: it is read by its
+  own timer, ten thousand times a second, whatever the rest of the program is doing.
+
+### The controller's pin map
+
+Every pin number lives in one file, `firmware/shared/BoardPins.h`, which the controller's program
+and the app are both built from. A build stops if two jobs land on one pin or the pad is moved to
+a pin that cannot measure a voltage, and the app's self-test (part `board`) lists the spare pins.
+**Change a pin there, then here, then on Tom's plywood test board page.** Once Tom has soldered,
+a pin only moves with his say-so.
+
+| Teensy pin | Job in the board program |
+|---|---|
+| 0, 1, 2 | ENC 1 (MAIN): A, B, push |
+| 3, 4, 5 | ENC 2 (MON 1): A, B, push |
+| 6, 7 | spare (screens 2 and 3 in the bench program only) |
+| 8 | screens' RST |
+| 9 | screens' DC |
+| 10 | latch of the three 74HC595 chips (screen 1 in the bench program) |
+| 11 | screens' SDA, and the first chip's data in |
+| 12 | nothing wired, but kept by the Teensy for the screen wires: do not use |
+| 13 | screens' SCL, and the chips' clock |
+| **14 (A0)** | **the kick pad**, through its 10 kΩ resistor |
+| 15, 16, 17 | spare (can measure a voltage) |
+| 18, 19 | the MCP23017's SDA and SCL: footswitches 1 to 16 |
+| 20, 21, 22, 23 | spare (can measure a voltage) |
+| 24, 25, 26 | ENC 3 (MON 2): A, B, push |
+| 27, 28, 29 | ENC 4 (SONG): A, B, push |
+| 30, 31, 32 | ENC 5 (PA/VENUE): A, B, push |
+| 33 | footswitch 17 (FX E) |
+| 34 | footswitch 18 (PAGE) |
+| 35 | spare |
+| 36, 37, 38 | ENC 6 (ADJUST): A, B, push |
+| 39, 40, 41 | spare (can measure a voltage) |
+
+That is 28 pins with a job, pin 12 held, and 13 spare: 6, 7, 15, 16, 17, 20, 21, 22, 23, 35, 39,
+40, 41. Nothing is planned for the spares yet. Likely takers are the fan (a speed wire and a
+"still turning" wire), and the Bluetooth keyboard part for turning Songbook Pro's pages if that is
+built (two wires).
+
+Two things to watch for on the test board, both unproven:
+
+- **The pad sits beside the screens' clock.** Pin 14 is next to pin 13 on the Teensy's edge. If the
+  pad's readings jump while the screens are being redrawn (the Kick pad tab's report shows knocks
+  that did not count), the pad moves to pin 22, which has spare pins on both sides: one number in
+  `BoardPins.h` (`pad`), one wire on the board. The file already names 22 as the second choice.
+- **A stomp on a footswitch shakes the board.** The pad's **Counts from** level has to sit above
+  what a hard press on the nearest switch makes. If no level does both jobs, the controller can
+  stop listening to the pad for a moment after a switch closes; it reads both now, so that is a
+  small change in `firmware/shared/PadMessages.h`, but it waits for Tom's numbers from the real board.
 
 **The screens' power.** With more than three screens the backlights are too much for the
 Teensy's 3.3V pin: the screens take 3.3 V from a separate regulator (a Pololu D24V22F3 fed by a
@@ -128,8 +179,8 @@ that file too, so the app's self-test checks it against bouncing pretend contact
   SW 11 undo/redo (8), SW 12 all start/stop (9), SW 7 (bass) is CTL3 and SW 13 (FX A) is CTL4, so
   a song does the same from either pedal. SW 8 (tuner), SW 9 (tap), SW 14 to 17 (FX B to E) and SW 18 (PAGE) are
   the board's own. PAGE is a modifier (`PageModifier` in `src/Pedal.h`): held, FX D is previous song and FX E
-  next song, and their effects never hear those presses; tapped alone it is page down, held alone page up (counted
-  in the report until the Bluetooth keyboard part exists). With nothing else on them SW 8 turns the tuner on and off and SW 9 taps the
+  next song, and their effects never hear those presses; tapped alone it is page down, held alone page up (since
+  3 Dec 2026 the page turner sends all four to Songbook Pro, `docs/page-turner.md`). With nothing else on them SW 8 turns the tuner on and off and SW 9 taps the
   tempo; any of them can take an effect (Effects > Switches) or a combo (Build > Links). The phone
   and tablet draw the three rows once the controller has been heard, or when **Board** is picked
   on a Switches page. Each of the 17 screens shows the switch under it.

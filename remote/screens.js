@@ -603,7 +603,7 @@ function channelItems (c)
             h ('div', { class: 'param' }, h ('label', { text: 'IEM' }),
                 GR.select (iemChoices, ch.iem || 0, (v) => { ch.iem = Number (v); GR.send ({ op: 'mix.ch', c, key: 'iem', value: ch.iem }, true).then (() => GR.render()); }, 'IEM')) ] },
     ].concat (stripOrder (ch).map ((i) => blockItem ('ch' + c + '.' + i, ch.strip[i], {
-        rta: { where: 'ch', i: c },
+        rta: { where: 'ch', i: c }, name: ch.name,
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'ch', i: c, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('chp' + c + '.' + i + id, { op: 'mix.param', where: 'ch', i: c, slot: i, id, value }),
     })), [
@@ -685,7 +685,7 @@ function outputItems (o)
     const setOut = (key, value) => GR.send ({ op: 'mix.out', o, key, value }, true).then (() => GR.render());
 
     return out.chain.map ((b, i) => blockItem ('out' + o + '.' + i, b, {
-        rta: { where: 'out', i: o },
+        rta: { where: 'out', i: o }, name: out.name,
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'out', i: o, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('outp' + o + '.' + i + id, { op: 'mix.param', where: 'out', i: o, slot: i, id, value }),
     })).concat ([
@@ -1035,6 +1035,38 @@ GR.screens.tools = (root) =>
     const set = (key, value) => GR.send ({ op: 'break.set', key, value }, true);
     const tick = (label, key) => h ('label', { class: 'inline' }, label, GR.toggle (!! bm[key], (on) => { bm[key] = on; set (key, on); GR.render(); }, label));
 
+    // ---- the page turner (Songbook Pro's pages and songs, docs/page-turner.md) ----
+    const pg = s.pages || { on: false, output: '', outputs: [], kind: 'cc', channel: 16, first: 102, songs: 'automatic', messages: '' };
+    const pgLine = h ('p', { class: 'hint' }), pgLast = h ('p', { class: 'hint' }), pgState = h ('b');
+    const pgSet = (key, value) => { pg[key] = value; GR.send ({ op: 'pages.set', key, value }, true).then (() => GR.render()); };
+    const pgOutputs = [{ id: '', label: 'Rig page turner' }].concat ((pg.outputs || []).filter ((n) => ! /gigrig pages/i.test (n)).map ((n) => ({ id: n, label: n })));
+    if (pg.output && ! pgOutputs.some ((o) => o.id === pg.output)) pgOutputs.push ({ id: pg.output, label: pg.output });
+    const pgBoard = h ('div', { class: 'row wrap', hidden: true },
+        h ('label', { class: 'field grow' }, 'Mode', GR.select ([{ id: 0, label: '--' }, { id: 1, label: 'BT MIDI' }, { id: 2, label: 'BT keys' }, { id: 3, label: 'Both' }], 0,
+            (v) => { if (Number (v) > 0) GR.send ({ op: 'pages.mode', mode: Number (v) }, true); }, 'What the page turner is to the tablet')),
+        h ('button', { class: 'btn danger-ghost', onclick: () => GR.ask ('Make the page turner forget the tablet it is paired with? You then pair them again in the tablet\'s Bluetooth settings.', 'Forget it',
+            () => GR.send ({ op: 'pages.forget' }, true), { danger: true }) }, 'Forget tablet'));
+    const pgMode = pgBoard.querySelector ('select');
+    const pgCard = h ('section', { class: 'card' },
+        h ('div', { class: 'row between' },
+            h ('h2', { text: 'Pages' }), pgState,
+            h ('label', { class: 'inline' }, pg.on ? 'On' : 'Off', GR.toggle (!! pg.on, (on) => pgSet ('on', on), 'Page turner'))),
+        pgLine,
+        h ('div', { class: 'row wrap' }, [[1, 'Page ▾'], [2, 'Page ▴'], [4, '◂ Song'], [3, 'Song ▸']].map (([action, label]) =>
+            h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'pages.turn', action }, true) }, label))),
+        pgLast,
+        h ('div', { class: 'row wrap' },
+            h ('label', { class: 'field grow' }, 'Out', GR.select (pgOutputs, pg.output || '', (v) => pgSet ('output', v), 'Where page turns are sent')),
+            h ('label', { class: 'field' }, 'Songs', GR.select ([{ id: 'automatic', label: 'Auto' }, { id: 'songbook', label: 'Songbook' }, { id: 'rig', label: 'Rig' }], pg.songs,
+                (v) => pgSet ('songs', v), 'Who changes the song'))),
+        h ('div', { class: 'row wrap' },
+            h ('label', { class: 'field' }, 'Msg', GR.select ([{ id: 'cc', label: 'CC' }, { id: 'note', label: 'Note' }, { id: 'program', label: 'PC' }], pg.kind, (v) => pgSet ('kind', v), 'Kind of message')),
+            h ('label', { class: 'field' }, 'Ch', GR.select (Array.from ({ length: 16 }, (x, i) => ({ id: i + 1, label: String (i + 1) })), pg.channel, (v) => pgSet ('channel', Number (v)), 'MIDI channel')),
+            h ('label', { class: 'field' }, 'First', h ('input', { type: 'number', min: 0, max: 124, value: String (pg.first), 'aria-label': 'Number of the first of the four messages',
+                onchange: (ev) => pgSet ('first', GR.clamp (Math.round (Number (ev.target.value) || 0), 0, 124)) }))),
+        pg.messages ? h ('p', { class: 'hint', text: pg.messages }) : null,
+        pgBoard);
+
     root.append (
         h ('section', { class: 'card' },
             h ('div', { class: 'row between' },
@@ -1079,6 +1111,8 @@ GR.screens.tools = (root) =>
             GR.param ({ id: 'fadeDown', label: 'Fade down', unit: 's', min: 0.2, max: 15, def: 2, kind: 'knob' }, bm.fadeDown, (v) => { bm.fadeDown = v; GR.sendValue ('breakDown', { op: 'break.set', key: 'fadeDown', value: v }); }),
             GR.param ({ id: 'fadeUp', label: 'Fade up', unit: 's', min: 0.2, max: 15, def: 4, kind: 'knob' }, bm.fadeUp, (v) => { bm.fadeUp = v; GR.sendValue ('breakUp', { op: 'break.set', key: 'fadeUp', value: v }); })),
 
+        pgCard,
+
         h ('section', { class: 'card' },
             h ('h2', { text: 'ENC 5 (venue / break music)' }),
             knobLine,
@@ -1100,6 +1134,14 @@ GR.screens.tools = (root) =>
         needle.className = ! t.heard ? 'rest' : close ? 'good' : Math.abs (t.cents) < 15 ? 'near' : 'far';
         words.textContent = ! t.on ? 'Off' : ! t.heard ? 'No note' + (t.socket >= 0 ? ' (input ' + (t.socket + 1) + ')' : '')
             : (cents === 0 ? 'In tune' : cents + (cents === 1 ? ' cent ' : ' cents ') + (whole < 0 ? 'flat' : 'sharp')) + '. ' + Number (t.hz).toFixed (1) + ' Hz, input ' + (t.socket + 1) + '.';
+
+        const p = l.pages || {};
+        pgLine.textContent = p.line || 'Off';
+        pgLast.textContent = p.last || '';
+        pgState.textContent = ! pg.on ? '' : p.tablet ? 'Tablet' : 'No tablet';
+        pgState.className = ! pg.on ? '' : p.tablet ? 'tag ok' : 'tag dim';
+        pgBoard.hidden = ! p.board;
+        if (p.board && document.activeElement !== pgMode) pgMode.value = String (p.mode || 0);
 
         state.textContent = ! b.playing ? 'Stopped' : b.up ? 'Playing' : 'Playing, faded down';
         state.className = ! b.playing ? 'tag dim' : b.up ? 'tag ok' : 'tag warn';

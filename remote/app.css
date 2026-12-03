@@ -568,6 +568,21 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
 .eq-band { display: flex; flex-direction: column; gap: 10px; }
 .eq-rta { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
 @media (orientation: landscape) and (max-height: 520px) { .eq-box { height: clamp(190px, 62vh, 300px); } }
+.eq-wrap { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.eq-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.eq-head .row { gap: 8px; } .eq-title { font-size: 18px; color: var(--chain, var(--fg)); }
+.eq-pop.on { background: var(--accent); color: var(--bg); }
+/* Full: the EQ popped out over the whole screen (Tom, 3 Dec 2026, room EQ at soundcheck). Landscape first: the graph
+   takes the left, the picked band and the RTA a column on the right; upright, they go under the graph. Above sheets,
+   under the toast's level only in that a toast is short; the tuner's strobe and the lock screen still cover it. */
+.eq-wrap.eq-full { position: fixed; inset: 0; z-index: 40; background: var(--bg); padding: max(10px, env(safe-area-inset-top, 0px)) 12px max(10px, env(safe-area-inset-bottom, 0px));
+                   display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 30%); grid-template-rows: auto auto minmax(0, 1fr); gap: 8px 14px; }
+.eq-full .eq-head, .eq-full .eq-readout { grid-column: 1 / -1; }
+.eq-full .eq-box { grid-column: 1; grid-row: 3; height: auto; min-height: 0; }
+.eq-full .eq-side { grid-column: 2; grid-row: 3; overflow-y: auto; }
+.eq-full .eq-bands .chip { padding: 10px 14px; font-size: 16px; }
+.eq-full .eq-dot text { font-size: 14px; }
+@media (orientation: portrait) { .eq-wrap.eq-full { display: flex; overflow-y: auto; } .eq-full .eq-box { flex: none; height: 55vh; } .eq-full .eq-side { overflow: visible; } }
 
 /* The carry lock: one dim amber screen over everything (docs/carry-lock.md). */
 .lockscreen { position: fixed; inset: 0; z-index: 90; background: #1f1500; color: #e0a020; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; touch-action: none; user-select: none; }

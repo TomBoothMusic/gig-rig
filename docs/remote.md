@@ -195,6 +195,14 @@ The Copy report text has a "Remote screen" part: on or off, the port, the addres
 numbers left out of that list because no phone can reach them, how many requests were
 answered, how many commands were carried out, and when a page last asked.
 
+## The page turner (3 Dec 2026)
+
+The state gained `pages` (the page turner's settings: `on`, `output`, `outputs`, `kind`, `channel`,
+`first`, `songs`, and `messages`, the four messages in words) and the live part gained `pages`
+(`line`, its status in words; `board`, true while the rig's own page turner is answering; `mode`,
+1 to 3 or 0 when not known; `tablet`, true while next and previous song go to Songbook Pro;
+`last`, what the last turn came to). The card is on the Tools screen. Guide: `docs/page-turner.md`.
+
 ## What the second phase added (27 Nov 2026)
 
 The state gained `fxCatalogue` (every effect that can be added: `id`, `name`, `group`),
@@ -434,6 +442,12 @@ the recording mix.
   **Pre** (before the EQ), **Post** (after it) or **Off**. It jumps up at once and falls back slowly, so
   a short hit (the stomp) can be read. A channel's picture is its live sound, not its loops: a
   loop was recorded after the EQ, so the EQ no longer changes it.
+- **Full** (3 Dec 2026, Tom's ask: the room EQ at soundcheck): pops the EQ out to fill the whole
+  screen, so the main output's EQ can be worked while walking the room with the tablet. On a
+  landscape screen the graph takes the left and the band names, sliders and RTA a column on the
+  right; upright, they sit under the graph. **Close** (or Escape on a keyboard) puts it back. It is
+  the same control on every EQ curve (channels, outputs, mixer effects), it only changes the
+  screen, and the tuner's strobe and the lock screen still cover it.
 
 What it is and is not:
 
@@ -561,6 +575,10 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `backup.restart` | Closes the app and opens it again (on the rig through its launcher). Refused while a copy runs or while recording |
 | `notes.set` | `text`: the Rig screen's Notes, up to 20,000 characters (empty deletes the file) |
 | `start.reset` | The start-up check's **Check again**: every input socket starts again unheard (`AudioEngine::resetInputHeld`) |
+| `pages.set` | `key`, `value`: the page turner (`docs/page-turner.md`). Keys: `on`, `output` (empty = the rig's own page turner, otherwise a name from the state's `pages.outputs`), `kind` (`"cc"`, `"note"` or `"program"`), `channel` (1 to 16), `first` (the number of the first of the four messages), `songs` (`"automatic"`, `"songbook"` or `"rig"`) |
+| `pages.turn` | `action`: 1 page down, 2 page up, 3 next song, 4 previous song, as the PAGE switch asks for them. The answer's note says what became of it |
+| `pages.mode` | `mode`: 1 Bluetooth MIDI, 2 Bluetooth keyboard, 3 both. Refused unless the rig's own page turner is connected |
+| `pages.forget` | The page turner forgets the tablet it is paired with. Refused unless the rig's own page turner is connected |
 | `break.play` | `name` (a mix from the state's `breakMusic.mixes`; left out = the last one), `fromStart` |
 | `break.stop`, `break.up`, `break.down` | |
 | `break.level` | `value` (dB) |

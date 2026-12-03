@@ -156,6 +156,8 @@ target_sources(GigRig PRIVATE
     src/RecordingsSelfTest.cpp
     src/Soundcheck.cpp
     src/LoopReplay.cpp
+    src/PageTurner.cpp
+    src/PageTurnerSelfTest.cpp
     src/Pedal.cpp
     src/RemoteApi.cpp
     src/RemotePanel.cpp

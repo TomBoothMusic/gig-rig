@@ -16,7 +16,7 @@ GR.makeDemoRig = (data) =>
     const copy = GR.copy;
     const now = () => performance.now();
     const rig = { changed: true, state: null };
-    let lo, perSong, commands = 0, bm, tuner;
+    let lo, perSong, commands = 0, bm, tuner, pages;
 
     // Track states, as in the rig: 0 empty, 1 armed, 2 recording, 3 closing, 4 playing, 5 overdubbing, 6 stopping, 7 stopped
     const freshLooper = () => ({ bank: 0, cur: 0, bar: 0, t0: 0, tracks: Array.from ({ length: 6 }, () => ({ s: 0, a: false, d: false, u: false, len: 0, start: 0, at: 0, next: 4, last: 0, downAt: 0, hold: 0 })) });
@@ -47,6 +47,10 @@ GR.makeDemoRig = (data) =>
         rig.state.breakMusic.mix = '';
         bm = { playing: false, up: false, fade: 0, at: now(), pos: 0, knobOnBreak: false, venueAt: -1, faded: 0 };
         tuner = { on: false, since: 0 };
+        // Data captured before 3 Dec 2026 has no page turner: off, as a fresh install is.
+        if (! rig.state.pages) rig.state.pages = { on: false, output: '', outputs: [], kind: 'cc', channel: 16, first: 102, songs: 'automatic',
+                                                   messages: 'control changes 102 to 105 on channel 16 (page down, page up, next song, previous song)' };
+        pages = { mode: 1, last: '' };
         // Data captured before 28 Nov 2026 has no silence choice: the guitars, known by their names, as on the rig.
         const tu = rig.state.tuner;
         if (! tu.silence) tu.silence = tu.mutes === false ? 'nothing' : 'guitars';
@@ -420,6 +424,11 @@ GR.makeDemoRig = (data) =>
         live.health = demoHealth (t, live.ins);
         live.worst = live.health.reduce ((w, x) => x.level !== 3 && x.level > w ? x.level : w, 0);
         live.copy = { on: usb.on, done: usb.on ? Math.min (1, (t - usb.since) / usb.ms) : 0, now: usb.on ? 'Copying ' + usb.names.length + (usb.names.length === 1 ? ' recording' : ' recordings') : '', result: usb.result, failed: false };
+
+        // The pretend page turner: switched on, it always has its tablet.
+        const pgs = st().pages || {};
+        live.pages = { line: ! pgs.on ? 'Off' : pgs.output ? 'Sending to ' + pgs.output : (pages.mode === 2 ? 'Bluetooth keyboard' : pages.mode === 3 ? 'Bluetooth MIDI and keyboard' : 'Bluetooth MIDI') + ': tablet connected' + (pages.mode === 2 ? '' : ', Songbook Pro listening'),
+                       board: !! pgs.on && ! pgs.output, mode: pgs.on && ! pgs.output ? pages.mode : 0, tablet: !! pgs.on && pgs.songs !== 'rig', last: pages.last };
 
         const b = st().breakMusic;
         live.breakMusic = { playing: bm.playing, up: bm.up, fade: Math.round (bm.fade * bm.fade * 1000) / 1000, pos: bm.pos, len: 3483, mix: b.mix, level: b.level, knobOnBreak: bm.knobOnBreak, knob: knobScreen(),
@@ -817,6 +826,43 @@ GR.makeDemoRig = (data) =>
                 else return fail ('The break music has no "' + k + '".');
                 return ok();
             }
+            case 'pages.set':
+            {
+                const p = s.pages, k = c.key;
+                if (k === 'on') p.on = !! c.value;
+                else if (k === 'output') p.output = String (c.value || '').trim();
+                else if (k === 'kind') p.kind = c.value === 'note' || c.value === 'program' ? c.value : 'cc';
+                else if (k === 'channel') p.channel = num (c.value, 1, 16);
+                else if (k === 'first') p.first = Math.round (num (c.value, 0, 124));
+                else if (k === 'songs') p.songs = c.value === 'songbook' || c.value === 'rig' ? c.value : 'automatic';
+                else return fail ('The page turner has no "' + k + '".');
+                p.first = Math.min (p.first, p.kind === 'cc' ? 106 : 124);
+                const shown = p.first + (p.kind === 'program' ? 1 : 0);
+                p.messages = (p.kind === 'note' ? 'notes ' : p.kind === 'program' ? 'program changes ' : 'control changes ') + shown + ' to ' + (shown + 3) + ' on channel ' + p.channel + ' (page down, page up, next song, previous song)';
+                return ok();
+            }
+            case 'pages.turn':
+            {
+                const names = ['', 'Page down', 'Page up', 'Next song', 'Previous song'], a = Number (c.action), p = s.pages;
+                if (! (a >= 1 && a <= 4)) return fail ('The page turner can do 1 (page down), 2 (page up), 3 (next song) or 4 (previous song).');
+                if (a >= 3 && (! p.on || p.songs === 'rig'))
+                {
+                    // No tablet to change the song: the rig steps its own list, as the real one does.
+                    const to = Math.min (s.songs.length - 1, Math.max (0, s.current + (a === 3 ? 1 : -1)));
+                    if (to !== s.current) loadSong (to, 'the page turner');
+                    pages.last = names[a] + ': the rig stepped its own song list (' + (p.on ? 'songs are set to the rig' : 'the page turner is off') + ')';
+                }
+                else pages.last = names[a] + (p.on ? ': sent to the tablet (a pretend one)' : ': not sent, the page turner is off');
+                return ok (pages.last);
+            }
+            case 'pages.mode':
+                if (! s.pages.on || s.pages.output) return fail ('The rig\'s own page turner is not connected, so there is nothing to set.');
+                if (! [1, 2, 3].includes (Number (c.mode))) return fail ('The page turner can be 1 (Bluetooth MIDI), 2 (Bluetooth keyboard) or 3 (both).');
+                pages.mode = Number (c.mode);
+                return ok();
+            case 'pages.forget':
+                if (! s.pages.on || s.pages.output) return fail ('The rig\'s own page turner is not connected, so there is nothing to forget.');
+                return ok();
             case 'knob':                return knob (c.do);
             case 'tuner.on':            tuner.on = !! c.on; tuner.since = now(); tunerChannels(); return ok();
             case 'tuner.set':

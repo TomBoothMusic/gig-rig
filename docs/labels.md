@@ -34,6 +34,7 @@ user (the blank-slate starter) can be built from this page.
 | **Point** | On the Mixer tab's EQ curve: which of the eight points the Freq, Gain and Q sliders beside the graph belong to. |
 | **HP**, **LP**, **L**, **H**, **1** to **4** | The marks on the EQ curve's points: HPF, LPF, low shelf, high shelf and bands B1 to B4. |
 | **Flat** | Puts the whole EQ back to no boost or cut. On the Mixer tab it acts on the second press. |
+| **Full**, **Close** | On the phone or tablet's EQ curve: **Full** pops that EQ out to fill the whole screen (for walking the room at soundcheck); **Close** (or Escape on a keyboard) puts it back. |
 | **Lock** | On the Mixer tab: locks every control while the sound carries on (stands in for pushing ENC 1 and the Adjust encoder together for 2 seconds). The locked screen's **Hold to unlock** is a button held for 2 seconds. |
 | **FX** | Effects. On the mixer: its four reverbs and delays. |
 | **Mon** | A monitor output. |
@@ -170,6 +171,13 @@ for an effect or an output), then the button down the left that holds the contro
 | **Mute: Guitars only / Main mix / Nothing** (Tuner) | While tuning, silence |
 | **Input**, **A =**, **Full screen** (Tuner) | Listen to, Tune A to, Fill the screen |
 | **Restart**, **Fade up**, **Fade down** (Break music) | From the start, Bring the music up, Fade it down |
+| **Pages** (Tools, 3 Dec 2026) | The page turner: Songbook Pro's pages and songs from the rig (`docs/page-turner.md`) |
+| **Page ▾**, **Page ▴**, **◂ Song**, **Song ▸** (Pages) | Page down, Page up, Previous song, Next song: what the PAGE switch asks for, by hand |
+| **Tablet** / **No tablet** (Pages) | Next and previous song go to Songbook Pro / step the rig's own song list |
+| **Out** (Pages) | Where page turns are sent: **Rig page turner** (the small Bluetooth board) or another MIDI output |
+| **Songs: Auto / Songbook / Rig** (Pages) | Who changes the song: Songbook Pro when a tablet is connected and the rig when not / always Songbook Pro / always the rig's own list |
+| **Msg: CC / Note / PC**, **Ch**, **First** (Pages) | The kind of MIDI message that turns a page (control change, note, program change), its MIDI channel, and the number of the first of the four |
+| **Mode: BT MIDI / BT keys / Both** (Pages) | What the page turner is to the tablet: a Bluetooth MIDI device, a Bluetooth keyboard, or both |
 | **Rec > Play > Dub** (Build, Options) | After recording a track plays, then overdubs on the next press |
 | **Restart: In place / First bar / First note** (Build) | When started again it comes back ... |
 | **Stop: Immediate / Loop end** (Build) | When stopped it stops ... |
