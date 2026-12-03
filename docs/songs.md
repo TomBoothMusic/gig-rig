@@ -54,6 +54,7 @@ Every line is optional. Lines starting with `#` are notes.
 | Line | Meaning |
 | --- | --- |
 | `program = 11` | The program number that loads this entry (1 to 128, counted as the RC-600 counts its memories). For a built-in song the number is already known; a line here changes it. |
+| `title = Never Tear Us Apart` | The full title the screens show (3 Dec 2026). Only the screens: the entry keeps its file's name, Songbook Pro still reaches it by its program number, and other songs still name it by its short name. Without the line an entry made from an RC-600 memory shows its known full title (see "Full titles" below), and any other entry shows its file's name. A build from before 3 Dec 2026 reports the line as one it could not use and carries on. |
 | `looper = Wicked Game` | Only for an entry that has no looper layout of its own: borrow this built-in song's layout. Without the line it uses the general set-up (memory 1, "Dirty Slap"). |
 | `looper beats = 4`, `looper track 1 = ...`, `looper switch 1.3 = ...`, `looper link = ...` | The song's own looper layout, written by the builder on the remote screen (27 Nov 2026). With these lines the song uses them in place of a built-in layout. Every word is listed in [remote.md](remote.md), "What it writes in the song file". A build from before 27 Nov 2026 reports them as lines it could not use and plays the song with its built-in layout. |
 | `tempo = 87` | About how fast the song is played, in beats a minute. The looper uses it to decide how many bars the first loop is (the first loop still sets the exact tempo). Without the line a built-in song uses the tempo saved in its RC-600 memory. Use it when a song counts at double or half speed. Takes effect the next time the song loads. |
@@ -84,6 +85,50 @@ chain whose preset is missing is left alone rather than emptied.
 The app looks at the folder once a second. A file that is added or edited by hand (or dropped in
 by Claude) is picked up without a restart, and if it belongs to the loaded song its sounds are
 set again.
+
+## Full titles (3 Dec 2026)
+
+The song list came from the RC-600, whose memory names are 12 letters at most ("Never Tear U",
+"Time After T", "Boiz"). Tom asked for full titles, so the screens (the Song box on the laptop, the
+remote and board screens, the footswitch screens and the start-up check) now show them. The short
+name is still the entry's own name: its file is still `Never Tear U.txt`, a `looper =` line the app
+writes still says `looper = Never Tear U`, and a `looper =` line typed with the full title is
+understood too. Nothing on Tom's disk was changed and every link keeps working. The report shows the
+short name on the line after "Song loaded".
+
+The titles are a list in `SongBook::fullTitleFor` (`src/SongBook.cpp`), taken from the Songbook Pro
+songs that call each memory up. Where several songs share one set-up it is named for what it is:
+
+| Short name | Shown as | Songs that call it up (23 Nov 2026) |
+| --- | --- | --- |
+| Dirty Slap | General set-up | Most songs (memory 1) |
+| Come As You | Come As You Are | |
+| Throw Arms | Throw Your Arms Around Me | |
+| Never Tear U | Never Tear Us Apart | |
+| Dancing Moon | Dancing In The Moonlight | |
+| Livin | Livin' On A Prayer | |
+| Boiz | The Boys Light Up | |
+| Lucky | Get Lucky | |
+| Black & Gold | Black And Gold | |
+| Time After T | Time After Time | |
+| General Mod | General modulation | Here I Go Again |
+| Dry Clean | Dry clean electric | Man I Need, Too Sweet, Under The Bridge |
+| Fat Stacks | Big rock drive | American Idiot, Kryptonite, Sex On Fire and 11 more |
+| CCR Elec | CCR electric | Proud Mary, Lookin' Out My Back Door, Run Through The Jungle |
+| CCR Acoustic | CCR acoustic | Bad Moon Rising, Have You Ever Seen The Rain |
+| Sparkly Clean | Sparkly clean electric | Believe, Drive, Hallelujah, Will We Talk |
+| TubeScreamer | Tube Screamer drive | Mr Brightside, Hurts So Good, Zebra and 4 more |
+| Aco Tremelo | Acoustic tremolo | Circles, Creep |
+| FingerBoosta | Finger-picking boost | Fast Car, Jolene, Landslide, Tears In Heaven and 7 more |
+| Lightning | Lightning Crashes | |
+| 2B DLY Throw | Tip Of My Tongue | |
+| Youre Still The One | You're Still The One | |
+| Summer of 69 | Summer Of 69 | |
+| Pleasure and Pain | Pleasure And Pain | |
+
+Names already in full (Wicked Game, Dreams, Yellow, Zombie and the rest) are shown as they are.
+To give any entry a different title, add a `title =` line to its file. Only add to the list in the
+code, never take a short name out of it: the short names are on Tom's disk.
 
 ## The Songs tab
 

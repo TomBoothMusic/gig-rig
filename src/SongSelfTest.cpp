@@ -592,6 +592,35 @@ void runSongSelfTest (const Check& check)
         book.programChange (129, "test");
         check (book.currentEntry().name == general, "song book: program numbers outside 1 to 128 are ignored");
 
+        // Full titles (Tom, 3 Dec 2026): the screens show "Never Tear Us Apart", the entry, its file and its links keep "Never Tear U".
+        {
+            const int ntu = book.entryNamed ("Never Tear U");
+            const bool shownFull = ntu >= 0 && book.entry (ntu).shown() == "Never Tear Us Apart" && book.entry (ntu).name == "Never Tear U"
+                                && book.entryForProgram (20) == ntu && book.entry (book.entryNamed (SongBook::generalLayout)).shown() == "General set-up"
+                                && book.entry (book.entryNamed ("Wicked Game")).shown() == "Wicked Game" && SongBook::fullTitleFor ("Not a memory").isEmpty();
+            const int before = book.numEntries();
+            songDir.getChildFile ("Never Tear U.txt").replaceWithText ("chain 1 = Comp and EQ\n");                       // Tom's own file, as on his laptop
+            songDir.getChildFile ("Title test.txt").replaceWithText ("program = 77\ntitle = Under The Bridge (live)\nlooper = Never Tear Us Apart\n");
+            book.rescanIfChanged();
+            const int own = book.entryNamed ("Title test");
+            const bool linked = book.numEntries() == before + 1 && book.entry (book.entryNamed ("Never Tear U")).hasFile
+                             && book.entry (book.entryNamed ("Never Tear U")).shown() == "Never Tear Us Apart"
+                             && own >= 0 && book.entry (own).shown() == "Under The Bridge (live)" && book.entry (own).layout == ntu
+                             && book.entry (own).sounds.notUnderstood.isEmpty();
+            book.programChange (77, "test");
+            book.keepForCurrent();
+            const auto kept = songDir.getChildFile ("Title test.txt").loadFileAsString().replace ("\r\n", "\n");
+            const bool keptTitle = kept.contains ("title = Under The Bridge (live)") && kept.contains ("looper = Never Tear U\n") && book.statusLine().startsWith ("Under The Bridge (live) (program 77)")
+                                && book.reportText().contains ("short name (its file, Songbook links and 'looper =' lines): Title test");
+            const auto refused = book.addEntry ("Never Tear Us Apart", 0);
+            songDir.getChildFile ("Never Tear U.txt").deleteFile();
+            songDir.getChildFile ("Title test.txt").deleteFile();
+            book.rescanIfChanged();
+            book.programChange (4, "test");
+            check (shownFull && linked && keptTitle && refused.contains ("already a song called") && book.numEntries() == before,
+                   "song book: full titles are shown, while the short name stays the file's name and what 'looper =' writes (" + refused + ")");
+        }
+
         // Keep: turn a knob, press Keep, and the file names the presets plus the one change.
         book.load (book.entryNamed ("Dreams"), "test");
         rack.chain (0).setParam (4, rack.chain (0).effect (4)->paramIndex ("reverb"), 7.0f);

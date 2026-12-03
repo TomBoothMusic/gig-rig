@@ -245,7 +245,7 @@ void LooperPanel::songChanged()
     for (int i = 0; i < book.numEntries(); ++i)
     {
         const auto& e = book.entry (i);
-        songBox.addItem (e.name + (e.program > 0 ? "   (program " + juce::String (e.program) + ")" : juce::String()), i + 1);
+        songBox.addItem (e.shown() + (e.program > 0 ? "   (program " + juce::String (e.program) + ")" : juce::String()), i + 1);
     }
 
     songBox.setSelectedId (book.currentIndex() + 1, juce::dontSendNotification);
@@ -549,7 +549,7 @@ juce::String LooperPanel::reportText()
 
     lines.add ("STAGE 3: LOOPER");
     lines.add ("---------------");
-    lines.add ("Song: " + book.currentEntry().name + (song.rcMemory > 0 ? " (RC-600 memory " + juce::String (song.rcMemory) + ")" : juce::String())
+    lines.add ("Song: " + book.currentEntry().shown() + (book.currentEntry().title.isNotEmpty() ? " (its file: " + book.currentEntry().name + ")" : juce::String()) + (song.rcMemory > 0 ? " (RC-600 memory " + juce::String (song.rcMemory) + ")" : juce::String())
                  + (book.currentEntry().builtIn ? juce::String() : ", using the looper layout of " + builtInSong (book.currentEntry().layout).title()));
     lines.add (juce::String ("First loop: ") + (options.fixedTempo ? "uses the song's saved tempo (" + juce::String (song.savedBpm, 1) + " BPM)"
                                                                    : juce::String ("sets the tempo")));

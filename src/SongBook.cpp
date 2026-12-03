@@ -224,6 +224,10 @@ SongSounds SongSounds::fromText (const juce::String& text)
         {
             s.program = juce::jlimit (0, 128, value.getIntValue());
         }
+        else if (low == "title")
+        {
+            s.title = value;                // only what the screens show: the entry keeps its file's name (3 Dec 2026)
+        }
         else if (low == "looper")
         {
             s.looper = value;
@@ -399,6 +403,7 @@ juce::String SongSounds::toText (const juce::String& title, const juce::StringAr
             t << "# chain " << (c + 1) << " was called \"" << chainNames[c] << "\" when this was written\n";
 
     if (program > 0)            t << "program = " << program << "\n";
+    if (this->title.isNotEmpty()) t << "title = " << this->title << "\n";
     if (looper.isNotEmpty())    t << "looper = " << looper << "\n";
     if (tempo > 0.0)            t << "tempo = " << juce::String (tempo, 1) << "\n";
     if (looperOff)              t << "# The looper is off for this song: every switch is free for the effects (docs/songs.md).\nuse looper = no\n";
@@ -1564,6 +1569,57 @@ juce::String SongBook::stamp() const
     return s;
 }
 
+juce::String SongBook::fullTitleFor (const juce::String& name)
+{
+    // The song list came from Tom's RC-600, whose memory names are 12 letters at most ("Never Tear U").
+    // Tom, 3 Dec 2026: "full titles would be much nicer". The full title is only what the screens show:
+    // the short name stays the entry's name, its file's name and what 'looper =' lines say, so nothing on
+    // Tom's disk changes and every song link keeps working. A song file's own 'title =' line wins.
+    // Titles from his Songbook Pro songs that call each memory up (reference/songbook-pc-to-rc600-memory.md
+    // in the project files); a set-up shared by several songs is named for what it is. Only add to this list.
+    static const char* const titles[][2] =
+    {
+        // The built-in looper layouts (TestSongs.cpp)
+        { "Dirty Slap",          "General set-up" },               // memory 1: most songs
+        { "Come As You",         "Come As You Are" },
+        { "Throw Arms",          "Throw Your Arms Around Me" },
+        { "Never Tear U",        "Never Tear Us Apart" },
+        { "Dancing Moon",        "Dancing In The Moonlight" },
+        { "Livin",               "Livin' On A Prayer" },
+        { "Boiz",                "The Boys Light Up" },
+        { "Lucky",               "Get Lucky" },
+        { "Black & Gold",        "Black And Gold" },
+        { "Time After T",        "Time After Time" },
+
+        // Tom's own entries made from the other RC-600 memories (25 Nov 2026), by their file names
+        { "General Mod",         "General modulation" },           // memory 2: Here I Go Again
+        { "Dry Clean",           "Dry clean electric" },           // 3: Man I Need, Too Sweet, Under The Bridge
+        { "Fat Stacks",          "Big rock drive" },               // 4: American Idiot, Kryptonite, Sex On Fire and others
+        { "CCR Elec",            "CCR electric" },                 // 5: Proud Mary, Lookin' Out My Back Door, Run Through The Jungle
+        { "CCR Acoustic",        "CCR acoustic" },                 // 6: Bad Moon Rising, Have You Ever Seen The Rain
+        { "Sparkly Clean",       "Sparkly clean electric" },       // 7: Believe, Drive, Hallelujah, Will We Talk
+        { "Sparkly Clea",        "Sparkly clean electric" },
+        { "TubeScreamer",        "Tube Screamer drive" },          // 8: Mr Brightside, Hurts So Good, Zebra and others
+        { "Aco Tremelo",         "Acoustic tremolo" },             // 9: Circles, Creep
+        { "Aco. Tremelo",        "Acoustic tremolo" },
+        { "FingerBoosta",        "Finger-picking boost" },         // 10: Fast Car, Jolene, Landslide, Tears In Heaven and others
+        { "Grapevine",           "I Heard It Through The Grapevine" },
+        { "Lightning",           "Lightning Crashes" },
+        { "2B DLY Throw",        "Tip Of My Tongue" },             // 32: the only song that calls it up
+        { "Go Your Own",         "Go Your Own Way" },
+        { "Youre Still The One", "You're Still The One" },
+        { "Summer of 69",        "Summer Of 69" },
+        { "Pleasure & P",        "Pleasure And Pain" },
+        { "Pleasure and Pain",   "Pleasure And Pain" },
+    };
+
+    for (const auto& [shortName, full] : titles)
+        if (name.trim().equalsIgnoreCase (shortName))
+            return full;
+
+    return {};
+}
+
 int SongBook::entryNamed (const juce::String& name) const
 {
     for (int i = 0; i < numEntries(); ++i)
@@ -1598,6 +1654,7 @@ void SongBook::rescan()
         const auto& s = builtInSong (i);
         Entry e;
         e.name = s.title();
+        e.title = fullTitleFor (e.name);
         e.program = s.rcMemory;
         e.layout = i;
         e.builtIn = true;
@@ -1607,8 +1664,8 @@ void SongBook::rescan()
     const auto layoutNamed = [] (const juce::String& name)
     {
         for (int i = 0; i < numBuiltInSongs(); ++i)
-            if (builtInSong (i).title().equalsIgnoreCase (name.trim()))
-                return i;
+            if (builtInSong (i).title().equalsIgnoreCase (name.trim()) || fullTitleFor (builtInSong (i).title()).equalsIgnoreCase (name.trim()))
+                return i;       // a 'looper =' line may also give the full title (3 Dec 2026); the app itself writes the short name
 
         return -1;
     };
@@ -1639,12 +1696,15 @@ void SongBook::rescan()
             e.hasFile = true;
             if (sounds.program > 0)
                 e.program = sounds.program;
+            if (sounds.title.isNotEmpty())
+                e.title = sounds.title;
             e.sounds = sounds;
             continue;
         }
 
         Entry e;
         e.name = name;
+        e.title = sounds.title.isNotEmpty() ? sounds.title : fullTitleFor (name);
         e.program = sounds.program;
         e.hasFile = true;
         e.layout = layoutNamed (sounds.looper.isNotEmpty() ? sounds.looper : juce::String (generalLayout));
@@ -1764,7 +1824,7 @@ void SongBook::tryLayout (const SongSetup& wanted)
     loadedSong = song;
     tried = true;
     handLooper();
-    note = "Trying a looper layout for \"" + currentEntry().name + "\". Nothing is saved yet."
+    note = "Trying a looper layout for \"" + currentEntry().shown() + "\". Nothing is saved yet."
          + (looperOffNow ? juce::String (" The looper is off for this song, so it stays silent until it is turned on.") : juce::String());
     changed();
 }
@@ -1802,13 +1862,13 @@ juce::String SongBook::saveLayout (const SongSetup& wanted, bool withTempo)
     if (keepLoops)
     {
         tried = false;
-        note = "Saved the looper layout for \"" + e.name + "\". The loops were left alone.";
+        note = "Saved the looper layout for \"" + e.shown() + "\". The loops were left alone.";
         changed();
     }
     else
     {
         load (current, "its looper layout was saved", false);
-        note = "Saved the looper layout for \"" + e.name + "\".";
+        note = "Saved the looper layout for \"" + e.shown() + "\".";
         changed();
     }
 
@@ -1832,7 +1892,7 @@ juce::String SongBook::forgetLayout()
         if (tried)
             load (current, "the tried layout was dropped", false);
 
-        return note = "\"" + e.name + "\" has no looper layout of its own in its file.";
+        return note = "\"" + e.shown() + "\" has no looper layout of its own in its file.";
     }
 
     auto s = e.sounds;
@@ -1844,7 +1904,7 @@ juce::String SongBook::forgetLayout()
 
     rescan();
     load (current, "its own looper layout was taken out", false);
-    note = "\"" + e.name + "\" is back on the looper layout it had before.";
+    note = "\"" + e.shown() + "\" is back on the looper layout it had before.";
     changed();
     return {};
 }
@@ -1930,7 +1990,7 @@ void SongBook::applySounds (const juce::String& why)
     for (const auto& line : defaultSounds.notUnderstood)
         problems.add ("Line not understood in the Default sounds file: " + line);
 
-    note = "\"" + e.name + "\" loaded (" + why + "). ";
+    note = "\"" + e.shown() + "\" loaded (" + why + "). ";
 
     if (moved + rebuilt == 0)
         note << "It names no sounds and there are no default sounds, so the effects stay as they were.";
@@ -2146,6 +2206,7 @@ juce::String SongBook::keepForCurrent()
         s.looper = builtInSong (e.layout).title();
 
     s.tempo = e.sounds.tempo;
+    s.title = e.sounds.title;
     s.layoutLines = e.sounds.layoutLines;
     s.looperOff = e.sounds.looperOff;       // keeping the sounds never turns the looper back on
 
@@ -2154,7 +2215,7 @@ juce::String SongBook::keepForCurrent()
 
     rescan();
     applySounds ("its sounds were kept");
-    note = "Kept for \"" + e.name + "\": " + (s.saysAnything() ? juce::String ("the sounds as they are now.") : juce::String ("nothing of its own (everything matches the default)."))
+    note = "Kept for \"" + e.shown() + "\": " + (s.saysAnything() ? juce::String ("the sounds as they are now.") : juce::String ("nothing of its own (everything matches the default)."))
          + (notes.isEmpty() ? juce::String() : " " + notes.joinIntoString (" "));
     changed();
     return note;
@@ -2190,7 +2251,7 @@ juce::String SongBook::keepSwitches (bool asDefault)
         return note = "Could not write the song's file in " + songFolder.getFullPathName();
 
     rescan();       // the rack already has these rows: nothing is set again
-    note = juce::String (asDefault ? "Kept as the default's switches" : "Kept the switches for \"" + e.name + "\"")
+    note = juce::String (asDefault ? "Kept as the default's switches" : "Kept the switches for \"" + e.shown() + "\"")
          + (s.switches.empty() ? juce::String (": none.") : ": " + juce::String ((int) s.switches.size()) + (s.switches.size() == 1 ? " line." : " lines."));
     changed();
     return note;
@@ -2201,7 +2262,7 @@ juce::String SongBook::setLooperOff (bool off)
     const auto e = currentEntry();
 
     if (e.sounds.looperOff == off && looperOffNow == off)
-        return note = off ? "The looper is already off for \"" + e.name + "\"." : "The looper is already on for \"" + e.name + "\".";
+        return note = off ? "The looper is already off for \"" + e.shown() + "\"." : "The looper is already on for \"" + e.shown() + "\".";
 
     auto s = e.sounds;
     s.notUnderstood.clear();
@@ -2220,8 +2281,8 @@ juce::String SongBook::setLooperOff (bool off)
 
     rescan();
     handLooper();       // off: every loop is cleared and every press turned away; on: the song's own layout, fresh
-    note = off ? "The looper is off for \"" + e.name + "\": every loop was cleared, and every switch is free for the effects."
-               : "The looper is back on for \"" + e.name + "\", with its own layout. Switches the effects have no row for are the looper's again.";
+    note = off ? "The looper is off for \"" + e.shown() + "\": every loop was cleared, and every switch is free for the effects."
+               : "The looper is back on for \"" + e.shown() + "\", with its own layout. Switches the effects have no row for are the looper's again.";
     changed();
     return note;
 }
@@ -2313,7 +2374,7 @@ juce::String SongBook::forgetSwitches()
         rack.setPedalAssign (i, r.hasSwitches && i < (int) r.switches.size() ? r.switches[(size_t) i] : EffectsRack::PedalAssign {});
 
     rack.markChanged();
-    note = "\"" + e.name + "\" follows the default's switches" + (r.hasSwitches ? juce::String (".") : juce::String (" (the default has none)."));
+    note = "\"" + e.shown() + "\" follows the default's switches" + (r.hasSwitches ? juce::String (".") : juce::String (" (the default has none)."));
     changed();
     return note;
 }
@@ -2376,8 +2437,8 @@ juce::String SongBook::keepMixerEffect (int f, bool asDefault)
 
     const auto name = mixer.setup().fx[(size_t) f].name;
     note = asDefault ? "Saved " + name + " as it is now into the default sounds: every song without its own " + name + " uses it."
-                       + (songHasOwn ? " \"" + e.name + "\" has its own, so it keeps its own." : juce::String())
-                     : "Saved " + name + " as it is now for \"" + e.name + "\". Nothing else in the song's file was changed.";
+                       + (songHasOwn ? " \"" + e.shown() + "\" has its own, so it keeps its own." : juce::String())
+                     : "Saved " + name + " as it is now for \"" + e.shown() + "\". Nothing else in the song's file was changed.";
     changed();
     return note;
 }
@@ -2401,7 +2462,7 @@ juce::String SongBook::dropMixerEffect (int f)
     s.notUnderstood.clear();
 
     if (e.hasFile && ! unread.isEmpty())
-        return note = "\"" + e.name + "\" has a line the app does not understand, so its file was left alone. See the Songs tab.";
+        return note = "\"" + e.shown() + "\" has a line the app does not understand, so its file was left alone. See the Songs tab.";
 
     const bool had = e.hasFile && gigrig::dropMixerEffect (s, f, mixer.setup());
 
@@ -2420,8 +2481,8 @@ juce::String SongBook::dropMixerEffect (int f)
     else                            mixer.clearSongFx (f);
 
     const juce::String now = it != fromDefault.end() ? "the default sounds' " + name : "the venue's own " + name + " (the default sounds have none)";
-    note = had ? "\"" + e.name + "\" no longer has its own " + name + ", so it follows " + now + ". Nothing else in the song's file was changed."
-               : "\"" + e.name + "\" had no " + name + " of its own in its file. It is set back to " + now + ".";
+    note = had ? "\"" + e.shown() + "\" no longer has its own " + name + ", so it follows " + now + ". Nothing else in the song's file was changed."
+               : "\"" + e.shown() + "\" had no " + name + " of its own in its file. It is set back to " + now + ".";
     changed();
     return note;
 }
@@ -2723,23 +2784,24 @@ juce::String SongBook::forgetCurrent()
     const auto e = currentEntry();
 
     if (! e.hasFile)
-        return note = "\"" + e.name + "\" has no sounds of its own to forget.";
+        return note = "\"" + e.shown() + "\" has no sounds of its own to forget.";
 
     SongSounds s;
     s.program = e.sounds.program;
     s.tempo = e.sounds.tempo;
+    s.title = e.sounds.title;
     s.looper = e.sounds.looper;
     s.layoutLines = e.sounds.layoutLines;
     s.looperOff = e.sounds.looperOff;       // like the layout, the looper being off is not one of the sounds
     const auto file = songFolder.getChildFile (juce::File::createLegalFileName (e.name) + ".txt");
-    const bool ok = e.builtIn && s.program == 0 && s.layoutLines.isEmpty() && ! s.looperOff ? file.deleteFile() : writeSong (e.name, s);
+    const bool ok = e.builtIn && s.program == 0 && s.title.isEmpty() && s.layoutLines.isEmpty() && ! s.looperOff ? file.deleteFile() : writeSong (e.name, s);
 
     if (! ok)
         return note = "Could not change " + file.getFullPathName();
 
     rescan();
     applySounds ("its own sounds were forgotten");
-    note = "\"" + e.name + "\" no longer has sounds of its own" + (hasDefault() ? juce::String (", so it uses the default sounds.") : juce::String (". The effects stay as they are."));
+    note = "\"" + e.shown() + "\" no longer has sounds of its own" + (hasDefault() ? juce::String (", so it uses the default sounds.") : juce::String (". The effects stay as they are."));
     changed();
     return note;
 }
@@ -2754,11 +2816,15 @@ juce::String SongBook::addEntry (const juce::String& wanted, int program)
     if (name.equalsIgnoreCase (defaultFileName) || entryNamed (name) >= 0)
         return "There is already an entry called \"" + name + "\".";
 
+    for (const auto& other : entries)
+        if (other.shown().equalsIgnoreCase (name))
+            return "There is already a song called \"" + name + "\" (its file is \"" + other.name + ".txt\").";
+
     if (program < 0 || program > 128)
         return "The program number must be from 1 to 128 (or 0 for none).";
 
     if (const int other = entryForProgram (program); other >= 0)
-        return "Program " + juce::String (program) + " already loads \"" + entries[(size_t) other].name + "\".";
+        return "Program " + juce::String (program) + " already loads \"" + entries[(size_t) other].shown() + "\".";
 
     juce::StringArray notes;
     auto s = capture (name, notes);
@@ -2792,7 +2858,7 @@ juce::String SongBook::statusLine() const
     for (int c = 0; c < numChains; ++c)
         (chainFrom[(size_t) c] == 1 ? own : chainFrom[(size_t) c] == 2 ? def : alone).add (juce::String (c + 1));
 
-    juce::String t = e.name + (e.program > 0 ? " (program " + juce::String (e.program) + ")" : juce::String (" (no program number)")) + ": ";
+    juce::String t = e.shown() + (e.program > 0 ? " (program " + juce::String (e.program) + ")" : juce::String (" (no program number)")) + ": ";
     juce::StringArray parts;
 
     if (! own.isEmpty())    parts.add ("its own sounds on chain " + own.joinIntoString (", "));
@@ -2866,6 +2932,8 @@ juce::String SongBook::reportText() const
     juce::String t;
     t << "--- Songs ---\n";
     t << "Song loaded: " << statusLine() << "\n";
+    if (e.title.isNotEmpty() && e.title != e.name)
+        t << "Song's short name (its file, Songbook links and 'looper =' lines): " << e.name << "\n";
     t << "Looper layout: " << builtInSong (e.layout).title() << (e.builtIn ? "" : " (borrowed: this entry has no looper layout of its own)") << "\n";
     t << "Looper: " << (looperOffNow ? "OFF for this song (use looper = no): no loops, every switch free for the effects" : "on") << "\n";
     t << "Tempo guide for the first loop: "

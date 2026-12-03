@@ -140,7 +140,7 @@ void SongsPanel::refresh()
     for (int i = 0; i < book.numEntries(); ++i)
     {
         const auto& e = book.entry (i);
-        songBox.addItem (e.name + (e.program > 0 ? "   (program " + juce::String (e.program) + ")" : juce::String())
+        songBox.addItem (e.shown() + (e.program > 0 ? "   (program " + juce::String (e.program) + ")" : juce::String())
                                 + (e.hasFile && e.sounds.saysAnything() ? "   *" : ""), i + 1);
     }
 
@@ -162,7 +162,7 @@ void SongsPanel::refreshNotes()
 
     const auto& e = book.currentEntry();
     const auto file = e.hasFile ? e.sounds.toText (e.name)
-                                : "\"" + e.name + "\" has no file of its own yet.\n\n"
+                                : "\"" + e.shown() + "\" has no file of its own yet.\n\n"
                                   + (book.hasDefault() ? "It uses the default sounds." : "There are no default sounds either, so loading it leaves the effects as they are.")
                                   + "\n\nPress \"Keep these sounds for this song\" to give it one.";
 

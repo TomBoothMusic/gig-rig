@@ -14,6 +14,7 @@ namespace gigrig
     Song box, that Tom or Claude can write by hand:
 
         program = 11
+        title = Wicked Game
         looper = Wicked Game
         chain 1 = Comp & GE7 for Electric
         chain 1 = Clean amp standard Verb & Modulations
@@ -40,6 +41,8 @@ struct SongSounds
     struct MixerEffect  { juce::String effect, type; std::vector<std::pair<juce::String, float>> values; };   // which reverb or delay a mixer effect is for this song, and its settings
 
     int program = 0;                    // 1 to 128 as Songbook Pro and the RC-600 count them, 0 = none
+    juce::String title;                 // "title = ...": the full title shown on the screens (3 Dec 2026). Empty = the
+                                        // known full title of an imported RC-600 name, else the file's name (SongBook::fullTitleFor)
     juce::String looper;                // the looper layout to use (a built-in song's name); empty = its own, or the general one
     double tempo = 0.0;                 // about how fast the song is played (beats a minute): the looper's guide for how many
                                         // bars the first loop is. 0 = the layout's own (the tempo saved in the RC-600 memory)
@@ -213,13 +216,20 @@ class SongBook
 public:
     struct Entry
     {
-        juce::String name;
+        juce::String name;          // the entry's own name: its file's name and the word 'looper =' lines use. Never shown changed.
+        juce::String title;         // the full title for the screens (3 Dec 2026); empty = the name. Use shown().
         int program = 0;            // 1 to 128, 0 = none
         int layout = 0;             // index into the built-in songs: the looper layout it uses
         bool builtIn = false;       // has a looper layout of its own
         bool hasFile = false;
         SongSounds sounds;
+
+        const juce::String& shown() const noexcept   { return title.isNotEmpty() ? title : name; }
     };
+
+    /** The full title for one of the short RC-600 memory names the song list was imported with
+        ("Never Tear U": "Never Tear Us Apart"; Tom, 3 Dec 2026), or empty when the name is not one of them. */
+    static juce::String fullTitleFor (const juce::String& name);
 
     SongBook (AudioEngine&, const juce::File& songFolder, const juce::File& presetFolder);
 
