@@ -56,13 +56,21 @@ void TunerStrip::showOptions (AudioEngine& engine, juce::Component& target)
 
     // Which mixer channels count as guitars. The names decide to start with; a tick here wins.
     juce::StringArray channels;
+    juce::Array<bool> ticked;
 
-    for (const auto& ch : engine.mixer().setup().channel)
-        if (ch.on && ch.name.isNotEmpty())
-            channels.addIfNotAlreadyThere (ch.name);
+    for (int c = 0; c < numMixChannels; ++c)
+    {
+        const auto& ch = engine.mixer().setup().channel[(size_t) c];
+
+        if (ch.on && ch.name.isNotEmpty() && ! channels.contains (ch.name))
+        {
+            channels.add (ch.name);
+            ticked.add (engine.tunerChannelSilent (c));     // by the channel, whatever the act calls it
+        }
+    }
 
     for (int i = 0; i < channels.size(); ++i)
-        guitars.addItem (200 + i, channels[i], true, tuner.goesSilent (channels[i]));
+        guitars.addItem (200 + i, channels[i], true, ticked[i]);
 
     if (channels.isEmpty())
         guitars.addItem (199, "The mixer has no channels switched on", false, false);
@@ -99,7 +107,7 @@ void TunerStrip::showOptions (AudioEngine& engine, juce::Component& target)
 
     juce::Component::SafePointer<juce::Component> safe (&target);
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target).withStandardItemHeight (34), [&engine, channels, safe] (int picked)
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target).withStandardItemHeight (34), [&engine, channels, ticked, safe] (int picked)
     {
         auto& t = engine.tuner();
 
@@ -111,7 +119,7 @@ void TunerStrip::showOptions (AudioEngine& engine, juce::Component& target)
         else if (picked >= 500)         t.setReference ((double) (picked - 500));
         else if (picked >= 320)         t.setSpeed (std::array<double, 5> { 0.5, 1.0, 2.0, 4.0, 8.0 }[(size_t) juce::jlimit (0, 4, picked - 320)]);
         else if (picked >= 300)         t.setWindow ((double) (picked - 300));
-        else if (picked >= 200)         t.setGoesSilent (channels[picked - 200], ! t.goesSilent (channels[picked - 200]));
+        else if (picked >= 200)         engine.setTunerChannelSilent (channels[picked - 200], ! ticked[picked - 200]);
         else if (picked >= 1)           t.setSocket (picked - 2);
 
         if (safe != nullptr)

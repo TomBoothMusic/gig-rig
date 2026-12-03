@@ -1421,7 +1421,10 @@ void Mixer::keepVenueLastTime()
     const auto file = folder.getChildFile (venue + ".txt");
     const auto body = venueText();
 
-    if (file.existsAsFile() && file.loadFileAsString().startsWith (body))
+    // (Compared without line ends: a file on Windows comes back with its own.)
+    const auto plain = [] (const juce::String& t) { return t.removeCharacters ("\r\n"); };
+
+    if (file.existsAsFile() && plain (file.loadFileAsString()).startsWith (plain (body)))
         return;                     // nothing moved since it was last kept
 
     if (folder.createDirectory())

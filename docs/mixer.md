@@ -523,9 +523,9 @@ Every channel can be renamed, on its own page under **Input** (Mixer, **Open** o
   Keys`, see `docs/songs.md`), the act's name is untouched, and it is back with the next
   song. **Song name off** takes the line out again.
 
-Two things follow a channel's name, so check them after renaming: the tuner knows the guitar
-channels by their names (tick them by hand on the Tools screen if it no longer finds them),
-and a recording's files are named after the channels. A song's `send` lines still find a
+A recording's files are named after the channels, so they follow a new name. The tuner does
+not: it knows a guitar channel by the channel itself, whatever the act calls it (see
+`docs/tuner.md`, **Guitar channels**). A song's `send` lines still find a
 channel under its starting name ("Vocal") whatever the act calls it.
 
 The whole mixer is also remembered as it was left (`mixer.txt` beside the app's other

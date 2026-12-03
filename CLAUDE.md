@@ -228,7 +228,7 @@ expression pedal is in `docs/mixer.md`. Keep them true.**
 - **The tuner** (`src/Tuner.*`, full-screen strobe `src/StrobeTuner.*`, header strip `src/TunerStrip.*`,
   checks `src/TunerSelfTest.cpp`): listens to one socket before any effect; the note is worked out on
   the message thread. Since 28 Nov 2026 (Tom's ask) the tuner fills the screen with a purple strobe,
-  and with the mixer on **only the guitar channels go silent** (known by their names, or ticked by
+  and with the mixer on **only the guitar channels go silent** (known by the channel, whatever an act calls it: its starting name or tonight's, `Tuner::goesSilent`; or ticked by
   hand; they leave the main mix and the mixer's reverbs while voices, the stomp, playing loops and
   tails carry on; the monitors keep them unless that is unticked, Tom's 19 Nov decision that the
   in-ears stay live); "the whole main mix" is still a choice. The strobe's picture and its cents both come from `Tuner::phaseAgainst` (the

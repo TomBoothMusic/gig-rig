@@ -2204,7 +2204,7 @@ juce::String RemoteApi::doBreak (const juce::String& op, const juce::var& c, juc
             if (name.trim().isEmpty())
                 return juce::String ("Which channel?");
 
-            tuner.setGoesSilent (name, (bool) value);
+            engine.setTunerChannelSilent (name, (bool) value);
         }
         else                            return "The tuner has no \"" + key + "\".";
 
