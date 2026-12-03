@@ -378,22 +378,38 @@ GR.eqCurve = (key, block, o, rta) =>
 
     const liveWords = { ch: { before: 'Pre', after: 'Post' }, out: { before: 'Pre', after: 'Post' } };
 
-    return [
-        h ('div', { class: 'row between wrap' },
+    // Full: the same EQ popped out to fill the whole screen (Tom, 3 Dec 2026: walking the room at soundcheck
+    // with the tablet). Same control, same orders, only bigger; Close or Escape puts it back in its page.
+    const full = GR.ui.eqFull === key;
+    const setFull = (on) => { GR.ui.eqFull = on ? key : null; GR.render(); };
+
+    return h ('div', { class: 'eq-wrap' + (full ? ' eq-full' : ''), 'data-eq': key },
+        h ('div', { class: 'row between wrap eq-head' },
+            full && o.name ? h ('b', { class: 'eq-title', text: o.name + ' EQ' }) : null,
             h ('label', { class: 'inline' }, block.on ? 'EQ on' : 'EQ off', GR.toggle (block.on, (on) => { block.on = on; o.setOn (on); GR.render(); }, 'EQ')),
-            h ('button', { class: 'btn', onclick: flat }, 'Flat')),
+            h ('span', { class: 'row' },
+                h ('button', { class: 'btn', onclick: flat }, 'Flat'),
+                h ('button', { class: 'btn eq-pop' + (full ? ' on' : ''), 'aria-label': full ? 'Close the full screen EQ' : 'Show this EQ full screen', onclick: () => setFull (! full) }, full ? 'Close' : 'Full'))),
         readout,
         box,
-        h ('div', { class: 'chips eq-bands' }, chipEls),
-        h ('div', { class: 'eq-band' },
-            slider (b.f, 'Freq'),
-            b.g ? slider (b.g, 'Gain') : null,
-            b.q ? slider (b.q, 'Q') : null),
-        rta ? h ('div', { class: 'eq-rta' },
-            h ('span', { class: 'hint', text: 'RTA' }),
-            GR.chips ([{ id: 'off', label: 'Off' }, { id: 'before', label: liveWords[rta.where].before }, { id: 'after', label: liveWords[rta.where].after }], mode,
-                (m) => { GR.remember ('rta', m); asked = { key: '', at: 0 }; GR.render(); }),
-            ! GR.state.mixer.on ? h ('p', { class: 'hint', text: 'Mixer off: no signal.' }) : null) : null,
-    ];
+        h ('div', { class: 'eq-side' },
+            h ('div', { class: 'chips eq-bands' }, chipEls),
+            h ('div', { class: 'eq-band' },
+                slider (b.f, 'Freq'),
+                b.g ? slider (b.g, 'Gain') : null,
+                b.q ? slider (b.q, 'Q') : null),
+            rta ? h ('div', { class: 'eq-rta' },
+                h ('span', { class: 'hint', text: 'RTA' }),
+                GR.chips ([{ id: 'off', label: 'Off' }, { id: 'before', label: liveWords[rta.where].before }, { id: 'after', label: liveWords[rta.where].after }], mode,
+                    (m) => { GR.remember ('rta', m); asked = { key: '', at: 0 }; GR.render(); }),
+                ! GR.state.mixer.on ? h ('p', { class: 'hint', text: 'Mixer off: no signal.' }) : null) : null));
 };
+
+// Escape closes a full screen EQ, as Close does.
+window.addEventListener ('keydown', (ev) =>
+{
+    if (ev.key !== 'Escape' || ! GR.ui || ! GR.ui.eqFull) return;
+    GR.ui.eqFull = null;
+    GR.render();
+});
 })();

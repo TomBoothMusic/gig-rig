@@ -603,7 +603,7 @@ function channelItems (c)
             h ('div', { class: 'param' }, h ('label', { text: 'IEM' }),
                 GR.select (iemChoices, ch.iem || 0, (v) => { ch.iem = Number (v); GR.send ({ op: 'mix.ch', c, key: 'iem', value: ch.iem }, true).then (() => GR.render()); }, 'IEM')) ] },
     ].concat (stripOrder (ch).map ((i) => blockItem ('ch' + c + '.' + i, ch.strip[i], {
-        rta: { where: 'ch', i: c },
+        rta: { where: 'ch', i: c }, name: ch.name,
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'ch', i: c, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('chp' + c + '.' + i + id, { op: 'mix.param', where: 'ch', i: c, slot: i, id, value }),
     })), [
@@ -685,7 +685,7 @@ function outputItems (o)
     const setOut = (key, value) => GR.send ({ op: 'mix.out', o, key, value }, true).then (() => GR.render());
 
     return out.chain.map ((b, i) => blockItem ('out' + o + '.' + i, b, {
-        rta: { where: 'out', i: o },
+        rta: { where: 'out', i: o }, name: out.name,
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'out', i: o, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('outp' + o + '.' + i + id, { op: 'mix.param', where: 'out', i: o, slot: i, id, value }),
     })).concat ([
