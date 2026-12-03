@@ -431,7 +431,7 @@ const meter = (key, block, look, words) =>
 //          square switch), round (a round pedal), rack (a studio unit), amp (an amp's control panel), amphead (an amp
 //          head's gold panel), rocker (a pedal the foot tilts)
 //   cls    the colours and finish, as a class in app.css ("The gear faces")
-//   knob   the knob style: black, boss, ua, chrome, captop (black with a silver cap), red, skirt (numbered 1 to 10), gold, oxblood, cream, chicken, desk, grey
+//   knob   the knob style: black, boss, ua, chrome, captop (black with a silver cap), red, knurl (small black, orange line), skirt (numbered 1 to 10), gold, oxblood, cream, chicken, desk, grey
 //   title  the big word printed on it; sub, the small line under it. GENERIC WORDS ONLY in this file: the repository is
 //          public, so no maker's name, model number or logo is written here. Tom's own names come from a file on his rig
 //          (Documents/GigRig/Gear names.txt, docs/remote.md "Real names on the faces") and replace title and sub.
@@ -494,12 +494,13 @@ const FACES =
     limiter: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'LIMITER', sub: 'brick wall', m: { k: 'rack', n: ['ceiling', 'release'], win: 'leds' },
             lay: [[K ('ceiling', 'L', 'Ceiling'), K ('release', 'L', 'Release')]] },
     linedelay: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'DELAY LINE', sub: 'speaker time', m: { k: 'rack', n: ['ms'], win: 'lcd' }, lay: [[K ('ms', 'L', 'Delay')]] },
-    peq: { kind: 'rack', cls: 'f-console', knob: 'desk', title: 'CHANNEL EQ', sub: 'four band', m: { k: 'rack', n: ['low', 'lmg', 'hmg', 'high'], caps: ['#7a5a3c', '#3f78c9', '#3fa35a', '#c9372c'] },
-           lay: [[K ('lowcut', 'S', 'HPF', { cap: '#e9e9e4' }), K ('low', 'M', 'LF', { cap: '#7a5a3c' }),
-                  BOX ('pair', K ('lmf', 'S', 'LMF', { cap: '#3f78c9' }), K ('lmg', 'M', 'Gain', { cap: '#3f78c9' })),
-                  BOX ('pair', K ('hmf', 'S', 'HMF', { cap: '#3fa35a' }), K ('hmg', 'M', 'Gain', { cap: '#3fa35a' })),
-                  K ('high', 'M', 'HF', { cap: '#c9372c' }), K ('highcut', 'S', 'LPF', { cap: '#e9e9e4' })],
-                 [K ('width', 'S', 'Q', { cap: '#8d949c' }), K ('level', 'S', 'Level', { cap: '#8d949c' })]] },
+    peq: { kind: 'rack', cls: 'f-console', knob: 'desk', title: 'CHANNEL EQ', sub: 'four band', m: { k: 'rack', n: ['low', 'lmg', 'hmg', 'high'], caps: ['#8a6248', '#5b8fd0', '#4f9a5e', '#c94a4f'] },
+           lay: [[BOX ('band', X ('tag', 'LF'), K ('low', 'M', 'dB', { cap: '#8a6248' })),
+                  BOX ('band', X ('tag', 'LMF'), ROW (K ('lmg', 'M', 'dB', { cap: '#5b8fd0' }), K ('lmf', 'M', 'Hz', { cap: '#5b8fd0' }))),
+                  BOX ('band', X ('tag', 'HMF'), ROW (K ('hmg', 'M', 'dB', { cap: '#4f9a5e' }), K ('hmf', 'M', 'Hz', { cap: '#4f9a5e' }))),
+                  BOX ('band', X ('tag', 'HF'), K ('high', 'M', 'dB', { cap: '#c94a4f' })),
+                  COL (TITLE, PWR ('lit', 'IN'))],
+                 [K ('lowcut', 'S', 'HPF', { cap: '#22252a' }), K ('width', 'S', 'Q', { cap: '#e9e9e4' }), K ('highcut', 'S', 'LPF', { cap: '#22252a' }), K ('level', 'S', 'Level', { cap: '#e9e9e4' })]] },
     notches: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'NOTCH FILTERS', sub: 'six band', m: { k: 'rack', n: ['n1f', 'n2f', 'n3f', 'n4f'] },
            lay: [[1, 2, 3].map ((i) => [K ('n' + i + 'f', 'S', 'N' + i), K ('n' + i + 'g', 'S', 'N' + i + ' Cut')]).flat(),
                  [4, 5, 6].map ((i) => [K ('n' + i + 'f', 'S', 'N' + i), K ('n' + i + 'g', 'S', 'N' + i + ' Cut')]).flat().concat ([K ('width', 'S', 'Q')])] },
@@ -521,8 +522,9 @@ const FACES =
                 lay: [[K ('presence', 'M', 'Presence'), K ('bass', 'M', 'Bass'), K ('middle', 'M', 'Middle'), K ('treble', 'M', 'Treble'), K ('gain', 'M', 'Gain'), K ('level', 'M', 'Volume')]] },
 
     // ---- the drives
-    bd: { kind: 'compact', cls: 'f-bd', knob: 'boss', title: 'Blues Overdrive', m: { k: 'compact' }, lay: [[K ('level', 'L', 'Level'), K ('tone', 'L', 'Tone'), K ('gain', 'L', 'Gain')]] },
-    klon: { kind: 'stomp', cls: 'f-klon', knob: 'oxblood', title: 'OVERDRIVE', sub: 'professional', foot: 'metal', m: { k: 'wide' },
+    bd: { kind: 'compact', cls: 'f-bd', knob: 'boss', title: 'Blues Overdrive', under: true, m: { k: 'compact', n: ['level', 'tone', 'gain'] },
+          lay: [[K ('level', 'L', 'Level'), BOX ('low', K ('tone', 'M', 'Tone')), K ('gain', 'L', 'Gain')]] },
+    klon: { kind: 'stomp', cls: 'f-klon', knob: 'oxblood', title: 'OVERDRIVE', sub: 'professional', foot: 'metal', under: true, m: { k: 'wide' },
             lay: [[K ('gain', 'L', 'Gain'), K ('treble', 'L', 'Treble'), K ('output', 'L', 'Output')]] },
     ts: { kind: 'stomp', cls: 'f-ts', knob: 'black', title: 'OVERDRIVE', sub: 'screamer', foot: 'square', m: { k: 'ts', n: ['drive', 'tone', 'level'] },
           lay: [[K ('drive', 'L', 'Drive'), BOX ('low', K ('tone', 'S', 'Tone'), K ('low', 'S', 'Low')), K ('level', 'L', 'Level')]] },
@@ -533,25 +535,25 @@ const FACES =
              lay: [[K ('subMix', 'M', 'Sub'), K ('tone', 'M', 'Tone'), K ('tracking', 'M', 'Track'), K ('levelDb', 'M', 'Level')],
                    [K ('lowDb', 'S', 'Low'), K ('lowMidDb', 'S', 'Lo Mid'), K ('midDb', 'S', 'Mid'), K ('brightDb', 'S', 'Bright'),
                     K ('compress', 'S', 'Comp'), K ('drive', 'S', 'Drive'), K ('pluck', 'S', 'Pluck'), K ('gateDb', 'S', 'Gate')]] },
-    gate: { kind: 'compact', cls: 'f-ns', knob: 'boss', title: 'Noise Suppressor', m: { k: 'compact' }, lay: [[K ('threshold', 'L', 'Threshold'), K ('release', 'L', 'Decay'), K ('depth', 'M', 'Depth')]] },
+    gate: { kind: 'compact', cls: 'f-ns', knob: 'boss', title: 'Noise Suppressor', panel: true, m: { k: 'compact' }, lay: [[K ('threshold', 'L', 'Threshold'), K ('release', 'L', 'Decay'), K ('depth', 'L', 'Depth')]] },
     body: { kind: 'stomp', cls: 'f-rez', knob: 'black', title: 'BODY', sub: 'acoustic pickup enhancer', foot: 'metal', lamp: 'amber', m: { k: 'box', n: ['body'] },
             lay: [[K ('level', 'S', 'Level'), K ('body', 'L', 'Body'), K ('phase', 'S', 'Phase', { w: 'bat', ends: ['0°', '180°'] })], [TITLE], [LED]] },
-    eq: { kind: 'compact', cls: 'f-ge', knob: 'boss', title: 'Equalizer', sub: 'graphic', wide: true, m: { k: 'compact', sliders: ['b100', 'b200', 'b400', 'b800', 'b1k6', 'b3k2', 'b6k4', 'level'] },
+    eq: { kind: 'compact', cls: 'f-ge', knob: 'boss', title: 'Equalizer', sub: 'graphic', wide: true, nocheck: true, m: { k: 'compact', sliders: ['b100', 'b200', 'b400', 'b800', 'b1k6', 'b3k2', 'b6k4', 'level'] },
           lay: [[BOX ('slots', SL ('b100', '100'), SL ('b200', '200'), SL ('b400', '400'), SL ('b800', '800'), SL ('b1k6', '1.6k'), SL ('b3k2', '3.2k'), SL ('b6k4', '6.4k'),
-                      SL ('level', 'Level', { cls: 'gs-level' }))]] },
-
+                      COL (LED), SL ('level', 'Level', { cls: 'gs-level' }))]] },
     // ---- modulation
-    chorus: { kind: 'compact', cls: 'f-chorus', knob: 'boss', title: 'Chorus', m: { k: 'compact' }, lay: [[K ('speed', 'L', 'Rate'), K ('depth', 'L', 'Depth'), K ('mix', 'M', 'E.Level')]] },
-    vibrato: { kind: 'compact', cls: 'f-vib', knob: 'boss', title: 'Vibrato', m: { k: 'compact' }, lay: [[K ('speed', 'L', 'Rate'), K ('depth', 'L', 'Depth')]] },
-    tremolo: { kind: 'compact', cls: 'f-trem', knob: 'boss', title: 'Tremolo', m: { k: 'compact' }, lay: [[K ('speed', 'L', 'Rate'), K ('shape', 'L', 'Wave'), K ('intensity', 'L', 'Depth')]] },
+    chorus: { kind: 'compact', cls: 'f-chorus', knob: 'boss', title: 'Chorus', under: true, m: { k: 'compact', n: ['speed', 'depth'] },
+              lay: [[K ('speed', 'L', 'Rate'), BOX ('low', K ('mix', 'S', 'E.Level')), K ('depth', 'L', 'Depth')]] },
+    vibrato: { kind: 'compact', cls: 'f-vib', knob: 'knurl', title: 'Vibrato', panel: true, m: { k: 'compact' }, lay: [[K ('speed', 'L', 'Rate'), K ('depth', 'L', 'Depth')]] },
+    tremolo: { kind: 'compact', cls: 'f-trem', knob: 'boss', title: 'Tremolo', under: true, m: { k: 'compact', n: ['speed', 'shape', 'intensity'] },
+               lay: [[K ('speed', 'L', 'Rate'), BOX ('low', K ('shape', 'S', 'Wave')), K ('intensity', 'L', 'Depth')]] },
     flanger: { kind: 'compact', cls: 'f-flanger', knob: 'boss', title: 'Flanger', m: { k: 'compact', n: ['manual', 'depth', 'speed', 'resonance'] },
                lay: [[K ('manual', 'M', 'Manual'), K ('depth', 'M', 'Depth'), K ('speed', 'M', 'Rate'), K ('resonance', 'M', 'Res'), K ('mix', 'S', 'Mix')]] },
-    univibe: { kind: 'stomp', cls: 'f-vibe', knob: 'chrome', title: 'VIBE', sub: 'chorus · vibrato', foot: 'metal', m: { k: 'box', n: ['level', 'intensity'] },
-               lay: [[K ('level', 'L', 'Volume'), K ('intensity', 'L', 'Intensity'), K ('mode', 'S', '', { w: 'bat', ends: ['Chorus', 'Vibrato'] }), K ('speed', 'L', 'Speed')]] },
-
+    univibe: { kind: 'stomp', cls: 'f-vibe', knob: 'chicken', title: 'Vibe', foot: 'none', m: { k: 'box', n: ['level', 'intensity'] },
+               lay: [[TITLE], [K ('level', 'M', 'Volume'), K ('mode', 'S', '', { w: 'bat', ends: ['Chorus', 'Vibrato'] }), K ('intensity', 'M', 'Intensity'), K ('speed', 'M', 'Speed'), PWR ('bat')]] },
     // ---- time
-    analogdelay: { kind: 'stomp', cls: 'f-carbon', knob: 'black', title: 'analog delay', sub: 'bucket brigade', foot: 'metal', lamp: 'blue', m: { k: 'box', n: ['feedback', 'mix', 'time'], tri: true },
-                   lay: [[K ('feedback', 'M', 'Regen'), BOX ('raise', K ('mix', 'M', 'Mix')), K ('time', 'M', 'Delay'), BOX ('low', K ('tone', 'S', 'Tone'), K ('mod', 'S', 'Mod'))]] },
+    analogdelay: { kind: 'stomp', cls: 'f-carbon', knob: 'black', title: 'analog delay', sub: 'deluxe', foot: 'metal', lamp: 'blue', wide: true, under: true, m: { k: 'box', n: ['mix', 'feedback', 'time', 'tone', 'mod'] },
+                   lay: [[K ('mix', 'L', 'Mix'), K ('feedback', 'L', 'Regen'), K ('time', 'L', 'Delay'), K ('tone', 'L', 'Tone'), K ('mod', 'L', 'Mod')]] },
     tapedelay: { kind: 'rack', cls: 'f-echo', knob: 'boss', title: 'TAPE ECHO', sub: 'chorus echo', m: { k: 'rack', n: ['time', 'feedback', 'mix'], win: 'vu-left' },
                  lay: [[COL (TITLE, K ('division', 'L', 'Mode', { w: 'rot', short: (c) => c.replace ('Dotted ', '').replace (' triplet', 'T').replace (/^(1\/\d)$/, '$1') + (/Dotted/.test (c) ? '.' : '') })),
                         BOX ('green', ROW (K ('time', 'M', 'Repeat Rate'), K ('feedback', 'M', 'Intensity'), K ('mix', 'M', 'Echo Vol')),
@@ -740,20 +742,20 @@ const buildFace = (key, block, o, type, f) =>
     else if (f.kind === 'compact')
     {
         // A compact pedal: the lamp over the knobs, the name band, then the plate the foot presses with its thumb screw and rubber.
-        face = h ('div', { class: 'gf gf-compact ' + f.cls + (f.wide ? ' wide' : '') + state },
-            h ('div', { class: 'gf-check' }, lamp(), h ('span', { text: 'CHECK' })),
-            h ('div', { class: 'gf-rows' }, rowEls),
+        face = h ('div', { class: 'gf gf-compact ' + f.cls + (f.wide ? ' wide' : '') + (f.under ? ' cap-under' : '') + (f.panel ? ' top-panel' : '') + state },
+            h ('div', { class: 'gf-deck' }, f.nocheck ? null : h ('div', { class: 'gf-check' }, h ('span', { text: 'CHECK' }), lamp()), h ('div', { class: 'gf-rows' }, rowEls)),
+            h ('div', { class: 'gf-io' }, h ('span', { text: '\u2190 OUTPUT' }), h ('span', { text: 'INPUT \u2190' })),
             h ('div', { class: 'gf-band' }, words()),
-            sw ('gf-plate', [h ('i', { class: 'gf-thumb' }), h ('span', { class: 'gf-rubber' })]),
+            sw ('gf-plate', [h ('span', { class: 'gf-rubber', text: W.brand || '' }), h ('i', { class: 'gf-thumb' })]),
             foot);
     }
     else
     {
         // A pedal: knobs at the top, its words, the lamp, and the switch the foot presses.
-        face = h ('div', { class: 'gf gf-' + f.kind + ' ' + f.cls + (f.wide ? ' wide' : '') + state + (f.foot ? ' foot-' + f.foot : '') },
-            placed.led ? null : h ('div', { class: 'gf-top' }, lamp()),
+        face = h ('div', { class: 'gf gf-' + f.kind + ' ' + f.cls + (f.wide ? ' wide' : '') + (f.under ? ' cap-under' : '') + state + (f.foot ? ' foot-' + f.foot : '') },
+            placed.led || f.foot === 'none' ? null : h ('div', { class: 'gf-top' }, lamp()),
             h ('div', { class: 'gf-rows' }, rowEls),
-            h ('div', { class: 'gf-base' }, placed.title ? null : words(), f.foot === 'square' ? sw ('gf-sq', h ('i')) : sw ('gf-fsw', h ('i'))),
+            f.foot === 'none' ? null : h ('div', { class: 'gf-base' }, placed.title ? null : words(), f.foot === 'square' ? sw ('gf-sq', h ('i')) : sw ('gf-fsw', h ('i'))),
             foot);
     }
 

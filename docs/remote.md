@@ -586,8 +586,13 @@ controls (the chorus is a light blue pedal with Rate and Depth, the tape delay a
   switches; the room reverb is a remote with a red display and faders; the tape echo has its
   mode dial and green panel; the compact pedals have the lamp, the name band, the thumb screw
   and the rubber plate (tap the plate to switch the pedal on or off, as a foot would).
-  **The looks were drawn from memory of the gear, not checked against photographs** (the
-  build machine could not load any): where Tom says one is off, change its `FACES` entry.
+  The first drawing was from memory of the gear (the build machine could not load photographs).
+  On 3 Dec 2026 Tom sent photographs and fifteen faces were redrawn from them (the source
+  enhancer, mixer and bus compressors, levelling amplifier, acoustic body, Channel EQ, analog
+  delay, chorus, tremolo, vibrato, vibe, graphic EQ, noise gate, blues drive and the gold
+  overdrive); he passed the peak limiter, room reverb and wah as they were. His photographs are
+  kept in the project's files (`gear-faces/reference-photos/`, one per effect id), never in this
+  repository. Where Tom says a face is off, change its `FACES` entry and its finish class.
 - **The pedalboard's small pictures** (the Effects screen's chain view and the board screen) are
   the same gear drawn small: `GR.pedalPicture` in `gear.js` builds each from the `m` part of its
   `FACES` entry (shape, which knobs show, a meter or display window), in the same finish class,
