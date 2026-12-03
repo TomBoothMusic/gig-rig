@@ -90,6 +90,12 @@ namespace health
         else if (in.restoreAtStart.isNotEmpty())
             add ("restore", in.restoreAtStart.startsWith ("Put back") ? info : bad, "Restore", in.restoreAtStart);
 
+        // Crash recovery (docs/crash-recovery.md): what came back at this start, and a drive that will not take the loops.
+        if (in.recoverTrouble.isNotEmpty())
+            add ("recover", check, "Recover", in.recoverTrouble);
+        else if (in.cameBack.isNotEmpty())
+            add ("recover", info, "Recover", in.cameBack);
+
         if (in.locked)
             add ("lock", info, "Lock", "The controls are locked (ENC 1 and ENC 6 for 2 seconds unlocks).");
 

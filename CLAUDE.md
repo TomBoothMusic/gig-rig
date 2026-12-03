@@ -50,7 +50,7 @@ xvfb-run -a build/GigRig_artefacts/Release/GigRig --self-test result.txt
 ```
 
 The whole self-test takes a few minutes. While working on one part,
-`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`) in front of the
+`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`) in front of the
 last line runs only that part's checks. CI always runs all of them.
 
 Real audio and MIDI are proven only on Tom's hardware.
@@ -66,7 +66,7 @@ Real audio and MIDI are proven only on Tom's hardware.
   PipeWire masked so the app opens the interface directly through ALSA.
 - Builds: `~/gigrig/builds/<tag>/GigRig`, the one in use at `~/gigrig/current`.
   Launcher `~/.local/bin/gigrig` (restarts after a crash). Logs: `~/gigrig/logs/`.
-- App data: `~/.config/GigRig/` (`audio-settings.txt`, `loop-timing-2.txt`, `driver-delay.txt`, `kick-pad.txt`, `effects-rack.txt`, `mixer.txt`, `remote.txt`, `break-music.txt`, `expression-pedal.txt`, `tuner.txt`, `switch-screens.txt`, `page-turner.txt`).
+- App data: `~/.config/GigRig/` (`audio-settings.txt`, `loop-timing-2.txt`, `driver-delay.txt`, `kick-pad.txt`, `effects-rack.txt`, `mixer.txt`, `remote.txt`, `break-music.txt`, `expression-pedal.txt`, `tuner.txt`, `switch-screens.txt`, `page-turner.txt`, `recovery.txt`, and the folder `Recovery`: see "Crash recovery").
   Tom's presets, songs and mixer set-ups: `~/Documents/GigRig/`. Moving them from the laptop: `docs/linux-setup.md`, B4.
 - Updates: `linux/update.sh` (the **Gig Rig: update** icon) fetches, self-tests and switches a build with no `sudo`; it never closes the running app without a yes. A fresh computer: `linux/bootstrap.sh`. The phone as break music: `linux/break-music.sh` (optional, unproven on hardware).
 - The desktop runs X11, so `import -window root shot.png` (ImageMagick) or
@@ -382,3 +382,18 @@ report). Checks: `src/BackupSelfTest.cpp` (part `backup`). Folder and file names
 **The start-up check** (3 Dec 2026, Tom's ask; `docs/remote.md` "The start-up check"): Rig, **Start-up check** draws the health
 list as big tiles for the board's screen, with two more lines, **In** (every socket in use heard since the start, kept by
 `AudioEngine::inputHeld`, changes no sample) and **Song**. Colours come from `health::lines` only; the board's screen opens it by itself once per app start (live `start`), never a tablet or phone.
+
+## Crash recovery
+
+Built 3 Dec 2026 (**not tried on real gear until Tom says so**); **`docs/crash-recovery.md` is the guide. Keep it true.** After a crash
+mid-set the app comes back on the same song, effects and mixer as they stood (their own memory files, as before), and the finished
+loops back on their tracks, **stopped**. `src/Recovery.*` (no screen, checked by `src/RecoverySelfTest.cpp`, part `recover`) keeps three
+things in the settings folder's `Recovery` (never in a backup): `Running.txt` (there at a start = the last run did not close; a come-back
+only within 15 minutes, so a rig switched off at the wall starts fresh), `Last song.txt` (loaded again at **every** start, layout only),
+and `Loops.txt` with one `.loop` file per finished loop, written by a background thread about half a second after a loop closes.
+The looper's part is at the end of `src/Looper.cpp`: the audio thread only says what each track holds (`publishKept`) and, once after a
+crash, swaps in buffers filled elsewhere (`applyRestore`). **Keeping loops must change no sample; put back, the loops must play sample
+for sample as on a rig that never crashed; never half a loop; never into another song, layout or sample rate** (all checks). **Keep
+loops** is on by default (the Rig screen's Crash recovery card, order `recover.keep`, `recovery.txt`). After a come-back the board's
+screen leaves the start-up check closed and every screen says once what came back (live `recover`). The words in those files are on
+Tom's disk: never rename them, only add.

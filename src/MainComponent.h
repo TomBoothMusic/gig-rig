@@ -22,6 +22,7 @@
 #include "StrobeTuner.h"
 #include "SwitchScreensPanel.h"
 #include "PageTurner.h"
+#include "Recovery.h"
 #include "TunerStrip.h"
 
 namespace gigrig
@@ -49,6 +50,8 @@ private:
     ExpressionInput expression;     // a real expression pedal arriving as MIDI; feeds the blend, the wah and the whammy
 
     SongBook songBook { engine, SongBook::defaultSongFolder(), EffectsPanel::presetFolder() };     // the song list: looper layouts and sounds
+
+    Recovery recovery { engine, songBook };                 // crash recovery (docs/crash-recovery.md): the last song at every start, the loops after a crash
 
     juce::Label title, subtitle;
     juce::TextButton copyButton { "Copy report" };

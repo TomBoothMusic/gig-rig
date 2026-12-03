@@ -154,6 +154,8 @@ target_sources(GigRig PRIVATE
     src/RecordingLibrary.cpp
     src/RecordingsPanel.cpp
     src/RecordingsSelfTest.cpp
+    src/Recovery.cpp
+    src/RecoverySelfTest.cpp
     src/Soundcheck.cpp
     src/LoopReplay.cpp
     src/PageTurner.cpp

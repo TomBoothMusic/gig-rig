@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PageTurner.h"
+#include "Recovery.h"
 #include "AudioEngine.h"
 #include "Health.h"
 #include "GearNames.h"
@@ -53,6 +54,9 @@ public:
     /** The page turner (Songbook Pro's pages and songs), owned by the window. Unset, the page shows it as off. */
     void setPageTurner (PageTurner* p) noexcept          { pages = p; }
 
+    /** Crash recovery (docs/crash-recovery.md), owned by the window. Unset, the page shows none. */
+    void setRecovery (Recovery* r) noexcept              { recover = r; }
+
     /** The whole report (the Copy report button's text), supplied by the window. */
     std::function<juce::String()> wholeReport;
 
@@ -74,6 +78,7 @@ private:
     juce::var pagesJson();
     juce::String doPages (const juce::String& op, const juce::var& c, juce::var& answer);
     PageTurner* pages = nullptr;
+    Recovery* recover = nullptr;
     juce::StringArray midiOutputList;                       // this computer's MIDI outputs, for the page turner's list
     juce::var effectsJson();
     juce::String doRecord (const juce::String& op, const juce::var& command, juce::var& answer);

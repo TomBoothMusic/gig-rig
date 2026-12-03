@@ -1072,6 +1072,17 @@ juce::var RemoteApi::live()
 
         l->setProperty ("ins", ins);
         l->setProperty ("start", (double) startedAt);
+
+        // Crash recovery (docs/crash-recovery.md): "back" true when this start followed a crash a short while ago
+        // (the board's screen then leaves the start-up check closed and says what came back instead).
+        auto* ro = obj();
+        ro->setProperty ("back", recover != nullptr && recover->cameBack());
+        ro->setProperty ("text", recover != nullptr ? recover->comeBackText() : juce::String());
+        ro->setProperty ("keep", recover != nullptr && recover->keepsLoops());
+        ro->setProperty ("kept", recover != nullptr ? recover->loopsOnDisk() : 0);
+        ro->setProperty ("can", recover != nullptr);
+        ro->setProperty ("done", recover == nullptr || recover->settled());
+        l->setProperty ("recover", juce::var (ro));
     }
     return juce::var (l);
 }
@@ -1517,6 +1528,12 @@ health::Inputs RemoteApi::healthInputs()
     in.restorePending = restorePending;
     in.locked = engine.rigLock().isLocked();
     in.sockets = socketsInUse();
+
+    if (recover != nullptr)
+    {
+        in.cameBack = recover->comeBackText();
+        in.recoverTrouble = recover->keepsLoops() ? recover->trouble() : juce::String();
+    }
 
     if (book.numEntries() > 0 && book.currentIndex() >= 0 && book.currentIndex() < book.numEntries())
     {
@@ -2054,6 +2071,19 @@ juce::var RemoteApi::command (const juce::var& c)
     {
         engine.resetInputHeld();
         error = {};
+    }
+    else if (op == "recover.keep")      // crash recovery: keep finished loops on the drive, or not (docs/crash-recovery.md)
+    {
+        if (recover == nullptr)
+            error = "Crash recovery is not running in this window.";
+        else
+        {
+            const bool on = (bool) c.getProperty ("on", true);
+            recover->setKeepLoops (on);
+            answer = on ? "Finished loops are kept, ready to come back after a crash."
+                        : "Loops are not kept: after a crash the song comes back, the loops do not.";
+            error = {};
+        }
     }
 
     if (error == "unknown")

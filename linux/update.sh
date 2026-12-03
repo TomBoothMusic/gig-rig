@@ -75,6 +75,9 @@ if pgrep -x GigRig > /dev/null 2>&1; then
     if [ "$RESTART" = "yes" ]; then
         # After a plain quit the launcher stops; after anything else it opens the app again by
         # itself, on the new build. So: ask the app to close, wait, and open it only if nothing did.
+        # Tell the app's crash recovery this close is on purpose (docs/crash-recovery.md), so the new build
+        # starts as an ordinary start and not as "back after a crash".
+        mkdir -p "$HOME/.config/GigRig/Recovery" && : > "$HOME/.config/GigRig/Recovery/Closed on purpose.txt"
         pkill -TERM -x GigRig 2>/dev/null || true
         for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -x GigRig > /dev/null 2>&1 || break; sleep 0.5; done
         sleep 3

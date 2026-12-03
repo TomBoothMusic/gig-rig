@@ -6,6 +6,7 @@
 
 #include <array>
 #include <atomic>
+#include <memory>
 #include <vector>
 
 namespace gigrig
@@ -207,7 +208,8 @@ struct LoopLogEntry
     {
         songLoaded, armed, recording, loopClosed, tempoSet, playing, stopped, stopPending, overdub, overdubEnd,
         overdubCancelled, undo, redo, cleared, allStart, allStop, bank, recordingCancelled, recordingTooLong,
-        unsupported, closePending, recordingLate
+        unsupported, closePending, recordingLate,
+        putBack         // a loop put back after a crash (docs/crash-recovery.md)
     };
 
     Kind kind = Kind::songLoaded;
@@ -311,6 +313,70 @@ public:
     /** The name of the song the looper is set up for. */
     const char* songNameNow() const noexcept                          { return activeSong.name; }
 
+    //==============================================================================
+    // For crash recovery (docs/crash-recovery.md, src/Recovery.*): a background thread copies each finished loop
+    // out to a file, and after a crash the loops are handed back, stopped. The audio thread's only part is to say,
+    // at the end of each block, what each track holds (a few numbers, no waiting, no disk), and once after a
+    // crash to swap in buffers that were filled elsewhere. With nothing asking, no sample changes (a check).
+
+    /** One track's loop outside the looper. In copyTrack's result each buffer is 'length' samples long. */
+    struct KeptTrack
+    {
+        juce::int64 length = 0, phase = 0;      // length 0: nothing kept for this track
+        int lanes = 1;
+        bool hasDub = false, dubUndone = false, undone = false;
+        std::array<std::vector<float>, maxLoopLanes> base, dub;
+    };
+
+    /** What a track holds, as the audio thread last said it. Any thread. */
+    struct KeptView
+    {
+        juce::uint32 audio = 0;                 // changes whenever the loop's sound may have changed
+        juce::uint32 meta = 0;                  // changes whenever anything here changed
+        juce::int64 length = 0, phase = 0;
+        int lanes = 1;
+        bool hasBase = false, undone = false, hasDub = false, dubUndone = false, stopped = false;
+        bool quiet = false;                     // a finished loop that nothing is being written into
+    };
+
+    KeptView keptView (int track) const noexcept;
+
+    /** The bar length in samples (0 = no tempo yet), the bank, the current track and the track Undo acts on,
+        packed by the audio thread at the end of each block. Any thread. */
+    struct KeptTransport { juce::int64 bar = 0; int bank = 0, currentTrack = 0, lastRecTrack = -1; };
+    KeptTransport keptTransport() const noexcept;
+
+    /** Copies a quiet track's loop out. False when the track is busy or changed while it was being copied:
+        try again later. 'audio' is the KeptView::audio the copy belongs to. Never the audio thread; may take
+        a few milliseconds per second of loop. */
+    bool copyTrack (int track, KeptTrack& into, juce::uint32& audio);
+
+    /** Loops to put back after a crash. */
+    struct RestoreSet
+    {
+        char song[24] = {};
+        double rate = 0.0;
+        juce::int64 bar = 0;
+        int bank = 0, currentTrack = 0, lastRecTrack = -1;
+        std::array<KeptTrack, numLoopTracks> track;
+    };
+
+    /** Hands the looper loops to put back. The audio thread takes them at its next block, after any song that is
+        waiting, and only if the looper is set up for the same song at the same sample rate and holds nothing:
+        each loop comes back stopped, in step with the others as it was. Never the audio thread (it allocates). */
+    void restore (const RestoreSet&);
+
+    /** -1 while the audio thread has not answered yet; otherwise one bit per track put back (0 = none).
+        Frees the memory the swap left over. Never the audio thread. */
+    int restoreResult();
+
+    double sampleRateNow() const noexcept           { return rate; }
+
+    /** How many songs the looper has been handed, and whether the audio thread has taken the last one (until it
+        has, the tracks still hold the song before). Any thread. */
+    juce::uint32 songsAsked() const noexcept        { return asked.load(); }
+    bool songSettled() const noexcept               { return taken.load() == asked.load(); }
+
     LooperSnapshot snapshot() const;
     /** The tempo now, for the effects (0 = no loop has set it yet). Audio thread only. */
     double tempoNow() const noexcept    { return bar > 0 && rate > 0.0 ? activeSong.beatsPerBar * 60.0 * rate / (double) bar : 0.0; }
@@ -367,6 +433,25 @@ private:
         bool fadingOut = false;
 
         float level = 1.0f;
+
+        // crash recovery: what was last said about this track (publishKept)
+        bool touched = false;                   // a loop buffer was written during this block
+        int saidFlags = -1;
+        juce::int64 saidLength = -1, saidPhase = -1;
+    };
+
+    /** What publishKept says about a track: written by the audio thread only, read by any thread. 'meta' is odd
+        while the numbers are being written. */
+    struct KeptSaid
+    {
+        std::atomic<juce::uint32> audio { 0 }, meta { 0 };
+        std::atomic<juce::int64> length { 0 }, phase { 0 };
+        std::atomic<int> flags { 0 };
+    };
+
+    struct RestoreBox
+    {
+        RestoreSet set;         // each buffer as long as the looper's own (capacity)
     };
 
     struct Press
@@ -428,6 +513,8 @@ private:
     bool isActive (const Track&) const noexcept;
     void log (LoopLogEntry::Kind, int track, juce::int64 a = 0, double b = 0.0) noexcept;
     void publish() noexcept;
+    void publishKept() noexcept;
+    void applyRestore() noexcept;
 
     void tap (Timed::Kind, int offset, const PedalEvent*, const char* name) noexcept;
 
@@ -478,6 +565,18 @@ private:
 
     mutable juce::SpinLock snapshotLock;
     LooperSnapshot shared;
+
+    // ---- crash recovery ----
+    std::array<KeptSaid, numLoopTracks> said;
+    std::atomic<juce::int64> saidBar { 0 };
+    std::atomic<int> saidTransport { 0 };
+    std::atomic<juce::uint32> blocksDone { 0 }, asked { 0 }, taken { 0 };
+    std::atomic<bool> inProcess { false };
+    juce::CriticalSection bufferGuard;          // prepare, copyTrack and freeing a restore: never the audio thread
+    juce::SpinLock restoreLock;
+    std::unique_ptr<RestoreBox> restoreBox;
+    std::atomic<bool> restoreWaiting { false };
+    std::atomic<int> restoredMask { -1 };
 
     juce::AbstractFifo logFifo { 512 };
     std::array<LoopLogEntry, 512> logEntries {};

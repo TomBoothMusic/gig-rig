@@ -411,7 +411,10 @@ the board's 8 inch screen, landscape first:
 **It opens by itself on the board's own screen** (the page opened with `?board`), once each time the app starts (Tom, 3 Dec
 2026: the small footswitch screens guide the looping, so the big screen showing the check after a crash restart is fine). Live
 `start` is the time the app started; the page keeps the last one it opened for, so a reload does not open it again. A tablet or
-phone never opens it by itself. The page decides no colour: the rig does (`health::lines`), so the screen and the report always agree. Live data: `health`,
+phone never opens it by itself. **Not after a crash** (3 Dec 2026, `docs/crash-recovery.md`; this replaces Tom's "fine" above, pending his word):
+when the app came back in the middle of a set (live `recover.back`) the check stays closed so nothing covers the looper, and every
+screen shows once, for 12 seconds, what came back (`recover.text`, once `recover.done`). The Rig screen has a **Crash recovery** card
+(the **Keep loops** switch, order `recover.keep`) and the health list a **Recover** line. The page decides no colour: the rig does (`health::lines`), so the screen and the report always agree. Live data: `health`,
 `worst`, and `ins` (one per socket in use: `s` socket from 1, `n` name, `pk` level now, `h` loudest since the start or Check
 again, `heard`, `hot`), `start`, read through `AudioEngine::takeRemoteInputPeak` so the laptop's Audio tab keeps its own meters.
 Checks: `src/BackupSelfTest.cpp` (the lines) and `src/RemoteSelfTest.cpp` (the live data and `start.reset`).
@@ -577,6 +580,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `backup.restart` | Closes the app and opens it again (on the rig through its launcher). Refused while a copy runs or while recording |
 | `notes.set` | `text`: the Rig screen's Notes, up to 20,000 characters (empty deletes the file) |
 | `start.reset` | The start-up check's **Check again**: every input socket starts again unheard (`AudioEngine::resetInputHeld`) |
+| `recover.keep` | `on`: crash recovery's **Keep loops** (`docs/crash-recovery.md`). Off removes every kept loop from the drive at once. Remembered in `recovery.txt` |
 | `pages.set` | `key`, `value`: the page turner (`docs/page-turner.md`). Keys: `on`, `output` (empty = the rig's own page turner, otherwise a name from the state's `pages.outputs`), `kind` (`"cc"`, `"note"` or `"program"`), `channel` (1 to 16), `first` (the number of the first of the four messages), `songs` (`"automatic"`, `"songbook"` or `"rig"`) |
 | `pages.turn` | `action`: 1 page down, 2 page up, 3 next song, 4 previous song, as the PAGE switch asks for them. The answer's note says what became of it |
 | `pages.mode` | `mode`: 1 Bluetooth MIDI, 2 Bluetooth keyboard, 3 both. Refused unless the rig's own page turner is connected |

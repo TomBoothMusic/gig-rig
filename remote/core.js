@@ -241,14 +241,14 @@ GR.switchHeld = (sw) => [...held.values()].includes (sw);
 
 let toastTimer = 0;
 
-GR.toast = (text, bad) =>
+GR.toast = (text, bad, ms) =>
 {
     const t = document.getElementById ('toast');
     if (! t) return;
     t.textContent = text;
     t.className = 'toast show' + (bad ? ' bad' : '');
     clearTimeout (toastTimer);
-    toastTimer = setTimeout (() => { t.className = 'toast'; }, bad ? 6000 : 3500);
+    toastTimer = setTimeout (() => { t.className = 'toast'; }, ms || (bad ? 6000 : 3500));
 };
 
 /** A question with two answers, in the page (a browser's own pop-up boxes do not work everywhere). */
@@ -769,14 +769,32 @@ const subPages = ['buildPage', 'fxView', 'fxPage', 'fxMoving', 'mixPage', 'mixMo
 // The start-up check opens by itself on the board's own screen, once each time the app starts (Tom, 3 Dec 2026: the small
 // footswitch screens guide the looping, so the big screen may show the check at power-on). Live "start" is a new number at
 // each start; the page keeps the last one it opened for, so a reload or a second look does not open it again.
-let startSeen = null;
+//
+// Not after a crash (3 Dec 2026, docs/crash-recovery.md): when the app came back in the middle of a set (live
+// "recover.back") the check stays closed, so nothing covers the looper, and every screen says once what came back.
+let startSeen = null, comeBackSaid = null;
 function startCheckAtPowerOn (l)
 {
-    if (! GR.board || ! l || ! l.start) return;
+    if (! l || ! l.start) return;
+    const back = !! (l.recover && l.recover.back);
+
+    if (back && l.recover.done)
+    {
+        if (comeBackSaid === null) comeBackSaid = GR.recall ('comeBackSaid', 0);
+        if (comeBackSaid !== l.start)
+        {
+            comeBackSaid = l.start;
+            GR.remember ('comeBackSaid', l.start);
+            GR.toast (l.recover.text, false, 12000);
+        }
+    }
+
+    if (! GR.board) return;
     if (startSeen === null) startSeen = GR.recall ('startSeen', 0);
     if (startSeen === l.start) return;
     startSeen = l.start;
     GR.remember ('startSeen', l.start);
+    if (back) return;       // back after a crash: the looper stays in view
     subPages.forEach ((k) => { GR.ui[k] = null; });
     GR.ui.rigPage = { kind: 'start' };
     GR.ui.tab = 'rig';

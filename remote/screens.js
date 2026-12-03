@@ -1469,6 +1469,22 @@ GR.screens.rig = (root) =>
                 h ('b', { text: 'Put one back' }), h ('small', { text: place.list.length + (place.list.length === 1 ? ' backup' : ' backups') + ' on "' + place.name + '".' }))),
         backupLine);
 
+    // ---- crash recovery (docs/crash-recovery.md): the song always comes back; finished loops come back after a crash while this is on ----
+    const rec0 = live0.recover || { can: false };
+    const recoverLine = h ('p', { class: 'hint' });
+    const drawRecover = (l) =>
+    {
+        const x = l.recover || {};
+        recoverLine.textContent = x.back ? x.text
+            : x.keep ? (x.kept ? x.kept + (x.kept === 1 ? ' finished loop is' : ' finished loops are') + ' kept on the drive now.' : 'No finished loop to keep yet.')
+            : 'Loops are not kept.';
+    };
+    const recoverCard = rec0.can ? h ('section', { class: 'card' },
+        h ('h2', { text: 'Crash recovery' }),
+        h ('p', { class: 'hint', text: 'If the app stops in the middle of a set and starts again, it comes back on the same song with the effects and mixer as they were. With Keep loops on, the loops that were finished come back too, stopped: All start plays them.' }),
+        h ('label', { class: 'inline' }, 'Keep loops', GR.toggle (!! rec0.keep, (on) => { rec0.keep = on; GR.send ({ op: 'recover.keep', on }); }, 'Keep loops')),
+        recoverLine) : null;
+
     // ---- notes for a later Claude: kept on the rig, backed up, and at the end of the report ----
     const notesBox = h ('textarea', { class: 'notes', rows: 5, maxlength: 20000, 'aria-label': 'Notes', placeholder: 'What happened, what to change, what to try. It goes with the report.' });
     notesBox.value = s.notes || '';
@@ -1494,6 +1510,7 @@ GR.screens.rig = (root) =>
         startButton,
         h ('section', { class: 'card' }, healthHead, healthList),
         backupCard,
+        recoverCard,
         h ('section', { class: 'card' },
             h ('h2', { text: 'Rig' }),
             h ('dl', { class: 'facts' },
@@ -1515,6 +1532,7 @@ GR.screens.rig = (root) =>
         load.textContent = Math.round ((l.load || 0) * 100) + '%';
         late.textContent = String (l.late || 0);
         drawHealth (l);
+        drawRecover (l);
         startButton.className = 'choice go start-door lv' + (l.worst || 0);
         startWord.textContent = ['Ready to play.', 'Something to check first.', 'Something to fix first.'][l.worst || 0];
     });
