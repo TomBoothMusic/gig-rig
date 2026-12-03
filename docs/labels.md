@@ -163,6 +163,7 @@ for an effect or an output), then the button down the left that holds the contro
 | **Presets** (Mixer) | Set-ups. **Save** writes over the one loaded, **Save as** makes a new one. |
 | **Inputs**, **FX**, **Outputs** (Mixer) | The three fader banks. FX was "Effects". |
 | **Sends on faders** | The faders are sending to |
+| **+10**, **0**, **−10** ... **−60** (beside every fader, 3 Dec 2026) | The fader's dB marks, as printed on a desk. **0** (the brighter mark) is unity: the sound goes through at the level it came in. The short marks between are +5, −5 and −40. |
 | **Return** (a mixer effect) | Level back into the main mix |
 | **Filters** (a mixer effect) | Cuts |
 | **Save to song** (a mixer effect) | Keep this effect for this song |

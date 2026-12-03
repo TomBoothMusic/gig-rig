@@ -419,6 +419,16 @@ GR.block = (key, block, o) =>
     return h ('div', { class: 'block' + (block.on ? '' : ' off') }, head, body);
 };
 
+/** The dB marks printed beside a fader's slot, as on a console (Tom, 3 Dec 2026). Same places as GR.faderPos. */
+GR.faderMarks = [10, 5, 0, -5, -10, -20, -30, -40, -60];
+GR.faderNumbers = [10, 0, -10, -20, -30, -60];   // the marks that carry a number: the rest would crowd
+GR.faderScale = () => h ('div', { class: 'fader-scale' }, GR.faderMarks.map ((db) =>
+{
+    const mark = h ('i', { class: db === 0 ? 'zero' : '' }, GR.faderNumbers.includes (db) ? h ('b', { text: db > 0 ? '+' + db : db < 0 ? '\u2212' + (-db) : '0' }) : null);
+    mark.style.bottom = (GR.faderPos (db) * 100) + '%';
+    return mark;
+}));
+
 /** A tall fader that is dragged, never jumped: a touch anywhere on it moves it from where it is. */
 GR.fader = (db, change, o) =>
 {
@@ -428,7 +438,7 @@ GR.fader = (db, change, o) =>
     const fill = h ('div', { class: 'fader-fill' });
     const meter = h ('div', { class: 'meter' }, h ('i'));
     const value = h ('div', { class: 'fader-val', text: GR.db (db) });
-    const track = h ('div', { class: 'fader-track' }, h ('div', { class: 'fader-zero' }), fill, cap);
+    const track = h ('div', { class: 'fader-track' }, GR.faderScale(), h ('div', { class: 'fader-zero' }), fill, cap);
     const place = () => { cap.style.bottom = (pos * 100) + '%'; fill.style.height = (pos * 100) + '%'; };
     place();
 
