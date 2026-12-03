@@ -408,10 +408,12 @@ the board's 8 inch screen, landscape first:
 - A tap on **Song** opens the Songs screen; a tap on **Backup** or **Restore** goes back to the Rig screen's Backup card.
 - **Check again** starts every socket unheard (order `start.reset`); **Ready** goes to the Looper.
 
-It does not open by itself: the app restarts by itself after a crash, and a check covering the Looper mid-set would be in the
-way. The page decides no colour: the rig does (`health::lines`), so the screen and the report always agree. Live data: `health`,
+**It opens by itself on the board's own screen** (the page opened with `?board`), once each time the app starts (Tom, 3 Dec
+2026: the small footswitch screens guide the looping, so the big screen showing the check after a crash restart is fine). Live
+`start` is the time the app started; the page keeps the last one it opened for, so a reload does not open it again. A tablet or
+phone never opens it by itself. The page decides no colour: the rig does (`health::lines`), so the screen and the report always agree. Live data: `health`,
 `worst`, and `ins` (one per socket in use: `s` socket from 1, `n` name, `pk` level now, `h` loudest since the start or Check
-again, `heard`, `hot`), read through `AudioEngine::takeRemoteInputPeak` so the laptop's Audio tab keeps its own meters.
+again, `heard`, `hot`), `start`, read through `AudioEngine::takeRemoteInputPeak` so the laptop's Audio tab keeps its own meters.
 Checks: `src/BackupSelfTest.cpp` (the lines) and `src/RemoteSelfTest.cpp` (the live data and `start.reset`).
 
 ## The EQ curve (28 Nov 2026)

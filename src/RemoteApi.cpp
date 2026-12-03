@@ -1071,6 +1071,7 @@ juce::var RemoteApi::live()
         }
 
         l->setProperty ("ins", ins);
+        l->setProperty ("start", (double) startedAt);
     }
     return juce::var (l);
 }

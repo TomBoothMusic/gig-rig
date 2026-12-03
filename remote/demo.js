@@ -420,6 +420,7 @@ GR.makeDemoRig = (data) =>
         }
 
         live.backup = { on: bk.on, done: bk.on ? Math.min (1, (t - bk.since) / bk.ms) : 0, now: bk.on ? (bk.kind === 'make' ? 'Backing up to "' + bk.place + '"' : 'Reading "' + bk.name + '"') : '', result: bk.result, failed: false };
+        live.start = demoStart;          // the demo "starts" when the page opens (RemoteApi::startedAt)
         live.ins = demoSockets (t);
         live.health = demoHealth (t, live.ins);
         live.worst = live.health.reduce ((w, x) => x.level !== 3 && x.level > w ? x.level : w, 0);
@@ -502,6 +503,7 @@ GR.makeDemoRig = (data) =>
     let lastBackup = 0;
     // The start-up check's sockets (RemoteApi::socketsInUse): each is "heard" a few seconds after the start or Check again, one by one.
     let heardFrom = 0;
+    const demoStart = Date.now();
     const demoSockets = (t) =>
     {
         const m = st().mixer, seen = new Set();

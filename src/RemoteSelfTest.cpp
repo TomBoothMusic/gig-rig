@@ -421,8 +421,8 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                     bool allUnheard = true;
                     for (int i = 0; i < numMeteredInputs; ++i)
                         allUnheard = allUnheard && engine.inputHeld (i) == 0.0f;
-                    check (healthText.contains ("\"inputs\"") && healthText.contains ("\"song\"") && l1["ins"].isArray() && fine (reset) && allUnheard,
-                           "remote: the start-up check has its In and Song lines and its meters, and Check again starts every socket unheard");
+                    check (healthText.contains ("\"inputs\"") && healthText.contains ("\"song\"") && l1["ins"].isArray() && (double) l1["start"] > 0.0 && (double) api.live()["start"] == (double) l1["start"] && fine (reset) && allUnheard,
+                           "remote: the start-up check has its In and Song lines and its meters, the same start number each time (so the board opens it once), and Check again starts every socket unheard");
                 }
 
                 RecordingLibrary::useDrivesOverride = false;

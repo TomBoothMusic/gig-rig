@@ -89,6 +89,8 @@ private:
     int adjustClicks = 0, adjustPushes = 0, knobCount = 0;
     juce::String knobText;
     const int adjustSession = juce::Random::getSystemRandom().nextInt (1000000);
+    /** When the app started (live "start"): the board's screen opens the start-up check once for each start. */
+    const juce::int64 startedAt = juce::Time::currentTimeMillis();
     void readLists();
     bool listsRead = false;
     juce::uint32 listsAt = 0;
