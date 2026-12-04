@@ -1,0 +1,96 @@
+# The health warning, its history, and the clock
+
+Built 4 Dec 2026 (Tom's ask). The code is `src/HealthLog.*` (no screen), the screen is the top bar of the remote page
+(the board's own screen, the tablet and the phone) and its **Rig** screen, and the checks are in `src/BackupSelfTest.cpp`
+(part `backup`) and `src/RemoteSelfTest.cpp`. **Not tried on real gear until Tom says so.**
+
+## What it is for
+
+Tom hopes never to see it. If the computer ever falls behind the sound, a small chip appears in the top bar of every
+screen for half a minute, and the day's count goes up by one. The count is the more useful half: if warnings start to
+come more often over the weeks, something in the set-up is getting worse (a drive filling, a fan clogging, an update that
+slowed something, a USB lead on its way out), and Tom finds out long before it spoils a gig.
+
+## The chip
+
+| Chip | When | What it means |
+|---|---|---|
+| red **DROPOUT** | a block of audio came late, or the audio driver itself counted a dropout | the sound very likely clicked |
+| amber **DSP 91%** | a block used 85% or more of its time | no click yet, but close to one |
+| amber **TEST** | **Test the warning** was pressed on the Rig screen | nothing: it shows the look for ten seconds and counts nothing |
+
+The chip stays for 30 seconds after the last trouble and then goes by itself. A tap on it says what happened in words and
+opens the Rig screen. Red wins over amber. 85% is the same line the health list's **DSP** uses for red.
+
+These are the figures the app already counted (the Audio tab's Late blocks and Busiest, and the health list's **Late** and
+**DSP**). Nothing was added to the sound's path but one number the audio thread keeps (the busiest block since it was last
+asked, `AudioEngine::takeRecentLoad`); the rest is done once a second on the message thread (`HealthWatch`).
+
+Counters that go back to nothing (the Audio tab's Reset counts, an interface opened again) start a new count and are
+never taken as trouble. Time with no audio device open is not counted as running.
+
+## The history
+
+One line for each day the rig ran is kept in the settings folder's `health-log.txt`, for 400 days:
+
+```
+day = 2026-12-04 / seconds 5400 / starts 2 / crashes 0 / late 0 / dropouts 0 / over 1 / hot 3 / peak 71
+```
+
+- `seconds`: how long the app ran with an audio device open.
+- `starts`: times the app started. `crashes`: starts that were a come-back after a crash (`docs/crash-recovery.md`).
+- `late`: late blocks. `dropouts`: what the driver itself counted. The two together are the day's **dropouts** on screen.
+- `over`: blocks that took longer than their own time (one now and then is covered by the driver's own buffer).
+- `hot`: seconds in which a block used 85% or more of its time. `peak`: the busiest block of the day, in percent.
+
+Trouble is written to the drive within about five seconds (a crash straight afterwards must not lose it); otherwise the
+file is written every five minutes and when the app closes. A crash can lose at most five minutes of running time.
+
+The Rig screen's **History** card lists the last 14 days the rig ran (Day, Hrs, Drop, Hot s, Peak, Crash) under one
+sentence that compares **the last 7 days with the 30 days before them**. The same sentence is the health list's **Trend**
+line, and the report has it all under HEALTH HISTORY. The Trend line turns amber (and so does the start-up check) when
+trouble is coming more often than before:
+
+- 3 or more dropouts in the last 7 days, at more than twice the rate (per hour of running) of the 30 days before; or
+- 10 or more seconds close to overload, at more than twice the earlier rate; or
+- 2 or more crashes, and more than in the 30 days before.
+
+With less than two hours of running in the 30 days before, there is nothing to compare with, and three dropouts in a
+week is flagged anyway. With under a minute of running in the last 7 days there is no Trend line. Change the limits in
+`HealthLog::trend` and its checks together.
+
+`health-log.txt` and `clock.txt` belong to one computer: a backup holds them, but they are only put back on the computer
+that made the backup (`Backup::machineSettings`), so the laptop's history never lands on the rig.
+
+## The clock
+
+Every screen shows the time in the top bar (a narrow phone leaves it out: it shows the time itself). It is the rig
+computer's own clock, sent in the live data, so the board's screen and a tablet always agree.
+
+- **The computer keeps time when it is switched off.** A coin battery on its main board runs a small clock chip for
+  years. Nothing had to be added to the rig.
+- **Daylight saving is automatic.** The rig's time zone is set to Hobart at install (`docs/linux-setup.md`), and the
+  computer changes over by itself, with or without the internet.
+- **Whenever the rig is on the internet** (home Wi-Fi, an update) Ubuntu corrects the clock by itself. Off the internet
+  for months, it may drift by a few seconds a week.
+
+For the day it is wrong anyway, the Rig screen's **Clock** card shifts what the screens show: **-1 h**, **+1 h**,
+**-1 min**, **+1 min**, up to 14 hours either way. **Computer's time** takes the shift off. The shift is kept in the
+settings folder's `clock.txt` (`shift minutes = -60`). **The computer's own clock is never changed**, so no password is
+needed, and the dates in the history, in recordings and in backups stay the computer's.
+
+One thing to know: a shift stays until it is taken off. If the clock was shifted by hand and the computer later puts
+itself right, the screens will be out by the shift: press **Computer's time**.
+
+## Never rename
+
+`health-log.txt`, its `day =` lines and their words (`seconds`, `starts`, `crashes`, `late`, `dropouts`, `over`, `hot`,
+`peak`), and `clock.txt` with its `shift minutes` key are on Tom's disk: only add. A build that meets a word it does not
+know steps over it (a check).
+
+## For developers
+
+- Live data: `clk` (the time as text, "7:42 pm"), `clkShift` (minutes), `warn` (`lv` 0, 1 or 2, `label`, `text`).
+- Orders: `health.log` (the answer has `log`: `text`, `rising`, `days`), `health.test`, `clock.shift` (`min`), `clock.reset`.
+- The health list's line id is `trend`; it is only there when the history has something to say.
+- The demo shows this device's own time, a pretend history and the TEST chip.

@@ -183,7 +183,7 @@ Ubuntu may not see the drive.
    - **Erase disk and install Ubuntu**.
    - Your name: anything. **Computer's name:** `gigrig`. **Username:** `rig`. Choose a password and write it down.
    - Untick **Require my password to log in** (the script sets this too).
-   - Time zone: Hobart.
+   - Time zone: Hobart. (The clock on the rig's screens follows it, daylight saving included: `docs/health-warning.md`.)
 4. When it says to, remove the stick and press Enter. The PC restarts into Ubuntu.
 5. Skip through the welcome screens (no Ubuntu Pro, no sharing data).
 

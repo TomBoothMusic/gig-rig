@@ -1576,6 +1576,48 @@ GR.screens.rig = (root) =>
         h ('div', { class: 'row end' },
             h ('button', { class: 'btn primary', onclick: () => { notesBox.blur(); GR.send ({ op: 'notes.set', text: notesBox.value }).then (() => GR.render (true)); } }, 'Save notes')));
 
+    // ---- the health history (docs/health-warning.md): one row for each day the rig ran, asked for once when the screen opens ----
+    const histLine = h ('p', { class: 'hint', text: 'Reading the history.' });
+    const histBody = h ('tbody');
+    const histCard = h ('section', { class: 'card' },
+        h ('h2', { text: 'History' }),
+        histLine,
+        h ('table', { class: 'hist' },
+            h ('thead', {}, h ('tr', {}, ['Day', 'Hrs', 'Drop', 'Hot s', 'Peak', 'Crash'].map ((t) => h ('th', { text: t })))),
+            histBody),
+        h ('div', { class: 'row end' }, h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'health.test' }, true) }, 'Test the warning')));
+    GR.send ({ op: 'health.log' }, true).then ((r) =>
+    {
+        const log = (r && r.log) || { days: [] };
+        histLine.textContent = ! r || r.ok === false ? 'The history did not arrive.'
+            : log.text || (log.days.length ? 'Not enough running in the last 7 days to compare yet.' : 'Nothing yet: a line is added for each day the rig runs.');
+        histLine.className = log.rising ? 'note warn' : 'hint';
+        histBody.replaceChildren (...log.days.map ((d) => h ('tr', {},
+            h ('td', { text: new Date (d.d + 'T12:00:00').toLocaleDateString ('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }) }),
+            h ('td', { text: Number (d.h).toFixed (1) }),
+            h ('td', { class: d.drop ? 'lv2' : '', text: String (d.drop) }),
+            h ('td', { class: d.hot ? 'lv1' : '', text: String (d.hot) }),
+            h ('td', { class: d.peak >= 85 ? 'lv2' : d.peak >= 60 ? 'lv1' : '', text: d.peak + '%' }),
+            h ('td', { class: d.crash ? 'lv2' : '', text: String (d.crash) }))));
+    });
+
+    // ---- the clock: the computer's own time, shifted by hand when it is wrong (the computer's clock is never touched) ----
+    const clockBig = h ('div', { class: 'clock-big' }), clockLine = h ('p', { class: 'hint' });
+    const shift = (min) => h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'clock.shift', min }, true) }, (min > 0 ? '+' : '\u2212') + (Math.abs (min) === 60 ? '1 h' : Math.abs (min) + ' min'));
+    const clockCard = h ('section', { class: 'card' },
+        h ('h2', { text: 'Clock' }),
+        clockBig,
+        h ('div', { class: 'clock-set' }, shift (-60), shift (60), shift (-1), shift (1)),
+        h ('div', { class: 'row end' }, h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'clock.reset' }) }, 'Computer\'s time')),
+        clockLine);
+    const drawClock = (l) =>
+    {
+        const off = l.clkShift || 0, a = Math.abs (off);
+        clockBig.textContent = l.clk || '';
+        clockLine.textContent = off === 0 ? 'The computer\'s own time. It keeps going with the rig switched off and follows daylight saving by itself.'
+            : 'Set by hand: ' + (a >= 60 ? Math.floor (a / 60) + ' h ' : '') + (a % 60 ? (a % 60) + ' min ' : '') + (off > 0 ? 'ahead of' : 'behind') + ' the computer\'s own time.';
+    };
+
     const load = h ('b'), late = h ('b');
 
     // The start-up check's door: one big button, coloured by the worst line (Tom: before every gig).
@@ -1594,6 +1636,7 @@ GR.screens.rig = (root) =>
             h ('button', { class: 'btn', onclick: () => GR.ask ('Start the demo again from the beginning?', 'Start again', () => { GR.demoRig.reset(); GR.toast ('The demo is back at the start.'); }) }, 'Start the demo again')) : null,
         startButton,
         h ('section', { class: 'card' }, healthHead, healthList),
+        histCard,
         backupCard,
         recoverCard,
         h ('section', { class: 'card' },
@@ -1605,6 +1648,7 @@ GR.screens.rig = (root) =>
                 h ('dt', { text: 'DSP peak' }), h ('dd', {}, load),
                 h ('dt', { text: 'Late blocks' }), h ('dd', {}, late),
                 h ('dt', { text: 'Build' }), h ('dd', { text: s.build }))),
+        clockCard,
         bringDoor.el,
         notesCard,
         r.warnings.map ((w) => h ('div', { class: 'note warn', text: w })),
@@ -1619,6 +1663,7 @@ GR.screens.rig = (root) =>
         late.textContent = String (l.late || 0);
         drawHealth (l);
         drawRecover (l);
+        drawClock (l);
         startButton.className = 'choice go start-door lv' + (l.worst || 0);
         startWord.textContent = ['Ready to play.', 'Something to check first.', 'Something to fix first.'][l.worst || 0];
         bringDoor.follow (l);

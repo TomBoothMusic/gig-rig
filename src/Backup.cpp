@@ -176,7 +176,7 @@ juce::StringArray Backup::skippedSettings()
 
 juce::StringArray Backup::machineSettings()
 {
-    return { "audio-settings.txt", "loop-timing-2.txt", "driver-delay.txt" };
+    return { "audio-settings.txt", "loop-timing-2.txt", "driver-delay.txt", "health-log.txt", "clock.txt" };
 }
 
 juce::Array<juce::File> Backup::filesToSave (const juce::File& docs, const juce::File& sets, juce::StringArray& relative)

@@ -66,6 +66,10 @@ namespace health
              in.lateBlocks == 0 ? juce::String ("No late blocks since the app started.")
                                 : juce::String (in.lateBlocks) + (in.lateBlocks == 1 ? " late block" : " late blocks") + " since the app started (each one can be a click).");
 
+        // The health history (4 Dec 2026, docs/health-warning.md): the last 7 days against the 30 before.
+        if (in.trend.isNotEmpty())
+            add ("trend", in.trendRising ? check : good, "Trend", in.trend);
+
         if (in.rc600 || in.board)
             add ("pedal", good, "Pedal", juce::String (in.board && in.rc600 ? "The board and the RC-600 are both heard." : in.board ? "The board is heard." : "The RC-600 is connected."));
         else

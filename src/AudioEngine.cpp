@@ -877,6 +877,9 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
                 overTimeOnSlowCores.fetch_add (1, std::memory_order_relaxed);
         }
 
+        if (load > recentLoad.load (std::memory_order_relaxed))
+            recentLoad.store (load, std::memory_order_relaxed);
+
         if (load > peakLoad.load (std::memory_order_relaxed))
         {
             peakLoad.store (load, std::memory_order_relaxed);

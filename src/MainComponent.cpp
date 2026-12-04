@@ -176,6 +176,8 @@ MainComponent::MainComponent()
     // a start that follows a crash the finished loops are put back, stopped, once the audio device is open.
     recovery.begin();
     remoteApi.setRecovery (&recovery);
+    healthWatch.begin (recovery.cameBack());
+    remoteApi.setHealthLog (&healthWatch.log);
 
     devicePanel.onMidiOpened = [this] (const juce::StringArray& names)
     {
@@ -352,7 +354,10 @@ MainComponent::MainComponent()
     engine.extraReport = [this, rest = engine.extraReport]
     {
         const auto notes = rignotes::load().trim();
-        return rest() + "\n" + health::reportText (health::lines (remoteApi.healthInputs())) + "\n" + engine.backup().reportText()
+        return rest() + "\n" + health::reportText (health::lines (remoteApi.healthInputs())) + "\n" + healthWatch.log.reportText (juce::Time::currentTimeMillis())
+             + "  The clock on the screens: " + rigclock::text (rigclock::minutesNow (juce::Time::currentTimeMillis()))
+             + (rigclock::shiftMinutes() != 0 ? " (shifted " + juce::String (rigclock::shiftMinutes()) + " minutes from the computer's own time)" : juce::String (" (the computer's own time)")) + "\n"
+             + "\n" + engine.backup().reportText()
              + "\nNOTES FOR CLAUDE (the Rig screen's Notes box)\n" + (notes.isNotEmpty() ? notes : juce::String ("  (none)")) + "\n";
     };
 

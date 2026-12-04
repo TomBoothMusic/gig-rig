@@ -419,6 +419,13 @@ screen shows once, for 12 seconds, what came back (`recover.text`, once `recover
 again, `heard`, `hot`), `start`, read through `AudioEngine::takeRemoteInputPeak` so the laptop's Audio tab keeps its own meters.
 Checks: `src/BackupSelfTest.cpp` (the lines) and `src/RemoteSelfTest.cpp` (the live data and `start.reset`).
 
+## The health warning, the history and the clock (4 Dec 2026)
+
+`docs/health-warning.md` is the guide. The top bar of every screen has the rig's clock (live `clk`) and, for half a minute
+after trouble, a chip: red **DROPOUT** or amber **DSP 91%** (live `warn`); a tap says what happened and opens the Rig screen.
+The Rig screen has a **History** card (order `health.log`, asked for once when the screen opens, with **Test the warning**)
+and a **Clock** card (`clock.shift`, `clock.reset`). The health list has a **Trend** line. The rig decides every word.
+
 ## The Board check (4 Dec 2026)
 
 The Rig screen's **Board check** button (low on the screen: it is a workshop tool) opens the guided test of the
@@ -597,6 +604,10 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `backup.restart` | Closes the app and opens it again (on the rig through its launcher). Refused while a copy runs or while recording |
 | `notes.set` | `text`: the Rig screen's Notes, up to 20,000 characters (empty deletes the file) |
 | `start.reset` | The start-up check's **Check again**: every input socket starts again unheard (`AudioEngine::resetInputHeld`) |
+| `health.log` | The Rig screen's **History** card (`docs/health-warning.md`). The answer has `log`: `text` (the last 7 days against the 30 before), `rising`, and `days` (the last 14 days the rig ran: `d`, `h` hours, `drop`, `hot`, `peak`, `starts`, `crash`) |
+| `health.test` | **Test the warning**: the top bar's chip shows TEST for ten seconds. Nothing is counted |
+| `clock.shift` | `min`: shifts the clock the screens show by that many minutes (up to 14 hours either way). The computer's own clock is never touched. Remembered in `clock.txt` |
+| `clock.reset` | **Computer's time**: takes the shift off |
 | `recover.keep` | `on`: crash recovery's **Keep loops** (`docs/crash-recovery.md`). Off removes every kept loop from the drive at once. Remembered in `recovery.txt` |
 | `pages.set` | `key`, `value`: the page turner (`docs/page-turner.md`). Keys: `on`, `output` (empty = the rig's own page turner, otherwise a name from the state's `pages.outputs`), `kind` (`"cc"`, `"note"` or `"program"`), `channel` (1 to 16), `first` (the number of the first of the four messages), `songs` (`"automatic"`, `"songbook"` or `"rig"`) |
 | `pages.turn` | `action`: 1 page down, 2 page up, 3 next song, 4 previous song, as the PAGE switch asks for them. The answer's note says what became of it |

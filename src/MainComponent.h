@@ -24,6 +24,7 @@
 #include "SwitchScreensPanel.h"
 #include "PageTurner.h"
 #include "Recovery.h"
+#include "HealthLog.h"
 #include "TunerStrip.h"
 
 namespace gigrig
@@ -52,6 +53,7 @@ private:
 
     SongBook songBook { engine, SongBook::defaultSongFolder(), EffectsPanel::presetFolder() };     // the song list: looper layouts and sounds
 
+    HealthWatch healthWatch { engine };                     // the health warning and its history (docs/health-warning.md)
     Recovery recovery { engine, songBook };                 // crash recovery (docs/crash-recovery.md): the last song at every start, the loops after a crash
 
     juce::Label title, subtitle;

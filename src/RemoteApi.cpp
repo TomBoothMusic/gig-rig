@@ -1047,6 +1047,19 @@ juce::var RemoteApi::live()
     l->setProperty ("late", drops.lateCallbacks);
     l->setProperty ("open", engine.isOpen());
 
+    // The clock on every screen and the health warning's chip (4 Dec 2026, docs/health-warning.md).
+    {
+        const auto now = juce::Time::currentTimeMillis();
+        l->setProperty ("clk", rigclock::text (rigclock::minutesNow (now)));
+        l->setProperty ("clkShift", rigclock::shiftMinutes());
+        const auto w = healthLog != nullptr ? healthLog->warning (now) : HealthLog::Warning();
+        auto* wo = obj();
+        wo->setProperty ("lv", w.level);
+        wo->setProperty ("label", w.label);
+        wo->setProperty ("text", w.text);
+        l->setProperty ("warn", juce::var (wo));
+    }
+
     // ---- the safety net's copy, and the health list (the Rig screen) ----
     {
         const auto p = engine.backup().progress();
@@ -1709,6 +1722,13 @@ health::Inputs RemoteApi::healthInputs()
     in.locked = engine.rigLock().isLocked();
     in.sockets = socketsInUse();
 
+    if (healthLog != nullptr)
+    {
+        const auto t = healthLog->trend (in.nowMs);
+        in.trend = t.text;
+        in.trendRising = t.rising;
+    }
+
     if (recover != nullptr)
     {
         in.cameBack = recover->comeBackText();
@@ -2227,7 +2247,7 @@ juce::String RemoteApi::doBreak (const juce::String& op, const juce::var& c, juc
 juce::var RemoteApi::command (const juce::var& c)
 {
     const auto op = c.getProperty ("op", {}).toString();
-    juce::var answer;
+    juce::var answer, logAnswer;
     juce::String error = "unknown";
 
     // The carry lock: locked, the phone can read the rig and ask to unlock, and does nothing else.
@@ -2301,6 +2321,60 @@ juce::var RemoteApi::command (const juce::var& c)
         engine.resetInputHeld();
         error = {};
     }
+    else if (op == "health.log")        // the Rig screen's History card: the last days the rig ran (docs/health-warning.md)
+    {
+        const auto now = juce::Time::currentTimeMillis();
+        auto* o = obj();
+        juce::Array<juce::var> rows;
+
+        if (healthLog != nullptr)
+        {
+            const auto t = healthLog->trend (now);
+            o->setProperty ("text", t.text);
+            o->setProperty ("rising", t.rising);
+
+            for (const auto& d : healthLog->days (14))
+            {
+                auto* r = obj();
+                r->setProperty ("d", d.date);
+                r->setProperty ("h", tidy (d.seconds / 3600.0));
+                r->setProperty ("drop", d.trouble());
+                r->setProperty ("hot", d.hot);
+                r->setProperty ("peak", d.peak);
+                r->setProperty ("starts", d.starts);
+                r->setProperty ("crash", d.crashes);
+                rows.add (juce::var (r));
+            }
+        }
+
+        o->setProperty ("can", healthLog != nullptr);
+        o->setProperty ("days", rows);
+        logAnswer = juce::var (o);
+        error = {};
+    }
+    else if (op == "health.test")       // shows the warning chip for ten seconds with the word TEST; nothing is counted
+    {
+        if (healthLog == nullptr)
+            error = "The health warning is not running in this window.";
+        else
+        {
+            healthLog->showSample (juce::Time::currentTimeMillis());
+            error = {};
+        }
+    }
+    else if (op == "clock.shift" || op == "clock.reset")    // the screens' clock, shifted by hand; the computer's own clock is never touched
+    {
+        const int to = op == "clock.reset" ? 0 : juce::jlimit (-rigclock::maxShift, rigclock::maxShift, rigclock::shiftMinutes() + (int) c.getProperty ("min", 0));
+
+        if (! rigclock::setShift (to))
+            error = "The clock's setting could not be saved.";
+        else
+        {
+            answer = "The clock shows " + rigclock::text (rigclock::minutesNow (juce::Time::currentTimeMillis()))
+                   + (to == 0 ? juce::String (", the computer's own time.") : ", " + juce::String (std::abs (to)) + (std::abs (to) == 1 ? " minute " : " minutes ") + (to > 0 ? "ahead of" : "behind") + " the computer's own time.");
+            error = {};
+        }
+    }
     else if (op == "recover.keep")      // crash recovery: keep finished loops on the drive, or not (docs/crash-recovery.md)
     {
         if (recover == nullptr)
@@ -2328,13 +2402,16 @@ juce::var RemoteApi::command (const juce::var& c)
     ++done;
     listsRead = false;
 
-    if (onRigChanged != nullptr && op != "report" && op != "layout.of")
+    if (onRigChanged != nullptr && op != "report" && op != "layout.of" && op != "health.log")
         onRigChanged();
 
     auto result = ok (answer.isString() ? answer.toString() : juce::String());
 
     if (op == "layout.of")
         result.getDynamicObject()->setProperty ("layout", answer);
+
+    if (op == "health.log")
+        result.getDynamicObject()->setProperty ("log", logAnswer);
 
     return result;
 }
