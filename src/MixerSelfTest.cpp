@@ -1176,7 +1176,7 @@ void runMixerSelfTest (const Check& check)
             bool startOff = numMixChannels == 12 && firstSpareChannel == 9;
             for (int c = firstSpareChannel; c < numMixChannels; ++c)
                 startOff = startOff && ! fresh.channel[(size_t) c].on && fresh.channel[(size_t) c].socket == -1 && fresh.channel[(size_t) c].iem == 0
-                                    && fresh.channel[(size_t) c].name == "Spare " + juce::String (c - firstSpareChannel + 1);
+                                    && fresh.channel[(size_t) c].name == "Channel " + juce::String (c - firstSpareChannel + 8);
 
             const auto keys5 = mixer.setup().channel[5].name;      // channels 1 to 9 come back as the act has them
             auto keys = mixer.setup().channel[9];
@@ -1200,7 +1200,7 @@ void runMixerSelfTest (const Check& check)
             folder.getChildFile ("Acts").getChildFile ("Nine channels.txt").replaceWithText (nine.joinIntoString ("\n"));
 
             const bool oldSwitchesOff = bandFile.contains ("[channel 10]") && ! nine.joinIntoString ("\n").contains ("[channel 10") && mixer.loadAct ("Nine channels").isEmpty()
-                                          && ! mixer.setup().channel[9].on && mixer.setup().channel[9].socket == -1 && mixer.setup().channel[9].name == "Spare 1"
+                                          && ! mixer.setup().channel[9].on && mixer.setup().channel[9].socket == -1 && mixer.setup().channel[9].name == "Channel 8"
                                           && mixer.setup().channel[5].name == keys5;
             const bool kept = mixer.loadAct ("Band").isEmpty() && mixer.setup().channel[9].on && mixer.setup().channel[9].socket == 2 && mixer.setup().channel[9].name == "Keys";
             check (startOff && oldSwitchesOff && kept,

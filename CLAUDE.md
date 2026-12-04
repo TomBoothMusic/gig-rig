@@ -130,7 +130,7 @@ Input first and loops, fader, sends after the whole chain, whatever the order. P
 
 **Channels 10 to 12 and the kick's socket** (4 Dec 2026, Tom's ask; `docs/mixer.md`, "The spare channels"): with the board's own pad the stomp
 needs no input of the interface, so eight sockets want eight channels plus the kick. `numMixChannels` is 12: channels 10 to 12
-(`firstSpareChannel`) start off on no socket, are left off the faders page until switched on (state `spare`, **+ Ch**), and **an act saved
+(`firstSpareChannel`; named Channel 8, 9 and 10 by Tom's count, which leaves out the in-ear channels) start off on no socket, are left off the faders page until switched on (state `spare`, **+ Ch**), and **an act saved
 before them switches them off again** (a check). Channels 1 to 9 keep their numbers (act files; the in-ear channels are still 8 and 9).
 A channel's socket is set from the page (`mix.ch` key `socket`, label From). **The kick's socket may be past the interface's last input**
 (`inside` in `AudioEngine::processBlock`): it is then a socket inside the rig, so the Stomp channel and the looper still get the kick (a check).
