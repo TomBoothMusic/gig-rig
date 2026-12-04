@@ -242,8 +242,8 @@ expression pedal is in `docs/mixer.md`. Keep them true.**
   thread only empties a queue. `VenueKnob` (same files) is ENC 5: it rests on PA/venue, a hold
   hands it to the break music, and it hands itself back when playing fades the music.
 - **Bluetooth on its own fader** (`src/BluetoothChannel.*`, 5 Dec 2026, Tom's ask; unproven on hardware; `docs/break-music.md`):
-  a second player that only plays the phone's pipe, a plain fader (**it never fades by itself**; whether it should is an open
-  question), off at every start, level kept in `bluetooth.txt` (on Tom's disk: never rename). It rides the break music's road
+  a second player that only plays the phone's pipe, a plain fader (**it never fades by itself**: Tom's decision,
+  5 Dec 2026), off at every start, level kept in `bluetooth.txt` (on Tom's disk: never rename). It rides the break music's road
   into the main output. **Off, it must add nothing**; one pipe has one reader (`BreakMusic::pipeReader`). Page: Mixer, FX bank,
   strip **BT** (state and live `bt`, orders `bt.on`, `bt.level`); shown only where the phone's sound can be played (Linux).
 - **The tuner** (`src/Tuner.*`, full-screen strobe `src/StrobeTuner.*`, header strip `src/TunerStrip.*`,

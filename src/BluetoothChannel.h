@@ -12,7 +12,7 @@ namespace gigrig
     fills it), played by a player of its own, with its own level and its own On switch.
 
     It is a plain fader. Unlike the break music it does NOT fade down by itself when Tom starts
-    playing (Claude's assumption, 5 Dec 2026: undecided). Like the break music it uses no input of
+    playing (Tom's decision, 5 Dec 2026: easy to do by hand). Like the break music it uses no input of
     the interface, joins the main output only (after the main mix is recorded, so it is in no loop,
     recording or monitor), and with the mixer off goes to the break music's pair of returns.
 

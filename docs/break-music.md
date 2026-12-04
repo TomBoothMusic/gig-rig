@@ -102,7 +102,7 @@ Built 5 Dec 2026 (Tom's ask: he is used to Bluetooth arriving on a fader, as on 
 How it differs from the break music:
 
 - **It is a plain fader.** It does not fade down by itself when you start playing, and nothing
-  brings it up or down but you.
+  brings it up or down but you (Tom's decision, 5 Dec 2026: it is easy to do by hand).
 - It starts **off** every time the app starts. Its level is remembered.
 - The phone can feed only one of the two at a time. Switching the fader on stops a break music
   that is playing **Phone**, and choosing **Phone** in the break music switches the fader off.
@@ -127,8 +127,6 @@ which returns it uses with the mixer off, and on Linux whether the phone's pipe 
   after them, so that the main recording stays free of it.
 - Which kinds of "started playing" should be ticked by default? Now only the foot switch.
 - Bluetooth only, or Wi-Fi as well, and from which phone?
-- Should the Bluetooth fader fade down by itself when you start playing, like the break music?
-  Now it does not.
 
 ## For developers
 
