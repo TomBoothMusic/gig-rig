@@ -88,7 +88,33 @@ of `docs/linux-setup.md`.
 Wi-Fi streaming is not set up by the script. AirPlay is the usual way and Tom's phone is not an
 iPhone, so it waits for a decision (see the open questions).
 
+## Bluetooth on its own fader
+
+Built 5 Dec 2026 (Tom's ask: he is used to Bluetooth arriving on a fader, as on his mixer).
+**Not proven on real hardware yet**, like the phone part above, and it needs the same set-up
+(steps 1 to 3 above). It only shows on the rig computer.
+
+1. On the phone or tablet page open **Mixer** and tap the **FX** bank, with the faders showing
+   the main mix. After the four effects there is a strip named **BT**.
+2. Tap **On** under its fader (it lights green). Play something on the phone.
+3. The fader is its level. Tap **On** again to silence it.
+
+How it differs from the break music:
+
+- **It is a plain fader.** It does not fade down by itself when you start playing, and nothing
+  brings it up or down but you (Tom's decision, 5 Dec 2026: it is easy to do by hand).
+- It starts **off** every time the app starts. Its level is remembered.
+- The phone can feed only one of the two at a time. Switching the fader on stops a break music
+  that is playing **Phone**, and choosing **Phone** in the break music switches the fader off.
+  Break music from a file and the Bluetooth fader can sound together.
+
+Like the break music it uses no input socket, goes to the main output only (never a loop, a
+recording or a monitor), and with the mixer off it comes out of the break music's two outputs.
+
 ## What the report says
+
+**Copy report** also has a **Bluetooth fader** part: on or off, its level, and whether the
+phone's pipe is there.
 
 **Copy report** has a **Break music** part: the folder and how many mixes are in it, what is
 playing and where it is up to, the fade times and which kinds of start are ticked, how many
@@ -121,6 +147,11 @@ which returns it uses with the mixer off, and on Linux whether the phone's pipe 
 - **The phone.** A named pipe, `~/gigrig/break-music.pipe`: raw 16-bit little-endian stereo at
   44.1 kHz and nothing else. The app nudges its reading speed by up to half a percent to follow
   the phone's clock.
+- **The Bluetooth fader** is `src/BluetoothChannel.*`: a second `BreakMusic` player that only ever
+  plays the phone, with every "fade when Tom plays" rule off. The engine adds it to the break
+  music's feed (`AudioEngine::processBlock`, `musicL`/`musicR`). `BreakMusic::pipeReader` keeps
+  the pipe to one reader. Its memory is `bluetooth.txt` (section `[bluetooth]`, key `level`:
+  on Tom's disk, never rename). Remote: state and live `bt`, orders `bt.on`, `bt.level`.
 - **Memory.** `~/.config/GigRig/break-music.txt` (`%APPDATA%\GigRig` on Windows): the level,
   the settings, the last mix and each mix's place. Its keys are saved on Tom's disk: never
   rename them, only add.

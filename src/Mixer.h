@@ -49,7 +49,8 @@ namespace gigrig
 constexpr int numMixChannels = 12;      // channel 9 (the duo partner's in-ear vocal) added 29 Nov 2026; 10 to 12 added 4 Dec 2026
 /** Channels 10, 11 and 12 (Tom, 4 Dec 2026): with the board's own kick pad the stomp needs no input of the
     interface, so an eight-input interface has eight sockets for leads and the mixer needs a channel for each.
-    They start switched off, on no socket, and an act saved before them switches them off again when it loads
+    They are named Channel 8, 9 and 10 (Tom: carry on counting the ordinary channels, not the in-ear ones),
+    start switched off, on no socket, and an act saved before them switches them off again when it loads
     (an act is every channel). Channels 1 to 9 keep their numbers: they are in act files on Tom's disk. */
 constexpr int firstSpareChannel = 9;
 constexpr int numMixFx = 4;

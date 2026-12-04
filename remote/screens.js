@@ -978,10 +978,10 @@ GR.screens.mixer = (root) =>
 
         const el = h ('div', { class: 'strip' + (o.dim ? ' dim' : '') + (o.cls ? ' ' + o.cls : ''), onpointerdown: () => pick (o.key) },
             h ('div', { class: 'strip-name' }, o.name, o.sub ? h ('small', { text: o.sub }) : null),
-            h ('button', { class: 'strip-open', onclick: o.open, 'aria-label': 'Open ' + o.name }, 'Open'),
+            o.open ? h ('button', { class: 'strip-open', onclick: o.open, 'aria-label': 'Open ' + o.name }, 'Open') : h ('div', { class: 'strip-open none' }),
             o.gr ? gr : h ('div', { class: 'gr none' }),
             f,
-            o.mute ? h ('button', { class: 'mute' + (o.muted ? ' on' : ''), onclick: o.mute }, 'Mute') : h ('div', { class: 'mute none' }));
+            o.mute ? h ('button', { class: 'mute' + (o.muted ? ' on' : '') + (o.muteCls ? ' ' + o.muteCls : ''), onclick: o.mute }, o.muteLabel || 'Mute') : h ('div', { class: 'mute none' }));
 
         tint (el, o.colour);
         built[o.key] = { el, o };
@@ -1037,6 +1037,18 @@ GR.screens.mixer = (root) =>
             }));
         });
 
+    // Bluetooth on its own fader (Tom, 5 Dec 2026): the phone's sound, to the main output only, so it is drawn
+    // beside the effects' returns while the faders show the main mix. Only on a rig that can play it.
+    const bt = GR.state.bt;
+    if (bank === 'fx' && bt && bt.can && (kind === 'main' || kind === 'fx'))
+        strips.push (strip ({
+            key: 'bt', name: 'BT', cls: 'fxret bt', colour: '', db: bt.level, dim: ! bt.on, sub: bt.on ? 'phone' : 'off',
+            change: (v) => { bt.level = v; GR.sendValue ('btlevel', { op: 'bt.level', value: v }); },
+            meter: (el) => { meters.bt = el; },
+            mute: () => { bt.on = ! bt.on; GR.send ({ op: 'bt.on', on: bt.on }, true); GR.render(); },
+            muted: bt.on, muteLabel: 'On', muteCls: 'bt-on',
+        }));
+
     if (bank === 'out')
         m.outputs.forEach ((out, o) =>
         {
@@ -1091,6 +1103,7 @@ GR.screens.mixer = (root) =>
         const set = (el, peak) => { if (el) { el.style.height = (GR.meterPos (peak) * 100) + '%'; el.className = peak >= 0.98 ? 'clip' : peak > 0.5 ? 'hot' : ''; } };
         meters.ch.forEach ((el, c) => set (el, l.mix.ch[c]));
         meters.fx.forEach ((el, f) => set (el, l.mix.fx[f]));
+        if (meters.bt && l.bt) set (meters.bt, l.bt.peak);
         meters.gr.forEach ((el, c) => { if (el) el.style.width = GR.clamp (-(l.mix.gr[c] || 0) / 18, 0, 1) * 100 + '%'; });
         meters.out.forEach ((el, o) => set (el, Math.max (l.mix.out[o][0], l.mix.out[o][1])));
         const lim = l.mix.limit || 0;

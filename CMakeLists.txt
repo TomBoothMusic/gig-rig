@@ -119,6 +119,7 @@ target_sources(GigRig PRIVATE
     src/BoardSelfTest.cpp
     src/BoardCheck.cpp
     src/BoardCheckSelfTest.cpp
+    src/BluetoothChannel.cpp
     src/BreakMusic.cpp
     src/BreakMusicPanel.cpp
     src/BreakMusicSelfTest.cpp

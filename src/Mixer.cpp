@@ -639,9 +639,10 @@ MixerSetup defaultMixerSetup()
         { "Vocal (IEM)", 5, false, 90.0f },
         { "Duo vocal (IEM)", 0, false, 90.0f },
         // The spare channels (4 Dec 2026): for the sockets a duo partner or a band fills. Off, on no socket.
-        { "Spare 1",        -1, false, 60.0f },
-        { "Spare 2",        -1, false, 60.0f },
-        { "Spare 3",        -1, false, 60.0f } };
+        // Named by Tom's count (4 Dec 2026): the eighth, ninth and tenth ordinary channels, the in-ear ones not counted.
+        { "Channel 8",      -1, false, 60.0f },
+        { "Channel 9",      -1, false, 60.0f },
+        { "Channel 10",     -1, false, 60.0f } };
 
     for (int c = 0; c < numMixChannels; ++c)
     {

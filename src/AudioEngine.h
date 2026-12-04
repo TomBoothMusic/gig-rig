@@ -4,6 +4,7 @@
 
 #include "AudioThreadOs.h"
 #include "BreakMusic.h"
+#include "BluetoothChannel.h"
 #include "Tuner.h"
 #include "Soundcheck.h"
 #include "LoopReplay.h"
@@ -260,6 +261,7 @@ public:
 
     /** The break music between sets (docs/break-music.md), and the knob that works it and the venue presets (ENC 5). */
     BreakMusic& breakMusic() noexcept               { return breakCore; }
+    BluetoothChannel& bluetooth() noexcept          { return btCore; }
     Tuner& tuner() noexcept                         { return tunerCore; }
     /** Virtual soundcheck: a recording's raw files played back into the sockets they came from. */
     Soundcheck& soundcheck() noexcept               { return checkCore; }
@@ -373,6 +375,8 @@ private:
     RigLock lockCore;       // before the kick pad, which keeps a pointer to it
     KickPad kickCore;
     BreakMusic breakCore;
+    BluetoothChannel btCore;        // Bluetooth on its own fader (5 Dec 2026)
+    std::vector<float> musicL, musicR;      // the break music and the Bluetooth fader together, when both sound
     Tuner tunerCore;
     Soundcheck checkCore;
     LoopReplay replay { loopCore, fxRack, kickCore };
