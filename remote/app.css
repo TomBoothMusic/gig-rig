@@ -1519,3 +1519,8 @@ html.rail .clock { font-size: 18px; }
 .chip.bank-pick { min-height: var(--tap); display: inline-flex; align-items: center; gap: 6px; }
 .chip.bank-pick.iem { border-color: var(--iem, teal); }
 .bank-at { display: inline-block; min-width: 20px; height: 20px; line-height: 20px; border-radius: 10px; background: rgba(0,0,0,.35); font-size: 12px; text-align: center; }
+.bank.layout { border-radius: 10px; border: 1px solid var(--line); font-size: 12px; }
+.bank.layout.on { background: var(--fill); border-color: var(--fill); color: var(--accent-ink); }
+.btn.mute-in { font-weight: 700; }
+.btn.mute-in.on { background: var(--bad); border-color: var(--bad); color: #fff; }
+.tag.in-mute { cursor: pointer; font-weight: 700; color: #fff; background: var(--bad); }

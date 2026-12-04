@@ -445,6 +445,7 @@ GR.makeDemoRig = (data) =>
         live.pages = { line: ! pgs.on ? 'Off' : pgs.output ? 'Sending to ' + pgs.output : (pages.mode === 2 ? 'Bluetooth keyboard' : pages.mode === 3 ? 'Bluetooth MIDI and keyboard' : 'Bluetooth MIDI') + ': tablet connected' + (pages.mode === 2 ? '' : ', Songbook Pro listening'),
                        board: !! pgs.on && ! pgs.output, mode: pgs.on && ! pgs.output ? pages.mode : 0, tablet: !! pgs.on && pgs.songs !== 'rig', last: pages.last };
 
+        live.inMute = !! (st().mixer.on && st().mixer.inMute);
         live.bt = { on: !! (st().bt && st().bt.on), peak: st().bt && st().bt.on ? 0.12 + 0.1 * Math.random() : 0 };
         const b = st().breakMusic;
         live.breakMusic = { playing: bm.playing, up: bm.up, fade: Math.round (bm.fade * bm.fade * 1000) / 1000, pos: bm.pos, len: 3483, mix: b.mix, level: b.level, knobOnBreak: bm.knobOnBreak, knob: knobScreen(),
@@ -1094,6 +1095,10 @@ GR.makeDemoRig = (data) =>
                 return ok();
             }
             case 'mix.on':              m.on = !! c.on; recFiles(); return ok();
+            case 'mix.muteIn':
+                if (c.on && ! m.on) return fail ('The mixer is off, so there is nothing to mute here.');
+                m.inMute = !! c.on;
+                return ok (m.inMute ? 'Inputs muted. Loops, break music and Bluetooth carry on.' : 'Inputs live again.');
             case 'rec.start':
                 if (rec.on) return fail ('It is already recording.');
                 recFiles();

@@ -415,6 +415,34 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
             check (browsed.isNotEmpty() && onMusic && held.contains ("BREAK MUSIC") && ! engine.venueKnob().onBreakMusic(),
                    "board knob: ENC 5 is the venue knob (a turn browses, a hold hands it to the break music, a second hold hands it back)");
 
+            // ENC 2 held is Mute inputs, for a set break; held again they are back. A turn or a short push of it does nothing,
+            // and with the mixer off it mutes nothing.
+            {
+                auto& mixer = engine.mixer();
+                const bool wasOn = mixer.isOn();
+                mixer.setOn (false);
+                event (K::down, 1);
+                const auto offLine = event (K::hold, 1);
+                event (K::up, 1);
+                const bool notOff = ! mixer.inputsMuted() && offLine.contains ("mixer");
+                mixer.setOn (true);
+                event (K::turn, 1, 1);
+                event (K::down, 1);
+                event (K::up, 1);
+                event (K::push, 1);
+                const bool notByPush = ! mixer.inputsMuted();
+                event (K::down, 1);
+                const auto mutedLine = event (K::hold, 1);
+                event (K::up, 1);
+                const bool muted = mixer.inputsMuted() && mutedLine.contains ("muted");
+                event (K::down, 1);
+                event (K::hold, 1);
+                event (K::up, 1);
+                check (notOff && notByPush && muted && ! mixer.inputsMuted(),
+                       "board knob: ENC 2 held mutes the inputs for a break and held again brings them back; a turn or a push of it does nothing, and with the mixer off nothing is muted");
+                mixer.setOn (wasOn);
+            }
+
             // ENC 6 turns what is picked on the board's screen; its push alone swaps fine and coarse.
             event (K::turn, 5, 3);
             event (K::turn, 5, -1);
@@ -423,7 +451,7 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
                    "board knob: ENC 6 sends its clicks and its push to the board's screen");
 
             check (event (K::turn, 1, 2) == "no job yet" && push (3) == "no job yet" && adjust.size() == 3,
-                   "board knob: ENC 2 to ENC 4 have no job yet and touch nothing");
+                   "board knob: a turn of ENC 2 and a push of ENC 4 have no job yet and touch nothing");
 
             // ENC 1 and ENC 6 pushed together for two seconds: locked, and neither release counts as a push.
             adjust.clear();

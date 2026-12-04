@@ -2198,6 +2198,8 @@ juce::String Mixer::reportText() const
     if (lastVenueNote.isNotEmpty())
         t << "Last venue load: " << lastVenueNote << "\n";
 
+    t << "Mute inputs: " << (inputsOff.load() ? "ON (every channel's live sound is silent; loops, break music and Bluetooth carry on)" : "off") << "\n";
+
     // Tom's own fader banks (5 Dec 2026): which faders the page draws together. They change no sound.
     if (banks.empty())
         t << "Fader banks: none made.\n";
@@ -2474,6 +2476,8 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
     for (int s = 0; s < numIns; ++s)
         loopFeed[(size_t) s] = feed[s];
 
+    const bool inputsOffNow = inputsOff.load (std::memory_order_relaxed);
+
     for (int c = 0; c < numMixChannels; ++c)
     {
         auto& ch = chans[(size_t) c];
@@ -2493,7 +2497,8 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
 
         float start, step;
         // The tuner: a guitar's live sound fades out here, before anything hears it (20 ms, no click).
-        const bool tuning = tuningGuitars && (tunerChannels.load (std::memory_order_relaxed) & (1u << c)) != 0;
+        // Mute inputs (a set break) silences every channel's live sound in the same place and the same way.
+        const bool tuning = inputsOffNow || (tuningGuitars && (tunerChannels.load (std::memory_order_relaxed) & (1u << c)) != 0);
         ch.trimG.advance (tuning ? 0.0f : ch.trim.load (std::memory_order_relaxed), tuning || ch.tunedOut ? fastStep * 0.5f : fastStep * 4.0f, n, start, step);
         ch.tunedOut = tuning || (ch.tunedOut && ch.trimG.now < ch.trim.load (std::memory_order_relaxed));
         for (int i = 0; i < n; ++i)

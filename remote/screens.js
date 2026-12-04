@@ -949,7 +949,7 @@ function bankEdit (at)
                     if (! items.length) return GR.toast ('Pick at least one fader for the bank.', true);
                     const i = old ? at : (GR.state.mixer.banks || []).length;
                     close();
-                    GR.send ({ op: 'mix.bank', i, name: name.trim(), items }).then (() => { GR.ui.mixBank = 'my' + i; GR.render(); });
+                    GR.send ({ op: 'mix.bank', i, name: name.trim(), items }).then ((r) => { if (r && r.ok !== false) { GR.ui.mixLayout = 'custom'; GR.ui.mixBank = 'my' + i; } GR.render(); });
                 } }, 'Done')),
         ];
     } });
@@ -1009,11 +1009,23 @@ GR.screens.mixer = (root) =>
         inBanks.push ({ id: 'in' + inBanks.length, from, to: Math.min (shown.length, from + per),
                         label: shown.length <= per ? 'Inputs' : 'In ' + (from + 1) + '-' + Math.min (shown.length, from + per) });
     // Tom's own banks come first (5 Dec 2026): the faders he reaches for in a gig, on one page, and the page opens on the first.
-    const myBanks = (m.banks || []).map ((b, i) => ({ id: 'my' + i, label: b.name, mine: b }));
-    const banks = myBanks.concat (inBanks, [{ id: 'fx', label: 'FX' }, { id: 'out', label: 'Outputs' }]);
+    // Tom's own banks (5 Dec 2026): the faders he reaches for in a gig. As on the CQ, one button swaps the row of tabs between
+    // his own (Custom) and the usual three (Standard). With banks made the screen opens on Custom; a new act has none, so Standard.
+    // On an upright phone a bank of more than five faders takes two tabs, so every fader stays wide enough for a thumb.
+    const myBanks = [];
+    (m.banks || []).forEach ((b, i) =>
+    {
+        const pages = Math.max (1, Math.ceil (b.items.length / per));
+        for (let pg = 0; pg < pages; ++pg)
+            myBanks.push ({ id: 'my' + i + (pg ? '.' + pg : ''), label: b.name + (pages > 1 ? ' ' + (pg + 1) : ''), mine: b, at: i, items: b.items.slice (pg * per, (pg + 1) * per) });
+    });
+    if (GR.ui.mixLayout !== 'custom' && GR.ui.mixLayout !== 'standard') GR.ui.mixLayout = myBanks.length ? 'custom' : 'standard';
+    const custom = GR.ui.mixLayout === 'custom' && myBanks.length > 0;
+    const banks = custom ? myBanks : inBanks.concat ([{ id: 'fx', label: 'FX' }, { id: 'out', label: 'Outputs' }]);
     const bank = banks.some ((b) => b.id === GR.ui.mixBank) ? GR.ui.mixBank : banks[0].id;
-    const inBank = inBanks.find ((b) => b.id === bank);
-    const mine = (myBanks.find ((b) => b.id === bank) || {}).mine;
+    const inBank = inBanks.find ((b) => b.id === bank && ! custom);
+    const myTab = custom ? myBanks.find ((b) => b.id === bank) : null;
+    const mine = myTab ? myTab.mine : null;
 
     const views = mixViews();
     if (! views.some ((v) => v.id === GR.ui.mixView)) GR.ui.mixView = 'main';
@@ -1115,7 +1127,7 @@ GR.screens.mixer = (root) =>
             }));
         };
 
-    if (bank === 'fx') m.fx.forEach (fxStrip);
+    if (! custom && bank === 'fx') m.fx.forEach (fxStrip);
 
     // Bluetooth on its own fader (Tom, 5 Dec 2026): the phone's sound, to the main output only, so it is drawn
     // beside the effects' returns while the faders show the main mix. Only on a rig that can play it.
@@ -1129,7 +1141,7 @@ GR.screens.mixer = (root) =>
             muted: bt.on, muteLabel: 'On', muteCls: 'bt-on',
         }));
 
-    if (bank === 'fx' && bt && bt.can && (kind === 'main' || kind === 'fx')) btStrip();
+    if (! custom && bank === 'fx' && bt && bt.can && (kind === 'main' || kind === 'fx')) btStrip();
 
     const outStrip = (out, o) =>
         {
@@ -1144,11 +1156,11 @@ GR.screens.mixer = (root) =>
             }));
         };
 
-    if (bank === 'out') m.outputs.forEach (outStrip);
+    if (! custom && bank === 'out') m.outputs.forEach (outStrip);
 
     // One of Tom's own banks: its faders in his order. One that is not there on this rig (Bluetooth on a laptop) is left out.
     if (mine)
-        mine.items.forEach ((key) =>
+        myTab.items.forEach ((key) =>
         {
             const i = Number (key.replace (/\D+/g, '')), what = key.replace (/\d+$/, '');
             if (what === 'ch' && m.channels[i])         chStrip (m.channels[i], i);
@@ -1160,19 +1172,29 @@ GR.screens.mixer = (root) =>
     const limit = h ('span', { class: 'tag' });
 
     // What the faders send to only matters to the inputs and the effects; an output's fader is its own level.
-    const sendViews = bank === 'fx' ? views.filter ((v) => ! v.id.startsWith ('fx')) : views;
-    const sendsRow = bank === 'out' ? h ('p', { class: 'hint sends-none', text: 'Output levels' })
+    const onFx = ! custom && bank === 'fx';
+    const sendViews = onFx ? views.filter ((v) => ! v.id.startsWith ('fx')) : views;
+    const sendsRow = ! custom && bank === 'out' ? h ('p', { class: 'hint sends-none', text: 'Output levels' })
         : mine ? h ('div', { class: 'sends' }, h ('span', { class: 'hint', text: 'Main levels' }),
-                    h ('button', { class: 'btn tiny', onclick: () => bankEdit ((m.banks || []).indexOf (mine)) }, 'Edit bank'))
+                    h ('button', { class: 'btn tiny', onclick: () => bankEdit (myTab.at) }, 'Edit bank'))
         : h ('div', { class: 'sends' },
-            h ('span', { class: 'hint', text: bank === 'fx' ? 'Returns to' : 'Sends on faders' }),
-            GR.chips (sendViews, bank === 'fx' && kind === 'fx' ? 'main' : view, (id) => { GR.ui.mixView = id; GR.render(); }, 'scroll'));
+            h ('span', { class: 'hint', text: onFx ? 'Returns to' : 'Sends on faders' }),
+            GR.chips (sendViews, onFx && kind === 'fx' ? 'main' : view, (id) => { GR.ui.mixView = id; GR.render(); }, 'scroll'));
 
     const bankTabs = h ('div', { class: 'banks', role: 'tablist', 'aria-label': 'Fader banks' }, banks.map ((b) =>
         h ('button', { class: 'bank' + (b.id === bank ? ' on' : '') + (b.mine ? ' mine' : ''), role: 'tab', 'aria-selected': b.id === bank ? 'true' : 'false', onclick: () => { GR.ui.mixBank = b.id; GR.render(); } }, b.label)));
-    bankTabs.style.gridTemplateColumns = 'repeat(' + banks.length + ', minmax(0, 1fr))';
-    if (myBanks.length) bankTabs.classList.add ('has-mine');
-    const stripsRow = h ('div', { class: 'strips ' + (bank === 'out' || mine ? 'v-main' : bank === 'fx' && kind === 'fx' ? 'v-main' : viewNow.cls) }, strips);
+    // Custom / Standard: lit while the tabs are Tom's own. With no bank made yet it goes straight to making one.
+    bankTabs.append (h ('button', { class: 'bank layout' + (custom ? ' on' : ''), 'aria-pressed': custom ? 'true' : 'false', title: 'Your own banks, or the standard three',
+        onclick: () =>
+        {
+            if (! myBanks.length) return bankEdit (-1);
+            GR.ui.mixLayout = custom ? 'standard' : 'custom';
+            GR.ui.mixBank = null;
+            GR.render();
+        } }, 'Custom'));
+    bankTabs.style.gridTemplateColumns = 'repeat(' + banks.length + ', minmax(0, 1fr)) minmax(64px, 0.5fr)';
+    if (custom) bankTabs.classList.add ('has-mine');
+    const stripsRow = h ('div', { class: 'strips ' + (mine || bank === 'out' ? 'v-main' : bank === 'fx' && kind === 'fx' ? 'v-main' : viewNow.cls) }, strips);
     stripsRow.style.gridTemplateColumns = 'repeat(' + Math.max (per, strips.length) + ', minmax(0, 1fr))';
 
     // Presets, the limiter and Mixer off share one row with what the faders send to (Tom, 3 Dec 2026), so the faders get the height.
@@ -1184,6 +1206,9 @@ GR.screens.mixer = (root) =>
                 h ('button', { class: 'btn mix-presets', onclick: presetSheet, title: (m.act || 'no act') + ' / ' + (m.venue || 'no venue') },
                     h ('b', { text: 'Presets' }), h ('small', { class: 'setups-now', text: (m.act || 'no act') + ' / ' + (m.venue || 'no venue') })),
                 h ('button', { class: 'btn mix-banks', onclick: bankSheet, title: 'Your own fader banks' }, 'Banks'),
+                // Mute inputs, for a set break: every channel's live sound, never the break music or Bluetooth. Lit red while on.
+                h ('button', { class: 'btn mute-in' + (m.inMute ? ' on' : ''), 'aria-pressed': m.inMute ? 'true' : 'false', title: 'Mute every input for a break',
+                               onclick: () => { m.inMute = ! m.inMute; GR.send ({ op: 'mix.muteIn', on: m.inMute }).then (() => GR.render()); } }, 'Mute in'),
                 limit,
                 h ('button', { class: 'btn tiny ghost', onclick: () => GR.ask ('Switch the mixer off? The rig goes back to sounding exactly as it did without a mixer, at once.', 'Switch the mixer off',
                     () => GR.send ({ op: 'mix.on', on: false }), { danger: true }) }, 'Mixer off'))),

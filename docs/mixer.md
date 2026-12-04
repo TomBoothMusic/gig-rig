@@ -605,8 +605,13 @@ menu away. A solo night and a duo night want different pages, so there can be se
   **New bank**. Type a name, then tap the faders in the order you want them from left to right
   (each shows its place as a number; tap again to take it out), then **Done**. **Edit** and
   **Remove** are on the same page, and **Edit bank** is above the faders of a bank.
-- **Where they show.** Your banks are the first tabs on the Mixer screen, before Inputs, with an
-  amber top edge, and the screen opens on the first one.
+- **Custom and Standard.** As on the CQ, one button at the right end of the row of tabs, **Custom**,
+  swaps the tabs between your own banks (lit) and the standard three, Inputs, FX and Outputs. With
+  banks made, the screen opens on Custom. A new act has no banks, so it shows Standard: set the act
+  up there, where every channel is in its numbered place, then make your banks. Tapping **Custom**
+  with no bank made goes straight to making one.
+- **On an upright phone** a bank of more than five faders takes two tabs ("Solo 1", "Solo 2"), so
+  every fader stays wide enough for a thumb and nothing has to be dragged sideways near a mute.
 - **In one of your banks every fader is its own level** in the main mix: a channel's fader, a
   reverb's return, an output's level. The row that chooses what the faders send to belongs to
   the Inputs and FX tabs, so sends to a monitor are still set there.
@@ -631,6 +636,28 @@ menu away. A solo night and a duo night want different pages, so there can be se
   fill's own fader sets the balance between them. Put Main and Fill 1 side by side in a bank to
   have both under one hand. A group fader for other things is not built.
 - The report's MIXER part has a **Fader banks** line naming each bank and its faders.
+
+### Mute inputs: for a set break (5 Dec 2026)
+
+Tom's ask: one control that silences the microphones, the instruments and the stomp while the
+break music plays, in place of muting every channel by hand.
+
+- **What it does.** Every channel's live sound fades out where it enters the channel (in a
+  fiftieth of a second, no click). So it is gone from the main mix, both monitors, the fills, the
+  reverbs and delays, and nothing new can be looped. It is not a master mute.
+- **What it leaves alone.** The break music and the Bluetooth fader play on exactly as loud. A
+  loop that is already playing carries on (stop it with your foot as usual), and a reverb or
+  delay tail rings out.
+- **Your own mutes are not touched.** A channel you had muted is still muted afterwards, and one
+  you had not is back exactly as it was.
+- **Where it is.** **Mute in** on the Mixer screen, in the row above the faders: it turns red
+  while the inputs are muted. On the board, **hold ENC 2 (MON 1) for one second**; hold it again
+  to bring the inputs back. The carry lock locks it like every other control.
+- **You cannot miss that it is on.** A red **INPUTS MUTED** chip sits in the top bar of every
+  screen. Tapping the chip brings the inputs back.
+- **It always starts off.** It is never saved with an act or remembered over a restart, so the
+  rig cannot start a gig with silent inputs. It needs the mixer on.
+- The report's MIXER part has a **Mute inputs** line.
 
 ### Channel names (4 Dec 2026)
 

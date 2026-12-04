@@ -269,6 +269,19 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                  && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":40,\"key\":\"fader\",\"value\":0}")) && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"volume\",\"value\":0}")),
                "remote: faders, sends, effect returns and the output level are set from the page, kept inside their limits, and moving them does not switch the mixer on");
 
+        // Mute inputs (5 Dec 2026): for a set break, from the page. It needs the mixer on, and touches no channel's own mute.
+        {
+            const bool wasOn = mixer.isOn();
+            mixer.setOn (false);
+            const bool refusedOff = ! fine (cmd ("{\"op\":\"mix.muteIn\",\"on\":true}")) && ! mixer.inputsMuted() && ! (bool) api.state()["mixer"]["inMute"];
+            mixer.setOn (true);
+            const bool muted = fine (cmd ("{\"op\":\"mix.muteIn\",\"on\":true}")) && mixer.inputsMuted() && (bool) api.state()["mixer"]["inMute"] && (bool) api.live()["inMute"]
+                                 && ! mixer.setup().channel[0].mute;
+            const bool live = fine (cmd ("{\"op\":\"mix.muteIn\",\"on\":false}")) && ! mixer.inputsMuted() && ! (bool) api.live()["inMute"];
+            mixer.setOn (wasOn);
+            check (refusedOff && muted && live, "remote: Mute inputs is switched on and off from the page, every screen is told while it is on, and with the mixer off it says why not");
+        }
+
         // Tom's own fader banks (5 Dec 2026): made, changed and removed from the page; a bank moves no fader.
         {
             const auto before = mixer.setup().channel[0].faderDb;

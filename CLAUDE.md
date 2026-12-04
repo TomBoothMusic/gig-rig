@@ -149,6 +149,13 @@ in it** (checks). Only the plain compressor has a key (Tom: not every compressor
 `src/MixerSelfTest.cpp`), kept by `Mixer::faderBanks` and **saved with the act** (`[fader bank N]`, keys `name` and `faders`, and the fader
 words: on Tom's disk, never rename, only add); an act saved before them has none. Order `mix.bank`. **A bank only says what the page draws:
 it must change nothing that is heard** (a check). A DCA was left out on purpose: a fill that follows the main mix is already after the main fader.
+The page's **Custom** button swaps the tabs between his banks and the standard three (`GR.ui.mixLayout`, the page's own choice, not saved);
+on a phone a bank of more than five faders takes two tabs.
+
+**Mute inputs** (5 Dec 2026, Tom's ask, for set breaks; `docs/mixer.md`, "Mute inputs"): `Mixer::setInputsMuted` fades every channel's live
+sound out where it enters the channel, the tuner's way (`inputsOffNow` in `Mixer::process`). **It must never touch the break music, the
+Bluetooth fader or a channel's own mute, and it is never saved: the rig always starts with it off** (checks in `BreakMusicSelfTest.cpp`).
+Order `mix.muteIn`, state `mixer.inMute`, live `inMute` (the red INPUTS MUTED chip on every screen); on the board, ENC 2 held (`BoardKnobs`).
 
 ## Recording
 

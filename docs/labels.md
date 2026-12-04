@@ -186,6 +186,9 @@ for an effect or an output), then the button down the left that holds the contro
 | **Inputs**, **FX**, **Outputs** (Mixer) | The three fader banks. FX was "Effects". |
 | **+ Ch** (Mixer, after the last input fader) | Set up a spare channel (channels 10 to 12): opens its page. Shown while one is still off. |
 | **BT** (Mixer, FX bank, after the four effects; the rig computer only) | The Bluetooth fader: a phone's sound to the main output. Its **On** button lights green when it is sounding. |
+| **Custom** (Mixer, right end of the fader tabs) | Lit: the tabs are your own banks. Not lit: the standard Inputs, FX and Outputs |
+| **Mute in** (Mixer, beside Banks) | Mute inputs: every microphone, instrument and the stomp, for a set break. Red while on. Never the break music or Bluetooth |
+| **INPUTS MUTED** (top of every screen, red) | Mute inputs is on. Tap it to bring the inputs back |
 | **Banks** (Mixer, beside Presets) | Your own fader banks: make, change or remove a page of the faders you choose. Saved with the act. |
 | **Edit bank** (Mixer, above the faders of one of your banks) | Change that bank's name and faders |
 | **Main levels** (Mixer, on one of your banks) | Every fader on this page is its own level in the main mix, not a send |

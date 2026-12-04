@@ -190,7 +190,9 @@ that file too, so the app's self-test checks it against bouncing pretend contact
 - **ENC 6** turns whatever is picked on the board's screen (the remote page opened with `?board`
   on the end, which on the test board is the tablet), and its push swaps fine and coarse steps.
 - **ENC 1 and ENC 6 pushed together for 2 seconds** lock and unlock the rig (`docs/carry-lock.md`).
-- ENC 1 to ENC 4 have no job yet: they are only reported.
+- ENC 2 (MON 1) **held for one second** is **Mute inputs**, for a set break; held again, the inputs are back
+  (5 Dec 2026; `docs/mixer.md`, "Mute inputs"). Its turn and its short push have no job yet.
+- ENC 1, ENC 3 and ENC 4 have no job yet: they are only reported.
 - The board's screen (the `?board` page) shows for a moment what ENC 1 to ENC 5 just did, in words
   ("ENC 2 (MON 1): no job yet", "ENC 5 (PA/VENUE): Venue: ..."), and lights each footswitch while it is down,
   so every switch and knob can be checked against the screen.

@@ -298,6 +298,7 @@ juce::var RemoteApi::mixerJson()
     m->setProperty ("monitorsChanged", mixer.monitorsChanged());
     readLists();
     m->setProperty ("acts", strings (actList));
+    m->setProperty ("inMute", mixer.inputsMuted());      // Mute inputs, for a set break (5 Dec 2026)
     // Tom's own fader banks (5 Dec 2026): each a name and the faders it shows, as the page names them ("ch3", "fx0", "out1", "bt").
     {
         juce::Array<juce::var> list;
@@ -1085,6 +1086,7 @@ juce::var RemoteApi::live()
     // The clock on every screen and the health warning's chip (4 Dec 2026, docs/health-warning.md).
     {
         const auto now = juce::Time::currentTimeMillis();
+        l->setProperty ("inMute", engine.mixer().isOn() && engine.mixer().inputsMuted());     // the INPUTS MUTED chip on every screen
         l->setProperty ("clk", rigclock::text (rigclock::minutesNow (now)));
         l->setProperty ("clkShift", rigclock::shiftMinutes());
         const auto w = healthLog != nullptr ? healthLog->warning (now) : HealthLog::Warning();
@@ -1882,6 +1884,18 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
     if (op == "mix.on")
     {
         mixer.setOn ((bool) c.getProperty ("on", false));
+        return {};
+    }
+
+    // Mute inputs (5 Dec 2026): a set break. Every channel's live sound, and nothing else.
+    if (op == "mix.muteIn")
+    {
+        const bool on = (bool) c.getProperty ("on", false);
+        if (on && ! mixer.isOn())
+            return "The mixer is off, so there is nothing to mute here.";
+
+        mixer.setInputsMuted (on);
+        answer = on ? "Inputs muted. Loops, break music and Bluetooth carry on." : "Inputs live again.";
         return {};
     }
 
