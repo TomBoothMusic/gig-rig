@@ -109,7 +109,7 @@ input socket --> chain (effect 1 -> effect 2 -> ...) --> chain level --> Listen 
   keeping each band a fixed band-pass filter and only changing how much of it is added or
   taken away, as the GE-7's own circuit does. Use the same idea for any EQ-like effect.
 - The compressor (`src/effects/comp/`) has no look-ahead, so its latency is 0. Ids: `comp`
-  (`input`, `output`, `attack`, `release`, `ratio`, `mix`) and `eq` (`b100` ... `b6k4`, `level`).
+  (`input`, `output`, `attack`, `release`, `ratio`, `mix`, `listencut`) and `eq` (`b100` ... `b6k4`, `level`).
 
 
 ## Time effects and the song's tempo
@@ -201,11 +201,18 @@ in the Effects tab too. None adds delay.
 
 | Id | Folder | What | Settings |
 |---|---|---|---|
-| `la2a` | `src/effects/la2a/` | LA-2A style optical leveller: slow, programme-dependent release | `reduction`, `gain`, `mode` (Compress, Limit) |
+| `la2a` | `src/effects/la2a/` | LA-2A style optical leveller: slow, programme-dependent release | `reduction`, `gain`, `mode` (Compress, Limit), `listencut` |
 | `warmth` | `src/effects/warmth/` | Valve-desk colour with the loudness held steady as Drive rises | `drive`, `colour`, `level`, `mix` |
 | `enhancer` | `src/effects/enhancer/` | Source enhancer in the style of the Portico 5045: turns a microphone down by a set depth between phrases, never shut | `threshold`, `depth`, `time` (A to F), `mode` (RMS, Peak) |
 | `tape` | `src/effects/tape/` | Tape machine: soft squeeze on peaks, head bump, softer top | `drive`, `speed` (7.5, 15, 30), `level` |
 | `buscomp` | `src/effects/buscomp/` | Desk-style bus compressor | `threshold`, `ratio`, `attack`, `release`, `makeup`, `listencut`, `mix` |
+
+**Every compressor has `listencut`** (label SC HPF, 4 Dec 2026): a 12 dB an octave low cut on what it
+listens to, never on the sound, 20 Hz (shown as Off, and then not there at all) to 500 Hz. One helper
+adds it, `Effect::addListenCut`, and one small struct does it, `ListenCut` (both in `Effect.h`): a new
+compressor uses those two, and `listenCutChecks` in `EffectChecks.cpp` then holds it to the same checks
+(add it to that function's list, which fails the build if a compressor is left out). `comp`, `la2a` and
+the mixer's `mixcomp` start at Off; `buscomp` keeps its older 60 Hz start and its gentler 6 dB filter.
 
 Each has its own character checks beside the standard ones. In the mixer, `enhancer`, `warmth` and `la2a`
 sit on every channel and `buscomp` and `tape` on every output (`docs/mixer.md`).

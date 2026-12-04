@@ -334,6 +334,7 @@ juce::var RemoteApi::mixerJson()
         o->setProperty ("fader", tidy (ch.faderDb));
         o->setProperty ("pan", tidy (ch.pan));
         o->setProperty ("link", ch.link);
+        o->setProperty ("compKey", ch.compKey + 1);        // the compressor's key: a channel number, 0 = none (4 Dec 2026)
         o->setProperty ("linked", c > 0 && now.channel[(size_t) c - 1].link);      // the right side of the channel before it
         o->setProperty ("mon", floats (ch.monDb.data(), numMixMonitors));
         o->setProperty ("fill", floats (ch.fillDb.data(), numMixFills));
@@ -1842,6 +1843,15 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         else if (key == "pan")          ch.pan = db (-1.0f, 1.0f);
         else if (key == "trim")         ch.trimDb = db (-24.0f, 24.0f);
         else if (key == "on")           ch.on = (bool) value;
+        else if (key == "compKey")
+        {
+            // The compressor's key: another channel's number, or 0 for none.
+            const int k = (int) value;
+            if (k < 0 || k > numMixChannels || k == i + 1)
+                return "A compressor's key is another channel's number, or 0 for none.";
+
+            ch.compKey = k - 1;
+        }
         else if (key == "mon0")         ch.monDb[0] = db (mixOffDb, 10.0f);
         else if (key == "mon1")         ch.monDb[1] = db (mixOffDb, 10.0f);
         else if (key == "fill0")        ch.fillDb[0] = db (mixOffDb, 10.0f);

@@ -700,6 +700,140 @@ void runMixerSelfTest (const Check& check)
                "rearrange: three changes of order made quicker than the warm-up still end on the last one asked for");
     }
 
+    // ---- The compressor's key (4 Dec 2026): one channel ducked by another, live and looped ----
+    {
+        // The voice stands in for the stomp (the key), the acoustic for the bass (the channel turned down).
+        const auto keyedSetup = [] (int key)
+        {
+            auto s = bareSetup();
+            s.channel[0].on = true;   s.channel[0].socket = vocalSocket;      s.channel[0].faderDb = mixOffDb;     // the key is heard by the compressor whatever its fader does
+            s.channel[1].on = true;   s.channel[1].socket = acousticSocket;
+            auto& comp = s.channel[1].strip.slots[stripComp];
+            comp.on = true;
+            comp.setParam ("threshold", -30.0f);
+            comp.setParam ("ratio", 8.0f);
+            comp.setParam ("attack", 1.0f);
+            comp.setParam ("release", 50.0f);
+            s.channel[1].compKey = key;
+            return s;
+        };
+        const auto acousticOnly = [] (double rate) { return [rate] (int socket, juce::int64 t) { return socket == acousticSocket ? tone (acousticHz, 0.1, t, rate) : 0.0f; }; };
+        const auto both = [] (double rate, double keyHz) { return [rate, keyHz] (int socket, juce::int64 t) { return socket == acousticSocket ? tone (acousticHz, 0.1, t, rate) : socket == vocalSocket ? tone (keyHz, 0.1, t, rate) : 0.0f; }; };
+        const auto level = [] (Bench& b) { return strength (b.last (4, 0.2), acousticHz, b.rate); };
+
+        Bench b;
+        b.engine.mixer().setAll (keyedSetup (0));
+        b.engine.mixer().setOn (true);
+        b.source = acousticOnly (b.rate);
+        b.run (0.6);
+        const double alone = level (b);
+        const float meterAlone = b.engine.mixer().channelCompDb (1);
+        b.source = both (b.rate, vocalHz);
+        b.run (0.6);
+        const double ducked = level (b);
+        const float meterDucked = b.engine.mixer().channelCompDb (1);
+        const double duckDb = 20.0 * std::log10 (ducked / alone);
+        check (std::abs (alone / 0.1 - 1.0) < 0.01 && meterAlone < 0.1f && duckDb < -6.0 && duckDb > -11.0 && meterDucked > 6.0f
+                 && strength (b.last (4, 0.2), vocalHz, b.rate) < 1.0e-5,
+               "key: a channel's compressor with another channel as its key listens to that channel, not its own: 10 dB over the threshold by itself it is left alone ("
+                   + db (alone) + "), and the key sounding turns it down by " + juce::String (-duckDb, 1) + " dB (meter " + juce::String (meterDucked, 1)
+                   + " dB), with the key's fader fully down");
+
+        // The key through the SC HPF: a low thump as the key, cut out of what the compressor hears.
+        b.source = both (b.rate, 50.0);
+        b.run (0.6);
+        const double thump = 20.0 * std::log10 (level (b) / alone);
+        auto cut = keyedSetup (0);
+        cut.channel[1].strip.slots[stripComp].setParam ("listencut", 400.0f);
+        b.engine.mixer().setAll (cut);
+        b.run (0.6);
+        const double thumpCut = 20.0 * std::log10 (level (b) / alone);
+        check (thump < -6.0 && std::abs (thumpCut) < 0.3,
+               "key: the SC HPF works on the key: a 50 Hz key turns the channel down by " + juce::String (-thump, 1) + " dB, and by " + juce::String (-thumpCut, 2) + " dB with SC HPF at 400 Hz");
+
+        // Taking the key away and giving it back while a note plays: no click, and never louder than the note.
+        b.engine.mixer().setAll (keyedSetup (0));
+        b.source = both (b.rate, vocalHz);
+        b.run (0.5);
+        const auto duckedSound = b.last (4, 0.2);
+        const auto from = b.heard[4].size();
+        b.engine.mixer().setAll (keyedSetup (-1));
+        b.run (0.25);
+        b.engine.mixer().setAll (keyedSetup (0));
+        b.run (0.25);
+        const std::vector<float> change (b.heard[4].begin() + (std::ptrdiff_t) from, b.heard[4].end());
+        check (biggestStep (change) <= 0.1f * (float) (twoPi * acousticHz / b.rate) * 1.1f && peak (change) <= 0.1f * 1.02f && peak (duckedSound) < 0.06f,
+               "key: taking a key away and putting it back while a note plays has no click and no swell (biggest step " + juce::String (biggestStep (change), 5)
+                   + ", the note at full level " + juce::String (0.1 * twoPi * acousticHz / b.rate, 5) + "; loudest " + juce::String (peak (change), 4) + ")");
+
+        // Loops. The loop is recorded while the key sounds, and still holds the channel at full level: the
+        // ducking is not in the loop. Played back, the loop is ducked by the key like the live sound.
+        Bench l;
+        l.engine.mixer().setAll (keyedSetup (0));
+        l.engine.mixer().setOn (true);
+        l.engine.looper().setSong (mixerSong());
+        l.source = both (l.rate, vocalHz);
+        l.run (0.3);
+        l.tap (1);
+        l.run (1.0);
+        l.tap (1);
+        l.run (0.2);
+        l.source = [] (int, juce::int64) { return 0.0f; };
+        l.run (0.6);
+        const double loopAlone = level (l);
+        l.source = [&l] (int socket, juce::int64 t) { return socket == vocalSocket ? tone (vocalHz, 0.1, t, l.rate) : 0.0f; };
+        l.run (0.6);
+        const double loopDucked = 20.0 * std::log10 (level (l) / loopAlone);
+        check (std::abs (loopAlone / 0.1 - 1.0) < 0.02 && std::abs (loopDucked - duckDb) < 0.5,
+               "key: a loop recorded while the key sounded holds the channel at full level (" + db (loopAlone) + "): the ducking is never in a loop. Playing, the loop is turned down by the key like the live sound ("
+                   + juce::String (-loopDucked, 1) + " dB)");
+
+        // With no key the compressor is the ordinary one in its place in the strip: a rig that had a key and
+        // lost it plays sample for sample what one that never had a key plays.
+        Bench never, had;
+        never.engine.mixer().setAll (keyedSetup (-1));
+        never.engine.mixer().setOn (true);
+        had.engine.mixer().setAll (keyedSetup (-1));
+        had.engine.mixer().setOn (true);
+        for (auto* x : { &never, &had })
+            x->source = both (x->rate, vocalHz);
+        never.run (0.3);
+        had.run (0.3);
+        had.engine.mixer().setAll (keyedSetup (0));
+        never.run (0.3);
+        had.run (0.3);
+        had.engine.mixer().setAll (keyedSetup (-1));
+        never.run (1.5);
+        had.run (1.5);
+        const float apart = worstDifference (never.last (4, 0.2), had.last (4, 0.2));
+        const double own = 20.0 * std::log10 (level (never) / 0.1);
+        check (apart < 1.0e-6f && own < -6.0,
+               "key: with the key set back to Off the compressor is the ordinary one again, listening to its own channel (" + juce::String (-own, 1)
+                   + " dB down), as on a rig that never had a key (worst difference " + juce::String (apart, 8) + ")");
+
+        // The files: a key is one line in the channel's part of an act; no key, no line; a channel is never its own key.
+        Mixer mixer;
+        const auto plainAct = mixer.actText();
+        auto s = defaultMixerSetup();
+        s.channel[4].compKey = 2;
+        mixer.setAll (s);
+        const auto text = mixer.stateText();
+        Mixer other;
+        other.loadStateText (text);
+        Mixer odd;
+        odd.loadStateText ("[channel 3]\ncompkey=3\n[channel 4]\ncompkey=77\n[channel 5]\ncompkey=1\n");
+        check (! plainAct.contains ("compkey") && mixer.actText().contains ("compkey=3") && other.setup().channel[4].compKey == 2 && other.setup().channel[3].compKey == -1
+                 && odd.setup().channel[2].compKey == -1 && odd.setup().channel[3].compKey == -1 && odd.setup().channel[4].compKey == 0,
+               "key: a compressor's key is kept in the act and the rig's memory as one line (compkey), an act with no key saves exactly as before, and a channel keyed to itself or to a channel that does not exist has no key");
+
+        auto offKey = defaultMixerSetup();
+        offKey.channel[4].compKey = 5;                          // Duo vocal, off
+        offKey.channel[4].strip.slots[stripComp].on = true;
+        mixer.setAll (offKey);
+        check (mixer.warnings().joinIntoString ("\n").contains ("its compressor's key is channel 6") && mixer.reportText().contains ("KEY from channel 6"),
+               "key: the report says which channel is a compressor's key, and warns when that channel is off");
+    }
+
     // ---- Rearrange: the order in act files and the rig's memory, and what a stereo pair does with it ----
     {
         Mixer mixer;

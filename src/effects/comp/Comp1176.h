@@ -30,7 +30,8 @@ private:
     void onReset() noexcept override;
     void processChunk (float* const* ch, int numCh, int n) noexcept override;
 
-    int pInput, pOutput, pAttack, pRelease, pRatio, pMix;
+    int pInput, pOutput, pAttack, pRelease, pRatio, pMix, pListenCut;
+    ListenCut listen;          // SC HPF: a low cut on what the detector hears, never on the sound
     double env = 0.0;          // detected level, linear
     double grFast = 0.0, grSlow = 0.0;   // gain reduction in dB (positive = turned down), two release stages
     double meterDb = 0.0;

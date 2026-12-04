@@ -24,7 +24,8 @@ user (the blank-slate starter) can be built from this page.
 | **Thresh** | Threshold. |
 | **Makeup** | Make-up gain after a compressor. |
 | **Knee** | 0 dB is a hard knee. |
-| **SC HPF** | Side-chain high-pass on the bus compressor: it ignores bass below this. Was "Ignore bass below". |
+| **SC HPF** | Side-chain high-pass, on every compressor: a low cut on what the compressor listens to, never on the sound. Fully down is **Off**. Was "Ignore bass below" on the bus compressor. |
+| **Key** | On a channel's Compressor: the other channel it listens to in place of its own (the stomp ducking the bass). **Off** is an ordinary compressor. **Post looper** beside it: with a key it works after the looper, so loops are ducked too. |
 | **Detect** | What the source enhancer measures: RMS or peak. Was "Listens to". |
 | **Fdbk** | Feedback of a delay. Was "Repeats". |
 | **Sync**, **Div** | A delay follows the tempo, and the note value it plays. Was "Follow tempo" and "Note value". |
@@ -67,7 +68,7 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Meter: GR, OFF** | The peak limiter's in/out switch, as that unit has it: GR is in (the meter shows gain reduction), OFF is out. |
 | **Engage** | The source enhancer's in/out button. |
 | **Time Constant** | The source enhancer's Time, as a stepped switch (A to F, fast to slow). |
-| **SC HPF** | The bus compressor's side-chain high-pass: bass below it does not make it compress. |
+| **SC HPF** | On every compressor's face: its side-chain high-pass. Bass below it does not make it compress. Fully down is Off. |
 | **Attack ms**, **Release s** | The bus compressor's stepped switches, in milliseconds and seconds. |
 | **LF**, **HF** | The Channel EQ's low and high bands. |
 | **Reverb Time** | The plate's needle: it shows the Decay setting, not a sound. |

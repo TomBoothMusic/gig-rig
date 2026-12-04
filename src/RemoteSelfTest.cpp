@@ -269,6 +269,18 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                  && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":40,\"key\":\"fader\",\"value\":0}")) && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"volume\",\"value\":0}")),
                "remote: faders, sends, effect returns and the output level are set from the page, kept inside their limits, and moving them does not switch the mixer on");
 
+        // The compressor's key (4 Dec 2026): another channel's number, 0 for none, never its own.
+        {
+            const bool none = (int) api.state()["mixer"]["channels"][4]["compKey"] == 0;
+            const bool set = fine (cmd ("{\"op\":\"mix.ch\",\"c\":4,\"key\":\"compKey\",\"value\":3}")) && mixer.setup().channel[4].compKey == 2
+                               && (int) api.state()["mixer"]["channels"][4]["compKey"] == 3;
+            const bool refused = ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":4,\"key\":\"compKey\",\"value\":5}")) && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":4,\"key\":\"compKey\",\"value\":99}"))
+                                 && mixer.setup().channel[4].compKey == 2;
+            const bool cleared = fine (cmd ("{\"op\":\"mix.ch\",\"c\":4,\"key\":\"compKey\",\"value\":0}")) && mixer.setup().channel[4].compKey == -1;
+            check (none && set && refused && cleared,
+                   "remote: a channel compressor's key is chosen from the page (mix.ch, compKey) and taken away again, and its own channel or a channel that does not exist is refused");
+        }
+
         // Rearrange (3 Dec 2026): a channel's blocks in a new order, and orders that are refused.
         {
             const bool standardFirst = api.state()["mixer"]["channels"][2]["order"].size() == numStripBlocks && (int) api.state()["mixer"]["channels"][2]["order"][3] == stripEq;

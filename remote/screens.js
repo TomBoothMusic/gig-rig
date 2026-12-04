@@ -585,6 +585,17 @@ const sendFader = (label, cls, db, change) =>
 };
 const sendNote = (label, cls, text) => h ('div', { class: 'send none ' + cls }, h ('div', { class: 'send-name', text: label }), h ('p', { class: 'hint', text }));
 
+/** The key of a channel's own compressor (4 Dec 2026, docs/mixer.md "The compressor's key"): another channel it
+    listens to in place of its own, so a stomp can duck the bass. With a key the compressor works after the looper. */
+function compKeyRow (c)
+{
+    const m = GR.state.mixer, ch = m.channels[c];
+    const choices = [{ id: 0, label: 'Off' }].concat (m.channels.map ((o, i) => ({ id: i + 1, label: (i + 1) + ' ' + o.name })).filter ((o) => o.id !== c + 1));
+    return h ('div', { class: 'param comp-key' }, h ('label', { text: 'Key' }),
+        GR.select (choices, ch.compKey || 0, (v) => { ch.compKey = Number (v); GR.send ({ op: 'mix.ch', c, key: 'compKey', value: ch.compKey }, true).then (() => GR.render()); }, 'Key'),
+        ch.compKey ? h ('span', { class: 'hint', text: 'Post looper' }) : null);
+}
+
 /** The signal chain of one mixer channel, top to bottom: the input, its own processing in the order the sound meets it, then where it is sent. */
 function channelItems (c)
 {
@@ -613,7 +624,7 @@ function channelItems (c)
         rta: { where: 'ch', i: c }, name: ch.name,
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'ch', i: c, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('chp' + c + '.' + i + id, { op: 'mix.param', where: 'ch', i: c, slot: i, id, value }),
-    })), [
+    }, ch.strip[i].type === 'mixcomp' ? () => compKeyRow (c) : undefined)), [
         // An in-ear channel has one send: its fader, into that singer's in-ears, before any main fader.
         ch.iem ? { ico: 'sends', label: 'IEM', title: iemName (ch) + ' (pre-fader)', build: () => [
             h ('p', { class: 'note iem', text: ch.iemLive ? 'Not in the main mix.' : (GR.state.mixer.outputs[ch.iem] || {}).inEars ? 'Silent: the voice it copies is off.' : 'Silent: that monitor is set to a wedge.' }),

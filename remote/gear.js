@@ -48,6 +48,7 @@ const valueText = (p, v) =>
 {
     if (p.kind === 'choice' && p.choices) return p.choices[Math.round (v)] || String (v);
     if (p.kind === 'toggle') return v >= 0.5 ? 'On' : 'Off';
+    if (p.id === 'listencut' && v <= p.min + 0.5) return 'Off';      // a compressor's SC HPF, fully down
     if (p.unit === 'Hz') return shortHz (v) + ' Hz';
     const span = p.max - p.min, digits = span > 200 ? 0 : span > 20 ? 1 : span > 2 ? 1 : 2;
     return (p.unit === 'dB' && v > 0.04 ? '+' : '') + Number (v).toFixed (digits) + (p.unit ? (p.unit === '%' ? '' : ' ') + p.unit : '');
@@ -481,21 +482,21 @@ const FACES =
                    COL (K ('attack', 'S', 'Attack', { marks: [1, 3, 5, 7] }), K ('release', 'S', 'Release', { marks: [1, 3, 5, 7] })),
                    K ('ratio', 'S', 'Ratio', { w: 'btns', col: true }),
                    COL (VU ('amber'), TITLE),
-                   COL (PWR ('meter'), K ('mix', 'S', 'Mix'))]] },
+                   COL (PWR ('meter'), ROW (K ('mix', 'S', 'Mix'), K ('listencut', 'S', 'SC HPF')))]] },
     la2a: { kind: 'rack', cls: 'f-opto', knob: 'black', title: 'LEVELING AMPLIFIER', m: { k: 'rack', n: ['gain', 'reduction'], win: 'vu-mid' },
             lay: [[COL (TITLE, ROW (K ('mode', 'S', '', { w: 'bat', ends: ['Compress', 'Limit'] }), K ('gain', 'L', 'Gain', { marks: SCALE (100, 10) }))),
                    VU ('cream'),
-                   COL (X ('gap'), ROW (K ('reduction', 'L', 'Peak Reduction', { marks: SCALE (100, 10) }), PWR ('bat')))]] },
+                   COL (ROW (X ('gap'), K ('listencut', 'S', 'SC HPF')), ROW (K ('reduction', 'L', 'Peak Reduction', { marks: SCALE (100, 10) }), PWR ('bat')))]] },
     mixcomp: { kind: 'rack', cls: 'f-vca', knob: 'captop', title: 'COMPRESSOR', sub: 'limiter', m: { k: 'rack', n: ['threshold', 'ratio', 'makeup'], win: 'vu-right' },
             lay: [[COL (ROW (K ('threshold', 'L', 'Threshold'), K ('ratio', 'L', 'Compression'), K ('makeup', 'L', 'Output Gain')),
-                        ROW (PWR ('in', 'POWER'), K ('attack', 'S', 'Attack'), K ('release', 'S', 'Release'), K ('knee', 'S', 'Knee'))),
+                        ROW (PWR ('in', 'POWER'), K ('attack', 'S', 'Attack'), K ('release', 'S', 'Release'), K ('knee', 'S', 'Knee'), K ('listencut', 'S', 'SC HPF'))),
                    COL (VU ('amber'), TITLE)]] },
     buscomp: { kind: 'rack', cls: 'f-bus', knob: 'desk', title: 'BUS COMPRESSOR', sub: 'stereo', m: { k: 'rack', n: ['threshold', 'attack', 'ratio'], win: 'vu-left', caps: ['#5b8fd0', '#5b8fd0', '#5b8fd0'] },
             lay: [[COL (TITLE, VU ('grd')),
                    BOX ('frame', COL (K ('threshold', 'M', 'Threshold', { cap: '#5b8fd0' }), K ('makeup', 'M', 'Make Up', { cap: '#5b8fd0' })),
                                  COL (K ('attack', 'M', 'Attack ms', { w: 'rot', short: (c) => c.replace (' ms', ''), cap: '#5b8fd0' }),
                                       K ('release', 'M', 'Release s', { w: 'rot', short: (c) => c.replace (' s', ''), cap: '#5b8fd0' })),
-                                 COL (K ('ratio', 'M', 'Ratio', { w: 'rot', cap: '#5b8fd0' }), K ('listencut', 'M', 'HPF', { cap: '#5b8fd0' }))),
+                                 COL (K ('ratio', 'M', 'Ratio', { w: 'rot', cap: '#5b8fd0' }), K ('listencut', 'M', 'SC HPF', { cap: '#5b8fd0' }))),
                    COL (PWR ('lit', 'IN'), K ('mix', 'S', 'Mix', { cap: '#5b8fd0' }))]] },
     tape: { kind: 'rack', cls: 'f-tape', knob: 'grey', title: 'TAPE MACHINE', sub: 'multichannel recorder', m: { k: 'rack', n: ['drive', 'level'], win: 'reels' },
             lay: [[BOX ('deck', REEL, X ('heads'), REEL)],

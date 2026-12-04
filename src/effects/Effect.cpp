@@ -18,6 +18,9 @@ std::string ParamInfo::format (float v) const
         return choices.empty() ? std::string() : choices[i];
     }
 
+    if (! minText.empty() && v <= min + 0.5f * (max - min) / 480.0f)
+        return minText;
+
     char text[48];
     const auto a = std::abs (v);
     std::snprintf (text, sizeof (text), a >= 100.0f ? "%.0f" : (a >= 10.0f ? "%.1f" : "%.2f"), (double) v);
@@ -85,6 +88,19 @@ int Effect::addChoice (std::string id, std::string label, std::vector<std::strin
     p.kind = ParamInfo::Kind::choice;
     p.choices = std::move (choices);
     p.smoothingMs = 0.0f;
+    return addParam (std::move (p));
+}
+
+int Effect::addListenCut (float def)
+{
+    ParamInfo p;
+    p.id = "listencut";
+    p.label = "SC HPF";
+    p.unit = "Hz";
+    p.min = ListenCut::offHz;
+    p.max = ListenCut::maxHz;
+    p.def = def;
+    p.minText = "Off";
     return addParam (std::move (p));
 }
 

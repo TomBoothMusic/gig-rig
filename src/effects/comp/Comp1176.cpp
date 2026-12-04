@@ -46,6 +46,7 @@ Comp1176::Comp1176()
     pRelease = addParam ("release", "Release (7 = fast)", "", 1.0f, 7.0f, 5.0f);
     pRatio   = addChoice ("ratio",  "Ratio", { "4", "8", "12", "20", "All" }, 0);
     pMix     = addParam ("mix",     "Mix",     "%", 0.0f, 100.0f, 100.0f);
+    pListenCut = addListenCut();
 }
 
 void Comp1176::onPrepare (double rate, int)
@@ -56,6 +57,7 @@ void Comp1176::onPrepare (double rate, int)
 
 void Comp1176::onReset() noexcept
 {
+    listen.clear();
     env = 0.0;
     grFast = grSlow = 0.0;
     meterDb = 0.0;
@@ -84,11 +86,14 @@ void Comp1176::processChunk (float* const* ch, int numCh, int n) noexcept
     const double wet = value (pMix) * 0.01;
     const double colour = allButtons ? 0.10 : 0.03;          // FET colour per unit of squeeze
 
+    if (anyChanged())
+        listen.set (rate, value (pListenCut));
+
     for (int i = 0; i < n; ++i)
     {
         double level = 0.0;
         for (int c = 0; c < numCh; ++c)
-            level = std::max (level, std::abs ((double) ch[c][i] * inGain));
+            level = std::max (level, std::abs ((double) listen.run (ch[c][i], c) * inGain));
 
         // Peak detector: instant up, a 2 ms ripple filter down.
         env = level > env ? level : env + detectRelease * (level - env);

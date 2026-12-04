@@ -128,6 +128,15 @@ key `order=` written only when not standard, so old files and the standard order
 places; a new order warms up on a second pair of chains and fades across (`Mixer::reorderWarmSeconds`): no click, no swell (checks).
 Input first and loops, fader, sends after the whole chain, whatever the order. Page: **Order** on a channel's page (`mix.order`).
 
+**SC HPF and the compressor's key** (4 Dec 2026, Tom's ask; `docs/mixer.md`, "SC HPF" and "The compressor's key"): every compressor
+(`mixcomp`, `comp`, `la2a`, `buscomp`) has `listencut` (label SC HPF), a low cut on what it listens to and never on the sound; fully
+down is Off and then it is not there at all. A new compressor adds it with `Effect::addListenCut` and joins `listenCutChecks`
+(`EffectChecks.cpp`, which fails if one is left out). A channel's own `mixcomp` can take another channel as its **key**
+(`MixChannelSetup::compKey`, act key `compkey=` written only when set, remote `mix.ch` key `compKey`): keyed, it leaves the strip and
+works **after the looper** on live sound and loops together (`Chan::ducker`, in `Mixer::process`), hearing the key channel after its
+processing and before its fader. **Key off must be the ordinary compressor, sample for sample; a loop is never recorded with the ducking
+in it** (checks). Only the plain compressor has a key (Tom: not every compressor, it clutters the screen).
+
 ## Recording
 
 Built 28 Nov 2026; **`docs/recording.md` is the guide. Keep it true.** `src/MixRecorder.*` writes
