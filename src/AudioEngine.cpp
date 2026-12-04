@@ -1055,12 +1055,33 @@ void AudioEngine::processBlock (const float* const* inputs, int numIns,
         // The kick pad's kick joins its socket here, as a stomp box plugged in there would: after
         // the effects (the stomp has no chain), before the mixer channel and the looper.
         const int kickSocket = kickCore.getSocket();
-        const bool kickJoins = kickSocket >= 0 && kickSocket < numIns && numIns <= (int) withKick.size() && peakOf (kickBuf.data(), numSamples) > 0.0f;
+        // A socket the interface does not have (Tom, 4 Dec 2026: the board's own pad needs no input of the
+        // interface, so all eight of an eight-input interface are free for leads): the kick's socket is then
+        // one inside the rig. The sockets are counted up to it, the ones between are empty, and the mixer
+        // channel and the looper find the kick there as they would on a real socket.
+        const bool inside = kickCore.isOn() && kickSocket >= numIns && kickSocket < numMixSockets && kickSocket < (int) withKick.size();
+        const int numSockets = inside ? kickSocket + 1 : numIns;
+        const float* const* rawSockets = inputs;
+
+        if (inside)
+        {
+            for (int s = 0; s < numSockets; ++s)
+            {
+                withKick[(size_t) s] = s < numIns ? afterEffects[s] : nullptr;
+                rawWide[(size_t) s] = s < numIns ? inputs[s] : nullptr;
+            }
+
+            afterEffects = withKick.data();
+            rawSockets = rawWide.data();
+        }
+
+        const bool kickJoins = kickSocket >= 0 && kickSocket < numSockets && numSockets <= (int) withKick.size() && peakOf (kickBuf.data(), numSamples) > 0.0f;
 
         if (kickJoins)
         {
-            for (int s = 0; s < numIns; ++s)
-                withKick[(size_t) s] = afterEffects[s];
+            if (! inside)
+                for (int s = 0; s < numIns; ++s)
+                    withKick[(size_t) s] = afterEffects[s];
 
             juce::FloatVectorOperations::copy (kickSock.data(), kickBuf.data(), numSamples);
 
@@ -1078,7 +1099,7 @@ void AudioEngine::processBlock (const float* const* inputs, int numIns,
         }
 
         // With the mixer on, the looper hears each channel after that channel's own processing.
-        const auto* heard = mixing ? mixCore.stripChannels (afterEffects, numIns, numSamples) : afterEffects;
+        const auto* heard = mixing ? mixCore.stripChannels (afterEffects, numSockets, numSamples) : afterEffects;
 
         if (mixing)
             loopCore.setLaneBuses (mixCore.laneBuses(), numMixSockets, mixCore.strayBus());
@@ -1086,18 +1107,18 @@ void AudioEngine::processBlock (const float* const* inputs, int numIns,
             loopCore.setLaneBuses (nullptr, 0, nullptr);
 
         loopCore.setTimedPresses (replayPresses.data(), numReplayed);
-        loopCore.process (heard, numIns, loopOutputs, numSamples);
+        loopCore.process (heard, numSockets, loopOutputs, numSamples);
 
         if (mixing)
         {
             mixCore.setTempo (fxRack.effectsTempo());
             mixCore.setBreakFeed (music ? breakCore.left() : nullptr, music ? breakCore.right() : nullptr);
-            mixCore.process (inputs, afterEffects, numIns, numSamples);
+            mixCore.process (rawSockets, afterEffects, numSockets, numSamples);
             mixCore.addOutputs (output, numSamples);
         }
         else
         {
-            mixCore.recordWithoutMixing (inputs, afterEffects, numIns, numSamples);     // not recording, this reads one flag and returns
+            mixCore.recordWithoutMixing (rawSockets, afterEffects, numSockets, numSamples);     // not recording, this reads one flag and returns
             fxRack.addOutputs (output, numSamples);
 
             // Nothing plays a bare socket while the mixer is off, so the kick goes to its returns as before.

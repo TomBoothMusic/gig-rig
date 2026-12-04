@@ -269,6 +269,21 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                  && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":40,\"key\":\"fader\",\"value\":0}")) && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"volume\",\"value\":0}")),
                "remote: faders, sends, effect returns and the output level are set from the page, kept inside their limits, and moving them does not switch the mixer on");
 
+        // A channel's socket (4 Dec 2026): chosen from the page, so a spare channel (10 to 12) can be set up on the board's screen.
+        {
+            const auto before = mixer.setup().channel[9];
+            const bool spare = (bool) api.state()["mixer"]["channels"][9]["spare"] && ! (bool) api.state()["mixer"]["channels"][6]["spare"]
+                                 && (int) api.state()["mixer"]["channels"][9]["socket"] == 0 && ! (bool) api.state()["mixer"]["channels"][9]["on"];
+            const bool set = fine (cmd ("{\"op\":\"mix.ch\",\"c\":9,\"key\":\"socket\",\"value\":3}")) && mixer.setup().channel[9].socket == 2
+                               && (int) api.state()["mixer"]["channels"][9]["socket"] == 3;
+            const bool refused = ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":9,\"key\":\"socket\",\"value\":17}")) && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":9,\"key\":\"socket\",\"value\":-1}"))
+                                 && mixer.setup().channel[9].socket == 2;
+            const bool none = fine (cmd ("{\"op\":\"mix.ch\",\"c\":9,\"key\":\"socket\",\"value\":0}")) && mixer.setup().channel[9].socket == -1;
+            mixer.setChannel (9, before);
+            check (spare && set && refused && none,
+                   "remote: channels 10 to 12 are marked spare, and a channel's socket is chosen from the page (mix.ch, socket), 0 for none, a socket that does not exist refused");
+        }
+
         // The compressor's key (4 Dec 2026): another channel's number, 0 for none, never its own.
         {
             const bool none = (int) api.state()["mixer"]["channels"][4]["compKey"] == 0;

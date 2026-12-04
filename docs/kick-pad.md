@@ -211,10 +211,21 @@ Tom, 27 Nov 2026: the sound is good, fold it in.
 With the mixer off, the kick plays on returns 5 and 6 as before, and the looper still hears it
 on its socket.
 
+**An interface with fewer sockets than the kick's (4 Dec 2026).** The kick's socket does not
+have to be a real one. On an interface with eight inputs, socket 10 is a socket inside the rig:
+nothing can be plugged into it, the kick is the only thing on it, and the Stomp channel and the
+looper find the kick there as on the CQ12T. So the board's own pad uses none of the interface's
+inputs, and all eight are free for leads. (Before this, on such an interface the kick went
+straight to the returns, past the mixer and the looper.) This holds while the kick pad is
+switched on; the sockets between the interface's last and the kick's are empty.
+
 ## For a future Claude
 
 - The engine makes the kick's sound before the effects and adds it to its socket's feed after
   them (`AudioEngine::processBlock`, `kickSock`), ahead of `Mixer::stripChannels` and the looper.
+  When the kick's socket is past the interface's last input (`inside`), the engine counts the
+  sockets up to it (`numSockets`) and hands the mixer and the looper empty (null) sockets between;
+  both already treat a null socket as silence. A check in `KickPadSelfTest.cpp` runs an eight-input device.
   A hit reaches the looper a few milliseconds earlier than the same stomp would as audio through
   the interface (no input delay); at a 64-sample buffer that is under 5 ms and is left alone.
 

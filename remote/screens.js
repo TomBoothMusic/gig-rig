@@ -549,7 +549,9 @@ const fillsOf = (m) => m.outputs.filter ((o) => o.isFill);
 const ownFills = (m) => fillsOf (m).map ((o, i) => ({ o, i })).filter ((x) => ! x.o.follow);
 
 /** An in-ear channel is drawn only while it sounds: its monitor is set to in-ears, and it is on. */
-const shownChannel = (ch) => ! ch.iem || (ch.iemLive && ch.on);
+const shownChannel = (ch) => ch.iem ? ch.iemLive && ch.on : ! (ch.spare && ! ch.on);
+/** A spare channel (10 to 12, 4 Dec 2026) is left off the faders page until it is switched on, so a solo night's faders stay one bank. */
+const hiddenSpare = (ch) => !! ch.spare && ! ch.on && ! ch.iem && ! ch.linked;
 const iemName = (ch) => 'IEM ' + ((GR.state.mixer.outputs[ch.iem] || {}).name || ch.iem);
 
 const mixViews = () =>
@@ -607,7 +609,11 @@ function channelItems (c)
     return [
         { ico: 'input', label: 'Input', build: () => [
             h ('div', { class: 'row between' },
-                h ('span', { class: 'hint', text: 'In ' + ch.socket + (ch.linked ? ' · R of pair' : ch.link ? ' · L of pair' : '') }),
+                // The socket the channel listens to (4 Dec 2026): chosen here, so a spare channel can be set up from the board's screen.
+                h ('div', { class: 'param ch-from' }, h ('label', { text: 'From' }),
+                    GR.select ([{ id: 0, label: 'None' }].concat (Array.from ({ length: m.sockets || 16 }, (x, i) => ({ id: i + 1, label: 'In ' + (i + 1) }))), ch.socket || 0,
+                        (v) => { ch.socket = Number (v); GR.send ({ op: 'mix.ch', c, key: 'socket', value: ch.socket }, true).then (() => GR.render()); }, 'From'),
+                    ch.linked || ch.link ? h ('span', { class: 'hint', text: ch.linked ? 'R of pair' : 'L of pair' }) : null),
                 h ('label', { class: 'inline' }, ch.on ? 'On' : 'Off', GR.toggle (ch.on, (on) => { ch.on = on; GR.send ({ op: 'mix.ch', c, key: 'on', value: on }); GR.render(); }))),
             // The channel's name (4 Dec 2026): the act's own, and what it is called while the loaded song is loaded.
             h ('div', { class: 'row wrap ch-names' },
@@ -1012,6 +1018,12 @@ GR.screens.mixer = (root) =>
                 muted: ch.mute,
             }));
         });
+
+    // After the last input strip: the way to a spare channel that is still off (its page has From and On).
+    const spareAt = m.channels.findIndex (hiddenSpare);
+    if (inBank && inBank === inBanks[inBanks.length - 1] && spareAt >= 0 && strips.length < per)
+        strips.push (h ('button', { class: 'btn ghost add-ch', title: 'Set up a spare channel', onclick: () => { GR.ui.mixPage = { kind: 'ch', i: spareAt }; GR.render(); } },
+            h ('b', { text: '+ Ch' }), h ('small', { text: m.channels.filter (hiddenSpare).length + ' spare' })));
 
     if (bank === 'fx')
         m.fx.forEach ((e, f) =>

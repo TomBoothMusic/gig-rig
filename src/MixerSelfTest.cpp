@@ -1169,6 +1169,45 @@ void runMixerSelfTest (const Check& check)
         check (mixer.loadAct ("Old act").isEmpty() && mainComps() == compsNow && mixer.setup().channel[5].name == "Damien vocal",
                "recall: an act saved before acts held the main compressors loads as it always did and leaves them as they are");
 
+        // Channels 10 to 12 (4 Dec 2026): spare channels for an eight-socket interface. They start off on no
+        // socket; an act keeps them; an act saved before they existed switches them off again (an act is every channel).
+        {
+            const auto fresh = defaultMixerSetup();
+            bool startOff = numMixChannels == 12 && firstSpareChannel == 9;
+            for (int c = firstSpareChannel; c < numMixChannels; ++c)
+                startOff = startOff && ! fresh.channel[(size_t) c].on && fresh.channel[(size_t) c].socket == -1 && fresh.channel[(size_t) c].iem == 0
+                                    && fresh.channel[(size_t) c].name == "Spare " + juce::String (c - firstSpareChannel + 1);
+
+            const auto keys5 = mixer.setup().channel[5].name;      // channels 1 to 9 come back as the act has them
+            auto keys = mixer.setup().channel[9];
+            keys.on = true;
+            keys.socket = 2;
+            keys.name = "Keys";
+            mixer.setChannel (9, keys);
+            mixer.saveAct ("Band");
+            const auto bandFile = folder.getChildFile ("Acts").getChildFile ("Band.txt").loadFileAsString();
+
+            // The same act as a build with nine channels wrote it: no section for channel 10, 11 or 12.
+            juce::StringArray nine;
+            bool skipping = false;
+            for (const auto& line : juce::StringArray::fromLines (bandFile))
+            {
+                if (line.startsWith ("["))
+                    skipping = line.startsWith ("[channel 10") || line.startsWith ("[channel 11") || line.startsWith ("[channel 12");
+                if (! skipping)
+                    nine.add (line);
+            }
+            folder.getChildFile ("Acts").getChildFile ("Nine channels.txt").replaceWithText (nine.joinIntoString ("\n"));
+
+            const bool oldSwitchesOff = bandFile.contains ("[channel 10]") && ! nine.joinIntoString ("\n").contains ("[channel 10") && mixer.loadAct ("Nine channels").isEmpty()
+                                          && ! mixer.setup().channel[9].on && mixer.setup().channel[9].socket == -1 && mixer.setup().channel[9].name == "Spare 1"
+                                          && mixer.setup().channel[5].name == keys5;
+            const bool kept = mixer.loadAct ("Band").isEmpty() && mixer.setup().channel[9].on && mixer.setup().channel[9].socket == 2 && mixer.setup().channel[9].name == "Keys";
+            check (startOff && oldSwitchesOff && kept,
+                   "mixer: channels 10 to 12 start switched off on no socket, an act keeps one that is set up, and an act saved before they existed switches them off again");
+            mixer.loadAct ("Old act");
+        }
+
         // Last time: the night ends with changes to the venue that were never saved.
         mixer.loadVenue ("Hall");
         const auto lastFile = folder.getChildFile ("Venues").getChildFile ("Last time").getChildFile ("Hall.txt");

@@ -329,6 +329,7 @@ juce::var RemoteApi::mixerJson()
         o->setProperty ("nameSong", mixer.hasSongName (c));
         o->setProperty ("on", ch.on);
         o->setProperty ("socket", ch.socket + 1);
+        o->setProperty ("spare", c >= firstSpareChannel);   // channels 10 to 12 (4 Dec 2026): the faders page leaves one out until it is switched on
         o->setProperty ("trim", tidy (ch.trimDb));
         o->setProperty ("mute", ch.mute);
         o->setProperty ("fader", tidy (ch.faderDb));
@@ -1863,6 +1864,15 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         else if (key == "pan")          ch.pan = db (-1.0f, 1.0f);
         else if (key == "trim")         ch.trimDb = db (-24.0f, 24.0f);
         else if (key == "on")           ch.on = (bool) value;
+        else if (key == "socket")
+        {
+            // The input socket the channel listens to (4 Dec 2026), counted from 1; 0 = none.
+            const int s = (int) value;
+            if (s < 0 || s > numMixSockets)
+                return "A channel's socket is a number from 1 to " + juce::String (numMixSockets) + ", or 0 for none.";
+
+            ch.socket = s - 1;
+        }
         else if (key == "compKey")
         {
             // The compressor's key: another channel's number, or 0 for none.

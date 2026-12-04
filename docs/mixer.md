@@ -92,8 +92,8 @@ Since 30 Nov 2026 the Mixer tab has two pages, the same layout as the phone and 
 and the final 8 inch screen (design doc, "Faders screen and channel pages"). The rows along the
 top (Mixer on, Record, the presets, ENC 5 and Lock, the notes and warnings) stay on both pages.
 
-**The faders page.** Three tabs, like the CQ12T: **Inputs** (nine channels; an in-ear channel
-is drawn only on a night of in-ears, next section), **FX** (the four reverbs and delays) and
+**The faders page.** Three tabs, like the CQ12T: **Inputs** (twelve channels; an in-ear channel
+is drawn only on a night of in-ears, next section, and a spare channel only once it is switched on, see "The spare channels"), **FX** (the four reverbs and delays) and
 **Outputs** (Main, Monitor 1, Monitor 2, Fill 1, Fill 2). Every fader is the same width on every
 tab. Each strip has a name, a fader, a meter, a mute (On for an effect) and **Open**. A
 channel's fader takes the colour of its name (red vocal, yellow acoustic, blue electric, orange
@@ -453,6 +453,37 @@ return 0 dB, and the effect's own **Mix** does the same job in both places.
 | Duo instrument | 2 | off |
 | Vocal (IEM) | 6 | on: an in-ear channel for Monitor 1 (Tom), heard only when that monitor is set to in-ears |
 | Duo vocal (IEM) | 1 | on: an in-ear channel for Monitor 2 (the duo partner), heard only when that monitor is set to in-ears and the duo vocal is on |
+| Spare 1, Spare 2, Spare 3 | none | off (channels 10, 11 and 12, next section) |
+
+### The spare channels (4 Dec 2026)
+
+Tom's thought on the drive home: if the board's own kick pad works, the stomp no longer needs
+an input of the interface, so an interface with eight inputs has eight sockets for leads, and
+the mixer needs a channel for every one of them. The mixer had seven ordinary channels (and the
+two in-ear ones). It now has three more, **channels 10, 11 and 12**, named **Spare 1** to
+**Spare 3**. That makes ten ordinary channels: enough for eight sockets, the kick, and the bass
+(which is made from the electric guitar and needs no socket of its own on the finished board).
+
+- They start **switched off, on no socket**. Switched off, a channel is not worked on at all, so
+  they cost nothing and change nothing until one is wanted.
+- To use one on the phone, tablet or board screen: on the Mixer screen's **Inputs** faders,
+  tap **+ Ch** after the last fader. That opens the first spare channel's page. Under **Input**
+  set **From** to the socket the lead is in, switch it **On**, and give it a name with **Name**.
+  It then has a fader like any other. **From** is on every channel's page now, so any channel
+  can be moved to another socket from the board's screen.
+- On the laptop's Mixer tab they are ordinary strips: **Comes from** and **On** as on the others.
+- They are saved with the **act**, like every channel. An act saved before they existed says
+  nothing about them, so loading it switches them off again (an act is every channel).
+- A spare channel that is off is left off the faders page, so a solo night's faders still fit
+  one bank. With more than eight ordinary channels showing, the inputs take two banks.
+- Channels 1 to 9 keep their numbers, so every act, song and recording made so far reads as it
+  did. The in-ear channels are still 8 and 9.
+
+**The kick needs no socket of the interface.** The kick joins socket 10 and the Stomp channel
+listens there. On an interface that has no socket 10 (one with eight inputs), socket 10 is now
+a socket **inside the rig**: the kick still goes through the Stomp channel and into loops, and
+all eight real sockets are free. Before this the kick skipped the mixer on such an interface
+and went straight to the returns. See `docs/kick-pad.md`, "Through the mixer and into loops".
 
 Reverbs and delays: **Vocal plate**, **Vocal delay** (follows the song's tempo), **Instrument
 room**, and a spare tape echo (off). Every send starts at off, so nothing has reverb until
@@ -724,8 +755,8 @@ file the words are `switch CTL4 = chain 2 / toe switch`.
 - A monitor or fill that is muted (once faded out) or on no return is not worked on (`Out::idle`,
   30 Nov 2026): it sends exact silence and costs nothing, and its blocks are reset when it comes
   back so a speaker delay never replays what it held. The main output is always worked on.
-- Screenshots in the cloud: `GIGRIG_TAB=7` opens on the Mixer tab; `GIGRIG_MIXER_STRIP=13.3`
-  opens the page of strip 13 counted from 0 (the main output, after nine channels and four effects) with its
+- Screenshots in the cloud: `GIGRIG_TAB=7` opens on the Mixer tab; `GIGRIG_MIXER_STRIP=16.3`
+  opens the page of strip 16 counted from 0 (the main output, after twelve channels and four effects) with its
   fourth block shown, and `GIGRIG_MIXER_BANK=2` shows the Outputs faders. In the self-test,
   `GIGRIG_MIXER_SHOT=<file.png>` keeps a picture of channel 1's page and `GIGRIG_MIXER_SHOT_FADERS=<file.png>`
   one of the faders page.

@@ -108,6 +108,7 @@ namespace
     // each for "before its processing" and "an output". (Was 8 and 16 until a ninth channel came.)
     constexpr int lookBeforeBit = 32, lookOutputBit = 64;
     static_assert (numMixChannels < lookBeforeBit && numMixOutputs < lookBeforeBit);
+    static_assert (recSlotRaw + numMixChannels <= MixRecorder::maxTracks, "the recorder needs a slot for every channel's raw copy");
 
     //==============================================================================
     // The text files. A file is a list of sections; a section starts with a line in square
@@ -636,7 +637,11 @@ MixerSetup defaultMixerSetup()
         { "Duo vocal",       0, false, 90.0f },
         { "Duo instrument",  1, false, 60.0f },
         { "Vocal (IEM)", 5, false, 90.0f },
-        { "Duo vocal (IEM)", 0, false, 90.0f } };
+        { "Duo vocal (IEM)", 0, false, 90.0f },
+        // The spare channels (4 Dec 2026): for the sockets a duo partner or a band fills. Off, on no socket.
+        { "Spare 1",        -1, false, 60.0f },
+        { "Spare 2",        -1, false, 60.0f },
+        { "Spare 3",        -1, false, 60.0f } };
 
     for (int c = 0; c < numMixChannels; ++c)
     {
@@ -1316,6 +1321,13 @@ juce::String Mixer::loadAct (const juce::String& name)
         return error;
 
     auto next = now;
+    // An act is every channel. One saved before channels 10 to 12 existed says nothing of them, so they
+    // go back to how they start (off) and are not left as the act before had them.
+    {
+        const auto fresh = defaultMixerSetup();
+        for (int c = firstSpareChannel; c < numMixChannels; ++c)
+            next.channel[(size_t) c] = fresh.channel[(size_t) c];
+    }
     if ((readInto (next, text, channelParts | recordParts) & channelParts) == 0)
         return "'" + name + "' holds no channels.";
 
