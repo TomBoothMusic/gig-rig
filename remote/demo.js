@@ -426,6 +426,14 @@ GR.makeDemoRig = (data) =>
         live.backup = { on: bk.on, done: bk.on ? Math.min (1, (t - bk.since) / bk.ms) : 0, now: bk.on ? (bk.kind === 'make' ? 'Backing up to "' + bk.place + '"' : 'Reading "' + bk.name + '"') : '', result: bk.result, failed: false };
         live.recover = { back: false, text: '', keep: keepLoops, kept: 0, can: true, done: true };     // crash recovery: the demo never crashes
         live.bring = bringLive (t);      // the Board check's pretend board
+        // The clock is this device's own, shifted as the Rig screen's Clock card asks; the warning chip shows for a while after Test the warning.
+        {
+            const d = new Date(), m = ((d.getHours() * 60 + d.getMinutes() + clockShift) % 1440 + 1440) % 1440, hr = Math.floor (m / 60);
+            live.clk = (hr % 12 === 0 ? 12 : hr % 12) + ':' + String (m % 60).padStart (2, '0') + (hr < 12 ? ' am' : ' pm');
+            live.clkShift = clockShift;
+            live.warn = t < warnUntil ? { lv: 1, label: 'TEST', text: 'This is where the health warning shows: red DROPOUT when the sound may have clicked, amber DSP when a block came close to its limit. Nothing is wrong now.' }
+                                      : { lv: 0, label: '', text: '' };
+        }
         live.start = demoStart;          // the demo "starts" when the page opens (RemoteApi::startedAt)
         live.ins = demoSockets (t);
         live.health = demoHealth (t, live.ins);
@@ -507,6 +515,8 @@ GR.makeDemoRig = (data) =>
     let bk = { on: false, since: 0, ms: 4000, kind: '', place: '', name: '', result: '' };
     // The health list as RemoteApi::healthInputs and src/Health.cpp make it, for the pretend rig.
     let lastBackup = 0;
+    // The Rig screen's clock, shifted by hand, and the warning chip's sample (shown for ten seconds by Test the warning).
+    let clockShift = 0, warnUntil = 0;
     // The start-up check's sockets (RemoteApi::socketsInUse): each is "heard" a few seconds after the start or Check again, one by one.
     let heardFrom = 0;
 
@@ -1179,6 +1189,27 @@ GR.makeDemoRig = (data) =>
             case 'start.reset':
                 heardFrom = now();
                 return ok();
+            case 'health.log':
+            {
+                // A pretend month: clean days, and one with a dropout and a busy spell, as src/HealthLog.cpp would list them.
+                const days = [];
+                for (let i = 0; i < 9; i++)
+                {
+                    const d = new Date (Date.now() - i * 2 * 86400000);
+                    days.push ({ d: d.getFullYear() + '-' + String (d.getMonth() + 1).padStart (2, '0') + '-' + String (d.getDate()).padStart (2, '0'),
+                                 h: [0.4, 3.6, 2.1, 4.2, 1.0, 3.3, 2.8, 4.0, 3.1][i], drop: i === 3 ? 1 : 0, hot: i === 3 ? 4 : 0, peak: [38, 52, 47, 93, 41, 55, 49, 51, 44][i], starts: 1, crash: 0 });
+                }
+                return { ok: true, note: '', log: { can: true, rising: false, text: 'Last 7 days: 1 dropout in 10.3 hours of running, 4 seconds close to overload. The 30 days before: no dropouts in 14.2 hours.', days } };
+            }
+            case 'health.test':
+                warnUntil = now() + 10000;
+                return ok();
+            case 'clock.shift':
+                clockShift = Math.max (-840, Math.min (840, clockShift + (Number (c.min) || 0)));
+                return ok();
+            case 'clock.reset':
+                clockShift = 0;
+                return ok ('The clock shows the computer\'s own time.');
             case 'recover.keep':
                 keepLoops = c.on !== false;
                 return ok (keepLoops ? 'Finished loops are kept, ready to come back after a crash.' : 'Loops are not kept: after a crash the song comes back, the loops do not.');

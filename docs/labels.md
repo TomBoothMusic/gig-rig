@@ -286,6 +286,10 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 |---|---|
 | **Health: All good, Check, Fix first** | The worst of the health list: everything green, something amber, something red. |
 | **Audio**, **DSP**, **Late**, **Pedal**, **Disk**, **Backup**, **Restore**, **Lock** | The health list's lines: the audio device, how busy the busiest block was, late blocks since the start, RC-600 or board heard, space for recordings, how old the newest backup is, a backup put back or waiting, the carry lock. |
+| **Trend** | A health line: dropouts and seconds close to overload in the last 7 days against the 30 days before. Amber when they are coming more often (`docs/health-warning.md`). |
+| **DROPOUT**, **DSP 91%** (top bar) | The health warning's chip. Red DROPOUT: a block of audio came late or the driver counted a dropout, so the sound may have clicked. Amber DSP: a block used 85% or more of its time. It goes by itself after 30 seconds. |
+| **History**: **Day**, **Hrs**, **Drop**, **Hot s**, **Peak**, **Crash** | One row for each day the rig ran: hours with the audio open, dropouts, seconds close to overload, the busiest block, starts that came back after a crash. |
+| **Clock**: **-1 h**, **+1 h**, **-1 min**, **+1 min**, **Computer's time** | Shifts the time the screens show; the computer's own clock is not changed. Computer's time takes the shift off. |
 | **Recover** | A health line that is only there after a crash: what came back at this start (the song, how many loops), or amber when the drive will not take the loop files (`docs/crash-recovery.md`). |
 | **Keep loops** | Crash recovery: copy each finished loop to the computer's drive, so it comes back, stopped, if the app crashes and starts again. |
 | **Back up now** | Copy songs, presets, mixer set-ups and settings to the chosen drive, each file read back and checked. |

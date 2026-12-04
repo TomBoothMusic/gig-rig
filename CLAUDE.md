@@ -66,7 +66,7 @@ Real audio and MIDI are proven only on Tom's hardware.
   PipeWire masked so the app opens the interface directly through ALSA.
 - Builds: `~/gigrig/builds/<tag>/GigRig`, the one in use at `~/gigrig/current`.
   Launcher `~/.local/bin/gigrig` (restarts after a crash). Logs: `~/gigrig/logs/`.
-- App data: `~/.config/GigRig/` (`audio-settings.txt`, `loop-timing-2.txt`, `driver-delay.txt`, `kick-pad.txt`, `effects-rack.txt`, `mixer.txt`, `remote.txt`, `break-music.txt`, `expression-pedal.txt`, `tuner.txt`, `switch-screens.txt`, `page-turner.txt`, `recovery.txt`, `board-check.txt`, and the folder `Recovery`: see "Crash recovery").
+- App data: `~/.config/GigRig/` (`audio-settings.txt`, `loop-timing-2.txt`, `driver-delay.txt`, `kick-pad.txt`, `effects-rack.txt`, `mixer.txt`, `remote.txt`, `break-music.txt`, `expression-pedal.txt`, `tuner.txt`, `switch-screens.txt`, `page-turner.txt`, `recovery.txt`, `board-check.txt`, `health-log.txt`, `clock.txt`, and the folder `Recovery`: see "Crash recovery").
   Tom's presets, songs and mixer set-ups: `~/Documents/GigRig/`. Moving them from the laptop: `docs/linux-setup.md`, B4.
 - Updates: `linux/update.sh` (the **Gig Rig: update** icon) fetches, self-tests and switches a build with no `sudo`; it never closes the running app without a yes. A fresh computer: `linux/bootstrap.sh`. The phone as break music: `linux/break-music.sh` (optional, unproven on hardware).
 - The desktop runs X11, so `import -window root shot.png` (ImageMagick) or
@@ -408,6 +408,18 @@ report). Checks: `src/BackupSelfTest.cpp` (part `backup`). Folder and file names
 **The start-up check** (3 Dec 2026, Tom's ask; `docs/remote.md` "The start-up check"): Rig, **Start-up check** draws the health
 list as big tiles for the board's screen, with two more lines, **In** (every socket in use heard since the start, kept by
 `AudioEngine::inputHeld`, changes no sample) and **Song**. Colours come from `health::lines` only; the board's screen opens it by itself once per app start (live `start`), never a tablet or phone.
+
+## The health warning, its history and the clock
+
+Built 4 Dec 2026 (Tom's ask; **not tried on real gear until Tom says so**); **`docs/health-warning.md` is the guide. Keep it true.**
+`src/HealthLog.*` (no screen; checks in `src/BackupSelfTest.cpp`, part `backup`): `HealthWatch` copies the engine's counters once a
+second on the message thread. A late block or a driver dropout shows a red **DROPOUT** chip in the top bar of every screen for 30
+seconds, a block at 85% or more of its time an amber **DSP nn%** chip (live `warn`); each is counted in the day's line of the settings
+folder's `health-log.txt`. The Rig screen's **History** card (order `health.log`), the health list's **Trend** line and the report
+compare the last 7 days with the 30 before: Tom's early sign of a set-up getting worse. **The audio thread only keeps one more number
+(`AudioEngine::takeRecentLoad`); counters that go down are a reset, never trouble.** The clock in the top bar (live `clk`) is the
+computer's own time; the Rig screen's **Clock** card only shifts what the screens show (`rigclock`, `clock.txt`) and **never touches the
+computer's clock**. Both files belong to one computer (`Backup::machineSettings`); their words are on Tom's disk: never rename, only add.
 
 ## Crash recovery
 

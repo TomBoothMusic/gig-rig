@@ -154,6 +154,7 @@ target_sources(GigRig PRIVATE
     src/Backup.cpp
     src/BackupSelfTest.cpp
     src/Health.cpp
+    src/HealthLog.cpp
     src/RecordingLibrary.cpp
     src/RecordingsPanel.cpp
     src/RecordingsSelfTest.cpp

@@ -749,11 +749,14 @@ function frame()
     const tempo = h ('span', { class: 'tempo' });
     const song = h ('button', { class: 'song-name', onclick: () => GR.go ('songs') });
     const dot = h ('span', { class: 'dot' });
+    // The clock (the rig's own time, live "clk") and the health warning's chip (live "warn"), 4 Dec 2026: docs/health-warning.md.
+    const clock = h ('span', { class: 'clock', title: 'The rig\'s clock. Set it on the Rig screen.' });
+    const warn = h ('button', { class: 'tag warn-chip', hidden: true, onclick: () => { if (liveHead.warnText) GR.toast (liveHead.warnText, liveHead.warnLevel === 2, 8000); GR.go ('rig', true); } });
 
     app.replaceChildren (
         h ('header', { class: 'top' },
             h ('div', { class: 'top-left' }, dot, song),
-            h ('div', { class: 'top-right' }, adjRead, tempo, beat, GR.demo ? h ('button', { class: 'tag demo', onclick: () => GR.go ('rig') }, 'DEMO') : null)),
+            h ('div', { class: 'top-right' }, warn, adjRead, tempo, beat, clock, GR.demo ? h ('button', { class: 'tag demo', onclick: () => GR.go ('rig') }, 'DEMO') : null)),
         h ('div', { id: 'banner', class: 'banner', hidden: true }),
         h ('main', { id: 'main' }),
         h ('nav', { class: 'tabs', 'aria-label': 'Screens' }, tabs.map ((t) =>
@@ -762,7 +765,7 @@ function frame()
         h ('div', { id: 'sheets' }),
         h ('div', { id: 'toast', class: 'toast', role: 'status' }));
 
-    liveHead = { beat, tempo, song, dot, beats: 0 };
+    liveHead = { beat, tempo, song, dot, beats: 0, clock, warn, warnText: '', warnLevel: 0 };
 }
 
 // A screen's own pages (a switch, a strip, an effect, a recording) live in these. A tap on a screen's tile or button opens
@@ -923,6 +926,18 @@ function liveTick()
     liveHead.tempo.textContent = known ? lo.bpm.toFixed (1) + ' BPM' : 'no tempo yet';
     liveHead.dot.className = 'dot ' + (GR.lost ? 'bad' : l.open || GR.demo ? 'ok' : 'warn');
     liveHead.dot.title = GR.lost ? 'No answer from the rig' : l.open ? 'Connected, audio running' : 'Connected, but the rig has no audio device open';
+
+    if (liveHead.clock.textContent !== (l.clk || '')) liveHead.clock.textContent = l.clk || '';
+    const w = l.warn || { lv: 0 };
+    liveHead.warn.hidden = ! w.lv;
+    if (w.lv)
+    {
+        liveHead.warn.textContent = w.label;
+        liveHead.warn.className = 'tag warn-chip ' + (w.lv === 2 ? 'bad' : 'warn');
+        liveHead.warn.title = w.text;
+    }
+    liveHead.warnText = w.lv ? w.text : '';
+    liveHead.warnLevel = w.lv || 0;
 
     followFeet (l.feet);
     if (GR.strobe) GR.strobe.follow (l);

@@ -1487,3 +1487,18 @@ html.rail .bring-now { font-size: 20px; padding: 10px 12px; }
 @media (max-width: 520px) { .bring-stages { grid-template-columns: repeat(3, minmax(0, 1fr)); } .bring-now { font-size: 18px; } .bring-tile { min-height: 56px; } .bring-tile b { font-size: 14px; } .bring-actions { grid-template-columns: 1fr; } }
 .bring-line[hidden], .bring-actions[hidden], .bring-hint[hidden], .bring-door[hidden] { display: none; }
 .bring-left .bring-line.pass .bring-fix, .bring-left .bring-line.pass .bring-fix-head { display: none; }
+
+/* ---- the clock and the health warning's chip in the top bar, and the Rig screen's History and Clock cards (4 Dec 2026) ---- */
+.clock { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; font-size: 15px; flex: none; }
+html.rail .clock { font-size: 18px; }
+@media (max-width: 520px) { .clock { display: none; } }      /* a phone shows the time itself */
+.warn-chip { flex: none; font-size: 13px; padding: 4px 10px; letter-spacing: .04em; animation: warn-in 1s ease-in-out 3; }
+@keyframes warn-in { 50% { opacity: .35; } }
+.hist { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.hist th { text-align: right; color: var(--muted); font-weight: 600; font-size: 12px; padding: 2px 6px; }
+.hist td { text-align: right; padding: 4px 6px; border-top: 1px solid var(--line); }
+.hist th:first-child, .hist td:first-child { text-align: left; }
+.hist td.lv1 { color: #f2a93b; font-weight: 700; } .hist td.lv2 { color: #ff5a52; font-weight: 700; }
+.clock-big { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.clock-set { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.clock-set .btn { min-height: 48px; font-weight: 700; }

@@ -435,6 +435,33 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                         allUnheard = allUnheard && engine.inputHeld (i) == 0.0f;
                     check (healthText.contains ("\"inputs\"") && healthText.contains ("\"song\"") && l1["ins"].isArray() && (double) l1["start"] > 0.0 && (double) api.live()["start"] == (double) l1["start"] && fine (reset) && allUnheard,
                            "remote: the start-up check has its In and Song lines and its meters, the same start number each time (so the board opens it once), and Check again starts every socket unheard");
+
+                    // ---- the health warning, its history and the clock (4 Dec 2026, docs/health-warning.md) ----
+                    {
+                        const auto none = cmd ("{\"op\":\"health.log\"}");
+                        const bool quiet = fine (none) && ! (bool) none["log"]["can"] && (int) api.live()["warn"]["lv"] == 0 && ! fine (cmd ("{\"op\":\"health.test\"}"));
+                        HealthLog hl;
+                        hl.fromText ("day = " + HealthLog::dateOf (juce::Time::currentTimeMillis()) + " / seconds 7200 / late 3 / hot 2 / peak 91 / crashes 1\n");
+                        api.setHealthLog (&hl);
+                        const auto got = cmd ("{\"op\":\"health.log\"}");
+                        const auto day = got["log"]["days"][0];
+                        const bool listed = fine (got) && (bool) got["log"]["can"] && got["log"]["days"].size() == 1 && (int) day["drop"] == 3 && (int) day["hot"] == 2 && (int) day["peak"] == 91
+                                            && (int) day["crash"] == 1 && (double) day["h"] == 2.0 && (bool) got["log"]["rising"] && got["log"]["text"].toString().contains ("3 dropouts in 2.0 hours");
+                        const bool trendLine = juce::JSON::toString (api.live()["health"]).contains ("\"trend\"");
+                        const bool sample = fine (cmd ("{\"op\":\"health.test\"}")) && (int) api.live()["warn"]["lv"] == 1 && api.live()["warn"]["label"].toString() == "TEST";
+                        api.setHealthLog (nullptr);
+                        check (quiet && listed && trendLine && sample,
+                               "remote: the History card's days and sentence arrive with order health.log, the health list gains its Trend line, and Test the warning shows the chip in the live data");
+
+                        rigclock::fileOverride = root.getChildFile ("clock.txt");
+                        const auto was = api.live()["clk"].toString();
+                        const bool back = fine (cmd ("{\"op\":\"clock.shift\",\"min\":-60}")) && (int) api.live()["clkShift"] == -60;
+                        const bool more = fine (cmd ("{\"op\":\"clock.shift\",\"min\":1}")) && (int) api.live()["clkShift"] == -59;
+                        const bool own = fine (cmd ("{\"op\":\"clock.reset\"}")) && (int) api.live()["clkShift"] == 0 && ! rigclock::fileOverride.existsAsFile();
+                        rigclock::fileOverride = juce::File();
+                        check ((was.endsWith (" am") || was.endsWith (" pm")) && back && more && own,
+                               "remote: every screen gets the clock in the live data, and the Clock card shifts it by an hour or a minute and puts it back to the computer's time");
+                    }
                 }
 
                 RecordingLibrary::useDrivesOverride = false;

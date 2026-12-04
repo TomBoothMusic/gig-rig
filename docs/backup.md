@@ -16,8 +16,9 @@ or a power cut or a bad change spoils something, one press on a USB stick gets h
   sounds, mixer set-ups and the Notes file are all in it.
 - Every file in the app's settings folder (`~/.config/GigRig` on the rig, `AppData\Roaming\GigRig` on Windows) **except**
   `lock.txt`: putting a backup back must never lock the controls.
-- Three settings files belong to one computer: `audio-settings.txt` (the sound device), `loop-timing-2.txt` and
-  `driver-delay.txt` (that computer's own measured timing). They are backed up, but put back only on the computer that
+- Five settings files belong to one computer: `audio-settings.txt` (the sound device), `loop-timing-2.txt` and
+  `driver-delay.txt` (that computer's own measured timing), and since 4 Dec 2026 `health-log.txt` and `clock.txt`
+  (that computer's own health history and clock shift, `docs/health-warning.md`). They are backed up, but put back only on the computer that
   made the backup (its name is the `computer:` line in `About this backup.txt`). So a backup from the laptop can be put
   onto the rig computer to move Tom's songs, presets and mixer across, and the rig keeps its own device and timing.
   Backups made before 3 Dec 2026 have no `computer:` line and put everything back.
@@ -81,6 +82,7 @@ fills its inputs and sends the lines in `live` ten times a second. Green, amber 
 | In | every socket in use has reached -50 dBFS since the start (or **Check again**) | one not heard yet, one that touched full scale, or none in use | |
 | Song | a song loaded with no problems | none loaded, or it loaded with a problem (a preset not found ...) | |
 | Late | no late blocks | 1 to 9 | 10 or more |
+| Trend | the last 7 days no worse than the 30 before | dropouts, overloads or crashes coming more often (`docs/health-warning.md`) | |
 | Pedal | RC-600 or board heard | neither | |
 | Disk | 20 GB or more free for recordings | 5 to 20 GB | under 5 GB |
 | Backup | made in the last 7 days | older, or none | |

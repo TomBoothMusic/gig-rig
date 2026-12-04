@@ -1,5 +1,6 @@
 #include "Backup.h"
 #include "Health.h"
+#include "HealthLog.h"
 
 #include <functional>
 
@@ -220,7 +221,132 @@ void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& c
         x = in; x.songProblems = { "The preset \"Gone\" is not in the Effect presets folder.", "Another." };
         check (levelOf (x, "song") == health::check && health::lines (x)[2].text.contains ("\"Gone\"") && health::lines (x)[2].text.endsWith ("And 1 more on the Songs screen."),
                "start-up check: a song that loaded with a problem is amber and says the first problem");
+
+        // ---- the Trend line (4 Dec 2026): only there when the history has something to say ----
+        check (! juce::JSON::toString (juce::var (health::reportText (health::lines (in)))).contains ("Trend") && health::lines (in).size() == lines.size(), "health history: no Trend line until the history has something to say");
+        x = in; x.trend = "Last 7 days: no dropouts in 9.0 hours of running.";
+        check (levelOf (x, "trend") == health::good && health::lines (x).size() == lines.size() + 1, "health history: a quiet week is a green Trend line");
+        x.trendRising = true;
+        check (levelOf (x, "trend") == health::check, "health history: trouble coming more often is an amber Trend line");
     }
+
+    // ---- the health warning and its history (4 Dec 2026, docs/health-warning.md) ----
+    {
+        const auto noon = juce::Time (2026, 11, 4, 12, 0).toMilliseconds();        // 4 Dec 2026, midday on this computer
+        const auto dayMs = 24LL * 60 * 60 * 1000;
+        HealthLog log;
+        HealthLog::Now n;
+        n.open = true; n.dropouts = 0; n.load = 0.3;
+        auto t = noon;
+        const auto run = [&] (int seconds) { for (int i = 0; i < seconds; ++i) { t += 1000; log.feed (t, n); } };
+
+        log.noteStart (t, false);
+        log.feed (t, n);
+        run (600);
+        check (log.warning (t).level == 0 && log.days (5).size() == 1 && log.days (5)[0].seconds == 600 && log.days (5)[0].trouble() == 0 && log.days (5)[0].peak == 30 && log.days (5)[0].starts == 1,
+               "health warning: ten clean minutes are ten minutes in today's line, with no warning");
+
+        n.late = 1;
+        run (1);
+        auto w = log.warning (t);
+        check (w.level == 2 && w.label == "DROPOUT" && w.text.contains ("came late") && log.days (1)[0].late == 1 && log.troubleThisRun() == 1 && log.unsavedTrouble(),
+               "health warning: one late block shows the red DROPOUT chip at once and is counted");
+        run (HealthLog::warnSeconds - 2);
+        check (log.warning (t).level == 2, "health warning: the chip stays for half a minute");
+        run (3);
+        check (log.warning (t).level == 0 && log.days (1)[0].late == 1, "health warning: then it goes by itself, and the count stays");
+
+        n.dropouts = 2;
+        run (1);
+        check (log.warning (t).level == 2 && log.warning (t).text.contains ("driver") && log.days (1)[0].dropouts == 2, "health warning: dropouts the driver counts are trouble too");
+        run (40);
+
+        n.load = 0.91;
+        run (1);
+        n.load = 0.4;
+        run (1);
+        w = log.warning (t);
+        check (w.level == 1 && w.label == "DSP 91%" && log.days (1)[0].hot == 1 && log.days (1)[0].peak == 91 && log.hotThisRun() == 1,
+               "health warning: a block at 91% of its time shows the amber DSP chip and counts one second close to overload");
+        n.load = 0.84;
+        run (40);
+        check (log.warning (t).level == 0 && log.days (1)[0].hot == 1, "health warning: 84% is not a warning");
+
+        // Counters that go back to nothing (Reset counts, a device opened again) are a new count, never trouble.
+        const auto before = log.days (1)[0];
+        n.late = 0; n.dropouts = 0;
+        run (2);
+        n.late = 0; n.open = false;
+        run (5);
+        n.open = true; n.late = 7;       // what a device counted while it was opening is not carried in
+        run (1);
+        check (log.days (1)[0].trouble() == before.trouble() && log.warning (t).level == 0 && log.days (1)[0].seconds <= before.seconds + 2,
+               "health warning: a reset count or a device opened again is never taken as trouble, and time with no device open is not counted");
+
+        log.showSample (t);
+        check (log.warning (t).label == "TEST" && log.warning (t + 11000).level == 0 && log.days (1)[0].trouble() == before.trouble(), "health warning: Test the warning shows the chip for ten seconds and counts nothing");
+
+        // ---- the file: every word comes back, and a later build's extra words are stepped over ----
+        const auto file = base.getChildFile ("health-log.txt");
+        check (log.save (file) && ! log.unsaved(), "health history: saved");
+        HealthLog again;
+        check (again.load (file) && again.toText() == log.toText() && again.days (1)[0].late == 1 && again.days (1)[0].dropouts == 2 && again.days (1)[0].peak == 91,
+               "health history: read back from the drive, every figure is as it was written");
+        again.fromText ("# words\nday = 2026-12-02 / seconds 3600 / late 2 / something new 9\nrubbish\nday = 2026-12-01 / seconds 60\n");
+        check (again.days (5).size() == 2 && again.days (5)[0].date == "2026-12-02" && again.days (5)[0].late == 2 && again.days (5)[1].seconds == 60,
+               "health history: a file with words this build does not know still reads, newest day first");
+
+        // ---- the trend: the last 7 days against the 30 before ----
+        const auto dayLine = [&] (int daysAgo, int seconds, int late, int hot, int crashes = 0)
+        {
+            return "day = " + HealthLog::dateOf (noon - daysAgo * dayMs) + " / seconds " + juce::String (seconds) + " / late " + juce::String (late)
+                 + " / hot " + juce::String (hot) + " / crashes " + juce::String (crashes) + "\n";
+        };
+        HealthLog h;
+        check (h.trend (noon).text.isEmpty(), "health history: with nothing run yet there is nothing to say");
+        h.fromText (dayLine (20, 4 * 3600, 0, 0) + dayLine (12, 4 * 3600, 1, 0) + dayLine (2, 3 * 3600, 0, 0) + dayLine (0, 3600, 0, 0));
+        auto tr = h.trend (noon);
+        check (! tr.rising && tr.text.startsWith ("Last 7 days: no dropouts in 4.0 hours of running.") && tr.text.contains ("The 30 days before: 1 dropout in 8.0 hours."),
+               "health history: a clean week after a month with one dropout is said in one sentence and is not a worry");
+        h.fromText (dayLine (20, 20 * 3600, 1, 0) + dayLine (2, 3 * 3600, 2, 0) + dayLine (0, 3600, 2, 0));
+        tr = h.trend (noon);
+        check (tr.rising && tr.text.contains ("4 dropouts in 4.0 hours") && tr.text.contains ("More often than before"), "health history: four dropouts in a week after one in a month is flagged as more often than before");
+        h.fromText (dayLine (20, 4 * 3600, 4, 0) + dayLine (1, 4 * 3600, 4, 0));
+        check (! h.trend (noon).rising, "health history: the same rate as before is not flagged");
+        h.fromText (dayLine (20, 4 * 3600, 0, 1) + dayLine (1, 4 * 3600, 0, 30));
+        check (h.trend (noon).rising && h.trend (noon).text.contains ("30 seconds close to overload"), "health history: many more seconds close to overload than before is flagged");
+        h.fromText (dayLine (1, 2 * 3600, 3, 0));
+        check (h.trend (noon).rising && h.trend (noon).text.contains ("Nothing earlier to compare with"), "health history: three dropouts in a first week is worth a look, with nothing earlier to compare");
+        h.fromText (dayLine (1, 2 * 3600, 1, 2));
+        check (! h.trend (noon).rising, "health history: one dropout in a first week is only counted");
+        h.fromText (dayLine (40, 9 * 3600, 9, 9));
+        check (h.trend (noon).text.isEmpty(), "health history: days more than 37 days back are left out of the sentence");
+        h.fromText (dayLine (3, 3600, 0, 0, 1) + dayLine (0, 3600, 0, 0, 1));
+        check (h.trend (noon).rising && h.trend (noon).text.contains ("2 crashes"), "health history: two crashes in a week are flagged");
+
+        HealthLog starts;
+        starts.noteStart (noon, true);
+        starts.noteStart (noon + dayMs, false);
+        check (starts.days (5).size() == 2 && starts.days (5)[1].crashes == 1 && starts.days (5)[0].crashes == 0 && starts.days (5)[0].starts == 1,
+               "health history: each start is counted on its own day, and a come-back after a crash is counted as a crash");
+        check (h.reportText (noon).contains ("HEALTH HISTORY") && log.reportText (t).contains ("late blocks 1, driver dropouts 2"), "health history: the report lists the days");
+        check (Backup::machineSettings().contains (HealthLog::fileName) && Backup::machineSettings().contains ("clock.txt"),
+               "health history: its file and the clock's belong to one computer, so a backup from the laptop never brings them to the rig");
+
+        // ---- the clock (4 Dec 2026): the computer's time, shifted by hand, the shift remembered ----
+        rigclock::fileOverride = base.getChildFile ("clock.txt");
+        const auto plain = rigclock::minutesNow (noon);
+        check (rigclock::shiftMinutes() == 0 && plain == 12 * 60 && rigclock::text (plain) == "12:00 pm" && rigclock::text (0) == "12:00 am" && rigclock::text (19 * 60 + 5) == "7:05 pm" && rigclock::text (9 * 60 + 42) == "9:42 am",
+               "clock: with no shift it is the computer's own time, written as 7:05 pm");
+        check (rigclock::setShift (-60) && rigclock::shiftMinutes() == -60 && rigclock::minutesNow (noon) == 11 * 60 && rigclock::fileOverride.loadFileAsString().contains ("shift minutes = -60"),
+               "clock: an hour back (daylight saving) is one step, and is remembered in clock.txt");
+        check (rigclock::setShift (13 * 60) && rigclock::minutesNow (noon) == 60, "clock: a shift past midnight wraps to the next day's time");
+        check (rigclock::setShift (5000) && rigclock::shiftMinutes() == rigclock::maxShift, "clock: the shift stops at 14 hours");
+        check (rigclock::setShift (0) && ! rigclock::fileOverride.existsAsFile() && rigclock::shiftMinutes() == 0, "clock: back to the computer's time removes the file");
+        rigclock::fileOverride = juce::File();
+    }
+
+    base.deleteRecursively();
 }
 
 } // namespace gigrig

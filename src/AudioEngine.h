@@ -205,6 +205,8 @@ public:
     float takeReturnPeak (int ret) noexcept         { return returnPeaks[(size_t) ret].exchange (0.0f); }
     /** The same input levels for the remote page's own meters, so the laptop's Audio tab and the page never take
         each other's readings (the start-up check, 3 Dec 2026). */
+    /** The busiest block since this was last asked, as a share of its time (the health warning, src/HealthLog.h). One asker. */
+    double takeRecentLoad() noexcept                { return recentLoad.exchange (0.0); }
     float takeRemoteInputPeak (int input) noexcept  { return remoteInputPeaks[(size_t) input].exchange (0.0f); }
     /** The loudest each input has been since the app started or since resetInputHeld (the start-up check's "heard"):
         reading it changes nothing. */
@@ -332,6 +334,7 @@ private:
     std::array<std::atomic<float>, numReturns> returnPeaks {};
     std::atomic<int> lateCallbacks { 0 };
     std::atomic<double> worstGapSeconds { 0.0 }, peakLoad { 0.0 }, peakAtSeconds { 0.0 };
+    std::atomic<double> recentLoad { 0.0 };     // the busiest block since takeRecentLoad()
     std::atomic<int> overTimeBlocks { 0 };
     std::atomic<juce::int64> blocksCounted { 0 };
     std::atomic<juce::int64> blocksOnSlowCores { 0 };     // hybrid processors: blocks that ran on an efficiency core
