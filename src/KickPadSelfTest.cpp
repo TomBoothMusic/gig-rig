@@ -410,6 +410,49 @@ void runKickPadSelfTest (const std::function<void (bool, const juce::String&)>& 
                                                     : "kick pad: on a two-channel device the kick plays on its one pair");
     }
 
+    // ---- an interface with eight inputs (Tom, 4 Dec 2026): the kick's socket 10 is not one of its sockets, so it is
+    // a socket inside the rig. The kick still plays through the mixer channel on that socket, and uses none of the eight.
+    {
+        const auto loudest = [&] (bool stompOff, bool padOn)
+        {
+            AudioEngine engine;
+            engine.openSimulated (rate, block, 8, 8);
+            auto s = defaultMixerSetup();           // Stomp is channel 3, on socket 10
+            s.channel[2].on = ! stompOff;
+            engine.mixer().setAll (s);
+            engine.mixer().setOn (true);
+            engine.kick().setOn (padOn);
+
+            std::vector<std::vector<float>> in (8, std::vector<float> ((size_t) block, 0.0f)), out = in;
+            std::vector<const float*> inPtr;
+            std::vector<float*> outPtr;
+
+            for (int ch = 0; ch < 8; ++ch)
+            {
+                inPtr.push_back (in[(size_t) ch].data());
+                outPtr.push_back (out[(size_t) ch].data());
+            }
+
+            float most = 0.0f;
+
+            for (int b = 0; b < 400; ++b)
+            {
+                if (b == 100)
+                    engine.kick().screenHit (127);
+
+                engine.processBlock (inPtr.data(), 8, outPtr.data(), 8, block);
+
+                for (const auto& ch : out)
+                    most = juce::jmax (most, peak (ch));
+            }
+
+            return most;
+        };
+
+        check (loudest (false, true) > 0.01f && loudest (true, true) == 0.0f,
+               "kick pad: on an interface with eight inputs the kick on socket 10 plays through its mixer channel (with Stomp switched off nothing plays it), using none of the eight sockets");
+    }
+
     //==============================================================================
     // The piezo pad test: knocks on an input socket become hits with a strength.
     {

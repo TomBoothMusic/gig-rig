@@ -343,7 +343,7 @@ private:
 
     // ---- audio thread only ----
     std::vector<float> scratch, mix, kickBuf, kickSock;
-    std::array<const float*, 64> withKick {};
+    std::array<const float*, 64> withKick {}, rawWide {};
     juce::int64 lastCallbackTicks = 0;
     int samplesSinceReset = 0;
     juce::int64 samplesCounted = 0;
