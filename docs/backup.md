@@ -52,8 +52,9 @@ On the rig, **Restart now** ends the app with code 75 and its launcher (`linux/i
 On Windows and the Mac it starts a new copy with `--wait-for-window`, which waits up to 15 seconds for the old window
 to close.
 
-**Moving to a new computer:** putting a backup back also brings the old computer's audio settings and measured loop
-timing. Run the latency test again on the new computer.
+**Moving to a new computer:** a backup made on another computer leaves that computer's audio settings and measured
+loop timing behind (see "What a backup holds"), so the new computer keeps its own. Run the latency test once on the new
+computer. A backup made before 3 Dec 2026 has no `computer:` line and brings them all: run the latency test after it.
 
 ## Saves and power cuts
 

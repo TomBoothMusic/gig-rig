@@ -9,9 +9,9 @@ There are two ways to use this guide:
 - **Part A: try it on the Lenovo laptop, for free.** The laptop starts from a USB
   stick, so Windows is not touched. Optional: useful to prove the CQ12T and the
   app on Linux before money is spent.
-- **Part B: set up the mini PC.** Written for the ASUS PN54 (Ryzen 7 260), Tom's pick on
-  3 December 2026 after the GMKtec M8 he bought on 25 November turned out faulty. The PN54
-  is sold without memory or a drive: B0 fits them.
+- **Part B: set up the mini PC.** Written for the Acemagic W1 (Ryzen 7 8745HS, 16 GB, 1 TB,
+  Windows 11 on it when bought), which Tom bought on 4 December 2026. It replaced the plan for an
+  ASUS PN54; the GMKtec M8 he bought on 25 November was faulty and refunded.
 
 Parts C to G apply to both: interface settings, the acceptance tests, updates,
 Claude on the machine, and troubleshooting.
@@ -126,37 +126,39 @@ About an hour, plus downloads. Everything on the mini PC's drive is wiped.
 - The mini PC, its power supply, a screen with HDMI or DisplayPort, a USB keyboard and mouse, and internet (a network cable is simplest; Wi-Fi works if the PC has it).
 - The Ubuntu USB stick from Part A (or make one the same way; persistence does not matter here).
 
-### B0. Fit the memory and drive (ASUS PN54, 20 minutes)
+### B0. First start (Acemagic W1, 5 minutes)
 
-The PN54 is a barebone: one DDR5 SO-DIMM (16 GB is enough) and one M.2 2280 NVMe drive go in.
-Unplugged, static drained on a metal tap: four screws out of the base, lift it off (leave any
-cable to the base plugged in), press the memory in at an angle until both clips click, slide the
-drive into its socket label up and fit its small screw, base back on. The first start can stay
-black for a minute or two while it trains the new memory. If the drive came out of the GMKtec,
-check it after Ubuntu is on: **Disks**, the drive, the three dots, **SMART Data & Self-Tests**,
-"Disk is OK" (anything else: don't trust it on stage).
+The W1 comes with its memory and drive fitted and Windows 11 on the drive. Plug in screen,
+keyboard, mouse, network cable and power and switch on: the ACEMAGIC logo and then Windows' first
+set-up screen prove the PC works. Do not go through Windows' set-up; hold power for five seconds.
+Windows is wiped in B2. Its licence is kept in the PC's firmware, so Windows can go back on later.
 
-### B1. BIOS settings (ASUS PN54, 10 minutes)
+The brick is DC 19 V, 6.32 A (120 W), 5.5 x 2.1 mm plug, with a US mains plug. If its label says
+100-240 V a plug adapter is fine on the bench.
 
-These names come from ASUS's own guides for its PCs, not from this exact unit, so a setting may
-sit under a slightly different name. If one is not there, skip it and tell Claude.
+### B1. BIOS settings (Acemagic W1, 15 minutes)
 
-1. Switch on and tap **F2** (or **Del**) over and over as the ASUS logo shows. If it opens in
-   **EZ Mode**, press **F7** for Advanced Mode. The first page should show the Ryzen 7 260 and
-   about 16384 MB of memory.
+Acemagic does not publish this screen. The names below are the usual ones on these AMI screens,
+not checked on this unit, so photograph every page looked through and send the photos to Claude.
+
+1. Switch on and tap **Del** over and over (Acemagic's own list also gives **F2** and **Esc**).
+   The first page should show the Ryzen 7 8745HS and about 16384 MB of memory.
 2. Change these, if they are there:
 
    | Where | Setting | Set to | Why |
    | --- | --- | --- | --- |
-   | Advanced, APM Configuration | **Restore AC Power Loss** (also seen as "AC Power Loss" or "State After G3") | **Power On** | The rig starts the moment power reaches it: switch on at the wall and walk away |
-   | Advanced, APM Configuration | Power On By PCI-E (Wake on LAN) | **Disabled** | |
+   | Chipset or Advanced | **Restore AC Power Loss** (or "AC Power Loss", "Power On after Power Failure", "State After G3") | **Power On** (Always On; S0 for State After G3) | The rig starts the moment power reaches it: switch on at the wall and walk away |
+   | Advanced, or Advanced, AMD CBS | **Power Mode**, **Performance Mode**, **TDP** or **cTDP** | **Balance** (or Quiet), or **35** W | A 65 W USB-C battery lead can run it, and it stays cool in the enclosure. The load check (Part D) is done with the cap on, so it proves the cap is enough |
+   | Advanced | Wake on LAN / Power On By PCI-E | **Disabled** | |
    | Advanced, AMD CBS (if shown) | Global C-state Control | leave **on** for now | Turn off only if the glitch check finds trouble (Part G) |
    | Security / Boot | Secure Boot | leave as it is | Ubuntu works with it on |
 
-3. Press **F10** to save and leave.
+3. Press **F4** (or **F10**) to save and leave.
+4. After Ubuntu is on (B2), check **Boot**, **Boot Option #1** is **ubuntu**.
 
-The GMKtec M8 (returned) used **Esc** or **Del** for its settings, **F7** for the start-up list, and
-called the power setting **AC Power Lost Policy**, under Advanced or Chipset.
+Older machines: the ASUS PN54 (never bought) used **F2** for settings, **F8** for the start-up list
+and **Advanced, APM Configuration, Restore AC Power Loss**. The GMKtec M8 (returned) used **Esc** or
+**Del**, **F7**, and called it **AC Power Lost Policy**.
 
 Another make of mini PC: the same ideas apply. The BIOS key is often F2, Del or F1, and the boot
 menu key F12, F11, F8 or F10. On an HP laptop or desktop the keys are **F10** (settings) and
@@ -166,8 +168,13 @@ Ubuntu may not see the drive.
 
 ### B2. Install Ubuntu (20 minutes)
 
-1. Plug in the USB stick, switch on, and tap **F8** for the boot menu (F7 on the GMKtec, F12 on a Dell, F9 on an HP). Pick the USB stick (the **UEFI** line if it is listed twice). If no menu comes up, open the BIOS with F2 and pick the stick under **Save & Exit, Boot Override**.
-2. Choose **Try or Install Ubuntu**, then in the installer choose **Install Ubuntu**.
+1. Plug in the USB stick, switch on, and tap **F7** for the boot menu on the W1 (if not, F12 or Esc; F12 on a Dell, F9 on an HP). Pick the USB stick (the **UEFI** line if it is listed twice). If no menu comes up, open the BIOS with Del and pick the stick under **Save & Exit, Boot Override**.
+2. Choose **Try or Install Ubuntu**. In the installer choose **Try Ubuntu** first and check the
+   Wi-Fi while Windows is still on the drive: the top-right menu should list your network, and
+   `lspci -nn | grep -iE "network|ethernet"` in a Terminal names the chips (send a photo). The W1's
+   Wi-Fi card is an M.2 2230 module of unknown make. If Linux has no Wi-Fi, carry on with the
+   network cable: the rig never needs Wi-Fi for sound, and a cable to a small travel router does
+   the tablet's job. Then double-click **Install Ubuntu 24.04** on the desktop.
 3. Answer the questions:
    - Language and keyboard: English (Australia).
    - Connect to the internet if asked.
@@ -202,6 +209,13 @@ Ubuntu may not see the drive.
 
 A fresh install knows none of your presets, songs or mixer set-ups. They are ordinary files, and
 the same files work on Windows and on Linux. Do this once the app has opened on the mini PC.
+
+**The easy way (build 244 or later on both):** back up on the laptop to a USB stick (tablet, **Rig**,
+**Backup**), then on the mini PC turn the Remote screen on, open its page on the tablet, **Rig**, **Put one
+back**, pick the stick's newest backup, **Put back**, **Restart now**. A backup from another computer leaves
+`audio-settings.txt`, `loop-timing-2.txt` and `driver-delay.txt` behind by itself (`docs/backup.md`).
+Recordings, Break music, Test takes and Amp captures are not in a backup: copy those by hand if wanted.
+Then do step 8 below. **By hand**, as before:
 
 1. On the laptop, **close the app**. Plug in a USB stick.
 2. Open **File Explorer** and go to **Documents**. Copy the whole **GigRig** folder onto the stick.
