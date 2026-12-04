@@ -186,6 +186,9 @@ for an effect or an output), then the button down the left that holds the contro
 | **Inputs**, **FX**, **Outputs** (Mixer) | The three fader banks. FX was "Effects". |
 | **+ Ch** (Mixer, after the last input fader) | Set up a spare channel (channels 10 to 12): opens its page. Shown while one is still off. |
 | **BT** (Mixer, FX bank, after the four effects; the rig computer only) | The Bluetooth fader: a phone's sound to the main output. Its **On** button lights green when it is sounding. |
+| **Banks** (Mixer, beside Presets) | Your own fader banks: make, change or remove a page of the faders you choose. Saved with the act. |
+| **Edit bank** (Mixer, above the faders of one of your banks) | Change that bank's name and faders |
+| **Main levels** (Mixer, on one of your banks) | Every fader on this page is its own level in the main mix, not a send |
 | **From** (a channel's Input page) | The input socket the channel listens to. "In 3" is socket 3; None is no socket. The laptop calls it Comes from. |
 | **Sends on faders** | The faders are sending to |
 | **+10**, **0**, **−10** ... **−60** (beside every fader, 3 Dec 2026) | The fader's dB marks, as printed on a desk. **0** (the brighter mark) is unity: the sound goes through at the level it came in. The short marks between are +5, −5 and −40. |

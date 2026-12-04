@@ -2,6 +2,7 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
+#include "FaderBanks.h"
 #include "MixRecorder.h"
 #include "Spectrum.h"
 #include "effects/Chain.h"
@@ -330,6 +331,12 @@ public:
     juce::String venueName() const                      { return venue; }
     juce::String monitorsName() const                   { return monitors; }
     bool actChanged() const noexcept                    { return actDirty; }
+
+    /** Tom's own fader banks (5 Dec 2026, FaderBanks.h): which faders a page draws together. They change no sound.
+        Saved with the act; an act saved before them has none. Setting them marks the act as changed. */
+    const std::vector<faderbanks::Bank>& faderBanks() const noexcept    { return banks; }
+    void setFaderBanks (const std::vector<faderbanks::Bank>&);
+    static faderbanks::Limits faderLimits() noexcept    { return { numMixChannels, numMixFx, numMixMonitors, numMixFills }; }
     bool venueChanged() const noexcept                  { return venueDirty; }
     bool monitorsChanged() const noexcept               { return monitorsDirty; }
 
@@ -627,6 +634,7 @@ private:
     std::array<juce::String, numMixChannels> songName;
     std::array<fx::ChainModel, numMixFx> songFxModel;
     juce::String act, venue, monitors;
+    std::vector<faderbanks::Bank> banks;                // which faders a page draws together: never read by the audio thread
     bool actDirty = false, venueDirty = false, monitorsDirty = false;
     bool dirty = false;
     int ticksSinceChange = 0;

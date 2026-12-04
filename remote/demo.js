@@ -1305,6 +1305,32 @@ GR.makeDemoRig = (data) =>
                 if (c.where === 'off') { looking = null; return ok(); }
                 if ((c.where === 'ch' && m.channels[c.i]) || (c.where === 'out' && m.outputs[c.i])) { looking = { where: c.where, i: c.i, before: !! c.before, at: now() }; return ok(); }
                 return fail ('The live picture can look at a channel ("ch") or an output ("out"), or be switched "off".');
+            case 'mix.bank':
+            {
+                m.banks = m.banks || [];
+                const maxB = m.maxBanks || 4, maxF = m.maxBankFaders || 8;
+                if (! (c.i >= 0 && c.i <= m.banks.length)) return fail ('There is no fader bank with that number.');
+                if (c.remove)
+                {
+                    if (! m.banks[c.i]) return fail ('There is no fader bank with that number.');
+                    const gone = m.banks.splice (c.i, 1)[0];
+                    m.actChanged = true;
+                    return ok ('Fader bank "' + gone.name + '" removed. Save the act to keep it that way.');
+                }
+                if (c.i >= maxB) return fail ('There is room for ' + maxB + ' fader banks. Remove one first.');
+                const name = String (c.name || '').replace (/[\/=\[\]#,\r\n\t]/g, ' ').trim().slice (0, 16).trim(), items = Array.isArray (c.items) ? c.items.map (String) : [];
+                if (! name) return fail ('Type a name first.');
+                if (! items.length) return fail ('Pick at least one fader for the bank.');
+                if (items.length > maxF) return fail ('A bank holds up to ' + maxF + ' faders.');
+                const real = (k) => k === 'bt' || (/^ch\d+$/.test (k) && m.channels[Number (k.slice (2))]) || (/^fx\d+$/.test (k) && m.fx[Number (k.slice (2))]) || (/^out\d+$/.test (k) && m.outputs[Number (k.slice (3))]);
+                const wrong = items.find ((k) => ! real (k));
+                if (wrong !== undefined) return fail ('There is no fader called \'' + wrong.slice (0, 12) + '\'.');
+                if (new Set (items).size !== items.length) return fail ('A fader can be in a bank once.');
+                const isNew = c.i === m.banks.length;
+                m.banks[c.i] = { name, items };
+                m.actChanged = true;
+                return ok ('Fader bank "' + name + '" ' + (isNew ? 'made' : 'changed') + '. Save the act to keep it.');
+            }
             case 'mix.name':
             {
                 const ch = m.channels[c.c], name = String (c.name || '').trim().slice (0, 40);

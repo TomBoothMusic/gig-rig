@@ -894,12 +894,86 @@ function presetSheet()
         };
 
         return [
-            row ('act', 'Act', m.act, m.actChanged, m.acts, 'channels · names · sends · Main comp · Bus comp · Tape'),
+            row ('act', 'Act', m.act, m.actChanged, m.acts, 'channels · names · sends · Main comp · Bus comp · Tape · fader banks'),
             h ('div', { class: 'card' },
                 h ('div', { class: 'row between' }, h ('b', { text: 'Venue' }), h ('span', { class: 'hint', text: (m.venue || 'none') + (m.venueChanged ? ' *' : '') })),
                 h ('p', { class: 'hint', text: 'Recalls: Main EQ · Notches · Limiter · Delay · Fills · FX + FX level' }),
                 h ('div', { class: 'row wrap' }, h ('button', { class: 'btn primary', onclick: venueSheet }, 'Venues'))),
             row ('monitors', 'Monitors', m.monitors, m.monitorsChanged, m.monitorSets),
+        ];
+    } });
+}
+
+// Tom's own fader banks (5 Dec 2026): a name and up to eight faders, in the order they are tapped. Kept with the act.
+const bankFaderName = (key) =>
+{
+    const m = GR.state.mixer, i = Number (key.replace (/\D+/g, '')), what = key.replace (/\d+$/, '');
+    if (what === 'ch')  return m.channels[i] ? m.channels[i].name + (m.channels[i].iem ? ' (IEM)' : '') : '';
+    if (what === 'fx')  return m.fx[i] ? m.fx[i].name : '';
+    if (what === 'out') return m.outputs[i] ? m.outputs[i].name : '';
+    return key === 'bt' ? 'BT' : '';
+};
+
+function bankEdit (at)
+{
+    const m = GR.state.mixer, old = (m.banks || [])[at], max = m.maxBankFaders || 8;
+    let name = old ? old.name : '', items = old ? old.items.slice() : [];
+
+    GR.openSheet ({ title: old ? 'Edit bank' : 'New bank', build: (close) =>
+    {
+        const mx = GR.state.mixer, bt = GR.state.bt;
+        const tap = (key) =>
+        {
+            if (items.includes (key))           items = items.filter ((k) => k !== key);
+            else if (items.length >= max)       return GR.toast ('A bank holds up to ' + max + ' faders. Take one out first.', true);
+            else                                items.push (key);
+            GR.renderSheets();
+        };
+        const chip = (key, cls) => h ('button', { class: 'chip bank-pick' + (items.includes (key) ? ' on' : '') + (cls ? ' ' + cls : ''), onclick: () => tap (key) },
+            items.includes (key) ? h ('b', { class: 'bank-at', text: String (items.indexOf (key) + 1) }) : null, bankFaderName (key));
+        // A channel that is not in use tonight (a spare still off, an in-ear channel on a wedge night) is only offered if it is already in the bank.
+        const chans = mx.channels.map ((ch, c) => ({ ch, key: 'ch' + c })).filter ((x) => shownChannel (x.ch) || items.includes (x.key));
+        const group = (title, chips) => h ('div', { class: 'card' }, h ('b', { text: title }), h ('div', { class: 'chips wrap bank-picks' }, chips));
+
+        return [
+            h ('label', { class: 'field' }, 'Name', h ('input', { type: 'text', value: name, maxlength: 16, placeholder: 'Solo', oninput: (ev) => { name = ev.target.value; } })),
+            h ('p', { class: 'hint', text: 'Tap in the order you want them, left to right. ' + items.length + ' of ' + max + '.' }),
+            group ('Inputs', chans.map ((x) => chip (x.key, x.ch.iem ? 'iem' : ''))),
+            group ('Outputs', mx.outputs.map ((o, i) => chip ('out' + i))),
+            group ('FX', mx.fx.map ((e, f) => chip ('fx' + f)).concat ((bt && bt.can) || items.includes ('bt') ? [chip ('bt')] : [])),
+            h ('div', { class: 'row end' },
+                h ('button', { class: 'btn', onclick: close }, 'Cancel'),
+                h ('button', { class: 'btn primary', onclick: () =>
+                {
+                    if (! name.trim()) return GR.toast ('Type a name first.', true);
+                    if (! items.length) return GR.toast ('Pick at least one fader for the bank.', true);
+                    const i = old ? at : (GR.state.mixer.banks || []).length;
+                    close();
+                    GR.send ({ op: 'mix.bank', i, name: name.trim(), items }).then (() => { GR.ui.mixBank = 'my' + i; GR.render(); });
+                } }, 'Done')),
+        ];
+    } });
+}
+
+function bankSheet()
+{
+    GR.openSheet ({ title: 'Fader banks', build: () =>
+    {
+        const m = GR.state.mixer, list = m.banks || [], max = m.maxBanks || 4;
+        return [
+            h ('p', { class: 'hint', text: 'Kept with the act' + (m.act ? ' "' + m.act + '"' : '') + (m.actChanged ? ' (not saved yet)' : '') + '.' }),
+            list.map ((b, i) => h ('div', { class: 'card' },
+                h ('div', { class: 'row between' }, h ('b', { text: b.name }), h ('span', { class: 'hint', text: b.items.length + ' faders' })),
+                h ('p', { class: 'hint', text: b.items.map (bankFaderName).filter (Boolean).join (' · ') }),
+                h ('div', { class: 'row wrap' },
+                    h ('button', { class: 'btn', onclick: () => bankEdit (i) }, 'Edit'),
+                    h ('button', { class: 'btn danger-ghost', onclick: () => GR.ask ('Remove the fader bank "' + b.name + '"? No fader moves and no sound changes: only this page of faders goes.', 'Remove it',
+                        () => GR.send ({ op: 'mix.bank', i, remove: true }), { danger: true }) }, 'Remove')))),
+            list.length ? null : h ('p', { class: 'hint', text: 'None made.' }),
+            h ('div', { class: 'row wrap' },
+                list.length < max ? h ('button', { class: 'btn primary', onclick: () => bankEdit (-1) }, 'New bank') : h ('span', { class: 'hint', text: 'Room for ' + max + '.' }),
+                m.act && m.actChanged ? h ('button', { class: 'btn', onclick: () => GR.ask ('Overwrite the act "' + m.act + '"? It saves the whole act as it is now, not only the banks.', 'Save',
+                    () => GR.send ({ op: 'mix.save', kind: 'act', name: m.act })) }, 'Save act') : null),
         ];
     } });
 }
@@ -934,13 +1008,17 @@ GR.screens.mixer = (root) =>
     for (let from = 0; from < shown.length; from += per)
         inBanks.push ({ id: 'in' + inBanks.length, from, to: Math.min (shown.length, from + per),
                         label: shown.length <= per ? 'Inputs' : 'In ' + (from + 1) + '-' + Math.min (shown.length, from + per) });
-    const banks = inBanks.concat ([{ id: 'fx', label: 'FX' }, { id: 'out', label: 'Outputs' }]);
-    const bank = banks.some ((b) => b.id === GR.ui.mixBank) ? GR.ui.mixBank : 'in0';
+    // Tom's own banks come first (5 Dec 2026): the faders he reaches for in a gig, on one page, and the page opens on the first.
+    const myBanks = (m.banks || []).map ((b, i) => ({ id: 'my' + i, label: b.name, mine: b }));
+    const banks = myBanks.concat (inBanks, [{ id: 'fx', label: 'FX' }, { id: 'out', label: 'Outputs' }]);
+    const bank = banks.some ((b) => b.id === GR.ui.mixBank) ? GR.ui.mixBank : banks[0].id;
     const inBank = inBanks.find ((b) => b.id === bank);
+    const mine = (myBanks.find ((b) => b.id === bank) || {}).mine;
 
     const views = mixViews();
     if (! views.some ((v) => v.id === GR.ui.mixView)) GR.ui.mixView = 'main';
-    const view = GR.ui.mixView, kind = view.replace (/\d+$/, ''), n = Number (view.replace (/\D+/g, '')) || 0;
+    // One of Tom's own banks mixes channels, returns and outputs, so its faders are always each one's own level (the main mix).
+    const view = mine ? 'main' : GR.ui.mixView, kind = view.replace (/\d+$/, ''), n = Number (view.replace (/\D+/g, '')) || 0;
     const viewNow = views.find ((v) => v.id === view);
     const meters = { ch: [], fx: [], out: [], gr: [] };
     const built = {};       // strip key -> { el, o }
@@ -992,10 +1070,8 @@ GR.screens.mixer = (root) =>
 
     const strips = [];
 
-    if (inBank)
-        shown.forEach (({ ch, c }, at) =>
+    const chStrip = (ch, c) =>
         {
-            if (at < inBank.from || at >= inBank.to) return;
             // An in-ear channel's fader is always its send into that singer's in-ears, whatever the faders show.
             const own = ch.iem ? 'main' : kind;
             const key = own === 'main' ? 'fader' : own === 'mon' ? 'mon' + n : own === 'fill' ? 'fill' + n : 'fx' + n;
@@ -1017,7 +1093,10 @@ GR.screens.mixer = (root) =>
                 mute: () => { ch.mute = ! ch.mute; GR.send ({ op: 'mix.ch', c, key: 'mute', value: ch.mute }, true); GR.render(); },
                 muted: ch.mute,
             }));
-        });
+        };
+
+    if (inBank)
+        shown.forEach (({ ch, c }, at) => { if (at >= inBank.from && at < inBank.to) chStrip (ch, c); });
 
     // After the last input strip: the way to a spare channel that is still off (its page has From and On).
     const spareAt = m.channels.findIndex (hiddenSpare);
@@ -1025,8 +1104,7 @@ GR.screens.mixer = (root) =>
         strips.push (h ('button', { class: 'btn ghost add-ch', title: 'Set up a spare channel', onclick: () => { GR.ui.mixPage = { kind: 'ch', i: spareAt }; GR.render(); } },
             h ('b', { text: '+ Ch' }), h ('small', { text: m.channels.filter (hiddenSpare).length + ' spare' })));
 
-    if (bank === 'fx')
-        m.fx.forEach ((e, f) =>
+    const fxStrip = (e, f) =>
         {
             const toMon = kind === 'mon', toFill = kind === 'fill', key = toMon ? 'mon' + n : toFill ? 'fill' + n : 'ret';
             strips.push (strip ({
@@ -1035,12 +1113,14 @@ GR.screens.mixer = (root) =>
                 open: () => { GR.ui.mixPage = { kind: 'fx', i: f }; GR.render(); },
                 meter: (el) => { meters.fx[f] = el; },
             }));
-        });
+        };
+
+    if (bank === 'fx') m.fx.forEach (fxStrip);
 
     // Bluetooth on its own fader (Tom, 5 Dec 2026): the phone's sound, to the main output only, so it is drawn
     // beside the effects' returns while the faders show the main mix. Only on a rig that can play it.
     const bt = GR.state.bt;
-    if (bank === 'fx' && bt && bt.can && (kind === 'main' || kind === 'fx'))
+    const btStrip = () =>
         strips.push (strip ({
             key: 'bt', name: 'BT', cls: 'fxret bt', colour: '', db: bt.level, dim: ! bt.on, sub: bt.on ? 'phone' : 'off',
             change: (v) => { bt.level = v; GR.sendValue ('btlevel', { op: 'bt.level', value: v }); },
@@ -1049,8 +1129,9 @@ GR.screens.mixer = (root) =>
             muted: bt.on, muteLabel: 'On', muteCls: 'bt-on',
         }));
 
-    if (bank === 'out')
-        m.outputs.forEach ((out, o) =>
+    if (bank === 'fx' && bt && bt.can && (kind === 'main' || kind === 'fx')) btStrip();
+
+    const outStrip = (out, o) =>
         {
             strips.push (strip ({
                 key: 'out' + o, name: out.name, cls: 'master', db: out.level, dim: out.mute,
@@ -1061,6 +1142,19 @@ GR.screens.mixer = (root) =>
                 mute: () => { out.mute = ! out.mute; GR.send ({ op: 'mix.out', o, key: 'mute', value: out.mute }, true); GR.render(); },
                 muted: out.mute,
             }));
+        };
+
+    if (bank === 'out') m.outputs.forEach (outStrip);
+
+    // One of Tom's own banks: its faders in his order. One that is not there on this rig (Bluetooth on a laptop) is left out.
+    if (mine)
+        mine.items.forEach ((key) =>
+        {
+            const i = Number (key.replace (/\D+/g, '')), what = key.replace (/\d+$/, '');
+            if (what === 'ch' && m.channels[i])         chStrip (m.channels[i], i);
+            else if (what === 'fx' && m.fx[i])          fxStrip (m.fx[i], i);
+            else if (what === 'out' && m.outputs[i])    outStrip (m.outputs[i], i);
+            else if (what === 'bt' && bt && bt.can)     btStrip();
         });
 
     const limit = h ('span', { class: 'tag' });
@@ -1068,15 +1162,18 @@ GR.screens.mixer = (root) =>
     // What the faders send to only matters to the inputs and the effects; an output's fader is its own level.
     const sendViews = bank === 'fx' ? views.filter ((v) => ! v.id.startsWith ('fx')) : views;
     const sendsRow = bank === 'out' ? h ('p', { class: 'hint sends-none', text: 'Output levels' })
+        : mine ? h ('div', { class: 'sends' }, h ('span', { class: 'hint', text: 'Main levels' }),
+                    h ('button', { class: 'btn tiny', onclick: () => bankEdit ((m.banks || []).indexOf (mine)) }, 'Edit bank'))
         : h ('div', { class: 'sends' },
             h ('span', { class: 'hint', text: bank === 'fx' ? 'Returns to' : 'Sends on faders' }),
             GR.chips (sendViews, bank === 'fx' && kind === 'fx' ? 'main' : view, (id) => { GR.ui.mixView = id; GR.render(); }, 'scroll'));
 
     const bankTabs = h ('div', { class: 'banks', role: 'tablist', 'aria-label': 'Fader banks' }, banks.map ((b) =>
-        h ('button', { class: 'bank' + (b.id === bank ? ' on' : ''), role: 'tab', 'aria-selected': b.id === bank ? 'true' : 'false', onclick: () => { GR.ui.mixBank = b.id; GR.render(); } }, b.label)));
+        h ('button', { class: 'bank' + (b.id === bank ? ' on' : '') + (b.mine ? ' mine' : ''), role: 'tab', 'aria-selected': b.id === bank ? 'true' : 'false', onclick: () => { GR.ui.mixBank = b.id; GR.render(); } }, b.label)));
     bankTabs.style.gridTemplateColumns = 'repeat(' + banks.length + ', minmax(0, 1fr))';
-    const stripsRow = h ('div', { class: 'strips ' + (bank === 'out' ? 'v-main' : bank === 'fx' && kind === 'fx' ? 'v-main' : viewNow.cls) }, strips);
-    stripsRow.style.gridTemplateColumns = 'repeat(' + per + ', minmax(0, 1fr))';
+    if (myBanks.length) bankTabs.classList.add ('has-mine');
+    const stripsRow = h ('div', { class: 'strips ' + (bank === 'out' || mine ? 'v-main' : bank === 'fx' && kind === 'fx' ? 'v-main' : viewNow.cls) }, strips);
+    stripsRow.style.gridTemplateColumns = 'repeat(' + Math.max (per, strips.length) + ', minmax(0, 1fr))';
 
     // Presets, the limiter and Mixer off share one row with what the faders send to (Tom, 3 Dec 2026), so the faders get the height.
     root.append (
@@ -1086,6 +1183,7 @@ GR.screens.mixer = (root) =>
             h ('div', { class: 'mix-bar-tools' },
                 h ('button', { class: 'btn mix-presets', onclick: presetSheet, title: (m.act || 'no act') + ' / ' + (m.venue || 'no venue') },
                     h ('b', { text: 'Presets' }), h ('small', { class: 'setups-now', text: (m.act || 'no act') + ' / ' + (m.venue || 'no venue') })),
+                h ('button', { class: 'btn mix-banks', onclick: bankSheet, title: 'Your own fader banks' }, 'Banks'),
                 limit,
                 h ('button', { class: 'btn tiny ghost', onclick: () => GR.ask ('Switch the mixer off? The rig goes back to sounding exactly as it did without a mixer, at once.', 'Switch the mixer off',
                     () => GR.send ({ op: 'mix.on', on: false }), { danger: true }) }, 'Mixer off'))),

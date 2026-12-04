@@ -144,6 +144,12 @@ works **after the looper** on live sound and loops together (`Chan::ducker`, in 
 processing and before its fader. **Key off must be the ordinary compressor, sample for sample; a loop is never recorded with the ducking
 in it** (checks). Only the plain compressor has a key (Tom: not every compressor, it clutters the screen).
 
+**Tom's own fader banks** (5 Dec 2026, Tom's ask; `docs/mixer.md`, "Your own fader banks"): up to four named banks of up to eight faders
+(channels, returns, outputs, Bluetooth), the first tabs on the Mixer screen. `src/FaderBanks.*` (no screen, no mixer; checks in
+`src/MixerSelfTest.cpp`), kept by `Mixer::faderBanks` and **saved with the act** (`[fader bank N]`, keys `name` and `faders`, and the fader
+words: on Tom's disk, never rename, only add); an act saved before them has none. Order `mix.bank`. **A bank only says what the page draws:
+it must change nothing that is heard** (a check). A DCA was left out on purpose: a fill that follows the main mix is already after the main fader.
+
 ## Recording
 
 Built 28 Nov 2026; **`docs/recording.md` is the guide. Keep it true.** `src/MixRecorder.*` writes

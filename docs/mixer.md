@@ -590,6 +590,48 @@ visit that venue shows two buttons: **Last time** (as the night ended, with the 
 still not saved; **Save** makes it the saved one and the copy goes. The venue knob's push
 loads the saved one. The copies are files in `Documents\GigRig\Mixer\Venues\Last time`.
 
+### Your own fader banks (5 Dec 2026)
+
+Tom's ask, from how he uses the custom layers on the CQ12T: one page with only the faders he
+reaches for in a gig (his instruments, the main, tonight's monitor, Bluetooth), so nothing is a
+menu away. A solo night and a duo night want different pages, so there can be several.
+
+- **What a bank is.** A name and up to eight faders, in the order you choose. Any channel, any
+  of the four reverbs and delays (its return), any output (Main, a monitor, a fill) and the
+  Bluetooth fader can go in one. There is room for four banks.
+- **A bank changes no sound.** It only says which faders the page draws together. The same
+  fader in a bank and in Inputs, FX or Outputs is one fader: move it in either place.
+- **Making one.** On the phone or tablet page (or the board's screen): Mixer, **Banks**,
+  **New bank**. Type a name, then tap the faders in the order you want them from left to right
+  (each shows its place as a number; tap again to take it out), then **Done**. **Edit** and
+  **Remove** are on the same page, and **Edit bank** is above the faders of a bank.
+- **Where they show.** Your banks are the first tabs on the Mixer screen, before Inputs, with an
+  amber top edge, and the screen opens on the first one.
+- **In one of your banks every fader is its own level** in the main mix: a channel's fader, a
+  reverb's return, an output's level. The row that chooses what the faders send to belongs to
+  the Inputs and FX tabs, so sends to a monitor are still set there.
+- **Saved with the act.** Banks are part of the act ("Solo" and "Duo" each carry their own), so
+  after making or changing one, save the act (**Banks** has a **Save act** button, which saves
+  the whole act as it is). The app also remembers them over a restart without saving. **An act
+  saved before 5 Dec 2026 has no banks**: loading it shows the three usual tabs only. A venue or
+  a monitor set never touches them.
+- **In the file.** At the end of an act file:
+
+  ```
+  [fader bank 1]
+  name=Solo
+  faders=channel 2, channel 1, monitor 1, main, bluetooth
+  ```
+
+  The words are `channel 1` to `channel 12`, `fx 1` to `fx 4`, `main`, `monitor 1`, `monitor 2`,
+  `fill 1`, `fill 2` and `bluetooth`. (These words are saved on Tom's disk: never renamed.)
+- **One fader for the main and the delay speakers together (a DCA) is not needed here.** A fill
+  that follows the main mix (the usual way to run delay speakers, "Fill speakers" above) is fed
+  after the main fader, so the main fader already raises and lowers both together, and the
+  fill's own fader sets the balance between them. Put Main and Fill 1 side by side in a bank to
+  have both under one hand. A group fader for other things is not built.
+- The report's MIXER part has a **Fader banks** line naming each bank and its faders.
+
 ### Channel names (4 Dec 2026)
 
 Every channel can be renamed, on its own page under **Input** (Mixer, **Open** on a fader):
