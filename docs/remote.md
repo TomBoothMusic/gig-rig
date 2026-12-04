@@ -211,6 +211,9 @@ through the fade, the status line, the knob's line) and `tuner` (on, heard, the 
 Hz, the socket). `fxCatalogue` and `fxMaxSlots` sit at the top of the state, not inside
 `effects`, because a song's sounds replace `effects` whole.
 
+Since 5 Dec 2026 the state has `bt` (the Bluetooth fader: `can`, `on`, `level`, `minLevel`,
+`maxLevel`) and the live part `bt` (`on`, `peak`); `docs/break-music.md`, "Bluetooth on its own fader".
+
 **28 Nov 2026, the strobe tuner:** the state's `tuner` gained `silence`, `monitors`, `fullScreen` and
 `channels` (every mixer channel that is on: `name`, `silent`); the live `tuner` gained `strobing`
 and `strength`. The page's strobe (`GR.strobe` in `remote/screens.js`, called from the live tick
@@ -625,6 +628,8 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `break.play` | `name` (a mix from the state's `breakMusic.mixes`; left out = the last one), `fromStart` |
 | `break.stop`, `break.up`, `break.down` | |
 | `break.level` | `value` (dB) |
+| `bt.on` | `on` (the Bluetooth fader's switch; refused with the reason on a computer that cannot play the phone's sound) |
+| `bt.level` | `value` (dB; the Bluetooth fader) |
 | `break.set` | `key` (`fadeDown`, `fadeUp`, `onSwitch`, `onSong`, `onSound`, `soundDb`), `value` |
 | `knob` | `do` (`left`, `right`, `push`, `hold`): the venue knob, ENC 5 |
 | `tuner.on` | `on` |

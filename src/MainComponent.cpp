@@ -251,7 +251,7 @@ MainComponent::MainComponent()
 
     // Break music: its tab goes after the remote screen's, so the tab numbers before it stay as they were.
     tabs.addTab ("Break music", style::background, &breakPanel, false);
-    engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + breakPanel.reportText(); };
+    engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + breakPanel.reportText() + "\n" + engine.bluetooth().reportText(); };
     // A soundcheck that reaches a song change loads the song as a program change would.
     engine.loopReplay().loadSong = [this] (const juce::String& name)
     {

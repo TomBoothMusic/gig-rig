@@ -60,6 +60,7 @@ namespace
 
                 t += block;
                 engine.breakMusic().fillNow();
+                engine.bluetooth().fillNow();
                 engine.processBlock (inPtrs.data(), 16, outPtrs.data(), 16, block);
 
                 for (int r = 0; r < numReturns; ++r)
@@ -577,12 +578,94 @@ void runBreakMusicSelfTest (const Check& check)
         music.stop();
         b.run (0.6);
     }
+
+    // ---- Bluetooth on its own fader: the same pipe, a player and a level of its own ----
+    {
+        Bench b (48000.0);
+        auto& music = b.engine.breakMusic();
+        auto& bt = b.engine.bluetooth();
+        music.setFolder (folder);
+        const auto pipe = temp.getChildFile ("fader.pipe");
+        music.setPipe (pipe);
+        bt.setPipe (pipe);
+
+        // Off: nothing at all on the pair of returns the music uses.
+        b.run (0.3);
+        const bool silentOff = ! bt.isOn() && peak (b.heard[4]) == 0.0f && peak (b.heard[5]) == 0.0f;
+
+        bt.setLevelDb (-6.0f);
+        const auto error = bt.setOn (true);
+        b.run (0.05);
+        const int fd = ::open (pipe.getFullPathName().toRawUTF8(), O_WRONLY | O_NONBLOCK);
+        std::vector<juce::int16> piece (882 * 2);
+        juce::int64 sent = 0;
+        bool wroteAll = fd >= 0;
+
+        const auto send = [&] (int chunks)
+        {
+            for (int chunk = 0; chunk < chunks && fd >= 0; ++chunk)
+            {
+                for (int i = 0; i < 882; ++i, ++sent)
+                    piece[(size_t) i * 2] = piece[(size_t) i * 2 + 1] = (juce::int16) (16384.0 * std::sin (twoPi * 440.0 * (double) sent / 44100.0));
+
+                wroteAll = wroteAll && ::write (fd, piece.data(), piece.size() * 2) == (ssize_t) (piece.size() * 2);
+                b.run (0.02);
+            }
+        };
+
+        send (150);
+        const auto tail = b.last (4, 1.0);
+        const double level = peak (tail), wanted = std::pow (10.0, -6.0 / 20.0) * 0.5;
+        check (silentOff && error.isEmpty() && bt.isOn() && wroteAll && std::abs (level / wanted - 1.0) < 0.02 && strength (tail, 440.0, b.rate) > wanted * 0.9
+                 && biggestStep (tail) < (float) (wanted * twoPi * 440.0 / b.rate * 1.5),
+               "bluetooth fader: off it sends nothing; on, the phone's sound plays cleanly at the fader's level (" + db (level) + ", wanted " + db (wanted) + ")");
+
+        // Tom starting to play never fades it: it is a plain fader.
+        music.startedPlaying (BreakMusic::Started::footswitch);
+        music.startedPlaying (BreakMusic::Started::song);
+        send (60);
+        const double after = peak (b.last (4, 0.5));
+        check (bt.isOn() && std::abs (after / wanted - 1.0) < 0.02, "bluetooth fader: a footswitch or a new song does not fade it down (" + db (after) + ")");
+
+        // One pipe, one reader: the break music taking the phone switches the fader off, and the other way round.
+        const auto took = music.play (BreakMusic::phoneName());
+        const bool handedOver = took.isEmpty() && music.isPlaying() && ! bt.isOn();
+        const auto back = bt.setOn (true);
+        check (handedOver && back.isEmpty() && bt.isOn() && ! music.isPlaying(),
+               "bluetooth fader: the break music playing the phone switches the fader off, and the fader switched on stops that break music");
+
+        // (Nothing is written while no one reads: writing into a pipe with no reader would stop the self-test itself.)
+        bt.setOn (false);
+        b.run (0.6);
+        b.forget();
+        b.run (0.3);
+        check (! bt.isOn() && peak (b.heard[4]) == 0.0f, "bluetooth fader: switched off it is silent again");
+
+        if (fd >= 0)
+            ::close (fd);
+    }
    #else
     {
         BreakMusic music;
         check (music.play (BreakMusic::phoneName()).isNotEmpty() && ! music.isPlaying(), "break music: on this computer the phone's sound is not offered, and asking for it says why");
+
+        BluetoothChannel bt;
+        check (bt.setOn (true).isNotEmpty() && ! bt.isOn(), "bluetooth fader: on this computer it cannot be switched on, and asking says why");
     }
    #endif
+
+    // ---- the Bluetooth fader's memory: the level, held inside its limits; it never remembers being on ----
+    {
+        BluetoothChannel a, c;
+        a.setLevelDb (-21.5f);
+        c.loadStateText (a.stateText());
+        const bool kept = std::abs (c.levelDb() + 21.5f) < 0.01f && ! c.isOn() && ! a.stateText().containsIgnoreCase ("on=");
+        c.setLevelDb (90.0f);
+        const bool top = std::abs (c.levelDb() - BluetoothChannel::maxLevelDb) < 0.01f;
+        c.loadStateText ("nonsense\nlevel=-300\n");
+        check (kept && top && std::abs (c.levelDb() - BluetoothChannel::minLevelDb) < 0.01f && BluetoothChannel().levelDb() == -12.0f && a.reportText().contains ("BLUETOOTH FADER"),
+               "bluetooth fader: its level is remembered and held inside its limits, it starts at -12 dB and off, and it has its part in the report");
+    }
 
     temp.deleteRecursively();
 }

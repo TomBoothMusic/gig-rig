@@ -66,7 +66,7 @@ Real audio and MIDI are proven only on Tom's hardware.
   PipeWire masked so the app opens the interface directly through ALSA.
 - Builds: `~/gigrig/builds/<tag>/GigRig`, the one in use at `~/gigrig/current`.
   Launcher `~/.local/bin/gigrig` (restarts after a crash). Logs: `~/gigrig/logs/`.
-- App data: `~/.config/GigRig/` (`audio-settings.txt`, `loop-timing-2.txt`, `driver-delay.txt`, `kick-pad.txt`, `effects-rack.txt`, `mixer.txt`, `remote.txt`, `break-music.txt`, `expression-pedal.txt`, `tuner.txt`, `switch-screens.txt`, `page-turner.txt`, `recovery.txt`, `board-check.txt`, `health-log.txt`, `clock.txt`, and the folder `Recovery`: see "Crash recovery").
+- App data: `~/.config/GigRig/` (`audio-settings.txt`, `loop-timing-2.txt`, `driver-delay.txt`, `kick-pad.txt`, `effects-rack.txt`, `mixer.txt`, `remote.txt`, `break-music.txt`, `bluetooth.txt`, `expression-pedal.txt`, `tuner.txt`, `switch-screens.txt`, `page-turner.txt`, `recovery.txt`, `board-check.txt`, `health-log.txt`, `clock.txt`, and the folder `Recovery`: see "Crash recovery").
   Tom's presets, songs and mixer set-ups: `~/Documents/GigRig/`. Moving them from the laptop: `docs/linux-setup.md`, B4.
 - Updates: `linux/update.sh` (the **Gig Rig: update** icon) fetches, self-tests and switches a build with no `sudo`; it never closes the running app without a yes. A fresh computer: `linux/bootstrap.sh`. The phone as break music: `linux/break-music.sh` (optional, unproven on hardware).
 - The desktop runs X11, so `import -window root shot.png` (ImageMagick) or
@@ -241,6 +241,11 @@ expression pedal is in `docs/mixer.md`. Keep them true.**
   the mixer off it goes to a pair of returns. A background thread reads the file; the audio
   thread only empties a queue. `VenueKnob` (same files) is ENC 5: it rests on PA/venue, a hold
   hands it to the break music, and it hands itself back when playing fades the music.
+- **Bluetooth on its own fader** (`src/BluetoothChannel.*`, 5 Dec 2026, Tom's ask; unproven on hardware; `docs/break-music.md`):
+  a second player that only plays the phone's pipe, a plain fader (**it never fades by itself**; whether it should is an open
+  question), off at every start, level kept in `bluetooth.txt` (on Tom's disk: never rename). It rides the break music's road
+  into the main output. **Off, it must add nothing**; one pipe has one reader (`BreakMusic::pipeReader`). Page: Mixer, FX bank,
+  strip **BT** (state and live `bt`, orders `bt.on`, `bt.level`); shown only where the phone's sound can be played (Linux).
 - **The tuner** (`src/Tuner.*`, full-screen strobe `src/StrobeTuner.*`, header strip `src/TunerStrip.*`,
   checks `src/TunerSelfTest.cpp`): listens to one socket before any effect; the note is worked out on
   the message thread. Since 28 Nov 2026 (Tom's ask) the tuner fills the screen with a purple strobe,
