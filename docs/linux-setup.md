@@ -133,8 +133,8 @@ keyboard, mouse, network cable and power and switch on: the ACEMAGIC logo and th
 set-up screen prove the PC works. Do not go through Windows' set-up; hold power for five seconds.
 Windows is wiped in B2. Its licence is kept in the PC's firmware, so Windows can go back on later.
 
-The brick is DC 19 V, 6.32 A (120 W), 5.5 x 2.1 mm plug, with a US mains plug. If its label says
-100-240 V a plug adapter is fine on the bench.
+The brick is DC 19 V, 6.32 A (120 W), 5.5 x 2.1 mm plug. Its mains input is a cloverleaf (C5)
+socket: Tom uses his own Australian C5 lead, not the US lead in the box.
 
 ### B1. BIOS settings (Acemagic W1, 15 minutes)
 
