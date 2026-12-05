@@ -4,6 +4,7 @@
 #include "Pedal.h"
 
 #include "../firmware/shared/SwitchTile.h"
+#include "../firmware/shared/ScreenDimmer.h"
 
 #include <array>
 #include <atomic>
@@ -126,6 +127,17 @@ public:
     /** One message to the controller down the output the screens use. Only while that output is open. */
     void sendToController (const juce::MidiMessage&);
 
+    /** How bright the controller is to make the screens (src/Brightness.h, firmware/shared/ScreenDimmer.h): three levels,
+        each 1 to 127. They go out when they change, and again every two seconds, down the output the screens use and only
+        while that is open; until this is first called nothing about brightness is sent at all. Message thread. */
+    struct DimLevels
+    {
+        int backlight = dimmer::full, mainWire = dimmer::full, picture = dimmer::full;
+        bool operator== (const DimLevels&) const = default;
+    };
+    void setDimLevels (const DimLevels&);
+    DimLevels dimLevels() const noexcept                { return dim; }
+
     /** Raw MIDI from any device, on whichever thread it arrives: the controller's answers. */
     void handleMidi (const juce::String& deviceName, const juce::MidiMessage&);
     /** True when the controller answered in the last few seconds. */
@@ -179,6 +191,8 @@ private:
     int sentShow = -1, sentPage = -1;
     bool taken = false;
     std::array<tile::Tile, tile::maxScreens> takenTiles;
+    DimLevels dim, dimSent;
+    bool dimSet = false, dimOwed = false;
 
     mutable juce::CriticalSection statusLock;
     tile::Status status;

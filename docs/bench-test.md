@@ -83,7 +83,7 @@ messages to USB.
 **The pin in the finished board.** Decided by Tom on 28 Nov 2026 and built into the board program:
 the pad keeps pin 14 (A0). Read one pin each, the footswitches, knobs and screens would fill all 42
 of the Teensy's easy pins and leave the pad nothing. So footswitches 1 to 16 are read by one small
-chip (an MCP23017) over two wires, which hands back fourteen pins: one for the pad, one for the sense wire (4 Dec 2026), twelve spare.
+chip (an MCP23017) over two wires, which hands back fourteen pins: one for the pad, one for the sense wire (4 Dec 2026), two for the screen dimmers and one for the power sense wire (5 Dec 2026), nine spare.
 The whole map is below, under "The controller's pin map".
 
 ## The plywood test board (the "board" program)
@@ -125,7 +125,8 @@ a pin only moves with his say-so.
 |---|---|
 | 0, 1, 2 | ENC 1 (MAIN): A, B, push |
 | 3, 4, 5 | ENC 2 (MON 1): A, B, push |
-| 6, 7 | spare (screens 2 and 3 in the bench program only) |
+| 6 | **the small screens' dimmer** (optional, 5 Dec 2026): through 100 Ω to the gate of the backlight transistor (`docs/brightness.md`). Screen 2 in the bench program |
+| 7 | **the main screen's dimming wire** (optional, for a screen with a PWM input). Screen 3 in the bench program |
 | 8 | screens' RST |
 | 9 | screens' DC |
 | 10 | latch of the three 74HC595 chips (screen 1 in the bench program) |
@@ -135,7 +136,8 @@ a pin only moves with his say-so.
 | **14 (A0)** | **the kick pad**, through its 10 kΩ resistor |
 | 15, 16, 17 | spare (can measure a voltage) |
 | 18, 19 | the MCP23017's SDA and SCL: footswitches 1 to 16 |
-| 20, 21, 22, 23 | spare (can measure a voltage) |
+| **20** | **the power sense wire** (optional): the mains supply's DC output through a 100 kΩ resistor, with an 18 kΩ from this pin to ground (`docs/brightness.md`, "Saver by itself") |
+| 21, 22, 23 | spare (can measure a voltage) |
 | 24, 25, 26 | ENC 3 (MON 2): A, B, push |
 | 27, 28, 29 | ENC 4 (SONG): A, B, push |
 | 30, 31, 32 | ENC 5 (PA/VENUE): A, B, push |
@@ -146,7 +148,7 @@ a pin only moves with his say-so.
 | 39, 41 | spare (can measure a voltage) |
 | **40 (A16)** | **the sense wire**: the screens' 3.3 V through a 10 kΩ resistor, with a second 10 kΩ from this pin to ground |
 
-That is 29 pins with a job, pin 12 held, and 12 spare: 6, 7, 15, 16, 17, 20, 21, 22, 23, 35, 39,
+That is 32 pins with a job, pin 12 held, and 9 spare: 15, 16, 17, 21, 22, 23, 35, 39,
 41. Nothing is planned for the spares yet. Likely takers are the fan (a speed wire and a
 "still turning" wire), and the Bluetooth keyboard part for turning Songbook Pro's pages if that is
 built (two wires).
@@ -166,6 +168,15 @@ Two things to watch for on the test board, both unproven:
 Teensy's 3.3V pin: the screens take 3.3 V from a separate regulator (a Pololu D24V22F3 fed by a
 phone charger), sharing only ground with the Teensy. The finished board needs its own 3.3 V rail
 for the same reason (design doc, Power).
+
+**Dimming the screens** (5 Dec 2026, `docs/brightness.md`). The app can ask the controller for a darker picture on
+the small screens (no part needed), and through two optional wires for less backlight: pin 6 to a transistor on the
+small screens' shared backlight feed, pin 7 to a main screen with a dimming input. The messages are CC 100, 101 and
+102 (`firmware/shared/ScreenDimmer.h`). Both wires can be left off: nothing depends on them.
+
+**Mains or bank** (5 Dec 2026, `docs/brightness.md`, "Saver by itself"). One more optional wire, to pin 20, lets the
+controller tell the app whether the mains supply is on (CC 103, `firmware/shared/PowerSense.h`), so the Saver
+brightness can come on by itself on a USB bank. Left off, the pin reads "off" and the app takes no notice.
 
 **What the messages are.** `firmware/shared/BoardControls.h`, built into the controller and the
 app: channel 1, switches CC 40 to 57 (127 down, 0 up), knob turns CC 60 to 65 (64 plus the

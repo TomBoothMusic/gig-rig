@@ -26,9 +26,10 @@ BusComp::BusComp()
     pAttack    = addChoice ("attack", "Attack", { "0.1 ms", "0.3 ms", "1 ms", "3 ms", "10 ms", "30 ms" }, 4);
     pRelease   = addChoice ("release", "Release", { "0.1 s", "0.3 s", "0.6 s", "1.2 s", "Auto" }, 4);
     pMakeup    = addParam ("makeup", "Makeup", "dB", 0.0f, 15.0f, 0.0f);
-    // Same knob as every compressor's SC HPF, but this one has always started at 60 Hz and
-    // cut at 6 dB per octave: both stay, so set-ups made with it sound as they did.
-    pListenCut = addListenCut (60.0f);
+    // Same knob as every compressor's SC HPF, and like them it starts at Off (Tom, 5 Dec 2026: it
+    // used to start at 60 Hz, and he does not want a filter he did not set). It still cuts at
+    // 6 dB per octave, as it always has.
+    pListenCut = addListenCut();
     pMix       = addParam ("mix", "Mix", "%", 0.0f, 100.0f, 100.0f);
 }
 
@@ -137,7 +138,7 @@ void busCompChecks (const Check& check)
     fx->setParam ("listencut", 200.0f);
     const double bass = changeDb (45.0, -2.0);
     check (bass > loud + 4.0, "buscomp: with the bass ignored below 200 Hz, a 45 Hz note at the same level is turned down far less (" + num (bass, 1) + " dB), so a kick does not make the mix duck");
-    fx->setParam ("listencut", 60.0f);
+    fx->setParam ("listencut", ListenCut::offHz);
 
     fx->setParam ("mix", 0.0f);
     const double dry = changeDb (1000.0, -2.0);

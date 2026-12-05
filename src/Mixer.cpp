@@ -2160,7 +2160,7 @@ namespace
     /** " (SC HPF 120 Hz)" for a compressor that is on with its side-chain high-pass up, for the report. */
     juce::String scHpfWords (const fx::SlotModel& slot)
     {
-        const float hz = slot.param ("listencut", slot.type == "buscomp" ? 60.0f : fx::ListenCut::offHz);
+        const float hz = slot.param ("listencut", fx::ListenCut::offHz);
         return slot.on && ! fx::ListenCut::isOff (hz) ? " (SC HPF " + juce::String (hz, 0) + " Hz)" : juce::String();
     }
 }

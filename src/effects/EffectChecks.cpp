@@ -1421,8 +1421,8 @@ void listenCutChecks (const Check& check)
                 for (const auto& s : setups)
                     known = known || s.type == t.id;
                 check (known && info.label == "SC HPF" && info.min == ListenCut::offHz && info.max == ListenCut::maxHz && info.format (info.min) == "Off"
-                         && (info.def == info.min || t.id == "buscomp"),
-                       t.id + ": its SC HPF is the same knob as every compressor's, 20 Hz (shown as Off) to 500 Hz, and starts off" + (t.id == "buscomp" ? " (the bus compressor keeps its old start, 60 Hz)" : ""));
+                         && info.def == info.min,
+                       t.id + ": its SC HPF is the same knob as every compressor's, 20 Hz (shown as Off) to 500 Hz, and starts off");
             }
     };
     count (effectTypes());

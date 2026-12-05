@@ -557,6 +557,12 @@ void SwitchScreens::giveBack()
         output.reset();         // off again: nothing stays open
 }
 
+void SwitchScreens::setDimLevels (const DimLevels& d)
+{
+    dim = { dimmer::clampLevel (d.backlight), dimmer::clampLevel (d.mainWire), dimmer::clampLevel (d.picture) };
+    dimSet = true;
+}
+
 void SwitchScreens::sendToController (const juce::MidiMessage& message)
 {
     if (sendMidi != nullptr)
@@ -667,6 +673,16 @@ void SwitchScreens::update (const Inputs& in)
         sentShow = show;
         sentPage = page;
         lastHello = juce::jmax ((juce::uint32) 1, time);
+        dimOwed = dimSet;       // the brightness is said again with every "are you there?", so a controller plugged back in is put right
+    }
+
+    if (dimSet && (dimOwed || ! (dim == dimSent)))
+    {
+        sendToController (juce::MidiMessage::controllerEvent (dimmer::channel, dimmer::ccSwitchBacklight, dim.backlight));
+        sendToController (juce::MidiMessage::controllerEvent (dimmer::channel, dimmer::ccMainScreen, dim.mainWire));
+        sendToController (juce::MidiMessage::controllerEvent (dimmer::channel, dimmer::ccSwitchPicture, dim.picture));
+        dimSent = dim;
+        dimOwed = false;
     }
 
     // Only as many screens as the controller says it has (three on the bench, until it has answered).

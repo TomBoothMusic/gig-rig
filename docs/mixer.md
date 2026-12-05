@@ -214,11 +214,12 @@ an effects chain).
 - It cuts the lows out of **what the compressor listens to** only. The sound itself is never
   filtered: the low end comes out exactly as it went in.
 - Fully down it reads **Off**, and the compressor listens to everything, as it always did. That
-  is where it starts on the Compressor, the 1176 style and the LA-2A style, so nothing saved
-  before sounds different. Turn it up until the ducking stops: it runs to 500 Hz.
-- The Bus comp has had this knob from the start. It still starts at 60 Hz and cuts more gently
-  (6 dB an octave, the others 12), so mixes made with it sound as they did. Its knob now also
-  goes down to Off and up to 500 Hz.
+  is where it starts on every compressor. Turn it up until the ducking stops: it runs to 500 Hz.
+- The Bus comp has had this knob from the start, and until build 291 it started at 60 Hz. Since
+  5 December 2026 (Tom's decision) it starts at **Off** like the others: no filter he did not
+  set. A set-up saved with its own figure keeps that figure; one that never moved the knob now
+  reads Off, so set it by ear and save. It cuts more gently than the others (6 dB an octave,
+  the others 12).
 - The setting is saved with everything else about that compressor: in the act for a channel's,
   in the venue or output set-up for the main mix's, in a preset or song for an effect chain's.
 

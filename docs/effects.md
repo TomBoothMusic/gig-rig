@@ -212,7 +212,7 @@ listens to, never on the sound, 20 Hz (shown as Off, and then not there at all) 
 adds it, `Effect::addListenCut`, and one small struct does it, `ListenCut` (both in `Effect.h`): a new
 compressor uses those two, and `listenCutChecks` in `EffectChecks.cpp` then holds it to the same checks
 (add it to that function's list, which fails the build if a compressor is left out). `comp`, `la2a` and
-the mixer's `mixcomp` start at Off; `buscomp` keeps its older 60 Hz start and its gentler 6 dB filter.
+the mixer's `mixcomp` and `buscomp` all start at Off (`buscomp` started at 60 Hz until 5 Dec 2026, Tom's decision); `buscomp` keeps its gentler 6 dB filter.
 
 Each has its own character checks beside the standard ones. In the mixer, `enhancer`, `warmth` and `la2a`
 sit on every channel and `buscomp` and `tape` on every output (`docs/mixer.md`).

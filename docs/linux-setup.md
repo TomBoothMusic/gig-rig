@@ -341,6 +341,9 @@ Update **between gigs, never on the day of one**, and run the glitch check after
   something): `~/gig-rig-code/linux/install.sh`. It is safe to repeat.
 - **The board's screen** (the control page full screen on the PC's own screen): `~/gig-rig-code/linux/board-screen.sh`,
   `--on-start` to open it after every log-in, `--off` to stop. See [B6](#b6-the-boards-screen-optional-10-minutes).
+- **Dimming the main screen down its HDMI lead:** `~/gig-rig-code/linux/screen-dimming.sh` says whether the screen can
+  (it changes nothing); `--setup` installs the small program for it and `--try` dims the screen for three seconds
+  (`docs/brightness.md`). Not run on hardware yet.
 - **The phone as break music over Bluetooth** (optional, not proven on hardware yet):
   `~/gig-rig-code/linux/break-music.sh`. See `docs/break-music.md`, "The phone".
 - **Update Ubuntu itself:** only now and then, between gigs, and run the glitch

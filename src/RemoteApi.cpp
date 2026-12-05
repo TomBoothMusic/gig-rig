@@ -1078,6 +1078,32 @@ juce::var RemoteApi::live()
         l->setProperty ("warn", juce::var (wo));
     }
 
+    // ---- how bright the board's screens are (5 Dec 2026, docs/brightness.md). "page" is how far the board's own page
+    //      darkens itself; a tablet or phone never does (it has its own brightness). ----
+    if (bright != nullptr)
+    {
+        const auto b = bright->settings();
+        const auto out = bright->output();
+        auto* d = obj();
+        d->setProperty ("mode", Brightness::modeWord (b.mode));
+        d->setProperty ("main", b.main[(size_t) b.mode]);
+        d->setProperty ("sw", b.switches[(size_t) b.mode]);
+        d->setProperty ("page", out.pagePercent);
+        d->setProperty ("awake", bright->isAwake());
+        d->setProperty ("mainHow", Brightness::mainHowWord (b.mainHow));
+        d->setProperty ("swHow", Brightness::switchHowWord (b.switchHow));
+        d->setProperty ("wake", b.wake);
+        d->setProperty ("wakeSec", b.wakeSeconds);
+        d->setProperty ("note", bright->note());
+        // Night by the clock and Saver by the power sense wire (5 Dec 2026).
+        d->setProperty ("auto", Brightness::nightByWord (b.nightBy));
+        d->setProperty ("nightAt", b.nightMinutes);
+        d->setProperty ("nightText", bright->nightText());
+        d->setProperty ("saverAuto", b.saverByWire);
+        d->setProperty ("power", bright->powerNow() == power::onMains ? "mains" : bright->powerNow() == power::onBank ? "bank" : "");
+        l->setProperty ("dim", juce::var (d));
+    }
+
     // ---- the safety net's copy, and the health list (the Rig screen) ----
     {
         const auto p = engine.backup().progress();
@@ -2314,6 +2340,15 @@ juce::var RemoteApi::command (const juce::var& c)
         return failed ("The rig is locked. Hold Unlock to carry on.");
     }
 
+    // A touch on the board's own screen: lights a dimmed main screen up for a while (docs/brightness.md). Nothing a window shows changes.
+    if (op == "bright.wake")
+    {
+        if (bright != nullptr)
+            bright->wake (juce::Time::currentTimeMillis());
+
+        return ok();
+    }
+
     // A Switches page is open on a screen: feet pick a switch to edit and play nothing (asked again every second).
     if (op == "feet.pick")
     {
@@ -2409,6 +2444,77 @@ juce::var RemoteApi::command (const juce::var& c)
             answer = "The clock shows " + rigclock::text (rigclock::minutesNow (juce::Time::currentTimeMillis()))
                    + (to == 0 ? juce::String (", the computer's own time.") : ", " + juce::String (std::abs (to)) + (std::abs (to) == 1 ? " minute " : " minutes ") + (to > 0 ? "ahead of" : "behind") + " the computer's own time.");
             error = {};
+        }
+    }
+    else if (op == "bright.mode" || op == "bright.set")     // how bright the board's screens are (docs/brightness.md)
+    {
+        if (bright == nullptr)
+            error = "The screens' brightness is not run from this window.";
+        else if (op == "bright.mode")
+        {
+            const int mode = Brightness::modeFromWord (c.getProperty ("mode", "").toString());
+
+            if (mode < 0)
+                error = "That is not one of Day, Night and Saver.";
+            else
+            {
+                bright->setMode (mode);
+                const auto b = bright->settings();
+                answer = Brightness::modeLabel (mode) + ": main screen " + juce::String (b.main[(size_t) mode]) + ", switch screens " + juce::String (b.switches[(size_t) mode]) + ".";
+                error = {};
+            }
+        }
+        else
+        {
+            const auto what = c.getProperty ("what", "").toString();
+            const auto value = c.getProperty ("value", juce::var());
+            auto b = bright->settings();
+            error = {};
+
+            if (what == "main" || what == "sw")
+                bright->setLevel (what == "main", juce::roundToInt ((double) value));
+            else if (what == "wake")        { b.wake = (bool) value; bright->setSettings (b); }
+            else if (what == "wakeSec")     { b.wakeSeconds = juce::roundToInt ((double) value); bright->setSettings (b); }
+            else if (what == "nightAt")     { b.nightMinutes = juce::roundToInt ((double) value); bright->setSettings (b); }
+            else if (what == "saverAuto")   { b.saverByWire = (bool) value; bright->setSettings (b); }
+            else if (what == "lat")         { b.latitude = (double) value; bright->setSettings (b); }
+            else if (what == "lon")         { b.longitude = (double) value; bright->setSettings (b); }
+            else if (what == "auto")
+            {
+                int found = -1;
+
+                for (int i = 0; i < Brightness::numNightBys; ++i)
+                    if (value.toString() == Brightness::nightByWord (i))
+                        found = i;
+
+                if (found < 0)
+                    error = "Night by itself is one of off, sunset and time.";
+                else
+                {
+                    b.nightBy = found;
+                    bright->setSettings (b);
+                }
+            }
+            else if (what == "mainHow" || what == "swHow")
+            {
+                // Only the three ways built in can be chosen from a screen: the page can never name a program to run.
+                const bool mainScreen = what == "mainHow";
+                int found = -1;
+
+                for (int i = 0; i < (mainScreen ? (int) Brightness::numMainHows : (int) Brightness::numSwitchHows); ++i)
+                    if (value.toString() == (mainScreen ? Brightness::mainHowWord (i) : Brightness::switchHowWord (i)))
+                        found = i;
+
+                if (found < 0)
+                    error = "That is not a way of dimming this build knows.";
+                else
+                {
+                    (mainScreen ? b.mainHow : b.switchHow) = found;
+                    bright->setSettings (b);
+                }
+            }
+            else
+                error = "Nothing called \"" + what + "\" can be set for the screens' brightness.";
         }
     }
     else if (op == "recover.keep")      // crash recovery: keep finished loops on the drive, or not (docs/crash-recovery.md)
