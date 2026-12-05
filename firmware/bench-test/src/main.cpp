@@ -139,6 +139,8 @@ void readFromComputer()
         if (usbMIDI.getType() != usbMIDI.ControlChange)
             continue;
 
+        screens::fromComputer (usbMIDI.getChannel(), usbMIDI.getData1(), usbMIDI.getData2());       // the dimming levels, if that is what it is
+
         if (usbMIDI.getChannel() != midiChannel)
         {
             board::fromComputer (usbMIDI.getChannel(), usbMIDI.getData1(), usbMIDI.getData2());     // the board check asking

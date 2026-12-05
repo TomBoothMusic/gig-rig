@@ -50,7 +50,7 @@ xvfb-run -a build/GigRig_artefacts/Release/GigRig --self-test result.txt
 ```
 
 The whole self-test takes a few minutes. While working on one part,
-`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`) in front of the
+`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`) in front of the
 last line runs only that part's checks. CI always runs all of them.
 
 Real audio and MIDI are proven only on Tom's hardware.
@@ -66,7 +66,7 @@ Real audio and MIDI are proven only on Tom's hardware.
   PipeWire masked so the app opens the interface directly through ALSA.
 - Builds: `~/gigrig/builds/<tag>/GigRig`, the one in use at `~/gigrig/current`.
   Launcher `~/.local/bin/gigrig` (restarts after a crash). Logs: `~/gigrig/logs/`.
-- App data: `~/.config/GigRig/` (`audio-settings.txt`, `loop-timing-2.txt`, `driver-delay.txt`, `kick-pad.txt`, `effects-rack.txt`, `mixer.txt`, `remote.txt`, `break-music.txt`, `expression-pedal.txt`, `tuner.txt`, `switch-screens.txt`, `page-turner.txt`, `recovery.txt`, `board-check.txt`, `health-log.txt`, `clock.txt`, and the folder `Recovery`: see "Crash recovery").
+- App data: `~/.config/GigRig/` (`audio-settings.txt`, `loop-timing-2.txt`, `driver-delay.txt`, `kick-pad.txt`, `effects-rack.txt`, `mixer.txt`, `remote.txt`, `break-music.txt`, `expression-pedal.txt`, `tuner.txt`, `switch-screens.txt`, `page-turner.txt`, `recovery.txt`, `board-check.txt`, `health-log.txt`, `clock.txt`, `brightness.txt`, and the folder `Recovery`: see "Crash recovery").
   Tom's presets, songs and mixer set-ups: `~/Documents/GigRig/`. Moving them from the laptop: `docs/linux-setup.md`, B4.
 - Updates: `linux/update.sh` (the **Gig Rig: update** icon) fetches, self-tests and switches a build with no `sudo`; it never closes the running app without a yes. A fresh computer: `linux/bootstrap.sh`. The phone as break music: `linux/break-music.sh` (optional, unproven on hardware).
 - The desktop runs X11, so `import -window root shot.png` (ImageMagick) or
@@ -342,7 +342,7 @@ until Tom says so. It is a test program, not the final board's controller progra
 reads 17 footswitches (an MCP23017) and 6 knobs. The messages and the switch and knob logic are one shared
 file, `firmware/shared/BoardControls.h` (only add numbers), checked by `src/BoardSelfTest.cpp` (part `board`).
 Every pin of the controller is in `firmware/shared/BoardPins.h` (3 Dec 2026): sixteen footswitches on the MCP23017 leave the kick pad
-pin 14, the sense wire pin 40 (the screens' 3.3 V through two 10 k resistors, read only while the board check asks) and twelve pins spare; a clash stops the build; the table is `docs/bench-test.md`, "The controller's pin map" (keep the file,
+pin 14, the sense wire pin 40 (the screens' 3.3 V through two 10 k resistors, read only while the board check asks), the two screen dimmers pins 6 and 7 (5 Dec 2026, optional wires) and ten pins spare; a clash stops the build; the table is `docs/bench-test.md`, "The controller's pin map" (keep the file,
 that table and Tom's test board page in step; once Tom has soldered, a pin moves only with his say-so).
 The app takes them in `src/BoardInput.*` (every board switch is a pedal switch, `src/Pedal.h`
 `pedalSwitchForBoardSwitch`: eleven on the RC-600's numbers, SW 8 tuner, SW 9 tap and FX B to E the board's own, 11 to 16) and `src/BoardKnobs.*` (ENC 5 the venue knob, ENC 6 the board screen's Adjust knob
@@ -427,6 +427,21 @@ compare the last 7 days with the 30 before: Tom's early sign of a set-up getting
 (`AudioEngine::takeRecentLoad`); counters that go down are a reset, never trouble.** The clock in the top bar (live `clk`) is the
 computer's own time; the Rig screen's **Clock** card only shifts what the screens show (`rigclock`, `clock.txt`) and **never touches the
 computer's clock**. Both files belong to one computer (`Backup::machineSettings`); their words are on Tom's disk: never rename, only add.
+
+## Screen brightness
+
+Built 5 Dec 2026 (Tom's ask: dim the screens for night gigs; **not tried on real screens until Tom says so**); **`docs/brightness.md` is the
+guide. Keep it true.** `src/Brightness.*` (no screen, checked by `src/BrightnessSelfTest.cpp`, part `bright`): three set-ups, **Day, Night and
+Saver** (for a USB bank), each with a level for the main screen and one for the 18 small screens, 10 to 100 as "how bright it looks" (the
+light is the square). **Wake** (Tom): a touch on the board's screen or any knob lights a dimmed main screen up to its Day level, and it dims
+again about ten seconds after the last touch; **footswitches never wake it** (Tom's decision), the small screens stay, and the lock is asked
+first. How each screen dims is a choice, because the screens are not bought or wired: the main screen by **picture** (the board's page darkens
+itself, live `dim.page`), **ddc** (the `ddcutil` program on Linux, on its own low thread; `linux/screen-dimming.sh` tests a screen) or **wire**
+(the controller's pin 7); the small screens by **picture** (the controller darkens the dots) or **backlight** (a transistor on pin 6). The sums
+and the three message numbers (CC 100 to 102) are one file built into both programs, `firmware/shared/ScreenDimmer.h`: only add numbers.
+**`Brightness` opens no MIDI output: its levels ride on the switch screens' lead (`SwitchScreens::setDimLevels`), so off still opens and sends
+nothing; no screen can be set fully dark; the page can never name a program to run** (checks). Card: the Rig screen's Brightness, and a chip in
+the top bar (`bright.*` orders). `brightness.txt` belongs to one computer; its words are on Tom's disk: never rename, only add.
 
 ## Crash recovery
 

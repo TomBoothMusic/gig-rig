@@ -292,6 +292,11 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 | **DROPOUT**, **DSP 91%** (top bar) | The health warning's chip. Red DROPOUT: a block of audio came late or the driver counted a dropout, so the sound may have clicked. Amber DSP: a block used 85% or more of its time. It goes by itself after 30 seconds. |
 | **History**: **Day**, **Hrs**, **Drop**, **Hot s**, **Peak**, **Crash** | One row for each day the rig ran: hours with the audio open, dropouts, seconds close to overload, the busiest block, starts that came back after a crash. |
 | **Clock**: **-1 h**, **+1 h**, **-1 min**, **+1 min**, **Computer's time** | Shifts the time the screens show; the computer's own clock is not changed. Computer's time takes the shift off. |
+| **Day**, **Night**, **Saver** (top bar chip, and the Brightness card) | The screens' three brightness set-ups (`docs/brightness.md`). The chip goes between Day and Night with one tap. Saver is for running from a USB bank. |
+| **Main**, **Sw scr** (Brightness) | How bright the main screen and the 18 small switch screens look, 10 to 100, in the set-up in use. |
+| **Wake**, **For** | A touch on the board's screen or any knob lights a dimmed main screen up, for that many seconds after the last touch. Footswitches never wake it. |
+| **Main by**: **Picture**, **DDC**, **Wire** | How the main screen is dimmed: the page darkening itself, the screen's own backlight down its HDMI lead, or a dimming wire from the controller's pin 7. |
+| **Sw scr by**: **Picture**, **Backlight** | How the small screens are dimmed: the controller darkening their picture, or a transistor on the controller's pin 6 switching their backlight. |
 | **Recover** | A health line that is only there after a crash: what came back at this start (the song, how many loops), or amber when the drive will not take the loop files (`docs/crash-recovery.md`). |
 | **Keep loops** | Crash recovery: copy each finished loop to the computer's drive, so it comes back, stopped, if the app crashes and starts again. |
 | **Back up now** | Copy songs, presets, mixer set-ups and settings to the chosen drive, each file read back and checked. |

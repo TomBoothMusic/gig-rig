@@ -140,8 +140,8 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
             check (pn::switchesOnChip + 2 == bc::numSwitches && pn::switchChipData == 18 && pn::switchChipClock == 19
                      && pn::screenData == 11 && pn::screenClock == 13,
                    "board pins: 16 footswitches on the chip and two on the Teensy make all 18; the chip and the screens are on the Teensy's fixed wires");
-            check (spare.joinIntoString (" ") == "6 7 15 16 17 20 21 22 23 35 39 41" && pn::freeOnBoard() == 12 && pn::screenSense == 40,
-                   "board pins: the sense wire is on pin 40 and twelve pins are spare (" + spare.joinIntoString (", ") + "); change the pin map in docs/bench-test.md when this changes");
+            check (spare.joinIntoString (" ") == "15 16 17 20 21 22 23 35 39 41" && pn::freeOnBoard() == 10 && pn::screenSense == 40,
+                   "board pins: the sense wire is on pin 40 and ten pins are spare (" + spare.joinIntoString (", ") + "); change the pin map in docs/bench-test.md when this changes");
         }
 
         const juce::String name ("Gig Rig Controller");
