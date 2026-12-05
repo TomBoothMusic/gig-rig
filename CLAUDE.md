@@ -364,7 +364,9 @@ pin 14, the sense wire pin 40 (the screens' 3.3 V through two 10 k resistors, re
 that table and Tom's test board page in step; once Tom has soldered, a pin moves only with his say-so).
 The app takes them in `src/BoardInput.*` (every board switch is a pedal switch, `src/Pedal.h`
 `pedalSwitchForBoardSwitch`: eleven on the RC-600's numbers, SW 8 tuner, SW 9 tap and FX B to E the board's own, 11 to 16) and `src/BoardKnobs.*` (ENC 5 the venue knob, ENC 6 the board screen's Adjust knob
-through the live data's `adj`, ENC 1 + ENC 6 the carry lock; every knob asks `RigLock`). Guide: `docs/bench-test.md`,
+through the live data's `adj`, ENC 1 + ENC 6 the carry lock; every knob asks `RigLock`). **What each knob does** (6 Dec 2026, Tom's picks; `src/BoardKnobs.*`): ENC 1 to 3 are the main and monitor levels (push mutes), ENC 2 held
+Mute inputs, ENC 3 held record, ENC 4 the song knob (browse, load, hold = sounds afresh), ENC 1 and ENC 6 no hold of their own (the lock). The table
+in `docs/bench-test.md` ("What the knobs do") **is what is engraved under the knobs** (`docs/labels.md`, "On the lid"): change a knob's job and both change. Guide: `docs/bench-test.md`,
 "The plywood test board"; Tom's build page is the "Plywood test board" artifact (sources in the project files, `test-board/`).
 
 **The board check** (4 Dec 2026, Tom's parts on the way; **not run on hardware until Tom says so**): the Rig screen's **Board check**

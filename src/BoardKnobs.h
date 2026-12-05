@@ -2,6 +2,7 @@
 
 #include "AudioEngine.h"
 #include "BoardInput.h"
+#include "SongBook.h"
 
 namespace gigrig
 {
@@ -15,13 +16,27 @@ namespace gigrig
       F13 and F14 keys do, and its push swaps fine and coarse steps (F15).
     - ENC 1 and ENC 6 pushed together for two seconds is the carry lock (docs/carry-lock.md). Every knob asks
       the lock first: locked, nothing turns or pushes, and the lock counts what it turned away.
-    - ENC 2 (MON 1) held for one second is Mute inputs, for a set break, and held again brings them back
-      (docs/mixer.md, "Mute inputs"; Tom, 5 Dec 2026). Its turn and push have no job yet.
-    - ENC 1, ENC 3 and ENC 4 (MAIN, MON 2, SONG) have no job yet: they are only reported. */
+    - ENC 1 (MAIN), ENC 2 (MON 1) and ENC 3 (MON 2) are level knobs (Tom, 6 Dec 2026): a click is 1 dB of the main
+      output or that monitor, and a push mutes it and a second push brings it back. They need the mixer on.
+    - ENC 2 held for one second is Mute inputs, for a set break, and held again brings them back
+      (docs/mixer.md, "Mute inputs"; Tom, 5 Dec 2026).
+    - ENC 3 held for one second starts a recording, and held again stops it (docs/recording.md).
+    - ENC 4 (SONG) is the song knob, the backup for Songbook Pro: a turn only browses the song list (it gives up
+      after five seconds), a push loads the song shown, and a hold sets the loaded song's sounds afresh without
+      touching the loops (Tom: the first slot to give away if a better job turns up). It needs setSongs().
+    Guide: docs/bench-test.md, "What the knobs do". The engraving follows this list: docs/labels.md, "On the lid". */
 class BoardKnobs
 {
 public:
     explicit BoardKnobs (AudioEngine& e) : engine (e) {}
+
+    /** The song list the SONG knob works. Without one the knob says so and does nothing. */
+    void setSongs (SongBook* book) noexcept     { songs = book; }
+
+    static constexpr float levelStepDb = 1.0f;          // one click of a level knob
+    static constexpr float levelFloorDb = -60.0f;       // below this a level knob reads off
+    static constexpr float levelTopDb = 10.0f;
+    static constexpr double songBrowseMs = 5000.0;      // a song being browsed is forgotten after this
 
     /** The Adjust knob's clicks (clockwise above 0) or its push, for the board's screen to follow. */
     std::function<void (int clicks, bool push)> onAdjust;
@@ -34,7 +49,17 @@ public:
     void otherSwitch (double nowMs);
 
 private:
+    juce::String level (int output, int clicks);
+    juce::String mute (int output);
+    juce::String record();
+    juce::String songTurn (int clicks, double nowMs);
+    juce::String songPush (double nowMs);
+    juce::String songHold();
+
     AudioEngine& engine;
+    SongBook* songs = nullptr;
+    int browsed = -1;                   // the song the SONG knob is showing, -1 = none
+    double browsedAtMs = 0.0;
     std::array<bool, RigLock::numEncoders> lastUpTaken {};      // the lock took the last release of this knob
 };
 

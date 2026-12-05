@@ -679,6 +679,14 @@ channel under its starting name ("Vocal") whatever the act calls it.
 The whole mixer is also remembered as it was left (`mixer.txt` beside the app's other
 settings), so after closing the app or a power cut it comes back as it was.
 
+## The level knobs (ENC 1 to 3)
+
+Built 6 Dec 2026 (Tom's go-ahead; not tried on real knobs until the test board is wired). On the board, **ENC 1 (MAIN)**
+turns the main output's level, **ENC 2 (MON 1)** monitor 1's and **ENC 3 (MON 2)** monitor 2's: one click is 1 dB, the
+same level the Outs faders show. A **push mutes** that output and a second push brings it back; a turn never unmutes. A
+knob stops at +10 dB and reads off below -60 dB. The board's screen shows the new level in words for a moment. The mixer
+must be on. As with the faders, the main level counts as a change to the venue and a monitor level to the monitors set-up.
+
 ## The venue knob (ENC 5)
 
 Four buttons stand in for the board's fifth knob until the board exists: **Turn left**,
