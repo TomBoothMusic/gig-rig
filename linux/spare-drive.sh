@@ -128,10 +128,12 @@ is_boot_drive() {
 on_the_spare() { [ -f "$CONF_DIR/$MARKER" ] || [ -f "$CONF_DIR/$UNFINISHED" ]; }
 
 running_build() {
-    local user link
+    local user link="" l
     user="$(conf "user")"
-    link="$(readlink "$SRC/home/${user:-rig}/gigrig/current" 2>/dev/null || true)"
-    [ -n "$link" ] && basename "$link" || printf 'unknown'
+    for l in "$SRC/home/${user:-rig}/gigrig/current" "$SRC"/home/*/gigrig/current; do
+        [ -n "$link" ] || link="$(readlink "$l" 2>/dev/null || true)"
+    done
+    if [ -n "$link" ]; then basename "$link"; else printf 'unknown'; fi
 }
 
 need_root() {

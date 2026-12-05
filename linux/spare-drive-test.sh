@@ -48,6 +48,9 @@ drive() {   # drive <name> <MB>  ->  the loop device
     printf '%s' "$l"
 }
 
+# What "status" says holds these words. (Its words are read whole first: a reader that stops early would stop the script.)
+status_says() { local all; all="$(GIGRIG_SPARE_TEST_SOURCE="${SRC_FOR:-$MAIN_MNT}" "$SCRIPT" status)"; grep -q "$1" <<< "$all"; }
+
 part() { lsblk -lno NAME,TYPE "$1" | awk -v n="$2" '$2 == "part" {c++; if (c == n) print "/dev/" $1}'; }
 
 # Everything on the main drive, as one number, so "never written to" can be proved.
@@ -96,7 +99,7 @@ head -c 1000000 /dev/zero > "$MAIN_MNT/swap.img"
 sync
 
 echo "== Before set-up"
-check "status says it is not set up" 'run status | grep -q "Not set up"'
+check "status says it is not set up" 'status_says "Not set up"'
 check "a copy is refused before set-up" 'refused copy && grep -q "not set up" <<< "$said"'
 
 echo "== Set-up"
@@ -106,13 +109,13 @@ run setup --yes --serial spare.img
 check "set-up wrote its file" 'grep -q "^spare serial = spare.img$" "$MAIN_MNT/etc/gigrig-spare/spare-drive.conf" && grep -q "^main serial = main.img$" "$MAIN_MNT/etc/gigrig-spare/spare-drive.conf"'
 check "the spare has its two partitions" '[ "$(lsblk -lno TYPE "$SPARE" | grep -c part)" -eq 2 ]'
 check "the other drive was not touched" '[ "$(lsblk -lno TYPE "$OTHER" | grep -c part)" -eq 0 ]'
-check "status says nothing is marked yet" 'run status | grep -q "nothing has been marked as good yet"'
+check "status says nothing is marked yet" 'status_says "nothing has been marked as good yet"'
 
 echo "== Mark as good"
 run mark-good
 check "the main drive holds exactly what it held" '[ "$(main_sum)" = "$before" ]'
 check "nothing is left mounted" '! mountpoint -q /run/gigrig-spare/target'
-check "status says when it was marked and which build" 'run status | grep -q "Marked as good: .*holding build-311"'
+check "status says when it was marked and which build" 'status_says "Marked as good: .*holding build-311"'
 SPARE_ROOT_ID="$(blkid -s UUID -o value "$(part "$SPARE" 2)")"
 SPARE_EFI_ID="$(blkid -s UUID -o value "$(part "$SPARE" 1)")"
 look_at "$SPARE"
@@ -164,20 +167,20 @@ sed -i 's/^main serial = .*/main serial = other.img/' "$CONF"
 check "started from a drive the set-up does not expect: refused" 'refused copy && grep -q "did not start from" <<< "$said"'
 cp "$WORK/conf.keep" "$CONF"
 
-check "no refusal wrote to the main drive or left a copy looking unfinished" '[ "$(main_sum)" = "$before" ] && [ ! -e "$MAIN_MNT/var/lib/gigrig-spare/Not finished.txt" ] && run status | grep -q "Marked as good"'
+check "no refusal wrote to the main drive or left a copy looking unfinished" '[ "$(main_sum)" = "$before" ] && [ ! -e "$MAIN_MNT/var/lib/gigrig-spare/Not finished.txt" ] && status_says "Marked as good"'
 
 echo "== A copy that fails part way"
 mkdir -p "$WORK/bin"
 printf '#!/bin/sh\nexit 12\n' > "$WORK/bin/rsync"; chmod +x "$WORK/bin/rsync"
 check "a failed copy stops with a problem" '! PATH="$WORK/bin:$PATH" GIGRIG_SPARE_TEST_SOURCE="$MAIN_MNT" "$SCRIPT" copy > /dev/null 2>&1'
-check "status says the spare can not be relied on" 'run status | grep -q "did not finish"'
+check "status says the spare can not be relied on" 'status_says "did not finish"'
 check "nothing is left mounted after the failure" '! mountpoint -q /run/gigrig-spare/target'
 look_at "$SPARE"
 check "the spare itself says its copy never finished" '[ -f "$LOOK/etc/gigrig-spare/Not finished.txt" ] && [ ! -e "$LOOK/etc/gigrig-spare/This is the spare drive.txt" ]'
 look_away
 SRC_FOR="$MAIN_MNT"
 run mark-good > /dev/null
-check "a copy that finishes clears the problem" 'run status | grep -q "Marked as good" && [ ! -e "$MAIN_MNT/var/lib/gigrig-spare/Not finished.txt" ]'
+check "a copy that finishes clears the problem" 'status_says "Marked as good" && [ ! -e "$MAIN_MNT/var/lib/gigrig-spare/Not finished.txt" ]'
 
 echo "== Started from the spare"
 umount "$MAIN_MNT/boot/efi"; umount "$MAIN_MNT"
@@ -186,7 +189,7 @@ mkdir -p "$SPARE_MNT"
 mount "$(part "$SPARE" 2)" "$SPARE_MNT"; mount "$(part "$SPARE" 1)" "$SPARE_MNT/boot/efi"
 onspare() { GIGRIG_SPARE_TEST_SOURCE="$SPARE_MNT" "$SCRIPT" "$@"; }
 SRC_FOR="$SPARE_MNT"
-check "status says the computer is running from the spare" 'onspare status | grep -q "RUNNING FROM THE SPARE DRIVE"'
+check "status says the computer is running from the spare" 'SRC_FOR="$SPARE_MNT" status_says "RUNNING FROM THE SPARE DRIVE"'
 check "Mark as good is refused there" 'refused copy && grep -q "running from the spare" <<< "$said"'
 check "set-up is refused there" 'refused setup --yes --serial main.img'
 echo "made while on the spare" > "$SPARE_MNT/home/rig/Documents/GigRig/Songs/On spare.txt"

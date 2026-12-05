@@ -87,6 +87,7 @@ fills its inputs and sends the lines in `live` ten times a second. Green, amber 
 | Disk | 20 GB or more free for recordings | 5 to 20 GB | under 5 GB |
 | Backup | made in the last 7 days | older, or none | |
 | Restore | | a backup waiting for a restart | a restore that failed at the start |
+| Spare | marked as good (only there once a spare drive is set up, `docs/spare-drive.md`) | a copy that did not finish, the drive missing, or running from the spare | running from a spare whose copy never finished |
 | Lock | (a grey note while locked) | | |
 
 The lines are also in the report, under HEALTH. Change the limits in `src/Health.cpp` and its checks together.

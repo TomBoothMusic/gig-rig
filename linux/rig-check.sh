@@ -166,6 +166,17 @@ if [ -f "$HOME/.config/autostart/gigrig-board-screen.desktop" ]; then line "    
 else line "      Board's screen: not set to open after log-in (linux/board-screen.sh --on-start)."; fi
 line ""
 
+# ---- the spare drive (docs/spare-drive.md): only said when one is set up ----
+if [ -f /etc/gigrig-spare/spare-drive.conf ]; then
+    spare="$(dirname "$0")/spare-drive.sh"
+    if [ -x "$spare" ]; then
+        while IFS= read -r l; do
+            case "$l" in *PROBLEM*|*"RUNNING FROM THE SPARE"*) warn "Spare drive: ${l#  }" ;; *) line "$l" ;; esac
+        done < <("$spare" status 2>&1)
+    fi
+    line ""
+fi
+
 # ---- Claude Code ---------------------------------------------------------
 if command -v claude > /dev/null 2>&1 || [ -x "$HOME/.local/bin/claude" ]; then pass "Claude Code installed"
 else line "      Claude Code not installed (optional: see the guide)"; fi

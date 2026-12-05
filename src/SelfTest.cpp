@@ -29,6 +29,7 @@ void runPageTurnerSelfTest (const std::function<void (bool, const juce::String&)
 void runRecoverySelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runBoardCheckSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runBrightnessSelfTest (const std::function<void (bool, const juce::String&)>& check);
+void runSpareDriveSelfTest (const std::function<void (bool, const juce::String&)>& check);
 
 namespace
 {
@@ -82,7 +83,7 @@ juce::String runSelfTest (bool& passed)
     };
 
     // For working on one part without waiting for the rest (never used by the automatic builds):
-    // GIGRIG_SELFTEST_ONLY=break runs only that part's checks. Parts: break, pedal, tuner, remote, mixer, recordings, songs, screens, kick, lock, board, backup, pages, recover, bringup, bright.
+    // GIGRIG_SELFTEST_ONLY=break runs only that part's checks. Parts: break, pedal, tuner, remote, mixer, recordings, songs, screens, kick, lock, board, backup, pages, recover, bringup, bright, spare.
     if (const auto only = juce::SystemStats::getEnvironmentVariable ("GIGRIG_SELFTEST_ONLY", {}); only.isNotEmpty())
     {
         if (only == "break")        runBreakMusicSelfTest (check);
@@ -101,6 +102,7 @@ juce::String runSelfTest (bool& passed)
         else if (only == "recover") runRecoverySelfTest (check);
         else if (only == "bringup") runBoardCheckSelfTest (check);
         else if (only == "bright")  runBrightnessSelfTest (check);
+        else if (only == "spare")   runSpareDriveSelfTest (check);
 
         passed = failures == 0;
         log.add ({});
@@ -600,6 +602,7 @@ juce::String runSelfTest (bool& passed)
     runRecoverySelfTest (check);
     runBoardCheckSelfTest (check);
     runBrightnessSelfTest (check);
+    runSpareDriveSelfTest (check);
 
     passed = failures == 0;
     log.add ({});

@@ -7,6 +7,7 @@
 #include "BoardCheck.h"
 #include "BoardKnobs.h"
 #include "Brightness.h"
+#include "SpareDrive.h"
 #include "BreakMusicPanel.h"
 #include "DeviceCheckPanel.h"
 #include "EffectsPanel.h"
@@ -80,6 +81,7 @@ private:
     StrobeTuner strobeTuner { engine };                     // the tuner filling the whole window while it is on
     SwitchScreens switchScreens;                            // the footswitch screens: a tile per switch, sent to the board's controller when switched on
     SwitchScreensPanel switchScreensPanel { switchScreens };
+    SpareDrive spareDrive;                                  // the spare drive: reads what linux/spare-drive.sh leaves (docs/spare-drive.md)
     Brightness brightness;                                  // how bright the board's screens are: Day, Night, Saver (docs/brightness.md)
     BoardCheck boardCheck;                                  // the guided check of the plywood test board (docs/bench-test.md, "The board check"); does nothing until its page is open
     LockOverlay lockOverlay { engine.rigLock() };          // the carry lock's screen and clock; the last child, so it covers everything

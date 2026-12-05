@@ -344,6 +344,9 @@ Update **between gigs, never on the day of one**, and run the glitch check after
 - **Dimming the main screen down its HDMI lead:** `~/gig-rig-code/linux/screen-dimming.sh` says whether the screen can
   (it changes nothing); `--setup` installs the small program for it and `--try` dims the screen for three seconds
   (`docs/brightness.md`). Not run on hardware yet.
+- **The spare drive** (optional, not proven on hardware yet): a second drive inside the computer that holds the whole
+  rig as it was when you last pressed **Mark as good**; starting the computer from it goes back to that day.
+  `sudo ~/gig-rig-code/linux/spare-drive.sh setup` sets it up, once. See `docs/spare-drive.md`.
 - **The phone as break music over Bluetooth** (optional, not proven on hardware yet):
   `~/gig-rig-code/linux/break-music.sh`. See `docs/break-music.md`, "The phone".
 - **Update Ubuntu itself:** only now and then, between gigs, and run the glitch
@@ -426,6 +429,11 @@ Run `~/gig-rig-code/linux/rig-check.sh --save` first: it saves its output in
 `linux/install.sh --app-only` (what `linux/update.sh` runs) does only the **App** row, with no
 `sudo`. `linux/bootstrap.sh` installs git and curl (and gh if the code is private), clones the
 code to `~/gig-rig-code` and runs `install.sh`.
+
+`linux/spare-drive.sh setup` (optional, never run by `install.sh` or `update.sh`; `off` undoes all but the wiped drive): wipes the chosen
+spare drive and makes two partitions on it, and writes `/etc/gigrig-spare/spare-drive.conf`, `/var/lib/gigrig-spare/`,
+`/usr/local/sbin/gigrig-spare-drive` (a root-owned copy of the script) and `/etc/sudoers.d/gigrig-spare-drive` (the rig's user may run
+that copy with the one word `copy`, no password). Nothing on the main drive's own start-up set-up is changed (`docs/spare-drive.md`).
 
 `linux/break-music.sh` (optional, never run by `install.sh`; `--remove` undoes the services):
 
