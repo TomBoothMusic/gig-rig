@@ -4,6 +4,7 @@
 #include <juce_events/juce_events.h>
 
 #include "../firmware/shared/ScreenDimmer.h"
+#include "../firmware/shared/PowerSense.h"
 
 #include <array>
 #include <atomic>
@@ -31,6 +32,16 @@ namespace gigrig
       switch screens  picture   the controller darkens every dot it sends; no extra part
                       backlight a transistor on the controller's pin 6 switches their shared backlight feed
 
+    Night by the clock (Tom, 5 Dec 2026): Day goes to Night by itself when it gets dark and back to Day at sunrise.
+    "Dark" starts at sunset, worked out here from the date and the place with no internet (Hobart unless the file says
+    otherwise), or at a set time (7 pm); or the clock is left out of it. Only the moment of crossing changes anything, so
+    a set-up picked by hand afterwards stays until the next crossing.
+
+    Saver by the wire (Tom, 5 Dec 2026): with the power sense wire fitted (firmware/shared/PowerSense.h) the controller
+    says whether the mains supply is on. Switched on here, the rig goes to Saver when the mains goes and back when it
+    returns; again only the change does anything, so Tom can still pick Day on a bank in the sun. In Saver after dark
+    each screen takes the dimmer of its Saver and Night levels.
+
     This class works the levels out and hands them on (onOutput); it opens no MIDI output itself. The levels for the
     controller ride on the lead the switch screens already use (SwitchScreens::setDimLevels), so with their sending off
     nothing is opened or sent, as before. Nothing here is near the audio thread.
@@ -43,6 +54,7 @@ public:
     enum Mode { day = 0, night = 1, saver = 2, numModes = 3 };
     enum MainHow { mainByPicture = 0, mainByDdc = 1, mainByWire = 2, numMainHows = 3 };
     enum SwitchHow { switchByPicture = 0, switchByBacklight = 1, numSwitchHows = 2 };
+    enum NightBy { nightByHand = 0, nightBySunset = 1, nightByTime = 2, numNightBys = 3 };
 
     struct Settings
     {
@@ -52,6 +64,10 @@ public:
         int mainHow = mainByPicture, switchHow = switchByPicture;
         bool wake = true;
         int wakeSeconds = 10;
+        int nightBy = nightBySunset;                            // Night by itself: never, at sunset, or at nightMinutes
+        int nightMinutes = 19 * 60;                             // minutes after midnight, for nightByTime (7 pm)
+        double latitude = -42.88, longitude = 147.33;           // where sunset is worked out for: Hobart
+        bool saverByWire = false;                               // Saver by itself from the power sense wire
         bool operator== (const Settings&) const = default;
     };
 
@@ -66,7 +82,40 @@ public:
         bool operator== (const Output&) const = default;
     };
 
-    static Output outputFor (const Settings&, bool awake);
+    /** dark: the clock says it is night (only looked at in Saver, where each screen then takes the dimmer of Saver and Night). */
+    static Output outputFor (const Settings&, bool awake, bool dark = false);
+    /** How bright a screen looks in the set-up in use, the rule for Saver after dark included. */
+    static int levelInUse (const Settings&, bool mainScreen, bool dark);
+
+    //==============================================================================
+    // The clock's part. All plain sums, so the self-test can ask about any day and place.
+
+    /** Sunrise and sunset as minutes after midnight, UTC (0 to 1439). ok is false where the sun does not rise or set that day. */
+    struct SunTimes { bool ok = false; int riseUtc = 0, setUtc = 0; };
+    /** dayOfYear: 0 for 1 January. Good to a couple of minutes. */
+    static SunTimes sunTimes (int dayOfYear, double latitude, double longitude);
+
+    /** When Night begins and ends, as minutes after midnight by the rig's clock. */
+    struct NightTimes { int begins = 19 * 60, ends = 6 * 60; bool bySun = false; };
+    /** utcOffsetMinutes: how far the rig's clock is ahead of UTC (660 for Hobart in summer). With no sunset to be had
+        (or nightByTime) Night begins at the set time; with no sunrise it ends at 6 am. */
+    static NightTimes nightTimes (const Settings&, int dayOfYear, int utcOffsetMinutes);
+    static bool isDarkAt (int minutesAfterMidnight, const NightTimes&);
+
+    /** The clock's turn: called once a second by the app's own timer, and by the self-test with made-up times.
+        Changes the set-up only when dark begins or ends (and the first time it is called after a start or a change of
+        the Night setting). */
+    void clockTick (int minutesAfterMidnight, int dayOfYear, int utcOffsetMinutes);
+    /** 1 dark, 0 light, -1 not known (the clock is not asked, or has not been yet). */
+    int darkNow() const noexcept                        { return dark; }
+    /** "Night at 8:36 pm, Day at 5:28 am." Empty when the clock is not asked or not yet known. */
+    juce::String nightText() const;
+
+    /** What the controller said down the power sense wire: power::onMains or power::onBank. Message thread. */
+    void powerHeard (int value);
+    /** power::onMains, power::onBank, or 0 while the controller has said nothing. */
+    int powerNow() const noexcept                       { return heardPower; }
+    static juce::String nightByWord (int by);           // "off", "sunset", "time"
 
     Brightness();
     ~Brightness() override;
@@ -88,7 +137,7 @@ public:
     bool canWake() const noexcept;
     int timesWoken() const noexcept                     { return woken; }
 
-    Output output() const                               { return outputFor (now, isAwake()); }
+    Output output() const                               { return outputFor (now, isAwake(), dark == 1); }
     /** Called whenever the levels change, and once when set. Message thread. */
     std::function<void (const Output&)> onOutput;
     /** True when the lead to the board's controller is open (the switch screens' sending). Unset: not known. */
@@ -129,6 +178,15 @@ private:
     class DdcThread;
 
     Settings now;
+    void changeModeByItself (int mode);
+    void actOnPower (int was);
+
+    int dark = -1;
+    NightTimes times;
+    bool timesKnown = false;
+    int heardPower = 0, powerHeardTimes = 0;
+    int beforeSaver = day;
+    juce::String lastByItself;
     juce::int64 awakeUntil = 0;
     int woken = 0;
     bool realThreads = true;

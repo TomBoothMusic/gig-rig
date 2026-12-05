@@ -342,7 +342,7 @@ until Tom says so. It is a test program, not the final board's controller progra
 reads 17 footswitches (an MCP23017) and 6 knobs. The messages and the switch and knob logic are one shared
 file, `firmware/shared/BoardControls.h` (only add numbers), checked by `src/BoardSelfTest.cpp` (part `board`).
 Every pin of the controller is in `firmware/shared/BoardPins.h` (3 Dec 2026): sixteen footswitches on the MCP23017 leave the kick pad
-pin 14, the sense wire pin 40 (the screens' 3.3 V through two 10 k resistors, read only while the board check asks), the two screen dimmers pins 6 and 7 (5 Dec 2026, optional wires) and ten pins spare; a clash stops the build; the table is `docs/bench-test.md`, "The controller's pin map" (keep the file,
+pin 14, the sense wire pin 40 (the screens' 3.3 V through two 10 k resistors, read only while the board check asks), the two screen dimmers pins 6 and 7 and the power sense wire pin 20 (5 Dec 2026, optional wires) and nine pins spare; a clash stops the build; the table is `docs/bench-test.md`, "The controller's pin map" (keep the file,
 that table and Tom's test board page in step; once Tom has soldered, a pin moves only with his say-so).
 The app takes them in `src/BoardInput.*` (every board switch is a pedal switch, `src/Pedal.h`
 `pedalSwitchForBoardSwitch`: eleven on the RC-600's numbers, SW 8 tuner, SW 9 tap and FX B to E the board's own, 11 to 16) and `src/BoardKnobs.*` (ENC 5 the venue knob, ENC 6 the board screen's Adjust knob
@@ -442,6 +442,11 @@ and the three message numbers (CC 100 to 102) are one file built into both progr
 **`Brightness` opens no MIDI output: its levels ride on the switch screens' lead (`SwitchScreens::setDimLevels`), so off still opens and sends
 nothing; no screen can be set fully dark; the page can never name a program to run** (checks). Card: the Rig screen's Brightness, and a chip in
 the top bar (`bright.*` orders). `brightness.txt` belongs to one computer; its words are on Tom's disk: never rename, only add.
+**Night by the clock and Saver by the wire** (Tom, 5 Dec 2026): Day turns to Night at sunset (`Brightness::sunTimes`, worked out offline for the
+file's place, Hobart) or at a set time (7 pm), and back at sunrise; with the **power sense wire** (controller pin 20 through 100 k, 18 k to
+ground; `firmware/shared/PowerSense.h`, CC 103 from the controller) and **Saver by: Wire**, the mains going puts the rig in Saver. **Both act only
+at a crossing, so a set-up Tom picks by hand stays until the next one; the clock never leaves Saver; Saver after dark is the dimmer of Saver and
+Night** (checks). The wire is not fitted or tried; Saver by starts on Hand because a board without it reads "no mains" for ever.
 
 ## Crash recovery
 

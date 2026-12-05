@@ -1,4 +1,7 @@
 #include "Brightness.h"
+#include "HealthLog.h"
+
+#include <cmath>
 
 namespace gigrig
 {
@@ -72,6 +75,10 @@ Brightness::Settings Brightness::tidy (Settings s)
     s.mainHow = juce::jlimit (0, (int) numMainHows - 1, s.mainHow);
     s.switchHow = juce::jlimit (0, (int) numSwitchHows - 1, s.switchHow);
     s.wakeSeconds = juce::jlimit (3, 120, s.wakeSeconds);
+    s.nightBy = juce::jlimit (0, (int) numNightBys - 1, s.nightBy);
+    s.nightMinutes = juce::jlimit (0, 1439, s.nightMinutes);
+    s.latitude = std::isfinite (s.latitude) ? juce::jlimit (-90.0, 90.0, s.latitude) : -42.88;
+    s.longitude = std::isfinite (s.longitude) ? juce::jlimit (-180.0, 180.0, s.longitude) : 147.33;
 
     for (auto& p : s.main)      p = dimmer::clampPercent (p);
     for (auto& p : s.switches)  p = dimmer::clampPercent (p);
@@ -79,13 +86,21 @@ Brightness::Settings Brightness::tidy (Settings s)
     return s;
 }
 
-Brightness::Output Brightness::outputFor (const Settings& given, bool awake)
+int Brightness::levelInUse (const Settings& s, bool mainScreen, bool isDark)
+{
+    const auto& levels = mainScreen ? s.main : s.switches;
+    const int own = levels[(size_t) juce::jlimit (0, (int) numModes - 1, s.mode)];
+    // On a bank after dark there is no call for a screen brighter than Night's.
+    return s.mode == saver && isDark && s.nightBy != nightByHand ? juce::jmin (own, levels[night]) : own;
+}
+
+Brightness::Output Brightness::outputFor (const Settings& given, bool awake, bool isDark)
 {
     const auto s = tidy (given);
-    const int mode = s.mode;
+    const int inUse = levelInUse (s, true, isDark);
     // Awake, the main screen goes to its Day brightness (never dimmer than the set-up in use). The small screens stay.
-    const int mainPercent = awake && s.wake ? juce::jmax (s.main[day], s.main[(size_t) mode]) : s.main[(size_t) mode];
-    const int switchPercent = s.switches[(size_t) mode];
+    const int mainPercent = awake && s.wake ? juce::jmax (s.main[day], inUse) : inUse;
+    const int switchPercent = levelInUse (s, false, isDark);
 
     Output o;
     o.pagePercent = s.mainHow == mainByPicture ? mainPercent : 100;
@@ -98,7 +113,7 @@ Brightness::Output Brightness::outputFor (const Settings& given, bool awake)
 
 bool Brightness::canWake() const noexcept
 {
-    return now.wake && now.main[(size_t) now.mode] < now.main[day];
+    return now.wake && levelInUse (now, true, dark == 1) < now.main[day];
 }
 
 void Brightness::push()
@@ -161,7 +176,19 @@ void Brightness::setSettings (const Settings& s)
 {
     const auto to = tidy (s);
     const bool changed = ! (to == now);
+    const bool clockChanged = to.nightBy != now.nightBy || to.nightMinutes != now.nightMinutes
+                           || to.latitude != now.latitude || to.longitude != now.longitude;
+    const bool wireSwitchedOn = to.saverByWire && ! now.saverByWire;
     now = to;
+
+    if (clockChanged)
+    {
+        dark = -1;              // the clock's next turn starts afresh, and acts at once
+        timesKnown = false;
+    }
+
+    if (wireSwitchedOn)
+        actOnPower (0);         // what the wire says now counts as news
 
     if (! canWake())
         awakeUntil = 0;
@@ -170,6 +197,9 @@ void Brightness::setSettings (const Settings& s)
         saveState();
 
     push();
+
+    if (realThreads && ! isTimerRunning())
+        startTimer (1000);
 }
 
 void Brightness::setMode (int mode)
@@ -202,7 +232,7 @@ void Brightness::wake (juce::int64 nowMs)
     awakeUntil = juce::jmax ((juce::int64) 1, nowMs + now.wakeSeconds * 1000);
 
     if (realThreads)
-        startTimer (250);
+        startTimer (250);       // while awake, so it dims on time
 
     push();
 }
@@ -215,13 +245,167 @@ void Brightness::tick (juce::int64 nowMs)
         push();
     }
 
-    if (awakeUntil == 0)
-        stopTimer();
+    if (awakeUntil == 0 && realThreads)
+        startTimer (1000);      // back to once a second: only the clock is being watched
 }
 
 void Brightness::timerCallback()
 {
-    tick (juce::Time::currentTimeMillis());
+    const auto ms = juce::Time::currentTimeMillis();
+    tick (ms);
+
+    // The rig's clock is the computer's plus Tom's shift (HealthLog.h, rigclock), so sunset moves with the shift too.
+    const int shift = rigclock::shiftMinutes();
+    const juce::Time shown (ms + (juce::int64) shift * 60000);
+    clockTick (rigclock::minutesNow (ms), shown.getDayOfYear(), juce::Time (ms).getUTCOffsetSeconds() / 60 + shift);
+}
+
+//==============================================================================
+// Night by the clock.
+
+Brightness::SunTimes Brightness::sunTimes (int dayOfYear, double latitude, double longitude)
+{
+    // The usual short sums for the sun's place in the sky (the ones the US weather service publishes): good to a
+    // couple of minutes, which is plenty for dimming a screen.
+    const double pi = juce::MathConstants<double>::pi;
+    const double g = 2.0 * pi / 365.0 * (double) dayOfYear;
+    const double clockAgainstSun = 229.18 * (0.000075 + 0.001868 * std::cos (g) - 0.032077 * std::sin (g) - 0.014615 * std::cos (2 * g) - 0.040849 * std::sin (2 * g));
+    const double tilt = 0.006918 - 0.399912 * std::cos (g) + 0.070257 * std::sin (g) - 0.006758 * std::cos (2 * g) + 0.000907 * std::sin (2 * g)
+                      - 0.002697 * std::cos (3 * g) + 0.00148 * std::sin (3 * g);
+    const double lat = latitude * pi / 180.0;
+    // 90.833 degrees: the sun's top edge on the horizon, with the air's bending of the light.
+    const double c = std::cos (90.833 * pi / 180.0) / (std::cos (lat) * std::cos (tilt)) - std::tan (lat) * std::tan (tilt);
+
+    if (! std::isfinite (c) || c < -1.0 || c > 1.0)
+        return {};              // no sunrise or no sunset that day (far north or south)
+
+    const double halfDay = std::acos (c) * 180.0 / pi;
+    const auto wrapped = [] (double minutes) { return ((juce::roundToInt (minutes) % 1440) + 1440) % 1440; };
+
+    SunTimes t;
+    t.ok = true;
+    t.riseUtc = wrapped (720.0 - 4.0 * (longitude + halfDay) - clockAgainstSun);
+    t.setUtc = wrapped (720.0 - 4.0 * (longitude - halfDay) - clockAgainstSun);
+    return t;
+}
+
+Brightness::NightTimes Brightness::nightTimes (const Settings& given, int dayOfYear, int utcOffsetMinutes)
+{
+    const auto s = tidy (given);
+    const auto sun = sunTimes (dayOfYear, s.latitude, s.longitude);
+    const auto local = [utcOffsetMinutes] (int utc) { return (((utc + utcOffsetMinutes) % 1440) + 1440) % 1440; };
+
+    NightTimes t;
+    t.bySun = s.nightBy == nightBySunset && sun.ok;
+    t.begins = t.bySun ? local (sun.setUtc) : s.nightMinutes;
+    t.ends = sun.ok ? local (sun.riseUtc) : 6 * 60;
+    return t;
+}
+
+bool Brightness::isDarkAt (int m, const NightTimes& t)
+{
+    // The usual case: Night begins in the evening and ends the next morning, so it wraps round midnight.
+    return t.begins > t.ends ? (m >= t.begins || m < t.ends) : (m >= t.begins && m < t.ends);
+}
+
+void Brightness::changeModeByItself (int mode)
+{
+    auto s = now;
+    s.mode = mode;
+    awakeUntil = 0;
+    setSettings (s);
+}
+
+void Brightness::clockTick (int minutesAfterMidnight, int dayOfYear, int utcOffsetMinutes)
+{
+    if (now.nightBy == nightByHand)
+    {
+        if (dark != -1)
+        {
+            dark = -1;
+            timesKnown = false;
+            push();
+        }
+
+        return;
+    }
+
+    times = nightTimes (now, dayOfYear, utcOffsetMinutes);
+    timesKnown = true;
+    const int is = isDarkAt (minutesAfterMidnight, times) ? 1 : 0;
+
+    if (is == dark)
+        return;
+
+    dark = is;
+
+    // Only Day and Night follow the clock. Saver stays Saver (its levels take the dark into account by themselves).
+    if (is == 1 && now.mode == day)
+    {
+        lastByItself = "Night by the clock at " + rigclock::text (minutesAfterMidnight) + ".";
+        changeModeByItself (night);
+    }
+    else if (is == 0 && now.mode == night)
+    {
+        lastByItself = "Day by the clock at " + rigclock::text (minutesAfterMidnight) + ".";
+        changeModeByItself (day);
+    }
+    else
+    {
+        if (! canWake())
+            awakeUntil = 0;
+
+        push();
+    }
+}
+
+juce::String Brightness::nightText() const
+{
+    if (now.nightBy == nightByHand || ! timesKnown)
+        return {};
+
+    return "Night at " + rigclock::text (times.begins) + (now.nightBy == nightBySunset ? (times.bySun ? " (sunset)" : " (no sunset today, so the set time)") : "")
+         + ", Day at " + rigclock::text (times.ends) + ".";
+}
+
+//==============================================================================
+// Saver by the power sense wire.
+
+void Brightness::powerHeard (int value)
+{
+    if (value != power::onMains && value != power::onBank)
+        return;
+
+    ++powerHeardTimes;
+    const int was = heardPower;
+    heardPower = value;
+
+    if (was != value)
+        actOnPower (was);
+}
+
+void Brightness::actOnPower (int was)
+{
+    juce::ignoreUnused (was);
+
+    if (! now.saverByWire || heardPower == 0)
+        return;
+
+    if (heardPower == power::onBank)
+    {
+        if (now.mode != saver)
+        {
+            beforeSaver = now.mode;
+            lastByItself = "Saver, because the mains went.";
+            changeModeByItself (saver);
+        }
+    }
+    else if (now.mode == saver)
+    {
+        // Back on the mains: what the clock says if it is being asked, else what was in use before.
+        lastByItself = "Out of Saver, because the mains is on.";
+        changeModeByItself (dark >= 0 ? (dark == 1 ? night : day) : beforeSaver == saver ? day : beforeSaver);
+    }
 }
 
 //==============================================================================
@@ -229,6 +413,7 @@ juce::String Brightness::modeWord (int mode)        { return mode == night ? "ni
 juce::String Brightness::modeLabel (int mode)       { return mode == night ? "Night" : mode == saver ? "Saver" : "Day"; }
 juce::String Brightness::mainHowWord (int how)      { return how == mainByDdc ? "ddc" : how == mainByWire ? "wire" : "picture"; }
 juce::String Brightness::switchHowWord (int how)    { return how == switchByBacklight ? "backlight" : "picture"; }
+juce::String Brightness::nightByWord (int by)       { return by == nightBySunset ? "sunset" : by == nightByTime ? "time" : "off"; }
 
 int Brightness::modeFromWord (const juce::String& word)
 {
@@ -257,6 +442,9 @@ juce::String Brightness::note() const
         return "Nothing is being sent to the board's controller, so " + juce::String (mainNeedsLead ? "these levels do" : "the switch screens' level does")
              + " not reach it. Tick Send on the laptop's Switch screens tab.";
 
+    if (now.saverByWire && heardPower == 0)
+        return "Saver by itself is on, but the board's controller has not said what the rig runs from (no controller, or one with an older program).";
+
     if (now.mode == saver && (now.mainHow == mainByPicture || now.switchHow == switchByPicture))
         return "A darkened picture saves no power. Only a dimmed backlight does (DDC, Wire, Backlight).";
 
@@ -284,6 +472,22 @@ juce::String Brightness::reportText() const
       << (controllerOpen != nullptr ? (controllerOpen() ? juce::String (", and the lead to the controller is open") : juce::String (", but nothing is being sent to the controller")) : juce::String()) << ".\n";
     t << "Wake: " << (now.wake ? "on, " + juce::String (now.wakeSeconds) + " seconds" : juce::String ("off")) << ". Woken " << woken
       << (woken == 1 ? " time" : " times") << " since the start" << (isAwake() ? ", and awake now" : "") << ".\n";
+
+    t << "Night by itself: " << (now.nightBy == nightBySunset ? "at sunset" : now.nightBy == nightByTime ? "at " + rigclock::text (now.nightMinutes) : juce::String ("off"));
+
+    if (now.nightBy != nightByHand)
+        t << " (place " << juce::String (now.latitude, 2) << ", " << juce::String (now.longitude, 2) << "). "
+          << (timesKnown ? nightText() + " The clock says it is " + (dark == 1 ? "dark" : "light") + " now." : juce::String ("The clock has not been asked yet."));
+    else
+        t << ".";
+
+    t << "\n";
+    t << "Saver by itself (power sense wire): " << (now.saverByWire ? "on" : "off") << ". The controller says: "
+      << (heardPower == power::onMains ? "mains" : heardPower == power::onBank ? "no mains (bank, or no wire fitted)" : "nothing yet")
+      << " (heard " << powerHeardTimes << (powerHeardTimes == 1 ? " time" : " times") << ").\n";
+
+    if (lastByItself.isNotEmpty())
+        t << "Last change made by itself: " << lastByItself << "\n";
 
     if (now.mainHow == mainByDdc || ddcResult().isNotEmpty())
     {
@@ -322,6 +526,13 @@ juce::String Brightness::stateText() const
     t << "switches by = " << switchHowWord (now.switchHow) << "\n";
     t << "wake = " << (now.wake ? "on" : "off") << "\n";
     t << "wake seconds = " << now.wakeSeconds << "\n";
+    t << "# Night by itself: off, sunset (worked out for the place below) or time.\n";
+    t << "night by = " << nightByWord (now.nightBy) << "\n";
+    t << "night time = " << now.nightMinutes / 60 << ":" << juce::String (now.nightMinutes % 60).paddedLeft ('0', 2) << "\n";
+    t << "latitude = " << juce::String (now.latitude, 2) << "\n";
+    t << "longitude = " << juce::String (now.longitude, 2) << "\n";
+    t << "# Saver by itself from the power sense wire: hand or wire.\n";
+    t << "saver by = " << (now.saverByWire ? "wire" : "hand") << "\n";
     return t;
 }
 
@@ -354,6 +565,15 @@ void Brightness::loadStateText (const juce::String& text)
         }
         else if (key == "wake")             s.wake = value != "off";
         else if (key == "wake seconds")     s.wakeSeconds = value.getIntValue();
+        else if (key == "night by")
+        {
+            for (int b = 0; b < numNightBys; ++b)
+                if (value == nightByWord (b)) s.nightBy = b;
+        }
+        else if (key == "night time")       s.nightMinutes = value.upToFirstOccurrenceOf (":", false, false).getIntValue() * 60 + value.fromFirstOccurrenceOf (":", false, false).getIntValue();
+        else if (key == "latitude")         s.latitude = value.getDoubleValue();
+        else if (key == "longitude")        s.longitude = value.getDoubleValue();
+        else if (key == "saver by")         s.saverByWire = value == "wire";
         else
         {
             for (int m = 0; m < numModes; ++m)
@@ -366,7 +586,12 @@ void Brightness::loadStateText (const juce::String& text)
 
     now = tidy (s);
     awakeUntil = 0;
+    dark = -1;
+    timesKnown = false;
     push();
+
+    if (realThreads && ! isTimerRunning())
+        startTimer (1000);
 }
 
 void Brightness::saveState() const
