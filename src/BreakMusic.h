@@ -161,6 +161,10 @@ private:
     void rememberPlace();
     juce::File fileFor (const juce::String& name) const;
 
+    /** The player reading the phone's pipe (message thread). Two readers would each get half the sound, so
+        a player that starts on the phone stops another one that is reading the same pipe (5 Dec 2026). */
+    static inline BreakMusic* pipeReader = nullptr;
+
     juce::File root, pipe;
     juce::String current;                               // message thread
     float level = -12.0f;

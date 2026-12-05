@@ -801,6 +801,24 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                      && ! fine (cmd ("{\"op\":\"break.set\",\"key\":\"disco\",\"value\":1}")) && ! fine (cmd ("{\"op\":\"break.play\",\"name\":\"No such mix\"}")),
                    "remote: the page lists the mixes (and no folder path), plays one, sets its level inside the limits, fades it down and up and changes its settings");
 
+            // Bluetooth on its own fader: the page is told whether this computer can play it, and sets its level and switch.
+            {
+                auto& bt = engine.bluetooth();
+                const auto b0 = api.state()["bt"];
+                const bool told = has (b0, { "can", "on", "level", "minLevel", "maxLevel" }) && (bool) b0["can"] == BluetoothChannel::supported() && ! (bool) b0["on"]
+                                    && has (api.live()["bt"], { "on", "peak" });
+                cmd ("{\"op\":\"bt.level\",\"value\":-9.5}");
+                const bool set = std::abs (bt.levelDb() + 9.5f) < 0.01f && std::abs ((double) api.state()["bt"]["level"] + 9.5) < 0.01;
+                cmd ("{\"op\":\"bt.level\",\"value\":99}");
+                const bool held = std::abs (bt.levelDb() - BluetoothChannel::maxLevelDb) < 0.01f;
+                bt.setPipe (folder.getChildFile ("bt.pipe"));
+                const auto on = cmd ("{\"op\":\"bt.on\",\"on\":true}");
+                const bool switched = BluetoothChannel::supported() ? fine (on) && bt.isOn() && (bool) api.live()["bt"]["on"] : ! fine (on) && ! bt.isOn();
+                cmd ("{\"op\":\"bt.on\",\"on\":false}");
+                check (told && set && held && switched && ! bt.isOn(),
+                       "remote: the Bluetooth fader's level and switch (and on a computer that cannot play the phone, switching it on says why)");
+            }
+
             // The knob: a hold hands it to the break music, a turn is one dB, another hold hands it back.
             auto held = cmd ("{\"op\":\"knob\",\"do\":\"hold\"}");
             const bool onBreak = (bool) api.live()["breakMusic"]["knobOnBreak"];

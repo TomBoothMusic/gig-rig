@@ -662,6 +662,18 @@ juce::var RemoteApi::state()
     s->setProperty ("effects", effectsJson());
     s->setProperty ("mixer", mixerJson());
     s->setProperty ("breakMusic", breakJson());
+
+    // Bluetooth on its own fader (docs/break-music.md). "can" is false on a computer that cannot play the phone's sound.
+    {
+        auto& bt = engine.bluetooth();
+        auto* b = obj();
+        b->setProperty ("can", BluetoothChannel::supported());
+        b->setProperty ("on", bt.isOn());
+        b->setProperty ("level", tidy ((double) bt.levelDb()));
+        b->setProperty ("minLevel", (double) BluetoothChannel::minLevelDb);
+        b->setProperty ("maxLevel", (double) BluetoothChannel::maxLevelDb);
+        s->setProperty ("bt", juce::var (b));
+    }
     s->setProperty ("pages", pagesJson());
 
     // The recordings on the drive (the Record screen's Recordings page). Names only: never a path from the disk.
@@ -986,6 +998,11 @@ juce::var RemoteApi::live()
         bo->setProperty ("knobOnBreak", engine.venueKnob().onBreakMusic());
         bo->setProperty ("knob", engine.venueKnob().screen (juce::Time::getMillisecondCounterHiRes()));
         l->setProperty ("breakMusic", juce::var (bo));
+
+        auto* bt = obj();
+        bt->setProperty ("on", engine.bluetooth().isOn());
+        bt->setProperty ("peak", tidy ((double) engine.bluetooth().takePeak()));
+        l->setProperty ("bt", juce::var (bt));
 
         // The page turner: how it stands just now (docs/page-turner.md).
         auto* pg = obj();
@@ -2193,6 +2210,15 @@ juce::String RemoteApi::doBreak (const juce::String& op, const juce::var& c, juc
         return music.play (name.isNotEmpty() ? name : music.mixName(), (bool) c.getProperty ("fromStart", false));
     }
 
+    // Bluetooth on its own fader.
+    if (op == "bt.on")          return engine.bluetooth().setOn ((bool) c.getProperty ("on", false));
+
+    if (op == "bt.level")
+    {
+        engine.bluetooth().setLevelDb ((float) (double) c.getProperty ("value", (double) engine.bluetooth().levelDb()));
+        return {};
+    }
+
     if (op == "break.stop")     { music.stop(); return {}; }
     if (op == "break.up")       { music.bringUp(); return {}; }
     if (op == "break.down")     { music.fadeDown(); return {}; }
@@ -2355,7 +2381,7 @@ juce::var RemoteApi::command (const juce::var& c)
     }
     else if (op.startsWith ("song.") || op.startsWith ("layout."))  error = doSongs (op, c, answer);
     else if (op.startsWith ("fx."))                                 error = doEffects (op, c, answer);
-    else if (op.startsWith ("break.") || op.startsWith ("tuner.") || op == "knob")              error = doBreak (op, c, answer);
+    else if (op.startsWith ("break.") || op.startsWith ("bt.") || op.startsWith ("tuner.") || op == "knob")              error = doBreak (op, c, answer);
     else if (op.startsWith ("pages."))                              error = doPages (op, c, answer);
     else if (op.startsWith ("mix."))                                error = doMixer (op, c, answer);
     else if (op.startsWith ("rec."))                                error = doRecord (op, c, answer);

@@ -483,6 +483,9 @@ void AudioEngine::prepare (double rate, int block, int ins, int outs)
     hotSamples = 0;
     kickCore.prepare (rate);
     breakCore.prepare (rate, scratchSize);
+    btCore.prepare (rate, scratchSize);
+    musicL.assign ((size_t) scratchSize, 0.0f);
+    musicR.assign ((size_t) scratchSize, 0.0f);
     tunerCore.prepare (rate);
     checkCore.prepare (rate, scratchSize);
     resetDropoutStats();
@@ -1049,7 +1052,22 @@ void AudioEngine::processBlock (const float* const* inputs, int numIns,
         // main mix is recorded; with it off it goes straight to a pair of returns. Silent, it adds nothing.
         breakCore.hear (inputs, numIns, numSamples);
         tunerCore.hear (inputs, numIns, numSamples);       // off, this reads one flag and returns
-        const bool music = ! fxRack.isAmpCapturing() && breakCore.render (numSamples);
+        const bool breakSounds = ! fxRack.isAmpCapturing() && breakCore.render (numSamples);
+        // Bluetooth on its own fader takes the break music's road. Off, it renders nothing and nothing here changes.
+        const bool btSounds = ! fxRack.isAmpCapturing() && btCore.render (numSamples);
+        const bool music = breakSounds || btSounds;
+        const float* musicLeft = breakSounds ? breakCore.left() : btCore.left();
+        const float* musicRight = breakSounds ? breakCore.right() : btCore.right();
+
+        if (breakSounds && btSounds)
+        {
+            juce::FloatVectorOperations::copy (musicL.data(), breakCore.left(), numSamples);
+            juce::FloatVectorOperations::copy (musicR.data(), breakCore.right(), numSamples);
+            juce::FloatVectorOperations::add (musicL.data(), btCore.left(), numSamples);
+            juce::FloatVectorOperations::add (musicR.data(), btCore.right(), numSamples);
+            musicLeft = musicL.data();
+            musicRight = musicR.data();
+        }
         const auto* afterEffects = fxRack.looperInputs (inputs, numIns);
 
         // The kick pad's kick joins its socket here, as a stomp box plugged in there would: after
@@ -1112,7 +1130,7 @@ void AudioEngine::processBlock (const float* const* inputs, int numIns,
         if (mixing)
         {
             mixCore.setTempo (fxRack.effectsTempo());
-            mixCore.setBreakFeed (music ? breakCore.left() : nullptr, music ? breakCore.right() : nullptr);
+            mixCore.setBreakFeed (music ? musicLeft : nullptr, music ? musicRight : nullptr);
             mixCore.process (rawSockets, afterEffects, numSockets, numSamples);
             mixCore.addOutputs (output, numSamples);
         }
@@ -1130,9 +1148,9 @@ void AudioEngine::processBlock (const float* const* inputs, int numIns,
                 const auto first = numOuts >= 16 ? breakCore.returnPair() * 2 : 0;
 
                 if (auto* out = output (first))
-                    juce::FloatVectorOperations::add (out, breakCore.left(), numSamples);
+                    juce::FloatVectorOperations::add (out, musicLeft, numSamples);
                 if (auto* out = output (first + 1))
-                    juce::FloatVectorOperations::add (out, breakCore.right(), numSamples);
+                    juce::FloatVectorOperations::add (out, musicRight, numSamples);
             }
         }
 

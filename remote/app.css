@@ -365,7 +365,8 @@ summary { cursor: pointer; color: var(--muted); }
 .fader-track.moving .fader-cap, .strip.picked .fader-cap { background: var(--view); }
 .fader-val { text-align: center; font-variant-numeric: tabular-nums; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .mute { min-height: 36px; padding: 0; border-radius: 8px; border: 1px solid var(--line); background: var(--raise); font-size: 11px; font-weight: 700; }
-.mute.on { background: var(--bad); border-color: var(--bad); color: #fff; } .mute.none { visibility: hidden; }
+.mute.on { background: var(--bad); border-color: var(--bad); color: #fff; } .mute.none, .strip-open.none { visibility: hidden; }
+.mute.bt-on.on { background: var(--ok); border-color: var(--ok); }   /* the Bluetooth fader's On: lit is sounding, not silenced */
 .nudge { display: flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 1180px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px 6px 12px; }
 .nudge-what { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; } .nudge-what b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .nudge-what output { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); min-height: 1.2em; }

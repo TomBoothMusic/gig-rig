@@ -103,6 +103,9 @@ BreakMusic::BreakMusic() : juce::Thread ("Break music reader")
 
 BreakMusic::~BreakMusic()
 {
+    if (pipeReader == this)
+        pipeReader = nullptr;
+
     stopThread (2000);
 
    #if JUCE_LINUX
@@ -169,6 +172,10 @@ juce::String BreakMusic::play (const juce::String& name, bool fromTheStart)
         if (! phoneSupported())
             return lastError = "The phone's sound can only be played on the rig computer (Linux), not on this one.";
 
+        if (pipeReader != nullptr && pipeReader != this && pipeReader->pipe == pipe && pipeReader->playing.load() && pipeReader->phone.load())
+            pipeReader->stop();
+
+        pipeReader = this;
         rememberPlace();
         const juce::ScopedLock l (sourceLock);
         reader.reset();

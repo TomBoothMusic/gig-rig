@@ -24,6 +24,8 @@ BreakMusicPanel::BreakMusicPanel (AudioEngine& engineToUse)
     if (BreakMusic::memoryOnDisk.load() && BreakMusic::stateFile().existsAsFile())
         music.loadStateText (BreakMusic::stateFile().loadFileAsString());
 
+    engine.bluetooth().loadState();     // Bluetooth on its own fader: its level is remembered, it always starts off
+
     style::body (help, {});
     help.setColour (juce::Label::textColourId, style::textDim);
     help.setJustificationType (juce::Justification::topLeft);

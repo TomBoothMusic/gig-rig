@@ -455,6 +455,7 @@ GR.makeDemoRig = (data) =>
         live.pages = { line: ! pgs.on ? 'Off' : pgs.output ? 'Sending to ' + pgs.output : (pages.mode === 2 ? 'Bluetooth keyboard' : pages.mode === 3 ? 'Bluetooth MIDI and keyboard' : 'Bluetooth MIDI') + ': tablet connected' + (pages.mode === 2 ? '' : ', Songbook Pro listening'),
                        board: !! pgs.on && ! pgs.output, mode: pgs.on && ! pgs.output ? pages.mode : 0, tablet: !! pgs.on && pgs.songs !== 'rig', last: pages.last };
 
+        live.bt = { on: !! (st().bt && st().bt.on), peak: st().bt && st().bt.on ? 0.12 + 0.1 * Math.random() : 0 };
         const b = st().breakMusic;
         live.breakMusic = { playing: bm.playing, up: bm.up, fade: Math.round (bm.fade * bm.fade * 1000) / 1000, pos: bm.pos, len: 3483, mix: b.mix, level: b.level, knobOnBreak: bm.knobOnBreak, knob: knobScreen(),
             line: ! bm.playing ? (b.mix ? 'Stopped. "' + b.mix + '" will carry on from ' + clock (bm.pos) + '.' : 'Nothing chosen yet.')
@@ -1043,6 +1044,8 @@ GR.makeDemoRig = (data) =>
             case 'break.stop':          breakStep(); bm.playing = false; bm.up = false; return ok();
             case 'break.up':            breakStep(); if (bm.playing) bm.up = true; return ok();
             case 'break.down':          breakStep(); bm.up = false; return ok();
+            case 'bt.on':               if (! s.bt.can) return fail ('Bluetooth can only be played on the rig computer (Linux), not on this one.'); s.bt.on = !! c.on; return ok();
+            case 'bt.level':            s.bt.level = num (c.value, s.bt.minLevel, s.bt.maxLevel); return ok();
             case 'break.level':         s.breakMusic.level = num (c.value, s.breakMusic.minLevel, s.breakMusic.maxLevel); return ok();
             case 'break.set':
             {

@@ -454,15 +454,17 @@ return 0 dB, and the effect's own **Mix** does the same job in both places.
 | Duo instrument | 2 | off |
 | Vocal (IEM) | 6 | on: an in-ear channel for Monitor 1 (Tom), heard only when that monitor is set to in-ears |
 | Duo vocal (IEM) | 1 | on: an in-ear channel for Monitor 2 (the duo partner), heard only when that monitor is set to in-ears and the duo vocal is on |
-| Spare 1, Spare 2, Spare 3 | none | off (channels 10, 11 and 12, next section) |
+| Channel 8, Channel 9, Channel 10 | none | off (the spare channels, next section) |
 
 ### The spare channels (4 Dec 2026)
 
 Tom's thought on the drive home: if the board's own kick pad works, the stomp no longer needs
 an input of the interface, so an interface with eight inputs has eight sockets for leads, and
 the mixer needs a channel for every one of them. The mixer had seven ordinary channels (and the
-two in-ear ones). It now has three more, **channels 10, 11 and 12**, named **Spare 1** to
-**Spare 3**. That makes ten ordinary channels: enough for eight sockets, the kick, and the bass
+two in-ear ones). It now has three more. Tom's choice of names: carry on counting the ordinary
+channels, so they are **Channel 8**, **Channel 9** and **Channel 10**. (Inside the app and in act
+files they are channels 10, 11 and 12, because the two in-ear channels hold 8 and 9; a channel's
+page shows that number small, as "Ch 10/12". The name is what the faders show, and can be changed.) That makes ten ordinary channels: enough for eight sockets, the kick, and the bass
 (which is made from the electric guitar and needs no socket of its own on the finished board).
 
 - They start **switched off, on no socket**. Switched off, a channel is not worked on at all, so
