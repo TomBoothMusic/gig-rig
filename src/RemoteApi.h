@@ -3,6 +3,7 @@
 #include "PageTurner.h"
 #include "Recovery.h"
 #include "BoardCheck.h"
+#include "Brightness.h"
 #include "AudioEngine.h"
 #include "Health.h"
 #include "HealthLog.h"
@@ -65,6 +66,9 @@ public:
     /** The board check (docs/bench-test.md, "The board check"), owned by the window. Unset, the page shows none. */
     void setBoardCheck (BoardCheck* b) noexcept          { bring = b; }
 
+    /** How bright the board's screens are (docs/brightness.md), owned by the window. Unset, the page shows no control. */
+    void setBrightness (Brightness* b) noexcept          { bright = b; }
+
     /** The whole report (the Copy report button's text), supplied by the window. */
     std::function<juce::String()> wholeReport;
 
@@ -91,6 +95,7 @@ private:
     Recovery* recover = nullptr;
     BoardCheck* bring = nullptr;
     HealthLog* healthLog = nullptr;
+    Brightness* bright = nullptr;
     juce::StringArray midiOutputList;                       // this computer's MIDI outputs, for the page turner's list
     juce::var effectsJson();
     juce::String doRecord (const juce::String& op, const juce::var& command, juce::var& answer);

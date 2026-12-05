@@ -138,3 +138,11 @@ and run it are at its top) draws every sample page into one picture with the sha
 **What is proven and what is not.** The app's self-test proves the drawing, the messages and
 the rules above, with the same code the controller compiles. GitHub proves the controller's
 program compiles. **Nothing here has run on a real Teensy or screen yet.**
+
+## Brightness (5 Dec 2026)
+
+The screens can be dimmed for night gigs, together, from the Rig screen's **Brightness** card or the chip in the top
+bar: `docs/brightness.md`. The levels travel as three control changes down the same lead as the tiles
+(`SwitchScreens::setDimLevels`, `firmware/shared/ScreenDimmer.h`), only while **Send** is on. The controller either
+darkens the dots it sends, or switches the screens' shared backlight through a transistor on its pin 6. The Switch
+screens tab's own pictures are not darkened: they show what is sent, not how bright it is.

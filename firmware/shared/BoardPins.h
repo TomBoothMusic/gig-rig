@@ -9,7 +9,7 @@
 // 6 knobs and the screens' wires fill the Teensy's 42 easy pins, with nothing left for the pad.
 // So footswitches 1 to 16 are read by one MCP23017 chip, which talks to the Teensy over two
 // wires (pins 18 and 19). That hands back fourteen pins: the pad takes one that can measure a
-// voltage (pin 14), and the rest are spare for whatever comes later.
+// voltage (pin 14), the sense wire and the two screen dimmers have one each since, and the rest are spare.
 //
 // Plain C++14 with no Arduino and no JUCE, like the rest of firmware/shared.
 //
@@ -53,6 +53,30 @@ constexpr int benchScreenSelect[numBenchScreens] = { 10, 7, 6 };   // bench buil
 constexpr int screenSense = 40;         // marked 40 and A16 on the Teensy; 39 and 41 beside it are spare
 
 //==============================================================================
+// The screen dimmers (board build; Tom's ask, 5 Dec 2026; firmware/shared/ScreenDimmer.h, docs/brightness.md).
+// Both are optional wires: with nothing on them the pins move and nothing happens.
+//
+// switchBacklight: the 18 small screens' BL pins leave the 3.3 V strip and go to a strip of their own,
+// fed from the screens' 3.3 V through one P-channel transistor (a logic-level MOSFET: source to 3.3 V, drain
+// to the BL strip). This pin goes to its gate through a 100 ohm resistor, and a 10 k resistor from the
+// gate to ground holds the screens ON whenever the Teensy is off, starting or unplugged. So the pin low is
+// bright, and a broken wire fails bright, never dark.
+//
+// mainScreenDim: for a main screen whose driver board has a dimming (PWM) input. Which way up, how fast and
+// whether 3.3 V is enough for it depends on the screen bought (undecided): change the three lines below to
+// suit it. Unused if the screen dims over its HDMI lead or not at all.
+//
+// Both pins are ones the Teensy can switch fast by itself (canPwm), on different timers, so each has its own
+// speed. Both speeds are above anything an ear or the interface can hear and fast enough not to band on a
+// wedding video. Pins 6 and 7 are screens 2 and 3 in the bench build, which has no dimmer wires.
+constexpr int switchBacklight = 6;
+constexpr int mainScreenDim = 7;
+constexpr bool switchBacklightLowIsBright = true;
+constexpr bool mainScreenLowIsBright = false;
+constexpr float switchBacklightHz = 36621.09f;      // the Teensy 4.1's own speed for 4096 steps
+constexpr float mainScreenDimHz = 20000.0f;
+
+//==============================================================================
 // The footswitches (board build). 1 to 16 are on the MCP23017: switch 1 to 8 on its GPA0 to
 // GPA7, switch 9 to 16 on GPB0 to GPB7, its A0, A1 and A2 to ground (address 0x20).
 constexpr int switchChipData = 18;      // SDA: the Teensy's two-wire pins are fixed on 18 and 19
@@ -76,6 +100,13 @@ constexpr bool canMeasure (int pin)
     return (pin >= 14 && pin <= 27) || (pin >= 38 && pin <= 41);
 }
 
+/** True for the pins of a Teensy 4.1 that can switch on and off fast by themselves (PWM). */
+constexpr bool canPwm (int pin)
+{
+    return (pin >= 0 && pin <= 15) || pin == 18 || pin == 19 || (pin >= 22 && pin <= 25)
+        || pin == 28 || pin == 29 || pin == 33 || pin == 36 || pin == 37;
+}
+
 /** How many jobs a pin has in the board build (the plywood test board and the finished board). */
 constexpr int jobsOnBoard (int pin)
 {
@@ -93,6 +124,8 @@ constexpr int jobsOnBoard (int pin)
     jobs += pin == switch17;
     jobs += pin == switch18;
     jobs += pin == screenSense;
+    jobs += pin == switchBacklight;
+    jobs += pin == mainScreenDim;
 
     for (int i = 0; i < board::numEncoders; ++i)
     {
@@ -134,7 +167,7 @@ constexpr bool boardHasNoClash()
     for (int pin = 0; pin < numTeensyPins; ++pin)
         jobs += jobsOnBoard (pin);
 
-    return jobs == 12 + 3 * board::numEncoders;     // a pin number off the end of the Teensy would be missing here
+    return jobs == 14 + 3 * board::numEncoders;     // a pin number off the end of the Teensy would be missing here
 }
 
 constexpr bool benchHasNoClash()
@@ -181,6 +214,7 @@ static_assert (benchHasNoClash(), "two jobs on one Teensy pin in the bench build
 static_assert (canMeasure (pad), "the kick pad must be on a pin that can measure a voltage");
 static_assert (quietSpare (padSecondChoice), "the pad's second-choice pin must be spare, able to measure, with spare neighbours");
 static_assert (quietSpareBut (screenSense), "the sense wire must be on a pin that can measure a voltage, with spare neighbours");
+static_assert (canPwm (switchBacklight) && canPwm (mainScreenDim), "the dimmer wires must be on pins the Teensy can switch fast (PWM)");
 static_assert (switchesOnChip + 2 == board::numSwitches, "every footswitch needs a pin: 16 on the chip, two on the Teensy");
 
 } // namespace pins

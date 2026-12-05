@@ -1630,6 +1630,30 @@ GR.screens.rig = (root) =>
             : 'Set by hand: ' + (a >= 60 ? Math.floor (a / 60) + ' h ' : '') + (a % 60 ? (a % 60) + ' min ' : '') + (off > 0 ? 'ahead of' : 'behind') + ' the computer\'s own time.';
     };
 
+    // ---- brightness (docs/brightness.md): Day, Night and Saver, each with a level for the main screen and one for the
+    //      small switch screens. The rig decides every level and word; the board's own page darkens itself (core.js). ----
+    const dim0 = live0.dim;
+    const dimNote = h ('p', { class: 'note warn', hidden: true });
+    const dimSet = (what, value) => GR.sendValue ('bright.' + what, { op: 'bright.set', what, value });
+    const dimCard = dim0 ? h ('section', { class: 'card' },
+        h ('h2', { text: 'Brightness' }),
+        GR.chips ([{ id: 'day', label: 'Day' }, { id: 'night', label: 'Night' }, { id: 'saver', label: 'Saver' }], dim0.mode, (mode) => GR.send ({ op: 'bright.mode', mode }), 'dim-modes'),
+        h ('div', { class: 'dim-levels' },
+            GR.param ({ id: 'dimMain', label: 'Main', unit: '', whole: true, min: 10, max: 100, def: dim0.mode === 'day' ? 100 : dim0.mode === 'night' ? 30 : 50, kind: 'knob' }, dim0.main, (v) => dimSet ('main', Math.round (v))),
+            GR.param ({ id: 'dimSw', label: 'Sw scr', unit: '', whole: true, min: 10, max: 100, def: dim0.mode === 'day' ? 100 : dim0.mode === 'night' ? 30 : 50, kind: 'knob' }, dim0.sw, (v) => dimSet ('sw', Math.round (v)))),
+        h ('div', { class: 'dim-how' },
+            h ('label', { class: 'inline' }, 'Wake', GR.toggle (!! dim0.wake, (on) => GR.send ({ op: 'bright.set', what: 'wake', value: on }), 'Wake')),
+            h ('label', { class: 'inline' }, 'For', GR.select ([5, 10, 20, 30, 60].map ((n) => ({ id: n, label: n + ' s' })), dim0.wakeSec, (v) => GR.send ({ op: 'bright.set', what: 'wakeSec', value: Number (v) }), 'Wake for')),
+            h ('label', { class: 'inline' }, 'Main by', GR.select ([{ id: 'picture', label: 'Picture' }, { id: 'ddc', label: 'DDC' }, { id: 'wire', label: 'Wire' }], dim0.mainHow, (v) => GR.send ({ op: 'bright.set', what: 'mainHow', value: v }), 'Main by')),
+            h ('label', { class: 'inline' }, 'Sw scr by', GR.select ([{ id: 'picture', label: 'Picture' }, { id: 'backlight', label: 'Backlight' }], dim0.swHow, (v) => GR.send ({ op: 'bright.set', what: 'swHow', value: v }), 'Sw scr by'))),
+        dimNote) : null;
+    const drawDim = (l) =>
+    {
+        const x = l.dim || {};
+        dimNote.hidden = ! x.note;
+        if (x.note && dimNote.textContent !== x.note) dimNote.textContent = x.note;
+    };
+
     const load = h ('b'), late = h ('b');
 
     // The start-up check's door: one big button, coloured by the worst line (Tom: before every gig).
@@ -1660,6 +1684,7 @@ GR.screens.rig = (root) =>
                 h ('dt', { text: 'DSP peak' }), h ('dd', {}, load),
                 h ('dt', { text: 'Late blocks' }), h ('dd', {}, late),
                 h ('dt', { text: 'Build' }), h ('dd', { text: s.build }))),
+        dimCard,
         clockCard,
         bringDoor.el,
         notesCard,
@@ -1676,6 +1701,7 @@ GR.screens.rig = (root) =>
         drawHealth (l);
         drawRecover (l);
         drawClock (l);
+        drawDim (l);
         startButton.className = 'choice go start-door lv' + (l.worst || 0);
         startWord.textContent = ['Ready to play.', 'Something to check first.', 'Something to fix first.'][l.worst || 0];
         bringDoor.follow (l);

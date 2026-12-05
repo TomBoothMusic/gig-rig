@@ -11,6 +11,9 @@ void begin();
     slice of it to its screen) and returns within about 2 ms, so the kick pad is never kept waiting. */
 void service();
 
+/** A control change from the computer: the dimming levels (firmware/shared/ScreenDimmer.h). Anything else is left alone. */
+void fromComputer (int midiChannel, int number, int value);
+
 /** A read-out across the bottom of screen 1 for a few seconds (the kick pad's "hit" numbers). */
 void note (const char* big, const char* small);
 
