@@ -166,6 +166,7 @@ MainComponent::MainComponent()
                 remoteApi.boardKnob (boardEncoderName (event.enc) + ": " + line);
         }
     };
+    boardKnobs.setSongs (&songBook);
     boardKnobs.onAdjust = [this] (int clicks, bool push) { remoteApi.boardAdjust (clicks, push); };
 
     // The drive-stepping switches (3 Dec 2026): the rack does not know the presets, so the song book swaps the drive preset.

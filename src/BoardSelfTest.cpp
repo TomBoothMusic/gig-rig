@@ -432,6 +432,9 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
                 event (K::push, 1);
                 const bool notByPush = ! mixer.inputsMuted();
                 event (K::down, 1);
+                event (K::up, 1);
+                event (K::push, 1);         // the push is that monitor's mute: put it back
+                event (K::down, 1);
                 const auto mutedLine = event (K::hold, 1);
                 event (K::up, 1);
                 const bool muted = mixer.inputsMuted() && mutedLine.contains ("muted");
@@ -439,7 +442,7 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
                 event (K::hold, 1);
                 event (K::up, 1);
                 check (notOff && notByPush && muted && ! mixer.inputsMuted(),
-                       "board knob: ENC 2 held mutes the inputs for a break and held again brings them back; a turn or a push of it does nothing, and with the mixer off nothing is muted");
+                       "board knob: ENC 2 held mutes the inputs for a break and held again brings them back; a turn or a push of it never does, and with the mixer off nothing is muted");
                 mixer.setOn (wasOn);
             }
 
@@ -450,8 +453,113 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
             check (adjust == std::vector<std::pair<int, bool>> { { 3, false }, { -1, false }, { 0, true } },
                    "board knob: ENC 6 sends its clicks and its push to the board's screen");
 
-            check (event (K::turn, 1, 2) == "no job yet" && push (3) == "no job yet" && adjust.size() == 3,
-                   "board knob: a turn of ENC 2 and a push of ENC 4 have no job yet and touch nothing");
+            // ENC 1 to 3 are level knobs (Tom, 6 Dec 2026): a click is 1 dB of the main output or a monitor, a push mutes
+            // it and a second push brings it back. Each moves its own output and no other.
+            {
+                auto& mixer = engine.mixer();
+                const bool wasOn = mixer.isOn();
+                const auto before = mixer.setup();
+                mixer.setOn (false);
+                const auto offLine = event (K::turn, 0, 3);
+                const auto offPush = push (2);
+                const bool offTouchesNothing = offLine.contains ("mixer") && offPush.contains ("mixer")
+                                               && mixer.setup().output[0].levelDb == before.output[0].levelDb && ! mixer.setup().output[2].mute;
+                mixer.setOn (true);
+
+                bool each = true;
+                for (int o = 0; o < 3; ++o)
+                {
+                    auto out = mixer.setup().output[(size_t) o];
+                    out.levelDb = -10.0f;
+                    out.mute = false;
+                    mixer.setOutput (o, out);
+                    const auto others = mixer.setup();
+                    const auto up = event (K::turn, o, 3);
+                    const bool went = mixer.setup().output[(size_t) o].levelDb == -7.0f && up.contains ("-7 dB");
+                    event (K::turn, o, -5);
+                    const bool back = mixer.setup().output[(size_t) o].levelDb == -12.0f;
+                    const auto muted = push (o);
+                    const bool isMuted = mixer.setup().output[(size_t) o].mute && muted.contains ("MUTED");
+                    const auto turnedMuted = event (K::turn, o, 1);
+                    const bool staysMuted = mixer.setup().output[(size_t) o].mute && turnedMuted.contains ("MUTED");
+                    push (o);
+                    const bool live = ! mixer.setup().output[(size_t) o].mute && mixer.setup().output[(size_t) o].levelDb == -11.0f;
+                    bool alone = true;
+                    for (int other = 0; other < numMixOutputs; ++other)
+                        if (other != o)
+                            alone = alone && mixer.setup().output[(size_t) other].levelDb == others.output[(size_t) other].levelDb
+                                          && mixer.setup().output[(size_t) other].mute == others.output[(size_t) other].mute;
+                    each = each && went && back && isMuted && staysMuted && live && alone;
+                }
+                check (each && offTouchesNothing,
+                       "board knob: ENC 1, 2 and 3 turn the main output and the two monitors 1 dB a click and a push mutes and unmutes; each moves its own output only, a turn never unmutes, and with the mixer off nothing moves");
+
+                // The ends: never above +10 dB however far it is spun, off below -60 dB, and the first click up from off starts at -60.
+                event (K::turn, 0, 200);
+                const bool top = mixer.setup().output[0].levelDb == BoardKnobs::levelTopDb;
+                event (K::turn, 0, -200);
+                const bool off = mixer.setup().output[0].levelDb == mixOffDb;
+                const auto first = event (K::turn, 0, 1);
+                check (top && off && mixer.setup().output[0].levelDb == BoardKnobs::levelFloorDb && first.contains ("-60 dB"),
+                       "board knob: a level knob stops at +10 dB, reads off below -60 dB, and its first click up from off is -60 dB");
+
+                for (int o = 0; o < 3; ++o)
+                    mixer.setOutput (o, before.output[(size_t) o]);
+
+                // ENC 3 held starts a recording and held again stops it; its push never does.
+                const auto recRoot = root.getChildFile ("Recordings");
+                const auto keptOverride = Mixer::recordingFolderOverride;
+                Mixer::recordingFolderOverride = recRoot;
+                push (2);
+                push (2);
+                const bool notByPush = ! mixer.recorder().isRecording();
+                event (K::down, 2);
+                const auto started = event (K::hold, 2);
+                event (K::up, 2);
+                const bool recording = mixer.recorder().isRecording() && started.contains ("RECORDING");
+                event (K::down, 2);
+                const auto stopped = event (K::hold, 2);
+                event (K::up, 2);
+                check (notByPush && recording && ! mixer.recorder().isRecording() && stopped.contains ("stopped"),
+                       "board knob: ENC 3 held starts a recording and held again stops it; a push of it never records");
+                Mixer::recordingFolderOverride = keptOverride;
+                mixer.setOn (wasOn);
+            }
+
+            // ENC 4 is the song knob: a turn only browses, a push loads the song shown, a push with nothing shown loads nothing,
+            // browsing is forgotten after five seconds, and a hold sets the loaded song's sounds afresh and loads no other song.
+            {
+                const auto noBook = event (K::turn, 3, 1);
+                SongBook book (engine, songDir, presetDir);
+                knobs.setSongs (&book);
+                const bool enough = book.numEntries() >= 3;
+                book.load (0, "the self-test");
+                const auto shown = event (K::turn, 3, 2);
+                const bool onlyBrowsed = book.currentIndex() == 0 && shown.contains (book.entry (2).shown()) && shown.contains ("push to load");
+                const auto loaded = push (3);
+                const bool didLoad = book.currentIndex() == 2 && loaded.contains ("loaded");
+                const auto nothing = push (3);
+                const bool noSecond = book.currentIndex() == 2 && nothing.contains ("Turn");
+                event (K::turn, 3, -1);
+                now += BoardKnobs::songBrowseMs + 100.0;
+                push (3);
+                const bool forgot = book.currentIndex() == 2;
+                event (K::turn, 3, -500);
+                const auto atStart = push (3);
+                const bool clamped = book.currentIndex() == 0;
+                juce::ignoreUnused (atStart);
+                event (K::down, 3);
+                const auto again = event (K::hold, 3);
+                event (K::up, 3);
+                check (noBook.contains ("no songs") && enough && onlyBrowsed && didLoad && noSecond && forgot && clamped
+                       && book.currentIndex() == 0 && again.contains ("afresh"),
+                       "board knob: ENC 4 browses the songs without loading, a push loads the one shown, a push with nothing shown or after five seconds loads nothing, the list stops at its ends, and a hold sets the loaded song's sounds afresh");
+                knobs.setSongs (nullptr);
+            }
+
+            adjust.clear();
+            check (event (K::hold, 0).isEmpty() && event (K::hold, 5).isEmpty() && adjust.empty(),
+                   "board knob: ENC 1 and ENC 6 have no hold of their own (held together they are the lock)");
 
             // ENC 1 and ENC 6 pushed together for two seconds: locked, and neither release counts as a push.
             adjust.clear();

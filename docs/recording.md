@@ -25,6 +25,9 @@ moment and is the same length, so they line up in any recording program. Files a
 at 48 kHz even when the app runs at 96 kHz (Tom's decision, 20 Nov 2026). The folder also gets
 `About this recording.txt`, which says what each file is. **Record** again stops.
 
+On the board, **hold ENC 3 (MON 2) for one second** to start a recording and hold it again to stop
+(6 Dec 2026; engraved REC in a box under the knob). The board's screen says RECORDING and how many files.
+
 Storage: one single (mono) file takes about 0.52 GB an hour and a stereo file twice that. Five
 channels and both mixes come to about 4.7 GB an hour.
 

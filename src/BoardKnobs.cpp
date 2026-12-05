@@ -1,5 +1,7 @@
 #include "BoardKnobs.h"
 
+#include <cmath>
+
 namespace gigrig
 {
 
@@ -9,7 +11,7 @@ juce::String BoardKnobs::knob (const KnobEvent& event, double nowMs)
         return {};
 
     auto& lock = engine.rigLock();
-    constexpr int venue = 4, adjust = 5, muteInputs = 1;
+    constexpr int venue = 4, adjust = 5, muteInputs = 1, record_ = 2, song = 3;
     const bool inPair = event.enc == RigLock::comboFirst || event.enc == RigLock::comboSecond;
 
     switch (event.kind)
@@ -39,7 +41,10 @@ juce::String BoardKnobs::knob (const KnobEvent& event, double nowMs)
                 return "turns what is picked on the board's screen";
             }
 
-            return "no job yet";
+            if (event.enc == song)
+                return songTurn (event.clicks, nowMs);
+
+            return level (event.enc, event.clicks);       // ENC 1 to 3: the main output, monitor 1, monitor 2
 
         case KnobEvent::Kind::push:
             // The pair's release told the lock first: if the lock took it (the combination, or locked), it is not a push.
@@ -57,7 +62,10 @@ juce::String BoardKnobs::knob (const KnobEvent& event, double nowMs)
                 return "fine and coarse steps swapped on the board's screen";
             }
 
-            return "no job yet";
+            if (event.enc == song)
+                return songPush (nowMs);
+
+            return mute (event.enc);
 
         case KnobEvent::Kind::hold:
             // The pair have no hold of their own: held together they are the lock, and the lock times that itself.
@@ -81,10 +89,107 @@ juce::String BoardKnobs::knob (const KnobEvent& event, double nowMs)
                 return mixer.inputsMuted() ? "inputs muted for a break" : "inputs live again";
             }
 
-            return "no job yet";
+            if (event.enc == record_)
+                return record();
+
+            if (event.enc == song)
+                return songHold();
+
+            return {};
     }
 
     return {};
+}
+
+// ENC 1 to 3 are the main output and the two monitors: outputs 0, 1 and 2 of the mixer, in the knobs' own order.
+static juce::String outputWord (int output)     { return output == 0 ? "Main" : "Mon " + juce::String (output); }
+
+static juce::String levelWords (const MixOutputSetup& out, int output)
+{
+    const auto db = out.levelDb <= mixOffDb ? juce::String ("off")
+                                            : (out.levelDb > 0.0f ? "+" : "") + juce::String (juce::roundToInt (out.levelDb)) + " dB";
+    return outputWord (output) + " " + db + (out.mute ? " (MUTED)" : "");
+}
+
+juce::String BoardKnobs::level (int output, int clicks)
+{
+    auto& mixer = engine.mixer();
+    if (! mixer.isOn())
+        return outputWord (output) + " needs the mixer on";
+
+    auto out = mixer.setup().output[(size_t) output];
+    // From off, the first click up starts at the floor; below the floor is off.
+    const float from = out.levelDb < levelFloorDb ? levelFloorDb - levelStepDb : out.levelDb;
+    const float to = std::round (from + levelStepDb * (float) clicks);
+    out.levelDb = to < levelFloorDb ? mixOffDb : juce::jmin (levelTopDb, to);
+    mixer.setOutput (output, out);
+    return levelWords (out, output);
+}
+
+juce::String BoardKnobs::mute (int output)
+{
+    auto& mixer = engine.mixer();
+    if (! mixer.isOn())
+        return outputWord (output) + " needs the mixer on";
+
+    auto out = mixer.setup().output[(size_t) output];
+    out.mute = ! out.mute;
+    mixer.setOutput (output, out);
+    return out.mute ? outputWord (output) + " MUTED" : levelWords (out, output);
+}
+
+juce::String BoardKnobs::record()
+{
+    auto& mixer = engine.mixer();
+
+    if (mixer.recorder().isRecording())
+    {
+        mixer.stopRecording();
+        return "Recording stopped: " + juce::String (mixer.recorder().fileNames().size()) + " files saved";
+    }
+
+    if (const auto error = mixer.startRecording (Mixer::recordingFolder()); error.isNotEmpty())
+        return error;
+
+    return "RECORDING " + juce::String (mixer.recorder().fileNames().size()) + " files";
+}
+
+juce::String BoardKnobs::songTurn (int clicks, double nowMs)
+{
+    if (songs == nullptr || songs->numEntries() == 0)
+        return "There are no songs to browse";
+
+    const int n = songs->numEntries();
+    if (browsed < 0 || browsed >= n || nowMs - browsedAtMs > songBrowseMs)
+        browsed = juce::jlimit (0, n - 1, songs->currentIndex());
+
+    browsed = juce::jlimit (0, n - 1, browsed + clicks);
+    browsedAtMs = nowMs;
+    return "Song: " + songs->entry (browsed).shown() + (browsed == songs->currentIndex() ? " (loaded)" : " (push to load)");
+}
+
+juce::String BoardKnobs::songPush (double nowMs)
+{
+    if (songs == nullptr || browsed < 0 || browsed >= songs->numEntries() || nowMs - browsedAtMs > songBrowseMs)
+    {
+        browsed = -1;
+        return "Turn to pick a song, then push to load it";
+    }
+
+    const int index = browsed;
+    browsed = -1;
+    songs->load (index, "the SONG knob");
+    return "Song loaded: " + songs->entry (index).shown();
+}
+
+juce::String BoardKnobs::songHold()
+{
+    if (songs == nullptr || songs->currentIndex() < 0 || songs->currentIndex() >= songs->numEntries())
+        return "No song is loaded";
+
+    browsed = -1;
+    songs->applySounds ("the SONG knob was held");
+    return "Sounds set afresh: " + songs->currentEntry().shown();
 }
 
 void BoardKnobs::otherSwitch (double nowMs)

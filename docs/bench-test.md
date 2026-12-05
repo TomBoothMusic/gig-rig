@@ -196,16 +196,23 @@ that file too, so the app's self-test checks it against bouncing pretend contact
   tempo; any of them can take an effect (Effects > Switches) or a combo (Build > Links). The phone
   and tablet draw the three rows once the controller has been heard, or when **Board** is picked
   on a Switches page. Each of the 17 screens shows the switch under it.
-- **ENC 5** is the venue knob, exactly as its four stand-in buttons: turn browses, push loads,
-  hold (1 second) hands it to the break music and back.
-- **ENC 6** turns whatever is picked on the board's screen (the remote page opened with `?board`
-  on the end, which on the test board is the tablet), and its push swaps fine and coarse steps.
-- **ENC 1 and ENC 6 pushed together for 2 seconds** lock and unlock the rig (`docs/carry-lock.md`).
-- ENC 2 (MON 1) **held for one second** is **Mute inputs**, for a set break; held again, the inputs are back
-  (5 Dec 2026; `docs/mixer.md`, "Mute inputs"). Its turn and its short push have no job yet.
-- ENC 1, ENC 3 and ENC 4 have no job yet: they are only reported.
+- **What the knobs do** (6 Dec 2026; the table is also what gets engraved under each knob, `docs/labels.md`, "On the lid"):
+
+  | Knob | Turn | Push | Hold (1 second) |
+  |---|---|---|---|
+  | ENC 1 MAIN | Main level, 1 dB a click | Mute the main output, push again to bring it back | none of its own: with ENC 6 for 2 seconds it is the lock |
+  | ENC 2 MON 1 | Monitor 1 level | Mute monitor 1 | **Mute inputs** for a set break (`docs/mixer.md`) |
+  | ENC 3 MON 2 | Monitor 2 level | Mute monitor 2 | Start a recording, hold again to stop it (`docs/recording.md`) |
+  | ENC 4 SONG | Browse the song list: nothing loads | Load the song shown | Set the loaded song's sounds afresh; the loops are not touched |
+  | ENC 5 VENUE | Browse venues | Load the venue shown | Hand the knob to the break music and back |
+  | ENC 6 ADJUST | Whatever is picked on the board's screen | Fine and coarse steps | none of its own: with ENC 1 it is the lock |
+
+  The level knobs need the mixer on, stop at +10 dB and read off below -60 dB; a turn never unmutes. The song knob gives up
+  browsing after five seconds, like the venue knob, and is the backup for Songbook Pro. Holding SONG is the first slot to
+  give away if a better job turns up (Tom, 6 Dec 2026). ENC 1 and ENC 6 are kept without a hold of their own so that half
+  of the lock's combination is never mistaken for something else. Not built yet: the harmony key (harmony switch held, SONG turned).
 - The board's screen (the `?board` page) shows for a moment what ENC 1 to ENC 5 just did, in words
-  ("ENC 2 (MON 1): no job yet", "ENC 5 (PA/VENUE): Venue: ..."), and lights each footswitch while it is down,
+  ("ENC 1 (MAIN): Main -6 dB", "ENC 5 (PA/VENUE): Venue: ..."), and lights each footswitch while it is down,
   so every switch and knob can be checked against the screen.
 - The report has a part **THE BOARD'S SWITCHES AND KNOBS** listing every switch and knob, what
   it does today, and which have not been seen yet.

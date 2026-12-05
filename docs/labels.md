@@ -55,6 +55,23 @@ user (the blank-slate starter) can be built from this page.
 | **ENC 5** | The venue knob on the board, and the buttons that stand in for it. |
 | **\*** after a preset's name | It has been changed since it was loaded. |
 
+## On the lid: the knobs (6 Dec 2026)
+
+Engraved under each knob in three lines (Tom's pick, 6 Dec 2026): the **name** in 4 mm letters is what a turn does, a
+**dot** in front of a word is what a push does, and a word in a **box** is what a one-second hold does (3 mm letters).
+What each does in full: `docs/bench-test.md`, "What the knobs do".
+
+| Knob | Name (turn) | Dot (push) | Box (hold) |
+|---|---|---|---|
+| ENC 1 | **MAIN**: main level | **MUTE** | **LOCK +ADJ**: held with ADJUST for 2 seconds, the carry lock |
+| ENC 2 | **MON 1**: monitor 1 level | **MUTE** | **MUTE IN**: mute inputs, for a set break |
+| ENC 3 | **MON 2**: monitor 2 level | **MUTE** | **REC**: start and stop a recording |
+| ENC 4 | **SONG**: browse the songs | **LOAD** | **RELOAD**: the loaded song's sounds set afresh |
+| ENC 5 | **VENUE**: browse the venues (was PA/VENUE) | **LOAD** | **BREAK**: the knob works the break music |
+| ENC 6 | **ADJUST**: whatever is picked on the screen | **FINE**: fine and coarse steps | **LOCK +MAIN** |
+
+The app's own lines still say "ENC 5 (PA/VENUE)": only the engraving was shortened.
+
 ## On the gear faces (2 Dec 2026)
 
 Each effect on the phone, tablet and board screen is drawn like the gear it copies (docs/remote.md,
