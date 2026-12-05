@@ -1078,6 +1078,12 @@ juce::var RemoteApi::live()
         d->setProperty ("wake", b.wake);
         d->setProperty ("wakeSec", b.wakeSeconds);
         d->setProperty ("note", bright->note());
+        // Night by the clock and Saver by the power sense wire (5 Dec 2026).
+        d->setProperty ("auto", Brightness::nightByWord (b.nightBy));
+        d->setProperty ("nightAt", b.nightMinutes);
+        d->setProperty ("nightText", bright->nightText());
+        d->setProperty ("saverAuto", b.saverByWire);
+        d->setProperty ("power", bright->powerNow() == power::onMains ? "mains" : bright->powerNow() == power::onBank ? "bank" : "");
         l->setProperty ("dim", juce::var (d));
     }
 
@@ -2443,6 +2449,26 @@ juce::var RemoteApi::command (const juce::var& c)
                 bright->setLevel (what == "main", juce::roundToInt ((double) value));
             else if (what == "wake")        { b.wake = (bool) value; bright->setSettings (b); }
             else if (what == "wakeSec")     { b.wakeSeconds = juce::roundToInt ((double) value); bright->setSettings (b); }
+            else if (what == "nightAt")     { b.nightMinutes = juce::roundToInt ((double) value); bright->setSettings (b); }
+            else if (what == "saverAuto")   { b.saverByWire = (bool) value; bright->setSettings (b); }
+            else if (what == "lat")         { b.latitude = (double) value; bright->setSettings (b); }
+            else if (what == "lon")         { b.longitude = (double) value; bright->setSettings (b); }
+            else if (what == "auto")
+            {
+                int found = -1;
+
+                for (int i = 0; i < Brightness::numNightBys; ++i)
+                    if (value.toString() == Brightness::nightByWord (i))
+                        found = i;
+
+                if (found < 0)
+                    error = "Night by itself is one of off, sunset and time.";
+                else
+                {
+                    b.nightBy = found;
+                    bright->setSettings (b);
+                }
+            }
             else if (what == "mainHow" || what == "swHow")
             {
                 // Only the three ways built in can be chosen from a screen: the page can never name a program to run.

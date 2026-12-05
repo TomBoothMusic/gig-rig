@@ -27,6 +27,8 @@ screen.
 | **Sw scr** | The same for the 18 small switch screens |
 | **Wake** and **For** | See "Wake" below. On, for 10 seconds, to start with |
 | **Main by**, **Sw scr by** | How each screen is dimmed: see "How a screen is dimmed" below |
+| **Night by**, **Night at** | Night by itself: see "Night by the clock" below. Sunset to start with |
+| **Saver by** | Hand or Wire: see "Saver by itself" below. Hand to start with |
 
 Tap **Main** or **Sw scr** and the Adjust knob (ENC 6) turns it. Nothing can be set below 10, so a slip can never
 black a screen out. The set-up in use is remembered through a restart, so a crash at a night gig comes back dim.
@@ -44,10 +46,68 @@ back up so he can see what he is doing, and it dims again by itself about ten se
 
 - It lights up to the **Day** set-up's Main level.
 - **Footswitches never wake it** (decided by Tom, 5 Dec 2026): he is on them all song.
-- The small switch screens stay as they are (Claude's assumption: they are read all song, so they should not jump).
+- The small switch screens stay as they are (decided by Tom, 5 Dec 2026: big blocks of colour read fine dim).
 - The touch or turn that wakes the screen also does its normal job. Nothing is swallowed.
 - With the controls locked (the carry lock) nothing wakes it.
 - **Wake** off leaves the screen dim whatever is touched. **For** sets the seconds.
+
+## Night by the clock
+
+Tom, 5 Dec 2026: the screens should go dim by themselves in the evening. **Night by** has three choices:
+
+| Night by | What happens |
+|---|---|
+| **Sunset** (the start) | Day turns to Night at sunset. The rig works sunset out from the date and the place, with no internet. In Hobart that is about 8:36 pm in early December and about 4:43 pm in late June, so it follows the seasons, which a fixed time cannot |
+| **Time** | Day turns to Night at the **Night at** time (7:00 pm to start with, Tom's figure) |
+| **Hand** | The clock is left out of it |
+
+- **Night turns back to Day at sunrise**, in both Sunset and Time.
+- **Only the moment of crossing changes anything.** If Tom taps the chip back to Day after dark, it stays Day until
+  the next sunrise and sunset. A rig switched on after dark goes to Night on its first second.
+- The clock never takes the rig out of Saver.
+- The card shows tonight's times, for example "Night at 8:36 pm (sunset), Day at 5:27 am."
+- The time used is the rig's clock (the top bar's, with the Clock card's shift), so a wrong clock moves sunset with it.
+- **The place** is Hobart (latitude -42.88, longitude 147.33). Anywhere in Tasmania is within a few minutes of it.
+  For somewhere else, change the `latitude` and `longitude` lines of `brightness.txt` (south and west are minus).
+- Where the sun does not set at all that day, Sunset uses the Night at time instead, and Day comes back at 6 am.
+
+## Saver by itself (the power sense wire)
+
+Tom, 5 Dec 2026: Saver should come on by itself when the rig runs from a USB bank. The rig's power plan joins mains
+and bank so that nothing knows which one is carrying it, so this needs **one thin wire and two resistors**
+(`firmware/shared/PowerSense.h`). **Not wired or tried yet; nothing is bought.**
+
+**The wire.** From the **mains power supply's own DC output** (its plus, before the point where it joins the bank's
+feed, so the bank can never lift it) through a **100 k** resistor to the controller's **pin 20**. An **18 k** resistor
+from pin 20 to ground. The controller's ground and the supply's minus are already joined.
+
+| Mains supply's output | Pin 20 sees | Read as |
+|---|---|---|
+| 16.5 V | 2.5 V | on |
+| 19 V | 2.9 V | on |
+| 20 V | 3.05 V | on |
+| off, or the wire not fitted | 0 V | off |
+
+The pin must see between 2.3 V and 3.3 V with the supply on. The two resistors do that for a supply of 15.5 to 21.5 V.
+For a 12 V supply use 33 k in place of the 18 k. The 100 k also makes the wire safe: it can pass a fifth of a
+milliamp at most, so a slip of the wire damages nothing. Solder the 100 k at the supply's end, so the long wire
+carries no power. The pin is only looked at as on or off, so it does not disturb the kick pad's readings.
+
+**Parts:** one 100 k and one 18 k resistor (quarter watt), two spares of each, and a length of hook-up wire. They are
+on the Rig Parts List.
+
+**In the app.** Set **Saver by** to **Wire**. Then:
+
+- The mains going puts the rig in **Saver**. The mains returning puts back what the clock says (Night after dark,
+  Day otherwise) or, with Night by on Hand, what was in use before.
+- Again only the change does anything: on a bank in the sun, tap the chip to Day and it stays Day.
+- **In Saver after dark each screen takes the dimmer of its Saver and Night levels**, so a night on the bank is no
+  brighter than Night.
+- The card says "On the mains." or "No mains: on the bank."
+- A board with no wire reads "off" for ever, which is why Saver by starts on **Hand**. With Wire chosen and no
+  controller talking, the card says so and nothing changes.
+- The controller says what it sees when it changes (after half a second of holding still) and every two seconds
+  (CC 103 on channel 1: 127 mains, 1 no mains).
 
 ## How a screen is dimmed
 
@@ -122,10 +182,9 @@ to 60 W in use. Saver's 50 asks each backlight for a quarter of its light, which
 
 **Only a dimmed backlight saves power.** With both screens on Picture, Saver saves nothing, and the card says so.
 
-**The rig cannot tell that it is on the bank** (the power plan joins mains and bank through two diodes, with nothing
-that reports which one is carrying it), so Saver is chosen by hand. To make it automatic later, the power board would
-need one more sense wire to a spare controller pin that can measure a voltage, like the screens' 3.3 V sense wire.
-Outdoors in daylight on a bank, Saver may be too dim to read: that is what Wake is for, or stay on Day.
+**Saver is chosen by hand until the power sense wire is fitted** ("Saver by itself" above): without it nothing tells
+the rig which supply is carrying it. Outdoors in daylight on a bank, Saver may be too dim to read: that is what Wake
+is for, or tap the chip to Day, which stays until the power changes again.
 
 ## The report
 
@@ -145,6 +204,15 @@ DDC was tried.
 5. Tap **Saver**. A yellow line says a darkened picture saves no power.
 6. Tap the chip until it says **Day**. Press **Copy report** and paste it.
 
+7. On the Brightness card, set **Night by** to **Time** and **Night at** to a time a few minutes ahead. Leave the
+   chip on Day. When the clock reaches that time the chip turns to **Night** by itself. Tap it back to Day: it stays.
+8. Set **Night by** to **Sunset**. The line under the controls gives tonight's sunset and tomorrow's sunrise. Check
+   them against a weather app (they should be within a few minutes), then put Night by where you want it.
+
+**The power sense wire (test board, once its two resistors are in):** set **Saver by** to **Wire**. With the wire's
+far end on the supply, the card says "On the mains." Take the wire off (or switch the supply off with the controller
+still powered over USB): within a second the chip says **Saver**. Put it back: Saver leaves. Paste the report.
+
 **With the test board:** tick **Send** on the Switch screens tab, choose Night, and all the small screens darken
 together. Turn any knob: the main screen lights up, the small screens do not.
 
@@ -154,10 +222,14 @@ it says to, and paste what it prints.
 ## For a later Claude
 
 - The file is `brightness.txt` in the app's settings folder. Its words (`mode`, `day main`, `night switches`,
-  `main by`, `switches by`, `wake`, `wake seconds`, and the values `day`, `night`, `saver`, `picture`, `ddc`, `wire`,
+  `main by`, `switches by`, `wake`, `wake seconds`, `night by`, `night time`, `latitude`, `longitude`, `saver by`,
+  and the values `off`, `sunset`, `time`, `hand`, `wire`, `day`, `night`, `saver`, `picture`, `ddc`, `wire`,
   `backlight`) are on Tom's disk: never rename, only add. It belongs to one computer (`Backup::machineSettings`).
-- The controller's message numbers (CC 100, 101, 102 on channel 1) are shared by two programs updated separately:
-  only add.
+- The controller's message numbers (CC 100, 101, 102 to the controller, CC 103 from it, all on channel 1) are
+  shared by two programs updated separately: only add.
+- The clock and the wire change the set-up only at a crossing (`Brightness::clockTick`, `powerHeard`), never
+  continuously, so Tom's hand always wins until the next crossing. Keep it that way.
+- The sunset sums (`Brightness::sunTimes`) are held to Hobart's real times by checks. No internet, no library.
 - The page can choose only among the ways of dimming built in. It can never name a program to run (a check): the
   page has no password.
 - `Brightness` opens no MIDI output. Its levels go out through `SwitchScreens::setDimLevels`, so the switch screens'
@@ -166,9 +238,11 @@ it says to, and paste what it prints.
 
 ## Open with Tom
 
-1. Should a wake light the small switch screens up too, or only the main screen (built: only the main screen)?
-2. Wake goes to the Day level. Should it have a level of its own?
-3. A knob shortcut for Day and Night without touching the screen (for example holding ENC 6 alone for a second)? Not
-   built: the knob holds are filling up (ENC 2 is Mute inputs).
-4. Automatic Saver on a bank needs a sense wire on the power board. Worth adding to the power plan?
-5. Should Night start by itself at a set time of day? Not built.
+Answered by Tom, 5 Dec 2026: only the main screen wakes; no knob shortcut; yes to the sense wire; 30 and 50 are fine
+starting levels; Night by the clock, about 7 pm (built as Sunset, with his 7 pm as the Time choice).
+
+1. Night by starts on **Sunset** rather than a fixed 7 pm. Is that right, or would you rather it started on Time?
+2. Should Night come a little before or after sunset (for example half an hour after, when it is properly dark)?
+   Built: at sunset.
+3. On a bank after dark the screens take the dimmer of Saver and Night. Is that what you want?
+4. Where exactly the sense wire joins the power wiring waits on the power diagram being redrawn for the W1 mini PC.

@@ -9,7 +9,7 @@
 // 6 knobs and the screens' wires fill the Teensy's 42 easy pins, with nothing left for the pad.
 // So footswitches 1 to 16 are read by one MCP23017 chip, which talks to the Teensy over two
 // wires (pins 18 and 19). That hands back fourteen pins: the pad takes one that can measure a
-// voltage (pin 14), the sense wire and the two screen dimmers have one each since, and the rest are spare.
+// voltage (pin 14), the sense wire, the two screen dimmers and the power sense wire have one each since, and the rest are spare.
 //
 // Plain C++14 with no Arduino and no JUCE, like the rest of firmware/shared.
 //
@@ -77,6 +77,14 @@ constexpr float switchBacklightHz = 36621.09f;      // the Teensy 4.1's own spee
 constexpr float mainScreenDimHz = 20000.0f;
 
 //==============================================================================
+// The power sense wire (board build; Tom's ask, 5 Dec 2026; firmware/shared/PowerSense.h, docs/brightness.md):
+// tells the app whether the mains supply is on, so the Saver brightness can come on by itself on a USB bank.
+// Never straight to the pin: the mains supply's DC output goes through a 100 k resistor to this pin, and an
+// 18 k resistor goes from this pin to ground. Only looked at as on or off (no measuring), so any spare pin
+// would do; this one is well away from the kick pad's. An optional wire: with nothing on it the pin reads off.
+constexpr int powerSense = 20;
+
+//==============================================================================
 // The footswitches (board build). 1 to 16 are on the MCP23017: switch 1 to 8 on its GPA0 to
 // GPA7, switch 9 to 16 on GPB0 to GPB7, its A0, A1 and A2 to ground (address 0x20).
 constexpr int switchChipData = 18;      // SDA: the Teensy's two-wire pins are fixed on 18 and 19
@@ -126,6 +134,7 @@ constexpr int jobsOnBoard (int pin)
     jobs += pin == screenSense;
     jobs += pin == switchBacklight;
     jobs += pin == mainScreenDim;
+    jobs += pin == powerSense;
 
     for (int i = 0; i < board::numEncoders; ++i)
     {
@@ -167,7 +176,7 @@ constexpr bool boardHasNoClash()
     for (int pin = 0; pin < numTeensyPins; ++pin)
         jobs += jobsOnBoard (pin);
 
-    return jobs == 14 + 3 * board::numEncoders;     // a pin number off the end of the Teensy would be missing here
+    return jobs == 15 + 3 * board::numEncoders;     // a pin number off the end of the Teensy would be missing here
 }
 
 constexpr bool benchHasNoClash()

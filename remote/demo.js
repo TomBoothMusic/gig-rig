@@ -432,6 +432,8 @@ GR.makeDemoRig = (data) =>
             const m = dim.modes[dim.mode], awake = dim.awakeUntil > 0;
             live.dim = { mode: dim.mode, main: m.main, sw: m.sw, page: dim.mainHow === 'picture' ? (awake ? Math.max (m.main, dim.modes.day.main) : m.main) : 100, awake,
                          mainHow: dim.mainHow, swHow: dim.swHow, wake: dim.wake, wakeSec: dim.wakeSec,
+                         auto: dim.auto, nightAt: dim.nightAt, saverAuto: dim.saverAuto, power: 'mains',
+                         nightText: dim.auto === 'off' ? '' : 'Night at ' + (dim.auto === 'sunset' ? '8:36 pm (sunset)' : ((Math.floor (dim.nightAt / 60) + 11) % 12 + 1) + ':' + String (dim.nightAt % 60).padStart (2, '0') + ' pm') + ', Day at 5:27 am.',
                          note: dim.mode === 'saver' && (dim.mainHow === 'picture' || dim.swHow === 'picture') ? 'A darkened picture saves no power. Only a dimmed backlight does (DDC, Wire, Backlight).' : '' };
         }
         // The clock is this device's own, shifted as the Rig screen's Clock card asks; the warning chip shows for a while after Test the warning.
@@ -525,7 +527,8 @@ GR.makeDemoRig = (data) =>
     let lastBackup = 0;
     // The screens' brightness (docs/brightness.md): three set-ups, how each screen dims, and the wake.
     const dim = { mode: 'day', modes: { day: { main: 100, sw: 100 }, night: { main: 30, sw: 30 }, saver: { main: 50, sw: 50 } },
-                  mainHow: 'picture', swHow: 'picture', wake: true, wakeSec: 10, awakeUntil: 0 };
+                  mainHow: 'picture', swHow: 'picture', wake: true, wakeSec: 10, awakeUntil: 0,
+                  auto: 'sunset', nightAt: 19 * 60, saverAuto: false };   // the pretend rig has no clock to follow and is always on the mains
     // The Rig screen's clock, shifted by hand, and the warning chip's sample (shown for ten seconds by Test the warning).
     let clockShift = 0, warnUntil = 0;
     // The start-up check's sockets (RemoteApi::socketsInUse): each is "heard" a few seconds after the start or Check again, one by one.
@@ -1229,6 +1232,10 @@ GR.makeDemoRig = (data) =>
                 else if (c.what === 'wakeSec')  dim.wakeSec = Math.max (3, Math.min (120, Math.round (Number (c.value) || 10)));
                 else if (c.what === 'mainHow' && ['picture', 'ddc', 'wire'].includes (c.value))   dim.mainHow = c.value;
                 else if (c.what === 'swHow' && ['picture', 'backlight'].includes (c.value))       dim.swHow = c.value;
+                else if (c.what === 'auto' && ['off', 'sunset', 'time'].includes (c.value))       dim.auto = c.value;
+                else if (c.what === 'nightAt')  dim.nightAt = Math.max (0, Math.min (1439, Math.round (Number (c.value) || 0)));
+                else if (c.what === 'saverAuto') dim.saverAuto = !! c.value;
+                else if (c.what === 'lat' || c.what === 'lon') { /* the pretend rig stays in Hobart */ }
                 else return { ok: false, error: 'That cannot be set for the screens\' brightness.' };
                 return ok();
             }
