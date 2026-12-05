@@ -590,6 +590,75 @@ visit that venue shows two buttons: **Last time** (as the night ended, with the 
 still not saved; **Save** makes it the saved one and the copy goes. The venue knob's push
 loads the saved one. The copies are files in `Documents\GigRig\Mixer\Venues\Last time`.
 
+### Your own fader banks (5 Dec 2026)
+
+Tom's ask, from how he uses the custom layers on the CQ12T: one page with only the faders he
+reaches for in a gig (his instruments, the main, tonight's monitor, Bluetooth), so nothing is a
+menu away. A solo night and a duo night want different pages, so there can be several.
+
+- **What a bank is.** A name and up to eight faders, in the order you choose. Any channel, any
+  of the four reverbs and delays (its return), any output (Main, a monitor, a fill) and the
+  Bluetooth fader can go in one. There is room for four banks.
+- **A bank changes no sound.** It only says which faders the page draws together. The same
+  fader in a bank and in Inputs, FX or Outputs is one fader: move it in either place.
+- **Making one.** On the phone or tablet page (or the board's screen): Mixer, **Banks**,
+  **New bank**. Type a name, then tap the faders in the order you want them from left to right
+  (each shows its place as a number; tap again to take it out), then **Done**. **Edit** and
+  **Remove** are on the same page, and **Edit bank** is above the faders of a bank.
+- **Custom and Standard.** As on the CQ, one button at the right end of the row of tabs, **Custom**,
+  swaps the tabs between your own banks (lit) and the standard three, Inputs, FX and Outputs. With
+  banks made, the screen opens on Custom. A new act has no banks, so it shows Standard: set the act
+  up there, where every channel is in its numbered place, then make your banks. Tapping **Custom**
+  with no bank made goes straight to making one.
+- **On an upright phone** a bank of more than five faders takes two tabs ("Solo 1", "Solo 2"), so
+  every fader stays wide enough for a thumb and nothing has to be dragged sideways near a mute.
+- **In one of your banks every fader is its own level** in the main mix: a channel's fader, a
+  reverb's return, an output's level. The row that chooses what the faders send to belongs to
+  the Inputs and FX tabs, so sends to a monitor are still set there.
+- **Saved with the act.** Banks are part of the act ("Solo" and "Duo" each carry their own), so
+  after making or changing one, save the act (**Banks** has a **Save act** button, which saves
+  the whole act as it is). The app also remembers them over a restart without saving. **An act
+  saved before 5 Dec 2026 has no banks**: loading it shows the three usual tabs only. A venue or
+  a monitor set never touches them.
+- **In the file.** At the end of an act file:
+
+  ```
+  [fader bank 1]
+  name=Solo
+  faders=channel 2, channel 1, monitor 1, main, bluetooth
+  ```
+
+  The words are `channel 1` to `channel 12`, `fx 1` to `fx 4`, `main`, `monitor 1`, `monitor 2`,
+  `fill 1`, `fill 2` and `bluetooth`. (These words are saved on Tom's disk: never renamed.)
+- **One fader for the main and the delay speakers together (a DCA) is not needed here.** A fill
+  that follows the main mix (the usual way to run delay speakers, "Fill speakers" above) is fed
+  after the main fader, so the main fader already raises and lowers both together, and the
+  fill's own fader sets the balance between them. Put Main and Fill 1 side by side in a bank to
+  have both under one hand. A group fader for other things is not built.
+- The report's MIXER part has a **Fader banks** line naming each bank and its faders.
+
+### Mute inputs: for a set break (5 Dec 2026)
+
+Tom's ask: one control that silences the microphones, the instruments and the stomp while the
+break music plays, in place of muting every channel by hand.
+
+- **What it does.** Every channel's live sound fades out where it enters the channel (in a
+  fiftieth of a second, no click). So it is gone from the main mix, both monitors, the fills, the
+  reverbs and delays, and nothing new can be looped. It is not a master mute.
+- **What it leaves alone.** The break music and the Bluetooth fader play on exactly as loud. A
+  loop that is already playing carries on (stop it with your foot as usual), and a reverb or
+  delay tail rings out.
+- **Your own mutes are not touched.** A channel you had muted is still muted afterwards, and one
+  you had not is back exactly as it was.
+- **Where it is.** **Mute in** on the Mixer screen, in the row above the faders: it turns red
+  while the inputs are muted. On the board, **hold ENC 2 (MON 1) for one second**; hold it again
+  to bring the inputs back. The carry lock locks it like every other control.
+- **You cannot miss that it is on.** A red **INPUTS MUTED** chip sits in the top bar of every
+  screen. Tapping the chip brings the inputs back.
+- **It always starts off.** It is never saved with an act or remembered over a restart, so the
+  rig cannot start a gig with silent inputs. It needs the mixer on.
+- The report's MIXER part has a **Mute inputs** line.
+
 ### Channel names (4 Dec 2026)
 
 Every channel can be renamed, on its own page under **Input** (Mixer, **Open** on a fader):

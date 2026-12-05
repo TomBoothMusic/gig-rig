@@ -2,6 +2,7 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
+#include "FaderBanks.h"
 #include "MixRecorder.h"
 #include "Spectrum.h"
 #include "effects/Chain.h"
@@ -330,6 +331,12 @@ public:
     juce::String venueName() const                      { return venue; }
     juce::String monitorsName() const                   { return monitors; }
     bool actChanged() const noexcept                    { return actDirty; }
+
+    /** Tom's own fader banks (5 Dec 2026, FaderBanks.h): which faders a page draws together. They change no sound.
+        Saved with the act; an act saved before them has none. Setting them marks the act as changed. */
+    const std::vector<faderbanks::Bank>& faderBanks() const noexcept    { return banks; }
+    void setFaderBanks (const std::vector<faderbanks::Bank>&);
+    static faderbanks::Limits faderLimits() noexcept    { return { numMixChannels, numMixFx, numMixMonitors, numMixFills }; }
     bool venueChanged() const noexcept                  { return venueDirty; }
     bool monitorsChanged() const noexcept               { return monitorsDirty; }
 
@@ -499,6 +506,12 @@ public:
         tuningGuitars = guitars && ! monitorsKeep;
         tuningGuitarsMain = guitars && monitorsKeep;
     }
+    /** Mute inputs (Tom, 5 Dec 2026): for a set break. Every channel's live sound fades out where it enters the channel
+        (20 ms, no click), so no microphone, instrument or stomp is in the main mix, a monitor, a reverb or a new loop.
+        Loops that are playing, tails, the break music and Bluetooth carry on. No channel's own mute is touched, so
+        switching it off puts every channel back exactly as it was. It is never saved: the rig always starts with it off. */
+    void setInputsMuted (bool shouldMute) noexcept                      { inputsOff.store (shouldMute); }
+    bool inputsMuted() const noexcept                                   { return inputsOff.load(); }
     /** Message thread: the channels that go silent under `guitars`, one bit each. */
     void setTunerChannels (juce::uint32 mask) noexcept                  { tunerChannels.store (mask); }
     juce::uint32 tunerChannelMask() const noexcept                      { return tunerChannels.load(); }
@@ -627,6 +640,7 @@ private:
     std::array<juce::String, numMixChannels> songName;
     std::array<fx::ChainModel, numMixFx> songFxModel;
     juce::String act, venue, monitors;
+    std::vector<faderbanks::Bank> banks;                // which faders a page draws together: never read by the audio thread
     bool actDirty = false, venueDirty = false, monitorsDirty = false;
     bool dirty = false;
     int ticksSinceChange = 0;
@@ -669,6 +683,7 @@ private:
     const float* breakL = nullptr;
     const float* breakR = nullptr;
     bool tuningNow = false, tuningGuitars = false, tuningGuitarsMain = false;
+    std::atomic<bool> inputsOff { false };              // Mute inputs: read once a block by the audio thread
     std::vector<float> duckGain, duckKey;       // the keyed compressor's gain for this block, and the key it listens to
     std::vector<float> tuneFeed;        // a guitar channel as the main mix hears it while tuning: its loops without its live sound
     std::vector<float> tuneDirect;      // the same for the sound crew's direct out (before the channel's processing)

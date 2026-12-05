@@ -298,6 +298,24 @@ juce::var RemoteApi::mixerJson()
     m->setProperty ("monitorsChanged", mixer.monitorsChanged());
     readLists();
     m->setProperty ("acts", strings (actList));
+    m->setProperty ("inMute", mixer.inputsMuted());      // Mute inputs, for a set break (5 Dec 2026)
+    // Tom's own fader banks (5 Dec 2026): each a name and the faders it shows, as the page names them ("ch3", "fx0", "out1", "bt").
+    {
+        juce::Array<juce::var> list;
+        for (const auto& b : mixer.faderBanks())
+        {
+            auto* o = obj();
+            juce::Array<juce::var> keys;
+            for (const auto& f : b.faders)
+                keys.add (faderbanks::pageKey (f));
+            o->setProperty ("name", b.name);
+            o->setProperty ("items", keys);
+            list.add (juce::var (o));
+        }
+        m->setProperty ("banks", list);
+        m->setProperty ("maxBanks", faderbanks::maxBanks);
+        m->setProperty ("maxBankFaders", faderbanks::maxFaders);
+    }
     m->setProperty ("venues", strings (venueList));
     // The Venue page (4 Dec 2026): each venue's day saved and, where the night ended with changes not saved, the day of its last-time copy.
     {
@@ -1068,6 +1086,7 @@ juce::var RemoteApi::live()
     // The clock on every screen and the health warning's chip (4 Dec 2026, docs/health-warning.md).
     {
         const auto now = juce::Time::currentTimeMillis();
+        l->setProperty ("inMute", engine.mixer().isOn() && engine.mixer().inputsMuted());     // the INPUTS MUTED chip on every screen
         l->setProperty ("clk", rigclock::text (rigclock::minutesNow (now)));
         l->setProperty ("clkShift", rigclock::shiftMinutes());
         const auto w = healthLog != nullptr ? healthLog->warning (now) : HealthLog::Warning();
@@ -1894,6 +1913,18 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         return {};
     }
 
+    // Mute inputs (5 Dec 2026): a set break. Every channel's live sound, and nothing else.
+    if (op == "mix.muteIn")
+    {
+        const bool on = (bool) c.getProperty ("on", false);
+        if (on && ! mixer.isOn())
+            return "The mixer is off, so there is nothing to mute here.";
+
+        mixer.setInputsMuted (on);
+        answer = on ? "Inputs muted. Loops, break music and Bluetooth carry on." : "Inputs live again.";
+        return {};
+    }
+
     if (op == "mix.ch")
     {
         const int i = (int) c.getProperty ("c", -1);
@@ -2149,6 +2180,59 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         ch.name = name;
         mixer.setChannel (i, ch);
         answer = "Channel " + juce::String (i + 1) + " is now \"" + name + "\". Save the act to keep it.";
+        return {};
+    }
+
+    // Tom's own fader banks (5 Dec 2026): "i" is the bank (one past the last makes a new one), with its name and faders,
+    // or "remove". A bank only says which faders the page draws together, so nothing that is heard changes.
+    if (op == "mix.bank")
+    {
+        auto banks = mixer.faderBanks();
+        const int i = (int) c.getProperty ("i", -1);
+
+        if (i < 0 || i > (int) banks.size())
+            return "There is no fader bank with that number.";
+
+        if ((bool) c.getProperty ("remove", false))
+        {
+            if (i >= (int) banks.size())
+                return "There is no fader bank with that number.";
+
+            const auto name = banks[(size_t) i].name;
+            banks.erase (banks.begin() + i);
+            mixer.setFaderBanks (banks);
+            answer = "Fader bank \"" + name + "\" removed. Save the act to keep it that way.";
+            return {};
+        }
+
+        if (i >= faderbanks::maxBanks)
+            return "There is room for " + juce::String (faderbanks::maxBanks) + " fader banks. Remove one first.";
+
+        faderbanks::Bank bank;
+        bank.name = faderbanks::cleanName (c.getProperty ("name", {}).toString());
+        if (bank.name.isEmpty())
+            return "Type a name first.";
+
+        const auto items = c.getProperty ("items", {});
+        if (! items.isArray() || items.size() == 0)
+            return "Pick at least one fader for the bank.";
+        if (items.size() > faderbanks::maxFaders)
+            return "A bank holds up to " + juce::String (faderbanks::maxFaders) + " faders.";
+
+        for (int k = 0; k < items.size(); ++k)
+        {
+            faderbanks::Fader f;
+            if (! faderbanks::fromPageKey (items[k].toString(), Mixer::faderLimits(), f))
+                return "There is no fader called '" + items[k].toString().substring (0, 12) + "'.";
+            if (std::find (bank.faders.begin(), bank.faders.end(), f) != bank.faders.end())
+                return "A fader can be in a bank once.";
+            bank.faders.push_back (f);
+        }
+
+        const bool isNew = i == (int) banks.size();
+        if (isNew) banks.push_back (bank); else banks[(size_t) i] = bank;
+        mixer.setFaderBanks (banks);
+        answer = "Fader bank \"" + bank.name + "\" " + (isNew ? "made" : "changed") + ". Save the act to keep it.";
         return {};
     }
 

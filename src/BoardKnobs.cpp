@@ -9,7 +9,7 @@ juce::String BoardKnobs::knob (const KnobEvent& event, double nowMs)
         return {};
 
     auto& lock = engine.rigLock();
-    constexpr int venue = 4, adjust = 5;
+    constexpr int venue = 4, adjust = 5, muteInputs = 1;
     const bool inPair = event.enc == RigLock::comboFirst || event.enc == RigLock::comboSecond;
 
     switch (event.kind)
@@ -67,7 +67,21 @@ juce::String BoardKnobs::knob (const KnobEvent& event, double nowMs)
             if (! lock.admit())
                 return "turned away: the controls are locked";
 
-            return event.enc == venue ? engine.venueKnob().hold (nowMs) : juce::String ("no job yet");
+            if (event.enc == venue)
+                return engine.venueKnob().hold (nowMs);
+
+            // ENC 2 held: Mute inputs for a set break, and held again to bring them back (Tom, 5 Dec 2026).
+            if (event.enc == muteInputs)
+            {
+                auto& mixer = engine.mixer();
+                if (! mixer.isOn())
+                    return "Mute inputs needs the mixer on";
+
+                mixer.setInputsMuted (! mixer.inputsMuted());
+                return mixer.inputsMuted() ? "inputs muted for a break" : "inputs live again";
+            }
+
+            return "no job yet";
     }
 
     return {};

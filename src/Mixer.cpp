@@ -1246,6 +1246,7 @@ juce::String Mixer::actText() const
         writeChannel (t, c, now.channel[(size_t) c]);
     t << "[" << actMainSection << "]\n" << mainCompressorsText (now.output[0].chain);     // 4 Dec 2026
     writeRecord (t, now.rec);       // the recording mix is a balance of these channels, so it travels with them
+    t << faderbanks::toText (banks, faderLimits());     // Tom's own fader banks (5 Dec 2026): a solo night's and a duo night's differ
     return t;
 }
 
@@ -1355,10 +1356,25 @@ juce::String Mixer::loadAct (const juce::String& name)
             pushOutput (0);
         }
 
+    // Tom's own fader banks come with the act. One saved before them has none, and then there are none:
+    // the banks of the act before would name faders this line-up may not use.
+    banks = faderbanks::fromText (text, faderLimits());
+
     act = cleanName (name);
     actDirty = false;
     markChanged();
     return {};
+}
+
+void Mixer::setFaderBanks (const std::vector<faderbanks::Bank>& wanted_)
+{
+    const auto next = faderbanks::tidy (wanted_, faderLimits());
+    if (next == banks)
+        return;
+
+    banks = next;
+    actDirty = true;
+    markChanged();
 }
 
 juce::String Mixer::saveVenue (const juce::String& name)
@@ -1983,6 +1999,7 @@ juce::String Mixer::stateText() const
     for (int f = 0; f < numMixFx; ++f)         writeFx (t, f, now.fx[(size_t) f]);
     for (int o = 0; o < numMixOutputs; ++o)    writeOutput (t, o, now.output[(size_t) o], true);
     writeRecord (t, now.rec);
+    t << faderbanks::toText (banks, faderLimits());
 
     t << "[song sends]\n";
     for (const auto& s : songSends())
@@ -2020,6 +2037,7 @@ void Mixer::loadStateText (const juce::String& text)
             songEffects.push_back ({ sec.name.fromLastOccurrenceOf (" ", false, false).getIntValue() - 1, fx::ChainModel::fromText (sec.body.toStdString()) });
 
     setSongFx (songEffects);
+    banks = faderbanks::fromText (text, faderLimits());
 
     for (const auto& sec : parseSections (text))
         if (sec.name == "mixer")
@@ -2054,6 +2072,8 @@ int Mixer::writeStarterPresets()
     const auto keep = now;
     const auto keepAct = act, keepVenue = venue, keepMonitors = monitors;
     const bool keepA = actDirty, keepV = venueDirty, keepM = monitorsDirty;
+    const auto keepBanks = banks;
+    banks.clear();                  // a starter act holds no fader banks: they are Tom's own to make
     const auto missing = [this] (Preset kind, const char* name) { return ! presetFolder (kind, root).getChildFile (juce::String (name) + ".txt").existsAsFile(); };
     const auto write = [&] (Preset kind, const char* name, const juce::String& text)
     {
@@ -2088,6 +2108,7 @@ int Mixer::writeStarterPresets()
     write (Preset::venue, "Own PA (limiter catches peaks first)", venueText());
 
     now = keep;
+    banks = keepBanks;
     act = keepAct; venue = keepVenue; monitors = keepMonitors;
     actDirty = keepA; venueDirty = keepV; monitorsDirty = keepM;
     return wrote;
@@ -2176,6 +2197,27 @@ juce::String Mixer::reportText() const
 
     if (lastVenueNote.isNotEmpty())
         t << "Last venue load: " << lastVenueNote << "\n";
+
+    t << "Mute inputs: " << (inputsOff.load() ? "ON (every channel's live sound is silent; loops, break music and Bluetooth carry on)" : "off") << "\n";
+
+    // Tom's own fader banks (5 Dec 2026): which faders the page draws together. They change no sound.
+    if (banks.empty())
+        t << "Fader banks: none made.\n";
+    else
+    {
+        juce::StringArray lines;
+        for (const auto& b : banks)
+        {
+            juce::StringArray words;
+            for (const auto& f : b.faders)
+                words.add (f.kind == faderbanks::Fader::Kind::channel ? channelName (f.index)
+                         : f.kind == faderbanks::Fader::Kind::fx ? "FX " + juce::String (f.index + 1)
+                         : f.kind == faderbanks::Fader::Kind::output ? now.output[(size_t) f.index].name
+                         : juce::String ("Bluetooth"));
+            lines.add ("'" + b.name + "' (" + words.joinIntoString (", ") + ")");
+        }
+        t << "Fader banks: " << lines.joinIntoString ("; ") << ".\n";
+    }
 
     {
         juce::StringArray left;
@@ -2434,6 +2476,8 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
     for (int s = 0; s < numIns; ++s)
         loopFeed[(size_t) s] = feed[s];
 
+    const bool inputsOffNow = inputsOff.load (std::memory_order_relaxed);
+
     for (int c = 0; c < numMixChannels; ++c)
     {
         auto& ch = chans[(size_t) c];
@@ -2453,7 +2497,8 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
 
         float start, step;
         // The tuner: a guitar's live sound fades out here, before anything hears it (20 ms, no click).
-        const bool tuning = tuningGuitars && (tunerChannels.load (std::memory_order_relaxed) & (1u << c)) != 0;
+        // Mute inputs (a set break) silences every channel's live sound in the same place and the same way.
+        const bool tuning = inputsOffNow || (tuningGuitars && (tunerChannels.load (std::memory_order_relaxed) & (1u << c)) != 0);
         ch.trimG.advance (tuning ? 0.0f : ch.trim.load (std::memory_order_relaxed), tuning || ch.tunedOut ? fastStep * 0.5f : fastStep * 4.0f, n, start, step);
         ch.tunedOut = tuning || (ch.tunedOut && ch.trimG.now < ch.trim.load (std::memory_order_relaxed));
         for (int i = 0; i < n; ++i)

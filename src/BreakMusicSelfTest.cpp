@@ -415,6 +415,31 @@ void runBreakMusicSelfTest (const Check& check)
                "break music: with the mixer on it joins the main output in stereo and follows the main level (music " + db (mainMusic) + " with the main at -6 dB)");
         check (monitorMusic < 1.0e-6 && monitorVoice > 0.09, "break music: it is never in a monitor (the voice is, at " + db (monitorVoice) + "; the music is at " + db (monitorMusic) + ")");
 
+        // Mute inputs (Tom, 5 Dec 2026): for a set break. The voice goes from the main mix and the monitors without a click,
+        // the break music plays on exactly as loud, no channel's own mute is touched, and switched off the voice is back as it was.
+        {
+            auto& mixer = b.engine.mixer();
+            const float steady = biggestStep (b.last (0, 0.2));
+            const auto from = b.heard[0].size();
+            mixer.setInputsMuted (true);
+            b.run (0.3);
+            const float fadeStep = biggestStep ({ b.heard[0].begin() + (std::ptrdiff_t) from, b.heard[0].end() });
+            b.forget();
+            b.run (1.0);
+            const double mutedMusic = strength (b.heard[4], leftHz, b.rate), mutedVoice = std::max (strength (b.heard[4], 1000.0, b.rate), strength (b.heard[0], 1000.0, b.rate));
+            const bool ownMutes = ! mixer.setup().channel[0].mute && mixer.reportText().contains ("Mute inputs: ON");
+            mixer.setInputsMuted (false);
+            b.run (0.3);
+            b.forget();
+            b.run (1.0);
+            const double backVoice = strength (b.heard[4], 1000.0, b.rate), backMonitor = strength (b.heard[0], 1000.0, b.rate), backMusic = strength (b.heard[4], leftHz, b.rate);
+            check (mutedVoice < 1.0e-6 && std::abs (mutedMusic / mainMusic - 1.0) < 0.001 && fadeStep <= steady * 1.5f && ownMutes
+                     && std::abs (backVoice / mainVoice - 1.0) < 0.001 && std::abs (backMonitor / monitorVoice - 1.0) < 0.001 && std::abs (backMusic / mainMusic - 1.0) < 0.001
+                     && mixer.reportText().contains ("Mute inputs: off") && ! Mixer().inputsMuted(),
+                   "mute inputs: the voice leaves the main mix and the monitors with no click (left over " + db (mutedVoice) + "), the break music plays on exactly as loud ("
+                       + db (mutedMusic) + "), no channel's own mute is touched, and switched off the voice is back as it was (" + db (backVoice) + "); the rig starts with it off");
+        }
+
         auto& rec = b.engine.mixer().recorder();
         juce::String mainName;
         for (const auto& name : rec.fileNames())

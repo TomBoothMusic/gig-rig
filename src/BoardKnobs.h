@@ -15,7 +15,9 @@ namespace gigrig
       F13 and F14 keys do, and its push swaps fine and coarse steps (F15).
     - ENC 1 and ENC 6 pushed together for two seconds is the carry lock (docs/carry-lock.md). Every knob asks
       the lock first: locked, nothing turns or pushes, and the lock counts what it turned away.
-    - ENC 1 to ENC 4 (MAIN, MON 1, MON 2, SONG) have no job yet: they are only reported. */
+    - ENC 2 (MON 1) held for one second is Mute inputs, for a set break, and held again brings them back
+      (docs/mixer.md, "Mute inputs"; Tom, 5 Dec 2026). Its turn and push have no job yet.
+    - ENC 1, ENC 3 and ENC 4 (MAIN, MON 2, SONG) have no job yet: they are only reported. */
 class BoardKnobs
 {
 public:

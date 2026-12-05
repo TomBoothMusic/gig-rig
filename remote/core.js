@@ -752,6 +752,9 @@ function frame()
     const dot = h ('span', { class: 'dot' });
     // The clock (the rig's own time, live "clk") and the health warning's chip (live "warn"), 4 Dec 2026: docs/health-warning.md.
     const clock = h ('span', { class: 'clock', title: 'The rig\'s clock. Set it on the Rig screen.' });
+    // Mute inputs (live "inMute", 5 Dec 2026): a red chip on every screen while the inputs are muted for a break. A tap brings them back.
+    const inMute = h ('button', { class: 'tag warn-chip bad in-mute', hidden: true, title: 'Every input is muted for a break. Tap to bring them back.',
+                                  onclick: () => GR.send ({ op: 'mix.muteIn', on: false }).then (() => GR.render()) }, 'INPUTS MUTED');
     // The screens' brightness (live "dim", 5 Dec 2026: docs/brightness.md): one tap goes between Day and Night.
     const dim = h ('button', { class: 'tag dim-chip', hidden: true, title: 'Brightness. More on the Rig screen.',
         onclick: () => GR.send ({ op: 'bright.mode', mode: ((GR.live || {}).dim || {}).mode === 'day' ? 'night' : 'day' }, true) });
@@ -760,7 +763,7 @@ function frame()
     app.replaceChildren (
         h ('header', { class: 'top' },
             h ('div', { class: 'top-left' }, dot, song),
-            h ('div', { class: 'top-right' }, warn, adjRead, tempo, beat, dim, clock, GR.demo ? h ('button', { class: 'tag demo', onclick: () => GR.go ('rig') }, 'DEMO') : null)),
+            h ('div', { class: 'top-right' }, inMute, warn, adjRead, tempo, beat, dim, clock, GR.demo ? h ('button', { class: 'tag demo', onclick: () => GR.go ('rig') }, 'DEMO') : null)),
         h ('div', { id: 'banner', class: 'banner', hidden: true }),
         h ('main', { id: 'main' }),
         h ('nav', { class: 'tabs', 'aria-label': 'Screens' }, tabs.map ((t) =>
@@ -769,7 +772,7 @@ function frame()
         h ('div', { id: 'sheets' }),
         h ('div', { id: 'toast', class: 'toast', role: 'status' }));
 
-    liveHead = { beat, tempo, song, dot, beats: 0, clock, warn, warnText: '', warnLevel: 0, dim, dimWord: '' };
+    liveHead = { beat, tempo, song, dot, beats: 0, clock, warn, inMute, warnText: '', warnLevel: 0, dim, dimWord: '' };
 }
 
 // A screen's own pages (a switch, a strip, an effect, a recording) live in these. A tap on a screen's tile or button opens
@@ -932,6 +935,7 @@ function liveTick()
     liveHead.dot.title = GR.lost ? 'No answer from the rig' : l.open ? 'Connected, audio running' : 'Connected, but the rig has no audio device open';
 
     if (liveHead.clock.textContent !== (l.clk || '')) liveHead.clock.textContent = l.clk || '';
+    liveHead.inMute.hidden = ! l.inMute;
     const w = l.warn || { lv: 0 };
     liveHead.warn.hidden = ! w.lv;
     if (w.lv)

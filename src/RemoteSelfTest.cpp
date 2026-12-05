@@ -269,6 +269,47 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                  && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":40,\"key\":\"fader\",\"value\":0}")) && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"volume\",\"value\":0}")),
                "remote: faders, sends, effect returns and the output level are set from the page, kept inside their limits, and moving them does not switch the mixer on");
 
+        // Mute inputs (5 Dec 2026): for a set break, from the page. It needs the mixer on, and touches no channel's own mute.
+        {
+            const bool wasOn = mixer.isOn();
+            mixer.setOn (false);
+            const bool refusedOff = ! fine (cmd ("{\"op\":\"mix.muteIn\",\"on\":true}")) && ! mixer.inputsMuted() && ! (bool) api.state()["mixer"]["inMute"];
+            mixer.setOn (true);
+            const bool muted = fine (cmd ("{\"op\":\"mix.muteIn\",\"on\":true}")) && mixer.inputsMuted() && (bool) api.state()["mixer"]["inMute"] && (bool) api.live()["inMute"]
+                                 && ! mixer.setup().channel[0].mute;
+            const bool live = fine (cmd ("{\"op\":\"mix.muteIn\",\"on\":false}")) && ! mixer.inputsMuted() && ! (bool) api.live()["inMute"];
+            mixer.setOn (wasOn);
+            check (refusedOff && muted && live, "remote: Mute inputs is switched on and off from the page, every screen is told while it is on, and with the mixer off it says why not");
+        }
+
+        // Tom's own fader banks (5 Dec 2026): made, changed and removed from the page; a bank moves no fader.
+        {
+            const auto before = mixer.setup().channel[0].faderDb;
+            const auto st0 = api.state()["mixer"];
+            const bool told = st0["banks"].isArray() && st0["banks"].size() == 0 && (int) st0["maxBanks"] == faderbanks::maxBanks && (int) st0["maxBankFaders"] == faderbanks::maxFaders;
+            const auto made = cmd ("{\"op\":\"mix.bank\",\"i\":0,\"name\":\"Solo\",\"items\":[\"ch1\",\"ch0\",\"out1\",\"out0\",\"bt\"]}");
+            const auto second = cmd ("{\"op\":\"mix.bank\",\"i\":1,\"name\":\"Duo\",\"items\":[\"ch5\",\"fx0\"]}");
+            const auto b = api.state()["mixer"]["banks"];
+            const bool shown = fine (made) && fine (second) && b.size() == 2 && b[0]["name"].toString() == "Solo" && b[0]["items"].size() == 5
+                                 && b[0]["items"][0].toString() == "ch1" && b[0]["items"][4].toString() == "bt" && b[1]["items"][1].toString() == "fx0" && mixer.actChanged();
+            const auto changed = cmd ("{\"op\":\"mix.bank\",\"i\":0,\"name\":\"Solo gig\",\"items\":[\"out0\",\"ch0\"]}");
+            const bool edited = fine (changed) && api.state()["mixer"]["banks"][0]["name"].toString() == "Solo gig" && api.state()["mixer"]["banks"][0]["items"].size() == 2
+                                  && api.state()["mixer"]["banks"][0]["items"][0].toString() == "out0" && api.state()["mixer"]["banks"].size() == 2;
+            const bool refused = ! fine (cmd ("{\"op\":\"mix.bank\",\"i\":5,\"name\":\"x\",\"items\":[\"ch0\"]}"))
+                                   && ! fine (cmd ("{\"op\":\"mix.bank\",\"i\":0,\"name\":\" \",\"items\":[\"ch0\"]}"))
+                                   && ! fine (cmd ("{\"op\":\"mix.bank\",\"i\":0,\"name\":\"x\",\"items\":[]}"))
+                                   && ! fine (cmd ("{\"op\":\"mix.bank\",\"i\":0,\"name\":\"x\",\"items\":[\"ch0\",\"ch0\"]}"))
+                                   && ! fine (cmd ("{\"op\":\"mix.bank\",\"i\":0,\"name\":\"x\",\"items\":[\"ch99\"]}"))
+                                   && ! fine (cmd ("{\"op\":\"mix.bank\",\"i\":0,\"name\":\"x\",\"items\":[\"ch0\",\"ch1\",\"ch2\",\"ch3\",\"ch4\",\"ch5\",\"ch6\",\"ch7\",\"ch8\"]}"))
+                                   && ! fine (cmd ("{\"op\":\"mix.bank\",\"i\":7,\"remove\":true}"))
+                                   && api.state()["mixer"]["banks"][0]["name"].toString() == "Solo gig";
+            const bool removed = fine (cmd ("{\"op\":\"mix.bank\",\"i\":0,\"remove\":true}")) && api.state()["mixer"]["banks"].size() == 1
+                                   && api.state()["mixer"]["banks"][0]["name"].toString() == "Duo" && fine (cmd ("{\"op\":\"mix.bank\",\"i\":0,\"remove\":true}"))
+                                   && api.state()["mixer"]["banks"].size() == 0;
+            check (told && shown && edited && refused && removed && mixer.setup().channel[0].faderDb == before,
+                   "remote: fader banks are made, changed and removed from the page, a wrong one is refused, and no fader moves (" + made["error"].toString() + changed["error"].toString() + ")");
+        }
+
         // A channel's socket (4 Dec 2026): chosen from the page, so a spare channel (10 to 12) can be set up on the board's screen.
         {
             const auto before = mixer.setup().channel[9];
