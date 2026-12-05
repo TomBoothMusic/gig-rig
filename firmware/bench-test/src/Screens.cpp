@@ -9,6 +9,9 @@
 //     every colour, word and picture, so a look can be changed without loading this program again.
 //   - If the app goes quiet for six seconds the sample pages come back, so a stale picture is
 //     never left looking live.
+//   - Dimming for night gigs (5 Dec 2026, firmware/shared/ScreenDimmer.h): the app can ask for a darker
+//     picture on the small screens (no wire needed), and in the board build for less backlight through
+//     the two dimmer wires (pins 6 and 7). Full until told otherwise; kept until the power goes.
 //
 // How a tile reaches a screen: it is drawn into memory by the code shared with the app
 // (firmware/shared/SwitchTile.cpp), then sent to the screen eight rows at a time, one slice per
@@ -24,6 +27,7 @@
 
 #include "../../shared/SwitchTile.h"
 #include "../../shared/BoardPins.h"
+#include "../../shared/ScreenDimmer.h"
 
 #include <Arduino.h>
 #include <SPI.h>
@@ -113,6 +117,18 @@ int noteScreen = 0;                     // the screen the read-out is on
 bool noteIsPad = false;                 // the kick pad's numbers, which a switch's read-out does not cover
 bool noteShowing = false, noteStale = false;
 elapsedMillis sinceNote;
+
+// Dimming (firmware/shared/ScreenDimmer.h): full until the app says otherwise, and kept until the power goes.
+gigrig::dimmer::Levels dimLevels;
+
+void setBacklights()
+{
+#ifdef GIGRIG_BOARD
+    namespace pins = gigrig::pins;
+    analogWrite (pins::switchBacklight, gigrig::dimmer::pinValue (dimLevels.switchBacklight, pins::switchBacklightLowIsBright));
+    analogWrite (pins::mainScreenDim, gigrig::dimmer::pinValue (dimLevels.mainScreen, pins::mainScreenLowIsBright));
+#endif
+}
 
 uint8_t incoming[maxMessage + 2];
 int incomingLength = 0;
@@ -217,10 +233,13 @@ void sendSlice()
     const int rows = sendEnd - sendRow < rowsPerSlice ? sendEnd - sendRow : rowsPerSlice;
     const Colour* from = frame + sendRow * side;
 
+    const int picture = dimLevels.switchPicture;
+
     for (int i = 0; i < rows * side; ++i)       // the screens want the high byte first
     {
-        slice[2 * i] = (uint8_t) (from[i] >> 8);
-        slice[2 * i + 1] = (uint8_t) from[i];
+        const Colour dot = gigrig::dimmer::darkened (from[i], picture);
+        slice[2 * i] = (uint8_t) (dot >> 8);
+        slice[2 * i + 1] = (uint8_t) dot;
     }
 
     chooseOnly (1u << sending);
@@ -344,9 +363,38 @@ void begin()
     tft.setRotation (0);
     chooseNone();
 
+#ifdef GIGRIG_BOARD
+    // The dimmer wires: 4096 steps, each pin at its own speed, both at full until the app says otherwise.
+    analogWriteResolution (gigrig::dimmer::pwmBits);
+    analogWriteFrequency (gigrig::pins::switchBacklight, gigrig::pins::switchBacklightHz);
+    analogWriteFrequency (gigrig::pins::mainScreenDim, gigrig::pins::mainScreenDimHz);
+    setBacklights();
+#endif
+
     usbMIDI.setHandleSystemExclusive (onSysEx);
     Serial.printf ("footswitch screens: program %d, %d screens, sample page 1 of %d: %s\n",
                    programVersion, numScreens, numDemoPages(), demoPageName (0));
+}
+
+void fromComputer (int midiChannel, int number, int value)
+{
+    const int changed = dimLevels.take (midiChannel, number, value);
+
+    if (changed == 0)
+        return;
+
+    if (changed == gigrig::dimmer::ccSwitchPicture)
+    {
+        for (int i = 0; i < numScreens; ++i)
+            all[i].stale = true;        // every screen is sent again, darker or lighter
+
+        Serial.printf ("small screens' picture: level %d of 127\n", dimLevels.switchPicture);
+    }
+    else
+    {
+        setBacklights();
+        Serial.printf ("dimmer wires: small screens' backlight %d of 127, main screen %d of 127\n", dimLevels.switchBacklight, dimLevels.mainScreen);
+    }
 }
 
 void service()

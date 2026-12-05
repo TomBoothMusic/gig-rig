@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "BoardControls.h"
+#include "PowerSense.h"
 
 namespace gigrig
 {

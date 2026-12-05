@@ -426,6 +426,16 @@ GR.makeDemoRig = (data) =>
         live.backup = { on: bk.on, done: bk.on ? Math.min (1, (t - bk.since) / bk.ms) : 0, now: bk.on ? (bk.kind === 'make' ? 'Backing up to "' + bk.place + '"' : 'Reading "' + bk.name + '"') : '', result: bk.result, failed: false };
         live.recover = { back: false, text: '', keep: keepLoops, kept: 0, can: true, done: true };     // crash recovery: the demo never crashes
         live.bring = bringLive (t);      // the Board check's pretend board
+        // Brightness: the demo keeps the set-ups and darkens its own page as the board's screen would.
+        if (dim.awakeUntil && t >= dim.awakeUntil) dim.awakeUntil = 0;
+        {
+            const m = dim.modes[dim.mode], awake = dim.awakeUntil > 0;
+            live.dim = { mode: dim.mode, main: m.main, sw: m.sw, page: dim.mainHow === 'picture' ? (awake ? Math.max (m.main, dim.modes.day.main) : m.main) : 100, awake,
+                         mainHow: dim.mainHow, swHow: dim.swHow, wake: dim.wake, wakeSec: dim.wakeSec,
+                         auto: dim.auto, nightAt: dim.nightAt, saverAuto: dim.saverAuto, power: 'mains',
+                         nightText: dim.auto === 'off' ? '' : 'Night at ' + (dim.auto === 'sunset' ? '8:36 pm (sunset)' : ((Math.floor (dim.nightAt / 60) + 11) % 12 + 1) + ':' + String (dim.nightAt % 60).padStart (2, '0') + ' pm') + ', Day at 5:27 am.',
+                         note: dim.mode === 'saver' && (dim.mainHow === 'picture' || dim.swHow === 'picture') ? 'A darkened picture saves no power. Only a dimmed backlight does (DDC, Wire, Backlight).' : '' };
+        }
         // The clock is this device's own, shifted as the Rig screen's Clock card asks; the warning chip shows for a while after Test the warning.
         {
             const d = new Date(), m = ((d.getHours() * 60 + d.getMinutes() + clockShift) % 1440 + 1440) % 1440, hr = Math.floor (m / 60);
@@ -517,6 +527,10 @@ GR.makeDemoRig = (data) =>
     let bk = { on: false, since: 0, ms: 4000, kind: '', place: '', name: '', result: '' };
     // The health list as RemoteApi::healthInputs and src/Health.cpp make it, for the pretend rig.
     let lastBackup = 0;
+    // The screens' brightness (docs/brightness.md): three set-ups, how each screen dims, and the wake.
+    const dim = { mode: 'day', modes: { day: { main: 100, sw: 100 }, night: { main: 30, sw: 30 }, saver: { main: 50, sw: 50 } },
+                  mainHow: 'picture', swHow: 'picture', wake: true, wakeSec: 10, awakeUntil: 0,
+                  auto: 'sunset', nightAt: 19 * 60, saverAuto: false };   // the pretend rig has no clock to follow and is always on the mains
     // The Rig screen's clock, shifted by hand, and the warning chip's sample (shown for ten seconds by Test the warning).
     let clockShift = 0, warnUntil = 0;
     // The start-up check's sockets (RemoteApi::socketsInUse): each is "heard" a few seconds after the start or Check again, one by one.
@@ -1211,6 +1225,30 @@ GR.makeDemoRig = (data) =>
             }
             case 'health.test':
                 warnUntil = now() + 10000;
+                return ok();
+            case 'bright.mode':
+                if (! dim.modes[c.mode]) return { ok: false, error: 'That is not one of Day, Night and Saver.' };
+                dim.mode = c.mode;
+                dim.awakeUntil = 0;
+                return ok ({ day: 'Day', night: 'Night', saver: 'Saver' }[c.mode] + ': main screen ' + dim.modes[c.mode].main + ', switch screens ' + dim.modes[c.mode].sw + '.');
+            case 'bright.set':
+            {
+                const level = Math.max (10, Math.min (100, Math.round (Number (c.value) || 0)));
+                if (c.what === 'main')          { dim.modes[dim.mode].main = level; dim.awakeUntil = 0; }
+                else if (c.what === 'sw')       dim.modes[dim.mode].sw = level;
+                else if (c.what === 'wake')     dim.wake = !! c.value;
+                else if (c.what === 'wakeSec')  dim.wakeSec = Math.max (3, Math.min (120, Math.round (Number (c.value) || 10)));
+                else if (c.what === 'mainHow' && ['picture', 'ddc', 'wire'].includes (c.value))   dim.mainHow = c.value;
+                else if (c.what === 'swHow' && ['picture', 'backlight'].includes (c.value))       dim.swHow = c.value;
+                else if (c.what === 'auto' && ['off', 'sunset', 'time'].includes (c.value))       dim.auto = c.value;
+                else if (c.what === 'nightAt')  dim.nightAt = Math.max (0, Math.min (1439, Math.round (Number (c.value) || 0)));
+                else if (c.what === 'saverAuto') dim.saverAuto = !! c.value;
+                else if (c.what === 'lat' || c.what === 'lon') { /* the pretend rig stays in Hobart */ }
+                else return { ok: false, error: 'That cannot be set for the screens\' brightness.' };
+                return ok();
+            }
+            case 'bright.wake':
+                if (dim.wake && dim.modes[dim.mode].main < dim.modes.day.main) dim.awakeUntil = now() + dim.wakeSec * 1000;
                 return ok();
             case 'clock.shift':
                 clockShift = Math.max (-840, Math.min (840, clockShift + (Number (c.min) || 0)));

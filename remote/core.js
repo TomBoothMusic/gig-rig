@@ -341,6 +341,7 @@ const paramText = (p, v) =>
     if (p.kind === 'choice' && p.choices)   return p.choices[Math.round (v)] || String (v);
     if (p.id === 'listencut' && v <= p.min + 0.5) return 'Off';     // a compressor's SC HPF, fully down
     if (p.kind === 'toggle')                return v >= 0.5 ? 'On' : 'Off';
+    if (p.whole)                            return String (Math.round (v));       // the screens' brightness: whole numbers only
     const span = p.max - p.min;
     const digits = span > 200 ? 0 : span > 20 ? 1 : 2;
     return (p.unit === 'dB' && v > 0 ? '+' : '') + Number (v).toFixed (digits) + (p.unit ? ' ' + p.unit : '');
@@ -754,12 +755,15 @@ function frame()
     // Mute inputs (live "inMute", 5 Dec 2026): a red chip on every screen while the inputs are muted for a break. A tap brings them back.
     const inMute = h ('button', { class: 'tag warn-chip bad in-mute', hidden: true, title: 'Every input is muted for a break. Tap to bring them back.',
                                   onclick: () => GR.send ({ op: 'mix.muteIn', on: false }).then (() => GR.render()) }, 'INPUTS MUTED');
+    // The screens' brightness (live "dim", 5 Dec 2026: docs/brightness.md): one tap goes between Day and Night.
+    const dim = h ('button', { class: 'tag dim-chip', hidden: true, title: 'Brightness. More on the Rig screen.',
+        onclick: () => GR.send ({ op: 'bright.mode', mode: ((GR.live || {}).dim || {}).mode === 'day' ? 'night' : 'day' }, true) });
     const warn = h ('button', { class: 'tag warn-chip', hidden: true, onclick: () => { if (liveHead.warnText) GR.toast (liveHead.warnText, liveHead.warnLevel === 2, 8000); GR.go ('rig', true); } });
 
     app.replaceChildren (
         h ('header', { class: 'top' },
             h ('div', { class: 'top-left' }, dot, song),
-            h ('div', { class: 'top-right' }, inMute, warn, adjRead, tempo, beat, clock, GR.demo ? h ('button', { class: 'tag demo', onclick: () => GR.go ('rig') }, 'DEMO') : null)),
+            h ('div', { class: 'top-right' }, inMute, warn, adjRead, tempo, beat, dim, clock, GR.demo ? h ('button', { class: 'tag demo', onclick: () => GR.go ('rig') }, 'DEMO') : null)),
         h ('div', { id: 'banner', class: 'banner', hidden: true }),
         h ('main', { id: 'main' }),
         h ('nav', { class: 'tabs', 'aria-label': 'Screens' }, tabs.map ((t) =>
@@ -768,7 +772,7 @@ function frame()
         h ('div', { id: 'sheets' }),
         h ('div', { id: 'toast', class: 'toast', role: 'status' }));
 
-    liveHead = { beat, tempo, song, dot, beats: 0, clock, warn, inMute, warnText: '', warnLevel: 0 };
+    liveHead = { beat, tempo, song, dot, beats: 0, clock, warn, inMute, warnText: '', warnLevel: 0, dim, dimWord: '' };
 }
 
 // A screen's own pages (a switch, a strip, an effect, a recording) live in these. A tap on a screen's tile or button opens
@@ -943,6 +947,18 @@ function liveTick()
     liveHead.warnText = w.lv ? w.text : '';
     liveHead.warnLevel = w.lv || 0;
 
+    // Brightness: the chip says the set-up in use, and the board's own page darkens itself as far as the rig says
+    // (a tablet or phone never does: it has its own brightness).
+    const dm = l.dim;
+    liveHead.dim.hidden = ! dm;
+    if (dm && liveHead.dimWord !== dm.mode)
+    {
+        liveHead.dimWord = dm.mode;
+        liveHead.dim.textContent = { day: 'Day', night: 'Night', saver: 'Saver' }[dm.mode] || dm.mode;
+        liveHead.dim.className = 'tag dim-chip ' + dm.mode;
+    }
+    if (GR.dimCover) GR.dimCover.style.opacity = String (dm ? GR.clamp (1 - (dm.page || 100) / 100, 0, 0.9) : 0);
+
     followFeet (l.feet);
     if (GR.strobe) GR.strobe.follow (l);
     if (GR.onLive) GR.onLive (l);
@@ -988,6 +1004,19 @@ GR.start = () =>
     {
         document.documentElement.classList.add ('board-screen');
         window.addEventListener ('contextmenu', (ev) => ev.preventDefault());
+
+        // Brightness (docs/brightness.md): a black sheet over the whole page that lets every touch through, and a touch
+        // anywhere lights a dimmed screen up for a while (the rig counts the seconds; asked at most once a second).
+        GR.dimCover = h ('div', { class: 'dim-cover', 'aria-hidden': 'true' });
+        document.body.append (GR.dimCover);
+        let wokeAt = 0;
+        window.addEventListener ('pointerdown', () =>
+        {
+            const dm = GR.live && GR.live.dim;
+            if (! dm || ! dm.wake || Date.now() - wokeAt < 1000) return;
+            wokeAt = Date.now();
+            GR.sendQuiet ({ op: 'bright.wake' });
+        }, true);
     }
 
     if (GR.demo)

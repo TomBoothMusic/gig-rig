@@ -164,6 +164,8 @@ target_sources(GigRig PRIVATE
     src/RecoverySelfTest.cpp
     src/Soundcheck.cpp
     src/LoopReplay.cpp
+    src/Brightness.cpp
+    src/BrightnessSelfTest.cpp
     src/PageTurner.cpp
     src/PageTurnerSelfTest.cpp
     src/Pedal.cpp

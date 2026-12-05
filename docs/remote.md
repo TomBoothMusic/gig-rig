@@ -429,6 +429,16 @@ after trouble, a chip: red **DROPOUT** or amber **DSP 91%** (live `warn`); a tap
 The Rig screen has a **History** card (order `health.log`, asked for once when the screen opens, with **Test the warning**)
 and a **Clock** card (`clock.shift`, `clock.reset`). The health list has a **Trend** line. The rig decides every word.
 
+## Brightness (5 Dec 2026)
+
+`docs/brightness.md` is the guide. The top bar has a chip, **Day**, **Night** or **Saver** (live `dim.mode`); one tap goes
+between Day and Night (`bright.mode`). The Rig screen's **Brightness** card has the three set-ups, **Main** and **Sw scr**
+(10 to 100, the Adjust knob turns them), **Wake** and how each screen dims (`bright.set`). The board's own page (`?board`)
+lays a black sheet over itself as far as live `dim.page` says (100 = not at all) and sends `bright.wake` on a touch, at most
+once a second; a tablet or phone does neither. Everything is in the live data (`dim`: `mode`, `main`, `sw`, `page`, `awake`,
+`mainHow`, `swHow`, `wake`, `wakeSec`, `note`, and for Night by the clock and Saver by the power sense wire `auto`,
+`nightAt`, `nightText`, `saverAuto`, `power`), so the demo's state needed nothing new. The rig decides every level and word.
+
 ## The Board check (4 Dec 2026)
 
 The Rig screen's **Board check** button (low on the screen: it is a workshop tool) opens the guided test of the
@@ -613,6 +623,9 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `health.test` | **Test the warning**: the top bar's chip shows TEST for ten seconds. Nothing is counted |
 | `clock.shift` | `min`: shifts the clock the screens show by that many minutes (up to 14 hours either way). The computer's own clock is never touched. Remembered in `clock.txt` |
 | `clock.reset` | **Computer's time**: takes the shift off |
+| `bright.mode` | `mode`: `"day"`, `"night"` or `"saver"`: the screens' brightness set-up (`docs/brightness.md`). Remembered in `brightness.txt` |
+| `bright.set` | `what`, `value`: `main` or `sw` (the level of the set-up in use, 10 to 100), `wake` (true or false), `wakeSec` (3 to 120), `mainHow` (`"picture"`, `"ddc"` or `"wire"`), `swHow` (`"picture"` or `"backlight"`), `auto` (Night by itself: `"off"`, `"sunset"` or `"time"`), `nightAt` (minutes after midnight), `saverAuto` (true: Saver by the power sense wire), `lat` and `lon` (the place sunset is worked out for). Only these ways of dimming can be chosen: the page can never name a program to run |
+| `bright.wake` | A touch on the board's own screen: lights a dimmed main screen up to its Day level until Wake's seconds have passed with no more touches. Refused while the controls are locked |
 | `recover.keep` | `on`: crash recovery's **Keep loops** (`docs/crash-recovery.md`). Off removes every kept loop from the drive at once. Remembered in `recovery.txt` |
 | `pages.set` | `key`, `value`: the page turner (`docs/page-turner.md`). Keys: `on`, `output` (empty = the rig's own page turner, otherwise a name from the state's `pages.outputs`), `kind` (`"cc"`, `"note"` or `"program"`), `channel` (1 to 16), `first` (the number of the first of the four messages), `songs` (`"automatic"`, `"songbook"` or `"rig"`) |
 | `pages.turn` | `action`: 1 page down, 2 page up, 3 next song, 4 previous song, as the PAGE switch asks for them. The answer's note says what became of it |
