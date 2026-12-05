@@ -118,6 +118,14 @@ MainComponent::MainComponent()
         pedal.handleMidi (deviceName, message);
         board.handleMidi (deviceName, message);     // the board's own switches and knobs (the test board's controller)
         boardCheck.handleMidi (deviceName, message);    // the board check: counts only while its page is open
+
+        // The controller saying what the rig runs from (PowerSense.h): for Saver by itself. Every two seconds at most.
+        if (message.isController() && power::isSourceMessage (message.getChannel(), message.getControllerNumber()) && looksLikeController (deviceName))
+            juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this), value = message.getControllerValue()]
+            {
+                if (safe != nullptr)
+                    safe->brightness.powerHeard (value);
+            });
         // A real expression pedal, once one has been learned on the Pedal tab. What the board's
         // controller says about its kick pad, switches and knobs is never a pedal, so a Learn cannot pick it up.
         if (! isBoardPadMessage (deviceName, message) && ! isBoardControlMessage (deviceName, message)

@@ -30,6 +30,7 @@
 
 #include "BoardControls.h"
 #include "BoardPins.h"
+#include "PowerSense.h"
 #include "Screens.h"
 
 #include <Arduino.h>
@@ -64,6 +65,7 @@ int32_t clicksShown[numEncoders];
 
 bool expanderFound = false, expanderDropped = false, somethingSent = false;
 bool checkAsked = false;
+gigrig::power::MainsWatcher mainsWatcher;      // the power sense wire (PowerSense.h): mains or bank
 elapsedMillis sinceRead, sinceLookedForExpander = 60000;
 uint16_t lastPins = 0xFFFF;
 
@@ -252,6 +254,9 @@ void begin()
         pinMode (encoderPins[i].push, INPUT_PULLUP);
     }
 
+    // The power sense wire: a weak pull to ground too, so a board without the wire reads a steady "off".
+    pinMode (pins::powerSense, INPUT_PULLDOWN);
+
     Wire.begin();
     Wire.setClock (400000);
 
@@ -268,6 +273,13 @@ void service()
     }
 
     sendTurns();
+
+    // Mains or bank: said when it changes and every two seconds (PowerSense.h). The app decides what to do about it.
+    if (const int source = mainsWatcher.read (digitalReadFast (pins::powerSense) == HIGH, millis()))
+    {
+        usbMIDI.sendControlChange (gigrig::power::ccSource, source, gigrig::power::channel);
+        somethingSent = true;
+    }
 
     if (checkAsked)
     {

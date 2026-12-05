@@ -1634,6 +1634,12 @@ GR.screens.rig = (root) =>
     //      small switch screens. The rig decides every level and word; the board's own page darkens itself (core.js). ----
     const dim0 = live0.dim;
     const dimNote = h ('p', { class: 'note warn', hidden: true });
+    const dimAuto = h ('p', { class: 'note', hidden: true });
+    // Night at: every half hour from 4 pm to 10 pm, and whatever odd time the file holds.
+    const dimTimes = [];
+    for (let m = 16 * 60; m <= 22 * 60; m += 30) dimTimes.push (m);
+    if (dim0 && ! dimTimes.includes (dim0.nightAt)) { dimTimes.push (dim0.nightAt); dimTimes.sort ((a, b) => a - b); }
+    dimTimes.forEach ((m, i) => { dimTimes[i] = { id: m, label: ((Math.floor (m / 60) + 11) % 12 + 1) + ':' + String (m % 60).padStart (2, '0') + (m < 720 ? ' am' : ' pm') }; });
     const dimSet = (what, value) => GR.sendValue ('bright.' + what, { op: 'bright.set', what, value });
     const dimCard = dim0 ? h ('section', { class: 'card' },
         h ('h2', { text: 'Brightness' }),
@@ -1645,11 +1651,19 @@ GR.screens.rig = (root) =>
             h ('label', { class: 'inline' }, 'Wake', GR.toggle (!! dim0.wake, (on) => GR.send ({ op: 'bright.set', what: 'wake', value: on }), 'Wake')),
             h ('label', { class: 'inline' }, 'For', GR.select ([5, 10, 20, 30, 60].map ((n) => ({ id: n, label: n + ' s' })), dim0.wakeSec, (v) => GR.send ({ op: 'bright.set', what: 'wakeSec', value: Number (v) }), 'Wake for')),
             h ('label', { class: 'inline' }, 'Main by', GR.select ([{ id: 'picture', label: 'Picture' }, { id: 'ddc', label: 'DDC' }, { id: 'wire', label: 'Wire' }], dim0.mainHow, (v) => GR.send ({ op: 'bright.set', what: 'mainHow', value: v }), 'Main by')),
-            h ('label', { class: 'inline' }, 'Sw scr by', GR.select ([{ id: 'picture', label: 'Picture' }, { id: 'backlight', label: 'Backlight' }], dim0.swHow, (v) => GR.send ({ op: 'bright.set', what: 'swHow', value: v }), 'Sw scr by'))),
+            h ('label', { class: 'inline' }, 'Sw scr by', GR.select ([{ id: 'picture', label: 'Picture' }, { id: 'backlight', label: 'Backlight' }], dim0.swHow, (v) => GR.send ({ op: 'bright.set', what: 'swHow', value: v }), 'Sw scr by')),
+            // Night by the clock and Saver by the power sense wire (5 Dec 2026, docs/brightness.md).
+            h ('label', { class: 'inline' }, 'Night by', GR.select ([{ id: 'off', label: 'Hand' }, { id: 'sunset', label: 'Sunset' }, { id: 'time', label: 'Time' }], dim0.auto || 'off', (v) => GR.send ({ op: 'bright.set', what: 'auto', value: v }), 'Night by')),
+            h ('label', { class: 'inline' }, 'Night at', GR.select (dimTimes, dim0.nightAt, (v) => GR.send ({ op: 'bright.set', what: 'nightAt', value: Number (v) }), 'Night at')),
+            h ('label', { class: 'inline' }, 'Saver by', GR.select ([{ id: 'hand', label: 'Hand' }, { id: 'wire', label: 'Wire' }], dim0.saverAuto ? 'wire' : 'hand', (v) => GR.send ({ op: 'bright.set', what: 'saverAuto', value: v === 'wire' }), 'Saver by'))),
+        dimAuto,
         dimNote) : null;
     const drawDim = (l) =>
     {
         const x = l.dim || {};
+        const autoText = [x.nightText || '', x.saverAuto ? (x.power === 'mains' ? 'On the mains.' : x.power === 'bank' ? 'No mains: on the bank.' : '') : ''].filter (Boolean).join (' ');
+        dimAuto.hidden = ! autoText;
+        if (dimAuto.textContent !== autoText) dimAuto.textContent = autoText;
         dimNote.hidden = ! x.note;
         if (x.note && dimNote.textContent !== x.note) dimNote.textContent = x.note;
     };

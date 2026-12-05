@@ -296,6 +296,9 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 | **Main**, **Sw scr** (Brightness) | How bright the main screen and the 18 small switch screens look, 10 to 100, in the set-up in use. |
 | **Wake**, **For** | A touch on the board's screen or any knob lights a dimmed main screen up, for that many seconds after the last touch. Footswitches never wake it. |
 | **Main by**: **Picture**, **DDC**, **Wire** | How the main screen is dimmed: the page darkening itself, the screen's own backlight down its HDMI lead, or a dimming wire from the controller's pin 7. |
+| **Night by**: **Hand**, **Sunset**, **Time** | When Day turns to Night by itself: never, at sunset (worked out for Hobart from the date, no internet needed), or at the **Night at** time. Day comes back at sunrise. |
+| **Night at** | The time Night begins when **Night by** is Time (7:00 pm to start with). |
+| **Saver by**: **Hand**, **Wire** | Wire: with the power sense wire fitted (controller pin 20), Saver comes on by itself when the mains goes and leaves when it returns. |
 | **Sw scr by**: **Picture**, **Backlight** | How the small screens are dimmed: the controller darkening their picture, or a transistor on the controller's pin 6 switching their backlight. |
 | **Recover** | A health line that is only there after a crash: what came back at this start (the song, how many loops), or amber when the drive will not take the loop files (`docs/crash-recovery.md`). |
 | **Keep loops** | Crash recovery: copy each finished loop to the computer's drive, so it comes back, stopped, if the app crashes and starts again. |

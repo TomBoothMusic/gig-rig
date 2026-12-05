@@ -6,7 +6,11 @@
 #include "SongBook.h"
 #include "SwitchScreens.h"
 
+#include "HealthLog.h"
+
+#include "../firmware/shared/BoardControls.h"
 #include "../firmware/shared/BoardPins.h"
+#include "../firmware/shared/PowerSense.h"
 #include "../firmware/shared/ScreenDimmer.h"
 
 #include <functional>
@@ -24,6 +28,7 @@ void runBrightnessSelfTest (const std::function<void (bool, const juce::String&)
 {
     namespace dm = gigrig::dimmer;
     namespace pn = gigrig::pins;
+    namespace bc = gigrig::board;
 
     // ---- the shared sums ----
     {
@@ -227,6 +232,11 @@ void runBrightnessSelfTest (const std::function<void (bool, const juce::String&)
         s.switchHow = Brightness::switchByBacklight;
         s.wake = false;
         s.wakeSeconds = 20;
+        s.nightBy = Brightness::nightByTime;
+        s.nightMinutes = 19 * 60 + 30;
+        s.latitude = -41.44;
+        s.longitude = 147.14;
+        s.saverByWire = true;
         b.setSettings (s);
         const auto text = b.stateText();
 
@@ -236,6 +246,14 @@ void runBrightnessSelfTest (const std::function<void (bool, const juce::String&)
         check (c.settings() == s && text.contains ("mode = saver") && text.contains ("night main = 25") && text.contains ("saver switches = 45")
                  && text.contains ("main by = wire") && text.contains ("switches by = backlight") && text.contains ("wake = off") && text.contains ("wake seconds = 20"),
                "brightness: its file brings every setting back, in the words it has always used, and a line from a newer build is passed over");
+
+        Brightness older;
+        older.setUseRealThreads (false);
+        older.loadStateText ("mode = night\nnight main = 25\nwake = on\n");
+        check (text.contains ("night by = time") && text.contains ("night time = 19:30") && text.contains ("latitude = -41.44") && text.contains ("longitude = 147.14")
+                 && text.contains ("saver by = wire") && older.settings().nightBy == Brightness::nightBySunset && older.settings().nightMinutes == 19 * 60
+                 && ! older.settings().saverByWire && older.settings().latitude == -42.88 && older.settings().main[Brightness::night] == 25,
+               "brightness: the file keeps Night by itself, its time, the place and Saver by itself; a file from before them starts at sunset in Hobart with the wire off");
 
         Brightness d;
         d.setUseRealThreads (false);
@@ -259,6 +277,166 @@ void runBrightnessSelfTest (const std::function<void (bool, const juce::String&)
         e.runDdc = [] (int) { return juce::String(); };
         e.setSettings (es);
         check (pictureNote && e.note().isEmpty(), "brightness: Saver with only darkened pictures says that no power is saved, and says nothing once a backlight is dimmed");
+    }
+
+    // ---- Night by the clock (Tom, 5 Dec 2026): sunset from the date and the place, or a set time ----
+    {
+        const auto near = [] (int minutes, int hour, int minute) { return std::abs (minutes - (hour * 60 + minute)) <= 6; };
+        const auto hobartSummer = Brightness::nightTimes ({}, 338, 660);      // 5 December, daylight saving
+        const auto hobartWinter = Brightness::nightTimes ({}, 171, 600);      // 21 June
+        check (hobartSummer.bySun && near (hobartSummer.begins, 20, 36) && near (hobartSummer.ends, 5, 27),
+               "brightness: sunset in Hobart on 5 December is worked out as about 8:36 pm and sunrise about 5:27 am (got "
+                 + rigclock::text (hobartSummer.begins) + " and " + rigclock::text (hobartSummer.ends) + ")");
+        check (hobartWinter.bySun && near (hobartWinter.begins, 16, 43) && near (hobartWinter.ends, 7, 42),
+               "brightness: and on 21 June about 4:43 pm and 7:42 am (got " + rigclock::text (hobartWinter.begins) + " and " + rigclock::text (hobartWinter.ends) + ")");
+
+        const auto equator = Brightness::sunTimes (79, 0.0, 0.0);
+        const auto farNorth = Brightness::sunTimes (171, 80.0, 20.0);
+        check (equator.ok && std::abs (equator.riseUtc - 6 * 60) <= 15 && std::abs (equator.setUtc - 18 * 60) <= 15 && ! farNorth.ok,
+               "brightness: on the equator the sun rises and sets near six, and where it does not set at all the sums say so");
+
+        Brightness::Settings byTime;
+        byTime.nightBy = Brightness::nightByTime;
+        const auto timed = Brightness::nightTimes (byTime, 338, 660);
+        Brightness::Settings north;
+        north.latitude = 80.0;
+        north.longitude = 20.0;
+        const auto noSun = Brightness::nightTimes (north, 171, 120);
+        check (! timed.bySun && timed.begins == 19 * 60 && timed.ends == hobartSummer.ends && ! noSun.bySun && noSun.begins == 19 * 60 && noSun.ends == 6 * 60,
+               "brightness: by a set time Night begins at 7 pm and still ends at sunrise; with no sunset to be had it falls back to the set time and 6 am");
+        check (Brightness::isDarkAt (21 * 60, timed) && Brightness::isDarkAt (2 * 60, timed) && ! Brightness::isDarkAt (12 * 60, timed)
+                 && ! Brightness::isDarkAt (19 * 60 - 1, timed) && Brightness::isDarkAt (19 * 60, timed) && ! Brightness::isDarkAt (timed.ends, timed)
+                 && Brightness::isDarkAt (3 * 60, { 2 * 60, 5 * 60, false }) && ! Brightness::isDarkAt (6 * 60, { 2 * 60, 5 * 60, false }),
+               "brightness: dark runs from Night's time round midnight to sunrise");
+
+        Brightness b;
+        b.setUseRealThreads (false);
+        b.memoryOnDisk = false;
+        std::vector<int> pages;
+        b.onOutput = [&pages] (const Brightness::Output& o) { pages.push_back (o.pagePercent); };
+        b.setSettings (b.settings());
+        const bool untouched = b.settings().nightBy == Brightness::nightBySunset && b.darkNow() == -1 && b.nightText().isEmpty();
+        b.clockTick (12 * 60, 338, 660);
+        const bool noon = b.settings().mode == Brightness::day && b.darkNow() == 0;
+        b.clockTick (20 * 60, 338, 660);
+        const bool stillLight = b.settings().mode == Brightness::day;
+        b.clockTick (20 * 60 + 45, 338, 660);
+        check (untouched && noon && stillLight && b.settings().mode == Brightness::night && b.darkNow() == 1 && pages.back() == 30
+                 && b.nightText().startsWith ("Night at 8:3") && b.nightText().contains ("(sunset)") && b.nightText().contains ("Day at 5:2"),
+               "brightness: with Night at sunset, Day turns to Night by itself once the sun is down in Hobart, and not at 8 pm in December (" + b.nightText() + ")");
+
+        b.setMode (Brightness::day);        // Tom wants it bright after all
+        b.clockTick (22 * 60, 338, 660);
+        b.clockTick (23 * 60 + 59, 338, 660);
+        b.clockTick (1, 339, 660);
+        const bool handStays = b.settings().mode == Brightness::day;
+        b.clockTick (7 * 60, 339, 660);
+        const bool morning = b.settings().mode == Brightness::day && b.darkNow() == 0;
+        b.clockTick (21 * 60, 339, 660);
+        const bool nextEvening = b.settings().mode == Brightness::night;
+        b.clockTick (6 * 60, 340, 660);
+        check (handStays && morning && nextEvening && b.settings().mode == Brightness::day,
+               "brightness: a set-up picked by hand after dark stays until the next crossing; Night turns back to Day at sunrise");
+
+        // Saver is left alone by the clock, and a rig started after dark goes to Night on the clock's first turn.
+        b.setMode (Brightness::saver);
+        b.clockTick (21 * 60, 340, 660);
+        const bool saverKept = b.settings().mode == Brightness::saver;
+        Brightness late;
+        late.setUseRealThreads (false);
+        late.setSettings (late.settings());
+        late.clockTick (22 * 60, 338, 660);
+        check (saverKept && late.settings().mode == Brightness::night, "brightness: the clock never takes the rig out of Saver, and a rig started after dark goes to Night at once");
+
+        auto s = late.settings();
+        s.nightBy = Brightness::nightByHand;
+        s.mode = Brightness::day;
+        late.setSettings (s);
+        late.clockTick (22 * 60, 338, 660);
+        late.clockTick (23 * 60, 338, 660);
+        const bool offDoesNothing = late.settings().mode == Brightness::day && late.darkNow() == -1 && late.nightText().isEmpty();
+        s.nightBy = Brightness::nightByTime;
+        late.setSettings (s);
+        late.clockTick (18 * 60 + 59, 338, 660);
+        const bool before = late.settings().mode == Brightness::day;
+        late.clockTick (19 * 60, 338, 660);
+        const bool atSeven = late.settings().mode == Brightness::night && late.nightText().startsWith ("Night at 7:00 pm, Day at 5:2");
+        s = late.settings();
+        s.mode = Brightness::day;
+        s.nightMinutes = 19 * 60 + 30;
+        late.setSettings (s);
+        late.clockTick (19 * 60 + 10, 338, 660);
+        const bool notYet = late.settings().mode == Brightness::day;
+        late.clockTick (19 * 60 + 30, 338, 660);
+        check (offDoesNothing && before && atSeven && notYet && late.settings().mode == Brightness::night,
+               "brightness: switched off the clock changes nothing; by a set time Night comes at 7 pm, or at whatever time is set");
+    }
+
+    // ---- Saver by the power sense wire (Tom, 5 Dec 2026) ----
+    {
+        namespace pw = gigrig::power;
+
+        // The controller's side, on a pretend pin.
+        pw::MainsWatcher w;
+        std::vector<std::pair<int, uint32_t>> said;
+        const auto run = [&] (bool high, uint32_t from, uint32_t to) { for (uint32_t t = from; t < to; ++t) if (const int v = w.read (high, t)) said.push_back ({ v, t }); };
+        run (true, 1000, 1400);
+        run (false, 1400, 1450);        // a plug bouncing on its way in
+        run (true, 1450, 6000);
+        const bool first = said.size() == 3 && said[0] == std::make_pair (pw::onMains, (uint32_t) 1950) && said[1].second == 3950 && said[2].second == 5950;
+        run (false, 6000, 7000);
+        check (first && said.size() == 4 && said[3] == std::make_pair (pw::onBank, (uint32_t) 6500),
+               "power sense: the controller says mains or bank once the pin has held still for half a second, and again every two seconds");
+        check (pw::pinMillivolts (16500) >= pw::surelyHighMillivolts && pw::pinMillivolts (19000) >= pw::surelyHighMillivolts && pw::pinMillivolts (20000) <= pw::pinMaxMillivolts
+                 && pw::pinMillivolts (0) == 0 && pw::isSourceMessage (1, 103) && ! pw::isSourceMessage (2, 103) && ! pw::isSourceMessage (1, 102)
+                 && ! bc::isCheckMessage (1, 103) && bc::decode (1, 103, 127).kind == bc::Event::none && ! dm::isDimmerMessage (1, 103),
+               "power sense: its two resistors give the pin a sure \"on\" from a 16.5 to 20 volt supply without going over the pin's 3.3 volts, and CC 103 is nobody else's number");
+        check (pn::jobsOnBoard (pn::powerSense) == 1 && pn::powerSense != pn::pad + 1 && pn::powerSense != pn::pad - 1, "power sense: its pin has no other job and is not beside the kick pad's");
+
+        Brightness b;
+        b.setUseRealThreads (false);
+        b.memoryOnDisk = false;
+        auto s = b.settings();
+        s.nightBy = Brightness::nightByHand;
+        b.setSettings (s);
+        b.powerHeard (pw::onBank);
+        const bool offIgnores = b.settings().mode == Brightness::day && b.powerNow() == pw::onBank && ! b.settings().saverByWire;
+        s.saverByWire = true;
+        b.setSettings (s);
+        const bool atOnce = b.settings().mode == Brightness::saver;
+        b.setMode (Brightness::day);        // a wedding in the sun on a bank: Tom wants it bright
+        b.powerHeard (pw::onBank);
+        b.powerHeard (pw::onBank);
+        b.powerHeard (64);                  // not a value the controller sends
+        const bool handStays = b.settings().mode == Brightness::day;
+        b.powerHeard (pw::onMains);
+        const bool mainsKeeps = b.settings().mode == Brightness::day;
+        b.setMode (Brightness::night);
+        b.powerHeard (pw::onBank);
+        const bool toSaver = b.settings().mode == Brightness::saver;
+        b.powerHeard (pw::onMains);
+        check (offIgnores && atOnce && handStays && mainsKeeps && toSaver && b.settings().mode == Brightness::night,
+               "brightness: Saver by itself is off until switched on; then the mains going puts the rig in Saver, the mains returning puts back what was in use, and a set-up picked by hand in between stays");
+        check (b.note().isEmpty() && Brightness().note().isEmpty(), "brightness: nothing is said about the wire once the controller has spoken, or while Saver by itself is off");
+
+        // With the clock asked too: back on the mains goes to what the clock says, and Saver after dark is no brighter than Night.
+        Brightness c;
+        c.setUseRealThreads (false);
+        auto cs = c.settings();
+        cs.saverByWire = true;
+        c.setSettings (cs);
+        const bool waiting = c.note().contains ("has not said");
+        c.clockTick (12 * 60, 338, 660);
+        c.powerHeard (pw::onBank);
+        const bool dayOnBank = c.settings().mode == Brightness::saver && c.output().pagePercent == 50 && c.output().pictureLevel == dm::levelForPercent (50);
+        c.clockTick (21 * 60, 338, 660);
+        const bool darkOnBank = c.settings().mode == Brightness::saver && c.output().pagePercent == 30 && c.output().pictureLevel == dm::levelForPercent (30);
+        c.wake (1000);
+        const bool wakes = c.isAwake() && c.output().pagePercent == 100 && c.output().pictureLevel == dm::levelForPercent (30);
+        c.tick (20000);
+        c.powerHeard (pw::onMains);
+        check (waiting && dayOnBank && darkOnBank && wakes && c.settings().mode == Brightness::night,
+               "brightness: on a bank after dark each screen takes the dimmer of Saver and Night, a touch still wakes the main screen, and back on the mains the clock's set-up returns");
     }
 
     // ---- the levels ride on the switch screens' lead: off sends nothing, on sends them when they change ----
@@ -372,6 +550,19 @@ void runBrightnessSelfTest (const std::function<void (bool, const juce::String&)
                      && ! fine (cmd ("{\"op\":\"bright.set\",\"what\":\"command\",\"value\":\"ddcutil\"}")) && ! fine (cmd ("{\"op\":\"bright.mode\",\"mode\":\"dusk\"}"))
                      && b.settings().mainHow == Brightness::mainByDdc && b.settings().mode == Brightness::night,
                    "remote: only the ways of dimming built in can be chosen from a screen: the page can never name a program to run");
+
+            d = api.live()["dim"];
+            const bool starts = d["auto"].toString() == "sunset" && (int) d["nightAt"] == 19 * 60 && ! (bool) d["saverAuto"] && d["power"].toString().isEmpty();
+            b.powerHeard (power::onMains);
+            check (starts && fine (cmd ("{\"op\":\"bright.set\",\"what\":\"auto\",\"value\":\"time\"}")) && b.settings().nightBy == Brightness::nightByTime
+                     && fine (cmd ("{\"op\":\"bright.set\",\"what\":\"nightAt\",\"value\":1170}")) && b.settings().nightMinutes == 1170
+                     && fine (cmd ("{\"op\":\"bright.set\",\"what\":\"saverAuto\",\"value\":true}")) && b.settings().saverByWire
+                     && fine (cmd ("{\"op\":\"bright.set\",\"what\":\"lat\",\"value\":-41.44}")) && fine (cmd ("{\"op\":\"bright.set\",\"what\":\"lon\",\"value\":147.14}"))
+                     && std::abs (b.settings().latitude + 41.44) < 0.001 && std::abs (b.settings().longitude - 147.14) < 0.001
+                     && ! fine (cmd ("{\"op\":\"bright.set\",\"what\":\"auto\",\"value\":\"dusk\"}")) && b.settings().nightBy == Brightness::nightByTime
+                     && api.live()["dim"]["auto"].toString() == "time" && (int) api.live()["dim"]["nightAt"] == 1170 && (bool) api.live()["dim"]["saverAuto"]
+                     && api.live()["dim"]["power"].toString() == "mains",
+                   "remote: the live data carries Night by itself, its time, Saver by itself and what the rig runs from, and bright.set sets them and the place");
 
             engine.rigLock().lock ("the self-test");
             const bool refused = ! fine (cmd ("{\"op\":\"bright.mode\",\"mode\":\"day\"}")) && ! fine (cmd ("{\"op\":\"bright.wake\"}")) && b.settings().mode == Brightness::night && ! b.isAwake();
