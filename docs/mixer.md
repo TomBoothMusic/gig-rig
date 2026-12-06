@@ -127,8 +127,8 @@ What each part holds:
   (so an obvious reverb on a voice stays clean), an **EQ on what goes into it** (the sliders
   starting **Into it**: a low shelf, two bands and a high shelf), how much goes into each
   monitor, and the effect's own sliders. The strip's fader is how loud it comes back. The tick
-  box **Belong to this song, not the venue** is explained below.
-- **An output:** which return it goes out on, mono or stereo, and its blocks: **EQ**,
+  box **Belong to this song, not the act** is explained below.
+- **An output:** which socket it goes out on (see "The output sockets" below), mono or stereo, and its blocks: **EQ**,
   **Notches** (six narrow cuts for feedback and room booms), **Compressor**, **Bus comp**,
   **Tape**, **Limiter** and **Speaker delay**. Monitors also choose whether their sends are
   taken before or after the channel faders, and **from where in each channel**.
@@ -362,8 +362,8 @@ use stay with the rig, as the main's do.
 
 A song can set how much of a channel goes to a reverb or a delay. It can also say which
 reverb or delay one of the mixer's four effects is and how that is set (next section). It
-changes nothing else in the mixer: **the venue keeps** each effect's EQ, cuts and levels, and
-the main output.
+changes nothing else in the mixer: **the act keeps** each effect's EQ and cuts, **the venue
+keeps** its level and the main output.
 
 1. Load the song. On the **Mixer** tab press **Open** under the channel (say **Vocal**), then **Sends**.
 2. Tick **Belong to this song, not the act** (on screen: **FX sends: Per song (not act)**). The four reverb and delay sends are now marked
@@ -384,13 +384,13 @@ Tom's decision, 27 Nov 2026: the vocal's delay and reverb and the acoustic's roo
 mixer, after the looper, and a song that has its own delay time or its own tape echo keeps it.
 
 1. Load the song. On the **Mixer** tab press **FX**, then **Open** under the effect (say **Vocal delay**), then **Levels**.
-2. Tick **Belong to this song, not the venue** (on screen: **Type + settings: Per song (not venue)**). The **Effect** box now reads **Effect (this
+2. Tick **Belong to this song, not the act** (on screen: **Type + settings: Per song (not act)**; it read "not venue" before 6 Dec 2026). The **Effect** box now reads **Effect (this
    song's)**.
 3. Choose the delay or reverb and set its sliders.
 4. On the **Songs** tab press **Keep these sounds for this song**. The song's file gets a line
    such as `mixer effect = Vocal delay / tapedelay / time = 121.30 / feedback = 19.60 / ...`.
 
-When another song loads, the venue's own effect comes back, unless that song has a line of its
+When another song loads, the act's own effect comes back, unless that song has a line of its
 own. The **Default sounds** file may have these lines too. By hand a line reads
 `mixer effect = which one / the effect's id / setting = value / ...`, with the effect by name
 or number (`fx 2`); a setting left out takes the effect's own starting value. The ids the
@@ -402,7 +402,7 @@ Default sounds file) and nothing else in the file changes.
 
 **Back to default for this song**, beside them, is the way back: it takes the loaded song's own
 line for that one effect out of its file, and nothing else, so the song follows the Default
-sounds again (or the venue's own effect, where the Default sounds have none). Use it when a
+sounds again (or the act's own effect, where the Default sounds have none). Use it when a
 reverb moves about too much from song to song. So the three buttons are: **Save to this song**
 (this song gets its own), **Save as default** (every song without its own follows it) and
 **Back to default for this song** (this song stops having its own).
@@ -433,7 +433,7 @@ Which mixer effect is which is worked out from names: a channel with "vocal" in 
 to the reverb and the delay with "vocal" in their names, any other channel to the reverb
 without. If no mixer effect has "vocal" in its name, the places the mixer starts with are used:
 effect 1 for the vocal's reverb, 2 for the vocal's delay, 3 for the instruments' room. A mixer
-effect that is switched off is switched on (save the venue to keep it on). A chain meets the
+effect that is switched off is switched on (save the act to keep it on). A chain meets the
 channel whose **Comes from** socket is the chain's socket, or failing that the channel with the
 chain's name. The line under **What happened** and the report say how each chain met the mixer,
 and why when nothing moved. With the mixer off the moved effects are not heard.
@@ -530,8 +530,8 @@ Four kinds, loaded independently, as in the design. They are small text files in
 
 | Kind | Holds | Loading it leaves alone |
 |---|---|---|
-| **Act** | The mix, everything before the main fader. Every channel: what is plugged in where, which are on, names, levels, EQ, gate, compressors, every send, record points. And the main output's compressor, bus compressor and tape | the venue and the monitors |
-| **Venue / PA** | What the room changes. The main output's EQ, notches, limiter, speaker delay and level, the four reverbs and delays with their levels, and the two fills (never their sockets) | the act (so every channel and the main output's compressors and tape) and the monitors |
+| **Act** | The mix, everything before the main fader. Every channel: what is plugged in where, which are on, names, levels, EQ, gate, compressors, every send, record points. The main output's compressor, bus compressor and tape. And the sound of the four reverbs and delays: which each one is, its settings, EQ and cuts (not its level) | the venue and the monitors |
+| **Venue / PA** | What the room changes. The main output's EQ, notches, limiter, speaker delay and level, the level of each of the four reverbs and delays (nothing else of them), and the two fills (never their sockets) | the act (so every channel, the main output's compressors and tape, and the sound of each reverb and delay) and the monitors |
 | **Monitors** | Both monitor outputs: where they go, mono or stereo, wedge or in-ears, processing | the act and the venue |
 | **Output** | One output's processing, loadable into any output | everything else, and that output's level and sockets |
 
@@ -558,20 +558,58 @@ neither ever touches the other's half.
   fills and the reverbs and delays), and the main output's **compressor, bus compressor and
   tape**. Those three travel with the act because more players or fewer hit them harder or
   softer. A duo partner who needs more reverb than Tom has it in the act, as a send.
+  **The sound of the four reverbs and delays is the act's too** (Tom, 6 Dec 2026: "I'll adjust
+  the reverb sound as part of the mix"): which reverb or delay each one is, its settings, the
+  EQ on what goes into it, the cuts on its wet sound, whether it is on, and how much of it goes
+  to each monitor.
 - **The venue is the room.** The main output's **EQ** (the same curve that opens full screen
   for walking the room), **notches**, **limiter** (on or off, and where it is set), speaker
-  delay and level, the two fills, and the four reverbs and delays. The **level of each reverb
-  and delay** (its fader in the FX bank) is how much reverb this room gets in total: turn it
-  down in a hall that rings and up outdoors, and the balance from channel to channel stays the
-  act's.
-- Loading a venue changes no channel and no main compressor. Loading an act changes no main
-  EQ, notch, limiter or reverb level. Both are checked on every build.
+  delay and level, the two fills, and **the level of each reverb and delay** (its fader in the
+  FX bank) and nothing else of them. That level is how much reverb this room gets in total:
+  turn it down in a hall that rings and up outdoors, and the balance from channel to channel
+  and the reverb's own sound stay the act's.
+- Loading a venue changes no channel, no main compressor and nothing of a reverb or delay but
+  its level. Loading an act changes no main EQ, notch, limiter or reverb level. Both are
+  checked on every build.
+- **The main level never jumps up** when a venue loads (Tom kept this rule, 6 Dec 2026): a
+  venue saved louder leaves the level where it is and says by how much it differs.
+- A star beside **Venue** appears when a reverb's or delay's level moves; a change to its sound
+  puts the star beside **Act**.
 - A star beside **Act** now also appears when a main compressor or the tape moves, and those
   no longer put a star beside **Venue**.
 
 A venue file still holds the whole main chain, so a build from before this reads it as it
 always did; this build passes over the compressors and tape in it. An act saved before this
 has no main compressors in it and leaves them as they are until it is saved again.
+
+**After the 6 Dec 2026 change, save each act once.** Until then the reverbs' and delays' sounds
+were kept in the venue files, and an act saved before that day has none in it: loading one
+leaves the reverbs and delays as they stand. So with the reverbs sounding as you want them,
+press **Save** beside **Act**; from then on they come back with that act. Venue files still
+hold the whole of each reverb and delay for older builds; this build reads only the level.
+
+### The output sockets: Main L, Main R and Aux 1 to 6 (6 Dec 2026)
+
+The finished rig has eight output sockets, engraved **MAIN L**, **MAIN R** and **AUX 1** to
+**AUX 6** (Tom's decision, 6 Dec 2026).
+
+- **Main L and Main R are locked to the main mix.** On any interface but the CQ12T the main
+  mix always leaves on the first two outputs, in stereo, and no other output is offered them.
+- **Monitor 1, Monitor 2, Fill 1 and Fill 2 each choose one of Aux 1 to 6**, on the output's
+  own page: on the board's screen or a tablet open the output (Mixer, **Outputs**, **Open**),
+  press **Level**, and choose under **To**. On the laptop it is the **Output** box. A stereo
+  output (an in-ear mix) takes the socket chosen and the next one, shown as "Aux 1 + 2". A
+  channel's **Direct out** uses the same names.
+- **On the CQ12T nothing changes.** It is the test interface, its first two returns are two of
+  its own mono channels, and the test wiring sends the main mix to its USB pair. There the
+  boxes keep the CQ's names (Return 1 to 8) and the main mix stays where it was set. The saved
+  socket is never touched by the lock, so plugging the CQ back in finds everything as it was.
+- A side effect worth knowing: on the laptop's own sound card (no CQ plugged in) the main mix
+  now comes out of the laptop's speakers or headphones.
+- The report's output lines add the socket names when the lock is on, for example
+  `Main output: return 1 and 2 (Main L and Main R, locked)`.
+
+Not tried on a real eight-output interface until one is bought.
 
 **The Venue page** (the board's screen and the tablet: Mixer, **Presets**, **Venues**):
 

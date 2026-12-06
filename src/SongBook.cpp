@@ -2566,7 +2566,7 @@ juce::String SongBook::dropMixerEffect (int f)
     if (it != fromDefault.end())    mixer.setSongFx (f, it->effect);
     else                            mixer.clearSongFx (f);
 
-    const juce::String now = it != fromDefault.end() ? "the default sounds' " + name : "the venue's own " + name + " (the default sounds have none)";
+    const juce::String now = it != fromDefault.end() ? "the default sounds' " + name : "the act's own " + name + " (the default sounds have none)";
     note = had ? "\"" + e.shown() + "\" no longer has its own " + name + ", so it follows " + now + ". Nothing else in the song's file was changed."
                : "\"" + e.shown() + "\" had no " + name + " of its own in its file. It is set back to " + now + ".";
     changed();

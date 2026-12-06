@@ -148,14 +148,16 @@ namespace
             t << "[channel " << (c + 1) << " in-ear reverb]\n" << juce::String (s.iemVerb.toText());
     }
 
-    void writeFx (juce::String& t, int f, const MixFxSetup& s)
+    /** withLevel = false leaves out the "return" line: an act holds an effect's sound, the venue its level (Tom, 6 Dec 2026). */
+    void writeFx (juce::String& t, int f, const MixFxSetup& s, bool withLevel = true)
     {
         t << "[fx " << (f + 1) << "]\n";
         t << "name=" << s.name << "\n";
         t << "on=" << (s.on ? 1 : 0) << "\n";
         t << "lowcut=" << num (s.lowCutHz) << "\n";
         t << "highcut=" << num (s.highCutHz) << "\n";
-        t << "return=" << num (s.returnDb) << "\n";
+        if (withLevel)
+            t << "return=" << num (s.returnDb) << "\n";
         for (int m = 0; m < numMixMonitors; ++m)
             t << "monitor" << (m + 1) << "=" << num (s.monDb[(size_t) m]) << "\n";
         for (int m = 0; m < numMixFills; ++m)
@@ -622,6 +624,14 @@ juce::String mixOutputName (int output)
     return output == 0 ? "Main" : "Monitor " + juce::String (output);
 }
 
+juce::String outputSocketName (int returnIndex)
+{
+    if (returnIndex < 0 || returnIndex >= 8)
+        return {};
+
+    return returnIndex == 0 ? juce::String ("Main L") : returnIndex == 1 ? juce::String ("Main R") : "Aux " + juce::String (returnIndex - firstAuxReturn + 1);
+}
+
 MixerSetup defaultMixerSetup()
 {
     MixerSetup s;
@@ -841,8 +851,8 @@ void Mixer::pushOutput (int o, bool first)
     a.mono.store (s.mono);
     a.preFader.store (s.preFader);
     a.tap.store ((int) s.tap);
-    a.pair.store (s.pair);
-    a.firstReturn.store (s.firstReturn);
+    a.pair.store (outputPair (o));
+    a.firstReturn.store (outputSocket (o));
     a.inEars.store (isMonitorOutput (o) && s.inEars);
     a.follow.store (isFillOutput (o) && s.follow);
     pushInEars();
@@ -1155,10 +1165,31 @@ void Mixer::setFx (int f, const MixFxSetup& s)
     if (f < 0 || f >= numMixFx)
         return;
 
+    // An effect's level into the main mix is the venue's; everything else about it is the mix's own and travels with the act (Tom, 6 Dec 2026).
+    {
+        if (std::abs (now.fx[(size_t) f].returnDb - s.returnDb) > 1.0e-4f)
+            venueDirty = true;
+
+        juce::String was, is;
+        writeFx (was, f, now.fx[(size_t) f], false);
+        writeFx (is, f, s, false);
+        if (was != is)
+            actDirty = true;
+    }
+
     now.fx[(size_t) f] = s;
     pushFx (f);
-    venueDirty = true;
     markChanged();
+}
+
+void Mixer::setMainLocked (bool shouldBeLocked)
+{
+    if (mainLock == shouldBeLocked)
+        return;
+
+    mainLock = shouldBeLocked;
+    outs[0].pair.store (outputPair (0));
+    outs[0].firstReturn.store (outputSocket (0));
 }
 
 void Mixer::setOutput (int o, const MixOutputSetup& s)
@@ -1240,12 +1271,17 @@ juce::StringArray Mixer::venueList() const   { return presetNames (Preset::venue
 juce::String Mixer::actText() const
 {
     juce::String t ("# GigRig mixer: an ACT. The mix for one line-up, everything before the main fader: every channel (what is plugged in\n"
-                    "# where, names, levels, EQ, compressors, sends) and the main output's compressors and tape.\n"
-                    "# Loading it leaves the venue (the main EQ, notches, limiter, delay, the reverbs and delays) and the monitors alone.\n");
+                    "# where, names, levels, EQ, compressors, sends), the main output's compressors and tape, and the sound of the mixer's\n"
+                    "# reverbs and delays (which each one is, its settings, EQ and cuts). Loading it leaves the venue (the main EQ, notches,\n"
+                    "# limiter, delay, the level of each reverb and delay) and the monitors alone.\n");
     for (int c = 0; c < numMixChannels; ++c)
         writeChannel (t, c, now.channel[(size_t) c]);
     t << "[" << actMainSection << "]\n" << mainCompressorsText (now.output[0].chain);     // 4 Dec 2026
     writeRecord (t, now.rec);       // the recording mix is a balance of these channels, so it travels with them
+    // The sound of each reverb and delay is part of the mix (Tom, 6 Dec 2026). Its level (the "return" line) is the
+    // venue's and is not written here: loading an act leaves the level alone.
+    for (int f = 0; f < numMixFx; ++f)
+        writeFx (t, f, now.fx[(size_t) f], false);
     t << faderbanks::toText (banks, faderLimits());     // Tom's own fader banks (5 Dec 2026): a solo night's and a duo night's differ
     return t;
 }
@@ -1253,8 +1289,9 @@ juce::String Mixer::actText() const
 juce::String Mixer::venueText() const
 {
     juce::String t ("# GigRig mixer: a VENUE (or PA). What the room changes: the main output's EQ, notches, limiter, delay and level,\n"
-                    "# the fills, and the mixer's reverbs and delays. Loading it leaves the main output's compressors and tape\n"
-                    "# (they are written here only for older builds; they travel with the act), every channel and the monitors alone.\n");
+                    "# the fills, and the LEVEL of each of the mixer's reverbs and delays (the 'return' line). Loading it leaves the main\n"
+                    "# output's compressors and tape and the sound of each reverb and delay (they are written here only for older builds;\n"
+                    "# they travel with the act), every channel and the monitors alone.\n");
     writeOutput (t, 0, now.output[0], false);
     for (int f = 0; f < numMixFx; ++f)
         writeFx (t, f, now.fx[(size_t) f]);
@@ -1330,7 +1367,7 @@ juce::String Mixer::loadAct (const juce::String& name)
         for (int c = firstSpareChannel; c < numMixChannels; ++c)
             next.channel[(size_t) c] = fresh.channel[(size_t) c];
     }
-    if ((readInto (next, text, channelParts | recordParts) & channelParts) == 0)
+    if ((readInto (next, text, channelParts | recordParts | fxParts) & channelParts) == 0)
         return "'" + name + "' holds no channels.";
 
     now.channel = next.channel;
@@ -1338,6 +1375,17 @@ juce::String Mixer::loadAct (const juce::String& name)
     for (int c = 0; c < numMixChannels; ++c)
         pushChannel (c);
     pushRecord();
+
+    // The sound of each reverb and delay comes with the act (Tom, 6 Dec 2026): which one it is, its settings, EQ, cuts,
+    // on or off and where else it is sent. Its level into the main mix is the venue's and stays as it is.
+    // An act saved before that day has none and leaves them as they are.
+    for (int f = 0; f < numMixFx; ++f)
+    {
+        auto fxs = next.fx[(size_t) f];
+        fxs.returnDb = now.fx[(size_t) f].returnDb;
+        now.fx[(size_t) f] = fxs;
+        pushFx (f);
+    }
 
     // The main output's compressors and tape come with the act (more or fewer players hit them harder or softer).
     // An act saved before 4 Dec 2026 has none and leaves them as they are. Nothing else of the main output moves.
@@ -1580,9 +1628,13 @@ juce::String Mixer::applyVenue (const MixerSetup& from, const juce::String& name
     slowLevel.store (true);
     mainSet.store (idle);
 
-    now.fx = from.fx;
+    // Of the reverbs and delays a venue brings back the LEVEL of each and nothing else (Tom, 6 Dec 2026: "I'll adjust the
+    // reverb sound as part of the mix"). Which reverb, its settings, EQ and cuts are the act's and stay exactly as they are.
     for (int f = 0; f < numMixFx; ++f)
+    {
+        now.fx[(size_t) f].returnDb = from.fx[(size_t) f].returnDb;
         pushFx (f);
+    }
 
     // The fills come with the venue, on the rig's own sockets, and never louder in a jump either.
     for (int o = firstFillOutput; o < numMixOutputs; ++o)
@@ -2153,7 +2205,7 @@ juce::StringArray Mixer::warnings (const std::function<juce::String (int)>& sock
     {
         const auto& out = now.output[(size_t) o];
 
-        if (out.firstReturn < 0)
+        if (outputSocket (o) < 0)
         {
             if (o == 0)
                 w.add ("The main mix is not connected to any return, so nothing will be heard.");
@@ -2166,10 +2218,11 @@ juce::StringArray Mixer::warnings (const std::function<juce::String (int)>& sock
             if (other.firstReturn < 0)
                 continue;
 
-            const int a0 = out.firstReturn, a1 = out.firstReturn + (out.pair ? 1 : 0);
+            const int a0 = outputSocket (o), a1 = a0 + (outputPair (o) ? 1 : 0);
             const int b0 = other.firstReturn, b1 = other.firstReturn + (other.pair ? 1 : 0);
             if (a0 <= b1 && b0 <= a1)
-                w.add (mixOutputName (o) + " and " + mixOutputName (p) + " share a return, so they will be mixed together there.");
+                w.add (mainLock ? mixOutputName (o) + " and " + mixOutputName (p) + " share an output socket, so they will be mixed together there."
+                                : mixOutputName (o) + " and " + mixOutputName (p) + " share a return, so they will be mixed together there.");
         }
     }
 
@@ -2303,7 +2356,7 @@ juce::String Mixer::reportText() const
             for (const auto& p : effect.slots[0].params)
                 settings << " " << juce::String (p.first) << "=" << juce::String (p.second, 2);
         t << "Mixer effect " << (f + 1) << " " << s.name << ": " << (s.on ? "on" : "off") << ", " << (type != nullptr ? juce::String (type->name) : juce::String ("?"))
-          << (hasSongFx (f) ? " (this song's own; the venue's comes back with the next song)" : "") << (settings.isNotEmpty() ? " [" + settings.trim() + "]" : juce::String())
+          << (hasSongFx (f) ? " (this song's own; the act's comes back with the next song)" : "") << (settings.isNotEmpty() ? " [" + settings.trim() + "]" : juce::String())
           << ", wet low cut " << juce::String (s.lowCutHz, 0) << " Hz, wet high cut " << juce::String (s.highCutHz, 0) << " Hz, return " << dbText (s.returnDb);
         for (int m = 0; m < numMixMonitors; ++m)
             if (s.monDb[(size_t) m] > mixOffDb)
@@ -2318,8 +2371,14 @@ juce::String Mixer::reportText() const
     {
         const auto& s = now.output[(size_t) o];
         t << mixOutputName (o) << " output" << (o > 0 ? " (" + s.name + ")" : juce::String()) << ": ";
-        if (s.firstReturn < 0)  t << "not connected";
-        else                    t << "return " << (s.firstReturn + 1) << (s.pair ? " and " + juce::String (s.firstReturn + 2) : juce::String());
+        if (const int first = outputSocket (o); first < 0)
+            t << "not connected";
+        else
+        {
+            t << "return " << (first + 1) << (outputPair (o) ? " and " + juce::String (first + 2) : juce::String());
+            if (mainLock)       // the sockets by their engraved names (the main mix is locked to the first two on this interface)
+                t << " (" << outputSocketName (first) << (outputPair (o) && first + 1 < 8 ? " and " + outputSocketName (first + 1) : juce::String()) << (o == 0 ? ", locked" : "") << ")";
+        }
         t << ", " << (s.mono ? "mono" : "stereo") << ", level " << (s.mute ? juce::String ("MUTED") : dbText (s.levelDb));
         if (isMonitorOutput (o))
             t << ", " << (s.inEars ? "IN-EARS" : "wedge");

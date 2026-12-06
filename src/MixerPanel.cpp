@@ -157,8 +157,8 @@ MixerPanel::MixerPanel (AudioEngine& e) : engine (e), mixer (e.mixer())
     static const char* const presetWords[3] { "Act", "Venue / PA", "Monitors" };
     static const Mixer::Preset presetKinds[3] { Mixer::Preset::act, Mixer::Preset::venue, Mixer::Preset::monitors };
     static const char* const presetTips[3] {
-        "An act is the mix, everything before the main fader: every channel (what is plugged in where, names, levels, EQ, compressors, sends) and the main output's compressors and tape. Loading one leaves the venue and the monitors alone.",
-        "A venue is what the room changes: the main output's EQ, notches, limiter, delay and level, the fills, and the mixer's reverbs and delays with their levels. It fades in over a second, never jumps louder, and leaves the main compressors and every channel alone.",
+        "An act is the mix, everything before the main fader: every channel (what is plugged in where, names, levels, EQ, compressors, sends), the main output's compressors and tape, and the sound of the mixer's reverbs and delays (not their levels). Loading one leaves the venue and the monitors alone.",
+        "A venue is what the room changes: the main output's EQ, notches, limiter, delay and level, the fills, and the level of each of the mixer's reverbs and delays. It fades in over a second, never jumps louder, and leaves the main compressors, the sound of each reverb and delay and every channel alone.",
         "A monitor set-up is both monitor outputs: where they go, mono or stereo, their EQ, notches and limiter." };
 
     for (int i = 0; i < 3; ++i)
@@ -901,9 +901,10 @@ void MixerPanel::rebuildDetail()
         juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->refresh(); });
     };
 
+    // Off the CQ the sockets carry the names engraved on the rig: Main L, Main R, Aux 1 to 6 (Tom, 6 Dec 2026).
     std::vector<std::pair<int, juce::String>> returns { { noneId, "None" } };
     for (int r = 0; r < numReturns; ++r)
-        returns.push_back ({ r + 1, returnName (r) });
+        returns.push_back ({ r + 1, mixer.mainLocked() ? outputSocketName (r) : returnName (r) });
 
     if (s.kind == Kind::channel)
     {
@@ -1078,13 +1079,13 @@ void MixerPanel::rebuildDetail()
             }
         });
 
-        addToggle (2, 190, "Type + settings", "Per song (not venue)", mixer.hasSongFx (index), [this, index, later] (bool on)
+        addToggle (2, 190, "Type + settings", "Per song (not act)", mixer.hasSongFx (index), [this, index, later] (bool on)
         {
             if (on)     mixer.setSongFx (index, mixer.effectNow (index));
             else        mixer.clearSongFx (index);
 
-            note = on ? "This effect's own settings now belong to the song that is loaded. Set them, then press 'Keep these sounds for this song' on the Songs tab. Another song puts the venue's back."
-                      : "This effect is back to the venue's own. Press 'Keep these sounds for this song' on the Songs tab if the song's file should forget its own too.";
+            note = on ? "This effect's own settings now belong to the song that is loaded. Set them, then press 'Keep these sounds for this song' on the Songs tab. Another song puts the act's back."
+                      : "This effect is back to the act's own. Press 'Keep these sounds for this song' on the Songs tab if the song's file should forget its own too.";
             noteTicks = 0;
             later();
         });
@@ -1163,9 +1164,20 @@ void MixerPanel::rebuildDetail()
             addText (0, 110, "Name", o.name, [change] (juce::String t) { change ([&t] (MixOutputSetup& n) { n.name = t; }); });
 
         returns[0].second = "None";
-        addCombo (0, 200, "Output", returns, o.firstReturn >= 0 ? o.firstReturn + 1 : noneId,
-                  [change] (int id) { change ([id] (MixOutputSetup& n) { n.firstReturn = id == noneId ? -1 : id - 1; }); });
-        addToggle (0, 90, "Pair", "Stereo", o.pair, [change] (bool on) { change ([on] (MixOutputSetup& n) { n.pair = on; }); });
+        if (index == 0 && mixer.mainLocked())
+        {
+            // Main L and Main R are locked to the main mix: nothing to choose.
+            addCombo (0, 200, "Output", { { 1, "Main L + R (locked)" } }, 1, [] (int) {});
+        }
+        else
+        {
+            auto choices = returns;
+            if (mixer.mainLocked())         // the main's own two sockets are not offered to another output
+                choices.erase (choices.begin() + 1, choices.begin() + 1 + firstAuxReturn);
+            addCombo (0, 200, "Output", choices, o.firstReturn >= 0 ? o.firstReturn + 1 : noneId,
+                      [change] (int id) { change ([id] (MixOutputSetup& n) { n.firstReturn = id == noneId ? -1 : id - 1; }); });
+            addToggle (0, 90, "Pair", "Stereo", o.pair, [change] (bool on) { change ([on] (MixOutputSetup& n) { n.pair = on; }); });
+        }
         addToggle (0, 80, "Width", "Mono", o.mono, [change] (bool on) { change ([on] (MixOutputSetup& n) { n.mono = on; }); });
 
         if (isMonitorOutput (index))

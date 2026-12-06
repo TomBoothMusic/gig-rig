@@ -659,7 +659,7 @@ function fxItems (f)
     return [
         { ico: 'level', label: 'Levels', build: () => [
             h ('div', { class: 'row between' },
-                h ('span', { class: 'hint', text: e.song ? 'Song settings' : 'Venue settings' }),
+                h ('span', { class: 'hint', text: e.song ? 'Song settings' : 'Act settings' }),
                 h ('label', { class: 'inline' }, e.on ? 'On' : 'Off', GR.toggle (e.on, (on) => { e.on = on; GR.send ({ op: 'mix.fx', f, key: 'on', value: on }); GR.render(); }))),
             GR.level ('Return', e.ret, (v) => { e.ret = v; set ('ret', v); }),
             monitorsOf (m).map ((o, i) => GR.level ('To ' + o.name, e.mon[i], (v) => { e.mon[i] = v; set ('mon' + i, v); })),
@@ -667,8 +667,8 @@ function fxItems (f)
     ].concat (e.effect.map ((b, i) => blockItem ('mfx' + f + '.' + i, b, {
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'fx', i: f, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('mfxp' + f + '.' + i + id, { op: 'mix.param', where: 'fx', i: f, slot: i, id, value }),
-    }, () => h ('button', { class: 'btn', onclick: () => GR.ask ('Save this effect and its settings to the loaded song? The venue is not changed.', 'Save', () => GR.send ({ op: 'mix.keepFx', f })) }, 'Save to song'))), [
-        { ico: 'eq', label: 'Filters', title: 'Wet HPF / LPF (venue)', build: () => [
+    }, () => h ('button', { class: 'btn', onclick: () => GR.ask ('Save this effect and its settings to the loaded song? The act is not changed.', 'Save', () => GR.send ({ op: 'mix.keepFx', f })) }, 'Save to song'))), [
+        { ico: 'eq', label: 'Filters', title: 'Wet HPF / LPF (act)', build: () => [
             GR.param ({ id: 'lowCut', label: 'HPF', unit: 'Hz', min: 20, max: 2000, def: 180, kind: 'knob' }, e.lowCut, (v) => { e.lowCut = v; set ('lowCut', v); }),
             GR.param ({ id: 'highCut', label: 'LPF', unit: 'Hz', min: 1000, max: 20000, def: 9000, kind: 'knob' }, e.highCut, (v) => { e.highCut = v; set ('highCut', v); }) ] },
     ], e.eq.map ((b, i) => blockItem ('mfxeq' + f + '.' + i, b, {
@@ -702,6 +702,21 @@ function distanceParam (o, out)
         shown ];
 }
 
+/** Which socket an output leaves on (Tom, 6 Dec 2026): Main L and Main R are the main mix's own, every other output picks
+ *  one of Aux 1 to 6 (a stereo one takes that socket and the next). On the CQ, the test interface, the names are its returns. */
+function outSocketParam (o, out)
+{
+    const names = GR.state.mixer.outSockets;
+    if (! names) return null;
+    const label = (i) => names[i] + (out.pair && names[i + 1] ? ' + ' + names[i + 1].replace (/^(Aux|Ret|Main) /, '') : '');
+    if (out.locked) return h ('div', { class: 'param' }, h ('label', { text: 'To' }), h ('span', { class: 'hint', text: label (0) }));
+    const mainOnly = GR.state.mixer.outputs[0].locked ? 2 : 0;
+    const list = [{ id: 0, label: 'None' }].concat (names.map ((n, i) => ({ id: i + 1, label: label (i) })).filter ((x) => x.id > mainOnly));
+    return h ('div', { class: 'param' }, h ('label', { text: 'To' }),
+        GR.select (list, out.socket || 0, (v) => { out.socket = Number (v); out.connected = out.socket > 0;
+            GR.send ({ op: 'mix.out', o, key: 'socket', value: out.socket }, true).then (() => GR.render()); }, 'To'));
+}
+
 /** One output: its chain, then its level. */
 function outputItems (o)
 {
@@ -715,6 +730,7 @@ function outputItems (o)
     })).concat ([
         { ico: 'level', label: 'Level', build: () => [
             h ('p', { class: 'hint', text: (out.connected ? '' : 'No output socket set. ') + (out.mono ? 'Mono' : 'Stereo') + (o === 0 || out.isFill ? ' · venue' : ' · monitors') }),
+            outSocketParam (o, out),
             GR.level ('Level', out.level, (v) => { out.level = v; GR.sendValue ('out' + o, { op: 'mix.out', o, key: 'level', value: v }); }),
             // A monitor: wedge or in-ears, and its in-ear channels on and off (one that is off is not drawn on the faders).
             o > 0 && ! out.isFill ? [

@@ -295,6 +295,13 @@ juce::var RemoteApi::mixerJson()
     m->setProperty ("monitors", mixer.monitorsName());
     m->setProperty ("actChanged", mixer.actChanged());
     m->setProperty ("venueChanged", mixer.venueChanged());
+    // The eight output sockets by name (6 Dec 2026): Main L, Main R and Aux 1 to 6, or the CQ's own while it is the interface.
+    {
+        juce::Array<juce::var> names;
+        for (int r = 0; r < numReturns; ++r)
+            names.add (mixer.mainLocked() ? outputSocketName (r) : "Ret " + juce::String (r + 1));
+        m->setProperty ("outSockets", names);
+    }
     m->setProperty ("monitorsChanged", mixer.monitorsChanged());
     readLists();
     m->setProperty ("acts", strings (actList));
@@ -423,7 +430,10 @@ juce::var RemoteApi::mixerJson()
         o->setProperty ("level", tidy (out.levelDb));
         o->setProperty ("mute", out.mute);
         o->setProperty ("mono", out.mono);
-        o->setProperty ("connected", out.firstReturn >= 0);
+        o->setProperty ("connected", mixer.outputSocket (i) >= 0);
+        o->setProperty ("socket", mixer.outputSocket (i) + 1);          // 1 to 8, 0 = none (6 Dec 2026)
+        o->setProperty ("pair", mixer.outputPair (i));
+        o->setProperty ("locked", i == 0 && mixer.mainLocked());
         o->setProperty ("isFill", isFillOutput (i));
         o->setProperty ("inEars", out.inEars);
         o->setProperty ("follow", out.follow);
@@ -2073,6 +2083,18 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         else if (key == "inEars" && isMonitorOutput (i))    setMonitorInEars (out, (bool) value);
         else if (key == "follow" && isFillOutput (i))       out.follow = (bool) value;
         else if (key == "preFader" && i > 0)                out.preFader = (bool) value;
+        else if (key == "socket")
+        {
+            // Which socket an output leaves on (6 Dec 2026): 0 none, 1 to 8. Main L and Main R are the main mix's own.
+            const int socket = (int) value;
+            if (socket < 0 || socket > numReturns)
+                return "There is no output socket with that number.";
+            if (mixer.mainLocked() && i == 0)
+                return "The main mix always goes out on Main L and Main R.";
+            if (mixer.mainLocked() && socket > 0 && socket <= firstAuxReturn)
+                return "Main L and Main R belong to the main mix. Choose one of Aux 1 to 6.";
+            out.firstReturn = socket - 1;
+        }
         else                            return "An output has no \"" + key + "\".";
 
         mixer.setOutput (i, out);

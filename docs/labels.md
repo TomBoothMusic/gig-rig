@@ -168,19 +168,22 @@ The file names are unchanged, so old and new recordings sit together.
 | **Direct out** | Direct out for a sound crew |
 | **Stereo link** | Stereo (keys, a backing track) |
 | **FX sends: Per song (not act)** | Reverb and delay sends: Belong to this song, not the act |
-| **Type + settings: Per song (not venue)** | Which reverb or delay this is: Belong to this song, not the venue |
+| **Type + settings: Per song (not act)** | Which reverb or delay this is: Belong to this song, not the act (read "not venue" before 6 Dec 2026) |
 | **HPF (wet)**, **LPF (wet)** | Low cut and high cut on the wet sound |
 | **Send EQ: LS, A, B, HS** | Into it: low shelf, band A, band B, high shelf |
 | **Sends: Pre-fader** (an output) | Its sends are taken: Before the faders |
 | **Tap: Pre all, Post EQ, Post comp** | From where in each channel: before its processing, after its gate and EQ, after its compressors |
 | **Pair: Stereo** | Two returns: And the next one |
+| **To** (an output's Level page) | The output socket it leaves on. The main mix is fixed on Main L + R; the others choose None or one of Aux 1 to 6 (a stereo output takes that one and the next). |
+| **Main L**, **Main R**, **Aux 1** to **Aux 6** | The rig's eight output sockets, as engraved. On the CQ12T the boxes say **Ret 1** to **Ret 8** (the laptop: Return 1 to 8), its own returns. |
+| **Act settings**, **Song settings** (a mixer effect's page) | Whose this reverb or delay is: the act's own, or the loaded song's. |
 | **Inputs**, **FX**, **Outputs** (Mixer, faders page) | The three fader banks, as tabs (30 Nov 2026; were the headings INPUTS, FX, OUTPUTS over one row of strips) |
 | **-1**, **-0.1**, **+0.1**, **+1** (Mixer, faders page) | Moves the picked fader by that many dB, standing in for ENC 6. The arrow keys do the same: up and down 1 dB, with Shift 0.1 dB. |
 | **Open** (under a fader) | Opens that strip's own page |
 | **< Faders**, **<**, **>** (a strip's page) | Back to the faders; the strip before or after this one |
 | **Input**, **Sends** (a channel's page) | Its socket, name, Trim, Pan, Rec point, Direct out, IEM and link; its sends to monitors, fills and the four FX |
 | **Levels**, **Send EQ** (a mixer effect's page) | Its type, cuts and sends to monitors; the EQ on what goes into it |
-| **Output** (an output's page) | Which return it goes out on, stereo or mono, and its presets |
+| **Output** (an output's page) | Which socket it goes out on, stereo or mono, and its presets. The main's reads **Main L + R (locked)** off the CQ12T. |
 | **(off)** after a block's name | That block is switched out |
 | **Looper in** (Effects) | Looper hears it as |
 | **Monitor** (Effects) | Listen to |

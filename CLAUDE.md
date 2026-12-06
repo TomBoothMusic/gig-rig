@@ -104,7 +104,7 @@ venue, monitors, output) are text files in `Documents/GigRig/Mixer`: their secti
 keys and block ids are saved on Tom's disk, so never rename them, only add. A song may set a
 channel's sends to the mixer's reverbs and delays (`send =` lines, an overlay on the act) and
 which reverb or delay each of the mixer's four effects is and its settings (`mixer effect =`
-lines, an overlay on the venue; Tom's decision, 27 Nov 2026), and nothing else in the mixer:
+lines, an overlay on the act's own effect; Tom's decision, 27 Nov 2026), and nothing else in the mixer:
 **a song never changes the venue itself** (each effect's EQ, cuts and levels, the main output).
 Tom's split (27 Nov 2026): the song carries a reverb's or delay's own settings, the send level is
 the venue's choice. `moveToMixer` in `src/SongBook.cpp` (the Songs tab button) moves old songs over.
@@ -116,10 +116,16 @@ channel on its socket is on (Tom, 30 Nov 2026: both start on and come in by them
 **Fill 1 and Fill 2** (outputs 3 and 4, on no socket by default, saved with the venue): follow the main mix as
 the PA gets it with their own EQ, speaker delay (set in metres, plus `fillLeadMs`) and level, or take their own sends (an aux or sub).
 **What an act and a venue recall** (Tom's decision, 4 Dec 2026; `docs/mixer.md` has the section): **the act is the mix, everything before the
-main fader** (every channel with its names and every send, and the main output's compressor, bus compressor and tape, section
-`[main compressors]`); **the venue is the room** (the main output's EQ, notches, limiter, line delay and level, the fills, the four mixer effects
-with their levels). **A venue load must change no channel and no main compressor; an act load must change nothing of the venue** (checks).
-Venue files still hold the whole main chain for older builds. **Last time**: unsaved changes to the venue in use are kept in
+main fader** (every channel with its names and every send, the main output's compressor, bus compressor and tape, section
+`[main compressors]`, and since 6 Dec 2026 the SOUND of the four mixer effects: type, settings, EQ, cuts, on, monitor sends; `[fx N]` sections
+written without their `return` line); **the venue is the room** (the main output's EQ, notches, limiter, line delay and level, the fills, and
+of the four mixer effects their LEVEL only, `returnDb`; Tom, 6 Dec 2026). **A venue load must change no channel, no main compressor and nothing
+of a mixer effect but its level; an act load must change nothing of the venue; the main level never jumps up on a venue load** (checks).
+Venue files still hold the whole main chain and the whole of each effect for older builds; an act saved before 6 Dec leaves the effects as they are.
+**Output sockets** (Tom, 6 Dec 2026; `docs/mixer.md`, "The output sockets"): engraved MAIN L, MAIN R, AUX 1 to 6 (`outputSocketName`). On every
+interface but the CQ `AudioEngine::open` calls `Mixer::setMainLocked`: the main mix leaves on returns 1 and 2 whatever its saved socket says
+(never saved, the saved socket untouched: the CQ test wiring must come back as it was), other outputs choose Aux 1 to 6 (page: an output's
+Level page, **To**, `mix.out` key `socket`). **Unlocked (the CQ, every simulated device) nothing may change** (a check). **Last time**: unsaved changes to the venue in use are kept in
 `Venues/Last time/<name>.txt` (`Mixer::keepVenueLastTime`) and load with `mix.preset`'s `last`; saving the venue removes the copy. Page: Mixer,
 Presets, **Venues** (`venueSheet` in `remote/screens.js`). **Channel names**: the act's (`mix.name`), or a song's own while it is loaded
 (`channel name = 6 / Keys` in the song file, `Mixer::setSongNames`: only what the screens show). New sections, keys and the folder name are on Tom's disk: never rename.
