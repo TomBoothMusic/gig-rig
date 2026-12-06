@@ -471,13 +471,27 @@ function songPage (root, d)
             section ('After Rec', picks ('', [pick ('Play', d.recThenPlay, () => change ((x) => { x.recThenPlay = true; })), pick ('Dub', ! d.recThenPlay, () => change ((x) => { x.recThenPlay = false; }))])),
             section ('Rec start', picks ('', [pick ('Bar', d.quantise, () => change ((x) => { x.quantise = true; })), pick ('Now', ! d.quantise, () => change ((x) => { x.quantise = false; }))]))),
         section ('Tempo',
-            picks ('', [pick ('Free', ! GR.ui.draftTempo, () => { GR.ui.draftTempo = false; touch(); GR.render(); }, { sub: '1st loop sets it' }),
-                        pick ('Saved', !! GR.ui.draftTempo, () => { GR.ui.draftTempo = true; if (! (d.tempo >= 30)) d.tempo = 120; touch(); GR.render(); }, { sub: 'BPM below' })]),
+            picks ('', [pick ('Free', ! GR.ui.draftTempo, () => { GR.ui.draftTempo = false; touch(); GR.render(); }, { sub: '80 to 160 BPM' }),
+                        pick ('Guide', !! GR.ui.draftTempo, () => { GR.ui.draftTempo = true; if (! (d.tempo >= 30)) d.tempo = 120; touch(); GR.render(); }, { sub: 'About this fast' })]),
             GR.ui.draftTempo ? h ('div', { class: 'blevel' },
                 h ('button', { class: 'btn step', 'aria-label': 'Slower', onclick: () => tempo (d.tempo - 1) }, '−'),
                 h ('input', { type: 'number', min: 30, max: 300, step: 0.5, value: String (d.tempo), 'aria-label': 'BPM', onchange: (ev) => tempo (Number (ev.target.value) || 120) }),
                 h ('span', { class: 'hint', text: 'BPM' }),
-                h ('button', { class: 'btn step', 'aria-label': 'Faster', onclick: () => tempo (d.tempo + 1) }, '+')) : null));
+                h ('button', { class: 'btn step', 'aria-label': 'Faster', onclick: () => tempo (d.tempo + 1) }, '+'),
+                h ('button', { class: 'btn', 'aria-label': 'Tap the tempo', onclick: () => { const v = tapGuide(); if (v) tempo (v); } }, 'Tap')) : null));
+}
+
+// The Tap button beside a song's guide tempo: the average of up to the last four gaps; a gap of more than two
+// seconds starts again. Two taps are enough. Only fills in the BPM box (the guide for the first loop's bar count).
+const tapTimes = [];
+function tapGuide()
+{
+    const t = performance.now();
+    if (tapTimes.length && t - tapTimes[tapTimes.length - 1] > 2000) tapTimes.length = 0;
+    tapTimes.push (t);
+    while (tapTimes.length > 5) tapTimes.shift();
+    if (tapTimes.length < 2) return 0;
+    return 60000 * (tapTimes.length - 1) / (t - tapTimes[0]);
 }
 
 // ---------------------------------------------------------------- saving, copying, starting blank

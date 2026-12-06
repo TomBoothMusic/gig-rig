@@ -1077,6 +1077,34 @@ juce::var RemoteApi::live()
         l->setProperty ("feet", juce::var (fo));
     }
 
+    // ---- hold an effect switch: the board's screen opens that effect's page (EffectsRack::openAsk; docs/remote.md) ----
+    {
+        const auto ask = engine.effects().openAsk();
+        auto* oo = obj();
+        int slot = ask.slot;
+
+        if (ask.chain >= 0 && ask.chain < EffectsRack::numChains)
+        {
+            const auto& slots = engine.effects().chain (ask.chain).model().slots;
+
+            if (slot == EffectsRack::openTheAmp)
+            {
+                slot = -1;
+                for (int k = 0; k < (int) slots.size() && slot < 0; ++k)
+                    if (slots[(size_t) k].type == "amp")
+                        slot = k;
+            }
+
+            if (slot >= (int) slots.size())
+                slot = -1;
+        }
+
+        oo->setProperty ("n", ask.count);
+        oo->setProperty ("c", juce::jmax (0, ask.chain));
+        oo->setProperty ("i", slot);
+        l->setProperty ("fxo", juce::var (oo));
+    }
+
     // ---- the board's Adjust knob (ENC 6): running counts, which the board's screen (?board) follows ----
     {
         auto* ao = obj();

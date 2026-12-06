@@ -98,6 +98,17 @@ public:
     /** Any thread. True if the effects use this switch (so the looper must not); presses are
         carried out on the message thread. */
     bool takePedal (int sw, bool isDown, bool stillHeld = false);
+    /** Hold an effect switch to open that effect's page on the board's screen (Tom, 6 Dec 2026). A switch held
+        for the looper's two seconds asks for the page of what it switches: a slot's own page, or the chain's
+        pedalboard (slot -1) for chain on/off, compare, the toe switch and the drive steps, or the chain's amp
+        (slot openTheAmp) for the amp steps. Switches whose job IS the hold (wah, whammy, throw, harmony, pedal toe), tap and the test
+        take ask for nothing. Only a request for the screen: it changes nothing that is heard (the press itself
+        has already done its job). 'count' goes up by one with each request; any thread. */
+    static constexpr int openTheAmp = -2;
+    struct OpenAsk { int count = 0, chain = -1, slot = -1; };
+    OpenAsk openAsk() const noexcept    { return { openCount.load(), openChain.load(), openSlot.load() }; }
+    /** What a hold on this row would open: false for none. */
+    bool openTargetFor (const PedalAssign& a, int& chainOut, int& slotOut) const noexcept;
     /** Message thread: the same press or release carried out before this returns (takePedal hands
         it on and returns at once). tapMs is the moment of the press on the tap tempo's clock. For
         the virtual soundcheck, which makes a recording's switch presses again. */
@@ -346,6 +357,7 @@ private:
     juce::String pedalAssignText (const PedalAssign&, bool brief) const;
     bool rockPedal (int chain, const char* type, bool toeDown);
     std::atomic<double> tempoNow { 0.0 }, tappedBpm { 0.0 };
+    std::atomic<int> openCount { 0 }, openChain { -1 }, openSlot { -1 };
     std::atomic<bool> tempoFromLoop { false };
     juce::SpinLock tapLock;
     double lastTapMs = -1.0e9;

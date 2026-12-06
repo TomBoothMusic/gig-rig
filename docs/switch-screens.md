@@ -82,7 +82,7 @@ are not in this repository.
   that says it has more than three screens (the board program) gets screen N above board switch N;
   the bench's three screens still show the switches picked on the tab. SW 8 shows **Tuner**
   (purple when on) and SW 9 **Tap** with the tempo, unless the song's effects take them.
-- **Secondary jobs** (hold and double-press) are not shown, by Tom's choice: he plays those from memory.
+- **Secondary jobs** (hold and double-press) are not shown, by Tom's choice: he plays those from memory. Since 6 Dec 2026 a hold on an effect switch opens that effect's page on the board's screen (`docs/remote.md`).
 - **Real pedal pictures** sent from the computer. The messages have room for new kinds of item.
 - **The bass switch** as a job of its own: SW 7 is CTL3, which songs give the bass (an effects row).
 

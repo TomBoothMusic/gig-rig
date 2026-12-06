@@ -705,6 +705,29 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                    "remote: the switch rows are set from the page and the effects take those switches at once; a switch, chain or action that is not there is refused and changes nothing ("
                    + set["error"].toString() + " " + juce::String (a0.sw) + "/" + juce::String (a0.action) + " " + juce::String (a1.sw) + " " + juce::String (rows.size()) + ")");
             rack.takePedal (9, false);
+
+            // Hold an effect switch (6 Dec 2026): the live part asks the board's screen for that effect's page, once a hold,
+            // and the hold changes nothing in the chains. A switch whose job is the hold itself, and one the effects do not have, ask for nothing.
+            {
+                const auto fxo = [&api] { return api.live()["fxo"]; };
+                const int n0 = (int) fxo()["n"];
+                const auto slotsBefore = juce::JSON::toString (api.state()["effects"]["chains"]);
+                const int want = rack.chain (0).model().slots.size() > 1 ? 1 : -1;
+                const bool held = rack.takePedal (9, false, true);
+                const auto one = fxo();
+                const bool same = juce::JSON::toString (api.state()["effects"]["chains"]) == slotsBefore;
+                rack.takePedal (10, false, true);       // next amp on chain 2: its amp's page, or the chain's pedalboard
+                const auto two = fxo();
+                const bool noSwitch = ! rack.takePedal (3, false, true) && (int) fxo()["n"] == n0 + 2;
+                rack.setPedalAssign (1, { 10, 1, 6 });      // a wah rocked while held: the hold is its job
+                const bool wahKeeps = rack.takePedal (10, false, true) && (int) fxo()["n"] == n0 + 2;
+                rack.setPedalAssign (1, { 10, 1, 7 });
+                check (held && (int) one["n"] == n0 + 1 && (int) one["c"] == 0 && (int) one["i"] == want && same
+                         && (int) two["n"] == n0 + 2 && (int) two["c"] == 1 && noSwitch && wahKeeps,
+                       "remote: an effect switch held for two seconds asks the board's screen for that effect's page and changes nothing that is heard; a wah's hold and a looper switch ask for nothing ("
+                       + juce::JSON::toString (one, true) + " " + juce::JSON::toString (two, true) + ")");
+            }
+
             rack.setEnabled (wasEnabled);
 
             const auto songFile = songDir.getChildFile (juce::File::createLegalFileName (book.currentEntry().name) + ".txt");

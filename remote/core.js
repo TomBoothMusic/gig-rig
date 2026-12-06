@@ -139,6 +139,7 @@ const real =
         GR.live = l.l;
         GR.followBoardKnob (l.l && l.l.adj);
         startCheckAtPowerOn (l.l);
+        openEffectOnHold (l.l);
 
         if (l.v !== real.stateV)
         {
@@ -163,6 +164,7 @@ const demoBackend =
         if (changed) { GR.demoRig.changed = false; GR.state = GR.demoRig.state; }
         GR.live = GR.demoRig.live();
         startCheckAtPowerOn (GR.live);
+        openEffectOnHold (GR.live);
         return changed;
     },
     async report()   { return GR.demoRig.report(); },
@@ -815,6 +817,29 @@ function startCheckAtPowerOn (l)
     if (GR.state) GR.render (true);
 }
 GR.startCheckAtPowerOn = startCheckAtPowerOn;
+
+// ---- hold an effect switch: its page opens on the board's screen (Tom, 6 Dec 2026) ----
+// Live "fxo" is { n, c, i }: n goes up by one each time a switch that works an effect has been held for two
+// seconds, c is the chain and i the place of the effect (-1: the chain's pedalboard). Only the board's own
+// screen follows it, so a phone in a pocket or the tablet in someone's hands never changes page by itself.
+// The count seen when the page opens is only remembered: an old hold opens nothing, and neither does the app starting again.
+let fxOpenSeen = null;
+function openEffectOnHold (l)
+{
+    const o = l && l.fxo;
+    if (! o) return;
+    if (fxOpenSeen === null) { fxOpenSeen = o.n; return; }
+    const fresh = o.n > fxOpenSeen;      // a count that went down is the app starting again, not a hold
+    fxOpenSeen = o.n;
+    if (! fresh) return;
+    if (! GR.board || ! GR.state) return;
+    subPages.forEach ((k) => { GR.ui[k] = null; });
+    GR.ui.fxChain = o.c;
+    GR.ui.fxPage = o.i >= 0 ? { c: o.c, i: o.i } : null;
+    GR.ui.tab = 'effects';
+    GR.render (true);
+}
+GR.openEffectOnHold = openEffectOnHold;
 
 GR.go = (tab, home) =>
 {
