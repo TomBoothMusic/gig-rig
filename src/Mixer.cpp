@@ -98,7 +98,7 @@ namespace
         return m;
     }
 
-    const char* const outputKeys[numMixOutputs] { "main", "monitor 1", "monitor 2", "fill 1", "fill 2" };
+    const char* const outputKeys[numMixOutputs] { "main", "monitor 1", "monitor 2", "fill 1", "fill 2", "fill 3", "fill 4" };
     const char* const recordWords[] { "none", "raw", "effects", "looper", "processed" };
     const char* const tapWords[] { "pre", "eq", "all" };
 
@@ -175,7 +175,10 @@ namespace
         t << "mute=" << (s.mute ? 1 : 0) << "\n";
         t << "mono=" << (s.mono ? 1 : 0) << "\n";
         if (o > 0)
-            t << "prefader=" << (s.preFader ? 1 : 0) << "\n";
+        {
+            t << "prefader=" << (s.preFader ? 1 : 0) << "\n";      // for builds before 7 Dec 2026
+            t << "sends=" << (s.preFader ? "pre" : "post") << "\n";
+        }
         if (isMonitorOutput (o))
         {
             t << "tap=" << tapWords[(int) s.tap] << "\n";
@@ -454,7 +457,9 @@ namespace
                 if (has ("level"))    out.levelDb = juce::jlimit (mixOffDb, 10.0f, f ("level"));
                 if (has ("mute"))     out.mute = b ("mute");
                 if (has ("mono"))     out.mono = b ("mono");
-                if (has ("prefader")) out.preFader = b ("prefader");
+                // Tom, 7 Dec 2026: every send is after the fader unless he chooses otherwise. A set-up saved before that day has
+                // only a prefader line, which was the old starting choice and not his: it is left where the new start puts it.
+                if (has ("sends"))    out.preFader = sec.values["sends"] == "pre";
                 if (has ("tap"))
                     for (int k = 0; k < 3; ++k)
                         if (sec.values["tap"] == tapWords[k])
@@ -474,6 +479,11 @@ namespace
         }
 
         mendOldInEarChannels (s, oldChannel);
+
+        if ((found & fxParts) != 0)
+            for (auto& e : s.fx)
+                foldWetCuts (e);
+
         return found;
     }
 
@@ -578,13 +588,39 @@ fx::ChainModel defaultOutputModel()
 {
     fx::ChainModel m;
     m.slots.push_back (slot ("mixeq", true));
-    m.slots.push_back (slot ("notches", true));
+    m.slots.push_back (slot ("notches", false));        // left out of the screens since 7 Dec 2026 (Tom: the EQ does it); an older venue's cuts still work
     m.slots.push_back (slot ("mixcomp", false));
     m.slots.push_back (slot ("buscomp", false));
     m.slots.push_back (slot ("tape", false));
     m.slots.push_back (slot ("limiter", true));
     m.slots.push_back (slot ("linedelay", true));
     return m;
+}
+
+void foldWetCuts (MixFxSetup& e)
+{
+    e.eq = conformFxEq (e.eq);
+    auto& eq = e.eq.slots[0];
+
+    if (e.lowCutHz > 20.5f)
+        eq.setParam ("lowcut", juce::jmax (eq.param ("lowcut", 20.0f), juce::jmin (400.0f, e.lowCutHz)));
+
+    if (e.highCutHz < 19950.0f)
+        eq.setParam ("highcut", juce::jmin (eq.param ("highcut", 20000.0f), juce::jmax (2000.0f, e.highCutHz)));
+
+    e.lowCutHz = 20.0f;
+    e.highCutHz = 20000.0f;
+}
+
+fx::ChainModel outputRunModel (const fx::ChainModel& chain)
+{
+    if (chain.slots.size() != (size_t) numOutBlocks)
+        return chain;
+
+    fx::ChainModel run;
+    for (const int k : outputRunOrder)
+        run.slots.push_back (chain.slots[(size_t) k]);
+    return run;
 }
 
 fx::ChainModel defaultRecordModel()
@@ -619,7 +655,8 @@ const std::vector<std::string>& mixerFxChoices()
 juce::String mixOutputName (int output)
 {
     if (isFillOutput (output))
-        return "Fill " + juce::String (output - firstFillOutput + 1);
+        return isSpareOutput (output) ? "Spare " + juce::String (output - firstFillOutput - firstSpareFill + 1)
+                                      : "Fill " + juce::String (output - firstFillOutput + 1);
 
     return output == 0 ? "Main" : "Monitor " + juce::String (output);
 }
@@ -690,6 +727,13 @@ MixerSetup defaultMixerSetup()
     s.fx[3] = { "Spare (tape echo)", false, {}, 150.0f, 5000.0f, 0.0f, { mixOffDb, mixOffDb } };
     s.fx[3].effect.slots.push_back (slot ("tapedelay", true, { { "follow", 0.0f }, { "time", 300.0f }, { "feedback", 35.0f }, { "mix", 100.0f } }));
 
+    // The cuts above were on the wet sound until 7 Dec 2026; now they are the HPF and LPF of each effect's own EQ.
+    for (auto& e : s.fx)
+    {
+        e.eq.slots.push_back (slot ("mixeq", true));
+        foldWetCuts (e);
+    }
+
     // On the CQ12T: the main mix on the USB stereo channel (returns 5 and 6), the two
     // monitors on ST1 left and right (returns 3 and 4).
     for (int o = 0; o < numMixOutputs; ++o)
@@ -700,7 +744,8 @@ MixerSetup defaultMixerSetup()
         out.mono = true;
         out.firstReturn = o == 0 ? 4 : isFillOutput (o) ? -1 : o + 1;      // the fills start on no socket, so they change nothing until one is chosen
         out.pair = o == 0;
-        out.preFader = ! isFillOutput (o);      // a fill on its own sends is an aux: after the faders
+        out.preFader = false;                   // every send after the fader (Tom, 7 Dec 2026)
+        out.follow = ! isSpareOutput (o);       // a spare is an aux: its own sends
     }
 
     s.rec.chain = defaultRecordModel();
@@ -859,15 +904,17 @@ void Mixer::pushOutput (int o, bool first)
 
     const auto set = (size_t) (o == 0 ? mainSet.load() : 0);
 
+    const auto run = outputRunModel (s.chain);
+
     for (auto& side : a.chain[set])
     {
-        if (first)  side.setModel (s.chain);
-        else        side.setModelGently (s.chain);
+        if (first)  side.setModel (run);
+        else        side.setModelGently (run);
     }
 
     if (first && o == 0)
         for (auto& side : a.chain[1 - set])
-            side.setModel (s.chain);
+            side.setModel (run);
 }
 
 bool Mixer::inEarLive (int c) const noexcept
@@ -1190,6 +1237,34 @@ void Mixer::setMainLocked (bool shouldBeLocked)
     mainLock = shouldBeLocked;
     outs[0].pair.store (outputPair (0));
     outs[0].firstReturn.store (outputSocket (0));
+    placeFills();
+}
+
+void Mixer::placeFills()
+{
+    if (! mainLock || fillsPlaced)
+        return;
+
+    fillsPlaced = true;         // once only: after this, "no socket" is Tom's own choice and stays
+    dirty = true;
+
+    const int first = firstAuxReturn + 4;       // Aux 5
+    auto& a = now.output[(size_t) firstFillOutput];
+    auto& b = now.output[(size_t) firstFillOutput + 1];
+    if (a.firstReturn >= 0 || b.firstReturn >= 0)
+        return;
+
+    for (int o = 1; o < numMixOutputs; ++o)
+    {
+        const auto& out = now.output[(size_t) o];
+        if (out.firstReturn >= 0 && out.firstReturn + (out.pair ? 1 : 0) >= first)
+            return;
+    }
+
+    a.firstReturn = first;      a.pair = false;     a.mono = true;
+    b.firstReturn = first + 1;  b.pair = false;     b.mono = true;
+    pushOutput (firstFillOutput);
+    pushOutput (firstFillOutput + 1);
 }
 
 void Mixer::setOutput (int o, const MixOutputSetup& s)
@@ -1628,7 +1703,7 @@ juce::String Mixer::applyVenue (const MixerSetup& from, const juce::String& name
     // The new chain is built on the set that is not in use, and the audio thread fades across.
     const int idle = 1 - mainSet.load();
     for (auto& side : outs[0].chain[(size_t) idle])
-        side.setModel (main.chain);
+        side.setModel (outputRunModel (main.chain));
 
     now.output[0] = main;
     outs[0].level.store (gainOf (main.levelDb));
@@ -1931,7 +2006,7 @@ float Mixer::outputCompDb (int o) const
     float down = 0.0f;
 
     for (int k : { outComp, outBus })
-        if (const auto* e = outs[(size_t) o].chain[(size_t) (o == 0 ? mainSet.load() : 0)][0].effect (k); e != nullptr && now.output[(size_t) o].chain.slots[(size_t) k].on)
+        if (const auto* e = outs[(size_t) o].chain[(size_t) (o == 0 ? mainSet.load() : 0)][0].effect (outputRunPlace (k)); e != nullptr && now.output[(size_t) o].chain.slots[(size_t) k].on)
             down += std::abs (e->meterValue());
 
     return down;
@@ -1939,7 +2014,7 @@ float Mixer::outputCompDb (int o) const
 
 float Mixer::outputLimiterDb (int o) const
 {
-    const auto* e = outs[(size_t) o].chain[(size_t) (o == 0 ? mainSet.load() : 0)][0].effect (outLimiter);
+    const auto* e = outs[(size_t) o].chain[(size_t) (o == 0 ? mainSet.load() : 0)][0].effect (outputRunPlace (outLimiter));
     return e != nullptr && now.output[(size_t) o].chain.slots[outLimiter].on ? e->meterValue() : 0.0f;
 }
 
@@ -2055,6 +2130,7 @@ juce::String Mixer::stateText() const
     t << "actchanged=" << (actDirty ? 1 : 0) << "\n";
     t << "venuechanged=" << (venueDirty ? 1 : 0) << "\n";
     t << "monitorschanged=" << (monitorsDirty ? 1 : 0) << "\n";
+    t << "fillsplaced=" << (fillsPlaced ? 1 : 0) << "\n";
 
     for (int c = 0; c < numMixChannels; ++c)   writeChannel (t, c, now.channel[(size_t) c]);
     for (int f = 0; f < numMixFx; ++f)         writeFx (t, f, now.fx[(size_t) f]);
@@ -2110,9 +2186,11 @@ void Mixer::loadStateText (const juce::String& text)
             actDirty = sec.values["actchanged"].getIntValue() != 0;
             venueDirty = sec.values["venuechanged"].getIntValue() != 0;
             monitorsDirty = sec.values["monitorschanged"].getIntValue() != 0;
+            fillsPlaced = sec.values["fillsplaced"].getIntValue() != 0;
         }
 
     dirty = false;
+    placeFills();
 }
 
 void Mixer::saveState()
@@ -2984,7 +3062,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         }
     }
 
-    // ---- the outputs: EQ, notches, compressor, limiter, delay, level ----
+    // ---- the outputs: compressor, bus compressor, EQ, tape, limiter, delay, level (outputRunOrder) ----
     const float masterTarget = masterNow;
     const float masterStart = master;
     master = masterTarget > master ? juce::jmin (masterTarget, master + masterStep * (float) n) : juce::jmax (masterTarget, master - masterStep * (float) n);

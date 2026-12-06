@@ -25,7 +25,7 @@ namespace gigrig
 class EqCurveView final : public juce::Component
 {
 public:
-    static constexpr int numPoints = 8;
+    static constexpr int numPoints = 10;
 
     struct Point
     {

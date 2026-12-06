@@ -1550,6 +1550,29 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 .dim-how select { min-height: 40px; }
 .note[hidden] { display: none; }
 
+/* ---- 7 Dec 2026 (Tom's look round build 324) ----
+   The mixer's tools (Presets, Banks, Mute in, the limiter's tag, Mixer off) sit beside the bank tabs, so the send choices
+   under them have the whole width and none is hidden. On an upright phone the tools take a row of their own. */
+.mix-top { display: flex; align-items: stretch; gap: 10px; max-width: 1180px; min-width: 0; }
+.mix-top > .banks { flex: 1 1 auto; min-width: 0; }
+.mix-top > .mix-bar-tools { flex: none; }
+.mix-bar .chips.scroll { margin: 0; padding: 2px 0; }
+@media (max-width: 700px) { .mix-top { flex-wrap: wrap; gap: 6px; } .mix-top > .banks { flex-basis: 100%; } .mix-top > .mix-bar-tools { margin-left: auto; } }
+/* A channel's Input page: Trim as a fader, Pan as a round knob, the Stereo switch. */
+.in-desk { display: flex; flex-wrap: wrap; align-items: stretch; gap: 22px; margin: 10px 0; }
+.in-desk .send { width: 88px; flex: none; }
+.send.v-trim { --view: var(--accent); }
+.in-pan, .in-stereo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-width: 150px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2);
+    --ink: var(--fg); --ink2: var(--muted); container-type: inline-size; }
+.in-pan .gk.gk-size-L .gk-dial { --d: 150px; } .in-pan .gk-val { font-size: 16px; font-weight: 700; color: var(--fg); }
+.in-pan.fixed b, .in-stereo > b { font-size: 30px; }
+.in-stereo .btn { min-width: 110px; min-height: var(--tap); font-weight: 700; } .in-stereo .btn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.in-stereo .param { margin: 0; }
+.delay-dist { margin-top: 10px; }
+/* A chip in the top bar that is switched off is really gone (found 7 Dec 2026: INPUTS MUTED showed all the time, because a
+   tag's own display rule beat the browser's rule for hidden things). */
+.tag[hidden] { display: none; }
+
 /* ---- the recording mix (Tom, 6 Dec 2026): its balance as upright faders like a channel's sends, its pans as faders
    lying on their side, and its own level as one big knob like a hi-fi amplifier's. Looks only: the same orders as before. */
 .send.hue { --view: var(--chain); } .send.hue .fader-cap { --cap: var(--chain); }
@@ -1596,3 +1619,6 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 /* the analog delay on a phone (Tom, 7 Dec 2026: it looked odd there): its five knobs stay in one row as on the pedal, and the name sits in the middle over the switch */
 @container (max-width: 460px) { .f-carbon .gf-row.first { flex-wrap: nowrap; gap: 2px; } .f-carbon .gf-row.first .gk-dial { --d: 15.5cqi; margin: 2px 0; } .f-carbon .gk-cap { font-size: 10px; letter-spacing: 0; } .f-carbon .gk-val { font-size: 10px; white-space: nowrap; }
     .f-carbon.gf-stomp { padding-left: 8px; padding-right: 8px; } .f-carbon .gf-base { flex-direction: column; align-items: center; gap: 10px; padding: 0; } .f-carbon .gf-base::before { content: none; } }
+
+/* 7 Dec 2026: "L from" and "R from" stay on one line. */
+.ch-from label { white-space: nowrap; }

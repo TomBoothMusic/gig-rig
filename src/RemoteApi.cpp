@@ -2014,6 +2014,41 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
 
             ch.socket = s - 1;
         }
+        else if (key == "link")
+        {
+            // Stereo (7 Dec 2026): this channel and the next become one stereo channel, this one its left side. The next one
+            // follows every setting but its name and socket (Mixer::followLinks); with no socket yet it takes the next socket along.
+            const bool on = (bool) value;
+            const bool rightSide = i > 0 && now.channel[(size_t) i - 1].link;
+
+            if (on && (ch.iem != 0 || rightSide || i + 1 >= numMixChannels || now.channel[(size_t) i + 1].iem != 0))
+                return i + 1 < numMixChannels && now.channel[(size_t) i + 1].iem != 0 && ch.iem == 0 && ! rightSide
+                         ? "The next channel, \"" + now.channel[(size_t) i + 1].name + "\", is an in-ear channel, so it cannot be this one's right side. Use two channels that sit side by side."
+                         : juce::String ("This channel cannot be made stereo: it is an in-ear channel, the right side of a pair already, or the last channel.");
+
+            if (on != ch.link)
+            {
+                if (on && now.channel[(size_t) i + 1].socket < 0 && ch.socket >= 0 && ch.socket + 1 < numMixSockets)
+                {
+                    auto right = now.channel[(size_t) i + 1];
+                    right.socket = ch.socket + 1;
+                    mixer.setChannel (i + 1, right);
+                }
+
+                ch.link = on;
+
+                if (! on)
+                {
+                    // Mono again: both strips go back to the middle, and each is its own channel from here.
+                    ch.pan = ch.recPan = 0.0f;
+                    auto right = now.channel[(size_t) i + 1];
+                    right.pan = right.recPan = 0.0f;
+                    mixer.setChannel (i, ch);
+                    mixer.setChannel (i + 1, right);
+                    return {};
+                }
+            }
+        }
         else if (key == "compKey")
         {
             // The compressor's key: another channel's number, or 0 for none.
@@ -2025,8 +2060,8 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         }
         else if (key == "mon0")         ch.monDb[0] = db (mixOffDb, 10.0f);
         else if (key == "mon1")         ch.monDb[1] = db (mixOffDb, 10.0f);
-        else if (key == "fill0")        ch.fillDb[0] = db (mixOffDb, 10.0f);
-        else if (key == "fill1")        ch.fillDb[1] = db (mixOffDb, 10.0f);
+        else if (key.startsWith ("fill") && key.length() == 5 && key[4] >= '0' && key[4] < '0' + numMixFills)
+                                        ch.fillDb[(size_t) (key[4] - '0')] = db (mixOffDb, 10.0f);
         else if (key == "iem")          ch.iem = juce::jlimit (0, numMixMonitors, (int) value);
         else if (key == "iemVerb" || key == "iemVerbAmount" || key == "iemVerbDecay")
         {
@@ -2141,10 +2176,11 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         else if (key == "on")           e.on = (bool) value;
         else if (key == "mon0")         e.monDb[0] = db (mixOffDb, 10.0f);
         else if (key == "mon1")         e.monDb[1] = db (mixOffDb, 10.0f);
-        else if (key == "fill0")        e.fillDb[0] = db (mixOffDb, 10.0f);
-        else if (key == "fill1")        e.fillDb[1] = db (mixOffDb, 10.0f);
-        else if (key == "lowCut")       e.lowCutHz = db (20.0f, 2000.0f);
-        else if (key == "highCut")      e.highCutHz = db (1000.0f, 20000.0f);
+        else if (key.startsWith ("fill") && key.length() == 5 && key[4] >= '0' && key[4] < '0' + numMixFills)
+                                        e.fillDb[(size_t) (key[4] - '0')] = db (mixOffDb, 10.0f);
+        // The wet cuts left the page on 7 Dec 2026: an older page that still sends them moves the HPF and LPF of the effect's EQ.
+        else if (key == "lowCut")       { e.eq.slots[0].setParam ("lowcut", juce::jlimit (20.0f, 400.0f, db (20.0f, 2000.0f))); }
+        else if (key == "highCut")      { e.eq.slots[0].setParam ("highcut", juce::jlimit (2000.0f, 20000.0f, db (1000.0f, 20000.0f))); }
         else if (key == "recLevel")     e.recDb = db (mixOffDb, 12.0f);
         else                            return "A mixer effect has no \"" + key + "\".";
 

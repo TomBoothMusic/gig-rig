@@ -599,6 +599,7 @@ const FACES =
 };
 
 GR.gearFaces = FACES;
+GR.gearKnob = knob;     // the same knob for a page outside a face (a channel's Pan)
 
 // ---------------------------------------------------------------- real names, from Tom's own file
 

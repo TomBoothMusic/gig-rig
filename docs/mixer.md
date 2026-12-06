@@ -24,8 +24,8 @@ a socket, after its effects chain
   -> sends: the four reverbs and delays (after everything), and monitor 1 and monitor 2
      (each monitor chooses: before the processing, after the EQ, or after the compressors),
      and fill 1 and fill 2 when a fill is on its own sends
-reverbs and delays -> low cut and high cut on the wet sound -> main mix (and the monitors and fills, if sent)
-main mix and each monitor -> EQ, notches, compressor, bus compressor, tape, limiter, speaker delay, level -> a return
+reverbs and delays: its own EQ (with HPF and LPF) -> the reverb or delay -> main mix (and the monitors and fills, if sent)
+main mix and each monitor -> compressor, bus compressor, EQ, tape, limiter, speaker delay, level -> a return
 the main output as the PA gets it -> each fill that follows it -> its own EQ ... speaker delay, level -> a return
 an in-ear channel -> its fader -> one monitor only (nothing else)
 ```
@@ -94,7 +94,7 @@ top (Mixer on, Record, the presets, ENC 5 and Lock, the notes and warnings) stay
 
 **The faders page.** Three tabs, like the CQ12T: **Inputs** (twelve channels; an in-ear channel
 is drawn only on a night of in-ears, next section, and a spare channel only once it is switched on, see "The spare channels"), **FX** (the four reverbs and delays) and
-**Outputs** (Main, Monitor 1, Monitor 2, Fill 1, Fill 2). Every fader is the same width on every
+**Outputs** (Main, Monitor 1, Monitor 2, Fill 1, Fill 2, Spare 1, Spare 2). Every fader is the same width on every
 tab. Each strip has a name, a fader, a meter, a mute (On for an effect) and **Open**. A
 channel's fader takes the colour of its name (red vocal, yellow acoustic, blue electric, orange
 bass, purple stomp, green duo). The thin amber bar beside a meter shows how far the compressor
@@ -123,22 +123,72 @@ What each part holds:
   block's button to see its sliders; **This block on** switches it in and out. Double-click a
   slider for its starting point. Under the sends are two switches: **Stereo with channel N**
   and **Belong to this song, not the act** (both explained below).
-- **A reverb or delay:** which effect it is, a **low cut and high cut on its wet sound**
-  (so an obvious reverb on a voice stays clean), an **EQ on what goes into it** (the sliders
-  starting **Into it**: a low shelf, two bands and a high shelf), how much goes into each
-  monitor, and the effect's own sliders. The strip's fader is how loud it comes back. The tick
+- **A reverb or delay:** an **EQ on what goes into it** (its HPF and LPF keep an obvious reverb
+  on a voice clean), which effect it is with the effect's own sliders, and how much goes into
+  each monitor. The strip's fader is how loud it comes back. The tick
   box **Belong to this song, not the act** is explained below.
-- **An output:** which socket it goes out on (see "The output sockets" below), mono or stereo, and its blocks: **EQ**,
-  **Notches** (six narrow cuts for feedback and room booms), **Compressor**, **Bus comp**,
-  **Tape**, **Limiter** and **Speaker delay**. Monitors also choose whether their sends are
+- **An output:** which socket it goes out on (see "The output sockets" below), mono or stereo, and its blocks, in the order
+  the sound meets them: **Compressor**, **Bus comp**, **EQ**, **Tape**, **Limiter** and **Speaker delay**. Monitors also choose whether their sends are
   taken before or after the channel faders, and **from where in each channel**.
 
-The channel EQ is fully parametric: a low cut, a low shelf, **four bells** (each with where,
-how much and how wide), a high shelf and a high cut.
+The EQ is fully parametric, the same on every channel, output and mixer effect: a low cut, a
+low shelf, **six bells** (each with where, how much and how wide), a high shelf and a high cut.
+
+### What changed on 7 December 2026 (Tom's look round build 324)
+
+- **A mixer effect's page runs in the order of the sound:** **EQ**, the reverb or delay, then
+  **Sends** (upright faders, like a channel's: Main is how loud it comes back, then each monitor).
+  **The filters block is gone**, because the EQ has an HPF and an LPF already. Nothing you saved
+  changes its sound: when the app reads a set-up that had cuts on the wet sound, it moves them
+  into the HPF and LPF of that effect's EQ (the same filter, now in front of the effect). If
+  both were set, the tighter one is kept. The order of EQ and effect cannot be swapped: for a
+  reverb or a delay the two orders sound the same.
+- **Every output runs compressor, bus compressor, EQ, tape, limiter, speaker delay, level.**
+  Before, the EQ came first. A venue, monitor or output you saved loads as before; only the
+  order the sound meets the blocks changed. If a compressor on an output is switched on, it now
+  works on the sound before the EQ, so check its threshold once by ear.
+- **The notch filters are off the screens.** Use a band of the EQ with its Q turned right up
+  (Q 10 at 15 dB down takes a note out and leaves the octave either side alone, a check). **The
+  EQ has two more bands for it, B5 and B6**, flat until you move them. A venue you saved with
+  notch cuts in it still plays them, right after the EQ, and its Notches page is still shown so
+  you can see them: move each cut to an EQ band, switch Notches off, save the venue, and the
+  page is gone for good.
+- **The speaker delay is set in metres on every output**, on its Line delay page: **Dist** in
+  metres with the milliseconds beside it (about 2.9 ms a metre). The Delay knob in ms is still
+  there.
+- **A channel's Input page:** Trim is an upright fader, Pan is a round knob with a pointer (two
+  quick taps put either back to the middle), and **Stereo** is a button beside them (next section
+  but one, "Stereo channels").
+- **The tools (Presets, Banks, Mute in, the limiter's tag, Mixer off) sit beside the bank tabs**,
+  so the row of send choices under them has the whole width and none is covered.
+- **On the Outputs tab a fill that follows the main mix says "delay"** under its name (it is the
+  delay speaker's output), one on its own sends says "aux", and one with no socket says so.
+
+**And from Tom's answers the same night:**
+
+- **Every send starts after the fader, the monitor sends too.** Turn a channel down or mute it
+  and it goes down in the monitors as well, which keeps the front-of-house balance and the
+  in-ears together (the in-ear vocal channels are separate, so the singer's own voice is not
+  touched). A monitor's or a fill's Level page has **Pre** for the other way: sends taken before
+  the faders and mutes. A monitor set-up saved before this build said "pre-fader" only because
+  that was how every monitor started, so it now reads as after the fader; tick **Pre** and save
+  it again if you want it back.
+- **The delay speakers start on Aux 5 and Aux 6, in mono:** Fill 1 on Aux 5, Fill 2 on Aux 6.
+  The rig does this once, the first time it runs on the finished rig's interface with both fills
+  on no socket and those two sockets free. After that the sockets are yours: set one to None and
+  it stays there. On the CQ nothing moves.
+- **Two more mixes, Spare 1 and Spare 2,** on the Outputs tab. Each is a mix of its own sends
+  (an aux), in mono, on no socket until you choose one. With no in-ears in use that makes six
+  separate mono mixes for the six Aux sockets (Monitor 1, Monitor 2, Fill 1, Fill 2, Spare 1,
+  Spare 2) beside the stereo main. To use one: Outputs, **Open** on Spare 1, **Level**, choose
+  its socket under **To**; then each channel's Sends page has a fader for it, and the faders
+  page has it in the row of send choices. A spare is a fill in every way (it can follow the main
+  mix instead, has its own EQ and speaker delay, and is saved with the venue).
+- **A stereo channel is one strip with one fader.** See "Stereo channels".
 
 ### The EQ curve and its live picture (28 Nov 2026)
 
-On the phone and tablet screen the EQ is a curve with a point to drag for each of those eight
+On the phone and tablet screen the EQ is a curve with a point to drag for each of those ten
 parts, and a live picture of the sound behind it (an "RTA"): Mixer, **Open** on a fader, **EQ**.
 The steps are in [remote.md](remote.md), "The EQ curve".
 
@@ -146,9 +196,9 @@ The steps are in [remote.md](remote.md), "The EQ curve".
 the board exists). Press a channel's or an output's name, then its **EQ** button under the
 strips. Where the EQ's sliders used to be there is now the curve:
 
-- **Drag a point** with the mouse: sideways is Freq, up and down is Gain. The eight points are
+- **Drag a point** with the mouse: sideways is Freq, up and down is Gain. The ten points are
   the phone's: **HP** and **LP** (the cuts, on their own row near the bottom), **L** and **H**
-  (the shelves) and **1** to **4** (the bells). You do not have to land exactly on a point.
+  (the shelves) and **1** to **6** (the bells). You do not have to land exactly on a point.
 - **Double-click a point** to put it back: a band to no boost or cut, a cut to off.
 - **The mouse wheel** over the graph sets the picked bell's Q. On a touch screen or a trackpad,
   two fingers spread or squeezed do the same (not yet tried on a real touch screen).
@@ -276,7 +326,20 @@ change the monitor. The choice is saved in the monitor set-up.
 
 ### Stereo channels (keys, a backing track)
 
-Press the left channel of the two, then tick **Stereo with channel N** (the next channel
+**On the board's screen, tablet or phone** (7 Dec 2026): a stereo channel is **one strip with one
+fader** for two sockets. Open the channel, **Input**, and press the **Mode** button (it reads
+Mono until pressed, Stereo after). **L from** and **R from** are the two sockets it listens to
+(R from starts on the next socket along). Pan then reads L + R, and the strip says "stereo"
+under its name. Press the button again for mono.
+
+Inside the rig the stereo channel uses the next channel along to carry its right side, and that
+channel has no strip while it does. So two rules: the next channel must be free, and it cannot
+be an in-ear channel. Channel 7 (Duo instrument) is followed by the in-ear channels, so **for a
+duo partner's stereo keyboard use a spare channel** (**+ Ch** at the end of the faders): set its
+**From**, switch it **On**, press **Mode**, set **R from**, and name it. If the next channel is
+one already in use, the page asks first, because that channel's own settings are lost.
+
+**On the laptop's Mixer tab:** press the left channel of the two, then tick **Stereo with channel N** (the next channel
 along). From then on the pair is one stereo channel: the left one pans hard left, the right
 one hard right, and every fader, mute, send, EQ and compressor setting made on either is made
 on both. Each keeps its own name and its own socket. On a mono output both sides are in both
@@ -326,9 +389,9 @@ Tom's and channel 9 (**Duo vocal (IEM)**) the duo partner's; any channel can be 
   warns when a second channel is made the in-ear send for the same monitor. A mixer saved by
   build 180 had channels 8 and 9 as ordinary channels, so the in-ear channels never appeared on
   Tom's rig until the mend of 30 Nov 2026 (below, "For developers").
-- **Mute and the monitors.** A monitor set to **Pre-fader** hears a channel whatever its fader
-  and mute say, as on a desk where the mute is part of the fader. So with the vocal muted, a
-  pre-fader monitor's meter still moves. Untick **Pre-fader** to make the mute reach it.
+- **Mute and the monitors.** Since 7 Dec 2026 a monitor's sends start after the fader, so a
+  channel's mute reaches the monitors too. A monitor set to **Pre** hears a channel whatever its
+  fader and mute say, so with the vocal muted, a pre-fader monitor's meter still moves.
 - **To make a channel one:** press it, then **IEM** at the bottom: **Mon 1** or **Mon 2**.
   The strip has a teal frame and **IEM 1** over it; on the phone it is teal with **IEM Tom**
   under its name, and shows its own fader whatever the faders are showing.
@@ -338,7 +401,9 @@ Tom's and channel 9 (**Duo vocal (IEM)**) the duo partner's; any channel can be 
 ### Fill speakers, aux and sub sends (29 Nov 2026)
 
 Two more outputs, **Fill 1** and **Fill 2**, for delay speakers down the back of a long room, a
-pub's house system, or a sub. They start on no socket, so nothing changes until one is chosen.
+pub's house system, or a sub. On the CQ they start on no socket, so nothing changes until one is
+chosen; on the finished rig's interface they start on Aux 5 and Aux 6, in mono (7 Dec 2026).
+Since that day there are two more, **Spare 1** and **Spare 2**, which start on their own sends.
 They are saved with the **venue** (a delay speaker belongs to the room), and the sockets they
 use stay with the rig, as the main's do.
 
@@ -531,7 +596,7 @@ Four kinds, loaded independently, as in the design. They are small text files in
 | Kind | Holds | Loading it leaves alone |
 |---|---|---|
 | **Act** | The mix, everything before the main fader. Every channel: what is plugged in where, which are on, names, levels, EQ, gate, compressors, every send, record points. The main output's compressor, bus compressor and tape. And the sound of the four reverbs and delays: which each one is, its settings, EQ and cuts (not its level) | the venue and the monitors |
-| **Venue / PA** | What the room changes. The main output's EQ, notches, limiter, speaker delay and level, the level of each of the four reverbs and delays (nothing else of them), and the two fills (never their sockets) | the act (so every channel, the main output's compressors and tape, and the sound of each reverb and delay) and the monitors |
+| **Venue / PA** | What the room changes. The main output's EQ (and the notch filters of a venue saved with them), limiter, speaker delay and level, the level of each of the four reverbs and delays (nothing else of them), and the two fills (never their sockets) | the act (so every channel, the main output's compressors and tape, and the sound of each reverb and delay) and the monitors |
 | **Monitors** | Both monitor outputs: where they go, mono or stereo, wedge or in-ears, processing | the act and the venue |
 | **Output** | One output's processing, loadable into any output | everything else, and that output's level and sockets |
 
@@ -560,7 +625,7 @@ neither ever touches the other's half.
   softer. A duo partner who needs more reverb than Tom has it in the act, as a send.
   **The sound of the four reverbs and delays is the act's too** (Tom, 6 Dec 2026: "I'll adjust
   the reverb sound as part of the mix"): which reverb or delay each one is, its settings, the
-  EQ on what goes into it, the cuts on its wet sound, whether it is on, and how much of it goes
+  EQ on what goes into it (its HPF and LPF were the cuts on its wet sound until 7 Dec 2026), whether it is on, and how much of it goes
   to each monitor.
 - **The venue is the room.** The main output's **EQ** (the same curve that opens full screen
   for walking the room), **notches**, **limiter** (on or off, and where it is set), speaker
@@ -616,10 +681,9 @@ The finished rig has eight output sockets, engraved **MAIN L**, **MAIN R** and *
   in-ear pairs never land on top of each other. And **a monitor set-up saved on the CQ** (or
   the built-in "Two in-ears (stereo)"), which points at the first two sockets, loads onto the
   table's sockets instead of into the PA. Change a socket afterwards under **To** and it stays
-  where you put it, and is saved with the monitor set-up. **The delay speakers are yours to
-  set once:** the fills start on no socket, so open a fill, press **Level**, and choose Aux 5
-  (tick it stereo for Aux 5 + 6, or use Fill 1 on Aux 5 and Fill 2 on Aux 6). The rig
-  remembers it. The two headphone jacks on the side are wired to match: IEM 1 across
+  where you put it, and is saved with the monitor set-up. **The delay speakers start on
+  Aux 5 and Aux 6** (Fill 1 and Fill 2, each mono on its own socket; Tom, 7 Dec 2026). The rig
+  puts them there once and remembers what you change afterwards. The two headphone jacks on the side are wired to match: IEM 1 across
   Aux 1 + 2, IEM 2 across Aux 3 + 4.
 - **On the CQ12T nothing changes.** It is the test interface, its first two returns are two of
   its own mono channels, and the test wiring sends the main mix to its USB pair. There the

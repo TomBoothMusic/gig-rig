@@ -129,6 +129,18 @@ Level page, **To**, `mix.out` key `socket`). **Unlocked (the CQ, every simulated
 `Venues/Last time/<name>.txt` (`Mixer::keepVenueLastTime`) and load with `mix.preset`'s `last`; saving the venue removes the copy. Page: Mixer,
 Presets, **Venues** (`venueSheet` in `remote/screens.js`). **Channel names**: the act's (`mix.name`), or a song's own while it is loaded
 (`channel name = 6 / Keys` in the song file, `Mixer::setSongNames`: only what the screens show). New sections, keys and the folder name are on Tom's disk: never rename.
+**7 Dec 2026** (Tom's look round build 324; `docs/mixer.md`, "What changed on 7 December 2026"): **an output's blocks RUN in `outputRunOrder`**
+(compressor, bus compressor, EQ, notches, tape, limiter, line delay) **but keep their places in `MixOutputSetup::chain`** (`outEq` ...), so files and the
+`mix.param` slots are as before; meters read `outputRunPlace`. **The notch filters are off the screens** (start off; drawn only while a saved venue has
+cuts in them) and `mixeq` has six bells (`b5*`, `b6*`, added after every older setting; `EqCurveMath.h`, `remote/eq-curve.js` and `EqCurveView` in step).
+**A mixer effect has no filters block:** `foldWetCuts` moves `lowcut=`/`highcut=` of any file read into the HPF and LPF of the effect's EQ (same filter,
+a check holds the sound); the lines are still written, at their ends. Page order EQ, effect, Sends. **Stereo** on a channel's Input page is `mix.ch`
+key `link` (this channel + the next; refused next to an in-ear channel). **Tom's answers the same night:** every output's sends start AFTER the fader
+(`MixOutputSetup::preFader` false; the new key `sends=pre|post` is obeyed, the old `prefader=` line is still written for older builds but no longer read, so
+a set-up saved before reads as Post); **Spare 1 and Spare 2** are fills 3 and 4 (`numMixFills` 4, `isSpareOutput`, sections `[output fill 3]`/`[output fill 4]`,
+sends `fill3=`/`fill4=`, start on their own sends and no socket) so six Aux sockets can carry six mono mixes; **`Mixer::placeFills`** puts Fill 1 and 2 on Aux 5
+and 6 in mono ONCE on a locked rig (`fillsplaced=` in `mixer.txt`; unlocked nothing moves, a check); **a stereo channel is one strip** (the page never draws a
+`linked` channel: `shownChannel`; L from / R from on the left side's Input page; inside it is still the linked pair).
 **Rearrange** (3 Dec 2026, Tom's end-of-project goal): a channel's blocks can run in another order (`MixChannelSetup::order`,
 key `order=` written only when not standard, so old files and the standard order are untouched). The strip stays in its fixed
 places; a new order warms up on a second pair of chains and fades across (`Mixer::reorderWarmSeconds`): no click, no swell (checks).
