@@ -66,7 +66,7 @@ Real audio and MIDI are proven only on Tom's hardware.
   PipeWire masked so the app opens the interface directly through ALSA.
 - Builds: `~/gigrig/builds/<tag>/GigRig`, the one in use at `~/gigrig/current`.
   Launcher `~/.local/bin/gigrig` (restarts after a crash). Logs: `~/gigrig/logs/`.
-- App data: `~/.config/GigRig/` (`audio-settings.txt`, `loop-timing-2.txt`, `driver-delay.txt`, `kick-pad.txt`, `effects-rack.txt`, `mixer.txt`, `remote.txt`, `break-music.txt`, `bluetooth.txt`, `expression-pedal.txt`, `tuner.txt`, `switch-screens.txt`, `page-turner.txt`, `recovery.txt`, `board-check.txt`, `health-log.txt`, `clock.txt`, `brightness.txt`, and the folder `Recovery`: see "Crash recovery").
+- App data: `~/.config/GigRig/` (`audio-settings.txt`, `loop-timing-2.txt`, `driver-delay.txt`, `kick-pad.txt`, `effects-rack.txt`, `mixer.txt`, `remote.txt`, `break-music.txt`, `bluetooth.txt`, `expression-pedal.txt`, `tuner.txt`, `switch-screens.txt`, `page-turner.txt`, `recovery.txt`, `board-check.txt`, `health-log.txt`, `clock.txt`, `brightness.txt`, `spare-drive.txt`, and the folder `Recovery`: see "Crash recovery").
   Tom's presets, songs and mixer set-ups: `~/Documents/GigRig/`. Moving them from the laptop: `docs/linux-setup.md`, B4.
 - Updates: `linux/update.sh` (the **Gig Rig: update** icon) fetches, self-tests and switches a build with no `sudo`; it never closes the running app without a yes. A fresh computer: `linux/bootstrap.sh`. The phone as break music: `linux/break-music.sh` (optional, unproven on hardware).
 - The desktop runs X11, so `import -window root shot.png` (ImageMagick) or
@@ -480,6 +480,9 @@ something mounted, says so when a copy did not finish, and never changes the com
 The app only reads the script's small files (`src/SpareDrive.*`, no screen, checks `src/SpareDriveSelfTest.cpp`, part `spare`) and starts
 one fixed command through a one-line sudo rule; **nothing the page sends is part of that command, and with no spare set up the app reads
 nothing more, starts nothing and shows nothing** (checks). Card: the Rig screen's Spare drive (live `spare`, order `spare.mark`).
+**The reminder** (Tom, 6 Dec 2026): after 3 hours on a build the spare does not hold, or 30 days since it was marked, the card and the
+health line say so in amber (`SpareDrive::reminderFor`, live `spare.remind`; the running time is kept in `spare-drive.txt`, one computer's
+own file); **it only ever says so, nothing is copied by itself** (a check).
 `install.sh` and `update.sh` never run it. The files' names and words are on Tom's disk: never rename, only add.
 
 ## Crash recovery

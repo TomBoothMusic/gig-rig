@@ -35,6 +35,8 @@ public:
         juce::File bootId;          // /proc/sys/kernel/random/boot_id
         juce::File currentBuild;    // ~/gigrig/current (a link to the build in use)
         juce::File log;             // ~/gigrig/logs/spare-drive.log: what the last copy the app started said
+        juce::File memory;          // the settings folder's spare-drive.txt: how long the build in use has run here (for the reminder).
+                                    // Unset, nothing is kept. Its words are on Tom's disk: never rename, only add.
     };
 
     static Places realPlaces();
@@ -62,6 +64,8 @@ public:
         juce::String step;              // while copying: where it is up to
         juce::String text;              // the whole thing in a sentence or two, for the card, the health list and the report
         bool canMark = false;           // Mark as good would be let through now
+        juce::String remind;            // the reminder to mark as good (Tom, 6 Dec 2026); empty: none. Filled by status(), never by read()
+        double hoursOnBuild = 0.0;      // how long the build in use has run on this computer, as far as the app has counted
     };
 
     explicit SpareDrive (Places p = realPlaces()) : places (std::move (p)) {}
@@ -86,11 +90,24 @@ public:
         page sent is ever part of it. Returns false when it could not be started at all. */
     std::function<bool()> launch;
 
+    /** The reminder (Tom, 6 Dec 2026): once the build in use has run this long here and the spare holds another build (or
+        nothing), or once the spare's copy is this old, the card and the health line say it is time to mark as good. It only
+        ever says so: nothing is copied by itself. */
+    static constexpr double remindAfterHours = 3.0;
+    static constexpr int remindAfterDays = 30;
+
+    /** The reminder for this state, this long on the build in use. Empty: none. */
+    static juce::String reminderFor (const Status&, double hoursOnBuild, juce::int64 nowMs);
+
+    /** Writes the running time kept so far (the app does at its close; it is also written every five minutes). */
+    void saveMemory();
+
     /** How long after Mark as good a copy must have shown itself before "it did not start" is said. */
     static constexpr int startWaitMs = 8000;
 
 private:
     bool launchForReal() const;
+    void countRunning (const Status&, juce::int64 nowMs);
 
     Places places;
     Status cached;
@@ -98,6 +115,9 @@ private:
     juce::int64 askedAtMs = 0;      // when Mark as good was last pressed here; 0: not waiting on one
     bool sawItCopying = false;
     juce::String lastTrouble;
+    juce::String countedBuild;      // the build the running time below belongs to
+    double countedSeconds = 0.0;
+    juce::int64 lastCountMs = 0, lastSavedMs = 0;
 };
 
 } // namespace gigrig

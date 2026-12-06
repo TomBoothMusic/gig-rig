@@ -5,6 +5,7 @@
 #include "SongBook.h"
 #include "SpareDrive.h"
 
+#include <cmath>
 #include <functional>
 
 // Checks for the app's side of the spare drive (6 Dec 2026, docs/spare-drive.md), run by the automatic builds.
@@ -251,6 +252,115 @@ void runSpareDriveSelfTest (const std::function<void (bool, const juce::String&)
         check (amber && red && api.live()["spare"]["is"].toString() == "onBadSpare",
                "remote: an unfinished copy turns the health line amber, and running from a half-made spare turns it red");
         api.setSpareDrive (nullptr);
+    }
+
+    // ---- the reminder to mark as good (Tom, 6 Dec 2026): it only ever says so ----
+    {
+        SpareDrive::Status g;
+        g.is = Is::good;
+        g.build = "build-311";
+        g.running = "build-313";
+        g.markedAtMs = now - 2 * day;
+        const auto soon = SpareDrive::reminderFor (g, 2.9, now), due = SpareDrive::reminderFor (g, 3.2, now);
+        g.running = "build-311";
+        const auto same = SpareDrive::reminderFor (g, 500.0, now);
+        g.markedAtMs = now - 31 * day;
+        const auto old = SpareDrive::reminderFor (g, 0.0, now);
+        SpareDrive::Status r;
+        r.is = Is::ready;
+        r.running = "build-313";
+        const auto never = SpareDrive::reminderFor (r, 4.0, now), neverYet = SpareDrive::reminderFor (r, 1.0, now);
+        bool quietElsewhere = true;
+
+        for (const auto is : { Is::notSetUp, Is::copying, Is::unfinished, Is::missing, Is::onSpare, Is::onBadSpare })
+        {
+            SpareDrive::Status o = g;
+            o.is = is;
+            o.running = "build-313";
+            quietElsewhere = quietElsewhere && SpareDrive::reminderFor (o, 100.0, now).isEmpty();
+        }
+
+        check (soon.isEmpty() && due.contains ("build-313") && due.contains ("build-311") && due.contains ("3 hours") && same.isEmpty()
+                 && old.contains ("31 days ago") && never.contains ("nothing is on the spare") && neverYet.isEmpty() && quietElsewhere,
+               "spare drive: the reminder comes after 3 hours on a build the spare does not hold, or 30 days since it was marked, and at no other time");
+
+        // Nothing set up: nothing is counted and nothing is written.
+        auto off = p;
+        off.conf = root.getChildFile ("no-such.conf");
+        off.memory = root.getChildFile ("off-memory.txt");
+        {
+            SpareDrive none (off);
+
+            for (int i = 0; i < 400; ++i)
+                none.status (now + i * 1000LL);
+
+            none.saveMemory();
+        }
+        check (! off.memory.exists(), "spare drive: with no spare set up no running time is counted and no file is written");
+
+        // The running time adds up second by second, is kept in its file, and a gap is not counted.
+        unfinished.deleteFile();
+        marker.deleteFile();
+        p.confDir.getChildFile ("Not finished.txt").deleteFile();
+        marked (now - 2 * day, "build-311");
+        root.getChildFile ("builds").getChildFile ("build-313").createDirectory();
+
+        if (root.getChildFile ("builds").getChildFile ("build-313").createSymbolicLink (p.currentBuild, true))    // (not on a computer that refuses links)
+        {
+            auto q = p;
+            q.memory = root.getChildFile ("spare-drive.txt");
+            q.memory.replaceWithText ("build = build-313\nseconds = 10790\n");
+            int launched = 0;
+            juce::String before, after;
+            {
+                SpareDrive spare (q);
+                spare.launch = [&launched] { ++launched; return true; };
+                before = spare.status (now).remind;
+
+                for (int i = 1; i <= 15; ++i)
+                    after = spare.status (now + i * 1000LL).remind;
+
+                const auto gap = spare.status (now + 15000 + 20 * 60 * 1000LL);     // twenty minutes the app did not see: not counted, and time to save
+                check (before.isEmpty() && after.contains ("build-313") && after.contains ("build-311") && launched == 0
+                         && std::abs (gap.hoursOnBuild * 3600.0 - 10805.0) < 1.5 && q.memory.loadFileAsString().contains ("seconds = 1080"),
+                       "spare drive: running time adds up while the app is open, a gap is not counted, the reminder appears at 3 hours and nothing is copied by itself");
+            }
+
+            q.memory.replaceWithText ("build = build-299\nseconds = 999999\n");
+            SpareDrive fresh (q);
+            const bool newBuildStartsAtZero = fresh.status (now).remind.isEmpty() && fresh.status (now).hoursOnBuild < 0.01;
+
+            q.memory.replaceWithText ("build = build-313\nseconds = 20000\n");
+            SpareDrive due2 (q);
+            const bool reminded = due2.status (now).remind.isNotEmpty();
+            marked (now, "build-313");
+            const bool cleared = due2.status (now + 2000).remind.isEmpty();
+            check (newBuildStartsAtZero && reminded && cleared,
+                   "spare drive: a new build starts its count at nothing, and marking as good ends the reminder");
+
+            // The page and the health list.
+            marked (juce::Time::currentTimeMillis() - 2 * day, "build-311");
+            const auto songDir = root.getChildFile ("Songs 2"), presetDir = root.getChildFile ("Effect presets 2");
+            songDir.createDirectory();
+            presetDir.createDirectory();
+            AudioEngine engine;
+            engine.openSimulated (96000.0, 64, 16, 16);
+            engine.mixer().setPresetRoot (root.getChildFile ("Mixer 2"));
+            PedalInput pedal;
+            SongBook book (engine, songDir, presetDir);
+            RemoteApi api (engine, pedal, book);
+            SpareDrive spare (q);
+            api.setSpareDrive (&spare);
+            bool amber = false;
+
+            for (const auto& l : health::lines (api.healthInputs()))
+                if (l.id == "spare")
+                    amber = l.level == health::check && l.text.contains ("mark as good");
+
+            check (amber && api.live()["spare"]["remind"].toString().contains ("build-313") && (bool) api.live()["spare"]["can"],
+                   "remote: the reminder shows on the Spare drive card and turns the health line amber, with Mark as good still offered");
+            api.setSpareDrive (nullptr);
+        }
     }
 
     root.deleteRecursively();

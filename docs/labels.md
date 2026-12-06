@@ -325,7 +325,7 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 | **Saver by**: **Hand**, **Wire** | Wire: with the power sense wire fitted (controller pin 20), Saver comes on by itself when the mains goes and leaves when it returns. |
 | **Sw scr by**: **Picture**, **Backlight** | How the small screens are dimmed: the controller darkening their picture, or a transistor on the controller's pin 6 switching their backlight. |
 | **Recover** | A health line that is only there after a crash: what came back at this start (the song, how many loops), or amber when the drive will not take the loop files (`docs/crash-recovery.md`). |
-| **Spare** | A health line that is only there once a spare drive is set up: when it was last marked as good and which build it holds; amber when a copy did not finish, the drive is missing, or the computer is running from the spare (`docs/spare-drive.md`). |
+| **Spare** | A health line that is only there once a spare drive is set up: when it was last marked as good and which build it holds; amber when a copy did not finish, the drive is missing, the computer is running from the spare, or it is time to mark as good again (`docs/spare-drive.md`). |
 | **Mark as good** | The spare drive: copy the whole rig as it is now (system, app, settings, songs, sounds) to the second drive inside the computer, to go back to later. |
 | **Keep loops** | Crash recovery: copy each finished loop to the computer's drive, so it comes back, stopped, if the app crashes and starts again. |
 | **Back up now** | Copy songs, presets, mixer set-ups and settings to the chosen drive, each file read back and checked. |
