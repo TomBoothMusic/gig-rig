@@ -216,6 +216,10 @@ juce::String mixOutputName (int output);
     screens keep its names, returnName.) */
 juce::String outputSocketName (int returnIndex);
 constexpr int firstAuxReturn = 2;       // returns 1 and 2 are Main L and Main R
+/** Tom's usual layout of the Aux sockets (6 Dec 2026), a starting point he can always change: wedges on Aux 1 (Monitor 1) and
+    Aux 2 (Monitor 2); in-ears, each in stereo, on Aux 1 + 2 (Monitor 1, Tom) and Aux 3 + 4 (Monitor 2, the duo partner), because a
+    night with in-ears needs no wedges; Aux 5 and 6 are left for the delay speakers (the fills) either way. 0-based return for monitor output o. */
+constexpr int usualMonitorReturn (int o, bool inEars) noexcept    { return firstAuxReturn + (inEars ? 2 : 1) * (o - 1); }
 
 //==============================================================================
 class Mixer
@@ -240,6 +244,9 @@ public:
         Never saved, and the saved socket is left alone, so plugging the CQ back in finds the main mix where it was. */
     void setMainLocked (bool shouldBeLocked);
     bool mainLocked() const noexcept                    { return mainLock; }
+    /** On a rig whose main mix is locked, puts a monitor on its usual socket for what it now is (a wedge or in-ears):
+        called when IEM is switched, so two in-ear pairs never land on top of each other. Unlocked (the CQ) it does nothing. */
+    void placeMonitor (MixOutputSetup& out, int o) const noexcept   { if (mainLock && isMonitorOutput (o)) out.firstReturn = usualMonitorReturn (o, out.inEars); }
     /** Where an output really goes out: 0-based first return (-1 = no socket), and whether it also uses the next one. */
     int outputSocket (int o) const noexcept             { return o == 0 && mainLock ? 0 : now.output[(size_t) juce::jlimit (0, numMixOutputs - 1, o)].firstReturn; }
     bool outputPair (int o) const noexcept              { return (o == 0 && mainLock) || now.output[(size_t) juce::jlimit (0, numMixOutputs - 1, o)].pair; }

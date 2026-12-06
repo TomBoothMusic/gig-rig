@@ -1458,6 +1458,15 @@ juce::String Mixer::loadMonitors (const juce::String& name)
     if ((readInto (next, text, monitorParts) & monitorParts) == 0)
         return "'" + name + "' holds no monitor outputs.";
 
+    // A monitor set-up made on the CQ (or the built-in in-ears one) may sit on returns 1 and 2, which on a rig with the main mix
+    // locked are Main L and Main R. It was made for other wiring, so here every monitor goes to its usual Aux socket instead.
+    bool onMain = false;
+    for (int o = 1; o < firstFillOutput; ++o)
+        onMain = onMain || (next.output[(size_t) o].firstReturn >= 0 && next.output[(size_t) o].firstReturn < firstAuxReturn);
+    if (mainLock && onMain)
+        for (int o = 1; o < firstFillOutput; ++o)
+            placeMonitor (next.output[(size_t) o], o);
+
     for (int o = 1; o < firstFillOutput; ++o)
     {
         now.output[(size_t) o] = next.output[(size_t) o];

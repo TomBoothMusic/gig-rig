@@ -1094,14 +1094,43 @@ void runMixerSelfTest (const Check& check)
         const bool warned = mixer.warnings().joinIntoString (" ").contains ("Main and Monitor 1 share an output socket");
         mixer.setOutput (1, monWas);
 
+        // Tom's usual layout (6 Dec 2026): wedges on Aux 1 and Aux 2; in-ears on Aux 1 + 2 and Aux 3 + 4, so the pairs never overlap.
+        bool usual = usualMonitorReturn (1, false) == 2 && usualMonitorReturn (2, false) == 3 && usualMonitorReturn (1, true) == 2 && usualMonitorReturn (2, true) == 4;
+        for (int o = 1; o <= 2; ++o)
+        {
+            auto m = mixer.setup().output[(size_t) o];
+            setMonitorInEars (m, true);
+            mixer.placeMonitor (m, o);
+            mixer.setOutput (o, m);
+        }
+        usual = usual && mixer.outputSocket (1) == 2 && mixer.outputPair (1) && mixer.outputSocket (2) == 4 && mixer.outputPair (2)
+                      && ! mixer.warnings().joinIntoString (" ").contains ("share an output socket");
+        // The built-in in-ears set-up was made for the CQ's returns 1 to 4: locked, it lands on the Aux sockets, not in the PA.
+        mixer.setPresetRoot (temp.getChildFile ("usual sockets"));
+        mixer.writeStarterPresets();
+        usual = usual && mixer.loadMonitors ("Two in-ears (stereo)").isEmpty() && mixer.outputSocket (1) == 2 && mixer.outputSocket (2) == 4
+                      && mixer.loadMonitors ("Two wedges (mono)").isEmpty() && mixer.outputSocket (1) == 2 && mixer.outputSocket (2) == 3 && ! mixer.outputPair (2);
+        mixer.setMainLocked (false);
+        // Unlocked (the CQ), a monitor stays where it was put and a set-up loads as it was saved.
+        {
+            auto m = mixer.setup().output[2];
+            const int was = m.firstReturn;
+            setMonitorInEars (m, true);
+            mixer.placeMonitor (m, 2);
+            usual = usual && m.firstReturn == was && mixer.loadMonitors ("Two in-ears (stereo)").isEmpty() && mixer.outputSocket (1) == 0 && mixer.outputSocket (2) == 2;
+            mixer.loadMonitors ("Two wedges (mono)");
+        }
+        mixer.setMainLocked (true);
+        mixer.setOutput (1, monWas);
+
         mixer.setMainLocked (false);
         b.run (0.3);
         const bool after = peak (b.last (4, 0.1)) > 0.2f && peak (b.last (0, 0.1)) == 0.0f && mixer.outputSocket (0) == saved;
-        check (before && locked && stays && untouched && report && warned && after
+        check (before && locked && stays && untouched && report && warned && usual && after
                  && outputSocketName (0) == "Main L" && outputSocketName (1) == "Main R" && outputSocketName (2) == "Aux 1" && outputSocketName (7) == "Aux 6" && outputSocketName (8).isEmpty(),
                juce::String ("output sockets: locked, the main mix leaves on Main L and Main R in stereo whatever its set-up says, the saved socket and the rig's memory are untouched, ")
-                 + "the report names the sockets, a monitor on them is warned about, and unlocked (the CQ) the main mix is back where it was set"
-                 + " [" + juce::String ((int) before) + juce::String ((int) locked) + juce::String ((int) stays) + juce::String ((int) untouched) + juce::String ((int) report) + juce::String ((int) warned) + juce::String ((int) after) + "]");
+                 + "the report names the sockets, a monitor on them is warned about, in-ears take Aux 1 + 2 and Aux 3 + 4 and wedges Aux 1 and Aux 2 (also from a set-up made for the CQ), and unlocked (the CQ) nothing moves and the main mix is back where it was set"
+                 + " [" + juce::String ((int) before) + juce::String ((int) locked) + juce::String ((int) stays) + juce::String ((int) untouched) + juce::String ((int) report) + juce::String ((int) warned) + juce::String ((int) usual) + juce::String ((int) after) + "]");
     }
 
     // ---- what an act and a venue recall, and "last time" (Tom, 4 Dec 2026) ----

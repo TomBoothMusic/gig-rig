@@ -125,7 +125,7 @@ Venue files still hold the whole main chain and the whole of each effect for old
 **Output sockets** (Tom, 6 Dec 2026; `docs/mixer.md`, "The output sockets"): engraved MAIN L, MAIN R, AUX 1 to 6 (`outputSocketName`). On every
 interface but the CQ `AudioEngine::open` calls `Mixer::setMainLocked`: the main mix leaves on returns 1 and 2 whatever its saved socket says
 (never saved, the saved socket untouched: the CQ test wiring must come back as it was), other outputs choose Aux 1 to 6 (page: an output's
-Level page, **To**, `mix.out` key `socket`). **Unlocked (the CQ, every simulated device) nothing may change** (a check). **Last time**: unsaved changes to the venue in use are kept in
+Level page, **To**, `mix.out` key `socket`). **Unlocked (the CQ, every simulated device) nothing may change** (a check). **The usual layout** (Tom, 6 Dec 2026, a starting point only): wedges on Aux 1 and 2, in-ears on Aux 1 + 2 (Monitor 1) and Aux 3 + 4 (Monitor 2), delay speakers on Aux 5 + 6 (`usualMonitorReturn`; locked, `Mixer::placeMonitor` moves a monitor when IEM is switched and `loadMonitors` moves a set-up that sits on the main's sockets; the fills still start on no socket). **Last time**: unsaved changes to the venue in use are kept in
 `Venues/Last time/<name>.txt` (`Mixer::keepVenueLastTime`) and load with `mix.preset`'s `last`; saving the venue removes the copy. Page: Mixer,
 Presets, **Venues** (`venueSheet` in `remote/screens.js`). **Channel names**: the act's (`mix.name`), or a song's own while it is loaded
 (`channel name = 6 / Keys` in the song file, `Mixer::setSongNames`: only what the screens show). New sections, keys and the folder name are on Tom's disk: never rename.

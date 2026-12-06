@@ -1342,7 +1342,8 @@ GR.makeDemoRig = (data) =>
                 const o = m.outputs[c.o];
                 if (! o) return fail ('There is no output with that number.');
                 if (c.key === 'level') o.level = level (c.value); else if (c.key === 'mute') o.mute = !! c.value;
-                else if (c.key === 'inEars' && c.o > 0 && ! o.isFill) { o.inEars = !! c.value; o.mono = ! o.inEars; }   // setMonitorInEars
+                else if (c.key === 'inEars' && c.o > 0 && ! o.isFill) { o.inEars = !! c.value; o.mono = ! o.inEars; o.pair = o.inEars;      // setMonitorInEars, then Mixer::placeMonitor
+                                                                        if (m.outputs[0].locked) { o.socket = 3 + (o.inEars ? 2 : 1) * (c.o - 1); o.connected = true; } }
                 else if (c.key === 'follow' && o.isFill) o.follow = !! c.value;
                 else if (c.key === 'preFader' && c.o > 0) o.preFader = !! c.value;
                 else if (c.key === 'socket')

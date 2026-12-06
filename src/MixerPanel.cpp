@@ -1185,7 +1185,7 @@ void MixerPanel::rebuildDetail()
             addToggle (0, 90, "Sends", "Pre-fader", o.preFader, [change] (bool on) { change ([on] (MixOutputSetup& n) { n.preFader = on; }); });
             addCombo (0, 120, "Tap", { { 1, "Pre all" }, { 2, "Post EQ" }, { 3, "Post comp" } }, (int) o.tap + 1,
                       [change] (int id) { change ([id] (MixOutputSetup& n) { n.tap = (TapPoint) juce::jlimit (0, 2, id - 1); }); });
-            addToggle (2, 90, "Type", "IEM", o.inEars, [change, later] (bool on) { change ([on] (MixOutputSetup& n) { setMonitorInEars (n, on); }); later(); });
+            addToggle (2, 90, "Type", "IEM", o.inEars, [this, index, change, later] (bool on) { change ([this, index, on] (MixOutputSetup& n) { setMonitorInEars (n, on); mixer.placeMonitor (n, index); }); later(); });
 
             // Its in-ear channel(s): on and off from here, because an in-ear channel that is off is not drawn.
             for (int c = 0; c < numMixChannels; ++c)
