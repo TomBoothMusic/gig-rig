@@ -211,6 +211,11 @@ const char* recordWord (RecordPoint);
 /** The effects a mixer effect slot may hold (ids from the effects list). */
 const std::vector<std::string>& mixerFxChoices();
 juce::String mixOutputName (int output);
+/** The eight output sockets as the finished rig has them engraved (Tom, 6 Dec 2026): Main L, Main R, then Aux 1 to 6.
+    returnIndex is 0-based, as everywhere. (The CQ12T, the test interface, lands them on its own channels: there the
+    screens keep its names, returnName.) */
+juce::String outputSocketName (int returnIndex);
+constexpr int firstAuxReturn = 2;       // returns 1 and 2 are Main L and Main R
 
 //==============================================================================
 class Mixer
@@ -229,6 +234,15 @@ public:
     void setChannel (int c, const MixChannelSetup&);
     void setFx (int f, const MixFxSetup&);
     void setOutput (int o, const MixOutputSetup&);
+    /** "Main L and Main R are locked to the main mix" (Tom, 6 Dec 2026). Locked, the main mix leaves on the first two
+        output sockets whatever its set-up says, and it stays stereo there; the other outputs choose among Aux 1 to 6.
+        The engine locks it on every interface but the CQ12T, whose first two returns are two of its mono channels.
+        Never saved, and the saved socket is left alone, so plugging the CQ back in finds the main mix where it was. */
+    void setMainLocked (bool shouldBeLocked);
+    bool mainLocked() const noexcept                    { return mainLock; }
+    /** Where an output really goes out: 0-based first return (-1 = no socket), and whether it also uses the next one. */
+    int outputSocket (int o) const noexcept             { return o == 0 && mainLock ? 0 : now.output[(size_t) juce::jlimit (0, numMixOutputs - 1, o)].firstReturn; }
+    bool outputPair (int o) const noexcept              { return (o == 0 && mainLock) || now.output[(size_t) juce::jlimit (0, numMixOutputs - 1, o)].pair; }
     void setAll (const MixerSetup&);
     /** A new order for a channel's blocks (Rearrange) is never heard at once: it runs silently beside the
         old one for reorderWarmSeconds, so its compressors and gates have settled, then takes over in a
@@ -642,6 +656,7 @@ private:
     juce::String act, venue, monitors;
     std::vector<faderbanks::Bank> banks;                // which faders a page draws together: never read by the audio thread
     bool actDirty = false, venueDirty = false, monitorsDirty = false;
+    bool mainLock = false;
     bool dirty = false;
     int ticksSinceChange = 0;
     juce::File root;

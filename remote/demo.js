@@ -32,6 +32,13 @@ GR.makeDemoRig = (data) =>
     rig.reset = () =>
     {
         rig.state = copy (data.state);
+        // The pretend rig is the finished one (6 Dec 2026): its output sockets are Main L, Main R and Aux 1 to 6, and the
+        // main mix is locked to the first two (Mixer::setMainLocked; the app the data came from had no interface open).
+        if (rig.state.mixer && rig.state.mixer.outputs)
+        {
+            rig.state.mixer.outSockets = ['Main L', 'Main R', 'Aux 1', 'Aux 2', 'Aux 3', 'Aux 4', 'Aux 5', 'Aux 6'];
+            Object.assign (rig.state.mixer.outputs[0], { locked: true, socket: 1, pair: true, connected: true });
+        }
         rig.state.demo = true;
         rig.state.build = 'the demo (a copy of ' + data.state.build + ')';
         rig.state.rig = { open: true, device: 'Pretend audio (the demo)', rate: 96000, buffer: 64, pedal: false, locked: false, warnings: [] };
@@ -1338,6 +1345,14 @@ GR.makeDemoRig = (data) =>
                 else if (c.key === 'inEars' && c.o > 0 && ! o.isFill) { o.inEars = !! c.value; o.mono = ! o.inEars; }   // setMonitorInEars
                 else if (c.key === 'follow' && o.isFill) o.follow = !! c.value;
                 else if (c.key === 'preFader' && c.o > 0) o.preFader = !! c.value;
+                else if (c.key === 'socket')
+                {
+                    const socket = Number (c.value), locked = !! m.outputs[0].locked;
+                    if (! Number.isInteger (socket) || socket < 0 || socket > 8) return fail ('There is no output socket with that number.');
+                    if (locked && c.o === 0) return fail ('The main mix always goes out on Main L and Main R.');
+                    if (locked && socket > 0 && socket <= 2) return fail ('Main L and Main R belong to the main mix. Choose one of Aux 1 to 6.');
+                    o.socket = socket; o.connected = socket > 0;
+                }
                 else return fail ('An output has no "' + c.key + '".');
                 inEarsNow();
                 if (c.o === 0 || o.isFill) m.venueChanged = true; else m.monitorsChanged = true;

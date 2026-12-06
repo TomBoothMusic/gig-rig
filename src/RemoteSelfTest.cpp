@@ -807,6 +807,29 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             cmd ("{\"op\":\"mix.out\",\"o\":3,\"key\":\"follow\",\"value\":true}");
         }
 
+        // The output sockets from the page (6 Dec 2026): mix.out socket. Main L and Main R are the main mix's own once locked.
+        {
+            const auto keep = mixer.setup();
+            const bool was = mixer.mainLocked();
+            mixer.setMainLocked (false);
+            const bool free = fine (cmd ("{\"op\":\"mix.out\",\"o\":3,\"key\":\"socket\",\"value\":2}")) && mixer.setup().output[3].firstReturn == 1
+                           && api.state()["mixer"]["outSockets"][0].toString() == "Ret 1" && ! (bool) api.state()["mixer"]["outputs"][0]["locked"];
+            mixer.setMainLocked (true);
+            const bool set = fine (cmd ("{\"op\":\"mix.out\",\"o\":3,\"key\":\"socket\",\"value\":5}")) && mixer.setup().output[3].firstReturn == 4;
+            const bool none = fine (cmd ("{\"op\":\"mix.out\",\"o\":4,\"key\":\"socket\",\"value\":0}")) && mixer.setup().output[4].firstReturn == -1;
+            const int mainSaved = mixer.setup().output[0].firstReturn;
+            const bool refused = ! fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"socket\",\"value\":5}")) && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"socket\",\"value\":2}"))
+                              && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"socket\",\"value\":9}")) && mixer.setup().output[0].firstReturn == mainSaved;
+            const auto st = api.state()["mixer"];
+            check (free && set && none && refused && (bool) st["outputs"][0]["locked"] && (int) st["outputs"][0]["socket"] == 1 && (bool) st["outputs"][0]["pair"]
+                     && (int) st["outputs"][3]["socket"] == 5 && (int) st["outputs"][4]["socket"] == 0 && ! (bool) st["outputs"][4]["connected"]
+                     && st["outSockets"].size() == 8 && st["outSockets"][0].toString() == "Main L" && st["outSockets"][1].toString() == "Main R"
+                     && st["outSockets"][2].toString() == "Aux 1" && st["outSockets"][7].toString() == "Aux 6",
+                   "remote: the page chooses the socket a monitor or a fill leaves on (Aux 1 to 6, or none); with Main L and Main R locked to the main mix the main cannot be moved and no other output can take them, and the sockets carry their engraved names");
+            mixer.setMainLocked (was);
+            mixer.setAll (keep);
+        }
+
         {
             auto& music = engine.breakMusic();
             const auto folder = root.getChildFile ("Break music");

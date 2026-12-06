@@ -1041,18 +1041,67 @@ void runMixerSelfTest (const Check& check)
         mixer.turnVenue (1, now += 300.0);
         check (mixer.pushVenue (now += 300.0).contains ("loaded"), "venue encoder: once saved, one push loads the next venue");
 
-        // The mixer effects travel with the venue; the act does not.
+        // Each mixer effect's level travels with the venue; its sound (here its high cut) is the mix's own and stays (Tom, 6 Dec 2026).
         auto fxs = mixer.setup().fx[0];
         fxs.returnDb = -9.0f;
         fxs.highCutHz = 5000.0f;
         mixer.setFx (0, fxs);
         mixer.saveVenue ("E outdoors");
+        fxs.highCutHz = 7000.0f;
+        mixer.setFx (0, fxs);
         const auto actBefore = mixer.actText();
         mixer.loadVenue ("A quiet hall");
-        const bool reverted = mixer.setup().fx[0].returnDb != -9.0f;
+        const bool reverted = mixer.setup().fx[0].returnDb != -9.0f && mixer.setup().fx[0].highCutHz == 7000.0f;
         mixer.loadVenue ("E outdoors");
-        check (reverted && mixer.setup().fx[0].returnDb == -9.0f && mixer.setup().fx[0].highCutHz == 5000.0f && mixer.actText() == actBefore,
-               "venue encoder: the reverb and delay settings travel with the venue, and loading a venue never touches the act");
+        check (reverted && mixer.setup().fx[0].returnDb == -9.0f && mixer.setup().fx[0].highCutHz == 7000.0f && mixer.actText() == actBefore,
+               "venue encoder: the level of each reverb and delay travels with the venue, its sound stays as the mix has it, and loading a venue never touches the act");
+    }
+
+    // ---- the output sockets: Main L and Main R locked to the main mix (Tom, 6 Dec 2026) ----
+    {
+        Bench b;
+        auto& mixer = b.engine.mixer();
+        auto s = bareSetup();
+        s.channel[0].on = true;
+        s.channel[0].socket = vocalSocket;
+        mixer.setAll (s);
+        mixer.setOn (true);
+        b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket ? tone (440.0, 0.25, t, b.rate) : 0.0f; };
+        b.run (0.3);
+        const int saved = mixer.setup().output[0].firstReturn;
+        const auto memory = mixer.stateText();
+        const bool before = ! mixer.mainLocked() && saved == 4 && peak (b.last (4, 0.1)) > 0.2f && peak (b.last (5, 0.1)) > 0.2f && peak (b.last (0, 0.1)) == 0.0f && peak (b.last (1, 0.1)) == 0.0f;
+
+        mixer.setMainLocked (true);
+        b.run (0.3);
+        const bool locked = peak (b.last (0, 0.1)) > 0.2f && peak (b.last (1, 0.1)) > 0.2f && peak (b.last (4, 0.1)) == 0.0f && peak (b.last (5, 0.1)) == 0.0f
+                         && worstDifference (b.last (0, 0.1), b.last (1, 0.1)) == 0.0f;
+        // Whatever is asked of the main output, it stays on Main L and Main R; and what is saved is not touched.
+        auto out = mixer.setup().output[0];
+        out.pair = false;
+        mixer.setOutput (0, out);
+        b.run (0.2);
+        const bool stays = peak (b.last (0, 0.1)) > 0.2f && peak (b.last (1, 0.1)) > 0.2f && mixer.outputSocket (0) == 0 && mixer.outputPair (0);
+        out.pair = true;
+        mixer.setOutput (0, out);
+        const bool untouched = mixer.setup().output[0].firstReturn == saved && mixer.stateText() == memory;
+        const bool report = mixer.reportText().contains ("Main output: return 1 and 2 (Main L and Main R, locked)");
+        // A monitor put on the main's sockets is warned about by name.
+        auto mon = mixer.setup().output[1];
+        const auto monWas = mon;
+        mon.firstReturn = 1;
+        mixer.setOutput (1, mon);
+        const bool warned = mixer.warnings().joinIntoString (" ").contains ("Main and Monitor 1 share an output socket");
+        mixer.setOutput (1, monWas);
+
+        mixer.setMainLocked (false);
+        b.run (0.3);
+        const bool after = peak (b.last (4, 0.1)) > 0.2f && peak (b.last (0, 0.1)) == 0.0f && mixer.outputSocket (0) == saved;
+        check (before && locked && stays && untouched && report && warned && after
+                 && outputSocketName (0) == "Main L" && outputSocketName (1) == "Main R" && outputSocketName (2) == "Aux 1" && outputSocketName (7) == "Aux 6" && outputSocketName (8).isEmpty(),
+               juce::String ("output sockets: locked, the main mix leaves on Main L and Main R in stereo whatever its set-up says, the saved socket and the rig's memory are untouched, ")
+                 + "the report names the sockets, a monitor on them is warned about, and unlocked (the CQ) the main mix is back where it was set"
+                 + " [" + juce::String ((int) before) + juce::String ((int) locked) + juce::String ((int) stays) + juce::String ((int) untouched) + juce::String ((int) report) + juce::String ((int) warned) + juce::String ((int) after) + "]");
     }
 
     // ---- what an act and a venue recall, and "last time" (Tom, 4 Dec 2026) ----
@@ -1082,6 +1131,14 @@ void runMixerSelfTest (const Check& check)
         };
         const auto room = [&] { return block (outEq) + block (outNotches) + block (outLimiter) + block (outDelay) + juce::String (mixer.setup().fx[0].returnDb); };
         const auto mainComps = [&] { return block (outComp) + block (outBus) + block (outTape); };
+        // The sound of the four reverbs and delays, without their levels: which each is, its settings, EQ, cuts, on or off.
+        const auto fxSound = [&mixer]
+        {
+            juce::String t;
+            for (const auto& e : mixer.setup().fx)
+                t << e.name << (int) e.on << e.lowCutHz << e.highCutHz << e.monDb[0] << e.monDb[1] << e.recDb << juce::String (e.effect.toText()) << juce::String (e.eq.toText());
+            return t;
+        };
 
         // The duo's mix in the hall: the partner's channel named and on, sends set, the main compressor working; the hall's EQ, limiter and reverb level.
         auto out = mixer.setup().output[0];
@@ -1095,6 +1152,9 @@ void runMixerSelfTest (const Check& check)
         mixer.setOutput (0, out);
         auto fxs = mixer.setup().fx[0];
         fxs.returnDb = -6.0f;
+        fxs.highCutHz = 6000.0f;                                     // the duo's reverb: darker, a room
+        fxs.effect = defaultMixerSetup().fx[2].effect;
+        fxs.eq.slots[0].setParam ("b2g", -3.0f);
         mixer.setFx (0, fxs);
         auto ch = mixer.setup().channel[5];
         ch.name = "Damien vocal";
@@ -1103,7 +1163,7 @@ void runMixerSelfTest (const Check& check)
         ch.faderDb = -2.0f;
         mixer.setChannel (5, ch);
         const bool saved = mixer.saveAct ("Duo Damien").isEmpty() && mixer.saveVenue ("Hall").isEmpty() && ! mixer.actChanged() && ! mixer.venueChanged();
-        const auto duoChannels = channels(), duoComps = mainComps(), hallRoom = room();
+        const auto duoChannels = channels(), duoComps = mainComps(), hallRoom = room(), duoFx = fxSound();
         check (saved && folder.getChildFile ("Acts").getChildFile ("Duo Damien.txt").loadFileAsString().contains ("[main compressors]")
                && folder.getChildFile ("Acts").getChildFile ("Duo Damien.txt").loadFileAsString().contains ("name=Damien vocal"),
                "recall: an act saves every channel with its name, and the main output's compressors and tape");
@@ -1119,6 +1179,9 @@ void runMixerSelfTest (const Check& check)
         mixer.setOutput (0, out);
         fxs = mixer.setup().fx[0];
         fxs.returnDb = -15.0f;
+        fxs.highCutHz = 12000.0f;                                    // solo: a brighter plate
+        fxs.effect = defaultMixerSetup().fx[0].effect;
+        fxs.eq.slots[0].setParam ("b2g", 2.0f);
         mixer.setFx (0, fxs);
         ch = mixer.setup().channel[5];
         ch.name = "Duo vocal";
@@ -1132,7 +1195,8 @@ void runMixerSelfTest (const Check& check)
         mixer.setChannel (0, ch);
         mixer.saveAct ("Solo test");
         mixer.saveVenue ("Pub");
-        const auto soloChannels = channels(), soloComps = mainComps(), pubRoom = room();
+        const auto soloChannels = channels(), soloComps = mainComps(), pubRoom = room(), soloFx = fxSound();
+        check (duoFx != soloFx, "recall: (the test's two acts have different reverbs)");
 
         // The venue alone: the room comes back, the mix does not move.
         const auto note = mixer.loadVenue ("Hall");
@@ -1140,12 +1204,16 @@ void runMixerSelfTest (const Check& check)
                "recall: loading a venue brings back its main EQ, notches, limiter (on or off, and its settings), speaker delay and the level of each reverb and delay");
         check (mainComps() == soloComps && channels() == soloChannels && ! mixer.actChanged(),
                "recall: loading a venue leaves the main output's compressors and tape and every channel exactly as they were (names, faders, EQ, compressors, every send)");
+        check (fxSound() == soloFx && mixer.setup().fx[0].returnDb == -6.0f,
+               "recall: of the reverbs and delays a venue brings back the level of each and nothing else: which reverb it is, its settings, EQ and cuts stay as the mix has them");
 
         // The act alone: the mix comes back, the room does not move.
         check (mixer.loadAct ("Duo Damien").isEmpty() && channels() == duoChannels && mainComps() == duoComps && mixer.setup().channel[5].name == "Damien vocal" && mixer.setup().channel[5].on,
                "recall: loading an act brings back every channel (which are on, names, levels, EQ, compressors, every send) and the main output's compressors and tape");
         check (room() == hallRoom && ! mixer.venueChanged() && mixer.venueName() == "Hall",
                "recall: loading an act leaves the venue exactly as it was (main EQ, notches, limiter, delay, the reverbs' and delays' levels)");
+        check (fxSound() == duoFx && mixer.setup().fx[0].returnDb == -6.0f,
+               "recall: loading an act brings back the sound of each reverb and delay (which it is, settings, EQ, cuts) and leaves its level, the venue's, where it is");
         mixer.loadVenue ("Pub");
         check (room() == pubRoom && channels() == duoChannels && mainComps() == duoComps, "recall: the same act in another venue is the same mix with the other room's settings");
 
@@ -1160,14 +1228,29 @@ void runMixerSelfTest (const Check& check)
         check (compIsAct && mixer.venueChanged() && ! mixer.actChanged(),
                "recall: moving a main compressor marks the act changed and not the venue, and moving the main limiter marks the venue changed and not the act");
         mixer.saveVenue ("Pub");
+        {
+            auto e = mixer.setup().fx[1];
+            e.returnDb -= 3.0f;
+            mixer.setFx (1, e);
+            const bool levelIsVenue = mixer.venueChanged() && ! mixer.actChanged();
+            mixer.saveVenue ("Pub");
+            e.lowCutHz = 180.0f;
+            mixer.setFx (1, e);
+            check (levelIsVenue && mixer.actChanged() && ! mixer.venueChanged(),
+                   "recall: moving a reverb's or delay's level marks the venue changed and not the act, and changing its sound marks the act changed and not the venue");
+            mixer.saveAct ("Duo Damien");
+        }
 
         // An act saved by an older build has no main compressors: it loads as before and leaves them alone.
         const auto actFile = folder.getChildFile ("Acts").getChildFile ("Duo Damien.txt").loadFileAsString();
         folder.getChildFile ("Acts").getChildFile ("Old act.txt").replaceWithText (actFile.upToFirstOccurrenceOf ("[main compressors]", false, false));
         mixer.loadAct ("Solo test");
-        const auto compsNow = mainComps();
+        const auto compsNow = mainComps(), fxNow = fxSound();
         check (mixer.loadAct ("Old act").isEmpty() && mainComps() == compsNow && mixer.setup().channel[5].name == "Damien vocal",
                "recall: an act saved before acts held the main compressors loads as it always did and leaves them as they are");
+        check (fxNow == soloFx && fxSound() == fxNow && ! actFile.upToFirstOccurrenceOf ("[main compressors]", false, false).contains ("[fx 1")
+               && actFile.contains ("[fx 1 effect]") && ! actFile.fromFirstOccurrenceOf ("[fx 1]", false, false).upToFirstOccurrenceOf ("[fx 1 effect]", false, false).contains ("return="),
+               "recall: an act holds the reverbs and delays without their levels, and an act saved before acts held them leaves every reverb and delay as it is");
 
         // Channels 10 to 12 (4 Dec 2026): spare channels for an eight-socket interface. They start off on no
         // socket; an act keeps them; an act saved before they existed switches them off again (an act is every channel).
