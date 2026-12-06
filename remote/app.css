@@ -1593,3 +1593,6 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 .mk-val { min-width: 120px; padding: 4px 12px; border-radius: 5px; text-align: center; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; background: #07090b; box-shadow: inset 0 0 0 1px #000, 0 0 0 1px #2c343d; }
 @container (max-width: 460px) { .gf-compact.wide .gl-slots .gs { width: 8.4cqi; min-width: 0; } .gf-compact.wide .gl-slots .gs .gk-val { font-size: 9px; letter-spacing: -.4px; white-space: nowrap; }
     .gf-compact.wide .gl-slots .gs .gk-cap { font-size: 9px; letter-spacing: 0; white-space: nowrap; } }
+/* the analog delay on a phone (Tom, 7 Dec 2026: it looked odd there): its five knobs stay in one row as on the pedal, and the name sits in the middle over the switch */
+@container (max-width: 460px) { .f-carbon .gf-row.first { flex-wrap: nowrap; gap: 2px; } .f-carbon .gf-row.first .gk-dial { --d: 15.5cqi; margin: 2px 0; } .f-carbon .gk-cap { font-size: 10px; letter-spacing: 0; } .f-carbon .gk-val { font-size: 10px; white-space: nowrap; }
+    .f-carbon.gf-stomp { padding-left: 8px; padding-right: 8px; } .f-carbon .gf-base { flex-direction: column; align-items: center; gap: 10px; padding: 0; } .f-carbon .gf-base::before { content: none; } }
