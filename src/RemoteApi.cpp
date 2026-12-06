@@ -1178,6 +1178,19 @@ juce::var RemoteApi::live()
         ro->setProperty ("can", recover != nullptr);
         ro->setProperty ("done", recover == nullptr || recover->settled());
         l->setProperty ("recover", juce::var (ro));
+
+        // The spare drive (docs/spare-drive.md): only there once one is set up on this computer. The rig decides every word.
+        if (spare != nullptr)
+            if (const auto sp = spare->status (juce::Time::currentTimeMillis()); sp.is != SpareDrive::Is::notSetUp)
+            {
+                static const char* names[] = { "off", "ready", "good", "copying", "unfinished", "missing", "onSpare", "onBadSpare" };
+                auto* so = obj();
+                so->setProperty ("is", names[(int) sp.is]);
+                so->setProperty ("text", sp.text);
+                so->setProperty ("can", sp.canMark);
+                so->setProperty ("trouble", spare->trouble());
+                l->setProperty ("spare", juce::var (so));
+            }
     }
 
     l->setProperty ("bring", boardCheckJson());     // the board check: a few numbers when its page is shut, every line while it is open
@@ -1790,6 +1803,21 @@ health::Inputs RemoteApi::healthInputs()
         const auto t = healthLog->trend (in.nowMs);
         in.trend = t.text;
         in.trendRising = t.rising;
+    }
+
+    if (spare != nullptr)
+    {
+        using Is = SpareDrive::Is;
+        const auto sp = spare->status (in.nowMs);
+
+        if (sp.is != Is::notSetUp)
+        {
+            const auto trouble = spare->trouble();
+            in.spare = trouble.isNotEmpty() && sp.is != Is::copying ? trouble + " " + sp.text : sp.text;
+            in.spareLevel = sp.is == Is::onBadSpare ? health::bad
+                          : sp.is == Is::unfinished || sp.is == Is::missing || sp.is == Is::onSpare || trouble.isNotEmpty() ? health::check
+                          : sp.is == Is::good ? health::good : health::info;
+        }
     }
 
     if (recover != nullptr)
@@ -2613,6 +2641,16 @@ juce::var RemoteApi::command (const juce::var& c)
                         : "Loops are not kept: after a crash the song comes back, the loops do not.";
             error = {};
         }
+    }
+
+    else if (op == "spare.mark")        // the spare drive: copy the system as it is now to it (docs/spare-drive.md)
+    {
+        // Nothing in the order is read: there is one thing to start, and the rig knows what it is.
+        error = spare == nullptr ? juce::String ("There is no spare drive on this computer.")
+                                 : spare->markGood (juce::Time::currentTimeMillis(), engine.mixer().recorder().isRecording(), engine.soundcheck().isPlaying());
+
+        if (error.isEmpty())
+            answer = "Copying to the spare drive. It takes a few minutes; carry on, but not during a set.";
     }
 
     if (error == "unknown")

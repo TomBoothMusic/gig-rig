@@ -50,7 +50,7 @@ xvfb-run -a build/GigRig_artefacts/Release/GigRig --self-test result.txt
 ```
 
 The whole self-test takes a few minutes. While working on one part,
-`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`) in front of the
+`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`) in front of the
 last line runs only that part's checks. CI always runs all of them.
 
 Real audio and MIDI are proven only on Tom's hardware.
@@ -467,6 +467,20 @@ file's place, Hobart) or at a set time (7 pm), and back at sunrise; with the **p
 ground; `firmware/shared/PowerSense.h`, CC 103 from the controller) and **Saver by: Wire**, the mains going puts the rig in Saver. **Both act only
 at a crossing, so a set-up Tom picks by hand stays until the next one; the clock never leaves Saver; Saver after dark is the dimmer of Saver and
 Night** (checks). The wire is not fitted or tried; Saver by starts on Hand because a board without it reads "no mains" for ever.
+
+## The spare drive
+
+Built 6 Dec 2026 (Tom's idea, 4 Dec; **not tried on the mini PC until Tom says so**); **`docs/spare-drive.md` is the guide. Keep it true.**
+A second drive inside the rig computer holds a whole copy of the system as it was when Tom last pressed **Mark as good**; starting the
+computer from it (the start-up menu) goes back to that day. A copy made when asked, **never a live mirror**. All the copying is
+`linux/spare-drive.sh` (`setup`, `mark-good`, `copy-back`, `status`, `off`), run as root; CI's "Spare drive script" job runs
+`linux/spare-drive-test.sh` against pretend drives made of files. The script's five rules are at its top and in the guide: **it never
+writes to the drive the computer started from, finds its target by the serial number written at set-up, never touches a drive with
+something mounted, says so when a copy did not finish, and never changes the computer's start-up order. Do not weaken them.**
+The app only reads the script's small files (`src/SpareDrive.*`, no screen, checks `src/SpareDriveSelfTest.cpp`, part `spare`) and starts
+one fixed command through a one-line sudo rule; **nothing the page sends is part of that command, and with no spare set up the app reads
+nothing more, starts nothing and shows nothing** (checks). Card: the Rig screen's Spare drive (live `spare`, order `spare.mark`).
+`install.sh` and `update.sh` never run it. The files' names and words are on Tom's disk: never rename, only add.
 
 ## Crash recovery
 

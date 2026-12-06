@@ -165,6 +165,8 @@ target_sources(GigRig PRIVATE
     src/Soundcheck.cpp
     src/LoopReplay.cpp
     src/Brightness.cpp
+    src/SpareDrive.cpp
+    src/SpareDriveSelfTest.cpp
     src/BrightnessSelfTest.cpp
     src/PageTurner.cpp
     src/PageTurnerSelfTest.cpp

@@ -1715,6 +1715,31 @@ GR.screens.rig = (root) =>
         h ('label', { class: 'inline' }, 'Keep loops', GR.toggle (!! rec0.keep, (on) => { rec0.keep = on; GR.send ({ op: 'recover.keep', on }); }, 'Keep loops')),
         recoverLine) : null;
 
+    // ---- the spare drive (docs/spare-drive.md): a second drive in the rig computer holding the system as it was when last marked as
+    // good. Only there once one is set up on the rig. The rig decides every word (live "spare"); the page can only say "mark". ----
+    const spare0 = live0.spare || null;
+    const spareLine = h ('p', { class: 'hint' }), spareTrouble = h ('p', { class: 'note warn' });
+    const spareButton = h ('button', { class: 'choice', onclick: () => GR.ask ('Copy the whole system as it is now to the spare drive? Do it when the rig has just proved itself at a gig. It takes a few minutes and works the drive hard: not during a set.', 'Mark as good',
+            () => GR.send ({ op: 'spare.mark' })) },
+        h ('b', { text: 'Mark as good' }), h ('small', { text: 'The spare drive becomes a copy of the rig as it is now.' }));
+    const drawSpare = (l) =>
+    {
+        const x = l.spare;
+        if (! x) return;
+        const warn = x.is === 'unfinished' || x.is === 'missing' || x.is === 'onSpare' || x.is === 'onBadSpare';
+        if (spareLine.textContent !== x.text) spareLine.textContent = x.text;
+        spareLine.className = warn ? 'note warn' : 'hint';
+        spareTrouble.hidden = ! x.trouble;
+        if (x.trouble && spareTrouble.textContent !== x.trouble) spareTrouble.textContent = x.trouble;
+        spareButton.disabled = ! x.can;
+    };
+    const spareCard = spare0 ? h ('section', { class: 'card' },
+        h ('h2', { text: 'Spare drive' }),
+        spareLine,
+        spareTrouble,
+        h ('div', { class: 'choices' }, spareButton),
+        h ('p', { class: 'hint', text: 'To go back to it: switch the computer off, start it holding the start-up menu key, and pick the spare drive.' })) : null;
+
     // ---- notes for a later Claude: kept on the rig, backed up, and at the end of the report ----
     const notesBox = h ('textarea', { class: 'notes', rows: 5, maxlength: 20000, 'aria-label': 'Notes', placeholder: 'What happened, what to change, what to try. It goes with the report.' });
     notesBox.value = s.notes || '';
@@ -1825,6 +1850,7 @@ GR.screens.rig = (root) =>
         histCard,
         backupCard,
         recoverCard,
+        spareCard,
         h ('section', { class: 'card' },
             h ('h2', { text: 'Rig' }),
             h ('dl', { class: 'facts' },
@@ -1850,6 +1876,7 @@ GR.screens.rig = (root) =>
         late.textContent = String (l.late || 0);
         drawHealth (l);
         drawRecover (l);
+        drawSpare (l);
         drawClock (l);
         drawDim (l);
         startButton.className = 'choice go start-door lv' + (l.worst || 0);

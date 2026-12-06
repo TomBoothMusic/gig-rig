@@ -425,6 +425,12 @@ GR.makeDemoRig = (data) =>
 
         live.backup = { on: bk.on, done: bk.on ? Math.min (1, (t - bk.since) / bk.ms) : 0, now: bk.on ? (bk.kind === 'make' ? 'Backing up to "' + bk.place + '"' : 'Reading "' + bk.name + '"') : '', result: bk.result, failed: false };
         live.recover = { back: false, text: '', keep: keepLoops, kept: 0, can: true, done: true };     // crash recovery: the demo never crashes
+        // The spare drive: the demo pretends one is fitted, and a copy takes twelve seconds.
+        if (spareCopy && t - spareCopy >= 12000) { spareCopy = 0; spareMarked = 'today'; }
+        const spareStep = spareCopy ? Math.min (4, 1 + Math.floor ((t - spareCopy) / 3000)) : 0;
+        live.spare = spareCopy
+            ? { is: 'copying', text: 'Copying, ' + spareStep + ' of 4: ' + ['getting the drive ready', 'copying the system (the longest part)', 'making it able to start the computer', 'finishing'][spareStep - 1] + '.', can: false, trouble: '' }
+            : { is: 'good', text: 'Spare marked as good ' + spareMarked + ', ' + (spareMarked === 'today' ? 'build-311' : 'build-306') + '.', can: true, trouble: '' };
         live.bring = bringLive (t);      // the Board check's pretend board
         // Brightness: the demo keeps the set-ups and darkens its own page as the board's screen would.
         if (dim.awakeUntil && t >= dim.awakeUntil) dim.awakeUntil = 0;
@@ -723,6 +729,7 @@ GR.makeDemoRig = (data) =>
         return fail ('This build of the rig does not know "' + c.op + '". The page may be newer than the rig.');
     };
     let keepLoops = true;       // crash recovery's Keep loops (the demo only remembers the switch)
+    let spareCopy = 0, spareMarked = '3 days ago';      // the spare drive: when a pretend copy began (0: none), and when it was last marked
     const demoStart = Date.now();
     const demoSockets = (t) =>
     {
@@ -1256,6 +1263,11 @@ GR.makeDemoRig = (data) =>
             case 'clock.reset':
                 clockShift = 0;
                 return ok ('The clock shows the computer\'s own time.');
+            case 'spare.mark':
+                if (spareCopy) return { ok: false, error: 'A copy is already running.' };
+                if (st().record && st().record.on) return { ok: false, error: 'Stop the recording first: a drive hard at work can make the sound click.' };
+                spareCopy = performance.now();
+                return ok ('Copying to the spare drive. It takes a few minutes; carry on, but not during a set.');
             case 'recover.keep':
                 keepLoops = c.on !== false;
                 return ok (keepLoops ? 'Finished loops are kept, ready to come back after a crash.' : 'Loops are not kept: after a crash the song comes back, the loops do not.');

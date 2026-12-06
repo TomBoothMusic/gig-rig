@@ -100,6 +100,10 @@ namespace health
         else if (in.cameBack.isNotEmpty())
             add ("recover", info, "Recover", in.cameBack);
 
+        // The spare drive (docs/spare-drive.md): only there once one is set up on this computer.
+        if (in.spare.isNotEmpty())
+            add ("spare", in.spareLevel, "Spare", in.spare);
+
         if (in.locked)
             add ("lock", info, "Lock", "The controls are locked (ENC 1 and ENC 6 for 2 seconds unlocks).");
 

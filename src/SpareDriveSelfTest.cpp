@@ -1,0 +1,259 @@
+#include "AudioEngine.h"
+#include "Health.h"
+#include "Pedal.h"
+#include "RemoteApi.h"
+#include "SongBook.h"
+#include "SpareDrive.h"
+
+#include <functional>
+
+// Checks for the app's side of the spare drive (6 Dec 2026, docs/spare-drive.md), run by the automatic builds.
+// The copying itself is linux/spare-drive.sh, which CI proves against pretend drives (linux/spare-drive-test.sh).
+// Here: the app reads the script's files truthfully, shows and starts nothing until a spare is set up, and lets
+// Mark as good through only when it is safe.
+
+namespace gigrig
+{
+
+void runSpareDriveSelfTest (const std::function<void (bool, const juce::String&)>& check)
+{
+    using Is = SpareDrive::Is;
+
+    const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("GigRig self-test spare drive");
+    root.deleteRecursively();
+
+    SpareDrive::Places p;
+    p.confDir = root.getChildFile ("etc");
+    p.conf = p.confDir.getChildFile ("spare-drive.conf");
+    p.stateDir = root.getChildFile ("state");
+    p.helper = root.getChildFile ("helper");
+    p.drivesById = root.getChildFile ("by-id");
+    p.proc = root.getChildFile ("proc");
+    p.bootId = root.getChildFile ("boot_id");
+    p.currentBuild = root.getChildFile ("current");
+    p.log = root.getChildFile ("spare-drive.log");
+    p.stateDir.createDirectory();
+    p.drivesById.createDirectory();
+    p.proc.getChildFile ("4242").createDirectory();
+    p.bootId.replaceWithText ("this-start\n");
+
+    const juce::int64 now = 1796500000000LL;            // a fixed moment, so "3 days ago" can be checked
+    const auto day = 24LL * 60 * 60 * 1000;
+    const auto lastGood = p.stateDir.getChildFile ("Last good.txt");
+    const auto copying = p.stateDir.getChildFile ("Copying.txt");
+    const auto unfinished = p.stateDir.getChildFile ("Not finished.txt");
+    const auto marker = p.confDir.getChildFile ("This is the spare drive.txt");
+    const auto setUp = [&p]
+    {
+        p.confDir.createDirectory();
+        p.conf.replaceWithText ("spare serial = S5GXNX0T123456\nspare model = Fast SSD 500\nspare root = aaaa\nspare efi = BBBB-CCCC\nmain serial = MAIN999\nmain root = dddd\nmain efi = EEEE-FFFF\nuser = rig\nset up = 2026-12-08 10:00\n");
+    };
+    const auto marked = [&] (juce::int64 atMs, const juce::String& build)
+    {
+        lastGood.replaceWithText ("marked: 2026-12-08 10:30\nmarked-at: " + juce::String (atMs / 1000) + "\nbuild: " + build + "\ntook: 312 s\n");
+    };
+
+    // ---- nothing set up: nothing shown, nothing started ----
+    {
+        int launched = 0;
+        SpareDrive spare (p);
+        spare.launch = [&launched] { ++launched; return true; };
+        const auto s = spare.status (now);
+        const auto refused = spare.markGood (now, false, false);
+        check (s.is == Is::notSetUp && ! s.canMark && s.text.isEmpty() && refused.isNotEmpty() && launched == 0
+                 && spare.reportText (now).contains ("Not set up"),
+               "spare drive: with none set up there is nothing to show, Mark as good is refused and nothing is started");
+
+        SpareDrive nowhere { SpareDrive::Places() };
+        check (nowhere.status (now).is == Is::notSetUp && nowhere.markGood (now, false, false).isNotEmpty(),
+               "spare drive: on a computer with no place for one (Windows, a Mac) it is simply not there");
+    }
+
+    // ---- set up: each thing the script can leave is read as what it is ----
+    setUp();
+    {
+        auto s = SpareDrive::read (p, now);
+        check (s.is == Is::missing && ! s.canMark && s.model == "Fast SSD 500",
+               "spare drive: set up, but the drive is not in the computer: it says so, and Mark as good is not offered");
+
+        p.drivesById.getChildFile ("nvme-Fast_SSD_500_S5GXNX0T123456").create();
+        s = SpareDrive::read (p, now);
+        check (s.is == Is::ready && s.canMark && s.markedAtMs == 0, "spare drive: the drive is found by its serial number, and it is ready with nothing marked yet");
+
+        marked (now - 3 * day, "build-311");
+        juce::File (p.currentBuild).deleteFile();
+        s = SpareDrive::read (p, now);
+        check (s.is == Is::good && s.canMark && s.build == "build-311" && s.tookSeconds == 312 && s.text.contains ("3 days ago") && s.text.contains ("build-311")
+                 && ! s.text.contains ("Running now"),
+               "spare drive: a finished copy says when it was marked as good and which build it holds");
+
+        copying.replaceWithText ("pid: 4242\nstart: this-start\nbegan: 2026-12-08 10:30\nstep: 2 of 4: copying the system (the longest part)\n");
+        s = SpareDrive::read (p, now);
+        check (s.is == Is::copying && s.step.startsWith ("2 of 4") && s.text.contains ("2 of 4"), "spare drive: a copy that is running says where it is up to");
+
+        copying.replaceWithText ("pid: 4243\nstart: this-start\nstep: 2 of 4\n");
+        const bool deadProgram = SpareDrive::read (p, now).is == Is::unfinished;
+        copying.replaceWithText ("pid: 4242\nstart: an-earlier-start\nstep: 2 of 4\n");
+        const bool cutByPower = SpareDrive::read (p, now).is == Is::unfinished;
+        copying.replaceWithText ("pid: \nstart: this-start\nstep: 2 of 4\n");
+        const bool noProgram = SpareDrive::read (p, now).is == Is::unfinished;
+        check (deadProgram && cutByPower && noProgram && SpareDrive::read (p, now).canMark,
+               "spare drive: a copy cut short (the program gone, or the power cut) is unfinished, never 'still copying' and never 'good'");
+        copying.deleteFile();
+
+        unfinished.replaceWithText ("when: 2026-12-08 10:31\nwhy: the copying program reported a problem\n");
+        s = SpareDrive::read (p, now);
+        check (s.is == Is::unfinished && s.text.contains ("the copying program reported a problem") && s.text.contains ("can not be relied on"),
+               "spare drive: a copy that failed says why, and that the spare can not be relied on, even with an older good copy noted");
+        unfinished.deleteFile();
+
+        marker.replaceWithText ("marked: 2026-12-08 10:30\nmarked-at: " + juce::String ((now - day) / 1000) + "\nbuild: build-311\n");
+        s = SpareDrive::read (p, now);
+        const bool onSpare = s.is == Is::onSpare && ! s.canMark && s.text.contains ("RUNNING FROM THE SPARE DRIVE") && s.text.contains ("build-311");
+        p.confDir.getChildFile ("Not finished.txt").replaceWithText ("when: x\nwhy: y\n");
+        s = SpareDrive::read (p, now);
+        check (onSpare && s.is == Is::onBadSpare && ! s.canMark,
+               "spare drive: started from the spare, it says so in capitals; started from a half-made copy, it says not to gig on it");
+        p.confDir.getChildFile ("Not finished.txt").deleteFile();
+        marker.deleteFile();
+    }
+
+    // ---- Mark as good: let through only when safe, started once, and its ending is told truthfully ----
+    {
+        int launched = 0;
+        SpareDrive spare (p);
+        spare.launch = [&launched] { ++launched; return true; };
+
+        const bool recording = spare.markGood (now, true, false).contains ("recording") && launched == 0;
+        const bool checking = spare.markGood (now, false, true).contains ("soundcheck") && launched == 0;
+        check (recording && checking, "spare drive: Mark as good is refused while recording and while a virtual soundcheck plays");
+
+        const bool started = spare.markGood (now, false, false).isEmpty() && launched == 1;
+        const bool notTwice = spare.markGood (now + 500, false, false).isNotEmpty() && launched == 1 && ! spare.status (now + 600).canMark;
+        check (started && notTwice, "spare drive: Mark as good starts the copy once, and a second press while it is starting is refused");
+
+        copying.replaceWithText ("pid: 4242\nstart: this-start\nstep: 1 of 4: getting the drive ready\n");
+        const bool seen = spare.status (now + 2000).is == Is::copying && spare.markGood (now + 2100, false, false).isNotEmpty() && launched == 1;
+        copying.deleteFile();
+        marked (now + 300000, "build-313");
+        const auto done = spare.status (now + 301000);
+        check (seen && done.is == Is::good && done.canMark && done.build == "build-313" && done.text.contains ("today") && spare.trouble().isEmpty(),
+               "spare drive: when the copy finishes the card says marked as good today, with no trouble");
+
+        // A copy that stops part way.
+        const auto later = now + 400000;
+        spare.markGood (later, false, false);
+        copying.replaceWithText ("pid: 4242\nstart: this-start\nstep: 2 of 4\n");
+        spare.status (later + 1500);
+        copying.deleteFile();
+        unfinished.replaceWithText ("when: x\nwhy: the copying program reported a problem\n");
+        p.log.replaceWithText ("== 2 of 4\nSTOPPED: the copy did not finish (the copying program reported a problem).\n");
+        const auto stopped = spare.status (later + 3000);
+        check (launched == 2 && stopped.is == Is::unfinished && spare.trouble().contains ("stopped before it finished") && stopped.canMark,
+               "spare drive: a copy that stops part way is told as trouble, and Mark as good is offered again");
+        unfinished.deleteFile();
+
+        // A copy that never shows itself (the rule that lets the app start it is missing, say).
+        const auto again = later + 100000;
+        p.log.replaceWithText ("sudo: a password is required\n");
+        spare.markGood (again, false, false);
+        const bool waiting = spare.status (again + 3000).is == Is::good && spare.trouble().isEmpty() && ! spare.status (again + 3000).canMark;
+        const auto gaveUp = spare.status (again + SpareDrive::startWaitMs + 2000);
+        check (launched == 3 && waiting && spare.trouble().contains ("did not start") && gaveUp.canMark && gaveUp.is == Is::good,
+               "spare drive: a copy that never starts is said to have not started after a few seconds, and the older good copy still stands");
+
+        SpareDrive wontStart (p);
+        wontStart.launch = [] { return false; };
+        check (wontStart.markGood (again, false, false).contains ("could not be started"), "spare drive: when the copy can not be started at all the answer says so");
+    }
+
+    // ---- the remote page's order, the live data and the health line ----
+    {
+        const auto songDir = root.getChildFile ("Songs"), presetDir = root.getChildFile ("Effect presets");
+        songDir.createDirectory();
+        presetDir.createDirectory();
+
+        AudioEngine engine;
+        engine.openSimulated (96000.0, 64, 16, 16);
+        engine.mixer().setPresetRoot (root.getChildFile ("Mixer"));
+        PedalInput pedal;
+        SongBook book (engine, songDir, presetDir);
+        RemoteApi api (engine, pedal, book);
+        const auto cmd = [&api] (const juce::String& json) { return api.command (juce::JSON::parse (json)); };
+        const auto fine = [] (const juce::var& r) { return (bool) r.getProperty ("ok", false); };
+        const auto healthHas = [&api] (const juce::String& id)
+        {
+            for (const auto& l : health::lines (api.healthInputs()))
+                if (l.id == id)
+                    return true;
+
+            return false;
+        };
+
+        check (! api.live().hasProperty ("spare") && ! fine (cmd ("{\"op\":\"spare.mark\"}")) && ! healthHas ("spare"),
+               "remote: a rig with no spare drive shows no card and no health line, and refuses the order");
+
+        // Set up on the rig, but not on this one: still nothing.
+        int launched = 0;
+        SpareDrive none { SpareDrive::Places() };
+        none.launch = [&launched] { ++launched; return true; };
+        api.setSpareDrive (&none);
+        check (! api.live().hasProperty ("spare") && ! fine (cmd ("{\"op\":\"spare.mark\"}")) && ! healthHas ("spare") && launched == 0,
+               "remote: until a spare drive is set up the page shows nothing, the health list has no line and the order starts nothing");
+
+        marked (juce::Time::currentTimeMillis() - 2 * day, "build-311");
+        SpareDrive spare (p);
+        spare.launch = [&launched] { ++launched; return true; };
+        api.setSpareDrive (&spare);
+        const auto live = api.live()["spare"];
+        bool green = false;
+
+        for (const auto& l : health::lines (api.healthInputs()))
+            if (l.id == "spare")
+                green = l.level == health::good && l.label == "Spare" && l.text.contains ("build-311");
+
+        check (live["is"].toString() == "good" && (bool) live["can"] && live["text"].toString().contains ("2 days ago") && green
+                 && ! juce::JSON::toString (api.live()["spare"]).contains ("S5GXNX0T123456") && ! juce::JSON::toString (api.live()["spare"]).contains (root.getFullPathName()),
+               "remote: a marked spare shows on the page and as a green health line, with no serial number and no path from the disk");
+
+        // The page can only say "mark": whatever else it sends is not read, and one copy is started.
+        const auto r = cmd ("{\"op\":\"spare.mark\",\"run\":\"rm -rf /\",\"drive\":\"/dev/nvme0n1\",\"path\":\"/tmp/x\"}");
+        check (fine (r) && launched == 1 && ! (bool) api.live()["spare"]["can"] && ! fine (cmd ("{\"op\":\"spare.mark\"}")) && launched == 1,
+               "remote: Mark as good starts the one fixed copy whatever else the page sends, and not twice");
+
+        engine.rigLock().lock ("the self-test");
+        SpareDrive locked (p);
+        locked.launch = [&launched] { ++launched; return true; };
+        api.setSpareDrive (&locked);
+        const bool refused = ! fine (cmd ("{\"op\":\"spare.mark\"}")) && launched == 1;
+        engine.rigLock().unlock ("the self-test");
+        check (refused, "remote: Mark as good is refused while the controls are locked");
+
+        unfinished.replaceWithText ("when: x\nwhy: the drive could not be opened\n");
+        SpareDrive bad (p);
+        api.setSpareDrive (&bad);
+        bool amber = false;
+
+        for (const auto& l : health::lines (api.healthInputs()))
+            if (l.id == "spare")
+                amber = l.level == health::check;
+
+        marker.replaceWithText ("marked: x\nmarked-at: 1\nbuild: build-311\n");
+        p.confDir.getChildFile ("Not finished.txt").replaceWithText ("why: y\n");
+        SpareDrive onBad (p);
+        api.setSpareDrive (&onBad);
+        bool red = false;
+
+        for (const auto& l : health::lines (api.healthInputs()))
+            if (l.id == "spare")
+                red = l.level == health::bad;
+
+        check (amber && red && api.live()["spare"]["is"].toString() == "onBadSpare",
+               "remote: an unfinished copy turns the health line amber, and running from a half-made spare turns it red");
+        api.setSpareDrive (nullptr);
+    }
+
+    root.deleteRecursively();
+}
+
+} // namespace gigrig

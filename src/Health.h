@@ -17,7 +17,7 @@ namespace health
 
     struct Line
     {
-        juce::String id;        // "audio", "inputs", "song", "dsp", "late", "pedal", "disk", "backup", "restore", "lock", "notes", "recover", "trend"
+        juce::String id;        // "audio", "inputs", "song", "dsp", "late", "pedal", "disk", "backup", "restore", "lock", "notes", "recover", "trend", "spare"
         Level level = good;
         juce::String label;     // a short label: Audio, In, Song, DSP, Late, Pedal, Disk, Backup, Restore, Lock
         juce::String text;      // in words
@@ -57,6 +57,8 @@ namespace health
         juce::String recoverTrouble;        // crash recovery: why loops are not being kept (empty: fine)
         juce::String trend;                 // the health history's sentence (src/HealthLog.h); empty: no line
         bool trendRising = false;           // trouble is coming more often than before
+        juce::String spare;                 // the spare drive in a sentence (src/SpareDrive.h); empty: not set up, no line
+        Level spareLevel = info;
     };
 
     std::vector<Line> lines (const Inputs&);

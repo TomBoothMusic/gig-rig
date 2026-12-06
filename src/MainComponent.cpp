@@ -348,6 +348,10 @@ MainComponent::MainComponent()
         brightness.setSettings (brightness.settings());
 
     remoteApi.setBrightness (&brightness);
+
+    // The spare drive (docs/spare-drive.md): nothing until linux/spare-drive.sh has set one up on this computer.
+    remoteApi.setSpareDrive (&spareDrive);
+    engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + spareDrive.reportText (juce::Time::currentTimeMillis()); };
     engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + brightness.reportText(); };
 
     // The board check (the Rig screen's Board check): borrows the small screens and the lead to the controller while

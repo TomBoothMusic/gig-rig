@@ -159,6 +159,21 @@ jobs:
       - name: The phone sound script reports without changing anything
         run: linux/break-music.sh --status
 
+  # The spare drive (docs/spare-drive.md): the script that copies the whole system to a second drive
+  # inside the rig computer is run here against pretend drives made out of files. It proves the copy,
+  # that the copy could start a computer, and every refusal. It can never hold up the app: the script
+  # does nothing on a rig until Tom sets a spare drive up.
+  spare-drive:
+    name: Spare drive script
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Copy a pretend system to a pretend spare drive, and try every refusal
+        run: sudo linux/spare-drive-test.sh
+
   # The test programs for the board's controller (a Teensy 4.1): the bench build (three small
   # screens and the piezo kick pad) and the test board build (17 screens, 17 footswitches, 6
   # knobs and the pad). Built here so Tom gets one file to load; there is no Teensy on a build

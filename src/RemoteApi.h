@@ -4,6 +4,7 @@
 #include "Recovery.h"
 #include "BoardCheck.h"
 #include "Brightness.h"
+#include "SpareDrive.h"
 #include "AudioEngine.h"
 #include "Health.h"
 #include "HealthLog.h"
@@ -66,6 +67,9 @@ public:
     /** The board check (docs/bench-test.md, "The board check"), owned by the window. Unset, the page shows none. */
     void setBoardCheck (BoardCheck* b) noexcept          { bring = b; }
 
+    /** The spare drive (docs/spare-drive.md), owned by the window. Unset, or not set up on this computer, the page shows no card. */
+    void setSpareDrive (SpareDrive* s) noexcept          { spare = s; }
+
     /** How bright the board's screens are (docs/brightness.md), owned by the window. Unset, the page shows no control. */
     void setBrightness (Brightness* b) noexcept          { bright = b; }
 
@@ -96,6 +100,7 @@ private:
     BoardCheck* bring = nullptr;
     HealthLog* healthLog = nullptr;
     Brightness* bright = nullptr;
+    SpareDrive* spare = nullptr;
     juce::StringArray midiOutputList;                       // this computer's MIDI outputs, for the page turner's list
     juce::var effectsJson();
     juce::String doRecord (const juce::String& op, const juce::var& command, juce::var& answer);
