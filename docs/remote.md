@@ -123,7 +123,7 @@ their own pages. Tints, not solid colours, until a button is picked.
 | **Switch** (tap one) | **Does**: Rec/Play, Play/Stop, Stop, Clear, Undo, All, Clr all, Bank or None. **Hold / 2x**: what a hold or a double press adds. **Track**: T1 to T6 or Cur. **Also on this press**: more actions on the same press (**+ Add**: a track and what it does, or All). ◂ ▸ step along the switches. CTL3 and CTL4 have only the extra actions, in both banks. |
 | **Links** | Something a track does by itself when another track records or plays: "T1 plays → T3 Rec/Play". **+ Add**, or tap one to change or remove it. |
 | **Links: Combos** | One press that does several things (Tom's RC-600 trick): **+ New combo** picks a switch, spare ones first (None, Bank, a CTL), and opens its page with a first action to set. Any switch works: its own action stays and the combo comes on top. Use it where a track must start recording the moment another starts to play, but only at that point in the song. These are the same "also on this press" actions as on the switch's own page; the looper has always fired them on every press of that switch. A switch that also has an FX job (from the song's sounds) does the FX job and the combo; only its own looper action stays away, as before (fixed 1 Dec 2026: until build 222 the combo did nothing on such a switch). |
-| **Song** | **Beats / bar**, **After Rec** (Play or Dub), **Rec start** (Bar: a new track waits for the bar; Now), **Tempo** (Free: the first loop sets it; Saved: a BPM kept with the song). |
+| **Song** | **Beats / bar**, **After Rec** (Play or Dub), **Rec start** (Bar: a new track waits for the bar; Now), **Tempo**: the first loop always sets the exact tempo; this only tells the looper how many bars that loop was. **Free**: it is taken as 1, 2, 4 or 8 bars, whichever lands between 80 and 160 BPM. **Guide**: about how fast the song goes, kept with the song, for a very slow or very fast song that Free would count at double or half speed. Type the BPM, step it, or press **Tap** in time (two taps are enough, four are steadier). The button said Saved until 6 Dec 2026. |
 
 **Lanes.** A track that records sources from different sockets keeps them apart: each gets
 its own lane, loops side by side with the others, and comes back on its own mixer channel.
@@ -398,6 +398,27 @@ every log-in, a few seconds after the app (steps in `docs/linux-setup.md`, "The 
 `?board` on the end always uses the side tiles and stops a finger from picking up text or opening a
 menu. The Remote screen must be switched on in the app. The sound never depends on the page: if the
 browser closed or froze, the audio carries on, and the page picks up again when it comes back.
+
+## Hold an effect switch to open its page (6 Dec 2026)
+
+Tom's idea, 6 Dec 2026. Hold a footswitch that works an effect for two seconds and the board's screen opens
+that effect's page, ready to adjust with the touchscreen or the Adjust knob.
+
+- A switch that turns one effect on and off opens that effect's page. A switch for a whole chain (on/off,
+  compare, the toe switch, next or previous drive) opens that chain's pedalboard. A next or previous amp switch
+  opens the chain's amp.
+- Switches whose job is the hold itself (wah, whammy, delay throw, harmony, pedal toe) open nothing, and neither
+  do tap tempo and the test take. Looper switches keep their own hold (undo, clear).
+- **The hold changes nothing that is heard.** The press at the start of the hold has already done the switch's
+  job (the effect went on or off the instant the foot landed, as always), and it stays that way; press again, or
+  use the page's own On button, to flip it back.
+- Only the board's own screen (`?board`) changes page. A phone or tablet never jumps by itself.
+- The carry lock and a Switches page that is picking switches take the press first, as for every press.
+
+For developers: `EffectsRack::takePedal` gets the looper's "held" news as before and now counts a request
+(`EffectsRack::openAsk`, `openTargetFor`); the live data's `fxo` is `{ n, c, i }` (a count, the chain, the place
+or -1 for the pedalboard) and `openEffectOnHold` in `remote/core.js` follows it. A check in
+`src/RemoteSelfTest.cpp` holds it to "asks once, changes nothing in the chains".
 
 ## The start-up check (3 Dec 2026)
 

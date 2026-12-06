@@ -245,6 +245,9 @@ down the left (`html.rail`); the layout is aimed at 1024 x 640 (1280 x 800 at zo
 (`tabs` in `remote/core.js`). The Adjust knob is `GR.adjustable` (arrow keys, wheel, and F13/F14/F15 for the controller
 later); a new control that the knob should move registers there. Live `feet` lights the switches a foot is on. On Build's and Effects' Switches pages feet only pick a switch (`feet.pick`, `SwitchPicking` in `src/Pedal.h`, Tom 1 Dec 2026):
 nothing reaches the looper or effects, and the rig lets go by itself if the page stops asking.
+**Hold an effect switch** (Tom, 6 Dec 2026; `docs/remote.md`, "Hold an effect switch to open its page"): the looper's two-second "held" news asks the board's screen
+for that effect's page (`EffectsRack::openAsk`, live `fxo`). **It only asks the screen: a hold must change nothing that is heard** (a check), which is also
+why a soundcheck need not note it; only the board's own screen follows it. Switches whose job is the hold (wah, whammy, throw, harmony, pedal toe) ask for nothing.
 
 ## Break music, the tuner and the expression pedal
 

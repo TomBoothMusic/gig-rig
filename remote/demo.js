@@ -458,6 +458,7 @@ GR.makeDemoRig = (data) =>
             live.warn = t < warnUntil ? { lv: 1, label: 'TEST', text: 'This is where the health warning shows: red DROPOUT when the sound may have clicked, amber DSP when a block came close to its limit. Nothing is wrong now.' }
                                       : { lv: 0, label: '', text: '' };
         }
+        live.fxo = { n: 0, c: 0, i: -1 };      // hold an effect switch to open its page: the demo's switches work no effects
         live.start = demoStart;          // the demo "starts" when the page opens (RemoteApi::startedAt)
         live.ins = demoSockets (t);
         live.health = demoHealth (t, live.ins);

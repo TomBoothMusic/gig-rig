@@ -300,13 +300,14 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 | **All**, **Clr all** | All tracks start or stop together; clear every track. |
 | **Bank** | Changes between bank 1 and bank 2. |
 | **Tap only** | No hold or double press. |
+| *(a held effect switch)* | No label: holding a switch that works an effect for two seconds opens that effect's page on the board's screen (`docs/remote.md`, "Hold an effect switch to open its page"). |
 | **Hold:**, **2x:** | What holding the switch, or pressing it twice quickly, does. **Undo/Clr** is undo, or clear when the track is stopped. |
 | **Also on this press** | Extra actions the same press makes (on the RC-600: assigns). |
 | **Combo**, **Does (combo)** | One press that does several things, usually on a spare switch. **Spare**: a switch with nothing of its own to do. |
 | **Recs**, **Plays** | On a link: when the track starts to record, or to play. |
 | **After Rec: Play, Dub** | After recording a track plays, or overdubs first. |
 | **Rec start: Bar, Now** | A later track starts recording on the next bar, or at once. |
-| **Tempo: Free, Saved** | The first loop sets the tempo, or a BPM saved with the song is used. |
+| **Tempo: Free, Guide, Tap** | The first loop always sets the tempo. Free: its bar count is whichever puts the tempo between 80 and 160 BPM. Guide: about how fast the song is, kept with the song, so a very slow or fast song is not counted at double or half speed (said Saved until 6 Dec 2026). Tap: tap the guide in. |
 | **Try**, **Save**, **⋯** | Put the draft on the looper without saving; save it into the song; more choices. |
 
 ## Rig screen (3 Dec 2026)

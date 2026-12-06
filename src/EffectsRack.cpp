@@ -191,8 +191,22 @@ bool EffectsRack::takePedal (int sw, bool isDown, bool stillHeld)
 
         // "Held for 2 seconds" is news for the looper only. The switch is still down, so a
         // held wah, whammy, throw or harmony carries on (build 88 took it for a release).
+        // Since 6 Dec 2026 it also asks the board's screen for the page of what the switch works (openAsk):
+        // a request for the screen only, nothing that is heard changes.
         if (stillHeld)
-            return true;
+        {
+            int oc = -1, os = -1;
+
+            if (! taken && openTargetFor (a, oc, os))
+            {
+                openChain.store (oc);
+                openSlot.store (os);
+                openCount.fetch_add (1);
+            }
+
+            taken = true;
+            continue;
+        }
 
         if (isDown && a.action == 2)
             tap (juce::Time::getMillisecondCounterHiRes());     // at once, so the press time is exact
@@ -238,6 +252,20 @@ bool EffectsRack::takePedal (int sw, bool isDown, bool stillHeld)
     }
 
     return taken;
+}
+
+bool EffectsRack::openTargetFor (const PedalAssign& a, int& chainOut, int& slotOut) const noexcept
+{
+    // Any thread: nothing of the chains is read here (the screen's side looks the amp up, and a slot that is not there).
+    if (a.sw < 0)
+        return false;
+
+    chainOut = juce::jlimit (0, numChains - 1, a.chain);
+    slotOut = isSlotAction (a.action) ? a.action - 10
+            : a.action == 7 || a.action == actionPreviousAmp ? openTheAmp : -1;
+
+    return isSlotAction (a.action) || a.action == 7 || a.action == actionPreviousAmp || a.action == 0 || a.action == 1
+        || a.action == 9 || a.action == actionNextDrive || a.action == actionPreviousDrive;
 }
 
 bool EffectsRack::takePedalNow (int sw, bool isDown, double tapMs)
