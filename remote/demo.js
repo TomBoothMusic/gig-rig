@@ -1299,13 +1299,29 @@ GR.makeDemoRig = (data) =>
                 if (k === 'fader') ch.fader = level (c.value); else if (k === 'mute') ch.mute = !! c.value; else if (k === 'pan') ch.pan = num (c.value, -1, 1);
                 else if (k === 'trim') ch.trim = num (c.value, -24, 24); else if (k === 'on') { ch.on = !! c.value; recFiles(); }
                 else if (/^mon[01]$/.test (k)) ch.mon[Number (k[3])] = level (c.value); else if (/^fx[0-3]$/.test (k)) ch.fx[Number (k[2])] = level (c.value);
-                else if (/^fill[01]$/.test (k)) (ch.fill = ch.fill || [m.offDb, m.offDb])[Number (k[4])] = level (c.value);
+                else if (/^fill[0-3]$/.test (k)) { ch.fill = ch.fill || []; while (ch.fill.length < 4) ch.fill.push (m.offDb); ch.fill[Number (k[4])] = level (c.value); }
                 else if (k === 'iem') ch.iem = Math.round (num (c.value, 0, 2));
                 else if (k === 'socket')
                 {
                     const s = Math.round (Number (c.value));
                     if (! (s >= 0 && s <= 16)) return fail ("A channel's socket is a number from 1 to 16, or 0 for none.");
                     ch.socket = s;
+                }
+                else if (k === 'link')
+                {
+                    const next = m.channels[c.c + 1];
+                    if (c.value && (ch.iem || ch.linked || ! next || next.iem)) return fail (next && next.iem && ! ch.iem && ! ch.linked
+                        ? 'The next channel, "' + next.name + '", is an in-ear channel, so it cannot be this one\'s right side. Use two channels that sit side by side.'
+                        : 'This channel cannot be made stereo: it is an in-ear channel, the right side of a pair already, or the last channel.');
+                    ch.link = !! c.value;
+                    if (next)
+                    {
+                        next.linked = ch.link;
+                        if (ch.link) { const keep = { name: next.name, actName: next.actName, socket: next.socket || (ch.socket && ch.socket < 16 ? ch.socket + 1 : 0) };
+                                       Object.assign (next, JSON.parse (JSON.stringify (ch)), keep, { link: false, linked: true, pan: 1 }); ch.pan = -1; }
+                        else { ch.pan = 0; next.pan = 0; }
+                    }
+                    recFiles();
                 }
                 else if (k === 'compKey')
                 {
@@ -1365,7 +1381,7 @@ GR.makeDemoRig = (data) =>
                 const e = m.fx[c.f], k = c.key;
                 if (! e) return fail ('There is no mixer effect with that number.');
                 if (k === 'ret') e.ret = level (c.value); else if (k === 'on') e.on = !! c.value; else if (/^mon[01]$/.test (k)) e.mon[Number (k[3])] = level (c.value);
-                else if (/^fill[01]$/.test (k)) (e.fill = e.fill || [m.offDb, m.offDb])[Number (k[4])] = level (c.value);
+                else if (/^fill[0-3]$/.test (k)) { e.fill = e.fill || []; while (e.fill.length < 4) e.fill.push (m.offDb); e.fill[Number (k[4])] = level (c.value); }
                 else if (k === 'lowCut') e.lowCut = num (c.value, 20, 2000); else if (k === 'highCut') e.highCut = num (c.value, 1000, 20000);
                 else if (k === 'recLevel') e.recLevel = num (c.value, m.offDb, 12);
                 else return fail ('A mixer effect has no "' + k + '".');

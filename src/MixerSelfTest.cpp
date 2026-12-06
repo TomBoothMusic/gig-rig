@@ -511,17 +511,17 @@ void runMixerSelfTest (const Check& check)
         mixed.engine.mixer().setChannel (0, muted.channel[0]);
         mixed.run (0.5);
         const auto m = mixed.last (4, 0.4);
-        check (strength (m, vocalHz, mixed.rate) < 0.0005 && strength (m, acousticHz, mixed.rate) > 0.09 && strength (mixed.last (2, 0.4), vocalHz, mixed.rate) > 0.04,
-               "mixer: muting the vocal channel takes the vocal loop out of the main mix, leaves the other loops, and leaves it in the monitor (monitor sends are taken before the fader and mute)");
+        // Tom, 7 Dec 2026: every send starts after the fader, so the mute takes the loop out of the monitor too; a monitor set to Pre keeps it.
+        const bool postGone = ! mixed.engine.mixer().setup().output[1].preFader && strength (mixed.last (2, 0.4), vocalHz, mixed.rate) < 0.0005;
+        check (strength (m, vocalHz, mixed.rate) < 0.0005 && strength (m, acousticHz, mixed.rate) > 0.09 && postGone,
+               "mixer: muting the vocal channel takes the vocal loop out of the main mix and leaves the other loops; a monitor's sends start after the fader, so the mute takes it out of the monitor too");
 
         // After the faders instead: the monitor loses it too.
         auto mon1 = mixed.engine.mixer().setup().output[1];
-        mon1.preFader = false;
-        mixed.engine.mixer().setOutput (1, mon1);
-        mixed.run (0.3);
-        check (strength (mixed.last (2, 0.2), vocalHz, mixed.rate) < 0.0005, "mixer: with a monitor's sends taken after the faders, a muted channel leaves that monitor as well");
         mon1.preFader = true;
         mixed.engine.mixer().setOutput (1, mon1);
+        mixed.run (0.3);
+        check (strength (mixed.last (2, 0.2), vocalHz, mixed.rate) > 0.04, "mixer: with a monitor's sends set to Pre (before the faders), a muted channel stays in that monitor");
         mixed.engine.mixer().setChannel (0, s.channel[0]);
 
         // A loop from a socket no channel listens to is still heard, and the mixer says so.
@@ -614,6 +614,92 @@ void runMixerSelfTest (const Check& check)
         check (open[0] > 0.0005 && lowDrop < -15.0 && highDrop < -12.0 && std::abs (midDrop) < 3.0,
                "mixer: the low cut and high cut on a reverb's wet sound work: at 500 Hz and 3 kHz, 110 Hz falls " + juce::String (-lowDrop, 1) + " dB and 9 kHz "
                + juce::String (-highDrop, 1) + " dB, while 1 kHz stays (" + juce::String (midDrop, 1) + " dB)");
+    }
+
+    // ---- 7 Dec 2026 (Tom's look round build 324): the filters block of a mixer effect is gone, its cuts are the EQ's ----
+    {
+        // A set-up saved with wet cuts (every one saved before today) keeps its sound: read from a file, the cuts move into the EQ.
+        const auto levels = [] (bool fromFile)
+        {
+            Bench b;
+            auto s = bareSetup();
+            s.channel[0].on = true;
+            s.channel[0].fxDb[0] = 0.0f;
+            s.fx[0].on = true;
+            s.fx[0].lowCutHz = 300.0f;
+            s.fx[0].highCutHz = 3000.0f;
+            s.fx[0].eq.slots[0].setParam ("lowcut", 20.0f);
+            s.fx[0].eq.slots[0].setParam ("highcut", 20000.0f);
+            s.fx[0].returnDb = mixOffDb;
+            s.fx[0].monDb = { 0.0f, mixOffDb };
+            auto& mixer = b.engine.mixer();
+            mixer.setAll (s);
+            if (fromFile)
+                mixer.loadStateText (mixer.stateText());
+            mixer.setOn (true);
+            b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket ? tone (110.0, 0.1, t, b.rate) + tone (1000.0, 0.1, t, b.rate) + tone (9000.0, 0.1, t, b.rate) : 0.0f; };
+            b.run (3.0);
+            const auto wet = b.last (2, 2.0);
+            const auto& e = mixer.setup().fx[0];
+            const bool folded = e.lowCutHz == 20.0f && e.highCutHz == 20000.0f && std::abs (e.eq.slots[0].param ("lowcut", 0.0f) - 300.0f) < 0.01f && std::abs (e.eq.slots[0].param ("highcut", 0.0f) - 3000.0f) < 0.01f;
+            return std::array<double, 4> { strength (wet, 110.0, b.rate), strength (wet, 1000.0, b.rate), strength (wet, 9000.0, b.rate), folded ? 1.0 : 0.0 };
+        };
+
+        const auto before = levels (false), after = levels (true);
+        double worst = 0.0;
+        for (size_t i = 0; i < 3; ++i)
+            worst = std::max (worst, std::abs (20.0 * std::log10 (after[i] / before[i])));
+
+        const auto fresh = defaultMixerSetup();
+        bool startFolded = true;
+        for (const auto& e : fresh.fx)
+            startFolded = startFolded && e.lowCutHz == 20.0f && e.highCutHz == 20000.0f && e.eq.slots.size() == 1 && e.eq.slots[0].param ("lowcut", 20.0f) > 100.0f && e.eq.slots[0].param ("highcut", 20000.0f) < 12000.0f;
+
+        check (before[3] == 0.0 && after[3] == 1.0 && before[1] > 0.0005 && worst < 1.5 && startFolded,
+               "mixer effects: a set-up saved with cuts on a reverb's wet sound keeps its sound when it is read: the cuts become the HPF and LPF of the effect's own EQ (110 Hz, 1 kHz and 9 kHz within "
+               + juce::String (worst, 2) + " dB of before), and a new mixer starts that way");
+    }
+
+    // ---- 7 Dec 2026: an output's blocks run compressor, bus compressor, EQ, tape, limiter, line delay ----
+    {
+        const auto run = outputRunModel (defaultOutputModel());
+        juce::StringArray types;
+        for (const auto& slot : run.slots)
+            types.add (slot.type);
+        const bool listed = types.joinIntoString (",") == "mixcomp,buscomp,mixeq,notches,tape,limiter,linedelay" && ! defaultOutputModel().slots[outNotches].on
+                              && defaultOutputModel().slots[outEq].type == "mixeq" && defaultOutputModel().slots[outDelay].type == "linedelay"
+                              && outputRunPlace (outComp) == 0 && outputRunPlace (outEq) == 2 && outputRunPlace (outLimiter) == 5;
+
+        // Heard: a loud 100 Hz note and a quiet 2 kHz one, the EQ's HPF taking the 100 Hz out, the compressor set hard.
+        // The compressor is before the EQ, so it still hears the 100 Hz and turns the 2 kHz down with it. (EQ first, it would not.)
+        const auto high = [] (bool compOn, bool limiterOn)
+        {
+            Bench b;
+            auto s = bareSetup();
+            s.channel[0].on = true;
+            auto& chain = s.output[0].chain;
+            chain.slots[outEq].on = true;
+            chain.slots[outEq].setParam ("lowcut", 400.0f);
+            chain.slots[outEq].setParam ("b1f", 2000.0f);
+            chain.slots[outEq].setParam ("b1g", limiterOn ? 15.0f : 0.0f);
+            chain.slots[outComp].on = compOn;
+            chain.slots[outComp].setParam ("threshold", -40.0f);
+            chain.slots[outComp].setParam ("ratio", 20.0f);
+            chain.slots[outComp].setParam ("attack", 1.0f);
+            chain.slots[outLimiter].on = limiterOn;
+            chain.slots[outLimiter].setParam ("ceiling", -12.0f);
+            b.engine.mixer().setAll (s);
+            b.engine.mixer().setOn (true);
+            b.source = [&b, limiterOn] (int socket, juce::int64 t) { return socket == vocalSocket ? tone (100.0, limiterOn ? 0.0 : 0.5, t, b.rate) + tone (2000.0, limiterOn ? 0.2 : 0.02, t, b.rate) : 0.0f; };
+            b.run (1.5);
+            return std::array<double, 3> { strength (b.last (4, 0.5), 2000.0, b.rate), (double) peak (b.last (4, 0.5)), b.engine.mixer().outputCompDb (0) };
+        };
+
+        const auto plain = high (false, false), squeezed = high (true, false), limited = high (false, true);
+        const double duck = 20.0 * std::log10 (squeezed[0] / plain[0]);
+        check (listed && plain[0] > 0.005 && duck < -12.0 && squeezed[2] > 6.0 && limited[1] <= 0.2512 * 1.001 && limited[1] > 0.1,
+               "mixer outputs: the blocks run compressor, bus compressor, EQ, tape, limiter, line delay. The compressor works before the EQ (a note the EQ takes out still makes it turn the rest down "
+               + juce::String (-duck, 1) + " dB, and its meter reads " + juce::String (squeezed[2], 1) + " dB), the limiter is still after the EQ (a 15 dB boost never passes its ceiling), and the notch filters start switched off");
     }
 
     // ---- Rearrange (3 Dec 2026): a channel's blocks in another order, changed while it plays ----
@@ -1084,7 +1170,38 @@ void runMixerSelfTest (const Check& check)
         const bool stays = peak (b.last (0, 0.1)) > 0.2f && peak (b.last (1, 0.1)) > 0.2f && mixer.outputSocket (0) == 0 && mixer.outputPair (0);
         out.pair = true;
         mixer.setOutput (0, out);
-        const bool untouched = mixer.setup().output[0].firstReturn == saved && mixer.stateText() == memory;
+        // (The fills' own sockets are another matter: locked for the first time, the delay speakers go to Aux 5 and Aux 6, once.)
+        const auto mainOf = [] (const juce::String& text) { return text.fromFirstOccurrenceOf ("[output main]", true, false).upToFirstOccurrenceOf ("[output monitor 1]", false, false); };
+        const bool untouched = mixer.setup().output[0].firstReturn == saved && mainOf (mixer.stateText()) == mainOf (memory) && mainOf (memory).isNotEmpty();
+        // Tom, 7 Dec 2026: Fill 1 on Aux 5 and Fill 2 on Aux 6, each mono on its own socket; once only, so "no socket" chosen later stays.
+        bool fills = memory.contains ("fillsplaced=0") && mixer.stateText().contains ("fillsplaced=1")
+                     && mixer.outputSocket (firstFillOutput) == 6 && ! mixer.outputPair (firstFillOutput) && mixer.outputSocket (firstFillOutput + 1) == 7 && ! mixer.outputPair (firstFillOutput + 1)
+                     && mixer.outputSocket (firstFillOutput + 2) == -1 && ! mixer.setup().output[(size_t) firstFillOutput + 2].follow && mixOutputName (firstFillOutput + 2) == "Spare 1";
+        {
+            auto f1 = mixer.setup().output[(size_t) firstFillOutput];
+            f1.firstReturn = -1;
+            mixer.setOutput (firstFillOutput, f1);
+            auto f2 = mixer.setup().output[(size_t) firstFillOutput + 1];
+            f2.firstReturn = -1;
+            mixer.setOutput (firstFillOutput + 1, f2);
+            mixer.loadStateText (mixer.stateText());
+            mixer.placeFills();
+            fills = fills && mixer.outputSocket (firstFillOutput) == -1 && mixer.outputSocket (firstFillOutput + 1) == -1;
+        }
+        // Sends after the fader is the start for every output (Tom, 7 Dec 2026). A memory written before that day has only the old
+        // "prefader" line, which was the old start and not his choice, so it reads as Post; the new "sends" line is obeyed.
+        {
+            const auto text = mixer.stateText();
+            bool allPost = text.contains ("sends=post") && ! text.contains ("sends=pre");
+            for (int o = 1; o < numMixOutputs; ++o)
+                allPost = allPost && ! mixer.setup().output[(size_t) o].preFader;
+            mixer.loadStateText (text.replace ("sends=post\n", "").replace ("prefader=0", "prefader=1"));
+            const bool oldReadsPost = ! mixer.setup().output[1].preFader && ! mixer.setup().output[2].preFader;
+            mixer.loadStateText (text.replace ("sends=post", "sends=pre"));
+            const bool obeyed = mixer.setup().output[1].preFader && mixer.setup().output[(size_t) numMixOutputs - 1].preFader;
+            mixer.loadStateText (text);
+            fills = fills && allPost && oldReadsPost && obeyed && mixer.stateText() == text;
+        }
         const bool report = mixer.reportText().contains ("Main output: return 1 and 2 (Main L and Main R, locked)");
         // A monitor put on the main's sockets is warned about by name.
         auto mon = mixer.setup().output[1];
@@ -1126,7 +1243,7 @@ void runMixerSelfTest (const Check& check)
         mixer.setMainLocked (false);
         b.run (0.3);
         const bool after = peak (b.last (4, 0.1)) > 0.2f && peak (b.last (0, 0.1)) == 0.0f && mixer.outputSocket (0) == saved;
-        check (before && locked && stays && untouched && report && warned && usual && after
+        check (before && locked && stays && untouched && fills && report && warned && usual && after
                  && outputSocketName (0) == "Main L" && outputSocketName (1) == "Main R" && outputSocketName (2) == "Aux 1" && outputSocketName (7) == "Aux 6" && outputSocketName (8).isEmpty(),
                juce::String ("output sockets: locked, the main mix leaves on Main L and Main R in stereo whatever its set-up says, the saved socket and the rig's memory are untouched, ")
                  + "the report names the sockets, a monitor on them is warned about, in-ears take Aux 1 + 2 and Aux 3 + 4 and wedges Aux 1 and Aux 2 (also from a set-up made for the CQ), and unlocked (the CQ) nothing moves and the main mix is back where it was set"
@@ -1181,7 +1298,7 @@ void runMixerSelfTest (const Check& check)
         mixer.setOutput (0, out);
         auto fxs = mixer.setup().fx[0];
         fxs.returnDb = -6.0f;
-        fxs.highCutHz = 6000.0f;                                     // the duo's reverb: darker, a room
+        fxs.eq.slots[0].setParam ("highcut", 6000.0f);               // the duo's reverb: darker, a room
         fxs.effect = defaultMixerSetup().fx[2].effect;
         fxs.eq.slots[0].setParam ("b2g", -3.0f);
         mixer.setFx (0, fxs);
@@ -1208,7 +1325,7 @@ void runMixerSelfTest (const Check& check)
         mixer.setOutput (0, out);
         fxs = mixer.setup().fx[0];
         fxs.returnDb = -15.0f;
-        fxs.highCutHz = 12000.0f;                                    // solo: a brighter plate
+        fxs.eq.slots[0].setParam ("highcut", 12000.0f);              // solo: a brighter plate
         fxs.effect = defaultMixerSetup().fx[0].effect;
         fxs.eq.slots[0].setParam ("b2g", 2.0f);
         mixer.setFx (0, fxs);
@@ -1263,7 +1380,7 @@ void runMixerSelfTest (const Check& check)
             mixer.setFx (1, e);
             const bool levelIsVenue = mixer.venueChanged() && ! mixer.actChanged();
             mixer.saveVenue ("Pub");
-            e.lowCutHz = 180.0f;
+            e.eq.slots[0].setParam ("lowcut", 185.0f);
             mixer.setFx (1, e);
             check (levelIsVenue && mixer.actChanged() && ! mixer.venueChanged(),
                    "recall: moving a reverb's or delay's level marks the venue changed and not the act, and changing its sound marks the act changed and not the venue");
@@ -1343,7 +1460,7 @@ void runMixerSelfTest (const Check& check)
             words = words && faderbanks::fileWord (K (Fader::Kind::output, 0), lim) == "main" && faderbanks::fileWord (K (Fader::Kind::output, 2), lim) == "monitor 2"
                           && faderbanks::fileWord (K (Fader::Kind::output, firstFillOutput), lim) == "fill 1" && faderbanks::fileWord (K (Fader::Kind::channel, 3), lim) == "channel 4"
                           && ! faderbanks::fromFileWord ("channel 13", lim, none) && ! faderbanks::fromFileWord ("channel 0", lim, none) && ! faderbanks::fromFileWord ("monitor 3", lim, none)
-                          && ! faderbanks::fromFileWord ("matrix 1", lim, none) && ! faderbanks::fromPageKey ("ch12", lim, none) && ! faderbanks::fromPageKey ("out5", lim, none)
+                          && ! faderbanks::fromFileWord ("matrix 1", lim, none) && ! faderbanks::fromPageKey ("ch12", lim, none) && ! faderbanks::fromPageKey ("out7", lim, none) && faderbanks::fileWord (K (Fader::Kind::output, numMixOutputs - 1), lim) == "fill 4"
                           && ! faderbanks::fromPageKey ("ch", lim, none) && ! faderbanks::fromPageKey ("ch-1", lim, none) && ! faderbanks::fromPageKey ("", lim, none);
 
             // Kept tidy: a fader once, at most eight, at most four banks, a bank with nothing in it dropped, a name always.
@@ -2524,7 +2641,7 @@ void runMixerSelfTest (const Check& check)
             const auto report = panel.reportText();
 
             check (chainInOrder && bigFields >= 2 && curvesLeft == 0 && outRail.size() >= 2 && outRail[outRail.size() - 1] == "Output"
-                       && fxRail.size() == 3 && fxRail[0] == "Levels" && fxRail[2] == "Send EQ"
+                       && fxRail.size() == 3 && fxRail[0] == "Send EQ" && fxRail[2] == "Levels" && outRail[0] == "Comp" && ! outRail.contains ("Notches")
                        && panel.pageShown() == MixerPanel::Page::faders && report.contains ("Mixer tab: on the faders page") && report.contains ("channel pages opened 7"),
                    "Mixer tab channel page: down the left " + railNames.joinIntoString (", ") + " (opens on the EQ); Input shows its own big controls and no curve ("
                    + juce::String (bigFields) + " sliders); an output's ends with Output, an effect's reads " + fxRail.joinIntoString (", ")
@@ -2561,7 +2678,7 @@ void runMixerSelfTest (const Check& check)
 
         // Each point is found where it is drawn, and a drag sets its frequency and gain to where it is dropped.
         const bool finds = view.nearestPoint (at (800.0, 0.0), graph) == 3 && view.nearestPoint (at (20.0, -12.0), graph) == 0
-                           && view.nearestPoint (at (20000.0, -12.0), graph) == 7 && view.nearestPoint (at (1500.0, 15.0), graph) == -1;
+                           && view.nearestPoint (at (20000.0, -12.0), graph) == EqCurveView::numPoints - 1 && view.nearestPoint (at (1500.0, 15.0), graph) == -1;
         view.dragPointTo (3, at (1000.0, 6.0), graph);
         const bool bell = std::abs (sent["b2f"] - 1000.0f) < 0.5f && std::abs (sent["b2g"] - 6.0f) < 0.051f && sent.count ("b2q") == 0;
 

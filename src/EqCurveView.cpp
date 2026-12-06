@@ -39,6 +39,8 @@ const std::array<EqCurveView::Point, EqCurveView::numPoints>& EqCurveView::point
         { "2",  "B2",  "b2f",     "b2g",   "b2q",   0xff34d27b },
         { "3",  "B3",  "b3f",     "b3g",   "b3q",   0xff46b3ff },
         { "4",  "B4",  "b4f",     "b4g",   "b4q",   0xffa98bff },
+        { "5",  "B5",  "b5f",     "b5g",   "b5q",   0xff3fd6c6 },
+        { "6",  "B6",  "b6f",     "b6g",   "b6q",   0xfff2a93b },
         { "H",  "HS",  "hsf",     "hsg",   nullptr, 0xffff6fb1 },
         { "LP", "LPF", "highcut", nullptr, nullptr, 0xff9aa7b4 } } };
     return all;
@@ -49,7 +51,7 @@ EqCurveView::EqCurveView()
     const fx::EqCurveValues d;
     values = { { "lowcut", (float) d.lowcut }, { "highcut", (float) d.highcut }, { "lsf", (float) d.lsf }, { "lsg", 0.0f }, { "hsf", (float) d.hsf }, { "hsg", 0.0f } };
 
-    for (size_t b = 0; b < 4; ++b)
+    for (size_t b = 0; b < d.bf.size(); ++b)
     {
         const auto n = std::to_string (b + 1);
         values["b" + n + "f"] = (float) d.bf[b];
@@ -153,7 +155,7 @@ fx::EqCurveValues EqCurveView::curveValues() const
     v.lsf = value ("lsf");          v.lsg = value ("lsg");
     v.hsf = value ("hsf");          v.hsg = value ("hsg");
 
-    for (size_t b = 0; b < 4; ++b)
+    for (size_t b = 0; b < v.bf.size(); ++b)
     {
         const auto n = std::to_string (b + 1);
         v.bf[b] = value ("b" + n + "f");

@@ -77,9 +77,9 @@ void mixerBlockChecks (const Check& check)
             cv.lowcut = 90.0;  cv.highcut = 14000.0;
             cv.lsf = 150.0;    cv.lsg = 4.0;
             cv.hsf = 6000.0;   cv.hsg = 5.0;
-            cv.bf = { 300.0, 1200.0, 3500.0, 60.0 };        // Band 4 down at 60 Hz: any band may go anywhere now
-            cv.bg = { -6.0, 5.0, -8.0, 3.0 };
-            cv.bq = { 2.0, 0.7, 6.0, 1.5 };
+            cv.bf = { 300.0, 1200.0, 3500.0, 60.0, 650.0, 9000.0 };     // Band 4 down at 60 Hz: any band may go anywhere now
+            cv.bg = { -6.0, 5.0, -8.0, 3.0, -12.0, 4.0 };               // Bands 5 and 6 (7 Dec 2026): 5 as a tight cut, the notch filters' old job
+            cv.bq = { 2.0, 0.7, 6.0, 1.5, 10.0, 1.2 };
 
             fx->setParam ("lsg", 0.0f);
             fx->setParam ("hsg", 0.0f);
@@ -87,7 +87,7 @@ void mixerBlockChecks (const Check& check)
             fx->setParam ("lsf", (float) cv.lsf);         fx->setParam ("lsg", (float) cv.lsg);
             fx->setParam ("hsf", (float) cv.hsf);         fx->setParam ("hsg", (float) cv.hsg);
 
-            for (int b = 0; b < 4; ++b)
+            for (int b = 0; b < MixEq::numBells; ++b)
             {
                 const auto n = std::to_string (b + 1);
                 fx->setParam ("b" + n + "f", (float) cv.bf[(size_t) b]);
@@ -107,15 +107,30 @@ void mixerBlockChecks (const Check& check)
             }
 
             check (reached && off < 0.25 && biggest > 6.0,
-                   "mixeq: the curve the screen draws is the EQ's real response, with every band in use and Band 4 moved down to 60 Hz (within "
+                   "mixeq: the curve the screen draws is the EQ's real response, with all six bands in use, Band 4 moved down to 60 Hz and Band 5 a tight 12 dB cut (within "
                    + num (off, 2) + " dB at twelve notes from 40 Hz to 16 kHz)");
 
-            for (const char* id : { "lsg", "hsg", "b1g", "b2g", "b3g", "b4g" })
+            for (const char* id : { "lsg", "hsg", "b1g", "b2g", "b3g", "b4g", "b5g", "b6g" })
                 fx->setParam (id, 0.0f);
             fx->setParam ("lowcut", 20.0f);
             fx->setParam ("highcut", 20000.0f);
             fx->setParam ("b1f", 250.0f);          // back where Band 1 starts, for the check below
             fx->setParam ("b1q", 1.0f);
+        }
+
+        // ---- a band as a notch (Tom, 7 Dec 2026: the notch filters left the screens, the EQ does their job) ----
+        {
+            fx->setParam ("b5f", 1000.0f);
+            fx->setParam ("b5g", -15.0f);
+            fx->setParam ("b5q", 10.0f);
+            const double at = gainAt (*fx, 1000.0), below = gainAt (*fx, 500.0), above = gainAt (*fx, 2000.0);
+            check (at < -13.0 && std::abs (below) < 1.0 && std::abs (above) < 1.0,
+                   "mixeq: Band 5 with its Q fully up is a notch: 1 kHz down " + num (-at) + " dB and under 1 dB an octave either side (" + num (below) + ", " + num (above) + ")");
+            fx->setParam ("b5g", 0.0f);
+            const double flatAgain = std::max ({ std::abs (gainAt (*fx, 1000.0)), std::abs (gainAt (*fx, 500.0)), std::abs (gainAt (*fx, 4000.0)) });
+            check (flatAgain < 0.05, "mixeq: Bands 5 and 6 at 0 dB change nothing, so every EQ saved before them sounds as it did (within " + num (flatAgain, 2) + " dB)");
+            fx->setParam ("b5q", 1.0f);
+            fx->setParam ("b5f", 500.0f);
         }
 
         // Two channels are filtered apart from each other.
