@@ -2080,7 +2080,7 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
 
         if (key == "level")             out.levelDb = db (mixOffDb, 10.0f);
         else if (key == "mute")         out.mute = (bool) value;
-        else if (key == "inEars" && isMonitorOutput (i))    setMonitorInEars (out, (bool) value);
+        else if (key == "inEars" && isMonitorOutput (i))    { setMonitorInEars (out, (bool) value); mixer.placeMonitor (out, i); }
         else if (key == "follow" && isFillOutput (i))       out.follow = (bool) value;
         else if (key == "preFader" && i > 0)                out.preFader = (bool) value;
         else if (key == "socket")

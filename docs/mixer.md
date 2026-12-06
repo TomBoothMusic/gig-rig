@@ -600,6 +600,27 @@ The finished rig has eight output sockets, engraved **MAIN L**, **MAIN R** and *
   press **Level**, and choose under **To**. On the laptop it is the **Output** box. A stereo
   output (an in-ear mix) takes the socket chosen and the next one, shown as "Aux 1 + 2". A
   channel's **Direct out** uses the same names.
+- **The usual layout** (Tom's, 6 Dec 2026; a starting point, every output can still be put on
+  any Aux socket):
+
+  | Socket | A night with wedges | A night with in-ears |
+  |---|---|---|
+  | Aux 1 | Monitor 1 (Tom's wedge) | Monitor 1, Tom's in-ears, left |
+  | Aux 2 | Monitor 2 (the duo partner's wedge) | Monitor 1, Tom's in-ears, right |
+  | Aux 3 + 4 | free | Monitor 2, the duo partner's in-ears |
+  | Aux 5 + 6 | the delay speakers (a fill) | the delay speakers (a fill) |
+
+  In-ears need no wedges, so they take the wedges' sockets and the delay speakers never move.
+  The app follows it by itself in two places. **Ticking or unticking IEM on a monitor** puts
+  it on its socket from the table (Monitor 2 moves between Aux 2 and Aux 3 + 4), so the two
+  in-ear pairs never land on top of each other. And **a monitor set-up saved on the CQ** (or
+  the built-in "Two in-ears (stereo)"), which points at the first two sockets, loads onto the
+  table's sockets instead of into the PA. Change a socket afterwards under **To** and it stays
+  where you put it, and is saved with the monitor set-up. **The delay speakers are yours to
+  set once:** the fills start on no socket, so open a fill, press **Level**, and choose Aux 5
+  (tick it stereo for Aux 5 + 6, or use Fill 1 on Aux 5 and Fill 2 on Aux 6). The rig
+  remembers it. The two headphone jacks on the side are wired to match: IEM 1 across
+  Aux 1 + 2, IEM 2 across Aux 3 + 4.
 - **On the CQ12T nothing changes.** It is the test interface, its first two returns are two of
   its own mono channels, and the test wiring sends the main mix to its USB pair. There the
   boxes keep the CQ's names (Return 1 to 8) and the main mix stays where it was set. The saved
