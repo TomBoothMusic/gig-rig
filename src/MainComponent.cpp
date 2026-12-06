@@ -405,6 +405,7 @@ MainComponent::MainComponent()
 
 MainComponent::~MainComponent()
 {
+    spareDrive.saveMemory();
     recovery.endCleanly();      // closed the ordinary way: the next start is a fresh one, with no loops put back
     stopTimer();
     remoteServer.stop();

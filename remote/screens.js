@@ -1718,7 +1718,7 @@ GR.screens.rig = (root) =>
     // ---- the spare drive (docs/spare-drive.md): a second drive in the rig computer holding the system as it was when last marked as
     // good. Only there once one is set up on the rig. The rig decides every word (live "spare"); the page can only say "mark". ----
     const spare0 = live0.spare || null;
-    const spareLine = h ('p', { class: 'hint' }), spareTrouble = h ('p', { class: 'note warn' });
+    const spareLine = h ('p', { class: 'hint' }), spareTrouble = h ('p', { class: 'note warn' }), spareRemind = h ('p', { class: 'note warn' });
     const spareButton = h ('button', { class: 'choice', onclick: () => GR.ask ('Copy the whole system as it is now to the spare drive? Do it when the rig has just proved itself at a gig. It takes a few minutes and works the drive hard: not during a set.', 'Mark as good',
             () => GR.send ({ op: 'spare.mark' })) },
         h ('b', { text: 'Mark as good' }), h ('small', { text: 'The spare drive becomes a copy of the rig as it is now.' }));
@@ -1731,12 +1731,15 @@ GR.screens.rig = (root) =>
         spareLine.className = warn ? 'note warn' : 'hint';
         spareTrouble.hidden = ! x.trouble;
         if (x.trouble && spareTrouble.textContent !== x.trouble) spareTrouble.textContent = x.trouble;
+        spareRemind.hidden = ! x.remind;
+        if (x.remind && spareRemind.textContent !== x.remind) spareRemind.textContent = x.remind;
         spareButton.disabled = ! x.can;
     };
     const spareCard = spare0 ? h ('section', { class: 'card' },
         h ('h2', { text: 'Spare drive' }),
         spareLine,
         spareTrouble,
+        spareRemind,
         h ('div', { class: 'choices' }, spareButton),
         h ('p', { class: 'hint', text: 'To go back to it: switch the computer off, start it holding the start-up menu key, and pick the spare drive.' })) : null;
 

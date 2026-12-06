@@ -72,6 +72,18 @@ be relied on. Press **Mark as good** again.
 In a Terminal the same thing is `~/gig-rig-code/linux/spare-drive.sh mark-good`, and
 `~/gig-rig-code/linux/spare-drive.sh status` says how things stand without changing anything.
 
+## The reminder
+
+The rig reminds you, and never copies by itself (Tom, 6 Dec 2026). The **Spare drive** card shows an amber note, and
+the health list's **Spare** line turns amber (so the start-up check shows it too), when either of these is true:
+
+- The build in use has run for 3 hours or more on this computer and the spare still holds another build (or nothing
+  yet). Three hours is about one gig, so this appears the next time you start the rig after an update's first gig.
+- The spare was marked more than 30 days ago, so songs and settings made since are not on it.
+
+If the gig went well, press **Mark as good** and the reminder goes. If the new build was no good and you went back a
+build, the reminder goes by itself, because the rig is running what the spare holds again.
+
 ## Going back: starting from the spare
 
 1. Switch the computer off.
@@ -139,11 +151,12 @@ the page has no card and the health list no line (checks). `install.sh` and `upd
 | `/etc/gigrig-spare/This is the spare drive.txt` | only on the spare: `marked:`, `marked-at:`, `build:` |
 | `/etc/gigrig-spare/Not finished.txt` | only on a spare whose copy never finished |
 | `~/gigrig/logs/spare-drive.log` | what the last copy started from the app said |
+| `~/.config/GigRig/spare-drive.txt` | written by the app, only once a spare is set up: `build =`, `seconds =` (how long that build has run here, for the reminder). Belongs to one computer (`Backup::machineSettings`) |
 
 **The page.** Live `spare` (only when set up): `is` (`ready`, `good`, `copying`, `unfinished`, `missing`, `onSpare`,
-`onBadSpare`), `text`, `can`, `trouble`. Order `spare.mark`. The rig decides every word; no serial number and no
+`onBadSpare`), `text`, `can`, `trouble`, `remind` (the reminder's sentence, empty when there is none). Order `spare.mark`. The rig decides every word; no serial number and no
 path is ever sent. The health line: green when marked, a grey note when ready or copying, amber when unfinished,
-missing or running from the spare, red when running from a spare whose copy never finished.
+missing, running from the spare or when the reminder is due, red when running from a spare whose copy never finished.
 
 **Not proven:** anything on a real computer. In particular that the W1 offers the second drive in its start-up
 menu, that Ubuntu's signed start-up files start from `EFI/BOOT` with Secure Boot on, and how long a copy takes.
@@ -151,7 +164,7 @@ The run sheet has the test.
 
 ## Questions for Tom
 
-1. Should **Mark as good** also be offered by itself after an update has been used for a gig (a reminder on the
-   start-up check), or only ever by hand? Built: by hand only.
-2. Recordings are left off the spare to keep the copy quick. Is that right?
-3. Is the spare drive at least as big as what the main drive holds without recordings? The script checks and says.
+None open. Tom's answers (6 Dec 2026): a reminder is good (built, above); recordings stay off the spare; the spare
+drive will be about half a terabyte.
+
+The reminder's two numbers (3 hours, 30 days) are Claude's pick: `SpareDrive::remindAfterHours` and `remindAfterDays`.

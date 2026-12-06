@@ -429,8 +429,9 @@ GR.makeDemoRig = (data) =>
         if (spareCopy && t - spareCopy >= 12000) { spareCopy = 0; spareMarked = 'today'; }
         const spareStep = spareCopy ? Math.min (4, 1 + Math.floor ((t - spareCopy) / 3000)) : 0;
         live.spare = spareCopy
-            ? { is: 'copying', text: 'Copying, ' + spareStep + ' of 4: ' + ['getting the drive ready', 'copying the system (the longest part)', 'making it able to start the computer', 'finishing'][spareStep - 1] + '.', can: false, trouble: '' }
-            : { is: 'good', text: 'Spare marked as good ' + spareMarked + ', ' + (spareMarked === 'today' ? 'build-311' : 'build-306') + '.', can: true, trouble: '' };
+            ? { is: 'copying', text: 'Copying, ' + spareStep + ' of 4: ' + ['getting the drive ready', 'copying the system (the longest part)', 'making it able to start the computer', 'finishing'][spareStep - 1] + '.', can: false, trouble: '', remind: '' }
+            : { is: 'good', text: 'Spare marked as good ' + spareMarked + ', ' + (spareMarked === 'today' ? 'build-311' : 'build-306') + '.', can: true, trouble: '',
+                remind: spareMarked === 'today' ? '' : 'build-311 has run for 6 hours here and the spare still holds build-306. If it has proved itself at a gig, mark as good.' };
         live.bring = bringLive (t);      // the Board check's pretend board
         // Brightness: the demo keeps the set-ups and darkens its own page as the board's screen would.
         if (dim.awakeUntil && t >= dim.awakeUntil) dim.awakeUntil = 0;

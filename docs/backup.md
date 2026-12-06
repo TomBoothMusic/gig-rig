@@ -16,8 +16,8 @@ or a power cut or a bad change spoils something, one press on a USB stick gets h
   sounds, mixer set-ups and the Notes file are all in it.
 - Every file in the app's settings folder (`~/.config/GigRig` on the rig, `AppData\Roaming\GigRig` on Windows) **except**
   `lock.txt`: putting a backup back must never lock the controls.
-- Five settings files belong to one computer: `audio-settings.txt` (the sound device), `loop-timing-2.txt` and
-  `driver-delay.txt` (that computer's own measured timing), and since 4 Dec 2026 `health-log.txt`, `clock.txt` and (5 Dec 2026) `brightness.txt`
+- Some settings files belong to one computer: `audio-settings.txt` (the sound device), `loop-timing-2.txt` and
+  `driver-delay.txt` (that computer's own measured timing), and since 4 Dec 2026 `health-log.txt`, `clock.txt`, (5 Dec 2026) `brightness.txt` and (6 Dec 2026) `spare-drive.txt`
   (that computer's own health history and clock shift, `docs/health-warning.md`). They are backed up, but put back only on the computer that
   made the backup (its name is the `computer:` line in `About this backup.txt`). So a backup from the laptop can be put
   onto the rig computer to move Tom's songs, presets and mixer across, and the rig keeps its own device and timing.
@@ -87,7 +87,7 @@ fills its inputs and sends the lines in `live` ten times a second. Green, amber 
 | Disk | 20 GB or more free for recordings | 5 to 20 GB | under 5 GB |
 | Backup | made in the last 7 days | older, or none | |
 | Restore | | a backup waiting for a restart | a restore that failed at the start |
-| Spare | marked as good (only there once a spare drive is set up, `docs/spare-drive.md`) | a copy that did not finish, the drive missing, or running from the spare | running from a spare whose copy never finished |
+| Spare | marked as good (only there once a spare drive is set up, `docs/spare-drive.md`) | a copy that did not finish, the drive missing, running from the spare, or the reminder to mark as good | running from a spare whose copy never finished |
 | Lock | (a grey note while locked) | | |
 
 The lines are also in the report, under HEALTH. Change the limits in `src/Health.cpp` and its checks together.

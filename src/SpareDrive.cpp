@@ -1,5 +1,7 @@
 #include "SpareDrive.h"
 
+#include <cmath>
+
 namespace gigrig
 {
 
@@ -50,6 +52,7 @@ SpareDrive::Places SpareDrive::realPlaces()
     const auto rig = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("gigrig");
     p.currentBuild = rig.getChildFile ("current");
     p.log = rig.getChildFile ("logs").getChildFile ("spare-drive.log");
+    p.memory = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("GigRig").getChildFile ("spare-drive.txt");
    #endif
     return p;
 }
@@ -169,6 +172,9 @@ SpareDrive::Status SpareDrive::status (juce::int64 nowMs)
 
     cached = read (places, nowMs);
     cachedAtMs = nowMs;
+    countRunning (cached, nowMs);
+    cached.hoursOnBuild = countedSeconds / 3600.0;
+    cached.remind = reminderFor (cached, cached.hoursOnBuild, nowMs);
 
     // A copy asked for here: has it shown itself, and how did it end?
     if (askedAtMs != 0)
@@ -198,6 +204,72 @@ SpareDrive::Status SpareDrive::status (juce::int64 nowMs)
         cached.canMark = false;
 
     return cached;
+}
+
+juce::String SpareDrive::reminderFor (const Status& s, double hours, juce::int64 nowMs)
+{
+    if (s.is != Is::good && s.is != Is::ready)
+        return {};                          // not set up, copying, in trouble or on the spare: other words matter more
+
+    const auto ran = juce::String (juce::roundToInt (std::floor (hours))) + " hours";
+    const auto running = s.running.isNotEmpty() ? s.running : juce::String ("This build");
+
+    if (s.is == Is::ready)
+        return hours >= remindAfterHours ? running + " has run for " + ran + " here and nothing is on the spare drive yet. If the rig has proved itself, mark as good."
+                                         : juce::String();
+
+    if (s.running.isNotEmpty() && s.build.isNotEmpty() && s.running != s.build && hours >= remindAfterHours)
+        return running + " has run for " + ran + " here and the spare still holds " + s.build + ". If it has proved itself at a gig, mark as good.";
+
+    const auto days = s.markedAtMs > 0 ? (int) ((nowMs - s.markedAtMs) / (24LL * 60 * 60 * 1000)) : 0;
+
+    if (days >= remindAfterDays)
+        return "The spare was marked as good " + juce::String (days) + " days ago. Songs and settings made since are not on it: mark as good when the rig is as you want it.";
+
+    return {};
+}
+
+// How long the build in use has run on this computer: counted here once a second while the app is open, kept in the
+// settings folder so it adds up over days. Only when a spare is set up and the computer is on its main drive.
+void SpareDrive::countRunning (const Status& s, juce::int64 nowMs)
+{
+    if (s.is == Is::notSetUp || s.is == Is::onSpare || s.is == Is::onBadSpare || s.running.isEmpty())
+    {
+        lastCountMs = 0;
+        return;
+    }
+
+    if (s.running != countedBuild)
+    {
+        countedBuild = s.running;
+        countedSeconds = 0.0;
+        lastCountMs = 0;
+        lastSavedMs = nowMs;
+
+        if (places.memory.existsAsFile() && valueOf (places.memory, "build", "=") == countedBuild)
+            countedSeconds = juce::jmax (0.0, valueOf (places.memory, "seconds", "=").getDoubleValue());
+    }
+
+    // Only time the app saw pass: a gap (the computer asleep, the clock set) is not running time.
+    if (lastCountMs != 0 && nowMs > lastCountMs && nowMs - lastCountMs < 5000)
+        countedSeconds += (double) (nowMs - lastCountMs) / 1000.0;
+
+    lastCountMs = nowMs;
+
+    if (nowMs - lastSavedMs >= 5 * 60 * 1000)
+    {
+        saveMemory();
+        lastSavedMs = nowMs;
+    }
+}
+
+void SpareDrive::saveMemory()
+{
+    if (places.memory == juce::File() || countedBuild.isEmpty())
+        return;
+
+    places.memory.getParentDirectory().createDirectory();
+    places.memory.replaceWithText ("build = " + countedBuild + "\nseconds = " + juce::String (juce::roundToInt (countedSeconds)) + "\n");
 }
 
 juce::String SpareDrive::markGood (juce::int64 nowMs, bool recording, bool soundchecking)
@@ -259,6 +331,12 @@ juce::String SpareDrive::reportText (juce::int64 nowMs)
 
     if (lastTrouble.isNotEmpty())
         t << "  trouble: " << lastTrouble << "\n";
+
+    if (s.running.isNotEmpty())
+        t << "  " << s.running << " has run " << juce::String (s.hoursOnBuild, 1) << " h on this computer\n";
+
+    if (s.remind.isNotEmpty())
+        t << "  reminder: " << s.remind << "\n";
 
     return t;
 }

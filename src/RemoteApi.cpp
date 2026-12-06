@@ -1189,6 +1189,7 @@ juce::var RemoteApi::live()
                 so->setProperty ("text", sp.text);
                 so->setProperty ("can", sp.canMark);
                 so->setProperty ("trouble", spare->trouble());
+                so->setProperty ("remind", sp.remind);
                 l->setProperty ("spare", juce::var (so));
             }
     }
@@ -1813,9 +1814,9 @@ health::Inputs RemoteApi::healthInputs()
         if (sp.is != Is::notSetUp)
         {
             const auto trouble = spare->trouble();
-            in.spare = trouble.isNotEmpty() && sp.is != Is::copying ? trouble + " " + sp.text : sp.text;
+            in.spare = trouble.isNotEmpty() && sp.is != Is::copying ? trouble + " " + sp.text : sp.remind.isNotEmpty() ? sp.remind : sp.text;
             in.spareLevel = sp.is == Is::onBadSpare ? health::bad
-                          : sp.is == Is::unfinished || sp.is == Is::missing || sp.is == Is::onSpare || trouble.isNotEmpty() ? health::check
+                          : sp.is == Is::unfinished || sp.is == Is::missing || sp.is == Is::onSpare || trouble.isNotEmpty() || sp.remind.isNotEmpty() ? health::check
                           : sp.is == Is::good ? health::good : health::info;
         }
     }
