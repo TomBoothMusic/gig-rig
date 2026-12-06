@@ -21,7 +21,7 @@ const h = GR.h;
 const svgNS = 'http://www.w3.org/2000/svg';
 const s = (tag, attrs) => { const e = document.createElementNS (svgNS, tag); for (const k in (attrs || {})) e.setAttribute (k, attrs[k]); return e; };
 
-// The eight points, in the order the sound meets them. `f`, `g` and `q` name the block's settings.
+// The ten points (B5 and B6 added 7 Dec 2026). `f`, `g` and `q` name the block's settings.
 const bands = [
     { id: 'lc', mark: 'HP', name: 'HPF',        kind: 'lowcut',  f: 'lowcut',  colour: '#9aa7b4' },
     { id: 'ls', mark: 'L',  name: 'LS',         kind: 'lowshelf', f: 'lsf', g: 'lsg', colour: '#ff7a45' },
@@ -29,6 +29,8 @@ const bands = [
     { id: 'b2', mark: '2',  name: 'B2',         kind: 'bell', f: 'b2f', g: 'b2g', q: 'b2q', colour: '#34d27b' },
     { id: 'b3', mark: '3',  name: 'B3',         kind: 'bell', f: 'b3f', g: 'b3g', q: 'b3q', colour: '#46b3ff' },
     { id: 'b4', mark: '4',  name: 'B4',         kind: 'bell', f: 'b4f', g: 'b4g', q: 'b4q', colour: '#a98bff' },
+    { id: 'b5', mark: '5',  name: 'B5',         kind: 'bell', f: 'b5f', g: 'b5g', q: 'b5q', colour: '#3fd6c6' },
+    { id: 'b6', mark: '6',  name: 'B6',         kind: 'bell', f: 'b6f', g: 'b6g', q: 'b6q', colour: '#f2a93b' },
     { id: 'hs', mark: 'H',  name: 'HS',         kind: 'highshelf', f: 'hsf', g: 'hsg', colour: '#ff6fb1' },
     { id: 'hc', mark: 'LP', name: 'LPF',        kind: 'highcut', f: 'highcut', colour: '#9aa7b4' },
 ];
@@ -66,8 +68,12 @@ const sectionDb = (sec, hz, rate) =>
 };
 
 /** The whole EQ at each of the frequencies given: what the curve shows. Also used by the demo. */
+/** A rig or a saved picture from before B5 and B6 has no settings for them: they are flat there. */
+const whole = (v) => { for (const [k, d] of [['b5f', 500], ['b5g', 0], ['b5q', 1], ['b6f', 4000], ['b6g', 0], ['b6q', 1]]) if (typeof v[k] !== 'number') v[k] = d; return v; };
+
 GR.eqResponse = (v, freqs, rate) =>
 {
+    whole (v);
     const r = rate > 8000 ? rate : 96000;
     const secs = bands.map ((b) => section (b, v, r));
     return freqs.map ((hz) => secs.reduce ((sum, sec) => sum + sectionDb (sec, hz, r), 0));
@@ -103,7 +109,7 @@ GR.eqCurve = (key, block, o, rta) =>
     const type = (GR.state.types || {})[block.type] || { params: [] };
     const facts = {};
     type.params.forEach ((p) => { facts[p.id] = p; });
-    const v = block.v;
+    const v = whole (block.v);
     const rate = (GR.state.rig || {}).rate;
     const limit = (id, value) => facts[id] ? GR.clamp (value, facts[id].min, facts[id].max) : value;
     const isOff = (b) => (b.kind === 'lowcut' && v.lowcut <= 20.5) || (b.kind === 'highcut' && v.highcut >= 19950);

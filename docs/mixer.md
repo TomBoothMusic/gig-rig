@@ -24,8 +24,8 @@ a socket, after its effects chain
   -> sends: the four reverbs and delays (after everything), and monitor 1 and monitor 2
      (each monitor chooses: before the processing, after the EQ, or after the compressors),
      and fill 1 and fill 2 when a fill is on its own sends
-reverbs and delays -> low cut and high cut on the wet sound -> main mix (and the monitors and fills, if sent)
-main mix and each monitor -> EQ, notches, compressor, bus compressor, tape, limiter, speaker delay, level -> a return
+reverbs and delays: its own EQ (with HPF and LPF) -> the reverb or delay -> main mix (and the monitors and fills, if sent)
+main mix and each monitor -> compressor, bus compressor, EQ, tape, limiter, speaker delay, level -> a return
 the main output as the PA gets it -> each fill that follows it -> its own EQ ... speaker delay, level -> a return
 an in-ear channel -> its fader -> one monitor only (nothing else)
 ```
@@ -123,22 +123,50 @@ What each part holds:
   block's button to see its sliders; **This block on** switches it in and out. Double-click a
   slider for its starting point. Under the sends are two switches: **Stereo with channel N**
   and **Belong to this song, not the act** (both explained below).
-- **A reverb or delay:** which effect it is, a **low cut and high cut on its wet sound**
-  (so an obvious reverb on a voice stays clean), an **EQ on what goes into it** (the sliders
-  starting **Into it**: a low shelf, two bands and a high shelf), how much goes into each
-  monitor, and the effect's own sliders. The strip's fader is how loud it comes back. The tick
+- **A reverb or delay:** an **EQ on what goes into it** (its HPF and LPF keep an obvious reverb
+  on a voice clean), which effect it is with the effect's own sliders, and how much goes into
+  each monitor. The strip's fader is how loud it comes back. The tick
   box **Belong to this song, not the act** is explained below.
-- **An output:** which socket it goes out on (see "The output sockets" below), mono or stereo, and its blocks: **EQ**,
-  **Notches** (six narrow cuts for feedback and room booms), **Compressor**, **Bus comp**,
-  **Tape**, **Limiter** and **Speaker delay**. Monitors also choose whether their sends are
+- **An output:** which socket it goes out on (see "The output sockets" below), mono or stereo, and its blocks, in the order
+  the sound meets them: **Compressor**, **Bus comp**, **EQ**, **Tape**, **Limiter** and **Speaker delay**. Monitors also choose whether their sends are
   taken before or after the channel faders, and **from where in each channel**.
 
-The channel EQ is fully parametric: a low cut, a low shelf, **four bells** (each with where,
-how much and how wide), a high shelf and a high cut.
+The EQ is fully parametric, the same on every channel, output and mixer effect: a low cut, a
+low shelf, **six bells** (each with where, how much and how wide), a high shelf and a high cut.
+
+### What changed on 7 December 2026 (Tom's look round build 324)
+
+- **A mixer effect's page runs in the order of the sound:** **EQ**, the reverb or delay, then
+  **Sends** (upright faders, like a channel's: Main is how loud it comes back, then each monitor).
+  **The filters block is gone**, because the EQ has an HPF and an LPF already. Nothing you saved
+  changes its sound: when the app reads a set-up that had cuts on the wet sound, it moves them
+  into the HPF and LPF of that effect's EQ (the same filter, now in front of the effect). If
+  both were set, the tighter one is kept. The order of EQ and effect cannot be swapped: for a
+  reverb or a delay the two orders sound the same.
+- **Every output runs compressor, bus compressor, EQ, tape, limiter, speaker delay, level.**
+  Before, the EQ came first. A venue, monitor or output you saved loads as before; only the
+  order the sound meets the blocks changed. If a compressor on an output is switched on, it now
+  works on the sound before the EQ, so check its threshold once by ear.
+- **The notch filters are off the screens.** Use a band of the EQ with its Q turned right up
+  (Q 10 at 15 dB down takes a note out and leaves the octave either side alone, a check). **The
+  EQ has two more bands for it, B5 and B6**, flat until you move them. A venue you saved with
+  notch cuts in it still plays them, right after the EQ, and its Notches page is still shown so
+  you can see them: move each cut to an EQ band, switch Notches off, save the venue, and the
+  page is gone for good.
+- **The speaker delay is set in metres on every output**, on its Line delay page: **Dist** in
+  metres with the milliseconds beside it (about 2.9 ms a metre). The Delay knob in ms is still
+  there.
+- **A channel's Input page:** Trim is an upright fader, Pan is a round knob with a pointer (two
+  quick taps put either back to the middle), and **Stereo** is a button beside them (next section
+  but one, "Stereo channels").
+- **The tools (Presets, Banks, Mute in, the limiter's tag, Mixer off) sit beside the bank tabs**,
+  so the row of send choices under them has the whole width and none is covered.
+- **On the Outputs tab a fill that follows the main mix says "delay"** under its name (it is the
+  delay speaker's output), one on its own sends says "aux", and one with no socket says so.
 
 ### The EQ curve and its live picture (28 Nov 2026)
 
-On the phone and tablet screen the EQ is a curve with a point to drag for each of those eight
+On the phone and tablet screen the EQ is a curve with a point to drag for each of those ten
 parts, and a live picture of the sound behind it (an "RTA"): Mixer, **Open** on a fader, **EQ**.
 The steps are in [remote.md](remote.md), "The EQ curve".
 
@@ -146,9 +174,9 @@ The steps are in [remote.md](remote.md), "The EQ curve".
 the board exists). Press a channel's or an output's name, then its **EQ** button under the
 strips. Where the EQ's sliders used to be there is now the curve:
 
-- **Drag a point** with the mouse: sideways is Freq, up and down is Gain. The eight points are
+- **Drag a point** with the mouse: sideways is Freq, up and down is Gain. The ten points are
   the phone's: **HP** and **LP** (the cuts, on their own row near the bottom), **L** and **H**
-  (the shelves) and **1** to **4** (the bells). You do not have to land exactly on a point.
+  (the shelves) and **1** to **6** (the bells). You do not have to land exactly on a point.
 - **Double-click a point** to put it back: a band to no boost or cut, a cut to off.
 - **The mouse wheel** over the graph sets the picked bell's Q. On a touch screen or a trackpad,
   two fingers spread or squeezed do the same (not yet tried on a real touch screen).
@@ -276,7 +304,18 @@ change the monitor. The choice is saved in the monitor set-up.
 
 ### Stereo channels (keys, a backing track)
 
-Press the left channel of the two, then tick **Stereo with channel N** (the next channel
+**On the board's screen, tablet or phone** (7 Dec 2026): open the channel that will be the left
+side, **Input**, and press **Stereo** (it reads Mono until pressed). The next channel along
+becomes its right side. **R from** under the button is the socket the right side listens to (it
+starts on the next socket along). Pan then reads L, and the next strip reads R under its name.
+Press the button again for two mono channels. Two rules: the right side must be the very next
+channel, and it cannot be an in-ear channel. Channel 7 (Duo instrument) is followed by the
+in-ear channels, so **for a duo partner's stereo keyboard use two of the spare channels**
+(**+ Ch** at the end of the faders): set the first one's **From**, switch it **On**, press
+**Stereo**, and name it. If the next channel is one already in use, the page asks first, because
+that channel's own settings are lost.
+
+**On the laptop's Mixer tab:** press the left channel of the two, then tick **Stereo with channel N** (the next channel
 along). From then on the pair is one stereo channel: the left one pans hard left, the right
 one hard right, and every fader, mute, send, EQ and compressor setting made on either is made
 on both. Each keeps its own name and its own socket. On a mono output both sides are in both
@@ -531,7 +570,7 @@ Four kinds, loaded independently, as in the design. They are small text files in
 | Kind | Holds | Loading it leaves alone |
 |---|---|---|
 | **Act** | The mix, everything before the main fader. Every channel: what is plugged in where, which are on, names, levels, EQ, gate, compressors, every send, record points. The main output's compressor, bus compressor and tape. And the sound of the four reverbs and delays: which each one is, its settings, EQ and cuts (not its level) | the venue and the monitors |
-| **Venue / PA** | What the room changes. The main output's EQ, notches, limiter, speaker delay and level, the level of each of the four reverbs and delays (nothing else of them), and the two fills (never their sockets) | the act (so every channel, the main output's compressors and tape, and the sound of each reverb and delay) and the monitors |
+| **Venue / PA** | What the room changes. The main output's EQ (and the notch filters of a venue saved with them), limiter, speaker delay and level, the level of each of the four reverbs and delays (nothing else of them), and the two fills (never their sockets) | the act (so every channel, the main output's compressors and tape, and the sound of each reverb and delay) and the monitors |
 | **Monitors** | Both monitor outputs: where they go, mono or stereo, wedge or in-ears, processing | the act and the venue |
 | **Output** | One output's processing, loadable into any output | everything else, and that output's level and sockets |
 
@@ -560,7 +599,7 @@ neither ever touches the other's half.
   softer. A duo partner who needs more reverb than Tom has it in the act, as a send.
   **The sound of the four reverbs and delays is the act's too** (Tom, 6 Dec 2026: "I'll adjust
   the reverb sound as part of the mix"): which reverb or delay each one is, its settings, the
-  EQ on what goes into it, the cuts on its wet sound, whether it is on, and how much of it goes
+  EQ on what goes into it (its HPF and LPF were the cuts on its wet sound until 7 Dec 2026), whether it is on, and how much of it goes
   to each monitor.
 - **The venue is the room.** The main output's **EQ** (the same curve that opens full screen
   for walking the room), **notches**, **limiter** (on or off, and where it is set), speaker

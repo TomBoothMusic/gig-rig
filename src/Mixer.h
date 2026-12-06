@@ -29,7 +29,7 @@ namespace gigrig
           -> fader, pan, mute -> main mix
           -> sends: monitor 1, monitor 2, and the four mixer effects (reverbs and delays)
         mixer effects -> wet low cut and high cut -> main mix and monitors
-        main mix / each monitor -> EQ, notches, compressor, bus compressor, tape, limiter, line delay, level -> a return (or a pair)
+        main mix / each monitor -> compressor, bus compressor, EQ, tape, limiter, line delay, level -> a return (or a pair)
 
     So the mixer's reverbs and delays come after the looper and are never baked into a loop,
     and a monitor send carries its channel live and looped together with no extra rule.
@@ -92,6 +92,23 @@ juce::String stripOrderText (const StripOrder&);
 StripOrder stripOrderFromText (const juce::String&);
 /** Where each block sits in an output's processing (MixOutputSetup::chain). */
 constexpr int outEq = 0, outNotches = 1, outComp = 2, outBus = 3, outTape = 4, outLimiter = 5, outDelay = 6, numOutBlocks = 7;
+
+/** The order an output's blocks RUN in (Tom, 7 Dec 2026): compressor, bus compressor, EQ, tape, limiter, line delay,
+    then its level. The blocks keep their places in MixOutputSetup::chain (above), so every venue, monitor and
+    output file on Tom's disk reads as it always did; only the order the sound meets them changed. The notch
+    filters are no longer on the screens (the EQ does their job, and has two more bands for it): they start
+    switched off, and a venue saved with cuts in them still plays them, right after the EQ, until it is saved without. */
+constexpr std::array<int, numOutBlocks> outputRunOrder { outComp, outBus, outEq, outNotches, outTape, outLimiter, outDelay };
+/** Where block k (outEq ...) runs in that order. */
+constexpr int outputRunPlace (int k) noexcept
+{
+    for (int i = 0; i < numOutBlocks; ++i)
+        if (outputRunOrder[(size_t) i] == k)
+            return i;
+    return k;
+}
+/** An output's chain as it runs: the same blocks, in outputRunOrder. */
+fx::ChainModel outputRunModel (const fx::ChainModel& chain);
 
 /** Where a monitor takes its sends from in each channel. */
 enum class TapPoint { beforeProcessing, afterEq, afterCompressors };
@@ -192,6 +209,13 @@ struct MixerSetup
     std::array<MixFxSetup, numMixFx> fx;
     std::array<MixOutputSetup, numMixOutputs> output;
 };
+
+/** The filters block of a mixer effect went on 7 Dec 2026 (Tom: its EQ has an HPF and an LPF already, so two more
+    cuts are "null and void"). A set-up saved with wet cuts keeps its sound: they move into the HPF and LPF of the
+    effect's EQ (the tighter of the two where both were set; the same filter, now in front of the effect and not
+    behind it), and the wet cuts go to their ends, where they do nothing. Every file that is read goes through this.
+    The lowcut= and highcut= lines are still written (at their ends), so an older build reads a newer file. */
+void foldWetCuts (MixFxSetup&);
 
 /** The mixer as it starts: Tom's sources in the design doc's order, three ready effects with
     every send off, everything flat. */

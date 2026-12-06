@@ -474,6 +474,11 @@ namespace
         }
 
         mendOldInEarChannels (s, oldChannel);
+
+        if ((found & fxParts) != 0)
+            for (auto& e : s.fx)
+                foldWetCuts (e);
+
         return found;
     }
 
@@ -578,13 +583,39 @@ fx::ChainModel defaultOutputModel()
 {
     fx::ChainModel m;
     m.slots.push_back (slot ("mixeq", true));
-    m.slots.push_back (slot ("notches", true));
+    m.slots.push_back (slot ("notches", false));        // left out of the screens since 7 Dec 2026 (Tom: the EQ does it); an older venue's cuts still work
     m.slots.push_back (slot ("mixcomp", false));
     m.slots.push_back (slot ("buscomp", false));
     m.slots.push_back (slot ("tape", false));
     m.slots.push_back (slot ("limiter", true));
     m.slots.push_back (slot ("linedelay", true));
     return m;
+}
+
+void foldWetCuts (MixFxSetup& e)
+{
+    e.eq = conformFxEq (e.eq);
+    auto& eq = e.eq.slots[0];
+
+    if (e.lowCutHz > 20.5f)
+        eq.setParam ("lowcut", juce::jmax (eq.param ("lowcut", 20.0f), juce::jmin (400.0f, e.lowCutHz)));
+
+    if (e.highCutHz < 19950.0f)
+        eq.setParam ("highcut", juce::jmin (eq.param ("highcut", 20000.0f), juce::jmax (2000.0f, e.highCutHz)));
+
+    e.lowCutHz = 20.0f;
+    e.highCutHz = 20000.0f;
+}
+
+fx::ChainModel outputRunModel (const fx::ChainModel& chain)
+{
+    if (chain.slots.size() != (size_t) numOutBlocks)
+        return chain;
+
+    fx::ChainModel run;
+    for (const int k : outputRunOrder)
+        run.slots.push_back (chain.slots[(size_t) k]);
+    return run;
 }
 
 fx::ChainModel defaultRecordModel()
@@ -689,6 +720,13 @@ MixerSetup defaultMixerSetup()
     s.fx[2].effect.slots.push_back (slot ("room", true, { { "reverb", 5.0f }, { "size", 1.0f }, { "decay", 5.0f }, { "tone", 5.0f }, { "lowcut", 20.0f } }));
     s.fx[3] = { "Spare (tape echo)", false, {}, 150.0f, 5000.0f, 0.0f, { mixOffDb, mixOffDb } };
     s.fx[3].effect.slots.push_back (slot ("tapedelay", true, { { "follow", 0.0f }, { "time", 300.0f }, { "feedback", 35.0f }, { "mix", 100.0f } }));
+
+    // The cuts above were on the wet sound until 7 Dec 2026; now they are the HPF and LPF of each effect's own EQ.
+    for (auto& e : s.fx)
+    {
+        e.eq.slots.push_back (slot ("mixeq", true));
+        foldWetCuts (e);
+    }
 
     // On the CQ12T: the main mix on the USB stereo channel (returns 5 and 6), the two
     // monitors on ST1 left and right (returns 3 and 4).
@@ -859,15 +897,17 @@ void Mixer::pushOutput (int o, bool first)
 
     const auto set = (size_t) (o == 0 ? mainSet.load() : 0);
 
+    const auto run = outputRunModel (s.chain);
+
     for (auto& side : a.chain[set])
     {
-        if (first)  side.setModel (s.chain);
-        else        side.setModelGently (s.chain);
+        if (first)  side.setModel (run);
+        else        side.setModelGently (run);
     }
 
     if (first && o == 0)
         for (auto& side : a.chain[1 - set])
-            side.setModel (s.chain);
+            side.setModel (run);
 }
 
 bool Mixer::inEarLive (int c) const noexcept
@@ -1628,7 +1668,7 @@ juce::String Mixer::applyVenue (const MixerSetup& from, const juce::String& name
     // The new chain is built on the set that is not in use, and the audio thread fades across.
     const int idle = 1 - mainSet.load();
     for (auto& side : outs[0].chain[(size_t) idle])
-        side.setModel (main.chain);
+        side.setModel (outputRunModel (main.chain));
 
     now.output[0] = main;
     outs[0].level.store (gainOf (main.levelDb));
@@ -1931,7 +1971,7 @@ float Mixer::outputCompDb (int o) const
     float down = 0.0f;
 
     for (int k : { outComp, outBus })
-        if (const auto* e = outs[(size_t) o].chain[(size_t) (o == 0 ? mainSet.load() : 0)][0].effect (k); e != nullptr && now.output[(size_t) o].chain.slots[(size_t) k].on)
+        if (const auto* e = outs[(size_t) o].chain[(size_t) (o == 0 ? mainSet.load() : 0)][0].effect (outputRunPlace (k)); e != nullptr && now.output[(size_t) o].chain.slots[(size_t) k].on)
             down += std::abs (e->meterValue());
 
     return down;
@@ -1939,7 +1979,7 @@ float Mixer::outputCompDb (int o) const
 
 float Mixer::outputLimiterDb (int o) const
 {
-    const auto* e = outs[(size_t) o].chain[(size_t) (o == 0 ? mainSet.load() : 0)][0].effect (outLimiter);
+    const auto* e = outs[(size_t) o].chain[(size_t) (o == 0 ? mainSet.load() : 0)][0].effect (outputRunPlace (outLimiter));
     return e != nullptr && now.output[(size_t) o].chain.slots[outLimiter].on ? e->meterValue() : 0.0f;
 }
 
@@ -2984,7 +3024,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         }
     }
 
-    // ---- the outputs: EQ, notches, compressor, limiter, delay, level ----
+    // ---- the outputs: compressor, bus compressor, EQ, tape, limiter, delay, level (outputRunOrder) ----
     const float masterTarget = masterNow;
     const float masterStart = master;
     master = masterTarget > master ? juce::jmin (masterTarget, master + masterStep * (float) n) : juce::jmax (masterTarget, master - masterStep * (float) n);

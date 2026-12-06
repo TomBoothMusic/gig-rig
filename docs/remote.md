@@ -487,7 +487,7 @@ the recording mix.
 
 - **Drag a point** sideways for its frequency and up or down to boost or cut. The graph never
   scrolls the page, so a drag is always a drag. The numbers above the graph follow the point.
-- There are **eight points**: **LC** (low cut) and **HC** (high cut) on their own row near the
+- There are **ten points** (eight until 7 Dec 2026; **5** and **6** are the two new bands): **LC** (low cut) and **HC** (high cut) on their own row near the
   bottom, **L** and **H** (the shelves) and **1** to **4** (the bells). A cut at the very end of
   its travel (20 Hz, 20 kHz) is off and is drawn faint.
 - **Tap a point twice** to put it back: a band to no boost or cut, a cut to off. **Flat** does
@@ -530,7 +530,7 @@ What it is and is not:
   in `src/effects/mixer/MixerBlockChecks.cpp` holds the real EQ to those sums, so the two cannot
   drift apart unnoticed. The picture: `src/Spectrum.*` and `Mixer::lookAt` / `Mixer::picture`,
   order `mix.rta`, `rta` in the live data (`db` = one level per sixth of an octave from `lowHz`).
-- Not built: a point for each feedback notch, and the curve in the app's own Mixer tab.
+- Since 7 Dec 2026 the curve has ten points: B5 and B6 were added so a band can do a notch filter's job (Q fully up), and the notch filters left the page.
 
 ## Not built yet
 
@@ -612,9 +612,9 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `fx.keepSwitches` | `asDefault`: writes the switch rows into the loaded song's file (or the default sounds) as `switch` lines, and nothing else |
 | `fx.forgetSwitches` | Takes the loaded song's own `switch` lines out, so it follows the default's switches |
 | `mix.on` | `on` |
-| `mix.ch` | `c`, `key` (`fader`, `mute`, `pan`, `trim`, `on`, `mon0`, `mon1`, `fill0`, `fill1`, `fx0` to `fx3`, `iem` (0 ordinary, 1 or 2 an in-ear channel for that monitor), `socket` (the input socket the channel listens to, counted from 1, or 0 for none; 4 Dec 2026), `compKey` (the compressor's key: another channel's number counted from 1, or 0 for none; the state's `compKey`), an in-ear channel's own reverb `iemVerb` (on or off), `iemVerbAmount` and `iemVerbDecay` (0 to 10), `recLevel`, `recPan`, and `rec` whose value is `none`, `raw`, `effects`, `looper` or `processed`), `value` |
+| `mix.ch` | `c`, `key` (`fader`, `mute`, `pan`, `trim`, `on`, `mon0`, `mon1`, `fill0`, `fill1`, `fx0` to `fx3`, `link` (true makes this channel and the next one a stereo channel, this one its left side; refused for an in-ear channel, a right side, the last channel, or when the next one is an in-ear channel; 7 Dec 2026), `iem` (0 ordinary, 1 or 2 an in-ear channel for that monitor), `socket` (the input socket the channel listens to, counted from 1, or 0 for none; 4 Dec 2026), `compKey` (the compressor's key: another channel's number counted from 1, or 0 for none; the state's `compKey`), an in-ear channel's own reverb `iemVerb` (on or off), `iemVerbAmount` and `iemVerbDecay` (0 to 10), `recLevel`, `recPan`, and `rec` whose value is `none`, `raw`, `effects`, `looper` or `processed`), `value` |
 | `mix.out` | `o`, `key` (`level`, `mute`; a monitor's `inEars`, which also makes it stereo on its pair of sockets, or mono as a wedge, and with Main L and Main R locked puts it on its usual Aux socket (`docs/mixer.md`, "The output sockets"); a fill's `follow`; `preFader` on any but the main; `socket`, the output socket it leaves on: 0 none, 1 to 8, refused for the main mix and for sockets 1 and 2 while Main L and Main R are locked to the main mix), `value`. Outputs are 0 main, 1 and 2 the monitors, 3 and 4 the fills |
-| `mix.fx` | `f`, `key` (`ret`, `on`, `mon0`, `mon1`, `fill0`, `fill1`, `lowCut`, `highCut`, `recLevel`), `value` |
+| `mix.fx` | `f`, `key` (`ret`, `on`, `mon0`, `mon1`, `fill0`, `fill1`, `recLevel`; and `lowCut`, `highCut`, which since 7 Dec 2026 move the HPF and LPF of the effect's EQ: the page no longer sends them), `value` |
 | `mix.order` | `c`, `order`: every place in the channel's `strip`, first to last (the state's `order`, Rearrange, 3 Dec 2026). Refused unless each block is there once. The rig warms the new order up unheard and fades across |
 | `mix.param` | `where` (`ch`, `out`, `fx`, `fxeq`, `rec` for the recording mix's own chain), `i`, `slot`, `id` (`on` switches the block), `value` |
 | `mix.rta` | The EQ curve's live picture. `where` (`ch`, `out`, or `off` to stop), `i`, `before` (true = before its EQ). The page asks again every two seconds; the rig stops five seconds after the last ask. The picture comes in the live data as `rta` |

@@ -70,13 +70,13 @@ MixEq::MixEq()
     pLsf     = addParam ("lsf",     "LS Freq",       "Hz", 20.0f, 2000.0f, 100.0f);
     pLsg     = addParam ("lsg",     "LS Gain",       "dB", -15.0f, 15.0f, 0.0f);
 
-    static const struct { const char* f; const char* g; const char* q; const char* name; float lo, hi, def; } bands[numBells] {
+    static const struct { const char* f; const char* g; const char* q; const char* name; float lo, hi, def; } bands[4] {
         { "b1f", "b1g", "b1q", "B1", 20.0f, 20000.0f, 250.0f },
         { "b2f", "b2g", "b2q", "B2", 20.0f, 20000.0f, 800.0f },
         { "b3f", "b3g", "b3q", "B3", 20.0f, 20000.0f, 2500.0f },
         { "b4f", "b4g", "b4q", "B4", 20.0f, 20000.0f, 6000.0f } };
 
-    for (int b = 0; b < numBells; ++b)
+    for (int b = 0; b < 4; ++b)
     {
         const auto& band = bands[b];
         pF[(size_t) b] = addParam (band.f, std::string (band.name) + " Freq",   "Hz", band.lo, band.hi, band.def);
@@ -87,6 +87,20 @@ MixEq::MixEq()
     pHsf     = addParam ("hsf",     "HS Freq",      "Hz", 500.0f, 20000.0f, 8000.0f);
     pHsg     = addParam ("hsg",     "HS Gain",       "dB", -15.0f, 15.0f, 0.0f);
     pHighCut = addParam ("highcut", "LPF",           "Hz", 2000.0f, 20000.0f, 20000.0f);
+
+    // Two more bells (Tom, 7 Dec 2026: the notch filters went, so the EQ needs the bands to do their job).
+    // Added after every older setting, and flat until moved, so every file saved before sounds as it did.
+    static const struct { const char* f; const char* g; const char* q; const char* name; float def; } more[numBells - 4] {
+        { "b5f", "b5g", "b5q", "B5", 500.0f },
+        { "b6f", "b6g", "b6q", "B6", 4000.0f } };
+
+    for (int b = 4; b < numBells; ++b)
+    {
+        const auto& band = more[b - 4];
+        pF[(size_t) b] = addParam (band.f, std::string (band.name) + " Freq",   "Hz", 20.0f, 20000.0f, band.def);
+        pG[(size_t) b] = addParam (band.g, std::string (band.name) + " Gain",  "dB", -15.0f, 15.0f, 0.0f);
+        pQ[(size_t) b] = addParam (band.q, std::string (band.name) + " Q", "", 0.3f, 10.0f, 1.0f);
+    }
 }
 
 void MixEq::onPrepare (double, int)     { onReset(); }

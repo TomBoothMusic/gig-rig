@@ -325,6 +325,24 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                    "remote: channels 10 to 12 are marked spare, and a channel's socket is chosen from the page (mix.ch, socket), 0 for none, a socket that does not exist refused");
         }
 
+        // Stereo (7 Dec 2026): a channel and the next one as one stereo channel, set from the page.
+        {
+            const auto left = mixer.setup().channel[9], right = mixer.setup().channel[10];
+            cmd ("{\"op\":\"mix.ch\",\"c\":9,\"key\":\"socket\",\"value\":3}");
+            const bool made = fine (cmd ("{\"op\":\"mix.ch\",\"c\":9,\"key\":\"link\",\"value\":true}")) && mixer.setup().channel[9].link && mixer.setup().channel[9].pan == -1.0f
+                                && mixer.setup().channel[10].pan == 1.0f && mixer.setup().channel[10].socket == 3 && mixer.setup().channel[10].name == right.name
+                                && (bool) api.state()["mixer"]["channels"][9]["link"] && (bool) api.state()["mixer"]["channels"][10]["linked"];
+            const bool refused = ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":6,\"key\":\"link\",\"value\":true}")) && ! mixer.setup().channel[6].link && mixer.setup().channel[7].iem == 1
+                                   && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":10,\"key\":\"link\",\"value\":true}")) && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":7,\"key\":\"link\",\"value\":true}"))
+                                   && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":11,\"key\":\"link\",\"value\":true}"));
+            const bool undone = fine (cmd ("{\"op\":\"mix.ch\",\"c\":9,\"key\":\"link\",\"value\":false}")) && ! mixer.setup().channel[9].link
+                                  && mixer.setup().channel[9].pan == 0.0f && mixer.setup().channel[10].pan == 0.0f;
+            mixer.setChannel (9, left);
+            mixer.setChannel (10, right);
+            check (made && refused && undone,
+                   "remote: a channel is made stereo with the next one from the page (mix.ch, link): the next takes the next socket and pans right; an in-ear channel, a right side and the last channel are refused; mono again puts both pans back to the middle");
+        }
+
         // The compressor's key (4 Dec 2026): another channel's number, 0 for none, never its own.
         {
             const bool none = (int) api.state()["mixer"]["channels"][4]["compKey"] == 0;

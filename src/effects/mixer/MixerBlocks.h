@@ -57,7 +57,7 @@ private:
 
 //==============================================================================
 /** "mixeq": the mixer's parametric EQ, on every channel and every output. A low cut, a low
-    shelf, four fully sweepable bells (frequency, gain and width each), a high shelf and a
+    shelf, six fully sweepable bells (frequency, gain and width each), a high shelf and a
     high cut: the CQ12T's layout with the Wing's extra bands.
 
     Low cut at 20 Hz and High cut at 20 kHz are as good as off. */
@@ -67,7 +67,7 @@ public:
     MixEq();
     std::string typeId() const override     { return "mixeq"; }
 
-    static constexpr int numBells = 4;
+    static constexpr int numBells = 6;     // four at first; B5 and B6 added 7 Dec 2026
 
 private:
     void onPrepare (double rate, int maxBlock) override;

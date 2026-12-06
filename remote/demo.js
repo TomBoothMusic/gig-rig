@@ -1307,6 +1307,22 @@ GR.makeDemoRig = (data) =>
                     if (! (s >= 0 && s <= 16)) return fail ("A channel's socket is a number from 1 to 16, or 0 for none.");
                     ch.socket = s;
                 }
+                else if (k === 'link')
+                {
+                    const next = m.channels[c.c + 1];
+                    if (c.value && (ch.iem || ch.linked || ! next || next.iem)) return fail (next && next.iem && ! ch.iem && ! ch.linked
+                        ? 'The next channel, "' + next.name + '", is an in-ear channel, so it cannot be this one\'s right side. Use two channels that sit side by side.'
+                        : 'This channel cannot be made stereo: it is an in-ear channel, the right side of a pair already, or the last channel.');
+                    ch.link = !! c.value;
+                    if (next)
+                    {
+                        next.linked = ch.link;
+                        if (ch.link) { const keep = { name: next.name, actName: next.actName, socket: next.socket || (ch.socket && ch.socket < 16 ? ch.socket + 1 : 0) };
+                                       Object.assign (next, JSON.parse (JSON.stringify (ch)), keep, { link: false, linked: true, pan: 1 }); ch.pan = -1; }
+                        else { ch.pan = 0; next.pan = 0; }
+                    }
+                    recFiles();
+                }
                 else if (k === 'compKey')
                 {
                     const key = Math.round (Number (c.value));

@@ -18,7 +18,7 @@ struct EqCurveValues
 {
     double lowcut = 20.0, highcut = 20000.0;
     double lsf = 100.0, lsg = 0.0, hsf = 8000.0, hsg = 0.0;
-    std::array<double, 4> bf { 250.0, 800.0, 2500.0, 6000.0 }, bg { 0.0, 0.0, 0.0, 0.0 }, bq { 1.0, 1.0, 1.0, 1.0 };
+    std::array<double, 6> bf { 250.0, 800.0, 2500.0, 6000.0, 500.0, 4000.0 }, bg { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 }, bq { 1.0, 1.0, 1.0, 1.0, 1.0, 1.0 };
 };
 
 /** How much the whole EQ lifts or cuts one frequency, in dB. */
@@ -44,7 +44,7 @@ inline double eqCurveDb (const EqCurveValues& v, double hz, double rate)
     { const double a = amp (v.lsg); sum += dbOf ({ warp (v.lsf) / std::sqrt (a), shelfK, 1.0, shelfK * (a - 1.0), a * a - 1.0 }); }
     { const double a = amp (v.hsg); sum += dbOf ({ warp (v.hsf) * std::sqrt (a), shelfK, a * a, shelfK * (1.0 - a) * a, 1.0 - a * a }); }
 
-    for (size_t b = 0; b < 4; ++b)
+    for (size_t b = 0; b < v.bf.size(); ++b)
     {
         const double a = amp (v.bg[b]), k = 1.0 / (v.bq[b] * a);
         sum += dbOf ({ warp (v.bf[b]), k, 1.0, k * (a * a - 1.0), 0.0 });

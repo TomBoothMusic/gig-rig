@@ -1105,11 +1105,6 @@ void MixerPanel::rebuildDetail()
             later();
         });
 
-        auto* low = addSlider (0, 150, "HPF (wet)", 20.0, 1000.0, 1.0, " Hz", f.lowCutHz, 20.0, [change] (float v) { change ([v] (MixFxSetup& n) { n.lowCutHz = v; }); });
-        low->setSkewFactorFromMidPoint (140.0);
-        auto* high = addSlider (0, 150, "LPF (wet)", 1000.0, 20000.0, 10.0, " Hz", f.highCutHz, 20000.0, [change] (float v) { change ([v] (MixFxSetup& n) { n.highCutHz = v; }); });
-        high->setSkewFactorFromMidPoint (4500.0);
-
         for (int m = 0; m < numMixMonitors; ++m)
             addSend (0, 140, "To mon " + juce::String (m + 1), f.monDb[(size_t) m], [change, m] (float v) { change ([v, m] (MixFxSetup& n) { n.monDb[(size_t) m] = v; }); });
 
@@ -1261,14 +1256,24 @@ void MixerPanel::finishDetail()
     }
     else if (s.kind == Kind::fx)
     {
-        rail.push_back ({ "Levels", 0b101, -1 });
+        // In the order the sound meets them (Tom, 7 Dec 2026): the EQ on what goes in, the effect, then its levels.
+        rail.push_back ({ "Send EQ", 0b010, -1 });
         if (! chain.slots.empty())
             rail.push_back ({ blockName (chain.slots[0].type), 0, 0 });
-        rail.push_back ({ "Send EQ", 0b010, -1 });
+        rail.push_back ({ "Levels", 0b101, -1 });
     }
     else
     {
-        blocks();
+        // The order an output's blocks run in (Mixer.h, outputRunOrder). The notch filters are shown only while a
+        // venue saved with them still has them switched on: the EQ does their job now.
+        if ((int) chain.slots.size() == numOutBlocks)
+        {
+            for (const int k : outputRunOrder)
+                if (k != outNotches || chain.slots[(size_t) k].on)
+                    rail.push_back ({ blockName (chain.slots[(size_t) k].type), 0, k });
+        }
+        else
+            blocks();
         rail.push_back ({ "Output", 0b111, -1 });
     }
 

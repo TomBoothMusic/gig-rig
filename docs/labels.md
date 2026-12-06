@@ -18,9 +18,9 @@ user (the blank-slate starter) can be built from this page.
 | **Gain** | Boost or cut of a band, in dB. |
 | **Q** | How narrow a band is. A higher number is narrower. Was "width". |
 | **LS**, **HS** | Low shelf, high shelf. |
-| **B1** to **B4** | The four sweepable bands of the mixer EQ. Was "Band 1" to "Band 4". |
+| **B1** to **B6** | The six sweepable bands of the mixer EQ (B5 and B6 added 7 Dec 2026). Was "Band 1" to "Band 4". With Q fully up a band is a notch. |
 | **LF**, **LMF**, **HMF**, **HF** | The low, low-mid, high-mid and high bands of the Channel EQ. |
-| **N1** to **N6** | The six notch filters. "N1 Cut" is how deep notch 1 is. |
+| **N1** to **N6** | The six notch filters. "N1 Cut" is how deep notch 1 is. Off the screens since 7 Dec 2026 (an EQ band does it); shown only for a venue saved with notch cuts. |
 | **Thresh** | Threshold. |
 | **Makeup** | Make-up gain after a compressor. |
 | **Knee** | 0 dB is a hard knee. |
@@ -169,7 +169,7 @@ The file names are unchanged, so old and new recordings sit together.
 | **Stereo link** | Stereo (keys, a backing track) |
 | **FX sends: Per song (not act)** | Reverb and delay sends: Belong to this song, not the act |
 | **Type + settings: Per song (not act)** | Which reverb or delay this is: Belong to this song, not the act (read "not venue" before 6 Dec 2026) |
-| **HPF (wet)**, **LPF (wet)** | Low cut and high cut on the wet sound |
+| **HPF (wet)**, **LPF (wet)** | Low cut and high cut on the wet sound. Gone since 7 Dec 2026: they are the HPF and LPF of the effect's EQ. |
 | **Send EQ: LS, A, B, HS** | Into it: low shelf, band A, band B, high shelf |
 | **Sends: Pre-fader** (an output) | Its sends are taken: Before the faders |
 | **Tap: Pre all, Post EQ, Post comp** | From where in each channel: before its processing, after its gate and EQ, after its compressors |
@@ -216,7 +216,13 @@ for an effect or an output), then the button down the left that holds the contro
 | **Sends on faders** | The faders are sending to |
 | **+10**, **0**, **−10** ... **−60** (beside every fader, 3 Dec 2026) | The fader's dB marks, as printed on a desk. **0** (the brighter mark) is unity: the sound goes through at the level it came in. The short marks between are +5, −5 and −40. |
 | **Return** (a mixer effect) | Level back into the main mix |
-| **Filters** (a mixer effect) | Cuts |
+| **Filters** (a mixer effect) | Cuts. Gone since 7 Dec 2026: the effect's **EQ** page has the HPF and LPF. |
+| **Sends** (a mixer effect) | Where the effect goes, as faders: **Main** is its level back into the main mix (its return), then each monitor. |
+| **Stereo**, **Mono** (a channel's Input page) | The button that makes this channel and the next one a stereo channel. It reads what the channel is now. |
+| **R from** | The socket the right side of a stereo channel listens to. |
+| **L**, **R** in place of Pan; **R side** | This strip is the left or the right side of a stereo channel, so it has no pan of its own. |
+| **C**, **L 40**, **R 100** (under Pan) | Centre, 40% left, hard right. |
+| **delay**, **aux**, **no socket** (under an output's name) | A fill that follows the main mix (a delay speaker), a fill on its own sends, an output that leaves on no socket yet. |
 | **Save to song** (a mixer effect) | Keep this effect for this song |
 | **Mute: Guitars only / Main mix / Nothing** (Tuner) | While tuning, silence |
 | **Input**, **A =**, **Full screen** (Tuner) | Listen to, Tune A to, Fill the screen |

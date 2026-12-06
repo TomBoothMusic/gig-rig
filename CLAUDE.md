@@ -129,6 +129,13 @@ Level page, **To**, `mix.out` key `socket`). **Unlocked (the CQ, every simulated
 `Venues/Last time/<name>.txt` (`Mixer::keepVenueLastTime`) and load with `mix.preset`'s `last`; saving the venue removes the copy. Page: Mixer,
 Presets, **Venues** (`venueSheet` in `remote/screens.js`). **Channel names**: the act's (`mix.name`), or a song's own while it is loaded
 (`channel name = 6 / Keys` in the song file, `Mixer::setSongNames`: only what the screens show). New sections, keys and the folder name are on Tom's disk: never rename.
+**7 Dec 2026** (Tom's look round build 324; `docs/mixer.md`, "What changed on 7 December 2026"): **an output's blocks RUN in `outputRunOrder`**
+(compressor, bus compressor, EQ, notches, tape, limiter, line delay) **but keep their places in `MixOutputSetup::chain`** (`outEq` ...), so files and the
+`mix.param` slots are as before; meters read `outputRunPlace`. **The notch filters are off the screens** (start off; drawn only while a saved venue has
+cuts in them) and `mixeq` has six bells (`b5*`, `b6*`, added after every older setting; `EqCurveMath.h`, `remote/eq-curve.js` and `EqCurveView` in step).
+**A mixer effect has no filters block:** `foldWetCuts` moves `lowcut=`/`highcut=` of any file read into the HPF and LPF of the effect's EQ (same filter,
+a check holds the sound); the lines are still written, at their ends. Page order EQ, effect, Sends. **Stereo** on a channel's Input page is `mix.ch`
+key `link` (this channel + the next; refused next to an in-ear channel). Monitor sends stay pre-fader by default (not changed).
 **Rearrange** (3 Dec 2026, Tom's end-of-project goal): a channel's blocks can run in another order (`MixChannelSetup::order`,
 key `order=` written only when not standard, so old files and the standard order are untouched). The strip stays in its fixed
 places; a new order warms up on a second pair of chains and fades across (`Mixer::reorderWarmSeconds`): no click, no swell (checks).

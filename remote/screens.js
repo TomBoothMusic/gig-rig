@@ -598,6 +598,80 @@ function compKeyRow (c)
         ch.compKey ? h ('span', { class: 'hint', text: 'Post looper' }) : null);
 }
 
+const panText = (x) => Math.abs (x) < 0.005 ? 'C' : (x < 0 ? 'L ' : 'R ') + Math.round (Math.abs (x) * 100);
+
+/** Trim as an upright fader (Tom, 7 Dec 2026): the same drawing as the mixer's faders, on a plain scale of dB with 0 in the
+    middle. Dragged, never jumped; two quick taps put it back to 0; the Adjust knob turns it. */
+const trimFader = (label, value, min, max, change) =>
+{
+    let v = GR.clamp (value, min, max);
+    const pos = (x) => (x - min) / (max - min);
+    const say = (x) => (x > 0.04 ? '+' : '') + (Math.abs (x) < 0.05 ? '0.0' : x.toFixed (1)) + ' dB';
+    const cap = h ('div', { class: 'fader-cap' });
+    const val = h ('div', { class: 'fader-val', text: say (v) });
+    const scale = h ('div', { class: 'fader-scale' }, [min, min / 2, 0, max / 2, max].map ((db) =>
+    {
+        const mark = h ('i', { class: db === 0 ? 'zero' : '' }, h ('b', { text: db > 0 ? '+' + db : db < 0 ? '\u2212' + (-db) : '0' }));
+        mark.style.bottom = (pos (db) * 100) + '%';
+        return mark;
+    }));
+    const track = h ('div', { class: 'fader-track' }, scale, cap);
+    const place = () => { cap.style.bottom = (pos (v) * 100) + '%'; val.textContent = say (v); };
+    place();
+
+    let from = null, lastTap = 0;
+    track.addEventListener ('pointerdown', (ev) => { track.setPointerCapture (ev.pointerId); from = { y: ev.clientY, v, moved: false }; GR.dragging++; track.classList.add ('moving'); });
+    track.addEventListener ('pointermove', (ev) =>
+    {
+        if (! from) return;
+        const dy = from.y - ev.clientY;
+        if (! from.moved && Math.abs (dy) < 4) return;
+        from.moved = true;
+        v = Math.round (GR.clamp (from.v + dy / (track.clientHeight || 1) * (max - min), min, max) * 10) / 10;
+        place();
+        change (v, false);
+    });
+    const end = () =>
+    {
+        if (! from) return;
+        const moved = from.moved;
+        from = null;
+        GR.dragging = Math.max (0, GR.dragging - 1);
+        track.classList.remove ('moving');
+        if (moved) { change (v, true); return; }
+        const t = Date.now();
+        if (t - lastTap < 380) { v = 0; place(); change (v, true); }
+        lastTap = t;
+    };
+    track.addEventListener ('pointerup', end);
+    track.addEventListener ('pointercancel', end);
+
+    const el = h ('div', { class: 'send v-trim' }, h ('div', { class: 'send-name', text: label }), h ('div', { class: 'fader' }, h ('div', { class: 'fader-well' }, track), val));
+    return GR.adjustable (el, label, { text: () => say (v),
+        step: (dir, fine) => { v = Math.round (GR.clamp (v + dir * (fine ? 0.1 : 1), min, max) * 10) / 10; place(); change (v, false); GR.adjustDone (() => change (v, true)); } });
+};
+
+/** Stereo (Tom, 7 Dec 2026: a duo partner's keyboard on two sockets): this channel and the next one become one stereo
+    channel. This one is the left side, the next strip the right side on its own socket, and it follows every setting. */
+function stereoBox (c)
+{
+    const m = GR.state.mixer, ch = m.channels[c], next = m.channels[c + 1];
+    if (ch.iem) return null;
+    if (ch.linked) return h ('div', { class: 'in-stereo' }, h ('div', { class: 'gk-cap', text: 'Stereo' }), h ('b', { text: 'R side' }), h ('span', { class: 'hint', text: 'Set on ' + m.channels[c - 1].name }));
+    if (! next) return null;
+    const sockets = [{ id: 0, label: 'None' }].concat (Array.from ({ length: m.sockets || 16 }, (x, i) => ({ id: i + 1, label: 'In ' + (i + 1) })));
+    const turn = (on) => GR.send ({ op: 'mix.ch', c, key: 'link', value: on }).then (() => GR.render());
+    return h ('div', { class: 'in-stereo' + (ch.link ? ' on' : '') }, h ('div', { class: 'gk-cap', text: 'Stereo' }),
+        h ('button', { class: 'btn' + (ch.link ? ' on' : ''), 'aria-pressed': ch.link ? 'true' : 'false',
+            onclick: () => ch.link ? turn (false)
+                : next.iem ? GR.ask ('"' + next.name + '" is an in-ear channel, so it cannot be the right side of "' + ch.name + '". For a stereo keyboard use two channels that sit side by side, such as two of the spare channels.', 'OK', () => {})
+                : next.on && ! next.spare ? GR.ask ('Make "' + ch.name + '" stereo? The next channel, "' + next.name + '", becomes its right side and takes all of its settings. What "' + next.name + '" was set to is lost.', 'Make it stereo', () => turn (true), { danger: true })
+                : turn (true) }, ch.link ? 'Stereo' : 'Mono'),
+        ch.link ? h ('div', { class: 'param ch-from' }, h ('label', { text: 'R from' }),
+            GR.select (sockets, next.socket || 0, (v) => { next.socket = Number (v); GR.send ({ op: 'mix.ch', c: c + 1, key: 'socket', value: next.socket }, true).then (() => GR.render()); }, 'R from')) : null,
+        ch.link ? h ('span', { class: 'hint', text: 'R side: ' + next.name }) : null);
+}
+
 /** The signal chain of one mixer channel, top to bottom: the input, its own processing in the order the sound meets it, then where it is sent. */
 function channelItems (c)
 {
@@ -622,8 +696,14 @@ function channelItems (c)
                 h ('button', { class: 'btn' + (ch.nameSong ? ' on' : ''), onclick: () => GR.askName ('Channel ' + (c + 1) + ' name for this song', 'Shown only while this song is loaded. It is written into the song\'s file.', ch.nameSong ? ch.name : '', 'Set',
                     (name) => GR.send ({ op: 'mix.name', c, name, song: true })) }, h ('small', { text: 'Song name' }), h ('b', { text: ch.nameSong ? ch.name : 'Off' })),
                 ch.nameSong ? h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'mix.name', c, name: '', song: true }) }, 'Song name off') : null),
-            GR.param ({ id: 'trim', label: 'Trim', unit: 'dB', min: -24, max: 24, def: 0, kind: 'knob' }, ch.trim, (v) => { ch.trim = v; set ('trim', v); }),
-            GR.param ({ id: 'pan', label: 'Pan', unit: '', min: -1, max: 1, def: 0, kind: 'knob' }, ch.pan, (v) => { ch.pan = v; set ('pan', v); }),
+            // Trim as a fader and Pan as a round knob with a pointer, as on a desk (Tom, 7 Dec 2026). Two quick taps put either back to the middle.
+            h ('div', { class: 'in-desk' },
+                trimFader ('Trim', ch.trim, -24, 24, (v) => { ch.trim = v; set ('trim', v); }),
+                ch.link || ch.linked
+                    ? h ('div', { class: 'in-pan fixed' }, h ('div', { class: 'gk-cap', text: 'Pan' }), h ('b', { text: ch.linked ? 'R' : 'L' }), h ('span', { class: 'hint', text: 'Stereo pair' }))
+                    : h ('div', { class: 'in-pan' }, GR.gearKnob ({ id: 'pan', label: 'Pan', unit: '', min: -1, max: 1, def: 0 }, ch.pan, (v) => { ch.pan = v; set ('pan', v); },
+                        { size: 'L', style: 'black', marks: [{ f: 0, t: 'L' }, { f: 0.5, t: 'C' }, { f: 1, t: 'R' }], say: panText })),
+                stereoBox (c)),
             h ('div', { class: 'param' }, h ('label', { text: 'IEM' }),
                 GR.select (iemChoices, ch.iem || 0, (v) => { ch.iem = Number (v); GR.send ({ op: 'mix.ch', c, key: 'iem', value: ch.iem }, true).then (() => GR.render()); }, 'IEM')) ] },
     ].concat (stripOrder (ch).map ((i) => blockItem ('ch' + c + '.' + i, ch.strip[i], {
@@ -650,31 +730,29 @@ function channelItems (c)
     ]);
 }
 
-/** One of the mixer's four reverbs and delays: its levels, the effect itself, then its tone. */
+/** One of the mixer's four reverbs and delays, in the order the sound meets it (Tom, 7 Dec 2026): its EQ (with the HPF and
+    LPF that were once a filters block of their own), the effect itself, then where it is sent, as upright faders like a channel's. */
 function fxItems (f)
 {
     const m = GR.state.mixer, e = m.fx[f];
     const set = (key, value) => GR.sendValue ('fx' + f + key, { op: 'mix.fx', f, key, value });
 
-    return [
-        { ico: 'level', label: 'Levels', build: () => [
-            h ('div', { class: 'row between' },
-                h ('span', { class: 'hint', text: e.song ? 'Song settings' : 'Act settings' }),
-                h ('label', { class: 'inline' }, e.on ? 'On' : 'Off', GR.toggle (e.on, (on) => { e.on = on; GR.send ({ op: 'mix.fx', f, key: 'on', value: on }); GR.render(); }))),
-            GR.level ('Return', e.ret, (v) => { e.ret = v; set ('ret', v); }),
-            monitorsOf (m).map ((o, i) => GR.level ('To ' + o.name, e.mon[i], (v) => { e.mon[i] = v; set ('mon' + i, v); })),
-            ownFills (m).map ((x) => GR.level ('To ' + x.o.name, (e.fill || [])[x.i], (v) => { e.fill[x.i] = v; set ('fill' + x.i, v); })) ] },
-    ].concat (e.effect.map ((b, i) => blockItem ('mfx' + f + '.' + i, b, {
+    return e.eq.map ((b, i) => blockItem ('mfxeq' + f + '.' + i, b, {
+        setOn: (on) => GR.send ({ op: 'mix.param', where: 'fxeq', i: f, slot: i, id: 'on', value: on }, true),
+        setParam: (id, value) => GR.sendValue ('mfxeqp' + f + '.' + i + id, { op: 'mix.param', where: 'fxeq', i: f, slot: i, id, value }),
+    })).concat (e.effect.map ((b, i) => blockItem ('mfx' + f + '.' + i, b, {
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'fx', i: f, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('mfxp' + f + '.' + i + id, { op: 'mix.param', where: 'fx', i: f, slot: i, id, value }),
     }, () => h ('button', { class: 'btn', onclick: () => GR.ask ('Save this effect and its settings to the loaded song? The act is not changed.', 'Save', () => GR.send ({ op: 'mix.keepFx', f })) }, 'Save to song'))), [
-        { ico: 'eq', label: 'Filters', title: 'Wet HPF / LPF (act)', build: () => [
-            GR.param ({ id: 'lowCut', label: 'HPF', unit: 'Hz', min: 20, max: 2000, def: 180, kind: 'knob' }, e.lowCut, (v) => { e.lowCut = v; set ('lowCut', v); }),
-            GR.param ({ id: 'highCut', label: 'LPF', unit: 'Hz', min: 1000, max: 20000, def: 9000, kind: 'knob' }, e.highCut, (v) => { e.highCut = v; set ('highCut', v); }) ] },
-    ], e.eq.map ((b, i) => blockItem ('mfxeq' + f + '.' + i, b, {
-        setOn: (on) => GR.send ({ op: 'mix.param', where: 'fxeq', i: f, slot: i, id: 'on', value: on }, true),
-        setParam: (id, value) => GR.sendValue ('mfxeqp' + f + '.' + i + id, { op: 'mix.param', where: 'fxeq', i: f, slot: i, id, value }),
-    })));
+        { ico: 'sends', label: 'Sends', build: () => [
+            h ('div', { class: 'row between' },
+                h ('span', { class: 'hint', text: e.song ? 'Song settings' : 'Act settings' }),
+                h ('label', { class: 'inline' }, e.on ? 'On' : 'Off', GR.toggle (e.on, (on) => { e.on = on; GR.send ({ op: 'mix.fx', f, key: 'on', value: on }); GR.render(); }))),
+            h ('div', { class: 'send-faders' },
+                sendFader ('Main', 'v-main', e.ret, (v) => { e.ret = v; set ('ret', v); }),
+                monitorsOf (m).map ((o, i) => sendFader (o.name, 'v-mon', e.mon[i], (v) => { e.mon[i] = v; set ('mon' + i, v); })),
+                ownFills (m).map ((x) => sendFader (x.o.name, 'v-fill', (e.fill || [])[x.i], (v) => { e.fill[x.i] = v; set ('fill' + x.i, v); }))) ] },
+    ]);
 }
 
 /** A fill speaker's delay as a distance (Tom, 29 Nov 2026): metres, with the milliseconds beside them. */
@@ -717,17 +795,26 @@ function outSocketParam (o, out)
             GR.send ({ op: 'mix.out', o, key: 'socket', value: out.socket }, true).then (() => GR.render()); }, 'To'));
 }
 
+const outputRun = ['mixcomp', 'buscomp', 'mixeq', 'notches', 'tape', 'limiter', 'linedelay'];
+const notchesInUse = (b) => b.on && Object.keys (b.v || {}).some ((k) => /^n\d+g$/.test (k) && Math.abs (b.v[k]) > 0.05);
+
 /** One output: its chain, then its level. */
 function outputItems (o)
 {
     const m = GR.state.mixer, out = m.outputs[o];
     const setOut = (key, value) => GR.send ({ op: 'mix.out', o, key, value }, true).then (() => GR.render());
 
-    return out.chain.map ((b, i) => blockItem ('out' + o + '.' + i, b, {
+    // The order the sound meets them (Tom, 7 Dec 2026; Mixer.h, outputRunOrder): the blocks keep their places in the
+    // rig's list, so the orders still name them by those. The notch filters are no longer offered (the EQ does their
+    // job): they are drawn only for a venue saved with cuts in them, so those can be seen and switched off.
+    return out.chain.map ((b, i) => ({ b, i }))
+        .filter ((x) => x.b.type !== 'notches' || notchesInUse (x.b))
+        .sort ((x, y) => outputRun.indexOf (x.b.type) - outputRun.indexOf (y.b.type))
+        .map (({ b, i }) => blockItem ('out' + o + '.' + i, b, {
         rta: { where: 'out', i: o }, name: out.name,
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'out', i: o, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('outp' + o + '.' + i + id, { op: 'mix.param', where: 'out', i: o, slot: i, id, value }),
-    })).concat ([
+    }, b.type === 'linedelay' ? () => h ('div', { class: 'delay-dist' }, distanceParam (o, out)) : undefined)).concat ([
         { ico: 'level', label: 'Level', build: () => [
             h ('p', { class: 'hint', text: (out.connected ? '' : 'No output socket set. ') + (out.mono ? 'Mono' : 'Stereo') + (o === 0 || out.isFill ? ' · venue' : ' · monitors') }),
             outSocketParam (o, out),
@@ -1163,7 +1250,7 @@ GR.screens.mixer = (root) =>
         {
             strips.push (strip ({
                 key: 'out' + o, name: out.name, cls: 'master', db: out.level, dim: out.mute,
-                sub: ! out.connected ? 'no socket' : out.isFill ? (out.follow ? 'fill' : 'aux') : o > 0 && out.inEars ? 'IEM' : '',
+                sub: ! out.connected ? 'no socket' : out.isFill ? (out.follow ? 'delay' : 'aux') : o > 0 && out.inEars ? 'IEM' : '',
                 change: (v) => { out.level = v; GR.sendValue ('out' + o, { op: 'mix.out', o, key: 'level', value: v }); },
                 open: () => { GR.ui.mixPage = { kind: 'out', i: o }; GR.render(); },
                 meter: (el) => { meters.out[o] = el; },
@@ -1213,11 +1300,11 @@ GR.screens.mixer = (root) =>
     const stripsRow = h ('div', { class: 'strips ' + (mine || bank === 'out' ? 'v-main' : bank === 'fx' && kind === 'fx' ? 'v-main' : viewNow.cls) }, strips);
     stripsRow.style.gridTemplateColumns = 'repeat(' + Math.max (per, strips.length) + ', minmax(0, 1fr))';
 
-    // Presets, the limiter and Mixer off share one row with what the faders send to (Tom, 3 Dec 2026), so the faders get the height.
     root.append (
         m.warnings.map ((w) => h ('div', { class: 'note warn', text: w })),
-        bankTabs,
-        h ('div', { class: 'mix-bar' }, sendsRow,
+        // The tools sit beside the bank tabs (Tom, 7 Dec 2026: beside the send choices they hid the last of them), so the
+        // row of send choices has the whole width to itself and every choice can be read.
+        h ('div', { class: 'mix-top' }, bankTabs,
             h ('div', { class: 'mix-bar-tools' },
                 h ('button', { class: 'btn mix-presets', onclick: presetSheet, title: (m.act || 'no act') + ' / ' + (m.venue || 'no venue') },
                     h ('b', { text: 'Presets' }), h ('small', { class: 'setups-now', text: (m.act || 'no act') + ' / ' + (m.venue || 'no venue') })),
@@ -1228,6 +1315,7 @@ GR.screens.mixer = (root) =>
                 limit,
                 h ('button', { class: 'btn tiny ghost', onclick: () => GR.ask ('Switch the mixer off? The rig goes back to sounding exactly as it did without a mixer, at once.', 'Switch the mixer off',
                     () => GR.send ({ op: 'mix.on', on: false }), { danger: true }) }, 'Mixer off'))),
+        h ('div', { class: 'mix-bar' }, sendsRow),
         stripsRow,
         h ('div', { class: 'nudge' },
             h ('div', { class: 'nudge-what' }, nudgeName, nudgeVal),
