@@ -1393,11 +1393,53 @@ GR.screens.tools = (root) =>
 // ---------------------------------------------------------------- Record: one big button, and a page for each thing to set
 
 const recClock = (sec) => Math.floor (sec / 3600) + ':' + String (Math.floor (sec / 60) % 60).padStart (2, '0') + ':' + String (Math.floor (sec % 60)).padStart (2, '0');
-const recLow = -30;      // the bottom of a recording mix level: not in the mix at all
-const recLevelParam = (label) => ({ id: 'recLevel', label, unit: 'dB', min: recLow, max: 12, def: 0, kind: 'knob' });
 const recLength = (min) => min >= 60 ? Math.floor (min / 60) + ' h ' + Math.round (min % 60) + ' min' : min >= 1 ? Math.round (min) + ' min' : Math.round (min * 60) + ' s';
 const recPointOf = (m, id) => m.rec.points.find ((p) => p.id === id) || m.rec.points[0];
-const recOff = (v) => v <= recLow + 0.05 ? GR.state.mixer.offDb : v;
+
+/** A level of the recording mix as an upright fader, like a channel's sends (Tom, 6 Dec 2026). Twice on the fader, or
+    Reset, puts it back to 0 dB, which is "as loud as in the main mix". The Adjust knob turns the one last touched. */
+const recFader = (label, db, colour, change) =>
+{
+    let now = db;
+    const put = (v) => { now = v; change (v); };
+    const back = () => { put (0); GR.render(); };
+    const f = GR.onDoubleTap (GR.fader (db, put), back);
+    const el = tint (h ('div', { class: 'send rec-send' }, h ('div', { class: 'send-name', text: label }), f,
+        h ('button', { class: 'btn tiny ghost send-reset', disabled: Math.abs (db) < 0.05, onclick: back }, 'Reset')), colour);
+    return GR.adjustable (el, label, { text: () => GR.db (now),
+        step: (dir, fine) => { put (GR.stepDb (now, dir * (fine ? 0.1 : 1))); GR.render(); } });
+};
+
+/** A pan of the recording mix as a fader lying on its side: it moves the way the sound moves. Twice on it, or Reset, is the centre. */
+const recPanRow = (label, pan, colour, change) =>
+{
+    let now = pan;
+    const out = h ('output', { class: 'fader-val', text: GR.panText (pan) });
+    const reset = h ('button', { class: 'btn tiny ghost', disabled: Math.abs (pan) < 0.005 }, 'Reset');
+    const put = (v) => { now = v; out.textContent = GR.panText (v); reset.disabled = Math.abs (v) < 0.005; change (v); };
+    const side = GR.sideFader (pan, put, { label });
+    const back = () => { side.set (0); put (0); };
+    reset.onclick = back;
+    GR.onDoubleTap (side.el, back);
+    const el = tint (h ('div', { class: 'pan-row' }, h ('div', { class: 'pan-name', text: label }), side.el, out, reset), colour);
+    return GR.adjustable (el, label, { text: () => GR.panText (now),
+        step: (dir, fine) => { const v = GR.clamp (Math.round ((now + dir * (fine ? 0.01 : 0.05)) * 100) / 100, -1, 1); side.set (v); put (v); } });
+};
+
+/** The recording mix's own level as one big knob. It is the page's only control, so the Adjust knob has it as soon as the page opens. */
+const recMaster = (db, change) =>
+{
+    const key = 'main:record:rec-master';
+    const reset = h ('button', { class: 'btn ghost', disabled: Math.abs (db) < 0.05 }, 'Reset');
+    const put = (v) => { reset.disabled = Math.abs (v) < 0.05; change (v); };
+    const k = GR.masterKnob (db, put, { label: 'Rec mix level' });
+    const back = () => { k.set (0); put (0); if (GR.showAdjust) GR.showAdjust(); };
+    reset.onclick = back;
+    GR.onDoubleTap (k.el, back);
+    GR.adj.key = key;
+    return GR.adjustable (h ('div', { class: 'rec-master' }, k.el, reset), 'Rec mix', { key, text: () => GR.db (k.get()),
+        step: (dir, fine) => { const v = GR.stepDb (k.get(), dir * (fine ? 0.1 : 1)); k.set (v); put (v); } });
+};
 
 /** The recording mix as a chain page: its balance, its pans, then its own EQ, compressor and limiter, then its level. */
 function recMixItems()
@@ -1407,18 +1449,18 @@ function recMixItems()
     const setCh = (c, key, value) => GR.sendValue ('rec' + c + key, { op: 'mix.ch', c, key, value });
 
     return [
-        { ico: 'level', label: 'Balance', title: 'Levels (post-fader, 0 dB = main mix)', build: () => [
-            chans.map ((x) => tint (GR.param (recLevelParam (x.ch.name), Math.max (recLow, x.ch.recLevel), (v) => { x.ch.recLevel = recOff (v); setCh (x.c, 'recLevel', recOff (v)); }), channelColour (x.ch))),
-            m.fx.map ((e, f) => e.on ? GR.param (recLevelParam (e.name), Math.max (recLow, e.recLevel), (v) => { e.recLevel = recOff (v); GR.sendValue ('recfx' + f, { op: 'mix.fx', f, key: 'recLevel', value: recOff (v) }); }) : null) ] },
-        { ico: 'sends', label: 'Pan', title: 'Pan', build: () => [
+        { ico: 'level', label: 'Balance', title: 'Levels (post-fader, 0 dB = main mix)', build: () => h ('div', { class: 'send-faders rec-faders' },
+            chans.map ((x) => recFader (x.ch.name, x.ch.recLevel, channelColour (x.ch), (v) => { x.ch.recLevel = v; setCh (x.c, 'recLevel', v); })),
+            m.fx.map ((e, f) => e.on ? recFader (e.name, e.recLevel, null, (v) => { e.recLevel = v; GR.sendValue ('recfx' + f, { op: 'mix.fx', f, key: 'recLevel', value: v }); }) : null)) },
+        { ico: 'sends', label: 'Pan', title: 'Pan', build: () => h ('div', { class: 'pan-rows' },
             chans.map ((x) => x.ch.link ? h ('p', { class: 'hint', text: x.ch.name + ': stereo pair, hard L/R' })
-                : tint (GR.param ({ id: 'recPan', label: x.ch.name, unit: '', min: -1, max: 1, def: 0, kind: 'knob' }, x.ch.recPan, (v) => { x.ch.recPan = v; setCh (x.c, 'recPan', v); }), channelColour (x.ch))) ] },
+                : recPanRow (x.ch.name, x.ch.recPan, channelColour (x.ch), (v) => { x.ch.recPan = v; setCh (x.c, 'recPan', v); }))) },
     ].concat (r.chain.map ((b, i) => blockItem ('rec.' + i, b, {
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'rec', i: 0, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('recp' + i + id, { op: 'mix.param', where: 'rec', i: 0, slot: i, id, value }),
     })), [
         { ico: 'level', label: 'Level', title: 'Rec mix level', build: () => [
-            GR.level ('Level', r.level, (v) => { r.level = v; GR.sendValue ('reclevel', { op: 'rec.set', key: 'level', value: v }); }) ] },
+            recMaster (r.level, (v) => { r.level = v; GR.sendValue ('reclevel', { op: 'rec.set', key: 'level', value: v }); }) ] },
     ]);
 }
 
