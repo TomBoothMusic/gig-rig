@@ -245,6 +245,9 @@ never rename it or its layout; **never commit a maker's name, model number or lo
 desk (dark cap with a coloured line on a blue-grey plate, dB marks from `GR.faderPos`, paper scribble strip, LED meters; block "the console look"
 in `remote/app.css`), and the Mixer screen's labels use the 'Desk' typeface (`remote/desk-font.css`, made by `tools/make_desk_font.py`: never
 edit it by hand). Looks only. Tom: it may look exactly like a classic desk, but no maker's name on it.
+**The recording mix's own controls** (6 Dec 2026, Tom's ask; `docs/recording.md`): Balance is upright faders (`recFader` in `remote/screens.js`), Pan is faders lying on
+their side (`GR.sideFader`), Level is one big hi-fi knob (`GR.masterKnob`) that the Adjust knob has as soon as its page opens; two quick taps (`GR.onDoubleTap`) or Reset put one back. Looks only: the same orders.
+**Compact pedal faces** are drawn in two steps like the real box (deck of knobs, then the body with the big rubber pad; `.gf-deck`, `.gf-body`, `.gf-plate` in `remote/app.css`).
 **The board's screen** (Tom's decision, 1 Dec 2026): the board's 8 inch screen shows this same page full screen
 (`linux/board-screen.sh`, `?board`), and a landscape tablet is the same layout. New screens are built in the page first,
 landscape first; the laptop tabs are for set-up and testing. Landscape at 900 points or wider puts the screens' buttons

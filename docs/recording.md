@@ -84,14 +84,22 @@ the live balance does not.
 - **Balance:** each channel is this much louder or quieter than it is in the main mix. At 0 dB
   it is the same. It still follows the channel's fader and mute, so a song played quietly is
   quiet in the recording too. All the way down leaves the channel out. Each reverb and delay
-  has the same control.
+  has the same control. On the phone, tablet and board screen each one is an upright fader, like
+  a channel's sends in the mixer.
 - **Pan:** where each channel sits, left to right, in the recording only. The recording mix is
   always stereo, even when the main output is mono. A stereo pair of channels sits hard left
-  and right.
+  and right. On the screen each pan is a fader lying on its side: drag it right and the sound
+  moves right.
 - **EQ, bus compressor, limiter:** the recording mix's own. The EQ is its own curve (low cut,
   low shelf, four bands, high shelf, high cut). The limiter starts switched on so a loud chorus
   cannot clip the file. The bus compressor starts off.
-- **Level:** the whole recording mix into its file.
+- **Level:** the whole recording mix into its file. On the screen it is one big knob, like the
+  volume knob of a hi-fi amplifier. Drag it up or down, or just turn the board's Adjust knob:
+  the big knob is picked for it as soon as the Level page opens.
+
+**Putting one back** (Tom, 6 Dec 2026): tap a fader, a pan or the big knob twice quickly and it
+goes back to where it started (0 dB, or the centre for a pan). The **Reset** button beside each
+does the same.
 
 All of this can be moved while recording and is heard in the file from that moment. The
 recording mix costs no processing at all unless it is being recorded.

@@ -516,6 +516,116 @@ GR.level = (label, db, change) =>
         } });
 };
 
+/** Calls fn when el is tapped or clicked twice in the same place, quickly and without a drag between (Tom, 6 Dec 2026:
+    twice on a fader puts it back). Its own count of the taps, because phones do not all send a double click. */
+GR.onDoubleTap = (el, fn) =>
+{
+    let last = null, armed = false, down = null;
+    el.addEventListener ('pointerdown', (ev) =>
+    {
+        const now = { t: Date.now(), x: ev.clientX, y: ev.clientY };
+        armed = !! last && now.t - last.t < 400 && Math.abs (now.x - last.x) < 24 && Math.abs (now.y - last.y) < 24;
+        down = now;
+    });
+    el.addEventListener ('pointerup', (ev) =>
+    {
+        const still = !! down && Math.abs (ev.clientX - down.x) < 5 && Math.abs (ev.clientY - down.y) < 5;
+        last = still && ! armed ? down : null;
+        if (still && armed) setTimeout (fn, 0);      // after the control's own end of the touch
+        armed = false; down = null;
+    });
+    el.addEventListener ('pointercancel', () => { last = null; armed = false; down = null; });
+    return el;
+};
+
+/** A fader lying on its side, for something that moves left and right (a pan). -1 to 1, a soft stop in the middle.
+    Dragged, never jumped, like the upright ones. change (v, done). Returns { el, set (v) }. */
+GR.sideFader = (value, change, o) =>
+{
+    const opts = o || {};
+    let now = GR.clamp (value, -1, 1), from = null;
+    const cap = h ('div', { class: 'side-cap' });
+    const track = h ('div', { class: 'side-track', role: 'slider', 'aria-label': opts.label || 'Pan', 'aria-valuemin': '-1', 'aria-valuemax': '1' },
+        h ('i', { class: 'side-mark l', text: 'L' }), h ('i', { class: 'side-mark c', text: 'C' }), h ('i', { class: 'side-mark r', text: 'R' }), cap);
+    const place = () => { cap.style.left = ((now + 1) * 50) + '%'; track.setAttribute ('aria-valuenow', String (now)); };
+    place();
+
+    track.addEventListener ('pointerdown', (ev) => { track.setPointerCapture (ev.pointerId); from = { x: ev.clientX, v: now, moved: false }; GR.dragging++; track.classList.add ('moving'); });
+    track.addEventListener ('pointermove', (ev) =>
+    {
+        if (! from) return;
+        const dx = ev.clientX - from.x;
+        if (! from.moved && Math.abs (dx) < 4) return;
+        from.moved = true;
+        const v = GR.clamp (from.v + dx / (track.clientWidth || 1) * 2, -1, 1);
+        now = Math.abs (v) < 0.04 ? 0 : Math.round (v * 100) / 100;
+        place();
+        change (now, false);
+    });
+    const end = () =>
+    {
+        if (! from) return;
+        const moved = from.moved;
+        from = null;
+        GR.dragging = Math.max (0, GR.dragging - 1);
+        track.classList.remove ('moving');
+        if (moved) change (now, true);
+    };
+    track.addEventListener ('pointerup', end);
+    track.addEventListener ('pointercancel', end);
+
+    return { el: h ('div', { class: 'side-fader' }, track), set: (v) => { now = GR.clamp (v, -1, 1); place(); } };
+};
+
+/** A pan in words: C, L 35, R 100. */
+GR.panText = (v) => Math.abs (v) < 0.005 ? 'C' : (v < 0 ? 'L ' : 'R ') + Math.round (Math.abs (v) * 100);
+
+/** One big master knob, like the volume knob of a hi-fi amplifier (Tom, 6 Dec 2026): a level on the fader's own scale.
+    Dragged up and down or turned by the Adjust knob. change (db, done). Returns { el, set (db), get() }. */
+GR.masterKnob = (db, change, o) =>
+{
+    const opts = o || {}, sweep = 150;
+    let now = db, from = null;
+    const turn = h ('div', { class: 'mk-turn' }, h ('i'));
+    const value = h ('div', { class: 'mk-val' });
+    const marks = GR.faderMarks.filter ((m) => m !== -60).concat ([GR.state ? GR.state.mixer.offDb : -90]).map ((m) =>
+    {
+        const a = -sweep + 2 * sweep * GR.faderPos (m);
+        const el = h ('i', { class: 'mk-mark' + (m === 0 ? ' zero' : '') }, h ('b', { text: m > 0 ? '+' + m : m <= -89 ? '\u221e' : m < 0 ? '\u2212' + (-m) : '0' }));
+        el.style.transform = 'rotate(' + a + 'deg)';
+        el.firstChild.style.transform = 'translateX(-50%) rotate(' + (-a) + 'deg)';
+        return el;
+    });
+    const dial = h ('div', { class: 'mk-dial', role: 'slider', 'aria-label': opts.label || 'Level' }, marks, h ('div', { class: 'mk-ring' }), turn);
+    const place = () => { turn.style.transform = 'rotate(' + (-sweep + 2 * sweep * GR.faderPos (now)) + 'deg)'; value.textContent = GR.db (now) === 'off' ? 'off' : GR.db (now) + ' dB'; };
+    place();
+
+    dial.addEventListener ('pointerdown', (ev) => { dial.setPointerCapture (ev.pointerId); from = { y: ev.clientY, pos: GR.faderPos (now), moved: false }; GR.dragging++; dial.classList.add ('moving'); });
+    dial.addEventListener ('pointermove', (ev) =>
+    {
+        if (! from) return;
+        const dy = from.y - ev.clientY;
+        if (! from.moved && Math.abs (dy) < 4) return;
+        from.moved = true;
+        now = Math.round (GR.faderDb (GR.clamp (from.pos + dy / 320, 0, 1)) * 10) / 10;
+        place();
+        change (now, false);
+    });
+    const end = () =>
+    {
+        if (! from) return;
+        const moved = from.moved;
+        from = null;
+        GR.dragging = Math.max (0, GR.dragging - 1);
+        dial.classList.remove ('moving');
+        if (moved) change (now, true);
+    };
+    dial.addEventListener ('pointerup', end);
+    dial.addEventListener ('pointercancel', end);
+
+    return { el: h ('div', { class: 'mk' }, dial, value), set: (v) => { now = v; place(); }, get: () => now };
+};
+
 /** A level moved by d decibels the way a fader's nudge moves it: up from off starts at -60, below -60 is off, +10 at most. */
 GR.stepDb = (db, d) =>
 {

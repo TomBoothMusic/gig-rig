@@ -440,7 +440,7 @@ const meter = (key, block, look, words, rest) =>
 // ---------------------------------------------------------------- the faces
 
 // One entry per effect type. A face is:
-//   kind   compact (a compact pedal: knobs, name band, thumb screw, the plate a foot presses), stomp (a pedal with a round or
+//   kind   compact (a compact pedal: the deck of knobs, then the body with the name and the big pad a foot presses, thumb screw), stomp (a pedal with a round or
 //          square switch), round (a round pedal), rack (a studio unit), amp (an amp's control panel), amphead (an amp
 //          head's gold panel), rocker (a pedal the foot tilts)
 //   cls    the colours and finish, as a class in app.css ("The gear faces")
@@ -814,13 +814,17 @@ const buildFace = (key, block, o, type, f) =>
     }
     else if (f.kind === 'compact')
     {
-        // A compact pedal: the lamp over the knobs, the name band, then the plate the foot presses with its thumb screw and rubber.
+        // A compact pedal in its two steps, as the real box has them (Tom, 6 Dec 2026): the narrower deck with the lamp and the
+        // knobs, then the wider body with the name and the big rubber pad the foot presses, its thumb screw under it.
         face = h ('div', { class: 'gf gf-compact ' + f.cls + (f.wide ? ' wide' : '') + (f.under ? ' cap-under' : '') + (f.panel ? ' top-panel' : '') + state },
-            h ('div', { class: 'gf-deck' }, f.nocheck ? null : h ('div', { class: 'gf-check' }, h ('span', { text: 'CHECK' }), lamp()), h ('div', { class: 'gf-rows' }, rowEls)),
-            h ('div', { class: 'gf-io' }, h ('span', { text: '\u2190 OUTPUT' }), h ('span', { text: 'INPUT \u2190' })),
-            h ('div', { class: 'gf-band' }, words()),
-            sw ('gf-plate', [h ('span', { class: 'gf-rubber', text: W.brand || '' }), h ('i', { class: 'gf-thumb' })]),
-            foot);
+            h ('div', { class: 'gf-deck' }, h ('div', { class: 'gf-deck-in' },
+                f.nocheck ? null : h ('div', { class: 'gf-check' }, h ('span', { text: 'CHECK' }), lamp()), h ('div', { class: 'gf-rows' }, rowEls))),
+            h ('div', { class: 'gf-body' },
+                h ('i', { class: 'gf-hinge l' }), h ('i', { class: 'gf-hinge r' }),
+                h ('div', { class: 'gf-io' }, h ('span', { text: '\u2190 OUTPUT' }), h ('span', { text: 'INPUT \u2190' })),
+                h ('div', { class: 'gf-band' }, words()),
+                sw ('gf-plate', [h ('span', { class: 'gf-rubber', text: W.brand || '' })]),
+                h ('div', { class: 'gf-under' }, h ('i', { class: 'gf-thumb' }), foot)));
     }
     else
     {

@@ -134,6 +134,8 @@ The file names are unchanged, so old and new recordings sit together.
 | Label | Was |
 | --- | --- |
 | **Rec mix** | Recording mix |
+| **L**, **C**, **R** (over a pan fader) | Left, centre, right. The read-out beside it says **C**, or **L 35** for 35% left. |
+| **∞** (on the big Level knob) | Fully down: off. |
 | **FX returns** | Reverbs and delays (each mixer effect as a file of its own) |
 | **Raw inputs** (phone) | Soundcheck copy: a raw copy of every socket, for a virtual soundcheck |
 | **Virtual soundcheck** (phone) | Play as a soundcheck |

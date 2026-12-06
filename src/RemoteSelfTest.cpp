@@ -407,6 +407,25 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                      && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"rec\",\"value\":\"everything\"}")) && ! fine (cmd ("{\"op\":\"rec.set\",\"key\":\"volume\",\"value\":1}")),
                    "remote: a channel's record point, its level and pan in the recording mix, the mixes to write and the recording mix's EQ are set from the page, and a wrong word is refused");
 
+            // The page's recording mix faders and its big Level knob (6 Dec 2026) run on the mixer's own fader scale: every place
+            // they can stand, down to off, is taken as it is, and a pan stops at hard left and right.
+            {
+                cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"recLevel\",\"value\":-45}");
+                const bool low = std::abs (mixer.setup().channel[0].recDb + 45.0f) < 0.01f;
+                cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"recLevel\",\"value\":" + juce::String (mixOffDb) + "}");
+                cmd ("{\"op\":\"mix.fx\",\"f\":0,\"key\":\"recLevel\",\"value\":10}");
+                cmd ("{\"op\":\"rec.set\",\"key\":\"level\",\"value\":" + juce::String (mixOffDb) + "}");
+                cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"recPan\",\"value\":3}");
+                const auto& now = mixer.setup();
+                check (low && now.channel[0].recDb <= mixOffDb + 0.01f && std::abs (now.fx[0].recDb - 10.0f) < 0.01f && now.rec.levelDb <= mixOffDb + 0.01f
+                         && std::abs (now.channel[0].recPan - 1.0f) < 0.01f,
+                       "remote: the recording mix's faders and its Level knob are taken over the whole fader scale, down to off, and a pan stops at hard right");
+                cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"recLevel\",\"value\":-4}");
+                cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"recPan\",\"value\":-0.5}");
+                cmd ("{\"op\":\"mix.fx\",\"f\":0,\"key\":\"recLevel\",\"value\":-3}");
+                cmd ("{\"op\":\"rec.set\",\"key\":\"level\",\"value\":-2}");
+            }
+
             const bool refused = ! fine (cmd ("{\"op\":\"rec.stop\"}"));
             const auto started = cmd ("{\"op\":\"rec.start\"}");
             const bool running = (bool) api.live()["rec"]["on"] && (int) api.live()["rec"]["files"] > 0 && ! fine (cmd ("{\"op\":\"rec.start\"}"));
