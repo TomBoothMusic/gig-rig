@@ -847,7 +847,11 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             const bool own = fine (cmd ("{\"op\":\"mix.out\",\"o\":3,\"key\":\"follow\",\"value\":false}"))
                           && fine (cmd ("{\"op\":\"mix.out\",\"o\":3,\"key\":\"preFader\",\"value\":true}"))
                           && fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"fill0\",\"value\":-3}"))
-                          && fine (cmd ("{\"op\":\"mix.fx\",\"f\":0,\"key\":\"fill1\",\"value\":-9}"));
+                          && fine (cmd ("{\"op\":\"mix.fx\",\"f\":0,\"key\":\"fill1\",\"value\":-9}"))
+                          // The two spare mixes (7 Dec 2026) take sends like a fill; there is no fifth.
+                          && fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"fill3\",\"value\":-4}")) && mixer.setup().channel[0].fillDb[3] == -4.0f
+                          && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"fill4\",\"value\":-4}"))
+                          && (int) api.state()["mixer"]["outputs"].size() == numMixOutputs && api.state()["mixer"]["outputs"][6]["name"].toString() == "Spare 2";
             const auto& now = mixer.setup();
             const bool refused = ! fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"inEars\",\"value\":true}")) && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"follow\",\"value\":false}"));
             check (iemSet && earsOn && shown && own && refused && ! now.output[3].follow && now.output[3].preFader && std::abs (now.channel[0].fillDb[0] + 3.0f) < 0.01f

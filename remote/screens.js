@@ -546,10 +546,14 @@ GR.screens.effects = (root) =>
 // the main mix has no sends of its own; one on its own sends (an aux, a sub) does.
 const monitorsOf = (m) => m.outputs.slice (1).filter ((o) => ! o.isFill);
 const fillsOf = (m) => m.outputs.filter ((o) => o.isFill);
-const ownFills = (m) => fillsOf (m).map ((o, i) => ({ o, i })).filter ((x) => ! x.o.follow);
+// A send to a fill or a spare mix; a list written before the spares (7 Dec 2026) is made long enough.
+const fillSend = (x, n) => { x.fill = x.fill || []; while (x.fill.length <= n) x.fill.push (GR.state.mixer.offDb); return x.fill[n]; };
+// A spare mix with no socket is left out of the send choices, so they are not in the way until one is in use.
+const ownFills = (m) => fillsOf (m).map ((o, i) => ({ o, i })).filter ((x) => ! x.o.follow && (x.i < 2 || x.o.connected));
 
 /** An in-ear channel is drawn only while it sounds: its monitor is set to in-ears, and it is on. */
-const shownChannel = (ch) => ch.iem ? ch.iemLive && ch.on : ! (ch.spare && ! ch.on);
+// The right side of a stereo channel has no strip of its own: one strip, one fader (Tom, 7 Dec 2026).
+const shownChannel = (ch) => ! ch.linked && (ch.iem ? ch.iemLive && ch.on : ! (ch.spare && ! ch.on));
 /** A spare channel (10 to 12, 4 Dec 2026) is left off the faders page until it is switched on, so a solo night's faders stay one bank. */
 const hiddenSpare = (ch) => !! ch.spare && ! ch.on && ! ch.iem && ! ch.linked;
 const iemName = (ch) => 'IEM ' + ((GR.state.mixer.outputs[ch.iem] || {}).name || ch.iem);
@@ -651,25 +655,22 @@ const trimFader = (label, value, min, max, change) =>
         step: (dir, fine) => { v = Math.round (GR.clamp (v + dir * (fine ? 0.1 : 1), min, max) * 10) / 10; place(); change (v, false); GR.adjustDone (() => change (v, true)); } });
 };
 
-/** Stereo (Tom, 7 Dec 2026: a duo partner's keyboard on two sockets): this channel and the next one become one stereo
-    channel. This one is the left side, the next strip the right side on its own socket, and it follows every setting. */
+/** Stereo (Tom, 7 Dec 2026: a duo partner's keyboard on two sockets): one strip and one fader for two sockets. Inside the
+    rig the channel after this one carries the right side and follows every setting; it has no strip while it does. */
 function stereoBox (c)
 {
     const m = GR.state.mixer, ch = m.channels[c], next = m.channels[c + 1];
-    if (ch.iem) return null;
-    if (ch.linked) return h ('div', { class: 'in-stereo' }, h ('div', { class: 'gk-cap', text: 'Stereo' }), h ('b', { text: 'R side' }), h ('span', { class: 'hint', text: 'Set on ' + m.channels[c - 1].name }));
-    if (! next) return null;
+    if (ch.iem || ch.linked || ! next) return null;
     const sockets = [{ id: 0, label: 'None' }].concat (Array.from ({ length: m.sockets || 16 }, (x, i) => ({ id: i + 1, label: 'In ' + (i + 1) })));
     const turn = (on) => GR.send ({ op: 'mix.ch', c, key: 'link', value: on }).then (() => GR.render());
-    return h ('div', { class: 'in-stereo' + (ch.link ? ' on' : '') }, h ('div', { class: 'gk-cap', text: 'Stereo' }),
+    return h ('div', { class: 'in-stereo' + (ch.link ? ' on' : '') }, h ('div', { class: 'gk-cap', text: 'Mode' }),
         h ('button', { class: 'btn' + (ch.link ? ' on' : ''), 'aria-pressed': ch.link ? 'true' : 'false',
             onclick: () => ch.link ? turn (false)
-                : next.iem ? GR.ask ('"' + next.name + '" is an in-ear channel, so it cannot be the right side of "' + ch.name + '". For a stereo keyboard use two channels that sit side by side, such as two of the spare channels.', 'OK', () => {})
-                : next.on && ! next.spare ? GR.ask ('Make "' + ch.name + '" stereo? The next channel, "' + next.name + '", becomes its right side and takes all of its settings. What "' + next.name + '" was set to is lost.', 'Make it stereo', () => turn (true), { danger: true })
+                : next.iem ? GR.ask ('"' + ch.name + '" cannot be made stereo, because the channel after it inside the rig is an in-ear channel. Use a spare channel for a stereo instrument: tap + Ch on the faders, then Stereo on its Input page.', 'OK', () => {})
+                : next.on && ! next.spare ? GR.ask ('Make "' + ch.name + '" stereo? It takes the next channel, "' + next.name + '", as its right side, so "' + next.name + '" and what it was set to are lost.', 'Make it stereo', () => turn (true), { danger: true })
                 : turn (true) }, ch.link ? 'Stereo' : 'Mono'),
         ch.link ? h ('div', { class: 'param ch-from' }, h ('label', { text: 'R from' }),
-            GR.select (sockets, next.socket || 0, (v) => { next.socket = Number (v); GR.send ({ op: 'mix.ch', c: c + 1, key: 'socket', value: next.socket }, true).then (() => GR.render()); }, 'R from')) : null,
-        ch.link ? h ('span', { class: 'hint', text: 'R side: ' + next.name }) : null);
+            GR.select (sockets, next.socket || 0, (v) => { next.socket = Number (v); GR.send ({ op: 'mix.ch', c: c + 1, key: 'socket', value: next.socket }, true).then (() => GR.render()); }, 'R from')) : null);
 }
 
 /** The signal chain of one mixer channel, top to bottom: the input, its own processing in the order the sound meets it, then where it is sent. */
@@ -684,10 +685,9 @@ function channelItems (c)
         { ico: 'input', label: 'Input', build: () => [
             h ('div', { class: 'row between' },
                 // The socket the channel listens to (4 Dec 2026): chosen here, so a spare channel can be set up from the board's screen.
-                h ('div', { class: 'param ch-from' }, h ('label', { text: 'From' }),
+                h ('div', { class: 'param ch-from' }, h ('label', { text: ch.link ? 'L from' : 'From' }),
                     GR.select ([{ id: 0, label: 'None' }].concat (Array.from ({ length: m.sockets || 16 }, (x, i) => ({ id: i + 1, label: 'In ' + (i + 1) }))), ch.socket || 0,
-                        (v) => { ch.socket = Number (v); GR.send ({ op: 'mix.ch', c, key: 'socket', value: ch.socket }, true).then (() => GR.render()); }, 'From'),
-                    ch.linked || ch.link ? h ('span', { class: 'hint', text: ch.linked ? 'R of pair' : 'L of pair' }) : null),
+                        (v) => { ch.socket = Number (v); GR.send ({ op: 'mix.ch', c, key: 'socket', value: ch.socket }, true).then (() => GR.render()); }, ch.link ? 'L from' : 'From')),
                 h ('label', { class: 'inline' }, ch.on ? 'On' : 'Off', GR.toggle (ch.on, (on) => { ch.on = on; GR.send ({ op: 'mix.ch', c, key: 'on', value: on }); GR.render(); }))),
             // The channel's name (4 Dec 2026): the act's own, and what it is called while the loaded song is loaded.
             h ('div', { class: 'row wrap ch-names' },
@@ -700,7 +700,7 @@ function channelItems (c)
             h ('div', { class: 'in-desk' },
                 trimFader ('Trim', ch.trim, -24, 24, (v) => { ch.trim = v; set ('trim', v); }),
                 ch.link || ch.linked
-                    ? h ('div', { class: 'in-pan fixed' }, h ('div', { class: 'gk-cap', text: 'Pan' }), h ('b', { text: ch.linked ? 'R' : 'L' }), h ('span', { class: 'hint', text: 'Stereo pair' }))
+                    ? h ('div', { class: 'in-pan fixed' }, h ('div', { class: 'gk-cap', text: 'Pan' }), h ('b', { text: 'L + R' }), h ('span', { class: 'hint', text: 'Stereo' }))
                     : h ('div', { class: 'in-pan' }, GR.gearKnob ({ id: 'pan', label: 'Pan', unit: '', min: -1, max: 1, def: 0 }, ch.pan, (v) => { ch.pan = v; set ('pan', v); },
                         { size: 'L', style: 'black', marks: [{ f: 0, t: 'L' }, { f: 0.5, t: 'C' }, { f: 1, t: 'R' }], say: panText })),
                 stereoBox (c)),
@@ -725,7 +725,7 @@ function channelItems (c)
             monitorsOf (m).map ((o, i) => (ch.monTaken || [])[i]
                 ? sendNote (o.name, 'v-mon', 'IEM ch')
                 : sendFader (o.name, 'v-mon', ch.mon[i], (v) => { ch.mon[i] = v; set ('mon' + i, v); })),
-            ownFills (m).map ((x) => sendFader (x.o.name, 'v-fill', (ch.fill || [])[x.i], (v) => { ch.fill[x.i] = v; set ('fill' + x.i, v); })),
+            ownFills (m).map ((x) => sendFader (x.o.name, 'v-fill', fillSend (ch, x.i), (v) => { ch.fill[x.i] = v; set ('fill' + x.i, v); })),
             m.fx.map ((f, i) => sendFader (f.name + (ch.fxSong[i] ? ' (song)' : ''), 'v-fx', ch.fx[i], (v) => { ch.fx[i] = v; set ('fx' + i, v); }))) },
     ]);
 }
@@ -751,7 +751,7 @@ function fxItems (f)
             h ('div', { class: 'send-faders' },
                 sendFader ('Main', 'v-main', e.ret, (v) => { e.ret = v; set ('ret', v); }),
                 monitorsOf (m).map ((o, i) => sendFader (o.name, 'v-mon', e.mon[i], (v) => { e.mon[i] = v; set ('mon' + i, v); })),
-                ownFills (m).map ((x) => sendFader (x.o.name, 'v-fill', (e.fill || [])[x.i], (v) => { e.fill[x.i] = v; set ('fill' + x.i, v); }))) ] },
+                ownFills (m).map ((x) => sendFader (x.o.name, 'v-fill', fillSend (e, x.i), (v) => { e.fill[x.i] = v; set ('fill' + x.i, v); }))) ] },
     ]);
 }
 
@@ -823,12 +823,14 @@ function outputItems (o)
             o > 0 && ! out.isFill ? [
                 h ('label', { class: 'inline' }, 'IEM', GR.toggle (!! out.inEars, (on) => { out.inEars = on; setOut ('inEars', on); }, 'In-ears')),
                 out.inEars ? m.channels.map ((ch, c) => ch.iem === o ? h ('label', { class: 'inline' }, 'IEM ch ' + (c + 1) + ' ' + ch.name,
-                    GR.toggle (ch.on, (on) => { ch.on = on; GR.send ({ op: 'mix.ch', c, key: 'on', value: on }, true).then (() => GR.render()); }, ch.name)) : null) : null ] : null,
+                    GR.toggle (ch.on, (on) => { ch.on = on; GR.send ({ op: 'mix.ch', c, key: 'on', value: on }, true).then (() => GR.render()); }, ch.name)) : null) : null,
+                // Sends start after the fader (Tom, 7 Dec 2026); Pre takes them before the faders and mutes.
+                h ('label', { class: 'inline' }, 'Pre', GR.toggle (!! out.preFader, (on) => { out.preFader = on; setOut ('preFader', on); }, 'Pre-fader')) ] : null,
             // A fill: a delayed copy of the main mix, or its own sends; and its delay as a distance.
             out.isFill ? [
                 h ('div', { class: 'param' }, h ('label', { text: 'Feed' }),
                     GR.select ([{ id: 1, label: 'Main mix' }, { id: 0, label: 'Own sends' }], out.follow ? 1 : 0, (v) => { out.follow = v === '1'; setOut ('follow', out.follow); }, 'Feed')),
-                ! out.follow ? h ('label', { class: 'inline' }, 'Pre-fader', GR.toggle (!! out.preFader, (on) => { out.preFader = on; setOut ('preFader', on); }, 'Pre-fader')) : null,
+                ! out.follow ? h ('label', { class: 'inline' }, 'Pre', GR.toggle (!! out.preFader, (on) => { out.preFader = on; setOut ('preFader', on); }, 'Pre-fader')) : null,
                 distanceParam (o, out) ] : null ] },
     ]);
 }
@@ -913,7 +915,7 @@ function mixOrderPage (root, c)
                 () => setOrder (standardOrder (ch))) }, 'Reset')),
         isMoving && ch.strip[order[moving]]
             ? h ('div', { class: 'note forder-note', text: 'Moving ' + shortName (typeOf (ch.strip[order[moving]].type).name) + ': tap its new place.' }) : null,
-        ch.link || ch.linked ? h ('p', { class: 'hint', text: 'Stereo pair: both sides.' }) : null,
+        ch.link ? h ('p', { class: 'hint', text: 'Stereo: both sides.' }) : null,
         h ('div', { class: 'forder' },
             h ('div', { class: 'forder-jack', text: 'IN · In ' + ch.socket + ' · Trim' }),
             order.map (row),
@@ -1191,15 +1193,15 @@ GR.screens.mixer = (root) =>
             const own = ch.iem ? 'main' : kind;
             const key = own === 'main' ? 'fader' : own === 'mon' ? 'mon' + n : own === 'fill' ? 'fill' + n : 'fx' + n;
             const taken = own === 'mon' && (ch.monTaken || [])[n];
-            const db = own === 'main' ? ch.fader : own === 'mon' ? ch.mon[n] : own === 'fill' ? (ch.fill || [])[n] : ch.fx[n];
+            const db = own === 'main' ? ch.fader : own === 'mon' ? ch.mon[n] : own === 'fill' ? fillSend (ch, n) : ch.fx[n];
 
             strips.push (strip ({
                 key: 'ch' + c, name: ch.name, db: taken ? m.offDb : db, dim: ! ch.on || ch.mute || taken, colour: ch.iem ? '' : channelColour (ch), cls: ch.iem ? 'iem' : '',
-                sub: ch.iem ? iemName (ch) : ! ch.on ? 'off' : taken ? 'IEM ch' : kind === 'fx' && ch.fxSong[n] ? 'song' : ch.linked ? 'R' : '',
+                sub: ch.iem ? iemName (ch) : ! ch.on ? 'off' : taken ? 'IEM ch' : kind === 'fx' && ch.fxSong[n] ? 'song' : ch.link ? 'stereo' : '',
                 change: (v) =>
                 {
                     if (taken) return;
-                    if (own === 'main') ch.fader = v; else if (own === 'mon') ch.mon[n] = v; else if (own === 'fill') ch.fill[n] = v; else ch.fx[n] = v;
+                    if (own === 'main') ch.fader = v; else if (own === 'mon') ch.mon[n] = v; else if (own === 'fill') { fillSend (ch, n); ch.fill[n] = v; } else ch.fx[n] = v;
                     GR.sendValue ('ch' + c + key, { op: 'mix.ch', c, key, value: v });
                 },
                 open: () => { GR.ui.mixPage = { kind: 'ch', i: c }; GR.render(); },
@@ -1223,8 +1225,8 @@ GR.screens.mixer = (root) =>
         {
             const toMon = kind === 'mon', toFill = kind === 'fill', key = toMon ? 'mon' + n : toFill ? 'fill' + n : 'ret';
             strips.push (strip ({
-                key: 'fx' + f, name: e.name, cls: 'fxret', colour: colourOfName (e.name), db: toMon ? e.mon[n] : toFill ? (e.fill || [])[n] : e.ret, dim: ! e.on, sub: e.on ? '' : 'off',
-                change: (v) => { if (toMon) e.mon[n] = v; else if (toFill) e.fill[n] = v; else e.ret = v; GR.sendValue ('fx' + f + key, { op: 'mix.fx', f, key, value: v }); },
+                key: 'fx' + f, name: e.name, cls: 'fxret', colour: colourOfName (e.name), db: toMon ? e.mon[n] : toFill ? fillSend (e, n) : e.ret, dim: ! e.on, sub: e.on ? '' : 'off',
+                change: (v) => { if (toMon) e.mon[n] = v; else if (toFill) { fillSend (e, n); e.fill[n] = v; } else e.ret = v; GR.sendValue ('fx' + f + key, { op: 'mix.fx', f, key, value: v }); },
                 open: () => { GR.ui.mixPage = { kind: 'fx', i: f }; GR.render(); },
                 meter: (el) => { meters.fx[f] = el; },
             }));
@@ -1266,7 +1268,7 @@ GR.screens.mixer = (root) =>
         myTab.items.forEach ((key) =>
         {
             const i = Number (key.replace (/\D+/g, '')), what = key.replace (/\d+$/, '');
-            if (what === 'ch' && m.channels[i])         chStrip (m.channels[i], i);
+            if (what === 'ch' && m.channels[i])         { if (! m.channels[i].linked) chStrip (m.channels[i], i); }
             else if (what === 'fx' && m.fx[i])          fxStrip (m.fx[i], i);
             else if (what === 'out' && m.outputs[i])    outStrip (m.outputs[i], i);
             else if (what === 'bt' && bt && bt.can)     btStrip();

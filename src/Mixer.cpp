@@ -98,7 +98,7 @@ namespace
         return m;
     }
 
-    const char* const outputKeys[numMixOutputs] { "main", "monitor 1", "monitor 2", "fill 1", "fill 2" };
+    const char* const outputKeys[numMixOutputs] { "main", "monitor 1", "monitor 2", "fill 1", "fill 2", "fill 3", "fill 4" };
     const char* const recordWords[] { "none", "raw", "effects", "looper", "processed" };
     const char* const tapWords[] { "pre", "eq", "all" };
 
@@ -175,7 +175,10 @@ namespace
         t << "mute=" << (s.mute ? 1 : 0) << "\n";
         t << "mono=" << (s.mono ? 1 : 0) << "\n";
         if (o > 0)
-            t << "prefader=" << (s.preFader ? 1 : 0) << "\n";
+        {
+            t << "prefader=" << (s.preFader ? 1 : 0) << "\n";      // for builds before 7 Dec 2026
+            t << "sends=" << (s.preFader ? "pre" : "post") << "\n";
+        }
         if (isMonitorOutput (o))
         {
             t << "tap=" << tapWords[(int) s.tap] << "\n";
@@ -454,7 +457,9 @@ namespace
                 if (has ("level"))    out.levelDb = juce::jlimit (mixOffDb, 10.0f, f ("level"));
                 if (has ("mute"))     out.mute = b ("mute");
                 if (has ("mono"))     out.mono = b ("mono");
-                if (has ("prefader")) out.preFader = b ("prefader");
+                // Tom, 7 Dec 2026: every send is after the fader unless he chooses otherwise. A set-up saved before that day has
+                // only a prefader line, which was the old starting choice and not his: it is left where the new start puts it.
+                if (has ("sends"))    out.preFader = sec.values["sends"] == "pre";
                 if (has ("tap"))
                     for (int k = 0; k < 3; ++k)
                         if (sec.values["tap"] == tapWords[k])
@@ -650,7 +655,8 @@ const std::vector<std::string>& mixerFxChoices()
 juce::String mixOutputName (int output)
 {
     if (isFillOutput (output))
-        return "Fill " + juce::String (output - firstFillOutput + 1);
+        return isSpareOutput (output) ? "Spare " + juce::String (output - firstFillOutput - firstSpareFill + 1)
+                                      : "Fill " + juce::String (output - firstFillOutput + 1);
 
     return output == 0 ? "Main" : "Monitor " + juce::String (output);
 }
@@ -738,7 +744,8 @@ MixerSetup defaultMixerSetup()
         out.mono = true;
         out.firstReturn = o == 0 ? 4 : isFillOutput (o) ? -1 : o + 1;      // the fills start on no socket, so they change nothing until one is chosen
         out.pair = o == 0;
-        out.preFader = ! isFillOutput (o);      // a fill on its own sends is an aux: after the faders
+        out.preFader = false;                   // every send after the fader (Tom, 7 Dec 2026)
+        out.follow = ! isSpareOutput (o);       // a spare is an aux: its own sends
     }
 
     s.rec.chain = defaultRecordModel();
@@ -1230,6 +1237,34 @@ void Mixer::setMainLocked (bool shouldBeLocked)
     mainLock = shouldBeLocked;
     outs[0].pair.store (outputPair (0));
     outs[0].firstReturn.store (outputSocket (0));
+    placeFills();
+}
+
+void Mixer::placeFills()
+{
+    if (! mainLock || fillsPlaced)
+        return;
+
+    fillsPlaced = true;         // once only: after this, "no socket" is Tom's own choice and stays
+    dirty = true;
+
+    const int first = firstAuxReturn + 4;       // Aux 5
+    auto& a = now.output[(size_t) firstFillOutput];
+    auto& b = now.output[(size_t) firstFillOutput + 1];
+    if (a.firstReturn >= 0 || b.firstReturn >= 0)
+        return;
+
+    for (int o = 1; o < numMixOutputs; ++o)
+    {
+        const auto& out = now.output[(size_t) o];
+        if (out.firstReturn >= 0 && out.firstReturn + (out.pair ? 1 : 0) >= first)
+            return;
+    }
+
+    a.firstReturn = first;      a.pair = false;     a.mono = true;
+    b.firstReturn = first + 1;  b.pair = false;     b.mono = true;
+    pushOutput (firstFillOutput);
+    pushOutput (firstFillOutput + 1);
 }
 
 void Mixer::setOutput (int o, const MixOutputSetup& s)
@@ -2095,6 +2130,7 @@ juce::String Mixer::stateText() const
     t << "actchanged=" << (actDirty ? 1 : 0) << "\n";
     t << "venuechanged=" << (venueDirty ? 1 : 0) << "\n";
     t << "monitorschanged=" << (monitorsDirty ? 1 : 0) << "\n";
+    t << "fillsplaced=" << (fillsPlaced ? 1 : 0) << "\n";
 
     for (int c = 0; c < numMixChannels; ++c)   writeChannel (t, c, now.channel[(size_t) c]);
     for (int f = 0; f < numMixFx; ++f)         writeFx (t, f, now.fx[(size_t) f]);
@@ -2150,9 +2186,11 @@ void Mixer::loadStateText (const juce::String& text)
             actDirty = sec.values["actchanged"].getIntValue() != 0;
             venueDirty = sec.values["venuechanged"].getIntValue() != 0;
             monitorsDirty = sec.values["monitorschanged"].getIntValue() != 0;
+            fillsPlaced = sec.values["fillsplaced"].getIntValue() != 0;
         }
 
     dirty = false;
+    placeFills();
 }
 
 void Mixer::saveState()

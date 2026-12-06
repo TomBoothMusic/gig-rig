@@ -1299,7 +1299,7 @@ GR.makeDemoRig = (data) =>
                 if (k === 'fader') ch.fader = level (c.value); else if (k === 'mute') ch.mute = !! c.value; else if (k === 'pan') ch.pan = num (c.value, -1, 1);
                 else if (k === 'trim') ch.trim = num (c.value, -24, 24); else if (k === 'on') { ch.on = !! c.value; recFiles(); }
                 else if (/^mon[01]$/.test (k)) ch.mon[Number (k[3])] = level (c.value); else if (/^fx[0-3]$/.test (k)) ch.fx[Number (k[2])] = level (c.value);
-                else if (/^fill[01]$/.test (k)) (ch.fill = ch.fill || [m.offDb, m.offDb])[Number (k[4])] = level (c.value);
+                else if (/^fill[0-3]$/.test (k)) { ch.fill = ch.fill || []; while (ch.fill.length < 4) ch.fill.push (m.offDb); ch.fill[Number (k[4])] = level (c.value); }
                 else if (k === 'iem') ch.iem = Math.round (num (c.value, 0, 2));
                 else if (k === 'socket')
                 {
@@ -1381,7 +1381,7 @@ GR.makeDemoRig = (data) =>
                 const e = m.fx[c.f], k = c.key;
                 if (! e) return fail ('There is no mixer effect with that number.');
                 if (k === 'ret') e.ret = level (c.value); else if (k === 'on') e.on = !! c.value; else if (/^mon[01]$/.test (k)) e.mon[Number (k[3])] = level (c.value);
-                else if (/^fill[01]$/.test (k)) (e.fill = e.fill || [m.offDb, m.offDb])[Number (k[4])] = level (c.value);
+                else if (/^fill[0-3]$/.test (k)) { e.fill = e.fill || []; while (e.fill.length < 4) e.fill.push (m.offDb); e.fill[Number (k[4])] = level (c.value); }
                 else if (k === 'lowCut') e.lowCut = num (c.value, 20, 2000); else if (k === 'highCut') e.highCut = num (c.value, 1000, 20000);
                 else if (k === 'recLevel') e.recLevel = num (c.value, m.offDb, 12);
                 else return fail ('A mixer effect has no "' + k + '".');

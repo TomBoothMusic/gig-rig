@@ -2060,8 +2060,8 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         }
         else if (key == "mon0")         ch.monDb[0] = db (mixOffDb, 10.0f);
         else if (key == "mon1")         ch.monDb[1] = db (mixOffDb, 10.0f);
-        else if (key == "fill0")        ch.fillDb[0] = db (mixOffDb, 10.0f);
-        else if (key == "fill1")        ch.fillDb[1] = db (mixOffDb, 10.0f);
+        else if (key.startsWith ("fill") && key.length() == 5 && key[4] >= '0' && key[4] < '0' + numMixFills)
+                                        ch.fillDb[(size_t) (key[4] - '0')] = db (mixOffDb, 10.0f);
         else if (key == "iem")          ch.iem = juce::jlimit (0, numMixMonitors, (int) value);
         else if (key == "iemVerb" || key == "iemVerbAmount" || key == "iemVerbDecay")
         {
@@ -2176,8 +2176,8 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         else if (key == "on")           e.on = (bool) value;
         else if (key == "mon0")         e.monDb[0] = db (mixOffDb, 10.0f);
         else if (key == "mon1")         e.monDb[1] = db (mixOffDb, 10.0f);
-        else if (key == "fill0")        e.fillDb[0] = db (mixOffDb, 10.0f);
-        else if (key == "fill1")        e.fillDb[1] = db (mixOffDb, 10.0f);
+        else if (key.startsWith ("fill") && key.length() == 5 && key[4] >= '0' && key[4] < '0' + numMixFills)
+                                        e.fillDb[(size_t) (key[4] - '0')] = db (mixOffDb, 10.0f);
         // The wet cuts left the page on 7 Dec 2026: an older page that still sends them moves the HPF and LPF of the effect's EQ.
         else if (key == "lowCut")       { e.eq.slots[0].setParam ("lowcut", juce::jlimit (20.0f, 400.0f, db (20.0f, 2000.0f))); }
         else if (key == "highCut")      { e.eq.slots[0].setParam ("highcut", juce::jlimit (2000.0f, 20000.0f, db (1000.0f, 20000.0f))); }

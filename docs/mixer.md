@@ -94,7 +94,7 @@ top (Mixer on, Record, the presets, ENC 5 and Lock, the notes and warnings) stay
 
 **The faders page.** Three tabs, like the CQ12T: **Inputs** (twelve channels; an in-ear channel
 is drawn only on a night of in-ears, next section, and a spare channel only once it is switched on, see "The spare channels"), **FX** (the four reverbs and delays) and
-**Outputs** (Main, Monitor 1, Monitor 2, Fill 1, Fill 2). Every fader is the same width on every
+**Outputs** (Main, Monitor 1, Monitor 2, Fill 1, Fill 2, Spare 1, Spare 2). Every fader is the same width on every
 tab. Each strip has a name, a fader, a meter, a mute (On for an effect) and **Open**. A
 channel's fader takes the colour of its name (red vocal, yellow acoustic, blue electric, orange
 bass, purple stomp, green duo). The thin amber bar beside a meter shows how far the compressor
@@ -163,6 +163,28 @@ low shelf, **six bells** (each with where, how much and how wide), a high shelf 
   so the row of send choices under them has the whole width and none is covered.
 - **On the Outputs tab a fill that follows the main mix says "delay"** under its name (it is the
   delay speaker's output), one on its own sends says "aux", and one with no socket says so.
+
+**And from Tom's answers the same night:**
+
+- **Every send starts after the fader, the monitor sends too.** Turn a channel down or mute it
+  and it goes down in the monitors as well, which keeps the front-of-house balance and the
+  in-ears together (the in-ear vocal channels are separate, so the singer's own voice is not
+  touched). A monitor's or a fill's Level page has **Pre** for the other way: sends taken before
+  the faders and mutes. A monitor set-up saved before this build said "pre-fader" only because
+  that was how every monitor started, so it now reads as after the fader; tick **Pre** and save
+  it again if you want it back.
+- **The delay speakers start on Aux 5 and Aux 6, in mono:** Fill 1 on Aux 5, Fill 2 on Aux 6.
+  The rig does this once, the first time it runs on the finished rig's interface with both fills
+  on no socket and those two sockets free. After that the sockets are yours: set one to None and
+  it stays there. On the CQ nothing moves.
+- **Two more mixes, Spare 1 and Spare 2,** on the Outputs tab. Each is a mix of its own sends
+  (an aux), in mono, on no socket until you choose one. With no in-ears in use that makes six
+  separate mono mixes for the six Aux sockets (Monitor 1, Monitor 2, Fill 1, Fill 2, Spare 1,
+  Spare 2) beside the stereo main. To use one: Outputs, **Open** on Spare 1, **Level**, choose
+  its socket under **To**; then each channel's Sends page has a fader for it, and the faders
+  page has it in the row of send choices. A spare is a fill in every way (it can follow the main
+  mix instead, has its own EQ and speaker delay, and is saved with the venue).
+- **A stereo channel is one strip with one fader.** See "Stereo channels".
 
 ### The EQ curve and its live picture (28 Nov 2026)
 
@@ -304,16 +326,18 @@ change the monitor. The choice is saved in the monitor set-up.
 
 ### Stereo channels (keys, a backing track)
 
-**On the board's screen, tablet or phone** (7 Dec 2026): open the channel that will be the left
-side, **Input**, and press **Stereo** (it reads Mono until pressed). The next channel along
-becomes its right side. **R from** under the button is the socket the right side listens to (it
-starts on the next socket along). Pan then reads L, and the next strip reads R under its name.
-Press the button again for two mono channels. Two rules: the right side must be the very next
-channel, and it cannot be an in-ear channel. Channel 7 (Duo instrument) is followed by the
-in-ear channels, so **for a duo partner's stereo keyboard use two of the spare channels**
-(**+ Ch** at the end of the faders): set the first one's **From**, switch it **On**, press
-**Stereo**, and name it. If the next channel is one already in use, the page asks first, because
-that channel's own settings are lost.
+**On the board's screen, tablet or phone** (7 Dec 2026): a stereo channel is **one strip with one
+fader** for two sockets. Open the channel, **Input**, and press the **Mode** button (it reads
+Mono until pressed, Stereo after). **L from** and **R from** are the two sockets it listens to
+(R from starts on the next socket along). Pan then reads L + R, and the strip says "stereo"
+under its name. Press the button again for mono.
+
+Inside the rig the stereo channel uses the next channel along to carry its right side, and that
+channel has no strip while it does. So two rules: the next channel must be free, and it cannot
+be an in-ear channel. Channel 7 (Duo instrument) is followed by the in-ear channels, so **for a
+duo partner's stereo keyboard use a spare channel** (**+ Ch** at the end of the faders): set its
+**From**, switch it **On**, press **Mode**, set **R from**, and name it. If the next channel is
+one already in use, the page asks first, because that channel's own settings are lost.
 
 **On the laptop's Mixer tab:** press the left channel of the two, then tick **Stereo with channel N** (the next channel
 along). From then on the pair is one stereo channel: the left one pans hard left, the right
@@ -365,9 +389,9 @@ Tom's and channel 9 (**Duo vocal (IEM)**) the duo partner's; any channel can be 
   warns when a second channel is made the in-ear send for the same monitor. A mixer saved by
   build 180 had channels 8 and 9 as ordinary channels, so the in-ear channels never appeared on
   Tom's rig until the mend of 30 Nov 2026 (below, "For developers").
-- **Mute and the monitors.** A monitor set to **Pre-fader** hears a channel whatever its fader
-  and mute say, as on a desk where the mute is part of the fader. So with the vocal muted, a
-  pre-fader monitor's meter still moves. Untick **Pre-fader** to make the mute reach it.
+- **Mute and the monitors.** Since 7 Dec 2026 a monitor's sends start after the fader, so a
+  channel's mute reaches the monitors too. A monitor set to **Pre** hears a channel whatever its
+  fader and mute say, so with the vocal muted, a pre-fader monitor's meter still moves.
 - **To make a channel one:** press it, then **IEM** at the bottom: **Mon 1** or **Mon 2**.
   The strip has a teal frame and **IEM 1** over it; on the phone it is teal with **IEM Tom**
   under its name, and shows its own fader whatever the faders are showing.
@@ -377,7 +401,9 @@ Tom's and channel 9 (**Duo vocal (IEM)**) the duo partner's; any channel can be 
 ### Fill speakers, aux and sub sends (29 Nov 2026)
 
 Two more outputs, **Fill 1** and **Fill 2**, for delay speakers down the back of a long room, a
-pub's house system, or a sub. They start on no socket, so nothing changes until one is chosen.
+pub's house system, or a sub. On the CQ they start on no socket, so nothing changes until one is
+chosen; on the finished rig's interface they start on Aux 5 and Aux 6, in mono (7 Dec 2026).
+Since that day there are two more, **Spare 1** and **Spare 2**, which start on their own sends.
 They are saved with the **venue** (a delay speaker belongs to the room), and the sockets they
 use stay with the rig, as the main's do.
 
@@ -655,10 +681,9 @@ The finished rig has eight output sockets, engraved **MAIN L**, **MAIN R** and *
   in-ear pairs never land on top of each other. And **a monitor set-up saved on the CQ** (or
   the built-in "Two in-ears (stereo)"), which points at the first two sockets, loads onto the
   table's sockets instead of into the PA. Change a socket afterwards under **To** and it stays
-  where you put it, and is saved with the monitor set-up. **The delay speakers are yours to
-  set once:** the fills start on no socket, so open a fill, press **Level**, and choose Aux 5
-  (tick it stereo for Aux 5 + 6, or use Fill 1 on Aux 5 and Fill 2 on Aux 6). The rig
-  remembers it. The two headphone jacks on the side are wired to match: IEM 1 across
+  where you put it, and is saved with the monitor set-up. **The delay speakers start on
+  Aux 5 and Aux 6** (Fill 1 and Fill 2, each mono on its own socket; Tom, 7 Dec 2026). The rig
+  puts them there once and remembers what you change afterwards. The two headphone jacks on the side are wired to match: IEM 1 across
   Aux 1 + 2, IEM 2 across Aux 3 + 4.
 - **On the CQ12T nothing changes.** It is the test interface, its first two returns are two of
   its own mono channels, and the test wiring sends the main mix to its USB pair. There the

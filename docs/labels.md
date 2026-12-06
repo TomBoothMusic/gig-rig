@@ -173,7 +173,8 @@ The file names are unchanged, so old and new recordings sit together.
 | **Type + settings: Per song (not act)** | Which reverb or delay this is: Belong to this song, not the act (read "not venue" before 6 Dec 2026) |
 | **HPF (wet)**, **LPF (wet)** | Low cut and high cut on the wet sound. Gone since 7 Dec 2026: they are the HPF and LPF of the effect's EQ. |
 | **Send EQ: LS, A, B, HS** | Into it: low shelf, band A, band B, high shelf |
-| **Sends: Pre-fader** (an output) | Its sends are taken: Before the faders |
+| **Sends: Pre-fader**, **Pre** (an output) | Its sends are taken before the faders and mutes. Off (how every output starts since 7 Dec 2026): after them. |
+| **Spare 1**, **Spare 2** | Two more mixes on the Outputs tab, each of its own sends, for an Aux socket that has no other job. |
 | **Tap: Pre all, Post EQ, Post comp** | From where in each channel: before its processing, after its gate and EQ, after its compressors |
 | **Pair: Stereo** | Two returns: And the next one |
 | **To** (an output's Level page) | The output socket it leaves on. The main mix is fixed on Main L + R; the others choose None or one of Aux 1 to 6 (a stereo output takes that one and the next). |
@@ -220,9 +221,11 @@ for an effect or an output), then the button down the left that holds the contro
 | **Return** (a mixer effect) | Level back into the main mix |
 | **Filters** (a mixer effect) | Cuts. Gone since 7 Dec 2026: the effect's **EQ** page has the HPF and LPF. |
 | **Sends** (a mixer effect) | Where the effect goes, as faders: **Main** is its level back into the main mix (its return), then each monitor. |
-| **Stereo**, **Mono** (a channel's Input page) | The button that makes this channel and the next one a stereo channel. It reads what the channel is now. |
+| **Mode: Stereo**, **Mono** (a channel's Input page) | The button that makes this channel stereo: one strip and one fader for two sockets. It reads what the channel is now. |
+| **L from** | The socket the left side of a stereo channel listens to (**From** on a mono channel). |
+| **stereo** (under a strip's name) | This strip is a stereo channel. |
 | **R from** | The socket the right side of a stereo channel listens to. |
-| **L**, **R** in place of Pan; **R side** | This strip is the left or the right side of a stereo channel, so it has no pan of its own. |
+| **L + R** in place of Pan | A stereo channel: left side hard left, right side hard right, so it has no pan of its own. |
 | **C**, **L 40**, **R 100** (under Pan) | Centre, 40% left, hard right. |
 | **delay**, **aux**, **no socket** (under an output's name) | A fill that follows the main mix (a delay speaker), a fill on its own sends, an output that leaves on no socket yet. |
 | **Save to song** (a mixer effect) | Keep this effect for this song |

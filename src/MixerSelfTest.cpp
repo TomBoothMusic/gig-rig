@@ -511,17 +511,17 @@ void runMixerSelfTest (const Check& check)
         mixed.engine.mixer().setChannel (0, muted.channel[0]);
         mixed.run (0.5);
         const auto m = mixed.last (4, 0.4);
-        check (strength (m, vocalHz, mixed.rate) < 0.0005 && strength (m, acousticHz, mixed.rate) > 0.09 && strength (mixed.last (2, 0.4), vocalHz, mixed.rate) > 0.04,
-               "mixer: muting the vocal channel takes the vocal loop out of the main mix, leaves the other loops, and leaves it in the monitor (monitor sends are taken before the fader and mute)");
+        // Tom, 7 Dec 2026: every send starts after the fader, so the mute takes the loop out of the monitor too; a monitor set to Pre keeps it.
+        const bool postGone = ! mixed.engine.mixer().setup().output[1].preFader && strength (mixed.last (2, 0.4), vocalHz, mixed.rate) < 0.0005;
+        check (strength (m, vocalHz, mixed.rate) < 0.0005 && strength (m, acousticHz, mixed.rate) > 0.09 && postGone,
+               "mixer: muting the vocal channel takes the vocal loop out of the main mix and leaves the other loops; a monitor's sends start after the fader, so the mute takes it out of the monitor too");
 
         // After the faders instead: the monitor loses it too.
         auto mon1 = mixed.engine.mixer().setup().output[1];
-        mon1.preFader = false;
-        mixed.engine.mixer().setOutput (1, mon1);
-        mixed.run (0.3);
-        check (strength (mixed.last (2, 0.2), vocalHz, mixed.rate) < 0.0005, "mixer: with a monitor's sends taken after the faders, a muted channel leaves that monitor as well");
         mon1.preFader = true;
         mixed.engine.mixer().setOutput (1, mon1);
+        mixed.run (0.3);
+        check (strength (mixed.last (2, 0.2), vocalHz, mixed.rate) > 0.04, "mixer: with a monitor's sends set to Pre (before the faders), a muted channel stays in that monitor");
         mixed.engine.mixer().setChannel (0, s.channel[0]);
 
         // A loop from a socket no channel listens to is still heard, and the mixer says so.
@@ -1170,7 +1170,38 @@ void runMixerSelfTest (const Check& check)
         const bool stays = peak (b.last (0, 0.1)) > 0.2f && peak (b.last (1, 0.1)) > 0.2f && mixer.outputSocket (0) == 0 && mixer.outputPair (0);
         out.pair = true;
         mixer.setOutput (0, out);
-        const bool untouched = mixer.setup().output[0].firstReturn == saved && mixer.stateText() == memory;
+        // (The fills' own sockets are another matter: locked for the first time, the delay speakers go to Aux 5 and Aux 6, once.)
+        const auto mainOf = [] (const juce::String& text) { return text.fromFirstOccurrenceOf ("[output main]", true, false).upToFirstOccurrenceOf ("[output monitor 1]", false, false); };
+        const bool untouched = mixer.setup().output[0].firstReturn == saved && mainOf (mixer.stateText()) == mainOf (memory) && mainOf (memory).isNotEmpty();
+        // Tom, 7 Dec 2026: Fill 1 on Aux 5 and Fill 2 on Aux 6, each mono on its own socket; once only, so "no socket" chosen later stays.
+        bool fills = memory.contains ("fillsplaced=0") && mixer.stateText().contains ("fillsplaced=1")
+                     && mixer.outputSocket (firstFillOutput) == 6 && ! mixer.outputPair (firstFillOutput) && mixer.outputSocket (firstFillOutput + 1) == 7 && ! mixer.outputPair (firstFillOutput + 1)
+                     && mixer.outputSocket (firstFillOutput + 2) == -1 && ! mixer.setup().output[(size_t) firstFillOutput + 2].follow && mixOutputName (firstFillOutput + 2) == "Spare 1";
+        {
+            auto f1 = mixer.setup().output[(size_t) firstFillOutput];
+            f1.firstReturn = -1;
+            mixer.setOutput (firstFillOutput, f1);
+            auto f2 = mixer.setup().output[(size_t) firstFillOutput + 1];
+            f2.firstReturn = -1;
+            mixer.setOutput (firstFillOutput + 1, f2);
+            mixer.loadStateText (mixer.stateText());
+            mixer.placeFills();
+            fills = fills && mixer.outputSocket (firstFillOutput) == -1 && mixer.outputSocket (firstFillOutput + 1) == -1;
+        }
+        // Sends after the fader is the start for every output (Tom, 7 Dec 2026). A memory written before that day has only the old
+        // "prefader" line, which was the old start and not his choice, so it reads as Post; the new "sends" line is obeyed.
+        {
+            const auto text = mixer.stateText();
+            bool allPost = text.contains ("sends=post") && ! text.contains ("sends=pre");
+            for (int o = 1; o < numMixOutputs; ++o)
+                allPost = allPost && ! mixer.setup().output[(size_t) o].preFader;
+            mixer.loadStateText (text.replace ("sends=post\n", "").replace ("prefader=0", "prefader=1"));
+            const bool oldReadsPost = ! mixer.setup().output[1].preFader && ! mixer.setup().output[2].preFader;
+            mixer.loadStateText (text.replace ("sends=post", "sends=pre"));
+            const bool obeyed = mixer.setup().output[1].preFader && mixer.setup().output[(size_t) numMixOutputs - 1].preFader;
+            mixer.loadStateText (text);
+            fills = fills && allPost && oldReadsPost && obeyed && mixer.stateText() == text;
+        }
         const bool report = mixer.reportText().contains ("Main output: return 1 and 2 (Main L and Main R, locked)");
         // A monitor put on the main's sockets is warned about by name.
         auto mon = mixer.setup().output[1];
@@ -1212,7 +1243,7 @@ void runMixerSelfTest (const Check& check)
         mixer.setMainLocked (false);
         b.run (0.3);
         const bool after = peak (b.last (4, 0.1)) > 0.2f && peak (b.last (0, 0.1)) == 0.0f && mixer.outputSocket (0) == saved;
-        check (before && locked && stays && untouched && report && warned && usual && after
+        check (before && locked && stays && untouched && fills && report && warned && usual && after
                  && outputSocketName (0) == "Main L" && outputSocketName (1) == "Main R" && outputSocketName (2) == "Aux 1" && outputSocketName (7) == "Aux 6" && outputSocketName (8).isEmpty(),
                juce::String ("output sockets: locked, the main mix leaves on Main L and Main R in stereo whatever its set-up says, the saved socket and the rig's memory are untouched, ")
                  + "the report names the sockets, a monitor on them is warned about, in-ears take Aux 1 + 2 and Aux 3 + 4 and wedges Aux 1 and Aux 2 (also from a set-up made for the CQ), and unlocked (the CQ) nothing moves and the main mix is back where it was set"
@@ -1429,7 +1460,7 @@ void runMixerSelfTest (const Check& check)
             words = words && faderbanks::fileWord (K (Fader::Kind::output, 0), lim) == "main" && faderbanks::fileWord (K (Fader::Kind::output, 2), lim) == "monitor 2"
                           && faderbanks::fileWord (K (Fader::Kind::output, firstFillOutput), lim) == "fill 1" && faderbanks::fileWord (K (Fader::Kind::channel, 3), lim) == "channel 4"
                           && ! faderbanks::fromFileWord ("channel 13", lim, none) && ! faderbanks::fromFileWord ("channel 0", lim, none) && ! faderbanks::fromFileWord ("monitor 3", lim, none)
-                          && ! faderbanks::fromFileWord ("matrix 1", lim, none) && ! faderbanks::fromPageKey ("ch12", lim, none) && ! faderbanks::fromPageKey ("out5", lim, none)
+                          && ! faderbanks::fromFileWord ("matrix 1", lim, none) && ! faderbanks::fromPageKey ("ch12", lim, none) && ! faderbanks::fromPageKey ("out7", lim, none) && faderbanks::fileWord (K (Fader::Kind::output, numMixOutputs - 1), lim) == "fill 4"
                           && ! faderbanks::fromPageKey ("ch", lim, none) && ! faderbanks::fromPageKey ("ch-1", lim, none) && ! faderbanks::fromPageKey ("", lim, none);
 
             // Kept tidy: a fader once, at most eight, at most four banks, a bank with nothing in it dropped, a name always.

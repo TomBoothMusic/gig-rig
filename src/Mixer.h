@@ -56,9 +56,15 @@ constexpr int numMixChannels = 12;      // channel 9 (the duo partner's in-ear v
 constexpr int firstSpareChannel = 9;
 constexpr int numMixFx = 4;
 constexpr int numMixMonitors = 2;
-constexpr int numMixFills = 2;          // delay fill speakers, or aux / sub sends (Tom, 29 Nov 2026)
-constexpr int numMixOutputs = 1 + numMixMonitors + numMixFills;    // 0 = main, 1 = monitor 1 (Tom), 2 = monitor 2 (the duo partner), 3 and 4 = fill 1 and fill 2
+/** Fill 1 and Fill 2 are the delay speakers, or aux / sub sends (Tom, 29 Nov 2026). Spare 1 and Spare 2 were added on
+    7 Dec 2026 (Tom: with no in-ears in use, all six Aux sockets should be able to carry a mono mix of their own:
+    two monitors, two fills, two spares). The spares are fills in every way but their start: they take their own
+    sends (an aux) and sit on no socket until one is chosen. */
+constexpr int numMixFills = 4;
+constexpr int firstSpareFill = 2;
+constexpr int numMixOutputs = 1 + numMixMonitors + numMixFills;    // 0 = main, 1 = monitor 1 (Tom), 2 = monitor 2 (the duo partner), 3 and 4 = fill 1 and fill 2, 5 and 6 = spare 1 and spare 2
 constexpr int firstFillOutput = 1 + numMixMonitors;
+constexpr bool isSpareOutput (int o) noexcept   { return o >= 1 + numMixMonitors + firstSpareFill && o < numMixOutputs; }
 constexpr bool isFillOutput (int o) noexcept    { return o >= firstFillOutput && o < numMixOutputs; }
 constexpr bool isMonitorOutput (int o) noexcept { return o >= 1 && o < firstFillOutput; }
 /** Sound in air at about 20 degrees: metres in one millisecond. A fill speaker's delay is shown in metres with it. */
@@ -71,6 +77,7 @@ inline float speakerDelayMs (float metres, bool fill) noexcept   { return metres
 inline float speakerDistanceM (float ms, bool fill) noexcept     { const float m = (ms - (fill ? fillLeadMs : 0.0f)) * metresPerMs; return m > 0.0f ? m : 0.0f; }
 constexpr int numMixSockets = 16;
 constexpr float mixOffDb = -90.0f;      // a fader or send at or below this is off
+inline std::array<float, numMixFills> fillSendsOff() noexcept   { std::array<float, numMixFills> a; a.fill (mixOffDb); return a; }
 
 /** Where each block sits in a channel's processing (MixChannelSetup::strip). */
 constexpr int stripGate = 0, stripEnhancer = 1, stripWarmth = 2, stripEq = 3, stripComp = 4, stripInsert = 5, stripOpto = 6, numStripBlocks = 7;
@@ -134,7 +141,7 @@ struct MixChannelSetup
     float faderDb = 0.0f;               // into the main mix
     float pan = 0.0f;                   // -1 left .. 1 right
     std::array<float, numMixMonitors> monDb { mixOffDb, mixOffDb };
-    std::array<float, numMixFills> fillDb { mixOffDb, mixOffDb };     // to a fill output that takes its own sends (not one that follows the main mix)
+    std::array<float, numMixFills> fillDb = fillSendsOff();     // to a fill output that takes its own sends (not one that follows the main mix)
     std::array<float, numMixFx> fxDb { mixOffDb, mixOffDb, mixOffDb, mixOffDb };
     /** 0: an ordinary channel. 1 or 2: an in-ear channel for monitor 1 or 2 (Tom, 29 Nov 2026). Its fader is
         its send into that monitor alone, taken after its own processing: it is never in the main mix, a
@@ -168,7 +175,7 @@ struct MixFxSetup
     float lowCutHz = 20.0f, highCutHz = 20000.0f;   // on the wet sound only
     float returnDb = 0.0f;              // into the main mix
     std::array<float, numMixMonitors> monDb { mixOffDb, mixOffDb };
-    std::array<float, numMixFills> fillDb { mixOffDb, mixOffDb };     // to a fill output that takes its own sends
+    std::array<float, numMixFills> fillDb = fillSendsOff();     // to a fill output that takes its own sends
     fx::ChainModel eq;                  // one mixeq, on what goes INTO the effect (Tom, 27 Nov 2026)
     float recDb = 0.0f;                 // in the recording mix: this much louder or quieter than its return into the main mix
 };
@@ -179,7 +186,7 @@ struct MixOutputSetup
     float levelDb = 0.0f;
     bool mute = false;
     bool mono = true;                   // left and right summed and sent as one signal
-    bool preFader = true;               // monitors: sends are taken before the channel faders and mutes
+    bool preFader = false;              // sends taken before the channel faders and mutes; off = after them (Tom, 7 Dec 2026: everything post-fader unless he says so)
     TapPoint tap = TapPoint::afterCompressors;   // monitors: where in each channel the sends are taken
     int firstReturn = -1;               // 0-based return, -1 = not connected
     bool pair = true;                   // also on the next return (the right side, or the same mono signal again)
@@ -267,6 +274,10 @@ public:
         The engine locks it on every interface but the CQ12T, whose first two returns are two of its mono channels.
         Never saved, and the saved socket is left alone, so plugging the CQ back in finds the main mix where it was. */
     void setMainLocked (bool shouldBeLocked);
+    /** Tom, 7 Dec 2026: the delay speakers start on Aux 5 and Aux 6, in mono. On a rig with the main mix locked, a Fill 1 and
+        Fill 2 that are both on no socket go there, each on its own socket, unless another output already uses one of the two.
+        Unlocked (the CQ) nothing moves. */
+    void placeFills();
     bool mainLocked() const noexcept                    { return mainLock; }
     /** On a rig whose main mix is locked, puts a monitor on its usual socket for what it now is (a wedge or in-ears):
         called when IEM is switched, so two in-ear pairs never land on top of each other. Unlocked (the CQ) it does nothing. */
@@ -687,6 +698,7 @@ private:
     juce::String act, venue, monitors;
     std::vector<faderbanks::Bank> banks;                // which faders a page draws together: never read by the audio thread
     bool actDirty = false, venueDirty = false, monitorsDirty = false;
+    bool fillsPlaced = false;           // the delay speakers were given Aux 5 and 6 once; after that their sockets are Tom's (saved, "fillsplaced")
     bool mainLock = false;
     bool dirty = false;
     int ticksSinceChange = 0;
