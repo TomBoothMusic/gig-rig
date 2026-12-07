@@ -94,3 +94,14 @@ know steps over it (a check).
 - Orders: `health.log` (the answer has `log`: `text`, `rising`, `days`), `health.test`, `clock.shift` (`min`), `clock.reset`.
 - The health list's line id is `trend`; it is only there when the history has something to say.
 - The demo shows this device's own time, a pretend history and the TEST chip.
+
+## Dead silence and the 124% block (8 Dec 2026)
+
+Tom saw a red chip and **busiest 124%** once while testing the compressors with nothing plugged in (a small DJ controller as the sound
+device). The history showed it was not a one-off: 23 blocks over time that day, and the mixer using 34 to 40% of each block where it
+normally uses about 4%. The cause was the silence itself. With every input at exact digital silence, each filter, compressor and reverb
+tail fades towards nothing and ends in numbers so small (programmers call them denormal) that the processor handles them about ten times
+slower. `AudioEngine::processBlock` now treats such numbers as zero for the length of each block (`juce::ScopedNoDenormals`), and a
+mixer check holds a second of silence to the cost of a second of sound. A real interface always carries a little hiss, so this was far
+less likely at a gig, but Mute inputs and unplugged sockets give the same dead silence, so it mattered. **Any sound work done outside
+`processBlock` (a new thread that runs effects) needs the same guard.**

@@ -899,6 +899,11 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
 void AudioEngine::processBlock (const float* const* inputs, int numIns,
                                 float* const* outputs, int numOuts, int numSamples) noexcept
 {
+    // Dead silence must cost no more than sound (8 Dec 2026, Tom's 124% block with nothing plugged in): a filter or a
+    // reverb tail fading towards nothing ends in numbers so small ("denormal") that the processor works on them about
+    // ten times slower. For the length of this block such numbers count as zero, 300 dB and more below anything heard.
+    const juce::ScopedNoDenormals tinyNumbersAreZero;
+
     for (int ch = 0; ch < numOuts; ++ch)
         if (outputs[ch] != nullptr)
             juce::FloatVectorOperations::clear (outputs[ch], numSamples);
