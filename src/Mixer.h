@@ -56,15 +56,19 @@ constexpr int numMixChannels = 12;      // channel 9 (the duo partner's in-ear v
 constexpr int firstSpareChannel = 9;
 constexpr int numMixFx = 4;
 constexpr int numMixMonitors = 2;
-/** Fill 1 and Fill 2 are the delay speakers, or aux / sub sends (Tom, 29 Nov 2026). Spare 1 and Spare 2 were added on
-    7 Dec 2026 (Tom: with no in-ears in use, all six Aux sockets should be able to carry a mono mix of their own:
-    two monitors, two fills, two spares). The spares are fills in every way but their start: they take their own
-    sends (an aux) and sit on no socket until one is chosen. */
+/** Fill 1 and Fill 2 are the delay speakers, or aux / sub sends (Tom, 29 Nov 2026).
+    Outputs 5 and 6 are In-ears 1 and In-ears 2 (Tom, 7 Dec 2026, with the six-socket interface: the two headphone sockets
+    are two stereo in-ear mixes that are always live). Each is the in-ear side of one monitor: it takes that monitor's
+    sends, with the in-ear channel of that monitor in it (and the ordinary send that channel stands in for left out), and
+    has its own EQ, limiter and level. The monitor itself then stays the wedge's mix, so wedge and in-ears run side by
+    side. For one day (build 331) these two were "Spare 1" and "Spare 2", aux mixes for an eight-socket interface: their
+    places in the files ("fill 3", "fill 4") are kept, their own sends (fill3=, fill4=) are no longer used. */
 constexpr int numMixFills = 4;
 constexpr int firstSpareFill = 2;
-constexpr int numMixOutputs = 1 + numMixMonitors + numMixFills;    // 0 = main, 1 = monitor 1 (Tom), 2 = monitor 2 (the duo partner), 3 and 4 = fill 1 and fill 2, 5 and 6 = spare 1 and spare 2
+constexpr int numMixOutputs = 1 + numMixMonitors + numMixFills;    // 0 = main, 1 = monitor 1 (Tom), 2 = monitor 2 (the duo partner), 3 and 4 = fill 1 and fill 2, 5 and 6 = in-ears 1 and in-ears 2
 constexpr int firstFillOutput = 1 + numMixMonitors;
-constexpr bool isSpareOutput (int o) noexcept   { return o >= 1 + numMixMonitors + firstSpareFill && o < numMixOutputs; }
+constexpr int firstEarsOutput = 1 + numMixMonitors + firstSpareFill;
+constexpr bool isEarsOutput (int o) noexcept    { return o >= firstEarsOutput && o < numMixOutputs; }
 constexpr bool isFillOutput (int o) noexcept    { return o >= firstFillOutput && o < numMixOutputs; }
 constexpr bool isMonitorOutput (int o) noexcept { return o >= 1 && o < firstFillOutput; }
 /** Sound in air at about 20 degrees: metres in one millisecond. A fill speaker's delay is shown in metres with it. */
@@ -284,15 +288,19 @@ const char* recordWord (RecordPoint);
 /** The effects a mixer effect slot may hold (ids from the effects list). */
 const std::vector<std::string>& mixerFxChoices();
 juce::String mixOutputName (int output);
-/** The eight output sockets as the finished rig has them engraved (Tom, 6 Dec 2026): Main L, Main R, then Aux 1 to 6.
-    returnIndex is 0-based, as everywhere. (The CQ12T, the test interface, lands them on its own channels: there the
-    screens keep its names, returnName.) */
+/** The six output sockets as the finished rig has them (Tom, 7 Dec 2026, the Scarlett 18i16): Main L, Main R, Aux 1, Aux 2,
+    and the two stereo in-ear sockets, which are the interface's two headphone outputs: IEM 1 L, IEM 1 R, IEM 2 L, IEM 2 R.
+    Eight signals on six sockets. returnIndex is 0-based, as everywhere. (The CQ12T, the test interface, lands them on its
+    own channels: there the screens keep its names, returnName.) */
 juce::String outputSocketName (int returnIndex);
 constexpr int firstAuxReturn = 2;       // returns 1 and 2 are Main L and Main R
-/** Tom's usual layout of the Aux sockets (6 Dec 2026), a starting point he can always change: wedges on Aux 1 (Monitor 1) and
-    Aux 2 (Monitor 2); in-ears, each in stereo, on Aux 1 + 2 (Monitor 1, Tom) and Aux 3 + 4 (Monitor 2, the duo partner), because a
-    night with in-ears needs no wedges; Aux 5 and 6 are left for the delay speakers (the fills) either way. 0-based return for monitor output o. */
-constexpr int usualMonitorReturn (int o, bool inEars) noexcept    { return firstAuxReturn + (inEars ? 2 : 1) * (o - 1); }
+constexpr int numAuxReturns = 2;        // Aux 1 and Aux 2: two wedges, a wedge and a delay speaker, or two delay speakers
+constexpr int firstEarsReturn = firstAuxReturn + numAuxReturns;     // then IEM 1 L + R and IEM 2 L + R
+constexpr bool isAuxReturn (int r) noexcept                       { return r >= firstAuxReturn && r < firstEarsReturn; }
+/** Where things sit on the rig (a starting point for the monitors, fixed for the in-ears): Monitor 1 on Aux 1 and Monitor 2 on
+    Aux 2, each a mono wedge; In-ears 1 on IEM 1 L + R and In-ears 2 on IEM 2 L + R. 0-based return. */
+constexpr int usualMonitorReturn (int o) noexcept                 { return firstAuxReturn + (o - 1); }
+constexpr int earsReturn (int o) noexcept                         { return firstEarsReturn + 2 * (o - firstEarsOutput); }
 
 //==============================================================================
 class Mixer
@@ -311,22 +319,24 @@ public:
     void setChannel (int c, const MixChannelSetup&);
     void setFx (int f, const MixFxSetup&);
     void setOutput (int o, const MixOutputSetup&);
-    /** "Main L and Main R are locked to the main mix" (Tom, 6 Dec 2026). Locked, the main mix leaves on the first two
-        output sockets whatever its set-up says, and it stays stereo there; the other outputs choose among Aux 1 to 6.
-        The engine locks it on every interface but the CQ12T, whose first two returns are two of its mono channels.
-        Never saved, and the saved socket is left alone, so plugging the CQ back in finds the main mix where it was. */
+    /** The rig's own sockets (Tom, 6 and 7 Dec 2026). Locked, the outputs leave where the finished rig has them, whatever
+        the set-up says: the main mix on Main L and Main R in stereo; In-ears 1 and 2 on the two in-ear sockets in stereo,
+        always live; a monitor is a mono wedge on Aux 1 or Aux 2 (its own choice if it has made one of those, else its usual
+        one); a fill is on Aux 1 or Aux 2 only if it was put there. The engine locks on every interface but the CQ12T, whose
+        first two returns are two of its mono channels. Never saved, and what is saved is left alone, so plugging the CQ
+        back in finds every output where it was. */
     void setMainLocked (bool shouldBeLocked);
-    /** Tom, 7 Dec 2026: the delay speakers start on Aux 5 and Aux 6, in mono. On a rig with the main mix locked, a Fill 1 and
-        Fill 2 that are both on no socket go there, each on its own socket, unless another output already uses one of the two.
-        Unlocked (the CQ) nothing moves. */
-    void placeFills();
     bool mainLocked() const noexcept                    { return mainLock; }
-    /** On a rig whose main mix is locked, puts a monitor on its usual socket for what it now is (a wedge or in-ears):
-        called when IEM is switched, so two in-ear pairs never land on top of each other. Unlocked (the CQ) it does nothing. */
-    void placeMonitor (MixOutputSetup& out, int o) const noexcept   { if (mainLock && isMonitorOutput (o)) out.firstReturn = usualMonitorReturn (o, out.inEars); }
-    /** Where an output really goes out: 0-based first return (-1 = no socket), and whether it also uses the next one. */
-    int outputSocket (int o) const noexcept             { return o == 0 && mainLock ? 0 : now.output[(size_t) juce::jlimit (0, numMixOutputs - 1, o)].firstReturn; }
-    bool outputPair (int o) const noexcept              { return (o == 0 && mainLock) || now.output[(size_t) juce::jlimit (0, numMixOutputs - 1, o)].pair; }
+    /** Where an output really goes out: 0-based first return (-1 = no socket), whether it also uses the next one, whether it
+        is sent as one signal, and (a monitor) whether it is the in-ears itself, which it never is on the rig's own sockets. */
+    int outputSocket (int o) const noexcept;
+    bool outputPair (int o) const noexcept;
+    bool outputMono (int o) const noexcept;
+    bool outputInEars (int o) const noexcept            { return isMonitorOutput (o) && ! mainLock && now.output[(size_t) o].inEars; }
+    /** In-ears m (0 or 1) is on a socket, so it is the in-ear side of monitor m + 1 and that monitor is its wedge. */
+    bool earsLive (int m) const noexcept                { return m >= 0 && m < numMixMonitors && outputSocket (firstEarsOutput + m) >= 0; }
+    /** Locked, an output just put on an Aux socket has it to itself: any other monitor or fill there goes to no socket. */
+    void takeSocket (int o);
     void setAll (const MixerSetup&);
     /** A new order for a channel's blocks (Rearrange) is never heard at once: it runs silently beside the
         old one for reorderWarmSeconds, so its compressors and gates have settled, then takes over in a
@@ -375,7 +385,9 @@ public:
     /** An in-ear channel that sounds now, because its monitor is set to in-ears (the screens show it then). False for any other channel. */
     bool inEarLive (int c) const noexcept;
     /** An ordinary channel whose send to monitor m is taken over by an in-ear channel on the same socket. */
-    bool sendTakenByInEars (int c, int m) const noexcept;
+    /** inTheEars = false asks about the monitor itself (what its send fader on the screens does): with that monitor's own in-ears
+        output live the monitor is the wedge and keeps every send, so nothing is taken there; true asks about the in-ear side. */
+    bool sendTakenByInEars (int c, int m, bool inTheEars = false) const noexcept;
 
     // ---- presets: small text files anyone can read ----
     enum class Preset { act, venue, monitors, output };
@@ -669,7 +681,7 @@ private:
 
         // audio thread
         Glide trimG, mainL, mainR, directG, recL, recR;
-        std::array<Glide, numMixMonitors> monL, monR;
+        std::array<Glide, numMixMonitors> monL, monR, earL, earR;     // ear: the same sends into that monitor's in-ears output
         std::array<Glide, numMixFills> fillL, fillR;
         std::array<Glide, numMixFx> fxG;
         bool wasOn = false;
@@ -693,7 +705,7 @@ private:
         std::atomic<float> recGain { 1.0f };
 
         Glide retG, recG;
-        std::array<Glide, numMixMonitors> monG;
+        std::array<Glide, numMixMonitors> monG, earG;
         std::array<Glide, numMixFills> fillG;
         std::vector<float> in, wet;
         bool live = false;
@@ -706,6 +718,7 @@ private:
         std::array<std::array<fx::Chain, 2>, 2> chain;
         std::atomic<float> level { 1.0f };
         std::atomic<bool> mute { false }, mono { true }, preFader { true }, pair { true }, inEars { false }, follow { true };
+        std::atomic<bool> twin { false };       // a monitor whose in-ears output is live: it is the wedge, the in-ear channel goes to the in-ears output
         std::atomic<int> firstReturn { -1 }, tap { 2 };
         std::array<std::atomic<float>, 2> peak {};
 
@@ -744,7 +757,7 @@ private:
     juce::String act, venue, monitors;
     std::vector<faderbanks::Bank> banks;                // which faders a page draws together: never read by the audio thread
     bool actDirty = false, venueDirty = false, monitorsDirty = false;
-    bool fillsPlaced = false;           // the delay speakers were given Aux 5 and 6 once; after that their sockets are Tom's (saved, "fillsplaced")
+    bool fillsPlaced = false;           // only kept for the "fillsplaced" line of the memory file (build 331 put the delay speakers on Aux 5 and 6 once)
     bool mainLock = false;
     bool dirty = false;
     int ticksSinceChange = 0;

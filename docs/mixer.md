@@ -94,7 +94,7 @@ top (Mixer on, Record, the presets, ENC 5 and Lock, the notes and warnings) stay
 
 **The faders page.** Three tabs, like the CQ12T: **Inputs** (twelve channels; an in-ear channel
 is drawn only on a night of in-ears, next section, and a spare channel only once it is switched on, see "The spare channels"), **FX** (the four reverbs and delays) and
-**Outputs** (Main, Monitor 1, Monitor 2, Fill 1, Fill 2, Spare 1, Spare 2). Every fader is the same width on every
+**Outputs** (Main, Monitor 1, Monitor 2, Fill 1, Fill 2, In-ears 1, In-ears 2). Every fader is the same width on every
 tab. Each strip has a name, a fader, a meter, a mute (On for an effect) and **Open**. A
 channel's fader takes the colour of its name (red vocal, yellow acoustic, blue electric, orange
 bass, purple stomp, green duo). The thin amber bar beside a meter shows how far the compressor
@@ -174,8 +174,8 @@ low shelf, **six bells** (each with where, how much and how wide), a high shelf 
   touched). A monitor set-up saved before this build said "pre-fader" only because that was how
   every monitor started, so it now reads as after the fader.
 - **Pre or Post is each send's own choice** (Tom, the evening of 7 December 2026, the way his
-  Wing does it). On a channel's **Sends** page every monitor send, and every send to a fill or
-  spare mix on its own sends, has a small switch under its fader that reads **Post** or **Pre**.
+  Wing does it). On a channel's **Sends** page every monitor send, and every send to a fill
+  on its own sends, has a small switch under its fader that reads **Post** or **Pre**.
   Post (how every send starts) follows the channel's fader and mute, so the monitor is a true
   picture of the room: push a send 2 dB over the others and that is 2 dB over what the room
   gets. Pre takes that one send before the fader and the mute, so it stays put whatever the
@@ -184,22 +184,15 @@ low shelf, **six bells** (each with where, how much and how wide), a high shelf 
   that channel's Pre sends are taken. **Post comp** (how it starts) is after all of the
   channel's processing, **Post EQ** is after the EQ and before the compressors, **In** is before
   any of it. It does nothing to a Post send, which is always the whole channel. A send to a
-  fill or spare mix is always the whole channel too.
+  fill is always the whole channel too.
   The switches and the Pre tap are saved with the act. The **Pre** switch that a monitor's and a
   fill's Level page had is gone from the phone, tablet and board screens. A monitor set-up you
   saved with Pre ticked still plays that way, and its sends read Pre, until you give a send a
   choice of its own; the laptop's Mixer tab still has that tick box.
-- **The delay speakers start on Aux 5 and Aux 6, in mono:** Fill 1 on Aux 5, Fill 2 on Aux 6.
-  The rig does this once, the first time it runs on the finished rig's interface with both fills
-  on no socket and those two sockets free. After that the sockets are yours: set one to None and
-  it stays there. On the CQ nothing moves.
-- **Two more mixes, Spare 1 and Spare 2,** on the Outputs tab. Each is a mix of its own sends
-  (an aux), in mono, on no socket until you choose one. With no in-ears in use that makes six
-  separate mono mixes for the six Aux sockets (Monitor 1, Monitor 2, Fill 1, Fill 2, Spare 1,
-  Spare 2) beside the stereo main. To use one: Outputs, **Open** on Spare 1, **Level**, choose
-  its socket under **To**; then each channel's Sends page has a fader for it, and the faders
-  page has it in the row of send choices. A spare is a fill in every way (it can follow the main
-  mix instead, has its own EQ and speaker delay, and is saved with the venue).
+- **Changed the same evening (the interface pick moved to six output sockets):** the delay
+  speakers no longer start on a socket of their own, and the two mixes that were added that
+  morning as "Spare 1" and "Spare 2" are now **In-ears 1** and **In-ears 2**. See "The output
+  sockets" below.
 - **A stereo channel is one strip with one fader.** See "Stereo channels".
 
 ### The EQ curve and its live picture (28 Nov 2026)
@@ -384,6 +377,12 @@ little or no reverb), sent before any fader, and the front-of-house fader never 
 So a channel can be an **in-ear channel** for one monitor. Channel 8 (**Vocal (IEM)**) is
 Tom's and channel 9 (**Duo vocal (IEM)**) the duo partner's; any channel can be made one.
 
+**On the finished rig (7 Dec 2026) the in-ears are always on:** each singer has an in-ears
+output of their own on an in-ear socket, beside their wedge, and the in-ear channel is heard
+there all the time ("The output sockets" below). What follows about ticking **Type: IEM** and
+about the XLR wiring is how it works on the CQ12T, the test interface, where a monitor is
+either a wedge or the in-ears.
+
 - **Its fader is its send** into that singer's in-ears, after all of its own processing. It is
   never in the main mix, a reverb, a fill or the recording mix, whatever its other sends say,
   and the monitor's **Pre-fader** and **Tap** choices do not touch it. Mute mutes it.
@@ -428,9 +427,9 @@ Tom's and channel 9 (**Duo vocal (IEM)**) the duo partner's; any channel can be 
 ### Fill speakers, aux and sub sends (29 Nov 2026)
 
 Two more outputs, **Fill 1** and **Fill 2**, for delay speakers down the back of a long room, a
-pub's house system, or a sub. On the CQ they start on no socket, so nothing changes until one is
-chosen; on the finished rig's interface they start on Aux 5 and Aux 6, in mono (7 Dec 2026).
-Since that day there are two more, **Spare 1** and **Spare 2**, which start on their own sends.
+pub's house system, or a sub. They start on no socket, so nothing changes until one is
+chosen. On the finished rig a fill is put on **Aux 1** or **Aux 2** when the night needs one
+(see "The output sockets").
 They are saved with the **venue** (a delay speaker belongs to the room), and the sockets they
 use stay with the rig, as the main's do.
 
@@ -681,41 +680,60 @@ leaves the reverbs and delays as they stand. So with the reverbs sounding as you
 press **Save** beside **Act**; from then on they come back with that act. Venue files still
 hold the whole of each reverb and delay for older builds; this build reads only the level.
 
-### The output sockets: Main L, Main R and Aux 1 to 6 (6 Dec 2026)
+### The output sockets: Main L, Main R, Aux 1, Aux 2 and two in-ear sockets (7 Dec 2026)
 
-The finished rig has eight output sockets, engraved **MAIN L**, **MAIN R** and **AUX 1** to
-**AUX 6** (Tom's decision, 6 Dec 2026).
+The finished rig has **six** output sockets (Tom's decision, 7 Dec 2026, with the move to the
+Focusrite Scarlett 18i16): **MAIN L**, **MAIN R**, **AUX 1**, **AUX 2**, and two stereo in-ear
+sockets, **IEM 1** and **IEM 2**, which are the interface's own two headphone outputs. (For one
+day the plan was eight: Main L, Main R and Aux 1 to 6.)
 
 - **Main L and Main R are locked to the main mix.** On any interface but the CQ12T the main
   mix always leaves on the first two outputs, in stereo, and no other output is offered them.
-- **Monitor 1, Monitor 2, Fill 1 and Fill 2 each choose one of Aux 1 to 6**, on the output's
-  own page: on the board's screen or a tablet open the output (Mixer, **Outputs**, **Open**),
-  press **Level**, and choose under **To**. On the laptop it is the **Output** box. A stereo
-  output (an in-ear mix) takes the socket chosen and the next one, shown as "Aux 1 + 2". A
-  channel's **Direct out** uses the same names.
-- **The usual layout** (Tom's, 6 Dec 2026; a starting point, every output can still be put on
-  any Aux socket):
+- **Aux 1 and Aux 2 are the two balanced sockets for speakers.** Monitor 1 (Tom's wedge) starts
+  on Aux 1 and Monitor 2 (the duo partner's wedge) on Aux 2, each in mono. A delay speaker
+  (Fill 1 or Fill 2) starts on no socket. To use one, open it (Mixer, **Outputs**, **Open**),
+  press **Level**, and choose **Aux 1** or **Aux 2** under **To**. **One socket carries one
+  mix:** whatever was on that socket goes to **None** by itself, so a wedge and a delay speaker
+  are never mixed together by accident. To get the wedge back, choose its socket under **To**
+  on the monitor's own Level page. On the laptop it is the **Output** box.
 
-  | Socket | A night with wedges | A night with in-ears |
+  | The night | Aux 1 | Aux 2 |
   |---|---|---|
-  | Aux 1 | Monitor 1 (Tom's wedge) | Monitor 1, Tom's in-ears, left |
-  | Aux 2 | Monitor 2 (the duo partner's wedge) | Monitor 1, Tom's in-ears, right |
-  | Aux 3 + 4 | free | Monitor 2, the duo partner's in-ears |
-  | Aux 5 + 6 | the delay speakers (a fill) | the delay speakers (a fill) |
+  | Two wedges | Monitor 1 (Tom) | Monitor 2 (the duo partner) |
+  | One wedge and a delay speaker (a duo shares the wedge) | Monitor 1 | Fill 1 |
+  | In-ears, with two delay speakers | Fill 1 | Fill 2 |
 
-  In-ears need no wedges, so they take the wedges' sockets and the delay speakers never move.
-  The app follows it by itself in two places. **Ticking or unticking IEM on a monitor** puts
-  it on its socket from the table (Monitor 2 moves between Aux 2 and Aux 3 + 4), so the two
-  in-ear pairs never land on top of each other. And **a monitor set-up saved on the CQ** (or
-  the built-in "Two in-ears (stereo)"), which points at the first two sockets, loads onto the
-  table's sockets instead of into the PA. Change a socket afterwards under **To** and it stays
-  where you put it, and is saved with the monitor set-up. **The delay speakers start on
-  Aux 5 and Aux 6** (Fill 1 and Fill 2, each mono on its own socket; Tom, 7 Dec 2026). The rig
-  puts them there once and remembers what you change afterwards. The two headphone jacks on the side are wired to match: IEM 1 across
-  Aux 1 + 2, IEM 2 across Aux 3 + 4.
+- **The two in-ear sockets are always live.** **In-ears 1** leaves on IEM 1 and **In-ears 2**
+  on IEM 2, each in stereo, all the time. There is nothing to switch on, and no socket to
+  choose. If a wedge fails mid-gig, plug headphones into the in-ear socket and carry on.
+- **What is in the in-ears.** In-ears 1 is the in-ear side of Monitor 1, and In-ears 2 of
+  Monitor 2. Each gets **the same sends as its monitor** (the monitor send faders on every
+  channel's Sends page, and each reverb's and delay's monitor send), with one difference: the
+  singer's **in-ear channel** (channel 8 for Tom, channel 9 for the duo partner; "In-ear
+  channels" above) is heard in the in-ears, in place of the ordinary vocal send, and it is
+  never heard in the wedge. So the wedge and the in-ears run side by side from one set of send
+  faders, and the in-ear channels are simply always there.
+- **Its own page.** Open **In-ears 1** on the Outputs tab: it has its own compressor, EQ,
+  limiter, level and mute, apart from the wedge's (a wedge's EQ is cut for feedback, which
+  in-ears do not want), and the switches for its in-ear channels. These are saved with the
+  **monitors** set-up, along with the two monitors.
+- **Type: IEM on a monitor is not shown on the rig's own sockets.** That switch was how a
+  monitor became the in-ears on the CQ. A monitor set-up saved on the CQ, in-ears or not,
+  still loads: on the rig each monitor comes out as a mono wedge on its Aux socket.
+- **Loudness in the ears** is also set by the headphone knob of the interface itself, which is
+  inside the enclosure: it is set once, and the In-ears fader does the rest. (Not tried on the
+  interface yet.)
+- The sockets the app uses on the interface: outputs 1 and 2 Main L and R, 3 and 4 Aux 1 and 2,
+  5 and 6 the first headphone output, 7 and 8 the second. This assumes the interface's own
+  routing is set to send each of the computer's eight playback channels straight to those
+  outputs (`docs/linux-setup.md`, "Focusrite Scarlett 18i16"). **Not proven on the interface
+  until Tom has one.**
 - **On the CQ12T nothing changes.** It is the test interface, its first two returns are two of
   its own mono channels, and the test wiring sends the main mix to its USB pair. There the
-  boxes keep the CQ's names (Return 1 to 8) and the main mix stays where it was set. The saved
+  boxes keep the CQ's names (Return 1 to 8), the main mix stays where it was set, a monitor
+  still has **Type: IEM**, and In-ears 1 and 2 sit on no socket and do nothing. To try the
+  always-on in-ears on the CQ, open In-ears 1, **Level**, and choose a pair of returns under
+  **To**: from then on Monitor 1 is the wedge and In-ears 1 is its in-ear side, as on the rig. The saved
   socket is never touched by the lock, so plugging the CQ back in finds everything as it was.
 - A side effect worth knowing: on the laptop's own sound card (no CQ plugged in) the main mix
   now comes out of the laptop's speakers or headphones.
