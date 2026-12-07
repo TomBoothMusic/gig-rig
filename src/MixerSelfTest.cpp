@@ -240,6 +240,34 @@ void runMixerSelfTest (const Check& check)
     const auto temp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("GigRig self-test mixer");
     temp.deleteRecursively();
 
+    // ---- dead silence costs no more than sound (8 Dec 2026: Tom's 124% block with no instrument plugged in) ----
+    {
+        Bench b (48000.0);
+        auto s = defaultMixerSetup();
+        for (auto& ch : s.channel)
+            for (auto& slot : ch.strip.slots)
+                slot.on = true;
+        b.engine.mixer().setAll (s);
+        b.engine.mixer().setOn (true);
+        b.source = [&b] (int, juce::int64 t) { return t < (juce::int64) b.rate ? tone (110.0, 0.4, t, b.rate) : 0.0f; };
+
+        const auto timed = [&b] (double seconds)
+        {
+            const auto from = juce::Time::getMillisecondCounterHiRes();
+            b.run (seconds);
+            for (auto& h : b.heard)
+                h.clear();
+            return (juce::Time::getMillisecondCounterHiRes() - from) / seconds;
+        };
+
+        const double playing = timed (1.0);
+        timed (11.0);                               // every filter and tail fades to nothing
+        const double silent = timed (4.0);
+        check (silent < playing * 3.0 + 50.0,
+               "mixer: after twelve seconds of dead silence on every socket a second of sound costs no more than it did while playing ("
+                   + juce::String (silent, 0) + " ms a second against " + juce::String (playing, 0) + " ms; without the engine's guard it was about ten times as much)");
+    }
+
     // ---- switched off, the mixer changes nothing ----
     {
         Bench plain, withMixer;
