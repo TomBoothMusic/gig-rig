@@ -153,9 +153,11 @@ low shelf, **six bells** (each with where, how much and how wide), a high shelf 
   notch cuts in it still plays them, right after the EQ, and its Notches page is still shown so
   you can see them: move each cut to an EQ band, switch Notches off, save the venue, and the
   page is gone for good.
-- **The speaker delay is set in metres on every output**, on its Line delay page: **Dist** in
-  metres with the milliseconds beside it (about 2.9 ms a metre). The Delay knob in ms is still
-  there.
+- **The speaker delay is one knob on every output**, on its Line delay page. Since the evening
+  of 7 December 2026 (Tom's ask) its readout gives the milliseconds and the metres together
+  ("29 ms · 9.9 m", about 2.9 ms a metre), the separate Dist control is gone from the phone,
+  tablet and board screens, and the knob stops at 300 ms, a little over 100 metres, so its
+  travel is finer. A venue saved with more than 300 ms reads 300.
 - **A channel's Input page:** Trim is an upright fader, Pan is a round knob with a pointer (two
   quick taps put either back to the middle), and **Stereo** is a button beside them (next section
   but one, "Stereo channels").
@@ -425,10 +427,11 @@ use stay with the rig, as the main's do.
 - **Feed: Own sends**: an aux. Each channel and each reverb or delay gets a send to it (on the
   channel's page, beside the monitor sends), taken after the faders unless **Pre-fader** is
   ticked. For a sub: send the kick and bass, and set the fill's EQ **LPF**.
-- **The delay by distance.** Press the fill, then **Delay** under it: **Dist** is the distance
-  in metres from the main speakers to the fill speaker, and the **Delay** in ms follows (sound
-  travels about 0.343 m in a millisecond, 2.9 ms a metre, at about 20 degrees). The same
-  **Dist** is on the main's and the monitors' speaker delay. On a fill, **Dist** also adds 2 ms
+- **The delay by distance.** Press the fill, then **Delay** under it: the knob's readout gives
+  the milliseconds and, beside them, the distance in metres from the main speakers to the fill
+  speaker (sound travels about 0.343 m in a millisecond, 2.9 ms a metre, at about 20 degrees).
+  The laptop's Mixer tab still has **Dist** as a control of its own. The same readout is on the
+  main's and the monitors' speaker delay. On a fill the distance leaves 2 ms out
   (Tom, 30 Nov 2026: a little, less than you might think), so the stage sound arrives first and
   the room still hears the sound coming from the band: 10 m is about 31.2 ms. With the main's
   own speaker delay set, the fill's delay adds to it.

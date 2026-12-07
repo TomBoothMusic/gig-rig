@@ -1568,7 +1568,6 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 .in-pan.fixed b, .in-stereo > b { font-size: 30px; }
 .in-stereo .btn { min-width: 110px; min-height: var(--tap); font-weight: 700; } .in-stereo .btn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .in-stereo .param { margin: 0; }
-.delay-dist { margin-top: 10px; }
 /* A chip in the top bar that is switched off is really gone (found 7 Dec 2026: INPUTS MUTED showed all the time, because a
    tag's own display rule beat the browser's rule for hidden things). */
 .tag[hidden] { display: none; }

@@ -49,6 +49,7 @@ const valueText = (p, v) =>
     if (p.kind === 'choice' && p.choices) return p.choices[Math.round (v)] || String (v);
     if (p.kind === 'toggle') return v >= 0.5 ? 'On' : 'Off';
     if (p.id === 'listencut' && v <= p.min + 0.5) return 'Off';      // a compressor's SC HPF, fully down
+    if (p.speaker) return GR.speakerDelayText (v);                    // a speaker's delay: ms and metres
     if (p.unit === 'Hz') return shortHz (v) + ' Hz';
     const span = p.max - p.min, digits = span > 200 ? 0 : span > 20 ? 1 : span > 2 ? 1 : 2;
     return (p.unit === 'dB' && v > 0.04 ? '+' : '') + Number (v).toFixed (digits) + (p.unit ? (p.unit === '%' ? '' : ' ') + p.unit : '');

@@ -335,6 +335,7 @@ const blockItem = (key, block, o, after) =>
     return { ico: typeIcon[block.type] || 'block', label: shortName (type.name), title: type.name, on: block.on,
              build: () =>
              {
+                 if (o && o.before) o.before();
                  // The mixer's EQ is a curve with a point to drag for each band (eq-curve.js); every other block is its sliders.
                  if (block.type === 'mixeq' && GR.eqCurve) return [GR.eqCurve (key, block, o, o.rta), after ? after() : null];
                  GR.ui.open[key] = true;
@@ -756,29 +757,19 @@ function fxItems (f)
     ]);
 }
 
-/** A fill speaker's delay as a distance (Tom, 29 Nov 2026): metres, with the milliseconds beside them. */
+/** A speaker's delay is one knob in milliseconds, and its readout gives the distance beside them (Tom, 7 Dec 2026: no
+ *  second control for the same thing). 0.343 m of sound a millisecond; a fill is held back 2 ms more than its distance,
+ *  so the band still leads (Mixer.h, fillLeadMs), and its metres leave those out. */
 const metresPerMs = 0.343;
-/** A fill is held back this much more than the distance, so the band still leads (Mixer.h, fillLeadMs). */
 const fillLeadMs = 2;
+GR.speakerLead = 0;
+GR.speakerDelayText = (ms) => Number (ms).toFixed (0) + ' ms · ' + (Math.max (0, ms - GR.speakerLead) * metresPerMs).toFixed (1) + ' m';
 
-function distanceParam (o, out)
+function speakerDelayReadout (out)
 {
-    const slot = out.chain.findIndex ((b) => b.type === 'linedelay');
-    if (slot < 0) return null;
-    const b = out.chain[slot];
-    const ms = Number (b.v.ms) || 0;
-    const lead = out.isFill ? fillLeadMs : 0;
-    const shown = h ('span', { class: 'hint', text: ms.toFixed (1) + ' ms' });
-    return [
-        GR.param ({ id: 'dist', label: 'Dist', unit: 'm', min: 0, max: 240, def: 0, kind: 'knob' }, Math.round (Math.max (0, ms - lead) * metresPerMs * 10) / 10, (m) =>
-        {
-            const v = m <= 0 ? 0 : Math.round ((m / metresPerMs + lead) * 10) / 10;
-            b.v.ms = v;
-            if (! b.on) { b.on = true; GR.send ({ op: 'mix.param', where: 'out', i: o, slot, id: 'on', value: true }); }
-            shown.textContent = v.toFixed (1) + ' ms';
-            GR.sendValue ('outd' + o, { op: 'mix.param', where: 'out', i: o, slot, id: 'ms', value: v });
-        }),
-        shown ];
+    GR.speakerLead = out.isFill ? fillLeadMs : 0;
+    const ms = typeOf ('linedelay').params.find ((p) => p.id === 'ms');
+    if (ms) ms.speaker = true;
 }
 
 /** Which socket an output leaves on (Tom, 6 Dec 2026): Main L and Main R are the main mix's own, every other output picks
@@ -815,7 +806,8 @@ function outputItems (o)
         rta: { where: 'out', i: o }, name: out.name,
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'out', i: o, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('outp' + o + '.' + i + id, { op: 'mix.param', where: 'out', i: o, slot: i, id, value }),
-    }, b.type === 'linedelay' ? () => h ('div', { class: 'delay-dist' }, distanceParam (o, out)) : undefined)).concat ([
+        before: b.type === 'linedelay' ? () => speakerDelayReadout (out) : undefined,
+    })).concat ([
         { ico: 'level', label: 'Level', build: () => [
             h ('p', { class: 'hint', text: (out.connected ? '' : 'No output socket set. ') + (out.mono ? 'Mono' : 'Stereo') + (o === 0 || out.isFill ? ' · venue' : ' · monitors') }),
             outSocketParam (o, out),
@@ -827,12 +819,11 @@ function outputItems (o)
                     GR.toggle (ch.on, (on) => { ch.on = on; GR.send ({ op: 'mix.ch', c, key: 'on', value: on }, true).then (() => GR.render()); }, ch.name)) : null) : null,
                 // Sends start after the fader (Tom, 7 Dec 2026); Pre takes them before the faders and mutes.
                 h ('label', { class: 'inline' }, 'Pre', GR.toggle (!! out.preFader, (on) => { out.preFader = on; setOut ('preFader', on); }, 'Pre-fader')) ] : null,
-            // A fill: a delayed copy of the main mix, or its own sends; and its delay as a distance.
+            // A fill: a delayed copy of the main mix, or its own sends (its delay is on its Line delay page).
             out.isFill ? [
                 h ('div', { class: 'param' }, h ('label', { text: 'Feed' }),
                     GR.select ([{ id: 1, label: 'Main mix' }, { id: 0, label: 'Own sends' }], out.follow ? 1 : 0, (v) => { out.follow = v === '1'; setOut ('follow', out.follow); }, 'Feed')),
-                ! out.follow ? h ('label', { class: 'inline' }, 'Pre', GR.toggle (!! out.preFader, (on) => { out.preFader = on; setOut ('preFader', on); }, 'Pre-fader')) : null,
-                distanceParam (o, out) ] : null ] },
+                ! out.follow ? h ('label', { class: 'inline' }, 'Pre', GR.toggle (!! out.preFader, (on) => { out.preFader = on; setOut ('preFader', on); }, 'Pre-fader')) : null ] : null ] },
     ]);
 }
 

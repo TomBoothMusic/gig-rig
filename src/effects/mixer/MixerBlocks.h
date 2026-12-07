@@ -153,7 +153,8 @@ private:
 
 //==============================================================================
 /** "linedelay": holds an output back by a set time, to line a far speaker up with the
-    near ones (the CQ12T offers up to 682 ms; this goes to 700). At 0 ms it is a straight wire.
+    near ones. It goes to 300 ms, a little over 100 metres (Tom, 7 Dec 2026: he will never need more, and a
+    shorter travel makes the knob finer; it went to 700 before, and a venue saved with more than 300 now reads 300). At 0 ms it is a straight wire.
     Changing the time fades from the old delay to the new one over 20 ms. */
 class LineDelay final : public Effect
 {
@@ -162,7 +163,7 @@ public:
     std::string typeId() const override     { return "linedelay"; }
     int latencySamples() const noexcept override;
 
-    static constexpr double maxMs = 700.0;
+    static constexpr double maxMs = 300.0;
 
 private:
     void onPrepare (double rate, int maxBlock) override;
