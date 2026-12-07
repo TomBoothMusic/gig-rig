@@ -276,6 +276,15 @@ orders as before, and nothing about the sound.
   down the left of a channel's page follows the channel's `order`, and the block picked is
   remembered by name, so stepping to a channel in another order stays on the same block.
   (`mixOrderPage`, `GR.ui.mixPage.order`, `GR.ui.mixMoving`.)
+- **Faders in place of sliders lying down** (8 Dec 2026, Tom: "we might as well make them faders").
+  A setting outside a gear face is an upright desk fader with its buttons in a column beside it
+  (`GR.valueFader` in `remote/core.js`, rows `.fader-row` and `.fader-side` in `remote/app.css`):
+  the break music's Level, fade times and Thresh (Tools), the screens' brightness (Rig), an
+  output's Level, an in-ear channel's own reverb, and a looper track's Level in Build. Same
+  orders, same values; dragged with the fine adjust, two quick taps put one back, and the Adjust
+  knob turns the one last touched. Still lying down on purpose: pans (the thing itself moves
+  sideways) and an effect that has no face of its own. A new setting on a card uses
+  `GR.valueFader`, not `GR.param`.
 - **The console look** (3 Dec 2026, Tom: "resemble an old ... console fader section"). Every fader
   (`GR.fader`: the mixer's strips and a channel's send faders) is drawn like a large-format analog
   desk: a dark cap with a line across it in the colour of the place or the sound (`--cap`, from

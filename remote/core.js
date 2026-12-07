@@ -543,6 +543,72 @@ GR.fader = (db, change, o) =>
     return el;
 };
 
+/** Any setting as an upright desk fader with its own marks (Tom, 8 Dec 2026: "we might as well make them faders"): the break music's
+    level and fade times, the screens' brightness, an in-ear reverb. p is what GR.param takes (label, min, max, def, unit, whole);
+    change (value, done) as there. Dragged, never jumped, with the fine adjust of every fader; two quick taps put it back to p.def;
+    the Adjust knob turns the one last touched. A wide range that starts above zero (a time) moves evenly by ratio. o.cls colours it. */
+GR.valueFader = (p, value, change, o) =>
+{
+    const opts = o || {};
+    const log = p.min > 0 && p.max / p.min >= 20;
+    const toPos = (v) => log ? Math.log (v / p.min) / Math.log (p.max / p.min) : (v - p.min) / (p.max - p.min);
+    const toVal = (x) => log ? p.min * Math.pow (p.max / p.min, x) : p.min + (p.max - p.min) * x;
+    const tidy = (v) => { if (p.whole) return Math.round (v); const span = p.max - p.min; const m = span > 200 ? 1 : span > 20 ? 10 : 100; return Math.round (v * m) / m; };
+    const short = (v) => { const r = Math.abs (v) >= 10 || p.whole ? Math.round (v) : Math.round (v * 10) / 10; return (r < 0 ? '−' : '') + Math.abs (r); };
+
+    let v = tidy (GR.clamp (value, p.min, p.max)), pos = toPos (v);
+    const cap = h ('div', { class: 'fader-cap' });
+    const fill = h ('div', { class: 'fader-fill' });
+    const val = h ('div', { class: 'fader-val', text: paramText (p, v) });
+    const scale = h ('div', { class: 'fader-scale' }, [0, 0.25, 0.5, 0.75, 1].map ((x) =>
+    {
+        const mark = h ('i', {}, h ('b', { text: short (toVal (x)) }));
+        mark.style.bottom = (x * 100) + '%';
+        return mark;
+    }));
+    const track = h ('div', { class: 'fader-track' }, scale, fill, cap);
+    const place = () => { cap.style.bottom = (pos * 100) + '%'; fill.style.height = (pos * 100) + '%'; val.textContent = paramText (p, v); };
+    place();
+
+    let from = null, lastTap = 0;
+    track.addEventListener ('pointerdown', (ev) => { track.setPointerCapture (ev.pointerId); from = GR.fineStart ({ y: ev.clientY, pos, moved: false }, -ev.clientY, ev.clientX); GR.dragging++; track.classList.add ('moving'); });
+    track.addEventListener ('pointermove', (ev) =>
+    {
+        if (! from) return;
+        if (! from.moved && Math.abs (from.y - ev.clientY) < 4) return;
+        if (! from.moved) GR.fineStart (from, -ev.clientY, ev.clientX);
+        from.moved = true;
+        pos = GR.clamp (from.pos + GR.fineMove (from, -ev.clientY, ev.clientX, track) / (track.clientHeight || 1), 0, 1);
+        v = tidy (toVal (pos));
+        place();
+        change (v, false);
+    });
+    const end = () =>
+    {
+        if (! from) return;
+        const moved = from.moved;
+        from = null;
+        GR.dragging = Math.max (0, GR.dragging - 1);
+        track.classList.remove ('moving', 'fine');
+        if (moved) { change (v, true); return; }
+        const t = Date.now();
+        if (t - lastTap < 380 && p.def !== undefined) { v = tidy (GR.clamp (p.def, p.min, p.max)); pos = toPos (v); place(); change (v, true); }
+        lastTap = t;
+    };
+    track.addEventListener ('pointerup', end);
+    track.addEventListener ('pointercancel', end);
+
+    const el = h ('div', { class: 'send v-value' + (opts.cls ? ' ' + opts.cls : '') }, h ('div', { class: 'send-name', text: p.label }), h ('div', { class: 'fader' }, h ('div', { class: 'fader-well' }, track), val));
+    return GR.adjustable (el, p.label, { text: () => paramText (p, v),
+        step: (dir, fine) =>
+        {
+            let x = pos, w = v;
+            for (let i = 0; i < 40 && w === v; ++i) { x = GR.clamp (x + dir * (fine ? 0.004 : 0.02), 0, 1); w = tidy (toVal (x)); if (x <= 0 || x >= 1) break; }
+            if (w === v) return;
+            v = w; pos = toPos (v); place(); change (v, false); GR.adjustDone (() => change (v, true));
+        } });
+};
+
 /** A level as a slider lying down, for sheets. */
 GR.level = (label, db, change) =>
 {

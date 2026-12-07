@@ -254,14 +254,14 @@ function trackPage (root, d, i)
             section ('Stop',
                 picks ('', stops.map ((o) => pick (o.label, t.stop === o.id, () => set ((x) => { x.stop = o.id; })))))),
         section ('Level',
-            h ('div', { class: 'blevel' },
-                h ('button', { class: 'btn step', 'aria-label': 'Level down', onclick: () => set ((x) => { x.level = Math.max (0, x.level - 1); }) }, '−'),
-                h ('input', { type: 'range', min: 0, max: 200, step: 1, value: String (t.level), 'aria-label': 'Level',
-                    oninput: (ev) => { ev.target.nextSibling.value = ev.target.value; },
-                    onchange: (ev) => set ((x) => { x.level = GR.clamp (Math.round (Number (ev.target.value) || 0), 0, 200); }) }),
-                h ('output', { text: String (t.level) }),
-                h ('button', { class: 'btn step', 'aria-label': 'Level up', onclick: () => set ((x) => { x.level = Math.min (200, x.level + 1); }) }, '+'),
-                h ('button', { class: 'btn tiny ghost', onclick: () => set ((x) => { x.level = 100; }) }, '100'))),
+            // A desk fader with its buttons beside it (Tom, 8 Dec 2026), in place of a slider lying down.
+            h ('div', { class: 'fader-row' },
+                GR.valueFader ({ id: 'level', label: 'Level', unit: '', whole: true, min: 0, max: 200, def: 100, kind: 'knob' }, t.level,
+                    (v, done) => { if (done) set ((x) => { x.level = GR.clamp (Math.round (v), 0, 200); }); }),
+                h ('div', { class: 'fader-side' },
+                    h ('button', { class: 'btn step', 'aria-label': 'Level up', onclick: () => set ((x) => { x.level = Math.min (200, x.level + 1); }) }, '+'),
+                    h ('button', { class: 'btn step', 'aria-label': 'Level down', onclick: () => set ((x) => { x.level = Math.max (0, x.level - 1); }) }, '\u2212'),
+                    h ('button', { class: 'btn', onclick: () => set ((x) => { x.level = 100; }) }, '100')))),
         uses.length ? h ('p', { class: 'hint', text: 'Used by: ' + uses.join (', ') }) : h ('p', { class: 'hint', text: 'No switch uses this track yet.' }));
 }
 
