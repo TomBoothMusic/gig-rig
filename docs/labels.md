@@ -44,7 +44,7 @@ user (the blank-slate starter) can be built from this page.
 | **IEM ch** | An in-ear channel. On a monitor's page, **IEM ch 8** switches that in-ear channel on or off (one that is off is not drawn on the faders). Beside an ordinary channel's monitor send it means the send is taken over by that channel. |
 | **Fill** | A fill speaker output (Fill 1, Fill 2): a delay speaker at the back, or an aux or sub send. |
 | **Feed** | Where a fill gets its sound: **Main mix** (the main as the PA gets it, delayed) or **Own sends** (each channel sends to it, an aux). |
-| **Dist** | A speaker delay set as a distance, in metres, from the main speakers. The **Delay** in ms beside it follows (about 2.9 ms a metre; on a fill 2 ms more, so the band still leads). |
+| **Dist** | A speaker delay as a distance, in metres, from the main speakers (about 2.9 ms a metre; on a fill 2 ms more, so the band still leads). On the phone, tablet and board it is the metres in the **Delay** knob's readout; on the laptop's Mixer tab it is a control of its own. |
 | **Rev** | An in-ear channel's own reverb: the **Rev** switch turns it on, the **Rev** knob sets how much. Heard only in that singer's in-ears. |
 | **Decay** | How long a reverb rings. |
 | **aux**, **fill** (under an output's fader on the phone) | That fill is on its own sends, or follows the main mix. |
