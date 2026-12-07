@@ -377,6 +377,15 @@ F13, F14 and F15 are keys an ordinary keyboard does not have. The plan is for th
 controller to send them for the knob (a Teensy can be a keyboard and a MIDI device at once), so
 the knob reaches the page with no delay over the network. Nothing is decided on the controller side yet.
 
+**Fine adjust on every fader and slider (Tom, 7 Dec 2026).** Put a finger on a fader, a pan fader, the Trim fader or a slider
+on a gear face (the graphic EQ's, with 15 dB each way on a short throw, is what he asked for). While the finger stays within about a
+finger's width of the line it started on, the fader follows it one for one, as before. Slide the finger away sideways and the same
+movement moves the fader less and less: half at twice that distance, a fifth by the middle of a tablet's screen, a tenth at the
+far side. So grab the fader, take the hand half way across the screen and use the screen's whole height for a small move. The
+fader's cap is ringed in white while it is geared down. Come back to the fader and it is one for one again; it never jumps. Knobs
+are not changed (they already have a long throw), nor are the EQ curve's points. (`GR.fineMove` in `remote/core.js`; looks and
+feel only, the same orders.)
+
 **The keys belong to the screen they are typed on.** A keyboard only reaches the browser of the
 device it is plugged into: the laptop's arrow keys move a control picked on the laptop's own
 browser page, never one picked on a tablet (Tom tried exactly that on 7 Dec 2026, and nothing
@@ -804,7 +813,7 @@ To set it up (Tom has a ready-filled file from the project, never committed):
    the app once and close it.
 2. Copy the ready-filled `Gear names.txt` over it (or open it in Notepad and type names in).
 3. Start the app and open the phone or board page: the faces carry the names. The report's
-   line `Gear names: 33 of your own` says how many were read.
+   line `Gear names: 33 of your own` says how many were read. It is under the heading **GEAR NAMES**, straight after the Remote screen part (the heading is new on 7 Dec 2026; the line used to sit unmarked at the end of that part, where Tom could not find it).
 4. To change one, edit its line and save. To go back to plain words, empty the line after `=`.
 
 `src/GearNames.h` reads and writes the file (no screen; checks in `src/RemoteSelfTest.cpp`);

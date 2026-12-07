@@ -1443,7 +1443,10 @@ juce::String AudioEngine::latencyText() const
             {
                 const auto& t = winTuning;
                 add ("Audio thread: Pro Audio scheduling "
-                       + (t.proAudio ? juce::String ("on") : "REFUSED (Windows error " + juce::String ((juce::int64) t.proAudioError) + ")")
+                       + (t.proAudio ? juce::String ("on")
+                          // 1552: the thread is already in a multimedia task, so the driver asked first. Nothing is wrong.
+                          : t.proAudioError == 1552 ? juce::String ("already on (the driver set it itself)")
+                          : "REFUSED (Windows error " + juce::String ((juce::int64) t.proAudioError) + ")")
                        + ", power saving " + juce::String (t.threadPowerSavingOff ? "off" : "NOT turned off") + " for it"
                        + " and " + juce::String (t.appPowerSavingOff ? "off" : "NOT turned off") + " for the app"
                        + ", priority " + juce::String (t.priorityBefore) + " -> " + juce::String (t.priorityAfter) + ".");

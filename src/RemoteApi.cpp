@@ -109,7 +109,9 @@ void RemoteApi::pedal (int sw, bool isDown)
 juce::String RemoteApi::gearNamesReport()
 {
     readLists();
-    return "Gear names: " + (gearNames.empty() ? juce::String ("none of your own yet")
+    // Under a heading of its own (7 Dec 2026): Tom looked for this line and could not find it at the end of the Remote screen part.
+    return juce::String ("\nGEAR NAMES (your own names on the effect faces)\n")
+         + "Gear names: " + (gearNames.empty() ? juce::String ("none of your own yet")
                                                 : juce::String ((int) gearNames.size()) + " of your own")
          + " (the file " + gearnames::fileName + " in Documents, GigRig; docs/remote.md).\n";
 }

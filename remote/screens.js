@@ -627,14 +627,15 @@ const trimFader = (label, value, min, max, change) =>
     place();
 
     let from = null, lastTap = 0;
-    track.addEventListener ('pointerdown', (ev) => { track.setPointerCapture (ev.pointerId); from = { y: ev.clientY, v, moved: false }; GR.dragging++; track.classList.add ('moving'); });
+    track.addEventListener ('pointerdown', (ev) => { track.setPointerCapture (ev.pointerId); from = GR.fineStart ({ y: ev.clientY, v, moved: false }, -ev.clientY, ev.clientX); GR.dragging++; track.classList.add ('moving'); });
     track.addEventListener ('pointermove', (ev) =>
     {
         if (! from) return;
         const dy = from.y - ev.clientY;
         if (! from.moved && Math.abs (dy) < 4) return;
+        if (! from.moved) GR.fineStart (from, -ev.clientY, ev.clientX);
         from.moved = true;
-        v = Math.round (GR.clamp (from.v + dy / (track.clientHeight || 1) * (max - min), min, max) * 10) / 10;
+        v = Math.round (GR.clamp (from.v + GR.fineMove (from, -ev.clientY, ev.clientX, track) / (track.clientHeight || 1) * (max - min), min, max) * 10) / 10;
         place();
         change (v, false);
     });
@@ -644,7 +645,7 @@ const trimFader = (label, value, min, max, change) =>
         const moved = from.moved;
         from = null;
         GR.dragging = Math.max (0, GR.dragging - 1);
-        track.classList.remove ('moving');
+        track.classList.remove ('moving', 'fine');
         if (moved) { change (v, true); return; }
         const t = Date.now();
         if (t - lastTap < 380) { v = 0; place(); change (v, true); }
