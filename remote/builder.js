@@ -278,15 +278,19 @@ function switchesPage (root, d)
         const what = GR.describe (code);
         const extras = d.links.filter ((l) => l.src === switchSource (bank, sw) && GR.linkKnown (l.tgt));
         const own = GR.ownJob (sw);
-        const idle = ! what.short && ! extras.length && ! own;
+        // What the effects do with this switch (Tom, 7 Dec 2026: drives on FX D and FX E showed on the Effects screen's Switches
+        // page and not here). Shown only: an effect's switch is set on the Effects screen.
+        const fx = (GR.state.switches[sw] || {}).effects || '';
+        const idle = ! what.short && ! extras.length && ! own && ! fx;
         const who = what.track === null ? '' : what.track < 0 ? 'Cur' : 'T' + (what.track + 1);
 
         const colour = what.track !== null ? trackColour (what.track) : what.short && what.short !== 'Bank' ? pageColours.switches : extras.length ? trackColour (GR.linkTrack (extras[0].tgt)) : '';
         return hue (h ('button', { class: 'pad build' + (idle ? ' idle' : ''), 'data-foot': sw, onclick: () => go ({ kind: 'switch', bank, sw }) },
             h ('span', { class: 'pad-n', text: GR.padNumber (sw) }),
             h ('span', { class: 'pad-who', text: who }),
-            h ('span', { class: 'pad-fn', text: what.short || (extras.length ? '' : own || 'None') }),
-            extras.map ((l) => h ('span', { class: 'pad-fx', text: '+ ' + GR.linkTarget (l.tgt) }))), colour);
+            h ('span', { class: 'pad-fn', text: what.short || (extras.length ? '' : fx ? 'Effect' : own || 'None') }),
+            extras.map ((l) => h ('span', { class: 'pad-fx', text: '+ ' + GR.linkTarget (l.tgt) })),
+            fx ? h ('span', { class: 'pad-fx', text: fx }) : null), colour);
     };
 
     paint (root, pageColours.switches);

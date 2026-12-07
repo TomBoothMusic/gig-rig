@@ -153,7 +153,8 @@ struct MixChannelSetup
     fx::ChainModel iemVerb;
     RecordPoint record = RecordPoint::afterLooper;
     int directReturn = -1;              // sound-crew direct out: this channel alone (live and looped, before its EQ) on a return; -1 = none
-    bool link = false;                  // stereo: the next channel is this one's right side and follows every setting (this one pans left, that one right)
+    bool link = false;                  // stereo: another channel is this one's right side and follows every setting (this one pans left, that one right)
+    int linkTo = -1;                    // which channel carries the right side while link is set: -1 = the next one along (as always), else its index (7 Dec 2026: any channel can go stereo)
     fx::ChainModel strip;               // gate, enhancer, warmth, mixeq | mixcomp, the 1176-style compressor (comp), the LA-2A style one (la2a)
     StripOrder order = standardStripOrder;      // the order the sound meets those blocks (3 Dec 2026); the strip itself stays in the order above
     /** The key of this channel's own compressor (the mixcomp at stripComp), Tom, 4 Dec 2026: another channel
@@ -216,6 +217,27 @@ struct MixerSetup
     std::array<MixFxSetup, numMixFx> fx;
     std::array<MixOutputSetup, numMixOutputs> output;
 };
+
+/** Stereo channels (7 Dec 2026, Tom: any channel goes stereo by choosing its two sockets, whatever sits beside it). The channel
+    that carries c's right side, or -1 when c is not the left side of a stereo channel. */
+inline int stereoRightOf (const MixerSetup& s, int c) noexcept
+{
+    if (c < 0 || c >= numMixChannels || ! s.channel[(size_t) c].link)
+        return -1;
+
+    const int r = s.channel[(size_t) c].linkTo >= 0 ? s.channel[(size_t) c].linkTo : c + 1;
+    return r < numMixChannels && r != c ? r : -1;
+}
+
+/** The channel c carries the right side of, or -1 when c is a channel of its own. */
+inline int stereoLeftOf (const MixerSetup& s, int c) noexcept
+{
+    for (int l = 0; l < numMixChannels; ++l)
+        if (l != c && stereoRightOf (s, l) == c)
+            return l;
+
+    return -1;
+}
 
 /** The filters block of a mixer effect went on 7 Dec 2026 (Tom: its EQ has an HPF and an LPF already, so two more
     cuts are "null and void"). A set-up saved with wet cuts keeps its sound: they move into the HPF and LPF of the

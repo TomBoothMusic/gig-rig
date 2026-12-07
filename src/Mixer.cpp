@@ -136,7 +136,11 @@ namespace
         t << "iemset=1\n";   // marks a file written since the in-ear channels were mended (30 Nov 2026)
         t << "record=" << recordWords[(int) s.record] << "\n";
         t << "direct=" << (s.directReturn + 1) << "\n";
-        t << "link=" << (s.link ? 1 : 0) << "\n";
+        // A right side that is not the next channel along (7 Dec 2026) has a line of its own, and link= stays 0, so a build
+        // from before it reads two ordinary channels and never pairs this one with whatever sits beside it.
+        t << "link=" << (s.link && s.linkTo < 0 ? 1 : 0) << "\n";
+        if (s.link && s.linkTo >= 0)
+            t << "stereowith=" << (s.linkTo + 1) << "\n";
         t << "reclevel=" << num (s.recDb) << "\n";
         t << "recpan=" << num (s.recPan) << "\n";
         if (s.order != standardStripOrder)     // written only when rearranged, so a file in the standard order reads as it always did
@@ -265,6 +269,7 @@ namespace
             ch.fxDb = start.fxDb;
             ch.record = start.record;
             ch.link = false;
+            ch.linkTo = -1;
 
             for (int d = 0; d < 7; ++d)
                 if (auto& other = s.channel[(size_t) d]; oldChannel[(size_t) d] && other.iem == start.iem)
@@ -365,7 +370,12 @@ namespace
                 // A file from before the in-ear channels has no iem line: every channel in it is an ordinary one, as it was.
                 ch.iem = juce::jlimit (0, numMixMonitors, sec.values["iem"].getIntValue());
                 oldChannel[(size_t) c] = ! has ("iemset");
-                if (has ("link"))    ch.link = b ("link") && c + 1 < numMixChannels;
+                if (has ("link"))    { ch.link = b ("link") && c + 1 < numMixChannels; ch.linkTo = -1; }
+                if (has ("stereowith"))
+                {
+                    const int r = sec.values["stereowith"].getIntValue() - 1;
+                    if (r >= 0 && r < numMixChannels && r != c) { ch.link = true; ch.linkTo = r; }
+                }
                 if (has ("direct"))  ch.directReturn = juce::jlimit (-1, 7, sec.values["direct"].getIntValue() - 1);
                 if (has ("record"))
                     for (int r = 0; r < numRecordPoints; ++r)
@@ -1004,19 +1014,30 @@ void Mixer::setRecord (const MixRecordSetup& s)
 
 void Mixer::followLinks()
 {
-    // A linked pair is one stereo channel: the right side takes every setting from the left
-    // except its name and socket; the left pans left and the right pans right.
-    for (int c = 0; c + 1 < numMixChannels; ++c)
+    // A stereo channel is two channels inside the rig: the right side takes every setting from the left
+    // except its name and socket; the left pans left and the right pans right. The right side is the
+    // next channel along, or (7 Dec 2026) whichever channel the left one names.
+    std::array<bool, numMixChannels> carries {};
+
+    for (int c = 0; c < numMixChannels; ++c)
     {
         auto& left = now.channel[(size_t) c];
 
-        if (c > 0 && now.channel[(size_t) c - 1].link)
-            left.link = false;                              // a right side cannot start a pair of its own
+        if (left.link && left.linkTo == c + 1)
+            left.linkTo = -1;                               // the next one along is the plain way to say it
 
-        if (! left.link)
+        const int r = carries[(size_t) c] ? -1 : stereoRightOf (now, c);
+
+        // A right side cannot start a pair of its own, nor can one channel be the right side of two,
+        // and a left side that is already settled is never taken as somebody's right.
+        if (r < 0 || carries[(size_t) r] || (r < c && now.channel[(size_t) r].link))
+        {
+            left.link = false;
+            left.linkTo = -1;
             continue;
+        }
 
-        auto& right = now.channel[(size_t) c + 1];
+        auto& right = now.channel[(size_t) r];
         const auto name = right.name;
         const int socket = right.socket;
         left.pan = -1.0f;
@@ -1025,11 +1046,11 @@ void Mixer::followLinks()
         right.name = name;
         right.socket = socket;
         right.link = false;
+        right.linkTo = -1;
         right.pan = 1.0f;
         right.recPan = 1.0f;
+        carries[(size_t) r] = true;
     }
-
-    now.channel[(size_t) numMixChannels - 1].link = false;
 }
 
 void Mixer::setChannel (int c, const MixChannelSetup& s)
@@ -1037,26 +1058,28 @@ void Mixer::setChannel (int c, const MixChannelSetup& s)
     if (c < 0 || c >= numMixChannels)
         return;
 
-    const bool wasPaired = now.channel[(size_t) c].link || (c > 0 && now.channel[(size_t) c - 1].link);
+    const int leftBefore = stereoLeftOf (now, c), rightBefore = stereoRightOf (now, c);
+    const bool wasPaired = rightBefore >= 0 || leftBefore >= 0;
 
-    if (c > 0 && now.channel[(size_t) c - 1].link)
+    if (leftBefore >= 0)
     {
         // A change made on the right side of a stereo pair is a change to the pair.
-        auto& left = now.channel[(size_t) c - 1];
+        auto& left = now.channel[(size_t) leftBefore];
         const auto name = left.name;
-        const int socket = left.socket;
+        const int socket = left.socket, to = left.linkTo;
         left = s;
         left.name = name;
         left.socket = socket;
         left.link = true;
+        left.linkTo = to;
         now.channel[(size_t) c].name = s.name;
         now.channel[(size_t) c].socket = s.socket;
     }
     else
     {
         // Unlinking leaves both sides in the middle again, not hard left and right.
-        if (now.channel[(size_t) c].link && ! s.link && c + 1 < numMixChannels)
-            now.channel[(size_t) c + 1].pan = now.channel[(size_t) c + 1].recPan = 0.0f;
+        if (rightBefore >= 0 && ! s.link)
+            now.channel[(size_t) rightBefore].pan = now.channel[(size_t) rightBefore].recPan = 0.0f;
 
         now.channel[(size_t) c] = s;
 
@@ -1065,6 +1088,11 @@ void Mixer::setChannel (int c, const MixChannelSetup& s)
     }
 
     followLinks();
+
+    // The other side of the pair, as it was and as it is now, has changed too.
+    for (const int other : { leftBefore, rightBefore, stereoRightOf (now, c) })
+        if (other >= 0 && other != c && other != c - 1 && other != c + 1)
+            pushChannel (other);
 
     if (c > 0)                      pushChannel (c - 1);
     if (c + 1 < numMixChannels)     pushChannel (c + 1);
@@ -1106,7 +1134,7 @@ juce::String Mixer::channelName (int c) const
 float Mixer::sendDb (int c, int f) const noexcept
 {
     // The right side of a stereo pair follows the left in this too.
-    const int from = c > 0 && now.channel[(size_t) c - 1].link ? c - 1 : c;
+    const int left = stereoLeftOf (now, c), from = left >= 0 ? left : c;
     return songHas[(size_t) from][(size_t) f] ? songDb[(size_t) from][(size_t) f] : now.channel[(size_t) c].fxDb[(size_t) f];
 }
 
@@ -2423,7 +2451,7 @@ juce::String Mixer::reportText() const
                                   + (ch.strip.slots[stripComp].on ? " (it ducks this channel, live and looped, after the looper)" : " (not working: the compressor is off)")
                               : juce::String())
           << ", 1176 style " << (ch.strip.slots[stripInsert].on ? "on" : "off") << scHpfWords (ch.strip.slots[stripInsert])
-          << ", LA-2A style " << (ch.strip.slots[stripOpto].on ? "on" : "off") << scHpfWords (ch.strip.slots[stripOpto]) << (ch.link ? ", STEREO with the next channel" : "");
+          << ", LA-2A style " << (ch.strip.slots[stripOpto].on ? "on" : "off") << scHpfWords (ch.strip.slots[stripOpto]) << (stereoRightOf (now, c) >= 0 ? ", STEREO, its right side on channel " + juce::String (stereoRightOf (now, c) + 1) + " (socket " + (now.channel[(size_t) stereoRightOf (now, c)].socket >= 0 ? juce::String (now.channel[(size_t) stereoRightOf (now, c)].socket + 1) : juce::String ("none")) + ")" : juce::String());
         if (ch.order != standardStripOrder)
             t << ", REARRANGED: " << stripOrderWords (ch.order);
         t

@@ -909,11 +909,11 @@ void MixerPanel::rebuildDetail()
     if (s.kind == Kind::channel)
     {
         const auto& c = now.channel[(size_t) index];
-        const bool rightSide = index > 0 && now.channel[(size_t) index - 1].link;
+        const bool rightSide = stereoLeftOf (now, index) >= 0;
         const int lead = rightSide ? index - 1 : index;
         detailTitle.setText ("Ch " + juce::String (index + 1) + ": " + c.name + (c.on ? "" : "  (off)")
                              + (rightSide ? "   (R of ch " + juce::String (index) + ")"
-                                : c.link ? "   (L, linked with ch " + juce::String (index + 2) + ")" : juce::String())
+                                : c.link ? "   (L, linked with ch " + juce::String (stereoRightOf (now, index) + 1) + ")" : juce::String())
                              + (c.iem > 0 ? "   IEM send to Mon " + juce::String (c.iem) + " " + now.output[(size_t) c.iem].name + " (pre-fader, not in main)" : juce::String()),
                              juce::dontSendNotification);
 

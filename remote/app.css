@@ -1619,3 +1619,33 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 
 /* 7 Dec 2026: "L from" and "R from" stay on one line. */
 .ch-from label { white-space: nowrap; }
+
+/* ---- 7 Dec 2026, Tom's look at the faces on the tablet held upright (and the phone, which was worse) ---- */
+/* The round fuzz: every size is a share of the circle (--D), so it is the same drawing on a phone, a tablet and the board. The rubber
+   pad is a wedge from the middle that follows the circle's edge round the bottom, a rim of red outside it; the switch and the maker's
+   plate sit low on it, as on the real one. */
+.f-fuzz.gf-round { --D: min(100cqi, 372px); width: var(--D); border-radius: 50%; position: relative; padding: calc(var(--D) * .11) calc(var(--D) * .075) 0; }
+.f-fuzz .gf-row { flex-wrap: nowrap; gap: 0; align-items: flex-start; }
+.f-fuzz .gl-col { margin-top: calc(var(--D) * .02); min-width: 0; } .f-fuzz .gl-col .gl-row { flex-wrap: nowrap; gap: calc(var(--D) * .03); margin-top: calc(var(--D) * .015); }
+.f-fuzz .gk-size-L .gk-dial { --d: calc(var(--D) * .225); } .f-fuzz .gk-size-S .gk-dial { --d: calc(var(--D) * .125); margin: 0; }
+.f-fuzz .gk-cap { font-size: clamp(8px, calc(var(--D) * .028), 11px); } .f-fuzz .gk-val { font-size: clamp(9px, calc(var(--D) * .032), 12px); }
+.f-fuzz .gf-words b.gf-art { width: calc(var(--D) * .5); margin: calc(var(--D) * -.02) calc(var(--D) * -.1) calc(var(--D) * -.05); }
+.f-fuzz .gf-base { position: absolute; inset: 0; width: auto; margin: 0; padding: 0 0 calc(var(--D) * .215); flex-direction: column; justify-content: flex-end; align-self: auto;
+    clip-path: polygon(41% 51%, 59% 51%, 85% 100%, 15% 100%); -webkit-mask: radial-gradient(closest-side, #000 92.5%, #0000 93.5%); mask: radial-gradient(closest-side, #000 92.5%, #0000 93.5%); }
+.f-fuzz .gf-fsw { width: calc(var(--D) * .12); height: calc(var(--D) * .12); } .f-fuzz .gf-fsw::before { inset: calc(var(--D) * -.014); }
+.f-fuzz .gf-brandline { position: absolute; left: 50%; top: 81.5%; transform: translateX(-50%); margin: 0; white-space: nowrap; z-index: 1; padding: calc(var(--D) * .008) calc(var(--D) * .06) calc(var(--D) * .014); font-size: clamp(7px, calc(var(--D) * .024), 9px); }
+.f-fuzz .gf-foot { position: absolute; left: 0; right: 0; bottom: 0; width: auto; z-index: 1; } .f-fuzz .gf-plain { padding: 0; min-height: calc(var(--D) * .06); font-size: 10px; }
+
+/* The harmony pedal: its name and switch stand clear of the Key and Hold controls above them. */
+.f-harm .gf-base { margin-top: 18px; } .f-harm.gf-stomp { padding-bottom: 10px; }
+@container (max-width: 460px) { .f-harm .gf-row { gap: 6px 10px; } .f-harm .gb { flex-wrap: nowrap; } .f-harm .gb-btn { padding: 0 6px; font-size: 11px; } .f-harm .gd-win { min-width: 84px; } .f-harm .gf-base { gap: 16px; } }
+
+/* The tape echo on a narrow screen: the three small knobs get a row of their own under the green panels, and on a phone the Mode
+   selector too, so no name runs into its neighbour. */
+@container (max-width: 760px) {
+    .f-echo .gf-row.first { flex-wrap: wrap; justify-content: center; } .f-echo .gf-row.first > .gl-black { order: 2; flex-basis: 100%; justify-content: center; align-self: auto; }
+    .f-echo .gk-cap { letter-spacing: .04em; } .f-echo .gl-green { padding: 8px 10px 4px; } }
+@container (max-width: 520px) {
+    .f-echo .gf-row.first > .gl-green { flex: 1 1 100%; } .f-echo .gk-size-M .gk-dial { --d: 54px; } .f-echo .gk-cap { font-size: 9px; }
+    .f-echo .gl-green .gl-row { gap: 2px; justify-content: space-between; } .f-echo .gf-power { font-size: 9px; padding: 0 4px; } .f-echo .gk-size-M .gk-cap { font-size: 8px; letter-spacing: 0; } }
+@container (max-width: 900px) { .f-echo .gk-size-M .gk-cap { letter-spacing: .03em; } }

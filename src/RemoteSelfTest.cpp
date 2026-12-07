@@ -143,6 +143,15 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                "remote: the live part has the six tracks, and no mixer meters while the mixer is off");
 
         {
+            // The Tap switch's tempo reaches the screens (live "tap"), with no audio device open: this engine has none.
+            const bool none = (double) api.live()["tap"] == 0.0;
+            engine.effects().tap (50000.0);
+            engine.effects().tap (50500.0);
+            check (none && std::abs ((double) api.live()["tap"] - 120.0) < 0.05,
+                   "remote: two taps half a second apart reach the screens as 120 BPM tapped (live, tap), with no audio device running");
+        }
+
+        {
             // The board's screen lights the switch a foot is on and shows which one was stepped on last (live "feet").
             const auto feet = [&api] { return api.live()["feet"]; };
             const int pressesBefore = (int) feet()["p"][2];
@@ -325,22 +334,42 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                    "remote: channels 10 to 12 are marked spare, and a channel's socket is chosen from the page (mix.ch, socket), 0 for none, a socket that does not exist refused");
         }
 
-        // Stereo (7 Dec 2026): a channel and the next one as one stereo channel, set from the page.
+        // Stereo (7 Dec 2026): any channel as one stereo channel, set from the page; a spare channel not in use carries its right side.
         {
-            const auto left = mixer.setup().channel[9], right = mixer.setup().channel[10];
+            const auto whole = mixer.setup();
             cmd ("{\"op\":\"mix.ch\",\"c\":9,\"key\":\"socket\",\"value\":3}");
+            const auto rightName = mixer.setup().channel[10].name;
             const bool made = fine (cmd ("{\"op\":\"mix.ch\",\"c\":9,\"key\":\"link\",\"value\":true}")) && mixer.setup().channel[9].link && mixer.setup().channel[9].pan == -1.0f
-                                && mixer.setup().channel[10].pan == 1.0f && mixer.setup().channel[10].socket == 3 && mixer.setup().channel[10].name == right.name
-                                && (bool) api.state()["mixer"]["channels"][9]["link"] && (bool) api.state()["mixer"]["channels"][10]["linked"];
-            const bool refused = ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":6,\"key\":\"link\",\"value\":true}")) && ! mixer.setup().channel[6].link && mixer.setup().channel[7].iem == 1
+                                && mixer.setup().channel[10].pan == 1.0f && mixer.setup().channel[10].socket == 3 && mixer.setup().channel[10].name == rightName
+                                && (bool) api.state()["mixer"]["channels"][9]["link"] && (bool) api.state()["mixer"]["channels"][10]["linked"]
+                                && (int) api.state()["mixer"]["channels"][9]["right"] == 11;
+
+            // Tom's own case: channel 7 (Duo instrument) sits before an in-ear channel. It goes stereo all the same, on the last spare
+            // channel, and neither the in-ear channel after it nor the channel before it is touched.
+            const auto inEar = mixer.setup().channel[7];
+            const auto before6 = mixer.setup().channel[5];
+            cmd ("{\"op\":\"mix.ch\",\"c\":6,\"key\":\"socket\",\"value\":2}");
+            const bool anywhere = fine (cmd ("{\"op\":\"mix.ch\",\"c\":6,\"key\":\"link\",\"value\":true}")) && mixer.setup().channel[6].link && mixer.setup().channel[6].linkTo == 11
+                                    && mixer.setup().channel[11].on == mixer.setup().channel[6].on && mixer.setup().channel[11].pan == 1.0f && mixer.setup().channel[11].socket == 2
+                                    && mixer.setup().channel[7].iem == inEar.iem && mixer.setup().channel[7].pan == inEar.pan && mixer.setup().channel[7].faderDb == inEar.faderDb
+                                    && mixer.setup().channel[5].pan == before6.pan && mixer.setup().channel[5].on == before6.on
+                                    && (int) api.state()["mixer"]["channels"][6]["right"] == 12 && (bool) api.state()["mixer"]["channels"][11]["linked"]
+                                    && fine (cmd ("{\"op\":\"mix.ch\",\"c\":11,\"key\":\"socket\",\"value\":5}")) && mixer.setup().channel[11].socket == 4 && mixer.setup().channel[6].socket == 1;
+
+            // No spare left (10 and 11 carry a right side, 9 is a stereo channel): the next one is refused, in words. So are an in-ear channel and a right side.
+            const bool refused = ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"link\",\"value\":true}")) && ! mixer.setup().channel[0].link
                                    && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":10,\"key\":\"link\",\"value\":true}")) && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":7,\"key\":\"link\",\"value\":true}"))
                                    && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":11,\"key\":\"link\",\"value\":true}"));
             const bool undone = fine (cmd ("{\"op\":\"mix.ch\",\"c\":9,\"key\":\"link\",\"value\":false}")) && ! mixer.setup().channel[9].link
-                                  && mixer.setup().channel[9].pan == 0.0f && mixer.setup().channel[10].pan == 0.0f;
-            mixer.setChannel (9, left);
-            mixer.setChannel (10, right);
-            check (made && refused && undone,
-                   "remote: a channel is made stereo with the next one from the page (mix.ch, link): the next takes the next socket and pans right; an in-ear channel, a right side and the last channel are refused; mono again puts both pans back to the middle");
+                                  && mixer.setup().channel[9].pan == 0.0f && mixer.setup().channel[10].pan == 0.0f && ! mixer.setup().channel[10].on
+                                  && fine (cmd ("{\"op\":\"mix.ch\",\"c\":6,\"key\":\"link\",\"value\":false}")) && ! mixer.setup().channel[6].link && mixer.setup().channel[6].linkTo == -1
+                                  && mixer.setup().channel[6].pan == 0.0f && ! mixer.setup().channel[11].on && mixer.setup().channel[11].socket == -1
+                                  && (int) api.state()["mixer"]["channels"][6]["right"] == 0 && ! (bool) api.state()["mixer"]["channels"][11]["linked"];
+            mixer.setAll (whole);
+            check (made, "remote: a channel is made stereo from the page (mix.ch, link): its right side takes the next socket and pans right, and the state names the channel that carries it");
+            check (anywhere, "remote: a channel that sits before an in-ear channel goes stereo too: a spare channel carries its right side, R from is set on it, and the channels beside it are not touched");
+            check (refused && undone,
+                   "remote: with no spare channel left a stereo channel is refused, as are an in-ear channel and a right side; mono again puts the pans back to the middle and frees the spare channel");
         }
 
         // The compressor's key (4 Dec 2026): another channel's number, 0 for none, never its own.
@@ -1041,6 +1070,9 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                "remote server: anything that is not one of the page's files or the four addresses is refused");
 
         // ---- the addresses offered to a phone: only ones it can reach (Tom, 30 Nov 2026: Windows offered a group number and a dead socket) ----
+        check (RemoteServer::mostConnections >= 6 * 8 && RemoteServer::idleAllowanceMs (6) == 30000 && RemoteServer::idleAllowanceMs (RemoteServer::mostConnections / 2 + 1) == 3000
+                 && RemoteServer::idleAllowanceMs (RemoteServer::mostConnections - 1) == 1000,
+               "remote: the server has room for eight browsers at once, and lets quiet connections go sooner as it fills");
         {
             using Kind = RemoteServer::AddressKind;
             juce::Array<juce::IPAddress> all;

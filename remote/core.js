@@ -1065,7 +1065,8 @@ function liveTick()
 
     const known = lo.bpm > 0;
     [...liveHead.beat.children].forEach ((d, i) => { d.className = known && lo.running && i === lo.beat ? (i === 0 ? 'one' : 'on') : ''; });
-    liveHead.tempo.textContent = known ? lo.bpm.toFixed (1) + ' BPM' : 'no tempo yet';
+    // No loop yet: a tapped tempo (the board's Tap switch, for the synced delays) shows here, marked as tapped.
+    liveHead.tempo.textContent = known ? lo.bpm.toFixed (1) + ' BPM' : l.tap > 0 ? l.tap.toFixed (1) + ' BPM tap' : 'no tempo yet';
     liveHead.dot.className = 'dot ' + (GR.lost ? 'bad' : l.open || GR.demo ? 'ok' : 'warn');
     liveHead.dot.title = GR.lost ? 'No answer from the rig' : l.open ? 'Connected, audio running' : 'Connected, but the rig has no audio device open';
 

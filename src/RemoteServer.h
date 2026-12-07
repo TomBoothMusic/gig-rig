@@ -65,6 +65,11 @@ public:
         a word in the report go into leftOut. No network in here: the self-test checks it. */
     static juce::StringArray usable (const juce::Array<juce::IPAddress>& all, juce::StringArray* leftOut = nullptr);
 
+    /** How many connections are answered at once (7 Dec 2026: 24 before; a browser takes up to six, and the board's screen,
+        a tablet, a phone and the laptop may all be looking), and how long a quiet one is kept with 'open' of them taken. */
+    static constexpr int mostConnections = 96;
+    static int idleAllowanceMs (int open) noexcept;
+
     /** Message thread: writes the two JSON texts afresh. The timer does this by itself; the self-test calls it. */
     void refreshNow();
 
@@ -97,7 +102,7 @@ private:
     RemoteApi& api;
     juce::StreamingSocket listener;
     std::atomic<bool> listening { false };
-    std::atomic<int> boundPort { 0 }, requests { 0 }, openConnections { 0 };
+    std::atomic<int> boundPort { 0 }, requests { 0 }, openConnections { 0 }, mostOpen { 0 }, turnedAway { 0 };
     std::atomic<juce::int64> lastRequestMs { 0 };
 
     mutable std::mutex textLock;

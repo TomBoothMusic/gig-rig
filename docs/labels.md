@@ -221,7 +221,8 @@ for an effect or an output), then the button down the left that holds the contro
 | **Return** (a mixer effect) | Level back into the main mix |
 | **Filters** (a mixer effect) | Cuts. Gone since 7 Dec 2026: the effect's **EQ** page has the HPF and LPF. |
 | **Sends** (a mixer effect) | Where the effect goes, as faders: **Main** is its level back into the main mix (its return), then each monitor. |
-| **Mode: Stereo**, **Mono** (a channel's Input page) | The button that makes this channel stereo: one strip and one fader for two sockets. It reads what the channel is now. |
+| **Mode: Stereo**, **Mono** (a channel's Input page) | The button that makes this channel stereo: one strip and one fader for two sockets. It reads what the channel is now. Any channel but an in-ear one. |
+| **BPM tap** (top bar; the Looper screen's Tap pad reads **Tap 120.0**) | The tempo tapped on the Tap switch, in use for the synced delays until a loop sets the tempo. |
 | **L from** | The socket the left side of a stereo channel listens to (**From** on a mono channel). |
 | **stereo** (under a strip's name) | This strip is a stereo channel. |
 | **R from** | The socket the right side of a stereo channel listens to. |
