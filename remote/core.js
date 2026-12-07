@@ -110,6 +110,8 @@ const real =
 {
     queue: Promise.resolve(),
     stateV: -1,
+    waiting: 0,     // orders made and not yet answered
+    orders: 0,      // every order ever made
 
     async get (path)
     {
@@ -128,7 +130,10 @@ const real =
             return r.json();
         };
 
-        const p = real.queue.then (run, run);
+        // Counted, so the page never takes in a copy of the rig that is older than an order still on its way (see tick).
+        real.waiting++;
+        real.orders++;
+        const p = real.queue.then (run, run).finally (() => { real.waiting--; });
         real.queue = p.catch (() => {});
         return p;
     },
@@ -141,9 +146,14 @@ const real =
         startCheckAtPowerOn (l.l);
         openEffectOnHold (l.l);
 
-        if (l.v !== real.stateV)
+        // A fader moved fast leaves orders still on their way when the finger lifts. A copy of the rig read in between holds
+        // a place the fader has already left, and drawing it made the fader wiggle before it settled (Tom, 7 Dec 2026).
+        // So the rig's copy is only taken in once every order has been answered, and never one read while an order went out.
+        if (l.v !== real.stateV && ! GR.ordersWaiting())
         {
+            const before = real.orders;
             const s = await real.get ('/api/state');
+            if (before !== real.orders || GR.ordersWaiting()) return false;
             real.stateV = s.v;
             GR.state = s.s;
             return true;
@@ -195,19 +205,27 @@ GR.send = async (c, quiet) =>
 const pending = new Map();
 let pendingTimer = 0;
 
+// On a slow link the next lot waits for the last to be answered, so the rig is never sent a queue of places the fader has left.
+let valuesOut = 0;
+
+const sendValuesNow = () =>
+{
+    pendingTimer = 0;
+    if (valuesOut > 0 || pending.size === 0) return;
+    const all = [...pending.values()];
+    pending.clear();
+    valuesOut = all.length;
+    all.forEach ((x) => GR.send (x, true).finally (() => { if (--valuesOut === 0 && pending.size > 0 && ! pendingTimer) sendValuesNow(); }));
+};
+
 GR.sendValue = (key, c) =>
 {
     pending.set (key, c);
-
-    if (! pendingTimer)
-        pendingTimer = setTimeout (() =>
-        {
-            pendingTimer = 0;
-            const all = [...pending.values()];
-            pending.clear();
-            all.forEach ((x) => GR.send (x, true));
-        }, 50);
+    if (! pendingTimer && valuesOut === 0) pendingTimer = setTimeout (sendValuesNow, 50);
 };
+
+/** True while an order has been made and not yet answered. */
+GR.ordersWaiting = () => pending.size > 0 || valuesOut > 0 || (backend === real && real.waiting > 0);
 
 /** An order that says nothing on the screen whatever comes back (a page asking again every second, as the Board check does). */
 GR.sendQuiet = (c) => backend.cmd (c).catch (() => ({ ok: false }));

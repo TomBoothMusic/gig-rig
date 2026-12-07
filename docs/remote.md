@@ -386,6 +386,11 @@ fader's cap is ringed in white while it is geared down. Come back to the fader a
 are not changed (they already have a long throw), nor are the EQ curve's points. (`GR.fineMove` in `remote/core.js`; looks and
 feel only, the same orders.)
 
+**A fader stays where the finger left it (7 Dec 2026).** A fader moved fast sends its places faster than a slow Wi-Fi link
+answers them. The page now waits until the rig has answered every order before it reads the rig again, and sends the next
+place only when the last was answered, so a fader no longer wiggles through old places after the finger lifts (`GR.ordersWaiting`
+in `remote/core.js`).
+
 **The keys belong to the screen they are typed on.** A keyboard only reaches the browser of the
 device it is plugged into: the laptop's arrow keys move a control picked on the laptop's own
 browser page, never one picked on a tablet (Tom tried exactly that on 7 Dec 2026, and nothing
