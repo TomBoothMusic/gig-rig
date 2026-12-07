@@ -328,6 +328,59 @@ Trim comes first in the channel, before the looper hears it, so a loop is record
 trimmed level and comes back as loud as the playing it was made from. Set the Trims before a
 song: moving one later does not move loops already recorded.
 
+### Gain: the interface's own preamp knob, beside Trim (7 December 2026)
+
+*Built as a place-holder. No interface can be set from the rig yet, so on every rig today the Gain
+knob is dimmed and says **No control**. Nothing is lost by that: Trim works as it always has.*
+
+**Trim** is a sum the rig does on sound that is already inside it. **Gain** is the knob on the
+interface's microphone preamp, before the sound is turned into numbers. If Gain is too low the
+sound is noisy, if it is too high it clips, and no Trim can mend either afterwards. So the right way
+round is: Gain first, until the loudest playing is healthy without clipping, then Trim for the fine
+setting against the two marks on the meter.
+
+Tom wants Gain on the screen beside Trim and saved with the act, so that a gig's gains come back
+with its mix. Whether the rig can turn that knob depends on the interface, and that is not proven
+on Linux yet. So it was built in two halves:
+
+- **The knob, its place in the act and all the rules** are in the app now.
+- **The piece that talks to one make of interface** (a "backend") is not written. There is a marked
+  place for it. Until one exists the rig has "no control".
+
+**Where it is.** A channel's page, **Input**: the **Gain** knob is left of the Trim fader. On the
+laptop's Mixer tab it is the **Gain** slider beside Trim.
+
+**While there is no control (today):** the knob is dimmed, says **No control** and cannot be
+turned. The rig refuses the order with a sentence that points at Trim, saves nothing and sends
+nothing. Set the gain on the interface itself, "somewhere close to the ballpark" (Tom), and use Trim.
+
+**Once an interface can be set, these rules already hold** (each is a check in the self-test, run
+against a pretend interface):
+
+- A Gain you set reaches the preamp of that channel's socket at once, and is saved in the act
+  (one line, `gain=`, in the channel's part of the file).
+- **A channel whose Gain has never been set leaves its preamp alone.** The knob says **Not set**.
+  So an act saved before Gain existed moves no preamp when it is loaded, ever.
+- The knob's range is the interface's own (for example 0 to 69 dB); a saved figure outside it is
+  brought inside.
+- A preamp belongs to a socket. If two channels are on one socket, the lowest-numbered ordinary
+  channel that is switched on sets its Gain. An in-ear channel (it shares its voice's socket) has no
+  Gain knob. A socket with no preamp the rig can set (a line input) shows **No control**.
+- With the mixer off the rig leaves the preamps alone.
+- Gain never changes a sum inside the rig: a rig that sets a Gain sends every return exactly what a
+  rig with no control sends. Only the interface's own preamp changes.
+- **48 V** (phantom power) has no switch on any screen yet. Tom's rule for when it gets one: the app
+  asks "are you sure" before 48 V switches on, every time, so loading an act must never switch it on
+  by itself.
+
+**The report** has a **PREAMP GAIN** part: "no control", or the interface's name and each socket's
+gain. A channel's line in the MIXER part adds `preamp gain` once one is saved.
+
+**If the chosen interface turns out not to be controllable from Linux** (Tom: "I'd probably just
+stick with Trim"): nothing has to be taken out for the rig to be right, because with no backend the
+knob does nothing. To take the dimmed knob off the screens as well, change one word in the code
+(`showWithoutControl` in `src/PreampControl.h`, to `false`).
+
 ### Where a monitor takes its sends from
 
 Press **Monitor 1** or **Monitor 2**. **From where in each channel** has three choices:
@@ -920,7 +973,8 @@ file the words are `switch CTL4 = chain 2 / toe switch`.
   tied together, a stereo main mix by default (mono for now).
 - Looping a duo partner (Tom wants the option later): today a loop returns to the channel of
   the socket it was recorded from, so it already works for any socket a track records.
-- Remote preamp gain: that needs the real interface.
+- Remote preamp gain: the knob and its rules are built ("Gain", above), the piece that talks to the
+  interface is not: that needs the real interface.
 - The tablet's simple everyday view. This tab is the workstation view.
 
 ## For developers

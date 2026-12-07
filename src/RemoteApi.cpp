@@ -342,6 +342,14 @@ juce::var RemoteApi::mixerJson()
     }
     m->setProperty ("monitorSets", strings (monitorList));
     m->setProperty ("offDb", (double) mixOffDb);
+    {
+        // The interface's preamp Gain (src/PreampControl.h): whether the rig can set it, and whether the knob is drawn while it cannot.
+        auto* p = obj();
+        p->setProperty ("control", engine.preamps().hasControl());
+        p->setProperty ("name", engine.preamps().name());
+        p->setProperty ("show", engine.preamps().hasControl() || PreampControl::showWithoutControl);
+        m->setProperty ("preamp", juce::var (p));
+    }
     m->setProperty ("warnings", strings (mixer.warnings()));
 
     juce::Array<juce::var> channels, effects, outputs;
@@ -358,6 +366,16 @@ juce::var RemoteApi::mixerJson()
         o->setProperty ("socket", ch.socket + 1);
         o->setProperty ("spare", c >= firstSpareChannel);   // channels 10 to 12 (4 Dec 2026): the faders page leaves one out until it is switched on
         o->setProperty ("trim", tidy (ch.trimDb));
+        {
+            // The interface's preamp Gain (7 Dec 2026, src/PreampControl.h). gainOk: the rig can set it for this channel;
+            // gainSet false = never set, the preamp is as the interface has it.
+            const auto can = engine.preamps().forChannel (now, c);
+            o->setProperty ("gain", tidy (juce::jmax (0.0f, ch.gainDb)));
+            o->setProperty ("gainSet", ch.gainDb >= 0.0f);
+            o->setProperty ("gainOk", can.gain);
+            o->setProperty ("gainMin", tidy (can.minDb));
+            o->setProperty ("gainMax", tidy (can.maxDb));
+        }
         o->setProperty ("mute", ch.mute);
         o->setProperty ("fader", tidy (ch.faderDb));
         o->setProperty ("pan", tidy (ch.pan));
@@ -2019,6 +2037,16 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         else if (key == "mute")         ch.mute = (bool) value;
         else if (key == "pan")          ch.pan = db (-1.0f, 1.0f);
         else if (key == "trim")         ch.trimDb = db (-24.0f, 24.0f);
+        else if (key == "gain")
+        {
+            // The interface's own preamp Gain. Refused in a sentence while the rig cannot set it (today: always), so nothing is
+            // saved that was never heard. The preamp itself is told by AudioEngine::tick, and at once just below.
+            if (const auto no = engine.preamps().refusal (now, i); no.isNotEmpty())
+                return no;
+
+            const auto can = engine.preamps().forChannel (now, i);
+            ch.gainDb = db (can.minDb, can.maxDb);
+        }
         else if (key == "on")           ch.on = (bool) value;
         else if (key == "socket")
         {
@@ -2147,6 +2175,7 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
             return "A channel has no \"" + key + "\".";
 
         mixer.setChannel (i, ch);
+        engine.preamps().follow (mixer.setup(), mixer.isOn());     // a Gain, a socket or an On that changed reaches the interface now, not at the next tick
         return {};
     }
 
