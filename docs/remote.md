@@ -67,6 +67,8 @@ recording loops in time at a gig.
 
 On a phone or tablet the **right-hand edge of every screen is a strip to scroll by** (it is
 the colour of the background). No slider or fader reaches into it, so a thumb there always scrolls and never moves a level.
+A screen stays where it was scrolled to when a button on it is pressed: the page puts the place back last, after the live
+lines are filled in (7 Dec 2026; before, the Tools screen crept down a little at each press).
 
 The eight buttons along the bottom (down the left side when a phone is on its side, and as big
 coloured tiles down the left on a tablet on its side and on the board's own screen; see "The
