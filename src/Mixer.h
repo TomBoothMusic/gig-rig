@@ -401,6 +401,7 @@ public:
     juce::StringArray presetNames (Preset kind) const;
     /** Uses another folder for presets (the self-test does, so it never touches Tom's files). */
     void setPresetRoot (const juce::File& folder)       { root = folder; }
+    juce::File presetRootInUse() const                  { return root; }
     /** Writes the starter presets, each only if no file of that name is there. Returns how many it wrote. */
     int writeStarterPresets();
 
@@ -416,6 +417,13 @@ public:
     juce::String loadMonitors (const juce::String& name);
     juce::String saveOutput (int output, const juce::String& name);
     juce::String loadOutput (int output, const juce::String& name);
+
+    /** Takes a saved act, venue or monitor set-up off the lists (Tom, 8 Dec 2026). Nothing is destroyed: the file is moved into
+        the folder "Deleted" beside it with the day and time in its name (a venue's last-time copy goes with it), so it can be
+        put back by hand. It changes nothing that is heard and nothing that is loaded: the set-up in use stays as it is, marked
+        as changed, and Save writes it again. A starter set-up that was deleted is not written again. Returns an error, or nothing. */
+    juce::String removePreset (Preset kind, const juce::String& name);
+    static constexpr const char* deletedFolderName = "Deleted";
 
     /** Loads a venue (PA) preset the safe way: the new main chain fades in beside the old one
         over about a second, and the level never jumps up (a preset saved louder keeps the

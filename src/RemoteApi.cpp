@@ -2492,6 +2492,23 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         return error;
     }
 
+    if (op == "mix.forget")     // delete a saved act, venue or monitor set-up: moved into "Deleted" beside it, never destroyed (Tom, 8 Dec 2026)
+    {
+        const auto kind = c.getProperty ("kind", {}).toString();
+        const auto name = c.getProperty ("name", {}).toString();
+
+        if (kind != "act" && kind != "venue" && kind != "monitors")
+            return "There is no kind of preset called \"" + kind + "\".";
+
+        const auto error = mixer.removePreset (kind == "act" ? Mixer::Preset::act : kind == "venue" ? Mixer::Preset::venue : Mixer::Preset::monitors, name);
+        listsRead = false;
+
+        if (error.isEmpty())
+            answer = "Deleted the " + juce::String (kind == "act" ? "act" : kind == "venue" ? "venue" : "monitor set-up") + " \"" + name + "\". A copy is kept in the folder Deleted beside it.";
+
+        return error;
+    }
+
     if (op == "mix.keepFx")
     {
         answer = book.keepMixerEffect ((int) c.getProperty ("f", -1), false);

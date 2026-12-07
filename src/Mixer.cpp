@@ -1658,6 +1658,46 @@ juce::String Mixer::saveVenue (const juce::String& name)
     return {};
 }
 
+juce::String Mixer::removePreset (Preset kind, const juce::String& name)
+{
+    const auto clean = cleanName (name);
+    const auto folder = presetFolder (kind, root);
+    const auto file = folder.getChildFile (clean + ".txt");
+
+    if (clean.isEmpty() || ! file.existsAsFile())
+        return "There is no preset called '" + name.substring (0, 40) + "'.";
+
+    const auto bin = folder.getChildFile (deletedFolderName);
+
+    if (! bin.createDirectory())
+        return "Could not make the folder " + bin.getFileName() + ", so nothing was deleted.";
+
+    const auto t = juce::Time::getCurrentTime();
+    const auto stamp = dayStamp() + " " + juce::String (t.getHours()).paddedLeft ('0', 2) + juce::String (t.getMinutes()).paddedLeft ('0', 2);
+    const auto place = [&bin] (const juce::String& base)
+    {
+        auto to = bin.getChildFile (base + ").txt");
+        for (int n = 2; to.exists(); ++n)
+            to = bin.getChildFile (base + ", " + juce::String (n) + ").txt");
+        return to;
+    };
+
+    if (! file.moveFileTo (place (clean + " (deleted " + stamp)))
+        return "Could not move '" + clean + "', so nothing was deleted.";
+
+    if (kind == Preset::venue)
+    {
+        if (const auto last = venueLastTimeFolder (root).getChildFile (clean + ".txt"); last.existsAsFile())
+            last.moveFileTo (place (clean + " (last time, deleted " + stamp));
+
+        if (venue == clean) venueDirty = true;
+    }
+    else if (kind == Preset::act && act == clean)           actDirty = true;
+    else if (kind == Preset::monitors && monitors == clean) monitorsDirty = true;
+
+    return {};
+}
+
 juce::String Mixer::saveMonitors (const juce::String& name)
 {
     if (const auto error = writePreset (presetFolder (Preset::monitors, root), name, monitorsText()); error.isNotEmpty())
@@ -2366,7 +2406,13 @@ int Mixer::writeStarterPresets()
     const bool keepA = actDirty, keepV = venueDirty, keepM = monitorsDirty;
     const auto keepBanks = banks;
     banks.clear();                  // a starter act holds no fader banks: they are Tom's own to make
-    const auto missing = [this] (Preset kind, const char* name) { return ! presetFolder (kind, root).getChildFile (juce::String (name) + ".txt").existsAsFile(); };
+    // Missing, and never deleted by Tom (removePreset): a starter he has deleted stays deleted.
+    const auto missing = [this] (Preset kind, const char* name)
+    {
+        const auto folder = presetFolder (kind, root);
+        return ! folder.getChildFile (juce::String (name) + ".txt").existsAsFile()
+            && folder.getChildFile (deletedFolderName).findChildFiles (juce::File::findFiles, false, juce::String (name) + " (deleted *.txt").isEmpty();
+    };
     const auto write = [&] (Preset kind, const char* name, const juce::String& text)
     {
         if (missing (kind, name) && writePreset (presetFolder (kind, root), name, text).isEmpty())

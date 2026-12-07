@@ -1685,3 +1685,4 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 .fader-side h3 { margin: 6px 0 0; }
 .fader-side .inline { justify-content: space-between; }
 .fader-side .chips, .fader-side.dim-modes { flex-direction: column; }
+.venue-row .btn.venue-del { min-width: 0; padding: 0 12px; color: var(--muted); }

@@ -1050,6 +1050,17 @@ GR.makeDemoRig = (data) =>
                 return ok (ch.recipe.length ? 'On the rig this saves the changes back into ' + ch.recipe.join (', ') + '. The demo does not have the preset files, so nothing was saved.'
                                             : 'Nothing was saved: this chain was not built from presets.');
             }
+            case 'mix.forget':
+            {
+                const list = { act: m.acts, venue: m.venues, monitors: m.monitorSets }[c.kind], word = { act: 'act', venue: 'venue', monitors: 'monitor set-up' }[c.kind];
+                if (! list) return fail ('There is no kind of preset called "' + c.kind + '".');
+                if (! list.includes (c.name)) return fail ('There is no preset called \'' + c.name + '\'.');
+                list.splice (list.indexOf (c.name), 1);
+                if (c.kind === 'venue' && m.venueInfo) m.venueInfo = m.venueInfo.filter ((x) => x.name !== c.name);
+                if (c.kind === 'act' && m.act === c.name) m.actChanged = true;
+                if (c.kind === 'venue' && m.venue === c.name) m.venueChanged = true;
+                return ok ('Deleted the ' + word + ' "' + c.name + '". A copy is kept in the folder Deleted beside it.');
+            }
             case 'mix.save':
             {
                 const name = String (c.name || '').trim(), list = { act: m.acts, venue: m.venues, monitors: m.monitorSets }[c.kind];

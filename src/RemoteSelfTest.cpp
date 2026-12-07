@@ -873,6 +873,25 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                    "remote: an act, a venue and a monitor set-up are saved from the page under typed names, show in the lists and load back");
         }
 
+        // Delete (8 Dec 2026, Tom's ask): a saved set-up leaves the lists, a copy is kept, and what is loaded stays loaded.
+        {
+            cmd ("{\"op\":\"mix.save\",\"kind\":\"venue\",\"name\":\"Remote gone\"}");
+            cmd ("{\"op\":\"mix.save\",\"kind\":\"act\",\"name\":\"Remote gone act\"}");
+            const auto before = mixer.setup();
+            const auto gone = cmd ("{\"op\":\"mix.forget\",\"kind\":\"venue\",\"name\":\"Remote gone\"}");
+            const auto goneAct = cmd ("{\"op\":\"mix.forget\",\"kind\":\"act\",\"name\":\"Remote gone act\"}");
+            const auto st2 = api.state();
+            const auto bin = Mixer::presetFolder (Mixer::Preset::venue, mixer.presetRootInUse()).getChildFile (Mixer::deletedFolderName);
+            const bool kept = bin.findChildFiles (juce::File::findFiles, false, "Remote gone (deleted *.txt").size() == 1;
+            const bool offLists = ! juce::JSON::toString (st2["mixer"]["venues"]).contains ("Remote gone") && ! juce::JSON::toString (st2["mixer"]["acts"]).contains ("Remote gone act");
+            const bool same = mixer.setup().output[0].levelDb == before.output[0].levelDb && mixer.setup().channel[0].faderDb == before.channel[0].faderDb
+                              && mixer.venueName() == "Remote gone" && mixer.venueChanged() && mixer.actChanged();
+            const bool refused = ! fine (cmd ("{\"op\":\"mix.forget\",\"kind\":\"venue\",\"name\":\"Remote gone\"}")) && ! fine (cmd ("{\"op\":\"mix.forget\",\"kind\":\"lighting\",\"name\":\"x\"}"))
+                                 && ! fine (cmd ("{\"op\":\"mix.forget\",\"kind\":\"act\",\"name\":\"..\\\\..\\\\x\"}"));
+            check (fine (gone) && fine (goneAct) && kept && offLists && same && refused,
+                   "remote: the page deletes a saved venue and act (mix.forget): they leave the lists, a copy of each is kept in Deleted, the set-up in use stays as it is and is marked changed, and a name that is not there is refused");
+        }
+
         // Recall (4 Dec 2026): a venue as it was left last time, and channel names for the act and for the song.
         {
             cmd ("{\"op\":\"mix.preset\",\"kind\":\"venue\",\"name\":\"Remote venue\"}");
