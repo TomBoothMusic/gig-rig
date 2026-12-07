@@ -1011,6 +1011,20 @@ void runMixerSelfTest (const Check& check)
         check (wrote == 7 && mixer.writeStarterPresets() == 0 && mixer.presetNames (Mixer::Preset::act).contains ("Solo") && mixer.presetNames (Mixer::Preset::venue).size() == 2,
                "mixer presets: the starter acts, venues, monitor set-ups and output preset are written once (" + juce::String (wrote) + " files) and never over a file that is already there");
 
+        // Delete (8 Dec 2026): the file is moved, never destroyed, and a starter that was deleted is not written again.
+        {
+            const auto ownPa = juce::String ("Own PA (limiter catches peaks first)");
+            const auto was = Mixer::presetFolder (Mixer::Preset::venue, temp).getChildFile (ownPa + ".txt").loadFileAsString();
+            const bool removed = mixer.removePreset (Mixer::Preset::venue, ownPa).isEmpty() && ! mixer.presetNames (Mixer::Preset::venue).contains (ownPa);
+            const auto kept = Mixer::presetFolder (Mixer::Preset::venue, temp).getChildFile (Mixer::deletedFolderName).findChildFiles (juce::File::findFiles, false, "*.txt");
+            const bool whole = kept.size() == 1 && was.isNotEmpty() && kept[0].loadFileAsString() == was;
+            const bool stays = mixer.writeStarterPresets() == 0 && ! mixer.presetNames (Mixer::Preset::venue).contains (ownPa);
+            const bool refused = mixer.removePreset (Mixer::Preset::venue, ownPa).isNotEmpty() && mixer.removePreset (Mixer::Preset::act, "").isNotEmpty();
+            check (removed && whole && stays && refused,
+                   "mixer presets: a deleted set-up leaves the list, its file is kept whole in the folder Deleted, a starter that was deleted is not written again, and a name that is not there is refused");
+            if (kept.size() == 1) kept[0].moveFileTo (Mixer::presetFolder (Mixer::Preset::venue, temp).getChildFile (ownPa + ".txt"));       // back, for the checks below
+        }
+
         // An act holds the channels and nothing else.
         auto s = defaultMixerSetup();
         s.channel[0].faderDb = -7.5f;

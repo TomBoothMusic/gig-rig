@@ -985,12 +985,19 @@ function venueSheet()
         GR.ui.mixPage = { kind: 'out', i: 0 };
         GR.ui.mixRail = GR.ui.mixRail || {};
         GR.ui.mixRailName = GR.ui.mixRailName || {};
-        GR.ui.mixRail.out = block;
+        // 'block' is the block's place in the rig's list (0 the EQ, 5 the limiter); the page lists them in the order they run
+        // since 7 Dec 2026, so find where that block now stands (Tom, 8 Dec: Room EQ opened on the compressor).
+        const chain = GR.state.mixer.outputs[0].chain;
+        const shown = chain.map ((b, i) => ({ b, i })).filter ((x) => x.b.type !== 'notches' || notchesInUse (x.b))
+            .sort ((x, y) => outputRun.indexOf (x.b.type) - outputRun.indexOf (y.b.type));
+        GR.ui.mixRail.out = Math.max (0, shown.findIndex ((x) => x.i === block));
         GR.ui.mixRailName.out = null;
         GR.ui.eqFull = full ? 'out0.0' : null;
         GR.renderSheets();
         GR.render();
     };
+
+    const forget = forgetPreset;
 
     GR.openSheet ({ title: 'Venue', build: () =>
     {
@@ -1020,11 +1027,20 @@ function venueSheet()
                         h ('b', { text: v.name }),
                         h ('small', { text: [v.saved ? 'Saved ' + v.saved : '', v.hasLast ? 'Last time' + (v.last ? ' ' + v.last : '') : ''].filter (Boolean).join (' · ') })),
                     v.hasLast ? h ('button', { class: 'btn primary', onclick: () => load (v, true) }, 'Last time') : null,
-                    h ('button', { class: 'btn' + (v.hasLast ? '' : ' primary'), onclick: () => load (v, false) }, v.hasLast ? 'Saved' : 'Load'))))
+                    h ('button', { class: 'btn' + (v.hasLast ? '' : ' primary'), onclick: () => load (v, false) }, v.hasLast ? 'Saved' : 'Load'),
+                    h ('button', { class: 'btn ghost venue-del', 'aria-label': 'Delete ' + v.name, onclick: () => forget ('venue', 'venue', v.name, v.name === now) }, 'Delete'))))
                 : h ('p', { class: 'hint', text: 'None saved.' }),
         ];
     } });
 }
+
+/** Delete a saved act, venue or monitor set-up (Tom, 8 Dec 2026), after asking. The rig moves the file into a folder called
+    Deleted beside it, so nothing is lost for good, and what is loaded stays loaded. */
+const forgetPreset = (kind, word, name, inUse) =>
+    GR.ask ('Are you sure you want to delete the ' + word + ' "' + name + '"? It leaves this list. '
+            + (inUse ? 'It is the one in use now: the rig stays set as it is, and Save would write it again. ' : 'Nothing you hear changes. ')
+            + 'A copy is kept on the rig in the folder called Deleted, in case you want it back.',
+        'Delete it', () => GR.send ({ op: 'mix.forget', kind, name }, true).then (() => { GR.renderSheets(); GR.render(); }));
 
 function presetSheet()
 {
@@ -1041,7 +1057,8 @@ function presetSheet()
                 list.length ? h ('div', { class: 'row' },
                     GR.select (list.map ((n) => ({ id: n, label: n })), pick, (v) => { pick = v; }, title),
                     h ('button', { class: 'btn', onclick: () => GR.ask ('Load the ' + title.toLowerCase() + ' "' + pick + '"?' + (changed ? ' Unsaved changes are lost.' : ''), 'Load it',
-                        () => GR.send ({ op: 'mix.preset', kind, name: pick })) }, 'Load'))
+                        () => GR.send ({ op: 'mix.preset', kind, name: pick })) }, 'Load'),
+                    h ('button', { class: 'btn ghost', onclick: () => forgetPreset (kind, title.toLowerCase(), pick, pick === now) }, 'Delete'))
                     : h ('p', { class: 'hint', text: 'None saved.' }),
                 h ('div', { class: 'row wrap' },
                     now ? h ('button', { class: 'btn', onclick: () => GR.ask ('Overwrite "' + now + '"?', 'Save', () => GR.send ({ op: 'mix.save', kind, name: now })) }, 'Save') : null,

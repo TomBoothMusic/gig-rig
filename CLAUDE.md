@@ -155,6 +155,10 @@ key `order=` written only when not standard, so old files and the standard order
 places; a new order warms up on a second pair of chains and fades across (`Mixer::reorderWarmSeconds`): no click, no swell (checks).
 Input first and loops, fader, sends after the whole chain, whatever the order. Page: **Order** on a channel's page (`mix.order`).
 
+**Deleting a saved set-up** (8 Dec 2026, Tom's ask; `docs/mixer.md`, "Deleting a saved act, venue or monitor set-up"): `Mixer::removePreset` (order `mix.forget`,
+the page asks first) moves the file into the folder `Deleted` beside it, with a venue's last-time copy. **It must never destroy a file, never change what is heard
+or loaded, and a starter set-up that was deleted is not written again** (checks). The folder name and the "(deleted ...)" ending are on Tom's disk: never rename.
+
 **Channels 10 to 12 and the kick's socket** (4 Dec 2026, Tom's ask; `docs/mixer.md`, "The spare channels"): with the board's own pad the stomp
 needs no input of the interface, so eight sockets want eight channels plus the kick. `numMixChannels` is 12: channels 10 to 12
 (`firstSpareChannel`; named Channel 8, 9 and 10 by Tom's count, which leaves out the in-ear channels) start off on no socket, are left off the faders page until switched on (state `spare`, **+ Ch**), and **an act saved

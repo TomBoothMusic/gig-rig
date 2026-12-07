@@ -814,6 +814,24 @@ visit that venue shows two buttons: **Last time** (as the night ended, with the 
 still not saved; **Save** makes it the saved one and the copy goes. The venue knob's push
 loads the saved one. The copies are files in `Documents\GigRig\Mixer\Venues\Last time`.
 
+### Deleting a saved act, venue or monitor set-up (8 Dec 2026)
+
+On the tablet or phone: **Mixer**, **Presets**. Pick an act or a monitor set-up and tap
+**Delete**, or tap **Venues** and then **Delete** on a venue's line. The rig asks "Are you
+sure?" first.
+
+- Nothing is destroyed. The file is moved into a folder called `Deleted` beside it (for a venue,
+  `Documents/GigRig/Mixer/Venues/Deleted`) with the day and time added to its name. A venue's
+  last-time copy goes with it. To get one back, move the file out of `Deleted` and take the
+  day and time off its name.
+- Nothing you hear changes, and what is loaded stays loaded. If you delete the one in use, its
+  name gets a star, and **Save** writes it again.
+- A starter set-up you delete (Solo, Starting point (flat) and so on) stays deleted: the rig
+  does not write it again while its copy is in `Deleted`.
+
+For Claude: `Mixer::removePreset`, order `mix.forget`. The folder name `Deleted` and the
+"(deleted <day> <time>)" ending are on Tom's disk: never rename them.
+
 ### Your own fader banks (5 Dec 2026)
 
 Tom's ask, from how he uses the custom layers on the CQ12T: one page with only the faders he
