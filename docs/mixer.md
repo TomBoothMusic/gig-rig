@@ -332,14 +332,25 @@ Mono until pressed, Stereo after). **L from** and **R from** are the two sockets
 (R from starts on the next socket along). Pan then reads L + R, and the strip says "stereo"
 under its name. Press the button again for mono.
 
-Inside the rig the stereo channel uses the next channel along to carry its right side, and that
-channel has no strip while it does. So two rules: the next channel must be free, and it cannot
-be an in-ear channel. Channel 7 (Duo instrument) is followed by the in-ear channels, so **for a
-duo partner's stereo keyboard use a spare channel** (**+ Ch** at the end of the faders): set its
-**From**, switch it **On**, press **Mode**, set **R from**, and name it. If the next channel is
-one already in use, the page asks first, because that channel's own settings are lost.
+**Any channel can go stereo, whatever sits beside it** (changed 7 Dec 2026, after Tom tried it on
+Duo instrument and was sent away to a spare channel). An in-ear channel is the only kind that
+cannot. Nothing about the channels on either side changes.
 
-**On the laptop's Mixer tab:** press the left channel of the two, then tick **Stereo with channel N** (the next channel
+How it works inside: the rig borrows one of the three **spare channels** (Channel 8, 9 and 10 on
+the faders) that is not switched on, to carry the right side. It takes the last free one, so
+**+ Ch** still gives Channel 8 first. That borrowed channel has no strip and no fader while it is
+borrowed: it follows the stereo channel in everything. Press the button again for mono and the
+borrowed channel is handed back, switched off. So there can be up to three stereo channels at
+once, fewer if spare channels are in use as channels of their own. With none free the page says
+so in words: switch a spare channel off, or make another stereo channel mono.
+
+In the act's file such a channel has the line `stereowith=12` (the number of the channel that
+carries its right side) and its `link=` line stays 0, so a build from before 7 Dec 2026 reads two
+ordinary channels and never ties the channel to its neighbour. The report's MIXER part names the
+channel and socket of the right side. (In the code: `MixChannelSetup::linkTo`, `stereoRightOf`
+and `stereoLeftOf` in `src/Mixer.h`; the remote order `mix.ch`, key `link`, picks the spare.)
+
+**On the laptop's Mixer tab** (the older way, still there; it only ever pairs a channel with the next one along): press the left channel of the two, then tick **Stereo with channel N** (the next channel
 along). From then on the pair is one stereo channel: the left one pans hard left, the right
 one hard right, and every fader, mute, send, EQ and compressor setting made on either is made
 on both. Each keeps its own name and its own socket. On a mono output both sides are in both

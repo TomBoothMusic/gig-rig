@@ -141,7 +141,9 @@ GR.screens.looper = (root) =>
         pads.forEach ((p, sw) =>
         {
             const code = sw < 9 ? (lay.banks[lo.bank] || [])[sw] || 0 : 0;
-            const key = lo.bank + ':' + code;
+            // The Tap pad shows what has been tapped (Tom, 7 Dec 2026: the pad did its job and showed nothing).
+            const tapped = GR.ownJob (sw) === 'Tap' && l.tap > 0 ? l.tap.toFixed (1) : '';
+            const key = lo.bank + ':' + code + ':' + tapped;
             const d = GR.describe (code);
             const extra = linksFor (lo.bank, sw);
 
@@ -155,6 +157,7 @@ GR.screens.looper = (root) =>
                 p.fnEl.textContent = d.short || (gap > 0 ? first.slice (gap + 1) : first) || GR.ownJob (sw);
                 if (! d.short && extra.length) p.whoEl.textContent = gap > 0 ? first.slice (0, gap).replace (/^T/, 'Track ').replace ('Cur', 'Current') : '';
                 if (extra.length && d.short) p.fnEl.textContent += ' +' + extra.length;
+                if (tapped && ! d.short && ! extra.length && ! (s.switches[sw] || {}).effects) p.fnEl.textContent = 'Tap ' + tapped;
             }
 
             const t = d.track === null ? null : lo.tracks[d.track < 0 ? lo.cur : d.track];
@@ -624,14 +627,15 @@ const trimFader = (label, value, min, max, change) =>
     place();
 
     let from = null, lastTap = 0;
-    track.addEventListener ('pointerdown', (ev) => { track.setPointerCapture (ev.pointerId); from = { y: ev.clientY, v, moved: false }; GR.dragging++; track.classList.add ('moving'); });
+    track.addEventListener ('pointerdown', (ev) => { track.setPointerCapture (ev.pointerId); from = GR.fineStart ({ y: ev.clientY, v, moved: false }, -ev.clientY, ev.clientX); GR.dragging++; track.classList.add ('moving'); });
     track.addEventListener ('pointermove', (ev) =>
     {
         if (! from) return;
         const dy = from.y - ev.clientY;
         if (! from.moved && Math.abs (dy) < 4) return;
+        if (! from.moved) GR.fineStart (from, -ev.clientY, ev.clientX);
         from.moved = true;
-        v = Math.round (GR.clamp (from.v + dy / (track.clientHeight || 1) * (max - min), min, max) * 10) / 10;
+        v = Math.round (GR.clamp (from.v + GR.fineMove (from, -ev.clientY, ev.clientX, track) / (track.clientHeight || 1) * (max - min), min, max) * 10) / 10;
         place();
         change (v, false);
     });
@@ -641,7 +645,7 @@ const trimFader = (label, value, min, max, change) =>
         const moved = from.moved;
         from = null;
         GR.dragging = Math.max (0, GR.dragging - 1);
-        track.classList.remove ('moving');
+        track.classList.remove ('moving', 'fine');
         if (moved) { change (v, true); return; }
         const t = Date.now();
         if (t - lastTap < 380) { v = 0; place(); change (v, true); }
@@ -655,22 +659,19 @@ const trimFader = (label, value, min, max, change) =>
         step: (dir, fine) => { v = Math.round (GR.clamp (v + dir * (fine ? 0.1 : 1), min, max) * 10) / 10; place(); change (v, false); GR.adjustDone (() => change (v, true)); } });
 };
 
-/** Stereo (Tom, 7 Dec 2026: a duo partner's keyboard on two sockets): one strip and one fader for two sockets. Inside the
-    rig the channel after this one carries the right side and follows every setting; it has no strip while it does. */
+/** Stereo (Tom, 7 Dec 2026: a duo partner's keyboard on two sockets): one strip and one fader for two sockets. Any channel but an
+    in-ear one: press Stereo, pick L from and R from. Inside the rig a spare channel that is not in use carries the right side and
+    follows every setting (the rig picks it, ch.right is its number); it has no strip while it does, and no channel beside this one changes. */
 function stereoBox (c)
 {
-    const m = GR.state.mixer, ch = m.channels[c], next = m.channels[c + 1];
-    if (ch.iem || ch.linked || ! next) return null;
+    const m = GR.state.mixer, ch = m.channels[c], right = ch.right ? m.channels[ch.right - 1] : null;
+    if (ch.iem || ch.linked) return null;
     const sockets = [{ id: 0, label: 'None' }].concat (Array.from ({ length: m.sockets || 16 }, (x, i) => ({ id: i + 1, label: 'In ' + (i + 1) })));
     const turn = (on) => GR.send ({ op: 'mix.ch', c, key: 'link', value: on }).then (() => GR.render());
     return h ('div', { class: 'in-stereo' + (ch.link ? ' on' : '') }, h ('div', { class: 'gk-cap', text: 'Mode' }),
-        h ('button', { class: 'btn' + (ch.link ? ' on' : ''), 'aria-pressed': ch.link ? 'true' : 'false',
-            onclick: () => ch.link ? turn (false)
-                : next.iem ? GR.ask ('"' + ch.name + '" cannot be made stereo, because the channel after it inside the rig is an in-ear channel. Use a spare channel for a stereo instrument: tap + Ch on the faders, then Stereo on its Input page.', 'OK', () => {})
-                : next.on && ! next.spare ? GR.ask ('Make "' + ch.name + '" stereo? It takes the next channel, "' + next.name + '", as its right side, so "' + next.name + '" and what it was set to are lost.', 'Make it stereo', () => turn (true), { danger: true })
-                : turn (true) }, ch.link ? 'Stereo' : 'Mono'),
-        ch.link ? h ('div', { class: 'param ch-from' }, h ('label', { text: 'R from' }),
-            GR.select (sockets, next.socket || 0, (v) => { next.socket = Number (v); GR.send ({ op: 'mix.ch', c: c + 1, key: 'socket', value: next.socket }, true).then (() => GR.render()); }, 'R from')) : null);
+        h ('button', { class: 'btn' + (ch.link ? ' on' : ''), 'aria-pressed': ch.link ? 'true' : 'false', onclick: () => turn (! ch.link) }, ch.link ? 'Stereo' : 'Mono'),
+        ch.link && right ? h ('div', { class: 'param ch-from' }, h ('label', { text: 'R from' }),
+            GR.select (sockets, right.socket || 0, (v) => { right.socket = Number (v); GR.send ({ op: 'mix.ch', c: ch.right - 1, key: 'socket', value: right.socket }, true).then (() => GR.render()); }, 'R from')) : null);
 }
 
 /** The signal chain of one mixer channel, top to bottom: the input, its own processing in the order the sound meets it, then where it is sent. */

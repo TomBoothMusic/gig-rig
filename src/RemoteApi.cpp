@@ -109,7 +109,9 @@ void RemoteApi::pedal (int sw, bool isDown)
 juce::String RemoteApi::gearNamesReport()
 {
     readLists();
-    return "Gear names: " + (gearNames.empty() ? juce::String ("none of your own yet")
+    // Under a heading of its own (7 Dec 2026): Tom looked for this line and could not find it at the end of the Remote screen part.
+    return juce::String ("\nGEAR NAMES (your own names on the effect faces)\n")
+         + "Gear names: " + (gearNames.empty() ? juce::String ("none of your own yet")
                                                 : juce::String ((int) gearNames.size()) + " of your own")
          + " (the file " + gearnames::fileName + " in Documents, GigRig; docs/remote.md).\n";
 }
@@ -361,7 +363,8 @@ juce::var RemoteApi::mixerJson()
         o->setProperty ("pan", tidy (ch.pan));
         o->setProperty ("link", ch.link);
         o->setProperty ("compKey", ch.compKey + 1);        // the compressor's key: a channel number, 0 = none (4 Dec 2026)
-        o->setProperty ("linked", c > 0 && now.channel[(size_t) c - 1].link);      // the right side of the channel before it
+        o->setProperty ("linked", stereoLeftOf (now, c) >= 0);     // the right side of a stereo channel: it has no strip of its own
+        o->setProperty ("right", stereoRightOf (now, c) + 1);      // a stereo channel's right side: the number of the channel that carries it, 0 = mono (7 Dec 2026)
         o->setProperty ("mon", floats (ch.monDb.data(), numMixMonitors));
         o->setProperty ("fill", floats (ch.fillDb.data(), numMixFills));
         // In-ear channels (29 Nov 2026): iem is the monitor it feeds (1 or 2, 0 = an ordinary channel); live = it sounds and is shown.
@@ -1103,6 +1106,7 @@ juce::var RemoteApi::live()
         oo->setProperty ("c", juce::jmax (0, ask.chain));
         oo->setProperty ("i", slot);
         l->setProperty ("fxo", juce::var (oo));
+        l->setProperty ("tap", tidy (engine.effects().tappedTempo()));     // the tapped tempo while no loop has set one (0 = none): the top bar and the Tap pad show it
     }
 
     // ---- the board's Adjust knob (ENC 6): running counts, which the board's screen (?board) follows ----
@@ -2016,35 +2020,57 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         }
         else if (key == "link")
         {
-            // Stereo (7 Dec 2026): this channel and the next become one stereo channel, this one its left side. The next one
-            // follows every setting but its name and socket (Mixer::followLinks); with no socket yet it takes the next socket along.
+            // Stereo (7 Dec 2026, Tom: "I should just be able to pick what inputs I'm using"): any channel but an in-ear one becomes
+            // one stereo channel, this one its left side. Its right side is carried inside the rig by a spare channel that is not
+            // in use (the next channel along when that is one, else the last free spare), so no channel beside it is touched. That
+            // one follows every setting but its name and socket (Mixer::followLinks) and takes the next socket along to start with.
             const bool on = (bool) value;
-            const bool rightSide = i > 0 && now.channel[(size_t) i - 1].link;
 
-            if (on && (ch.iem != 0 || rightSide || i + 1 >= numMixChannels || now.channel[(size_t) i + 1].iem != 0))
-                return i + 1 < numMixChannels && now.channel[(size_t) i + 1].iem != 0 && ch.iem == 0 && ! rightSide
-                         ? "The next channel, \"" + now.channel[(size_t) i + 1].name + "\", is an in-ear channel, so it cannot be this one's right side. Use two channels that sit side by side."
-                         : juce::String ("This channel cannot be made stereo: it is an in-ear channel, the right side of a pair already, or the last channel.");
+            if (on && (ch.iem != 0 || stereoLeftOf (now, i) >= 0))
+                return "This channel cannot be made stereo: it is an in-ear channel, or the right side of a stereo channel already.";
 
             if (on != ch.link)
             {
-                if (on && now.channel[(size_t) i + 1].socket < 0 && ch.socket >= 0 && ch.socket + 1 < numMixSockets)
+                if (on)
                 {
-                    auto right = now.channel[(size_t) i + 1];
-                    right.socket = ch.socket + 1;
-                    mixer.setChannel (i + 1, right);
+                    const auto isFree = [&now, i] (int c)
+                    {
+                        return c >= firstSpareChannel && c < numMixChannels && c != i && ! now.channel[(size_t) c].on && now.channel[(size_t) c].iem == 0
+                                 && ! now.channel[(size_t) c].link && stereoLeftOf (now, c) < 0;
+                    };
+
+                    int carrier = isFree (i + 1) ? i + 1 : -1;
+                    for (int c = numMixChannels - 1; carrier < 0 && c >= firstSpareChannel; --c)
+                        if (isFree (c))
+                            carrier = c;
+
+                    if (carrier < 0)
+                        return "Every spare channel is in use. A stereo channel uses one of the three spare channels inside the rig for its right side: switch a spare channel off first (or make another stereo channel mono).";
+
+                    auto right = now.channel[(size_t) carrier];
+                    right.socket = ch.socket >= 0 && ch.socket + 1 < numMixSockets ? ch.socket + 1 : -1;
+                    mixer.setChannel (carrier, right);
+                    ch.link = true;
+                    ch.linkTo = carrier == i + 1 ? -1 : carrier;
                 }
-
-                ch.link = on;
-
-                if (! on)
+                else
                 {
-                    // Mono again: both strips go back to the middle, and each is its own channel from here.
+                    // Mono again: this strip goes back to the middle, and the channel that carried the right side is free again
+                    // (a spare one is switched off, so it leaves the faders; any other is its own channel from here, in the middle).
+                    const int carrier = stereoRightOf (now, i);
+                    ch.link = false;
+                    ch.linkTo = -1;
                     ch.pan = ch.recPan = 0.0f;
-                    auto right = now.channel[(size_t) i + 1];
-                    right.pan = right.recPan = 0.0f;
                     mixer.setChannel (i, ch);
-                    mixer.setChannel (i + 1, right);
+
+                    if (carrier >= 0)
+                    {
+                        auto right = mixer.setup().channel[(size_t) carrier];
+                        right.pan = right.recPan = 0.0f;
+                        if (carrier >= firstSpareChannel) { right.on = false; right.socket = -1; }
+                        mixer.setChannel (carrier, right);
+                    }
+
                     return {};
                 }
             }

@@ -230,13 +230,12 @@ juce::StringArray AudioEngine::tunerChannels (bool silent) const
 {
     juce::StringArray names;
     const auto& setup = mixCore.setup();
-    bool follows = false;       // the right side of a stereo pair does what its left side does
 
     for (int c = 0; c < numMixChannels; ++c)
     {
         const auto& ch = setup.channel[(size_t) c];
-        const bool goes = c > 0 && setup.channel[(size_t) (c - 1)].link ? follows : tunerChannelSilent (c);
-        follows = goes;
+        const int left = stereoLeftOf (setup, c);
+        const bool goes = tunerChannelSilent (left >= 0 ? left : c);
 
         // An in-ear channel on a night of wedges is not heard at all, so it is not listed (29 Nov 2026).
         if (ch.on && goes == silent && (ch.iem == 0 || mixCore.inEarLive (c)))
@@ -250,13 +249,12 @@ void AudioEngine::tellTunerTheGuitars()
 {
     const auto& setup = mixCore.setup();
     juce::uint32 channels = 0, sockets = 0;
-    bool follows = false;
 
     for (int c = 0; c < numMixChannels; ++c)
     {
         const auto& ch = setup.channel[(size_t) c];
-        const bool goes = c > 0 && setup.channel[(size_t) (c - 1)].link ? follows : tunerChannelSilent (c);
-        follows = goes;
+        const int left = stereoLeftOf (setup, c);
+        const bool goes = tunerChannelSilent (left >= 0 ? left : c);
 
         if (! ch.on || ! goes)
             continue;
@@ -1445,7 +1443,10 @@ juce::String AudioEngine::latencyText() const
             {
                 const auto& t = winTuning;
                 add ("Audio thread: Pro Audio scheduling "
-                       + (t.proAudio ? juce::String ("on") : "REFUSED (Windows error " + juce::String ((juce::int64) t.proAudioError) + ")")
+                       + (t.proAudio ? juce::String ("on")
+                          // 1552: the thread is already in a multimedia task, so the driver asked first. Nothing is wrong.
+                          : t.proAudioError == 1552 ? juce::String ("already on (the driver set it itself)")
+                          : "REFUSED (Windows error " + juce::String ((juce::int64) t.proAudioError) + ")")
                        + ", power saving " + juce::String (t.threadPowerSavingOff ? "off" : "NOT turned off") + " for it"
                        + " and " + juce::String (t.appPowerSavingOff ? "off" : "NOT turned off") + " for the app"
                        + ", priority " + juce::String (t.priorityBefore) + " -> " + juce::String (t.priorityAfter) + ".");

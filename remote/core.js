@@ -438,6 +438,24 @@ GR.faderScale = () => h ('div', { class: 'fader-scale' }, GR.faderMarks.map ((db
     return mark;
 }));
 
+/** Fine adjust for every fader and slider (Tom, 7 Dec 2026: a short slider with 15 dB each way is touchy). While the finger stays
+    near the line it started on, the control follows it one for one. Slide the finger away sideways (across the fader's travel) and
+    the same movement moves the control less and less: half at 120 points away, a fifth at 300, a tenth from 600. So a fader can be
+    grabbed, the hand taken half way across the screen, and the whole screen's height used for a small move. 'from' is the drag's
+    own record, 'along' the finger's place in the direction of travel, 'across' its place the other way; the answer is how far the
+    control has been asked to travel since the drag began. The element gets the class 'fine' while the movement is geared down. */
+GR.fineNear = 60;
+GR.fineGain = (away) => away <= GR.fineNear ? 1 : Math.max (0.1, GR.fineNear / away);
+GR.fineStart = (from, along, across) => { from.fAt = along; from.fSide = across; from.fAcc = 0; return from; };
+GR.fineMove = (from, along, across, el) =>
+{
+    const gain = GR.fineGain (Math.abs (across - from.fSide));
+    from.fAcc += (along - from.fAt) * gain;
+    from.fAt = along;
+    if (el) el.classList.toggle ('fine', gain < 1);
+    return from.fAcc;
+};
+
 /** A tall fader that is dragged, never jumped: a touch anywhere on it moves it from where it is. */
 GR.fader = (db, change, o) =>
 {
@@ -456,7 +474,7 @@ GR.fader = (db, change, o) =>
     track.addEventListener ('pointerdown', (ev) =>
     {
         track.setPointerCapture (ev.pointerId);
-        from = { y: ev.clientY, pos, moved: false };
+        from = GR.fineStart ({ y: ev.clientY, pos, moved: false }, -ev.clientY, ev.clientX);
         GR.dragging++;
         track.classList.add ('moving');
     });
@@ -467,8 +485,9 @@ GR.fader = (db, change, o) =>
         const hgt = track.clientHeight || 1;
         const dy = from.y - ev.clientY;
         if (! from.moved && Math.abs (dy) < 4) return;
+        if (! from.moved) GR.fineStart (from, -ev.clientY, ev.clientX);
         from.moved = true;
-        pos = GR.clamp (from.pos + dy / hgt, 0, 1);
+        pos = GR.clamp (from.pos + GR.fineMove (from, -ev.clientY, ev.clientX, track) / hgt, 0, 1);
         place();
         const v = Math.round (GR.faderDb (pos) * 10) / 10;
         value.textContent = GR.db (v);
@@ -481,7 +500,7 @@ GR.fader = (db, change, o) =>
         const moved = from.moved;
         from = null;
         GR.dragging = Math.max (0, GR.dragging - 1);
-        track.classList.remove ('moving');
+        track.classList.remove ('moving', 'fine');
         if (moved) change (Math.round (GR.faderDb (pos) * 10) / 10, true);
     };
 
@@ -550,14 +569,15 @@ GR.sideFader = (value, change, o) =>
     const place = () => { cap.style.left = ((now + 1) * 50) + '%'; track.setAttribute ('aria-valuenow', String (now)); };
     place();
 
-    track.addEventListener ('pointerdown', (ev) => { track.setPointerCapture (ev.pointerId); from = { x: ev.clientX, v: now, moved: false }; GR.dragging++; track.classList.add ('moving'); });
+    track.addEventListener ('pointerdown', (ev) => { track.setPointerCapture (ev.pointerId); from = GR.fineStart ({ x: ev.clientX, v: now, moved: false }, ev.clientX, ev.clientY); GR.dragging++; track.classList.add ('moving'); });
     track.addEventListener ('pointermove', (ev) =>
     {
         if (! from) return;
         const dx = ev.clientX - from.x;
         if (! from.moved && Math.abs (dx) < 4) return;
+        if (! from.moved) GR.fineStart (from, ev.clientX, ev.clientY);
         from.moved = true;
-        const v = GR.clamp (from.v + dx / (track.clientWidth || 1) * 2, -1, 1);
+        const v = GR.clamp (from.v + GR.fineMove (from, ev.clientX, ev.clientY, track) / (track.clientWidth || 1) * 2, -1, 1);
         now = Math.abs (v) < 0.04 ? 0 : Math.round (v * 100) / 100;
         place();
         change (now, false);
@@ -568,7 +588,7 @@ GR.sideFader = (value, change, o) =>
         const moved = from.moved;
         from = null;
         GR.dragging = Math.max (0, GR.dragging - 1);
-        track.classList.remove ('moving');
+        track.classList.remove ('moving', 'fine');
         if (moved) change (now, true);
     };
     track.addEventListener ('pointerup', end);
@@ -1065,7 +1085,8 @@ function liveTick()
 
     const known = lo.bpm > 0;
     [...liveHead.beat.children].forEach ((d, i) => { d.className = known && lo.running && i === lo.beat ? (i === 0 ? 'one' : 'on') : ''; });
-    liveHead.tempo.textContent = known ? lo.bpm.toFixed (1) + ' BPM' : 'no tempo yet';
+    // No loop yet: a tapped tempo (the board's Tap switch, for the synced delays) shows here, marked as tapped.
+    liveHead.tempo.textContent = known ? lo.bpm.toFixed (1) + ' BPM' : l.tap > 0 ? l.tap.toFixed (1) + ' BPM tap' : 'no tempo yet';
     liveHead.dot.className = 'dot ' + (GR.lost ? 'bad' : l.open || GR.demo ? 'ok' : 'warn');
     liveHead.dot.title = GR.lost ? 'No answer from the rig' : l.open ? 'Connected, audio running' : 'Connected, but the rig has no audio device open';
 

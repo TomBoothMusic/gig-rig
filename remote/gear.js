@@ -244,14 +244,15 @@ const slider = (p, value, change, o) =>
     const place = () => { cap.style.bottom = 'calc(' + (toFrac (p, v) * 100).toFixed (1) + '% - 9px)'; val.textContent = valueText (p, v); };
     place();
     let from = null, lastTap = 0;
-    track.addEventListener ('pointerdown', (ev) => { track.setPointerCapture (ev.pointerId); from = { y: ev.clientY, f: toFrac (p, v), moved: false }; GR.dragging++; track.classList.add ('moving'); ev.preventDefault(); });
+    track.addEventListener ('pointerdown', (ev) => { track.setPointerCapture (ev.pointerId); from = GR.fineStart ({ y: ev.clientY, f: toFrac (p, v), moved: false }, -ev.clientY, ev.clientX); GR.dragging++; track.classList.add ('moving'); ev.preventDefault(); });
     track.addEventListener ('pointermove', (ev) =>
     {
         if (! from) return;
         const d = from.y - ev.clientY;
         if (! from.moved && Math.abs (d) < 4) return;
+        if (! from.moved) GR.fineStart (from, -ev.clientY, ev.clientX);
         from.moved = true;
-        v = tidy (p, fromFrac (p, from.f + d / Math.max (80, track.clientHeight - 18)));
+        v = tidy (p, fromFrac (p, from.f + GR.fineMove (from, -ev.clientY, ev.clientX, track) / Math.max (80, track.clientHeight - 18)));
         place(); change (v, false);
     });
     const end = () =>
@@ -259,7 +260,7 @@ const slider = (p, value, change, o) =>
         if (! from) return;
         const moved = from.moved; from = null;
         if (GR.dragging > 0) GR.dragging--;
-        track.classList.remove ('moving');
+        track.classList.remove ('moving', 'fine');
         if (moved) { change (v, true); return; }
         const t = Date.now();
         if (t - lastTap < 380) { v = p.def; place(); change (v, true); }

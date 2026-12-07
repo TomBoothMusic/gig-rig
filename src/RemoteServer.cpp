@@ -6,7 +6,7 @@ namespace gigrig
 
 namespace
 {
-    constexpr int maxConnections = 24;
+    constexpr int maxConnections = RemoteServer::mostConnections;
     constexpr int maxBodyBytes = 512 * 1024;
     constexpr int activeWindowMs = 4000;        // the JSON is only kept fresh while a page asked for something this recently
 
@@ -187,6 +187,10 @@ juce::String RemoteServer::reportText() const
     const auto since = secondsSinceRequest();
     t << "Requests answered: " << requestsServed() << ", commands carried out: " << api.commandsDone()
       << (since < 0.0 ? juce::String (". No page has connected yet.") : ". A page last asked " + juce::String (since, 1) + " s ago.") << "\n";
+    // Each browser keeps up to six connections open; a phone that could not get in while a tablet and the laptop were
+    // (Tom, 7 Dec 2026) is told apart from a Wi-Fi fault by these two figures.
+    t << "Connections open now: " << openConnections.load() << ", most at once since the start: " << mostOpen.load() << " of " << mostConnections
+      << ", turned away because every one was taken: " << turnedAway.load() << ".\n";
     t << api.gearNamesReport();
     return t;
 }
@@ -381,6 +385,14 @@ RemoteServer::Response RemoteServer::handle (const juce::String& method, const j
     return text (404, "text/plain; charset=utf-8", "Nothing here. The control page is at /");
 }
 
+int RemoteServer::idleAllowanceMs (int open) noexcept
+{
+    // A browser holds its connections open between requests. With room to spare they may sit for half a minute; once half
+    // are taken a quiet one is let go after three seconds, and with three quarters taken after one, so several screens at
+    // once (the board, a tablet, a phone, the laptop) never fill the list with connections nobody is using.
+    return open > mostConnections * 3 / 4 ? 1000 : open > mostConnections / 2 ? 3000 : 30000;
+}
+
 //==============================================================================
 void RemoteServer::run()
 {
@@ -397,9 +409,12 @@ void RemoteServer::run()
         }
 
         if (openConnections.load() >= maxConnections)
+        {
+            ++turnedAway;
             continue;       // too many at once: this one is closed again
+        }
 
-        ++openConnections;
+        mostOpen.store (juce::jmax (mostOpen.load(), ++openConnections));
         const std::lock_guard<std::mutex> lock (threadLock);
 
         // Finished threads are tidied away as new ones arrive.
@@ -454,7 +469,7 @@ void RemoteServer::serve (std::unique_ptr<juce::StreamingSocket> socket)
             {
                 idleMs += 250;
 
-                if (idleMs > 30000)
+                if (idleMs > idleAllowanceMs (openConnections.load()))
                     return;         // a page that has gone quiet: let the connection go
 
                 continue;

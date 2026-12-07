@@ -280,6 +280,7 @@ GR.makeDemoRig = (data) =>
 
     const feet = { down: new Set(), presses: Array (18).fill (0), taken: Array (18).fill (false), pickUntil: 0 };     // what the rig's live "feet" says (a finger on a pad is a foot)
 
+    const tapped = { last: -1e9, gaps: [], bpm: 0 };
     const pedal = (sw, down) =>
     {
         if (sw >= 0 && sw < 18) { if (down) { if (! feet.down.has (sw)) feet.presses[sw]++; feet.down.add (sw); } else feet.down.delete (sw); }
@@ -288,6 +289,13 @@ GR.makeDemoRig = (data) =>
         clearTimeout (press.timers[sw]);
         if (! down) return;
         startedPlaying ('onSwitch');
+
+        // The board's Tap switch, as EffectsRack::tap: two taps set a tempo, up to three gaps are averaged, more than two seconds starts again.
+        if (sw === 12 && ! ((st().switches[12] || {}).effects))
+        {
+            const t = now(), gap = t - tapped.last;
+            if (gap >= 200) { tapped.last = t; if (gap > 2000) tapped.gaps = []; else { tapped.gaps.push (gap); if (tapped.gaps.length > 3) tapped.gaps.shift(); tapped.bpm = 60000 / (tapped.gaps.reduce ((x, y) => x + y, 0) / tapped.gaps.length); } }
+        }
 
         // Looper off for this song (docs/songs.md): the looper hears nothing; the board's SW 8 keeps its own job.
         if (st().looperOff) { if (sw === 11) { tuner.on = ! tuner.on; tuner.since = now(); rig.changed = true; } return; }
@@ -458,6 +466,7 @@ GR.makeDemoRig = (data) =>
             live.warn = t < warnUntil ? { lv: 1, label: 'TEST', text: 'This is where the health warning shows: red DROPOUT when the sound may have clicked, amber DSP when a block came close to its limit. Nothing is wrong now.' }
                                       : { lv: 0, label: '', text: '' };
         }
+        live.tap = Math.round (tapped.bpm * 10) / 10;      // the tapped tempo, while no loop has set one
         live.fxo = { n: 0, c: 0, i: -1 };      // hold an effect switch to open its page: the demo's switches work no effects
         live.start = demoStart;          // the demo "starts" when the page opens (RemoteApi::startedAt)
         live.ins = demoSockets (t);
@@ -1309,17 +1318,27 @@ GR.makeDemoRig = (data) =>
                 }
                 else if (k === 'link')
                 {
-                    const next = m.channels[c.c + 1];
-                    if (c.value && (ch.iem || ch.linked || ! next || next.iem)) return fail (next && next.iem && ! ch.iem && ! ch.linked
-                        ? 'The next channel, "' + next.name + '", is an in-ear channel, so it cannot be this one\'s right side. Use two channels that sit side by side.'
-                        : 'This channel cannot be made stereo: it is an in-ear channel, the right side of a pair already, or the last channel.');
-                    ch.link = !! c.value;
-                    if (next)
+                    // As RemoteApi does it: the right side goes on a spare channel that is not in use (the next one along when that is one, else the last free spare).
+                    const rightOf = (x) => x.link && x.right ? m.channels[x.right - 1] : null;
+                    if (c.value && (ch.iem || ch.linked)) return fail ('This channel cannot be made stereo: it is an in-ear channel, or the right side of a stereo channel already.');
+                    if (!! c.value !== !! ch.link)
                     {
-                        next.linked = ch.link;
-                        if (ch.link) { const keep = { name: next.name, actName: next.actName, socket: next.socket || (ch.socket && ch.socket < 16 ? ch.socket + 1 : 0) };
-                                       Object.assign (next, JSON.parse (JSON.stringify (ch)), keep, { link: false, linked: true, pan: 1 }); ch.pan = -1; }
-                        else { ch.pan = 0; next.pan = 0; }
+                        if (c.value)
+                        {
+                            const free = (i) => { const x = m.channels[i]; return !! x && x.spare && i !== c.c && ! x.on && ! x.iem && ! x.link && ! x.linked; };
+                            let at = free (c.c + 1) ? c.c + 1 : -1;
+                            for (let i = m.channels.length - 1; at < 0 && i >= 0; --i) if (free (i)) at = i;
+                            if (at < 0) return fail ('Every spare channel is in use. A stereo channel uses one of the three spare channels inside the rig for its right side: switch a spare channel off first (or make another stereo channel mono).');
+                            const next = m.channels[at], keep = { name: next.name, actName: next.actName, spare: next.spare, socket: ch.socket && ch.socket < 16 ? ch.socket + 1 : 0 };
+                            ch.link = true; ch.right = at + 1; ch.pan = -1;
+                            Object.assign (next, JSON.parse (JSON.stringify (ch)), keep, { link: false, right: 0, linked: true, pan: 1 });
+                        }
+                        else
+                        {
+                            const next = rightOf (ch);
+                            ch.link = false; ch.right = 0; ch.pan = 0;
+                            if (next) { next.linked = false; next.pan = 0; if (next.spare) { next.on = false; next.socket = 0; } }
+                        }
                     }
                     recFiles();
                 }
@@ -1350,8 +1369,8 @@ GR.makeDemoRig = (data) =>
                 if (! o.every ((k, i) => Number.isInteger (k) && k >= 0 && k < n && o.indexOf (k) === i)) return fail ('That order leaves out a block or has one twice.');
                 ch.order = o.slice();
                 // A stereo pair is one channel: the right side follows.
-                if (ch.link && m.channels[c.c + 1]) m.channels[c.c + 1].order = o.slice();
-                if (c.c > 0 && m.channels[c.c - 1].link) m.channels[c.c - 1].order = o.slice();
+                if (ch.link && m.channels[(ch.right || c.c + 2) - 1]) m.channels[(ch.right || c.c + 2) - 1].order = o.slice();
+                m.channels.forEach ((l, i) => { if (l.link && (l.right || i + 2) - 1 === c.c) l.order = o.slice(); });
                 return ok();
             }
             case 'mix.out':

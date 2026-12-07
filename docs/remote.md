@@ -88,8 +88,14 @@ The dot at the top left is green when the page is talking to the rig and audio i
 amber when the rig has no audio device open, red when the rig has stopped answering (the page
 says so in a red bar and carries on by itself when the rig comes back).
 
-Whatever is changed on the page shows in the app's own tabs, and the other way round. Two
-phones can be open at once.
+Whatever is changed on the page shows in the app's own tabs, and the other way round. **Several
+screens can be open at once**: the board's own, a tablet, a phone and the laptop's browser all
+use the one address. Each browser keeps up to six connections to the rig open; the rig answers
+96 at once (24 until 7 Dec 2026, which a tablet, a laptop with a few tabs and a phone together
+could fill, and the next device was then turned away) and lets quiet ones go sooner as it
+fills. The report's Remote screen part says how many are open, the most there have been, and
+how many were turned away: if a device will not load the page, copy the report and look there
+first. Turned away 0 means the rig never refused it, and the Wi-Fi is the place to look.
 
 ## Building a looper layout
 
@@ -119,7 +125,7 @@ their own pages. Tints, not solid colours, until a button is picked.
 | --- | --- |
 | **Home** | Six track tiles (T1 to T6: what each records, its length and lanes) and three big buttons: Switches, Links, Song. A track that no switch or link reaches is drawn quiet and says **Unused**, so a one-track song reads as one track. |
 | **Track** (tap a tile) | **In**: the inputs it records (Vocal, Acoustic, Stomp, Bass, Electric). **Length**: Free or a number of bars. **Restart**: In place, Bar 1 or 1st note. **Stop**: Now or Loop end. **Level** (100 = as played). Underneath: which switches use the track. ◂ ▸ step to the next track. |
-| **Switches** | Bank 1 and bank 2, the nine switches laid out as on the RC-600, plus CTL3 and CTL4; or, with **Board** picked (2 Dec 2026; it is picked by itself once the board's controller has been heard), the board's 17 in its three rows: FX A to E at the top, SW 7 to 12 in the middle, the tracks at the bottom. **RC-600** / **Board** is remembered on each screen. **Copy to B2** copies a whole bank. Tap a switch for its page. |
+| **Switches** | Bank 1 and bank 2, the nine switches laid out as on the RC-600, plus CTL3 and CTL4; or, with **Board** picked (2 Dec 2026; it is picked by itself once the board's controller has been heard), the board's 17 in its three rows: FX A to E at the top, SW 7 to 12 in the middle, the tracks at the bottom. **RC-600** / **Board** is remembered on each screen. **Copy to B2** copies a whole bank. Tap a switch for its page. A switch that works an effect in this song says **Effect** and what it does (7 Dec 2026: Tom's drives on FX D and FX E showed on the Effects screen's Switches page and not here); it is shown only, and is set on the Effects screen's Switches page. |
 | **Switch** (tap one) | **Does**: Rec/Play, Play/Stop, Stop, Clear, Undo, All, Clr all, Bank or None. **Hold / 2x**: what a hold or a double press adds. **Track**: T1 to T6 or Cur. **Also on this press**: more actions on the same press (**+ Add**: a track and what it does, or All). ◂ ▸ step along the switches. CTL3 and CTL4 have only the extra actions, in both banks. |
 | **Links** | Something a track does by itself when another track records or plays: "T1 plays → T3 Rec/Play". **+ Add**, or tap one to change or remove it. |
 | **Links: Combos** | One press that does several things (Tom's RC-600 trick): **+ New combo** picks a switch, spare ones first (None, Bank, a CTL), and opens its page with a first action to set. Any switch works: its own action stays and the combo comes on top. Use it where a track must start recording the moment another starts to play, but only at that point in the song. These are the same "also on this press" actions as on the switch's own page; the looper has always fired them on every press of that switch. A switch that also has an FX job (from the song's sounds) does the FX job and the combo; only its own looper action stays away, as before (fixed 1 Dec 2026: until build 222 the combo did nothing on such a switch). |
@@ -371,6 +377,22 @@ F13, F14 and F15 are keys an ordinary keyboard does not have. The plan is for th
 controller to send them for the knob (a Teensy can be a keyboard and a MIDI device at once), so
 the knob reaches the page with no delay over the network. Nothing is decided on the controller side yet.
 
+**Fine adjust on every fader and slider (Tom, 7 Dec 2026).** Put a finger on a fader, a pan fader, the Trim fader or a slider
+on a gear face (the graphic EQ's, with 15 dB each way on a short throw, is what he asked for). While the finger stays within about a
+finger's width of the line it started on, the fader follows it one for one, as before. Slide the finger away sideways and the same
+movement moves the fader less and less: half at twice that distance, a fifth by the middle of a tablet's screen, a tenth at the
+far side. So grab the fader, take the hand half way across the screen and use the screen's whole height for a small move. The
+fader's cap is ringed in white while it is geared down. Come back to the fader and it is one for one again; it never jumps. Knobs
+are not changed (they already have a long throw), nor are the EQ curve's points. (`GR.fineMove` in `remote/core.js`; looks and
+feel only, the same orders.)
+
+**The keys belong to the screen they are typed on.** A keyboard only reaches the browser of the
+device it is plugged into: the laptop's arrow keys move a control picked on the laptop's own
+browser page, never one picked on a tablet (Tom tried exactly that on 7 Dec 2026, and nothing
+moved, which is right). On the rig the knob's keys arrive at the rig computer, whose screen is
+the board's screen. On a tablet or phone the stand-in is the **Adj** box in the top bar and
+dragging the control itself.
+
 **Each screen's button opens its home page (Tom, 1 Dec 2026).** Tapping Build, Effects, Mixer or Record (a
 tile down the left, or a button along the bottom) always opens that screen's first page, never the switch,
 strip, effect or recording page that was last open there: you finish a job on a page and leave, and coming
@@ -536,7 +558,7 @@ What it is and is not:
 
 - A password or a "look but do not touch" mode.
 - The board's controller sending the Adjust knob as keys (F13, F14, F15): it comes when the controller reads its knobs.
-- Tap tempo (a tap over Wi-Fi arrives late by a different amount each time, so it belongs on a foot switch).
+- Tap tempo as a button of its own (a tap over Wi-Fi arrives late by a different amount each time, so it belongs on a foot switch). The board view's **Tap** pad on the Looper screen does work the rig's tap tempo, for trying it without the board: the tempo it makes shows on the pad and in the top bar as "120.0 BPM tap" (live `tap`, 7 Dec 2026; before that a tap showed nowhere, and with no audio device running was not even counted in the report).
 - Choosing which effect goes where in one go (drag and drop); for now an effect moves one place at a time.
 
 **A box being typed in is never drawn again under your fingers.** The page draws a screen
@@ -612,7 +634,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `fx.keepSwitches` | `asDefault`: writes the switch rows into the loaded song's file (or the default sounds) as `switch` lines, and nothing else |
 | `fx.forgetSwitches` | Takes the loaded song's own `switch` lines out, so it follows the default's switches |
 | `mix.on` | `on` |
-| `mix.ch` | `c`, `key` (`fader`, `mute`, `pan`, `trim`, `on`, `mon0`, `mon1`, `fill0` to `fill3` (the two fills, then the two spare mixes of 7 Dec 2026), `fx0` to `fx3`, `link` (true makes this channel and the next one a stereo channel, this one its left side; refused for an in-ear channel, a right side, the last channel, or when the next one is an in-ear channel; 7 Dec 2026), `iem` (0 ordinary, 1 or 2 an in-ear channel for that monitor), `socket` (the input socket the channel listens to, counted from 1, or 0 for none; 4 Dec 2026), `compKey` (the compressor's key: another channel's number counted from 1, or 0 for none; the state's `compKey`), an in-ear channel's own reverb `iemVerb` (on or off), `iemVerbAmount` and `iemVerbDecay` (0 to 10), `recLevel`, `recPan`, and `rec` whose value is `none`, `raw`, `effects`, `looper` or `processed`), `value` |
+| `mix.ch` | `c`, `key` (`fader`, `mute`, `pan`, `trim`, `on`, `mon0`, `mon1`, `fill0` to `fill3` (the two fills, then the two spare mixes of 7 Dec 2026), `fx0` to `fx3`, `link` (true makes this channel a stereo channel, this one its left side; the rig puts its right side on a spare channel that is not in use, the next one along when that is one, else the last free spare, and the state's `right` on this channel is that channel's number (0 = mono), whose `socket` is the page's **R from**; refused for an in-ear channel, a right side, or with no spare channel free; false hands the spare back, switched off; 7 Dec 2026), `iem` (0 ordinary, 1 or 2 an in-ear channel for that monitor), `socket` (the input socket the channel listens to, counted from 1, or 0 for none; 4 Dec 2026), `compKey` (the compressor's key: another channel's number counted from 1, or 0 for none; the state's `compKey`), an in-ear channel's own reverb `iemVerb` (on or off), `iemVerbAmount` and `iemVerbDecay` (0 to 10), `recLevel`, `recPan`, and `rec` whose value is `none`, `raw`, `effects`, `looper` or `processed`), `value` |
 | `mix.out` | `o`, `key` (`level`, `mute`; a monitor's `inEars`, which also makes it stereo on its pair of sockets, or mono as a wedge, and with Main L and Main R locked puts it on its usual Aux socket (`docs/mixer.md`, "The output sockets"); a fill's `follow`; `preFader` on any but the main; `socket`, the output socket it leaves on: 0 none, 1 to 8, refused for the main mix and for sockets 1 and 2 while Main L and Main R are locked to the main mix), `value`. Outputs are 0 main, 1 and 2 the monitors, 3 and 4 the fills |
 | `mix.fx` | `f`, `key` (`ret`, `on`, `mon0`, `mon1`, `fill0` to `fill3`, `recLevel`; and `lowCut`, `highCut`, which since 7 Dec 2026 move the HPF and LPF of the effect's EQ: the page no longer sends them), `value` |
 | `mix.order` | `c`, `order`: every place in the channel's `strip`, first to last (the state's `order`, Rearrange, 3 Dec 2026). Refused unless each block is there once. The rig warms the new order up unheard and fades across |
@@ -791,7 +813,7 @@ To set it up (Tom has a ready-filled file from the project, never committed):
    the app once and close it.
 2. Copy the ready-filled `Gear names.txt` over it (or open it in Notepad and type names in).
 3. Start the app and open the phone or board page: the faces carry the names. The report's
-   line `Gear names: 33 of your own` says how many were read.
+   line `Gear names: 33 of your own` says how many were read. It is under the heading **GEAR NAMES**, straight after the Remote screen part (the heading is new on 7 Dec 2026; the line used to sit unmarked at the end of that part, where Tom could not find it).
 4. To change one, edit its line and save. To go back to plain words, empty the line after `=`.
 
 `src/GearNames.h` reads and writes the file (no screen; checks in `src/RemoteSelfTest.cpp`);

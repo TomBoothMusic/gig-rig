@@ -118,6 +118,9 @@ void runEffectsSelfTest (const Check& check)
         // Tap tempo: four taps half a second apart give 120 bpm; a loop's tempo wins over taps.
         for (double ms : { 10000.0, 10500.0, 11000.0, 11500.0 })
             rack.tap (ms);
+        // With no audio device running nothing calls setTempo: the tap must show all the same (Tom, 7 Dec 2026, no interface on the laptop).
+        check (std::abs (rack.effectsTempo() - 120.0) < 0.01 && std::abs (rack.tappedTempo() - 120.0) < 0.01 && rack.tempoText().contains ("tapped"),
+               "effects: a tapped tempo shows at once, with no audio running (" + rack.tempoText() + ")");
         rack.setTempo (0.0);
         check (std::abs (rack.effectsTempo() - 120.0) < 0.01 && rack.tempoText().contains ("tapped"),
                "effects: tapping every half second sets 120 bpm for synced delays (" + rack.tempoText() + ")");
@@ -128,6 +131,7 @@ void runEffectsSelfTest (const Check& check)
         check (std::abs (rack.effectsTempo() - 96.0) < 0.01 && rack.tempoText().contains ("looper"),
                "effects: once a loop sets the tempo, the delays follow the loop (" + rack.tempoText() + ")");
         rack.tap (20000.0); rack.tap (20750.0);      // after a long gap: two fresh taps, 80 bpm
+        check (std::abs (rack.effectsTempo() - 96.0) < 0.01 && rack.tappedTempo() == 0.0, "effects: while a loop sets the tempo a tap does not take it over, and the screens are told of no tapped tempo");
         rack.setTempo (0.0);
         check (std::abs (rack.effectsTempo() - 80.0) < 0.01, "effects: after a pause, two fresh taps start a new tempo (" + rack.tempoText() + ")");
         rack.chain (0).setModel (boostOnly (6.0f));

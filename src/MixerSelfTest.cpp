@@ -2291,6 +2291,60 @@ void runMixerSelfTest (const Check& check)
                "mixer: a stereo pair is kept in the act, and unlinking puts both channels back in the middle");
     }
 
+    // ---- a stereo channel whose right side is not the next channel (Tom, 7 Dec 2026: any channel, whatever sits beside it) ----
+    {
+        Bench b;
+        auto s = bareSetup();
+        s.channel[0].on = true;   s.channel[0].socket = vocalSocket;      s.channel[0].name = "Keys";
+        s.channel[1].on = true;   s.channel[1].socket = -1;               s.channel[1].name = "Neighbour";   s.channel[1].faderDb = -30.0f;   s.channel[1].pan = 0.25f;
+        s.channel[11].on = false; s.channel[11].socket = acousticSocket;  s.channel[11].name = "Carrier";
+        s.output[0].mono = false;
+        b.engine.mixer().setAll (s);
+        b.engine.mixer().setOn (true);
+        b.source = band (b.rate);
+
+        auto left = b.engine.mixer().setup().channel[0];
+        left.link = true;
+        left.linkTo = 11;
+        left.faderDb = -6.0f;
+        b.engine.mixer().setChannel (0, left);
+        b.run (0.5);
+
+        const auto& now = b.engine.mixer().setup();
+        const double want = 0.1 * std::pow (10.0, -6.0 / 20.0);
+        const double ll = strength (b.last (4, 0.2), vocalHz, b.rate), lr = strength (b.last (5, 0.2), vocalHz, b.rate);
+        const double rl = strength (b.last (4, 0.2), acousticHz, b.rate), rr = strength (b.last (5, 0.2), acousticHz, b.rate);
+        check (stereoRightOf (now, 0) == 11 && stereoLeftOf (now, 11) == 0 && stereoLeftOf (now, 1) < 0
+               && now.channel[11].on && now.channel[11].faderDb == -6.0f && now.channel[11].name == "Carrier" && now.channel[11].socket == acousticSocket
+               && now.channel[1].faderDb == -30.0f && now.channel[1].pan == 0.25f && now.channel[1].name == "Neighbour"
+               && std::abs (ll - want) < 0.002 && std::abs (rr - want) < 0.002 && lr < 1.0e-4 && rl < 1.0e-4,
+               "mixer: a stereo channel whose right side is on a channel far from it: left socket on the left only (" + db (ll) + "), right socket on the right only ("
+               + db (rr) + "), and the channel beside it keeps its own fader, pan and name");
+
+        // A change made on the right side is a change to the pair; it is kept in the act; a build from before it reads two ordinary channels.
+        auto right = now.channel[11];
+        right.faderDb = -12.0f;
+        b.engine.mixer().setChannel (11, right);
+        const bool both = now.channel[0].faderDb == -12.0f && now.channel[11].faderDb == -12.0f && now.channel[0].link && now.channel[0].linkTo == 11 && ! now.channel[11].link;
+        const auto text = b.engine.mixer().stateText();
+        Mixer other;
+        other.loadStateText (text);
+        const bool kept = stereoRightOf (other.setup(), 0) == 11 && other.setup().channel[11].pan == 1.0f && other.setup().channel[0].pan == -1.0f
+                            && text.contains ("stereowith=12") && ! text.contains ("link=1");
+
+        // Two left sides cannot share one right side, and unlinking puts both back in the middle.
+        auto greedy = now.channel[1];
+        greedy.link = true;
+        greedy.linkTo = 11;
+        b.engine.mixer().setChannel (1, greedy);
+        const bool oneOnly = ! now.channel[1].link && stereoLeftOf (now, 11) == 0;
+        auto undo = now.channel[0];
+        undo.link = false;
+        b.engine.mixer().setChannel (0, undo);
+        check (both && kept && oneOnly && ! now.channel[0].link && now.channel[0].linkTo == -1 && now.channel[0].pan == 0.0f && now.channel[11].pan == 0.0f,
+               "mixer: moving the far right side's fader moves the pair, the pair is kept in the act on a line of its own (link= stays 0 for older builds), one channel is never the right side of two, and unlinking puts both back in the middle");
+    }
+
     // ---- a song's own sends: on top of the act, never the venue (Tom, 26 Nov 2026) ----
     {
         Bench b;

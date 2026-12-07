@@ -348,6 +348,8 @@ public:
     void tap (double ms);
     /** The tempo the effects use now, and where it came from (for the screen and report). */
     double effectsTempo() const noexcept                { return tempoNow.load(); }
+    /** The tapped tempo while it is the one in use (no loop has set one), else 0: for the screens' top bar and the Tap pad. */
+    double tappedTempo() const noexcept                 { return tempoFromLoop.load() ? 0.0 : tappedBpm.load(); }
     juce::String tempoText() const;
 
     /** Silences the rack (measuring, glitch check): nothing out, and the looper hears the raw inputs. */

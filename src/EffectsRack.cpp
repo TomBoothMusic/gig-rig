@@ -1702,6 +1702,12 @@ void EffectsRack::tap (double ms)
     for (auto g : tapGaps)
         sum += g;
     tappedBpm.store (60000.0 / (sum / (double) tapGaps.size()));
+
+    // The audio thread hands the tempo to the delays on every block (setTempo). With no audio device running there are no
+    // blocks, and a tap showed nowhere (Tom, 7 Dec 2026, testing with no interface): so the figure the screens and the
+    // report read is set here too. With a loop's tempo in charge it is left alone.
+    if (! tempoFromLoop.load())
+        tempoNow.store (tappedBpm.load());
 }
 
 juce::String EffectsRack::tempoText() const

@@ -297,7 +297,7 @@ void RecordingPanel::refresh()
     {
         const auto& ch = now.channel[(size_t) c];
         auto& row = rows[(size_t) c];
-        const bool rightSide = c > 0 && now.channel[(size_t) c - 1].link;
+        const bool rightSide = stereoLeftOf (now, c) >= 0;
         row.name.setText (juce::String (c + 1) + "  " + ch.name + (ch.on ? "" : " (off)"), juce::dontSendNotification);
         row.name.setColour (juce::Label::textColourId, ch.on ? style::textMain : style::textDim);
         row.point.setSelectedId ((int) ch.record + 1, juce::dontSendNotification);

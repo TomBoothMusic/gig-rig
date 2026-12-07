@@ -139,7 +139,7 @@ key `link` (this channel + the next; refused next to an in-ear channel). **Tom's
 (`MixOutputSetup::preFader` false; the new key `sends=pre|post` is obeyed, the old `prefader=` line is still written for older builds but no longer read, so
 a set-up saved before reads as Post); **Spare 1 and Spare 2** are fills 3 and 4 (`numMixFills` 4, `isSpareOutput`, sections `[output fill 3]`/`[output fill 4]`,
 sends `fill3=`/`fill4=`, start on their own sends and no socket) so six Aux sockets can carry six mono mixes; **`Mixer::placeFills`** puts Fill 1 and 2 on Aux 5
-and 6 in mono ONCE on a locked rig (`fillsplaced=` in `mixer.txt`; unlocked nothing moves, a check); **a stereo channel is one strip** (the page never draws a
+and 6 in mono ONCE on a locked rig (`fillsplaced=` in `mixer.txt`; unlocked nothing moves, a check); **a stereo channel is one strip** (since the evening of 7 Dec ANY channel but an in-ear one: its right side is carried by a spare channel not in use, `MixChannelSetup::linkTo`, `stereoRightOf`/`stereoLeftOf`, act key `stereowith=` with `link=` left 0 for older builds, never rename; **never look for a pair at c + 1 or c - 1 again, and making a channel stereo must not change the channels beside it** (checks); the page never draws a
 `linked` channel: `shownChannel`; L from / R from on the left side's Input page; inside it is still the linked pair).
 **Rearrange** (3 Dec 2026, Tom's end-of-project goal): a channel's blocks can run in another order (`MixChannelSetup::order`,
 key `order=` written only when not standard, so old files and the standard order are untouched). The strip stays in its fixed
