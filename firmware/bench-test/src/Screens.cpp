@@ -356,7 +356,7 @@ void begin()
     digitalWriteFast (resetPin, HIGH);
     delay (150);
 
-    // Every screen listens while the start-up commands go out once: 17 screens start as fast as one.
+    // Every screen listens while the start-up commands go out once: 18 screens start as fast as one.
     chooseOnly (0xFFFFFFFFu >> (32 - numScreens));
     tft.init (side, side, SPI_MODE3);
     tft.setSPISpeed (screenSpeed);

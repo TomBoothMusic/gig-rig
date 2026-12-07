@@ -195,7 +195,7 @@ that file too, so the app's self-test checks it against bouncing pretend contact
   3 Dec 2026 the page turner sends all four to Songbook Pro, `docs/page-turner.md`). With nothing else on them SW 8 turns the tuner on and off and SW 9 taps the
   tempo; any of them can take an effect (Effects > Switches) or a combo (Build > Links). The phone
   and tablet draw the three rows once the controller has been heard, or when **Board** is picked
-  on a Switches page. Each of the 17 screens shows the switch under it.
+  on a Switches page. Each of the 18 screens shows the switch under it (PAGE's says Page).
 - **What the knobs do** (6 Dec 2026; the table is also what gets engraved under each knob, `docs/labels.md`, "On the lid"):
 
   | Knob | Turn | Push | Hold (1 second) |
