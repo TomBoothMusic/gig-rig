@@ -1215,23 +1215,24 @@ void runMixerSelfTest (const Check& check)
         const bool stays = peak (b.last (0, 0.1)) > 0.2f && peak (b.last (1, 0.1)) > 0.2f && mixer.outputSocket (0) == 0 && mixer.outputPair (0);
         out.pair = true;
         mixer.setOutput (0, out);
-        // (The fills' own sockets are another matter: locked for the first time, the delay speakers go to Aux 5 and Aux 6, once.)
         const auto mainOf = [] (const juce::String& text) { return text.fromFirstOccurrenceOf ("[output main]", true, false).upToFirstOccurrenceOf ("[output monitor 1]", false, false); };
         const bool untouched = mixer.setup().output[0].firstReturn == saved && mainOf (mixer.stateText()) == mainOf (memory) && mainOf (memory).isNotEmpty();
-        // Tom, 7 Dec 2026: Fill 1 on Aux 5 and Fill 2 on Aux 6, each mono on its own socket; once only, so "no socket" chosen later stays.
-        bool fills = memory.contains ("fillsplaced=0") && mixer.stateText().contains ("fillsplaced=1")
-                     && mixer.outputSocket (firstFillOutput) == 6 && ! mixer.outputPair (firstFillOutput) && mixer.outputSocket (firstFillOutput + 1) == 7 && ! mixer.outputPair (firstFillOutput + 1)
-                     && mixer.outputSocket (firstFillOutput + 2) == -1 && ! mixer.setup().output[(size_t) firstFillOutput + 2].follow && mixOutputName (firstFillOutput + 2) == "Spare 1";
+        // The rig's six sockets (Tom, 7 Dec 2026): the monitors are mono wedges on Aux 1 and Aux 2, the fills on no socket until one is
+        // chosen, and In-ears 1 and 2 always on the two in-ear sockets in stereo. Nothing of it is written to the rig's memory.
+        bool fills = mixer.stateText() == memory && memory.contains ("fillsplaced=")
+                     && mixer.outputSocket (1) == 2 && mixer.outputSocket (2) == 3 && ! mixer.outputPair (1) && ! mixer.outputPair (2) && mixer.outputMono (1)
+                     && mixer.outputSocket (firstFillOutput) == -1 && mixer.outputSocket (firstFillOutput + 1) == -1
+                     && firstEarsOutput == 5 && mixOutputName (firstEarsOutput) == "In-ears 1" && mixOutputName (firstEarsOutput + 1) == "In-ears 2"
+                     && mixer.outputSocket (firstEarsOutput) == 4 && mixer.outputSocket (firstEarsOutput + 1) == 6 && mixer.outputPair (firstEarsOutput) && ! mixer.outputMono (firstEarsOutput)
+                     && mixer.earsLive (0) && mixer.earsLive (1) && mixer.setup().output[(size_t) firstEarsOutput].firstReturn == -1;
         {
+            // A delay speaker that build 331 put on "Aux 5" (return 7, now an in-ear socket) is on no socket here: never in someone's ears.
             auto f1 = mixer.setup().output[(size_t) firstFillOutput];
+            f1.firstReturn = 6;
+            mixer.setOutput (firstFillOutput, f1);
+            fills = fills && mixer.outputSocket (firstFillOutput) == -1;
             f1.firstReturn = -1;
             mixer.setOutput (firstFillOutput, f1);
-            auto f2 = mixer.setup().output[(size_t) firstFillOutput + 1];
-            f2.firstReturn = -1;
-            mixer.setOutput (firstFillOutput + 1, f2);
-            mixer.loadStateText (mixer.stateText());
-            mixer.placeFills();
-            fills = fills && mixer.outputSocket (firstFillOutput) == -1 && mixer.outputSocket (firstFillOutput + 1) == -1;
         }
         // Sends after the fader is the start for every output (Tom, 7 Dec 2026). A memory written before that day has only the old
         // "prefader" line, which was the old start and not his choice, so it reads as Post; the new "sends" line is obeyed.
@@ -1248,51 +1249,89 @@ void runMixerSelfTest (const Check& check)
             fills = fills && allPost && oldReadsPost && obeyed && mixer.stateText() == text;
         }
         const bool report = mixer.reportText().contains ("Main output: return 1 and 2 (Main L and Main R, locked)");
-        // A monitor put on the main's sockets is warned about by name.
-        auto mon = mixer.setup().output[1];
-        const auto monWas = mon;
-        mon.firstReturn = 1;
-        mixer.setOutput (1, mon);
-        const bool warned = mixer.warnings().joinIntoString (" ").contains ("Main and Monitor 1 share an output socket");
-        mixer.setOutput (1, monWas);
+        const auto monWas = mixer.setup().output[1];
 
-        // Tom's usual layout (6 Dec 2026): wedges on Aux 1 and Aux 2; in-ears on Aux 1 + 2 and Aux 3 + 4, so the pairs never overlap.
-        bool usual = usualMonitorReturn (1, false) == 2 && usualMonitorReturn (2, false) == 3 && usualMonitorReturn (1, true) == 2 && usualMonitorReturn (2, true) == 4;
-        for (int o = 1; o <= 2; ++o)
-        {
-            auto m = mixer.setup().output[(size_t) o];
-            setMonitorInEars (m, true);
-            mixer.placeMonitor (m, o);
-            mixer.setOutput (o, m);
-        }
-        usual = usual && mixer.outputSocket (1) == 2 && mixer.outputPair (1) && mixer.outputSocket (2) == 4 && mixer.outputPair (2)
-                      && ! mixer.warnings().joinIntoString (" ").contains ("share an output socket");
-        // The built-in in-ears set-up was made for the CQ's returns 1 to 4: locked, it lands on the Aux sockets, not in the PA.
+        // A monitor set-up made on the CQ, in-ears and all, loads as it was saved and still comes out as two wedges on Aux 1 and Aux 2.
+        bool usual = usualMonitorReturn (1) == 2 && usualMonitorReturn (2) == 3 && earsReturn (firstEarsOutput) == 4 && earsReturn (firstEarsOutput + 1) == 6;
         mixer.setPresetRoot (temp.getChildFile ("usual sockets"));
         mixer.writeStarterPresets();
-        usual = usual && mixer.loadMonitors ("Two in-ears (stereo)").isEmpty() && mixer.outputSocket (1) == 2 && mixer.outputSocket (2) == 4
-                      && mixer.loadMonitors ("Two wedges (mono)").isEmpty() && mixer.outputSocket (1) == 2 && mixer.outputSocket (2) == 3 && ! mixer.outputPair (2);
-        mixer.setMainLocked (false);
-        // Unlocked (the CQ), a monitor stays where it was put and a set-up loads as it was saved.
+        usual = usual && mixer.loadMonitors ("Two in-ears (stereo)").isEmpty() && mixer.setup().output[1].firstReturn == 0 && mixer.setup().output[1].inEars
+                      && mixer.outputSocket (1) == 2 && mixer.outputSocket (2) == 3 && ! mixer.outputPair (2) && mixer.outputMono (2) && ! mixer.outputInEars (1)
+                      && ! mixer.warnings().joinIntoString (" ").contains ("share an output socket");
+        // One Aux socket, one mix: a delay speaker put on Aux 2 takes it, and the wedge that was there goes to no socket.
         {
-            auto m = mixer.setup().output[2];
-            const int was = m.firstReturn;
-            setMonitorInEars (m, true);
-            mixer.placeMonitor (m, 2);
-            usual = usual && m.firstReturn == was && mixer.loadMonitors ("Two in-ears (stereo)").isEmpty() && mixer.outputSocket (1) == 0 && mixer.outputSocket (2) == 2;
-            mixer.loadMonitors ("Two wedges (mono)");
+            auto f1 = mixer.setup().output[(size_t) firstFillOutput];
+            f1.firstReturn = 3;
+            f1.pair = false;
+            mixer.setOutput (firstFillOutput, f1);
+            mixer.takeSocket (firstFillOutput);
+            usual = usual && mixer.outputSocket (firstFillOutput) == 3 && mixer.outputSocket (2) == -1 && mixer.outputSocket (1) == 2
+                          && ! mixer.warnings().joinIntoString (" ").contains ("share an output socket");
+            f1.firstReturn = -1;
+            mixer.setOutput (firstFillOutput, f1);
         }
+        mixer.setMainLocked (false);
+        // Unlocked (the CQ), the same set-up is what it was saved as: in-ears on returns 1 + 2 and 3 + 4.
+        usual = usual && mixer.loadMonitors ("Two in-ears (stereo)").isEmpty() && mixer.outputSocket (1) == 0 && mixer.outputSocket (2) == 2 && mixer.outputPair (1)
+                      && mixer.outputInEars (1) && ! mixer.outputMono (1) && mixer.outputSocket (firstEarsOutput) == -1 && ! mixer.earsLive (0);
+        mixer.loadMonitors ("Two wedges (mono)");
         mixer.setMainLocked (true);
         mixer.setOutput (1, monWas);
+
+        // The in-ears beside the wedge (Tom, 7 Dec 2026): the voice sends to Monitor 1 at half level, and its in-ear channel is fully up.
+        // The wedge on Aux 1 gets the half-level send and never the in-ear channel; In-ears 1 gets the in-ear channel in place of that
+        // send, the same on both sides; the main mix has the voice once.
+        bool twin = false;
+        {
+            auto vocal = mixer.setup().channel[0];
+            vocal.monDb = { -6.02f, mixOffDb };
+            mixer.setChannel (0, vocal);
+            auto own = mixer.setup().channel[7];
+            own.on = true;
+            own.iem = 1;
+            own.socket = vocalSocket;
+            own.faderDb = 0.0f;
+            mixer.setChannel (7, own);
+            b.run (0.4);
+            const float wedge = peak (b.last (2, 0.1)), earL = peak (b.last (4, 0.1)), earR = peak (b.last (5, 0.1)), other = peak (b.last (6, 0.1)), mainNow = peak (b.last (0, 0.1));
+            twin = wedge > 0.05f && std::abs (earL / wedge - 2.0f) < 0.1f && std::abs (earR / earL - 1.0f) < 0.01f && other == 0.0f && mainNow > 0.2f
+                   && ! mixer.sendTakenByInEars (0, 0) && mixer.sendTakenByInEars (0, 0, true);
+            // Muted, the in-ears go quiet and the wedge carries on.
+            auto ears = mixer.setup().output[(size_t) firstEarsOutput];
+            ears.mute = true;
+            mixer.setOutput (firstEarsOutput, ears);
+            b.run (0.3);
+            twin = twin && peak (b.last (4, 0.1)) == 0.0f && std::abs (peak (b.last (2, 0.1)) / wedge - 1.0f) < 0.01f;
+            ears.mute = false;
+            mixer.setOutput (firstEarsOutput, ears);
+            // Unlocked, the in-ears output on no socket: the in-ear channel is silent again (the monitor is a wedge) and nothing is on the in-ear sockets but
+            // what the CQ wiring puts there (the main mix on returns 5 and 6). Put on a pair of returns by hand, it works there too.
+            mixer.setMainLocked (false);
+            b.run (0.3);
+            twin = twin && std::abs (peak (b.last (2, 0.1)) / wedge - 1.0f) < 0.01f && peak (b.last (6, 0.1)) == 0.0f && peak (b.last (0, 0.1)) == 0.0f;
+            ears.firstReturn = 0;
+            mixer.setOutput (firstEarsOutput, ears);
+            b.run (0.3);
+            twin = twin && mixer.earsLive (0) && std::abs (peak (b.last (0, 0.1)) / wedge - 2.0f) < 0.1f && std::abs (peak (b.last (2, 0.1)) / wedge - 1.0f) < 0.01f;
+            ears.firstReturn = -1;
+            mixer.setOutput (firstEarsOutput, ears);
+            own.on = false;
+            mixer.setChannel (7, own);
+            mixer.setMainLocked (true);
+        }
 
         mixer.setMainLocked (false);
         b.run (0.3);
         const bool after = peak (b.last (4, 0.1)) > 0.2f && peak (b.last (0, 0.1)) == 0.0f && mixer.outputSocket (0) == saved;
-        check (before && locked && stays && untouched && fills && report && warned && usual && after
-                 && outputSocketName (0) == "Main L" && outputSocketName (1) == "Main R" && outputSocketName (2) == "Aux 1" && outputSocketName (7) == "Aux 6" && outputSocketName (8).isEmpty(),
-               juce::String ("output sockets: locked, the main mix leaves on Main L and Main R in stereo whatever its set-up says, the saved socket and the rig's memory are untouched, ")
-                 + "the report names the sockets, a monitor on them is warned about, in-ears take Aux 1 + 2 and Aux 3 + 4 and wedges Aux 1 and Aux 2 (also from a set-up made for the CQ), and unlocked (the CQ) nothing moves and the main mix is back where it was set"
-                 + " [" + juce::String ((int) before) + juce::String ((int) locked) + juce::String ((int) stays) + juce::String ((int) untouched) + juce::String ((int) report) + juce::String ((int) warned) + juce::String ((int) usual) + juce::String ((int) after) + "]");
+        check (before && locked && stays && untouched && fills && report && usual && after
+                 && outputSocketName (0) == "Main L" && outputSocketName (1) == "Main R" && outputSocketName (2) == "Aux 1" && outputSocketName (3) == "Aux 2"
+                 && outputSocketName (4) == "IEM 1 L" && outputSocketName (7) == "IEM 2 R" && outputSocketName (8).isEmpty(),
+               juce::String ("output sockets: locked, the main mix leaves on Main L and Main R in stereo whatever its set-up says, the monitors are wedges on Aux 1 and Aux 2 (also from a set-up made ")
+                 + "for the CQ), In-ears 1 and 2 are on the two in-ear sockets, a fill takes an Aux socket only when put there and then has it to itself, the saved sockets and the rig's memory are untouched, "
+                 + "the report names the sockets, and unlocked (the CQ) nothing moves and the main mix is back where it was set"
+                 + " [" + juce::String ((int) before) + juce::String ((int) locked) + juce::String ((int) stays) + juce::String ((int) untouched) + juce::String ((int) fills) + juce::String ((int) report) + juce::String ((int) usual) + juce::String ((int) after) + "]");
+        check (twin, "in-ears beside the wedges: with In-ears 1 live, Monitor 1's wedge keeps the voice's ordinary send and never hears the in-ear channel, In-ears 1 gets the in-ear channel "
+                     "in its place in stereo, muting the in-ears leaves the wedge alone, and on the CQ the in-ears output does nothing until it is put on a pair of returns");
     }
 
     // ---- what an act and a venue recall, and "last time" (Tom, 4 Dec 2026) ----
@@ -2279,7 +2318,9 @@ void runMixerSelfTest (const Check& check)
         const auto venueText = mixer.venueText(), monitorsText = mixer.monitorsText();
         Mixer other;
         other.loadStateText (mixer.stateText());
-        check (venueText.contains ("[output fill 1]") && venueText.contains ("source=sends") && ! monitorsText.contains ("fill")
+        check (venueText.contains ("[output fill 1]") && venueText.contains ("source=sends") && ! monitorsText.contains ("[output fill 1]") && ! monitorsText.contains ("[output fill 2]")
+               // (the two in-ears outputs, written as fill 3 and fill 4, are with the monitors and not with the venue)
+               && monitorsText.contains ("[output fill 3]") && monitorsText.contains ("[output fill 4]") && ! venueText.contains ("[output fill 3]")
                && ! other.setup().output[(size_t) firstFillOutput].follow && other.setup().output[(size_t) firstFillOutput].firstReturn == fillReturn
                && other.setup().channel[0].fillDb[0] == -6.0f && defaultMixerSetup().output[(size_t) firstFillOutput].firstReturn < 0,
                "mixer: the fills are saved with the venue and their sends with the act, come back after a restart on their sockets, and start on no socket so a new install changes nothing");

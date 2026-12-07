@@ -548,12 +548,12 @@ GR.screens.effects = (root) =>
 
 // The outputs after the main: the monitors, then the fill speakers (29 Nov 2026). A fill that follows
 // the main mix has no sends of its own; one on its own sends (an aux, a sub) does.
-const monitorsOf = (m) => m.outputs.slice (1).filter ((o) => ! o.isFill);
-const fillsOf = (m) => m.outputs.filter ((o) => o.isFill);
-// A send to a fill or a spare mix; a list written before the spares (7 Dec 2026) is made long enough.
+// In-ears 1 and 2 (7 Dec 2026, "ears") are neither: each takes its monitor's sends, so it has no send faders of its own.
+const monitorsOf = (m) => m.outputs.slice (1).filter ((o) => ! o.isFill && ! o.ears);
+const fillsOf = (m) => m.outputs.filter ((o) => o.isFill && ! o.ears);
+// A send to a fill; a list from an older rig is made long enough.
 const fillSend = (x, n) => { x.fill = x.fill || []; while (x.fill.length <= n) x.fill.push (GR.state.mixer.offDb); return x.fill[n]; };
-// A spare mix with no socket is left out of the send choices, so they are not in the way until one is in use.
-const ownFills = (m) => fillsOf (m).map ((o, i) => ({ o, i })).filter ((x) => ! x.o.follow && (x.i < 2 || x.o.connected));
+const ownFills = (m) => fillsOf (m).map ((o, i) => ({ o, i })).filter ((x) => ! x.o.follow);
 
 /** An in-ear channel is drawn only while it sounds: its monitor is set to in-ears, and it is on. */
 // The right side of a stereo channel has no strip of its own: one strip, one fader (Tom, 7 Dec 2026).
@@ -753,7 +753,7 @@ function channelItems (c)
     }, ch.strip[i].type === 'mixcomp' ? () => compKeyRow (c) : undefined)), [
         // An in-ear channel has one send: its fader, into that singer's in-ears, before any main fader.
         ch.iem ? { ico: 'sends', label: 'IEM', title: iemName (ch) + ' (pre-fader)', build: () => [
-            h ('p', { class: 'note iem', text: ch.iemLive ? 'Not in the main mix.' : (GR.state.mixer.outputs[ch.iem] || {}).inEars ? 'Silent: the voice it copies is off.' : 'Silent: that monitor is set to a wedge.' }),
+            h ('p', { class: 'note iem', text: ch.iemLive ? 'Not in the main mix.' : ((GR.state.mixer.outputs[ch.iem] || {}).inEars || (GR.state.mixer.outputs[ch.iem] || {}).hasEars) ? 'Silent: the voice it copies is off.' : 'Silent: that monitor is set to a wedge.' }),
             h ('div', { class: 'send-faders' }, sendFader (iemName (ch), 'v-iem', ch.fader, (v) => { ch.fader = v; set ('fader', v); })),
             // Its own reverb, heard only in these in-ears (30 Nov 2026).
             ch.iemVerb ? [
@@ -818,16 +818,17 @@ function speakerDelayReadout (out)
     if (ms) ms.speaker = true;
 }
 
-/** Which socket an output leaves on (Tom, 6 Dec 2026): Main L and Main R are the main mix's own, every other output picks
- *  one of Aux 1 to 6 (a stereo one takes that socket and the next). On the CQ, the test interface, the names are its returns. */
+/** Which socket an output leaves on (Tom, 7 Dec 2026): Main L and Main R are the main mix's own and the two in-ear sockets are
+ *  In-ears 1's and 2's; a monitor or a fill picks Aux 1 or Aux 2 and then has it to itself. On the CQ, the test interface, the
+ *  names are its returns and any output goes anywhere. */
 function outSocketParam (o, out)
 {
     const names = GR.state.mixer.outSockets;
     if (! names) return null;
-    const label = (i) => names[i] + (out.pair && names[i + 1] ? ' + ' + names[i + 1].replace (/^(Aux|Ret|Main) /, '') : '');
-    if (out.locked) return h ('div', { class: 'param' }, h ('label', { text: 'To' }), h ('span', { class: 'hint', text: label (0) }));
-    const mainOnly = GR.state.mixer.outputs[0].locked ? 2 : 0;
-    const list = [{ id: 0, label: 'None' }].concat (names.map ((n, i) => ({ id: i + 1, label: label (i) })).filter ((x) => x.id > mainOnly));
+    const label = (i) => names[i] + (out.pair && names[i + 1] ? ' + ' + names[i + 1].replace (/^(Aux|Ret|Main|IEM \d) /, '') : '');
+    if (out.locked) return h ('div', { class: 'param' }, h ('label', { text: 'To' }), h ('span', { class: 'hint', text: label ((out.socket || 1) - 1) }));
+    const rigSockets = !! GR.state.mixer.outputs[0].locked;
+    const list = [{ id: 0, label: 'None' }].concat (names.map ((n, i) => ({ id: i + 1, label: label (i) })).filter ((x) => ! rigSockets || /^Aux /.test (names[x.id - 1])));
     return h ('div', { class: 'param' }, h ('label', { text: 'To' }),
         GR.select (list, out.socket || 0, (v) => { out.socket = Number (v); out.connected = out.socket > 0;
             GR.send ({ op: 'mix.out', o, key: 'socket', value: out.socket }, true).then (() => GR.render()); }, 'To'));
@@ -859,12 +860,20 @@ function outputItems (o)
             outSocketParam (o, out),
             GR.level ('Level', out.level, (v) => { out.level = v; GR.sendValue ('out' + o, { op: 'mix.out', o, key: 'level', value: v }); }),
             // A monitor: wedge or in-ears, and its in-ear channels on and off (one that is off is not drawn on the faders).
-            o > 0 && ! out.isFill ? [
-                h ('label', { class: 'inline' }, 'IEM', GR.toggle (!! out.inEars, (on) => { out.inEars = on; setOut ('inEars', on); }, 'In-ears')),
+            // With its own in-ears output live (the rig's in-ear sockets) it is the wedge, and there is nothing to switch.
+            o > 0 && ! out.isFill && ! out.ears ? [
+                out.hasEars || m.outputs[0].locked
+                    ? h ('p', { class: 'hint', text: 'Wedge. Its in-ears: ' + ((m.outputs.find ((x) => x.ears === o) || {}).name || 'In-ears ' + o) + '.' })
+                    : h ('label', { class: 'inline' }, 'IEM', GR.toggle (!! out.inEars, (on) => { out.inEars = on; setOut ('inEars', on); }, 'In-ears')),
                 out.inEars ? m.channels.map ((ch, c) => ch.iem === o ? h ('label', { class: 'inline' }, 'IEM ch ' + (c + 1) + ' ' + ch.name,
                     GR.toggle (ch.on, (on) => { ch.on = on; GR.send ({ op: 'mix.ch', c, key: 'on', value: on }, true).then (() => GR.render()); }, ch.name)) : null) : null,
                 // Pre or Post is each channel's own choice now, under the send's fader on the channel's Sends page (Tom, 7 Dec 2026).
                 h ('p', { class: 'hint', text: 'Pre or Post: under each send, on the channel\'s Sends page.' }) ] : null,
+            // In-ears 1 or 2: the in-ear side of one monitor. Its in-ear channels on and off.
+            out.ears ? [
+                h ('p', { class: 'hint', text: (out.connected ? 'Always on. ' : '') + ((m.outputs[out.ears] || {}).name || 'Monitor ' + out.ears) + '\'s sends, with its IEM ch.' }),
+                out.connected ? m.channels.map ((ch, c) => ch.iem === out.ears ? h ('label', { class: 'inline' }, 'IEM ch ' + (c + 1) + ' ' + ch.name,
+                    GR.toggle (ch.on, (on) => { ch.on = on; GR.send ({ op: 'mix.ch', c, key: 'on', value: on }, true).then (() => GR.render()); }, ch.name)) : null) : null ] : null,
             // A fill: a delayed copy of the main mix, or its own sends (its delay is on its Line delay page).
             out.isFill ? [
                 h ('div', { class: 'param' }, h ('label', { text: 'Feed' }),
@@ -1293,7 +1302,7 @@ GR.screens.mixer = (root) =>
         {
             strips.push (strip ({
                 key: 'out' + o, name: out.name, cls: 'master', db: out.level, dim: out.mute,
-                sub: ! out.connected ? 'no socket' : out.isFill ? (out.follow ? 'delay' : 'aux') : o > 0 && out.inEars ? 'IEM' : '',
+                sub: ! out.connected ? 'no socket' : out.isFill ? (out.follow ? 'delay' : 'aux') : o > 0 && (out.inEars || out.ears) ? 'IEM' : '',
                 change: (v) => { out.level = v; GR.sendValue ('out' + o, { op: 'mix.out', o, key: 'level', value: v }); },
                 open: () => { GR.ui.mixPage = { kind: 'out', i: o }; GR.render(); },
                 meter: (el) => { meters.out[o] = el; },

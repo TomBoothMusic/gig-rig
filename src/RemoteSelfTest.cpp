@@ -897,10 +897,11 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                           && fine (cmd ("{\"op\":\"mix.out\",\"o\":3,\"key\":\"preFader\",\"value\":true}"))
                           && fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"fill0\",\"value\":-3}"))
                           && fine (cmd ("{\"op\":\"mix.fx\",\"f\":0,\"key\":\"fill1\",\"value\":-9}"))
-                          // The two spare mixes (7 Dec 2026) take sends like a fill; there is no fifth.
+                          // The old spare mixes' send keys are still taken (they are in act files); there is no fifth.
                           && fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"fill3\",\"value\":-4}")) && mixer.setup().channel[0].fillDb[3] == -4.0f
                           && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"fill4\",\"value\":-4}"))
-                          && (int) api.state()["mixer"]["outputs"].size() == numMixOutputs && api.state()["mixer"]["outputs"][6]["name"].toString() == "Spare 2";
+                          && (int) api.state()["mixer"]["outputs"].size() == numMixOutputs && api.state()["mixer"]["outputs"][6]["name"].toString() == "In-ears 2"
+                          && (int) api.state()["mixer"]["outputs"][6]["ears"] == 2 && ! (bool) api.state()["mixer"]["outputs"][6]["isFill"];
             const auto& now = mixer.setup();
             const bool refused = ! fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"inEars\",\"value\":true}")) && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"follow\",\"value\":false}"));
             check (iemSet && earsOn && shown && own && refused && ! now.output[3].follow && now.output[3].preFader && std::abs (now.channel[0].fillDb[0] + 3.0f) < 0.01f
@@ -928,17 +929,23 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             const bool free = fine (cmd ("{\"op\":\"mix.out\",\"o\":3,\"key\":\"socket\",\"value\":2}")) && mixer.setup().output[3].firstReturn == 1
                            && api.state()["mixer"]["outSockets"][0].toString() == "Ret 1" && ! (bool) api.state()["mixer"]["outputs"][0]["locked"];
             mixer.setMainLocked (true);
-            const bool set = fine (cmd ("{\"op\":\"mix.out\",\"o\":3,\"key\":\"socket\",\"value\":5}")) && mixer.setup().output[3].firstReturn == 4;
+            // A delay speaker put on Aux 2 has it to itself: the wedge that was there (Monitor 2) goes to no socket.
+            const bool set = mixer.outputSocket (2) == 3 && fine (cmd ("{\"op\":\"mix.out\",\"o\":3,\"key\":\"socket\",\"value\":4}")) && mixer.setup().output[3].firstReturn == 3
+                          && mixer.outputSocket (2) == -1;
             const bool none = fine (cmd ("{\"op\":\"mix.out\",\"o\":4,\"key\":\"socket\",\"value\":0}")) && mixer.setup().output[4].firstReturn == -1;
             const int mainSaved = mixer.setup().output[0].firstReturn;
             const bool refused = ! fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"socket\",\"value\":5}")) && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"socket\",\"value\":2}"))
+                              && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"socket\",\"value\":5}")) && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":5,\"key\":\"socket\",\"value\":3}"))
+                              && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"inEars\",\"value\":true}"))
                               && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"socket\",\"value\":9}")) && mixer.setup().output[0].firstReturn == mainSaved;
             const auto st = api.state()["mixer"];
             check (free && set && none && refused && (bool) st["outputs"][0]["locked"] && (int) st["outputs"][0]["socket"] == 1 && (bool) st["outputs"][0]["pair"]
-                     && (int) st["outputs"][3]["socket"] == 5 && (int) st["outputs"][4]["socket"] == 0 && ! (bool) st["outputs"][4]["connected"]
+                     && (int) st["outputs"][3]["socket"] == 4 && (int) st["outputs"][4]["socket"] == 0 && ! (bool) st["outputs"][4]["connected"]
+                     && (bool) st["outputs"][5]["locked"] && (int) st["outputs"][5]["socket"] == 5 && (bool) st["outputs"][5]["pair"] && ! (bool) st["outputs"][5]["mono"]
+                     && (int) st["outputs"][6]["socket"] == 7 && (bool) st["outputs"][1]["hasEars"] && ! (bool) st["outputs"][1]["inEars"]
                      && st["outSockets"].size() == 8 && st["outSockets"][0].toString() == "Main L" && st["outSockets"][1].toString() == "Main R"
-                     && st["outSockets"][2].toString() == "Aux 1" && st["outSockets"][7].toString() == "Aux 6",
-                   "remote: the page chooses the socket a monitor or a fill leaves on (Aux 1 to 6, or none); with Main L and Main R locked to the main mix the main cannot be moved and no other output can take them, and the sockets carry their engraved names");
+                     && st["outSockets"][2].toString() == "Aux 1" && st["outSockets"][3].toString() == "Aux 2" && st["outSockets"][4].toString() == "IEM 1 L" && st["outSockets"][7].toString() == "IEM 2 R",
+                   "remote: the page chooses the socket a monitor or a fill leaves on (Aux 1, Aux 2 or none), and the one chosen has it to itself; with the rig's own sockets the main mix and the two in-ears cannot be moved, no other output can take theirs, a monitor cannot be switched to in-ears, and the sockets carry their names");
             mixer.setMainLocked (was);
             mixer.setAll (keep);
         }

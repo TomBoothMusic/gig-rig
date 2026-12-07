@@ -287,16 +287,50 @@ remembered, so after every restart the app opens the interface the same way.
 
 Expected: all 16 inputs and 16 outputs show. If the CQ on Linux shows fewer, that is worth knowing and a finding to report (it is one of the open questions in the design doc).
 
-### MOTU UltraLite mk5 (later)
+### Focusrite Scarlett 18i16, 4th generation (the rig's interface, when it arrives)
 
-1. Plug it in by USB and switch it on. It should appear as a class-compliant device; nothing to install.
-2. In the app: **Audio device** the UltraLite, **Rate 48 kHz** first, **Buffer 64**.
-3. Run the latency and glitch tests (Part D) at 48 kHz. Then try **96 kHz** with buffer 64, and 128 if 64 glitches. Keep the lowest setting that passes the 30-minute glitch check with no glitches.
-4. Measure it within the shop's return window, so it can go back if it fails.
+Tom's pick since 7 Dec 2026 (it replaced the MOTU UltraLite mk5). **Nothing below has been
+tried on the interface: it is the plan for the day it arrives, inside the shop's return window.**
 
-Note: the app's tests and looper were written around the CQ's channel layout.
-They run on any interface, but some labels (like "the CQ's USB stereo channel")
-will not match the MOTU until a later stage adds the MOTU layout.
+1. It needs **Linux kernel 6.14 or newer** (its controls use the kernel's "FCP" driver) and the
+   small helper program **fcp-support**. Ubuntu 24.04's first kernel is older, so check with
+   `uname -r` and move to a newer kernel first if needed. Sound itself is plain USB audio and
+   works without either; the helper is for gain, 48 V, Inst and the interface's own routing.
+2. Set the interface's own routing **once** so that each of the computer's playback channels
+   goes straight to an output: 1 and 2 to line outputs 1 and 2 (Main L and R), 3 and 4 to line
+   outputs 3 and 4 (Aux 1 and Aux 2), 5 and 6 to headphone output 1 (IEM 1), 7 and 8 to
+   headphone output 2 (IEM 2); and each input straight to the computer. The interface remembers
+   it. (In the `alsa-scarlett-gui` program this is the Routing window's **Direct** preset;
+   check that the headphone outputs land on 5 to 8, and fix by hand if not.)
+3. In the app: **Audio device** the Scarlett (the ALSA line that ends **Direct hardware device
+   without any conversions**), **Rate 96 kHz**, **Buffer 64**.
+4. Run the latency and glitch tests (Part D). The figure to beat is the CQ's 9.3 ms; the hope
+   is 4 to 6 ms. Much slower than that is a reason to send it back (Tom, 7 Dec 2026).
+5. The outputs: `docs/mixer.md`, "The output sockets". The main mix is on outputs 1 and 2 by
+   itself, the wedges on Aux 1 and 2, the in-ears always on.
+
+**The inputs** (Tom's plan, 7 Dec 2026):
+
+| Scarlett input | What plugs in |
+|---|---|
+| 1 (front) | Electric guitar, with **Inst** on |
+| 2 (front) | Spare microphone |
+| 3 (front) | Tom's vocal |
+| 4 (front) | Duo partner's vocal |
+| 5 to 8 (back, line) | Keys left and right (or mono), acoustic, one spare |
+
+The stomp needs no input: the board's own pad makes the kick inside the rig.
+
+**Still to do when it arrives (not built):** today every act, song and effects chain names its
+input socket by the CQ12T's wiring (vocal on socket 6, electric on 8, and so on). On the
+Scarlett those numbers are different, so each needs moving once: the channels' **From** on the
+Mixer screen, each effects chain's source, the tuner's socket and the looper's inputs. The
+neatest way is for the app to do the move in one step when it first sees the Scarlett, and
+that is best written with the interface on the bench, so it can be proved. Gain, 48 V and Inst
+from the app are a separate piece of work.
+
+Note: the app's tests and looper were written around the CQ's channel layout. They run on any
+interface, but some labels (like "the CQ's USB stereo channel") will not match the Scarlett.
 
 ---
 
@@ -310,7 +344,7 @@ README (Stage 1, parts A and B2). Click **Copy report** after each and paste it 
 | --- | --- | --- |
 | 1 | `linux/rig-check.sh` | No FAIL lines. On the mini PC, no WARN lines either. |
 | 2 | App report, first lines under STAGE 1 | Says **Audio thread: realtime**, and shows the interface with all its channels (CQ: 16 in / 16 out). |
-| 3 | Latency (README stage 1, part A, or **Measure latency** with no cable) | CQ at 96 kHz / 64: no worse than the 9.3 ms the laptop gets on Windows. MOTU: aim for under 5 ms. |
+| 3 | Latency (README stage 1, part A, or **Measure latency** with no cable) | CQ at 96 kHz / 64: no worse than the 9.3 ms the laptop gets on Windows. Scarlett: the hope is 4 to 6 ms. |
 | 4 | Glitch check, 30 minutes, no playing needed | **Glitches: 0**. |
 | 5 | Glitch check again, 30 minutes, RC-600 plugged in and a few switches pressed | **Glitches: 0**. |
 | 6 | Play through it for 30 minutes (README stage 1, part B) | No clicks or gaps heard, dropout watch stays at 0. |
@@ -389,7 +423,7 @@ Run `~/gig-rig-code/linux/rig-check.sh --save` first: it saves its output in
 | --- | --- |
 | The app says **"... would not open"** or the device is busy | Something else holds the interface. Run `rig-check.sh`: if PipeWire is running, run `install.sh` again and log out and in. Close any other audio program. |
 | Report says **Audio thread: NOT realtime** | Run `install.sh`, then log out and back in (or restart). `rig-check.sh` should then show "Realtime priority allowed up to 95". |
-| The CQ or MOTU is not in the Audio device list | Check `rig-check.sh` "Sound cards seen". Unplug and replug the USB cable, use a port on the PC itself (not a hub), and click **Scan again** on the Device check tab. |
+| The CQ or the Scarlett is not in the Audio device list | Check `rig-check.sh` "Sound cards seen". Unplug and replug the USB cable, use a port on the PC itself (not a hub), and click **Scan again** on the Device check tab. |
 | Only 48 kHz is offered for the CQ | Set the CQ's own Sample Rate to 96 kHz (Part C) and restart the app. |
 | Glitches in the glitch check | One at a time, each with a 30-minute check: try buffer 128; unplug other USB gear; in the BIOS turn the C-state setting off (Part B1); use a different USB port. Paste each report to Claude. |
 | Clicks only when the screen changes or a window moves | Report it to Claude: the graphics driver may need a change. |

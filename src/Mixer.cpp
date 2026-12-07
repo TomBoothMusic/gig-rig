@@ -482,7 +482,8 @@ namespace
                         o = k;
 
                 // The fills belong to the venue, with the main output: a delay speaker is part of the room.
-                const int part = o == 0 || isFillOutput (o) ? mainPart : monitorParts;
+                // The in-ears are monitors: they are kept with the monitor set-up, not with the venue.
+                const int part = o == 0 || (isFillOutput (o) && ! isEarsOutput (o)) ? mainPart : monitorParts;
                 if (o < 0 || (wanted & part) == 0)
                     continue;
 
@@ -510,6 +511,14 @@ namespace
                 if (isMonitorOutput (o))
                     out.inEars = has ("inears") ? b ("inears") : (has ("mono") ? ! out.mono : out.inEars);
                 if (has ("source"))   out.follow = sec.values["source"] != "sends";
+                if (isEarsOutput (o))
+                {
+                    // For one day these were "Spare 1" and "Spare 2", mono aux mixes: as in-ears they are stereo and take a monitor's sends.
+                    out.mono = false;
+                    out.follow = false;
+                    if (out.name.startsWith ("Spare "))
+                        out.name = mixOutputName (o);
+                }
 
                 // The main's and the fills' sockets belong to the rig, not to a venue, so only the app's own memory sets them.
                 if ((wanted & socketParts) != 0 || isMonitorOutput (o))
@@ -517,6 +526,8 @@ namespace
                     if (has ("return")) out.firstReturn = juce::jlimit (-1, 7, sec.values["return"].getIntValue() - 1);
                     if (has ("pair"))   out.pair = b ("pair");
                 }
+                if (isEarsOutput (o))
+                    out.pair = true;
             }
         }
 
@@ -697,8 +708,8 @@ const std::vector<std::string>& mixerFxChoices()
 juce::String mixOutputName (int output)
 {
     if (isFillOutput (output))
-        return isSpareOutput (output) ? "Spare " + juce::String (output - firstFillOutput - firstSpareFill + 1)
-                                      : "Fill " + juce::String (output - firstFillOutput + 1);
+        return isEarsOutput (output) ? "In-ears " + juce::String (output - firstEarsOutput + 1)
+                                     : "Fill " + juce::String (output - firstFillOutput + 1);
 
     return output == 0 ? "Main" : "Monitor " + juce::String (output);
 }
@@ -707,6 +718,9 @@ juce::String outputSocketName (int returnIndex)
 {
     if (returnIndex < 0 || returnIndex >= 8)
         return {};
+
+    if (returnIndex >= firstEarsReturn)
+        return "IEM " + juce::String ((returnIndex - firstEarsReturn) / 2 + 1) + ((returnIndex - firstEarsReturn) % 2 == 0 ? " L" : " R");
 
     return returnIndex == 0 ? juce::String ("Main L") : returnIndex == 1 ? juce::String ("Main R") : "Aux " + juce::String (returnIndex - firstAuxReturn + 1);
 }
@@ -783,11 +797,11 @@ MixerSetup defaultMixerSetup()
         auto& out = s.output[(size_t) o];
         out.name = o == 0 ? juce::String ("Main") : o == 1 ? juce::String ("Tom") : o == 2 ? juce::String ("Duo partner") : mixOutputName (o);
         out.chain = defaultOutputModel();
-        out.mono = true;
-        out.firstReturn = o == 0 ? 4 : isFillOutput (o) ? -1 : o + 1;      // the fills start on no socket, so they change nothing until one is chosen
-        out.pair = o == 0;
+        out.mono = ! isEarsOutput (o);          // in-ears are always stereo
+        out.firstReturn = o == 0 ? 4 : isFillOutput (o) ? -1 : o + 1;      // the fills and the in-ears start on no socket here (the CQ), so they change nothing until one is chosen
+        out.pair = o == 0 || isEarsOutput (o);
         out.preFader = false;                   // every send after the fader (Tom, 7 Dec 2026)
-        out.follow = ! isSpareOutput (o);       // a spare is an aux: its own sends
+        out.follow = ! isEarsOutput (o);        // in-ears take their monitor's sends, never the main mix
     }
 
     s.rec.chain = defaultRecordModel();
@@ -938,13 +952,13 @@ void Mixer::pushOutput (int o, bool first)
 
     a.level.store (gainOf (s.levelDb));
     a.mute.store (s.mute);
-    a.mono.store (s.mono);
+    a.mono.store (outputMono (o));
     a.preFader.store (s.preFader);
     a.tap.store ((int) s.tap);
     a.pair.store (outputPair (o));
     a.firstReturn.store (outputSocket (o));
-    a.inEars.store (isMonitorOutput (o) && s.inEars);
-    a.follow.store (isFillOutput (o) && s.follow);
+    a.inEars.store (outputInEars (o));
+    a.follow.store (isFillOutput (o) && ! isEarsOutput (o) && s.follow);
     pushInEars();
 
     const auto set = (size_t) (o == 0 ? mainSet.load() : 0);
@@ -969,7 +983,8 @@ bool Mixer::inEarLive (int c) const noexcept
 
     const auto& ch = now.channel[(size_t) c];
     const int iem = ch.iem;
-    if (iem < 1 || iem > numMixMonitors || ! now.output[(size_t) iem].inEars)
+    // It sounds while its monitor is the in-ears, or (7 Dec 2026) while that monitor's own in-ears output is on a socket.
+    if (iem < 1 || iem > numMixMonitors || ! (outputInEars (iem) || earsLive (iem - 1)))
         return false;
 
     // It copies the voice on its socket, so it comes on with that voice (Tom, 30 Nov 2026): the duo partner's
@@ -988,8 +1003,11 @@ bool Mixer::inEarLive (int c) const noexcept
     return ! twin;
 }
 
-bool Mixer::sendTakenByInEars (int c, int m) const noexcept
+bool Mixer::sendTakenByInEars (int c, int m, bool inTheEars) const noexcept
 {
+    if (! inTheEars && earsLive (m))
+        return false;
+
     if (c < 0 || c >= numMixChannels || m < 0 || m >= numMixMonitors || now.channel[(size_t) c].iem != 0)
         return false;
 
@@ -1012,11 +1030,14 @@ void Mixer::pushInEars() noexcept
 
         int taken = 0;
         for (int m = 0; m < numMixMonitors; ++m)
-            if (sendTakenByInEars (c, m))
+            if (sendTakenByInEars (c, m, true))
                 taken |= 1 << m;
 
         chans[(size_t) c].monTaken.store (taken);
     }
+
+    for (int m = 0; m < numMixMonitors; ++m)
+        outs[(size_t) (m + 1)].twin.store (earsLive (m));
 
     // The sockets the mixer listens to: every channel that is on (an in-ear channel only while it sounds).
     int mask = 0;
@@ -1292,42 +1313,101 @@ void Mixer::setFx (int f, const MixFxSetup& s)
     markChanged();
 }
 
+int Mixer::outputSocket (int o) const noexcept
+{
+    o = juce::jlimit (0, numMixOutputs - 1, o);
+    const auto& out = now.output[(size_t) o];
+
+    if (! mainLock)
+        return out.firstReturn;
+
+    if (o == 0)
+        return 0;
+
+    if (isEarsOutput (o))
+        return earsReturn (o);
+
+    // A monitor is a wedge on Aux 1 or Aux 2: where it was put if that is one of the two (or nowhere), else its usual one
+    // (a set-up made on the CQ may sit on returns that are other sockets here). A fill only where it was put.
+    // (A monitor saved as in-ears was laid out for other wiring altogether, a pair of returns each: its usual socket.)
+    if (isMonitorOutput (o) && out.inEars)
+        return usualMonitorReturn (o);
+
+    if (out.firstReturn < 0 || isAuxReturn (out.firstReturn))
+        return out.firstReturn;
+
+    return isMonitorOutput (o) ? usualMonitorReturn (o) : -1;
+}
+
+bool Mixer::outputPair (int o) const noexcept
+{
+    o = juce::jlimit (0, numMixOutputs - 1, o);
+
+    if (o == 0 && mainLock)
+        return true;
+
+    if (isEarsOutput (o))
+        return true;
+
+    if (mainLock)       // a fill may use both Aux sockets (the main mix in stereo); a wedge is one socket
+        return ! isMonitorOutput (o) && now.output[(size_t) o].pair && outputSocket (o) == firstAuxReturn;
+
+    return now.output[(size_t) o].pair;
+}
+
+bool Mixer::outputMono (int o) const noexcept
+{
+    o = juce::jlimit (0, numMixOutputs - 1, o);
+    return isEarsOutput (o) ? false : (mainLock && isMonitorOutput (o)) || now.output[(size_t) o].mono;
+}
+
 void Mixer::setMainLocked (bool shouldBeLocked)
 {
     if (mainLock == shouldBeLocked)
         return;
 
     mainLock = shouldBeLocked;
-    outs[0].pair.store (outputPair (0));
-    outs[0].firstReturn.store (outputSocket (0));
-    placeFills();
-}
 
-void Mixer::placeFills()
-{
-    if (! mainLock || fillsPlaced)
-        return;
-
-    fillsPlaced = true;         // once only: after this, "no socket" is Tom's own choice and stays
-    dirty = true;
-
-    const int first = firstAuxReturn + 4;       // Aux 5
-    auto& a = now.output[(size_t) firstFillOutput];
-    auto& b = now.output[(size_t) firstFillOutput + 1];
-    if (a.firstReturn >= 0 || b.firstReturn >= 0)
-        return;
-
-    for (int o = 1; o < numMixOutputs; ++o)
+    // Only where each output leaves changes; the main output's chain is left playing as it is.
+    for (int o = 0; o < numMixOutputs; ++o)
     {
-        const auto& out = now.output[(size_t) o];
-        if (out.firstReturn >= 0 && out.firstReturn + (out.pair ? 1 : 0) >= first)
-            return;
+        auto& a = outs[(size_t) o];
+        a.mono.store (outputMono (o));
+        a.pair.store (outputPair (o));
+        a.firstReturn.store (outputSocket (o));
+        a.inEars.store (outputInEars (o));
     }
 
-    a.firstReturn = first;      a.pair = false;     a.mono = true;
-    b.firstReturn = first + 1;  b.pair = false;     b.mono = true;
-    pushOutput (firstFillOutput);
-    pushOutput (firstFillOutput + 1);
+    pushInEars();
+}
+
+void Mixer::takeSocket (int o)
+{
+    if (! mainLock || o <= 0 || o >= numMixOutputs || isEarsOutput (o))
+        return;
+
+    const int a0 = outputSocket (o), a1 = a0 + (outputPair (o) ? 1 : 0);
+    if (a0 < 0)
+        return;
+
+    for (int p = 1; p < numMixOutputs; ++p)
+    {
+        if (p == o || isEarsOutput (p))
+            continue;
+
+        const int b0 = outputSocket (p), b1 = b0 + (outputPair (p) ? 1 : 0);
+        if (b0 >= 0 && a0 <= b1 && b0 <= a1)
+        {
+            now.output[(size_t) p].firstReturn = -1;
+            if (isMonitorOutput (p))
+                setMonitorInEars (now.output[(size_t) p], false);       // or it would go back to its usual socket (outputSocket)
+            pushOutput (p);
+            if (isFillOutput (p))   venueDirty = true;
+            else                    monitorsDirty = true;
+        }
+    }
+
+    markChanged();
 }
 
 void Mixer::setOutput (int o, const MixOutputSetup& s)
@@ -1356,8 +1436,8 @@ void Mixer::setOutput (int o, const MixOutputSetup& s)
     now.output[(size_t) o] = s;
     pushOutput (o);
 
-    if (o == 0 || isFillOutput (o))     venueDirty = venueDirty || ! sameSound;
-    else                                monitorsDirty = true;
+    if (o == 0 || (isFillOutput (o) && ! isEarsOutput (o)))     venueDirty = venueDirty || ! sameSound;
+    else                                                        monitorsDirty = true;
 
     markChanged();
 }
@@ -1433,16 +1513,19 @@ juce::String Mixer::venueText() const
     writeOutput (t, 0, now.output[0], false);
     for (int f = 0; f < numMixFx; ++f)
         writeFx (t, f, now.fx[(size_t) f]);
-    for (int o = firstFillOutput; o < numMixOutputs; ++o)
+    for (int o = firstFillOutput; o < firstEarsOutput; ++o)
         writeOutput (t, o, now.output[(size_t) o], false);     // the delay fills: part of the room
     return t;
 }
 
 juce::String Mixer::monitorsText() const
 {
-    juce::String t ("# GigRig mixer: MONITORS. How the two monitor mixes go out: sockets, mono or stereo, level and processing.\n");
+    juce::String t ("# GigRig mixer: MONITORS. How the two monitor mixes go out: sockets, mono or stereo, level and processing;\n"
+                    "# and the level and processing of the two in-ears outputs (written as 'fill 3' and 'fill 4').\n");
     for (int o = 1; o < firstFillOutput; ++o)
         writeOutput (t, o, now.output[(size_t) o], true);
+    for (int o = firstEarsOutput; o < numMixOutputs; ++o)
+        writeOutput (t, o, now.output[(size_t) o], false);     // their sockets belong to the rig
     return t;
 }
 
@@ -1596,17 +1679,20 @@ juce::String Mixer::loadMonitors (const juce::String& name)
     if ((readInto (next, text, monitorParts) & monitorParts) == 0)
         return "'" + name + "' holds no monitor outputs.";
 
-    // A monitor set-up made on the CQ (or the built-in in-ears one) may sit on returns 1 and 2, which on a rig with the main mix
-    // locked are Main L and Main R. It was made for other wiring, so here every monitor goes to its usual Aux socket instead.
-    bool onMain = false;
-    for (int o = 1; o < firstFillOutput; ++o)
-        onMain = onMain || (next.output[(size_t) o].firstReturn >= 0 && next.output[(size_t) o].firstReturn < firstAuxReturn);
-    if (mainLock && onMain)
-        for (int o = 1; o < firstFillOutput; ++o)
-            placeMonitor (next.output[(size_t) o], o);
-
-    for (int o = 1; o < firstFillOutput; ++o)
+    // A monitor set-up made on the CQ (or the built-in in-ears one) may sit on returns that are other sockets on the rig, and
+    // may be in-ears. It loads as it was saved; on the rig's own sockets outputSocket puts each monitor on its Aux socket as a wedge.
+    // The in-ears outputs come with it (their EQ, limiter and level), on the sockets they already have.
+    for (int o = 1; o < numMixOutputs; ++o)
     {
+        if (isFillOutput (o) && ! isEarsOutput (o))
+            continue;
+
+        if (isEarsOutput (o))
+        {
+            next.output[(size_t) o].firstReturn = now.output[(size_t) o].firstReturn;
+            next.output[(size_t) o].pair = true;
+        }
+
         now.output[(size_t) o] = next.output[(size_t) o];
         pushOutput (o);
     }
@@ -1784,7 +1870,7 @@ juce::String Mixer::applyVenue (const MixerSetup& from, const juce::String& name
     }
 
     // The fills come with the venue, on the rig's own sockets, and never louder in a jump either.
-    for (int o = firstFillOutput; o < numMixOutputs; ++o)
+    for (int o = firstFillOutput; o < firstEarsOutput; ++o)       // (the in-ears are with the monitors)
     {
         auto fill = from.output[(size_t) o];
         const auto& was = now.output[(size_t) o];
@@ -2253,7 +2339,6 @@ void Mixer::loadStateText (const juce::String& text)
         }
 
     dirty = false;
-    placeFills();
 }
 
 void Mixer::saveState()
@@ -2364,12 +2449,11 @@ juce::StringArray Mixer::warnings (const std::function<juce::String (int)>& sock
 
         for (int p = o + 1; p < numMixOutputs; ++p)
         {
-            const auto& other = now.output[(size_t) p];
-            if (other.firstReturn < 0)
+            if (outputSocket (p) < 0)
                 continue;
 
             const int a0 = outputSocket (o), a1 = a0 + (outputPair (o) ? 1 : 0);
-            const int b0 = other.firstReturn, b1 = other.firstReturn + (other.pair ? 1 : 0);
+            const int b0 = outputSocket (p), b1 = b0 + (outputPair (p) ? 1 : 0);
             if (a0 <= b1 && b0 <= a1)
                 w.add (mainLock ? mixOutputName (o) + " and " + mixOutputName (p) + " share an output socket, so they will be mixed together there."
                                 : mixOutputName (o) + " and " + mixOutputName (p) + " share a return, so they will be mixed together there.");
@@ -2460,7 +2544,7 @@ juce::String Mixer::reportText() const
         if (ch.iem > 0)
             t << "IN-EAR channel for monitor " << ch.iem << " (" << now.output[(size_t) ch.iem].name << "), "
               << (inEarLive (c) ? juce::String ("sounding: that monitor is set to in-ears")
-                                : ! now.output[(size_t) ch.iem].inEars ? juce::String ("silent: that monitor is set to a wedge")
+                                : ! (outputInEars (ch.iem) || earsLive (ch.iem - 1)) ? juce::String ("silent: that monitor is set to a wedge")
                                                                        : juce::String ("silent: the voice on its socket is off")) << "; its fader is its send there, "
               << "own reverb " << (! ch.iemVerb.slots.empty() && ch.iemVerb.slots[0].on
                                     ? "on (" + juce::String (ch.iemVerb.slots[0].param ("reverb", 2.0f), 1) + ", decay " + juce::String (ch.iemVerb.slots[0].param ("decay", 3.0f), 1) + ")"
@@ -2473,7 +2557,7 @@ juce::String Mixer::reportText() const
             for (int m = 0; m < numMixMonitors; ++m)
                 t << ", monitor " << (m + 1) << " " << (sendTakenByInEars (c, m) ? juce::String ("taken by its in-ear channel")
                                                         : dbText (ch.monDb[(size_t) m]) + (ch.monTap[(size_t) m] >= 0 ? " (" + juce::String (sendTapWords[juce::jlimit (0, 1, ch.monTap[(size_t) m])]) + (ch.monTap[(size_t) m] == sendPre ? juce::String (", taken ") + (ch.preTap == TapPoint::beforeProcessing ? "before its processing" : ch.preTap == TapPoint::afterEq ? "after its EQ" : "after its compressors") : juce::String()) + ")" : juce::String()));
-            for (int m = 0; m < numMixFills; ++m)
+            for (int m = 0; m < firstSpareFill; ++m)
                 if (! now.output[(size_t) (firstFillOutput + m)].follow)
                     t << ", fill " << (m + 1) << " " << dbText (ch.fillDb[(size_t) m]);
         }
@@ -2513,7 +2597,7 @@ juce::String Mixer::reportText() const
         for (int m = 0; m < numMixMonitors; ++m)
             if (s.monDb[(size_t) m] > mixOffDb)
                 t << ", to monitor " << (m + 1) << " " << dbText (s.monDb[(size_t) m]);
-        for (int m = 0; m < numMixFills; ++m)
+        for (int m = 0; m < firstSpareFill; ++m)
             if (s.fillDb[(size_t) m] > mixOffDb && ! now.output[(size_t) (firstFillOutput + m)].follow)
                 t << ", to fill " << (m + 1) << " " << dbText (s.fillDb[(size_t) m]);
         t << "\n";
@@ -2529,12 +2613,15 @@ juce::String Mixer::reportText() const
         {
             t << "return " << (first + 1) << (outputPair (o) ? " and " + juce::String (first + 2) : juce::String());
             if (mainLock)       // the sockets by their engraved names (the main mix is locked to the first two on this interface)
-                t << " (" << outputSocketName (first) << (outputPair (o) && first + 1 < 8 ? " and " + outputSocketName (first + 1) : juce::String()) << (o == 0 ? ", locked" : "") << ")";
+                t << " (" << outputSocketName (first) << (outputPair (o) && first + 1 < 8 ? " and " + outputSocketName (first + 1) : juce::String()) << (o == 0 || isEarsOutput (o) ? ", locked" : "") << ")";
         }
-        t << ", " << (s.mono ? "mono" : "stereo") << ", level " << (s.mute ? juce::String ("MUTED") : dbText (s.levelDb));
+        t << ", " << (outputMono (o) ? "mono" : "stereo") << ", level " << (s.mute ? juce::String ("MUTED") : dbText (s.levelDb));
         if (isMonitorOutput (o))
-            t << ", " << (s.inEars ? "IN-EARS" : "wedge");
-        if (isFillOutput (o))
+            t << ", " << (outputInEars (o) ? "IN-EARS" : earsLive (o - 1) ? "wedge (its in-ears are " + mixOutputName (firstEarsOutput + o - 1) + ")" : juce::String ("wedge"));
+        if (isEarsOutput (o))
+            t << ", " << (outputSocket (o) < 0 ? juce::String ("not in use")
+                                               : "ALWAYS LIVE: Monitor " + juce::String (o - firstEarsOutput + 1) + "'s sends with its in-ear channel");
+        else if (isFillOutput (o))
             t << ", " << (s.follow ? juce::String ("follows the main mix") : juce::String ("its own sends, taken ") + (s.preFader ? "before" : "after") + " the faders");
         if (isMonitorOutput (o))
             t << ", sends taken " << (s.preFader ? "before" : "after") << " the faders";
@@ -2998,10 +3085,15 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
             // The send's own Pre or Post if it has one (7 Dec 2026), else the monitor's.
             const int ownTap = ch.monTap[(size_t) m].v.load (std::memory_order_relaxed);
             const bool pre = ownTap < 0 ? out.preFader.load (std::memory_order_relaxed) : ownTap != sendPost;
-            const float send = ! on ? 0.0f
-                             : inEar ? (m == iemTo ? fader : 0.0f)
-                             : (taken & (1 << m)) != 0 ? 0.0f
-                             : ch.mon[(size_t) m].load (std::memory_order_relaxed) * (pre ? 1.0f : fader);
+            // With that monitor's in-ears output live (7 Dec 2026) the monitor is the wedge: it keeps every ordinary send and
+            // never hears the in-ear channel, and the in-ears output (below) gets what the monitor used to get as in-ears.
+            const bool twin = out.twin.load (std::memory_order_relaxed);
+            const float usual = ch.mon[(size_t) m].load (std::memory_order_relaxed) * (pre ? 1.0f : fader);
+            const float asEars = ! on ? 0.0f
+                               : inEar ? (m == iemTo ? fader : 0.0f)
+                               : (taken & (1 << m)) != 0 ? 0.0f
+                               : usual;
+            const float send = ! twin ? asEars : ! on || inEar ? 0.0f : usual;
             const int tap = inEar ? 2 : ownTap < 0 ? out.tap.load (std::memory_order_relaxed) : pre ? ch.preTap.load (std::memory_order_relaxed) : 2;
             const float* from = tap == 0 ? tapPre : tap == 1 ? tapMid : work;
             ch.monL[(size_t) m].advance (send * left, fastStep, n, start, step);
@@ -3009,10 +3101,20 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
             ch.monR[(size_t) m].advance (send * right, fastStep, n, start, step);
             addGliding (out.bus[1].data(), from, start, step, n);
             sounding = sounding || ch.monL[(size_t) m].now != 0.0f || ch.monR[(size_t) m].now != 0.0f;
+
+            if (twin || ch.earL[(size_t) m].now != 0.0f || ch.earR[(size_t) m].now != 0.0f)
+            {
+                auto& ears = outs[(size_t) (firstEarsOutput + m)];
+                ch.earL[(size_t) m].advance (twin ? asEars * left : 0.0f, fastStep, n, start, step);
+                addGliding (ears.bus[0].data(), from, start, step, n);
+                ch.earR[(size_t) m].advance (twin ? asEars * right : 0.0f, fastStep, n, start, step);
+                addGliding (ears.bus[1].data(), from, start, step, n);
+                sounding = sounding || ch.earL[(size_t) m].now != 0.0f || ch.earR[(size_t) m].now != 0.0f;
+            }
         }
 
         // A fill on its own sends (an aux, a sub): the channel as the main mix hears it, before or after its fader.
-        for (int m = 0; m < numMixFills; ++m)
+        for (int m = 0; m < firstSpareFill; ++m)
         {
             auto& out = outs[(size_t) (firstFillOutput + m)];
             const bool own = ! out.follow.load (std::memory_order_relaxed);
@@ -3100,9 +3202,18 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
             addGliding (outs[(size_t) (m + 1)].bus[0].data(), wet, start, step, n);
             addGliding (outs[(size_t) (m + 1)].bus[1].data(), wet, start, step, n);
             sounding = sounding || f.monG[(size_t) m].now != 0.0f;
+
+            // The same send into that monitor's in-ears output while it is live.
+            if (const bool twin = outs[(size_t) (m + 1)].twin.load (std::memory_order_relaxed); twin || f.earG[(size_t) m].now != 0.0f)
+            {
+                f.earG[(size_t) m].advance (on && twin ? f.mon[(size_t) m].load (std::memory_order_relaxed) : 0.0f, fastStep, n, start, step);
+                addGliding (outs[(size_t) (firstEarsOutput + m)].bus[0].data(), wet, start, step, n);
+                addGliding (outs[(size_t) (firstEarsOutput + m)].bus[1].data(), wet, start, step, n);
+                sounding = sounding || f.earG[(size_t) m].now != 0.0f;
+            }
         }
 
-        for (int m = 0; m < numMixFills; ++m)
+        for (int m = 0; m < firstSpareFill; ++m)
         {
             auto& out = outs[(size_t) (firstFillOutput + m)];
             const bool own = ! out.follow.load (std::memory_order_relaxed);
@@ -3287,7 +3398,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         // A fill on its own sends is part of the front of house too, so it goes silent with the main.
         std::array<Out*, 1 + numMixFills> front { &out };
         int fronts = 1;
-        for (int m = 0; m < numMixFills; ++m)
+        for (int m = 0; m < firstSpareFill; ++m)       // (never the in-ears: they stay live)
             if (! outs[(size_t) (firstFillOutput + m)].follow.load (std::memory_order_relaxed))
                 front[(size_t) fronts++] = &outs[(size_t) (firstFillOutput + m)];
 
