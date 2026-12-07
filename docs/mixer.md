@@ -189,6 +189,8 @@ low shelf, **six bells** (each with where, how much and how wide), a high shelf 
   fill's Level page had is gone from the phone, tablet and board screens. A monitor set-up you
   saved with Pre ticked still plays that way, and its sends read Pre, until you give a send a
   choice of its own; the laptop's Mixer tab still has that tick box.
+  On the faders, with a monitor or a fill chosen in the row above them, a channel whose send there is Pre has a red line
+  reading **PRE** under its fader (Tom's idea the same night, the red his desk uses), so it shows without opening the channel.
 - **Changed the same evening (the interface pick moved to six output sockets):** the delay
   speakers no longer start on a socket of their own, and the two mixes that were added that
   morning as "Spare 1" and "Spare 2" are now **In-ears 1** and **In-ears 2**. See "The output
