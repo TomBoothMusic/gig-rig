@@ -134,7 +134,10 @@ Presets, **Venues** (`venueSheet` in `remote/screens.js`). **Channel names**: th
 `mix.param` slots are as before; meters read `outputRunPlace`. **The notch filters are off the screens** (start off; drawn only while a saved venue has
 cuts in them) and `mixeq` has six bells (`b5*`, `b6*`, added after every older setting; `EqCurveMath.h`, `remote/eq-curve.js` and `EqCurveView` in step).
 **A mixer effect has no filters block:** `foldWetCuts` moves `lowcut=`/`highcut=` of any file read into the HPF and LPF of the effect's EQ (same filter,
-a check holds the sound); the lines are still written, at their ends. Page order EQ, effect, Sends. **Stereo** on a channel's Input page is `mix.ch`
+a check holds the sound); the lines are still written, at their ends. Page order EQ, effect, Sends. **Pre or Post is each send's own choice** (Tom, the evening of 7 Dec 2026, the Wing's way; `docs/mixer.md`):
+`MixChannelSetup::monTap`/`fillTap` (`sendAsOutput` = as the output's `preFader` and `tap` say, how every send starts and all an older act holds; `sendPost`; `sendPre`) and
+the channel's `preTap` (where its Pre sends to the monitors are taken); act keys `monitorNtap=`, `fillNtap=`, `pretap=`, written only when set, never rename; **a send with no choice of
+its own must sound exactly as before, and its own choice wins over the output's** (checks); page: a switch under each send's fader, `mix.ch` keys `monTap0`, `fillTap0`, `preTap`. **Stereo** on a channel's Input page is `mix.ch`
 key `link` (this channel + the next; refused next to an in-ear channel). **Tom's answers the same night:** every output's sends start AFTER the fader
 (`MixOutputSetup::preFader` false; the new key `sends=pre|post` is obeyed, the old `prefader=` line is still written for older builds but no longer read, so
 a set-up saved before reads as Post); **Spare 1 and Spare 2** are fills 3 and 4 (`numMixFills` 4, `isSpareOutput`, sections `[output fill 3]`/`[output fill 4]`,

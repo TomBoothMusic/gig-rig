@@ -101,6 +101,7 @@ namespace
     const char* const outputKeys[numMixOutputs] { "main", "monitor 1", "monitor 2", "fill 1", "fill 2", "fill 3", "fill 4" };
     const char* const recordWords[] { "none", "raw", "effects", "looper", "processed" };
     const char* const tapWords[] { "pre", "eq", "all" };
+    const char* const sendTapWords[] { "post", "pre" };       // a send's own choice, in act files: never rename, only add
 
     juce::String num (float v)              { return juce::String (v, 2); }
 
@@ -132,6 +133,15 @@ namespace
             t << "fill" << (m + 1) << "=" << num (s.fillDb[(size_t) m]) << "\n";
         for (int f = 0; f < numMixFx; ++f)
             t << "fx" << (f + 1) << "=" << num (s.fxDb[(size_t) f]) << "\n";
+        // A send's own Pre or Post (7 Dec 2026): written only when it has one, so an act without them is as it always was.
+        for (int m = 0; m < numMixMonitors; ++m)
+            if (s.monTap[(size_t) m] >= 0)
+                t << "monitor" << (m + 1) << "tap=" << sendTapWords[juce::jlimit (0, 1, s.monTap[(size_t) m])] << "\n";
+        for (int m = 0; m < numMixFills; ++m)
+            if (s.fillTap[(size_t) m] >= 0)
+                t << "fill" << (m + 1) << "tap=" << sendTapWords[juce::jlimit (0, 1, s.fillTap[(size_t) m])] << "\n";
+        if (s.preTap != TapPoint::afterCompressors)
+            t << "pretap=" << tapWords[(int) s.preTap] << "\n";
         t << "iem=" << s.iem << "\n";
         t << "iemset=1\n";   // marks a file written since the in-ear channels were mended (30 Nov 2026)
         t << "record=" << recordWords[(int) s.record] << "\n";
@@ -364,6 +374,24 @@ namespace
                 for (int m = 0; m < numMixFills; ++m)
                     if (const auto key = "fill" + juce::String (m + 1); sec.values.containsKey (key))
                         ch.fillDb[(size_t) m] = juce::jlimit (mixOffDb, 10.0f, sec.values[key].getFloatValue());
+                // A send's own Pre or Post: an act without the line has none (the send goes by its output's choice).
+                ch.monTap = sendTapsAsOutput<numMixMonitors>();
+                ch.fillTap = sendTapsAsOutput<numMixFills>();
+                ch.preTap = TapPoint::afterCompressors;
+                if (has ("pretap"))
+                    for (int k = 0; k < 3; ++k)
+                        if (sec.values["pretap"] == tapWords[k])
+                            ch.preTap = (TapPoint) k;
+                for (int m = 0; m < numMixMonitors; ++m)
+                    if (const auto key = "monitor" + juce::String (m + 1) + "tap"; sec.values.containsKey (key))
+                        for (int k = 0; k < 2; ++k)
+                            if (sec.values[key] == sendTapWords[k])
+                                ch.monTap[(size_t) m] = k;
+                for (int m = 0; m < numMixFills; ++m)
+                    if (const auto key = "fill" + juce::String (m + 1) + "tap"; sec.values.containsKey (key))
+                        for (int k = 0; k < 2; ++k)
+                            if (sec.values[key] == sendTapWords[k])
+                                ch.fillTap[(size_t) m] = k;
                 for (int k = 0; k < numMixFx; ++k)
                     if (const auto key = "fx" + juce::String (k + 1); sec.values.containsKey (key))
                         ch.fxDb[(size_t) k] = juce::jlimit (mixOffDb, 10.0f, sec.values[key].getFloatValue());
@@ -799,6 +827,9 @@ void Mixer::pushChannel (int c, bool first)
     a.mute.store (s.mute);
     for (int m = 0; m < numMixMonitors; ++m)   a.mon[(size_t) m].store (gainOf (s.monDb[(size_t) m]));
     for (int m = 0; m < numMixFills; ++m)      a.fill[(size_t) m].store (gainOf (s.fillDb[(size_t) m]));
+    for (int m = 0; m < numMixMonitors; ++m)   a.monTap[(size_t) m].v.store (juce::jlimit (sendAsOutput, sendPre, s.monTap[(size_t) m]));
+    a.preTap.store ((int) s.preTap);
+    for (int m = 0; m < numMixFills; ++m)      a.fillTap[(size_t) m].v.store (juce::jlimit (sendAsOutput, sendPre, s.fillTap[(size_t) m]));
     for (int f = 0; f < numMixFx; ++f)         a.fx[(size_t) f].store (gainOf (sendDb (c, f)));
     a.on.store (s.on);
     pushInEars();
@@ -2435,7 +2466,8 @@ juce::String Mixer::reportText() const
         if (ch.iem == 0)
         {
             for (int m = 0; m < numMixMonitors; ++m)
-                t << ", monitor " << (m + 1) << " " << (sendTakenByInEars (c, m) ? juce::String ("taken by its in-ear channel") : dbText (ch.monDb[(size_t) m]));
+                t << ", monitor " << (m + 1) << " " << (sendTakenByInEars (c, m) ? juce::String ("taken by its in-ear channel")
+                                                        : dbText (ch.monDb[(size_t) m]) + (ch.monTap[(size_t) m] >= 0 ? " (" + juce::String (sendTapWords[juce::jlimit (0, 1, ch.monTap[(size_t) m])]) + (ch.monTap[(size_t) m] == sendPre ? juce::String (", taken ") + (ch.preTap == TapPoint::beforeProcessing ? "before its processing" : ch.preTap == TapPoint::afterEq ? "after its EQ" : "after its compressors") : juce::String()) + ")" : juce::String()));
             for (int m = 0; m < numMixFills; ++m)
                 if (! now.output[(size_t) (firstFillOutput + m)].follow)
                     t << ", fill " << (m + 1) << " " << dbText (ch.fillDb[(size_t) m]);
@@ -2958,11 +2990,14 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
             // An in-ear channel: its fader into its own monitor, after all its processing, whatever the
             // monitor's tap point or pre/post choice. An ordinary channel whose send an in-ear channel has
             // taken sends nothing there, so the voice is not in the in-ears twice.
+            // The send's own Pre or Post if it has one (7 Dec 2026), else the monitor's.
+            const int ownTap = ch.monTap[(size_t) m].v.load (std::memory_order_relaxed);
+            const bool pre = ownTap < 0 ? out.preFader.load (std::memory_order_relaxed) : ownTap != sendPost;
             const float send = ! on ? 0.0f
                              : inEar ? (m == iemTo ? fader : 0.0f)
                              : (taken & (1 << m)) != 0 ? 0.0f
-                             : ch.mon[(size_t) m].load (std::memory_order_relaxed) * (out.preFader.load (std::memory_order_relaxed) ? 1.0f : fader);
-            const int tap = inEar ? 2 : out.tap.load (std::memory_order_relaxed);
+                             : ch.mon[(size_t) m].load (std::memory_order_relaxed) * (pre ? 1.0f : fader);
+            const int tap = inEar ? 2 : ownTap < 0 ? out.tap.load (std::memory_order_relaxed) : pre ? ch.preTap.load (std::memory_order_relaxed) : 2;
             const float* from = tap == 0 ? tapPre : tap == 1 ? tapMid : work;
             ch.monL[(size_t) m].advance (send * left, fastStep, n, start, step);
             addGliding (out.bus[0].data(), from, start, step, n);
@@ -2976,8 +3011,10 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         {
             auto& out = outs[(size_t) (firstFillOutput + m)];
             const bool own = ! out.follow.load (std::memory_order_relaxed);
+            const int ownTap = ch.fillTap[(size_t) m].v.load (std::memory_order_relaxed);
+            const bool preFill = ownTap < 0 ? out.preFader.load (std::memory_order_relaxed) : ownTap != sendPost;
             const float send = ! on || inEar || ! own ? 0.0f
-                             : ch.fill[(size_t) m].load (std::memory_order_relaxed) * (out.preFader.load (std::memory_order_relaxed) ? 1.0f : fader);
+                             : ch.fill[(size_t) m].load (std::memory_order_relaxed) * (preFill ? 1.0f : fader);
             ch.fillL[(size_t) m].advance (send * left, fastStep, n, start, step);
             addGliding (out.bus[0].data(), forMain, start, step, n);
             ch.fillR[(size_t) m].advance (send * right, fastStep, n, start, step);

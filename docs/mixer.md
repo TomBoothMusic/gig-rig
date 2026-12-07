@@ -171,10 +171,24 @@ low shelf, **six bells** (each with where, how much and how wide), a high shelf 
 - **Every send starts after the fader, the monitor sends too.** Turn a channel down or mute it
   and it goes down in the monitors as well, which keeps the front-of-house balance and the
   in-ears together (the in-ear vocal channels are separate, so the singer's own voice is not
-  touched). A monitor's or a fill's Level page has **Pre** for the other way: sends taken before
-  the faders and mutes. A monitor set-up saved before this build said "pre-fader" only because
-  that was how every monitor started, so it now reads as after the fader; tick **Pre** and save
-  it again if you want it back.
+  touched). A monitor set-up saved before this build said "pre-fader" only because that was how
+  every monitor started, so it now reads as after the fader.
+- **Pre or Post is each send's own choice** (Tom, the evening of 7 December 2026, the way his
+  Wing does it). On a channel's **Sends** page every monitor send, and every send to a fill or
+  spare mix on its own sends, has a small switch under its fader that reads **Post** or **Pre**.
+  Post (how every send starts) follows the channel's fader and mute, so the monitor is a true
+  picture of the room: push a send 2 dB over the others and that is 2 dB over what the room
+  gets. Pre takes that one send before the fader and the mute, so it stays put whatever the
+  channel's fader does. One monitor can have the vocal Pre and the guitar Post.
+  While one of a channel's monitor sends is Pre, **Pre tap** appears beside the faders: where
+  that channel's Pre sends are taken. **Post comp** (how it starts) is after all of the
+  channel's processing, **Post EQ** is after the EQ and before the compressors, **In** is before
+  any of it. It does nothing to a Post send, which is always the whole channel. A send to a
+  fill or spare mix is always the whole channel too.
+  The switches and the Pre tap are saved with the act. The **Pre** switch that a monitor's and a
+  fill's Level page had is gone from the phone, tablet and board screens. A monitor set-up you
+  saved with Pre ticked still plays that way, and its sends read Pre, until you give a send a
+  choice of its own; the laptop's Mixer tab still has that tick box.
 - **The delay speakers start on Aux 5 and Aux 6, in mono:** Fill 1 on Aux 5, Fill 2 on Aux 6.
   The rig does this once, the first time it runs on the finished rig's interface with both fills
   on no socket and those two sockets free. After that the sockets are yours: set one to None and

@@ -173,7 +173,9 @@ The file names are unchanged, so old and new recordings sit together.
 | **Type + settings: Per song (not act)** | Which reverb or delay this is: Belong to this song, not the act (read "not venue" before 6 Dec 2026) |
 | **HPF (wet)**, **LPF (wet)** | Low cut and high cut on the wet sound. Gone since 7 Dec 2026: they are the HPF and LPF of the effect's EQ. |
 | **Send EQ: LS, A, B, HS** | Into it: low shelf, band A, band B, high shelf |
-| **Sends: Pre-fader**, **Pre** (an output) | Its sends are taken before the faders and mutes. Off (how every output starts since 7 Dec 2026): after them. |
+| **Sends: Pre-fader** (an output, on the laptop's Mixer tab) | Its sends are taken before the faders and mutes. Off (how every output starts since 7 Dec 2026): after them. A send with a choice of its own goes by that. |
+| **Post**, **Pre** (under a send's fader) | That one send is taken after the channel's fader and mute (Post, how it starts) or before them (Pre). |
+| **Pre tap**: **In**, **Post EQ**, **Post comp** | Where a channel's Pre sends to the monitors are taken: before its processing, after its EQ, or after its compressors (how it starts). Shown only while one of its sends is Pre. |
 | **Spare 1**, **Spare 2** | Two more mixes on the Outputs tab, each of its own sends, for an Aux socket that has no other job. |
 | **Tap: Pre all, Post EQ, Post comp** | From where in each channel: before its processing, after its gate and EQ, after its compressors |
 | **Pair: Stereo** | Two returns: And the next one |

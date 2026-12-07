@@ -334,6 +334,26 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                    "remote: channels 10 to 12 are marked spare, and a channel's socket is chosen from the page (mix.ch, socket), 0 for none, a socket that does not exist refused");
         }
 
+        // Pre or Post on each send, and the channel's Pre tap (7 Dec 2026): mix.ch monTap0 / monTap1 / fillTapN / preTap.
+        {
+            const auto whole = mixer.setup();
+            const bool starts = (int) api.state()["mixer"]["channels"][0]["monTap"][0] == 0 && (int) api.state()["mixer"]["channels"][0]["preTap"] == 2
+                                  && (int) api.state()["mixer"]["channels"][0]["fillTap"][0] == 0;
+            const bool set = fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"monTap0\",\"value\":1}")) && mixer.setup().channel[0].monTap[0] == sendPre
+                               && mixer.setup().channel[0].monTap[1] == sendAsOutput && (int) api.state()["mixer"]["channels"][0]["monTap"][0] == 1
+                               && (int) api.state()["mixer"]["channels"][0]["monTap"][1] == 0 && (int) api.state()["mixer"]["channels"][1]["monTap"][0] == 0
+                               && fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"preTap\",\"value\":0}")) && mixer.setup().channel[0].preTap == TapPoint::beforeProcessing
+                               && (int) api.state()["mixer"]["channels"][0]["preTap"] == 0
+                               && fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"fillTap2\",\"value\":1}")) && mixer.setup().channel[0].fillTap[2] == sendPre
+                               && (int) api.state()["mixer"]["channels"][0]["fillTap"][2] == 1
+                               && fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"monTap0\",\"value\":0}")) && mixer.setup().channel[0].monTap[0] == sendPost;
+            // A monitor saved as Pre before this: its sends read Pre on the page until one is given a choice of its own.
+            cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"preFader\",\"value\":true}");
+            const bool follows = (int) api.state()["mixer"]["channels"][1]["monTap"][0] == 1 && (int) api.state()["mixer"]["channels"][0]["monTap"][0] == 0;
+            mixer.setAll (whole);
+            check (starts && set && follows, "remote: each send's Pre or Post, a fill send's, and the channel's Pre tap are set from the page (mix.ch monTap0, fillTap2, preTap) and shown in the state; a send with no choice of its own shows its monitor's");
+        }
+
         // Stereo (7 Dec 2026): any channel as one stereo channel, set from the page; a spare channel not in use carries its right side.
         {
             const auto whole = mixer.setup();

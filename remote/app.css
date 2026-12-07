@@ -637,6 +637,10 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
 .send.v-mon { --view: var(--mon); } .send.v-fx { --view: var(--fx); } .send.v-fill { --view: var(--fill); } .send.v-iem { --view: var(--iem); }
 .send-name { font-weight: 700; font-size: 11px; height: 30px; line-height: 1.15; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden; overflow-wrap: anywhere; }
 .send .meter { display: none; }
+/* A send's own Pre or Post (7 Dec 2026): a button under its fader, lit when the send is taken before the fader. */
+.send-tap { flex: none; min-height: 34px; margin: 2px 1px 0; padding: 2px 2px; border-radius: 6px; border: 1px solid #3a4150; background: #1b1f27; color: var(--dim, #9aa3b2);
+            font-weight: 700; font-size: 12px; line-height: 1.05; letter-spacing: .02em; }
+.send-tap.on { color: #10131a; background: var(--view); border-color: transparent; }
 .send.none { justify-content: flex-start; } .send.none .hint { text-align: center; margin: 12px 0 0; }
 @media (max-width: 600px) { .send-faders { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 12px 10px; } .send { height: 240px; }
     .send-name { height: 36px; font-size: 10px; line-height: 1.08; letter-spacing: -.3px; } }

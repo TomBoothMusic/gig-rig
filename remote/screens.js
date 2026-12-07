@@ -585,13 +585,30 @@ const isStandardOrder = (ch) => stripOrder (ch).every ((k, i) => k === i);
 /** One send on a channel's Sends page as an upright fader, well apart from the next (Tom, 3 Dec 2026: sliders lying close
     together are too easy to bump, mainly on the landscape screens). Dragged, never jumped, like the faders page; the
     Adjust knob turns the one last touched. cls gives it the colour of where it goes (main, a monitor, a fill, an effect). */
-const sendFader = (label, cls, db, change) =>
+const sendFader = (label, cls, db, change, tap) =>
 {
     let now = db;
     const f = GR.fader (db, (v) => { now = v; change (v); });
-    const el = h ('div', { class: 'send ' + cls }, h ('div', { class: 'send-name', text: label }), f);
+    const el = h ('div', { class: 'send ' + cls + (tap ? ' has-tap' : '') }, h ('div', { class: 'send-name', text: label }), f, tap ? sendTapButton (label, tap) : null);
     return GR.adjustable (el, label, { text: () => GR.db (now),
         step: (dir, fine) => { now = GR.stepDb (now, dir * (fine ? 0.1 : 1)); change (now); GR.render(); } });
+};
+/** A send's own Pre or Post, as a switch under its fader (Tom, 7 Dec 2026, the way his Wing has it). Post is after the
+    channel's fader and mute, Pre is before them. Where a Pre send is taken is the channel's own Tap, beside the faders. */
+const sendTapWords = ['Post', 'Pre'];
+const sendTapButton = (label, tap) =>
+{
+    let v = Number (tap.value) ? 1 : 0;
+    const b = h ('button', { class: 'send-tap' + (v ? ' on' : ''), type: 'button', text: sendTapWords[v], 'aria-label': label + ' send: ' + sendTapWords[v] + '. Press to change.' });
+    b.onclick = () =>
+    {
+        v = v ? 0 : 1;
+        b.textContent = sendTapWords[v];
+        b.classList.toggle ('on', v > 0);
+        b.setAttribute ('aria-label', label + ' send: ' + sendTapWords[v] + '. Press to change.');
+        tap.change (v);
+    };
+    return b;
 };
 const sendNote = (label, cls, text) => h ('div', { class: 'send none ' + cls }, h ('div', { class: 'send-name', text: label }), h ('p', { class: 'hint', text }));
 
@@ -680,6 +697,7 @@ function channelItems (c)
 {
     const m = GR.state.mixer, ch = m.channels[c];
     const set = (key, value) => { GR.sendValue ('ch' + c + key, { op: 'mix.ch', c, key, value }); };
+    const setNow = (key, value) => GR.send ({ op: 'mix.ch', c, key, value }, true);
 
     const iemChoices = [{ id: 0, label: 'Off' }].concat (monitorsOf (m).map ((o, i) => ({ id: i + 1, label: 'Mon ' + (i + 1) + ' ' + o.name })));
 
@@ -722,13 +740,21 @@ function channelItems (c)
                 h ('label', { class: 'inline' }, 'Rev', GR.toggle (!! ch.iemVerb.on, (on) => { ch.iemVerb.on = on; set ('iemVerb', on); }, 'Rev')),
                 GR.param ({ id: 'rev', label: 'Rev', unit: '', min: 0, max: 10, def: 2, kind: 'knob' }, ch.iemVerb.amount, (v) => { ch.iemVerb.amount = v; set ('iemVerbAmount', v); }),
                 GR.param ({ id: 'decay', label: 'Decay', unit: '', min: 0, max: 10, def: 3, kind: 'knob' }, ch.iemVerb.decay, (v) => { ch.iemVerb.decay = v; set ('iemVerbDecay', v); }) ] : null ] }
-        : { ico: 'sends', label: 'Sends', build: () => h ('div', { class: 'send-faders' },
+        : { ico: 'sends', label: 'Sends', build: () => [ h ('div', { class: 'send-faders' },
             sendFader ('Main', 'v-main', ch.fader, (v) => { ch.fader = v; set ('fader', v); }),
             monitorsOf (m).map ((o, i) => (ch.monTaken || [])[i]
                 ? sendNote (o.name, 'v-mon', 'IEM ch')
-                : sendFader (o.name, 'v-mon', ch.mon[i], (v) => { ch.mon[i] = v; set ('mon' + i, v); })),
-            ownFills (m).map ((x) => sendFader (x.o.name, 'v-fill', fillSend (ch, x.i), (v) => { ch.fill[x.i] = v; set ('fill' + x.i, v); })),
-            m.fx.map ((f, i) => sendFader (f.name + (ch.fxSong[i] ? ' (song)' : ''), 'v-fx', ch.fx[i], (v) => { ch.fx[i] = v; set ('fx' + i, v); }))) },
+                : sendFader (o.name, 'v-mon', ch.mon[i], (v) => { ch.mon[i] = v; set ('mon' + i, v); },
+                    ch.monTap ? { value: ch.monTap[i], change: (v) => { ch.monTap[i] = v; setNow ('monTap' + i, v).then (() => GR.render()); } } : null)),
+            ownFills (m).map ((x) => sendFader (x.o.name, 'v-fill', fillSend (ch, x.i), (v) => { ch.fill[x.i] = v; set ('fill' + x.i, v); },
+                ch.fillTap ? { value: ch.fillTap[x.i], change: (v) => { ch.fillTap[x.i] = v; setNow ('fillTap' + x.i, v); } } : null)),
+            m.fx.map ((f, i) => sendFader (f.name + (ch.fxSong[i] ? ' (song)' : ''), 'v-fx', ch.fx[i], (v) => { ch.fx[i] = v; set ('fx' + i, v); }))),
+            // Where this channel's Pre sends to the monitors are taken: only there to choose while one of them is Pre (Tom, 7 Dec 2026).
+            ch.monTap && monitorsOf (m).some ((o, i) => ch.monTap[i] && ! (ch.monTaken || [])[i])
+                ? h ('div', { class: 'param send-pretap' }, h ('label', { text: 'Pre tap' }),
+                    GR.select ([{ id: 0, label: 'In' }, { id: 1, label: 'Post EQ' }, { id: 2, label: 'Post comp' }], ch.preTap === undefined ? 2 : ch.preTap,
+                        (v) => { ch.preTap = Number (v); setNow ('preTap', ch.preTap); }, 'Pre tap'))
+                : null ] },
     ]);
 }
 
@@ -817,13 +843,13 @@ function outputItems (o)
                 h ('label', { class: 'inline' }, 'IEM', GR.toggle (!! out.inEars, (on) => { out.inEars = on; setOut ('inEars', on); }, 'In-ears')),
                 out.inEars ? m.channels.map ((ch, c) => ch.iem === o ? h ('label', { class: 'inline' }, 'IEM ch ' + (c + 1) + ' ' + ch.name,
                     GR.toggle (ch.on, (on) => { ch.on = on; GR.send ({ op: 'mix.ch', c, key: 'on', value: on }, true).then (() => GR.render()); }, ch.name)) : null) : null,
-                // Sends start after the fader (Tom, 7 Dec 2026); Pre takes them before the faders and mutes.
-                h ('label', { class: 'inline' }, 'Pre', GR.toggle (!! out.preFader, (on) => { out.preFader = on; setOut ('preFader', on); }, 'Pre-fader')) ] : null,
+                // Pre or Post is each channel's own choice now, under the send's fader on the channel's Sends page (Tom, 7 Dec 2026).
+                h ('p', { class: 'hint', text: 'Pre or Post: under each send, on the channel\'s Sends page.' }) ] : null,
             // A fill: a delayed copy of the main mix, or its own sends (its delay is on its Line delay page).
             out.isFill ? [
                 h ('div', { class: 'param' }, h ('label', { text: 'Feed' }),
                     GR.select ([{ id: 1, label: 'Main mix' }, { id: 0, label: 'Own sends' }], out.follow ? 1 : 0, (v) => { out.follow = v === '1'; setOut ('follow', out.follow); }, 'Feed')),
-                ! out.follow ? h ('label', { class: 'inline' }, 'Pre', GR.toggle (!! out.preFader, (on) => { out.preFader = on; setOut ('preFader', on); }, 'Pre-fader')) : null ] : null ] },
+                ! out.follow ? h ('p', { class: 'hint', text: 'Pre or Post: under each send, on the channel\'s Sends page.' }) : null ] : null ] },
     ]);
 }
 
