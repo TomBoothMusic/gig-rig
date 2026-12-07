@@ -67,6 +67,8 @@ recording loops in time at a gig.
 
 On a phone or tablet the **right-hand edge of every screen is a strip to scroll by** (it is
 the colour of the background). No slider or fader reaches into it, so a thumb there always scrolls and never moves a level.
+A switch shows its new place the moment it is pressed, and the Rig screen's Keep loops, Wake and Day, Night, Saver follow the rig's
+live news (7 Dec 2026; before, they did the job and did not move until the page was opened again).
 A screen stays where it was scrolled to when a button on it is pressed: the page puts the place back last, after the live
 lines are filled in (7 Dec 2026; before, the Tools screen crept down a little at each press).
 

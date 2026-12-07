@@ -175,6 +175,7 @@ The file names are unchanged, so old and new recordings sit together.
 | **Send EQ: LS, A, B, HS** | Into it: low shelf, band A, band B, high shelf |
 | **Sends: Pre-fader** (an output, on the laptop's Mixer tab) | Its sends are taken before the faders and mutes. Off (how every output starts since 7 Dec 2026): after them. A send with a choice of its own goes by that. |
 | **Post**, **Pre** (under a send's fader) | That one send is taken after the channel's fader and mute (Post, how it starts) or before them (Pre). |
+| **PRE** (a red line under a fader, on a monitor's or fill's sends) | That channel's send to the output being shown is Pre. Dark means Post. |
 | **Pre tap**: **In**, **Post EQ**, **Post comp** | Where a channel's Pre sends to the monitors are taken: before its processing, after its EQ, or after its compressors (how it starts). Shown only while one of its sends is Pre. |
 | **Spare 1**, **Spare 2** | Two more mixes on the Outputs tab, each of its own sends, for an Aux socket that has no other job. |
 | **Tap: Pre all, Post EQ, Post comp** | From where in each channel: before its processing, after its gate and EQ, after its compressors |

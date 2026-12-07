@@ -189,6 +189,8 @@ low shelf, **six bells** (each with where, how much and how wide), a high shelf 
   fill's Level page had is gone from the phone, tablet and board screens. A monitor set-up you
   saved with Pre ticked still plays that way, and its sends read Pre, until you give a send a
   choice of its own; the laptop's Mixer tab still has that tick box.
+  On the faders, with a monitor or a fill chosen in the row above them, a channel whose send there is Pre has a red line
+  reading **PRE** under its fader (Tom's idea the same night, the red his desk uses), so it shows without opening the channel.
 - **The delay speakers start on Aux 5 and Aux 6, in mono:** Fill 1 on Aux 5, Fill 2 on Aux 6.
   The rig does this once, the first time it runs on the finished rig's interface with both fills
   on no socket and those two sockets free. After that the sockets are yours: set one to None and

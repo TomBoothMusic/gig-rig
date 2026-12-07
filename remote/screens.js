@@ -1214,6 +1214,8 @@ GR.screens.mixer = (root) =>
             o.open ? h ('button', { class: 'strip-open', onclick: o.open, 'aria-label': 'Open ' + o.name }, 'Open') : h ('div', { class: 'strip-open none' }),
             o.gr ? gr : h ('div', { class: 'gr none' }),
             f,
+            // On a monitor's or fill's sends: a red strip under the fader of a channel whose send there is Pre (Tom, 7 Dec 2026, the red his Wing uses).
+            ! (inBank && (kind === 'mon' || kind === 'fill')) ? null : h ('div', { class: 'pre-strip' + (o.pre ? ' on' : ''), title: o.pre ? 'This send is Pre' : 'This send is Post', text: o.pre ? 'PRE' : '' }),
             o.mute ? h ('button', { class: 'mute' + (o.muted ? ' on' : '') + (o.muteCls ? ' ' + o.muteCls : ''), onclick: o.mute }, o.muteLabel || 'Mute') : h ('div', { class: 'mute none' }));
 
         tint (el, o.colour);
@@ -1247,6 +1249,7 @@ GR.screens.mixer = (root) =>
                 gr: (el) => { meters.gr[c] = el; },
                 mute: () => { ch.mute = ! ch.mute; GR.send ({ op: 'mix.ch', c, key: 'mute', value: ch.mute }, true); GR.render(); },
                 muted: ch.mute,
+                pre: own === 'mon' ? (taken || ! ch.monTap ? false : ch.monTap[n] === 1) : own === 'fill' ? !! (ch.fillTap && ch.fillTap[n] === 1) : false,
             }));
         };
 
@@ -1888,9 +1891,13 @@ GR.screens.rig = (root) =>
     // ---- crash recovery (docs/crash-recovery.md): the song always comes back; finished loops come back after a crash while this is on ----
     const rec0 = live0.recover || { can: false };
     const recoverLine = h ('p', { class: 'hint' });
+    // The switch follows the rig's live news (drawRecover), so it is right whoever changed it and however long the answer took.
+    let keepSent = 0;
+    const keepSwitch = GR.toggle (!! rec0.keep, (on) => { rec0.keep = on; keepSent = Date.now(); GR.send ({ op: 'recover.keep', on }); }, 'Keep loops');
     const drawRecover = (l) =>
     {
         const x = l.recover || {};
+        if (Date.now() - keepSent > 1500) keepSwitch.setOn (!! x.keep);
         recoverLine.textContent = x.back ? x.text
             : x.keep ? (x.kept ? x.kept + (x.kept === 1 ? ' finished loop is' : ' finished loops are') + ' kept on the drive now.' : 'No finished loop to keep yet.')
             : 'Loops are not kept.';
@@ -1898,7 +1905,7 @@ GR.screens.rig = (root) =>
     const recoverCard = rec0.can ? h ('section', { class: 'card' },
         h ('h2', { text: 'Crash recovery' }),
         h ('p', { class: 'hint', text: 'If the app stops in the middle of a set and starts again, it comes back on the same song with the effects and mixer as they were. With Keep loops on, the loops that were finished come back too, stopped: All start plays them.' }),
-        h ('label', { class: 'inline' }, 'Keep loops', GR.toggle (!! rec0.keep, (on) => { rec0.keep = on; GR.send ({ op: 'recover.keep', on }); }, 'Keep loops')),
+        h ('label', { class: 'inline' }, 'Keep loops', keepSwitch),
         recoverLine) : null;
 
     // ---- the spare drive (docs/spare-drive.md): a second drive in the rig computer holding the system as it was when last marked as
@@ -1991,14 +1998,22 @@ GR.screens.rig = (root) =>
     if (dim0 && ! dimTimes.includes (dim0.nightAt)) { dimTimes.push (dim0.nightAt); dimTimes.sort ((a, b) => a - b); }
     dimTimes.forEach ((m, i) => { dimTimes[i] = { id: m, label: ((Math.floor (m / 60) + 11) % 12 + 1) + ':' + String (m % 60).padStart (2, '0') + (m < 720 ? ' am' : ' pm') }; });
     const dimSet = (what, value) => GR.sendValue ('bright.' + what, { op: 'bright.set', what, value });
+    // The three set-up buttons and the Wake switch follow the rig's live news (drawDim): pressing one changes nothing the page's state
+    // holds, so nothing else would draw them again (Tom, 7 Dec 2026: Night went dark and its button did not light).
+    let dimSent = 0;
+    const dimModes = dim0 ? GR.chips ([{ id: 'day', label: 'Day' }, { id: 'night', label: 'Night' }, { id: 'saver', label: 'Saver' }], dim0.mode,
+        (mode) => { dimSent = Date.now(); showDimMode (mode); GR.send ({ op: 'bright.mode', mode }); }, 'dim-modes') : null;
+    const showDimMode = (mode) => [...dimModes.children].forEach ((b, i) => b.classList.toggle ('on', ['day', 'night', 'saver'][i] === mode));
+    const wakeSwitch = GR.toggle (!! (dim0 && dim0.wake), (on) => { dimSent = Date.now(); GR.send ({ op: 'bright.set', what: 'wake', value: on }); }, 'Wake');
+    let dimShown = dim0 ? dim0.mode : '';
     const dimCard = dim0 ? h ('section', { class: 'card' },
         h ('h2', { text: 'Brightness' }),
-        GR.chips ([{ id: 'day', label: 'Day' }, { id: 'night', label: 'Night' }, { id: 'saver', label: 'Saver' }], dim0.mode, (mode) => GR.send ({ op: 'bright.mode', mode }), 'dim-modes'),
+        dimModes,
         h ('div', { class: 'dim-levels' },
             GR.param ({ id: 'dimMain', label: 'Main', unit: '', whole: true, min: 10, max: 100, def: dim0.mode === 'day' ? 100 : dim0.mode === 'night' ? 30 : 50, kind: 'knob' }, dim0.main, (v) => dimSet ('main', Math.round (v))),
             GR.param ({ id: 'dimSw', label: 'Sw scr', unit: '', whole: true, min: 10, max: 100, def: dim0.mode === 'day' ? 100 : dim0.mode === 'night' ? 30 : 50, kind: 'knob' }, dim0.sw, (v) => dimSet ('sw', Math.round (v)))),
         h ('div', { class: 'dim-how' },
-            h ('label', { class: 'inline' }, 'Wake', GR.toggle (!! dim0.wake, (on) => GR.send ({ op: 'bright.set', what: 'wake', value: on }), 'Wake')),
+            h ('label', { class: 'inline' }, 'Wake', wakeSwitch),
             h ('label', { class: 'inline' }, 'For', GR.select ([5, 10, 20, 30, 60].map ((n) => ({ id: n, label: n + ' s' })), dim0.wakeSec, (v) => GR.send ({ op: 'bright.set', what: 'wakeSec', value: Number (v) }), 'Wake for')),
             h ('label', { class: 'inline' }, 'Main by', GR.select ([{ id: 'picture', label: 'Picture' }, { id: 'ddc', label: 'DDC' }, { id: 'wire', label: 'Wire' }], dim0.mainHow, (v) => GR.send ({ op: 'bright.set', what: 'mainHow', value: v }), 'Main by')),
             h ('label', { class: 'inline' }, 'Sw scr by', GR.select ([{ id: 'picture', label: 'Picture' }, { id: 'backlight', label: 'Backlight' }], dim0.swHow, (v) => GR.send ({ op: 'bright.set', what: 'swHow', value: v }), 'Sw scr by')),
@@ -2011,6 +2026,12 @@ GR.screens.rig = (root) =>
     const drawDim = (l) =>
     {
         const x = l.dim || {};
+        if (dim0 && x.mode && Date.now() - dimSent > 1500)
+        {
+            wakeSwitch.setOn (!! x.wake);
+            // Another set-up (picked here, on the top bar's chip, or by the clock): the two knobs show that set-up's own levels, so draw afresh.
+            if (x.mode !== dimShown) { dimShown = x.mode; showDimMode (x.mode); if (! GR.dragging) GR.render(); }
+        }
         const autoText = [x.nightText || '', x.saverAuto ? (x.power === 'mains' ? 'On the mains.' : x.power === 'bank' ? 'No mains: on the bank.' : '') : ''].filter (Boolean).join (' ');
         dimAuto.hidden = ! autoText;
         if (dimAuto.textContent !== autoText) dimAuto.textContent = autoText;

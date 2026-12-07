@@ -342,10 +342,22 @@ GR.renderSheets = () =>
 
 // ---------------------------------------------------------------- controls shared by the screens
 
-/** An on/off switch. */
+/** An on/off switch. It shows its new place the moment it is pressed, and `setOn` lets a screen keep it in step with the rig's live
+    news (Tom, 7 Dec 2026: the Rig screen's switches did the job and did not move, because nothing there draws the screen again). */
 GR.toggle = (on, change, label) =>
-    h ('button', { class: 'toggle' + (on ? ' on' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': label || 'On or off',
-                   onclick: (ev) => { ev.stopPropagation(); change (! on); } }, h ('span'));
+{
+    let now = !! on;
+    const el = h ('button', { class: 'toggle' + (now ? ' on' : ''), role: 'switch', 'aria-checked': now ? 'true' : 'false', 'aria-label': label || 'On or off',
+                              onclick: (ev) => { ev.stopPropagation(); el.setOn (! now); change (now); } }, h ('span'));
+    el.setOn = (v) =>
+    {
+        if (!! v === now) return;
+        now = !! v;
+        el.classList.toggle ('on', now);
+        el.setAttribute ('aria-checked', now ? 'true' : 'false');
+    };
+    return el;
+};
 
 /** A row of choices where one is picked. */
 GR.chips = (items, picked, pick, cls) =>
