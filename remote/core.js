@@ -1033,8 +1033,6 @@ GR.render = (force) =>
     root.append = (...kids) => kids.flat (Infinity).forEach ((k) => { if (k !== null && k !== undefined && k !== false) Element.prototype.append.call (root, k); });    // a screen may hand over nothing, or a list
     (GR.screens[GR.ui.tab] || GR.screens.looper) (root);
     main.replaceChildren (root);
-    main.scrollTop = top;
-    sides.forEach (([k, x]) => { const e = main.querySelector ('[data-keep-scroll="' + k + '"]'); if (e) e.scrollLeft = x; });
 
     const s = GR.state;
     liveHead.song.textContent = (s.songs[s.current] || { name: 'No song' }).name;
@@ -1044,6 +1042,12 @@ GR.render = (force) =>
     GR.showAdjust();
     askPicking();
     if (GR.live) liveTick();
+
+    // The place the page was scrolled to goes back LAST, once the live lines are filled in (Tom, 7 Dec 2026: the Tools page
+    // crept down a little at every press). A screen's live lines (the page turner's last message, the break music's line)
+    // are drawn empty and filled by the live tick; put back before that, the page sat one line too high and then moved.
+    main.scrollTop = top;
+    sides.forEach (([k, x]) => { const e = main.querySelector ('[data-keep-scroll="' + k + '"]'); if (e) e.scrollLeft = x; });
 };
 
 // The carry lock (docs/carry-lock.md): while the rig is locked, one dim amber screen covers the page, says so in huge letters,

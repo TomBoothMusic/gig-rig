@@ -1384,7 +1384,7 @@ GR.screens.tools = (root) =>
 
     // ---- the page turner (Songbook Pro's pages and songs, docs/page-turner.md) ----
     const pg = s.pages || { on: false, output: '', outputs: [], kind: 'cc', channel: 16, first: 102, songs: 'automatic', messages: '' };
-    const pgLine = h ('p', { class: 'hint' }), pgLast = h ('p', { class: 'hint' }), pgState = h ('b');
+    const pgLine = h ('p', { class: 'hint' }), pgLast = h ('p', { class: 'hint keep-line' }), pgState = h ('b');
     const pgSet = (key, value) => { pg[key] = value; GR.send ({ op: 'pages.set', key, value }, true).then (() => GR.render()); };
     const pgOutputs = [{ id: '', label: 'Rig page turner' }].concat ((pg.outputs || []).filter ((n) => ! /gigrig pages/i.test (n)).map ((n) => ({ id: n, label: n })));
     if (pg.output && ! pgOutputs.some ((o) => o.id === pg.output)) pgOutputs.push ({ id: pg.output, label: pg.output });

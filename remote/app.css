@@ -1655,3 +1655,6 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 
 /* Fine adjust (7 Dec 2026, GR.fineMove): while a fader's movement is geared down its cap is ringed in white, so it is plain why it moves less than the finger. */
 .fader-track.fine .fader-cap, .side-track.fine .side-cap, .gs-track.fine .gs-cap { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* A line that is filled in a moment after the page is drawn keeps its height while empty, so nothing below it moves (Tom, 7 Dec 2026). */
+.keep-line { min-height: 1.35em; }
