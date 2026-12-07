@@ -13,7 +13,7 @@
 //      firmware/shared/PadMessages.h, which both programs are built from.
 //
 // Its "board" build (GIGRIG_BOARD, the file GigRig-Controller-Board.hex) is for the plywood test
-// board and adds a third job: 17 footswitches and 6 knobs (Board.cpp), and all 17 screens chosen
+// board and adds a third job: 18 footswitches and 6 knobs (Board.cpp), and all 18 screens chosen
 // through three 74HC595 chips. The wiring below is the bench build's; Board.cpp and Screens.cpp
 // give the board build's.
 //

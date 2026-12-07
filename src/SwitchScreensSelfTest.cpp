@@ -436,7 +436,7 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
         check (toFirst != nullptr && sameTile (toFirst->tile, screens.face (5).tile) && screens.switchForScreen (0) == 5 && screens.switchForScreen (2) == 1,
                "switch screens: each bench screen shows the switch chosen for it");
 
-        // The board (2 Dec 2026): a controller with 17 screens puts each one above its own switch.
+        // The board (2 Dec 2026): a controller with 18 screens puts each one above its own switch.
         check (screens.switchForScreen (0, 18) == 0 && screens.switchForScreen (2, 18) == 2 && screens.switchForScreen (7, 18) == tunerSwitch
                  && screens.switchForScreen (9, 18) == 6 && screens.switchForScreen (12, 18) == 10 && screens.switchForScreen (16, 18) == 16
                  && screens.switchForScreen (17, 18) == pageSwitch && screens.switchForScreen (18, 18) == -1 && screens.switchForScreen (16, 17) == 16

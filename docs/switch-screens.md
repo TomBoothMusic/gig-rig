@@ -77,8 +77,9 @@ are not in this repository.
 
 ## What is not built yet (on purpose)
 
-- **The board's 17 switches: built 2 Dec 2026.** The app knows all 17 (`src/Pedal.h`): the RC-600's
-  nine and CTL3 and CTL4, and the board's own SW 8 (tuner), SW 9 (tap) and FX B to E. A controller
+- **The board's 18 switches and 18 screens: built 2 Dec 2026** (count checked 7 Dec 2026). The app knows all 18 (`src/Pedal.h`): the RC-600's
+  nine and CTL3 and CTL4, the board's own SW 8 (tuner), SW 9 (tap) and FX B to E, and SW 18, PAGE. PAGE has a screen like the rest: it says
+  **Page** with "tap dn hold up" under it, and turns yellow while the switch is held (FX D and E then show the songs they would load). A controller
   that says it has more than three screens (the board program) gets screen N above board switch N;
   the bench's three screens still show the switches picked on the tab. SW 8 shows **Tuner**
   (purple when on) and SW 9 **Tap** with the tempo, unless the song's effects take them.
@@ -129,7 +130,7 @@ controller's pin map".
 
 **Speed.** A tile is drawn in memory, then sent eight rows at a time, one slice per pass of the
 controller's loop, so the kick pad is never kept waiting more than about 2 ms. A whole screen
-takes about 60 ms at the bench speed (16 MHz). A song change repaints all 17 in about a second
+takes about 60 ms at the bench speed (16 MHz). A song change repaints all 18 in about a second
 at that speed; the finished board's short wires should allow a faster clock.
 
 **Looking at tiles without a Teensy or the app:** `tools/tile_sheet.cpp` (the two lines to build

@@ -380,8 +380,8 @@ artifact in the project). CI proves it compiles (and the app's self-test checks 
 until Tom says so. It is a test program, not the final board's controller program.
 
 **The plywood test board** (Tom's decision, 2 Dec 2026): the same program built with `GIGRIG_BOARD`
-(`[env:board]`, CI's `GigRig-Controller-Board.hex`) drives all 17 screens through the 74HC595 chips and
-reads 17 footswitches (an MCP23017) and 6 knobs. The messages and the switch and knob logic are one shared
+(`[env:board]`, CI's `GigRig-Controller-Board.hex`) drives all 18 screens through the 74HC595 chips and
+reads 18 footswitches (16 on an MCP23017, two straight to the Teensy) and 6 knobs. **The count is 18 and 18: every footswitch has a screen, PAGE too** (checked 7 Dec 2026). The messages and the switch and knob logic are one shared
 file, `firmware/shared/BoardControls.h` (only add numbers), checked by `src/BoardSelfTest.cpp` (part `board`).
 Every pin of the controller is in `firmware/shared/BoardPins.h` (3 Dec 2026): sixteen footswitches on the MCP23017 leave the kick pad
 pin 14, the sense wire pin 40 (the screens' 3.3 V through two 10 k resistors, read only while the board check asks), the two screen dimmers pins 6 and 7 and the power sense wire pin 20 (5 Dec 2026, optional wires) and nine pins spare; a clash stops the build; the table is `docs/bench-test.md`, "The controller's pin map" (keep the file,
@@ -419,7 +419,7 @@ keep it that way, so a look never needs a new hex file.** Sending is **off by de
 must open no MIDI output** (a check). The numbers of the message commands, item kinds, text sizes,
 pictures and pedal kinds are shared by two programs updated separately, and the keys in
 `switch-screens.txt` are on Tom's disk: never renumber or rename, only add. Since 2 Dec 2026 the app knows
-the board's 17 switches (`numPedalSwitches` 17, `numRc600Switches` 11; the song-file words `TUNER`, `TAP`,
+the board's switches (`numPedalSwitches` 18 with PAGE, `numRc600Switches` 11; the song-file words `TUNER`, `TAP`,
 `FX B` to `FX E` and link sources 200 to 205 are saved on Tom's disk: never renumber, only add). The Build and
 Effects Switches pages draw the board's three rows or the RC-600's (`GR.boardView` in `remote/core.js`).
 `firmware/shared/` is also used by the kick pad's messages: keep the two apart.
