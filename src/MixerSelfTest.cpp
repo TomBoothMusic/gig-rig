@@ -524,6 +524,51 @@ void runMixerSelfTest (const Check& check)
         check (strength (mixed.last (2, 0.2), vocalHz, mixed.rate) > 0.04, "mixer: with a monitor's sends set to Pre (before the faders), a muted channel stays in that monitor");
         mixed.engine.mixer().setChannel (0, s.channel[0]);
 
+        // A send's own Pre or Post (Tom, 7 Dec 2026, the Wing's way): it wins over the monitor's, is kept in the act on
+        // lines of its own, and an act without them is word for word what it was.
+        {
+            auto& mx = mixed.engine.mixer();
+            const bool plainAct = ! mx.stateText().contains ("monitor1tap=") && ! mx.stateText().contains ("pretap=");
+            auto monPost = mx.setup().output[1];
+            monPost.preFader = false;
+            mx.setOutput (1, monPost);
+            auto v = s.channel[0];
+            v.mute = true;
+            v.monTap[0] = sendPre;
+            mx.setChannel (0, v);
+            mixed.run (0.3);
+            const double preKept = strength (mixed.last (2, 0.2), vocalHz, mixed.rate);
+            const double otherMon = strength (mixed.last (3, 0.2), vocalHz, mixed.rate);
+            v.monTap[0] = sendPost;
+            mx.setChannel (0, v);
+            mixed.run (0.3);
+            const double postGone2 = strength (mixed.last (2, 0.2), vocalHz, mixed.rate);
+            monPost.preFader = true;                 // the monitor says Pre, the send says Post: the send's own choice wins
+            mx.setOutput (1, monPost);
+            mixed.run (0.3);
+            const double ownWins = strength (mixed.last (2, 0.2), vocalHz, mixed.rate);
+            check (preKept > 0.04 && otherMon < 0.0005 && postGone2 < 0.0005 && ownWins < 0.0005 && monSendTapOf (mx.setup(), 0, 0) == sendPost && monSendTapOf (mx.setup(), 1, 0) == sendPre,
+                   "mixer: one send set to Pre keeps a muted channel in that monitor (" + db (preKept) + ") while the monitor's other sends stay after the fader; set to Post it goes with the mute ("
+                   + db (postGone2) + "), also in a monitor whose own choice is Pre (" + db (ownWins) + ")");
+
+            v.monTap[0] = sendPre;
+            v.fillTap[1] = sendPre;
+            v.preTap = TapPoint::afterEq;
+            mx.setChannel (0, v);
+            const auto text = mx.stateText();
+            Mixer other;
+            other.loadStateText (text);
+            const auto& got = other.setup().channel[0];
+            Mixer older;
+            older.loadStateText (text.replace ("monitor1tap=pre\n", "").replace ("fill2tap=pre\n", "").replace ("pretap=eq\n", ""));
+            const auto& old = older.setup().channel[0];
+            check (plainAct && text.contains ("monitor1tap=pre") && text.contains ("fill2tap=pre") && text.contains ("pretap=eq") && ! text.contains ("monitor2tap=")
+                   && got.monTap[0] == sendPre && got.monTap[1] == sendAsOutput && got.fillTap[1] == sendPre && got.fillTap[0] == sendAsOutput && got.preTap == TapPoint::afterEq
+                   && old.monTap[0] == sendAsOutput && old.fillTap[1] == sendAsOutput && old.preTap == TapPoint::afterCompressors,
+                   "mixer: a send's own Pre or Post and the channel's Pre tap are kept in the act on lines of their own, written only when set; an act without them goes by each output's choice as before");
+            mx.setChannel (0, s.channel[0]);
+        }
+
         // A loop from a socket no channel listens to is still heard, and the mixer says so.
         auto gone = s.channel[1];
         gone.on = false;

@@ -120,6 +120,10 @@ fx::ChainModel outputRunModel (const fx::ChainModel& chain);
 /** Where a monitor takes its sends from in each channel. */
 enum class TapPoint { beforeProcessing, afterEq, afterCompressors };
 
+/** One send's own choice of where it is taken (MixChannelSetup::monTap, fillTap). The numbers go to the page: only add. */
+constexpr int sendAsOutput = -1, sendPost = 0, sendPre = 1;
+template <size_t n> constexpr std::array<int, n> sendTapsAsOutput() { std::array<int, n> a {}; for (auto& x : a) x = sendAsOutput; return a; }
+
 /** What a channel records when Record is pressed (the Recording tab, docs/recording.md).
     afterLooper is the channel's live sound before its own gate, EQ and compressors, with its loops;
     afterProcessing is the same point after them (the sound its fader gets). */
@@ -142,6 +146,15 @@ struct MixChannelSetup
     float pan = 0.0f;                   // -1 left .. 1 right
     std::array<float, numMixMonitors> monDb { mixOffDb, mixOffDb };
     std::array<float, numMixFills> fillDb = fillSendsOff();     // to a fill output that takes its own sends (not one that follows the main mix)
+    /** Pre or Post, one choice per send (Tom, 7 Dec 2026, the way his Wing does it, so one monitor can hear the vocal
+        before its fader and the guitar after it). sendAsOutput (how every send starts, and all an act saved before this
+        holds) = as that output's own preFader and tap say, so nothing saved changes. sendPost = after the whole channel
+        and its fader and mute. sendPre = before the fader and the mute, taken at the channel's own preTap. */
+    std::array<int, numMixMonitors> monTap = sendTapsAsOutput<numMixMonitors>();
+    std::array<int, numMixFills> fillTap = sendTapsAsOutput<numMixFills>();
+    /** Where this channel's Pre sends to the monitors are taken (one choice for the channel; it does nothing while every
+        send is Post). A fill's send is always the whole channel. */
+    TapPoint preTap = TapPoint::afterCompressors;
     std::array<float, numMixFx> fxDb { mixOffDb, mixOffDb, mixOffDb, mixOffDb };
     /** 0: an ordinary channel. 1 or 2: an in-ear channel for monitor 1 or 2 (Tom, 29 Nov 2026). Its fader is
         its send into that monitor alone, taken after its own processing: it is never in the main mix, a
@@ -227,6 +240,13 @@ inline int stereoRightOf (const MixerSetup& s, int c) noexcept
 
     const int r = s.channel[(size_t) c].linkTo >= 0 ? s.channel[(size_t) c].linkTo : c + 1;
     return r < numMixChannels && r != c ? r : -1;
+}
+
+/** Whether channel c's send to monitor m is Pre or Post, worked out: its own choice, or the monitor's. */
+inline int monSendTapOf (const MixerSetup& s, int c, int m) noexcept
+{
+    const int own = s.channel[(size_t) c].monTap[(size_t) m];
+    return own >= 0 ? own : s.output[(size_t) (m + 1)].preFader ? sendPre : sendPost;
 }
 
 /** The channel c carries the right side of, or -1 when c is a channel of its own. */
@@ -632,6 +652,10 @@ private:
         std::atomic<float> trim { 1.0f }, fader { 1.0f }, pan { 0.0f };
         std::array<std::atomic<float>, numMixMonitors> mon {};
         std::array<std::atomic<float>, numMixFills> fill {};
+        struct SendTap { std::atomic<int> v { sendAsOutput }; };   // each send's own Pre or Post (sendAsOutput, sendPost, sendPre), set in applyChannel
+        std::atomic<int> preTap { 2 };                              // where its Pre sends are taken (a TapPoint)
+        std::array<SendTap, numMixMonitors> monTap {};
+        std::array<SendTap, numMixFills> fillTap {};
         std::array<std::atomic<float>, numMixFx> fx {};
         std::atomic<float> peak { 0.0f };
         std::atomic<float> recGain { 1.0f }, recPan { 0.0f };

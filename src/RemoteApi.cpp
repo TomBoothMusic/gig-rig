@@ -367,6 +367,17 @@ juce::var RemoteApi::mixerJson()
         o->setProperty ("right", stereoRightOf (now, c) + 1);      // a stereo channel's right side: the number of the channel that carries it, 0 = mono (7 Dec 2026)
         o->setProperty ("mon", floats (ch.monDb.data(), numMixMonitors));
         o->setProperty ("fill", floats (ch.fillDb.data(), numMixFills));
+        {
+            // Each send's Pre or Post, worked out (7 Dec 2026): 0 Post, 1 Pre. preTap: where the channel's Pre sends are taken (0 In, 1 after the EQ, 2 after the compressors).
+            juce::Array<juce::var> monTap, fillTap;
+            for (int m = 0; m < numMixMonitors; ++m)
+                monTap.add (monSendTapOf (now, c, m));
+            for (int m = 0; m < numMixFills; ++m)
+                fillTap.add (ch.fillTap[(size_t) m] >= 0 ? ch.fillTap[(size_t) m] : now.output[(size_t) (firstFillOutput + m)].preFader ? sendPre : sendPost);
+            o->setProperty ("monTap", monTap);
+            o->setProperty ("fillTap", fillTap);
+            o->setProperty ("preTap", (int) ch.preTap);
+        }
         // In-ear channels (29 Nov 2026): iem is the monitor it feeds (1 or 2, 0 = an ordinary channel); live = it sounds and is shown.
         o->setProperty ("iem", ch.iem);
         o->setProperty ("iemLive", mixer.inEarLive (c));
@@ -2088,6 +2099,11 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         else if (key == "mon1")         ch.monDb[1] = db (mixOffDb, 10.0f);
         else if (key.startsWith ("fill") && key.length() == 5 && key[4] >= '0' && key[4] < '0' + numMixFills)
                                         ch.fillDb[(size_t) (key[4] - '0')] = db (mixOffDb, 10.0f);
+        else if (key.startsWith ("monTap") && key.length() == 7 && key[6] >= '0' && key[6] < '0' + numMixMonitors)
+                                        ch.monTap[(size_t) (key[6] - '0')] = juce::jlimit ((int) sendPost, (int) sendPre, (int) value);
+        else if (key == "preTap")       ch.preTap = (TapPoint) juce::jlimit (0, 2, (int) value);
+        else if (key.startsWith ("fillTap") && key.length() == 8 && key[7] >= '0' && key[7] < '0' + numMixFills)
+                                        ch.fillTap[(size_t) (key[7] - '0')] = juce::jlimit ((int) sendPost, (int) sendPre, (int) value);
         else if (key == "iem")          ch.iem = juce::jlimit (0, numMixMonitors, (int) value);
         else if (key == "iemVerb" || key == "iemVerbAmount" || key == "iemVerbDecay")
         {

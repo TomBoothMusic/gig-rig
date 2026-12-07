@@ -1309,6 +1309,9 @@ GR.makeDemoRig = (data) =>
                 else if (k === 'trim') ch.trim = num (c.value, -24, 24); else if (k === 'on') { ch.on = !! c.value; recFiles(); }
                 else if (/^mon[01]$/.test (k)) ch.mon[Number (k[3])] = level (c.value); else if (/^fx[0-3]$/.test (k)) ch.fx[Number (k[2])] = level (c.value);
                 else if (/^fill[0-3]$/.test (k)) { ch.fill = ch.fill || []; while (ch.fill.length < 4) ch.fill.push (m.offDb); ch.fill[Number (k[4])] = level (c.value); }
+                else if (/^monTap[01]$/.test (k)) { ch.monTap = ch.monTap || [0, 0]; ch.monTap[Number (k[6])] = Math.round (num (c.value, 0, 1)); }
+                else if (k === 'preTap') ch.preTap = Math.round (num (c.value, 0, 2));
+                else if (/^fillTap[0-3]$/.test (k)) { ch.fillTap = ch.fillTap || [0, 0, 0, 0]; ch.fillTap[Number (k[7])] = Math.round (num (c.value, 0, 1)); }
                 else if (k === 'iem') ch.iem = Math.round (num (c.value, 0, 2));
                 else if (k === 'socket')
                 {
