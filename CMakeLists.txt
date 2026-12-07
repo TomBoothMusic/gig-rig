@@ -148,6 +148,8 @@ target_sources(GigRig PRIVATE
     src/LooperSelfTest.cpp
     src/MidiMonitor.cpp
     src/Mixer.cpp
+    src/PreampControl.cpp
+    src/PreampSelfTest.cpp
     src/MixerPanel.cpp
     src/EqCurveView.cpp
     src/MixerSelfTest.cpp
