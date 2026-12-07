@@ -901,7 +901,7 @@ void MixerPanel::rebuildDetail()
         juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->refresh(); });
     };
 
-    // Off the CQ the sockets carry the names engraved on the rig: Main L, Main R, Aux 1 to 6 (Tom, 6 Dec 2026).
+    // Off the CQ the sockets carry the rig's own names: Main L, Main R, Aux 1, Aux 2, IEM 1 L to IEM 2 R (Tom, 7 Dec 2026).
     std::vector<std::pair<int, juce::String>> returns { { noneId, "None" } };
     for (int r = 0; r < numReturns; ++r)
         returns.push_back ({ r + 1, mixer.mainLocked() ? outputSocketName (r) : returnName (r) });
@@ -1017,7 +1017,7 @@ void MixerPanel::rebuildDetail()
             send->setEnabled (! taken);     // its in-ear channel sends this voice there instead
         }
 
-        for (int m = 0; m < numMixFills; ++m)
+        for (int m = 0; m < firstSpareFill; ++m)
             if (! now.output[(size_t) (firstFillOutput + m)].follow)
                 addSend (1, 150, now.output[(size_t) (firstFillOutput + m)].name, c.fillDb[(size_t) m],
                          [change, m] (float v) { change ([v, m] (MixChannelSetup& n) { n.fillDb[(size_t) m] = v; }); });
@@ -1126,7 +1126,7 @@ void MixerPanel::rebuildDetail()
         for (int m = 0; m < numMixMonitors; ++m)
             addSend (0, 140, "To mon " + juce::String (m + 1), f.monDb[(size_t) m], [change, m] (float v) { change ([v, m] (MixFxSetup& n) { n.monDb[(size_t) m] = v; }); });
 
-        for (int m = 0; m < numMixFills; ++m)
+        for (int m = 0; m < firstSpareFill; ++m)
             if (! now.output[(size_t) (firstFillOutput + m)].follow)
                 addSend (0, 140, "To fill " + juce::String (m + 1), f.fillDb[(size_t) m], [change, m] (float v) { change ([v, m] (MixFxSetup& n) { n.fillDb[(size_t) m] = v; }); });
 
@@ -1162,7 +1162,7 @@ void MixerPanel::rebuildDetail()
     else
     {
         const auto& o = now.output[(size_t) index];
-        detailTitle.setText (mixOutputName (index) + " output" + (index == 0 || isFillOutput (index) ? "   (venue preset)" : "   (monitor preset)"),
+        detailTitle.setText (mixOutputName (index) + " output" + (index == 0 || (isFillOutput (index) && ! isEarsOutput (index)) ? "   (venue preset)" : "   (monitor preset)"),
                              juce::dontSendNotification);
 
         const auto change = [this, index] (std::function<void (MixOutputSetup&)> edit)
@@ -1177,32 +1177,41 @@ void MixerPanel::rebuildDetail()
             addText (0, 110, "Name", o.name, [change] (juce::String t) { change ([&t] (MixOutputSetup& n) { n.name = t; }); });
 
         returns[0].second = "None";
-        if (index == 0 && mixer.mainLocked())
+        const bool wedgeOnly = mixer.mainLocked() && isMonitorOutput (index);      // on the rig's own sockets a monitor is a mono wedge on one Aux socket
+        if ((index == 0 || isEarsOutput (index)) && mixer.mainLocked())
         {
-            // Main L and Main R are locked to the main mix: nothing to choose.
-            addCombo (0, 200, "Output", { { 1, "Main L + R (locked)" } }, 1, [] (int) {});
+            // Main L and Main R are locked to the main mix, and each in-ears output to its own in-ear socket: nothing to choose.
+            addCombo (0, 200, "Output", { { 1, index == 0 ? juce::String ("Main L + R (locked)") : "IEM " + juce::String (index - firstEarsOutput + 1) + " L + R (always on)" } }, 1, [] (int) {});
         }
         else
         {
             auto choices = returns;
-            if (mixer.mainLocked())         // the main's own two sockets are not offered to another output
+            if (mixer.mainLocked())         // only Aux 1 and Aux 2 are offered: the others belong to the main mix and the in-ears
+            {
+                choices.erase (choices.begin() + 1 + firstEarsReturn, choices.end());
                 choices.erase (choices.begin() + 1, choices.begin() + 1 + firstAuxReturn);
-            addCombo (0, 200, "Output", choices, o.firstReturn >= 0 ? o.firstReturn + 1 : noneId,
-                      [change] (int id) { change ([id] (MixOutputSetup& n) { n.firstReturn = id == noneId ? -1 : id - 1; }); });
-            addToggle (0, 90, "Pair", "Stereo", o.pair, [change] (bool on) { change ([on] (MixOutputSetup& n) { n.pair = on; }); });
+            }
+            const int socket = mixer.outputSocket (index);
+            addCombo (0, 200, "Output", choices, socket >= 0 ? socket + 1 : noneId,
+                      [this, index, change, wedgeOnly] (int id) { change ([id, wedgeOnly] (MixOutputSetup& n) { n.firstReturn = id == noneId ? -1 : id - 1; if (wedgeOnly) setMonitorInEars (n, false); }); mixer.takeSocket (index); });
+            if (! wedgeOnly && ! isEarsOutput (index))
+                addToggle (0, 90, "Pair", "Stereo", o.pair, [change] (bool on) { change ([on] (MixOutputSetup& n) { n.pair = on; }); });
         }
-        addToggle (0, 80, "Width", "Mono", o.mono, [change] (bool on) { change ([on] (MixOutputSetup& n) { n.mono = on; }); });
+        if (! wedgeOnly && ! isEarsOutput (index))
+            addToggle (0, 80, "Width", "Mono", o.mono, [change] (bool on) { change ([on] (MixOutputSetup& n) { n.mono = on; }); });
 
         if (isMonitorOutput (index))
         {
             addToggle (0, 90, "Sends", "Pre-fader", o.preFader, [change] (bool on) { change ([on] (MixOutputSetup& n) { n.preFader = on; }); });
             addCombo (0, 120, "Tap", { { 1, "Pre all" }, { 2, "Post EQ" }, { 3, "Post comp" } }, (int) o.tap + 1,
                       [change] (int id) { change ([id] (MixOutputSetup& n) { n.tap = (TapPoint) juce::jlimit (0, 2, id - 1); }); });
-            addToggle (2, 90, "Type", "IEM", o.inEars, [this, index, change, later] (bool on) { change ([this, index, on] (MixOutputSetup& n) { setMonitorInEars (n, on); mixer.placeMonitor (n, index); }); later(); });
+            // The old switch, for an interface without in-ear sockets of its own (the CQ); with this monitor's in-ears output live it is a wedge.
+            if (! mixer.mainLocked() && ! mixer.earsLive (index - 1))
+                addToggle (2, 90, "Type", "IEM", o.inEars, [change, later] (bool on) { change ([on] (MixOutputSetup& n) { setMonitorInEars (n, on); }); later(); });
 
             // Its in-ear channel(s): on and off from here, because an in-ear channel that is off is not drawn.
             for (int c = 0; c < numMixChannels; ++c)
-                if (now.channel[(size_t) c].iem == index && o.inEars)
+                if (now.channel[(size_t) c].iem == index && (mixer.outputInEars (index) || mixer.earsLive (index - 1)))
                     addToggle (2, 170, "IEM ch " + juce::String (c + 1), now.channel[(size_t) c].name, now.channel[(size_t) c].on, [this, c, later] (bool on)
                     {
                         auto ch = mixer.setup().channel[(size_t) c];
@@ -1212,7 +1221,7 @@ void MixerPanel::rebuildDetail()
                     });
         }
 
-        if (isFillOutput (index))
+        if (isFillOutput (index) && ! isEarsOutput (index))
         {
             addCombo (0, 130, "Feed", { { 1, "Main mix" }, { 2, "Own sends" } }, o.follow ? 1 : 2,
                       [change, later] (int id) { change ([id] (MixOutputSetup& n) { n.follow = id == 1; }); later(); });

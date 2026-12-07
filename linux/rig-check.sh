@@ -108,13 +108,13 @@ cards="$(cat /proc/asound/cards 2>/dev/null)"
 if [ -n "$cards" ]; then while IFS= read -r c; do line "      $c"; done <<< "$cards"; else line "      none"; fi
 
 found=0
-for name in CQ UltraLite MOTU Fireface RME Scarlett; do
+for name in CQ Scarlett Focusrite UltraLite MOTU Fireface RME; do
     if grep -qi -- "$name" <<< "$cards"; then
         pass "Interface found: $(grep -i -m1 -- "$name" <<< "$cards" | sed 's/^ *//')"
         found=1
     fi
 done
-[ "$found" -eq 1 ] || warn "No CQ12T or MOTU seen (plug it in by USB, switch it on, run this again)"
+[ "$found" -eq 1 ] || warn "No CQ12T or Scarlett seen (plug it in by USB, switch it on, run this again)"
 
 for card in /proc/asound/card*/stream0; do
     [ -f "$card" ] || continue

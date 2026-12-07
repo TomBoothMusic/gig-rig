@@ -176,11 +176,11 @@ The file names are unchanged, so old and new recordings sit together.
 | **Sends: Pre-fader** (an output, on the laptop's Mixer tab) | Its sends are taken before the faders and mutes. Off (how every output starts since 7 Dec 2026): after them. A send with a choice of its own goes by that. |
 | **Post**, **Pre** (under a send's fader) | That one send is taken after the channel's fader and mute (Post, how it starts) or before them (Pre). |
 | **Pre tap**: **In**, **Post EQ**, **Post comp** | Where a channel's Pre sends to the monitors are taken: before its processing, after its EQ, or after its compressors (how it starts). Shown only while one of its sends is Pre. |
-| **Spare 1**, **Spare 2** | Two more mixes on the Outputs tab, each of its own sends, for an Aux socket that has no other job. |
+| **In-ears 1**, **In-ears 2** | The two in-ear mixes on the Outputs tab, always on, on the rig's two in-ear sockets. Each is its monitor's sends with that singer's in-ear channel. |
 | **Tap: Pre all, Post EQ, Post comp** | From where in each channel: before its processing, after its gate and EQ, after its compressors |
 | **Pair: Stereo** | Two returns: And the next one |
-| **To** (an output's Level page) | The output socket it leaves on. The main mix is fixed on Main L + R; the others choose None or one of Aux 1 to 6 (a stereo output takes that one and the next). |
-| **Main L**, **Main R**, **Aux 1** to **Aux 6** | The rig's eight output sockets, as engraved. On the CQ12T the boxes say **Ret 1** to **Ret 8** (the laptop: Return 1 to 8), its own returns. |
+| **To** (an output's Level page) | The output socket it leaves on. The main mix is fixed on Main L + R and the in-ears on IEM 1 and IEM 2; a monitor or a fill chooses None, Aux 1 or Aux 2, and then has that socket to itself. |
+| **Main L**, **Main R**, **Aux 1**, **Aux 2**, **IEM 1 L** to **IEM 2 R** | The rig's six output sockets (each in-ear socket is two signals, left and right). On the CQ12T the boxes say **Ret 1** to **Ret 8** (the laptop: Return 1 to 8), its own returns. |
 | **Act settings**, **Song settings** (a mixer effect's page) | Whose this reverb or delay is: the act's own, or the loaded song's. |
 | **Inputs**, **FX**, **Outputs** (Mixer, faders page) | The three fader banks, as tabs (30 Nov 2026; were the headings INPUTS, FX, OUTPUTS over one row of strips) |
 | **-1**, **-0.1**, **+0.1**, **+1** (Mixer, faders page) | Moves the picked fader by that many dB, standing in for ENC 6. The arrow keys do the same: up and down 1 dB, with Shift 0.1 dB. |

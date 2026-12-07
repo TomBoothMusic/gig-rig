@@ -32,12 +32,18 @@ GR.makeDemoRig = (data) =>
     rig.reset = () =>
     {
         rig.state = copy (data.state);
-        // The pretend rig is the finished one (6 Dec 2026): its output sockets are Main L, Main R and Aux 1 to 6, and the
-        // main mix is locked to the first two (Mixer::setMainLocked; the app the data came from had no interface open).
+        // The pretend rig is the finished one (7 Dec 2026): its output sockets are Main L, Main R, Aux 1, Aux 2 and the two in-ear
+        // sockets; the main mix is locked to the first two, the monitors are wedges on Aux 1 and Aux 2, and In-ears 1 and 2 are
+        // always on (Mixer::setMainLocked; the app the data came from had no interface open).
         if (rig.state.mixer && rig.state.mixer.outputs)
         {
-            rig.state.mixer.outSockets = ['Main L', 'Main R', 'Aux 1', 'Aux 2', 'Aux 3', 'Aux 4', 'Aux 5', 'Aux 6'];
-            Object.assign (rig.state.mixer.outputs[0], { locked: true, socket: 1, pair: true, connected: true });
+            const outs = rig.state.mixer.outputs;
+            rig.state.mixer.outSockets = ['Main L', 'Main R', 'Aux 1', 'Aux 2', 'IEM 1 L', 'IEM 1 R', 'IEM 2 L', 'IEM 2 R'];
+            Object.assign (outs[0], { locked: true, socket: 1, pair: true, connected: true });
+            [1, 2].forEach ((o) => { if (outs[o]) Object.assign (outs[o], { socket: 2 + o, pair: false, mono: true, connected: true, inEars: false, hasEars: true, ears: 0 }); });
+            [3, 4].forEach ((o) => { if (outs[o]) Object.assign (outs[o], { ears: 0 }); if (outs[o] && outs[o].socket > 0 && (outs[o].socket < 3 || outs[o].socket > 4)) Object.assign (outs[o], { socket: 0, connected: false }); });
+            [5, 6].forEach ((o) => { if (outs[o]) Object.assign (outs[o], { name: 'In-ears ' + (o - 4), kind: 'In-ears ' + (o - 4), ears: o - 4, isFill: false, locked: true,
+                                                                             socket: 5 + 2 * (o - 5), pair: true, mono: false, connected: true, follow: false, inEars: false }); });
         }
         rig.state.demo = true;
         rig.state.build = 'the demo (a copy of ' + data.state.build + ')';
@@ -806,11 +812,12 @@ GR.makeDemoRig = (data) =>
         m.channels.forEach ((ch, c) =>
         {
             const twins = m.channels.filter ((d, i) => i !== c && ! d.iem && ch.socket > 0 && d.socket === ch.socket);
-            ch.iemLive = !! ch.iem && !! (m.outputs[ch.iem] || {}).inEars && (twins.length === 0 || twins.some ((d) => d.on));
+            const mon = m.outputs[ch.iem] || {};
+            ch.iemLive = !! ch.iem && !! (mon.inEars || mon.hasEars) && (twins.length === 0 || twins.some ((d) => d.on));
         });
         m.channels.forEach ((ch, c) =>
         {
-            ch.monTaken = [0, 1].map ((k) => ! ch.iem && ch.socket > 0
+            ch.monTaken = [0, 1].map ((k) => ! ch.iem && ch.socket > 0 && ! (m.outputs[k + 1] || {}).hasEars      // with its in-ears output live the monitor is the wedge
                 && m.channels.some ((d, i) => i !== c && d.iem === k + 1 && d.on && d.socket === ch.socket && d.iemLive));
         });
     };
@@ -1383,8 +1390,11 @@ GR.makeDemoRig = (data) =>
                 const o = m.outputs[c.o];
                 if (! o) return fail ('There is no output with that number.');
                 if (c.key === 'level') o.level = level (c.value); else if (c.key === 'mute') o.mute = !! c.value;
-                else if (c.key === 'inEars' && c.o > 0 && ! o.isFill) { o.inEars = !! c.value; o.mono = ! o.inEars; o.pair = o.inEars;      // setMonitorInEars, then Mixer::placeMonitor
-                                                                        if (m.outputs[0].locked) { o.socket = 3 + (o.inEars ? 2 : 1) * (c.o - 1); o.connected = true; } }
+                else if (c.key === 'inEars' && c.o > 0 && ! o.isFill && ! o.ears)
+                {
+                    if (m.outputs[0].locked) return fail ('On this interface the in-ears are always on, on their own two sockets: there is nothing to switch.');
+                    o.inEars = !! c.value; o.mono = ! o.inEars; o.pair = o.inEars;      // setMonitorInEars
+                }
                 else if (c.key === 'follow' && o.isFill) o.follow = !! c.value;
                 else if (c.key === 'preFader' && c.o > 0) o.preFader = !! c.value;
                 else if (c.key === 'socket')
@@ -1392,12 +1402,17 @@ GR.makeDemoRig = (data) =>
                     const socket = Number (c.value), locked = !! m.outputs[0].locked;
                     if (! Number.isInteger (socket) || socket < 0 || socket > 8) return fail ('There is no output socket with that number.');
                     if (locked && c.o === 0) return fail ('The main mix always goes out on Main L and Main R.');
-                    if (locked && socket > 0 && socket <= 2) return fail ('Main L and Main R belong to the main mix. Choose one of Aux 1 to 6.');
+                    if (locked && o.ears) return fail (o.kind + ' always goes out on its own in-ear socket.');
+                    if (locked && socket > 0 && socket <= 2) return fail ('Main L and Main R belong to the main mix. Choose Aux 1 or Aux 2.');
+                    if (locked && socket > 4) return fail ('The in-ear sockets belong to In-ears 1 and In-ears 2. Choose Aux 1 or Aux 2.');
                     o.socket = socket; o.connected = socket > 0;
+                    // One Aux socket, one mix (Mixer::takeSocket): whatever was there goes to no socket.
+                    if (locked && socket > 0)
+                        m.outputs.forEach ((x, k) => { if (k > 0 && k !== c.o && ! x.ears && x.socket === socket) { x.socket = 0; x.connected = false; } });
                 }
                 else return fail ('An output has no "' + c.key + '".');
                 inEarsNow();
-                if (c.o === 0 || o.isFill) m.venueChanged = true; else m.monitorsChanged = true;
+                if (c.o === 0 || (o.isFill && ! o.ears)) m.venueChanged = true; else m.monitorsChanged = true;
                 return ok();
             }
             case 'mix.fx':

@@ -122,10 +122,18 @@ written without their `return` line); **the venue is the room** (the main output
 of the four mixer effects their LEVEL only, `returnDb`; Tom, 6 Dec 2026). **A venue load must change no channel, no main compressor and nothing
 of a mixer effect but its level; an act load must change nothing of the venue; the main level never jumps up on a venue load** (checks).
 Venue files still hold the whole main chain and the whole of each effect for older builds; an act saved before 6 Dec leaves the effects as they are.
-**Output sockets** (Tom, 6 Dec 2026; `docs/mixer.md`, "The output sockets"): engraved MAIN L, MAIN R, AUX 1 to 6 (`outputSocketName`). On every
-interface but the CQ `AudioEngine::open` calls `Mixer::setMainLocked`: the main mix leaves on returns 1 and 2 whatever its saved socket says
-(never saved, the saved socket untouched: the CQ test wiring must come back as it was), other outputs choose Aux 1 to 6 (page: an output's
-Level page, **To**, `mix.out` key `socket`). **Unlocked (the CQ, every simulated device) nothing may change** (a check). **The usual layout** (Tom, 6 Dec 2026, a starting point only): wedges on Aux 1 and 2, in-ears on Aux 1 + 2 (Monitor 1) and Aux 3 + 4 (Monitor 2), delay speakers on Aux 5 + 6 (`usualMonitorReturn`; locked, `Mixer::placeMonitor` moves a monitor when IEM is switched and `loadMonitors` moves a set-up that sits on the main's sockets; the fills still start on no socket). **Last time**: unsaved changes to the venue in use are kept in
+**Output sockets** (Tom, 7 Dec 2026, the move to the Focusrite Scarlett 18i16; `docs/mixer.md`, "The output sockets"): SIX sockets, eight signals:
+MAIN L, MAIN R, AUX 1, AUX 2, IEM 1 L + R, IEM 2 L + R (`outputSocketName`; the in-ear sockets are the interface's two headphone outputs). On every
+interface but the CQ `AudioEngine::open` calls `Mixer::setMainLocked`, and then `Mixer::outputSocket`/`outputPair`/`outputMono`/`outputInEars` say where
+each output REALLY leaves, whatever is saved: the main mix on returns 1 and 2; **In-ears 1 and 2** (outputs 5 and 6, `isEarsOutput`, file sections
+`[output fill 3]`/`[output fill 4]` because for one day they were "Spare 1/2": never rename) on returns 5 + 6 and 7 + 8, stereo, always live; a monitor a
+mono wedge on Aux 1 or Aux 2 (`usualMonitorReturn`); a fill only on an Aux socket it was put on (`Mixer::takeSocket`: one Aux socket, one mix).
+**Nothing of the lock is saved and what is saved is untouched, so the CQ test wiring comes back as it was; unlocked (the CQ, every simulated device)
+nothing may change** (checks). **An in-ears output is the in-ear side of one monitor** (`Mixer::earsLive`, `Out::twin`): it takes that monitor's sends
+with the in-ear channel in place of the ordinary vocal send, and the monitor is then the wedge and never hears the in-ear channel (a check). It is live
+whenever it is on a socket, so on the CQ it does nothing until Tom puts it on a pair of returns; saved with the MONITORS set-up. The old `inEars` switch
+of a monitor only works unlocked. Page: an output's Level page, **To**, `mix.out` key `socket`. **Not proven on a Scarlett: none has been bought.**
+The interface's inputs (1 electric, 2 spare mic, 3 and 4 vocals, 5 to 8 line) are a plan only (`docs/linux-setup.md`): acts, songs and chains still name the CQ's sockets. **Last time**: unsaved changes to the venue in use are kept in
 `Venues/Last time/<name>.txt` (`Mixer::keepVenueLastTime`) and load with `mix.preset`'s `last`; saving the venue removes the copy. Page: Mixer,
 Presets, **Venues** (`venueSheet` in `remote/screens.js`). **Channel names**: the act's (`mix.name`), or a song's own while it is loaded
 (`channel name = 6 / Keys` in the song file, `Mixer::setSongNames`: only what the screens show). New sections, keys and the folder name are on Tom's disk: never rename.
@@ -140,9 +148,7 @@ the channel's `preTap` (where its Pre sends to the monitors are taken); act keys
 its own must sound exactly as before, and its own choice wins over the output's** (checks); page: a switch under each send's fader, `mix.ch` keys `monTap0`, `fillTap0`, `preTap`. **Stereo** on a channel's Input page is `mix.ch`
 key `link` (this channel + the next; refused next to an in-ear channel). **Tom's answers the same night:** every output's sends start AFTER the fader
 (`MixOutputSetup::preFader` false; the new key `sends=pre|post` is obeyed, the old `prefader=` line is still written for older builds but no longer read, so
-a set-up saved before reads as Post); **Spare 1 and Spare 2** are fills 3 and 4 (`numMixFills` 4, `isSpareOutput`, sections `[output fill 3]`/`[output fill 4]`,
-sends `fill3=`/`fill4=`, start on their own sends and no socket) so six Aux sockets can carry six mono mixes; **`Mixer::placeFills`** puts Fill 1 and 2 on Aux 5
-and 6 in mono ONCE on a locked rig (`fillsplaced=` in `mixer.txt`; unlocked nothing moves, a check); **a stereo channel is one strip** (since the evening of 7 Dec ANY channel but an in-ear one: its right side is carried by a spare channel not in use, `MixChannelSetup::linkTo`, `stereoRightOf`/`stereoLeftOf`, act key `stereowith=` with `link=` left 0 for older builds, never rename; **never look for a pair at c + 1 or c - 1 again, and making a channel stereo must not change the channels beside it** (checks); the page never draws a
+a set-up saved before reads as Post); (the "Spare 1 and Spare 2" mixes and `Mixer::placeFills` of that night are gone: those two outputs are In-ears 1 and 2, above; the keys `fill3=`, `fill4=` and `fillsplaced=` are still read and written, never rename); **a stereo channel is one strip** (since the evening of 7 Dec ANY channel but an in-ear one: its right side is carried by a spare channel not in use, `MixChannelSetup::linkTo`, `stereoRightOf`/`stereoLeftOf`, act key `stereowith=` with `link=` left 0 for older builds, never rename; **never look for a pair at c + 1 or c - 1 again, and making a channel stereo must not change the channels beside it** (checks); the page never draws a
 `linked` channel: `shownChannel`; L from / R from on the left side's Input page; inside it is still the linked pair).
 **Rearrange** (3 Dec 2026, Tom's end-of-project goal): a channel's blocks can run in another order (`MixChannelSetup::order`,
 key `order=` written only when not standard, so old files and the standard order are untouched). The strip stays in its fixed
