@@ -936,6 +936,24 @@ void MixerPanel::rebuildDetail()
         addCombo (0, 250, "Source", sockets, c.socket >= 0 ? c.socket + 1 : noneId,
                   [change] (int id) { change ([id] (MixChannelSetup& n) { n.socket = id == noneId ? -1 : id - 1; }); });
         addSlider (0, 100, "Trim", -24.0, 24.0, 0.1, " dB", c.trimDb, 0.0, [change] (float v) { change ([v] (MixChannelSetup& n) { n.trimDb = v; }); });
+
+        // The interface's own preamp Gain, beside Trim (Tom, 7 Dec 2026; src/PreampControl.h). While the rig cannot set this
+        // channel's Gain (today: always, no interface can be set) the slider is dimmed, cannot be moved and says "No control".
+        // "Gain (unset)": never set from the rig, so the preamp is as the interface has it until this is moved.
+        if (auto& preamps = engine.preamps(); c.iem == 0 && (preamps.hasControl() || PreampControl::showWithoutControl))
+        {
+            const auto can = preamps.forChannel (now, index);
+            auto* gain = addSlider (0, 100, can.gain && c.gainDb < 0.0f ? "Gain (unset)" : "Gain", can.gain ? can.minDb : 0.0, can.gain ? can.maxDb : 1.0, can.gain ? 0.5 : 1.0, " dB",
+                                    can.gain ? juce::jlimit (can.minDb, can.maxDb, c.gainDb) : 0.0f, can.gain ? can.minDb : 0.0,
+                                    [this, change] (float v) { change ([v] (MixChannelSetup& n) { n.gainDb = v; }); engine.preamps().follow (mixer.setup(), mixer.isOn()); });
+            if (! can.gain)
+            {
+                gain->setEnabled (false);
+                gain->setAlpha (0.45f);
+                gain->textFromValueFunction = [] (double) { return juce::String ("No control"); };
+                gain->updateText();
+            }
+        }
         auto* pan = addSlider (0, 100, "Pan", -1.0, 1.0, 0.01, {}, c.pan, 0.0, [change] (float v) { change ([v] (MixChannelSetup& n) { n.pan = v; }); });
         pan->textFromValueFunction = [] (double v) { return std::abs (v) < 0.005 ? juce::String ("C") : (v < 0.0 ? "L" : "R") + juce::String (juce::roundToInt (std::abs (v) * 100.0)); };
         pan->updateText();

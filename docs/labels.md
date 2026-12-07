@@ -186,7 +186,8 @@ The file names are unchanged, so old and new recordings sit together.
 | **-1**, **-0.1**, **+0.1**, **+1** (Mixer, faders page) | Moves the picked fader by that many dB, standing in for ENC 6. The arrow keys do the same: up and down 1 dB, with Shift 0.1 dB. |
 | **Open** (under a fader) | Opens that strip's own page |
 | **< Faders**, **<**, **>** (a strip's page) | Back to the faders; the strip before or after this one |
-| **Input**, **Sends** (a channel's page) | Its socket, name, Trim, Pan, Rec point, Direct out, IEM and link; its sends to monitors, fills and the four FX |
+| **Gain** (a channel's Input page) | The interface's own preamp gain for that channel's socket, in dB, saved with the act (docs/mixer.md, "Gain"). **No control**: the rig cannot set this interface's (or this socket's) gain, so use the knob on the interface and Trim here. **Not set**: never set from the rig, so the preamp is left as it is. |
+| **Input**, **Sends** (a channel's page) | Its socket, name, Gain, Trim, Pan, Rec point, Direct out, IEM and link; its sends to monitors, fills and the four FX |
 | **Levels**, **Send EQ** (a mixer effect's page) | Its type, cuts and sends to monitors; the EQ on what goes into it |
 | **Output** (an output's page) | Which socket it goes out on, stereo or mono, and its presets. The main's reads **Main L + R (locked)** off the CQ12T. |
 | **(off)** after a block's name | That block is switched out |

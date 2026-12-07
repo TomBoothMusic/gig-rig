@@ -50,7 +50,7 @@ xvfb-run -a build/GigRig_artefacts/Release/GigRig --self-test result.txt
 ```
 
 The whole self-test takes a few minutes. While working on one part,
-`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`) in front of the
+`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`) in front of the
 last line runs only that part's checks. CI always runs all of them.
 
 Real audio and MIDI are proven only on Tom's hardware.
@@ -183,6 +183,17 @@ on a phone a bank of more than five faders takes two tabs.
 sound out where it enters the channel, the tuner's way (`inputsOffNow` in `Mixer::process`). **It must never touch the break music, the
 Bluetooth fader or a channel's own mute, and it is never saved: the rig always starts with it off** (checks in `BreakMusicSelfTest.cpp`).
 Order `mix.muteIn`, state `mixer.inMute`, live `inMute` (the red INPUTS MUTED chip on every screen); on the board, ENC 2 held (`BoardKnobs`).
+
+**Gain beside Trim** (7 Dec 2026, Tom's ask; `docs/mixer.md`, "Gain"; **no interface can be set yet, so every rig has "no control"**): the interface's
+own preamp gain per channel, `MixChannelSetup::gainDb` (`gainNotSet` = never set), act key `gain=` written only once set (on Tom's disk: never rename).
+`src/PreampControl.*` (no screen, message thread only; checks `src/PreampSelfTest.cpp`, part `gain`, against a pretend interface): a `PreampBackend`
+knows one make of interface, `makePreampBackend` picks it by the device's name and today returns none; `AudioEngine::tick` calls `follow`. The first
+real backend is expected to be the Scarlett 18i16 4th gen through ALSA mixer controls (kernel 6.14+ FCP driver; Tom's lean, 7 Dec 2026), MOTU the fallback:
+one new file and one line in `makePreampBackend`, nothing else. **No control must take no order, save nothing and send nothing; a channel never set leaves
+its preamp alone (so an older act moves none); the mixer off sends nothing; setting a Gain changes no sample in the rig** (checks). Page: Gain knob left of
+Trim on a channel's Input page (`gainBox` in `remote/screens.js`, `mix.ch` key `gain`), dimmed "No control" without a backend; `showWithoutControl` false
+hides it everywhere (Tom: if the interface cannot be controlled he just uses Trim). **48 V: no switch yet; Tom's rule is that the app asks before it
+switches on, every time, so an act load must never switch it on.**
 
 ## Recording
 

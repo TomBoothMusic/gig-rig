@@ -419,6 +419,7 @@ juce::String AudioEngine::openOnce (const DeviceChoice& newChoice, int bufferSiz
     // Main L and Main R belong to the main mix (Tom, 6 Dec 2026). The CQ is the exception: its first two returns are
     // two of its own mono channels, and the test wiring sends the main mix to its USB pair.
     mixCore.setMainLocked (! deviceIsCQ);
+    preampCore.deviceChanged (choice.deviceName);   // the interface's preamp Gain: today no interface can be set, so this picks none
     device->start (this);   // calls audioDeviceAboutToStart, then audio begins
     return {};
 }
@@ -447,6 +448,7 @@ void AudioEngine::close()
         device->stop();
         device->close();
         device.reset();
+        preampCore.setBackend (nullptr);    // the interface has gone, and its preamps with it
     }
 
     simulated = false;
@@ -714,6 +716,8 @@ void AudioEngine::endJob()
 
 void AudioEngine::tick()
 {
+    preampCore.follow (mixCore.setup(), mixCore.isOn());   // with no interface the rig can set, this does nothing at all
+
     if (! job.active)
         return;
 

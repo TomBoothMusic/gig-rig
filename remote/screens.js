@@ -677,6 +677,25 @@ const trimFader = (label, value, min, max, change) =>
         step: (dir, fine) => { v = Math.round (GR.clamp (v + dir * (fine ? 0.1 : 1), min, max) * 10) / 10; place(); change (v, false); GR.adjustDone (() => change (v, true)); } });
 };
 
+/** Gain (Tom, 7 Dec 2026): the interface's own preamp Gain for this channel's socket, beside Trim and saved with the act
+    (src/PreampControl.h). ch.gainOk says the rig can set it. While it cannot (today: on every rig, no interface can be set
+    from the rig yet) the knob is drawn dimmed with "No control" and nothing can turn it: Trim does the job. m.preamp.show
+    false = the rig asks for no Gain to be drawn at all. An in-ear channel shares its voice's socket and has none. */
+function gainBox (c)
+{
+    const m = GR.state.mixer, ch = m.channels[c], pre = m.preamp || {};
+    if (! pre.show || ch.iem || ch.linked) return null;
+
+    if (! ch.gainOk)
+        return h ('div', { class: 'in-pan in-gain off', title: pre.control ? 'This socket has no Gain the rig can set.' : 'The rig cannot set this interface\'s Gain. Use Trim.' },
+            h ('div', { class: 'gk-cap', text: 'Gain' }), h ('div', { class: 'gain-dial' }, h ('i')), h ('b', { text: 'No control' }));
+
+    const say = (v) => ch.gainSet ? v.toFixed (1) + ' dB' : 'Not set';
+    return h ('div', { class: 'in-pan in-gain' }, GR.gearKnob ({ id: 'gain', label: 'Gain', unit: ' dB', min: ch.gainMin, max: ch.gainMax, def: ch.gainMin }, GR.clamp (ch.gain, ch.gainMin, ch.gainMax),
+        (v) => { ch.gain = v; ch.gainSet = true; GR.sendValue ('ch' + c + 'gain', { op: 'mix.ch', c, key: 'gain', value: v }); },
+        { size: 'L', style: 'black', marks: [{ f: 0, t: String (Math.round (ch.gainMin)) }, { f: 1, t: String (Math.round (ch.gainMax)) }], say }));
+}
+
 /** Stereo (Tom, 7 Dec 2026: a duo partner's keyboard on two sockets): one strip and one fader for two sockets. Any channel but an
     in-ear one: press Stereo, pick L from and R from. Inside the rig a spare channel that is not in use carries the right side and
     follows every setting (the rig picks it, ch.right is its number); it has no strip while it does, and no channel beside this one changes. */
@@ -718,6 +737,7 @@ function channelItems (c)
                 ch.nameSong ? h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'mix.name', c, name: '', song: true }) }, 'Song name off') : null),
             // Trim as a fader and Pan as a round knob with a pointer, as on a desk (Tom, 7 Dec 2026). Two quick taps put either back to the middle.
             h ('div', { class: 'in-desk' },
+                gainBox (c),
                 trimFader ('Trim', ch.trim, -24, 24, (v) => { ch.trim = v; set ('trim', v); }),
                 ch.link || ch.linked
                     ? h ('div', { class: 'in-pan fixed' }, h ('div', { class: 'gk-cap', text: 'Pan' }), h ('b', { text: 'L + R' }), h ('span', { class: 'hint', text: 'Stereo' }))
