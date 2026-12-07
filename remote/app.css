@@ -1673,3 +1673,15 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
    reading PRE when that channel's send there is taken before its fader. Post leaves it dark, so the strips keep one height. */
 .pre-strip { flex: none; height: 12px; border-radius: 3px; background: #171a21; color: #fff; font-size: 9px; line-height: 12px; font-weight: 800; letter-spacing: .08em; text-align: center; }
 .pre-strip.on { background: #d0312d; }
+
+/* Faders in place of sliders lying down (Tom, 8 Dec 2026): a row of upright desk faders with their buttons in a column beside them. */
+.fader-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 12px; margin: 10px 0; }
+.fader-row > .send { width: 76px; flex: none; height: clamp(210px, 42vh, 300px); }
+.send.v-value { --view: var(--accent); }
+.send.v-value.v-iem { --view: var(--iem); }
+.fader-side { flex: 1 1 124px; min-width: 124px; max-width: 340px; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.fader-side.wide { max-width: none; justify-content: flex-start; }
+.fader-side > .btn { min-height: 46px; }
+.fader-side h3 { margin: 6px 0 0; }
+.fader-side .inline { justify-content: space-between; }
+.fader-side .chips, .fader-side.dim-modes { flex-direction: column; }

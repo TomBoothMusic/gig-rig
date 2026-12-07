@@ -961,12 +961,18 @@ juce::var RemoteApi::live()
     if (mixer.isOn())
     {
         auto* mo = obj();
-        juce::Array<juce::var> ch, gr, out, fxp;
+        juce::Array<juce::var> ch, gr, grb, ogr, out, fxp;
 
         for (int c = 0; c < numMixChannels; ++c)
         {
             ch.add (tidy ((double) mixer.takeChannelPeak (c)));
-            gr.add (tidy ((double) mixer.channelCompDb (c)));
+            // How far each channel's compressors hold it down, as the page draws it: 0 or BELOW (Tom, 7 Dec 2026: these went
+            // out above zero, so no meter on the page ever moved). "grb" is each compressor's own figure, for its own needle.
+            gr.add (tidy (0.0 - (double) mixer.channelCompDb (c)));
+            juce::Array<juce::var> own;
+            for (int k : { stripComp, stripInsert, stripOpto })
+                own.add (tidy (0.0 - (double) mixer.channelBlockDb (c, k)));
+            grb.add (own);
         }
 
         for (int o = 0; o < numMixOutputs; ++o)
@@ -975,6 +981,11 @@ juce::var RemoteApi::live()
             pair.add (tidy ((double) mixer.takeOutputPeak (o, 0)));
             pair.add (tidy ((double) mixer.takeOutputPeak (o, 1)));
             out.add (pair);
+
+            juce::Array<juce::var> own;
+            own.add (tidy (0.0 - (double) mixer.outputBlockDb (o, outComp)));
+            own.add (tidy (0.0 - (double) mixer.outputBlockDb (o, outBus)));
+            ogr.add (own);
         }
 
         for (int f = 0; f < numMixFx; ++f)
@@ -982,6 +993,8 @@ juce::var RemoteApi::live()
 
         mo->setProperty ("ch", ch);
         mo->setProperty ("gr", gr);
+        mo->setProperty ("grb", grb);
+        mo->setProperty ("ogr", ogr);
         mo->setProperty ("out", out);
         mo->setProperty ("fx", fxp);
         mo->setProperty ("limit", tidy ((double) mixer.outputLimiterDb (0)));

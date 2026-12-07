@@ -385,7 +385,12 @@ const reductionNow = (n, t, dt) =>
     {
         const l = GR.live || {};
         if (n.chain >= 0) { const m = ((l.fxm || [])[n.chain] || [])[n.slot]; n.gr = typeof m === 'number' ? Math.min (0, m) : 0; }
-        else if (n.channel >= 0) n.gr = l.mix ? Math.min (0, l.mix.gr[n.channel] || 0) : 0;
+        // A mixer channel's or output's compressor: its own figure where the rig sends one ("grb", "ogr"), else the channel's total.
+        // Read as "how far down" whichever side of zero it arrives on: builds before 7 Dec 2026 sent it above zero, and no needle moved.
+        else if (n.channel >= 0) { const own = l.mix && l.mix.grb && l.mix.grb[n.channel] ? l.mix.grb[n.channel][n.slot - 4] : undefined;
+                                   n.gr = ! l.mix ? 0 : -Math.abs (typeof own === 'number' ? own : (l.mix.gr[n.channel] || 0)); }
+        else if (n.output >= 0)  { const own = l.mix && l.mix.ogr && l.mix.ogr[n.output] ? l.mix.ogr[n.output][n.slot - 2] : undefined;
+                                   n.gr = typeof own === 'number' ? -Math.abs (own) : 0; }
         else n.gr = 0;
         return;
     }
@@ -430,9 +435,9 @@ document.addEventListener ('visibilitychange', () => { if (! document.hidden) st
 const meter = (key, block, look, words, rest) =>
 {
     const m = /^gr/.test (look) ? grFace (look === 'grd') : vuFace (look, words);
-    const fx = /^fx(\d+)\.(\d+)/.exec (key), ch = /^ch(\d+)\./.exec (key);
+    const fx = /^fx(\d+)\.(\d+)/.exec (key), ch = /^ch(\d+)\.(\d+)/.exec (key), out = /^out(\d+)\.(\d+)/.exec (key);
     const n = needles.get (key) || { pos: /^gr/.test (look) ? grAngle (0) : vuAngle (-60), vel: 0, gr: 0, seed: needles.size, off: false };
-    Object.assign (n, { off: !! rest, look, el: m.needle, block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : -1, channel: ch ? Number (ch[1]) : -1, seen: performance.now() });
+    Object.assign (n, { off: !! rest, look, el: m.needle, block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : ch ? Number (ch[2]) : out ? Number (out[2]) : -1, channel: ch ? Number (ch[1]) : -1, output: out ? Number (out[1]) : -1, seen: performance.now() });
     m.needle.style.transform = 'rotate(' + n.pos.toFixed (2) + 'deg)';
     needles.set (key, n);
     startNeedles();

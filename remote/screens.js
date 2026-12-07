@@ -754,12 +754,13 @@ function channelItems (c)
         // An in-ear channel has one send: its fader, into that singer's in-ears, before any main fader.
         ch.iem ? { ico: 'sends', label: 'IEM', title: iemName (ch) + ' (pre-fader)', build: () => [
             h ('p', { class: 'note iem', text: ch.iemLive ? 'Not in the main mix.' : ((GR.state.mixer.outputs[ch.iem] || {}).inEars || (GR.state.mixer.outputs[ch.iem] || {}).hasEars) ? 'Silent: the voice it copies is off.' : 'Silent: that monitor is set to a wedge.' }),
-            h ('div', { class: 'send-faders' }, sendFader (iemName (ch), 'v-iem', ch.fader, (v) => { ch.fader = v; set ('fader', v); })),
-            // Its own reverb, heard only in these in-ears (30 Nov 2026).
-            ch.iemVerb ? [
-                h ('label', { class: 'inline' }, 'Rev', GR.toggle (!! ch.iemVerb.on, (on) => { ch.iemVerb.on = on; set ('iemVerb', on); }, 'Rev')),
-                GR.param ({ id: 'rev', label: 'Rev', unit: '', min: 0, max: 10, def: 2, kind: 'knob' }, ch.iemVerb.amount, (v) => { ch.iemVerb.amount = v; set ('iemVerbAmount', v); }),
-                GR.param ({ id: 'decay', label: 'Decay', unit: '', min: 0, max: 10, def: 3, kind: 'knob' }, ch.iemVerb.decay, (v) => { ch.iemVerb.decay = v; set ('iemVerbDecay', v); }) ] : null ] }
+            // The send, and its own reverb, heard only in these in-ears (30 Nov 2026), as faders side by side (8 Dec 2026).
+            h ('div', { class: 'fader-row' },
+                sendFader (iemName (ch), 'v-iem', ch.fader, (v) => { ch.fader = v; set ('fader', v); }),
+                ch.iemVerb ? [
+                    GR.valueFader ({ id: 'rev', label: 'Rev', unit: '', min: 0, max: 10, def: 2, kind: 'knob' }, ch.iemVerb.amount, (v) => { ch.iemVerb.amount = v; set ('iemVerbAmount', v); }, { cls: 'v-iem' }),
+                    GR.valueFader ({ id: 'decay', label: 'Decay', unit: '', min: 0, max: 10, def: 3, kind: 'knob' }, ch.iemVerb.decay, (v) => { ch.iemVerb.decay = v; set ('iemVerbDecay', v); }, { cls: 'v-iem' }),
+                    h ('div', { class: 'fader-side' }, h ('label', { class: 'inline' }, 'Rev', GR.toggle (!! ch.iemVerb.on, (on) => { ch.iemVerb.on = on; set ('iemVerb', on); }, 'Rev'))) ] : null) ] }
         : { ico: 'sends', label: 'Sends', build: () => [ h ('div', { class: 'send-faders' },
             sendFader ('Main', 'v-main', ch.fader, (v) => { ch.fader = v; set ('fader', v); }),
             monitorsOf (m).map ((o, i) => (ch.monTaken || [])[i]
@@ -857,8 +858,11 @@ function outputItems (o)
     })).concat ([
         { ico: 'level', label: 'Level', build: () => [
             h ('p', { class: 'hint', text: (out.connected ? '' : 'No output socket set. ') + (out.mono ? 'Mono' : 'Stereo') + (o === 0 || out.isFill ? ' · venue' : ' · monitors') }),
+            // The level as a desk fader, with the output's switches beside it (Tom, 8 Dec 2026), in place of a slider lying down.
+            h ('div', { class: 'fader-row' },
+            sendFader ('Level', o === 0 ? 'v-main' : out.isFill ? 'v-fill' : 'v-mon', out.level, (v) => { out.level = v; GR.sendValue ('out' + o, { op: 'mix.out', o, key: 'level', value: v }); }),
+            h ('div', { class: 'fader-side wide' },
             outSocketParam (o, out),
-            GR.level ('Level', out.level, (v) => { out.level = v; GR.sendValue ('out' + o, { op: 'mix.out', o, key: 'level', value: v }); }),
             // A monitor: wedge or in-ears, and its in-ear channels on and off (one that is off is not drawn on the faders).
             // With its own in-ears output live (the rig's in-ear sockets) it is the wedge, and there is nothing to switch.
             o > 0 && ! out.isFill && ! out.ears ? [
@@ -878,7 +882,7 @@ function outputItems (o)
             out.isFill ? [
                 h ('div', { class: 'param' }, h ('label', { text: 'Feed' }),
                     GR.select ([{ id: 1, label: 'Main mix' }, { id: 0, label: 'Own sends' }], out.follow ? 1 : 0, (v) => { out.follow = v === '1'; setOut ('follow', out.follow); }, 'Feed')),
-                ! out.follow ? h ('p', { class: 'hint', text: 'Pre or Post: under each send, on the channel\'s Sends page.' }) : null ] : null ] },
+                ! out.follow ? h ('p', { class: 'hint', text: 'Pre or Post: under each send, on the channel\'s Sends page.' }) : null ] : null)) ] },
     ]);
 }
 
@@ -1383,7 +1387,7 @@ GR.screens.mixer = (root) =>
         meters.ch.forEach ((el, c) => set (el, l.mix.ch[c]));
         meters.fx.forEach ((el, f) => set (el, l.mix.fx[f]));
         if (meters.bt && l.bt) set (meters.bt, l.bt.peak);
-        meters.gr.forEach ((el, c) => { if (el) el.style.width = GR.clamp (-(l.mix.gr[c] || 0) / 18, 0, 1) * 100 + '%'; });
+        meters.gr.forEach ((el, c) => { if (el) el.style.width = GR.clamp (Math.abs (l.mix.gr[c] || 0) / 18, 0, 1) * 100 + '%'; });
         meters.out.forEach ((el, o) => set (el, Math.max (l.mix.out[o][0], l.mix.out[o][1])));
         const lim = l.mix.limit || 0;
         limit.textContent = l.mix.guard ? 'Level guard tripped' : lim < -0.5 ? 'Lim ' + lim.toFixed (1) + ' dB' : 'Lim 0 dB';
@@ -1480,15 +1484,17 @@ GR.screens.tools = (root) =>
                 h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'break.play', name: pick, fromStart: true }, true) }, 'Restart'),
                 h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'break.stop' }, true) }, 'Stop'))
                 : h ('p', { class: 'note', text: 'No mixes. Add WAV, FLAC or MP3 files on the rig (Break music tab).' }),
-            h ('div', { class: 'row wrap' },
-                h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'break.up' }, true) }, 'Fade up'),
-                h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'break.down' }, true) }, 'Fade down')),
-            GR.param ({ id: 'level', label: 'Level', unit: 'dB', min: bm.minLevel, max: bm.maxLevel, def: -12, kind: 'knob' }, bm.level, (v) => { bm.level = v; GR.sendValue ('breakLevel', { op: 'break.level', value: v }); }),
-            h ('h3', { text: 'Auto fade down on' }),
-            h ('div', { class: 'row wrap' }, tick ('Footswitch', 'onSwitch'), tick ('Song load', 'onSong'), tick ('Input signal', 'onSound')),
-            bm.onSound ? GR.param ({ id: 'soundDb', label: 'Thresh', unit: 'dB', min: -60, max: 0, def: -30, kind: 'knob' }, bm.soundDb, (v) => { bm.soundDb = v; GR.sendValue ('breakSound', { op: 'break.set', key: 'soundDb', value: v }); }) : null,
-            GR.param ({ id: 'fadeDown', label: 'Fade down', unit: 's', min: 0.2, max: 15, def: 2, kind: 'knob' }, bm.fadeDown, (v) => { bm.fadeDown = v; GR.sendValue ('breakDown', { op: 'break.set', key: 'fadeDown', value: v }); }),
-            GR.param ({ id: 'fadeUp', label: 'Fade up', unit: 's', min: 0.2, max: 15, def: 4, kind: 'knob' }, bm.fadeUp, (v) => { bm.fadeUp = v; GR.sendValue ('breakUp', { op: 'break.set', key: 'fadeUp', value: v }); })),
+            // Faders with their buttons beside them (Tom, 8 Dec 2026), in place of four sliders lying down.
+            h ('div', { class: 'fader-row' },
+                GR.valueFader ({ id: 'level', label: 'Level', unit: 'dB', min: bm.minLevel, max: bm.maxLevel, def: -12, kind: 'knob' }, bm.level, (v) => { bm.level = v; GR.sendValue ('breakLevel', { op: 'break.level', value: v }); }),
+                GR.valueFader ({ id: 'fadeDown', label: 'Fade down', unit: 's', min: 0.2, max: 15, def: 2, kind: 'knob' }, bm.fadeDown, (v) => { bm.fadeDown = v; GR.sendValue ('breakDown', { op: 'break.set', key: 'fadeDown', value: v }); }),
+                GR.valueFader ({ id: 'fadeUp', label: 'Fade up', unit: 's', min: 0.2, max: 15, def: 4, kind: 'knob' }, bm.fadeUp, (v) => { bm.fadeUp = v; GR.sendValue ('breakUp', { op: 'break.set', key: 'fadeUp', value: v }); }),
+                bm.onSound ? GR.valueFader ({ id: 'soundDb', label: 'Thresh', unit: 'dB', min: -60, max: 0, def: -30, kind: 'knob' }, bm.soundDb, (v) => { bm.soundDb = v; GR.sendValue ('breakSound', { op: 'break.set', key: 'soundDb', value: v }); }) : null,
+                h ('div', { class: 'fader-side' },
+                    h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'break.up' }, true) }, 'Fade up'),
+                    h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'break.down' }, true) }, 'Fade down'),
+                    h ('h3', { text: 'Auto fade down on' }),
+                    tick ('Footswitch', 'onSwitch'), tick ('Song load', 'onSong'), tick ('Input signal', 'onSound')))),
 
         pgCard,
 
@@ -2017,10 +2023,10 @@ GR.screens.rig = (root) =>
     let dimShown = dim0 ? dim0.mode : '';
     const dimCard = dim0 ? h ('section', { class: 'card' },
         h ('h2', { text: 'Brightness' }),
-        dimModes,
-        h ('div', { class: 'dim-levels' },
-            GR.param ({ id: 'dimMain', label: 'Main', unit: '', whole: true, min: 10, max: 100, def: dim0.mode === 'day' ? 100 : dim0.mode === 'night' ? 30 : 50, kind: 'knob' }, dim0.main, (v) => dimSet ('main', Math.round (v))),
-            GR.param ({ id: 'dimSw', label: 'Sw scr', unit: '', whole: true, min: 10, max: 100, def: dim0.mode === 'day' ? 100 : dim0.mode === 'night' ? 30 : 50, kind: 'knob' }, dim0.sw, (v) => dimSet ('sw', Math.round (v)))),
+        h ('div', { class: 'fader-row' },
+            GR.valueFader ({ id: 'dimMain', label: 'Main', unit: '', whole: true, min: 10, max: 100, def: dim0.mode === 'day' ? 100 : dim0.mode === 'night' ? 30 : 50, kind: 'knob' }, dim0.main, (v) => dimSet ('main', Math.round (v))),
+            GR.valueFader ({ id: 'dimSw', label: 'Sw scr', unit: '', whole: true, min: 10, max: 100, def: dim0.mode === 'day' ? 100 : dim0.mode === 'night' ? 30 : 50, kind: 'knob' }, dim0.sw, (v) => dimSet ('sw', Math.round (v))),
+            h ('div', { class: 'fader-side' }, dimModes)),
         h ('div', { class: 'dim-how' },
             h ('label', { class: 'inline' }, 'Wake', wakeSwitch),
             h ('label', { class: 'inline' }, 'For', GR.select ([5, 10, 20, 30, 60].map ((n) => ({ id: n, label: n + ' s' })), dim0.wakeSec, (v) => GR.send ({ op: 'bright.set', what: 'wakeSec', value: Number (v) }), 'Wake for')),

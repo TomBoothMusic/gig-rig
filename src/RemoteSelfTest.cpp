@@ -420,6 +420,24 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
 
         cmd ("{\"op\":\"mix.on\",\"on\":true}");
         const bool nowOn = mixer.isOn() && api.live().hasProperty ("mix");
+
+        // The compressors' meters as the page draws them (7 Dec 2026, Tom's step 129: they went out above zero and no needle moved).
+        {
+            const auto lm = api.live()["mix"];
+            bool shape = lm["gr"].size() == numMixChannels && lm["grb"].size() == numMixChannels && lm["ogr"].size() == numMixOutputs;
+
+            for (int c = 0; shape && c < numMixChannels; ++c)
+            {
+                shape = lm["grb"][c].size() == 3 && (double) lm["gr"][c] <= 0.0;
+                for (int k = 0; shape && k < 3; ++k)
+                    shape = (double) lm["grb"][c][k] <= 0.0;
+            }
+
+            for (int o = 0; shape && o < numMixOutputs; ++o)
+                shape = lm["ogr"][o].size() == 2 && (double) lm["ogr"][o][0] <= 0.0 && (double) lm["ogr"][o][1] <= 0.0;
+
+            check (shape, "remote: the live news carries each channel's compressors (\"gr\" together, \"grb\" one figure each) and each output's two (\"ogr\"), all as dB at or below zero, which is how the page's meters read them");
+        }
         cmd ("{\"op\":\"mix.on\",\"on\":false}");
         check (nowOn && ! mixer.isOn(), "remote: the page switches the mixer on and off, and the meters come only while it is on");
 
