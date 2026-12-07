@@ -2123,42 +2123,47 @@ juce::String Mixer::recordingReportText() const
 }
 
 //==============================================================================
+float Mixer::channelBlockDb (int c, int k) const
+{
+    // One compressor of a channel, wherever the channel's order has put it (3 Dec 2026). How far down, in dB (0 or more).
+    const auto& a = chans[(size_t) c];
+
+    if (k == stripComp && a.key.load() >= 0)
+        return now.channel[(size_t) c].strip.slots[(size_t) k].on ? std::abs (a.ducker.meterValue()) : 0.0f;     // keyed: it works after the looper, on a compressor of its own
+
+    const int p = a.pair.load();
+    const int at = a.place[(size_t) k];
+    const auto& chain = at >= 100 ? a.strip2[(size_t) p] : a.strip[(size_t) p];
+
+    if (const auto* e = chain.effect (at % 100); e != nullptr && now.channel[(size_t) c].strip.slots[(size_t) k].on)
+        return std::abs (e->meterValue());
+
+    return 0.0f;
+}
+
 float Mixer::channelCompDb (int c) const
 {
-    // The compressor and the 1176-style insert together.
+    // The compressor, the 1176-style insert and the levelling amplifier together.
     float down = 0.0f;
 
-    // Wherever the channel's order has put them (3 Dec 2026).
-    const auto& a = chans[(size_t) c];
-    const int p = a.pair.load();
-
     for (int k : { stripComp, stripInsert, stripOpto })
-    {
-        if (k == stripComp && a.key.load() >= 0)
-        {
-            down += std::abs (a.ducker.meterValue());      // keyed: it works after the looper, on a compressor of its own
-            continue;
-        }
-
-        const int at = a.place[(size_t) k];
-        const auto& chain = at >= 100 ? a.strip2[(size_t) p] : a.strip[(size_t) p];
-        if (const auto* e = chain.effect (at % 100); e != nullptr && now.channel[(size_t) c].strip.slots[(size_t) k].on)
-            down += std::abs (e->meterValue());
-    }
+        down += channelBlockDb (c, k);
 
     return down;
+}
+
+float Mixer::outputBlockDb (int o, int k) const
+{
+    if (const auto* e = outs[(size_t) o].chain[(size_t) (o == 0 ? mainSet.load() : 0)][0].effect (outputRunPlace (k)); e != nullptr && now.output[(size_t) o].chain.slots[(size_t) k].on)
+        return std::abs (e->meterValue());
+
+    return 0.0f;
 }
 
 float Mixer::outputCompDb (int o) const
 {
     // The compressor and the bus compressor together.
-    float down = 0.0f;
-
-    for (int k : { outComp, outBus })
-        if (const auto* e = outs[(size_t) o].chain[(size_t) (o == 0 ? mainSet.load() : 0)][0].effect (outputRunPlace (k)); e != nullptr && now.output[(size_t) o].chain.slots[(size_t) k].on)
-            down += std::abs (e->meterValue());
-
-    return down;
+    return outputBlockDb (o, outComp) + outputBlockDb (o, outBus);
 }
 
 float Mixer::outputLimiterDb (int o) const

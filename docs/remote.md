@@ -792,8 +792,13 @@ controls (the chorus is a light blue pedal with Rate and Depth, the tape delay a
 - The VU meters (the 1176 and levelling amplifier styles, the mixer and bus compressors) follow
   the engine's own meters: `live.fxm[chain][slot]` for an effect in a chain (added 2 Dec 2026: it
   only reads the figure an effect already keeps, `Effect::meterValue`, so the audio thread does
-  no extra work; a self-test check holds its shape) and `live.mix.gr[channel]` for a mixer
-  channel. A mixer output's or effect's compressor has no figure yet, so its needle rests. The
+  no extra work; a self-test check holds its shape). In the mixer each compressor has its own
+  figure: `live.mix.grb[channel]` holds three (the compressor, the 1176 style, the levelling
+  amplifier) and `live.mix.ogr[output]` two (the compressor, the bus compressor);
+  `live.mix.gr[channel]` is a channel's three together, for the thin bar on its strip. All are
+  dB at or below zero. (Until 7 Dec 2026 `gr` went out above zero, so on a real rig no meter on
+  the page moved; the demo's pretend figures were the right way up, which hid it. Tom's step
+  129.) A mixer effect's compressor has no figure yet, so its needle rests. The
   needles are drawn in the browser, one turn per screen frame and only while a meter is showing.
   In the demo, which has no sound, they follow a pretend guitar.
 - To add a face for a new effect: add its entry to `FACES` (copy the nearest one, with its `m`

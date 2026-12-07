@@ -1383,7 +1383,7 @@ GR.screens.mixer = (root) =>
         meters.ch.forEach ((el, c) => set (el, l.mix.ch[c]));
         meters.fx.forEach ((el, f) => set (el, l.mix.fx[f]));
         if (meters.bt && l.bt) set (meters.bt, l.bt.peak);
-        meters.gr.forEach ((el, c) => { if (el) el.style.width = GR.clamp (-(l.mix.gr[c] || 0) / 18, 0, 1) * 100 + '%'; });
+        meters.gr.forEach ((el, c) => { if (el) el.style.width = GR.clamp (Math.abs (l.mix.gr[c] || 0) / 18, 0, 1) * 100 + '%'; });
         meters.out.forEach ((el, o) => set (el, Math.max (l.mix.out[o][0], l.mix.out[o][1])));
         const lim = l.mix.limit || 0;
         limit.textContent = l.mix.guard ? 'Level guard tripped' : lim < -0.5 ? 'Lim ' + lim.toFixed (1) + ' dB' : 'Lim 0 dB';

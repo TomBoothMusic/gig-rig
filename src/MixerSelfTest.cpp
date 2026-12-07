@@ -807,6 +807,13 @@ void runMixerSelfTest (const Check& check)
         check (compFirstLevel > eqFirst * 1.6 && std::abs (warming / eqFirst - 1.0) < 0.03 && off < 1.0e-5f && b.engine.mixer().channelCompDb (0) > 3.0f,
                "rearrange: with the compressor moved in front of the EQ the channel sounds as those blocks in that order (" + db (compFirstLevel) + ", it was " + db (eqFirst)
                    + " with the EQ first; worst difference from the same blocks run in that order " + juce::String (off, 8) + "), the old order plays on while the new one warms up (" + db (warming) + "), and the compressor's meter follows it (" + juce::String (b.engine.mixer().channelCompDb (0), 1) + " dB)");
+        {
+            const auto& m = b.engine.mixer();
+            check (m.channelBlockDb (0, stripComp) > 3.0f && std::abs (m.channelBlockDb (0, stripComp) + m.channelBlockDb (0, stripInsert) + m.channelBlockDb (0, stripOpto) - m.channelCompDb (0)) < 1.0e-4f
+                       && m.outputBlockDb (0, outComp) >= 0.0f && std::abs (m.outputBlockDb (0, outComp) + m.outputBlockDb (0, outBus) - m.outputCompDb (0)) < 1.0e-4f,
+                   "meters: each compressor of a channel and of an output has its own figure, and together they are the strip's (the working compressor reads " + juce::String (m.channelBlockDb (0, stripComp), 1) + " dB down)");
+        }
+
         check (biggestStep (change) <= steadyStep * 1.1f && peak (change) <= loudest * 1.02f,
                "rearrange: changing the order while a note plays has no click and no swell (biggest step " + juce::String (biggestStep (change), 4) + ", the note alone " + juce::String (steadyStep, 4)
                    + "; loudest " + juce::String (peak (change), 4) + ", the note alone " + juce::String (loudest, 4) + ")");

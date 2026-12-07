@@ -494,6 +494,9 @@ public:
     float takeFxPeak (int f) noexcept                   { return fxs[(size_t) f].peak.exchange (0.0f); }
     /** How far a channel's compressor (or an output's compressor or limiter) is turning down now, in dB (0 = not at all). */
     float channelCompDb (int c) const;
+    /** One compressor's own figure (k = stripComp, stripInsert or stripOpto; outComp or outBus), in dB down, 0 or more. */
+    float channelBlockDb (int c, int k) const;
+    float outputBlockDb (int o, int k) const;
     float outputCompDb (int o) const;
     float outputLimiterDb (int o) const;
     /** Loudest the loops with no channel of their own got since the last call. */
