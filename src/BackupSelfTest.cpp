@@ -185,6 +185,13 @@ void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& c
         check (levelOf (x, "dsp") == health::check, "health: DSP at 70% is amber");
         x.dspPeak = 0.9;
         check (levelOf (x, "dsp") == health::bad, "health: DSP at 90% is red");
+        x.dspHotSeconds = 2; x.runSeconds = 900;
+        const bool strayAmber = levelOf (x, "dsp") == health::check;
+        x.dspHotSeconds = 20;
+        const bool manyRed = levelOf (x, "dsp") == health::bad;
+        x.dspHotSeconds = 1; x.runSeconds = 5;
+        check (strayAmber && manyRed && levelOf (x, "dsp") == health::check,
+               "health: a block near its limit now and then is amber and says it is the computer; when it keeps coming it is red");
         x = in; x.lateBlocks = 3;
         check (levelOf (x, "late") == health::check, "health: a few late blocks are amber");
         x.lateBlocks = 12;

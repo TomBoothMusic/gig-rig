@@ -1009,6 +1009,7 @@ juce::var RemoteApi::live()
         ro->setProperty ("where", mixer.lookingAt() == Mixer::Look::channel ? "ch" : "out");
         ro->setProperty ("i", mixer.lookingAtIndex());
         ro->setProperty ("before", mixer.lookingBefore());
+        ro->setProperty ("fast", mixer.pictureIsFast());
         ro->setProperty ("lowHz", spectrumLowHz);
         ro->setProperty ("perOctave", spectrumBandsPerOctave);
 
@@ -1176,6 +1177,7 @@ juce::var RemoteApi::live()
     {
         const auto now = juce::Time::currentTimeMillis();
         l->setProperty ("inMute", engine.mixer().isOn() && engine.mixer().inputsMuted());     // the INPUTS MUTED chip on every screen
+        l->setProperty ("howl", engine.mixer().guardTripped());      // the MIXER SILENCED chip on every screen (8 Dec 2026): a tap is Reset
         l->setProperty ("clk", rigclock::text (rigclock::minutesNow (now)));
         l->setProperty ("clkShift", rigclock::shiftMinutes());
         const auto w = healthLog != nullptr ? healthLog->warning (now) : HealthLog::Warning();
@@ -1876,6 +1878,7 @@ health::Inputs RemoteApi::healthInputs()
     in.rate = engine.sampleRate();
     in.buffer = engine.bufferSize();
     in.dspPeak = drops.peakLoad;
+    if (healthLog != nullptr) { in.dspHotSeconds = healthLog->hotThisRun(); in.runSeconds = healthLog->secondsThisRun(); }
     in.lateBlocks = drops.lateCallbacks;
     in.rc600 = pedalInput.rc600Connected();
     in.board = boardControllerHeard.load();
@@ -2028,6 +2031,18 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
     if (op == "mix.on")
     {
         mixer.setOn ((bool) c.getProperty ("on", false));
+        return {};
+    }
+
+    // The feedback guard's Reset, from any screen (8 Dec 2026: it was only on the laptop's Mixer tab, so on the tablet a
+    // silenced mixer looked like a broken one). If the loop is still there the guard steps in again a quarter of a second later.
+    if (op == "mix.guardReset")
+    {
+        if (! mixer.guardTripped())
+            return "The mixer has not silenced itself, so there is nothing to reset.";
+
+        mixer.clearGuard();
+        answer = "The mixer is back on. If the loop is still there it will silence itself again.";
         return {};
     }
 
@@ -2371,6 +2386,9 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
             mixer.lookAt (Mixer::Look::output, i, before);
         else
             return "The live picture can look at a channel (\"ch\") or an output (\"out\"), or be switched \"off\".";
+
+        if (c.hasProperty ("fast"))             // Fast or Slow (8 Dec 2026); an older page says nothing and gets the picture as it was
+            mixer.setPictureFast ((bool) c.getProperty ("fast", false));
 
         return {};
     }

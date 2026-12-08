@@ -486,6 +486,7 @@ GR.makeDemoRig = (data) =>
                        board: !! pgs.on && ! pgs.output, mode: pgs.on && ! pgs.output ? pages.mode : 0, tablet: !! pgs.on && pgs.songs !== 'rig', last: pages.last };
 
         live.inMute = !! (st().mixer.on && st().mixer.inMute);
+        live.howl = false;
         live.bt = { on: !! (st().bt && st().bt.on), peak: st().bt && st().bt.on ? 0.12 + 0.1 * Math.random() : 0 };
         const b = st().breakMusic;
         live.breakMusic = { playing: bm.playing, up: bm.up, fade: Math.round (bm.fade * bm.fade * 1000) / 1000, pos: bm.pos, len: 3483, mix: b.mix, level: b.level, knobOnBreak: bm.knobOnBreak, knob: knobScreen(),
@@ -1152,6 +1153,7 @@ GR.makeDemoRig = (data) =>
                 return ok();
             }
             case 'mix.on':              m.on = !! c.on; recFiles(); return ok();
+            case 'mix.guardReset':      return fail ('The mixer has not silenced itself, so there is nothing to reset.');
             case 'mix.muteIn':
                 if (c.on && ! m.on) return fail ('The mixer is off, so there is nothing to mute here.');
                 m.inMute = !! c.on;
@@ -1442,7 +1444,7 @@ GR.makeDemoRig = (data) =>
             case 'mix.rta':
                 commands--;
                 if (c.where === 'off') { looking = null; return ok(); }
-                if ((c.where === 'ch' && m.channels[c.i]) || (c.where === 'out' && m.outputs[c.i])) { looking = { where: c.where, i: c.i, before: !! c.before, at: now() }; return ok(); }
+                if ((c.where === 'ch' && m.channels[c.i]) || (c.where === 'out' && m.outputs[c.i])) { looking = { where: c.where, i: c.i, before: !! c.before, fast: 'fast' in c ? !! c.fast : !! (looking && looking.fast), at: now() }; return ok(); }
                 return fail ('The live picture can look at a channel ("ch") or an output ("out"), or be switched "off".');
             case 'mix.bank':
             {

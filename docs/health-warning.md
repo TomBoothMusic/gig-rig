@@ -22,6 +22,18 @@ slowed something, a USB lead on its way out), and Tom finds out long before it s
 The chip stays for 30 seconds after the last trouble and then goes by itself. A tap on it says what happened in words and
 opens the Rig screen. Red wins over amber. 85% is the same line the health list's **DSP** uses for red.
 
+**One stray block is not the effects (8 December 2026).** Tom's report with the CQ at 96 kHz and 128 samples had 3 blocks
+over their time out of 652,629, two of them on the laptop's slow cores, while the effects and mixer together used about
+a quarter of each block. That is Windows moving the work, not too many effects. So since that day:
+
+- The chip still shows every time (it is the early sign), but its words say how often it has happened since the app
+  started, and only say "take an effect out" when it keeps coming.
+- The health list's **DSP** line is amber, not red, while such moments are rare: fewer than three since the app
+  started, or fewer than one for every two minutes with a device open (`health::dspStray`). When it keeps coming it is red.
+- On Windows the app now also asks for the sound work to be kept on the fast cores (`AudioThreadOs::tuneThisThread`,
+  "selected CPU sets"; the report's **Audio thread** line says "kept on the fast cores"). It is a request Windows
+  may bend, never a hard rule, so nothing can be starved. The rig computer runs Linux and has one kind of core.
+
 These are the figures the app already counted (the Audio tab's Late blocks and Busiest, and the health list's **Late** and
 **DSP**). Nothing was added to the sound's path but one number the audio thread keeps (the busiest block since it was last
 asked, `AudioEngine::takeRecentLoad`); the rest is done once a second on the message thread (`HealthWatch`).
@@ -105,3 +117,20 @@ slower. `AudioEngine::processBlock` now treats such numbers as zero for the leng
 mixer check holds a second of silence to the cost of a second of sound. A real interface always carries a little hiss, so this was far
 less likely at a gig, but Mute inputs and unplugged sockets give the same dead silence, so it mattered. **Any sound work done outside
 `processBlock` (a new thread that runs effects) needs the same guard.**
+
+## A runaway input (8 December 2026)
+
+Tom put an output on a return that the CQ sent straight back into a socket the app was listening to. The loop honked,
+and afterwards no return carried anything until the app was started again. Two things happened, and both are dealt with:
+
+- **The mixer silenced itself on purpose** (its feedback guard, `docs/mixer.md`, "When the mixer silences itself"), but
+  only the laptop's Mixer tab said so and had the Reset button. Now every screen shows a red **MIXER SILENCED · RESET**
+  chip, and a tap on it resets.
+- **An input far past full level, or not a number at all, could leave filters and compressors stuck for good.** Now the
+  engine looks at every input block first (`AudioEngine::processBlock`): one that holds a sample over 8 times full level,
+  or one that is not a number, is held to that level for the block before anything hears it, and whatever reaches a
+  return that is not a number is made silence. Ordinary sound, however loud, is never touched (full level is 1, and an
+  interface cannot send more). The report counts it: **Runaway input held back: N blocks**.
+
+Checks (`src/MixerSelfTest.cpp`): after a fifth of a second of each kind of bad input the sound is back at its own level
+within three seconds on every return; ordinary playing counts nothing.

@@ -450,6 +450,27 @@ void runBreakMusicSelfTest (const Check& check)
         check (error.isEmpty() && recorded.size() == 48000 && recMusic < 1.0e-5 && std::abs (recVoice / 0.05012 - 1.0) < 0.01,
                "break music: it is never in a recording: the main mix file holds the voice (" + db (recVoice) + ") and none of the music (" + db (recMusic) + ")");
 
+        // Tom, 8 Dec 2026: with Mute inputs on, playing (which nobody hears) must not fade the break music;
+        // once the inputs are live again, playing fades it as it always did.
+        {
+            auto& mixer = b.engine.mixer();
+            auto hears = music.settings();
+            hears.onSound = true;
+            hears.soundDb = -30.0f;                     // the voice here is at -20 dB
+            mixer.setInputsMuted (true);
+            music.setSettings (hears);
+            music.bringUp();
+            const int fadesBefore = music.fadedByPlaying();
+            b.run (1.5);
+            const bool stayedUp = music.isPlaying() && music.isUp() && music.fadedByPlaying() == fadesBefore;
+            mixer.setInputsMuted (false);
+            b.run (0.5);
+            const bool fadedLive = ! music.isUp() && music.fadedByPlaying() == fadesBefore + 1;
+            hears.onSound = false;
+            music.setSettings (hears);
+            check (stayedUp && fadedLive, "break music: while Mute inputs is on, sound on an input does not fade the music; with the inputs live again it does");
+        }
+
         // A loop recorded while the music plays holds none of it.
         SongSetup song;
         juce::String ("Break test").copyToUTF8 (song.name, sizeof (song.name));

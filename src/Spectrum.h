@@ -83,6 +83,12 @@ int spectrumWindow (double sampleRate) noexcept;
     way a mixer's RTA is). Silence reads `floorDb`. `samples` holds spectrumWindow (rate) of them.
     Below about 80 Hz a band is narrower than the analysis can separate, so neighbouring bands
     share what they see there: a single low note still reads its true level. */
-std::vector<float> spectrumBands (const float* samples, double sampleRate, float floorDb = -100.0f);
+std::vector<float> spectrumBands (const float* samples, double sampleRate, float floorDb = -100.0f, bool fast = false);
+
+/** The quick picture (`fast`): bands from `spectrumFastFirstBand` up (about 300 Hz) are worked out from only the newest
+    quarter of the samples (about a twelfth of a second), so they follow the sound four times as closely. A steady
+    sound reads the same either way. */
+constexpr int spectrumFastDivide = 4;
+int spectrumFastFirstBand (double sampleRate) noexcept;
 
 } // namespace gigrig

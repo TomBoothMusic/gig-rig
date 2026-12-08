@@ -291,6 +291,15 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             check (refusedOff && muted && live, "remote: Mute inputs is switched on and off from the page, every screen is told while it is on, and with the mixer off it says why not");
         }
 
+        // The feedback guard (8 Dec 2026): every screen is told while the mixer has silenced itself, and any screen can reset it.
+        {
+            const bool nothingYet = ! (bool) api.live()["howl"] && ! fine (cmd ("{\"op\":\"mix.guardReset\"}"));
+            mixer.tripGuardForChecks();
+            const bool told = (bool) api.live()["howl"] && mixer.guardTripped();
+            const bool reset = fine (cmd ("{\"op\":\"mix.guardReset\"}")) && ! mixer.guardTripped() && ! (bool) api.live()["howl"];
+            check (nothingYet && told && reset, "remote: when the mixer has silenced itself every screen is told, a Reset from the page brings it back, and with nothing to reset it says so");
+        }
+
         // Tom's own fader banks (5 Dec 2026): made, changed and removed from the page; a bank moves no fader.
         {
             const auto before = mixer.setup().channel[0].faderDb;
@@ -451,6 +460,11 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                                && (int) rta["perOctave"] == spectrumBandsPerOctave && (double) rta["lowHz"] == spectrumLowHz;
             const bool output = fine (cmd ("{\"op\":\"mix.rta\",\"where\":\"out\",\"i\":0}")) && api.live()["rta"]["where"].toString() == "out" && ! (bool) api.live()["rta"]["before"];
             const bool refused = ! fine (cmd ("{\"op\":\"mix.rta\",\"where\":\"ch\",\"i\":40}")) && ! fine (cmd ("{\"op\":\"mix.rta\",\"where\":\"moon\"}"));
+            const bool slowAsBefore = ! (bool) api.live()["rta"]["fast"];
+            const bool fastOn = fine (cmd ("{\"op\":\"mix.rta\",\"where\":\"out\",\"i\":0,\"fast\":true}")) && (bool) api.live()["rta"]["fast"] && mixer.pictureIsFast();
+            const bool fastKept = fine (cmd ("{\"op\":\"mix.rta\",\"where\":\"out\",\"i\":0}")) && mixer.pictureIsFast();
+            const bool fastOff = fine (cmd ("{\"op\":\"mix.rta\",\"where\":\"out\",\"i\":0,\"fast\":false}")) && ! mixer.pictureIsFast();
+            check (slowAsBefore && fastOn && fastKept && fastOff, "remote: the live picture is Slow unless the page asks for Fast, and an ask that names no speed leaves it as it is");
             const bool off = fine (cmd ("{\"op\":\"mix.rta\",\"where\":\"off\"}")) && ! api.live().hasProperty ("rta");
             check (quiet && asked && comes && output && refused && off && api.commandsDone() == doneBefore && ! mixer.isOn(),
                    "remote: the EQ curve's live picture comes only while a screen asks for it (a channel or an output, before or after its EQ), and asking changes nothing else");

@@ -10,7 +10,8 @@
     tuneThisThread() asks Windows, once, from the audio thread itself:
       - to schedule it as "Pro Audio" (the Multimedia Class Scheduler, MMCSS, which
         every audio program on Windows uses), and
-      - never to slow it, or the app, down to save power (power throttling, "EcoQoS").
+      - never to slow it, or the app, down to save power (power throttling, "EcoQoS"), and
+      - since 8 Dec 2026, to keep it on the fast cores (its "selected CPU sets").
     coreKind() says, cheaply, which kind of core the calling thread is on right now, so
     the report can say whether the blocks that ran over were on slow cores.
 
@@ -25,6 +26,7 @@ namespace AudioThreadOs
         unsigned long proAudioError = 0;
         bool threadPowerSavingOff = false;
         bool appPowerSavingOff = false;
+        bool fastCoresAsked = false;   // Windows was asked to keep this thread on the performance cores (8 Dec 2026), and said yes
         int priorityBefore = 0;        // Windows thread priority as the driver left it
         int priorityAfter = 0;
     };

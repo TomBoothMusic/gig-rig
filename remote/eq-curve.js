@@ -92,12 +92,12 @@ const hzText = (f) => f >= 10000 ? (f / 1000).toFixed (1) + ' kHz' : f >= 1000 ?
 const dbText = (g) => (g > 0.04 ? '+' : '') + (Math.abs (g) < 0.05 ? '0.0' : g.toFixed (1)) + ' dB';
 
 /** Asks the rig to look at this channel or output (and again every two seconds: the rig stops by itself when nobody asks). */
-const ask = (rta, mode, now) =>
+const ask = (rta, mode, now, fast) =>
 {
-    const key = rta.where + rta.i + mode;
+    const key = rta.where + rta.i + mode + (fast ? 'f' : 's');
     if (asked.key === key && now - asked.at < 2000) return;
     asked = { key, at: now };
-    GR.send (mode === 'off' ? { op: 'mix.rta', where: 'off' } : { op: 'mix.rta', where: rta.where, i: rta.i, before: mode === 'before' }, true);
+    GR.send (mode === 'off' ? { op: 'mix.rta', where: 'off' } : { op: 'mix.rta', where: rta.where, i: rta.i, before: mode === 'before', fast }, true);
 };
 
 // ---------------------------------------------------------------- the control
@@ -117,6 +117,9 @@ GR.eqCurve = (key, block, o, rta) =>
     GR.ui.eqBand = GR.ui.eqBand || {};
     let picked = GR.clamp (GR.ui.eqBand[key] === undefined ? 2 : GR.ui.eqBand[key], 0, bands.length - 1);
     const mode = rta ? GR.recall ('rta', 'after') : 'off';
+    // Fast or Slow (Tom, 8 Dec 2026: a whole mix was hard to read). Fast: the rig follows the sound more closely, the page asks twice as often
+    // and the picture falls three times as quickly. Slow is the picture as it always was.
+    const fast = GR.recall ('rtaSpeed', 'fast') === 'fast';
 
     // ---- the graph
     const svg = s ('svg', { class: 'eq-svg', role: 'img', 'aria-label': 'The EQ curve. Drag a point sideways for its frequency and up or down to boost or cut.' });
@@ -340,7 +343,8 @@ GR.eqCurve = (key, block, o, rta) =>
     {
         if (! rta) return;
         const now = Date.now();
-        ask (rta, mode, now);
+        ask (rta, mode, now, fast);
+        if (mode !== 'off' && fast) GR.liveQuickUntil = performance.now() + 600;       // the page's own loop asks for the news more often meanwhile
         const r = l && l.rta;
 
         if (mode === 'off' || ! r || r.where !== rta.where || r.i !== rta.i || ! r.db || ! r.db.length) { live.setAttribute ('d', ''); return; }
@@ -348,8 +352,8 @@ GR.eqCurve = (key, block, o, rta) =>
         const k = rta.where + rta.i + mode;
         if (shown.key !== k || shown.db.length !== r.db.length) { shown.key = k; shown.db = r.db.slice(); shown.at = now; }
 
-        // Up at once, down at 30 dB a second: easy to read, and a short note is not missed.
-        const fall = Math.min (12, (now - shown.at) / 1000 * 30);
+        // Up at once, down at 30 dB a second (Slow: easy to read, and a short note is not missed) or 90 (Fast: a busy mix keeps its shape).
+        const fall = Math.min (fast ? 24 : 12, (now - shown.at) / 1000 * (fast ? 90 : 30));
         shown.at = now;
         shown.db = shown.db.map ((old, i) => Math.max (r.db[i], old - fall));
 
@@ -408,6 +412,8 @@ GR.eqCurve = (key, block, o, rta) =>
                 h ('span', { class: 'hint', text: 'RTA' }),
                 GR.chips ([{ id: 'off', label: 'Off' }, { id: 'before', label: liveWords[rta.where].before }, { id: 'after', label: liveWords[rta.where].after }], mode,
                     (m) => { GR.remember ('rta', m); asked = { key: '', at: 0 }; GR.render(); }),
+                mode !== 'off' ? GR.chips ([{ id: 'fast', label: 'Fast' }, { id: 'slow', label: 'Slow' }], fast ? 'fast' : 'slow',
+                    (m) => { GR.remember ('rtaSpeed', m); asked = { key: '', at: 0 }; GR.render(); }) : null,
                 ! GR.state.mixer.on ? h ('p', { class: 'hint', text: 'Mixer off: no signal.' }) : null) : null));
 };
 

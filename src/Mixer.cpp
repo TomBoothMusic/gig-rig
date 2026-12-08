@@ -2245,7 +2245,7 @@ const std::vector<float>& Mixer::picture()
 
     const auto nowMs = juce::Time::getMillisecondCounter();
 
-    if (! pictureDb.empty() && nowMs - pictureAt < 60)
+    if (! pictureDb.empty() && nowMs - pictureAt < (pictureFast ? 30u : 60u))
         return pictureDb;
 
     pictureAt = nowMs;
@@ -2263,7 +2263,7 @@ const std::vector<float>& Mixer::picture()
 
     pictureSamples.resize ((size_t) spectrumWindow (rate));
     lookTap.latest (pictureSamples.data(), (int) pictureSamples.size());
-    pictureDb = spectrumBands (pictureSamples.data(), rate);
+    pictureDb = spectrumBands (pictureSamples.data(), rate, -100.0f, pictureFast);
     return pictureDb;
 }
 
@@ -2496,6 +2496,23 @@ juce::StringArray Mixer::warnings (const std::function<juce::String (int)>& sock
             if (o == 0)
                 w.add ("The main mix is not connected to any return, so nothing will be heard.");
             continue;
+        }
+
+        // A loop through the CQ (Tom, 8 Dec 2026: In-ears on returns 1 and 2, the bass listening to socket 9, the CQ's channel 9 set
+        // to USB: a honk, and the guard silenced the mixer). The CQ's channel n plays return n - 8 when its source is USB, and sends
+        // what it plays back on socket n. Returns 1 and 2 were proved that day; the rest follow the CQ's own numbering.
+        if (! mainLock)
+        {
+            const int first = outputSocket (o), last = first + (outputPair (o) ? 1 : 0);
+            for (int r = first; r <= last; ++r)
+                for (int c = 0; c < numMixChannels; ++c)
+                {
+                    const auto& ch = now.channel[(size_t) c];
+                    if (ch.on && ! ch.mute && ch.socket == r + 8)
+                        w.add (mixOutputName (o) + " is on return " + juce::String (r + 1) + ", and channel " + juce::String (c + 1) + " (" + ch.name
+                               + ") listens to socket " + juce::String (ch.socket + 1) + ". On the CQ that is one and the same channel: if its source is "
+                               "set to USB, the sound goes round in a loop and howls. Move the output to another return, or leave that CQ channel on its own socket.");
+                }
         }
 
         for (int p = o + 1; p < numMixOutputs; ++p)

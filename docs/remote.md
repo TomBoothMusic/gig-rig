@@ -570,6 +570,12 @@ What it is and is not:
   in `src/effects/mixer/MixerBlockChecks.cpp` holds the real EQ to those sums, so the two cannot
   drift apart unnoticed. The picture: `src/Spectrum.*` and `Mixer::lookAt` / `Mixer::picture`,
   order `mix.rta`, `rta` in the live data (`db` = one level per sixth of an octave from `lowHz`).
+- **Fast or Slow** (8 Dec 2026, Tom: a whole mix was hard to read). The RTA row has the two chips beside Off, Pre and Post; the page
+  remembers the choice and starts on Fast. **Slow** is the picture as it always was: a third of a second of sound in every band, falling
+  30 dB a second. **Fast**: the rig works out every band from about 300 Hz up from only the newest twelfth of a second (`spectrumBands`
+  with `fast`; the low bands need the long look to tell notes apart, so they stay), the page asks for the news every 60 ms instead of
+  120 while the picture is on screen (`GR.liveQuickUntil`), and the picture falls 90 dB a second. A steady sound reads the same either way.
+  The board's own screen is no quicker than a tablet for this: the wait was in the sums, not in the Wi-Fi.
 - Since 7 Dec 2026 the curve has ten points: B5 and B6 were added so a band can do a notch filter's job (Q fully up), and the notch filters left the page.
 
 ## Not built yet
@@ -657,9 +663,10 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `mix.fx` | `f`, `key` (`ret`, `on`, `mon0`, `mon1`, `fill0` to `fill3`, `recLevel`; and `lowCut`, `highCut`, which since 7 Dec 2026 move the HPF and LPF of the effect's EQ: the page no longer sends them), `value` |
 | `mix.order` | `c`, `order`: every place in the channel's `strip`, first to last (the state's `order`, Rearrange, 3 Dec 2026). Refused unless each block is there once. The rig warms the new order up unheard and fades across |
 | `mix.param` | `where` (`ch`, `out`, `fx`, `fxeq`, `rec` for the recording mix's own chain), `i`, `slot`, `id` (`on` switches the block), `value` |
-| `mix.rta` | The EQ curve's live picture. `where` (`ch`, `out`, or `off` to stop), `i`, `before` (true = before its EQ). The page asks again every two seconds; the rig stops five seconds after the last ask. The picture comes in the live data as `rta` |
+| `mix.rta` | The EQ curve's live picture. `where` (`ch`, `out`, or `off` to stop), `i`, `before` (true = before its EQ), `fast` (8 Dec 2026: true = the quick picture, false = as it was; left out, the speed stays; the live `rta` says `fast`). The page asks again every two seconds; the rig stops five seconds after the last ask. The picture comes in the live data as `rta` |
 | `mix.preset` | `kind` (`act`, `venue`, `monitors`), `name`. For a venue, `last` (true) loads it as it was left last time instead of as it was saved (4 Dec 2026); refused when there is no such copy |
 | `mix.name` | `c`, `name`: the channel's name in the act (4 Dec 2026). With `song` (true) it is the channel's name for the loaded song alone, written into the song's file; an empty `name` then takes the song's line out |
+| `mix.guardReset` | No more: brings the mixer back after it silenced itself (the feedback guard; live `howl` shows a red **MIXER SILENCED · RESET** chip on every screen, 8 Dec 2026; `docs/mixer.md`, "When the mixer silences itself"). Refused when there is nothing to reset. |
 | `mix.muteIn` | `on`: Mute inputs for a set break (5 Dec 2026; `docs/mixer.md`, "Mute inputs"). Every channel's live sound fades out; break music, Bluetooth and playing loops carry on; no channel's own mute changes. Refused with the mixer off. State `mixer.inMute`; live `inMute` (the red INPUTS MUTED chip in the top bar of every screen, whose tap sends `on` false) |
 | `mix.bank` | Tom's own fader banks (5 Dec 2026; `docs/mixer.md`, "Your own fader banks"). `i`: the bank from 0, or one past the last to make a new one (up to `maxBanks`); `name` (up to 16 letters) and `items`: its faders in order, as the page names them (`ch0` to `ch11`, `fx0` to `fx3`, `out0` to `out4`, `bt`), each once, up to `maxBankFaders`. With `remove` (true) the bank `i` goes. No fader moves; the act is marked as changed. State: `mixer.banks` (each `name` and `items`), `mixer.maxBanks`, `mixer.maxBankFaders` |
 | `mix.save` | `kind` (`act`, `venue`, `monitors`), `name` |

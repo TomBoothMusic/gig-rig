@@ -59,8 +59,14 @@ namespace health
         }
 
         const int pct = juce::roundToInt (in.dspPeak * 100.0);
-        add ("dsp", pct >= 85 ? bad : pct >= 60 ? check : good, "DSP",
-             "The busiest block so far used " + juce::String (pct) + "% of its time." + (pct >= 85 ? " Close to clicking: take an effect out." : pct >= 60 ? " Some room left." : ""));
+        // 8 Dec 2026: a block close to its limit now and then is the computer (Windows moving the work to a slow core), not the
+        // effects, and one of them must not read "take an effect out" for the rest of the night. Red only when it keeps coming.
+        const bool stray = pct >= 85 && in.dspHotSeconds >= 0 && dspStray (in.dspHotSeconds, in.runSeconds);
+        add ("dsp", pct >= 85 && ! stray ? bad : pct >= 60 ? check : good, "DSP",
+             "The busiest block so far used " + juce::String (pct) + "% of its time."
+                 + (stray ? " Only " + juce::String (in.dspHotSeconds == 1 ? "one moment" : juce::String (in.dspHotSeconds) + " moments")
+                                + " near the limit since the app started: now and then is the computer, not the effects."
+                    : pct >= 85 ? " Close to clicking, and it keeps coming: take an effect out." : pct >= 60 ? " Some room left." : ""));
 
         add ("late", in.lateBlocks >= 10 ? bad : in.lateBlocks > 0 ? check : good, "Late",
              in.lateBlocks == 0 ? juce::String ("No late blocks since the app started.")

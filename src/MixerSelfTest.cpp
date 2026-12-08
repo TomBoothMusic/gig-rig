@@ -268,6 +268,65 @@ void runMixerSelfTest (const Check& check)
                    + juce::String (silent, 0) + " ms a second against " + juce::String (playing, 0) + " ms; without the engine's guard it was about ten times as much)");
     }
 
+    // ---- a runaway input (a feedback loop through the desk) must not leave the rig silent or stuck ----
+    // Tom, 8 Dec 2026: an output put on a return that the CQ fed straight back into a socket in use honked,
+    // and nothing came out of any return until the app was started again.
+    {
+        bool allBack = true, allSeen = true, quietBefore = true;
+        juce::String worst;
+        for (int kind = 0; kind < 4; ++kind)
+        {
+            Bench b (48000.0);
+            b.engine.mixer().setAll (defaultMixerSetup());
+            b.engine.mixer().setOn (true);
+            const float bad = kind == 0 ? 1.0e30f : kind == 1 ? std::numeric_limits<float>::infinity()
+                            : kind == 2 ? std::numeric_limits<float>::quiet_NaN() : 1.0e15f;
+            b.source = [&b] (int, juce::int64 t) { return tone (220.0, 0.2, t, b.rate); };
+            b.run (0.5);
+            const float before = peak (b.last (4, 0.2));
+            quietBefore = quietBefore && b.engine.runawayBlocks() == 0;
+            b.source = [bad] (int, juce::int64 t) { return (t & 64) ? bad : -bad; };
+            b.run (0.2);
+            allSeen = allSeen && b.engine.runawayBlocks() > 0;
+            b.engine.mixer().clearGuard();               // the howl guard may rightly have stepped in: Reset
+            b.source = [&b] (int, juce::int64 t) { return tone (220.0, 0.2, t, b.rate); };
+            b.run (3.0);
+            bool clean = true;
+            for (int r = 0; r < numReturns; ++r)
+                for (float v : b.last (r, 0.2))
+                    clean = clean && std::isfinite (v);
+            const float after = peak (b.last (4, 0.2));
+            const bool back = clean && before > 0.05f && std::abs (after - before) < before * 0.01f;
+            if (! back)
+                worst << " kind " << kind << ": before " << juce::String (before, 3) << " after " << juce::String (after, 3);
+            allBack = allBack && back;
+        }
+        check (allBack && allSeen && quietBefore,
+               "mixer: after an input ran wild (far past full level, endless, or not a number at all) the sound is back at its "
+               "level within three seconds on every return, the report counts it, and ordinary playing counts nothing" + worst);
+    }
+
+    // ---- the CQ's loop (8 Dec 2026): an output on a return whose CQ channel is also a socket in use is said, and the usual set-up says nothing ----
+    {
+        Mixer m;
+        auto s = defaultMixerSetup();
+        m.setAll (s);
+        const bool usualQuiet = ! m.warnings().joinIntoString (" ").contains ("in a loop");
+        int bass = -1;
+        for (int c = 0; c < numMixChannels; ++c)
+            if (s.channel[(size_t) c].on && s.channel[(size_t) c].socket == 8)
+                bass = c;
+        s.output[1].firstReturn = 0;                 // Monitor 1 on return 1: the CQ's channel 9, which is socket 9, the bass
+        s.output[1].pair = false;
+        m.setAll (s);
+        const auto said = m.warnings().joinIntoString (" ");
+        const bool warned = bass >= 0 && said.contains ("is on return 1") && said.contains ("listens to socket 9") && said.contains ("in a loop");
+        m.setMainLocked (true);
+        const bool notOnOthers = ! m.warnings().joinIntoString (" ").contains ("in a loop");
+        check (usualQuiet && warned && notOnOthers,
+               "mixer: an output put on a return that the CQ sends straight back into a socket in use is warned about, the usual set-up is not, and no other interface is");
+    }
+
     // ---- switched off, the mixer changes nothing ----
     {
         Bench plain, withMixer;
@@ -2578,6 +2637,41 @@ void runMixerSelfTest (const Check& check)
         }
 
         check (notes, "live picture: a note reads its own level in its own band and nothing three octaves away, at 96 and at 48 kHz (" + noteWords + ")");
+
+        // The quick picture (Tom, 8 Dec 2026): a steady note reads the same, the low bands are untouched, and a note that
+        // stopped a tenth of a second ago is already gone from it while the slow picture still shows it.
+        {
+            bool steady = true, lowsSame = true, quicker = true;
+            juce::String words;
+
+            for (double rate : { 96000.0, 48000.0 })
+            {
+                const int n = spectrumWindow (rate);
+                std::vector<float> x ((size_t) n);
+                const int firstQuick = spectrumFastFirstBand (rate);
+
+                for (int i = 0; i < n; ++i)
+                    x[(size_t) i] = (float) (0.25 * std::sin (twoPi * 1000.0 * i / rate) + 0.5 * std::sin (twoPi * 55.0 * i / rate));
+
+                const auto slow = spectrumBands (x.data(), rate), fast = spectrumBands (x.data(), rate, -100.0f, true);
+                const int top = (int) std::lround (std::log2 (1000.0 / spectrumLowHz) * spectrumBandsPerOctave);
+                steady = steady && std::abs (fast[(size_t) top] - -12.0f) < 0.8f && std::abs (slow[(size_t) top] - fast[(size_t) top]) < 0.5f;
+                for (int b = 0; b < firstQuick; ++b)
+                    lowsSame = lowsSame && slow[(size_t) b] == fast[(size_t) b];
+                lowsSame = lowsSame && spectrumBandHz (firstQuick) > 200.0 && spectrumBandHz (firstQuick) < 450.0;
+
+                const int gone = (int) (0.1 * rate);                // the note stops a tenth of a second before the end
+                for (int i = n - gone; i < n; ++i)
+                    x[(size_t) i] = 0.0f;
+                const auto slowAfter = spectrumBands (x.data(), rate), fastAfter = spectrumBands (x.data(), rate, -100.0f, true);
+                quicker = quicker && slowAfter[(size_t) top] > -25.0f && fastAfter[(size_t) top] < -70.0f;
+                words << (words.isEmpty() ? "" : "; ") << "at " << juce::String (rate / 1000.0, 0) << " kHz slow " << juce::String (slowAfter[(size_t) top], 0)
+                      << " dB, fast " << juce::String (fastAfter[(size_t) top], 0) << " dB";
+            }
+
+            check (steady && lowsSame && quicker, "live picture: Fast reads a steady note at its level, leaves the bands below about 300 Hz as they were, and has "
+                                                  "let go of a note a tenth of a second after it stopped while Slow still shows it (" + words + ")");
+        }
 
         // Pink noise (the same strength in every octave) reads level across the picture, as on a mixer's RTA.
         {

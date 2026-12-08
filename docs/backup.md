@@ -78,7 +78,7 @@ fills its inputs and sends the lines in `live` ten times a second. Green, amber 
 | Line | Green | Amber | Red |
 |---|---|---|---|
 | Audio | open, 96 kHz, 128 samples or less | buffer over 128, or under 88 kHz | no device open |
-| DSP | busiest block under 60% | 60 to 84% | 85% or more |
+| DSP | busiest block under 60% | 60 to 84%, or over that only now and then (the computer, not the effects: `docs/health-warning.md`) | 85% or more, and it keeps coming |
 | In | every socket in use has reached -50 dBFS since the start (or **Check again**) | one not heard yet, one that touched full scale, or none in use | |
 | Song | a song loaded with no problems | none loaded, or it loaded with a problem (a preset not found ...) | |
 | Late | no late blocks | 1 to 9 | 10 or more |

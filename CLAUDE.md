@@ -159,6 +159,12 @@ Input first and loops, fader, sends after the whole chain, whatever the order. P
 the page asks first) moves the file into the folder `Deleted` beside it, with a venue's last-time copy. **It must never destroy a file, never change what is heard
 or loaded, and a starter set-up that was deleted is not written again** (checks). The folder name and the "(deleted ...)" ending are on Tom's disk: never rename.
 
+**The feedback guard and a runaway input** (8 Dec 2026, Tom's loop through the CQ; `docs/mixer.md`, "When the mixer silences itself", and `docs/health-warning.md`,
+"A runaway input"): the guard's Reset is on every screen (live `howl`, the red MIXER SILENCED chip, order `mix.guardReset`); `Mixer::warnings` names an output on a return
+the CQ sends back into a socket in use (only unlocked, so only the CQ). `AudioEngine::processBlock` is a thin outer layer round `processInner`: it holds any input block with a
+sample over `wildLevel` (8) or not a number to that level and scrubs not-a-number from the returns. **Ordinary sound must never be touched by it, and after any bad input the
+sound must come back by itself** (checks). **Mute inputs also stops sound on an input from fading the break music** (a check in `BreakMusicSelfTest.cpp`).
+
 **Channels 10 to 12 and the kick's socket** (4 Dec 2026, Tom's ask; `docs/mixer.md`, "The spare channels"): with the board's own pad the stomp
 needs no input of the interface, so eight sockets want eight channels plus the kick. `numMixChannels` is 12: channels 10 to 12
 (`firstSpareChannel`; named Channel 8, 9 and 10 by Tom's count, which leaves out the in-ear channels) start off on no socket, are left off the faders page until switched on (state `spare`, **+ Ch**), and **an act saved
@@ -262,7 +268,7 @@ that is being looked at must send every return exactly what one that is not send
 Since 29 Nov 2026 the laptop's Mixer tab has the same curve (`src/EqCurveView.*`, Tom's ask): it
 only draws and reports, `MixerPanel` writes the settings as its sliders did. The sums are one
 C++ file, `src/effects/mixer/EqCurveMath.h`, used by the tab and by that check; the page's
-JavaScript copy must match it. One live picture at a time: the last screen to ask gets it.
+JavaScript copy must match it. One live picture at a time: the last screen to ask gets it. **Fast or Slow** (8 Dec 2026): `spectrumBands`' `fast` takes the bands from about 300 Hz up from the newest quarter of the window; a steady sound must read the same either way (a check).
 The demo's looper is a stand-in, never evidence about timing. Nothing in the remote screen may
 run on the audio thread, and the looper engine was not changed for it.
 **The gear faces** (2 Dec 2026, Tom's ask): every effect's page draws it like the gear it copies or borrows from
