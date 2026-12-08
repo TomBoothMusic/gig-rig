@@ -57,6 +57,14 @@ if [ -z "$govs" ]; then warn "Could not read the CPU speed setting"
 elif grep -qv performance <<< "$(cat /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor)"; then warn "CPU speed setting: $govs (should be all performance: sudo systemctl restart gigrig-tune)"
 else pass "CPU at full speed on every core"; fi
 
+epps="$(cat /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference 2>/dev/null | sort | uniq -c | xargs)"
+if [ -n "$epps" ]; then
+    if grep -qv performance <<< "$(cat /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference)"; then warn "CPU power preference: $epps (should be all performance: sudo systemctl restart gigrig-tune)"
+    else pass "CPU power preference is performance on every core"; fi
+fi
+if systemctl is-active power-profiles-daemon > /dev/null 2>&1; then warn "The desktop's Power Mode (power-profiles-daemon) is running and can undo the CPU setting: run linux/install.sh again"
+else pass "The desktop's Power Mode is switched off (the rig sets the CPU itself)"; fi
+
 as="$(cat /sys/module/usbcore/parameters/autosuspend 2>/dev/null || echo '?')"
 if [ "$as" = "-1" ]; then pass "USB power saving off"; else warn "USB power saving is on (autosuspend $as)"; fi
 

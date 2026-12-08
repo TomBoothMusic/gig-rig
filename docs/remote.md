@@ -685,7 +685,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `backup.restore` | `place`, `name` (a backup on it). Reads it into the settings folder's `Restore pending`; it is put in place at the next start (`backup.pending`) |
 | `backup.cancelRestore` | Forgets a restore that is waiting |
 | `backup.cancel` | Stops a backup or restore being read; nothing half-done is kept |
-| `backup.restart` | Closes the app and opens it again (on the rig through its launcher). Refused while a copy runs or while recording |
+| `backup.restart` | Closes the app and opens it again (on the rig through its launcher), half a second after answering so the page hears the answer first (8 Dec 2026). Refused while a copy runs or while recording |
 | `notes.set` | `text`: the Rig screen's Notes, up to 20,000 characters (empty deletes the file) |
 | `start.reset` | The start-up check's **Check again**: every input socket starts again unheard (`AudioEngine::resetInputHeld`) |
 | `health.log` | The Rig screen's **History** card (`docs/health-warning.md`). The answer has `log`: `text` (the last 7 days against the 30 before), `rising`, and `days` (the last 14 days the rig ran: `d`, `h` hours, `drop`, `hot`, `peak`, `starts`, `crash`) |

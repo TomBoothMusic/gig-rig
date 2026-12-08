@@ -1,5 +1,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <atomic>
+#include <csignal>
 #include <iostream>
 
 #include "AmpModels.h"
@@ -12,6 +14,35 @@
 
 namespace gigrig
 {
+
+namespace
+{
+    // The computer shutting down or restarting asks the app to close with a signal (Linux). Unanswered, the app is simply
+    // killed, and the next start read that as a crash (Tom, 9 Dec 2026: "app stopped unexpectedly" after a restart into
+    // the BIOS). The handler only sets a flag; a timer on the message thread closes the app the ordinary way.
+    std::atomic<bool> askedToClose { false };
+    void closeSignal (int) { askedToClose.store (true); }
+
+    struct CloseWatch final : juce::Timer
+    {
+        CloseWatch()
+        {
+           #if JUCE_LINUX
+            std::signal (SIGTERM, closeSignal);
+            std::signal (SIGHUP, closeSignal);
+            std::signal (SIGINT, closeSignal);
+            startTimer (200);
+           #endif
+        }
+
+        void timerCallback() override
+        {
+            if (askedToClose.exchange (false))
+                if (auto* app = juce::JUCEApplicationBase::getInstance())
+                    app->systemRequestedQuit();
+        }
+    };
+}
 
 class GigRigApplication final : public juce::JUCEApplication
 {
@@ -124,10 +155,12 @@ public:
         Backup::atStart = Backup::applyPending (Backup::defaultDocuments(), Backup::defaultSettings(), GIGRIG_BUILD_LABEL);
 
         mainWindow = std::make_unique<MainWindow> (getApplicationName());
+        closeWatch = std::make_unique<CloseWatch>();
     }
 
     void shutdown() override
     {
+        closeWatch.reset();
         mainWindow.reset();
 
         if (holdingWindowLock)
@@ -160,6 +193,7 @@ private:
     };
 
     std::unique_ptr<MainWindow> mainWindow;
+    std::unique_ptr<CloseWatch> closeWatch;
     juce::InterProcessLock onlyWindow { "GigRig-one-window" };
     bool holdingWindowLock = false;
 };

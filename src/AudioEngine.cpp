@@ -6,6 +6,9 @@
  #include <cstring>
  #include <pthread.h>
  #include <sched.h>
+ #include <sys/mman.h>
+ #include <sys/resource.h>
+ #include <time.h>
 #endif
 
 namespace gigrig
@@ -158,6 +161,18 @@ LatencyRow summarisePings (const std::vector<std::vector<PingHit>>& pings, int n
 //==============================================================================
 AudioEngine::AudioEngine()
 {
+   #if JUCE_LINUX
+    // Keep the app's memory in place (9 Dec 2026): a realtime thread that has to wait for a page of memory is a click.
+    // Every audio program on Linux does this; linux/install.sh gives the audio group the right. Refused, nothing changes.
+    // Not in the windowless modes (the self-test and the device report), which never play a note.
+    if (juce::JUCEApplicationBase::isStandaloneApp() && ! juce::JUCEApplicationBase::getCommandLineParameters().contains ("--self-test")
+          && ! juce::JUCEApplicationBase::getCommandLineParameters().contains ("--report"))
+    {
+        memoryLockState = mlockall (MCL_CURRENT | MCL_FUTURE | MCL_ONFAULT) == 0 ? 1 : -1;     // ONFAULT: only what is in use, so a big reserved loop buffer costs nothing until it is filled
+        memoryLockError = memoryLockState == -1 ? errno : 0;
+    }
+   #endif
+
     kickCore.setLock (&lockCore);
     // Nothing can end a loop that is being recorded once the controls are locked, so locking waits.
     lockCore.whyNotNow = [this]() -> juce::String
@@ -842,6 +857,12 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
         blocksCounted.store (0);
         blocksOnSlowCores.store (0);
         overTimeOnSlowCores.store (0);
+        overTimeWorking.store (0);
+        overTimeHeld.store (0);
+        threadFaults.store (0);
+        threadBigFaults.store (0);
+        threadPushedAside.store (0);
+        threadCountsStarted = false;
         samplesCounted = 0;
     }
 
@@ -865,6 +886,13 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
 
     lastCallbackTicks = startTicks;
 
+   #if JUCE_LINUX
+    // The thread's own processor time, beside the clock on the wall: a block that took long by the clock but not by this
+    // was held up by the system, not busy (9 Dec 2026, the W1's spikes with a light average load).
+    timespec cpuBefore {};
+    clock_gettime (CLOCK_THREAD_CPUTIME_ID, &cpuBefore);
+   #endif
+
     processBlock (inputs, numIns, outputs, numOuts, numSamples);
 
     if (counting && period > 0.0)
@@ -886,7 +914,38 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
 
             if (slowCore)
                 overTimeOnSlowCores.fetch_add (1, std::memory_order_relaxed);
+
+           #if JUCE_LINUX
+            timespec cpuAfter {};
+            clock_gettime (CLOCK_THREAD_CPUTIME_ID, &cpuAfter);
+            const double worked = (double) (cpuAfter.tv_sec - cpuBefore.tv_sec) + (double) (cpuAfter.tv_nsec - cpuBefore.tv_nsec) * 1.0e-9;
+            (worked >= period * 0.9 ? overTimeWorking : overTimeHeld).fetch_add (1, std::memory_order_relaxed);
+           #endif
         }
+
+       #if JUCE_LINUX
+        // What the system did to this thread: page faults (memory it had to fetch) and times it was pushed aside.
+        // Asked on a slow block and every 256th block; it is one short call into the system.
+        if (load > 1.0 || ! threadCountsStarted || (blocksCounted.load (std::memory_order_relaxed) & 255) == 0)
+        {
+            rusage use {};
+
+            if (getrusage (RUSAGE_THREAD, &use) == 0)
+            {
+                if (! threadCountsStarted)
+                {
+                    threadCountsStarted = true;
+                    faultsAtReset = use.ru_minflt;
+                    bigFaultsAtReset = use.ru_majflt;
+                    pushedAtReset = use.ru_nivcsw;
+                }
+
+                threadFaults.store ((juce::int64) use.ru_minflt - faultsAtReset, std::memory_order_relaxed);
+                threadBigFaults.store ((juce::int64) use.ru_majflt - bigFaultsAtReset, std::memory_order_relaxed);
+                threadPushedAside.store ((juce::int64) use.ru_nivcsw - pushedAtReset, std::memory_order_relaxed);
+            }
+        }
+       #endif
 
         if (load > recentLoad.load (std::memory_order_relaxed))
             recentLoad.store (load, std::memory_order_relaxed);
@@ -1660,6 +1719,34 @@ juce::String AudioEngine::dropoutText() const
     {
         int fast = 0, slow = 0;
         AudioThreadOs::coreCounts (fast, slow);
+
+       #if JUCE_LINUX
+        // Was a slow block the app's own work, or the system holding the thread up? (9 Dec 2026)
+        add ("  Of those, the thread's own work ran long in " + juce::String (overTimeWorking.load()) + " and the thread was held up by the system in "
+               + juce::String (overTimeHeld.load()) + ".");
+        add ("  The audio thread since the watch began: pushed aside " + juce::String (threadPushedAside.load()) + " times, "
+               + juce::String (threadFaults.load()) + " page faults, " + juce::String (threadBigFaults.load()) + " from the drive.");
+        {
+            // What the computer has been told about CPU speed, read when the report is made (Tom's W1, 9 Dec 2026:
+            // the desktop's Power Mode was still Balanced although the install had asked for full speed).
+            auto readAll = [] (const char* leaf)
+            {
+                juce::StringArray seen;
+                for (int c = 0; c < 256; ++c)
+                {
+                    const juce::File f ("/sys/devices/system/cpu/cpu" + juce::String (c) + "/cpufreq/" + leaf);
+                    if (! f.existsAsFile()) break;
+                    seen.addIfNotAlreadyThere (f.loadFileAsString().trim());
+                }
+                return seen.isEmpty() ? juce::String ("not readable") : seen.joinIntoString (" and ");
+            };
+            add ("  CPU speed setting: " + readAll ("scaling_governor") + "; power preference: " + readAll ("energy_performance_preference")
+                 + " (the rig wants performance for both).");
+        }
+        add (juce::String ("  Memory: ") + (memoryLockState == 1 ? juce::String ("locked in place (never fetched from the drive mid-song).")
+                                          : memoryLockState == -1 ? "NOT locked (the system said: " + juce::String (std::strerror (memoryLockError)) + ")."
+                                          : juce::String ("not asked.")));
+       #endif
 
         // Says whether Windows put the audio on its slow cores, and whether that is where blocks ran over.
         if (fast > 0 && slow > 0)

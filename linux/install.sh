@@ -211,6 +211,9 @@ ACTION=="add", SUBSYSTEM=="usb", TEST=="power/control", ATTR{power/control}="on"
 # power-profiles-daemon would fight the CPU setting, so it is switched off on the rig.
 if [ "$MODE" = rig ] && systemctl list-unit-files power-profiles-daemon.service > /dev/null 2>&1; then
     sudo systemctl disable --now power-profiles-daemon.service > /dev/null 2>&1 || true
+    # Switched off is not enough: the desktop's Power Mode menu starts it again by asking for it (seen on the W1,
+    # 9 Dec 2026: the menu still read Balanced). Masked, it cannot be started, and the menu entry goes away.
+    sudo systemctl mask power-profiles-daemon.service > /dev/null 2>&1 || true
 fi
 
 sudo systemctl daemon-reload

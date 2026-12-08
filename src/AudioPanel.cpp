@@ -7,6 +7,7 @@ namespace gigrig
 namespace
 {
     constexpr int timerHz = 20;
+    constexpr int startLooks = timerHz * 20;        // twenty seconds of looking for the interface after a start (Linux)
     constexpr int noDeviceId = 1;          // ComboBox ids start at 1; the first entry is "audio off"
     constexpr int usbStereoMask = 0b00110000;
     constexpr double targetMs = 10.0;
@@ -65,6 +66,18 @@ namespace
                                 + "\nrate=" + juce::String (rate, 0) + "\nbuffer=" + juce::String (buffer) + "\n");
     }
 
+    /** The buffer a device opens at when none was asked for by hand: the one remembered, and on the rig (Linux), with
+        nothing remembered, 128 rather than the driver's own 512 (Tom, 9 Dec 2026: the W1 came up at 512 by itself). */
+    int rememberedBuffer()
+    {
+        const auto saved = loadSavedAudio().buffer;
+       #if JUCE_LINUX
+        return saved > 0 ? saved : 128;
+       #else
+        return saved;
+       #endif
+    }
+
     juce::String rateText (double rate)
     {
         return juce::roundToInt (rate) % 1000 == 0 ? juce::String (rate / 1000.0, 0) + " kHz" : juce::String (rate / 1000.0, 1) + " kHz";
@@ -121,7 +134,14 @@ AudioPanel::AudioPanel (AudioEngine& e)
 
         if (index >= 0 && index < choices.size())
         {
-            openDevice (choices[index], 0);
+            // Picked by hand: at the buffer remembered, not the driver's own (512 on Linux), and its own only if it will not take that.
+            startLooksLeft = 0;
+            const auto picked = choices[index];
+            const int buffer = rememberedBuffer();
+            openDevice (picked, buffer);
+
+            if (! engine.isOpen() && buffer > 0)
+                openDevice (picked, 0);
         }
         else
         {
@@ -276,14 +296,30 @@ void AudioPanel::refreshDevices (bool openCQ)
                 if (looksLikeCQ (c.deviceName) && (found == nullptr || (c.typeName == "ASIO" && found->typeName != "ASIO")))
                     found = &c;
 
+       #if JUCE_LINUX
+        // On the rig the interface always wins over the computer's own sound (Tom, 9 Dec 2026: after a restart the W1 opened
+        // its own headphone socket although the CQ was plugged in). A remembered device that is itself an interface stays.
+        if (found != nullptr && ! looksLikeCQ (found->deviceName))
+            for (const auto& c : choices)
+                if (looksLikeCQ (c.deviceName))
+                {
+                    found = &c;
+                    break;
+                }
+
+        // The interface can take a few seconds to show after a restart (the app that just closed still held it): keep looking.
+        startLooksLeft = found != nullptr && looksLikeCQ (found->deviceName) ? 0 : startLooks;
+       #endif
+
         if (found != nullptr)
         {
             // Every driver type is asked for the remembered buffer. An ASIO driver left to its own
             // setting can come up at 1024 (a fresh USB port gives the CQ's driver fresh settings):
             // Tom played a night about 30 ms late that way on 26 Nov 2026 without the app saying so.
-            openDevice (*found, saved.buffer, saved.rate);
+            const int buffer = rememberedBuffer();
+            openDevice (*found, buffer, saved.rate);
 
-            if (! engine.isOpen() && saved.buffer > 0)
+            if (! engine.isOpen() && buffer > 0)
                 openDevice (*found, 0, saved.rate);     // the driver would not take that size: its own, then
 
             return;
@@ -562,6 +598,30 @@ void AudioPanel::updateGlitchLine()
 void AudioPanel::timerCallback()
 {
     engine.tick();
+
+    // The first seconds after a start on the rig: if the interface was not there yet, look again every two seconds and move to it.
+    if (startLooksLeft > 0 && --startLooksLeft % (timerHz * 2) == 0 && ! engine.isMeasuring())
+    {
+        if (engine.isOpen() && looksLikeCQ (engine.currentChoice().deviceName))
+        {
+            startLooksLeft = 0;
+        }
+        else
+        {
+            for (const auto& c : engine.listDevices())
+                if (looksLikeCQ (c.deviceName))
+                {
+                    startLooksLeft = 0;
+                    choices = engine.listDevices();
+                    const auto saved = loadSavedAudio();
+                    openDevice (c, rememberedBuffer(), saved.rate);
+
+                    if (! engine.isOpen())
+                        openDevice (c, 0, saved.rate);
+                    break;
+                }
+        }
+    }
 
     // The mixer switched off or unplugged: let go of it, then keep trying to open it again.
     switch (reconnect.tick (engine.isOpen(), engine.blocksRun(), engine.takeDeviceError(), engine.isMeasuring()))

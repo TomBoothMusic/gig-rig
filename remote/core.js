@@ -196,6 +196,8 @@ GR.send = async (c, quiet) =>
     }
     catch (e)
     {
+        // A restart may take the rig away before its answer arrives: that is the order working, not a lost one.
+        if (c && c.op === 'backup.restart') { GR.toast ('Restarting. The screen comes back in a few seconds.'); return { ok: true }; }
         GR.toast ('That did not reach the rig. Check the Wi-Fi.', true);
         return { ok: false, error: String (e) };
     }

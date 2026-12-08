@@ -281,7 +281,7 @@ remembered, so after every restart the app opens the interface the same way.
 ### Allen & Heath CQ12T (now)
 
 1. On the CQ: **CONFIG**, then **USB/SD/BT**, then **USB/SD**: Sample Rate **96 kHz**, Stream Mode **Multitrack**, Source Point **Post Preamp**. The CQ sets its own rate here, so the app's Rate box shows only 96 kHz.
-2. In the app: **Audio device** the CQ, **Buffer 64**. On Linux one interface is listed several times; choose the line that starts **ALSA** and ends **Direct hardware device without any conversions**. The first time, the app picks a CQ line by itself and opens it at whatever buffer Linux offers, so set **Buffer 64** by hand once; it is remembered after that.
+2. In the app: **Audio device** the CQ, **Buffer 128** (64 opens too, but on the W1 the DSP figure spiked on its first night, 9 Dec 2026: 128 until that is solved). On Linux one interface is listed several times; choose the line that starts **ALSA** and ends **Direct hardware device without any conversions**. The first time, the app picks a CQ line by itself and opens it at whatever buffer Linux offers, so set **Buffer 64** by hand once; it is remembered after that.
 3. There is no "safe mode" on Linux: that was a setting of the Windows driver.
 4. The routing is the same as on Windows (see the README): returns 1 to 6 land on channel 9, channel 10, ST1 and the USB stereo channel.
 
@@ -303,7 +303,7 @@ tried on the interface: it is the plan for the day it arrives, inside the shop's
    it. (In the `alsa-scarlett-gui` program this is the Routing window's **Direct** preset;
    check that the headphone outputs land on 5 to 8, and fix by hand if not.)
 3. In the app: **Audio device** the Scarlett (the ALSA line that ends **Direct hardware device
-   without any conversions**), **Rate 96 kHz**, **Buffer 64**.
+   without any conversions**), **Rate 96 kHz**, **Buffer 128** for now.
 4. Run the latency and glitch tests (Part D). The figure to beat is the CQ's 9.3 ms; the hope
    is 4 to 6 ms. Much slower than that is a reason to send it back (Tom, 7 Dec 2026).
 5. The outputs: `docs/mixer.md`, "The output sockets". The main mix is on outputs 1 and 2 by
@@ -448,7 +448,7 @@ Run `~/gig-rig-code/linux/rig-check.sh --save` first: it saves its output in
 | Realtime rights: `@audio rtprio 95, memlock unlimited, nice -19`; user added to `audio` | `/etc/security/limits.d/95-gigrig-audio.conf` | both |
 | `vm.swappiness=10` | `/etc/sysctl.d/90-gigrig.conf` | both |
 | CPU governor `performance`, EPP `performance`, USB autosuspend off, all USB `power/control=on`, at every boot | `/usr/local/sbin/gigrig-tune`, `gigrig-tune.service`, `/etc/udev/rules.d/90-gigrig-usb-awake.rules` | both |
-| `power-profiles-daemon` disabled | systemd | rig |
+| `power-profiles-daemon` disabled and masked (the desktop's Power Mode menu started it again when it was only disabled; 9 Dec 2026) | systemd | rig |
 | Kernel options `preempt=full threadirqs usbcore.autosuspend=-1`, GRUB menu shown for 2 s | `/etc/default/grub.d/90-gigrig.cfg` + `update-grub` | rig |
 | PipeWire and WirePlumber masked for the user (undo: `--keep-pipewire`) | `systemctl --user mask` | both |
 | App: release tarball by plain download when the repository is public, otherwise via `gh release download` (or a local compile with `--build`), self-test under xvfb before switching | `~/gigrig/builds/<tag>/`, symlink `~/gigrig/current` | both |

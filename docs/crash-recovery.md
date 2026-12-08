@@ -40,6 +40,9 @@ start. So:
 - The power goes and the rig starts again within 15 minutes: a come-back.
 - You close the app with its close button, use **Restart now** after putting a backup back, or the
   **Gig Rig: update** icon closes it for a new build: an ordinary start. The song comes back, loops do not (closing the app has always cleared them).
+- The computer is shut down or restarted the ordinary way (its own menu, or a restart into the set-up screen): an
+  ordinary start. Since 9 December 2026 the app answers the computer's request to close (`CloseWatch` in `src/Main.cpp`);
+  before that a restart inside 15 minutes read as a crash. Proven in the cloud by asking the app to close as a shutdown does.
 - The rig is switched off at the wall after a gig and switched on the next day: an ordinary, fresh
   start. Last night's loops are removed, never played.
 

@@ -345,6 +345,13 @@ private:
     std::atomic<juce::int64> blocksCounted { 0 };
     std::atomic<juce::int64> blocksOnSlowCores { 0 };     // hybrid processors: blocks that ran on an efficiency core
     std::atomic<int> overTimeOnSlowCores { 0 };           // ... and of the blocks over time, how many were there
+    // Linux (9 Dec 2026, the W1's spikes): of the blocks over time, how many were the thread's own work running long and how
+    // many were the thread being held up; and what the system did to the thread since the counters started.
+    std::atomic<int> overTimeWorking { 0 }, overTimeHeld { 0 };
+    std::atomic<juce::int64> threadFaults { 0 }, threadBigFaults { 0 }, threadPushedAside { 0 };
+    juce::int64 faultsAtReset = 0, bigFaultsAtReset = 0, pushedAtReset = 0;      // audio thread only
+    bool threadCountsStarted = false;                                             // audio thread only
+    int memoryLockState = 0, memoryLockError = 0;           // 1 locked, -1 refused (message thread, set once in the constructor)
     std::atomic<bool> statsResetRequested { true };
 
     // ---- audio thread only ----

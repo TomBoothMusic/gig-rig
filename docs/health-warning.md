@@ -134,3 +134,25 @@ and afterwards no return carried anything until the app was started again. Two t
 
 Checks (`src/MixerSelfTest.cpp`): after a fifth of a second of each kind of bad input the sound is back at its own level
 within three seconds on every return; ordinary playing counts nothing.
+
+## The rig computer's first night (9 December 2026)
+
+On the W1 (Linux) the average load was as light as on the laptop, but blocks ran over their time several times a second.
+The cause was not known when this was written. Three things were added so the report can say:
+
+- **"Of those, the thread's own work ran long in N and the thread was held up by the system in M."** The audio thread's own
+  processor time is read beside the clock for every block. Long by the clock but not by its own time means the system held
+  the thread up; long by both means the app's own work came in a burst.
+- **"The audio thread since the watch began: pushed aside N times, N page faults, N from the drive."** What the system did
+  to the thread (`getrusage`).
+- **"CPU speed setting: ...; power preference: ..."**: what the computer has been told about its CPU, read as the report is
+  made. The rig wants `performance` for both. On the W1's first night the desktop's Power Mode menu still read Balanced:
+  the install had switched that service off, but the desktop started it again, and it can undo the rig's own setting. The
+  install now masks it (`linux/install.sh`), and `linux/rig-check.sh` says if it is running. Whether this was the cause of
+  the spikes is NOT proven: with the menu on Performance the spikes were still there.
+- **"Memory: locked in place"**: the app now asks Linux to keep its memory in place (`mlockall`, only what is in use), as
+  every audio program on Linux does. Refused, nothing changes and the line says why.
+
+The same night: on the rig **the interface always wins over the computer's own sound at a start** (and the app keeps looking
+for it for twenty seconds), a device picked by hand opens at the remembered buffer, and with nothing remembered at 128
+rather than the driver's own 512 (`AudioPanel::refreshDevices`, `rememberedBuffer`).
