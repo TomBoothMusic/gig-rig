@@ -87,69 +87,105 @@ int spectrumWindow (double sampleRate) noexcept
     return sampleRate > 50000.0 ? 32768 : 16384;
 }
 
-std::vector<float> spectrumBands (const float* samples, double sampleRate, float floorDb)
+namespace
 {
-    // Message thread only, so one plan kept between calls is enough.
-    static Plan plan;
-    static std::vector<std::complex<float>> work;
-    static std::vector<double> power;
-
-    const int n = spectrumWindow (sampleRate);
-
-    if (plan.size != n)
+    /** One picture from the last `n` of the samples (a power of two). Bands narrower than three bins of this window
+        are left at `floorDb` when `onlyWide` is set (the quick picture has no business down there). */
+    void bandsOf (const float* samples, int n, double sampleRate, float floorDb, bool onlyWide, std::vector<float>& bands)
     {
-        plan.make (n);
+        // Message thread only, so one plan for each of the two window sizes, kept between calls, is enough.
+        static Plan plans[2];
+        static std::vector<std::complex<float>> work;
+        static std::vector<double> power, total;
+
+        auto& plan = plans[onlyWide ? 1 : 0];
+
+        if (plan.size != n)
+            plan.make (n);
+
         work.resize ((size_t) n);
         power.resize ((size_t) n / 2 + 1);
+
+        for (int i = 0; i < n; ++i)
+            work[(size_t) i] = { samples[i] * plan.window[(size_t) i], 0.0f };
+
+        transform (work, plan);
+
+        for (int k = 0; k <= n / 2; ++k)
+            power[(size_t) k] = k < n / 2 ? (double) std::norm (work[(size_t) k]) : 0.0;
+
+        // Running totals, so a band's share is two look-ups (a part of a bin counts as that part).
+        total.resize ((size_t) n / 2 + 2);
+        total[0] = 0.0;
+        for (int k = 0; k <= n / 2; ++k)
+            total[(size_t) k + 1] = total[(size_t) k] + power[(size_t) k];
+
+        const auto upTo = [&] (double bin)       // the power in bins below this point; bin k covers k - 0.5 to k + 0.5
+        {
+            const double x = std::clamp (bin + 0.5, 0.0, (double) (n / 2 + 1));
+            const int whole = (int) x;
+            return total[(size_t) whole] + (whole <= n / 2 ? (x - whole) * power[(size_t) whole] : 0.0);
+        };
+
+        const double binHz = sampleRate / n;
+        const double edge = std::pow (2.0, 0.5 / spectrumBandsPerOctave);
+        // A sine of height A puts A*A/4 x n x windowPower into the bins around it.
+        const double scale = 4.0 / ((double) n * plan.windowPower);
+
+        for (int b = 0; b < spectrumBandCount; ++b)
+        {
+            const double hz = spectrumBandHz (b);
+            double low = hz / edge / binHz, high = hz * edge / binHz;
+
+            // A windowed sine spreads over about three bins: a band never looks at less than that.
+            if (high - low < 3.0)
+            {
+                if (onlyWide)
+                    continue;
+
+                const double mid = 0.5 * (low + high);
+                low = mid - 1.5;
+                high = mid + 1.5;
+            }
+
+            if (low >= n / 2)
+                continue;
+
+            const double p = (upTo (high) - upTo (low)) * scale;
+            bands[(size_t) b] = p > 1.0e-10 ? std::max (floorDb, (float) (10.0 * std::log10 (p))) : floorDb;
+        }
     }
+}
 
-    for (int i = 0; i < n; ++i)
-        work[(size_t) i] = { samples[i] * plan.window[(size_t) i], 0.0f };
-
-    transform (work, plan);
-
-    for (int k = 0; k <= n / 2; ++k)
-        power[(size_t) k] = k < n / 2 ? (double) std::norm (work[(size_t) k]) : 0.0;
-
-    // Running totals, so a band's share is two look-ups (a part of a bin counts as that part).
-    static std::vector<double> total;
-    total.resize ((size_t) n / 2 + 2);
-    total[0] = 0.0;
-    for (int k = 0; k <= n / 2; ++k)
-        total[(size_t) k + 1] = total[(size_t) k] + power[(size_t) k];
-
-    const auto upTo = [&] (double bin)       // the power in bins below this point; bin k covers k - 0.5 to k + 0.5
-    {
-        const double x = std::clamp (bin + 0.5, 0.0, (double) (n / 2 + 1));
-        const int whole = (int) x;
-        return total[(size_t) whole] + (whole <= n / 2 ? (x - whole) * power[(size_t) whole] : 0.0);
-    };
-
-    const double binHz = sampleRate / n;
+int spectrumFastFirstBand (double sampleRate) noexcept
+{
+    const double binHz = sampleRate / (spectrumWindow (sampleRate) / spectrumFastDivide);
     const double edge = std::pow (2.0, 0.5 / spectrumBandsPerOctave);
-    // A sine of height A puts A*A/4 x n x windowPower into the bins around it.
-    const double scale = 4.0 / ((double) n * plan.windowPower);
-
-    std::vector<float> bands ((size_t) spectrumBandCount, floorDb);
 
     for (int b = 0; b < spectrumBandCount; ++b)
+        if (spectrumBandHz (b) * (edge - 1.0 / edge) / binHz >= 3.0)
+            return b;
+
+    return spectrumBandCount;
+}
+
+std::vector<float> spectrumBands (const float* samples, double sampleRate, float floorDb, bool fast)
+{
+    const int n = spectrumWindow (sampleRate);
+    std::vector<float> bands ((size_t) spectrumBandCount, floorDb);
+    bandsOf (samples, n, sampleRate, floorDb, false, bands);
+
+    if (fast)
     {
-        const double hz = spectrumBandHz (b);
-        double low = hz / edge / binHz, high = hz * edge / binHz;
+        // The quick picture (Tom, 8 Dec 2026: a whole mix was hard to read): every band wide enough for it is taken from
+        // only the newest quarter of the samples, so it follows the sound four times as closely. The low bands need the
+        // whole window to tell their notes apart, so they stay as they are.
+        const int shortN = n / spectrumFastDivide;
+        std::vector<float> quick ((size_t) spectrumBandCount, floorDb);
+        bandsOf (samples + (n - shortN), shortN, sampleRate, floorDb, true, quick);
 
-        // A windowed sine spreads over about three bins: a band never looks at less than that.
-        if (high - low < 3.0)
-        {
-            const double mid = 0.5 * (low + high);
-            low = mid - 1.5;
-            high = mid + 1.5;
-        }
-
-        if (low >= n / 2)
-            continue;
-
-        const double p = (upTo (high) - upTo (low)) * scale;
-        bands[(size_t) b] = p > 1.0e-10 ? std::max (floorDb, (float) (10.0 * std::log10 (p))) : floorDb;
+        for (int b = spectrumFastFirstBand (sampleRate); b < spectrumBandCount; ++b)
+            bands[(size_t) b] = quick[(size_t) b];
     }
 
     return bands;

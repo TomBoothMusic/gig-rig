@@ -86,6 +86,7 @@ public:
     /** Since the app started. */
     int troubleThisRun() const noexcept             { return runTrouble; }
     int hotThisRun() const noexcept                 { return runHot; }
+    int secondsThisRun() const noexcept             { return runSeconds; }      // seconds with a device open, counted as the days are
 
     juce::String toText() const;
     void fromText (const juce::String&);
@@ -107,7 +108,7 @@ private:
     Now last;
     juce::int64 lastMs = 0, troubleMs = 0, hotMs = 0, sampleMs = 0;
     double partSeconds = 0.0;
-    int runTrouble = 0, runHot = 0, lastHotPercent = 0;
+    int runTrouble = 0, runHot = 0, lastHotPercent = 0, runSeconds = 0;
     juce::String lastTroubleWord;
     bool dirty = false, dirtyTrouble = false;
 };

@@ -1,6 +1,7 @@
 #include "HealthLog.h"
 #include "AudioEngine.h"
 #include "Backup.h"
+#include "Health.h"
 
 namespace gigrig
 {
@@ -54,6 +55,7 @@ void HealthLog::feed (juce::int64 nowMs, const Now& now)
         const int whole = (int) partSeconds;
         partSeconds -= whole;
         d.seconds += whole;
+        runSeconds += whole;
         dirty = dirty || whole > 0;
 
         const int late = now.late - last.late, drops = now.dropouts < 0 ? 0 : now.dropouts - last.dropouts, over = now.over - last.over;
@@ -102,7 +104,12 @@ HealthLog::Warning HealthLog::warning (juce::int64 nowMs) const
     {
         w.level = 1;
         w.label = "DSP " + juce::String (lastHotPercent) + "%";
-        w.text = "A block used " + juce::String (lastHotPercent) + "% of its time a moment ago: close to clicking. Take an effect out if it keeps coming.";
+        // One stray block is the computer, not the effects (Tom's report of 8 Dec 2026: three in 650,000, the work light): say how often.
+        w.text = "A block used " + juce::String (lastHotPercent) + "% of its time a moment ago: close to clicking. "
+                 + (health::dspStray (runHot, runSeconds)
+                        ? juce::String (runHot == 1 ? "The only one since the app started" : juce::String (runHot) + " moments like it since the app started")
+                              + ": now and then is the computer, not the effects."
+                        : juce::String (runHot) + " moments like it since the app started: it keeps coming, so take an effect out.");
     }
     else if (sampleMs > 0 && nowMs - sampleMs < 10000)
     {

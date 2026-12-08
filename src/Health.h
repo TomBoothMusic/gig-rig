@@ -42,6 +42,8 @@ namespace health
         double rate = 0.0;
         int buffer = 0;
         double dspPeak = 0.0;               // 0..1, the busiest block so far
+        int dspHotSeconds = -1;             // seconds this run in which a block used 85% or more (-1 = not known: the peak alone decides)
+        int runSeconds = 0;                 // seconds this run with a device open
         int lateBlocks = 0;                 // since the app started
         bool rc600 = false, board = false;
         double freeGb = -1.0;               // where recordings go; below 0: unknown
@@ -63,6 +65,10 @@ namespace health
 
     std::vector<Line> lines (const Inputs&);
     Level worst (const std::vector<Line>&);
+
+    /** Blocks near their limit that come now and then are the computer, not the effects (8 Dec 2026): fewer than three
+        such seconds this run, or fewer than one for every two minutes with a device open. */
+    inline bool dspStray (int hotSeconds, int runSeconds) noexcept    { return hotSeconds < 3 || hotSeconds * 120 <= runSeconds; }
     juce::String reportText (const std::vector<Line>&);
 }
 

@@ -511,6 +511,7 @@ public:
     float takeStrayPeak() noexcept                      { return strayPeak.exchange (0.0f); }
     bool guardTripped() const noexcept                  { return guard.load(); }
     void clearGuard() noexcept                          { guard.store (false); }
+    void tripGuardForChecks() noexcept                  { guard.store (true); }     // the self-test only: no screen calls this
     struct Load { double average = 0.0, busiest = 0.0; };
     Load load() const noexcept                          { return { (double) loadAverage.load(), (double) loadBusiest.load() }; }
 
@@ -533,6 +534,9 @@ public:
     Look lookingAt() const noexcept                     { return look; }
     int lookingAtIndex() const noexcept                 { return lookIndex; }
     bool lookingBefore() const noexcept                 { return lookBefore; }
+    /** The live picture's speed (8 Dec 2026): fast follows the sound more closely from about 300 Hz up. Only what the screen draws. */
+    void setPictureFast (bool fast) noexcept            { pictureFast = fast; }
+    bool pictureIsFast() const noexcept                 { return pictureFast; }
     /** The picture now: spectrumBandCount levels in dB (Spectrum.h), or empty when nothing is being
         looked at. Worked out at most about fifteen times a second however often it is asked for. */
     const std::vector<float>& picture();
@@ -832,6 +836,7 @@ private:
     juce::uint32 lookAskedAt = 0, pictureAt = 0;
     uint32_t pictureWritten = 0;
     int pictureIdle = 0;
+    bool pictureFast = false;
     std::vector<float> pictureDb, pictureSamples;
 
     MixRecorder rec;

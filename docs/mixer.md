@@ -901,6 +901,21 @@ break music plays, in place of muting every channel by hand.
   rig cannot start a gig with silent inputs. It needs the mixer on.
 - The report's MIXER part has a **Mute inputs** line.
 
+### When the mixer silences itself (the feedback guard)
+
+If the main mix is far over full level (four times) for a quarter of a second without a break, that is a howl round a loop
+and not music, so the mixer goes silent rather than send it to the speakers. It stays silent until **Reset**.
+
+Since 8 December 2026 every screen shows it: a red chip **MIXER SILENCED · RESET** in the top bar. Find the loop first, then
+tap the chip (order `mix.guardReset`; the laptop's Mixer tab has its Reset button as before). If the loop is still there the
+mixer goes silent again a quarter of a second later, which is the guard doing its job.
+
+**The loop the CQ can make.** The CQ's channel 9 plays return 1 when its source is set to USB, and it also sends whatever it
+plays back to the computer as socket 9. So an output on return 1 while a channel listens to socket 9 goes round and round
+(the same for return 2 and socket 10, and so on up). The Mixer page's warnings now say so as soon as an output is put on such
+a return, in words that name the output, the return, the channel and the socket. It is only a warning: with the CQ channel
+left on its own socket nothing loops. The finished rig's interface has no such path, and there the warning never shows.
+
 ### Channel names (4 Dec 2026)
 
 Every channel can be renamed, on its own page under **Input** (Mixer, **Open** on a fader):

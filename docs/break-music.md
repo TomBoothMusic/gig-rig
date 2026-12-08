@@ -49,6 +49,8 @@ Three tick boxes on the tab, under **Fade down by itself when**:
 | **a song loads** | No | A song loaded by hand or by a program change from Songbook Pro. |
 | **an input is louder than** | No | Sound on any input socket above the level on the slider beside it (start with -30 dB). Leave this off if a microphone is open in a noisy room, or the crowd will fade your music. |
 
+While **Mute inputs** is on (a set break), sound on an input does not fade the music: nobody hears that playing (Tom, 8 Dec 2026). With the inputs live again it does, as before.
+
 **Fade down takes** and **Fade up takes** set how long each fade lasts.
 
 ## The knob (ENC 5)

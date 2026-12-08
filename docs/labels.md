@@ -32,6 +32,7 @@ user (the blank-slate starter) can be built from this page.
 | **Glide** | How long the wah or whammy takes to travel heel to toe. Was "Sweep time" and "Bend time". |
 | **Pre**, **Post** | Before or after something. On the EQ's RTA row: the sound before or after the EQ. |
 | **RTA** | The live picture of the sound behind the EQ curve. |
+| **Fast**, **Slow** (RTA row) | How closely the live picture follows the sound. Fast for a busy mix, Slow to read one steady source. |
 | **Point** | On the Mixer tab's EQ curve: which of the eight points the Freq, Gain and Q sliders beside the graph belong to. |
 | **HP**, **LP**, **L**, **H**, **1** to **4** | The marks on the EQ curve's points: HPF, LPF, low shelf, high shelf and bands B1 to B4. |
 | **Flat** | Puts the whole EQ back to no boost or cut. On the Mixer tab it acts on the second press. |
@@ -216,6 +217,7 @@ for an effect or an output), then the button down the left that holds the contro
 | **Custom** (Mixer, right end of the fader tabs) | Lit: the tabs are your own banks. Not lit: the standard Inputs, FX and Outputs |
 | **Mute in** (Mixer, beside Banks) | Mute inputs: every microphone, instrument and the stomp, for a set break. Red while on. Never the break music or Bluetooth |
 | **INPUTS MUTED** (top of every screen, red) | Mute inputs is on. Tap it to bring the inputs back |
+| **MIXER SILENCED · RESET** (top of every screen, red) | The mixer turned itself off because its main mix howled (a loop). Find the loop, then tap it |
 | **Banks** (Mixer, beside Presets) | Your own fader banks: make, change or remove a page of the faders you choose. Saved with the act. |
 | **Edit bank** (Mixer, above the faders of one of your banks) | Change that bank's name and faders |
 | **Main levels** (Mixer, on one of your banks) | Every fader on this page is its own level in the main mix, not a send |

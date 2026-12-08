@@ -35,6 +35,7 @@ namespace
     using SetProcessInformationFn = BOOL (WINAPI*) (HANDLE, int, LPVOID, DWORD);
     using GetCpuSetsFn            = BOOL (WINAPI*) (void*, ULONG, PULONG, HANDLE, ULONG);
     using AvSetMmFn               = HANDLE (WINAPI*) (LPCWSTR, LPDWORD);
+    using SetThreadCpuSetsFn      = BOOL (WINAPI*) (HANDLE, const ULONG*, ULONG);
 
     template <typename Fn>
     Fn find (const wchar_t* module, const char* name) noexcept
@@ -54,6 +55,7 @@ namespace
     {
         std::array<std::uint8_t, maxProcessors> kind {};   // 0 unknown, 1 efficiency, 2 performance
         int performance = 0, efficiency = 0;
+        std::vector<ULONG> fastIds;                         // the CPU set ids of the performance cores, for SetThreadSelectedCpuSets
 
         CoreTable()
         {
@@ -76,7 +78,7 @@ namespace
             // SYSTEM_CPU_SET_INFORMATION: Size (DWORD, 0), Type (4), Id (8), Group (WORD, 12),
             // LogicalProcessorIndex (BYTE, 14), CoreIndex (15), LastLevelCacheIndex (16),
             // NumaNodeIndex (17), EfficiencyClass (18). A higher class is a faster core.
-            struct Entry { int index; int efficiencyClass; };
+            struct Entry { int index; int efficiencyClass; ULONG id; };
             std::vector<Entry> entries;
             int lowest = 255, highest = 0;
 
@@ -95,7 +97,9 @@ namespace
                 {
                     const int index = (int) group * 64 + data[at + 14];
                     const int cls = data[at + 18];
-                    entries.push_back ({ index, cls });
+                    ULONG id = 0;
+                    std::memcpy (&id, data.data() + at + 8, sizeof (id));
+                    entries.push_back ({ index, cls, id });
                     lowest = cls < lowest ? cls : lowest;
                     highest = cls > highest ? cls : highest;
                 }
@@ -114,6 +118,9 @@ namespace
                 const bool slow = e.efficiencyClass == lowest;
                 kind[(size_t) e.index] = slow ? 1 : 2;
                 ++(slow ? efficiency : performance);
+
+                if (! slow)
+                    fastIds.push_back (e.id);
             }
         }
     };
@@ -161,6 +168,13 @@ namespace AudioThreadOs
             t.appPowerSavingOff = setProcess (GetCurrentProcess(), processPowerThrottlingClass, &app, sizeof (app)) != 0
                                || setProcess (GetCurrentProcess(), processPowerThrottlingClass, &off, sizeof (off)) != 0;
         }
+
+        // Keep it on the fast cores (8 Dec 2026: Tom's report had two of three slow blocks on efficiency cores although the
+        // work was light). "Selected CPU sets" is Windows' own polite way: it prefers these cores for this one thread and
+        // may still use another when it must, so nothing can be starved. On a processor with one kind of core: not asked.
+        if (! cores().fastIds.empty())
+            if (const auto setSets = find<SetThreadCpuSetsFn> (L"kernel32.dll", "SetThreadSelectedCpuSets"))
+                t.fastCoresAsked = setSets (thread, cores().fastIds.data(), (ULONG) cores().fastIds.size()) != 0;
 
         t.priorityAfter = GetThreadPriority (thread);
         return t;

@@ -18,6 +18,7 @@ namespace
     constexpr int gapTicks = 2;
     constexpr int giveUpTicks = 40;
     constexpr int scratchSize = 16384;
+    constexpr float wildLevel = 8.0f;       // 18 dB over full level: no socket really carries more
     constexpr int cqAnalogueInputs = 10;   // CQ12T: USB channels 1 to 10 are the input sockets
     constexpr float toneLevel = 0.125f;    // -18 dBFS
     constexpr double toneHz = 440.0;
@@ -473,6 +474,8 @@ void AudioEngine::prepare (double rate, int block, int ins, int outs)
     currentOutputs = outs;
 
     scratch.assign ((size_t) scratchSize, 0.0f);
+    tame.assign (32, std::vector<float> ((size_t) scratchSize, 0.0f));
+    tamePtrs.assign (32, nullptr);
     mix.assign ((size_t) scratchSize, 0.0f);
     kickBuf.assign ((size_t) scratchSize, 0.0f);
     kickSock.assign ((size_t) scratchSize, 0.0f);
@@ -904,6 +907,67 @@ void AudioEngine::processBlock (const float* const* inputs, int numIns,
     // ten times slower. For the length of this block such numbers count as zero, 300 dB and more below anything heard.
     const juce::ScopedNoDenormals tinyNumbersAreZero;
 
+    // A runaway input must never leave the rig stuck (8 Dec 2026, Tom's feedback loop through the CQ: the mixer's own
+    // sound came back in on a socket, went round until the numbers were beyond anything a filter can hold, and every
+    // return stayed silent until the app was restarted). Nothing real is louder than a few times full level, so anything
+    // wilder, or not a number at all, is held to that before the rig sees it. An ordinary input is not copied or touched.
+    if (numSamples > 0 && numSamples <= scratchSize && ! tame.empty())
+    {
+        bool wild = false;
+        const int n = juce::jmin (numIns, (int) tame.size());
+
+        for (int ch = 0; ch < n; ++ch)
+        {
+            tamePtrs[(size_t) ch] = inputs[ch];
+
+            if (inputs[ch] == nullptr)
+                continue;
+
+            bool bad = false;
+            for (int k = 0; k < numSamples; ++k)
+                bad = bad || ! (std::abs (inputs[ch][k]) <= wildLevel);      // written so that "not a number" is bad too
+
+            if (bad)
+            {
+                auto* safe = tame[(size_t) ch].data();
+                for (int k = 0; k < numSamples; ++k)
+                {
+                    const float v = inputs[ch][k];
+                    safe[k] = std::isfinite (v) ? juce::jlimit (-wildLevel, wildLevel, v) : 0.0f;
+                }
+                tamePtrs[(size_t) ch] = safe;
+                wild = true;
+            }
+        }
+
+        if (wild)
+        {
+            wildBlocks.fetch_add (1, std::memory_order_relaxed);
+            inputs = tamePtrs.data();
+            numIns = n;
+        }
+    }
+
+    processInner (inputs, numIns, outputs, numOuts, numSamples);
+
+    // And whatever happens inside, a return never carries "not a number" to a loudspeaker.
+    bool scrubbed = false;
+    for (int ch = 0; ch < numOuts; ++ch)
+        if (outputs[ch] != nullptr)
+            for (int k = 0; k < numSamples; ++k)
+                if (! std::isfinite (outputs[ch][k]))
+                {
+                    outputs[ch][k] = 0.0f;
+                    scrubbed = true;
+                }
+
+    if (scrubbed)
+        scrubbedBlocks.fetch_add (1, std::memory_order_relaxed);
+}
+
+void AudioEngine::processInner (const float* const* inputs, int numIns,
+                                float* const* outputs, int numOuts, int numSamples) noexcept
+{
     for (int ch = 0; ch < numOuts; ++ch)
         if (outputs[ch] != nullptr)
             juce::FloatVectorOperations::clear (outputs[ch], numSamples);
@@ -1060,7 +1124,8 @@ void AudioEngine::processBlock (const float* const* inputs, int numIns,
 
         // The break music (between sets): with the mixer on it joins the main output, after the
         // main mix is recorded; with it off it goes straight to a pair of returns. Silent, it adds nothing.
-        breakCore.hear (inputs, numIns, numSamples);
+        // While Mute inputs is on nobody hears the playing, so it must not fade the music (Tom, 8 Dec 2026).
+        breakCore.hear (inputs, mixing && mixCore.inputsMuted() ? 0 : numIns, numSamples);
         tunerCore.hear (inputs, numIns, numSamples);       // off, this reads one flag and returns
         const bool breakSounds = ! fxRack.isAmpCapturing() && breakCore.render (numSamples);
         // Bluetooth on its own fader takes the break music's road. Off, it renders nothing and nothing here changes.
@@ -1458,6 +1523,7 @@ juce::String AudioEngine::latencyText() const
                           : "REFUSED (Windows error " + juce::String ((juce::int64) t.proAudioError) + ")")
                        + ", power saving " + juce::String (t.threadPowerSavingOff ? "off" : "NOT turned off") + " for it"
                        + " and " + juce::String (t.appPowerSavingOff ? "off" : "NOT turned off") + " for the app"
+                       + ([] { int f = 0, s = 0; AudioThreadOs::coreCounts (f, s); return f > 0 && s > 0; }() ? juce::String (t.fastCoresAsked ? ", kept on the fast cores" : ", NOT kept on the fast cores (Windows said no)") : juce::String())
                        + ", priority " + juce::String (t.priorityBefore) + " -> " + juce::String (t.priorityAfter) + ".");
             }
         }
@@ -1581,6 +1647,8 @@ juce::String AudioEngine::dropoutText() const
            + (stats.driverDropouts < 0 ? juce::String ("not reported") : juce::String (stats.driverDropouts)));
     add ("  Late blocks of audio: " + juce::String (stats.lateCallbacks)
            + " (longest wait " + ms (stats.worstGapMs) + ", normal is " + ms (stats.expectedGapMs) + ")");
+    add ("  Runaway input held back: " + juce::String (wildBlocks.load()) + " blocks (an input far louder than full level, as a feedback loop makes)"
+           + (scrubbedBlocks.load() > 0 ? "; returns cleaned of bad numbers: " + juce::String (scrubbedBlocks.load()) + " blocks" : juce::String()));
     add ("  Busiest moment: " + juce::String (stats.peakLoad * 100.0, 1) + "% of the time available");
 
     // One block, the worst since the watch began. Over 100% means that one block took longer than its own time; the driver's

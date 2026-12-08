@@ -984,6 +984,9 @@ function frame()
     // Mute inputs (live "inMute", 5 Dec 2026): a red chip on every screen while the inputs are muted for a break. A tap brings them back.
     const inMute = h ('button', { class: 'tag warn-chip bad in-mute', hidden: true, title: 'Every input is muted for a break. Tap to bring them back.',
                                   onclick: () => GR.send ({ op: 'mix.muteIn', on: false }).then (() => GR.render()) }, 'INPUTS MUTED');
+    // The feedback guard (live "howl", 8 Dec 2026): the mixer silenced itself because its main mix howled. Red on every screen; a tap is Reset.
+    const howl = h ('button', { class: 'tag warn-chip bad in-mute', hidden: true, title: 'The mixer silenced itself: its main mix was far too loud, which is a loop, not music. Find the loop, then tap to reset.',
+                                onclick: () => GR.send ({ op: 'mix.guardReset' }).then (() => GR.render()) }, 'MIXER SILENCED \u00b7 RESET');
     // The screens' brightness (live "dim", 5 Dec 2026: docs/brightness.md): one tap goes between Day and Night.
     const dim = h ('button', { class: 'tag dim-chip', hidden: true, title: 'Brightness. More on the Rig screen.',
         onclick: () => GR.send ({ op: 'bright.mode', mode: ((GR.live || {}).dim || {}).mode === 'day' ? 'night' : 'day' }, true) });
@@ -992,7 +995,7 @@ function frame()
     app.replaceChildren (
         h ('header', { class: 'top' },
             h ('div', { class: 'top-left' }, dot, song),
-            h ('div', { class: 'top-right' }, inMute, warn, adjRead, tempo, beat, dim, clock, GR.demo ? h ('button', { class: 'tag demo', onclick: () => GR.go ('rig') }, 'DEMO') : null)),
+            h ('div', { class: 'top-right' }, howl, inMute, warn, adjRead, tempo, beat, dim, clock, GR.demo ? h ('button', { class: 'tag demo', onclick: () => GR.go ('rig') }, 'DEMO') : null)),
         h ('div', { id: 'banner', class: 'banner', hidden: true }),
         h ('main', { id: 'main' }),
         h ('nav', { class: 'tabs', 'aria-label': 'Screens' }, tabs.map ((t) =>
@@ -1001,7 +1004,7 @@ function frame()
         h ('div', { id: 'sheets' }),
         h ('div', { id: 'toast', class: 'toast', role: 'status' }));
 
-    liveHead = { beat, tempo, song, dot, beats: 0, clock, warn, inMute, warnText: '', warnLevel: 0, dim, dimWord: '' };
+    liveHead = { beat, tempo, song, dot, beats: 0, clock, warn, inMute, howl, warnText: '', warnLevel: 0, dim, dimWord: '' };
 }
 
 // A screen's own pages (a switch, a strip, an effect, a recording) live in these. A tap on a screen's tile or button opens
@@ -1193,6 +1196,7 @@ function liveTick()
 
     if (liveHead.clock.textContent !== (l.clk || '')) liveHead.clock.textContent = l.clk || '';
     liveHead.inMute.hidden = ! l.inMute;
+    liveHead.howl.hidden = ! l.howl;
     const w = l.warn || { lv: 0 };
     liveHead.warn.hidden = ! w.lv;
     if (w.lv)
@@ -1239,7 +1243,8 @@ async function loop()
         if (++failures >= 6 && ! GR.lost) { GR.lost = true; banner(); if (GR.live) liveTick(); }
     }
 
-    setTimeout (loop, document.hidden ? 1000 : GR.demo ? 80 : 120);
+    // The news ten times a second or so; twice as often while a Fast live picture is on the screen (remote/eq-curve.js).
+    setTimeout (loop, document.hidden ? 1000 : performance.now() < (GR.liveQuickUntil || 0) ? 60 : GR.demo ? 80 : 120);
 }
 
 function banner()

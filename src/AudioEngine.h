@@ -208,6 +208,7 @@ public:
     /** The same input levels for the remote page's own meters, so the laptop's Audio tab and the page never take
         each other's readings (the start-up check, 3 Dec 2026). */
     /** The busiest block since this was last asked, as a share of its time (the health warning, src/HealthLog.h). One asker. */
+    int runawayBlocks() const noexcept              { return wildBlocks.load(); }      // blocks in which an input was held back
     double takeRecentLoad() noexcept                { return recentLoad.exchange (0.0); }
     float takeRemoteInputPeak (int input) noexcept  { return remoteInputPeaks[(size_t) input].exchange (0.0f); }
     /** The loudest each input has been since the app started or since resetInputHeld (the start-up check's "heard"):
@@ -348,6 +349,10 @@ private:
 
     // ---- audio thread only ----
     std::vector<float> scratch, mix, kickBuf, kickSock;
+    std::vector<std::vector<float>> tame;       // an input that ran away, held to a sane level (processBlock)
+    std::vector<const float*> tamePtrs;
+    std::atomic<int> wildBlocks { 0 }, scrubbedBlocks { 0 };
+    void processInner (const float* const* inputs, int numIns, float* const* outputs, int numOuts, int numSamples) noexcept;
     std::array<const float*, 64> withKick {}, rawWide {};
     juce::int64 lastCallbackTicks = 0;
     int samplesSinceReset = 0;
