@@ -448,7 +448,7 @@ Run `~/gig-rig-code/linux/rig-check.sh --save` first: it saves its output in
 | Realtime rights: `@audio rtprio 95, memlock unlimited, nice -19`; user added to `audio` | `/etc/security/limits.d/95-gigrig-audio.conf` | both |
 | `vm.swappiness=10` | `/etc/sysctl.d/90-gigrig.conf` | both |
 | CPU governor `performance`, EPP `performance`, USB autosuspend off, all USB `power/control=on`, at every boot | `/usr/local/sbin/gigrig-tune`, `gigrig-tune.service`, `/etc/udev/rules.d/90-gigrig-usb-awake.rules` | both |
-| `power-profiles-daemon` disabled | systemd | rig |
+| `power-profiles-daemon` disabled and masked (the desktop's Power Mode menu started it again when it was only disabled; 9 Dec 2026) | systemd | rig |
 | Kernel options `preempt=full threadirqs usbcore.autosuspend=-1`, GRUB menu shown for 2 s | `/etc/default/grub.d/90-gigrig.cfg` + `update-grub` | rig |
 | PipeWire and WirePlumber masked for the user (undo: `--keep-pipewire`) | `systemctl --user mask` | both |
 | App: release tarball by plain download when the repository is public, otherwise via `gh release download` (or a local compile with `--build`), self-test under xvfb before switching | `~/gigrig/builds/<tag>/`, symlink `~/gigrig/current` | both |

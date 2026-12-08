@@ -1726,6 +1726,23 @@ juce::String AudioEngine::dropoutText() const
                + juce::String (overTimeHeld.load()) + ".");
         add ("  The audio thread since the watch began: pushed aside " + juce::String (threadPushedAside.load()) + " times, "
                + juce::String (threadFaults.load()) + " page faults, " + juce::String (threadBigFaults.load()) + " from the drive.");
+        {
+            // What the computer has been told about CPU speed, read when the report is made (Tom's W1, 9 Dec 2026:
+            // the desktop's Power Mode was still Balanced although the install had asked for full speed).
+            auto readAll = [] (const char* leaf)
+            {
+                juce::StringArray seen;
+                for (int c = 0; c < 256; ++c)
+                {
+                    const juce::File f ("/sys/devices/system/cpu/cpu" + juce::String (c) + "/cpufreq/" + leaf);
+                    if (! f.existsAsFile()) break;
+                    seen.addIfNotAlreadyThere (f.loadFileAsString().trim());
+                }
+                return seen.isEmpty() ? juce::String ("not readable") : seen.joinIntoString (" and ");
+            };
+            add ("  CPU speed setting: " + readAll ("scaling_governor") + "; power preference: " + readAll ("energy_performance_preference")
+                 + " (the rig wants performance for both).");
+        }
         add (juce::String ("  Memory: ") + (memoryLockState == 1 ? juce::String ("locked in place (never fetched from the drive mid-song).")
                                           : memoryLockState == -1 ? "NOT locked (the system said: " + juce::String (std::strerror (memoryLockError)) + ")."
                                           : juce::String ("not asked.")));
