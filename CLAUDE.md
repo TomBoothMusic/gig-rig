@@ -68,6 +68,7 @@ Real audio and MIDI are proven only on Tom's hardware.
   Launcher `~/.local/bin/gigrig` (restarts after a crash). Logs: `~/gigrig/logs/`.
 - App data: `~/.config/GigRig/` (`audio-settings.txt`, `loop-timing-2.txt`, `driver-delay.txt`, `kick-pad.txt`, `effects-rack.txt`, `mixer.txt`, `remote.txt`, `break-music.txt`, `bluetooth.txt`, `expression-pedal.txt`, `tuner.txt`, `switch-screens.txt`, `page-turner.txt`, `recovery.txt`, `board-check.txt`, `health-log.txt`, `clock.txt`, `brightness.txt`, `spare-drive.txt`, and the folder `Recovery`: see "Crash recovery").
   Tom's presets, songs and mixer set-ups: `~/Documents/GigRig/`. Moving them from the laptop: `docs/linux-setup.md`, B4.
+- At a start on Linux the interface (today any CQ) wins over a remembered device that is not one, the app looks for it for twenty seconds, and a device opens at the remembered buffer or 128 (`AudioPanel::refreshDevices`, 9 Dec 2026). The report's dropout watch says whether slow blocks were the app's work or the system holding the thread (`docs/health-warning.md`, "The rig computer's first night"); the app locks its memory (`mlockall`, on fault).
 - Updates: `linux/update.sh` (the **Gig Rig: update** icon) fetches, self-tests and switches a build with no `sudo`; it never closes the running app without a yes. A fresh computer: `linux/bootstrap.sh`. The phone as break music: `linux/break-music.sh` (optional, unproven on hardware).
 - The desktop runs X11, so `import -window root shot.png` (ImageMagick) or
   `gnome-screenshot -f shot.png` can show what is on screen.

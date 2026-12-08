@@ -2003,7 +2003,9 @@ juce::String RemoteApi::doBackup (const juce::String& op, const juce::var& c, ju
         if (engine.mixer().recorder().isRecording())
             return "Stop the recording first.";
 
-        juce::MessageManager::callAsync ([] { restartTheApp(); });
+        // Half a second first, so the page has its answer before the app goes (Tom, 8 Dec 2026, on the W1: the rig restarted
+        // but the page said "That did not reach the rig", because the app had gone before the answer was sent).
+        juce::Timer::callAfterDelay (500, [] { restartTheApp(); });
         answer = "Restarting. The screen comes back in a few seconds.";
         return {};
     }
