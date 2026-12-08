@@ -281,7 +281,7 @@ remembered, so after every restart the app opens the interface the same way.
 ### Allen & Heath CQ12T (now)
 
 1. On the CQ: **CONFIG**, then **USB/SD/BT**, then **USB/SD**: Sample Rate **96 kHz**, Stream Mode **Multitrack**, Source Point **Post Preamp**. The CQ sets its own rate here, so the app's Rate box shows only 96 kHz.
-2. In the app: **Audio device** the CQ, **Buffer 64**. On Linux one interface is listed several times; choose the line that starts **ALSA** and ends **Direct hardware device without any conversions**. The first time, the app picks a CQ line by itself and opens it at whatever buffer Linux offers, so set **Buffer 64** by hand once; it is remembered after that.
+2. In the app: **Audio device** the CQ, **Buffer 128** (64 opens too, but on the W1 the DSP figure spiked on its first night, 9 Dec 2026: 128 until that is solved). On Linux one interface is listed several times; choose the line that starts **ALSA** and ends **Direct hardware device without any conversions**. The first time, the app picks a CQ line by itself and opens it at whatever buffer Linux offers, so set **Buffer 64** by hand once; it is remembered after that.
 3. There is no "safe mode" on Linux: that was a setting of the Windows driver.
 4. The routing is the same as on Windows (see the README): returns 1 to 6 land on channel 9, channel 10, ST1 and the USB stereo channel.
 
@@ -303,7 +303,7 @@ tried on the interface: it is the plan for the day it arrives, inside the shop's
    it. (In the `alsa-scarlett-gui` program this is the Routing window's **Direct** preset;
    check that the headphone outputs land on 5 to 8, and fix by hand if not.)
 3. In the app: **Audio device** the Scarlett (the ALSA line that ends **Direct hardware device
-   without any conversions**), **Rate 96 kHz**, **Buffer 64**.
+   without any conversions**), **Rate 96 kHz**, **Buffer 128** for now.
 4. Run the latency and glitch tests (Part D). The figure to beat is the CQ's 9.3 ms; the hope
    is 4 to 6 ms. Much slower than that is a reason to send it back (Tom, 7 Dec 2026).
 5. The outputs: `docs/mixer.md`, "The output sockets". The main mix is on outputs 1 and 2 by
