@@ -297,8 +297,7 @@ tried on the interface: it is the plan for the day it arrives, inside the shop's
    `uname -r` and move to a newer kernel first if needed. Sound itself is plain USB audio and
    works without either; the helper is for gain, 48 V, Inst and the interface's own routing.
 2. Set the interface's own routing **once** so that each of the computer's playback channels
-   goes straight to an output: 1 and 2 to line outputs 1 and 2 (Main L and R), 3 and 4 to line
-   outputs 3 and 4 (Aux 1 and Aux 2), 5 and 6 to headphone output 1 (IEM 1), 7 and 8 to
+   goes straight to an output: 1 to 4 to line outputs 1 to 4 (Out 1 to Out 4), 5 and 6 to headphone output 1 (IEM 1), 7 and 8 to
    headphone output 2 (IEM 2); and each input straight to the computer. The interface remembers
    it. (In the `alsa-scarlett-gui` program this is the Routing window's **Direct** preset;
    check that the headphone outputs land on 5 to 8, and fix by hand if not.)
@@ -306,8 +305,9 @@ tried on the interface: it is the plan for the day it arrives, inside the shop's
    without any conversions**), **Rate 96 kHz**, **Buffer 128** for now.
 4. Run the latency and glitch tests (Part D). The figure to beat is the CQ's 9.3 ms; the hope
    is 4 to 6 ms. Much slower than that is a reason to send it back (Tom, 7 Dec 2026).
-5. The outputs: `docs/mixer.md`, "The output sockets". The main mix is on outputs 1 and 2 by
-   itself, the wedges on Aux 1 and 2, the in-ears always on.
+5. The outputs: `docs/mixer.md`, "The output sockets". The main mix starts on Out 1 + 2 and
+   the wedges on Out 3 and Out 4, each can be moved to any of the four (saved with the venue), and the
+   in-ears are always on.
 
 **The inputs** (Tom's plan, 7 Dec 2026):
 

@@ -246,7 +246,9 @@ Latest build seen published: **build-370**.
 - **Not yet on real hardware:** the plywood test board and the board check, the footswitch
   screens (bench and sun tests), the board's kick pad, the page turner, screen dimming, Bluetooth
   on its own fader, the chord bass on a real strummed guitar, crash recovery mid-set.
-- **The Scarlett 18i16 is not bought.** The output sockets are built for it; the move of the
+- **The Scarlett 18i16 is not bought.** The output sockets are built for it (since 9 Dec 2026 any
+  output on any of Out 1 to Out 4, the main mix in mono on one socket, saved with the venue: `MixOutputSetup::rigSocket`,
+  `Mixer::setRigSocket`, `docs/mixer.md` "The output sockets"; unproven on a real interface); the move of the
   input sockets, its latency, and the Gain knob's driver (one new file and one line in
   `makePreampBackend`, `src/PreampControl.*`) wait for the real unit. 48 V has no switch yet and
   must ask every time.

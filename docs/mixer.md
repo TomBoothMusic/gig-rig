@@ -483,7 +483,7 @@ either a wedge or the in-ears.
 
 Two more outputs, **Fill 1** and **Fill 2**, for delay speakers down the back of a long room, a
 pub's house system, or a sub. They start on no socket, so nothing changes until one is
-chosen. On the finished rig a fill is put on **Aux 1** or **Aux 2** when the night needs one
+chosen. On the finished rig a fill is put on any of **Out 1** to **Out 4** when the night needs one
 (see "The output sockets").
 They are saved with the **venue** (a delay speaker belongs to the room), and the sockets they
 use stay with the rig, as the main's do.
@@ -735,29 +735,61 @@ leaves the reverbs and delays as they stand. So with the reverbs sounding as you
 press **Save** beside **Act**; from then on they come back with that act. Venue files still
 hold the whole of each reverb and delay for older builds; this build reads only the level.
 
-### The output sockets: Main L, Main R, Aux 1, Aux 2 and two in-ear sockets (7 Dec 2026)
+### The output sockets: Out 1 to Out 4 and two in-ear sockets (7 and 9 Dec 2026)
 
 The finished rig has **six** output sockets (Tom's decision, 7 Dec 2026, with the move to the
-Focusrite Scarlett 18i16): **MAIN L**, **MAIN R**, **AUX 1**, **AUX 2**, and two stereo in-ear
-sockets, **IEM 1** and **IEM 2**, which are the interface's own two headphone outputs. (For one
-day the plan was eight: Main L, Main R and Aux 1 to 6.)
+Focusrite Scarlett 18i16): four balanced XLR sockets, **OUT 1**, **OUT 2**, **OUT 3** and
+**OUT 4**, and two stereo in-ear sockets, **IEM 1** and **IEM 2**, which are the interface's own
+two headphone outputs. Until 9 Dec 2026 the four were called Main L, Main R, Aux 1 and Aux 2,
+and the first two belonged to the main mix alone.
 
-- **Main L and Main R are locked to the main mix.** On any interface but the CQ12T the main
-  mix always leaves on the first two outputs, in stereo, and no other output is offered them.
-- **Aux 1 and Aux 2 are the two balanced sockets for speakers.** Monitor 1 (Tom's wedge) starts
-  on Aux 1 and Monitor 2 (the duo partner's wedge) on Aux 2, each in mono. A delay speaker
-  (Fill 1 or Fill 2) starts on no socket. To use one, open it (Mixer, **Outputs**, **Open**),
-  press **Level**, and choose **Aux 1** or **Aux 2** under **To**. **One socket carries one
-  mix:** whatever was on that socket goes to **None** by itself, so a wedge and a delay speaker
-  are never mixed together by accident. To get the wedge back, choose its socket under **To**
-  on the monitor's own Level page. On the laptop it is the **Output** box.
+**Any output on any of the four (Tom, 9 Dec 2026).** The main mix, each monitor and each fill
+choose their own socket, and **the whole layout is saved with the venue**, so loading a venue
+puts every lead's mix back where it was that night. Only the in-ears are fixed.
 
-  | The night | Aux 1 | Aux 2 |
-  |---|---|---|
-  | Two wedges | Monitor 1 (Tom) | Monitor 2 (the duo partner) |
-  | One wedge and a delay speaker (a duo shares the wedge) | Monitor 1 | Fill 1 |
-  | In-ears, with two delay speakers | Fill 1 | Fill 2 |
+- **Where things start.** The main mix on **Out 1 + 2**, Monitor 1 (Tom's wedge) on **Out 3**,
+  Monitor 2 (the duo partner's wedge) on **Out 4**, Fill 1 and Fill 2 on no socket. That is
+  exactly how the rig behaved before, so nothing moves until you choose.
+- **To choose.** Open the output (Mixer, **Outputs**, **Open**), press **Level**, and pick under
+  **To**. On the laptop it is the **Output** box.
+- **The main mix has six choices:**
+  - **Out 1 + 2 stereo**: left on Out 1, right on Out 2.
+  - **Out 1 + 2 mono**: the same one signal on both, for two speakers that are not a left and a
+    right. (This is how the main mix has always started.)
+  - **Out 1 mono**, **Out 2 mono**, **Out 3 mono**, **Out 4 mono**: one signal on that one
+    socket, as loud as before, for a single front-of-house speaker. **The other socket is then
+    free** for a fill or a wedge.
+- **A monitor or a fill** chooses **None** or any socket the main mix is not on. On the rig each
+  is one signal on one socket (Tom, 9 Dec 2026: a stereo fill is never useful to him). A socket
+  the main mix is on is not offered: move the main mix or set it to one socket first.
+- **One socket carries one mix.** An output put on a socket has it to itself: whatever was there
+  goes to **None** by itself, so two mixes are never added together by accident. Putting the
+  main mix back on **Out 1 + 2** takes both of those sockets the same way. The main mix itself
+  is never without a socket.
+- **A house system as well as your own speaker** (Tom's usual case): set the main mix **To**
+  **Out 1 mono** for the front-of-house speaker, and put **Fill 1** on **Out 2** for the lead to
+  the house system. A fill on **Feed: Main mix** follows the main mix as the front-of-house
+  speaker gets it, then has **its own level, its own EQ and its own speaker delay** (its Line
+  delay page), so the balance between the two is set here and not at the speaker. A second
+  house input: **Fill 2** on **Out 4**, and the duo shares the wedge on Out 3. Save the venue
+  and it all comes back next time. Note that the fill's EQ comes after the main output's EQ, so
+  it shapes the difference between the house system and your speaker, not the house system
+  from scratch.
 
+  | The night | Out 1 | Out 2 | Out 3 | Out 4 |
+  |---|---|---|---|---|
+  | Your own two speakers, two wedges | Main (L) | Main (R) | Monitor 1 | Monitor 2 |
+  | One speaker and a house system | Main, mono | Fill 1 (house) | Monitor 1 | Monitor 2 |
+  | One speaker, two house inputs, a shared wedge | Main, mono | Fill 1 (house) | Monitor 1 | Fill 2 (house) |
+  | In-ears, two speakers, two delay speakers | Main (L) | Main (R) | Fill 1 | Fill 2 |
+
+- **Saved with the venue, the monitors' sockets too.** A venue file has a section
+  `[output sockets]` with a line for the main mix, each monitor and each fill (`main=1`,
+  `monitor 1=3`, `fill 1=2`, `monitor 2=none`; `usual` means never chosen). Changing a socket
+  marks the venue as changed, and **Last time** keeps it like any other venue change. A monitors
+  set-up never moves a socket on the rig: it brings the monitors' level and processing only.
+  **A venue saved before 9 Dec 2026 names no sockets and leaves them as they are**, so save each
+  venue once at the gig to give it its layout.
 - **The two in-ear sockets are always live.** **In-ears 1** leaves on IEM 1 and **In-ears 2**
   on IEM 2, each in stereo, all the time. There is nothing to switch on, and no socket to
   choose. If a wedge fails mid-gig, plug headphones into the in-ear socket and carry on.
@@ -774,11 +806,11 @@ day the plan was eight: Main L, Main R and Aux 1 to 6.)
   **monitors** set-up, along with the two monitors.
 - **Type: IEM on a monitor is not shown on the rig's own sockets.** That switch was how a
   monitor became the in-ears on the CQ. A monitor set-up saved on the CQ, in-ears or not,
-  still loads: on the rig each monitor comes out as a mono wedge on its Aux socket.
+  still loads: on the rig each monitor comes out as a mono wedge on its socket.
 - **Loudness in the ears** is also set by the headphone knob of the interface itself, which is
   inside the enclosure: it is set once, and the In-ears fader does the rest. (Not tried on the
   interface yet.)
-- The sockets the app uses on the interface: outputs 1 and 2 Main L and R, 3 and 4 Aux 1 and 2,
+- The sockets the app uses on the interface: outputs 1 to 4 are Out 1 to Out 4,
   5 and 6 the first headphone output, 7 and 8 the second. This assumes the interface's own
   routing is set to send each of the computer's eight playback channels straight to those
   outputs (`docs/linux-setup.md`, "Focusrite Scarlett 18i16"). **Not proven on the interface
@@ -788,12 +820,14 @@ day the plan was eight: Main L, Main R and Aux 1 to 6.)
   boxes keep the CQ's names (Return 1 to 8), the main mix stays where it was set, a monitor
   still has **Type: IEM**, and In-ears 1 and 2 sit on no socket and do nothing. To try the
   always-on in-ears on the CQ, open In-ears 1, **Level**, and choose a pair of returns under
-  **To**: from then on Monitor 1 is the wedge and In-ears 1 is its in-ear side, as on the rig. The saved
-  socket is never touched by the lock, so plugging the CQ back in finds everything as it was.
+  **To**: from then on Monitor 1 is the wedge and In-ears 1 is its in-ear side, as on the rig. What is
+  chosen for the rig's four sockets is kept apart from the CQ's returns, so plugging the CQ back in finds
+  everything as it was, and a venue's socket layout does nothing there. On the CQ the main mix's Level page
+  has a plain **Mono** switch.
 - A side effect worth knowing: on the laptop's own sound card (no CQ plugged in) the main mix
   now comes out of the laptop's speakers or headphones.
-- The report's output lines add the socket names when the lock is on, for example
-  `Main output: return 1 and 2 (Main L and Main R, locked)`.
+- The report's output lines add the socket names on the rig's own sockets, for example
+  `Main output: return 1 and 2 (Out 1 and Out 2)` or `Main output: return 1 (Out 1), mono`.
 
 Not tried on a real eight-output interface until one is bought.
 

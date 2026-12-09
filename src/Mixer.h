@@ -203,6 +203,10 @@ struct MixFxSetup
     float recDb = 0.0f;                 // in the recording mix: this much louder or quieter than its return into the main mix
 };
 
+/** MixOutputSetup::rigSocket: this output's socket on the rig was never chosen, so it is where it was before 9 Dec 2026
+    (the main mix on Out 1 and Out 2, a monitor on its Aux socket, a fill on no socket). */
+constexpr int rigSocketUsual = -2;
+
 struct MixOutputSetup
 {
     juce::String name;
@@ -213,6 +217,11 @@ struct MixOutputSetup
     TapPoint tap = TapPoint::afterCompressors;   // monitors: where in each channel the sends are taken
     int firstReturn = -1;               // 0-based return, -1 = not connected
     bool pair = true;                   // also on the next return (the right side, or the same mono signal again)
+    /** Which of the rig's own four XLR sockets it leaves on (Tom, 9 Dec 2026; Mixer::setRigSocket): 0 to 3 = Out 1, Out 2,
+        Out 3, Out 4; -1 = none; rigSocketUsual = never chosen. The main mix on one socket is mono there; never chosen it is on
+        Out 1 and Out 2. Only used on the rig's own sockets (Mixer::mainLocked), SAVED WITH THE VENUE for the main mix, the
+        monitors and the fills alike, and apart from firstReturn and pair, which stay the test interface's wiring. */
+    int rigSocket = rigSocketUsual;
     bool inEars = false;                // monitors: in-ears, not a wedge (the in-ear channels sound only then)
     bool follow = true;                 // fills: a copy of the main mix as the PA gets it; off = its own sends from each channel (an aux, a sub)
     fx::ChainModel chain;               // mixeq, notches, mixcomp, buscomp, tape, limiter, linedelay
@@ -293,17 +302,18 @@ const char* recordWord (RecordPoint);
 /** The effects a mixer effect slot may hold (ids from the effects list). */
 const std::vector<std::string>& mixerFxChoices();
 juce::String mixOutputName (int output);
-/** The six output sockets as the finished rig has them (Tom, 7 Dec 2026, the Scarlett 18i16): Main L, Main R, Aux 1, Aux 2,
+/** The six output sockets as the finished rig has them (Tom, 7 Dec 2026, the Scarlett 18i16): Out 1, Out 2, Out 3, Out 4,
     and the two stereo in-ear sockets, which are the interface's two headphone outputs: IEM 1 L, IEM 1 R, IEM 2 L, IEM 2 R.
     Eight signals on six sockets. returnIndex is 0-based, as everywhere. (The CQ12T, the test interface, lands them on its
     own channels: there the screens keep its names, returnName.) */
 juce::String outputSocketName (int returnIndex);
-constexpr int firstAuxReturn = 2;       // returns 1 and 2 are Main L and Main R
-constexpr int numAuxReturns = 2;        // Aux 1 and Aux 2: two wedges, a wedge and a delay speaker, or two delay speakers
+constexpr int firstAuxReturn = 2;       // returns 1 and 2 are Out 1 and Out 2
+constexpr int numAuxReturns = 2;        // Out 3 and Out 4: two wedges, a wedge and a delay speaker, or two delay speakers
 constexpr int firstEarsReturn = firstAuxReturn + numAuxReturns;     // then IEM 1 L + R and IEM 2 L + R
+constexpr int numRigSockets = firstEarsReturn;                      // the four XLR sockets any output but the in-ears can leave on
 constexpr bool isAuxReturn (int r) noexcept                       { return r >= firstAuxReturn && r < firstEarsReturn; }
-/** Where things sit on the rig (a starting point for the monitors, fixed for the in-ears): Monitor 1 on Aux 1 and Monitor 2 on
-    Aux 2, each a mono wedge; In-ears 1 on IEM 1 L + R and In-ears 2 on IEM 2 L + R. 0-based return. */
+/** Where things sit on the rig (a starting point for the monitors, fixed for the in-ears): Monitor 1 on Out 3 and Monitor 2 on
+    Out 4, each a mono wedge; In-ears 1 on IEM 1 L + R and In-ears 2 on IEM 2 L + R. 0-based return. */
 constexpr int usualMonitorReturn (int o) noexcept                 { return firstAuxReturn + (o - 1); }
 constexpr int earsReturn (int o) noexcept                         { return firstEarsReturn + 2 * (o - firstEarsOutput); }
 
@@ -324,12 +334,12 @@ public:
     void setChannel (int c, const MixChannelSetup&);
     void setFx (int f, const MixFxSetup&);
     void setOutput (int o, const MixOutputSetup&);
-    /** The rig's own sockets (Tom, 6 and 7 Dec 2026). Locked, the outputs leave where the finished rig has them, whatever
-        the set-up says: the main mix on Main L and Main R in stereo; In-ears 1 and 2 on the two in-ear sockets in stereo,
-        always live; a monitor is a mono wedge on Aux 1 or Aux 2 (its own choice if it has made one of those, else its usual
-        one); a fill is on Aux 1 or Aux 2 only if it was put there. The engine locks on every interface but the CQ12T, whose
-        first two returns are two of its mono channels. Never saved, and what is saved is left alone, so plugging the CQ
-        back in finds every output where it was. */
+    /** The rig's own sockets (Tom, 6, 7 and 9 Dec 2026). Locked, the outputs leave where the finished rig has them: In-ears 1
+        and 2 on the two in-ear sockets in stereo, always live; the main mix, the monitors and the fills each on the one of
+        Out 1 to Out 4 chosen for it with setRigSocket (below), or, never chosen, the main mix on Out 1 + 2, a monitor a mono
+        wedge on Out 3 or Out 4, a fill on no socket. The engine locks on every interface but the CQ12T, whose first two
+        returns are two of its mono channels. The lock itself is never saved, and what is saved for the test interface
+        (firstReturn, pair) is left alone, so plugging the CQ back in finds every output where it was. */
     void setMainLocked (bool shouldBeLocked);
     bool mainLocked() const noexcept                    { return mainLock; }
     /** Where an output really goes out: 0-based first return (-1 = no socket), whether it also uses the next one, whether it
@@ -342,6 +352,15 @@ public:
     bool earsLive (int m) const noexcept                { return m >= 0 && m < numMixMonitors && outputSocket (firstEarsOutput + m) >= 0; }
     /** Locked, an output just put on an Aux socket has it to itself: any other monitor or fill there goes to no socket. */
     void takeSocket (int o);
+    /** The rig's four XLR sockets (Tom, 9 Dec 2026: "now that we only have 4 xlr outputs, the main channel should have a mono
+        option, and outputs should be assignable to output sockets ... saved with a venue"). Puts the main mix, a monitor or a
+        fill on one of Out 1, Out 2, Out 3, Out 4 (socket 0 to 3) or on none (-1). The main mix on one socket is mono there and
+        leaves the others free; any other value puts it back on Out 1 and Out 2. One socket, one mix: what was on a socket just
+        taken goes to none, except that nothing takes a socket the main mix is on (an error text comes back, and nothing moves).
+        The in-ears keep their own sockets. It changes the venue (venueChanged) and nothing that is saved for the test interface. */
+    juce::String setRigSocket (int o, int socket);
+    /** Whether the main mix is on that one of the rig's sockets (0 to 3), so no other output can be put there. */
+    bool mainHoldsRigSocket (int socket) const noexcept;
     void setAll (const MixerSetup&);
     /** A new order for a channel's blocks (Rearrange) is never heard at once: it runs silently beside the
         old one for reorderWarmSeconds, so its compressors and gates have settled, then takes over in a
@@ -764,7 +783,11 @@ private:
     void pushInEars() noexcept;         // which in-ear channels sound, and which sends they take over
     void rebuildBuses() noexcept;
     void followLinks();
-    juce::String applyVenue (const MixerSetup& from, const juce::String& name);
+    juce::String applyVenue (const MixerSetup& from, const juce::String& name, bool withRigSockets = false);
+    int rigSocketOf (int o) const noexcept;         // where it leaves on the rig's own sockets, whether or not they are in use now
+    bool rigPairOf (int o) const noexcept;
+    void pushOffRigSockets (int o);                 // one socket, one mix
+    void pushRouting();                             // only where each output leaves: no chain is touched
     juce::String loadVenueText (const juce::String& text, const juce::String& name, bool lastTime);
     juce::StringArray venueList() const;
 

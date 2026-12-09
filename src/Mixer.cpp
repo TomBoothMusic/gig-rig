@@ -210,6 +210,31 @@ namespace
         t << "[output " << outputKeys[o] << " processing]\n" << juce::String (s.chain.toText());
     }
 
+    /** The rig's own four XLR sockets (Tom, 9 Dec 2026): which one the main mix, each monitor and each fill leaves on, kept
+        with the VENUE. "usual" = never chosen, "none", or 1 to 4 (Out 1, Out 2, Out 3, Out 4). THE SECTION NAME, THE KEYS AND
+        THESE WORDS ARE ON TOM'S DISK: never rename them. A venue always writes it (so loading one puts every socket back); the
+        rig's own memory only once one has been chosen. */
+    const char* const rigSocketSection = "output sockets";
+
+    bool anyRigSocket (const MixerSetup& s)
+    {
+        for (int o = 0; o < firstEarsOutput; ++o)
+            if (s.output[(size_t) o].rigSocket != rigSocketUsual)
+                return true;
+
+        return false;
+    }
+
+    void writeRigSockets (juce::String& t, const MixerSetup& s)
+    {
+        t << "[" << rigSocketSection << "]\n";
+        for (int o = 0; o < firstEarsOutput; ++o)
+        {
+            const int r = s.output[(size_t) o].rigSocket;
+            t << outputKeys[o] << "=" << (r == rigSocketUsual ? juce::String ("usual") : r < 0 ? juce::String ("none") : juce::String (r + 1)) << "\n";
+        }
+    }
+
     /** The Recording tab's own settings: which mixes are written, and the recording mix's level, EQ and limiter. */
     void writeRecord (juce::String& t, const MixRecordSetup& s)
     {
@@ -322,7 +347,7 @@ namespace
         return juce::String (d) + " " + months[m - 1] + " " + juce::String (y);
     }
 
-    enum Parts { channelParts = 1, fxParts = 2, mainPart = 4, monitorParts = 8, socketParts = 16, recordParts = 32 };
+    enum Parts { channelParts = 1, fxParts = 2, mainPart = 4, monitorParts = 8, socketParts = 16, recordParts = 32, rigSocketPart = 64 };
 
     /** Reads the sections a file has into 's' (what a file leaves out stays as it was). Returns the parts it found. */
     int readInto (MixerSetup& s, const juce::String& text, int wanted)
@@ -421,6 +446,19 @@ namespace
                 ch.compKey = has ("compkey") ? sec.values["compkey"].getIntValue() - 1 : -1;
                 if (ch.compKey < 0 || ch.compKey >= numMixChannels || ch.compKey == c)
                     ch.compKey = -1;
+            }
+            else if (sec.name == rigSocketSection && (wanted & mainPart) != 0)
+            {
+                // The rig's four XLR sockets come with the venue (Tom, 9 Dec 2026), the monitors' too.
+                found |= rigSocketPart;
+
+                for (int o = 0; o < firstEarsOutput; ++o)
+                    if (has (outputKeys[o]))
+                    {
+                        const auto word = sec.values[outputKeys[o]].trim();
+                        const int n = word.getIntValue();
+                        s.output[(size_t) o].rigSocket = word == "none" ? -1 : n >= 1 && n <= numRigSockets ? n - 1 : rigSocketUsual;
+                    }
             }
             else if (words[0] == "recording" && (wanted & recordParts) != 0)
             {
@@ -722,7 +760,8 @@ juce::String outputSocketName (int returnIndex)
     if (returnIndex >= firstEarsReturn)
         return "IEM " + juce::String ((returnIndex - firstEarsReturn) / 2 + 1) + ((returnIndex - firstEarsReturn) % 2 == 0 ? " L" : " R");
 
-    return returnIndex == 0 ? juce::String ("Main L") : returnIndex == 1 ? juce::String ("Main R") : "Aux " + juce::String (returnIndex - firstAuxReturn + 1);
+    // Out 1 to Out 4 (Tom, 9 Dec 2026: any output on any of the four, so the engraving reads OUT 1 to OUT 4; they were Main L, Main R, Aux 1, Aux 2).
+    return "Out " + juce::String (returnIndex + 1);
 }
 
 MixerSetup defaultMixerSetup()
@@ -1313,22 +1352,23 @@ void Mixer::setFx (int f, const MixFxSetup& s)
     markChanged();
 }
 
-int Mixer::outputSocket (int o) const noexcept
+int Mixer::rigSocketOf (int o) const noexcept
 {
-    o = juce::jlimit (0, numMixOutputs - 1, o);
     const auto& out = now.output[(size_t) o];
+    const bool chosen = out.rigSocket >= 0 && out.rigSocket < numRigSockets;
 
-    if (! mainLock)
-        return out.firstReturn;
-
-    if (o == 0)
-        return 0;
+    if (o == 0)                 // one socket (mono there) once chosen, else Out 1 and Out 2
+        return chosen ? out.rigSocket : 0;
 
     if (isEarsOutput (o))
         return earsReturn (o);
 
-    // A monitor is a wedge on Aux 1 or Aux 2: where it was put if that is one of the two (or nowhere), else its usual one
-    // (a set-up made on the CQ may sit on returns that are other sockets here). A fill only where it was put.
+    // Chosen for the rig (Tom, 9 Dec 2026): any of the four XLR sockets, or none.
+    if (out.rigSocket != rigSocketUsual)
+        return chosen ? out.rigSocket : -1;
+
+    // Never chosen, as before that day. A monitor is a wedge on Out 3 or Out 4: where it was put if that is one of the two (or
+    // nowhere), else its usual one (a set-up made on the CQ may sit on returns that are other sockets here). A fill only where it was put.
     // (A monitor saved as in-ears was laid out for other wiring altogether, a pair of returns each: its usual socket.)
     if (isMonitorOutput (o) && out.inEars)
         return usualMonitorReturn (o);
@@ -1339,36 +1379,53 @@ int Mixer::outputSocket (int o) const noexcept
     return isMonitorOutput (o) ? usualMonitorReturn (o) : -1;
 }
 
-bool Mixer::outputPair (int o) const noexcept
+bool Mixer::rigPairOf (int o) const noexcept
 {
-    o = juce::jlimit (0, numMixOutputs - 1, o);
+    const auto& out = now.output[(size_t) o];
 
-    if (o == 0 && mainLock)
-        return true;
+    if (o == 0)
+        return ! (out.rigSocket >= 0 && out.rigSocket < numRigSockets);
 
     if (isEarsOutput (o))
         return true;
 
-    if (mainLock)       // a fill may use both Aux sockets (the main mix in stereo); a wedge is one socket
-        return ! isMonitorOutput (o) && now.output[(size_t) o].pair && outputSocket (o) == firstAuxReturn;
+    if (out.rigSocket != rigSocketUsual)        // a socket chosen for the rig is one socket (Tom, 9 Dec 2026: the fills stay mono)
+        return false;
 
-    return now.output[(size_t) o].pair;
+    // never chosen, as before: a fill may use both Aux sockets (the main mix in stereo); a wedge is one socket
+    return ! isMonitorOutput (o) && out.pair && rigSocketOf (o) == firstAuxReturn;
+}
+
+int Mixer::outputSocket (int o) const noexcept
+{
+    o = juce::jlimit (0, numMixOutputs - 1, o);
+    return mainLock ? rigSocketOf (o) : now.output[(size_t) o].firstReturn;
+}
+
+bool Mixer::outputPair (int o) const noexcept
+{
+    o = juce::jlimit (0, numMixOutputs - 1, o);
+
+    if (isEarsOutput (o))
+        return true;
+
+    return mainLock ? rigPairOf (o) : now.output[(size_t) o].pair;
 }
 
 bool Mixer::outputMono (int o) const noexcept
 {
     o = juce::jlimit (0, numMixOutputs - 1, o);
-    return isEarsOutput (o) ? false : (mainLock && isMonitorOutput (o)) || now.output[(size_t) o].mono;
+
+    if (isEarsOutput (o))
+        return false;
+
+    // On the rig's own sockets anything on one socket is one signal: a wedge, a fill, and the main mix once it is on one socket.
+    return (mainLock && (isMonitorOutput (o) || ! rigPairOf (o))) || now.output[(size_t) o].mono;
 }
 
-void Mixer::setMainLocked (bool shouldBeLocked)
+void Mixer::pushRouting()
 {
-    if (mainLock == shouldBeLocked)
-        return;
-
-    mainLock = shouldBeLocked;
-
-    // Only where each output leaves changes; the main output's chain is left playing as it is.
+    // Only where each output leaves changes; every chain is left playing as it is.
     for (int o = 0; o < numMixOutputs; ++o)
     {
         auto& a = outs[(size_t) o];
@@ -1381,33 +1438,79 @@ void Mixer::setMainLocked (bool shouldBeLocked)
     pushInEars();
 }
 
+void Mixer::setMainLocked (bool shouldBeLocked)
+{
+    if (mainLock == shouldBeLocked)
+        return;
+
+    mainLock = shouldBeLocked;
+    pushRouting();
+}
+
+void Mixer::pushOffRigSockets (int o)
+{
+    const int a0 = rigSocketOf (o), a1 = a0 + (rigPairOf (o) ? 1 : 0);
+    if (a0 < 0)
+        return;
+
+    for (int p = 1; p < firstEarsOutput; ++p)       // never the main mix (it is never without a socket), never the in-ears
+    {
+        if (p == o)
+            continue;
+
+        const int b0 = rigSocketOf (p), b1 = b0 + (rigPairOf (p) ? 1 : 0);
+        if (b0 >= 0 && a0 <= b1 && b0 <= a1)
+        {
+            now.output[(size_t) p].rigSocket = -1;      // what is saved for the test interface (firstReturn, pair) is left alone
+            venueDirty = true;
+        }
+    }
+}
+
 void Mixer::takeSocket (int o)
 {
     if (! mainLock || o <= 0 || o >= numMixOutputs || isEarsOutput (o))
         return;
 
-    const int a0 = outputSocket (o), a1 = a0 + (outputPair (o) ? 1 : 0);
-    if (a0 < 0)
-        return;
+    pushOffRigSockets (o);
+    pushRouting();
+    markChanged();
+}
 
-    for (int p = 1; p < numMixOutputs; ++p)
+bool Mixer::mainHoldsRigSocket (int socket) const noexcept
+{
+    const int first = rigSocketOf (0);
+    return socket >= first && socket <= first + (rigPairOf (0) ? 1 : 0);
+}
+
+juce::String Mixer::setRigSocket (int o, int socket)
+{
+    if (o < 0 || o >= numMixOutputs)
+        return "There is no output with that number.";
+
+    if (isEarsOutput (o))
+        return mixOutputName (o) + " always goes out on its own in-ear socket.";
+
+    auto& out = now.output[(size_t) o];
+
+    if (o == 0)
+        out.rigSocket = socket >= 0 && socket < numRigSockets ? socket : rigSocketUsual;
+    else
     {
-        if (p == o || isEarsOutput (p))
-            continue;
+        if (socket >= numRigSockets)
+            return "There is no output socket with that number.";
 
-        const int b0 = outputSocket (p), b1 = b0 + (outputPair (p) ? 1 : 0);
-        if (b0 >= 0 && a0 <= b1 && b0 <= a1)
-        {
-            now.output[(size_t) p].firstReturn = -1;
-            if (isMonitorOutput (p))
-                setMonitorInEars (now.output[(size_t) p], false);       // or it would go back to its usual socket (outputSocket)
-            pushOutput (p);
-            if (isFillOutput (p))   venueDirty = true;
-            else                    monitorsDirty = true;
-        }
+        if (socket >= 0 && mainHoldsRigSocket (socket))
+            return outputSocketName (socket) + " has the main mix on it. Set the main mix to Mono, or move it, to free that socket.";
+
+        out.rigSocket = socket < 0 ? -1 : socket;
     }
 
+    pushOffRigSockets (o);
+    venueDirty = true;
+    pushRouting();
     markChanged();
+    return {};
 }
 
 void Mixer::setOutput (int o, const MixOutputSetup& s)
@@ -1432,6 +1535,8 @@ void Mixer::setOutput (int o, const MixOutputSetup& s)
     const bool sameSound = before.levelDb == after.levelDb && before.mute == after.mute && before.mono == after.mono
                            && before.preFader == after.preFader && before.name == after.name && before.chain.toText() == after.chain.toText()
                            && before.follow == after.follow;
+    if (old.rigSocket != s.rigSocket && ! isEarsOutput (o))
+        venueDirty = true;          // the rig's sockets are the venue's, a monitor's too
 
     now.output[(size_t) o] = s;
     pushOutput (o);
@@ -1515,6 +1620,7 @@ juce::String Mixer::venueText() const
         writeFx (t, f, now.fx[(size_t) f]);
     for (int o = firstFillOutput; o < firstEarsOutput; ++o)
         writeOutput (t, o, now.output[(size_t) o], false);     // the delay fills: part of the room
+    writeRigSockets (t, now);       // which of the rig's four XLR sockets each output leaves on (Tom, 9 Dec 2026)
     return t;
 }
 
@@ -1844,12 +1950,13 @@ juce::String Mixer::loadVenueLastTime (const juce::String& name)
 juce::String Mixer::loadVenueText (const juce::String& text, const juce::String& name, bool lastTime)
 {
     auto next = now;
-    if ((readInto (next, text, mainPart | fxParts) & mainPart) == 0)
+    const int found = readInto (next, text, mainPart | fxParts);
+    if ((found & mainPart) == 0)
         return "'" + name + "' holds no main output.";
 
     keepVenueLastTime();            // tonight's unsaved changes to the venue being left are kept as its "last time"
 
-    auto note = applyVenue (next, cleanName (name));
+    auto note = applyVenue (next, cleanName (name), (found & rigSocketPart) != 0);
 
     if (lastTime)
     {
@@ -1861,12 +1968,14 @@ juce::String Mixer::loadVenueText (const juce::String& text, const juce::String&
     return note;
 }
 
-juce::String Mixer::applyVenue (const MixerSetup& from, const juce::String& name)
+juce::String Mixer::applyVenue (const MixerSetup& from, const juce::String& name, bool withRigSockets)
 {
     const auto old = now.output[0];
     auto main = from.output[0];
-    main.firstReturn = old.firstReturn;         // the sockets belong to the rig
+    main.firstReturn = old.firstReturn;         // the test interface's sockets belong to the rig
     main.pair = old.pair;
+    // The rig's own four XLR sockets come with the venue (Tom, 9 Dec 2026). A venue saved before that day names none and leaves them.
+    main.rigSocket = withRigSockets ? from.output[0].rigSocket : old.rigSocket;
     main.chain = conform (main.chain, defaultOutputModel());
 
     // Tom's rule (4 Dec 2026): the room changes the EQ, the notches, the limiter and the speaker delay.
@@ -1916,10 +2025,18 @@ juce::String Mixer::applyVenue (const MixerSetup& from, const juce::String& name
         const auto& was = now.output[(size_t) o];
         fill.firstReturn = was.firstReturn;
         fill.pair = was.pair;
+        fill.rigSocket = withRigSockets ? from.output[(size_t) o].rigSocket : was.rigSocket;
         fill.levelDb = juce::jmin (fill.levelDb, was.levelDb);
         now.output[(size_t) o] = fill;
         pushOutput (o);
     }
+
+    // The monitors' sockets on the rig are the venue's too (which wedge is on which XLR tonight); nothing else of a monitor is.
+    if (withRigSockets)
+        for (int o = 1; o < firstFillOutput; ++o)
+            now.output[(size_t) o].rigSocket = from.output[(size_t) o].rigSocket;
+
+    pushRouting();
 
     venue = name;
     venueDirty = false;
@@ -2331,6 +2448,8 @@ juce::String Mixer::stateText() const
     for (int o = 0; o < numMixOutputs; ++o)    writeOutput (t, o, now.output[(size_t) o], true);
     writeRecord (t, now.rec);
     t << faderbanks::toText (banks, faderLimits());
+    if (anyRigSocket (now))
+        writeRigSockets (t, now);
 
     t << "[song sends]\n";
     for (const auto& s : songSends())
@@ -2681,7 +2800,7 @@ juce::String Mixer::reportText() const
         {
             t << "return " << (first + 1) << (outputPair (o) ? " and " + juce::String (first + 2) : juce::String());
             if (mainLock)       // the sockets by their engraved names (the main mix is locked to the first two on this interface)
-                t << " (" << outputSocketName (first) << (outputPair (o) && first + 1 < 8 ? " and " + outputSocketName (first + 1) : juce::String()) << (o == 0 || isEarsOutput (o) ? ", locked" : "") << ")";
+                t << " (" << outputSocketName (first) << (outputPair (o) && first + 1 < 8 ? " and " + outputSocketName (first + 1) : juce::String()) << (isEarsOutput (o) ? ", locked" : "") << ")";
         }
         t << ", " << (outputMono (o) ? "mono" : "stereo") << ", level " << (s.mute ? juce::String ("MUTED") : dbText (s.levelDb));
         if (isMonitorOutput (o))

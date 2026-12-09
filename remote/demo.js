@@ -32,14 +32,15 @@ GR.makeDemoRig = (data) =>
     rig.reset = () =>
     {
         rig.state = copy (data.state);
-        // The pretend rig is the finished one (7 Dec 2026): its output sockets are Main L, Main R, Aux 1, Aux 2 and the two in-ear
-        // sockets; the main mix is locked to the first two, the monitors are wedges on Aux 1 and Aux 2, and In-ears 1 and 2 are
+        // The pretend rig is the finished one (7 Dec 2026): its output sockets are Out 1, Out 2, Out 3, Out 4 and the two in-ear
+        // sockets; the main mix starts on the first two, the monitors are wedges on Out 3 and Out 4, and In-ears 1 and 2 are
         // always on (Mixer::setMainLocked; the app the data came from had no interface open).
         if (rig.state.mixer && rig.state.mixer.outputs)
         {
             const outs = rig.state.mixer.outputs;
-            rig.state.mixer.outSockets = ['Main L', 'Main R', 'Aux 1', 'Aux 2', 'IEM 1 L', 'IEM 1 R', 'IEM 2 L', 'IEM 2 R'];
-            Object.assign (outs[0], { locked: true, socket: 1, pair: true, connected: true });
+            rig.state.mixer.outSockets = ['Out 1', 'Out 2', 'Out 3', 'Out 4', 'IEM 1 L', 'IEM 1 R', 'IEM 2 L', 'IEM 2 R'];
+            rig.state.mixer.rigSockets = true;
+            Object.assign (outs[0], { locked: false, socket: 1, pair: true, connected: true });
             [1, 2].forEach ((o) => { if (outs[o]) Object.assign (outs[o], { socket: 2 + o, pair: false, mono: true, connected: true, inEars: false, hasEars: true, ears: 0 }); });
             [3, 4].forEach ((o) => { if (outs[o]) Object.assign (outs[o], { ears: 0 }); if (outs[o] && outs[o].socket > 0 && (outs[o].socket < 3 || outs[o].socket > 4)) Object.assign (outs[o], { socket: 0, connected: false }); });
             [5, 6].forEach ((o) => { if (outs[o]) Object.assign (outs[o], { name: 'In-ears ' + (o - 4), kind: 'In-ears ' + (o - 4), ears: o - 4, isFill: false, locked: true,
@@ -1401,27 +1402,49 @@ GR.makeDemoRig = (data) =>
             case 'mix.out':
             {
                 const o = m.outputs[c.o];
+                // Mixer::setRigSocket (Tom, 9 Dec 2026): one of the rig's four XLR sockets, and one socket, one mix. For the main mix
+                // 0 is Out 1 + 2, and one socket is mono there.
+                const rigSocket = (k, socket) =>
+                {
+                    const x = m.outputs[k];
+                    if (k === 0 && x.monoSet === undefined) x.monoSet = !! x.mono;
+                    if (k === 0) Object.assign (x, socket >= 1 && socket <= 4 ? { socket, pair: false, mono: true } : { socket: 1, pair: true, mono: x.monoSet === undefined ? x.mono : x.monoSet });
+                    else Object.assign (x, { socket, pair: false, mono: true, connected: socket > 0 });
+                    const last = x.socket + (x.pair ? 1 : 0);
+                    if (x.socket > 0)
+                        m.outputs.forEach ((y, j) => { if (j > 0 && j !== k && ! y.ears && y.socket >= x.socket && y.socket <= last) { y.socket = 0; y.connected = false; } });
+                };
                 if (! o) return fail ('There is no output with that number.');
                 if (c.key === 'level') o.level = level (c.value); else if (c.key === 'mute') o.mute = !! c.value;
                 else if (c.key === 'inEars' && c.o > 0 && ! o.isFill && ! o.ears)
                 {
-                    if (m.outputs[0].locked) return fail ('On this interface the in-ears are always on, on their own two sockets: there is nothing to switch.');
+                    if (m.rigSockets) return fail ('On this interface the in-ears are always on, on their own two sockets: there is nothing to switch.');
                     o.inEars = !! c.value; o.mono = ! o.inEars; o.pair = o.inEars;      // setMonitorInEars
                 }
                 else if (c.key === 'follow' && o.isFill) o.follow = !! c.value;
                 else if (c.key === 'preFader' && c.o > 0) o.preFader = !! c.value;
+                else if (c.key === 'mono')
+                {
+                    if (c.o !== 0) return fail ('Only the main mix has a Mono switch: every other output on the rig is one signal already.');
+                    o.monoSet = !! c.value;
+                    o.mono = o.monoSet || ! o.pair;
+                }
                 else if (c.key === 'socket')
                 {
-                    const socket = Number (c.value), locked = !! m.outputs[0].locked;
+                    const socket = Number (c.value);
                     if (! Number.isInteger (socket) || socket < 0 || socket > 8) return fail ('There is no output socket with that number.');
-                    if (locked && c.o === 0) return fail ('The main mix always goes out on Main L and Main R.');
-                    if (locked && o.ears) return fail (o.kind + ' always goes out on its own in-ear socket.');
-                    if (locked && socket > 0 && socket <= 2) return fail ('Main L and Main R belong to the main mix. Choose Aux 1 or Aux 2.');
-                    if (locked && socket > 4) return fail ('The in-ear sockets belong to In-ears 1 and In-ears 2. Choose Aux 1 or Aux 2.');
+                    if (m.rigSockets)
+                    {
+                        if (o.ears) return fail (o.kind + ' always goes out on its own in-ear socket.');
+                        if (socket > 4) return fail ('The in-ear sockets belong to In-ears 1 and In-ears 2. Choose Out 1, Out 2, Out 3 or Out 4.');
+                        const main = m.outputs[0];
+                        if (c.o > 0 && socket > 0 && socket >= main.socket && socket <= main.socket + (main.pair ? 1 : 0))
+                            return fail (m.outSockets[socket - 1] + ' has the main mix on it. Set the main mix to Mono, or move it, to free that socket.');
+                        rigSocket (c.o, socket);
+                        m.venueChanged = true;
+                        return ok();
+                    }
                     o.socket = socket; o.connected = socket > 0;
-                    // One Aux socket, one mix (Mixer::takeSocket): whatever was there goes to no socket.
-                    if (locked && socket > 0)
-                        m.outputs.forEach ((x, k) => { if (k > 0 && k !== c.o && ! x.ears && x.socket === socket) { x.socket = 0; x.connected = false; } });
                 }
                 else return fail ('An output has no "' + c.key + '".');
                 inEarsNow();
