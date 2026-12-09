@@ -216,3 +216,45 @@ Each is remembered in the settings folder's `audio-tuning.txt` (keys `keepawake`
 one computer's own file, never restored from another computer's backup), and changing one starts the dropout watch afresh so
 each report is for one setting. **Whether either becomes the rig's ordinary setting is decided by Tom's reports, not before.**
 
+## Looking live on the rig computer (Tom's idea, 9 December 2026)
+
+Tom's thought, as a crane technician: open the cubicle and look for the fault while it is happening, instead of only reading
+the report afterwards. On the rig computer that is a Claude session running on the machine itself (Remote Control,
+`docs/linux-setup.md` Part F, the set-up day page's Part 8) while the app plays and Tom calls out what he hears and sees.
+The W1 is a bare standalone box and Tom is happy for the session to have the run of it. **Not done yet: first try Thursday 10 December.**
+
+### For the Claude session on the rig: the brief
+
+1. Read this file's "The speed switches and the slow-block list" first: the theories and what each report line means.
+2. Run `linux/rig-check.sh`, then `linux/spike-look.sh` while the DSP figure misbehaves. It only looks: the app's threads and
+   their priorities, interrupt threads above the audio thread, each core's speed range and time in each sleep state over the
+   sample, the busiest interrupts, how often the audio thread moved or was pushed aside. `--deep` (sudo) adds the kernel's own
+   stall detector (`hwlat`: does the firmware stop the cores?) and a trace of what took the audio thread's core from it.
+3. The app's report is still the block-by-block truth. Read it from the screen with a screenshot (`import -window root`), or ask
+   Tom to press Copy report. The logs are in `~/gigrig/logs/`.
+4. Change ONE thing at a time, say what and why before doing it, and watch the DSP figure for a minute or two after each.
+
+### What may be tried live, and the way back
+
+Everything in this list goes back by itself at a restart of the computer, or by the line given. Nothing here is a fix until it is
+written into `linux/install.sh` or the app in a pull request, checked by CI and published as a build: the rig runs builds, not hand edits.
+
+- The app's two switches (Audio tab). Back: untick.
+- Close Firefox, or the board's page, for one measurement (theory 3). Back: open it again.
+- A core's sleep states off by hand: `echo 1 | sudo tee /sys/devices/system/cpu/cpu*/cpuidle/state[2-9]/disable`. Back: `echo 0` to the same, or restart.
+- The speed control's settings by hand (`scaling_governor`, `energy_performance_preference`, `scaling_min_freq`). Back: `sudo systemctl restart gigrig-tune`, or restart.
+- An interrupt thread's priority (`chrt -f -p <prio> <tid>`) or which cores an interrupt may use (`/proc/irq/<n>/smp_affinity_list`). Back: restart.
+- The audio thread's own priority (`chrt`). Back: restart the app.
+
+**Not live, ask Tom first and do it through a script:** kernel start-up options (`/etc/default/grub`), installing or removing
+packages, a BIOS change, a different kernel. Each can stop the computer starting, so each wants its own step and its way back written down first.
+
+**The gig rule still holds:** the W1 is not yet the gig rig, but treat it as one. Never leave it in a state that the next plain
+restart does not clear, never edit a build in `~/gigrig/builds`, and `linux/rollback.sh` is the one step back to the last build.
+
+### Sudo for the day
+
+The session cannot type Tom's password. For the deep look he may give it the right for the sitting with one line, and take it
+away with another (both are on the run sheet step `w1-live`). The file is `/etc/sudoers.d/99-gigrig-claude-day`: if it is still
+there at the end of a sitting, remove it.
+
