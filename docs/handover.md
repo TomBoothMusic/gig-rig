@@ -1,0 +1,262 @@
+# Hand-over guide: picking this project up cold
+
+Written 9 Dec 2026, for any later Claude chat (most likely Opus with less usage, after Tom's
+heavy-use subscription ends about 19 Dec 2026). From then the plan is **small tweaks only**.
+
+This page is short on purpose. It does not repeat what is already written down. It says where
+things are, then spends its words on the parts of this code where a small change can do quiet
+damage, with the trap, the check to run, and the safe way to work for each.
+
+## Read these first, in this order
+
+1. **`CLAUDE.md`** (repository root): the rules, and one section per part of the rig. Loaded
+   into every chat by itself. Its **bold sentences are promises the self-test holds**.
+2. **Project memory** (`MEMORY.md` and the files it points to): Tom's decisions, what is bought,
+   what is tested, latest known build. Treat it as notes, and check anything that may have moved.
+3. **The design doc** (decisions only, each marked decided or undecided):
+   https://claude.ai/artifact/6iL6GW7YadMpLJSnDamRLa
+4. **The test run sheet** (every test Tom owes, in order; his ticks and notes come back from it):
+   https://claude.ai/artifact/8fpy8o5mopnHswWW1tZuiK
+5. **The guide for the part you are about to touch**, in `docs/` (table below).
+
+## What the rig is, in five lines
+
+One box to replace Tom's pedalboard, Boss RC-600 looper and CQ12T mixer. A C++20 / JUCE 9 app
+(`GigRig`) runs on a Linux mini PC (an Acemagic W1) with an audio interface (the CQ12T today, a
+Scarlett 18i16 planned). Its screens are one web page (`remote/`) served by the app: the board's
+own screen, a tablet and a phone all show it. A Teensy 4.1 reads 18 footswitches, 6 knobs and a
+kick pad, and drives 18 small screens. Tom's present board stays in use until the rig is proven.
+
+## Where things are
+
+| Where | What |
+| --- | --- |
+| `src/AudioEngine.*` | The audio thread's entry (`processBlock`, a thin guard round `processInner`) |
+| `src/Looper.*`, `src/Mixer.*`, `src/EffectsRack.*` | The three engines the audio thread runs |
+| `src/effects/<id>/` | One effect per folder, plain C++ with no JUCE; `Registry.cpp` lists them |
+| `src/effects/EffectChecks.cpp` | The standard checks every effect gets by itself |
+| `src/*SelfTest.cpp` | The checks for each part (`GigRig --self-test <file>`) |
+| `src/RemoteApi.*`, `remote/` | The rig as JSON, and the page that draws it |
+| `src/*Panel.*` | The laptop window's tabs (set-up and testing only) |
+| `firmware/shared/` | Code built into **both** the app and the controller |
+| `firmware/bench-test/`, `firmware/page-turner/` | The Teensy's and the page turner's programs |
+| `linux/` | Every script that touches the rig computer |
+| `tools/` | Makers of generated files (never edit their output by hand) |
+| `docs/` | One guide per part: `effects`, `mixer`, `songs`, `recording`, `remote`, `linux-setup`, `spare-drive`, `crash-recovery`, `backup`, `health-warning`, `bench-test`, `switch-screens`, `labels` and more |
+
+## The loop for any change
+
+1. Branch, change, **add a check for new logic** (timing to the sample), add a line to the app's
+   report if Tom will need to send a result back.
+2. Build and run the part's checks in the cloud container (`CLAUDE.md`, "Building";
+   `GIGRIG_SELFTEST_ONLY=<part>` for speed).
+3. Open a pull request. **CI green is the only proof**: Windows and Linux builds, the whole
+   self-test, the Linux install script, the spare drive script, the two firmware builds.
+4. Tom merges. The run on `main` publishes `build-<n>` on the Releases page.
+5. **Confirm the release really published before telling Tom** (see "Releases" below).
+6. Put his test steps on the run sheet **and** click-by-click in the reply. Update the guide in
+   `docs/`, `CLAUDE.md`, the design doc and project memory in the same sitting.
+
+## Where to slow down
+
+These are the places where a change that looks fine, builds, and even sounds fine on a test tone
+can still be wrong. If a small tweak lands in one of them, read the section first.
+
+### 1. The audio thread
+
+Everything reached from `AudioEngine::processBlock` runs about 750 times a second at 96 kHz / 128
+and must always finish in time.
+
+- **Never there:** memory allocation (a `std::vector` growing, a `juce::String` or `std::string`
+  being built, `std::function` capturing), locks that can wait, files, logging, MIDI output,
+  anything that asks the system for something. Other threads hand it work through queues or
+  whole buffers swapped in one step (`Looper::applyRestore`, `MixRecorder`, `BreakMusic`).
+- **The trap:** a harmless-looking helper. Returning a string, `push_back`, a `std::map` insert,
+  or a debug line all allocate. A lock taken "just for a moment" waits behind a screen redraw.
+  None of this fails in the self-test; it shows as a rare click on a gig.
+- **The pattern to copy:** the message thread prepares, the audio thread only swaps or reads a
+  number. Meters and counters are plain numbers written by the audio thread and read by a timer.
+- **"Must change no sample" promises.** Many features promise that off is exactly as before
+  (mixer off, recording, the tuner with the mixer off, soundcheck not playing, the live picture,
+  Gain, fader banks). Each has a check comparing two rigs sample for sample. If your change
+  touches the path, run that part's checks; if you add an optional feature to the path, **add the
+  same kind of check** (two rigs, one with the feature off, outputs equal).
+- **Check to run:** `GIGRIG_SELFTEST_ONLY=mixer` (and the part you touched), then the whole
+  self-test once before the pull request. On Windows, big objects in a check live on the heap
+  (a stack overflow there reads as exit code -1073741571).
+
+### 2. Effects that follow pitch: the Bass9 copy, the chord bass, the harmony
+
+Files: `src/effects/bass9/BassMachine.*` (shared by `bass9` and `chordbass`),
+`src/effects/chordbass/`, `src/effects/harmony/`. Guide: `docs/effects.md`, "The bass, reworked"
+and "The chord bass".
+
+- **The trap:** test tones lie. The first Bass9 copy passed every tone check and ticked on Tom's
+  guitar. A real string has a pick attack, a decaying and slightly sharp pitch, and harmonics
+  louder than the note itself.
+- **The rule:** every change is checked on the made-up played guitar in
+  `src/effects/bass9/PlayedGuitar.h` (single notes and strums), and then **heard by Tom on a real
+  guitar before it is called done**. The chord bass has not been heard on a real strummed guitar yet.
+- **`chordbass` is `BassMachine` with one mode on.** With the mode off the machine must be the
+  Bass9 copy to the sample (a check). So any edit to `BassMachine` is an edit to two effects:
+  put new behaviour behind the mode, and run both sets of checks.
+- **Safe way to work:** do not rework the tracking. Tune with the live sliders and a preset
+  first ("no rebuild for tweaks"). If code must change, ask Tom for a **test take** (the Effects
+  tab records one; `docs/effects.md`, "The test take"), run the old and new code over it in the
+  container, and send him the two files to compare by ear before merging.
+- **Budget:** these are the dearest effects (the Bass9 copy's CPU budget is 20% of a block, not
+  5%). A change that adds work per sample is felt on the W1.
+
+### 3. The EQ's sums live in three places
+
+`src/effects/mixer/EqCurveMath.h` (the one C++ copy, used by the laptop's curve and by the
+check), `remote/eq-curve.js` (the page's copy in JavaScript), and the real filter `MixEq` in
+`src/effects/mixer/MixerBlocks.cpp`. `src/EqCurveView.*` draws from the first.
+
+- **The trap:** changing one. The curve on the screen then no longer shows what is heard, and
+  nothing crashes.
+- **The check:** "the curve the screen draws" in `src/effects/mixer/MixerBlockChecks.cpp` holds
+  the real EQ to the C++ sums. **Nothing checks the JavaScript copy against them**: after any
+  change, compare a few points by hand (a bell at 1 kHz, +6 dB, Q 1; the HPF at 100 Hz) between
+  the page and the laptop's Mixer tab.
+- **Also remember:** the EQ has six bells; bells 5 and 6 (`b5*`, `b6*`) were added after every
+  older setting. New settings go at the end, always.
+
+### 4. Names and numbers that are saved on Tom's disk
+
+Effect ids, setting ids, song-file words, mixer section names and keys, memory-file keys, folder
+names, MIDI controller numbers in `firmware/shared/`, message command numbers.
+
+- **The rule: never rename, never renumber, only add at the end.** A rename reads Tom's songs and
+  acts as if the setting were missing, silently. This also covers names that now look wrong
+  (`[output fill 3]` is In-ears 1; `prefader=` is still written but not read). Leave them.
+- **Labels may change, ids may not.** If Tom asks for a new name on screen, change the label and
+  add it to `docs/labels.md`.
+- **A new key is written only when set**, so files from before it stay as they were and older
+  builds can still read newer files. Keep that habit: it is what makes going back a build safe.
+
+### 5. Code shared with the controller, and its pins
+
+`firmware/shared/` is compiled into the app and into the Teensy's program, and Tom updates the
+two separately. A Teensy with an older program is on his bench.
+
+- **Logic goes in the shared files** (`PadMessages.h`, `BoardControls.h`, `PageMessages.h`,
+  `SwitchTile.*`, `ScreenDimmer.h`), never in the firmware's `main.cpp`: the app's self-test is
+  the only test that code gets, since CI can only prove the firmware compiles.
+- **Looks and rules change in the app only**, so a change of mind never needs a new hex file.
+- **Pins:** every pin is in `firmware/shared/BoardPins.h`, and `static_assert` lines stop the
+  build on a clash or on a pin that cannot do its job. The table in `docs/bench-test.md` ("The
+  controller's pin map") and Tom's test board page must match it. **Once Tom has soldered, a pin
+  moves only with his say-so.**
+- **Nothing here has run on Tom's hardware until he says so.** Say "builds and passes its
+  checks", never "works".
+
+### 6. The rig computer: realtime tuning, updating, going back
+
+Guide: `docs/linux-setup.md` (Part E for updating, the last section lists everything the script
+changes). Health check that changes nothing: `linux/rig-check.sh`.
+
+- **Three layers of going back, smallest first:**
+  1. `linux/rollback.sh` (the **Gig Rig: go back a build** icon): the app only, one step,
+     nothing downloaded or deleted. Builds live in `~/gigrig/builds/`.
+  2. The app's backup and restore (`docs/backup.md`): songs, presets, mixer set-ups, settings.
+  3. The spare drive (`docs/spare-drive.md`): the whole system as it was at the last **Mark as
+     good**. Not set up or proven on the W1 yet.
+- **`update.sh` never uses `sudo`; `install.sh` does.** A change to system settings (kernel
+  options, CPU speed, services) reaches the rig only when Tom runs `install.sh` again. Say so in
+  his steps.
+- **Every system change goes through `linux/install.sh`**, safe to run twice (CI runs it twice).
+  Never fix the rig by hand in a terminal: the next fresh install would not have the fix.
+- **Never on the rig while Tom might be playing:** package updates, kernel options, restarting
+  the app. Ask first. Updates happen between gigs, never on the day of one, followed by the
+  glitch check.
+- **Reading a load problem:** the report's dropout watch says whether slow blocks were the app's
+  own work or the system holding the thread (`docs/health-warning.md`, "The rig computer's first
+  night"). **Read those lines before forming a theory.** "Held up by the system" points at the
+  BIOS, the kernel, memory or the desktop; "own work" points at an effect that works in bursts.
+- **The spare drive script's five rules** are at the top of `linux/spare-drive.sh`. Do not
+  weaken them for convenience; a mistake there wipes a drive.
+
+### 7. Releases
+
+- **A merge is not a build.** Two merges minutes apart cancel the earlier `main` run, and a
+  timing check can pass on the pull request and fail on `main` (shared runners are slow at
+  times). After every merge, read the latest release
+  (`gh api repos/tomboothmusic/gig-rig/releases/latest --jq .tag_name`) and tell Tom the build
+  number you saw.
+- A failed `main` run that was only a slow runner may be re-run **once**. If a timing check fails
+  twice, fix the check so it compares like with like; never loosen a budget just to go green, and
+  never skip or disable a check.
+- The firmware jobs can never hold up an app release, by design.
+- **Ask Tom to merge one pull request at a time** when two are open, or tell him only the later
+  merge publishes.
+
+### 8. The remote page
+
+- A new order goes in **four places**: `RemoteApi::command`, `remote/demo.js`, the table in
+  `docs/remote.md`, `src/RemoteSelfTest.cpp`. The self-test says when the demo data needs
+  topping up (`tools/remote_demo.py top-up`).
+- The state must never hold a path from the disk, a maker's name or a model number: the
+  repository and the demo may be public.
+- Any new way to control the rig asks `RigLock` first.
+- To see a change, open `remote/index.html` with its demo in the pre-installed browser and take
+  a screenshot at 1024 x 640 (the board) and at a phone's size. The demo is never evidence about
+  sound or timing.
+
+## Adding an effect without risking a gig
+
+`docs/effects.md` has the steps. The short form: one folder, one line in `Registry.cpp`, one in
+`CMakeLists.txt`, a face in `remote/gear.js`; the standard checks then run on it by themselves.
+It reaches Tom as a **new numbered build**; the rig computer stays on its pinned build until he
+runs the update between gigs, and `linux/rollback.sh` goes back in one step. Prefer a Neural Amp
+Modeler capture or a preset over new code when one fits.
+
+## How Tom works
+
+- **Plain language, full sentences, no programmer's words.** He is a fitter and machinist and a
+  full-time musician, not a programmer, and he knows live sound well.
+- **Click-by-click test steps in the reply itself**, and on the run sheet. He pastes the app's
+  report back (**Copy report**).
+- **When he is away, do not wait.** Make the best assumption, mark it as one, list questions at
+  the end.
+- **Design doc:** concise, each choice marked decided or undecided, answered questions removed.
+- **Buying:** cheap small parts are fine; anything in the hundreds waits until the step before it
+  has tested well, and he has asked for a pause on new purchases. Cheap parts that can fail get at
+  least two spares. **Bought items get a real strikethrough** on every shopping list.
+- **Short labels on screen** (`docs/labels.md`); warnings and "are you sure" questions stay in
+  full sentences.
+- Fewer, bigger pull requests; batch the testing.
+
+## Open work and known issues on 9 Dec 2026
+
+Project memory and the run sheet are the live lists; this is the picture on the day of writing.
+Latest build seen published: **build-370**.
+
+- **Load spikes on the W1 (cause not found).** At 96 kHz / 128 with the CQ, averages are light
+  (the electric chain about 21% of a block) but about one block in 300 runs over its time, by
+  2 to 4 ms whatever the buffer, with no dropouts heard so far. Build 368 added the report lines
+  that tell the app's own work from the system holding the thread, locks the app's memory, and
+  stops Ubuntu's power menu undoing the CPU speed setting. **Owed: Tom runs `install.sh` again on
+  the W1, restarts, and sends a report at 128** (run sheet step `w1-retest`). Not yet tried: BIOS
+  power limit on Performance, the desktop and browser closed, one chain at a time.
+- **Nothing is proven on the W1 beyond its first night.** The acceptance tests of
+  `docs/linux-setup.md` Part D and the spare drive are owed.
+- **Not yet on real hardware:** the plywood test board and the board check, the footswitch
+  screens (bench and sun tests), the board's kick pad, the page turner, screen dimming, Bluetooth
+  on its own fader, the chord bass on a real strummed guitar, crash recovery mid-set.
+- **The Scarlett 18i16 is not bought.** The output sockets are built for it; the move of the
+  input sockets, its latency, and the Gain knob's driver (one new file and one line in
+  `makePreampBackend`, `src/PreampControl.*`) wait for the real unit. 48 V has no switch yet and
+  must ask every time.
+- **Enclosure:** Rev C drawings are in the project files; the main screen is not bought and the
+  enclosure is not redrawn for it until Tom says go.
+- **The starter manual** (`docs/starter-manual.md`) is a first chapter and outlines.
+- **The software has no name yet.** A name is a label swap; ids and file names stay.
+
+## If you are short on usage
+
+- Run one part's checks, not the whole self-test, while working; let CI run everything.
+- Read the one guide for the part, not the whole of `CLAUDE.md` again (it is already loaded).
+- One pull request per sitting, with the docs in it.
+- If a change lands in "Where to slow down" and is more than a few lines, tell Tom plainly that
+  it is a bigger job than a tweak and what the risk is, before starting.
