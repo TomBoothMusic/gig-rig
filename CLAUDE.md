@@ -131,13 +131,21 @@ of the four mixer effects their LEVEL only, `returnDb`; Tom, 6 Dec 2026). **A ve
 of a mixer effect but its level; an act load must change nothing of the venue; the main level never jumps up on a venue load** (checks).
 Venue files still hold the whole main chain and the whole of each effect for older builds; an act saved before 6 Dec leaves the effects as they are.
 **Output sockets** (Tom, 7 Dec 2026, the move to the Focusrite Scarlett 18i16; `docs/mixer.md`, "The output sockets"): SIX sockets, eight signals:
-MAIN L, MAIN R, AUX 1, AUX 2, IEM 1 L + R, IEM 2 L + R (`outputSocketName`; the in-ear sockets are the interface's two headphone outputs). On every
+OUT 1 to OUT 4 (until 9 Dec 2026 Main L, Main R, Aux 1, Aux 2), IEM 1 L + R, IEM 2 L + R (`outputSocketName`; the in-ear sockets are the interface's two headphone outputs). On every
 interface but the CQ `AudioEngine::open` calls `Mixer::setMainLocked`, and then `Mixer::outputSocket`/`outputPair`/`outputMono`/`outputInEars` say where
-each output REALLY leaves, whatever is saved: the main mix on returns 1 and 2; **In-ears 1 and 2** (outputs 5 and 6, `isEarsOutput`, file sections
+each output REALLY leaves: the main mix on returns 1 and 2 until it is moved; **In-ears 1 and 2** (outputs 5 and 6, `isEarsOutput`, file sections
 `[output fill 3]`/`[output fill 4]` because for one day they were "Spare 1/2": never rename) on returns 5 + 6 and 7 + 8, stereo, always live; a monitor a
-mono wedge on Aux 1 or Aux 2 (`usualMonitorReturn`); a fill only on an Aux socket it was put on (`Mixer::takeSocket`: one Aux socket, one mix).
-**Nothing of the lock is saved and what is saved is untouched, so the CQ test wiring comes back as it was; unlocked (the CQ, every simulated device)
-nothing may change** (checks). **An in-ears output is the in-ear side of one monitor** (`Mixer::earsLive`, `Out::twin`): it takes that monitor's sends
+mono wedge on Out 3 or Out 4 (`usualMonitorReturn`); a fill on no socket until put on one.
+**Any output on any of the four, saved with the venue** (Tom, 9 Dec 2026: "the main channel should have a mono option, and outputs should be assignable to
+output sockets ... saved with a venue"; his usual night is one speaker, a wedge each and a mono fill to the house system): `MixOutputSetup::rigSocket`
+(`rigSocketUsual` = never chosen = as before that day, -1 none, 0 to 3), set by `Mixer::setRigSocket`. The main mix on one socket is mono there and frees
+the other; never chosen it is on Out 1 + 2 (its `mono` flag then says one signal on both, or left and right). **One socket, one mix; nothing takes a socket
+the main mix is on and the main mix is never without one; a fill is one signal on one socket (Tom: no stereo fills).** Venue files hold it in
+`[output sockets]` (keys `main`, `monitor 1`, `monitor 2`, `fill 1`, `fill 2`; words `usual`, `none`, 1 to 4: on Tom's disk, never rename), the monitors'
+sockets too; a venue saved before names none and leaves them; a monitors set-up never moves one. Page: **To** on an output's Level page (`mix.out` keys
+`socket`, `mono`; state `mixer.rigSockets`).
+**`rigSocket` is apart from `firstReturn` and `pair`, which stay the CQ's wiring and are untouched by it, so the CQ test wiring comes back as it was;
+unlocked (the CQ, every simulated device) nothing may change** (checks). **An in-ears output is the in-ear side of one monitor** (`Mixer::earsLive`, `Out::twin`): it takes that monitor's sends
 with the in-ear channel in place of the ordinary vocal send, and the monitor is then the wedge and never hears the in-ear channel (a check). It is live
 whenever it is on a socket, so on the CQ it does nothing until Tom puts it on a pair of returns; saved with the MONITORS set-up. The old `inEars` switch
 of a monitor only works unlocked. Page: an output's Level page, **To**, `mix.out` key `socket`. **Not proven on a Scarlett: none has been bought.**

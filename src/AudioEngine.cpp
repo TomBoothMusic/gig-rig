@@ -488,7 +488,7 @@ juce::String AudioEngine::openOnce (const DeviceChoice& newChoice, int bufferSiz
     device = std::move (opened);
     rtState.store (0);
     deviceIsCQ = looksLikeCQ (choice.deviceName) && inputNames.size() >= 16 && outputNames.size() >= 16;
-    // Main L and Main R belong to the main mix (Tom, 6 Dec 2026). The CQ is the exception: its first two returns are
+    // Out 1 and Out 2 belong to the main mix (Tom, 6 Dec 2026). The CQ is the exception: its first two returns are
     // two of its own mono channels, and the test wiring sends the main mix to its USB pair.
     mixCore.setMainLocked (! deviceIsCQ);
     preampCore.deviceChanged (choice.deviceName);   // the interface's preamp Gain: today no interface can be set, so this picks none

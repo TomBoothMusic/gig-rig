@@ -819,20 +819,42 @@ function speakerDelayReadout (out)
     if (ms) ms.speaker = true;
 }
 
-/** Which socket an output leaves on (Tom, 7 Dec 2026): Main L and Main R are the main mix's own and the two in-ear sockets are
- *  In-ears 1's and 2's; a monitor or a fill picks Aux 1 or Aux 2 and then has it to itself. On the CQ, the test interface, the
- *  names are its returns and any output goes anywhere. */
+/** Which socket an output leaves on. On the rig's own sockets (Tom, 9 Dec 2026) the main mix, a monitor or a fill picks any of
+ *  the four XLR sockets, Out 1, Out 2, Out 3 and Out 4, and then has it to itself; the choice is kept with the venue. The main
+ *  mix is on Out 1 + 2, or on one socket, where it is mono; a socket it is on is not offered to the others. The two in-ear
+ *  sockets are In-ears 1's and 2's. On the CQ, the test interface, the names are its returns and any output goes anywhere. */
 function outSocketParam (o, out)
 {
-    const names = GR.state.mixer.outSockets;
+    const m = GR.state.mixer, names = m.outSockets;
     if (! names) return null;
-    const label = (i) => names[i] + (out.pair && names[i + 1] ? ' + ' + names[i + 1].replace (/^(Aux|Ret|Main|IEM \d) /, '') : '');
+    const label = (i) => names[i] + (out.pair && names[i + 1] ? ' + ' + names[i + 1].replace (/^(Out|Aux|Ret|Main|IEM \d) /, '') : '');
     if (out.locked) return h ('div', { class: 'param' }, h ('label', { text: 'To' }), h ('span', { class: 'hint', text: label ((out.socket || 1) - 1) }));
-    const rigSockets = !! GR.state.mixer.outputs[0].locked;
-    const list = [{ id: 0, label: 'None' }].concat (names.map ((n, i) => ({ id: i + 1, label: label (i) })).filter ((x) => ! rigSockets || /^Aux /.test (names[x.id - 1])));
-    return h ('div', { class: 'param' }, h ('label', { text: 'To' }),
-        GR.select (list, out.socket || 0, (v) => { out.socket = Number (v); out.connected = out.socket > 0;
-            GR.send ({ op: 'mix.out', o, key: 'socket', value: out.socket }, true).then (() => GR.render()); }, 'To'));
+    const send = (v) => { out.socket = Number (v); out.connected = out.socket > 0;
+        GR.send ({ op: 'mix.out', o, key: 'socket', value: out.socket }, true).then (() => GR.render()); };
+    let list;
+    const now = out.socket || 0;
+    if (m.rigSockets && o === 0)
+    {
+        // The main mix (Tom, 9 Dec 2026): both of its own sockets in stereo, both with the same one signal, or one socket alone,
+        // where it is one signal and the other socket is free for a fill or a wedge. -1 and 0 are the two ways on both.
+        const list = [{ id: -1, label: 'Out 1 + 2 stereo' }, { id: 0, label: 'Out 1 + 2 mono' }].concat (names.slice (0, 4).map ((n, i) => ({ id: i + 1, label: n + ' mono' })));
+        const pick = (v) =>
+        {
+            const id = Number (v), both = id < 1;
+            Object.assign (out, { socket: both ? 1 : id, pair: both, mono: id >= 0, connected: true });
+            (both ? GR.send ({ op: 'mix.out', o, key: 'mono', value: id === 0 }, true) : Promise.resolve())
+                .then (() => GR.send ({ op: 'mix.out', o, key: 'socket', value: both ? 0 : id }, true)).then (() => GR.render());
+        };
+        return h ('div', { class: 'param' }, h ('label', { text: 'To' }), GR.select (list, out.pair ? (out.mono ? 0 : -1) : out.socket, pick, 'To'));
+    }
+    else if (m.rigSockets)
+    {
+        const main = m.outputs[0], held = (i) => i + 1 >= main.socket && i + 1 <= main.socket + (main.pair ? 1 : 0);
+        list = [{ id: 0, label: 'None' }].concat (names.slice (0, 4).map ((n, i) => ({ id: i + 1, label: n })).filter ((x) => ! held (x.id - 1)));
+    }
+    else
+        list = [{ id: 0, label: 'None' }].concat (names.map ((n, i) => ({ id: i + 1, label: label (i) })));
+    return h ('div', { class: 'param' }, h ('label', { text: 'To' }), GR.select (list, now, send, 'To'));
 }
 
 const outputRun = ['mixcomp', 'buscomp', 'mixeq', 'notches', 'tape', 'limiter', 'linedelay'];
@@ -863,10 +885,12 @@ function outputItems (o)
             sendFader ('Level', o === 0 ? 'v-main' : out.isFill ? 'v-fill' : 'v-mon', out.level, (v) => { out.level = v; GR.sendValue ('out' + o, { op: 'mix.out', o, key: 'level', value: v }); }),
             h ('div', { class: 'fader-side wide' },
             outSocketParam (o, out),
+            // On the test interface the main mix has a plain Mono switch; on the rig's own sockets mono or stereo is part of To.
+            o === 0 && ! m.rigSockets ? h ('label', { class: 'inline' }, 'Mono', GR.toggle (!! out.mono, (on) => { out.mono = on; setOut ('mono', on); }, 'Mono')) : null,
             // A monitor: wedge or in-ears, and its in-ear channels on and off (one that is off is not drawn on the faders).
             // With its own in-ears output live (the rig's in-ear sockets) it is the wedge, and there is nothing to switch.
             o > 0 && ! out.isFill && ! out.ears ? [
-                out.hasEars || m.outputs[0].locked
+                out.hasEars || m.rigSockets
                     ? h ('p', { class: 'hint', text: 'Wedge. Its in-ears: ' + ((m.outputs.find ((x) => x.ears === o) || {}).name || 'In-ears ' + o) + '.' })
                     : h ('label', { class: 'inline' }, 'IEM', GR.toggle (!! out.inEars, (on) => { out.inEars = on; setOut ('inEars', on); }, 'In-ears')),
                 out.inEars ? m.channels.map ((ch, c) => ch.iem === o ? h ('label', { class: 'inline' }, 'IEM ch ' + (c + 1) + ' ' + ch.name,

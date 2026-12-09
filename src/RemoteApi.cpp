@@ -297,13 +297,16 @@ juce::var RemoteApi::mixerJson()
     m->setProperty ("monitors", mixer.monitorsName());
     m->setProperty ("actChanged", mixer.actChanged());
     m->setProperty ("venueChanged", mixer.venueChanged());
-    // The output sockets by name (7 Dec 2026): Main L, Main R, Aux 1, Aux 2 and the two in-ear sockets (IEM 1 L to IEM 2 R), or the
+    // The output sockets by name (7 Dec 2026): Out 1, Out 2, Out 3, Out 4 and the two in-ear sockets (IEM 1 L to IEM 2 R), or the
     // CQ's own while it is the interface.
     {
         juce::Array<juce::var> names;
         for (int r = 0; r < numReturns; ++r)
             names.add (mixer.mainLocked() ? outputSocketName (r) : "Ret " + juce::String (r + 1));
         m->setProperty ("outSockets", names);
+        // The rig's own sockets are in use (every interface but the CQ): the main mix, the monitors and the fills each pick one
+        // of the first four, and the choice is the venue's (Tom, 9 Dec 2026).
+        m->setProperty ("rigSockets", mixer.mainLocked());
     }
     m->setProperty ("monitorsChanged", mixer.monitorsChanged());
     readLists();
@@ -466,7 +469,7 @@ juce::var RemoteApi::mixerJson()
         o->setProperty ("connected", mixer.outputSocket (i) >= 0);
         o->setProperty ("socket", mixer.outputSocket (i) + 1);          // 1 to 8, 0 = none (6 Dec 2026)
         o->setProperty ("pair", mixer.outputPair (i));
-        o->setProperty ("locked", (i == 0 || isEarsOutput (i)) && mixer.mainLocked());      // its socket is the rig's, not a choice
+        o->setProperty ("locked", isEarsOutput (i) && mixer.mainLocked());      // its socket is the rig's, not a choice
         o->setProperty ("isFill", isFillOutput (i) && ! isEarsOutput (i));
         // In-ears 1 and 2 (7 Dec 2026): "ears" is the monitor (1 or 2) it is the in-ear side of. A monitor's own "inEars" is the old
         // switch, only there on the CQ; "hasEars" says its in-ears output is live, so it is the wedge.
@@ -2257,24 +2260,34 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         }
         else if (key == "follow" && isFillOutput (i))       out.follow = (bool) value;
         else if (key == "preFader" && i > 0)                out.preFader = (bool) value;
+        else if (key == "mono")
+        {
+            // Mono (Tom, 9 Dec 2026): the main mix as one signal or as left and right, while it is on two sockets. (On one socket
+            // of the rig it is one signal whatever this says: mix.out socket.)
+            if (i != 0)
+                return "Only the main mix has a Mono switch: every other output on the rig is one signal already.";
+            out.mono = (bool) value;
+        }
         else if (key == "socket")
         {
-            // Which socket an output leaves on (6 Dec 2026): 0 none, 1 to 8. Main L and Main R are the main mix's own.
+            // Which socket an output leaves on (6 Dec 2026): 0 none, 1 to 8.
             const int socket = (int) value;
             if (socket < 0 || socket > numReturns)
                 return "There is no output socket with that number.";
-            if (mixer.mainLocked() && i == 0)
-                return "The main mix always goes out on Main L and Main R.";
-            if (mixer.mainLocked() && isEarsOutput (i))
-                return mixOutputName (i) + " always goes out on its own in-ear socket.";
-            if (mixer.mainLocked() && socket > 0 && ! isAuxReturn (socket - 1))
-                return socket <= firstAuxReturn ? "Main L and Main R belong to the main mix. Choose Aux 1 or Aux 2."
-                                                : "The in-ear sockets belong to In-ears 1 and In-ears 2. Choose Aux 1 or Aux 2.";
+
+            if (mixer.mainLocked())
+            {
+                // The rig's own sockets (Tom, 9 Dec 2026): the main mix, a monitor or a fill on any of the four XLR sockets, kept
+                // with the venue. For the main mix 0 is "Out 1 and Out 2"; one socket makes it mono there.
+                if (isEarsOutput (i))
+                    return mixOutputName (i) + " always goes out on its own in-ear socket.";
+                if (socket > numRigSockets)
+                    return "The in-ear sockets belong to In-ears 1 and In-ears 2. Choose Out 1, Out 2, Out 3 or Out 4.";
+                return mixer.setRigSocket (i, socket - 1);
+            }
+
             out.firstReturn = socket - 1;
-            if (mixer.mainLocked() && isMonitorOutput (i))      // a wedge is one socket, and from now on its socket is this choice
-                setMonitorInEars (out, false);
             mixer.setOutput (i, out);
-            mixer.takeSocket (i);       // one Aux socket, one mix: whatever was there goes to no socket
             return {};
         }
         else                            return "An output has no \"" + key + "\".";

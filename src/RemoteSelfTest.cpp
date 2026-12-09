@@ -972,7 +972,7 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             cmd ("{\"op\":\"mix.out\",\"o\":3,\"key\":\"follow\",\"value\":true}");
         }
 
-        // The output sockets from the page (6 Dec 2026): mix.out socket. Main L and Main R are the main mix's own once locked.
+        // The output sockets from the page (6 Dec 2026): mix.out socket. Out 1 and Out 2 are the main mix's own once locked.
         {
             const auto keep = mixer.setup();
             const bool was = mixer.mainLocked();
@@ -980,23 +980,36 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             const bool free = fine (cmd ("{\"op\":\"mix.out\",\"o\":3,\"key\":\"socket\",\"value\":2}")) && mixer.setup().output[3].firstReturn == 1
                            && api.state()["mixer"]["outSockets"][0].toString() == "Ret 1" && ! (bool) api.state()["mixer"]["outputs"][0]["locked"];
             mixer.setMainLocked (true);
-            // A delay speaker put on Aux 2 has it to itself: the wedge that was there (Monitor 2) goes to no socket.
-            const bool set = mixer.outputSocket (2) == 3 && fine (cmd ("{\"op\":\"mix.out\",\"o\":3,\"key\":\"socket\",\"value\":4}")) && mixer.setup().output[3].firstReturn == 3
+            // A delay speaker put on Out 4 has it to itself: the wedge that was there (Monitor 2) goes to no socket.
+            const bool set = mixer.outputSocket (2) == 3 && fine (cmd ("{\"op\":\"mix.out\",\"o\":3,\"key\":\"socket\",\"value\":4}")) && mixer.setup().output[3].rigSocket == 3
                           && mixer.outputSocket (2) == -1;
-            const bool none = fine (cmd ("{\"op\":\"mix.out\",\"o\":4,\"key\":\"socket\",\"value\":0}")) && mixer.setup().output[4].firstReturn == -1;
+            const bool none = fine (cmd ("{\"op\":\"mix.out\",\"o\":4,\"key\":\"socket\",\"value\":0}")) && mixer.setup().output[4].rigSocket == -1;
             const int mainSaved = mixer.setup().output[0].firstReturn;
             const bool refused = ! fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"socket\",\"value\":5}")) && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"socket\",\"value\":2}"))
                               && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"socket\",\"value\":5}")) && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":5,\"key\":\"socket\",\"value\":3}"))
                               && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"inEars\",\"value\":true}"))
                               && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"socket\",\"value\":9}")) && mixer.setup().output[0].firstReturn == mainSaved;
             const auto st = api.state()["mixer"];
-            check (free && set && none && refused && (bool) st["outputs"][0]["locked"] && (int) st["outputs"][0]["socket"] == 1 && (bool) st["outputs"][0]["pair"]
+            // The main mix on one socket (Tom, 9 Dec 2026): on Out 1 alone it is one signal, Out 2 can then take a fill, and no output takes the
+            // socket it is on; back on both, the fill gives way, and Mono says whether both carry one signal or left and right.
+            const auto main = [&api] { return api.state()["mixer"]["outputs"][0]; };
+            const bool monoOn = fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"mono\",\"value\":false}")) && ! (bool) main()["mono"] && (bool) main()["pair"]
+                             && fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"socket\",\"value\":1}")) && (bool) main()["mono"] && ! (bool) main()["pair"] && (int) main()["socket"] == 1
+                             && fine (cmd ("{\"op\":\"mix.out\",\"o\":4,\"key\":\"socket\",\"value\":2}"))
+                             && (int) api.state()["mixer"]["outputs"][4]["socket"] == 2 && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":4,\"key\":\"socket\",\"value\":1}"))
+                             && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"mono\",\"value\":true}"))
+                             && fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"socket\",\"value\":3}")) && (int) main()["socket"] == 3
+                             && fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"socket\",\"value\":0}")) && (bool) main()["pair"] && ! (bool) main()["mono"]
+                             && (int) api.state()["mixer"]["outputs"][4]["socket"] == 0
+                             && fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"mono\",\"value\":true}")) && (bool) main()["mono"] && (bool) main()["pair"]
+                             && (bool) api.state()["mixer"]["rigSockets"] && (bool) api.state()["mixer"]["venueChanged"];
+            check (free && set && none && refused && monoOn && ! (bool) st["outputs"][0]["locked"] && (int) st["outputs"][0]["socket"] == 1 && (bool) st["outputs"][0]["pair"]
                      && (int) st["outputs"][3]["socket"] == 4 && (int) st["outputs"][4]["socket"] == 0 && ! (bool) st["outputs"][4]["connected"]
                      && (bool) st["outputs"][5]["locked"] && (int) st["outputs"][5]["socket"] == 5 && (bool) st["outputs"][5]["pair"] && ! (bool) st["outputs"][5]["mono"]
                      && (int) st["outputs"][6]["socket"] == 7 && (bool) st["outputs"][1]["hasEars"] && ! (bool) st["outputs"][1]["inEars"]
-                     && st["outSockets"].size() == 8 && st["outSockets"][0].toString() == "Main L" && st["outSockets"][1].toString() == "Main R"
-                     && st["outSockets"][2].toString() == "Aux 1" && st["outSockets"][3].toString() == "Aux 2" && st["outSockets"][4].toString() == "IEM 1 L" && st["outSockets"][7].toString() == "IEM 2 R",
-                   "remote: the page chooses the socket a monitor or a fill leaves on (Aux 1, Aux 2 or none), and the one chosen has it to itself; with the rig's own sockets the main mix and the two in-ears cannot be moved, no other output can take theirs, a monitor cannot be switched to in-ears, and the sockets carry their names");
+                     && st["outSockets"].size() == 8 && st["outSockets"][0].toString() == "Out 1" && st["outSockets"][1].toString() == "Out 2"
+                     && st["outSockets"][2].toString() == "Out 3" && st["outSockets"][3].toString() == "Out 4" && st["outSockets"][4].toString() == "IEM 1 L" && st["outSockets"][7].toString() == "IEM 2 R",
+                   "remote: the page chooses the socket a monitor or a fill leaves on (Out 1 to Out 4 or none), and the one chosen has it to itself; with the rig's own sockets the two in-ears cannot be moved, no other output can take theirs or one the main mix is on, the main mix on one socket is one signal there and frees the other, a monitor cannot be switched to in-ears, and the sockets carry their names");
             mixer.setMainLocked (was);
             mixer.setAll (keep);
         }

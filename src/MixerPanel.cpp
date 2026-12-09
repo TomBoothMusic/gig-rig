@@ -901,7 +901,7 @@ void MixerPanel::rebuildDetail()
         juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->refresh(); });
     };
 
-    // Off the CQ the sockets carry the rig's own names: Main L, Main R, Aux 1, Aux 2, IEM 1 L to IEM 2 R (Tom, 7 Dec 2026).
+    // Off the CQ the sockets carry the rig's own names: Out 1, Out 2, Out 3, Out 4, IEM 1 L to IEM 2 R (Tom, 7 Dec 2026).
     std::vector<std::pair<int, juce::String>> returns { { noneId, "None" } };
     for (int r = 0; r < numReturns; ++r)
         returns.push_back ({ r + 1, mixer.mainLocked() ? outputSocketName (r) : returnName (r) });
@@ -1177,27 +1177,33 @@ void MixerPanel::rebuildDetail()
             addText (0, 110, "Name", o.name, [change] (juce::String t) { change ([&t] (MixOutputSetup& n) { n.name = t; }); });
 
         returns[0].second = "None";
-        const bool wedgeOnly = mixer.mainLocked() && isMonitorOutput (index);      // on the rig's own sockets a monitor is a mono wedge on one Aux socket
-        if ((index == 0 || isEarsOutput (index)) && mixer.mainLocked())
+        if (isEarsOutput (index) && mixer.mainLocked())
         {
-            // Main L and Main R are locked to the main mix, and each in-ears output to its own in-ear socket: nothing to choose.
-            addCombo (0, 200, "Output", { { 1, index == 0 ? juce::String ("Main L + R (locked)") : "IEM " + juce::String (index - firstEarsOutput + 1) + " L + R (always on)" } }, 1, [] (int) {});
+            // Each in-ears output is locked to its own in-ear socket: nothing to choose.
+            addCombo (0, 200, "Output", { { 1, "IEM " + juce::String (index - firstEarsOutput + 1) + " L + R (always on)" } }, 1, [] (int) {});
+        }
+        else if (mixer.mainLocked())
+        {
+            // The rig's four XLR sockets (Tom, 9 Dec 2026), kept with the venue: the main mix on Out 1 + 2 or on one socket (mono there);
+            // a monitor or a fill on any socket the main mix is not on, or on none. Ids: 1 to 4 the sockets, 5 = Out 1 + 2 or None.
+            const int otherId = numRigSockets + 1;
+            std::vector<std::pair<int, juce::String>> choices { { otherId, index == 0 ? juce::String ("Out 1 + 2") : juce::String ("None") } };
+            for (int r = 0; r < numRigSockets; ++r)
+                if (index == 0 || ! mixer.mainHoldsRigSocket (r))
+                    choices.push_back ({ r + 1, outputSocketName (r) });
+            const int socket = mixer.outputSocket (index);
+            addCombo (0, 200, "Output", choices, socket < 0 || (index == 0 && mixer.outputPair (0)) ? otherId : socket + 1,
+                      [this, index, later, otherId] (int id) { mixer.setRigSocket (index, id == otherId ? -1 : id - 1); refreshStrips(); later(); });
         }
         else
         {
-            auto choices = returns;
-            if (mixer.mainLocked())         // only Aux 1 and Aux 2 are offered: the others belong to the main mix and the in-ears
-            {
-                choices.erase (choices.begin() + 1 + firstEarsReturn, choices.end());
-                choices.erase (choices.begin() + 1, choices.begin() + 1 + firstAuxReturn);
-            }
             const int socket = mixer.outputSocket (index);
-            addCombo (0, 200, "Output", choices, socket >= 0 ? socket + 1 : noneId,
-                      [this, index, change, wedgeOnly] (int id) { change ([id, wedgeOnly] (MixOutputSetup& n) { n.firstReturn = id == noneId ? -1 : id - 1; if (wedgeOnly) setMonitorInEars (n, false); }); mixer.takeSocket (index); });
-            if (! wedgeOnly && ! isEarsOutput (index))
+            addCombo (0, 200, "Output", returns, socket >= 0 ? socket + 1 : noneId,
+                      [change] (int id) { change ([id] (MixOutputSetup& n) { n.firstReturn = id == noneId ? -1 : id - 1; }); });
+            if (! isEarsOutput (index))
                 addToggle (0, 90, "Pair", "Stereo", o.pair, [change] (bool on) { change ([on] (MixOutputSetup& n) { n.pair = on; }); });
         }
-        if (! wedgeOnly && ! isEarsOutput (index))
+        if (index == 0 ? mixer.outputPair (0) : (! mixer.mainLocked() && ! isEarsOutput (index)))       // on one socket of the rig the main mix is one signal anyway
             addToggle (0, 80, "Width", "Mono", o.mono, [change] (bool on) { change ([on] (MixOutputSetup& n) { n.mono = on; }); });
 
         if (isMonitorOutput (index))
