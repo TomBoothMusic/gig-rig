@@ -89,6 +89,7 @@ std::vector<std::pair<juce::String, juce::String>> all()
         { "starteracoustic_txt", "Starter - Acoustic" },
         { "startervocal_txt",    "Starter - Vocal" },
         { "starterbass_txt",     "Starter - Bass (Bass9 copy)" },
+        { "starterchordbass_txt", "Starter - Chord bass" },
         { "vocalforthemixer_txt", "Vocal - for the mixer" },
         // Tom's electric (30 Nov 2026): the chain without a drive, then one drive on top. The boost
         // (the Klon; the Tube Screamer in the Marshall one) starts off and the main drive starts on.

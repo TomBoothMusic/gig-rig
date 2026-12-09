@@ -1,0 +1,23 @@
+# GigRig effect preset "Starter - Chord bass": one bass note under strummed chords.
+# The same bass as the Bass9 copy, with Tom's bass settings of 25 Nov 2026 ("Bass on Electric signal"),
+# made only from the lowest note played. Give this chain the electric's Input socket (cleanest) or
+# the acoustic's. low / high: the lowest and highest note it follows, in Hz. floor: how far under the
+# loudest note a tone can be and still count (dB). hold: how much louder a higher note must be to take over (dB).
+# GigRig effect chain. One effect per 'slot=' line, its settings below it.
+slot=chordbass
+on=1
+tracking=0.56
+lowMidDb=-3.7
+compress=0.48
+gateDb=-71.3
+tone=0.625
+lowDb=0.6
+midDb=5.1
+drive=0.31
+levelDb=3
+pluck=0.455
+brightDb=13.15
+low=80
+high=235
+floor=24
+hold=14

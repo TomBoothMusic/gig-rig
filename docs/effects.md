@@ -20,6 +20,7 @@ For a future Claude session: read this, then `CLAUDE.md` "Adding an effect", the
 | Running part of an effect at half the rate (48 kHz inside 96 kHz) | `src/effects/HalfRate.h` |
 | Response files: WAV in and out, resampling, making one from a capture | `src/effects/ir/IrTools.*` |
 | One folder per effect | `src/effects/<id>/` |
+| A made-up guitar for checks of anything that follows pitch | `src/effects/bass9/PlayedGuitar.h` |
 | The engine side: chains on sockets, returns, A/B, level match, Capture, amp capture, the test take | `src/EffectsRack.*` |
 | The Effects and Amp capture tabs | `src/EffectsPanel.*` |
 | The responses folder, the response maker's wording, the starter presets | `src/Responses.*` |
@@ -355,6 +356,76 @@ Nothing above 1.2 kHz comes out of the octave itself; if Tom finds it dull, rais
 top (`highestBandHz`) before reaching for EQ. Tom's take of 25 Nov (raw electric, 96 kHz, in
 the project files under `effects/bass-takes/`) is the real-guitar reference: it is far too
 big for the repository.
+
+## The chord bass (9 December 2026)
+
+Tom's ask: one bass note under strummed chords, "exactly the sound of our current Bass 9
+emulation", following only the lowest note of the chord, an octave down. He had tried the
+pedal that does this off the shelf and found it synth-like and poor at tracking his guitar.
+
+- Effect id `chordbass` ("Chord bass (lowest note)", group Bass), `src/effects/chordbass/`. It
+  is the Bass9 copy's own `BassMachine` with its **lowest note only** mode switched on
+  (`BassMachine::Follow`), so the voice is the same code, not a second copy of it. That makes
+  it the one effect that reaches into another effect's folder, on purpose. `bass9` itself runs
+  with the mode off and is untouched (a check).
+- Settings: every `bass9` setting under the same id, then `low` and `high` (Hz: the lowest and
+  highest note it follows; 80 and 235), `floor` (dB: a tone this far under the loudest is not a
+  played note; 24) and `hold` (dB: how much louder a higher note must be to take the bass over
+  from the note held; 14). New ids go at the END, as for `bass9`.
+- The starter preset **Starter - Chord bass** is this effect with Tom's own bass settings of
+  25 November.
+
+How it works (the long version is the comment on `Follow` in `BassMachine.h`):
+
+1. **A second, small bank finds the note.** The big bank's low filters are few and wide (two
+   notes a third apart on the low strings land in one of them), so a small bank with one
+   filter on every semitone from the C sharp under the low E to 400 Hz listens only for the
+   lowest note (`runNoteBands`). Each filter reads the pitch it hears and how strongly, as the
+   big bank's do.
+2. **The lowest tone that is really a note** is taken (`followLowest`, about 1,500 times a
+   second): within `floor` of the loudest tone, between `low` and `high`, standing clear of
+   what most of the filters hold (a pick click rings every filter at once), not dying at the
+   filter's own ring time (a stopped string, a knock), and with something at its octave
+   harmonic (a thump has none; a tone that has held still for 0.12 s is taken
+   as a note without one).
+3. **It is held.** A lower note takes over in about 12 ms; a higher one only when the held
+   note has died away, or when the higher one is `hold` dB louder. So an upstroke that misses
+   the low strings does not move the bass, and a quiet open string left ringing does not keep
+   it for ever.
+4. **Only the note's harmonics go on to be halved.** Each band of the big bank whose tone is
+   not at a harmonic of the held note is faded out. For the first 70 ms of a note the room
+   around each harmonic is four times as wide (nobody can say to the hertz where a note is
+   while the filters ring up), so the bass speaks at once and then cleans up.
+
+What to expect, measured on the made-up guitar of `bass9/PlayedGuitar.h` strummed down, down,
+up, down through E, A, D, G, C, Am, Em, F, Bm, D/F sharp: the right note 98% of the time,
+found 25 to 50 ms after a chord changes (the low E is the slowest), the chord's other notes
+26 to 35 dB down. On Tom's real electric take of 25 November (single notes) it follows the
+line and sounds as the Bass9 copy does. **It has not been heard on a real strummed guitar:
+Tom's first test, on the run sheet, is that.**
+
+Known limits, by nature:
+- The other strings' harmonics that fall on the bass note's own (the octave, the fifth's
+  second harmonic) are part of the bass that comes out: it is a little richer than one string.
+- An open low string left ringing at nearly full level under the next chord IS the lowest
+  note, and the bass stays on it. Damp it, or lower `hold`.
+- A semitone step in the bass (E to F) is the slowest change to follow: the two notes share
+  filters for a few hundredths of a second.
+- A band of the big bank that hears a harmonic of the bass note and another note's partial
+  within about 15 Hz of it cannot split them; it is kept mostly shut.
+
+Where it goes: in the bass chain, with that chain's Input on the electric's socket (cleanest;
+Tom's lean) or the acoustic's. A chain reads its socket before any other chain's volume pedal,
+so the bass hears the guitar whatever the blend pedal is doing. **Not built yet, on Tom's word
+(9 Dec 2026): the expression pedal as the bass level while the effect is on, with the electric
+muted.** He wants to hear the effect on the two raw inputs first and may not need the pedal.
+When it is built: it belongs in `EffectsRack` beside `toeSwitch` (the mirror of it: every
+volume pedal to the heel, the pedal handed to the bass level), not inside the effect.
+
+Tuning it on a real take: the three listening knobs are `floor`, `hold` and `high`. A bass that
+jumps up to a higher note inside a chord wants more `hold`; one that sticks on an old note
+wants less; one that follows hum or handling wants less `floor`; a low note it misses on the
+acoustic (a weak fundamental) wants more `floor`.
 
 ## The delay throw
 
