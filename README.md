@@ -34,6 +34,9 @@ on-screen tips gone). Older steps below may still use a long name for a setting:
 The rig computer itself runs Linux. [docs/linux-setup.md](docs/linux-setup.md) sets one up with a
 single script, including a free trial on the laptop from a USB stick.
 
+A Claude chat picking this project up cold starts at [docs/handover.md](docs/handover.md): where things
+are, how a change gets to Tom, and where to take care.
+
 New to the rig, or building one of your own? [docs/starter-manual.md](docs/starter-manual.md) is the
 first draft of a set-up manual for someone who is not Tom. Chapter 1 (install, and tuning the audio
 for low delay with no glitches) is written; the other chapters are outlines.

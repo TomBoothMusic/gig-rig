@@ -8,6 +8,11 @@ real gear and pastes the app's reports back.
 The design lives in the project's design doc (a Claude Doc, linked from the
 project's instructions). Read it before design decisions; the code follows it.
 
+**New to the project, or short on usage? Read `docs/handover.md` first** (9 Dec 2026): where things are, the
+loop for any change, and the places where a small change can do quiet damage (the audio thread, the
+pitch-following effects, the EQ's sums in three files, saved names, the controller's shared code, the rig
+computer, releases), each with its trap, its check and the safe way to work. Keep its "Open work" list true.
+
 ## Working rules
 
 - **Plain language for Tom.** Anything he reads (README, guides, PR descriptions)
