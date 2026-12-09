@@ -3,6 +3,7 @@
 #include <juce_audio_devices/juce_audio_devices.h>
 
 #include "AudioThreadOs.h"
+#include "SlowBlockWatch.h"
 #include "BreakMusic.h"
 #include "BluetoothChannel.h"
 #include "PreampControl.h"
@@ -200,6 +201,17 @@ public:
     GlitchStats glitchStats() const                 { return glitch.stats(); }
 
     DropoutStats dropoutStats() const;
+
+    /** Two things to try against slow blocks on the rig computer (Linux; 9 Dec 2026; `SlowBlockWatch.h`). Both start off,
+        are remembered in the settings folder's `audio-tuning.txt`, and start the dropout watch afresh when changed. */
+    void setKeepAwake (bool on);
+    void setOneCore (bool on);
+    bool keepAwakeOn() const noexcept               { return awakeWanted; }
+    bool oneCoreOn() const noexcept                 { return oneCoreWanted; }
+    /** Why the last "keep awake" was refused, empty when it was not. */
+    juce::String keepAwakeTrouble() const;
+    static bool speedSwitchesHere() noexcept;
+
     void resetDropoutStats() noexcept;
 
     /** Highest level since the last call, 0..1. Inputs first, then the returns. */
@@ -351,6 +363,8 @@ private:
     std::atomic<juce::int64> threadFaults { 0 }, threadBigFaults { 0 }, threadPushedAside { 0 };
     juce::int64 faultsAtReset = 0, bigFaultsAtReset = 0, pushedAtReset = 0;      // audio thread only
     bool threadCountsStarted = false;                                             // audio thread only
+    SlowBlockWatch slowWatch;                               // what the slow blocks had in common (9 Dec 2026)
+    bool awakeWanted = false, oneCoreWanted = false;        // Tom's two switches (message thread), kept in audio-tuning.txt
     int memoryLockState = 0, memoryLockError = 0;           // 1 locked, -1 refused (message thread, set once in the constructor)
     std::atomic<bool> statsResetRequested { true };
 

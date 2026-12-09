@@ -208,6 +208,12 @@ put_file /etc/udev/rules.d/90-gigrig-usb-awake.rules \
 '# Gig Rig (linux/install.sh): never put USB devices to sleep
 ACTION=="add", SUBSYSTEM=="usb", TEST=="power/control", ATTR{power/control}="on"' && sudo udevadm control --reload || true
 
+# The app may ask the system to keep the processor's cores out of their deep sleep (its "Keep the processor awake"
+# switch, off unless Tom turns it on; 9 Dec 2026). The system only takes that request from root, so the audio group is let in.
+put_file /etc/udev/rules.d/91-gigrig-cpu-awake.rules \
+'# Gig Rig (linux/install.sh): the audio group may ask for the processor to be kept awake
+KERNEL=="cpu_dma_latency", GROUP="audio", MODE="0660"' && { sudo udevadm control --reload; sudo udevadm trigger --name-match=cpu_dma_latency > /dev/null 2>&1; } || true
+
 # power-profiles-daemon would fight the CPU setting, so it is switched off on the rig.
 if [ "$MODE" = rig ] && systemctl list-unit-files power-profiles-daemon.service > /dev/null 2>&1; then
     sudo systemctl disable --now power-profiles-daemon.service > /dev/null 2>&1 || true

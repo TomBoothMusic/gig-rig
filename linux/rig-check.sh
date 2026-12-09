@@ -65,6 +65,9 @@ fi
 if systemctl is-active power-profiles-daemon > /dev/null 2>&1; then warn "The desktop's Power Mode (power-profiles-daemon) is running and can undo the CPU setting: run linux/install.sh again"
 else pass "The desktop's Power Mode is switched off (the rig sets the CPU itself)"; fi
 
+if [ -w /dev/cpu_dma_latency ]; then pass "The app may keep the processor awake (its switch on the Audio tab)"
+else warn "The app may not keep the processor awake (the Audio tab switch will be refused): run linux/install.sh again, then restart"; fi
+
 as="$(cat /sys/module/usbcore/parameters/autosuspend 2>/dev/null || echo '?')"
 if [ "$as" = "-1" ]; then pass "USB power saving off"; else warn "USB power saving is on (autosuspend $as)"; fi
 

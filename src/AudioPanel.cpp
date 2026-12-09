@@ -173,6 +173,31 @@ AudioPanel::AudioPanel (AudioEngine& e)
     sweepButton.onClick   = [this] { engine.measure (sweepSizes); };
     resetButton.onClick   = [this] { engine.resetDropoutStats(); updateDropoutLine(); };
 
+    // Two things to try against slow blocks on the rig computer (Linux only; docs/health-warning.md, "The speed switches").
+    if (AudioEngine::speedSwitchesHere())
+    {
+        speedLabel.setText ("Try against DSP spikes:", juce::dontSendNotification);
+        awakeButton.setToggleState (engine.keepAwakeOn(), juce::dontSendNotification);
+        oneCoreButton.setToggleState (engine.oneCoreOn(), juce::dontSendNotification);
+        awakeButton.setTooltip ("Keeps the processor's cores out of their deep sleep while the app runs. Uses a little more power. The count starts afresh.");
+        oneCoreButton.setTooltip ("Keeps the sound work on one core, so it is never moved to a core that is asleep or busy. The count starts afresh.");
+
+        awakeButton.onClick = [this]
+        {
+            engine.setKeepAwake (awakeButton.getToggleState());
+            const auto trouble = engine.keepAwakeTrouble();
+            speedLabel.setText (trouble.isEmpty() ? juce::String ("Try against DSP spikes:")
+                                                  : "Keep awake was refused (" + trouble + "): run the install line again.", juce::dontSendNotification);
+            updateDropoutLine();
+        };
+
+        oneCoreButton.onClick = [this] { engine.setOneCore (oneCoreButton.getToggleState()); updateDropoutLine(); };
+
+        addAndMakeVisible (speedLabel);
+        addAndMakeVisible (awakeButton);
+        addAndMakeVisible (oneCoreButton);
+    }
+
     glitchButton.setTooltip ("Sends a steady tone out to the mixer and counts every break in it as it comes back. "
                              "Play-through is silent while this is on.");
     glitchButton.setColour (juce::TextButton::buttonOnColourId, style::green.darker (0.3f));
@@ -257,6 +282,16 @@ void AudioPanel::resized()
     resetButton.setBounds (r.removeFromRight (120));
     r.removeFromRight (10);
     dropoutLabel.setBounds (r);
+
+    if (awakeButton.isVisible() || AudioEngine::speedSwitchesHere())
+    {
+        r = row();
+        awakeButton.setBounds (r.removeFromRight (220));
+        r.removeFromRight (10);
+        oneCoreButton.setBounds (r.removeFromRight (200));
+        r.removeFromRight (10);
+        speedLabel.setBounds (r);
+    }
 
     r = row();
     glitchButton.setBounds (r.removeFromLeft (150));

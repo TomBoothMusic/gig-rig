@@ -16,7 +16,7 @@ or a power cut or a bad change spoils something, one press on a USB stick gets h
   sounds, mixer set-ups and the Notes file are all in it.
 - Every file in the app's settings folder (`~/.config/GigRig` on the rig, `AppData\Roaming\GigRig` on Windows) **except**
   `lock.txt`: putting a backup back must never lock the controls.
-- Some settings files belong to one computer: `audio-settings.txt` (the sound device), `loop-timing-2.txt` and
+- Some settings files belong to one computer: `audio-settings.txt` (the sound device), `audio-tuning.txt` (the two speed switches), `loop-timing-2.txt` and
   `driver-delay.txt` (that computer's own measured timing), and since 4 Dec 2026 `health-log.txt`, `clock.txt`, (5 Dec 2026) `brightness.txt` and (6 Dec 2026) `spare-drive.txt`
   (that computer's own health history and clock shift, `docs/health-warning.md`). They are backed up, but put back only on the computer that
   made the backup (its name is the `computer:` line in `About this backup.txt`). So a backup from the laptop can be put

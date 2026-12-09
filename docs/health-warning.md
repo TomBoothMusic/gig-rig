@@ -156,3 +156,63 @@ The cause was not known when this was written. Three things were added so the re
 The same night: on the rig **the interface always wins over the computer's own sound at a start** (and the app keeps looking
 for it for twenty seconds), a device picked by hand opens at the remembered buffer, and with nothing remembered at 128
 rather than the driver's own 512 (`AudioPanel::refreshDevices`, `rememberedBuffer`).
+
+## The speed switches and the slow-block list (9 December 2026)
+
+Written before Tom's second sitting with the W1 (Thursday 10 December), from his three reports of the first night. **Nothing
+here is proven on the W1 yet.** The cause was still open, so this build measures more and gives Tom two switches to try.
+
+### What the first night's figures say
+
+- Average load light (about a third of a block at 96 kHz / 128), yet two to four blocks a second took longer than their own
+  time. No dropouts, almost no late blocks.
+- The extra time was about 2 to 4 ms whatever the buffer (64, 128 or 512), in the effects and the mixer alike, with nothing
+  plugged in. So it is not one effect's own work: something slows or stops the whole thread for a moment.
+- The app's sound code was read through for this: it takes no lock it could wait on (only "try" locks), and its memory is
+  locked in place since build 368.
+- The BIOS power limit and Ubuntu's Power Mode menu on Performance did not cure it, but the Power Mode service was still
+  running then, so the processor's own setting was never proven to be full speed.
+
+### The theories, most likely first (Claude's ranking, not proven)
+
+1. **The processor is slow for a moment when a block starts.** The sound work runs for a third of each 1.3 ms and sleeps for
+   the rest, so the core keeps dropping into a sleep state or a low speed, and the thread is often moved to a core that has
+   been asleep. A core that has just woken, or just been given the thread, runs slowly for a millisecond or two before it
+   is back at full speed. Fits: the same extra time at every buffer size, every part of the work slowed together, light
+   average. Told by: "processor running slowly" and "just moved" counts, and a low "speed at the start of a block".
+   Tried by: **Keep the processor awake**, then **Sound work on one core**.
+2. **The Power Mode service undoing the rig's full-speed setting** (fixed in build 368 once the install line is run again).
+   Told by: the "CPU speed setting" line reading `performance` for both, and "Speed control".
+3. **Something more urgent pushing the thread aside** (an interrupt handler set above it, the graphics driver while Firefox
+   draws the board's page). Told by: "pushed aside" and "clock ran on while the thread did not". Tried by: closing Firefox
+   for one report; then the interrupt priorities (`rtirq`).
+4. **The computer's own firmware stopping every core for a moment** (some mini PCs do). Told by: slow blocks with none of
+   the marks and full speed before and after, on every core alike, both switches no help. Only a BIOS setting or update helps.
+5. **Heat or the power limit holding the whole chip back.** Told by: "Hottest reading" near 90 C or more, speed low on average.
+6. **Memory being fetched** (page faults). Told by: "fetched memory" counts. Should be gone since build 368.
+
+### What the report now says (Linux, in the dropout watch)
+
+- **"Speed switches: ..."**: how the two switches stand, and whether the system took them.
+- **"Looked at N blocks: N slow. The thread changed core N times."**
+- **"Processor speed at the start of a block: nn% of its best on average, nn% at the lowest"**: a short fixed sum is timed at
+  the start of every block against the quickest it has ever run. Near 100% on average is a processor that stays awake.
+- **"Of the slow blocks: ..."**: how many had each mark (a block can have several): processor running slowly (under 60%),
+  just moved to another core, pushed aside, waited for something, fetched memory, clock ran on while the thread did not.
+- **The six slowest blocks**, one line each, with the same facts.
+- **"System", "Speed control", "Sleep states of a core", "Hottest reading"**: how this computer's processor is set up.
+
+All of it is `src/SlowBlockWatch.*` (plain C++, Linux only; checks in the `backup` part of the self-test). The audio thread
+makes four short calls into the system per block for it and waits for nothing; measured at about 3 millionths of a second a block.
+
+### The two switches (Audio tab, Linux only, both OFF until Tom turns them on)
+
+- **Keep the processor awake**: asks the system to keep every core out of its deep sleep while the app runs (the system's
+  `cpu_dma_latency` request; `linux/install.sh` lets the audio group make it, `linux/rig-check.sh` says if it may). Costs a
+  few watts, which matters on a USB bank. It ends by itself if the app stops.
+- **Sound work on one core**: the audio thread stays on the last whole core, so it is never moved.
+
+Each is remembered in the settings folder's `audio-tuning.txt` (keys `keepawake`, `onecore`: on Tom's disk, never rename;
+one computer's own file, never restored from another computer's backup), and changing one starts the dropout watch afresh so
+each report is for one setting. **Whether either becomes the rig's ordinary setting is decided by Tom's reports, not before.**
+
