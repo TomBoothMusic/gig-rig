@@ -237,8 +237,10 @@ Latest build seen published: **build-370**.
   2 to 4 ms whatever the buffer, with no dropouts heard so far. Build 368 added the report lines
   that tell the app's own work from the system holding the thread, locks the app's memory, and
   stops Ubuntu's power menu undoing the CPU speed setting. **Owed: Tom runs `install.sh` again on
-  the W1, restarts, and sends a report at 128** (run sheet step `w1-retest`). Not yet tried: BIOS
-  power limit on Performance, the desktop and browser closed, one chain at a time.
+  the W1, restarts, and sends three reports at 128** (run sheet step `w1-retest`). Build 378 added the
+  slow-block list and two switches to try; `linux/spike-look.sh` and a Claude session on the W1 itself
+  (run sheet step `w1-live`) look while it happens. Theories, ranked, and what may be tried live:
+  `docs/health-warning.md`, its last two sections.
 - **Nothing is proven on the W1 beyond its first night.** The acceptance tests of
   `docs/linux-setup.md` Part D and the spare drive are owed.
 - **Not yet on real hardware:** the plywood test board and the board check, the footswitch

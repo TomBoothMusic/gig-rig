@@ -470,6 +470,8 @@ spare drive and makes two partitions on it, and writes `/etc/gigrig-spare/spare-
 `/usr/local/sbin/gigrig-spare-drive` (a root-owned copy of the script) and `/etc/sudoers.d/gigrig-spare-drive` (the rig's user may run
 that copy with the one word `copy`, no password). Nothing on the main drive's own start-up set-up is changed (`docs/spare-drive.md`).
 
+`linux/spike-look.sh` changes nothing (a look at speeds, sleep states, interrupts and threads while the app plays; `--deep` switches the kernel's tracer on for a minute and off again).
+
 `linux/break-music.sh` (optional, never run by `install.sh`; `--remove` undoes the services):
 
 | What | Where |
