@@ -342,7 +342,7 @@ Tom's Dream '65 captures, a noise gate) the same night, the third (1176-style co
 GE-7-style graphic EQ) and the fourth (delays, spring reverb, tremolo, vibrato, chorus, tap
 tempo) on 24 Nov, a Whammy-style pitch pedal on 25 Nov, and the fifth (plate and room reverbs,
 flanger, Uni-Vibe, channel EQ, acoustic body, response files, a first vocal harmony, the test
-take) and a Cry Baby style wah on 25 Nov; **`docs/effects.md` has
+take) and a Cry Baby style wah on 25 Nov, the chord bass on 9 Dec; **`docs/effects.md` has
 the exact steps, file names and rules. Keep it true.** In short:
 
 1. One effect = one folder `src/effects/<id>/` (plain C++, no JUCE) following
@@ -356,6 +356,13 @@ the exact steps, file names and rules. Keep it true.** In short:
 6. Neural Amp Modeler captures and, possibly, open-source LV2 plug-ins are the
    no-code way to add sounds. Prefer them when they fit. The Amp capture tab
    records an amp pedal for a NAM model (see `docs/effects.md`).
+
+**The chord bass** (9 Dec 2026, Tom's ask; `docs/effects.md`, "The chord bass"; **not heard on a real strummed guitar until Tom says so**):
+effect `chordbass` is the Bass9 copy's own `BassMachine` with `Follow::lowestOnly` on: one bass note under a strummed chord, the chord's lowest,
+an octave down. A small bank of one filter per semitone finds the note (`followLowest`); only bands at its harmonics are halved. **With the mode
+off the machine must be the Bass9 copy to the sample** (a check). Its checks strum the made-up guitar of `bass9/PlayedGuitar.h`. Ids `low`, `high`,
+`floor`, `hold` after every `bass9` id: never rename, only add at the end. **Not built, on Tom's word: the expression pedal as the bass level with
+the electric muted** (it belongs in `EffectsRack` beside `toeSwitch`).
 
 **Checks every effect must pass (in the self-test, so CI enforces them)**
 

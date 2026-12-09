@@ -17,6 +17,7 @@
 #include "buscomp/BusComp.h"
 #include "whammy/Whammy.h"
 #include "bass9/Bass9.h"
+#include "chordbass/ChordBass.h"
 #include "body/AcousticBody.h"
 #include "flanger/Flanger.h"
 #include "harmony/Harmony.h"
@@ -42,6 +43,7 @@ namespace gigrig::fx
 void tubeScreamerChecks (const Check&);
 void driveChecks (const std::string& id, const Check&);
 void bass9Checks (const Check&);
+void chordBassChecks (const Check&);
 void fuzzChecks (const Check&);
 void ampChecks (const Check&);
 void gateChecks (const Check&);
@@ -139,6 +141,8 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<BusComp>(); }, busCompChecks },
         { "bass9",    "Bass9 PRECISION copy", "Bass", "Guitar in, P-bass out: the app's copy of the EHX Bass9 PRECISION patch.",
           [] { return std::make_unique<Bass9>(); }, bass9Checks },
+        { "chordbass", "Chord bass (lowest note)", "Bass", "One bass note under a strummed chord: the same bass as the Bass9 copy, made only from the lowest note you play. Low and High set which notes it follows.",
+          [] { return std::make_unique<ChordBass>(); }, chordBassChecks },
     };
 
     return list;

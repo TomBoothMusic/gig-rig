@@ -23,6 +23,24 @@ namespace
     constexpr double pluckFromHz = 700.0, pluckToHz = 3500.0;
     constexpr double pluckOpen = 4.0, pluckShut = 1.5;  // the top of the guitar's sound jumping to 4 times its recent level opens the pluck fully, under 1.5 times shuts it
     constexpr double pluckMost = 10.0;                  // Pluck at 1 passes the guitar's attack ten times louder than it came in; at 0.5, two and a half times
+    // ---- lowest note only (the chord bass) ----
+    constexpr int followEvery = 8;                      // the note is looked for on every 8th step of the bank (0.67 ms)
+    constexpr double loudestBelowHz = 1000.0;           // "the loudest tone" is looked for under this
+    constexpr double confirmNew = 0.006, confirmLower = 0.012, confirmHigher = 0.025;  // how long a note must stay put before it is believed
+    constexpr double releaseSeconds = 0.040;            // the held note must be gone this long before it is let go
+    constexpr double settledOver = 0.85;                // and one that is to take over must be at least this much of it: there, not on its way out
+    constexpr double fallingUnder = 0.75;               // a band under this much of what it held one ring time ago is ringing down, not hearing a note
+    constexpr double holdGain = 0.4;                    // the held note is kept until it is 8 dB under where a new one would be taken
+    constexpr double followQuietest = 2.0e-6;           // -114 dB: under this nothing is a note
+    constexpr double lowestNoteHz = 69.30;              // the small bank's first filter: the C sharp under the low E, so a dropped D is heard
+    constexpr double highestNoteHz = 400.0;
+    constexpr double noteHalfOfPitch = 0.065, noteHalfLeast = 11.0, noteHalfMost = 11.0;    // how wide its filters are, in Hz either side
+    constexpr double standClear = 2.0;                  // a tone counts only at twice what the middle filter of them all holds
+    constexpr double steadySeconds = 0.12;              // a tone that holds still this long is a note even with no harmonics (a thump has rung out long before)
+    constexpr double octaveLeast = 0.1;                 // a note's octave harmonic is never more than 20 dB under it
+    constexpr double earlySeconds = 0.070;
+    constexpr double sameNote = 0.03;                   // two readings within 3% are the same note (half a semitone)
+    constexpr double stiffness = 1.5e-4;                // a wound string's harmonics run sharp: number h by about half of this times h squared
     constexpr double keepAwake = 1.0e-18;   // far below hearing: stops the filters idling down into slow "denormal" numbers in dead silence
 
     using cd = std::complex<double>;
@@ -182,6 +200,10 @@ void BassMachine::prepare (double sampleRate)
 
     bands.assign ((size_t) maxBands, Band());
     signCoeff = 1.0 - std::exp (-1.0 / (0.002 * innerRate));
+    keepCoeff = 1.0 - std::exp (-1.0 / (0.003 * innerRate));
+    keepSlowCoeff = 1.0 - std::exp (-1.0 / (0.040 * innerRate));
+    followSeconds = followEvery / innerRate;
+    refFall = 1.0 - std::exp (-followSeconds / 0.150);
 
     {   // 2nd order Butterworth low-pass at 3 kHz on the bank's output: an octave below 4.4 kHz needs no more
         smoothHz = std::min (3000.0, 0.4 * innerRate);
@@ -209,6 +231,7 @@ void BassMachine::prepare (double sampleRate)
     pluckSmooth = 1.0 - std::exp (-1.0 / (0.0005 * rate));
 
     buildBands();
+    buildNoteBands();
     buildVoicing();
     reset();
 }
@@ -222,7 +245,18 @@ void BassMachine::reset()
         b.sign = b.signNow = 1.0;
         b.turned = b.turnedNow = { 1.0, 0.0 };
         b.offset = b.wobble = b.share = b.amp = b.size = 0.0;
+        b.keep = b.keepTo = follow.lowestOnly ? 0.0 : 1.0;
     }
+
+    for (auto& n : noteBands)
+    {
+        n.s1 = n.s2 = n.last = n.turn = {};
+        n.size = n.raw = n.rawWas = 0.0;
+        n.tone = n.hz;
+    }
+
+    rootHz = pendingHz = heardRef = 0.0;
+    pendingRuns = goneRuns = fallingRuns = followPhase = 0;
 
     pickup.clear();
     pluckPickup.clear();
@@ -236,6 +270,296 @@ void BassMachine::reset()
     box1 = box2 = box3 = box4 = box5 = bankNow = bankBefore = 0.0;
     histAt = phase = 0;
     gateEnv = gateGain = compEnv = 0.0;
+}
+
+void BassMachine::setFollow (const Follow& f) noexcept
+{
+    if (f.lowestOnly != follow.lowestOnly)
+    {
+        for (auto& b : bands)
+            b.keep = b.keepTo = f.lowestOnly ? 0.0 : 1.0;
+
+        rootHz = pendingHz = heardRef = 0.0;
+        pendingRuns = goneRuns = fallingRuns = followPhase = 0;
+    }
+
+    follow = f;
+}
+
+void BassMachine::buildNoteBands()
+{
+    noteCount = 0;
+
+    for (double hz = lowestNoteHz; hz <= highestNoteHz && noteCount < maxNoteBands; hz *= 1.0594630943592953)
+    {
+        auto& n = noteBands[(size_t) noteCount++];
+        const double half = std::clamp (noteHalfOfPitch * hz, noteHalfLeast, noteHalfMost);
+        const double turn = 2.0 * pi * hz / innerRate, r = std::exp (-2.0 * pi * half / innerRate);
+        n.hz = n.tone = hz;
+        n.halfHz = half;
+        n.pole = std::polar (r, turn);
+        n.centre = std::polar (1.0, turn);
+        n.gain = 1.0 - r;
+        n.perHalfWidth = r / (1.0 - r);
+        n.ringSeconds = 1.0 / (2.0 * pi * half);
+        n.followCoeff = 1.0 - std::exp (-1.0 / (followTime * n.ringSeconds * innerRate));
+        n.lagCoeff = 1.0 - std::exp (-(followEvery / innerRate) / n.ringSeconds);
+        n.perGapDown = half / (hz * (1.0 - 1.0 / 1.0594630943592953));
+        n.perGapUp = half / (hz * 0.0594630943592953);
+    }
+}
+
+void BassMachine::runNoteBands (double x) noexcept
+{
+    for (int k = 0; k < noteCount; ++k)
+    {
+        auto& n = noteBands[(size_t) k];
+        n.s1 = n.gain * x + n.pole * n.s1;
+        n.s2 = n.gain * n.s1 + n.pole * n.s2;
+
+        const cd z = n.s2;
+        const double m = std::sqrt (std::norm (z));
+        const cd d = z * std::conj (n.last);
+        const double nowSize = m * n.size;
+        n.last = z;
+        n.size = m;
+        n.turn += n.followCoeff * (d - n.turn);
+        const cd rot = n.turn * std::conj (n.centre);
+
+        if (nowSize < tiny * tiny || rot.real() < tiny * tiny)
+        {
+            n.raw = 0.0;
+            n.tone = n.hz;
+            continue;
+        }
+
+        // As in the big bank: where the tone really sits, the filter's own loss there put back,
+        // and the tone spoken for only by the filter (or the two) nearest to it.
+        const double offset = std::clamp (rot.imag() / rot.real() * n.perHalfWidth, -4.0, 4.0);
+        const double near = std::max (0.0, 1.0 - std::abs (offset) * (offset < 0.0 ? n.perGapDown : n.perGapUp));
+        n.tone = n.hz + offset * n.halfHz;
+        n.raw = 2.0 * m * (1.0 + offset * offset) * near;
+    }
+}
+
+void BassMachine::followLowest() noexcept
+{
+    const double top = follow.topHz;
+
+    // How loud the loudest tone is (at once on the way up, over 150 ms on the way down), what
+    // the middle filter holds, and what each held about one ring time ago.
+    std::array<double, maxNoteBands> sorted {};
+    double loudest = 0.0;
+    int used = 0;
+
+    for (int k = 0; k < noteCount; ++k)
+    {
+        auto& n = noteBands[(size_t) k];
+        n.rawWas += n.lagCoeff * (n.raw - n.rawWas);
+        n.steadyRuns = n.raw > followQuietest && n.raw > 0.88 * n.rawWas && n.raw < 1.12 * n.rawWas ? std::min (n.steadyRuns + 1, 1 << 20) : 0;
+
+        if (n.hz <= top * 1.06)
+        {
+            sorted[(size_t) used++] = n.raw;
+            loudest = std::max (loudest, n.raw);
+        }
+    }
+
+    if (used == 0)
+    {
+        rootHz = 0.0;
+        return;
+    }
+
+    // "The loudest tone" is the loudest anywhere under 1 kHz, not only among the notes that may
+    // be followed: with a tune on the top strings, mains hum must not become the loudest thing in range.
+    for (int k = 0; k < count && bands[(size_t) k].hz < loudestBelowHz; ++k)
+        loudest = std::max (loudest, bands[(size_t) k].amp);
+
+    std::nth_element (sorted.begin(), sorted.begin() + used / 2, sorted.begin() + used);
+    const double middle = sorted[(size_t) (used / 2)];
+
+    heardRef = loudest > heardRef ? loudest : heardRef + refFall * (loudest - heardRef);
+    const double floor = std::max ({ heardRef * dbToGain (-follow.floorDb), standClear * middle, followQuietest });
+
+    // The held note: how loud it is now, exactly where, and whether it is only ringing down.
+    double rootLevel = 0.0;
+
+    if (rootHz > 0.0)
+    {
+        // Everything within a semitone of the held note is the held note: a fresh strum knocks
+        // the readings about for a moment. Once it has been held for a while its pitch is only
+        // nudged, because a held string does not change note.
+        double weighed = 0.0, was = 0.0;
+
+        for (int k = 0; k < noteCount; ++k)
+        {
+            const auto& n = noteBands[(size_t) k];
+
+            if (n.raw > 0.0 && std::abs (n.tone - rootHz) < 2.0 * sameNote * rootHz)
+            {
+                rootLevel += n.raw;
+                was += n.rawWas;
+                weighed += n.raw * n.tone;
+            }
+        }
+
+        const double weight = rootLevel;
+        heldRuns = std::min (heldRuns + 1, 1 << 20);
+        const bool young = heldRuns * followSeconds < earlySeconds;
+        if (weight > 0.0)
+            rootHz += (young ? 0.15 : 0.01) * (weighed / weight - rootHz);
+
+        // The big bank reads pitch better (its filters higher up are quicker, and it knows a
+        // steady tone from an unsteady one): where it hears the note or its first few
+        // harmonics, they say exactly where the note is.
+        {
+            double sum = 0.0, heard = 0.0;
+
+            for (int k = 0; k < count; ++k)
+            {
+                const auto& b = bands[(size_t) k];
+                if (b.hz > 4.6 * rootHz)
+                    break;
+
+                if (b.amp <= 0.0)
+                    continue;
+
+                const double f = b.hz + b.offset * b.halfHz;
+                const double h = std::round (f / rootHz);
+
+                if (h >= 2.0 && h <= 4.0 && std::abs (f - h * rootHz) < 0.04 * f)
+                {
+                    sum += b.amp * f / h;
+                    heard += b.amp;
+                }
+            }
+
+            if (heard > 0.0)
+                rootHz += (young ? 0.2 : 0.02) * (sum / heard - rootHz);
+        }
+
+        rootSettled = rootLevel <= 1.15 * was;
+
+        goneRuns = rootLevel < floor * holdGain ? goneRuns + 1 : 0;
+        fallingRuns = rootLevel < fallingUnder * was ? fallingRuns + 1 : 0;
+
+        if (goneRuns * followSeconds > releaseSeconds || fallingRuns * followSeconds > 0.008)
+        {
+            rootHz = 0.0;
+            rootLevel = 0.0;
+            goneRuns = fallingRuns = 0;
+        }
+    }
+
+    // Who could take over: the lowest tone that counts as a note, if it is under the held one;
+    // or the lowest one over it that is a good deal louder. With no note held, the lowest.
+    const double takeOver = dbToGain (follow.takeOverDb);
+    double wantHz = 0.0;
+    bool lower = false;
+
+    for (int k = 0; k < noteCount; ++k)
+    {
+        const auto& n = noteBands[(size_t) k];
+
+        if (n.raw <= 0.0 || n.raw < settledOver * n.rawWas || n.tone > top * (1.0 + 0.5 * sameNote) || n.tone < follow.lowHz * (1.0 - 0.5 * sameNote))
+            continue;
+
+        // A tone between two semitones is shared by their filters.
+        double heard = n.raw;
+        if (k + 1 < noteCount && std::abs (noteBands[(size_t) (k + 1)].tone - n.tone) < 0.5 * sameNote * n.tone)
+            heard += noteBands[(size_t) (k + 1)].raw;
+
+        if (heard < floor)
+            continue;
+
+        // A string always sounds its octave harmonic too. A thump from a hand on the strings
+        // or a finger leaving a fret is a low tone with nothing over it: not a note. A tone
+        // that has held still for a good while is no thump, whatever is over it.
+        if (n.steadyRuns * followSeconds < steadySeconds)
+        {
+            double octave = 0.0;
+            const double at = 2.0 * n.tone;
+
+            for (int j = 0; j < count; ++j)
+            {
+                const auto& b = bands[(size_t) j];
+                if (b.hz - b.halfHz - sameNote * at > at)
+                    break;
+
+                if (std::abs (b.hz - at) < b.halfHz + sameNote * at)
+                    octave = std::max (octave, b.trim * b.size);
+            }
+
+            if (octave < octaveLeast * heard)
+                continue;
+        }
+
+        if (rootHz <= 0.0 || n.tone < rootHz * (1.0 - sameNote))
+        {
+            wantHz = n.tone;
+            lower = true;
+            break;
+        }
+
+        if (rootSettled && n.tone > rootHz * (1.0 + 2.0 * sameNote) && heard > rootLevel * takeOver)
+        {
+            wantHz = n.tone;
+            break;
+        }
+    }
+
+    if (wantHz > 0.0)
+    {
+        if (pendingRuns > 0 && std::abs (wantHz - pendingHz) < sameNote * pendingHz)
+            ++pendingRuns;
+        else
+            pendingRuns = 1;
+
+        pendingHz = wantHz;
+
+        if (pendingRuns * followSeconds >= (rootHz <= 0.0 ? confirmNew : (lower ? confirmLower : confirmHigher)))
+        {
+            rootHz = wantHz;
+            pendingRuns = goneRuns = fallingRuns = heldRuns = 0;
+        }
+    }
+    else
+        pendingRuns = 0;
+
+    // What is let through: only the bands whose tone sits at a harmonic of the held note.
+    // For the first moments of a note the filters are still ringing up and nobody can say to
+    // the hertz where it is, so the room around each harmonic starts four times as wide and
+    // closes in over 70 ms: the note speaks at once, a little blurred, and then cleans up.
+    const double heldFor = heldRuns * followSeconds;
+    openQuickly = heldFor < earlySeconds;
+    const double early = heldFor < earlySeconds ? 1.0 + 3.0 * (1.0 - heldFor / earlySeconds) : 1.0;
+    for (int k = 0; k < count; ++k)
+    {
+        auto& b = bands[(size_t) k];
+
+        if (rootHz <= 0.0)
+        {
+            b.keepTo = 0.0;
+            continue;
+        }
+
+        const double f = b.hz + b.offset * b.halfHz;
+        const double h = std::round (f / rootHz);
+
+        if (h < 1.0)
+        {
+            b.keepTo = 0.0;
+            continue;
+        }
+
+        // A stiff string's harmonics run sharp, more the higher they are, so the room allowed
+        // grows upward; but never so wide that the gaps between harmonics fill in.
+        const double sharp = 0.5 * stiffness * h * h * h * rootHz;
+        const double centre = h * rootHz + 0.5 * sharp;
+        const double room = std::min ((4.0 + 0.02 * f) * early + 0.5 * sharp, 0.25 * rootHz);
+        b.keepTo = std::clamp ((1.5 * room - std::abs (f - centre)) / (0.5 * room), 0.0, 1.0);
+    }
 }
 
 void BassMachine::setSettings (const BassSettings& s)
@@ -396,11 +720,19 @@ void BassMachine::buildVoicing()
 double BassMachine::runBank (double x, double sub) noexcept
 {
     const bool wantTwo = sub > 0.0;
+    const bool lowest = follow.lowestOnly;
     double one = 0.0, two = 0.0;
 
     for (int k = 0; k < count; ++k)
     {
         auto& b = bands[(size_t) k];
+
+        // Shut quickly, open slowly (except at the start of a note): a band that hears a
+        // harmonic of the note and another note's at once reads now one, now the other, and
+        // would flutter in and out; this way it stays mostly shut.
+        if (lowest)
+            b.keep += (b.keepTo < b.keep || openQuickly ? keepCoeff : keepSlowCoeff) * (b.keepTo - b.keep);
+
         b.s1 = b.gain * x + b.pole * b.s1;
         b.s2 = b.gain * b.s1 + b.pole * b.s2;
 
@@ -464,7 +796,8 @@ double BassMachine::runBank (double x, double sub) noexcept
         }
 
         b.amp = amp;
-        one += amp * b.signNow * b.lined.real();
+        const double out = lowest ? amp * b.keep : amp;
+        one += out * b.signNow * b.lined.real();
 
         if (wantTwo)
         {
@@ -496,8 +829,17 @@ double BassMachine::runBank (double x, double sub) noexcept
             }
 
             b.turnedNow += signCoeff * (b.turned - b.turnedNow);
-            two += amp * std::sqrt (stretch) * (b.turnedNow * u).real();
+            two += out * std::sqrt (stretch) * (b.turnedNow * u).real();
         }
+    }
+
+    if (lowest)
+        runNoteBands (x);
+
+    if (lowest && ++followPhase >= followEvery)
+    {
+        followPhase = 0;
+        followLowest();
     }
 
     return (1.0 - sub) * one + sub * two;

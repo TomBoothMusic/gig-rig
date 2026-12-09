@@ -34,7 +34,7 @@ namespace
         { "room", pedalRack, 0x3a4652 }, { "harmony", pedalRack, 0x4a3a6e }, { "ir", pedalRack, 0x4f4436 }, { "body", pedalStomp, 0x8a5a2b },
         { "eq", pedalSliders, 0xc9d2d8 }, { "gate", pedalStomp, 0x6b7480 },
         { "bd", pedalStomp, 0x2f6fd0 }, { "klon", pedalStomp, 0xb89b4a }, { "ts", pedalStomp, 0x3fa35a }, { "marshall", pedalStomp, 0x26262a },
-        { "fuzz", pedalStomp, 0xb23a2e }, { "boost", pedalStomp, 0xe6e6e2 }, { "bass9", pedalStomp, 0x1c1c1f },
+        { "fuzz", pedalStomp, 0xb23a2e }, { "boost", pedalStomp, 0xe6e6e2 }, { "bass9", pedalStomp, 0x1c1c1f }, { "chordbass", pedalStomp, 0x1c1c1f },
         { "amp", pedalAmp, 0x20201f },
         { "wah", pedalRocker, 0x1b1b1d }, { "whammy", pedalRocker, 0xb3202a }, { "volume", pedalRocker, 0x5a6068 },
         { "flanger", pedalStomp, 0x7d4bc2 }, { "chorus", pedalStomp, 0x5db6e8 }, { "vibrato", pedalStomp, 0x2aa39a }, { "univibe", pedalStomp, 0x3b3f46 },

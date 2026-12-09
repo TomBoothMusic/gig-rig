@@ -110,6 +110,7 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **LM Gain**, **HM Gain** | The Channel EQ's low-mid and high-mid boost or cut (LMF and HMF are where they sit). |
 | **Toe**, **Toe F**, **Heel** | Where a rocker pedal is now (drag the treadle up for toe), and the wah's frequency at the toe and the heel. |
 | **Track**, **Vol**, **CTRL 1 Sub**, **CTRL 2 Tone**, **Lo Mid** | The bass machine's tracking speed, level, sub octave mix, tone and low-mid. |
+| **Low**, **High**, **Floor**, **Hold** | The chord bass only (the bass that follows the lowest note of a chord). Low and High: the lowest and highest note it will follow, in Hz. Floor: how far under the loudest note a tone can be and still count as played, in dB. Hold: how much louder a higher note must be to take the bass over from the note it is holding, in dB. |
 | **Harmony**, **Voice 2**, **Level 2** | The vocal harmony's first voice, its second voice and the second voice's level. |
 | **Reverberation Time**, **Input Filter**, **Equalizer**, **Blend**, **Pre Delay** | The plate's boxes: decay (the gauge with the red line, dragged up and down), the HPF, tone, and the pre-delay and mix. Its meter is only lit: the plate has no reading for it. |
 | **Treble** (the booster) | Its Bright setting, as a white booster pedal prints it. **Gain** is the boost. |

@@ -631,7 +631,7 @@ MovedToMixer moveToMixer (const SongSounds& song, const juce::StringArray& chain
 
         const auto& model = r.model[(size_t) c];
 
-        if (std::any_of (model.slots.begin(), model.slots.end(), [] (const fx::SlotModel& s) { return s.type == "amp" || s.type == "bass9"; }))
+        if (std::any_of (model.slots.begin(), model.slots.end(), [] (const fx::SlotModel& s) { return s.type == "amp" || s.type == "bass9" || s.type == "chordbass"; }))
             continue;
 
         const auto words = "chain " + juce::String (c + 1);
