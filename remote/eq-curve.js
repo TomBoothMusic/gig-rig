@@ -319,6 +319,9 @@ GR.eqCurve = (key, block, o, rta) =>
         else
             lastTap = ! was || was.moved ? { key: '', i: -1, at: 0 } : { key, i: was.i, at: now };
 
+        // One finger and the Adjust knob (Tom, 9 Dec 2026: the board's own screen may take one finger only): touching a point
+        // hands its Q to the knob, so drag the point for Freq and Gain, then turn Adjust for its width.
+        if (was) GR.ui.eqAdjQ = key;
         GR.render();
     };
 
@@ -388,6 +391,16 @@ GR.eqCurve = (key, block, o, rta) =>
 
     const liveWords = { ch: { before: 'Pre', after: 'Post' }, out: { before: 'Pre', after: 'Post' } };
 
+    // The three sliders of the picked band. After a point was touched the Adjust knob is handed its Q (a cut has none: its Freq).
+    const freqEl = slider (b.f, 'Freq'), gainEl = b.g ? slider (b.g, 'Gain') : null, qEl = b.q ? slider (b.q, 'Q') : null;
+
+    if (GR.ui.eqAdjQ === key)
+    {
+        GR.ui.eqAdjQ = null;
+        const el = qEl || freqEl;
+        if (el && el.dataset.adj) setTimeout (() => { if (el.isConnected) GR.pickAdjust (el.dataset.adj); }, 0);
+    }
+
     // Full: the same EQ popped out to fill the whole screen (Tom, 3 Dec 2026: walking the room at soundcheck
     // with the tablet). Same control, same orders, only bigger; Close or Escape puts it back in its page.
     const full = GR.ui.eqFull === key;
@@ -405,9 +418,7 @@ GR.eqCurve = (key, block, o, rta) =>
         h ('div', { class: 'eq-side' },
             h ('div', { class: 'chips eq-bands' }, chipEls),
             h ('div', { class: 'eq-band' },
-                slider (b.f, 'Freq'),
-                b.g ? slider (b.g, 'Gain') : null,
-                b.q ? slider (b.q, 'Q') : null),
+                freqEl, gainEl, qEl),
             rta ? h ('div', { class: 'eq-rta' },
                 h ('span', { class: 'hint', text: 'RTA' }),
                 GR.chips ([{ id: 'off', label: 'Off' }, { id: 'before', label: liveWords[rta.where].before }, { id: 'after', label: liveWords[rta.where].after }], mode,
