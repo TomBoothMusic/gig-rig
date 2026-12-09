@@ -576,6 +576,8 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
 .eq-readout { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; min-height: 28px; font-variant-numeric: tabular-nums; }
 .eq-readout i, .eq-chip i { width: 12px; height: 12px; border-radius: 50%; flex: none; display: inline-block; }
 .eq-readout b { font-size: 16px; } .eq-readout span { font-size: 16px; font-weight: 600; }
+.eq-readout .eq-pick { padding: 7px 12px; min-width: 64px; text-align: center; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; touch-action: manipulation; }
+.eq-readout .eq-pick.adj-on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .eq-chip { display: inline-flex; align-items: center; gap: 6px; }
 .eq-bands .chip { padding: 6px 12px; }
 .eq-band { display: flex; flex-direction: column; gap: 10px; }

@@ -126,6 +126,33 @@ GR.eqCurve = (key, block, o, rta) =>
     const grid = s ('g', { class: 'eq-grid' }), live = s ('path', { class: 'eq-live' }), fill = s ('path', { class: 'eq-fill' }), line = s ('path', { class: 'eq-line' }), dots = s ('g');
     svg.append (grid, live, fill, line, dots);
     const readout = h ('div', { class: 'eq-readout' });
+
+    // The three figures above the graph are buttons for the Adjust knob (Tom, 9 Dec 2026: Freq, Gain and Q must be in reach
+    // without scrolling on the board's screen, where the sliders are below the graph): touch one, turn the knob. They only
+    // hand the knob the slider of the same setting (knobKeys, filled where the sliders are made), so there is one way in.
+    let knobKeys = {};
+    const pick = (what, text) =>
+    {
+        const el = h ('span', { class: 'eq-pick' + (knobKeys[what] && GR.adj.key === knobKeys[what] ? ' adj-on' : ''), text });
+        el.dataset.what = what;
+        if (knobKeys[what]) el.dataset.adj = knobKeys[what];
+        return el;
+    };
+    const lightReadout = () => readout.querySelectorAll ('.eq-pick').forEach ((el) =>
+    {
+        const k = knobKeys[el.dataset.what];
+        if (k) el.dataset.adj = k;
+        el.classList.toggle ('adj-on', !! k && GR.adj.key === k);
+    });
+    readout.addEventListener ('pointerdown', (ev) =>
+    {
+        const el = ev.target.closest ? ev.target.closest ('.eq-pick') : null;
+        const k = el && knobKeys[el.dataset.what];
+        if (! k) return;
+        GR.ui.eqAdjWhat = el.dataset.what;
+        GR.pickAdjust (k);
+        lightReadout();
+    });
     const box = h ('div', { class: 'eq-box' + (block.on ? '' : ' off') }, svg);
 
     let W = 600, H = 280;
@@ -193,9 +220,9 @@ GR.eqCurve = (key, block, o, rta) =>
         const b = bands[picked];
         readout.replaceChildren (
             h ('i', { style: { background: b.colour } }), h ('b', { text: b.name }),
-            h ('span', { text: isOff (b) ? 'off' : hzText (v[b.f]) }),
-            b.g ? h ('span', { text: dbText (v[b.g]) }) : null,
-            b.q ? h ('span', { text: 'Q ' + Number (v[b.q]).toFixed (2) }) : null);
+            pick ('f', isOff (b) ? 'off' : hzText (v[b.f])),
+            b.g ? pick ('g', dbText (v[b.g])) : null,
+            b.q ? pick ('q', 'Q ' + Number (v[b.q]).toFixed (2)) : null);
     };
 
     const size = () =>
@@ -319,6 +346,9 @@ GR.eqCurve = (key, block, o, rta) =>
         else
             lastTap = ! was || was.moved ? { key: '', i: -1, at: 0 } : { key, i: was.i, at: now };
 
+        // One finger and the Adjust knob (Tom, 9 Dec 2026: the board's own screen may take one finger only): touching a point
+        // hands its Q to the knob, so drag the point for Freq and Gain, then turn Adjust for its width.
+        if (was) GR.ui.eqAdjQ = key;
         GR.render();
     };
 
@@ -388,6 +418,27 @@ GR.eqCurve = (key, block, o, rta) =>
 
     const liveWords = { ch: { before: 'Pre', after: 'Post' }, out: { before: 'Pre', after: 'Post' } };
 
+    // The three sliders of the picked band. After a point was touched the Adjust knob is handed one of them: its Q at first
+    // (a cut has none: its Freq), and after Tom touched Gain or Freq here, that one for every point he touches next
+    // (Tom, 9 Dec 2026: "touch the EQ point and then use the adjust knob to turn the gain up and down").
+    const freqEl = slider (b.f, 'Freq'), gainEl = b.g ? slider (b.g, 'Gain') : null, qEl = b.q ? slider (b.q, 'Q') : null;
+    const knobHas = { f: freqEl, g: gainEl, q: qEl };
+
+    Object.keys (knobHas).forEach ((what) =>
+    {
+        if (! knobHas[what]) return;
+        knobKeys[what] = knobHas[what].dataset.adj;
+        knobHas[what].addEventListener ('pointerdown', () => { GR.ui.eqAdjWhat = what; setTimeout (lightReadout, 0); }, true);
+    });
+    lightReadout();
+
+    if (GR.ui.eqAdjQ === key)
+    {
+        GR.ui.eqAdjQ = null;
+        const el = knobHas[GR.ui.eqAdjWhat || 'q'] || qEl || freqEl;
+        if (el && el.dataset.adj) setTimeout (() => { if (el.isConnected) { GR.pickAdjust (el.dataset.adj); lightReadout(); } }, 0);
+    }
+
     // Full: the same EQ popped out to fill the whole screen (Tom, 3 Dec 2026: walking the room at soundcheck
     // with the tablet). Same control, same orders, only bigger; Close or Escape puts it back in its page.
     const full = GR.ui.eqFull === key;
@@ -405,9 +456,7 @@ GR.eqCurve = (key, block, o, rta) =>
         h ('div', { class: 'eq-side' },
             h ('div', { class: 'chips eq-bands' }, chipEls),
             h ('div', { class: 'eq-band' },
-                slider (b.f, 'Freq'),
-                b.g ? slider (b.g, 'Gain') : null,
-                b.q ? slider (b.q, 'Q') : null),
+                freqEl, gainEl, qEl),
             rta ? h ('div', { class: 'eq-rta' },
                 h ('span', { class: 'hint', text: 'RTA' }),
                 GR.chips ([{ id: 'off', label: 'Off' }, { id: 'before', label: liveWords[rta.where].before }, { id: 'after', label: liveWords[rta.where].after }], mode,

@@ -539,6 +539,14 @@ the recording mix.
   or both may be anywhere on the graph. It suits a phone on its side and bigger screens; with a
   phone upright the graph is narrow, so use the Q slider. With a mouse, the wheel over the
   graph does the same.
+- **One finger and the Adjust knob** (Tom's ask, 9 Dec 2026): touching or dragging a point hands
+  that band's **Q** to the Adjust knob (a cut has no Q, so its Freq). Drag the point for Freq and
+  Gain, then turn Adjust for its width; push for fine steps. The three figures above the graph (Freq, Gain, Q) are buttons
+  for the knob: touch one and the knob has it, and it stays on that setting for every point touched
+  after, until another is touched. The one the knob has is lit. They are there because on the board's
+  own screen the sliders are below the graph, out of sight without scrolling. This is the way on a screen that
+  takes only one finger at a time, which the board's own screen may be: **nothing on the page
+  needs two fingers**, and anything new that uses two must have a one-finger or Adjust way too.
 - **RTA**, the live picture of the sound (channels and outputs): the blue shape behind the curve shows how
   loud the sound is from the lowest notes on the left to the highest on the right. Choose
   **Pre** (before the EQ), **Post** (after it) or **Off**. It jumps up at once and falls back slowly, so
