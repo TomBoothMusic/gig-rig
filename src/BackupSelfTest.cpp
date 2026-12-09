@@ -1,6 +1,7 @@
 #include "Backup.h"
 #include "Health.h"
 #include "HealthLog.h"
+#include "SlowBlockWatch.h"
 
 #include <functional>
 
@@ -339,6 +340,55 @@ void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& c
         check (h.reportText (noon).contains ("HEALTH HISTORY") && log.reportText (t).contains ("late blocks 1, driver dropouts 2"), "health history: the report lists the days");
         check (Backup::machineSettings().contains (HealthLog::fileName) && Backup::machineSettings().contains ("clock.txt"),
                "health history: its file and the clock's belong to one computer, so a backup from the laptop never brings them to the rig");
+
+        // ---- what a slow block looked like (9 Dec 2026, the W1's spikes; `SlowBlockWatch.h`) ----
+        {
+            using W = SlowBlockWatch;
+            W::Row r;
+            r.wallMs = 2.4; r.workedMs = 2.35; r.core = 5; r.coreBefore = 5;
+            check (W::flagsFor (r, 1.333) == 0, "slow blocks: a block that was simply long has none of the marks");
+            r.speedStart = 0.3f;
+            check (W::flagsFor (r, 1.333) == W::slowCpu, "slow blocks: the processor at a third of its speed is marked as running slowly");
+            r.speedStart = 1.0f; r.coreBefore = 11; r.pushed = 1; r.waited = 2; r.faults = 3; r.workedMs = 0.4;
+            check (W::flagsFor (r, 1.333) == (W::moved | W::pushedAside | W::waitedFor | W::fetched | W::held),
+                   "slow blocks: moved, pushed aside, waited, fetched memory and held up are each marked");
+            r.coreBefore = -1; r.pushed = r.waited = r.faults = 0; r.workedMs = 2.2;
+            check (W::flagsFor (r, 1.333) == 0, "slow blocks: the first block has no core before it, so it is not called moved, and a small gap is not held up");
+
+            W::Row rows[W::numWorst];
+            int count = 0;
+
+            for (double ms : { 3.0, 9.0, 1.0, 5.0, 7.0, 2.0, 8.0, 0.5, 6.0 })
+            {
+                W::Row x;
+                x.wallMs = ms;
+                W::keepWorst (rows, count, x);
+            }
+
+            check (count == W::numWorst && rows[0].wallMs == 9.0 && rows[1].wallMs == 8.0 && rows[2].wallMs == 7.0 && rows[3].wallMs == 6.0
+                     && rows[4].wallMs == 5.0 && rows[5].wallMs == 3.0, "slow blocks: the six longest are kept, longest first");
+
+            W live;
+            live.begin();
+            live.end (0.001, 0.0005, 1.0);
+            live.begin();
+            live.end (0.001, 0.003, 2.0);
+            const auto sum = live.summary();
+           #if JUCE_LINUX
+            check (sum.supported && sum.blocks == 2 && sum.slow == 1 && sum.worstCount == 1 && sum.worst[0].loadPercent > 299.0 && sum.worst[0].loadPercent < 301.0
+                     && sum.meanSpeed > 0.0 && sum.meanSpeed <= 1.0 && sum.bestSumNs > 0.0,
+                   "slow blocks: on Linux every block is counted, a block over its time is kept, and the processor's speed is measured");
+            live.reset();
+            live.begin();
+            live.end (0.001, 0.0005, 3.0);
+            check (live.summary().blocks == 1 && live.summary().slow == 0, "slow blocks: a reset starts the count afresh");
+            check (! live.oneCoreWanted() && CpuAwake::state() == 0, "slow blocks: both speed switches are off until they are asked for");
+           #else
+            check (! sum.supported && sum.blocks == 0 && CpuAwake::hold (true) == 0 && SlowBlockWatch::coreToUse() == -1,
+                   "slow blocks: off Linux the watch and both switches do nothing");
+           #endif
+            check (Backup::machineSettings().contains ("audio-tuning.txt"), "slow blocks: the two switches belong to one computer, so a backup from the laptop never brings them to the rig");
+        }
 
         // ---- the clock (4 Dec 2026): the computer's time, shifted by hand, the shift remembered ----
         rigclock::fileOverride = base.getChildFile ("clock.txt");

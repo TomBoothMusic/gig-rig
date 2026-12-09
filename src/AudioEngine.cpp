@@ -159,6 +159,49 @@ LatencyRow summarisePings (const std::vector<std::vector<PingHit>>& pings, int n
 }
 
 //==============================================================================
+namespace
+{
+    // The two speed switches, one computer's own file (Backup::machineSettings). Its words are on Tom's disk: never rename.
+    juce::File tuningFile()
+    {
+        return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                   .getChildFile ("GigRig").getChildFile ("audio-tuning.txt");
+    }
+}
+
+bool AudioEngine::speedSwitchesHere() noexcept
+{
+   #if JUCE_LINUX
+    return true;
+   #else
+    return false;
+   #endif
+}
+
+void AudioEngine::setKeepAwake (bool on)
+{
+    awakeWanted = on;
+    CpuAwake::hold (on);
+    tuningFile().getParentDirectory().createDirectory();
+    tuningFile().replaceWithText ("keepawake=" + juce::String (awakeWanted ? 1 : 0) + "\nonecore=" + juce::String (oneCoreWanted ? 1 : 0) + "\n");
+    resetDropoutStats();
+}
+
+void AudioEngine::setOneCore (bool on)
+{
+    oneCoreWanted = on;
+    slowWatch.setOneCore (on);
+    tuningFile().getParentDirectory().createDirectory();
+    tuningFile().replaceWithText ("keepawake=" + juce::String (awakeWanted ? 1 : 0) + "\nonecore=" + juce::String (oneCoreWanted ? 1 : 0) + "\n");
+    resetDropoutStats();
+}
+
+juce::String AudioEngine::keepAwakeTrouble() const
+{
+    const int state = CpuAwake::state();
+    return awakeWanted && state < 0 ? juce::String (std::strerror (-state)) : juce::String();
+}
+
 AudioEngine::AudioEngine()
 {
    #if JUCE_LINUX
@@ -170,6 +213,19 @@ AudioEngine::AudioEngine()
     {
         memoryLockState = mlockall (MCL_CURRENT | MCL_FUTURE | MCL_ONFAULT) == 0 ? 1 : -1;     // ONFAULT: only what is in use, so a big reserved loop buffer costs nothing until it is filled
         memoryLockError = memoryLockState == -1 ? errno : 0;
+
+        // Tom's two switches against slow blocks, as he left them (both off until he turns one on).
+        juce::StringArray lines;
+        lines.addLines (tuningFile().loadFileAsString());
+
+        for (const auto& line : lines)
+        {
+            const auto key = line.upToFirstOccurrenceOf ("=", false, false).trim();
+            const bool on = line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue() != 0;
+
+            if (key == "keepawake" && on)     { awakeWanted = true; CpuAwake::hold (true); }
+            else if (key == "onecore" && on)  { oneCoreWanted = true; slowWatch.setOneCore (true); }
+        }
     }
    #endif
 
@@ -626,6 +682,7 @@ void AudioEngine::resetDropoutStats() noexcept
     statsSince = juce::Time::getCurrentTime();
     driverDropoutsAtReset = device != nullptr ? juce::jmax (0, device->getXRunCount()) : 0;
     statsResetRequested.store (true);
+    slowWatch.reset();
 }
 
 DropoutStats AudioEngine::dropoutStats() const
@@ -893,11 +950,13 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
     clock_gettime (CLOCK_THREAD_CPUTIME_ID, &cpuBefore);
    #endif
 
+    slowWatch.begin();
     processBlock (inputs, numIns, outputs, numOuts, numSamples);
 
     if (counting && period > 0.0)
     {
         const auto load = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - startTicks) / period;
+        slowWatch.end (period, load * period, (double) samplesCounted / currentSampleRate);
 
         samplesCounted += numSamples;
         blocksCounted.fetch_add (1, std::memory_order_relaxed);
@@ -1742,6 +1801,42 @@ juce::String AudioEngine::dropoutText() const
             };
             add ("  CPU speed setting: " + readAll ("scaling_governor") + "; power preference: " + readAll ("energy_performance_preference")
                  + " (the rig wants performance for both).");
+        }
+        {
+            // What the slow blocks had in common, and what the processor is set up to do (9 Dec 2026, `SlowBlockWatch.h`).
+            const auto w = slowWatch.summary();
+            const auto n = [] (std::int64_t v) { return juce::String ((juce::int64) v); };
+            const auto pc = [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; };
+
+            add ("  Speed switches: keep the processor awake " + juce::String (awakeWanted ? (CpuAwake::state() == 1 ? "ON" : "asked, REFUSED") : "off")
+                   + "; sound work on one core " + (oneCoreWanted ? (w.oneCore >= 0 ? "ON (core " + juce::String (w.oneCore) + ")"
+                                                                                    : w.oneCoreError != 0 ? "asked, REFUSED (" + juce::String (std::strerror (w.oneCoreError)) + ")"
+                                                                                                          : juce::String ("asked"))
+                                                                  : juce::String ("off")) + ".");
+
+            if (w.supported)
+            {
+                add ("  Looked at " + n (w.blocks) + " blocks: " + n (w.slow) + " slow. The thread changed core " + n (w.moves) + " times.");
+                add ("  Processor speed at the start of a block: " + pc (w.meanSpeed) + " of its best on average, " + pc (w.lowestSpeed)
+                       + " at the lowest (test sum's best time " + juce::String (w.bestSumNs, 0) + " ns).");
+                add ("  Of the slow blocks: processor running slowly in " + n (w.slowCpu) + ", just moved to another core in " + n (w.slowMoved)
+                       + ", pushed aside in " + n (w.slowPushed) + ", waited for something in " + n (w.slowWaited) + ", fetched memory in " + n (w.slowFetched)
+                       + ", clock ran on while the thread did not in " + n (w.slowHeld) + ", none of these in " + n (w.slowPlain) + ".");
+
+                for (int i = 0; i < w.worstCount; ++i)
+                {
+                    const auto& r = w.worst[i];
+                    add ("    " + juce::String (i + 1) + ". " + juce::String (r.wallMs, 2) + " ms (" + juce::String (juce::roundToInt (r.loadPercent)) + "%) at "
+                           + juce::String ((int) r.atSeconds / 60) + ":" + juce::String ((int) r.atSeconds % 60).paddedLeft ('0', 2)
+                           + ": worked " + juce::String (r.workedMs, 2) + " ms, core " + juce::String (r.core)
+                           + (r.coreBefore >= 0 && r.coreBefore != r.core ? " (from " + juce::String (r.coreBefore) + ")" : juce::String())
+                           + ", speed " + pc (r.speedStart) + " then " + pc (r.speedEnd)
+                           + ", pushed aside " + juce::String (r.pushed) + ", waited " + juce::String (r.waited) + ", memory fetched " + juce::String (r.faults));
+                }
+            }
+
+            for (const auto& line : processorFacts())
+                add ("  " + juce::String (line));
         }
         add (juce::String ("  Memory: ") + (memoryLockState == 1 ? juce::String ("locked in place (never fetched from the drive mid-song).")
                                           : memoryLockState == -1 ? "NOT locked (the system said: " + juce::String (std::strerror (memoryLockError)) + ")."

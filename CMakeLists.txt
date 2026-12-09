@@ -113,6 +113,7 @@ target_sources(GigRig PRIVATE
     src/AmpModels.cpp
     src/AudioEngine.cpp
     src/AudioThreadOs.cpp
+    src/SlowBlockWatch.cpp
     src/AudioPanel.cpp
     src/BoardInput.cpp
     src/BoardKnobs.cpp
