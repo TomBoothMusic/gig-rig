@@ -2089,7 +2089,7 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
                 return "The mixer is off, so there is nothing to mute here.";
 
             mixer.setFohMute (on);
-            answer = on ? "FOH muted. The break music and Bluetooth play on, and the monitors and in-ears stay live." : "FOH live again.";
+            answer = on ? "FOH muted: the main mix and the fills are silent, break music too. The monitors and in-ears stay live." : "FOH live again.";
             return {};
         }
 

@@ -931,15 +931,16 @@ level, EQ and delay, and one hand still turns the whole room up, down or off.
   the fill at +5. The balance between them stays where you set it.
 - **The break music and Bluetooth are under the fader too** (Tom: the balance between his
   playing and the break music is set once at home, so it must hold when the room is turned up).
-- **Mute** (the button under the strip, a push of ENC 1) silences **your live mix** on the main
-  mix and on both fills: every channel, loop, reverb and delay. **The break music and Bluetooth
-  play on**, and the monitors and in-ears stay live. It is for a set break: the room hears the
-  break music, no forgotten delay speaker plays what you are doing, and you hear yourself in the
-  wedge or in-ears to try a song. While it is on, **playing does not fade the break music**, and
-  a red **FOH MUTED** chip shows on every screen (a tap on it unmutes). To silence the break
-  music as well, use its own fader or Stop.
-- **Mute inputs is the other end.** Mute inputs silences what comes in, so the monitors go
-  quiet too; the FOH mute silences what goes out to the audience and leaves the monitors alone.
+- **Mute** (the button under the strip, a push of ENC 1) is the fader at nothing: **everything
+  to the audience goes silent**, on the main mix and on both fills, **the break music and
+  Bluetooth too** (Tom's pick, 10 Dec 2026: one quick knob that mutes the whole room). The
+  monitors and in-ears stay live, so in a set break you can hear yourself in the wedge or
+  in-ears, and no forgotten delay speaker plays what you are doing. While it is on, **playing
+  does not fade the break music**, so the music is back as it was when you unmute. A red
+  **FOH MUTED** chip shows on every screen (a tap on it unmutes).
+- **Mute inputs is the other end.** Mute inputs silences what comes in (so the monitors go
+  quiet too) and leaves the break music playing to the room; the FOH mute silences what goes
+  out to the room and leaves the monitors alone.
 - **Where it is.** Mixer, **Outputs**: the first strip, **FOH**. It has no page (nothing to set
   but the level). On the board **ENC 1** turns it 1 dB a click and a push mutes it; the Main
   strip's own fader is then only on the screen.

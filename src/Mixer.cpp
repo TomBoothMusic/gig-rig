@@ -2711,7 +2711,7 @@ juce::String Mixer::reportText() const
     if (lastVenueNote.isNotEmpty())
         t << "Last venue load: " << lastVenueNote << "\n";
 
-    t << "FOH fader: " << dbText (now.fohDb) << (fohMute.load() ? ", MUTED (the live mix is silent on the main mix and the fills; break music and Bluetooth play on, monitors and in-ears stay live)" : ", not muted")
+    t << "FOH fader: " << dbText (now.fohDb) << (fohMute.load() ? ", MUTED (the main mix and the fills are silent, break music and Bluetooth too; monitors and in-ears stay live)" : ", not muted")
       << " (over the main mix and both fills; a fill that follows the main mix takes it between the main output's compressors and its EQ)\n";
     t << "Mute inputs: " << (inputsOff.load() ? "ON (every channel's live sound is silent; loops, break music and Bluetooth carry on)" : "off") << "\n";
 
@@ -2959,7 +2959,6 @@ void Mixer::prepare (double sampleRate, int maxBlock)
     masterStep = (float) (1.0 / juce::jmax (1.0, 0.020 * rate));
     master = 0.0f;
     fohG.now = foh.load();
-    fohLive = 1.0f;
     gate.assign ((size_t) capacity, 1.0f);
     for (auto* taps : { &fohTap, &fohTapOther })
         for (auto& side : *taps)
@@ -3641,18 +3640,17 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         rec.write (recSlotMix, recOut.bus[0].data(), recOut.bus[1].data(), n);
     }
 
-    // ---- the tuner and the FOH mute: the live mix to the audience goes silent (after the recording, before the
+    // ---- the tuner: the live mix to the audience goes silent (after the recording, before the
     // break music, which plays on). The front of house is the main mix and both fills, never a monitor or the in-ears. ----
-    const bool fohMuteNow = fohMute.load (std::memory_order_relaxed);
-    const bool gating = tuningNow || tuneGain < 1.0f || fohMuteNow || fohLive < 1.0f;
+    const bool gating = tuningNow || tuneGain < 1.0f;
     const auto isFollower = [this] (int m) noexcept { return outs[(size_t) (firstFillOutput + m)].follow.load (std::memory_order_relaxed); };
 
     if (gating)
     {
-        const float target = tuningNow ? 0.0f : 1.0f, liveTarget = fohMuteNow ? 0.0f : 1.0f;
+        const float target = tuningNow ? 0.0f : 1.0f;
         const float step = (float) (1.0 / (0.02 * rate));       // 20 ms from one to the other
         auto& out = outs[0];
-        float g = tuneGain, h = fohLive;
+        float g = tuneGain;
 
         // A fill on its own sends is part of the front of house too, so it goes silent with the main.
         // (A fill that follows the main mix takes the same silence where it takes the mix, below.)
@@ -3665,8 +3663,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         for (int i = 0; i < n; ++i)
         {
             g = target > g ? juce::jmin (target, g + step) : juce::jmax (target, g - step);
-            h = liveTarget > h ? juce::jmin (liveTarget, h + step) : juce::jmax (liveTarget, h - step);
-            const float both = g * h;
+            const float both = g;
             gate[(size_t) i] = both;
 
             for (int k = 0; k < fronts; ++k)
@@ -3677,7 +3674,6 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         }
 
         tuneGain = g;
-        fohLive = h;
 
         for (int k = 0; k < fronts; ++k)
             for (int s = 0; s < 2; ++s)
@@ -3704,7 +3700,8 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
 
     // ---- the FOH fader: the main mix and the fills on their own sends here, the following fills below ----
     float fohStart, fohStep;
-    fohG.advance (foh.load (std::memory_order_relaxed), fastStep, n, fohStart, fohStep);
+    // Its mute is the fader at nothing (Tom, 10 Dec 2026: the room goes fully quiet, break music and Bluetooth too).
+    fohG.advance (fohMute.load (std::memory_order_relaxed) ? 0.0f : foh.load (std::memory_order_relaxed), fastStep * 0.5f, n, fohStart, fohStep);
     const bool fohMoves = fohStart != 1.0f || fohStep != 0.0f;      // at 0 dB and at rest it touches no sample
 
     if (fohMoves)
@@ -3727,7 +3724,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         }
 
     // ---- the fills that follow the main mix: the mix as it stands between the main output's compressors and its
-    // EQ (the tuner's and the FOH mute's silence in it), with the break music, then the fill's own EQ, limiter,
+    // EQ (the tuner's silence in it), with the break music, then the fill's own EQ, limiter,
     // delay and level, then the FOH fader. Nothing of the main output's EQ, limiter, delay, level or mute is in it. ----
     for (int o = firstFillOutput; o < numMixOutputs; ++o)
     {

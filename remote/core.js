@@ -992,8 +992,8 @@ function frame()
     // The screens' brightness (live "dim", 5 Dec 2026: docs/brightness.md): one tap goes between Day and Night.
     const dim = h ('button', { class: 'tag dim-chip', hidden: true, title: 'Brightness. More on the Rig screen.',
         onclick: () => GR.send ({ op: 'bright.mode', mode: ((GR.live || {}).dim || {}).mode === 'day' ? 'night' : 'day' }, true) });
-    // The FOH mute (live "fohMute", 10 Dec 2026): a red chip on every screen while the live mix to the audience is muted. A tap brings it back.
-    const fohMute = h ('button', { class: 'tag warn-chip bad in-mute', hidden: true, title: 'Your live mix is muted on the main mix and the fills. Tap to bring it back.',
+    // The FOH mute (live "fohMute", 10 Dec 2026): a red chip on every screen while everything to the audience is muted. A tap brings it back.
+    const fohMute = h ('button', { class: 'tag warn-chip bad in-mute', hidden: true, title: 'The main mix and the fills are muted, break music too. Tap to bring them back.',
                                    onclick: () => GR.send ({ op: 'mix.foh', key: 'mute', value: false }).then (() => GR.render()) }, 'FOH MUTED');
     const warn = h ('button', { class: 'tag warn-chip', hidden: true, onclick: () => { if (liveHead.warnText) GR.toast (liveHead.warnText, liveHead.warnLevel === 2, 8000); GR.go ('rig', true); } });
 

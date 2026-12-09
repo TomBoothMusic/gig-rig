@@ -665,9 +665,9 @@ public:
         switching it off puts every channel back exactly as it was. It is never saved: the rig always starts with it off. */
     /** The FOH fader and its mute (Tom, 10 Dec 2026; docs/mixer.md, "The FOH fader"). The fader is over the main mix and
         both fills with everything in them, the break music and the Bluetooth fader too, so the balance Tom set at home
-        between his playing and the break music holds. The MUTE silences his live mix to the audience (every channel,
-        loop and reverb, on the main mix and on both fills) and leaves the break music and the Bluetooth fader playing,
-        and the monitors and in-ears untouched: it is how he plays to himself in a set break. Like Mute inputs the mute is
+        between his playing and the break music holds. The MUTE is the fader at nothing: the room goes fully quiet, break
+        music and Bluetooth included (Tom's pick the same day), and the monitors and in-ears are untouched, so he can play
+        to himself in a set break. While it is on, playing does not fade the break music. Like Mute inputs the mute is
         never saved: the rig always starts with it off. The level is saved with the venue and a venue load never raises it. */
     void setFoh (float db);
     float fohDb() const noexcept                                        { return now.fohDb; }
@@ -844,9 +844,8 @@ private:
     std::atomic<float> foh { 1.0f };                    // the FOH fader as a gain
     std::atomic<bool> fohMute { false };
     Glide fohG;                                         // audio thread: the FOH fader on its way
-    float fohLive = 1.0f;                               // audio thread: 1 = the live mix reaches the audience, 0 = FOH muted
     std::array<std::vector<float>, 2> fohTap, fohTapOther;  // the main mix between its compressors and its EQ: what a fill follows
-    std::vector<float> gate;                            // the tuner's silence and the FOH mute, sample by sample
+    std::vector<float> gate;                            // the tuner's silence, sample by sample
     float mainMix = 0.0f;                               // 0 = set 0 .. 1 = set 1
     float fastStep = 0.0f, slowStep = 0.0f, masterStep = 0.0f;
     std::vector<float> laneData, stray, silence, directData;

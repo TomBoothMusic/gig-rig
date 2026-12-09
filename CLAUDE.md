@@ -207,8 +207,8 @@ on a phone a bank of more than five faders takes two tabs.
 
 **The FOH fader** (10 Dec 2026, Tom's ask, the CQ's way; `docs/mixer.md`, "The FOH fader"; not tried at a gig): `MixerSetup::fohDb`, `Mixer::setFoh`, one level
 with no processing over the main mix and both fills (never a monitor or the in-ears), applied last in `Mixer::process` so its sums are a DCA's, **the break music and
-Bluetooth under it too** (Tom: the balance he sets at home must hold). `Mixer::setFohMute` silences the LIVE mix on the main mix and the fills and **leaves the break
-music playing and the monitors alone** (it rides the tuner's gate, `gate`), playing then does not fade the break music (`AudioEngine`), and it is never saved. **A fill
+Bluetooth under it too** (Tom: the balance he sets at home must hold). `Mixer::setFohMute` is the fader at nothing: **everything to the audience silent, break music and Bluetooth
+too, the monitors untouched** (Tom's pick the same day); playing then does not fade the break music (`AudioEngine`), and it is never saved. **A fill
 that follows the main mix now takes it between the main output's compressors and its EQ** (`fx::Chain::setTap`, `fohTap`): the main output's EQ, limiter, delay, level
 and mute are the main speaker's alone. **At 0 dB and unmuted the FOH fader must touch no sample; a monitor never moves with it; a venue load never raises it; the mute
 is never saved** (checks). Venue section `[foh]`, key `level` (on Tom's disk: never rename); a venue without it leaves the fader. Order `mix.foh`, state `mixer.foh`,

@@ -216,7 +216,7 @@ for an effect or an output), then the button down the left that holds the contro
 | **+ Ch** (Mixer, after the last input fader) | Set up a spare channel (channels 10 to 12): opens its page. Shown while one is still off. |
 | **BT** (Mixer, FX bank, after the four effects; the rig computer only) | The Bluetooth fader: a phone's sound to the main output. Its **On** button lights green when it is sounding. |
 | **Custom** (Mixer, right end of the fader tabs) | Lit: the tabs are your own banks. Not lit: the standard Inputs, FX and Outputs |
-| **FOH** (Mixer, Outputs, the first strip) | The FOH fader: one level over the main mix and both fills, break music and Bluetooth included. Its **Mute** silences your live mix to the audience and leaves the break music, the monitors and the in-ears (`docs/mixer.md`, "The FOH fader") |
+| **FOH** (Mixer, Outputs, the first strip) | The FOH fader: one level over the main mix and both fills, break music and Bluetooth included. Its **Mute** silences everything to the audience, break music too, and leaves the monitors and the in-ears (`docs/mixer.md`, "The FOH fader") |
 | **FOH MUTED** (red chip, every screen) | The FOH mute is on. A tap unmutes |
 | **Mute in** (Mixer, beside Banks) | Mute inputs: every microphone, instrument and the stomp, for a set break. Red while on. Never the break music or Bluetooth |
 | **INPUTS MUTED** (top of every screen, red) | Mute inputs is on. Tap it to bring the inputs back |

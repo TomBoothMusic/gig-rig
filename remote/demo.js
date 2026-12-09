@@ -1167,7 +1167,7 @@ GR.makeDemoRig = (data) =>
                 {
                     if (c.value && ! m.on) return fail ('The mixer is off, so there is nothing to mute here.');
                     m.foh.mute = !! c.value;
-                    return ok (m.foh.mute ? 'FOH muted. The break music and Bluetooth play on, and the monitors and in-ears stay live.' : 'FOH live again.');
+                    return ok (m.foh.mute ? 'FOH muted: the main mix and the fills are silent, break music too. The monitors and in-ears stay live.' : 'FOH live again.');
                 }
                 return fail ('The FOH fader has no "' + c.key + '".');
             case 'rec.start':

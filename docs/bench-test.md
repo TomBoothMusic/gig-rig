@@ -200,7 +200,7 @@ that file too, so the app's self-test checks it against bouncing pretend contact
 
   | Knob | Turn | Push | Hold (1 second) |
   |---|---|---|---|
-  | ENC 1 FOH | The FOH fader (the main mix and both fills together), 1 dB a click | The FOH mute: your live mix off the main mix and the fills, break music plays on; push again to bring it back | none of its own: with ENC 6 for 2 seconds it is the lock |
+  | ENC 1 FOH | The FOH fader (the main mix and both fills together), 1 dB a click | The FOH mute: the main mix and the fills silent, break music too, monitors stay; push again to bring it back | none of its own: with ENC 6 for 2 seconds it is the lock |
   | ENC 2 MON 1 | Monitor 1 level | Mute monitor 1 | **Mute inputs** for a set break (`docs/mixer.md`) |
   | ENC 3 MON 2 | Monitor 2 level | Mute monitor 2 | Start a recording, hold again to stop it (`docs/recording.md`) |
   | ENC 4 SONG | Browse the song list: nothing loads | Load the song shown | Set the loaded song's sounds afresh; the loops are not touched |
