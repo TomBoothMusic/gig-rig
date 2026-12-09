@@ -541,7 +541,9 @@ the recording mix.
   graph does the same.
 - **One finger and the Adjust knob** (Tom's ask, 9 Dec 2026): touching or dragging a point hands
   that band's **Q** to the Adjust knob (a cut has no Q, so its Freq). Drag the point for Freq and
-  Gain, then turn Adjust for its width; push for fine steps. This is the way on a screen that
+  Gain, then turn Adjust for its width; push for fine steps. To have the knob on **Gain** or **Freq**
+  instead, touch that slider under the graph once: the knob then stays on it for every point touched
+  after, until Q (or another) is touched. The slider the knob has is lit. This is the way on a screen that
   takes only one finger at a time, which the board's own screen may be: **nothing on the page
   needs two fingers**, and anything new that uses two must have a one-finger or Adjust way too.
 - **RTA**, the live picture of the sound (channels and outputs): the blue shape behind the curve shows how

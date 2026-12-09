@@ -391,13 +391,21 @@ GR.eqCurve = (key, block, o, rta) =>
 
     const liveWords = { ch: { before: 'Pre', after: 'Post' }, out: { before: 'Pre', after: 'Post' } };
 
-    // The three sliders of the picked band. After a point was touched the Adjust knob is handed its Q (a cut has none: its Freq).
+    // The three sliders of the picked band. After a point was touched the Adjust knob is handed one of them: its Q at first
+    // (a cut has none: its Freq), and after Tom touched Gain or Freq here, that one for every point he touches next
+    // (Tom, 9 Dec 2026: "touch the EQ point and then use the adjust knob to turn the gain up and down").
     const freqEl = slider (b.f, 'Freq'), gainEl = b.g ? slider (b.g, 'Gain') : null, qEl = b.q ? slider (b.q, 'Q') : null;
+    const knobHas = { f: freqEl, g: gainEl, q: qEl };
+
+    Object.keys (knobHas).forEach ((what) =>
+    {
+        if (knobHas[what]) knobHas[what].addEventListener ('pointerdown', () => { GR.ui.eqAdjWhat = what; }, true);
+    });
 
     if (GR.ui.eqAdjQ === key)
     {
         GR.ui.eqAdjQ = null;
-        const el = qEl || freqEl;
+        const el = knobHas[GR.ui.eqAdjWhat || 'q'] || qEl || freqEl;
         if (el && el.dataset.adj) setTimeout (() => { if (el.isConnected) GR.pickAdjust (el.dataset.adj); }, 0);
     }
 
