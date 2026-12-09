@@ -16,7 +16,8 @@ namespace gigrig
       F13 and F14 keys do, and its push swaps fine and coarse steps (F15).
     - ENC 1 and ENC 6 pushed together for two seconds is the carry lock (docs/carry-lock.md). Every knob asks
       the lock first: locked, nothing turns or pushes, and the lock counts what it turned away.
-    - ENC 1 (MAIN), ENC 2 (MON 1) and ENC 3 (MON 2) are level knobs (Tom, 6 Dec 2026): a click is 1 dB of the main
+    - ENC 1 is the FOH fader and its mute since 10 Dec 2026 (Tom; engraved FOH, until then MAIN and the main output's own level).
+    - ENC 1 (FOH), ENC 2 (MON 1) and ENC 3 (MON 2) are level knobs (Tom, 6 Dec 2026): a click is 1 dB of the main
       output or that monitor, and a push mutes it and a second push brings it back. They need the mixer on.
     - ENC 2 held for one second is Mute inputs, for a set break, and held again brings them back
       (docs/mixer.md, "Mute inputs"; Tom, 5 Dec 2026).

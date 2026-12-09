@@ -1243,7 +1243,8 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
         // The break music (between sets): with the mixer on it joins the main output, after the
         // main mix is recorded; with it off it goes straight to a pair of returns. Silent, it adds nothing.
         // While Mute inputs is on nobody hears the playing, so it must not fade the music (Tom, 8 Dec 2026).
-        breakCore.hear (inputs, mixing && mixCore.inputsMuted() ? 0 : numIns, numSamples);
+        // The same with the FOH mute on: he is playing to himself in a set break (Tom, 10 Dec 2026).
+        breakCore.hear (inputs, mixing && (mixCore.inputsMuted() || mixCore.fohMuted()) ? 0 : numIns, numSamples);
         tunerCore.hear (inputs, numIns, numSamples);       // off, this reads one flag and returns
         const bool breakSounds = ! fxRack.isAmpCapturing() && breakCore.render (numSamples);
         // Bluetooth on its own fader takes the break music's road. Off, it renders nothing and nothing here changes.

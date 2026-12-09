@@ -235,6 +235,15 @@ namespace
         }
     }
 
+    /** The FOH fader (Tom, 10 Dec 2026). THE SECTION NAME AND ITS KEY ARE ON TOM'S DISK: never rename them. A file
+        without the section (anything saved before that day) leaves the fader where it is. */
+    const char* const fohSection = "foh";
+
+    void writeFoh (juce::String& t, const MixerSetup& s)
+    {
+        t << "[" << fohSection << "]\nlevel=" << num (s.fohDb) << "\n";
+    }
+
     /** The Recording tab's own settings: which mixes are written, and the recording mix's level, EQ and limiter. */
     void writeRecord (juce::String& t, const MixRecordSetup& s)
     {
@@ -459,6 +468,11 @@ namespace
                         const int n = word.getIntValue();
                         s.output[(size_t) o].rigSocket = word == "none" ? -1 : n >= 1 && n <= numRigSockets ? n - 1 : rigSocketUsual;
                     }
+            }
+            else if (sec.name == fohSection && (wanted & mainPart) != 0)
+            {
+                if (has ("level"))
+                    s.fohDb = juce::jlimit (mixOffDb, 10.0f, f ("level"));
             }
             else if (words[0] == "recording" && (wanted & recordParts) != 0)
             {
@@ -1555,6 +1569,20 @@ void Mixer::setAll (const MixerSetup& s)
     for (int f = 0; f < numMixFx; ++f)         pushFx (f);
     for (int o = 0; o < numMixOutputs; ++o)    pushOutput (o);
     pushRecord();
+    foh.store (gainOf (now.fohDb));
+    markChanged();
+}
+
+void Mixer::setFoh (float db)
+{
+    db = juce::jlimit (mixOffDb, 10.0f, db);
+
+    if (db == now.fohDb)
+        return;
+
+    now.fohDb = db;
+    foh.store (gainOf (db));
+    venueDirty = true;          // the FOH fader is the room's
     markChanged();
 }
 
@@ -1621,6 +1649,7 @@ juce::String Mixer::venueText() const
     for (int o = firstFillOutput; o < firstEarsOutput; ++o)
         writeOutput (t, o, now.output[(size_t) o], false);     // the delay fills: part of the room
     writeRigSockets (t, now);       // which of the rig's four XLR sockets each output leaves on (Tom, 9 Dec 2026)
+    writeFoh (t, now);              // the FOH fader (Tom, 10 Dec 2026)
     return t;
 }
 
@@ -2038,6 +2067,14 @@ juce::String Mixer::applyVenue (const MixerSetup& from, const juce::String& name
 
     pushRouting();
 
+    // The FOH fader is the room's too, and never louder in a jump. A venue saved before it existed holds none,
+    // and 'from' then still carries the fader as it stands.
+    if (from.fohDb > now.fohDb + 0.05f)
+        note << " Its FOH fader was saved " << juce::String (from.fohDb - now.fohDb, 1) << " dB higher than it is now: left at " << dbText (now.fohDb) << ", raise it by hand.";
+
+    now.fohDb = juce::jmin (from.fohDb, now.fohDb);
+    foh.store (gainOf (now.fohDb));
+
     venue = name;
     venueDirty = false;
     lastVenueNote = note;
@@ -2450,6 +2487,8 @@ juce::String Mixer::stateText() const
     t << faderbanks::toText (banks, faderLimits());
     if (anyRigSocket (now))
         writeRigSockets (t, now);
+    if (now.fohDb != 0.0f)
+        writeFoh (t, now);
 
     t << "[song sends]\n";
     for (const auto& s : songSends())
@@ -2672,6 +2711,8 @@ juce::String Mixer::reportText() const
     if (lastVenueNote.isNotEmpty())
         t << "Last venue load: " << lastVenueNote << "\n";
 
+    t << "FOH fader: " << dbText (now.fohDb) << (fohMute.load() ? ", MUTED (the live mix is silent on the main mix and the fills; break music and Bluetooth play on, monitors and in-ears stay live)" : ", not muted")
+      << " (over the main mix and both fills; a fill that follows the main mix takes it between the main output's compressors and its EQ)\n";
     t << "Mute inputs: " << (inputsOff.load() ? "ON (every channel's live sound is silent; loops, break music and Bluetooth carry on)" : "off") << "\n";
 
     // Tom's own fader banks (5 Dec 2026): which faders the page draws together. They change no sound.
@@ -2917,6 +2958,12 @@ void Mixer::prepare (double sampleRate, int maxBlock)
     slowStep = (float) (1.0 / juce::jmax (1.0, venueFadeSeconds * rate));
     masterStep = (float) (1.0 / juce::jmax (1.0, 0.020 * rate));
     master = 0.0f;
+    fohG.now = foh.load();
+    fohLive = 1.0f;
+    gate.assign ((size_t) capacity, 1.0f);
+    for (auto* taps : { &fohTap, &fohTapOther })
+        for (auto& side : *taps)
+            side.assign ((size_t) capacity, 0.0f);
     mainMix = (float) mainSet.load();
     guardWindowPeak = 0.0f;
     guardWindowLeft = (int) (0.010 * rate);
@@ -3462,11 +3509,19 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         return rest;
     };
 
+    // A fill that follows the main mix takes it between the main output's compressors and its EQ (Tom, 10 Dec 2026):
+    // the act's part of the main chain is in it, the room's part (EQ, limiter, speaker delay, level) is each speaker's own.
+    bool anyFollower = false;
+    for (int o = firstFillOutput; o < firstEarsOutput; ++o)
+        anyFollower = anyFollower || (outs[(size_t) o].follow.load (std::memory_order_relaxed) && outs[(size_t) o].firstReturn.load (std::memory_order_relaxed) >= 0);
+
+    const int tapPlace = outputRunPlace (outEq);
+
     for (int o = 0; o < numMixOutputs; ++o)
     {
         auto& out = outs[(size_t) o];
 
-        // A fill that follows the main mix is worked on last, from what the main output sends (below).
+        // A fill that follows the main mix is worked on last (below).
         if (isFillOutput (o) && out.follow.load (std::memory_order_relaxed))
             continue;
 
@@ -3493,10 +3548,18 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
             // A venue load builds its chain on the set not in use; fade across over a second.
             const float target = (float) mainSet.load (std::memory_order_relaxed);
 
+            for (int set = 0; set < 2; ++set)
+                for (int s = 0; s < 2; ++s)
+                    out.chain[(size_t) set][(size_t) s].setTap (tapPlace, anyFollower ? (set == 0 ? fohTap : fohTapOther)[(size_t) s].data() : nullptr);
+
             if (mainMix == target)
             {
                 for (int s = 0; s < sides; ++s)
                     out.chain[(size_t) target][(size_t) s].process (bus[s], n);
+
+                if (anyFollower && target != 0.0f)
+                    for (int s = 0; s < sides; ++s)
+                        juce::FloatVectorOperations::copy (fohTap[(size_t) s].data(), fohTapOther[(size_t) s].data(), n);
             }
             else
             {
@@ -3513,6 +3576,10 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
 
                     for (int i = 0; i < n; ++i)
                         bus[s][i] += (other[i] - bus[s][i]) * (from + inc * (float) i);
+
+                    if (anyFollower)
+                        for (int i = 0; i < n; ++i)
+                            fohTap[(size_t) s][(size_t) i] += (fohTapOther[(size_t) s][(size_t) i] - fohTap[(size_t) s][(size_t) i]) * (from + inc * (float) i);
                 }
             }
         }
@@ -3574,38 +3641,50 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         rec.write (recSlotMix, recOut.bus[0].data(), recOut.bus[1].data(), n);
     }
 
-    // ---- the tuner: the main mix goes silent while it is on (after the recording, before the break music) ----
-    if (tuningNow || tuneGain < 1.0f)
+    // ---- the tuner and the FOH mute: the live mix to the audience goes silent (after the recording, before the
+    // break music, which plays on). The front of house is the main mix and both fills, never a monitor or the in-ears. ----
+    const bool fohMuteNow = fohMute.load (std::memory_order_relaxed);
+    const bool gating = tuningNow || tuneGain < 1.0f || fohMuteNow || fohLive < 1.0f;
+    const auto isFollower = [this] (int m) noexcept { return outs[(size_t) (firstFillOutput + m)].follow.load (std::memory_order_relaxed); };
+
+    if (gating)
     {
-        const float target = tuningNow ? 0.0f : 1.0f;
+        const float target = tuningNow ? 0.0f : 1.0f, liveTarget = fohMuteNow ? 0.0f : 1.0f;
         const float step = (float) (1.0 / (0.02 * rate));       // 20 ms from one to the other
         auto& out = outs[0];
-        float g = tuneGain;
+        float g = tuneGain, h = fohLive;
 
         // A fill on its own sends is part of the front of house too, so it goes silent with the main.
+        // (A fill that follows the main mix takes the same silence where it takes the mix, below.)
         std::array<Out*, 1 + numMixFills> front { &out };
         int fronts = 1;
         for (int m = 0; m < firstSpareFill; ++m)       // (never the in-ears: they stay live)
-            if (! outs[(size_t) (firstFillOutput + m)].follow.load (std::memory_order_relaxed))
+            if (! isFollower (m))
                 front[(size_t) fronts++] = &outs[(size_t) (firstFillOutput + m)];
 
         for (int i = 0; i < n; ++i)
         {
             g = target > g ? juce::jmin (target, g + step) : juce::jmax (target, g - step);
+            h = liveTarget > h ? juce::jmin (liveTarget, h + step) : juce::jmax (liveTarget, h - step);
+            const float both = g * h;
+            gate[(size_t) i] = both;
 
             for (int k = 0; k < fronts; ++k)
             {
-                front[(size_t) k]->buf[0][(size_t) i] *= g;
-                front[(size_t) k]->buf[1][(size_t) i] *= g;
+                front[(size_t) k]->buf[0][(size_t) i] *= both;
+                front[(size_t) k]->buf[1][(size_t) i] *= both;
             }
         }
 
         tuneGain = g;
-        out.peak[0].store (peakOf (out.buf[0].data(), n), std::memory_order_relaxed);
-        out.peak[1].store (peakOf (out.buf[1].data(), n), std::memory_order_relaxed);
+        fohLive = h;
+
+        for (int k = 0; k < fronts; ++k)
+            for (int s = 0; s < 2; ++s)
+                front[(size_t) k]->peak[(size_t) s].store (peakOf (front[(size_t) k]->buf[(size_t) s].data(), n), std::memory_order_relaxed);
     }
 
-    // ---- the break music: main output only, and only after the main mix was recorded ----
+    // ---- the break music: the main output (and, below, each fill that follows the main mix), and only after the main mix was recorded ----
     if (breakL != nullptr && breakR != nullptr)
     {
         auto& out = outs[0];
@@ -3621,12 +3700,35 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
 
             raise (out.peak[(size_t) s], peakOf (to, n));
         }
-
-        breakL = breakR = nullptr;
     }
 
-    // ---- the fills that follow the main mix: what the main output sends (its level, its own delay,
-    // the tuner and the break music all in it), then the fill's own EQ, limiter, delay and level ----
+    // ---- the FOH fader: the main mix and the fills on their own sends here, the following fills below ----
+    float fohStart, fohStep;
+    fohG.advance (foh.load (std::memory_order_relaxed), fastStep, n, fohStart, fohStep);
+    const bool fohMoves = fohStart != 1.0f || fohStep != 0.0f;      // at 0 dB and at rest it touches no sample
+
+    if (fohMoves)
+        for (int o = 0; o < firstEarsOutput; o = o == 0 ? firstFillOutput : o + 1)
+        {
+            auto& out = outs[(size_t) o];
+
+            if (o != 0 && (out.follow.load (std::memory_order_relaxed) || out.idle))
+                continue;
+
+            for (int s = 0; s < 2; ++s)
+            {
+                float* to = out.buf[(size_t) s].data();
+
+                for (int i = 0; i < n; ++i)
+                    to[i] *= fohStart + fohStep * (float) i;
+
+                out.peak[(size_t) s].store (peakOf (to, n), std::memory_order_relaxed);
+            }
+        }
+
+    // ---- the fills that follow the main mix: the mix as it stands between the main output's compressors and its
+    // EQ (the tuner's and the FOH mute's silence in it), with the break music, then the fill's own EQ, limiter,
+    // delay and level, then the FOH fader. Nothing of the main output's EQ, limiter, delay, level or mute is in it. ----
     for (int o = firstFillOutput; o < numMixOutputs; ++o)
     {
         auto& out = outs[(size_t) o];
@@ -3635,16 +3737,33 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
             continue;
 
         const bool mono = out.mono.load (std::memory_order_relaxed);
+        const bool mainMono = outs[0].mono.load (std::memory_order_relaxed);
+        const float* tapL = fohTap[0].data();
+        const float* tapR = fohTap[mainMono ? 0 : 1].data();
         float* left = out.bus[0].data();
         float* right = out.bus[1].data();
+        const bool music = breakL != nullptr && breakR != nullptr;
 
-        if (mono)
-            for (int i = 0; i < n; ++i)
-                left[i] = 0.5f * (outs[0].buf[0][(size_t) i] + outs[0].buf[1][(size_t) i]);
-        else
+        for (int i = 0; i < n; ++i)
         {
-            juce::FloatVectorOperations::copy (left, outs[0].buf[0].data(), n);
-            juce::FloatVectorOperations::copy (right, outs[0].buf[1].data(), n);
+            const float live = gating ? gate[(size_t) i] : 1.0f;
+            float l = tapL[i] * live, r = tapR[i] * live;
+
+            if (music)
+            {
+                l += breakL[i];
+                r += breakR[i];
+            }
+
+            const float m = masterStart + masterInc * (float) i;
+
+            if (mono)
+                left[i] = 0.5f * (l + r) * m;
+            else
+            {
+                left[i] = l * m;
+                right[i] = r * m;
+            }
         }
 
         const int sides = mono ? 1 : 2;
@@ -3666,7 +3785,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
             float* to = out.buf[(size_t) s].data();
 
             for (int i = 0; i < n; ++i)
-                to[i] = from[i] * (start + step * (float) i);       // the main's own fade is already in it
+                to[i] = from[i] * (start + step * (float) i) * (fohStart + fohStep * (float) i);
 
             raise (out.peak[(size_t) s], peakOf (to, n));
         }
@@ -3674,6 +3793,8 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         if (looking == (o | lookOutputBit))
             lookTap.write (out.buf[0].data(), out.buf[1].data(), n);
     }
+
+    breakL = breakR = nullptr;
 
     rec.endBlock (n);
 

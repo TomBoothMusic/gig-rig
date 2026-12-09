@@ -26,7 +26,8 @@ a socket, after its effects chain
      and fill 1 and fill 2 when a fill is on its own sends
 reverbs and delays: its own EQ (with HPF and LPF) -> the reverb or delay -> main mix (and the monitors and fills, if sent)
 main mix and each monitor -> compressor, bus compressor, EQ, tape, limiter, speaker delay, level -> a return
-the main output as the PA gets it -> each fill that follows it -> its own EQ ... speaker delay, level -> a return
+the main mix after its compressor and bus compressor (before its EQ) -> each fill that follows it -> its own EQ ... speaker delay, level -> a return
+the FOH fader and its mute: over the main mix and both fills, after everything (never a monitor or the in-ears)
 an in-ear channel -> its fader -> one monitor only (nothing else)
 ```
 
@@ -488,10 +489,16 @@ chosen. On the finished rig a fill is put on any of **Out 1** to **Out 4** when 
 They are saved with the **venue** (a delay speaker belongs to the room), and the sockets they
 use stay with the rig, as the main's do.
 
-- **Feed: Main mix** (how it starts): the main output as the PA gets it (its level, EQ, limiter,
-  its own speaker delay, the tuner's mute and the break music all included), then the fill's
-  own EQ, notches, compressor, limiter, **speaker delay** and level. Turning the main down
-  turns the fill down with it.
+- **Feed: Main mix** (how it starts): the main mix as it stands after the main output's
+  compressor and bus compressor and **before its EQ** (Tom, 10 Dec 2026; until build 382 it
+  was taken after the main's EQ, limiter, delay and level), with the tuner's mute and the break
+  music in it, then the fill's own EQ, notches, compressor, limiter, **speaker delay** and
+  level. So the mix is the same everywhere, and the room's part is each speaker's own: the
+  main output's EQ, limiter, speaker delay, level and mute are your own speaker's alone, and a
+  fill has its own of each. The main output's **tape** runs after its EQ, so it is not in a
+  fill either. **The FOH fader** ("The FOH fader" below) is the one fader over them all. A
+  venue saved before this plays its fills without the main's EQ under them: set each fill's
+  own EQ once and save the venue.
 - **Feed: Own sends**: an aux. Each channel and each reverb or delay gets a send to it (on the
   channel's page, beside the monitor sends), taken after the faders unless **Pre-fader** is
   ticked. For a sub: send the kick and bass, and set the fill's EQ **LPF**.
@@ -768,13 +775,13 @@ puts every lead's mix back where it was that night. Only the in-ears are fixed.
   is never without a socket.
 - **A house system as well as your own speaker** (Tom's usual case): set the main mix **To**
   **Out 1 mono** for the front-of-house speaker, and put **Fill 1** on **Out 2** for the lead to
-  the house system. A fill on **Feed: Main mix** follows the main mix as the front-of-house
-  speaker gets it, then has **its own level, its own EQ and its own speaker delay** (its Line
-  delay page), so the balance between the two is set here and not at the speaker. A second
+  the house system. A fill on **Feed: Main mix** carries the same mix as the front-of-house
+  speaker and has **its own level, its own EQ and its own speaker delay** (its Line
+  delay page), so the balance between the two is set here and not at the speaker, and the
+  **FOH fader** turns both up and down together. A second
   house input: **Fill 2** on **Out 4**, and the duo shares the wedge on Out 3. Save the venue
-  and it all comes back next time. Note that the fill's EQ comes after the main output's EQ, so
-  it shapes the difference between the house system and your speaker, not the house system
-  from scratch.
+  and it all comes back next time. Since 10 Dec 2026 the fill's EQ is the house system's own,
+  from scratch: nothing of your own speaker's EQ is under it.
 
   | The night | Out 1 | Out 2 | Out 3 | Out 4 |
   |---|---|---|---|---|
@@ -906,12 +913,44 @@ menu away. A solo night and a duo night want different pages, so there can be se
 
   The words are `channel 1` to `channel 12`, `fx 1` to `fx 4`, `main`, `monitor 1`, `monitor 2`,
   `fill 1`, `fill 2` and `bluetooth`. (These words are saved on Tom's disk: never renamed.)
-- **One fader for the main and the delay speakers together (a DCA) is not needed here.** A fill
-  that follows the main mix (the usual way to run delay speakers, "Fill speakers" above) is fed
-  after the main fader, so the main fader already raises and lowers both together, and the
-  fill's own fader sets the balance between them. Put Main and Fill 1 side by side in a bank to
-  have both under one hand. A group fader for other things is not built.
+- **One fader for the main and the fills together is the FOH fader** ("The FOH fader" below,
+  10 Dec 2026), the first strip of the Outputs bank and ENC 1 on the board. It cannot be put in
+  a bank of your own yet. A group fader for other things is not built.
 - The report's MIXER part has a **Fader banks** line naming each bank and its faders.
+
+### The FOH fader (10 Dec 2026)
+
+Tom's ask, the way the CQ does it: one fader with no processing over everything that goes to
+the audience, so the house system, the delay speakers and his own speaker each keep their own
+level, EQ and delay, and one hand still turns the whole room up, down or off.
+
+- **What it is over.** The main mix, Fill 1 and Fill 2, whether a fill follows the main mix or
+  is on its own sends. Never a monitor and never the in-ears.
+- **The sums are a DCA's.** It moves each of those outputs' own level by the same amount, after
+  their limiters. FOH at +5 with Main at -5 and a fill at 0 sounds exactly like Main at 0 and
+  the fill at +5. The balance between them stays where you set it.
+- **The break music and Bluetooth are under the fader too** (Tom: the balance between his
+  playing and the break music is set once at home, so it must hold when the room is turned up).
+- **Mute** (the button under the strip, a push of ENC 1) silences **your live mix** on the main
+  mix and on both fills: every channel, loop, reverb and delay. **The break music and Bluetooth
+  play on**, and the monitors and in-ears stay live. It is for a set break: the room hears the
+  break music, no forgotten delay speaker plays what you are doing, and you hear yourself in the
+  wedge or in-ears to try a song. While it is on, **playing does not fade the break music**, and
+  a red **FOH MUTED** chip shows on every screen (a tap on it unmutes). To silence the break
+  music as well, use its own fader or Stop.
+- **Mute inputs is the other end.** Mute inputs silences what comes in, so the monitors go
+  quiet too; the FOH mute silences what goes out to the audience and leaves the monitors alone.
+- **Where it is.** Mixer, **Outputs**: the first strip, **FOH**. It has no page (nothing to set
+  but the level). On the board **ENC 1** turns it 1 dB a click and a push mutes it; the Main
+  strip's own fader is then only on the screen.
+- **What is saved.** The level is saved with the **venue** (file section `[foh]`, key `level`:
+  on Tom's disk, never rename). Loading a venue brings it down but never up, and says so, the
+  main level's rule. A venue saved before 10 Dec 2026 holds none and leaves the fader where it
+  is. **The mute is never saved: the rig always starts with it off.**
+- **The recording.** The Main mix file is written before the FOH fader and its mute, so a
+  recording holds the mix at the Main fader's level whatever the room was doing.
+- **The report** has a line **FOH fader** with the level and whether it is muted.
+- **Not tried at a gig until Tom says so.**
 
 ### Mute inputs: for a set break (5 Dec 2026)
 
@@ -972,11 +1011,13 @@ settings), so after closing the app or a power cut it comes back as it was.
 
 ## The level knobs (ENC 1 to 3)
 
-Built 6 Dec 2026 (Tom's go-ahead; not tried on real knobs until the test board is wired). On the board, **ENC 1 (MAIN)**
-turns the main output's level, **ENC 2 (MON 1)** monitor 1's and **ENC 3 (MON 2)** monitor 2's: one click is 1 dB, the
-same level the Outs faders show. A **push mutes** that output and a second push brings it back; a turn never unmutes. A
+Built 6 Dec 2026 (Tom's go-ahead; not tried on real knobs until the test board is wired). On the board, **ENC 1 (FOH)**
+turns the FOH fader (since 10 Dec 2026, Tom: the fader and the mute over the main mix and both fills; until then it was MAIN
+and turned the main output's own level, which is now only on the screen), **ENC 2 (MON 1)** monitor 1's level and
+**ENC 3 (MON 2)** monitor 2's: one click is 1 dB, the
+same level the Outs faders show. A **push mutes** (ENC 1: the FOH mute, "The FOH fader" above) and a second push brings it back; a turn never unmutes. A
 knob stops at +10 dB and reads off below -60 dB. The board's screen shows the new level in words for a moment. The mixer
-must be on. As with the faders, the main level counts as a change to the venue and a monitor level to the monitors set-up.
+must be on. As with the faders, the FOH fader counts as a change to the venue and a monitor level to the monitors set-up.
 
 ## The venue knob (ENC 5)
 

@@ -83,6 +83,11 @@ public:
 
     // ---- audio thread ----
     void process (float* buffer, int numSamples) noexcept;
+    /** Audio thread, before process: also copy the sound as it stands just in front of slot 'beforeSlot' of the
+        row in use (after the last slot when there is none there) into 'to'. Null = no copy, which is how every
+        chain starts. It only ever copies: the sound through the chain is the same with or without it (9 Dec 2026,
+        the mixer's fills, which take the main mix between its compressors and its EQ). */
+    void setTap (int beforeSlot, float* to) noexcept { tapAt = beforeSlot; tapTo = to; }
     void reset() noexcept;
     /** The song's tempo for effects that follow it (0 = not known). Audio thread. */
     void setTempo (double bpm) noexcept             { tempo = bpm; }
@@ -130,6 +135,8 @@ private:
     std::atomic<bool> tailsOn { true }, ringing { false };
 
     std::vector<float> wet, old;
+    int tapAt = 0;                  // audio thread (setTap)
+    float* tapTo = nullptr;
 };
 
 } // namespace gigrig::fx

@@ -2494,22 +2494,189 @@ void runMixerSelfTest (const Check& check)
                "mixer: a fill that follows the main mix plays it held back by its own delay, to the sample: 10 ms (3.43 m) is " + juce::String (late) + " samples at "
                + juce::String (b.rate / 1000.0, 0) + " kHz (wanted " + juce::String (want) + "), while the main is on time (" + juce::String (mainLate) + ")");
 
-        // It follows the main's level, and has its own.
+        // Since 10 Dec 2026 (Tom) it takes the main mix between the main output's compressors and its EQ: the main output's own
+        // level, mute and speaker delay are the main speaker's alone, the fill has its own, and the FOH fader is over both.
         b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket ? tone (440.0, 0.25, t, b.rate) : 0.0f; };
         b.run (0.4);
-        const double same = strength (b.last (fillReturn, 0.2), 440.0, b.rate);
+        const double same = strength (b.last (fillReturn, 0.2), 440.0, b.rate), mainSame = strength (b.last (4, 0.2), 440.0, b.rate);
         auto main = mixer.setup().output[0];
         main.levelDb = -6.0f;
         mixer.setOutput (0, main);
         b.run (0.4);
-        const double followed = strength (b.last (fillReturn, 0.2), 440.0, b.rate);
+        const double mainDown = strength (b.last (4, 0.2), 440.0, b.rate), fillStays = strength (b.last (fillReturn, 0.2), 440.0, b.rate);
+        main.mute = true;
+        mixer.setOutput (0, main);
+        b.run (0.4);
+        const double mainMuted = strength (b.last (4, 0.2), 440.0, b.rate), fillOverMute = strength (b.last (fillReturn, 0.2), 440.0, b.rate);
+        main.mute = false;
+        main.levelDb = 0.0f;
+        mixer.setOutput (0, main);
         auto f = mixer.setup().output[(size_t) firstFillOutput];
         f.levelDb = -6.0f;
         mixer.setOutput (firstFillOutput, f);
         b.run (0.4);
-        const double both = strength (b.last (fillReturn, 0.2), 440.0, b.rate);
-        check (std::abs (same - 0.25) < 0.005 && std::abs (followed - 0.125) < 0.003 && std::abs (both - 0.0627) < 0.002,
-               "mixer: a fill that follows the main mix comes down with the main's level (" + db (same) + " to " + db (followed) + ") and has its own level as well (" + db (both) + ")");
+        const double own = strength (b.last (fillReturn, 0.2), 440.0, b.rate), mainBack = strength (b.last (4, 0.2), 440.0, b.rate);
+        check (std::abs (same - 0.25) < 0.005 && std::abs (mainSame - 0.25) < 0.005 && std::abs (mainDown - 0.125) < 0.003 && std::abs (fillStays - 0.25) < 0.005
+               && mainMuted < 1.0e-5 && std::abs (fillOverMute - 0.25) < 0.005 && std::abs (own - 0.125) < 0.003 && std::abs (mainBack - 0.25) < 0.005,
+               "mixer: a fill that follows the main mix is not moved by the main output's own level (" + db (fillStays) + " with the main at " + db (mainDown) + ") or mute ("
+               + db (fillOverMute) + "), and has its own level (" + db (own) + "): the main fader is the main speaker's alone");
+
+        // The main output's speaker delay and EQ are not in the fill; its compressor is (the act's part of the main chain).
+        {
+            f.levelDb = 0.0f;
+            f.chain.slots[outDelay].setParam ("ms", 0.0f);
+            mixer.setOutput (firstFillOutput, f);
+            main = mixer.setup().output[0];
+            main.chain.slots[outDelay].on = true;
+            main.chain.slots[outDelay].setParam ("ms", 5.0f);
+            mixer.setOutput (0, main);
+            b.source = [] (int, juce::int64) { return 0.0f; };
+            b.run (0.3);
+            const auto clickNow = b.t + 10;
+            b.source = [clickNow] (int socket, juce::int64 t) { return socket == vocalSocket && t >= clickNow && t < clickNow + 96 ? 0.5f : 0.0f; };
+            const auto start = b.heard[(size_t) fillReturn].size();
+            b.run (0.05);
+            const auto firstOver = [&b, start] (int ret)
+            {
+                size_t i = start;
+                while (i < b.heard[(size_t) ret].size() && std::abs (b.heard[(size_t) ret][i]) < 0.05f)
+                    ++i;
+                return (juce::int64) i;
+            };
+            const auto fillLate = firstOver (fillReturn) - clickNow, mainLate2 = firstOver (4) - clickNow;
+            main.chain.slots[outDelay].on = false;
+            mixer.setOutput (0, main);
+            check (fillLate == 0 && mainLate2 == (juce::int64) std::lround (5.0 * 0.001 * b.rate),
+                   "mixer: the main output's own speaker delay is not in a fill that follows the main mix: the main is " + juce::String (mainLate2) + " samples late, the fill " + juce::String (fillLate));
+
+            b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket ? tone (440.0, 0.25, t, b.rate) : 0.0f; };
+            main.chain.slots[outEq].on = true;
+            main.chain.slots[outEq].setParam ("lowcut", 400.0f);
+            main.chain.slots[outEq].setParam ("b3f", 440.0f);
+            main.chain.slots[outEq].setParam ("b3g", -12.0f);
+            mixer.setOutput (0, main);
+            b.run (0.5);
+            const double mainEqd = strength (b.last (4, 0.2), 440.0, b.rate), fillNoEq = strength (b.last (fillReturn, 0.2), 440.0, b.rate);
+            main.chain.slots[outEq].on = false;
+            main.chain.slots[outComp].on = true;
+            main.chain.slots[outComp].setParam ("threshold", -40.0f);
+            main.chain.slots[outComp].setParam ("ratio", 10.0f);
+            mixer.setOutput (0, main);
+            b.run (0.8);
+            const double mainComp = strength (b.last (4, 0.2), 440.0, b.rate), fillComp = strength (b.last (fillReturn, 0.2), 440.0, b.rate);
+            main.chain.slots[outComp].on = false;
+            mixer.setOutput (0, main);
+            b.run (0.5);
+            check (mainEqd < 0.2 && std::abs (fillNoEq - 0.25) < 0.005 && mainComp < 0.2 && std::abs (fillComp / mainComp - 1.0) < 0.01,
+                   "mixer: a fill that follows the main mix has none of the main output's EQ in it (main " + db (mainEqd) + ", fill " + db (fillNoEq)
+                   + ") and all of its compressor (main " + db (mainComp) + ", fill " + db (fillComp) + "): the mix travels, the room's EQ is each speaker's own");
+        }
+
+        // The FOH fader (Tom, 10 Dec 2026): one level over the main mix and both fills, a following fill and one on its own sends
+        // alike, never a monitor. Its sums are a DCA's: FOH at +5 with the main at -5 and a fill at 0 is the main at 0 and the fill at +5.
+        {
+            auto mon = mixer.setup().output[1];
+            const int monReturn = mon.firstReturn;
+            auto ch = mixer.setup().channel[0];
+            ch.monDb[0] = 0.0f;
+            mixer.setChannel (0, ch);
+            b.run (0.4);
+            const double monBefore = monReturn >= 0 ? strength (b.last (monReturn, 0.2), 440.0, b.rate) : 0.0;
+            main = mixer.setup().output[0];
+            main.levelDb = -5.0f;
+            mixer.setOutput (0, main);
+            mixer.setFoh (5.0f);
+            b.run (0.4);
+            const double dcaMain = strength (b.last (4, 0.2), 440.0, b.rate), dcaFill = strength (b.last (fillReturn, 0.2), 440.0, b.rate);
+            const double monDuring = monReturn >= 0 ? strength (b.last (monReturn, 0.2), 440.0, b.rate) : 0.0;
+            main.levelDb = 0.0f;
+            mixer.setOutput (0, main);
+            mixer.setFoh (-6.0f);
+            b.run (0.4);
+            const double fohMain = strength (b.last (4, 0.2), 440.0, b.rate), fohFill = strength (b.last (fillReturn, 0.2), 440.0, b.rate);
+
+            // The mute: the main mix and the fill silent, the monitor untouched, and it is never saved.
+            mixer.setFoh (0.0f);
+            mixer.setFohMute (true);
+            b.run (0.4);
+            const double muteMain = strength (b.last (4, 0.2), 440.0, b.rate), muteFill = strength (b.last (fillReturn, 0.2), 440.0, b.rate);
+            const double monMuted = monReturn >= 0 ? strength (b.last (monReturn, 0.2), 440.0, b.rate) : 0.0;
+            const bool muteNotSaved = ! mixer.stateText().containsIgnoreCase ("fohmute") && ! mixer.venueText().containsIgnoreCase ("mute=1");
+            Mixer fresh;
+            fresh.loadStateText (mixer.stateText());
+            const bool startsLive = ! fresh.fohMuted();
+            mixer.setFohMute (false);
+            b.run (0.4);
+            const double liveMain = strength (b.last (4, 0.2), 440.0, b.rate);
+
+            check (std::abs (dcaMain - 0.25) < 0.005 && std::abs (dcaFill / 0.25 - 1.7783) < 0.02 && std::abs (fohMain - 0.1253) < 0.003 && std::abs (fohFill - 0.1253) < 0.003
+                   && monReturn >= 0 && monBefore > 0.01 && std::abs (monDuring / monBefore - 1.0) < 0.005,
+                   "mixer: the FOH fader is over the main mix and a fill alike (6 dB down: main " + db (fohMain) + ", fill " + db (fohFill) + "), its sums are a DCA's (FOH +5 with the main at -5: main "
+                   + db (dcaMain) + ", fill " + db (dcaFill) + "), and a monitor never moves with it");
+            check (muteMain < 1.0e-5 && muteFill < 1.0e-5 && std::abs (monMuted / monBefore - 1.0) < 0.005 && muteNotSaved && startsLive && std::abs (liveMain - 0.25) < 0.005,
+                   "mixer: the FOH mute silences the main mix (" + db (muteMain) + ") and the fill (" + db (muteFill) + "), leaves the monitor as it was, is never saved (the rig starts with it off), and unmuted the mix is back");
+
+            // A fill on its own sends is under the fader and the mute too.
+            f = mixer.setup().output[(size_t) firstFillOutput];
+            f.follow = false;
+            mixer.setOutput (firstFillOutput, f);
+            ch = mixer.setup().channel[0];
+            ch.fillDb[0] = 0.0f;
+            mixer.setChannel (0, ch);
+            b.run (0.4);
+            const double auxFull = strength (b.last (fillReturn, 0.2), 440.0, b.rate);
+            mixer.setFoh (-6.0f);
+            b.run (0.4);
+            const double auxDown = strength (b.last (fillReturn, 0.2), 440.0, b.rate);
+            mixer.setFoh (0.0f);
+            mixer.setFohMute (true);
+            b.run (0.4);
+            const double auxMuted = strength (b.last (fillReturn, 0.2), 440.0, b.rate);
+            mixer.setFohMute (false);
+            ch.fillDb[0] = mixOffDb;
+            ch.monDb[0] = mixOffDb;
+            mixer.setChannel (0, ch);
+            f.follow = true;
+            mixer.setOutput (firstFillOutput, f);
+            b.run (0.4);
+            check (std::abs (auxFull - 0.25) < 0.005 && std::abs (auxDown - 0.1253) < 0.003 && auxMuted < 1.0e-5,
+                   "mixer: a fill on its own sends is under the FOH fader (" + db (auxFull) + " to " + db (auxDown) + ") and its mute (" + db (auxMuted) + ") as well");
+
+            // Saved with the venue; a venue load never raises it; a venue saved before it existed leaves it alone.
+            const auto fohRoot = temp.getChildFile ("foh");
+            mixer.setPresetRoot (fohRoot);
+            mixer.setFoh (-8.0f);
+            const bool dirtied = mixer.venueChanged();
+            const auto venueText = mixer.venueText();
+            mixer.saveVenue ("FOH low");
+            mixer.setFoh (2.0f);
+            mixer.saveVenue ("FOH high");
+            const auto down = mixer.loadVenue ("FOH low");
+            const bool cameDown = mixer.fohDb() == -8.0f;
+            const auto up = mixer.loadVenue ("FOH high");
+            const bool notUp = mixer.fohDb() == -8.0f && up.contains ("raise it by hand");
+            const auto older = venueText.upToFirstOccurrenceOf ("[foh]", false, false);
+            juce::ignoreUnused (down);
+            Mixer::presetFolder (Mixer::Preset::venue, fohRoot).getChildFile ("Before FOH.txt").replaceWithText (older);
+            mixer.setFoh (-3.0f);
+            mixer.loadVenue ("Before FOH");
+            const bool olderLeaves = mixer.fohDb() == -3.0f && ! older.contains ("[foh]") && venueText.contains ("[foh]\nlevel=-8");
+            Mixer other;
+            other.loadStateText (mixer.stateText());
+            const bool restart = other.fohDb() == -3.0f;
+            mixer.setFoh (0.0f);
+            check (dirtied && cameDown && notUp && olderLeaves && restart,
+                   "mixer: the FOH fader is saved with the venue and comes back after a restart; loading a venue brings it down but never up (it says so), and a venue saved before the fader existed leaves it where it is");
+        }
+
+        f = mixer.setup().output[(size_t) firstFillOutput];
+        f.levelDb = -6.0f;
+        mixer.setOutput (firstFillOutput, f);
+        main = mixer.setup().output[0];
+        main.levelDb = -6.0f;
+        mixer.setOutput (0, main);
+        b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket ? tone (440.0, 0.25, t, b.rate) : 0.0f; };
+        b.run (0.4);
 
         // On its own sends it is an aux: only what is sent to it, the main untouched.
         f.follow = false;

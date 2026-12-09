@@ -50,7 +50,7 @@ constexpr uint8_t regIoDirA = 0x00, regIoDirB = 0x01, regPullUpA = 0x0C, regPull
 constexpr int switch17Pin = pins::switch17;
 constexpr int switch18Pin = pins::switch18;
 constexpr const pins::Knob* encoderPins = pins::knobs;
-const char* const encoderNames[numEncoders] = { "MAIN", "MON 1", "MON 2", "SONG", "PA/VENUE", "ADJUST" };
+const char* const encoderNames[numEncoders] = { "FOH", "MON 1", "MON 2", "SONG", "PA/VENUE", "ADJUST" };
 
 Debouncer switches[numSwitches];
 Debouncer pushes[numEncoders];

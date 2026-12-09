@@ -22,7 +22,7 @@ juce::String boardSwitchName (int boardSw)
 
 juce::String boardEncoderName (int enc)
 {
-    static const char* const jobs[bc::numEncoders] = { "MAIN", "MON 1", "MON 2", "SONG", "PA/VENUE", "ADJUST" };
+    static const char* const jobs[bc::numEncoders] = { "FOH", "MON 1", "MON 2", "SONG", "PA/VENUE", "ADJUST" };
 
     if (enc < 0 || enc >= bc::numEncoders)
         return {};

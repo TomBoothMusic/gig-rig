@@ -291,6 +291,24 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             check (refusedOff && muted && live, "remote: Mute inputs is switched on and off from the page, every screen is told while it is on, and with the mixer off it says why not");
         }
 
+        // The FOH fader (10 Dec 2026): its level and mute from the page.
+        {
+            const bool wasOn = mixer.isOn();
+            const float wasDb = mixer.fohDb();
+            mixer.setOn (false);
+            const bool refusedOff = ! fine (cmd ("{\"op\":\"mix.foh\",\"key\":\"mute\",\"value\":true}")) && ! mixer.fohMuted();
+            mixer.setOn (true);
+            const bool level = fine (cmd ("{\"op\":\"mix.foh\",\"key\":\"level\",\"value\":-4}")) && mixer.fohDb() == -4.0f && (double) api.state()["mixer"]["foh"]["level"] == -4.0;
+            const bool muted = fine (cmd ("{\"op\":\"mix.foh\",\"key\":\"mute\",\"value\":true}")) && mixer.fohMuted() && (bool) api.state()["mixer"]["foh"]["mute"] && (bool) api.live()["fohMute"]
+                                 && ! mixer.setup().output[0].mute;
+            const bool live = fine (cmd ("{\"op\":\"mix.foh\",\"key\":\"mute\",\"value\":false}")) && ! mixer.fohMuted() && ! (bool) api.live()["fohMute"];
+            const bool unknown = ! fine (cmd ("{\"op\":\"mix.foh\",\"key\":\"nonsense\",\"value\":1}"));
+            mixer.setFoh (wasDb);
+            mixer.setOn (wasOn);
+            check (refusedOff && level && muted && live && unknown,
+                   "remote: the FOH fader and its mute are set from the page, every screen is told while FOH is muted, the main output's own mute is not touched, and with the mixer off the mute says why not");
+        }
+
         // The feedback guard (8 Dec 2026): every screen is told while the mixer has silenced itself, and any screen can reset it.
         {
             const bool nothingYet = ! (bool) api.live()["howl"] && ! fine (cmd ("{\"op\":\"mix.guardReset\"}"));

@@ -232,6 +232,9 @@ Modeler capture or a preset over new code when one fits.
 Project memory and the run sheet are the live lists; this is the picture on the day of writing.
 Latest build seen published: **build-370**.
 
+- **The FOH fader (10 Dec 2026), not tried at a gig.** One fader and mute over the main mix and both fills; a fill that
+  follows the main mix is now fed before the main output's EQ; ENC 1 is the FOH fader (the lid's engraving changes from
+  MAIN to FOH). `docs/mixer.md`, "The FOH fader". The FOH fader cannot go in one of Tom's own fader banks yet.
 - **Load spikes on the W1 (cause not found).** At 96 kHz / 128 with the CQ, averages are light
   (the electric chain about 21% of a block) but about one block in 300 runs over its time, by
   2 to 4 ms whatever the buffer, with no dropouts heard so far. Build 368 added the report lines
