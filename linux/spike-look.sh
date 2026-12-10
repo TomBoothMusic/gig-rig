@@ -114,6 +114,15 @@ paste -d'|' <(echo "$IRQ_BEFORE") <(echo "$IRQ_AFTER") | awk -F'|' 'NR > 1 {
     name = ""; for (i = m; i > 1 && b[i] !~ /^[0-9]+$/; i--) name = b[i] " " name
     if (after - before > 0) printf "  %8d  %s %s\n", after - before, a[1], name }' | sort -n -r | head -14
 
+# The graphics driver's interrupts and its power saving: the W1's spikes were the graphics core waking (GFXOFF).
+echo "Graphics driver (amdgpu) interrupts: $(paste -d'|' <(echo "$IRQ_BEFORE") <(echo "$IRQ_AFTER") | awk -F'|' -v secs="$SECS" '/amdgpu/ {
+    n = split($1, a, " "); m = split($2, b, " "); before = 0; after = 0
+    for (i = 2; i <= n; i++) if (a[i] ~ /^[0-9]+$/) before += a[i]
+    for (i = 2; i <= m; i++) if (b[i] ~ /^[0-9]+$/) after += b[i]
+    total += after - before; seen = 1 }
+    END { if (seen) printf "%d in the sample, %.1f a second", total, total / (secs > 0 ? secs : 1); else printf "none listed (no AMD graphics, or the driver is not loaded)" }')"
+echo "Graphics core's power saving, as the rig's tuning left it at the start: $(cat /run/gigrig-tune/gfxoff 2>/dev/null || echo 'not looked at') (off = kept on, the cure; allowed = it can power off and stall every core)"
+
 if [ -r /proc/pressure/cpu ]; then echo "Pressure (cpu / memory / io, 10 s averages): $(grep -h some /proc/pressure/cpu /proc/pressure/memory /proc/pressure/io | awk '{print $2}' | xargs)"; fi
 
 # ---------------------------------------------------------------------------
@@ -144,6 +153,16 @@ if [ "$DEEP" = 1 ]; then
         echo "Switches seen in all: $(sudo grep -vc '^#' "$T/trace")"
         sudo sh -c "echo > $T/trace; echo 1 > $T/tracing_on"
     fi
+
+    say "Deep look (sudo): the graphics core's power saving right now"
+    found=0
+    for f in /sys/kernel/debug/dri/*/amdgpu_gfxoff; do
+        sudo test -r "$f" || continue
+        found=1
+        v="$(sudo dd if="$f" bs=4 count=1 2>/dev/null | od -An -tu4 | tr -d ' ')"
+        echo "  $f: $v ($([ "$v" = 0 ] && echo 'held off: the graphics core stays on' || echo 'ALLOWED: the graphics core can power off, and each wake stalls every core for about 1.7 ms'))"
+    done
+    [ "$found" = 1 ] || echo "  No amdgpu_gfxoff file (no AMD graphics, or sudo was refused)."
 
     say "Deep look (sudo): the system's own messages, last 30 lines that mention trouble"
     sudo dmesg --ctime 2>/dev/null | grep -iE 'xhci|usb|throttl|thermal|amd|mce|firmware|error|fail|stall|rcu' | tail -30

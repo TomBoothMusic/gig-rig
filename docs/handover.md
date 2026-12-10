@@ -235,15 +235,11 @@ Latest build seen published: **build-370**.
 - **The FOH fader (10 Dec 2026), not tried at a gig.** One fader and mute over the main mix and both fills; a fill that
   follows the main mix is now fed before the main output's EQ; ENC 1 is the FOH fader (the lid's engraving changes from
   MAIN to FOH). `docs/mixer.md`, "The FOH fader". The FOH fader cannot go in one of Tom's own fader banks yet.
-- **Load spikes on the W1 (cause not found).** At 96 kHz / 128 with the CQ, averages are light
-  (the electric chain about 21% of a block) but about one block in 300 runs over its time, by
-  2 to 4 ms whatever the buffer, with no dropouts heard so far. Build 368 added the report lines
-  that tell the app's own work from the system holding the thread, locks the app's memory, and
-  stops Ubuntu's power menu undoing the CPU speed setting. **Owed: Tom runs `install.sh` again on
-  the W1, restarts, and sends three reports at 128** (run sheet step `w1-retest`). Build 378 added the
-  slow-block list and two switches to try; `linux/spike-look.sh` and a Claude session on the W1 itself
-  (run sheet step `w1-live`) look while it happens. Theories, ranked, and what may be tried live:
-  `docs/health-warning.md`, its last two sections.
+- **Load spikes on the W1: found and cured, 10 Dec 2026.** The built-in graphics core powering itself off (GFXOFF)
+  slowed every core for about 1.7 ms at each wake. `gigrig-tune` (written by `linux/install.sh`) now holds it on at every
+  start; the report, `linux/rig-check.sh` and `linux/spike-look.sh` show the setting. Proven live on the W1 by hand
+  (0 slow blocks in 120 s); **owed: Tom's report after the install line and a restart, showing "held off" and no slow
+  blocks, and a power reading on a USB bank.** `docs/health-warning.md`, "The W1's spikes: found and cured".
 - **Nothing is proven on the W1 beyond its first night.** The acceptance tests of
   `docs/linux-setup.md` Part D and the spare drive are owed. Since 10 Dec 2026 (Tom's word) a session on
   the W1 does the ones that need no ears and reads the reports itself, and keeps its access between
