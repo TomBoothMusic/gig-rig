@@ -1711,3 +1711,136 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 .fader-side .inline { justify-content: space-between; }
 .fader-side .chips, .fader-side.dim-modes { flex-direction: column; }
 .venue-row .btn.venue-del { min-width: 0; padding: 0 12px; color: var(--muted); }
+
+/* A slider's figure is printed twice (gear.js, slider): in full, and short for the graphic EQ on an upright phone. */
+.gs .v-short { display: none; }
+
+/* ---- 11 Dec 2026, Tom's look round the faces on an upright tablet and on the phone (both ways up) ----
+   Tom: the tablet on its side is "absolutely perfect", so NOTHING here may reach it or the board's screen. Every rule below is
+   inside a container query on the width a face has, and the widest of them stops at 740 points: a face on the board's screen
+   is 754 points wide at its narrowest (the Mixer's pages), on a tablet on its side 1010. A compact pedal is 400 points wide on
+   every screen but an upright phone, so its rules stop under 400. Looks only: the same controls and the same orders. */
+
+/* The chord bass on every screen: its third row of knobs pushed the switch up over their figures. The switch stands under them. */
+.f-chord .gf-base { margin-top: 4px; }
+
+/* An upright tablet, and a phone on its side (a face of 400 to 740 points) */
+@container (max-width: 740px) {
+    /* the digital delay: seven knobs in a row, their two-word names closer set so none touches its neighbour */
+    .f-dd .gk-cap { font-size: 10px; letter-spacing: 0; } .f-dd .gk-val { font-size: 11.5px; }
+    .f-dd .gk-size-M .gk-dial { --d: clamp(50px, 9cqi, 66px); } .f-dd .gk-size-S .gk-dial { --d: clamp(44px, 7.4cqi, 54px); }
+    .gl-strip .gk:first-child { margin: 0 6px 0 8px; } .f-dd.gf-stomp { padding-left: 14px; padding-right: 14px; } .gl-strip { padding-left: 6px; padding-right: 6px; }
+    /* the plate: a heading of two words takes two lines, so each stays inside its own box */
+    .gx-sec { white-space: normal; text-align: center; font-size: 11.5px; letter-spacing: .03em; line-height: 1.1; }
+    .gl-sect { padding-left: 5px; padding-right: 5px; } .f-plate.gf-rack { padding-left: 6px; padding-right: 6px; }
+    .f-plate .gf-words b { font-size: clamp(18px, 3.4cqi, 28px); } .f-plate .gt-bat { margin: 0 6px; } .f-plate .gt-sw { min-width: 0; padding: 2px 0; }
+    .gs-gauge .gs-track { margin-left: 4px; margin-right: 4px; }
+    /* the tape machine: both reels inside the deck */
+    .f-tape .gf-reel { width: min(100px, 21cqi); } .gx-heads { width: min(130px, 24cqi); margin: 0 -6px; }
+}
+/* narrower still (a small tablet's Mixer pages): the delay's names take two lines */
+@container (max-width: 560px) {
+    .f-dd .gk-cap { white-space: normal; text-align: center; line-height: 1.05; min-height: 2.1em; max-width: 5.6em; display: flex; align-items: center; justify-content: center; }
+    .f-dd .gk-size-M .gk-dial { --d: clamp(42px, 10.4cqi, 58px); } .f-dd .gk-size-S .gk-dial { --d: clamp(38px, 9cqi, 50px); } .f-dd .gk-val { font-size: 11px; }
+    .gl-strip .gk:first-child { margin: 0 2px; } .gl-strip .gl-row { gap: 0; }
+}
+
+/* An upright phone (a face under 520 points): what cannot fit in a row is laid out afresh */
+@container (max-width: 520px) {
+    /* every studio unit: slimmer ears, so the controls have the width */
+    .gf-rack { padding-left: 24px; padding-right: 24px; } .gf-ear { width: 18px; } .gf-ear::before, .gf-ear::after { left: 3px; width: 11px; }
+
+    /* the digital delay: four knobs over three, the four switches in a row under them */
+    .f-dd.gf-stomp { padding: 8px 8px 6px; } .f-dd .brand-only { padding: 3px 30px; }
+    .gl-strip .gl-row { flex-wrap: wrap; justify-content: center; gap: 4px 0; } .gl-strip .gl-row > .gk { flex: 0 0 25%; margin: 0; }
+    .gl-strip .gk:first-child { margin: 0; }
+    .f-dd .gk-size-M .gk-dial, .f-dd .gk-size-S .gk-dial { --d: min(58px, 19cqi); margin: 2px 0; } .f-dd .gk-cap { font-size: 9.5px; max-width: none; } .f-dd .gk-val { font-size: 10.5px; }
+    .gl-feet { padding: 6px 0 0; justify-content: space-around; }
+
+    /* the spring reverb: its four knobs in one row over the name and the lamp */
+    .f-spring .gf-panel { flex-wrap: wrap; padding: 6px 6px 4px; gap: 4px 14px; } .f-spring .gf-panel .gf-rows { flex: 1 1 100%; }
+    .f-spring .gf-row { gap: 2px; justify-content: space-around; align-self: stretch; }
+    .f-spring .gk-size-M .gk-dial, .f-spring .gk-size-S .gk-dial { --d: min(64px, 19cqi); margin: 2px 0; }
+    .f-spring .gk-cap { font-size: 10px; letter-spacing: .04em; } .f-spring .gk-val { font-size: 11px; } .f-spring .gf-cloth { min-height: 84px; }
+
+    /* the amp: Volume and Master side by side on the panel, the name and the lamp under them */
+    .gf-amp .gf-panel { flex-wrap: wrap; justify-content: space-around; padding: 12px 8px 6px; gap: 6px 12px; } .gf-amp .gf-panel .gf-rows { flex: 1 1 100%; }
+    .gf-amp .gf-row { flex-wrap: nowrap; gap: 4px 10px; } .f-blackface .gk-size-L .gk-dial { --d: min(80px, 27cqi); }
+    .gf-amp .gf-panel .gf-words { align-items: center; flex: 0 1 auto; min-width: 0; } .gf-amp .gf-panel .gf-words b { font-size: min(26px, 7.6cqi); } .gf-amp .gf-panel .gf-words small { letter-spacing: .14em; }
+    .gf-amp .gf-cloth { min-height: 64px; padding: 10px 14px; }
+
+    /* the plate: rebuilt in three floors. The name and the switch; the reverberation time beside the two filters; the meter and the blend. */
+    .f-plate .gf-row.first { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1fr); grid-template-areas: "name name" "time filter" "time eq" "blend blend"; gap: 6px; align-items: stretch; }
+    .f-plate .gf-row.first > :nth-child(1) { grid-area: time; } .f-plate .gf-row.first > :nth-child(2) { grid-area: filter; } .f-plate .gf-row.first > :nth-child(3) { grid-area: name; }
+    .f-plate .gf-row.first > :nth-child(4) { grid-area: eq; } .f-plate .gf-row.first > :nth-child(5) { grid-area: blend; }
+    .f-plate .gf-row.first > .gl-col:nth-child(3) { flex-direction: row; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; padding: 2px 4px; }
+    .f-plate .gf-row.first > .gl-col:nth-child(3) .gf-words { align-items: flex-start; } .f-plate .gf-words b { font-size: 20px; }
+    .f-plate .gf-pbat { flex-direction: row; gap: 8px; }
+    .f-plate .gf-row.first > .gl-col:nth-child(5) { flex-direction: row; align-items: stretch; gap: 6px; } .f-plate .gf-row.first > .gl-col:nth-child(5) > .gl-sect { flex: 1 1 auto; }
+    .f-plate .gf-row.first > .gl-col:nth-child(5) > .gf-side { align-items: center; } .f-plate .gvu { width: min(120px, 34cqi); }
+    .f-plate .gl-sect .gl-row { flex-wrap: nowrap; gap: 2px; } .f-plate .gk-size-S .gk-dial { --d: min(54px, 17cqi); } .f-plate .gk-cap { font-size: 10.5px; letter-spacing: .02em; } .f-plate .gk-val { font-size: 11px; }
+    .gs-gauge .gs-track { height: 132px; }
+
+    /* the room reverb: its four faders inside their panel */
+    .gl-faders { padding: 10px 6px 6px; gap: 0 2px; align-self: stretch; justify-content: space-around; } .gl-faders .gs-track { width: min(56px, 15cqi); }
+    .gl-faders .gk-val { font-size: 11px; } .gl-faders .gk-cap { font-size: 10px; letter-spacing: .06em; } .f-remote .gd-win { min-width: 0; flex: 1 1 auto; } .f-remote .gd-row { align-self: stretch; } .f-remote .gd { align-self: stretch; }
+
+    /* the tape echo: Power and Sync on a row of their own under the three knobs, so nothing hangs over the green panel's edge */
+    .f-echo .gl-green .gl-row { flex-wrap: wrap; justify-content: space-around; gap: 6px 2px; } .f-echo .gl-green .gl-row > .gl-col { flex: 1 1 100%; flex-direction: row; justify-content: center; gap: 28px; }
+    .f-echo .gl-green { padding: 8px 6px 6px; } .f-echo .gk-size-M .gk-dial { --d: min(60px, 19cqi); } .f-echo .gk-size-M .gk-cap { font-size: 8.5px; } .f-echo .gf-power { font-size: 11px; padding: 0 10px; }
+    .f-echo .gl-black { gap: 4px 2px; justify-content: space-around; align-self: stretch; }
+
+    /* the bass machine: the picture gives way to a plain name plate, and the names of the top knobs take two lines */
+    .f-bass9.gf-stomp { padding: 8px 8px 6px; border-width: 8px; } .f-bass9 .gf-row { flex-wrap: wrap; } .f-bass9 .gf-row.first { flex-wrap: nowrap; padding: 0; justify-content: space-around; }
+    .f-bass9 .gk-size-M .gk-dial { --d: min(56px, 17cqi); margin: 2px 0; } .f-bass9 .gf-row.first .gk-cap { white-space: normal; text-align: center; line-height: 1.05; min-height: 2.1em; max-width: 4.6em; }
+    .gx-nine { display: none; } .gl-art { flex: 1 1 100%; flex-direction: row; justify-content: space-between; align-items: center; padding: 4px 10px; }
+    .gx-nine + .gf-words { margin: 0; align-self: center; flex-direction: row; align-items: baseline; gap: 6px; } .gl-art .gf-words b { font-size: 22px; max-width: none; line-height: 1; } .gl-art .gf-words small { font-size: 16px; }
+    .gl-art .gf-led { margin: 0; align-self: center; }
+    .gl-list { flex: 1 1 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); } .f-bass9 .gk-size-S .gk-dial { --d: min(38px, 12cqi); margin: 0 2px; } .f-bass9 .gk-val { font-size: 10px; }
+    .f-bass9 .gf-base { margin-top: 6px; } .f-bass9 .gf-brandline { margin-bottom: 0; font-size: 18px; }
+
+    /* the bus compressor: the six knobs' names small enough to stand clear of each other */
+    .f-bus .gl-frame { padding: 4px 4px 0; gap: 2px; } .f-bus .gk-cap { font-size: 9px; letter-spacing: .02em; } .f-bus .gk-size-M .gk-dial { --d: min(56px, 18cqi); margin: 3px 2px; } .f-bus .gk-val { font-size: 11px; }
+    .f-bus .gvu { width: min(190px, 70cqi); }
+
+    /* the tape machine: the deck, then the name beside the meter, then Input and Output */
+    .f-tape .gf-reel { width: min(100px, 26cqi); } .gx-heads { width: 24cqi; margin: 0 -4px; height: 26px; }
+    .f-tape .gf-row:nth-child(2) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 6px; align-items: center; justify-items: center; }
+    .f-tape .gf-row:nth-child(2) > :nth-child(1) { order: 1; } .f-tape .gf-row:nth-child(2) > :nth-child(3) { order: 2; } .f-tape .gf-row:nth-child(2) > :nth-child(2) { order: 3; } .f-tape .gf-row:nth-child(2) > :nth-child(4) { order: 4; }
+    .f-tape .gvu { width: min(120px, 40cqi); } .f-tape .gb-btn { min-width: 32px; padding: 0 4px; } .f-tape .gb-row { flex-wrap: nowrap; }
+
+    /* the harmony pedal: Key on its own row with its arrows inside the pedal, Hold under it */
+    .f-harm.gf-stomp { padding-left: 10px; padding-right: 10px; } .f-harm .gf-row:last-child { flex-wrap: wrap; justify-content: center; } .f-harm .gd-step { width: 34px; }
+    .f-harm .gf-row { gap: 6px 6px; } .f-harm .gk-size-L .gk-dial { --d: min(72px, 20cqi); } .f-harm .gk-size-M .gk-dial { --d: min(60px, 18cqi); } .gx-join { width: 12px; margin: 8px -8px 0; }
+    .gl-duo .gk-cap { font-size: 12px; }
+
+    .f-plate .gf-row.first > :nth-child(1) .gx-sec { max-width: 9em; }
+    /* the pitch pedal: its name to the left, the switch beside it and never over it */
+    .f-whammy .gf-trims .gf-words { align-self: flex-start; } .f-whammy .gf-words b.gf-art { width: min(160px, 50cqi); } .f-whammy .gf-toeswitch { margin-right: 4px; }
+    .f-whammy .gf-trims > .gf-led { right: 20px; } .gl-modes .gk-val { min-width: 0; } .gl-modes { align-self: stretch; }
+}
+
+/* the narrowest (a phone's Mixer pages): the plate's headings a size down */
+@container (max-width: 300px) { .gx-sec { font-size: 10.5px; letter-spacing: 0; } .gl-sect { padding-left: 3px; padding-right: 3px; }
+    .f-echo .gk-size-M .gk-cap { white-space: normal; text-align: center; max-width: 5.4em; min-height: 2.2em; line-height: 1.1; display: flex; align-items: flex-end; justify-content: center; } .f-echo .gk-size-M .gk-dial { margin: 3px 1px; } }
+
+/* A compact pedal on an upright phone (under 400 points, the only place it is not full size): the knobs made to fit in ONE row,
+   the two big ones side by side with the small one between and a little lower as on the real box, so the top is short (Tom: less
+   scrolling); the name sized to the pedal so a long one stays on it; a shorter pad. */
+@container (max-width: 399.9px) {
+    .gf-compact .gf-row { flex-wrap: nowrap; gap: 2px 4px; justify-content: space-around; align-self: stretch; }
+    .gf-compact .gk-size-L .gk-dial { --d: min(86px, 24cqi); margin: 3px 2px; } .gf-compact .gk-size-M .gk-dial, .gf-compact .gk-size-S .gk-dial { --d: min(56px, 17cqi); margin: 3px 2px; }
+    .gf-compact .gk-cap { font-size: 10px; letter-spacing: .04em; } .gf-compact .gk-val { font-size: 11px; }
+    .gf-compact .gf-rows { align-self: stretch; } .gf-compact .gl-low { margin-bottom: -4px; }
+    .gf-band .gf-words b { font-size: min(34px, 8.5cqi); } .gf-band .gf-words small { font-size: min(15px, 4.4cqi); }
+    .gf-plate, .gf-compact.wide .gf-plate { height: 33cqi; } .gf-rubber { font-size: min(38px, 10cqi); padding-top: 5cqi; } .gf-body { padding-left: 12px; padding-right: 12px; }
+    /* three big knobs (the noise suppressor): all three smaller, in one row */
+    .gf-compact.top-panel .gk-size-L .gk-dial { --d: min(86px, 20cqi); margin: 2px 1px; } .gf-compact.top-panel .gk-cap { font-size: 9.5px; letter-spacing: .02em; }
+    /* five knobs (the flanger): three over two, all on the pedal */
+    .f-flanger .gf-row { flex-wrap: wrap; justify-content: center; gap: 2px 10px; } .f-flanger.top-panel .gk-size-M .gk-dial, .f-flanger.top-panel .gk-size-S .gk-dial { --d: min(60px, 19cqi); }
+    /* the graphic EQ: whole numbers over the sliders (the page prints both, this shows the short ones) */
+    .gl-slots .gs .v-full { display: none; } .gl-slots .gs .v-short { display: inline; } .gf-compact.wide .gl-slots .gs .gk-val { font-size: 10px; letter-spacing: 0; }
+    .gf-compact.wide .gl-slots .gs .gk-cap { font-size: 8.5px; letter-spacing: -.2px; } .gf-compact.wide .gf-row, .gf-compact.wide .gf-deck-in { align-self: stretch; align-items: stretch; } .gf-compact.wide .gl-slots { flex: 1 1 auto; }
+    .gf-compact.wide .gf-deck { margin-left: 1%; margin-right: 1%; padding-left: 4px; padding-right: 4px; } .gf-compact.wide .gl-slots { padding-left: 4px; padding-right: 4px; }
+    .gf-compact.wide .gl-slots .gs { width: auto; flex: 1 1 0; } .gf-compact.wide .gl-slots .gs-track { width: 100%; }
+}
