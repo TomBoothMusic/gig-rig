@@ -167,9 +167,11 @@ void Effect::process (float* const* channels, int numChannels, int numSamples) n
     numChannels = std::clamp (numChannels, 1, maxChannels);
     float* part[maxChannels] {};
 
-    for (int start = 0; start < numSamples; start += chunk)
+    const int piece = std::max (1, pieceSize());
+
+    for (int start = 0; start < numSamples; start += piece)
     {
-        const auto n = std::min (chunk, numSamples - start);
+        const auto n = std::min (piece, numSamples - start);
 
         for (size_t i = 0; i < infos.size(); ++i)
         {
