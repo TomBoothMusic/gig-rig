@@ -1093,32 +1093,36 @@ void EffectsPanel::resized()
 
     area.removeFromTop (4);
 
-    // Its settings, in two columns.
+    // Its settings: two columns, or three or four when an effect has more than the five rows
+    // hold (the chord bass has fifteen), so nothing is ever drawn over the presets below.
     {
         auto grid = area.removeFromTop (5 * 28);
-        const int colW = grid.getWidth() / 2;
+        const int cells = paramLabels.size() + (showModel ? 1 : 0);
+        const int cols = juce::jmax (2, (cells + 4) / 5);
+        const int colW = grid.getWidth() / cols;
+        const int labelW = cols > 2 ? juce::jmin (130, colW * 2 / 5) : 130;
         int sliderI = 0, choiceI = 0, toggleI = 0;
 
         for (int p = 0; p < paramLabels.size(); ++p)
         {
-            const int col = p % 2, line = p / 2;
+            const int col = p % cols, line = p / cols;
             juce::Rectangle<int> cell (grid.getX() + col * colW, grid.getY() + line * 28, colW - 12, 28);
-            paramLabels[p]->setBounds (cell.removeFromLeft (130));
+            paramLabels[p]->setBounds (cell.removeFromLeft (labelW));
 
             if (sliderI < paramSliders.size() && (int) paramSliders[sliderI]->getProperties()["param"] == p)
                 paramSliders[sliderI++]->setBounds (cell.reduced (0, 2));
             else if (choiceI < paramChoices.size() && (int) paramChoices[choiceI]->getProperties()["param"] == p)
-                paramChoices[choiceI++]->setBounds (cell.removeFromLeft (200).reduced (0, 2));
+                paramChoices[choiceI++]->setBounds (cell.removeFromLeft (juce::jmin (200, cell.getWidth())).reduced (0, 2));
             else if (toggleI < paramToggles.size())
                 paramToggles[toggleI++]->setBounds (cell.removeFromLeft (80));
         }
 
         if (showModel)
         {
-            const int p = paramLabels.size(), col = p % 2, line = p / 2;
+            const int p = paramLabels.size(), col = p % cols, line = p / cols;
             juce::Rectangle<int> cell (grid.getX() + col * colW, grid.getY() + line * 28, colW - 12, 28);
-            modelLabel.setBounds (cell.removeFromLeft (130));
-            modelBox.setBounds (cell.removeFromLeft (240).reduced (0, 2));
+            modelLabel.setBounds (cell.removeFromLeft (labelW));
+            modelBox.setBounds (cell.removeFromLeft (juce::jmin (240, juce::jmax (60, cell.getWidth() - 100))).reduced (0, 2));
             modelFolderButton.setBounds (cell.removeFromLeft (100).reduced (4, 2));
         }
     }
