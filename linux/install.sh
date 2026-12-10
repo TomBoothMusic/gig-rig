@@ -376,7 +376,16 @@ echo "   nothing shows while it runs. Leave it alone until the next line appears
 if xvfb-run -a "$app" --self-test "$selftest" > /dev/null 2>&1; then
     ok "Build $label passed its self-test"
 else
-    tail -20 "$selftest" 2>/dev/null || true
+    # Show the checks that failed, not the end of the list: with one failure in two thousand
+    # checks the last lines are all "ok" (Tom's W1, 10 Dec 2026).
+    if [ -s "$selftest" ]; then
+        echo "   The checks that failed:"
+        grep '^FAIL' "$selftest" | sed 's/^/   /' || echo "   (no line says FAIL: the whole list is in $selftest)"
+        tail -1 "$selftest" | sed 's/^/   /'
+        echo "   The whole list: $selftest"
+    else
+        echo "   The self-test wrote no list at all (it stopped before its end): $selftest"
+    fi
     fail "build $label failed its self-test, so it was not switched on. The rig still runs the build it had."
 fi
 
