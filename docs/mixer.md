@@ -913,6 +913,8 @@ menu away. A solo night and a duo night want different pages, so there can be se
   with no bank made goes straight to making one.
 - **On an upright phone** a bank of more than five faders takes two tabs ("Solo 1", "Solo 2"), so
   every fader stays wide enough for a thumb and nothing has to be dragged sideways near a mute.
+  The standard tabs do the same: the inputs are **In 1-5** and the rest, and since 11 Dec 2026 the outputs are
+  **Out 1-5** (the FOH fader first) and **Out 6-8** (Tom: eight output faders across a phone were too crammed to use).
 - **In one of your banks every fader is its own level** in the main mix: a channel's fader, a
   reverb's return, an output's level. The row that chooses what the faders send to belongs to
   the Inputs and FX tabs, so sends to a monitor are still set there.

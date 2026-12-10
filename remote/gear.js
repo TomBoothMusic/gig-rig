@@ -242,7 +242,12 @@ const slider = (p, value, change, o) =>
     const cap = h ('i', { class: 'gs-cap' });
     const val = h ('div', { class: 'gk-val' });
     const track = h ('div', { class: 'gs-track', role: 'slider', tabindex: '0', 'aria-label': o.name || p.label }, h ('i', { class: 'gs-mid' }), cap);
-    const place = () => { cap.style.bottom = 'calc(' + (toFrac (p, v) * 100).toFixed (1) + '% - 9px)'; val.textContent = valueText (p, v); };
+    // The figure is printed twice: in full, and as a whole number with no unit for a row of sliders too tight for the full one
+    // (the graphic EQ on an upright phone, Tom, 11 Dec 2026). The style sheet shows one of them.
+    const full = h ('span', { class: 'v-full' }), short = h ('span', { class: 'v-short' });
+    val.append (full, short);
+    const place = () => { cap.style.bottom = 'calc(' + (toFrac (p, v) * 100).toFixed (1) + '% - 9px)'; full.textContent = valueText (p, v);
+                          const r = Math.round (v); short.textContent = (p.unit === 'dB' && r > 0 ? '+' : '') + r; };
     place();
     let from = null, lastTap = 0;
     track.addEventListener ('pointerdown', (ev) => { track.setPointerCapture (ev.pointerId); from = GR.fineStart ({ y: ev.clientY, f: toFrac (p, v), moved: false }, -ev.clientY, ev.clientX); GR.dragging++; track.classList.add ('moving'); ev.preventDefault(); });
@@ -595,7 +600,7 @@ const FACES =
                    [BOX ('art', X ('nine', '9'), NAME, LED),
                     BOX ('list', ...[['lowDb', 'Low'], ['lowMidDb', 'Lo Mid'], ['midDb', 'Mid'], ['brightDb', 'Bright'], ['compress', 'Comp'], ['drive', 'Drive'], ['pluck', 'Pluck'], ['gateDb', 'Gate']]
                         .map ((x) => K (x[0], 'S', x[1], { style: 'white' })))]] },
-    chordbass: { kind: 'stomp', cls: 'f-bass9', knob: 'flat', title: 'CHORD BASS', sub: '', foot: 'metal', under: true, brandLast: true, m: { k: 'box', n: ['tracking', 'levelDb', 'subMix', 'tone'] },
+    chordbass: { kind: 'stomp', cls: 'f-bass9 f-chord', knob: 'flat', title: 'CHORD BASS', sub: '', foot: 'metal', under: true, brandLast: true, m: { k: 'box', n: ['tracking', 'levelDb', 'subMix', 'tone'] },
              lay: [[K ('tracking', 'M', 'Track'), K ('levelDb', 'M', 'Vol'), K ('subMix', 'M', 'CTRL 1 Sub'), K ('tone', 'M', 'CTRL 2 Tone')],
                    [BOX ('art', X ('nine', '1'), NAME, LED),
                     BOX ('list', ...[['lowDb', 'Low'], ['lowMidDb', 'Lo Mid'], ['midDb', 'Mid'], ['brightDb', 'Bright'], ['compress', 'Comp'], ['drive', 'Drive'], ['pluck', 'Pluck'], ['gateDb', 'Gate']]

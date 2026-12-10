@@ -1272,8 +1272,17 @@ GR.screens.mixer = (root) =>
     });
     if (GR.ui.mixLayout !== 'custom' && GR.ui.mixLayout !== 'standard') GR.ui.mixLayout = myBanks.length ? 'custom' : 'standard';
     const custom = GR.ui.mixLayout === 'custom' && myBanks.length > 0;
-    const banks = custom ? myBanks : inBanks.concat ([{ id: 'fx', label: 'FX' }, { id: 'out', label: 'Outputs' }]);
-    const bank = banks.some ((b) => b.id === GR.ui.mixBank) ? GR.ui.mixBank : banks[0].id;
+    // The outputs on an upright phone (Tom, 11 Dec 2026: eight faders across were too crammed to use): two tabs, as the inputs
+    // have. The FOH fader is the first of them. Every other screen keeps the one Outputs tab.
+    const outCount = m.outputs.length + (m.foh ? 1 : 0);
+    const outBanks = [];
+    for (let from = 0; from < outCount; from += per)
+        outBanks.push ({ id: 'out' + (from ? '.' + outBanks.length : ''), from, to: Math.min (outCount, from + per),
+                         label: outCount <= per ? 'Outputs' : 'Out ' + (from + 1) + '-' + Math.min (outCount, from + per) });
+    const banks = custom ? myBanks : inBanks.concat ([{ id: 'fx', label: 'FX' }], outBanks);
+    const tab = banks.some ((b) => b.id === GR.ui.mixBank) ? GR.ui.mixBank : banks[0].id;
+    const outBank = custom ? null : outBanks.find ((b) => b.id === tab);
+    const bank = outBank ? 'out' : tab;       // 'out' for either page of the outputs: everything below asks only "the outputs?"
     const inBank = inBanks.find ((b) => b.id === bank && ! custom);
     const myTab = custom ? myBanks.find ((b) => b.id === bank) : null;
     const mine = myTab ? myTab.mine : null;
@@ -1421,8 +1430,9 @@ GR.screens.mixer = (root) =>
 
     if (! custom && bank === 'out')
     {
-        if (m.foh) fohStrip();
-        m.outputs.forEach (outStrip);
+        // (the page of them this tab holds: all of them, but on an upright phone)
+        const all = (m.foh ? [fohStrip] : []).concat (m.outputs.map ((out, o) => () => outStrip (out, o)));
+        all.slice (outBank.from, outBank.to).forEach ((add) => add());
     }
 
     // One of Tom's own banks: its faders in his order. One that is not there on this rig (Bluetooth on a laptop) is left out.
@@ -1449,7 +1459,7 @@ GR.screens.mixer = (root) =>
             GR.chips (sendViews, onFx && kind === 'fx' ? 'main' : view, (id) => { GR.ui.mixView = id; GR.render(); }, 'scroll'));
 
     const bankTabs = h ('div', { class: 'banks', role: 'tablist', 'aria-label': 'Fader banks' }, banks.map ((b) =>
-        h ('button', { class: 'bank' + (b.id === bank ? ' on' : '') + (b.mine ? ' mine' : ''), role: 'tab', 'aria-selected': b.id === bank ? 'true' : 'false', onclick: () => { GR.ui.mixBank = b.id; GR.render(); } }, b.label)));
+        h ('button', { class: 'bank' + (b.id === tab ? ' on' : '') + (b.mine ? ' mine' : ''), role: 'tab', 'aria-selected': b.id === tab ? 'true' : 'false', onclick: () => { GR.ui.mixBank = b.id; GR.render(); } }, b.label)));
     // Custom / Standard: lit while the tabs are Tom's own. With no bank made yet it goes straight to making one.
     bankTabs.append (h ('button', { class: 'bank layout' + (custom ? ' on' : ''), 'aria-pressed': custom ? 'true' : 'false', title: 'Your own banks, or the standard three',
         onclick: () =>
