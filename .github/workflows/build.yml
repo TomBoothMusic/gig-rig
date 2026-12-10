@@ -137,6 +137,11 @@ jobs:
           test -f "$HOME/.config/autostart/gigrig.desktop"
           grep -q 'preempt=full threadirqs' /etc/default/grub.d/90-gigrig.cfg
           systemctl is-enabled gigrig-tune.service
+          grep -q '^Before=display-manager.service' /etc/systemd/system/gigrig-tune.service
+          if grep -q 'After=multi-user.target' /etc/systemd/system/gigrig-tune.service; then exit 1; fi
+          systemd-analyze verify /etc/systemd/system/gigrig-tune.service || true
+          grep -q 'gigrig-tune/gfxoff' "$HOME/.local/bin/gigrig"
+          bash -n "$HOME/.local/bin/gigrig"
           cat /sys/module/usbcore/parameters/autosuspend
           test "$(cat /sys/module/usbcore/parameters/autosuspend)" = "-1"
 
