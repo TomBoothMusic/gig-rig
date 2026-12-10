@@ -230,8 +230,10 @@ The W1 is a bare standalone box and Tom is happy for the session to have the run
    their priorities, interrupt threads above the audio thread, each core's speed range and time in each sleep state over the
    sample, the busiest interrupts, how often the audio thread moved or was pushed aside. `--deep` (sudo) adds the kernel's own
    stall detector (`hwlat`: does the firmware stop the cores?) and a trace of what took the audio thread's core from it.
-3. The app's report is still the block-by-block truth. Read it from the screen with a screenshot (`import -window root`), or ask
-   Tom to press Copy report. The logs are in `~/gigrig/logs/`.
+3. The app's report is still the block-by-block truth. Read it yourself: with the remote screen on (it is on the rig, for the
+   board's screen), `curl -s http://localhost:8080/api/report` is the whole Copy report text, and `/api/state` and `/api/live`
+   are what the page sees (`docs/remote.md`). Never ask Tom to paste a report the session can read. If the port does not answer,
+   a screenshot (`import -window root`) or Tom's Copy report still works. The logs are in `~/gigrig/logs/`.
 4. Change ONE thing at a time, say what and why before doing it, and watch the DSP figure for a minute or two after each.
 
 ### What may be tried live, and the way back
@@ -254,7 +256,19 @@ restart does not clear, never edit a build in `~/gigrig/builds`, and `linux/roll
 
 ### Sudo for the day
 
-The session cannot type Tom's password. For the deep look he may give it the right for the sitting with one line, and take it
-away with another (both are on the run sheet step `w1-live`). The file is `/etc/sudoers.d/99-gigrig-claude-day`: if it is still
-there at the end of a sitting, remove it.
+The session cannot type Tom's password. He gives it the right with one line (on the run sheet step `w1-live`); the file is
+`/etc/sudoers.d/99-gigrig-claude-day`. **Tom's word, 10 Dec 2026: the right may stay, and he may leave the W1 on and connected so
+the work carries on while he is away** (the W1 is a bare box with nothing else on it, and the aim is speed). So do not remove the
+file at the end of a sitting; `sudo rm /etc/sudoers.d/99-gigrig-claude-day` takes it away whenever he asks. It changes none of
+the rules above: nothing is restarted while Tom might be playing, BIOS changes are Tom's, and a fix is a pull request.
+
+### Who does what on the rig computer (Tom, 10 Dec 2026)
+
+The session does every check that needs no ears and reads the results itself: the load check, closing and crashing the app, going
+back a build and updating, loading a song, act and venue, a recording, a backup, the start-up check. `POST /api/cmd` takes every
+order the page can send (`docs/remote.md`); a recording Tom made once on the W1 (run sheet step `w1-take`), played as a virtual
+soundcheck (`check.start`), is the full load with his own footwork, for load checks, overnight runs and a soak of a new build
+before he sits down. **Not reachable by an order, so Tom's or the window's:** the glitch check, Measure latency, the buffer size
+and the two speed switches. Tom's part is what needs ears, hands or the wall switch. **Read in the code on 9 Dec 2026, not yet
+tried on the W1: say so until it has been.**
 

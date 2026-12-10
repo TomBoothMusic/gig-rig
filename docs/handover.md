@@ -245,7 +245,9 @@ Latest build seen published: **build-370**.
   (run sheet step `w1-live`) look while it happens. Theories, ranked, and what may be tried live:
   `docs/health-warning.md`, its last two sections.
 - **Nothing is proven on the W1 beyond its first night.** The acceptance tests of
-  `docs/linux-setup.md` Part D and the spare drive are owed.
+  `docs/linux-setup.md` Part D and the spare drive are owed. Since 10 Dec 2026 (Tom's word) a session on
+  the W1 does the ones that need no ears and reads the reports itself, and keeps its access between
+  sittings: `docs/health-warning.md`, "Who does what on the rig computer".
 - **Not yet on real hardware:** the plywood test board and the board check, the footswitch
   screens (bench and sun tests), the board's kick pad, the page turner, screen dimming, Bluetooth
   on its own fader, the chord bass on a real strummed guitar, crash recovery mid-set.
