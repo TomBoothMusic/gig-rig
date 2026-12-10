@@ -1,4 +1,5 @@
 #include "RecordingsPanel.h"
+#include "Launch.h"
 
 namespace gigrig
 {
@@ -152,7 +153,7 @@ RecordingsPanel::RecordingsPanel (AudioEngine& e) : engine (e)
                  [this] { say (engine.recordings().clear (false)); refresh(); });
     };
 
-    folderButton.onClick = [] { Mixer::recordingFolder().createDirectory(); Mixer::recordingFolder().startAsProcess(); };
+    folderButton.onClick = [] { Mixer::recordingFolder().createDirectory(); launch::open (Mixer::recordingFolder()); };
     reportButton.onClick = [this] { juce::SystemClipboard::copyTextToClipboard (reportText()); say ("The recordings report is copied."); };
 
     addAndMakeVisible (driveBox);

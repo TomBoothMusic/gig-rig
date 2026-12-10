@@ -1,4 +1,5 @@
 #include "MixerPanel.h"
+#include "Launch.h"
 
 #include "effects/Registry.h"
 
@@ -137,8 +138,8 @@ MixerPanel::MixerPanel (AudioEngine& e) : engine (e), mixer (e.mixer())
 
         noteTicks = 0;
     };
-    recordFolderButton.onClick = [] { Mixer::recordingFolder().createDirectory(); Mixer::recordingFolder().startAsProcess(); };
-    folderButton.onClick = [] { Mixer::presetRoot().createDirectory(); Mixer::presetRoot().startAsProcess(); };
+    recordFolderButton.onClick = [] { Mixer::recordingFolder().createDirectory(); launch::open (Mixer::recordingFolder()); };
+    folderButton.onClick = [] { Mixer::presetRoot().createDirectory(); launch::open (Mixer::presetRoot()); };
     resetButton.onClick = [this] { mixer.clearGuard(); };
     resetButton.setColour (juce::TextButton::buttonColourId, style::red.withAlpha (0.6f));
     copyButton.setTooltip ("Copies the mixer's part of the report, ready to paste to Claude");

@@ -1,4 +1,5 @@
 #include "RecordingPanel.h"
+#include "Launch.h"
 
 #include "effects/Registry.h"
 
@@ -65,7 +66,7 @@ RecordingPanel::RecordingPanel (AudioEngine& e) : engine (e), mixer (e.mixer())
     addAndMakeVisible (recordButton);
 
     styleButton (folderButton);
-    folderButton.onClick = [] { Mixer::recordingFolder().createDirectory(); Mixer::recordingFolder().startAsProcess(); };
+    folderButton.onClick = [] { Mixer::recordingFolder().createDirectory(); launch::open (Mixer::recordingFolder()); };
     addAndMakeVisible (folderButton);
 
     styleButton (copyButton);

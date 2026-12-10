@@ -76,6 +76,11 @@ and must always finish in time.
   None of this fails in the self-test; it shows as a rare click on a gig.
 - **The pattern to copy:** the message thread prepares, the audio thread only swaps or reads a
   number. Meters and counters are plain numbers written by the audio thread and read by a timer.
+- **Other threads can hurt it too: never start another program the ordinary way.** On Linux `fork`
+  write-protects all of the app's memory, and the sound thread waited 32 ms once when a folder button
+  was pressed (10 Dec 2026). Use `launch::open` and `launch::run` (`src/Launch.h`); CI's
+  `tools/check_no_fork.sh` fails the build otherwise (`docs/health-warning.md`, "A folder button made
+  one late block").
 - **"Must change no sample" promises.** Many features promise that off is exactly as before
   (mixer off, recording, the tuner with the mixer off, soundcheck not playing, the live picture,
   Gain, fader banks). Each has a check comparing two rigs sample for sample. If your change

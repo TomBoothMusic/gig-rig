@@ -1,4 +1,5 @@
 #include "SpareDrive.h"
+#include "Launch.h"
 
 #include <cmath>
 
@@ -304,10 +305,10 @@ bool SpareDrive::launchForReal() const
 
     // One fixed command: the script's root-owned copy with the one word sudo lets this user run it with, set going on its
     // own (so the app closing does not stop a copy part way) with what it says kept in the log. Nothing here comes from the page.
-    juce::ChildProcess sh;
-    return sh.start (juce::StringArray { "/bin/sh", "-c",
-                                         "mkdir -p \"$HOME/gigrig/logs\" && setsid -f sudo -n /usr/local/sbin/gigrig-spare-drive copy > \"$HOME/gigrig/logs/spare-drive.log\" 2>&1" }, 0)
-        && sh.waitForProcessToFinish (4000) && sh.getExitCode() == 0;
+    // launch::run, never juce::ChildProcess: see Launch.h (starting a program the ordinary way makes the sound wait).
+    const auto ran = launch::run (juce::StringArray { "/bin/sh", "-c",
+                                                      "mkdir -p \"$HOME/gigrig/logs\" && setsid -f sudo -n /usr/local/sbin/gigrig-spare-drive copy > \"$HOME/gigrig/logs/spare-drive.log\" 2>&1" }, 4000);
+    return ran.started && ran.finished && ran.exitCode == 0;
    #else
     return false;
    #endif
