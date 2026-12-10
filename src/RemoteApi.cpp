@@ -1264,6 +1264,7 @@ juce::var RemoteApi::live()
             o->setProperty ("h", tidy ((double) k.held));
             o->setProperty ("heard", k.held >= health::heardLevel);
             o->setProperty ("hot", k.held >= health::hotLevel);
+            o->setProperty ("c", engine.inputClips (k.socket));     // blocks at full scale since the start: the clip lamp beside Gain
             ins.add (juce::var (o));
         }
 

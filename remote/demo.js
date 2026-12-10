@@ -769,7 +769,7 @@ GR.makeDemoRig = (data) =>
         {
             const heard = t - heardFrom > 2500 * (i + 1);
             const pk = heard ? Math.round ((0.12 + 0.25 * Math.abs (Math.sin (t / 210 + i * 1.3))) * 1000) / 1000 : 0.001;
-            return { s: k.s, n: k.n, pk, h: heard ? 0.4 : 0.001, heard, hot: false };
+            return { s: k.s, n: k.n, pk, h: heard ? 0.4 : 0.001, heard, hot: false, c: 0 };
         });
     };
     const demoHealth = (t, ins) =>
