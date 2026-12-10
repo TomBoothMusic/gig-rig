@@ -393,8 +393,9 @@ curve and the amp's sound to 100 dB under; never use the library's own "fast tan
 effect `chordbass` is `chordbass/LowestNote.*` (a note finder, one sharp filter per semitone, and a comb on the held note's harmonics) feeding the Bass9 copy's own
 `BassMachine`, **which it must leave untouched** (no chord mode in `BassMachine`). One bass note under a strummed chord, the chord's lowest, an octave down.
 Its checks play the made-up guitar of `bass9/PlayedGuitar.h` AND 24 seconds of Tom's own strumming (`chordbass/RealTake.h`, his electric a semitone down, the low
-note 10 to 20 dB weaker than the notes over it): **the real take is the judge of any change.** A click gives no sound from it (`Effect::answersAClick`). Ids `low`, `high`,
-`floor`, `hold` after every `bass9` id: never rename, only add at the end. **Not built, on Tom's word: the expression pedal as the bass level with
+note 10 to 20 dB weaker than the notes over it): **the real take is the judge of any change.** A click gives no sound from it (`Effect::answersAClick`). `high` is a ceiling (picking above it never moves the bass) and `pure` turns down the comb's teeth the chord's
+other notes share (the fifth in the bass; second round, 10 Dec). Ids `low`, `high`,
+`floor`, `hold`, `pure` after every `bass9` id: never rename, only add at the end. **Not built, on Tom's word: the expression pedal as the bass level with
 the electric muted** (it belongs in `EffectsRack` beside `toeSwitch`).
 
 **Checks every effect must pass (in the self-test, so CI enforces them)**

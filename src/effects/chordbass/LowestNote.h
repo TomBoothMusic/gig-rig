@@ -10,9 +10,10 @@ namespace gigrig::fx::chordbass
 
 struct FindSettings
 {
-    double lowHz = 70.0, highHz = 235.0;    // the lowest and highest note followed
+    double lowHz = 70.0, highHz = 160.0;    // the lowest and highest note followed
     double floorDb = 24.0;                  // a tone this far under the loudest low tone is not a played note
     double holdDb = 14.0;                   // a higher note takes over only when the held one has died away this far from where it was struck
+    double pure = 0.75;                     // how far the harmonics shared with the chord's other notes are turned down, 0 to 1
     double quietDb = -71.0;                 // under this level nothing is a note (the bass's own gate)
 };
 
@@ -72,18 +73,24 @@ public:
 
     double tunedHz() const noexcept     { return f0; }
 
+    /** How much of the harmonics that are not the note's own octaves is let through, 0 to 1. */
+    void setOthers (double share) noexcept
+    {
+        if (std::abs (share - others) > 1.0e-9) { others = share; if (f0 > 0.0) tune(); }
+    }
+
 private:
     using cd = std::complex<double>;
     struct Tooth
     {
         cd osc { 1.0, 0.0 }, step { 1.0, 0.0 }, a1, a2, was, turn;
-        double hz = 0.0, coeff = 0.0;
+        double hz = 0.0, coeff = 0.0, share = 1.0;
         bool on = false;
     };
     static constexpr int most = 16;
     std::array<Tooth, most> teeth {};
     double rate = 12000.0, f0 = 0.0, wantHz = 0.0, gain = 0.0, gainTo = 0.0, width = 0.0;
-    double gainUp = 0.0, gainDown = 0.0, narrowCoeff = 0.0;
+    double gainUp = 0.0, gainDown = 0.0, narrowCoeff = 0.0, others = 0.25;
     int tick = 0;
 
     void tune() noexcept;
@@ -96,7 +103,7 @@ class LowestNote
 public:
     void prepare (double sampleRate);
     void reset() noexcept;
-    void set (const FindSettings& s) noexcept   { finder.set (s); }
+    void set (const FindSettings& s) noexcept   { finder.set (s); comb.setOthers (1.0 - s.pure); }
     void process (const float* in, float* out, int numSamples) noexcept;
 
     double noteHz() const noexcept              { return finder.noteHz(); }

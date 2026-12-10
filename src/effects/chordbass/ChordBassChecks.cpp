@@ -305,6 +305,16 @@ void chordBassChecks (const Check& check)
         check (share > 0.9, "chord bass: a quiet open string still ringing under the next chord gives way to that chord's own low note ("
                             + num (100.0 * share, 0) + "% of the time on the new note)");
     }
+    // ---- higher picking over a ringing low string does not move the bass or shake it off ----
+    {
+        std::vector<Played> notes;
+        strum (notes, chordE, 0.1, 3.0);
+        for (int i = 0; i < 8; ++i)             // an arpeggio above High, louder than the low string by now
+            notes.push_back ({ 0.8 + 0.25 * i, i % 2 == 0 ? 196.0 : 246.94, 0.3, 3.0 });
+        const auto low = run (played (notes, 3.1, true), true);
+        const double share = low.shareAt (82.41, 0.3, 2.9);
+        check (share > 0.97, "chord bass: picking higher notes over a ringing low E leaves the bass on the E (" + num (100.0 * share, 0) + "% of the time)");
+    }
     // ---- Tom's own guitar (RealTake.h): the bass line is the chords' low notes, held, and nothing else ----
     {
         const auto in = realTake();
@@ -358,6 +368,19 @@ void chordBassChecks (const Check& check)
         const double otherWasDb = 20.0 * std::log10 (std::max (strength (all.out, at (19.0), at (19.4), 69.3), 1.0e-12) / std::max (strength (all.out, at (19.0), at (19.4), 46.25), 1.0e-12));
         check (otherDb < -20.0, "chord bass, Tom's take: under an F sharp chord the bass made from the C sharp above it is " + num (otherDb, 1)
                                 + " dB against the F sharp's (in the all-notes bass: " + num (otherWasDb, 1) + " dB)");
+
+        // The C sharp's second harmonic sits on the F sharp's third: let through and halved it comes out as a C sharp,
+        // the chord's fifth sounding in the bass (what Tom heard, 10 Dec 2026). Pure turns those shared harmonics down.
+        {
+            chordbass::FindSettings open;
+            open.pure = 0.0;
+            const auto rich = run (in, true, open, gated);
+            const auto fifthDb = [&at] (const Ran& r) { return 20.0 * std::log10 (std::max (strength (r.out, at (18.0), at (22.5), 138.6), 1.0e-12)
+                                                                                   / std::max (strength (r.out, at (18.0), at (22.5), 46.25), 1.0e-12)); };
+            const double now = fifthDb (low), was = fifthDb (rich);
+            check (now < -10.0 && now < was - 10.0, "chord bass, Tom's take: under an F sharp chord the chord's fifth sounding in the bass is " + num (now, 1)
+                                                    + " dB against the bass note (with Pure at 0: " + num (was, 1) + " dB)");
+        }
 
         // And it holds: no holes in the bass while a chord is strummed.
         int holes = 0;

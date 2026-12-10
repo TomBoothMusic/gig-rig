@@ -381,7 +381,7 @@ tuned on that take, and 24 seconds of it are now in the checks (`chordbass/RealT
   voice is the same code and not a second copy. It is the one effect that reaches into another
   effect's folder, on purpose. `BassMachine` has no chord mode any more: do not add one.
 - Settings: every `bass9` setting under the same id, then `low` and `high` (Hz: the lowest and
-  highest note it follows; 70 and 235. Low is 70 because Tom tunes a semitone down: his low
+  highest note it follows; 70 and 160 since the second round, see below. Low is 70 because Tom tunes a semitone down: his low
   string is 77.8 Hz), `floor` (dB: a tone this far under the loudest is not a played note; 24)
   and `hold` (dB: how far the held note must have died from where it was struck before a
   HIGHER note may take the bass; 14). New ids go at the END, as for `bass9`. The bass
@@ -420,6 +420,20 @@ stops cleanly. **The cost is time: the bass follows a NEW low note about 60 to 1
 is struck** (the low filters are slow, and waiting is what stops wrong first notes). A chord
 strummed again on the same low note has no wait, because the note is held. **Tom has heard
 only renders of his take through it, not played through it: that is the run sheet step.**
+
+**Second round, 10 December evening** (Tom on the listening files: "a great improvement", but other chord
+notes still in the bass, and "I need it to not play arpeggios": higher picking must not take the bass up).
+- **The chord's fifth in the bass was the comb's own doing.** The fifth's second harmonic sits exactly on the
+  low note's third, so the comb let it through and the bass machine halved it into the fifth itself (on the
+  take only 1 to 4 dB under the bass note). New setting `pure` (percent, 75, after `hold`): the comb's teeth
+  that are not the note's own octaves (harmonics 3, 5, 6, 7 ...) are turned down by that much. At 75 the
+  fifth is 13 to 20 dB under the bass note on the take. 100 is cleanest and plainest; 0 is the first rebuild.
+- **`high` is a ceiling** (160 Hz in the starter preset; a bare effect still starts at 235 so that the standard
+  checks' 220 Hz note gives sound; just over the D string's open note): what counts as "the
+  loudest note" for the floor is taken only from notes up to `high`, so picking above it neither moves the
+  bass nor pushes the held low note under the floor (a check). With no low string ringing the bass is silent.
+- A computer that already has the starter preset keeps its old `high` and has no `pure` line (it then
+  reads 75): set High to 160 there by hand.
 
 Known limits, by nature:
 - The other strings' harmonics that fall on the bass note's own (the octave, the fifth's

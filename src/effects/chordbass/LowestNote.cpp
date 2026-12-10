@@ -167,7 +167,9 @@ void NoteFinder::look() noexcept
         b.toneWas += b.lagCoeff * (b.tone - b.toneWas);
 
         sorted[(size_t) k] = b.raw;
-        loudest = std::max (loudest, b.raw);
+        // Only notes it may follow set what "loud" means: picking above High must not push the held low note under the floor.
+        if (b.hz <= settings.highHz * (1.0 + sameNote))
+            loudest = std::max (loudest, b.raw);
     }
 
     // A filter midway between two notes a tone apart hears both and reads a note that is not
@@ -316,6 +318,9 @@ void HarmonicComb::tune() noexcept
         const double h = k + 1.0;
         t.hz = h * f0;
         t.on = t.hz <= combTopHz;
+        // The note's octaves (harmonics 1, 2, 4, 8, 16) belong to it alone. The others are also where the
+        // chord's fifth and third have theirs, and halved they come out as those notes: they are turned down.
+        t.share = ((k + 1) & k) == 0 ? 1.0 : others;
         t.step = std::polar (1.0, 2.0 * pi * t.hz / rate);
     }
 }
@@ -390,7 +395,7 @@ double HarmonicComb::run (double x) noexcept
         t.a2 += t.coeff * (t.a1 - t.a2);
         t.turn += 0.02 * (t.a2 * std::conj (t.was) - t.turn);
         t.was = t.a2;
-        y += 2.0 * (t.a2 * t.osc).real();
+        y += 2.0 * t.share * (t.a2 * t.osc).real();
     }
 
     if (++tick >= 4096)
