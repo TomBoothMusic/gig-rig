@@ -47,6 +47,9 @@ public:
     static std::string modelFolder();
     /** The model a new amp starts with when it is given none (the first of Tom's captures). */
     static void setDefaultModel (const std::string& nameOrPath);
+    /** For the checks only: false makes models loaded from then on use the C library's own tanh, as every build
+        before 10 Dec 2026 did. The rig always runs with the quick one (QuickTanh.h: the same curve, as exact). */
+    static void setQuickCurve (bool quick);
 
 private:
     struct Model;

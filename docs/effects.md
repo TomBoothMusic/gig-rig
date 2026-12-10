@@ -505,6 +505,18 @@ Modeler core (MIT licence, fetched by CMake at tag v0.3.0, with Eigen at the com
 - CPU: a standard WaveNet model is the heaviest effect so far (budget 45% of a block in the
   self-test, measured on the cloud build machine).
 
+### The amp model's curve, worked out quickly (10 December 2026)
+
+An amp model bends the sound with one curve (tanh) several thousand times for every sample. The model's
+library worked it out with the computer's ordinary sum, one number at a time, and that was about two thirds
+of the amp's whole work. `src/effects/amp/QuickTanh.h` works out **the same curve, just as exactly**, four
+numbers at a time, and `NamAmp.cpp` puts it in the library's list in place of the ordinary one (`QuickCurve`),
+with no change to the library. In the cloud the amp's work fell from about 340 to about 150 millionths of
+a second per block (a block lasts 1,333). Two checks hold it: the curve is the true curve to the last digits a
+number can hold, and an amp with it sounds as one with the ordinary sum (the difference is about 135 dB under
+the sound, far below anything a converter can play). **This is not the library's "fast tanh"**, a rough
+stand-in that does change the sound: never switch that on without Tom's say-so.
+
 ### Training an amp model
 
 `tools/nam/train_from_capture.py` turns an Amp capture WAV into `model.nam` (see its header

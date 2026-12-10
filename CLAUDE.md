@@ -385,6 +385,10 @@ the exact steps, file names and rules. Keep it true.** In short:
    no-code way to add sounds. Prefer them when they fit. The Amp capture tab
    records an amp pedal for a NAM model (see `docs/effects.md`).
 
+**The amp model's curve** (10 Dec 2026, Tom's go-ahead for headroom with no change of sound; `docs/effects.md`): `src/effects/amp/QuickTanh.h` is tanh as exact as
+the C library's, four at a time, put into the NAM library's list by `QuickCurve` in `NamAmp.cpp`; it more than halved the amp's work. **Checks hold it to the true
+curve and the amp's sound to 100 dB under; never use the library's own "fast tanh" (it changes the sound) without Tom's say-so.**
+
 **The chord bass** (9 Dec 2026, Tom's ask; `docs/effects.md`, "The chord bass"; **not heard on a real strummed guitar until Tom says so**):
 effect `chordbass` is the Bass9 copy's own `BassMachine` with `Follow::lowestOnly` on: one bass note under a strummed chord, the chord's lowest,
 an octave down. A small bank of one filter per semitone finds the note (`followLowest`); only bands at its harmonics are halved. **With the mode
