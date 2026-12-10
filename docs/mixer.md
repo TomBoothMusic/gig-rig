@@ -944,6 +944,8 @@ level, EQ and delay, and one hand still turns the whole room up, down or off.
 - **The sums are a DCA's.** It moves each of those outputs' own level by the same amount, after
   their limiters. FOH at +5 with Main at -5 and a fill at 0 sounds exactly like Main at 0 and
   the fill at +5. The balance between them stays where you set it.
+- **The break music and Bluetooth go through the main output's EQ, limiter and line delay** (Tom, 10 Dec 2026, the same
+  evening: the room's correction belongs on the music too), never its compressors or tape. `docs/break-music.md`.
 - **The break music and Bluetooth are under the fader too** (Tom: the balance between his
   playing and the break music is set once at home, so it must hold when the room is turned up).
 - **Mute** (the button under the strip, a push of ENC 1) is the fader at nothing: **everything

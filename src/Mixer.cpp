@@ -728,6 +728,17 @@ fx::ChainModel outputRunModel (const fx::ChainModel& chain)
     return run;
 }
 
+fx::ChainModel musicRunModel (const fx::ChainModel& chain)
+{
+    fx::ChainModel run;
+
+    if (chain.slots.size() == (size_t) numOutBlocks)
+        for (const int k : musicRunOrder)
+            run.slots.push_back (chain.slots[(size_t) k]);
+
+    return run;
+}
+
 fx::ChainModel defaultRecordModel()
 {
     // The recording mix: an EQ curve of its own, the bus compressor for those who want it, and
@@ -1027,6 +1038,14 @@ void Mixer::pushOutput (int o, bool first)
     if (first && o == 0)
         for (auto& side : a.chain[1 - set])
             side.setModel (run);
+
+    // The break music follows the main output's EQ, notches, limiter and line delay (Tom, 10 Dec 2026).
+    if (o == 0)
+        for (auto& side : musicChain)
+        {
+            if (first)  side.setModel (musicRunModel (s.chain));
+            else        side.setModelGently (musicRunModel (s.chain));
+        }
 }
 
 bool Mixer::inEarLive (int c) const noexcept
@@ -2032,6 +2051,9 @@ juce::String Mixer::applyVenue (const MixerSetup& from, const juce::String& name
     for (auto& side : outs[0].chain[(size_t) idle])
         side.setModel (outputRunModel (main.chain));
 
+    for (auto& side : musicChain)       // the break music's copy of the room's blocks moves to the new venue's settings
+        side.setModelGently (musicRunModel (main.chain));
+
     now.output[0] = main;
     outs[0].level.store (gainOf (main.levelDb));
     outs[0].mute.store (main.mute);
@@ -2449,6 +2471,9 @@ void Mixer::tick()
         for (auto& set : o.chain)
             for (auto& side : set)
                 side.collectGarbage();
+
+    for (auto& side : musicChain)
+        side.collectGarbage();
 
     if (dirty)
     {
@@ -2937,6 +2962,14 @@ void Mixer::prepare (double sampleRate, int maxBlock)
         f.retG = {}; f.recG = {}; f.monG = {}; f.fillG = {};
         f.live = false;
     }
+
+    for (int side = 0; side < 2; ++side)
+    {
+        musicChain[(size_t) side].prepare (rate, capacity);
+        musicBuf[(size_t) side].assign ((size_t) capacity, 0.0f);
+    }
+
+    musicRan = false;
 
     for (auto& o : outs)
     {
@@ -3680,23 +3713,48 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
                 front[(size_t) k]->peak[(size_t) s].store (peakOf (front[(size_t) k]->buf[(size_t) s].data(), n), std::memory_order_relaxed);
     }
 
-    // ---- the break music: the main output (and, below, each fill that follows the main mix), and only after the main mix was recorded ----
+    // ---- the break music: the main output (and, below, each fill that follows the main mix), and only after the main mix was recorded.
+    // Since 10 Dec 2026 (Tom: "the venue EQ would also be correcting the break music") it first goes through its own copy of the
+    // main output's EQ, notches, limiter and line delay, set as the main's are, so the room's correction is on it as on the live
+    // mix. Never the main's compressors or tape, and still joined after the main mix's own chain, so the tuner's silence, the
+    // recording and the feedback guard are as they were. ----
     if (breakL != nullptr && breakR != nullptr)
     {
         auto& out = outs[0];
         const bool mono = out.mono.load (std::memory_order_relaxed);
+        float* const music[2] { musicBuf[0].data(), musicBuf[1].data() };
+
+        if (! musicRan)         // after a gap the filters and the delay line start empty: no old sound comes out
+            for (auto& side : musicChain)
+                side.reset();
+
+        musicRan = true;
+
+        if (mono)
+            for (int i = 0; i < n; ++i)
+                music[0][i] = 0.5f * (breakL[i] + breakR[i]);
+        else
+        {
+            juce::FloatVectorOperations::copy (music[0], breakL, n);
+            juce::FloatVectorOperations::copy (music[1], breakR, n);
+        }
+
+        for (int s = 0; s < (mono ? 1 : 2); ++s)
+            musicChain[(size_t) s].process (music[s], n);
 
         for (int s = 0; s < 2; ++s)
         {
             float* to = out.buf[(size_t) s].data();
-            const float* from = s == 0 ? breakL : breakR;
+            const float* from = music[mono ? 0 : s];
 
             for (int i = 0; i < n; ++i)
-                to[i] += (mono ? 0.5f * (breakL[i] + breakR[i]) : from[i]) * (mainStart + mainStep * (float) i) * (masterStart + masterInc * (float) i);
+                to[i] += from[i] * (mainStart + mainStep * (float) i) * (masterStart + masterInc * (float) i);
 
             raise (out.peak[(size_t) s], peakOf (to, n));
         }
     }
+    else
+        musicRan = false;
 
     // ---- the FOH fader: the main mix and the fills on their own sends here, the following fills below ----
     float fohStart, fohStep;

@@ -577,6 +577,87 @@ void runBreakMusicSelfTest (const Check& check)
                    "break music: the FOH mute silences everything to the audience, the music too, on the main mix (" + db (mutedMusic) + ") and on the fill (" + db (mutedFillMusic)
                    + "), the monitor still carries the voice, playing does not fade the music, and unmuted the voice and the music are back as they were (" + db (backMusic) + ")");
         }
+
+        // The room's blocks on the music (Tom, 10 Dec 2026: "the venue EQ would also be correcting the break music"). The music has
+        // its own copy of the main output's EQ, limiter and line delay, set as the main's are. Never its compressors or its tape:
+        // those shape the live mix. A fill that follows the main mix has the music through its own blocks, as before.
+        {
+            auto& mixer = b.engine.mixer();
+            constexpr int fillReturn = 6;
+            const auto heardNow = [&] (double settle)
+            {
+                b.run (settle);
+                b.forget();
+                b.run (1.0);
+            };
+            const auto plain = s.output[0].chain;
+
+            // Flat: where the music and the voice stand, on the main mix and on the fill.
+            s.output[0].chain.slots[outEq].on = true;
+            s.output[0].chain.slots[outLimiter].on = false;
+            mixer.setAll (s);
+            heardNow (1.0);
+            const double music0 = strength (b.heard[4], leftHz, b.rate), voice0 = strength (b.heard[4], 1000.0, b.rate), fill0 = strength (b.heard[(size_t) fillReturn], leftHz, b.rate);
+
+            // The venue's EQ: a 9 dB cut at the music's own note takes the music down as far as it takes a voice at that note down.
+            s.output[0].chain.slots[outEq].setParam ("b1f", (float) leftHz);
+            s.output[0].chain.slots[outEq].setParam ("b1g", -9.0f);
+            mixer.setAll (s);
+            heardNow (1.0);
+            const double musicCut = strength (b.heard[4], leftHz, b.rate), fillCut = strength (b.heard[(size_t) fillReturn], leftHz, b.rate);
+            b.source = [&] (int socket, juce::int64 t) { return socket == s.channel[0].socket ? (float) (0.1 * std::sin (twoPi * leftHz * (double) t / b.rate)) : 0.0f; };
+            music.fadeDown();
+            heardNow (4.0);
+            const double voiceCut = strength (b.heard[4], leftHz, b.rate);
+            s.output[0].chain.slots[outEq].setParam ("b1g", 0.0f);
+            mixer.setAll (s);
+            heardNow (1.0);
+            const double voiceFlat = strength (b.heard[4], leftHz, b.rate);
+            b.source = [&] (int socket, juce::int64 t) { return socket == s.channel[0].socket ? (float) (0.1 * std::sin (twoPi * 1000.0 * (double) t / b.rate)) : 0.0f; };
+            music.bringUp();
+            heardNow (5.0);
+            const double musicBack = strength (b.heard[4], leftHz, b.rate);
+            const double musicDown = musicCut / music0, voiceDown = voiceCut / voiceFlat;
+            check (music0 > 0.001 && voiceFlat > 0.01 && musicDown < 0.5 && std::abs (musicDown / voiceDown - 1.0) < 0.03 && std::abs (fillCut / fill0 - 1.0) < 0.02 && std::abs (musicBack / music0 - 1.0) < 0.02,
+                   "break music: the venue's EQ on the main output is on the music as it is on the playing (a cut at the music's note: music " + db (music0) + " to " + db (musicCut)
+                   + ", a voice at that note " + db (voiceFlat) + " to " + db (voiceCut) + "), a fill that follows the main mix keeps the music through its own EQ only (" + db (fill0) + " to " + db (fillCut)
+                   + "), and flat again the music is back (" + db (musicBack) + ")");
+
+            // The main's compressor and tape are the act's, for the live mix: hard on, they change the voice and never the music.
+            b.source = [] (int, juce::int64) { return 0.0f; };
+            heardNow (1.0);
+            const double aloneBefore = strength (b.heard[4], leftHz, b.rate);
+            s.output[0].chain.slots[outComp].on = true;
+            s.output[0].chain.slots[outComp].setParam ("threshold", -50.0f);
+            s.output[0].chain.slots[outComp].setParam ("ratio", 20.0f);
+            s.output[0].chain.slots[outBus].on = true;
+            s.output[0].chain.slots[outTape].on = true;
+            mixer.setAll (s);
+            heardNow (1.0);
+            const double aloneAfter = strength (b.heard[4], leftHz, b.rate);
+            check (aloneBefore > 0.001 && std::abs (aloneAfter / aloneBefore - 1.0) < 0.002,
+                   "break music: the main output's compressor, bus compressor and tape, all switched on hard, leave the music exactly as loud as it was (" + db (aloneBefore) + ", " + db (aloneAfter) + ")");
+            s.output[0].chain.slots[outComp].on = false;
+            s.output[0].chain.slots[outBus].on = false;
+            s.output[0].chain.slots[outTape].on = false;
+
+            // The venue's limiter holds the music under its ceiling, and off again the music is back.
+            s.output[0].chain.slots[outLimiter].on = true;
+            s.output[0].chain.slots[outLimiter].setParam ("ceiling", -30.0f);
+            mixer.setAll (s);
+            heardNow (1.0);
+            const float held = juce::jmax (peak (b.heard[4]), peak (b.heard[5]));
+            s.output[0].chain.slots[outLimiter].on = false;
+            mixer.setAll (s);
+            heardNow (1.0);
+            const float free = juce::jmax (peak (b.heard[4]), peak (b.heard[5]));
+            check (free > 0.05f && held <= 0.0333f && held > 0.005f,
+                   "break music: the venue's limiter on the main output holds the music under its ceiling (" + db (held) + " under -30 dB, " + db (free) + " without it)");
+
+            // With no music playing its copy of the blocks does no work and the main mix is to the sample what it was.
+            s.output[0].chain = plain;
+            mixer.setAll (s);
+        }
     }
 
     // ---- the interface at 44.1 kHz and at 96 kHz ----
