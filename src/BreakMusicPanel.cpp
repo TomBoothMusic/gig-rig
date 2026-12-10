@@ -1,4 +1,5 @@
 #include "BreakMusicPanel.h"
+#include "Launch.h"
 
 namespace gigrig
 {
@@ -50,7 +51,7 @@ BreakMusicPanel::BreakMusicPanel (AudioEngine& engineToUse)
     stopButton.setTooltip ("Fades out and stops. The place in the mix is remembered.");
     stopButton.onClick = [this, say]       { music.stop(); say ({}); };
     folderButton.setTooltip ("Put your mixes in this folder and they appear in the Play box");
-    folderButton.onClick = [this]          { music.folder().createDirectory(); music.folder().startAsProcess(); };
+    folderButton.onClick = [this]          { music.folder().createDirectory(); launch::open (music.folder()); };
 
     style::body (levelLabel, "Level");
     setUpSlider (levelSlider, BreakMusic::minLevelDb, BreakMusic::maxLevelDb, 0.5, music.levelDb(), " dB", "How loud the break music is when it is up. With the mixer on it also follows the main output's level.");

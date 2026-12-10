@@ -1,4 +1,5 @@
 #include "EffectsPanel.h"
+#include "Launch.h"
 #include "SongBook.h"
 #include "AmpModels.h"
 #include "Responses.h"
@@ -111,7 +112,7 @@ EffectsPanel::EffectsPanel (AudioEngine& e)
     {
         const auto folder = fileKey == "file" ? responses::folder() : ampmodels::folder();
         folder.createDirectory();
-        folder.startAsProcess();
+        launch::open (folder);
     };
     for (auto* c : std::initializer_list<juce::Component*> { &modelLabel, &modelBox, &modelFolderButton })
         addChildComponent (c);
@@ -347,7 +348,7 @@ EffectsPanel::EffectsPanel (AudioEngine& e)
     updateButton.setTooltip ("Saves this chain's settings as they are now back into the presets it was built from (each preset gets its own effects). "
                              "Every song that names those presets changes with them. A song's own 'set' changes are saved into the presets too.");
     updateButton.onClick = [this] { captureNote = saveBackToPresets (rack, chainIndex, presetFolder()); refreshPresets(); };
-    folderButton.onClick = [] { presetFolder().createDirectory(); presetFolder().startAsProcess(); };
+    folderButton.onClick = [] { presetFolder().createDirectory(); launch::open (presetFolder()); };
 
     for (int i = 0; i < shownPedalRows; ++i)
     {
@@ -1243,7 +1244,7 @@ AmpCapturePanel::AmpCapturePanel (AudioEngine& e)
             return;
         }
 
-        chooser = std::make_unique<juce::FileChooser> ("Choose a test sound (WAV)", juce::File(), "*.wav");
+        chooser = std::make_unique<juce::FileChooser> ("Choose a test sound (WAV)", juce::File(), "*.wav", ! launch::forkShy);
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& fc)
         {
             if (fc.getResult().existsAsFile())
@@ -1254,7 +1255,7 @@ AmpCapturePanel::AmpCapturePanel (AudioEngine& e)
         });
     };
 
-    folderButton.onClick = [] { captureFolder().createDirectory(); captureFolder().startAsProcess(); };
+    folderButton.onClick = [] { captureFolder().createDirectory(); launch::open (captureFolder()); };
 
     // A tone-only pedal needs no training: its capture becomes a response file here and now.
     toneOnlyBox.setColour (juce::ToggleButton::textColourId, style::textMain);
@@ -1264,7 +1265,7 @@ AmpCapturePanel::AmpCapturePanel (AudioEngine& e)
     responseButton.setTooltip ("Pick a capture made earlier (a WAV in Documents\\GigRig\\Amp captures) and make a response file from it");
     responseButton.onClick = [this]
     {
-        chooser = std::make_unique<juce::FileChooser> ("Choose a capture of a tone-only pedal (WAV)", captureFolder(), "*.wav");
+        chooser = std::make_unique<juce::FileChooser> ("Choose a capture of a tone-only pedal (WAV)", captureFolder(), "*.wav", ! launch::forkShy);
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& fc)
         {
             if (fc.getResult().existsAsFile())

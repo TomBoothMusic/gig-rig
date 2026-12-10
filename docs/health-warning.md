@@ -193,6 +193,31 @@ but was not the spikes), being pushed aside by interrupt threads (3), a firmware
 two speed switches are not needed**; they stay in the app, off, as tools for another computer. The sections below are kept as
 the record of how the search went.
 
+## A folder button made one late block (10 December 2026)
+
+At 2:46:01 PM on the day the spikes were cured, the W1 had one late block: 31.8 ms on the clock, 2.2 ms of work, and the
+report said the sound thread had fetched 284 pages of memory inside it and 145 in the next. The Break music folder had
+been opened from the app's **folder** button at that moment.
+
+**The cause.** The ordinary way to start another program on Linux (`fork`) makes the system write-protect ALL of the
+app's memory for a moment so the new program can share it. With the app holding 2 to 3 GB that takes tens of
+milliseconds, and afterwards the sound thread has to fetch afresh every page it writes to. JUCE's folder buttons
+(`File::startAsProcess`), `URL::launchInDefaultBrowser`, `File::revealToUser`, `ChildProcess` (the screen dimming's
+`ddcutil`, the spare drive's Mark as good) and the desktop's file chooser all start programs that way. Shown in the
+cloud with a small program holding 1.5 GB: a working thread fetched 2,050 pages and one pass took 21 ms after a `fork`,
+and nothing at all after the same program was started with `posix_spawn`.
+
+**The cure** (in the app, nothing to set on the rig): `src/Launch.h`. `launch::open` opens a folder or a web address and
+`launch::run` runs a program to its end, both with `posix_spawn`, which shares nothing that way. Every caller in the app
+uses them, and on Linux the two file choosers of the Effects tab are the app's own, not the desktop's.
+
+**The rule: nothing in `src/` starts a program any other way.** `tools/check_no_fork.sh` (run by CI) fails the build if
+one of those JUCE calls comes back, and a check in the self-test (part `spare`, "launch: starting another program makes a
+working thread fetch no memory afresh") holds the launcher itself to it.
+
+**What it was not:** the break music's own code (the sound thread fetched 2 pages at Play and 4 in the first second,
+measured), and the system moving memory about (every compaction and migration counter on the W1 read 0).
+
 ## The speed switches and the slow-block list (9 December 2026)
 
 Written before Tom's second sitting with the W1 (Thursday 10 December), from his three reports of the first night. **Nothing
