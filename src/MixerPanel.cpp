@@ -98,7 +98,9 @@ namespace
 MixerPanel::MixerPanel (AudioEngine& e) : engine (e), mixer (e.mixer())
 {
     // The mixer comes back as it was left, and the starter presets are written once.
-    if (Mixer::stateFile().existsAsFile())
+    // (Not in the self-test, where the mixer's memory is off: there the tab is built on the test's own mixer. On the
+    // W1, 10 Dec 2026, it read Tom's real set-up instead and a check about the pages failed on a good build.)
+    if (Mixer::memoryOnDisk.load() && Mixer::stateFile().existsAsFile())
         mixer.loadStateText (Mixer::stateFile().loadFileAsString());
 
     mixer.writeStarterPresets();
