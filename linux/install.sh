@@ -107,7 +107,9 @@ if [ "$ASSUME_YES" -eq 0 ]; then
     case "${answer:-y}" in [Yy]*) ;; *) echo "Nothing changed."; exit 0 ;; esac
 fi
 
-sudo -v || fail "the password was not accepted."
+# A computer where this user needs no password for sudo (the W1's day rule for Claude, 10 Dec 2026) has nobody to
+# type one: "sudo -v" still asks there, so first see whether sudo already works without asking.
+sudo -n true 2>/dev/null || sudo -v || fail "the password was not accepted."
 
 # ---------------------------------------------------------------------------
 say "Installing packages (a few minutes the first time)"
@@ -224,7 +226,11 @@ sudo chmod 755 /usr/local/sbin/gigrig-tune
 
 put_file /etc/systemd/system/gigrig-tune.service "[Unit]
 Description=Gig Rig: CPU at full speed, USB power saving off, graphics core kept on
-After=multi-user.target sys-kernel-debug.mount systemd-modules-load.service
+# Before the desktop signs in, so the app never plays a block with the graphics core's power saving still allowed
+# (on the W1, 10 Dec 2026, the app opened 18 s before this ran: 22 slow blocks in its first 15 s). The sign-in
+# screen waits for this to finish; the launcher (gigrig) waits for its word too, in case the order is ever lost.
+After=sys-kernel-debug.mount systemd-modules-load.service
+Before=display-manager.service gdm.service gdm3.service lightdm.service sddm.service
 
 [Service]
 Type=oneshot
@@ -438,6 +444,13 @@ cat > "$HOME/.local/bin/gigrig" <<EOF
 # quitting it normally (exit code 0) stops it for good until the next start.
 mkdir -p "$RIG_HOME/logs"
 log="$RIG_HOME/logs/app-\$(date +%Y-%m-%d).log"
+# Just after switching on: wait for the tuning step (gigrig-tune.service) to have run, so the app's first blocks
+# are not played with the graphics core's power saving still allowed. At most 45 s, then start anyway.
+if [ -e /etc/systemd/system/gigrig-tune.service ] && [ ! -e /run/gigrig-tune/gfxoff ]; then
+    waited=0
+    while [ "\$waited" -lt 45 ] && [ ! -e /run/gigrig-tune/gfxoff ]; do sleep 1; waited=\$((waited + 1)); done
+    echo "\$(date '+%F %T') waited \$waited s for the tuning step" >> "\$log"
+fi
 crashes=0
 while true; do
     echo "\$(date '+%F %T') starting \$(readlink "$RIG_HOME/current")" >> "\$log"

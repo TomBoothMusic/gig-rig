@@ -176,6 +176,11 @@ The firmware stall count was 0, and keeping the processor awake changed nothing.
 (`off` = held off, `allowed`, `missing` = AMD graphics but no such file, `none` = no AMD graphics). A computer without AMD
 graphics is left alone. Where it shows:
 
+**Before the desktop signs in** (10 Dec 2026, the W1's first start on build 403): the tuning service used to run late in the start-up,
+and the app opened 18 seconds before it, which gave 22 slow blocks in the app's first 15 seconds (worst 163%). The service now runs before the
+sign-in screen, and the launcher (`gigrig`) also waits up to 45 seconds for the service's word in `/run/gigrig-tune/gfxoff` before it starts the
+app. Both come from `linux/install.sh`, so the install line must be run once more for them to take.
+
 - The app's report, in the dropout watch: "Graphics core's power saving: held off ...".
 - `linux/rig-check.sh`: a line that fails if it is allowed.
 - `linux/spike-look.sh`: the graphics driver's interrupt rate, and with `--deep` the setting as it stands right now.
