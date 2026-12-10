@@ -503,9 +503,10 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             }
 
             for (int o = 0; shape && o < numMixOutputs; ++o)
-                shape = lm["ogr"][o].size() == 2 && (double) lm["ogr"][o][0] <= 0.0 && (double) lm["ogr"][o][1] <= 0.0;
+                shape = lm["ogr"][o].size() == 2 && (double) lm["ogr"][o][0] <= 0.0 && (double) lm["ogr"][o][1] <= 0.0
+                          && lm["olim"].size() == numMixOutputs && (double) lm["olim"][o] <= 0.0;
 
-            check (shape, "remote: the live news carries each channel's compressors (\"gr\" together, \"grb\" one figure each) and each output's two (\"ogr\"), all as dB at or below zero, which is how the page's meters read them");
+            check (shape, "remote: the live news carries each channel's compressors (\"gr\" together, \"grb\" one figure each) and each output's two (\"ogr\") and its limiter (\"olim\"), all as dB at or below zero, which is how the page's meters read them");
         }
         cmd ("{\"op\":\"mix.on\",\"on\":false}");
         check (nowOn && ! mixer.isOn(), "remote: the page switches the mixer on and off, and the meters come only while it is on");

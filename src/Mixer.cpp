@@ -2384,8 +2384,21 @@ float Mixer::outputCompDb (int o) const
 
 float Mixer::outputLimiterDb (int o) const
 {
+    if (! now.output[(size_t) o].chain.slots[outLimiter].on)
+        return 0.0f;
+
     const auto* e = outs[(size_t) o].chain[(size_t) (o == 0 ? mainSet.load() : 0)][0].effect (outputRunPlace (outLimiter));
-    return e != nullptr && now.output[(size_t) o].chain.slots[outLimiter].on ? e->meterValue() : 0.0f;
+    float down = e != nullptr ? -std::abs (e->meterValue()) : 0.0f;
+
+    // The break music has its own copy of the main output's limiter (10 Dec 2026): while music plays the meter shows
+    // whichever of the two is turning down further, so Tom sees the music being limited too.
+    if (o == 0 && musicRan.load())
+        for (size_t k = 0; k < musicRunOrder.size(); ++k)
+            if (musicRunOrder[k] == outLimiter)
+                if (const auto* m = musicChain[0].effect ((int) k))
+                    down = std::min (down, -std::abs (m->meterValue()));
+
+    return down;
 }
 
 void Mixer::lookAt (Look what, int index, bool beforeEq, juce::uint32 nowMs)

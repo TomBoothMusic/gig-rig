@@ -308,6 +308,7 @@ in `remote/app.css`), and the Mixer screen's labels use the 'Desk' typeface (`re
 edit it by hand). Looks only. Tom: it may look exactly like a classic desk, but no maker's name on it.
 **The recording mix's own controls** (6 Dec 2026, Tom's ask; `docs/recording.md`): Balance is upright faders (`recFader` in `remote/screens.js`), Pan is faders lying on
 their side (`GR.sideFader`), Level is one big hi-fi knob (`GR.masterKnob`) that the Adjust knob has as soon as its page opens; two quick taps (`GR.onDoubleTap`) or Reset put one back. Looks only: the same orders.
+**The limiter's lamps** (10 Dec 2026, Tom's ask): an output's limiter face has a row of ten lamps for its gain reduction (`ladder` in `remote/gear.js`, live `mix.olim`, `Mixer::outputLimiterDb`, which on the main output also reads the break music's own copy of the limiter). It only reads a figure the limiter already keeps.
 **Compact pedal faces** are drawn in two steps like the real box (deck of knobs, then the body with the big rubber pad; `.gf-deck`, `.gf-body`, `.gf-plate` in `remote/app.css`).
 **The board's screen** (Tom's decision, 1 Dec 2026): the board's 8 inch screen shows this same page full screen
 (`linux/board-screen.sh`, `?board`), and a landscape tablet is the same layout. New screens are built in the page first,

@@ -821,6 +821,9 @@ controls (the chorus is a light blue pedal with Rate and Depth, the tape delay a
   no extra work; a self-test check holds its shape). In the mixer each compressor has its own
   figure: `live.mix.grb[channel]` holds three (the compressor, the 1176 style, the levelling
   amplifier) and `live.mix.ogr[output]` two (the compressor, the bus compressor);
+  `live.mix.olim[output]` is each output's limiter (10 Dec 2026), drawn as a row of ten lamps on the
+  limiter's face (`ladder` in `remote/gear.js`), marked 1 to 20 dB; on the main output it shows the
+  break music's own copy of the limiter too, whichever is turning down further;
   `live.mix.gr[channel]` is a channel's three together, for the thin bar on its strip. All are
   dB at or below zero. (Until 7 Dec 2026 `gr` went out above zero, so on a real rig no meter on
   the page moved; the demo's pretend figures were the right way up, which hid it. Tom's step

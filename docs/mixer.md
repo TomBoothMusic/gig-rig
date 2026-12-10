@@ -131,6 +131,9 @@ What each part holds:
 - **An output:** which socket it goes out on (see "The output sockets" below), mono or stereo, and its blocks, in the order
   the sound meets them: **Compressor**, **Bus comp**, **EQ**, **Tape**, **Limiter** and **Speaker delay**. Monitors also choose whether their sends are
   taken before or after the channel faders, and **from where in each channel**.
+  An output's **Limiter** has a row of ten lamps (10 Dec 2026, Tom's ask): how many dB it is turning the sound down right now,
+  1 to 20. They jump up at once and fall back slowly, so a short peak is seen. On the main output they also light when the
+  limiter is holding the break music down. No lamps lit means the limiter is doing nothing.
 
 The EQ is fully parametric, the same on every channel, output and mixer effect: a low cut, a
 low shelf, **six bells** (each with where, how much and how wide), a high shelf and a high cut.

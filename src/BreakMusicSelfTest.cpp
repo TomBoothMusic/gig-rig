@@ -635,6 +635,9 @@ void runBreakMusicSelfTest (const Check& check)
             mixer.setAll (s);
             heardNow (1.0);
             const double aloneAfter = strength (b.heard[4], leftHz, b.rate);
+            const float needleComp = mixer.outputBlockDb (0, outComp), needleBus = mixer.outputBlockDb (0, outBus);
+            check (needleComp < 0.05f && needleBus < 0.05f,
+                   "break music: with only the music playing the needles of the main output's compressor and bus compressor stay at rest (" + juce::String (needleComp, 2) + " dB, " + juce::String (needleBus, 2) + " dB)");
             check (aloneBefore > 0.001 && std::abs (aloneAfter / aloneBefore - 1.0) < 0.002,
                    "break music: the main output's compressor, bus compressor and tape, all switched on hard, leave the music exactly as loud as it was (" + db (aloneBefore) + ", " + db (aloneAfter) + ")");
             s.output[0].chain.slots[outComp].on = false;
@@ -647,12 +650,16 @@ void runBreakMusicSelfTest (const Check& check)
             mixer.setAll (s);
             heardNow (1.0);
             const float held = juce::jmax (peak (b.heard[4]), peak (b.heard[5]));
+            const float lampsOn = mixer.outputLimiterDb (0);
             s.output[0].chain.slots[outLimiter].on = false;
             mixer.setAll (s);
             heardNow (1.0);
             const float free = juce::jmax (peak (b.heard[4]), peak (b.heard[5]));
             check (free > 0.05f && held <= 0.0333f && held > 0.005f,
                    "break music: the venue's limiter on the main output holds the music under its ceiling (" + db (held) + " under -30 dB, " + db (free) + " without it)");
+            const float lampsOff = mixer.outputLimiterDb (0);
+            check (lampsOn < -3.0f && std::abs (lampsOff) < 0.001f,
+                   "break music: the main limiter's meter shows the music being held down (" + juce::String (lampsOn, 1) + " dB), and nothing with the limiter off (" + juce::String (lampsOff, 1) + " dB)");
 
             // With no music playing its copy of the blocks does no work and the main mix is to the sample what it was.
             s.output[0].chain = plain;
