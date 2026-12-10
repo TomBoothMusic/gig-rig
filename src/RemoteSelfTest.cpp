@@ -448,6 +448,48 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
         cmd ("{\"op\":\"mix.on\",\"on\":true}");
         const bool nowOn = mixer.isOn() && api.live().hasProperty ("mix");
 
+        // ---- the meter beside Gain (10 Dec 2026): the rig itself counts blocks at the interface's full scale ----
+        {
+            const auto clipsOf = [&] (int socket)
+            {
+                const auto ins = api.live()["ins"];
+                for (int i = 0; i < ins.size(); ++i)
+                    if ((int) ins[i]["s"] == socket + 1)
+                        return ins[i].hasProperty ("c") ? (int) ins[i]["c"] : -1;
+                return -2;
+            };
+
+            int sock = -1;
+            if (const auto ins = api.live()["ins"]; ins.size() > 0)
+                sock = (int) ins[0]["s"] - 1;
+
+            std::vector<std::vector<float>> in (16, std::vector<float> (64, 0.0f)), out (16, std::vector<float> (64, 0.0f));
+            std::vector<const float*> inP;
+            std::vector<float*> outP;
+            for (auto& v : in)  inP.push_back (v.data());
+            for (auto& v : out) outP.push_back (v.data());
+            const auto play = [&] (float level, int blocks)
+            {
+                if (sock >= 0)
+                    for (int i = 0; i < 64; ++i)
+                        in[(size_t) sock][(size_t) i] = level * (float) std::sin (0.2 * i);
+                for (int b = 0; b < blocks; ++b)
+                    engine.processBlock (inP.data(), 16, outP.data(), 16, 64);
+            };
+
+            const int before = sock >= 0 ? clipsOf (sock) : -3;
+            play (0.9f, 20);
+            const int afterLoud = sock >= 0 ? clipsOf (sock) : -3;
+            play (1.0f, 5);
+            const int afterFull = sock >= 0 ? clipsOf (sock) : -3;
+            play (0.0f, 20);
+            const int afterQuiet = sock >= 0 ? clipsOf (sock) : -3;
+            check (sock >= 0 && before >= 0 && afterLoud == before && afterFull == before + 5 && afterQuiet == afterFull && engine.inputClips (sock) == afterFull,
+                   "remote: the meter beside Gain: loud sound under full scale lights no clip, every block at full scale is counted, and the count stays for the lamp to hold ("
+                       + juce::String (before) + ", " + juce::String (afterLoud) + ", " + juce::String (afterFull) + ", " + juce::String (afterQuiet) + ")");
+        }
+
+
         // The compressors' meters as the page draws them (7 Dec 2026, Tom's step 129: they went out above zero and no needle moved).
         {
             const auto lm = api.live()["mix"];
