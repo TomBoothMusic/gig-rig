@@ -780,14 +780,12 @@ function channelItems (c)
                 h ('div', { class: 'param ch-from' }, h ('label', { text: ch.link ? 'L from' : 'From' }),
                     GR.select ([{ id: 0, label: 'None' }].concat (Array.from ({ length: m.sockets || 16 }, (x, i) => ({ id: i + 1, label: 'In ' + (i + 1) }))), ch.socket || 0,
                         (v) => { ch.socket = Number (v); GR.send ({ op: 'mix.ch', c, key: 'socket', value: ch.socket }, true).then (() => GR.render()); }, ch.link ? 'L from' : 'From')),
-                h ('label', { class: 'inline' }, ch.on ? 'On' : 'Off', GR.toggle (ch.on, (on) => { ch.on = on; GR.send ({ op: 'mix.ch', c, key: 'on', value: on }); GR.render(); }))),
-            // The channel's name (4 Dec 2026): the act's own, and what it is called while the loaded song is loaded.
-            h ('div', { class: 'row wrap ch-names' },
-                h ('button', { class: 'btn', onclick: () => GR.askName ('Channel ' + (c + 1) + ' name', 'Saved with the act.', ch.actName || '', 'Set',
+                // The channel's name, saved with the act, beside the socket (Tom, 11 Dec 2026: a name for one song is off the page, he never
+                // needs it; a song file that still has one is obeyed, and then one button here takes it off again).
+                h ('button', { class: 'btn ch-name', onclick: () => GR.askName ('Channel ' + (c + 1) + ' name', 'Saved with the act.', ch.actName || '', 'Set',
                     (name) => GR.send ({ op: 'mix.name', c, name })) }, h ('small', { text: 'Name' }), h ('b', { text: ch.actName || ch.name })),
-                h ('button', { class: 'btn' + (ch.nameSong ? ' on' : ''), onclick: () => GR.askName ('Channel ' + (c + 1) + ' name for this song', 'Shown only while this song is loaded. It is written into the song\'s file.', ch.nameSong ? ch.name : '', 'Set',
-                    (name) => GR.send ({ op: 'mix.name', c, name, song: true })) }, h ('small', { text: 'Song name' }), h ('b', { text: ch.nameSong ? ch.name : 'Off' })),
-                ch.nameSong ? h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'mix.name', c, name: '', song: true }) }, 'Song name off') : null),
+                ch.nameSong ? h ('button', { class: 'btn', title: 'This song calls the channel ' + ch.name, onclick: () => GR.send ({ op: 'mix.name', c, name: '', song: true }) }, 'Song name off') : null,
+                h ('label', { class: 'inline' }, ch.on ? 'On' : 'Off', GR.toggle (ch.on, (on) => { ch.on = on; GR.send ({ op: 'mix.ch', c, key: 'on', value: on }); GR.render(); }))),
             // Trim as a fader and Pan as a round knob with a pointer, as on a desk (Tom, 7 Dec 2026). Two quick taps put either back to the middle.
             h ('div', { class: 'in-desk' },
                 gainBox (c),
@@ -1446,7 +1444,7 @@ GR.screens.mixer = (root) =>
             else if (what === 'bt' && bt && bt.can)     btStrip();
         });
 
-    const limit = h ('span', { class: 'tag' });
+    const limit = h ('span', { class: 'tag lim-tag' });      // one fixed width (Tom, 11 Dec 2026): the figure changing must not move the page
 
     // What the faders send to only matters to the inputs and the effects; an output's fader is its own level.
     const onFx = ! custom && bank === 'fx';
@@ -1508,8 +1506,8 @@ GR.screens.mixer = (root) =>
         meters.gr.forEach ((el, c) => { if (el) el.style.width = GR.clamp (Math.abs (l.mix.gr[c] || 0) / 18, 0, 1) * 100 + '%'; });
         meters.out.forEach ((el, o) => set (el, Math.max (l.mix.out[o][0], l.mix.out[o][1])));
         const lim = l.mix.limit || 0;
-        limit.textContent = l.mix.guard ? 'Level guard tripped' : lim < -0.5 ? 'Lim ' + lim.toFixed (1) + ' dB' : 'Lim 0 dB';
-        limit.className = 'tag' + (l.mix.guard ? ' bad' : lim < -0.5 ? ' warn' : ' dim');
+        limit.textContent = l.mix.guard ? 'Level guard tripped' : lim < -0.5 ? 'Lim ' + lim.toFixed (1) + ' dB' : 'Lim 0.0 dB';
+        limit.className = 'tag lim-tag' + (l.mix.guard ? ' bad' : lim < -0.5 ? ' warn' : ' dim');
     };
 };
 

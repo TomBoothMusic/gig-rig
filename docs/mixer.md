@@ -1017,12 +1017,13 @@ left on its own socket nothing loops. The finished rig's interface has no such p
 Every channel can be renamed, on its own page under **Input** (Mixer, **Open** on a fader):
 
 - **Name** is the act's name for the channel and is saved with the act. Name the duo partner's
-  channels after the partner ("Damien vocal"), and the faders show at a glance whose act is
+  channels after the partner ("Partner vocal"), and the faders show at a glance whose act is
   loaded.
-- **Song name** is what the channel is called while one song is loaded, for a band gig where a
-  channel carries something else. It is written into the song's file (`channel name = 6 /
-  Keys`, see `docs/songs.md`), the act's name is untouched, and it is back with the next
-  song. **Song name off** takes the line out again.
+- A name for one song only was taken off the page on 11 December 2026 (Tom: on band gigs he uses
+  his big desk and the rig's direct outputs, so he never needs it). **Name** now sits beside
+  **From** at the top of the page. A song file that still has a `channel name = 6 / Keys` line
+  (see `docs/songs.md`) is obeyed as before, and while such a song is loaded the page shows
+  **Song name off**, which takes the line out.
 
 A recording's files are named after the channels, so they follow a new name. The tuner does
 not: it knows a guitar channel by the channel itself, whatever the act calls it (see

@@ -486,7 +486,7 @@ Checks: `src/BackupSelfTest.cpp` (the lines) and `src/RemoteSelfTest.cpp` (the l
 ## The health warning, the history and the clock (4 Dec 2026)
 
 `docs/health-warning.md` is the guide. The top bar of every screen has the rig's clock (live `clk`) and, for half a minute
-after trouble, a chip: red **DROPOUT** or amber **DSP 91%** (live `warn`); a tap says what happened and opens the Rig screen.
+after trouble, a chip: red **DROPOUT**, red **SOUND LOST** or amber **DSP 91%** (live `warn`); a tap says what happened and opens the Rig screen.
 The Rig screen has a **History** card (order `health.log`, asked for once when the screen opens, with **Test the warning**)
 and a **Clock** card (`clock.shift`, `clock.reset`). The health list has a **Trend** line. The rig decides every word.
 

@@ -899,6 +899,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
         makeAudioThreadRealtime();
 
     blockCount.fetch_add (1, std::memory_order_relaxed);
+    sampleCount.fetch_add (numSamples, std::memory_order_relaxed);
 
     const auto startTicks = juce::Time::getHighResolutionTicks();
     const auto period = currentSampleRate > 0.0 ? numSamples / currentSampleRate : 0.0;

@@ -153,7 +153,7 @@ of a monitor only works unlocked. Page: an output's Level page, **To**, `mix.out
 The interface's inputs (1 electric, 2 spare mic, 3 and 4 vocals, 5 to 8 line) are a plan only (`docs/linux-setup.md`): acts, songs and chains still name the CQ's sockets. **Last time**: unsaved changes to the venue in use are kept in
 `Venues/Last time/<name>.txt` (`Mixer::keepVenueLastTime`) and load with `mix.preset`'s `last`; saving the venue removes the copy. Page: Mixer,
 Presets, **Venues** (`venueSheet` in `remote/screens.js`). **Channel names**: the act's (`mix.name`), or a song's own while it is loaded
-(`channel name = 6 / Keys` in the song file, `Mixer::setSongNames`: only what the screens show). New sections, keys and the folder name are on Tom's disk: never rename.
+(`channel name = 6 / Keys` in the song file, `Mixer::setSongNames`: only what the screens show; since 11 Dec 2026, Tom's word, the page no longer offers to set one, it only obeys a file that has one and offers **Song name off**; the act's **Name** sits beside **From**). New sections, keys and the folder name are on Tom's disk: never rename.
 **7 Dec 2026** (Tom's look round build 324; `docs/mixer.md`, "What changed on 7 December 2026"): **an output's blocks RUN in `outputRunOrder`**
 (compressor, bus compressor, EQ, notches, tape, limiter, line delay) **but keep their places in `MixOutputSetup::chain`** (`outEq` ...), so files and the
 `mix.param` slots are as before; meters read `outputRunPlace`. **The notch filters are off the screens** (start off; drawn only while a saved venue has
@@ -537,7 +537,7 @@ list as big tiles for the board's screen, with two more lines, **In** (every soc
 
 Built 4 Dec 2026 (Tom's ask; **not tried on real gear until Tom says so**); **`docs/health-warning.md` is the guide. Keep it true.**
 `src/HealthLog.*` (no screen; checks in `src/BackupSelfTest.cpp`, part `backup`): `HealthWatch` copies the engine's counters once a
-second on the message thread. A late block or a driver dropout shows a red **DROPOUT** chip in the top bar of every screen for 30
+second on the message thread. A late block or a driver dropout shows a red **DROPOUT** chip (and, since 11 Dec 2026, an interface that takes under 95% of the samples its rate calls for for about ten seconds a red **SOUND LOST** chip: `AudioEngine::samplesRun` against the clock, the CQ at 32 samples lost a third with no other sign) in the top bar of every screen for 30
 seconds, a block at 85% or more of its time an amber **DSP nn%** chip (live `warn`); each is counted in the day's line of the settings
 folder's `health-log.txt`. The Rig screen's **History** card (order `health.log`), the health list's **Trend** line and the report
 compare the last 7 days with the 30 before: Tom's early sign of a set-up getting worse. **The audio thread only keeps one more number

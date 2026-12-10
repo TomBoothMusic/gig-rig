@@ -84,6 +84,37 @@ void HealthLog::feed (juce::int64 nowMs, const Now& now)
         }
     }
 
+    // The short-changed link: the samples the device asked for against the clock, a window at a time.
+    const auto gapMs = nowMs - lastMs;
+    const bool counted = same && now.samples >= 0 && last.samples >= 0 && now.samples >= last.samples
+                         && now.rate > 0.0 && now.rate == last.rate && gapMs > 0 && gapMs < 5000;
+
+    if (! counted)
+    {
+        windowMs = windowSamples = 0;
+        shortRunning = 0;
+    }
+    else
+    {
+        windowMs += gapMs;
+        windowSamples += now.samples - last.samples;
+
+        if (windowMs >= shortWindowMs)
+        {
+            const double share = (double) windowSamples / (now.rate * (double) windowMs / 1000.0);
+            shortRunning = share < shortShare ? shortRunning + 1 : 0;
+
+            if (shortRunning >= 2)
+            {
+                shortMs = nowMs;
+                ++runShort;
+                lastShortPercent = juce::jlimit (0, 99, juce::roundToInt (share * 100.0));
+            }
+
+            windowMs = windowSamples = 0;
+        }
+    }
+
     last = now;
     lastMs = nowMs;
     haveLast = true;
@@ -99,6 +130,13 @@ HealthLog::Warning HealthLog::warning (juce::int64 nowMs) const
         w.level = 2;
         w.label = "DROPOUT";
         w.text = lastTroubleWord + " a moment ago: the sound may have clicked. " + juce::String (runTrouble) + " since the app started.";
+    }
+    else if (recent (shortMs))
+    {
+        w.level = 2;
+        w.label = "SOUND LOST";
+        w.text = "The interface is taking only " + juce::String (lastShortPercent) + "% of the sound it should: the rest is missing from what is heard. "
+                 "The buffer is too small for this interface or its lead: choose a bigger one on the Audio tab.";
     }
     else if (recent (hotMs))
     {
@@ -273,6 +311,9 @@ juce::String HealthLog::reportText (juce::int64 nowMs) const
     juce::String t;
     t << "HEALTH HISTORY (the Rig screen's History card; one line for each day the rig ran)\n";
     t << "  This run: " << runTrouble << (runTrouble == 1 ? " dropout, " : " dropouts, ") << runHot << (runHot == 1 ? " second" : " seconds") << " close to overload.\n";
+    t << "  Sound the interface took: " << (runShort == 0 ? juce::String ("all of it, by the clock.")
+                                                           : "TOO LITTLE, " + juce::String (runShort) + (runShort == 1 ? " time" : " times") + " (last " + juce::String (lastShortPercent)
+                                                                 + "% of what the sample rate calls for): sound is missing, use a bigger buffer.") << "\n";
     const auto tr = trend (nowMs);
     t << "  " << (tr.text.isNotEmpty() ? tr.text : juce::String ("Not enough running in the last 7 days to say anything yet.")) << "\n";
 
@@ -318,6 +359,8 @@ void HealthWatch::timerCallback()
     n.dropouts = stats.driverDropouts;
     n.over = stats.overTimeBlocks;
     n.load = engine.takeRecentLoad();
+    n.samples = engine.samplesRun();
+    n.rate = engine.sampleRate();
     log.feed (now, n);
 
     // Trouble is on the drive within a few seconds (a crash straight after it must not lose it); the rest every five minutes.
