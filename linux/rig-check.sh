@@ -65,6 +65,16 @@ fi
 if systemctl is-active power-profiles-daemon > /dev/null 2>&1; then warn "The desktop's Power Mode (power-profiles-daemon) is running and can undo the CPU setting: run linux/install.sh again"
 else pass "The desktop's Power Mode is switched off (the rig sets the CPU itself)"; fi
 
+# The graphics core's own power saving (GFXOFF) was the W1's DSP spikes (10 Dec 2026): gigrig-tune holds it off
+# at every start and leaves what it did in one word.
+case "$(cat /run/gigrig-tune/gfxoff 2>/dev/null)" in
+    off)     pass "The graphics core is kept on (its power saving stalls the sound work)" ;;
+    none)    pass "No AMD built-in graphics here, so nothing to keep on" ;;
+    allowed) bad "The graphics core may power itself off, which stalls the sound work for about 2 ms each time: sudo systemctl restart gigrig-tune" ;;
+    missing) warn "AMD graphics found, but its power-saving setting could not be reached (the DSP figure may spike): sudo systemctl restart gigrig-tune" ;;
+    *)       if grep -qs 0x1002 /sys/class/drm/card*/device/vendor; then warn "The graphics core's power saving has not been looked at since this start: run linux/install.sh again"; fi ;;
+esac
+
 if [ -w /dev/cpu_dma_latency ]; then pass "The app may keep the processor awake (its switch on the Audio tab)"
 else warn "The app may not keep the processor awake (the Audio tab switch will be refused): run linux/install.sh again, then restart"; fi
 

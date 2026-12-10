@@ -157,6 +157,42 @@ The same night: on the rig **the interface always wins over the computer's own s
 for it for twenty seconds), a device picked by hand opens at the remembered buffer, and with nothing remembered at 128
 rather than the driver's own 512 (`AudioPanel::refreshDevices`, `rememberedBuffer`).
 
+## The W1's spikes: found and cured (10 December 2026)
+
+**The cause was the graphics chip's own power saving.** The W1's processor has its graphics built in. When the screen is
+quiet the graphics core powers itself off (the driver calls it GFXOFF), and each time it wakes, every core of the processor
+drops to under a tenth of its speed for about 1.7 thousandths of a second. A block of sound that falls in that moment takes
+about 2 ms longer than it should, whatever the buffer, in every chain and the mixer at once. That is exactly what Tom's reports
+showed, and why nothing in the app and neither speed switch made a difference.
+
+How it was found: Tom's three reports of 10 December (build 385: both switches off, awake on, one core) were alike, about one
+slow block in 300, each about 2.4 ms, all "the thread's own work ran long", never pushed aside, with every core held at full
+speed in the second. Then a Claude session on the W1 itself (Tom's idea) looked while it played and switched the power saving
+off by hand: **about 60 slow blocks in 30 seconds with it allowed, none in 30 seconds and none in 120 seconds with it held off.**
+The firmware stall count was 0, and keeping the processor awake changed nothing.
+
+**The cure** is in the rig's tuning service (`gigrig-tune`, written by `linux/install.sh`, run at every start): it writes 0 to
+`/sys/kernel/debug/dri/*/amdgpu_gfxoff`, which holds the graphics core on, and leaves one word in `/run/gigrig-tune/gfxoff`
+(`off` = held off, `allowed`, `missing` = AMD graphics but no such file, `none` = no AMD graphics). A computer without AMD
+graphics is left alone. Where it shows:
+
+- The app's report, in the dropout watch: "Graphics core's power saving: held off ...".
+- `linux/rig-check.sh`: a line that fails if it is allowed.
+- `linux/spike-look.sh`: the graphics driver's interrupt rate, and with `--deep` the setting as it stands right now.
+
+The way back by hand (until the next start): `sudo sh -c 'for f in /sys/kernel/debug/dri/*/amdgpu_gfxoff; do printf "\001\000\000\000" > "$f"; done'`.
+The value is a raw 32-bit number, not text: read it with `sudo dd if=<file> bs=4 count=1 | od -An -tu4`. The driver counts
+each 0 written and wants a 1 for each, so the service writes only when it reads "allowed".
+
+What it costs: the W1 drew 12.6 W with the graphics core held on, no difference that could be seen. **Not measured carefully
+for a USB power bank**: do that before a gig without mains. If the debug file ever goes away in a newer kernel, the fallback is
+the start-up option `amdgpu.ppfeaturemask=0xfff73fff` (a grub change: ask Tom first).
+
+**What this rules out** of the theories below: a dozing or slow core (1), the Power Mode service (2, it was real and is fixed,
+but was not the spikes), being pushed aside by interrupt threads (3), a firmware stall (4), heat (5) and page faults (6). **The
+two speed switches are not needed**; they stay in the app, off, as tools for another computer. The sections below are kept as
+the record of how the search went.
+
 ## The speed switches and the slow-block list (9 December 2026)
 
 Written before Tom's second sitting with the W1 (Thursday 10 December), from his three reports of the first night. **Nothing

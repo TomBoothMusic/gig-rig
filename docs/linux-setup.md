@@ -447,7 +447,7 @@ Run `~/gig-rig-code/linux/rig-check.sh --save` first: it saves its output in
 | Packages: the app's libraries (the same list CI builds with), alsa-utils, xvfb, xauth, gh, git, rtirq-init; with `--build` also cmake, ninja, build-essential | apt | both |
 | Realtime rights: `@audio rtprio 95, memlock unlimited, nice -19`; user added to `audio` | `/etc/security/limits.d/95-gigrig-audio.conf` | both |
 | `vm.swappiness=10` | `/etc/sysctl.d/90-gigrig.conf` | both |
-| CPU governor `performance`, EPP `performance`, USB autosuspend off, all USB `power/control=on`, at every boot | `/usr/local/sbin/gigrig-tune`, `gigrig-tune.service`, `/etc/udev/rules.d/90-gigrig-usb-awake.rules` | both |
+| CPU governor `performance`, EPP `performance`, USB autosuspend off, all USB `power/control=on`, and the AMD graphics core never powered off (`amdgpu_gfxoff` = 0, the cure for the W1's DSP spikes; the word it leaves is in `/run/gigrig-tune/gfxoff`), at every boot | `/usr/local/sbin/gigrig-tune`, `gigrig-tune.service`, `/etc/udev/rules.d/90-gigrig-usb-awake.rules` | both |
 | The audio group may ask for the processor to be kept awake (`/dev/cpu_dma_latency`; used only by the app's **Keep the processor awake** switch, off unless turned on) | `/etc/udev/rules.d/91-gigrig-cpu-awake.rules` | both |
 | `power-profiles-daemon` disabled and masked (the desktop's Power Mode menu started it again when it was only disabled; 9 Dec 2026) | systemd | rig |
 | Kernel options `preempt=full threadirqs usbcore.autosuspend=-1`, GRUB menu shown for 2 s | `/etc/default/grub.d/90-gigrig.cfg` + `update-grub` | rig |
