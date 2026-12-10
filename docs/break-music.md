@@ -36,7 +36,7 @@ break music". **Keep this page true when the code changes.**
 
 | The mixer is | The break music comes out of |
 | --- | --- |
-| **On** | The **main output only**. It joins after the main mix has been recorded, so it is in no recording, no loop and no monitor. It follows the main output's level and mute. It does **not** pass through the venue's EQ or limiter (see the open questions). |
+| **On** | The **main output only**. It joins after the main mix has been recorded, so it is in no recording, no loop and no monitor. It follows the main output's level and mute. **Since 10 December 2026 it goes through the venue's EQ, limiter and line delay** as they are set for the main output (Tom: "the venue EQ would also be correcting the break music"), so the room's correction is on the music as it is on the playing. It never goes through the main output's compressor, bus compressor or tape: those shape the live mix. On a fill that follows the main mix it goes through that fill's own EQ, limiter and delay, as before. |
 | **Off** | A pair of returns you choose on the tab: **With the mixer off it plays on**. The usual choice is returns 5 and 6, the CQ's USB stereo channel. Bring that channel up on the CQ. |
 
 ## What counts as "started playing"
@@ -111,7 +111,7 @@ How it differs from the break music:
   Break music from a file and the Bluetooth fader can sound together.
 
 Like the break music it uses no input socket, goes to the main output only (never a loop, a
-recording or a monitor), and with the mixer off it comes out of the break music's two outputs.
+recording or a monitor), through the venue's EQ, limiter and line delay, and with the mixer off it comes out of the break music's two outputs.
 
 ## What the report says
 
@@ -125,8 +125,8 @@ which returns it uses with the mixer off, and on Linux whether the phone's pipe 
 
 ## Open questions for Tom
 
-- Should the break music pass through the venue's EQ and limiter? Now it does not: it joins
-  after them, so that the main recording stays free of it.
+- (Answered 10 Dec 2026: the break music goes through the venue's EQ and limiter, and the main
+  recording still stays free of it.)
 - Which kinds of "started playing" should be ticked by default? Now only the foot switch.
 - Bluetooth only, or Wi-Fi as well, and from which phone?
 
@@ -143,7 +143,10 @@ which returns it uses with the mixer off, and on Linux whether the phone's pipe 
   interface's sample rate (four-point interpolation) and fills a two-second queue. The audio
   thread only empties the queue and fades: no file, no lock, no memory allocation.
 - **Where it joins.** `AudioEngine::processBlock` calls `BreakMusic::render`. Mixer on:
-  `Mixer::setBreakFeed`, added to output 0 after `rec.write` of the main mix. Mixer off: added
+  `Mixer::setBreakFeed`, added to output 0 after `rec.write` of the main mix, first through `Mixer::musicChain`, the
+  music's own copy of the main output's EQ, notches, limiter and line delay (`musicRunModel`; kept to the main's settings by
+  `pushOutput` and a venue load; it runs only while music is fed and starts empty after a gap). A copy, not the main's own
+  blocks, so the tuner's silence, the recording of the main mix and the feedback guard are untouched. Mixer off: added
   to the chosen pair of returns. **Mixer off with nothing playing must stay sample for sample
   what the app did before** (the first mixer check).
 - **The phone.** A named pipe, `~/gigrig/break-music.pipe`: raw 16-bit little-endian stereo at

@@ -334,6 +334,9 @@ expression pedal is in `docs/mixer.md`. Keep them true.**
   the mixer off it goes to a pair of returns. A background thread reads the file; the audio
   thread only empties a queue. `VenueKnob` (same files) is ENC 5: it rests on PA/venue, a hold
   hands it to the break music, and it hands itself back when playing fades the music.
+  **Since 10 Dec 2026 (Tom's decision) the music goes through the venue's EQ, notches, limiter and line delay as set for the main
+  output** (`Mixer::musicChain`, its own copy of those blocks, `musicRunModel`), **never the main's compressors or tape, and with no
+  music fed the copy does no work** (checks in `BreakMusicSelfTest.cpp`); Bluetooth rides the same road.
 - **Bluetooth on its own fader** (`src/BluetoothChannel.*`, 5 Dec 2026, Tom's ask; unproven on hardware; `docs/break-music.md`):
   a second player that only plays the phone's pipe, a plain fader (**it never fades by itself**: Tom's decision,
   5 Dec 2026), off at every start, level kept in `bluetooth.txt` (on Tom's disk: never rename). It rides the break music's road

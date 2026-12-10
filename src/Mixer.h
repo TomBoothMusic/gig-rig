@@ -121,6 +121,11 @@ constexpr int outputRunPlace (int k) noexcept
 }
 /** An output's chain as it runs: the same blocks, in outputRunOrder. */
 fx::ChainModel outputRunModel (const fx::ChainModel& chain);
+/** The main output's blocks that the break music (and Bluetooth) also go through (Tom, 10 Dec 2026): the room's own, which
+    are the venue's EQ, notches, limiter and line delay, as they are set for the main mix. Never its compressors or tape:
+    those shape the live mix and belong to the act. */
+constexpr std::array<int, 4> musicRunOrder { outEq, outNotches, outLimiter, outDelay };
+fx::ChainModel musicRunModel (const fx::ChainModel& chain);
 
 /** Where a monitor takes its sends from in each channel. */
 enum class TapPoint { beforeProcessing, afterEq, afterCompressors };
@@ -861,6 +866,11 @@ private:
     int loadHoldLeft = 0;
     const float* breakL = nullptr;
     const float* breakR = nullptr;
+    // The break music's own copy of the main output's EQ, notches, limiter and line delay (musicRunModel), kept to the main
+    // output's settings by pushOutput and a venue load. It runs only while music is fed, and starts afresh after a gap.
+    std::array<fx::Chain, 2> musicChain;
+    std::array<std::vector<float>, 2> musicBuf;
+    bool musicRan = false;
     bool tuningNow = false, tuningGuitars = false, tuningGuitarsMain = false;
     std::atomic<bool> inputsOff { false };              // Mute inputs: read once a block by the audio thread
     std::vector<float> duckGain, duckKey;       // the keyed compressor's gain for this block, and the key it listens to
