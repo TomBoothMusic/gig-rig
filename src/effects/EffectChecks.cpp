@@ -1,6 +1,8 @@
 #include "EffectChecks.h"
 #include "Chain.h"
 #include "Oversampler.h"
+#include "amp/NamAmp.h"
+#include "amp/QuickTanh.h"
 
 #include <algorithm>
 #include <chrono>
@@ -979,6 +981,69 @@ void ampChecks (const Check& check)
 
         check (allFinite (a) && worst < 1.0e-6f,
                "amp: the model given a whole block at once sounds the same as given it in sixteens (largest difference " + num (worst) + ")");
+    }
+
+    // The model's curve worked out four at a time (10 Dec 2026, Tom's go-ahead for more headroom with no change of
+    // sound). It must be the true curve to the last digits a float holds, and an amp with it must sound the same
+    // as one with the C library's tanh.
+    {
+        double worst = 0.0, worstSmall = 0.0;
+        std::vector<float> row;
+
+        for (double x = -12.0; x <= 12.0; x += 1.0e-4)
+            row.push_back ((float) x);
+        for (double x = 1.0e-10; x < 1.0e-2; x *= 1.01)
+            row.push_back ((float) x);
+
+        auto bent = row;
+        quicktanh::many (bent.data(), (long) bent.size());
+        bool oneAndMany = true;
+
+        for (size_t i = 0; i < row.size(); ++i)
+        {
+            const double truth = std::tanh ((double) row[i]);
+            worst = std::max (worst, std::abs ((double) bent[i] - truth));
+            if (std::abs (truth) > 0.0)
+                worstSmall = std::max (worstSmall, std::abs ((double) bent[i] - truth) / std::abs (truth));
+            oneAndMany = oneAndMany && bent[i] == quicktanh::one (row[i]);
+        }
+
+        float ends[7] { 0.0f, 50.0f, -50.0f, 1.0e30f, -1.0e30f, 1.0e-30f, -1.0e-30f };
+        quicktanh::many (ends, 7);
+        check (worst < 4.0e-7 && worstSmall < 1.0e-6 && oneAndMany
+                 && ends[0] == 0.0f && ends[1] == 1.0f && ends[2] == -1.0f && ends[3] == 1.0f && ends[4] == -1.0f
+                 && ends[5] > 0.0f && ends[6] < 0.0f,
+               "amp: the model's curve worked out four at a time is the true curve (furthest out " + num (worst)
+                 + ", in proportion " + num (worstSmall) + ")");
+
+        NamAmp::setQuickCurve (false);
+        auto old = makeEffect ("amp");
+        NamAmp::setQuickCurve (true);
+        auto now = makeEffect ("amp");
+        old->prepare (rate, 128);
+        now->prepare (rate, 128);
+
+        // A chord played hard and then left to ring down to nothing: loud and quiet both.
+        std::vector<float> x ((size_t) (1.5 * rate));
+        for (size_t i = 0; i < x.size(); ++i)
+        {
+            const double t = (double) i / rate, twoPi = 6.283185307179586;
+            x[i] = (float) (std::exp (-4.0 * t) * 0.3 * (std::sin (twoPi * 82.41 * t) + std::sin (twoPi * 123.47 * t) + std::sin (twoPi * 196.0 * t)));
+        }
+
+        const auto a = run (*old, x), b = run (*now, x);
+        double diff = 0.0, level = 0.0;
+        float apart = 0.0f;
+        for (size_t i = 0; i < a.size(); ++i)
+        {
+            diff += (double) (a[i] - b[i]) * (a[i] - b[i]);
+            level += (double) a[i] * a[i];
+            apart = std::max (apart, std::abs (a[i] - b[i]));
+        }
+        const double underDb = 10.0 * std::log10 (std::max (diff, 1.0e-30) / std::max (level, 1.0e-30));
+        check (allFinite (b) && level > 0.0 && underDb < -100.0 && apart < 1.0e-5f,
+               "amp: with the quick curve the amp sounds as it did with the C library's (the difference is " + num (-underDb)
+                 + " dB under the sound, never more than " + num (apart) + ")");
     }
 
     // Changing model while playing fades across without a click.

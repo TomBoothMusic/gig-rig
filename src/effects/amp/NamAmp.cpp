@@ -1,4 +1,5 @@
 #include "NamAmp.h"
+#include "QuickTanh.h"
 
 #include "NAM/dsp.h"
 #include "NAM/get_dsp.h"
@@ -13,6 +14,24 @@ namespace
     std::mutex folderLock;
     std::string folder, defaultModel;
 
+    // The model's curve. The NAM library works tanh out with the C library, one number at a time, and that was about
+    // two thirds of the amp's work; QuickTanh.h is the same curve, as exact, four at a time. The library keeps one
+    // list of the curves its models use, read when a model is loaded: ours is put in that list under the same name.
+    struct QuickCurve final : nam::activations::Activation
+    {
+        void apply (float* data, long size) override   { quicktanh::many (data, size); }
+
+        static void use (bool quick)
+        {
+            static QuickCurve ours;
+            static nam::activations::Activation* const theirs = get_activation ("Tanh");
+            _activations["Tanh"] = quick ? static_cast<nam::activations::Activation*> (&ours) : theirs;
+        }
+    };
+
+    std::mutex curveLock;           // one model is read at a time, with the curve it was asked for
+    bool quickCurve = true;
+
     constexpr int maxInner = 128;    // most samples the model is given at once (a piece is up to 128: NamAmp::pieceSize)
 }
 
@@ -26,6 +45,7 @@ struct NamAmp::Model
 
 void NamAmp::setModelFolder (const std::string& f)       { std::lock_guard<std::mutex> l (folderLock); folder = f; }
 std::string NamAmp::modelFolder()                        { std::lock_guard<std::mutex> l (folderLock); return folder; }
+void NamAmp::setQuickCurve (bool quick)                  { std::lock_guard<std::mutex> l (curveLock); quickCurve = quick; }
 void NamAmp::setDefaultModel (const std::string& m)      { std::lock_guard<std::mutex> l (folderLock); defaultModel = m; }
 
 NamAmp::NamAmp()
@@ -72,7 +92,12 @@ std::unique_ptr<NamAmp::Model> NamAmp::load (const std::string& nameOrPath, std:
         }
 
         auto m = std::make_unique<Model>();
-        m->dsp = nam::get_dsp (path);
+
+        {
+            std::lock_guard<std::mutex> l (curveLock);
+            QuickCurve::use (quickCurve);
+            m->dsp = nam::get_dsp (path);
+        }
 
         if (m->dsp == nullptr)
         {
