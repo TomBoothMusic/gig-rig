@@ -109,6 +109,9 @@ jobs:
       - name: Check the scripts for mistakes
         run: shellcheck -S warning linux/*.sh
 
+      - name: The app starts other programs only its own quiet way (src/Launch.h)
+        run: tools/check_no_fork.sh
+
       - uses: actions/download-artifact@v7
         with:
           name: Linux

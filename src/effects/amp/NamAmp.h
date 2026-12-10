@@ -35,6 +35,7 @@ public:
     std::string typeId() const override             { return "amp"; }
     int latencySamples() const noexcept override    { return latency; }
     double cpuBudgetPercent() const noexcept override { return 45.0; }
+    int pieceSize() const noexcept override         { return 128; }
 
     std::vector<std::string> textKeys() const override { return { "model" }; }
     void setText (const std::string& key, const std::string& value) override;
@@ -46,6 +47,9 @@ public:
     static std::string modelFolder();
     /** The model a new amp starts with when it is given none (the first of Tom's captures). */
     static void setDefaultModel (const std::string& nameOrPath);
+    /** For the checks only: false makes models loaded from then on use the C library's own tanh, as every build
+        before 10 Dec 2026 did. The rig always runs with the quick one (QuickTanh.h: the same curve, as exact). */
+    static void setQuickCurve (bool quick);
 
 private:
     struct Model;
@@ -71,6 +75,7 @@ private:
     HalfBand down, up;
     float carry = 0.0f;                         // a sample waiting for its pair when the factor is 2
     bool haveCarry = false;
+    float lastInGain = -1.0f, lastOutGain = -1.0f;   // where Input and Output stood at the end of the last piece (below 0: not yet)
     int hereCount = 0;                          // upsampled samples waiting to go out
     std::vector<float> inner, innerOut, oldOut, here;
     OnePole dcBlock;

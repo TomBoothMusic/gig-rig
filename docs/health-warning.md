@@ -157,6 +157,67 @@ The same night: on the rig **the interface always wins over the computer's own s
 for it for twenty seconds), a device picked by hand opens at the remembered buffer, and with nothing remembered at 128
 rather than the driver's own 512 (`AudioPanel::refreshDevices`, `rememberedBuffer`).
 
+## The W1's spikes: found and cured (10 December 2026)
+
+**The cause was the graphics chip's own power saving.** The W1's processor has its graphics built in. When the screen is
+quiet the graphics core powers itself off (the driver calls it GFXOFF), and each time it wakes, every core of the processor
+drops to under a tenth of its speed for about 1.7 thousandths of a second. A block of sound that falls in that moment takes
+about 2 ms longer than it should, whatever the buffer, in every chain and the mixer at once. That is exactly what Tom's reports
+showed, and why nothing in the app and neither speed switch made a difference.
+
+How it was found: Tom's three reports of 10 December (build 385: both switches off, awake on, one core) were alike, about one
+slow block in 300, each about 2.4 ms, all "the thread's own work ran long", never pushed aside, with every core held at full
+speed in the second. Then a Claude session on the W1 itself (Tom's idea) looked while it played and switched the power saving
+off by hand: **about 60 slow blocks in 30 seconds with it allowed, none in 30 seconds and none in 120 seconds with it held off.**
+The firmware stall count was 0, and keeping the processor awake changed nothing.
+
+**The cure** is in the rig's tuning service (`gigrig-tune`, written by `linux/install.sh`, run at every start): it writes 0 to
+`/sys/kernel/debug/dri/*/amdgpu_gfxoff`, which holds the graphics core on, and leaves one word in `/run/gigrig-tune/gfxoff`
+(`off` = held off, `allowed`, `missing` = AMD graphics but no such file, `none` = no AMD graphics). A computer without AMD
+graphics is left alone. Where it shows:
+
+- The app's report, in the dropout watch: "Graphics core's power saving: held off ...".
+- `linux/rig-check.sh`: a line that fails if it is allowed.
+- `linux/spike-look.sh`: the graphics driver's interrupt rate, and with `--deep` the setting as it stands right now.
+
+The way back by hand (until the next start): `sudo sh -c 'for f in /sys/kernel/debug/dri/*/amdgpu_gfxoff; do printf "\001\000\000\000" > "$f"; done'`.
+The value is a raw 32-bit number, not text: read it with `sudo dd if=<file> bs=4 count=1 | od -An -tu4`. The driver counts
+each 0 written and wants a 1 for each, so the service writes only when it reads "allowed".
+
+What it costs: the W1 drew 12.6 W with the graphics core held on, no difference that could be seen. **Not measured carefully
+for a USB power bank**: do that before a gig without mains. If the debug file ever goes away in a newer kernel, the fallback is
+the start-up option `amdgpu.ppfeaturemask=0xfff73fff` (a grub change: ask Tom first).
+
+**What this rules out** of the theories below: a dozing or slow core (1), the Power Mode service (2, it was real and is fixed,
+but was not the spikes), being pushed aside by interrupt threads (3), a firmware stall (4), heat (5) and page faults (6). **The
+two speed switches are not needed**; they stay in the app, off, as tools for another computer. The sections below are kept as
+the record of how the search went.
+
+## A folder button made one late block (10 December 2026)
+
+At 2:46:01 PM on the day the spikes were cured, the W1 had one late block: 31.8 ms on the clock, 2.2 ms of work, and the
+report said the sound thread had fetched 284 pages of memory inside it and 145 in the next. The Break music folder had
+been opened from the app's **folder** button at that moment.
+
+**The cause.** The ordinary way to start another program on Linux (`fork`) makes the system write-protect ALL of the
+app's memory for a moment so the new program can share it. With the app holding 2 to 3 GB that takes tens of
+milliseconds, and afterwards the sound thread has to fetch afresh every page it writes to. JUCE's folder buttons
+(`File::startAsProcess`), `URL::launchInDefaultBrowser`, `File::revealToUser`, `ChildProcess` (the screen dimming's
+`ddcutil`, the spare drive's Mark as good) and the desktop's file chooser all start programs that way. Shown in the
+cloud with a small program holding 1.5 GB: a working thread fetched 2,050 pages and one pass took 21 ms after a `fork`,
+and nothing at all after the same program was started with `posix_spawn`.
+
+**The cure** (in the app, nothing to set on the rig): `src/Launch.h`. `launch::open` opens a folder or a web address and
+`launch::run` runs a program to its end, both with `posix_spawn`, which shares nothing that way. Every caller in the app
+uses them, and on Linux the two file choosers of the Effects tab are the app's own, not the desktop's.
+
+**The rule: nothing in `src/` starts a program any other way.** `tools/check_no_fork.sh` (run by CI) fails the build if
+one of those JUCE calls comes back, and a check in the self-test (part `spare`, "launch: starting another program makes a
+working thread fetch no memory afresh") holds the launcher itself to it.
+
+**What it was not:** the break music's own code (the sound thread fetched 2 pages at Play and 4 in the first second,
+measured), and the system moving memory about (every compaction and migration counter on the W1 read 0).
+
 ## The speed switches and the slow-block list (9 December 2026)
 
 Written before Tom's second sitting with the W1 (Thursday 10 December), from his three reports of the first night. **Nothing

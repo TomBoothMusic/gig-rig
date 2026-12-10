@@ -335,6 +335,21 @@ sound is noisy, if it is too high it clips, and no Trim can mend either afterwar
 round is: Gain first, until the loudest playing is healthy without clipping, then Trim for the fine
 setting against the two marks on the meter.
 
+**The meter for setting it (10 December 2026, Tom's ask).** Between Gain and Trim on a channel's Input page is a meter named
+after the channel's socket (**In 6**). It shows the sound exactly as the interface sends it, before Trim and before anything
+else in the rig, in **dBFS**: 0 at the top is the most the interface can send, and anything that reaches it is cut off.
+
+- The **bar** is the level now. The **white line** and the **figure** under the bar are the loudest it has been since you last
+  tapped the meter.
+- **CLIP** lights red the moment any sample reaches full scale and **stays lit** until you tap the meter, so a clip while you
+  were looking at your hands is not missed. The rig itself counts them, not the screen.
+- The green mark at **−18** is a good place for ordinary playing to sit, with the loudest moments reaching about −6.
+  Set Gain (on the interface, or the knob here once the rig can turn it) so the loudest playing never lights CLIP.
+- A stereo channel shows the louder of its two sockets. An in-ear channel has none: it shares its voice's socket.
+
+The meter works on every interface, the CQ too, because it only reads what comes in. It changes nothing that is heard.
+(`inMeter` in `remote/screens.js`; live `ins[].pk` and `ins[].c`; `AudioEngine::inputClips`.)
+
 Tom wants Gain on the screen beside Trim and saved with the act, so that a gig's gains come back
 with its mix. Whether the rig can turn that knob depends on the interface, and that is not proven
 on Linux yet. So it was built in two halves:
@@ -929,6 +944,8 @@ level, EQ and delay, and one hand still turns the whole room up, down or off.
 - **The sums are a DCA's.** It moves each of those outputs' own level by the same amount, after
   their limiters. FOH at +5 with Main at -5 and a fill at 0 sounds exactly like Main at 0 and
   the fill at +5. The balance between them stays where you set it.
+- **The break music and Bluetooth go through the main output's EQ, limiter and line delay** (Tom, 10 Dec 2026, the same
+  evening: the room's correction belongs on the music too), never its compressors or tape. `docs/break-music.md`.
 - **The break music and Bluetooth are under the fader too** (Tom: the balance between his
   playing and the break music is set once at home, so it must hold when the room is turned up).
 - **Mute** (the button under the strip, a push of ENC 1) is the fader at nothing: **everything

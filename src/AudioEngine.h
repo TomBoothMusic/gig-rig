@@ -226,6 +226,12 @@ public:
     /** The loudest each input has been since the app started or since resetInputHeld (the start-up check's "heard"):
         reading it changes nothing. */
     float inputHeld (int input) const noexcept      { return inputHeldPeaks[(size_t) input].load(); }
+    /** How many blocks since the app started had this input at the interface's full scale (inputClipLevel or over): the
+        clip lamp of the meter beside Gain (10 Dec 2026). Only counts up, so any number of screens can each hold their own
+        lamp against it; reading it changes nothing. */
+    int inputClips (int input) const noexcept       { return inputClipCounts[(size_t) input].load (std::memory_order_relaxed); }
+    /** Within a hundredth of a dB of the most the interface can send: a sample here has almost certainly been cut off. */
+    static constexpr float inputClipLevel = 0.999f;
     void resetInputHeld() noexcept                  { for (auto& p : inputHeldPeaks) p.store (0.0f); }
 
     /** The stage 1 part of the report Tom pastes back: the device and the
@@ -349,6 +355,7 @@ private:
     std::atomic<bool> deviceError { false };
     std::atomic<bool> guardTripped { false };
     std::array<std::atomic<float>, numMeteredInputs> inputPeaks {}, remoteInputPeaks {}, inputHeldPeaks {};
+    std::array<std::atomic<int>, numMeteredInputs> inputClipCounts {};
     std::array<std::atomic<float>, numReturns> returnPeaks {};
     std::atomic<int> lateCallbacks { 0 };
     std::atomic<double> worstGapSeconds { 0.0 }, peakLoad { 0.0 }, peakAtSeconds { 0.0 };

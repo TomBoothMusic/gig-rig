@@ -480,7 +480,7 @@ when the app came back in the middle of a set (live `recover.back`) the check st
 screen shows once, for 12 seconds, what came back (`recover.text`, once `recover.done`). The Rig screen has a **Crash recovery** card
 (the **Keep loops** switch, order `recover.keep`) and the health list a **Recover** line. Once a spare drive is set up on the rig computer (`docs/spare-drive.md`) the Rig screen has a **Spare drive** card (live `spare`, order `spare.mark`) and the health list a **Spare** line; before that neither is there. The page decides no colour: the rig does (`health::lines`), so the screen and the report always agree. Live data: `health`,
 `worst`, and `ins` (one per socket in use: `s` socket from 1, `n` name, `pk` level now, `h` loudest since the start or Check
-again, `heard`, `hot`), `start`, read through `AudioEngine::takeRemoteInputPeak` so the laptop's Audio tab keeps its own meters.
+again, `heard`, `hot`, and since 10 Dec 2026 `c`, the number of blocks at the interface's full scale since the app started, for the clip lamp of the meter beside Gain), `start`, read through `AudioEngine::takeRemoteInputPeak` so the laptop's Audio tab keeps its own meters.
 Checks: `src/BackupSelfTest.cpp` (the lines) and `src/RemoteSelfTest.cpp` (the live data and `start.reset`).
 
 ## The health warning, the history and the clock (4 Dec 2026)

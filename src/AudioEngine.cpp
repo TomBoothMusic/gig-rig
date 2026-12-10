@@ -1110,6 +1110,9 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
             raisePeak (inputPeaks[(size_t) ch], peak);
             raisePeak (remoteInputPeaks[(size_t) ch], peak);
             raisePeak (inputHeldPeaks[(size_t) ch], peak);
+
+            if (peak >= inputClipLevel)
+                inputClipCounts[(size_t) ch].fetch_add (1, std::memory_order_relaxed);
         }
 
     const auto output = [&] (int returnIndex) -> float*

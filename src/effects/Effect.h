@@ -128,10 +128,15 @@ protected:
 
     virtual void onPrepare (double sampleRate, int maxBlockSize) = 0;
     virtual void onReset() noexcept = 0;
-    /** At most 16 samples at a time. */
+    /** At most pieceSize() samples at a time: 16 unless the effect asks for more. */
     virtual void processChunk (float* const* channels, int numChannels, int numSamples) noexcept = 0;
 
     static constexpr int chunk = 16;
+
+    /** The most samples processChunk is handed at once: 16 unless an effect asks for more. An effect whose work
+        costs far less in one long piece than in many short ones (the amp model) raises it; its settings then
+        move once per piece, so it must glide them itself where a step could be heard. */
+    virtual int pieceSize() const noexcept                  { return chunk; }
 
     /** Audio thread: sets what meterValue() reads. */
     void setMeter (float v) noexcept                        { meter.store (v, std::memory_order_relaxed); }

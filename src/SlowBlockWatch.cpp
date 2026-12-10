@@ -445,6 +445,21 @@ std::vector<std::string> processorFacts()
         lines.push_back (line + ".");
     }
 
+    // The graphics core's own power saving: the cause of the W1's spikes (10 Dec 2026). The rig's tuning service
+    // holds it off at every start and leaves one word here (linux/install.sh, gigrig-tune).
+    {
+        const auto word = readFirstLine ("/run/gigrig-tune/gfxoff");
+        std::string line = "Graphics core's power saving: ";
+
+        if (word == "off")              line += "held off (the graphics core stays on, so its wake-ups cannot stall the sound work).";
+        else if (word == "allowed")     line += "ALLOWED. Each wake of the graphics core stalls every core for about 2 ms: run linux/install.sh again.";
+        else if (word == "missing")     line += "AMD graphics found but the setting could not be reached: run linux/install.sh again.";
+        else if (word == "none")        line += "no AMD built-in graphics here, nothing to hold off.";
+        else                            line += "not looked at since this start (linux/install.sh sets it up).";
+
+        lines.push_back (line);
+    }
+
     return lines;
 }
 

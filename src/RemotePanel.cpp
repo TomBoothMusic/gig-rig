@@ -1,4 +1,5 @@
 #include "RemotePanel.h"
+#include "Launch.h"
 
 namespace gigrig
 {
@@ -36,7 +37,7 @@ RemotePanel::RemotePanel (RemoteServer& s) : server (s)
     onBox.onClick = [this] { apply (true); };
     portBox.onReturnKey = [this] { apply (true); };
     portBox.onFocusLost = [this] { if (portBox.getText().getIntValue() != server.port() && server.isRunning()) apply (true); };
-    openButton.onClick = [this] { juce::URL ("http://localhost:" + juce::String (server.port()) + "/").launchInDefaultBrowser(); };
+    openButton.onClick = [this] { launch::open ("http://localhost:" + juce::String (server.port()) + "/"); };
 
     for (auto* c : std::initializer_list<juce::Component*> { &heading, &onBox, &portLabel, &portBox, &openButton, &status, &addressView, &explain })
         addAndMakeVisible (c);

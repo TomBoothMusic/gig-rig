@@ -190,6 +190,7 @@ The file names are unchanged, so old and new recordings sit together.
 | **Open** (under a fader) | Opens that strip's own page |
 | **< Faders**, **<**, **>** (a strip's page) | Back to the faders; the strip before or after this one |
 | **Gain** (a channel's Input page) | The interface's own preamp gain for that channel's socket, in dB, saved with the act (docs/mixer.md, "Gain"). **No control**: the rig cannot set this interface's (or this socket's) gain, so use the knob on the interface and Trim here. **Not set**: never set from the rig, so the preamp is left as it is. |
+| **In 6**, **dBFS**, **CLIP** (a channel's Input page) | The meter for setting Gain: the socket's own level before Trim. **dBFS** counts down from 0, the most the interface can send. **CLIP** stays lit once the sound has reached 0, until the meter is tapped (docs/mixer.md, "Gain"). |
 | **Input**, **Sends** (a channel's page) | Its socket, name, Gain, Trim, Pan, Rec point, Direct out, IEM and link; its sends to monitors, fills and the four FX |
 | **Levels**, **Send EQ** (a mixer effect's page) | Its type, cuts and sends to monitors; the EQ on what goes into it |
 | **Output** (an output's page) | Which socket it goes out on, stereo or mono, and its presets. Off the CQ12T it lists the rig's four sockets, Out 1 to Out 4. |

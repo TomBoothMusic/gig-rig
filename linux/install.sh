@@ -188,12 +188,43 @@ done
 for c in /sys/bus/usb/devices/*/power/control; do
     [ -w "$c" ] && echo on > "$c"
 done
+
+# AMD built-in graphics: never let the graphics core power itself off ("GFXOFF"). Each time it wakes it
+# slows EVERY processor core to under a tenth of its speed for about 1.7 ms, which was the whole of the
+# DSP spikes of the W1 (found and proven live there, 10 Dec 2026: about 60 slow blocks in 30 s with it allowed,
+# none in 120 s with it held off). The setting is a raw 32-bit number in the debug files of the kernel: 0 holds
+# the graphics core on, 1 allows it off again. A computer without AMD graphics has no such file: nothing happens.
+# What was done is left as one word in /run/gigrig-tune/gfxoff for linux/rig-check.sh and the report of the app.
+mkdir -p /run/gigrig-tune
+word=none
+amd=0
+for v in /sys/class/drm/card*/device/vendor; do
+    [ -r "$v" ] && [ "$(cat "$v")" = 0x1002 ] && amd=1
+done
+if [ "$amd" = 1 ]; then
+    word=missing
+    mountpoint -q /sys/kernel/debug 2>/dev/null || mount -t debugfs none /sys/kernel/debug 2>/dev/null
+    n=0
+    while [ "$n" -lt 30 ] && ! ls /sys/kernel/debug/dri/*/amdgpu_gfxoff > /dev/null 2>&1; do
+        sleep 1; n=$((n + 1))          # the graphics driver may still be starting
+    done
+    for f in /sys/kernel/debug/dri/*/amdgpu_gfxoff; do
+        [ -w "$f" ] || continue
+        now="$(dd if="$f" bs=4 count=1 2>/dev/null | od -An -tu4 | tr -d " ")"
+        # Only when it is allowed: every 0 written is counted by the driver and wants its own 1 to undo.
+        [ "$now" = 0 ] || printf "\000\000\000\000" > "$f" 2>/dev/null
+        now="$(dd if="$f" bs=4 count=1 2>/dev/null | od -An -tu4 | tr -d " ")"
+        if [ "$now" = 0 ]; then word=off; else word=allowed; fi
+    done
+fi
+echo "$word" > /run/gigrig-tune/gfxoff
+chmod 644 /run/gigrig-tune/gfxoff
 exit 0' || true
 sudo chmod 755 /usr/local/sbin/gigrig-tune
 
 put_file /etc/systemd/system/gigrig-tune.service "[Unit]
-Description=Gig Rig: CPU at full speed, USB power saving off
-After=multi-user.target
+Description=Gig Rig: CPU at full speed, USB power saving off, graphics core kept on
+After=multi-user.target sys-kernel-debug.mount systemd-modules-load.service
 
 [Service]
 Type=oneshot
@@ -226,6 +257,11 @@ sudo systemctl daemon-reload
 sudo systemctl enable gigrig-tune.service > /dev/null 2>&1 || true
 sudo systemctl restart gigrig-tune.service || note "Could not apply the CPU and USB settings now; they apply at the next start."
 ok "CPU at full speed, USB kept awake (now and at every start)"
+case "$(cat /run/gigrig-tune/gfxoff 2>/dev/null)" in
+    off)     ok "The graphics core is kept on (its power saving made the sound work stall on the W1)" ;;
+    allowed) note "The graphics core may still power itself off: the setting did not take. The DSP figure may spike; send Claude the lines of linux/rig-check.sh." ;;
+    missing) note "AMD graphics found, but its power-saving setting could not be reached. The DSP figure may spike; send Claude the lines of linux/rig-check.sh." ;;
+esac
 
 if command -v rtirq > /dev/null 2>&1 || [ -x /etc/init.d/rtirq ]; then
     sudo systemctl enable rtirq > /dev/null 2>&1 || true

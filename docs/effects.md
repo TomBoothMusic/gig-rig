@@ -62,7 +62,9 @@ input socket --> chain (effect 1 -> effect 2 -> ...) --> chain level --> Listen 
    It must not reach into other effects or the engine.
 2. **The interface** (`Effect.h`): add settings in the constructor with `addParam`, `addToggle`
    or `addChoice`; build filters in `onPrepare`; clear memory in `onReset`; process in
-   `processChunk` (at most 16 samples at a time, in place, 1 or 2 channels). Read settings
+   `processChunk` (at most 16 samples at a time, in place, 1 or 2 channels; an effect whose work costs less in one long piece, as the amp model's does, overrides `pieceSize()` to be handed more at once, and must then glide its own settings across the piece).
+   To time the amp model block by block as the rig runs it (a developer's tool, not a check):
+   `GIGRIG_AMP_BENCH_MODEL=<a .nam file> GIGRIG_SELFTEST_ONLY=ampbench` in front of the self-test line. Read settings
    with `value(i)`: it glides, so knobs never click. Recalculate coefficients when
    `anyChanged()` is true.
 3. **Audio thread rules**: in `processChunk` and `onReset`, no memory allocation (no
@@ -518,6 +520,18 @@ Modeler core (MIT licence, fetched by CMake at tag v0.3.0, with Eigen at the com
   initialisers, which a static library would let the linker drop ("Factory not found for name").
 - CPU: a standard WaveNet model is the heaviest effect so far (budget 45% of a block in the
   self-test, measured on the cloud build machine).
+
+### The amp model's curve, worked out quickly (10 December 2026)
+
+An amp model bends the sound with one curve (tanh) several thousand times for every sample. The model's
+library worked it out with the computer's ordinary sum, one number at a time, and that was about two thirds
+of the amp's whole work. `src/effects/amp/QuickTanh.h` works out **the same curve, just as exactly**, four
+numbers at a time, and `NamAmp.cpp` puts it in the library's list in place of the ordinary one (`QuickCurve`),
+with no change to the library. In the cloud the amp's work fell from about 340 to about 150 millionths of
+a second per block (a block lasts 1,333). Two checks hold it: the curve is the true curve to the last digits a
+number can hold, and an amp with it sounds as one with the ordinary sum (the difference is about 135 dB under
+the sound, far below anything a converter can play). **This is not the library's "fast tanh"**, a rough
+stand-in that does change the sound: never switch that on without Tom's say-so.
 
 ### Training an amp model
 

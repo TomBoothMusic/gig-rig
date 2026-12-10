@@ -74,7 +74,8 @@ Real audio and MIDI are proven only on Tom's hardware.
 - App data: `~/.config/GigRig/` (`audio-settings.txt`, `audio-tuning.txt`, `loop-timing-2.txt`, `driver-delay.txt`, `kick-pad.txt`, `effects-rack.txt`, `mixer.txt`, `remote.txt`, `break-music.txt`, `bluetooth.txt`, `expression-pedal.txt`, `tuner.txt`, `switch-screens.txt`, `page-turner.txt`, `recovery.txt`, `board-check.txt`, `health-log.txt`, `clock.txt`, `brightness.txt`, `spare-drive.txt`, and the folder `Recovery`: see "Crash recovery").
   Tom's presets, songs and mixer set-ups: `~/Documents/GigRig/`. Moving them from the laptop: `docs/linux-setup.md`, B4.
 - At a start on Linux the interface (today any CQ) wins over a remembered device that is not one, the app looks for it for twenty seconds, and a device opens at the remembered buffer or 128 (`AudioPanel::refreshDevices`, 9 Dec 2026). The report's dropout watch says whether slow blocks were the app's work or the system holding the thread (`docs/health-warning.md`, "The rig computer's first night"); the app locks its memory (`mlockall`, on fault).
-- **The W1's DSP spikes (cause OPEN, 9 Dec 2026):** `src/SlowBlockWatch.*` times every block on Linux and the report lists what the slow ones had in common; the Audio tab has two switches to try, **Keep the processor awake** and **Sound work on one core**, both off by default (`audio-tuning.txt`). The ranked theories and how to read the lines: `docs/health-warning.md`, "The speed switches and the slow-block list". Do not make a switch the default before Tom's report shows it helps.
+- **The W1's DSP spikes: found and cured (10 Dec 2026).** The built-in AMD graphics core powering itself off (GFXOFF) slowed every core to under a tenth for about 1.7 ms at each wake. `gigrig-tune` (in `linux/install.sh`) writes 0 to `/sys/kernel/debug/dri/*/amdgpu_gfxoff` at every start and leaves one word in `/run/gigrig-tune/gfxoff`; the report ("Graphics core's power saving"), `linux/rig-check.sh` and `linux/spike-look.sh` show it. **Never take that out of the tuning service.** `src/SlowBlockWatch.*` still times every block on Linux, and the Audio tab's two switches (**Keep the processor awake**, **Sound work on one core**, `audio-tuning.txt`) stay off: neither helped and neither is needed. The whole story: `docs/health-warning.md`, "The W1's spikes: found and cured".
+- **Starting another program** (10 Dec 2026, one 32 ms late block when a folder button was pressed): on Linux `fork` write-protects all of the app's memory and the sound thread waits. **Nothing in `src/` may call `startAsProcess`, `launchInDefaultBrowser`, `revealToUser`, `juce::ChildProcess` or open the desktop's file chooser: use `launch::open` and `launch::run` (`src/Launch.h`, `posix_spawn`).** CI's `tools/check_no_fork.sh` and a check in part `spare` hold it. `docs/health-warning.md`, "A folder button made one late block".
 - **Looking live** (Tom's idea, 9 Dec 2026): a Claude session on the rig itself runs `linux/spike-look.sh` (looks only; `--deep` with sudo adds the kernel's stall detector and a trace) while the app plays. The brief, what may be tried live and each way back: `docs/health-warning.md`, "Looking live on the rig computer". One change at a time; nothing is a fix until it is in a script or the app, through a pull request.
 - Updates: `linux/update.sh` (the **Gig Rig: update** icon) fetches, self-tests and switches a build with no `sudo`; it never closes the running app without a yes. A fresh computer: `linux/bootstrap.sh`. The phone as break music: `linux/break-music.sh` (optional, unproven on hardware).
 - The desktop runs X11, so `import -window root shot.png` (ImageMagick) or
@@ -333,6 +334,9 @@ expression pedal is in `docs/mixer.md`. Keep them true.**
   the mixer off it goes to a pair of returns. A background thread reads the file; the audio
   thread only empties a queue. `VenueKnob` (same files) is ENC 5: it rests on PA/venue, a hold
   hands it to the break music, and it hands itself back when playing fades the music.
+  **Since 10 Dec 2026 (Tom's decision) the music goes through the venue's EQ, notches, limiter and line delay as set for the main
+  output** (`Mixer::musicChain`, its own copy of those blocks, `musicRunModel`), **never the main's compressors or tape, and with no
+  music fed the copy does no work** (checks in `BreakMusicSelfTest.cpp`); Bluetooth rides the same road.
 - **Bluetooth on its own fader** (`src/BluetoothChannel.*`, 5 Dec 2026, Tom's ask; unproven on hardware; `docs/break-music.md`):
   a second player that only plays the phone's pipe, a plain fader (**it never fades by itself**: Tom's decision,
   5 Dec 2026), off at every start, level kept in `bluetooth.txt` (on Tom's disk: never rename). It rides the break music's road
@@ -380,6 +384,10 @@ the exact steps, file names and rules. Keep it true.** In short:
 6. Neural Amp Modeler captures and, possibly, open-source LV2 plug-ins are the
    no-code way to add sounds. Prefer them when they fit. The Amp capture tab
    records an amp pedal for a NAM model (see `docs/effects.md`).
+
+**The amp model's curve** (10 Dec 2026, Tom's go-ahead for headroom with no change of sound; `docs/effects.md`): `src/effects/amp/QuickTanh.h` is tanh as exact as
+the C library's, four at a time, put into the NAM library's list by `QuickCurve` in `NamAmp.cpp`; it more than halved the amp's work. **Checks hold it to the true
+curve and the amp's sound to 100 dB under; never use the library's own "fast tanh" (it changes the sound) without Tom's say-so.**
 
 **The chord bass** (9 Dec 2026, rebuilt 10 Dec after it failed on Tom's guitar; `docs/effects.md`, "The chord bass"; **not played live by Tom since the rebuild until he says so**):
 effect `chordbass` is `chordbass/LowestNote.*` (a note finder, one sharp filter per semitone, and a comb on the held note's harmonics) feeding the Bass9 copy's own

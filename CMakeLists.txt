@@ -169,6 +169,7 @@ target_sources(GigRig PRIVATE
     src/Soundcheck.cpp
     src/LoopReplay.cpp
     src/Brightness.cpp
+    src/Launch.cpp
     src/SpareDrive.cpp
     src/SpareDriveSelfTest.cpp
     src/BrightnessSelfTest.cpp
@@ -236,6 +237,7 @@ target_sources(GigRig PRIVATE
     src/effects/mixer/MixerBlocks.cpp
     src/effects/mixer/MixerBlockChecks.cpp
     src/effects/amp/NamAmp.cpp
+    src/effects/amp/QuickTanh.cpp
     src/effects/bass9/BassMachine.cpp
     src/effects/bass9/Bass9.cpp
     src/effects/bass9/Bass9Checks.cpp

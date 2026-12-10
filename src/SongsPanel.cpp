@@ -1,4 +1,5 @@
 #include "SongsPanel.h"
+#include "Launch.h"
 #include "EffectsPanel.h"
 
 namespace gigrig
@@ -69,7 +70,7 @@ SongsPanel::SongsPanel (AudioEngine& e, SongBook& b)
     tidyButton.onClick    = [this] { say (book.tidyPresets()); };
     untidyButton.onClick  = [this] { say (book.restoreTidiedPresets()); };
     windowButton.setTooltip ("Lifts the Songs tab out into a window of its own, so it can sit on a second screen while the Effects tab stays open. Closing that window puts it back.");
-    folderButton.onClick  = [this] { book.folder().createDirectory(); book.folder().startAsProcess(); };
+    folderButton.onClick  = [this] { book.folder().createDirectory(); launch::open (book.folder()); };
 
     addButton.onClick = [this]
     {

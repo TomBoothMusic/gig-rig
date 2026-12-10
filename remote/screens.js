@@ -696,6 +696,59 @@ function gainBox (c)
         { size: 'L', style: 'black', marks: [{ f: 0, t: String (Math.round (ch.gainMin)) }, { f: 1, t: String (Math.round (ch.gainMax)) }], say }));
 }
 
+/** The meter for setting Gain (Tom, 10 Dec 2026: "we won't want to be clipping the input ... or not driving it hard enough"): the
+    level of this channel's socket exactly as the interface sends it, before Trim and everything else, in dBFS (0 = the most the
+    interface can send). The bar is the level now, the line and the figure the loudest since the last tap, and CLIP lights and
+    STAYS lit once any sample reached full scale (the rig counts those itself, live ins[].c, so a clip between two looks is never
+    missed). A tap on the meter starts the hold and the lamp again. A stereo channel shows the louder of its two sockets.
+    It only reads live data the start-up check already had: nothing in the rig is asked for or changed. */
+const inHolds = new Map();      // by socket: { top: loudest seen, from: the rig's clip count when last tapped }
+function inMeter (c)
+{
+    const m = GR.state.mixer, ch = m.channels[c];
+    if (ch.iem || ch.linked) return null;
+    const right = ch.right ? m.channels[ch.right - 1] : null;
+    const socks = [ch.socket, right ? right.socket : 0].filter ((s) => s > 0);
+    if (! socks.length) return null;
+
+    const marks = [0, -6, -12, -18, -24, -36, -48];
+    const fill = h ('i', { class: 'im-fill' }), hold = h ('i', { class: 'im-hold' });
+    const bar = h ('div', { class: 'im-bar' }, h ('div', { class: 'im-scale' }, marks.map ((db) =>
+    {
+        const mark = h ('i', { class: db === -18 ? 'aim' : '' }, h ('b', { text: db === 0 ? '0' : '\u2212' + (-db) }));
+        mark.style.bottom = ((db + 60) / 60 * 100) + '%';
+        return mark;
+    })), fill, hold);
+    const val = h ('div', { class: 'im-val', text: '\u2212\u221e' });
+    const lamp = h ('b', { class: 'im-clip', text: 'CLIP' });
+    const key = socks.join ('+');
+    const held = () => { if (! inHolds.has (key)) inHolds.set (key, { top: 0, from: -1 }); return inHolds.get (key); };
+    const el = h ('button', { class: 'in-pan in-meter', type: 'button', 'aria-label': 'Input level before Trim. Tap to clear the hold and the clip lamp.',
+        onclick: () => { const k = held(); k.top = 0; k.from = -2; follow(); } },
+        h ('div', { class: 'gk-cap', text: 'In ' + socks.join (' + ') }), lamp, bar, val, h ('span', { class: 'hint', text: 'dBFS' }));
+
+    function follow ()
+    {
+        const ins = (GR.live || {}).ins || [], k = held();
+        let pk = 0, clips = 0;
+        ins.forEach ((x) => { if (socks.includes (x.s)) { pk = Math.max (pk, x.pk || 0); clips += x.c || 0; } });
+        if (k.from < 0 && (ins.length || k.from === -2)) k.from = clips;     // first sight, or just tapped: clips so far do not count
+        k.top = Math.max (k.top, pk);
+        const clipped = k.from >= 0 && clips > k.from;
+        fill.style.height = (GR.meterPos (pk) * 100) + '%';
+        fill.className = 'im-fill' + (pk >= 0.999 ? ' clip' : pk > 0.5 ? ' hot' : '');
+        hold.style.bottom = (GR.meterPos (k.top) * 100) + '%';
+        hold.style.display = k.top > 0.001 ? '' : 'none';
+        val.textContent = k.top > 0.00001 ? (20 * Math.log10 (Math.min (1, k.top))).toFixed (1).replace ('-', '\u2212') : '\u2212\u221e';
+        lamp.className = 'im-clip' + (clipped ? ' on' : '');
+    }
+
+    follow();
+    let waited = 0;       // stops by itself once its page is gone, or if it was never put on one
+    const timer = setInterval (() => { if (! el.isConnected) { if (el.wasShown || ++waited > 100) clearInterval (timer); return; } el.wasShown = true; follow(); }, 60);
+    return el;
+}
+
 /** Stereo (Tom, 7 Dec 2026: a duo partner's keyboard on two sockets): one strip and one fader for two sockets. Any channel but an
     in-ear one: press Stereo, pick L from and R from. Inside the rig a spare channel that is not in use carries the right side and
     follows every setting (the rig picks it, ch.right is its number); it has no strip while it does, and no channel beside this one changes. */
@@ -738,6 +791,7 @@ function channelItems (c)
             // Trim as a fader and Pan as a round knob with a pointer, as on a desk (Tom, 7 Dec 2026). Two quick taps put either back to the middle.
             h ('div', { class: 'in-desk' },
                 gainBox (c),
+                inMeter (c),
                 trimFader ('Trim', ch.trim, -24, 24, (v) => { ch.trim = v; set ('trim', v); }),
                 ch.link || ch.linked
                     ? h ('div', { class: 'in-pan fixed' }, h ('div', { class: 'gk-cap', text: 'Pan' }), h ('b', { text: 'L + R' }), h ('span', { class: 'hint', text: 'Stereo' }))

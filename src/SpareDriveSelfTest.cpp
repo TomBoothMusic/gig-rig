@@ -4,6 +4,15 @@
 #include "RemoteApi.h"
 #include "SongBook.h"
 #include "SpareDrive.h"
+#include "Launch.h"
+
+#if JUCE_LINUX
+ #include <sys/mman.h>
+ #include <sys/resource.h>
+ #include <atomic>
+ #include <thread>
+ #include <vector>
+#endif
 
 #include <cmath>
 #include <functional>
@@ -364,6 +373,64 @@ void runSpareDriveSelfTest (const std::function<void (bool, const juce::String&)
     }
 
     root.deleteRecursively();
+
+    // Starting another program (10 Dec 2026, docs/health-warning.md, "A folder button made one late block"): the app's own
+    // way, launch::run, must not make a working thread fetch its memory afresh, which the ordinary way (fork) does.
+   #if JUCE_LINUX
+    {
+        const auto ran = launch::run ({ "/bin/sh", "-c", "echo hello; echo trouble 1>&2; exit 3" }, 4000);
+        check (ran.started && ran.finished && ran.exitCode == 3 && ran.said.contains ("hello") && ran.said.contains ("trouble"),
+               "launch: a program run to its end gives back what it said and how it ended (" + juce::String (ran.exitCode) + ")");
+
+        const auto slow = launch::run ({ "sleep", "20" }, 150);
+        check (slow.started && ! slow.finished, "launch: a program still going at the time limit is stopped and said to be unfinished");
+
+        const auto none = launch::run ({ "gigrig-no-such-program" }, 1000);
+        check (! none.started || none.exitCode == 127, "launch: a program that is not there is said not to have started");
+
+        // A pretend sound thread writes all over 8 MB it already holds (2,048 pages) once a millisecond and counts the
+        // pages the system makes it fetch. After fork() every one is fetched again; after launch::run none is.
+        std::vector<float> work ((size_t) 2 << 20, 0.0f);
+        std::atomic<long> fetched { 0 };
+        std::atomic<bool> going { true };
+
+        const auto faults = []
+        {
+            rusage r {};
+            getrusage (RUSAGE_THREAD, &r);
+            return (long) (r.ru_minflt + r.ru_majflt);
+        };
+
+        std::thread worker ([&]
+        {
+            while (going.load())
+            {
+                const auto before = faults();
+
+                for (size_t i = 0; i < work.size(); i += 512)
+                    work[i] += 1.0f;
+
+                fetched += faults() - before;
+                juce::Thread::sleep (1);
+            }
+        });
+
+        juce::Thread::sleep (200);
+        fetched = 0;
+        juce::Thread::sleep (200);
+        const auto idle = fetched.exchange (0);
+
+        const auto quiet = launch::run ({ "true" }, 4000);
+        juce::Thread::sleep (200);
+        const auto after = fetched.exchange (0);
+        going = false;
+        worker.join();
+
+        check (quiet.started && quiet.finished && idle <= 16 && after <= 16,
+               "launch: starting another program makes a working thread fetch no memory afresh (idle " + juce::String ((int) idle)
+                   + " pages, after a start " + juce::String ((int) after) + "; the ordinary way would be about 2,048)");
+    }
+   #endif
 }
 
 } // namespace gigrig

@@ -1,4 +1,5 @@
 #include "KickPadPanel.h"
+#include "Launch.h"
 
 namespace gigrig
 {
@@ -140,7 +141,7 @@ KickPadPanel::KickPadPanel (AudioEngine& engineToUse)
     };
 
     folderButton.setTooltip ("Put a WAV of one kick in this folder and it appears in the Sound box");
-    folderButton.onClick = [] { soundFolder().createDirectory(); soundFolder().startAsProcess(); };
+    folderButton.onClick = [] { soundFolder().createDirectory(); launch::open (soundFolder()); };
 
     style::body (returnLabel, "Plays on");
     style::combo (returnBox);

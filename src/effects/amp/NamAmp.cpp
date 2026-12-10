@@ -1,4 +1,5 @@
 #include "NamAmp.h"
+#include "QuickTanh.h"
 
 #include "NAM/dsp.h"
 #include "NAM/get_dsp.h"
@@ -13,7 +14,25 @@ namespace
     std::mutex folderLock;
     std::string folder, defaultModel;
 
-    constexpr int maxInner = 16;     // most samples the model is given at once (chunks are 16)
+    // The model's curve. The NAM library works tanh out with the C library, one number at a time, and that was about
+    // two thirds of the amp's work; QuickTanh.h is the same curve, as exact, four at a time. The library keeps one
+    // list of the curves its models use, read when a model is loaded: ours is put in that list under the same name.
+    struct QuickCurve final : nam::activations::Activation
+    {
+        void apply (float* data, long size) override   { quicktanh::many (data, size); }
+
+        static void use (bool quick)
+        {
+            static QuickCurve ours;
+            static nam::activations::Activation* const theirs = get_activation ("Tanh");
+            _activations["Tanh"] = quick ? static_cast<nam::activations::Activation*> (&ours) : theirs;
+        }
+    };
+
+    std::mutex curveLock;           // one model is read at a time, with the curve it was asked for
+    bool quickCurve = true;
+
+    constexpr int maxInner = 128;    // most samples the model is given at once (a piece is up to 128: NamAmp::pieceSize)
 }
 
 struct NamAmp::Model
@@ -26,6 +45,7 @@ struct NamAmp::Model
 
 void NamAmp::setModelFolder (const std::string& f)       { std::lock_guard<std::mutex> l (folderLock); folder = f; }
 std::string NamAmp::modelFolder()                        { std::lock_guard<std::mutex> l (folderLock); return folder; }
+void NamAmp::setQuickCurve (bool quick)                  { std::lock_guard<std::mutex> l (curveLock); quickCurve = quick; }
 void NamAmp::setDefaultModel (const std::string& m)      { std::lock_guard<std::mutex> l (folderLock); defaultModel = m; }
 
 NamAmp::NamAmp()
@@ -72,7 +92,12 @@ std::unique_ptr<NamAmp::Model> NamAmp::load (const std::string& nameOrPath, std:
         }
 
         auto m = std::make_unique<Model>();
-        m->dsp = nam::get_dsp (path);
+
+        {
+            std::lock_guard<std::mutex> l (curveLock);
+            QuickCurve::use (quickCurve);
+            m->dsp = nam::get_dsp (path);
+        }
 
         if (m->dsp == nullptr)
         {
@@ -170,6 +195,7 @@ void NamAmp::onReset() noexcept
     up.clear();
     carry = 0.0f;
     haveCarry = false;
+    lastInGain = lastOutGain = -1.0f;
     dcBlock.clear();
     std::fill (here.begin(), here.end(), 0.0f);
     hereCount = factor == 2 ? 1 : 0;    // one sample of slack, so an odd-sized chunk always has one to give
@@ -202,8 +228,15 @@ void NamAmp::processChunk (float* const* ch, int numCh, int n) noexcept
     }
 
     float* x = ch[0];
+    // The model is given a whole block in one piece (10 Dec 2026: eight short pieces cost more than one long
+    // one), so Input and Output glide across the piece instead of stepping at its start.
     const float inGain = dbToGain (value (pInput));
     const float outGain = dbToGain (value (pOutput));
+    if (lastInGain < 0.0f)  { lastInGain = inGain; lastOutGain = outGain; }
+    const float inStep = (inGain - lastInGain) / (float) n, outStep = (outGain - lastOutGain) / (float) n;
+    float inNow = lastInGain, outNow = lastOutGain;
+    lastInGain = inGain;
+    lastOutGain = outGain;
 
     // Down to the model's rate (with no model yet, it is a straight wire with the same delay).
     int m = 0;
@@ -213,7 +246,7 @@ void NamAmp::processChunk (float* const* ch, int numCh, int n) noexcept
         // Pairs in, one out. A sample left without its pair waits for the next chunk.
         for (int i = 0; i < n; ++i)
         {
-            const float s = x[i] * inGain;
+            const float s = x[i] * (inNow += inStep);
             if (! haveCarry) { carry = s; haveCarry = true; }
             else             { inner[(size_t) m++] = (float) down.down (carry, s); haveCarry = false; }
         }
@@ -221,7 +254,7 @@ void NamAmp::processChunk (float* const* ch, int numCh, int n) noexcept
     else
     {
         for (int i = 0; i < n; ++i)
-            inner[(size_t) m++] = x[i] * inGain;
+            inner[(size_t) m++] = x[i] * (inNow += inStep);
     }
 
     // The model (and the old one too, while fading across).
@@ -272,7 +305,7 @@ void NamAmp::processChunk (float* const* ch, int numCh, int n) noexcept
     }
 
     for (int i = 0; i < n; ++i)
-        x[i] = dcBlock.run (x[i], 0) * outGain;
+        x[i] = dcBlock.run (x[i], 0) * (outNow += outStep);
 
     for (int c = 1; c < numCh; ++c)
         std::copy (x, x + n, ch[c]);

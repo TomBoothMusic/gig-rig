@@ -1,4 +1,5 @@
 #include "Brightness.h"
+#include "Launch.h"
 #include "HealthLog.h"
 
 #include <cmath>
@@ -31,20 +32,18 @@ private:
 static juce::String ddcutilSet (int value)
 {
    #if JUCE_LINUX
-    juce::ChildProcess process;
+    // launch::run, never juce::ChildProcess: see Launch.h (starting a program the ordinary way makes the sound wait).
+    const auto ran = launch::run (juce::StringArray { "ddcutil", "setvcp", "10", juce::String (value), "--noverify" }, 8000);
 
-    if (! process.start (juce::StringArray { "ddcutil", "setvcp", "10", juce::String (value), "--noverify" }))
+    if (! ran.started || ran.exitCode == 127)
         return "The ddcutil program is not installed. Run linux/screen-dimming.sh once.";
 
-    if (! process.waitForProcessToFinish (8000))
-    {
-        process.kill();
+    if (! ran.finished)
         return "The screen did not answer within 8 seconds.";
-    }
 
-    const auto said = process.readAllProcessOutput().trim();
+    const auto said = ran.said.trim();
 
-    if (process.getExitCode() != 0)
+    if (ran.exitCode != 0)
         return "The screen did not take the setting. ddcutil said: " + (said.isEmpty() ? juce::String ("nothing") : said.replace ("\n", " ").substring (0, 200));
 
     return {};
