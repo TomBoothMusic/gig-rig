@@ -181,6 +181,13 @@ and the app opened 18 seconds before it, which gave 22 slow blocks in the app's 
 sign-in screen, and the launcher (`gigrig`) also waits up to 45 seconds for the service's word in `/run/gigrig-tune/gfxoff` before it starts the
 app. Both come from `linux/install.sh`, so the install line must be run once more for them to take.
 
+**The driver loads late** (10 Dec 2026, the W1's first start on build 407): running that early, the tuning step started 0.12 seconds after the
+graphics driver began to load, did not find the chip where it looked (`/sys/class/drm`, which the driver makes), wrote "none" and skipped the
+cure: 384 slow blocks in six minutes. It now knows the chip from the computer's own list of parts (`/sys/bus/pci/devices`, maker 0x1002, a
+display), which is there before any driver, and then waits up to 30 seconds for the driver's file. **It must never say "none" when that list
+holds an AMD display chip.** `linux/gigrig-tune-test.sh` holds it against a pretend computer whose driver arrives three seconds late (CI runs
+it). The stop-gap on build 407: `sudo systemctl restart gigrig-tune` after each start.
+
 - The app's report, in the dropout watch: "Graphics core's power saving: held off ...".
 - `linux/rig-check.sh`: a line that fails if it is allowed.
 - `linux/spike-look.sh`: the graphics driver's interrupt rate, and with `--deep` the setting as it stands right now.
