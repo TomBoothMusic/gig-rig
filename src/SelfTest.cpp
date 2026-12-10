@@ -1,6 +1,7 @@
 #include "PageTurner.h"
 #include "Brightness.h"
 #include "SelfTest.h"
+#include "effects/Registry.h"
 #include "BoardCheck.h"
 #include "AudioEngine.h"
 #include "DeviceReport.h"
@@ -105,6 +106,48 @@ juce::String runSelfTest (bool& passed)
         else if (only == "bright")  runBrightnessSelfTest (check);
         else if (only == "gain")    runPreampSelfTest (check);
         else if (only == "spare")   runSpareDriveSelfTest (check);
+        else if (only == "ampbench")
+        {
+            // A developer's measuring tool, not a check (10 Dec 2026, the W1's uneven Electric chain): the amp model's
+            // time block by block at 96 kHz / 128, as the rig runs it. GIGRIG_SELFTEST_ONLY=ampbench.
+            auto fx = fx::makeEffect ("amp");
+            const int blockSize = 128, blocks = 30000;
+            // GIGRIG_AMP_BENCH_MODEL=<a .nam file> names the model (this short road sets up no model folder).
+            if (const auto model = juce::SystemStats::getEnvironmentVariable ("GIGRIG_AMP_BENCH_MODEL", {}); model.isNotEmpty())
+                fx->setText ("model", model.toStdString());
+            fx->prepare (96000.0, blockSize);
+            std::vector<float> x ((size_t) blockSize);
+            std::vector<double> took ((size_t) blocks);
+            juce::Random random (7);
+
+            for (int b = 0; b < blocks; ++b)
+            {
+                for (auto& v : x) v = 0.1f * (random.nextFloat() * 2.0f - 1.0f);
+                float* c[1] { x.data() };
+                const auto t0 = juce::Time::getHighResolutionTicks();
+                fx->process (c, 1, blockSize);
+                took[(size_t) b] = 1.0e6 * juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - t0);
+            }
+
+            auto sorted = took;
+            std::sort (sorted.begin(), sorted.end());
+            const double median = sorted[sorted.size() / 2], period = 1.0e6 * blockSize / 96000.0;
+            double sum = 0.0;
+            for (auto v : took) sum += v;
+            log.add ("amp bench (" + juce::String (fx->status()) + "): mean " + juce::String (sum / blocks, 1) + " us, median " + juce::String (median, 1) + ", 99% "
+                     + juce::String (sorted[(size_t) (blocks * 0.99)], 1) + ", 99.9% " + juce::String (sorted[(size_t) (blocks * 0.999)], 1) + ", longest " + juce::String (sorted.back(), 1)
+                     + " us; a block lasts " + juce::String (period, 0) + " us");
+            juce::String late;
+            int lateCount = 0, last = -1;
+            for (int b = 100; b < blocks; ++b)
+                if (took[(size_t) b] > 1.4 * median)
+                {
+                    if (++lateCount <= 40)
+                        late << b << (last >= 0 ? " (+" + juce::String (b - last) + ")" : juce::String()) << " " << juce::String (took[(size_t) b], 0) << "us, ";
+                    last = b;
+                }
+            log.add ("blocks over 1.4 x the median: " + juce::String (lateCount) + ": " + late);
+        }
 
         passed = failures == 0;
         log.add ({});

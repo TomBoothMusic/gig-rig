@@ -953,6 +953,34 @@ void ampChecks (const Check& check)
                "amp: a guitar note comes out shaped by the model (" + num (gainDb) + " dB, harmonics " + num (100.0 * std::sqrt (h) / std::max (f, 1.0e-9)) + "%)");
     }
 
+    // The model is handed a whole block in one piece (10 Dec 2026, for the W1's headroom). However the sound is cut
+    // up on its way in, the same sound must come out.
+    {
+        auto whole = makeEffect ("amp"), small = makeEffect ("amp");
+        whole->prepare (rate, 128);
+        small->prepare (rate, 128);
+        auto a = sine (196.0, 0.5, 0.1, rate), b = a;
+        float worst = 0.0f;
+
+        for (size_t i = 0; i + 128 <= a.size(); i += 128)
+        {
+            float* ca[1] { a.data() + i };
+            whole->process (ca, 1, 128);
+
+            for (size_t k = 0; k < 128; k += 16)
+            {
+                float* cb[1] { b.data() + i + k };
+                small->process (cb, 1, 16);
+            }
+
+            for (size_t k = 0; k < 128; ++k)
+                worst = std::max (worst, std::abs (a[i + k] - b[i + k]));
+        }
+
+        check (allFinite (a) && worst < 1.0e-6f,
+               "amp: the model given a whole block at once sounds the same as given it in sixteens (largest difference " + num (worst) + ")");
+    }
+
     // Changing model while playing fades across without a click.
     {
         auto fx = makeEffect ("amp");

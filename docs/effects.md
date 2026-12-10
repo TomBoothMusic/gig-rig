@@ -62,7 +62,9 @@ input socket --> chain (effect 1 -> effect 2 -> ...) --> chain level --> Listen 
    It must not reach into other effects or the engine.
 2. **The interface** (`Effect.h`): add settings in the constructor with `addParam`, `addToggle`
    or `addChoice`; build filters in `onPrepare`; clear memory in `onReset`; process in
-   `processChunk` (at most 16 samples at a time, in place, 1 or 2 channels). Read settings
+   `processChunk` (at most 16 samples at a time, in place, 1 or 2 channels; an effect whose work costs less in one long piece, as the amp model's does, overrides `pieceSize()` to be handed more at once, and must then glide its own settings across the piece).
+   To time the amp model block by block as the rig runs it (a developer's tool, not a check):
+   `GIGRIG_AMP_BENCH_MODEL=<a .nam file> GIGRIG_SELFTEST_ONLY=ampbench` in front of the self-test line. Read settings
    with `value(i)`: it glides, so knobs never click. Recalculate coefficients when
    `anyChanged()` is true.
 3. **Audio thread rules**: in `processChunk` and `onReset`, no memory allocation (no
