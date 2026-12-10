@@ -109,6 +109,9 @@ jobs:
       - name: Check the scripts for mistakes
         run: shellcheck -S warning linux/*.sh
 
+      - name: The tuning step still finds the graphics chip when its driver loads late
+        run: linux/gigrig-tune-test.sh
+
       - name: The app starts other programs only its own quiet way (src/Launch.h)
         run: tools/check_no_fork.sh
 
@@ -141,6 +144,7 @@ jobs:
           if grep -q 'After=multi-user.target' /etc/systemd/system/gigrig-tune.service; then exit 1; fi
           systemd-analyze verify /etc/systemd/system/gigrig-tune.service || true
           grep -q 'gigrig-tune/gfxoff' "$HOME/.local/bin/gigrig"
+          linux/gigrig-tune-test.sh /usr/local/sbin/gigrig-tune
           bash -n "$HOME/.local/bin/gigrig"
           cat /sys/module/usbcore/parameters/autosuspend
           test "$(cat /sys/module/usbcore/parameters/autosuspend)" = "-1"

@@ -870,7 +870,7 @@ private:
     // output's settings by pushOutput and a venue load. It runs only while music is fed, and starts afresh after a gap.
     std::array<fx::Chain, 2> musicChain;
     std::array<std::vector<float>, 2> musicBuf;
-    bool musicRan = false;
+    std::atomic<bool> musicRan { false };     // read by the limiter's meter too
     bool tuningNow = false, tuningGuitars = false, tuningGuitarsMain = false;
     std::atomic<bool> inputsOff { false };              // Mute inputs: read once a block by the audio thread
     std::vector<float> duckGain, duckKey;       // the keyed compressor's gain for this block, and the key it listens to

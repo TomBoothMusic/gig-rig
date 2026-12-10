@@ -387,8 +387,11 @@ const reductionNow = (n, t, dt) =>
         if (n.chain >= 0) { const m = ((l.fxm || [])[n.chain] || [])[n.slot]; n.gr = typeof m === 'number' ? Math.min (0, m) : 0; }
         // A mixer channel's or output's compressor: its own figure where the rig sends one ("grb", "ogr"), else the channel's total.
         // Read as "how far down" whichever side of zero it arrives on: builds before 7 Dec 2026 sent it above zero, and no needle moved.
+        else if (n.channel >= 0 && b.type === 'limiter') n.gr = 0;      // no live figure for a limiter on a channel
         else if (n.channel >= 0) { const own = l.mix && l.mix.grb && l.mix.grb[n.channel] ? l.mix.grb[n.channel][n.slot - 4] : undefined;
                                    n.gr = ! l.mix ? 0 : -Math.abs (typeof own === 'number' ? own : (l.mix.gr[n.channel] || 0)); }
+        // An output's limiter (10 Dec 2026): live "olim", how far it is turning down, per output.
+        else if (n.output >= 0 && b.type === 'limiter') { const own = l.mix && l.mix.olim ? l.mix.olim[n.output] : undefined; n.gr = typeof own === 'number' ? -Math.abs (own) : 0; }
         else if (n.output >= 0)  { const own = l.mix && l.mix.ogr && l.mix.ogr[n.output] ? l.mix.ogr[n.output][n.slot - 2] : undefined;
                                    n.gr = typeof own === 'number' ? -Math.abs (own) : 0; }
         else n.gr = 0;
@@ -397,8 +400,8 @@ const reductionNow = (n, t, dt) =>
 
     // The demo: a rough compressor on a pretend guitar, turned by the block's own knobs where it has them.
     const level = pretendLevel (t, n.seed) + v ('input', 0) + v ('gain', 0) * 0.3 + 3;
-    const ratio = b.type === 'comp' ? [4, 8, 12, 20, 30][Math.round (v ('ratio', 0))] || 4 : b.type === 'la2a' ? (v ('mode', 0) >= 1 ? 20 : 3) : b.type === 'buscomp' ? [2, 4, 10][Math.round (v ('ratio', 1))] : v ('ratio', 4);
-    const thresh = b.type === 'la2a' ? -2 - v ('reduction', 40) * 0.3 : b.type === 'comp' ? -10 : v ('threshold', -18);
+    const ratio = b.type === 'comp' ? [4, 8, 12, 20, 30][Math.round (v ('ratio', 0))] || 4 : b.type === 'la2a' ? (v ('mode', 0) >= 1 ? 20 : 3) : b.type === 'buscomp' ? [2, 4, 10][Math.round (v ('ratio', 1))] : b.type === 'limiter' ? 20 : v ('ratio', 4);
+    const thresh = b.type === 'limiter' ? -17 + v ('ceiling', -1) : b.type === 'la2a' ? -2 - v ('reduction', 40) * 0.3 : b.type === 'comp' ? -10 : v ('threshold', -18);
     const over = level - thresh;
     const want = over > 0 ? -over * (1 - 1 / ratio) : 0;
     const releaseMs = b.type === 'comp' ? 1100 * Math.pow (50 / 1100, (v ('release', 5) - 1) / 6) : 300;
@@ -417,6 +420,14 @@ const frame = (t) =>
         alive++;
         n.seen = t;
         reductionNow (n, t, dt);
+        if (n.leds)
+        {
+            // A ladder of lamps: up at once, down slowly enough for the eye to catch a short peak.
+            const down = -n.gr;
+            n.pos = down >= n.pos ? down : Math.max (down, n.pos - dt * 0.03);
+            n.leds.forEach ((lamp, i) => { const lit = n.pos >= ladderMarks[i] - 0.25; if (lamp.lit !== lit) { lamp.lit = lit; lamp.el.classList.toggle ('lit', lit); } });
+            return;
+        }
         const target = /^gr/.test (n.look) ? grAngle (-n.gr) : vuAngle (n.off ? -60 : Math.max (-40, n.gr));
         // A real needle has weight: it swings to the reading and settles in about a third of a second.
         const steps = Math.max (1, Math.round (dt / 4)), hStep = dt / steps / 1000, w = 2 * Math.PI * 3.2, z = 0.72;
@@ -442,6 +453,24 @@ const meter = (key, block, look, words, rest) =>
     needles.set (key, n);
     startNeedles();
     return h ('div', { class: 'gvu gvu-' + look + (block.on ? '' : ' dark') }, m.face);
+};
+
+/** A ladder of lamps for a limiter (Tom, 10 Dec 2026: "some kind of visual representation of how much it is being limited",
+    as on the well-known fast compressors with a row of lamps): how far it is turning down right now, in dB. */
+const ladderMarks = [1, 2, 3, 4, 6, 8, 10, 13, 16, 20];
+const ladder = (key, block) =>
+{
+    const fx = /^fx(\d+)\.(\d+)/.exec (key), ch = /^ch(\d+)\.(\d+)/.exec (key), out = /^out(\d+)\.(\d+)/.exec (key);
+    const lamps = ladderMarks.map ((m, i) => ({ el: h ('i', { class: i >= 6 ? 'hot' : '' }), lit: false }));
+    const el = h ('div', { class: 'gled' + (block.on ? '' : ' dark') },
+        h ('div', { class: 'gled-cap', text: 'GAIN REDUCTION dB' }),
+        h ('div', { class: 'gled-row' }, lamps.map ((x, i) => h ('div', { class: 'gled-one' }, x.el, h ('span', { text: String (ladderMarks[i]) })))));
+    const n = needles.get (key + '.leds') || { pos: 0, vel: 0, gr: 0, seed: needles.size, off: false };
+    Object.assign (n, { el, leds: lamps, look: 'leds', block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : ch ? Number (ch[2]) : out ? Number (out[2]) : -1, channel: ch ? Number (ch[1]) : -1, output: out ? Number (out[1]) : -1, seen: performance.now() });
+    n.pos = 0;
+    needles.set (key + '.leds', n);
+    startNeedles();
+    return el;
 };
 
 // ---------------------------------------------------------------- the faces
@@ -473,6 +502,7 @@ const ROW = (...kids) => ({ box: 'row', kids });
 const COL = (...kids) => ({ box: 'col', kids });
 const BOX = (cls, ...kids) => ({ box: cls, kids });
 const VU = (look, words, more) => Object.assign ({ vu: look, words }, more || {});   // more: { rest: true } for a meter that is only lit (the effect has no reading for it)
+const LADDER = { ladder: true };      // a row of lamps for how far a limiter is turning down (live "olim" for an output's limiter)
 const PWR = (how, text) => ({ power: how, text });
 const GAUGE = (id, words, marks) => ({ gauge: id, words, marks });
 const X = (cls, text) => ({ deco: cls, text });
@@ -516,7 +546,7 @@ const FACES =
                    K ('mode', 'S', 'RMS / Peak', { w: 'lit', ends: ['RMS', 'PEAK'] }), K ('threshold', 'M', 'Threshold'),
                    COL (LED, X ('cap', 'Active')), K ('depth', 'M', 'Depth')]] },
     limiter: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'LIMITER', sub: 'brick wall', m: { k: 'rack', n: ['ceiling', 'release'], win: 'leds' },
-            lay: [[K ('ceiling', 'L', 'Ceiling'), K ('release', 'L', 'Release')]] },
+            lay: [[K ('ceiling', 'L', 'Ceiling'), K ('release', 'L', 'Release'), LADDER]] },
     linedelay: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'DELAY LINE', sub: 'speaker time', m: { k: 'rack', n: ['ms'], win: 'lcd' }, lay: [[K ('ms', 'L', 'Delay')]] },
     peq: { kind: 'rack', cls: 'f-console', knob: 'desk', title: 'CHANNEL EQ', sub: 'four band', m: { k: 'rack', n: ['low', 'lmg', 'hmg', 'high'], caps: ['#8a6248', '#5b8fd0', '#4f9a5e', '#c94a4f'] },
            lay: [[BOX ('band', X ('tag', 'LF'), K ('low', 'M', 'dB', { cap: '#8a6248' })),
@@ -774,6 +804,7 @@ const buildFace = (key, block, o, type, f) =>
         if (n.id) return control (n);
         if (n.box) return h ('div', { class: 'gl gl-' + n.box }, n.kids.map (node));
         if (n.vu) return h ('div', { class: 'gf-side' }, meter (key, block, n.vu, n.words, n.rest));
+        if (n.ladder) return h ('div', { class: 'gf-side' }, ladder (key, block));
         if (n.title) { if (n.part === 'brand') { placed.brand = true; return words ('', 'brand'); } placed.title = true; return words ('', n.part); }
         if (n.power) { placed.power = true; return power (n.power, n.text); }
         if (n.led) { placed.led = true; return lamp(); }

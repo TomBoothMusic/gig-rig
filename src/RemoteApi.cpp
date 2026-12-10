@@ -971,7 +971,7 @@ juce::var RemoteApi::live()
     if (mixer.isOn())
     {
         auto* mo = obj();
-        juce::Array<juce::var> ch, gr, grb, ogr, out, fxp;
+        juce::Array<juce::var> ch, gr, grb, ogr, olim, out, fxp;
 
         for (int c = 0; c < numMixChannels; ++c)
         {
@@ -996,6 +996,7 @@ juce::var RemoteApi::live()
             own.add (tidy (0.0 - (double) mixer.outputBlockDb (o, outComp)));
             own.add (tidy (0.0 - (double) mixer.outputBlockDb (o, outBus)));
             ogr.add (own);
+            olim.add (tidy (0.0 - (double) std::abs (mixer.outputLimiterDb (o))));     // each output's limiter, 0 or below (10 Dec 2026)
         }
 
         for (int f = 0; f < numMixFx; ++f)
@@ -1005,6 +1006,7 @@ juce::var RemoteApi::live()
         mo->setProperty ("gr", gr);
         mo->setProperty ("grb", grb);
         mo->setProperty ("ogr", ogr);
+        mo->setProperty ("olim", olim);
         mo->setProperty ("out", out);
         mo->setProperty ("fx", fxp);
         mo->setProperty ("limit", tidy ((double) mixer.outputLimiterDb (0)));

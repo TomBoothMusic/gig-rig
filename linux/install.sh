@@ -180,14 +180,17 @@ say "Steady CPU speed and no USB power saving"
 # audio blocks), and USB devices never put to sleep (the interface and the RC-600).
 put_file /usr/local/sbin/gigrig-tune '#!/bin/sh
 # Gig Rig: run at boot by gigrig-tune.service (linux/install.sh)
-for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+# R and WAIT are only ever set by linux/gigrig-tune-test.sh, which runs this against a pretend /sys made of files.
+R="${GIGRIG_TUNE_ROOT:-}"
+WAIT="${GIGRIG_TUNE_WAIT:-30}"
+for g in "$R"/sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
     [ -w "$g" ] && echo performance > "$g"
 done
-for e in /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference; do
+for e in "$R"/sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference; do
     [ -w "$e" ] && echo performance > "$e" 2>/dev/null
 done
-[ -w /sys/module/usbcore/parameters/autosuspend ] && echo -1 > /sys/module/usbcore/parameters/autosuspend
-for c in /sys/bus/usb/devices/*/power/control; do
+[ -w "$R"/sys/module/usbcore/parameters/autosuspend ] && echo -1 > "$R"/sys/module/usbcore/parameters/autosuspend
+for c in "$R"/sys/bus/usb/devices/*/power/control; do
     [ -w "$c" ] && echo on > "$c"
 done
 
@@ -197,20 +200,32 @@ done
 # none in 120 s with it held off). The setting is a raw 32-bit number in the debug files of the kernel: 0 holds
 # the graphics core on, 1 allows it off again. A computer without AMD graphics has no such file: nothing happens.
 # What was done is left as one word in /run/gigrig-tune/gfxoff for linux/rig-check.sh and the report of the app.
-mkdir -p /run/gigrig-tune
+#
+# The chip is looked for in the list of PCI devices, which is there from the first moment, and NOT in the list of
+# the graphics driver: this now runs before the desktop signs in, and on the W1 (build 407, 10 Dec 2026) it ran
+# 0.12 s after the driver began to load, found no graphics card listed yet, wrote "none" and skipped the cure.
+# So: an AMD display device (vendor 0x1002, class 0x03....) in the PCI list means WAIT for the file of the driver.
+mkdir -p "$R"/run/gigrig-tune
 word=none
 amd=0
-for v in /sys/class/drm/card*/device/vendor; do
+for d in "$R"/sys/bus/pci/devices/*; do
+    [ -r "$d/vendor" ] && [ -r "$d/class" ] || continue
+    [ "$(cat "$d/vendor")" = 0x1002 ] || continue
+    case "$(cat "$d/class")" in 0x03*) amd=1 ;; esac
+done
+for v in "$R"/sys/class/drm/card*/device/vendor; do
     [ -r "$v" ] && [ "$(cat "$v")" = 0x1002 ] && amd=1
 done
 if [ "$amd" = 1 ]; then
     word=missing
-    mountpoint -q /sys/kernel/debug 2>/dev/null || mount -t debugfs none /sys/kernel/debug 2>/dev/null
+    if [ -z "$R" ]; then
+        mountpoint -q /sys/kernel/debug 2>/dev/null || mount -t debugfs none /sys/kernel/debug 2>/dev/null
+    fi
     n=0
-    while [ "$n" -lt 30 ] && ! ls /sys/kernel/debug/dri/*/amdgpu_gfxoff > /dev/null 2>&1; do
+    while [ "$n" -lt "$WAIT" ] && ! ls "$R"/sys/kernel/debug/dri/*/amdgpu_gfxoff > /dev/null 2>&1; do
         sleep 1; n=$((n + 1))          # the graphics driver may still be starting
     done
-    for f in /sys/kernel/debug/dri/*/amdgpu_gfxoff; do
+    for f in "$R"/sys/kernel/debug/dri/*/amdgpu_gfxoff; do
         [ -w "$f" ] || continue
         now="$(dd if="$f" bs=4 count=1 2>/dev/null | od -An -tu4 | tr -d " ")"
         # Only when it is allowed: every 0 written is counted by the driver and wants its own 1 to undo.
@@ -219,8 +234,8 @@ if [ "$amd" = 1 ]; then
         if [ "$now" = 0 ]; then word=off; else word=allowed; fi
     done
 fi
-echo "$word" > /run/gigrig-tune/gfxoff
-chmod 644 /run/gigrig-tune/gfxoff
+echo "$word" > "$R"/run/gigrig-tune/gfxoff
+chmod 644 "$R"/run/gigrig-tune/gfxoff
 exit 0' || true
 sudo chmod 755 /usr/local/sbin/gigrig-tune
 
