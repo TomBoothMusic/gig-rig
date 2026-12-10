@@ -14,9 +14,12 @@ ChordBass::ChordBass()
 
     const chordbass::FindSettings f;
     pLow   = addParam ("low",   "Low",   "Hz", 60.0f, 110.0f, (float) f.lowHz);
-    pHigh  = addParam ("high",  "High",  "Hz", 110.0f, 400.0f, (float) f.highHz);
+    // A bare effect follows up to 235 Hz, so any note low on the neck gives a bass; the starter preset sets the
+    // ceiling Tom plays with (160 Hz, FindSettings' own), under which picking higher notes leaves the bass alone.
+    pHigh  = addParam ("high",  "High",  "Hz", 110.0f, 400.0f, 235.0f);
     pFloor = addParam ("floor", "Floor", "dB", 6.0f, 40.0f, (float) f.floorDb);
     pHold  = addParam ("hold",  "Hold",  "dB", 0.0f, 30.0f, (float) f.holdDb);
+    pPure  = addParam ("pure",  "Pure",  "%", 0.0f, 100.0f, (float) (100.0 * f.pure));
 }
 
 void ChordBass::onPrepare (double sampleRate, int)
@@ -45,6 +48,7 @@ void ChordBass::processChunk (float* const* ch, int numCh, int n) noexcept
         f.highHz = value (pHigh);
         f.floorDb = value (pFloor);
         f.holdDb = value (pHold);
+        f.pure = 0.01 * value (pPure);
         f.quietDb = settings.gateDb;        // what the bass's own gate calls silence is no note either
         lowest.set (f);
     }
