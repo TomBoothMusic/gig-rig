@@ -81,6 +81,11 @@ public:
     /** Delay the effect adds, in samples at the prepared rate. Must be the truth: the self-test checks it. */
     virtual int latencySamples() const noexcept             { return 0; }
 
+    /** False for an effect that makes its sound only from a played note and so gives nothing for a
+        bare click (the chord bass: a click is no note). The self-test's delay check, which sends a
+        click, is then left out for it; its own checks time how soon a note is followed. */
+    virtual bool answersAClick() const noexcept             { return true; }
+
     /** Most of one audio block this effect may use, in percent, at 96 kHz / 64 samples on the
         build machine. The self-test fails the build above it. */
     virtual double cpuBudgetPercent() const noexcept        { return 5.0; }

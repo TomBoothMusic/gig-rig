@@ -1,5 +1,7 @@
 #include "ChordBass.h"
 
+#include <algorithm>
+
 namespace gigrig::fx
 {
 
@@ -10,23 +12,22 @@ ChordBass::ChordBass()
 
     bassParams = (int) params().size();
 
-    const bass9::BassMachine::Follow f;
+    const chordbass::FindSettings f;
     pLow   = addParam ("low",   "Low",   "Hz", 60.0f, 110.0f, (float) f.lowHz);
-    pHigh  = addParam ("high",  "High",  "Hz", 110.0f, 400.0f, (float) f.topHz);
+    pHigh  = addParam ("high",  "High",  "Hz", 110.0f, 400.0f, (float) f.highHz);
     pFloor = addParam ("floor", "Floor", "dB", 6.0f, 40.0f, (float) f.floorDb);
-    pHold  = addParam ("hold",  "Hold",  "dB", 0.0f, 30.0f, (float) f.takeOverDb);
+    pHold  = addParam ("hold",  "Hold",  "dB", 0.0f, 30.0f, (float) f.holdDb);
 }
 
 void ChordBass::onPrepare (double sampleRate, int)
 {
-    bass9::BassMachine::Follow f;
-    f.lowestOnly = true;
-    machine.setFollow (f);
+    lowest.prepare (sampleRate);
     machine.prepare (sampleRate);
 }
 
 void ChordBass::onReset() noexcept
 {
+    lowest.reset();
     machine.reset();
 }
 
@@ -39,17 +40,24 @@ void ChordBass::processChunk (float* const* ch, int numCh, int n) noexcept
 
         machine.setSettings (settings);
 
-        bass9::BassMachine::Follow f;
-        f.lowestOnly = true;
+        chordbass::FindSettings f;
         f.lowHz = value (pLow);
-        f.topHz = value (pHigh);
+        f.highHz = value (pHigh);
         f.floorDb = value (pFloor);
-        f.takeOverDb = value (pHold);
-        machine.setFollow (f);
+        f.holdDb = value (pHold);
+        f.quietDb = settings.gateDb;        // what the bass's own gate calls silence is no note either
+        lowest.set (f);
     }
 
-    machine.process (ch[0], ch[0], n);
-    followed.store ((float) machine.followedHz(), std::memory_order_relaxed);
+    // Only the lowest note played goes on to the bass machine, which is the Bass9 copy's own, untouched.
+    for (int done = 0; done < n; done += (int) scratch.size())
+    {
+        const int now = std::min (n - done, (int) scratch.size());
+        lowest.process (ch[0] + done, scratch.data(), now);
+        machine.process (scratch.data(), ch[0] + done, now);
+    }
+
+    followed.store ((float) lowest.noteHz(), std::memory_order_relaxed);
 
     for (int c = 1; c < numCh; ++c)
         for (int i = 0; i < n; ++i)

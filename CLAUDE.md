@@ -381,10 +381,11 @@ the exact steps, file names and rules. Keep it true.** In short:
    no-code way to add sounds. Prefer them when they fit. The Amp capture tab
    records an amp pedal for a NAM model (see `docs/effects.md`).
 
-**The chord bass** (9 Dec 2026, Tom's ask; `docs/effects.md`, "The chord bass"; **not heard on a real strummed guitar until Tom says so**):
-effect `chordbass` is the Bass9 copy's own `BassMachine` with `Follow::lowestOnly` on: one bass note under a strummed chord, the chord's lowest,
-an octave down. A small bank of one filter per semitone finds the note (`followLowest`); only bands at its harmonics are halved. **With the mode
-off the machine must be the Bass9 copy to the sample** (a check). Its checks strum the made-up guitar of `bass9/PlayedGuitar.h`. Ids `low`, `high`,
+**The chord bass** (9 Dec 2026, rebuilt 10 Dec after it failed on Tom's guitar; `docs/effects.md`, "The chord bass"; **not played live by Tom since the rebuild until he says so**):
+effect `chordbass` is `chordbass/LowestNote.*` (a note finder, one sharp filter per semitone, and a comb on the held note's harmonics) feeding the Bass9 copy's own
+`BassMachine`, **which it must leave untouched** (no chord mode in `BassMachine`). One bass note under a strummed chord, the chord's lowest, an octave down.
+Its checks play the made-up guitar of `bass9/PlayedGuitar.h` AND 24 seconds of Tom's own strumming (`chordbass/RealTake.h`, his electric a semitone down, the low
+note 10 to 20 dB weaker than the notes over it): **the real take is the judge of any change.** A click gives no sound from it (`Effect::answersAClick`). Ids `low`, `high`,
 `floor`, `hold` after every `bass9` id: never rename, only add at the end. **Not built, on Tom's word: the expression pedal as the bass level with
 the electric muted** (it belongs in `EffectsRack` beside `toeSwitch`).
 

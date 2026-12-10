@@ -1,0 +1,113 @@
+#pragma once
+// The chord bass's ears: finds the lowest note of what is played (NoteFinder) and lets only
+// that note's own harmonics through (HarmonicComb). Plain C++, no JUCE, nothing of the engine.
+#include <array>
+#include <complex>
+#include <vector>
+
+namespace gigrig::fx::chordbass
+{
+
+struct FindSettings
+{
+    double lowHz = 70.0, highHz = 235.0;    // the lowest and highest note followed
+    double floorDb = 24.0;                  // a tone this far under the loudest low tone is not a played note
+    double holdDb = 14.0;                   // a higher note takes over only when the held one has died away this far from where it was struck
+    double quietDb = -71.0;                 // under this level nothing is a note (the bass's own gate)
+};
+
+/** Finds the note. It and the comb run at the same inner rate (about 12 kHz); LowestNote below feeds them. */
+class NoteFinder
+{
+public:
+    void prepare (double innerRate);
+    void reset() noexcept;
+    void set (const FindSettings& s) noexcept   { settings = s; }
+
+    /** One sample at the inner rate. */
+    void run (double x) noexcept;
+
+    double noteHz() const noexcept      { return rootHz; }      // 0 = none
+    bool struck() const noexcept        { return strike; }      // true for one look when the held note is played again
+    double heldSeconds() const noexcept { return heldRuns * lookSeconds; }
+
+    // for tests and the report
+    struct Look { double hz, tone, level; };
+    int looks (Look* out, int most) const noexcept;
+
+private:
+    using cd = std::complex<double>;
+    struct Band
+    {
+        cd pole, centre, s[4], last, turn;
+        double hz = 0, halfHz = 0, gain = 0, perHalf = 0, followCoeff = 0, lagCoeff = 0, perGapDown = 0, perGapUp = 0;
+        double size = 0, tone = 0, raw = 0, rawWas = 0, toneWas = 0;
+        int steadyRuns = 0, sinceStruck = 1 << 20;
+        bool between = false;
+    };
+    static constexpr int most = 40;
+    std::array<Band, most> bands {};
+    int count = 0, phase = 0;
+    double rate = 12000.0, lookSeconds = 0.0;
+    FindSettings settings;
+
+    double rootHz = 0.0, takenHz = 0.0, rootPeak = 0.0, rootLevelWas = 0.0, pendingHz = 0.0, top = 0.0, topFall = 0.0;
+    int pendingRuns = 0, goneRuns = 0, heldRuns = 0;
+    bool strike = false;
+
+    void look() noexcept;
+    double levelAt (double hz, double within, double* tone = nullptr) const noexcept;
+};
+
+class HarmonicComb
+{
+public:
+    void prepare (double innerRate);
+    void reset() noexcept;
+
+    /** Called at the finder's looks: the note to let through (0 = none), and whether it was just struck. */
+    void aim (double noteHz, bool fresh) noexcept;
+
+    double run (double x) noexcept;
+
+    double tunedHz() const noexcept     { return f0; }
+
+private:
+    using cd = std::complex<double>;
+    struct Tooth
+    {
+        cd osc { 1.0, 0.0 }, step { 1.0, 0.0 }, a1, a2, was, turn;
+        double hz = 0.0, coeff = 0.0;
+        bool on = false;
+    };
+    static constexpr int most = 16;
+    std::array<Tooth, most> teeth {};
+    double rate = 12000.0, f0 = 0.0, wantHz = 0.0, gain = 0.0, gainTo = 0.0, width = 0.0;
+    double gainUp = 0.0, gainDown = 0.0, narrowCoeff = 0.0;
+    int tick = 0;
+
+    void tune() noexcept;
+};
+
+/** The two together at the sound's own rate: what goes in is the guitar, what comes out is
+    only the lowest note played (its own harmonics up to about 1.5 kHz), or nothing. */
+class LowestNote
+{
+public:
+    void prepare (double sampleRate);
+    void reset() noexcept;
+    void set (const FindSettings& s) noexcept   { finder.set (s); }
+    void process (const float* in, float* out, int numSamples) noexcept;
+
+    double noteHz() const noexcept              { return finder.noteHz(); }
+
+private:
+    NoteFinder finder;
+    HarmonicComb comb;
+    static constexpr int mostStep = 16;
+    std::array<double, mostStep> hist1 {}, hist2 {}, hist3 {};
+    double box1 = 0.0, box2 = 0.0, box3 = 0.0, perStep = 1.0, before = 0.0, now = 0.0;
+    int step = 8, at = 0, looks = 0;
+};
+
+} // namespace gigrig::fx::chordbass

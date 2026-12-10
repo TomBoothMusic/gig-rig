@@ -239,6 +239,8 @@ namespace
         // ---- latency: an impulse comes out where the effect says ----
         {
             auto fx = fresh (t, rate, block);
+            if (fx->answersAClick())
+            {
             run (*fx, std::vector<float> ((size_t) (0.3 * rate), 0.0f));
             // A short, sharp burst (a pick attack), not a single sample, so a gate opens for it.
             std::vector<float> click ((size_t) (0.1 * rate), 0.0f);
@@ -252,6 +254,7 @@ namespace
             const int said = fx->latencySamples();
             check (top > 0.0f && (int) onset >= said - 3 && (int) onset <= said + (int) (0.005 * rate),
                    name + "says its delay is " + std::to_string (said) + " samples; a click arrived after " + std::to_string (onset));
+            }
         }
 
         // ---- processor time at 96 kHz / 64 samples ----

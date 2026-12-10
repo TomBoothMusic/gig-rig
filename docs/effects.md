@@ -357,62 +357,77 @@ top (`highestBandHz`) before reaching for EQ. Tom's take of 25 Nov (raw electric
 the project files under `effects/bass-takes/`) is the real-guitar reference: it is far too
 big for the repository.
 
-## The chord bass (9 December 2026)
+## The chord bass (9 December 2026, rebuilt 10 December)
 
 Tom's ask: one bass note under strummed chords, "exactly the sound of our current Bass 9
 emulation", following only the lowest note of the chord, an octave down. He had tried the
 pedal that does this off the shelf and found it synth-like and poor at tracking his guitar.
 
-- Effect id `chordbass` ("Chord bass (lowest note)", group Bass), `src/effects/chordbass/`. It
-  is the Bass9 copy's own `BassMachine` with its **lowest note only** mode switched on
-  (`BassMachine::Follow`), so the voice is the same code, not a second copy of it. That makes
-  it the one effect that reaches into another effect's folder, on purpose. `bass9` itself runs
-  with the mode off and is untouched (a check).
+**The first build failed on his real guitar** (10 Dec 2026, build 389 on the rig computer):
+single notes worked, but under a chord every low note of the chord came through, the bass
+dropped in and out, and a long held note buzzed. His 58 second take of that sitting (raw
+electric, tuned a semitone down, in the project files as `w1-take-2026-12-10-ch3-bass-socket8.wav`)
+showed why. On his electric **the lowest note of a chord is 10 to 20 dB weaker than the notes
+above it**, so the first note finder's filters heard more of the neighbours than of the note,
+its readings wandered, and it let go 66 times and changed note 321 times in that take. The
+made-up guitar of the checks has a strong low note and never showed it. The rebuild below was
+tuned on that take, and 24 seconds of it are now in the checks (`chordbass/RealTake.h`).
+
+- Effect id `chordbass` ("Chord bass (lowest note)", group Bass), `src/effects/chordbass/`.
+  It is two stages: `LowestNote` (`LowestNote.h`) turns the strummed guitar into its lowest
+  note alone, and that goes into the Bass9 copy's own `BassMachine`, **unchanged**, so the
+  voice is the same code and not a second copy. It is the one effect that reaches into another
+  effect's folder, on purpose. `BassMachine` has no chord mode any more: do not add one.
 - Settings: every `bass9` setting under the same id, then `low` and `high` (Hz: the lowest and
-  highest note it follows; 80 and 235), `floor` (dB: a tone this far under the loudest is not a
-  played note; 24) and `hold` (dB: how much louder a higher note must be to take the bass over
-  from the note held; 14). New ids go at the END, as for `bass9`.
+  highest note it follows; 70 and 235. Low is 70 because Tom tunes a semitone down: his low
+  string is 77.8 Hz), `floor` (dB: a tone this far under the loudest is not a played note; 24)
+  and `hold` (dB: how far the held note must have died from where it was struck before a
+  HIGHER note may take the bass; 14). New ids go at the END, as for `bass9`. The bass
+  settings' own Gate is also the level under which the finder follows nothing (hum, hiss).
 - The starter preset **Starter - Chord bass** is this effect with Tom's own bass settings of
-  25 November.
+  25 November. A copy already on a computer is not written over: there, set Low to 70 by hand.
 
-How it works (the long version is the comment on `Follow` in `BassMachine.h`):
+How it works (the long version is the comments in `LowestNote.h` and `.cpp`). All of it runs
+at about 12 kHz inside (averaged down, drawn back up), which is plenty for notes under 1.5 kHz.
 
-1. **A second, small bank finds the note.** The big bank's low filters are few and wide (two
-   notes a third apart on the low strings land in one of them), so a small bank with one
-   filter on every semitone from the C sharp under the low E to 400 Hz listens only for the
-   lowest note (`runNoteBands`). Each filter reads the pitch it hears and how strongly, as the
-   big bank's do.
-2. **The lowest tone that is really a note** is taken (`followLowest`, about 1,500 times a
-   second): within `floor` of the loudest tone, between `low` and `high`, standing clear of
-   what most of the filters hold (a pick click rings every filter at once), not dying at the
-   filter's own ring time (a stopped string, a knock), and with something at its octave
-   harmonic (a thump has none; a tone that has held still for 0.12 s is taken
-   as a note without one).
-3. **It is held.** A lower note takes over in about 12 ms; a higher one only when the held
-   note has died away, or when the higher one is `hold` dB louder. So an upstroke that misses
-   the low strings does not move the bass, and a quiet open string left ringing does not keep
-   it for ever.
-4. **Only the note's harmonics go on to be halved.** Each band of the big bank whose tone is
-   not at a harmonic of the held note is faded out. For the first 70 ms of a note the room
-   around each harmonic is four times as wide (nobody can say to the hertz where a note is
-   while the filters ring up), so the bass speaks at once and then cleans up.
+1. **`NoteFinder`: one sharp filter per semitone** from 65 to 500 Hz (four stages each, so a
+   strong neighbour a semitone or a tone away is far down), each reading the pitch it hears
+   and how strongly. It looks about 1,500 times a second.
+2. **The lowest tone that is really a note** is taken: between `low` and `high`, within
+   `floor` of the loudest, clear of what most filters hold (a pick click rings them all), over
+   the bass's Gate, holding still for 12 ms, with something at its octave (a thump has none),
+   **struck within the last 150 ms** (a note that has only been ringing on underneath never
+   takes the bass when another stops), and not a ghost between two strong notes a tone apart.
+3. **It is held.** A lower struck note takes over in about 15 ms. A higher one takes over only
+   when the held note has died `hold` dB from its strike (or has sunk under the floor) and the
+   new one is clearly louder. The held note is let go only after 60 ms well under the floor.
+   So an upstroke that misses the low strings, and a low note much weaker than the chord over
+   it, do not move the bass. A held string's pitch may only settle, never slide to another note.
+4. **`HarmonicComb` lifts that one note out**: up to 16 narrow filters sitting on the note's
+   own harmonics (each pulled onto the real, slightly sharp harmonic), wide for the first 60 ms
+   after a strike and then narrow. What comes out is close to that one string alone, and only
+   that reaches the bass machine. This replaced the first build's "shut the other bands" mask,
+   which was what flickered.
 
-What to expect, measured on the made-up guitar of `bass9/PlayedGuitar.h` strummed down, down,
-up, down through E, A, D, G, C, Am, Em, F, Bm, D/F sharp: the right note 98% of the time,
-found 25 to 50 ms after a chord changes (the low E is the slowest), the chord's other notes
-26 to 35 dB down. On Tom's real electric take of 25 November (single notes) it follows the
-line and sounds as the Bass9 copy does. **It has not been heard on a real strummed guitar:
-Tom's first test, on the run sheet, is that.**
+What to expect, measured on Tom's take of 10 December with his own settings: over 24 seconds
+and eight chord changes the note is taken up 12 times and let go 7 (was 66 and 321 over the
+whole take); the bass from the other notes of a chord is 20 to 30 dB under the low note's
+(without the effect it is 10 dB over); no drop-outs while a chord is strummed; nothing at all
+from the guitar at rest with its hum; a long held note stays steady until the Gate and then
+stops cleanly. **The cost is time: the bass follows a NEW low note about 60 to 100 ms after it
+is struck** (the low filters are slow, and waiting is what stops wrong first notes). A chord
+strummed again on the same low note has no wait, because the note is held. **Tom has heard
+only renders of his take through it, not played through it: that is the run sheet step.**
 
 Known limits, by nature:
 - The other strings' harmonics that fall on the bass note's own (the octave, the fifth's
   second harmonic) are part of the bass that comes out: it is a little richer than one string.
-- An open low string left ringing at nearly full level under the next chord IS the lowest
-  note, and the bass stays on it. Damp it, or lower `hold`.
-- A semitone step in the bass (E to F) is the slowest change to follow: the two notes share
-  filters for a few hundredths of a second.
-- A band of the big bank that hears a harmonic of the bass note and another note's partial
-  within about 15 Hz of it cannot split them; it is kept mostly shut.
+- A low string left ringing at a good level under the next chord IS the lowest note, and the
+  bass stays on it until it has died `hold` dB. Damp it, or lower `hold`.
+- A very brief wrong first note can still happen at a chord change when a higher string is
+  struck well before the low one.
+- Today's electric chain was noisy (no DI); the finished rig's instrument input should be
+  cleaner. Nothing was tuned to that noise beyond following nothing under the Gate.
 
 Where it goes: in the bass chain, with that chain's Input on the electric's socket (cleanest;
 Tom's lean) or the acoustic's. A chain reads its socket before any other chain's volume pedal,
@@ -422,10 +437,11 @@ muted.** He wants to hear the effect on the two raw inputs first and may not nee
 When it is built: it belongs in `EffectsRack` beside `toeSwitch` (the mirror of it: every
 volume pedal to the heel, the pedal handed to the bass level), not inside the effect.
 
-Tuning it on a real take: the three listening knobs are `floor`, `hold` and `high`. A bass that
-jumps up to a higher note inside a chord wants more `hold`; one that sticks on an old note
-wants less; one that follows hum or handling wants less `floor`; a low note it misses on the
-acoustic (a weak fundamental) wants more `floor`.
+Tuning it: the listening knobs are `hold`, `floor`, `high` and the Gate. A bass that jumps up
+to a higher note inside a chord wants more `hold` (the held note must
+die further first); one that sticks on an old ringing note wants less; one that follows hum
+wants a higher Gate; a weak low note it misses wants more `floor`. **Any change to the code is
+judged on the real take in the checks first, then by Tom's ears** (`docs/handover.md`, part 2).
 
 ## The delay throw
 

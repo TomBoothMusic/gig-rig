@@ -87,7 +87,7 @@ and must always finish in time.
 
 ### 2. Effects that follow pitch: the Bass9 copy, the chord bass, the harmony
 
-Files: `src/effects/bass9/BassMachine.*` (shared by `bass9` and `chordbass`),
+Files: `src/effects/bass9/BassMachine.*` (the voice of both `bass9` and `chordbass`),
 `src/effects/chordbass/`, `src/effects/harmony/`. Guide: `docs/effects.md`, "The bass, reworked"
 and "The chord bass".
 
@@ -96,10 +96,11 @@ and "The chord bass".
   louder than the note itself.
 - **The rule:** every change is checked on the made-up played guitar in
   `src/effects/bass9/PlayedGuitar.h` (single notes and strums), and then **heard by Tom on a real
-  guitar before it is called done**. The chord bass has not been heard on a real strummed guitar yet.
-- **`chordbass` is `BassMachine` with one mode on.** With the mode off the machine must be the
-  Bass9 copy to the sample (a check). So any edit to `BassMachine` is an edit to two effects:
-  put new behaviour behind the mode, and run both sets of checks.
+  guitar before it is called done**. The first chord bass passed every made-up strum and failed on Tom's
+  guitar, whose low note is 10 to 20 dB weaker than the notes over it (10 Dec 2026).
+- **`chordbass` is `LowestNote` in front of an untouched `BassMachine`** (since 10 Dec 2026). `LowestNote`
+  finds the chord's lowest note and lifts it out; its checks play 24 seconds of Tom's own strumming
+  (`chordbass/RealTake.h`). Judge any change to it on those checks, not on the made-up guitar alone.
 - **Safe way to work:** do not rework the tracking. Tune with the live sliders and a preset
   first ("no rebuild for tweaks"). If code must change, ask Tom for a **test take** (the Effects
   tab records one; `docs/effects.md`, "The test take"), run the old and new code over it in the
@@ -250,7 +251,7 @@ Latest build seen published: **build-370**.
   sittings: `docs/health-warning.md`, "Who does what on the rig computer".
 - **Not yet on real hardware:** the plywood test board and the board check, the footswitch
   screens (bench and sun tests), the board's kick pad, the page turner, screen dimming, Bluetooth
-  on its own fader, the chord bass on a real strummed guitar, crash recovery mid-set.
+  on its own fader, the rebuilt chord bass played live, crash recovery mid-set.
 - **The Scarlett 18i16 is not bought.** The output sockets are built for it (since 9 Dec 2026 any
   output on any of Out 1 to Out 4, the main mix in mono on one socket, saved with the venue: `MixOutputSetup::rigSocket`,
   `Mixer::setRigSocket`, `docs/mixer.md` "The output sockets"; unproven on a real interface); the move of the
