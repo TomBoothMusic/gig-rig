@@ -517,6 +517,66 @@ void runBreakMusicSelfTest (const Check& check)
         b.run (0.5);
         check (std::abs (monoMain / (usual * 0.5012 * 0.5) - 1.0) < 0.02 && std::abs (monoOther / monoMain - 1.0) < 0.01 && peak (b.heard[4]) == 0.0f,
                "break music: a mono main output carries both sides of the music on each return, and muting the main output mutes the music too");
+
+        // The FOH fader and its mute (Tom, 10 Dec 2026). The fader is over the music too, so the balance he set at home between his
+        // playing and the music holds; the MUTE silences everything to the audience, the music too, on the main mix and on a fill
+        // that follows it, the monitor carries on, and playing to himself then does not fade the music: unmuted it is back as it was.
+        {
+            auto& mixer = b.engine.mixer();
+            constexpr int fillReturn = 6;
+            s.output[0].mute = false;
+            auto& fill = s.output[firstFillOutput];
+            fill.firstReturn = fillReturn;
+            fill.pair = false;
+            fill.follow = true;
+            mixer.setAll (s);
+            b.source = [&] (int socket, juce::int64 t) { return socket == s.channel[0].socket ? (float) (0.1 * std::sin (twoPi * 1000.0 * (double) t / b.rate)) : 0.0f; };
+            music.bringUp();
+            b.run (5.0);
+            b.forget();
+            b.run (1.0);
+            const double fullMusic = strength (b.heard[4], leftHz, b.rate), fullVoice = strength (b.heard[4], 1000.0, b.rate);
+            const double fillMusic = strength (b.heard[(size_t) fillReturn], leftHz, b.rate), fillVoice = strength (b.heard[(size_t) fillReturn], 1000.0, b.rate);
+
+            mixer.setFoh (-6.0f);
+            b.run (0.3);
+            b.forget();
+            b.run (1.0);
+            const double downMusic = strength (b.heard[4], leftHz, b.rate), downVoice = strength (b.heard[4], 1000.0, b.rate);
+            const double downFill = strength (b.heard[(size_t) fillReturn], leftHz, b.rate);
+            mixer.setFoh (0.0f);
+
+            auto hears = music.settings();
+            hears.onSound = true;
+            hears.soundDb = -30.0f;
+            music.setSettings (hears);
+            mixer.setFohMute (true);
+            const int fadesBefore = music.fadedByPlaying();
+            b.run (0.5);
+            b.forget();
+            b.run (1.0);
+            const double mutedMusic = strength (b.heard[4], leftHz, b.rate), mutedVoice = strength (b.heard[4], 1000.0, b.rate);
+            const double mutedFillMusic = strength (b.heard[(size_t) fillReturn], leftHz, b.rate), mutedFillVoice = strength (b.heard[(size_t) fillReturn], 1000.0, b.rate);
+            const double wedge = strength (b.heard[0], 1000.0, b.rate) + strength (b.heard[1], 1000.0, b.rate) + strength (b.heard[2], 1000.0, b.rate) + strength (b.heard[3], 1000.0, b.rate);
+            const bool stayedUp = music.isUp() && music.fadedByPlaying() == fadesBefore;
+            hears.onSound = false;
+            music.setSettings (hears);
+            mixer.setFohMute (false);
+            b.run (0.5);
+            b.forget();
+            b.run (0.5);
+            const double backVoice = strength (b.heard[4], 1000.0, b.rate);
+
+            check (fullMusic > 0.001 && fullVoice > 0.01 && fillMusic > 0.001 && fillVoice > 0.01
+                   && std::abs (downMusic / fullMusic - 0.5012) < 0.01 && std::abs (downVoice / fullVoice - 0.5012) < 0.01 && std::abs (downFill / fillMusic - 0.5012) < 0.01,
+                   "break music: the FOH fader is over the music as it is over the playing: 6 dB down takes the music on the main mix (" + db (fullMusic) + " to " + db (downMusic)
+                   + "), the voice there and the music on a fill that follows the main mix down by the same 6 dB, so the balance holds");
+            const double backMusic = strength (b.heard[4], leftHz, b.rate);
+            check (mutedMusic < 1.0e-5 && mutedVoice < 1.0e-5 && mutedFillMusic < 1.0e-5 && mutedFillVoice < 1.0e-5
+                   && wedge > 0.01 && stayedUp && std::abs (backVoice / fullVoice - 1.0) < 0.01 && std::abs (backMusic / fullMusic - 1.0) < 0.01,
+                   "break music: the FOH mute silences everything to the audience, the music too, on the main mix (" + db (mutedMusic) + ") and on the fill (" + db (mutedFillMusic)
+                   + "), the monitor still carries the voice, playing does not fade the music, and unmuted the voice and the music are back as they were (" + db (backMusic) + ")");
+        }
     }
 
     // ---- the interface at 44.1 kHz and at 96 kHz ----

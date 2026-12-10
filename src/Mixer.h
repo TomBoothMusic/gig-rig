@@ -247,6 +247,10 @@ struct MixerSetup
     std::array<MixChannelSetup, numMixChannels> channel;
     std::array<MixFxSetup, numMixFx> fx;
     std::array<MixOutputSetup, numMixOutputs> output;
+    /** The FOH fader (Tom, 10 Dec 2026): one level over everything that goes to the audience, which is the main mix
+        and both fills, never a monitor or the in-ears. It has no processing: it is each of those outputs' own level
+        moved by this much, so their balance stays. Saved with the venue. */
+    float fohDb = 0.0f;
 };
 
 /** Stereo channels (7 Dec 2026, Tom: any channel goes stereo by choosing its two sockets, whatever sits beside it). The channel
@@ -659,6 +663,16 @@ public:
         (20 ms, no click), so no microphone, instrument or stomp is in the main mix, a monitor, a reverb or a new loop.
         Loops that are playing, tails, the break music and Bluetooth carry on. No channel's own mute is touched, so
         switching it off puts every channel back exactly as it was. It is never saved: the rig always starts with it off. */
+    /** The FOH fader and its mute (Tom, 10 Dec 2026; docs/mixer.md, "The FOH fader"). The fader is over the main mix and
+        both fills with everything in them, the break music and the Bluetooth fader too, so the balance Tom set at home
+        between his playing and the break music holds. The MUTE is the fader at nothing: the room goes fully quiet, break
+        music and Bluetooth included (Tom's pick the same day), and the monitors and in-ears are untouched, so he can play
+        to himself in a set break. While it is on, playing does not fade the break music. Like Mute inputs the mute is
+        never saved: the rig always starts with it off. The level is saved with the venue and a venue load never raises it. */
+    void setFoh (float db);
+    float fohDb() const noexcept                                        { return now.fohDb; }
+    void setFohMute (bool shouldMute) noexcept                          { fohMute.store (shouldMute); }
+    bool fohMuted() const noexcept                                      { return fohMute.load(); }
     void setInputsMuted (bool shouldMute) noexcept                      { inputsOff.store (shouldMute); }
     bool inputsMuted() const noexcept                                   { return inputsOff.load(); }
     /** Message thread: the channels that go silent under `guitars`, one bit each. */
@@ -827,6 +841,11 @@ private:
     double rate = 48000.0;
     int capacity = 0;
     float master = 0.0f;                                // 0..1: the fade when the mixer is switched on or off
+    std::atomic<float> foh { 1.0f };                    // the FOH fader as a gain
+    std::atomic<bool> fohMute { false };
+    Glide fohG;                                         // audio thread: the FOH fader on its way
+    std::array<std::vector<float>, 2> fohTap, fohTapOther;  // the main mix between its compressors and its EQ: what a fill follows
+    std::vector<float> gate;                            // the tuner's silence, sample by sample
     float mainMix = 0.0f;                               // 0 = set 0 .. 1 = set 1
     float fastStep = 0.0f, slowStep = 0.0f, masterStep = 0.0f;
     std::vector<float> laneData, stray, silence, directData;

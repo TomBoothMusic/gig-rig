@@ -121,8 +121,8 @@ a vocal): the fader is the send to one monitor only, after all its own processin
 reverb, a fill or the recording mix, and silent unless that monitor is ticked **IEM** (`inears`) and the ordinary
 channel on its socket is on (Tom, 30 Nov 2026: both start on and come in by themselves); drawn teal; its own reverb
 (`iemVerb`, section `[channel N in-ear reverb]`) is heard only there. IEM makes a monitor stereo on its pair (`setMonitorInEars`).
-**Fill 1 and Fill 2** (outputs 3 and 4, on no socket by default, saved with the venue): follow the main mix as
-the PA gets it with their own EQ, speaker delay (set in metres, plus `fillLeadMs`) and level, or take their own sends (an aux or sub).
+**Fill 1 and Fill 2** (outputs 3 and 4, on no socket by default, saved with the venue): follow the main mix (since 10 Dec 2026 taken
+before the main output's EQ, see "The FOH fader" below) with their own EQ, speaker delay (set in metres, plus `fillLeadMs`) and level, or take their own sends (an aux or sub).
 **What an act and a venue recall** (Tom's decision, 4 Dec 2026; `docs/mixer.md` has the section): **the act is the mix, everything before the
 main fader** (every channel with its names and every send, the main output's compressor, bus compressor and tape, section
 `[main compressors]`, and since 6 Dec 2026 the SOUND of the four mixer effects: type, settings, EQ, cuts, on, monitor sends; `[fx N]` sections
@@ -204,6 +204,15 @@ words: on Tom's disk, never rename, only add); an act saved before them has none
 it must change nothing that is heard** (a check). A DCA was left out on purpose: a fill that follows the main mix is already after the main fader.
 The page's **Custom** button swaps the tabs between his banks and the standard three (`GR.ui.mixLayout`, the page's own choice, not saved);
 on a phone a bank of more than five faders takes two tabs.
+
+**The FOH fader** (10 Dec 2026, Tom's ask, the CQ's way; `docs/mixer.md`, "The FOH fader"; not tried at a gig): `MixerSetup::fohDb`, `Mixer::setFoh`, one level
+with no processing over the main mix and both fills (never a monitor or the in-ears), applied last in `Mixer::process` so its sums are a DCA's, **the break music and
+Bluetooth under it too** (Tom: the balance he sets at home must hold). `Mixer::setFohMute` is the fader at nothing: **everything to the audience silent, break music and Bluetooth
+too, the monitors untouched** (Tom's pick the same day); playing then does not fade the break music (`AudioEngine`), and it is never saved. **A fill
+that follows the main mix now takes it between the main output's compressors and its EQ** (`fx::Chain::setTap`, `fohTap`): the main output's EQ, limiter, delay, level
+and mute are the main speaker's alone. **At 0 dB and unmuted the FOH fader must touch no sample; a monitor never moves with it; a venue load never raises it; the mute
+is never saved** (checks). Venue section `[foh]`, key `level` (on Tom's disk: never rename); a venue without it leaves the fader. Order `mix.foh`, state `mixer.foh`,
+live `fohMute`. **ENC 1 is the FOH fader and its mute** (`BoardKnobs`; engraved FOH, was MAIN): the main output's own level is on the screen only.
 
 **Mute inputs** (5 Dec 2026, Tom's ask, for set breaks; `docs/mixer.md`, "Mute inputs"): `Mixer::setInputsMuted` fades every channel's live
 sound out where it enters the channel, the tuner's way (`inputsOffNow` in `Mixer::process`). **It must never touch the break music, the

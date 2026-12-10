@@ -992,12 +992,15 @@ function frame()
     // The screens' brightness (live "dim", 5 Dec 2026: docs/brightness.md): one tap goes between Day and Night.
     const dim = h ('button', { class: 'tag dim-chip', hidden: true, title: 'Brightness. More on the Rig screen.',
         onclick: () => GR.send ({ op: 'bright.mode', mode: ((GR.live || {}).dim || {}).mode === 'day' ? 'night' : 'day' }, true) });
+    // The FOH mute (live "fohMute", 10 Dec 2026): a red chip on every screen while everything to the audience is muted. A tap brings it back.
+    const fohMute = h ('button', { class: 'tag warn-chip bad in-mute', hidden: true, title: 'The main mix and the fills are muted, break music too. Tap to bring them back.',
+                                   onclick: () => GR.send ({ op: 'mix.foh', key: 'mute', value: false }).then (() => GR.render()) }, 'FOH MUTED');
     const warn = h ('button', { class: 'tag warn-chip', hidden: true, onclick: () => { if (liveHead.warnText) GR.toast (liveHead.warnText, liveHead.warnLevel === 2, 8000); GR.go ('rig', true); } });
 
     app.replaceChildren (
         h ('header', { class: 'top' },
             h ('div', { class: 'top-left' }, dot, song),
-            h ('div', { class: 'top-right' }, howl, inMute, warn, adjRead, tempo, beat, dim, clock, GR.demo ? h ('button', { class: 'tag demo', onclick: () => GR.go ('rig') }, 'DEMO') : null)),
+            h ('div', { class: 'top-right' }, howl, inMute, fohMute, warn, adjRead, tempo, beat, dim, clock, GR.demo ? h ('button', { class: 'tag demo', onclick: () => GR.go ('rig') }, 'DEMO') : null)),
         h ('div', { id: 'banner', class: 'banner', hidden: true }),
         h ('main', { id: 'main' }),
         h ('nav', { class: 'tabs', 'aria-label': 'Screens' }, tabs.map ((t) =>
@@ -1006,7 +1009,7 @@ function frame()
         h ('div', { id: 'sheets' }),
         h ('div', { id: 'toast', class: 'toast', role: 'status' }));
 
-    liveHead = { beat, tempo, song, dot, beats: 0, clock, warn, inMute, howl, warnText: '', warnLevel: 0, dim, dimWord: '' };
+    liveHead = { beat, tempo, song, dot, beats: 0, clock, warn, inMute, fohMute, howl, warnText: '', warnLevel: 0, dim, dimWord: '' };
 }
 
 // A screen's own pages (a switch, a strip, an effect, a recording) live in these. A tap on a screen's tile or button opens
@@ -1198,6 +1201,7 @@ function liveTick()
 
     if (liveHead.clock.textContent !== (l.clk || '')) liveHead.clock.textContent = l.clk || '';
     liveHead.inMute.hidden = ! l.inMute;
+    liveHead.fohMute.hidden = ! l.fohMute;
     liveHead.howl.hidden = ! l.howl;
     const w = l.warn || { lv: 0 };
     liveHead.warn.hidden = ! w.lv;

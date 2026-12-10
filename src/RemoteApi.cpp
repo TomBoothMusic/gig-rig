@@ -312,6 +312,13 @@ juce::var RemoteApi::mixerJson()
     readLists();
     m->setProperty ("acts", strings (actList));
     m->setProperty ("inMute", mixer.inputsMuted());      // Mute inputs, for a set break (5 Dec 2026)
+    {
+        // The FOH fader (10 Dec 2026): one level and one mute over the main mix and both fills.
+        juce::DynamicObject::Ptr foh = new juce::DynamicObject();
+        foh->setProperty ("level", (double) mixer.fohDb());
+        foh->setProperty ("mute", mixer.fohMuted());
+        m->setProperty ("foh", foh.get());
+    }
     // Tom's own fader banks (5 Dec 2026): each a name and the faders it shows, as the page names them ("ch3", "fx0", "out1", "bt").
     {
         juce::Array<juce::var> list;
@@ -1180,6 +1187,7 @@ juce::var RemoteApi::live()
     {
         const auto now = juce::Time::currentTimeMillis();
         l->setProperty ("inMute", engine.mixer().isOn() && engine.mixer().inputsMuted());     // the INPUTS MUTED chip on every screen
+        l->setProperty ("fohMute", engine.mixer().isOn() && engine.mixer().fohMuted());       // the FOH MUTED chip on every screen (10 Dec 2026)
         l->setProperty ("howl", engine.mixer().guardTripped());      // the MIXER SILENCED chip on every screen (8 Dec 2026): a tap is Reset
         l->setProperty ("clk", rigclock::text (rigclock::minutesNow (now)));
         l->setProperty ("clkShift", rigclock::shiftMinutes());
@@ -2061,6 +2069,31 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         mixer.setInputsMuted (on);
         answer = on ? "Inputs muted. Loops, break music and Bluetooth carry on." : "Inputs live again.";
         return {};
+    }
+
+    // The FOH fader (10 Dec 2026): the level and the mute over everything that goes to the audience.
+    if (op == "mix.foh")
+    {
+        const auto key = c.getProperty ("key", {}).toString();
+
+        if (key == "level")
+        {
+            mixer.setFoh ((float) (double) c.getProperty ("value", 0.0));
+            return {};
+        }
+
+        if (key == "mute")
+        {
+            const bool on = (bool) c.getProperty ("value", false);
+            if (on && ! mixer.isOn())
+                return "The mixer is off, so there is nothing to mute here.";
+
+            mixer.setFohMute (on);
+            answer = on ? "FOH muted: the main mix and the fills are silent, break music too. The monitors and in-ears stay live." : "FOH live again.";
+            return {};
+        }
+
+        return "The FOH fader has no \"" + key + "\".";
     }
 
     if (op == "mix.ch")

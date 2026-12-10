@@ -44,7 +44,7 @@ juce::String BoardKnobs::knob (const KnobEvent& event, double nowMs)
             if (event.enc == song)
                 return songTurn (event.clicks, nowMs);
 
-            return level (event.enc, event.clicks);       // ENC 1 to 3: the main output, monitor 1, monitor 2
+            return level (event.enc, event.clicks);       // ENC 1 to 3: the FOH fader, monitor 1, monitor 2
 
         case KnobEvent::Kind::push:
             // The pair's release told the lock first: if the lock took it (the combination, or locked), it is not a push.
@@ -101,8 +101,15 @@ juce::String BoardKnobs::knob (const KnobEvent& event, double nowMs)
     return {};
 }
 
-// ENC 1 to 3 are the main output and the two monitors: outputs 0, 1 and 2 of the mixer, in the knobs' own order.
-static juce::String outputWord (int output)     { return output == 0 ? "Main" : "Mon " + juce::String (output); }
+// ENC 1 is the FOH fader (Tom, 10 Dec 2026: the fader and above all the mute over everything that goes to the audience, so a
+// speaker he has forgotten never plays in a set break; until that day it was the main output). ENC 2 and 3 are the two monitors,
+// outputs 1 and 2 of the mixer.
+static juce::String outputWord (int output)     { return output == 0 ? "FOH" : "Mon " + juce::String (output); }
+
+static juce::String fohWords (float db, bool muted)
+{
+    return "FOH " + (db <= mixOffDb ? juce::String ("off") : (db > 0.0f ? "+" : "") + juce::String (juce::roundToInt (db)) + " dB") + (muted ? " (MUTED)" : "");
+}
 
 static juce::String levelWords (const MixOutputSetup& out, int output)
 {
@@ -116,6 +123,15 @@ juce::String BoardKnobs::level (int output, int clicks)
     auto& mixer = engine.mixer();
     if (! mixer.isOn())
         return outputWord (output) + " needs the mixer on";
+
+    if (output == 0)
+    {
+        const float was = mixer.fohDb();
+        const float start = was < levelFloorDb ? levelFloorDb - levelStepDb : was;
+        const float next = std::round (start + levelStepDb * (float) clicks);
+        mixer.setFoh (next < levelFloorDb ? mixOffDb : juce::jmin (levelTopDb, next));
+        return fohWords (mixer.fohDb(), mixer.fohMuted());
+    }
 
     auto out = mixer.setup().output[(size_t) output];
     // From off, the first click up starts at the floor; below the floor is off.
@@ -131,6 +147,12 @@ juce::String BoardKnobs::mute (int output)
     auto& mixer = engine.mixer();
     if (! mixer.isOn())
         return outputWord (output) + " needs the mixer on";
+
+    if (output == 0)
+    {
+        mixer.setFohMute (! mixer.fohMuted());
+        return mixer.fohMuted() ? juce::String ("FOH MUTED") : fohWords (mixer.fohDb(), false);
+    }
 
     auto out = mixer.setup().output[(size_t) output];
     out.mute = ! out.mute;

@@ -104,7 +104,7 @@ and loaded the same way. It is the same code built with `GIGRIG_BOARD` (the `boa
 - **18 footswitches** (the 18th, PAGE, added 2 Dec 2026; where it sits in the top row is Tom's call): 1 to 16 on an MCP23017 at address 0x20 on pins 18 (SDA) and 19 (SCL),
   switch 1 to 8 on GPA0 to GPA7, 9 to 16 on GPB0 to GPB7; switch 17 on pin 33, switch 18 (PAGE) on pin 34; its screen is the third 74HC595's QB. Each switch goes
   to ground. Read once a millisecond; a press is sent about 2 ms after the contact closes.
-- **6 knobs** (ENC 1 to 6: MAIN, MON 1, MON 2, SONG, PA/VENUE, ADJUST): A, B and push on pins
+- **6 knobs** (ENC 1 to 6: FOH (MAIN until 10 Dec 2026), MON 1, MON 2, SONG, PA/VENUE, ADJUST): A, B and push on pins
   0-1-2, 3-4-5, 24-25-26, 27-28-29, 30-31-32, 36-37-38, the common legs to ground. Watched 5,000
   times a second by their own timer. If a knob counts the wrong way round, swap its A and B wires.
 - **Its own check, with no app:** while the sample pages are showing, a footswitch press shows
@@ -123,7 +123,7 @@ a pin only moves with his say-so.
 
 | Teensy pin | Job in the board program |
 |---|---|
-| 0, 1, 2 | ENC 1 (MAIN): A, B, push |
+| 0, 1, 2 | ENC 1 (FOH): A, B, push |
 | 3, 4, 5 | ENC 2 (MON 1): A, B, push |
 | 6 | **the small screens' dimmer** (optional, 5 Dec 2026): through 100 Ω to the gate of the backlight transistor (`docs/brightness.md`). Screen 2 in the bench program |
 | 7 | **the main screen's dimming wire** (optional, for a screen with a PWM input). Screen 3 in the bench program |
@@ -200,7 +200,7 @@ that file too, so the app's self-test checks it against bouncing pretend contact
 
   | Knob | Turn | Push | Hold (1 second) |
   |---|---|---|---|
-  | ENC 1 MAIN | Main level, 1 dB a click | Mute the main output, push again to bring it back | none of its own: with ENC 6 for 2 seconds it is the lock |
+  | ENC 1 FOH | The FOH fader (the main mix and both fills together), 1 dB a click | The FOH mute: the main mix and the fills silent, break music too, monitors stay; push again to bring it back | none of its own: with ENC 6 for 2 seconds it is the lock |
   | ENC 2 MON 1 | Monitor 1 level | Mute monitor 1 | **Mute inputs** for a set break (`docs/mixer.md`) |
   | ENC 3 MON 2 | Monitor 2 level | Mute monitor 2 | Start a recording, hold again to stop it (`docs/recording.md`) |
   | ENC 4 SONG | Browse the song list: nothing loads | Load the song shown | Set the loaded song's sounds afresh; the loops are not touched |
@@ -212,7 +212,7 @@ that file too, so the app's self-test checks it against bouncing pretend contact
   give away if a better job turns up (Tom, 6 Dec 2026). ENC 1 and ENC 6 are kept without a hold of their own so that half
   of the lock's combination is never mistaken for something else. Not built yet: the harmony key (harmony switch held, SONG turned).
 - The board's screen (the `?board` page) shows for a moment what ENC 1 to ENC 5 just did, in words
-  ("ENC 1 (MAIN): Main -6 dB", "ENC 5 (PA/VENUE): Venue: ..."), and lights each footswitch while it is down,
+  ("ENC 1 (FOH): FOH -6 dB", "ENC 5 (PA/VENUE): Venue: ..."), and lights each footswitch while it is down,
   so every switch and knob can be checked against the screen.
 - The report has a part **THE BOARD'S SWITCHES AND KNOBS** listing every switch and knob, what
   it does today, and which have not been seen yet.

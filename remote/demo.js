@@ -487,6 +487,7 @@ GR.makeDemoRig = (data) =>
                        board: !! pgs.on && ! pgs.output, mode: pgs.on && ! pgs.output ? pages.mode : 0, tablet: !! pgs.on && pgs.songs !== 'rig', last: pages.last };
 
         live.inMute = !! (st().mixer.on && st().mixer.inMute);
+        live.fohMute = !! (st().mixer.on && st().mixer.foh && st().mixer.foh.mute);
         live.howl = false;
         live.bt = { on: !! (st().bt && st().bt.on), peak: st().bt && st().bt.on ? 0.12 + 0.1 * Math.random() : 0 };
         const b = st().breakMusic;
@@ -573,7 +574,7 @@ GR.makeDemoRig = (data) =>
     // what a fail looks like. Screens and the two voltage readings are answered by hand, as on the real page. ----
     const bring = { until: 0, stage: 0, since: 0, sw: {}, enc: {}, scr: {}, volts: {}, aim: { 2: 0, 3: 0, 4: 0 }, phase: 0, step: 0 };
     const bringJobs = ['track 1', 'track 2', 'track 3', 'track 4', 'track 5', 'track 6', 'bass', 'tuner', 'tap', 'bank', 'undo', 'all start/stop', 'FX A', 'FX B', 'FX C', 'FX D', 'FX E', 'PAGE'];
-    const bringKnobs = ['MAIN', 'MON 1', 'MON 2', 'SONG', 'PA/VENUE', 'ADJUST'];
+    const bringKnobs = ['FOH', 'MON 1', 'MON 2', 'SONG', 'PA/VENUE', 'ADJUST'];
     const bringSeen = ['not looked at', 'its own number', 'dark', 'lit, no picture', 'another number', 'broken picture'];
     const bringStages = ['Controller', 'Power', 'Screens', 'Switches', 'Knobs', 'Kick pad'];
 
@@ -1159,6 +1160,16 @@ GR.makeDemoRig = (data) =>
                 if (c.on && ! m.on) return fail ('The mixer is off, so there is nothing to mute here.');
                 m.inMute = !! c.on;
                 return ok (m.inMute ? 'Inputs muted. Loops, break music and Bluetooth carry on.' : 'Inputs live again.');
+            case 'mix.foh':
+                if (! m.foh) m.foh = { level: 0, mute: false };
+                if (c.key === 'level') { m.foh.level = Math.max (-90, Math.min (10, Number (c.value) || 0)); return ok(); }
+                if (c.key === 'mute')
+                {
+                    if (c.value && ! m.on) return fail ('The mixer is off, so there is nothing to mute here.');
+                    m.foh.mute = !! c.value;
+                    return ok (m.foh.mute ? 'FOH muted: the main mix and the fills are silent, break music too. The monitors and in-ears stay live.' : 'FOH live again.');
+                }
+                return fail ('The FOH fader has no "' + c.key + '".');
             case 'rec.start':
                 if (rec.on) return fail ('It is already recording.');
                 recFiles();

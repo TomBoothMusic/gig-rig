@@ -347,9 +347,13 @@ int Chain::latencySamples() const
 void Chain::runBuilt (Built& b, float* buffer, int n, int from) noexcept
 {
     const float step = 1.0f / (float) fadeLength;
+    const bool tapping = tapTo != nullptr && &b == live;
 
     for (size_t k = (size_t) std::max (0, from); k < b.slots.size(); ++k)
     {
+        if (tapping && (int) k == tapAt)
+            std::memcpy (tapTo, buffer, sizeof (float) * (size_t) n);
+
         auto& s = *b.slots[k];
         s.fx->setTempo (tempo);
         const float target = s.on.load (std::memory_order_relaxed) ? 1.0f : 0.0f;
@@ -415,8 +419,19 @@ void Chain::process (float* buffer, int n) noexcept
         }
     }
 
+    // The tap, where the row in use has no slot at that place (or there is no row yet): the sound as it came in,
+    // or as it leaves. runBuilt writes over it when it passes the place.
+    if (tapTo != nullptr && (live == nullptr || tapAt <= 0 || tapAt >= (int) live->slots.size()))
+        std::memcpy (tapTo, buffer, sizeof (float) * (size_t) n);
+
     if (live == nullptr)
         return;
+
+    const struct TapAtEnd
+    {
+        Chain& c; float* buffer; int n;
+        ~TapAtEnd() { if (c.tapTo != nullptr && c.live != nullptr && c.tapAt >= (int) c.live->slots.size()) std::memcpy (c.tapTo, buffer, sizeof (float) * (size_t) n); }
+    } tapAtEnd { *this, buffer, n };
 
     if (fading == nullptr)
     {

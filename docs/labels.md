@@ -64,12 +64,12 @@ What each does in full: `docs/bench-test.md`, "What the knobs do".
 
 | Knob | Name (turn) | Dot (push) | Box (hold) |
 |---|---|---|---|
-| ENC 1 | **MAIN**: main level | **MUTE** | **LOCK +ADJ**: held with ADJUST for 2 seconds, the carry lock |
+| ENC 1 | **FOH**: the FOH fader, over the main mix and both fills (was MAIN until 10 Dec 2026) | **MUTE**: the FOH mute | **LOCK +ADJ**: held with ADJUST for 2 seconds, the carry lock |
 | ENC 2 | **MON 1**: monitor 1 level | **MUTE** | **MUTE IN**: mute inputs, for a set break |
 | ENC 3 | **MON 2**: monitor 2 level | **MUTE** | **REC**: start and stop a recording |
 | ENC 4 | **SONG**: browse the songs | **LOAD** | **RELOAD**: the loaded song's sounds set afresh |
 | ENC 5 | **VENUE**: browse the venues (was PA/VENUE) | **LOAD** | **BREAK**: the knob works the break music |
-| ENC 6 | **ADJUST**: whatever is picked on the screen | **FINE**: fine and coarse steps | **LOCK +MAIN** |
+| ENC 6 | **ADJUST**: whatever is picked on the screen | **FINE**: fine and coarse steps | **LOCK +FOH** (was LOCK +MAIN) |
 
 The app's own lines still say "ENC 5 (PA/VENUE)": only the engraving was shortened.
 
@@ -216,6 +216,8 @@ for an effect or an output), then the button down the left that holds the contro
 | **+ Ch** (Mixer, after the last input fader) | Set up a spare channel (channels 10 to 12): opens its page. Shown while one is still off. |
 | **BT** (Mixer, FX bank, after the four effects; the rig computer only) | The Bluetooth fader: a phone's sound to the main output. Its **On** button lights green when it is sounding. |
 | **Custom** (Mixer, right end of the fader tabs) | Lit: the tabs are your own banks. Not lit: the standard Inputs, FX and Outputs |
+| **FOH** (Mixer, Outputs, the first strip) | The FOH fader: one level over the main mix and both fills, break music and Bluetooth included. Its **Mute** silences everything to the audience, break music too, and leaves the monitors and the in-ears (`docs/mixer.md`, "The FOH fader") |
+| **FOH MUTED** (red chip, every screen) | The FOH mute is on. A tap unmutes |
 | **Mute in** (Mixer, beside Banks) | Mute inputs: every microphone, instrument and the stomp, for a set break. Red while on. Never the break music or Bluetooth |
 | **INPUTS MUTED** (top of every screen, red) | Mute inputs is on. Tap it to bring the inputs back |
 | **MIXER SILENCED · RESET** (top of every screen, red) | The mixer turned itself off because its main mix howled (a loop). Find the loop, then tap it |

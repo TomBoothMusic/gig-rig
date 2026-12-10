@@ -1356,7 +1356,20 @@ GR.screens.mixer = (root) =>
             }));
         };
 
-    if (! custom && bank === 'out') m.outputs.forEach (outStrip);
+    // The FOH fader (Tom, 10 Dec 2026): one level and one mute over the main mix and both fills. No page of its own: it has no processing.
+    const fohStrip = () =>
+        strips.push (strip ({
+            key: 'foh', name: 'FOH', cls: 'master foh', db: m.foh.level, dim: m.foh.mute, sub: 'main + fills',
+            change: (v) => { m.foh.level = v; GR.sendValue ('foh', { op: 'mix.foh', key: 'level', value: v }); },
+            mute: () => { m.foh.mute = ! m.foh.mute; GR.send ({ op: 'mix.foh', key: 'mute', value: m.foh.mute }).then (() => GR.render()); },
+            muted: m.foh.mute,
+        }));
+
+    if (! custom && bank === 'out')
+    {
+        if (m.foh) fohStrip();
+        m.outputs.forEach (outStrip);
+    }
 
     // One of Tom's own banks: its faders in his order. One that is not there on this rig (Bluetooth on a laptop) is left out.
     if (mine)
