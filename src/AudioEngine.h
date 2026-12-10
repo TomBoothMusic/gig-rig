@@ -163,6 +163,9 @@ public:
     /** Blocks of audio the device has asked for since the app started: a pulse for the
         reconnect watch (ReconnectWatch.h). Any thread. */
     juce::int64 blocksRun() const noexcept      { return blockCount.load (std::memory_order_relaxed); }
+    /** Samples of audio the device has asked for since the app started: the health watch holds it against the clock
+        (a link that delivers fewer than the sample rate calls for is losing sound, HealthLog). Any thread. */
+    juce::int64 samplesRun() const noexcept     { return sampleCount.load (std::memory_order_relaxed); }
     /** True once after the driver reported an error (the device was unplugged, say). */
     bool takeDeviceError() noexcept             { return deviceError.exchange (false); }
     /** The reconnect watch's line, shown in the report (the audio tab owns the watch). */
@@ -351,7 +354,7 @@ private:
     std::atomic<int> playMode { (int) PlayThrough::off };
     std::atomic<int> toneReturn { -1 };
     std::atomic<bool> measuring { false };
-    std::atomic<juce::int64> blockCount { 0 };
+    std::atomic<juce::int64> blockCount { 0 }, sampleCount { 0 };
     std::atomic<bool> deviceError { false };
     std::atomic<bool> guardTripped { false };
     std::array<std::atomic<float>, numMeteredInputs> inputPeaks {}, remoteInputPeaks {}, inputHeldPeaks {};

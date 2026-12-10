@@ -81,6 +81,8 @@ main { grid-area: main; overflow-y: auto; overflow-x: hidden; min-height: 0; -we
 .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--raise); font-size: 11px; font-weight: 700; white-space: nowrap; border: 0; color: var(--fg); }
 .tag.dim { color: var(--muted); } .tag.bad { background: var(--bad); color: #fff; } .tag.warn { background: var(--warn); color: #201400; }
 .tag.demo { background: var(--accent); color: var(--accent-ink); }
+/* The mixer page's limiter chip: one width whatever the figure (room for "Lim -20.0 dB"), figures of one width each, so music pumping never moves the page. */
+.tag.lim-tag { min-width: 8.2em; box-sizing: border-box; text-align: center; font-variant-numeric: tabular-nums; flex: none; }
 
 .btn { min-height: var(--tap); padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--raise); font-weight: 600; }
 .btn:active { filter: brightness(1.25); }
@@ -324,6 +326,8 @@ summary { cursor: pointer; color: var(--muted); }
 .mix-bar-tools { display: flex; align-items: center; gap: 6px; flex: none; }
 /* The Venue page (4 Dec 2026): one big row for each venue, for a finger on the board's screen. */
 .venue-name { font-size: 20px; }
+.btn.ch-name { margin: 0 auto 0 12px; display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; min-height: 48px; max-width: 260px; flex: 0 1 auto; min-width: 0; }
+.btn.ch-name small { color: var(--muted); font-size: 11px; } .btn.ch-name b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch-names .btn { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; min-height: 48px; max-width: 260px; }
 .ch-names .btn small { color: var(--muted); font-size: 11px; } .ch-names .btn b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch-names .btn.on { border-color: var(--accent); }

@@ -50,6 +50,8 @@ public:
         bool open = false;
         int late = 0, dropouts = -1, over = 0;      // dropouts -1: the driver does not count
         double load = 0.0;                          // 0..1 and beyond
+        juce::int64 samples = -1;                   // samples the device has asked for since the app started (-1: not known)
+        double rate = 0.0;                          // the sample rate it is open at
     };
 
     struct Warning
@@ -66,6 +68,11 @@ public:
     };
 
     static constexpr double hotLoad = 0.85;         // the health list's red line for DSP
+    /** The short-changed link (11 Dec 2026: the CQ at 32 samples delivered two thirds of the sound and nothing said so):
+        over shortWindowMs the device must ask for at least shortShare of the samples its rate calls for, and two
+        windows running must fall short before it is trouble (a device that is just opening is not). */
+    static constexpr double shortShare = 0.95;
+    static constexpr int shortWindowMs = 4000;
     static constexpr int warnSeconds = 30;          // how long the chip stays after the last trouble
     static constexpr int keepDays = 400;
     static constexpr const char* fileName = "health-log.txt";
@@ -86,6 +93,7 @@ public:
     /** Since the app started. */
     int troubleThisRun() const noexcept             { return runTrouble; }
     int hotThisRun() const noexcept                 { return runHot; }
+    int shortThisRun() const noexcept               { return runShort; }        // windows in which the link delivered too little sound
     int secondsThisRun() const noexcept             { return runSeconds; }      // seconds with a device open, counted as the days are
 
     juce::String toText() const;
@@ -110,6 +118,8 @@ private:
     double partSeconds = 0.0;
     int runTrouble = 0, runHot = 0, lastHotPercent = 0, runSeconds = 0;
     juce::String lastTroubleWord;
+    juce::int64 shortMs = 0, windowMs = 0, windowSamples = 0;
+    int shortRunning = 0, runShort = 0, lastShortPercent = 100;
     bool dirty = false, dirtyTrouble = false;
 };
 

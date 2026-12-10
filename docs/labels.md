@@ -160,8 +160,7 @@ The file names are unchanged, so old and new recordings sit together.
 | **Act keeps: ...** | What a venue never touches because it belongs to the act. |
 | **Main comp**, **Bus comp**, **Tape** | The main output's compressor, bus compressor and tape. They travel with the act. |
 | **Name** (a channel's Input page) | The channel's name, saved with the act. |
-| **Song name** | The channel's name while the loaded song is loaded. **Off** = it shows the act's name. |
-| **Song name off** | Take the song's own name for this channel out of the song's file. |
+| **Song name off** | Shown only when the loaded song's file still gives this channel a name of its own: takes that line out of the song's file. (The button that set one was taken off the page on 11 Dec 2026; Tom never needs it.) |
 
 ## Laptop tabs
 
@@ -339,7 +338,7 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 | **Health: All good, Check, Fix first** | The worst of the health list: everything green, something amber, something red. |
 | **Audio**, **DSP**, **Late**, **Pedal**, **Disk**, **Backup**, **Restore**, **Lock** | The health list's lines: the audio device, how busy the busiest block was, late blocks since the start, RC-600 or board heard, space for recordings, how old the newest backup is, a backup put back or waiting, the carry lock. |
 | **Trend** | A health line: dropouts and seconds close to overload in the last 7 days against the 30 days before. Amber when they are coming more often (`docs/health-warning.md`). |
-| **DROPOUT**, **DSP 91%** (top bar) | The health warning's chip. Red DROPOUT: a block of audio came late or the driver counted a dropout, so the sound may have clicked. Amber DSP: a block used 85% or more of its time. It goes by itself after 30 seconds. |
+| **DROPOUT**, **SOUND LOST**, **DSP 91%** (top bar) | The health warning's chip. Red SOUND LOST: the interface is taking less sound than the sample rate calls for, so part of it is missing (use a bigger buffer). Red DROPOUT: a block of audio came late or the driver counted a dropout, so the sound may have clicked. Amber DSP: a block used 85% or more of its time. It goes by itself after 30 seconds. |
 | **History**: **Day**, **Hrs**, **Drop**, **Hot s**, **Peak**, **Crash** | One row for each day the rig ran: hours with the audio open, dropouts, seconds close to overload, the busiest block, starts that came back after a crash. |
 | **Clock**: **-1 h**, **+1 h**, **-1 min**, **+1 min**, **Computer's time** | Shifts the time the screens show; the computer's own clock is not changed. Computer's time takes the shift off. |
 | **Day**, **Night**, **Saver** (top bar chip, and the Brightness card) | The screens' three brightness set-ups (`docs/brightness.md`). The chip goes between Day and Night with one tap. Saver is for running from a USB bank. |

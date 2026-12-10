@@ -16,6 +16,7 @@ slowed something, a USB lead on its way out), and Tom finds out long before it s
 | Chip | When | What it means |
 |---|---|---|
 | red **DROPOUT** | a block of audio came late, or the audio driver itself counted a dropout | the sound very likely clicked |
+| red **SOUND LOST** | for about ten seconds the interface took less than 95% of the sound the sample rate calls for | part of the sound is missing from what is heard: choose a bigger buffer on the Audio tab |
 | amber **DSP 91%** | a block used 85% or more of its time | no click yet, but close to one |
 | amber **TEST** | **Test the warning** was pressed on the Rig screen | nothing: it shows the look for ten seconds and counts nothing |
 
@@ -345,3 +346,13 @@ before he sits down. **Not reachable by an order, so Tom's or the window's:** th
 and the two speed switches. Tom's part is what needs ears, hands or the wall switch. **Read in the code on 9 Dec 2026, not yet
 tried on the W1: say so until it has been.**
 
+
+## Sound lost: a link that takes too little
+
+Added 11 December 2026. On the CQ12T at a buffer of 32 samples the interface asked the app for only about two thirds of the blocks that
+96 kHz calls for. A third of the sound never left the computer, and no counter moved: no block was late by the app's rule and the driver
+counted nothing. The health watch now also holds the samples the interface has asked for against the clock (`AudioEngine::samplesRun`,
+`HealthLog::Now::samples` and `rate`). When two four-second stretches in a row come in under 95%, every screen shows the red **SOUND LOST**
+chip for 30 seconds and the report's health history says "Sound the interface took: TOO LITTLE", with the percentage. The cure is a bigger
+buffer. A device that is closing, opening or changing its rate is never counted, and nothing is written to `health-log.txt` for it yet.
+The audio thread only adds one number per block.

@@ -291,6 +291,33 @@ void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& c
         check (log.days (1)[0].trouble() == before.trouble() && log.warning (t).level == 0 && log.days (1)[0].seconds <= before.seconds + 2,
                "health warning: a reset count or a device opened again is never taken as trouble, and time with no device open is not counted");
 
+        // The short-changed link (11 Dec 2026): the device asking for fewer samples than its rate calls for is sound lost.
+        {
+            HealthLog link;
+            HealthLog::Now s;
+            s.open = true; s.dropouts = 0; s.load = 0.2; s.rate = 96000.0; s.samples = 0;
+            auto at = noon;
+            const auto play = [&] (int seconds, double share) { for (int i = 0; i < seconds; ++i) { at += 1000; s.samples += (juce::int64) (96000.0 * share); link.feed (at, s); } };
+
+            link.feed (at, s);
+            play (60, 1.0);
+            play (20, 0.97);
+            check (link.warning (at).level == 0 && link.shortThisRun() == 0, "health warning: a link that delivers all its sound (or within a few percent, the clocks differ) gives no warning");
+            play (3, 0.66);
+            play (30, 1.0);
+            check (link.warning (at).level == 0 && link.shortThisRun() == 0, "health warning: three thin seconds (a device settling) are not taken as sound lost");
+            play (9, 0.66);
+            const auto lost = link.warning (at);
+            check (lost.level == 2 && lost.label == "SOUND LOST" && lost.text.contains ("66%") && lost.text.contains ("bigger") && link.shortThisRun() >= 1 && link.reportText (at).contains ("TOO LITTLE"),
+                   "health warning: a link delivering two thirds of its sound shows the red SOUND LOST chip within ten seconds and says so in the report");
+            play (HealthLog::warnSeconds + 10, 1.0);
+            check (link.warning (at).level == 0, "health warning: with the link whole again the chip goes by itself");
+            const int seen = link.shortThisRun();
+            s.open = false; play (5, 0.0); s.open = true; s.rate = 48000.0; s.samples = 0; link.feed (at += 1000, s);
+            for (int i = 0; i < 20; ++i) { at += 1000; s.samples += 48000; link.feed (at, s); }
+            check (link.shortThisRun() == seen && link.warning (at).level == 0, "health warning: a device closed and opened again at another rate is not sound lost");
+        }
+
         log.showSample (t);
         check (log.warning (t).label == "TEST" && log.warning (t + 11000).level == 0 && log.days (1)[0].trouble() == before.trouble(), "health warning: Test the warning shows the chip for ten seconds and counts nothing");
 
