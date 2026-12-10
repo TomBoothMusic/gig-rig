@@ -96,42 +96,6 @@ public:
     /** In and out may be the same buffer. */
     void process (const float* in, float* out, int numSamples) noexcept;
 
-    /** Lowest note only (9 Dec 2026, for the chord bass, effect "chordbass"): of everything the
-        bank hears, only the lowest note that is really being played, and its harmonics, goes
-        on to be halved. Strum a whole chord and one bass note comes out, an octave under the
-        chord's lowest note, with the same voice as ever. Off (how the Bass9 copy runs) the
-        machine is, sample for sample, what it was before this existed (a check).
-
-        How the lowest note is found (followLowest, about 1,500 times a second). The big bank's
-        low filters are too few and too wide to tell a G from the B a third above it, so a
-        second, small bank listens only for this: one filter on every semitone of the guitar's
-        low notes (noteBands), each working out what pitch it hears and how strongly, exactly
-        as the big bank's do. The lowest tone that is no more than floorDb quieter than the
-        loudest, and no higher than topHz, is the note. Three things keep it honest:
-          - a pick click or a knock on the guitar makes EVERY filter ring at its own pitch for
-            a moment, so a tone only counts while it stands well clear of what most of the
-            filters hold (the middle one of them all);
-          - a filter left ringing when a string is stopped dies at its own ring time and reads
-            well under what it held a ring time ago; a note being held does not;
-          - the note has to stay put for a few ms before it is believed, and it is then held:
-            a lower note takes over quickly, a higher one only when the held note has died
-            away or the higher one is takeOverDb louder (so the bass does not jump about
-            inside a strum, but does move when the chord changes over a ringing open string).
-        Every band of the big bank whose tone is not at a harmonic of the held note is faded
-        out in a few ms. */
-    struct Follow
-    {
-        bool lowestOnly = false;
-        double lowHz = 80.0;        // the lowest note followed: just under the low E string (lower it for a dropped D)
-        double topHz = 235.0;       // the highest note followed (the bass comes out an octave under it)
-        double floorDb = 24.0;      // a tone this far under the loudest one is not a played note
-        double takeOverDb = 14.0;   // a higher note this much louder than the held one takes over
-        bool operator== (const Follow&) const = default;
-    };
-    void setFollow (const Follow& f) noexcept;
-    /** The note being followed now, in Hz at the guitar's own pitch; 0 = none. For checks and the screen. */
-    double followedHz() const noexcept              { return rootHz; }
-
     int numBands() const noexcept                   { return count; }
     double sampleRate() const noexcept              { return rate; }
 
@@ -159,7 +123,6 @@ private:
         std::complex<double> turned { 1.0, 0.0 }, turnedNow { 1.0, 0.0 };   // the same for two octaves down: a quarter turn at a time
         double share = 0.0;                     // how much of its tone this band speaks for
         double hz = 0.0, halfHz = 0.0, amp = 0.0;
-        double keep = 1.0, keepTo = 1.0;        // lowest note only: how much of this band is let through, and where that is heading
     };
 
     struct Biquad
@@ -193,33 +156,6 @@ private:
     void buildBands();
     double runBank (double x, double sub) noexcept;
     void buildVoicing();
-    void followLowest() noexcept;
-    void buildNoteBands();
-    void runNoteBands (double x) noexcept;
-
-    /** One semitone's filter of the small bank that finds the lowest note. */
-    struct NoteBand
-    {
-        std::complex<double> pole, s1, s2, centre, last, turn;
-        double gain = 0.0, perHalfWidth = 0.0, followCoeff = 0.0, lagCoeff = 0.0;
-        double hz = 0.0, halfHz = 0.0, ringSeconds = 0.0, perGapDown = 0.5, perGapUp = 0.5;
-        double size = 0.0;
-        double tone = 0.0;                      // the pitch it hears, in Hz
-        double raw = 0.0, rawWas = 0.0;         // how strongly it hears a tone of its own, and the same about a ring time ago
-        int steadyRuns = 0;                     // how long that has neither grown nor shrunk (a thump never holds still)
-    };
-    static constexpr int maxNoteBands = 34;
-    std::array<NoteBand, maxNoteBands> noteBands {};
-    int noteCount = 0;
-
-    Follow follow;
-    double rootHz = 0.0;                        // the note followed (lowest note only), 0 = none
-    double pendingHz = 0.0, heardRef = 0.0;
-    int pendingRuns = 0, goneRuns = 0, fallingRuns = 0, heldRuns = 0, followPhase = 0;
-    bool rootSettled = false;
-    bool openQuickly = true;
-    double keepSlowCoeff = 0.0;
-    double keepCoeff = 0.0, refFall = 0.0, followSeconds = 0.0;
 
     double rate = 48000.0;
     BassSettings current, pending;

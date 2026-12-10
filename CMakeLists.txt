@@ -242,6 +242,7 @@ target_sources(GigRig PRIVATE
     src/effects/bass9/Bass9.cpp
     src/effects/bass9/Bass9Checks.cpp
     src/effects/chordbass/ChordBass.cpp
+    src/effects/chordbass/LowestNote.cpp
     src/effects/chordbass/ChordBassChecks.cpp)
 
 # What the app and the board's controller say to each other about the kick pad: one file,
