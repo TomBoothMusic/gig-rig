@@ -103,8 +103,12 @@ juce::String BoardKnobs::knob (const KnobEvent& event, double nowMs)
 
 // ENC 1 is the FOH fader (Tom, 10 Dec 2026: the fader and above all the mute over everything that goes to the audience, so a
 // speaker he has forgotten never plays in a set break; until that day it was the main output). ENC 2 and 3 are the two monitors,
-// outputs 1 and 2 of the mixer.
-static juce::String outputWord (int output)     { return output == 0 ? "FOH" : "Mon " + juce::String (output); }
+// outputs 1 and 2 of the mixer, or (Tom, 11 Dec 2026) the in-ears of that monitor when it is set so: Mixer::knobOutput.
+static juce::String outputWord (int output)
+{
+    return output == 0 ? juce::String ("FOH")
+                       : isEarsOutput (output) ? "IEM " + juce::String (output - firstEarsOutput + 1) : "Mon " + juce::String (output);
+}
 
 static juce::String fohWords (float db, bool muted)
 {
@@ -133,6 +137,7 @@ juce::String BoardKnobs::level (int output, int clicks)
         return fohWords (mixer.fohDb(), mixer.fohMuted());
     }
 
+    output = mixer.knobOutput (output);
     auto out = mixer.setup().output[(size_t) output];
     // From off, the first click up starts at the floor; below the floor is off.
     const float from = out.levelDb < levelFloorDb ? levelFloorDb - levelStepDb : out.levelDb;
@@ -154,6 +159,7 @@ juce::String BoardKnobs::mute (int output)
         return mixer.fohMuted() ? juce::String ("FOH MUTED") : fohWords (mixer.fohDb(), false);
     }
 
+    output = mixer.knobOutput (output);
     auto out = mixer.setup().output[(size_t) output];
     out.mute = ! out.mute;
     mixer.setOutput (output, out);

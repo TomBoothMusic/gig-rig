@@ -1043,6 +1043,17 @@ same level the Outs faders show. A **push mutes** (ENC 1: the FOH mute, "The FOH
 knob stops at +10 dB and reads off below -60 dB. The board's screen shows the new level in words for a moment. The mixer
 must be on. As with the faders, the FOH fader counts as a change to the venue and a monitor level to the monitors set-up.
 
+**The MON knobs on the in-ears** (11 Dec 2026, Tom's ask: wired in-ears straight off the interface's two headphone sockets
+have no belt pack with a knob on it). Press **Mon 1** (or Mon 2), Level page: while that monitor's in-ears output is on a
+socket (always, on the rig's own sockets), a **Knob** choice sits under the fader: **Wedge** (how every set-up starts, and all
+one saved before this day holds) or **IEM**. On IEM, ENC 2 (or ENC 3) turns and mutes **In-ears 1** (or In-ears 2) in place
+of the wedge, and the board's screen and the report say "IEM 1" or "IEM 2". If the in-ears are on no socket, the knob turns
+the wedge whatever the choice says. The choice only says which output the knob works: it changes nothing that is heard. It is
+saved with the monitors set-up (key `knob=`, words `wedge` and `ears`: on Tom's disk, never rename), so a "Two in-ears" set-up
+can keep it on IEM and a "Two wedges" set-up on Wedge. The starter set-up "Two in-ears (stereo)" has it on IEM. On the CQ a
+monitor of Type IEM is the in-ears itself, so its knob already turns them. Code: `MixOutputSetup::knobEars`,
+`Mixer::knobOutput`, `BoardKnobs::level` and `mute`; order `mix.out` key `knob`, state `knobEars` and `knobTo`.
+
 ## The venue knob (ENC 5)
 
 Four buttons stand in for the board's fifth knob until the board exists: **Turn left**,

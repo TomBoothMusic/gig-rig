@@ -42,6 +42,7 @@ user (the blank-slate starter) can be built from this page.
 | **FX** | Effects. On the mixer: its four reverbs and delays. |
 | **Mon** | A monitor output. |
 | **IEM** | In-ear monitors. On a monitor's page, **Type: IEM** means that monitor is in-ears, not a wedge. On a channel, **IEM** says which singer's in-ears it is an in-ear channel for (Off = an ordinary channel). Over a fader, **IEM 1** or **IEM Tom** (teal) marks an in-ear channel: its fader is its send into that singer's in-ears, not a main fader. |
+| **Knob** | On a monitor's Level page, while its in-ears are on a socket: what the board's MON knob for that monitor turns and mutes. **Wedge** = the monitor itself; **IEM** = its in-ears (In-ears 1 or 2). Changes nothing that is heard. |
 | **IEM ch** | An in-ear channel. On a monitor's page, **IEM ch 8** switches that in-ear channel on or off (one that is off is not drawn on the faders). Beside an ordinary channel's monitor send it means the send is taken over by that channel. |
 | **Fill** | A fill speaker output (Fill 1, Fill 2): a delay speaker at the back, or an aux or sub send. |
 | **Feed** | Where a fill gets its sound: **Main mix** (the main as the PA gets it, delayed) or **Own sends** (each channel sends to it, an aux). |
@@ -65,8 +66,8 @@ What each does in full: `docs/bench-test.md`, "What the knobs do".
 | Knob | Name (turn) | Dot (push) | Box (hold) |
 |---|---|---|---|
 | ENC 1 | **FOH**: the FOH fader, over the main mix and both fills (was MAIN until 10 Dec 2026) | **MUTE**: the FOH mute | **LOCK +ADJ**: held with ADJUST for 2 seconds, the carry lock |
-| ENC 2 | **MON 1**: monitor 1 level | **MUTE** | **MUTE IN**: mute inputs, for a set break |
-| ENC 3 | **MON 2**: monitor 2 level | **MUTE** | **REC**: start and stop a recording |
+| ENC 2 | **MON 1**: monitor 1 level, or In-ears 1 when Mon 1's **Knob** is IEM | **MUTE** | **MUTE IN**: mute inputs, for a set break |
+| ENC 3 | **MON 2**: monitor 2 level, or In-ears 2 when Mon 2's **Knob** is IEM | **MUTE** | **REC**: start and stop a recording |
 | ENC 4 | **SONG**: browse the songs | **LOAD** | **RELOAD**: the loaded song's sounds set afresh |
 | ENC 5 | **VENUE**: browse the venues (was PA/VENUE) | **LOAD** | **BREAK**: the knob works the break music |
 | ENC 6 | **ADJUST**: whatever is picked on the screen | **FINE**: fine and coarse steps | **LOCK +FOH** (was LOCK +MAIN) |

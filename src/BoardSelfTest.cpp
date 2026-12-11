@@ -520,6 +520,48 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
                 for (int o = 0; o < 3; ++o)
                     mixer.setOutput (o, before.output[(size_t) o]);
 
+                // The MON knob on the in-ears (Tom, 11 Dec 2026): a monitor set to Knob: IEM has its knob turn and mute its in-ears output
+                // while that one is on a socket, and nothing else; not set, or with the in-ears on no socket, the knob turns the wedge as before.
+                {
+                    const auto keep = mixer.setup();
+                    auto ears = keep.output[(size_t) firstEarsOutput];
+                    ears.firstReturn = 8;   ears.pair = true;   ears.levelDb = -10.0f;  ears.mute = false;
+                    mixer.setOutput (firstEarsOutput, ears);
+                    auto mon = keep.output[1];
+                    mon.levelDb = -20.0f;   mon.mute = false;   mon.knobEars = false;
+                    mixer.setOutput (1, mon);
+                    const auto wedge = event (K::turn, 1, 2);
+                    const bool toWedge = mixer.knobOutput (1) == 1 && mixer.setup().output[1].levelDb == -18.0f
+                                      && mixer.setup().output[(size_t) firstEarsOutput].levelDb == -10.0f && wedge.startsWith ("Mon 1");
+                    mon = mixer.setup().output[1];
+                    mon.knobEars = true;
+                    mixer.setOutput (1, mon);
+                    const auto heard = mixer.setup();
+                    const auto turned = event (K::turn, 1, 3);
+                    const bool toEars = mixer.knobOutput (1) == firstEarsOutput && mixer.setup().output[(size_t) firstEarsOutput].levelDb == -7.0f
+                                     && mixer.setup().output[1].levelDb == -18.0f && turned.startsWith ("IEM 1 -7 dB");
+                    const auto muted = push (1);
+                    const bool earsMuted = mixer.setup().output[(size_t) firstEarsOutput].mute && ! mixer.setup().output[1].mute && muted == "IEM 1 MUTED";
+                    push (1);
+                    bool othersAlone = ! mixer.setup().output[(size_t) firstEarsOutput].mute;
+                    for (int other = 0; other < numMixOutputs; ++other)
+                        if (other != firstEarsOutput)
+                            othersAlone = othersAlone && mixer.setup().output[(size_t) other].levelDb == heard.output[(size_t) other].levelDb
+                                                      && mixer.setup().output[(size_t) other].mute == heard.output[(size_t) other].mute;
+                    // In-ears on no socket: the knob is back on the wedge, setting or not.
+                    ears = mixer.setup().output[(size_t) firstEarsOutput];
+                    ears.firstReturn = -1;
+                    mixer.setOutput (firstEarsOutput, ears);
+                    event (K::turn, 1, -1);
+                    const bool backToWedge = mixer.knobOutput (1) == 1 && mixer.setup().output[1].levelDb == -19.0f;
+                    // Saved with the monitors set-up as knob=ears; a set-up saved before has no knob line and leaves the knob on the wedge.
+                    const auto text = mixer.monitorsText();
+                    const bool written = text.contains ("knob=ears") && text.contains ("knob=wedge");
+                    mixer.setAll (keep);
+                    check (toWedge && toEars && earsMuted && othersAlone && backToWedge && written,
+                           "board knob: a monitor set to Knob IEM has its MON knob turn and mute its in-ears output and nothing else while the in-ears are on a socket, not set or with them on no socket the knob turns the wedge, and the choice is written with the monitors set-up");
+                }
+
                 // ENC 3 held starts a recording and held again stops it; its push never does.
                 const auto recRoot = root.getChildFile ("Recordings");
                 const auto keptOverride = Mixer::recordingFolderOverride;

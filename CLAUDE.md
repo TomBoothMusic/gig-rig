@@ -149,7 +149,7 @@ sockets too; a venue saved before names none and leaves them; a monitors set-up 
 unlocked (the CQ, every simulated device) nothing may change** (checks). **An in-ears output is the in-ear side of one monitor** (`Mixer::earsLive`, `Out::twin`): it takes that monitor's sends
 with the in-ear channel in place of the ordinary vocal send, and the monitor is then the wedge and never hears the in-ear channel (a check). It is live
 whenever it is on a socket, so on the CQ it does nothing until Tom puts it on a pair of returns; saved with the MONITORS set-up. The old `inEars` switch
-of a monitor only works unlocked. Page: an output's Level page, **To**, `mix.out` key `socket`. **Not proven on a Scarlett: none has been bought.**
+of a monitor only works unlocked. Page: an output's Level page, **To**, `mix.out` key `socket`. **The MON knobs** (Tom, 11 Dec 2026; `docs/mixer.md`, "The MON knobs on the in-ears"): a monitor's `knobEars` (**Knob: Wedge / IEM**, monitors set-up key `knob=` with words `wedge`/`ears`, never rename) makes its board knob turn and mute its in-ears output while that one is live (`Mixer::knobOutput`); **it changes nothing that is heard**. **Not proven on a Scarlett: none has been bought.**
 The interface's inputs (1 electric, 2 spare mic, 3 and 4 vocals, 5 to 8 line) are a plan only (`docs/linux-setup.md`): acts, songs and chains still name the CQ's sockets. **Last time**: unsaved changes to the venue in use are kept in
 `Venues/Last time/<name>.txt` (`Mixer::keepVenueLastTime`) and load with `mix.preset`'s `last`; saving the venue removes the copy. Page: Mixer,
 Presets, **Venues** (`venueSheet` in `remote/screens.js`). **Channel names**: the act's (`mix.name`), or a song's own while it is loaded

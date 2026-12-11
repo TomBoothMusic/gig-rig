@@ -1217,6 +1217,9 @@ void MixerPanel::rebuildDetail()
             // The old switch, for an interface without in-ear sockets of its own (the CQ); with this monitor's in-ears output live it is a wedge.
             if (! mixer.mainLocked() && ! mixer.earsLive (index - 1))
                 addToggle (2, 90, "Type", "IEM", o.inEars, [change, later] (bool on) { change ([on] (MixOutputSetup& n) { setMonitorInEars (n, on); }); later(); });
+            // The board's MON knob (Tom, 11 Dec 2026): with this monitor's in-ears live, the knob can turn them in place of the wedge.
+            else if (mixer.earsLive (index - 1))
+                addToggle (2, 90, "Knob", "IEM", o.knobEars, [change] (bool on) { change ([on] (MixOutputSetup& n) { n.knobEars = on; }); });
 
             // Its in-ear channel(s): on and off from here, because an in-ear channel that is off is not drawn.
             for (int c = 0; c < numMixChannels; ++c)

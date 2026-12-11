@@ -199,6 +199,7 @@ namespace
         {
             t << "tap=" << tapWords[(int) s.tap] << "\n";
             t << "inears=" << (s.inEars ? 1 : 0) << "\n";
+            t << "knob=" << (s.knobEars ? "ears" : "wedge") << "\n";      // the MON knob (11 Dec 2026); words on Tom's disk
         }
         if (isFillOutput (o))
             t << "source=" << (s.follow ? "main" : "sends") << "\n";
@@ -562,6 +563,9 @@ namespace
                 // A monitor saved before 29 Nov 2026 has no inears line: in stereo it was the in-ears, in mono a wedge.
                 if (isMonitorOutput (o))
                     out.inEars = has ("inears") ? b ("inears") : (has ("mono") ? ! out.mono : out.inEars);
+                // The MON knob (11 Dec 2026): a set-up saved before has no knob line and the knob turns the wedge, as it did.
+                if (isMonitorOutput (o) && has ("knob"))
+                    out.knobEars = sec.values["knob"] == "ears";
                 if (has ("source"))   out.follow = sec.values["source"] != "sends";
                 if (isEarsOutput (o))
                 {
@@ -2632,6 +2636,7 @@ int Mixer::writeStarterPresets()
     now.output[1].firstReturn = 0;  now.output[1].pair = true;
     now.output[2].firstReturn = 2;  now.output[2].pair = true;
     now.output[1].inEars = now.output[2].inEars = true;
+    now.output[1].knobEars = now.output[2].knobEars = true;        // the MON knobs turn the in-ears (11 Dec 2026)
     write (Preset::monitors, "Two in-ears (stereo)", monitorsText());
 
     // A small powered PA whose own limiter acts early and sounds bad: this one catches the peaks first.
