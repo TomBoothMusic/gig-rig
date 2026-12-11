@@ -15,14 +15,14 @@ namespace gigrig
     high and it clips, and no Trim mends either. Tom wants it beside Trim on each channel's Input page
     and saved with the act, so a gig's gains come back with its mix.
 
-    Whether the rig can turn that knob depends on the interface, and none is bought or proven yet.
-    So this is in two parts:
+    Whether the rig can turn that knob depends on the interface. So this is in two parts:
 
     - **A backend** (PreampBackend) is everything that knows one make of interface: which sockets have
-      a preamp the rig can set, over what range, and how to tell the unit. TODAY THERE IS NONE: every
-      rig has "no control", the Gain knob is drawn dimmed and says so, the order is refused, and
-      nothing here opens, sends or changes anything (checks). The first real one is one new file and
-      one line in makePreampBackend (PreampControl.cpp).
+      a preamp the rig can set, over what range, and how to tell the unit. The first real one (11 Dec 2026)
+      is the Scarlett 4th gen's on Linux (src/ScarlettPreamps.h, through the ALSA controls of Focusrite's
+      helper fcp-server). Every other device has "no control": the Gain knob is drawn dimmed and says so,
+      the order is refused, and nothing here opens, sends or changes anything (checks). Another make is
+      one new file and one line in makePreampBackend (PreampControl.cpp).
     - **PreampControl** is the rest, and knows no interface: which channel speaks for which socket,
       what was last sent, the words for the screens and the report.
 
@@ -35,9 +35,17 @@ namespace gigrig
     Nothing here is on the audio thread, and nothing here changes a sample: Gain is the interface's
     knob, the rig's sums are the same whatever it says (a check). Message thread only.
 
-    48 V (phantom power) is in the backend's list of jobs but has no switch on any screen yet. Tom's
-    rule for it (7 Dec 2026): THE APP ASKS BEFORE 48 V SWITCHES ON, every time, and so an act load must
-    never switch it on by itself. Build that with the first real backend.
+    48 V (phantom power) and Inst (11 Dec 2026, with the first real backend, the Scarlett's: src/ScarlettPreamps.h).
+    48 V is NOT saved anywhere: it is the unit's own switch, read back from it, and only ever switched from a screen.
+    Tom's rule (7 Dec 2026): THE APP ASKS BEFORE 48 V SWITCHES ON, every time, so the order to switch it on is refused
+    unless it says the question was answered (setPhantom's `sure`), and an act load can never switch it on (a check).
+    Switching it off needs no question. Inst (the instrument setting of a socket) IS saved with the act, as Gain is
+    (MixChannelSetup::inst, act key `inst=`, written only once set; never set = the socket is left as it is).
+
+    The unit's own knobs: the rig reads the preamps back a few times a second (PreampBackend::read). A Gain or Inst turned
+    on the unit itself, on a channel whose Gain or Inst the rig has set, is taken into the act, the way a digital desk's
+    scene holds what its preamp knob says; a channel never set only shows the unit's figure. Nothing is ever sent back to
+    "correct" the unit: the rig sends only when the act changes.
 
     IF THE CHOSEN INTERFACE CANNOT BE CONTROLLED FROM LINUX (Tom: then he just uses Trim), nothing has
     to be taken out for the rig to be right: with no backend the knob does nothing. To hide the dimmed
@@ -52,6 +60,18 @@ struct PreampBackend
         bool gain = false;                  // the rig can set this socket's Gain
         float minDb = 0.0f, maxDb = 0.0f;   // over this range
         bool phantom = false;               // the rig can switch this socket's 48 V
+        bool inst = false;                  // the rig can switch this socket between Line and Inst
+    };
+
+    /** What the unit says one socket's preamp is set to now. */
+    struct Reading
+    {
+        bool known = false;                 // false: nothing could be read (no such preamp, or the unit is not answering)
+        float gainDb = 0.0f;
+        bool phantom = false, inst = false;
+        /** True once, at the read that first sees the unit's own Gain (or Inst) differ from what the rig last wrote there:
+            someone turned the knob on the unit, or its Auto Gain moved it. Never true for a socket the rig has not written. */
+        bool gainMoved = false, instMoved = false;
     };
 
     /** The interface's name, for the screens and the report. */
@@ -62,9 +82,21 @@ struct PreampBackend
     virtual bool setGain (int socket, float db) = 0;
     /** Switches one socket's 48 V. Only ever called after Tom has said yes (see above). */
     virtual bool setPhantom (int socket, bool on) = 0;
+    /** Switches one socket between Line (false) and Inst (true). */
+    virtual bool setInst (int socket, bool on)              { juce::ignoreUnused (socket, on); return false; }
+    /** What the unit has now. Cheap: the backend keeps what it read at its last poll(). */
+    virtual Reading read (int socket) const                 { juce::ignoreUnused (socket); return {}; }
+    /** Called a few times a second on the message thread: the backend looks again (for a helper that started late, a unit
+        that came back) and reads the preamps. */
+    virtual void poll() {}
+    /** Empty when the backend can do its job; else a sentence saying why it cannot (yet), for the screens and the report. */
+    virtual juce::String status() const                     { return {}; }
+    /** Lines for the report about how the backend reaches the unit (which card, which helper). */
+    virtual juce::String detail() const                     { return {}; }
 };
 
-/** The backend for the interface the engine has open, or nullptr: no control. Today always nullptr. */
+/** The backend for the interface the engine has open, or nullptr: no control. Today: the Scarlett 16i16, 18i16 and 18i20
+    4th gen on Linux (src/ScarlettPreamps.h); every other device has none. */
 std::unique_ptr<PreampBackend> makePreampBackend (const juce::String& deviceName);
 
 class PreampControl final
@@ -84,6 +116,8 @@ public:
     bool hasControl() const noexcept                        { return backend != nullptr; }
     /** "No control", or the interface's name. */
     juce::String name() const                               { return backend != nullptr ? backend->name() : juce::String ("No control"); }
+    /** Empty, or the sentence saying why the interface's controls cannot be reached yet (a helper not running). */
+    juce::String status() const                             { return backend != nullptr ? backend->status() : juce::String(); }
 
     /** What mixer channel `c` can do about Gain: `gain` false when there is no control, the channel has no socket,
         its socket has no preamp the rig can set, or another channel speaks for the socket. */
@@ -95,20 +129,38 @@ public:
     /** Empty when channel `c`'s Gain can be set; else the sentence the screens show. */
     juce::String refusal (const MixerSetup&, int c) const;
 
-    /** Sends every preamp whose channel's Gain differs from what was last sent. Called a few times a second and after
-        every change; with no backend, the mixer off or nothing changed it does nothing at all. */
-    void follow (const MixerSetup&, bool mixerOn);
+    /** Empty when channel `c`'s 48 V can be switched; else the sentence the screens show. */
+    juce::String phantomRefusal (const MixerSetup&, int c) const;
+    /** Empty when channel `c`'s Inst can be switched; else the sentence the screens show. */
+    juce::String instRefusal (const MixerSetup&, int c) const;
+
+    /** Switches the 48 V of channel `c`'s socket. Switching ON is refused unless `sure` says Tom answered the question
+        (his rule: the app asks every time). Returns empty when done, else the sentence to show. Never saved. */
+    juce::String setPhantom (const MixerSetup&, int c, bool on, bool sure);
+
+    /** What the unit says channel `c`'s socket is set to (not known while there is no control). */
+    PreampBackend::Reading readingFor (const MixerSetup&, int c) const;
+
+    /** Sends every preamp whose channel's Gain or Inst differs from what was last sent, and takes into the act a Gain or
+        Inst turned on the unit itself. Called a few times a second and after every change; with no backend or the mixer
+        off it does nothing at all. */
+    void follow (Mixer&);
 
     /** The report's part. */
     juce::String reportText (const MixerSetup&) const;
 
     int sentCount() const noexcept                          { return sends; }
     int failedCount() const noexcept                        { return failures; }
+    int phantomCount() const noexcept                       { return phantoms; }
+    int takenFromUnitCount() const noexcept                 { return fromUnit; }
 
 private:
     std::unique_ptr<PreampBackend> backend;
     std::array<float, numMixSockets> sent = notSent();
-    int sends = 0, failures = 0;
+    std::array<int, numMixSockets> instSent = instNotSent();
+    int sends = 0, failures = 0, phantoms = 0, fromUnit = 0;
+
+    static std::array<int, numMixSockets> instNotSent()     { std::array<int, numMixSockets> a {}; a.fill (-1); return a; }
 
     static std::array<float, numMixSockets> notSent()       { std::array<float, numMixSockets> a {}; a.fill (-1000.0f); return a; }
 };

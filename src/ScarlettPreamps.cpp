@@ -1,0 +1,498 @@
+#include "ScarlettPreamps.h"
+
+#include <cmath>
+#include <map>
+
+#if JUCE_LINUX && JUCE_ALSA
+ #include <alsa/asoundlib.h>
+#endif
+
+namespace gigrig
+{
+
+namespace
+{
+    /** The 4th gen Scarletts fcp-server knows, by the model in their name. */
+    juce::String modelIn (const juce::String& name)
+    {
+        for (const auto* m : { "16i16", "18i16", "18i20" })
+            if (name.containsIgnoreCase (m))
+                return m;
+        return {};
+    }
+
+    /** The card's own name: what JUCE puts before the comma in an ALSA device's name. */
+    juce::String cardPart (const juce::String& deviceName)
+    {
+        return deviceName.upToFirstOccurrenceOf (",", false, false).trim();
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The real card, through ALSA's control interface (alsa-lib, already linked for the sound itself).
+
+#if JUCE_LINUX && JUCE_ALSA
+
+namespace
+{
+    class AlsaCardControls final : public CardControls
+    {
+    public:
+        explicit AlsaCardControls (juce::String device) : wanted (cardPart (device)), model (modelIn (device)) {}
+        ~AlsaCardControls() override    { shut(); }
+
+        bool open() override
+        {
+            shut();
+
+            int c = -1, chosen = -1;
+            juce::String chosenName;
+
+            while (snd_card_next (&c) == 0 && c >= 0)
+            {
+                char* n = nullptr;
+                if (snd_card_get_name (c, &n) != 0 || n == nullptr)
+                    continue;
+
+                const juce::String cn (n);
+                std::free (n);
+
+                if (cn == wanted)                    // the very card the sound is on
+                {
+                    chosen = c;
+                    chosenName = cn;
+                    break;
+                }
+
+                if (chosen < 0 && cn.containsIgnoreCase ("Scarlett") && model.isNotEmpty() && cn.containsIgnoreCase (model))
+                {
+                    chosen = c;
+                    chosenName = cn;
+                }
+            }
+
+            if (chosen < 0)
+                return false;
+
+            if (snd_ctl_open (&ctl, ("hw:" + juce::String (chosen)).toRawUTF8(), SND_CTL_NONBLOCK) < 0)
+            {
+                ctl = nullptr;
+                return false;
+            }
+
+            found = chosenName + " (card " + juce::String (chosen) + ")";
+
+            snd_ctl_elem_list_t* list = nullptr;
+            if (snd_ctl_elem_list_malloc (&list) < 0)
+                return true;
+
+            if (snd_ctl_elem_list (ctl, list) == 0)
+            {
+                const auto count = snd_ctl_elem_list_get_count (list);
+                if (count > 0 && snd_ctl_elem_list_alloc_space (list, count) == 0)
+                {
+                    if (snd_ctl_elem_list (ctl, list) == 0)
+                        for (unsigned int i = 0; i < snd_ctl_elem_list_get_used (list); ++i)
+                            ids[juce::String (snd_ctl_elem_list_get_name (list, i))] = snd_ctl_elem_list_get_numid (list, i);
+
+                    snd_ctl_elem_list_free_space (list);
+                }
+            }
+
+            snd_ctl_elem_list_free (list);
+            return true;
+        }
+
+        juce::String cardName() const override     { return found; }
+
+        Info info (const juce::String& control) const override
+        {
+            Info out;
+            const auto it = ids.find (control);
+            if (ctl == nullptr || it == ids.end())
+                return out;
+
+            snd_ctl_elem_info_t* inf = nullptr;
+            snd_ctl_elem_info_alloca (&inf);
+            snd_ctl_elem_info_set_numid (inf, it->second);
+            if (snd_ctl_elem_info (ctl, inf) < 0)
+                return out;
+
+            out.exists = true;
+
+            switch (snd_ctl_elem_info_get_type (inf))
+            {
+                case SND_CTL_ELEM_TYPE_BOOLEAN:
+                    out.kind = Info::Kind::boolean;
+                    break;
+
+                case SND_CTL_ELEM_TYPE_INTEGER:
+                {
+                    out.kind = Info::Kind::integer;
+                    out.min = snd_ctl_elem_info_get_min (inf);
+                    out.max = snd_ctl_elem_info_get_max (inf);
+
+                    snd_ctl_elem_id_t* id = nullptr;
+                    snd_ctl_elem_id_alloca (&id);
+                    snd_ctl_elem_info_get_id (inf, id);
+                    long lo = 0, hi = 0;
+                    if (snd_ctl_get_dB_range (ctl, id, &lo, &hi) == 0 && hi > lo)
+                    {
+                        out.hasDb = true;
+                        out.minDb = (float) lo / 100.0f;
+                        out.maxDb = (float) hi / 100.0f;
+                    }
+                    break;
+                }
+
+                case SND_CTL_ELEM_TYPE_ENUMERATED:
+                {
+                    out.kind = Info::Kind::enumerated;
+                    const auto n = snd_ctl_elem_info_get_items (inf);
+                    for (unsigned int i = 0; i < n; ++i)
+                    {
+                        snd_ctl_elem_info_set_item (inf, i);
+                        if (snd_ctl_elem_info (ctl, inf) == 0)
+                            out.items.add (snd_ctl_elem_info_get_item_name (inf));
+                    }
+                    break;
+                }
+
+                default:
+                    break;
+            }
+
+            kinds[control] = out.kind;
+            return out;
+        }
+
+        bool read (const juce::String& control, long& value) override
+        {
+            const auto it = ids.find (control);
+            if (ctl == nullptr || it == ids.end())
+                return false;
+
+            snd_ctl_elem_value_t* v = nullptr;
+            snd_ctl_elem_value_alloca (&v);
+            snd_ctl_elem_value_set_numid (v, it->second);
+            if (snd_ctl_elem_read (ctl, v) < 0)
+                return false;
+
+            switch (kindOf (control))
+            {
+                case Info::Kind::boolean:    value = snd_ctl_elem_value_get_boolean (v, 0); return true;
+                case Info::Kind::integer:    value = snd_ctl_elem_value_get_integer (v, 0); return true;
+                case Info::Kind::enumerated: value = (long) snd_ctl_elem_value_get_enumerated (v, 0); return true;
+                case Info::Kind::other:      return false;
+            }
+            return false;
+        }
+
+        bool write (const juce::String& control, long value) override
+        {
+            const auto it = ids.find (control);
+            if (ctl == nullptr || it == ids.end())
+                return false;
+
+            snd_ctl_elem_value_t* v = nullptr;
+            snd_ctl_elem_value_alloca (&v);
+            snd_ctl_elem_value_set_numid (v, it->second);
+
+            switch (kindOf (control))
+            {
+                case Info::Kind::boolean:    snd_ctl_elem_value_set_boolean (v, 0, value != 0); break;
+                case Info::Kind::integer:    snd_ctl_elem_value_set_integer (v, 0, value); break;
+                case Info::Kind::enumerated: snd_ctl_elem_value_set_enumerated (v, 0, (unsigned int) value); break;
+                case Info::Kind::other:      return false;
+            }
+
+            return snd_ctl_elem_write (ctl, v) >= 0;
+        }
+
+    private:
+        juce::String wanted, model, found;
+        snd_ctl_t* ctl = nullptr;
+        std::map<juce::String, unsigned int> ids;
+        mutable std::map<juce::String, Info::Kind> kinds;
+
+        Info::Kind kindOf (const juce::String& control) const
+        {
+            if (const auto k = kinds.find (control); k != kinds.end())
+                return k->second;
+            return info (control).kind;
+        }
+
+        void shut()
+        {
+            if (ctl != nullptr)
+                snd_ctl_close (ctl);
+            ctl = nullptr;
+            ids.clear();
+            kinds.clear();
+            found.clear();
+        }
+    };
+}
+
+std::unique_ptr<CardControls> makeAlsaCardControls (const juce::String& deviceName)
+{
+    return std::make_unique<AlsaCardControls> (deviceName);
+}
+
+#else
+
+std::unique_ptr<CardControls> makeAlsaCardControls (const juce::String&)
+{
+    return nullptr;     // Windows, or a build without ALSA: the rig cannot reach the unit's controls
+}
+
+#endif
+
+// ---------------------------------------------------------------------------------------------------------------------
+
+std::unique_ptr<PreampBackend> makeScarlettPreamps (const juce::String& deviceName)
+{
+    if (! deviceName.containsIgnoreCase ("Scarlett") || modelIn (deviceName).isEmpty())
+        return nullptr;
+
+    auto card = makeAlsaCardControls (deviceName);
+    if (card == nullptr)
+        return nullptr;
+
+    return std::make_unique<ScarlettPreamps> (cardPart (deviceName), std::move (card));
+}
+
+ScarlettPreamps::ScarlettPreamps (juce::String unit, std::unique_ptr<CardControls> c)
+    : unitName (unit.isNotEmpty() ? unit : juce::String ("Scarlett")), card (std::move (c))
+{
+}
+
+float ScarlettPreamps::dbOf (const Sock& k, long step) const noexcept
+{
+    if (k.max <= k.min)
+        return (float) step;
+    return k.can.minDb + (float) (step - k.min) * (k.can.maxDb - k.can.minDb) / (float) (k.max - k.min);
+}
+
+long ScarlettPreamps::stepOf (const Sock& k, float db) const noexcept
+{
+    if (k.max <= k.min || k.can.maxDb <= k.can.minDb)
+        return juce::jlimit (k.min, k.max, (long) std::lround (db));
+    const auto f = (db - k.can.minDb) / (k.can.maxDb - k.can.minDb);
+    return juce::jlimit (k.min, k.max, k.min + (long) std::lround (f * (float) (k.max - k.min)));
+}
+
+void ScarlettPreamps::look()
+{
+    looked = true;
+    lastLook = juce::Time::getMillisecondCounter();
+    ++lookCount;
+
+    cardFound = card != nullptr && card->open();
+    ready = false;
+
+    for (int s = 0; s < numMixSockets; ++s)
+    {
+        auto& k = socks[(size_t) s];
+        const auto keepGain = k.gainWritten;
+        const auto keepInst = k.instWritten;
+        k = Sock {};
+        k.gainWritten = keepGain;       // what the rig wrote is still what it wrote, across a helper that restarted
+        k.instWritten = keepInst;
+
+        if (! cardFound)
+            continue;
+
+        if (const auto g = card->info (gainControl (s)); g.exists && g.kind == CardControls::Info::Kind::integer && g.max > g.min)
+        {
+            k.can.gain = true;
+            k.min = g.min;
+            k.max = g.max;
+            k.can.minDb = g.hasDb ? g.minDb : (float) g.min;
+            k.can.maxDb = g.hasDb ? g.maxDb : (float) g.max;
+            ready = true;
+        }
+
+        if (const auto p = card->info (phantomControl (s)); p.exists && p.kind == CardControls::Info::Kind::boolean)
+            k.can.phantom = true;
+
+        if (const auto l = card->info (instControl (s)); l.exists && l.kind == CardControls::Info::Kind::enumerated)
+        {
+            for (int i = 0; i < l.items.size(); ++i)
+            {
+                if (l.items[i].equalsIgnoreCase ("Inst"))  k.instItem = i;
+                if (l.items[i].equalsIgnoreCase ("Line"))  k.lineItem = i;
+            }
+
+            k.can.inst = k.instItem >= 0 && k.lineItem >= 0;
+        }
+
+        ready = ready || k.can.phantom || k.can.inst;
+    }
+}
+
+void ScarlettPreamps::readAll()
+{
+    bool anyFailed = false;
+
+    for (auto& k : socks)
+    {
+        k.now.gainMoved = k.now.instMoved = false;
+
+        if (! (k.can.gain || k.can.phantom || k.can.inst))
+        {
+            k.now.known = false;
+            continue;
+        }
+
+        bool ok = true;
+        long v = 0;
+
+        if (k.can.gain)
+        {
+            if (card->read (gainControl ((int) (&k - socks.data())), v))
+            {
+                k.now.gainDb = dbOf (k, v);
+                if (k.gainWritten >= 0 && v != k.gainWritten)
+                {
+                    k.now.gainMoved = true;     // the unit's own knob (or its Auto Gain): once
+                    k.gainWritten = v;
+                }
+            }
+            else ok = false;
+        }
+
+        if (k.can.phantom)
+        {
+            if (card->read (phantomControl ((int) (&k - socks.data())), v))
+                k.now.phantom = v != 0;
+            else ok = false;
+        }
+
+        if (k.can.inst)
+        {
+            if (card->read (instControl ((int) (&k - socks.data())), v))
+            {
+                const int i = v == k.instItem ? 1 : 0;
+                k.now.inst = i != 0;
+                if (k.instWritten >= 0 && i != k.instWritten)
+                {
+                    k.now.instMoved = true;
+                    k.instWritten = i;
+                }
+            }
+            else ok = false;
+        }
+
+        k.now.known = ok;
+        anyFailed = anyFailed || ! ok;
+    }
+
+    if (anyFailed)
+    {
+        // The helper restarted (its controls came back under new numbers) or the unit went: look again next poll.
+        ++readFailures;
+        ready = false;
+        looked = false;
+    }
+}
+
+void ScarlettPreamps::poll()
+{
+    if (card == nullptr)
+        return;
+
+    if (! ready && (! looked || (int) (juce::Time::getMillisecondCounter() - lastLook) >= lookAgainMs))
+        look();
+
+    if (ready)
+        readAll();
+}
+
+PreampBackend::Socket ScarlettPreamps::socket (int s) const
+{
+    if (! ready || s < 0 || s >= numMixSockets)
+        return {};
+    return socks[(size_t) s].can;
+}
+
+PreampBackend::Reading ScarlettPreamps::read (int s) const
+{
+    if (! ready || s < 0 || s >= numMixSockets)
+        return {};
+    return socks[(size_t) s].now;
+}
+
+bool ScarlettPreamps::setGain (int s, float db)
+{
+    if (! ready || s < 0 || s >= numMixSockets || ! socks[(size_t) s].can.gain)
+        return false;
+
+    auto& k = socks[(size_t) s];
+    const auto step = stepOf (k, db);
+    if (! card->write (gainControl (s), step))
+        return false;
+
+    k.gainWritten = step;
+    k.now.gainDb = dbOf (k, step);
+    return true;
+}
+
+bool ScarlettPreamps::setPhantom (int s, bool on)
+{
+    if (! ready || s < 0 || s >= numMixSockets || ! socks[(size_t) s].can.phantom)
+        return false;
+
+    if (! card->write (phantomControl (s), on ? 1 : 0))
+        return false;
+
+    socks[(size_t) s].now.phantom = on;
+    return true;
+}
+
+bool ScarlettPreamps::setInst (int s, bool on)
+{
+    if (! ready || s < 0 || s >= numMixSockets || ! socks[(size_t) s].can.inst)
+        return false;
+
+    auto& k = socks[(size_t) s];
+    if (! card->write (instControl (s), on ? k.instItem : k.lineItem))
+        return false;
+
+    k.instWritten = on ? 1 : 0;
+    k.now.inst = on;
+    return true;
+}
+
+juce::String ScarlettPreamps::status() const
+{
+    if (ready)
+        return {};
+    if (! looked)
+        return "Looking for the " + unitName + "'s controls.";
+    if (! cardFound)
+        return "The " + unitName + "'s controls could not be opened. Is it switched on and plugged in?";
+
+    return "The " + unitName + "'s Gain, 48 V and Inst need Focusrite's helper program fcp-server, which is not running. "
+           "Install it once with linux/scarlett-controls.sh (docs/linux-setup.md, \"The Scarlett's controls\"); until then use the knobs on the unit.";
+}
+
+juce::String ScarlettPreamps::detail() const
+{
+    juce::String t;
+    t << "  Card: " << (cardFound ? card->cardName() : juce::String ("not found")) << "; looked " << lookCount << " time(s)";
+    if (readFailures > 0)
+        t << "; " << readFailures << " read(s) failed and it looked again";
+
+    int g = 0, p = 0, i = 0;
+    for (const auto& k : socks)
+    {
+        g += k.can.gain ? 1 : 0;
+        p += k.can.phantom ? 1 : 0;
+        i += k.can.inst ? 1 : 0;
+    }
+    t << ". Controls found: Gain on " << g << ", 48 V on " << p << ", Inst on " << i << " input(s).\n";
+    return t;
+}
+
+} // namespace gigrig

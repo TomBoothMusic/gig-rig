@@ -687,13 +687,43 @@ function gainBox (c)
     if (! pre.show || ch.iem || ch.linked) return null;
 
     if (! ch.gainOk)
-        return h ('div', { class: 'in-pan in-gain off', title: pre.control ? 'This socket has no Gain the rig can set.' : 'The rig cannot set this interface\'s Gain. Use Trim.' },
-            h ('div', { class: 'gk-cap', text: 'Gain' }), h ('div', { class: 'gain-dial' }, h ('i')), h ('b', { text: 'No control' }));
+        return h ('div', { class: 'in-pan in-gain off', title: pre.status || (pre.control ? 'This socket has no Gain the rig can set.' : 'The rig cannot set this interface\'s Gain. Use Trim.') },
+            h ('div', { class: 'gk-cap', text: 'Gain' }), h ('div', { class: 'gain-dial' }, h ('i')), h ('b', { text: pre.status ? 'Not ready' : 'No control' }),
+            preampSwitches (c));
 
-    const say = (v) => ch.gainSet ? v.toFixed (1) + ' dB' : 'Not set';
-    return h ('div', { class: 'in-pan in-gain' }, GR.gearKnob ({ id: 'gain', label: 'Gain', unit: ' dB', min: ch.gainMin, max: ch.gainMax, def: ch.gainMin }, GR.clamp (ch.gain, ch.gainMin, ch.gainMax),
+    // Never set from the rig: the knob stands where the unit has it (read back, gainNow) and says so (11 Dec 2026).
+    const unit = typeof ch.gainNow === 'number';
+    const say = (v) => ch.gainSet ? v.toFixed (1) + ' dB' : unit ? v.toFixed (1) + ' dB (unit)' : 'Not set';
+    return h ('div', { class: 'in-pan in-gain' }, GR.gearKnob ({ id: 'gain', label: 'Gain', unit: ' dB', min: ch.gainMin, max: ch.gainMax, def: ch.gainMin },
+        GR.clamp (ch.gainSet || ! unit ? ch.gain : ch.gainNow, ch.gainMin, ch.gainMax),
         (v) => { ch.gain = v; ch.gainSet = true; GR.sendValue ('ch' + c + 'gain', { op: 'mix.ch', c, key: 'gain', value: v }); },
-        { size: 'L', style: 'black', marks: [{ f: 0, t: String (Math.round (ch.gainMin)) }, { f: 1, t: String (Math.round (ch.gainMax)) }], say }));
+        { size: 'L', style: 'black', marks: [{ f: 0, t: String (Math.round (ch.gainMin)) }, { f: 1, t: String (Math.round (ch.gainMax)) }], say }),
+        preampSwitches (c));
+}
+
+/** 48V and Inst under the Gain knob (11 Dec 2026, Tom: condenser mics, the electric's input). Shown only where the rig can
+    switch them on this interface. 48V is the unit's own state, never saved: switching it ON always asks first (Tom's rule,
+    7 Dec 2026), and the rig refuses an order that did not ask. Inst is saved with the act, as Gain is. */
+function preampSwitches (c)
+{
+    const ch = GR.state.mixer.channels[c];
+    if (ch.iem || ch.linked || ! (ch.phantomOk || ch.instOk)) return null;
+    const after = () => GR.render();
+
+    const phantom = ch.phantomOk ? h ('button', { class: 'btn pre-sw p48' + (ch.phantom ? ' on' : ''), type: 'button', 'aria-pressed': ch.phantom ? 'true' : 'false',
+        onclick: () =>
+        {
+            if (ch.phantom) { GR.send ({ op: 'mix.ch', c, key: 'phantom', value: false }, true).then (after); return; }
+            GR.ask ('Switch 48 V on for In ' + ch.socket + '? Condenser mics need it. It can harm a ribbon mic, and some line gear does not want it. '
+                    + 'Pull the channel down first: it thumps.', '48V on',
+                () => GR.send ({ op: 'mix.ch', c, key: 'phantom', value: true, sure: true }, true).then (after), { title: '48 V', danger: true });
+        } }, '48V') : null;
+
+    const instOn = ch.inst >= 0 ? ch.inst === 1 : !! ch.instNow;
+    const inst = ch.instOk ? h ('button', { class: 'btn pre-sw' + (instOn ? ' on' : ''), type: 'button', 'aria-pressed': instOn ? 'true' : 'false',
+        onclick: () => { ch.inst = instOn ? 0 : 1; GR.send ({ op: 'mix.ch', c, key: 'inst', value: ! instOn }, true).then (after); } }, 'Inst') : null;
+
+    return h ('div', { class: 'pre-sws' }, phantom, inst);
 }
 
 /** The meter for setting Gain (Tom, 10 Dec 2026: "we won't want to be clipping the input ... or not driving it hard enough"): the

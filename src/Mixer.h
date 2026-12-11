@@ -81,6 +81,7 @@ inline float speakerDelayMs (float metres, bool fill) noexcept   { return metres
 inline float speakerDistanceM (float ms, bool fill) noexcept     { const float m = (ms - (fill ? fillLeadMs : 0.0f)) * metresPerMs; return m > 0.0f ? m : 0.0f; }
 constexpr int numMixSockets = 16;
 constexpr float gainNotSet = -1.0f;     // MixChannelSetup::gainDb: this channel's preamp Gain has never been set from the rig
+constexpr int instNotSet = -1;          // MixChannelSetup::inst: this channel's socket has never been set to Line or Inst from the rig
 constexpr float mixOffDb = -90.0f;      // a fader or send at or below this is off
 inline std::array<float, numMixFills> fillSendsOff() noexcept   { std::array<float, numMixFills> a; a.fill (mixOffDb); return a; }
 
@@ -155,6 +156,10 @@ struct MixChannelSetup
         (how every channel starts, and all an act saved before this holds) = never set: the preamp is left as it is.
         It changes no sample in the rig: it is only ever handed to the interface, when the rig can set that interface. */
     float gainDb = gainNotSet;
+    /** The interface's Line / Inst switch for this channel's socket (11 Dec 2026, src/PreampControl.h): 0 Line, 1 Inst,
+        instNotSet (how every channel starts, and all an act saved before this holds) = never set, the socket is left as it is.
+        Like Gain it is only handed to the interface. 48 V is NOT here: it is never saved (Tom's rule, the app asks first). */
+    int inst = instNotSet;
     bool mute = false;
     float faderDb = 0.0f;               // into the main mix
     float pan = 0.0f;                   // -1 left .. 1 right

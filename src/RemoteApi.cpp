@@ -359,6 +359,7 @@ juce::var RemoteApi::mixerJson()
         p->setProperty ("control", engine.preamps().hasControl());
         p->setProperty ("name", engine.preamps().name());
         p->setProperty ("show", engine.preamps().hasControl() || PreampControl::showWithoutControl);
+        p->setProperty ("status", engine.preamps().status());      // empty, or why the interface's controls cannot be reached yet (11 Dec 2026)
         m->setProperty ("preamp", juce::var (p));
     }
     m->setProperty ("warnings", strings (mixer.warnings()));
@@ -386,6 +387,17 @@ juce::var RemoteApi::mixerJson()
             o->setProperty ("gainOk", can.gain);
             o->setProperty ("gainMin", tidy (can.minDb));
             o->setProperty ("gainMax", tidy (can.maxDb));
+            // What the unit says now (11 Dec 2026): its Gain, 48 V and Inst as read back. gainNow is absent while not known.
+            const auto unit = engine.preamps().readingFor (now, c);
+            if (unit.known && can.gain)
+                o->setProperty ("gainNow", tidy (unit.gainDb));
+            // 48 V: never saved, only the unit's own state (Tom's rule: the page asks before switching it on, every time).
+            o->setProperty ("phantomOk", can.phantom);
+            o->setProperty ("phantom", unit.known && unit.phantom);
+            // Inst: saved with the act like Gain (-1 never set), and what the unit has now.
+            o->setProperty ("instOk", can.inst);
+            o->setProperty ("inst", ch.inst);
+            o->setProperty ("instNow", unit.known && unit.inst);
         }
         o->setProperty ("mute", ch.mute);
         o->setProperty ("fader", tidy (ch.faderDb));
@@ -2265,6 +2277,25 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
             const auto can = engine.preamps().forChannel (now, i);
             ch.gainDb = db (can.minDb, can.maxDb);
         }
+        else if (key == "inst")
+        {
+            // The socket's Line / Inst switch (11 Dec 2026): saved with the act like Gain, told to the unit by follow just below.
+            if (const auto no = engine.preamps().instRefusal (now, i); no.isNotEmpty())
+                return no;
+
+            ch.inst = (bool) value ? 1 : 0;
+        }
+        else if (key == "phantom")
+        {
+            // 48 V (11 Dec 2026): straight to the unit, never saved. Switching on needs "sure": true, which the page sends
+            // only after Tom has answered its question (his rule, 7 Dec 2026: the app asks first, every time).
+            const bool on = (bool) value;
+            if (const auto no = engine.preamps().setPhantom (now, i, on, (bool) c.getProperty ("sure", false)); no.isNotEmpty())
+                return no;
+
+            answer = on ? "48 V on." : "48 V off.";
+            return {};
+        }
         else if (key == "on")           ch.on = (bool) value;
         else if (key == "socket")
         {
@@ -2393,7 +2424,7 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
             return "A channel has no \"" + key + "\".";
 
         mixer.setChannel (i, ch);
-        engine.preamps().follow (mixer.setup(), mixer.isOn());     // a Gain, a socket or an On that changed reaches the interface now, not at the next tick
+        engine.preamps().follow (mixer);     // a Gain, a socket or an On that changed reaches the interface now, not at the next tick
         return {};
     }
 

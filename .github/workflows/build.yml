@@ -171,6 +171,21 @@ jobs:
       - name: The phone sound script reports without changing anything
         run: linux/break-music.sh --status
 
+      # The Scarlett's helper (docs/linux-setup.md, "The Scarlett's controls"): proves the pinned fcp-support code still fetches,
+      # builds and installs, twice (safe to repeat), and that --remove takes it away. No Scarlett here, so nothing is started.
+      # This runner's kernel is older than the 6.14 the real driver needs, so that one check is skipped here only.
+      - name: The Scarlett's helper builds, installs and comes out again
+        env:
+          GIGRIG_SKIP_KERNEL_CHECK: "1"
+        run: |
+          linux/scarlett-controls.sh --yes
+          command -v fcp-server
+          test -f /usr/local/lib/udev/rules.d/99-fcp.rules
+          linux/scarlett-controls.sh --yes | tee again.txt
+          grep -q 'already installed at the checked version' again.txt
+          linux/scarlett-controls.sh --remove
+          if command -v fcp-server; then exit 1; fi
+
   # The spare drive (docs/spare-drive.md): the script that copies the whole system to a second drive
   # inside the rig computer is run here against pretend drives made out of files. It proves the copy,
   # that the copy could start a computer, and every refusal. It can never hold up the app: the script

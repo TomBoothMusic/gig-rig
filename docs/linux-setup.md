@@ -295,7 +295,8 @@ tried on the interface: it is the plan for the day it arrives, inside the shop's
 1. It needs **Linux kernel 6.14 or newer** (its controls use the kernel's "FCP" driver) and the
    small helper program **fcp-support**. Ubuntu 24.04's first kernel is older, so check with
    `uname -r` and move to a newer kernel first if needed. Sound itself is plain USB audio and
-   works without either; the helper is for gain, 48 V, Inst and the interface's own routing.
+   works without either; the helper is for gain, 48 V, Inst and the interface's own routing. The helper is
+   installed by `linux/scarlett-controls.sh` (below, "The Scarlett's controls").
 2. Set the interface's own routing **once** so that each of the computer's playback channels
    goes straight to an output: 1 to 4 to line outputs 1 to 4 (Out 1 to Out 4), 5 and 6 to headphone output 1 (IEM 1), 7 and 8 to
    headphone output 2 (IEM 2); and each input straight to the computer. The interface remembers
@@ -332,8 +333,31 @@ input socket by the CQ12T's wiring (vocal on socket 6, electric on 8, and so on)
 Scarlett those numbers are different, so each needs moving once: the channels' **From** on the
 Mixer screen, each effects chain's source, the tuner's socket and the looper's inputs. The
 neatest way is for the app to do the move in one step when it first sees the Scarlett, and
-that is best written with the interface on the bench, so it can be proved. Gain, 48 V and Inst
-from the app are a separate piece of work.
+that is best written with the interface on the bench, so it can be proved.
+
+### The Scarlett's controls (Gain, 48V and Inst from the app, 11 Dec 2026)
+
+*Built 11 Dec 2026; not yet tried on the real unit.* The app's **Gain** knob, **48V** and **Inst** buttons (a channel's
+Input page, `docs/mixer.md`, "Gain, 48V and Inst on the Scarlett") reach the Scarlett only while Focusrite's helper program
+**fcp-server** runs. Ubuntu does not include it, so a script builds it once from one fixed, checked version of its code
+(github.com/geoffreybennett/fcp-support). After that the computer starts it by itself whenever the Scarlett is plugged in
+or the computer starts. `linux/install.sh` runs this script by itself when it sees a Scarlett plugged in.
+
+1. **Not while playing**: starting the helper talks to the unit.
+2. Open **Terminal** and type:
+
+   ```
+   ~/gig-rig-code/linux/scarlett-controls.sh
+   ```
+
+   Answer **y**, and type your password if asked. It takes about two minutes the first time.
+3. It ends with `Card N: helper running, 4 Gain control(s) found`. Within a few seconds the app's Gain knobs stop saying
+   **Not ready**.
+4. To take it away again: `~/gig-rig-code/linux/scarlett-controls.sh --remove` (the app then shows **Not ready** and you use
+   the knobs on the unit).
+
+If it says the helper did not start, `journalctl -u fcp-server@N -n 40` (N from the message) shows why; paste that to Claude.
+The app's report (**PREAMP GAIN**) says which card it found and which controls, or in a sentence why it cannot reach them.
 
 Note: the app's tests and looper were written around the CQ's channel layout. They run on any
 interface, but some labels (like "the CQ's USB stereo channel") will not match the Scarlett.
@@ -467,6 +491,8 @@ Run `~/gig-rig-code/linux/rig-check.sh --save` first: it saves its output in
 | No screen lock, blanking, sleep, notification banners or GNOME Software updates | gsettings | rig |
 | No unattended upgrades or apt timers; snaps held | `/etc/apt/apt.conf.d/99gigrig-no-auto-updates`, systemd, `snap refresh --hold` | rig |
 
+| Only when a Scarlett 16i16, 18i16 or 18i20 4th gen is plugged in: runs `linux/scarlett-controls.sh --yes` (next table) | | both |
+
 `linux/install.sh --app-only` (what `linux/update.sh` runs) does only the **App** row, with no
 `sudo`. `linux/bootstrap.sh` installs git and curl (and gh if the code is private), clones the
 code to `~/gig-rig-code` and runs `install.sh`.
@@ -475,6 +501,20 @@ code to `~/gig-rig-code` and runs `install.sh`.
 spare drive and makes two partitions on it, and writes `/etc/gigrig-spare/spare-drive.conf`, `/var/lib/gigrig-spare/`,
 `/usr/local/sbin/gigrig-spare-drive` (a root-owned copy of the script) and `/etc/sudoers.d/gigrig-spare-drive` (the rig's user may run
 that copy with the one word `copy`, no password). Nothing on the main drive's own start-up set-up is changed (`docs/spare-drive.md`).
+
+`linux/scarlett-controls.sh` (run by `install.sh` when a Scarlett 4th gen is plugged in, or by hand; `--remove` undoes the install;
+the code copy stays):
+
+| What | Where |
+| --- | --- |
+| Packages `git`, `alsa-utils`, `build-essential`, `libasound2-dev`, `libsystemd-dev`, `libssl-dev`, `zlib1g-dev`, `libjson-c-dev`, `pkg-config` | apt |
+| fcp-support's code at commit `02be3c90` (checked) | `~/gigrig/fcp-support/` |
+| `fcp-server`, `fcp-tool` (its `make install`) | `/usr/local/bin/` |
+| `fcp-server@.service` (one per Scarlett card, runs as its own sandboxed user in group `audio`) | `/usr/local/lib/systemd/system/` |
+| udev rule that starts it for a Focusrite card, and makes the card's controls group `audio` | `/usr/local/lib/udev/rules.d/99-fcp.rules` |
+| fcp-server's data files (control names per model) | `/usr/local/share/fcp-server/` |
+| Its folder `/run/fcp-server` (made at each start) | `/etc/tmpfiles.d/fcp-server.conf` |
+| User added to `audio` (already, from `install.sh`) | |
 
 `linux/spike-look.sh` changes nothing (a look at speeds, sleep states, interrupts and threads while the app plays; `--deep` switches the kernel's tracer on for a minute and off again).
 

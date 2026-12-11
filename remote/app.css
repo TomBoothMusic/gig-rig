@@ -1697,6 +1697,11 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 .in-gain .gain-dial { position: relative; width: 110px; height: 110px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #3a3d42, #111 70%); border: 2px solid var(--line); }
 .in-gain .gain-dial i { position: absolute; left: 50%; top: 8px; width: 4px; height: 30px; margin-left: -2px; border-radius: 2px; background: var(--muted, #888); transform-origin: 50% 47px; transform: rotate(-135deg); }
 .in-gain .gk.gk-size-L .gk-dial { --d: 150px; }
+/* 48V and Inst under the Gain knob (11 Dec 2026): 48V lit red while on, as on a desk. */
+.pre-sws { display: flex; gap: 8px; }
+.pre-sw { min-width: 60px; padding: 6px 10px; font-weight: 700; }
+.pre-sw.on { background: var(--accent, #2d7); color: #000; }
+.pre-sw.p48.on { background: #d33; color: #fff; }
 
 /* A send that is Pre (Tom, 7 Dec 2026): on a monitor's or a fill's sends each channel strip has a thin line under its fader, red and
    reading PRE when that channel's send there is taken before its fader. Post leaves it dark, so the strips keep one height. */

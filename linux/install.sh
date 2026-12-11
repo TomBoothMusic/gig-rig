@@ -587,6 +587,14 @@ APT::Periodic::AutocleanInterval "0";' || true
 fi
 
 # ---------------------------------------------------------------------------
+# The Scarlett's Gain, 48 V and Inst from the app (11 Dec 2026): Focusrite's helper fcp-server, built by its own
+# script, only when a Scarlett 16i16, 18i16 or 18i20 4th gen is plugged in (docs/linux-setup.md, "The Scarlett's controls").
+if [ "$APP_ONLY" -eq 0 ] && grep -qsE '^1235:821[bcd]$' /proc/asound/card*/usbid; then
+    say "The Scarlett's controls"
+    "$SCRIPT_DIR/scarlett-controls.sh" --yes || note "The Scarlett's helper did not install. Run $SCRIPT_DIR/scarlett-controls.sh by itself to see why."
+fi
+
+# ---------------------------------------------------------------------------
 say "Done"
 
 echo "   Installed build: $label"

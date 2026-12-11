@@ -329,8 +329,10 @@ song: moving one later does not move loops already recorded.
 
 ### Gain: the interface's own preamp knob, beside Trim (7 December 2026)
 
-*Built as a place-holder. No interface can be set from the rig yet, so on every rig today the Gain
-knob is dimmed and says **No control**. Nothing is lost by that: Trim works as it always has.*
+*Built as a place-holder on 7 December. Since 11 December the rig can set the **Scarlett 18i16** (and the 16i16 and
+18i20, 4th gen) on the rig computer: Gain, **48V** and **Inst** (see "Gain, 48V and Inst on the Scarlett" below).
+**Not yet tried on the real unit.** On every other interface (the CQ, the laptop on Windows) the knob is dimmed and says
+**No control**, and Trim works as it always has.*
 
 **Trim** is a sum the rig does on sound that is already inside it. **Gain** is the knob on the
 interface's microphone preamp, before the sound is turned into numbers. If Gain is too low the
@@ -383,12 +385,53 @@ against a pretend interface):
 - With the mixer off the rig leaves the preamps alone.
 - Gain never changes a sum inside the rig: a rig that sets a Gain sends every return exactly what a
   rig with no control sends. Only the interface's own preamp changes.
-- **48 V** (phantom power) has no switch on any screen yet. Tom's rule for when it gets one: the app
-  asks "are you sure" before 48 V switches on, every time, so loading an act must never switch it on
-  by itself.
+- **48 V** (phantom power) is never saved. Tom's rule: the app asks "are you sure" before 48 V switches
+  on, every time, so loading an act never switches it on (see below).
 
 **The report** has a **PREAMP GAIN** part: "no control", or the interface's name and each socket's
-gain. A channel's line in the MIXER part adds `preamp gain` once one is saved.
+Gain, Inst and 48 V. A channel's line in the MIXER part adds `preamp gain` and `Line` or `Inst` once saved.
+
+#### Gain, 48V and Inst on the Scarlett (11 December 2026)
+
+*Built the night Tom's Scarlett 18i16 arrived. Proven against a pretend Scarlett in the self-test only, until it is tried
+on the real unit.*
+
+**What you need once on the rig computer.** The Scarlett's settings only reach programs while Focusrite's small helper
+program (**fcp-server**) runs. Ubuntu does not include it, so `linux/scarlett-controls.sh` builds and installs it
+(`docs/linux-setup.md`, "The Scarlett's controls"). After that the computer starts it by itself. Without it the Gain knob
+says **Not ready** and the rig says why in a sentence (and in the report).
+
+**Where it is.** A channel's page, **Input**: the **Gain** knob, and under it two buttons, **48V** and **Inst**. Each button
+is only there when that input of the Scarlett has the switch (on the 18i16: 48V on inputs 1 to 4, Inst on 1 and 2; the line
+inputs 5 to 8 have neither, and no Gain).
+
+- **Gain** works as the rules above say: what you set is saved with the act and sent to the Scarlett. The Scarlett has 70
+  steps of about 1 dB from 0 to 69 dB, so the rig sends the nearest step.
+- **The Scarlett's own knob.** The rig reads the Scarlett back a few times a second. If you turn the gain on the unit itself
+  (or its Auto Gain moves it), on a channel whose Gain the rig has set, **the act takes the new figure**, the way a digital
+  desk's scene holds what its preamp knob says; nothing is sent back to undo it. On a channel whose Gain was never set from
+  the rig, the knob only shows the unit's figure with **(unit)** after it.
+- **Inst** switches that input between line level and instrument level (the electric on input 1). It is **saved with the
+  act** like Gain (`inst=` in the channel's part of the file, written only once set); never set, the input is left as it is.
+- **48V** lights red while on. **Pressing it to switch on always asks first** ("Switch 48 V on for In 3? ..."): condenser
+  mics need it, it can harm a ribbon mic, and some line gear does not want it. Pull the channel down first, it thumps.
+  Switching off asks nothing. **48 V is never saved in an act, a song or the rig's memory file, and the rig refuses an order
+  to switch it on that did not ask**, so no act load, song or remote can ever switch it on (checks). What the button shows is
+  the Scarlett's own state, read back. (The Scarlett can keep 48 V on across a power cycle by itself if its "phantom power
+  persistence" is on in Focusrite's own settings; the rig does not change that.)
+- **In-ear channels** have none of these: they share their voice's input.
+
+**Which input is which.** The rig's In 1 is the Scarlett's input 1, and so on, while the Scarlett's own routing of inputs to
+the computer is its default (inputs 1 to 8 first). That has not been checked on the unit yet.
+
+**How it works** (for a later Claude): `src/ScarlettPreamps.*` looks for fcp-server's ALSA controls by name,
+`Line In N Gain Capture Volume`, `Line In N Phantom Power Capture Switch` and `Line In N Level Capture Enum` (`Line`/`Inst`),
+on the card whose name the sound device carries, through alsa-lib's control calls (no program is started). It looks again
+every two seconds while it finds none (the helper starts after the app at switch-on, or restarts). `PreampControl::follow`
+(a few times a second, message thread) sends what the act wants and takes in what the unit's knobs did. Remote: `mix.ch`
+keys `inst` (true/false) and `phantom` (true needs `"sure": true`); state per channel `gainNow`, `phantomOk`, `phantom`,
+`instOk`, `inst`, `instNow`, and `mixer.preamp.status`. Checks: part `gain` (`src/PreampSelfTest.cpp`, a pretend card with
+fcp-server's own names and ranges).
 
 **If the chosen interface turns out not to be controllable from Linux** (Tom: "I'd probably just
 stick with Trim"): nothing has to be taken out for the rig to be right, because with no backend the

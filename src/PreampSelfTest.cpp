@@ -2,10 +2,12 @@
 #include "Pedal.h"
 #include "PreampControl.h"
 #include "RemoteApi.h"
+#include "ScarlettPreamps.h"
 #include "SongBook.h"
 
 #include <cmath>
 #include <functional>
+#include <map>
 #include <vector>
 
 // Checks for the interface's preamp Gain (7 Dec 2026, src/PreampControl.h, docs/mixer.md "Gain"), run by the automatic
@@ -30,6 +32,48 @@ namespace
         Socket socket (int s) const override                { return s >= 0 && s < 4 ? Socket { true, 0.0f, 60.0f, s < 2 } : Socket {}; }
         bool setGain (int s, float db) override             { told->push_back ({ s, db }); return s != refuseSocket; }
         bool setPhantom (int, bool) override                { ++*phantoms; return true; }
+    };
+
+    /** A pretend Scarlett 18i16 card, with the controls fcp-server makes (names and ranges from its fcp-alsa-map-821c.json):
+        Line In 1 to 4 have Gain (0 to 70 steps, 0 to 69 dB) and 48 V, Line In 1 and 2 have Line / Inst. `helper` false =
+        fcp-server not running: the card is there with none of them. */
+    struct PretendCard final : CardControls
+    {
+        struct Control { Info info; long value = 0; };
+        bool there = true, helper = true;
+        int opens = 0;
+        std::map<juce::String, Control> controls;
+        std::vector<std::pair<juce::String, long>> writes;
+
+        PretendCard()
+        {
+            for (int s = 0; s < 4; ++s)
+            {
+                Info g;
+                g.exists = true; g.kind = Info::Kind::integer; g.min = 0; g.max = 70; g.hasDb = true; g.minDb = 0.0f; g.maxDb = 69.0f;
+                controls[ScarlettPreamps::gainControl (s)] = { g, 10 };
+                Info p;
+                p.exists = true; p.kind = Info::Kind::boolean;
+                controls[ScarlettPreamps::phantomControl (s)] = { p, 0 };
+                if (s < 2)
+                {
+                    Info l;
+                    l.exists = true; l.kind = Info::Kind::enumerated; l.items = { "Line", "Inst" };
+                    controls[ScarlettPreamps::instControl (s)] = { l, 0 };
+                }
+            }
+            Info clock;
+            clock.exists = true; clock.kind = Info::Kind::enumerated; clock.items = { "Internal", "S/PDIF" };
+            controls["Clock Source Clock Source"] = { clock, 0 };
+        }
+
+        bool live (const juce::String& n) const     { return there && (helper || n.startsWith ("Clock")) && controls.count (n) > 0; }
+        bool open() override                        { ++opens; return there; }
+        juce::String cardName() const override      { return "Scarlett 18i16 4th Gen (card 1)"; }
+        Info info (const juce::String& n) const override   { return live (n) ? controls.at (n).info : Info {}; }
+        bool read (const juce::String& n, long& v) override { if (! live (n)) return false; v = controls[n].value; return true; }
+        bool write (const juce::String& n, long v) override { if (! live (n)) return false; controls[n].value = v; writes.push_back ({ n, v }); return true; }
+        int writesTo (const juce::String& part) const { int k = 0; for (const auto& w : writes) k += w.first.contains (part) ? 1 : 0; return k; }
     };
 }
 
@@ -191,7 +235,7 @@ void runPreampSelfTest (const std::function<void (bool, const juce::String&)>& c
         check (moved && onlyGain, "gain: a channel that moves to another socket takes its Gain to that socket's preamp, and a fader or Trim that moves tells no preamp anything");
         check (askedOnce, "gain: an interface that does not take a figure is asked once, not again and again, and the report counts it");
         check (page && preamps.reportText (mixer.setup()).contains ("Pretend interface"), "gain: the page is told which channels have a Gain the rig can set, its range, and the interface's name");
-        check (phantoms == 0, "gain: nothing here ever switches 48 V (Tom's rule: the app asks first, every time; no screen has the switch yet)");
+        check (phantoms == 0, "gain: setting Gain, moving sockets and faders never switches 48 V (Tom's rule: only a screen switches it, after asking)");
 
         // An act saved before Gain, loaded on a rig that has control: no preamp moves.
         const auto before = told.size();
@@ -209,6 +253,142 @@ void runPreampSelfTest (const std::function<void (bool, const juce::String&)>& c
         engine.tick();
         check (! preamps.hasControl() && told.size() == before && mixer.setup().channel[0].gainDb == 28.0f && mixer.actText().contains ("gain=28.00"),
                "gain: when the interface goes there is no control again, nothing more is sent, and the act keeps its Gain");
+    }
+
+    // ---- the Scarlett backend (11 Dec 2026), against a pretend card with fcp-server's own control names ----
+    {
+        check (makeScarlettPreamps ("Simulated device") == nullptr && makeScarlettPreamps ("Scarlett 2i2 USB, USB Audio") == nullptr
+                 && makeScarlettPreamps ("CQ12T, USB Audio") == nullptr,
+               "gain: only a Scarlett 16i16, 18i16 or 18i20 (the 4th gen units Focusrite's helper knows) is given the Scarlett backend");
+
+        AudioEngine engine;
+        engine.openSimulated (96000.0, 64, 16, 16);
+        engine.mixer().setPresetRoot (root.getChildFile ("Mixer"));
+        PedalInput pedal;
+        SongBook book (engine, songDir, presetDir);
+        RemoteApi api (engine, pedal, book);
+        const auto cmd = [&api] (const juce::String& json) { return api.command (juce::JSON::parse (json)); };
+
+        auto cardOwned = std::make_unique<PretendCard>();
+        auto* card = cardOwned.get();
+        card->helper = false;
+        auto scarlettOwned = std::make_unique<ScarlettPreamps> ("Scarlett 18i16 4th Gen", std::move (cardOwned));
+        auto* scarlett = scarlettOwned.get();
+        scarlett->lookAgainMs = 0;
+
+        auto& mixer = engine.mixer();
+        auto& preamps = engine.preamps();
+        mixer.setOn (true);
+        auto s = defaultMixerSetup();
+        for (auto& ch : s.channel)
+            ch.on = false;
+        for (int c = 0; c < 3; ++c)
+        {
+            s.channel[(size_t) c].on = true;
+            s.channel[(size_t) c].socket = c == 2 ? 4 : c;     // channel 1 on In 1, channel 2 on In 2, channel 3 on In 5 (a line input: no preamp)
+        }
+        s.channel[0].gainDb = 30.0f;
+        mixer.setAll (s);
+        preamps.setBackend (std::move (scarlettOwned));
+        engine.tick();
+
+        // fcp-server not running: the rig says so, offers nothing and writes nothing.
+        const auto early = cmd (R"({"op":"mix.ch","c":0,"key":"gain","value":40})");
+        const auto earlyState = api.state();
+        check (preamps.hasControl() && preamps.status().contains ("fcp-server") && ! fine (early) && early["error"].toString().contains ("fcp-server")
+                 && card->writes.empty() && ! (bool) channelOf (earlyState, 0)["gainOk"] && earlyState["mixer"]["preamp"]["status"].toString().contains ("fcp-server")
+                 && preamps.reportText (mixer.setup()).contains ("NOT READY"),
+               "gain: a Scarlett whose helper program (fcp-server) is not running is named, says in a sentence that the helper is needed, takes no order and is told nothing");
+
+        // The helper starts after the app (it does at every switch-on): the rig finds the controls by itself.
+        card->helper = true;
+        engine.tick();
+        const auto a = preamps.forChannel (mixer.setup(), 0), line = preamps.forChannel (mixer.setup(), 2);
+        const bool found = preamps.status().isEmpty() && a.gain && a.phantom && a.inst && a.minDb == 0.0f && a.maxDb == 69.0f
+                             && ! line.gain && ! line.phantom && ! line.inst && preamps.forChannel (mixer.setup(), 1).inst;
+        // ... and the act's saved Gain for channel 1 goes out at once: 30 dB is step 30 / 69 * 70 = 30.43, so 30.
+        const bool savedSent = card->controls[ScarlettPreamps::gainControl (0)].value == 30 && card->writesTo ("Gain") == 1;
+        check (found && savedSent, "gain: once the helper runs the rig finds Gain on In 1 to 4 (0 to 69 dB), 48 V on In 1 to 4 and Inst on In 1 and 2 from the card's own controls, none on a line input, and sends the act's saved Gain");
+
+        // A Gain from the page: 34.5 dB = step 35, written once.
+        const auto g = cmd (R"({"op":"mix.ch","c":0,"key":"gain","value":34.5})");
+        engine.tick();
+        engine.tick();
+        check (fine (g) && card->controls[ScarlettPreamps::gainControl (0)].value == 35 && card->writesTo ("Gain") == 2,
+               "gain: a Gain set on the page reaches the Scarlett as the nearest of its steps (34.5 dB = step 35 of 70), once");
+
+        // Tom turns the knob on the unit: the act takes it, and nothing is sent back to fight him.
+        card->controls[ScarlettPreamps::gainControl (0)].value = 40;
+        card->controls[ScarlettPreamps::gainControl (1)].value = 50;     // channel 2's Gain was never set from the rig
+        engine.tick();
+        engine.tick();
+        const auto st = api.state();
+        const auto c0 = channelOf (st, 0), c1 = channelOf (st, 1);
+        const float took = mixer.setup().channel[0].gainDb;
+        check (std::abs (took - 40.0f * 69.0f / 70.0f) < 0.01f && card->writesTo ("Gain") == 2 && preamps.takenFromUnitCount() == 1
+                 && mixer.setup().channel[1].gainDb == gainNotSet && ! (bool) c1["gainSet"] && std::abs ((double) c1["gainNow"] - 50.0 * 69.0 / 70.0) < 0.01
+                 && std::abs ((double) c0["gainNow"] - (double) took) < 0.01,
+               "gain: a Gain turned on the unit itself is read back and taken into the act (a desk's way), nothing is sent back to undo it, and a channel never set from the rig only shows the unit's figure");
+
+        // Inst: saved with the act, sent to the unit; refused where the socket has none.
+        const auto inst = cmd (R"({"op":"mix.ch","c":0,"key":"inst","value":true})");
+        const auto noInst = cmd (R"({"op":"mix.ch","c":2,"key":"inst","value":true})");
+        engine.tick();
+        check (fine (inst) && card->controls[ScarlettPreamps::instControl (0)].value == 1 && mixer.actText().contains ("\ninst=1\n")
+                 && (int) channelOf (api.state(), 0)["inst"] == 1 && (bool) channelOf (api.state(), 0)["instNow"]
+                 && ! fine (noInst) && mixer.setup().channel[2].inst == instNotSet,
+               "gain: Inst set on the page is saved with the act (inst=1) and switches the unit's input to Inst; a socket with no Inst setting refuses it");
+
+        // 48 V: refused unless the page asked; then switched; never saved; off needs no question.
+        const auto blunt = cmd (R"({"op":"mix.ch","c":1,"key":"phantom","value":true})");
+        const bool stayedOff = card->controls[ScarlettPreamps::phantomControl (1)].value == 0;
+        const auto asked = cmd (R"({"op":"mix.ch","c":1,"key":"phantom","value":true,"sure":true})");
+        engine.tick();
+        const bool on = card->controls[ScarlettPreamps::phantomControl (1)].value == 1 && (bool) channelOf (api.state(), 1)["phantom"]
+                          && ! mixer.actText().containsIgnoreCase ("phantom") && ! mixer.stateText().containsIgnoreCase ("phantom");
+        const auto off = cmd (R"({"op":"mix.ch","c":1,"key":"phantom","value":false})");
+        const auto lineIn = cmd (R"({"op":"mix.ch","c":2,"key":"phantom","value":true,"sure":true})");
+        check (! fine (blunt) && blunt["error"].toString().contains ("question") && stayedOff && fine (asked) && on
+                 && fine (off) && card->controls[ScarlettPreamps::phantomControl (1)].value == 0 && ! fine (lineIn),
+               "gain: 48 V is refused unless the page says it asked first (Tom's rule), switches on once it did, is never written in the act or the rig's memory file, switches off with no question, and a line input has none");
+
+        // An act load can never switch 48 V on: not one with Gains and Inst, not one that says "phantom" anywhere.
+        const int phantomWrites = card->writesTo ("Phantom");
+        auto loud = defaultMixerSetup();
+        for (int c = 0; c < 4; ++c)
+        {
+            loud.channel[(size_t) c].on = true;
+            loud.channel[(size_t) c].socket = c;
+            loud.channel[(size_t) c].gainDb = 20.0f;
+            loud.channel[(size_t) c].inst = c < 2 ? 0 : instNotSet;
+        }
+        mixer.setAll (loud);
+        Mixer withWords;
+        withWords.setAll (loud);
+        mixer.loadStateText (withWords.stateText().replace ("inst=0", "inst=0\nphantom=1\n48v=1"));
+        mixer.setOn (true);         // a whole set-up written as a file carries the mixer's own on/off: keep it on for this check
+        engine.tick();
+        engine.tick();
+        check (card->writesTo ("Phantom") == phantomWrites && card->controls[ScarlettPreamps::phantomControl (0)].value == 0
+                 && card->controls[ScarlettPreamps::gainControl (3)].value == 20 && card->controls[ScarlettPreamps::instControl (0)].value == 0,
+               "gain: loading an act sets its Gains and Inst on the unit but never switches 48 V, whatever the file says");
+
+        // The helper restarts (its controls go and come back): the rig looks again and carries on, without resending.
+        const int before = (int) card->writes.size();
+        card->helper = false;
+        engine.tick();
+        const bool noticed = preamps.status().isNotEmpty();
+        card->helper = true;
+        engine.tick();
+        engine.tick();
+        check (noticed && preamps.status().isEmpty() && (int) card->writes.size() == before && preamps.forChannel (mixer.setup(), 0).gain,
+               "gain: when the Scarlett's helper restarts the rig notices, finds the controls again by itself and does not send the act again");
+
+        const auto report = preamps.reportText (mixer.setup());
+        check (report.contains ("Scarlett 18i16 4th Gen (card 1)") && report.contains ("the unit has") && report.contains ("48 V off") && report.contains ("Line")
+                 && report.contains ("Controls found: Gain on 4, 48 V on 4, Inst on 2"),
+               "gain: the report names the Scarlett's card, what it found, and each input's Gain, Inst and 48 V as the unit has them");
+        juce::ignoreUnused (scarlett);
     }
 
     // ---- Gain is the interface's knob: it changes no sample inside the rig ----

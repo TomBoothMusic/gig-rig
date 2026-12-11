@@ -1,17 +1,16 @@
 #include "PreampControl.h"
+#include "ScarlettPreamps.h"
 
 namespace gigrig
 {
 
 std::unique_ptr<PreampBackend> makePreampBackend (const juce::String& deviceName)
 {
-    // No interface's preamps can be set from the rig yet (7 Dec 2026): none is bought, and none is proven on Linux.
-    // The first real backend goes here, chosen by the device's name. Tom's lean (7 Dec 2026) is the Focusrite Scarlett 18i16
-    // 4th gen, whose preamps are ALSA mixer controls on Linux (kernel 6.14+, the FCP driver): a backend that reads the card's
-    // controls for its sockets and ranges and writes them. The MOTU UltraLite mk5 (a WebSocket on its own USB network link)
-    // is the fallback. Project memory "interface-linux-gain" has what is known of each.
-    //     if (deviceName.containsIgnoreCase ("...")) return std::make_unique<...>();
-    juce::ignoreUnused (deviceName);
+    // One line per make of interface the rig can set, chosen by the device's name. Project memory "interface-linux-gain"
+    // has what is known of others (the MOTU UltraLite mk5 through a WebSocket on its own USB network link, the RME UCX II).
+    if (auto scarlett = makeScarlettPreamps (deviceName))
+        return scarlett;
+
     return nullptr;
 }
 
@@ -19,6 +18,10 @@ void PreampControl::setBackend (std::unique_ptr<PreampBackend> b)
 {
     backend = std::move (b);
     sent = notSent();
+    instSent = instNotSent();
+
+    if (backend != nullptr)
+        backend->poll();        // looks for the unit's preamps now, so the first screen already knows
 }
 
 int PreampControl::channelFor (const MixerSetup& setup, int socket) noexcept
@@ -61,6 +64,9 @@ juce::String PreampControl::refusal (const MixerSetup& setup, int c) const
     if (c < 0 || c >= numMixChannels)
         return "There is no channel with that number.";
 
+    if (const auto why = backend->status(); why.isNotEmpty())
+        return why;
+
     const auto& ch = setup.channel[(size_t) c];
 
     if (ch.iem != 0)
@@ -75,10 +81,127 @@ juce::String PreampControl::refusal (const MixerSetup& setup, int c) const
     return {};
 }
 
-void PreampControl::follow (const MixerSetup& setup, bool mixerOn)
+juce::String PreampControl::phantomRefusal (const MixerSetup& setup, int c) const
 {
-    if (backend == nullptr || ! mixerOn)
+    if (backend == nullptr)
+        return "The rig cannot switch this interface's 48 V. Use the 48V button on the interface itself.";
+    if (c < 0 || c >= numMixChannels)
+        return "There is no channel with that number.";
+    if (const auto why = backend->status(); why.isNotEmpty())
+        return why;
+
+    const auto& ch = setup.channel[(size_t) c];
+    if (ch.iem != 0)
+        return "An in-ear channel shares its socket with a voice: switch 48 V on that voice's channel.";
+    if (ch.socket < 0)
+        return "This channel is on no socket. Choose its socket first (From).";
+    if (! backend->socket (ch.socket).phantom)
+        return "In " + juce::String (ch.socket + 1) + " has no 48 V the rig can switch.";
+    if (const int speaker = channelFor (setup, ch.socket); speaker >= 0 && speaker != c)
+        return "Channel " + juce::String (speaker + 1) + " is on the same socket and switches its 48 V.";
+    return {};
+}
+
+juce::String PreampControl::instRefusal (const MixerSetup& setup, int c) const
+{
+    if (backend == nullptr)
+        return "The rig cannot switch this interface's Inst. Use the INST button on the interface itself.";
+    if (c < 0 || c >= numMixChannels)
+        return "There is no channel with that number.";
+    if (const auto why = backend->status(); why.isNotEmpty())
+        return why;
+
+    const auto& ch = setup.channel[(size_t) c];
+    if (ch.iem != 0)
+        return "An in-ear channel shares its socket with a voice: set Inst on that voice's channel.";
+    if (ch.socket < 0)
+        return "This channel is on no socket. Choose its socket first (From).";
+    if (! backend->socket (ch.socket).inst)
+        return "In " + juce::String (ch.socket + 1) + " has no Inst setting the rig can switch.";
+    if (const int speaker = channelFor (setup, ch.socket); speaker >= 0 && speaker != c)
+        return "Channel " + juce::String (speaker + 1) + " is on the same socket and sets its Inst.";
+    return {};
+}
+
+juce::String PreampControl::setPhantom (const MixerSetup& setup, int c, bool on, bool sure)
+{
+    if (const auto no = phantomRefusal (setup, c); no.isNotEmpty())
+        return no;
+
+    const int socket = setup.channel[(size_t) c].socket;
+
+    // Tom's rule (7 Dec 2026): the app asks before 48 V switches on, every time. The page asks; an order that does not
+    // say it asked is refused, so nothing (an act, a song, a remote that forgot) can switch it on by itself.
+    if (on && ! sure)
+        return "48 V is switched on only after the question is answered: condenser mics need it, and it can harm a ribbon mic or some line gear on In "
+             + juce::String (socket + 1) + ".";
+
+    ++phantoms;
+    if (! backend->setPhantom (socket, on))
+    {
+        ++failures;
+        return "The interface did not take the 48 V switch on In " + juce::String (socket + 1) + ".";
+    }
+
+    return {};
+}
+
+PreampBackend::Reading PreampControl::readingFor (const MixerSetup& setup, int c) const
+{
+    if (backend == nullptr || c < 0 || c >= numMixChannels)
+        return {};
+
+    const auto& ch = setup.channel[(size_t) c];
+    if (ch.socket < 0 || ch.iem != 0)
+        return {};
+
+    return backend->read (ch.socket);
+}
+
+void PreampControl::follow (Mixer& mixer)
+{
+    if (backend == nullptr || ! mixer.isOn())
         return;
+
+    backend->poll();
+
+    // First what the unit did by itself: a Gain or Inst turned on the unit, on a channel the rig has set, goes into the act.
+    for (int s = 0; s < numMixSockets; ++s)
+    {
+        const int c = channelFor (mixer.setup(), s);
+        if (c < 0)
+            continue;
+
+        const auto now = backend->read (s);
+        if (! now.known || ! (now.gainMoved || now.instMoved))
+            continue;
+
+        auto ch = mixer.setup().channel[(size_t) c];
+        bool took = false;
+
+        if (now.gainMoved && ch.gainDb >= 0.0f)
+        {
+            ch.gainDb = juce::jlimit (minGainDb, maxGainDb, now.gainDb);
+            sent[(size_t) s] = ch.gainDb;
+            took = true;
+        }
+
+        if (now.instMoved && ch.inst >= 0)
+        {
+            ch.inst = now.inst ? 1 : 0;
+            instSent[(size_t) s] = ch.inst;
+            took = true;
+        }
+
+        if (took)
+        {
+            ++fromUnit;
+            mixer.setChannel (c, ch);
+        }
+    }
+
+    // Then what the act wants and the unit was not yet told.
+    const auto& setup = mixer.setup();
 
     for (int s = 0; s < numMixSockets; ++s)
     {
@@ -86,22 +209,28 @@ void PreampControl::follow (const MixerSetup& setup, bool mixerOn)
         if (c < 0)
             continue;
 
-        const float wanted = setup.channel[(size_t) c].gainDb;
-        if (wanted < 0.0f)
-            continue;                       // never set: the preamp is left as it is
-
         const auto can = backend->socket (s);
-        if (! can.gain)
-            continue;
+        const auto& ch = setup.channel[(size_t) c];
 
-        const float db = juce::jlimit (can.minDb, can.maxDb, wanted);
-        if (std::abs (db - sent[(size_t) s]) < 0.01f)
-            continue;
+        if (const float wanted = ch.gainDb; wanted >= 0.0f && can.gain)     // never set: the preamp is left as it is
+        {
+            const float db = juce::jlimit (can.minDb, can.maxDb, wanted);
+            if (std::abs (db - sent[(size_t) s]) >= 0.01f)
+            {
+                sent[(size_t) s] = db;          // also when the unit refuses: asked once, not again and again
+                ++sends;
+                if (! backend->setGain (s, db))
+                    ++failures;
+            }
+        }
 
-        sent[(size_t) s] = db;              // also when the unit refuses: asked once, not again and again
-        ++sends;
-        if (! backend->setGain (s, db))
-            ++failures;
+        if (ch.inst >= 0 && can.inst && ch.inst != instSent[(size_t) s])
+        {
+            instSent[(size_t) s] = ch.inst;
+            ++sends;
+            if (! backend->setInst (s, ch.inst != 0))
+                ++failures;
+        }
     }
 }
 
@@ -121,19 +250,44 @@ juce::String PreampControl::reportText (const MixerSetup& setup) const
         return t;
     }
 
-    t << "Gain from the rig: " << backend->name() << ". Sent " << sends << " time(s), " << failures << " not taken.\n";
+    t << "Gain from the rig: " << backend->name() << ". Sent " << sends << " time(s), " << failures << " not taken, "
+      << phantoms << " 48 V switch(es), " << fromUnit << " change(s) taken from the unit's own knobs.\n";
+    if (const auto why = backend->status(); why.isNotEmpty())
+        t << "  NOT READY: " << why << "\n";
+    t << backend->detail();
 
     for (int s = 0; s < numMixSockets; ++s)
     {
         const auto can = backend->socket (s);
-        const int c = channelFor (setup, s);
-        if (! can.gain || c < 0)
+        if (! can.gain && ! can.phantom && ! can.inst)
             continue;
 
-        const float g = setup.channel[(size_t) c].gainDb;
-        t << "  In " << (s + 1) << " (channel " << (c + 1) << "): "
-          << (g < 0.0f ? juce::String ("never set, left as the interface has it") : juce::String (juce::jlimit (can.minDb, can.maxDb, g), 1) + " dB")
-          << ", range " << juce::String (can.minDb, 0) << " to " << juce::String (can.maxDb, 0) << " dB\n";
+        const int c = channelFor (setup, s);
+        const auto now = backend->read (s);
+        t << "  In " << (s + 1) << (c >= 0 ? " (channel " + juce::String (c + 1) + ")" : juce::String (" (no channel)")) << ":";
+
+        if (can.gain)
+        {
+            const float g = c >= 0 ? setup.channel[(size_t) c].gainDb : gainNotSet;
+            t << " Gain " << (g < 0.0f ? juce::String ("never set") : juce::String (juce::jlimit (can.minDb, can.maxDb, g), 1) + " dB")
+              << " (range " << juce::String (can.minDb, 0) << " to " << juce::String (can.maxDb, 0) << " dB";
+            if (now.known)
+                t << ", the unit has " << juce::String (now.gainDb, 1) << " dB";
+            t << ")";
+        }
+
+        if (can.inst)
+        {
+            const int i = c >= 0 ? setup.channel[(size_t) c].inst : instNotSet;
+            t << ", " << (i < 0 ? juce::String ("Line/Inst never set") : juce::String (i != 0 ? "Inst" : "Line"));
+            if (now.known)
+                t << " (the unit has " << (now.inst ? "Inst" : "Line") << ")";
+        }
+
+        if (can.phantom)
+            t << ", 48 V " << (now.known ? juce::String (now.phantom ? "ON" : "off") : juce::String ("unknown"));
+
+        t << "\n";
     }
 
     return t;
