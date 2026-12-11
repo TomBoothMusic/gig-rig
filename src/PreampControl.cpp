@@ -1,6 +1,8 @@
 #include "PreampControl.h"
 #include "ScarlettPreamps.h"
 
+#include <algorithm>
+
 namespace gigrig
 {
 
@@ -19,6 +21,8 @@ void PreampControl::setBackend (std::unique_ptr<PreampBackend> b)
     backend = std::move (b);
     sent = notSent();
     instSent = instNotSent();
+    declined = {};
+    pending.clear();
 
     if (backend != nullptr)
         backend->poll();        // looks for the unit's preamps now, so the first screen already knows
@@ -123,18 +127,25 @@ juce::String PreampControl::instRefusal (const MixerSetup& setup, int c) const
     return {};
 }
 
-juce::String PreampControl::setPhantom (const MixerSetup& setup, int c, bool on, bool sure)
+juce::String PreampControl::setPhantom (Mixer& mixer, int c, bool on, bool sure)
 {
+    const auto& setup = mixer.setup();
     if (const auto no = phantomRefusal (setup, c); no.isNotEmpty())
         return no;
 
     const int socket = setup.channel[(size_t) c].socket;
 
-    // Tom's rule (7 Dec 2026): the app asks before 48 V switches on, every time. The page asks; an order that does not
-    // say it asked is refused, so nothing (an act, a song, a remote that forgot) can switch it on by itself.
+    // Tom's rule: the app asks before 48 V switches on. The page asks; an order that does not say it asked is refused,
+    // so nothing (a remote that forgot, a stray order) can switch it on by itself.
     if (on && ! sure)
         return "48 V is switched on only after the question is answered: condenser mics need it, and it can harm a ribbon mic or some line gear on In "
              + juce::String (socket + 1) + ".";
+
+    auto ch = setup.channel[(size_t) c];
+    ch.phantom = on ? 1 : 0;            // saved with the act (Tom, 12 Dec 2026)
+    mixer.setChannel (c, ch);
+    declined[(size_t) socket] = false;
+    pending.erase (std::remove (pending.begin(), pending.end(), socket), pending.end());
 
     ++phantoms;
     if (! backend->setPhantom (socket, on))
@@ -144,6 +155,32 @@ juce::String PreampControl::setPhantom (const MixerSetup& setup, int c, bool on,
     }
 
     return {};
+}
+
+juce::String PreampControl::answerPhantom (bool go)
+{
+    if (backend == nullptr || pending.empty())
+        return "No 48 V is waiting to be switched on.";
+
+    juce::String done;
+    for (const int s : pending)
+    {
+        if (go)
+        {
+            ++phantoms;
+            if (! backend->setPhantom (s, true))
+                ++failures;
+        }
+        else
+        {
+            declined[(size_t) s] = true;
+        }
+
+        done << (done.isEmpty() ? "" : ", ") << "In " << (s + 1);
+    }
+
+    pending.clear();
+    return go ? "48 V on: " + done + "." : "48 V left off: " + done + ". Press 48V on the channel when you want it.";
 }
 
 PreampBackend::Reading PreampControl::readingFor (const MixerSetup& setup, int c) const
@@ -173,7 +210,7 @@ void PreampControl::follow (Mixer& mixer)
             continue;
 
         const auto now = backend->read (s);
-        if (! now.known || ! (now.gainMoved || now.instMoved))
+        if (! now.known || ! (now.gainMoved || now.instMoved || now.phantomMoved))
             continue;
 
         auto ch = mixer.setup().channel[(size_t) c];
@@ -193,6 +230,12 @@ void PreampControl::follow (Mixer& mixer)
             took = true;
         }
 
+        if (now.phantomMoved && ch.phantom >= 0)       // the 48V button on the unit itself
+        {
+            ch.phantom = now.phantom ? 1 : 0;
+            took = true;
+        }
+
         if (took)
         {
             ++fromUnit;
@@ -202,6 +245,7 @@ void PreampControl::follow (Mixer& mixer)
 
     // Then what the act wants and the unit was not yet told.
     const auto& setup = mixer.setup();
+    std::vector<int> wanted;
 
     for (int s = 0; s < numMixSockets; ++s)
     {
@@ -231,6 +275,29 @@ void PreampControl::follow (Mixer& mixer)
             if (! backend->setInst (s, ch.inst != 0))
                 ++failures;
         }
+
+        // 48 V: the act's "off" is obeyed at once; its "on" only ever waits for Tom's Continue (never switched on here).
+        if (const auto unit = backend->read (s); ch.phantom >= 0 && can.phantom && unit.known)
+        {
+            if (ch.phantom == 0 && unit.phantom)
+            {
+                ++phantoms;
+                if (! backend->setPhantom (s, false))
+                    ++failures;
+            }
+            else if (ch.phantom == 1 && ! unit.phantom && ! declined[(size_t) s])
+            {
+                wanted.push_back (s);
+            }
+        }
+    }
+
+    if (wanted != pending)
+    {
+        const bool newOnes = std::any_of (wanted.begin(), wanted.end(), [this] (int s) { return std::find (pending.begin(), pending.end(), s) == pending.end(); });
+        pending = wanted;
+        if (newOnes)
+            ++askNumber;            // a question the screens have not asked yet
     }
 }
 
@@ -285,7 +352,15 @@ juce::String PreampControl::reportText (const MixerSetup& setup) const
         }
 
         if (can.phantom)
-            t << ", 48 V " << (now.known ? juce::String (now.phantom ? "ON" : "off") : juce::String ("unknown"));
+        {
+            const int p = c >= 0 ? setup.channel[(size_t) c].phantom : instNotSet;
+            t << ", 48 V " << (now.known ? juce::String (now.phantom ? "ON" : "off") : juce::String ("unknown"))
+              << (p < 0 ? " (act: never set)" : p != 0 ? " (act: on)" : " (act: off)");
+            if (std::find (pending.begin(), pending.end(), s) != pending.end())
+                t << ", WAITING for Continue";
+            else if (declined[(size_t) s] && p == 1)
+                t << ", left off (Not now)";
+        }
 
         t << "\n";
     }

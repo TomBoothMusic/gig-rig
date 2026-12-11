@@ -339,20 +339,21 @@ void runPreampSelfTest (const std::function<void (bool, const juce::String&)>& c
                  && ! fine (noInst) && mixer.setup().channel[2].inst == instNotSet,
                "gain: Inst set on the page is saved with the act (inst=1) and switches the unit's input to Inst; a socket with no Inst setting refuses it");
 
-        // 48 V: refused unless the page asked; then switched; never saved; off needs no question.
+        // 48 V pressed on a channel: refused unless the page asked; then switched and saved with the act; off needs no question.
         const auto blunt = cmd (R"({"op":"mix.ch","c":1,"key":"phantom","value":true})");
-        const bool stayedOff = card->controls[ScarlettPreamps::phantomControl (1)].value == 0;
+        const bool stayedOff = card->controls[ScarlettPreamps::phantomControl (1)].value == 0 && mixer.setup().channel[1].phantom == instNotSet;
         const auto asked = cmd (R"({"op":"mix.ch","c":1,"key":"phantom","value":true,"sure":true})");
         engine.tick();
         const bool on = card->controls[ScarlettPreamps::phantomControl (1)].value == 1 && (bool) channelOf (api.state(), 1)["phantom"]
-                          && ! mixer.actText().containsIgnoreCase ("phantom") && ! mixer.stateText().containsIgnoreCase ("phantom");
+                          && mixer.actText().contains ("\nphantom=1\n") && (int) channelOf (api.state(), 1)["phantomAct"] == 1;
         const auto off = cmd (R"({"op":"mix.ch","c":1,"key":"phantom","value":false})");
+        engine.tick();
+        const bool offSaved = card->controls[ScarlettPreamps::phantomControl (1)].value == 0 && mixer.actText().contains ("\nphantom=0\n");
         const auto lineIn = cmd (R"({"op":"mix.ch","c":2,"key":"phantom","value":true,"sure":true})");
-        check (! fine (blunt) && blunt["error"].toString().contains ("question") && stayedOff && fine (asked) && on
-                 && fine (off) && card->controls[ScarlettPreamps::phantomControl (1)].value == 0 && ! fine (lineIn),
-               "gain: 48 V is refused unless the page says it asked first (Tom's rule), switches on once it did, is never written in the act or the rig's memory file, switches off with no question, and a line input has none");
+        check (! fine (blunt) && blunt["error"].toString().contains ("question") && stayedOff && fine (asked) && on && fine (off) && offSaved && ! fine (lineIn),
+               "gain: 48V pressed on a channel is refused unless the page says it asked first, switches on once it did and is saved with the act (phantom=1), switches off with no question (phantom=0), and a line input has none");
 
-        // An act load can never switch 48 V on: not one with Gains and Inst, not one that says "phantom" anywhere.
+        // An act that wants 48 V on (Tom, 12 Dec 2026): NEVER switched on by itself. One question for all its inputs, asked once.
         const int phantomWrites = card->writesTo ("Phantom");
         auto loud = defaultMixerSetup();
         for (int c = 0; c < 4; ++c)
@@ -362,16 +363,55 @@ void runPreampSelfTest (const std::function<void (bool, const juce::String&)>& c
             loud.channel[(size_t) c].gainDb = 20.0f;
             loud.channel[(size_t) c].inst = c < 2 ? 0 : instNotSet;
         }
-        mixer.setAll (loud);
+        loud.channel[0].phantom = 1;
+        loud.channel[2].phantom = 1;
+        loud.channel[3].phantom = 0;
+        card->controls[ScarlettPreamps::phantomControl (3)].value = 1;  // on at the unit: an act that says off switches it off at once
         Mixer withWords;
         withWords.setAll (loud);
-        mixer.loadStateText (withWords.stateText().replace ("inst=0", "inst=0\nphantom=1\n48v=1"));
+        mixer.loadStateText (withWords.stateText());
         mixer.setOn (true);         // a whole set-up written as a file carries the mixer's own on/off: keep it on for this check
         engine.tick();
         engine.tick();
-        check (card->writesTo ("Phantom") == phantomWrites && card->controls[ScarlettPreamps::phantomControl (0)].value == 0
-                 && card->controls[ScarlettPreamps::gainControl (3)].value == 20 && card->controls[ScarlettPreamps::instControl (0)].value == 0,
-               "gain: loading an act sets its Gains and Inst on the unit but never switches 48 V, whatever the file says");
+        const int askedOnce = preamps.phantomAskNumber();
+        engine.tick();
+        const auto question = api.live()["ask48"];
+        const bool waits = card->controls[ScarlettPreamps::phantomControl (0)].value == 0 && card->controls[ScarlettPreamps::phantomControl (2)].value == 0
+                             && card->controls[ScarlettPreamps::phantomControl (3)].value == 0 && card->writesTo ("Phantom") == phantomWrites + 1
+                             && preamps.pendingPhantom() == std::vector<int> { 0, 2 } && preamps.phantomAskNumber() == askedOnce && askedOnce > 0
+                             && (int) question["n"] == askedOnce && question["text"].toString().startsWith ("48V will be active on In 1")
+                             && question["text"].toString().contains (" and In 3") && preamps.reportText (mixer.setup()).contains ("WAITING for Continue")
+                             && card->controls[ScarlettPreamps::gainControl (3)].value == 20 && card->controls[ScarlettPreamps::instControl (0)].value == 0;
+        check (waits, "gain: an act that holds 48V on never switches it on by itself: it sets its Gains and Inst, switches off a 48V it holds off, and asks ONE question for all its inputs (\"48V will be active on In 1 ... and In 3\"), once");
+
+        const auto go = cmd (R"({"op":"mix.phantomGo","value":true})");
+        engine.tick();
+        engine.tick();
+        const bool continued = fine (go) && card->controls[ScarlettPreamps::phantomControl (0)].value == 1 && card->controls[ScarlettPreamps::phantomControl (2)].value == 1
+                                 && preamps.pendingPhantom().empty() && api.live()["ask48"].isVoid() && preamps.phantomAskNumber() == askedOnce
+                                 && ! fine (cmd (R"({"op":"mix.phantomGo","value":true})"));
+        check (continued, "gain: Continue switches on every 48V the act asked for, the question goes, and it is not asked again");
+
+        // The 48V button on the unit itself: taken into the act, and no question comes back for it.
+        card->controls[ScarlettPreamps::phantomControl (0)].value = 0;
+        engine.tick();
+        engine.tick();
+        check (mixer.setup().channel[0].phantom == 0 && preamps.pendingPhantom().empty() && preamps.phantomAskNumber() == askedOnce,
+               "gain: 48V switched off on the unit itself is taken into the act, and the rig does not ask to switch it on again");
+
+        // Not now: left off, not asked again until that channel's 48V is pressed.
+        auto again = mixer.setup();
+        again.channel[1].phantom = 1;
+        mixer.setAll (again);
+        mixer.setOn (true);
+        engine.tick();
+        const int secondAsk = preamps.phantomAskNumber();
+        const auto later = cmd (R"({"op":"mix.phantomGo","value":false})");
+        engine.tick();
+        engine.tick();
+        check (secondAsk == askedOnce + 1 && fine (later) && card->controls[ScarlettPreamps::phantomControl (1)].value == 0 && preamps.pendingPhantom().empty()
+                 && preamps.phantomAskNumber() == secondAsk && preamps.reportText (mixer.setup()).contains ("left off (Not now)"),
+               "gain: Not now leaves the 48V off and the question is not asked again");
 
         // The helper restarts (its controls go and come back): the rig looks again and carries on, without resending.
         const int before = (int) card->writes.size();
@@ -385,7 +425,7 @@ void runPreampSelfTest (const std::function<void (bool, const juce::String&)>& c
                "gain: when the Scarlett's helper restarts the rig notices, finds the controls again by itself and does not send the act again");
 
         const auto report = preamps.reportText (mixer.setup());
-        check (report.contains ("Scarlett 18i16 4th Gen (card 1)") && report.contains ("the unit has") && report.contains ("48 V off") && report.contains ("Line")
+        check (report.contains ("Scarlett 18i16 4th Gen (card 1)") && report.contains ("the unit has") && report.contains ("48 V ON") && report.contains ("Line")
                  && report.contains ("Controls found: Gain on 4, 48 V on 4, Inst on 2"),
                "gain: the report names the Scarlett's card, what it found, and each input's Gain, Inst and 48 V as the unit has them");
         juce::ignoreUnused (scarlett);

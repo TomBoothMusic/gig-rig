@@ -291,6 +291,13 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             check (refusedOff && muted && live, "remote: Mute inputs is switched on and off from the page, every screen is told while it is on, and with the mixer off it says why not");
         }
 
+        // The 48 V question (12 Dec 2026): with no interface the rig can set, nothing waits, nothing is asked, and the answer is refused.
+        {
+            const auto r = cmd ("{\"op\":\"mix.phantomGo\",\"value\":true}");
+            check (! fine (r) && api.live()["ask48"].isVoid() && api.state()["mixer"]["preamp"]["ask48"].isVoid(),
+                   "remote: with no interface the rig can set there is no 48V question, and answering one is refused");
+        }
+
         // The FOH fader (10 Dec 2026): its level and mute from the page.
         {
             const bool wasOn = mixer.isOn();

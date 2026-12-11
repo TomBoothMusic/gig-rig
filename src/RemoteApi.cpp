@@ -360,6 +360,7 @@ juce::var RemoteApi::mixerJson()
         p->setProperty ("name", engine.preamps().name());
         p->setProperty ("show", engine.preamps().hasControl() || PreampControl::showWithoutControl);
         p->setProperty ("status", engine.preamps().status());      // empty, or why the interface's controls cannot be reached yet (11 Dec 2026)
+        p->setProperty ("ask48", ask48());
         m->setProperty ("preamp", juce::var (p));
     }
     m->setProperty ("warnings", strings (mixer.warnings()));
@@ -394,6 +395,7 @@ juce::var RemoteApi::mixerJson()
             // 48 V: never saved, only the unit's own state (Tom's rule: the page asks before switching it on, every time).
             o->setProperty ("phantomOk", can.phantom);
             o->setProperty ("phantom", unit.known && unit.phantom);
+            o->setProperty ("phantomAct", ch.phantom);         // what the act holds: -1 never set, 0 off, 1 on (12 Dec 2026)
             // Inst: saved with the act like Gain (-1 never set), and what the unit has now.
             o->setProperty ("instOk", can.inst);
             o->setProperty ("inst", ch.inst);
@@ -1063,6 +1065,31 @@ juce::var RemoteApi::state()
     return juce::var (s);
 }
 
+/** The 48 V question as the screens draw it: n (ask once per number), the sockets and the sentence. Null when nothing waits. */
+juce::var RemoteApi::ask48() const
+{
+    const auto& waiting = engine.preamps().pendingPhantom();
+    if (waiting.empty())
+        return {};
+
+    const auto& now = engine.mixer().setup();
+    juce::StringArray where;
+    juce::Array<juce::var> sockets;
+    for (const int s : waiting)
+    {
+        const int c = PreampControl::channelFor (now, s);
+        where.add ("In " + juce::String (s + 1) + (c >= 0 ? " (" + engine.mixer().channelName (c) + ")" : juce::String()));
+        sockets.add (s + 1);
+    }
+
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("n", engine.preamps().phantomAskNumber());
+    o->setProperty ("s", sockets);
+    o->setProperty ("text", "48V will be active on " + where.joinIntoString (", ", 0, where.size() - 1)
+                              + (where.size() > 1 ? " and " + where[where.size() - 1] : where[0]) + ".");
+    return juce::var (o);
+}
+
 juce::var RemoteApi::live()
 {
     auto* l = obj();
@@ -1439,6 +1466,10 @@ juce::var RemoteApi::live()
         ro->setProperty ("can", recover != nullptr);
         ro->setProperty ("done", recover == nullptr || recover->settled());
         l->setProperty ("recover", juce::var (ro));
+
+        // The one 48 V question (12 Dec 2026, src/PreampControl.h): only there while sockets wait for Continue.
+        if (! engine.preamps().pendingPhantom().empty())
+            l->setProperty ("ask48", ask48());
 
         // The spare drive (docs/spare-drive.md): only there once one is set up on this computer. The rig decides every word.
         if (spare != nullptr)
@@ -2231,6 +2262,16 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
     }
 
     // The FOH fader (10 Dec 2026): the level and the mute over everything that goes to the audience.
+    // The one 48 V question (Tom, 12 Dec 2026): an act, or the rig's memory at a start, wants 48 V on where the unit has it off.
+    // value true = Continue (switches them on), false = Not now (left off). Nothing else ever switches 48 V on.
+    if (op == "mix.phantomGo")
+    {
+        if (engine.preamps().pendingPhantom().empty())
+            return "No 48 V is waiting to be switched on.";
+        answer = engine.preamps().answerPhantom ((bool) c.getProperty ("value", false));
+        return {};
+    }
+
     if (op == "mix.foh")
     {
         const auto key = c.getProperty ("key", {}).toString();
@@ -2287,10 +2328,10 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         }
         else if (key == "phantom")
         {
-            // 48 V (11 Dec 2026): straight to the unit, never saved. Switching on needs "sure": true, which the page sends
-            // only after Tom has answered its question (his rule, 7 Dec 2026: the app asks first, every time).
+            // 48 V (11 Dec 2026; saved with the act since 12 Dec, Tom's change). Switching on needs "sure": true, which the page
+            // sends only after Tom has answered its question (his rule: the app asks first).
             const bool on = (bool) value;
-            if (const auto no = engine.preamps().setPhantom (now, i, on, (bool) c.getProperty ("sure", false)); no.isNotEmpty())
+            if (const auto no = engine.preamps().setPhantom (mixer, i, on, (bool) c.getProperty ("sure", false)); no.isNotEmpty())
                 return no;
 
             answer = on ? "48 V on." : "48 V off.";

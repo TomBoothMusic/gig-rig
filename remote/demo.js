@@ -1160,6 +1160,8 @@ GR.makeDemoRig = (data) =>
                 if (c.on && ! m.on) return fail ('The mixer is off, so there is nothing to mute here.');
                 m.inMute = !! c.on;
                 return ok (m.inMute ? 'Inputs muted. Loops, break music and Bluetooth carry on.' : 'Inputs live again.');
+            case 'mix.phantomGo':
+                return fail ('No 48 V is waiting to be switched on.');     // the pretend rig has no interface it can set, so it never asks
             case 'mix.foh':
                 if (! m.foh) m.foh = { level: 0, mute: false };
                 if (c.key === 'level') { m.foh.level = Math.max (-90, Math.min (10, Number (c.value) || 0)); return ok(); }

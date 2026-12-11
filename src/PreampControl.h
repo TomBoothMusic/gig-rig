@@ -3,6 +3,7 @@
 #include "Mixer.h"
 
 #include <array>
+#include <vector>
 #include <memory>
 
 namespace gigrig
@@ -36,11 +37,14 @@ namespace gigrig
     knob, the rig's sums are the same whatever it says (a check). Message thread only.
 
     48 V (phantom power) and Inst (11 Dec 2026, with the first real backend, the Scarlett's: src/ScarlettPreamps.h).
-    48 V is NOT saved anywhere: it is the unit's own switch, read back from it, and only ever switched from a screen.
-    Tom's rule (7 Dec 2026): THE APP ASKS BEFORE 48 V SWITCHES ON, every time, so the order to switch it on is refused
-    unless it says the question was answered (setPhantom's `sure`), and an act load can never switch it on (a check).
-    Switching it off needs no question. Inst (the instrument setting of a socket) IS saved with the act, as Gain is
-    (MixChannelSetup::inst, act key `inst=`, written only once set; never set = the socket is left as it is).
+    Both are saved with the act (MixChannelSetup::inst and ::phantom, act keys `inst=` and `phantom=`, written only once
+    set; never set = the socket is left as it is). 48 V since 12 Dec 2026, Tom's change: "I'd prefer 48v be saved with the
+    act and have a popup that says 48v will be active on input 1. Continue". So 48 V is NEVER switched on by itself:
+    an act (or the rig's memory at a start) that wants it on where the unit has it off puts the socket on a list
+    (pendingPhantom), every screen shows ONE question ("48V will be active on In 1", Continue / Not now), and only
+    Continue (answerPhantom) switches it on. Not now leaves it off until that channel's 48V is pressed or the app
+    starts again. An act that wants it OFF switches it off at once. A press of the 48V button on a channel still asks
+    before switching on (the page), and the order is refused unless it says it asked (setPhantom's `sure`) (checks).
 
     The unit's own knobs: the rig reads the preamps back a few times a second (PreampBackend::read). A Gain or Inst turned
     on the unit itself, on a channel whose Gain or Inst the rig has set, is taken into the act, the way a digital desk's
@@ -71,7 +75,7 @@ struct PreampBackend
         bool phantom = false, inst = false;
         /** True once, at the read that first sees the unit's own Gain (or Inst) differ from what the rig last wrote there:
             someone turned the knob on the unit, or its Auto Gain moved it. Never true for a socket the rig has not written. */
-        bool gainMoved = false, instMoved = false;
+        bool gainMoved = false, instMoved = false, phantomMoved = false;
     };
 
     /** The interface's name, for the screens and the report. */
@@ -134,9 +138,16 @@ public:
     /** Empty when channel `c`'s Inst can be switched; else the sentence the screens show. */
     juce::String instRefusal (const MixerSetup&, int c) const;
 
-    /** Switches the 48 V of channel `c`'s socket. Switching ON is refused unless `sure` says Tom answered the question
-        (his rule: the app asks every time). Returns empty when done, else the sentence to show. Never saved. */
-    juce::String setPhantom (const MixerSetup&, int c, bool on, bool sure);
+    /** Switches the 48 V of channel `c`'s socket and saves it in the channel (the act). Switching ON is refused unless `sure`
+        says Tom answered the question. Returns empty when done, else the sentence to show. */
+    juce::String setPhantom (Mixer&, int c, bool on, bool sure);
+
+    /** The sockets (0-based) whose channel's act wants 48 V on while the unit has it off, waiting for Tom's Continue. */
+    const std::vector<int>& pendingPhantom() const noexcept { return pending; }
+    /** Goes up by one each time a new question is to be asked (the screens ask once per number). */
+    int phantomAskNumber() const noexcept                   { return askNumber; }
+    /** Tom's answer to the question: true switches every waiting socket's 48 V on, false leaves them off (Not now). */
+    juce::String answerPhantom (bool go);
 
     /** What the unit says channel `c`'s socket is set to (not known while there is no control). */
     PreampBackend::Reading readingFor (const MixerSetup&, int c) const;
@@ -158,6 +169,9 @@ private:
     std::unique_ptr<PreampBackend> backend;
     std::array<float, numMixSockets> sent = notSent();
     std::array<int, numMixSockets> instSent = instNotSent();
+    std::array<bool, numMixSockets> declined {};
+    std::vector<int> pending;
+    int askNumber = 0;
     int sends = 0, failures = 0, phantoms = 0, fromUnit = 0;
 
     static std::array<int, numMixSockets> instNotSent()     { std::array<int, numMixSockets> a {}; a.fill (-1); return a; }

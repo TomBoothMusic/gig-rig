@@ -702,8 +702,9 @@ function gainBox (c)
 }
 
 /** 48V and Inst under the Gain knob (11 Dec 2026, Tom: condenser mics, the electric's input). Shown only where the rig can
-    switch them on this interface. 48V is the unit's own state, never saved: switching it ON always asks first (Tom's rule,
-    7 Dec 2026), and the rig refuses an order that did not ask. Inst is saved with the act, as Gain is. */
+    switch them on this interface. Both are saved with the act (48V since 12 Dec 2026, Tom's change). The button shows the
+    unit's own 48 V; switching it ON always asks first, and the rig refuses an order that did not ask. An act that wants it
+    on asks once for all its inputs (askPhantom in core.js). */
 function preampSwitches (c)
 {
     const ch = GR.state.mixer.channels[c];

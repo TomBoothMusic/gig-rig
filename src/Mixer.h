@@ -158,8 +158,13 @@ struct MixChannelSetup
     float gainDb = gainNotSet;
     /** The interface's Line / Inst switch for this channel's socket (11 Dec 2026, src/PreampControl.h): 0 Line, 1 Inst,
         instNotSet (how every channel starts, and all an act saved before this holds) = never set, the socket is left as it is.
-        Like Gain it is only handed to the interface. 48 V is NOT here: it is never saved (Tom's rule, the app asks first). */
+        Like Gain it is only handed to the interface. */
     int inst = instNotSet;
+    /** 48 V on this channel's socket, saved with the act (Tom, 12 Dec 2026: "I'd prefer 48v be saved with the act and have a popup
+        that says 48v will be active on input 1. Continue"): 0 off, 1 on, instNotSet never set (left as the unit has it). An act
+        that says 1 NEVER switches it on by itself: the rig asks once ("48V will be active on In 1", Continue) and only Continue
+        switches it on (src/PreampControl.h). 0 switches it off at once. */
+    int phantom = instNotSet;
     bool mute = false;
     float faderDb = 0.0f;               // into the main mix
     float pan = 0.0f;                   // -1 left .. 1 right

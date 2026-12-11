@@ -87,6 +87,7 @@ private:
         Reading now;
         long gainWritten = -1;          // the step the rig last wrote (-1 = never), to tell the unit's own knob from the rig
         int instWritten = -1;
+        int phantomWritten = -1;
     };
 
     juce::String unitName;
