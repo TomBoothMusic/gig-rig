@@ -483,6 +483,9 @@ juce::var RemoteApi::mixerJson()
         o->setProperty ("ears", isEarsOutput (i) ? i - firstEarsOutput + 1 : 0);
         o->setProperty ("hasEars", isMonitorOutput (i) && mixer.earsLive (i - 1));
         o->setProperty ("inEars", mixer.outputInEars (i));
+        // The MON knob (11 Dec 2026): a monitor's knobEars says its board knob turns its in-ears, knobTo is the output it turns now.
+        o->setProperty ("knobEars", isMonitorOutput (i) && out.knobEars);
+        o->setProperty ("knobTo", isMonitorOutput (i) ? mixer.knobOutput (i) : -1);
         o->setProperty ("follow", out.follow);
         o->setProperty ("preFader", out.preFader);
         o->setProperty ("chain", chainJson (out.chain));
@@ -2294,6 +2297,7 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
                 return "On this interface the in-ears are always on, on their own two sockets: there is nothing to switch.";
             setMonitorInEars (out, (bool) value);
         }
+        else if (key == "knob" && isMonitorOutput (i))      out.knobEars = (bool) value;     // the MON knob: true = its in-ears
         else if (key == "follow" && isFillOutput (i))       out.follow = (bool) value;
         else if (key == "preFader" && i > 0)                out.preFader = (bool) value;
         else if (key == "mono")

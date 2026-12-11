@@ -947,6 +947,9 @@ function outputItems (o)
                     : h ('label', { class: 'inline' }, 'IEM', GR.toggle (!! out.inEars, (on) => { out.inEars = on; setOut ('inEars', on); }, 'In-ears')),
                 out.inEars ? m.channels.map ((ch, c) => ch.iem === o ? h ('label', { class: 'inline' }, 'IEM ch ' + (c + 1) + ' ' + ch.name,
                     GR.toggle (ch.on, (on) => { ch.on = on; GR.send ({ op: 'mix.ch', c, key: 'on', value: on }, true).then (() => GR.render()); }, ch.name)) : null) : null,
+                // The MON knob on the board (Tom, 11 Dec 2026): it turns the wedge or this monitor's in-ears. Only there while the in-ears are.
+                out.hasEars ? h ('div', { class: 'param' }, h ('label', { text: 'Knob' }),
+                    GR.select ([{ id: 0, label: 'Wedge' }, { id: 1, label: 'IEM' }], out.knobEars ? 1 : 0, (v) => { out.knobEars = v === '1'; setOut ('knob', out.knobEars); }, 'Knob')) : null,
                 // Pre or Post is each channel's own choice now, under the send's fader on the channel's Sends page (Tom, 7 Dec 2026).
                 h ('p', { class: 'hint', text: 'Pre or Post: under each send, on the channel\'s Sends page.' }) ] : null,
             // In-ears 1 or 2: the in-ear side of one monitor. Its in-ear channels on and off.

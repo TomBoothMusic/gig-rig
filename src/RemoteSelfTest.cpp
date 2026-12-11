@@ -1071,6 +1071,16 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                      && st["outSockets"].size() == 8 && st["outSockets"][0].toString() == "Out 1" && st["outSockets"][1].toString() == "Out 2"
                      && st["outSockets"][2].toString() == "Out 3" && st["outSockets"][3].toString() == "Out 4" && st["outSockets"][4].toString() == "IEM 1 L" && st["outSockets"][7].toString() == "IEM 2 R",
                    "remote: the page chooses the socket a monitor or a fill leaves on (Out 1 to Out 4 or none), and the one chosen has it to itself; with the rig's own sockets the two in-ears cannot be moved, no other output can take theirs or one the main mix is on, the main mix on one socket is one signal there and frees the other, a monitor cannot be switched to in-ears, and the sockets carry their names");
+            // The MON knob (Tom, 11 Dec 2026): mix.out knob turns a monitor's board knob over to its live in-ears and back; refused on any other output.
+            {
+                const bool over = fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"knob\",\"value\":true}")) && mixer.setup().output[1].knobEars
+                               && (bool) api.state()["mixer"]["outputs"][1]["knobEars"] && (int) api.state()["mixer"]["outputs"][1]["knobTo"] == firstEarsOutput;
+                const bool backOver = fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"knob\",\"value\":false}")) && ! mixer.setup().output[1].knobEars
+                                   && (int) api.state()["mixer"]["outputs"][1]["knobTo"] == 1;
+                const bool notOthers = ! fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"knob\",\"value\":true}"))
+                                    && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":5,\"key\":\"knob\",\"value\":true}"));
+                check (over && backOver && notOthers, "remote: the page sets whether a monitor's MON knob turns the wedge or its in-ears, and only a monitor has the choice");
+            }
             mixer.setMainLocked (was);
             mixer.setAll (keep);
         }

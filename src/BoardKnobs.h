@@ -19,6 +19,8 @@ namespace gigrig
     - ENC 1 is the FOH fader and its mute since 10 Dec 2026 (Tom; engraved FOH, until then MAIN and the main output's own level).
     - ENC 1 (FOH), ENC 2 (MON 1) and ENC 3 (MON 2) are level knobs (Tom, 6 Dec 2026): a click is 1 dB of the main
       output or that monitor, and a push mutes it and a second push brings it back. They need the mixer on.
+      A monitor set to "Knob: IEM" (MixOutputSetup::knobEars, Tom 11 Dec 2026) has its knob turn and mute its in-ears
+      output (In-ears 1 or 2) instead, while that output is on a socket; the report line then says IEM 1 or IEM 2.
     - ENC 2 held for one second is Mute inputs, for a set break, and held again brings them back
       (docs/mixer.md, "Mute inputs"; Tom, 5 Dec 2026).
     - ENC 3 held for one second starts a recording, and held again stops it (docs/recording.md).

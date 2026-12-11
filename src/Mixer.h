@@ -228,6 +228,10 @@ struct MixOutputSetup
         monitors and the fills alike, and apart from firstReturn and pair, which stay the test interface's wiring. */
     int rigSocket = rigSocketUsual;
     bool inEars = false;                // monitors: in-ears, not a wedge (the in-ear channels sound only then)
+    /** Monitors: the board's MON knob turns this monitor's in-ears output (In-ears 1 or 2) and not the wedge, while that output
+        is live (Tom, 11 Dec 2026: wired in-ears straight off the interface's headphone sockets have no belt pack to set them).
+        Only which output a knob turns: it changes nothing that is heard. Saved with the monitors set-up, key knob= (on Tom's disk). */
+    bool knobEars = false;
     bool follow = true;                 // fills: a copy of the main mix as the PA gets it; off = its own sends from each channel (an aux, a sub)
     fx::ChainModel chain;               // mixeq, notches, mixcomp, buscomp, tape, limiter, linedelay
 };
@@ -359,6 +363,12 @@ public:
     bool outputInEars (int o) const noexcept            { return isMonitorOutput (o) && ! mainLock && now.output[(size_t) o].inEars; }
     /** In-ears m (0 or 1) is on a socket, so it is the in-ear side of monitor m + 1 and that monitor is its wedge. */
     bool earsLive (int m) const noexcept                { return m >= 0 && m < numMixMonitors && outputSocket (firstEarsOutput + m) >= 0; }
+    /** The output monitor m's board knob (MON 1 = 1, MON 2 = 2) turns and mutes: its in-ears output when the monitor is set so
+        (knobEars) and that output is live, otherwise the monitor itself (on the CQ a monitor of Type IEM is the in-ears itself). */
+    int knobOutput (int m) const noexcept
+    {
+        return isMonitorOutput (m) && now.output[(size_t) m].knobEars && earsLive (m - 1) ? firstEarsOutput + m - 1 : m;
+    }
     /** Locked, an output just put on an Aux socket has it to itself: any other monitor or fill there goes to no socket. */
     void takeSocket (int o);
     /** The rig's four XLR sockets (Tom, 9 Dec 2026: "now that we only have 4 xlr outputs, the main channel should have a mono

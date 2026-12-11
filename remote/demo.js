@@ -41,7 +41,7 @@ GR.makeDemoRig = (data) =>
             rig.state.mixer.outSockets = ['Out 1', 'Out 2', 'Out 3', 'Out 4', 'IEM 1 L', 'IEM 1 R', 'IEM 2 L', 'IEM 2 R'];
             rig.state.mixer.rigSockets = true;
             Object.assign (outs[0], { locked: false, socket: 1, pair: true, connected: true });
-            [1, 2].forEach ((o) => { if (outs[o]) Object.assign (outs[o], { socket: 2 + o, pair: false, mono: true, connected: true, inEars: false, hasEars: true, ears: 0 }); });
+            [1, 2].forEach ((o) => { if (outs[o]) Object.assign (outs[o], { socket: 2 + o, pair: false, mono: true, connected: true, inEars: false, hasEars: true, ears: 0, knobEars: false, knobTo: o }); });
             [3, 4].forEach ((o) => { if (outs[o]) Object.assign (outs[o], { ears: 0 }); if (outs[o] && outs[o].socket > 0 && (outs[o].socket < 3 || outs[o].socket > 4)) Object.assign (outs[o], { socket: 0, connected: false }); });
             [5, 6].forEach ((o) => { if (outs[o]) Object.assign (outs[o], { name: 'In-ears ' + (o - 4), kind: 'In-ears ' + (o - 4), ears: o - 4, isFill: false, locked: true,
                                                                              socket: 5 + 2 * (o - 5), pair: true, mono: false, connected: true, follow: false, inEars: false }); });
@@ -1431,6 +1431,13 @@ GR.makeDemoRig = (data) =>
                 {
                     if (m.rigSockets) return fail ('On this interface the in-ears are always on, on their own two sockets: there is nothing to switch.');
                     o.inEars = !! c.value; o.mono = ! o.inEars; o.pair = o.inEars;      // setMonitorInEars
+                }
+                else if (c.key === 'knob' && c.o > 0 && ! o.isFill && ! o.ears)
+                {
+                    // The MON knob (11 Dec 2026): it turns the in-ears output of this monitor while that one is on a socket.
+                    o.knobEars = !! c.value;
+                    const ears = m.outputs.find ((y) => y.ears === c.o);
+                    o.knobTo = o.knobEars && ears && ears.connected ? m.outputs.indexOf (ears) : c.o;
                 }
                 else if (c.key === 'follow' && o.isFill) o.follow = !! c.value;
                 else if (c.key === 'preFader' && c.o > 0) o.preFader = !! c.value;
