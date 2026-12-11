@@ -1,0 +1,110 @@
+#pragma once
+
+#include "PreampControl.h"
+
+#include <array>
+#include <memory>
+
+namespace gigrig
+{
+
+/** The Focusrite Scarlett 16i16, 18i16 and 18i20 4th gen's preamps, set from the rig on Linux (11 Dec 2026; Tom bought
+    the 18i16; docs/mixer.md, "Gain", and docs/linux-setup.md, "The Scarlett's controls").
+
+    HOW LINUX REACHES THEM. The kernel (6.14 and later) has Focusrite's FCP driver, but the driver alone only carries
+    messages: the unit's settings appear as ALSA mixer controls only while Focusrite's helper program fcp-server runs
+    (github.com/geoffreybennett/fcp-support; started by udev for each Focusrite card once installed, which
+    linux/scarlett-controls.sh does). Without it ALSA shows next to nothing, and this backend says so in a sentence
+    (status()) instead of pretending. The names it looks for are fcp-server's own (its data file fcp-alsa-map-821c.json):
+
+        Line In N Gain Capture Volume            integer 0 to 70 steps, read as 0 to 69 dB through the control's dB range
+        Line In N Phantom Power Capture Switch   48 V on or off
+        Line In N Level Capture Enum             "Line" or "Inst"
+
+    N counts the unit's analogue inputs from 1, and the rig's input socket s (0-based) is Line In s + 1: that holds while
+    the unit's capture routing is its own default (PCM 1 to 8 = Analogue 1 to 8). Which inputs have which control is the
+    unit's own business (fcp-server makes only those it has), so nothing here lists them: a control that is not there is
+    a switch the rig does not offer.
+
+    The ALSA calls are behind CardControls, so the self-test stands a pretend card with the same names in its place
+    (part `gain`): that is the only test this file gets until it meets the real unit. Message thread only; nothing
+    here forks or starts a program, and nothing here is on the audio thread. */
+struct CardControls
+{
+    struct Info
+    {
+        bool exists = false;
+        enum class Kind { other, boolean, integer, enumerated } kind = Kind::other;
+        long min = 0, max = 0;              // an integer's range of steps
+        bool hasDb = false;
+        float minDb = 0.0f, maxDb = 0.0f;   // what those steps mean, when the control says
+        juce::StringArray items;            // an enumerated control's words
+    };
+
+    virtual ~CardControls() = default;
+
+    /** Finds the card and lists its controls again. False: there is no such card (now). */
+    virtual bool open() = 0;
+    /** Which card it found, for the report. */
+    virtual juce::String cardName() const = 0;
+    virtual Info info (const juce::String& control) const = 0;
+    virtual bool read (const juce::String& control, long& value) = 0;
+    virtual bool write (const juce::String& control, long value) = 0;
+};
+
+/** The card behind an ALSA device of that name ("<card name>, <device name>"), or nullptr where the build has no ALSA. */
+std::unique_ptr<CardControls> makeAlsaCardControls (const juce::String& deviceName);
+
+class ScarlettPreamps final : public PreampBackend
+{
+public:
+    ScarlettPreamps (juce::String unitName, std::unique_ptr<CardControls>);
+
+    static juce::String gainControl (int socket)    { return "Line In " + juce::String (socket + 1) + " Gain Capture Volume"; }
+    static juce::String phantomControl (int socket) { return "Line In " + juce::String (socket + 1) + " Phantom Power Capture Switch"; }
+    static juce::String instControl (int socket)    { return "Line In " + juce::String (socket + 1) + " Level Capture Enum"; }
+
+    /** How often a backend that found nothing looks again (fcp-server starting after the app, a unit plugged in late). */
+    int lookAgainMs = 2000;
+
+    juce::String name() const override              { return unitName; }
+    Socket socket (int s) const override;
+    bool setGain (int s, float db) override;
+    bool setPhantom (int s, bool on) override;
+    bool setInst (int s, bool on) override;
+    Reading read (int s) const override;
+    void poll() override;
+    juce::String status() const override;
+    juce::String detail() const override;
+
+private:
+    struct Sock
+    {
+        Socket can;
+        long min = 0, max = 0;          // the Gain control's steps
+        int instItem = -1;              // which word of the Level control is "Inst"
+        int lineItem = -1;
+        Reading now;
+        long gainWritten = -1;          // the step the rig last wrote (-1 = never), to tell the unit's own knob from the rig
+        int instWritten = -1;
+    };
+
+    juce::String unitName;
+    std::unique_ptr<CardControls> card;
+    std::array<Sock, numMixSockets> socks {};
+    bool cardFound = false, ready = false;
+    juce::uint32 lastLook = 0;
+    bool looked = false;
+    int lookCount = 0, readFailures = 0;
+
+    void look();
+    void readAll();
+    float dbOf (const Sock&, long step) const noexcept;
+    long stepOf (const Sock&, float db) const noexcept;
+};
+
+/** The Scarlett backend when `deviceName` is one of the 4th gen Scarletts fcp-server knows (16i16, 18i16, 18i20) and the
+    build has ALSA; else nullptr. */
+std::unique_ptr<PreampBackend> makeScarlettPreamps (const juce::String& deviceName);
+
+} // namespace gigrig

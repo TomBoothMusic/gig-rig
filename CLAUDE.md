@@ -220,16 +220,20 @@ sound out where it enters the channel, the tuner's way (`inputsOffNow` in `Mixer
 Bluetooth fader or a channel's own mute, and it is never saved: the rig always starts with it off** (checks in `BreakMusicSelfTest.cpp`).
 Order `mix.muteIn`, state `mixer.inMute`, live `inMute` (the red INPUTS MUTED chip on every screen); on the board, ENC 2 held (`BoardKnobs`).
 
-**Gain beside Trim** (7 Dec 2026, Tom's ask; `docs/mixer.md`, "Gain"; **no interface can be set yet, so every rig has "no control"**): the interface's
+**Gain beside Trim** (7 Dec 2026, Tom's ask; `docs/mixer.md`, "Gain"; since 11 Dec 2026 the Scarlett 4th gen on Linux can be set, below; every other rig has "no control"): the interface's
 own preamp gain per channel, `MixChannelSetup::gainDb` (`gainNotSet` = never set), act key `gain=` written only once set (on Tom's disk: never rename).
 `src/PreampControl.*` (no screen, message thread only; checks `src/PreampSelfTest.cpp`, part `gain`, against a pretend interface): a `PreampBackend`
-knows one make of interface, `makePreampBackend` picks it by the device's name and today returns none; `AudioEngine::tick` calls `follow`. The first
-real backend is expected to be the Scarlett 18i16 4th gen through ALSA mixer controls (kernel 6.14+ FCP driver; Tom's lean, 7 Dec 2026), MOTU the fallback:
-one new file and one line in `makePreampBackend`, nothing else. **No control must take no order, save nothing and send nothing; a channel never set leaves
+knows one make of interface, `makePreampBackend` picks it by the device's name; `AudioEngine::tick` calls `follow (Mixer&)`. **The Scarlett 16i16/18i16/18i20
+4th gen** (11 Dec 2026, Tom's 18i16; `docs/mixer.md`, "Gain, 48V and Inst on the Scarlett"; **not tried on the unit until Tom says so**): `src/ScarlettPreamps.*`
+finds fcp-server's ALSA controls by name (`Line In N Gain Capture Volume`, `... Phantom Power Capture Switch`, `... Level Capture Enum`) through alsa-lib behind
+`CardControls` (a pretend card in the checks); the helper is installed by `linux/scarlett-controls.sh` (pinned commit; `install.sh` runs it when a Scarlett is plugged in;
+CI builds it). Rig In N = unit Line In N. **Inst** is saved with the act (`MixChannelSetup::inst`, key `inst=`, written only once set, never rename). A Gain or Inst turned
+on the unit itself is taken into the act (only on a channel the rig has set). **48 V: never saved; `mix.ch` key `phantom` true is refused without `"sure": true`, which the
+page sends only after asking (Tom's rule); an act load never switches it on** (checks). Page: 48V and Inst buttons under Gain (`preampSwitches` in `remote/screens.js`).
+Another make: one new file and one line in `makePreampBackend`. **No control must take no order, save nothing and send nothing; a channel never set leaves
 its preamp alone (so an older act moves none); the mixer off sends nothing; setting a Gain changes no sample in the rig** (checks). Page: Gain knob left of
 Trim on a channel's Input page (`gainBox` in `remote/screens.js`, `mix.ch` key `gain`), dimmed "No control" without a backend; `showWithoutControl` false
-hides it everywhere (Tom: if the interface cannot be controlled he just uses Trim). **48 V: no switch yet; Tom's rule is that the app asks before it
-switches on, every time, so an act load must never switch it on.**
+hides it everywhere (Tom: if the interface cannot be controlled he just uses Trim).
 
 ## Recording
 

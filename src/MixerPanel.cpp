@@ -941,14 +941,14 @@ void MixerPanel::rebuildDetail()
         addSlider (0, 100, "Trim", -24.0, 24.0, 0.1, " dB", c.trimDb, 0.0, [change] (float v) { change ([v] (MixChannelSetup& n) { n.trimDb = v; }); });
 
         // The interface's own preamp Gain, beside Trim (Tom, 7 Dec 2026; src/PreampControl.h). While the rig cannot set this
-        // channel's Gain (today: always, no interface can be set) the slider is dimmed, cannot be moved and says "No control".
+        // channel's Gain (every interface but a Scarlett 4th gen on Linux) the slider is dimmed, cannot be moved and says "No control".
         // "Gain (unset)": never set from the rig, so the preamp is as the interface has it until this is moved.
         if (auto& preamps = engine.preamps(); c.iem == 0 && (preamps.hasControl() || PreampControl::showWithoutControl))
         {
             const auto can = preamps.forChannel (now, index);
             auto* gain = addSlider (0, 100, can.gain && c.gainDb < 0.0f ? "Gain (unset)" : "Gain", can.gain ? can.minDb : 0.0, can.gain ? can.maxDb : 1.0, can.gain ? 0.5 : 1.0, " dB",
                                     can.gain ? juce::jlimit (can.minDb, can.maxDb, c.gainDb) : 0.0f, can.gain ? can.minDb : 0.0,
-                                    [this, change] (float v) { change ([v] (MixChannelSetup& n) { n.gainDb = v; }); engine.preamps().follow (mixer.setup(), mixer.isOn()); });
+                                    [this, change] (float v) { change ([v] (MixChannelSetup& n) { n.gainDb = v; }); engine.preamps().follow (mixer); });
             if (! can.gain)
             {
                 gain->setEnabled (false);

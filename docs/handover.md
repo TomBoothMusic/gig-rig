@@ -253,12 +253,14 @@ Latest build seen published: **build-370**.
 - **Not yet on real hardware:** the plywood test board and the board check, the footswitch
   screens (bench and sun tests), the board's kick pad, the page turner, screen dimming, Bluetooth
   on its own fader, the rebuilt chord bass played live, crash recovery mid-set.
-- **The Scarlett 18i16 is not bought.** The output sockets are built for it (since 9 Dec 2026 any
+- **The Scarlett 18i16 is bought (11 Dec 2026) and on the W1.** The output sockets are built for it (since 9 Dec 2026 any
   output on any of Out 1 to Out 4, the main mix in mono on one socket, saved with the venue: `MixOutputSetup::rigSocket`,
-  `Mixer::setRigSocket`, `docs/mixer.md` "The output sockets"; unproven on a real interface); the move of the
-  input sockets, its latency, and the Gain knob's driver (one new file and one line in
-  `makePreampBackend`, `src/PreampControl.*`) wait for the real unit. 48 V has no switch yet and
-  must ask every time.
+  `Mixer::setRigSocket`, `docs/mixer.md` "The output sockets"; unproven on the unit); the move of the input sockets and its
+  latency are owed. **Gain, 48V and Inst from the app** (11 Dec 2026): `src/ScarlettPreamps.*` behind `src/PreampControl.*`,
+  through Focusrite's helper fcp-server (`linux/scarlett-controls.sh`); proven only against a pretend card until tried on the
+  unit. Traps: 48 V is never saved and an order to switch it on is refused without `"sure": true` (Tom's rule, checks); the
+  rig's In N is assumed to be the unit's Line In N; a Gain turned on the unit is taken into the act. `docs/mixer.md`, "Gain,
+  48V and Inst on the Scarlett".
 - **Enclosure:** Rev C drawings are in the project files; the main screen is not bought and the
   enclosure is not redrawn for it until Tom says go.
 - **The starter manual** (`docs/starter-manual.md`) is a first chapter and outlines.

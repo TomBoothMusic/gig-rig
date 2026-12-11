@@ -137,6 +137,22 @@ for name in CQ Scarlett Focusrite UltraLite MOTU Fireface RME; do
 done
 [ "$found" -eq 1 ] || warn "No CQ12T or Scarlett seen (plug it in by USB, switch it on, run this again)"
 
+# The Scarlett 4th gen's Gain, 48 V and Inst from the app need Focusrite's helper fcp-server (linux/scarlett-controls.sh; 11 Dec 2026).
+for f in /proc/asound/card*/usbid; do
+    [ -r "$f" ] || continue
+    case "$(cat "$f")" in
+        1235:821b|1235:821c|1235:821d)
+            n="$(basename "$(dirname "$f")" | sed 's/^card//')"
+            if ! command -v fcp-server > /dev/null 2>&1; then
+                warn "Scarlett on card $n: its helper fcp-server is not installed, so the app cannot set Gain, 48V or Inst (run linux/scarlett-controls.sh)"
+            elif systemctl is-active --quiet "fcp-server@$n"; then
+                pass "Scarlett on card $n: helper running, $(amixer -c "$n" controls 2>/dev/null | grep -c 'Gain Capture Volume' || true) Gain control(s)"
+            else
+                warn "Scarlett on card $n: helper installed but not running (journalctl -u fcp-server@$n -n 40)"
+            fi ;;
+    esac
+done
+
 for card in /proc/asound/card*/stream0; do
     [ -f "$card" ] || continue
     name="$(head -1 "$card")"

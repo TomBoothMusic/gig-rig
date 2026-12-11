@@ -1339,7 +1339,9 @@ GR.makeDemoRig = (data) =>
                 if (! ch) return fail ('There is no channel with that number.');
                 if (k === 'fader') ch.fader = level (c.value); else if (k === 'mute') ch.mute = !! c.value; else if (k === 'pan') ch.pan = num (c.value, -1, 1);
                 else if (k === 'trim') ch.trim = num (c.value, -24, 24);
-                else if (k === 'gain') return fail ('The rig cannot set this interface\'s Gain. Set it on the interface itself and use Trim here.');     // the pretend rig has no control, like every rig today
+                else if (k === 'gain') return fail ('The rig cannot set this interface\'s Gain. Set it on the interface itself and use Trim here.');     // the pretend rig has no control, like every rig but a Scarlett 4th gen on Linux
+                else if (k === 'inst') return fail ('The rig cannot switch this interface\'s Inst. Use the INST button on the interface itself.');
+                else if (k === 'phantom') return fail ('The rig cannot switch this interface\'s 48 V. Use the 48V button on the interface itself.');
                 else if (k === 'on') { ch.on = !! c.value; recFiles(); }
                 else if (/^mon[01]$/.test (k)) ch.mon[Number (k[3])] = level (c.value); else if (/^fx[0-3]$/.test (k)) ch.fx[Number (k[2])] = level (c.value);
                 else if (/^fill[0-3]$/.test (k)) { ch.fill = ch.fill || []; while (ch.fill.length < 4) ch.fill.push (m.offDb); ch.fill[Number (k[4])] = level (c.value); }

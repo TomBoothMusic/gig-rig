@@ -414,7 +414,7 @@ private:
     RigLock lockCore;       // before the kick pad, which keeps a pointer to it
     KickPad kickCore;
     BreakMusic breakCore;
-    PreampControl preampCore;       // the interface's preamp Gain (7 Dec 2026): no interface can be set yet
+    PreampControl preampCore;       // the interface's preamp Gain, 48 V and Inst (7 and 11 Dec 2026): the Scarlett 4th gen on Linux, else none
     BluetoothChannel btCore;        // Bluetooth on its own fader (5 Dec 2026)
     std::vector<float> musicL, musicR;      // the break music and the Bluetooth fader together, when both sound
     Tuner tunerCore;
