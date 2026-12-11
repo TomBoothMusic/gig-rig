@@ -301,8 +301,14 @@ tried on the interface: it is the plan for the day it arrives, inside the shop's
    headphone output 2 (IEM 2); and each input straight to the computer. The interface remembers
    it. (In the `alsa-scarlett-gui` program this is the Routing window's **Direct** preset;
    check that the headphone outputs land on 5 to 8, and fix by hand if not.)
+   **Take it out of Easy Start first** (11 Dec 2026, Tom's unit): a new Scarlett comes up as a
+   USB stick ("Easy Start") and is held to 48 kHz. Switch it off, hold the **48V** button while
+   switching it on, then switch it off and on again.
 3. In the app: **Audio device** the Scarlett (the ALSA line that ends **Direct hardware device
    without any conversions**), **Rate 96 kHz**, **Buffer 128** for now.
+   At 96 kHz it has 16 inputs and 14 outputs, at 48 kHz 20 and 18; the app names the most and,
+   if the interface refuses them, opens with fewer and says so in the report's "Channels:" line
+   (every socket the rig uses is among the first eight, so nothing is lost).
 4. Run the latency and glitch tests (Part D). The figure to beat is the CQ's 9.3 ms; the hope
    is 4 to 6 ms. Much slower than that is a reason to send it back (Tom, 7 Dec 2026).
 5. The outputs: `docs/mixer.md`, "The output sockets". The main mix starts on Out 1 + 2 and

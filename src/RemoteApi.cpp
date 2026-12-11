@@ -575,6 +575,147 @@ juce::var RemoteApi::pagesJson()
     return juce::var (p);
 }
 
+/** The latency test and the glitch check without anyone at the window (11 Dec 2026, Tom: Claude on the rig computer runs them while
+    he is away). The same engine calls as the Latency and audio test tab's buttons; nothing here is saved, and a buffer or rate
+    chosen here is not remembered for the next start. `returns` (1 to 8) chooses where the ping and the tone go, on any interface. */
+juce::String RemoteApi::doAudio (const juce::String& op, const juce::var& c, juce::var& answer)
+{
+    const auto chooseReturns = [this, &c]
+    {
+        const auto list = c.getProperty ("returns", {});
+        int mask = 0;
+
+        if (list.isArray())
+            for (const auto& r : *list.getArray())
+                if ((int) r >= 1 && (int) r <= numReturns)
+                    mask |= 1 << ((int) r - 1);
+
+        engine.setPingReturnsOnAnyDevice (mask != 0);
+
+        if (mask != 0)
+            engine.setPingReturns (mask);
+    };
+
+    if (op == "audio.open")
+    {
+        if (engine.isMeasuring() || engine.glitchCheckOn())
+            return "Stop the test first.";
+
+        const int buffer = (int) c.getProperty ("buffer", 0);
+        const double rate = (double) c.getProperty ("rate", 0.0);
+        const auto choice = engine.currentChoice();
+
+        if (choice.typeName.isEmpty() || choice.typeName == "Simulated")
+            return "No interface is open to open again.";
+
+        const auto error = engine.open (choice, buffer > 0 ? buffer : engine.bufferSize(), rate > 0.0 ? rate : engine.sampleRate());
+
+        if (error.isNotEmpty())
+            return error;
+
+        answer = "Open at " + juce::String (engine.sampleRate() / 1000.0, 1) + " kHz, " + juce::String (engine.bufferSize()) + " samples, "
+               + juce::String (engine.numInputs()) + " in / " + juce::String (engine.numOutputs()) + " out (not remembered for the next start).";
+        return {};
+    }
+
+    if (op == "audio.latency")
+    {
+        if ((bool) c.getProperty ("stop", false))
+        {
+            engine.stopMeasuring();
+            return {};
+        }
+
+        if (! engine.isOpen())
+            return "No audio device is open.";
+
+        if (engine.isMeasuring())
+            return "A measurement is already running.";
+
+        if (engine.glitchCheckOn())
+            return "Stop the glitch check first.";
+
+        std::vector<int> sizes;
+        const auto list = c.getProperty ("sizes", {});
+
+        if (list.isArray())
+            for (const auto& s : *list.getArray())
+                if ((int) s >= 16 && (int) s <= 4096)
+                    sizes.push_back ((int) s);
+
+        chooseReturns();
+        engine.measure (sizes);
+        answer = "Measuring. Ask audio.tests for the result.";
+        return {};
+    }
+
+    if (op == "audio.glitch")
+    {
+        const bool on = (bool) c.getProperty ("on", false);
+
+        if (on && (! engine.isOpen() || engine.isMeasuring()))
+            return engine.isOpen() ? "Wait for the measurement to finish." : "No audio device is open.";
+
+        if (on)
+            chooseReturns();
+
+        engine.setGlitchCheck (on);
+        return {};
+    }
+
+    if (op == "audio.tests")
+    {
+        auto* o = obj();
+        o->setProperty ("measuring", engine.isMeasuring());
+        o->setProperty ("status", engine.measuringStatus());
+        o->setProperty ("rate", engine.sampleRate());
+        o->setProperty ("buffer", engine.bufferSize());
+        o->setProperty ("ins", engine.numInputs());
+        o->setProperty ("outs", engine.numOutputs());
+        juce::Array<juce::var> rows;
+
+        for (const auto& r : engine.latencyRows())
+        {
+            auto* row = obj();
+            row->setProperty ("buffer", r.bufferSize);
+            row->setProperty ("rate", r.sampleRate);
+            row->setProperty ("pings", r.pingsSent);
+            row->setProperty ("driverMs", r.ms (r.driverSamples));
+            row->setProperty ("heard", r.best >= 0);
+
+            if (r.best >= 0)
+            {
+                row->setProperty ("ms", r.ms (r.heard[(size_t) r.best].medianSamples));
+                row->setProperty ("input", r.heard[(size_t) r.best].input + 1);
+                row->setProperty ("analogue", r.bestIsAnalogue);
+            }
+
+            row->setProperty ("dropouts", r.dropouts);
+            row->setProperty ("problem", r.problem);
+            rows.add (juce::var (row));
+        }
+
+        o->setProperty ("latency", rows);
+        const auto g = engine.glitchStats();
+        auto* gl = obj();
+        gl->setProperty ("on", engine.glitchCheckOn());
+        gl->setProperty ("state", g.state == GlitchStats::State::off ? "off" : g.state == GlitchStats::State::listening ? "listening"
+                                : g.state == GlitchStats::State::locked ? "locked" : "not heard");
+        gl->setProperty ("input", g.input + 1);
+        gl->setProperty ("analogue", g.analogue);
+        gl->setProperty ("glitches", g.glitches);
+        gl->setProperty ("breaks", g.breaks);
+        gl->setProperty ("seconds", g.seconds);
+        gl->setProperty ("lostSeconds", g.lostSeconds);
+        gl->setProperty ("levelDb", g.levelDb);
+        o->setProperty ("glitch", juce::var (gl));
+        answer = juce::var (o);
+        return {};
+    }
+
+    return "unknown";
+}
+
 juce::String RemoteApi::doPages (const juce::String& op, const juce::var& c, juce::var& answer)
 {
     if (pages == nullptr)
@@ -2774,6 +2915,7 @@ juce::var RemoteApi::command (const juce::var& c)
     else if (op.startsWith ("fx."))                                 error = doEffects (op, c, answer);
     else if (op.startsWith ("break.") || op.startsWith ("bt.") || op.startsWith ("tuner.") || op == "knob")              error = doBreak (op, c, answer);
     else if (op.startsWith ("pages."))                              error = doPages (op, c, answer);
+    else if (op.startsWith ("audio."))                              error = doAudio (op, c, answer);
     else if (op.startsWith ("mix."))                                error = doMixer (op, c, answer);
     else if (op.startsWith ("rec."))                                error = doRecord (op, c, answer);
     else if (op.startsWith ("recs.") || op.startsWith ("check."))   error = doRecordings (op, c, answer);
@@ -2945,7 +3087,7 @@ juce::var RemoteApi::command (const juce::var& c)
     ++done;
     listsRead = false;
 
-    if (onRigChanged != nullptr && op != "report" && op != "layout.of" && op != "health.log")
+    if (onRigChanged != nullptr && op != "report" && op != "layout.of" && op != "health.log" && op != "audio.tests")
         onRigChanged();
 
     auto result = ok (answer.isString() ? answer.toString() : juce::String());
@@ -2955,6 +3097,9 @@ juce::var RemoteApi::command (const juce::var& c)
 
     if (op == "health.log")
         result.getDynamicObject()->setProperty ("log", logAnswer);
+
+    if (op == "audio.tests")
+        result.getDynamicObject()->setProperty ("tests", answer);
 
     return result;
 }

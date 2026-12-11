@@ -1313,6 +1313,13 @@ GR.makeDemoRig = (data) =>
             case 'clock.reset':
                 clockShift = 0;
                 return ok ('The clock shows the computer\'s own time.');
+            // The latency test and glitch check from afar (11 Dec 2026): the pretend rig has no interface to test.
+            case 'audio.open':
+            case 'audio.latency':
+            case 'audio.glitch':
+                return { ok: false, error: 'The demo has no interface to test.' };
+            case 'audio.tests':
+                return Object.assign (ok(), { tests: { measuring: false, status: '', rate: 96000, buffer: 64, ins: 16, outs: 16, latency: [], glitch: { on: false, state: 'off' } } });
             case 'spare.mark':
                 if (spareCopy) return { ok: false, error: 'A copy is already running.' };
                 if (st().record && st().record.on) return { ok: false, error: 'Stop the recording first: a drive hard at work can make the sound click.' };

@@ -285,6 +285,8 @@ juce::String runSelfTest (bool& passed)
     // --- Return routing ------------------------------------------------------
     check (returnToOutput (0, 16) == 8 && returnToOutput (7, 16) == 15, "CQ: returns 1 to 8 leave on USB channels 9 to 16");
     check (returnToOutput (1, 2) == 1 && returnToOutput (2, 2) == -1,    "a stereo device only has returns 1 and 2");
+    check (returnToOutput (0, 18, false) == 0 && returnToOutput (7, 18, false) == 7 && returnToOutput (4, 14, false) == 4 && returnToOutput (0, 16, false) == 0,
+           "an interface that is not the CQ, even with 16 or more outputs (the Scarlett 18i16: 18 at 48 kHz, 14 at 96 kHz): return N leaves on output N");
     check (returnName (4) == "Return 5 (USB left)",                      "return 5 is the CQ's USB stereo channel, left");
     check (inputName (9, true) == "input socket 10",                     "CQ USB channel 10 is input socket 10");
     check (inputName (14, true).contains ("inside the mixer"),           "CQ USB channel 15 is a copy from inside the mixer");
@@ -335,6 +337,15 @@ juce::String runSelfTest (bool& passed)
         check (driverDelayGrown (history, 96000, 64, 896) == nullptr, "the 3 ms that safe mode adds is not flagged");
 
         const juce::Array<int> cqSizes { 16, 32, 64, 128, 256, 512, 1024, 2048, 4096 };
+        {
+            const auto steps = AudioEngine::fewerChannels (20, 18);
+            const auto has = [&] (int i, int o) { return std::find (steps.begin(), steps.end(), std::make_pair (i, o)) != steps.end(); };
+            check (! steps.empty() && steps.front() == std::make_pair (18, 16) && has (16, 14) && steps.back() == std::make_pair (2, 2)
+                   && std::all_of (steps.begin(), steps.end(), [] (auto p) { return p.first >= 2 && p.second >= 2 && p.first <= 20 && p.second <= 18; }),
+                   "an interface with fewer channels at 96 kHz (the Scarlett: 20 / 18 named, 16 / 14 at 96 kHz): the app tries 18 / 16, then 16 / 14, never under 2");
+            check (AudioEngine::fewerChannels (2, 2).empty() && AudioEngine::fewerChannels (4, 2) == std::vector<std::pair<int, int>> { { 2, 2 } },
+                   "fewer channels: a stereo device has nothing smaller to try, and a side already at 2 stays at 2");
+        }
         check (AudioEngine::nudgeBufferSize (64, cqSizes) == 128, "start-up nudge for the CQ: 64 is opened at 128 first");
         check (AudioEngine::nudgeBufferSize (4096, cqSizes) == 2048, "start-up nudge: the biggest size goes down instead of up");
         check (AudioEngine::nudgeBufferSize (64, { 64 }) == 0 && AudioEngine::nudgeBufferSize (0, cqSizes) == 0,

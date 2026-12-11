@@ -33,7 +33,7 @@ constexpr int numReturns = 8;
 constexpr int numMeteredInputs = 16;
 
 /** Which device output carries a return, or -1 if the device has too few. */
-int returnToOutput (int returnIndex, int numOutputs) noexcept;
+int returnToOutput (int returnIndex, int numOutputs, bool cq = true) noexcept;     // cq false: return N on output N, whatever the count
 
 /** "Return 3 (ST1 left)": the return and the CQ channel it lands on. */
 juce::String returnName (int returnIndex);
@@ -140,6 +140,10 @@ public:
 
     /** The other buffer size to open at first, so the CQ's driver sets its output side up afresh. 0 = none. */
     static int nudgeBufferSize (int wanted, const juce::Array<int>& available);
+    /** The channel counts to try, in order, when an ALSA device will not open with every channel it names (11 Dec 2026: the
+        Scarlett 18i16 4th gen names 20 in / 18 out, the most it has at 48 kHz, but at 96 kHz has only 16 / 14, and ALSA then
+        refuses with "Invalid argument"). Both sides come down two at a time, never under two; the first pair is the next smaller. */
+    static std::vector<std::pair<int, int>> fewerChannels (int ins, int outs);
     void close();
 
     /** A pretend device for the self-test: the test calls processBlock itself. */
@@ -177,6 +181,8 @@ public:
         current size only), then goes back to the size it started on. */
     void measure (std::vector<int> bufferSizes);
     bool isMeasuring() const noexcept           { return job.active; }
+    /** Stops a measurement part way, keeping the rows already finished (the remote order audio.latency with stop). */
+    void stopMeasuring();
     juce::String measuringStatus() const;
     const std::vector<LatencyRow>& latencyRows() const noexcept  { return rows; }
 
@@ -184,6 +190,9 @@ public:
     void tick();
 
     void setPingReturns (int returnMask) noexcept   { pingMask.store (returnMask); }
+    /** On an interface that is not the CQ the ping and the glitch tone go to every output unless this is on (then pingReturns() is obeyed
+        there too). Set by the remote order `audio.latency` / `audio.glitch` when it names returns; never saved. */
+    void setPingReturnsOnAnyDevice (bool on) noexcept   { pingChosen.store (on); }
     int pingReturns() const noexcept                { return pingMask.load(); }
 
     void setPlayThrough (PlayThrough mode) noexcept;
@@ -322,7 +331,7 @@ private:
     void prepare (double rate, int block, int ins, int outs);
     juce::String reopen (int newBufferSize);
     juce::String openOnce (const DeviceChoice& choice, int bufferSize, double sampleRate);
-    juce::String startNudge;
+    juce::String startNudge, channelNote;
     int dropoutTotal() const;
     void startRow();
     void finishRow();
@@ -350,6 +359,7 @@ private:
     EffectsRack fxRack;
     Mixer mixCore;
     GlitchWatch glitch;
+    std::atomic<bool> pingChosen { false };
     std::atomic<int> pingMask { 0b00110000 };   // returns 5 and 6: the CQ's USB stereo channel
     std::atomic<int> playMode { (int) PlayThrough::off };
     std::atomic<int> toneReturn { -1 };
