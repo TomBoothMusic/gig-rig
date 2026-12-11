@@ -385,8 +385,8 @@ against a pretend interface):
 - With the mixer off the rig leaves the preamps alone.
 - Gain never changes a sum inside the rig: a rig that sets a Gain sends every return exactly what a
   rig with no control sends. Only the interface's own preamp changes.
-- **48 V** (phantom power) is never saved. Tom's rule: the app asks "are you sure" before 48 V switches
-  on, every time, so loading an act never switches it on (see below).
+- **48 V** (phantom power) is saved with the act since 12 December, but the rig never switches it on by itself:
+  loading an act that wants it asks once, "48V will be active on In 1", Continue (see below).
 
 **The report** has a **PREAMP GAIN** part: "no control", or the interface's name and each socket's
 Gain, Inst and 48 V. A channel's line in the MIXER part adds `preamp gain` and `Line` or `Inst` once saved.
@@ -413,12 +413,19 @@ inputs 5 to 8 have neither, and no Gain).
   the rig, the knob only shows the unit's figure with **(unit)** after it.
 - **Inst** switches that input between line level and instrument level (the electric on input 1). It is **saved with the
   act** like Gain (`inst=` in the channel's part of the file, written only once set); never set, the input is left as it is.
-- **48V** lights red while on. **Pressing it to switch on always asks first** ("Switch 48 V on for In 3? ..."): condenser
-  mics need it, it can harm a ribbon mic, and some line gear does not want it. Pull the channel down first, it thumps.
-  Switching off asks nothing. **48 V is never saved in an act, a song or the rig's memory file, and the rig refuses an order
-  to switch it on that did not ask**, so no act load, song or remote can ever switch it on (checks). What the button shows is
-  the Scarlett's own state, read back. (The Scarlett can keep 48 V on across a power cycle by itself if its "phantom power
-  persistence" is on in Focusrite's own settings; the rig does not change that.)
+- **48V** lights red while on (it shows the Scarlett's own state, read back). **Pressing it to switch on always asks first**
+  ("Switch 48 V on for In 3? ..."): condenser mics need it, it can harm a ribbon mic, and some line gear does not want it.
+  Pull the channel down first, it thumps. Switching off asks nothing. **Since 12 December (Tom's change) 48V is saved with the
+  act** (`phantom=` in the channel's part of the file, written only once set):
+  - **Loading an act that wants 48V on** (or the rig starting with one) **never switches it on by itself.** Every screen shows
+    one question for all the inputs that want it: **"48V will be active on In 1 (Vocal) and In 3. Continue"**. **Continue**
+    switches them on; **Not now** leaves them off until you press that channel's 48V (or the app starts again).
+  - An act that has 48V **off** switches it off at once, with no question.
+  - The **48V button on the Scarlett itself** is taken into the act, like its gain knob.
+  - The rig refuses any order to switch 48V on that did not ask first (checks).
+- **Across a shut-down.** The Scarlett itself switches 48V off when it is powered off, unless Focusrite's own **Retain 48V**
+  setting is ticked (the rig does not change that setting). The act remembers it, so after a start the rig asks its one
+  question again and Continue puts 48V back.
 - **In-ear channels** have none of these: they share their voice's input.
 
 **Which input is which.** The rig's In 1 is the Scarlett's input 1, and so on, while the Scarlett's own routing of inputs to
@@ -429,8 +436,10 @@ the computer is its default (inputs 1 to 8 first). That has not been checked on 
 on the card whose name the sound device carries, through alsa-lib's control calls (no program is started). It looks again
 every two seconds while it finds none (the helper starts after the app at switch-on, or restarts). `PreampControl::follow`
 (a few times a second, message thread) sends what the act wants and takes in what the unit's knobs did. Remote: `mix.ch`
-keys `inst` (true/false) and `phantom` (true needs `"sure": true`); state per channel `gainNow`, `phantomOk`, `phantom`,
-`instOk`, `inst`, `instNow`, and `mixer.preamp.status`. Checks: part `gain` (`src/PreampSelfTest.cpp`, a pretend card with
+keys `inst` (true/false) and `phantom` (true needs `"sure": true`; both save to the act), order `mix.phantomGo` (the answer to
+the one question); state per channel `gainNow`, `phantomOk`, `phantom` (the unit's), `phantomAct`, `instOk`, `inst`, `instNow`,
+`mixer.preamp.status` and `mixer.preamp.ask48`, live `ask48` (`n`, `s`, `text`; the page asks once per `n`, `askPhantom` in
+`remote/core.js`). `PreampControl::pendingPhantom`, `answerPhantom`. Checks: part `gain` (`src/PreampSelfTest.cpp`, a pretend card with
 fcp-server's own names and ranges).
 
 **If the chosen interface turns out not to be controllable from Linux** (Tom: "I'd probably just

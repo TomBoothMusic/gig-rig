@@ -128,6 +128,8 @@ namespace
             t << "gain=" << num (s.gainDb) << "\n";
         if (s.inst >= 0)                       // the interface's Line / Inst switch (11 Dec 2026): written only once it has been set
             t << "inst=" << s.inst << "\n";
+        if (s.phantom >= 0)                    // 48 V (12 Dec 2026, Tom): written only once set; 1 is only ever switched on after the rig asked
+            t << "phantom=" << s.phantom << "\n";
         t << "fader=" << num (s.faderDb) << "\n";
         t << "mute=" << (s.mute ? 1 : 0) << "\n";
         t << "pan=" << num (s.pan) << "\n";
@@ -407,6 +409,7 @@ namespace
                 // An act without the line holds no Gain: its channels leave their preamps alone (src/PreampControl.h).
                 ch.gainDb = has ("gain") ? juce::jlimit (0.0f, 80.0f, f ("gain")) : gainNotSet;
                 ch.inst = has ("inst") ? (sec.values["inst"].getIntValue() != 0 ? 1 : 0) : instNotSet;     // the same for Line / Inst (11 Dec 2026)
+                ch.phantom = has ("phantom") ? (sec.values["phantom"].getIntValue() != 0 ? 1 : 0) : instNotSet;    // and 48 V (12 Dec 2026)
                 if (has ("fader"))   ch.faderDb = juce::jlimit (mixOffDb, 10.0f, f ("fader"));
                 if (has ("mute"))    ch.mute = b ("mute");
                 if (has ("pan"))     ch.pan = juce::jlimit (-1.0f, 1.0f, f ("pan"));
@@ -2825,7 +2828,7 @@ juce::String Mixer::reportText() const
                                     : juce::String ("off")) << ", ";
         t << "socket " << (ch.socket >= 0 ? juce::String (ch.socket + 1) : juce::String ("none")) << ", trim " << juce::String (ch.trimDb, 1) << " dB"
           << (ch.gainDb >= 0.0f ? ", preamp gain " + juce::String (ch.gainDb, 1) + " dB" : juce::String())
-          << (ch.inst >= 0 ? (ch.inst != 0 ? ", Inst" : ", Line") : "") << ", fader "
+          << (ch.inst >= 0 ? (ch.inst != 0 ? ", Inst" : ", Line") : "") << (ch.phantom >= 0 ? (ch.phantom != 0 ? ", 48V" : ", 48V off") : "") << ", fader "
           << (ch.mute ? juce::String ("MUTED") : dbText (ch.faderDb)) << ", pan " << (std::abs (ch.pan) < 0.01f ? juce::String ("centre") : juce::String (ch.pan, 2));
         if (ch.iem == 0)
         {

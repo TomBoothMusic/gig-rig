@@ -296,9 +296,11 @@ void ScarlettPreamps::look()
         auto& k = socks[(size_t) s];
         const auto keepGain = k.gainWritten;
         const auto keepInst = k.instWritten;
+        const auto keepPhantom = k.phantomWritten;
         k = Sock {};
         k.gainWritten = keepGain;       // what the rig wrote is still what it wrote, across a helper that restarted
         k.instWritten = keepInst;
+        k.phantomWritten = keepPhantom;
 
         if (! cardFound)
             continue;
@@ -337,7 +339,7 @@ void ScarlettPreamps::readAll()
 
     for (auto& k : socks)
     {
-        k.now.gainMoved = k.now.instMoved = false;
+        k.now.gainMoved = k.now.instMoved = k.now.phantomMoved = false;
 
         if (! (k.can.gain || k.can.phantom || k.can.inst))
         {
@@ -365,7 +367,14 @@ void ScarlettPreamps::readAll()
         if (k.can.phantom)
         {
             if (card->read (phantomControl ((int) (&k - socks.data())), v))
+            {
                 k.now.phantom = v != 0;
+                if (k.phantomWritten >= 0 && (v != 0 ? 1 : 0) != k.phantomWritten)
+                {
+                    k.now.phantomMoved = true;  // the 48V button on the unit itself: once
+                    k.phantomWritten = v != 0 ? 1 : 0;
+                }
+            }
             else ok = false;
         }
 
@@ -447,6 +456,7 @@ bool ScarlettPreamps::setPhantom (int s, bool on)
         return false;
 
     socks[(size_t) s].now.phantom = on;
+    socks[(size_t) s].phantomWritten = on ? 1 : 0;
     return true;
 }
 

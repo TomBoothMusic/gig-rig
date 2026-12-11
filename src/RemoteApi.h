@@ -86,6 +86,7 @@ public:
     int commandsDone() const noexcept           { return done; }
 
 private:
+    juce::var ask48() const;      // the one 48 V question (12 Dec 2026), or null
     juce::var chainJson (const fx::ChainModel&);
     juce::var typesJson();
     juce::var mixerJson();

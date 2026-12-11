@@ -258,7 +258,8 @@ Latest build seen published: **build-370**.
   `Mixer::setRigSocket`, `docs/mixer.md` "The output sockets"; unproven on the unit); the move of the input sockets and its
   latency are owed. **Gain, 48V and Inst from the app** (11 Dec 2026): `src/ScarlettPreamps.*` behind `src/PreampControl.*`,
   through Focusrite's helper fcp-server (`linux/scarlett-controls.sh`); proven only against a pretend card until tried on the
-  unit. Traps: 48 V is never saved and an order to switch it on is refused without `"sure": true` (Tom's rule, checks); the
+  unit. Traps: 48 V is saved with the act but never switched on without Tom's Continue (one question per act load, `mix.phantomGo`)
+  and an order to switch it on is refused without `"sure": true` (Tom's rules, checks); the
   rig's In N is assumed to be the unit's Line In N; a Gain turned on the unit is taken into the act. `docs/mixer.md`, "Gain,
   48V and Inst on the Scarlett".
 - **Enclosure:** Rev C drawings are in the project files; the main screen is not bought and the
