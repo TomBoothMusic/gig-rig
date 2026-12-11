@@ -31,7 +31,7 @@ namespace
     constexpr double cqMixMs = 0.3;                 // the part of that which is its mixing, not its converters
     constexpr double cableSlackMs = 1.5;            // a cable is at most this much later than the copy inside the mixer (measured: 0.35 ms)
 
-    int usbPairFirstReturn (int numOutputs) noexcept    { return numOutputs >= 16 ? 4 : 0; }
+    int usbPairFirstReturn (bool cq) noexcept    { return cq ? 4 : 0; }
 
     void raisePeak (std::atomic<float>& slot, float peak) noexcept
     {
@@ -48,12 +48,14 @@ namespace
     juce::String ms (double value)      { return juce::String (value, 2) + " ms"; }
 }
 
-int returnToOutput (int returnIndex, int numOutputs) noexcept
+int returnToOutput (int returnIndex, int numOutputs, bool cq) noexcept
 {
     if (returnIndex < 0 || returnIndex >= numReturns)
         return -1;
 
-    if (numOutputs >= 16)
+    // Only the CQ sends its returns on USB channels 9 to 16 (11 Dec 2026: the Scarlett 18i16 has 18 outputs at 48 kHz, and taking
+    // that count for a CQ sent everything to its digital outputs). Any other interface: return N on output N.
+    if (cq && numOutputs >= 16)
         return 8 + returnIndex;
 
     return returnIndex < numOutputs ? returnIndex : -1;
@@ -384,7 +386,7 @@ juce::Array<DeviceChoice> AudioEngine::listDevices()
 
 juce::String AudioEngine::open (const DeviceChoice& newChoice, int bufferSize, double sampleRate)
 {
-    startNudge = {};
+    startNudge = channelNote = {};
     auto error = openOnce (newChoice, bufferSize, sampleRate);
 
     // The CQ's ASIO driver can come up with its output side sized for a much bigger buffer
@@ -430,6 +432,24 @@ int AudioEngine::nudgeBufferSize (int wanted, const juce::Array<int>& available)
             return candidate;
 
     return 0;
+}
+
+std::vector<std::pair<int, int>> AudioEngine::fewerChannels (int ins, int outs)
+{
+    std::vector<std::pair<int, int>> steps;
+
+    for (int k = 2; ins - k + 2 > 2 || outs - k + 2 > 2; k += 2)
+    {
+        const std::pair<int, int> next { juce::jmax (2, juce::jmin (ins, ins - k)), juce::jmax (2, juce::jmin (outs, outs - k)) };
+
+        if (next.first >= ins && next.second >= outs)
+            break;
+
+        if (steps.empty() || steps.back() != next)
+            steps.push_back (next);
+    }
+
+    return steps;
 }
 
 juce::String AudioEngine::openOnce (const DeviceChoice& newChoice, int bufferSize, double sampleRate)
@@ -480,7 +500,30 @@ juce::String AudioEngine::openOnce (const DeviceChoice& newChoice, int bufferSiz
                     : rates.contains (48000.0) || rates.isEmpty() ? 48000.0 : rates[0];
     const auto size = bufferSize > 0 ? bufferSize : opened->getDefaultBufferSize();
 
-    const auto error = opened->open (inputs, outputs, rate, size);
+    auto error = opened->open (inputs, outputs, rate, size);
+
+    // An interface can have fewer channels at a high sample rate than it names (the names are its most, at any rate).
+    // Only on ALSA: open again with fewer, two at a time, and say so in the report. Every socket the rig uses is among
+    // the first eight, so they all still land (Scarlett 18i16 at 96 kHz: 16 in, 14 out).
+    if (error.isNotEmpty() && choice.typeName == "ALSA")
+    {
+        for (const auto& [ins, outs] : fewerChannels (inputs.countNumberOfSetBits(), outputs.countNumberOfSetBits()))
+        {
+            opened->close();
+            juce::BigInteger fewerIns, fewerOuts;
+            fewerIns.setRange (0, ins, true);
+            fewerOuts.setRange (0, outs, true);
+
+            if (opened->open (fewerIns, fewerOuts, rate, size).isEmpty())
+            {
+                channelNote = "Channels: at " + juce::String (rate / 1000.0, 1) + " kHz the interface took " + juce::String (ins) + " in / "
+                            + juce::String (outs) + " out, fewer than the " + juce::String (inputs.countNumberOfSetBits()) + " / "
+                            + juce::String (outputs.countNumberOfSetBits()) + " it names (it refused those: " + error + ")";
+                error = {};
+                break;
+            }
+        }
+    }
 
     if (error.isNotEmpty())
         return errorText = "\"" + choice.deviceName + "\" would not start: " + error;
@@ -504,6 +547,15 @@ juce::String AudioEngine::slowBufferWarning() const
     return "The buffer is " + juce::String (currentBufferSize) + " samples, so everything you play comes out about "
          + juce::String (juce::roundToInt (2.0 * currentBufferSize * 1000.0 / currentSampleRate)) + " ms late (it sounds like a room echo). "
            "Choose 64 in the Buffer box on the first tab.";
+}
+
+void AudioEngine::stopMeasuring()
+{
+    if (job.active)
+    {
+        probe.cancel();
+        endJob();       // back to the buffer it started on
+    }
 }
 
 void AudioEngine::close()
@@ -1118,7 +1170,7 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
 
     const auto output = [&] (int returnIndex) -> float*
     {
-        const auto index = returnToOutput (returnIndex, numOuts);
+        const auto index = returnToOutput (returnIndex, numOuts, deviceIsCQ);
         return index >= 0 ? outputs[index] : nullptr;
     };
 
@@ -1128,8 +1180,8 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
 
     if (pinging)
     {
-        // A device smaller than the CQ has no USB stereo channel: use every output it has.
-        const auto mask = numOuts >= 16 ? pingMask.load() : 0xff;
+        // Any interface but the CQ has no USB stereo channel: every output it has, unless an order chose the returns (`audio.latency`, 11 Dec 2026).
+        const auto mask = deviceIsCQ || pingChosen.load() ? pingMask.load() : 0xff;
 
         for (int r = 0; r < numReturns; ++r)
             if ((mask & (1 << r)) != 0)
@@ -1143,7 +1195,7 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
     if (checking)
     {
         glitch.process (inputs, numIns, scratch.data(), numSamples);
-        const auto mask = numOuts >= 16 ? pingMask.load() : 0xff;
+        const auto mask = deviceIsCQ || pingChosen.load() ? pingMask.load() : 0xff;
 
         for (int r = 0; r < numReturns; ++r)
             if ((mask & (1 << r)) != 0)
@@ -1172,7 +1224,7 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
             if (inputs[ch] != nullptr)
                 juce::FloatVectorOperations::add (mix.data(), inputs[ch], numSamples);
 
-        const auto first = usbPairFirstReturn (numOuts);
+        const auto first = usbPairFirstReturn (deviceIsCQ);
 
         for (int r = first; r < first + 2; ++r)
             if (auto* out = output (r))
@@ -1208,7 +1260,7 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
 
     const auto kickToReturns = [&]
     {
-        const auto first = numOuts >= 16 ? kickCore.getReturnPair() * 2 : 0;
+        const auto first = deviceIsCQ ? kickCore.getReturnPair() * 2 : 0;
 
         for (int side = 0; side < 2; ++side)
             if (auto* out = output (first + side))
@@ -1343,7 +1395,7 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
 
             if (music)
             {
-                const auto first = numOuts >= 16 ? breakCore.returnPair() * 2 : 0;
+                const auto first = deviceIsCQ ? breakCore.returnPair() * 2 : 0;
 
                 if (auto* out = output (first))
                     juce::FloatVectorOperations::add (out, musicLeft, numSamples);
@@ -1668,6 +1720,9 @@ juce::String AudioEngine::latencyText() const
 
         if (startNudge.isNotEmpty())
             add ("  " + startNudge);
+
+        if (channelNote.isNotEmpty())
+            add ("  " + channelNote);
 
         if (! simulated)
         {

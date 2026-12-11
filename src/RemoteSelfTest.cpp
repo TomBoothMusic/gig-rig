@@ -673,6 +673,19 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
 
                     // ---- the health warning, its history and the clock (4 Dec 2026, docs/health-warning.md) ----
                     {
+                        // The tests from afar (11 Dec 2026): read with no test running, and a latency run starts and is read back.
+                        {
+                            const auto idle = cmd ("{\"op\":\"audio.tests\"}");
+                            const bool readable = fine (idle) && ! (bool) idle["tests"]["measuring"] && idle["tests"]["latency"].isArray()
+                                                  && idle["tests"]["glitch"]["state"].toString() == "off" && (int) idle["tests"]["outs"] == engine.numOutputs();
+                            const auto started = cmd ("{\"op\":\"audio.latency\",\"returns\":[1]}");
+                            const bool running = fine (started) && engine.isMeasuring() && engine.pingReturns() == 1 && (bool) cmd ("{\"op\":\"audio.tests\"}")["tests"]["measuring"]
+                                                 && ! fine (cmd ("{\"op\":\"audio.latency\"}")) && ! fine (cmd ("{\"op\":\"audio.glitch\",\"on\":true}"));
+                            const bool stopped = fine (cmd ("{\"op\":\"audio.latency\",\"stop\":true}")) && ! engine.isMeasuring();
+                            check (readable && running && stopped, "remote: audio.tests reads both tests, audio.latency starts a measurement with the ping on the returns asked for, and a second test is refused while it runs, and stop ends it");
+                            engine.setPingReturnsOnAnyDevice (false);
+                            engine.setPingReturns (0b00110000);
+                        }
                         const auto none = cmd ("{\"op\":\"health.log\"}");
                         const bool quiet = fine (none) && ! (bool) none["log"]["can"] && (int) api.live()["warn"]["lv"] == 0 && ! fine (cmd ("{\"op\":\"health.test\"}"));
                         HealthLog hl;

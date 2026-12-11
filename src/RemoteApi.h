@@ -93,6 +93,7 @@ private:
     juce::String doBreak (const juce::String& op, const juce::var& c, juce::var& answer);
     juce::var pagesJson();
     juce::String doPages (const juce::String& op, const juce::var& c, juce::var& answer);
+    juce::String doAudio (const juce::String& op, const juce::var& c, juce::var& answer);    // the latency test and glitch check, run from afar (11 Dec 2026)
     juce::String doBoardCheck (const juce::String& op, const juce::var& c, juce::var& answer);
     juce::var boardCheckJson();
     PageTurner* pages = nullptr;
