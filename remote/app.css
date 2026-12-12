@@ -48,6 +48,7 @@ main { grid-area: main; overflow-y: auto; overflow-x: hidden; min-height: 0; -we
 .ico-looper  { --m: radial-gradient(circle at 50% 50%, transparent 3px, #000 3.5px 6px, transparent 6.5px); }
 .ico-songs   { --m: linear-gradient(#000 0 2px, transparent 2px 6px, #000 6px 8px, transparent 8px 12px, #000 12px 14px); }
 .ico-build   { --m: linear-gradient(90deg, #000 0 6px, transparent 6px 8px, #000 8px 14px, transparent 14px 16px, #000 16px 22px); }
+.ico-switches { --m: radial-gradient(circle at 25% 50%, #000 0 4px, transparent 4.5px), radial-gradient(circle at 75% 50%, #000 0 4px, transparent 4.5px), linear-gradient(transparent 0 11px, #000 11px 14px); }
 .ico-effects { --m: linear-gradient(90deg, transparent 0 4px, #000 4px 18px, transparent 18px); }
 .ico-mixer   { --m: linear-gradient(90deg, #000 0 3px, transparent 3px 6px, #000 6px 9px, transparent 9px 13px, #000 13px 16px, transparent 16px 19px, #000 19px 22px); }
 .ico-tools   { --m: radial-gradient(circle at 50% 100%, #000 0 4px, transparent 4.5px), conic-gradient(from -60deg at 50% 100%, #000 0 4deg, transparent 4deg 116deg, #000 116deg 120deg, transparent 120deg), linear-gradient(#000 0 2px, transparent 2px); }
@@ -785,6 +786,16 @@ html.rail .start-tile { min-height: 84px; padding: 10px 12px; } html.rail .start
 @media (max-width: 520px) { .start-tile.wide { grid-column: auto; } .start-banner { font-size: 26px; grid-column: 1 / -1; } .start-top { grid-template-columns: 1fr 1fr; } .start-act { min-width: 0; } }
 textarea.notes { width: 100%; box-sizing: border-box; min-height: 110px; font: inherit; font-size: 15px; background: var(--panel2); color: inherit; border: 1px solid var(--line, #333); border-radius: 6px; padding: 8px; }
 .page-pad { opacity: .75; cursor: default; border-style: dashed; }
+
+/* ---- the Switches screen (switches.js, 12 Dec 2026): a tile's job kind in its corner, and the three big Job buttons */
+.pad-tag { position: absolute; top: 4px; right: 8px; font-size: 10px; font-weight: 800; letter-spacing: .05em; color: var(--hue, var(--muted)); }
+.picks.jobs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.picks.jobs .pick { min-height: 64px; } .picks.jobs .pick b { font-size: 19px; }
+.pick.dim { opacity: .5; }
+html.rail .screen-switches .pads.brow .pad { min-height: 108px; }
+html.rail .screen-switches .pads.brow .pad-fn { font-size: 18px; }
+html.rail .screen-switches .pads.brow .pad-who { font-size: 13px; } html.rail .screen-switches .pads.brow .pad-fx { font-size: 11px; }
+@media (max-width: 759px) { .pad-tag { display: none; } }
 
 /* ---- The gear faces (remote/gear.js, 2 Dec 2026): each effect drawn like the gear it copies or borrows from.
    A face sets --body (its finish), --ink (its printing) and --ink2 (the figures under the knobs). Sizes follow the

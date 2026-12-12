@@ -331,12 +331,16 @@ edit it by hand). Looks only. Tom: it may look exactly like a classic desk, but 
 their side (`GR.sideFader`), Level is one big hi-fi knob (`GR.masterKnob`) that the Adjust knob has as soon as its page opens; two quick taps (`GR.onDoubleTap`) or Reset put one back. Looks only: the same orders.
 **The limiter's lamps** (10 Dec 2026, Tom's ask): an output's limiter face has a row of ten lamps for its gain reduction (`ladder` in `remote/gear.js`, live `mix.olim`, `Mixer::outputLimiterDb`, which on the main output also reads the break music's own copy of the limiter). It only reads a figure the limiter already keeps.
 **Compact pedal faces** are drawn in two steps like the real box (deck of knobs, then the body with the big rubber pad; `.gf-deck`, `.gf-body`, `.gf-plate` in `remote/app.css`).
+**The Switches screen** (Tom, 12 Dec 2026; `docs/remote.md`, "The Switches screen"): every switch's job, looper and effects, in one
+place (`remote/switches.js`, its own button on the rail). It has no orders of its own: the looper half is Build's draft (`GR.loopKit`), the effects half
+the switch rows (`GR.fxSwKit`); Build's and Effects' own Switches pages are gone. **A looper change is tried at once only while no loop is
+recorded; Save writes the effect rows before the layout** (a layout save that was not tried loads the song again).
 **The board's screen** (Tom's decision, 1 Dec 2026): the board's 8 inch screen shows this same page full screen
 (`linux/board-screen.sh`, `?board`), and a landscape tablet is the same layout. New screens are built in the page first,
 landscape first; the laptop tabs are for set-up and testing. Landscape at 900 points or wider puts the screens' buttons
 down the left (`html.rail`); the layout is aimed at 1024 x 640 (1280 x 800 at zoom 1.25). Each screen has a fixed colour
 (`tabs` in `remote/core.js`). The Adjust knob is `GR.adjustable` (arrow keys, wheel, and F13/F14/F15 for the controller
-later); a new control that the knob should move registers there. Live `feet` lights the switches a foot is on. On Build's and Effects' Switches pages feet only pick a switch (`feet.pick`, `SwitchPicking` in `src/Pedal.h`, Tom 1 Dec 2026):
+later); a new control that the knob should move registers there. Live `feet` lights the switches a foot is on. On the Switches screen feet only pick a switch (`feet.pick`, `SwitchPicking` in `src/Pedal.h`, Tom 1 Dec 2026):
 nothing reaches the looper or effects, and the rig lets go by itself if the page stops asking.
 **Hold an effect switch** (Tom, 6 Dec 2026; `docs/remote.md`, "Hold an effect switch to open its page"): the looper's two-second "held" news asks the board's screen
 for that effect's page (`EffectsRack::openAsk`, live `fxo`). **It only asks the screen: a hold must change nothing that is heard** (a check), which is also
@@ -514,8 +518,8 @@ must open no MIDI output** (a check). The numbers of the message commands, item 
 pictures and pedal kinds are shared by two programs updated separately, and the keys in
 `switch-screens.txt` are on Tom's disk: never renumber or rename, only add. Since 2 Dec 2026 the app knows
 the board's switches (`numPedalSwitches` 18 with PAGE, `numRc600Switches` 11; the song-file words `TUNER`, `TAP`,
-`FX B` to `FX E` and link sources 200 to 205 are saved on Tom's disk: never renumber, only add). The Build and
-Effects Switches pages draw the board's three rows or the RC-600's (`GR.boardView` in `remote/core.js`).
+`FX B` to `FX E` and link sources 200 to 205 are saved on Tom's disk: never renumber, only add). The Switches
+screen draws the board's three rows or the RC-600's (`GR.boardView` in `remote/core.js`).
 `firmware/shared/` is also used by the kick pad's messages: keep the two apart.
 
 ## The page turner

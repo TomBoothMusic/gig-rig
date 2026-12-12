@@ -179,16 +179,17 @@ function targetPicks (tgt, set)
     ];
 }
 
-function targetSheet (title, i)
+function targetSheet (title, i, chg)
 {
+    const edit = chg || change;
     GR.openSheet ({ title, build: (close) =>
     {
         const l = GR.ui.draft.links[i];
         if (! l) { close(); return []; }
         return [
-            targetPicks (l.tgt, (tgt) => change ((x) => { x.links[i].tgt = tgt; })),
+            targetPicks (l.tgt, (tgt) => edit ((x) => { x.links[i].tgt = tgt; })),
             h ('div', { class: 'row end' },
-                h ('button', { class: 'btn danger-ghost', onclick: () => { close(); change ((x) => { x.links.splice (i, 1); }); } }, 'Remove'),
+                h ('button', { class: 'btn danger-ghost', onclick: () => { close(); edit ((x) => { x.links.splice (i, 1); }); } }, 'Remove'),
                 h ('button', { class: 'btn primary', onclick: close }, 'Done')),
         ];
     } });
@@ -212,13 +213,13 @@ function home (root, d)
             h ('span', { class: 'btile-dots' }, s.sources.filter ((x) => t.inputs & x.bit).map ((x) => h ('i', { style: { background: sourceColour (x.name) } })))), trackColour (i));
     };
 
-    const nav = (label, sub, page) => hue (h ('button', { class: 'bnav', onclick: () => go (page) }, h ('b', { text: label }), h ('small', { text: sub }), h ('span', { class: 'bnav-go', text: '›' })), pageColours[page.kind]);
+    const nav = (label, sub, page) => hue (h ('button', { class: 'bnav', onclick: () => page.kind === 'switches' ? GR.openSwitches() : go (page) }, h ('b', { text: label }), h ('small', { text: sub }), h ('span', { class: 'bnav-go', text: '›' })), pageColours[page.kind]);
     const extras = d.links.filter ((l) => l.src > 11).length, links = d.links.length - extras;
 
     root.append (
         h ('div', { class: 'btiles' }, d.tracks.map (tile)),
         h ('div', { class: 'bnavs' },
-            nav ('Switches', '2 banks', { kind: 'switches' }),
+            nav ('Switches', 'Own screen', { kind: 'switches' }),
             nav ('Links', (links ? links + (links === 1 ? ' link' : ' links') : 'No links') + (extras ? ' · ' + extras + ' in combos' : ''), { kind: 'links' }),
             nav ('Song', d.beats + ' beats' + (GR.ui.draftTempo ? ' · ' + d.tempo + ' BPM' : ''), { kind: 'song' })));
 }
@@ -265,70 +266,24 @@ function trackPage (root, d, i)
         uses.length ? h ('p', { class: 'hint', text: 'Used by: ' + uses.join (', ') }) : h ('p', { class: 'hint', text: 'No switch uses this track yet.' }));
 }
 
-// ---------------------------------------------------------------- the switch board
+// ---------------------------------------------------------------- one switch's looper job (the Switches screen, switches.js)
 
-function switchesPage (root, d)
+/** The Does, Hold / 2x and Track picks for a switch's own looper job in a bank. 'chg' changes the draft. */
+function loopPicks (d, bank, sw, chg)
 {
-    const bank = GR.ui.buildBank || 0;
-
-    const tile = (sw) =>
-    {
-        if (sw === 17) return GR.pageTile();
-        const code = sw < 9 ? d.banks[bank][sw] : 0;
-        const what = GR.describe (code);
-        const extras = d.links.filter ((l) => l.src === switchSource (bank, sw) && GR.linkKnown (l.tgt));
-        const own = GR.ownJob (sw);
-        // What the effects do with this switch (Tom, 7 Dec 2026: drives on FX D and FX E showed on the Effects screen's Switches
-        // page and not here). Shown only: an effect's switch is set on the Effects screen.
-        const fx = (GR.state.switches[sw] || {}).effects || '';
-        const idle = ! what.short && ! extras.length && ! own && ! fx;
-        const who = what.track === null ? '' : what.track < 0 ? 'Cur' : 'T' + (what.track + 1);
-
-        const colour = what.track !== null ? trackColour (what.track) : what.short && what.short !== 'Bank' ? pageColours.switches : extras.length ? trackColour (GR.linkTrack (extras[0].tgt)) : '';
-        return hue (h ('button', { class: 'pad build' + (idle ? ' idle' : ''), 'data-foot': sw, onclick: () => go ({ kind: 'switch', bank, sw }) },
-            h ('span', { class: 'pad-n', text: GR.padNumber (sw) }),
-            h ('span', { class: 'pad-who', text: who }),
-            h ('span', { class: 'pad-fn', text: what.short || (extras.length ? '' : fx ? 'Effect' : own || 'None') }),
-            extras.map ((l) => h ('span', { class: 'pad-fx', text: '+ ' + GR.linkTarget (l.tgt) })),
-            fx ? h ('span', { class: 'pad-fx', text: fx }) : null), colour);
-    };
-
-    paint (root, pageColours.switches);
-    root.append (
-        GR.pageHead (() => go (null), 'Build', 'Switches', 'Bank ' + (bank + 1), [GR.feetChip(), GR.pedalViewChips(),
-            h ('button', { class: 'btn tiny ghost', onclick: () => GR.ask ('Copy every switch of bank ' + (bank + 1) + ' onto bank ' + (2 - bank) + '?', 'Copy the bank', () => change ((x) => { x.banks[1 - bank] = x.banks[bank].slice(); })) }, 'Copy to B' + (2 - bank))]),
-        GR.chips ([{ id: 0, label: 'Bank 1' }, { id: 1, label: 'Bank 2' }], bank, (b) => { GR.ui.buildBank = b; GR.render(); }),
-        h ('div', { class: 'build-switches' }, GR.padGrid (tile)));
-}
-
-// ---------------------------------------------------------------- one switch
-
-function switchPage (root, d, bank, sw)
-{
-    const s = GR.state;
-    const src = switchSource (bank, sw);
-    const code = sw < 9 ? d.banks[bank][sw] : 0;
+    const code = d.banks[bank][sw];
     const now = GR.describe (code);
     const fam = now.fn ? familyOf (now.fn.words) : null;
-    const track = now.track === null ? 0 : now.track;
-    const extras = d.links.map ((l, i) => ({ l, i })).filter ((x) => x.l.src === src);
-    const use = (s.switches[sw] || {}).effects;
-
-    const setWords = (words, tr) => change ((x) =>
+    const track = now.track === null ? (sw < 6 ? sw : -1) : now.track;
+    const setWords = (words, tr) => chg ((x) =>
     {
         const fn = fnFor (words);
         if (fn) x.banks[bank][sw] = fn.words === 'nothing' ? 0 : GR.codeFor (fn, tr);
     });
 
-    paint (root, pageColours.switches);
-
-    // Step along the switches of this bank, in the order they sit (the RC-600's 11, or the board's 18).
-    const order = GR.padOrder ();
-    const steps = GR.stepButtons (Math.max (0, order.indexOf (sw)), order.length, (to) => go ({ kind: 'switch', bank, sw: order[to] }), 'switch');
-
-    const main = sw < 9 ? [
+    return [
         section ('Does',
-            picks ('families', families.map ((f) => pick (f.label, fam === f, () => setWords (f.variants[0][0], track)))),
+            picks ('families', families.filter ((f) => f.id !== 'none').map ((f) => pick (f.label, fam === f, () => setWords (f.variants[0][0], track)))),
             ! fam && code ? h ('div', { class: 'note', text: now.long + '. Kept as it is until you pick something else.' }) : null,
             fam && fam.variants.length > 1 ? [
                 h ('div', { class: 'label', text: 'Hold / 2x' }),
@@ -338,23 +293,7 @@ function switchPage (root, d, bank, sw)
             picks ('tracks7', [0, 1, 2, 3, 4, 5].map ((n) => pick ('T' + (n + 1), now.track === n, () => setWords (now.fn.words, n), { sub: inputsShort (d.tracks[n].inputs), colour: trackColour (n) }))
                 .concat ([pick ('Cur', now.track === -1, () => setWords (now.fn.words, -1), { sub: 'Last used' })])),
             now.fn.index === 26 && now.track === -1 ? h ('p', { class: 'hint', text: 'Cur Play/Stop is saved as Play/Stop with Hold: Undo (the nearest the RC-600 has).' }) : null) : null,
-    ] : null;
-
-    root.append (
-        GR.pageHead (() => go ({ kind: 'switches' }), 'Switches', switchName (bank, sw), sw < 9 ? 'Bank ' + (bank + 1) : 'Both banks', [GR.feetChip()].concat (steps || [])),
-        main,
-        section (sw < 9 && code ? 'Also on this press' : 'Does (combo)',
-            extras.length ? h ('div', { class: 'blinks' }, extras.map (({ l, i }) =>
-                GR.linkKnown (l.tgt)
-                    ? hue (h ('button', { class: 'blink', onclick: () => targetSheet (switchName (bank, sw) + ': also', i) }, h ('b', { text: GR.linkTarget (l.tgt) }), h ('span', { class: 'bnav-go', text: '›' })), trackColour (GR.linkTrack (l.tgt)))
-                    : h ('div', { class: 'blink dim' }, h ('span', { text: GR.linkTarget (l.tgt) }),
-                        h ('button', { class: 'btn tiny danger-ghost', onclick: () => change ((x) => { x.links.splice (i, 1); }) }, 'Remove'))))
-                : h ('p', { class: 'hint', text: 'Nothing else.' }),
-            d.links.length < s.maxLinks
-                ? h ('button', { class: 'btn', onclick: () => { change ((x) => { x.links.push ({ src, tgt: 1 }); }); targetSheet (switchName (bank, sw) + ': also', GR.ui.draft.links.length - 1); } }, '+ Add')
-                : h ('p', { class: 'hint', text: 'Full (' + s.maxLinks + ' links in all).' })),
-        use ? h ('div', { class: 'note', text: 'FX: ' + use + ' (set in the song\'s sounds). The FX job wins over the switch\'s own looper action; its combo still fires.' }) : null,
-        ! use && GR.ownJob (sw) ? h ('div', { class: 'note', text: GR.ownJob (sw) + ': this switch\'s own job, unless the song\'s FX take it. A combo here fires as well.' }) : null);
+    ];
 }
 
 // ---------------------------------------------------------------- links between tracks
@@ -418,7 +357,7 @@ function combosSection (d)
         const own = sw < 9 ? GR.describe (d.banks[bank][sw]) : null;
         const ownWords = own && own.short ? (own.track === null ? '' : own.track < 0 ? 'Cur ' : 'T' + (own.track + 1) + ' ') + own.short : '';
         const what = [ownWords].concat (extras.map ((l) => GR.linkKnown (l.tgt) ? GR.linkTarget (l.tgt) : 'RC-600 action ' + l.tgt + ' (kept)')).filter (Boolean).join (' + ');
-        rows.push (hue (h ('button', { class: 'blink', onclick: () => go ({ kind: 'switch', bank, sw }) },
+        rows.push (hue (h ('button', { class: 'blink', onclick: () => GR.openSwitches (sw, bank) },
             h ('b', { text: switchName (bank, sw) + (sw < 9 ? ' (B' + (bank + 1) + ')' : '') + ': ' + what }), h ('span', { class: 'bnav-go', text: '›' })), pageColours.switches));
     }));
 
@@ -447,7 +386,7 @@ function comboSheet (d)
             {
                 close();
                 change ((x) => { x.links.push ({ src: switchSource (bank, sw), tgt: 1 }); });
-                go ({ kind: 'switch', bank, sw });
+                GR.openSwitches (sw, bank);
                 targetSheet (switchName (bank, sw) + ': also', GR.ui.draft.links.length - 1);
             }, { sub: now, cls: spare ? '' : 'dim', colour: spare ? pageColours.switches : '' });
         };
@@ -614,11 +553,16 @@ GR.screens.build = (root) =>
 
     const p = ui.buildPage;
     if (p && p.kind === 'track' && d.tracks[p.i])        trackPage (root, d, p.i);
-    else if (p && p.kind === 'switches')                  switchesPage (root, d);
-    else if (p && p.kind === 'switch' && p.sw >= 0 && p.sw < 11) switchPage (root, d, p.bank, p.sw);
     else if (p && p.kind === 'links')                     linksPage (root, d);
     else if (p && p.kind === 'song')                      songPage (root, d);
     else { ui.buildPage = null; home (root, d); }
+};
+
+// The looper's half of the Switches screen (switches.js): the same draft, the same words, the same pages.
+GR.loopKit = {
+    draft, change, families, familyOf, fnFor, trackColour, pageColours, targetPicks, targetSheet, loopPicks,
+    dirty: () => ! sameLayout (draft(), GR.state.layout),
+    tryOrder: () => ({ op: 'layout.try', layout: GR.ui.draft, withTempo: !! GR.ui.draftTempo }),
 };
 
 })();

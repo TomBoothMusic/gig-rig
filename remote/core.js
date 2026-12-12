@@ -914,19 +914,16 @@ function followFeet (f)
 
 // ---------------------------------------------------------------- the Switches pages: feet pick, nothing plays
 
-// While a Switches page (Build or Effects) is open, the rig sends a foot's press nowhere but here, so editing a song
+// While the Switches screen is open (switches.js), the rig sends a foot's press nowhere but here, so editing a song
 // never starts a loop or switches an effect (Tom, 1 Dec 2026). The page asks every second; if it stops (closed, frozen,
 // off the Wi-Fi) the rig lets the feet play again by itself within three seconds. Feet: Play hands them back by hand.
-const onSwitchesPage = () =>
-    (GR.ui.tab === 'build' && !! GR.ui.buildPage && /^switch/.test (GR.ui.buildPage.kind))
- || (GR.ui.tab === 'effects' && !! GR.ui.fxView && /^switch/.test (GR.ui.fxView.kind));
+const onSwitchesPage = () => GR.ui.tab === 'switches';
 
 GR.pickingSwitches = () => ! GR.ui.feetPlay && onSwitchesPage();
 
 GR.openSwitch = (sw) =>
 {
-    if (GR.ui.tab === 'build') GR.ui.buildPage = { kind: 'switch', bank: GR.ui.buildBank || 0, sw };
-    else                       GR.ui.fxView = { kind: 'switch', sw };
+    GR.ui.swPage = { sw };
     const m = document.getElementById ('main');
     if (m) m.scrollTop = 0;
     GR.render();
@@ -964,6 +961,7 @@ function askPicking()
 const tabs = [
     { id: 'looper',  label: 'Looper',  colour: '#34d27b' },
     { id: 'songs',   label: 'Songs',   colour: '#f2a93b' },
+    { id: 'switches', label: 'Switches', colour: '#d4e157' },      // every switch's job in one place (Tom, 12 Dec 2026)
     { id: 'build',   label: 'Build',   colour: '#e879b9' },
     { id: 'effects', label: 'Effects', colour: '#c08cff' },
     { id: 'mixer',   label: 'Mixer',   colour: '#58a6ff' },
@@ -1017,7 +1015,7 @@ function frame()
 // A screen's own pages (a switch, a strip, an effect, a recording) live in these. A tap on a screen's tile or button opens
 // that screen's home page, never the page last left open there (Tom, 1 Dec 2026: you finish a job on a page and leave;
 // coming back you most likely want something else). Choices like the mixer's bank or a strip's block are kept.
-const subPages = ['buildPage', 'fxView', 'fxPage', 'fxMoving', 'mixPage', 'mixMoving', 'recPage', 'rigPage'];
+const subPages = ['swPage', 'buildPage', 'fxView', 'fxPage', 'fxMoving', 'mixPage', 'mixMoving', 'recPage', 'rigPage'];
 
 // The start-up check opens by itself on the board's own screen, once each time the app starts (Tom, 3 Dec 2026: the small
 // footswitch screens guide the looping, so the big screen may show the check at power-on). Live "start" is a new number at
@@ -1324,6 +1322,9 @@ GR.start = () =>
 
     GR.ui.tab = GR.recall ('tab', 'looper');
     if (! tabs.some ((t) => t.id === GR.ui.tab)) GR.ui.tab = 'looper';
+    // Never start on the Switches screen: there the feet only pick a switch, and a screen that came back there after
+    // a restart would leave the board's switches doing nothing on stage (12 Dec 2026).
+    if (GR.ui.tab === 'switches') GR.ui.tab = 'looper';
     frame();
     document.getElementById ('main').append (h ('p', { class: 'hint pad', text: 'Asking the rig…' }));
     setInterval (askPicking, 1000);
@@ -1416,12 +1417,12 @@ GR.setLooper = (on) =>
 /** What the Looper and Build screens show while the looper is off. */
 GR.looperOffCard = (more) => h ('section', { class: 'card looper-off' },
     h ('div', { class: 'card-title' }, h ('small', { text: (GR.state.songs[GR.state.current] || {}).name || '' }), h ('h2', { text: 'Looper off' })),
-    h ('p', { class: 'hint', text: 'No loops in this song. Every switch is free for the effects (Effects, Switches).' + (more ? ' ' + more : '') }),
+    h ('p', { class: 'hint', text: 'No loops in this song. Every switch is free for the effects (Switches screen).' + (more ? ' ' + more : '') }),
     h ('div', { class: 'row wrap' },
         h ('button', { class: 'btn primary', onclick: () => GR.setLooper (true) }, 'Looper on'),
-        h ('button', { class: 'btn', onclick: () => { GR.ui.fxView = { kind: 'switches' }; GR.go ('effects'); } }, 'Switches ›')));
+        h ('button', { class: 'btn', onclick: () => GR.openSwitches() }, 'Switches ›')));
 
-/** PAGE (board SW 18) on the Build and Effects Switches pages: nothing can be put on it, so it is a plain tile saying what it does. */
+/** PAGE (board SW 18) on the Switches screen: nothing can be put on it, so it is a plain tile saying what it does. */
 GR.pageTile = () => h ('div', { class: 'pad build page-pad', 'data-foot': 17 },
     h ('span', { class: 'pad-n', text: GR.padNumber (17) }),
     h ('span', { class: 'pad-fn', text: 'Page' }),
