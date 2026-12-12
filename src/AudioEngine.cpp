@@ -544,9 +544,33 @@ juce::String AudioEngine::openOnce (const DeviceChoice& newChoice, int bufferSiz
     return {};
 }
 
+juce::StringArray AudioEngine::loopbackWarnings() const
+{
+    juce::StringArray w;
+    if (inputs::liveLoopback() < 0)
+        return w;
+
+    const auto& setup = mixCore.setup();
+    const int kickSocket = kickCore.isOn() ? kickCore.getSocket() : -1;
+
+    for (int c = 0; c < numMixChannels; ++c)
+    {
+        const auto& ch = setup.channel[(size_t) c];
+        if (! ch.on || ch.iem != 0 || ch.socket < 0 || ! inputs::isLoopback (ch.socket) || ch.socket == kickSocket)
+            continue;           // the kick's own socket hears the kick: that one is right
+
+        w.add ("Channel " + juce::String (c + 1) + " (" + ch.name + ") is on " + inputs::label (ch.socket)
+               + ", the Scarlett's Loopback (a copy of what the rig sends to OUT 1 and 2). The rig keeps it silent so the mix cannot feed back "
+                 "into itself, so this channel hears nothing. Choose another input (From), or switch the channel off and save the act.");
+    }
+
+    return w;
+}
+
 void AudioEngine::applyInputLayout()
 {
     inputs::setLive (simulated ? inputs::Layout::straight : inputs::layoutFor (choice.deviceName, scarlettWanted));
+    inputs::setLiveLoopback (simulated ? -1 : inputs::loopbackFirst (choice.deviceName));
 }
 
 bool AudioEngine::layoutApplies() const
@@ -632,6 +656,7 @@ void AudioEngine::openSimulated (double rate, int block, int ins, int outs)
     simulated = true;
     deviceIsCQ = ins >= 16 && outs >= 16;
     inputs::setLive (inputs::Layout::straight);     // a check that wants the Scarlett layout sets it after opening
+    inputs::setLiveLoopback (-1);                   // ... and one that wants a Loopback, the same
     choice = { "Simulated", "Simulated device" };
     prepare (rate, block, ins, outs);
 }
@@ -1202,12 +1227,14 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
     // The input layout (src/InputPatch.h, 12 Dec 2026): on the Scarlett its sockets are moved onto the rig's numbers (the
     // CQ12T's wiring, which every saved act, song and chain names), so In 1, the electric, is the rig's socket 8. Only
     // pointers are moved: no sample is copied or changed. Straight (the CQ, every other interface), this is skipped.
-    if (inputs::live() != inputs::Layout::straight && (int) patchPtrs.size() >= numIns && (int) silentInput.size() >= numSamples)
+    // The Scarlett's Loopback (12 Dec 2026, src/InputPatch.h): its two inputs that carry the rig's own OUT 1 and 2 back are heard
+    // as silence by everything below, so the main mix can never come back into itself through them, whatever an act says.
+    if ((inputs::live() != inputs::Layout::straight || inputs::liveLoopback() >= 0) && (int) patchPtrs.size() >= numIns && (int) silentInput.size() >= numSamples)
     {
         for (int r = 0; r < numIns; ++r)
         {
             const int u = inputs::unitOf (r);
-            patchPtrs[(size_t) r] = u >= 0 && u < numIns && unitIns[u] != nullptr ? unitIns[u] : silentInput.data();
+            patchPtrs[(size_t) r] = u >= 0 && u < numIns && unitIns[u] != nullptr && ! inputs::isLoopbackUnit (u) ? unitIns[u] : silentInput.data();
         }
 
         inputs = patchPtrs.data();
@@ -1794,6 +1821,10 @@ juce::String AudioEngine::latencyText() const
         // Which of the interface's sockets is which of the rig's (src/InputPatch.h, 12 Dec 2026).
         if (device != nullptr)
             add (inputs::reportLine() + (inputs::isScarlett (choice.deviceName) && ! scarlettWanted ? " (Scarlett layout switched off by hand.)" : juce::String()));
+            if (const int lb = inputs::liveLoopback(); lb >= 0)
+                add ("Loopback: the interface's inputs " + juce::String (lb + 1) + " and " + juce::String (lb + 2) + " are its Loopback (a copy of OUT 1 and 2); "
+                     "the rig hears them as silence, so the mix can never come back into itself through them."
+                     + (loopbackWarnings().isEmpty() ? juce::String() : " IN USE: " + loopbackWarnings().joinIntoString (" ")));
 
         if (! simulated)
         {

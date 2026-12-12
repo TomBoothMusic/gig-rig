@@ -724,7 +724,7 @@ function gainBox (c)
 function preampSwitches (c)
 {
     const ch = GR.state.mixer.channels[c];
-    if (ch.iem || ch.linked || ! (ch.phantomOk || ch.instOk || ch.airOk > 0 || ch.safeOk)) return null;
+    if (ch.iem || ch.linked || ! (ch.phantomOk || ch.instOk || ch.airOk > 0 || ch.safeOk || ch.autoOk)) return null;
     const after = () => GR.render();
 
     const phantom = ch.phantomOk ? h ('button', { class: 'btn pre-sw p48' + (ch.phantom ? ' on' : ''), type: 'button', 'aria-pressed': ch.phantom ? 'true' : 'false',
@@ -749,7 +749,13 @@ function preampSwitches (c)
     const safe = ch.safeOk ? h ('button', { class: 'btn pre-sw' + (safeOn ? ' on' : ''), type: 'button', 'aria-pressed': safeOn ? 'true' : 'false',
         onclick: () => { ch.safe = safeOn ? 0 : 1; GR.send ({ op: 'mix.ch', c, key: 'safe', value: ! safeOn }, true).then (after); } }, 'Safe') : null;
 
-    return h ('div', { class: 'pre-sws' }, phantom, inst, air, safe);
+    // The unit's own Auto Gain (12 Dec 2026, Tom: optional, he usually sets Gain by hand): one press listens for about ten
+    // seconds and the unit sets the Gain; a press while it listens stops it. The word after shows how the last run ended.
+    const auto = ch.autoOk ? h ('button', { class: 'btn pre-sw auto' + (ch.autoRun ? ' on' : ''), type: 'button', 'aria-pressed': ch.autoRun ? 'true' : 'false',
+        onclick: () => GR.send ({ op: 'mix.ch', c, key: 'auto', value: ! ch.autoRun }, true).then (after) },
+        ch.autoRun ? 'Listening' : ch.autoLast ? 'Auto: ' + ch.autoLast : 'Auto') : null;
+
+    return h ('div', { class: 'pre-sws' }, phantom, inst, air, safe, auto);
 }
 
 /** The meter for setting Gain (Tom, 10 Dec 2026: "we won't want to be clipping the input ... or not driving it hard enough"): the

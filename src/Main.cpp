@@ -4,10 +4,16 @@
 #include <csignal>
 #include <iostream>
 
+#if JUCE_LINUX
+ #include <dlfcn.h>
+ #include <unistd.h>
+#endif
+
 #include "AmpModels.h"
 #include "Backup.h"
 #include "DeviceReport.h"
 #include "MainComponent.h"
+#include "Recovery.h"
 #include "Responses.h"
 #include "SelfTest.h"
 #include "SongBook.h"
@@ -21,7 +27,55 @@ namespace
     // killed, and the next start read that as a crash (Tom, 9 Dec 2026: "app stopped unexpectedly" after a restart into
     // the BIOS). The handler only sets a flag; a timer on the message thread closes the app the ordinary way.
     std::atomic<bool> askedToClose { false };
-    void closeSignal (int) { askedToClose.store (true); }
+    std::atomic<bool> signalSeen { false };            // never cleared: for the X handler below
+    void closeSignal (int) { askedToClose.store (true); signalSeen.store (true); }
+
+   #if JUCE_LINUX
+    /** THE DESKTOP GOING FIRST (12 Dec 2026, the W1's restart at 16:38). At a restart the desktop's display (X) can be gone a
+        moment before the app is asked to close. Xlib then calls its "connection lost" handler, and after JUCE's own it ends the
+        program with code 1: no ordinary close, Running.txt left behind, so the next start said "Back after the app stopped
+        unexpectedly" after a plain restart, and the launcher started the app again with no display (it crashed).
+        So the app puts its own handler in JUCE's place: it waits up to five seconds for the sign of a shut-down (the closing
+        signal, or /run/nologin, which the system makes as it stops letting people log in) and, if one comes, leaves word that the
+        close was on purpose (Recovery's "Closed on purpose.txt") and ends with code 0, which also stops the launcher. With no such
+        sign (the display died in the middle of a set) it ends with code 1 as before, so crash recovery brings the set back. */
+    bool shuttingDown()
+    {
+        return signalSeen.load() || ::access ("/run/nologin", F_OK) == 0;
+    }
+
+    int displayLost (void*)
+    {
+        for (int i = 0; i < 50 && ! shuttingDown(); ++i)
+            ::usleep (100000);
+
+        if (shuttingDown())
+        {
+            recovery::defaultFolder().getChildFile (recovery::onPurposeFile).replaceWithText ("the desktop closed for a shut-down\n");
+            std::cerr << "The desktop's display closed for a shut-down: ending the ordinary way." << std::endl;
+            ::_exit (0);
+        }
+
+        std::cerr << "The desktop's display was lost: ending (crash recovery will bring the set back)." << std::endl;
+        ::_exit (1);
+    }
+
+    /** Puts displayLost in place of JUCE's handler. libX11 is opened by JUCE itself (dlopen), so it is found the same way. */
+    void watchDisplay()
+    {
+        using Handler = int (*) (void*);
+        using SetHandler = Handler (*) (Handler);
+
+        for (const auto* lib : { "libX11.so.6", "libX11.so" })
+            if (auto* h = ::dlopen (lib, RTLD_NOW | RTLD_NOLOAD))
+            {
+                if (auto set = reinterpret_cast<SetHandler> (::dlsym (h, "XSetIOErrorHandler")))
+                    set (displayLost);
+                ::dlclose (h);
+                return;
+            }
+    }
+   #endif
 
     struct CloseWatch final : juce::Timer
     {
@@ -31,6 +85,7 @@ namespace
             std::signal (SIGTERM, closeSignal);
             std::signal (SIGHUP, closeSignal);
             std::signal (SIGINT, closeSignal);
+            watchDisplay();         // after the window, so after JUCE put its own handler there
             startTimer (200);
            #endif
         }

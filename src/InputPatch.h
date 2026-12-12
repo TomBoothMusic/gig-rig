@@ -78,7 +78,23 @@ namespace inputs
     int unitOf (Layout, int rigSocket) noexcept;
     int rigOf (Layout, int unitSocket) noexcept;
 
-    /** What the screens call rig socket r: "In 1" for the unit's first input. `word` replaces "In" ("Input", "Socket"). */
+    /** THE SCARLETT'S LOOPBACK (12 Dec 2026, found on the W1). A 4th gen Scarlett hands the computer two more inputs after its
+        own: Loopback 1 and 2, a copy of what the computer sends to its first two outputs (on the 18i16 and 18i20 its inputs 9 and
+        10 at every rate, on the 16i16 7 and 8: fcp-server's own data files, "Loopback 1" = "PCM 9"). Tom's CQ-era act still had
+        the Bass channel on rig socket 9 and the Stomp on 10, so the main mix came back into itself in a steady loop that only the
+        limiters held. So the engine HEARS THOSE TWO AS SILENCE, always (AudioEngine::processInner, at the door with the layout):
+        nothing in the rig can take the main mix back in through them, whatever an act says. The tests of the interface (ping,
+        glitch check, play-through) still see them as they are.
+        The unit socket of Loopback 1 for an interface of that name, or -1 (every other interface, and Windows, whose driver
+        names no model). */
+    int loopbackFirst (const juce::String& deviceName);
+    /** The live one (set when the engine opens a device; -1 none), and whether unit socket u or rig socket r is a loopback. */
+    void setLiveLoopback (int firstUnitSocket);
+    int liveLoopback() noexcept;
+    bool isLoopbackUnit (int unitSocket) noexcept;
+    bool isLoopback (int rigSocket) noexcept;
+
+    /** What the screens call rig socket r: "In 1" for the unit's first input ("Loop 1" and "Loop 2" for the Scarlett's Loopback). `word` replaces "In" ("Input", "Socket"). */
     juce::String label (int rigSocket, const juce::String& word = "In");
     /** The first `count` rig sockets in the unit's order (In 1, In 2, ...): for every list Tom picks a socket from. */
     std::vector<int> inUnitOrder (int count);

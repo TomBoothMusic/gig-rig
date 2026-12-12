@@ -364,7 +364,8 @@ inputs** switch, on by itself for any Focusrite interface; `src/InputPatch.h`):
 | In 6 | Line: spare acoustic or anything else | 4 |
 | In 7 | Line: keys left (or the duo partner's instrument) | 2 |
 | In 8 | Line: keys right | 3 |
-| In 9 and up | (digital inputs, unused) | as numbered |
+| In 9 and 10 | **Loopback** (the Scarlett's own copy of OUT 1 and 2): heard as silence, see below | 9 and 10 |
+| In 11 and up | (digital inputs, unused) | as numbered |
 
 **Every screen names the Scarlett's own socket** (the Electric's From says In 1), and a socket
 picked on a screen is saved as the rig's number, so acts made on the Scarlett still work on the CQ.
@@ -374,6 +375,18 @@ The Gain, 48V and Inst of a channel go to the Scarlett socket its lead is in. Th
 **Tom's layout (12 Dec 2026).** The electric is on In 1 because only In 1 and In 2 of the 18i16
 have Inst (Hi-Z): a guitar on In 3 to 8 would sound dull. If his leads go in differently, change the
 one table `inputs::scarlettRig` in `src/InputPatch.h` and this table.
+
+**The Loopback (12 Dec 2026, found on the W1).** The Scarlett hands the computer two more inputs after
+its eight: Loopback 1 and 2, a copy of what the computer sends to OUT 1 and 2 (on the 18i16 and 18i20 its
+inputs 9 and 10 at every rate; on the 16i16 7 and 8). Tom's CQ-era act still had the Bass channel on
+socket 9 and the Stomp on socket 10, both on, so the main mix came straight back into itself in a steady
+loop that only the limiters held (the feedback guard waits for a sudden howl, and this was not one).
+**The app now hears those two inputs as silence, always** (`inputs::loopbackFirst`, at the door in
+`AudioEngine::processInner`), so nothing can feed the mix back through them whatever an act says; the
+latency ping, glitch check and play-through still see them as they are. Every screen calls them **Loop 1**
+and **Loop 2**, a channel left on one is named in the rig warnings ("Choose another input (From), or switch
+the channel off and save the act"), and the report has a "Loopback:" line. The kick's own socket (the Stomp
+channel) is left out of the warning: it hears the kick on top of the silence, as on the CQ.
 
 **The way back:** switch **Scarlett inputs** off (Audio tab, or the Rig screen's Audio card): the
 Scarlett's socket N is then the rig's socket N, as in every build before 12 Dec 2026. Nothing on

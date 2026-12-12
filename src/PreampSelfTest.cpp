@@ -35,7 +35,7 @@ namespace
     };
 
     /** A pretend Scarlett 18i16 card, with the controls fcp-server makes (names and ranges from its fcp-alsa-map-821c.json):
-        Line In 1 to 4 have Gain (0 to 70 steps, 0 to 69 dB), 48 V, Air (Off, Presence, Presence + Drive) and Safe, Line In 1 and 2 have Line / Inst. `helper` false =
+        Line In 1 to 4 have Gain (0 to 70 steps, 0 to 69 dB), 48 V, Air (Off, Presence, Presence + Drive), Safe and Auto Gain (switch + status), Line In 1 and 2 have Line / Inst. `helper` false =
         fcp-server not running: the card is there with none of them. */
     struct PretendCard final : CardControls
     {
@@ -61,6 +61,11 @@ namespace
                 Info f;
                 f.exists = true; f.kind = Info::Kind::boolean;
                 controls[ScarlettPreamps::safeControl (s)] = { f, 0 };
+                controls[ScarlettPreamps::autoControl (s)] = { f, 0 };
+                Info w;
+                w.exists = true; w.kind = Info::Kind::enumerated;
+                w.items = { "Success", "DRover", "MinGainLimit", "DRunder", "MaxGainLimit", "Clipped", "Cancelled", "Root" };
+                controls[ScarlettPreamps::autoStatusControl (s)] = { w, 0 };
                 if (s < 2)
                 {
                     Info l;
@@ -386,6 +391,75 @@ void runPreampSelfTest (const std::function<void (bool, const juce::String&)>& c
                    "gain: the Scarlett's Air (Off, Presence, Presence + Drive) and Safe set on the page are saved with the act (air=, safe=) and sent to "
                    "the unit; a socket without them refuses; AIR or SAFE pressed on the unit is taken into the act and nothing is sent back; an act "
                    "without the lines leaves them as the unit has them; the report lists them");
+        }
+
+        // Auto Gain (12 Dec 2026): a press starts the unit's own; nothing is sent to that preamp while it listens; when it ends the
+        // Gain it chose goes into the act and the page says how it ended. A stop, a unit that never starts, a run that never ends.
+        {
+            const auto autoSw = ScarlettPreamps::autoControl (1), autoSt = ScarlettPreamps::autoStatusControl (1), gain1 = ScarlettPreamps::gainControl (1);
+            const auto before = channelOf (api.state(), 1);
+            const bool offered = (bool) before["autoOk"] && ! (bool) before["autoRun"] && before["autoLast"].toString().isEmpty();
+
+            const auto go = cmd (R"({"op":"mix.ch","c":1,"key":"auto","value":true})");
+            const bool started = fine (go) && card->controls[autoSw].value == 1 && (bool) channelOf (api.state(), 1)["autoRun"];
+            const auto again = cmd (R"({"op":"mix.ch","c":1,"key":"auto","value":true})");
+
+            // The unit listens and moves its Gain; the rig sends that preamp nothing and takes nothing yet.
+            const int gainWrites = card->writesTo (gain1);
+            card->controls[gain1].value = 30;
+            engine.tick();
+            card->controls[gain1].value = 33;
+            engine.tick();
+            const bool quiet = card->writesTo (gain1) == gainWrites && mixer.setup().channel[1].gainDb == gainNotSet && preamps.autoRunning (mixer.setup(), 1);
+
+            // It ends: Success at step 33.
+            card->controls[autoSw].value = 0;
+            card->controls[autoSt].value = 0;
+            engine.tick();
+            engine.tick();
+            const auto after = channelOf (api.state(), 1);
+            const bool took = std::abs (mixer.setup().channel[1].gainDb - 33.0f * 69.0f / 70.0f) < 0.01f && (bool) after["gainSet"]
+                              && ! (bool) after["autoRun"] && after["autoLast"].toString() == "Set" && card->controls[gain1].value == 33
+                              && mixer.actText().contains ("\ngain=32.53\n") && ! mixer.actText().contains ("auto");
+            const bool reported = preamps.reportText (mixer.setup()).contains ("Auto Gain on 4")
+                                  && preamps.reportText (mixer.setup()).contains ("Auto Gain last: Set (the unit said Success)");
+
+            // A press while it listens stops it.
+            cmd (R"({"op":"mix.ch","c":1,"key":"auto","value":true})");
+            const auto stop = cmd (R"({"op":"mix.ch","c":1,"key":"auto","value":false})");
+            card->controls[autoSt].value = 6;
+            engine.tick();
+            const bool stopped = fine (stop) && card->controls[autoSw].value == 0 && preamps.autoWord (mixer.setup(), 1) == "Stopped"
+                                 && ! preamps.autoRunning (mixer.setup(), 1);
+
+            // A unit that never says it started, and a run that goes on far too long: "No answer", and the rig stops it.
+            preamps.autoStartMs = 0;
+            cmd (R"({"op":"mix.ch","c":1,"key":"auto","value":true})");
+            card->controls[autoSw].value = 0;
+            engine.tick();
+            const bool neverStarted = preamps.autoWord (mixer.setup(), 1) == "No answer";
+            preamps.autoLimitMs = 0;
+            cmd (R"({"op":"mix.ch","c":1,"key":"auto","value":true})");
+            engine.tick();
+            const bool cutOff = preamps.autoWord (mixer.setup(), 1) == "No answer" && card->controls[autoSw].value == 0 && ! preamps.autoRunning (mixer.setup(), 1);
+            preamps.autoStartMs = 3000;
+            preamps.autoLimitMs = 30000;
+
+            // A socket without it refuses.
+            int lineCh = -1;
+            for (int c = 0; c < numMixChannels && lineCh < 0; ++c)
+                if (const auto& ch = mixer.setup().channel[(size_t) c]; ch.on && ch.iem == 0 && ch.socket >= 0 && ! preamps.forChannel (mixer.setup(), c).autoGain
+                                                                        && preamps.channelFor (mixer.setup(), ch.socket) == c)
+                    lineCh = c;
+            const bool refused = lineCh >= 0 && ! fine (cmd (R"({"op":"mix.ch","c":)" + juce::String (lineCh) + R"(,"key":"auto","value":true})"));
+
+            const bool words = PreampControl::autoWordFor ("DRunder") == "Too quiet" && PreampControl::autoWordFor ("Clipped") == "Too loud"
+                               && PreampControl::autoWordFor ("MaxGainLimit") == "At max" && PreampControl::autoWordFor ("") == "No answer";
+
+            check (offered && started && ! fine (again) && quiet && took && reported && stopped && neverStarted && cutOff && refused && words,
+                   "gain: Auto Gain starts the unit's own on a press and sends that preamp nothing while it listens; when it ends the Gain the unit chose is "
+                   "taken into the act and the page and report say how it ended (Set, Too quiet ...); a second press stops it; a unit that never starts or a "
+                   "run that never ends says No answer and is stopped; a socket without it refuses; nothing of it is saved");
         }
 
         // 48 V pressed on a channel: refused unless the page asked; then switched and saved with the act; off needs no question.

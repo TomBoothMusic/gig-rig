@@ -306,6 +306,8 @@ public:
 
     /** The kick pad test (docs/kick-pad.md): a pad's hits play a kick made in here, straight onto a pair of returns. */
     KickPad& kick() noexcept                        { return kickCore; }
+    /** Sentences for every channel that is on and listens to the Scarlett's Loopback (heard as silence; src/InputPatch.h), 12 Dec 2026. */
+    juce::StringArray loopbackWarnings() const;
 
     /** The carry lock (docs/carry-lock.md): every control locked while the sound carries on. */
     RigLock& rigLock() noexcept                     { return lockCore; }

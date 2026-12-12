@@ -434,8 +434,19 @@ although its act still says socket 8.
   Scarlett's Clip Safe: the unit turns its own Gain down a little before the converter would clip. Both are **saved with the
   act** like Inst (`air=` 0, 1 or 2 and `safe=` 0 or 1 in the channel's part of the file, written only once set; never set, the
   input is left as it is), and a press of AIR or SAFE on the unit itself is taken into the act. Which inputs have them is the
-  unit's business (the rig offers them where fcp-server makes the controls; expected on the 18i16's mic inputs 1 to 4, not yet
-  read on the unit).
+  unit's business (the rig offers them where fcp-server makes the controls: on the 18i16 inputs 1 to 4, read on the unit on
+  build 440). **Air worked both ways on the W1; Safe did not stay on**: switched on (from the app or with amixer) on In 3 and In 4
+  with nothing plugged in, the unit turned it off again within a fifth of a second, and the rig then takes that off into the act
+  as with any press on the unit. Why is not known yet (the unit wanting a signal or a mic, or fcp-server).
+- **Auto** (12 December 2026; Tom: "I typically set gain manually, but auto gain is a nice feature to have anyway"): a button
+  under Gain that runs the **Scarlett's own Auto Gain** on that input. Press **Auto**, then play or sing as loud as you will in
+  the show: the button reads **Listening** while the unit listens (about ten seconds), and the unit sets its Gain itself. When
+  it is done, the Gain it chose goes into the act as if you had set it on the page (so save the act to keep it), and the button
+  says how it ended: **Auto: Set** (done), **Too quiet** (nothing loud enough heard), **Too loud**, **At max** or **At min** (the
+  Gain needed is past the end of the unit's range), **Stopped** (pressed again, or AUTO on the unit), **No answer** (the unit never
+  said it started, or it ran over 30 seconds and the rig stopped it). Pressing it while it listens stops it. Nothing of it is
+  saved: only the Gain it leaves. While it listens the rig sends that input no Gain, because a send would stop it. It never
+  touches 48V, Inst, Air or Safe.
 - **In-ear channels** have none of these: they share their voice's input.
 
 **Which input is which.** The rig's In 1 is the Scarlett's input 1, and so on, while the Scarlett's own routing of inputs to
@@ -443,12 +454,15 @@ the computer is its default (inputs 1 to 8 first). That has not been checked on 
 
 **How it works** (for a later Claude): `src/ScarlettPreamps.*` looks for fcp-server's ALSA controls by name,
 `Line In N Gain Capture Volume`, `Line In N Phantom Power Capture Switch`, `Line In N Level Capture Enum` (`Line`/`Inst`),
-`Line In N Air Capture Enum` (`Off`, `Presence`, `Presence + Drive`) and `Line In N Safe Capture Switch`,
+`Line In N Air Capture Enum` (`Off`, `Presence`, `Presence + Drive`), `Line In N Safe Capture Switch` and, for Auto Gain,
+`Line In N Autogain Capture Switch` (1 starts it, 0 stops it, reads 1 while it runs) with `Line In N Autogain Status Capture Enum`
+(`Success`, `DRover`, `MinGainLimit`, `DRunder`, `MaxGainLimit`, `Clipped`, `Cancelled`),
 on the card whose name the sound device carries, through alsa-lib's control calls (no program is started). It looks again
 every two seconds while it finds none (the helper starts after the app at switch-on, or restarts). `PreampControl::follow`
 (a few times a second, message thread) sends what the act wants and takes in what the unit's knobs did. Remote: `mix.ch`
-keys `inst` (true/false), `air` (0 to 2), `safe` (true/false) and `phantom` (true needs `"sure": true`; both save to the act), order `mix.phantomGo` (the answer to
+keys `inst` (true/false), `air` (0 to 2), `safe` (true/false), `auto` (true starts the unit's Auto Gain, false stops it; not saved) and `phantom` (true needs `"sure": true`; both save to the act), order `mix.phantomGo` (the answer to
 the one question); state per channel `gainNow`, `phantomOk`, `phantom` (the unit's), `phantomAct`, `instOk`, `inst`, `instNow`, `airOk` (how many modes), `air`, `airNow`, `safeOk`, `safe`, `safeNow`,
+`autoOk`, `autoRun`, `autoLast` (the short word for how the last run ended, `PreampControl::autoWordFor`),
 `mixer.preamp.status` and `mixer.preamp.ask48`, live `ask48` (`n`, `s`, `text`; the page asks once per `n`, `askPhantom` in
 `remote/core.js`). `PreampControl::pendingPhantom`, `answerPhantom`. Checks: part `gain` (`src/PreampSelfTest.cpp`, a pretend card with
 fcp-server's own names and ranges).

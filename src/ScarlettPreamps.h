@@ -22,6 +22,9 @@ namespace gigrig
         Line In N Level Capture Enum             "Line" or "Inst"
         Line In N Air Capture Enum               "Off", "Presence", "Presence + Drive" (12 Dec 2026)
         Line In N Safe Capture Switch            Clip Safe on or off (12 Dec 2026)
+        Line In N Autogain Capture Switch        Auto Gain: write 1 to start, 0 to stop; reads 1 while it runs (12 Dec 2026)
+        Line In N Autogain Status Capture Enum   how the last Auto Gain ended: "Success", "DRover", "MinGainLimit",
+                                                 "DRunder", "MaxGainLimit", "Clipped", "Cancelled"
 
     N counts the unit's analogue inputs from 1, and the socket this backend is asked about (0-based) is the UNIT's socket:
     Line In s + 1. PreampControl turns a channel's rig socket into the unit's with inputs::unitOf (src/InputPatch.h, 12 Dec
@@ -69,6 +72,8 @@ public:
     static juce::String instControl (int socket)    { return "Line In " + juce::String (socket + 1) + " Level Capture Enum"; }
     static juce::String airControl (int socket)     { return "Line In " + juce::String (socket + 1) + " Air Capture Enum"; }
     static juce::String safeControl (int socket)    { return "Line In " + juce::String (socket + 1) + " Safe Capture Switch"; }
+    static juce::String autoControl (int socket)    { return "Line In " + juce::String (socket + 1) + " Autogain Capture Switch"; }
+    static juce::String autoStatusControl (int socket) { return "Line In " + juce::String (socket + 1) + " Autogain Status Capture Enum"; }
     /** The unit's routing of analogue output n (0-based): which source plays out of it (fcp-server's control). */
     static juce::String outputRoute (int output)    { return "Analogue " + juce::String (output + 1) + " Playback Enum"; }
 
@@ -103,6 +108,7 @@ public:
     bool setInst (int s, bool on) override;
     bool setAir (int s, int mode) override;
     bool setSafe (int s, bool on) override;
+    bool setAutoGain (int s, bool run) override;
     Reading read (int s) const override;
     void poll() override;
     juce::String status() const override;
@@ -123,6 +129,7 @@ private:
         std::array<int, 3> airItem { -1, -1, -1 };     // which word of the Air control is Off, Presence, Presence + Drive
         int airWritten = -1;
         int safeWritten = -1;
+        juce::StringArray autoWords;    // the Autogain Status control's words (empty: the unit has none)
     };
 
     juce::String unitName;

@@ -1353,6 +1353,7 @@ GR.makeDemoRig = (data) =>
                 else if (k === 'gain') return fail ('The rig cannot set this interface\'s Gain. Set it on the interface itself and use Trim here.');     // the pretend rig has no control, like every rig but a Scarlett 4th gen on Linux
                 else if (k === 'inst') return fail ('The rig cannot switch this interface\'s Inst. Use the INST button on the interface itself.');
                 else if (k === 'air') return fail ('The rig cannot switch this interface\'s Air. Use the AIR button on the interface itself.');
+                else if (k === 'auto') return fail ('The rig cannot switch this interface\'s Auto Gain. Use the AUTO button on the interface itself.');
                 else if (k === 'safe') return fail ('The rig cannot switch this interface\'s Safe. Use the SAFE button on the interface itself.');
                 else if (k === 'phantom') return fail ('The rig cannot switch this interface\'s 48 V. Use the 48V button on the interface itself.');
                 else if (k === 'on') { ch.on = !! c.value; recFiles(); }
