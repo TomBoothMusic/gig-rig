@@ -231,6 +231,7 @@ void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)
             ch.on = false;
         s.channel[3].on = true;             // Electric, on the rig's socket 8: the Scarlett's In 1
         s.channel[3].gainDb = 30.0f;
+        s.channel[3].preampLayout = (int) Layout::scarlett;      // set with the layout on (as the page stamps it)
         s.channel[0].on = true;             // Vocal, on the rig's socket 6: In 2
         s.channel[0].socket = 5;
         engine.mixer().setAll (s);
@@ -244,6 +245,58 @@ void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)
 
         check (toIn1 && canIn2 && report.contains ("In 1 (channel 4)"),
                "inputs: with the Scarlett layout a channel's Gain goes to the Scarlett socket its lead is in (the Electric's to In 1), its 48 V and Inst likewise, and the report names the socket as engraved");
+    }
+
+    // ---- a Gain saved for another socket stays there (the W1, 12 Dec 2026: an act from build 426 moved In 4 to 0 dB) ----
+    {
+        AudioEngine engine;
+        engine.openSimulated (96000.0, 64, 16, 16);
+        inputs::setLive (Layout::scarlett);
+        std::vector<std::pair<int, float>> told;
+        auto pretend = std::make_unique<TellingPreamps>();
+        pretend->told = &told;
+        engine.preamps().setBackend (std::move (pretend));
+
+        // An act saved before the layout: channel on the rig's socket 1 with Gain 0, set when socket 1 was the unit's In 1.
+        auto s = defaultMixerSetup();
+        for (auto& ch : s.channel)
+            ch.on = false;
+        s.channel[5].on = true;
+        s.channel[5].socket = 0;            // under the Scarlett layout the rig's socket 1 is In 3
+        s.channel[5].gainDb = 0.0f;
+        engine.mixer().setAll (s);
+        engine.mixer().setOn (true);
+        engine.preamps().follow (engine.mixer());
+        const bool leftAlone = told.empty();
+        const auto report = engine.preamps().reportText (engine.mixer().setup());
+        const bool said = report.contains ("NOT SENT") && report.contains ("Scarlett inputs off") && report.contains ("(In 1)") && report.contains ("use them on In 3");
+
+        // Set again from the page: it now belongs to In 3, is sent there and is saved with the act.
+        const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("gigrig-preampin-check");
+        root.deleteRecursively();
+        root.getChildFile ("Songs").createDirectory();
+        root.getChildFile ("Presets").createDirectory();
+        PedalInput pedal;
+        SongBook book (engine, root.getChildFile ("Songs"), root.getChildFile ("Presets"));
+        RemoteApi api (engine, pedal, book);
+        const auto r = api.command (juce::JSON::parse (R"({"op":"mix.ch","c":5,"key":"gain","value":12})"));
+        engine.preamps().follow (engine.mixer());
+        const auto& ch = engine.mixer().setup().channel[5];
+        const bool setHere = (bool) r.getProperty ("ok", false) && ch.preampLayout == (int) Layout::scarlett && told.size() == 1 && told[0].first == 2
+                             && engine.mixer().stateText().contains ("preamplayout=scarlett");
+
+        // Read back from a file, the socket it belongs to comes with it; a file without the key reads as "not said".
+        Mixer back, older;
+        back.loadStateText (engine.mixer().stateText());
+        older.loadStateText (engine.mixer().stateText().replace ("preamplayout=scarlett\n", ""));
+        const bool olderNotHere = ! PreampControl::belongsHere (older.setup().channel[5]);       // read while the layout is on
+        inputs::setLive (Layout::straight);
+        const bool olderStraight = PreampControl::belongsHere (older.setup().channel[5]);       // and with it off, as before
+        root.deleteRecursively();
+
+        check (leftAlone && said && setHere && back.setup().channel[5].preampLayout == (int) Layout::scarlett && older.setup().channel[5].preampLayout == -1
+                 && olderNotHere && olderStraight,
+               "inputs: a channel whose Gain, Inst and 48 V were set under another input layout (an act from before the layout) leaves the preamp it now comes from alone and the report says so; set again, they belong to the layout in use, are sent and are saved (preamplayout=); an older act reads as set with no layout");
     }
 
     // ---- the switch, from the page, and the emergency rate switch's rules ----
@@ -282,7 +335,7 @@ void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)
                "inputs: the rate switch takes only 48 kHz or 96 kHz, with the buffer that goes with each (64 at 96 kHz, 32 at 48 kHz), and changes nothing it cannot open again");
     }
 
-    // ---- the headphone sockets play the in-ears ----
+    // ---- the unit's outputs play the rig's returns: the headphone sockets the in-ears, OUT 1 to 4 with no Direct monitor ----
     {
         auto cardOwned = std::make_unique<RoutingCard>();
         auto* card = cardOwned.get();
@@ -290,12 +343,22 @@ void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)
         scarlett.lookAgainMs = 0;
         scarlett.poll();
 
-        bool ears = true;
-        for (int o = 4; o < 8; ++o)
-            ears = ears && card->playing (o) == "PCM " + juce::String (o + 1);
-        const bool restAlone = card->playing (0) == "Mix A" && card->playing (1) == "Mix B" && card->playing (2) == "PCM 3" && card->playing (3) == "PCM 4";
+        bool pinned = true;
+        for (int o = 0; o < 8; ++o)
+            pinned = pinned && card->playing (o) == "PCM " + juce::String (o + 1);
         const auto firstWrites = card->writes.size();
-        const bool said = scarlett.detail().contains ("Headphone sockets: set to the rig's returns 5 to 8") && scarlett.detail().contains ("out 5 was Mix A");
+        const bool said = scarlett.detail().contains ("Headphone sockets: set: outputs 1 to 8 play the rig's returns 1 to 8")
+                          && scarlett.detail().contains ("out 1 was Mix A") && scarlett.detail().contains ("out 5 was Mix A");
+        const bool quietAtFirst = scarlett.warning().isEmpty() && scarlett.routePutBacks() == 0;
+
+        // Changed on the unit afterwards (Direct monitor, Focusrite's own preset): put back at the next look, and the screens warn.
+        card->controls[ScarlettPreamps::outputRoute (0)].value = card->sources.indexOf ("Mix A");
+        scarlett.routeCheckMs = 0;
+        scarlett.poll();
+        const bool putBack = card->playing (0) == "PCM 1" && scarlett.routePutBacks() == 1 && scarlett.warning().contains ("out 1 was Mix A")
+                             && scarlett.detail().contains ("put back 1 time(s)");
+        scarlett.warnFor = 0;
+        const bool warnEnds = scarlett.warning().isEmpty();
 
         // Looked at again (a helper that restarted): nothing more is written once it is right.
         ScarlettPreamps again ("Scarlett 18i16 4th Gen", std::unique_ptr<CardControls> (new RoutingCard (*card)));
@@ -307,9 +370,10 @@ void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)
         ScarlettPreamps bigger ("Scarlett 18i20 4th Gen", std::move (otherOwned));
         bigger.poll();
 
-        check (ears && restAlone && firstWrites == 4 && said && again.routeWrites() == 0 && again.detail().contains ("Headphone sockets: right")
-                 && other->writes.empty() && other->playing (4) == "Mix A",
-               "inputs: on an 18i16 the headphone sockets (analogue outputs 5 to 8) are set to play the rig's returns 5 to 8 (In-ears 1 and 2), once, nothing else of the unit's routing is touched, the report says what it did, and other models are left alone");
+        check (pinned && firstWrites == 6 && said && quietAtFirst && putBack && warnEnds
+                 && again.routeWrites() == 0 && again.detail().contains ("Headphone sockets: right") && again.warning().isEmpty()
+                 && other->writes.empty() && other->playing (0) == "Mix A" && other->playing (4) == "Mix A",
+               "inputs: on an 18i16 analogue outputs 1 to 8 are set to play the rig's returns 1 to 8 (OUT 1 to 4 and the in-ears, the unit's own mixer and Direct monitor out of the road), a change made on the unit is put back and warned about for a while, nothing more is written once right, the report says what it did, and other models are left alone");
     }
 
     inputs::setLive (Layout::straight);

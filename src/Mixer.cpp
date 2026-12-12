@@ -131,6 +131,8 @@ namespace
             t << "inst=" << s.inst << "\n";
         if (s.phantom >= 0)                    // 48 V (12 Dec 2026, Tom): written only once set; 1 is only ever switched on after the rig asked
             t << "phantom=" << s.phantom << "\n";
+        if (s.preampLayout >= 0 && (s.gainDb >= 0.0f || s.inst >= 0 || s.phantom >= 0))    // the input layout those were set under (12 Dec 2026)
+            t << "preamplayout=" << inputs::word ((inputs::Layout) s.preampLayout) << "\n";
         t << "fader=" << num (s.faderDb) << "\n";
         t << "mute=" << (s.mute ? 1 : 0) << "\n";
         t << "pan=" << num (s.pan) << "\n";
@@ -411,6 +413,9 @@ namespace
                 ch.gainDb = has ("gain") ? juce::jlimit (0.0f, 80.0f, f ("gain")) : gainNotSet;
                 ch.inst = has ("inst") ? (sec.values["inst"].getIntValue() != 0 ? 1 : 0) : instNotSet;     // the same for Line / Inst (11 Dec 2026)
                 ch.phantom = has ("phantom") ? (sec.values["phantom"].getIntValue() != 0 ? 1 : 0) : instNotSet;    // and 48 V (12 Dec 2026)
+                ch.preampLayout = -1;
+                if (inputs::Layout l; has ("preamplayout") && inputs::fromWord (sec.values["preamplayout"].trim(), l))
+                    ch.preampLayout = (int) l;
                 if (has ("fader"))   ch.faderDb = juce::jlimit (mixOffDb, 10.0f, f ("fader"));
                 if (has ("mute"))    ch.mute = b ("mute");
                 if (has ("pan"))     ch.pan = juce::jlimit (-1.0f, 1.0f, f ("pan"));

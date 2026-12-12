@@ -303,9 +303,13 @@ tried on the interface: it is the plan for the day it arrives, inside the shop's
    it. (In the `alsa-scarlett-gui` program this is the Routing window's **Direct** preset.)
    **The headphone sockets** (12 Dec 2026): as the unit comes, and after the Direct preset, headphone outputs 5 to 8 play
    Mix A and Mix B, which are the computer's channels 1 and 2 (the main mix), not the in-ears (read on the W1). **The app
-   sets them itself** once fcp-server runs: each time it finds the unit's controls it makes analogue outputs 5 to 8 play
-   PCM 5 to 8 (the rig's returns 5 to 8, In-ears 1 and 2) and touches nothing else; the unit keeps it. The report's
-   PREAMP GAIN part says so in its "Headphone sockets:" line. Only on the 18i16.
+   sets them itself** once fcp-server runs: it makes analogue outputs 1 to 8 play PCM 1 to 8 (the rig's returns 1 to 8:
+   OUT 1 to 4 and In-ears 1 and 2), which also takes the unit's own mixer, and with it anything its Direct monitor would add
+   of the dry inputs, out of OUT 1 and OUT 2. It touches nothing else; the unit keeps it. It looks again every two
+   seconds: a change made on the unit or in Focusrite's program is **put back**, and every screen warns for two minutes.
+   The report's PREAMP GAIN part says so in its "Headphone sockets:" line (the name is older than the rest), and its
+   "Unit's monitor knob:" line says how far the unit's big knob turns OUT 1 and OUT 2 down (fully up for the rig's own
+   levels; the W1 read -10 dB on 12 Dec 2026). Only on the 18i16.
    **Take it out of Easy Start first** (11 Dec 2026, Tom's unit): a new Scarlett comes up as a
    USB stick ("Easy Start") and is held to 48 kHz. Switch it off, hold the **48V** button while
    switching it on, then switch it off and on again.

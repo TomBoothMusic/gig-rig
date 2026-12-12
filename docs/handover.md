@@ -261,7 +261,7 @@ Latest build seen published: **build-370**.
   RIG socket (the number in files) and a UNIT socket (engraved on the interface) are different numbers on the Scarlett: name a
   socket on a screen only through `inputs::label` / `GR.inName`, and give a preamp only `inputs::unitOf`. `docs/linux-setup.md`,
   "The Scarlett's inputs". The emergency rate switch (96k / 64 or 48k / 32, order `audio.rate`) and the headphone sockets'
-  routing (`ScarlettPreamps::routeEars`) came in the same pull request; unproven on the unit until Tom says so. **Gain, 48V and Inst from the app** (11 Dec 2026): `src/ScarlettPreamps.*` behind `src/PreampControl.*`,
+  routing (`ScarlettPreamps::routeOutputs`, outputs 1 to 8 since PR 173, with the Gain layout guard) came in the same pull request; unproven on the unit until Tom says so. **Gain, 48V and Inst from the app** (11 Dec 2026): `src/ScarlettPreamps.*` behind `src/PreampControl.*`,
   through Focusrite's helper fcp-server (`linux/scarlett-controls.sh`); proven only against a pretend card until tried on the
   unit. Traps: 48 V is saved with the act but never switched on without Tom's Continue (one question per act load, `mix.phantomGo`)
   and an order to switch it on is refused without `"sure": true` (Tom's rules, checks); the

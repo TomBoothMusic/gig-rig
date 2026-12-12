@@ -340,11 +340,13 @@ void ScarlettPreamps::look()
     }
 
     if (cardFound && ready)
-        routeEars();
+        routeOutputs();
 }
 
-void ScarlettPreamps::routeEars()
+void ScarlettPreamps::routeOutputs()
 {
+    lastRouteCheck = juce::Time::getMillisecondCounter();
+
     if (! unitName.containsIgnoreCase ("18i16"))
     {
         routeText = "left as the unit has it (the rig sets it only on an 18i16)";
@@ -354,7 +356,7 @@ void ScarlettPreamps::routeEars()
     juce::StringArray was, problems;
     int changed = 0;
 
-    for (int o = firstEarsOutput; o < firstEarsOutput + numEarsOutputs; ++o)
+    for (int o = 0; o < numPinnedOutputs; ++o)
     {
         const auto name = outputRoute (o);
         const auto info = card->info (name);
@@ -397,9 +399,40 @@ void ScarlettPreamps::routeEars()
         }
     }
 
-    routeText = problems.isEmpty() && changed == 0 ? juce::String ("right (outputs 5 to 8 play the rig's returns 5 to 8: In-ears 1 and 2)")
-              : problems.isEmpty() ? "set to the rig's returns 5 to 8 (In-ears 1 and 2); " + was.joinIntoString (", ")
+    // The unit's big monitor knob turns analogue outputs 1 and 2 (OUT 1 and OUT 2) down by itself: read only, for the report.
+    if (const auto k = card->info ("Analogue 1 Playback Volume"); k.exists && k.kind == CardControls::Info::Kind::integer)
+    {
+        long v = 0;
+        if (card->read ("Analogue 1 Playback Volume", v))
+            knobText = juce::String (v) + (v < 0 ? " dB: OUT 1 and OUT 2 are that much quieter than OUT 3 and 4. Turn the unit's monitor knob fully up for the rig's own levels"
+                                                 : " dB (fully up)");
+    }
+
+    if (routed && changed > 0)
+    {
+        // It was right, so the difference was made on the unit (or in Focusrite's own program) since: put back, and say so.
+        ++putBacks;
+        putBackAt = juce::Time::getMillisecondCounter();
+        putBackText = was.joinIntoString (", ");
+    }
+
+    routed = routed || problems.isEmpty();
+
+    const auto right = juce::String ("outputs 1 to 8 play the rig's returns 1 to 8 (OUT 1 to 4, In-ears 1 and 2), the unit's own mixer out of the road");
+    routeText = problems.isEmpty() && changed == 0 ? "right (" + right + ")"
+              : problems.isEmpty() ? "set: " + right + "; " + was.joinIntoString (", ")
               : "NOT RIGHT: " + problems.joinIntoString ("; ") + (changed > 0 ? "; set the rest (" + was.joinIntoString (", ") + ")" : juce::String());
+    if (putBacks > 0)
+        routeText << "; changed on the unit and put back " << putBacks << " time(s), last: " << putBackText;
+}
+
+juce::String ScarlettPreamps::warning() const
+{
+    if (putBacks == 0 || (juce::uint32) (juce::Time::getMillisecondCounter() - putBackAt) >= warnFor)
+        return {};
+
+    return "The " + unitName + "'s output routing was changed on the unit (" + putBackText + "). The rig put it back, so the "
+           "outputs play the rig's mix again. If you pressed Direct monitor or loaded a preset in Focusrite's program, that was it.";
 }
 
 void ScarlettPreamps::readAll()
@@ -485,6 +518,9 @@ void ScarlettPreamps::poll()
 
     if (ready)
         readAll();
+
+    if (ready && cardFound && (int) (juce::Time::getMillisecondCounter() - lastRouteCheck) >= routeCheckMs)
+        routeOutputs();
 }
 
 PreampBackend::Socket ScarlettPreamps::socket (int s) const
@@ -573,6 +609,8 @@ juce::String ScarlettPreamps::detail() const
     t << ". Controls found: Gain on " << g << ", 48 V on " << p << ", Inst on " << i << " input(s).\n";
     if (routeText.isNotEmpty())
         t << "  Headphone sockets: " << routeText << ".\n";
+    if (knobText.isNotEmpty())
+        t << "  Unit's monitor knob: " << knobText << ".\n";
     return t;
 }
 

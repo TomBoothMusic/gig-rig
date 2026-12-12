@@ -867,6 +867,8 @@ juce::var RemoteApi::state()
             warnings.add ("No audio device is open, so nothing can be heard or looped. Open one on the rig's Latency and audio test tab.");
         if (engine.feedbackGuardTripped())
             warnings.add ("The feedback guard stopped the play-through.");
+        if (const auto unit = engine.preamps().warning(); unit.isNotEmpty())
+            warnings.add (unit);                                            // the Scarlett's routing changed on the unit and put back (12 Dec 2026)
         r->setProperty ("warnings", strings (warnings));
         s->setProperty ("rig", juce::var (r));
     }
@@ -2370,6 +2372,7 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
 
             const auto can = engine.preamps().forChannel (now, i);
             ch.gainDb = db (can.minDb, can.maxDb);
+            ch.preampLayout = (int) inputs::live();        // set under the layout in use (12 Dec 2026)
         }
         else if (key == "inst")
         {
@@ -2378,6 +2381,7 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
                 return no;
 
             ch.inst = (bool) value ? 1 : 0;
+            ch.preampLayout = (int) inputs::live();
         }
         else if (key == "phantom")
         {

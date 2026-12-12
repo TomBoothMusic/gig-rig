@@ -950,7 +950,7 @@ void MixerPanel::rebuildDetail()
             const auto can = preamps.forChannel (now, index);
             auto* gain = addSlider (0, 100, can.gain && c.gainDb < 0.0f ? "Gain (unset)" : "Gain", can.gain ? can.minDb : 0.0, can.gain ? can.maxDb : 1.0, can.gain ? 0.5 : 1.0, " dB",
                                     can.gain ? juce::jlimit (can.minDb, can.maxDb, c.gainDb) : 0.0f, can.gain ? can.minDb : 0.0,
-                                    [this, change] (float v) { change ([v] (MixChannelSetup& n) { n.gainDb = v; }); engine.preamps().follow (mixer); });
+                                    [this, change] (float v) { change ([v] (MixChannelSetup& n) { n.gainDb = v; n.preampLayout = (int) inputs::live(); }); engine.preamps().follow (mixer); });
             if (! can.gain)
             {
                 gain->setEnabled (false);
