@@ -401,6 +401,9 @@ juce::var RemoteApi::mixerJson()
             o->setProperty ("instOk", can.inst);
             o->setProperty ("inst", ch.inst);
             o->setProperty ("instNow", unit.known && unit.inst);
+            // Set under the other input layout (12 Dec 2026, the Gain guard): kept in the act but NOT SENT to the socket this
+            // channel now comes from, until it is set again here. The page says so under Gain, as the report does.
+            o->setProperty ("gainHeld", (ch.gainDb >= 0.0f || ch.inst >= 0 || ch.phantom >= 0) && ! PreampControl::belongsHere (ch));
         }
         o->setProperty ("mute", ch.mute);
         o->setProperty ("fader", tidy (ch.faderDb));

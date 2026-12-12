@@ -704,10 +704,14 @@ function gainBox (c)
 
     // Never set from the rig: the knob stands where the unit has it (read back, gainNow) and says so (11 Dec 2026).
     const unit = typeof ch.gainNow === 'number';
-    const say = (v) => ch.gainSet ? v.toFixed (1) + ' dB' : unit ? v.toFixed (1) + ' dB (unit)' : 'Not set';
-    return h ('div', { class: 'in-pan in-gain' }, GR.gearKnob ({ id: 'gain', label: 'Gain', unit: ' dB', min: ch.gainMin, max: ch.gainMax, def: ch.gainMin },
+    // Set under the other input layout (12 Dec 2026): the act keeps it but the rig does not send it to this socket until it is set again.
+    const held = !! ch.gainHeld;
+    const say = (v) => held ? 'Not sent' : ch.gainSet ? v.toFixed (1) + ' dB' : unit ? v.toFixed (1) + ' dB (unit)' : 'Not set';
+    return h ('div', { class: 'in-pan in-gain' + (held ? ' held' : ''),
+            title: held ? 'This Gain was set before the Scarlett input layout, so it is not sent to ' + GR.inName (ch.socket) + '. Turn the knob to set it here, then save the act.' : undefined },
+        GR.gearKnob ({ id: 'gain', label: 'Gain', unit: ' dB', min: ch.gainMin, max: ch.gainMax, def: ch.gainMin },
         GR.clamp (ch.gainSet || ! unit ? ch.gain : ch.gainNow, ch.gainMin, ch.gainMax),
-        (v) => { ch.gain = v; ch.gainSet = true; GR.sendValue ('ch' + c + 'gain', { op: 'mix.ch', c, key: 'gain', value: v }); },
+        (v) => { ch.gain = v; ch.gainSet = true; ch.gainHeld = false; GR.sendValue ('ch' + c + 'gain', { op: 'mix.ch', c, key: 'gain', value: v }); },
         { size: 'L', style: 'black', marks: [{ f: 0, t: String (Math.round (ch.gainMin)) }, { f: 1, t: String (Math.round (ch.gainMax)) }], say }),
         preampSwitches (c));
 }
