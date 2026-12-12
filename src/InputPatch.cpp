@@ -8,6 +8,7 @@ namespace gigrig::inputs
 namespace
 {
     std::atomic<int> liveLayout { (int) Layout::straight };
+    std::atomic<int> liveLoop { -1 };
 }
 
 juce::String word (Layout l)
@@ -68,8 +69,32 @@ int rigOf (Layout l, int u) noexcept
 int unitOf (int r) noexcept     { return unitOf (live(), r); }
 int rigOf (int u) noexcept      { return rigOf (live(), u); }
 
+int loopbackFirst (const juce::String& n)
+{
+    if (! n.containsIgnoreCase ("Scarlett"))
+        return -1;
+    if (n.containsIgnoreCase ("18i16") || n.containsIgnoreCase ("18i20"))
+        return 8;
+    if (n.containsIgnoreCase ("16i16"))
+        return 6;
+    return -1;
+}
+
+void setLiveLoopback (int first)    { liveLoop.store (first, std::memory_order_relaxed); }
+int liveLoopback() noexcept         { return liveLoop.load (std::memory_order_relaxed); }
+
+bool isLoopbackUnit (int u) noexcept
+{
+    const int first = liveLoopback();
+    return first >= 0 && (u == first || u == first + 1);
+}
+
+bool isLoopback (int r) noexcept    { return r >= 0 && isLoopbackUnit (unitOf (r)); }
+
 juce::String label (int r, const juce::String& w)
 {
+    if (r >= 0 && isLoopback (r))
+        return "Loop " + juce::String (unitOf (r) - liveLoopback() + 1);
     return r < 0 ? juce::String ("none") : w + " " + juce::String (unitOf (r) + 1);
 }
 

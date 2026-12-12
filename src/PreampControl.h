@@ -67,6 +67,7 @@ struct PreampBackend
         bool inst = false;                  // the rig can switch this socket between Line and Inst
         int air = 0;                        // how many Air modes the rig can pick (12 Dec 2026): 0 none, else Off, Presence(, Presence + Drive)
         bool safe = false;                  // the rig can switch this socket's Safe (Clip Safe)
+        bool autoGain = false;              // the rig can start the unit's own Auto Gain on this socket (12 Dec 2026)
     };
 
     /** The words for an Air mode (0 Off, 1 Presence, 2 Presence + Drive), for the report. */
@@ -83,6 +84,10 @@ struct PreampBackend
         /** True once, at the read that first sees the unit's own Gain (or Inst) differ from what the rig last wrote there:
             someone turned the knob on the unit, or its Auto Gain moved it. Never true for a socket the rig has not written. */
         bool gainMoved = false, instMoved = false, phantomMoved = false, airMoved = false, safeMoved = false;
+        /** The unit's Auto Gain (12 Dec 2026): running now, and the unit's own word for how its last run ended
+            ("Success", "DRunder", "MaxGainLimit" ...; empty = not known). */
+        bool autoRunning = false;
+        juce::String autoResult;
     };
 
     /** The interface's name, for the screens and the report. */
@@ -99,6 +104,9 @@ struct PreampBackend
     virtual bool setAir (int socket, int mode)              { juce::ignoreUnused (socket, mode); return false; }
     /** Switches one socket's Safe (Clip Safe) (12 Dec 2026). */
     virtual bool setSafe (int socket, bool on)              { juce::ignoreUnused (socket, on); return false; }
+    /** Starts (true) or stops (false) the unit's own Auto Gain on one socket (12 Dec 2026). The unit listens for a while and
+        sets the Gain itself; read() says when it is done and how it ended. */
+    virtual bool setAutoGain (int socket, bool run)         { juce::ignoreUnused (socket, run); return false; }
     /** What the unit has now. Cheap: the backend keeps what it read at its last poll(). */
     virtual Reading read (int socket) const                 { juce::ignoreUnused (socket); return {}; }
     /** Called a few times a second on the message thread: the backend looks again (for a helper that started late, a unit
@@ -157,6 +165,29 @@ public:
     /** Empty when channel `c`'s Safe can be switched; else the sentence the screens show (12 Dec 2026). */
     juce::String safeRefusal (const MixerSetup&, int c) const;
 
+    /** Empty when channel `c`'s Auto Gain can be started; else the sentence the screens show (12 Dec 2026). */
+    juce::String autoRefusal (const MixerSetup&, int c) const;
+
+    /** AUTO GAIN (Tom, 12 Dec 2026: "I typically set gain manually, but auto gain is a nice feature to have anyway"). One
+        press runs the unit's own Auto Gain on channel `c`'s socket: the unit listens while the player plays (about ten
+        seconds) and sets the Gain itself. Nothing about it is saved, and nothing starts it but a press. While it runs the
+        rig sends that socket no Gain (a send would stop it). When it ends, the Gain the unit chose is taken into the act
+        as if it had been set on the page (Gain set, under the layout in use), whatever the result word, and the screens
+        show how it ended (autoWord). run false stops a run. Returns empty when done, else the sentence to show. */
+    juce::String autoGain (Mixer&, int c, bool run);
+    /** Whether Auto Gain is running on channel `c`'s socket (as the rig saw it start, or the unit says). */
+    bool autoRunning (const MixerSetup&, int c) const;
+    /** The short word for how the last Auto Gain on channel `c`'s socket ended, for under the button: "Set", "Too quiet",
+        "Too loud", "At max", "At min", "Stopped", "No answer"; empty = none since the app started. */
+    juce::String autoWord (const MixerSetup&, int c) const;
+    /** The short word for one of the unit's result words. */
+    static juce::String autoWordFor (const juce::String& unitWord);
+    /** How long a run may take before the rig stops it and says "No answer" (ms). */
+    juce::uint32 autoLimitMs = 30000;
+    /** How long the rig waits to see the unit say it is running before it counts the run as over (ms). */
+    juce::uint32 autoStartMs = 3000;
+    int autoRuns() const noexcept                           { return autos; }
+
     /** Switches the 48 V of channel `c`'s socket and saves it in the channel (the act). Switching ON is refused unless `sure`
         says Tom answered the question. Returns empty when done, else the sentence to show. */
     juce::String setPhantom (Mixer&, int c, bool on, bool sure);
@@ -197,6 +228,12 @@ private:
     /** The one sentence for a switch the rig cannot set on channel `c` (Inst, Air, Safe): empty when it can. */
     juce::String switchRefusal (const MixerSetup&, int c, bool socketHasIt, const juce::String& what, const juce::String& onUnit) const;
     std::array<bool, numMixSockets> declined {};
+    /** Auto Gain per socket (12 Dec 2026): running as far as the rig knows, seen running by the unit, when it started, how the last ended. */
+    std::array<bool, numMixSockets> autoOn {}, autoSeen {};
+    std::array<juce::uint32, numMixSockets> autoAt {};
+    std::array<juce::String, numMixSockets> autoLast, autoUnitWord;
+    int autos = 0;
+    void watchAuto (Mixer&);
     std::vector<int> pending;
     int askNumber = 0;
     int sends = 0, failures = 0, phantoms = 0, fromUnit = 0;

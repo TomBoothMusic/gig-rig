@@ -409,6 +409,10 @@ juce::var RemoteApi::mixerJson()
             o->setProperty ("safeOk", can.safe);
             o->setProperty ("safe", ch.safe);
             o->setProperty ("safeNow", unit.known && unit.safe);
+            // Auto Gain (12 Dec 2026): the unit's own, started by a press, never saved. autoLast = how the last run ended ("" none).
+            o->setProperty ("autoOk", can.autoGain);
+            o->setProperty ("autoRun", engine.preamps().autoRunning (now, c));
+            o->setProperty ("autoLast", engine.preamps().autoWord (now, c));
             // Set under the other input layout (12 Dec 2026, the Gain guard): kept in the act but NOT SENT to the socket this
             // channel now comes from, until it is set again here. The page says so under Gain, as the report does.
             o->setProperty ("gainHeld", (ch.gainDb >= 0.0f || ch.inst >= 0 || ch.phantom >= 0 || ch.air >= 0 || ch.safe >= 0) && ! PreampControl::belongsHere (ch));
@@ -879,7 +883,8 @@ juce::var RemoteApi::state()
         if (engine.feedbackGuardTripped())
             warnings.add ("The feedback guard stopped the play-through.");
         if (const auto unit = engine.preamps().warning(); unit.isNotEmpty())
-            warnings.add (unit);                                            // the Scarlett's routing changed on the unit and put back (12 Dec 2026)
+            warnings.add (unit);
+        warnings.addArray (engine.loopbackWarnings());                       // a channel on the Scarlett's Loopback (12 Dec 2026)                                            // the Scarlett's routing changed on the unit and put back (12 Dec 2026)
         r->setProperty ("warnings", strings (warnings));
         s->setProperty ("rig", juce::var (r));
     }
@@ -2412,6 +2417,17 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
 
             ch.safe = (bool) value ? 1 : 0;
             ch.preampLayout = (int) inputs::live();
+        }
+        else if (key == "auto")
+        {
+            // The unit's own Auto Gain (12 Dec 2026, Tom: an optional button, he usually sets Gain by hand). true starts a run,
+            // false stops it. Nothing is saved by the press; the Gain the unit picks goes into the act when the run ends.
+            const bool run = (bool) value;
+            if (const auto no = engine.preamps().autoGain (mixer, i, run); no.isNotEmpty())
+                return no;
+
+            answer = run ? "Auto Gain is listening: play or sing as loud as you will in the show for about ten seconds." : "Auto Gain stopped.";
+            return {};
         }
         else if (key == "phantom")
         {

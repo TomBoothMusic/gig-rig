@@ -1716,6 +1716,7 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 .pre-sw.p48.on { background: #d33; color: #fff; }
 .pre-sw.air.on { background: #e8c547; color: #000; }      /* Air Pres (12 Dec 2026) */
 .pre-sw.air.drive { background: #e8833a; color: #000; }   /* Air Drive */
+.pre-sw.auto.on { background: #3a7bd5; color: #fff; }
 
 /* A send that is Pre (Tom, 7 Dec 2026): on a monitor's or a fill's sends each channel strip has a thin line under its fader, red and
    reading PRE when that channel's send there is taken before its fader. Post leaves it dark, so the strips keep one height. */

@@ -351,7 +351,15 @@ void ScarlettPreamps::look()
         if (const auto f = card->info (safeControl (s)); f.exists && f.kind == CardControls::Info::Kind::boolean)
             k.can.safe = true;
 
-        ready = ready || k.can.phantom || k.can.inst || k.can.air > 0 || k.can.safe;
+        // Auto Gain (12 Dec 2026): a switch to start it and, if the unit has one, a word for how it ended.
+        if (const auto a = card->info (autoControl (s)); a.exists && a.kind == CardControls::Info::Kind::boolean)
+        {
+            k.can.autoGain = true;
+            if (const auto w = card->info (autoStatusControl (s)); w.exists && w.kind == CardControls::Info::Kind::enumerated)
+                k.autoWords = w.items;
+        }
+
+        ready = ready || k.can.phantom || k.can.inst || k.can.air > 0 || k.can.safe || k.can.autoGain;
     }
 
     if (cardFound && ready)
@@ -458,7 +466,7 @@ void ScarlettPreamps::readAll()
     {
         k.now.gainMoved = k.now.instMoved = k.now.phantomMoved = k.now.airMoved = k.now.safeMoved = false;
 
-        if (! (k.can.gain || k.can.phantom || k.can.inst || k.can.air > 0 || k.can.safe))
+        if (! (k.can.gain || k.can.phantom || k.can.inst || k.can.air > 0 || k.can.safe || k.can.autoGain))
         {
             k.now.known = false;
             continue;
@@ -540,6 +548,18 @@ void ScarlettPreamps::readAll()
                 }
             }
             else ok = false;
+        }
+
+        if (k.can.autoGain)
+        {
+            const int s = (int) (&k - socks.data());
+            if (card->read (autoControl (s), v))
+                k.now.autoRunning = v != 0;
+            else ok = false;
+
+            // A word the unit has not got is left empty; a status that cannot be read is not a failure of the socket.
+            if (long w = -1; ! k.autoWords.isEmpty() && card->read (autoStatusControl (s), w))
+                k.now.autoResult = w >= 0 && w < k.autoWords.size() ? k.autoWords[(int) w] : juce::String();
         }
 
         k.now.known = ok;
@@ -654,6 +674,18 @@ bool ScarlettPreamps::setSafe (int s, bool on)
     return true;
 }
 
+bool ScarlettPreamps::setAutoGain (int s, bool run)
+{
+    if (! ready || s < 0 || s >= numMixSockets || ! socks[(size_t) s].can.autoGain)
+        return false;
+
+    if (! card->write (autoControl (s), run ? 1 : 0))
+        return false;
+
+    socks[(size_t) s].now.autoRunning = run;
+    return true;
+}
+
 juce::String ScarlettPreamps::status() const
 {
     if (ready)
@@ -674,7 +706,7 @@ juce::String ScarlettPreamps::detail() const
     if (readFailures > 0)
         t << "; " << readFailures << " read(s) failed and it looked again";
 
-    int g = 0, p = 0, i = 0, a = 0, f = 0;
+    int g = 0, p = 0, i = 0, a = 0, f = 0, u = 0;
     for (const auto& k : socks)
     {
         g += k.can.gain ? 1 : 0;
@@ -682,8 +714,9 @@ juce::String ScarlettPreamps::detail() const
         i += k.can.inst ? 1 : 0;
         a += k.can.air > 0 ? 1 : 0;
         f += k.can.safe ? 1 : 0;
+        u += k.can.autoGain ? 1 : 0;
     }
-    t << ". Controls found: Gain on " << g << ", 48 V on " << p << ", Inst on " << i << " input(s); Air on " << a << ", Safe on " << f << ".\n";
+    t << ". Controls found: Gain on " << g << ", 48 V on " << p << ", Inst on " << i << " input(s); Air on " << a << ", Safe on " << f << ", Auto Gain on " << u << ".\n";
     if (routeText.isNotEmpty())
         t << "  Headphone sockets: " << routeText << ".\n";
     if (knobText.isNotEmpty())

@@ -404,6 +404,8 @@ juce::String MixerPanel::socketNote (int socket) const
 {
     if (engine.isOpen() && socket >= engine.numInputs())
         return inputs::label (socket, "socket") + " does not exist on this interface, so the channel is silent.";
+    if (inputs::isLoopback (socket) && ! (engine.kick().isOn() && engine.kick().getSocket() == socket))
+        return inputs::label (socket) + " is the Scarlett's Loopback (a copy of OUT 1 and 2): the rig keeps it silent so the mix cannot feed back into itself.";
 
     auto& rack = engine.effects();
 

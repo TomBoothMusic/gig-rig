@@ -26,6 +26,10 @@ void PreampControl::setBackend (std::unique_ptr<PreampBackend> b)
     safeSent = instNotSent();
     declined = {};
     pending.clear();
+    autoOn = {};
+    autoSeen = {};
+    for (auto& w : autoLast)        w.clear();
+    for (auto& w : autoUnitWord)    w.clear();
 
     if (backend != nullptr)
         backend->poll();        // looks for the unit's preamps now, so the first screen already knows
@@ -57,7 +61,7 @@ PreampBackend::Socket PreampControl::forChannel (const MixerSetup& setup, int c)
     // A channel that is switched off may still be set up, unless a channel that is on already speaks for its socket.
     if (const int speaker = channelFor (setup, ch.socket); speaker >= 0 && speaker != c)
     {
-        s.gain = s.phantom = s.safe = false;
+        s.gain = s.phantom = s.safe = s.autoGain = false;
         s.air = 0;
     }
 
@@ -168,6 +172,128 @@ juce::String PreampControl::safeRefusal (const MixerSetup& setup, int c) const
     return switchRefusal (setup, c, has, "Safe", "the SAFE button");
 }
 
+juce::String PreampControl::autoRefusal (const MixerSetup& setup, int c) const
+{
+    const bool has = backend != nullptr && c >= 0 && c < numMixChannels && setup.channel[(size_t) c].socket >= 0
+                     && backend->socket (inputs::unitOf (setup.channel[(size_t) c].socket)).autoGain;
+    return switchRefusal (setup, c, has, "Auto Gain", "the AUTO button");
+}
+
+juce::String PreampControl::autoWordFor (const juce::String& w)
+{
+    // fcp-server's words for the 4th gen's Auto Gain status (its data file, "auto-gain-exit-status").
+    if (w.equalsIgnoreCase ("Success"))         return "Set";
+    if (w.equalsIgnoreCase ("DRunder"))         return "Too quiet";
+    if (w.equalsIgnoreCase ("DRover"))          return "Too loud";
+    if (w.equalsIgnoreCase ("Clipped"))         return "Too loud";
+    if (w.equalsIgnoreCase ("MaxGainLimit"))    return "At max";
+    if (w.equalsIgnoreCase ("MinGainLimit"))    return "At min";
+    if (w.equalsIgnoreCase ("Cancelled"))       return "Stopped";
+    return w.isEmpty() ? juce::String ("No answer") : w;
+}
+
+juce::String PreampControl::autoGain (Mixer& mixer, int c, bool run)
+{
+    const auto& setup = mixer.setup();
+    if (const auto no = autoRefusal (setup, c); no.isNotEmpty())
+        return no;
+
+    if (! mixer.isOn())
+        return "Switch the mixer on first: Auto Gain belongs to a mixer channel.";
+
+    const int socket = setup.channel[(size_t) c].socket;
+    const auto s = (size_t) socket;
+
+    if (! run)
+    {
+        if (! autoOn[s])
+            return "Auto Gain is not running on " + inputs::label (socket) + ".";
+
+        backend->setAutoGain (inputs::unitOf (socket), false);
+        autoSeen[s] = true;     // so the next read that says it is not running ends it
+        return {};          // the unit says Cancelled; watchAuto takes the Gain it left and shows Stopped
+    }
+
+    if (autoOn[s])
+        return "Auto Gain is already running on " + inputs::label (socket) + ".";
+
+    ++autos;
+    if (! backend->setAutoGain (inputs::unitOf (socket), true))
+    {
+        ++failures;
+        return "The interface did not start Auto Gain on " + inputs::label (socket) + ".";
+    }
+
+    autoOn[s] = true;
+    autoSeen[s] = false;
+    autoAt[s] = juce::Time::getMillisecondCounter();
+    autoLast[s].clear();
+    autoUnitWord[s].clear();
+    return {};
+}
+
+bool PreampControl::autoRunning (const MixerSetup& setup, int c) const
+{
+    if (backend == nullptr || c < 0 || c >= numMixChannels)
+        return false;
+    const int socket = setup.channel[(size_t) c].socket;
+    return socket >= 0 && setup.channel[(size_t) c].iem == 0 && autoOn[(size_t) socket];
+}
+
+juce::String PreampControl::autoWord (const MixerSetup& setup, int c) const
+{
+    if (backend == nullptr || c < 0 || c >= numMixChannels)
+        return {};
+    const int socket = setup.channel[(size_t) c].socket;
+    return socket >= 0 && setup.channel[(size_t) c].iem == 0 ? autoLast[(size_t) socket] : juce::String();
+}
+
+void PreampControl::watchAuto (Mixer& mixer)
+{
+    for (int s = 0; s < numMixSockets; ++s)
+    {
+        if (! autoOn[(size_t) s])
+            continue;
+
+        const auto now = backend->read (inputs::unitOf (s));
+        const auto waited = juce::Time::getMillisecondCounter() - autoAt[(size_t) s];
+
+        if (now.known && now.autoRunning)
+        {
+            autoSeen[(size_t) s] = true;
+            if (waited < autoLimitMs)
+                continue;
+
+            backend->setAutoGain (inputs::unitOf (s), false);      // far too long: stop it
+            autoLast[(size_t) s] = "No answer";
+            autoUnitWord[(size_t) s] = "(stopped by the rig after " + juce::String ((int) (autoLimitMs / 1000)) + " s)";
+        }
+        else if (! autoSeen[(size_t) s] && waited < autoStartMs)
+        {
+            continue;           // the unit has not said it started yet
+        }
+        else
+        {
+            autoUnitWord[(size_t) s] = autoSeen[(size_t) s] ? now.autoResult : juce::String ("(never seen running)");
+            autoLast[(size_t) s] = autoSeen[(size_t) s] ? autoWordFor (now.autoResult) : juce::String ("No answer");
+        }
+
+        autoOn[(size_t) s] = false;
+
+        // The Gain the unit chose (or left) goes into the act, as if set on the page; follow then writes that same step back
+        // once, which also lets the rig follow the unit's knob from here on.
+        if (const int c = channelFor (mixer.setup(), s); c >= 0 && now.known && backend->socket (inputs::unitOf (s)).gain)
+        {
+            auto ch = mixer.setup().channel[(size_t) c];
+            ch.gainDb = juce::jlimit (minGainDb, maxGainDb, now.gainDb);
+            ch.preampLayout = (int) inputs::live();
+            sent[(size_t) s] = notSent()[0];
+            ++fromUnit;
+            mixer.setChannel (c, ch);
+        }
+    }
+}
+
 juce::String PreampControl::setPhantom (Mixer& mixer, int c, bool on, bool sure)
 {
     const auto& setup = mixer.setup();
@@ -249,6 +375,7 @@ void PreampControl::follow (Mixer& mixer)
         return;
 
     backend->poll();
+    watchAuto (mixer);
 
     // First what the unit did by itself: a Gain or Inst turned on the unit, on a channel the rig has set, goes into the act.
     for (int s = 0; s < numMixSockets; ++s)
@@ -266,7 +393,7 @@ void PreampControl::follow (Mixer& mixer)
         auto ch = mixer.setup().channel[(size_t) c];
         bool took = false;
 
-        if (now.gainMoved && ch.gainDb >= 0.0f)
+        if (now.gainMoved && ch.gainDb >= 0.0f && ! autoOn[(size_t) s])     // Auto Gain's own moves are taken when it ends
         {
             ch.gainDb = juce::jlimit (minGainDb, maxGainDb, now.gainDb);
             sent[(size_t) s] = ch.gainDb;
@@ -324,7 +451,7 @@ void PreampControl::follow (Mixer& mixer)
         if (! belongsHere (ch))
             continue;
 
-        if (const float wanted = ch.gainDb; wanted >= 0.0f && can.gain)     // never set: the preamp is left as it is
+        if (const float wanted = ch.gainDb; wanted >= 0.0f && can.gain && ! autoOn[(size_t) s])     // a send would stop Auto Gain     // never set: the preamp is left as it is
         {
             const float db = juce::jlimit (can.minDb, can.maxDb, wanted);
             if (std::abs (db - sent[(size_t) s]) >= 0.01f)
@@ -402,7 +529,8 @@ juce::String PreampControl::reportText (const MixerSetup& setup) const
     }
 
     t << "Gain from the rig: " << backend->name() << ". Sent " << sends << " time(s), " << failures << " not taken, "
-      << phantoms << " 48 V switch(es), " << fromUnit << " change(s) taken from the unit's own knobs.\n";
+      << phantoms << " 48 V switch(es), " << fromUnit << " change(s) taken from the unit's own knobs, "
+      << autos << " Auto Gain run(s).\n";
     if (const auto why = backend->status(); why.isNotEmpty())
         t << "  NOT READY: " << why << "\n";
     t << backend->detail();
@@ -410,7 +538,7 @@ juce::String PreampControl::reportText (const MixerSetup& setup) const
     for (int s = 0; s < numMixSockets; ++s)
     {
         const auto can = backend->socket (inputs::unitOf (s));
-        if (! can.gain && ! can.phantom && ! can.inst && can.air == 0 && ! can.safe)
+        if (! can.gain && ! can.phantom && ! can.inst && can.air == 0 && ! can.safe && ! can.autoGain)
             continue;
 
         const int c = channelFor (setup, s);
@@ -473,6 +601,12 @@ juce::String PreampControl::reportText (const MixerSetup& setup) const
                 t << ", WAITING for Continue";
             else if (declined[(size_t) s] && p == 1)
                 t << ", left off (Not now)";
+        }
+
+        if (can.autoGain && (autoOn[(size_t) s] || autoLast[(size_t) s].isNotEmpty()))
+        {
+            t << ", Auto Gain " << (autoOn[(size_t) s] ? juce::String ("RUNNING")
+                                                       : "last: " + autoLast[(size_t) s] + " (the unit said " + autoUnitWord[(size_t) s] + ")");
         }
 
         t << "\n";

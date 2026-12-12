@@ -259,7 +259,7 @@ Latest build seen published: **build-370** (updated 12 Dec 2026 for the Scarlett
   48 kHz / 32 = 5.1 ms), Gain and Inst from the app, the input layout, the emergency rate switch (order `audio.rate`) and the
   output routing (`ScarlettPreamps::routeOutputs`: analogue outputs 1 to 8 play PCM 1 to 8, a change on the unit is put back
   in under a second with a warning). **Owed:** Tom's ears on run sheet steps `scarlett-preamps` and `scarlett-move`; Air and
-  Safe from the app (PR after build 435) not yet tried on the unit; 48 V never switched on from the app on the unit.
+  Safe from the app (build 440) and Auto Gain (12 Dec 2026, the PR after it) not yet tried on the unit; 48 V never switched on from the app on the unit.
   **The input sockets**: the Scarlett's sockets are moved onto the CQ's numbers at the engine's door (`src/InputPatch.*`,
   Tom's layout: In 1 electric, In 2 vocal, In 3 duo, In 4 spare mic, In 5 acoustic, In 6 spare acoustic, In 7 + 8 keys), so
   no saved file changed. Trap: a RIG socket (the number in files) and a UNIT socket (engraved on the interface) are different
@@ -269,7 +269,8 @@ Latest build seen published: **build-370** (updated 12 Dec 2026 for the Scarlett
   **The preamps from the app**: `src/ScarlettPreamps.*` behind `src/PreampControl.*`, through Focusrite's helper fcp-server
   (`linux/scarlett-controls.sh`). Traps: 48 V is saved with the act but never switched on without Tom's Continue (one question
   per act load, `mix.phantomGo`) and an order to switch it on is refused without `"sure": true` (Tom's rules, checks); the
-  rig's In N is assumed to be the unit's Line In N; a Gain, Inst, Air or Safe changed on the unit is taken into the act.
+  rig's In N is assumed to be the unit's Line In N; a Gain, Inst, Air or Safe changed on the unit is taken into the act;
+  Auto Gain (`PreampControl::autoGain`, `watchAuto`) sends that input no Gain while it listens and takes the unit's Gain into the act when it ends.
   `docs/mixer.md`, "Gain, 48V and Inst on the Scarlett". The output sockets: `docs/mixer.md`, "The output sockets".
 - **Enclosure:** Rev C drawings are in the project files; the main screen is not bought and the
   enclosure is not redrawn for it until Tom says go.

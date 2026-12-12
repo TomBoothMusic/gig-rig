@@ -378,6 +378,76 @@ void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)
                "inputs: on an 18i16 analogue outputs 1 to 8 are set to play the rig's returns 1 to 8 (OUT 1 to 4 and the in-ears, the unit's own mixer and Direct monitor out of the road), a change made on the unit is put back and warned about for a while, nothing more is written once right, the report says what it did, and other models are left alone");
     }
 
+    // ---- the Scarlett's Loopback (12 Dec 2026, found on the W1): its inputs 9 and 10 carry OUT 1 and 2 back, and are heard as silence ----
+    {
+        // A rig with the layout on, tones on rig sockets 1 to 8, a channel on rig socket 9 and one on 10, and `onLoop` (or nothing) on the
+        // unit's inputs 9 and 10. `loop` = whether the interface has a Loopback there.
+        const auto run = [] (bool loop, float onLoop, juce::StringArray* said)
+        {
+            AudioEngine engine;
+            engine.openSimulated (96000.0, 64, 16, 16);
+            inputs::setLive (Layout::scarlett);
+            inputs::setLiveLoopback (loop ? 8 : -1);
+            auto& mixer = engine.mixer();
+            mixer.setOn (true);
+            for (int c : { firstSpareChannel, firstSpareChannel + 1 })
+            {
+                auto ch = mixer.setup().channel[(size_t) c];
+                ch.on = true;
+                ch.socket = c == firstSpareChannel ? 8 : 9;
+                ch.faderDb = 0.0f;
+                mixer.setChannel (c, ch);
+            }
+
+            std::vector<std::vector<float>> ins (16, std::vector<float> (64, 0.0f)), outs (16, std::vector<float> (64, 0.0f));
+            std::vector<const float*> inPtrs;
+            std::vector<float*> outPtrs;
+            for (auto& v : ins)  inPtrs.push_back (v.data());
+            for (auto& v : outs) outPtrs.push_back (v.data());
+
+            std::vector<float> heard;
+            juce::int64 t = 0;
+            for (int b = 0; b < 200; ++b)
+            {
+                for (int u = 0; u < 10; ++u)
+                    for (int i = 0; i < 64; ++i)
+                        ins[(size_t) u][(size_t) i] = (u < 8 ? 0.1f : onLoop) * (float) std::sin (2.0 * juce::MathConstants<double>::pi * (110.0 + 37.0 * u) * (double) (t + i) / 96000.0);
+                t += 64;
+                engine.processBlock (inPtrs.data(), 16, outPtrs.data(), 16, 64);
+                for (auto& o : outs)
+                    heard.insert (heard.end(), o.begin(), o.end());
+            }
+
+            if (said != nullptr)
+                *said = engine.loopbackWarnings();
+            inputs::setLive (Layout::straight);
+            inputs::setLiveLoopback (-1);
+            return heard;
+        };
+
+        juce::StringArray warned, notWarned;
+        const auto loudLoop = run (true, 0.5f, &warned);
+        const auto quietLoop = run (true, 0.0f, nullptr);
+        const auto noLoopQuiet = run (false, 0.0f, &notWarned);
+        const auto noLoopLoud = run (false, 0.5f, nullptr);
+
+        inputs::setLive (Layout::scarlett);
+        inputs::setLiveLoopback (inputs::loopbackFirst ("Scarlett 18i16 4th Gen, USB Audio"));
+        const bool labels = inputs::label (8) == "Loop 1" && inputs::label (9) == "Loop 2" && inputs::label (7) == "In 1" && inputs::isLoopback (8)
+                            && ! inputs::isLoopback (10) && ! inputs::isLoopback (-1);
+        inputs::setLive (Layout::straight);
+        inputs::setLiveLoopback (-1);
+        const bool models = inputs::loopbackFirst ("Scarlett 18i16 4th Gen, USB Audio") == 8 && inputs::loopbackFirst ("Scarlett 18i20 4th Gen") == 8
+                            && inputs::loopbackFirst ("Scarlett 16i16 4th Gen") == 6 && inputs::loopbackFirst ("CQ12T, USB Audio") == -1
+                            && inputs::loopbackFirst ("Focusrite USB ASIO") == -1 && inputs::label (8) == "In 9";
+
+        check (loudLoop == quietLoop && quietLoop == noLoopQuiet && noLoopLoud != noLoopQuiet && labels && models
+                 && warned.size() == 2 && warned[0].contains ("Loop 1") && warned[0].contains ("silent") && notWarned.isEmpty(),
+               "inputs: the Scarlett's Loopback (its inputs 9 and 10, a copy of OUT 1 and 2) is heard as silence, so a channel left on it can never feed "
+               "the mix back into itself (the rig sends exactly what it sends with nothing there, and nothing else changes); the screens call them Loop 1 "
+               "and Loop 2 and warn about a channel on one; the CQ and every other interface have none");
+    }
+
     inputs::setLive (Layout::straight);
     root.deleteRecursively();
 }
