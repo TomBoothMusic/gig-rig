@@ -453,7 +453,8 @@ knob does nothing. To take the dimmed knob off the screens as well, change one w
 channel whose socket became In 4 when the Scarlett layout came in, and the app turned In 4 down). Each channel remembers which
 layout its Gain, Inst and 48V were set under (`MixChannelSetup::preampLayout`, act key `preamplayout=` with the words `straight`
 or `scarlett`; an act without it was set with no layout). Under another layout the rig sends that preamp nothing and takes
-nothing from its knobs, and the report's line for the socket starts **NOT SENT**; set Gain, Inst or 48V again on that channel
+nothing from its knobs, the report's line for the socket starts **NOT SENT**, and the channel's Gain knob on the page reads
+**Not sent** in amber (state `gainHeld`); set Gain, Inst or 48V again on that channel
 and they belong to the layout in use. Moving a channel to another socket with **From** still takes its Gain with it, as on a desk.
 
 ### Where a monitor takes its sends from

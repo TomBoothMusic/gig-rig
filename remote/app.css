@@ -1693,6 +1693,7 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 .in-meter .im-clip { font-size: 13px; letter-spacing: .08em; padding: 3px 9px; border-radius: 5px; border: 1px solid var(--line); color: var(--muted, #888); background: transparent; }
 .in-meter .im-clip.on { color: #fff; background: #e0261a; border-color: #ff6b5e; }
 .in-gain.off { opacity: .45; }
+.in-gain.held .gk-val, .in-gain.held .gk-cap { color: var(--warn); }   /* NOT SENT: set under the other input layout (12 Dec 2026) */
 .in-gain.off b { font-size: 15px; font-weight: 700; letter-spacing: .02em; }
 .in-gain .gain-dial { position: relative; width: 110px; height: 110px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #3a3d42, #111 70%); border: 2px solid var(--line); }
 .in-gain .gain-dial i { position: absolute; left: 50%; top: 8px; width: 4px; height: 30px; margin-left: -2px; border-radius: 2px; background: var(--muted, #888); transform-origin: 50% 47px; transform: rotate(-135deg); }

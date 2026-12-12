@@ -279,8 +279,10 @@ void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)
         PedalInput pedal;
         SongBook book (engine, root.getChildFile ("Songs"), root.getChildFile ("Presets"));
         RemoteApi api (engine, pedal, book);
+        const bool heldShown = (bool) api.state()["mixer"]["channels"][5]["gainHeld"] && ! (bool) api.state()["mixer"]["channels"][0]["gainHeld"];
         const auto r = api.command (juce::JSON::parse (R"({"op":"mix.ch","c":5,"key":"gain","value":12})"));
         engine.preamps().follow (engine.mixer());
+        const bool heldGone = ! (bool) api.state()["mixer"]["channels"][5]["gainHeld"];
         const auto& ch = engine.mixer().setup().channel[5];
         const bool setHere = (bool) r.getProperty ("ok", false) && ch.preampLayout == (int) Layout::scarlett && told.size() == 1 && told[0].first == 2
                              && engine.mixer().stateText().contains ("preamplayout=scarlett");
@@ -294,9 +296,9 @@ void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)
         const bool olderStraight = PreampControl::belongsHere (older.setup().channel[5]);       // and with it off, as before
         root.deleteRecursively();
 
-        check (leftAlone && said && setHere && back.setup().channel[5].preampLayout == (int) Layout::scarlett && older.setup().channel[5].preampLayout == -1
+        check (leftAlone && said && heldShown && heldGone && setHere && back.setup().channel[5].preampLayout == (int) Layout::scarlett && older.setup().channel[5].preampLayout == -1
                  && olderNotHere && olderStraight,
-               "inputs: a channel whose Gain, Inst and 48 V were set under another input layout (an act from before the layout) leaves the preamp it now comes from alone and the report says so; set again, they belong to the layout in use, are sent and are saved (preamplayout=); an older act reads as set with no layout");
+               "inputs: a channel whose Gain, Inst and 48 V were set under another input layout (an act from before the layout) leaves the preamp it now comes from alone and the report says so; set again, they belong to the layout in use, are sent and are saved (preamplayout=); an older act reads as set with no layout; the page is told (gainHeld) until it is set again");
     }
 
     // ---- the switch, from the page, and the emergency rate switch's rules ----
