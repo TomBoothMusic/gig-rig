@@ -677,7 +677,12 @@ void AudioEngine::prepare (double rate, int block, int ins, int outs)
     kickBuf.assign ((size_t) scratchSize, 0.0f);
     kickSock.assign ((size_t) scratchSize, 0.0f);
     probe.prepare (rate, ins);
-    glitch.prepare (rate, ins, deviceIsCQ ? cqAnalogueInputs : ins);
+    // Which inputs are real sockets: on the CQ its first sixteen, on a Scarlett everything before its Loopback (its own copy of
+    // OUT 1 and 2, 12 Dec 2026), so a cable into a socket wins over that copy when both carry the tone cleanly.
+    {
+        const int loopback = simulated ? -1 : inputs::loopbackFirst (choice.deviceName);
+        glitch.prepare (rate, ins, deviceIsCQ ? cqAnalogueInputs : loopback >= 0 ? juce::jmin (ins, loopback) : ins);
+    }
     loopCore.prepare (rate, simulated ? loopSecondsSimulated : loopSecondsReal);
     fxRack.prepare (rate, scratchSize, ins);
     mixCore.prepare (rate, scratchSize);
@@ -800,6 +805,11 @@ void AudioEngine::setGlitchCheck (bool shouldBeOn) noexcept
 
     if (starting && onGlitchCheckStarted != nullptr)
         onGlitchCheckStarted();
+}
+
+void AudioEngine::setGlitchInput (int input) noexcept
+{
+    glitch.setOnlyInput (input);
 }
 
 void AudioEngine::resetDropoutStats() noexcept
@@ -2023,7 +2033,8 @@ juce::String AudioEngine::dropoutText() const
     }
     else if (found.state == GlitchStats::State::notHeard)
     {
-        add ("Glitch check: on, but the tone is not coming back cleanly on any input.");
+        add (found.onlyInput >= 0 ? "Glitch check: on, watching only " + inputName (found.onlyInput, deviceIsCQ) + ", but the tone is not coming back cleanly there."
+                                  : juce::String ("Glitch check: on, but the tone is not coming back cleanly on any input."));
         // What each input had at the last look (12 Dec 2026, the W1 after the Scarlett's firmware 3.0): an input is trusted only
         // above -50 dB with everything that is not the tone under 2% of it.
         juce::String looked;
@@ -2042,7 +2053,7 @@ juce::String AudioEngine::dropoutText() const
         add (juce::String (stopped ? "Glitch check (stopped now; this is the last run), tone watched for "
                                    : "Glitch check, tone watched for ") + clock (found.seconds) + ", heard on " + inputName (found.input, deviceIsCQ)
                + " at " + juce::String (juce::roundToInt (found.levelDb)) + " dB (background "
-               + juce::String (found.backgroundPercent, 2) + "% of the tone):");
+               + juce::String (found.backgroundPercent, 2) + "% of the tone" + (found.onlyInput >= 0 ? juce::String ("; that input was asked for") : juce::String()) + "):");
         add ("  Glitches heard: " + juce::String (found.glitches)
                + (found.breaks > found.glitches ? " (" + juce::String (found.breaks) + " separate breaks; breaks less than a second apart count as one glitch)" : juce::String())
                + (found.lostSeconds >= 0.05 ? "; tone missing altogether for " + juce::String (found.lostSeconds, 1) + " s" : juce::String()));
@@ -2063,6 +2074,9 @@ juce::String AudioEngine::dropoutText() const
 
         if (! found.analogue && deviceIsCQ)
             add ("  NOTE: heard on the copy inside the mixer, not through a cable. That still covers the USB link both ways.");
+        else if (! found.analogue && found.input >= 0)
+            add ("  NOTE: heard on the interface's Loopback (its own copy of what it is sent), not through a cable. A break there may not be heard at the sockets: "
+                 "a lead from an output into a line input, and the order audio.glitch with \"input\", tells which.");
 
         if (found.state == GlitchStats::State::listening)
             add ("  The tone has gone missing: listening for it again.");

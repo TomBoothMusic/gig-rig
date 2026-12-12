@@ -28,6 +28,7 @@ struct GlitchStats
     /** When nothing could be trusted (notHeard, 12 Dec 2026): what each input had at the last look, so the report says why.
         Level in dBFS (-100 = silent) and everything that is not the tone as a share of it, in percent. */
     std::vector<float> lookedDb, lookedBackground;
+    int onlyInput = -1;             // the one input asked for (the order audio.glitch's "input"), -1 = the best one found
 };
 
 /** Sends a steady two-note tone and listens for it coming back.
@@ -53,6 +54,8 @@ public:
     void setOn (bool shouldBeOn) noexcept;
     bool isOn() const noexcept                  { return on.load(); }
     void resetCount() noexcept;
+    /** Listen only on this input (-1 = choose the best). A running check starts listening afresh. */
+    void setOnlyInput (int input) noexcept      { onlyInput.store (input); if (on.load()) restartRequested.store (true); }
 
     /** Writes the tone to toneOut and listens on every input. */
     void process (const float* const* inputs, int numInputs, float* toneOut, int numSamples) noexcept;
@@ -104,6 +107,7 @@ private:
     std::array<std::atomic<int>, maxTimes> glitchBreaks {};
     std::array<std::atomic<float>, maxInputs> lookedDb {}, lookedBackground {};
     std::atomic<int> lookedInputs { 0 };
+    std::atomic<int> onlyInput { -1 };
 };
 
 } // namespace gigrig

@@ -11,6 +11,7 @@ namespace
     constexpr double measureSeconds = 0.5;
     constexpr double quietestTone = 0.003;      // about -50 dBFS: any quieter and hiss would look like glitches
     constexpr double cleanEnough = 0.02;        // background must be under 2% of the tone to trust an input
+    constexpr double cleanEnoughAsked = 0.04;   // the same for an input asked for by name: still under a break
     constexpr double spikeSize = 0.06;          // a break: what is left over jumps past 6% of the tone
     constexpr double holdOffSeconds = 0.1;      // one break often has two edges: count it once
     constexpr double sameGlitchSeconds = 1.0;   // breaks closer together than this are one glitch
@@ -105,7 +106,14 @@ void GlitchWatch::chooseInput() noexcept
         lookedDb[(size_t) ch].store (level > 0.0 ? (float) juce::jmax (-100.0, 20.0 * std::log10 (level)) : -100.0f, std::memory_order_relaxed);
         lookedBackground[(size_t) ch].store (level > 0.0 ? (float) juce::jmin (9999.0, 100.0 * listener.residualPeak / level) : 0.0f, std::memory_order_relaxed);
 
-        if (level < quietestTone || listener.residualPeak > cleanEnough * level)
+        // One input asked for (a lead into a socket, 12 Dec 2026) may carry a little more of other sound: anything under the size of a
+        // break still lets breaks be told apart.
+        const int only = onlyInput.load (std::memory_order_relaxed);
+
+        if (only >= 0 && ch != only)
+            continue;
+
+        if (level < quietestTone || listener.residualPeak > (only >= 0 ? cleanEnoughAsked : cleanEnough) * level)
             continue;
 
         // A socket beats the copy inside the mixer: the cable covers the whole trip.
@@ -287,6 +295,7 @@ GlitchStats GlitchWatch::stats() const
     stats.lostSeconds = shownLostSeconds.load();
     stats.levelDb = shownLevelDb.load();
     stats.backgroundPercent = shownBackground.load();
+    stats.onlyInput = onlyInput.load();
 
     for (int i = 0; i < lookedInputs.load(); ++i)
     {

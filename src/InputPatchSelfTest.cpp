@@ -408,11 +408,12 @@ void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)
         card->controls["Master Playback Volume"].value = 0;
         scarlett.routeCheckMs = 0;
         scarlett.poll();
-        const bool quietAfter = scarlett.warning().isEmpty() && scarlett.detail().contains ("Master 0 dB (fully up)");
+        const bool quietAfter = scarlett.warning().isEmpty() && scarlett.detail().contains ("Master 0 dB (fully up)")
+                                && scarlett.detail().contains ("set by the rig at the start, the unit had: ") && scarlett.detail().contains ("main group out 1 was Mix A");
 
         check (grouped && said && warned && quietAfter,
                "inputs: on firmware 3.0 the Main group's source for each of outputs 1 to 8 is pinned to the rig's return too (it had OUT 1 and 2 on the unit's own mix), "
-               "and a Master or monitor knob far down shows a warning until it is turned up");
+               "and a Master or monitor knob far down shows a warning until it is turned up; the report keeps what the unit had after the next look");
     }
 
     // ---- the Scarlett's Loopback (12 Dec 2026, found on the W1): its inputs 9 and 10 carry OUT 1 and 2 back, and are heard as silence ----

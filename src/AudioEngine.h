@@ -226,6 +226,9 @@ public:
         break in it as it comes back. Play-through and the return tone are silent while it runs. */
     void setGlitchCheck (bool shouldBeOn) noexcept;
     bool glitchCheckOn() const noexcept             { return glitch.isOn(); }
+    /** Watch only this input (0-based, the interface's own socket) for the tone, or -1 for the best one found (12 Dec 2026: a cable
+        into a socket instead of the Scarlett's Loopback). A running check listens afresh; never saved. */
+    void setGlitchInput (int input) noexcept;
 
     /** Called (message thread) each time a glitch check starts. */
     std::function<void()> onGlitchCheckStarted;
