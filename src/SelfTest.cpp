@@ -612,6 +612,20 @@ juce::String runSelfTest (bool& passed)
         engine.setGlitchCheck (false);
         buzz = 0.0f;
 
+        // One input asked for (the order audio.glitch's "input", 12 Dec 2026: a lead into a socket instead of the Scarlett's Loopback).
+        engine.setGlitchInput (0);          // the open microphone: no tone there
+        engine.setGlitchCheck (true);
+        runBlocks (3000);
+        check (engine.glitchStats().state == State::notHeard && engine.reportText().contains ("watching only"),
+               "a glitch check told to watch one input listens only there, and says so when the tone is not on it");
+        engine.setGlitchInput (cableTo);    // changed while running: it listens afresh
+        runBlocks (3000);
+        found = engine.glitchStats();
+        check (found.state == State::locked && found.input == cableTo && found.glitches == 0 && engine.reportText().contains ("that input was asked for"),
+               "and finds the tone on the input it is told to watch");
+        engine.setGlitchCheck (false);
+        engine.setGlitchInput (-1);
+
         engine.setGlitchCheck (true);
         check (engine.glitchStats().glitches == 0, "starting it again begins a fresh count");
 

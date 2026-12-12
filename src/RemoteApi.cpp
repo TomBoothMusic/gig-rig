@@ -722,7 +722,14 @@ juce::String RemoteApi::doAudio (const juce::String& op, const juce::var& c, juc
             return engine.isOpen() ? "Wait for the measurement to finish." : "No audio device is open.";
 
         if (on)
+        {
             chooseReturns();
+            // "input": 1 to 16, the interface's own socket to watch (a lead from an output instead of the Scarlett's Loopback); left out = the best found.
+            const int input = (int) c.getProperty ("input", 0);
+            if (input < 0 || input > engine.numInputs())
+                return "There is no input " + juce::String (input) + ".";
+            engine.setGlitchInput (input - 1);
+        }
 
         engine.setGlitchCheck (on);
         return {};
@@ -772,6 +779,7 @@ juce::String RemoteApi::doAudio (const juce::String& op, const juce::var& c, juc
         gl->setProperty ("breaks", g.breaks);
         gl->setProperty ("seconds", g.seconds);
         gl->setProperty ("lostSeconds", g.lostSeconds);
+        gl->setProperty ("only", g.onlyInput + 1);
         gl->setProperty ("levelDb", g.levelDb);
         o->setProperty ("glitch", juce::var (gl));
         answer = juce::var (o);

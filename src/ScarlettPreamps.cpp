@@ -489,6 +489,9 @@ void ScarlettPreamps::routeOutputs()
         }
     }
 
+    if (! routed && changed > 0 && problems.isEmpty())
+        firstSetText = was.joinIntoString (", ");      // what the unit had when the rig first set it, kept for the report (W1, 12 Dec 2026)
+
     if (routed && changed > 0)
     {
         // It was right, so the difference was made on the unit (or in Focusrite's own program) since: put back, and say so.
@@ -503,6 +506,8 @@ void ScarlettPreamps::routeOutputs()
     routeText = problems.isEmpty() && changed == 0 ? "right (" + right + ")"
               : problems.isEmpty() ? "set: " + right + "; " + was.joinIntoString (", ")
               : "NOT RIGHT: " + problems.joinIntoString ("; ") + (changed > 0 ? "; set the rest (" + was.joinIntoString (", ") + ")" : juce::String());
+    if (changed == 0 && firstSetText.isNotEmpty())
+        routeText << "; set by the rig at the start, the unit had: " << firstSetText;
     if (putBacks > 0)
         routeText << "; changed on the unit and put back " << putBacks << " time(s), last: " << putBackText;
 }

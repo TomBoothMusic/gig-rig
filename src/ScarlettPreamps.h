@@ -142,7 +142,7 @@ private:
     bool looked = false;
     int lookCount = 0, readFailures = 0;
 
-    juce::String routeText, putBackText, knobText;
+    juce::String routeText, putBackText, knobText, firstSetText;
     long quietDb = 0;
     int routesWritten = 0, putBacks = 0;
     bool routed = false;                // the routing has been right once: a difference after that was made on the unit

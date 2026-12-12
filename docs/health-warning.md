@@ -365,3 +365,13 @@ other sound). After the Scarlett's firmware 3.0 update the W1 heard the latency 
 then a "not coming back cleanly" report has a **Last look** line with each input's level and background, so the reason is in
 the report itself.
 
+**Breaks on the Scarlett's Loopback (build 445, firmware 3.0).** With its outputs pinned the check locked on the Loopback (input
+9, a copy the unit makes of OUT 1 and 2) and counted a burst of about 12 breaks, some 1.2 s long, every 4.4 s, with Mute inputs
+on too, and with no dropout or late block at all. While the check runs the app sends nothing but its pure tone, so the burst comes
+from the unit or the USB link, not the rig. Whether OUT 1 and 2 at the sockets carry it is the open question. So since that day a
+clean socket always wins over the Loopback when the check picks an input, the report says when it heard only the Loopback, and the
+order `audio.glitch` takes `input` (1 to 16) to watch one socket: run a lead from an output into a line input and watch that.
+After a cold start the W1 found it worse and **at the real sockets too** (In 5, Tom's lead from OUT 1: background 598%), and
+once more every reopen was clean. Since then the app opens a Scarlett once more 1.5 s after its first open in a run
+(`docs/linux-setup.md`, "Firmware 3.0"; report line "Start-up reopen:").
+

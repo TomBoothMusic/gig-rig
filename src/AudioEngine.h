@@ -226,6 +226,9 @@ public:
         break in it as it comes back. Play-through and the return tone are silent while it runs. */
     void setGlitchCheck (bool shouldBeOn) noexcept;
     bool glitchCheckOn() const noexcept             { return glitch.isOn(); }
+    /** Watch only this input (0-based, the interface's own socket) for the tone, or -1 for the best one found (12 Dec 2026: a cable
+        into a socket instead of the Scarlett's Loopback). A running check listens afresh; never saved. */
+    void setGlitchInput (int input) noexcept;
 
     /** Called (message thread) each time a glitch check starts. */
     std::function<void()> onGlitchCheckStarted;
@@ -353,6 +356,12 @@ private:
     juce::String reopen (int newBufferSize);
     juce::String openOnce (const DeviceChoice& choice, int bufferSize, double sampleRate);
     juce::String startNudge, channelNote;
+    // The Scarlett's first stream in a run of the app is opened once more (firmware 3.0, 12 Dec 2026): see `open`.
+    void reopenScarlettIfDue();
+    static constexpr int scarlettReopenAfterMs = 1500;
+    juce::uint32 scarlettReopenAt = 0;
+    bool scarlettReopened = false;
+    juce::String scarlettReopenNote;
     int dropoutTotal() const;
     void startRow();
     void finishRow();
