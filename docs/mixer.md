@@ -434,8 +434,10 @@ although its act still says socket 8.
   Scarlett's Clip Safe: the unit turns its own Gain down a little before the converter would clip. Both are **saved with the
   act** like Inst (`air=` 0, 1 or 2 and `safe=` 0 or 1 in the channel's part of the file, written only once set; never set, the
   input is left as it is), and a press of AIR or SAFE on the unit itself is taken into the act. Which inputs have them is the
-  unit's business (the rig offers them where fcp-server makes the controls; expected on the 18i16's mic inputs 1 to 4, not yet
-  read on the unit).
+  unit's business (the rig offers them where fcp-server makes the controls: on the 18i16 inputs 1 to 4, read on the unit on
+  build 440). **Air worked both ways on the W1; Safe did not stay on**: switched on (from the app or with amixer) on In 3 and In 4
+  with nothing plugged in, the unit turned it off again within a fifth of a second, and the rig then takes that off into the act
+  as with any press on the unit. Why is not known yet (the unit wanting a signal or a mic, or fcp-server).
 - **Auto** (12 December 2026; Tom: "I typically set gain manually, but auto gain is a nice feature to have anyway"): a button
   under Gain that runs the **Scarlett's own Auto Gain** on that input. Press **Auto**, then play or sing as loud as you will in
   the show: the button reads **Listening** while the unit listens (about ten seconds), and the unit sets its Gain itself. When

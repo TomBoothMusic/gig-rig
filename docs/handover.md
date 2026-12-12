@@ -266,6 +266,8 @@ Latest build seen published: **build-370** (updated 12 Dec 2026 for the Scarlett
   numbers on the Scarlett: name a socket on a screen only through `inputs::label` / `GR.inName`, and give a preamp only
   `inputs::unitOf`. A channel's Gain, Inst, 48 V, Air and Safe are sent only under the input layout they were set under
   (`preamplayout=`; the page's Gain reads **Not sent** otherwise). `docs/linux-setup.md`, "The Scarlett's inputs".
+  Trap: the unit's inputs 9 and 10 are its **Loopback** (a copy of OUT 1 and 2); the engine hears them as silence
+  (`inputs::isLoopbackUnit`), because a CQ-era act on sockets 9 and 10 fed the mix back into itself (W1, 12 Dec 2026).
   **The preamps from the app**: `src/ScarlettPreamps.*` behind `src/PreampControl.*`, through Focusrite's helper fcp-server
   (`linux/scarlett-controls.sh`). Traps: 48 V is saved with the act but never switched on without Tom's Continue (one question
   per act load, `mix.phantomGo`) and an order to switch it on is refused without `"sure": true` (Tom's rules, checks); the
