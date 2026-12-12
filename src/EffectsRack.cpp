@@ -1,4 +1,5 @@
 #include "EffectsRack.h"
+#include "InputPatch.h"
 #include "Pedal.h"
 #include "effects/Registry.h"
 #include "effects/amp/NamAmp.h"
@@ -1736,9 +1737,9 @@ juce::String EffectsRack::reportText() const
             continue;
 
         t << "Chain " << (c + 1) << " \"" << r.name << "\": " << (r.on ? "on" : "off")
-          << ", socket " << (r.source + 1) << " -> return " << (r.out.firstReturn + 1) << (r.out.pair ? "+" + juce::String (r.out.firstReturn + 2) : juce::String())
-          << ", looper hears it as " << (r.looperHears == -1 ? juce::String ("nothing") : "socket " + juce::String ((r.looperHears == -2 ? r.source : r.looperHears) + 1))
-          << ", listening to " << listenWord (r.listen) << (r.reference >= 0 ? " (reference socket " + juce::String (r.reference + 1) + ")" : juce::String())
+          << ", " << inputs::reportName (r.source) << " -> return " << (r.out.firstReturn + 1) << (r.out.pair ? "+" + juce::String (r.out.firstReturn + 2) : juce::String())
+          << ", looper hears it as " << (r.looperHears == -1 ? juce::String ("nothing") : inputs::reportName (r.looperHears == -2 ? r.source : r.looperHears))
+          << ", listening to " << listenWord (r.listen) << (r.reference >= 0 ? " (reference " + inputs::reportName (r.reference) + ")" : juce::String())
           << ", chain level " << juce::String (r.trimDb, 1) << " dB"
           << ", delay " << juce::String (s.chain.latencySamples() * 1000.0 / rate, 2) << " ms"
           << (s.guard.load() ? ", FEEDBACK GUARD switched it off" : "") << "\n";

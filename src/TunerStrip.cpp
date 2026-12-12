@@ -1,4 +1,5 @@
 #include "TunerStrip.h"
+#include "InputPatch.h"
 
 #include "Style.h"
 
@@ -77,8 +78,8 @@ void TunerStrip::showOptions (AudioEngine& engine, juce::Component& target)
 
     inputs.addItem (1, "Whichever guitar is being played", true, tuner.socket() < 0);
 
-    for (int s = 0; s < 16; ++s)
-        inputs.addItem (2 + s, "Input " + juce::String (s + 1), true, tuner.socket() == s);
+    for (const int s : gigrig::inputs::inUnitOrder (16))
+        inputs.addItem (2 + s, gigrig::inputs::label (s, "Input"), true, tuner.socket() == s);
 
     for (int hz = 436; hz <= 444; ++hz)
         pitch.addItem (500 + hz, "A = " + juce::String (hz) + " Hz" + (hz == 440 ? " (the usual)" : ""), true, std::abs (tuner.reference() - (double) hz) < 0.05);

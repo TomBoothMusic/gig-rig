@@ -1,4 +1,5 @@
 #include "KickPadPanel.h"
+#include "InputPatch.h"
 #include "Launch.h"
 
 namespace gigrig
@@ -521,6 +522,17 @@ void KickPadPanel::timerCallback()
 {
     auto& kick = engine.kick();
     kick.collect();
+
+    // The sockets are named by the interface's own (src/InputPatch.h), which can change once a Scarlett opens.
+    if (const int l = (int) inputs::live(); l != shownLayout)
+    {
+        shownLayout = l;
+        for (int s = 0; s < 16; ++s)
+        {
+            returnBox.changeItemText (101 + s, inputs::label (s, "Socket") + ": through its mixer channel, and into loops");
+            piezoBox.changeItemText (2 + s, inputs::label (s, "Socket"));
+        }
+    }
 
     // The board's pad: a level that changed goes to the controller now (nearly always there is nothing to send).
     if (controllerOutput != nullptr)

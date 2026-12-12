@@ -300,8 +300,12 @@ tried on the interface: it is the plan for the day it arrives, inside the shop's
 2. Set the interface's own routing **once** so that each of the computer's playback channels
    goes straight to an output: 1 to 4 to line outputs 1 to 4 (Out 1 to Out 4), 5 and 6 to headphone output 1 (IEM 1), 7 and 8 to
    headphone output 2 (IEM 2); and each input straight to the computer. The interface remembers
-   it. (In the `alsa-scarlett-gui` program this is the Routing window's **Direct** preset;
-   check that the headphone outputs land on 5 to 8, and fix by hand if not.)
+   it. (In the `alsa-scarlett-gui` program this is the Routing window's **Direct** preset.)
+   **The headphone sockets** (12 Dec 2026): as the unit comes, and after the Direct preset, headphone outputs 5 to 8 play
+   Mix A and Mix B, which are the computer's channels 1 and 2 (the main mix), not the in-ears (read on the W1). **The app
+   sets them itself** once fcp-server runs: each time it finds the unit's controls it makes analogue outputs 5 to 8 play
+   PCM 5 to 8 (the rig's returns 5 to 8, In-ears 1 and 2) and touches nothing else; the unit keeps it. The report's
+   PREAMP GAIN part says so in its "Headphone sockets:" line. Only on the 18i16.
    **Take it out of Easy Start first** (11 Dec 2026, Tom's unit): a new Scarlett comes up as a
    USB stick ("Easy Start") and is held to 48 kHz. Switch it off, hold the **48V** button while
    switching it on, then switch it off and on again.
@@ -331,12 +335,48 @@ tried on the interface: it is the plan for the day it arrives, inside the shop's
 
 The stomp needs no input: the board's own pad makes the kick inside the rig.
 
-**Still to do when it arrives (not built):** today every act, song and effects chain names its
-input socket by the CQ12T's wiring (vocal on socket 6, electric on 8, and so on). On the
-Scarlett those numbers are different, so each needs moving once: the channels' **From** on the
-Mixer screen, each effects chain's source, the tuner's socket and the looper's inputs. The
-neatest way is for the app to do the move in one step when it first sees the Scarlett, and
-that is best written with the interface on the bench, so it can be proved.
+### The Scarlett's inputs (12 Dec 2026)
+
+Every act, song, effects chain, the tuner and the looper name their input socket by the CQ12T's
+wiring (vocal on socket 6, acoustic on 7, electric on 8, the bass made from the electric on 9, the
+stomp on 10, the duo partner's vocal on 1). **No file is changed for the Scarlett.** Instead the
+app moves the Scarlett's sockets onto those numbers the moment the sound comes in (the **Scarlett
+inputs** switch, on by itself for any Focusrite interface; `src/InputPatch.h`):
+
+| Scarlett socket | What plugs in | Lands on the rig's socket (the number in files) |
+|---|---|---|
+| In 1 | Electric (Inst) | 8 |
+| In 2 | Spare mic | 5 |
+| In 3 | Tom's vocal | 6 |
+| In 4 | Duo partner's vocal | 1 |
+| In 5 | Line: keys left (or the duo partner's instrument) | 2 |
+| In 6 | Line: keys right | 3 |
+| In 7 | Line: acoustic | 7 |
+| In 8 | Line: spare | 4 |
+| In 9 and up | (digital inputs, unused) | as numbered |
+
+**Every screen names the Scarlett's own socket** (the Electric's From says In 1), and a socket
+picked on a screen is saved as the rig's number, so acts made on the Scarlett still work on the CQ.
+The Gain, 48V and Inst of a channel go to the Scarlett socket its lead is in. The report has an
+"Inputs:" line with the table as it is in use.
+
+**Assumed, not told by Tom:** the order of In 5 to In 8 (keys L, keys R, acoustic, spare). If his
+leads go in differently, change the one table `inputs::scarlettRig` in `src/InputPatch.h`.
+
+**The way back:** switch **Scarlett inputs** off (Audio tab, or the Rig screen's Audio card): the
+Scarlett's socket N is then the rig's socket N, as in every build before 12 Dec 2026. Nothing on
+the disk changed either way, and the CQ12T never gets the layout. The choice is kept in the
+settings folder's `input-patch.txt` (`scarlett=scarlett` or `scarlett=straight`).
+
+### Switching the sample rate (12 Dec 2026, Tom's idea)
+
+An emergency switch for a night when 96 kHz struggles: the Rig screen's **Audio** card has
+**96k / 64** (the standard) and **48k / 32** (the fallback); the Audio tab has one button that
+goes to the other. It opens the interface again at that rate and buffer and remembers it for the
+next start. The sound stops for a moment and **every loop is cleared**, so the page asks first. It
+is refused while recording, during a soundcheck and while a latency test or glitch check runs. If
+the interface will not take the rate, it goes back to the one it had and says so. Order
+`audio.rate` (`docs/remote.md`).
 
 ### The Scarlett's controls (Gain, 48V and Inst from the app, 11 Dec 2026)
 

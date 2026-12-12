@@ -51,6 +51,8 @@ private:
     juce::TextButton panelButton { "Driver settings" }, measureButton { "Measure latency" },
                      sweepButton { "Measure every size, 8 to 256" }, resetButton { "Reset count" }, glitchButton { "Glitch check" };
     juce::OwnedArray<juce::TextButton> toneButtons;
+    juce::TextButton rateButton;                                    // the emergency rate switch: 96 kHz / 64 <-> 48 kHz / 32 (12 Dec 2026)
+    juce::ToggleButton layoutButton { "Scarlett inputs" };          // the input layout (src/InputPatch.h, 12 Dec 2026)
     juce::ToggleButton awakeButton { "Keep the processor awake" }, oneCoreButton { "Sound work on one core" };   // Linux: two things to try against slow blocks (9 Dec 2026)
     juce::Label speedLabel;
     StatusRow verdict;

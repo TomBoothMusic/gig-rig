@@ -1,4 +1,5 @@
 #include "MixerPanel.h"
+#include "InputPatch.h"
 #include "Launch.h"
 
 #include "effects/Registry.h"
@@ -382,8 +383,9 @@ MixerPanel::~MixerPanel()
 juce::String MixerPanel::socketName (int socket) const
 {
     const bool cq = engine.isCQ();
-    auto name = cq && socket < 10 ? "Socket " + juce::String (socket + 1)
-                                  : inputName (socket, cq).substring (0, 1).toUpperCase() + inputName (socket, cq).substring (1);
+    // Named by the interface's own socket (src/InputPatch.h): on the Scarlett the rig's socket 8 is its In 1.
+    auto name = cq ? (socket < 10 ? "Socket " + juce::String (socket + 1) : inputName (socket, cq).substring (0, 1).toUpperCase() + inputName (socket, cq).substring (1))
+                   : inputs::label (socket, "Input");
     auto& rack = engine.effects();
 
     for (int c = 0; c < EffectsRack::numChains; ++c)
@@ -401,7 +403,7 @@ juce::String MixerPanel::socketName (int socket) const
 juce::String MixerPanel::socketNote (int socket) const
 {
     if (engine.isOpen() && socket >= engine.numInputs())
-        return "socket " + juce::String (socket + 1) + " does not exist on this interface, so the channel is silent.";
+        return inputs::label (socket, "socket") + " does not exist on this interface, so the channel is silent.";
 
     auto& rack = engine.effects();
 
@@ -933,7 +935,7 @@ void MixerPanel::rebuildDetail()
 
         std::vector<std::pair<int, juce::String>> sockets { { noneId, "None" } };
         const int count = engine.isCQ() ? 10 : engine.isOpen() ? juce::jmin (numMixSockets, engine.numInputs()) : numMixSockets;
-        for (int i = 0; i < juce::jmax (count, c.socket + 1); ++i)
+        for (const int i : inputs::inUnitOrder (juce::jmax (count, c.socket + 1)))
             sockets.push_back ({ i + 1, socketName (i) });
 
         addCombo (0, 250, "Source", sockets, c.socket >= 0 ? c.socket + 1 : noneId,

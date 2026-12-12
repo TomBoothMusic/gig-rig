@@ -1,4 +1,5 @@
 #include "EffectsPanel.h"
+#include "InputPatch.h"
 #include "Launch.h"
 #include "SongBook.h"
 #include "AmpModels.h"
@@ -16,7 +17,9 @@ namespace
 
     juce::String socketText (int index, bool isCQ)
     {
-        return isCQ && index < 10 ? "Socket " + juce::String (index + 1) : inputName (index, isCQ).substring (0, 1).toUpperCase() + inputName (index, isCQ).substring (1);
+        // Named by the interface's own socket (src/InputPatch.h): on the Scarlett the rig's socket 8 is its In 1.
+        return isCQ ? (index < 10 ? "Socket " + juce::String (index + 1) : inputName (index, isCQ).substring (0, 1).toUpperCase() + inputName (index, isCQ).substring (1))
+                    : inputs::label (index, "Input");
     }
 
     int outputId (const EffectsRack::Output& o)    { return o.pair ? 100 + o.firstReturn : 200 + o.firstReturn; }
@@ -396,7 +399,7 @@ void EffectsPanel::fillInputBox (juce::ComboBox& box, bool allowNone)
         box.addItem ("No reference", refNoneId);
 
     // On the CQ only the sockets: channels 11 to 16 are the mixer's own outputs and would howl.
-    for (int i = 0; i < (cq ? juce::jmin (10, count) : count); ++i)
+    for (const int i : inputs::inUnitOrder (cq ? juce::jmin (10, count) : count))
         box.addItem (socketText (i, cq), i + 1);
 
     box.setSelectedId (id, juce::dontSendNotification);
@@ -425,11 +428,11 @@ void EffectsPanel::refresh()
     outBox.setSelectedId (outputId (r.out), juce::dontSendNotification);
 
     looperBox.clear (juce::dontSendNotification);
-    looperBox.addItem ("Its own socket (" + juce::String (r.source + 1) + ")", 1);
+    looperBox.addItem ("Its own socket (" + inputs::label (r.source) + ")", 1);
     looperBox.addItem ("Not recorded", 2);
-    for (int s = 0; s < 10; ++s)
+    for (const int s : inputs::inUnitOrder (10))
         if (s != r.source)
-            looperBox.addItem ("Socket " + juce::String (s + 1) + " (in place of what is plugged in there)", 10 + s);
+            looperBox.addItem (inputs::label (s, "Socket") + " (in place of what is plugged in there)", 10 + s);
     looperBox.setSelectedId (r.looperHears == -2 ? 1 : r.looperHears == -1 ? 2 : 10 + r.looperHears, juce::dontSendNotification);
 
     listenEffects.setToggleState (r.listen == EffectsRack::Listen::effects, juce::dontSendNotification);
@@ -1205,10 +1208,10 @@ AmpCapturePanel::AmpCapturePanel (AudioEngine& e)
     fillOutputBox (outBox);
     outBox.setSelectedId (outputId ({ 2, true }), juce::dontSendNotification);
 
-    for (int i = 0; i < 10; ++i)
+    for (const int i : inputs::inUnitOrder (10))
     {
-        inBox.addItem ("Socket " + juce::String (i + 1), i + 1);
-        guitarBox.addItem ("Socket " + juce::String (i + 1), i + 1);
+        inBox.addItem (inputs::label (i, "Socket"), i + 1);
+        guitarBox.addItem (inputs::label (i, "Socket"), i + 1);
     }
 
     inBox.setSelectedId (8, juce::dontSendNotification);       // socket 8: the electric today

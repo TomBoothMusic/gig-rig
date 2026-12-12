@@ -1,4 +1,5 @@
 #include "Tuner.h"
+#include "InputPatch.h"
 
 #include <algorithm>
 #include <cmath>
@@ -789,7 +790,7 @@ juce::String Tuner::statusLine() const
     if (! isOn())
         return "The tuner is off.";
 
-    const auto where = shown.socket >= 0 ? "input " + juce::String (shown.socket + 1) : juce::String ("no input yet");
+    const auto where = shown.socket >= 0 ? inputs::label (shown.socket, "input") : juce::String ("no input yet");
 
     if (! shown.heard)
         return "Tuner: play one string (" + where + ").";
@@ -802,7 +803,7 @@ juce::String Tuner::statusLine() const
 juce::String Tuner::reportText() const
 {
     juce::String t ("TUNER\n");
-    t << "  " << (isOn() ? "On" : "Off") << ". Listening to " << (socket() < 0 ? juce::String ("whichever input is being played") : "input " + juce::String (socket() + 1))
+    t << "  " << (isOn() ? "On" : "Off") << ". Listening to " << (socket() < 0 ? juce::String ("whichever input is being played") : inputs::label (socket(), "input"))
       << ". A = " << juce::String (refHz, 1) << " Hz. "
       << (silence() == Silence::guitars ? juce::String ("The guitar channels go silent in the main mix while it is on (mixer on only); voices and the stomp stay live. ")
                                               + (monitorsKeepGuitars() ? "The monitors keep the guitars." : "The monitors lose the guitars too.")

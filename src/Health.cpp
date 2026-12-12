@@ -1,4 +1,5 @@
 #include "Health.h"
+#include "InputPatch.h"
 
 namespace gigrig
 {
@@ -30,7 +31,7 @@ namespace health
 
             for (const auto& k : in.sockets)
             {
-                const auto name = (k.name.isNotEmpty() ? k.name : "Input " + juce::String (k.socket + 1));
+                const auto name = (k.name.isNotEmpty() ? k.name : inputs::label (k.socket, "Input"));
                 names.add (name);
 
                 if (k.held < heardLevel)

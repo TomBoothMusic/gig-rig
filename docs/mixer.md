@@ -403,7 +403,9 @@ says **Not ready** and the rig says why in a sentence (and in the report).
 
 **Where it is.** A channel's page, **Input**: the **Gain** knob, and under it two buttons, **48V** and **Inst**. Each button
 is only there when that input of the Scarlett has the switch (on the 18i16: 48V on inputs 1 to 4, Inst on 1 and 2; the line
-inputs 5 to 8 have neither, and no Gain).
+inputs 5 to 8 have neither, and no Gain). The input meant is the Scarlett socket the channel's lead is in: with **Scarlett
+inputs** on (12 December 2026, `docs/linux-setup.md`, "The Scarlett's inputs") the Electric channel's Gain and Inst are In 1's,
+although its act still says socket 8.
 
 - **Gain** works as the rules above say: what you set is saved with the act and sent to the Scarlett. The Scarlett has 70
   steps of about 1 dB from 0 to 69 dB, so the rig sends the nearest step.

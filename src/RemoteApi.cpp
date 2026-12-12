@@ -4,6 +4,7 @@
 #include "effects/Registry.h"
 #include "effects/amp/NamAmp.h"
 #include "AmpModels.h"
+#include "InputPatch.h"
 
 #include <map>
 
@@ -632,6 +633,41 @@ juce::String RemoteApi::doAudio (const juce::String& op, const juce::var& c, juc
         return {};
     }
 
+    // The emergency rate switch (Tom's idea, 12 Dec 2026): 96 kHz / 64, his standard, or 48 kHz / 32, the fallback. Unlike
+    // audio.open it is remembered for the next start, and it always takes the buffer that goes with the rate.
+    if (op == "audio.rate")
+    {
+        const double rate = (double) c.getProperty ("rate", 0.0);
+
+        if (! juce::approximatelyEqual (rate, 48000.0) && ! juce::approximatelyEqual (rate, 96000.0))
+            return "The rate is 48000 or 96000.";
+
+        if (const auto why = engine.rateSwitchRefusal(); why.isNotEmpty())
+            return why;
+
+        if (engine.switchRate == nullptr)
+            return "The rate can only be switched while the rig's window is open.";
+
+        if (const auto error = engine.switchRate (rate); error.isNotEmpty())
+            return error;
+
+        answer = "Open at " + juce::String (engine.sampleRate() / 1000.0, 0) + " kHz, " + juce::String (engine.bufferSize()) + " samples (remembered for the next start).";
+        return {};
+    }
+
+    // The input layout (src/InputPatch.h): "scarlett" moves the Scarlett's sockets onto the rig's numbers, "straight" does not.
+    if (op == "audio.inputs")
+    {
+        inputs::Layout l;
+        if (! inputs::fromWord (c.getProperty ("layout", {}).toString(), l))
+            return "The layout is \"scarlett\" or \"straight\".";
+
+        engine.setScarlettLayout (l == inputs::Layout::scarlett);
+        answer = engine.layoutApplies() ? inputs::reportLine()
+                                        : juce::String ("Kept for when a Scarlett is open. The interface open now always has its sockets as numbered.");
+        return {};
+    }
+
     if (op == "audio.latency")
     {
         if ((bool) c.getProperty ("stop", false))
@@ -807,6 +843,23 @@ juce::var RemoteApi::state()
         r->setProperty ("buffer", engine.bufferSize());
         r->setProperty ("pedal", pedalInput.rc600Connected());
         r->setProperty ("locked", engine.rigLock().isLocked());     // the carry lock (docs/carry-lock.md)
+        // What the screens call each of the rig's input sockets (src/InputPatch.h): ins[r] names rig socket r + 1 (the number in
+        // every other part of the state), and inOrder lists the rig's sockets in the interface's own order, for any list to pick from.
+        {
+            juce::Array<juce::var> names, order;
+            for (int k = 0; k < numMixSockets; ++k)
+                names.add (inputs::label (k));
+            for (const int k : inputs::inUnitOrder (numMixSockets))
+                order.add (k + 1);
+            r->setProperty ("ins", names);
+            r->setProperty ("inOrder", order);
+            r->setProperty ("layout", inputs::word (inputs::live()));
+            r->setProperty ("layoutCan", engine.layoutApplies());          // the interface is a Scarlett, so the switch means something
+            r->setProperty ("layoutWanted", engine.scarlettLayoutWanted());
+            // The emergency rate switch (12 Dec 2026): what it can do now, and why not when it cannot.
+            r->setProperty ("rateWhyNot", engine.rateSwitchRefusal());
+            r->setProperty ("rateCan", engine.switchRate != nullptr);
+        }
         juce::StringArray warnings;
         if (const auto slow = engine.slowBufferWarning(); slow.isNotEmpty())
             warnings.add (slow);
@@ -1078,7 +1131,7 @@ juce::var RemoteApi::ask48() const
     for (const int s : waiting)
     {
         const int c = PreampControl::channelFor (now, s);
-        where.add ("In " + juce::String (s + 1) + (c >= 0 ? " (" + engine.mixer().channelName (c) + ")" : juce::String()));
+        where.add (inputs::label (s) + (c >= 0 ? " (" + engine.mixer().channelName (c) + ")" : juce::String()));
         sockets.add (s + 1);
     }
 

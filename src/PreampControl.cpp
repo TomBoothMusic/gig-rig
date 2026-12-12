@@ -1,5 +1,6 @@
 #include "PreampControl.h"
 #include "ScarlettPreamps.h"
+#include "InputPatch.h"
 
 #include <algorithm>
 
@@ -49,7 +50,7 @@ PreampBackend::Socket PreampControl::forChannel (const MixerSetup& setup, int c)
     if (ch.socket < 0 || ch.iem != 0)
         return {};
 
-    auto s = backend->socket (ch.socket);
+    auto s = backend->socket (inputs::unitOf (ch.socket));
 
     // A channel that is switched off may still be set up, unless a channel that is on already speaks for its socket.
     if (const int speaker = channelFor (setup, ch.socket); speaker >= 0 && speaker != c)
@@ -77,8 +78,8 @@ juce::String PreampControl::refusal (const MixerSetup& setup, int c) const
         return "An in-ear channel shares its socket with a voice: set the Gain on that voice's channel.";
     if (ch.socket < 0)
         return "This channel is on no socket, so it has no Gain. Choose its socket first (From).";
-    if (! backend->socket (ch.socket).gain)
-        return "In " + juce::String (ch.socket + 1) + " has no Gain the rig can set. Use Trim.";
+    if (! backend->socket (inputs::unitOf (ch.socket)).gain)
+        return inputs::label (ch.socket) + " has no Gain the rig can set. Use Trim.";
     if (const int speaker = channelFor (setup, ch.socket); speaker >= 0 && speaker != c)
         return "Channel " + juce::String (speaker + 1) + " is on the same socket and sets its Gain.";
 
@@ -99,8 +100,8 @@ juce::String PreampControl::phantomRefusal (const MixerSetup& setup, int c) cons
         return "An in-ear channel shares its socket with a voice: switch 48 V on that voice's channel.";
     if (ch.socket < 0)
         return "This channel is on no socket. Choose its socket first (From).";
-    if (! backend->socket (ch.socket).phantom)
-        return "In " + juce::String (ch.socket + 1) + " has no 48 V the rig can switch.";
+    if (! backend->socket (inputs::unitOf (ch.socket)).phantom)
+        return inputs::label (ch.socket) + " has no 48 V the rig can switch.";
     if (const int speaker = channelFor (setup, ch.socket); speaker >= 0 && speaker != c)
         return "Channel " + juce::String (speaker + 1) + " is on the same socket and switches its 48 V.";
     return {};
@@ -120,8 +121,8 @@ juce::String PreampControl::instRefusal (const MixerSetup& setup, int c) const
         return "An in-ear channel shares its socket with a voice: set Inst on that voice's channel.";
     if (ch.socket < 0)
         return "This channel is on no socket. Choose its socket first (From).";
-    if (! backend->socket (ch.socket).inst)
-        return "In " + juce::String (ch.socket + 1) + " has no Inst setting the rig can switch.";
+    if (! backend->socket (inputs::unitOf (ch.socket)).inst)
+        return inputs::label (ch.socket) + " has no Inst setting the rig can switch.";
     if (const int speaker = channelFor (setup, ch.socket); speaker >= 0 && speaker != c)
         return "Channel " + juce::String (speaker + 1) + " is on the same socket and sets its Inst.";
     return {};
@@ -138,8 +139,8 @@ juce::String PreampControl::setPhantom (Mixer& mixer, int c, bool on, bool sure)
     // Tom's rule: the app asks before 48 V switches on. The page asks; an order that does not say it asked is refused,
     // so nothing (a remote that forgot, a stray order) can switch it on by itself.
     if (on && ! sure)
-        return "48 V is switched on only after the question is answered: condenser mics need it, and it can harm a ribbon mic or some line gear on In "
-             + juce::String (socket + 1) + ".";
+        return "48 V is switched on only after the question is answered: condenser mics need it, and it can harm a ribbon mic or some line gear on "
+             + inputs::label (socket) + ".";
 
     auto ch = setup.channel[(size_t) c];
     ch.phantom = on ? 1 : 0;            // saved with the act (Tom, 12 Dec 2026)
@@ -148,10 +149,10 @@ juce::String PreampControl::setPhantom (Mixer& mixer, int c, bool on, bool sure)
     pending.erase (std::remove (pending.begin(), pending.end(), socket), pending.end());
 
     ++phantoms;
-    if (! backend->setPhantom (socket, on))
+    if (! backend->setPhantom (inputs::unitOf (socket), on))
     {
         ++failures;
-        return "The interface did not take the 48 V switch on In " + juce::String (socket + 1) + ".";
+        return "The interface did not take the 48 V switch on " + inputs::label (socket) + ".";
     }
 
     return {};
@@ -168,7 +169,7 @@ juce::String PreampControl::answerPhantom (bool go)
         if (go)
         {
             ++phantoms;
-            if (! backend->setPhantom (s, true))
+            if (! backend->setPhantom (inputs::unitOf (s), true))
                 ++failures;
         }
         else
@@ -176,7 +177,7 @@ juce::String PreampControl::answerPhantom (bool go)
             declined[(size_t) s] = true;
         }
 
-        done << (done.isEmpty() ? "" : ", ") << "In " << (s + 1);
+        done << (done.isEmpty() ? "" : ", ") << inputs::label (s);
     }
 
     pending.clear();
@@ -192,7 +193,7 @@ PreampBackend::Reading PreampControl::readingFor (const MixerSetup& setup, int c
     if (ch.socket < 0 || ch.iem != 0)
         return {};
 
-    return backend->read (ch.socket);
+    return backend->read (inputs::unitOf (ch.socket));
 }
 
 void PreampControl::follow (Mixer& mixer)
@@ -209,7 +210,7 @@ void PreampControl::follow (Mixer& mixer)
         if (c < 0)
             continue;
 
-        const auto now = backend->read (s);
+        const auto now = backend->read (inputs::unitOf (s));
         if (! now.known || ! (now.gainMoved || now.instMoved || now.phantomMoved))
             continue;
 
@@ -253,7 +254,7 @@ void PreampControl::follow (Mixer& mixer)
         if (c < 0)
             continue;
 
-        const auto can = backend->socket (s);
+        const auto can = backend->socket (inputs::unitOf (s));
         const auto& ch = setup.channel[(size_t) c];
 
         if (const float wanted = ch.gainDb; wanted >= 0.0f && can.gain)     // never set: the preamp is left as it is
@@ -263,7 +264,7 @@ void PreampControl::follow (Mixer& mixer)
             {
                 sent[(size_t) s] = db;          // also when the unit refuses: asked once, not again and again
                 ++sends;
-                if (! backend->setGain (s, db))
+                if (! backend->setGain (inputs::unitOf (s), db))
                     ++failures;
             }
         }
@@ -272,17 +273,17 @@ void PreampControl::follow (Mixer& mixer)
         {
             instSent[(size_t) s] = ch.inst;
             ++sends;
-            if (! backend->setInst (s, ch.inst != 0))
+            if (! backend->setInst (inputs::unitOf (s), ch.inst != 0))
                 ++failures;
         }
 
         // 48 V: the act's "off" is obeyed at once; its "on" only ever waits for Tom's Continue (never switched on here).
-        if (const auto unit = backend->read (s); ch.phantom >= 0 && can.phantom && unit.known)
+        if (const auto unit = backend->read (inputs::unitOf (s)); ch.phantom >= 0 && can.phantom && unit.known)
         {
             if (ch.phantom == 0 && unit.phantom)
             {
                 ++phantoms;
-                if (! backend->setPhantom (s, false))
+                if (! backend->setPhantom (inputs::unitOf (s), false))
                     ++failures;
             }
             else if (ch.phantom == 1 && ! unit.phantom && ! declined[(size_t) s])
@@ -325,13 +326,13 @@ juce::String PreampControl::reportText (const MixerSetup& setup) const
 
     for (int s = 0; s < numMixSockets; ++s)
     {
-        const auto can = backend->socket (s);
+        const auto can = backend->socket (inputs::unitOf (s));
         if (! can.gain && ! can.phantom && ! can.inst)
             continue;
 
         const int c = channelFor (setup, s);
-        const auto now = backend->read (s);
-        t << "  In " << (s + 1) << (c >= 0 ? " (channel " + juce::String (c + 1) + ")" : juce::String (" (no channel)")) << ":";
+        const auto now = backend->read (inputs::unitOf (s));
+        t << "  " << inputs::label (s) << (c >= 0 ? " (channel " + juce::String (c + 1) + ")" : juce::String (" (no channel)")) << ":";
 
         if (can.gain)
         {
