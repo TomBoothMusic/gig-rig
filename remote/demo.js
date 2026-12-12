@@ -1317,6 +1317,8 @@ GR.makeDemoRig = (data) =>
                 return ok ('The clock shows the computer\'s own time.');
             // The latency test and glitch check from afar (11 Dec 2026): the pretend rig has no interface to test.
             case 'audio.open':
+            case 'audio.rate':          // the emergency rate switch (12 Dec 2026)
+            case 'audio.inputs':        // the Scarlett's input layout (12 Dec 2026)
             case 'audio.latency':
             case 'audio.glitch':
                 return { ok: false, error: 'The demo has no interface to test.' };

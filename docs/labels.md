@@ -168,6 +168,7 @@ The file names are unchanged, so old and new recordings sit together.
 | Label | Was |
 | --- | --- |
 | **Source** (Mixer, a channel) | Comes from (after its effects chain) |
+| **To 48k / 32**, **To 96k / 64** (Audio tab, 12 Dec 2026) | The emergency rate switch: goes to the other rate (new) |
 | **Rec point** | When recording, record |
 | **Direct out** | Direct out for a sound crew |
 | **Stereo link** | Stereo (keys, a backing track) |
@@ -342,6 +343,9 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 | **Trend** | A health line: dropouts and seconds close to overload in the last 7 days against the 30 days before. Amber when they are coming more often (`docs/health-warning.md`). |
 | **DROPOUT**, **SOUND LOST**, **DSP 91%** (top bar) | The health warning's chip. Red SOUND LOST: the interface is taking less sound than the sample rate calls for, so part of it is missing (use a bigger buffer). Red DROPOUT: a block of audio came late or the driver counted a dropout, so the sound may have clicked. Amber DSP: a block used 85% or more of its time. It goes by itself after 30 seconds. |
 | **History**: **Day**, **Hrs**, **Drop**, **Hot s**, **Peak**, **Crash** | One row for each day the rig ran: hours with the audio open, dropouts, seconds close to overload, the busiest block, starts that came back after a crash. |
+| **Audio**: **96k / 64**, **48k / 32** (card, 12 Dec 2026) | The emergency rate switch: 96 kHz with a buffer of 64 (Tom's standard) or 48 kHz with 32 (the fallback). Remembered for the next start; loops are cleared. |
+| **Scarlett inputs** (Audio card and Audio tab, 12 Dec 2026) | On: the Scarlett's sockets land where songs and acts expect them (In 1 electric, In 3 vocal ...; `docs/linux-setup.md`, "The Scarlett's inputs"). Off: each socket as numbered. Shown only with a Scarlett. |
+| **In 1** ... (everywhere a socket is named) | Since 12 Dec 2026 always the interface's own socket, as engraved on it. |
 | **Clock**: **-1 h**, **+1 h**, **-1 min**, **+1 min**, **Computer's time** | Shifts the time the screens show; the computer's own clock is not changed. Computer's time takes the shift off. |
 | **Day**, **Night**, **Saver** (top bar chip, and the Brightness card) | The screens' three brightness set-ups (`docs/brightness.md`). The chip goes between Day and Night with one tap. Saver is for running from a USB bank. |
 | **Main**, **Sw scr** (Brightness) | How bright the main screen and the 18 small switch screens look, 10 to 100, in the set-up in use. |

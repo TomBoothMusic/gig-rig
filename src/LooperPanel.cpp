@@ -1,4 +1,5 @@
 #include "LooperPanel.h"
+#include "InputPatch.h"
 
 namespace gigrig
 {
@@ -349,6 +350,15 @@ void LooperPanel::slowUpdate()
 
 void LooperPanel::timerCallback()
 {
+    // The sockets are named by the interface's own (src/InputPatch.h), which can change once a Scarlett opens.
+    if (const int l = (int) inputs::live(); l != shownLayout)
+    {
+        shownLayout = l;
+        for (auto* box : socketBoxes)
+            for (int socket = 1; socket <= 16; ++socket)
+                box->changeItemText (socket, inputs::label (socket - 1, "socket"));
+    }
+
     // The kick pad's kick joins a socket of its own (socket 10 unless changed). While the pad is
     // on and the looper still listens for the stomp on the acoustic's socket (how it starts, from
     // when the real stomp box shared the acoustic's lead), the stomp follows the kick, so loops

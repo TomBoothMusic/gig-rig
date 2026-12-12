@@ -174,6 +174,25 @@ public:
     bool takeDeviceError() noexcept             { return deviceError.exchange (false); }
     /** The reconnect watch's line, shown in the report (the audio tab owns the watch). */
     std::function<juce::String()> reconnectReport;
+
+    /** The emergency rate switch (Tom's idea, 12 Dec 2026; docs/linux-setup.md, "Switching the sample rate"): opens the
+        interface again at 96 kHz / 64 (Tom's standard) or 48 kHz / 32 (the fallback), and remembers it for the next start.
+        The Audio tab sets it (it owns what is remembered); the remote order `audio.rate` and the tab's own button call it.
+        Empty answer = done; else the sentence to show. Refused while recording, soundchecking or measuring. */
+    std::function<juce::String (double rate)> switchRate;
+    /** Why the rate cannot be switched now (empty = it can): nothing open, a recording, a soundcheck or a test running. */
+    juce::String rateSwitchRefusal();
+    /** The buffer that goes with a rate on the emergency switch: 64 at 96 kHz, 32 at 48 kHz. */
+    static int standardBufferFor (double rate) noexcept     { return rate > 60000.0 ? 64 : 32; }
+
+    /** The input layout (src/InputPatch.h): whether a Scarlett gets the Scarlett layout (Tom's choice, kept in input-patch.txt).
+        Applied at once to the interface that is open. Message thread. */
+    void setScarlettLayout (bool wanted);
+    bool scarlettLayoutWanted() const noexcept      { return scarlettWanted; }
+    /** Where Tom's choice is kept (the self-test points it at a file of its own before it calls setScarlettLayout). */
+    juce::File inputPatchFile;
+    /** True when the open interface is one the input layout can move (a Scarlett). */
+    bool layoutApplies() const;
     bool hasControlPanel() const;
     void showControlPanel();
 
@@ -392,6 +411,10 @@ private:
     std::vector<float> scratch, mix, kickBuf, kickSock;
     std::vector<std::vector<float>> tame;       // an input that ran away, held to a sane level (processBlock)
     std::vector<const float*> tamePtrs;
+    std::vector<const float*> patchPtrs;        // the interface's sockets moved onto the rig's (src/InputPatch.h)
+    std::vector<float> silentInput;             // what a rig socket hears when the layout sends it no socket at all
+    bool scarlettWanted = true;                 // message thread: Tom's choice, input-patch.txt
+    void applyInputLayout();
     std::atomic<int> wildBlocks { 0 }, scrubbedBlocks { 0 };
     void processInner (const float* const* inputs, int numIns, float* const* outputs, int numOuts, int numSamples) noexcept;
     std::array<const float*, 64> withKick {}, rawWide {};

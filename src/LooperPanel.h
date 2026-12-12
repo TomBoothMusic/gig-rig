@@ -28,6 +28,7 @@ private:
 class LooperPanel final : public juce::Component,
                           private juce::Timer
 {
+    int shownLayout = -1;       // the input layout the socket names were last written for (src/InputPatch.h)
 public:
     LooperPanel (AudioEngine&, PedalInput&, SongBook&);
     ~LooperPanel() override;

@@ -151,6 +151,8 @@ target_sources(GigRig PRIVATE
     src/MidiMonitor.cpp
     src/Mixer.cpp
     src/PreampControl.cpp
+    src/InputPatch.cpp
+    src/InputPatchSelfTest.cpp
     src/ScarlettPreamps.cpp
     src/PreampSelfTest.cpp
     src/MixerPanel.cpp

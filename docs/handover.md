@@ -255,8 +255,13 @@ Latest build seen published: **build-370**.
   on its own fader, the rebuilt chord bass played live, crash recovery mid-set.
 - **The Scarlett 18i16 is bought (11 Dec 2026) and on the W1.** The output sockets are built for it (since 9 Dec 2026 any
   output on any of Out 1 to Out 4, the main mix in mono on one socket, saved with the venue: `MixOutputSetup::rigSocket`,
-  `Mixer::setRigSocket`, `docs/mixer.md` "The output sockets"; unproven on the unit); the move of the input sockets and its
-  latency are owed. **Gain, 48V and Inst from the app** (11 Dec 2026): `src/ScarlettPreamps.*` behind `src/PreampControl.*`,
+  `Mixer::setRigSocket`, `docs/mixer.md` "The output sockets"; unproven on the unit). Latency measured on the W1 (12 Dec 2026:
+  96 kHz / 64, 5.2 ms, Tom's standard). **The input sockets (12 Dec 2026)**: the Scarlett's sockets are moved onto the CQ's numbers
+  at the engine's door (`src/InputPatch.*`), so no saved file changed; every screen names the Scarlett's own socket. Trap: a
+  RIG socket (the number in files) and a UNIT socket (engraved on the interface) are different numbers on the Scarlett: name a
+  socket on a screen only through `inputs::label` / `GR.inName`, and give a preamp only `inputs::unitOf`. `docs/linux-setup.md`,
+  "The Scarlett's inputs". The emergency rate switch (96k / 64 or 48k / 32, order `audio.rate`) and the headphone sockets'
+  routing (`ScarlettPreamps::routeEars`) came in the same pull request; unproven on the unit until Tom says so. **Gain, 48V and Inst from the app** (11 Dec 2026): `src/ScarlettPreamps.*` behind `src/PreampControl.*`,
   through Focusrite's helper fcp-server (`linux/scarlett-controls.sh`); proven only against a pretend card until tried on the
   unit. Traps: 48 V is saved with the act but never switched on without Tom's Continue (one question per act load, `mix.phantomGo`)
   and an order to switch it on is refused without `"sure": true` (Tom's rules, checks); the

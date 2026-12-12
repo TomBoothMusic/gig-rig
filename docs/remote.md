@@ -500,6 +500,15 @@ once a second; a tablet or phone does neither. Everything is in the live data (`
 `mainHow`, `swHow`, `wake`, `wakeSec`, `note`, and for Night by the clock and Saver by the power sense wire `auto`,
 `nightAt`, `nightText`, `saverAuto`, `power`), so the demo's state needed nothing new. The rig decides every level and word.
 
+## The Audio card and socket names (12 Dec 2026)
+
+The Rig screen's **Audio** card (shown while an interface is open) has the emergency rate switch, **96k / 64** and
+**48k / 32** (order `audio.rate`, asks first: loops are cleared), and on a Scarlett the **Scarlett inputs** switch (order
+`audio.inputs`). State `rig`: `ins` (what the screens call each of the rig's input sockets, `ins[n - 1]` for socket n),
+`inOrder` (the rig's sockets in the interface's own order), `layout`, `layoutCan`, `layoutWanted`, `rateCan`, `rateWhyNot`.
+**Every place the page names an input socket goes through `GR.inName (n)`, and every list of sockets through `GR.inChoices`**
+(`remote/screens.js`): with the Scarlett layout the rig's socket 8 is the Scarlett's In 1.
+
 ## The Board check (4 Dec 2026)
 
 The Rig screen's **Board check** button (low on the screen: it is a workshop tool) opens the guided test of the
@@ -708,6 +717,8 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `audio.open` | `buffer`, `rate` (either may be left out): open the interface in use again at that buffer and rate, for a test (11 Dec 2026, so Claude on the rig computer can run the tests with nobody at the window). Not remembered for the next start. Refused while a test runs |
 | `audio.latency` | `sizes` (a list of buffer sizes, or none for the one in use), `returns` (a list of returns 1 to 8 for the ping, or none for as the window has it): the **Measure latency** button. Refused while a test runs. `stop`: true ends a measurement part way |
 | `audio.glitch` | `on`, `returns` (as above): the **Glitch check** button |
+| `audio.rate` | `rate` 96000 or 48000: the emergency rate switch (12 Dec 2026, Tom's idea). Opens the interface again at 96 kHz / 64 or 48 kHz / 32 and **remembers it** for the next start; loops are cleared. Refused while recording, soundchecking or testing, and on the self-test's pretend device; if the interface will not take it, it goes back to the rate it had |
+| `audio.inputs` | `layout` `"scarlett"` or `"straight"`: the **Scarlett inputs** switch (12 Dec 2026, `src/InputPatch.h`, `docs/linux-setup.md` "The Scarlett's inputs"). Kept in `input-patch.txt`; acts at once on a Scarlett that is open, else kept for when one is |
 | `audio.tests` | Reads both tests. The answer has `tests`: `measuring`, `status`, `rate`, `buffer`, `ins`, `outs`, `latency` (one row per size: `buffer`, `rate`, `pings`, `driverMs`, `heard`, `ms`, `input`, `analogue`, `dropouts`, `problem`) and `glitch` (`on`, `state`, `input`, `analogue`, `glitches`, `breaks`, `seconds`, `lostSeconds`, `levelDb`). Changes nothing |
 | `spare.mark` | **Mark as good**: copy the whole system as it is now to the spare drive (`docs/spare-drive.md`). Takes nothing else: whatever more the page sends is not read, and the one thing started is fixed in the rig. Refused when no spare drive is set up, while a copy runs, while recording or a virtual soundcheck, and when the computer is running from the spare |
 | `recover.keep` | `on`: crash recovery's **Keep loops** (`docs/crash-recovery.md`). Off removes every kept loop from the drive at once. Remembered in `recovery.txt` |

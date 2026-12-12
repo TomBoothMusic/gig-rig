@@ -58,6 +58,17 @@ GR.sourceNames = (inputs) =>
     return names.length ? names.join (' + ') : 'nothing';
 };
 
+/** What the screens call the rig's input socket n (counted from 1, as the state gives every socket): the interface's own number,
+ *  "In 1" for its first input, whichever of the rig's sockets that feeds (src/InputPatch.h, 12 Dec 2026: on the Scarlett the
+ *  electric's socket 8 is its In 1). Every place that names an input socket goes through here. */
+GR.inName = (n) => ((GR.state && GR.state.rig && GR.state.rig.ins) || [])[n - 1] || ('In ' + n);
+/** The rig's sockets 1 to count as { id, label } for a list, in the interface's own order (In 1, In 2 ...). The id is the rig's socket. */
+GR.inChoices = (count) =>
+{
+    const order = ((GR.state && GR.state.rig && GR.state.rig.inOrder) || []).filter ((n) => n <= count);
+    return (order.length === count ? order : Array.from ({ length: count }, (x, i) => i + 1)).map ((n) => ({ id: n, label: GR.inName (n) }));
+};
+
 /** How many loops side by side a track keeps: one for each socket it listens to. */
 GR.lanesFor = (inputs) => new Set (GR.state.sources.filter ((s) => inputs & s.bit).map ((s) => s.socket)).size;
 
@@ -499,7 +510,7 @@ GR.screens.effects = (root) =>
     const width = Math.min (1100, (main ? main.clientWidth : 360)) - 32 - (coarse ? 40 : 0);
     const gap = 14;
     const cols = GR.clamp (Math.floor ((width + gap) / ((width < 520 ? 84 : 118) + gap)), 2, 8);
-    const items = [{ jack: 'IN', sub: 'socket ' + chain.socket }].concat (chain.slots.map ((slot, i) => ({ slot, i })), [{ jack: 'OUT', sub: 'mixer' }]);
+    const items = [{ jack: 'IN', sub: GR.inName (chain.socket) }].concat (chain.slots.map ((slot, i) => ({ slot, i })), [{ jack: 'OUT', sub: 'mixer' }]);
 
     const cells = items.map ((it, n) =>
     {
@@ -715,7 +726,7 @@ function preampSwitches (c)
         onclick: () =>
         {
             if (ch.phantom) { GR.send ({ op: 'mix.ch', c, key: 'phantom', value: false }, true).then (after); return; }
-            GR.ask ('Switch 48 V on for In ' + ch.socket + '? Condenser mics need it. It can harm a ribbon mic, and some line gear does not want it. '
+            GR.ask ('Switch 48 V on for ' + GR.inName (ch.socket) + '? Condenser mics need it. It can harm a ribbon mic, and some line gear does not want it. '
                     + 'Pull the channel down first: it thumps.', '48V on',
                 () => GR.send ({ op: 'mix.ch', c, key: 'phantom', value: true, sure: true }, true).then (after), { title: '48 V', danger: true });
         } }, '48V') : null;
@@ -756,7 +767,7 @@ function inMeter (c)
     const held = () => { if (! inHolds.has (key)) inHolds.set (key, { top: 0, from: -1 }); return inHolds.get (key); };
     const el = h ('button', { class: 'in-pan in-meter', type: 'button', 'aria-label': 'Input level before Trim. Tap to clear the hold and the clip lamp.',
         onclick: () => { const k = held(); k.top = 0; k.from = -2; follow(); } },
-        h ('div', { class: 'gk-cap', text: 'In ' + socks.join (' + ') }), lamp, bar, val, h ('span', { class: 'hint', text: 'dBFS' }));
+        h ('div', { class: 'gk-cap', text: socks.map (GR.inName).join (' + ') }), lamp, bar, val, h ('span', { class: 'hint', text: 'dBFS' }));
 
     function follow ()
     {
@@ -787,7 +798,7 @@ function stereoBox (c)
 {
     const m = GR.state.mixer, ch = m.channels[c], right = ch.right ? m.channels[ch.right - 1] : null;
     if (ch.iem || ch.linked) return null;
-    const sockets = [{ id: 0, label: 'None' }].concat (Array.from ({ length: m.sockets || 16 }, (x, i) => ({ id: i + 1, label: 'In ' + (i + 1) })));
+    const sockets = [{ id: 0, label: 'None' }].concat (GR.inChoices (m.sockets || 16));
     const turn = (on) => GR.send ({ op: 'mix.ch', c, key: 'link', value: on }).then (() => GR.render());
     return h ('div', { class: 'in-stereo' + (ch.link ? ' on' : '') }, h ('div', { class: 'gk-cap', text: 'Mode' }),
         h ('button', { class: 'btn' + (ch.link ? ' on' : ''), 'aria-pressed': ch.link ? 'true' : 'false', onclick: () => turn (! ch.link) }, ch.link ? 'Stereo' : 'Mono'),
@@ -809,7 +820,7 @@ function channelItems (c)
             h ('div', { class: 'row between' },
                 // The socket the channel listens to (4 Dec 2026): chosen here, so a spare channel can be set up from the board's screen.
                 h ('div', { class: 'param ch-from' }, h ('label', { text: ch.link ? 'L from' : 'From' }),
-                    GR.select ([{ id: 0, label: 'None' }].concat (Array.from ({ length: m.sockets || 16 }, (x, i) => ({ id: i + 1, label: 'In ' + (i + 1) }))), ch.socket || 0,
+                    GR.select ([{ id: 0, label: 'None' }].concat (GR.inChoices (m.sockets || 16)), ch.socket || 0,
                         (v) => { ch.socket = Number (v); GR.send ({ op: 'mix.ch', c, key: 'socket', value: ch.socket }, true).then (() => GR.render()); }, ch.link ? 'L from' : 'From')),
                 // The channel's name, saved with the act, beside the socket (Tom, 11 Dec 2026: a name for one song is off the page, he never
                 // needs it; a song file that still has one is obeyed, and then one button here takes it off again).
@@ -1551,8 +1562,8 @@ GR.screens.tools = (root) =>
 {
     const s = GR.state, tu = s.tuner, bm = s.breakMusic;
     const live0 = GR.live || {};
-    const sockets = [{ id: -1, label: 'Auto (guitar being played)' }].concat ((s.effects.chains || []).map ((ch) => ({ id: ch.socket - 1, label: ch.name + ' (input ' + ch.socket + ')' })));
-    if (! sockets.some ((x) => x.id === tu.socket)) sockets.push ({ id: tu.socket, label: 'Input ' + (tu.socket + 1) });
+    const sockets = [{ id: -1, label: 'Auto (guitar being played)' }].concat ((s.effects.chains || []).map ((ch) => ({ id: ch.socket - 1, label: ch.name + ' (' + GR.inName (ch.socket) + ')' })));
+    if (! sockets.some ((x) => x.id === tu.socket)) sockets.push ({ id: tu.socket, label: GR.inName (tu.socket + 1) });
 
     // ---- the tuner ----
     const note = h ('div', { class: 'tuner-note', text: '--' });
@@ -2206,6 +2217,21 @@ GR.screens.rig = (root) =>
 
     const load = h ('b'), late = h ('b');
 
+    // ---- the interface (12 Dec 2026, the move to the Scarlett): the emergency rate switch (Tom's idea) and the input layout ----
+    //      96k / 64 is Tom's standard, 48k / 32 the fallback; the rig remembers the one picked. A switch reopens the interface:
+    //      a moment of silence and every loop cleared, so it asks first. The layout puts the Scarlett's sockets where songs and
+    //      acts expect them (src/InputPatch.h); the switch shows only on a Scarlett.
+    const rateChoice = (rate, big, small) => h ('button', { class: 'choice' + (r.rate === rate ? ' on' : ''), disabled: ! r.rateCan || !! r.rateWhyNot || r.rate === rate,
+        onclick: () => GR.ask ('Switch to ' + big + '? The sound stops for a moment and every loop is cleared. Not during a song.', 'Switch',
+            () => GR.send ({ op: 'audio.rate', rate }).then (() => GR.render())) },
+        h ('b', { text: big }), h ('small', { text: small }));
+    const audioCard = r.open ? h ('section', { class: 'card' },
+        h ('h2', { text: 'Audio' }),
+        h ('div', { class: 'choices' }, rateChoice (96000, '96k / 64', 'Standard'), rateChoice (48000, '48k / 32', 'Fallback')),
+        r.rateWhyNot ? h ('p', { class: 'hint', text: r.rateWhyNot }) : null,
+        r.layoutCan ? h ('div', { class: 'row' }, h ('label', { text: 'Scarlett inputs' }),
+            GR.toggle (!! r.layoutWanted, (on) => order ({ op: 'audio.inputs', layout: on ? 'scarlett' : 'straight' }), 'Scarlett inputs')) : null) : null;
+
     // The start-up check's door: one big button, coloured by the worst line (Tom: before every gig).
     const startWord = h ('small');
     const startButton = h ('button', { class: 'choice go start-door', onclick: () => { GR.ui.rigPage = { kind: 'start' }; GR.render(); } },
@@ -2235,6 +2261,7 @@ GR.screens.rig = (root) =>
                 h ('dt', { text: 'DSP peak' }), h ('dd', {}, load),
                 h ('dt', { text: 'Late blocks' }), h ('dd', {}, late),
                 h ('dt', { text: 'Build' }), h ('dd', { text: s.build }))),
+        audioCard,
         dimCard,
         clockCard,
         bringDoor.el,
@@ -2295,7 +2322,7 @@ function startCheck (root)
     {
         if (meterRows[k.s]) return meterRows[k.s];
         const bar = h ('i'), mark = h ('span', { class: 'start-mark' });
-        const row = h ('div', { class: 'start-meter' }, h ('b', { text: k.n }), h ('small', { text: 'in ' + k.s }), h ('div', { class: 'start-bar' }, bar), mark);
+        const row = h ('div', { class: 'start-meter' }, h ('b', { text: k.n }), h ('small', { text: GR.inName (k.s) }), h ('div', { class: 'start-bar' }, bar), mark);
         meterRows[k.s] = { row, bar, mark };
         return meterRows[k.s];
     };

@@ -96,7 +96,7 @@ function orderPage (root, c)
         moving !== null && moving !== undefined && chain.slots[moving]
             ? h ('div', { class: 'note forder-note', text: 'Moving ' + GR.shortName (GR.typeOf (chain.slots[moving].type).name) + ': tap its new place.' }) : null,
         h ('div', { class: 'forder' },
-            h ('div', { class: 'forder-jack', text: 'IN · socket ' + chain.socket }),
+            h ('div', { class: 'forder-jack', text: 'IN · ' + GR.inName (chain.socket) }),
             chain.slots.length ? chain.slots.map (row) : h ('p', { class: 'hint', text: 'Empty chain.' }),
             h ('div', { class: 'forder-jack', text: 'OUT · mixer' })));
 }

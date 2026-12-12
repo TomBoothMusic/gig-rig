@@ -1,4 +1,5 @@
 #include "AudioPanel.h"
+#include "InputPatch.h"
 #include "DeviceReport.h"
 
 namespace gigrig
@@ -153,6 +154,43 @@ AudioPanel::AudioPanel (AudioEngine& e)
 
     engine.reconnectReport = [this] { return reconnect.text(); };
 
+    // The emergency rate switch (Tom's idea, 12 Dec 2026; docs/linux-setup.md, "Switching the sample rate"): his standard
+    // 96 kHz / 64 or the fallback 48 kHz / 32, remembered like a choice in the Rate box. If the interface will not take the
+    // new rate it goes back to the one it had.
+    engine.switchRate = [this] (double rate) -> juce::String
+    {
+        if (const auto why = engine.rateSwitchRefusal(); why.isNotEmpty())
+            return why;
+
+        const auto choice = engine.currentChoice();
+        const auto oldRate = engine.sampleRate();
+        const auto oldBuffer = engine.bufferSize();
+        startLooksLeft = 0;
+        openDevice (choice, AudioEngine::standardBufferFor (rate), rate);
+
+        if (engine.isOpen() && juce::approximatelyEqual (engine.sampleRate(), rate))
+            return {};
+
+        const auto why = engine.lastError();
+        openDevice (choice, oldBuffer, oldRate);
+        return "The interface would not open at " + rateText (rate) + (why.isNotEmpty() ? " (" + why + ")" : juce::String())
+             + (engine.isOpen() ? ", so it is back at " + rateText (engine.sampleRate()) + "." : ", and did not open again. Choose it in Audio device.");
+    };
+
+    rateButton.setTooltip ("Switches between 96 kHz / 64 (the standard) and 48 kHz / 32 (the fallback). Loops are cleared.");
+    rateButton.onClick = [this]
+    {
+        const auto error = engine.switchRate (engine.sampleRate() > 60000.0 ? 48000.0 : 96000.0);
+        syncToEngine();
+        if (error.isNotEmpty())
+            verdict.set (StatusRow::Tone::bad, "RATE", "The rate was not switched.", error);
+    };
+
+    layoutButton.setTooltip ("On: the Scarlett's sockets land where songs and acts expect them (In 1 electric, In 3 vocal ...). "
+                             "Off: socket N is socket N, as before 12 December 2026.");
+    layoutButton.setToggleState (engine.scarlettLayoutWanted(), juce::dontSendNotification);
+    layoutButton.onClick = [this] { engine.setScarlettLayout (layoutButton.getToggleState()); syncToEngine(); };
+
     rateBox.setTooltip ("Sample rate. On Windows the CQ's rate is set in its driver settings, so only that one shows here.");
     rateBox.onChange = [this]
     {
@@ -223,7 +261,7 @@ AudioPanel::AudioPanel (AudioEngine& e)
                                                              &bufferLabel, &bufferBox, &panelButton,
                                                              &verdict, &measureButton, &sweepButton, &pingLabel, &pingBox,
                                                              &playLabel, &playBox, &resetButton, &dropoutLabel,
-                                                             &glitchButton, &glitchLabel,
+                                                             &glitchButton, &glitchLabel, &rateButton, &layoutButton,
                                                              &toneLabel, &inputsLabel, &inputMeters, &returnsLabel,
                                                              &returnMeters, &resultsView })
         addAndMakeVisible (c);
@@ -236,6 +274,7 @@ AudioPanel::~AudioPanel()
 {
     stopTimer();
     engine.reconnectReport = nullptr;
+    engine.switchRate = nullptr;
 }
 
 void AudioPanel::resized()
@@ -296,6 +335,10 @@ void AudioPanel::resized()
     r = row();
     glitchButton.setBounds (r.removeFromLeft (150));
     r.removeFromLeft (10);
+    layoutButton.setBounds (r.removeFromRight (150));
+    r.removeFromRight (10);
+    rateButton.setBounds (r.removeFromRight (130));
+    r.removeFromRight (10);
     glitchLabel.setBounds (r);
 
     auto meters = area.removeFromTop (64);
@@ -418,6 +461,11 @@ void AudioPanel::syncToEngine()
         bufferBox.setSelectedId (engine.bufferSize(), juce::dontSendNotification);
     }
 
+    // The emergency rate switch names where it goes; the layout switch is there only for a Scarlett.
+    rateButton.setButtonText (engine.isOpen() && engine.sampleRate() > 60000.0 ? "To 48k / 32" : "To 96k / 64");
+    layoutButton.setToggleState (engine.scarlettLayoutWanted(), juce::dontSendNotification);
+    layoutButton.setVisible (engine.layoutApplies());
+
     setControlsEnabled();
     updateVerdict();
     updateDropoutLine();
@@ -439,6 +487,7 @@ void AudioPanel::setControlsEnabled()
     playBox.setEnabled (open && free);
     resetButton.setEnabled (open);
     glitchButton.setEnabled (open && free);
+    rateButton.setEnabled (open && free && engine.currentChoice().typeName != "Simulated");
 
     for (auto* button : toneButtons)
         button->setEnabled (open && free);
@@ -686,8 +735,9 @@ void AudioPanel::timerCallback()
             break;
     }
 
+    // The meters are the interface's own sockets in its order: with the Scarlett layout meter 1 is In 1, whichever of the rig's sockets that feeds.
     for (int i = 0; i < numMeteredInputs; ++i)
-        inputMeters.setLevel (i, engine.takeInputPeak (i));
+        inputMeters.setLevel (i, engine.takeInputPeak (inputs::rigOf (i)));
 
     for (int i = 0; i < numReturns; ++i)
         returnMeters.setLevel (i, engine.takeReturnPeak (i));

@@ -21,8 +21,10 @@ namespace gigrig
         Line In N Phantom Power Capture Switch   48 V on or off
         Line In N Level Capture Enum             "Line" or "Inst"
 
-    N counts the unit's analogue inputs from 1, and the rig's input socket s (0-based) is Line In s + 1: that holds while
-    the unit's capture routing is its own default (PCM 1 to 8 = Analogue 1 to 8). Which inputs have which control is the
+    N counts the unit's analogue inputs from 1, and the socket this backend is asked about (0-based) is the UNIT's socket:
+    Line In s + 1. PreampControl turns a channel's rig socket into the unit's with inputs::unitOf (src/InputPatch.h, 12 Dec
+    2026), so with the Scarlett layout the Electric's socket 8 reaches Line In 1. That holds while the unit's capture
+    routing is its own default (PCM 1 to 8 = Analogue 1 to 8). Which inputs have which control is the
     unit's own business (fcp-server makes only those it has), so nothing here lists them: a control that is not there is
     a switch the rig does not offer.
 
@@ -63,6 +65,20 @@ public:
     static juce::String gainControl (int socket)    { return "Line In " + juce::String (socket + 1) + " Gain Capture Volume"; }
     static juce::String phantomControl (int socket) { return "Line In " + juce::String (socket + 1) + " Phantom Power Capture Switch"; }
     static juce::String instControl (int socket)    { return "Line In " + juce::String (socket + 1) + " Level Capture Enum"; }
+    /** The unit's routing of analogue output n (0-based): which source plays out of it (fcp-server's control). */
+    static juce::String outputRoute (int output)    { return "Analogue " + juce::String (output + 1) + " Playback Enum"; }
+
+    /** THE HEADPHONE SOCKETS (12 Dec 2026, found on the W1 by reading the unit's routing). On the 18i16 the two headphone
+        sockets are analogue outputs 5 to 8, and as it comes (and after Focusrite's own "Direct" preset) they play Mix A and
+        Mix B, which are the computer's channels 1 and 2: the main mix, not the in-ears. The rig sends In-ears 1 on its
+        returns 5 + 6 and In-ears 2 on 7 + 8 (docs/mixer.md, "The output sockets"), so analogue output n (5 to 8) must play
+        "PCM n". Each time the backend finds the unit's controls it reads those four and writes any that differ; the unit
+        keeps the routing itself. Only on the 18i16 (the 16i16 and 18i20 number their outputs otherwise: untried), only
+        where the control and its "PCM n" word are there, and nothing else of the unit's routing is ever touched (a check). */
+    static constexpr int firstEarsOutput = 4, numEarsOutputs = 4;
+    /** What the routing step found and did, for the report ("" = not looked yet). */
+    juce::String routeNote() const                  { return routeText; }
+    int routeWrites() const noexcept                { return routesWritten; }
 
     /** How often a backend that found nothing looks again (fcp-server starting after the app, a unit plugged in late). */
     int lookAgainMs = 2000;
@@ -98,7 +114,11 @@ private:
     bool looked = false;
     int lookCount = 0, readFailures = 0;
 
+    juce::String routeText;
+    int routesWritten = 0;
+
     void look();
+    void routeEars();
     void readAll();
     float dbOf (const Sock&, long step) const noexcept;
     long stepOf (const Sock&, float db) const noexcept;

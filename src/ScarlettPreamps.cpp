@@ -338,6 +338,68 @@ void ScarlettPreamps::look()
 
         ready = ready || k.can.phantom || k.can.inst;
     }
+
+    if (cardFound && ready)
+        routeEars();
+}
+
+void ScarlettPreamps::routeEars()
+{
+    if (! unitName.containsIgnoreCase ("18i16"))
+    {
+        routeText = "left as the unit has it (the rig sets it only on an 18i16)";
+        return;
+    }
+
+    juce::StringArray was, problems;
+    int changed = 0;
+
+    for (int o = firstEarsOutput; o < firstEarsOutput + numEarsOutputs; ++o)
+    {
+        const auto name = outputRoute (o);
+        const auto info = card->info (name);
+
+        if (! info.exists || info.kind != CardControls::Info::Kind::enumerated)
+        {
+            problems.add ("no control \"" + name + "\"");
+            continue;
+        }
+
+        const auto want = "PCM " + juce::String (o + 1);
+        const int item = info.items.indexOf (want, true);
+        long now = -1;
+
+        if (item < 0)
+        {
+            problems.add ("output " + juce::String (o + 1) + " cannot play " + want);
+            continue;
+        }
+
+        if (! card->read (name, now))
+        {
+            problems.add ("output " + juce::String (o + 1) + " could not be read");
+            continue;
+        }
+
+        if (now == item)
+            continue;
+
+        was.add ("out " + juce::String (o + 1) + " was " + (now >= 0 && now < info.items.size() ? info.items[(int) now] : juce::String (now)));
+
+        if (card->write (name, item))
+        {
+            ++changed;
+            ++routesWritten;
+        }
+        else
+        {
+            problems.add ("output " + juce::String (o + 1) + " did not take " + want);
+        }
+    }
+
+    routeText = problems.isEmpty() && changed == 0 ? juce::String ("right (outputs 5 to 8 play the rig's returns 5 to 8: In-ears 1 and 2)")
+              : problems.isEmpty() ? "set to the rig's returns 5 to 8 (In-ears 1 and 2); " + was.joinIntoString (", ")
+              : "NOT RIGHT: " + problems.joinIntoString ("; ") + (changed > 0 ? "; set the rest (" + was.joinIntoString (", ") + ")" : juce::String());
 }
 
 void ScarlettPreamps::readAll()
@@ -509,6 +571,8 @@ juce::String ScarlettPreamps::detail() const
         i += k.can.inst ? 1 : 0;
     }
     t << ". Controls found: Gain on " << g << ", 48 V on " << p << ", Inst on " << i << " input(s).\n";
+    if (routeText.isNotEmpty())
+        t << "  Headphone sockets: " << routeText << ".\n";
     return t;
 }
 

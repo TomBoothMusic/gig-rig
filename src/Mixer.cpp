@@ -1,4 +1,5 @@
 #include "Mixer.h"
+#include "InputPatch.h"
 
 #include <algorithm>
 
@@ -2826,7 +2827,7 @@ juce::String Mixer::reportText() const
               << "own reverb " << (! ch.iemVerb.slots.empty() && ch.iemVerb.slots[0].on
                                     ? "on (" + juce::String (ch.iemVerb.slots[0].param ("reverb", 2.0f), 1) + ", decay " + juce::String (ch.iemVerb.slots[0].param ("decay", 3.0f), 1) + ")"
                                     : juce::String ("off")) << ", ";
-        t << "socket " << (ch.socket >= 0 ? juce::String (ch.socket + 1) : juce::String ("none")) << ", trim " << juce::String (ch.trimDb, 1) << " dB"
+        t << inputs::reportName (ch.socket) << ", trim " << juce::String (ch.trimDb, 1) << " dB"
           << (ch.gainDb >= 0.0f ? ", preamp gain " + juce::String (ch.gainDb, 1) + " dB" : juce::String())
           << (ch.inst >= 0 ? (ch.inst != 0 ? ", Inst" : ", Line") : "") << (ch.phantom >= 0 ? (ch.phantom != 0 ? ", 48V" : ", 48V off") : "") << ", fader "
           << (ch.mute ? juce::String ("MUTED") : dbText (ch.faderDb)) << ", pan " << (std::abs (ch.pan) < 0.01f ? juce::String ("centre") : juce::String (ch.pan, 2));

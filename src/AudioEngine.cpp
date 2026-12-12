@@ -1,5 +1,6 @@
 #include "AudioEngine.h"
 #include "DeviceReport.h"
+#include "InputPatch.h"
 
 #if JUCE_LINUX
  #include <cerrno>
@@ -205,7 +206,10 @@ juce::String AudioEngine::keepAwakeTrouble() const
 }
 
 AudioEngine::AudioEngine()
+    : inputPatchFile (inputs::settingsFile())
 {
+    scarlettWanted = inputs::loadScarlettWanted (inputPatchFile);
+
    #if JUCE_LINUX
     // Keep the app's memory in place (9 Dec 2026): a realtime thread that has to wait for a page of memory is a click.
     // Every audio program on Linux does this; linux/install.sh gives the audio group the right. Refused, nothing changes.
@@ -534,8 +538,50 @@ juce::String AudioEngine::openOnce (const DeviceChoice& newChoice, int bufferSiz
     // Out 1 and Out 2 belong to the main mix (Tom, 6 Dec 2026). The CQ is the exception: its first two returns are
     // two of its own mono channels, and the test wiring sends the main mix to its USB pair.
     mixCore.setMainLocked (! deviceIsCQ);
+    applyInputLayout();                             // the Scarlett's sockets onto the rig's numbers (src/InputPatch.h), before the preamps are asked
     preampCore.deviceChanged (choice.deviceName);   // the interface's preamp Gain, 48 V and Inst: the Scarlett 4th gen on Linux, else none
     device->start (this);   // calls audioDeviceAboutToStart, then audio begins
+    return {};
+}
+
+void AudioEngine::applyInputLayout()
+{
+    inputs::setLive (simulated ? inputs::Layout::straight : inputs::layoutFor (choice.deviceName, scarlettWanted));
+}
+
+bool AudioEngine::layoutApplies() const
+{
+    return device != nullptr && ! simulated && inputs::isScarlett (choice.deviceName);
+}
+
+void AudioEngine::setScarlettLayout (bool wanted)
+{
+    scarlettWanted = wanted;
+    inputs::saveScarlettWanted (wanted, inputPatchFile);
+
+    if (device == nullptr)
+        return;
+
+    const auto before = inputs::live();
+    applyInputLayout();
+
+    // The preamps belong to the unit's sockets: what was sent was sent to the old ones, so the backend starts afresh.
+    if (inputs::live() != before)
+        preampCore.deviceChanged (choice.deviceName);
+}
+
+juce::String AudioEngine::rateSwitchRefusal()
+{
+    if (device == nullptr)
+        return simulated ? "The self-test's pretend device has no rate to switch." : "No interface is open.";
+    if (job.active)
+        return "Stop the latency test first.";
+    if (glitch.isOn())
+        return "Stop the glitch check first.";
+    if (mixCore.recorder().isRecording())
+        return "Stop the recording first: a recording is at one rate from start to end.";
+    if (checkCore.isPlaying())
+        return "Stop the soundcheck first.";
     return {};
 }
 
@@ -585,6 +631,7 @@ void AudioEngine::openSimulated (double rate, int block, int ins, int outs)
     close();
     simulated = true;
     deviceIsCQ = ins >= 16 && outs >= 16;
+    inputs::setLive (inputs::Layout::straight);     // a check that wants the Scarlett layout sets it after opening
     choice = { "Simulated", "Simulated device" };
     prepare (rate, block, ins, outs);
 }
@@ -599,6 +646,8 @@ void AudioEngine::prepare (double rate, int block, int ins, int outs)
     scratch.assign ((size_t) scratchSize, 0.0f);
     tame.assign (32, std::vector<float> ((size_t) scratchSize, 0.0f));
     tamePtrs.assign (32, nullptr);
+    patchPtrs.assign ((size_t) inputs::maxSockets, nullptr);
+    silentInput.assign ((size_t) scratchSize, 0.0f);
     mix.assign ((size_t) scratchSize, 0.0f);
     kickBuf.assign ((size_t) scratchSize, 0.0f);
     kickSock.assign ((size_t) scratchSize, 0.0f);
@@ -1146,6 +1195,24 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
     if (numSamples <= 0 || numSamples > scratchSize || (int) scratch.size() < scratchSize)
         return;
 
+    // The interface's own sockets, as it sends them: the latency ping, the glitch check and play-through are tests of the
+    // interface's sockets and work on these. Everything else works on the rig's sockets (just below).
+    const float* const* unitIns = inputs;
+
+    // The input layout (src/InputPatch.h, 12 Dec 2026): on the Scarlett its sockets are moved onto the rig's numbers (the
+    // CQ12T's wiring, which every saved act, song and chain names), so In 1, the electric, is the rig's socket 8. Only
+    // pointers are moved: no sample is copied or changed. Straight (the CQ, every other interface), this is skipped.
+    if (inputs::live() != inputs::Layout::straight && (int) patchPtrs.size() >= numIns && (int) silentInput.size() >= numSamples)
+    {
+        for (int r = 0; r < numIns; ++r)
+        {
+            const int u = inputs::unitOf (r);
+            patchPtrs[(size_t) r] = u >= 0 && u < numIns && unitIns[u] != nullptr ? unitIns[u] : silentInput.data();
+        }
+
+        inputs = patchPtrs.data();
+    }
+
     // Virtual soundcheck: a recording stands in for the sockets it was recorded from, so everything
     // below works on it as it would on Tom playing. Not playing, this reads one flag and changes nothing.
     const bool checkWasPlaying = checkCore.isPlaying();
@@ -1176,7 +1243,7 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
 
     // ---- the latency ping -------------------------------------------------
     const bool pinging = probe.isSounding();
-    probe.process (inputs, numIns, scratch.data(), numSamples);
+    probe.process (unitIns, numIns, scratch.data(), numSamples);
 
     if (pinging)
     {
@@ -1194,7 +1261,7 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
 
     if (checking)
     {
-        glitch.process (inputs, numIns, scratch.data(), numSamples);
+        glitch.process (unitIns, numIns, scratch.data(), numSamples);
         const auto mask = deviceIsCQ || pingChosen.load() ? pingMask.load() : 0xff;
 
         for (int r = 0; r < numReturns; ++r)
@@ -1211,8 +1278,8 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
     if (playing && mode == PlayThrough::straight)
     {
         for (int r = 0; r < juce::jmin (numReturns, numIns); ++r)
-            if (auto* out = output (r); out != nullptr && inputs[r] != nullptr)
-                juce::FloatVectorOperations::copy (out, inputs[r], numSamples);
+            if (auto* out = output (r); out != nullptr && unitIns[r] != nullptr)
+                juce::FloatVectorOperations::copy (out, unitIns[r], numSamples);
     }
     else if (playing && mode == PlayThrough::mixToUsb)
     {
@@ -1221,8 +1288,8 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
         // Every input socket, but never the CQ's USB channels 11 to 16: those
         // carry copies of the mixer's own outputs, and would loop straight round.
         for (int ch = 0; ch < juce::jmin (cqAnalogueInputs, numIns); ++ch)
-            if (inputs[ch] != nullptr)
-                juce::FloatVectorOperations::add (mix.data(), inputs[ch], numSamples);
+            if (unitIns[ch] != nullptr)
+                juce::FloatVectorOperations::add (mix.data(), unitIns[ch], numSamples);
 
         const auto first = usbPairFirstReturn (deviceIsCQ);
 
@@ -1723,6 +1790,10 @@ juce::String AudioEngine::latencyText() const
 
         if (channelNote.isNotEmpty())
             add ("  " + channelNote);
+
+        // Which of the interface's sockets is which of the rig's (src/InputPatch.h, 12 Dec 2026).
+        if (device != nullptr)
+            add (inputs::reportLine() + (inputs::isScarlett (choice.deviceName) && ! scarlettWanted ? " (Scarlett layout switched off by hand.)" : juce::String()));
 
         if (! simulated)
         {
