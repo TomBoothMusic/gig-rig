@@ -494,6 +494,19 @@ logs, run the check, try a fix) instead of you describing the problem.
 3. The first time, it shows a link to sign in to your Claude account. Sign in, then come back.
 4. You can now type to Claude right there. Start with: "Read CLAUDE.md and docs/linux-setup.md, run linux/rig-check.sh and tell me if anything is wrong."
 5. To let Claude in the Claude app (on your phone or laptop) work on the rig: in the Terminal, in `~/gig-rig-code`, run `claude remote-control`. Leave that window open. The rig then shows up as a computer Claude can use from the project.
+6. To have that window open by itself every time the computer starts (after a power cut too), so Claude can always reach
+   the rig: in a Terminal type `~/gig-rig-code/linux/claude-remote.sh on` and Enter. From the next start a window called
+   **Claude remote connection** opens about 20 seconds after the desktop appears, and if the connection stops (the internet
+   dropped, say) it starts it again by itself. It may open over the Gig Rig app: click the app to bring it to the front,
+   or minimise the window (never close it if you want Claude to reach the rig).
+   - **Stop it for now:** press Ctrl+C in that window, or close it. It comes back at the next start.
+   - **Switch it off for good (the way back):** `~/gig-rig-code/linux/claude-remote.sh off`. Then the window only opens
+     when you type step 5 again.
+   - **Is it on?** `~/gig-rig-code/linux/claude-remote.sh status` (it also shows the last lines of
+     `~/gigrig/logs/claude-remote.log`, one line for each start and stop).
+
+   It is a window in the desktop, not a background service, on purpose: the connection program needs a terminal, and the
+   Gig Rig app that Claude restarts from it must get the same real-time rights as the app opened from its icon.
 
 The repository's `CLAUDE.md` file tells Claude how the rig is set up, where the
 logs are, and the rules for working on it.
@@ -557,6 +570,11 @@ code to `~/gig-rig-code` and runs `install.sh`.
 spare drive and makes two partitions on it, and writes `/etc/gigrig-spare/spare-drive.conf`, `/var/lib/gigrig-spare/`,
 `/usr/local/sbin/gigrig-spare-drive` (a root-owned copy of the script) and `/etc/sudoers.d/gigrig-spare-drive` (the rig's user may run
 that copy with the one word `copy`, no password). Nothing on the main drive's own start-up set-up is changed (`docs/spare-drive.md`).
+
+`linux/claude-remote.sh on` (optional, never run by `install.sh` or `update.sh`; `off` undoes both): a copy of the script at
+`~/.local/bin/gigrig-claude-remote` and the autostart entry `~/.config/autostart/gigrig-claude-remote.desktop`, which opens a
+Terminal that runs `claude remote-control` in `~/gig-rig-code` and starts it again whenever it stops (10 s, longer when it stops at
+once, up to 2 minutes); log `~/gigrig/logs/claude-remote.log`. If a connection is already running it starts nothing.
 
 `linux/scarlett-controls.sh` (run by `install.sh` when a Scarlett 4th gen is plugged in, or by hand; `--remove` undoes the install;
 the code copy stays):
