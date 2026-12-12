@@ -474,6 +474,12 @@ while true; do
     code=\$?
     echo "\$(date '+%F %T') app ended with code \$code" >> "\$log"
     [ "\$code" -eq 0 ] && exit 0
+    # The computer is shutting down or restarting (12 Dec 2026, the W1: the desktop went first, the app ended, and starting it
+    # again with no display crashed it): never start it again then.
+    if [ -e /run/nologin ] || [ "\$(systemctl is-system-running 2>/dev/null)" = stopping ]; then
+        echo "\$(date '+%F %T') the computer is shutting down: not starting the app again" >> "\$log"
+        exit 0
+    fi
     if [ \$(( \$(date +%s) - started )) -lt 30 ]; then crashes=\$((crashes + 1)); else crashes=0; fi
     if [ "\$crashes" -ge 5 ]; then
         echo "\$(date '+%F %T') crashed 5 times in a row within 30 s; giving up" >> "\$log"

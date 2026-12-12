@@ -43,6 +43,11 @@ start. So:
 - The computer is shut down or restarted the ordinary way (its own menu, or a restart into the set-up screen): an
   ordinary start. Since 9 December 2026 the app answers the computer's request to close (`CloseWatch` in `src/Main.cpp`);
   before that a restart inside 15 minutes read as a crash. Proven in the cloud by asking the app to close as a shutdown does.
+  Since 12 December 2026 also when the desktop's display goes first (seen on the W1: at a restart X closed a moment before the
+  app was asked, and the old handler ended the app with code 1). The app's own display handler (`watchDisplay` in `src/Main.cpp`)
+  waits up to five seconds for a sign of a shut-down (the closing signal, or `/run/nologin`) and then leaves `Closed on purpose.txt`
+  and ends with code 0; with no such sign (the display died mid-set) it still ends as a crash, so the set comes back. The launcher
+  never starts the app again while the computer is shutting down. Not yet seen on the W1.
 - The rig is switched off at the wall after a gig and switched on the next day: an ordinary, fresh
   start. Last night's loops are removed, never played.
 
