@@ -96,6 +96,8 @@ public:
     /** How many times a routing changed on the unit was put back since the app started. */
     int routePutBacks() const noexcept              { return putBacks; }
     int routeCheckMs = 2000;
+    /** OUT 1 and 2 turned down this far or more on the unit (monitor knob or firmware 3.0's Master) = a warning on the screens. */
+    long quietWarnDb = -20;
     juce::uint32 warnFor = 120000;
 
     /** How often a backend that found nothing looks again (fcp-server starting after the app, a unit plugged in late). */
@@ -141,6 +143,7 @@ private:
     int lookCount = 0, readFailures = 0;
 
     juce::String routeText, putBackText, knobText;
+    long quietDb = 0;
     int routesWritten = 0, putBacks = 0;
     bool routed = false;                // the routing has been right once: a difference after that was made on the unit
     juce::uint32 lastRouteCheck = 0, putBackAt = 0;

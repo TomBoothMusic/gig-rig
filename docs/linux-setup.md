@@ -315,6 +315,12 @@ below have not been tried on the unit yet.
    The report's PREAMP GAIN part says so in its "Headphone sockets:" line (the name is older than the rest), and its
    "Unit's monitor knob:" line says how far the unit's big knob turns OUT 1 and OUT 2 down (fully up for the rig's own
    levels; the W1 read -10 dB on 12 Dec 2026). Only on the 18i16.
+   **Firmware 3.0** (Tom's unit was updated on 12 Dec 2026 from 1.4.2323 to 3.0.2778, which brought Auto Gain and made Safe
+   hold): it adds **monitor groups** (Main and Alt). An output in a group plays the group's own source, whatever its
+   routing says, and after the update OUT 1 and OUT 2 played Mix A and Mix B again. So the app pins each group's source for
+   outputs 1 to 8 to PCM 1 to 8 too, with the same put-back. The update also left the new **Master** at -127 dB (silent):
+   the "Unit's monitor knob:" line now gives Master too, and every screen warns while the knob or Master turns OUT 1 and 2
+   down 20 dB or more.
    **Take it out of Easy Start first** (11 Dec 2026, Tom's unit): a new Scarlett comes up as a
    USB stick ("Easy Start") and is held to 48 kHz. Switch it off, hold the **48V** button while
    switching it on, then switch it off and on again.

@@ -356,3 +356,12 @@ counted nothing. The health watch now also holds the samples the interface has a
 chip for 30 seconds and the report's health history says "Sound the interface took: TOO LITTLE", with the percentage. The cure is a bigger
 buffer. A device that is closing, opening or changing its rate is never counted, and nothing is written to `health-log.txt` for it yet.
 The audio thread only adds one number per block.
+
+## When the glitch check hears no tone (12 Dec 2026)
+
+The check trusts an input only if the tone comes back louder than about -50 dB and everything on it that is not the tone stays
+under 2% of it (the check cancels the tone's two notes and looks at what is left, which makes it very sensitive to hiss and
+other sound). After the Scarlett's firmware 3.0 update the W1 heard the latency ping but the glitch check found no input. Since
+then a "not coming back cleanly" report has a **Last look** line with each input's level and background, so the reason is in
+the report itself.
+

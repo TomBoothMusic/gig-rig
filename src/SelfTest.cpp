@@ -512,6 +512,7 @@ juce::String runSelfTest (bool& passed)
         std::vector<float> cable (cableDelay, 0.0f);
         size_t cablePosition = 0;
         float cableGain = 0.5f;
+        float buzz = 0.0f;          // something else on the cable besides the tone (12 Dec 2026)
         juce::Random hiss (7);
 
         // fault: 0 = none, 1 = one block of silence arrives, 2 = 96 samples go missing
@@ -532,7 +533,7 @@ juce::String runSelfTest (bool& passed)
                 engine.processBlock (inPointers.data(), ins, outPointers.data(), outs, block);
 
                 for (int i = 0; i < block; ++i)
-                    cable[(cablePosition + (size_t) i) % cable.size()] = cableGain * outData[cableFrom][(size_t) i];
+                    cable[(cablePosition + (size_t) i) % cable.size()] = cableGain * outData[cableFrom][(size_t) i] + buzz * (hiss.nextFloat() - 0.5f);
 
                 cablePosition = (cablePosition + (size_t) block) % cable.size();
             }
@@ -598,6 +599,18 @@ juce::String runSelfTest (bool& passed)
         check (engine.glitchStats().state == State::off && engine.glitchStats().glitches == 1
                  && engine.reportText().contains ("this is the last run") && engine.reportText().contains ("Glitches heard: 1"),
                "stopping the glitch check keeps its result in the report");
+
+        // Nothing trustworthy (the W1 after the Scarlett's firmware 3.0, 12 Dec 2026): the report says what each input had.
+        buzz = 0.01f;
+        engine.setGlitchCheck (true);
+        runBlocks (3000);
+        found = engine.glitchStats();
+        check (found.state == State::notHeard && (int) found.lookedBackground.size() > cableTo && found.lookedBackground[(size_t) cableTo] > 2.0f
+                 && found.lookedDb[(size_t) cableTo] > -40.0f && engine.reportText().contains ("Last look"),
+               "a tone that comes back with other sound on it is not trusted, and the report gives each input's level and background"
+               + juce::String (" (state ") + juce::String ((int) found.state) + (found.lookedBackground.size() > 9 ? ", background " + juce::String (found.lookedBackground[9]) + "%, level " + juce::String (found.lookedDb[9]) + " dB)" : juce::String (")")));
+        engine.setGlitchCheck (false);
+        buzz = 0.0f;
 
         engine.setGlitchCheck (true);
         check (engine.glitchStats().glitches == 0, "starting it again begins a fresh count");

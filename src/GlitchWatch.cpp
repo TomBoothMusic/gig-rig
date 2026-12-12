@@ -102,6 +102,9 @@ void GlitchWatch::chooseInput() noexcept
         const auto level = std::sqrt (listener.sumSquares / juce::jmax (1, measuredSamples));
         const bool socket = ch < sockets;
 
+        lookedDb[(size_t) ch].store (level > 0.0 ? (float) juce::jmax (-100.0, 20.0 * std::log10 (level)) : -100.0f, std::memory_order_relaxed);
+        lookedBackground[(size_t) ch].store (level > 0.0 ? (float) juce::jmin (9999.0, 100.0 * listener.residualPeak / level) : 0.0f, std::memory_order_relaxed);
+
         if (level < quietestTone || listener.residualPeak > cleanEnough * level)
             continue;
 
@@ -113,6 +116,8 @@ void GlitchWatch::chooseInput() noexcept
             bestIsSocket = socket;
         }
     }
+
+    lookedInputs.store (inputs, std::memory_order_relaxed);
 
     if (best < 0)
     {
@@ -282,6 +287,12 @@ GlitchStats GlitchWatch::stats() const
     stats.lostSeconds = shownLostSeconds.load();
     stats.levelDb = shownLevelDb.load();
     stats.backgroundPercent = shownBackground.load();
+
+    for (int i = 0; i < lookedInputs.load(); ++i)
+    {
+        stats.lookedDb.push_back (lookedDb[(size_t) i].load());
+        stats.lookedBackground.push_back (lookedBackground[(size_t) i].load());
+    }
 
     for (int i = 0; i < juce::jmin (stats.glitches, maxTimes); ++i)
     {

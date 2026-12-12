@@ -378,6 +378,43 @@ void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)
                "inputs: on an 18i16 analogue outputs 1 to 8 are set to play the rig's returns 1 to 8 (OUT 1 to 4 and the in-ears, the unit's own mixer and Direct monitor out of the road), a change made on the unit is put back and warned about for a while, nothing more is written once right, the report says what it did, and other models are left alone");
     }
 
+    // ---- firmware 3.0 (the W1, 12 Dec 2026): the monitor groups' sources are pinned too, and a Master far down is warned about ----
+    {
+        auto cardOwned = std::make_unique<RoutingCard>();
+        auto* card = cardOwned.get();
+        juce::StringArray groupItems;
+        for (int i = 1; i <= 18; ++i) groupItems.add ("PCM " + juce::String (i));
+        for (int i = 1; i <= 8; ++i)  groupItems.add ("Analogue " + juce::String (i));
+        groupItems.add ("Mix A");
+        groupItems.add ("Mix B");
+        CardControls::Info g;
+        g.exists = true; g.kind = CardControls::Info::Kind::enumerated; g.items = groupItems;
+        for (int o = 0; o < 8; ++o)
+            card->controls["Main Group Output " + juce::String (o + 1) + " Source Playback Enum"] = { g, (long) groupItems.indexOf (o % 2 == 0 ? "Mix A" : "Mix B") };
+        CardControls::Info m;
+        m.exists = true; m.kind = CardControls::Info::Kind::integer; m.min = -127; m.max = 0;
+        card->controls["Master Playback Volume"] = { m, -127 };
+
+        ScarlettPreamps scarlett ("Scarlett 18i16 4th Gen", std::move (cardOwned));
+        scarlett.lookAgainMs = 0;
+        scarlett.poll();
+
+        bool grouped = true;
+        for (int o = 0; o < 8; ++o)
+            grouped = grouped && card->controls["Main Group Output " + juce::String (o + 1) + " Source Playback Enum"].value == groupItems.indexOf ("PCM " + juce::String (o + 1));
+        const bool said = scarlett.detail().contains ("main group out 1 was Mix A") && scarlett.detail().contains ("Master -127 dB (down)");
+        const bool warned = scarlett.warning().contains ("turned down 127 dB");
+
+        card->controls["Master Playback Volume"].value = 0;
+        scarlett.routeCheckMs = 0;
+        scarlett.poll();
+        const bool quietAfter = scarlett.warning().isEmpty() && scarlett.detail().contains ("Master 0 dB (fully up)");
+
+        check (grouped && said && warned && quietAfter,
+               "inputs: on firmware 3.0 the Main group's source for each of outputs 1 to 8 is pinned to the rig's return too (it had OUT 1 and 2 on the unit's own mix), "
+               "and a Master or monitor knob far down shows a warning until it is turned up");
+    }
+
     // ---- the Scarlett's Loopback (12 Dec 2026, found on the W1): its inputs 9 and 10 carry OUT 1 and 2 back, and are heard as silence ----
     {
         // A rig with the layout on, tones on rig sockets 1 to 8, a channel on rig socket 9 and one on 10, and `onLoop` (or nothing) on the

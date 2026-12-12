@@ -2024,6 +2024,14 @@ juce::String AudioEngine::dropoutText() const
     else if (found.state == GlitchStats::State::notHeard)
     {
         add ("Glitch check: on, but the tone is not coming back cleanly on any input.");
+        // What each input had at the last look (12 Dec 2026, the W1 after the Scarlett's firmware 3.0): an input is trusted only
+        // above -50 dB with everything that is not the tone under 2% of it.
+        juce::String looked;
+        for (size_t i = 0; i < found.lookedDb.size(); ++i)
+            if (found.lookedDb[i] > -60.0f)
+                looked << (looked.isEmpty() ? "" : "; ") << inputName ((int) i, deviceIsCQ) << " " << juce::String (found.lookedDb[i], 1) << " dB, background "
+                       << juce::String (found.lookedBackground[i], 1) << "%";
+        add ("  Last look (trusted only above -50 dB with background under 2%): " + (looked.isNotEmpty() ? looked : juce::String ("every input under -60 dB")) + ".");
     }
     else if (found.state == GlitchStats::State::listening && found.seconds <= 0.0)
     {
