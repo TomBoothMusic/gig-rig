@@ -144,6 +144,7 @@ juce::String PreampControl::setPhantom (Mixer& mixer, int c, bool on, bool sure)
 
     auto ch = setup.channel[(size_t) c];
     ch.phantom = on ? 1 : 0;            // saved with the act (Tom, 12 Dec 2026)
+    ch.preampLayout = (int) inputs::live();
     mixer.setChannel (c, ch);
     declined[(size_t) socket] = false;
     pending.erase (std::remove (pending.begin(), pending.end(), socket), pending.end());
@@ -196,6 +197,12 @@ PreampBackend::Reading PreampControl::readingFor (const MixerSetup& setup, int c
     return backend->read (inputs::unitOf (ch.socket));
 }
 
+bool PreampControl::belongsHere (const MixChannelSetup& ch) noexcept
+{
+    // Not said = an act from before 12 Dec 2026, set when there was no layout (straight).
+    return (ch.preampLayout >= 0 ? (inputs::Layout) ch.preampLayout : inputs::Layout::straight) == inputs::live();
+}
+
 void PreampControl::follow (Mixer& mixer)
 {
     if (backend == nullptr || ! mixer.isOn())
@@ -213,6 +220,8 @@ void PreampControl::follow (Mixer& mixer)
         const auto now = backend->read (inputs::unitOf (s));
         if (! now.known || ! (now.gainMoved || now.instMoved || now.phantomMoved))
             continue;
+        if (! belongsHere (mixer.setup().channel[(size_t) c]))
+            continue;           // the act's preamp settings are another socket's: this one's knobs are not the act's
 
         auto ch = mixer.setup().channel[(size_t) c];
         bool took = false;
@@ -256,6 +265,10 @@ void PreampControl::follow (Mixer& mixer)
 
         const auto can = backend->socket (inputs::unitOf (s));
         const auto& ch = setup.channel[(size_t) c];
+
+        // Set for another of the unit's sockets (the layout switched on, or From changed since): leave this preamp alone.
+        if (! belongsHere (ch))
+            continue;
 
         if (const float wanted = ch.gainDb; wanted >= 0.0f && can.gain)     // never set: the preamp is left as it is
         {
@@ -333,6 +346,19 @@ juce::String PreampControl::reportText (const MixerSetup& setup) const
         const int c = channelFor (setup, s);
         const auto now = backend->read (inputs::unitOf (s));
         t << "  " << inputs::label (s) << (c >= 0 ? " (channel " + juce::String (c + 1) + ")" : juce::String (" (no channel)")) << ":";
+
+        if (c >= 0 && ! belongsHere (setup.channel[(size_t) c]))
+        {
+            const auto& ch = setup.channel[(size_t) c];
+            t << " NOT SENT: the act's Gain, Inst and 48 V were set with the Scarlett inputs "
+              << (ch.preampLayout == (int) inputs::Layout::scarlett ? "on" : "off") << ", when this channel came from another of the unit's sockets ("
+              << "In " << (inputs::unitOf (ch.preampLayout >= 0 ? (inputs::Layout) ch.preampLayout : inputs::Layout::straight, s) + 1)
+              << "); set them again here to use them on " << inputs::label (s);
+            if (now.known)
+                t << " (the unit has " << juce::String (now.gainDb, 1) << " dB)";
+            t << "\n";
+            continue;
+        }
 
         if (can.gain)
         {

@@ -165,6 +165,14 @@ struct MixChannelSetup
         that says 1 NEVER switches it on by itself: the rig asks once ("48V will be active on In 1", Continue) and only Continue
         switches it on (src/PreampControl.h). 0 switches it off at once. */
     int phantom = instNotSet;
+    /** Which input layout (src/InputPatch.h) the Gain, Inst and 48 V above were set under (12 Dec 2026, the move to the Scarlett's
+        layout; the W1 found an act from build 426 moving In 4 to 0 dB): -1 = not said, which is every act saved before that day, all
+        set with no layout (straight); else (int) inputs::Layout. Under another layout the channel's socket is another of the unit's
+        sockets, so the rig hands that preamp nothing and takes nothing from it until Tom sets Gain, Inst or 48 V again, which says
+        they belong to the layout in use (src/PreampControl.h). A channel moved to another socket (From) still takes its Gain with it,
+        the desk's way. Act key `preamplayout=`, words `straight` / `scarlett` (inputs::word), written only when known: on Tom's
+        disk, never rename. */
+    int preampLayout = -1;
     bool mute = false;
     float faderDb = 0.0f;               // into the main mix
     float pan = 0.0f;                   // -1 left .. 1 right

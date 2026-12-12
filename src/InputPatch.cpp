@@ -112,7 +112,7 @@ void saveScarlettWanted (bool wanted, const juce::File& f)
 {
     f.getParentDirectory().createDirectory();
     f.replaceWithText ("# Which of the Scarlett's input sockets feeds which of the rig's (src/InputPatch.h).\n"
-                       "# scarlett: the Scarlett layout (In 1 electric, In 3 vocal ...) or straight (socket N is socket N).\n"
+                       "# scarlett: the Scarlett layout (In 1 electric, In 2 vocal ...) or straight (socket N is socket N).\n"
                        "scarlett=" + juce::String (wanted ? "scarlett" : "straight") + "\n");
 }
 

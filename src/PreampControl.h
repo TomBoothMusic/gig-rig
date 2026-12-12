@@ -97,6 +97,8 @@ struct PreampBackend
     virtual juce::String status() const                     { return {}; }
     /** Lines for the report about how the backend reaches the unit (which card, which helper). */
     virtual juce::String detail() const                     { return {}; }
+    /** Empty, or a sentence the screens show for a while: something on the unit was changed and the rig put it back. */
+    virtual juce::String warning() const                    { return {}; }
 };
 
 /** The backend for the interface the engine has open, or nullptr: no control. Today: the Scarlett 16i16, 18i16 and 18i20
@@ -122,6 +124,8 @@ public:
     juce::String name() const                               { return backend != nullptr ? backend->name() : juce::String ("No control"); }
     /** Empty, or the sentence saying why the interface's controls cannot be reached yet (a helper not running). */
     juce::String status() const                             { return backend != nullptr ? backend->status() : juce::String(); }
+    /** Empty, or the backend's warning (a routing changed on the unit and put back). */
+    juce::String warning() const                            { return backend != nullptr ? backend->warning() : juce::String(); }
 
     /** What mixer channel `c` can do about Gain: `gain` false when there is no control, the channel has no socket,
         its socket has no preamp the rig can set, or another channel speaks for the socket. */
@@ -159,6 +163,10 @@ public:
 
     /** The report's part. */
     juce::String reportText (const MixerSetup&) const;
+
+    /** Whether channel `ch`'s saved Gain, Inst and 48 V were set under the input layout in use (MixChannelSetup::preampLayout,
+        12 Dec 2026). When not, nothing is sent to its preamp and nothing is taken from it. */
+    static bool belongsHere (const MixChannelSetup& ch) noexcept;
 
     int sentCount() const noexcept                          { return sends; }
     int failedCount() const noexcept                        { return failures; }

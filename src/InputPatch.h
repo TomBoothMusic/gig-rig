@@ -14,8 +14,8 @@ namespace gigrig
     WHY IT EXISTS. Everything the rig saves names its input sockets by number: an act's channels (`socket=`), the effects
     chains' sources, the looper's inputs, the tuner, the kick, a recording's `soundcheck:` lines. Those numbers were all
     chosen on the CQ12T, wired Tom's way (vocal on 6, acoustic and stomp on 7, electric on 8, the bass made from the
-    electric heard as 9, the stomp on 10). The Scarlett 18i16 is wired another way (1 electric, 2 spare mic, 3 Tom's
-    vocal, 4 the duo partner's vocal, 5 to 8 line). Rather than rewrite every file on Tom's disk, the engine moves the
+    electric heard as 9, the stomp on 10). The Scarlett 18i16 is wired another way (1 electric, 2 Tom's vocal, 3 the
+    duo partner's vocal, 4 spare mic, 5 to 8 line). Rather than rewrite every file on Tom's disk, the engine moves the
     Scarlett's sockets onto the rig's numbers AT ITS DOOR (AudioEngine::processInner, first thing), so every file keeps
     its numbers, the CQ still works with them unchanged, and nothing on disk is touched.
 
@@ -42,18 +42,20 @@ namespace inputs
     enum class Layout { straight, scarlett };
 
     /** The Scarlett layout: unit socket u (0-based, In u + 1) feeds rig socket scarlettRig[u] (0-based). A permutation of 0
-        to 7. Below, rig sockets are counted from 1, as the files write them (`socket=8`):
-          In 1 electric        -> rig 8  (the CQ's electric socket)
-          In 2 spare mic       -> rig 5
-          In 3 Tom's vocal     -> rig 6  (the CQ's vocal socket)
-          In 4 duo vocal       -> rig 1  (the duo partner's vocal on the CQ)
-          In 5 line (keys L)   -> rig 2  (the duo partner's instrument on the CQ)
-          In 6 line (keys R)   -> rig 3
-          In 7 line (acoustic) -> rig 7  (the CQ's acoustic socket)
-          In 8 line (spare)    -> rig 4
+        to 7. Below, rig sockets are counted from 1, as the files write them (`socket=8`). Tom's own layout (12 Dec 2026),
+        with the electric on In 1 because only In 1 and In 2 of the 18i16 have Inst (Hi-Z), and the acoustic on In 5 right
+        under it on the side panel, for his dual lead:
+          In 1 electric (Inst) -> rig 8  (the CQ's electric socket)
+          In 2 Tom's vocal     -> rig 6  (the CQ's vocal socket)
+          In 3 duo vocal       -> rig 1  (the duo partner's vocal on the CQ)
+          In 4 spare mic       -> rig 5
+          In 5 line (acoustic) -> rig 7  (the CQ's acoustic socket)
+          In 6 line (spare acoustic or other) -> rig 4
+          In 7 line (keys L)   -> rig 2  (the duo partner's instrument on the CQ)
+          In 8 line (keys R)   -> rig 3
         Rig sockets 9 and 10 (the bass made from the electric, the stomp made inside) stay on 9 and 10, as do all the rest.
-        The order of In 5 to In 8 is an assumption (docs/linux-setup.md): change it here, in one place, if Tom's wiring differs. */
-    constexpr std::array<int, 8> scarlettRig { 7, 4, 5, 0, 1, 2, 6, 3 };
+        Change it here, in one place, if Tom's wiring changes (and docs/linux-setup.md's table with it). */
+    constexpr std::array<int, 8> scarlettRig { 7, 5, 0, 4, 6, 3, 1, 2 };
 
     /** The words for each layout in input-patch.txt and the remote orders. Never rename. */
     juce::String word (Layout);

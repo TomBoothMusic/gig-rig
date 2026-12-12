@@ -303,9 +303,13 @@ tried on the interface: it is the plan for the day it arrives, inside the shop's
    it. (In the `alsa-scarlett-gui` program this is the Routing window's **Direct** preset.)
    **The headphone sockets** (12 Dec 2026): as the unit comes, and after the Direct preset, headphone outputs 5 to 8 play
    Mix A and Mix B, which are the computer's channels 1 and 2 (the main mix), not the in-ears (read on the W1). **The app
-   sets them itself** once fcp-server runs: each time it finds the unit's controls it makes analogue outputs 5 to 8 play
-   PCM 5 to 8 (the rig's returns 5 to 8, In-ears 1 and 2) and touches nothing else; the unit keeps it. The report's
-   PREAMP GAIN part says so in its "Headphone sockets:" line. Only on the 18i16.
+   sets them itself** once fcp-server runs: it makes analogue outputs 1 to 8 play PCM 1 to 8 (the rig's returns 1 to 8:
+   OUT 1 to 4 and In-ears 1 and 2), which also takes the unit's own mixer, and with it anything its Direct monitor would add
+   of the dry inputs, out of OUT 1 and OUT 2. It touches nothing else; the unit keeps it. It looks again every two
+   seconds: a change made on the unit or in Focusrite's program is **put back**, and every screen warns for two minutes.
+   The report's PREAMP GAIN part says so in its "Headphone sockets:" line (the name is older than the rest), and its
+   "Unit's monitor knob:" line says how far the unit's big knob turns OUT 1 and OUT 2 down (fully up for the rig's own
+   levels; the W1 read -10 dB on 12 Dec 2026). Only on the 18i16.
    **Take it out of Easy Start first** (11 Dec 2026, Tom's unit): a new Scarlett comes up as a
    USB stick ("Easy Start") and is held to 48 kHz. Switch it off, hold the **48V** button while
    switching it on, then switch it off and on again.
@@ -346,13 +350,13 @@ inputs** switch, on by itself for any Focusrite interface; `src/InputPatch.h`):
 | Scarlett socket | What plugs in | Lands on the rig's socket (the number in files) |
 |---|---|---|
 | In 1 | Electric (Inst) | 8 |
-| In 2 | Spare mic | 5 |
-| In 3 | Tom's vocal | 6 |
-| In 4 | Duo partner's vocal | 1 |
-| In 5 | Line: keys left (or the duo partner's instrument) | 2 |
-| In 6 | Line: keys right | 3 |
-| In 7 | Line: acoustic | 7 |
-| In 8 | Line: spare | 4 |
+| In 2 | Tom's vocal | 6 |
+| In 3 | Duo partner's vocal | 1 |
+| In 4 | Spare mic | 5 |
+| In 5 | Line: acoustic (right under the electric on the side panel, for the dual lead) | 7 |
+| In 6 | Line: spare acoustic or anything else | 4 |
+| In 7 | Line: keys left (or the duo partner's instrument) | 2 |
+| In 8 | Line: keys right | 3 |
 | In 9 and up | (digital inputs, unused) | as numbered |
 
 **Every screen names the Scarlett's own socket** (the Electric's From says In 1), and a socket
@@ -360,8 +364,9 @@ picked on a screen is saved as the rig's number, so acts made on the Scarlett st
 The Gain, 48V and Inst of a channel go to the Scarlett socket its lead is in. The report has an
 "Inputs:" line with the table as it is in use.
 
-**Assumed, not told by Tom:** the order of In 5 to In 8 (keys L, keys R, acoustic, spare). If his
-leads go in differently, change the one table `inputs::scarlettRig` in `src/InputPatch.h`.
+**Tom's layout (12 Dec 2026).** The electric is on In 1 because only In 1 and In 2 of the 18i16
+have Inst (Hi-Z): a guitar on In 3 to 8 would sound dull. If his leads go in differently, change the
+one table `inputs::scarlettRig` in `src/InputPatch.h` and this table.
 
 **The way back:** switch **Scarlett inputs** off (Audio tab, or the Rig screen's Audio card): the
 Scarlett's socket N is then the rig's socket N, as in every build before 12 Dec 2026. Nothing on

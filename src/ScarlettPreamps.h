@@ -68,17 +68,26 @@ public:
     /** The unit's routing of analogue output n (0-based): which source plays out of it (fcp-server's control). */
     static juce::String outputRoute (int output)    { return "Analogue " + juce::String (output + 1) + " Playback Enum"; }
 
-    /** THE HEADPHONE SOCKETS (12 Dec 2026, found on the W1 by reading the unit's routing). On the 18i16 the two headphone
-        sockets are analogue outputs 5 to 8, and as it comes (and after Focusrite's own "Direct" preset) they play Mix A and
-        Mix B, which are the computer's channels 1 and 2: the main mix, not the in-ears. The rig sends In-ears 1 on its
-        returns 5 + 6 and In-ears 2 on 7 + 8 (docs/mixer.md, "The output sockets"), so analogue output n (5 to 8) must play
-        "PCM n". Each time the backend finds the unit's controls it reads those four and writes any that differ; the unit
-        keeps the routing itself. Only on the 18i16 (the 16i16 and 18i20 number their outputs otherwise: untried), only
-        where the control and its "PCM n" word are there, and nothing else of the unit's routing is ever touched (a check). */
-    static constexpr int firstEarsOutput = 4, numEarsOutputs = 4;
+    /** THE OUTPUT ROUTING (12 Dec 2026, found on the W1 by reading the unit's routing). On the 18i16 analogue outputs 1 to 4
+        are the rear line outs (OUT 1 to OUT 4 on the rig) and 5 to 8 the two headphone sockets (IEM 1 and IEM 2). As it comes
+        (and after Focusrite's own "Direct" preset) outputs 1, 2 and 5 to 8 play Mix A and Mix B, the unit's own mixer: the
+        computer's channels 1 and 2, plus whatever the unit's Direct monitor adds of the inputs, dry. So:
+          - the headphone sockets played the main mix, not the in-ears (the rig sends In-ears 1 on returns 5 + 6, In-ears 2
+            on 7 + 8: docs/mixer.md, "The output sockets");
+          - Direct monitor switched on at the unit would add the dry inputs to OUT 1 and OUT 2 under the rig's own mix.
+        Analogue output n (1 to 8) must play "PCM n", the rig's return n, straight, with the unit's mixer out of the road.
+        Each time the backend finds the unit's controls it reads those eight and writes any that differ, and then it looks again
+        every routeCheckMs: a change made on the unit or in Focusrite's own program is PUT BACK, and the screens warn for
+        warnFor milliseconds (warning()). Only on the 18i16 (the 16i16 and 18i20 number their outputs otherwise: untried),
+        only where the control and its "PCM n" word are there, and nothing else of the unit's routing is ever touched (a check). */
+    static constexpr int numPinnedOutputs = 8;
     /** What the routing step found and did, for the report ("" = not looked yet). */
     juce::String routeNote() const                  { return routeText; }
     int routeWrites() const noexcept                { return routesWritten; }
+    /** How many times a routing changed on the unit was put back since the app started. */
+    int routePutBacks() const noexcept              { return putBacks; }
+    int routeCheckMs = 2000;
+    juce::uint32 warnFor = 120000;
 
     /** How often a backend that found nothing looks again (fcp-server starting after the app, a unit plugged in late). */
     int lookAgainMs = 2000;
@@ -92,6 +101,7 @@ public:
     void poll() override;
     juce::String status() const override;
     juce::String detail() const override;
+    juce::String warning() const override;
 
 private:
     struct Sock
@@ -114,11 +124,13 @@ private:
     bool looked = false;
     int lookCount = 0, readFailures = 0;
 
-    juce::String routeText;
-    int routesWritten = 0;
+    juce::String routeText, putBackText, knobText;
+    int routesWritten = 0, putBacks = 0;
+    bool routed = false;                // the routing has been right once: a difference after that was made on the unit
+    juce::uint32 lastRouteCheck = 0, putBackAt = 0;
 
     void look();
-    void routeEars();
+    void routeOutputs();
     void readAll();
     float dbOf (const Sock&, long step) const noexcept;
     long stepOf (const Sock&, float db) const noexcept;

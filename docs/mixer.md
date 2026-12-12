@@ -449,6 +449,13 @@ stick with Trim"): nothing has to be taken out for the rig to be right, because 
 knob does nothing. To take the dimmed knob off the screens as well, change one word in the code
 (`showWithoutControl` in `src/PreampControl.h`, to `false`).
 
+**Set under one input layout, used under that layout only** (12 Dec 2026, found on the W1: an act from build 426 held Gain 0 on a
+channel whose socket became In 4 when the Scarlett layout came in, and the app turned In 4 down). Each channel remembers which
+layout its Gain, Inst and 48V were set under (`MixChannelSetup::preampLayout`, act key `preamplayout=` with the words `straight`
+or `scarlett`; an act without it was set with no layout). Under another layout the rig sends that preamp nothing and takes
+nothing from its knobs, and the report's line for the socket starts **NOT SENT**; set Gain, Inst or 48V again on that channel
+and they belong to the layout in use. Moving a channel to another socket with **From** still takes its Gain with it, as on a desk.
+
 ### Where a monitor takes its sends from
 
 Press **Monitor 1** or **Monitor 2**. **From where in each channel** has three choices:
