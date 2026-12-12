@@ -87,7 +87,7 @@ Real audio and MIDI are proven only on Tom's hardware.
   with it on sends what a CQ-wired rig sends, sample for sample** (check, part `inputs`). Same day: the **emergency rate switch** (`audio.rate`,
   96k / 64 or 48k / 32, remembered, refused while recording, soundchecking or testing; `AudioEngine::switchRate`, set by the Audio tab) and the
   **output routing** (`ScarlettPreamps::routeOutputs`: on an 18i16 analogue outputs 1 to 8 are made to play PCM 1 to 8, OUT 1 to 4 and the in-ears,
-  so the unit's mixer and its Direct monitor never reach an output; looked at again every 2 s, a change on the unit is put back and warned about
+  so the unit's mixer and its Direct monitor never reach an output; on firmware 3.0 each monitor group's (Main, Alt) source for outputs 1 to 8 is pinned to PCM N too, and a monitor knob or Master 20 dB or more down is a warning; looked at again every 2 s, a change on the unit is put back and warned about
   (`PreampBackend::warning`, rig warnings); nothing else of the unit's routing touched; report "Headphone sockets:", never rename). **A channel's
   Gain, Inst and 48V are sent only under the input layout they were set under** (`MixChannelSetup::preampLayout`, act key `preamplayout=`,
   `PreampControl::belongsHere`; an act without it = straight): the W1 saw an old act's Gain land on another socket. Proven on the W1 on build 430

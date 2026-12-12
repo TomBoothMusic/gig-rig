@@ -422,13 +422,71 @@ void ScarlettPreamps::routeOutputs()
         }
     }
 
-    // The unit's big monitor knob turns analogue outputs 1 and 2 (OUT 1 and OUT 2) down by itself: read only, for the report.
+    // FIRMWARE 3.0 (the W1, 12 Dec 2026): monitor groups. An output in the Main (or Alt) group plays the GROUP's source for it,
+    // whatever its "Analogue N Playback Enum" says: after the update OUT 1 and 2 played Mix A and Mix B (the unit's own mixer)
+    // with their Analogue routing still reading PCM 1 and 2. So each group's source for output N is pinned to PCM N as well,
+    // where the unit has the control (older firmware has none, and nothing changes there).
+    for (const auto* group : { "Main", "Alt" })
+        for (int o = 0; o < numPinnedOutputs; ++o)
+        {
+            const auto name = juce::String (group) + " Group Output " + juce::String (o + 1) + " Source Playback Enum";
+            const auto info = card->info (name);
+            if (! info.exists || info.kind != CardControls::Info::Kind::enumerated)
+                continue;
+
+            const auto want = "PCM " + juce::String (o + 1);
+            const int item = info.items.indexOf (want, true);
+            long now = -1;
+
+            if (item < 0)
+            {
+                problems.add (juce::String (group) + " group output " + juce::String (o + 1) + " cannot play " + want);
+                continue;
+            }
+            if (! card->read (name, now))
+            {
+                problems.add (juce::String (group) + " group output " + juce::String (o + 1) + " could not be read");
+                continue;
+            }
+            if (now == item)
+                continue;
+
+            was.add (juce::String (group).toLowerCase() + " group out " + juce::String (o + 1) + " was "
+                     + (now >= 0 && now < info.items.size() ? info.items[(int) now] : juce::String (now)));
+
+            if (card->write (name, item))
+            {
+                ++changed;
+                ++routesWritten;
+            }
+            else
+            {
+                problems.add (juce::String (group) + " group output " + juce::String (o + 1) + " did not take " + want);
+            }
+        }
+
+    // The unit's big monitor knob turns analogue outputs 1 and 2 (OUT 1 and OUT 2) down by itself, and firmware 3.0's Master
+    // (-127 to 0 dB; the update left it at -127) does too: read only, for the report and a warning when far down.
+    quietDb = 0;
     if (const auto k = card->info ("Analogue 1 Playback Volume"); k.exists && k.kind == CardControls::Info::Kind::integer)
     {
         long v = 0;
         if (card->read ("Analogue 1 Playback Volume", v))
+        {
             knobText = juce::String (v) + (v < 0 ? " dB: OUT 1 and OUT 2 are that much quieter than OUT 3 and 4. Turn the unit's monitor knob fully up for the rig's own levels"
                                                  : " dB (fully up)");
+            quietDb = juce::jmin (quietDb, v);
+        }
+    }
+
+    if (const auto m = card->info ("Master Playback Volume"); m.exists && m.kind == CardControls::Info::Kind::integer)
+    {
+        long v = 0;
+        if (card->read ("Master Playback Volume", v))
+        {
+            knobText << "; Master " << juce::String (v) << (v < 0 ? " dB (down)" : " dB (fully up)");
+            quietDb = juce::jmin (quietDb, v);
+        }
     }
 
     if (routed && changed > 0)
@@ -452,7 +510,12 @@ void ScarlettPreamps::routeOutputs()
 juce::String ScarlettPreamps::warning() const
 {
     if (putBacks == 0 || (juce::uint32) (juce::Time::getMillisecondCounter() - putBackAt) >= warnFor)
+    {
+        if (quietDb <= quietWarnDb)
+            return "OUT 1 and OUT 2 are turned down " + juce::String (-quietDb) + " dB on the " + unitName + " (its monitor knob or Master). "
+                   "Turn the monitor knob fully up: the rig sets its own levels.";
         return {};
+    }
 
     return "The " + unitName + "'s output routing was changed on the unit (" + putBackText + "). The rig put it back, so the "
            "outputs play the rig's mix again. If you pressed Direct monitor or loaded a preset in Focusrite's program, that was it.";

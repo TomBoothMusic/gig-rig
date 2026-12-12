@@ -25,6 +25,9 @@ struct GlitchStats
     float backgroundPercent = 0.0f; // everything that is not the tone, as a share of it
     std::vector<double> times;      // when the first few glitches started, in seconds
     std::vector<int> breaksEach;    // and how many breaks each was made of
+    /** When nothing could be trusted (notHeard, 12 Dec 2026): what each input had at the last look, so the report says why.
+        Level in dBFS (-100 = silent) and everything that is not the tone as a share of it, in percent. */
+    std::vector<float> lookedDb, lookedBackground;
 };
 
 /** Sends a steady two-note tone and listens for it coming back.
@@ -99,6 +102,8 @@ private:
     std::atomic<float> shownLevelDb { -100.0f }, shownBackground { 0.0f };
     std::array<std::atomic<float>, maxTimes> glitchTimes {};
     std::array<std::atomic<int>, maxTimes> glitchBreaks {};
+    std::array<std::atomic<float>, maxInputs> lookedDb {}, lookedBackground {};
+    std::atomic<int> lookedInputs { 0 };
 };
 
 } // namespace gigrig
