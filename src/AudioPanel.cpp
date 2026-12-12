@@ -328,22 +328,22 @@ void AudioPanel::refreshDevices (bool openCQ)
 
         if (found == nullptr)
             for (const auto& c : choices)
-                if (looksLikeCQ (c.deviceName) && (found == nullptr || (c.typeName == "ASIO" && found->typeName != "ASIO")))
+                if (looksLikeInterface (c.deviceName) && (found == nullptr || (c.typeName == "ASIO" && found->typeName != "ASIO")))
                     found = &c;
 
        #if JUCE_LINUX
         // On the rig the interface always wins over the computer's own sound (Tom, 9 Dec 2026: after a restart the W1 opened
         // its own headphone socket although the CQ was plugged in). A remembered device that is itself an interface stays.
-        if (found != nullptr && ! looksLikeCQ (found->deviceName))
+        if (found != nullptr && ! looksLikeInterface (found->deviceName))
             for (const auto& c : choices)
-                if (looksLikeCQ (c.deviceName))
+                if (looksLikeInterface (c.deviceName))
                 {
                     found = &c;
                     break;
                 }
 
         // The interface can take a few seconds to show after a restart (the app that just closed still held it): keep looking.
-        startLooksLeft = found != nullptr && looksLikeCQ (found->deviceName) ? 0 : startLooks;
+        startLooksLeft = found != nullptr && looksLikeInterface (found->deviceName) ? 0 : startLooks;
        #endif
 
         if (found != nullptr)
@@ -351,11 +351,15 @@ void AudioPanel::refreshDevices (bool openCQ)
             // Every driver type is asked for the remembered buffer. An ASIO driver left to its own
             // setting can come up at 1024 (a fresh USB port gives the CQ's driver fresh settings):
             // Tom played a night about 30 ms late that way on 26 Nov 2026 without the app saying so.
-            const int buffer = rememberedBuffer();
-            openDevice (*found, buffer, saved.rate);
+            // A Scarlett with nothing remembered for it opens at Tom's standard 96 kHz / 64 (12 Dec 2026, startSettingFor).
+            const auto start = startSettingFor (found->deviceName, saved.choice.deviceName, saved.rate, rememberedBuffer());
+            openDevice (*found, start.buffer, start.rate);
 
-            if (! engine.isOpen() && buffer > 0)
-                openDevice (*found, 0, saved.rate);     // the driver would not take that size: its own, then
+            if (! engine.isOpen() && start.buffer > 0)
+                openDevice (*found, 0, start.rate);     // the driver would not take that size: its own, then
+
+            if (! engine.isOpen() && ! juce::approximatelyEqual (start.rate, saved.rate))
+                openDevice (*found, rememberedBuffer(), saved.rate);    // the standard rate refused (a Scarlett in Easy Start): as before
 
             return;
         }
@@ -637,22 +641,26 @@ void AudioPanel::timerCallback()
     // The first seconds after a start on the rig: if the interface was not there yet, look again every two seconds and move to it.
     if (startLooksLeft > 0 && --startLooksLeft % (timerHz * 2) == 0 && ! engine.isMeasuring())
     {
-        if (engine.isOpen() && looksLikeCQ (engine.currentChoice().deviceName))
+        if (engine.isOpen() && looksLikeInterface (engine.currentChoice().deviceName))
         {
             startLooksLeft = 0;
         }
         else
         {
             for (const auto& c : engine.listDevices())
-                if (looksLikeCQ (c.deviceName))
+                if (looksLikeInterface (c.deviceName))
                 {
                     startLooksLeft = 0;
                     choices = engine.listDevices();
                     const auto saved = loadSavedAudio();
-                    openDevice (c, rememberedBuffer(), saved.rate);
+                    const auto start = startSettingFor (c.deviceName, saved.choice.deviceName, saved.rate, rememberedBuffer());
+                    openDevice (c, start.buffer, start.rate);
 
                     if (! engine.isOpen())
-                        openDevice (c, 0, saved.rate);
+                        openDevice (c, 0, start.rate);
+
+                    if (! engine.isOpen() && ! juce::approximatelyEqual (start.rate, saved.rate))
+                        openDevice (c, rememberedBuffer(), saved.rate);
                     break;
                 }
         }

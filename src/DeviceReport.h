@@ -50,6 +50,22 @@ DeviceReport scanDevices();
 /** True if a device name looks like an Allen & Heath CQ mixer. */
 bool looksLikeCQ (const juce::String& deviceName);
 
+/** True if a device name looks like a Focusrite Scarlett (Tom's 18i16 4th gen, 11 Dec 2026). */
+bool looksLikeScarlett (const juce::String& deviceName);
+
+/** True if a device is the rig's interface (a CQ or a Scarlett): on the rig computer it wins over the computer's own sound. */
+bool looksLikeInterface (const juce::String& deviceName);
+
+/** What a device opens at when the app starts: the rate and buffer remembered for THIS device; for a Scarlett with nothing
+    remembered for it, the standard setting Tom settled on (12 Dec 2026: 96 kHz, 64 samples, measured clean on the W1);
+    otherwise what the caller gives (the remembered buffer or 128, and the driver's own rate). 0 = the driver's own. */
+struct StartSetting { double rate = 0.0; int buffer = 0; };
+StartSetting startSettingFor (const juce::String& deviceName, const juce::String& rememberedDevice,
+                              double rememberedRate, int fallbackBuffer);
+
+constexpr double scarlettStandardRate = 96000.0;
+constexpr int scarlettStandardBuffer = 64;
+
 /** True if a device name looks like the Boss RC-600. */
 bool looksLikeRC600 (const juce::String& deviceName);
 
