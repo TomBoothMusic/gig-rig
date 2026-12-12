@@ -165,10 +165,17 @@ struct MixChannelSetup
         that says 1 NEVER switches it on by itself: the rig asks once ("48V will be active on In 1", Continue) and only Continue
         switches it on (src/PreampControl.h). 0 switches it off at once. */
     int phantom = instNotSet;
+    /** The Scarlett's Air on this channel's socket (Tom, 12 Dec 2026, the Scarlett tidy-up): 0 Off, 1 Presence, 2 Presence + Drive,
+        instNotSet never set (left as the unit has it). Saved with the act like Inst, only ever handed to the interface. Act key `air=`,
+        written only once set: on Tom's disk, never rename. */
+    int air = instNotSet;
+    /** The Scarlett's Safe (Clip Safe: the unit pulls its own Gain down before the converter clips) on this channel's socket,
+        the same day: 0 off, 1 on, instNotSet never set. Act key `safe=`, written only once set; never rename. */
+    int safe = instNotSet;
     /** Which input layout (src/InputPatch.h) the Gain, Inst and 48 V above were set under (12 Dec 2026, the move to the Scarlett's
         layout; the W1 found an act from build 426 moving In 4 to 0 dB): -1 = not said, which is every act saved before that day, all
         set with no layout (straight); else (int) inputs::Layout. Under another layout the channel's socket is another of the unit's
-        sockets, so the rig hands that preamp nothing and takes nothing from it until Tom sets Gain, Inst or 48 V again, which says
+        sockets, so the rig hands that preamp nothing and takes nothing from it until Tom sets Gain, Inst, 48 V, Air or Safe again, which says
         they belong to the layout in use (src/PreampControl.h). A channel moved to another socket (From) still takes its Gain with it,
         the desk's way. Act key `preamplayout=`, words `straight` / `scarlett` (inputs::word), written only when known: on Tom's
         disk, never rename. */

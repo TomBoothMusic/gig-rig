@@ -236,7 +236,7 @@ Modeler capture or a preset over new code when one fits.
 ## Open work and known issues on 9 Dec 2026
 
 Project memory and the run sheet are the live lists; this is the picture on the day of writing.
-Latest build seen published: **build-370**.
+Latest build seen published: **build-370** (updated 12 Dec 2026 for the Scarlett lines below: **build-435**).
 
 - **The FOH fader (10 Dec 2026), not tried at a gig.** One fader and mute over the main mix and both fills; a fill that
   follows the main mix is now fed before the main output's EQ; ENC 1 is the FOH fader (the lid's engraving changes from
@@ -253,20 +253,24 @@ Latest build seen published: **build-370**.
 - **Not yet on real hardware:** the plywood test board and the board check, the footswitch
   screens (bench and sun tests), the board's kick pad, the page turner, screen dimming, Bluetooth
   on its own fader, the rebuilt chord bass played live, crash recovery mid-set.
-- **The Scarlett 18i16 is bought (11 Dec 2026) and on the W1.** The output sockets are built for it (since 9 Dec 2026 any
-  output on any of Out 1 to Out 4, the main mix in mono on one socket, saved with the venue: `MixOutputSetup::rigSocket`,
-  `Mixer::setRigSocket`, `docs/mixer.md` "The output sockets"; unproven on the unit). Latency measured on the W1 (12 Dec 2026:
-  96 kHz / 64, 5.2 ms, Tom's standard). **The input sockets (12 Dec 2026)**: the Scarlett's sockets are moved onto the CQ's numbers
-  at the engine's door (`src/InputPatch.*`), so no saved file changed; every screen names the Scarlett's own socket. Trap: a
-  RIG socket (the number in files) and a UNIT socket (engraved on the interface) are different numbers on the Scarlett: name a
-  socket on a screen only through `inputs::label` / `GR.inName`, and give a preamp only `inputs::unitOf`. `docs/linux-setup.md`,
-  "The Scarlett's inputs". The emergency rate switch (96k / 64 or 48k / 32, order `audio.rate`) and the headphone sockets'
-  routing (`ScarlettPreamps::routeOutputs`, outputs 1 to 8 since PR 173, with the Gain layout guard) came in the same pull request; unproven on the unit until Tom says so. **Gain, 48V and Inst from the app** (11 Dec 2026): `src/ScarlettPreamps.*` behind `src/PreampControl.*`,
-  through Focusrite's helper fcp-server (`linux/scarlett-controls.sh`); proven only against a pretend card until tried on the
-  unit. Traps: 48 V is saved with the act but never switched on without Tom's Continue (one question per act load, `mix.phantomGo`)
-  and an order to switch it on is refused without `"sure": true` (Tom's rules, checks); the
-  rig's In N is assumed to be the unit's Line In N; a Gain turned on the unit is taken into the act. `docs/mixer.md`, "Gain,
-  48V and Inst on the Scarlett".
+- **The Scarlett 18i16 is the rig's interface (bought 11 Dec 2026, on the W1; Tom 12 Dec: "I'll be using the Scarlett from now
+  on").** The CQ12T is now only the laptop's test interface; the app still knows a CQ by its name (`deviceIsCQ`).
+  **Proven on the W1** (builds 424 to 433): 96 kHz / 64 = 5.2 ms there and back with no glitches (Tom's standard; fallback
+  48 kHz / 32 = 5.1 ms), Gain and Inst from the app, the input layout, the emergency rate switch (order `audio.rate`) and the
+  output routing (`ScarlettPreamps::routeOutputs`: analogue outputs 1 to 8 play PCM 1 to 8, a change on the unit is put back
+  in under a second with a warning). **Owed:** Tom's ears on run sheet steps `scarlett-preamps` and `scarlett-move`; Air and
+  Safe from the app (PR after build 435) not yet tried on the unit; 48 V never switched on from the app on the unit.
+  **The input sockets**: the Scarlett's sockets are moved onto the CQ's numbers at the engine's door (`src/InputPatch.*`,
+  Tom's layout: In 1 electric, In 2 vocal, In 3 duo, In 4 spare mic, In 5 acoustic, In 6 spare acoustic, In 7 + 8 keys), so
+  no saved file changed. Trap: a RIG socket (the number in files) and a UNIT socket (engraved on the interface) are different
+  numbers on the Scarlett: name a socket on a screen only through `inputs::label` / `GR.inName`, and give a preamp only
+  `inputs::unitOf`. A channel's Gain, Inst, 48 V, Air and Safe are sent only under the input layout they were set under
+  (`preamplayout=`; the page's Gain reads **Not sent** otherwise). `docs/linux-setup.md`, "The Scarlett's inputs".
+  **The preamps from the app**: `src/ScarlettPreamps.*` behind `src/PreampControl.*`, through Focusrite's helper fcp-server
+  (`linux/scarlett-controls.sh`). Traps: 48 V is saved with the act but never switched on without Tom's Continue (one question
+  per act load, `mix.phantomGo`) and an order to switch it on is refused without `"sure": true` (Tom's rules, checks); the
+  rig's In N is assumed to be the unit's Line In N; a Gain, Inst, Air or Safe changed on the unit is taken into the act.
+  `docs/mixer.md`, "Gain, 48V and Inst on the Scarlett". The output sockets: `docs/mixer.md`, "The output sockets".
 - **Enclosure:** Rev C drawings are in the project files; the main screen is not bought and the
   enclosure is not redrawn for it until Tom says go.
 - **The starter manual** (`docs/starter-manual.md`) is a first chapter and outlines.

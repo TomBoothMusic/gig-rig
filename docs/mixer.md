@@ -428,18 +428,27 @@ although its act still says socket 8.
 - **Across a shut-down.** The Scarlett itself switches 48V off when it is powered off, unless Focusrite's own **Retain 48V**
   setting is ticked (the rig does not change that setting). The act remembers it, so after a start the rig asks its one
   question again and Continue puts 48V back.
+- **Air and Safe** (12 December 2026, Tom's Scarlett tidy-up): two more buttons under Gain where the input has them.
+  **Air** steps through the Scarlett's own three settings as its AIR button does: **Air** (off), **Air Pres** (Presence, a lift
+  in the top end) and **Air Drive** (Presence + Drive, a little harmonic colour as well), then back to off. **Safe** is the
+  Scarlett's Clip Safe: the unit turns its own Gain down a little before the converter would clip. Both are **saved with the
+  act** like Inst (`air=` 0, 1 or 2 and `safe=` 0 or 1 in the channel's part of the file, written only once set; never set, the
+  input is left as it is), and a press of AIR or SAFE on the unit itself is taken into the act. Which inputs have them is the
+  unit's business (the rig offers them where fcp-server makes the controls; expected on the 18i16's mic inputs 1 to 4, not yet
+  read on the unit).
 - **In-ear channels** have none of these: they share their voice's input.
 
 **Which input is which.** The rig's In 1 is the Scarlett's input 1, and so on, while the Scarlett's own routing of inputs to
 the computer is its default (inputs 1 to 8 first). That has not been checked on the unit yet.
 
 **How it works** (for a later Claude): `src/ScarlettPreamps.*` looks for fcp-server's ALSA controls by name,
-`Line In N Gain Capture Volume`, `Line In N Phantom Power Capture Switch` and `Line In N Level Capture Enum` (`Line`/`Inst`),
+`Line In N Gain Capture Volume`, `Line In N Phantom Power Capture Switch`, `Line In N Level Capture Enum` (`Line`/`Inst`),
+`Line In N Air Capture Enum` (`Off`, `Presence`, `Presence + Drive`) and `Line In N Safe Capture Switch`,
 on the card whose name the sound device carries, through alsa-lib's control calls (no program is started). It looks again
 every two seconds while it finds none (the helper starts after the app at switch-on, or restarts). `PreampControl::follow`
 (a few times a second, message thread) sends what the act wants and takes in what the unit's knobs did. Remote: `mix.ch`
-keys `inst` (true/false) and `phantom` (true needs `"sure": true`; both save to the act), order `mix.phantomGo` (the answer to
-the one question); state per channel `gainNow`, `phantomOk`, `phantom` (the unit's), `phantomAct`, `instOk`, `inst`, `instNow`,
+keys `inst` (true/false), `air` (0 to 2), `safe` (true/false) and `phantom` (true needs `"sure": true`; both save to the act), order `mix.phantomGo` (the answer to
+the one question); state per channel `gainNow`, `phantomOk`, `phantom` (the unit's), `phantomAct`, `instOk`, `inst`, `instNow`, `airOk` (how many modes), `air`, `airNow`, `safeOk`, `safe`, `safeNow`,
 `mixer.preamp.status` and `mixer.preamp.ask48`, live `ask48` (`n`, `s`, `text`; the page asks once per `n`, `askPhantom` in
 `remote/core.js`). `PreampControl::pendingPhantom`, `answerPhantom`. Checks: part `gain` (`src/PreampSelfTest.cpp`, a pretend card with
 fcp-server's own names and ranges).

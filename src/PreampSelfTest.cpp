@@ -35,7 +35,7 @@ namespace
     };
 
     /** A pretend Scarlett 18i16 card, with the controls fcp-server makes (names and ranges from its fcp-alsa-map-821c.json):
-        Line In 1 to 4 have Gain (0 to 70 steps, 0 to 69 dB) and 48 V, Line In 1 and 2 have Line / Inst. `helper` false =
+        Line In 1 to 4 have Gain (0 to 70 steps, 0 to 69 dB), 48 V, Air (Off, Presence, Presence + Drive) and Safe, Line In 1 and 2 have Line / Inst. `helper` false =
         fcp-server not running: the card is there with none of them. */
     struct PretendCard final : CardControls
     {
@@ -55,6 +55,12 @@ namespace
                 Info p;
                 p.exists = true; p.kind = Info::Kind::boolean;
                 controls[ScarlettPreamps::phantomControl (s)] = { p, 0 };
+                Info a;
+                a.exists = true; a.kind = Info::Kind::enumerated; a.items = { "Off", "Presence", "Presence + Drive" };
+                controls[ScarlettPreamps::airControl (s)] = { a, 0 };
+                Info f;
+                f.exists = true; f.kind = Info::Kind::boolean;
+                controls[ScarlettPreamps::safeControl (s)] = { f, 0 };
                 if (s < 2)
                 {
                     Info l;
@@ -338,6 +344,49 @@ void runPreampSelfTest (const std::function<void (bool, const juce::String&)>& c
                  && (int) channelOf (api.state(), 0)["inst"] == 1 && (bool) channelOf (api.state(), 0)["instNow"]
                  && ! fine (noInst) && mixer.setup().channel[2].inst == instNotSet,
                "gain: Inst set on the page is saved with the act (inst=1) and switches the unit's input to Inst; a socket with no Inst setting refuses it");
+
+        // Air and Safe (12 Dec 2026, the Scarlett's own buttons): like Inst, saved with the act and sent; a press on the unit is taken in.
+        {
+            const auto air = cmd (R"({"op":"mix.ch","c":0,"key":"air","value":2})");
+            const auto safe = cmd (R"({"op":"mix.ch","c":0,"key":"safe","value":true})");
+            engine.tick();
+            const auto c0 = channelOf (api.state(), 0);
+            const bool sent = fine (air) && fine (safe) && card->controls[ScarlettPreamps::airControl (0)].value == 2
+                              && card->controls[ScarlettPreamps::safeControl (0)].value == 1
+                              && mixer.actText().contains ("\nair=2\n") && mixer.actText().contains ("\nsafe=1\n")
+                              && (int) c0["airOk"] == 3 && (int) c0["air"] == 2 && (int) c0["airNow"] == 2 && (bool) c0["safeOk"] && (int) c0["safe"] == 1;
+
+            // A channel on a socket without them (a line input) is refused, and nothing is saved.
+            int lineCh = -1;
+            for (int c = 0; c < numMixChannels && lineCh < 0; ++c)
+                if (const auto& ch = mixer.setup().channel[(size_t) c]; ch.on && ch.iem == 0 && ch.socket >= 0 && preamps.forChannel (mixer.setup(), c).air == 0
+                                                                        && preamps.channelFor (mixer.setup(), ch.socket) == c)
+                    lineCh = c;
+            const auto noAir = lineCh >= 0 ? cmd (R"({"op":"mix.ch","c":)" + juce::String (lineCh) + R"(,"key":"air","value":1})") : juce::var();
+            const bool refused = lineCh >= 0 && ! fine (noAir) && mixer.setup().channel[(size_t) lineCh].air == instNotSet;
+
+            // The AIR and SAFE buttons pressed on the unit itself.
+            card->controls[ScarlettPreamps::airControl (0)].value = 1;
+            card->controls[ScarlettPreamps::safeControl (0)].value = 0;
+            const auto writesBefore = card->writes.size();
+            engine.tick();
+            engine.tick();
+            const bool taken = mixer.setup().channel[0].air == 1 && mixer.setup().channel[0].safe == 0 && card->writes.size() == writesBefore;
+
+            // Read back from the act file, and an act without the lines leaves them never set.
+            Mixer back;
+            back.loadStateText (mixer.stateText());
+            Mixer older;
+            older.loadStateText (mixer.stateText().replace ("\nair=1\n", "\n").replace ("\nsafe=0\n", "\n"));
+            const bool kept = back.setup().channel[0].air == 1 && back.setup().channel[0].safe == 0
+                              && older.setup().channel[0].air == instNotSet && older.setup().channel[0].safe == instNotSet;
+
+            check (sent && refused && taken && kept && preamps.reportText (mixer.setup()).contains ("Air on 4, Safe on 4")
+                     && preamps.reportText (mixer.setup()).contains ("Air Presence (the unit has Presence)"),
+                   "gain: the Scarlett's Air (Off, Presence, Presence + Drive) and Safe set on the page are saved with the act (air=, safe=) and sent to "
+                   "the unit; a socket without them refuses; AIR or SAFE pressed on the unit is taken into the act and nothing is sent back; an act "
+                   "without the lines leaves them as the unit has them; the report lists them");
+        }
 
         // 48 V pressed on a channel: refused unless the page asked; then switched and saved with the act; off needs no question.
         const auto blunt = cmd (R"({"op":"mix.ch","c":1,"key":"phantom","value":true})");

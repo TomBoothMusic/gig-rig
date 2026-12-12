@@ -719,11 +719,12 @@ function gainBox (c)
 /** 48V and Inst under the Gain knob (11 Dec 2026, Tom: condenser mics, the electric's input). Shown only where the rig can
     switch them on this interface. Both are saved with the act (48V since 12 Dec 2026, Tom's change). The button shows the
     unit's own 48 V; switching it ON always asks first, and the rig refuses an order that did not ask. An act that wants it
-    on asks once for all its inputs (askPhantom in core.js). */
+    on asks once for all its inputs (askPhantom in core.js). Since 12 Dec 2026 also the Scarlett's Air (one button that steps
+    Off, Pres, Drive and back, as the unit's own AIR button does) and Safe, both saved with the act like Inst. */
 function preampSwitches (c)
 {
     const ch = GR.state.mixer.channels[c];
-    if (ch.iem || ch.linked || ! (ch.phantomOk || ch.instOk)) return null;
+    if (ch.iem || ch.linked || ! (ch.phantomOk || ch.instOk || ch.airOk > 0 || ch.safeOk)) return null;
     const after = () => GR.render();
 
     const phantom = ch.phantomOk ? h ('button', { class: 'btn pre-sw p48' + (ch.phantom ? ' on' : ''), type: 'button', 'aria-pressed': ch.phantom ? 'true' : 'false',
@@ -739,7 +740,16 @@ function preampSwitches (c)
     const inst = ch.instOk ? h ('button', { class: 'btn pre-sw' + (instOn ? ' on' : ''), type: 'button', 'aria-pressed': instOn ? 'true' : 'false',
         onclick: () => { ch.inst = instOn ? 0 : 1; GR.send ({ op: 'mix.ch', c, key: 'inst', value: ! instOn }, true).then (after); } }, 'Inst') : null;
 
-    return h ('div', { class: 'pre-sws' }, phantom, inst);
+    const airNow = ch.air >= 0 ? ch.air : (ch.airNow || 0);
+    const air = ch.airOk > 0 ? h ('button', { class: 'btn pre-sw air' + (airNow > 0 ? ' on' : '') + (airNow > 1 ? ' drive' : ''), type: 'button', 'aria-pressed': airNow > 0 ? 'true' : 'false',
+        onclick: () => { const next = (airNow + 1) % ch.airOk; ch.air = next; GR.send ({ op: 'mix.ch', c, key: 'air', value: next }, true).then (after); } },
+        airNow === 2 ? 'Air Drive' : airNow === 1 ? 'Air Pres' : 'Air') : null;
+
+    const safeOn = ch.safe >= 0 ? ch.safe === 1 : !! ch.safeNow;
+    const safe = ch.safeOk ? h ('button', { class: 'btn pre-sw' + (safeOn ? ' on' : ''), type: 'button', 'aria-pressed': safeOn ? 'true' : 'false',
+        onclick: () => { ch.safe = safeOn ? 0 : 1; GR.send ({ op: 'mix.ch', c, key: 'safe', value: ! safeOn }, true).then (after); } }, 'Safe') : null;
+
+    return h ('div', { class: 'pre-sws' }, phantom, inst, air, safe);
 }
 
 /** The meter for setting Gain (Tom, 10 Dec 2026: "we won't want to be clipping the input ... or not driving it hard enough"): the
