@@ -401,9 +401,17 @@ juce::var RemoteApi::mixerJson()
             o->setProperty ("instOk", can.inst);
             o->setProperty ("inst", ch.inst);
             o->setProperty ("instNow", unit.known && unit.inst);
+            // Air and Safe (12 Dec 2026, the Scarlett's own buttons): saved with the act like Inst (-1 never set), and what the unit has now.
+            // airOk is how many modes the rig can pick (0 none; 3 = Off, Presence, Presence + Drive).
+            o->setProperty ("airOk", can.air);
+            o->setProperty ("air", ch.air);
+            o->setProperty ("airNow", unit.known ? unit.air : 0);
+            o->setProperty ("safeOk", can.safe);
+            o->setProperty ("safe", ch.safe);
+            o->setProperty ("safeNow", unit.known && unit.safe);
             // Set under the other input layout (12 Dec 2026, the Gain guard): kept in the act but NOT SENT to the socket this
             // channel now comes from, until it is set again here. The page says so under Gain, as the report does.
-            o->setProperty ("gainHeld", (ch.gainDb >= 0.0f || ch.inst >= 0 || ch.phantom >= 0) && ! PreampControl::belongsHere (ch));
+            o->setProperty ("gainHeld", (ch.gainDb >= 0.0f || ch.inst >= 0 || ch.phantom >= 0 || ch.air >= 0 || ch.safe >= 0) && ! PreampControl::belongsHere (ch));
         }
         o->setProperty ("mute", ch.mute);
         o->setProperty ("fader", tidy (ch.faderDb));
@@ -2384,6 +2392,25 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
                 return no;
 
             ch.inst = (bool) value ? 1 : 0;
+            ch.preampLayout = (int) inputs::live();
+        }
+        else if (key == "air")
+        {
+            // The Scarlett's Air (12 Dec 2026): 0 Off, 1 Presence, 2 Presence + Drive, saved with the act like Inst.
+            if (const auto no = engine.preamps().airRefusal (now, i); no.isNotEmpty())
+                return no;
+
+            const int modes = engine.preamps().forChannel (now, i).air;
+            ch.air = juce::jlimit (0, juce::jmax (0, modes - 1), (int) value);
+            ch.preampLayout = (int) inputs::live();
+        }
+        else if (key == "safe")
+        {
+            // The Scarlett's Safe (Clip Safe) (12 Dec 2026), saved with the act like Inst.
+            if (const auto no = engine.preamps().safeRefusal (now, i); no.isNotEmpty())
+                return no;
+
+            ch.safe = (bool) value ? 1 : 0;
             ch.preampLayout = (int) inputs::live();
         }
         else if (key == "phantom")

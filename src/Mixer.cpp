@@ -131,7 +131,11 @@ namespace
             t << "inst=" << s.inst << "\n";
         if (s.phantom >= 0)                    // 48 V (12 Dec 2026, Tom): written only once set; 1 is only ever switched on after the rig asked
             t << "phantom=" << s.phantom << "\n";
-        if (s.preampLayout >= 0 && (s.gainDb >= 0.0f || s.inst >= 0 || s.phantom >= 0))    // the input layout those were set under (12 Dec 2026)
+        if (s.air >= 0)                        // the Scarlett's Air (12 Dec 2026): 0 Off, 1 Presence, 2 Presence + Drive; only once set
+            t << "air=" << s.air << "\n";
+        if (s.safe >= 0)                       // the Scarlett's Safe (12 Dec 2026): only once set
+            t << "safe=" << s.safe << "\n";
+        if (s.preampLayout >= 0 && (s.gainDb >= 0.0f || s.inst >= 0 || s.phantom >= 0 || s.air >= 0 || s.safe >= 0))    // the input layout those were set under (12 Dec 2026)
             t << "preamplayout=" << inputs::word ((inputs::Layout) s.preampLayout) << "\n";
         t << "fader=" << num (s.faderDb) << "\n";
         t << "mute=" << (s.mute ? 1 : 0) << "\n";
@@ -413,6 +417,8 @@ namespace
                 ch.gainDb = has ("gain") ? juce::jlimit (0.0f, 80.0f, f ("gain")) : gainNotSet;
                 ch.inst = has ("inst") ? (sec.values["inst"].getIntValue() != 0 ? 1 : 0) : instNotSet;     // the same for Line / Inst (11 Dec 2026)
                 ch.phantom = has ("phantom") ? (sec.values["phantom"].getIntValue() != 0 ? 1 : 0) : instNotSet;    // and 48 V (12 Dec 2026)
+                ch.air = has ("air") ? juce::jlimit (0, 2, sec.values["air"].getIntValue()) : instNotSet;             // Air and Safe (12 Dec 2026)
+                ch.safe = has ("safe") ? (sec.values["safe"].getIntValue() != 0 ? 1 : 0) : instNotSet;
                 ch.preampLayout = -1;
                 if (inputs::Layout l; has ("preamplayout") && inputs::fromWord (sec.values["preamplayout"].trim(), l))
                     ch.preampLayout = (int) l;
@@ -2834,7 +2840,8 @@ juce::String Mixer::reportText() const
                                     : juce::String ("off")) << ", ";
         t << inputs::reportName (ch.socket) << ", trim " << juce::String (ch.trimDb, 1) << " dB"
           << (ch.gainDb >= 0.0f ? ", preamp gain " + juce::String (ch.gainDb, 1) + " dB" : juce::String())
-          << (ch.inst >= 0 ? (ch.inst != 0 ? ", Inst" : ", Line") : "") << (ch.phantom >= 0 ? (ch.phantom != 0 ? ", 48V" : ", 48V off") : "") << ", fader "
+          << (ch.inst >= 0 ? (ch.inst != 0 ? ", Inst" : ", Line") : "") << (ch.phantom >= 0 ? (ch.phantom != 0 ? ", 48V" : ", 48V off") : "")
+          << (ch.air >= 0 ? juce::String (ch.air == 1 ? ", Air Presence" : ch.air == 2 ? ", Air Presence + Drive" : ", Air Off") : juce::String()) << (ch.safe >= 0 ? (ch.safe != 0 ? ", Safe" : ", Safe off") : "") << ", fader "
           << (ch.mute ? juce::String ("MUTED") : dbText (ch.faderDb)) << ", pan " << (std::abs (ch.pan) < 0.01f ? juce::String ("centre") : juce::String (ch.pan, 2));
         if (ch.iem == 0)
         {

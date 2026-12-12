@@ -100,7 +100,7 @@ If the blue screen has no "Use a device", restart and tap **F12** as the Lenovo 
 
 ### A4. Test the app
 
-1. Plug in the CQ12T by USB and switch it on. On the CQ, set **CONFIG**, **USB/SD/BT**, **USB/SD**: Sample Rate **96 kHz**, Stream Mode **Multitrack** (see [Part C](#part-c-audio-interface-settings)).
+1. Plug in the Scarlett 18i16 by USB, on its own power supply, and switch it on (out of Easy Start: see [Part C](#part-c-audio-interface-settings)). With the CQ12T instead, set on the CQ **CONFIG**, **USB/SD/BT**, **USB/SD**: Sample Rate **96 kHz**, Stream Mode **Multitrack**.
 2. Open a Terminal and type `~/gig-rig-code/linux/rig-check.sh`, then Enter. Look for **FAIL** lines. Kernel option WARN lines are expected on the stick unless you did the optional step below.
 3. Click the **Show Apps** grid (bottom left) and open **Gig Rig**.
 4. Do the tests in [Part D](#part-d-the-acceptance-tests).
@@ -278,7 +278,10 @@ The app's **Latency and audio test** tab has three boxes in its top row:
 **Audio device**, **Rate** and **Buffer**. Whatever you pick there is
 remembered, so after every restart the app opens the interface the same way.
 
-### Allen & Heath CQ12T (now)
+**The Scarlett 18i16 is the rig's interface since 12 December 2026** (Tom: "I'll be using the Scarlett from now on").
+The CQ12T part below is kept for going back to it, or for testing on the laptop; the app still knows a CQ by its name.
+
+### Allen & Heath CQ12T (the test interface until 12 Dec 2026)
 
 1. On the CQ: **CONFIG**, then **USB/SD/BT**, then **USB/SD**: Sample Rate **96 kHz**, Stream Mode **Multitrack**, Source Point **Post Preamp**. The CQ sets its own rate here, so the app's Rate box shows only 96 kHz.
 2. In the app: **Audio device** the CQ, **Buffer 128** (64 opens too, but on the W1 the DSP figure spiked on its first night, 9 Dec 2026: 128 until that is solved). On Linux one interface is listed several times; choose the line that starts **ALSA** and ends **Direct hardware device without any conversions**. The first time, the app picks a CQ line by itself and opens it at whatever buffer Linux offers, so set **Buffer 64** by hand once; it is remembered after that.
@@ -287,15 +290,17 @@ remembered, so after every restart the app opens the interface the same way.
 
 Expected: all 16 inputs and 16 outputs show. If the CQ on Linux shows fewer, that is worth knowing and a finding to report (it is one of the open questions in the design doc).
 
-### Focusrite Scarlett 18i16, 4th generation (the rig's interface, when it arrives)
+### Focusrite Scarlett 18i16, 4th generation (the rig's interface)
 
-Tom's pick since 7 Dec 2026 (it replaced the MOTU UltraLite mk5). **Nothing below has been
-tried on the interface: it is the plan for the day it arrives, inside the shop's return window.**
+Tom's pick since 7 Dec 2026 (it replaced the MOTU UltraLite mk5), bought 11 Dec 2026 and on the W1 since that night.
+**Proven on the W1** (builds 424 to 433): sound at 96 kHz / 64 and 48 kHz / 32, Gain, Inst and the output routing from
+the app, the input layout and the rate switch. Air and Safe from the app (build after 435) and the step-by-step routing
+below have not been tried on the unit yet.
 
 1. It needs **Linux kernel 6.14 or newer** (its controls use the kernel's "FCP" driver) and the
    small helper program **fcp-support**. Ubuntu 24.04's first kernel is older, so check with
-   `uname -r` and move to a newer kernel first if needed. Sound itself is plain USB audio and
-   works without either; the helper is for gain, 48 V, Inst and the interface's own routing. The helper is
+   `uname -r` and move to a newer kernel first if needed (the W1 runs 7.0). Sound itself is plain USB audio and
+   works without either; the helper is for gain, 48 V, Inst, Air, Safe and the interface's own routing. The helper is
    installed by `linux/scarlett-controls.sh` (below, "The Scarlett's controls").
 2. Set the interface's own routing **once** so that each of the computer's playback channels
    goes straight to an output: 1 to 4 to line outputs 1 to 4 (Out 1 to Out 4), 5 and 6 to headphone output 1 (IEM 1), 7 and 8 to
@@ -327,15 +332,17 @@ tried on the interface: it is the plan for the day it arrives, inside the shop's
    the wedges on Out 3 and Out 4, each can be moved to any of the four (saved with the venue), and the
    in-ears are always on.
 
-**The inputs** (Tom's plan, 7 Dec 2026):
+**The inputs** (Tom's layout, decided 12 Dec 2026; only inputs 1 and 2 of the 18i16 have Inst):
 
 | Scarlett input | What plugs in |
 |---|---|
 | 1 (front) | Electric guitar, with **Inst** on |
-| 2 (front) | Spare microphone |
-| 3 (front) | Tom's vocal |
-| 4 (front) | Duo partner's vocal |
-| 5 to 8 (back, line) | Keys left and right (or mono), acoustic, one spare |
+| 2 (front) | Tom's vocal |
+| 3 (front) | Duo partner's vocal |
+| 4 (front) | Spare microphone |
+| 5 (back, line) | Acoustic (right under input 1 on the side panel, for his dual lead) |
+| 6 (back, line) | Spare acoustic |
+| 7 and 8 (back, line) | Keys left and right |
 
 The stomp needs no input: the board's own pad makes the kick inside the rig.
 
@@ -408,7 +415,8 @@ If it says the helper did not start, `journalctl -u fcp-server@N -n 40` (N from 
 The app's report (**PREAMP GAIN**) says which card it found and which controls, or in a sentence why it cannot reach them.
 
 Note: the app's tests and looper were written around the CQ's channel layout. They run on any
-interface, but some labels (like "the CQ's USB stereo channel") will not match the Scarlett.
+interface, and with **Scarlett inputs** on (above) every act and song works on the Scarlett unchanged; a few older
+labels (like "the CQ's USB stereo channel") still name the CQ.
 
 ---
 
@@ -421,13 +429,13 @@ README (Stage 1, parts A and B2). Click **Copy report** after each and paste it 
 | # | Test | Pass when |
 | --- | --- | --- |
 | 1 | `linux/rig-check.sh` | No FAIL lines. On the mini PC, no WARN lines either. |
-| 2 | App report, first lines under STAGE 1 | Says **Audio thread: realtime**, and shows the interface with all its channels (CQ: 16 in / 16 out). |
-| 3 | Latency (README stage 1, part A, or **Measure latency** with no cable) | CQ at 96 kHz / 64: no worse than the 9.3 ms the laptop gets on Windows. Scarlett: the hope is 4 to 6 ms. |
+| 2 | App report, first lines under STAGE 1 | Says **Audio thread: realtime**, and shows the interface with all its channels (Scarlett at 96 kHz: 16 in / 14 out; CQ: 16 in / 16 out). |
+| 3 | Latency (README stage 1, part A, or **Measure latency** with no cable) | Scarlett at 96 kHz / 64: about 5.2 ms (the W1, 12 Dec 2026), at 48 kHz / 32 about 5.1 ms. CQ at 96 kHz / 64: no worse than the 9.3 ms the laptop gets on Windows. |
 | 4 | Glitch check, 30 minutes, no playing needed | **Glitches: 0**. |
 | 5 | Glitch check again, 30 minutes, RC-600 plugged in and a few switches pressed | **Glitches: 0**. |
 | 6 | Play through it for 30 minutes (README stage 1, part B) | No clicks or gaps heard, dropout watch stays at 0. |
 | 6b | **Load check:** mixer on, your act loaded, the heaviest song you have (amp model, delays, reverbs, a full looper layout), played for 10 minutes with loops running. Then **Copy report**. | In the report's **Dropout watch**: **Late blocks of audio: 0**, and **Busiest moment** under about 50% of the time available (Claude's rule of thumb, not a measured limit: under 50% leaves room for the effects still to come; 50 to 80% works but is worth a look; over 80% is too close). The Effects tab's **Processor** line says which chain is the heavy one. **Busiest moment** is one block, the worst since the watch began, so one stray reading over 100% with no late blocks is the computer looking away for a moment, not the load: the line under it says when it was and how many blocks took longer than their own time. Many of those is the real warning. |
-| 7 | Mini PC only: switch off at the wall, switch on, time it | The app is up and the CQ running with no keyboard or mouse touched. Note the time from power to sound (the design doc asks for start-up time to be checked early). Do it 5 times. |
+| 7 | Mini PC only: switch off at the wall, switch on, time it | The app is up and the interface running with no keyboard or mouse touched. Note the time from power to sound (the design doc asks for start-up time to be checked early). Do it 5 times. |
 | 8 | Mini PC only: close the app with its window's close button | It stays closed (a deliberate quit is not treated as a crash). After the next restart it opens again by itself. |
 | 9 | Mini PC only: with the app open, a song loaded and a loop or two recorded, in a Terminal type `pkill -KILL GigRig` (a pretend crash) | The app is back by itself within a few seconds, and the sound with it, on the same song, with the loops back on their tracks, stopped (`docs/crash-recovery.md`). The board's screen says what came back and does not open the start-up check. |
 | 10 | Mini PC only: the **Gig Rig: go back a build** icon, then **Gig Rig: update** | Each says which build it switched to, and the app's report shows that build number at the top after it is opened again. (Go back needs two builds on the computer: `~/gig-rig-code/linux/update.sh build-152` fetches an older one to practise with.) |

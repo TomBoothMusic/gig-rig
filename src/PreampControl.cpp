@@ -22,6 +22,8 @@ void PreampControl::setBackend (std::unique_ptr<PreampBackend> b)
     backend = std::move (b);
     sent = notSent();
     instSent = instNotSent();
+    airSent = instNotSent();
+    safeSent = instNotSent();
     declined = {};
     pending.clear();
 
@@ -54,7 +56,10 @@ PreampBackend::Socket PreampControl::forChannel (const MixerSetup& setup, int c)
 
     // A channel that is switched off may still be set up, unless a channel that is on already speaks for its socket.
     if (const int speaker = channelFor (setup, ch.socket); speaker >= 0 && speaker != c)
-        s.gain = s.phantom = false;
+    {
+        s.gain = s.phantom = s.safe = false;
+        s.air = 0;
+    }
 
     s.minDb = juce::jlimit (minGainDb, maxGainDb, s.minDb);
     s.maxDb = juce::jlimit (s.minDb, maxGainDb, s.maxDb);
@@ -126,6 +131,41 @@ juce::String PreampControl::instRefusal (const MixerSetup& setup, int c) const
     if (const int speaker = channelFor (setup, ch.socket); speaker >= 0 && speaker != c)
         return "Channel " + juce::String (speaker + 1) + " is on the same socket and sets its Inst.";
     return {};
+}
+
+juce::String PreampControl::switchRefusal (const MixerSetup& setup, int c, bool socketHasIt, const juce::String& what, const juce::String& onUnit) const
+{
+    if (backend == nullptr)
+        return "The rig cannot switch this interface's " + what + ". Use " + onUnit + " on the interface itself.";
+    if (c < 0 || c >= numMixChannels)
+        return "There is no channel with that number.";
+    if (const auto why = backend->status(); why.isNotEmpty())
+        return why;
+
+    const auto& ch = setup.channel[(size_t) c];
+    if (ch.iem != 0)
+        return "An in-ear channel shares its socket with a voice: set " + what + " on that voice's channel.";
+    if (ch.socket < 0)
+        return "This channel is on no socket. Choose its socket first (From).";
+    if (! socketHasIt)
+        return inputs::label (ch.socket) + " has no " + what + " the rig can switch.";
+    if (const int speaker = channelFor (setup, ch.socket); speaker >= 0 && speaker != c)
+        return "Channel " + juce::String (speaker + 1) + " is on the same socket and sets its " + what + ".";
+    return {};
+}
+
+juce::String PreampControl::airRefusal (const MixerSetup& setup, int c) const
+{
+    const bool has = backend != nullptr && c >= 0 && c < numMixChannels && setup.channel[(size_t) c].socket >= 0
+                     && backend->socket (inputs::unitOf (setup.channel[(size_t) c].socket)).air > 0;
+    return switchRefusal (setup, c, has, "Air", "the AIR button");
+}
+
+juce::String PreampControl::safeRefusal (const MixerSetup& setup, int c) const
+{
+    const bool has = backend != nullptr && c >= 0 && c < numMixChannels && setup.channel[(size_t) c].socket >= 0
+                     && backend->socket (inputs::unitOf (setup.channel[(size_t) c].socket)).safe;
+    return switchRefusal (setup, c, has, "Safe", "the SAFE button");
 }
 
 juce::String PreampControl::setPhantom (Mixer& mixer, int c, bool on, bool sure)
@@ -218,7 +258,7 @@ void PreampControl::follow (Mixer& mixer)
             continue;
 
         const auto now = backend->read (inputs::unitOf (s));
-        if (! now.known || ! (now.gainMoved || now.instMoved || now.phantomMoved))
+        if (! now.known || ! (now.gainMoved || now.instMoved || now.phantomMoved || now.airMoved || now.safeMoved))
             continue;
         if (! belongsHere (mixer.setup().channel[(size_t) c]))
             continue;           // the act's preamp settings are another socket's: this one's knobs are not the act's
@@ -237,6 +277,20 @@ void PreampControl::follow (Mixer& mixer)
         {
             ch.inst = now.inst ? 1 : 0;
             instSent[(size_t) s] = ch.inst;
+            took = true;
+        }
+
+        if (now.airMoved && ch.air >= 0)               // the AIR button on the unit itself (12 Dec 2026)
+        {
+            ch.air = juce::jlimit (0, 2, now.air);
+            airSent[(size_t) s] = ch.air;
+            took = true;
+        }
+
+        if (now.safeMoved && ch.safe >= 0)             // the SAFE button on the unit itself
+        {
+            ch.safe = now.safe ? 1 : 0;
+            safeSent[(size_t) s] = ch.safe;
             took = true;
         }
 
@@ -290,6 +344,22 @@ void PreampControl::follow (Mixer& mixer)
                 ++failures;
         }
 
+        if (ch.air >= 0 && can.air > 0 && ch.air != airSent[(size_t) s])
+        {
+            airSent[(size_t) s] = ch.air;
+            ++sends;
+            if (! backend->setAir (inputs::unitOf (s), juce::jlimit (0, can.air - 1, ch.air)))
+                ++failures;
+        }
+
+        if (ch.safe >= 0 && can.safe && ch.safe != safeSent[(size_t) s])
+        {
+            safeSent[(size_t) s] = ch.safe;
+            ++sends;
+            if (! backend->setSafe (inputs::unitOf (s), ch.safe != 0))
+                ++failures;
+        }
+
         // 48 V: the act's "off" is obeyed at once; its "on" only ever waits for Tom's Continue (never switched on here).
         if (const auto unit = backend->read (inputs::unitOf (s)); ch.phantom >= 0 && can.phantom && unit.known)
         {
@@ -340,7 +410,7 @@ juce::String PreampControl::reportText (const MixerSetup& setup) const
     for (int s = 0; s < numMixSockets; ++s)
     {
         const auto can = backend->socket (inputs::unitOf (s));
-        if (! can.gain && ! can.phantom && ! can.inst)
+        if (! can.gain && ! can.phantom && ! can.inst && can.air == 0 && ! can.safe)
             continue;
 
         const int c = channelFor (setup, s);
@@ -376,6 +446,22 @@ juce::String PreampControl::reportText (const MixerSetup& setup) const
             t << ", " << (i < 0 ? juce::String ("Line/Inst never set") : juce::String (i != 0 ? "Inst" : "Line"));
             if (now.known)
                 t << " (the unit has " << (now.inst ? "Inst" : "Line") << ")";
+        }
+
+        if (can.air > 0)
+        {
+            const int a = c >= 0 ? setup.channel[(size_t) c].air : instNotSet;
+            t << ", Air " << (a < 0 ? juce::String ("never set") : juce::String (PreampBackend::airWord (a)));
+            if (now.known)
+                t << " (the unit has " << PreampBackend::airWord (now.air) << ")";
+        }
+
+        if (can.safe)
+        {
+            const int k = c >= 0 ? setup.channel[(size_t) c].safe : instNotSet;
+            t << ", Safe " << (k < 0 ? juce::String ("never set") : juce::String (k != 0 ? "on" : "off"));
+            if (now.known)
+                t << " (the unit has " << (now.safe ? "on" : "off") << ")";
         }
 
         if (can.phantom)

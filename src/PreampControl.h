@@ -65,7 +65,12 @@ struct PreampBackend
         float minDb = 0.0f, maxDb = 0.0f;   // over this range
         bool phantom = false;               // the rig can switch this socket's 48 V
         bool inst = false;                  // the rig can switch this socket between Line and Inst
+        int air = 0;                        // how many Air modes the rig can pick (12 Dec 2026): 0 none, else Off, Presence(, Presence + Drive)
+        bool safe = false;                  // the rig can switch this socket's Safe (Clip Safe)
     };
+
+    /** The words for an Air mode (0 Off, 1 Presence, 2 Presence + Drive), for the report. */
+    static const char* airWord (int mode) noexcept          { return mode == 1 ? "Presence" : mode == 2 ? "Presence + Drive" : "Off"; }
 
     /** What the unit says one socket's preamp is set to now. */
     struct Reading
@@ -73,9 +78,11 @@ struct PreampBackend
         bool known = false;                 // false: nothing could be read (no such preamp, or the unit is not answering)
         float gainDb = 0.0f;
         bool phantom = false, inst = false;
+        int air = 0;                        // 0 Off, 1 Presence, 2 Presence + Drive
+        bool safe = false;
         /** True once, at the read that first sees the unit's own Gain (or Inst) differ from what the rig last wrote there:
             someone turned the knob on the unit, or its Auto Gain moved it. Never true for a socket the rig has not written. */
-        bool gainMoved = false, instMoved = false, phantomMoved = false;
+        bool gainMoved = false, instMoved = false, phantomMoved = false, airMoved = false, safeMoved = false;
     };
 
     /** The interface's name, for the screens and the report. */
@@ -88,6 +95,10 @@ struct PreampBackend
     virtual bool setPhantom (int socket, bool on) = 0;
     /** Switches one socket between Line (false) and Inst (true). */
     virtual bool setInst (int socket, bool on)              { juce::ignoreUnused (socket, on); return false; }
+    /** Sets one socket's Air: 0 Off, 1 Presence, 2 Presence + Drive (12 Dec 2026). */
+    virtual bool setAir (int socket, int mode)              { juce::ignoreUnused (socket, mode); return false; }
+    /** Switches one socket's Safe (Clip Safe) (12 Dec 2026). */
+    virtual bool setSafe (int socket, bool on)              { juce::ignoreUnused (socket, on); return false; }
     /** What the unit has now. Cheap: the backend keeps what it read at its last poll(). */
     virtual Reading read (int socket) const                 { juce::ignoreUnused (socket); return {}; }
     /** Called a few times a second on the message thread: the backend looks again (for a helper that started late, a unit
@@ -141,6 +152,10 @@ public:
     juce::String phantomRefusal (const MixerSetup&, int c) const;
     /** Empty when channel `c`'s Inst can be switched; else the sentence the screens show. */
     juce::String instRefusal (const MixerSetup&, int c) const;
+    /** Empty when channel `c`'s Air can be set; else the sentence the screens show (12 Dec 2026). */
+    juce::String airRefusal (const MixerSetup&, int c) const;
+    /** Empty when channel `c`'s Safe can be switched; else the sentence the screens show (12 Dec 2026). */
+    juce::String safeRefusal (const MixerSetup&, int c) const;
 
     /** Switches the 48 V of channel `c`'s socket and saves it in the channel (the act). Switching ON is refused unless `sure`
         says Tom answered the question. Returns empty when done, else the sentence to show. */
@@ -177,6 +192,10 @@ private:
     std::unique_ptr<PreampBackend> backend;
     std::array<float, numMixSockets> sent = notSent();
     std::array<int, numMixSockets> instSent = instNotSent();
+    std::array<int, numMixSockets> airSent = instNotSent(), safeSent = instNotSent();     // Air and Safe (12 Dec 2026), like Inst
+
+    /** The one sentence for a switch the rig cannot set on channel `c` (Inst, Air, Safe): empty when it can. */
+    juce::String switchRefusal (const MixerSetup&, int c, bool socketHasIt, const juce::String& what, const juce::String& onUnit) const;
     std::array<bool, numMixSockets> declined {};
     std::vector<int> pending;
     int askNumber = 0;

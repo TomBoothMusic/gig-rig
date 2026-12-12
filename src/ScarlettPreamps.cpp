@@ -304,7 +304,10 @@ void ScarlettPreamps::look()
         const auto keepGain = k.gainWritten;
         const auto keepInst = k.instWritten;
         const auto keepPhantom = k.phantomWritten;
+        const auto keepAir = k.airWritten, keepSafe = k.safeWritten;
         k = Sock {};
+        k.airWritten = keepAir;
+        k.safeWritten = keepSafe;
         k.gainWritten = keepGain;       // what the rig wrote is still what it wrote, across a helper that restarted
         k.instWritten = keepInst;
         k.phantomWritten = keepPhantom;
@@ -336,7 +339,19 @@ void ScarlettPreamps::look()
             k.can.inst = k.instItem >= 0 && k.lineItem >= 0;
         }
 
-        ready = ready || k.can.phantom || k.can.inst;
+        // Air (12 Dec 2026): the modes the rig offers are the first of Off, Presence, Presence + Drive the unit names, in that order.
+        if (const auto a = card->info (airControl (s)); a.exists && a.kind == CardControls::Info::Kind::enumerated)
+        {
+            const char* words[] = { "Off", "Presence", "Presence + Drive" };
+            for (int m = 0; m < 3; ++m)
+                k.airItem[(size_t) m] = a.items.indexOf (words[m], true);
+            k.can.air = k.airItem[0] < 0 || k.airItem[1] < 0 ? 0 : k.airItem[2] < 0 ? 2 : 3;
+        }
+
+        if (const auto f = card->info (safeControl (s)); f.exists && f.kind == CardControls::Info::Kind::boolean)
+            k.can.safe = true;
+
+        ready = ready || k.can.phantom || k.can.inst || k.can.air > 0 || k.can.safe;
     }
 
     if (cardFound && ready)
@@ -441,9 +456,9 @@ void ScarlettPreamps::readAll()
 
     for (auto& k : socks)
     {
-        k.now.gainMoved = k.now.instMoved = k.now.phantomMoved = false;
+        k.now.gainMoved = k.now.instMoved = k.now.phantomMoved = k.now.airMoved = k.now.safeMoved = false;
 
-        if (! (k.can.gain || k.can.phantom || k.can.inst))
+        if (! (k.can.gain || k.can.phantom || k.can.inst || k.can.air > 0 || k.can.safe))
         {
             k.now.known = false;
             continue;
@@ -490,6 +505,38 @@ void ScarlettPreamps::readAll()
                 {
                     k.now.instMoved = true;
                     k.instWritten = i;
+                }
+            }
+            else ok = false;
+        }
+
+        if (k.can.air > 0)
+        {
+            if (card->read (airControl ((int) (&k - socks.data())), v))
+            {
+                int mode = 0;
+                for (int m = 0; m < k.can.air; ++m)
+                    if (v == k.airItem[(size_t) m])
+                        mode = m;
+                k.now.air = mode;
+                if (k.airWritten >= 0 && mode != k.airWritten)
+                {
+                    k.now.airMoved = true;      // the AIR button on the unit itself: once
+                    k.airWritten = mode;
+                }
+            }
+            else ok = false;
+        }
+
+        if (k.can.safe)
+        {
+            if (card->read (safeControl ((int) (&k - socks.data())), v))
+            {
+                k.now.safe = v != 0;
+                if (k.safeWritten >= 0 && (v != 0 ? 1 : 0) != k.safeWritten)
+                {
+                    k.now.safeMoved = true;     // the SAFE button on the unit itself: once
+                    k.safeWritten = v != 0 ? 1 : 0;
                 }
             }
             else ok = false;
@@ -579,6 +626,34 @@ bool ScarlettPreamps::setInst (int s, bool on)
     return true;
 }
 
+bool ScarlettPreamps::setAir (int s, int mode)
+{
+    if (! ready || s < 0 || s >= numMixSockets || socks[(size_t) s].can.air == 0)
+        return false;
+
+    auto& k = socks[(size_t) s];
+    mode = juce::jlimit (0, k.can.air - 1, mode);
+    if (! card->write (airControl (s), k.airItem[(size_t) mode]))
+        return false;
+
+    k.airWritten = mode;
+    k.now.air = mode;
+    return true;
+}
+
+bool ScarlettPreamps::setSafe (int s, bool on)
+{
+    if (! ready || s < 0 || s >= numMixSockets || ! socks[(size_t) s].can.safe)
+        return false;
+
+    if (! card->write (safeControl (s), on ? 1 : 0))
+        return false;
+
+    socks[(size_t) s].safeWritten = on ? 1 : 0;
+    socks[(size_t) s].now.safe = on;
+    return true;
+}
+
 juce::String ScarlettPreamps::status() const
 {
     if (ready)
@@ -599,14 +674,16 @@ juce::String ScarlettPreamps::detail() const
     if (readFailures > 0)
         t << "; " << readFailures << " read(s) failed and it looked again";
 
-    int g = 0, p = 0, i = 0;
+    int g = 0, p = 0, i = 0, a = 0, f = 0;
     for (const auto& k : socks)
     {
         g += k.can.gain ? 1 : 0;
         p += k.can.phantom ? 1 : 0;
         i += k.can.inst ? 1 : 0;
+        a += k.can.air > 0 ? 1 : 0;
+        f += k.can.safe ? 1 : 0;
     }
-    t << ". Controls found: Gain on " << g << ", 48 V on " << p << ", Inst on " << i << " input(s).\n";
+    t << ". Controls found: Gain on " << g << ", 48 V on " << p << ", Inst on " << i << " input(s); Air on " << a << ", Safe on " << f << ".\n";
     if (routeText.isNotEmpty())
         t << "  Headphone sockets: " << routeText << ".\n";
     if (knobText.isNotEmpty())

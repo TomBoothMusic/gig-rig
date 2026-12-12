@@ -20,6 +20,8 @@ namespace gigrig
         Line In N Gain Capture Volume            integer 0 to 70 steps, read as 0 to 69 dB through the control's dB range
         Line In N Phantom Power Capture Switch   48 V on or off
         Line In N Level Capture Enum             "Line" or "Inst"
+        Line In N Air Capture Enum               "Off", "Presence", "Presence + Drive" (12 Dec 2026)
+        Line In N Safe Capture Switch            Clip Safe on or off (12 Dec 2026)
 
     N counts the unit's analogue inputs from 1, and the socket this backend is asked about (0-based) is the UNIT's socket:
     Line In s + 1. PreampControl turns a channel's rig socket into the unit's with inputs::unitOf (src/InputPatch.h, 12 Dec
@@ -65,6 +67,8 @@ public:
     static juce::String gainControl (int socket)    { return "Line In " + juce::String (socket + 1) + " Gain Capture Volume"; }
     static juce::String phantomControl (int socket) { return "Line In " + juce::String (socket + 1) + " Phantom Power Capture Switch"; }
     static juce::String instControl (int socket)    { return "Line In " + juce::String (socket + 1) + " Level Capture Enum"; }
+    static juce::String airControl (int socket)     { return "Line In " + juce::String (socket + 1) + " Air Capture Enum"; }
+    static juce::String safeControl (int socket)    { return "Line In " + juce::String (socket + 1) + " Safe Capture Switch"; }
     /** The unit's routing of analogue output n (0-based): which source plays out of it (fcp-server's control). */
     static juce::String outputRoute (int output)    { return "Analogue " + juce::String (output + 1) + " Playback Enum"; }
 
@@ -97,6 +101,8 @@ public:
     bool setGain (int s, float db) override;
     bool setPhantom (int s, bool on) override;
     bool setInst (int s, bool on) override;
+    bool setAir (int s, int mode) override;
+    bool setSafe (int s, bool on) override;
     Reading read (int s) const override;
     void poll() override;
     juce::String status() const override;
@@ -114,6 +120,9 @@ private:
         long gainWritten = -1;          // the step the rig last wrote (-1 = never), to tell the unit's own knob from the rig
         int instWritten = -1;
         int phantomWritten = -1;
+        std::array<int, 3> airItem { -1, -1, -1 };     // which word of the Air control is Off, Presence, Presence + Drive
+        int airWritten = -1;
+        int safeWritten = -1;
     };
 
     juce::String unitName;
