@@ -186,7 +186,7 @@ AudioPanel::AudioPanel (AudioEngine& e)
             verdict.set (StatusRow::Tone::bad, "RATE", "The rate was not switched.", error);
     };
 
-    layoutButton.setTooltip ("On: the Scarlett's sockets land where songs and acts expect them (In 1 electric, In 3 vocal ...). "
+    layoutButton.setTooltip ("On: the Scarlett's sockets land where songs and acts expect them (In 1 electric, In 2 vocal ...). "
                              "Off: socket N is socket N, as before 12 December 2026.");
     layoutButton.setToggleState (engine.scarlettLayoutWanted(), juce::dontSendNotification);
     layoutButton.onClick = [this] { engine.setScarlettLayout (layoutButton.getToggleState()); syncToEngine(); };

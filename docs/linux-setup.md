@@ -346,13 +346,13 @@ inputs** switch, on by itself for any Focusrite interface; `src/InputPatch.h`):
 | Scarlett socket | What plugs in | Lands on the rig's socket (the number in files) |
 |---|---|---|
 | In 1 | Electric (Inst) | 8 |
-| In 2 | Spare mic | 5 |
-| In 3 | Tom's vocal | 6 |
-| In 4 | Duo partner's vocal | 1 |
-| In 5 | Line: keys left (or the duo partner's instrument) | 2 |
-| In 6 | Line: keys right | 3 |
-| In 7 | Line: acoustic | 7 |
-| In 8 | Line: spare | 4 |
+| In 2 | Tom's vocal | 6 |
+| In 3 | Duo partner's vocal | 1 |
+| In 4 | Spare mic | 5 |
+| In 5 | Line: acoustic (right under the electric on the side panel, for the dual lead) | 7 |
+| In 6 | Line: spare acoustic or anything else | 4 |
+| In 7 | Line: keys left (or the duo partner's instrument) | 2 |
+| In 8 | Line: keys right | 3 |
 | In 9 and up | (digital inputs, unused) | as numbered |
 
 **Every screen names the Scarlett's own socket** (the Electric's From says In 1), and a socket
@@ -360,8 +360,9 @@ picked on a screen is saved as the rig's number, so acts made on the Scarlett st
 The Gain, 48V and Inst of a channel go to the Scarlett socket its lead is in. The report has an
 "Inputs:" line with the table as it is in use.
 
-**Assumed, not told by Tom:** the order of In 5 to In 8 (keys L, keys R, acoustic, spare). If his
-leads go in differently, change the one table `inputs::scarlettRig` in `src/InputPatch.h`.
+**Tom's layout (12 Dec 2026).** The electric is on In 1 because only In 1 and In 2 of the 18i16
+have Inst (Hi-Z): a guitar on In 3 to 8 would sound dull. If his leads go in differently, change the
+one table `inputs::scarlettRig` in `src/InputPatch.h` and this table.
 
 **The way back:** switch **Scarlett inputs** off (Audio tab, or the Rig screen's Audio card): the
 Scarlett's socket N is then the rig's socket N, as in every build before 12 Dec 2026. Nothing on

@@ -136,14 +136,14 @@ void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)
         check (seen.size() == 8 && *seen.begin() == 0 && *seen.rbegin() == 7 && inverse && straightSame && restSame,
                "inputs: the Scarlett layout swaps the first eight sockets one for one (every socket feeds exactly one of the rig's), the rest stay as numbered, and the straight layout moves nothing");
 
-        // Tom's plan (docs/linux-setup.md): In 1 electric, In 3 his vocal, In 4 the duo partner's vocal, In 7 the acoustic,
+        // Tom's plan (docs/linux-setup.md): In 1 electric, In 2 his vocal, In 3 the duo partner's vocal, In 5 the acoustic,
         // landing on the CQ's numbers that every saved act and song names (electric 8, vocal 6, duo vocal 1, acoustic 7).
         const auto d = defaultMixerSetup();
         const auto socketOf = [&d] (const char* name) { for (const auto& ch : d.channel) if (ch.name == name) return ch.socket; return -2; };
-        check (inputs::unitOf (Layout::scarlett, socketOf ("Electric")) == 0 && inputs::unitOf (Layout::scarlett, socketOf ("Vocal")) == 2
-                 && inputs::unitOf (Layout::scarlett, socketOf ("Duo vocal")) == 3 && inputs::unitOf (Layout::scarlett, socketOf ("Acoustic")) == 6
+        check (inputs::unitOf (Layout::scarlett, socketOf ("Electric")) == 0 && inputs::unitOf (Layout::scarlett, socketOf ("Vocal")) == 1
+                 && inputs::unitOf (Layout::scarlett, socketOf ("Duo vocal")) == 2 && inputs::unitOf (Layout::scarlett, socketOf ("Acoustic")) == 4
                  && inputs::unitOf (Layout::scarlett, socketOf ("Stomp")) == socketOf ("Stomp") && inputs::unitOf (Layout::scarlett, socketOf ("Bass")) == socketOf ("Bass"),
-               "inputs: with the Scarlett layout the starting act's Electric hears In 1, Vocal In 3, Duo vocal In 4 and Acoustic In 7, and the stomp and bass made inside the rig keep their own sockets");
+               "inputs: with the Scarlett layout the starting act's Electric hears In 1, Vocal In 2, Duo vocal In 3 and Acoustic In 5, and the stomp and bass made inside the rig keep their own sockets");
     }
 
     // ---- which interface gets it ----
@@ -157,10 +157,10 @@ void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)
     {
         inputs::setLive (Layout::scarlett);
         const auto order = inputs::inUnitOrder (10);
-        const bool named = inputs::label (7) == "In 1" && inputs::label (5) == "In 3" && inputs::label (0) == "In 4" && inputs::label (9) == "In 10"
+        const bool named = inputs::label (7) == "In 1" && inputs::label (5) == "In 2" && inputs::label (0) == "In 3" && inputs::label (9) == "In 10"
                            && inputs::label (7, "Socket") == "Socket 1" && inputs::label (-1) == "none"
                            && inputs::reportName (7) == "socket 8 (In 1)" && inputs::reportLine().contains ("In 1->8");
-        const bool listed = order == std::vector<int> { 7, 4, 5, 0, 1, 2, 6, 3, 8, 9 };
+        const bool listed = order == std::vector<int> { 7, 5, 0, 4, 6, 3, 1, 2, 8, 9 };
         inputs::setLive (Layout::straight);
         const bool plain = inputs::label (7) == "In 8" && inputs::reportName (7) == "socket 8" && inputs::inUnitOrder (3) == std::vector<int> { 0, 1, 2 }
                            && inputs::reportLine().startsWith ("Inputs: straight");
@@ -231,18 +231,18 @@ void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)
             ch.on = false;
         s.channel[3].on = true;             // Electric, on the rig's socket 8: the Scarlett's In 1
         s.channel[3].gainDb = 30.0f;
-        s.channel[0].on = true;             // Vocal, on the rig's socket 6: In 3
+        s.channel[0].on = true;             // Vocal, on the rig's socket 6: In 2
         s.channel[0].socket = 5;
         engine.mixer().setAll (s);
         engine.mixer().setOn (true);
         engine.preamps().follow (engine.mixer());
 
         const bool toIn1 = told.size() == 1 && told[0].first == 0 && std::abs (told[0].second - 30.0f) < 0.01f;
-        const bool canIn3 = engine.preamps().forChannel (engine.mixer().setup(), 0).gain;     // In 3 has a Gain on the pretend unit, the rig's socket 6 would not
+        const bool canIn2 = engine.preamps().forChannel (engine.mixer().setup(), 0).gain;     // In 2 has a Gain on the pretend unit, the rig's socket 6 would not
         const auto report = engine.preamps().reportText (engine.mixer().setup());
         inputs::setLive (Layout::straight);
 
-        check (toIn1 && canIn3 && report.contains ("In 1 (channel 4)"),
+        check (toIn1 && canIn2 && report.contains ("In 1 (channel 4)"),
                "inputs: with the Scarlett layout a channel's Gain goes to the Scarlett socket its lead is in (the Electric's to In 1), its 48 V and Inst likewise, and the report names the socket as engraved");
     }
 
