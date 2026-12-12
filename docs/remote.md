@@ -72,15 +72,16 @@ live news (7 Dec 2026; before, they did the job and did not move until the page 
 A screen stays where it was scrolled to when a button on it is pressed: the page puts the place back last, after the live
 lines are filled in (7 Dec 2026; before, the Tools screen crept down a little at each press).
 
-The eight buttons along the bottom (down the left side when a phone is on its side, and as big
+The nine buttons along the bottom (down the left side when a phone is on its side, and as big
 coloured tiles down the left on a tablet on its side and on the board's own screen; see "The
 board's screen" below). Each screen has its own colour, on its button and along the top bar:
-Looper green, Songs orange, Build pink, Effects purple, Mixer blue, Record red, Tools teal, Rig grey.
+Looper green, Songs orange, Switches lime (12 Dec 2026), Build pink, Effects purple, Mixer blue, Record red, Tools teal, Rig grey.
 
 | Screen | What it does |
 | --- | --- |
 | **Looper** | The six tracks (colour and word for what each is doing, how far through its loop, how many lanes, an UNDONE mark), and the footswitches: the RC-600's nine plus CTL3 and CTL4, or the board's 17 in three rows (the **RC-600**/**Board** chips, which pick Board by themselves once the board's controller has been heard). Touching a switch is the same as a foot on the real one, hold and double-press included. Each switch says what it does in the song's layout and in the bank that is showing. **Clear all loops** asks first. |
 | **Songs** | The same list as the Songs tab. Tap a song to load it (it asks first if loops are running). **Save sounds to song** and **Reload sounds** do what **Keep these sounds for this song** and **Put the song's sounds back** do on the Songs tab, and **New song** adds one. |
+| **Switches** | Every foot switch's job in one place, the looper's and the effects' together (12 Dec 2026). See "The Switches screen" below. |
 | **Build** | The looper arrangement builder. See the next part. |
 | **Effects** | A pedalboard for each of the four chains. Every effect is a small drawing of a pedal, a rack unit or an amp, joined by a line that runs from IN to OUT in the order the sound meets them, snaking back along the next row. A lit lamp means the effect is on. Tap a drawing and the screen becomes that effect's own page: its on switch, its settings, **◂ Move**, **Move ▸** (earlier and later in the chain) and **Remove** (its settings travel with it), and two arrows to step to the effect before or after it. **‹ Pedalboard** goes back. **Add effect** lists every effect the rig has, by kind, puts the one you tap on the end of the chain and opens its page. **Presets** opens a sheet to load a preset onto the chain, **Save as** a new preset, and **Update** (saves the chain's changes back into the preset or presets it was made from, exactly as **Update its presets** on the Effects tab does). A preset saved here joins the laptop's own preset list within a second. |
 | **Mixer** | Faders only, in three banks chosen by the tabs along the top: **Inputs**, **FX** (the four reverbs and delays) and **Outputs**. Before them come your own banks if you have made any (5 Dec 2026): **Banks** in the row above the faders makes, changes and removes them, each a name and up to eight faders of any kind in your order (channels, returns, outputs, Bluetooth), saved with the act; the screen opens on the first (`docs/mixer.md`, "Your own fader banks"). **Custom**, at the right end of the tabs, swaps between your banks and the standard three. **Mute in** silences every input for a set break and turns red while it does; a red **INPUTS MUTED** chip then shows at the top of every screen, and a tap on it brings them back (`docs/mixer.md`, "Mute inputs"). Every fader is the same width in every bank and nothing scrolls sideways. An upright phone shows five faders to a bank, so there the inputs take two tabs (**In 1-5** and **In 6-8**), and since 11 Dec 2026 the outputs too (**Out 1-5**, which starts with the FOH fader, and **Out 6-8**), and the faders run most of the height of the screen. Each strip is tinted with its sound's colour: red for the vocal, yellow for the acoustic, blue for the electric, orange for the bass (a channel takes the colour of the effects chain on its input socket), and the same colours mark the chains on the Effects screen. On Inputs the row of buttons above the faders chooses what they send to: the main mix, a monitor, or one of the four effects. Drag a fader from anywhere on it (it never jumps to your finger). Tap a fader to pick it, then the four buttons under the faders move it by 1 dB or 0.1 dB (the Adjust knob does the same: see "The board's screen" below). **Open** on a fader leaves the faders for that channel's own page: its signal chain runs down the left as small pictures, top to bottom in the order the sound meets them (Input, each block of processing, Sends), and the one you tap fills the rest of the screen. A green dot on a picture means that block is on. The two arrows step to the next channel and stay on the same block. **‹ Faders** goes back. **Presets** (at the right end of the row of send choices, with the act and venue loaded under it, so the faders get the height; 3 Dec 2026) loads an act or a monitor set-up, and saves each one: **Save** over the one that is loaded, or **Save as** under a name you type. Its **Venues** button opens the Venue page (4 Dec 2026): one big row for each venue with **Load** (or **Last time** and **Saved** where the last night there ended with changes not saved), **Save**, **New venue**, and **Room EQ** and **Limiter** to jump to the main output's EQ (full screen) and limiter; `docs/mixer.md`, "What an act and a venue recall". A channel's **Input** page has **Name** (saved with the act) and **Song name** (for the loaded song alone). If the mixer is off the screen says so and offers to switch it on. |
@@ -127,12 +128,11 @@ their own pages. Tints, not solid colours, until a button is picked.
 
 | Page | What you set |
 | --- | --- |
-| **Home** | Six track tiles (T1 to T6: what each records, its length and lanes) and three big buttons: Switches, Links, Song. A track that no switch or link reaches is drawn quiet and says **Unused**, so a one-track song reads as one track. |
+| **Home** | Six track tiles (T1 to T6: what each records, its length and lanes) and three big buttons: Switches (opens the Switches screen, since 12 Dec 2026), Links, Song. A track that no switch or link reaches is drawn quiet and says **Unused**, so a one-track song reads as one track. |
 | **Track** (tap a tile) | **In**: the inputs it records (Vocal, Acoustic, Stomp, Bass, Electric). **Length**: Free or a number of bars. **Restart**: In place, Bar 1 or 1st note. **Stop**: Now or Loop end. **Level** (100 = as played). Underneath: which switches use the track. ◂ ▸ step to the next track. |
-| **Switches** | Bank 1 and bank 2, the nine switches laid out as on the RC-600, plus CTL3 and CTL4; or, with **Board** picked (2 Dec 2026; it is picked by itself once the board's controller has been heard), the board's 17 in its three rows: FX A to E at the top, SW 7 to 12 in the middle, the tracks at the bottom. **RC-600** / **Board** is remembered on each screen. **Copy to B2** copies a whole bank. Tap a switch for its page. A switch that works an effect in this song says **Effect** and what it does (7 Dec 2026: Tom's drives on FX D and FX E showed on the Effects screen's Switches page and not here); it is shown only, and is set on the Effects screen's Switches page. |
-| **Switch** (tap one) | **Does**: Rec/Play, Play/Stop, Stop, Clear, Undo, All, Clr all, Bank or None. **Hold / 2x**: what a hold or a double press adds. **Track**: T1 to T6 or Cur. **Also on this press**: more actions on the same press (**+ Add**: a track and what it does, or All). ◂ ▸ step along the switches. CTL3 and CTL4 have only the extra actions, in both banks. |
+| **Switches**, **Switch** | Moved to the Switches screen on 12 Dec 2026 (below): the looper's job on each switch is set there, with the same picks and the same draft as here. A looper change made there is on this screen's draft too. |
 | **Links** | Something a track does by itself when another track records or plays: "T1 plays → T3 Rec/Play". **+ Add**, or tap one to change or remove it. |
-| **Links: Combos** | One press that does several things (Tom's RC-600 trick): **+ New combo** picks a switch, spare ones first (None, Bank, a CTL), and opens its page with a first action to set. Any switch works: its own action stays and the combo comes on top. Use it where a track must start recording the moment another starts to play, but only at that point in the song. These are the same "also on this press" actions as on the switch's own page; the looper has always fired them on every press of that switch. A switch that also has an FX job (from the song's sounds) does the FX job and the combo; only its own looper action stays away, as before (fixed 1 Dec 2026: until build 222 the combo did nothing on such a switch). |
+| **Links: Combos** | One press that does several things (Tom's RC-600 trick): **+ New combo** picks a switch, spare ones first (None, Bank, a CTL), and opens its page on the Switches screen with a first action to set. Any switch works: its own action stays and the combo comes on top. Use it where a track must start recording the moment another starts to play, but only at that point in the song. These are the same "also on this press" actions as on the switch's own page; the looper has always fired them on every press of that switch. A switch that also has an FX job (from the song's sounds) does the FX job and the combo; only its own looper action stays away, as before (fixed 1 Dec 2026: until build 222 the combo did nothing on such a switch). |
 | **Song** | **Beats / bar**, **After Rec** (Play or Dub), **Rec start** (Bar: a new track waits for the bar; Now), **Tempo**: the first loop always sets the exact tempo; this only tells the looper how many bars that loop was. **Free**: it is taken as 1, 2, 4 or 8 bars, whichever lands between 80 and 160 BPM. **Guide**: about how fast the song goes, kept with the song, for a very slow or very fast song that Free would count at double or half speed. Type the BPM, step it, or press **Tap** in time (two taps are enough, four are steadier). The button said Saved until 6 Dec 2026. |
 
 **Lanes.** A track that records sources from different sockets keeps them apart: each gets
@@ -329,26 +329,48 @@ as a soft tint. Under the pedalboard are the ways in (`remote/fxpages.js`):
   page, so tapping the amp on the pedalboard shows them too. **Keep for song** keeps it for the song
   (the song file's `model` setting, as the laptop's Model box writes it); **Update preset** writes
   it into the chain's presets.
-- **Switches.** Every foot switch as a tile: what it does for the effects (in its chain's colour) or
-  **Looper** and the looper's job there (dim). A switch's page picks what it does (**Looper**,
-  **FX on/off**, **Chain**, **A/B**, **Wah**, **Whammy**, **Throw**, **Harmony**, **Next amp**,
-  **Prev amp**, **Next drive**, **Prev drive** (3 Dec 2026), **Toe sw**, **Tap**, **Take**, **Pedal toe**),
-  then the chain and the effect, plus **Also on this press** for more actions on the same press (24 rows
-  in all since 3 Dec 2026; the laptop's Songs tab shows the first 12). Changes work at
-  once; **Save** writes them into the song, **⋯** has **Save as default** and **Use default**.
-- **Looper: On / Off** (3 Dec 2026, Tom's band-gig idea; `song.looper`, docs/songs.md "Looper off"), on the
-  Switches page's bar: off clears every loop and saves `use looper = no` in the song. Then the tiles say
-  **Free** where they said **Looper**, the **Looper** pick reads **None**, and no looper job waits under any
-  switch. The Looper and Build screens show a **Looper off** card with **Looper on**, the Songs list tags the
-  song **no looper**, and the Songs screen's loaded card has the same button.
-- **A spare effects switch for the looper** (Tom's idea, for songs with a silly amount of loops):
-  set the switch to **Looper**, then **Looper job in Build** (or **Combo in Build** on a CTL) opens
-  that switch on the Build screen, where a combo can be put on it. A switch the effects have is
-  never heard by the looper, so a switch is one or the other.
+- **Switches.** Opens the Switches screen (12 Dec 2026, below), where each switch's effect job is set beside its
+  looper job. Until then the Effects screen had its own Switches pages with the same picks.
+- **Looper: On / Off** (3 Dec 2026, Tom's band-gig idea; `song.looper`, docs/songs.md "Looper off"), now on the
+  Switches screen's **⋯**: off clears every loop and saves `use looper = no` in the song. Then no looper job can be
+  set and none waits under any switch. The Looper and Build screens show a **Looper off** card with **Looper on**,
+  the Songs list tags the song **no looper**, and the Songs screen's loaded card has the same button.
 
 The tiles follow the rig's own list of switches (`switches` in the state), so when the board's 17
 switches arrive the page grows with them. The demo makes switch rows from the words the captured
 data has, and drive presets from their names (it has no preset files).
+
+## The Switches screen (12 Dec 2026)
+
+Tom, 12 Dec 2026: giving switches their jobs meant going in and out of Build (looper jobs) and Effects (effect
+jobs). The **Switches** screen (`remote/switches.js`) puts both in one place. It adds no order and changes nothing
+in the rig: its looper half is the Build screen's draft (`GR.loopKit` in `builder.js`), its effects half the
+effect switch rows (`GR.fxSwKit` in `fxpages.js`), with their orders (`layout.try`, `layout.save`, `fx.switches`,
+`fx.keepSwitches`, `fx.forgetSwitches`, `song.looper`).
+
+- **The board.** Every switch as it sits (the board's three rows, or the RC-600's eleven: **RC-600** / **Board**),
+  coloured by its job: the track's colour for a looper job, the chain's for an effect job, grey for Tuner, Tap and
+  Page, dim for **Free**. A small **FX** or **LOOP** in the corner says which (not on a phone). Under the job: a hold
+  or double press, and the first two extra actions (**+ T2 Stop**). **Bank 1** / **Bank 2** change only the looper
+  jobs: effect jobs, CTL3, CTL4 and the board's SW 8, SW 9 and FX B to E are the same in both banks. Step on a switch
+  (**Feet: Pick**) or tap its tile for its page.
+- **A switch's page.** **Job** first, as three big buttons: **Looper**, **FX**, and **Free** (or the switch's own job,
+  **Tuner** or **Tap**, on SW 8 and SW 9, which have no looper job of their own). Under it, the picks for that job:
+  for the looper **Does**, **Hold / 2x** and **Track** (on a switch with no looper number of its own, a CTL or FX B to E,
+  the looper job is its first combo: **Track** and **Does**); for the effects **Does**, **Chain** and **FX**, as on
+  the old Effects pages. **Also** lists everything else the press does (**Looper: T2 Stop**, **FX: Electric Delay**);
+  **+ Add** adds a looper action, or with an effect job asks **FX** or **Looper**. ◂ ▸ step along the switches.
+- **One job each** (Tom, 1 Dec 2026): a switch with an effect job is never heard by the looper, so picking **FX**
+  leaves its looper job waiting (the page says which; picking **Looper** brings it back) and picking **Looper** takes
+  its effect rows off. **Free** takes both off. A looper combo fires on any switch, whatever its job.
+- **Live at once.** An effect job works the moment it is picked, as before. A looper job is tried on the looper at
+  once too (`layout.try`), but only while no loop is recorded, because trying a layout clears the loops; with loops
+  going the bar says **Looper jobs wait for Try** and **Try** asks first. **Feet: Play** lets the feet work as on stage
+  to hear a change.
+- **The bar.** The song, **Saved** or **Changed, not saved**, **Save** (writes both halves into the song: the effect
+  rows first with `fx.keepSwitches`, then the layout with `layout.save`, because saving a layout that was not tried
+  loads the song again), and **⋯**: **FX jobs as default**, **FX jobs: use default**, **Undo looper changes** and
+  **Looper: On / Off**.
 
 ## The board's screen (1 Dec 2026)
 
@@ -419,11 +441,11 @@ back you most likely want something else. Choices such as the mixer's bank and a
 **The foot switches.** The rig tells the page which switches a foot is on (the live part's
 `feet`). On the Looper a switch lights up while a foot is on it, exactly as when a finger is on
 it, and a switch that is stepped on flashes wherever the page draws it: the Looper's switches and
-the switch tiles on Build's and Effects' Switches pages. So on the board you can find which tile
+the switch tiles on the Switches screen. So on the board you can find which tile
 is which switch by stepping on it. Away from the Switches pages, stepping on a switch still does its job.
 
-**Feet pick on the Switches pages (Tom, 1 Dec 2026).** While Build's or Effects' Switches page (the
-grid or one switch's page) is open, stepping on a switch opens that switch's page and does nothing
+**Feet pick on the Switches pages (Tom, 1 Dec 2026).** While the Switches screen (since 12 Dec 2026; before,
+Build's or Effects' Switches pages) is open, stepping on a switch opens that switch's page and does nothing
 else: no loop starts, no effect switches, so a song can be edited with your feet without it starting
 to play. The page tells the rig with the `feet.pick` order once a second; if it stops (the page
 closed, froze or lost the Wi-Fi) the rig lets the feet play again by itself within three seconds

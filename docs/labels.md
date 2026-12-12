@@ -259,7 +259,7 @@ for an effect or an output), then the button down the left that holds the contro
 | **DSP peak** (Rig) | Busiest moment |
 | **Adj** (top bar, board's screen and tablet) | The control the Adjust knob (ENC 6) is working on, and its value |
 | **Fine** (top bar) | The Adjust knob is moving in small steps (push the knob, or tap the Adj box, for big steps) |
-| **Feet: Pick** / **Feet: Play** (Switches pages) | Pick: stepping on a switch opens its page and nothing plays. Play: the switches work as on stage |
+| **Feet: Pick** / **Feet: Play** (Switches screen) | Pick: stepping on a switch opens its page and nothing plays. Play: the switches work as on stage |
 
 ## The Effects screen's pages (on the phone)
 
@@ -293,6 +293,21 @@ Added 1 Dec 2026 with the Order, Drive and Switches pages. The words saved in so
 | **Song's own**, **Default's**, **None saved** | Where the switches shown came from. **Changed, not saved**: changed since, and not in the song yet. |
 | **Save as default**, **Use default** | The switches as they are now become the default's; take the song's own out so it follows the default. |
 
+## The Switches screen (12 Dec 2026)
+
+Every switch's job, the looper's and the effects', in one place. The words saved in song files did not change.
+
+| Label | Means |
+| --- | --- |
+| **Switches** | The screen's button (lime). |
+| **Job** | A switch's main job: **Looper**, **FX**, **Free**, or its own (**Tuner**, **Tap**). |
+| **LOOP**, **FX** | In a tile's corner: the job is the looper's, or the effects'. |
+| **Free** | Nothing is on the switch (a combo may still be). |
+| **Also** | What else the same press does. **Looper:** a looper action (a combo); **FX:** another effect. |
+| **Looper jobs wait for Try** | A looper change is not on the looper yet, because loops are recorded and trying it would clear them. |
+| **FX jobs as default**, **FX jobs: use default** | The effect jobs as they are now become the default's; take the song's own out so it follows the default. |
+| **Undo looper changes** | Throws away looper changes not yet tried or saved. |
+
 ## What was left alone
 
 - The names of the effects themselves.
@@ -311,7 +326,7 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 | **T1** to **T6** | Looper tracks 1 to 6. |
 | **Cur** | The current track: the one used last. |
 | **SW1** to **SW9**, **B2** | The looper's nine switches; B2 means bank 2. |
-| **RC-600**, **Board** | Which footswitches the Switches pages and the Looper screen draw: the RC-600's eleven, or the board's in three rows (the 17 that can be given a job; PAGE, the 18th, has a fixed one). Picks itself once the board has been heard. |
+| **RC-600**, **Board** | Which footswitches the Switches screen and the Looper screen draw: the RC-600's eleven, or the board's in three rows (the 17 that can be given a job; PAGE, the 18th, has a fixed one). Picks itself once the board has been heard. |
 | **SW 8 Tuner**, **SW 9 Tap** | The board's own tuner and tap tempo switches. They keep these jobs unless a song's effects take the switch. |
 | **FX A** to **FX E** | The board's five effect switches along the top row. FX A is the RC-600's CTL4; FX B to E exist only on the board. **Bass** is SW 7, the RC-600's CTL3. |
 | **In** | The inputs a track records. Each socket gets its own lane. |

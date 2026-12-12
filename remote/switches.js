@@ -1,0 +1,326 @@
+/* The remote screen: the Switches screen, every job of every foot switch in one place (docs/remote.md, "The Switches screen").
+ *
+ * Tom, 12 Dec 2026: giving switches their jobs meant going in and out of Build (looper jobs) and Effects (effect jobs).
+ * This screen puts both on one board: the 18 switches as they sit (or the RC-600's 11), each tile coloured by its job,
+ * and one page per switch that says its main job (Looper, FX, its own job, or Free), the picks for that job, and
+ * everything else the press does (looper combos and more effects).
+ *
+ * Nothing new reaches the rig: the looper half is the Build screen's draft (builder.js, GR.loopKit), the effects half is
+ * the Effects screen's switch rows (fxpages.js, GR.fxSwKit), and the orders are theirs (layout.try, layout.save,
+ * fx.switches, fx.keepSwitches, fx.forgetSwitches, song.looper).
+ *
+ * Live at once (Tom, 12 Dec 2026): an effect job works the moment it is picked, as before. A looper job is tried on the
+ * looper at once too, but only while no loop is recorded (trying a layout clears the loops); with loops going it waits
+ * in the draft for Try. Save writes both halves into the song: the effects first, because saving a layout that was not
+ * tried loads the song again.
+ *
+ * The rule Tom agreed on 1 Dec 2026 stays: a switch's main job is the looper or the effects, never both (an effect job
+ * keeps the press from the looper). A looper combo still fires on any switch, so it sits under "Also" whatever the job.
+ */
+'use strict';
+
+(() =>
+{
+const h = GR.h;
+const L = () => GR.loopKit;
+const F = () => GR.fxSwKit;
+const kit = () => GR.bkit;
+
+const pageColour = '#d4e157';
+const ownColour = '#95a1af';
+const go = (page) => { GR.ui.swPage = page; const m = document.getElementById ('main'); if (m) m.scrollTop = 0; GR.render(); };
+const bank = () => GR.ui.buildBank || 0;
+
+/** True while the looper holds a loop: then a looper change waits for Try rather than clear it. */
+const loopsGoing = () => !! (GR.live && GR.live.looper && GR.live.looper.tracks.some ((t) => t.a || t.s !== 0));
+
+/** Switches with no bank number of their own (CTL3, CTL4, the board's SW 8, SW 9 and FX B to E): only combos for the looper. */
+const comboOnly = (sw) => sw >= 9;
+
+/** The looper's links that a press of this switch in this bank fires. */
+const linksOf = (d, b, sw) => d.links.map ((l, i) => ({ l, i })).filter ((x) => x.l.src === GR.switchSource (b, sw));
+
+/** The effect rows on this switch, with their places in the whole list. */
+const rowsOf = (sw) => F().allRows().map ((r, i) => ({ r, i })).filter ((x) => x.r.sw === sw);
+
+/** The main job of a switch: 'fx', 'looper', 'own' or 'free'. */
+function jobOf (d, b, sw)
+{
+    if (rowsOf (sw).length) return 'fx';
+    if (! GR.looperOff())
+    {
+        if (! comboOnly (sw) && d.banks[b][sw]) return 'looper';
+        if (comboOnly (sw) && linksOf (d, b, sw).length && ! GR.ownJob (sw)) return 'looper';
+    }
+    return GR.ownJob (sw) ? 'own' : 'free';
+}
+
+/** "T3 Rec/Play" for a looper number. */
+const codeWords = (code) =>
+{
+    const w = GR.describe (code);
+    return w.short && w.short !== 'None' ? (w.track === null ? '' : w.track < 0 ? 'Cur ' : 'T' + (w.track + 1) + ' ') + w.short : '';
+};
+
+// ---------------------------------------------------------------- changing the looper's half
+
+/** Changes the looper draft, then tries it on the looper at once when no loop would be lost. */
+function loopChange (fn)
+{
+    L().change (fn);
+    if (! GR.looperOff() && ! loopsGoing() && L().dirty())
+        GR.send (L().tryOrder(), true).then (() => GR.render());
+}
+
+// ---------------------------------------------------------------- the board
+
+function tile (d, b, sw)
+{
+    if (sw === 17) return GR.pageTile();
+    const { hue } = kit();
+    const job = jobOf (d, b, sw);
+    const rows = rowsOf (sw);
+    const links = linksOf (d, b, sw).filter ((x) => GR.linkKnown (x.l.tgt));
+    let who = '', what = '', colour = '', tag = '';
+    const more = [];
+
+    if (job === 'fx')
+    {
+        const w = F().rowWords (rows[0].r);
+        who = w.who; what = w.what; tag = 'FX';
+        colour = F().rowColour (rows[0].r);
+        rows.slice (1).forEach ((x) => more.push ('+ ' + F().rowWords (x.r).what));
+        links.forEach ((x) => more.push ('+ ' + GR.linkTarget (x.l.tgt)));
+    }
+    else if (job === 'looper')
+    {
+        tag = 'LOOP';
+        if (comboOnly (sw))
+        {
+            const first = links[0];
+            const words = first ? GR.linkTarget (first.l.tgt) : '';
+            who = words.split (' ')[0]; what = words.slice (who.length + 1) || words;
+            colour = first ? L().trackColour (GR.linkTrack (first.l.tgt)) : L().pageColours.switches;
+            links.slice (1).forEach ((x) => more.push ('+ ' + GR.linkTarget (x.l.tgt)));
+        }
+        else
+        {
+            const w = GR.describe (d.banks[b][sw]);
+            who = w.track === null ? '' : w.track < 0 ? 'Cur' : 'T' + (w.track + 1);
+            what = w.short;
+            colour = w.track !== null && w.track >= 0 ? L().trackColour (w.track) : L().pageColours.switches;
+            const variant = (L().familyOf ((w.fn || {}).words || '') || { variants: [] }).variants.find ((v) => v[0] === (w.fn || {}).words);
+            if (variant && variant[1] && variant[1] !== 'Tap only') more.push (variant[1]);
+            links.forEach ((x) => more.push ('+ ' + GR.linkTarget (x.l.tgt)));
+        }
+    }
+    else
+    {
+        what = job === 'own' ? GR.ownJob (sw) : 'Free';
+        colour = job === 'own' ? ownColour : '';
+        links.forEach ((x) => more.push ('+ ' + GR.linkTarget (x.l.tgt)));
+    }
+
+    return hue (h ('button', { class: 'pad build' + (job === 'free' && ! more.length ? ' idle' : ''), 'data-foot': sw, onclick: () => go ({ sw }) },
+        h ('span', { class: 'pad-n', text: GR.padNumber (sw) }),
+        tag ? h ('span', { class: 'pad-tag', text: tag }) : null,
+        h ('span', { class: 'pad-who', text: who }),
+        h ('span', { class: 'pad-fn', text: what }),
+        more.slice (0, 2).map ((t) => h ('span', { class: 'pad-fx', text: t }))), colour);
+}
+
+function board (root, d)
+{
+    const { paint } = kit();
+    paint (root, pageColour);
+    root.append (
+        h ('div', { class: 'page-head' },
+            h ('div', { class: 'page-title' }, h ('b', { text: 'Switches' }), h ('small', { text: GR.looperOff() ? 'No looper in this song' : 'Step on one, or tap it' })),
+            h ('div', { class: 'row' }, GR.feetChip(), GR.pedalViewChips())),
+        GR.looperOff() ? null : GR.chips ([{ id: 0, label: 'Bank 1' }, { id: 1, label: 'Bank 2' }], bank(), (x) => { GR.ui.buildBank = x; GR.render(); }),
+        h ('div', { class: 'build-switches' }, GR.padGrid ((sw) => tile (d, bank(), sw))));
+}
+
+// ---------------------------------------------------------------- one switch
+
+function switchPage (root, d, sw)
+{
+    const { section, pick, picks, paint, hue } = kit();
+    const b = bank();
+    const job = jobOf (d, b, sw);
+    const rows = rowsOf (sw);
+    const links = linksOf (d, b, sw);
+    const own = GR.ownJob (sw);
+    const name = GR.padName (sw) || 'Switch';
+    const waiting = ! comboOnly (sw) ? codeWords (d.banks[b][sw]) : '';
+
+    // The four main jobs. Picking one takes the others' main job off this switch; combos stay.
+    const toLooper = () =>
+    {
+        if (GR.looperOff()) return GR.toast ('The looper is off for this song. Turn it on first.', true);
+        if (rows.length) F().sendRows (F().allRows().filter ((r) => r.sw !== sw));
+        if (comboOnly (sw)) { if (! links.length) loopChange ((x) => { x.links.push ({ src: GR.switchSource (b, sw), tgt: 0 }); }); else GR.render(); return; }
+        if (! d.banks[b][sw])
+        {
+            const fn = L().fnFor ('record play');
+            loopChange ((x) => { x.banks[b][sw] = GR.codeFor (fn, sw < 6 ? sw : -1); });
+        }
+        else GR.render();
+    };
+    const toFx = () =>
+    {
+        if (rows.length) return;
+        const all = F().allRows();
+        if (all.length >= F().maxRows()) return GR.toast ('All ' + F().maxRows() + ' effect rows are in use.', true);
+        F().sendRows (all.concat ([Object.assign ({ sw }, F().firstRow())]));
+    };
+    const toFree = () =>
+    {
+        if (rows.length) F().sendRows (F().allRows().filter ((r) => r.sw !== sw));
+        if (! comboOnly (sw) && d.banks[b][sw]) loopChange ((x) => { x.banks[b][sw] = 0; });
+        else if (comboOnly (sw) && links.length && job === 'looper') loopChange ((x) => { x.links = x.links.filter ((l) => l.src !== GR.switchSource (b, sw)); });
+        else GR.render();
+    };
+
+    const jobColour = job === 'fx' ? F().rowColour (rows[0].r) : job === 'looper' ? L().pageColours.switches : job === 'own' ? ownColour : pageColour;
+    paint (root, jobColour);
+
+    const order = GR.padOrder();
+    root.append (
+        GR.pageHead (() => go (null), 'Switches', name, comboOnly (sw) ? 'Both banks' : GR.looperOff() ? '' : 'Bank ' + (b + 1),
+            [GR.feetChip()].concat (GR.stepButtons (Math.max (0, order.indexOf (sw)), order.length, (to) => go ({ sw: order[to] }), 'switch'))),
+        section ('Job', picks ('jobs', [
+            // A switch with a job of its own (SW 8 Tuner, SW 9 Tap) keeps it under a looper combo, so it has no Looper job.
+            own ? null : pick ('Looper', job === 'looper', toLooper, { colour: L().pageColours.switches, cls: GR.looperOff() ? 'dim' : '', sub: GR.looperOff() ? 'Off in song' : '' }),
+            pick ('FX', job === 'fx', toFx, { colour: '#c08cff' }),
+            pick (own || 'Free', job === 'own' || job === 'free', toFree, { colour: own ? ownColour : '' }),
+        ])));
+
+    // The picks for the main job.
+    if (job === 'looper' && ! comboOnly (sw))
+        root.append (L().loopPicks (d, b, sw, loopChange));
+    else if (job === 'looper' && comboOnly (sw) && links[0])
+        root.append (section ('Looper', L().targetPicks (links[0].l.tgt, (tgt) => loopChange ((x) => { x.links[links[0].i].tgt = tgt; }))));
+    else if (job === 'fx')
+        root.append (F().rowPicks (rows[0].r, (row) => { const all = F().allRows(); all[rows[0].i] = Object.assign ({ sw }, row); F().sendRows (all); }, false));
+
+    // Everything else on this press: more effects (only with an effect job) and looper combos.
+    const extraFx = job === 'fx' ? rows.slice (1) : [];
+    const extraLinks = job === 'looper' && comboOnly (sw) ? links.slice (1) : links;
+    const items = [];
+    extraFx.forEach ((x) => items.push (hue (h ('button', { class: 'blink', onclick: () => fxSheet (x.i, sw) },
+        h ('b', { text: 'FX: ' + F().rowWords (x.r).who + ' ' + F().rowWords (x.r).what }), h ('span', { class: 'bnav-go', text: '›' })), F().rowColour (x.r))));
+    extraLinks.forEach ((x) => items.push (GR.linkKnown (x.l.tgt)
+        ? hue (h ('button', { class: 'blink', onclick: () => L().targetSheet (name + ': also', x.i, loopChange) },
+            h ('b', { text: 'Looper: ' + GR.linkTarget (x.l.tgt) }), h ('span', { class: 'bnav-go', text: '›' })), L().trackColour (GR.linkTrack (x.l.tgt)))
+        : h ('div', { class: 'blink dim' }, h ('span', { text: GR.linkTarget (x.l.tgt) }),
+            h ('button', { class: 'btn tiny danger-ghost', onclick: () => loopChange ((y) => { y.links.splice (x.i, 1); }) }, 'Remove'))));
+
+    const addLink = () =>
+    {
+        if (GR.looperOff()) return GR.toast ('The looper is off for this song.', true);
+        if (d.links.length >= GR.state.maxLinks) return GR.toast ('All ' + GR.state.maxLinks + ' looper links are in use.', true);
+        L().change ((x) => { x.links.push ({ src: GR.switchSource (b, sw), tgt: 1 }); });
+        L().targetSheet (name + ': also', GR.ui.draft.links.length - 1, loopChange, true);
+    };
+    const addFx = () =>
+    {
+        const all = F().allRows();
+        if (all.length >= F().maxRows()) return GR.toast ('All ' + F().maxRows() + ' effect rows are in use.', true);
+        F().sendRows (all.concat ([{ sw, chain: rows[0].r.chain, action: 1 }]));
+        fxSheet (all.length, sw);
+    };
+    const add = () => job !== 'fx' ? addLink()
+        : GR.openSheet ({ small: true, title: name + ': add', build: (close) => [h ('div', { class: 'bmore' },
+            h ('button', { class: 'btn', onclick: () => { close(); addFx(); } }, 'FX'),
+            h ('button', { class: 'btn', disabled: GR.looperOff(), onclick: () => { close(); addLink(); } }, 'Looper'))] });
+
+    root.append (section ('Also',
+        items.length ? h ('div', { class: 'blinks' }, items) : h ('p', { class: 'hint', text: 'Nothing else.' }),
+        h ('button', { class: 'btn', onclick: add }, '+ Add')));
+
+    // What waits under an effect job, and what the looper does when the effects let go.
+    if (job === 'fx' && waiting && ! GR.looperOff())
+        root.append (h ('p', { class: 'hint', text: 'Looper job waiting under the FX: ' + waiting + '. Pick Looper to bring it back.' }));
+    if (job === 'own' && links.length)
+        root.append (h ('p', { class: 'hint', text: own + ' stays on this switch. The looper combo fires as well.' }));
+}
+
+/** An extra effect row's sheet: what it does, or take it off. */
+function fxSheet (at, sw)
+{
+    GR.openSheet ({ title: (GR.padName (sw) || 'Switch') + ': also', build: (close) =>
+    {
+        const r = F().allRows()[at];
+        if (! r) { close(); return []; }
+        return [
+            F().rowPicks (r, (row) => { const all = F().allRows(); all[at] = Object.assign ({ sw }, row); F().sendRows (all); }, false),
+            h ('div', { class: 'row end' },
+                h ('button', { class: 'btn danger-ghost', onclick: () => { close(); const all = F().allRows(); all.splice (at, 1); F().sendRows (all); } }, 'Remove'),
+                h ('button', { class: 'btn primary', onclick: close }, 'Done')),
+        ];
+    } });
+}
+
+// ---------------------------------------------------------------- the bar along the top: Try, Save, more
+
+function topBar (root)
+{
+    const s = GR.state, ui = GR.ui;
+    const cur = s.songs[s.current] || { name: 'No song' };
+    if (ui.fxSwDirty !== undefined && ui.fxSwDirty !== s.current) ui.fxSwDirty = undefined;
+    const fxDirty = ui.fxSwDirty !== undefined;
+    const loopDirty = L().dirty();
+    const loopUnsaved = loopDirty || s.layoutTried;
+    const from = (s.fxSwitches || {}).from || '';
+
+    const tryIt = () => GR.ask ('Try the looper jobs now? The loops you have now are cleared.', 'Try it',
+        async () => { const r = await GR.send (L().tryOrder()); if (r.ok) GR.render(); }, { danger: true });
+
+    const save = () => GR.ask ('Save these switches into "' + cur.name + '"?', 'Save', async () =>
+    {
+        // The effects first: a layout that was not tried loads the song again, which would drop unsaved effect rows.
+        if (fxDirty) { const r = await GR.send ({ op: 'fx.keepSwitches', asDefault: false }); if (! r.ok) return; ui.fxSwDirty = undefined; }
+        if (loopUnsaved) { const r = await GR.send (Object.assign (L().tryOrder(), { op: 'layout.save' })); if (! r.ok) return; ui.draftDirty = false; }
+        if (! fxDirty && ! loopUnsaved) GR.toast ('Nothing to save: the song already has these switches.');
+        GR.render();
+    });
+
+    const more = () => GR.openSheet ({ title: 'Switches', build: (close) => [h ('div', { class: 'bmore' },
+        h ('button', { class: 'btn', onclick: () => { close(); GR.ask ('Make these FX jobs the default, for every song without switches of its own?', 'Save as default',
+            async () => { const r = await GR.send ({ op: 'fx.keepSwitches', asDefault: true }); if (r.ok) { ui.fxSwDirty = undefined; GR.render(); } }); } }, 'FX jobs as default'),
+        from === 'song' ? h ('button', { class: 'btn danger-ghost', onclick: () => { close(); GR.ask ('Take this song\'s own FX jobs out, so it uses the default\'s?', 'Use default',
+            async () => { const r = await GR.send ({ op: 'fx.forgetSwitches' }); if (r.ok) { ui.fxSwDirty = undefined; GR.render(); } }); } }, 'FX jobs: use default') : null,
+        loopDirty ? h ('button', { class: 'btn ghost', onclick: () => { close(); GR.ask ('Throw away the looper changes not yet tried?', 'Throw them away',
+            () => { ui.draft = null; ui.draftDirty = false; GR.render(); }, { danger: true }); } }, 'Undo looper changes') : null,
+        h ('button', { class: 'btn' + (GR.looperOff() ? ' on' : ''), onclick: () => { close(); GR.setLooper (GR.looperOff()); } }, GR.looperOff() ? 'Looper: Off' : 'Looper: On'))] });
+
+    const status = loopDirty && loopsGoing() ? 'Looper jobs wait for Try' : fxDirty || loopUnsaved ? 'Changed, not saved' : 'Saved';
+    root.append (h ('section', { class: 'card now bbar' },
+        h ('div', { class: 'bbar-name' }, h ('b', { text: cur.name }), h ('small', { class: status === 'Saved' ? '' : 'dirty', text: status })),
+        h ('div', { class: 'row' },
+            loopDirty && ! GR.looperOff() ? h ('button', { class: 'btn', onclick: tryIt }, 'Try') : null,
+            h ('button', { class: 'btn primary', onclick: save }, 'Save'),
+            h ('button', { class: 'btn ghost', 'aria-label': 'More', onclick: more }, '⋯'))));
+}
+
+// ---------------------------------------------------------------- the screen
+
+/** Opens the Switches screen, on one switch's page when given one (the Build and Effects screens' ways in). */
+GR.openSwitches = (sw, b) =>
+{
+    if (b === 0 || b === 1) GR.ui.buildBank = b;
+    GR.ui.swPage = sw >= 0 ? { sw } : null;
+    GR.go ('switches');
+};
+
+GR.screens.switches = (root) =>
+{
+    const d = L().draft();
+    topBar (root);
+    const p = GR.ui.swPage;
+    if (p && p.sw >= 0 && p.sw < 17 && GR.padOrder().includes (p.sw)) switchPage (root, d, p.sw);
+    else { GR.ui.swPage = null; board (root, d); }
+};
+
+})();
