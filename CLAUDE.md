@@ -227,7 +227,7 @@ own preamp gain per channel, `MixChannelSetup::gainDb` (`gainNotSet` = never set
 knows one make of interface, `makePreampBackend` picks it by the device's name; `AudioEngine::tick` calls `follow (Mixer&)`. **The Scarlett 16i16/18i16/18i20
 4th gen** (11 Dec 2026, Tom's 18i16; `docs/mixer.md`, "Gain, 48V and Inst on the Scarlett"; **not tried on the unit until Tom says so**): `src/ScarlettPreamps.*`
 finds fcp-server's ALSA controls by name (`Line In N Gain Capture Volume`, `... Phantom Power Capture Switch`, `... Level Capture Enum`) through alsa-lib behind
-`CardControls` (a pretend card in the checks); the helper is installed by `linux/scarlett-controls.sh` (pinned commit; `install.sh` runs it when a Scarlett is plugged in;
+`CardControls` (a pretend card in the checks; the real half compiles only with `JUCE_ALSA`, so the file includes `juce_audio_devices.h`, and CI's Linux job checks the app calls `snd_ctl_elem_write`: build 424 shipped without it); the helper is installed by `linux/scarlett-controls.sh` (pinned commit; `install.sh` runs it when a Scarlett is plugged in;
 CI builds it). Rig In N = unit Line In N. **Inst** is saved with the act (`MixChannelSetup::inst`, key `inst=`, written only once set, never rename). A Gain or Inst turned
 on the unit itself is taken into the act (only on a channel the rig has set). **48 V: saved with the act since 12 Dec 2026 (Tom's change; `MixChannelSetup::phantom`, key `phantom=`, never rename) but NEVER switched on by itself:
 an act or start that wants it on puts the socket on `PreampControl::pendingPhantom`, every screen asks once ("48V will be active on In 1", live `ask48`,

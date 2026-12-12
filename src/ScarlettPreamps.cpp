@@ -1,5 +1,10 @@
 #include "ScarlettPreamps.h"
 
+// JUCE_ALSA is set by this header (1 on Linux unless the build turns it off). Without it the test below
+// is always false and the real card's half quietly drops out of the app: build 424 shipped that way
+// (12 Dec 2026). CI's Linux job checks the app really calls ALSA's control functions.
+#include <juce_audio_devices/juce_audio_devices.h>
+
 #include <cmath>
 #include <map>
 
@@ -120,6 +125,7 @@ namespace
 
             out.exists = true;
 
+            JUCE_BEGIN_IGNORE_WARNINGS_GCC_LIKE ("-Wswitch-enum")   // alsa-lib has more kinds than the helper uses
             switch (snd_ctl_elem_info_get_type (inf))
             {
                 case SND_CTL_ELEM_TYPE_BOOLEAN:
@@ -161,6 +167,7 @@ namespace
                 default:
                     break;
             }
+            JUCE_END_IGNORE_WARNINGS_GCC_LIKE
 
             kinds[control] = out.kind;
             return out;

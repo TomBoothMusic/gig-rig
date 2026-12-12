@@ -74,6 +74,17 @@ jobs:
           }
           Copy-Item $exe "${{ matrix.asset }}"
 
+      # The Scarlett's Gain, 48V and Inst go through ALSA's control functions. Build 424 shipped
+      # with that half compiled out (a missing header) and nothing noticed: prove it is in.
+      - name: The app can reach the Scarlett's controls (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          exe=build/GigRig_artefacts/Release/GigRig
+          for f in snd_ctl_elem_list snd_ctl_elem_read snd_ctl_elem_write; do
+            nm -D --undefined-only "$exe" | grep -qw "$f" || { echo "::error::The app does not call $f: the Scarlett's controls are compiled out (src/ScarlettPreamps.cpp)"; exit 1; }
+          done
+          echo "ALSA control functions are in the app."
+
       - name: Self-test and device scan (Linux)
         if: runner.os == 'Linux'
         timeout-minutes: 5
