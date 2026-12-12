@@ -110,6 +110,28 @@ bool looksLikeCQ (const juce::String& deviceName)
         || (lower.contains ("allen") && lower.contains ("heath"));
 }
 
+bool looksLikeScarlett (const juce::String& deviceName)
+{
+    return deviceName.containsIgnoreCase ("scarlett");
+}
+
+bool looksLikeInterface (const juce::String& deviceName)
+{
+    return looksLikeCQ (deviceName) || looksLikeScarlett (deviceName);
+}
+
+StartSetting startSettingFor (const juce::String& deviceName, const juce::String& rememberedDevice,
+                              double rememberedRate, int fallbackBuffer)
+{
+    if (deviceName == rememberedDevice)
+        return { rememberedRate, fallbackBuffer };      // what was picked for this very device last time
+
+    if (looksLikeScarlett (deviceName))
+        return { scarlettStandardRate, scarlettStandardBuffer };
+
+    return { rememberedRate, fallbackBuffer };          // as before 12 Dec 2026
+}
+
 bool looksLikeRC600 (const juce::String& deviceName)
 {
     const auto lower = deviceName.toLowerCase();

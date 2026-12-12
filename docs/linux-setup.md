@@ -306,12 +306,15 @@ tried on the interface: it is the plan for the day it arrives, inside the shop's
    USB stick ("Easy Start") and is held to 48 kHz. Switch it off, hold the **48V** button while
    switching it on, then switch it off and on again.
 3. In the app: **Audio device** the Scarlett (the ALSA line that ends **Direct hardware device
-   without any conversions**), **Rate 96 kHz**, **Buffer 128** for now.
+   without any conversions**), **Rate 96 kHz**, **Buffer 64**: Tom's standard (12 Dec 2026, measured
+   on the W1: 5.2 ms there and back, no glitches; the limit is the USB link, not the app). The app
+   opens a Scarlett at 96 kHz / 64 by itself the first time it sees one, and keeps whatever is picked
+   for it after that. If 96 kHz ever struggles, the fallback is **48 kHz / 32**.
    At 96 kHz it has 16 inputs and 14 outputs, at 48 kHz 20 and 18; the app names the most and,
    if the interface refuses them, opens with fewer and says so in the report's "Channels:" line
    (every socket the rig uses is among the first eight, so nothing is lost).
-4. Run the latency and glitch tests (Part D). The figure to beat is the CQ's 9.3 ms; the hope
-   is 4 to 6 ms. Much slower than that is a reason to send it back (Tom, 7 Dec 2026).
+4. Run the latency and glitch tests (Part D). Done on the W1 on 11 and 12 Dec 2026: 5.2 ms at 96 kHz / 64,
+   against the CQ's 9.3 ms.
 5. The outputs: `docs/mixer.md`, "The output sockets". The main mix starts on Out 1 + 2 and
    the wedges on Out 3 and Out 4, each can be moved to any of the four (saved with the venue), and the
    in-ears are always on.

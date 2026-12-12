@@ -167,6 +167,21 @@ juce::String runSelfTest (bool& passed)
     check (! looksLikeCQ ("Acquire Capture"),              "a word containing 'cq' is not a CQ");
     check (! looksLikeCQ ("MSI MP341CQ"),                  "the monitor 'MSI MP341CQ' is not a CQ");
     check (looksLikeCQ ("CQ ASIO Driver"),                 "'CQ ASIO Driver' is a CQ");
+    check (looksLikeScarlett ("Scarlett 18i16 4th Gen, USB Audio"), "the Scarlett 18i16 is a Scarlett");
+    check (looksLikeInterface ("Scarlett 18i16 4th Gen, USB Audio") && looksLikeInterface ("CQ12T"), "a Scarlett and a CQ are both the rig's interface");
+    check (! looksLikeInterface ("HD-Audio Generic, ALC256 Analog"), "the computer's own sound is not the interface");
+    {
+        // The Scarlett's standard setting (Tom, 12 Dec 2026): 96 kHz / 64 with nothing remembered for it; what was picked for it wins.
+        const juce::String sc ("Scarlett 18i16 4th Gen, USB Audio");
+        const auto fresh = startSettingFor (sc, {}, 0.0, 128);
+        check (juce::approximatelyEqual (fresh.rate, 96000.0) && fresh.buffer == 64, "a Scarlett with nothing remembered opens at 96 kHz / 64");
+        const auto other = startSettingFor (sc, "HD-Audio Generic, ALC256 Analog", 44100.0, 512);
+        check (juce::approximatelyEqual (other.rate, 96000.0) && other.buffer == 64, "a Scarlett after the computer's own sound opens at 96 kHz / 64, not that device's setting");
+        const auto picked = startSettingFor (sc, sc, 48000.0, 32);
+        check (juce::approximatelyEqual (picked.rate, 48000.0) && picked.buffer == 32, "a rate and buffer picked for the Scarlett are kept");
+        const auto cq = startSettingFor ("CQ12T", {}, 0.0, 128);
+        check (juce::approximatelyEqual (cq.rate, 0.0) && cq.buffer == 128, "a CQ opens as before (no standard setting of its own)");
+    }
     check (looksLikeRC600 ("RC-600"),                      "RC-600 is an RC-600");
     check (looksLikeRC600 ("MIDIIN2 (RC-600)"),            "second RC-600 port is an RC-600");
     check (! looksLikeRC600 ("RC-505mkII"),                "RC-505 is not an RC-600");
