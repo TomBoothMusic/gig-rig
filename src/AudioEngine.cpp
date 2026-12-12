@@ -419,7 +419,41 @@ juce::String AudioEngine::open (const DeviceChoice& newChoice, int bufferSize, d
         }
     }
 
+    // The Scarlett on firmware 3.0 (the W1, 12 Dec 2026): the first stream this app opens comes up unclean (the glitch check heard
+    // 600% background through a real lead from OUT 1, or bursts every 4.4 s), with no dropout or late block to show it, and every
+    // open after it was clean. So the first open of a Scarlett in each run of the app is followed, once it has run for a moment,
+    // by one more (`tick`), before anybody plays.
+    if (error.isEmpty() && device != nullptr && ! simulated && ! scarlettReopened && inputs::isScarlett (newChoice.deviceName))
+        scarlettReopenAt = juce::Time::getMillisecondCounter() + (juce::uint32) scarlettReopenAfterMs;
+
     return error;
+}
+
+void AudioEngine::reopenScarlettIfDue()
+{
+    if (scarlettReopenAt == 0 || (juce::int32) (juce::Time::getMillisecondCounter() - scarlettReopenAt) < 0)
+        return;
+
+    scarlettReopenAt = 0;
+
+    if (scarlettReopened || device == nullptr || simulated || ! inputs::isScarlett (choice.deviceName))
+        return;
+
+    // Never while anything is under way: a recording, a soundcheck or a test. Then the rig carries on as it is and says so.
+    if (const auto refusal = rateSwitchRefusal(); refusal.isNotEmpty())
+    {
+        scarlettReopenNote = "Start-up reopen: NOT done (" + refusal + ") The first stream after a start may be unclean on firmware 3.0.";
+        scarlettReopened = true;
+        return;
+    }
+
+    scarlettReopened = true;
+    const auto rateNow = currentSampleRate;
+    const auto sizeNow = currentBufferSize;
+    const auto error = open (choice, sizeNow, rateNow);
+    scarlettReopenNote = error.isEmpty() ? "Start-up reopen: done (" + juce::String (rateNow / 1000.0, 1) + " kHz / " + juce::String (sizeNow)
+                                           + "; the Scarlett's first stream after a start can be unclean on firmware 3.0)."
+                                         : "Start-up reopen: FAILED: " + error;
 }
 
 int AudioEngine::nudgeBufferSize (int wanted, const juce::Array<int>& available)
@@ -927,6 +961,7 @@ void AudioEngine::endJob()
 
 void AudioEngine::tick()
 {
+    reopenScarlettIfDue();
     preampCore.follow (mixCore);   // with no interface the rig can set, this does nothing at all
 
     if (! job.active)
@@ -1824,6 +1859,9 @@ juce::String AudioEngine::latencyText() const
 
         if (startNudge.isNotEmpty())
             add ("  " + startNudge);
+
+        if (scarlettReopenNote.isNotEmpty())
+            add ("  " + scarlettReopenNote);
 
         if (channelNote.isNotEmpty())
             add ("  " + channelNote);

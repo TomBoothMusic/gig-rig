@@ -356,6 +356,12 @@ private:
     juce::String reopen (int newBufferSize);
     juce::String openOnce (const DeviceChoice& choice, int bufferSize, double sampleRate);
     juce::String startNudge, channelNote;
+    // The Scarlett's first stream in a run of the app is opened once more (firmware 3.0, 12 Dec 2026): see `open`.
+    void reopenScarlettIfDue();
+    static constexpr int scarlettReopenAfterMs = 1500;
+    juce::uint32 scarlettReopenAt = 0;
+    bool scarlettReopened = false;
+    juce::String scarlettReopenNote;
     int dropoutTotal() const;
     void startRow();
     void finishRow();

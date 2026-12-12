@@ -321,6 +321,10 @@ below have not been tried on the unit yet.
    outputs 1 to 8 to PCM 1 to 8 too, with the same put-back. The update also left the new **Master** at -127 dB (silent):
    the "Unit's monitor knob:" line now gives Master too, and every screen warns while the knob or Master turns OUT 1 and 2
    down 20 dB or more.
+   On firmware 3.0 the **first stream after a start comes up unclean** (the W1, 12 Dec 2026: through a lead from OUT 1 into In 5
+   the glitch check's tone had six times its own level of other sound, or bursts every 4.4 s, with no dropout or late block to
+   show it); every open after it was clean. So the app opens a Scarlett **once more, 1.5 s after its first open in each run**
+   (`AudioEngine::reopenScarlettIfDue`; never during a recording, soundcheck or test). The report says "Start-up reopen:".
    **Take it out of Easy Start first** (11 Dec 2026, Tom's unit): a new Scarlett comes up as a
    USB stick ("Easy Start") and is held to 48 kHz. Switch it off, hold the **48V** button while
    switching it on, then switch it off and on again.
