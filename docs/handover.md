@@ -276,8 +276,28 @@ Latest build seen published: **build-370** (updated 12 Dec 2026 for the Scarlett
   rig's In N is assumed to be the unit's Line In N; a Gain, Inst, Air or Safe changed on the unit is taken into the act;
   Auto Gain (`PreampControl::autoGain`, `watchAuto`) sends that input no Gain while it listens and takes the unit's Gain into the act when it ends.
   `docs/mixer.md`, "Gain, 48V and Inst on the Scarlett". The output sockets: `docs/mixer.md`, "The output sockets".
-- **Enclosure:** Rev C drawings are in the project files; the main screen is not bought and the
-  enclosure is not redrawn for it until Tom says go.
+- **Enclosure:** Rev C drawings are in the project files (final round 11 Dec 2026 with the 10.1 inch screen,
+  battery tray added 13 Dec, 18 parts; `rev-c/README.txt` there). A quote request went to one laser cutter
+  on 11 Dec with the 17-part set; Tom (13 Dec) waits for their reply and sends the battery version only
+  with the final design, if he takes their quote. Do not send them revisions unasked.
+- **Battery inside: fitted LATER** (Tom, 13 Dec 2026). The rig is built and gigged on mains first, and the
+  pack drops in afterwards with no rework. Any build or assembly steps written for the enclosure **must
+  include the "ready for battery" items**: tray E29, its base holes, the front air slots and the BATT hole
+  made with the enclosure; the tray screwed in at the main build; the back fan blowing OUT from day one;
+  the MOSFET switch board and the third ideal diode on plate E18, wired to the rail, with an empty XT60
+  for the pack; the BATT button fitted and wired; a fused charger feed lead parked from the mains
+  supply's output with its own plug; the switch and screen wiring kept above and clear of the tray.
+  Later: cells and pack build, BMS, charger and its Schottky diode, straps and foam. The pack's size
+  waits on Tom's power meter reading (run sheet step `power-draw`).
+  **The battery chip (DECIDED by Tom 13 Dec 2026, build it when the battery goes in, not before):** a chip in
+  the top bar of every screen beside the health and clock chips, showing the battery's percent and time left,
+  amber at about 20% and red at about 10%, and whether mains is in and the pack is charging. The figures come
+  from the BMS (a JBD with a UART port; its protocol is open) through a USB serial lead (CP2102) on the W1,
+  read on a background thread, never the audio thread; mains is also known from the power sense wire. Follow
+  the health chip's pattern (`docs/health-warning.md`): a report line, a self-test part against a pretend
+  BMS, and no battery found = no chip, nothing opened. Detail: the design doc's Power
+  section, the parts list's "Ready for battery" and "Battery inside: fit LATER" groups, and
+  `rev-c/README.txt`.
 - **The starter manual** (`docs/starter-manual.md`) is a first chapter and outlines.
 - **The software has no name yet.** A name is a label swap; ids and file names stay.
 
