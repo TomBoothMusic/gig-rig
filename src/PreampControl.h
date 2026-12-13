@@ -182,6 +182,13 @@ public:
     juce::String autoWord (const MixerSetup&, int c) const;
     /** The short word for one of the unit's result words. */
     static juce::String autoWordFor (const juce::String& unitWord);
+    /** The 48V mute (Tom, 13 Dec 2026: "have it mute the channel for a few seconds while 48 turns on"). Every 48 V switch the
+        rig makes, on or off, first silences the channels on that socket (Mixer::setSocketsHushed), waits phantomWaitMs for the
+        fade to finish, then switches, and lets the channels back in phantomHushMs later. 0 wait switches at once (some checks). */
+    juce::uint32 phantomWaitMs = 60;
+    juce::uint32 phantomHushMs = 3000;
+    /** True while a 48 V switch is waiting for its channels to fade, or they are still silent after one. */
+    bool phantomHushing() const noexcept                    { return ! toSwitch.empty() || hushBits != 0; }
     /** How long a run may take before the rig stops it and says "No answer" (ms). */
     juce::uint32 autoLimitMs = 30000;
     /** How long the rig waits to see the unit say it is running before it counts the run as over (ms). */
@@ -197,7 +204,7 @@ public:
     /** Goes up by one each time a new question is to be asked (the screens ask once per number). */
     int phantomAskNumber() const noexcept                   { return askNumber; }
     /** Tom's answer to the question: true switches every waiting socket's 48 V on, false leaves them off (Not now). */
-    juce::String answerPhantom (bool go);
+    juce::String answerPhantom (Mixer&, bool go);
 
     /** What the unit says channel `c`'s socket is set to (not known while there is no control). */
     PreampBackend::Reading readingFor (const MixerSetup&, int c) const;
@@ -236,6 +243,17 @@ private:
     void watchAuto (Mixer&);
     std::vector<int> pending;
     int askNumber = 0;
+    /** The 48V mute: switches waiting for their channels to fade, and when each socket's channels come back. */
+    struct PhantomSwitch { int socket; bool on; juce::uint32 at; };
+    std::vector<PhantomSwitch> toSwitch;
+    std::array<juce::uint32, numMixSockets> hushUntil {};
+    juce::uint32 hushBits = 0;
+    /** Every 48 V switch the rig makes goes through here: silence the socket's channels, then switch. False: the unit refused
+        (only known at once when phantomWaitMs is 0). */
+    bool switchPhantom (Mixer&, int socket, bool on);
+    void runPhantomSwitches (Mixer&);
+    bool switchWaiting (int socket) const;
+    std::array<bool, numMixSockets> autoByHand {};
     int sends = 0, failures = 0, phantoms = 0, fromUnit = 0;
 
     static std::array<int, numMixSockets> instNotSent()     { std::array<int, numMixSockets> a {}; a.fill (-1); return a; }

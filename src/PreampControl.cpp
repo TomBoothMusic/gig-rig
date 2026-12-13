@@ -189,6 +189,7 @@ juce::String PreampControl::autoWordFor (const juce::String& w)
     if (w.equalsIgnoreCase ("MaxGainLimit"))    return "At max";
     if (w.equalsIgnoreCase ("MinGainLimit"))    return "At min";
     if (w.equalsIgnoreCase ("Cancelled"))       return "Stopped";
+    if (w.equalsIgnoreCase ("Root"))            return "Stopped";       // what the 18i16 says after a stop (Tom's tablet, 13 Dec 2026)
     return w.isEmpty() ? juce::String ("No answer") : w;
 }
 
@@ -211,7 +212,8 @@ juce::String PreampControl::autoGain (Mixer& mixer, int c, bool run)
 
         backend->setAutoGain (inputs::unitOf (socket), false);
         autoSeen[s] = true;     // so the next read that says it is not running ends it
-        return {};          // the unit says Cancelled; watchAuto takes the Gain it left and shows Stopped
+        autoByHand[s] = true;   // the button goes back to plain Auto (Tom, 13 Dec 2026), whatever word the unit gives
+        return {};          // the unit says Cancelled or Root; watchAuto takes the Gain it left
     }
 
     if (autoOn[s])
@@ -226,6 +228,7 @@ juce::String PreampControl::autoGain (Mixer& mixer, int c, bool run)
 
     autoOn[s] = true;
     autoSeen[s] = false;
+    autoByHand[s] = false;
     autoAt[s] = juce::Time::getMillisecondCounter();
     autoLast[s].clear();
     autoUnitWord[s].clear();
@@ -245,7 +248,10 @@ juce::String PreampControl::autoWord (const MixerSetup& setup, int c) const
     if (backend == nullptr || c < 0 || c >= numMixChannels)
         return {};
     const int socket = setup.channel[(size_t) c].socket;
-    return socket >= 0 && setup.channel[(size_t) c].iem == 0 ? autoLast[(size_t) socket] : juce::String();
+    // Stopped by a press: the button says plain Auto again (Tom, 13 Dec 2026: it said "Auto: Root" and stayed so).
+    if (socket < 0 || setup.channel[(size_t) c].iem != 0 || autoLast[(size_t) socket] == "Stopped")
+        return {};
+    return autoLast[(size_t) socket];
 }
 
 void PreampControl::watchAuto (Mixer& mixer)
@@ -275,7 +281,8 @@ void PreampControl::watchAuto (Mixer& mixer)
         else
         {
             autoUnitWord[(size_t) s] = autoSeen[(size_t) s] ? now.autoResult : juce::String ("(never seen running)");
-            autoLast[(size_t) s] = autoSeen[(size_t) s] ? autoWordFor (now.autoResult) : juce::String ("No answer");
+            autoLast[(size_t) s] = autoByHand[(size_t) s] ? juce::String ("Stopped")
+                                 : autoSeen[(size_t) s] ? autoWordFor (now.autoResult) : juce::String ("No answer");
         }
 
         autoOn[(size_t) s] = false;
@@ -305,8 +312,7 @@ juce::String PreampControl::setPhantom (Mixer& mixer, int c, bool on, bool sure)
     // Tom's rule: the app asks before 48 V switches on. The page asks; an order that does not say it asked is refused,
     // so nothing (a remote that forgot, a stray order) can switch it on by itself.
     if (on && ! sure)
-        return "48 V is switched on only after the question is answered: condenser mics need it, and it can harm a ribbon mic or some line gear on "
-             + inputs::label (socket) + ".";
+        return "48 V on " + inputs::label (socket) + " is switched on only after the question is answered.";
 
     auto ch = setup.channel[(size_t) c];
     ch.phantom = on ? 1 : 0;            // saved with the act (Tom, 12 Dec 2026)
@@ -315,17 +321,73 @@ juce::String PreampControl::setPhantom (Mixer& mixer, int c, bool on, bool sure)
     declined[(size_t) socket] = false;
     pending.erase (std::remove (pending.begin(), pending.end(), socket), pending.end());
 
-    ++phantoms;
-    if (! backend->setPhantom (inputs::unitOf (socket), on))
-    {
-        ++failures;
+    if (! switchPhantom (mixer, socket, on))
         return "The interface did not take the 48 V switch on " + inputs::label (socket) + ".";
-    }
 
     return {};
 }
 
-juce::String PreampControl::answerPhantom (bool go)
+bool PreampControl::switchPhantom (Mixer& mixer, int socket, bool on)
+{
+    // The channels on this socket fade out first (20 ms), so the thump of 48 V switching is never heard; they come back by
+    // themselves a few seconds later (runPhantomSwitches, from follow).
+    const auto now = juce::Time::getMillisecondCounter();
+    hushUntil[(size_t) socket] = now + phantomWaitMs + phantomHushMs;
+    hushBits |= 1u << socket;
+    mixer.setSocketsHushed (hushBits);
+
+    toSwitch.erase (std::remove_if (toSwitch.begin(), toSwitch.end(), [socket] (const PhantomSwitch& w) { return w.socket == socket; }), toSwitch.end());
+    if (phantomWaitMs > 0)
+    {
+        toSwitch.push_back ({ socket, on, now + phantomWaitMs });
+        return true;
+    }
+
+    ++phantoms;
+    if (backend->setPhantom (inputs::unitOf (socket), on))
+        return true;
+    ++failures;
+    return false;
+}
+
+bool PreampControl::switchWaiting (int socket) const
+{
+    return std::any_of (toSwitch.begin(), toSwitch.end(), [socket] (const PhantomSwitch& w) { return w.socket == socket; });
+}
+
+void PreampControl::runPhantomSwitches (Mixer& mixer)
+{
+    const auto now = juce::Time::getMillisecondCounter();
+
+    for (auto it = toSwitch.begin(); it != toSwitch.end();)
+    {
+        if ((juce::int32) (now - it->at) < 0)
+        {
+            ++it;
+            continue;
+        }
+        ++phantoms;
+        if (! backend->setPhantom (inputs::unitOf (it->socket), it->on))
+            ++failures;
+        it = toSwitch.erase (it);
+    }
+
+    if (hushBits == 0)
+        return;
+
+    auto bits = hushBits;
+    for (int s = 0; s < numMixSockets; ++s)
+        if ((bits >> s & 1u) != 0 && ! switchWaiting (s) && (juce::int32) (now - hushUntil[(size_t) s]) >= 0)
+            bits &= ~(1u << s);
+
+    if (bits != hushBits)
+    {
+        hushBits = bits;
+        mixer.setSocketsHushed (hushBits);
+    }
+}
+
+juce::String PreampControl::answerPhantom (Mixer& mixer, bool go)
 {
     if (backend == nullptr || pending.empty())
         return "No 48 V is waiting to be switched on.";
@@ -335,9 +397,7 @@ juce::String PreampControl::answerPhantom (bool go)
     {
         if (go)
         {
-            ++phantoms;
-            if (! backend->setPhantom (inputs::unitOf (s), true))
-                ++failures;
+            switchPhantom (mixer, s, true);
         }
         else
         {
@@ -371,7 +431,12 @@ bool PreampControl::belongsHere (const MixChannelSetup& ch) noexcept
 
 void PreampControl::follow (Mixer& mixer)
 {
-    if (backend == nullptr || ! mixer.isOn())
+    if (backend == nullptr)
+        return;
+
+    runPhantomSwitches (mixer);         // also with the mixer off: a switch already asked for is made, and the channels let go
+
+    if (! mixer.isOn())
         return;
 
     backend->poll();
@@ -490,11 +555,13 @@ void PreampControl::follow (Mixer& mixer)
         // 48 V: the act's "off" is obeyed at once; its "on" only ever waits for Tom's Continue (never switched on here).
         if (const auto unit = backend->read (inputs::unitOf (s)); ch.phantom >= 0 && can.phantom && unit.known)
         {
-            if (ch.phantom == 0 && unit.phantom)
+            if (switchWaiting (s))
             {
-                ++phantoms;
-                if (! backend->setPhantom (inputs::unitOf (s), false))
-                    ++failures;
+                // a switch of the rig's own is waiting for its channels to fade: the unit has not been told yet
+            }
+            else if (ch.phantom == 0 && unit.phantom)
+            {
+                switchPhantom (mixer, s, false);
             }
             else if (ch.phantom == 1 && ! unit.phantom && ! declined[(size_t) s])
             {

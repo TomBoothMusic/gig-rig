@@ -715,6 +715,12 @@ public:
     bool fohMuted() const noexcept                                      { return fohMute.load(); }
     void setInputsMuted (bool shouldMute) noexcept                      { inputsOff.store (shouldMute); }
     bool inputsMuted() const noexcept                                   { return inputsOff.load(); }
+    /** The 48V mute (Tom, 13 Dec 2026: "just have it mute the channel for a few seconds while 48 turns on"): every channel
+        whose socket's bit is set has its live sound faded out where it enters, the tuner's and Mute inputs' way (20 ms, no
+        click), so the thump of 48 V switching is never heard. Sockets are the rig's (the numbers in the act). PreampControl
+        sets it around each 48 V switch and lets go a few seconds later; never saved. Nothing set = not a sample changed (a check). */
+    void setSocketsHushed (juce::uint32 sockets) noexcept               { hushedSockets.store (sockets); }
+    juce::uint32 socketsHushed() const noexcept                         { return hushedSockets.load(); }
     /** Message thread: the channels that go silent under `guitars`, one bit each. */
     void setTunerChannels (juce::uint32 mask) noexcept                  { tunerChannels.store (mask); }
     juce::uint32 tunerChannelMask() const noexcept                      { return tunerChannels.load(); }
@@ -908,6 +914,7 @@ private:
     std::atomic<bool> musicRan { false };     // read by the limiter's meter too
     bool tuningNow = false, tuningGuitars = false, tuningGuitarsMain = false;
     std::atomic<bool> inputsOff { false };              // Mute inputs: read once a block by the audio thread
+    std::atomic<juce::uint32> hushedSockets { 0 };      // the 48V mute: one bit per rig socket, read once a block
     std::vector<float> duckGain, duckKey;       // the keyed compressor's gain for this block, and the key it listens to
     std::vector<float> tuneFeed;        // a guitar channel as the main mix hears it while tuning: its loops without its live sound
     std::vector<float> tuneDirect;      // the same for the sound crew's direct out (before the channel's processing)

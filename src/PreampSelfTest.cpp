@@ -289,6 +289,7 @@ void runPreampSelfTest (const std::function<void (bool, const juce::String&)>& c
 
         auto& mixer = engine.mixer();
         auto& preamps = engine.preamps();
+        preamps.phantomWaitMs = 0;      // these checks read the unit straight after a switch; the 48V mute has its own checks below
         mixer.setOn (true);
         auto s = defaultMixerSetup();
         for (auto& ch : s.channel)
@@ -427,10 +428,14 @@ void runPreampSelfTest (const std::function<void (bool, const juce::String&)>& c
             // A press while it listens stops it.
             cmd (R"({"op":"mix.ch","c":1,"key":"auto","value":true})");
             const auto stop = cmd (R"({"op":"mix.ch","c":1,"key":"auto","value":false})");
-            card->controls[autoSt].value = 6;
+            // Tom, 13 Dec 2026: stopped by a press, the 18i16 says "Root" and the button read "Auto: Root" for good. Now it
+            // goes back to plain Auto (no word), whatever the unit says; the report still has the unit's word.
+            card->controls[autoSt].value = 7;   // "Root"
             engine.tick();
-            const bool stopped = fine (stop) && card->controls[autoSw].value == 0 && preamps.autoWord (mixer.setup(), 1) == "Stopped"
-                                 && ! preamps.autoRunning (mixer.setup(), 1);
+            const bool stopped = fine (stop) && card->controls[autoSw].value == 0 && preamps.autoWord (mixer.setup(), 1).isEmpty()
+                                 && channelOf (api.state(), 1)["autoLast"].toString().isEmpty()
+                                 && preamps.reportText (mixer.setup()).contains ("Auto Gain last: Stopped (the unit said Root)")
+                                 && ! preamps.autoRunning (mixer.setup(), 1) && PreampControl::autoWordFor ("Root") == "Stopped";
 
             // A unit that never says it started, and a run that goes on far too long: "No answer", and the rig stops it.
             preamps.autoStartMs = 0;
@@ -458,7 +463,7 @@ void runPreampSelfTest (const std::function<void (bool, const juce::String&)>& c
 
             check (offered && started && ! fine (again) && quiet && took && reported && stopped && neverStarted && cutOff && refused && words,
                    "gain: Auto Gain starts the unit's own on a press and sends that preamp nothing while it listens; when it ends the Gain the unit chose is "
-                   "taken into the act and the page and report say how it ended (Set, Too quiet ...); a second press stops it; a unit that never starts or a "
+                   "taken into the act and the page and report say how it ended (Set, Too quiet ...); a second press stops it and the button says plain Auto again (never \"Auto: Root\"); a unit that never starts or a "
                    "run that never ends says No answer and is stopped; a socket without it refuses; nothing of it is saved");
         }
 
@@ -502,10 +507,10 @@ void runPreampSelfTest (const std::function<void (bool, const juce::String&)>& c
         const bool waits = card->controls[ScarlettPreamps::phantomControl (0)].value == 0 && card->controls[ScarlettPreamps::phantomControl (2)].value == 0
                              && card->controls[ScarlettPreamps::phantomControl (3)].value == 0 && card->writesTo ("Phantom") == phantomWrites + 1
                              && preamps.pendingPhantom() == std::vector<int> { 0, 2 } && preamps.phantomAskNumber() == askedOnce && askedOnce > 0
-                             && (int) question["n"] == askedOnce && question["text"].toString().startsWith ("48V will be active on In 1")
+                             && (int) question["n"] == askedOnce && question["text"].toString().startsWith ("48V on In 1") && question["text"].toString().endsWith (". Are you sure?")
                              && question["text"].toString().contains (" and In 3") && preamps.reportText (mixer.setup()).contains ("WAITING for Continue")
                              && card->controls[ScarlettPreamps::gainControl (3)].value == 20 && card->controls[ScarlettPreamps::instControl (0)].value == 0;
-        check (waits, "gain: an act that holds 48V on never switches it on by itself: it sets its Gains and Inst, switches off a 48V it holds off, and asks ONE question for all its inputs (\"48V will be active on In 1 ... and In 3\"), once");
+        check (waits, "gain: an act that holds 48V on never switches it on by itself: it sets its Gains and Inst, switches off a 48V it holds off, and asks ONE short question for all its inputs (\"48V on In 1 ... and In 3. Are you sure?\"), once");
 
         const auto go = cmd (R"({"op":"mix.phantomGo","value":true})");
         engine.tick();
@@ -552,6 +557,141 @@ void runPreampSelfTest (const std::function<void (bool, const juce::String&)>& c
                  && report.contains ("Controls found: Gain on 4, 48 V on 4, Inst on 2"),
                "gain: the report names the Scarlett's card, what it found, and each input's Gain, Inst and 48 V as the unit has them");
         juce::ignoreUnused (scarlett);
+    }
+
+    // ---- the 48V mute (Tom, 13 Dec 2026: "just have it mute the channel for a few seconds while 48 turns on") ----
+    {
+        AudioEngine engine;
+        engine.openSimulated (96000.0, 64, 16, 16);
+        engine.mixer().setPresetRoot (root.getChildFile ("Mixer"));
+        PedalInput pedal;
+        SongBook book (engine, songDir, presetDir);
+        RemoteApi api (engine, pedal, book);
+        const auto cmd = [&api] (const juce::String& json) { return api.command (juce::JSON::parse (json)); };
+
+        auto cardOwned = std::make_unique<PretendCard>();
+        auto* card = cardOwned.get();
+        auto scarlettOwned = std::make_unique<ScarlettPreamps> ("Scarlett 18i16 4th Gen", std::move (cardOwned));
+        scarlettOwned->lookAgainMs = 0;
+
+        auto& mixer = engine.mixer();
+        auto& preamps = engine.preamps();
+        preamps.phantomWaitMs = 40;
+        preamps.phantomHushMs = 300;
+        auto s = defaultMixerSetup();
+        for (auto& ch : s.channel)
+        {
+            ch.on = false;
+            for (auto& slot : ch.strip.slots) slot.on = false;
+        }
+        s.channel[0].on = s.channel[1].on = true;
+        s.channel[0].socket = 0;            // In 1: its 48 V switches
+        s.channel[1].socket = 1;            // In 2: must carry on untouched
+        mixer.setAll (s);
+        mixer.setOn (true);
+        preamps.setBackend (std::move (scarlettOwned));
+        engine.tick();
+        engine.tick();
+
+        // Socket 1 plays 1 kHz, socket 2 plays 700 Hz; every output is summed and each tone measured.
+        constexpr int n = 64;
+        constexpr double rate = 96000.0, twoPi = 6.283185307179586;
+        std::vector<std::vector<float>> ins (16, std::vector<float> (n)), outs (16, std::vector<float> (n));
+        std::vector<const float*> inP;
+        std::vector<float*> outP;
+        for (auto& v : ins)  inP.push_back (v.data());
+        for (auto& v : outs) outP.push_back (v.data());
+        juce::int64 t = 0;
+        const auto run = [&] (double seconds)
+        {
+            std::vector<float> sum;
+            for (int b = 0; b < (int) std::ceil (seconds * rate / n); ++b)
+            {
+                for (int i = 0; i < n; ++i)
+                {
+                    ins[0][(size_t) i] = (float) (0.1 * std::sin (twoPi * 1000.0 * (double) (t + i) / rate));
+                    ins[1][(size_t) i] = (float) (0.1 * std::sin (twoPi * 700.0 * (double) (t + i) / rate));
+                }
+                t += n;
+                engine.processBlock (inP.data(), 16, outP.data(), 16, n);
+                for (int i = 0; i < n; ++i)
+                {
+                    float x = 0.0f;
+                    for (auto& o : outs) x += o[(size_t) i];
+                    sum.push_back (x);
+                }
+            }
+            return sum;
+        };
+        const auto strength = [] (const std::vector<float>& x, double hz)
+        {
+            double re = 0.0, im = 0.0;
+            for (size_t i = 0; i < x.size(); ++i)
+            {
+                re += x[i] * std::cos (twoPi * hz * (double) i / rate);
+                im += x[i] * std::sin (twoPi * hz * (double) i / rate);
+            }
+            return 2.0 * std::sqrt (re * re + im * im) / (double) juce::jmax ((size_t) 1, x.size());
+        };
+        const auto wait = [&] (int ms)
+        {
+            juce::Thread::sleep (ms);
+            engine.tick();
+        };
+
+        run (0.3);
+        const auto base = run (0.2);
+        const double one = strength (base, 1000.0), two = strength (base, 700.0);
+        const bool nothingHushed = mixer.socketsHushed() == 0 && ! preamps.phantomHushing();
+
+        // Pressed on: the channel on In 1 goes silent FIRST, and only then is the unit told.
+        const auto on = cmd (R"({"op":"mix.ch","c":0,"key":"phantom","value":true,"sure":true})");
+        const bool hushedFirst = fine (on) && mixer.socketsHushed() == 1u && card->controls[ScarlettPreamps::phantomControl (0)].value == 0
+                                 && mixer.reportText().contains ("48V mute: In 1");
+        run (0.03);
+        wait (60);
+        const bool switched = card->controls[ScarlettPreamps::phantomControl (0)].value == 1 && mixer.socketsHushed() == 1u;
+        const auto quiet = run (0.2);
+        const double quietOne = strength (quiet, 1000.0), quietTwo = strength (quiet, 700.0);
+
+        // A few seconds later (300 ms here) the channel comes back by itself, as loud as before.
+        wait (350);
+        const bool letGo = mixer.socketsHushed() == 0 && ! preamps.phantomHushing() && ! mixer.reportText().contains ("48V mute");
+        run (0.2);
+        const auto back = run (0.2);
+        const double backOne = strength (back, 1000.0);
+
+        // Off is muted the same way; the act says off at once, the unit hears it once the fade is done.
+        const auto off = cmd (R"({"op":"mix.ch","c":0,"key":"phantom","value":false})");
+        const bool offHushed = fine (off) && mixer.socketsHushed() == 1u && mixer.setup().channel[0].phantom == 0
+                               && card->controls[ScarlettPreamps::phantomControl (0)].value == 1;
+        engine.tick();      // the rig's own off is waiting: the act's "off" must not send it again, nor ask anything
+        wait (60);
+        const bool offDone = card->controls[ScarlettPreamps::phantomControl (0)].value == 0 && card->writesTo ("Phantom") == 2
+                             && preamps.pendingPhantom().empty();
+        wait (350);
+
+        check (nothingHushed && one > 0.05 && two > 0.05 && hushedFirst && switched && quietOne < 1.0e-4 && std::abs (quietTwo / two - 1.0) < 0.01
+                 && letGo && std::abs (backOne / one - 1.0) < 0.01 && offHushed && offDone && mixer.socketsHushed() == 0,
+               "gain: the 48V mute: pressing 48V silences that input's channel BEFORE the unit is told (left " + juce::String (juce::Decibels::gainToDecibels (quietOne / one), 1)
+                   + " dB), another input carries on as loud, the channel comes back by itself a few seconds later as loud as before, switching off is muted the "
+                   + "same way, and each switch reaches the unit once");
+
+        // Continue on an act's question mutes every input it switches.
+        auto wants = mixer.setup();
+        wants.channel[1].phantom = 1;
+        mixer.setAll (wants);
+        mixer.setOn (true);
+        engine.tick();
+        const bool asked = preamps.pendingPhantom() == std::vector<int> { 1 };
+        const auto go = cmd (R"({"op":"mix.phantomGo","value":true})");
+        const bool goHushed = fine (go) && mixer.socketsHushed() == 2u && card->controls[ScarlettPreamps::phantomControl (1)].value == 0;
+        wait (60);
+        const bool goDone = card->controls[ScarlettPreamps::phantomControl (1)].value == 1 && preamps.pendingPhantom().empty()
+                            && api.live()["ask48"].isVoid();
+        wait (350);
+        check (asked && goHushed && goDone && mixer.socketsHushed() == 0 && ! mixer.actText().contains ("hush"),
+               "gain: Continue on the act's 48V question mutes each input's channels first too, then switches, then lets them back");
     }
 
     // ---- Gain is the interface's knob: it changes no sample inside the rig ----

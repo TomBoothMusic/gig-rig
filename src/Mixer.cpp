@@ -2775,6 +2775,14 @@ juce::String Mixer::reportText() const
     t << "FOH fader: " << dbText (now.fohDb) << (fohMute.load() ? ", MUTED (the main mix and the fills are silent, break music and Bluetooth too; monitors and in-ears stay live)" : ", not muted")
       << " (over the main mix and both fills; a fill that follows the main mix takes it between the main output's compressors and its EQ)\n";
     t << "Mute inputs: " << (inputsOff.load() ? "ON (every channel's live sound is silent; loops, break music and Bluetooth carry on)" : "off") << "\n";
+    if (const auto h = hushedSockets.load(); h != 0)
+    {
+        juce::StringArray on;
+        for (int s = 0; s < numMixSockets; ++s)
+            if ((h >> s & 1u) != 0)
+                on.add (inputs::label (s));
+        t << "48V mute: " << on.joinIntoString (", ") << " (silent for a few seconds while 48 V switches)\n";
+    }
 
     // Tom's own fader banks (5 Dec 2026): which faders the page draws together. They change no sound.
     if (banks.empty())
@@ -3079,6 +3087,7 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
         loopFeed[(size_t) s] = feed[s];
 
     const bool inputsOffNow = inputsOff.load (std::memory_order_relaxed);
+    const juce::uint32 hushNow = hushedSockets.load (std::memory_order_relaxed);
 
     for (int c = 0; c < numMixChannels; ++c)
     {
@@ -3100,7 +3109,8 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
         float start, step;
         // The tuner: a guitar's live sound fades out here, before anything hears it (20 ms, no click).
         // Mute inputs (a set break) silences every channel's live sound in the same place and the same way.
-        const bool tuning = inputsOffNow || (tuningGuitars && (tunerChannels.load (std::memory_order_relaxed) & (1u << c)) != 0);
+        // The 48V mute silences the channels on a socket whose 48 V is switching, the same way (PreampControl).
+        const bool tuning = inputsOffNow || (plugged && (hushNow >> socket & 1u) != 0) || (tuningGuitars && (tunerChannels.load (std::memory_order_relaxed) & (1u << c)) != 0);
         ch.trimG.advance (tuning ? 0.0f : ch.trim.load (std::memory_order_relaxed), tuning || ch.tunedOut ? fastStep * 0.5f : fastStep * 4.0f, n, start, step);
         ch.tunedOut = tuning || (ch.tunedOut && ch.trimG.now < ch.trim.load (std::memory_order_relaxed));
         for (int i = 0; i < n; ++i)

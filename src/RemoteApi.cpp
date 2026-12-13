@@ -1164,8 +1164,9 @@ juce::var RemoteApi::ask48() const
     auto* o = new juce::DynamicObject();
     o->setProperty ("n", engine.preamps().phantomAskNumber());
     o->setProperty ("s", sockets);
-    o->setProperty ("text", "48V will be active on " + where.joinIntoString (", ", 0, where.size() - 1)
-                              + (where.size() > 1 ? " and " + where[where.size() - 1] : where[0]) + ".");
+    // Short, as a desk asks (Tom, 13 Dec 2026): "48V on In 2 (Vocal). Are you sure?"
+    o->setProperty ("text", "48V on " + where.joinIntoString (", ", 0, where.size() - 1)
+                              + (where.size() > 1 ? " and " + where[where.size() - 1] : where[0]) + ". Are you sure?");
     return juce::var (o);
 }
 
@@ -2347,7 +2348,7 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
     {
         if (engine.preamps().pendingPhantom().empty())
             return "No 48 V is waiting to be switched on.";
-        answer = engine.preamps().answerPhantom ((bool) c.getProperty ("value", false));
+        answer = engine.preamps().answerPhantom (engine.mixer(), (bool) c.getProperty ("value", false));
         return {};
     }
 
