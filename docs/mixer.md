@@ -386,7 +386,7 @@ against a pretend interface):
 - Gain never changes a sum inside the rig: a rig that sets a Gain sends every return exactly what a
   rig with no control sends. Only the interface's own preamp changes.
 - **48 V** (phantom power) is saved with the act since 12 December, but the rig never switches it on by itself:
-  loading an act that wants it asks once, "48V will be active on In 1", Continue (see below).
+  loading an act that wants it asks once, "48V on In 1. Are you sure?", Continue (see below).
 
 **The report** has a **PREAMP GAIN** part: "no control", or the interface's name and each socket's
 Gain, Inst and 48 V. A channel's line in the MIXER part adds `preamp gain` and `Line` or `Inst` once saved.
@@ -416,11 +416,16 @@ although its act still says socket 8.
 - **Inst** switches that input between line level and instrument level (the electric on input 1). It is **saved with the
   act** like Gain (`inst=` in the channel's part of the file, written only once set); never set, the input is left as it is.
 - **48V** lights red while on (it shows the Scarlett's own state, read back). **Pressing it to switch on always asks first**
-  ("Switch 48 V on for In 3? ..."): condenser mics need it, it can harm a ribbon mic, and some line gear does not want it.
-  Pull the channel down first, it thumps. Switching off asks nothing. **Since 12 December (Tom's change) 48V is saved with the
+  ("48V on In 3. Are you sure?", short as a desk asks: Tom, 13 December 2026). Switching off asks nothing.
+  - **The 48V mute** (Tom, 13 December 2026: "just have it mute the channel for a few seconds while 48 turns on"). Every time
+    the rig switches 48V, on or off, it first fades out every channel on that input (the live sound only, the tuner's way: no
+    click), waits a moment for the fade, switches, and lets the channels back in about three seconds later. So there is no
+    need to pull the fader down, and the thump is not heard. Loops, other channels and the break music carry on. The report
+    shows "48V mute:" while it is on. It is never saved. Pressing the 48V button on the Scarlett itself cannot be muted ahead:
+    the rig only hears about it afterwards. **Since 12 December (Tom's change) 48V is saved with the
   act** (`phantom=` in the channel's part of the file, written only once set):
   - **Loading an act that wants 48V on** (or the rig starting with one) **never switches it on by itself.** Every screen shows
-    one question for all the inputs that want it: **"48V will be active on In 1 (Vocal) and In 3. Continue"**. **Continue**
+    one question for all the inputs that want it: **"48V on In 1 (Vocal) and In 3. Are you sure?"**. **Continue**
     switches them on; **Not now** leaves them off until you press that channel's 48V (or the app starts again).
   - An act that has 48V **off** switches it off at once, with no question.
   - The **48V button on the Scarlett itself** is taken into the act, like its gain knob.
@@ -443,7 +448,7 @@ although its act still says socket 8.
   the show: the button reads **Listening** while the unit listens (about ten seconds), and the unit sets its Gain itself. When
   it is done, the Gain it chose goes into the act as if you had set it on the page (so save the act to keep it), and the button
   says how it ended: **Auto: Set** (done), **Too quiet** (nothing loud enough heard), **Too loud**, **At max** or **At min** (the
-  Gain needed is past the end of the unit's range), **Stopped** (pressed again, or AUTO on the unit), **No answer** (the unit never
+  Gain needed is past the end of the unit's range), **Stopped** (AUTO on the unit; stopped by a second press on the page the button just says **Auto** again, Tom, 13 December 2026, and the Scarlett's word for that, "Root", is never shown), **No answer** (the unit never
   said it started, or it ran over 30 seconds and the rig stopped it). Pressing it while it listens stops it. Nothing of it is
   saved: only the Gain it leaves. While it listens the rig sends that input no Gain, because a send would stop it. It never
   touches 48V, Inst, Air or Safe.

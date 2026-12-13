@@ -1056,13 +1056,14 @@ GR.startCheckAtPowerOn = startCheckAtPowerOn;
 // ---- the one 48 V question (Tom, 12 Dec 2026: "a popup that says 48v will be active on input 1. Continue") ----
 // Live "ask48" is there while an act (or the rig's memory at a start) wants 48 V on where the interface has it off. The rig
 // never switches it on by itself: every screen asks once per number n, and Continue (or Not now) answers for all of them.
+// Since 13 Dec 2026 (Tom) the question is short, and the rig mutes the channels on those inputs by itself while 48 V switches.
 let ask48Seen = 0;
 function askPhantom (l)
 {
     const a = l && l.ask48;
     if (! a || ! a.n || a.n === ask48Seen) return;
     ask48Seen = a.n;
-    GR.ask (a.text + ' Pull those channels down first: it thumps.', 'Continue',
+    GR.ask (a.text, 'Continue',
         () => GR.send ({ op: 'mix.phantomGo', value: true }, true),
         { title: '48 V', danger: true, no: 'Not now', onNo: () => GR.send ({ op: 'mix.phantomGo', value: false }, true) });
 }

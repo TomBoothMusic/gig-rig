@@ -731,8 +731,8 @@ function preampSwitches (c)
         onclick: () =>
         {
             if (ch.phantom) { GR.send ({ op: 'mix.ch', c, key: 'phantom', value: false }, true).then (after); return; }
-            GR.ask ('Switch 48 V on for ' + GR.inName (ch.socket) + '? Condenser mics need it. It can harm a ribbon mic, and some line gear does not want it. '
-                    + 'Pull the channel down first: it thumps.', '48V on',
+            // Tom, 13 Dec 2026: a plain "Are you sure?" as a desk asks; the rig mutes the channel by itself while 48 V switches.
+            GR.ask ('48V on ' + GR.inName (ch.socket) + '. Are you sure?', '48V on',
                 () => GR.send ({ op: 'mix.ch', c, key: 'phantom', value: true, sure: true }, true).then (after), { title: '48 V', danger: true });
         } }, '48V') : null;
 
