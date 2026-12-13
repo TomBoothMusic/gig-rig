@@ -52,9 +52,27 @@ GR.codeFor = (fn, track) =>
     return track >= 0 ? track * 26 + fn.index + 1 : 157 + fn.index;
 };
 
+/** The looper's inputs for a track: Tom's own five, every other mixer input (named as its channel strip is now: "Bianca
+ *  vocal"), and any socket the track holds that no channel of this act is on (by its In name, "gone": it records silence).
+ *  Since 14 Dec 2026 a track can hold any socket by its number (bit 1 << (8 + socket - 1), src/Looper.h). */
+GR.loopSources = (inputs) =>
+{
+    const known = GR.state.sources || [];
+    const all = known.slice();
+    for (let k = 0; k < 16; ++k)
+    {
+        const bit = 1 << (8 + k);
+        if ((inputs & bit) && ! known.some ((s) => s.bit === bit))
+            all.push ({ bit, name: 'socket ' + (k + 1), label: GR.inName (k + 1), socket: k + 1, gone: true });
+    }
+    return all;
+};
+/** What a source is called on the screens. */
+GR.sourceLabel = (s) => s.label || (s.name.charAt (0).toUpperCase() + s.name.slice (1));
+
 GR.sourceNames = (inputs) =>
 {
-    const names = GR.state.sources.filter ((s) => inputs & s.bit).map ((s) => s.name);
+    const names = GR.loopSources (inputs).filter ((s) => inputs & s.bit).map ((s) => s.label || s.name);
     return names.length ? names.join (' + ') : 'nothing';
 };
 
@@ -70,7 +88,7 @@ GR.inChoices = (count) =>
 };
 
 /** How many loops side by side a track keeps: one for each socket it listens to. */
-GR.lanesFor = (inputs) => new Set (GR.state.sources.filter ((s) => inputs & s.bit).map ((s) => s.socket)).size;
+GR.lanesFor = (inputs) => new Set (GR.loopSources (inputs).filter ((s) => inputs & s.bit).map ((s) => s.socket)).size;
 
 const stateWords = ['Empty', 'Waiting', 'Recording', 'Finishing', 'Playing', 'Overdubbing', 'Stopping', 'Stopped'];
 const stateClass = ['empty', 'armed', 'rec', 'rec', 'play', 'dub', 'stopping', 'stopped'];

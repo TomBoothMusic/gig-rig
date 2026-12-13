@@ -139,6 +139,30 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                  && state["songs"].size() == book.numEntries() && state["layout"]["tracks"].size() == numLoopTracks && state["layout"]["banks"][1].size() == 9
                  && state["mixer"]["channels"].size() == numMixChannels && state["effects"]["chains"].size() > 0 && state["functions"].size() == (int) layout::functionChoices().size(),
                "remote: the state the page is given has the songs, the looper layout, the effects chains and the mixer");
+        {
+            // The Build page's inputs (Tom, 14 Dec 2026): every other mixer input, named as its channel strip is now, kept by its socket.
+            const auto findBit = [&api] (int bit)
+            {
+                const auto st = api.state();
+                if (const auto* list = st["sources"].getArray())
+                    for (const auto& src : *list)
+                        if ((int) src["bit"] == bit)
+                            return src;
+                return juce::var();
+            };
+            const auto duo = findBit (rcSocketBit (0));
+            const bool named = duo.isObject() && duo["label"].toString() == "Duo vocal" && (int) duo["channel"] == 6 && (bool) duo["off"]
+                               && (int) duo["socket"] == 1 && ! findBit (rcSocketBit (5)).isObject();     // socket 6 is Tom's own vocal, listed once
+            auto ch = engine.mixer().setup().channel[5];
+            ch.name = "Bianca vocal";                   // as the page's mix.name does (not sent here: the commands below are counted)
+            engine.mixer().setChannel (5, ch);
+            const auto after = findBit (rcSocketBit (0));
+            check (named && after["label"].toString() == "Bianca vocal" && (int) after["bit"] == rcSocketBit (0),
+                   "remote: the Build page lists the duo partner's inputs by their channel names, and a renamed channel keeps its place in a layout");
+            ch.name = "Duo vocal";
+            engine.mixer().setChannel (5, ch);
+        }
+
         check (has (live, { "looper", "load", "late", "open" }) && live["looper"]["tracks"].size() == numLoopTracks && ! live.hasProperty ("mix"),
                "remote: the live part has the six tracks, and no mixer meters while the mixer is off");
 

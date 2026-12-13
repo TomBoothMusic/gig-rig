@@ -281,6 +281,11 @@ juce::String sourceWords (int rcInputs)
         if ((rcInputs & sourceBits[s]) != 0)
             parts.add (sourceNames[s]);
 
+    // Any other socket by its number (14 Dec 2026). THE WORD "socket" IS SAVED IN SONG FILES: never change it.
+    for (int k = 0; k < numLoopSocketBits; ++k)
+        if ((rcInputs & rcSocketBit (k)) != 0)
+            parts.add ("socket " + juce::String (k + 1));
+
     return parts.isEmpty() ? juce::String ("nothing") : parts.joinIntoString (" + ");
 }
 
@@ -300,6 +305,15 @@ bool sourcesFromWords (const juce::String& words, int& rcInputs)
             for (int s = 0; s < 7; ++s)
                 if (squash (sourceNames[s]) == squash (p))
                     bit = sourceBits[s];
+
+            if (bit == 0 && squash (p).startsWith ("socket"))
+            {
+                const auto digits = squash (p).substring (6);
+                const int n = digits.containsOnly ("0123456789") && digits.isNotEmpty() ? digits.getIntValue() : 0;
+
+                if (n >= 1 && n <= numLoopSocketBits)
+                    bit = rcSocketBit (n - 1);
+            }
 
             if (bit == 0)
                 return false;
@@ -533,7 +547,7 @@ juce::String fromJson (const juce::var& v, SongSetup& song)
     {
         const auto& j = tracks->getReference (t);
         auto& tr = s.track[(size_t) t];
-        tr.rcInputs = (int) j.getProperty ("inputs", 0) & 127;
+        tr.rcInputs = (int) j.getProperty ("inputs", 0) & (127 | rcAllSocketBits);
         tr.bars = juce::jlimit (0, 64, (int) j.getProperty ("bars", 0));
         tr.stopMode = (StopMode) juce::jlimit (0, 2, (int) j.getProperty ("stop", 0));
         tr.returnMode = (ReturnMode) juce::jlimit (0, 2, (int) j.getProperty ("ret", 0));
