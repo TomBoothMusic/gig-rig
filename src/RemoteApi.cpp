@@ -3075,6 +3075,42 @@ juce::var RemoteApi::command (const juce::var& c)
         return failed ("The rig is locked. Hold Unlock to carry on.");
     }
 
+    // The rig's own Wi-Fi password (Tom, 13 Dec 2026; docs/rig-wifi.md): shown and changed ONLY on the rig's own screen. The
+    // server marks a request that came from this computer with "_here" (and takes the word away from any other), so a tablet
+    // or phone, or anyone else on the home Wi-Fi, never sees it or changes it. Nothing here is kept, logged or put in the state.
+    if (op == "wifi.show" || op == "wifi.password")
+    {
+        if (! (bool) c.getProperty ("_here", false))
+            return failed ("The Wi-Fi password is shown and changed only on the rig's own screen.");
+
+        if (op == "wifi.show")
+        {
+            const auto secret = wifiShow != nullptr ? wifiShow() : rigwifi::showHere();
+
+            if (! secret.ok)
+                return failed (secret.error);
+
+            auto result = ok();
+            auto* o = result.getDynamicObject();
+            o->setProperty ("name", secret.name);
+            o->setProperty ("password", secret.password);
+            o->setProperty ("code", secret.codeBase64);
+            return result;
+        }
+
+        bool restarting = false;
+        const auto pw = c.getProperty ("password", {}).toString();
+        const auto problem = rigwifi::passwordProblem (pw);
+        const auto why = problem.isNotEmpty() ? problem
+                       : wifiSet != nullptr ? wifiSet (pw, restarting) : rigwifi::setHere (pw, restarting);
+
+        if (why.isNotEmpty())
+            return failed (why);
+
+        return ok (restarting ? "Password changed. The hotspot starts again with it in a few seconds: join it again with the new password."
+                              : "Password changed. The hotspot uses it from its next start.");
+    }
+
     // A touch on the board's own screen: lights a dimmed main screen up for a while (docs/brightness.md). Nothing a window shows changes.
     if (op == "bright.wake")
     {

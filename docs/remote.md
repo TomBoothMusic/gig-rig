@@ -55,7 +55,8 @@ computer with no network on it). Windows hands these to the app along with the r
 app now leaves them out of the list and names them in the report instead.
 
 **Away from home** the rig computer can make its own Wi-Fi so the tablet always reaches it, at the same address as at
-home: `docs/rig-wifi.md` (13 Dec 2026).
+home: `docs/rig-wifi.md` (13 Dec 2026). Its password and a join code are on the Rig screen's **Wi-Fi** card, on the rig's own
+screen only.
 
 **There is no password.** Anyone on the same network who knows the address can open the page
 and move a fader. Use it on your own Wi-Fi or the rig's own network, never on a venue's guest
@@ -746,6 +747,8 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `audio.inputs` | `layout` `"scarlett"` or `"straight"`: the **Scarlett inputs** switch (12 Dec 2026, `src/InputPatch.h`, `docs/linux-setup.md` "The Scarlett's inputs"). Kept in `input-patch.txt`; acts at once on a Scarlett that is open, else kept for when one is |
 | `audio.tests` | Reads both tests. The answer has `tests`: `measuring`, `status`, `rate`, `buffer`, `ins`, `outs`, `latency` (one row per size: `buffer`, `rate`, `pings`, `driverMs`, `heard`, `ms`, `input`, `analogue`, `dropouts`, `problem`) and `glitch` (`on`, `state`, `input`, `analogue`, `glitches`, `breaks`, `seconds`, `lostSeconds`, `levelDb`, `only`: the input asked for, 1 to 16, or 0). Changes nothing |
 | `spare.mark` | **Mark as good**: copy the whole system as it is now to the spare drive (`docs/spare-drive.md`). Takes nothing else: whatever more the page sends is not read, and the one thing started is fixed in the rig. Refused when no spare drive is set up, while a copy runs, while recording or a virtual soundcheck, and when the computer is running from the spare |
+| `wifi.show` | The rig's own hotspot: answers `name`, `password` and `code` (a join code, an SVG picture in base64, empty without qrencode). **Only for the rig's own screen** (a request from this computer, 127.x; the server sets `_here` and overwrites whatever the page sent): any other device is refused. Never kept or logged (`docs/rig-wifi.md`, "The password: on the rig's own screen") |
+| `wifi.password` | `password` (8 to 63 ordinary letters, numbers or signs, no space at either end): the hotspot's new password. Same rule: only from the rig's own screen. A hotspot that is on starts again with it a few seconds later |
 | `recover.keep` | `on`: crash recovery's **Keep loops** (`docs/crash-recovery.md`). Off removes every kept loop from the drive at once. Remembered in `recovery.txt` |
 | `pages.set` | `key`, `value`: the page turner (`docs/page-turner.md`). Keys: `on`, `output` (empty = the rig's own page turner, otherwise a name from the state's `pages.outputs`), `kind` (`"cc"`, `"note"` or `"program"`), `channel` (1 to 16), `first` (the number of the first of the four messages), `songs` (`"automatic"`, `"songbook"` or `"rig"`) |
 | `pages.turn` | `action`: 1 page down, 2 page up, 3 next song, 4 previous song, as the PAGE switch asks for them. The answer's note says what became of it |

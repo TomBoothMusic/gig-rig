@@ -41,7 +41,9 @@ struct Result
 };
 
 /** Runs a program with its words, waits for it up to the limit, and gives back what it said. The first word is looked
-    for along the PATH. Nothing is passed through a shell unless the caller names one. */
-Result run (const juce::StringArray& words, int limitMs);
+    for along the PATH. Nothing is passed through a shell unless the caller names one. `input` (a few lines at most) is
+    what the program reads; empty, it reads nothing (on Windows it always reads nothing). Give a secret there, never as
+    one of the words: words are visible to every program on the computer while it runs. */
+Result run (const juce::StringArray& words, int limitMs, const juce::String& input = {});
 
 } // namespace gigrig::launch

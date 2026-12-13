@@ -1,5 +1,6 @@
 #include "RigWifi.h"
 #include "RemoteServer.h"
+#include "Launch.h"
 
 namespace gigrig
 {
@@ -33,7 +34,31 @@ namespace rigwifi
         }
     }
 
-    Reading read (const juce::File& conf, const juce::File& state, int remotePort, juce::int64 nowMs)
+    int countNeighbours (const juce::String& arpTable, const juce::String& device)
+    {
+        // /proc/net/arp: "IP address  HW type  Flags  HW address  Mask  Device", one line each; flags 0x2 = answered lately.
+        int n = 0;
+
+        if (device.isEmpty())
+            return 0;
+
+        for (const auto& l : juce::StringArray::fromLines (arpTable))
+        {
+            const auto w = juce::StringArray::fromTokens (l, " \t", "");
+            juce::StringArray words;
+
+            for (const auto& x : w)
+                if (x.isNotEmpty())
+                    words.add (x);
+
+            if (words.size() >= 6 && words[2] == "0x2" && words[5] == device)
+                ++n;
+        }
+
+        return n;
+    }
+
+    Reading read (const juce::File& conf, const juce::File& state, int remotePort, juce::int64 nowMs, const juce::String& arpTable)
     {
         Reading r;
 
@@ -50,9 +75,20 @@ namespace rigwifi
             address = valueOf (c, "address", "=");
 
         const auto page = "http://" + address + ":" + juce::String (remotePort > 0 ? remotePort : RemoteServer::defaultPort);
-        const auto joined = valueOf (s, "joined", ":");
-        const auto why = valueOf (s, "why", ":");
         r.now = valueOf (s, "now", ":");
+        auto joined = valueOf (s, "joined", ":");
+
+        // The script writes its count only now and then (and not at all while a test runs without its service, 13 Dec 2026:
+        // Tom's tablet was on the hotspot and the line said nothing had joined). The computer's own list of devices it has
+        // heard from on the Wi-Fi lately is read here too, and the larger count wins.
+        if (r.now == "hotspot" || r.now == "trying")
+        {
+            const int seen = countNeighbours (arpTable, valueOf (s, "device", ":"));
+
+            if (seen > joined.getIntValue())
+                joined = juce::String (seen);
+        }
+        const auto why = valueOf (s, "why", ":");
 
         const auto joinedText = [&joined]
         {
@@ -114,7 +150,12 @@ namespace rigwifi
     Reading readHere (int remotePort, juce::int64 nowMs)
     {
        #if JUCE_LINUX
-        return read (juce::File ("/etc/gigrig-wifi/wifi.conf"), juce::File ("/run/gigrig-wifi/state.txt"), remotePort, nowMs);
+        const juce::File conf ("/etc/gigrig-wifi/wifi.conf");
+
+        if (! conf.existsAsFile())
+            return {};
+
+        return read (conf, juce::File ("/run/gigrig-wifi/state.txt"), remotePort, nowMs, juce::File ("/proc/net/arp").loadFileAsString());
        #else
         juce::ignoreUnused (remotePort, nowMs);
         return {};
@@ -124,6 +165,123 @@ namespace rigwifi
     juce::String reportText (const Reading& r)
     {
         return "RIG WI-FI: " + (r.setUp ? r.text : juce::String ("not set up on this computer (linux/rig-wifi.sh, docs/rig-wifi.md).")) + "\n";
+    }
+
+    namespace
+    {
+        const char* const helper = "/usr/local/sbin/gigrig-wifi";
+
+        juce::String whyNotRun (bool started, bool finished, const juce::String& said)
+        {
+            if (! started)
+                return "The Wi-Fi helper could not be started.";
+
+            if (! finished)
+                return "The Wi-Fi helper did not answer in time.";
+
+            if (said.containsIgnoreCase ("password is required") || said.containsIgnoreCase ("not allowed")
+                || said.containsIgnoreCase ("may not run"))
+                return "The app is not allowed to do this yet. In a Terminal: sudo ~/gig-rig-code/linux/rig-wifi.sh setup";
+
+            if (said.containsIgnoreCase ("command not found") || said.containsIgnoreCase ("No such file"))
+                return "The rig's own Wi-Fi is not set up on this computer (docs/rig-wifi.md).";
+
+            return {};
+        }
+
+        juce::String errorLine (const juce::String& said)
+        {
+            for (const auto& l : juce::StringArray::fromLines (said))
+                if (l.startsWith ("error:"))
+                    return l.substring (6).trim();
+
+            return {};
+        }
+    }
+
+    Secret parseShow (const juce::String& said, bool started, bool finished, int exitCode)
+    {
+        Secret s;
+        s.error = whyNotRun (started, finished, said);
+
+        if (s.error.isNotEmpty())
+            return s;
+
+        for (const auto& l : juce::StringArray::fromLines (said))
+        {
+            if (l.startsWith ("name: "))            s.name = l.substring (6);
+            else if (l.startsWith ("password: "))   s.password = l.substring (10);
+            else if (l.startsWith ("code: "))       s.codeBase64 = l.substring (6).trim();
+        }
+
+        s.ok = exitCode == 0 && s.password.isNotEmpty();
+
+        if (! s.ok)
+        {
+            s.password = {};
+            s.codeBase64 = {};
+            s.error = errorLine (said);
+
+            if (s.error.isEmpty())
+                s.error = "The Wi-Fi helper did not give the password.";
+        }
+
+        return s;
+    }
+
+    juce::String passwordProblem (const juce::String& pw)
+    {
+        if (pw.length() < 8)    return "The password needs at least 8 letters.";
+        if (pw.length() > 63)   return "The password can be at most 63 letters.";
+
+        for (auto ch : pw)
+            if (ch < 0x20 || ch > 0x7e)
+                return "Only ordinary letters, numbers and signs (no accents or emoji).";
+
+        if (pw.startsWithChar (' ') || pw.endsWithChar (' '))
+            return "The password cannot start or end with a space.";
+
+        return {};
+    }
+
+    Secret showHere()
+    {
+       #if JUCE_LINUX
+        const auto r = launch::run ({ "sudo", "-n", helper, "app-show" }, 8000);
+        return parseShow (r.said, r.started, r.finished, r.exitCode);
+       #else
+        Secret s;
+        s.error = "The rig's own Wi-Fi is only on the rig computer.";
+        return s;
+       #endif
+    }
+
+    juce::String setHere (const juce::String& password, bool& restarting)
+    {
+        restarting = false;
+        const auto problem = passwordProblem (password);
+
+        if (problem.isNotEmpty())
+            return problem;
+
+       #if JUCE_LINUX
+        const auto r = launch::run ({ "sudo", "-n", helper, "app-password" }, 15000, password + "\n");
+        const auto why = whyNotRun (r.started, r.finished, r.said);
+
+        if (why.isNotEmpty())
+            return why;
+
+        if (r.exitCode == 0 && r.said.contains ("ok"))
+        {
+            restarting = r.said.contains ("restarting");
+            return {};
+        }
+
+        const auto e = errorLine (r.said);
+        return e.isNotEmpty() ? e : juce::String ("The password was not changed.");
+       #else
+        return "The rig's own Wi-Fi is only on the rig computer.";
+       #endif
     }
 }
 

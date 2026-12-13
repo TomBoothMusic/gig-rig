@@ -15,6 +15,12 @@
 #   sudo linux/rig-wifi.sh always  at each start: always the hotspot (then Claude reaches the rig only by a network cable)
 #   sudo linux/rig-wifi.sh never   no hotspot at all (back to how it was before; the home Wi-Fi comes back now)
 #   sudo linux/rig-wifi.sh remove  undo everything this script made (the way back); your own Wi-Fi set-ups are never touched
+#   sudo linux/rig-wifi.sh band 5  for a venue whose 2.4 GHz is packed: try 5 GHz first (band 2.4 = the usual, back again)
+#   sudo linux/rig-wifi.sh password  change the hotspot's password (asks for it; or the app's Wi-Fi card on the rig's own screen)
+#
+# What the app may run as root with no password (one sudo rule, written by setup; nothing the app sends is part of the words):
+#   gigrig-wifi app-show       the name, the password and a join code (an SVG picture, base64) for the rig's OWN screen
+#   gigrig-wifi app-password   a new password read from the first line of what it is given (never from its words)
 #
 # THE RULES (do not weaken them, a later Claude: the rig computer is reached by Claude over the home Wi-Fi):
 #   1. Nothing here ever deletes or changes a Wi-Fi set-up it did not make. Its own two are named "GigRig hotspot ...".
@@ -41,6 +47,7 @@ UNIT="$ROOT/etc/systemd/system/gigrig-wifi.service"
 MODPROBE="$ROOT/etc/modprobe.d/gigrig-wifi.conf"
 DNSMASQ="$ROOT/etc/NetworkManager/dnsmasq-shared.d/gigrig-wifi.conf"
 HOSTS="$ROOT/etc/hosts"
+SUDOERS="$ROOT/etc/sudoers.d/gigrig-wifi"
 LOG="$ROOT/var/log/gigrig-wifi.log"
 CON5="GigRig hotspot 5 GHz"
 CON24="GigRig hotspot 2.4 GHz"
@@ -146,15 +153,33 @@ state_get() { [ -f "$STATE" ] && sed -n "s/^$1: //p" "$STATE" | head -n 1 || tru
 
 band_of() { [ "$1" = "$CON5" ] && echo "5 GHz" || echo "2.4 GHz"; }
 
-# Bring the hotspot up: 5 GHz first, 2.4 GHz if the chip or the country will not have it. Returns 1 if neither would.
+# The quietest of the three 2.4 GHz channels that do not overlap (1, 6, 11), from a scan made just before the hotspot
+# starts (Tom, 13 Dec 2026: 2.4 GHz for its reach through a crowd). Every network heard counts against its own channel and
+# the ones within four of it, the stronger the more. Prints 1, 6 or 11 (6 when nothing could be heard).
+quietest_channel() {
+    local dev="$1" heard
+    heard="$(nmcli -t -f CHAN,SIGNAL device wifi list ifname "$dev" --rescan yes 2>/dev/null || true)"
+    awk -F: 'BEGIN { s[1] = 0; s[6] = 0; s[11] = 0 }
+             $1 ~ /^[0-9]+$/ && $1 <= 14 { for (c in s) { d = $1 - c; if (d < 0) d = -d; if (d <= 4) s[c] += 1 + $2 / 20 } }
+             END { best = 6; for (c in s) if (s[c] < s[best] || (s[c] == s[best] && c + 0 < best)) best = c + 0; print best }' <<< "$heard"
+}
+
+# Bring the hotspot up. 2.4 GHz on its quietest channel (the usual, "band = 2.4"); with "band = 5" (a venue whose 2.4 GHz is
+# packed: sudo linux/rig-wifi.sh band 5) 5 GHz first and 2.4 GHz if the chip will not have it (the W1's MT7922 refused 5 GHz on
+# 13 Dec 2026: "Failed to start AP functionality"). Returns 1 if none would.
 start_hotspot() {   # start_hotspot now-word [until]
-    local dev c said=""
+    local dev c said="" ch list
     dev="$(wifi_dev)"
     [ -n "$dev" ] || { write_state failed "No Wi-Fi in this computer was found."; return 1; }
-    for c in "$CON5" "$CON24"; do
+    if [ "$(conf_get band)" = 5 ]; then list=("$CON5" "$CON24"); else list=("$CON24"); fi
+    for c in "${list[@]}"; do
+        if [ "$c" = "$CON24" ]; then
+            ch="$(quietest_channel "$dev")"
+            nmcli connection modify id "$CON24" 802-11-wireless.channel "$ch" > /dev/null 2>&1 || true
+        fi
         if said="$(timeout 60 nmcli --wait 40 connection up id "$c" ifname "$dev" 2>&1)"; then
-            logline "hotspot on: $c"
-            write_state "$1" "" "$(band_of "$c")" "${2:-}"
+            logline "hotspot on: $c${ch:+, channel $ch}"
+            write_state "$1" "" "$(band_of "$c")${ch:+, channel $ch}" "${2:-}"
             return 0
         fi
         logline "hotspot $c would not start: $(echo "$said" | tail -n 1)"
@@ -252,12 +277,13 @@ boot() {
                 fi
             fi
         elif [ "$(state_get now)" = trying ]; then
-            :                   # a test: its own timer brings home back
+            # a test: its own timer brings home back; only the count of joined devices is kept fresh
+            [ -n "$(hotspot_active)" ] && write_state trying "" "$(state_get band)" "$(state_get until)"
         elif [ -z "$(hotspot_active)" ]; then
             if [ -n "$(home_active)" ]; then write_state home
             else logline "hotspot was off: starting it again"; start_hotspot hotspot || true; fi
         else
-            write_state hotspot "" "$(band_of "$(hotspot_active)")"
+            write_state hotspot "" "$(state_get band)"
             if [ "$mode" = auto ] && [ "$(state_get joined)" = 0 ] && [ -n "$(home_ssids)" ] \
                && [ $((SECONDS - started)) -lt "$LOOK_FOR" ] && [ $((SECONDS - last)) -ge "$LOOK_EVERY" ]; then
                 last=$SECONDS
@@ -266,6 +292,103 @@ boot() {
         fi
         [ "$ROUNDS" -gt 0 ] && [ "$round" -ge "$ROUNDS" ] && return 0
     done
+}
+
+# ---- the password ----
+# A good password for WPA2: 8 to 63 ordinary letters, numbers, spaces or signs (no accents), not starting or ending
+# with a space (Tom types it on a tablet). Prints why not, or nothing.
+password_problem() {
+    local pw="$1"
+    [ "${#pw}" -ge 8 ] || { echo "The password needs at least 8 letters."; return 0; }
+    [ "${#pw}" -le 63 ] || { echo "The password can be at most 63 letters."; return 0; }
+    LC_ALL=C grep -q '^[ -~]*$' <<< "$pw" || { echo "Only ordinary letters, numbers and signs (no accents or emoji)."; return 0; }
+    case "$pw" in " "*|*" ") echo "The password cannot start or end with a space."; return 0 ;; esac
+    return 0
+}
+current_password() { nmcli -s -g 802-11-wireless-security.psk connection show id "$CON5" 2>/dev/null || true; }
+join_text() {   # the words a camera reads to join a Wi-Fi: WIFI:T:WPA;S:name;P:password;; with \ ; , : " escaped
+    local n p
+    n="$(sed 's/[\\;,:"]/\\&/g' <<< "$1")"
+    p="$(sed 's/[\\;,:"]/\\&/g' <<< "$2")"
+    printf 'WIFI:T:WPA;S:%s;P:%s;;' "$n" "$p"
+}
+
+set_password() {   # set_password new: both hotspot set-ups take it; a hotspot that is on starts again with it
+    local pw="$1" why c
+    [ -f "$CONF" ] || { echo "Not set up yet."; return 1; }
+    why="$(password_problem "$pw")"
+    [ -z "$why" ] || { echo "$why"; return 1; }
+    for c in "$CON5" "$CON24"; do
+        nmcli connection modify id "$c" wifi-sec.psk "$pw" > /dev/null 2>&1 || { echo "The hotspot set-up \"$c\" would not take it."; return 1; }
+    done
+    logline "password changed"
+    # A hotspot that is on still uses the old one until it starts again. Done as its own job a moment later, so the screen
+    # that asked hears "done" first, and a test's own way back (try) is left as it is.
+    if [ -n "$(hotspot_active)" ]; then
+        systemd-run --unit=gigrig-wifi-rejoin --on-active=3s --timer-property=AccuracySec=1s "$HELPER" rejoin > /dev/null 2>&1 \
+            || logline "could not book the hotspot's restart: it takes the new password at its next start"
+        echo "restarting"
+    fi
+    return 0
+}
+
+rejoin() {   # the hotspot that is on, started again (it then asks for the new password)
+    local c now until
+    c="$(hotspot_active)"
+    [ -n "$c" ] || return 0
+    now="$(state_get now)"; until="$(state_get until)"
+    [ "$now" = trying ] || now=hotspot
+    logline "hotspot restarting with the new password"
+    nmcli connection down id "$c" > /dev/null 2>&1 || true
+    start_hotspot "$now" "$until" || true
+}
+
+app_show() {   # for the app (the rig's own screen only): name, password, join code. Never written to a file.
+    [ -f "$CONF" ] || { echo "error: Not set up yet."; return 1; }
+    local name pw
+    name="$(conf_get name)"
+    pw="$(current_password)"
+    [ -n "$pw" ] || { echo "error: The password could not be read."; return 1; }
+    echo "name: $name"
+    echo "password: $pw"
+    if command -v qrencode > /dev/null 2>&1; then
+        echo "code: $(qrencode -t SVG -m 2 -o - "$(join_text "$name" "$pw")" 2>/dev/null | base64 -w 0)"
+    fi
+    return 0
+}
+
+app_password() {   # for the app: the new password is the first line of what it is given, never one of its words
+    local pw said
+    IFS= read -r -t 5 pw || [ -n "${pw:-}" ] || { echo "error: No password arrived."; return 1; }
+    if said="$(set_password "$pw")"; then echo "ok ${said}"; return 0; fi
+    echo "error: $said"
+    return 1
+}
+
+password_cmd() {   # sudo linux/rig-wifi.sh password: asks twice, then as app_password
+    need_root password
+    local a b said
+    read -r -s -p "   New hotspot password: " a; echo
+    read -r -s -p "   Once more: " b; echo
+    [ "$a" = "$b" ] || fail "The two did not match. Nothing was changed."
+    said="$(set_password "$a")" || fail "$said"
+    ok "Password changed. The tablet must join again with the new one."
+    show_code "$(conf_get name)" "$a"
+}
+
+write_sudo_rule() {   # the app may run exactly app-show and app-password as root, nothing else
+    local user="${SUDO_USER:-}" tmp
+    [ -n "$user" ] && [ "$user" != root ] || { note "Run setup with sudo from Tom's own log-in so the app can show and change the password."; return 0; }
+    mkdir -p "$(dirname "$SUDOERS")"
+    tmp="$(mktemp)"
+    printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/gigrig-wifi app-show, /usr/local/sbin/gigrig-wifi app-password\n' "$user" > "$tmp"
+    if [ -n "$ROOT" ] || visudo -cf "$tmp" > /dev/null 2>&1; then
+        install -m 0440 "$tmp" "$SUDOERS"
+        ok "The app may show and change the hotspot's password (on the rig's own screen)"
+    else
+        note "Could not write the rule that lets the app show the password. Everything else is set up."
+    fi
+    rm -f "$tmp"
 }
 
 # ---- set-up ----
@@ -312,11 +435,11 @@ setup() {
     [ -n "$name" ] || name="GigRig"
     [ "${#name}" -le 32 ] || fail "The Wi-Fi name can be at most 32 letters."
     if [ -z "$pw" ]; then
-        old="$(nmcli -s -g 802-11-wireless-security.psk connection show id "$CON5" 2>/dev/null || true)"
+        old="$(current_password)"
         if [ -n "$old" ]; then pw="$old"
         else pw="$(head -c 600 /dev/urandom | LC_ALL=C tr -dc 'abcdefghjkmnpqrstuvwxyz23456789')"; pw="${pw:0:12}"; fi
     fi
-    [ "${#pw}" -ge 8 ] && [ "${#pw}" -le 63 ] || fail "The password must be 8 to 63 letters."
+    [ -z "$(password_problem "$pw")" ] || fail "$(password_problem "$pw")"
     # The computer keeps its own name unless --host asks for another (a new name is a change Claude's remote connection
     # may show; the address that follows home is the main bookmark, the name only a second way).
     [ -n "$host" ] || host="$(conf_get host)"
@@ -325,6 +448,7 @@ setup() {
 
     say "The rig's own Wi-Fi"
     [ -n "$(conf_get mode)" ] || conf_set mode auto
+    [ -n "$(conf_get band)" ] || conf_set band 2.4
     conf_set name "$name"
     conf_set country "$country"
     conf_set host "$host"
@@ -373,6 +497,7 @@ WantedBy=multi-user.target
 EOF
     systemctl daemon-reload > /dev/null 2>&1 || true
     systemctl enable gigrig-wifi.service > /dev/null 2>&1 || true
+    write_sudo_rule
     ok "Starts by itself at every start (mode: $(conf_get mode))"
     logline "setup: name $name, country $country, host $host, mode $(conf_get mode)"
     echo
@@ -388,7 +513,19 @@ EOF
 show_code() {   # a picture the tablet's camera can read to join (only if qrencode is installed)
     command -v qrencode > /dev/null 2>&1 || return 0
     echo "   Or point the tablet's camera at this to join:"
-    qrencode -t ansiutf8 "WIFI:T:WPA;S:$1;P:$2;;" || true
+    qrencode -t ansiutf8 "$(join_text "$1" "$2")" || true
+}
+
+set_band() {   # band 2.4 (the usual) or band 5; acts the next time the hotspot starts
+    need_root band
+    [ -f "$CONF" ] || fail "Not set up yet: run  sudo $0 setup  first."
+    case "${1:-}" in
+        2.4|2) conf_set band 2.4; ok "The hotspot uses 2.4 GHz, on the quietest of channels 1, 6 and 11 (the usual: it reaches further through a crowd)." ;;
+        5)     conf_set band 5;   ok "The hotspot tries 5 GHz first (for a venue whose 2.4 GHz is packed), and 2.4 GHz if the chip will not."
+               note "The W1's chip refused a 5 GHz hotspot on 13 Dec 2026, so expect 2.4 GHz anyway." ;;
+        *)     fail "Say  band 2.4  or  band 5." ;;
+    esac
+    logline "band: $(conf_get band)"
 }
 
 set_mode() {
@@ -447,7 +584,7 @@ remove() {
         [ -f "$HOSTS" ] && sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t$old/" "$HOSTS"
         ok "The computer's name is $old again"
     fi
-    rm -f "$UNIT" "$HELPER" "$MODPROBE" "$DNSMASQ" "$CONF"
+    rm -f "$UNIT" "$HELPER" "$MODPROBE" "$DNSMASQ" "$CONF" "$SUDOERS"
     rmdir "$CONF_DIR" 2>/dev/null || true
     rm -rf "$RUN_DIR"
     systemctl daemon-reload > /dev/null 2>&1 || true
@@ -461,6 +598,7 @@ status() {
     local dev pw
     dev="$(wifi_dev || true)"
     echo "   Mode:        $(conf_get mode)   (auto = home Wi-Fi at home, hotspot anywhere else)"
+    echo "   Band:        $(conf_get band) GHz"
     echo "   Now:         $(state_get now) $(state_get band) $(state_get home)"
     [ -n "$(state_get why)" ] && echo "   Why:         $(state_get why)"
     [ -n "$(state_get until)" ] && echo "   Back home at $(date -d "@$(state_get until)" '+%-I:%M %p' 2>/dev/null || state_get until)"
@@ -468,7 +606,7 @@ status() {
     [ -n "$dev" ] && [ -n "$(hotspot_active)" ] && echo "   Joined now:  $(joined_count "$dev")"
     echo "   Wi-Fi chip:  ${dev:-none found}"
     if [ "$(id -u)" -eq 0 ] || [ -n "$ROOT" ]; then
-        pw="$(nmcli -s -g 802-11-wireless-security.psk connection show id "$CON5" 2>/dev/null || true)"
+        pw="$(current_password)"
         echo "   Password:    ${pw:-(not readable)}"
         show_code "$(conf_get name)" "$pw"
     else
@@ -488,7 +626,12 @@ case "${1:-status}" in
     try)    try_now "${2:-20}" ;;
     back)   back ;;
     auto|always|never) set_mode "$1" ;;
+    band)   set_band "${2:-}" ;;
     remove) remove ;;
     boot)   need_root boot; boot ;;
-    *)      sed -n '2,30p' "$0"; exit 1 ;;
+    password)     password_cmd ;;
+    app-show)     need_root app-show; app_show ;;
+    app-password) need_root app-password; app_password ;;
+    rejoin)       need_root rejoin; rejoin ;;
+    *)      sed -n '2,37p' "$0"; exit 1 ;;
 esac

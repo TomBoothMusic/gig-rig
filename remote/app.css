@@ -453,6 +453,9 @@ summary { cursor: pointer; color: var(--muted); }
 /* ---- rig */
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
 .facts dt { color: var(--muted); } .facts dd { margin: 0; overflow-wrap: anywhere; }
+/* The rig's Wi-Fi password sheet (13 Dec 2026): big enough to type from, and the join code on white so a camera reads it. */
+.facts dd.wifi-pw { font-size: 1.6em; font-family: ui-monospace, monospace; letter-spacing: .05em; }
+.wifi-code { display: block; width: min(260px, 70vw); margin: 14px auto 6px; background: #fff; padding: 8px; border-radius: 6px; }
 .report { width: 100%; height: 220px; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; }
 
 /* ---- sheets and messages */

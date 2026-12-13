@@ -14,7 +14,14 @@ namespace gigrig
 
     With no set-up file (never set up, Windows, a Mac) it says nothing at all: no health line, one report line.
     The words read here ("mode =", "now:", "band:", "joined:" ...) are written by the script: never rename them, only add.
-    The password is never in either file (the script's rule 5), so nothing here can show it. */
+    The password is never in either file (the script's rule 5).
+
+    THE PASSWORD (Tom, 13 Dec 2026: "there's no way I'm going to be able to remember that password"): showHere and setHere
+    run the script's two app words through a one-line sudo rule its setup writes (app-show, app-password; the new password
+    goes in on what the script reads, never as a word). The app asks only for the RIG'S OWN SCREEN: the board's page on
+    this computer (RemoteServer says which requests come from this computer) and the window. A tablet or phone never gets
+    the password or changes it: anyone on the home Wi-Fi can open the page, and changing it from the tablet would cut that
+    very tablet off. The password is never kept by the app, never in the state, the report or a log. */
 namespace rigwifi
 {
     struct Reading
@@ -25,14 +32,42 @@ namespace rigwifi
         juce::String text;                  // in a sentence, for the health list and the report
     };
 
-    /** Reads the set-up file and the state file. remotePort 0: not known here (the address is given with :8080). */
-    Reading read (const juce::File& conf, const juce::File& state, int remotePort, juce::int64 nowMs);
+    /** Reads the set-up file and the state file. remotePort 0: not known here (the address is given with :8080).
+        arpTable: the text of /proc/net/arp (anyone may read it), so devices on the hotspot are counted even when the
+        script's own count is old. */
+    Reading read (const juce::File& conf, const juce::File& state, int remotePort, juce::int64 nowMs, const juce::String& arpTable = {});
+
+    /** How many devices on `device` the computer has heard from lately, from /proc/net/arp's text. */
+    int countNeighbours (const juce::String& arpTable, const juce::String& device);
 
     /** The same from the places the script uses on the rig computer (/etc/gigrig-wifi/wifi.conf, /run/gigrig-wifi/state.txt). */
     Reading readHere (int remotePort, juce::int64 nowMs);
 
     /** The report's line. */
     juce::String reportText (const Reading&);
+
+    /** What the script's "app-show" said: the hotspot's name, its password and a join code (an SVG picture, base64). */
+    struct Secret
+    {
+        bool ok = false;
+        juce::String name, password;
+        juce::String codeBase64;            // empty without qrencode on the computer
+        juce::String error;                 // in a sentence, when not ok
+    };
+
+    /** Reads what app-show printed (no program is run: checked by the self-test). */
+    Secret parseShow (const juce::String& said, bool started, bool finished, int exitCode);
+
+    /** Why a new password will not do (the script's own rules: 8 to 63 ordinary letters, numbers, spaces or signs, no
+        space at either end), or empty when it will. The script checks again. */
+    juce::String passwordProblem (const juce::String& password);
+
+    /** On the rig computer only: runs "sudo -n /usr/local/sbin/gigrig-wifi app-show" (about a second). Elsewhere, not ok. */
+    Secret showHere();
+
+    /** On the rig computer only: gives the new password to "app-password". Empty when done, else why not. `restarting`
+        says the hotspot was on and starts again with it in a few seconds (everything joined to it must join again). */
+    juce::String setHere (const juce::String& password, bool& restarting);
 }
 
 } // namespace gigrig

@@ -5,6 +5,7 @@
 #include "SongBook.h"
 #include "SpareDrive.h"
 #include "RigWifi.h"
+#include "RemoteServer.h"
 #include "Launch.h"
 
 #if JUCE_LINUX
@@ -473,6 +474,18 @@ void runSpareDriveSelfTest (const std::function<void (bool, const juce::String&)
         r = rigwifi::read (conf, state, 0, wnow);
         check (r.level == health::check && r.text.contains ("AP mode refused"), "rig Wi-Fi: a hotspot that will not start is amber, with why");
 
+        {
+            const juce::String arp = "IP address       HW type     Flags       HW address            Mask     Device\n"
+                                     "192.168.1.57     0x1         0x2         aa:bb:cc:dd:ee:01     *        wlp2s0\n"
+                                     "192.168.1.58     0x1         0x0         00:00:00:00:00:00     *        wlp2s0\n"
+                                     "192.168.1.1      0x1         0x2         aa:bb:cc:dd:ee:02     *        enp1s0\n";
+            const auto st = dir.getChildFile ("state2.txt");
+            st.replaceWithText ("now: trying\nband: 2.4 GHz\ndevice: wlp2s0\njoined: 0\n");
+            const auto t = rigwifi::read (conf, st, 0, wnow, arp);
+            check (rigwifi::countNeighbours (arp, "wlp2s0") == 1 && t.text.contains ("1 device has joined it"),
+                   "rig Wi-Fi: a tablet on the hotspot is counted from the computer's own list when the script's count is old: " + t.text);
+        }
+
         in.wifi = r.text;
         in.wifiLevel = r.level;
         bool line = false;
@@ -480,6 +493,29 @@ void runSpareDriveSelfTest (const std::function<void (bool, const juce::String&)
         check (line, "rig Wi-Fi: set up, it has its line in the health list");
 
         dir.deleteRecursively();
+    }
+
+    // The password on the rig's own screen (13 Dec 2026): what the script's app-show says, the password rules, and who asks.
+    {
+        auto s = rigwifi::parseShow ("name: GigRig\npassword: Booth;Rig 1\ncode: PHN2Zz4=\n", true, true, 0);
+        check (s.ok && s.name == "GigRig" && s.password == "Booth;Rig 1" && s.codeBase64 == "PHN2Zz4=", "rig Wi-Fi: app-show's name, password and code are read");
+
+        s = rigwifi::parseShow ("sudo: a password is required\n", true, true, 1);
+        check (! s.ok && s.password.isEmpty() && s.error.contains ("rig-wifi.sh setup"), "rig Wi-Fi: without the sudo rule it says to run setup");
+
+        s = rigwifi::parseShow ("name: GigRig\nerror: The password could not be read.\n", true, true, 1);
+        check (! s.ok && s.password.isEmpty() && s.error == "The password could not be read.", "rig Wi-Fi: a helper's error is passed on, no password kept");
+
+        s = rigwifi::parseShow ("name: GigRig\npassword: halfway\n", true, false, -1);
+        check (! s.ok && s.password.isEmpty(), "rig Wi-Fi: a helper that did not finish gives no password");
+
+        check (rigwifi::passwordProblem ("short").isNotEmpty() && rigwifi::passwordProblem (juce::String::repeatedString ("a", 64)).isNotEmpty()
+               && rigwifi::passwordProblem ("ends in space ").isNotEmpty() && rigwifi::passwordProblem (juce::String::fromUTF8 ("caf\xc3\xa9 1234")).isNotEmpty()
+               && rigwifi::passwordProblem ("Booth;Rig 1").isEmpty() && rigwifi::passwordProblem ("12345678").isEmpty(),
+               "rig Wi-Fi: the app's password rules match the script's");
+
+        check (RemoteServer::isThisComputer ("127.0.0.1") && ! RemoteServer::isThisComputer ("192.168.1.23") && ! RemoteServer::isThisComputer ("10.42.0.5")
+               && ! RemoteServer::isThisComputer (""), "rig Wi-Fi: only this computer counts as the rig's own screen");
     }
 }
 
