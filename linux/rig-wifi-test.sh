@@ -150,6 +150,12 @@ GIGRIG_WIFI_ROUNDS=2 "$SCRIPT" boot > /dev/null 2>&1
 echo "Booth Home" > "$FAKE/seen"; : > "$FAKE/calls"
 GIGRIG_WIFI_ROUNDS=2 "$SCRIPT" boot > /dev/null 2>&1
 check "with the tablet joined, it never goes looking (no gap at a gig)" '! grep -q "wifi rescan" "$FAKE/calls"'
+mv "$BIN/iw" "$WORK/iw.away"
+printf '#!/bin/sh\n[ -f "$FAKE/station" ] && echo "10.42.0.5 lladdr aa:bb REACHABLE"\nexit 0\n' > "$BIN/ip"; chmod +x "$BIN/ip"
+: > "$FAKE/calls"
+GIGRIG_WIFI_ROUNDS=2 "$SCRIPT" boot > /dev/null 2>&1
+check "without iw, a joined tablet is still counted (no gap at a gig)" '! grep -q "wifi rescan" "$FAKE/calls" && grep -q "^joined: 1$" "$STATE"'
+rm -f "$BIN/ip"; mv "$WORK/iw.away" "$BIN/iw"
 rm -f "$FAKE/station"
 
 echo "== a test at home"
