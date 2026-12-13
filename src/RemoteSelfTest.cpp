@@ -1251,6 +1251,50 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                  && server.handle ("GET", "/api/report", {}).status == 200 && server.handle ("DELETE", "/api/state", {}).status >= 400,
                "remote server: anything that is not one of the page's files or the four addresses is refused");
 
+        // ---- the rig's Wi-Fi password (13 Dec 2026): only the rig's own screen gets it or changes it ----
+        {
+            int shown = 0, set = 0;
+            juce::String setTo;
+            api.wifiShow = [&shown]
+            {
+                ++shown;
+                rigwifi::Secret w;
+                w.ok = true; w.name = "GigRig"; w.password = "pretend-pass"; w.codeBase64 = "PHN2Zz4=";
+                return w;
+            };
+            api.wifiSet = [&set, &setTo] (const juce::String& pw, bool& restarting) { ++set; setTo = pw; restarting = true; return juce::String(); };
+
+            const auto asked = [&] (const juce::String& body, bool here) { return juce::JSON::parse (text8 (server.handle ("POST", "/api/cmd", body, here))); };
+            const auto away = asked ("{\"op\":\"wifi.show\",\"_here\":true}", false);
+            const auto awaySet = asked ("{\"op\":\"wifi.password\",\"password\":\"tablet-pass\",\"_here\":true}", false);
+            check (! fine (away) && ! fine (awaySet) && shown == 0 && set == 0 && ! away.hasProperty ("password"),
+                   "remote server: a tablet or phone never gets the Wi-Fi password or changes it, even if it claims to be the rig's own screen");
+
+            const auto home = asked ("{\"op\":\"wifi.show\"}", true);
+            check (fine (home) && shown == 1 && home["password"].toString() == "pretend-pass" && home["code"].toString() == "PHN2Zz4=",
+                   "remote server: the rig's own screen gets the password and the join code");
+
+            const auto shortOne = asked ("{\"op\":\"wifi.password\",\"password\":\"short\"}", true);
+            const auto good = asked ("{\"op\":\"wifi.password\",\"password\":\"Booth Rig 1\"}", true);
+            check (! fine (shortOne) && fine (good) && set == 1 && setTo == "Booth Rig 1" && good["note"].toString().contains ("join it again"),
+                   "remote server: the rig's own screen changes the password; a short one is refused before the helper is asked");
+
+            const auto stateText = text8 (server.handle ("GET", "/api/state", {})) + text8 (server.handle ("GET", "/api/live", {}));
+            check (! stateText.contains ("pretend-pass") && ! stateText.contains ("Booth Rig 1"), "remote: the Wi-Fi password is never in the state or the live part");
+
+            std::vector<bool> switched;
+            api.wifiSwitch = [&switched] (bool on) { switched.push_back (on); return juce::String(); };
+            const auto awayOn = asked ("{\"op\":\"wifi.hotspot\",\"_here\":true}", false);
+            const auto hereOn = asked ("{\"op\":\"wifi.hotspot\"}", true);
+            const auto hereHome = asked ("{\"op\":\"wifi.home\"}", true);
+            check (! fine (awayOn) && fine (hereOn) && fine (hereHome) && switched == std::vector<bool> { true, false },
+                   "remote server: Use rig Wi-Fi and Back to home Wi-Fi work only from the rig's own screen");
+
+            api.wifiShow = nullptr;
+            api.wifiSet = nullptr;
+            api.wifiSwitch = nullptr;
+        }
+
         // ---- the addresses offered to a phone: only ones it can reach (Tom, 30 Nov 2026: Windows offered a group number and a dead socket) ----
         check (RemoteServer::mostConnections >= 6 * 8 && RemoteServer::idleAllowanceMs (6) == 30000 && RemoteServer::idleAllowanceMs (RemoteServer::mostConnections / 2 + 1) == 3000
                  && RemoteServer::idleAllowanceMs (RemoteServer::mostConnections - 1) == 1000,

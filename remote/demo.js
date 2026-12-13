@@ -756,6 +756,7 @@ GR.makeDemoRig = (data) =>
         return fail ('This build of the rig does not know "' + c.op + '". The page may be newer than the rig.');
     };
     let keepLoops = true;       // crash recovery's Keep loops (the demo only remembers the switch)
+    let demoWifiPassword = 'pretend-password';     // the demo's made-up rig Wi-Fi password
     let spareCopy = 0, spareMarked = '3 days ago';      // the spare drive: when a pretend copy began (0: none), and when it was last marked
     const demoStart = Date.now();
     const demoSockets = (t) =>
@@ -787,7 +788,8 @@ GR.makeDemoRig = (data) =>
             { id: 'late', level: 0, label: 'Late', text: 'No late blocks since the app started.' },
             { id: 'pedal', level: 1, label: 'Pedal', text: 'No RC-600 and no board heard: only the screens work the looper.' },
             { id: 'disk', level: 0, label: 'Disk', text: '212 GB free for recordings.' },
-            { id: 'backup', level: 0, label: 'Backup', text: days === 0 ? 'Backed up today.' : 'Last backed up ' + days + ' days ago.' }];
+            { id: 'backup', level: 0, label: 'Backup', text: days === 0 ? 'Backed up today.' : 'Last backed up ' + days + ' days ago.' },
+            { id: 'wifi', level: 0, label: 'Wi-Fi', text: 'On the home Wi-Fi. At a gig the rig makes its own hotspot, "GigRig" (the demo pretends).' }];
         if (b.pending) list.push ({ id: 'restore', level: 1, label: 'Restore', text: 'The backup "' + b.pending + '" is waiting to be put back: press Restart now.' });
         else if (b.atStart) list.push ({ id: 'restore', level: 3, label: 'Restore', text: b.atStart });
         if (st().rig.locked) list.push ({ id: 'lock', level: 3, label: 'Lock', text: 'The controls are locked (ENC 1 and ENC 6 for 2 seconds unlocks).' });
@@ -1324,6 +1326,16 @@ GR.makeDemoRig = (data) =>
                 return { ok: false, error: 'The demo has no interface to test.' };
             case 'audio.tests':
                 return Object.assign (ok(), { tests: { measuring: false, status: '', rate: 96000, buffer: 64, ins: 16, outs: 16, latency: [], glitch: { on: false, state: 'off' } } });
+            case 'wifi.show':           // the rig's own Wi-Fi password (13 Dec 2026): the demo makes one up
+                return Object.assign (ok(), { name: 'GigRig', password: demoWifiPassword, code: '' });
+            case 'wifi.hotspot':
+                return ok ('The rig\'s own Wi-Fi comes on in a few seconds (the demo only pretends).');
+            case 'wifi.home':
+                return ok ('Back to the home Wi-Fi in a few seconds (the demo only pretends).');
+            case 'wifi.password':
+                if (! c.password || c.password.length < 8) return { ok: false, error: 'The password needs at least 8 letters.' };
+                demoWifiPassword = c.password;
+                return ok ('Password changed. The hotspot uses it from its next start.');
             case 'spare.mark':
                 if (spareCopy) return { ok: false, error: 'A copy is already running.' };
                 if (st().record && st().record.on) return { ok: false, error: 'Stop the recording first: a drive hard at work can make the sound click.' };

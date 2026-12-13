@@ -311,7 +311,13 @@ juce::var RemoteServer::onMessageThread (const juce::var& command)
     return juce::var (o);
 }
 
-RemoteServer::Response RemoteServer::handle (const juce::String& method, const juce::String& fullPath, const juce::String& body)
+bool RemoteServer::isThisComputer (const juce::String& peer)
+{
+    // Only the loopback addresses: a request from any other machine (a tablet, a phone, anything on the home Wi-Fi) is not.
+    return peer.startsWith ("127.") || peer == "::1" || peer == "::ffff:127.0.0.1";
+}
+
+RemoteServer::Response RemoteServer::handle (const juce::String& method, const juce::String& fullPath, const juce::String& body, bool fromThisComputer)
 {
     ++requests;
     lastRequestMs.store (juce::Time::currentTimeMillis());
@@ -335,6 +341,10 @@ RemoteServer::Response RemoteServer::handle (const juce::String& method, const j
 
         if (! command.isObject())
             return json ("{\"ok\":false,\"error\":\"The command did not arrive whole.\"}");
+
+        // Whether the order came from this computer (the board's own screen) is the server's word alone: whatever the
+        // page sent under "_here" is replaced. Only the Wi-Fi password asks (RemoteApi::command, "wifi.").
+        command.getDynamicObject()->setProperty ("_here", fromThisComputer);
 
         // A switch press goes straight in, like a click on the window's own switches.
         if (command.getProperty ("op", {}).toString() == "pedal")
@@ -534,7 +544,7 @@ void RemoteServer::serve (std::unique_ptr<juce::StreamingSocket> socket)
 
             const auto body = juce::String::fromUTF8 (static_cast<const char*> (pending.getData()) + bodyStart, length);
             pending.removeSection (0, bodyStart + (size_t) length);
-            response = handle (first[0], first[1], body);
+            response = handle (first[0], first[1], body, isThisComputer (socket->getHostName()));
         }
 
         juce::String header;

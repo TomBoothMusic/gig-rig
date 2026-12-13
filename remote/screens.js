@@ -2124,6 +2124,51 @@ GR.screens.rig = (root) =>
         if (x.remind && spareRemind.textContent !== x.remind) spareRemind.textContent = x.remind;
         spareButton.disabled = ! x.can;
     };
+    // ---- the rig's own Wi-Fi (docs/rig-wifi.md; Tom, 13 Dec 2026: he will never remember the password). The password and its
+    // join code are shown and changed ONLY on the rig's own screen: the rig answers "wifi." orders only from this computer
+    // (RemoteServer), so a tablet or phone, or anyone on the home Wi-Fi, never gets it, and the tablet cannot cut itself off. ----
+    const wifiLine0 = (live0.health || []).find ((x) => x.id === 'wifi');
+    const wifiHere = GR.demo || ['127.0.0.1', 'localhost', '[::1]'].includes (location.hostname);
+    const wifiShow = () => GR.send ({ op: 'wifi.show' }, true).then ((w) =>
+    {
+        if (! w || w.ok === false) return;
+        GR.openSheet ({ small: true, title: 'Rig Wi-Fi', build: () => [
+            h ('dl', { class: 'facts' },
+                h ('dt', { text: 'Name' }), h ('dd', { text: w.name }),
+                h ('dt', { text: 'Password' }), h ('dd', { class: 'wifi-pw', text: w.password })),
+            w.code ? h ('img', { class: 'wifi-code', alt: 'Code to join the rig\'s Wi-Fi', src: 'data:image/svg+xml;base64,' + w.code }) : null,
+            h ('p', { class: 'hint', text: w.code ? 'Point the tablet\'s camera at the code to join without typing.' : 'Type it on the tablet once: it remembers it.' }) ] });
+    });
+    const wifiChange = () =>
+    {
+        let pw = '';
+        GR.openSheet ({ small: true, title: 'New Wi-Fi password', build: (close) => [
+            h ('p', { text: 'Pick one you will remember: 8 or more letters, numbers or signs.' }),
+            h ('label', { class: 'field' }, 'Password', h ('input', { type: 'text', maxlength: 63, autocomplete: 'off', autocapitalize: 'none', spellcheck: false,
+                oninput: (ev) => { pw = ev.target.value; } })),
+            h ('p', { class: 'hint', text: 'If the hotspot is on now, it starts again with the new password: the tablet must join again and is off the rig for a moment. Not during a set.' }),
+            h ('div', { class: 'row end' },
+                h ('button', { class: 'btn', onclick: close }, 'Cancel'),
+                h ('button', { class: 'btn primary', onclick: () =>
+                {
+                    if (pw.length < 8) return GR.toast ('The password needs at least 8 letters.', true);
+                    GR.send ({ op: 'wifi.password', password: pw }).then ((r) => { if (r && r.ok !== false) close(); });
+                } }, 'Save')) ] });
+    };
+    const wifiCard = wifiLine0 ? h ('section', { class: 'card' },
+        h ('h2', { text: 'Wi-Fi' }),
+        h ('p', { class: 'hint', text: wifiLine0.text }),
+        wifiHere ? h ('div', { class: 'choices' },
+            h ('button', { class: 'choice', onclick: wifiShow }, h ('b', { text: 'Show password' }), h ('small', { text: 'And a code the tablet\'s camera can read.' })),
+            h ('button', { class: 'choice', onclick: wifiChange }, h ('b', { text: 'Change password' }), h ('small', { text: 'Your own, one you will remember.' })),
+            // Tom's override (13 Dec 2026): the home Wi-Fi stays automatic; these force one or the other now.
+            h ('button', { class: 'choice', onclick: () => GR.ask ('Switch to the rig\'s own Wi-Fi now? Everything on the home Wi-Fi loses the rig (Claude too) until Back to home Wi-Fi, 4 hours, or the next start.', 'Use rig Wi-Fi',
+                    () => GR.send ({ op: 'wifi.hotspot' })) },
+                h ('b', { text: 'Use rig Wi-Fi' }), h ('small', { text: 'The hotspot now, even at home.' })),
+            h ('button', { class: 'choice', onclick: () => GR.send ({ op: 'wifi.home' }) },
+                h ('b', { text: 'Back to home Wi-Fi' }), h ('small', { text: 'Only if it is there: away from home the rig\'s Wi-Fi stays.' })))
+        : h ('p', { class: 'hint', text: 'The password and its join code are on the rig\'s own screen (Rig, Wi-Fi), so nobody else on the Wi-Fi can read them.' })) : null;
+
     const spareCard = spare0 ? h ('section', { class: 'card' },
         h ('h2', { text: 'Spare drive' }),
         spareLine,
@@ -2272,6 +2317,7 @@ GR.screens.rig = (root) =>
         backupCard,
         recoverCard,
         spareCard,
+        wifiCard,
         h ('section', { class: 'card' },
             h ('h2', { text: 'Rig' }),
             h ('dl', { class: 'facts' },

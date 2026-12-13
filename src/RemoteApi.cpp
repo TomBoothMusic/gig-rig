@@ -3075,6 +3075,57 @@ juce::var RemoteApi::command (const juce::var& c)
         return failed ("The rig is locked. Hold Unlock to carry on.");
     }
 
+    // The rig's own Wi-Fi password (Tom, 13 Dec 2026; docs/rig-wifi.md): shown and changed ONLY on the rig's own screen. The
+    // server marks a request that came from this computer with "_here" (and takes the word away from any other), so a tablet
+    // or phone, or anyone else on the home Wi-Fi, never sees it or changes it. Nothing here is kept, logged or put in the state.
+    if (op == "wifi.show" || op == "wifi.password" || op == "wifi.hotspot" || op == "wifi.home")
+    {
+        if (! (bool) c.getProperty ("_here", false))
+            return failed (op == "wifi.hotspot" || op == "wifi.home" ? "The rig's Wi-Fi is switched only on the rig's own screen."
+                                                                    : "The Wi-Fi password is shown and changed only on the rig's own screen.");
+
+        // Tom's buttons (13 Dec 2026): the hotspot now, home Wi-Fi now. The home Wi-Fi stays automatic otherwise; the hotspot
+        // button is a test of up to 4 hours that comes back by itself (rule 3), and every start is automatic again.
+        if (op == "wifi.hotspot" || op == "wifi.home")
+        {
+            const bool on = op == "wifi.hotspot";
+            const auto why = wifiSwitch != nullptr ? wifiSwitch (on) : rigwifi::switchHere (on);
+
+            if (why.isNotEmpty())
+                return failed (why);
+
+            return ok (on ? "The rig's own Wi-Fi comes on in a few seconds. Join GigRig on the tablet. Back to home Wi-Fi undoes it (and it goes back by itself after 4 hours, or at the next start)."
+                          : "Looking for the home Wi-Fi (about 15 seconds). If it is not there, the rig's own Wi-Fi comes straight back.");
+        }
+
+        if (op == "wifi.show")
+        {
+            const auto secret = wifiShow != nullptr ? wifiShow() : rigwifi::showHere();
+
+            if (! secret.ok)
+                return failed (secret.error);
+
+            auto result = ok();
+            auto* o = result.getDynamicObject();
+            o->setProperty ("name", secret.name);
+            o->setProperty ("password", secret.password);
+            o->setProperty ("code", secret.codeBase64);
+            return result;
+        }
+
+        bool restarting = false;
+        const auto pw = c.getProperty ("password", {}).toString();
+        const auto problem = rigwifi::passwordProblem (pw);
+        const auto why = problem.isNotEmpty() ? problem
+                       : wifiSet != nullptr ? wifiSet (pw, restarting) : rigwifi::setHere (pw, restarting);
+
+        if (why.isNotEmpty())
+            return failed (why);
+
+        return ok (restarting ? "Password changed. The hotspot starts again with it in a few seconds: join it again with the new password."
+                              : "Password changed. The hotspot uses it from its next start.");
+    }
+
     // A touch on the board's own screen: lights a dimmed main screen up for a while (docs/brightness.md). Nothing a window shows changes.
     if (op == "bright.wake")
     {

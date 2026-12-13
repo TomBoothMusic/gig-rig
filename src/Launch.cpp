@@ -69,7 +69,7 @@ bool open (const juce::String& what)
     return ok;
 }
 
-Result run (const juce::StringArray& words, int limitMs)
+Result run (const juce::StringArray& words, int limitMs, const juce::String& input)
 {
     Result r;
 
@@ -77,15 +77,34 @@ Result run (const juce::StringArray& words, int limitMs)
         return r;
 
     int fds[2] = { -1, -1 };
+    int in[2] = { -1, -1 };
 
     if (::pipe (fds) != 0)
         return r;
+
+    if (input.isNotEmpty() && ::pipe (in) != 0)
+    {
+        ::close (fds[0]);
+        ::close (fds[1]);
+        return r;
+    }
 
     ::fcntl (fds[0], F_SETFD, FD_CLOEXEC);
 
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init (&actions);
-    posix_spawn_file_actions_addopen (&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
+
+    if (input.isNotEmpty())
+    {
+        ::fcntl (in[1], F_SETFD, FD_CLOEXEC);
+        posix_spawn_file_actions_adddup2 (&actions, in[0], STDIN_FILENO);
+        posix_spawn_file_actions_addclose (&actions, in[0]);
+    }
+    else
+    {
+        posix_spawn_file_actions_addopen (&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
+    }
+
     posix_spawn_file_actions_adddup2 (&actions, fds[1], STDOUT_FILENO);
     posix_spawn_file_actions_adddup2 (&actions, fds[1], STDERR_FILENO);
     posix_spawn_file_actions_addclose (&actions, fds[1]);
@@ -95,6 +114,32 @@ Result run (const juce::StringArray& words, int limitMs)
     r.started = posix_spawnp (&pid, argv[0], &actions, nullptr, argv.data(), environ) == 0;
     posix_spawn_file_actions_destroy (&actions);
     ::close (fds[1]);
+
+    if (input.isNotEmpty())
+    {
+        ::close (in[0]);
+
+        // A few lines fit the pipe whole, so this never waits on the program. A program that is not there: nothing to write.
+        if (r.started)
+        {
+            const auto bytes = input.toStdString();
+            const auto oldPipe = ::signal (SIGPIPE, SIG_IGN);
+            size_t sent = 0;
+
+            while (sent < bytes.size())
+            {
+                const auto n = ::write (in[1], bytes.data() + sent, bytes.size() - sent);
+
+                if (n > 0)                          sent += (size_t) n;
+                else if (n < 0 && errno == EINTR)   continue;
+                else                                break;
+            }
+
+            ::signal (SIGPIPE, oldPipe);
+        }
+
+        ::close (in[1]);
+    }
 
     if (! r.started)
     {
@@ -181,7 +226,7 @@ bool open (const juce::String& what)
     return juce::File (what).startAsProcess();
 }
 
-Result run (const juce::StringArray& words, int limitMs)
+Result run (const juce::StringArray& words, int limitMs, const juce::String&)
 {
     Result r;
     juce::ChildProcess process;

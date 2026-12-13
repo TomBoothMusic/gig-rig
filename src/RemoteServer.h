@@ -91,7 +91,10 @@ public:
 
     /** One request worked out into an answer: used by the connection threads, and by the self-test without a network. */
     struct Response { int status = 200; juce::String type; juce::MemoryBlock body; };
-    Response handle (const juce::String& method, const juce::String& path, const juce::String& body);
+    Response handle (const juce::String& method, const juce::String& path, const juce::String& body, bool fromThisComputer = false);
+
+    /** True for a request from this computer itself (the board's own screen), by the address it came from. */
+    static bool isThisComputer (const juce::String& peerAddress);
 
 private:
     void run() override;
