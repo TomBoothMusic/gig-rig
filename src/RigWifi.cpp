@@ -111,6 +111,9 @@ namespace rigwifi
         {
             r.level = health::good;
             r.text = "Hotspot \"" + name + "\" is on (" + valueOf (s, "band", ":") + "). The tablet opens " + page + "." + joinedText();
+
+            if (why.isNotEmpty())
+                r.text << " " << why;
         }
         else if (r.now == "trying")
         {
@@ -280,6 +283,26 @@ namespace rigwifi
         const auto e = errorLine (r.said);
         return e.isNotEmpty() ? e : juce::String ("The password was not changed.");
        #else
+        return "The rig's own Wi-Fi is only on the rig computer.";
+       #endif
+    }
+
+    juce::String switchHere (bool hotspot)
+    {
+       #if JUCE_LINUX
+        const auto r = launch::run ({ "sudo", "-n", helper, hotspot ? "app-hotspot" : "app-home" }, 8000);
+        const auto why = whyNotRun (r.started, r.finished, r.said);
+
+        if (why.isNotEmpty())
+            return why;
+
+        if (r.exitCode == 0 && r.said.contains ("ok"))
+            return {};
+
+        const auto e = errorLine (r.said);
+        return e.isNotEmpty() ? e : juce::String ("The Wi-Fi did not change.");
+       #else
+        juce::ignoreUnused (hotspot);
         return "The rig's own Wi-Fi is only on the rig computer.";
        #endif
     }

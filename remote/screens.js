@@ -2160,7 +2160,13 @@ GR.screens.rig = (root) =>
         h ('p', { class: 'hint', text: wifiLine0.text }),
         wifiHere ? h ('div', { class: 'choices' },
             h ('button', { class: 'choice', onclick: wifiShow }, h ('b', { text: 'Show password' }), h ('small', { text: 'And a code the tablet\'s camera can read.' })),
-            h ('button', { class: 'choice', onclick: wifiChange }, h ('b', { text: 'Change password' }), h ('small', { text: 'Your own, one you will remember.' })))
+            h ('button', { class: 'choice', onclick: wifiChange }, h ('b', { text: 'Change password' }), h ('small', { text: 'Your own, one you will remember.' })),
+            // Tom's override (13 Dec 2026): the home Wi-Fi stays automatic; these force one or the other now.
+            h ('button', { class: 'choice', onclick: () => GR.ask ('Switch to the rig\'s own Wi-Fi now? Everything on the home Wi-Fi loses the rig (Claude too) until Back to home Wi-Fi, 4 hours, or the next start.', 'Use rig Wi-Fi',
+                    () => GR.send ({ op: 'wifi.hotspot' })) },
+                h ('b', { text: 'Use rig Wi-Fi' }), h ('small', { text: 'The hotspot now, even at home.' })),
+            h ('button', { class: 'choice', onclick: () => GR.send ({ op: 'wifi.home' }) },
+                h ('b', { text: 'Back to home Wi-Fi' }), h ('small', { text: 'Only if it is there: away from home the rig\'s Wi-Fi stays.' })))
         : h ('p', { class: 'hint', text: 'The password and its join code are on the rig\'s own screen (Rig, Wi-Fi), so nobody else on the Wi-Fi can read them.' })) : null;
 
     const spareCard = spare0 ? h ('section', { class: 'card' },

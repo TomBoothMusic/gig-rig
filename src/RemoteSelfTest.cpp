@@ -1282,8 +1282,17 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             const auto stateText = text8 (server.handle ("GET", "/api/state", {})) + text8 (server.handle ("GET", "/api/live", {}));
             check (! stateText.contains ("pretend-pass") && ! stateText.contains ("Booth Rig 1"), "remote: the Wi-Fi password is never in the state or the live part");
 
+            std::vector<bool> switched;
+            api.wifiSwitch = [&switched] (bool on) { switched.push_back (on); return juce::String(); };
+            const auto awayOn = asked ("{\"op\":\"wifi.hotspot\",\"_here\":true}", false);
+            const auto hereOn = asked ("{\"op\":\"wifi.hotspot\"}", true);
+            const auto hereHome = asked ("{\"op\":\"wifi.home\"}", true);
+            check (! fine (awayOn) && fine (hereOn) && fine (hereHome) && switched == std::vector<bool> { true, false },
+                   "remote server: Use rig Wi-Fi and Back to home Wi-Fi work only from the rig's own screen");
+
             api.wifiShow = nullptr;
             api.wifiSet = nullptr;
+            api.wifiSwitch = nullptr;
         }
 
         // ---- the addresses offered to a phone: only ones it can reach (Tom, 30 Nov 2026: Windows offered a group number and a dead socket) ----

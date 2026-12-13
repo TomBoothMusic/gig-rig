@@ -83,6 +83,7 @@ public:
     /** Stand-ins for the self-test (a pretend Wi-Fi helper); unset, the real one (rigwifi::showHere / setHere) is asked. */
     std::function<rigwifi::Secret()> wifiShow;
     std::function<juce::String (const juce::String&, bool&)> wifiSet;
+    std::function<juce::String (bool)> wifiSwitch;
 
     /** One line for the report: how many of the gear faces carry a name from Tom's own file. Message thread. */
     juce::String gearNamesReport();

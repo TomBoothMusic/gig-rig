@@ -1328,6 +1328,10 @@ GR.makeDemoRig = (data) =>
                 return Object.assign (ok(), { tests: { measuring: false, status: '', rate: 96000, buffer: 64, ins: 16, outs: 16, latency: [], glitch: { on: false, state: 'off' } } });
             case 'wifi.show':           // the rig's own Wi-Fi password (13 Dec 2026): the demo makes one up
                 return Object.assign (ok(), { name: 'GigRig', password: demoWifiPassword, code: '' });
+            case 'wifi.hotspot':
+                return ok ('The rig\'s own Wi-Fi comes on in a few seconds (the demo only pretends).');
+            case 'wifi.home':
+                return ok ('Back to the home Wi-Fi in a few seconds (the demo only pretends).');
             case 'wifi.password':
                 if (! c.password || c.password.length < 8) return { ok: false, error: 'The password needs at least 8 letters.' };
                 demoWifiPassword = c.password;

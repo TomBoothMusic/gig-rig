@@ -81,6 +81,18 @@ this computer**. A tablet or phone sees the card but not the buttons, and the ri
 reasons: anyone on the home Wi-Fi can open the page, and changing the password from the tablet would cut that tablet off.
 In a Terminal it is `sudo ~/gig-rig-code/linux/rig-wifi.sh password` (asks twice), and `sudo ... status` shows it.
 
+## Use rig Wi-Fi now, and back (the override)
+
+The home Wi-Fi stays automatic. On the same card, on the rig's own screen: **Use rig Wi-Fi** switches to the hotspot now,
+even at home (it asks first: everything on the home Wi-Fi, Claude too, loses the rig). **Back to home Wi-Fi** undoes it, **only if the home Wi-Fi is there** (Tom: pressed by mistake at a gig it must
+never strand the tablet). The hotspot goes off for about 15 seconds while the rig looks; if the home Wi-Fi is not seen,
+or is seen but will not join, the hotspot comes straight back and the Wi-Fi line says "Home Wi-Fi not found". The tablet
+rejoins by itself.
+It also goes back by itself after 4 hours (the same safety as `try`, so Claude can always reach the rig again) and every
+start of the computer is automatic again. Away from home, when the 4 hours are up and no home Wi-Fi is found, the hotspot
+comes straight back (under a minute without it). Inside: the script's `app-hotspot` (= `try 240`) and `app-home` (= `back`),
+set going as their own jobs.
+
 ## Testing without the Terminal
 
 Clicking **Disconnect** on the home Wi-Fi in Ubuntu's top-right menu also works, once the rig has been started (switched

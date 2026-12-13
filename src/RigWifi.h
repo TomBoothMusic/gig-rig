@@ -68,6 +68,11 @@ namespace rigwifi
     /** On the rig computer only: gives the new password to "app-password". Empty when done, else why not. `restarting`
         says the hotspot was on and starts again with it in a few seconds (everything joined to it must join again). */
     juce::String setHere (const juce::String& password, bool& restarting);
+
+    /** On the rig computer only (Tom's buttons, 13 Dec 2026): hotspot true = "Use rig Wi-Fi" now (the script's app-hotspot,
+        a 4-hour test that comes back by itself), false = "Back to home Wi-Fi" now (app-home). Both are set going as the
+        script's own job and answer at once. Empty when set going, else why not. */
+    juce::String switchHere (bool hotspot);
 }
 
 } // namespace gigrig

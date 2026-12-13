@@ -21,6 +21,11 @@
 # What the app may run as root with no password (one sudo rule, written by setup; nothing the app sends is part of the words):
 #   gigrig-wifi app-show       the name, the password and a join code (an SVG picture, base64) for the rig's OWN screen
 #   gigrig-wifi app-password   a new password read from the first line of what it is given (never from its words)
+#   gigrig-wifi app-hotspot    the hotspot now (Tom's "Use rig Wi-Fi" button): "try 240" set going as its own job, so it
+#                              comes back to the home Wi-Fi by itself after 4 hours at most (rule 3)
+#   gigrig-wifi app-home       back to the home Wi-Fi now, ONLY if it is there ("seek-home", as its own job). Tom, 13 Dec
+#                              2026: pressed by mistake at a gig it must never strand the tablet. The hotspot is off for
+#                              about 15 seconds while it looks; no home Wi-Fi seen, or not joined, and it comes straight back.
 #
 # THE RULES (do not weaken them, a later Claude: the rig computer is reached by Claude over the home Wi-Fi):
 #   1. Nothing here ever deletes or changes a Wi-Fi set-up it did not make. Its own two are named "GigRig hotspot ...".
@@ -365,6 +370,39 @@ app_password() {   # for the app: the new password is the first line of what it 
     return 1
 }
 
+app_switch() {   # app_switch try|back: set going as its own job and answer at once (the app must not wait a minute)
+    [ -f "$CONF" ] || { echo "error: Not set up yet."; return 1; }
+    systemctl stop gigrig-wifi-now.service > /dev/null 2>&1 || true
+    systemctl reset-failed gigrig-wifi-now.service > /dev/null 2>&1 || true
+    if [ "$1" = try ]; then
+        systemd-run --unit=gigrig-wifi-now --no-block "$HELPER" try 240 > /dev/null 2>&1 || { echo "error: The hotspot could not be started."; return 1; }
+        logline "app: hotspot now (back home by itself in 4 hours at most)"
+    else
+        systemd-run --unit=gigrig-wifi-now --no-block "$HELPER" seek-home > /dev/null 2>&1 || { echo "error: The home Wi-Fi could not be asked for."; return 1; }
+        logline "app: back to the home Wi-Fi"
+    fi
+    echo "ok"
+}
+
+# The timed way back of a "try" (rule 3). Away from home (nothing joined after 30 seconds) the hotspot comes straight back
+# rather than after two minutes, so a test started at home and carried to a gig drops the tablet for under a minute.
+timeup() {
+    logline "the test's time is up"
+    back_home
+    [ -n "$(home_active)" ] || { logline "no home Wi-Fi: hotspot again"; start_hotspot hotspot || true; }
+}
+
+seek_home() {   # the app's "Back to home Wi-Fi": home only if it is really there, else the hotspot straight back
+    systemctl stop gigrig-wifi-back.timer > /dev/null 2>&1 || true
+    if [ -z "$(hotspot_active)" ]; then back_home; return 0; fi
+    logline "app: looking for the home Wi-Fi"
+    look_for_home
+    if [ -n "$(home_active)" ]; then return 0; fi
+    # Not found (or not joined): look_for_home has put the hotspot back. Say so, and keep a test's own way back if there was one.
+    [ "$(state_get now)" = hotspot ] && write_state hotspot "Home Wi-Fi not found, so the rig's own Wi-Fi stayed on." "$(state_get band)"
+    logline "app: home Wi-Fi not found, hotspot kept"
+}
+
 password_cmd() {   # sudo linux/rig-wifi.sh password: asks twice, then as app_password
     need_root password
     local a b said
@@ -381,7 +419,7 @@ write_sudo_rule() {   # the app may run exactly app-show and app-password as roo
     [ -n "$user" ] && [ "$user" != root ] || { note "Run setup with sudo from Tom's own log-in so the app can show and change the password."; return 0; }
     mkdir -p "$(dirname "$SUDOERS")"
     tmp="$(mktemp)"
-    printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/gigrig-wifi app-show, /usr/local/sbin/gigrig-wifi app-password\n' "$user" > "$tmp"
+    printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/gigrig-wifi app-show, /usr/local/sbin/gigrig-wifi app-password, /usr/local/sbin/gigrig-wifi app-hotspot, /usr/local/sbin/gigrig-wifi app-home\n' "$user" > "$tmp"
     if [ -n "$ROOT" ] || visudo -cf "$tmp" > /dev/null 2>&1; then
         install -m 0440 "$tmp" "$SUDOERS"
         ok "The app may show and change the hotspot's password (on the rig's own screen)"
@@ -551,7 +589,7 @@ try_now() {
     # Rule 3: book the way back FIRST, as its own job, so it happens even if this window or the connection goes.
     systemctl stop gigrig-wifi-back.timer > /dev/null 2>&1 || true
     systemctl reset-failed gigrig-wifi-back.service > /dev/null 2>&1 || true
-    systemd-run --unit=gigrig-wifi-back --on-active="${minutes}m" --timer-property=AccuracySec=5s "$HELPER" back > /dev/null \
+    systemd-run --unit=gigrig-wifi-back --on-active="${minutes}m" --timer-property=AccuracySec=5s "$HELPER" timeup > /dev/null \
         || fail "Could not book the way back, so the hotspot was not started."
     until=$(( $(date +%s) + minutes * 60 ))
     logline "try: hotspot for $minutes minutes"
@@ -633,5 +671,9 @@ case "${1:-status}" in
     app-show)     need_root app-show; app_show ;;
     app-password) need_root app-password; app_password ;;
     rejoin)       need_root rejoin; rejoin ;;
-    *)      sed -n '2,37p' "$0"; exit 1 ;;
+    timeup)       need_root timeup; timeup ;;
+    seek-home)    need_root seek-home; seek_home ;;
+    app-hotspot)  need_root app-hotspot; app_switch try ;;
+    app-home)     need_root app-home; app_switch back ;;
+    *)      sed -n '2,40p' "$0"; exit 1 ;;
 esac

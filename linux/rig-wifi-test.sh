@@ -177,11 +177,27 @@ fresh yes; cp -r "$WORK/saved/." "$FAKE/saved/"
 "$SCRIPT" setup > /dev/null 2>&1
 : > "$FAKE/calls"
 "$SCRIPT" try 20 > /dev/null 2>&1
+check "the way back runs timeup" 'grep -q "gigrig-wifi-back .* timeup" "$FAKE/systemd-run"'
 check "the way back was booked BEFORE the hotspot started" '[ "$(grep -n "^systemd-run" "$FAKE/calls" | head -n1 | cut -d: -f1)" -lt "$(grep -n "connection up id GigRig" "$FAKE/calls" | head -n1 | cut -d: -f1)" ]'
 check "the hotspot is on for the test" '[ "$(active)" = "GigRig hotspot 2.4 GHz" ] && [ "$(now)" = trying ] && grep -q "^until: " "$STATE"'
 "$SCRIPT" back > /dev/null 2>&1
 check "back: the home Wi-Fi is joined again" '[ "$(active)" = Home ] && [ "$(now)" = home ]'
 check "refuses minutes out of range" '! "$SCRIPT" try 999 > /dev/null 2>&1'
+
+: > "$FAKE/seen"; : > "$FAKE/active"
+"$SCRIPT" try 20 > /dev/null 2>&1
+"$SCRIPT" timeup > /dev/null 2>&1
+check "time up away from home: the hotspot comes straight back" '[ "$(active)" = "GigRig hotspot 2.4 GHz" ] && [ "$(now)" = hotspot ]'
+echo "Booth Home" > "$FAKE/seen"
+"$SCRIPT" timeup > /dev/null 2>&1
+check "time up at home: the home Wi-Fi" '[ "$(active)" = Home ] && [ "$(now)" = home ]'
+
+: > "$FAKE/seen"; "$SCRIPT" try 20 > /dev/null 2>&1
+"$SCRIPT" seek-home > /dev/null 2>&1
+check "Back to home Wi-Fi away from home: the rig's own Wi-Fi stays on, and says why" '[ "$(active)" = "GigRig hotspot 2.4 GHz" ] && [ "$(now)" = hotspot ] && grep -q "^why: Home Wi-Fi not found" "$STATE"'
+echo "Booth Home" > "$FAKE/seen"
+"$SCRIPT" seek-home > /dev/null 2>&1
+check "Back to home Wi-Fi at home: the home Wi-Fi" '[ "$(active)" = Home ] && [ "$(now)" = home ]'
 
 echo "== modes"
 "$SCRIPT" never > /dev/null 2>&1
@@ -197,7 +213,12 @@ check "always: the hotspot at the start" '[ "$(active)" = "GigRig hotspot 2.4 GH
 
 echo "== the password from the app (the rig's own screen)"
 SUDOERS="$GIGRIG_WIFI_ROOT/etc/sudoers.d/gigrig-wifi"
-check "setup wrote the sudo rule for exactly the two app words" 'grep -qx "tom ALL=(root) NOPASSWD: /usr/local/sbin/gigrig-wifi app-show, /usr/local/sbin/gigrig-wifi app-password" "$SUDOERS"'
+check "setup wrote the sudo rule for exactly the four app words" 'grep -qx "tom ALL=(root) NOPASSWD: /usr/local/sbin/gigrig-wifi app-show, /usr/local/sbin/gigrig-wifi app-password, /usr/local/sbin/gigrig-wifi app-hotspot, /usr/local/sbin/gigrig-wifi app-home" "$SUDOERS"'
+: > "$FAKE/systemd-run"
+"$SCRIPT" app-hotspot > "$WORK/hs.txt" 2>&1
+check "app-hotspot sets a 4-hour try going as its own job and answers at once" 'grep -q "^ok" "$WORK/hs.txt" && grep -q "gigrig-wifi-now --no-block .* try 240" "$FAKE/systemd-run"'
+"$SCRIPT" app-home > /dev/null 2>&1
+check "app-home sets the way back going as its own job" 'grep -q "gigrig-wifi-now --no-block .* seek-home" "$FAKE/systemd-run"'
 PW="$(cat "$FAKE/saved/GigRig hotspot 5 GHz/802-11-wireless-security.psk")"
 "$SCRIPT" app-show > "$WORK/show.txt" 2>&1
 check "app-show gives the name, the password and a join code" 'grep -qx "name: GigRig" "$WORK/show.txt" && grep -qx "password: $PW" "$WORK/show.txt" && grep -qx "code: $(printf "<svg>code</svg>\n" | base64 -w 0)" "$WORK/show.txt"'
