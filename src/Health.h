@@ -17,7 +17,7 @@ namespace health
 
     struct Line
     {
-        juce::String id;        // "audio", "inputs", "song", "dsp", "late", "pedal", "disk", "backup", "restore", "lock", "notes", "recover", "trend", "spare"
+        juce::String id;        // "audio", "inputs", "song", "dsp", "late", "pedal", "disk", "backup", "restore", "lock", "notes", "recover", "trend", "spare", "wifi"
         Level level = good;
         juce::String label;     // a short label: Audio, In, Song, DSP, Late, Pedal, Disk, Backup, Restore, Lock
         juce::String text;      // in words
@@ -61,6 +61,8 @@ namespace health
         bool trendRising = false;           // trouble is coming more often than before
         juce::String spare;                 // the spare drive in a sentence (src/SpareDrive.h); empty: not set up, no line
         Level spareLevel = info;
+        juce::String wifi;                  // the rig's own Wi-Fi in a sentence (src/RigWifi.h); empty: not set up, no line
+        Level wifiLevel = info;
     };
 
     std::vector<Line> lines (const Inputs&);

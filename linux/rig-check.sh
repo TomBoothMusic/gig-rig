@@ -203,6 +203,18 @@ if [ -f "$HOME/.config/autostart/gigrig-board-screen.desktop" ]; then line "    
 else line "      Board's screen: not set to open after log-in (linux/board-screen.sh --on-start)."; fi
 line ""
 
+# ---- the rig's own Wi-Fi (docs/rig-wifi.md): only said when it is set up ----
+if [ -f /etc/gigrig-wifi/wifi.conf ]; then
+    wnow="$(sed -n 's/^now: //p' /run/gigrig-wifi/state.txt 2>/dev/null | head -n 1)"
+    waddr="$(sed -n 's/^address *= *//p' /etc/gigrig-wifi/wifi.conf | head -n 1)"
+    case "$wnow" in
+        home|hotspot|trying) line "      Rig Wi-Fi: $wnow (tablet: http://$waddr:8080). More: linux/rig-wifi.sh status" ;;
+        off) line "      Rig Wi-Fi: hotspot switched off (sudo linux/rig-wifi.sh auto)." ;;
+        *) warn "Rig Wi-Fi: ${wnow:-not started since this start} ($(sed -n 's/^why: //p' /run/gigrig-wifi/state.txt 2>/dev/null)). Run linux/rig-wifi.sh status." ;;
+    esac
+    line ""
+fi
+
 # ---- the spare drive (docs/spare-drive.md): only said when one is set up ----
 if [ -f /etc/gigrig-spare/spare-drive.conf ]; then
     spare="$(dirname "$0")/spare-drive.sh"

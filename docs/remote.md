@@ -54,6 +54,9 @@ Up to build 190 the tab also listed numbers that no phone can reach: ones starti
 computer with no network on it). Windows hands these to the app along with the real ones. The
 app now leaves them out of the list and names them in the report instead.
 
+**Away from home** the rig computer can make its own Wi-Fi so the tablet always reaches it, at the same address as at
+home: `docs/rig-wifi.md` (13 Dec 2026).
+
 **There is no password.** Anyone on the same network who knows the address can open the page
 and move a fader. Use it on your own Wi-Fi or the rig's own network, never on a venue's guest
 Wi-Fi. (A password is on the "Not built yet" list.)

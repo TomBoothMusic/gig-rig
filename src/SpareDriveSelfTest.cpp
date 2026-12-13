@@ -4,6 +4,7 @@
 #include "RemoteApi.h"
 #include "SongBook.h"
 #include "SpareDrive.h"
+#include "RigWifi.h"
 #include "Launch.h"
 
 #if JUCE_LINUX
@@ -431,6 +432,55 @@ void runSpareDriveSelfTest (const std::function<void (bool, const juce::String&)
                    + " pages, after a start " + juce::String ((int) after) + "; the ordinary way would be about 2,048)");
     }
    #endif
+
+    // ---- the rig's own Wi-Fi (13 Dec 2026, docs/rig-wifi.md): the app reads linux/rig-wifi.sh's two files truthfully,
+    //      says nothing until it is set up, and has no way to show the password (it is never in those files) ----
+    {
+        const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("GigRig self-test rig wifi");
+        dir.deleteRecursively();
+        dir.createDirectory();
+        const auto conf = dir.getChildFile ("wifi.conf"), state = dir.getChildFile ("state.txt");
+        const juce::int64 wnow = 1797000000000LL;
+
+        auto r = rigwifi::read (conf, state, 0, wnow);
+        check (! r.setUp && r.text.isEmpty() && rigwifi::reportText (r).contains ("not set up"),
+               "rig Wi-Fi: not set up, nothing is said (no health line)");
+
+        health::Inputs in;
+        bool noLine = true;
+        for (const auto& l : health::lines (in)) noLine = noLine && l.id != "wifi";
+        check (noLine, "rig Wi-Fi: no line in the health list when it is not set up");
+
+        conf.replaceWithText ("mode = auto\nname = GigRig\ncountry = AU\nhost = w1\naddress = 192.168.1.23\n");
+        r = rigwifi::read (conf, state, 0, wnow);
+        check (r.setUp && r.level == health::check && r.now.isEmpty(), "rig Wi-Fi: set up but nothing said since the start is amber");
+
+        state.replaceWithText ("mode: auto\nnow: hotspot\nname: GigRig\naddress: 192.168.1.23\nband: 5 GHz\njoined: 1\nat: 1797000000\n");
+        r = rigwifi::read (conf, state, 8080, wnow);
+        check (r.level == health::good && r.text.contains ("http://192.168.1.23:8080") && r.text.contains ("5 GHz") && r.text.contains ("1 device"),
+               "rig Wi-Fi: the hotspot on reads green, with the tablet's address (the home address) and who joined: " + r.text);
+
+        state.replaceWithText ("now: home\nhome: Booth Home\naddress: 192.168.1.23\n");
+        r = rigwifi::read (conf, state, 0, wnow);
+        check (r.level == health::good && r.text.contains ("home Wi-Fi") && r.text.contains ("192.168.1.23:8080"),
+               "rig Wi-Fi: at home it says the home Wi-Fi and the same address");
+
+        state.replaceWithText ("now: trying\nband: 2.4 GHz\nuntil: " + juce::String (wnow / 1000 + 600) + "\n");
+        r = rigwifi::read (conf, state, 0, wnow);
+        check (r.level == health::info && r.text.contains ("in 10 minutes"), "rig Wi-Fi: a test says when it goes back: " + r.text);
+
+        state.replaceWithText ("now: failed\nwhy: The hotspot would not start: Error: AP mode refused\n");
+        r = rigwifi::read (conf, state, 0, wnow);
+        check (r.level == health::check && r.text.contains ("AP mode refused"), "rig Wi-Fi: a hotspot that will not start is amber, with why");
+
+        in.wifi = r.text;
+        in.wifiLevel = r.level;
+        bool line = false;
+        for (const auto& l : health::lines (in)) line = line || (l.id == "wifi" && l.level == health::check);
+        check (line, "rig Wi-Fi: set up, it has its line in the health list");
+
+        dir.deleteRecursively();
+    }
 }
 
 } // namespace gigrig
