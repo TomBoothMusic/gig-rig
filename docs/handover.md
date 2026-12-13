@@ -288,7 +288,14 @@ Latest build seen published: **build-370** (updated 12 Dec 2026 for the Scarlett
   for the pack; the BATT button fitted and wired; a fused charger feed lead parked from the mains
   supply's output with its own plug; the switch and screen wiring kept above and clear of the tray.
   Later: cells and pack build, BMS, charger and its Schottky diode, straps and foam. The pack's size
-  waits on Tom's power meter reading (run sheet step `power-draw`). Detail: the design doc's Power
+  waits on Tom's power meter reading (run sheet step `power-draw`).
+  **The battery chip (DECIDED by Tom 13 Dec 2026, build it when the battery goes in, not before):** a chip in
+  the top bar of every screen beside the health and clock chips, showing the battery's percent and time left,
+  amber at about 20% and red at about 10%, and whether mains is in and the pack is charging. The figures come
+  from the BMS (a JBD with a UART port; its protocol is open) through a USB serial lead (CP2102) on the W1,
+  read on a background thread, never the audio thread; mains is also known from the power sense wire. Follow
+  the health chip's pattern (`docs/health-warning.md`): a report line, a self-test part against a pretend
+  BMS, and no battery found = no chip, nothing opened. Detail: the design doc's Power
   section, the parts list's "Ready for battery" and "Battery inside: fit LATER" groups, and
   `rev-c/README.txt`.
 - **The starter manual** (`docs/starter-manual.md`) is a first chapter and outlines.
