@@ -594,6 +594,13 @@ spare drive and makes two partitions on it, and writes `/etc/gigrig-spare/spare-
 `/usr/local/sbin/gigrig-spare-drive` (a root-owned copy of the script) and `/etc/sudoers.d/gigrig-spare-drive` (the rig's user may run
 that copy with the one word `copy`, no password). Nothing on the main drive's own start-up set-up is changed (`docs/spare-drive.md`).
 
+`linux/rig-wifi.sh setup` (optional, never run by `install.sh` or `update.sh`; `remove` undoes all of it; the guide is
+`docs/rig-wifi.md`): two NetworkManager set-ups **GigRig hotspot 5 GHz** and **GigRig hotspot 2.4 GHz** (neither starts by
+itself), `/etc/gigrig-wifi/wifi.conf`, `/usr/local/sbin/gigrig-wifi` (a copy of the script) and `gigrig-wifi.service`
+(at every start: the home Wi-Fi if it is there, else the hotspot), the Wi-Fi country `/etc/modprobe.d/gigrig-wifi.conf`,
+`/etc/NetworkManager/dnsmasq-shared.d/gigrig-wifi.conf`, Avahi and qrencode installed; with `--host` only, the computer's
+name (the old one kept for `remove`). It never changes or deletes a Wi-Fi set-up it did not make.
+
 `linux/claude-remote.sh on` (optional, never run by `install.sh` or `update.sh`; `off` undoes both): a copy of the script at
 `~/.local/bin/gigrig-claude-remote` and the autostart entry `~/.config/autostart/gigrig-claude-remote.desktop`, which opens a
 Terminal that runs `claude remote-control` in `~/gig-rig-code` and starts it again whenever it stops (10 s, longer when it stops at

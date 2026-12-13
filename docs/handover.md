@@ -250,6 +250,10 @@ Latest build seen published: **build-370** (updated 12 Dec 2026 for the Scarlett
   `docs/linux-setup.md` Part D and the spare drive are owed. Since 10 Dec 2026 (Tom's word) a session on
   the W1 does the ones that need no ears and reads the reports itself, and keeps its access between
   sittings: `docs/health-warning.md`, "Who does what on the rig computer".
+- **The rig's own Wi-Fi (13 Dec 2026), not tried on the W1.** `linux/rig-wifi.sh`: home Wi-Fi at home, its own hotspot
+  anywhere else, at the same address, so the tablet's one bookmark works everywhere (`docs/rig-wifi.md`). Owed: set-up on the
+  W1, Tom's tablet test and the walk round the room (run sheet `rig-wifi`). Trap: Claude reaches the W1 over the home Wi-Fi,
+  so never let the hotspot start while home is joined; test with `try`, which comes back by itself.
 - **Not yet on real hardware:** the plywood test board and the board check, the footswitch
   screens (bench and sun tests), the board's kick pad, the page turner, screen dimming, Bluetooth
   on its own fader, the rebuilt chord bass played live, crash recovery mid-set.

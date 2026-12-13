@@ -98,6 +98,13 @@ Real audio and MIDI are proven only on Tom's hardware.
 - **Claude's connection starts by itself** (Tom's yes, 12 Dec 2026): `linux/claude-remote.sh on` makes the desktop open a Terminal running
   `claude remote-control` in `~/gig-rig-code` at every log-in and start it again when it stops; `off` is the way back, `status` says (docs/linux-setup.md, Part F).
   A desktop window and not a systemd service on purpose: the app restarted from a Claude session must keep the log-in's real-time rights.
+- **The rig's own Wi-Fi** (Tom's yes, 13 Dec 2026; `docs/rig-wifi.md`; **not tried on the W1 until Tom says so**): `linux/rig-wifi.sh setup`
+  (once; changes nothing in the Wi-Fi in use) makes a hotspot that `gigrig-wifi.service` brings up at a start when the home Wi-Fi is not
+  joined within 45 s, or after the home Wi-Fi has been gone two whole minutes; at home the rig stays on the home Wi-Fi so Claude can reach it.
+  The hotspot takes the address the home router gives the rig (Tom's Chrome remembers it: one bookmark everywhere). `try N` is the test
+  (the way back is booked first), `remove` the way back. **Its five rules are at the top of the script: never weaken them** (CI:
+  `linux/rig-wifi-test.sh`, a pretend NetworkManager). The app only reads `/etc/gigrig-wifi/wifi.conf` and `/run/gigrig-wifi/state.txt`
+  (`src/RigWifi.*`; health line `wifi`, report "RIG WI-FI:"; checks in part `spare`); their words: never rename. The password is never in them.
 - **Looking live** (Tom's idea, 9 Dec 2026): a Claude session on the rig itself runs `linux/spike-look.sh` (looks only; `--deep` with sudo adds the kernel's stall detector and a trace) while the app plays. The brief, what may be tried live and each way back: `docs/health-warning.md`, "Looking live on the rig computer". One change at a time; nothing is a fix until it is in a script or the app, through a pull request.
 - Updates: `linux/update.sh` (the **Gig Rig: update** icon) fetches, self-tests and switches a build with no `sudo`; it never closes the running app without a yes. A fresh computer: `linux/bootstrap.sh`. The phone as break music: `linux/break-music.sh` (optional, unproven on hardware).
 - The desktop runs X11, so `import -window root shot.png` (ImageMagick) or

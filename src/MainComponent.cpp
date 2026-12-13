@@ -1,4 +1,5 @@
 #include "MainComponent.h"
+#include "RigWifi.h"
 #include "Health.h"
 
 namespace gigrig
@@ -353,6 +354,9 @@ MainComponent::MainComponent()
     // The spare drive (docs/spare-drive.md): nothing until linux/spare-drive.sh has set one up on this computer.
     remoteApi.setSpareDrive (&spareDrive);
     engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + spareDrive.reportText (juce::Time::currentTimeMillis()); };
+    // The rig's own Wi-Fi (docs/rig-wifi.md): one line, read from linux/rig-wifi.sh's two small files.
+    engine.extraReport = [this, rest = engine.extraReport]
+        { return rest() + "\n" + rigwifi::reportText (rigwifi::readHere (remoteServer.isRunning() ? remoteServer.port() : 0, juce::Time::currentTimeMillis())); };
     engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + brightness.reportText(); };
 
     // The board check (the Rig screen's Board check): borrows the small screens and the lead to the controller while

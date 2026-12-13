@@ -1,4 +1,5 @@
 #include "RemoteApi.h"
+#include "RigWifi.h"
 #include "Health.h"
 #include "LooperLayout.h"
 #include "effects/Registry.h"
@@ -2191,6 +2192,24 @@ health::Inputs RemoteApi::healthInputs()
             in.spareLevel = sp.is == Is::onBadSpare ? health::bad
                           : sp.is == Is::unfinished || sp.is == Is::missing || sp.is == Is::onSpare || trouble.isNotEmpty() || sp.remind.isNotEmpty() ? health::check
                           : sp.is == Is::good ? health::good : health::info;
+        }
+    }
+
+    // The rig's own Wi-Fi (docs/rig-wifi.md): two small files, read at most once every two seconds.
+    {
+        static juce::int64 readAt = 0;
+        static rigwifi::Reading wifi;
+
+        if (in.nowMs - readAt > 2000 || in.nowMs < readAt)
+        {
+            readAt = in.nowMs;
+            wifi = rigwifi::readHere (0, in.nowMs);
+        }
+
+        if (wifi.setUp)
+        {
+            in.wifi = wifi.text;
+            in.wifiLevel = wifi.level;
         }
     }
 

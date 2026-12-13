@@ -111,6 +111,10 @@ namespace health
         if (in.spare.isNotEmpty())
             add ("spare", in.spareLevel, "Spare", in.spare);
 
+        // The rig's own Wi-Fi (docs/rig-wifi.md): only there once linux/rig-wifi.sh has set it up on this computer.
+        if (in.wifi.isNotEmpty())
+            add ("wifi", in.wifiLevel, "Wi-Fi", in.wifi);
+
         if (in.locked)
             add ("lock", info, "Lock", "The controls are locked (ENC 1 and ENC 6 for 2 seconds unlocks).");
 

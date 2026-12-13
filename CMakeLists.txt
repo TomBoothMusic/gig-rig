@@ -175,6 +175,7 @@ target_sources(GigRig PRIVATE
     src/Brightness.cpp
     src/Launch.cpp
     src/SpareDrive.cpp
+    src/RigWifi.cpp
     src/SpareDriveSelfTest.cpp
     src/BrightnessSelfTest.cpp
     src/PageTurner.cpp
