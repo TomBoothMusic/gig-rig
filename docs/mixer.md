@@ -1201,7 +1201,7 @@ where a real expression pedal will arrive).
 ### A real expression pedal (27 Nov 2026)
 
 An expression pedal that arrives as MIDI now works the blend, and the wah or whammy under the
-toe switch, exactly as the **Pedal position** sliders do. On the **Pedal (RC-600)** tab: plug
+toe switch, exactly as the **Pedal position** sliders do. On the **Pedal** tab: plug
 the pedal in (into the RC-600's expression socket, or any MIDI device), click **Learn pedal**,
 rock the pedal fully heel to toe twice, and click **Done**. The line beside the button says
 which controller it found and where the heel and toe are. **Swap heel and toe** turns it

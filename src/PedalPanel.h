@@ -63,6 +63,7 @@ private:
 
     int logLines = 0, copiedTicks = 0;
     juce::String shownStatus;
+    bool rcShown = true;        // the RC-600's part is on screen (only while one is plugged in)
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PedalPanel)
 };

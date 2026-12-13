@@ -199,6 +199,12 @@ void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& c
         check (levelOf (x, "late") == health::bad, "health: many late blocks are red");
         x = in; x.rc600 = false;
         check (levelOf (x, "pedal") == health::check, "health: no pedal and no board is amber");
+        {
+            bool named = false;
+            for (const auto& l : health::lines (x))
+                named = named || l.text.contains ("RC-600");
+            check (! named, "health: with no RC-600 plugged in, no line names it (Tom, 14 Dec 2026)");
+        }
         x.board = true;
         check (levelOf (x, "pedal") == health::good, "health: the board alone is enough");
         x = in; x.freeGb = 3.0;

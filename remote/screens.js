@@ -2100,7 +2100,7 @@ GR.screens.rig = (root) =>
     };
     const recoverCard = rec0.can ? h ('section', { class: 'card' },
         h ('h2', { text: 'Crash recovery' }),
-        h ('p', { class: 'hint', text: 'If the app stops in the middle of a set and starts again, it comes back on the same song with the effects and mixer as they were. With Keep loops on, the loops that were finished come back too, stopped: All start plays them.' }),
+        h ('p', { class: 'hint', text: 'After a crash: same song, effects and mixer. Keep loops: finished loops come back stopped. All start plays them.' }),
         h ('label', { class: 'inline' }, 'Keep loops', keepSwitch),
         recoverLine) : null;
 
@@ -2110,7 +2110,7 @@ GR.screens.rig = (root) =>
     const spareLine = h ('p', { class: 'hint' }), spareTrouble = h ('p', { class: 'note warn' }), spareRemind = h ('p', { class: 'note warn' });
     const spareButton = h ('button', { class: 'choice', onclick: () => GR.ask ('Copy the whole system as it is now to the spare drive? Do it when the rig has just proved itself at a gig. It takes a few minutes and works the drive hard: not during a set.', 'Mark as good',
             () => GR.send ({ op: 'spare.mark' })) },
-        h ('b', { text: 'Mark as good' }), h ('small', { text: 'The spare drive becomes a copy of the rig as it is now.' }));
+        h ('b', { text: 'Mark as good' }), h ('small', { text: 'Copies the rig as it is now.' }));
     const drawSpare = (l) =>
     {
         const x = l.spare;
@@ -2137,13 +2137,13 @@ GR.screens.rig = (root) =>
                 h ('dt', { text: 'Name' }), h ('dd', { text: w.name }),
                 h ('dt', { text: 'Password' }), h ('dd', { class: 'wifi-pw', text: w.password })),
             w.code ? h ('img', { class: 'wifi-code', alt: 'Code to join the rig\'s Wi-Fi', src: 'data:image/svg+xml;base64,' + w.code }) : null,
-            h ('p', { class: 'hint', text: w.code ? 'Point the tablet\'s camera at the code to join without typing.' : 'Type it on the tablet once: it remembers it.' }) ] });
+            h ('p', { class: 'hint', text: w.code ? 'Scan with the tablet\'s camera to join.' : 'Type it on the tablet once: it remembers it.' }) ] });
     });
     const wifiChange = () =>
     {
         let pw = '';
         GR.openSheet ({ small: true, title: 'New Wi-Fi password', build: (close) => [
-            h ('p', { text: 'Pick one you will remember: 8 or more letters, numbers or signs.' }),
+            h ('p', { text: '8 or more letters, numbers or signs.' }),
             h ('label', { class: 'field' }, 'Password', h ('input', { type: 'text', maxlength: 63, autocomplete: 'off', autocapitalize: 'none', spellcheck: false,
                 oninput: (ev) => { pw = ev.target.value; } })),
             h ('p', { class: 'hint', text: 'If the hotspot is on now, it starts again with the new password: the tablet must join again and is off the rig for a moment. Not during a set.' }),
@@ -2159,15 +2159,15 @@ GR.screens.rig = (root) =>
         h ('h2', { text: 'Wi-Fi' }),
         h ('p', { class: 'hint', text: wifiLine0.text }),
         wifiHere ? h ('div', { class: 'choices' },
-            h ('button', { class: 'choice', onclick: wifiShow }, h ('b', { text: 'Show password' }), h ('small', { text: 'And a code the tablet\'s camera can read.' })),
-            h ('button', { class: 'choice', onclick: wifiChange }, h ('b', { text: 'Change password' }), h ('small', { text: 'Your own, one you will remember.' })),
+            h ('button', { class: 'choice', onclick: wifiShow }, h ('b', { text: 'Show password' }), h ('small', { text: 'With a join code.' })),
+            h ('button', { class: 'choice', onclick: wifiChange }, h ('b', { text: 'Change password' }), h ('small', { text: 'Your own.' })),
             // Tom's override (13 Dec 2026): the home Wi-Fi stays automatic; these force one or the other now.
             h ('button', { class: 'choice', onclick: () => GR.ask ('Switch to the rig\'s own Wi-Fi now? Everything on the home Wi-Fi loses the rig (Claude too) until Back to home Wi-Fi, 4 hours, or the next start.', 'Use rig Wi-Fi',
                     () => GR.send ({ op: 'wifi.hotspot' })) },
-                h ('b', { text: 'Use rig Wi-Fi' }), h ('small', { text: 'The hotspot now, even at home.' })),
+                h ('b', { text: 'Use rig Wi-Fi' }), h ('small', { text: 'Hotspot now, even at home.' })),
             h ('button', { class: 'choice', onclick: () => GR.send ({ op: 'wifi.home' }) },
-                h ('b', { text: 'Back to home Wi-Fi' }), h ('small', { text: 'Only if it is there: away from home the rig\'s Wi-Fi stays.' })))
-        : h ('p', { class: 'hint', text: 'The password and its join code are on the rig\'s own screen (Rig, Wi-Fi), so nobody else on the Wi-Fi can read them.' })) : null;
+                h ('b', { text: 'Back to home Wi-Fi' }), h ('small', { text: 'Only if it\'s in range.' })))
+        : h ('p', { class: 'hint', text: 'Password: on the rig\'s own screen only.' })) : null;
 
     const spareCard = spare0 ? h ('section', { class: 'card' },
         h ('h2', { text: 'Spare drive' }),
@@ -2175,10 +2175,10 @@ GR.screens.rig = (root) =>
         spareTrouble,
         spareRemind,
         h ('div', { class: 'choices' }, spareButton),
-        h ('p', { class: 'hint', text: 'To go back to it: switch the computer off, start it holding the start-up menu key, and pick the spare drive.' })) : null;
+        h ('p', { class: 'hint', text: 'To go back: power off, hold the start-up menu key at power on, pick the spare.' })) : null;
 
     // ---- notes for a later Claude: kept on the rig, backed up, and at the end of the report ----
-    const notesBox = h ('textarea', { class: 'notes', rows: 5, maxlength: 20000, 'aria-label': 'Notes', placeholder: 'What happened, what to change, what to try. It goes with the report.' });
+    const notesBox = h ('textarea', { class: 'notes', rows: 5, maxlength: 20000, 'aria-label': 'Notes', placeholder: 'Goes with the report.' });
     notesBox.value = s.notes || '';
     const notesCard = h ('section', { class: 'card' },
         h ('h2', { text: 'Notes' }),
@@ -2224,7 +2224,7 @@ GR.screens.rig = (root) =>
     {
         const off = l.clkShift || 0, a = Math.abs (off);
         clockBig.textContent = l.clk || '';
-        clockLine.textContent = off === 0 ? 'The computer\'s own time. It keeps going with the rig switched off and follows daylight saving by itself.'
+        clockLine.textContent = off === 0 ? 'Computer\'s time. Daylight saving by itself.'
             : 'Set by hand: ' + (a >= 60 ? Math.floor (a / 60) + ' h ' : '') + (a % 60 ? (a % 60) + ' min ' : '') + (off > 0 ? 'ahead of' : 'behind') + ' the computer\'s own time.';
     };
 
@@ -2323,9 +2323,9 @@ GR.screens.rig = (root) =>
             h ('dl', { class: 'facts' },
                 h ('dt', { text: 'Audio' }), h ('dd', { text: r.open ? r.device : 'No audio device is open' }),
                 h ('dt', { text: 'Rate / buffer' }), h ('dd', { text: r.open ? (r.rate / 1000) + ' kHz, ' + r.buffer + ' samples' : 'not running' }),
-                h ('dt', { text: 'RC-600' }), h ('dd', { text: r.pedal ? 'Connected' : 'Not connected' }),
+                r.pedal ? h ('dt', { text: 'RC-600' }) : null, r.pedal ? h ('dd', { text: 'Connected' }) : null,     // only while plugged in (14 Dec 2026)
                 h ('dt', { text: 'DSP peak' }), h ('dd', {}, load),
-                h ('dt', { text: 'Late blocks' }), h ('dd', {}, late),
+                h ('dt', { text: 'Late' }), h ('dd', {}, late),
                 h ('dt', { text: 'Build' }), h ('dd', { text: s.build }))),
         audioCard,
         dimCard,

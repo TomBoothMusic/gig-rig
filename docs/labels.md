@@ -168,6 +168,7 @@ The file names are unchanged, so old and new recordings sit together.
 | Label | Was |
 | --- | --- |
 | **Source** (Mixer, a channel) | Comes from (after its effects chain) |
+| **Pedal** (tab, 14 Dec 2026) | Pedal (RC-600): its RC-600 part shows only while one is plugged in |
 | **To 48k / 32**, **To 96k / 64** (Audio tab, 12 Dec 2026) | The emergency rate switch: goes to the other rate (new) |
 | **Rec point** | When recording, record |
 | **Direct out** | Direct out for a sound crew |
@@ -259,6 +260,7 @@ for an effect or an output), then the button down the left that holds the contro
 | **Stop: Immediate / Loop end** (Build) | When stopped it stops ... |
 | **Copy from song**, **Save as new song** (Build) | Start from another song, Save as a new song |
 | **DSP peak** (Rig) | Busiest moment |
+| **Late** (Rig, 14 Dec 2026) | Late blocks |
 | **Adj** (top bar, board's screen and tablet) | The control the Adjust knob (ENC 6) is working on, and its value |
 | **Fine** (top bar) | The Adjust knob is moving in small steps (push the knob, or tap the Adj box, for big steps) |
 | **Feet: Pick** / **Feet: Play** (Switches screen) | Pick: stepping on a switch opens its page and nothing plays. Play: the switches work as on stage |
@@ -356,7 +358,7 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 | Label | Means |
 |---|---|
 | **Health: All good, Check, Fix first** | The worst of the health list: everything green, something amber, something red. |
-| **Audio**, **DSP**, **Late**, **Pedal**, **Disk**, **Backup**, **Restore**, **Lock** | The health list's lines: the audio device, how busy the busiest block was, late blocks since the start, RC-600 or board heard, space for recordings, how old the newest backup is, a backup put back or waiting, the carry lock. |
+| **Audio**, **DSP**, **Late**, **Pedal**, **Disk**, **Backup**, **Restore**, **Lock** | The health list's lines: the audio device, how busy the busiest block was, late blocks since the start, the board heard (the RC-600 is named only while one is plugged in), space for recordings, how old the newest backup is, a backup put back or waiting, the carry lock. |
 | **Trend** | A health line: dropouts and seconds close to overload in the last 7 days against the 30 days before. Amber when they are coming more often (`docs/health-warning.md`). |
 | **DROPOUT**, **SOUND LOST**, **DSP 91%** (top bar) | The health warning's chip. Red SOUND LOST: the interface is taking less sound than the sample rate calls for, so part of it is missing (use a bigger buffer). Red DROPOUT: a block of audio came late or the driver counted a dropout, so the sound may have clicked. Amber DSP: a block used 85% or more of its time. It goes by itself after 30 seconds. |
 | **History**: **Day**, **Hrs**, **Drop**, **Hot s**, **Peak**, **Crash** | One row for each day the rig ran: hours with the audio open, dropouts, seconds close to overload, the busiest block, starts that came back after a crash. |

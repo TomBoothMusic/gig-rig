@@ -26,6 +26,7 @@ struct Verdict
     State state = State::missing;
     juce::String headline;
     juce::String detail;
+    bool hidden = false;        // left off the screen and the report (the RC-600 when none is plugged in, 14 Dec 2026)
 };
 
 /** Everything the device check found on this computer. */
@@ -36,8 +37,9 @@ struct DeviceReport
     juce::Array<juce::MidiDeviceInfo> midiInputs;
     juce::Array<juce::MidiDeviceInfo> midiOutputs;
 
-    Verdict mixer;      // Allen & Heath CQ over USB audio
-    Verdict looper;     // Boss RC-600 over USB MIDI
+    Verdict mixer;      // the interface: Allen & Heath CQ, or since 14 Dec 2026 a Focusrite Scarlett, over USB audio
+    Verdict looper;     // Boss RC-600 over USB MIDI: hidden unless one is plugged in (Tom, 14 Dec 2026: never gigged
+                        // with the new rig; kept until the rig has done a few gigs, docs/handover.md "The RC-600 is hidden")
 
     /** The whole report as text, ready to paste into a message. */
     juce::String toText() const;

@@ -77,10 +77,12 @@ namespace health
         if (in.trend.isNotEmpty())
             add ("trend", in.trendRising ? check : good, "Trend", in.trend);
 
+        // The RC-600 is named only while one is plugged in (Tom, 14 Dec 2026: it will never be gigged with the new rig;
+        // docs/handover.md, "The RC-600 is hidden").
         if (in.rc600 || in.board)
             add ("pedal", good, "Pedal", juce::String (in.board && in.rc600 ? "The board and the RC-600 are both heard." : in.board ? "The board is heard." : "The RC-600 is connected."));
         else
-            add ("pedal", check, "Pedal", "No RC-600 and no board heard: only the screens work the looper.");
+            add ("pedal", check, "Pedal", "No board heard: only the screens work the looper.");
 
         if (in.freeGb >= 0.0)
             add ("disk", in.freeGb < 5.0 ? bad : in.freeGb < 20.0 ? check : good, "Disk",

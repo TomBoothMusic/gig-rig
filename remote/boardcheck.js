@@ -223,7 +223,7 @@ GR.boardCheckDoor = () =>
         const b = (l && l.bring) || {};
         el.hidden = ! b.can;
         const done = (b.pass || 0) + (b.look || 0);
-        word.textContent = ! done && ! b.fail ? 'Test the plywood board part by part as you wire it.'
+        word.textContent = ! done && ! b.fail ? 'Test the board part by part.'
                                               : done + ' of ' + b.of + ' passed' + (b.fail ? ', ' + b.fail + ' failed.' : '.');
         el.className = 'choice go bring-door' + (b.fail ? ' lv2' : done && done === b.of ? ' lv0' : '');
     };

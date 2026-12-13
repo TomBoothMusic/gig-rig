@@ -541,7 +541,7 @@ pictures and pedal kinds are shared by two programs updated separately, and the 
 `switch-screens.txt` are on Tom's disk: never renumber or rename, only add. Since 2 Dec 2026 the app knows
 the board's switches (`numPedalSwitches` 18 with PAGE, `numRc600Switches` 11; the song-file words `TUNER`, `TAP`,
 `FX B` to `FX E` and link sources 200 to 205 are saved on Tom's disk: never renumber, only add). The Switches
-screen draws the board's three rows or the RC-600's (`GR.boardView` in `remote/core.js`).
+screen draws the board's three rows or the RC-600's (`GR.boardView` in `remote/core.js`; since 14 Dec 2026 **the RC-600 is hidden everywhere unless one is plugged in, and kept, not deleted, until the new rig has done a few gigs**: `docs/handover.md`, "The RC-600 is hidden").
 `firmware/shared/` is also used by the kick pad's messages: keep the two apart.
 
 ## The page turner

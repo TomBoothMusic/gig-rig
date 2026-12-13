@@ -14,7 +14,7 @@ MainComponent::MainComponent()
     title.setFont (juce::Font (juce::FontOptions (24.0f, juce::Font::bold)));
     title.setColour (juce::Label::textColourId, style::textMain);
 
-    subtitle.setText ("The looper, effects and mixer, with the RC-600 as the pedal.   Build " + juce::String (GIGRIG_BUILD_LABEL),
+    subtitle.setText ("The looper, effects and mixer.   Build " + juce::String (GIGRIG_BUILD_LABEL),
                       juce::dontSendNotification);
     subtitle.setFont (juce::Font (juce::FontOptions (14.0f)));
     subtitle.setColour (juce::Label::textColourId, style::textDim);
@@ -31,7 +31,7 @@ MainComponent::MainComponent()
     tabs.setColour (juce::TabbedComponent::outlineColourId, juce::Colours::transparentBlack);
     tabs.setOutline (0);
     tabs.addTab ("Latency and audio test", style::background, &audioPanel, false);
-    tabs.addTab ("Pedal (RC-600)", style::background, &pedalPanel, false);
+    tabs.addTab ("Pedal", style::background, &pedalPanel, false);    // was "Pedal (RC-600)": the RC-600 is hidden unless plugged in (14 Dec 2026)
     tabs.addTab ("Looper", style::background, &looperPanel, false);
     tabs.addTab ("Songs", style::background, &songsPanel, false);
     tabs.addTab ("Effects", style::background, &effectsPanel, false);

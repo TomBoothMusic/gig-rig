@@ -41,7 +41,7 @@ SongsPanel::SongsPanel (AudioEngine& e, SongBook& b)
     programEditor.setInputRestrictions (3, "0123456789");
     newProgram.setInputRestrictions (3, "0123456789");
     programEditor.onReturnKey = [this] { programButton.triggerClick(); };
-    programButton.setTooltip ("Does exactly what a program change from Songbook Pro does. Programs count from 1, like the RC-600's memories.");
+    programButton.setTooltip ("Does exactly what a program change from Songbook Pro does. Programs count from 1.");
 
     programButton.onClick = [this]
     {

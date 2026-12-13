@@ -47,8 +47,11 @@ void DeviceCheckPanel::resized()
 
     mixerRow.setBounds (area.removeFromTop (68));
     area.removeFromTop (6);
-    looperRow.setBounds (area.removeFromTop (68));
-    area.removeFromTop (8);
+    if (looperRow.isVisible())
+    {
+        looperRow.setBounds (area.removeFromTop (68));
+        area.removeFromTop (8);
+    }
 
     auto midiArea = area.removeFromBottom (juce::jmax (120, area.getHeight() / 3));
     midiHeading.setBounds (midiArea.removeFromTop (24));
@@ -65,8 +68,9 @@ void DeviceCheckPanel::requestScan()
 {
     // Draw "Looking..." first, then scan a moment later: loading audio
     // drivers can hold the window still for a few seconds.
-    mixerRow.set (StatusRow::Tone::neutral, "LOOKING", "Looking for the CQ mixer...", {});
-    looperRow.set (StatusRow::Tone::neutral, "LOOKING", "Looking for the RC-600...", {});
+    mixerRow.set (StatusRow::Tone::neutral, "LOOKING", "Looking for the interface...", {});
+    looperRow.setVisible (false);       // the RC-600's row shows only when one is found (14 Dec 2026)
+    resized();
     reportView.setText ("Scanning audio and MIDI devices. This can take a few seconds.", false);
     scanButton.setEnabled (false);
     scanCountdown = 3;
@@ -82,6 +86,12 @@ void DeviceCheckPanel::runScan()
 
     show (mixerRow, report.mixer);
     show (looperRow, report.looper);
+
+    if (looperRow.isVisible() == report.looper.hidden)
+    {
+        looperRow.setVisible (! report.looper.hidden);
+        resized();
+    }
     reportView.setText (text, false);
     reportView.setCaretPosition (0);
 
