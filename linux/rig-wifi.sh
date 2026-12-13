@@ -90,9 +90,13 @@ home_ssids() {
         printf '%s\n' "$(nmcli -g 802-11-wireless.ssid connection show id "$name" 2>/dev/null || true)"
     done
 }
-joined_count() {   # devices joined to the hotspot now
+joined_count() {   # devices joined to the hotspot now (iw's own list; without iw, the devices the hotspot has heard from lately)
     local dev="$1" n
-    n="$(iw dev "$dev" station dump 2>/dev/null | grep -c '^Station' || true)"
+    if command -v iw > /dev/null 2>&1; then
+        n="$(iw dev "$dev" station dump 2>/dev/null | grep -c '^Station' || true)"
+    else
+        n="$(ip neigh show dev "$dev" 2>/dev/null | grep -cE 'REACHABLE|STALE|DELAY|PROBE' || true)"
+    fi
     echo "${n:-0}"
 }
 
@@ -343,6 +347,9 @@ setup() {
         command -v avahi-daemon > /dev/null || { apt-get install -y avahi-daemon > /dev/null && ok "Avahi installed"; }
         systemctl enable --now avahi-daemon > /dev/null 2>&1 || note "Avahi could not be started: gigrig.local may only work on the hotspot."
         command -v qrencode > /dev/null || apt-get install -y qrencode > /dev/null 2>&1 || true
+        # iw counts the devices joined to the hotspot. Without that count the rig would think nobody had joined and go
+        # looking for home now and then in the first hour (13 Dec 2026: the W1 had no iw).
+        command -v iw > /dev/null || apt-get install -y iw > /dev/null 2>&1 || note "iw could not be installed: joined devices are counted another way."
     fi
     [ "$host" = "$(hostname 2>/dev/null | tr 'A-Z' 'a-z')" ] || set_host_name "$host"
 
