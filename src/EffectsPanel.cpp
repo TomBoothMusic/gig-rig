@@ -1173,17 +1173,8 @@ juce::File AmpCapturePanel::captureFolder()
 AmpCapturePanel::AmpCapturePanel (AudioEngine& e)
     : engine (e)
 {
-    style::body (stepsLabel,
-        "Records your amp pedal (the Dream '65) so Claude can make a copy of it. One capture per amp setting you use. "
-        "A tone-only pedal (the BodyRez) is captured the same way, with the tick box below: the app makes its copy by itself.\n"
-        "1. Patch a free CQ aux output into the Dream's input, and the Dream's output straight into a CQ input socket (socket 8 in place of the pedalboard's lead is fine).\n"
-        "2. On the CQ, send the return chosen below to that output only (not to the main speakers), output level well down.\n"
-        "3. Set the Dream as you play it, but with its reverb and vibrato/tremolo depth OFF (the model cannot learn effects that move; the app adds them back later). Leave its speaker emulation on. Type a name for the setting, for example \"Dream A edge of breakup\".\n"
-        "4. Press 'Set from my playing' and play into socket 10 with the lead that normally feeds the Dream, so the test sound is as loud as you are.\n"
-        "5. Press Start capture. It plays a test sound for about two and a half minutes and records what comes back. Keep the room quiet; "
-        "you will hear the test sound through the Dream if it reaches a speaker.\n"
-        "6. When it finishes, send Claude the WAV file from Documents\\GigRig\\Amp captures (Open captures folder).");
     stepsLabel.setJustificationType (juce::Justification::topLeft);
+    style::body (modeLabel, "What comes back");
     style::body (nameLabel, "Name of this setting");
     style::body (outLabel, "Test sound out to");
     style::body (inLabel, "Amp comes back on");
@@ -1191,36 +1182,41 @@ AmpCapturePanel::AmpCapturePanel (AudioEngine& e)
     style::body (guitarLabel, "My guitar is on");
     style::body (statusLabel, {});
     statusLabel.setJustificationType (juce::Justification::topLeft);
+    style::body (stepsLabel, {});
 
-    for (auto* l : { &stepsLabel, &nameLabel, &outLabel, &inLabel, &levelLabel, &guitarLabel, &statusLabel })
+    for (auto* l : { &stepsLabel, &modeLabel, &nameLabel, &outLabel, &inLabel, &levelLabel, &guitarLabel, &statusLabel })
         addAndMakeVisible (l);
 
     styleEditor (nameEditor);
-    nameEditor.setTextToShowWhenEmpty ("Dream A edge of breakup", style::textDim);
     addAndMakeVisible (nameEditor);
 
-    for (auto* b : { &outBox, &inBox, &guitarBox })
+    for (auto* b : { &modeBox, &outBox, &inBox, &guitarBox })
     {
         style::combo (*b);
         addAndMakeVisible (b);
     }
 
-    fillOutputBox (outBox);
-    outBox.setSelectedId (outputId ({ 2, true }), juce::dontSendNotification);
-
-    for (const int i : inputs::inUnitOrder (10))
+    // Direct: an amp pedal's own output (the Dream '65 way, 23 Nov 2026). Mic on a cab: a real amp, heard by a microphone (13 Dec 2026).
+    modeBox.addItem ("Direct (the amp's own output)", 1);
+    modeBox.addItem ("Mic on a cab", 2);
+    modeBox.setSelectedId (1, juce::dontSendNotification);
+    modeBox.onChange = [this]
     {
-        inBox.addItem (inputs::label (i, "Socket"), i + 1);
-        guitarBox.addItem (inputs::label (i, "Socket"), i + 1);
-    }
+        roomNoiseDb = 1.0f;
+        noiseNote = {};
+        setInputDefaults();
+        showSteps();
+        resized();
+        repaint();
+    };
 
-    inBox.setSelectedId (8, juce::dontSendNotification);       // socket 8: the electric today
-    guitarBox.setSelectedId (10, juce::dontSendNotification);  // socket 10: the dry guitar for the drive test
+    refreshForDevice();
 
     styleSlider (levelSlider);
-    levelSlider.setRange (-40.0, -1.0, 0.1);
+    levelSlider.setRange (-60.0, -1.0, 0.1);
     levelSlider.setValue (-12.0, juce::dontSendNotification);
     levelSlider.setTextValueSuffix (" dBFS");
+    levelSlider.onValueChange = [this] { levelFrom = {}; };    // moved by hand
     addAndMakeVisible (levelSlider);
 
     fromPlayingButton.onClick = [this]
@@ -1228,6 +1224,35 @@ AmpCapturePanel::AmpCapturePanel (AudioEngine& e)
         engine.effects().takeSocketMax (guitarBox.getSelectedId() - 1);
         guitarPeak = 0.0f;
         listeningTicks = 10 * 20;
+    };
+
+    // Match level: the lead that will feed the amp goes into the guitar's own input for a moment, and a quiet tone says
+    // how much hotter that output is than the guitar (EffectsRack::startLevelTone).
+    matchButton.onClick = [this]
+    {
+        if (! engine.isOpen())
+            matchNote = "Start the audio first (Latency and audio test tab).";
+        else if (guitarDb > 0.0f)
+            matchNote = "First play your guitar into " + guitarBox.getText() + " and press 'Set from my playing'.";
+        else
+        {
+            const auto error = engine.effects().startLevelTone (outputFromId (outBox.getSelectedId()), guitarBox.getSelectedId() - 1);
+            matching = error.isEmpty();
+            matchNote = matching ? "Matching: a quiet tone goes out of " + outBox.getText() + " and comes back on " + guitarBox.getText() + "..." : error;
+        }
+    };
+
+    noiseButton.onClick = [this]
+    {
+        if (! engine.isOpen())
+        {
+            noiseNote = "Start the audio first (Latency and audio test tab).";
+            return;
+        }
+
+        engine.effects().takeSocketMax (inBox.getSelectedId() - 1);
+        noisePeak = 0.0f;
+        noiseTicks = 3 * 20;
     };
 
     startButton.onClick = [this]
@@ -1280,9 +1305,10 @@ AmpCapturePanel::AmpCapturePanel (AudioEngine& e)
         });
     };
 
-    for (auto* b : { &fromPlayingButton, &startButton, &fileButton, &folderButton, &responseButton })
+    for (auto* b : { &fromPlayingButton, &startButton, &fileButton, &folderButton, &responseButton, &matchButton, &noiseButton })
         addAndMakeVisible (b);
 
+    showSteps();        // after the buttons are made visible: it hides the ones the mode has no use for
     startTimerHz (20);
 }
 
@@ -1290,6 +1316,104 @@ AmpCapturePanel::~AmpCapturePanel()
 {
     stopTimer();
     engine.effects().stopAmpCapture();
+    engine.effects().stopLevelTone();
+}
+
+void AmpCapturePanel::refreshForDevice()
+{
+    const bool cq = engine.isCQ();
+    const int kind = cq ? 0 : (inputs::live() == inputs::Layout::scarlett ? 2 : 1);
+
+    if (kind == shownKind)
+        return;
+
+    const bool first = shownKind < 0;
+    shownKind = kind;
+
+    if (cq)
+        fillOutputBox (outBox);
+    else
+    {
+        // Any interface but the CQ: return N leaves on output N (returnToOutput), named as the board's sockets are.
+        // A guitar amp has one input, so one socket at a time.
+        outBox.clear (juce::dontSendNotification);
+        for (int r = 0; r < 4; ++r)
+            outBox.addItem (outputSocketName (r) + " only", 200 + r);
+    }
+
+    inBox.clear (juce::dontSendNotification);
+    guitarBox.clear (juce::dontSendNotification);
+
+    for (const int i : inputs::inUnitOrder (10))
+    {
+        inBox.addItem (inputs::label (i, cq ? "Socket" : "In"), i + 1);
+        guitarBox.addItem (inputs::label (i, cq ? "Socket" : "In"), i + 1);
+    }
+
+    // The CQ as it was wired for the Dream (returns 3+4 out, socket 8 back, guitar on 10); anything else Out 4.
+    outBox.setSelectedId (cq ? outputId ({ 2, true }) : 200 + 3, juce::dontSendNotification);
+    setInputDefaults();
+
+    if (! first)
+    {
+        guitarDb = 1.0f;
+        levelFrom = {};
+        showSteps();
+    }
+}
+
+void AmpCapturePanel::setInputDefaults()
+{
+    if (engine.isCQ())
+    {
+        inBox.setSelectedId (8, juce::dontSendNotification);       // socket 8: the electric's
+        guitarBox.setSelectedId (10, juce::dontSendNotification);  // socket 10: the dry guitar for the drive test
+        return;
+    }
+
+    // The Scarlett, in Tom's layout or straight: the guitar on In 1 (Inst), an amp's line output on In 2 (Inst too),
+    // a microphone on In 4 (the spare mic input). Ids are rig sockets + 1.
+    guitarBox.setSelectedId (inputs::rigOf (0) + 1, juce::dontSendNotification);
+    inBox.setSelectedId (inputs::rigOf (micMode() ? 3 : 1) + 1, juce::dontSendNotification);
+}
+
+void AmpCapturePanel::showSteps()
+{
+    const bool cq = engine.isCQ();
+    inLabel.setText (micMode() ? "Mic is on" : "Amp comes back on", juce::dontSendNotification);
+    nameEditor.setTextToShowWhenEmpty (micMode() ? "Deluxe clean, 57 on the cap edge" : "Dream A edge of breakup", style::textDim);
+    toneOnlyBox.setVisible (! micMode());
+    responseButton.setVisible (! micMode());
+    noiseButton.setVisible (micMode());
+
+    const juce::String feed = cq ? "On the CQ, send that return to that output only (not to the main speakers), output level well down. "
+                                 : "Use a reamp box if you have one (a DI box used backwards will do): a line output is far hotter than a guitar. ";
+    const juce::String match = "Play into 'My guitar is on' and press 'Set from my playing'. Then plug the lead from that output into the same input, "
+                               "press 'Match level', and plug it back into the amp.";
+
+    if (micMode())
+        stepsLabel.setText (
+            "Records a real amp through a microphone on its speaker, so Claude can make a model of the amp and speaker together. Takes about five minutes a setting.\n"
+            "1. Patch the output below into the amp's guitar input. Never into the PA: the test sound is loud and harsh. " + feed + "\n"
+            "2. Mic close on the speaker (an inch or two off the grille, where you like the sound) into a free input. A condenser needs 48V. Air off. "
+            "If a mixer channel uses that input, mute the FOH while you work.\n"
+            "3. Set the amp as you play it, reverb and tremolo OFF (the app adds them later). Type a name for the setting.\n"
+            "4. " + match + "\n"
+            "5. Play a loud chord through the amp and set the mic's Gain so the meter below peaks about -12. Then quiet the room (fans, fridge, phones), "
+            "amp on, and press 'Check room noise'.\n"
+            "6. Press Start capture and keep still: about two and a half minutes. The rig plays nothing else meanwhile.\n"
+            "7. Send Claude the WAV and the .txt beside it (Open captures folder). Claude trains the model afterwards; it comes back in a new build.",
+            juce::dontSendNotification);
+    else
+        stepsLabel.setText (
+            "Records an amp or amp pedal (the Dream '65) from its own output, so Claude can make a copy of it. One capture per setting. "
+            "A tone-only pedal (the BodyRez) is captured the same way, with the tick box below: the app makes its copy by itself.\n"
+            "1. Patch the output below into the amp's input, and the amp's output (line or DI, speaker emulation on) into a free input. " + feed + "\n"
+            "2. Set the amp as you play it, with its reverb and vibrato/tremolo OFF (the model cannot learn effects that move; the app adds them back later). Type a name for the setting.\n"
+            "3. " + (cq ? juce::String ("Press 'Set from my playing' and play with the lead that normally feeds the amp, so the test sound is as loud as you are.") : match) + "\n"
+            "4. Press Start capture. It plays a test sound for about two and a half minutes and records what comes back. The rig plays nothing else meanwhile.\n"
+            "5. When it finishes, send Claude the WAV file and the .txt beside it (Open captures folder). Claude trains the model afterwards; it comes back in a new build.",
+            juce::dontSendNotification);
 }
 
 void AmpCapturePanel::start()
@@ -1304,11 +1428,15 @@ void AmpCapturePanel::start()
     setup.out = outputFromId (outBox.getSelectedId());
     setup.input = inBox.getSelectedId() - 1;
     setup.levelDb = (float) levelSlider.getValue();
-    setup.name = nameEditor.getText().trim().isEmpty() ? juce::String ("Amp capture") : nameEditor.getText().trim();
+    setup.name = nameEditor.getText().trim().isEmpty() ? juce::String (micMode() ? "Amp mic capture" : "Amp capture") : nameEditor.getText().trim();
     setup.soundFile = soundFile;
+    setup.mic = micMode();
+    setup.roomNoiseDb = micMode() ? roomNoiseDb : 1.0f;
+    setup.levelFrom = levelFrom;
 
     const auto timing = engine.updateLoopTiming();
     const auto error = engine.effects().startAmpCapture (setup, captureFolder(), timing.samples * 1000.0 / juce::jmax (1.0, engine.sampleRate()), timing.source);
+    matching = false;
     note = error.isEmpty() ? "Capturing \"" + setup.name + "\"..." : error;
 }
 
@@ -1343,6 +1471,13 @@ juce::String AmpCapturePanel::reportText() const
 {
     const auto& rack = engine.effects();
     juce::String t = "--- Amp capture ---\n";
+    t << "Mode: " << (micMode() ? "mic on a cab" : "direct") << ", out " << outBox.getText() << ", back on " << inBox.getText() << "\n";
+    t << "Test sound peak: " << juce::String (levelSlider.getValue(), 1) << " dBFS ("
+      << (levelFrom == "matched" ? "matched to the guitar" : levelFrom == "playing" ? "from the guitar's playing" : "set by hand") << ")\n";
+    if (matchNote.isNotEmpty())
+        t << "Level match: " << matchNote << "\n";
+    if (micMode())
+        t << "Room noise: " << (roomNoiseDb > 0.0f ? juce::String ("not checked") : juce::String (roomNoiseDb, 1) + " dBFS") << "\n";
     t << (rack.isAmpCapturing() ? "Capturing now, " + juce::String (rack.ampCaptureProgress() * 100.0, 0) + "% done\n" : juce::String());
     t << (rack.lastAmpCaptureFile() != juce::File() ? "Last capture: " + rack.lastAmpCaptureFile().getFullPathName() + "\n" : "No capture made yet\n");
     if (responseNote.isNotEmpty())
@@ -1353,8 +1488,37 @@ juce::String AmpCapturePanel::reportText() const
 void AmpCapturePanel::timerCallback()
 {
     auto& rack = engine.effects();
-    const auto back = juce::Decibels::gainToDecibels (rack.takeAmpReturnPeak(), -100.0f);
-    returnDb = back > returnDb ? back : juce::jmax (back, returnDb - 1.5f);
+    refreshForDevice();
+
+    // The meter: what comes back during a capture or the level tone; otherwise the input itself, so a mic's Gain can be set by it.
+    const bool sounding = rack.captureSounding();
+    float back = rack.takeAmpReturnPeak();
+
+    if (! sounding && listeningTicks == 0)
+    {
+        const auto live = rack.takeSocketMax (inBox.getSelectedId() - 1);
+        back = juce::jmax (back, live);
+
+        if (noiseTicks > 0)
+        {
+            noisePeak = juce::jmax (noisePeak, live);
+
+            if (--noiseTicks == 0)
+            {
+                roomNoiseDb = juce::Decibels::gainToDecibels (noisePeak, -100.0f);
+                // Peaks, not an average: a quiet room with a close mic sits well under -60; a fan or a fridge shows around -50.
+                noiseNote = "Room noise " + juce::String (roomNoiseDb, 1) + " dBFS: "
+                          + (roomNoiseDb <= -60.0f ? juce::String ("quiet, good.")
+                             : roomNoiseDb <= -45.0f ? juce::String ("some noise. It will do, but quieter is better (fans, fridge, open doors).")
+                                                     : juce::String ("too noisy for a good model. Quiet the room, or move the mic closer and turn its Gain down, and check again."));
+            }
+            else
+                noiseNote = "Listening to the room on " + inBox.getText() + ", nobody playing... " + juce::String (noiseTicks / 20 + 1) + " s";
+        }
+    }
+
+    const auto backDb = juce::Decibels::gainToDecibels (back, -100.0f);
+    returnDb = backDb > returnDb ? backDb : juce::jmax (backDb, returnDb - 1.5f);
     progress = rack.ampCaptureProgress();
     repaint (meterArea);
 
@@ -1370,12 +1534,37 @@ void AmpCapturePanel::timerCallback()
                 note = "Heard nothing on " + guitarBox.getText() + ". Is the guitar plugged in there and the audio running?";
             else
             {
-                levelSlider.setValue (juce::jlimit (-40.0f, -1.0f, db), juce::dontSendNotification);
-                note = "Your loudest playing peaked at " + juce::String (db, 1) + " dBFS, so the test sound will too.";
+                guitarDb = db;
+                levelSlider.setValue (juce::jlimit (-60.0f, -1.0f, db), juce::dontSendNotification);
+                levelFrom = "playing";
+                note = "Your loudest playing peaked at " + juce::String (db, 1) + " dBFS on " + guitarBox.getText() + "."
+                     + (engine.isCQ() ? juce::String (" The test sound will too.") : juce::String (" Now Match level."));
             }
         }
         else
             note = "Play your guitar as you would at a gig... " + juce::String (listeningTicks / 20 + 1) + " s";
+    }
+
+    // The level match: the tone has been heard back, so the test sound's peak can be worked out.
+    if (matching && rack.levelToneFinished())
+    {
+        matching = false;
+        const auto heard = rack.levelToneHeardDb();
+
+        if (heard < -80.0f)
+            matchNote = "Heard nothing back on " + guitarBox.getText() + ". Is the lead from " + outBox.getText() + " plugged into it?";
+        else if (heard > -1.5f)
+            matchNote = "The tone arrived clipping on " + guitarBox.getText() + ". Turn that input's Gain down, press 'Set from my playing' again, then Match level.";
+        else
+        {
+            const auto raw = EffectsRack::levelToneDb + (guitarDb - heard);
+            levelSlider.setValue (EffectsRack::matchedLevel (EffectsRack::levelToneDb, heard, guitarDb), juce::dontSendNotification);
+            levelFrom = "matched";
+            const auto hotter = heard - EffectsRack::levelToneDb;
+            matchNote = "That output arrives " + juce::String (std::abs (hotter), 1) + " dB " + (hotter >= 0.0f ? "hotter" : "quieter")
+                      + " than it leaves, so the test sound will peak at " + juce::String (levelSlider.getValue(), 1) + " dBFS. Plug the lead back into the amp."
+                      + (raw < -60.0f ? juce::String (" (Even that is hotter than your guitar: use a reamp box or turn the amp's input down.)") : juce::String());
+        }
     }
 
     if (rack.ampCaptureFinished() || ! rack.isAmpCapturing())
@@ -1390,7 +1579,7 @@ void AmpCapturePanel::timerCallback()
                 startButton.setButtonText ("Start capture");
                 if (rack.lastAmpCaptureFile().existsAsFile() && note.startsWith ("Capturing"))
                 {
-                    if (toneOnlyBox.getToggleState())
+                    if (toneOnlyBox.getToggleState() && ! micMode())
                     {
                         note = "Done: saved " + rack.lastAmpCaptureFile().getFileName() + ".";
                         makeResponse (rack.lastAmpCaptureFile());
@@ -1406,13 +1595,16 @@ void AmpCapturePanel::timerCallback()
 
     juce::String s = note;
 
-    if (responseNote.isNotEmpty())
-        s << "\n" << responseNote;
+    for (const auto* extra : { &matchNote, &noiseNote, &responseNote })
+        if (extra->isNotEmpty())
+            s << "\n" << *extra;
+
+    const juce::String gainWord = engine.isCQ() ? "the CQ input gain" : "the Gain";
 
     if (rack.isAmpCapturing() && returnDb < -60.0f && rack.ampCaptureSeconds() > 4.0)
-        s << "\nNothing is coming back on " << inBox.getText() << ": check the cables and the CQ send to the Dream.";
+        s << "\nNothing is coming back on " << inBox.getText() << (micMode() ? ": check the mic, its lead and the amp." : ": check the cables and the send to the amp.");
     else if (rack.isAmpCapturing() && returnDb > -1.0f)
-        s << "\nThe amp's return is clipping: turn the CQ input gain for " << inBox.getText() << " down a little and start again.";
+        s << "\nWhat comes back is clipping: turn " << gainWord << " for " << inBox.getText() << " down a little and start again.";
 
     statusLabel.setText (s, juce::dontSendNotification);
 }
@@ -1428,7 +1620,7 @@ void AmpCapturePanel::paint (juce::Graphics& g)
     auto top = area.removeFromTop (area.getHeight() / 2).reduced (0, 3);
     g.setColour (style::textDim);
     g.setFont (juce::Font (juce::FontOptions (12.0f)));
-    g.drawText ("Amp return", top.removeFromLeft (80), juce::Justification::centredLeft);
+    g.drawText (micMode() ? "Mic" : "Amp return", top.removeFromLeft (80), juce::Justification::centredLeft);
     g.drawText (returnDb <= -99.0f ? juce::String ("-inf") : juce::String (returnDb, 1) + " dB", top.removeFromRight (70), juce::Justification::centredRight);
     g.setColour (style::panel);
     g.fillRect (top);
@@ -1448,7 +1640,7 @@ void AmpCapturePanel::paint (juce::Graphics& g)
 void AmpCapturePanel::resized()
 {
     auto area = getLocalBounds().reduced (12, 8);
-    stepsLabel.setBounds (area.removeFromTop (168));
+    stepsLabel.setBounds (area.removeFromTop (micMode() ? 180 : 150));
     area.removeFromTop (6);
 
     const auto row = [&area] (juce::Label& label, juce::Component& c, int w)
@@ -1459,12 +1651,15 @@ void AmpCapturePanel::resized()
         return r;
     };
 
+    row (modeLabel, modeBox, 320);
     row (nameLabel, nameEditor, 320);
     row (outLabel, outBox, 320);
-    row (inLabel, inBox, 160);
-    row (guitarLabel, guitarBox, 160);
-    auto r = row (levelLabel, levelSlider, 320);
+    auto r = row (inLabel, inBox, 160);
+    noiseButton.setBounds (r.removeFromLeft (220).reduced (6, 2));
+    r = row (guitarLabel, guitarBox, 160);
     fromPlayingButton.setBounds (r.removeFromLeft (260).reduced (6, 2));
+    r = row (levelLabel, levelSlider, 320);
+    matchButton.setBounds (r.removeFromLeft (160).reduced (6, 2));
 
     area.removeFromTop (8);
     auto buttons = area.removeFromTop (34);
@@ -1472,10 +1667,13 @@ void AmpCapturePanel::resized()
     fileButton.setBounds (buttons.removeFromLeft (300).reduced (6, 2));
     folderButton.setBounds (buttons.removeFromLeft (180).reduced (6, 2));
 
-    area.removeFromTop (4);
-    auto tone = area.removeFromTop (30);
-    responseButton.setBounds (tone.removeFromRight (290).reduced (6, 2));
-    toneOnlyBox.setBounds (tone);
+    if (! micMode())        // the tone-only pedal's row: no use with a mic
+    {
+        area.removeFromTop (4);
+        auto tone = area.removeFromTop (30);
+        responseButton.setBounds (tone.removeFromRight (290).reduced (6, 2));
+        toneOnlyBox.setBounds (tone);
+    }
 
     area.removeFromTop (8);
     meterArea = area.removeFromTop (48).withWidth (juce::jmin (600, area.getWidth()));

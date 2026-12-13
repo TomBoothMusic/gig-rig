@@ -250,6 +250,9 @@ public:
         float levelDb = -12.0f;     // the test sound's loudest peak
         juce::String name;          // "Dream 65 A edge of breakup"
         juce::File soundFile;       // empty = the app's own test sound
+        bool mic = false;           // a microphone on a speaker cabinet comes back, not an amp pedal's own output (13 Dec 2026)
+        float roomNoiseDb = 1.0f;   // the room-noise check's loudest moment, dBFS; above 0 = not checked
+        juce::String levelFrom;     // how the test sound's peak was set: "playing", "matched", or empty = by hand
     };
     /** Starts playing the test sound and recording. Returns an error, or an empty string. */
     juce::String startAmpCapture (const AmpCaptureSetup& setup, const juce::File& folder, double latencyMs, const juce::String& latencySource);
@@ -262,6 +265,42 @@ public:
     float takeAmpReturnPeak() noexcept                  { return ampReturnPeak.exchange (0.0f); }
     /** True once the test sound has finished by itself (it then stops recording on the next tick). */
     bool ampCaptureFinished() const noexcept            { return ampDone.load(); }
+
+    // ---- Level match (13 Dec 2026): makes the test sound reach the amp as loud as the guitar does ----
+    // A line output is far hotter than a guitar, and the Scarlett has no level knob on its line outputs, so a peak
+    // in dBFS read off the guitar's input is not the same voltage on an output. With the lead that will feed the
+    // amp plugged into the guitar's own input (same Gain, same Inst), a short quiet tone goes out and the level it
+    // arrives at says how far apart the two are. Played like the capture: the rig plays nothing else meanwhile.
+    static constexpr float levelToneDb = -40.0f;
+    static constexpr double levelToneSeconds = 1.5;
+    /** Starts the tone on `out`, listening on 0-based socket `input`. Returns an error, or an empty string. */
+    juce::String startLevelTone (const Output& out, int input);
+    void stopLevelTone() noexcept                       { tonePlaying.store (false); }
+    bool isLevelToneSounding() const noexcept           { return tonePlaying.load(); }
+    /** True once the tone has finished by itself; levelToneHeardDb() then says how loud it came back (-100 = nothing). */
+    bool levelToneFinished() const noexcept             { return toneDone.load(); }
+    float levelToneHeardDb() const noexcept;
+    /** The test sound's peak that makes it arrive as loud as the guitar's peak did: the tone went out at toneDb and came
+        back at heardDb, the guitar peaked at guitarDb on the same input. Held between -60 and -1 dBFS. */
+    static float matchedLevel (float toneDb, float heardDb, float guitarDb) noexcept;
+
+    /** True while the amp capture's test sound or the level tone plays. Then the rig plays nothing else: the mixer, the
+        break music and Bluetooth stand aside, and AudioEngine silences every output but the capture's own. */
+    bool captureSounding() const noexcept               { return ampPlaying.load() || tonePlaying.load(); }
+    /** Audio thread, after process(): whether this block played the capture's sound, and (if so) puts it on its returns,
+        replacing whatever is there. outputFor(r) gives return r's buffer or null. */
+    bool capturedThisBlock() const noexcept             { return captureBlock; }
+    template <typename OutputFor>
+    void writeCaptureOutputs (OutputFor&& outputFor, int numSamples) noexcept
+    {
+        if (! captureBlock || numSamples > (int) captureOut.size())
+            return;
+
+        for (int r = captureFirst; r <= (capturePair ? captureFirst + 1 : captureFirst); ++r)
+            if (r >= 0 && r < 8)
+                if (auto* out = outputFor (r))
+                    juce::FloatVectorOperations::copy (out, captureOut.data(), numSamples);
+    }
 
     // ---- Test take: play once, then hear it round and round through the chains while turning knobs ----
     // Records the dry input of every chain that is on (before its effects). Played back, each
@@ -450,6 +489,18 @@ private:
     juce::SpinLock ampWriterLock;
     juce::File lastAmpCapture;
     juce::String ampSetupText;
+    // What the capture (or level tone) plays this block, and where: audio thread only.
+    std::vector<float> captureOut;
+    bool captureBlock = false, capturePair = true;
+    int captureFirst = 2;
+
+    // ---- level match tone ----
+    std::atomic<bool> tonePlaying { false }, toneDone { false };
+    std::atomic<juce::int64> tonePosition { 0 };
+    std::atomic<int> toneOutFirst { 2 }, toneInput { 7 };
+    std::atomic<bool> toneOutPair { false };
+    std::atomic<float> toneHeard { 0.0f };
+    double toneAngle = 0.0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EffectsRack)
 };

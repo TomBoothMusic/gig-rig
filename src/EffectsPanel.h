@@ -116,7 +116,12 @@ private:
 
 /** The "Amp capture" tab: plays a test sound out through an amp pedal (Tom's UA Dream '65)
     and records what comes back, one take per amp setting, so Claude can train a Neural Amp
-    Modeler (NAM) copy of each setting. */
+    Modeler (NAM) copy of each setting.
+    Since 13 Dec 2026 (Tom: a nice-to-have, rarely used) it can also capture a real amp with a
+    microphone on its speaker ("Mic on a cab"): its own steps, a room-noise check, and Match level,
+    which sets the test sound's level so it reaches the amp as loud as the guitar would (a line
+    output is far hotter than a guitar). Outputs and inputs are named for the interface in use
+    (the Scarlett's Out 1 to Out 4 and In 1 to In 8). Laptop window only: a set-up job done at home. */
 class AmpCapturePanel final : public juce::Component,
                               private juce::Timer
 {
@@ -133,15 +138,30 @@ public:
 private:
     void timerCallback() override;
     void start();
+    bool micMode() const    { return modeBox.getSelectedId() == 2; }
+    /** Fills the output and input lists for the interface in use (the CQ's returns, or Out 1 to Out 4), with its defaults. */
+    void refreshForDevice();
+    /** The steps for the mode and interface. */
+    void showSteps();
+    void setInputDefaults();
 
     AudioEngine& engine;
-    juce::Label stepsLabel, nameLabel, outLabel, inLabel, levelLabel, guitarLabel, statusLabel;
+    juce::Label stepsLabel, modeLabel, nameLabel, outLabel, inLabel, levelLabel, guitarLabel, statusLabel;
     juce::TextEditor nameEditor;
-    juce::ComboBox outBox, inBox, guitarBox;
+    juce::ComboBox modeBox, outBox, inBox, guitarBox;
     juce::Slider levelSlider;
     juce::TextButton fromPlayingButton { "Set from my playing (play for 10 s)" }, startButton { "Start capture" },
                      fileButton { "Use a test sound file..." }, folderButton { "Open captures folder" },
-                     responseButton { "Make a response file from a capture..." };
+                     responseButton { "Make a response file from a capture..." },
+                     matchButton { "Match level" }, noiseButton { "Check room noise (3 s)" };
+    int shownKind = -1;             // which interface the lists were filled for (0 = CQ, 1 = other straight, 2 = other Scarlett layout)
+    float guitarDb = 1.0f;          // the guitar's loudest peak from 'Set from my playing'; above 0 = not measured
+    float roomNoiseDb = 1.0f;       // the room-noise check's loudest moment; above 0 = not checked
+    juce::String levelFrom;         // "playing", "matched", or empty = by hand
+    juce::String matchNote, noiseNote;
+    bool matching = false;
+    int noiseTicks = 0;
+    float noisePeak = 0.0f;
     juce::ToggleButton toneOnlyBox { "This is a tone-only pedal (BodyRez, an EQ): make a response file when the capture finishes" };
     /** Makes a response file from a capture on a background thread, then shows what happened. */
     void makeResponse (const juce::File& capture);

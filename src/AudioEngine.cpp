@@ -1433,7 +1433,7 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
 
         // The mixer, when it is on, takes the chains and the loops in place of the returns. It stands
         // aside while the amp capture plays its test sound, which must reach its return untouched.
-        const bool mixing = ! fxRack.isAmpCapturing() && mixCore.startBlock (numSamples);
+        const bool mixing = ! fxRack.captureSounding() && mixCore.startBlock (numSamples);
 
         // The break music (between sets): with the mixer on it joins the main output, after the
         // main mix is recorded; with it off it goes straight to a pair of returns. Silent, it adds nothing.
@@ -1441,9 +1441,9 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
         // The same with the FOH mute on: he is playing to himself in a set break, and the music, silent with the room, should be there when he unmutes (Tom, 10 Dec 2026).
         breakCore.hear (inputs, mixing && (mixCore.inputsMuted() || mixCore.fohMuted()) ? 0 : numIns, numSamples);
         tunerCore.hear (inputs, numIns, numSamples);       // off, this reads one flag and returns
-        const bool breakSounds = ! fxRack.isAmpCapturing() && breakCore.render (numSamples);
+        const bool breakSounds = ! fxRack.captureSounding() && breakCore.render (numSamples);
         // Bluetooth on its own fader takes the break music's road. Off, it renders nothing and nothing here changes.
-        const bool btSounds = ! fxRack.isAmpCapturing() && btCore.render (numSamples);
+        const bool btSounds = ! fxRack.captureSounding() && btCore.render (numSamples);
         const bool music = breakSounds || btSounds;
         const float* musicLeft = breakSounds ? breakCore.left() : btCore.left();
         const float* musicRight = breakSounds ? breakCore.right() : btCore.right();
@@ -1551,6 +1551,18 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
     }
     else
         kickToReturns();
+
+    // ---- the amp capture (13 Dec 2026): while its test sound or the level match's tone plays, that is ALL the rig plays.
+    // A capture wants a quiet room (a microphone on a cabinet hears everything), and nothing else may reach the amp's input.
+    // Never at a gig; off, this reads one flag and changes no sample.
+    if (fxRack.capturedThisBlock())
+    {
+        for (int ch = 0; ch < numOuts; ++ch)
+            if (outputs[ch] != nullptr)
+                juce::FloatVectorOperations::clear (outputs[ch], numSamples);
+
+        fxRack.writeCaptureOutputs (output, numSamples);
+    }
 
     // ---- meters, clipping and the feedback guard ----------------------------
     float loudest = 0.0f;

@@ -400,3 +400,11 @@ Added 3 Dec 2026 with Rearrange (`docs/mixer.md`, "Rearranging a channel").
 | **Reset** | Puts the standard order back (it asks first). |
 | **IN · In 5 · Trim** | The channel's input and Trim: always first, cannot be moved. |
 | **OUT · Loops · Fader · Sends** | Where loops leave and rejoin, then the fader and sends: always after the whole chain. |
+
+## The Amp capture tab (laptop window)
+
+| Label | Means |
+| --- | --- |
+| **What comes back** | **Direct**: the amp's (or amp pedal's) own output comes back into an input. **Mic on a cab**: a microphone on the amp's speaker does (13 Dec 2026). |
+| **Match level** | Plays a quiet tone out of the chosen output into the guitar's input and sets **Test sound peak** so the test sound reaches the amp as loud as the guitar would. |
+| **Check room noise** | Mic on a cab only: three seconds of the mic with nobody playing, to say whether the room is quiet enough. |

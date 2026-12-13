@@ -1285,9 +1285,39 @@ std::vector<float> EffectsRack::makeTestSound (double r)
     return x;
 }
 
+juce::String EffectsRack::startLevelTone (const Output& out, int input)
+{
+    if (ampPlaying.load())
+        return "A capture is playing: stop it first.";
+
+    if (input < 0 || input >= 16)
+        return "Choose the input the lead is plugged into.";
+
+    tonePlaying.store (false);
+    toneOutFirst.store (out.firstReturn);
+    toneOutPair.store (out.pair);
+    toneInput.store (input);
+    toneHeard.store (0.0f);
+    tonePosition.store (0);
+    toneDone.store (false);
+    tonePlaying.store (true);
+    return {};
+}
+
+float EffectsRack::levelToneHeardDb() const noexcept
+{
+    return juce::Decibels::gainToDecibels (toneHeard.load(), -100.0f);
+}
+
+float EffectsRack::matchedLevel (float toneDb, float heardDb, float guitarDb) noexcept
+{
+    return juce::jlimit (-60.0f, -1.0f, toneDb + (guitarDb - heardDb));
+}
+
 juce::String EffectsRack::startAmpCapture (const AmpCaptureSetup& setup, const juce::File& folder, double latencyMs, const juce::String& latencySource)
 {
     stopAmpCapture();
+    stopLevelTone();
 
     if (! folder.createDirectory())
         return "Could not make the folder " + folder.getFullPathName();
@@ -1346,7 +1376,12 @@ juce::String EffectsRack::startAmpCapture (const AmpCaptureSetup& setup, const j
                    "out=return " + juce::String (setup.out.firstReturn + 1) + (setup.out.pair ? " and " + juce::String (setup.out.firstReturn + 2) : juce::String()) + "\n"
                    "in=input socket " + juce::String (setup.input + 1) + "\n"
                    "peak_dbfs=" + juce::String (setup.levelDb, 1) + "\n"
-                   "round_trip_ms=" + juce::String (latencyMs, 2) + " (" + latencySource + ")\n";
+                   "round_trip_ms=" + juce::String (latencyMs, 2) + " (" + latencySource + ")\n"
+                   // Since 13 Dec 2026: what came back (an amp pedal's own output, or a microphone on a speaker), the room-noise
+                   // check and how the peak was set. tools/nam/train_from_capture.py reads mode= and room_noise_dbfs=.
+                   "mode=" + juce::String (setup.mic ? "mic" : "direct") + "\n"
+                   "room_noise_dbfs=" + (setup.roomNoiseDb > 0.0f ? juce::String ("not checked") : juce::String (setup.roomNoiseDb, 1)) + "\n"
+                   "peak_from=" + (setup.levelFrom.isEmpty() ? juce::String ("hand") : setup.levelFrom) + "\n";
     file.withFileExtension ("txt").replaceWithText (ampSetupText);
 
     ampGain.store (gain);
@@ -1400,6 +1435,7 @@ void EffectsRack::prepare (double sampleRate, int maxBlock, int numIns)
     envCoeff = 1.0 - std::exp (-1.0 / (0.05 * rate));
     silence.assign ((size_t) blockCapacity, 0.0f);
     returnMix.assign ((size_t) blockCapacity * 8, 0.0f);
+    captureOut.assign ((size_t) blockCapacity, 0.0f);
     feed.assign ((size_t) juce::jmax (numIns, 1), nullptr);
 
     for (auto& s : chains)
@@ -1428,6 +1464,7 @@ void EffectsRack::bypassBlock (const float* const* inputs, int numIns, int) noex
         feed[(size_t) i] = inputs[i];
 
     running = false;
+    captureBlock = false;
 }
 
 void EffectsRack::process (const float* const* inputs, int numIns, int n) noexcept
@@ -1438,6 +1475,7 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
         feed[(size_t) i] = inputs[i];
 
     running = false;
+    captureBlock = false;
 
     if (n <= 0 || n > blockCapacity)
         return;
@@ -1486,7 +1524,7 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
         {
             auto pos = ampPosition.load();
             const auto total = (juce::int64) testSound.size();
-            auto& out = chains[0].wet;   // borrowed as scratch: chain 0 refills it below
+            auto& out = captureOut;
             const float g = ampGain.load();
 
             for (int i = 0; i < n; ++i, ++pos)
@@ -1494,7 +1532,11 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
 
             const float* back = pick (ampInput.load());
             raise (ampReturnPeak, peakOf (back, n));
-            addToReturns (ampOutFirst.load(), ampOutPair.load(), out.data());
+            // Since 13 Dec 2026 the test sound is put on its returns by AudioEngine, alone (writeCaptureOutputs): before, a
+            // chain, loop or kick on the same return went into the amp with it, and a mic in the room heard all the rest.
+            captureFirst = ampOutFirst.load();
+            capturePair = ampOutPair.load();
+            captureBlock = true;
 
             if (ampWriter != nullptr)
             {
@@ -1506,6 +1548,41 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
             ampPosition.store (pos);
             if (pos >= total + (juce::int64) (0.5 * rate))
                 ampDone.store (true);
+        }
+    }
+    // ---- the level match's tone: a quiet 1 kHz sine, and how loud it comes back on one socket ----
+    else if (tonePlaying.load())
+    {
+        auto pos = tonePosition.load();
+        const auto total = (juce::int64) (levelToneSeconds * rate);
+        const auto listenFrom = (juce::int64) (0.4 * rate);     // after the round trip and the converters have settled
+        const float g = juce::Decibels::decibelsToGain (levelToneDb);
+        const double step = twoPi * 1000.0 / rate;
+        const float* back = pick (toneInput.load());
+        float heard = 0.0f;
+
+        for (int i = 0; i < n; ++i, ++pos)
+        {
+            const double fade = juce::jlimit (0.0, 1.0, juce::jmin ((double) pos, (double) (total - pos)) / (0.02 * rate));
+            captureOut[(size_t) i] = pos < total ? (float) (g * fade * std::sin (toneAngle)) : 0.0f;
+            toneAngle += step;
+
+            if (pos >= listenFrom && pos < total - (juce::int64) (0.05 * rate))
+                heard = juce::jmax (heard, std::abs (back[i]));
+        }
+
+        toneAngle = std::fmod (toneAngle, twoPi);
+        raise (toneHeard, heard);
+        raise (ampReturnPeak, peakOf (back, n));
+        tonePosition.store (pos);
+        captureFirst = toneOutFirst.load();
+        capturePair = toneOutPair.load();
+        captureBlock = true;
+
+        if (pos >= total)
+        {
+            toneDone.store (true);
+            tonePlaying.store (false);
         }
     }
 
