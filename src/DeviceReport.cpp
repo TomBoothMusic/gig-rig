@@ -177,12 +177,31 @@ void judge (DeviceReport& report)
         if (best == nullptr || score (p) > score (*best))
             best = &p;
 
+    // No CQ: the Scarlett is the rig's interface since 12 Dec 2026 (Tom), so it is the one looked for.
+    const AudioDeviceEntry* scarlett = nullptr;
+
     if (best == nullptr)
+        for (const auto& device : report.audioDevices)
+            if (looksLikeScarlett (device.name)
+                && (scarlett == nullptr || device.inputChannels.size() + device.outputChannels.size()
+                                               > scarlett->inputChannels.size() + scarlett->outputChannels.size()))
+                scarlett = &device;
+
+    if (scarlett != nullptr)
+    {
+        const auto counted = scarlett->inputChannels.size() + scarlett->outputChannels.size() > 0;
+        report.mixer = { Verdict::State::found,
+                         "Scarlett: found" + (counted ? ", " + juce::String (scarlett->inputChannels.size()) + " inputs and "
+                                                        + juce::String (scarlett->outputChannels.size()) + " outputs" : juce::String())
+                             + " through " + scarlett->typeName,
+                         "The rig's interface. The channels it really opens with are on the Latency and audio test tab and in the report (Channels:)." };
+    }
+    else if (best == nullptr)
     {
         report.mixer = { Verdict::State::missing,
-                         "CQ mixer: not found",
-                         "Check the USB cable runs from the CQ's USB-B socket to this computer, the mixer is "
-                         "switched on, and (on Windows) the Allen & Heath CQ driver is installed. Then press Scan again." };
+                         "Interface: not found",
+                         "Check the USB cable runs from the Scarlett (or the CQ) to this computer and that it is "
+                         "switched on. Then press Scan again." };
     }
     else if (best->ins >= expectedCQChannels && best->outs >= expectedCQChannels)
     {
@@ -229,11 +248,12 @@ void judge (DeviceReport& report)
     }
     else
     {
+        // Hidden (Tom, 14 Dec 2026): the new rig is never gigged with the RC-600, so no "not found" line for it.
         report.looper = { Verdict::State::missing,
                           "RC-600: not found",
                           "Check its USB cable and that it is switched on. If its screen is showing a storage or "
                           "backup mode, leave that mode first. On Windows it may need the Boss RC-600 driver. "
-                          "Then press Scan again." };
+                          "Then press Scan again.", true };
     }
 }
 
@@ -315,6 +335,9 @@ juce::String DeviceReport::toText() const
 
     for (const auto* verdict : { &mixer, &looper })
     {
+        if (verdict->hidden)
+            continue;
+
         add (stateTag (verdict->state) + " " + verdict->headline);
         add ("            " + verdict->detail);
     }

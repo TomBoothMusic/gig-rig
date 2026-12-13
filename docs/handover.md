@@ -233,11 +233,27 @@ Modeler capture or a preset over new code when one fits.
   full sentences.
 - Fewer, bigger pull requests; batch the testing.
 
+## The RC-600 is hidden (14 Dec 2026)
+
+Tom's decision: the new rig will never be gigged with the RC-600, so it is **hidden, not deleted**.
+Nothing about it shows unless an RC-600 is plugged in: the Scan report and Device check tab have
+no "RC-600: not found" line (`Verdict::hidden`), the health list and start-up check say only
+"No board heard", the laptop tab is **Pedal** and its RC-600 tiles appear only while one is
+connected (`PedalPanel::rcShown`), and the page's Switches screen draws the board with no RC-600 /
+Board chips (`GR.rc600Here` in `remote/core.js`) and the Rig card has no RC-600 row. The RC-600's
+MIDI (CC 20 to 30, `PedalInput`) **still works whenever one is plugged in**: until the Teensy board
+works it is how Tom presses the looper's switches in testing, and many run sheet steps use it.
+Kept on purpose: all the code, the RC-600 song import (`tools/`, `docs/songs.md`) and the songs'
+RC-600 numbers (song files on Tom's disk). **Remove for good only after the new rig has done a few
+gigs and Tom says so**; then also the RC-600 view of the switch pages and `rcMemory` lines.
+
 ## Open work and known issues on 9 Dec 2026
 
 Project memory and the run sheet are the live lists; this is the picture on the day of writing.
 Latest build seen published: **build-370** (updated 12 Dec 2026 for the Scarlett lines below: **build-435**).
 
+- **The RC-600, hidden 14 Dec 2026** (section above): remove its code for good once the new rig has done a few gigs
+  and Tom says so. Until the Teensy board works, the RC-600 stays the test pedal.
 - **The FOH fader (10 Dec 2026), not tried at a gig.** One fader and mute over the main mix and both fills; a fill that
   follows the main mix is now fed before the main output's EQ; ENC 1 is the FOH fader (the lid's engraving changes from
   MAIN to FOH). `docs/mixer.md`, "The FOH fader". The FOH fader cannot go in one of Tom's own fader banks yet.

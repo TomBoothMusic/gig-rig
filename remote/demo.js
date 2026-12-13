@@ -786,7 +786,7 @@ GR.makeDemoRig = (data) =>
             song ? { id: 'song', level: 0, label: 'Song', text: '"' + song + '" is loaded.' } : { id: 'song', level: 1, label: 'Song', text: 'No song loaded. Load the first song of the set.' },
             { id: 'dsp', level: 0, label: 'DSP', text: 'The busiest block so far used 21% of its time.' },
             { id: 'late', level: 0, label: 'Late', text: 'No late blocks since the app started.' },
-            { id: 'pedal', level: 1, label: 'Pedal', text: 'No RC-600 and no board heard: only the screens work the looper.' },
+            { id: 'pedal', level: 1, label: 'Pedal', text: 'No board heard: only the screens work the looper.' },
             { id: 'disk', level: 0, label: 'Disk', text: '212 GB free for recordings.' },
             { id: 'backup', level: 0, label: 'Backup', text: days === 0 ? 'Backed up today.' : 'Last backed up ' + days + ' days ago.' },
             { id: 'wifi', level: 0, label: 'Wi-Fi', text: 'On the home Wi-Fi. At a gig the rig makes its own hotspot, "GigRig" (the demo pretends).' }];

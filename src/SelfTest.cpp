@@ -195,6 +195,19 @@ juce::String runSelfTest (bool& passed)
         judge (r);
         check (r.mixer.state == State::missing,  "no CQ -> mixer not found");
         check (r.looper.state == State::missing, "no RC-600 -> looper not found");
+        // Tom, 14 Dec 2026: the new rig is never gigged with the RC-600, so it is left out unless plugged in.
+        check (r.looper.hidden && ! r.toText().contains ("RC-600") && ! r.toText().contains ("NOT FOUND] CQ"),
+               "no RC-600 plugged in -> no RC-600 line in the report, and the missing interface is not called a CQ");
+    }
+
+    // --- The Scarlett is the rig's interface (12 Dec 2026): found, not "CQ mixer: not found" ----
+    {
+        DeviceReport r;
+        r.audioDevices.add (device ("ALSA", "Scarlett 18i16 4th Gen, USB Audio; Direct hardware device without any conversions", 20, 18));
+        judge (r);
+        check (r.mixer.state == State::found && r.mixer.headline.startsWith ("Scarlett: found, 20 inputs and 18 outputs"),
+               "a Scarlett with no CQ -> the interface is found and named");
+        check (r.toText().contains ("[FOUND]") && ! r.toText().contains ("NOT FOUND"), "a Scarlett rig with no RC-600 -> the report's result has no NOT FOUND line");
     }
 
     // --- Driver installed: ASIO shows all 16 ---------------------------------
@@ -209,7 +222,7 @@ juce::String runSelfTest (bool& passed)
         check (r.mixer.state == State::found,           "CQ 16x16 -> mixer found");
         check (r.mixer.headline.contains ("ASIO"),      "ASIO preferred when channel counts tie");
         check (r.mixer.headline.contains ("16 inputs"), "headline gives the input count");
-        check (r.looper.state == State::found,          "RC-600 input -> looper found");
+        check (r.looper.state == State::found && ! r.looper.hidden, "RC-600 input -> looper found, and shown");
         check (r.looper.detail.contains ("slot 65"),    "RC-600 advice points at the MIDI CTRL memory");
     }
 

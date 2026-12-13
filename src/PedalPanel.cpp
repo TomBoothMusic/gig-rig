@@ -128,7 +128,7 @@ PedalPanel::PedalPanel (PedalInput& pedalToUse, ExpressionInput& expressionToUse
 {
     // ---- a real expression pedal (docs/songs.md, "The expression pedal") ----
     style::body (expLabel, "Expression pedal");
-    expLabel.setTooltip ("Any pedal that arrives as MIDI: one in the RC-600's EXP jack given a CC number there, or a USB one. It works the blend (every Volume pedal effect), and the wah or whammy while the toe switch is on.");
+    expLabel.setTooltip ("Any pedal that arrives as MIDI, given a CC number. It works the blend (every Volume pedal effect), and the wah or whammy while the toe switch is on.");
     expStatus.setFont (style::monoFont (13.0f));
     expStatus.setColour (juce::Label::textColourId, style::textMain);
     expStatus.setColour (juce::Label::backgroundColourId, style::panel);
@@ -239,13 +239,18 @@ void PedalPanel::resized()
 {
     auto area = getLocalBounds().reduced (0, 10);
 
-    status.setBounds (area.removeFromTop (68));
-    area.removeFromTop (6);
-    help.setBounds (area.removeFromTop (40));
-    area.removeFromTop (4);
+    // The RC-600's part (its status, help and eleven tiles) is drawn only while one is plugged in
+    // (Tom, 14 Dec 2026; docs/handover.md, "The RC-600 is hidden").
+    if (rcShown)
+    {
+        status.setBounds (area.removeFromTop (68));
+        area.removeFromTop (6);
+        help.setBounds (area.removeFromTop (40));
+        area.removeFromTop (4);
 
-    layOutSwitches (area.removeFromTop (3 * 70 + 12), tiles);
-    area.removeFromTop (10);
+        layOutSwitches (area.removeFromTop (3 * 70 + 12), tiles);
+        area.removeFromTop (10);
+    }
 
     auto row = area.removeFromTop (28);
     windowLabel.setBounds (row.removeFromLeft (230));
@@ -296,6 +301,20 @@ void PedalPanel::timerCallback()
     }
 
     const bool connected = pedal.rc600Connected();
+
+    if (connected != rcShown)
+    {
+        rcShown = connected;
+
+        for (auto* c : std::initializer_list<juce::Component*> { &status, &help, &resetButton, &copyButton })
+            c->setVisible (connected);
+
+        for (auto* t : tiles)
+            t->setVisible (connected);
+
+        resized();
+    }
+
     const auto key = juce::String ((int) connected) + "/" + juce::String (complete) + "/" + juce::String (started);
 
     if (key != shownStatus)

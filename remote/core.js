@@ -1355,9 +1355,15 @@ const boardJobs = ['1', '2', '3', '4', '5', '6', 'Bass', 'Tuner', 'Tap', 'Bank',
 // Where PAGE (SW 18, 2 Dec 2026) sits in the top row: Tom's call, 'left' until he says (design doc, Control).
 GR.pageAt = 'left';
 
-/** True to draw the board's three rows: the choice on a Switches page, else the board when its controller has been heard. */
+/** True while an RC-600 is plugged in (state rig.pedal). Tom, 14 Dec 2026: the new rig is never gigged with the RC-600, so
+ *  without one the pages draw the board and offer no RC-600 choice (docs/handover.md, "The RC-600 is hidden"). */
+GR.rc600Here = () => !! (GR.state && GR.state.rig && GR.state.rig.pedal);
+
+/** True to draw the board's three rows: always with no RC-600 plugged in; else the choice on the Switches screen, else the
+ *  board when its controller has been heard. */
 GR.boardView = () =>
 {
+    if (! GR.rc600Here()) return true;
     const chosen = GR.ui.pedalView !== undefined ? GR.ui.pedalView : GR.recall ('pedalView', null);
     return chosen === 'board' || (chosen !== 'rc600' && !! (GR.state && GR.state.board));
 };
@@ -1391,8 +1397,8 @@ GR.switchSource = (bank, sw) => sw < 9 ? 13 + bank * 9 + sw : sw < 11 ? 42 + (sw
 /** The switch a link source number is a press of, or -1 (any bank for CTL3, CTL4 and the board's own). */
 GR.sourceSwitch = (src) => src >= 13 && src <= 30 ? (src - 13) % 9 : src === 42 || src === 43 ? src - 33 : src >= 200 && src <= 206 ? src - 189 : -1;
 
-/** The RC-600 / Board choice for the switch pages. */
-GR.pedalViewChips = () => GR.chips ([{ id: 'rc600', label: 'RC-600' }, { id: 'board', label: 'Board' }], GR.boardView() ? 'board' : 'rc600',
+/** The RC-600 / Board choice for the switch pages: only while an RC-600 is plugged in. */
+GR.pedalViewChips = () => ! GR.rc600Here() ? null : GR.chips ([{ id: 'rc600', label: 'RC-600' }, { id: 'board', label: 'Board' }], GR.boardView() ? 'board' : 'rc600',
     (v) => { GR.ui.pedalView = v; GR.remember ('pedalView', v); GR.render(); });
 
 /** The pads of a switch page, in rows, from a tile function. */

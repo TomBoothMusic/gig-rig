@@ -109,7 +109,7 @@ name and what you heard.
 | No sound at all | CQ's USB stereo channel fader up; first tab says READY; **Mixer on** ticked, Main not muted |
 | You hear yourself twice, or hollow | A CQ fader for socket 6, 7 or 8 is still up. Pull it right down |
 | Everything feels late | First tab: **Buffer** must be 64. Change it to 128 and back to 64 |
-| A switch does nothing | **Pedal (RC-600)** tab should say CONNECTED and the RC-600 should be on memory 65. On the **Looper** tab, see whether the switch's tile says **Effects:** |
+| A switch does nothing | **Pedal** tab should say CONNECTED and the RC-600 should be on memory 65. On the **Looper** tab, see whether the switch's tile says **Effects:** |
 | Loops are early or late | First tab, **Measure latency**, then record the loop again |
 | A song loads with the wrong sounds | **Songs** tab: the left box shows that song's file, and any line it could not use is marked **PROBLEM:** |
 | Loops doubled or drifting | A second copy of an older build may be open. Close every Gig Rig window and open one |
@@ -206,7 +206,7 @@ The pedal has to arrive as MIDI. The simplest way is the RC-600's own expression
 the RC-600 set to send the pedal as a controller (in the RC-600's ASSIGN settings: source
 **EXP1 pedal**, target a **CC** number that is not 20 to 30).
 
-1. Plug the pedal in. Click the **Pedal (RC-600)** tab.
+1. Plug the pedal in. Click the **Pedal** tab.
 2. Click **Learn pedal**. Rock the pedal fully heel to toe twice. Click **Done**.
 3. The line beside the button says which controller it found, and the heel and toe values. If
    it says nothing arrived, the RC-600 is not sending the pedal: paste the report and stop here.
@@ -323,12 +323,12 @@ This part changes where some CQ channels take their sound from, so **save your s
 
 ## Stage 2: the RC-600 as the pedal
 
-The **Pedal (RC-600)** tab shows the RC-600's nine switches, and CTL3 and CTL4, laid out as they are on the pedal.
+The **Pedal** tab shows the RC-600's nine switches, and CTL3 and CTL4, laid out as they are on the pedal. Since 14 December 2026 that part of the tab only appears while an RC-600 is plugged in.
 
 ### Part A: every switch (about 10 minutes)
 
 1. Plug the RC-600 into the laptop by USB and switch it on. On the RC-600 choose memory **65** (MIDI CTRL).
-2. Open the app and click the **Pedal (RC-600)** tab. The box at the top should say **CONNECTED**. If it says **NO RC-600**, go to the **Device check** tab, click **Scan again**, and come back.
+2. Open the app and click the **Pedal** tab. The box at the top should say **CONNECTED**. If it says **NO RC-600**, go to the **Device check** tab, click **Scan again**, and come back.
 3. For each switch in turn: press it once, press it twice quickly, then hold it down for 2 seconds. Under the switch's name the words **press**, **hold** and **double** fill in green as the app sees each one.
 4. **Double-press: two presses within** starts on **one beat of the song**, so two presses a beat apart (say on beats 3 and 4) count as a double-press at any tempo. With no loop running it uses the chosen song's saved tempo. You can pick a fixed time instead. Note which setting feels right.
 5. When all nine are filled in, click **Copy pedal results** and paste them to Claude. (CTL3 and CTL4 only fill in if footswitches are plugged into the RC-600's CTL 3/4 socket.)
