@@ -253,6 +253,8 @@ Latest build seen published: **build-370** (updated 12 Dec 2026 for the Scarlett
 - **Not yet on real hardware:** the plywood test board and the board check, the footswitch
   screens (bench and sun tests), the board's kick pad, the page turner, screen dimming, Bluetooth
   on its own fader, the rebuilt chord bass played live, crash recovery mid-set.
+- **The Amp capture tab's Mic on a cab, Match level and room-noise check (13 Dec 2026)**: not tried on real gear; low
+  priority (Tom: rarely used). While a capture plays, the rig now plays nothing else (every other output silent). `docs/effects.md`, "A real amp with a microphone".
 - **The Scarlett 18i16 is the rig's interface (bought 11 Dec 2026, on the W1; Tom 12 Dec: "I'll be using the Scarlett from now
   on").** The CQ12T is now only the laptop's test interface; the app still knows a CQ by its name (`deviceIsCQ`).
   **Proven on the W1** (builds 424 to 433): 96 kHz / 64 = 5.2 ms there and back with no glitches (Tom's standard; fallback

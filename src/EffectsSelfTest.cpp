@@ -854,6 +854,9 @@ void runEffectsSelfTest (const Check& check)
         setup.levelDb = -6.0f;
         setup.name = "Self test";
         setup.soundFile = soundFile;
+        setup.mic = true;
+        setup.roomNoiseDb = -63.0f;
+        setup.levelFrom = "matched";
         const auto error = rack.startAmpCapture (setup, folder, 9.3, "a test");
         check (error.isEmpty(), "amp capture: starts (" + (error.isEmpty() ? juce::String ("no error") : error) + ")");
 
@@ -891,6 +894,87 @@ void runEffectsSelfTest (const Check& check)
         check (peakOk, "amp capture: the test sound peaks at the level chosen (-6 dBFS)");
         check (alignedOk, "amp capture: channel 2 is what came back, channel 1 what was sent, sample for sample");
         check (rack.lastAmpCaptureFile().withFileExtension ("txt").loadFileAsString().contains ("name=Self test"), "amp capture: a .txt beside it says what was captured");
+        {
+            const auto txt = rack.lastAmpCaptureFile().withFileExtension ("txt").loadFileAsString();
+            check (txt.contains ("mode=mic") && txt.contains ("room_noise_dbfs=-63.0") && txt.contains ("peak_from=matched"),
+                   "amp capture: the .txt says mic or direct, the room noise and how the peak was set (the training script reads them)");
+        }
+
+        // ---- Mic on a cab and Match level (13 Dec 2026) ----
+        check (std::abs (EffectsRack::matchedLevel (-40.0f, -20.0f, -12.0f) + 32.0f) < 1.0e-4f
+                 && EffectsRack::matchedLevel (-40.0f, 0.0f, -70.0f) == -60.0f && EffectsRack::matchedLevel (-40.0f, -90.0f, -3.0f) == -1.0f,
+               "amp capture: Match level puts the test sound where the guitar peaked, by how much hotter the output arrived (held to -60 .. -1 dBFS)");
+
+        {
+            // The mixer on (how the Scarlett rig runs), a voice on socket 6 in the main mix.
+            Bench m;
+            auto& mrack = m.engine.effects();
+            m.engine.mixer().setOn (true);
+            const auto voice = [&m] (int i, juce::int64 t) { m.ins[5][(size_t) i] = (float) (0.2 * std::sin (twoPi * 300.0 * (double) t / rate)); };
+            const int capOut = returnToOutput (3, 16);
+
+            const auto othersPeak = [&m, capOut]
+            {
+                float top = 0.0f;
+                for (int o = 0; o < 16; ++o)
+                    if (o != capOut)
+                        for (auto v : m.outs[(size_t) o]) top = juce::jmax (top, std::abs (v));
+                return top;
+            };
+
+            for (int k = 0; k < 400; ++k) m.play (1, 0, voice);
+            float before = 0.0f;
+            for (int k = 0; k < 50; ++k) { m.play (1, 0, voice); before = juce::jmax (before, othersPeak()); }
+
+            // The lead from the output into socket 8, 20 dB down on the way (a hotter or quieter output: any gap will do).
+            const auto toneError = mrack.startLevelTone ({ 3, false }, 7);
+            std::vector<float> last (block, 0.0f);
+            float othersDuring = 0.0f, capTop = 0.0f;
+            int guard = 0;
+
+            while (! mrack.levelToneFinished() && ++guard < 5000)
+            {
+                m.play (1, 0, [&] (int i, juce::int64 t) { voice (i, t); m.ins[7][(size_t) i] = 0.1f * last[(size_t) i]; });
+                last = m.outs[(size_t) capOut];
+                othersDuring = juce::jmax (othersDuring, othersPeak());
+                for (auto v : last) capTop = juce::jmax (capTop, std::abs (v));
+            }
+
+            const auto heard = mrack.levelToneHeardDb();
+            check (toneError.isEmpty() && mrack.levelToneFinished() && before > 0.01f && othersDuring == 0.0f
+                     && std::abs (juce::Decibels::gainToDecibels (capTop) - EffectsRack::levelToneDb) < 0.1f,
+                   "amp capture: with the mixer on, the level tone reaches its output at " + juce::String (juce::Decibels::gainToDecibels (capTop), 1)
+                     + " dBFS and every other output is silent while it plays (others " + juce::String (othersDuring) + ", main before " + juce::String (before, 3) + ")");
+            check (std::abs (heard - (EffectsRack::levelToneDb - 20.0f)) < 0.2f && std::abs (EffectsRack::matchedLevel (EffectsRack::levelToneDb, heard, -30.0f) + 10.0f) < 0.2f,
+                   "amp capture: Match level hears the tone 20 dB down (" + juce::String (heard, 2) + " dBFS) and so sets the peak 20 dB up");
+
+            float after = 0.0f;
+            for (int k = 0; k < 400; ++k) m.play (1, 0, voice);
+            for (int k = 0; k < 50; ++k) { m.play (1, 0, voice); after = juce::jmax (after, othersPeak()); }
+            check (after > 0.5f * before, "amp capture: once the tone ends the mixer plays again by itself");
+
+            // A capture with the mixer on: the test sound on its own output, alone (chains, loops and the mixer used to carry on).
+            EffectsRack::AmpCaptureSetup cs;
+            cs.out = { 3, false };
+            cs.input = 7;
+            cs.levelDb = -6.0f;
+            cs.name = "Self test mixer on";
+            cs.soundFile = soundFile;
+            const auto capError = mrack.startAmpCapture (cs, folder, 9.3, "a test");
+            othersDuring = 0.0f;
+            capTop = 0.0f;
+            guard = 0;
+
+            while (! mrack.ampCaptureFinished() && ++guard < 5000)
+            {
+                m.play (1, 0, voice);
+                othersDuring = juce::jmax (othersDuring, othersPeak());
+                for (auto v : m.outs[(size_t) capOut]) capTop = juce::jmax (capTop, std::abs (v));
+            }
+            mrack.stopAmpCapture();
+            check (capError.isEmpty() && othersDuring == 0.0f && std::abs (juce::Decibels::gainToDecibels (capTop) + 6.0f) < 0.1f,
+                   "amp capture: with the mixer on, the test sound leaves on its output at the peak chosen and nothing else plays");
+        }
         folder.deleteRecursively();
     }
 }

@@ -513,6 +513,40 @@ the measured round trip. To train a NAM model: line the channels up with the thr
 at the start (0.5, 1.5 and 2.5 s), then train on channel 1 -> channel 2, holding back the
 last section (the repeat of the plucked notes, the final ~21 s) for validation.
 
+### A real amp with a microphone ("Mic on a cab", 13 December 2026)
+
+Tom asked whether the tab could capture real amps with a mic on the cabinet: a nice-to-have he will
+rarely use, so it was kept small. **Not tried on real gear until Tom says so.** The tab's first
+choice, **What comes back**, is **Direct (the amp's own output)**, the Dream '65 way, or **Mic on
+a cab**. The capture itself is the same either way (same test sound, same WAV, same training); the
+mic mode only changes the steps on screen, the input it starts on (In 4, the spare mic input) and
+adds a **Check room noise** button (three seconds of the mic with nobody playing; under -60 dBFS
+peak is quiet, over -45 too noisy). The .txt beside a capture now has `mode=direct|mic`,
+`room_noise_dbfs=` and `peak_from=` (hand, playing or matched): only add keys, the training script
+reads them. In mic mode the meter reads the mic all the time, so its Gain can be set from a loud
+chord before the capture.
+
+**Match level** (both modes, any interface). A line output is far hotter than a guitar, and the
+Scarlett has no level knob on its line outputs, so the old way (the test sound peaks in dBFS where
+the guitar peaked in dBFS) sent the amp a much louder signal than a guitar does. Match level plays
+a quiet 1 kHz tone (-40 dBFS, 1.5 s; `EffectsRack::startLevelTone`) out of the chosen output with
+its lead plugged into the guitar's own input (same Gain and Inst), hears how loud it arrives, and
+sets the test sound's peak by the difference (`EffectsRack::matchedLevel`). A reamp box (or a DI box
+used backwards) is still the proper way into an amp, and the steps say so.
+
+**While the test sound or the tone plays, the rig plays nothing else** (`EffectsRack::captureSounding`,
+`writeCaptureOutputs`, and the block in `AudioEngine::processInner` before the meters): the mixer,
+break music and Bluetooth stand aside as before, and every output but the capture's own is
+silenced. Before, the chains, loops and kick still played on their own returns during a capture
+(the mixer standing aside left the effects' returns playing), and a chain on the capture's return
+went into the amp with the test sound; a mic in the room would hear all of it. Checks in `src/EffectsSelfTest.cpp` ("amp capture: ..."): the tone and
+the test sound leave alone with the mixer on, Match level's sum, the mixer comes back by itself.
+
+On any interface but the CQ the outputs are listed as **Out 1** to **Out 4** (one at a time: an amp
+has one input; the default is Out 4) and the inputs by the unit's own sockets (`inputs::label`).
+The tab stays in the laptop window (also on the W1's desktop) and is not on the remote page: it is
+a set-up job done at home, rarely.
+
 The app's own test sound (`EffectsRack::makeTestSound`, about 2.5 minutes) is fixed-seed, so
 the same rate always gives the same sound: clicks, sweeps at five levels, plucked notes and
 chords at many levels, guitar-shaped noise, then a repeat of plucked notes. A WAV file
@@ -553,7 +587,9 @@ stand-in that does change the sound: never switch that on without Tom's say-so.
 for setting it up). It needs Python with `neural-amp-modeler==0.10.0`: that version writes
 the classic format (0.5.4) the app's NAM core reads. A GPU makes it minutes; on 4 CPU cores a
 standard model takes about 30 s per epoch, so 100 epochs is under an hour. Check the ESR it
-reports on the held-back section: under 0.01 is very good, under 0.03 is usable.
+reports on the held-back section: under 0.01 is very good, under 0.03 is usable. A mic capture
+(`mode=mic`) trains the same way; the script also prints the room noise before the test sound, and
+expects a somewhat higher ESR (room and speaker noise cannot be learned).
 
 The 23 November 2026 captures (Break Up, Clean, Driven) are in the project files under
 `effects/amp-captures-2026-11-23`.
