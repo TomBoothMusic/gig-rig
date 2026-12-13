@@ -254,7 +254,7 @@ juce::String runSelfTest (bool& passed)
         const auto text = r.toText();
         check (text.contains ("[FOUND]"),            "report shows a FOUND tag");
         check (text.contains ("16: Ch 16"),          "report numbers every channel");
-        check (text.contains ("[NOT FOUND] RC-600"), "report shows the RC-600 as not found");
+        check (! text.contains ("RC-600"),             "report leaves out an RC-600 that is not plugged in (hidden, 14 Dec 2026)");
 
         AudioDeviceEntry leftAlone;
         leftAlone.typeName = "ASIO";
