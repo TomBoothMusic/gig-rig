@@ -736,7 +736,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `health.log` | The Rig screen's **History** card (`docs/health-warning.md`). The answer has `log`: `text` (the last 7 days against the 30 before), `rising`, and `days` (the last 14 days the rig ran: `d`, `h` hours, `drop`, `hot`, `peak`, `starts`, `crash`) |
 | `health.test` | **Test the warning**: the top bar's chip shows TEST for ten seconds. Nothing is counted |
 | `clock.shift` | `min`: shifts the clock the screens show by that many minutes (up to 14 hours either way). The computer's own clock is never touched. Remembered in `clock.txt` |
-| `clock.reset` | **Computer's time**: takes the shift off |
+| `clock.reset` | **Reset**: takes the shift off |
 | `bright.mode` | `mode`: `"day"`, `"night"` or `"saver"`: the screens' brightness set-up (`docs/brightness.md`). Remembered in `brightness.txt` |
 | `bright.set` | `what`, `value`: `main` or `sw` (the level of the set-up in use, 10 to 100), `wake` (true or false), `wakeSec` (3 to 120), `mainHow` (`"picture"`, `"ddc"` or `"wire"`), `swHow` (`"picture"` or `"backlight"`), `auto` (Night by itself: `"off"`, `"sunset"` or `"time"`), `nightAt` (minutes after midnight), `saverAuto` (true: Saver by the power sense wire), `lat` and `lon` (the place sunset is worked out for). Only these ways of dimming can be chosen: the page can never name a program to run |
 | `bright.wake` | A touch on the board's own screen: lights a dimmed main screen up to its Day level until Wake's seconds have passed with no more touches. Refused while the controls are locked |

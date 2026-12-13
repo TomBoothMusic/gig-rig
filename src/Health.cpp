@@ -12,15 +12,15 @@ namespace health
         const auto add = [&all] (const char* id, Level level, const char* label, const juce::String& text) { all.push_back ({ id, level, label, text }); };
 
         if (! in.audioOpen)
-            add ("audio", bad, "Audio", "No audio device is open, so nothing can be heard or looped.");
+            add ("audio", bad, "Audio", "No audio device open.");
         else
         {
             const auto what = in.device + ", " + juce::String (in.rate / 1000.0, in.rate == std::floor (in.rate / 1000.0) * 1000.0 ? 0 : 1) + " kHz, " + juce::String (in.buffer) + " samples";
 
             if (in.buffer > 128)
-                add ("audio", check, "Audio", what + ". The buffer is big, so playing will feel late.");
+                add ("audio", check, "Audio", what + ". Big buffer: feels late.");
             else if (in.rate < 88000.0)
-                add ("audio", check, "Audio", what + ". The rig is set up for 96 kHz.");
+                add ("audio", check, "Audio", what + ". Rig is set for 96 kHz.");
             else
                 add ("audio", good, "Audio", what + ".");
         }
@@ -41,22 +41,22 @@ namespace health
             }
 
             if (in.sockets.empty())
-                add ("inputs", check, "In", "No input in use: switch on a mixer channel or an effects chain.");
+                add ("inputs", check, "In", "No input in use.");
             else if (quiet.isEmpty() && hot.isEmpty())
                 add ("inputs", good, "In", (names.size() == 1 ? juce::String ("Heard: ") : "All " + juce::String (names.size()) + " heard: ") + names.joinIntoString (", ") + ".");
             else
                 add ("inputs", check, "In",
-                     (quiet.isEmpty() ? juce::String() : "Not heard yet: " + quiet.joinIntoString (", ") + ". Play or speak into each.")
+                     (quiet.isEmpty() ? juce::String() : "Not heard: " + quiet.joinIntoString (", ") + ".")
                      + (quiet.isEmpty() || hot.isEmpty() ? "" : " ")
-                     + (hot.isEmpty() ? juce::String() : "Hit full scale: " + hot.joinIntoString (", ") + ". Turn its gain down."));
+                     + (hot.isEmpty() ? juce::String() : "Clipped: " + hot.joinIntoString (", ") + "."));
 
             if (in.song.isEmpty())
-                add ("song", check, "Song", "No song loaded. Load the first song of the set.");
+                add ("song", check, "Song", "No song loaded.");
             else if (! in.songProblems.isEmpty())
                 add ("song", check, "Song", "\"" + in.song + "\": " + in.songProblems[0]
-                     + (in.songProblems.size() > 1 ? " And " + juce::String (in.songProblems.size() - 1) + " more on the Songs screen." : juce::String()));
+                     + (in.songProblems.size() > 1 ? " +" + juce::String (in.songProblems.size() - 1) + " more (Songs)." : juce::String()));
             else
-                add ("song", good, "Song", "\"" + in.song + "\" is loaded.");
+                add ("song", good, "Song", "\"" + in.song + "\"");
         }
 
         const int pct = juce::roundToInt (in.dspPeak * 100.0);
@@ -64,14 +64,14 @@ namespace health
         // effects, and one of them must not read "take an effect out" for the rest of the night. Red only when it keeps coming.
         const bool stray = pct >= 85 && in.dspHotSeconds >= 0 && dspStray (in.dspHotSeconds, in.runSeconds);
         add ("dsp", pct >= 85 && ! stray ? bad : pct >= 60 ? check : good, "DSP",
-             "The busiest block so far used " + juce::String (pct) + "% of its time."
-                 + (stray ? " Only " + juce::String (in.dspHotSeconds == 1 ? "one moment" : juce::String (in.dspHotSeconds) + " moments")
-                                + " near the limit since the app started: now and then is the computer, not the effects."
-                    : pct >= 85 ? " Close to clicking, and it keeps coming: take an effect out." : pct >= 60 ? " Some room left." : ""));
+             "Peak " + juce::String (pct) + "%."
+                 + (stray ? " " + juce::String (in.dspHotSeconds == 1 ? "1 hot moment" : juce::String (in.dspHotSeconds) + " hot moments")
+                                + ": the computer, not the effects."
+                    : pct >= 85 ? " Near clicking: take an effect out." : ""));
 
         add ("late", in.lateBlocks >= 10 ? bad : in.lateBlocks > 0 ? check : good, "Late",
-             in.lateBlocks == 0 ? juce::String ("No late blocks since the app started.")
-                                : juce::String (in.lateBlocks) + (in.lateBlocks == 1 ? " late block" : " late blocks") + " since the app started (each one can be a click).");
+             in.lateBlocks == 0 ? juce::String ("None since start.")
+                                : juce::String (in.lateBlocks) + " since start.");
 
         // The health history (4 Dec 2026, docs/health-warning.md): the last 7 days against the 30 before.
         if (in.trend.isNotEmpty())
@@ -80,26 +80,26 @@ namespace health
         // The RC-600 is named only while one is plugged in (Tom, 14 Dec 2026: it will never be gigged with the new rig;
         // docs/handover.md, "The RC-600 is hidden").
         if (in.rc600 || in.board)
-            add ("pedal", good, "Pedal", juce::String (in.board && in.rc600 ? "The board and the RC-600 are both heard." : in.board ? "The board is heard." : "The RC-600 is connected."));
+            add ("pedal", good, "Pedal", juce::String (in.board && in.rc600 ? "Board and RC-600 heard." : in.board ? "Board heard." : "RC-600 heard."));
         else
-            add ("pedal", check, "Pedal", "No board heard: only the screens work the looper.");
+            add ("pedal", check, "Pedal", "No board heard: screens only.");
 
         if (in.freeGb >= 0.0)
             add ("disk", in.freeGb < 5.0 ? bad : in.freeGb < 20.0 ? check : good, "Disk",
-                 juce::String (in.freeGb, in.freeGb < 10.0 ? 1 : 0) + " GB free for recordings." + (in.freeGb < 5.0 ? " A long recording will not fit: clear old ones." : ""));
+                 juce::String (in.freeGb, in.freeGb < 10.0 ? 1 : 0) + " GB free." + (in.freeGb < 5.0 ? " Clear old recordings." : ""));
 
         if (in.newestBackupMs <= 0)
-            add ("backup", check, "Backup", "No backup found. Plug in a USB stick and press Back up now.");
+            add ("backup", check, "Backup", "None. Plug in a USB stick: Back up now.");
         else
         {
             const auto days = (int) ((in.nowMs - in.newestBackupMs) / (24LL * 60 * 60 * 1000));
             add ("backup", days > 7 ? check : good, "Backup",
-                 days <= 0 ? juce::String ("Backed up today.") : "Last backed up " + juce::String (days) + (days == 1 ? " day ago." : " days ago.")
-                 + (days > 7 ? " Plug in a USB stick and press Back up now." : ""));
+                 days <= 0 ? juce::String ("Today.") : juce::String (days) + (days == 1 ? " day ago." : " days ago.")
+                 + (days > 7 ? " Back up now." : ""));
         }
 
         if (in.restorePending.isNotEmpty())
-            add ("restore", check, "Restore", "The backup \"" + in.restorePending + "\" is waiting to be put back: press Restart now.");
+            add ("restore", check, "Restore", "\"" + in.restorePending + "\" waiting: Restart now.");
         else if (in.restoreAtStart.isNotEmpty())
             add ("restore", in.restoreAtStart.startsWith ("Put back") ? info : bad, "Restore", in.restoreAtStart);
 
@@ -118,7 +118,7 @@ namespace health
             add ("wifi", in.wifiLevel, "Wi-Fi", in.wifi);
 
         if (in.locked)
-            add ("lock", info, "Lock", "The controls are locked (ENC 1 and ENC 6 for 2 seconds unlocks).");
+            add ("lock", info, "Lock", "Locked. ENC 1 + ENC 6, 2 s, unlocks.");
 
         return all;
     }

@@ -93,8 +93,8 @@ namespace rigwifi
         const auto joinedText = [&joined]
         {
             const int n = joined.getIntValue();
-            return joined.isEmpty() ? juce::String() : n == 0 ? juce::String (" Nothing has joined it yet.")
-                                                     : " " + juce::String (n) + (n == 1 ? " device has joined it." : " devices have joined it.");
+            return joined.isEmpty() ? juce::String() : n == 0 ? juce::String (" Joined: 0.")
+                                                     : " Joined: " + juce::String (n) + ".";
         };
 
         if (mode == "never" || r.now == "off")
@@ -110,7 +110,7 @@ namespace rigwifi
         else if (r.now == "hotspot")
         {
             r.level = health::good;
-            r.text = "Hotspot \"" + name + "\" is on (" + valueOf (s, "band", ":") + "). The tablet opens " + page + "." + joinedText();
+            r.text = "Hotspot \"" + name + "\" on (" + valueOf (s, "band", ":") + "). Tablet: " + page + "." + joinedText();
 
             if (why.isNotEmpty())
                 r.text << " " << why;
@@ -122,24 +122,24 @@ namespace rigwifi
             const auto mins = until > 0 ? juce::jmax ((juce::int64) 0, (until * 1000 - nowMs) / 60000) : (juce::int64) -1;
             r.text = "Hotspot \"" + name + "\" is on for a test (" + valueOf (s, "band", ":") + ")"
                      + (mins >= 0 ? ", back to the home Wi-Fi in " + juce::String (mins) + (mins == 1 ? " minute." : " minutes.") : juce::String ("."))
-                     + " The tablet opens " + page + "." + joinedText();
+                     + " Tablet: " + page + "." + joinedText();
         }
         else if (r.now == "home")
         {
             r.level = health::good;
             const auto home = valueOf (s, "home", ":");
-            r.text = "On the home Wi-Fi" + (home.isNotEmpty() ? " (" + home + ")" : juce::String())
-                     + ". The tablet opens " + page + ". Away from home the rig makes its own hotspot \"" + name + "\".";
+            r.text = "Home Wi-Fi" + (home.isNotEmpty() ? " (" + home + ")" : juce::String())
+                     + ". Tablet: " + page + ". Away: hotspot \"" + name + "\".";
         }
         else if (r.now == "waiting")
         {
             r.level = health::info;
-            r.text = "Looking for the home Wi-Fi; without it the hotspot \"" + name + "\" comes up within a minute.";
+            r.text = "Looking for home Wi-Fi; else hotspot \"" + name + "\" within a minute.";
         }
         else if (r.now == "stopped")
         {
             r.level = health::check;
-            r.text = "No Wi-Fi: the hotspot is off and the home Wi-Fi is not joined. The hotspot comes back by itself in two minutes.";
+            r.text = "No Wi-Fi. Hotspot back by itself in 2 min.";
         }
         else    // failed, or a word from a later script
         {

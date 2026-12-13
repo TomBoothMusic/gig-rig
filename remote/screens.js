@@ -2079,7 +2079,7 @@ GR.screens.rig = (root) =>
                 ? h ('button', { class: 'choice', onclick: () => order ({ op: 'backup.cancel' }) }, h ('b', { text: 'Stop' }), h ('small', { text: 'Nothing half-done is kept.' }))
                 : h ('button', { class: 'choice', disabled: ! place.name, onclick: () => GR.ask ('Back up to "' + place.name + '"? ' + (place.usb ? 'USB copying can click the audio: not during a set.' : 'A copy on this computer does not save you if the computer dies: use a USB stick too.'), 'Back up',
                         () => order ({ op: 'backup.make', place: place.name })) },
-                    h ('b', { text: 'Back up now' }), h ('small', { text: place.name ? 'Songs, presets, mixer, settings to "' + place.name + '", checked.' : 'No drive.' })),
+                    h ('b', { text: 'Back up now' }), h ('small', { text: place.name ? 'To "' + place.name + '".' : 'No drive.' })),
             h ('button', { class: 'choice go', disabled: busy || ! place.list.length, onclick: () => { GR.ui.rigPage = { kind: 'restore' }; GR.render(); } },
                 h ('b', { text: 'Put one back' }), h ('small', { text: place.list.length + (place.list.length === 1 ? ' backup' : ' backups') + ' on "' + place.name + '".' }))),
         backupLine);
@@ -2095,12 +2095,11 @@ GR.screens.rig = (root) =>
         const x = l.recover || {};
         if (Date.now() - keepSent > 1500) keepSwitch.setOn (!! x.keep);
         recoverLine.textContent = x.back ? x.text
-            : x.keep ? (x.kept ? x.kept + (x.kept === 1 ? ' finished loop is' : ' finished loops are') + ' kept on the drive now.' : 'No finished loop to keep yet.')
+            : x.keep ? (x.kept ? x.kept + (x.kept === 1 ? ' loop kept' : ' loops kept') + '.' : 'No loops yet.')
             : 'Loops are not kept.';
     };
     const recoverCard = rec0.can ? h ('section', { class: 'card' },
         h ('h2', { text: 'Crash recovery' }),
-        h ('p', { class: 'hint', text: 'After a crash: same song, effects and mixer. Keep loops: finished loops come back stopped. All start plays them.' }),
         h ('label', { class: 'inline' }, 'Keep loops', keepSwitch),
         recoverLine) : null;
 
@@ -2110,7 +2109,7 @@ GR.screens.rig = (root) =>
     const spareLine = h ('p', { class: 'hint' }), spareTrouble = h ('p', { class: 'note warn' }), spareRemind = h ('p', { class: 'note warn' });
     const spareButton = h ('button', { class: 'choice', onclick: () => GR.ask ('Copy the whole system as it is now to the spare drive? Do it when the rig has just proved itself at a gig. It takes a few minutes and works the drive hard: not during a set.', 'Mark as good',
             () => GR.send ({ op: 'spare.mark' })) },
-        h ('b', { text: 'Mark as good' }), h ('small', { text: 'Copies the rig as it is now.' }));
+        h ('b', { text: 'Mark as good' }));
     const drawSpare = (l) =>
     {
         const x = l.spare;
@@ -2159,14 +2158,14 @@ GR.screens.rig = (root) =>
         h ('h2', { text: 'Wi-Fi' }),
         h ('p', { class: 'hint', text: wifiLine0.text }),
         wifiHere ? h ('div', { class: 'choices' },
-            h ('button', { class: 'choice', onclick: wifiShow }, h ('b', { text: 'Show password' }), h ('small', { text: 'With a join code.' })),
-            h ('button', { class: 'choice', onclick: wifiChange }, h ('b', { text: 'Change password' }), h ('small', { text: 'Your own.' })),
+            h ('button', { class: 'choice', onclick: wifiShow }, h ('b', { text: 'Show password' })),
+            h ('button', { class: 'choice', onclick: wifiChange }, h ('b', { text: 'Change password' })),
             // Tom's override (13 Dec 2026): the home Wi-Fi stays automatic; these force one or the other now.
             h ('button', { class: 'choice', onclick: () => GR.ask ('Switch to the rig\'s own Wi-Fi now? Everything on the home Wi-Fi loses the rig (Claude too) until Back to home Wi-Fi, 4 hours, or the next start.', 'Use rig Wi-Fi',
                     () => GR.send ({ op: 'wifi.hotspot' })) },
-                h ('b', { text: 'Use rig Wi-Fi' }), h ('small', { text: 'Hotspot now, even at home.' })),
+                h ('b', { text: 'Use rig Wi-Fi' })),
             h ('button', { class: 'choice', onclick: () => GR.send ({ op: 'wifi.home' }) },
-                h ('b', { text: 'Back to home Wi-Fi' }), h ('small', { text: 'Only if it\'s in range.' })))
+                h ('b', { text: 'Back to home Wi-Fi' })))
         : h ('p', { class: 'hint', text: 'Password: on the rig\'s own screen only.' })) : null;
 
     const spareCard = spare0 ? h ('section', { class: 'card' },
@@ -2175,7 +2174,7 @@ GR.screens.rig = (root) =>
         spareTrouble,
         spareRemind,
         h ('div', { class: 'choices' }, spareButton),
-        h ('p', { class: 'hint', text: 'To go back: power off, hold the start-up menu key at power on, pick the spare.' })) : null;
+        h ('p', { class: 'hint', text: 'Go back: start-up menu key at power on, pick the spare.' })) : null;
 
     // ---- notes for a later Claude: kept on the rig, backed up, and at the end of the report ----
     const notesBox = h ('textarea', { class: 'notes', rows: 5, maxlength: 20000, 'aria-label': 'Notes', placeholder: 'Goes with the report.' });
@@ -2200,7 +2199,7 @@ GR.screens.rig = (root) =>
     {
         const log = (r && r.log) || { days: [] };
         histLine.textContent = ! r || r.ok === false ? 'The history did not arrive.'
-            : log.text || (log.days.length ? 'Not enough running in the last 7 days to compare yet.' : 'Nothing yet: a line is added for each day the rig runs.');
+            : log.text || (log.days.length ? 'Too little in 7 days to compare.' : 'Nothing yet.');
         histLine.className = log.rising ? 'note warn' : 'hint';
         histBody.replaceChildren (...log.days.map ((d) => h ('tr', {},
             h ('td', { text: new Date (d.d + 'T12:00:00').toLocaleDateString ('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }) }),
@@ -2218,14 +2217,15 @@ GR.screens.rig = (root) =>
         h ('h2', { text: 'Clock' }),
         clockBig,
         h ('div', { class: 'clock-set' }, shift (-60), shift (60), shift (-1), shift (1)),
-        h ('div', { class: 'row end' }, h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'clock.reset' }) }, 'Computer\'s time')),
+        h ('div', { class: 'row end' }, h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'clock.reset' }) }, 'Reset')),
         clockLine);
     const drawClock = (l) =>
     {
         const off = l.clkShift || 0, a = Math.abs (off);
         clockBig.textContent = l.clk || '';
-        clockLine.textContent = off === 0 ? 'Computer\'s time. Daylight saving by itself.'
-            : 'Set by hand: ' + (a >= 60 ? Math.floor (a / 60) + ' h ' : '') + (a % 60 ? (a % 60) + ' min ' : '') + (off > 0 ? 'ahead of' : 'behind') + ' the computer\'s own time.';
+        clockLine.textContent = off === 0 ? ''
+            : 'Shifted ' + (off > 0 ? '+' : '\u2212') + (a >= 60 ? Math.floor (a / 60) + ' h' : '') + (a >= 60 && a % 60 ? ' ' : '') + (a % 60 ? (a % 60) + ' min' : '') + '.';
+        clockLine.hidden = off === 0;
     };
 
     // ---- brightness (docs/brightness.md): Day, Night and Saver, each with a level for the main screen and one for the

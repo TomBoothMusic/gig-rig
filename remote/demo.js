@@ -780,19 +780,19 @@ GR.makeDemoRig = (data) =>
         const song = (st().songs[st().current] || {}).name;
         const list = [
             { id: 'audio', level: 0, label: 'Audio', text: 'Pretend audio (the demo), 96 kHz, 64 samples.' },
-            ! ins.length ? { id: 'inputs', level: 1, label: 'In', text: 'No input in use: switch on a mixer channel or an effects chain.' }
-                : quiet.length ? { id: 'inputs', level: 1, label: 'In', text: 'Not heard yet: ' + quiet.join (', ') + '. Play or speak into each.' }
+            ! ins.length ? { id: 'inputs', level: 1, label: 'In', text: 'No input in use.' }
+                : quiet.length ? { id: 'inputs', level: 1, label: 'In', text: 'Not heard: ' + quiet.join (', ') + '.' }
                 : { id: 'inputs', level: 0, label: 'In', text: (ins.length === 1 ? 'Heard: ' : 'All ' + ins.length + ' heard: ') + ins.map ((k) => k.n).join (', ') + '.' },
-            song ? { id: 'song', level: 0, label: 'Song', text: '"' + song + '" is loaded.' } : { id: 'song', level: 1, label: 'Song', text: 'No song loaded. Load the first song of the set.' },
-            { id: 'dsp', level: 0, label: 'DSP', text: 'The busiest block so far used 21% of its time.' },
-            { id: 'late', level: 0, label: 'Late', text: 'No late blocks since the app started.' },
-            { id: 'pedal', level: 1, label: 'Pedal', text: 'No board heard: only the screens work the looper.' },
-            { id: 'disk', level: 0, label: 'Disk', text: '212 GB free for recordings.' },
-            { id: 'backup', level: 0, label: 'Backup', text: days === 0 ? 'Backed up today.' : 'Last backed up ' + days + ' days ago.' },
-            { id: 'wifi', level: 0, label: 'Wi-Fi', text: 'On the home Wi-Fi. At a gig the rig makes its own hotspot, "GigRig" (the demo pretends).' }];
-        if (b.pending) list.push ({ id: 'restore', level: 1, label: 'Restore', text: 'The backup "' + b.pending + '" is waiting to be put back: press Restart now.' });
+            song ? { id: 'song', level: 0, label: 'Song', text: '"' + song + '"' } : { id: 'song', level: 1, label: 'Song', text: 'No song loaded.' },
+            { id: 'dsp', level: 0, label: 'DSP', text: 'Peak 21%.' },
+            { id: 'late', level: 0, label: 'Late', text: 'None since start.' },
+            { id: 'pedal', level: 1, label: 'Pedal', text: 'No board heard: screens only.' },
+            { id: 'disk', level: 0, label: 'Disk', text: '212 GB free.' },
+            { id: 'backup', level: 0, label: 'Backup', text: days === 0 ? 'Today.' : days + ' days ago.' },
+            { id: 'wifi', level: 0, label: 'Wi-Fi', text: 'Home Wi-Fi. Away: hotspot "GigRig" (the demo pretends).' }];
+        if (b.pending) list.push ({ id: 'restore', level: 1, label: 'Restore', text: '"' + b.pending + '" waiting: Restart now.' });
         else if (b.atStart) list.push ({ id: 'restore', level: 3, label: 'Restore', text: b.atStart });
-        if (st().rig.locked) list.push ({ id: 'lock', level: 3, label: 'Lock', text: 'The controls are locked (ENC 1 and ENC 6 for 2 seconds unlocks).' });
+        if (st().rig.locked) list.push ({ id: 'lock', level: 3, label: 'Lock', text: 'Locked. ENC 1 + ENC 6, 2 s, unlocks.' });
         return list;
     };
     const recOf = (name) => (st().recordings.list || []).find ((x) => x.name === name);

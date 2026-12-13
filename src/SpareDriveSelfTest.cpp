@@ -458,12 +458,12 @@ void runSpareDriveSelfTest (const std::function<void (bool, const juce::String&)
 
         state.replaceWithText ("mode: auto\nnow: hotspot\nname: GigRig\naddress: 192.168.1.23\nband: 5 GHz\njoined: 1\nat: 1797000000\n");
         r = rigwifi::read (conf, state, 8080, wnow);
-        check (r.level == health::good && r.text.contains ("http://192.168.1.23:8080") && r.text.contains ("5 GHz") && r.text.contains ("1 device"),
+        check (r.level == health::good && r.text.contains ("http://192.168.1.23:8080") && r.text.contains ("5 GHz") && r.text.contains ("Joined: 1"),
                "rig Wi-Fi: the hotspot on reads green, with the tablet's address (the home address) and who joined: " + r.text);
 
         state.replaceWithText ("now: home\nhome: Booth Home\naddress: 192.168.1.23\n");
         r = rigwifi::read (conf, state, 0, wnow);
-        check (r.level == health::good && r.text.contains ("home Wi-Fi") && r.text.contains ("192.168.1.23:8080"),
+        check (r.level == health::good && r.text.contains ("Home Wi-Fi") && r.text.contains ("192.168.1.23:8080"),
                "rig Wi-Fi: at home it says the home Wi-Fi and the same address");
 
         state.replaceWithText ("now: trying\nband: 2.4 GHz\nuntil: " + juce::String (wnow / 1000 + 600) + "\n");
@@ -482,7 +482,7 @@ void runSpareDriveSelfTest (const std::function<void (bool, const juce::String&)
             const auto st = dir.getChildFile ("state2.txt");
             st.replaceWithText ("now: trying\nband: 2.4 GHz\ndevice: wlp2s0\njoined: 0\n");
             const auto t = rigwifi::read (conf, st, 0, wnow, arp);
-            check (rigwifi::countNeighbours (arp, "wlp2s0") == 1 && t.text.contains ("1 device has joined it"),
+            check (rigwifi::countNeighbours (arp, "wlp2s0") == 1 && t.text.contains ("Joined: 1."),
                    "rig Wi-Fi: a tablet on the hotspot is counted from the computer's own list when the script's count is old: " + t.text);
         }
 
