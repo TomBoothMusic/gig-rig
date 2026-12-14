@@ -1,4 +1,5 @@
 #include "KickPadPanel.h"
+#include "ComboNames.h"
 #include "InputPatch.h"
 #include "Launch.h"
 
@@ -529,8 +530,8 @@ void KickPadPanel::timerCallback()
         shownLayout = l;
         for (int s = 0; s < 16; ++s)
         {
-            returnBox.changeItemText (101 + s, inputs::label (s, "Socket") + ": through its mixer channel, and into loops");
-            piezoBox.changeItemText (2 + s, inputs::label (s, "Socket"));
+            renameItemKeepingChoice (returnBox, 101 + s, inputs::label (s, "Socket") + ": through its mixer channel, and into loops");
+            renameItemKeepingChoice (piezoBox, 2 + s, inputs::label (s, "Socket"));
         }
     }
 

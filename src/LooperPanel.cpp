@@ -1,4 +1,5 @@
 #include "LooperPanel.h"
+#include "ComboNames.h"
 #include "InputPatch.h"
 
 namespace gigrig
@@ -356,7 +357,7 @@ void LooperPanel::timerCallback()
         shownLayout = l;
         for (auto* box : socketBoxes)
             for (int socket = 1; socket <= 16; ++socket)
-                box->changeItemText (socket, inputs::label (socket - 1, "socket"));
+                renameItemKeepingChoice (*box, socket, inputs::label (socket - 1, "socket"));
     }
 
     // The kick pad's kick joins a socket of its own (socket 10 unless changed). While the pad is
