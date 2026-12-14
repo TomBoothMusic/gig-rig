@@ -1215,6 +1215,9 @@ void MixerPanel::rebuildDetail()
 
         if (isMonitorOutput (index))
         {
+            // Feed (Tom, 14 Dec 2026: one wedge for a duo): its own sends, or the main mix's balance with this monitor's own EQ and level.
+            addCombo (0, 130, "Feed", { { 2, "Own sends" }, { 1, "Main mix" } }, o.follow ? 1 : 2,
+                      [change, later] (int id) { change ([id] (MixOutputSetup& n) { n.follow = id == 1; }); later(); });
             addToggle (0, 90, "Sends", "Pre-fader", o.preFader, [change] (bool on) { change ([on] (MixOutputSetup& n) { n.preFader = on; }); });
             addCombo (0, 120, "Tap", { { 1, "Pre all" }, { 2, "Post EQ" }, { 3, "Post comp" } }, (int) o.tap + 1,
                       [change] (int id) { change ([id] (MixOutputSetup& n) { n.tap = (TapPoint) juce::jlimit (0, 2, id - 1); }); });

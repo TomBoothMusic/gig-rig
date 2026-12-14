@@ -257,7 +257,7 @@ struct MixOutputSetup
         is live (Tom, 11 Dec 2026: wired in-ears straight off the interface's headphone sockets have no belt pack to set them).
         Only which output a knob turns: it changes nothing that is heard. Saved with the monitors set-up, key knob= (on Tom's disk). */
     bool knobEars = false;
-    bool follow = true;                 // fills: a copy of the main mix as the PA gets it; off = its own sends from each channel (an aux, a sub)
+    bool follow = true;                 // fills: a copy of the main mix as the PA gets it; off = its own sends from each channel (an aux, a sub). Monitors (14 Dec 2026, one wedge for a duo): the same, but start off (defaultMixerSetup)
     fx::ChainModel chain;               // mixeq, notches, mixcomp, buscomp, tape, limiter, linedelay
 };
 

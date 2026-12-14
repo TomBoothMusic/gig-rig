@@ -2706,6 +2706,82 @@ void runMixerSelfTest (const Check& check)
                "mixer: the fills are saved with the venue and their sends with the act, come back after a restart on their sockets, and start on no socket so a new install changes nothing");
     }
 
+    // ---- a monitor that follows the main mix (Tom, 14 Dec 2026: one wedge for a duo, "the same balance as front of house,
+    // with its own EQ"): the main mix between its compressors and its EQ, with the monitor's own chain and level after it ----
+    {
+        Bench b;
+        auto s = bareSetup();
+        s.channel[0].on = true;  s.channel[0].socket = vocalSocket;
+        s.channel[1].on = true;  s.channel[1].socket = acousticSocket;  s.channel[1].faderDb = -6.0f;
+        s.channel[0].monDb[0] = 0.0f;                   // its own sends: the vocal alone
+        const bool startsOwn = ! defaultMixerSetup().output[1].follow && ! defaultMixerSetup().output[2].follow;
+        auto& mixer = b.engine.mixer();
+        mixer.setAll (s);
+        mixer.setOn (true);
+        const int monReturn = mixer.outputSocket (1);
+        b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket ? tone (440.0, 0.25, t, b.rate)
+                                                           : socket == acousticSocket ? tone (2000.0, 0.25, t, b.rate) : 0.0f; };
+        b.run (0.5);
+        const double ownVoc = strength (b.last (monReturn, 0.2), 440.0, b.rate), ownAc = strength (b.last (monReturn, 0.2), 2000.0, b.rate);
+
+        auto mon = mixer.setup().output[1];
+        mon.follow = true;
+        mixer.setOutput (1, mon);
+        b.run (0.5);
+        const double folVoc = strength (b.last (monReturn, 0.2), 440.0, b.rate), folAc = strength (b.last (monReturn, 0.2), 2000.0, b.rate);
+        const double mainVoc = strength (b.last (4, 0.2), 440.0, b.rate), mainAc = strength (b.last (4, 0.2), 2000.0, b.rate);
+        check (monReturn >= 0 && startsOwn && std::abs (ownVoc - 0.25) < 0.005 && ownAc < 1.0e-4
+               && std::abs (folVoc - mainVoc) < 0.003 && std::abs (folAc - mainAc) < 0.003 && std::abs (folAc - 0.125) < 0.003,
+               "mixer: a monitor starts on its own sends (the vocal " + db (ownVoc) + ", the acoustic " + db (ownAc) + "); set to follow the main mix it has the main mix's balance "
+               + "(vocal " + db (folVoc) + ", acoustic " + db (folAc) + "; the main " + db (mainVoc) + ", " + db (mainAc) + ")");
+
+        // Not the room's: the FOH fader, the main output's level and its EQ leave it alone. Its own level and EQ are its own.
+        mixer.setFoh (-6.0f);
+        auto main = mixer.setup().output[0];
+        main.levelDb = -6.0f;
+        main.chain.slots[outEq].on = true;
+        main.chain.slots[outEq].setParam ("b3f", 440.0f);
+        main.chain.slots[outEq].setParam ("b3g", -12.0f);
+        mixer.setOutput (0, main);
+        b.run (0.5);
+        const double roomVoc = strength (b.last (monReturn, 0.2), 440.0, b.rate), roomMain = strength (b.last (4, 0.2), 440.0, b.rate);
+        mixer.setFoh (0.0f);
+        main.levelDb = 0.0f;
+        main.chain.slots[outEq].on = false;
+        mixer.setOutput (0, main);
+        mon = mixer.setup().output[1];
+        mon.levelDb = -6.0f;
+        mixer.setOutput (1, mon);
+        b.run (0.5);
+        const double ownLevel = strength (b.last (monReturn, 0.2), 440.0, b.rate);
+        mon.chain.slots[outEq].on = true;
+        mon.chain.slots[outEq].setParam ("b3f", 2000.0f);
+        mon.chain.slots[outEq].setParam ("b3g", -12.0f);
+        mixer.setOutput (1, mon);
+        b.run (0.5);
+        const double ownEq = strength (b.last (monReturn, 0.2), 2000.0, b.rate);
+        check (std::abs (roomVoc / folVoc - 1.0) < 0.01 && roomMain < 0.07 && std::abs (ownLevel / 0.125 - 1.0) < 0.03 && ownEq < 0.04,
+               "mixer: a monitor that follows the main mix is not moved by the FOH fader, the main output's level or its EQ (" + db (roomVoc) + " with the main at "
+               + db (roomMain) + "), and has its own level (" + db (ownLevel) + ") and EQ (the acoustic cut to " + db (ownEq) + ")");
+
+        // Saved with the monitors set-up (source=main), back after a restart; a monitors set-up saved before has no line and takes its own sends.
+        const auto root = temp.getChildFile ("monitor follows");
+        mixer.setPresetRoot (root);
+        const auto text = mixer.monitorsText();
+        mixer.saveMonitors ("One wedge");
+        Mixer other;
+        other.loadStateText (mixer.stateText());
+        const bool restart = other.setup().output[1].follow && ! other.setup().output[2].follow;
+        Mixer::presetFolder (Mixer::Preset::monitors, root).getChildFile ("Older.txt").replaceWithText (text.replace ("source=main\n", "").replace ("source=sends\n", ""));
+        mixer.loadMonitors ("Older");
+        const bool olderOwn = ! mixer.setup().output[1].follow;
+        mixer.loadMonitors ("One wedge");
+        const bool loadsBack = mixer.setup().output[1].follow;
+        check (text.contains ("[output monitor 1]") && text.contains ("source=main") && ! mixer.venueText().contains ("[output monitor 1]")
+               && restart && olderOwn && loadsBack,
+               "mixer: a monitor's feed is saved with the monitors set-up and comes back after a restart, and a set-up saved before 14 Dec 2026 has the monitor on its own sends");
+    }
+
     // ---- a stereo channel: two channels linked (Tom, 26 Nov 2026: stereo keys) ----
     {
         Bench b;
