@@ -59,8 +59,8 @@ namespace
             const char* comes[] = { "Mix A", "Mix B", "PCM 3", "PCM 4", "Mix A", "Mix B", "Mix A", "Mix B" };
             for (int o = 0; o < 8; ++o)
                 controls[ScarlettPreamps::outputRoute (o)] = { r, (long) sources.indexOf (comes[o]) };
-            for (int side = 0; side < 2; ++side)        // the S/PDIF output, as a unit might come: playing nothing (the phone feed, 14 Dec 2026)
-                controls[ScarlettPreamps::spdifRoute (side)] = { r, (long) sources.indexOf ("Off") };
+            for (int side = 0; side < 2; ++side)        // the S/PDIF output as Tom's unit came (read on the W1, 14 Dec 2026): the in-ears' PCM 5 and 6
+                controls[ScarlettPreamps::spdifRoute (side)] = { r, (long) sources.indexOf ("PCM " + juce::String (5 + side)) };
         }
 
         juce::String spdif (int side) const { return sources[(int) controls.at (ScarlettPreamps::spdifRoute (side)).value]; }
@@ -394,7 +394,8 @@ void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)
             pinned = pinned && card->playing (o) == "PCM " + juce::String (o + 1);
         const auto firstWrites = card->writes.size();
         const bool said = scarlett.detail().contains ("Headphone sockets: set: outputs 1 to 8 play the rig's returns 1 to 8")
-                          && scarlett.detail().contains ("out 1 was Mix A") && scarlett.detail().contains ("out 5 was Mix A");
+                          && scarlett.detail().contains ("out 1 was Mix A") && scarlett.detail().contains ("out 5 was Mix A")
+                          && scarlett.detail().contains ("S/PDIF 1 was PCM 5") && scarlett.detail().contains ("S/PDIF 2 was PCM 6");
         const bool quietAtFirst = scarlett.warning().isEmpty() && scarlett.routePutBacks() == 0;
 
         // Changed on the unit afterwards (Direct monitor, Focusrite's own preset): put back at the next look, and the screens warn.
