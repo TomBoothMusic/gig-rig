@@ -2642,7 +2642,7 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
             setMonitorInEars (out, (bool) value);
         }
         else if (key == "knob" && isMonitorOutput (i))      out.knobEars = (bool) value;     // the MON knob: true = its in-ears
-        else if (key == "follow" && isFillOutput (i))       out.follow = (bool) value;
+        else if (key == "follow" && (isFillOutput (i) || isMonitorOutput (i)) && ! isEarsOutput (i))   out.follow = (bool) value;     // a monitor too since 14 Dec 2026
         else if (key == "preFader" && i > 0)                out.preFader = (bool) value;
         else if (key == "mono")
         {

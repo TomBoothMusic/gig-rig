@@ -212,7 +212,7 @@ namespace
             t << "inears=" << (s.inEars ? 1 : 0) << "\n";
             t << "knob=" << (s.knobEars ? "ears" : "wedge") << "\n";      // the MON knob (11 Dec 2026); words on Tom's disk
         }
-        if (isFillOutput (o))
+        if (isFillOutput (o) || isMonitorOutput (o))       // a monitor's own since 14 Dec 2026 (one wedge for a duo)
             t << "source=" << (s.follow ? "main" : "sends") << "\n";
         if (withSockets)
         {
@@ -585,6 +585,9 @@ namespace
                 if (isMonitorOutput (o) && has ("knob"))
                     out.knobEars = sec.values["knob"] == "ears";
                 if (has ("source"))   out.follow = sec.values["source"] != "sends";
+                // A monitor saved before 14 Dec 2026 has no source line: it takes its own sends, as every monitor did.
+                if (isMonitorOutput (o) && ! has ("source"))
+                    out.follow = false;
                 if (isEarsOutput (o))
                 {
                     // For one day these were "Spare 1" and "Spare 2", mono aux mixes: as in-ears they are stereo and take a monitor's sends.
@@ -887,7 +890,8 @@ MixerSetup defaultMixerSetup()
         out.firstReturn = o == 0 ? 4 : isFillOutput (o) ? -1 : o + 1;      // the fills and the in-ears start on no socket here (the CQ), so they change nothing until one is chosen
         out.pair = o == 0 || isEarsOutput (o);
         out.preFader = false;                   // every send after the fader (Tom, 7 Dec 2026)
-        out.follow = ! isEarsOutput (o);        // in-ears take their monitor's sends, never the main mix
+        out.follow = ! isEarsOutput (o) && ! isMonitorOutput (o);   // in-ears take their monitor's sends, never the main mix; a monitor its own sends until told
+                                                                    // to follow the main mix (Tom, 14 Dec 2026: one wedge for a duo)
     }
 
     s.rec.chain = defaultRecordModel();
@@ -1044,7 +1048,7 @@ void Mixer::pushOutput (int o, bool first)
     a.pair.store (outputPair (o));
     a.firstReturn.store (outputSocket (o));
     a.inEars.store (outputInEars (o));
-    a.follow.store (isFillOutput (o) && ! isEarsOutput (o) && s.follow);
+    a.follow.store (((isFillOutput (o) && ! isEarsOutput (o)) || isMonitorOutput (o)) && s.follow);
     pushInEars();
 
     const auto set = (size_t) (o == 0 ? mainSet.load() : 0);
@@ -2922,7 +2926,9 @@ juce::String Mixer::reportText() const
                                                : "ALWAYS LIVE: Monitor " + juce::String (o - firstEarsOutput + 1) + "'s sends with its in-ear channel");
         else if (isFillOutput (o))
             t << ", " << (s.follow ? juce::String ("follows the main mix") : juce::String ("its own sends, taken ") + (s.preFader ? "before" : "after") + " the faders");
-        if (isMonitorOutput (o))
+        if (isMonitorOutput (o) && s.follow)
+            t << ", FOLLOWS THE MAIN MIX (its own sends are not used)";
+        else if (isMonitorOutput (o))
             t << ", sends taken " << (s.preFader ? "before" : "after") << " the faders";
         if (isMonitorOutput (o))
             t << " and " << (s.tap == TapPoint::beforeProcessing ? "before each channel's processing" : s.tap == TapPoint::afterEq ? "after each channel's EQ (before its compressors)" : "after each channel's compressors");
@@ -3591,8 +3597,9 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
 
     // A fill that follows the main mix takes it between the main output's compressors and its EQ (Tom, 10 Dec 2026):
     // the act's part of the main chain is in it, the room's part (EQ, limiter, speaker delay, level) is each speaker's own.
+    // A monitor that follows the main mix (Tom, 14 Dec 2026: one wedge for a duo) takes it at the same place.
     bool anyFollower = false;
-    for (int o = firstFillOutput; o < firstEarsOutput; ++o)
+    for (int o = 1; o < firstEarsOutput; ++o)
         anyFollower = anyFollower || (outs[(size_t) o].follow.load (std::memory_order_relaxed) && outs[(size_t) o].firstReturn.load (std::memory_order_relaxed) >= 0);
 
     const int tapPlace = outputRunPlace (outEq);
@@ -3611,6 +3618,17 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         const bool mono = out.mono.load (std::memory_order_relaxed);
         float* left = out.bus[0].data();
         float* right = out.bus[1].data();
+
+        // A monitor that follows the main mix (Tom, 14 Dec 2026: one wedge for a duo, "the same balance as front of house, with
+        // its own EQ"): the main mix as it stands between the main output's compressors and its EQ, worked out just above (the
+        // main output is always worked on first). Its own sends are not used. Never the tuner's whole-mix silence, the break
+        // music, the main output's EQ, limiter, delay or level, or the FOH fader: those are the room's, and a monitor is the stage's.
+        if (isMonitorOutput (o) && out.follow.load (std::memory_order_relaxed))
+        {
+            const bool mainMono = outs[0].mono.load (std::memory_order_relaxed);
+            juce::FloatVectorOperations::copy (left, fohTap[0].data(), n);
+            juce::FloatVectorOperations::copy (right, fohTap[mainMono ? 0 : 1].data(), n);
+        }
 
         if (mono)
             for (int i = 0; i < n; ++i)

@@ -1035,10 +1035,14 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                           && (int) api.state()["mixer"]["outputs"].size() == numMixOutputs && api.state()["mixer"]["outputs"][6]["name"].toString() == "In-ears 2"
                           && (int) api.state()["mixer"]["outputs"][6]["ears"] == 2 && ! (bool) api.state()["mixer"]["outputs"][6]["isFill"];
             const auto& now = mixer.setup();
-            const bool refused = ! fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"inEars\",\"value\":true}")) && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"follow\",\"value\":false}"));
-            check (iemSet && earsOn && shown && own && refused && ! now.output[3].follow && now.output[3].preFader && std::abs (now.channel[0].fillDb[0] + 3.0f) < 0.01f
+            const bool refused = ! fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"inEars\",\"value\":true}")) && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"follow\",\"value\":false}"))
+                                 && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":5,\"key\":\"follow\",\"value\":true}"));
+            // A monitor may follow the main mix since 14 Dec 2026 (one wedge for a duo); put back to its own sends after.
+            const bool monFollows = fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"follow\",\"value\":true}")) && mixer.setup().output[1].follow
+                                    && fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"follow\",\"value\":false}")) && ! mixer.setup().output[1].follow;
+            check (iemSet && earsOn && shown && own && refused && monFollows && ! now.output[3].follow && now.output[3].preFader && std::abs (now.channel[0].fillDb[0] + 3.0f) < 0.01f
                      && std::abs (now.fx[0].fillDb[1] + 9.0f) < 0.01f && (bool) api.state()["mixer"]["outputs"][3]["isFill"],
-                   "remote: the page makes a channel an in-ear channel, sets a monitor to in-ears (the channel then shows as live), puts a fill on its own sends with a channel's and an effect's send to it, and the main cannot be in-ears nor a monitor a fill");
+                   "remote: the page makes a channel an in-ear channel, sets a monitor to in-ears (the channel then shows as live), puts a fill on its own sends with a channel's and an effect's send to it, and the main cannot be in-ears nor follow, nor an in-ears output follow, while a monitor can follow the main mix and go back to its own sends");
             // 30 Nov 2026: in-ears also makes the monitor stereo on its pair; the in-ear channel's own reverb.
             const bool stereo = ! mixer.setup().output[1].mono && mixer.setup().output[1].pair;
             const bool verb = fine (cmd ("{\"op\":\"mix.ch\",\"c\":7,\"key\":\"iemVerb\",\"value\":true}"))

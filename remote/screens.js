@@ -1012,8 +1012,12 @@ function outputItems (o)
                 // The MON knob on the board (Tom, 11 Dec 2026): it turns the wedge or this monitor's in-ears. Only there while the in-ears are.
                 out.hasEars ? h ('div', { class: 'param' }, h ('label', { text: 'Knob' }),
                     GR.select ([{ id: 0, label: 'Wedge' }, { id: 1, label: 'IEM' }], out.knobEars ? 1 : 0, (v) => { out.knobEars = v === '1'; setOut ('knob', out.knobEars); }, 'Knob')) : null,
+                // Feed (Tom, 14 Dec 2026: one wedge for a duo): its own sends, or the main mix's balance as front of house gets it,
+                // with this monitor's own EQ and level. Its in-ears keep their own sends either way.
+                h ('div', { class: 'param' }, h ('label', { text: 'Feed' }),
+                    GR.select ([{ id: 0, label: 'Own sends' }, { id: 1, label: 'Main mix' }], out.follow ? 1 : 0, (v) => { out.follow = v === '1'; setOut ('follow', out.follow); }, 'Feed')),
                 // Pre or Post is each channel's own choice now, under the send's fader on the channel's Sends page (Tom, 7 Dec 2026).
-                h ('p', { class: 'hint', text: 'Pre or Post: under each send, on the channel\'s Sends page.' }) ] : null,
+                ! out.follow ? h ('p', { class: 'hint', text: 'Pre or Post: under each send, on the channel\'s Sends page.' }) : null ] : null,
             // In-ears 1 or 2: the in-ear side of one monitor. Its in-ear channels on and off.
             out.ears ? [
                 h ('p', { class: 'hint', text: (out.connected ? 'Always on. ' : '') + ((m.outputs[out.ears] || {}).name || 'Monitor ' + out.ears) + '\'s sends, with its IEM ch.' }),

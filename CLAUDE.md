@@ -157,7 +157,7 @@ a vocal): the fader is the send to one monitor only, after all its own processin
 reverb, a fill or the recording mix, and silent unless that monitor is ticked **IEM** (`inears`) and the ordinary
 channel on its socket is on (Tom, 30 Nov 2026: both start on and come in by themselves); drawn teal; its own reverb
 (`iemVerb`, section `[channel N in-ear reverb]`) is heard only there. IEM makes a monitor stereo on its pair (`setMonitorInEars`).
-**Fill 1 and Fill 2** (outputs 3 and 4, on no socket by default, saved with the venue): follow the main mix (since 10 Dec 2026 taken
+**A monitor can follow the main mix** (Tom, 14 Dec 2026, one wedge for a duo; `docs/mixer.md`, "One wedge for a duo"): `MixOutputSetup::follow` on a monitor (starts false; a monitors set-up without `source=` reads as false), the main mix at the fills' tap (`fohTap`) with the monitor's own chain and level; **never the FOH fader, the main's EQ/limiter/level, break music or the tuner's whole-mix silence** (checks). **Fill 1 and Fill 2** (outputs 3 and 4, on no socket by default, saved with the venue): follow the main mix (since 10 Dec 2026 taken
 before the main output's EQ, see "The FOH fader" below) with their own EQ, speaker delay (set in metres, plus `fillLeadMs`) and level, or take their own sends (an aux or sub).
 **What an act and a venue recall** (Tom's decision, 4 Dec 2026; `docs/mixer.md` has the section): **the act is the mix, everything before the
 main fader** (every channel with its names and every send, the main output's compressor, bus compressor and tape, section
