@@ -75,6 +75,7 @@ public:
     static constexpr int shortWindowMs = 4000;
     static constexpr int warnSeconds = 30;          // how long the chip stays after the last trouble
     static constexpr int keepDays = 400;
+    static constexpr int startSeconds = 30;         // the start of a run, counted apart in the report (14 Dec 2026)
     static constexpr const char* fileName = "health-log.txt";
 
     /** Once a second, message thread. Counters that went down (a reset, a device opened again) start a new count
@@ -95,6 +96,11 @@ public:
     int hotThisRun() const noexcept                 { return runHot; }
     int shortThisRun() const noexcept               { return runShort; }        // windows in which the link delivered too little sound
     int secondsThisRun() const noexcept             { return runSeconds; }      // seconds with a device open, counted as the days are
+    /** The first startSeconds of sound this run (14 Dec 2026): dropouts, blocks over time, seconds close to overload. */
+    int troubleAtStart() const noexcept             { return startTrouble + startOver + startHot; }
+    /** While the red SOUND LOST chip is up (whether or not a DROPOUT is shown over it): the share of the sound the interface
+        took, in percent. -1 when it is not up. The Rig screen's Audio line goes red on it (14 Dec 2026). */
+    int soundLostPercent (juce::int64 nowMs) const noexcept  { return shortMs > 0 && nowMs - shortMs < warnSeconds * 1000LL ? lastShortPercent : -1; }
 
     juce::String toText() const;
     void fromText (const juce::String&);
@@ -120,6 +126,7 @@ private:
     juce::String lastTroubleWord;
     juce::int64 shortMs = 0, windowMs = 0, windowSamples = 0;
     int shortRunning = 0, runShort = 0, lastShortPercent = 100;
+    int startTrouble = 0, startOver = 0, startHot = 0;
     bool dirty = false, dirtyTrouble = false;
 };
 

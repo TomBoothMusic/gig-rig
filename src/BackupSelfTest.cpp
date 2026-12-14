@@ -182,6 +182,11 @@ void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& c
         check (levelOf (x, "audio") == health::bad && health::worst (health::lines (x)) == health::bad, "health: no audio device is red");
         x = in; x.buffer = 256;
         check (levelOf (x, "audio") == health::check, "health: a big buffer is amber");
+        x = in; x.soundLost = 66;
+        check (levelOf (x, "audio") == health::bad && health::lines (x)[0].text.contains ("66%") && health::worst (health::lines (x)) == health::bad,
+               "health: while the SOUND LOST chip is up the Audio line is red and says how much (the W1, 14 Dec 2026)");
+        x.buffer = 256;
+        check (levelOf (x, "audio") == health::bad, "health: sound lost is red even with a big buffer (red wins over amber)");
         x = in; x.dspPeak = 0.7;
         check (levelOf (x, "dsp") == health::check, "health: DSP at 70% is amber");
         x.dspPeak = 0.9;
@@ -269,6 +274,21 @@ void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& c
         check (log.warning (t).level == 2, "health warning: the chip stays for half a minute");
         run (3);
         check (log.warning (t).level == 0 && log.days (1)[0].late == 1, "health warning: then it goes by itself, and the count stays");
+        check (log.troubleAtStart() == 0 && log.reportText (t).contains ("First 30 s of sound this run: 0 dropouts, 0 blocks over time, 0 seconds close to overload: a clean start."),
+               "health history: trouble after the first half-minute is not counted as the start's, and a clean start says so in the report");
+        {
+            HealthLog early;
+            HealthLog::Now e;
+            e.open = true; e.dropouts = 0; e.load = 0.3;
+            auto at = noon;
+            early.noteStart (at, false);
+            early.feed (at, e);
+            for (int i = 0; i < 15; ++i) { at += 1000; e.over += 2; e.load = i < 3 ? 1.6 : 0.3; early.feed (at, e); }
+            check (early.reportText (at).contains ("(still counting)"), "health history: the start's count says it is still counting in its first half-minute");
+            for (int i = 0; i < 60; ++i) { at += 1000; early.feed (at, e); }
+            check (early.troubleAtStart() == 33 && early.reportText (at).contains ("30 blocks over time, 3 seconds close to overload: not clean."),
+                   "health history: slow blocks in the first seconds after a start (the W1 before its tuning step ran) are counted and the start called not clean");
+        }
 
         n.dropouts = 2;
         run (1);
@@ -316,8 +336,9 @@ void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& c
             const auto lost = link.warning (at);
             check (lost.level == 2 && lost.label == "SOUND LOST" && lost.text.contains ("66%") && lost.text.contains ("bigger") && link.shortThisRun() >= 1 && link.reportText (at).contains ("TOO LITTLE"),
                    "health warning: a link delivering two thirds of its sound shows the red SOUND LOST chip within ten seconds and says so in the report");
+            check (link.soundLostPercent (at) == 66, "health warning: while SOUND LOST is up the Rig screen's Audio line is told how much was taken");
             play (HealthLog::warnSeconds + 10, 1.0);
-            check (link.warning (at).level == 0, "health warning: with the link whole again the chip goes by itself");
+            check (link.warning (at).level == 0 && link.soundLostPercent (at) == -1, "health warning: with the link whole again the chip goes by itself, and the Audio line with it");
             const int seen = link.shortThisRun();
             s.open = false; play (5, 0.0); s.open = true; s.rate = 48000.0; s.samples = 0; link.feed (at += 1000, s);
             for (int i = 0; i < 20; ++i) { at += 1000; s.samples += 48000; link.feed (at, s); }

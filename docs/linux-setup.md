@@ -199,7 +199,8 @@ Ubuntu may not see the drive.
    The code is public (since late November 2026), so there is no GitHub sign-in. If the code is
    ever made private again, this line still works: it then shows a one-time code to type into a
    browser tab first.
-3. Type your password when asked (nothing shows while you type; that is normal).
+3. Type your password when asked (nothing shows while you type; that is normal). It is asked once only: the
+   script keeps it until it ends, however long the build takes.
 4. Press Enter at **Carry on?**. It runs for several minutes with a green **OK** per step. Near the
    end it checks the build with its self-test: a few minutes with nothing showing.
 5. At the end it says **Restart the computer now**. Do that.
