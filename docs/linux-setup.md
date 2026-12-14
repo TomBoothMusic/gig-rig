@@ -199,7 +199,8 @@ Ubuntu may not see the drive.
    The code is public (since late November 2026), so there is no GitHub sign-in. If the code is
    ever made private again, this line still works: it then shows a one-time code to type into a
    browser tab first.
-3. Type your password when asked (nothing shows while you type; that is normal).
+3. Type your password when asked (nothing shows while you type; that is normal). It is asked once only: the
+   script keeps it until it ends, however long the build takes.
 4. Press Enter at **Carry on?**. It runs for several minutes with a green **OK** per step. Near the
    end it checks the build with its self-test: a few minutes with nothing showing.
 5. At the end it says **Restart the computer now**. Do that.
@@ -397,6 +398,10 @@ latency ping, glitch check and play-through still see them as they are. Every sc
 and **Loop 2**, a channel left on one is named in the rig warnings ("Choose another input (From), or switch
 the channel off and save the act"), and the report has a "Loopback:" line. The kick's own socket (the Stomp
 channel) is left out of the warning: it hears the kick on top of the silence, as on the CQ.
+**The latency test and the Loopback** (14 Dec 2026, the W1): the ping comes back on the Loopback too, louder than on a lead and
+about 24 samples (0.25 ms at 96 kHz) short of the true round trip. The test counts it as a copy inside the unit, like the CQ's
+USB channels: a lead into any input is the answer, and the Loopback is used only when no lead heard the ping, flagged as "no
+cable" in the report (`summarisePings`, `inputs::isLoopbackUnit`).
 
 **The way back:** switch **Scarlett inputs** off (Audio tab, or the Rig screen's Audio card): the
 Scarlett's socket N is then the rig's socket N, as in every build before 12 Dec 2026. Nothing on

@@ -118,6 +118,10 @@ Logic in `src/Recovery.*` (no screen), the looper's part at the end of `src/Loop
   first, then the list, then files the list no longer names are removed, so the list only ever names
   whole files. A file that is cut short or does not add up is left out.
 - `recovery.txt` (the settings folder itself, so it is backed up): `keep loops = yes`.
+- **Not before the Scarlett's start-up reopen** (14 Dec 2026, found on the W1): a Scarlett is opened once more 1.5 s after the
+  first open (`AudioEngine::reopenScarlettIfDue`), and that prepares the looper again, which empties every track. The loops were
+  put back at 0.03 s and wiped at 1.5 s while every screen said "1 loop is back". `Recovery::tick` now waits for
+  `AudioEngine::startUpReopenDue()` to be false before it reads the files (a check holds it, `holdStartUpReopenForTest`).
 
 The looper's part:
 

@@ -63,6 +63,15 @@ void HealthLog::feed (juce::int64 nowMs, const Now& now)
         d.dropouts += drops;
         d.over += over;
 
+        // The first half-minute of sound after the app started (14 Dec 2026): the W1's first start once had 22 slow blocks in its first
+        // 15 seconds, because the tuning step had not run yet. Counted apart, so the report shows whether a start is clean.
+        if (runSeconds - whole < startSeconds)
+        {
+            startTrouble += late + drops;
+            startOver += over;
+            startHot += now.load >= hotLoad ? 1 : 0;
+        }
+
         const int percent = juce::jlimit (0, 999, juce::roundToInt (now.load * 100.0));
         d.peak = juce::jmax (d.peak, percent);
 
@@ -314,6 +323,9 @@ juce::String HealthLog::reportText (juce::int64 nowMs) const
     t << "  Sound the interface took: " << (runShort == 0 ? juce::String ("all of it, by the clock.")
                                                            : "TOO LITTLE, " + juce::String (runShort) + (runShort == 1 ? " time" : " times") + " (last " + juce::String (lastShortPercent)
                                                                  + "% of what the sample rate calls for): sound is missing, use a bigger buffer.") << "\n";
+    t << "  First " << startSeconds << " s of sound this run: " << startTrouble << (startTrouble == 1 ? " dropout, " : " dropouts, ") << startOver
+      << (startOver == 1 ? " block" : " blocks") << " over time, " << startHot << (startHot == 1 ? " second" : " seconds") << " close to overload"
+      << (runSeconds < startSeconds ? " (still counting)." : startTrouble + startOver + startHot == 0 ? ": a clean start." : ": not clean.") << "\n";
     const auto tr = trend (nowMs);
     t << "  " << (tr.text.isNotEmpty() ? tr.text : juce::String ("Not enough running in the last 7 days to say anything yet.")) << "\n";
 

@@ -2223,6 +2223,7 @@ health::Inputs RemoteApi::healthInputs()
     in.buffer = engine.bufferSize();
     in.dspPeak = drops.peakLoad;
     if (healthLog != nullptr) { in.dspHotSeconds = healthLog->hotThisRun(); in.runSeconds = healthLog->secondsThisRun(); }
+    if (healthLog != nullptr && in.audioOpen) in.soundLost = healthLog->soundLostPercent (juce::Time::currentTimeMillis());
     in.lateBlocks = drops.lateCallbacks;
     in.rc600 = pedalInput.rc600Connected();
     in.board = boardControllerHeard.load();

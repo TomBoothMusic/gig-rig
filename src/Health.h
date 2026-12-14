@@ -41,6 +41,7 @@ namespace health
         juce::String device;
         double rate = 0.0;
         int buffer = 0;
+        int soundLost = -1;                 // while the SOUND LOST chip is up: the share of the sound taken, in percent; -1: not up
         double dspPeak = 0.0;               // 0..1, the busiest block so far
         int dspHotSeconds = -1;             // seconds this run in which a block used 85% or more (-1 = not known: the peak alone decides)
         int runSeconds = 0;                 // seconds this run with a device open

@@ -76,7 +76,8 @@ juce::String returnName (int returnIndex)
 juce::String inputName (int inputIndex, bool isCQ)
 {
     if (! isCQ)
-        return "input " + juce::String (inputIndex + 1);
+        return inputs::isLoopbackUnit (inputIndex) ? "the unit's Loopback (input " + juce::String (inputIndex + 1) + ", inside the unit)"
+                                                   : "input " + juce::String (inputIndex + 1);
 
     return inputIndex < cqAnalogueInputs ? "input socket " + juce::String (inputIndex + 1)
                                          : "inside the mixer (USB channel " + juce::String (inputIndex + 1) + ")";
@@ -119,13 +120,17 @@ LatencyRow summarisePings (const std::vector<std::vector<PingHit>>& pings, int n
     // The answer is the loudest input socket: that is the loopback cable.
     // (A microphone picking the ping up from a speaker is later and quieter.)
     // If no socket heard it, fall back to the copy that came back inside the mixer.
+    // The Scarlett's Loopback (its inputs 9 and 10 on the 18i16) is a copy of OUT 1 and 2 made inside the unit, the CQ's USB
+    // channels' kind: louder than a lead and about 24 samples short of the true round trip at 96 kHz (the W1, 14 Dec 2026, took
+    // it over the lead into In 5 and set the looper 24 samples short). So it counts as inside, never as a socket.
     const auto loudest = [&row] (bool wantAnalogue, bool cq)
     {
         int found = -1;
 
         for (int i = 0; i < (int) row.heard.size(); ++i)
         {
-            const bool analogue = ! cq || row.heard[(size_t) i].input < cqAnalogueInputs;
+            const auto in = row.heard[(size_t) i].input;
+            const bool analogue = cq ? in < cqAnalogueInputs : ! inputs::isLoopbackUnit (in);
 
             if (analogue == wantAnalogue && (found < 0 || row.heard[(size_t) i].levelDb > row.heard[(size_t) found].levelDb))
                 found = i;
@@ -137,7 +142,7 @@ LatencyRow summarisePings (const std::vector<std::vector<PingHit>>& pings, int n
     row.best = loudest (true, isCQ);
     row.bestIsAnalogue = row.best >= 0;
 
-    const auto insideMixer = isCQ ? loudest (false, true) : -1;
+    const auto insideMixer = loudest (false, isCQ);
 
     if (row.best >= 0 && insideMixer >= 0)
     {
