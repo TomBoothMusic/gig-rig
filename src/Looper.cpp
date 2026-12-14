@@ -48,6 +48,10 @@ juce::String describeRcInputs (int rcMask)
     if ((rcMask & rcMic2) != 0)     parts.add ("mic 2");
     if ((rcMask & rcRhythm) != 0)   parts.add ("rhythm");
 
+    for (int k = 0; k < numLoopSocketBits; ++k)
+        if ((rcMask & rcSocketBit (k)) != 0)
+            parts.add ("socket " + juce::String (k + 1));
+
     return parts.isEmpty() ? "nothing" : parts.joinIntoString (" + ");
 }
 
@@ -470,13 +474,8 @@ void Looper::rebuildRouting() noexcept
         bool laneIsVocal[maxLoopLanes] = {};
         int lanes = 0;
 
-        for (int s = 0; s < numLoopSources; ++s)
+        const auto addSocket = [&] (int input, bool vocal) noexcept
         {
-            const auto input = activeOptions.inputFor[(size_t) s];
-
-            if ((setup.rcInputs & sourceBits[s]) == 0 || input < 0 || input >= 32)
-                continue;
-
             const auto bit = 1u << input;
             int lane = -1;
 
@@ -488,8 +487,23 @@ void Looper::rebuildRouting() noexcept
                 lane = lanes < maxLoopLanes ? lanes++ : maxLoopLanes - 1;
 
             laneInputs[lane] |= bit;
-            laneIsVocal[lane] = laneIsVocal[lane] || s == (int) LoopSource::vocal;
+            laneIsVocal[lane] = laneIsVocal[lane] || vocal;
+        };
+
+        for (int s = 0; s < numLoopSources; ++s)
+        {
+            const auto input = activeOptions.inputFor[(size_t) s];
+
+            if ((setup.rcInputs & sourceBits[s]) == 0 || input < 0 || input >= 32)
+                continue;
+
+            addSocket (input, s == (int) LoopSource::vocal);
         }
+
+        // Any other socket by its number (14 Dec 2026), after Tom's own five, so a layout without one is lane for lane as before.
+        for (int k = 0; k < numLoopSocketBits; ++k)
+            if ((setup.rcInputs & rcSocketBit (k)) != 0)
+                addSocket (k, false);
 
         tr.numLanes = juce::jmax (1, lanes);
 

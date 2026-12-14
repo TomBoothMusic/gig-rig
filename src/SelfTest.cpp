@@ -86,7 +86,7 @@ juce::String runSelfTest (bool& passed)
     };
 
     // For working on one part without waiting for the rest (never used by the automatic builds):
-    // GIGRIG_SELFTEST_ONLY=break runs only that part's checks. Parts: break, pedal, tuner, remote, mixer, recordings, songs, screens, kick, lock, board, backup, pages, recover, bringup, bright, spare, gain, inputs.
+    // GIGRIG_SELFTEST_ONLY=break runs only that part's checks. Parts: break, pedal, tuner, remote, looper, mixer, recordings, songs, screens, kick, lock, board, backup, pages, recover, bringup, bright, spare, gain, inputs.
     if (const auto only = juce::SystemStats::getEnvironmentVariable ("GIGRIG_SELFTEST_ONLY", {}); only.isNotEmpty())
     {
         if (only == "break")        runBreakMusicSelfTest (check);
@@ -108,6 +108,7 @@ juce::String runSelfTest (bool& passed)
         else if (only == "gain")    runPreampSelfTest (check);
         else if (only == "inputs")  runInputPatchSelfTest (check);
         else if (only == "spare")   runSpareDriveSelfTest (check);
+        else if (only == "looper")  runLooperSelfTest (check);
         else if (only == "ampbench")
         {
             // A developer's measuring tool, not a check (10 Dec 2026, the W1's uneven Electric chain): the amp model's

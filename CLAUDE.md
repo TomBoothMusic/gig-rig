@@ -55,7 +55,7 @@ xvfb-run -a build/GigRig_artefacts/Release/GigRig --self-test result.txt
 ```
 
 The whole self-test takes a few minutes. While working on one part,
-`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`) in front of the
+`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `looper`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`) in front of the
 last line runs only that part's checks. CI always runs all of them.
 
 Real audio and MIDI are proven only on Tom's hardware.
@@ -353,6 +353,9 @@ edit it by hand). Looks only. Tom: it may look exactly like a classic desk, but 
 their side (`GR.sideFader`), Level is one big hi-fi knob (`GR.masterKnob`) that the Adjust knob has as soon as its page opens; two quick taps (`GR.onDoubleTap`) or Reset put one back. Looks only: the same orders.
 **The limiter's lamps** (10 Dec 2026, Tom's ask): an output's limiter face has a row of ten lamps for its gain reduction (`ladder` in `remote/gear.js`, live `mix.olim`, `Mixer::outputLimiterDb`, which on the main output also reads the break music's own copy of the limiter). It only reads a figure the limiter already keeps.
 **Compact pedal faces** are drawn in two steps like the real box (deck of knobs, then the body with the big rubber pad; `.gf-deck`, `.gf-body`, `.gf-plate` in `remote/app.css`).
+**The looper's other inputs** (Tom, 14 Dec 2026; `docs/remote.md`, "Any input by its channel name"): a track's **In** lists every mixer input
+by its channel strip's name now ("Bianca vocal"), but a track keeps one by its rig socket (`rcSocketBit`, file word `socket N`: never rename), never by
+the name; an act without it leaves the layout alone and the track records silence there (checks, parts `looper` and `remote`).
 **The Switches screen** (Tom, 12 Dec 2026; `docs/remote.md`, "The Switches screen"): every switch's job, looper and effects, in one
 place (`remote/switches.js`, its own button on the rail). It has no orders of its own: the looper half is Build's draft (`GR.loopKit`), the effects half
 the switch rows (`GR.fxSwKit`); Build's and Effects' own Switches pages are gone. **A looper change is tried at once only while no loop is

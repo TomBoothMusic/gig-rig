@@ -54,6 +54,7 @@ GR.makeDemoRig = (data) =>
         rig.state.maxSwitchRows = Math.max (rig.state.maxSwitchRows || 0, 24);      // 24 rows since 3 Dec 2026 (EffectsRack::numPedalAssigns)
         rig.state.looperOff = !! (rig.state.songs[rig.state.current] || {}).noLooper;
         if (rig.state.board === undefined) rig.state.board = false;
+        otherSources();
         perSong = copy (data.songs);
         lo = freshLooper();
         // The demo has no files, so it pretends three mixes are in the break music folder.
@@ -898,7 +899,40 @@ GR.makeDemoRig = (data) =>
         return ok ('"' + s.songs[s.current].name + '" has its own looper layout now. (In the demo it lasts until the demo starts again.)');
     };
 
+    // The looper's other inputs (14 Dec 2026, RemoteApi::state's "sources"): every mixer input that is not one of Tom's own
+    // five, one per socket, named as its channel strip is now. Worked out again after every order, as the rig does at each state.
+    const otherSources = () =>
+    {
+        const s = st();
+        if (! s || ! s.sources) return;
+        const own = s.sources.filter ((x) => x.own || ! (x.bit >= 256)).slice (0, 5);
+        const taken = new Set (own.map ((x) => x.socket));
+        const bySocket = {};
+        ((s.mixer && s.mixer.channels) || []).forEach ((ch, c) =>
+        {
+            if (ch.iem || ch.linked || ! (ch.socket >= 1 && ch.socket <= 16)) return;
+            const first = bySocket[ch.socket];
+            if (first === undefined || (ch.on && ! s.mixer.channels[first].on)) bySocket[ch.socket] = c;
+        });
+        own.forEach ((x) =>
+        {
+            x.own = true;
+            const c = bySocket[x.socket], alone = own.filter ((y) => y.socket === x.socket).length === 1;
+            if (c !== undefined && alone) x.label = s.mixer.channels[c].name || 'Channel ' + (c + 1); else delete x.label;
+        });
+        const extra = Object.keys (bySocket).map (Number).filter ((k) => ! taken.has (k)).map ((k) => ({ c: bySocket[k], k })).sort ((a, b) => a.c - b.c);
+        s.sources = own.concat (extra.map (({ c, k }) => ({ bit: 1 << (8 + k - 1), name: 'socket ' + k, label: s.mixer.channels[c].name || 'Channel ' + (c + 1),
+                                                          socket: k, channel: c + 1, off: ! s.mixer.channels[c].on })));
+    };
+
     rig.command = (c) =>
+    {
+        const answer = commandInner (c);
+        otherSources();
+        return answer;
+    };
+
+    const commandInner = (c) =>
     {
         const s = st(), m = s.mixer, fx = s.effects, op = c.op;
         const num = (v, lo2, hi) => Math.min (hi, Math.max (lo2, Number (v) || 0));

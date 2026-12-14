@@ -1871,3 +1871,4 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
     .gf-compact.wide .gf-deck { margin-left: 1%; margin-right: 1%; padding-left: 4px; padding-right: 4px; } .gf-compact.wide .gl-slots { padding-left: 4px; padding-right: 4px; }
     .gf-compact.wide .gl-slots .gs { width: auto; flex: 1 1 0; } .gf-compact.wide .gl-slots .gs-track { width: 100%; }
 }
+.picks.sources .pick.dim.on { opacity: .8; }     /* a picked input whose channel is off in this act, or not in it (14 Dec 2026) */

@@ -334,7 +334,8 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 | **SW 8 Tuner**, **SW 9 Tap** | The board's own tuner and tap tempo switches. They keep these jobs unless a song's effects take the switch. |
 | **FX A** to **FX E** | The board's five effect switches along the top row. FX A is the RC-600's CTL4; FX B to E exist only on the board. **Bass** is SW 7, the RC-600's CTL3. |
 | **In** | The inputs a track records. Each socket gets its own lane. |
-| **Every input** | All five inputs (vocal, acoustic, stomp, bass, electric). |
+| **Every input** | All five of Tom's own inputs (vocal, acoustic, stomp, bass, electric). |
+| *(a channel's name, e.g. Duo vocal)* | Since 14 Dec 2026 **In** also lists every other mixer input, named as its channel strip is in the act loaded now (Bianca vocal, Keys); Tom's own five take their channel's name too, unless two share a socket. A track keeps it by its socket, so renaming the channel or loading another act never changes the layout. **Off**: that channel is switched off in this act. **Not in act**: no channel of this act is on that socket (shown by its In name); the track keeps it and records silence there. |
 | **Unused** | A track no switch or link reaches. |
 | **Restart: In place, Bar 1, 1st note** | Where a stopped track starts again: where the loop is now, its first bar, or its first note. |
 | **Stop: Now, Loop end** | A track stops at once, or at the end of its loop. **Fade (old)** shows only on a layout from the RC-600 that already fades. |

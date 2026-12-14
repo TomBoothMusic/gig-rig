@@ -133,7 +133,7 @@ their own pages. Tints, not solid colours, until a button is picked.
 | Page | What you set |
 | --- | --- |
 | **Home** | Six track tiles (T1 to T6: what each records, its length and lanes) and three big buttons: Switches (opens the Switches screen, since 12 Dec 2026), Links, Song. A track that no switch or link reaches is drawn quiet and says **Unused**, so a one-track song reads as one track. |
-| **Track** (tap a tile) | **In**: the inputs it records (Vocal, Acoustic, Stomp, Bass, Electric). **Length**: Free or a number of bars. **Restart**: In place, Bar 1 or 1st note. **Stop**: Now or Loop end. **Level** (100 = as played). Underneath: which switches use the track. ◂ ▸ step to the next track. |
+| **Track** (tap a tile) | **In**: the inputs it records (Vocal, Acoustic, Stomp, Bass, Electric, and since 14 Dec 2026 every other mixer input by its channel name, such as the duo partner's vocal: see "Any input by its channel name" below). **Length**: Free or a number of bars. **Restart**: In place, Bar 1 or 1st note. **Stop**: Now or Loop end. **Level** (100 = as played). Underneath: which switches use the track. ◂ ▸ step to the next track. |
 | **Switches**, **Switch** | Moved to the Switches screen on 12 Dec 2026 (below): the looper's job on each switch is set there, with the same picks and the same draft as here. A looper change made there is on this screen's draft too. |
 | **Links** | Something a track does by itself when another track records or plays: "T1 plays → T3 Rec/Play". **+ Add**, or tap one to change or remove it. |
 | **Links: Combos** | One press that does several things (Tom's RC-600 trick): **+ New combo** picks a switch, spare ones first (None, Bank, a CTL), and opens its page on the Switches screen with a first action to set. Any switch works: its own action stays and the combo comes on top. Use it where a track must start recording the moment another starts to play, but only at that point in the song. These are the same "also on this press" actions as on the switch's own page; the looper has always fired them on every press of that switch. A switch that also has an FX job (from the song's sounds) does the FX job and the combo; only its own looper action stays away, as before (fixed 1 Dec 2026: until build 222 the combo did nothing on such a switch). |
@@ -149,6 +149,21 @@ speed. A layout from the RC-600 that already fades keeps its fade; the builder d
 to add one.
 
 A layout and its extra actions can hold 16 links in all, as on the RC-600.
+
+### Any input by its channel name (14 Dec 2026)
+
+Tom's ask: a loop of the duo partner's vocal or instrument, now and then. A track's **In** lists Tom's own five, then every
+other mixer input of the act loaded now, one per socket, named as its channel strip is (the song's name for it if the song has
+one, else the act's: "Bianca vocal"). Tom's own five take their channel's name too ("Tom Vox"), unless two of them share a
+socket (acoustic and stomp on the CQ), when they keep the words Vocal, Acoustic and so on. A channel switched off in the act is dimmed with **Off**; it can still be picked.
+
+**A track keeps such an input by its socket number, never by the name** (song file word `socket N`; in the looper a bit per
+socket after the RC-600's own, `rcSocketBit` in `src/Looper.h`). So renaming a channel changes only the label, and a layout
+built with one duo partner works with the next if their vocal is on the same socket. An act with no channel on that socket
+leaves the layout alone: the page shows the socket dimmed by its In name with **Not in act**, and the track records silence
+there. The state's `sources` gives each of the five `own` true (and a `label` when named by its channel), and each other input `bit`, `name` (`socket N`), `label`, `socket`, `channel` and `off`; the
+page adds a held socket no channel is on (`GR.loopSources` in `remote/screens.js`). Each socket is its own lane, as always
+(three at most; more share the last). Checks: part `remote` (names and renaming) and the looper's own (lane, sound, words).
 
 ### What it writes in the song file
 
@@ -172,7 +187,7 @@ looper link = track 1 plays / track 3 / record play
 | `looper beats = 4` | Beats in a bar, 1 to 16. |
 | `looper order = record play overdub` | After recording a track plays. `record overdub play` makes it overdub first. |
 | `looper new track = waits for the bar` | Or `starts at once`. |
-| `looper track 1 = sources / length / comes back / stops / level` | Sources: `vocal`, `acoustic`, `stomp`, `bass`, `electric` joined with `+`, or `nothing`. Length: `free` or `4 bars`. Comes back: `in place`, `from its first bar`, `from its first note`. Stops: `stops at once`, `stops at the end of its loop` (and `fades out`, kept for old layouts). Level: `level 0` to `level 200`. |
+| `looper track 1 = sources / length / comes back / stops / level` | Sources: `vocal`, `acoustic`, `stomp`, `bass`, `electric`, and since 14 Dec 2026 `socket 1` to `socket 16` (any other socket of the rig by its number, the CQ's numbering that acts use), joined with `+`, or `nothing`. Length: `free` or `4 bars`. Comes back: `in place`, `from its first bar`, `from its first note`. Stops: `stops at once`, `stops at the end of its loop` (and `fades out`, kept for old layouts). Level: `level 0` to `level 200`. |
 | `looper switch 1.3 = track 1 / record play, hold undo` | Bank 1, switch 3. The track is `track 1` to `track 6` or `current track`. The actions are the ones in the builder's list, in these words: `record play`, `record play, hold undo`, `record play, hold undo, double stop`, `record play, hold undo or clear, double stop`, `play stop`, `play stop, hold undo`, `play stop, hold undo or clear`, `stop`, `stop, hold clear`, `stop, double clear`, `clear`, `undo redo`. With no track: `all start stop`, `all start stop, hold clear all`, `all start stop, double clear all`, `clear all`, `bank`, `nothing`. |
 | `looper link = switch 1.3 / track 1 / play stop` | An extra action on a press. `switch CTL3` and `switch CTL4` work in both banks, as do the board's own (2 Dec 2026): `switch TUNER`, `switch TAP`, `switch FX B` to `switch FX E`. |
 | `looper link = track 1 plays / track 3 / record play` | A link between tracks: `track 1 plays` or `track 1 records`, then the track and what it does (`record play`, `play stop`, `stop`, `clear`, `undo redo`), or `all start stop`. |
