@@ -538,6 +538,12 @@ juce::var RemoteApi::mixerJson()
         r->setProperty ("check", now.rec.checkCopy);
         r->setProperty ("level", tidy (now.rec.levelDb));
         r->setProperty ("chain", chainJson (now.rec.chain));
+        // The phone feed (14 Dec 2026, docs/recording.md "The phone feed"): the recording mix to the USB OUT socket, its own level.
+        r->setProperty ("phone", mixer.phoneOn());
+        r->setProperty ("phoneDb", tidy (mixer.phoneDb()));
+        r->setProperty ("phoneOut", mixer.phoneOutput() >= 0);      // this interface has somewhere for it (the 18i16's S/PDIF)
+        r->setProperty ("phoneMin", Mixer::phoneMinDb);
+        r->setProperty ("phoneMax", Mixer::phoneMaxDb);
 
         juce::Array<juce::var> points, files;
         static const char* const labels[numRecordPoints] { "Off", "Raw input", "Post FX", "Post looper", "Post EQ/comp" };
@@ -2133,6 +2139,14 @@ juce::String RemoteApi::doRecord (const juce::String& op, const juce::var& c, ju
         const auto key = c.getProperty ("key", {}).toString();
         const auto value = c.getProperty ("value", 0.0);
         auto r = mixer.setup().rec;
+
+        // The phone feed is kept by the rig, not the act (Mixer::setPhone).
+        if (key == "phone" || key == "phoneDb")
+        {
+            if (key == "phone")     mixer.setPhone ((bool) value, mixer.phoneDb());
+            else                    mixer.setPhone (mixer.phoneOn(), (float) (double) value);
+            return {};
+        }
 
         if (key == "main")          r.mainMix = (bool) value;
         else if (key == "mix")      r.mix = (bool) value;

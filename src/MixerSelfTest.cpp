@@ -2207,6 +2207,112 @@ void runMixerSelfTest (const Check& check)
                "recording with the mixer off: each channel's socket is still recorded from the first sample (" + files.joinIntoString (", ") + "), there are no mixes, and every return carries exactly what it did");
     }
 
+    // ---- the phone feed (Tom, 14 Dec 2026; docs/recording.md, "The phone feed"): the recording mix, at its own level, on the
+    // interface's outputs 9 and 10 (the 18i16's S/PDIF, the USB OUT socket); it must never change a sample anywhere else ----
+    {
+        // A rig on an interface that is not a CQ (14 outputs, as the 18i16 opens at 96 kHz), all 14 outputs kept.
+        struct Rig
+        {
+            std::unique_ptr<AudioEngine> engine = std::make_unique<AudioEngine>();
+            std::vector<std::vector<float>> ins, outs, heard;
+            std::vector<const float*> inPtrs;
+            std::vector<float*> outPtrs;
+            juce::int64 t = 0;
+            int numOuts;
+
+            Rig (int outputs, bool phoneOn, float phoneDb, int phoneAt, bool mixerOn) : numOuts (outputs)
+            {
+                engine->openSimulated (96000.0, block, 16, outputs);
+                engine->mixer().setAll (defaultMixerSetup());
+                engine->mixer().setPhone (phoneOn, phoneDb);
+                engine->mixer().setPhoneOutput (phoneAt);
+                engine->mixer().setOn (mixerOn);
+                ins.assign (16, std::vector<float> (block, 0.0f));
+                outs.assign ((size_t) outputs, std::vector<float> (block, 0.0f));
+                heard.assign ((size_t) outputs, {});
+                for (auto& v : ins)  inPtrs.push_back (v.data());
+                for (auto& v : outs) outPtrs.push_back (v.data());
+            }
+
+            void run (double seconds)
+            {
+                const auto source = band (96000.0);
+                for (int b = 0; b < (int) std::ceil (seconds * 96000.0 / block); ++b)
+                {
+                    for (int s = 0; s < 16; ++s)
+                        for (int i = 0; i < block; ++i)
+                            ins[(size_t) s][(size_t) i] = source (s, t + i);
+                    t += block;
+                    engine->processBlock (inPtrs.data(), 16, outPtrs.data(), numOuts, block);
+                    for (int o = 0; o < numOuts; ++o)
+                        heard[(size_t) o].insert (heard[(size_t) o].end(), outs[(size_t) o].begin(), outs[(size_t) o].end());
+                    if (b % 16 == 15)
+                        engine->mixer().tick();
+                }
+            }
+
+            double rmsOf (int o, double lastSeconds) const
+            {
+                const auto& x = heard[(size_t) o];
+                const size_t n = std::min (x.size(), (size_t) (lastSeconds * 96000.0));
+                double sum = 0.0;
+                for (size_t i = x.size() - n; i < x.size(); ++i)
+                    sum += (double) x[i] * x[i];
+                return n > 0 ? std::sqrt (sum / (double) n) : 0.0;
+            }
+        };
+
+        Rig off (14, false, Mixer::phoneStartDb, 8, true), on (14, true, Mixer::phoneStartDb, 8, true), loud (14, true, 0.0f, 8, true),
+            nowhere (14, true, Mixer::phoneStartDb, -1, true), mixerOff (14, true, Mixer::phoneStartDb, 8, false);
+        for (auto* r : { &off, &on, &loud, &nowhere, &mixerOff })
+            r->run (0.6);
+
+        bool othersSame = true, offSilent = true;
+        for (int o = 0; o < 14; ++o)
+        {
+            if (o != 8 && o != 9)
+                othersSame = othersSame && on.heard[(size_t) o] == off.heard[(size_t) o] && loud.heard[(size_t) o] == off.heard[(size_t) o]
+                             && nowhere.heard[(size_t) o] == off.heard[(size_t) o];
+            else
+                offSilent = offSilent && peak (off.heard[(size_t) o]) == 0.0f && peak (nowhere.heard[(size_t) o]) == 0.0f
+                            && peak (mixerOff.heard[(size_t) o]) == 0.0f;
+        }
+
+        const double atStart = on.rmsOf (8, 0.2), atZero = loud.rmsOf (8, 0.2);
+        const double stepDb = atStart > 0.0 ? 20.0 * std::log10 (atZero / atStart) : 0.0;
+        check (othersSame && offSilent && atStart > 0.001 && on.rmsOf (9, 0.2) > 0.001 && std::abs (stepDb + Mixer::phoneStartDb) < 0.05,
+               "phone feed: the recording mix reaches the interface's outputs 9 and 10, its level moves only them (" + juce::String (stepDb, 2)
+               + " dB from " + juce::String (Mixer::phoneStartDb, 0) + " dB to 0 dB), and on, off, at any level or with nowhere to go it changes no sample on any other output; off, with nowhere to go or with the mixer off it is silent");
+
+        // On a CQ (the rig's returns are its outputs 9 to 16) a phone output set by mistake is never added.
+        Rig cqOff (16, false, Mixer::phoneStartDb, 8, true), cqOn (16, true, 0.0f, 8, true);
+        cqOff.run (0.3);
+        cqOn.run (0.3);
+        check (cqOn.heard == cqOff.heard, "phone feed: on a CQ it adds nothing, even with an output set");
+
+        // Kept in the rig's own mixer.txt; a file from before it has the feed on at the starting level.
+        Mixer m;
+        m.setPhone (false, -20.0f);
+        const auto saved = m.stateText();
+        Mixer back;
+        back.loadStateText (saved);
+        juce::StringArray lines;
+        lines.addLines (saved);
+        juce::String older;
+        for (const auto& line : lines)
+            if (! line.startsWith ("phone=") && ! line.startsWith ("phonedb="))
+                older << line << "\n";
+        Mixer fresh;
+        fresh.setPhone (false, 5.0f);
+        fresh.loadStateText (older);
+        m.setPhone (true, 99.0f);
+        check (saved.contains ("phone=0") && ! back.phoneOn() && std::abs (back.phoneDb() + 20.0f) < 0.01f
+                 && fresh.phoneOn() && std::abs (fresh.phoneDb() - Mixer::phoneStartDb) < 0.01f && std::abs (m.phoneDb() - Mixer::phoneMaxDb) < 0.01f
+                 && on.engine->mixer().recordingReportText().contains ("Phone feed: on, level -12.0 dB, on the interface's outputs 9 and 10"),
+               "phone feed: on/off and level are kept in mixer.txt, an older file starts it on at " + juce::String (Mixer::phoneStartDb, 0)
+               + " dB, the level is held to " + juce::String (Mixer::phoneMaxDb, 0) + " dB at most, and the report says where it goes");
+    }
+
     // ---- the feedback guard ----
     {
         Bench b;

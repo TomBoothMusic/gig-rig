@@ -137,6 +137,8 @@ The file names are unchanged, so old and new recordings sit together.
 | Label | Was |
 | --- | --- |
 | **Rec mix** | Recording mix |
+| **Phone** (Rec mix's last page) | The phone feed: the recording mix to the USB OUT socket, at its own level |
+| **Phone out** (page title) | The same |
 | **L**, **C**, **R** (over a pan fader) | Left, centre, right. The read-out beside it says **C**, or **L 35** for 35% left. |
 | **∞** (on the big Level knob) | Fully down: off. |
 | **FX returns** | Reverbs and delays (each mixer effect as a file of its own) |

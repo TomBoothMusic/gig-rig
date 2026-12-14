@@ -252,6 +252,10 @@ gigs and Tom says so**; then also the RC-600 view of the switch pages and `rcMem
 Project memory and the run sheet are the live lists; this is the picture on the day of writing.
 Latest build seen published: **build-370** (updated 12 Dec 2026 for the Scarlett lines below: **build-435**).
 
+- **The phone feed (14 Dec 2026), not tried on the unit or a phone.** The recording mix at its own level on the 18i16's
+  S/PDIF output (computer outputs 9 and 10, past the eight returns) to the USB OUT socket; `docs/recording.md`, "The phone
+  feed". Owed: the routing seen on the W1 (report "Headphone sockets:" ending "S/PDIF out plays PCM 9 and 10"), the parts,
+  and Tom's phone test (run sheet `phone-feed`).
 - **The RC-600, hidden 14 Dec 2026** (section above): remove its code for good once the new rig has done a few gigs
   and Tom says so. Until the Teensy board works, the RC-600 stays the test pedal.
 - **The FOH fader (10 Dec 2026), not tried at a gig.** One fader and mute over the main mix and both fills; a fill that

@@ -738,7 +738,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `mix.forget` | `kind` (`act`, `venue`, `monitors`), `name`. Deletes a saved set-up (8 Dec 2026): its file is moved into the folder `Deleted` beside it, never destroyed; what is loaded stays loaded and is marked changed; refused for a name that is not there. The page asks first |
 | `mix.keepFx` | `f` |
 | `rec.start`, `rec.stop` | Start a recording, and stop it. Refused when it is already so |
-| `rec.set` | `key` (`main`, `mix`, `fx`: which mixes are written; `check`: the raw copy for a virtual soundcheck; `level`: the recording mix's level in dB), `value` |
+| `rec.set` | `key` (`main`, `mix`, `fx`: which mixes are written; `check`: the raw copy for a virtual soundcheck; `level`: the recording mix's level in dB; `phone`: the phone feed on or off; `phoneDb`: its level in dB, -40 to +12, kept by the rig and not the act, 14 Dec 2026), `value` |
 | `check.start` | `name` (a recording from the state's `recordings.list`), `loop` (round and round; left out = yes), `loops` (make the recording's looper presses, kicks, effect switch presses and pedal moves again; left out = yes): plays its raw files through the rig as a virtual soundcheck |
 | `check.stop` | Stops the soundcheck. Refused when none is playing |
 | `recs.keep` | `name`, `on`: a kept recording is never cleared or deleted |
