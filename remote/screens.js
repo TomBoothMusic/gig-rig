@@ -1814,6 +1814,16 @@ function recMixItems()
     })), [
         { ico: 'level', label: 'Level', title: 'Rec mix level', build: () => [
             recMaster (r.level, (v) => { r.level = v; GR.sendValue ('reclevel', { op: 'rec.set', key: 'level', value: v }); }) ] },
+    ], r.phone === undefined ? [] : [
+        // The phone feed (14 Dec 2026): this mix, after its Level, to the USB OUT socket at its own level (docs/recording.md).
+        { ico: 'level', label: 'Phone', title: 'Phone out', build: () => [
+            h ('div', { class: 'fader-row' },
+                GR.valueFader ({ id: 'phoneDb', label: 'Phone', unit: 'dB', min: r.phoneMin, max: r.phoneMax, def: -12 }, r.phoneDb,
+                    (v) => { r.phoneDb = v; GR.sendValue ('recphone', { op: 'rec.set', key: 'phoneDb', value: v }); }),
+                h ('div', { class: 'fader-side' },
+                    h ('button', { class: 'btn' + (r.phone ? ' on' : ''), 'aria-pressed': r.phone ? 'true' : 'false',
+                                   onclick: () => { r.phone = ! r.phone; GR.send ({ op: 'rec.set', key: 'phone', value: r.phone }, true); GR.render(); } }, r.phone ? 'On' : 'Off'))),
+            r.phoneOut ? null : h ('p', { class: 'hint', text: 'Scarlett 18i16 only (S/PDIF out).' }) ] },
     ]);
 }
 

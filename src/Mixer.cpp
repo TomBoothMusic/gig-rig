@@ -2361,6 +2361,7 @@ juce::String Mixer::recordingReportText() const
         if (now.fx[(size_t) f].on && std::abs (now.fx[(size_t) f].recDb) > 0.01f)
             t << "  " << now.fx[(size_t) f].name << ": in the recording mix " << (now.fx[(size_t) f].recDb <= mixOffDb + 0.01f ? juce::String ("not at all") : juce::String (now.fx[(size_t) f].recDb, 1) + " dB against the main mix") << "\n";
 
+    t << phoneReportLine() << "\n";
     return t;
 }
 
@@ -2526,6 +2527,30 @@ void Mixer::tick()
     }
 }
 
+void Mixer::setPhone (bool on, float db)
+{
+    db = juce::jlimit (phoneMinDb, phoneMaxDb, db);
+    if (on == phoneOn() && db == phoneLevelDb)
+        return;
+
+    phoneLevelDb = db;
+    phoneGain.store (gainOf (db), std::memory_order_relaxed);
+    phoneWanted.store (on, std::memory_order_relaxed);
+    dirty = true;
+}
+
+juce::String Mixer::phoneReportLine() const
+{
+    juce::String t ("Phone feed: ");
+    t << (phoneOn() ? "on" : "off") << ", level " << juce::String (phoneLevelDb, 1) << " dB, ";
+    if (phoneOutput() < 0)
+        t << "nowhere to go on this interface (only the Scarlett 18i16's S/PDIF output carries it)";
+    else
+        t << "on the interface's outputs " << (phoneOutput() + 1) << " and " << (phoneOutput() + 2) << " (the Scarlett's S/PDIF output, the USB OUT socket)"
+          << (phoneOn() && ! wanted.load() ? "; the mixer is off, so it is silent" : "");
+    return t;
+}
+
 juce::File Mixer::stateFile()
 {
     return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("GigRig").getChildFile ("mixer.txt");
@@ -2543,6 +2568,8 @@ juce::String Mixer::stateText() const
     t << "venuechanged=" << (venueDirty ? 1 : 0) << "\n";
     t << "monitorschanged=" << (monitorsDirty ? 1 : 0) << "\n";
     t << "fillsplaced=" << (fillsPlaced ? 1 : 0) << "\n";
+    t << "phone=" << (phoneOn() ? 1 : 0) << "\n";
+    t << "phonedb=" << num (phoneLevelDb) << "\n";
 
     for (int c = 0; c < numMixChannels; ++c)   writeChannel (t, c, now.channel[(size_t) c]);
     for (int f = 0; f < numMixFx; ++f)         writeFx (t, f, now.fx[(size_t) f]);
@@ -2603,6 +2630,9 @@ void Mixer::loadStateText (const juce::String& text)
             venueDirty = sec.values["venuechanged"].getIntValue() != 0;
             monitorsDirty = sec.values["monitorschanged"].getIntValue() != 0;
             fillsPlaced = sec.values["fillsplaced"].getIntValue() != 0;
+            // the phone feed (14 Dec 2026): a file from before it has neither key, and the feed starts as it does on a fresh rig
+            setPhone (sec.values.containsKey ("phone") ? sec.values["phone"].getIntValue() != 0 : true,
+                      sec.values.containsKey ("phonedb") ? sec.values["phonedb"].getFloatValue() : phoneStartDb);
         }
 
     dirty = false;
@@ -2990,6 +3020,10 @@ void Mixer::prepare (double sampleRate, int maxBlock)
     }
 
     recOut.levelG = {};
+    phoneG = {};
+    phoneMade = false;
+    for (auto& b : phoneBuf)
+        b.assign ((size_t) capacity, 0.0f);
 
     for (auto& c : chans)
     {
@@ -3200,7 +3234,10 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
 
     // The recording mix is only worked on while it is being recorded, so it costs nothing otherwise.
     // Its gains start from silence each time, which fades the first few milliseconds in.
-    const bool recMixing = rec.wants (recSlotMix);
+    // Since 14 Dec 2026 also while the phone feed is live: it is the recording mix, sent to a phone.
+    const bool phoneNow = phoneLive();
+    const bool recMixing = rec.wants (recSlotMix) || phoneNow;
+    phoneMade = false;
 
     if (recMixing)
     {
@@ -3736,7 +3773,30 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
             raise (recOut.peak[(size_t) s], peakOf (bus, n));
         }
 
-        rec.write (recSlotMix, recOut.bus[0].data(), recOut.bus[1].data(), n);
+        if (rec.wants (recSlotMix))
+            rec.write (recSlotMix, recOut.bus[0].data(), recOut.bus[1].data(), n);
+
+        // The phone feed: the finished recording mix at the phone's own level (the recording itself is untouched).
+        if (phoneNow)
+        {
+            float pStart, pStep;
+            phoneG.advance (phoneGain.load (std::memory_order_relaxed), fastStep, n, pStart, pStep);
+
+            for (int s = 0; s < 2; ++s)
+            {
+                const float* from = recOut.bus[(size_t) s].data();
+                float* to = phoneBuf[(size_t) s].data();
+                for (int i = 0; i < n; ++i)
+                    to[i] = from[i] * (pStart + pStep * (float) i);
+                raise (phonePeak[(size_t) s], peakOf (to, n));
+            }
+
+            phoneMade = true;
+        }
+        else
+        {
+            phoneG = {};        // the next time it comes on, it fades in from silence
+        }
     }
 
     // ---- the tuner: the live mix to the audience goes silent (after the recording, before the

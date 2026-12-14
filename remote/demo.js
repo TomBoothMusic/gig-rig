@@ -1385,6 +1385,8 @@ GR.makeDemoRig = (data) =>
                 usb.on = false; usb.result = 'The copy stopped: The copy was stopped.';
                 return ok();
             case 'rec.set':
+                if (c.key === 'phone') { m.rec.phone = !! c.value; return ok(); }          // kept by the rig, not the act
+                if (c.key === 'phoneDb') { m.rec.phoneDb = Math.max (m.rec.phoneMin ?? -40, Math.min (m.rec.phoneMax ?? 12, Number (c.value) || 0)); return ok(); }
                 if (c.key === 'level') m.rec.level = level (c.value);
                 else if (['main', 'mix', 'fx', 'check'].includes (c.key)) { m.rec[c.key] = !! c.value; recFiles(); }
                 else return fail ('The recorder has no "' + c.key + '".');

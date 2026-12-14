@@ -90,6 +90,20 @@ public:
         warnFor milliseconds (warning()). Only on the 18i16 (the 16i16 and 18i20 number their outputs otherwise: untried),
         only where the control and its "PCM n" word are there, and nothing else of the unit's routing is ever touched (a check). */
     static constexpr int numPinnedOutputs = 8;
+
+    /** THE PHONE FEED (Tom, 14 Dec 2026; docs/recording.md, "The phone feed"). On the 18i16 the coaxial S/PDIF output is free:
+        its left and right are pinned the same way to "PCM 9" and "PCM 10", the computer's outputs 9 and 10 (past the rig's eight
+        returns), which carry the phone feed (Mixer::setPhone). A small S/PDIF-to-USB path inside the box takes it to the USB OUT socket. Pinned, read again and
+        put back exactly like the eight analogue outputs. The coaxial output is always S/PDIF (the unit's Digital I/O Mode only
+        chooses what the OPTICAL port does), and it keeps running at 96 kHz. */
+    static juce::String spdifRoute (int side)       { return "S/PDIF " + juce::String (side + 1) + " Playback Enum"; }
+    static constexpr int phoneFirstPcm = 9;
+    /** The first output channel (0-based) the phone feed goes to on this interface, or -1 for none: only an 18i16 that opened
+        with outputs 9 and 10. */
+    static int phoneOutputFor (const juce::String& deviceName, int outputsOpen)
+    {
+        return deviceName.containsIgnoreCase ("18i16") && outputsOpen >= phoneFirstPcm + 1 ? phoneFirstPcm - 1 : -1;
+    }
     /** What the routing step found and did, for the report ("" = not looked yet). */
     juce::String routeNote() const                  { return routeText; }
     int routeWrites() const noexcept                { return routesWritten; }

@@ -1,6 +1,7 @@
 #include "AudioEngine.h"
 #include "DeviceReport.h"
 #include "InputPatch.h"
+#include "ScarlettPreamps.h"
 
 #if JUCE_LINUX
  #include <cerrno>
@@ -577,6 +578,9 @@ juce::String AudioEngine::openOnce (const DeviceChoice& newChoice, int bufferSiz
     // Out 1 and Out 2 belong to the main mix (Tom, 6 Dec 2026). The CQ is the exception: its first two returns are
     // two of its own mono channels, and the test wiring sends the main mix to its USB pair.
     mixCore.setMainLocked (! deviceIsCQ);
+    // The phone feed (14 Dec 2026): the interface's outputs 9 and 10 (PCM 9 and 10, past the rig's eight returns), which the 18i16
+    // plays out of its S/PDIF output (ScarlettPreamps::routeOutputs).
+    mixCore.setPhoneOutput (simulated ? -1 : ScarlettPreamps::phoneOutputFor (choice.deviceName, device->getActiveOutputChannels().countNumberOfSetBits()));
     applyInputLayout();                             // the Scarlett's sockets onto the rig's numbers (src/InputPatch.h), before the preamps are asked
     preampCore.deviceChanged (choice.deviceName);   // the interface's preamp Gain, 48 V and Inst: the Scarlett 4th gen on Linux, else none
     device->start (this);   // calls audioDeviceAboutToStart, then audio begins
@@ -697,6 +701,7 @@ void AudioEngine::openSimulated (double rate, int block, int ins, int outs)
     inputs::setLive (inputs::Layout::straight);     // a check that wants the Scarlett layout sets it after opening
     inputs::setLiveLoopback (-1);                   // ... and one that wants a Loopback, the same
     choice = { "Simulated", "Simulated device" };
+    mixCore.setPhoneOutput (-1);                    // no phone feed; a check that wants one sets it after opening
     prepare (rate, block, ins, outs);
 }
 
@@ -1527,6 +1532,10 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
             mixCore.setBreakFeed (music ? musicLeft : nullptr, music ? musicRight : nullptr);
             mixCore.process (rawSockets, afterEffects, numSockets, numSamples);
             mixCore.addOutputs (output, numSamples);
+
+            // The phone feed (14 Dec 2026): on two outputs past the rig's eight returns, never on a CQ.
+            if (const int ph = mixCore.phoneOutput(); ph >= 0 && ! deviceIsCQ)
+                mixCore.addPhone (ph < numOuts ? outputs[ph] : nullptr, ph + 1 < numOuts ? outputs[ph + 1] : nullptr, numSamples);
         }
         else
         {

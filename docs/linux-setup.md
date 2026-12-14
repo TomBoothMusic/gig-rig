@@ -316,6 +316,11 @@ below have not been tried on the unit yet.
    The report's PREAMP GAIN part says so in its "Headphone sockets:" line (the name is older than the rest), and its
    "Unit's monitor knob:" line says how far the unit's big knob turns OUT 1 and OUT 2 down (fully up for the rig's own
    levels; the W1 read -10 dB on 12 Dec 2026). Only on the 18i16.
+   **The S/PDIF output** (14 Dec 2026, the phone feed): the app also makes the coaxial S/PDIF output play PCM 9 and 10
+   (the computer's outputs 9 and 10, past the rig's eight returns), with the same put-back; the "Headphone sockets:" line
+   ends "S/PDIF out plays PCM 9 and 10 (the phone feed)" or "PHONE FEED NOT ROUTED". A problem there never makes OUT 1 to 4
+   or the in-ears read as wrong. The coaxial output is always S/PDIF; the Digital I/O Mode only chooses the optical port.
+   `docs/recording.md`, "The phone feed".
    **Firmware 3.0** (Tom's unit was updated on 12 Dec 2026 from 1.4.2323 to 3.0.2778, which brought Auto Gain and made Safe
    hold): it adds **monitor groups** (Main and Alt). An output in a group plays the group's own source, whatever its
    routing says, and after the update OUT 1 and OUT 2 played Mix A and Mix B again. So the app pins each group's source for

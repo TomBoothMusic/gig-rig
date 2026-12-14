@@ -599,6 +599,22 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                 cmd ("{\"op\":\"rec.set\",\"key\":\"level\",\"value\":-2}");
             }
 
+            // The phone feed (14 Dec 2026): switched and levelled from the Record screen, kept by the rig and not the act.
+            {
+                const auto actBefore = mixer.setup().rec.levelDb;
+                const bool offOk = fine (cmd ("{\"op\":\"rec.set\",\"key\":\"phone\",\"value\":false}"));
+                const bool dbOk = fine (cmd ("{\"op\":\"rec.set\",\"key\":\"phoneDb\",\"value\":-20}"));
+                const auto st = api.state()["mixer"]["rec"];
+                const bool shown = ! (bool) st["phone"] && std::abs ((double) st["phoneDb"] + 20.0) < 0.01 && ! (bool) st["phoneOut"]
+                                   && (double) st["phoneMin"] == (double) Mixer::phoneMinDb && (double) st["phoneMax"] == (double) Mixer::phoneMaxDb;
+                cmd ("{\"op\":\"rec.set\",\"key\":\"phoneDb\",\"value\":50}");
+                const bool held = std::abs (mixer.phoneDb() - Mixer::phoneMaxDb) < 0.01f;
+                cmd ("{\"op\":\"rec.set\",\"key\":\"phone\",\"value\":true}");
+                cmd ("{\"op\":\"rec.set\",\"key\":\"phoneDb\",\"value\":" + juce::String (Mixer::phoneStartDb) + "}");
+                check (offOk && dbOk && shown && held && mixer.phoneOn() && std::abs (mixer.setup().rec.levelDb - actBefore) < 0.001f,
+                       "remote: the phone feed is switched and its level set from the Record screen (held to its range), the page is told whether this interface has somewhere for it, and the act's recording mix is untouched");
+            }
+
             const bool refused = ! fine (cmd ("{\"op\":\"rec.stop\"}"));
             const auto started = cmd ("{\"op\":\"rec.start\"}");
             const bool running = (bool) api.live()["rec"]["on"] && (int) api.live()["rec"]["files"] > 0 && ! fine (cmd ("{\"op\":\"rec.start\"}"));
