@@ -596,6 +596,8 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
 @media (orientation: landscape) and (max-height: 520px) { .eq-box { height: clamp(190px, 62vh, 300px); } }
 .eq-wrap { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .eq-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pane-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
+.pane-head .eq-readout { min-height: 0; }
 .eq-head .row { gap: 8px; } .eq-title { font-size: 18px; color: var(--chain, var(--fg)); }
 /* The band buttons in the head row (Tom, 14 Dec 2026): in the middle, between EQ on and Flat / Full, on one line where there
    is room; a narrow screen puts them on their own line under EQ on and Flat / Full, as before. */

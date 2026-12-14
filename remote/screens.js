@@ -359,7 +359,18 @@ const chainPage = (items, picked, pick) =>
         h ('nav', { class: 'rail', 'aria-label': 'The signal chain, top to bottom' }, items.map ((it, i) =>
             h ('button', { class: 'rail-item' + (i === picked ? ' on' : '') + (it.on === false ? ' off' : ''), 'aria-current': i === picked ? 'true' : null, onclick: () => pick (i) },
                 icon (it.ico), h ('span', { text: it.label }), it.on === undefined ? null : h ('i', { class: 'rail-led' })))),
-        h ('div', { class: 'pane' }, h ('h3', { class: 'pane-title', text: items[picked].title || items[picked].label }), items[picked].build()));
+        paneOf (items[picked]));
+
+/** The picked item's page. An EQ's picked band and its Freq / Gain / Q buttons go up beside the page's title (Tom, 14 Dec 2026:
+    one row less to scroll on the board's screen); a narrow screen wraps them under it. Not while the EQ fills the screen. */
+const paneOf = (it) =>
+{
+    const body = it.build();
+    const title = h ('h3', { class: 'pane-title', text: it.title || it.label });
+    let readout = null;
+    [].concat (body).forEach ((el) => { if (! readout && el && el.querySelector) readout = el.querySelector ('.eq-wrap:not(.eq-full) > .eq-readout'); });
+    return h ('div', { class: 'pane' }, readout ? h ('div', { class: 'pane-head' }, title, readout) : title, body);
+};
 
 /** One block of a chain as a chain page item: its controls are always open, with nothing to unfold. */
 const blockItem = (key, block, o, after) =>

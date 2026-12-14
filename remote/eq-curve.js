@@ -218,11 +218,12 @@ GR.eqCurve = (key, block, o, rta) =>
         chipEls.forEach ((c, i) => c.classList.toggle ('on', i === picked));
 
         const b = bands[picked];
-        readout.replaceChildren (
+        // (replaceChildren writes a left-out one as the word "null": a shelf, which has no Q, showed it until 14 Dec 2026)
+        readout.replaceChildren (...[
             h ('i', { style: { background: b.colour } }), h ('b', { text: b.name }),
             pick ('f', isOff (b) ? 'off' : hzText (v[b.f])),
             b.g ? pick ('g', dbText (v[b.g])) : null,
-            b.q ? pick ('q', 'Q ' + Number (v[b.q]).toFixed (2)) : null);
+            b.q ? pick ('q', 'Q ' + Number (v[b.q]).toFixed (2)) : null].filter (Boolean));
     };
 
     const size = () =>
