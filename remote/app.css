@@ -163,10 +163,12 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
 .pad.down .pad-n, .pad.down .pad-who, .pad.down .pad-fx { color: inherit; }
 .pad-who { font-size: 11px; color: var(--muted); min-height: 14px; }
 .pad-fn { font-weight: 700; font-size: 14px; line-height: 1.15; }
-.pad-fx { font-size: 10px; color: var(--fx); line-height: 1.2; overflow: hidden; max-height: 2.4em; }
+.pad-fx { font-size: 12px; font-weight: 600; color: var(--fx); line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
+.pad-fx.long { font-size: 11px; } .pad-fx.longer { font-size: 10px; }
 .pads.ctl .pad { min-height: 52px; }
 
-@media (min-width: 760px) { .tracks { grid-template-columns: repeat(6, minmax(0, 1fr)); } .pads { gap: 10px; } .pad { min-height: 92px; } .pad-fn { font-size: 16px; } }
+@media (min-width: 760px) { .tracks { grid-template-columns: repeat(6, minmax(0, 1fr)); } .pads { gap: 10px; } .pad { min-height: 92px; } .pad-fn { font-size: 16px; }
+    .looper-pads .pad-fx { font-size: 14px; } .looper-pads .pad-fx.long { font-size: 13px; } .looper-pads .pad-fx.longer { font-size: 11px; } }
 @media (min-width: 1000px) and (min-height: 600px) { .track { min-height: 130px; } .pad { min-height: 110px; } .looper-pads { max-width: 900px; width: 100%; margin: 0 auto; } }
 @media (orientation: landscape) and (max-height: 520px) {
     .looper-grid { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; }
@@ -174,6 +176,7 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
     .track { min-height: 84px; padding: 6px; }
     .pad { min-height: 60px; } .pads { gap: 6px; } .pads.ctl .pad { min-height: 40px; } .pads.ctl { margin: 6px 0 2px; }
     .looper-pads .hint { display: none; }
+    .looper-pads .pad-fx, .looper-pads .pad-fx.long { font-size: 11px; } .looper-pads .pad-fx.longer { font-size: 10px; }
 }
 
 /* ---- songs */
@@ -594,6 +597,16 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
 .eq-wrap { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .eq-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .eq-head .row { gap: 8px; } .eq-title { font-size: 18px; color: var(--chain, var(--fg)); }
+/* The band buttons in the head row (Tom, 14 Dec 2026): in the middle, between EQ on and Flat / Full, on one line where there
+   is room; a narrow screen puts them on their own line under EQ on and Flat / Full, as before. */
+.eq-head { gap: 8px; }
+.eq-head .eq-bands { order: 3; flex: 1 1 100%; }
+@media (min-width: 900px) {
+    .eq-head.row.wrap { flex-wrap: nowrap; }
+    .eq-head .eq-bands { order: 0; flex: 1 1 auto; min-width: 0; justify-content: center; gap: 3px; }
+    .eq-head .eq-bands .chip { padding: 6px 5px; font-size: 14px; }
+    .eq-head .eq-bands .eq-chip { gap: 3px; } .eq-head .eq-bands .eq-chip i { width: 10px; height: 10px; }
+}
 .eq-pop.on { background: var(--accent); color: var(--bg); }
 /* Full: the EQ popped out over the whole screen (Tom, 3 Dec 2026, room EQ at soundcheck). Landscape first: the graph
    takes the left, the picked band and the RTA a column on the right; upright, they go under the graph. Above sheets,
@@ -705,6 +718,8 @@ html.rail .looper-pads { display: flex; flex-direction: column; min-height: 0; m
 html.rail .looper-pads .pads:not(.ctl) { flex: 1 1 auto; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
 html.rail .pad { min-height: 0; } html.rail .pads.ctl .pad { min-height: 56px; } html.rail .pads.ctl { margin: 8px 0 0; }
 html.rail .pad-fn { font-size: 18px; } html.rail .pad-who, html.rail .pad-n { font-size: 13px; }
+/* The effects' purple words on the Looper's switches: near the white looper words' size (Tom, 14 Dec 2026) */
+html.rail .looper-pads .pad-fx { font-size: 15px; padding: 0 4px; -webkit-line-clamp: 4; } html.rail .looper-pads .pad-fx.long { font-size: 14px; } html.rail .looper-pads .pad-fx.longer { font-size: 12px; }
 
 /* Mixer: the faders run the whole height */
 html.rail .screen-mixer.faders { height: 100%; gap: 8px; }
@@ -742,7 +757,7 @@ html.rail .pad-rows.board .pads.brow { flex: 1 1 0; grid-auto-rows: minmax(0, 1f
 html.rail .pads.brow .pad { min-height: 0; }
 html.rail .pads.brow .pad-fn { font-size: 16px; }
 .build-switches .pad-rows.board .pads { max-width: none; }
-@media (max-width: 599px) { .pads.brow .pad-who { display: none; } .pads.brow { gap: 5px; } .pads.brow .pad-fn { font-size: 12px; } }
+@media (max-width: 599px) { .pads.brow .pad-who { display: none; } .pads.brow { gap: 5px; } .pads.brow .pad-fn { font-size: 12px; } .pads.brow .pad-fx { font-size: 10px; } .pads.brow .pad-fx.longer { font-size: 9px; } }
 
 /* The Rig screen's health list (3 Dec 2026): a coloured dot, a short label and the words, one line each */
 .health { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }

@@ -95,6 +95,10 @@ const stateClass = ['empty', 'armed', 'rec', 'rec', 'play', 'dub', 'stopping', '
 
 // ---------------------------------------------------------------- Looper
 
+// The purple words under a switch saying what the effects do with it (Tom, 14 Dec 2026: too small to read on the board's
+// screen). Near the size of the white looper words; only a long text steps down a size or two, so it still fits the tile.
+GR.fxTextSize = (text) => text.length > 44 ? ' longer' : text.length > 26 ? ' long' : '';
+
 GR.screens.looper = (root) =>
 {
     // Looper off: no tracks, and the switches show only what the effects (and the board's own jobs) do with them.
@@ -127,7 +131,7 @@ GR.screens.looper = (root) =>
                                   onpointerdown: (ev) => GR.switchDown (ev, sw), oncontextmenu: (ev) => ev.preventDefault() },
             h ('span', { class: 'pad-n', text: GR.padNumber (sw) }),
             whoEl, fnEl,
-            use ? h ('span', { class: 'pad-fx', text: use }) : null);
+            use ? h ('span', { class: 'pad-fx' + GR.fxTextSize (use), text: use }) : null);
         pads[sw] = { el, fnEl, whoEl, was: null };
         return el;
     };
