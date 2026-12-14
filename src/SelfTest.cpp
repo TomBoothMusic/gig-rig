@@ -4,6 +4,7 @@
 #include "effects/Registry.h"
 #include "BoardCheck.h"
 #include "AudioEngine.h"
+#include "InputPatch.h"
 #include "DeviceReport.h"
 #include "ExpressionPedal.h"
 #include "LatencyProbe.h"
@@ -385,6 +386,33 @@ juce::String runSelfTest (bool& passed)
 
         row = summarisePings ({ {}, {}, {} }, 16, true);
         check (row.best < 0 && row.pingsSent == 3, "nothing heard gives no answer");
+
+        // The Scarlett's Loopback (the W1, 14 Dec 2026): a copy of OUT 1 and 2 on unit inputs 9 and 10, louder than the lead and
+        // 24 samples short at 96 kHz. It is the inside copy, never the lead.
+        {
+            const int wasLoop = inputs::liveLoopback();
+            inputs::setLiveLoopback (8);
+            std::vector<std::vector<PingHit>> sc;
+
+            for (int i = 0; i < 6; ++i)
+                sc.push_back ({ hit (8, 487, -12.0f), hit (9, 487, -12.5f), hit (4, 511, -24.0f) });
+
+            auto r = summarisePings (sc, 16, false, 96000.0);
+            check (r.best >= 0 && r.bestIsAnalogue && r.heard[(size_t) r.best].input == 4 && r.heard[(size_t) r.best].medianSamples == 511,
+                   "a Scarlett: the lead into In 5 is the answer, not the louder Loopback (the W1's 487 against 511 samples)");
+            check (inputName (8, false).contains ("Loopback") && inputName (4, false) == "input 5", "a Scarlett: the report names the Loopback as inside the unit");
+
+            for (auto& p : sc)
+                p.pop_back();       // no lead
+
+            r = summarisePings (sc, 16, false, 96000.0);
+            check (r.best >= 0 && ! r.bestIsAnalogue && r.heard[(size_t) r.best].input == 8, "a Scarlett with no lead: the Loopback is used, and flagged as no cable");
+
+            inputs::setLiveLoopback (-1);
+            r = summarisePings (sc, 16, false, 96000.0);
+            check (r.best >= 0 && r.bestIsAnalogue && r.heard[(size_t) r.best].input == 8, "an interface with no Loopback: every input is a socket, the loudest wins");
+            inputs::setLiveLoopback (wasLoop);
+        }
     }
 
     // --- The whole engine against a pretend loopback cable ---------------------

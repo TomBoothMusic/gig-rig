@@ -398,6 +398,10 @@ latency ping, glitch check and play-through still see them as they are. Every sc
 and **Loop 2**, a channel left on one is named in the rig warnings ("Choose another input (From), or switch
 the channel off and save the act"), and the report has a "Loopback:" line. The kick's own socket (the Stomp
 channel) is left out of the warning: it hears the kick on top of the silence, as on the CQ.
+**The latency test and the Loopback** (14 Dec 2026, the W1): the ping comes back on the Loopback too, louder than on a lead and
+about 24 samples (0.25 ms at 96 kHz) short of the true round trip. The test counts it as a copy inside the unit, like the CQ's
+USB channels: a lead into any input is the answer, and the Loopback is used only when no lead heard the ping, flagged as "no
+cable" in the report (`summarisePings`, `inputs::isLoopbackUnit`).
 
 **The way back:** switch **Scarlett inputs** off (Audio tab, or the Rig screen's Audio card): the
 Scarlett's socket N is then the rig's socket N, as in every build before 12 Dec 2026. Nothing on
