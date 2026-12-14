@@ -448,13 +448,15 @@ GR.eqCurve = (key, block, o, rta) =>
         h ('div', { class: 'row between wrap eq-head' },
             full && o.name ? h ('b', { class: 'eq-title', text: o.name + ' EQ' }) : null,
             h ('label', { class: 'inline' }, block.on ? 'EQ on' : 'EQ off', GR.toggle (block.on, (on) => { block.on = on; o.setOn (on); GR.render(); }, 'EQ')),
-            h ('span', { class: 'row' },
+            // The band buttons sit up here, between EQ on and Flat / Full (Tom, 14 Dec 2026: saves the board's screen a scroll).
+            // Where they do not fit beside them (a phone, an upright tablet) they take a line of their own under them.
+            h ('div', { class: 'chips eq-bands' }, chipEls),
+            h ('span', { class: 'row eq-acts' },
                 h ('button', { class: 'btn', onclick: flat }, 'Flat'),
                 h ('button', { class: 'btn eq-pop' + (full ? ' on' : ''), 'aria-label': full ? 'Close the full screen EQ' : 'Show this EQ full screen', onclick: () => setFull (! full) }, full ? 'Close' : 'Full'))),
         readout,
         box,
         h ('div', { class: 'eq-side' },
-            h ('div', { class: 'chips eq-bands' }, chipEls),
             h ('div', { class: 'eq-band' },
                 freqEl, gainEl, qEl),
             rta ? h ('div', { class: 'eq-rta' },

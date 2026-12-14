@@ -83,7 +83,7 @@ Looper green, Songs orange, Switches lime (12 Dec 2026), Build pink, Effects pur
 
 | Screen | What it does |
 | --- | --- |
-| **Looper** | The six tracks (colour and word for what each is doing, how far through its loop, how many lanes, an UNDONE mark), and the footswitches: the RC-600's nine plus CTL3 and CTL4, or the board's 17 in three rows (the **RC-600**/**Board** chips, which pick Board by themselves once the board's controller has been heard). Touching a switch is the same as a foot on the real one, hold and double-press included. Each switch says what it does in the song's layout and in the bank that is showing. **Clear all loops** asks first. |
+| **Looper** | The six tracks (colour and word for what each is doing, how far through its loop, how many lanes, an UNDONE mark), and the footswitches: the RC-600's nine plus CTL3 and CTL4, or the board's 17 in three rows (the **RC-600**/**Board** chips, which pick Board by themselves once the board's controller has been heard). Touching a switch is the same as a foot on the real one, hold and double-press included. Each switch says what it does in the song's layout and in the bank that is showing. What the effects do with a switch is in purple, close to the size of the looper's white words (since 14 Dec 2026; only a long one steps down a size, `GR.fxTextSize`). **Clear all loops** asks first. |
 | **Songs** | The same list as the Songs tab. Tap a song to load it (it asks first if loops are running). **Save sounds to song** and **Reload sounds** do what **Keep these sounds for this song** and **Put the song's sounds back** do on the Songs tab, and **New song** adds one. |
 | **Switches** | Every foot switch's job in one place, the looper's and the effects' together (12 Dec 2026). See "The Switches screen" below. |
 | **Build** | The looper arrangement builder. See the next part. |
@@ -583,7 +583,10 @@ the recording mix.
 - **Tap a point twice** to put it back: a band to no boost or cut, a cut to off. **Flat** does
   that for every point at once, after asking.
 - **Under the graph** the picked band has big sliders: Freq, Gain, and Q for the
-  bells (higher is narrower). The row of names picks a band without touching the graph.
+  bells (higher is narrower). The row of names (HPF, LS, B1 to B6, HS, LPF) picks a band without touching the graph.
+  Since 14 Dec 2026 (Tom's look round on the W1, to save the board's screen a scroll) that row sits at the top, between
+  **EQ on** and **Flat** / **Full**, on any screen 900 points wide or more; on a phone or an upright tablet it has a line of
+  its own just under them, above the graph.
 - **Two fingers on the graph set the picked bell's Q** (Tom's ask, 28 Nov 2026): spread them
   apart for wider, squeeze them together for narrower. The first finger may be holding the point
   or both may be anywhere on the graph. It suits a phone on its side and bigger screens; with a
