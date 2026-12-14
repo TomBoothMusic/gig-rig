@@ -1,4 +1,5 @@
 #include "AudioEngine.h"
+#include "ComboNames.h"
 #include "InputPatch.h"
 #include "Pedal.h"
 #include "PreampControl.h"
@@ -9,6 +10,7 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <tuple>
 #include <set>
 #include <vector>
 
@@ -116,6 +118,44 @@ void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)
     const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("GigRig self-test inputs");
     root.deleteRecursively();
     root.createDirectory();
+
+    // ---- a socket box renamed for the Scarlett keeps its choice (14 Dec 2026, build 469 on the W1) ----
+    // JUCE's changeItemText left the box showing the old words, so getSelectedId() said 0 and the looper's
+    // vocal, acoustic, bass and electric went to no socket: their tracks recorded silence. The fix is
+    // renameItemKeepingChoice (src/ComboNames.h), used for every rename on the Looper and Kick pad tabs.
+    {
+        const auto renamedBox = [] (int chosen, bool useFix)
+        {
+            juce::ComboBox box;
+            inputs::setLive (Layout::straight);
+            box.addItem ("none", 100);
+            for (int socket = 1; socket <= 16; ++socket)
+                box.addItem (inputs::label (socket - 1, "socket"), socket);
+            box.setSelectedId (chosen, juce::dontSendNotification);
+            int changes = 0;
+            box.onChange = [&changes] { ++changes; };
+
+            inputs::setLive (Layout::scarlett);
+            for (int socket = 1; socket <= 16; ++socket)
+            {
+                if (useFix)
+                    renameItemKeepingChoice (box, socket, inputs::label (socket - 1, "socket"));
+                else
+                    box.changeItemText (socket, inputs::label (socket - 1, "socket"));
+            }
+            inputs::setLive (Layout::straight);
+
+            const bool textMatches = box.getText() == box.getItemText (box.indexOfItemId (chosen));
+            return std::make_tuple (box.getSelectedId(), textMatches, changes);
+        };
+
+        const auto [oldId, oldText, oldChanges] = renamedBox (6, false);
+        const auto [id, text, changes] = renamedBox (6, true);
+        const auto [noneId, noneText, noneChanges] = renamedBox (100, true);
+        juce::ignoreUnused (oldText, oldChanges);
+        check (oldId == 0 && id == 6 && text && changes == 0 && noneId == 100 && noneText && noneChanges == 0,
+               "inputs: a socket box renamed for the Scarlett keeps its choice and shows the new name, quietly (a bare rename lost it: the looper's own inputs recorded silence on build 469)");
+    }
 
     // ---- the table: a true swap of the first eight, the rest as numbered, and straight is nothing at all ----
     {
