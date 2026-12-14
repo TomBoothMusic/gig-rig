@@ -586,7 +586,9 @@ the recording mix.
   bells (higher is narrower). The row of names (HPF, LS, B1 to B6, HS, LPF) picks a band without touching the graph.
   Since 14 Dec 2026 (Tom's look round on the W1, to save the board's screen a scroll) that row sits at the top, between
   **EQ on** and **Flat** / **Full**, on any screen 900 points wide or more; on a phone or an upright tablet it has a line of
-  its own just under them, above the graph.
+  its own just under them, above the graph. The picked band's name and its **Freq**, **Gain** and **Q** buttons (the numbers
+  above the graph, which hand the Adjust knob one of them) sit in the page's title row, to the right of the EQ's name; a narrow
+  screen puts them under the name. In Full they stay above the graph.
 - **Two fingers on the graph set the picked bell's Q** (Tom's ask, 28 Nov 2026): spread them
   apart for wider, squeeze them together for narrower. The first finger may be holding the point
   or both may be anywhere on the graph. It suits a phone on its side and bigger screens; with a
