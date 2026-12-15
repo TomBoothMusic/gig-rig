@@ -308,7 +308,8 @@ Latest build seen published: **build-370** (updated 12 Dec 2026 for the Scarlett
 - **Battery inside: fitted LATER** (Tom, 13 Dec 2026). The rig is built and gigged on mains first, and the
   pack drops in afterwards with no rework. Any build or assembly steps written for the enclosure **must
   include the "ready for battery" items**: tray E29, its base holes, the front air slots and the BATT hole
-  made with the enclosure; the tray screwed in at the main build; the back fan blowing OUT from day one;
+  made with the enclosure; the tray screwed in at the main build; the back fan blowing filtered air IN
+  (settled 14 Dec 2026: positive pressure, the front slots are the way out; rev-c README, "AIRFLOW SETTLED");
   the MOSFET switch board and the third ideal diode on plate E18, wired to the rail, with an empty XT60
   for the pack; the BATT button fitted and wired; a fused charger feed lead parked from the mains
   supply's output with its own plug; the switch and screen wiring kept above and clear of the tray.
