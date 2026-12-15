@@ -475,7 +475,10 @@ as on stage; it goes back to Pick when the page is opened again.
 
 **Opening it on the rig computer.** `linux/board-screen.sh` opens the page full screen at
 `http://127.0.0.1:8080/?board`, and `linux/board-screen.sh --on-start` makes it open by itself after
-every log-in, a few seconds after the app (steps in `docs/linux-setup.md`, "The board's screen"). The
+every log-in, a few seconds after the app, whenever the board's screen is plugged in (steps in `docs/linux-setup.md`,
+"The board's screen"). Since 15 Dec 2026 it also turns the Newhaven 10.1 inch screen and its touch upside down (it is
+mounted turned round) and closes the page when that screen is unplugged, so a monitor gets the desktop. The page
+fits the Newhaven's 1024 x 600 at zoom 1 (checked on the demo: nothing scrolls on Looper, Mixer or Effects). The
 `?board` on the end always uses the side tiles and stops a finger from picking up text or opening a
 menu. The Remote screen must be switched on in the app. The sound never depends on the page: if the
 browser closed or froze, the audio carries on, and the page picks up again when it comes back.

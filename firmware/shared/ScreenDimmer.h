@@ -79,6 +79,14 @@ constexpr int duty (int level) noexcept
 /** What the pin is given. lowIsBright: the transistor is one that conducts while its pin is low (BoardPins.h says which). */
 constexpr int pinValue (int level, bool lowIsBright) noexcept   { return lowIsBright ? pwmTop - duty (level) : duty (level); }
 
+/** For a driver board that dims by how FAST its input switches rather than how long it is on (the Newhaven 10.1 inch,
+    Newhaven's engineer 9 Dec 2026: 200 times a second is dim, 2000 bright): the speed for a level, between the two,
+    following the same square as duty () so a setting looks the same either way. Never below slowHz, full at fastHz. */
+constexpr int dimSpeed (int level, int slowHz, int fastHz) noexcept
+{
+    return slowHz + (int) (((long long) (duty (level) - 1) * (fastHz - slowHz)) / (pwmTop - 1));
+}
+
 /** One dot of a picture (5 bits red, 6 green, 5 blue) darkened to a level. Full leaves it exactly as it was. */
 constexpr uint16_t darkened (uint16_t colour, int level) noexcept
 {

@@ -1,39 +1,61 @@
 #!/usr/bin/env bash
 # Gig Rig: the board's screen.
 #
-# Opens the rig's own control page (the same page the tablet and the phone use) full screen on this
-# computer's own screen, with nothing else showing: the board's 8 inch touchscreen becomes the rig's
-# main screen. The sound never depends on it: if the browser closed or froze, the audio carries on.
-# Plain-language steps: docs/linux-setup.md, "The board's screen". The page itself: docs/remote.md.
+# Opens the rig's own control page (the same page the tablet and the phone use) full screen on the board's own
+# screen, with nothing else showing: the board's touchscreen becomes the rig's main screen. The sound never depends
+# on it: if the browser closed or froze, the audio carries on. Plain-language steps: docs/linux-setup.md, "The
+# board's screen". The page itself: docs/remote.md.
 #
 #   linux/board-screen.sh              open it now (waits up to two minutes for the app's page)
-#   linux/board-screen.sh --on-start   also open it by itself after every log-in, a few seconds after the app
-#   linux/board-screen.sh --off        stop opening it after log-in (the app is not touched)
-#   linux/board-screen.sh --zoom 1.25  how big everything is drawn; by default it is worked out from the
-#                                      screen's width (1.25 on the 8 inch 1280 x 800 screen)
+#   linux/board-screen.sh --on-start   from the next log-in: the page opens by itself whenever the board's screen is
+#                                      plugged in, and closes when it is unplugged; adds two icons, "Gig Rig: board
+#                                      screen" and "Gig Rig: desktop"
+#   linux/board-screen.sh --off        stop all that (the app is not touched)
+#   linux/board-screen.sh --desktop    close the page now and leave the ordinary desktop (the app keeps running)
+#   linux/board-screen.sh --turn 180   the board's screen is mounted upside down: turn its picture and its touch round.
+#                                      --turn 0 = the right way up. Never set: a 1024 x 600 screen (the Newhaven 10.1 inch,
+#                                      mounted turned round on the plywood board and in Rev C) is turned, any other is not
+#   linux/board-screen.sh --check      say which screen is the board's, how it is turned and what touches it; changes nothing
+#   linux/board-screen.sh --zoom 1.25  how big everything is drawn; by default worked out from the board screen's size
+#                                      (1 on the 10.1 inch 1024 x 600 screen, 1.25 on a 1280 x 800 one)
+#
+# Which screen is the board's: the one named in the settings file (below), or else a plugged-in screen of 1280 x 800
+# or smaller (the Newhaven is 1024 x 600). A big monitor is never taken for it, never turned, and gets the ordinary
+# desktop. Settings, kept between runs: ~/gigrig/board-screen.txt (turn, zoom, output, touch).
 #
 # Needs the app's Remote screen switched on (the tick box on its Remote screen tab). --on-start offers to
 # switch it on for the next start. To get out of the full-screen page with a keyboard: Alt+F4.
 #
-# Run it as the normal user, not with sudo. It changes nothing outside the user's own folders.
+# Run it as the normal user, not with sudo. It changes nothing outside the user's own folders, and nothing it does to a
+# screen outlasts the log-in: it is done again at each one.
 
 set -euo pipefail
 
 RIG_HOME="${GIGRIG_HOME:-$HOME/gigrig}"
 SETTINGS="$HOME/.config/GigRig/remote.txt"
+MINE="$RIG_HOME/board-screen.txt"
 AUTOSTART="$HOME/.config/autostart/gigrig-board-screen.desktop"
+APPS="$HOME/.local/share/applications"
 PROFILE="$RIG_HOME/board-screen-browser"
+LOCK="$RIG_HOME/board-screen-watch.lock"
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+WATCH_SECONDS="${GIGRIG_BOARD_WATCH_SECONDS:-3}"
 
 MODE="open"
-ZOOM=""
+ZOOM_ASKED=""
+TURN_ASKED=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --on-start) MODE="on-start" ;;
         --off)      MODE="off" ;;
-        --zoom)     ZOOM="${2:?--zoom needs a number, such as 1.25}"; shift ;;
-        -h|--help)  sed -n '2,19p' "$0"; exit 0 ;;
+        --desktop)  MODE="desktop" ;;
+        --check)    MODE="check" ;;
+        --at-login) MODE="at-login" ;;     # what the log-in runs (--on-start sets it up)
+        --watch)    MODE="watch" ;;        # the same, without the first look (for the test)
+        --turn)     TURN_ASKED="${2:?--turn needs 180 or 0}"; shift ;;
+        --zoom)     ZOOM_ASKED="${2:?--zoom needs a number, such as 1.25}"; shift ;;
+        -h|--help)  sed -n '2,30p' "$0"; exit 0 ;;
         *) echo "Unknown option: $1 (try --help)"; exit 2 ;;
     esac
     shift
@@ -42,8 +64,29 @@ done
 say()  { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
 ok()   { printf '   \033[32mOK\033[0m   %s\n' "$*"; }
 note() { printf '   \033[33mNOTE\033[0m %s\n' "$*"; }
+log()  { [ "$MODE" = at-login ] || [ "$MODE" = watch ] && printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$RIG_HOME/board-screen.log" 2>/dev/null; true; }
 
 [ "$(id -u)" -ne 0 ] || { echo "Run this as your normal user, without sudo."; exit 1; }
+mkdir -p "$RIG_HOME"
+
+# ---------------------------------------------------------------------------
+# The settings file: "key = value" lines. Words kept on Tom's disk: turn, zoom, output, touch (never rename).
+setting() {   # setting <key> <default>
+    local v
+    v="$(sed -n "s/^ *$1 *= *\(.*[^ ]\) *$/\1/p" "$MINE" 2>/dev/null | tail -1)"
+    echo "${v:-$2}"
+}
+remember() {  # remember <key> <value>
+    local tmp="$MINE.new"
+    { [ -f "$MINE" ] && grep -v "^ *$1 *=" "$MINE" || printf '# Gig Rig: the board'"'"'s screen (linux/board-screen.sh --help)\n'; } > "$tmp"
+    printf '%s = %s\n' "$1" "$2" >> "$tmp"
+    mv "$tmp" "$MINE"
+}
+
+if [ -n "$TURN_ASKED" ]; then
+    case "$TURN_ASKED" in 0|180) remember turn "$TURN_ASKED" ;; *) echo "--turn takes 180 or 0"; exit 2 ;; esac
+fi
+[ -z "$ZOOM_ASKED" ] || remember zoom "$ZOOM_ASKED"
 
 port() {
     local p
@@ -53,77 +96,159 @@ port() {
 remote_on() { grep -Eq '^ *on *= *1' "$SETTINGS" 2>/dev/null; }
 
 # ---------------------------------------------------------------------------
-if [ "$MODE" = off ]; then
-    rm -f "$AUTOSTART"
-    ok "The board's screen no longer opens by itself after log-in. The app still does."
-    exit 0
-fi
+# The screens. "xrandr --current" only reads what the desktop already knows: it never makes the graphics chip look
+# for screens again, which is kinder to the sound while the app plays.
 
-if [ "$MODE" = on-start ]; then
-    say "The board's screen, after every log-in"
-    mkdir -p "$(dirname "$AUTOSTART")"
-    cat > "$AUTOSTART" <<EOF
-[Desktop Entry]
-Type=Application
-Name=Gig Rig: board's screen
-Comment=The rig's control page, full screen (linux/board-screen.sh)
-Exec="$SELF"${ZOOM:+ --zoom $ZOOM}
-Terminal=false
-X-GNOME-Autostart-Delay=6
-EOF
-    ok "Opens by itself after log-in ($AUTOSTART). linux/board-screen.sh --off takes it away."
+# One line per plugged-in screen: name, width, height, x, y, turn (normal/left/right/inverted), preferred size, or
+# "off" for the last five when the screen is plugged in but not showing anything.
+screens() {
+    xrandr --current 2>/dev/null | awk '
+        function flush() { if (name != "") print name, geo, rot, pref; name = "" }
+        / connected/ {
+            flush(); name = $1; geo = "off off off off"; rot = "off"; pref = "?"
+            for (i = 3; i <= NF; i++) if ($i ~ /^[0-9]+x[0-9]+\+[0-9]+\+[0-9]+$/) {
+                split($i, a, /[x+]/); geo = a[1] " " a[2] " " a[3] " " a[4]
+                rot = ($(i + 1) ~ /^(left|right|inverted)$/) ? $(i + 1) : "normal"
+            }
+            next
+        }
+        /^[^ ]/ { flush(); next }
+        name != "" && /^ +[0-9]+x[0-9]+/ && /\+/ && pref == "?" { pref = $1 }
+        END { flush() }'
+}
 
-    if ! remote_on; then
-        printf '   The app'"'"'s Remote screen is switched off, so there is no page to show.\n'
-        read -r -p "   Switch it on for the next time the app starts? [Y/n] " answer
-        if [ -z "$answer" ] || [ "${answer,,}" = y ] || [ "${answer,,}" = yes ]; then
-            mkdir -p "$(dirname "$SETTINGS")"
-            printf '# GigRig: the remote screen (docs/remote.md)\non = 1\nport = %s\n' "$(port)" > "$SETTINGS"
-            ok "Switched on for the next start (or tick it on the app's Remote screen tab now)"
+# The board's screen: the one named in the settings, else a plugged-in one of 1280 x 800 or smaller. Prints its line.
+board_screen() {
+    local want line
+    want="$(setting output auto)"
+    while read -r line; do
+        [ -n "$line" ] || continue
+        set -- $line
+        if [ "$want" != auto ]; then
+            [ "$1" = "$want" ] && { echo "$line"; return 0; }
+            continue
+        fi
+        local p="$7" w h
+        [ "$p" != "?" ] || p="$2x$3"
+        w="${p%%x*}"; h="${p#*x}"; h="${h%%[^0-9]*}"
+        if [ "${w:-0}" -le 1280 ] 2>/dev/null && [ "${h:-0}" -le 800 ] 2>/dev/null && [ "${w:-0}" -gt 0 ]; then
+            echo "$line"; return 0
+        fi
+    done < <(screens)
+    return 1
+}
+
+# Touch devices: by name from the settings, else every pointing device that reports where it is touched (a touch class,
+# or absolute X and Y), never the desktop's own pretend devices. One "id<TAB>name" line each.
+touch_devices() {
+    local want
+    want="$(setting touch auto)"
+    xinput list --long 2>/dev/null | awk -v want="$want" '
+        function flush() { if (id != "" && slave && !fake && (want == "auto" ? (touch || absx) : name == want)) print id "\t" name; id = "" }
+        /id=[0-9]+/ {
+            flush()
+            line = $0; sub(/^[^A-Za-z0-9]*/, "", line)
+            name = line; sub(/[ \t]+id=[0-9]+.*/, "", name)
+            match($0, /id=[0-9]+/); id = substr($0, RSTART + 3, RLENGTH - 3)
+            slave = ($0 ~ /slave +pointer/); fake = (name ~ /XTEST|Virtual core/)
+            touch = 0; absx = 0; next
+        }
+        /XITouchClass/ { touch = 1 }
+        /Label:/ { lab = ($0 ~ /Label: (Abs X|Abs MT Position X)[ \t]*$/); next }
+        /Valuator|Class originated/ { lab = 0 }
+        lab && /Mode: absolute/ { absx = 1 }
+        END { flush() }'
+}
+
+# How the board's screen should be turned. "auto" (never set): upside down for a 1024 x 600 screen (the Newhaven,
+# mounted turned round on the plywood board and in Rev C), the right way up for any other.
+turn_word() {   # turn_word <the board screen's line>
+    local t
+    t="$(setting turn auto)"
+    if [ "$t" = auto ]; then set -- $1; if [ "${7:-}" = 1024x600 ]; then t=180; else t=0; fi; fi
+    case "$t" in 180) echo inverted ;; *) echo normal ;; esac
+}
+
+# Turn the board's screen as set, and put every touch device on it (turned with it). Says what it did.
+set_up_screen() {
+    local line name rot want id dev
+    line="$(board_screen)" || { log "no board screen plugged in"; return 1; }
+    set -- $line; name="$1"; rot="$6"
+    want="$(turn_word "$line")"
+    if [ "$rot" != off ] && [ "$rot" != "$want" ]; then
+        if xrandr --output "$name" --rotate "$want" 2>/dev/null; then
+            log "turned $name $want"; [ "$MODE" = check ] || ok "Board's screen ($name) turned: $want"
         else
-            note "Left off. Tick 'Remote screen on' on the app's Remote screen tab when you want it."
+            log "could not turn $name"; note "Could not turn $name: turn it in Settings, Displays, Orientation"
         fi
     fi
-    exit 0
-fi
+    while IFS=$'\t' read -r id dev; do
+        [ -n "$id" ] || continue
+        if xinput map-to-output "$id" "$name" 2>/dev/null; then
+            log "touch '$dev' on $name"
+        else
+            log "could not put touch '$dev' on $name"
+        fi
+    done < <(touch_devices)
+    return 0
+}
+
+page_running() { pgrep -f -- "$PROFILE" > /dev/null 2>&1; }
+close_page()   { pkill -f -- "$PROFILE" > /dev/null 2>&1 || true; }
 
 # ---------------------------------------------------------------------------
-# Open it now.
-url="http://127.0.0.1:$(port)/?board"
+# Open the page on the board's screen (or, with none found, on whatever screen there is). Returns at once.
+open_page() {
+    local url line x=0 y=0 w="" h="" zoom browser
+    url="http://127.0.0.1:$(port)/?board"
 
-# Wait for the app's page (the app may still be starting after log-in).
-for i in $(seq 1 120); do
-    if curl -s -o /dev/null --max-time 1 "$url"; then break; fi
-    if [ "$i" -eq 120 ]; then
-        msg="The rig's page did not answer at $url. Is the app open, with 'Remote screen on' ticked on its Remote screen tab?"
-        echo "$msg"
-        command -v zenity > /dev/null 2>&1 && zenity --warning --no-wrap --text="$msg" 2>/dev/null || true
-        exit 1
+    # Wait for the app's page (the app may still be starting after log-in).
+    for i in $(seq 1 120); do
+        if curl -s -o /dev/null --max-time 1 "$url"; then break; fi
+        if [ "$i" -eq 120 ]; then
+            msg="The rig's page did not answer at $url. Is the app open, with 'Remote screen on' ticked on its Remote screen tab?"
+            echo "$msg"; log "$msg"
+            command -v zenity > /dev/null 2>&1 && zenity --warning --no-wrap --text="$msg" 2>/dev/null || true
+            return 1
+        fi
+        sleep 1
+    done
+
+    if line="$(board_screen)"; then
+        set -- $line
+        if [ "$2" != off ]; then w="$2"; h="$3"; x="$4"; y="$5"; fi
     fi
-    sleep 1
-done
+    if [ -z "$w" ]; then
+        read -r w h < <(xdpyinfo 2>/dev/null | awk '/dimensions:/ { split($2, a, "x"); print a[1], a[2]; exit }') || true
+    fi
 
-# How big to draw it: the page is laid out for about 1024 x 640, so a 1280 x 800 screen is drawn 1.25 times as big.
-if [ -z "$ZOOM" ]; then
-    width="$(xdpyinfo 2>/dev/null | awk '/dimensions:/ { split($2, a, "x"); print a[1]; exit }')"
-    ZOOM="$(awk -v w="${width:-1280}" 'BEGIN { z = int(w / 1024 * 4) / 4; if (z < 1) z = 1; printf "%.2f", z }')"
-fi
+    # How big to draw it: the page is laid out for 1024 x 600 and up, so a 1280 x 800 screen is drawn 1.25 times as big.
+    zoom="$(setting zoom auto)"
+    if [ "$zoom" = auto ]; then
+        zoom="$(awk -v w="${w:-1024}" -v h="${h:-600}" 'BEGIN { z = w / 1024; if (h / 600 < z) z = h / 600
+            z = int(z * 4) / 4; if (z < 1) z = 1; printf "%.2f", z }')"
+    fi
 
-mkdir -p "$PROFILE"
+    close_page
+    mkdir -p "$PROFILE"
+    if browser="$(command -v chromium || command -v chromium-browser || command -v google-chrome)"; then
+        # Chromium goes full screen on the screen its window starts on, so it is put on the board's screen even
+        # with a monitor plugged in as well.
+        setsid "$browser" --kiosk --app="$url" --force-device-scale-factor="$zoom" --user-data-dir="$PROFILE/chromium" \
+            --window-position="$x,$y" --window-size="${w:-1024},${h:-600}" \
+            --noerrdialogs --disable-infobars --no-first-run --disable-session-crashed-bubble --disable-pinch \
+            --overscroll-history-navigation=0 --disable-features=Translate,TouchpadOverscrollHistoryNavigation \
+            > /dev/null 2>&1 < /dev/null 9>&- &
+        log "page open (Chromium, zoom $zoom, at $x,$y)"
+        return 0
+    fi
 
-if command -v chromium > /dev/null 2>&1 || command -v chromium-browser > /dev/null 2>&1 || command -v google-chrome > /dev/null 2>&1; then
-    browser="$(command -v chromium || command -v chromium-browser || command -v google-chrome)"
-    exec "$browser" --kiosk --app="$url" --force-device-scale-factor="$ZOOM" --user-data-dir="$PROFILE/chromium" \
-        --noerrdialogs --disable-infobars --no-first-run --disable-session-crashed-bubble --disable-pinch \
-        --overscroll-history-navigation=0 --disable-features=Translate,TouchpadOverscrollHistoryNavigation
-fi
-
-if command -v firefox > /dev/null 2>&1; then
-    # Ubuntu's own browser. Its settings live in a profile of its own, so the everyday browser is not changed.
-    mkdir -p "$PROFILE/firefox"
-    cat > "$PROFILE/firefox/user.js" <<EOF
+    if command -v firefox > /dev/null 2>&1; then
+        # Ubuntu's own browser. Its settings live in a profile of its own, so the everyday browser is not changed.
+        mkdir -p "$PROFILE/firefox"
+        cat > "$PROFILE/firefox/user.js" <<EOF
 // Gig Rig: the board's screen (linux/board-screen.sh writes this file each time)
-user_pref("layout.css.devPixelsPerPx", "$ZOOM");
+user_pref("layout.css.devPixelsPerPx", "$zoom");
 user_pref("browser.sessionstore.resume_from_crash", false);
 user_pref("browser.shell.checkDefaultBrowser", false);
 user_pref("browser.aboutwelcome.enabled", false);
@@ -136,9 +261,146 @@ user_pref("browser.gesture.swipe.left", "");
 user_pref("browser.gesture.swipe.right", "");
 user_pref("dom.w3c_touch_events.enabled", 1);
 EOF
-    export MOZ_USE_XINPUT2=1        # lets a touchscreen touch (not just click) on the X11 desktop
-    exec firefox --kiosk --no-remote --profile "$PROFILE/firefox" "$url"
-fi
+        if [ "$(screens | wc -l)" -gt 1 ]; then
+            note "Two screens are plugged in and Firefox opens where it likes. For the page always on the board's screen: sudo snap install chromium"
+        fi
+        # MOZ_USE_XINPUT2 lets a touchscreen touch (not just click) on the X11 desktop.
+        MOZ_USE_XINPUT2=1 setsid firefox --kiosk --no-remote --profile "$PROFILE/firefox" "$url" > /dev/null 2>&1 < /dev/null 9>&- &
+        log "page open (Firefox, zoom $zoom)"
+        return 0
+    fi
 
-echo "No web browser found. Ubuntu comes with Firefox: install it with  sudo snap install firefox"
-exit 1
+    echo "No web browser found. Ubuntu comes with Firefox: install it with  sudo snap install firefox"
+    log "no browser"
+    return 1
+}
+
+# ---------------------------------------------------------------------------
+# After log-in: set the board's screen up, open the page if it is plugged in, then keep an eye on the plugs every few
+# seconds: plugged in = turn it, put the touch on it and open the page; unplugged = close the page (a big monitor then
+# has the ordinary desktop); a touch lead plugged in again = put it back on the board's screen.
+watch_plugs() {
+    exec 9> "$LOCK"
+    flock -n 9 || { log "already watching"; exit 0; }
+    local was had now touchnow
+    was="$(board_screen | awk '{ print $1 }' || true)"
+    had="$(touch_devices | md5sum)"
+    while sleep "$WATCH_SECONDS"; do
+        now="$(board_screen | awk '{ print $1 }' || true)"
+        touchnow="$(touch_devices | md5sum)"
+        if [ "$now" != "$was" ]; then
+            if [ -n "$now" ]; then
+                log "board screen plugged in: $now"
+                sleep 1; set_up_screen || true
+                page_running || open_page || true
+            else
+                log "board screen unplugged: page closed, desktop left"
+                close_page
+            fi
+        elif [ -n "$now" ] && [ "$touchnow" != "$had" ]; then
+            set_up_screen || true
+        elif [ -n "$now" ] && line="$(board_screen)" && [ "$(echo "$line" | awk '{ print $6 }')" != off ] \
+                && [ "$(echo "$line" | awk '{ print $6 }')" != "$(turn_word "$line")" ]; then
+            set_up_screen || true      # the desktop put it back the other way up (a monitor plugged in, say)
+        fi
+        was="$now"; had="$touchnow"
+        [ -z "${GIGRIG_BOARD_WATCH_ONCE:-}" ] || break
+    done
+}
+
+# ---------------------------------------------------------------------------
+case "$MODE" in
+off)
+    rm -f "$AUTOSTART" "$APPS/gigrig-board-screen.desktop" "$APPS/gigrig-desktop.desktop"
+    pkill -f -- "$SELF --at-login" > /dev/null 2>&1 || true
+    ok "The board's screen no longer opens by itself after log-in, and its two icons are gone. The app still opens."
+    ok "Its picture is turned back at the next log-in (or now: Settings, Displays, Orientation)."
+    exit 0 ;;
+
+desktop)
+    close_page
+    ok "The board's page is closed; the ordinary desktop is showing. It opens again with the 'Gig Rig: board screen' icon, or when the board's screen is next plugged in."
+    exit 0 ;;
+
+check)
+    say "Screens plugged in"
+    while read -r s; do [ -n "$s" ] && { set -- $s; echo "   $1: ${2}x${3} at $4,$5, turned $6 (best size $7)"; }; done < <(screens)
+    if line="$(board_screen)"; then set -- $line; ok "Board's screen: $1, turned $6 (set: $(turn_word "$line"))"
+    else note "No board's screen found (a screen of 1280 x 800 or smaller, or 'output = <name>' in $MINE)"; fi
+    say "Touch"
+    found=""
+    while IFS=$'\t' read -r id dev; do
+        [ -n "$id" ] || continue; found=1
+        m="$(xinput list-props "$id" 2>/dev/null | sed -n 's/.*Coordinate Transformation Matrix[^:]*:[ \t]*//p')"
+        echo "   $dev (id $id): matrix $m"
+    done < <(touch_devices)
+    [ -n "$found" ] || note "No touch device found. Is the screen's micro-USB lead in? ('touch = <name>' in $MINE names one by hand)"
+    say "The page"
+    browser="$(command -v chromium || command -v chromium-browser || command -v google-chrome || command -v firefox || echo none)"
+    echo "   Browser: $browser"
+    if page_running; then ok "Open"; else echo "   Not open"; fi
+    if [ -f "$AUTOSTART" ]; then ok "Opens by itself after log-in"; else echo "   Not set to open after log-in (--on-start)"; fi
+    if [ -f "$LOCK" ] && ! flock -n "$LOCK" true 2>/dev/null; then ok "Watching the plugs"; else echo "   Not watching the plugs"; fi
+    exit 0 ;;
+
+on-start)
+    say "The board's screen, after every log-in"
+    mkdir -p "$(dirname "$AUTOSTART")" "$APPS"
+    cat > "$AUTOSTART" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Gig Rig: board's screen
+Comment=The rig's control page, full screen on the board's screen (linux/board-screen.sh)
+Exec="$SELF" --at-login
+Terminal=false
+X-GNOME-Autostart-Delay=6
+EOF
+    cat > "$APPS/gigrig-board-screen.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Gig Rig: board screen
+Comment=Open the rig's control page full screen on the board's screen
+Exec="$SELF"
+Icon=video-display
+Terminal=false
+EOF
+    cat > "$APPS/gigrig-desktop.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Gig Rig: desktop
+Comment=Close the board's page and show the ordinary desktop (the app keeps running)
+Exec="$SELF" --desktop
+Icon=user-desktop
+Terminal=false
+EOF
+    ok "From the next log-in the page opens whenever the board's screen is plugged in ($AUTOSTART)."
+    ok "Two icons in Show Apps: 'Gig Rig: board screen' and 'Gig Rig: desktop'. --off takes it all away."
+
+    if ! remote_on; then
+        printf '   The app'"'"'s Remote screen is switched off, so there is no page to show.\n'
+        read -r -p "   Switch it on for the next time the app starts? [Y/n] " answer
+        if [ -z "$answer" ] || [ "${answer,,}" = y ] || [ "${answer,,}" = yes ]; then
+            mkdir -p "$(dirname "$SETTINGS")"
+            printf '# GigRig: the remote screen (docs/remote.md)\non = 1\nport = %s\n' "$(port)" > "$SETTINGS"
+            ok "Switched on for the next start (or tick it on the app's Remote screen tab now)"
+        else
+            note "Left off. Tick 'Remote screen on' on the app's Remote screen tab when you want it."
+        fi
+    fi
+    exit 0 ;;
+
+at-login)
+    log "log-in"
+    if set_up_screen; then page_running || open_page || true; fi
+    watch_plugs
+    exit 0 ;;
+
+watch)
+    watch_plugs
+    exit 0 ;;
+
+open)
+    set_up_screen > /dev/null 2>&1 || true
+    open_page
+    exit $? ;;
+esac

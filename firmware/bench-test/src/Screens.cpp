@@ -126,7 +126,16 @@ void setBacklights()
 #ifdef GIGRIG_BOARD
     namespace pins = gigrig::pins;
     analogWrite (pins::switchBacklight, gigrig::dimmer::pinValue (dimLevels.switchBacklight, pins::switchBacklightLowIsBright));
-    analogWrite (pins::mainScreenDim, gigrig::dimmer::pinValue (dimLevels.mainScreen, pins::mainScreenLowIsBright));
+    if (pins::mainScreenDimsBySpeed)
+    {
+        // The Newhaven 10.1 inch dims by how fast the wire switches: half on, half off, at a speed for the level.
+        analogWriteFrequency (pins::mainScreenDim, (float) gigrig::dimmer::dimSpeed (dimLevels.mainScreen, pins::mainScreenSlowHz, pins::mainScreenFastHz));
+        analogWrite (pins::mainScreenDim, gigrig::dimmer::pwmTop / 2 + 1);
+    }
+    else
+    {
+        analogWrite (pins::mainScreenDim, gigrig::dimmer::pinValue (dimLevels.mainScreen, pins::mainScreenLowIsBright));
+    }
 #endif
 }
 

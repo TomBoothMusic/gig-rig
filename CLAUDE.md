@@ -112,6 +112,10 @@ Real audio and MIDI are proven only on Tom's hardware.
   `wifi.hotspot` (a 4-hour `try`, comes back by itself) and `wifi.home` (`seek-home`: **leaves the hotspot only if the home Wi-Fi is seen and joins;
   otherwise the hotspot comes straight back**, Tom: never strand the tablet at a gig).
 - **Looking live** (Tom's idea, 9 Dec 2026): a Claude session on the rig itself runs `linux/spike-look.sh` (looks only; `--deep` with sudo adds the kernel's stall detector and a trace) while the app plays. The brief, what may be tried live and each way back: `docs/health-warning.md`, "Looking live on the rig computer". One change at a time; nothing is a fix until it is in a script or the app, through a pull request.
+- **The board's screen** (the Newhaven 10.1 inch, 1024 x 600, mounted turned round; 15 Dec 2026): `linux/board-screen.sh --on-start`
+  turns its picture and touch upside down (`xrandr`, `xinput map-to-output`, again at each log-in and plug-in), opens the page only on
+  it and closes it when it is unplugged; a screen bigger than 1280 x 800 is never taken for it or turned (CI: `linux/board-screen-test.sh`).
+  The W1 has one HDMI socket. Settings `~/gigrig/board-screen.txt` (words `turn`, `zoom`, `output`, `touch`: never rename).
 - Updates: `linux/update.sh` (the **Gig Rig: update** icon) fetches, self-tests and switches a build with no `sudo`; it never closes the running app without a yes. A fresh computer: `linux/bootstrap.sh`. The phone as break music: `linux/break-music.sh` (optional, unproven on hardware).
 - The desktop runs X11, so `import -window root shot.png` (ImageMagick) or
   `gnome-screenshot -f shot.png` can show what is on screen.
