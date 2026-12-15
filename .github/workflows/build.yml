@@ -126,6 +126,9 @@ jobs:
       - name: The rig's own Wi-Fi never drops the home Wi-Fi for its hotspot, and a test always comes back
         run: linux/rig-wifi-test.sh
 
+      - name: The board's screen is turned with its touch, and a big monitor never is
+        run: linux/board-screen-test.sh
+
       - name: The app starts other programs only its own quiet way (src/Launch.h)
         run: tools/check_no_fork.sh
 

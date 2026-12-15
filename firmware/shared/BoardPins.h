@@ -76,6 +76,14 @@ constexpr bool mainScreenLowIsBright = false;
 constexpr float switchBacklightHz = 36621.09f;      // the Teensy 4.1's own speed for 4096 steps
 constexpr float mainScreenDimHz = 20000.0f;
 
+// The main screen Tom bought (Newhaven NHD-10.1-HDMI-A-RSXP-CTU, 11 Dec 2026) dims by SPEED on its PWM terminal (CN6):
+// 200 times a second dim, 2000 bright (Newhaven's engineer, 9 Dec 2026), so the pin runs at half on, half off and the
+// speed is what changes (ScreenDimmer.h, dimSpeed). Whether 3.3 V from the Teensy is enough for that terminal is not
+// known yet: see docs/brightness.md, "The Newhaven 10.1 inch". false = dim by how long it is on, at mainScreenDimHz.
+constexpr bool mainScreenDimsBySpeed = true;
+constexpr int mainScreenSlowHz = 200;
+constexpr int mainScreenFastHz = 2000;
+
 //==============================================================================
 // The power sense wire (board build; Tom's ask, 5 Dec 2026; firmware/shared/PowerSense.h, docs/brightness.md):
 // tells the app whether the mains supply is on, so the Saver brightness can come on by itself on a USB bank.

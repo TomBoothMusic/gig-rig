@@ -55,6 +55,16 @@ void runBrightnessSelfTest (const std::function<void (bool, const juce::String&)
                  && pn::switchBacklightLowIsBright,
                "brightness: the switch screens' transistor conducts while its pin is low, so full is the pin held low (and a pin that lets go leaves the screens on)");
 
+        {
+            bool speedRises = true;
+            for (int l = 2; l <= 127; ++l)
+                speedRises = speedRises && dm::dimSpeed (l, 200, 2000) >= dm::dimSpeed (l - 1, 200, 2000);
+            check (speedRises && dm::dimSpeed (127, 200, 2000) == 2000 && dm::dimSpeed (1, 200, 2000) == 200 && dm::dimSpeed (-3, 200, 2000) == 200
+                     && dm::dimSpeed (dm::levelForPercent (50), 200, 2000) > 550 && dm::dimSpeed (dm::levelForPercent (50), 200, 2000) < 700
+                     && pn::mainScreenSlowHz == 200 && pn::mainScreenFastHz == 2000,
+                   "brightness: the Newhaven's wire (dims by speed) runs at 2000 a second at full, 200 at the lowest, rises with the level, and 50 is about a quarter of the way up, as by duty");
+        }
+
         bool sameAtFull = true, neverBrighter = true;
 
         for (int c = 0; c < 65536; c += 7)
