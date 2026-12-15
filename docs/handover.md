@@ -275,6 +275,9 @@ Latest build seen published: **build-370** (updated 12 Dec 2026 for the Scarlett
   Then (same day): 2.4 GHz on the quietest of 1/6/11 (5 GHz a choice; the MT7922 refused it), the password and a join code on
   the rig's own screen only, the join count from `/proc/net/arp`. Owed: one combined gig-ready test (run sheet `rig-wifi-gig`). Trap: Claude reaches the W1 over the home Wi-Fi,
   so never let the hotspot start while home is joined; test with `try`, which comes back by itself.
+- **Loading the Teensy from the W1** (15 Dec 2026): `linux/teensy-load.sh` fetches the board program of the build
+  running now and loads it with PJRC's `teensy_loader_cli` (installs it and PJRC's udev rule once, each asked first).
+  Untried on the W1 and on a Teensy.
 - **Not yet on real hardware:** the plywood test board and the board check, the footswitch
   screens (bench and sun tests), the board's kick pad, the page turner, screen dimming, Bluetooth
   on its own fader, the rebuilt chord bass played live, crash recovery mid-set.

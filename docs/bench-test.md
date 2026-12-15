@@ -24,6 +24,23 @@ step. **If a pin changes in `firmware/bench-test/src/main.cpp`, change it here a
 
 The program stays on the Teensy, so after this it can be plugged into the laptop or the rig computer.
 
+## Loading a program from the rig computer (Linux, 15 Dec 2026)
+
+The board check only trusts a Teensy whose program came from the **same build** as the app it talks to. On the
+rig computer one command fetches that program for the build running now and loads it:
+
+1. Plug the Teensy into the rig computer with its USB lead.
+2. Open a Terminal and type `~/gig-rig-code/linux/teensy-load.sh` then Enter. (For the three-screen bench test
+   program instead: `~/gig-rig-code/linux/teensy-load.sh test`.)
+3. The first time only, it asks twice for the computer's password: once to install the loader program and once
+   to let the computer reach the Teensy. Answer **y** each time. If it then says to, unplug the Teensy and plug it in again.
+4. It asks **Load ... now?** Type **y** and Enter.
+5. When it says so, press the small white button on the Teensy once. About ten seconds later it says **Loaded**.
+
+The switches, knobs and small screens stop while it loads; the sound carries on, but never do this while playing.
+After an app update, run it again so the two match (the board check says when they do not). Each load is noted in
+`~/gigrig/controller/loaded.txt`; the program files are kept beside it, one folder per build.
+
 ## Three screens on shared wires
 
 The screens are 1.54 inch, 240 x 240, ST7789, the eight-pin kind with a CS pin.
@@ -223,7 +240,8 @@ A guided test of the plywood test board, one part at a time, as you wire it. It 
 the phone and tablet page: **Rig**, then **Board check**, near the bottom. Prop the tablet
 beside the board in landscape. It needs this build of the app **and** the board program
 (`GigRig-Controller-Board.hex`) from the same release on the Teensy; an older board program, or
-the bench one, is told apart and you are asked to load the new one.
+the bench one, is told apart and you are asked to load the new one. On the rig computer `linux/teensy-load.sh` loads the matching one
+("Loading a program from the rig computer", above).
 
 **Nothing in it can hurt a gig.** With the page shut the app asks the controller nothing, sends
 the small screens nothing and counts nothing. With the page open, the board's footswitches and

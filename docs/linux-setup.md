@@ -595,6 +595,14 @@ Run `~/gig-rig-code/linux/rig-check.sh --save` first: it saves its output in
 
 | Only when a Scarlett 16i16, 18i16 or 18i20 4th gen is plugged in: runs `linux/scarlett-controls.sh --yes` (next table) | | both |
 
+`linux/teensy-load.sh` (only when Tom loads the board's program, 15 Dec 2026; `docs/bench-test.md`, "Loading a program from the rig computer"):
+
+| What | Where |
+| --- | --- |
+| PJRC's loader program, asked first | apt package `teensy-loader-cli` |
+| PJRC's udev rule, so the loader reaches a Teensy without `sudo` and ModemManager leaves it alone, asked first | `/etc/udev/rules.d/00-teensy.rules` |
+| The program files, one folder per build, and a line per load | `~/gigrig/controller/<tag>/`, `~/gigrig/controller/loaded.txt` |
+
 `linux/install.sh --app-only` (what `linux/update.sh` runs) does only the **App** row, with no
 `sudo`. `linux/bootstrap.sh` installs git and curl (and gh if the code is private), clones the
 code to `~/gig-rig-code` and runs `install.sh`.
