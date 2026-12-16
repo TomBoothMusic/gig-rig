@@ -7,6 +7,8 @@
 #include "AmpModels.h"
 #include "InputPatch.h"
 
+#include <algorithm>
+#include <vector>
 #include <map>
 
 namespace gigrig
@@ -536,6 +538,12 @@ juce::var RemoteApi::mixerJson()
         r->setProperty ("check", now.rec.checkCopy);
         r->setProperty ("level", tidy (now.rec.levelDb));
         r->setProperty ("chain", chainJson (now.rec.chain));
+        // The phone feed (14 Dec 2026, docs/recording.md "The phone feed"): the recording mix to the USB OUT socket, its own level.
+        r->setProperty ("phone", mixer.phoneOn());
+        r->setProperty ("phoneDb", tidy (mixer.phoneDb()));
+        r->setProperty ("phoneOut", mixer.phoneOutput() >= 0);      // this interface has somewhere for it (the 18i16's S/PDIF)
+        r->setProperty ("phoneMin", Mixer::phoneMinDb);
+        r->setProperty ("phoneMax", Mixer::phoneMaxDb);
 
         juce::Array<juce::var> points, files;
         static const char* const labels[numRecordPoints] { "Off", "Raw input", "Post FX", "Post looper", "Post EQ/comp" };
@@ -946,13 +954,73 @@ juce::var RemoteApi::state()
         static const int bits[numLoopSources] = { rcMic1, rcInst1L, rcInst1R, rcInst2L, rcInst2R };
         const auto options = engine.looper().options();
 
+        // Which channel of the act loaded now is on each socket (an ordinary one, and one that is on before one that is off).
+        const auto& now = engine.mixer().setup();
+        std::array<int, numLoopSocketBits> channelOf;
+        channelOf.fill (-1);
+
+        for (int c = 0; c < numMixChannels; ++c)
+        {
+            const auto& ch = now.channel[(size_t) c];
+            if (ch.iem != 0 || ch.socket < 0 || ch.socket >= numLoopSocketBits || stereoLeftOf (now, c) >= 0)
+                continue;
+
+            auto& first = channelOf[(size_t) ch.socket];
+            if (first < 0 || (ch.on && ! now.channel[(size_t) first].on))
+                first = c;
+        }
+
+        const auto channelLabel = [this] (int c)
+        {
+            const auto shown = engine.mixer().channelName (c);
+            return shown.isNotEmpty() ? shown : "Channel " + juce::String (c + 1);
+        };
+
         for (int i = 0; i < numLoopSources; ++i)
         {
+            const int k = options.inputFor[(size_t) i];
             auto* o = obj();
             o->setProperty ("bit", bits[i]);
             o->setProperty ("name", loopSourceName (i));
-            o->setProperty ("socket", options.inputFor[(size_t) i] + 1);
+            o->setProperty ("socket", k + 1);
+            o->setProperty ("own", true);       // one of Tom's own five (the RC-600's inputs)
+
+            // Named as its channel strip is (14 Dec 2026), unless another of the five shares its socket (acoustic and stomp on the CQ).
+            int sharing = 0;
+            for (int j = 0; j < numLoopSources; ++j)
+                sharing += options.inputFor[(size_t) j] == k ? 1 : 0;
+            if (k >= 0 && k < numLoopSocketBits && channelOf[(size_t) k] >= 0 && sharing == 1)
+                o->setProperty ("label", channelLabel (channelOf[(size_t) k]));
+
             sources.add (juce::var (o));
+        }
+
+        // Every other input the mixer has (Tom, 14 Dec 2026: the duo partner's vocal and instrument), one per socket, named as
+        // its channel strip is now (the act's name, or the song's). Kept in a layout by its socket number, never by the name.
+        // "off": the channel is there but switched off in this act. A socket a track holds that no channel is on is the page's
+        // to show (greyed, by its In name): it stays in the layout and records silence.
+        {
+            for (int i = 0; i < numLoopSources; ++i)
+                if (options.inputFor[(size_t) i] >= 0 && options.inputFor[(size_t) i] < numLoopSocketBits)
+                    channelOf[(size_t) options.inputFor[(size_t) i]] = -1;      // already one of Tom's own five
+
+            std::vector<std::pair<int, int>> extra;        // (channel, socket), in channel order
+            for (int k = 0; k < numLoopSocketBits; ++k)
+                if (channelOf[(size_t) k] >= 0)
+                    extra.push_back ({ channelOf[(size_t) k], k });
+            std::sort (extra.begin(), extra.end());
+
+            for (const auto& [c, k] : extra)
+            {
+                auto* o = obj();
+                o->setProperty ("bit", rcSocketBit (k));
+                o->setProperty ("name", "socket " + juce::String (k + 1));
+                o->setProperty ("label", channelLabel (c));
+                o->setProperty ("socket", k + 1);
+                o->setProperty ("channel", c + 1);
+                o->setProperty ("off", ! now.channel[(size_t) c].on);
+                sources.add (juce::var (o));
+            }
         }
 
         for (int sw = 0; sw < numPedalSwitches; ++sw)
@@ -2072,6 +2140,14 @@ juce::String RemoteApi::doRecord (const juce::String& op, const juce::var& c, ju
         const auto value = c.getProperty ("value", 0.0);
         auto r = mixer.setup().rec;
 
+        // The phone feed is kept by the rig, not the act (Mixer::setPhone).
+        if (key == "phone" || key == "phoneDb")
+        {
+            if (key == "phone")     mixer.setPhone ((bool) value, mixer.phoneDb());
+            else                    mixer.setPhone (mixer.phoneOn(), (float) (double) value);
+            return {};
+        }
+
         if (key == "main")          r.mainMix = (bool) value;
         else if (key == "mix")      r.mix = (bool) value;
         else if (key == "fx")       r.fxTracks = (bool) value;
@@ -2161,6 +2237,7 @@ health::Inputs RemoteApi::healthInputs()
     in.buffer = engine.bufferSize();
     in.dspPeak = drops.peakLoad;
     if (healthLog != nullptr) { in.dspHotSeconds = healthLog->hotThisRun(); in.runSeconds = healthLog->secondsThisRun(); }
+    if (healthLog != nullptr && in.audioOpen) in.soundLost = healthLog->soundLostPercent (juce::Time::currentTimeMillis());
     in.lateBlocks = drops.lateCallbacks;
     in.rc600 = pedalInput.rc600Connected();
     in.board = boardControllerHeard.load();
@@ -2642,7 +2719,7 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
             setMonitorInEars (out, (bool) value);
         }
         else if (key == "knob" && isMonitorOutput (i))      out.knobEars = (bool) value;     // the MON knob: true = its in-ears
-        else if (key == "follow" && isFillOutput (i))       out.follow = (bool) value;
+        else if (key == "follow" && (isFillOutput (i) || isMonitorOutput (i)) && ! isEarsOutput (i))   out.follow = (bool) value;     // a monitor too since 14 Dec 2026
         else if (key == "preFader" && i > 0)                out.preFader = (bool) value;
         else if (key == "mono")
         {

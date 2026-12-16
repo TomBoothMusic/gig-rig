@@ -5,7 +5,7 @@
 //   1. The footswitch screens (1.54 inch, 240 x 240, ST7789), all on the same wires, each with its
 //      own chip-select wire. That part is in Screens.cpp: sample pages by themselves, or what the
 //      app sends once its Switch screens tab is switched on.
-//   2. A piezo pad on pin A0. A stomp is sent to the computer as a MIDI note with a strength,
+//   2. A piezo pad on pin 22 (A8). A stomp is sent to the computer as a MIDI note with a strength,
 //      exactly as the SPD::ONE Kick sends it, with the height of the spike beside it for the
 //      app's report. The app (build 160 on) knows this controller by its name, "Gig Rig
 //      Controller", plays its hits as it plays the SPD::ONE's, and sets its two levels from the
@@ -21,9 +21,9 @@
 //   Screens: GND -> GND, VCC -> 3.3V, SCL -> 13, SDA -> 11, RST -> 8, DC -> 9, BL -> 3.3V,
 //            CS -> 10 (screen 1), 7 (screen 2), 6 (screen 3).
 //   Piezo:   red -> point P, black -> GND. At P: 1 M to GND, a diode up to 3.3V, a diode up
-//            from GND, and 10 k from P to pin 14 (A0).
+//            from GND, and 10 k from P to pin 22 (A8; pin 14 until 17 Dec 2026, too near the screens' clock).
 //
-// The pad keeps pin 14 in the board build too: sixteen of the footswitches are read through one
+// The pad keeps pin 22 in the board build too: sixteen of the footswitches are read through one
 // chip (Board.cpp), which is what leaves the pad a pin. Every pin number is in
 // firmware/shared/BoardPins.h, which stops the build if two jobs land on one pin.
 
@@ -43,7 +43,7 @@ using padmsg::PadWatcher;
 
 namespace
 {
-constexpr int piezoPin = gigrig::pins::pad;    // pin 14, marked A0 too (firmware/shared/BoardPins.h has every pin)
+constexpr int piezoPin = gigrig::pins::pad;    // pin 22, marked A8 too (firmware/shared/BoardPins.h has every pin)
 constexpr int midiNote = padmsg::note;         // the note and channel the SPD::ONE Kick uses
 constexpr int midiChannel = padmsg::channel;
 

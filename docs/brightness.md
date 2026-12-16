@@ -153,7 +153,7 @@ their own, fed through one transistor:
 All 18 backlights together draw about 0.8 A (45 mA each by the Waveshare figure in `docs/bench-test.md`), which this
 part carries without getting warm. The pin switches about 36,600 times a second: above anything an ear or the
 interface can hear, and fast enough not to show as bands on a wedding video. **Unproven until built:** whether the
-switching shows up as noise in the kick pad's readings (pin 14) or the sound. If it does, the first thing to try is a
+switching shows up as noise in the kick pad's readings (pin 22) or the sound. If it does, the first thing to try is a
 slower or faster speed (one number, `switchBacklightHz` in `firmware/shared/BoardPins.h`).
 
 The same wire can be added to the enclosure's 3.3 V rail later. Until it is fitted, **Picture** does the job.
@@ -172,6 +172,17 @@ The screen's model is undecided (design doc, Control). For the quote request, as
 For **Wire**, three lines in `firmware/shared/BoardPins.h` are set to suit the screen bought: which way up
 (`mainScreenLowIsBright`), how fast (`mainScreenDimHz`, 20,000 a second to start) and the pin (7). A driver board that
 wants 5 V on its dimming input needs a small level shifter between.
+
+### The Newhaven 10.1 inch (bought 11 Dec 2026)
+
+Newhaven's answers (their engineer, 9 Dec 2026): no dimming over HDMI or USB is offered, so **DDC** will not work;
+it has a **PWM terminal** on its driver board (CN6, the small push-button terminal block), and it dims by **how fast**
+that input switches, not how long it is on: **200 times a second is dim, 2000 bright**. So for **Wire** the controller
+holds pin 7 half on, half off and changes its speed with the level (`mainScreenDimsBySpeed`, `mainScreenSlowHz`,
+`mainScreenFastHz` in `firmware/shared/BoardPins.h`; the sum is `dimSpeed` in `firmware/shared/ScreenDimmer.h`,
+checked in part `bright`). **Not tried:** whether 3.3 V from the Teensy is enough for that terminal, which way its
+light follows the speed between the two ends, and what it does with nothing on it (expected: full). Until a wire is
+on it, **Picture** is the way, and the screen runs at full behind it.
 
 ## Saver, and running from a USB bank
 

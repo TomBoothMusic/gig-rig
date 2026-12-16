@@ -212,7 +212,7 @@ namespace
             t << "inears=" << (s.inEars ? 1 : 0) << "\n";
             t << "knob=" << (s.knobEars ? "ears" : "wedge") << "\n";      // the MON knob (11 Dec 2026); words on Tom's disk
         }
-        if (isFillOutput (o))
+        if (isFillOutput (o) || isMonitorOutput (o))       // a monitor's own since 14 Dec 2026 (one wedge for a duo)
             t << "source=" << (s.follow ? "main" : "sends") << "\n";
         if (withSockets)
         {
@@ -585,6 +585,9 @@ namespace
                 if (isMonitorOutput (o) && has ("knob"))
                     out.knobEars = sec.values["knob"] == "ears";
                 if (has ("source"))   out.follow = sec.values["source"] != "sends";
+                // A monitor saved before 14 Dec 2026 has no source line: it takes its own sends, as every monitor did.
+                if (isMonitorOutput (o) && ! has ("source"))
+                    out.follow = false;
                 if (isEarsOutput (o))
                 {
                     // For one day these were "Spare 1" and "Spare 2", mono aux mixes: as in-ears they are stereo and take a monitor's sends.
@@ -887,7 +890,8 @@ MixerSetup defaultMixerSetup()
         out.firstReturn = o == 0 ? 4 : isFillOutput (o) ? -1 : o + 1;      // the fills and the in-ears start on no socket here (the CQ), so they change nothing until one is chosen
         out.pair = o == 0 || isEarsOutput (o);
         out.preFader = false;                   // every send after the fader (Tom, 7 Dec 2026)
-        out.follow = ! isEarsOutput (o);        // in-ears take their monitor's sends, never the main mix
+        out.follow = ! isEarsOutput (o) && ! isMonitorOutput (o);   // in-ears take their monitor's sends, never the main mix; a monitor its own sends until told
+                                                                    // to follow the main mix (Tom, 14 Dec 2026: one wedge for a duo)
     }
 
     s.rec.chain = defaultRecordModel();
@@ -1044,7 +1048,7 @@ void Mixer::pushOutput (int o, bool first)
     a.pair.store (outputPair (o));
     a.firstReturn.store (outputSocket (o));
     a.inEars.store (outputInEars (o));
-    a.follow.store (isFillOutput (o) && ! isEarsOutput (o) && s.follow);
+    a.follow.store (((isFillOutput (o) && ! isEarsOutput (o)) || isMonitorOutput (o)) && s.follow);
     pushInEars();
 
     const auto set = (size_t) (o == 0 ? mainSet.load() : 0);
@@ -2357,6 +2361,7 @@ juce::String Mixer::recordingReportText() const
         if (now.fx[(size_t) f].on && std::abs (now.fx[(size_t) f].recDb) > 0.01f)
             t << "  " << now.fx[(size_t) f].name << ": in the recording mix " << (now.fx[(size_t) f].recDb <= mixOffDb + 0.01f ? juce::String ("not at all") : juce::String (now.fx[(size_t) f].recDb, 1) + " dB against the main mix") << "\n";
 
+    t << phoneReportLine() << "\n";
     return t;
 }
 
@@ -2522,6 +2527,30 @@ void Mixer::tick()
     }
 }
 
+void Mixer::setPhone (bool on, float db)
+{
+    db = juce::jlimit (phoneMinDb, phoneMaxDb, db);
+    if (on == phoneOn() && db == phoneLevelDb)
+        return;
+
+    phoneLevelDb = db;
+    phoneGain.store (gainOf (db), std::memory_order_relaxed);
+    phoneWanted.store (on, std::memory_order_relaxed);
+    dirty = true;
+}
+
+juce::String Mixer::phoneReportLine() const
+{
+    juce::String t ("Phone feed: ");
+    t << (phoneOn() ? "on" : "off") << ", level " << juce::String (phoneLevelDb, 1) << " dB, ";
+    if (phoneOutput() < 0)
+        t << "nowhere to go on this interface (only the Scarlett 18i16's S/PDIF output carries it)";
+    else
+        t << "on the interface's outputs " << (phoneOutput() + 1) << " and " << (phoneOutput() + 2) << " (the Scarlett's S/PDIF output, the USB OUT socket)"
+          << (phoneOn() && ! wanted.load() ? "; the mixer is off, so it is silent" : "");
+    return t;
+}
+
 juce::File Mixer::stateFile()
 {
     return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("GigRig").getChildFile ("mixer.txt");
@@ -2539,6 +2568,8 @@ juce::String Mixer::stateText() const
     t << "venuechanged=" << (venueDirty ? 1 : 0) << "\n";
     t << "monitorschanged=" << (monitorsDirty ? 1 : 0) << "\n";
     t << "fillsplaced=" << (fillsPlaced ? 1 : 0) << "\n";
+    t << "phone=" << (phoneOn() ? 1 : 0) << "\n";
+    t << "phonedb=" << num (phoneLevelDb) << "\n";
 
     for (int c = 0; c < numMixChannels; ++c)   writeChannel (t, c, now.channel[(size_t) c]);
     for (int f = 0; f < numMixFx; ++f)         writeFx (t, f, now.fx[(size_t) f]);
@@ -2599,6 +2630,9 @@ void Mixer::loadStateText (const juce::String& text)
             venueDirty = sec.values["venuechanged"].getIntValue() != 0;
             monitorsDirty = sec.values["monitorschanged"].getIntValue() != 0;
             fillsPlaced = sec.values["fillsplaced"].getIntValue() != 0;
+            // the phone feed (14 Dec 2026): a file from before it has neither key, and the feed starts as it does on a fresh rig
+            setPhone (sec.values.containsKey ("phone") ? sec.values["phone"].getIntValue() != 0 : true,
+                      sec.values.containsKey ("phonedb") ? sec.values["phonedb"].getFloatValue() : phoneStartDb);
         }
 
     dirty = false;
@@ -2922,7 +2956,9 @@ juce::String Mixer::reportText() const
                                                : "ALWAYS LIVE: Monitor " + juce::String (o - firstEarsOutput + 1) + "'s sends with its in-ear channel");
         else if (isFillOutput (o))
             t << ", " << (s.follow ? juce::String ("follows the main mix") : juce::String ("its own sends, taken ") + (s.preFader ? "before" : "after") + " the faders");
-        if (isMonitorOutput (o))
+        if (isMonitorOutput (o) && s.follow)
+            t << ", FOLLOWS THE MAIN MIX (its own sends are not used)";
+        else if (isMonitorOutput (o))
             t << ", sends taken " << (s.preFader ? "before" : "after") << " the faders";
         if (isMonitorOutput (o))
             t << " and " << (s.tap == TapPoint::beforeProcessing ? "before each channel's processing" : s.tap == TapPoint::afterEq ? "after each channel's EQ (before its compressors)" : "after each channel's compressors");
@@ -2984,6 +3020,10 @@ void Mixer::prepare (double sampleRate, int maxBlock)
     }
 
     recOut.levelG = {};
+    phoneG = {};
+    phoneMade = false;
+    for (auto& b : phoneBuf)
+        b.assign ((size_t) capacity, 0.0f);
 
     for (auto& c : chans)
     {
@@ -3194,7 +3234,10 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
 
     // The recording mix is only worked on while it is being recorded, so it costs nothing otherwise.
     // Its gains start from silence each time, which fades the first few milliseconds in.
-    const bool recMixing = rec.wants (recSlotMix);
+    // Since 14 Dec 2026 also while the phone feed is live: it is the recording mix, sent to a phone.
+    const bool phoneNow = phoneLive();
+    const bool recMixing = rec.wants (recSlotMix) || phoneNow;
+    phoneMade = false;
 
     if (recMixing)
     {
@@ -3591,8 +3634,9 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
 
     // A fill that follows the main mix takes it between the main output's compressors and its EQ (Tom, 10 Dec 2026):
     // the act's part of the main chain is in it, the room's part (EQ, limiter, speaker delay, level) is each speaker's own.
+    // A monitor that follows the main mix (Tom, 14 Dec 2026: one wedge for a duo) takes it at the same place.
     bool anyFollower = false;
-    for (int o = firstFillOutput; o < firstEarsOutput; ++o)
+    for (int o = 1; o < firstEarsOutput; ++o)
         anyFollower = anyFollower || (outs[(size_t) o].follow.load (std::memory_order_relaxed) && outs[(size_t) o].firstReturn.load (std::memory_order_relaxed) >= 0);
 
     const int tapPlace = outputRunPlace (outEq);
@@ -3611,6 +3655,17 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         const bool mono = out.mono.load (std::memory_order_relaxed);
         float* left = out.bus[0].data();
         float* right = out.bus[1].data();
+
+        // A monitor that follows the main mix (Tom, 14 Dec 2026: one wedge for a duo, "the same balance as front of house, with
+        // its own EQ"): the main mix as it stands between the main output's compressors and its EQ, worked out just above (the
+        // main output is always worked on first). Its own sends are not used. Never the tuner's whole-mix silence, the break
+        // music, the main output's EQ, limiter, delay or level, or the FOH fader: those are the room's, and a monitor is the stage's.
+        if (isMonitorOutput (o) && out.follow.load (std::memory_order_relaxed))
+        {
+            const bool mainMono = outs[0].mono.load (std::memory_order_relaxed);
+            juce::FloatVectorOperations::copy (left, fohTap[0].data(), n);
+            juce::FloatVectorOperations::copy (right, fohTap[mainMono ? 0 : 1].data(), n);
+        }
 
         if (mono)
             for (int i = 0; i < n; ++i)
@@ -3718,7 +3773,30 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
             raise (recOut.peak[(size_t) s], peakOf (bus, n));
         }
 
-        rec.write (recSlotMix, recOut.bus[0].data(), recOut.bus[1].data(), n);
+        if (rec.wants (recSlotMix))
+            rec.write (recSlotMix, recOut.bus[0].data(), recOut.bus[1].data(), n);
+
+        // The phone feed: the finished recording mix at the phone's own level (the recording itself is untouched).
+        if (phoneNow)
+        {
+            float pStart, pStep;
+            phoneG.advance (phoneGain.load (std::memory_order_relaxed), fastStep, n, pStart, pStep);
+
+            for (int s = 0; s < 2; ++s)
+            {
+                const float* from = recOut.bus[(size_t) s].data();
+                float* to = phoneBuf[(size_t) s].data();
+                for (int i = 0; i < n; ++i)
+                    to[i] = from[i] * (pStart + pStep * (float) i);
+                raise (phonePeak[(size_t) s], peakOf (to, n));
+            }
+
+            phoneMade = true;
+        }
+        else
+        {
+            phoneG = {};        // the next time it comes on, it fades in from silence
+        }
     }
 
     // ---- the tuner: the live mix to the audience goes silent (after the recording, before the

@@ -28,6 +28,16 @@ juce::String loopSourceName (int source);
 /** RC-600 input bits, as stored in its memory files. */
 enum RcInputBits { rcMic1 = 1, rcMic2 = 2, rcInst1L = 4, rcInst1R = 8, rcInst2L = 16, rcInst2R = 32, rcRhythm = 64 };
 
+/** Any other socket of the rig (Tom, 14 Dec 2026: the duo partner's vocal and instrument in the Build page). Past the
+    RC-600's own bits, a track's input mask has one bit per rig socket (0-based, the CQ's numbering that acts and songs
+    use): socket s is bit 1 << (rcSocketFirstBit + s). Saved in song files as "socket N" (counted from 1). Kept by its
+    number, never by a channel's name, so renaming a channel or loading another act never changes a saved layout; a socket
+    with nothing plugged in simply records silence. */
+constexpr int rcSocketFirstBit = 8;
+constexpr int numLoopSocketBits = 16;      // = numMixSockets
+constexpr int rcSocketBit (int socket) noexcept      { return 1 << (rcSocketFirstBit + socket); }
+constexpr int rcAllSocketBits = ((1 << numLoopSocketBits) - 1) << rcSocketFirstBit;
+
 /** "acoustic + stomp" for an RC-600 input mask. */
 juce::String describeRcInputs (int rcMask);
 

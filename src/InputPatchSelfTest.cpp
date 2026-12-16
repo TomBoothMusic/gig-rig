@@ -1,4 +1,5 @@
 #include "AudioEngine.h"
+#include "ComboNames.h"
 #include "InputPatch.h"
 #include "Pedal.h"
 #include "PreampControl.h"
@@ -9,6 +10,7 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <tuple>
 #include <set>
 #include <vector>
 
@@ -57,7 +59,11 @@ namespace
             const char* comes[] = { "Mix A", "Mix B", "PCM 3", "PCM 4", "Mix A", "Mix B", "Mix A", "Mix B" };
             for (int o = 0; o < 8; ++o)
                 controls[ScarlettPreamps::outputRoute (o)] = { r, (long) sources.indexOf (comes[o]) };
+            for (int side = 0; side < 2; ++side)        // the S/PDIF output as Tom's unit came (read on the W1, 14 Dec 2026): the in-ears' PCM 5 and 6
+                controls[ScarlettPreamps::spdifRoute (side)] = { r, (long) sources.indexOf ("PCM " + juce::String (5 + side)) };
         }
+
+        juce::String spdif (int side) const { return sources[(int) controls.at (ScarlettPreamps::spdifRoute (side)).value]; }
 
         juce::String playing (int o) const { return sources[(int) controls.at (ScarlettPreamps::outputRoute (o)).value]; }
 
@@ -116,6 +122,44 @@ void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)
     const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("GigRig self-test inputs");
     root.deleteRecursively();
     root.createDirectory();
+
+    // ---- a socket box renamed for the Scarlett keeps its choice (14 Dec 2026, build 469 on the W1) ----
+    // JUCE's changeItemText left the box showing the old words, so getSelectedId() said 0 and the looper's
+    // vocal, acoustic, bass and electric went to no socket: their tracks recorded silence. The fix is
+    // renameItemKeepingChoice (src/ComboNames.h), used for every rename on the Looper and Kick pad tabs.
+    {
+        const auto renamedBox = [] (int chosen, bool useFix)
+        {
+            juce::ComboBox box;
+            inputs::setLive (Layout::straight);
+            box.addItem ("none", 100);
+            for (int socket = 1; socket <= 16; ++socket)
+                box.addItem (inputs::label (socket - 1, "socket"), socket);
+            box.setSelectedId (chosen, juce::dontSendNotification);
+            int changes = 0;
+            box.onChange = [&changes] { ++changes; };
+
+            inputs::setLive (Layout::scarlett);
+            for (int socket = 1; socket <= 16; ++socket)
+            {
+                if (useFix)
+                    renameItemKeepingChoice (box, socket, inputs::label (socket - 1, "socket"));
+                else
+                    box.changeItemText (socket, inputs::label (socket - 1, "socket"));
+            }
+            inputs::setLive (Layout::straight);
+
+            const bool textMatches = box.getText() == box.getItemText (box.indexOfItemId (chosen));
+            return std::make_tuple (box.getSelectedId(), textMatches, changes);
+        };
+
+        const auto [oldId, oldText, oldChanges] = renamedBox (6, false);
+        const auto [id, text, changes] = renamedBox (6, true);
+        const auto [noneId, noneText, noneChanges] = renamedBox (100, true);
+        juce::ignoreUnused (oldText, oldChanges);
+        check (oldId == 0 && id == 6 && text && changes == 0 && noneId == 100 && noneText && noneChanges == 0,
+               "inputs: a socket box renamed for the Scarlett keeps its choice and shows the new name, quietly (a bare rename lost it: the looper's own inputs recorded silence on build 469)");
+    }
 
     // ---- the table: a true swap of the first eight, the rest as numbered, and straight is nothing at all ----
     {
@@ -350,7 +394,8 @@ void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)
             pinned = pinned && card->playing (o) == "PCM " + juce::String (o + 1);
         const auto firstWrites = card->writes.size();
         const bool said = scarlett.detail().contains ("Headphone sockets: set: outputs 1 to 8 play the rig's returns 1 to 8")
-                          && scarlett.detail().contains ("out 1 was Mix A") && scarlett.detail().contains ("out 5 was Mix A");
+                          && scarlett.detail().contains ("out 1 was Mix A") && scarlett.detail().contains ("out 5 was Mix A")
+                          && scarlett.detail().contains ("S/PDIF 1 was PCM 5") && scarlett.detail().contains ("S/PDIF 2 was PCM 6");
         const bool quietAtFirst = scarlett.warning().isEmpty() && scarlett.routePutBacks() == 0;
 
         // Changed on the unit afterwards (Direct monitor, Focusrite's own preset): put back at the next look, and the screens warn.
@@ -372,10 +417,42 @@ void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)
         ScarlettPreamps bigger ("Scarlett 18i20 4th Gen", std::move (otherOwned));
         bigger.poll();
 
-        check (pinned && firstWrites == 6 && said && quietAtFirst && putBack && warnEnds
+        // The phone feed's S/PDIF output: pinned to PCM 9 and 10 with the rest, and put back the same way.
+        const bool phonePinned = card->spdif (0) == "PCM 9" && card->spdif (1) == "PCM 10"
+                                 && scarlett.detail().contains ("S/PDIF out plays PCM 9 and 10 (the phone feed)");
+
+        check (pinned && phonePinned && firstWrites == 8 && said && quietAtFirst && putBack && warnEnds
                  && again.routeWrites() == 0 && again.detail().contains ("Headphone sockets: right") && again.warning().isEmpty()
                  && other->writes.empty() && other->playing (0) == "Mix A" && other->playing (4) == "Mix A",
-               "inputs: on an 18i16 analogue outputs 1 to 8 are set to play the rig's returns 1 to 8 (OUT 1 to 4 and the in-ears, the unit's own mixer and Direct monitor out of the road), a change made on the unit is put back and warned about for a while, nothing more is written once right, the report says what it did, and other models are left alone");
+               "inputs: on an 18i16 analogue outputs 1 to 8 are set to play the rig's returns 1 to 8 (OUT 1 to 4 and the in-ears, the unit's own mixer and Direct monitor out of the road) and the S/PDIF output PCM 9 and 10 (the phone feed), a change made on the unit is put back and warned about for a while, nothing more is written once right, the report says what it did, and other models are left alone");
+    }
+
+    // ---- the phone feed (14 Dec 2026): a unit without the S/PDIF controls still has its eight outputs right; only an 18i16 with returns 9 and 10 carries it ----
+    {
+        auto cardOwned = std::make_unique<RoutingCard>();
+        auto* card = cardOwned.get();
+        card->controls.erase (ScarlettPreamps::spdifRoute (0));
+        card->controls.erase (ScarlettPreamps::spdifRoute (1));
+        ScarlettPreamps scarlett ("Scarlett 18i16 4th Gen", std::move (cardOwned));
+        scarlett.lookAgainMs = 0;
+        scarlett.poll();
+
+        bool pinned = true;
+        for (int o = 0; o < 8; ++o)
+            pinned = pinned && card->playing (o) == "PCM " + juce::String (o + 1);
+
+        // Looked at again: the eight are right, so nothing is "put back" and no warning, though the S/PDIF controls are missing.
+        scarlett.routeCheckMs = 0;
+        scarlett.poll();
+
+        check (pinned && scarlett.routePutBacks() == 0 && scarlett.warning().isEmpty()
+                 && scarlett.detail().contains ("PHONE FEED NOT ROUTED") && ! scarlett.detail().contains ("NOT RIGHT")
+                 && ScarlettPreamps::phoneOutputFor ("Scarlett 18i16 4th Gen", 14) == 8
+                 && ScarlettPreamps::phoneOutputFor ("Scarlett 18i16 4th Gen", 8) == -1
+                 && ScarlettPreamps::phoneOutputFor ("Scarlett 18i20 4th Gen", 16) == -1
+                 && ScarlettPreamps::phoneOutputFor ("CQ12T", 16) == -1,
+               "inputs: the phone feed's S/PDIF routing is an extra: missing, it is reported on its own and never spoils the eight outputs; "
+               "only an 18i16 that opened outputs 9 and 10 sends the phone feed");
     }
 
     // ---- firmware 3.0 (the W1, 12 Dec 2026): the monitor groups' sources are pinned too, and a Master far down is warned about ----

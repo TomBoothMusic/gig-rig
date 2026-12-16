@@ -199,7 +199,8 @@ Ubuntu may not see the drive.
    The code is public (since late November 2026), so there is no GitHub sign-in. If the code is
    ever made private again, this line still works: it then shows a one-time code to type into a
    browser tab first.
-3. Type your password when asked (nothing shows while you type; that is normal).
+3. Type your password when asked (nothing shows while you type; that is normal). It is asked once only: the
+   script keeps it until it ends, however long the build takes.
 4. Press Enter at **Carry on?**. It runs for several minutes with a green **OK** per step. Near the
    end it checks the build with its self-test: a few minutes with nothing showing.
 5. At the end it says **Restart the computer now**. Do that.
@@ -252,23 +253,37 @@ itself, so it cannot break a build.
 The board's own screen shows the same control page as the tablet, full screen (`docs/remote.md`,
 "The board's screen"). It can be tried on any screen plugged into the mini PC before the board exists.
 
+**The screen is the Newhaven 10.1 inch** (NHD-10.1-HDMI-A-RSXP-CTU, 1024 x 600, bought 11 Dec 2026). It is mounted
+turned round (its plugs toward the back of the board, on the plywood board as in Rev C), so the script turns its
+picture and its touch upside down by itself. It knows the board's screen by its size (1280 x 800 or smaller), so a
+big monitor is never turned and always gets the ordinary desktop.
+
 1. In the app, open the **Remote screen** tab and tick **Remote screen on**.
-2. Open a Terminal and run `~/gig-rig-code/linux/board-screen.sh`. After a few seconds the page
-   fills the screen, with the eight screens' buttons as coloured tiles down the left.
-3. Try it: tap **Mixer**, tap a fader, then press the **Up arrow** key a few times. The fader
+2. Plug the screen in: its power, its HDMI lead into the mini PC's HDMI socket and its micro-USB lead (the touch)
+   into any USB socket of the mini PC. The W1 has **one** HDMI socket, so a monitor on it comes out first.
+3. Open a Terminal and run `~/gig-rig-code/linux/board-screen.sh --on-start`, then restart the computer (or log out
+   and in). From then on the page opens by itself on the board's screen at every start, the right way up, and touch
+   lands where the finger is. Unplug the board's screen and plug a monitor in, and the page closes and the monitor has
+   the ordinary desktop; plug the board's screen back and the page comes back by itself (it looks every 3 seconds).
+4. Try it: tap **Mixer**, tap a fader, then press the **Up arrow** key a few times on a keyboard. The fader
    rises 1 dB a press and the top bar shows **Adj** with the fader's name and level. The arrow keys
    and the mouse wheel stand in for the Adjust knob until the board is built.
-4. To leave the full-screen page, press **Alt+F4** (the app keeps running).
-5. If you want it to open by itself every time the computer starts, run
-   `~/gig-rig-code/linux/board-screen.sh --on-start`. To stop that: `--off`.
+5. To leave the full-screen page for the desktop: **Alt+F4** on a keyboard, or the **Gig Rig: desktop** icon. To bring
+   it back: the **Gig Rig: board screen** icon (both are in **Show Apps**, bottom left; right-click one and **Pin to
+   Dash** to keep it handy). The app keeps running throughout.
+6. If anything looks wrong, `~/gig-rig-code/linux/board-screen.sh --check` says which screen it takes for the board's,
+   how it is turned and which touch devices it found, and changes nothing.
 
-If everything looks too big or too small, add `--zoom` and a number: `--zoom 1` is smaller,
-`--zoom 1.5` bigger. On its own it works the size out from the screen's width.
+If the picture should not be turned (a different screen, or the right way up on the bench): `--turn 0`; `--turn 180`
+turns it again. If the page is too big or too small: `--zoom 1` is smaller, `--zoom 1.25` bigger (it is worked out from
+the screen's size: 1 on the Newhaven). These are kept in `~/gigrig/board-screen.txt`. A monitor and the board's screen
+both at once (a monitor on a USB-C socket): the page goes on the board's screen only with Chromium
+(`sudo snap install chromium`); Firefox opens where it likes. To undo it all: `--off`.
 
 **A camera monitor as a stand-in screen.** It should show the page over HDMI like any monitor,
 but most camera monitors have no touch over USB, so use the mouse to tap and the arrow keys for
-the Adjust knob. A small 1920 x 1080 monitor is drawn at about 1.75 times, which keeps the
-buttons finger-sized; try `--zoom 1.5` if the page feels cramped.
+the Adjust knob. A small 1280 x 720 monitor counts as the board's screen (not turned); a 1920 x 1080 one does not:
+name it with `output = HDMI-A-0` in `~/gigrig/board-screen.txt` (the name `--check` shows).
 
 ---
 
@@ -315,6 +330,11 @@ below have not been tried on the unit yet.
    The report's PREAMP GAIN part says so in its "Headphone sockets:" line (the name is older than the rest), and its
    "Unit's monitor knob:" line says how far the unit's big knob turns OUT 1 and OUT 2 down (fully up for the rig's own
    levels; the W1 read -10 dB on 12 Dec 2026). Only on the 18i16.
+   **The S/PDIF output** (14 Dec 2026, the phone feed): the app also makes the coaxial S/PDIF output play PCM 9 and 10
+   (the computer's outputs 9 and 10, past the rig's eight returns), with the same put-back; the "Headphone sockets:" line
+   ends "S/PDIF out plays PCM 9 and 10 (the phone feed)" or "PHONE FEED NOT ROUTED". A problem there never makes OUT 1 to 4
+   or the in-ears read as wrong. The coaxial output is always S/PDIF; the Digital I/O Mode only chooses the optical port.
+   `docs/recording.md`, "The phone feed".
    **Firmware 3.0** (Tom's unit was updated on 12 Dec 2026 from 1.4.2323 to 3.0.2778, which brought Auto Gain and made Safe
    hold): it adds **monitor groups** (Main and Alt). An output in a group plays the group's own source, whatever its
    routing says, and after the update OUT 1 and OUT 2 played Mix A and Mix B again. So the app pins each group's source for
@@ -397,6 +417,10 @@ latency ping, glitch check and play-through still see them as they are. Every sc
 and **Loop 2**, a channel left on one is named in the rig warnings ("Choose another input (From), or switch
 the channel off and save the act"), and the report has a "Loopback:" line. The kick's own socket (the Stomp
 channel) is left out of the warning: it hears the kick on top of the silence, as on the CQ.
+**The latency test and the Loopback** (14 Dec 2026, the W1): the ping comes back on the Loopback too, louder than on a lead and
+about 24 samples (0.25 ms at 96 kHz) short of the true round trip. The test counts it as a copy inside the unit, like the CQ's
+USB channels: a lead into any input is the answer, and the Loopback is used only when no lead heard the ping, flagged as "no
+cable" in the report (`summarisePings`, `inputs::isLoopbackUnit`).
 
 **The way back:** switch **Scarlett inputs** off (Audio tab, or the Rig screen's Audio card): the
 Scarlett's socket N is then the rig's socket N, as in every build before 12 Dec 2026. Nothing on
@@ -585,6 +609,14 @@ Run `~/gig-rig-code/linux/rig-check.sh --save` first: it saves its output in
 
 | Only when a Scarlett 16i16, 18i16 or 18i20 4th gen is plugged in: runs `linux/scarlett-controls.sh --yes` (next table) | | both |
 
+`linux/teensy-load.sh` (only when Tom loads the board's program, 15 Dec 2026; `docs/bench-test.md`, "Loading a program from the rig computer"):
+
+| What | Where |
+| --- | --- |
+| PJRC's loader program, asked first | apt package `teensy-loader-cli` |
+| PJRC's udev rule, so the loader reaches a Teensy without `sudo` and ModemManager leaves it alone, asked first | `/etc/udev/rules.d/00-teensy.rules` |
+| The program files, one folder per build, and a line per load | `~/gigrig/controller/<tag>/`, `~/gigrig/controller/loaded.txt` |
+
 `linux/install.sh --app-only` (what `linux/update.sh` runs) does only the **App** row, with no
 `sudo`. `linux/bootstrap.sh` installs git and curl (and gh if the code is private), clones the
 code to `~/gig-rig-code` and runs `install.sh`.
@@ -634,12 +666,16 @@ the code copy stays):
 PipeWire stays masked: BlueALSA talks to BlueZ directly, so the app keeps the interface to itself.
 
 `linux/board-screen.sh` (optional, never run by `install.sh`; `--off` undoes it). It opens
-`http://127.0.0.1:<port>/?board` full screen, in Chromium if one is installed, else Ubuntu's Firefox:
+`http://127.0.0.1:<port>/?board` full screen on the board's screen, in Chromium if one is installed, else Ubuntu's Firefox,
+and turns that screen and its touch with `xrandr` and `xinput map-to-output` (done again at each log-in; nothing is kept by the desktop).
+`linux/board-screen-test.sh` checks it in CI against a pretend desktop:
 
 | What | Where |
 | --- | --- |
 | The browser's own profile for the board's screen (Firefox: `user.js` written each time, zoom `layout.css.devPixelsPerPx`, no first-run pages, no pinch zoom; Chromium: `--force-device-scale-factor`) | `~/gigrig/board-screen-browser/` |
-| With `--on-start`: opens after log-in, 6 s after the app | `~/.config/autostart/gigrig-board-screen.desktop` |
+| With `--on-start`: after log-in, 6 s after the app, turns the board's screen and opens the page, then looks at the plugs every 3 s | `~/.config/autostart/gigrig-board-screen.desktop` (`--at-login`), its log `~/gigrig/board-screen.log`, lock `~/gigrig/board-screen-watch.lock` |
+| With `--on-start`: the two icons **Gig Rig: board screen** and **Gig Rig: desktop** | `~/.local/share/applications/gigrig-board-screen.desktop`, `gigrig-desktop.desktop` |
+| `--turn`, `--zoom`, and by hand `output =`, `touch =` (words on Tom's disk: never rename) | `~/gigrig/board-screen.txt` |
 | With `--on-start`, only if the user says yes: the Remote screen switched on for the next start | `~/.config/GigRig/remote.txt` (`on = 1`, port kept) |
 
 The app's own files on Linux are in `~/.config/GigRig/`: `audio-settings.txt`

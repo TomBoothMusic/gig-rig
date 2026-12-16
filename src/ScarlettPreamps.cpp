@@ -422,6 +422,51 @@ void ScarlettPreamps::routeOutputs()
         }
     }
 
+    // THE PHONE FEED (14 Dec 2026): the coaxial S/PDIF output plays PCM 9 and 10. Same rule as above: read, written only
+    // where it differs, and put back if changed on the unit. A problem here is reported on its own and never makes the eight
+    // outputs above read as wrong: the phone feed is an extra.
+    juce::StringArray phoneProblems;
+    for (int side = 0; side < 2; ++side)
+    {
+        const auto name = spdifRoute (side);
+        const auto info = card->info (name);
+
+        if (! info.exists || info.kind != CardControls::Info::Kind::enumerated)
+        {
+            phoneProblems.add ("no control \"" + name + "\" (the phone feed's S/PDIF output)");
+            continue;
+        }
+
+        const auto want = "PCM " + juce::String (phoneFirstPcm + side);
+        const int item = info.items.indexOf (want, true);
+        long now = -1;
+
+        if (item < 0)
+        {
+            phoneProblems.add ("S/PDIF " + juce::String (side + 1) + " cannot play " + want);
+            continue;
+        }
+        if (! card->read (name, now))
+        {
+            phoneProblems.add ("S/PDIF " + juce::String (side + 1) + " could not be read");
+            continue;
+        }
+        if (now == item)
+            continue;
+
+        was.add ("S/PDIF " + juce::String (side + 1) + " was " + (now >= 0 && now < info.items.size() ? info.items[(int) now] : juce::String (now)));
+
+        if (card->write (name, item))
+        {
+            ++changed;
+            ++routesWritten;
+        }
+        else
+        {
+            phoneProblems.add ("S/PDIF " + juce::String (side + 1) + " did not take " + want);
+        }
+    }
+
     // FIRMWARE 3.0 (the W1, 12 Dec 2026): monitor groups. An output in the Main (or Alt) group plays the GROUP's source for it,
     // whatever its "Analogue N Playback Enum" says: after the update OUT 1 and 2 played Mix A and Mix B (the unit's own mixer)
     // with their Analogue routing still reading PCM 1 and 2. So each group's source for output N is pinned to PCM N as well,
@@ -510,6 +555,8 @@ void ScarlettPreamps::routeOutputs()
         routeText << "; set by the rig at the start, the unit had: " << firstSetText;
     if (putBacks > 0)
         routeText << "; changed on the unit and put back " << putBacks << " time(s), last: " << putBackText;
+    routeText << (phoneProblems.isEmpty() ? "; S/PDIF out plays PCM 9 and 10 (the phone feed)"
+                                          : "; PHONE FEED NOT ROUTED: " + phoneProblems.joinIntoString ("; "));
 }
 
 juce::String ScarlettPreamps::warning() const

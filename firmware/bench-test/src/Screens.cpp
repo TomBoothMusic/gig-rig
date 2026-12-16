@@ -33,6 +33,7 @@
 #include <SPI.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_ST7789.h>
+#include "SlowWake.h"
 
 namespace screens
 {
@@ -126,7 +127,16 @@ void setBacklights()
 #ifdef GIGRIG_BOARD
     namespace pins = gigrig::pins;
     analogWrite (pins::switchBacklight, gigrig::dimmer::pinValue (dimLevels.switchBacklight, pins::switchBacklightLowIsBright));
-    analogWrite (pins::mainScreenDim, gigrig::dimmer::pinValue (dimLevels.mainScreen, pins::mainScreenLowIsBright));
+    if (pins::mainScreenDimsBySpeed)
+    {
+        // The Newhaven 10.1 inch dims by how fast the wire switches: half on, half off, at a speed for the level.
+        analogWriteFrequency (pins::mainScreenDim, (float) gigrig::dimmer::dimSpeed (dimLevels.mainScreen, pins::mainScreenSlowHz, pins::mainScreenFastHz));
+        analogWrite (pins::mainScreenDim, gigrig::dimmer::pwmTop / 2 + 1);
+    }
+    else
+    {
+        analogWrite (pins::mainScreenDim, gigrig::dimmer::pinValue (dimLevels.mainScreen, pins::mainScreenLowIsBright));
+    }
 #endif
 }
 
@@ -360,7 +370,13 @@ void begin()
     chooseOnly (0xFFFFFFFFu >> (32 - numScreens));
     tft.init (side, side, SPI_MODE3);
     tft.setSPISpeed (screenSpeed);
-    tft.setRotation (0);
+    // init() spoke at 32 MHz and held CS through the reset command, after which a screen hears nothing
+    // until CS has been lifted: say it all again at screenSpeed, letting go after each reset (SlowWake.h).
+    const uint32_t every = 0xFFFFFFFFu >> (32 - numScreens);
+    slowwake::wake (tft, [every] { chooseNone(); delayMicroseconds (50); chooseOnly (every); delayMicroseconds (50); });
+    // Which way up: Tom's screens sit with their row of pins at the TOP (the test board's layout), and the
+    // library's "0" draws upside down that way round (seen on his bench, 17 Dec 2026). 2 is half a turn.
+    tft.setRotation (2);
     chooseNone();
 
 #ifdef GIGRIG_BOARD

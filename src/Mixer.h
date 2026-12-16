@@ -257,7 +257,7 @@ struct MixOutputSetup
         is live (Tom, 11 Dec 2026: wired in-ears straight off the interface's headphone sockets have no belt pack to set them).
         Only which output a knob turns: it changes nothing that is heard. Saved with the monitors set-up, key knob= (on Tom's disk). */
     bool knobEars = false;
-    bool follow = true;                 // fills: a copy of the main mix as the PA gets it; off = its own sends from each channel (an aux, a sub)
+    bool follow = true;                 // fills: a copy of the main mix as the PA gets it; off = its own sends from each channel (an aux, a sub). Monitors (14 Dec 2026, one wedge for a duo): the same, but start off (defaultMixerSetup)
     fx::ChainModel chain;               // mixeq, notches, mixcomp, buscomp, tape, limiter, linedelay
 };
 
@@ -555,6 +555,38 @@ public:
     /** Why the last recording stopped by itself, or empty. */
     juce::String recordNote() const                     { return recNote; }
     float takeRecordPeak (int side) noexcept            { return recOut.peak[(size_t) side].exchange (0.0f); }
+
+    // ---- the phone feed (Tom, 14 Dec 2026; docs/recording.md, "The phone feed") ----
+    /** A copy of the recording mix, at its own level, on two outputs of the interface that reach a phone (on the 18i16: PCM 9 and 10, which
+        the unit plays out of its S/PDIF output into a small USB board behind the USB OUT socket; ScarlettPreamps::routeOutputs).
+        The phone films with it. It is the recording mix after its own EQ, compressor, limiter and level, then the phone's level:
+        the one knob for gain staging into the phone (its input clips well below the rig's full scale). It never changes a sample
+        on any of the rig's returns, a recording or a loop (checks), and with no return for it (any interface but the 18i16), with the
+        mixer off, or switched off, it does no work at all. On, it keeps the recording mix worked on while nothing is recorded.
+        Saved in the rig's own mixer.txt (keys phone=, phonedb=: never rename), not with an act or a venue: the level suits the
+        phone's input, the same at every gig. Message thread for the setters. */
+    void setPhone (bool on, float db);
+    bool phoneOn() const noexcept                       { return phoneWanted.load (std::memory_order_relaxed); }
+    float phoneDb() const noexcept                      { return phoneLevelDb; }
+    static constexpr float phoneMinDb = -40.0f, phoneMaxDb = 12.0f, phoneStartDb = -12.0f;
+    /** The first of the interface's two OUTPUT channels (0-based, not one of the rig's eight returns) the phone feed goes to,
+        or -1 for none (AudioEngine::open sets it from the interface: 8, the 18i16's PCM 9 and 10). */
+    void setPhoneOutput (int firstOutput) noexcept      { phoneFirst.store (firstOutput, std::memory_order_relaxed); }
+    int phoneOutput() const noexcept                    { return phoneFirst.load (std::memory_order_relaxed); }
+    /** Audio thread, after process(): adds this block's phone feed to the interface's two outputs (either may be null).
+        Adds nothing in a block whose recording mix was not made for it, so off it touches no sample. */
+    void addPhone (float* left, float* right, int numSamples) noexcept
+    {
+        if (! phoneMade)
+            return;
+        if (left != nullptr)    juce::FloatVectorOperations::add (left, phoneBuf[0].data(), numSamples);
+        if (right != nullptr)   juce::FloatVectorOperations::add (right, phoneBuf[1].data(), numSamples);
+    }
+    /** Switched on and with somewhere to go (the mixer still has to be on for sound). */
+    bool phoneLive() const noexcept                     { return phoneOn() && phoneOutput() >= 0; }
+    float takePhonePeak (int side) noexcept             { return phonePeak[(size_t) side].exchange (0.0f); }
+    /** The report's line, "Phone feed: ...". */
+    juce::String phoneReportLine() const;
     /** The Recording tab's part of the report. */
     juce::String recordingReportText() const;
     MixRecorder& recorder() noexcept                    { return rec; }
@@ -937,6 +969,14 @@ private:
     RecOut recOut;
     std::vector<float> recScratch;
     bool recMixWas = false;
+    std::atomic<bool> phoneWanted { true };
+    std::atomic<int> phoneFirst { -1 };
+    std::atomic<float> phoneGain { 0.25118864f };          // phoneStartDb
+    float phoneLevelDb = phoneStartDb;
+    std::array<std::atomic<float>, 2> phonePeak {};
+    Glide phoneG;
+    std::array<std::vector<float>, 2> phoneBuf;
+    bool phoneMade = false;                                 // audio thread: phoneBuf holds this block's phone feed
     juce::String recNote;
     juce::File recParent;
     int recTicks = 0;

@@ -85,11 +85,20 @@ namespace
         if ((rcInputs & rcInst2L) != 0)             { all.add (picBass); names.add ("bass"); }
         if ((rcInputs & rcInst1R) != 0)             { all.add (picKick); names.add ("stomp"); }
 
+        // Any other socket (the duo partner's, 14 Dec 2026) has no picture of its own: it is counted in "more".
+        int others = 0;
+        for (int k = 0; k < numLoopSocketBits; ++k)
+            if ((rcInputs & rcSocketBit (k)) != 0)
+            {
+                ++others;
+                names.add ("socket " + juce::String (k + 1));
+            }
+
         const int shown = juce::jmin (maxLanePictures, all.size());
         for (int i = 0; i < shown; ++i)
             pictures[i] = (uint8_t) all[i];
 
-        more = all.size() - shown;
+        more = all.size() - shown + others;
         words = names.isEmpty() ? juce::String ("no lanes") : "lanes: " + names.joinIntoString (", ");
         return shown;
     }

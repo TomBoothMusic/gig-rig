@@ -182,6 +182,10 @@ and the app opened 18 seconds before it, which gave 22 slow blocks in the app's 
 sign-in screen, and the launcher (`gigrig`) also waits up to 45 seconds for the service's word in `/run/gigrig-tune/gfxoff` before it starts the
 app. Both come from `linux/install.sh`, so the install line must be run once more for them to take.
 
+**Proving each start** (14 Dec 2026): the report's HEALTH HISTORY has a line **First 30 s of sound this run**, the dropouts, blocks over
+time and seconds close to overload in the app's first half-minute of sound, ending "a clean start" or "not clean". A rough start
+shows there as text, so Tom never has to describe it. `HealthLog::troubleAtStart` (checks in part `backup`).
+
 **The driver loads late** (10 Dec 2026, the W1's first start on build 407): running that early, the tuning step started 0.12 seconds after the
 graphics driver began to load, did not find the chip where it looked (`/sys/class/drm`, which the driver makes), wrote "none" and skipped the
 cure: 384 slow blocks in six minutes. It now knows the chip from the computer's own list of parts (`/sys/bus/pci/devices`, maker 0x1002, a
@@ -356,6 +360,8 @@ counted nothing. The health watch now also holds the samples the interface has a
 chip for 30 seconds and the report's health history says "Sound the interface took: TOO LITTLE", with the percentage. The cure is a bigger
 buffer. A device that is closing, opening or changing its rate is never counted, and nothing is written to `health-log.txt` for it yet.
 The audio thread only adds one number per block.
+While the chip is up the Rig screen's **Audio** line (and its tile on the start-up check) is red too and gives the same percentage
+(14 Dec 2026: on the W1 the chip showed while that line still said all was well; `HealthLog::soundLostPercent`).
 
 ## When the glitch check hears no tone (12 Dec 2026)
 

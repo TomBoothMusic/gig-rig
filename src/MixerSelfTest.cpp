@@ -2207,6 +2207,112 @@ void runMixerSelfTest (const Check& check)
                "recording with the mixer off: each channel's socket is still recorded from the first sample (" + files.joinIntoString (", ") + "), there are no mixes, and every return carries exactly what it did");
     }
 
+    // ---- the phone feed (Tom, 14 Dec 2026; docs/recording.md, "The phone feed"): the recording mix, at its own level, on the
+    // interface's outputs 9 and 10 (the 18i16's S/PDIF, the USB OUT socket); it must never change a sample anywhere else ----
+    {
+        // A rig on an interface that is not a CQ (14 outputs, as the 18i16 opens at 96 kHz), all 14 outputs kept.
+        struct Rig
+        {
+            std::unique_ptr<AudioEngine> engine = std::make_unique<AudioEngine>();
+            std::vector<std::vector<float>> ins, outs, heard;
+            std::vector<const float*> inPtrs;
+            std::vector<float*> outPtrs;
+            juce::int64 t = 0;
+            int numOuts;
+
+            Rig (int outputs, bool phoneOn, float phoneDb, int phoneAt, bool mixerOn) : numOuts (outputs)
+            {
+                engine->openSimulated (96000.0, block, 16, outputs);
+                engine->mixer().setAll (defaultMixerSetup());
+                engine->mixer().setPhone (phoneOn, phoneDb);
+                engine->mixer().setPhoneOutput (phoneAt);
+                engine->mixer().setOn (mixerOn);
+                ins.assign (16, std::vector<float> (block, 0.0f));
+                outs.assign ((size_t) outputs, std::vector<float> (block, 0.0f));
+                heard.assign ((size_t) outputs, {});
+                for (auto& v : ins)  inPtrs.push_back (v.data());
+                for (auto& v : outs) outPtrs.push_back (v.data());
+            }
+
+            void run (double seconds)
+            {
+                const auto source = band (96000.0);
+                for (int b = 0; b < (int) std::ceil (seconds * 96000.0 / block); ++b)
+                {
+                    for (int s = 0; s < 16; ++s)
+                        for (int i = 0; i < block; ++i)
+                            ins[(size_t) s][(size_t) i] = source (s, t + i);
+                    t += block;
+                    engine->processBlock (inPtrs.data(), 16, outPtrs.data(), numOuts, block);
+                    for (int o = 0; o < numOuts; ++o)
+                        heard[(size_t) o].insert (heard[(size_t) o].end(), outs[(size_t) o].begin(), outs[(size_t) o].end());
+                    if (b % 16 == 15)
+                        engine->mixer().tick();
+                }
+            }
+
+            double rmsOf (int o, double lastSeconds) const
+            {
+                const auto& x = heard[(size_t) o];
+                const size_t n = std::min (x.size(), (size_t) (lastSeconds * 96000.0));
+                double sum = 0.0;
+                for (size_t i = x.size() - n; i < x.size(); ++i)
+                    sum += (double) x[i] * x[i];
+                return n > 0 ? std::sqrt (sum / (double) n) : 0.0;
+            }
+        };
+
+        Rig off (14, false, Mixer::phoneStartDb, 8, true), on (14, true, Mixer::phoneStartDb, 8, true), loud (14, true, 0.0f, 8, true),
+            nowhere (14, true, Mixer::phoneStartDb, -1, true), mixerOff (14, true, Mixer::phoneStartDb, 8, false);
+        for (auto* r : { &off, &on, &loud, &nowhere, &mixerOff })
+            r->run (0.6);
+
+        bool othersSame = true, offSilent = true;
+        for (int o = 0; o < 14; ++o)
+        {
+            if (o != 8 && o != 9)
+                othersSame = othersSame && on.heard[(size_t) o] == off.heard[(size_t) o] && loud.heard[(size_t) o] == off.heard[(size_t) o]
+                             && nowhere.heard[(size_t) o] == off.heard[(size_t) o];
+            else
+                offSilent = offSilent && peak (off.heard[(size_t) o]) == 0.0f && peak (nowhere.heard[(size_t) o]) == 0.0f
+                            && peak (mixerOff.heard[(size_t) o]) == 0.0f;
+        }
+
+        const double atStart = on.rmsOf (8, 0.2), atZero = loud.rmsOf (8, 0.2);
+        const double stepDb = atStart > 0.0 ? 20.0 * std::log10 (atZero / atStart) : 0.0;
+        check (othersSame && offSilent && atStart > 0.001 && on.rmsOf (9, 0.2) > 0.001 && std::abs (stepDb + Mixer::phoneStartDb) < 0.05,
+               "phone feed: the recording mix reaches the interface's outputs 9 and 10, its level moves only them (" + juce::String (stepDb, 2)
+               + " dB from " + juce::String (Mixer::phoneStartDb, 0) + " dB to 0 dB), and on, off, at any level or with nowhere to go it changes no sample on any other output; off, with nowhere to go or with the mixer off it is silent");
+
+        // On a CQ (the rig's returns are its outputs 9 to 16) a phone output set by mistake is never added.
+        Rig cqOff (16, false, Mixer::phoneStartDb, 8, true), cqOn (16, true, 0.0f, 8, true);
+        cqOff.run (0.3);
+        cqOn.run (0.3);
+        check (cqOn.heard == cqOff.heard, "phone feed: on a CQ it adds nothing, even with an output set");
+
+        // Kept in the rig's own mixer.txt; a file from before it has the feed on at the starting level.
+        Mixer m;
+        m.setPhone (false, -20.0f);
+        const auto saved = m.stateText();
+        Mixer back;
+        back.loadStateText (saved);
+        juce::StringArray lines;
+        lines.addLines (saved);
+        juce::String older;
+        for (const auto& line : lines)
+            if (! line.startsWith ("phone=") && ! line.startsWith ("phonedb="))
+                older << line << "\n";
+        Mixer fresh;
+        fresh.setPhone (false, 5.0f);
+        fresh.loadStateText (older);
+        m.setPhone (true, 99.0f);
+        check (saved.contains ("phone=0") && ! back.phoneOn() && std::abs (back.phoneDb() + 20.0f) < 0.01f
+                 && fresh.phoneOn() && std::abs (fresh.phoneDb() - Mixer::phoneStartDb) < 0.01f && std::abs (m.phoneDb() - Mixer::phoneMaxDb) < 0.01f
+                 && on.engine->mixer().recordingReportText().contains ("Phone feed: on, level -12.0 dB, on the interface's outputs 9 and 10"),
+               "phone feed: on/off and level are kept in mixer.txt, an older file starts it on at " + juce::String (Mixer::phoneStartDb, 0)
+               + " dB, the level is held to " + juce::String (Mixer::phoneMaxDb, 0) + " dB at most, and the report says where it goes");
+    }
+
     // ---- the feedback guard ----
     {
         Bench b;
@@ -2704,6 +2810,82 @@ void runMixerSelfTest (const Check& check)
                && ! other.setup().output[(size_t) firstFillOutput].follow && other.setup().output[(size_t) firstFillOutput].firstReturn == fillReturn
                && other.setup().channel[0].fillDb[0] == -6.0f && defaultMixerSetup().output[(size_t) firstFillOutput].firstReturn < 0,
                "mixer: the fills are saved with the venue and their sends with the act, come back after a restart on their sockets, and start on no socket so a new install changes nothing");
+    }
+
+    // ---- a monitor that follows the main mix (Tom, 14 Dec 2026: one wedge for a duo, "the same balance as front of house,
+    // with its own EQ"): the main mix between its compressors and its EQ, with the monitor's own chain and level after it ----
+    {
+        Bench b;
+        auto s = bareSetup();
+        s.channel[0].on = true;  s.channel[0].socket = vocalSocket;
+        s.channel[1].on = true;  s.channel[1].socket = acousticSocket;  s.channel[1].faderDb = -6.0f;
+        s.channel[0].monDb[0] = 0.0f;                   // its own sends: the vocal alone
+        const bool startsOwn = ! defaultMixerSetup().output[1].follow && ! defaultMixerSetup().output[2].follow;
+        auto& mixer = b.engine.mixer();
+        mixer.setAll (s);
+        mixer.setOn (true);
+        const int monReturn = mixer.outputSocket (1);
+        b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket ? tone (440.0, 0.25, t, b.rate)
+                                                           : socket == acousticSocket ? tone (2000.0, 0.25, t, b.rate) : 0.0f; };
+        b.run (0.5);
+        const double ownVoc = strength (b.last (monReturn, 0.2), 440.0, b.rate), ownAc = strength (b.last (monReturn, 0.2), 2000.0, b.rate);
+
+        auto mon = mixer.setup().output[1];
+        mon.follow = true;
+        mixer.setOutput (1, mon);
+        b.run (0.5);
+        const double folVoc = strength (b.last (monReturn, 0.2), 440.0, b.rate), folAc = strength (b.last (monReturn, 0.2), 2000.0, b.rate);
+        const double mainVoc = strength (b.last (4, 0.2), 440.0, b.rate), mainAc = strength (b.last (4, 0.2), 2000.0, b.rate);
+        check (monReturn >= 0 && startsOwn && std::abs (ownVoc - 0.25) < 0.005 && ownAc < 1.0e-4
+               && std::abs (folVoc - mainVoc) < 0.003 && std::abs (folAc - mainAc) < 0.003 && std::abs (folAc - 0.125) < 0.003,
+               "mixer: a monitor starts on its own sends (the vocal " + db (ownVoc) + ", the acoustic " + db (ownAc) + "); set to follow the main mix it has the main mix's balance "
+               + "(vocal " + db (folVoc) + ", acoustic " + db (folAc) + "; the main " + db (mainVoc) + ", " + db (mainAc) + ")");
+
+        // Not the room's: the FOH fader, the main output's level and its EQ leave it alone. Its own level and EQ are its own.
+        mixer.setFoh (-6.0f);
+        auto main = mixer.setup().output[0];
+        main.levelDb = -6.0f;
+        main.chain.slots[outEq].on = true;
+        main.chain.slots[outEq].setParam ("b3f", 440.0f);
+        main.chain.slots[outEq].setParam ("b3g", -12.0f);
+        mixer.setOutput (0, main);
+        b.run (0.5);
+        const double roomVoc = strength (b.last (monReturn, 0.2), 440.0, b.rate), roomMain = strength (b.last (4, 0.2), 440.0, b.rate);
+        mixer.setFoh (0.0f);
+        main.levelDb = 0.0f;
+        main.chain.slots[outEq].on = false;
+        mixer.setOutput (0, main);
+        mon = mixer.setup().output[1];
+        mon.levelDb = -6.0f;
+        mixer.setOutput (1, mon);
+        b.run (0.5);
+        const double ownLevel = strength (b.last (monReturn, 0.2), 440.0, b.rate);
+        mon.chain.slots[outEq].on = true;
+        mon.chain.slots[outEq].setParam ("b3f", 2000.0f);
+        mon.chain.slots[outEq].setParam ("b3g", -12.0f);
+        mixer.setOutput (1, mon);
+        b.run (0.5);
+        const double ownEq = strength (b.last (monReturn, 0.2), 2000.0, b.rate);
+        check (std::abs (roomVoc / folVoc - 1.0) < 0.01 && roomMain < 0.07 && std::abs (ownLevel / 0.125 - 1.0) < 0.03 && ownEq < 0.04,
+               "mixer: a monitor that follows the main mix is not moved by the FOH fader, the main output's level or its EQ (" + db (roomVoc) + " with the main at "
+               + db (roomMain) + "), and has its own level (" + db (ownLevel) + ") and EQ (the acoustic cut to " + db (ownEq) + ")");
+
+        // Saved with the monitors set-up (source=main), back after a restart; a monitors set-up saved before has no line and takes its own sends.
+        const auto root = temp.getChildFile ("monitor follows");
+        mixer.setPresetRoot (root);
+        const auto text = mixer.monitorsText();
+        mixer.saveMonitors ("One wedge");
+        Mixer other;
+        other.loadStateText (mixer.stateText());
+        const bool restart = other.setup().output[1].follow && ! other.setup().output[2].follow;
+        Mixer::presetFolder (Mixer::Preset::monitors, root).getChildFile ("Older.txt").replaceWithText (text.replace ("source=main\n", "").replace ("source=sends\n", ""));
+        mixer.loadMonitors ("Older");
+        const bool olderOwn = ! mixer.setup().output[1].follow;
+        mixer.loadMonitors ("One wedge");
+        const bool loadsBack = mixer.setup().output[1].follow;
+        check (text.contains ("[output monitor 1]") && text.contains ("source=main") && ! mixer.venueText().contains ("[output monitor 1]")
+               && restart && olderOwn && loadsBack,
+               "mixer: a monitor's feed is saved with the monitors set-up and comes back after a restart, and a set-up saved before 14 Dec 2026 has the monitor on its own sends");
     }
 
     // ---- a stereo channel: two channels linked (Tom, 26 Nov 2026: stereo keys) ----

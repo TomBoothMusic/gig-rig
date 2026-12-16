@@ -770,7 +770,8 @@ void Recovery::tick (juce::int64 nowMs)
         {
             auto& looper = engine.looper();
 
-            if (engine.isOpen() && looper.sampleRateNow() > 0.0 && looper.songSettled())
+            // Not before the Scarlett's start-up reopen: it prepares the looper again and would empty the tracks just filled.
+            if (engine.isOpen() && ! engine.startUpReopenDue() && looper.sampleRateNow() > 0.0 && looper.songSettled())
             {
                 const auto song = looper.song();
                 wantSetup = song;

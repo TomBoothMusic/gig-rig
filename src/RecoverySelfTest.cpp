@@ -637,7 +637,18 @@ void runRecoverySelfTest (const Check& check)
             const auto liveBefore = api.live();
             const bool waiting = (bool) liveBefore["recover"]["back"] && ! (bool) liveBefore["recover"]["done"] && app->loops() == 0;
 
+            // A Scarlett's start-up reopen still to come (the W1, 14 Dec 2026: it prepared the looper again and wiped the loops just
+            // put back): nothing is read or handed over until it has been.
+            app->engine->holdStartUpReopenForTest (true);
             app->run (0.05);
+            app->recovery->tick (t0 + 40100);
+            app->recovery->work (t0 + 40150);
+            app->run (0.05);
+            app->recovery->tick (t0 + 40200);
+            const bool heldBack = app->loops() == 0 && ! (bool) api.live()["recover"]["done"] && folder.getChildFile (recovery::indexFile).existsAsFile();
+            app->engine->holdStartUpReopenForTest (false);
+            check (heldBack, "recovery: while the Scarlett's start-up reopen is still to come the loops wait on the drive and the screens do not say they are back");
+
             app->recovery->tick (t0 + 40250);       // the audio is open: read the files
             app->recovery->work (t0 + 40300);       // (the background thread) read, handed over
             app->run (0.05);                        // the audio thread takes them

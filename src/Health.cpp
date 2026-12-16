@@ -17,7 +17,11 @@ namespace health
         {
             const auto what = in.device + ", " + juce::String (in.rate / 1000.0, in.rate == std::floor (in.rate / 1000.0) * 1000.0 ? 0 : 1) + " kHz, " + juce::String (in.buffer) + " samples";
 
-            if (in.buffer > 128)
+            // The W1, 14 Dec 2026: the red SOUND LOST chip was up while this line still said all was well. The chip wins.
+            if (in.soundLost >= 0)
+                add ("audio", bad, "Audio", what + ". Sound lost: the interface takes only " + juce::String (in.soundLost)
+                                            + "% of the sound it should. Choose a bigger buffer on the Audio tab.");
+            else if (in.buffer > 128)
                 add ("audio", check, "Audio", what + ". Big buffer: feels late.");
             else if (in.rate < 88000.0)
                 add ("audio", check, "Audio", what + ". Rig is set for 96 kHz.");

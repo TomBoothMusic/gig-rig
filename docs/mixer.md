@@ -497,6 +497,29 @@ Press **Monitor 1** or **Monitor 2**. **From where in each channel** has three c
 It is separate from **Before the faders**, which decides whether the channel's fader and mute
 change the monitor. The choice is saved in the monitor set-up.
 
+### One wedge for a duo: Feed, Main mix (14 Dec 2026)
+
+Tom's ask: on a tight stage or a fast changeover a duo shares one wedge, and then the wedge
+should carry **the same balance as front of house, with its own EQ**. So a monitor, like a fill,
+has **Feed** on its **Level** page: **Own sends** (how every monitor starts, and all a monitor
+set-up saved before this day holds) or **Main mix**.
+
+- On **Main mix** the monitor takes the main mix where a fill that follows it does: after the
+  main output's compressors, bus compressor and tape (the act's), before its EQ. Its own sends
+  are not used, so the act's monitor sends are kept for the next night with two wedges.
+- **Its own EQ, compressor, limiter and level** are worked on after that, as on any monitor. The
+  MON knob still turns it.
+- **Never the room's:** the main output's EQ, notches, limiter, speaker delay and level, the FOH
+  fader and its mute, the break music and Bluetooth, and the tuner's "whole main mix" silence
+  leave it alone (with the tuner set to silence only the guitars, they are silent in the main
+  mix and so in this monitor too).
+- Its in-ears (In-ears 1 or 2) keep their own sends whatever its Feed says.
+- Saved with the **monitors** set-up (`source=main` or `source=sends` under `[output monitor N]`,
+  the same words as a fill's: on Tom's disk, never rename). Tom's set-up "3 Duo one wedge" uses it.
+- Checks (part `mixer`): a monitor starts on its own sends; following, it has the main mix's
+  balance; the FOH fader and the main output's level and EQ never move it; its own level and EQ
+  do; it is saved with the monitors set-up and an older set-up reads as own sends.
+
 ### Stereo channels (keys, a backing track)
 
 **On the board's screen, tablet or phone** (7 Dec 2026): a stereo channel is **one strip with one

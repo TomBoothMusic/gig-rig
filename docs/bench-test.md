@@ -6,7 +6,11 @@ controller (a Teensy 4.1) and a small test program for it, which lives in
 attached to every build on the Releases page.
 
 Tom's step-by-step sheet with the wiring pictures is a page in the project (the "Gig Rig
-bench tests" artifact). This file is the short version, kept with the code so the two stay in
+bench tests" artifact). Since 16 Dec 2026 it is run from the rig computer (the W1, Linux) with
+**one** screen and the piezo on one breadboard at the same sitting: screen CS on pin 10, the
+piezo on pin 22 through its parts below, both from the Teensy's own 3.3V. The three-screen and
+mixer-socket piezo tests are dropped (the ply board proves the screens through the chips, and the
+CQ12T is retired). The program below still drives three screens if they are wired. This file is the short version, kept with the code so the two stay in
 step. **If a pin changes in `firmware/bench-test/src/main.cpp`, change it here and on that page.**
 
 ## Three rules that keep the Teensy alive
@@ -15,7 +19,7 @@ step. **If a pin changes in `firmware/bench-test/src/main.cpp`, change it here a
 2. Nothing connects to the pin marked Vin or 5V. Everything runs from the pin marked 3.3V.
 3. The piezo never goes straight to a Teensy pin. It goes through the resistors and diodes below.
 
-## Loading the test program (Windows)
+## Loading the test program from a Windows laptop (only if the W1 is not to hand)
 
 1. Download Teensy Loader from pjrc.com/teensy/loader.html and run it.
 2. Download `GigRig-Controller-Test.hex` from the newest build on the Releases page.
@@ -23,6 +27,23 @@ step. **If a pin changes in `firmware/bench-test/src/main.cpp`, change it here a
 4. Plug the Teensy in and press its small white button once. Teensy Loader says **Reboot OK**.
 
 The program stays on the Teensy, so after this it can be plugged into the laptop or the rig computer.
+
+## Loading a program from the rig computer (Linux, 15 Dec 2026)
+
+The board check only trusts a Teensy whose program came from the **same build** as the app it talks to. On the
+rig computer one command fetches that program for the build running now and loads it:
+
+1. Plug the Teensy into the rig computer with its USB lead.
+2. Open a Terminal and type `~/gig-rig-code/linux/teensy-load.sh` then Enter. (For the three-screen bench test
+   program instead: `~/gig-rig-code/linux/teensy-load.sh test`.)
+3. The first time only, it asks twice for the computer's password: once to install the loader program and once
+   to let the computer reach the Teensy. Answer **y** each time. If it then says to, unplug the Teensy and plug it in again.
+4. It asks **Load ... now?** Type **y** and Enter.
+5. When it says so, press the small white button on the Teensy once. About ten seconds later it says **Loaded**.
+
+The switches, knobs and small screens stop while it loads; the sound carries on, but never do this while playing.
+After an app update, run it again so the two match (the board check says when they do not). Each load is noted in
+`~/gigrig/controller/loaded.txt`; the program files are kept beside it, one folder per build.
 
 ## Three screens on shared wires
 
@@ -39,6 +60,9 @@ The screens are 1.54 inch, 240 x 240, ST7789, the eight-pin kind with a CS pin.
 | BL (or BLK) | 3.3V | all screens |
 | CS | screen 1: pin 10, screen 2: pin 7, screen 3: pin 6 | one each |
 
+The pictures are drawn to read the right way up with a screen's row of pins at the TOP, the way the test
+board is laid out (turned half a turn on 17 Dec 2026, when the first screen on Tom's bench read upside down).
+
 Add one screen at a time. With no computer talking to it (the app closed, or the Teensy on a USB
 battery), the program turns through 15 sample pages, six seconds each, three tiles to a page:
 loop tracks in every state, the stop switches, the effect switches in each of the three off
@@ -48,6 +72,21 @@ sun. These are the real footswitch pictures; `docs/switch-screens.md` says what 
 With the Teensy plugged into the computer, the app's **Switch screens** tab can take the three
 screens over and show what three footswitches are doing live (tick **Send to the board's
 screens**), or hold one sample page still (**The screens show**, **One sample page, held**).
+
+**A lit screen with no picture** (Tom's first bench test, 16 Dec 2026, every wire right; found and cured on his
+bench 17 Dec 2026). After the screen's software reset command has gone down the Teensy's own fast wires, these
+screens hear nothing more until their CS wire has been lifted and dropped again. The programs hold CS down
+themselves through the whole start-up, so the screen heard the reset and then nothing: lit, and blank. It was
+found by asking the screen what it had heard (it answers on its SDA wire): the reset then the rest with CS held
+was never heard, at 1 MHz or 16 MHz, however long the wait; with CS lifted once after the reset every command
+was. So the start-up now lets go of the screens after each reset (`firmware/bench-test/src/SlowWake.h`, which
+also sends the start-up again at the program's own speed, because the Adafruit library sends it at 32 MHz
+whatever speed is set). **Never send the reset command and carry on with CS held.** Proven on one screen on the
+bench; the 18 screens through the chips use the same code and are not tried until the plywood board is. The
+**screen finder** (`GigRig-Controller-ScreenFinder.hex`, `linux/teensy-load.sh finder`, same wiring as one bench
+screen) is kept for a screen that still draws nothing: it tries the usual ways of talking to it in turn, six
+seconds each, and the way that works fills the screen with a colour and its own big number (`src/ScreenFinder.cpp`
+lists them).
 
 ## The piezo pad on the Teensy
 
@@ -60,7 +99,7 @@ Everything meets at one point, P (one free row of the breadboard):
 | 1 MΩ resistor | P | GND |
 | Diode 1 (1N4148) | plain end at P | stripe end to 3.3V |
 | Diode 2 (1N4148) | stripe end at P | plain end to GND |
-| 10 kΩ resistor | P | pin 14 (A0) |
+| 10 kΩ resistor | P | pin 22 (A8) |
 
 A stomp is sent to the computer as MIDI note 60 on channel 10 with a strength from 1 to 127,
 which is what the SPD::ONE Kick sends, with the height of the spike beside it. The Teensy names
@@ -81,7 +120,7 @@ well, so the app's self-test checks it on every build. `main.cpp` only reads the
 messages to USB.
 
 **The pin in the finished board.** Decided by Tom on 28 Nov 2026 and built into the board program:
-the pad keeps pin 14 (A0). Read one pin each, the footswitches, knobs and screens would fill all 42
+the pad has pin 22 (A8; pin 14 until 17 Dec 2026, see below). Read one pin each, the footswitches, knobs and screens would fill all 42
 of the Teensy's easy pins and leave the pad nothing. So footswitches 1 to 16 are read by one small
 chip (an MCP23017) over two wires, which hands back fourteen pins: one for the pad, one for the sense wire (4 Dec 2026), two for the screen dimmers and one for the power sense wire (5 Dec 2026), nine spare.
 The whole map is below, under "The controller's pin map".
@@ -110,7 +149,7 @@ and loaded the same way. It is the same code built with `GIGRIG_BOARD` (the `boa
 - **Its own check, with no app:** while the sample pages are showing, a footswitch press shows
   **SW n pressed** on that switch's own screen, and a knob shows **ENC n** with its running count
   on screen 1. So one walk along the board proves every switch, its screen and its wiring.
-- The pad is as on the bench (pin 14), and works beside the switches and knobs: it is read by its
+- The pad is as on the bench (pin 22), and works beside the switches and knobs: it is read by its
   own timer, ten thousand times a second, whatever the rest of the program is doing.
 
 ### The controller's pin map
@@ -133,11 +172,12 @@ a pin only moves with his say-so.
 | 11 | screens' SDA, and the first chip's data in |
 | 12 | nothing wired, but kept by the Teensy for the screen wires: do not use |
 | 13 | screens' SCL, and the chips' clock |
-| **14 (A0)** | **the kick pad**, through its 10 kΩ resistor |
-| 15, 16, 17 | spare (can measure a voltage) |
+| 14, 15, 16, 17 | spare (can measure a voltage); 16 is the pad's next choice |
 | 18, 19 | the MCP23017's SDA and SCL: footswitches 1 to 16 |
 | **20** | **the power sense wire** (optional): the mains supply's DC output through a 100 kΩ resistor, with an 18 kΩ from this pin to ground (`docs/brightness.md`, "Saver by itself") |
-| 21, 22, 23 | spare (can measure a voltage) |
+| 21 | spare (can measure a voltage) |
+| **22 (A8)** | **the kick pad**, through its 10 kΩ resistor |
+| 23 | spare (can measure a voltage) |
 | 24, 25, 26 | ENC 3 (MON 2): A, B, push |
 | 27, 28, 29 | ENC 4 (SONG): A, B, push |
 | 30, 31, 32 | ENC 5 (PA/VENUE): A, B, push |
@@ -148,24 +188,25 @@ a pin only moves with his say-so.
 | 39, 41 | spare (can measure a voltage) |
 | **40 (A16)** | **the sense wire**: the screens' 3.3 V through a 10 kΩ resistor, with a second 10 kΩ from this pin to ground |
 
-That is 32 pins with a job, pin 12 held, and 9 spare: 15, 16, 17, 21, 22, 23, 35, 39,
+That is 32 pins with a job, pin 12 held, and 9 spare: 14, 15, 16, 17, 21, 23, 35, 39,
 41. Nothing is planned for the spares yet. Likely takers are the fan (a speed wire and a
 "still turning" wire), and the Bluetooth keyboard part for turning Songbook Pro's pages if that is
 built (two wires).
 
 Two things to watch for on the test board, both unproven:
 
-- **The pad sits beside the screens' clock.** Pin 14 is next to pin 13 on the Teensy's edge. If the
-  pad's readings jump while the screens are being redrawn (the Kick pad tab's report shows knocks
-  that did not count), the pad moves to pin 22, which has spare pins on both sides: one number in
-  `BoardPins.h` (`pad`), one wire on the board. The file already names 22 as the second choice.
+- **The pad was moved away from the screens' clock** (17 Dec 2026, Tom's first bench test). On pin 14,
+  next to pin 13, the pad counted a soft hit (strength 10 to 15) every 42 ms with nobody touching it:
+  each hit redraws screen 1, and the redraw's clock made the next hit. It is now on pin 22, with spare
+  pins on both sides; `BoardPins.h` refuses to build with the pad beside the clock. If 22 is ever
+  disturbed too, the next choice is 16 (`padSecondChoice`): one number, one wire.
 - **A stomp on a footswitch shakes the board.** The pad's **Counts from** level has to sit above
   what a hard press on the nearest switch makes. If no level does both jobs, the controller can
   stop listening to the pad for a moment after a switch closes; it reads both now, so that is a
   small change in `firmware/shared/PadMessages.h`, but it waits for Tom's numbers from the real board.
 
-**The screens' power.** With more than three screens the backlights are too much for the
-Teensy's 3.3V pin: the screens take 3.3 V from a separate regulator (a Pololu D24V22F3 fed by a
+**The screens' power.** One screen may run from the Teensy's 3.3V pin; with more than one the
+backlights are too much for it: the screens take 3.3 V from a separate regulator (a Pololu D24V22F3 fed by a
 phone charger), sharing only ground with the Teensy. The finished board needs its own 3.3 V rail
 for the same reason (design doc, Power).
 
@@ -223,7 +264,8 @@ A guided test of the plywood test board, one part at a time, as you wire it. It 
 the phone and tablet page: **Rig**, then **Board check**, near the bottom. Prop the tablet
 beside the board in landscape. It needs this build of the app **and** the board program
 (`GigRig-Controller-Board.hex`) from the same release on the Teensy; an older board program, or
-the bench one, is told apart and you are asked to load the new one.
+the bench one, is told apart and you are asked to load the new one. On the rig computer `linux/teensy-load.sh` loads the matching one
+("Loading a program from the rig computer", above).
 
 **Nothing in it can hurt a gig.** With the page shut the app asks the controller nothing, sends
 the small screens nothing and counts nothing. With the page open, the board's footswitches and

@@ -55,7 +55,7 @@ xvfb-run -a build/GigRig_artefacts/Release/GigRig --self-test result.txt
 ```
 
 The whole self-test takes a few minutes. While working on one part,
-`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`) in front of the
+`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `looper`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`) in front of the
 last line runs only that part's checks. CI always runs all of them.
 
 Real audio and MIDI are proven only on Tom's hardware.
@@ -87,7 +87,7 @@ Real audio and MIDI are proven only on Tom's hardware.
   with it on sends what a CQ-wired rig sends, sample for sample** (check, part `inputs`). Same day: the **emergency rate switch** (`audio.rate`,
   96k / 64 or 48k / 32, remembered, refused while recording, soundchecking or testing; `AudioEngine::switchRate`, set by the Audio tab) and the
   **output routing** (`ScarlettPreamps::routeOutputs`: on an 18i16 analogue outputs 1 to 8 are made to play PCM 1 to 8, OUT 1 to 4 and the in-ears,
-  so the unit's mixer and its Direct monitor never reach an output; on firmware 3.0 the first stream after a start is unclean, so the app opens a Scarlett once more 1.5 s after its first open (`reopenScarlettIfDue`, report "Start-up reopen:"), and each monitor group's (Main, Alt) source for outputs 1 to 8 is pinned to PCM N too, and a monitor knob or Master 20 dB or more down is a warning; looked at again every 2 s, a change on the unit is put back and warned about
+  so the unit's mixer and its Direct monitor never reach an output, and since 14 Dec 2026 its S/PDIF output plays PCM 9 and 10, the **phone feed** (the recording mix at its own level, `Mixer::setPhone`/`addPhone`, kept in `mixer.txt` keys `phone=`/`phonedb=`: never rename; outputs past the eight returns, never on a CQ; `docs/recording.md`, "The phone feed"; **on, off or at any level it must change no sample on any other output**, a check); on firmware 3.0 the first stream after a start is unclean, so the app opens a Scarlett once more 1.5 s after its first open (`reopenScarlettIfDue`, report "Start-up reopen:"), and each monitor group's (Main, Alt) source for outputs 1 to 8 is pinned to PCM N too, and a monitor knob or Master 20 dB or more down is a warning; looked at again every 2 s, a change on the unit is put back and warned about
   (`PreampBackend::warning`, rig warnings); nothing else of the unit's routing touched; report "Headphone sockets:", never rename). **A channel's
   Gain, Inst and 48V are sent only under the input layout they were set under** (`MixChannelSetup::preampLayout`, act key `preamplayout=`,
   `PreampControl::belongsHere`; an act without it = straight): the W1 saw an old act's Gain land on another socket. Proven on the W1 on build 430
@@ -112,6 +112,10 @@ Real audio and MIDI are proven only on Tom's hardware.
   `wifi.hotspot` (a 4-hour `try`, comes back by itself) and `wifi.home` (`seek-home`: **leaves the hotspot only if the home Wi-Fi is seen and joins;
   otherwise the hotspot comes straight back**, Tom: never strand the tablet at a gig).
 - **Looking live** (Tom's idea, 9 Dec 2026): a Claude session on the rig itself runs `linux/spike-look.sh` (looks only; `--deep` with sudo adds the kernel's stall detector and a trace) while the app plays. The brief, what may be tried live and each way back: `docs/health-warning.md`, "Looking live on the rig computer". One change at a time; nothing is a fix until it is in a script or the app, through a pull request.
+- **The board's screen** (the Newhaven 10.1 inch, 1024 x 600, mounted turned round; 15 Dec 2026): `linux/board-screen.sh --on-start`
+  turns its picture and touch upside down (`xrandr`, `xinput map-to-output`, again at each log-in and plug-in), opens the page only on
+  it and closes it when it is unplugged; a screen bigger than 1280 x 800 is never taken for it or turned (CI: `linux/board-screen-test.sh`).
+  The W1 has one HDMI socket. Settings `~/gigrig/board-screen.txt` (words `turn`, `zoom`, `output`, `touch`: never rename).
 - Updates: `linux/update.sh` (the **Gig Rig: update** icon) fetches, self-tests and switches a build with no `sudo`; it never closes the running app without a yes. A fresh computer: `linux/bootstrap.sh`. The phone as break music: `linux/break-music.sh` (optional, unproven on hardware).
 - The desktop runs X11, so `import -window root shot.png` (ImageMagick) or
   `gnome-screenshot -f shot.png` can show what is on screen.
@@ -157,7 +161,7 @@ a vocal): the fader is the send to one monitor only, after all its own processin
 reverb, a fill or the recording mix, and silent unless that monitor is ticked **IEM** (`inears`) and the ordinary
 channel on its socket is on (Tom, 30 Nov 2026: both start on and come in by themselves); drawn teal; its own reverb
 (`iemVerb`, section `[channel N in-ear reverb]`) is heard only there. IEM makes a monitor stereo on its pair (`setMonitorInEars`).
-**Fill 1 and Fill 2** (outputs 3 and 4, on no socket by default, saved with the venue): follow the main mix (since 10 Dec 2026 taken
+**A monitor can follow the main mix** (Tom, 14 Dec 2026, one wedge for a duo; `docs/mixer.md`, "One wedge for a duo"): `MixOutputSetup::follow` on a monitor (starts false; a monitors set-up without `source=` reads as false), the main mix at the fills' tap (`fohTap`) with the monitor's own chain and level; **never the FOH fader, the main's EQ/limiter/level, break music or the tuner's whole-mix silence** (checks). **Fill 1 and Fill 2** (outputs 3 and 4, on no socket by default, saved with the venue): follow the main mix (since 10 Dec 2026 taken
 before the main output's EQ, see "The FOH fader" below) with their own EQ, speaker delay (set in metres, plus `fillLeadMs`) and level, or take their own sends (an aux or sub).
 **What an act and a venue recall** (Tom's decision, 4 Dec 2026; `docs/mixer.md` has the section): **the act is the mix, everything before the
 main fader** (every channel with its names and every send, the main output's compressor, bus compressor and tape, section
@@ -353,6 +357,9 @@ edit it by hand). Looks only. Tom: it may look exactly like a classic desk, but 
 their side (`GR.sideFader`), Level is one big hi-fi knob (`GR.masterKnob`) that the Adjust knob has as soon as its page opens; two quick taps (`GR.onDoubleTap`) or Reset put one back. Looks only: the same orders.
 **The limiter's lamps** (10 Dec 2026, Tom's ask): an output's limiter face has a row of ten lamps for its gain reduction (`ladder` in `remote/gear.js`, live `mix.olim`, `Mixer::outputLimiterDb`, which on the main output also reads the break music's own copy of the limiter). It only reads a figure the limiter already keeps.
 **Compact pedal faces** are drawn in two steps like the real box (deck of knobs, then the body with the big rubber pad; `.gf-deck`, `.gf-body`, `.gf-plate` in `remote/app.css`).
+**The looper's other inputs** (Tom, 14 Dec 2026; `docs/remote.md`, "Any input by its channel name"): a track's **In** lists every mixer input
+by its channel strip's name now ("Bianca vocal"), but a track keeps one by its rig socket (`rcSocketBit`, file word `socket N`: never rename), never by
+the name; an act without it leaves the layout alone and the track records silence there (checks, parts `looper` and `remote`).
 **The Switches screen** (Tom, 12 Dec 2026; `docs/remote.md`, "The Switches screen"): every switch's job, looper and effects, in one
 place (`remote/switches.js`, its own button on the rail). It has no orders of its own: the looper half is Build's draft (`GR.loopKit`), the effects half
 the switch rows (`GR.fxSwKit`); Build's and Effects' own Switches pages are gone. **A looper change is tried at once only while no loop is
@@ -504,7 +511,7 @@ until Tom says so. It is a test program, not the final board's controller progra
 reads 18 footswitches (16 on an MCP23017, two straight to the Teensy) and 6 knobs. **The count is 18 and 18: every footswitch has a screen, PAGE too** (checked 7 Dec 2026). The messages and the switch and knob logic are one shared
 file, `firmware/shared/BoardControls.h` (only add numbers), checked by `src/BoardSelfTest.cpp` (part `board`).
 Every pin of the controller is in `firmware/shared/BoardPins.h` (3 Dec 2026): sixteen footswitches on the MCP23017 leave the kick pad
-pin 14, the sense wire pin 40 (the screens' 3.3 V through two 10 k resistors, read only while the board check asks), the two screen dimmers pins 6 and 7 and the power sense wire pin 20 (5 Dec 2026, optional wires) and nine pins spare; a clash stops the build; the table is `docs/bench-test.md`, "The controller's pin map" (keep the file,
+pin 22 (14 until 17 Dec 2026: beside the screens' clock it counted every redraw as a hit), the sense wire pin 40 (the screens' 3.3 V through two 10 k resistors, read only while the board check asks), the two screen dimmers pins 6 and 7 and the power sense wire pin 20 (5 Dec 2026, optional wires) and nine pins spare; a clash stops the build; the table is `docs/bench-test.md`, "The controller's pin map" (keep the file,
 that table and Tom's test board page in step; once Tom has soldered, a pin moves only with his say-so).
 The app takes them in `src/BoardInput.*` (every board switch is a pedal switch, `src/Pedal.h`
 `pedalSwitchForBoardSwitch`: eleven on the RC-600's numbers, SW 8 tuner, SW 9 tap and FX B to E the board's own, 11 to 16) and `src/BoardKnobs.*` (ENC 5 the venue knob, ENC 6 the board screen's Adjust knob

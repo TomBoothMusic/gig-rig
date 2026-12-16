@@ -62,8 +62,9 @@ const hue = (el, colour) => { if (colour) { el.classList.add ('tinted'); el.styl
 /** "T1 Acoustic + Stomp" style names for a track's inputs. */
 const inputsShort = (inputs) =>
 {
-    const names = GR.state.sources.filter ((s) => inputs & s.bit).map ((s) => cap (s.name));
-    if (names.length > 2 && names.length === GR.state.sources.length) return 'Every input';
+    const names = GR.loopSources (inputs).filter ((s) => inputs & s.bit).map (GR.sourceLabel);
+    const own = GR.state.sources.filter ((s) => s.own);             // Tom's own five
+    if (names.length > 2 && own.every ((s) => inputs & s.bit) && names.length === own.length) return 'Every input';
     return names.length ? names.join (' + ') : 'No input';
 };
 
@@ -210,7 +211,7 @@ function home (root, d)
             h ('b', { text: 'T' + (i + 1) }),
             h ('span', { class: 'btile-in', text: used ? inputsShort (t.inputs) : 'Unused' }),
             h ('small', { text: used ? barsText (t.bars) + (lanes > 1 ? ' · ' + lanes + ' lanes' : '') : t.inputs ? 'No switch' : 'No input' }),
-            h ('span', { class: 'btile-dots' }, s.sources.filter ((x) => t.inputs & x.bit).map ((x) => h ('i', { style: { background: sourceColour (x.name) } })))), trackColour (i));
+            h ('span', { class: 'btile-dots' }, GR.loopSources (t.inputs).filter ((x) => t.inputs & x.bit).map ((x) => h ('i', { style: { background: sourceColour (x.name) } })))), trackColour (i));
     };
 
     const nav = (label, sub, page) => hue (h ('button', { class: 'bnav', onclick: () => page.kind === 'switches' ? GR.openSwitches() : go (page) }, h ('b', { text: label }), h ('small', { text: sub }), h ('span', { class: 'bnav-go', text: '›' })), pageColours[page.kind]);
@@ -245,7 +246,8 @@ function trackPage (root, d, i)
             lanes === 0 ? 'No input' : lanes === 1 ? '1 lane' : Math.min (lanes, s.maxLanes) + ' lanes',
             GR.stepButtons (i, 6, (to) => go ({ kind: 'track', i: to }), 'track')),
         section ('In',
-            picks ('sources', s.sources.map ((src) => pick (cap (src.name), !! (t.inputs & src.bit), () => set ((x) => { x.inputs ^= src.bit; }), { colour: sourceColour (src.name), cls: 'own' }))),
+            picks ('sources', GR.loopSources (t.inputs).map ((src) => pick (GR.sourceLabel (src), !! (t.inputs & src.bit), () => set ((x) => { x.inputs ^= src.bit; }),
+                { colour: sourceColour (src.name), cls: 'own' + (src.off || src.gone ? ' dim' : ''), sub: src.gone ? 'Not in act' : src.off ? 'Off' : '' }))),
             lanes > s.maxLanes ? h ('div', { class: 'note', text: lanes + ' sockets, ' + s.maxLanes + ' lanes max: the last share a lane.' }) : null),
         section ('Length',
             picks ('lengths', lengths.map ((b) => pick (b === 0 ? 'Free' : String (b), t.bars === b, () => set ((x) => { x.bars = b; }))))),

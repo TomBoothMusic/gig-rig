@@ -152,6 +152,12 @@ public:
     bool isOpen() const noexcept                { return device != nullptr || simulated; }
     DeviceChoice currentChoice() const          { return choice; }
     bool isCQ() const noexcept                  { return deviceIsCQ; }
+    /** True while the Scarlett's start-up reopen (see `open`) has still to come. It prepares the looper again, which empties every
+        track, so crash recovery waits for it before it puts loops back (the W1, 14 Dec 2026: the loops came back at 0.03 s and
+        were wiped at 1.5 s while every screen said "1 loop is back"). */
+    bool startUpReopenDue() const noexcept      { return scarlettReopenAt != 0 || reopenHeldForTest; }
+    /** The self-test's stand-in for a Scarlett's reopen still to come (a simulated device never has one). */
+    void holdStartUpReopenForTest (bool held) noexcept  { reopenHeldForTest = held; }
     /** Words for the screen and the report when the buffer is big enough to hear as lateness
         (over 256 samples). Empty when it is fine. */
     juce::String slowBufferWarning() const;
@@ -361,6 +367,7 @@ private:
     static constexpr int scarlettReopenAfterMs = 1500;
     juce::uint32 scarlettReopenAt = 0;
     bool scarlettReopened = false;
+    bool reopenHeldForTest = false;
     juce::String scarlettReopenNote;
     int dropoutTotal() const;
     void startRow();

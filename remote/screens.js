@@ -52,9 +52,27 @@ GR.codeFor = (fn, track) =>
     return track >= 0 ? track * 26 + fn.index + 1 : 157 + fn.index;
 };
 
+/** The looper's inputs for a track: Tom's own five, every other mixer input (named as its channel strip is now: "Bianca
+ *  vocal"), and any socket the track holds that no channel of this act is on (by its In name, "gone": it records silence).
+ *  Since 14 Dec 2026 a track can hold any socket by its number (bit 1 << (8 + socket - 1), src/Looper.h). */
+GR.loopSources = (inputs) =>
+{
+    const known = GR.state.sources || [];
+    const all = known.slice();
+    for (let k = 0; k < 16; ++k)
+    {
+        const bit = 1 << (8 + k);
+        if ((inputs & bit) && ! known.some ((s) => s.bit === bit))
+            all.push ({ bit, name: 'socket ' + (k + 1), label: GR.inName (k + 1), socket: k + 1, gone: true });
+    }
+    return all;
+};
+/** What a source is called on the screens. */
+GR.sourceLabel = (s) => s.label || (s.name.charAt (0).toUpperCase() + s.name.slice (1));
+
 GR.sourceNames = (inputs) =>
 {
-    const names = GR.state.sources.filter ((s) => inputs & s.bit).map ((s) => s.name);
+    const names = GR.loopSources (inputs).filter ((s) => inputs & s.bit).map ((s) => s.label || s.name);
     return names.length ? names.join (' + ') : 'nothing';
 };
 
@@ -70,12 +88,16 @@ GR.inChoices = (count) =>
 };
 
 /** How many loops side by side a track keeps: one for each socket it listens to. */
-GR.lanesFor = (inputs) => new Set (GR.state.sources.filter ((s) => inputs & s.bit).map ((s) => s.socket)).size;
+GR.lanesFor = (inputs) => new Set (GR.loopSources (inputs).filter ((s) => inputs & s.bit).map ((s) => s.socket)).size;
 
 const stateWords = ['Empty', 'Waiting', 'Recording', 'Finishing', 'Playing', 'Overdubbing', 'Stopping', 'Stopped'];
 const stateClass = ['empty', 'armed', 'rec', 'rec', 'play', 'dub', 'stopping', 'stopped'];
 
 // ---------------------------------------------------------------- Looper
+
+// The purple words under a switch saying what the effects do with it (Tom, 14 Dec 2026: too small to read on the board's
+// screen). Near the size of the white looper words; only a long text steps down a size or two, so it still fits the tile.
+GR.fxTextSize = (text) => text.length > 44 ? ' longer' : text.length > 26 ? ' long' : '';
 
 GR.screens.looper = (root) =>
 {
@@ -109,7 +131,7 @@ GR.screens.looper = (root) =>
                                   onpointerdown: (ev) => GR.switchDown (ev, sw), oncontextmenu: (ev) => ev.preventDefault() },
             h ('span', { class: 'pad-n', text: GR.padNumber (sw) }),
             whoEl, fnEl,
-            use ? h ('span', { class: 'pad-fx', text: use }) : null);
+            use ? h ('span', { class: 'pad-fx' + GR.fxTextSize (use), text: use }) : null);
         pads[sw] = { el, fnEl, whoEl, was: null };
         return el;
     };
@@ -337,7 +359,18 @@ const chainPage = (items, picked, pick) =>
         h ('nav', { class: 'rail', 'aria-label': 'The signal chain, top to bottom' }, items.map ((it, i) =>
             h ('button', { class: 'rail-item' + (i === picked ? ' on' : '') + (it.on === false ? ' off' : ''), 'aria-current': i === picked ? 'true' : null, onclick: () => pick (i) },
                 icon (it.ico), h ('span', { text: it.label }), it.on === undefined ? null : h ('i', { class: 'rail-led' })))),
-        h ('div', { class: 'pane' }, h ('h3', { class: 'pane-title', text: items[picked].title || items[picked].label }), items[picked].build()));
+        paneOf (items[picked]));
+
+/** The picked item's page. An EQ's picked band and its Freq / Gain / Q buttons go up beside the page's title (Tom, 14 Dec 2026:
+    one row less to scroll on the board's screen); a narrow screen wraps them under it. Not while the EQ fills the screen. */
+const paneOf = (it) =>
+{
+    const body = it.build();
+    const title = h ('h3', { class: 'pane-title', text: it.title || it.label });
+    let readout = null;
+    [].concat (body).forEach ((el) => { if (! readout && el && el.querySelector) readout = el.querySelector ('.eq-wrap:not(.eq-full) > .eq-readout'); });
+    return h ('div', { class: 'pane' }, readout ? h ('div', { class: 'pane-head' }, title, readout) : title, body);
+};
 
 /** One block of a chain as a chain page item: its controls are always open, with nothing to unfold. */
 const blockItem = (key, block, o, after) =>
@@ -1012,8 +1045,12 @@ function outputItems (o)
                 // The MON knob on the board (Tom, 11 Dec 2026): it turns the wedge or this monitor's in-ears. Only there while the in-ears are.
                 out.hasEars ? h ('div', { class: 'param' }, h ('label', { text: 'Knob' }),
                     GR.select ([{ id: 0, label: 'Wedge' }, { id: 1, label: 'IEM' }], out.knobEars ? 1 : 0, (v) => { out.knobEars = v === '1'; setOut ('knob', out.knobEars); }, 'Knob')) : null,
+                // Feed (Tom, 14 Dec 2026: one wedge for a duo): its own sends, or the main mix's balance as front of house gets it,
+                // with this monitor's own EQ and level. Its in-ears keep their own sends either way.
+                h ('div', { class: 'param' }, h ('label', { text: 'Feed' }),
+                    GR.select ([{ id: 0, label: 'Own sends' }, { id: 1, label: 'Main mix' }], out.follow ? 1 : 0, (v) => { out.follow = v === '1'; setOut ('follow', out.follow); }, 'Feed')),
                 // Pre or Post is each channel's own choice now, under the send's fader on the channel's Sends page (Tom, 7 Dec 2026).
-                h ('p', { class: 'hint', text: 'Pre or Post: under each send, on the channel\'s Sends page.' }) ] : null,
+                ! out.follow ? h ('p', { class: 'hint', text: 'Pre or Post: under each send, on the channel\'s Sends page.' }) : null ] : null,
             // In-ears 1 or 2: the in-ear side of one monitor. Its in-ear channels on and off.
             out.ears ? [
                 h ('p', { class: 'hint', text: (out.connected ? 'Always on. ' : '') + ((m.outputs[out.ears] || {}).name || 'Monitor ' + out.ears) + '\'s sends, with its IEM ch.' }),
@@ -1788,6 +1825,16 @@ function recMixItems()
     })), [
         { ico: 'level', label: 'Level', title: 'Rec mix level', build: () => [
             recMaster (r.level, (v) => { r.level = v; GR.sendValue ('reclevel', { op: 'rec.set', key: 'level', value: v }); }) ] },
+    ], r.phone === undefined ? [] : [
+        // The phone feed (14 Dec 2026): this mix, after its Level, to the USB OUT socket at its own level (docs/recording.md).
+        { ico: 'level', label: 'Phone', title: 'Phone out', build: () => [
+            h ('div', { class: 'fader-row' },
+                GR.valueFader ({ id: 'phoneDb', label: 'Phone', unit: 'dB', min: r.phoneMin, max: r.phoneMax, def: -12 }, r.phoneDb,
+                    (v) => { r.phoneDb = v; GR.sendValue ('recphone', { op: 'rec.set', key: 'phoneDb', value: v }); }),
+                h ('div', { class: 'fader-side' },
+                    h ('button', { class: 'btn' + (r.phone ? ' on' : ''), 'aria-pressed': r.phone ? 'true' : 'false',
+                                   onclick: () => { r.phone = ! r.phone; GR.send ({ op: 'rec.set', key: 'phone', value: r.phone }, true); GR.render(); } }, r.phone ? 'On' : 'Off'))),
+            r.phoneOut ? null : h ('p', { class: 'hint', text: 'Scarlett 18i16 only (S/PDIF out).' }) ] },
     ]);
 }
 

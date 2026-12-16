@@ -139,6 +139,30 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                  && state["songs"].size() == book.numEntries() && state["layout"]["tracks"].size() == numLoopTracks && state["layout"]["banks"][1].size() == 9
                  && state["mixer"]["channels"].size() == numMixChannels && state["effects"]["chains"].size() > 0 && state["functions"].size() == (int) layout::functionChoices().size(),
                "remote: the state the page is given has the songs, the looper layout, the effects chains and the mixer");
+        {
+            // The Build page's inputs (Tom, 14 Dec 2026): every other mixer input, named as its channel strip is now, kept by its socket.
+            const auto findBit = [&api] (int bit)
+            {
+                const auto st = api.state();
+                if (const auto* list = st["sources"].getArray())
+                    for (const auto& src : *list)
+                        if ((int) src["bit"] == bit)
+                            return src;
+                return juce::var();
+            };
+            const auto duo = findBit (rcSocketBit (0));
+            const bool named = duo.isObject() && duo["label"].toString() == "Duo vocal" && (int) duo["channel"] == 6 && (bool) duo["off"]
+                               && (int) duo["socket"] == 1 && ! findBit (rcSocketBit (5)).isObject();     // socket 6 is Tom's own vocal, listed once
+            auto ch = engine.mixer().setup().channel[5];
+            ch.name = "Bianca vocal";                   // as the page's mix.name does (not sent here: the commands below are counted)
+            engine.mixer().setChannel (5, ch);
+            const auto after = findBit (rcSocketBit (0));
+            check (named && after["label"].toString() == "Bianca vocal" && (int) after["bit"] == rcSocketBit (0),
+                   "remote: the Build page lists the duo partner's inputs by their channel names, and a renamed channel keeps its place in a layout");
+            ch.name = "Duo vocal";
+            engine.mixer().setChannel (5, ch);
+        }
+
         check (has (live, { "looper", "load", "late", "open" }) && live["looper"]["tracks"].size() == numLoopTracks && ! live.hasProperty ("mix"),
                "remote: the live part has the six tracks, and no mixer meters while the mixer is off");
 
@@ -573,6 +597,22 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                 cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"recPan\",\"value\":-0.5}");
                 cmd ("{\"op\":\"mix.fx\",\"f\":0,\"key\":\"recLevel\",\"value\":-3}");
                 cmd ("{\"op\":\"rec.set\",\"key\":\"level\",\"value\":-2}");
+            }
+
+            // The phone feed (14 Dec 2026): switched and levelled from the Record screen, kept by the rig and not the act.
+            {
+                const auto actBefore = mixer.setup().rec.levelDb;
+                const bool offOk = fine (cmd ("{\"op\":\"rec.set\",\"key\":\"phone\",\"value\":false}"));
+                const bool dbOk = fine (cmd ("{\"op\":\"rec.set\",\"key\":\"phoneDb\",\"value\":-20}"));
+                const auto st = api.state()["mixer"]["rec"];
+                const bool shown = ! (bool) st["phone"] && std::abs ((double) st["phoneDb"] + 20.0) < 0.01 && ! (bool) st["phoneOut"]
+                                   && (double) st["phoneMin"] == (double) Mixer::phoneMinDb && (double) st["phoneMax"] == (double) Mixer::phoneMaxDb;
+                cmd ("{\"op\":\"rec.set\",\"key\":\"phoneDb\",\"value\":50}");
+                const bool held = std::abs (mixer.phoneDb() - Mixer::phoneMaxDb) < 0.01f;
+                cmd ("{\"op\":\"rec.set\",\"key\":\"phone\",\"value\":true}");
+                cmd ("{\"op\":\"rec.set\",\"key\":\"phoneDb\",\"value\":" + juce::String (Mixer::phoneStartDb) + "}");
+                check (offOk && dbOk && shown && held && mixer.phoneOn() && std::abs (mixer.setup().rec.levelDb - actBefore) < 0.001f,
+                       "remote: the phone feed is switched and its level set from the Record screen (held to its range), the page is told whether this interface has somewhere for it, and the act's recording mix is untouched");
             }
 
             const bool refused = ! fine (cmd ("{\"op\":\"rec.stop\"}"));
@@ -1035,10 +1075,14 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                           && (int) api.state()["mixer"]["outputs"].size() == numMixOutputs && api.state()["mixer"]["outputs"][6]["name"].toString() == "In-ears 2"
                           && (int) api.state()["mixer"]["outputs"][6]["ears"] == 2 && ! (bool) api.state()["mixer"]["outputs"][6]["isFill"];
             const auto& now = mixer.setup();
-            const bool refused = ! fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"inEars\",\"value\":true}")) && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"follow\",\"value\":false}"));
-            check (iemSet && earsOn && shown && own && refused && ! now.output[3].follow && now.output[3].preFader && std::abs (now.channel[0].fillDb[0] + 3.0f) < 0.01f
+            const bool refused = ! fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"inEars\",\"value\":true}")) && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"follow\",\"value\":false}"))
+                                 && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":5,\"key\":\"follow\",\"value\":true}"));
+            // A monitor may follow the main mix since 14 Dec 2026 (one wedge for a duo); put back to its own sends after.
+            const bool monFollows = fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"follow\",\"value\":true}")) && mixer.setup().output[1].follow
+                                    && fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"follow\",\"value\":false}")) && ! mixer.setup().output[1].follow;
+            check (iemSet && earsOn && shown && own && refused && monFollows && ! now.output[3].follow && now.output[3].preFader && std::abs (now.channel[0].fillDb[0] + 3.0f) < 0.01f
                      && std::abs (now.fx[0].fillDb[1] + 9.0f) < 0.01f && (bool) api.state()["mixer"]["outputs"][3]["isFill"],
-                   "remote: the page makes a channel an in-ear channel, sets a monitor to in-ears (the channel then shows as live), puts a fill on its own sends with a channel's and an effect's send to it, and the main cannot be in-ears nor a monitor a fill");
+                   "remote: the page makes a channel an in-ear channel, sets a monitor to in-ears (the channel then shows as live), puts a fill on its own sends with a channel's and an effect's send to it, and the main cannot be in-ears nor follow, nor an in-ears output follow, while a monitor can follow the main mix and go back to its own sends");
             // 30 Nov 2026: in-ears also makes the monitor stereo on its pair; the in-ear channel's own reverb.
             const bool stereo = ! mixer.setup().output[1].mono && mixer.setup().output[1].pair;
             const bool verb = fine (cmd ("{\"op\":\"mix.ch\",\"c\":7,\"key\":\"iemVerb\",\"value\":true}"))

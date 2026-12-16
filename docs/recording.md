@@ -107,6 +107,35 @@ recording mix costs no processing at all unless it is being recorded.
 It is saved with the **act** (it is a balance of that act's channels). An act saved before
 this build has no recording mix in it and leaves the one in use alone.
 
+## The phone feed
+
+Built 14 Dec 2026 (Tom's ask: film a gig on a phone with the board's sound). **Not tried on the unit or a phone
+until Tom says so.**
+
+The recording mix, after its own EQ, compressor, limiter and Level, also goes to the **USB OUT** socket on the
+board's left wall, so a phone plugged in there records it as its microphone while it films. The rig never needs
+to be recording for it.
+
+- **The road:** the app sends it on the computer's outputs 9 and 10 (PCM 9 and PCM 10, past the rig's eight
+  returns). The rig sets the Scarlett 18i16 to play those out of its coaxial **S/PDIF** output, and checks it
+  every two seconds like OUT 1 to 4 and the in-ears (a change made on the unit is put back). Inside the box a
+  small S/PDIF-to-analogue board, two resistors and a USB "line in" board take it to the USB OUT socket.
+  The USB board keeps its own clock, so the rig stays at 96 kHz whatever the phone wants.
+- **Phone** (the Record screen's recording mix, its last page): one fader, **-40 to +12 dB, starting at -12 dB**,
+  and **On / Off**. It is the gain staging into the phone: a phone's input clips well below the rig's full
+  level, so set it once with the phone recording a loud song, as high as the phone's meter allows without
+  touching the top. Moving it changes nothing else: not the recording mix's own Level, the file, the room or
+  any monitor.
+- **Kept by the rig, not the act or venue** (the level suits the phone's input, the same at every gig), in the
+  settings folder's `mixer.txt` (keys `phone=`, `phonedb=`: never rename). A rig that has never set it starts
+  **on at -12 dB**.
+- **Only the Scarlett 18i16** carries it. On any other interface the page says so and nothing is sent. With
+  the mixer off there is no recording mix, so the phone hears nothing.
+- **Which phones:** an iPhone's own Camera takes a USB microphone. Tom's Galaxy S21 Ultra: Samsung Camera, Pro
+  Video, the microphone choice USB (some S21 Ultras show it greyed out; the free Blackmagic Camera app is the
+  fallback). Test with a USB board on the phone before the socket is fitted.
+- **It only sends.** The phone's own sound comes into the rig by Bluetooth (`docs/break-music.md`).
+
 ## With the mixer off
 
 The recorder still works, but there is less to record: each channel's socket, plain or after
@@ -117,7 +146,10 @@ mixes, because with the mixer off the app is not mixing. Switch the mixer on for
 
 The **RECORDING** part (inside the mixer's part) says whether it is recording, how long, where,
 whether any samples were lost, the files Record would write now, the room left on the drive,
-and each channel's record point and its place in the recording mix.
+and each channel's record point and its place in the recording mix. Its last line, **Phone feed:**, says whether the
+phone feed is on, its level, and where it goes (or that this interface has nowhere for it). The Scarlett's
+**Headphone sockets:** line (the interface part) ends by saying whether its S/PDIF output plays PCM 9 and 10,
+or **PHONE FEED NOT ROUTED** and why.
 
 ## Virtual soundcheck
 
@@ -236,7 +268,8 @@ Two small files in a recording's folder are the memory of this: `Keep.txt` and
 | File | What it is |
 | --- | --- |
 | `src/MixRecorder.*` | The files. `write` (audio thread) only queues; a background thread writes. |
-| `src/Mixer.*` | The tap points (`RecordPoint`), `MixRecordSetup`, the recording mix bus (`RecOut`, only worked on while `rec.wants (recSlotMix)`), `recordTracks`, `recordRoom`, `recordWithoutMixing` (mixer off), `recordingReportText`. |
+| `src/Mixer.*` | The tap points (`RecordPoint`), `MixRecordSetup`, the recording mix bus (`RecOut`, only worked on while `rec.wants (recSlotMix)` or the phone feed is live), `recordTracks`, `recordRoom`, `recordWithoutMixing` (mixer off), `recordingReportText`. The phone feed: `setPhone`, `setPhoneOutput`, `addPhone` (called by `AudioEngine` after `addOutputs`, never on a CQ). |
+| `src/ScarlettPreamps.*` | `routeOutputs` pins the 18i16's S/PDIF output to PCM 9 and 10 for the phone feed; `phoneOutputFor` says which interface gets it. |
 | `src/RecordingPanel.*` | The Recording tab. |
 | `src/Soundcheck.*` | Virtual soundcheck. A reader thread fills a queue; `feed` (audio thread, first thing in `AudioEngine::processBlock`) swaps the sockets' inputs for it. |
 | `src/RecordingLibrary.*` | The recordings on the drive: list, keep, delete, clear, copy to USB (its own thread). |

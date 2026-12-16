@@ -9,7 +9,7 @@
 // 6 knobs and the screens' wires fill the Teensy's 42 easy pins, with nothing left for the pad.
 // So footswitches 1 to 16 are read by one MCP23017 chip, which talks to the Teensy over two
 // wires (pins 18 and 19). That hands back fourteen pins: the pad takes one that can measure a
-// voltage (pin 14), the sense wire, the two screen dimmers and the power sense wire have one each since, and the rest are spare.
+// voltage (pin 22 since 17 Dec 2026, was 14), the sense wire, the two screen dimmers and the power sense wire have one each since, and the rest are spare.
 //
 // Plain C++14 with no Arduino and no JUCE, like the rest of firmware/shared.
 //
@@ -28,11 +28,13 @@ constexpr int numTeensyPins = 42;       // the pins along the Teensy 4.1's two e
 
 //==============================================================================
 // The kick pad (both builds). Through its resistors and diodes, never straight to the pin.
-constexpr int pad = 14;                 // marked 14 and A0 on the Teensy
+constexpr int pad = 22;                 // marked 22 and A8 on the Teensy
 
-/** The pin to move the pad to if the screens' clock next door (pin 13) ever shows up in the
-    pad's readings: a pin that can measure, with nothing on either side of it. */
-constexpr int padSecondChoice = 22;
+/** Why 22 and not 14 (17 Dec 2026, Tom's first bench test): on pin 14, right beside the screens' clock (13),
+    the pad counted a soft hit every 42 ms with nobody touching it. Each hit redraws screen 1, the redraw's clock
+    makes the next "hit": a loop. Pin 22 has spare pins on both sides and is far from the screen wires.
+    The pin to try next if 22 is ever disturbed too: able to measure, nothing on either side of it. */
+constexpr int padSecondChoice = 16;
 
 //==============================================================================
 // The screens (both builds). The Teensy's own fast screen wires are fixed on 11, 12 and 13.
@@ -75,6 +77,14 @@ constexpr bool switchBacklightLowIsBright = true;
 constexpr bool mainScreenLowIsBright = false;
 constexpr float switchBacklightHz = 36621.09f;      // the Teensy 4.1's own speed for 4096 steps
 constexpr float mainScreenDimHz = 20000.0f;
+
+// The main screen Tom bought (Newhaven NHD-10.1-HDMI-A-RSXP-CTU, 11 Dec 2026) dims by SPEED on its PWM terminal (CN6):
+// 200 times a second dim, 2000 bright (Newhaven's engineer, 9 Dec 2026), so the pin runs at half on, half off and the
+// speed is what changes (ScreenDimmer.h, dimSpeed). Whether 3.3 V from the Teensy is enough for that terminal is not
+// known yet: see docs/brightness.md, "The Newhaven 10.1 inch". false = dim by how long it is on, at mainScreenDimHz.
+constexpr bool mainScreenDimsBySpeed = true;
+constexpr int mainScreenSlowHz = 200;
+constexpr int mainScreenFastHz = 2000;
 
 //==============================================================================
 // The power sense wire (board build; Tom's ask, 5 Dec 2026; firmware/shared/PowerSense.h, docs/brightness.md):
@@ -222,6 +232,8 @@ static_assert (boardHasNoClash(), "two jobs on one Teensy pin in the board build
 static_assert (benchHasNoClash(), "two jobs on one Teensy pin in the bench build");
 static_assert (canMeasure (pad), "the kick pad must be on a pin that can measure a voltage");
 static_assert (quietSpare (padSecondChoice), "the pad's second-choice pin must be spare, able to measure, with spare neighbours");
+static_assert (quietSpareBut (pad), "the kick pad must have spare pins on both sides of it");
+static_assert (pad != screenClock - 1 && pad != screenClock + 1, "the kick pad must never sit beside the screens' clock (it hears every redraw)");
 static_assert (quietSpareBut (screenSense), "the sense wire must be on a pin that can measure a voltage, with spare neighbours");
 static_assert (canPwm (switchBacklight) && canPwm (mainScreenDim), "the dimmer wires must be on pins the Teensy can switch fast (PWM)");
 static_assert (switchesOnChip + 2 == board::numSwitches, "every footswitch needs a pin: 16 on the chip, two on the Teensy");

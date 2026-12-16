@@ -1102,8 +1102,8 @@ std::vector<BoardCheck::Line> BoardCheck::linesAt (double t) const
             {
                 state = State::look;
                 text = "The pad's pin jumps up to " + juce::String (highest) + " of 4095 with nobody touching it (a hit counts from 80 unless you moved it).";
-                fix << "A restless pin: the 1 M resistor is missing or off ground, or the screens' clock on pin " << pins::screenClock
-                    << " next door is getting in (does it only jump while the screens redraw?). The cure for the second is moving the pad to pin "
+                fix << "A restless pin: the 1 M resistor is missing or off ground, or the screens' wires are getting in (does it only jump while the screens redraw? the clock is pin " << pins::screenClock
+                    << "). The cure for the second is moving the pad to pin "
                     << pins::padSecondChoice << ": say so in the report, it needs a new program too.";
             }
             else

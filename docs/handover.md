@@ -252,6 +252,10 @@ gigs and Tom says so**; then also the RC-600 view of the switch pages and `rcMem
 Project memory and the run sheet are the live lists; this is the picture on the day of writing.
 Latest build seen published: **build-370** (updated 12 Dec 2026 for the Scarlett lines below: **build-435**).
 
+- **The phone feed (14 Dec 2026), not tried on the unit or a phone.** The recording mix at its own level on the 18i16's
+  S/PDIF output (computer outputs 9 and 10, past the eight returns) to the USB OUT socket; `docs/recording.md`, "The phone
+  feed". Owed: the routing seen on the W1 (report "Headphone sockets:" ending "S/PDIF out plays PCM 9 and 10"), the parts,
+  and Tom's phone test (run sheet `phone-feed`).
 - **The RC-600, hidden 14 Dec 2026** (section above): remove its code for good once the new rig has done a few gigs
   and Tom says so. Until the Teensy board works, the RC-600 stays the test pedal.
 - **The FOH fader (10 Dec 2026), not tried at a gig.** One fader and mute over the main mix and both fills; a fill that
@@ -271,6 +275,14 @@ Latest build seen published: **build-370** (updated 12 Dec 2026 for the Scarlett
   Then (same day): 2.4 GHz on the quietest of 1/6/11 (5 GHz a choice; the MT7922 refused it), the password and a join code on
   the rig's own screen only, the join count from `/proc/net/arp`. Owed: one combined gig-ready test (run sheet `rig-wifi-gig`). Trap: Claude reaches the W1 over the home Wi-Fi,
   so never let the hotspot start while home is joined; test with `try`, which comes back by itself.
+- **The Newhaven 10.1 inch main screen** (shipped 14 Dec 2026, due 21 Dec): `linux/board-screen.sh --on-start` turns its
+  picture and touch upside down (mounted turned round), opens the page only while it is plugged in and closes it when it
+  is unplugged (`docs/linux-setup.md`, B6; CI: `linux/board-screen-test.sh`). The controller dims it by speed on pin 7
+  (`docs/brightness.md`, "The Newhaven 10.1 inch"). Untried on the screen: its USB touch name, whether the desktop keeps
+  the turn, the dimming wire. Trap: the W1 has one HDMI socket.
+- **Loading the Teensy from the W1** (15 Dec 2026): `linux/teensy-load.sh` fetches the board program of the build
+  running now and loads it with PJRC's `teensy_loader_cli` (installs it and PJRC's udev rule once, each asked first).
+  Untried on the W1 and on a Teensy.
 - **Not yet on real hardware:** the plywood test board and the board check, the footswitch
   screens (bench and sun tests), the board's kick pad, the page turner, screen dimming, Bluetooth
   on its own fader, the rebuilt chord bass played live, crash recovery mid-set.
@@ -304,7 +316,8 @@ Latest build seen published: **build-370** (updated 12 Dec 2026 for the Scarlett
 - **Battery inside: fitted LATER** (Tom, 13 Dec 2026). The rig is built and gigged on mains first, and the
   pack drops in afterwards with no rework. Any build or assembly steps written for the enclosure **must
   include the "ready for battery" items**: tray E29, its base holes, the front air slots and the BATT hole
-  made with the enclosure; the tray screwed in at the main build; the back fan blowing OUT from day one;
+  made with the enclosure; the tray screwed in at the main build; the back fan blowing filtered air IN
+  (settled 14 Dec 2026: positive pressure, the front slots are the way out; rev-c README, "AIRFLOW SETTLED");
   the MOSFET switch board and the third ideal diode on plate E18, wired to the rail, with an empty XT60
   for the pack; the BATT button fitted and wired; a fused charger feed lead parked from the mains
   supply's output with its own plug; the switch and screen wiring kept above and clear of the tray.

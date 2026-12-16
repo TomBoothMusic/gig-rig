@@ -41,7 +41,7 @@ GR.makeDemoRig = (data) =>
             rig.state.mixer.outSockets = ['Out 1', 'Out 2', 'Out 3', 'Out 4', 'IEM 1 L', 'IEM 1 R', 'IEM 2 L', 'IEM 2 R'];
             rig.state.mixer.rigSockets = true;
             Object.assign (outs[0], { locked: false, socket: 1, pair: true, connected: true });
-            [1, 2].forEach ((o) => { if (outs[o]) Object.assign (outs[o], { socket: 2 + o, pair: false, mono: true, connected: true, inEars: false, hasEars: true, ears: 0, knobEars: false, knobTo: o }); });
+            [1, 2].forEach ((o) => { if (outs[o]) Object.assign (outs[o], { socket: 2 + o, pair: false, mono: true, connected: true, inEars: false, hasEars: true, ears: 0, knobEars: false, knobTo: o, follow: false }); });
             [3, 4].forEach ((o) => { if (outs[o]) Object.assign (outs[o], { ears: 0 }); if (outs[o] && outs[o].socket > 0 && (outs[o].socket < 3 || outs[o].socket > 4)) Object.assign (outs[o], { socket: 0, connected: false }); });
             [5, 6].forEach ((o) => { if (outs[o]) Object.assign (outs[o], { name: 'In-ears ' + (o - 4), kind: 'In-ears ' + (o - 4), ears: o - 4, isFill: false, locked: true,
                                                                              socket: 5 + 2 * (o - 5), pair: true, mono: false, connected: true, follow: false, inEars: false }); });
@@ -54,6 +54,7 @@ GR.makeDemoRig = (data) =>
         rig.state.maxSwitchRows = Math.max (rig.state.maxSwitchRows || 0, 24);      // 24 rows since 3 Dec 2026 (EffectsRack::numPedalAssigns)
         rig.state.looperOff = !! (rig.state.songs[rig.state.current] || {}).noLooper;
         if (rig.state.board === undefined) rig.state.board = false;
+        otherSources();
         perSong = copy (data.songs);
         lo = freshLooper();
         // The demo has no files, so it pretends three mixes are in the break music folder.
@@ -640,7 +641,7 @@ GR.makeDemoRig = (data) =>
         }
 
         const pad = bring.pad || 0;
-        const padFix = 'The pad\'s parts, as in bench Test D: red wire to point P, black to ground; at P a 1 M resistor to ground, a diode up to 3.3V (stripe at 3.3V), a diode up from ground (stripe at P), and 10 k from P to Teensy pin 14.';
+        const padFix = 'The pad\'s parts, as in bench Test D: red wire to point P, black to ground; at P a 1 M resistor to ground, a diode up to 3.3V (stripe at 3.3V), a diode up from ground (stripe at P), and 10 k from P to Teensy pin 22.';
         add (5, -1, 'padrest', 'Pad at rest', pad >= 1 ? 1 : 0, pad >= 1 ? 'Quiet at rest: never above 7 of 4095.' : 'Leave the pad and the switches alone: listening (' + Math.min (3, Math.floor (age / 1000)) + ' of 3 seconds).', padFix, 'Step 3, Wiring: The rest, one line each (Kick pad)', 'wiring');
         add (5, -1, 'padhit', 'Pad stomps', pad >= 2 ? 1 : 0, pad >= 2 ? '3 stomps heard, heights of 4095: 1180 (strength 71), 2240 (strength 99), 1730 (strength 87).' : 'Stomp the pad 3 times: 0 heard.', padFix, 'Step 3, Wiring: The rest, one line each (Kick pad)', 'wiring');
         add (5, -1, 'padcross', 'Pad and switches', pad >= 3 ? 1 : 0, pad >= 3 ? '20 footswitch presses, and none set the pad off. The biggest knock a footswitch made on the pad was 31 of 4095.' : pad >= 2 ? 'Stomp the footswitches around the pad, hard.' : 'Waits for the three stomps above.',
@@ -898,7 +899,40 @@ GR.makeDemoRig = (data) =>
         return ok ('"' + s.songs[s.current].name + '" has its own looper layout now. (In the demo it lasts until the demo starts again.)');
     };
 
+    // The looper's other inputs (14 Dec 2026, RemoteApi::state's "sources"): every mixer input that is not one of Tom's own
+    // five, one per socket, named as its channel strip is now. Worked out again after every order, as the rig does at each state.
+    const otherSources = () =>
+    {
+        const s = st();
+        if (! s || ! s.sources) return;
+        const own = s.sources.filter ((x) => x.own || ! (x.bit >= 256)).slice (0, 5);
+        const taken = new Set (own.map ((x) => x.socket));
+        const bySocket = {};
+        ((s.mixer && s.mixer.channels) || []).forEach ((ch, c) =>
+        {
+            if (ch.iem || ch.linked || ! (ch.socket >= 1 && ch.socket <= 16)) return;
+            const first = bySocket[ch.socket];
+            if (first === undefined || (ch.on && ! s.mixer.channels[first].on)) bySocket[ch.socket] = c;
+        });
+        own.forEach ((x) =>
+        {
+            x.own = true;
+            const c = bySocket[x.socket], alone = own.filter ((y) => y.socket === x.socket).length === 1;
+            if (c !== undefined && alone) x.label = s.mixer.channels[c].name || 'Channel ' + (c + 1); else delete x.label;
+        });
+        const extra = Object.keys (bySocket).map (Number).filter ((k) => ! taken.has (k)).map ((k) => ({ c: bySocket[k], k })).sort ((a, b) => a.c - b.c);
+        s.sources = own.concat (extra.map (({ c, k }) => ({ bit: 1 << (8 + k - 1), name: 'socket ' + k, label: s.mixer.channels[c].name || 'Channel ' + (c + 1),
+                                                          socket: k, channel: c + 1, off: ! s.mixer.channels[c].on })));
+    };
+
     rig.command = (c) =>
+    {
+        const answer = commandInner (c);
+        otherSources();
+        return answer;
+    };
+
+    const commandInner = (c) =>
     {
         const s = st(), m = s.mixer, fx = s.effects, op = c.op;
         const num = (v, lo2, hi) => Math.min (hi, Math.max (lo2, Number (v) || 0));
@@ -1351,6 +1385,8 @@ GR.makeDemoRig = (data) =>
                 usb.on = false; usb.result = 'The copy stopped: The copy was stopped.';
                 return ok();
             case 'rec.set':
+                if (c.key === 'phone') { m.rec.phone = !! c.value; return ok(); }          // kept by the rig, not the act
+                if (c.key === 'phoneDb') { m.rec.phoneDb = Math.max (m.rec.phoneMin ?? -40, Math.min (m.rec.phoneMax ?? 12, Number (c.value) || 0)); return ok(); }
                 if (c.key === 'level') m.rec.level = level (c.value);
                 else if (['main', 'mix', 'fx', 'check'].includes (c.key)) { m.rec[c.key] = !! c.value; recFiles(); }
                 else return fail ('The recorder has no "' + c.key + '".');
@@ -1467,7 +1503,7 @@ GR.makeDemoRig = (data) =>
                     const ears = m.outputs.find ((y) => y.ears === c.o);
                     o.knobTo = o.knobEars && ears && ears.connected ? m.outputs.indexOf (ears) : c.o;
                 }
-                else if (c.key === 'follow' && o.isFill) o.follow = !! c.value;
+                else if (c.key === 'follow' && (o.isFill || ((c.o === 1 || c.o === 2) && ! o.ears))) o.follow = !! c.value;      // a monitor too (14 Dec 2026)
                 else if (c.key === 'preFader' && c.o > 0) o.preFader = !! c.value;
                 else if (c.key === 'mono')
                 {

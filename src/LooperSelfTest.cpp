@@ -1,5 +1,6 @@
 #include "SelfTest.h"
 #include "Looper.h"
+#include "LooperLayout.h"
 
 #include <cmath>
 #include <map>
@@ -788,6 +789,43 @@ void runLooperSelfTest (const Check& check)
         check (rig.worst (rig.time - 3 * length, rig.time, [&] (juce::int64 t) { return rig.loop (5, start, length, t) + rig.loop (6, start, length, t) + rig.loop (7, start, length, t); },
                           [&] (juce::int64 t) { return rig.nearJoin (start, length, t); }) < exact,
                "and the three lanes together are exactly the three sockets as they were played");
+    }
+
+    // Any other socket by its number (14 Dec 2026, Tom: the duo partner's vocal in a loop): its own lane, exactly as played;
+    // a socket with nothing on it records silence and changes nothing else.
+    {
+        auto rigOwner = std::make_unique<Rig> (48000.0, 64, 150, 250, "Two sources per track");
+        auto& rig = *rigOwner;
+        auto song = selfTestSong ("Two sources per track");
+        song.track[0].rcInputs = rcMic1 | rcSocketBit (0);                  // Tom's vocal (socket 6) and socket 1, the duo vocal
+        song.track[1].rcInputs = rcSocketBit (12);                          // socket 13: nothing plugged in
+        rig.looper.setSong (song);
+        rig.run (rig.block * 4);
+
+        const auto start = rig.tap (0);
+        rig.run (96000 - (rig.time - start));
+        rig.tap (0);
+        const auto length = rig.length (0);
+        rig.runSeconds (7.0);
+        check (length == 96000 && rig.track (0).lanes == 2, "a track that holds a socket by its number keeps it in a lane of its own, recorded with the same press");
+        check (rig.worst (rig.time - 3 * length, rig.time, [&] (juce::int64 t) { return rig.loop (5, start, length, t) + rig.loop (0, start, length, t); },
+                          [&] (juce::int64 t) { return rig.nearJoin (start, length, t); }) < exact,
+               "and the vocal and the socket by its number come back exactly as they were played");
+
+        SongSetup words;
+        juce::StringArray problems;
+        const bool read = layout::fromLines ({ "looper track 1 = vocal + socket 1 + Socket 13 / free / in place / stops at once / level 100",
+                                               "looper track 2 = socket 17 / free / in place / stops at once / level 100",
+                                               "looper track 3 = socket / free / in place / stops at once / level 100" }, words, problems);
+        check (read && words.track[0].rcInputs == (rcMic1 | rcSocketBit (0) | rcSocketBit (12)) && problems.size() == 2
+                 && layout::sourceWords (words.track[0].rcInputs) == "vocal + socket 1 + socket 13"
+                 && describeRcInputs (rcSocketBit (1)) == "socket 2",
+               "looper layout: 'socket N' in a song file is that socket by its number (1 to 16), written back the same, and anything else is refused");
+
+        const auto back = layout::toJson (words);
+        SongSetup fromPage;
+        check (layout::fromJson (back, fromPage).isEmpty() && fromPage.track[0].rcInputs == words.track[0].rcInputs,
+               "looper layout: a socket by its number survives the trip to the page and back");
     }
 
     // The default routing mixes the lanes back together, so nothing changes for a song that does not split.

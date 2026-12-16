@@ -110,6 +110,12 @@ fi
 # A computer where this user needs no password for sudo (the W1's day rule for Claude, 10 Dec 2026) has nobody to
 # type one: "sudo -v" still asks there, so first see whether sudo already works without asking.
 sudo -n true 2>/dev/null || sudo -v || fail "the password was not accepted."
+# Asked once only (Tom, 14 Dec 2026: he hates typing it twice). The download and self-test of the app, and building the Scarlett's
+# helper, can take longer than sudo remembers a password (15 minutes), and then the steps after them asked again. So it is kept
+# fresh in the background, without ever asking, until this script ends. linux/scarlett-controls.sh, run from here, shares it.
+( while kill -0 "$$" 2>/dev/null; do sudo -n -v 2>/dev/null || exit 0; sleep 50; done ) < /dev/null > /dev/null 2>&1 &
+SUDO_KEEP=$!
+trap 'kill "$SUDO_KEEP" 2>/dev/null || true' EXIT
 
 # ---------------------------------------------------------------------------
 say "Installing packages (a few minutes the first time)"
