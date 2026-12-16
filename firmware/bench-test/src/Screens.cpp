@@ -33,6 +33,7 @@
 #include <SPI.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_ST7789.h>
+#include "SlowWake.h"
 
 namespace screens
 {
@@ -369,6 +370,7 @@ void begin()
     chooseOnly (0xFFFFFFFFu >> (32 - numScreens));
     tft.init (side, side, SPI_MODE3);
     tft.setSPISpeed (screenSpeed);
+    slowwake::wake (tft);           // init() spoke at 32 MHz: say it all again at screenSpeed (SlowWake.h)
     tft.setRotation (0);
     chooseNone();
 

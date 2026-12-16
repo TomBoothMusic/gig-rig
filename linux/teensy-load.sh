@@ -2,7 +2,8 @@
 # Gig Rig: load the board's program onto the Teensy, from the rig computer.
 #
 #   linux/teensy-load.sh              the board program, from the build the rig is running now
-#   linux/teensy-load.sh test         the three-screen bench test program instead
+#   linux/teensy-load.sh test         the bench test program (one screen and the piezo) instead
+#   linux/teensy-load.sh finder       the screen finder: tries each way of talking to one screen
 #   linux/teensy-load.sh --version build-481    from another build (the app must match it)
 #
 # Why: the board check only trusts a Teensy whose program came from the SAME build as the
@@ -25,10 +26,10 @@ ASSUME_YES=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        board|test) PROGRAM="$1" ;;
+        board|test|finder) PROGRAM="$1" ;;
         --version)  shift; TAG="${1:-}" ;;
         --yes)      ASSUME_YES=1 ;;
-        -h|--help)  sed -n 2,16p "$0"; exit 0 ;;
+        -h|--help)  sed -n 2,17p "$0"; exit 0 ;;
         *)          echo "I don't know '$1'. Try: linux/teensy-load.sh --help"; exit 1 ;;
     esac
     shift
@@ -45,6 +46,7 @@ ask()  {
 case "$PROGRAM" in
     board) FILE="GigRig-Controller-Board.hex" ;;
     test)  FILE="GigRig-Controller-Test.hex" ;;
+    finder) FILE="GigRig-Controller-ScreenFinder.hex" ;;
 esac
 
 # 1. Which build: the one running now, unless told.
