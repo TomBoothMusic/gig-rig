@@ -6,7 +6,11 @@ controller (a Teensy 4.1) and a small test program for it, which lives in
 attached to every build on the Releases page.
 
 Tom's step-by-step sheet with the wiring pictures is a page in the project (the "Gig Rig
-bench tests" artifact). This file is the short version, kept with the code so the two stay in
+bench tests" artifact). Since 16 Dec 2026 it is run from the rig computer (the W1, Linux) with
+**one** screen and the piezo on one breadboard at the same sitting: screen CS on pin 10, the
+piezo on pin 14 through its parts below, both from the Teensy's own 3.3V. The three-screen and
+mixer-socket piezo tests are dropped (the ply board proves the screens through the chips, and the
+CQ12T is retired). The program below still drives three screens if they are wired. This file is the short version, kept with the code so the two stay in
 step. **If a pin changes in `firmware/bench-test/src/main.cpp`, change it here and on that page.**
 
 ## Three rules that keep the Teensy alive
@@ -15,7 +19,7 @@ step. **If a pin changes in `firmware/bench-test/src/main.cpp`, change it here a
 2. Nothing connects to the pin marked Vin or 5V. Everything runs from the pin marked 3.3V.
 3. The piezo never goes straight to a Teensy pin. It goes through the resistors and diodes below.
 
-## Loading the test program (Windows)
+## Loading the test program from a Windows laptop (only if the W1 is not to hand)
 
 1. Download Teensy Loader from pjrc.com/teensy/loader.html and run it.
 2. Download `GigRig-Controller-Test.hex` from the newest build on the Releases page.
@@ -181,8 +185,8 @@ Two things to watch for on the test board, both unproven:
   stop listening to the pad for a moment after a switch closes; it reads both now, so that is a
   small change in `firmware/shared/PadMessages.h`, but it waits for Tom's numbers from the real board.
 
-**The screens' power.** With more than three screens the backlights are too much for the
-Teensy's 3.3V pin: the screens take 3.3 V from a separate regulator (a Pololu D24V22F3 fed by a
+**The screens' power.** One screen may run from the Teensy's 3.3V pin; with more than one the
+backlights are too much for it: the screens take 3.3 V from a separate regulator (a Pololu D24V22F3 fed by a
 phone charger), sharing only ground with the Teensy. The finished board needs its own 3.3 V rail
 for the same reason (design doc, Power).
 
