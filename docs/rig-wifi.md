@@ -121,10 +121,10 @@ second set-up beside it.)
 A **Wi-Fi** line in the Rig screen's health list (so also a tile in the start-up check) and a `RIG WI-FI:` line in the
 report, only once it is set up:
 
-- green, **Hotspot "GigRig" is on (2.4 GHz, channel 11). The tablet opens http://192.168.1.23:8080. 1 device has joined it.**
+- green, **Hotspot "GigRig" on (2.4 GHz, channel 11). Tablet: http://192.168.1.23:8080. Joined: 1.**
   The count is the larger of the script's own (every 30 seconds) and the devices the computer has heard from on the Wi-Fi
   lately (`/proc/net/arp`): on 13 Dec 2026 a test without the service running said nothing had joined while the tablet was on.
-- green, **On the home Wi-Fi (...)**, with the same address.
+- green, **Home Wi-Fi (...)**, with the same address.
 - amber when the hotspot would not start (with the reason) or there is no Wi-Fi at all. The board's screen still works
   then: it is on the rig itself.
 

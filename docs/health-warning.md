@@ -88,12 +88,12 @@ computer's own clock, sent in the live data, so the board's screen and a tablet 
   for months, it may drift by a few seconds a week.
 
 For the day it is wrong anyway, the Rig screen's **Clock** card shifts what the screens show: **-1 h**, **+1 h**,
-**-1 min**, **+1 min**, up to 14 hours either way. **Computer's time** takes the shift off. The shift is kept in the
+**-1 min**, **+1 min**, up to 14 hours either way. **Reset** takes the shift off. The shift is kept in the
 settings folder's `clock.txt` (`shift minutes = -60`). **The computer's own clock is never changed**, so no password is
 needed, and the dates in the history, in recordings and in backups stay the computer's.
 
 One thing to know: a shift stays until it is taken off. If the clock was shifted by hand and the computer later puts
-itself right, the screens will be out by the shift: press **Computer's time**.
+itself right, the screens will be out by the shift: press **Reset**.
 
 ## Never rename
 

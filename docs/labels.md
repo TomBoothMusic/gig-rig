@@ -368,7 +368,7 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 | **Audio**: **96k / 64**, **48k / 32** (card, 12 Dec 2026) | The emergency rate switch: 96 kHz with a buffer of 64 (Tom's standard) or 48 kHz with 32 (the fallback). Remembered for the next start; loops are cleared. |
 | **Scarlett inputs** (Audio card and Audio tab, 12 Dec 2026) | On: the Scarlett's sockets land where songs and acts expect them (In 1 electric, In 2 vocal ...; `docs/linux-setup.md`, "The Scarlett's inputs"). Off: each socket as numbered. Shown only with a Scarlett. |
 | **In 1** ... (everywhere a socket is named) | Since 12 Dec 2026 always the interface's own socket, as engraved on it. |
-| **Clock**: **-1 h**, **+1 h**, **-1 min**, **+1 min**, **Computer's time** | Shifts the time the screens show; the computer's own clock is not changed. Computer's time takes the shift off. |
+| **Clock**: **-1 h**, **+1 h**, **-1 min**, **+1 min**, **Reset** | Shifts the time the screens show; the computer's own clock is not changed. Reset takes the shift off. |
 | **Day**, **Night**, **Saver** (top bar chip, and the Brightness card) | The screens' three brightness set-ups (`docs/brightness.md`). The chip goes between Day and Night with one tap. Saver is for running from a USB bank. |
 | **Main**, **Sw scr** (Brightness) | How bright the main screen and the 18 small switch screens look, 10 to 100, in the set-up in use. |
 | **Wake**, **For** | A touch on the board's screen or any knob lights a dimmed main screen up, for that many seconds after the last touch. Footswitches never wake it. |
