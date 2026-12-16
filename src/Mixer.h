@@ -629,12 +629,17 @@ public:
     Look lookingAt() const noexcept                     { return look; }
     int lookingAtIndex() const noexcept                 { return lookIndex; }
     bool lookingBefore() const noexcept                 { return lookBefore; }
-    /** The live picture's speed (8 Dec 2026): fast follows the sound more closely from about 300 Hz up. Only what the screen draws. */
+    /** The live picture's speed (8 Dec 2026): fast follows the sound more closely from about 300 Hz up. Only what the screen draws.
+        Since 16 Dec 2026 the screens draw both together (picture() the filled shape, pictureQuick() the line over it), so this
+        only says which of the two an older page gets as its one picture; nothing else reads it. */
     void setPictureFast (bool fast) noexcept            { pictureFast = fast; }
     bool pictureIsFast() const noexcept                 { return pictureFast; }
     /** The picture now: spectrumBandCount levels in dB (Spectrum.h), or empty when nothing is being
         looked at. Worked out at most about fifteen times a second however often it is asked for. */
     const std::vector<float>& picture();
+    /** The quick picture of the same moment (16 Dec 2026): the same bands, following the sound more closely from about
+        300 Hz up. Worked out with picture(), so call that first; empty when nothing is being looked at. */
+    const std::vector<float>& pictureQuick() const noexcept     { return pictures.fast; }
     /** How many times a screen has asked to look, for the report. */
     int looksAsked() const noexcept                     { return lookCount; }
     static constexpr int lookTimeoutMs = 5000;
@@ -964,6 +969,7 @@ private:
     int pictureIdle = 0;
     bool pictureFast = false;
     std::vector<float> pictureDb, pictureSamples;
+    SpectrumPictures pictures;
 
     MixRecorder rec;
     RecOut recOut;

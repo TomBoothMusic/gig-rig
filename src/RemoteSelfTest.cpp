@@ -548,7 +548,7 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             const int doneBefore = api.commandsDone();
             const bool asked = fine (cmd ("{\"op\":\"mix.rta\",\"where\":\"ch\",\"i\":2,\"before\":true}"));
             const auto rta = api.live()["rta"];
-            const bool comes = rta["where"].toString() == "ch" && (int) rta["i"] == 2 && (bool) rta["before"] && rta["db"].size() == spectrumBandCount
+            const bool comes = rta["where"].toString() == "ch" && (int) rta["i"] == 2 && (bool) rta["before"] && rta["db"].size() == spectrumBandCount && rta["quick"].size() == spectrumBandCount
                                && (int) rta["perOctave"] == spectrumBandsPerOctave && (double) rta["lowHz"] == spectrumLowHz;
             const bool output = fine (cmd ("{\"op\":\"mix.rta\",\"where\":\"out\",\"i\":0}")) && api.live()["rta"]["where"].toString() == "out" && ! (bool) api.live()["rta"]["before"];
             const bool refused = ! fine (cmd ("{\"op\":\"mix.rta\",\"where\":\"ch\",\"i\":40}")) && ! fine (cmd ("{\"op\":\"mix.rta\",\"where\":\"moon\"}"));

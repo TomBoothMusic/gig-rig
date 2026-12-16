@@ -341,7 +341,7 @@ that is being looked at must send every return exactly what one that is not send
 Since 29 Nov 2026 the laptop's Mixer tab has the same curve (`src/EqCurveView.*`, Tom's ask): it
 only draws and reports, `MixerPanel` writes the settings as its sliders did. The sums are one
 C++ file, `src/effects/mixer/EqCurveMath.h`, used by the tab and by that check; the page's
-JavaScript copy must match it. One live picture at a time: the last screen to ask gets it. **Fast or Slow** (8 Dec 2026): `spectrumBands`' `fast` takes the bands from about 300 Hz up from the newest quarter of the window; a steady sound must read the same either way (a check).
+JavaScript copy must match it. One live picture at a time: the last screen to ask gets it. **Slow and fast together** (16 Dec 2026, Tom: make it look like the expensive EQ plug-ins; `docs/remote.md`, "The live picture, redrawn"): 241 points (`spectrumBandCount`, 24 an octave, a twelfth of an octave wide), `spectrumPictures` gives the slow picture (live `rta.db`, the filled shape) and the quick one (`rta.quick`, the line: from about 300 Hz the newest half of the window, from about 600 Hz the newest quarter); the page glides between them (`paintLoop` in `remote/eq-curve.js`); **Peak** is the page's own. A steady sound must read the same on both (a check); the sums stay on the message thread.
 The demo's looper is a stand-in, never evidence about timing. Nothing in the remote screen may
 run on the audio thread, and the looper engine was not changed for it.
 **The gear faces** (2 Dec 2026, Tom's ask): every effect's page draws it like the gear it copies or borrows from

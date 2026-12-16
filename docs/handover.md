@@ -252,6 +252,12 @@ gigs and Tom says so**; then also the RC-600 view of the switch pages and `rcMem
 Project memory and the run sheet are the live lists; this is the picture on the day of writing.
 Latest build seen published: **build-370** (updated 12 Dec 2026 for the Scarlett lines below: **build-435**).
 
+- **The live picture (RTA), redrawn 16 Dec 2026, not seen on real sound by Tom.** 241 points, the slow picture as a filled
+  shape and the quick one as a line over it, Peak chip; `docs/remote.md`, "The live picture, redrawn"; run sheet `rta-look`.
+  **Looking at the live picture** without a rig: a twenty-line program that reads a WAV file, calls `spectrumPictures` on a
+  window every 60 ms and prints the frames as JSON (it needs only `src/Spectrum.cpp`), and a Playwright script that opens the
+  one-file demo (`tools/remote_demo.py build`), wraps `GR.demoRig.live` to put those frames in `rta.db` and `rta.quick`, and
+  takes a screenshot. That is how it was judged on Tom's own guitar take (project files, `final-ui/rta-look/`).
 - **The phone feed (14 Dec 2026), not tried on the unit or a phone.** The recording mix at its own level on the 18i16's
   S/PDIF output (computer outputs 9 and 10, past the eight returns) to the USB OUT socket; `docs/recording.md`, "The phone
   feed". Owed: the routing seen on the W1 (report "Headphone sockets:" ending "S/PDIF out plays PCM 9 and 10"), the parts,

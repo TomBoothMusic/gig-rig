@@ -84,20 +84,45 @@ GR.eqResponse = (v, freqs, rate) =>
 const lowHz = 20, highHz = 20000, topDb = 18;       // the graph's edges: 20 Hz to 20 kHz, 18 dB up and down
 const rtaTop = -6, rtaBottom = -90;                 // the live picture's own scale, top and bottom of the graph
 const curveFreqs = Array.from ({ length: 241 }, (_, i) => lowHz * Math.pow (highHz / lowHz, i / 240));
-const shown = { key: '', db: [], at: 0 };           // the live picture as drawn, so it falls back smoothly
+// The live picture as drawn (kept here because the screen is built again after every touch): `body` is the filled
+// shape, `line` the quick line over it, `peak` the highest the line has been lately; `slow` and `quick` are the rig's
+// newest two pictures, which the three are moved towards about thirty times a second (see paintLive).
+const shown = { key: '', body: [], line: [], peak: [], peakAt: [], slow: null, quick: null, at: 0 };
 let asked = { key: '', at: 0 };
+let painter = null, painting = 0, paintedAt = 0;    // the one graph now on screen, and its drawing loop
+
+/** A smooth line through points [x, y, x, y, ...]: each corner is rounded off between the middles of its two sides. */
+const smoothPath = (p) =>
+{
+    const n = p.length / 2;
+    if (n < 2) return '';
+    let d = 'M' + p[0].toFixed (1) + ' ' + p[1].toFixed (1);
+    for (let i = 1; i < n - 1; i++)
+        d += 'Q' + p[2 * i].toFixed (1) + ' ' + p[2 * i + 1].toFixed (1) + ' ' + ((p[2 * i] + p[2 * i + 2]) / 2).toFixed (1) + ' ' + ((p[2 * i + 1] + p[2 * i + 3]) / 2).toFixed (1);
+    return d + 'L' + p[2 * n - 2].toFixed (1) + ' ' + p[2 * n - 1].toFixed (1);
+};
+
+/** The drawing loop: the rig's pictures come about sixteen times a second, the shapes on screen move about thirty
+    times a second in between, so they glide and never step. It stops by itself when the graph has left the screen. */
+const paintLoop = (t) =>
+{
+    painting = 0;
+    if (! painter || ! painter.svg.isConnected) { painter = null; return; }
+    if (t - paintedAt >= 30) { paintedAt = t; painter.paint (t); }
+    painting = requestAnimationFrame (paintLoop);
+};
 let lastTap = { key: '', i: -1, at: 0 };          // kept here because the screen is built again after every touch
 
 const hzText = (f) => f >= 10000 ? (f / 1000).toFixed (1) + ' kHz' : f >= 1000 ? (f / 1000).toFixed (2) + ' kHz' : Math.round (f) + ' Hz';
 const dbText = (g) => (g > 0.04 ? '+' : '') + (Math.abs (g) < 0.05 ? '0.0' : g.toFixed (1)) + ' dB';
 
 /** Asks the rig to look at this channel or output (and again every two seconds: the rig stops by itself when nobody asks). */
-const ask = (rta, mode, now, fast) =>
+const ask = (rta, mode, now) =>
 {
-    const key = rta.where + rta.i + mode + (fast ? 'f' : 's');
+    const key = rta.where + rta.i + mode;
     if (asked.key === key && now - asked.at < 2000) return;
     asked = { key, at: now };
-    GR.send (mode === 'off' ? { op: 'mix.rta', where: 'off' } : { op: 'mix.rta', where: rta.where, i: rta.i, before: mode === 'before', fast }, true);
+    GR.send (mode === 'off' ? { op: 'mix.rta', where: 'off' } : { op: 'mix.rta', where: rta.where, i: rta.i, before: mode === 'before' }, true);
 };
 
 // ---------------------------------------------------------------- the control
@@ -117,14 +142,25 @@ GR.eqCurve = (key, block, o, rta) =>
     GR.ui.eqBand = GR.ui.eqBand || {};
     let picked = GR.clamp (GR.ui.eqBand[key] === undefined ? 2 : GR.ui.eqBand[key], 0, bands.length - 1);
     const mode = rta ? GR.recall ('rta', 'after') : 'off';
-    // Fast or Slow (Tom, 8 Dec 2026: a whole mix was hard to read). Fast: the rig follows the sound more closely, the page asks twice as often
-    // and the picture falls three times as quickly. Slow is the picture as it always was.
-    const fast = GR.recall ('rtaSpeed', 'fast') === 'fast';
+    // Slow and fast together (Tom, 16 Dec 2026, the way the expensive EQ plug-ins draw theirs; until then two chips chose one):
+    // the slow picture is a filled shape that fades towards the bottom, the quick one a thin bright line over it.
+    // Peak adds a faint line that holds the highest the quick line has been for a moment, then falls.
+    const peakOn = GR.recall ('rtaPeak', 'off') === 'on';
 
     // ---- the graph
     const svg = s ('svg', { class: 'eq-svg', role: 'img', 'aria-label': 'The EQ curve. Drag a point sideways for its frequency and up or down to boost or cut.' });
-    const grid = s ('g', { class: 'eq-grid' }), live = s ('path', { class: 'eq-live' }), fill = s ('path', { class: 'eq-fill' }), line = s ('path', { class: 'eq-line' }), dots = s ('g');
-    svg.append (grid, live, fill, line, dots);
+    const grid = s ('g', { class: 'eq-grid' }), fill = s ('path', { class: 'eq-fill' }), line = s ('path', { class: 'eq-line' }), dots = s ('g');
+    // The live picture's four parts, behind the curve: the body (filled with a fade that is fixed to the graph, so loud is
+    // bright and quiet is faint), its edge, the quick line and the peak line.
+    const fade = s ('linearGradient', { id: 'eq-live-fade', gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: 0, y2: 1 });
+    [[0, 'a'], [0.55, 'b'], [1, 'c']].forEach (([at, name]) => fade.append (s ('stop', { offset: at, class: 'eq-live-stop-' + name })));
+    const defs = s ('defs');
+    defs.append (fade);
+    const liveBody = s ('path', { class: 'eq-live-body', style: 'fill: url(#eq-live-fade)' }), liveEdge = s ('path', { class: 'eq-live-edge' }),
+          liveQuick = s ('path', { class: 'eq-live-quick' }), livePeak = s ('path', { class: 'eq-live-peak' });
+    const live = s ('g', { class: 'eq-live' });
+    live.append (liveBody, liveEdge, livePeak, liveQuick);
+    svg.append (defs, grid, live, fill, line, dots);
     const readout = h ('div', { class: 'eq-readout' });
 
     // The three figures above the graph are buttons for the Adjust knob (Tom, 9 Dec 2026: Freq, Gain and Q must be in reach
@@ -162,6 +198,7 @@ GR.eqCurve = (key, block, o, rta) =>
     const yOf = (db) => pad.t + (topDb - GR.clamp (db, -topDb, topDb)) / (2 * topDb) * (H - pad.t - pad.b);
     const dbOf = (y) => topDb - GR.clamp ((y - pad.t) / (H - pad.t - pad.b), 0, 1) * 2 * topDb;
     // The two cuts have no boost or cut of their own, so their points sit on a row of their own, clear of the bands on the middle line.
+    const yLive = (db) => pad.t + GR.clamp ((rtaTop - db) / (rtaTop - rtaBottom), 0, 1) * (H - pad.t - pad.b);
     const cutRow = -12;
     const place = (b) => ({ x: xOf (GR.clamp (v[b.f], lowHz, highHz)), y: yOf (b.g ? v[b.g] : cutRow) });
 
@@ -197,6 +234,16 @@ GR.eqCurve = (key, block, o, rta) =>
             t.textContent = g > 0 ? '+' + g : g;
             grid.append (t);
         });
+        // The live picture's own scale down the right side, only while it is showing: how loud, in dB below full level.
+        if (mode !== 'off')
+            [-20, -40, -60, -80].forEach ((db) =>
+            {
+                const t = s ('text', { x: W - pad.r - 3, y: yLive (db) + 4, 'text-anchor': 'end', class: 'eq-live-scale' });
+                t.textContent = db;
+                grid.append (t);
+            });
+        fade.setAttribute ('y1', pad.t);
+        fade.setAttribute ('y2', H - pad.b);
     };
 
     const draw = () =>
@@ -370,34 +417,87 @@ GR.eqCurve = (key, block, o, rta) =>
     }, { passive: false });
 
     // ---- the live picture
+    const clearLive = () => { [liveBody, liveEdge, liveQuick, livePeak].forEach ((el) => el.setAttribute ('d', '')); };
+
+    /** Moves the shapes towards the rig's newest pictures and draws them (the drawing loop calls this). */
+    const paintLive = (t) =>
+    {
+        const slow = shown.slow, quick = shown.quick;
+        if (! slow) { clearLive(); return; }
+
+        const n = slow.length, secs = Math.min (0.25, Math.max (0, (t - shown.at) / 1000));
+        shown.at = t;
+
+        if (shown.body.length !== n)
+        {
+            shown.body = slow.slice(); shown.line = quick.slice(); shown.peak = quick.slice();
+            shown.peakAt = slow.map (() => t);
+        }
+
+        // The body settles: up over about a tenth of a second (so one sharp hit barely lifts it), down at 30 dB a second.
+        // The line is at the sound's heels: up almost at once, down at 90 dB a second.
+        // The peak line holds a second and a half, then falls at 20 dB a second.
+        const rise = 1 - Math.exp (-secs / 0.11), jump = 1 - Math.exp (-secs / 0.025);
+        for (let i = 0; i < n; i++)
+        {
+            const b = shown.body[i], l = shown.line[i];
+            shown.body[i] = slow[i] > b ? b + (slow[i] - b) * rise : Math.max (slow[i], b - 30 * secs);
+            shown.line[i] = quick[i] > l ? l + (quick[i] - l) * jump : Math.max (quick[i], l - 90 * secs);
+            if (shown.line[i] >= shown.peak[i]) { shown.peak[i] = shown.line[i]; shown.peakAt[i] = t; }
+            else if (t - shown.peakAt[i] > 1500) shown.peak[i] = Math.max (shown.line[i], shown.peak[i] - 20 * secs);
+        }
+
+        // On a narrow graph (an upright phone) the points are closer than the screen can show: neighbours are drawn as one
+        // point at their highest, so the line stays a line and not a scribble. A wide graph draws every point.
+        const per = shown.per, low = shown.low;
+        const apart = (W - pad.l - pad.r) / (Math.log2 (highHz / lowHz) * per);
+        const group = Math.max (1, Math.ceil (2.4 / apart));
+        const trace = (db) =>
+        {
+            const p = [];
+            for (let i = 0; i < n; i += group)
+            {
+                let top = db[i];
+                for (let j = i + 1; j < Math.min (n, i + group); j++) top = Math.max (top, db[j]);
+                const hz = low * Math.pow (2, Math.min (n - 1, i + (group - 1) / 2) / per);
+                if (hz < lowHz * 0.99 || hz > highHz * 1.02) continue;
+                p.push (xOf (Math.min (hz, highHz)), yLive (top));
+            }
+            return smoothPath (p);
+        };
+
+        const edge = trace (shown.body);
+        liveEdge.setAttribute ('d', edge);
+        liveBody.setAttribute ('d', edge ? edge + 'L' + xOf (highHz).toFixed (1) + ' ' + (H - pad.b) + 'L' + xOf (lowHz).toFixed (1) + ' ' + (H - pad.b) + 'Z' : '');
+        liveQuick.setAttribute ('d', trace (shown.line));
+        livePeak.setAttribute ('d', peakOn ? trace (shown.peak) : '');
+    };
+
+    /** The rig's news: asks it to keep looking, and takes in its two pictures. */
     const drawLive = (l) =>
     {
         if (! rta) return;
-        const now = Date.now();
-        ask (rta, mode, now, fast);
-        if (mode !== 'off' && fast) GR.liveQuickUntil = performance.now() + 600;       // the page's own loop asks for the news more often meanwhile
+        ask (rta, mode, Date.now());
+        if (mode !== 'off') GR.liveQuickUntil = performance.now() + 600;       // the page's own loop asks for the news more often meanwhile
         const r = l && l.rta;
 
-        if (mode === 'off' || ! r || r.where !== rta.where || r.i !== rta.i || ! r.db || ! r.db.length) { live.setAttribute ('d', ''); return; }
+        if (mode === 'off' || ! r || r.where !== rta.where || r.i !== rta.i || ! r.db || ! r.db.length)
+        {
+            shown.slow = shown.quick = null;
+            clearLive();
+            return;
+        }
 
         const k = rta.where + rta.i + mode;
-        if (shown.key !== k || shown.db.length !== r.db.length) { shown.key = k; shown.db = r.db.slice(); shown.at = now; }
+        if (shown.key !== k || shown.body.length !== r.db.length) { shown.key = k; shown.body = []; shown.at = performance.now(); }
 
-        // Up at once, down at 30 dB a second (Slow: easy to read, and a short note is not missed) or 90 (Fast: a busy mix keeps its shape).
-        const fall = Math.min (fast ? 24 : 12, (now - shown.at) / 1000 * (fast ? 90 : 30));
-        shown.at = now;
-        shown.db = shown.db.map ((old, i) => Math.max (r.db[i], old - fall));
+        shown.slow = r.db;
+        shown.quick = r.quick && r.quick.length === r.db.length ? r.quick : r.db;      // a rig from before 16 Dec 2026 sends one picture
+        shown.per = r.perOctave || 6;
+        shown.low = r.lowHz || 20;
 
-        const yLive = (db) => pad.t + GR.clamp ((rtaTop - db) / (rtaTop - rtaBottom), 0, 1) * (H - pad.t - pad.b);
-        const per = r.perOctave || 6, low = r.lowHz || 20;
-        let d = '';
-        shown.db.forEach ((db, i) =>
-        {
-            const hz = low * Math.pow (2, i / per);
-            if (hz < lowHz * 0.99 || hz > highHz * 1.02) return;
-            d += (d ? 'L' : 'M') + xOf (Math.min (hz, highHz)).toFixed (1) + ' ' + yLive (db).toFixed (1);
-        });
-        live.setAttribute ('d', d ? d + 'L' + xOf (highHz).toFixed (1) + ' ' + (H - pad.b) + 'L' + xOf (lowHz).toFixed (1) + ' ' + (H - pad.b) + 'Z' : '');
+        painter = { svg, paint: paintLive };
+        if (! painting) painting = requestAnimationFrame (paintLoop);
     };
 
     if (rta) { GR.onLive = drawLive; drawLive (GR.live); }
@@ -464,8 +564,8 @@ GR.eqCurve = (key, block, o, rta) =>
                 h ('span', { class: 'hint', text: 'RTA' }),
                 GR.chips ([{ id: 'off', label: 'Off' }, { id: 'before', label: liveWords[rta.where].before }, { id: 'after', label: liveWords[rta.where].after }], mode,
                     (m) => { GR.remember ('rta', m); asked = { key: '', at: 0 }; GR.render(); }),
-                mode !== 'off' ? GR.chips ([{ id: 'fast', label: 'Fast' }, { id: 'slow', label: 'Slow' }], fast ? 'fast' : 'slow',
-                    (m) => { GR.remember ('rtaSpeed', m); asked = { key: '', at: 0 }; GR.render(); }) : null,
+                mode !== 'off' ? h ('button', { class: 'chip' + (peakOn ? ' on' : ''), 'aria-pressed': peakOn ? 'true' : 'false',
+                    onclick: () => { GR.remember ('rtaPeak', peakOn ? 'off' : 'on'); GR.render(); } }, 'Peak') : null,
                 ! GR.state.mixer.on ? h ('p', { class: 'hint', text: 'Mixer off: no signal.' }) : null) : null));
 };
 

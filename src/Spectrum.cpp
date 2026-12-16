@@ -33,9 +33,13 @@ namespace
                 windowPower += w * w;
             }
 
-            turn.resize ((size_t) n / 2);
-            for (int i = 0; i < n / 2; ++i)
-                turn[(size_t) i] = std::polar (1.0f, (float) (-2.0 * pi * i / n));
+            // The turns of every pass, one pass after another, so the transform reads them straight through
+            // (16 Dec 2026: with both pictures worked out for every look, the sums were made cheaper).
+            turn.clear();
+            turn.reserve ((size_t) n);
+            for (int len = 2; len <= n; len <<= 1)
+                for (int k = 0; k < len / 2; ++k)
+                    turn.emplace_back ((float) std::cos (-2.0 * pi * k / len), (float) std::sin (-2.0 * pi * k / len));
 
             int bits = 0;
             while ((1 << bits) < n) ++bits;
@@ -61,18 +65,29 @@ namespace
             if (const int j = plan.swap[(size_t) i]; j > i)
                 std::swap (x[(size_t) i], x[(size_t) j]);
 
+        const std::complex<float>* turns = plan.turn.data();
+
         for (int len = 2; len <= n; len <<= 1)
         {
-            const int half = len / 2, stride = n / len;
+            const int half = len / 2;
 
             for (int start = 0; start < n; start += len)
+            {
+                auto* a = x.data() + start;
+                auto* b = a + half;
+
                 for (int k = 0; k < half; ++k)
                 {
-                    const auto t = x[(size_t) (start + k + half)] * plan.turn[(size_t) (k * stride)];
-                    const auto u = x[(size_t) (start + k)];
-                    x[(size_t) (start + k)] = u + t;
-                    x[(size_t) (start + k + half)] = u - t;
+                    // (written out: the library's own multiply stops to look for not-a-number at every step)
+                    const float tr = b[k].real() * turns[k].real() - b[k].imag() * turns[k].imag();
+                    const float ti = b[k].real() * turns[k].imag() + b[k].imag() * turns[k].real();
+                    const auto u = a[k];
+                    a[k] = { u.real() + tr, u.imag() + ti };
+                    b[k] = { u.real() - tr, u.imag() - ti };
                 }
+            }
+
+            turns += half;
         }
     }
 }
@@ -93,15 +108,25 @@ namespace
         are left at `floorDb` when `onlyWide` is set (the quick picture has no business down there). */
     void bandsOf (const float* samples, int n, double sampleRate, float floorDb, bool onlyWide, std::vector<float>& bands)
     {
-        // Message thread only, so one plan for each of the two window sizes, kept between calls, is enough.
-        static Plan plans[2];
+        // Message thread only, so one plan for each window size in use (three at a sample rate), kept between calls, is enough.
+        static Plan plans[4];
+        static int nextPlan = 0;
         static std::vector<std::complex<float>> work;
         static std::vector<double> power, total;
 
-        auto& plan = plans[onlyWide ? 1 : 0];
+        Plan* found = nullptr;
+        for (auto& p : plans)
+            if (p.size == n)
+                found = &p;
 
-        if (plan.size != n)
-            plan.make (n);
+        if (found == nullptr)
+        {
+            found = &plans[nextPlan];
+            nextPlan = (nextPlan + 1) % 4;
+            found->make (n);
+        }
+
+        auto& plan = *found;
 
         work.resize ((size_t) n);
         power.resize ((size_t) n / 2 + 1);
@@ -128,7 +153,7 @@ namespace
         };
 
         const double binHz = sampleRate / n;
-        const double edge = std::pow (2.0, 0.5 / spectrumBandsPerOctave);
+        const double edge = std::pow (2.0, 0.5 * spectrumBandOctaves);
         // A sine of height A puts A*A/4 x n x windowPower into the bins around it.
         const double scale = 4.0 / ((double) n * plan.windowPower);
 
@@ -157,16 +182,45 @@ namespace
     }
 }
 
+namespace
+{
+    /** The first band wide enough (three bins) for a window `divide` times shorter than the whole one. */
+    int firstBandFor (double sampleRate, int divide) noexcept
+    {
+        const double binHz = sampleRate / (spectrumWindow (sampleRate) / divide);
+        const double edge = std::pow (2.0, 0.5 * spectrumBandOctaves);
+
+        for (int b = 0; b < spectrumBandCount; ++b)
+            if (spectrumBandHz (b) * (edge - 1.0 / edge) / binHz >= 3.0)
+                return b;
+
+        return spectrumBandCount;
+    }
+
+    /** The quick picture, given the slow one of the same samples (Tom, 8 Dec 2026: a whole mix was hard to read): every
+        band takes the shortest stretch of the newest samples that is still wide enough for it, a half from about 300 Hz
+        and a quarter from about 600 Hz, so it follows the sound two and four times as closely. The low bands need the
+        whole window to tell their notes apart, so they stay as they are. */
+    void quickFrom (const float* samples, int n, double sampleRate, float floorDb, const std::vector<float>& slow, std::vector<float>& fast)
+    {
+        static std::vector<float> part;
+        fast = slow;
+
+        for (const int divide : { 2, spectrumFastDivide })
+        {
+            const int shortN = n / divide;
+            part.assign ((size_t) spectrumBandCount, floorDb);
+            bandsOf (samples + (n - shortN), shortN, sampleRate, floorDb, true, part);
+
+            for (int b = firstBandFor (sampleRate, divide); b < spectrumBandCount; ++b)
+                fast[(size_t) b] = part[(size_t) b];
+        }
+    }
+}
+
 int spectrumFastFirstBand (double sampleRate) noexcept
 {
-    const double binHz = sampleRate / (spectrumWindow (sampleRate) / spectrumFastDivide);
-    const double edge = std::pow (2.0, 0.5 / spectrumBandsPerOctave);
-
-    for (int b = 0; b < spectrumBandCount; ++b)
-        if (spectrumBandHz (b) * (edge - 1.0 / edge) / binHz >= 3.0)
-            return b;
-
-    return spectrumBandCount;
+    return firstBandFor (sampleRate, 2);
 }
 
 std::vector<float> spectrumBands (const float* samples, double sampleRate, float floorDb, bool fast)
@@ -177,18 +231,20 @@ std::vector<float> spectrumBands (const float* samples, double sampleRate, float
 
     if (fast)
     {
-        // The quick picture (Tom, 8 Dec 2026: a whole mix was hard to read): every band wide enough for it is taken from
-        // only the newest quarter of the samples, so it follows the sound four times as closely. The low bands need the
-        // whole window to tell their notes apart, so they stay as they are.
-        const int shortN = n / spectrumFastDivide;
-        std::vector<float> quick ((size_t) spectrumBandCount, floorDb);
-        bandsOf (samples + (n - shortN), shortN, sampleRate, floorDb, true, quick);
-
-        for (int b = spectrumFastFirstBand (sampleRate); b < spectrumBandCount; ++b)
-            bands[(size_t) b] = quick[(size_t) b];
+        std::vector<float> quick;
+        quickFrom (samples, n, sampleRate, floorDb, bands, quick);
+        return quick;
     }
 
     return bands;
+}
+
+void spectrumPictures (const float* samples, double sampleRate, SpectrumPictures& into, float floorDb)
+{
+    const int n = spectrumWindow (sampleRate);
+    into.slow.assign ((size_t) spectrumBandCount, floorDb);
+    bandsOf (samples, n, sampleRate, floorDb, false, into.slow);
+    quickFrom (samples, n, sampleRate, floorDb, into.slow, into.fast);
 }
 
 } // namespace gigrig

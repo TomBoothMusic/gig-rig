@@ -228,7 +228,7 @@ void EqCurveView::scaleWidth (double factor)
 }
 
 //==============================================================================
-void EqCurveView::setPicture (const std::vector<float>& db)
+void EqCurveView::setPicture (const std::vector<float>& db, const std::vector<float>& quick)
 {
     const auto now = juce::Time::getMillisecondCounter();
 
@@ -237,17 +237,33 @@ void EqCurveView::setPicture (const std::vector<float>& db)
         if (! shown.empty())
         {
             shown.clear();
+            shownQuick.clear();
             repaint();
         }
 
         return;
     }
 
-    const float fall = shown.size() == db.size() ? 30.0f * (float) juce::jmin (500u, now - shownAt) / 1000.0f : 1000.0f;       // 30 dB a second
+    // The filled shape rises quickly and falls back at 30 dB a second; the line jumps up at once and falls at 90.
+    const float seconds = (float) juce::jmin (500u, now - shownAt) / 1000.0f;
+    const bool carriesOn = shown.size() == db.size();
+    const float fall = carriesOn ? 30.0f * seconds : 1000.0f;
+    const float rise = carriesOn ? 1.0f - std::exp (-seconds / 0.12f) : 1.0f;
     shown.resize (db.size(), (float) rtaBottom);
 
     for (size_t i = 0; i < db.size(); ++i)
-        shown[i] = juce::jmax (db[i], shown[i] - fall);
+        shown[i] = db[i] > shown[i] ? shown[i] + (db[i] - shown[i]) * rise : juce::jmax (db[i], shown[i] - fall);
+
+    if (quick.size() == db.size())
+    {
+        const float quickFall = shownQuick.size() == quick.size() ? 90.0f * seconds : 1000.0f;
+        shownQuick.resize (quick.size(), (float) rtaBottom);
+
+        for (size_t i = 0; i < quick.size(); ++i)
+            shownQuick[i] = juce::jmax (quick[i], shownQuick[i] - quickFall);
+    }
+    else
+        shownQuick.clear();
 
     shownAt = now;
     repaint();
@@ -284,27 +300,52 @@ void EqCurveView::paint (juce::Graphics& g)
         g.drawText ((db > 0.0 ? "+" : "") + juce::String (juce::roundToInt (db)), juce::Rectangle<float> (area.getX() + 2.0f, y - 13.0f, 30.0f, 12.0f), juce::Justification::centredLeft, false);
     }
 
-    // ---- the live picture, behind the curve
+    // ---- the live picture, behind the curve: the slow picture as a filled shape that fades towards the bottom, and
+    // the quick picture as a thin bright line over it (16 Dec 2026, the way the expensive EQ plug-ins draw theirs)
     if (shown.size() >= 2)
     {
-        juce::Path live;
-        live.startNewSubPath (area.getX(), area.getBottom());
-
-        for (size_t i = 0; i < shown.size(); ++i)
+        const auto trace = [&] (const std::vector<float>& db)
         {
-            const double hz = spectrumBandHz ((int) i);
+            juce::Path p;
+            bool begun = false;
 
-            if (hz > highHz * 1.02)
-                break;
+            for (size_t i = 0; i < db.size(); ++i)
+            {
+                const double hz = spectrumBandHz ((int) i);
 
-            const double level = juce::jlimit (0.0, 1.0, ((double) shown[i] - rtaBottom) / (rtaTop - rtaBottom));
-            live.lineTo ((float) xOfHz (hz, area), area.getBottom() - (float) level * area.getHeight());
+                if (hz > highHz * 1.02)
+                    break;
+
+                const double level = juce::jlimit (0.0, 1.0, ((double) db[i] - rtaBottom) / (rtaTop - rtaBottom));
+                const juce::Point<float> at ((float) xOfHz (juce::jmin (hz, highHz), area), area.getBottom() - (float) level * area.getHeight());
+
+                if (begun)  p.lineTo (at);
+                else        p.startNewSubPath (at);
+                begun = true;
+            }
+
+            return p;
+        };
+
+        const auto edge = trace (shown);
+        auto body = edge;
+        body.lineTo (body.getCurrentPosition().x, area.getBottom());
+        body.lineTo (area.getX(), area.getBottom());
+        body.closeSubPath();
+
+        juce::ColourGradient fade (juce::Colour (0xff5cc2ff).withAlpha (0.50f), 0.0f, area.getY(),
+                                   juce::Colour (0xff2b6cff).withAlpha (0.05f), 0.0f, area.getBottom(), false);
+        fade.addColour (0.55, juce::Colour (0xff3f9bff).withAlpha (0.24f));
+        g.setGradientFill (fade);
+        g.fillPath (body);
+        g.setColour (juce::Colour (0xff7fd0ff).withAlpha (0.45f));
+        g.strokePath (edge, juce::PathStrokeType (1.0f));
+
+        if (shownQuick.size() == shown.size())
+        {
+            g.setColour (juce::Colour (0xffe9f6ff).withAlpha (0.80f));
+            g.strokePath (trace (shownQuick), juce::PathStrokeType (1.2f, juce::PathStrokeType::curved));
         }
-
-        live.lineTo (live.getCurrentPosition().x, area.getBottom());
-        live.closeSubPath();
-        g.setColour (juce::Colour (0xff46b3ff).withAlpha (0.22f));
-        g.fillPath (live);
     }
 
     // ---- the curve

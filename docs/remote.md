@@ -607,8 +607,10 @@ the recording mix.
   needs two fingers**, and anything new that uses two must have a one-finger or Adjust way too.
 - **RTA**, the live picture of the sound (channels and outputs): the blue shape behind the curve shows how
   loud the sound is from the lowest notes on the left to the highest on the right. Choose
-  **Pre** (before the EQ), **Post** (after it) or **Off**. It jumps up at once and falls back slowly, so
-  a short hit (the stomp) can be read. A channel's picture is its live sound, not its loops: a
+  **Pre** (before the EQ), **Post** (after it) or **Off**. Two pictures are drawn together (see "The live
+  picture, redrawn" below): the filled shape settles and falls back slowly, the thin bright line over it
+  follows the sound closely, so a short hit (the stomp) can be read. **Peak** adds a faint amber line that
+  holds the highest the bright line has been. A channel's picture is its live sound, not its loops: a
   loop was recorded after the EQ, so the EQ no longer changes it.
 - **Full** (3 Dec 2026, Tom's ask: the room EQ at soundcheck): pops the EQ out to fill the whole
   screen, so the main output's EQ can be worked while walking the room with the tablet. On a
@@ -635,13 +637,30 @@ What it is and is not:
   sums as `MixEq` in `src/effects/mixer/MixerBlocks.cpp`; the check "the curve the screen draws"
   in `src/effects/mixer/MixerBlockChecks.cpp` holds the real EQ to those sums, so the two cannot
   drift apart unnoticed. The picture: `src/Spectrum.*` and `Mixer::lookAt` / `Mixer::picture`,
-  order `mix.rta`, `rta` in the live data (`db` = one level per sixth of an octave from `lowHz`).
-- **Fast or Slow** (8 Dec 2026, Tom: a whole mix was hard to read). The RTA row has the two chips beside Off, Pre and Post; the page
-  remembers the choice and starts on Fast. **Slow** is the picture as it always was: a third of a second of sound in every band, falling
-  30 dB a second. **Fast**: the rig works out every band from about 300 Hz up from only the newest twelfth of a second (`spectrumBands`
-  with `fast`; the low bands need the long look to tell notes apart, so they stay), the page asks for the news every 60 ms instead of
-  120 while the picture is on screen (`GR.liveQuickUntil`), and the picture falls 90 dB a second. A steady sound reads the same either way.
-  The board's own screen is no quicker than a tablet for this: the wait was in the sums, not in the Wi-Fi.
+  order `mix.rta`, `rta` in the live data (`db` and `quick` = the slow and the quick picture, one level for each of
+  `perOctave` points an octave from `lowHz`, to a tenth of a dB).
+- **The live picture, redrawn** (16 Dec 2026, Tom: "it doesn't look very sophisticated ... study how the high-end expensive plug-ins
+  handle an RTA display"; **not seen on real sound by Tom until he says so**). What the expensive EQ plug-ins do, and what the page now does:
+  - **Finer.** 241 points from 20 Hz to 20 kHz (24 an octave) where there were 61, each a twelfth of an octave wide, so each
+    shares half of itself with the next and single notes stand up as peaks. Below about 150 Hz the points are closer
+    together than a third of a second of sound can tell apart, so the picture is smoother down there. That is the sums' limit, not the screen's.
+  - **Slow and fast together** (until this day the Fast and Slow chips chose one). The **filled blue shape** is the slow picture: a third
+    of a second of sound in every band, rising over about a tenth of a second and falling 30 dB a second, so it shows where the
+    sound sits. The **thin bright line** is the quick picture: from about 300 Hz up worked out from the newest sixth of a second,
+    from about 600 Hz from the newest twelfth (`spectrumPictures`; each band takes the shortest look that can still tell it from its
+    neighbours), up almost at once and falling 90 dB a second, so it shows what is happening now. A steady sound reads the same on both.
+  - **Peak** (a chip beside Off, Pre and Post; starts off, the page remembers): a faint amber line that holds the highest the bright
+    line has been for a second and a half, then falls. For catching the note that rings or feeds back.
+  - **Smooth and faded.** The lines are rounded curves, the filled shape fades from bright at the top of the graph to almost
+    nothing at the bottom (so loud is bright), and small figures down the right side are the picture's own scale, dB below full level.
+  - **It glides.** The rig's pictures come about sixteen times a second (the page asks for the news every 60 ms while the picture is
+    on screen, `GR.liveQuickUntil`); the page moves the shapes about thirty times a second in between (`paintLoop` in
+    `remote/eq-curve.js`), and stops when the graph leaves the screen.
+  - **What it costs.** Nothing more on the audio thread, which still only copies the sound into a ring. The sums are the message
+    thread's: both pictures take about a millisecond (the self-test prints the figure, "live picture: both pictures at 96 kHz take"),
+    at most 22 times a second, and only while an EQ curve is on a screen. That is a little more than the old Fast picture did.
+  - The order's `fast` word is still taken and does nothing the page sees. `Mixer::picture()` is the slow one, `pictureQuick()` the quick.
+  - To see real sound on the page without a rig: the two throwaway programs described in `docs/handover.md` ("Looking at the live picture").
 - Since 7 Dec 2026 the curve has ten points: B5 and B6 were added so a band can do a notch filter's job (Q fully up), and the notch filters left the page.
 
 ## Not built yet
@@ -730,7 +749,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `mix.fx` | `f`, `key` (`ret`, `on`, `mon0`, `mon1`, `fill0` to `fill3`, `recLevel`; and `lowCut`, `highCut`, which since 7 Dec 2026 move the HPF and LPF of the effect's EQ: the page no longer sends them), `value` |
 | `mix.order` | `c`, `order`: every place in the channel's `strip`, first to last (the state's `order`, Rearrange, 3 Dec 2026). Refused unless each block is there once. The rig warms the new order up unheard and fades across |
 | `mix.param` | `where` (`ch`, `out`, `fx`, `fxeq`, `rec` for the recording mix's own chain), `i`, `slot`, `id` (`on` switches the block), `value` |
-| `mix.rta` | The EQ curve's live picture. `where` (`ch`, `out`, or `off` to stop), `i`, `before` (true = before its EQ), `fast` (8 Dec 2026: true = the quick picture, false = as it was; left out, the speed stays; the live `rta` says `fast`). The page asks again every two seconds; the rig stops five seconds after the last ask. The picture comes in the live data as `rta` |
+| `mix.rta` | The EQ curve's live picture. `where` (`ch`, `out`, or `off` to stop), `i`, `before` (true = before its EQ), `fast` (8 Dec 2026; since 16 Dec 2026 the page draws the slow and the quick picture together and no longer sends it; still taken, and the live `rta` still says it). The page asks again every two seconds; the rig stops five seconds after the last ask. The picture comes in the live data as `rta` |
 | `mix.preset` | `kind` (`act`, `venue`, `monitors`), `name`. For a venue, `last` (true) loads it as it was left last time instead of as it was saved (4 Dec 2026); refused when there is no such copy |
 | `mix.name` | `c`, `name`: the channel's name in the act (4 Dec 2026). With `song` (true) it is the channel's name for the loaded song alone, written into the song's file; an empty `name` then takes the song's line out |
 | `mix.guardReset` | No more: brings the mixer back after it silenced itself (the feedback guard; live `howl` shows a red **MIXER SILENCED · RESET** chip on every screen, 8 Dec 2026; `docs/mixer.md`, "When the mixer silences itself"). Refused when there is nothing to reset. |

@@ -2456,12 +2456,14 @@ const std::vector<float>& Mixer::picture()
     if (look == Look::nothing)
     {
         pictureDb.clear();
+        pictures.fast.clear();
         return pictureDb;
     }
 
     const auto nowMs = juce::Time::getMillisecondCounter();
 
-    if (! pictureDb.empty() && nowMs - pictureAt < (pictureFast ? 30u : 60u))
+    // About twenty-two times a second at most: the screens ask about sixteen times a second and smooth what is between.
+    if (! pictureDb.empty() && nowMs - pictureAt < 45u)
         return pictureDb;
 
     pictureAt = nowMs;
@@ -2474,12 +2476,14 @@ const std::vector<float>& Mixer::picture()
     if (pictureIdle >= 3)
     {
         pictureDb.assign ((size_t) spectrumBandCount, -100.0f);
+        pictures.fast = pictureDb;
         return pictureDb;
     }
 
     pictureSamples.resize ((size_t) spectrumWindow (rate));
     lookTap.latest (pictureSamples.data(), (int) pictureSamples.size());
-    pictureDb = spectrumBands (pictureSamples.data(), rate, -100.0f, pictureFast);
+    spectrumPictures (pictureSamples.data(), rate, pictures);
+    pictureDb = pictures.slow;
     return pictureDb;
 }
 
