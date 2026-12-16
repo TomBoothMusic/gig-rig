@@ -128,6 +128,10 @@ KickPadPanel::KickPadPanel (AudioEngine& engineToUse)
     pitchSlider.onValueChange = [this] { engine.kick().setPitch ((float) pitchSlider.getValue()); saveSettings(); };
     lengthSlider.setRange (0.03, 0.2, 0.005);
     lengthSlider.onValueChange = [this] { engine.kick().setLength ((float) lengthSlider.getValue()); saveSettings(); };
+    style::body (widthLabel, "Width");
+    setUpSlider (widthSlider, 0.0, 1.0, kick.getWidth(), {});
+    widthSlider.setRange (0.0, 1.0, 0.05);
+    widthSlider.onValueChange = [this] { engine.kick().setWidth ((float) widthSlider.getValue()); saveSettings(); };
 
     style::body (soundLabel, "Sound");
     style::combo (soundBox);
@@ -238,7 +242,7 @@ KickPadPanel::KickPadPanel (AudioEngine& engineToUse)
     style::heading (logHeading, "What the pad sent");
     style::readOnlyEditor (logView);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &status, &help, &onBox, &levelLabel, &levelSlider, &touchLabel, &touchSlider, &clickLabel, &clickSlider, &pitchLabel, &pitchSlider, &lengthLabel, &lengthSlider,
+    for (auto* c : std::initializer_list<juce::Component*> { &status, &help, &onBox, &levelLabel, &levelSlider, &touchLabel, &touchSlider, &clickLabel, &clickSlider, &pitchLabel, &pitchSlider, &lengthLabel, &lengthSlider, &widthLabel, &widthSlider,
                                                              &soundLabel, &soundBox, &folderButton, &returnLabel, &returnBox, &piezoLabel, &piezoBox, &piezoFromLabel, &piezoFromSlider, &piezoFullLabel, &piezoFullSlider,
                                                              &boardBox, &boardFromLabel, &boardFromSlider, &boardFullLabel, &boardFullSlider, &boardNote, &softButton, &mediumButton, &hardButton,
                                                              &learnButton, &forgetButton, &resetButton, &copyButton, &graphHeading, &graph, &logHeading, &logView })
@@ -280,7 +284,7 @@ void KickPadPanel::resized()
     row = area.removeFromTop (28);
     row.removeFromLeft (120);
 
-    for (auto pair : { Pair { &pitchLabel, &pitchSlider }, Pair { &lengthLabel, &lengthSlider } })
+    for (auto pair : { Pair { &pitchLabel, &pitchSlider }, Pair { &lengthLabel, &lengthSlider }, Pair { &widthLabel, &widthSlider } })
     {
         auto cell = row.removeFromLeft (third);
         pair.first->setBounds (cell.removeFromLeft (46));
@@ -431,6 +435,7 @@ void KickPadPanel::loadSettings()
     if (values.containsKey ("click"))   kick.setClick (values["click"].getFloatValue());
     if (values.containsKey ("pitch"))   kick.setPitch (values["pitch"].getFloatValue());
     if (values.containsKey ("length"))  kick.setLength (values["length"].getFloatValue());
+    if (values.containsKey ("width"))   kick.setWidth (values["width"].getFloatValue());
     if (values.containsKey ("returns")) kick.setReturnPair (values["returns"].getIntValue());
     if (values.containsKey ("socket"))  kick.setSocket (values["socket"].getIntValue());
     if (values.containsKey ("piezoSocket")) kick.setPiezoSocket (values["piezoSocket"].getIntValue());
@@ -451,6 +456,7 @@ void KickPadPanel::loadSettings()
     clickSlider.setValue (kick.getClick(), juce::dontSendNotification);
     pitchSlider.setValue (kick.getPitch(), juce::dontSendNotification);
     lengthSlider.setValue (kick.getLength(), juce::dontSendNotification);
+    widthSlider.setValue (kick.getWidth(), juce::dontSendNotification);
     returnBox.setSelectedId (kick.getSocket() >= 0 ? 101 + kick.getSocket() : kick.getReturnPair() + 1, juce::dontSendNotification);
     piezoBox.setSelectedId (kick.getPiezoSocket() + 2, juce::dontSendNotification);
     piezoFromSlider.setValue (kick.getPiezoThresholdDb(), juce::dontSendNotification);
@@ -479,6 +485,7 @@ void KickPadPanel::saveSettings()
     lines.add ("click=" + juce::String (kick.getClick(), 2));
     lines.add ("pitch=" + juce::String (kick.getPitch(), 0));
     lines.add ("length=" + juce::String (kick.getLength(), 3));
+    lines.add ("width=" + juce::String (kick.getWidth(), 2));
     lines.add ("returns=" + juce::String (kick.getReturnPair()));
     lines.add ("socket=" + juce::String (kick.getSocket()));
     lines.add ("piezoSocket=" + juce::String (kick.getPiezoSocket()));

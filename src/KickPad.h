@@ -108,6 +108,12 @@ public:
     void setLength (float seconds) noexcept         { length.store (juce::jlimit (0.03f, 0.2f, seconds)); }
     float getLength() const noexcept                { return length.load(); }
 
+    /** The built-in kick only: how broad the body's note is (0 to 1). 0 is one pure note, as every
+        build before 17 Dec 2026; more adds a ring of noise tuned to the same note, which widens the
+        peak on the RTA around the same top (Tom: "a bit broader, it sounds too sine-wave-like"). */
+    void setWidth (float v) noexcept                { width.store (juce::jlimit (0.0f, 1.0f, v)); }
+    float getWidth() const noexcept                 { return width.load(); }
+
     /** Which pair of returns the kick plays on: 0 = returns 1 and 2 ... 3 = returns 7 and 8. */
     void setReturnPair (int pair) noexcept          { returnPair.store (juce::jlimit (0, 3, pair)); }
     int getReturnPair() const noexcept              { return returnPair.load(); }
@@ -242,6 +248,8 @@ private:
         double bodyPhase = 0.0, overtone1Phase = 0.0, overtone2Phase = 0.0;
         float noiseLow = 0.0f, clickLow = 0.0f, clickLow2 = 0.0f, splitLow = 0.0f;
         juce::uint32 noiseSeed = 1;
+        float width = 0.0f, ringLow = 0.0f, ringBand = 0.0f, ringPre1 = 0.0f, ringPre2 = 0.0f;     // the body's ring of tuned noise (Width)
+        juce::uint32 ringSeed = 1;
         int fadeLeft = -1;          // samples of fade-out still to go, or -1 when not fading
         int strength = 0;           // of the hit that started it
         juce::uint32 age = 0;       // when it started, counted in kicks: the oldest is taken first if all are busy
@@ -265,6 +273,7 @@ private:
     // Where a fresh install starts: the settings Tom settled on with the SPD::ONE on his studio
     // monitors (27 Nov 2026, build 103, "we'll lock that sound in"). A big PA may move them.
     std::atomic<float> level { 0.8f }, touch { 1.1f }, click { 0.86f }, pitch { 49.0f }, length { 0.155f };
+    std::atomic<float> width { 0.3f };       // 17 Dec 2026: a first guess at Tom's "a bit broader"
     std::atomic<int> returnPair { 2 }, socket { 9 }, piezoSocket { -1 };
     std::atomic<float> piezoThresholdDb { -36.0f }, piezoFullDb { -6.0f };
     std::atomic<bool> boardOn { true }, boardLevelsToSend { false };
@@ -289,7 +298,7 @@ private:
     double rate = 48000.0;
     int fadeSamples = 240, tailSamples = 1920;
     float sweepDecay = 0.0f, bendDecay = 0.0f, punchDecay = 0.0f, overtone1Decay = 0.0f, overtone2Decay = 0.0f;
-    float slapDecay = 0.0f, slapRise = 0.0f, noiseSplit = 0.0f, sampleSplit = 0.0f;
+    float slapDecay = 0.0f, slapRise = 0.0f, noiseSplit = 0.0f, sampleSplit = 0.0f, ringTop = 0.0f;
     std::array<Voice, 4> voices {};
     juce::uint32 voicesStarted = 0;
     std::shared_ptr<const Sample> playing;      // the recording the audio thread is using now

@@ -237,6 +237,29 @@ void runKickPadSelfTest (const std::function<void (bool, const juce::String&)>& 
     }
 
     {
+        // Width (Tom, 17 Dec 2026): a broader body round the same top. Width 0 is the pure note.
+        const auto wasWidth = pad.getWidth();
+        const auto hz = (double) pad.getPitch();
+        pad.setWidth (0.0f);
+        const auto pure = oneHit (pad, 100, 0.6);
+        pad.setWidth (0.8f);
+        const auto wide = oneHit (pad, 100, 0.6);
+        const auto again = oneHit (pad, 100, 0.6);
+        const auto spread = [&] (const std::vector<float>& x) { return (level (x, hz * 1.35, 0.6) + level (x, hz * 0.7, 0.6)) / level (x, hz, 0.6); };
+        check (spread (wide) > spread (pure) * 1.5, "kick pad: more Width makes the body's peak broader (" + juce::String (spread (pure), 3) + " to " + juce::String (spread (wide), 3) + ")");
+        check (level (wide, hz, 0.6) > level (wide, hz * 1.35, 0.6) && level (wide, hz, 0.6) > level (wide, hz * 0.7, 0.6),
+               "kick pad: and its top stays on the Pitch setting");
+        check (wide == again && allFinite (wide), "kick pad: a wide kick is the same every hit");
+        pad.setWidth (1.0f);
+        pad.setClick (2.0f);
+        pad.setLevel (1.0f);
+        check (peak (oneHit (pad, 127)) < 1.0f, "kick pad: everything turned up with Width at 1, the hardest hit still does not clip");
+        pad.setClick (1.0f);
+        pad.setLevel (0.8f);
+        pad.setWidth (wasWidth);
+    }
+
+    {
         bool rising = true;
         float last = 0.0f;
 

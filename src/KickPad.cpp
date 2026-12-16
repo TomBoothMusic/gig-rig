@@ -42,6 +42,9 @@ namespace
     constexpr double fadeSeconds = 0.005;       // a kick still sounding when the next one lands fades out this fast
     constexpr double splitHz = 400.0;           // a recording: what lies above this is "the click"
     constexpr float bodyLevel = 0.64f, slapLevel = 0.48f;
+    constexpr float ringQ = 2.5f;               // Width: the body's tuned noise is this narrow (about 20 Hz wide round 50 Hz)
+    constexpr double ringTopHz = 250.0;        // and has its top rounded off twice here first, so it adds no hiss
+    constexpr float ringShare = 0.5f;           // at Width 1, half the body is the tuned noise and half the pure note
 
     float decayFor (double seconds, double rate) noexcept    { return (float) std::exp (-1.0 / (seconds * rate)); }
     float onePole (double hz, double rate) noexcept          { return (float) (1.0 - std::exp (-twoPi * hz / rate)); }
@@ -101,6 +104,7 @@ void KickPad::prepare (double sampleRate)
     slapRise = decayFor (slapRiseSeconds, rate);
     noiseSplit = onePole (slapFloorHz, rate);
     sampleSplit = onePole (splitHz, rate);
+    ringTop = onePole (ringTopHz, rate);
 
     for (auto& v : voices)
         v = {};
@@ -280,6 +284,8 @@ void KickPad::startVoice (int strength) noexcept
     v.squash = squash * hard;
     v.sweepEnv = v.bendEnv = v.bodyEnv = v.punchEnv = v.overtone1Env = v.overtone2Env = v.slapEnv = v.slapGate = 1.0f;
     v.noiseSeed = 0x9e3779b9u;          // the same slap every time: a kick should not change from hit to hit
+    v.ringSeed = 0x85ebca6bu;           // and the same body ring
+    v.width = width.load (std::memory_order_relaxed);
     v.usesSample = playing != nullptr && ! playing->data.empty();
     v.strength = juce::jlimit (1, 127, strength);
     v.age = ++voicesStarted;
@@ -327,9 +333,31 @@ float KickPad::nextSample (Voice& v) noexcept
         auto drum = (float) std::sin (v.bodyPhase) * v.bodyEnv * (1.0f + punchAmount * v.punchEnv)
                       + v.overtones * (overtone1Level * (float) std::sin (v.overtone1Phase) * v.overtone1Env
                                          + overtone2Level * (float) std::sin (v.overtone2Phase) * v.overtone2Env);
+        const auto step = twoPi * hz / rate;
+
+        // Width: noise run through a filter tuned to the body's own note as it moves, under the
+        // body's own envelope. It fills in round the note, so the peak is broader at the same top.
+        if (v.width > 0.0f)
+        {
+            v.ringSeed = v.ringSeed * 1664525u + 1013904223u;
+            const auto white = (float) (int) (v.ringSeed >> 8) * (1.0f / 8388608.0f) - 1.0f;
+            v.ringPre1 += ringTop * (white - v.ringPre1);
+            v.ringPre2 += ringTop * (v.ringPre1 - v.ringPre2);
+            const auto f = (float) (2.0 * std::sin (0.5 * step));
+            v.ringLow += f * v.ringBand;
+            const auto high = v.ringPre2 - v.ringLow - v.ringBand / ringQ;
+            v.ringBand += f * high;
+
+            // White noise of this level through a band this wide comes out at about the sine's own level.
+            const auto bandHz = (float) hz / ringQ;
+            const auto evenUp = 0.707f / (0.577f * ringQ * std::sqrt (1.5708f * bandHz / (0.5f * (float) rate)));
+            const auto ring = v.ringBand * evenUp * v.bodyEnv;
+            const auto share = ringShare * v.width;
+            drum = drum * (1.0f - share) + ring * share;
+        }
+
         drum -= v.squash * drum * drum * drum;
 
-        const auto step = twoPi * hz / rate;
         v.bodyPhase += step;
         v.overtone1Phase += step * overtone1;
         v.overtone2Phase += step * overtone2;
@@ -862,7 +890,7 @@ juce::String KickPad::reportText() const
     lines.add ("  Kick pad: " + juce::String (on.load() ? "on" : "OFF")
                  + ". Sound: " + (sampleLabel.isEmpty() ? juce::String ("built-in kick") : "recording \"" + sampleLabel + "\"")
                  + ". Level " + juce::String (level.load(), 2) + ", touch " + juce::String (touch.load(), 2) + ", click " + juce::String (click.load(), 2)
-                 + ", pitch " + juce::String (pitch.load(), 0) + " Hz, length " + juce::String (length.load(), 3) + " s"
+                 + ", pitch " + juce::String (pitch.load(), 0) + " Hz, length " + juce::String (length.load(), 3) + " s, width " + juce::String (width.load(), 2)
                  + (socket.load() >= 0 ? ". Joins socket " + juce::String (socket.load() + 1) + ": the looper hears it there, and with the mixer on the channel on that socket plays it (mixer off: returns "
                                          : juce::String (". Plays straight on returns "))
                  + juce::String (returnPair.load() * 2 + 1) + " and " + juce::String (returnPair.load() * 2 + 2) + (socket.load() >= 0 ? ")." : ", never looped."));

@@ -54,9 +54,9 @@ private:
     AudioEngine& engine;
 
     StatusRow status;
-    juce::Label help, levelLabel, touchLabel, clickLabel, pitchLabel, lengthLabel, soundLabel, returnLabel, piezoLabel, piezoFromLabel, piezoFullLabel, boardFromLabel, boardFullLabel, boardNote, graphHeading, logHeading;
+    juce::Label help, levelLabel, touchLabel, clickLabel, pitchLabel, lengthLabel, widthLabel, soundLabel, returnLabel, piezoLabel, piezoFromLabel, piezoFullLabel, boardFromLabel, boardFullLabel, boardNote, graphHeading, logHeading;
     juce::ToggleButton onBox { "Kick pad on" }, boardBox { "Board's pad" };
-    juce::Slider levelSlider, touchSlider, clickSlider, pitchSlider, lengthSlider, piezoFromSlider, piezoFullSlider, boardFromSlider, boardFullSlider;
+    juce::Slider levelSlider, touchSlider, clickSlider, pitchSlider, lengthSlider, widthSlider, piezoFromSlider, piezoFullSlider, boardFromSlider, boardFullSlider;
     std::unique_ptr<juce::MidiOutput> controllerOutput;     // to the board's controller, only ever open when one is plugged in
     juce::ComboBox soundBox, returnBox, piezoBox;
     juce::TextButton softButton { "Soft hit" }, mediumButton { "Medium hit" }, hardButton { "Hard hit" },
