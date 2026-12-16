@@ -104,7 +104,9 @@ void tryWay (int i)
     digitalWrite (csPin, LOW);
     hardware.init (240, 240, way.mode);
     hardware.setSPISpeed (way.speed);
-    slowwake::wake (hardware);      // init() spoke at 32 MHz whatever the way: say it again at the way's speed
+    // init() spoke at 32 MHz whatever the way, and held CS through the reset command: say it again at
+    // the way's speed, letting go of the screen after each reset (SlowWake.h).
+    slowwake::wake (hardware, [] { digitalWrite (csPin, HIGH); delayMicroseconds (50); digitalWrite (csPin, LOW); delayMicroseconds (50); });
     show (hardware, number, way);
 
     if (! way.csHeldLow)

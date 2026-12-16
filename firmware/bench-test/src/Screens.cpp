@@ -370,8 +370,13 @@ void begin()
     chooseOnly (0xFFFFFFFFu >> (32 - numScreens));
     tft.init (side, side, SPI_MODE3);
     tft.setSPISpeed (screenSpeed);
-    slowwake::wake (tft);           // init() spoke at 32 MHz: say it all again at screenSpeed (SlowWake.h)
-    tft.setRotation (0);
+    // init() spoke at 32 MHz and held CS through the reset command, after which a screen hears nothing
+    // until CS has been lifted: say it all again at screenSpeed, letting go after each reset (SlowWake.h).
+    const uint32_t every = 0xFFFFFFFFu >> (32 - numScreens);
+    slowwake::wake (tft, [every] { chooseNone(); delayMicroseconds (50); chooseOnly (every); delayMicroseconds (50); });
+    // Which way up: Tom's screens sit with their row of pins at the TOP (the test board's layout), and the
+    // library's "0" draws upside down that way round (seen on his bench, 17 Dec 2026). 2 is half a turn.
+    tft.setRotation (2);
     chooseNone();
 
 #ifdef GIGRIG_BOARD
