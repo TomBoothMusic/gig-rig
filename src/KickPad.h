@@ -193,6 +193,7 @@ public:
         float peakDb = 0.0f;    // a piezo hit: how tall its spike was
         bool fromBoard = false; // the board's own pad, by way of the controller
         int height = -1;        // a board pad hit: how tall its spike was, of 4095 (-1 = the controller did not say)
+        bool inRing = false;    // not played: it came in the ring of a much harder stomp (ringGuardMs)
     };
 
     /** The most recent hits, oldest first (at most 32). */
@@ -211,13 +212,21 @@ public:
     static constexpr int maxRecent = 32;
     static constexpr int doubleHitMs = 30;      // two hits closer than this are one stomp: the weaker one is not played
 
+    /** A hit this soon after a played stomp, and under ringGuardShare of its strength, is the pad
+        still ringing or the foot lifting off (Tom's bench, 17 Dec 2026: strength 14 and 16 hits
+        144 to 183 ms after stomps of 64 and 71). It is counted and not played. */
+    static constexpr int ringGuardMs = 200;
+    static constexpr int ringGuardShare = 3;    // under a third
+
 private:
     struct Queued { int strength = 0; juce::int64 ticks = 0; };
     void queueHit (int strength, bool fromScreen, const juce::String& device, int note, int channel, int boardHeight = notFromBoard);
     void controllerMessage (const juce::String& deviceName, const juce::MidiMessage&);
     static constexpr int notFromBoard = -2;
 
-    /** One sounding kick. Two exist: the newest, and the one before it fading out underneath. */
+    /** One sounding kick. Several exist: the newest; a harder kick before it that a much softer
+        hit leaves ringing (a soft hit never cuts a stomp short: Tom's bench, 17 Dec 2026, "the
+        stomp doesn't sound like a stomp, it's glitching"); and any fading out underneath. */
     struct Voice
     {
         bool active = false;
@@ -234,6 +243,8 @@ private:
         float noiseLow = 0.0f, clickLow = 0.0f, clickLow2 = 0.0f, splitLow = 0.0f;
         juce::uint32 noiseSeed = 1;
         int fadeLeft = -1;          // samples of fade-out still to go, or -1 when not fading
+        int strength = 0;           // of the hit that started it
+        juce::uint32 age = 0;       // when it started, counted in kicks: the oldest is taken first if all are busy
         bool usesSample = false;
     };
 
@@ -279,7 +290,8 @@ private:
     int fadeSamples = 240, tailSamples = 1920;
     float sweepDecay = 0.0f, bendDecay = 0.0f, punchDecay = 0.0f, overtone1Decay = 0.0f, overtone2Decay = 0.0f;
     float slapDecay = 0.0f, slapRise = 0.0f, noiseSplit = 0.0f, sampleSplit = 0.0f;
-    std::array<Voice, 2> voices {};
+    std::array<Voice, 4> voices {};
+    juce::uint32 voicesStarted = 0;
     std::shared_ptr<const Sample> playing;      // the recording the audio thread is using now
     juce::SpinLock sampleLock;                  // held only to swap 'playing' for 'waiting'
     std::shared_ptr<const Sample> waiting;
@@ -303,6 +315,8 @@ private:
     int boardHits = 0, boardWithHeight = 0, boardSoftest = 0, boardHardest = 0, boardIgnored = 0, boardNotPlayed = 0;
     float piezoSoftestDb = 0.0f, piezoHardestDb = 0.0f;
     int hits = 0, screenHits = 0, softest = 0, hardest = 0, doubles = 0, bounces = 0, lastHitStrength = 0, closestGapMs = -1;
+    int ringSkipped = 0, lastPlayedStrength = 0;
+    juce::int64 lastPlayedMs = 0;
     std::array<int, 128> strengthCounts {};
     int noteOffs = 0, otherMessages = 0, otherNotes = 0;
     juce::StringArray otherKinds;       // each different kind of other message from the pad, once

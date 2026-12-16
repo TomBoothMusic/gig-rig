@@ -43,7 +43,7 @@ constexpr int ccFullHigh = 26, ccFullLow = 27;
 constexpr int ccProgram = 30;
 constexpr int ccAsk = 31;
 
-constexpr int program = 2;              // 1 was the first bench program, which sent the note alone
+constexpr int program = 3;              // 1 was the first bench program, which sent the note alone; 2 counted a one-reading crackle as a stomp
 
 constexpr int heightMax = 4095;
 constexpr int thresholdDefault = 80;    // first guesses (28 Nov 2026), set from Tom's results
@@ -54,6 +54,8 @@ constexpr int fullMin = 200;
 constexpr int readEveryMicros = 100;    // how often the controller reads the pad's pin
 constexpr int scanMicros = 2000;        // the controller watches a spike for its top this long, as the app does on a socket
 constexpr int holdMillis = 40;          // then looks away this long, so one stomp is one hit
+constexpr int readingsOver = 3;         // a spike must stay at or over "Counts from" for this many readings in a row (0.2 ms) to be a stomp:
+                                        // a stomp's spike lasts milliseconds, a crackle on the wire one reading (Tom's ghost hits, 17 Dec 2026)
 
 /** A height, 0 to 4095, as the two parts a pair of CCs carries. */
 inline int padHigh (int height) noexcept    { return (height >> 5) & 127; }
@@ -161,8 +163,9 @@ private:
     nothing else the controller is doing can make it miss the top of a spike); it says when a
     stomp has been measured and when a knock too small to count is worth telling the app about.
 
-    A reading at or over "Counts from" starts a watch of scanMicros for the top of the spike;
-    then the hit is given, and the pad is ignored for holdMillis while the plate rings. */
+    readingsOver readings in a row at or over "Counts from" start a watch of scanMicros (from the
+    first of them) for the top of the spike; then the hit is given, and the pad is ignored for
+    holdMillis while the plate rings. Fewer in a row is a crackle, not a stomp: it is told as a knock. */
 class PadWatcher
 {
 public:
@@ -226,10 +229,30 @@ public:
 
         if (reading >= padThreshold (threshold))
         {
-            scanning = true;
-            scanStart = nowMicros;
-            peak = reading;
+            if (over == 0)
+            {
+                overStart = nowMicros;
+                overPeak = 0;
+            }
+
+            overPeak = reading > overPeak ? reading : overPeak;
+
+            if (++over >= readingsOver)
+            {
+                over = 0;
+                scanning = true;
+                scanStart = overStart;
+                peak = overPeak;
+            }
+
             return {};
+        }
+
+        // Over the line too briefly to be a stomp: what it reached is told as a knock.
+        if (over > 0)
+        {
+            tallestKnock = overPeak > tallestKnock ? overPeak : tallestKnock;
+            over = 0;
         }
 
         // A knock that came anywhere near counting (a quarter of the way or more) goes in the
@@ -263,8 +286,8 @@ public:
 
 private:
     bool scanning = false, holding = false, knockSeen = false;
-    uint32_t scanStart = 0, holdStart = 0, knockStart = 0, knockSent = 0;
-    int peak = 0, tallestKnock = 0;
+    uint32_t scanStart = 0, holdStart = 0, knockStart = 0, knockSent = 0, overStart = 0;
+    int peak = 0, tallestKnock = 0, over = 0, overPeak = 0;
 };
 }
 }

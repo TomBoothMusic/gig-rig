@@ -5,6 +5,12 @@
 #   linux/teensy-load.sh test         the bench test program (one screen and the piezo) instead
 #   linux/teensy-load.sh finder       the screen finder: tries each way of talking to one screen
 #   linux/teensy-load.sh --version build-481    from another build (the app must match it)
+#   add --yes to load with no questions (for a Claude session on the rig, with nobody at the bench)
+#
+# No button press is needed when the Teensy is running one of our programs: the script asks it to
+# restart into its loader through its USB serial port (setting the port to 134 baud is the Teensy's
+# own "restart for a new program" sign). The white button is only needed for a Teensy that is blank,
+# stuck, or running a program with no USB serial port.
 #
 # Why: the board check only trusts a Teensy whose program came from the SAME build as the
 # app (docs/bench-test.md, "The board check"). This script picks that build by itself.
@@ -29,7 +35,7 @@ while [ $# -gt 0 ]; do
         board|test|finder) PROGRAM="$1" ;;
         --version)  shift; TAG="${1:-}" ;;
         --yes)      ASSUME_YES=1 ;;
-        -h|--help)  sed -n 2,17p "$0"; exit 0 ;;
+        -h|--help)  sed -n 2,23p "$0"; exit 0 ;;
         *)          echo "I don't know '$1'. Try: linux/teensy-load.sh --help"; exit 1 ;;
     esac
     shift
@@ -113,16 +119,36 @@ say "Ready to load"
 echo "   While it loads (about 10 seconds) the board's switches, knobs and small screens stop."
 echo "   The sound carries on, but never do this while playing."
 ask "Load $FILE from $TAG onto the Teensy now?" || fail "nothing was loaded."
+# Ask a running Teensy to restart into its loader: any of its USB serial ports set to 134 baud does it.
+soft_restart() {
+    local t v
+    for t in /sys/class/tty/ttyACM*; do
+        [ -e "$t" ] || continue
+        v="$(cat "$t/device/../idVendor" 2>/dev/null || true)"
+        [ "$v" = "16c0" ] || continue
+        stty -F "/dev/$(basename "$t")" 134 > /dev/null 2>&1 && return 0
+    done
+    return 1
+}
+
 echo
-echo "   >>> Now press the small white button on the Teensy once. <<<"
-echo "       (Waiting for it; Ctrl+C gives up.)"
+WAIT=()
+if soft_restart; then
+    echo "   The Teensy was asked to restart into its loader: no button needed."
+    echo "   (If nothing happens within a minute, press the small white button once.)"
+    WAIT=(timeout 60)
+else
+    echo "   >>> Now press the small white button on the Teensy once. <<<"
+    echo "       (Waiting for it; Ctrl+C gives up.)"
+    [ "$ASSUME_YES" -eq 1 ] && WAIT=(timeout 120)
+fi
 # The first write after the button often stops part-way ("error writing to Teensy", seen twice on the
 # W1, 17 Dec 2026) and leaves the Teensy waiting in its loader: a second go then works with no button.
-if ! teensy_loader_cli --mcu=TEENSY41 -w -v "$hex"; then
+if ! "${WAIT[@]}" teensy_loader_cli --mcu=TEENSY41 -w -v "$hex"; then
     echo
     echo "   The first go did not finish. Trying once more (no need to press the button again)."
     sleep 1
-    teensy_loader_cli --mcu=TEENSY41 -w -v "$hex" || fail "the load did not finish. Press the white button and run this again."
+    timeout 60 teensy_loader_cli --mcu=TEENSY41 -w -v "$hex" || fail "the load did not finish. Press the white button and run this again."
 fi
 echo
 ok "Loaded $FILE from $TAG. The Teensy restarts by itself."

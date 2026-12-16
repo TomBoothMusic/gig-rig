@@ -3,6 +3,7 @@
 #include "MidiMonitor.h"
 #include "PadMessages.h"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -239,11 +240,29 @@ void KickPad::collect()
 
 void KickPad::startVoice (int strength) noexcept
 {
-    // The kick before this one, if it is still sounding, fades out underneath.
-    voices[1] = voices[0];
+    // Each kick still sounding fades out underneath this one, unless it was struck at least twice
+    // as hard: then it rings on as it would have, and the soft one sounds with it. A soft knock
+    // must never cut a stomp short.
+    for (auto& old : voices)
+        if (old.active && old.fadeLeft < 0 && ! (strength * 2 < old.strength))
+            old.fadeLeft = fadeSamples;
 
-    if (voices[1].active && voices[1].fadeLeft < 0)
-        voices[1].fadeLeft = fadeSamples;
+    // A free place, else one already fading (the one nearest its end), else the oldest.
+    Voice* place = nullptr;
+
+    for (auto& old : voices)
+        if (! old.active)
+            { place = &old; break; }
+
+    if (place == nullptr)
+        for (auto& old : voices)
+            if (old.fadeLeft >= 0 && (place == nullptr || old.fadeLeft < place->fadeLeft))
+                place = &old;
+
+    if (place == nullptr)
+        for (auto& old : voices)
+            if (place == nullptr || old.age < place->age)
+                place = &old;
 
     const auto hard = (float) (juce::jlimit (1, 127, strength) - 1) / 126.0f;
 
@@ -262,7 +281,9 @@ void KickPad::startVoice (int strength) noexcept
     v.sweepEnv = v.bendEnv = v.bodyEnv = v.punchEnv = v.overtone1Env = v.overtone2Env = v.slapEnv = v.slapGate = 1.0f;
     v.noiseSeed = 0x9e3779b9u;          // the same slap every time: a kick should not change from hit to hit
     v.usesSample = playing != nullptr && ! playing->data.empty();
-    voices[0] = v;
+    v.strength = juce::jlimit (1, 127, strength);
+    v.age = ++voicesStarted;
+    *place = v;
 }
 
 float KickPad::nextSample (Voice& v) noexcept
@@ -440,7 +461,7 @@ void KickPad::process (float* left, float* right, int numSamples, bool quiet) no
         return;
     }
 
-    if (! voices[0].active && ! voices[1].active)
+    if (std::none_of (voices.begin(), voices.end(), [] (const Voice& v) { return v.active; }))
         return;     // nothing sounding: the outputs are left exactly as they were
 
     for (int i = 0; i < numSamples; ++i)
@@ -705,12 +726,23 @@ void KickPad::queueHit (int strength, bool fromScreen, const juce::String&, int 
     // and the first fades out under it.
     const auto bounce = ! fromScreen && hits > 0 && nowMs - lastHitMs < doubleHitMs && strength <= lastHitStrength;
 
+    // A much softer hit in the ring of a stomp is the pad ringing or the foot lifting off.
+    const auto inRing = ! fromScreen && ! bounce && lastPlayedStrength > 0 && nowMs - lastPlayedMs < ringGuardMs
+                          && strength * ringGuardShare < lastPlayedStrength;
+
     if (bounce)
     {
         ++bounces;
     }
+    else if (inRing)
+    {
+        ++ringSkipped;
+    }
     else
     {
+        lastPlayedMs = nowMs;
+        lastPlayedStrength = strength;
+
         int start1, size1, start2, size2;
         fifo.prepareToWrite (1, start1, size1, start2, size2);
 
@@ -727,6 +759,7 @@ void KickPad::queueHit (int strength, bool fromScreen, const juce::String&, int 
     hit.fromScreen = fromScreen;
     hit.fromBoard = fromBoard;
     hit.height = fromBoard ? boardHeight : -1;
+    hit.inRing = inRing;
 
     if (fromBoard)
     {
@@ -803,6 +836,7 @@ void KickPad::resetCounts()
         piezoFifo.finishedRead (waiting);
 
     hits = screenHits = softest = hardest = doubles = bounces = lastHitStrength = noteOffs = otherMessages = otherNotes = 0;
+    ringSkipped = lastPlayedStrength = 0;
     closestGapMs = -1;
     strengthCounts.fill (0);
     otherKinds.clear();
@@ -885,6 +919,9 @@ juce::String KickPad::reportText() const
             if (controllerProgram == 0 && boardHits > 0 && boardWithHeight == 0)
                 lines.add ("  This controller carries the first bench program: its hits play, but it cannot take levels from the app or say how tall a spike was. Load the newest GigRig-Controller-Test.hex.");
 
+            if (controllerProgram > 0 && controllerProgram < padmsg::program)
+                lines.add ("  This controller carries an older program (" + juce::String (controllerProgram) + "): a crackle on the wire can count as a stomp. Load the newest test program (teensy-load.sh test).");
+
             lines.add ("  Board's pad hits: " + juce::String (boardHits)
                          + (boardWithHeight > 0 ? ". Smallest spike counted " + juce::String (boardSoftest) + ", tallest " + juce::String (boardHardest) + " (of 4095)" : juce::String())
                          + ". Tallest knock that did not count (a tap beside the pad, a footswitch): " + (boardIgnored > 0 ? juce::String (boardIgnored) : juce::String ("none told yet"))
@@ -929,6 +966,10 @@ juce::String KickPad::reportText() const
             lines.add ("  Closest two hits: " + juce::String (closestGapMs) + " ms apart. Hits under " + juce::String (doubleHitMs)
                          + " ms apart (one stomp counted twice?): " + juce::String (doubles)
                          + ". Of those, not played because they were the weaker of the pair: " + juce::String (bounces) + ".");
+
+        lines.add ("  Not played because they came under " + juce::String (ringGuardMs) + " ms after a stomp more than "
+                     + juce::String (ringGuardShare) + " times harder (the pad ringing, the foot lifting off): " + juce::String (ringSkipped)
+                     + ". Marked \"ring\" below.");
     }
 
     if (const auto started = startedHits.load(); started > 0)
@@ -953,6 +994,7 @@ juce::String KickPad::reportText() const
             row << " " << juce::String (h.strength).paddedLeft (' ', 3)
                 << (h.fromPiezo ? " (piezo " + juce::String (h.peakDb, 1) + " dB)" : juce::String())
                 << (h.fromBoard ? (h.height >= 0 ? " (board " + juce::String (h.height) + ")" : juce::String (" (board)")) : juce::String())
+                << (h.inRing ? " ring" : "")
                 << (h.fromScreen ? " (screen)" : h.gapMs >= 0 ? " +" + juce::String (h.gapMs) + "ms" : juce::String (" first")) << "  |";
 
             if (++inRow == 6)

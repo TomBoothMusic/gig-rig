@@ -264,6 +264,44 @@ void runKickPadSelfTest (const std::function<void (bool, const juce::String&)>& 
     }
 
     {
+        // A soft hit while a stomp still rings never cuts the stomp short (Tom's bench, 17 Dec 2026:
+        // with Counts from turned down, the foot lifting off chopped every stomp into a little kick).
+        run (pad, 1.0);
+        pad.screenHit (120);
+        auto out = run (pad, 0.1);
+        pad.screenHit (10);
+        const auto more = run (pad, 0.3);
+        out.insert (out.end(), more.begin(), more.end());
+        const auto alone = oneHit (pad, 120, 0.4);
+        const auto from = (size_t) (0.1 * rate);
+        check (peak (out, from) > 0.9f * peak (alone, from), "kick pad: a soft hit leaves a much harder kick still sounding ringing on");
+        check (biggestJump (out) < biggestJump (alone) * 1.6f + 0.01f && peak (out) < 1.0f, "kick pad: and the two together neither tick nor clip");
+
+        // A hit as hard (or more than half as hard) still takes over, as before.
+        run (pad, 1.0);
+        pad.screenHit (120);
+        auto again = run (pad, 0.1);
+        pad.screenHit (100);
+        const auto rest = run (pad, 0.3);
+        again.insert (again.end(), rest.begin(), rest.end());
+        check (peak (again) < 1.0f && biggestJump (again) < biggestJump (alone) * 1.6f + 0.01f, "kick pad: a second stomp fades the first out underneath, with no tick");
+
+        // Many quick hits: never more voices than there are places, never a tick.
+        run (pad, 1.0);
+        std::vector<float> rattle;
+
+        for (int i = 0; i < 12; ++i)
+        {
+            pad.screenHit (i % 2 == 0 ? 127 : 5);
+            const auto bit = run (pad, 0.02);
+            rattle.insert (rattle.end(), bit.begin(), bit.end());
+        }
+
+        check (peak (rattle) < 1.0f && biggestJump (rattle) < biggestJump (alone) * 2.0f + 0.01f, "kick pad: a rattle of hard and soft hits neither ticks nor clips");
+        run (pad, 1.0);
+    }
+
+    {
         // While the app measures latency or checks for glitches the kick stays out of the way.
         run (pad, 1.0);
         pad.screenHit (127);
@@ -700,6 +738,20 @@ void runKickPadSelfTest (const std::function<void (bool, const juce::String&)>& 
             e.run (120.0, twoSpikes (50000.0));
             check (d.hits == 1 && e.hits == 2, "controller: the pad is ignored for 40 ms after a hit, and no longer");
 
+            // A crackle on the wire, one or two readings tall, is not a stomp however tall: it is told as a knock.
+            for (const int readings : { 1, 2 })
+            {
+                PretendController k;
+                k.run (20.0, nullptr);
+                k.run (60.0, [readings] (double micros) { return micros < readings * (double) readEveryMicros ? 3000 : 0; });
+                check (k.hits == 0 && k.knocks == 1 && k.lastKnock == 3000,
+                       "controller: a crackle " + juce::String (readings) + " reading" + (readings > 1 ? "s" : "") + " long is not a hit, and the app is told how tall it was");
+            }
+
+            PretendController l;
+            l.run (60.0, [] (double micros) { return micros < 3 * (double) readEveryMicros ? 3000 : 0; });
+            check (l.hits == 1 && l.lastHeight == 3000, "controller: three readings in a row over the line are a stomp");
+
             PretendController f;
             f.run (60.0, PretendController::spike (60));
             check (f.hits == 0 && f.knocks == 1 && f.lastKnock >= 55 && f.lastKnock <= 60, "controller: a knock under Counts from is not a hit, and the app is told how tall it was");
@@ -765,6 +817,29 @@ void runKickPadSelfTest (const std::function<void (bool, const juce::String&)>& 
         p.handleMidi (name, juce::MidiMessage::noteOn (channel, note, (juce::uint8) 20));
         check (p.reportText().contains ("weaker of the pair: 1"), "board pad: the bounce guard covers it too");
 
+        // A much softer hit soon after a stomp is the pad ringing or the foot lifting off: counted, not played.
+        {
+            KickPad r;
+            r.prepare (rate);
+            testSettings (r);
+            run (r, 0.1);
+            r.handleMidi (name, juce::MidiMessage::noteOn (channel, note, (juce::uint8) 70));
+            run (r, 0.1);
+            juce::Thread::sleep (KickPad::doubleHitMs + 30);
+            r.handleMidi (name, juce::MidiMessage::noteOn (channel, note, (juce::uint8) 16));
+            check (r.hitCount() == 2 && r.reportText().contains ("the foot lifting off): 1") && r.reportText().contains ("16 (board) ring"),
+                   "board pad: a hit under a third as hard, soon after a stomp, is counted and marked and not played");
+            run (r, 1.5);
+            juce::Thread::sleep (KickPad::ringGuardMs + 20);
+            r.handleMidi (name, juce::MidiMessage::noteOn (channel, note, (juce::uint8) 16));
+            check (r.reportText().contains ("the foot lifting off): 1") && peak (run (r, 0.1)) > 0.0f, "board pad: the same soft hit after the ring has passed is played");
+            run (r, 1.5);
+            r.handleMidi (name, juce::MidiMessage::noteOn (channel, note, (juce::uint8) 16));
+            juce::Thread::sleep (KickPad::doubleHitMs + 30);
+            r.handleMidi (name, juce::MidiMessage::noteOn (channel, note, (juce::uint8) 9));
+            check (r.reportText().contains ("the foot lifting off): 1"), "board pad: two soft hits close together are both played");
+        }
+
         // What else the controller may say.
         p.resetCounts();
         run (p, 1.0);
@@ -808,7 +883,7 @@ void runKickPadSelfTest (const std::function<void (bool, const juce::String&)>& 
         board.fromApp (first);
         check (first.size() == 5 && board.levels.threshold == 150 && board.levels.full == 2600, "board pad: when the controller is found it is sent both levels and asked what it holds");
         check (p.takeControllerMessages().empty(), "board pad: and nothing more is sent until a level changes");
-        check (p.reportText().contains ("program 2, holds: counts from 150, hardest at 2600. The app can set its levels.") && ! p.reportText().contains ("NOT THE APP'S"),
+        check (p.reportText().contains ("program " + juce::String (program) + ", holds: counts from 150, hardest at 2600. The app can set its levels.") && ! p.reportText().contains ("NOT THE APP'S"),
                "board pad: the report shows the program and the levels the controller says it holds");
 
         p.setBoardThreshold (150);
