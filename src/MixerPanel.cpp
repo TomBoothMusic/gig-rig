@@ -1730,7 +1730,8 @@ void MixerPanel::timerCallback()
         if (eqRta != 0 && mixer.isOn() && isShowing() && eqView->isVisible() && page == Page::channel && s.kind != Kind::fx)
         {
             mixer.lookAt (what, s.index, eqRta == 1);
-            eqView->setPicture (mixer.picture());
+            const auto& slow = mixer.picture();                 // works both out; the quick one is read after it
+            eqView->setPicture (slow, mixer.pictureQuick());
         }
         else
             eqView->setPicture ({});

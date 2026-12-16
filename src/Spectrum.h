@@ -9,7 +9,10 @@
 //                  That copy is ALL the audio thread ever does for the picture: it reads the
 //                  sound and never writes to it, so the picture cannot change a sample.
 //   spectrumBands  the message thread takes the newest stretch from the ring and works out how
-//                  loud each sixth of an octave is, from 20 Hz to 20 kHz.
+//                  loud the sound is at 241 points from 20 Hz to 20 kHz (16 Dec 2026, Tom: a finer
+//                  picture, like the expensive EQ plug-ins; until then 61 points a sixth of an octave wide).
+//   spectrumPictures  the same sums once for both pictures the screens draw together: the slow
+//                  one (the filled shape) and the quick one (the line over it).
 //
 // Checked by the mixer's part of the self-test (src/MixerSelfTest.cpp).
 
@@ -69,10 +72,13 @@ private:
     std::atomic<uint32_t> head { 0 };
 };
 
-/** The bands of the picture: band i is centred on 20 Hz x 2^(i/6), so 61 of them reach 20.3 kHz. */
-constexpr int spectrumBandCount = 61;
+/** The bands of the picture: band i is centred on 20 Hz x 2^(i/24), so 241 of them reach 20.5 kHz.
+    Each is a twelfth of an octave wide, so every band shares half of itself with the next: that is
+    what makes the picture a smooth line and not steps. */
+constexpr int spectrumBandCount = 241;
 constexpr double spectrumLowHz = 20.0;
-constexpr int spectrumBandsPerOctave = 6;
+constexpr int spectrumBandsPerOctave = 24;
+constexpr double spectrumBandOctaves = 1.0 / 12.0;
 double spectrumBandHz (int band) noexcept;
 
 /** How many samples spectrumBands wants at this sample rate (a power of two, about a third of a second). */
@@ -81,14 +87,20 @@ int spectrumWindow (double sampleRate) noexcept;
 /** How loud each band is, in dB, where a sine at full scale reads 0 dB in its band and steady
     pink noise reads the same in every band (so the picture is level for a full, even sound, the
     way a mixer's RTA is). Silence reads `floorDb`. `samples` holds spectrumWindow (rate) of them.
-    Below about 80 Hz a band is narrower than the analysis can separate, so neighbouring bands
+    Below about 150 Hz a band is narrower than the analysis can separate, so neighbouring bands
     share what they see there: a single low note still reads its true level. */
 std::vector<float> spectrumBands (const float* samples, double sampleRate, float floorDb = -100.0f, bool fast = false);
 
 /** The quick picture (`fast`): bands from `spectrumFastFirstBand` up (about 300 Hz) are worked out from only the newest
-    quarter of the samples (about a twelfth of a second), so they follow the sound four times as closely. A steady
-    sound reads the same either way. */
+    half of the samples, and from about 600 Hz up from the newest quarter (about a twelfth of a second), so they follow
+    the sound two and four times as closely. Each band takes the shortest stretch that can still tell it from its
+    neighbours. A steady sound reads the same either way. */
 constexpr int spectrumFastDivide = 4;
 int spectrumFastFirstBand (double sampleRate) noexcept;
+
+/** Both pictures from the same samples, for the screens that draw them together (16 Dec 2026): `slow` is
+    spectrumBands (..., false) and `fast` is spectrumBands (..., true), with the long sums done once. */
+struct SpectrumPictures { std::vector<float> slow, fast; };
+void spectrumPictures (const float* samples, double sampleRate, SpectrumPictures& into, float floorDb = -100.0f);
 
 } // namespace gigrig

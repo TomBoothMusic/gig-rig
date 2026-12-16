@@ -1357,10 +1357,14 @@ juce::var RemoteApi::live()
         ro->setProperty ("lowHz", spectrumLowHz);
         ro->setProperty ("perOctave", spectrumBandsPerOctave);
 
-        juce::Array<juce::var> db;
+        // Both pictures, to a tenth of a dB (16 Dec 2026): "db" is the slow one, the filled shape; "quick" the line over it.
+        juce::Array<juce::var> db, quick;
         for (const float v : mixer.picture())
-            db.add ((int) std::lround (v));
+            db.add (std::round ((double) v * 10.0) / 10.0);
+        for (const float v : mixer.pictureQuick())
+            quick.add (std::round ((double) v * 10.0) / 10.0);
         ro->setProperty ("db", db);
+        ro->setProperty ("quick", quick);
         l->setProperty ("rta", juce::var (ro));
     }
 
@@ -2863,7 +2867,7 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         else
             return "The live picture can look at a channel (\"ch\") or an output (\"out\"), or be switched \"off\".";
 
-        if (c.hasProperty ("fast"))             // Fast or Slow (8 Dec 2026); an older page says nothing and gets the picture as it was
+        if (c.hasProperty ("fast"))             // Fast or Slow (8 Dec 2026). Since 16 Dec 2026 the page draws both and no longer says; the word is still taken
             mixer.setPictureFast ((bool) c.getProperty ("fast", false));
 
         return {};

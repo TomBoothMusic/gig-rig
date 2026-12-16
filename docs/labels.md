@@ -32,7 +32,7 @@ user (the blank-slate starter) can be built from this page.
 | **Glide** | How long the wah or whammy takes to travel heel to toe. Was "Sweep time" and "Bend time". |
 | **Pre**, **Post** | Before or after something. On the EQ's RTA row: the sound before or after the EQ. |
 | **RTA** | The live picture of the sound behind the EQ curve. |
-| **Fast**, **Slow** (RTA row) | How closely the live picture follows the sound. Fast for a busy mix, Slow to read one steady source. |
+| **Peak** (RTA row) | Adds a faint amber line that holds the highest the live picture has been for a moment. (The **Fast** and **Slow** chips left on 16 Dec 2026: both are now drawn together, Slow as the filled shape and Fast as the bright line.) |
 | **Point** | On the Mixer tab's EQ curve: which of the eight points the Freq, Gain and Q sliders beside the graph belong to. |
 | **HP**, **LP**, **L**, **H**, **1** to **4** | The marks on the EQ curve's points: HPF, LPF, low shelf, high shelf and bands B1 to B4. |
 | **Flat** | Puts the whole EQ back to no boost or cut. On the Mixer tab it acts on the second press. |

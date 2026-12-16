@@ -577,7 +577,14 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
 .eq-svg { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
 .eq-grid line { stroke: #1c242d; stroke-width: 1; } .eq-grid line.zero { stroke: #3a4755; }
 .eq-grid text { fill: #6b7786; font-size: 11px; font-variant-numeric: tabular-nums; }
-.eq-live { fill: rgba(120, 190, 255, .20); stroke: rgba(120, 190, 255, .55); stroke-width: 1; stroke-linejoin: round; }
+/* the live picture (RTA): the slow picture a filled shape that fades towards the bottom, the quick one a thin bright line, the peak a faint one */
+.eq-live { pointer-events: none; }
+.eq-live path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.eq-live-stop-a { stop-color: #62c6ff; stop-opacity: .56; } .eq-live-stop-b { stop-color: #3f9bff; stop-opacity: .26; } .eq-live-stop-c { stop-color: #2b6cff; stop-opacity: .05; }
+.eq-live-edge { stroke: rgba(127, 208, 255, .42); stroke-width: 1; }
+.eq-live-quick { stroke: rgba(236, 247, 255, .86); stroke-width: 1.3; }
+.eq-live-peak { stroke: rgba(255, 214, 140, .55); stroke-width: 1; }
+.eq-grid text.eq-live-scale { fill: #4f6b85; font-size: 10px; }
 .eq-fill { fill: color-mix(in srgb, var(--chain, var(--accent)) 14%, transparent); }
 .eq-line { fill: none; stroke: var(--chain, var(--accent)); stroke-width: 2.5; stroke-linejoin: round; }
 .eq-box.off .eq-line { stroke: var(--muted); stroke-dasharray: 6 5; } .eq-box.off .eq-fill { fill: none; }

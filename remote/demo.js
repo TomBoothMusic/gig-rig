@@ -529,7 +529,7 @@ GR.makeDemoRig = (data) =>
         // and cut by its EQ when "after" is asked for, so the picture answers the curve as the rig's does.
         if (looking && t - looking.at < 5000)
         {
-            const bandsHz = Array.from ({ length: 61 }, (_, i) => 20 * Math.pow (2, i / 6));
+            const bandsHz = Array.from ({ length: 241 }, (_, i) => 20 * Math.pow (2, i / 24));
             const hump = (hz, at, wide, db) => db * Math.exp (-Math.pow (Math.log2 (hz / at) / wide, 2));
             const name = (looking.where === 'ch' ? (m.channels[looking.i] || {}).name : 'mix') || '';
             const shape = /stomp|kick/i.test (name) ? (hz) => -74 + hump (hz, 62, 0.5, 46) + hump (hz, 2500, 1.2, 16)
@@ -541,8 +541,14 @@ GR.makeDemoRig = (data) =>
                                                  : ((m.outputs[looking.i] || {}).chain || []).find ((b) => b.type === 'mixeq');
             const eq = ! looking.before && block && block.on && GR.eqResponse ? GR.eqResponse (block.v, bandsHz, 96000) : bandsHz.map (() => 0);
             const loud = m.on ? 0.75 + 0.25 * Math.sin (t / 420) : 0;
-            live.rta = { where: looking.where, i: looking.i, before: looking.before, lowHz: 20, perOctave: 6,
-                         db: bandsHz.map ((hz, i) => m.on ? Math.round (Math.max (-100, shape (hz) + eq[i] + 20 * Math.log10 (loud) + 5 * Math.sin (t / 130 + i * 1.7) * Math.sin (t / 310 + i))) : -100) };
+            // A pretend sound: a shape for the kind of channel, a few notes that come and go, and a quick picture that jumps about over a slow one.
+            const tenth = (x) => Math.round (Math.max (-100, x) * 10) / 10;
+            const notes = (hz, i) => [0, 1, 2, 3, 4].reduce ((sum, k) =>
+                sum + 9 * Math.max (0, Math.sin (t / (900 + 370 * k) + k * 2.1)) * Math.exp (-Math.pow (Math.log2 (hz / (110 * Math.pow (1.5, k) * (1 + 0.3 * Math.sin (t / 5000 + k)))) * 9, 2)), 0);
+            const base = bandsHz.map ((hz, i) => shape (hz) + eq[i] + 20 * Math.log10 (loud) + notes (hz, i));
+            live.rta = { where: looking.where, i: looking.i, before: looking.before, lowHz: 20, perOctave: 24,
+                         db: base.map ((x, i) => m.on ? tenth (x + 2 * Math.sin (t / 610 + i * 0.21)) : -100),
+                         quick: base.map ((x, i) => m.on ? tenth (x + 2 * Math.sin (t / 610 + i * 0.21) + 5 * Math.sin (t / 130 + i * 0.45) * Math.sin (t / 310 + i * 0.17) + 2 * Math.sin (t / 70 + i * 0.8)) : -100) };
         }
 
         return live;

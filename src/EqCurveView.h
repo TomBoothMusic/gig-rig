@@ -58,9 +58,10 @@ public:
     void resetPoint (int point);
     int changesMade() const noexcept            { return changes; }
 
-    /** The live picture: one level in dB per sixth of an octave from 20 Hz (Spectrum.h), or empty for none.
-        It jumps up at once and falls back slowly, as on the phone. */
-    void setPicture (const std::vector<float>& db);
+    /** The live picture: the levels in dB of Spectrum.h's bands, or empty for none. Two are drawn together, as on the
+        phone (16 Dec 2026): `db`, the slow picture, is the filled shape, which settles and falls back slowly; `quick`,
+        when given, is the thin line over it, which follows the sound closely. */
+    void setPicture (const std::vector<float>& db, const std::vector<float>& quick = {});
 
     // The graph's own sums, public so the self-test can hold them (no screen needed).
     static double xOfHz (double hz, juce::Rectangle<float> graph);
@@ -96,7 +97,7 @@ private:
     juce::Point<float> holdOffset;
     bool dimmed = false;
 
-    std::vector<float> shown;
+    std::vector<float> shown, shownQuick;
     juce::uint32 shownAt = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EqCurveView)

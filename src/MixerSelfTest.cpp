@@ -3083,7 +3083,7 @@ void runMixerSelfTest (const Check& check)
 
                 const auto bands = spectrumBands (x.data(), rate);
                 const int top = (int) (std::max_element (bands.begin(), bands.end()) - bands.begin());
-                const int far = juce::jlimit (0, spectrumBandCount - 1, top + (hz < 500.0 ? 18 : -18));     // three octaves away
+                const int far = juce::jlimit (0, spectrumBandCount - 1, top + (hz < 500.0 ? 3 : -3) * spectrumBandsPerOctave);     // three octaves away
                 notes = notes && (int) bands.size() == spectrumBandCount && std::abs (std::log2 (spectrumBandHz (top) / hz)) < 0.18
                               && std::abs (bands[(size_t) top] - db) < 0.8 && bands[(size_t) far] < db - 60.0;
                 noteWords << (noteWords.isEmpty() ? "" : ", ") << juce::String (hz, 0) << " Hz at " << juce::String (db, 0) << " dB reads " << juce::String (bands[(size_t) top], 1);
@@ -3125,6 +3125,59 @@ void runMixerSelfTest (const Check& check)
 
             check (steady && lowsSame && quicker, "live picture: Fast reads a steady note at its level, leaves the bands below about 300 Hz as they were, and has "
                                                   "let go of a note a tenth of a second after it stopped while Slow still shows it (" + words + ")");
+        }
+
+        // Both pictures at once (16 Dec 2026, the filled shape and the line over it): exactly the slow picture and the quick
+        // picture as each is worked out alone, the finer picture has its 241 points, and a note between two points reads
+        // its level on both (the bands share, which is what makes the line smooth).
+        {
+            bool both = true, fine = spectrumBandCount == 241 && spectrumBandsPerOctave == 24 && spectrumBandHz (spectrumBandCount - 1) > 20000.0;
+            float between = 0.0f;
+
+            for (double rate : { 96000.0, 48000.0 })
+            {
+                const int n = spectrumWindow (rate);
+                std::vector<float> x ((size_t) n);
+                const int under = (int) std::lround (std::log2 (1000.0 / spectrumLowHz) * spectrumBandsPerOctave);
+                const double hz = spectrumBandHz (under) * std::pow (2.0, 0.5 / spectrumBandsPerOctave);       // half way between two points
+                juce::Random random (5);
+
+                for (int i = 0; i < n; ++i)
+                    x[(size_t) i] = (float) (0.25 * std::sin (twoPi * hz * i / rate) + 0.3 * std::sin (twoPi * 70.0 * i / rate) + 0.01 * (random.nextDouble() - 0.5));
+
+                SpectrumPictures p;
+                spectrumPictures (x.data(), rate, p);
+                both = both && p.slow == spectrumBands (x.data(), rate) && p.fast == spectrumBands (x.data(), rate, -100.0f, true);
+
+                for (const auto* picture : { &p.slow, &p.fast })
+                    for (const int b : { under, under + 1 })
+                    {
+                        fine = fine && std::abs ((*picture)[(size_t) b] - -12.0f) < 1.0f;
+                        between = (*picture)[(size_t) b];
+                    }
+            }
+
+            check (both && fine, "live picture: the two pictures the screens draw together are the slow and the quick picture as each is alone, on 241 points, "
+                                 "and a note between two points reads its level on both of them (" + juce::String (between, 1) + " dB for -12)");
+        }
+
+        // What it costs (never the audio thread: these sums are the message thread's): both pictures, as often as a screen gets them.
+        {
+            const double rate = 96000.0;
+            const int n = spectrumWindow (rate);
+            std::vector<float> x ((size_t) n);
+            juce::Random random (9);
+            for (auto& v : x) v = (float) (random.nextDouble() - 0.5);
+
+            SpectrumPictures p;
+            spectrumPictures (x.data(), rate, p);                   // the first one makes the plans
+            const auto started = juce::Time::getHighResolutionTicks();
+            for (int i = 0; i < 20; ++i)
+                spectrumPictures (x.data(), rate, p);
+            const double ms = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - started) * 1000.0 / 20.0;
+
+            check (ms < 20.0, "live picture: both pictures at 96 kHz take " + juce::String (ms, 2) + " ms of the message thread to work out (at most 22 times a second, "
+                              "and only while an EQ curve is on a screen)");
         }
 
         // Pink noise (the same strength in every octave) reads level across the picture, as on a mixer's RTA.
@@ -3201,7 +3254,7 @@ void runMixerSelfTest (const Check& check)
                     const auto picture = b->engine.mixer().picture();       // a copy: the next look works it out afresh
                     if ((int) picture.size() == spectrumBandCount)
                         (pass < 2 ? seen[(size_t) pass] : outSeen) = picture[(size_t) band440];
-                    juce::Thread::sleep (70);                               // the picture is worked out afresh only every 60 ms
+                    juce::Thread::sleep (70);                               // the picture is worked out afresh only every 45 ms
                 }
             }
         }

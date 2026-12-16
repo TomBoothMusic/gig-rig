@@ -222,7 +222,9 @@ strips. Where the EQ's sliders used to be there is now the curve:
   without touching the graph, **RTA** (Off, Pre, Post) and **Flat**, which flattens the whole EQ
   on its second press.
 - **RTA** is the live picture: the blue shape behind the curve, low notes on the left. **Post**
-  (how it starts) is the sound after the EQ, **Pre** is before it. The mixer must be on.
+  (how it starts) is the sound after the EQ, **Pre** is before it. The mixer must be on. Since
+  16 Dec 2026 it is drawn as on the phone: a filled blue shape (the slow picture) with a thin
+  bright line over it (the quick one), on 241 points. See [remote.md](remote.md), "The live picture, redrawn".
 
 It writes the same settings the sliders wrote, so presets, songs and the sound are as before. A
 mixer effect's send EQ is still sliders. The rig draws one live picture at a time: if the phone
@@ -1261,7 +1263,7 @@ file the words are `switch CTL4 = chain 2 / toe switch`.
 | `src/MixRecorder.h/.cpp` | Writes the WAV files off the audio thread. |
 | `src/EqCurveView.h/.cpp` | The EQ curve on the Mixer tab: draws the curve and its points, reports each change; no sound in it. |
 | `src/effects/mixer/EqCurveMath.h` | The curve's sums, used by the Mixer tab and by the check that holds the real EQ to them. |
-| `src/Spectrum.h/.cpp` | The live picture behind the EQ curve: the ring the audio thread copies into (`SpectrumTap`) and the sums that turn it into levels per sixth of an octave (`spectrumBands`). Plain C++. |
+| `src/Spectrum.h/.cpp` | The live picture behind the EQ curve: the ring the audio thread copies into (`SpectrumTap`) and the sums that turn it into levels at 241 points, each a twelfth of an octave wide (`spectrumBands`, and `spectrumPictures` for the slow and the quick picture together). Plain C++. |
 | `src/effects/mixer/MixerBlocks.*` | The mixer's own blocks: `mixeq`, `mixcomp`, `notches`, `limiter`, `linedelay`, `wetfilter`. They follow the Effect interface, so the standard effect checks run on them, but they are listed apart (`mixerEffectTypes()`) so the Effects tab does not offer them. |
 | `src/effects/volume/` | The volume pedal effect. |
 | `src/effects/la2a/`, `warmth/`, `tape/`, `buscomp/` | The studio-style blocks (ordinary effects, group "Studio"). |
