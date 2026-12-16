@@ -641,7 +641,7 @@ GR.makeDemoRig = (data) =>
         }
 
         const pad = bring.pad || 0;
-        const padFix = 'The pad\'s parts, as in bench Test D: red wire to point P, black to ground; at P a 1 M resistor to ground, a diode up to 3.3V (stripe at 3.3V), a diode up from ground (stripe at P), and 10 k from P to Teensy pin 14.';
+        const padFix = 'The pad\'s parts, as in bench Test D: red wire to point P, black to ground; at P a 1 M resistor to ground, a diode up to 3.3V (stripe at 3.3V), a diode up from ground (stripe at P), and 10 k from P to Teensy pin 22.';
         add (5, -1, 'padrest', 'Pad at rest', pad >= 1 ? 1 : 0, pad >= 1 ? 'Quiet at rest: never above 7 of 4095.' : 'Leave the pad and the switches alone: listening (' + Math.min (3, Math.floor (age / 1000)) + ' of 3 seconds).', padFix, 'Step 3, Wiring: The rest, one line each (Kick pad)', 'wiring');
         add (5, -1, 'padhit', 'Pad stomps', pad >= 2 ? 1 : 0, pad >= 2 ? '3 stomps heard, heights of 4095: 1180 (strength 71), 2240 (strength 99), 1730 (strength 87).' : 'Stomp the pad 3 times: 0 heard.', padFix, 'Step 3, Wiring: The rest, one line each (Kick pad)', 'wiring');
         add (5, -1, 'padcross', 'Pad and switches', pad >= 3 ? 1 : 0, pad >= 3 ? '20 footswitch presses, and none set the pad off. The biggest knock a footswitch made on the pad was 31 of 4095.' : pad >= 2 ? 'Stomp the footswitches around the pad, hard.' : 'Waits for the three stomps above.',

@@ -8,7 +8,7 @@ attached to every build on the Releases page.
 Tom's step-by-step sheet with the wiring pictures is a page in the project (the "Gig Rig
 bench tests" artifact). Since 16 Dec 2026 it is run from the rig computer (the W1, Linux) with
 **one** screen and the piezo on one breadboard at the same sitting: screen CS on pin 10, the
-piezo on pin 14 through its parts below, both from the Teensy's own 3.3V. The three-screen and
+piezo on pin 22 through its parts below, both from the Teensy's own 3.3V. The three-screen and
 mixer-socket piezo tests are dropped (the ply board proves the screens through the chips, and the
 CQ12T is retired). The program below still drives three screens if they are wired. This file is the short version, kept with the code so the two stay in
 step. **If a pin changes in `firmware/bench-test/src/main.cpp`, change it here and on that page.**
@@ -89,7 +89,7 @@ Everything meets at one point, P (one free row of the breadboard):
 | 1 MΩ resistor | P | GND |
 | Diode 1 (1N4148) | plain end at P | stripe end to 3.3V |
 | Diode 2 (1N4148) | stripe end at P | plain end to GND |
-| 10 kΩ resistor | P | pin 14 (A0) |
+| 10 kΩ resistor | P | pin 22 (A8) |
 
 A stomp is sent to the computer as MIDI note 60 on channel 10 with a strength from 1 to 127,
 which is what the SPD::ONE Kick sends, with the height of the spike beside it. The Teensy names
@@ -110,7 +110,7 @@ well, so the app's self-test checks it on every build. `main.cpp` only reads the
 messages to USB.
 
 **The pin in the finished board.** Decided by Tom on 28 Nov 2026 and built into the board program:
-the pad keeps pin 14 (A0). Read one pin each, the footswitches, knobs and screens would fill all 42
+the pad has pin 22 (A8; pin 14 until 17 Dec 2026, see below). Read one pin each, the footswitches, knobs and screens would fill all 42
 of the Teensy's easy pins and leave the pad nothing. So footswitches 1 to 16 are read by one small
 chip (an MCP23017) over two wires, which hands back fourteen pins: one for the pad, one for the sense wire (4 Dec 2026), two for the screen dimmers and one for the power sense wire (5 Dec 2026), nine spare.
 The whole map is below, under "The controller's pin map".
@@ -139,7 +139,7 @@ and loaded the same way. It is the same code built with `GIGRIG_BOARD` (the `boa
 - **Its own check, with no app:** while the sample pages are showing, a footswitch press shows
   **SW n pressed** on that switch's own screen, and a knob shows **ENC n** with its running count
   on screen 1. So one walk along the board proves every switch, its screen and its wiring.
-- The pad is as on the bench (pin 14), and works beside the switches and knobs: it is read by its
+- The pad is as on the bench (pin 22), and works beside the switches and knobs: it is read by its
   own timer, ten thousand times a second, whatever the rest of the program is doing.
 
 ### The controller's pin map
@@ -162,11 +162,12 @@ a pin only moves with his say-so.
 | 11 | screens' SDA, and the first chip's data in |
 | 12 | nothing wired, but kept by the Teensy for the screen wires: do not use |
 | 13 | screens' SCL, and the chips' clock |
-| **14 (A0)** | **the kick pad**, through its 10 kΩ resistor |
-| 15, 16, 17 | spare (can measure a voltage) |
+| 14, 15, 16, 17 | spare (can measure a voltage); 16 is the pad's next choice |
 | 18, 19 | the MCP23017's SDA and SCL: footswitches 1 to 16 |
 | **20** | **the power sense wire** (optional): the mains supply's DC output through a 100 kΩ resistor, with an 18 kΩ from this pin to ground (`docs/brightness.md`, "Saver by itself") |
-| 21, 22, 23 | spare (can measure a voltage) |
+| 21 | spare (can measure a voltage) |
+| **22 (A8)** | **the kick pad**, through its 10 kΩ resistor |
+| 23 | spare (can measure a voltage) |
 | 24, 25, 26 | ENC 3 (MON 2): A, B, push |
 | 27, 28, 29 | ENC 4 (SONG): A, B, push |
 | 30, 31, 32 | ENC 5 (PA/VENUE): A, B, push |
@@ -177,17 +178,18 @@ a pin only moves with his say-so.
 | 39, 41 | spare (can measure a voltage) |
 | **40 (A16)** | **the sense wire**: the screens' 3.3 V through a 10 kΩ resistor, with a second 10 kΩ from this pin to ground |
 
-That is 32 pins with a job, pin 12 held, and 9 spare: 15, 16, 17, 21, 22, 23, 35, 39,
+That is 32 pins with a job, pin 12 held, and 9 spare: 14, 15, 16, 17, 21, 23, 35, 39,
 41. Nothing is planned for the spares yet. Likely takers are the fan (a speed wire and a
 "still turning" wire), and the Bluetooth keyboard part for turning Songbook Pro's pages if that is
 built (two wires).
 
 Two things to watch for on the test board, both unproven:
 
-- **The pad sits beside the screens' clock.** Pin 14 is next to pin 13 on the Teensy's edge. If the
-  pad's readings jump while the screens are being redrawn (the Kick pad tab's report shows knocks
-  that did not count), the pad moves to pin 22, which has spare pins on both sides: one number in
-  `BoardPins.h` (`pad`), one wire on the board. The file already names 22 as the second choice.
+- **The pad was moved away from the screens' clock** (17 Dec 2026, Tom's first bench test). On pin 14,
+  next to pin 13, the pad counted a soft hit (strength 10 to 15) every 42 ms with nobody touching it:
+  each hit redraws screen 1, and the redraw's clock made the next hit. It is now on pin 22, with spare
+  pins on both sides; `BoardPins.h` refuses to build with the pad beside the clock. If 22 is ever
+  disturbed too, the next choice is 16 (`padSecondChoice`): one number, one wire.
 - **A stomp on a footswitch shakes the board.** The pad's **Counts from** level has to sit above
   what a hard press on the nearest switch makes. If no level does both jobs, the controller can
   stop listening to the pad for a moment after a switch closes; it reads both now, so that is a

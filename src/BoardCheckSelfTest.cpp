@@ -586,7 +586,7 @@ void runBoardCheckSelfTest (const Check& check)
         c = healthy();
         c.padHighest = 240;
         restless.runAnswering (5000.0, BoardCheck::stagePad, c);
-        const bool jumps = restless.state ("padrest") == State::look && restless.line ("padrest").fix.contains ("pin 22") && restless.line ("padrest").fix.contains ("pin 13");
+        const bool jumps = restless.state ("padrest") == State::look && restless.line ("padrest").fix.contains ("pin " + juce::String (gigrig::pins::padSecondChoice)) && restless.line ("padrest").fix.contains ("pin 13");
 
         // A second in which the pad was stomped is never taken for the pad at rest.
         Bench busy;
