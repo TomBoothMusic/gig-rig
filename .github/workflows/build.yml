@@ -239,6 +239,7 @@ jobs:
           pio pkg list -d firmware/bench-test
           cp firmware/bench-test/.pio/build/teensy41/firmware.hex GigRig-Controller-Test.hex
           cp firmware/bench-test/.pio/build/board/firmware.hex GigRig-Controller-Board.hex
+          cp firmware/bench-test/.pio/build/finder/firmware.hex GigRig-Controller-ScreenFinder.hex
 
       - uses: actions/upload-artifact@v6
         with:
@@ -246,6 +247,7 @@ jobs:
           path: |
             GigRig-Controller-Test.hex
             GigRig-Controller-Board.hex
+            GigRig-Controller-ScreenFinder.hex
           if-no-files-found: error
 
   # The page turner's program (a Seeed XIAO ESP32-S3: Songbook Pro's pages and songs over Bluetooth).
@@ -306,6 +308,7 @@ jobs:
           `GigRig-Controller-Test.hex` is the test program for the board's controller (the Teensy),
           for the bench test of the small screens and the piezo pad. The bench test guide says how to load it.
           `GigRig-Controller-Board.hex` is the same for the plywood test board (all 17 screens, the footswitches and knobs).
+          `GigRig-Controller-ScreenFinder.hex` tries each usual way of talking to one small screen, each with its own big number.
           `GigRig-Page-Turner.bin` is the program for the page turner (the small Bluetooth board that turns
           Songbook Pro's pages). docs/page-turner.md in the project says how to load it.
           NOTES

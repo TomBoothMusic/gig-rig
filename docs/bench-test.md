@@ -70,6 +70,14 @@ With the Teensy plugged into the computer, the app's **Switch screens** tab can 
 screens over and show what three footswitches are doing live (tick **Send to the board's
 screens**), or hold one sample page still (**The screens show**, **One sample page, held**).
 
+**A lit screen with no picture** (Tom's first bench test, 16 Dec 2026, every wire proven by continuity). The
+Adafruit library sends a screen's start-up commands at 32 MHz whatever speed is set after it, too fast for
+breadboard leads, so a screen can light and never wake. Since that day the program sends them again at its own
+speed (`firmware/bench-test/src/SlowWake.h`). If a screen still draws nothing, the **screen finder**
+(`GigRig-Controller-ScreenFinder.hex`, `linux/teensy-load.sh finder`, same wiring as one bench screen) tries the
+usual ways of talking to it in turn, six seconds each, and the way that works fills the screen with a colour and
+its own big number (`src/ScreenFinder.cpp` lists them). Tom reports the number and the programs take that way.
+
 ## The piezo pad on the Teensy
 
 Everything meets at one point, P (one free row of the breadboard):
