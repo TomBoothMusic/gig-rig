@@ -60,6 +60,9 @@ The screens are 1.54 inch, 240 x 240, ST7789, the eight-pin kind with a CS pin.
 | BL (or BLK) | 3.3V | all screens |
 | CS | screen 1: pin 10, screen 2: pin 7, screen 3: pin 6 | one each |
 
+The pictures are drawn to read the right way up with a screen's row of pins at the TOP, the way the test
+board is laid out (turned half a turn on 17 Dec 2026, when the first screen on Tom's bench read upside down).
+
 Add one screen at a time. With no computer talking to it (the app closed, or the Teensy on a USB
 battery), the program turns through 15 sample pages, six seconds each, three tiles to a page:
 loop tracks in every state, the stop switches, the effect switches in each of the three off
@@ -70,13 +73,20 @@ With the Teensy plugged into the computer, the app's **Switch screens** tab can 
 screens over and show what three footswitches are doing live (tick **Send to the board's
 screens**), or hold one sample page still (**The screens show**, **One sample page, held**).
 
-**A lit screen with no picture** (Tom's first bench test, 16 Dec 2026, every wire proven by continuity). The
-Adafruit library sends a screen's start-up commands at 32 MHz whatever speed is set after it, too fast for
-breadboard leads, so a screen can light and never wake. Since that day the program sends them again at its own
-speed (`firmware/bench-test/src/SlowWake.h`). If a screen still draws nothing, the **screen finder**
-(`GigRig-Controller-ScreenFinder.hex`, `linux/teensy-load.sh finder`, same wiring as one bench screen) tries the
-usual ways of talking to it in turn, six seconds each, and the way that works fills the screen with a colour and
-its own big number (`src/ScreenFinder.cpp` lists them). Tom reports the number and the programs take that way.
+**A lit screen with no picture** (Tom's first bench test, 16 Dec 2026, every wire right; found and cured on his
+bench 17 Dec 2026). After the screen's software reset command has gone down the Teensy's own fast wires, these
+screens hear nothing more until their CS wire has been lifted and dropped again. The programs hold CS down
+themselves through the whole start-up, so the screen heard the reset and then nothing: lit, and blank. It was
+found by asking the screen what it had heard (it answers on its SDA wire): the reset then the rest with CS held
+was never heard, at 1 MHz or 16 MHz, however long the wait; with CS lifted once after the reset every command
+was. So the start-up now lets go of the screens after each reset (`firmware/bench-test/src/SlowWake.h`, which
+also sends the start-up again at the program's own speed, because the Adafruit library sends it at 32 MHz
+whatever speed is set). **Never send the reset command and carry on with CS held.** Proven on one screen on the
+bench; the 18 screens through the chips use the same code and are not tried until the plywood board is. The
+**screen finder** (`GigRig-Controller-ScreenFinder.hex`, `linux/teensy-load.sh finder`, same wiring as one bench
+screen) is kept for a screen that still draws nothing: it tries the usual ways of talking to it in turn, six
+seconds each, and the way that works fills the screen with a colour and its own big number (`src/ScreenFinder.cpp`
+lists them).
 
 ## The piezo pad on the Teensy
 

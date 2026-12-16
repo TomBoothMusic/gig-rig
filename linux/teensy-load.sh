@@ -116,7 +116,14 @@ ask "Load $FILE from $TAG onto the Teensy now?" || fail "nothing was loaded."
 echo
 echo "   >>> Now press the small white button on the Teensy once. <<<"
 echo "       (Waiting for it; Ctrl+C gives up.)"
-teensy_loader_cli --mcu=TEENSY41 -w -v "$hex" || fail "the load did not finish. Press the white button and run this again."
+# The first write after the button often stops part-way ("error writing to Teensy", seen twice on the
+# W1, 17 Dec 2026) and leaves the Teensy waiting in its loader: a second go then works with no button.
+if ! teensy_loader_cli --mcu=TEENSY41 -w -v "$hex"; then
+    echo
+    echo "   The first go did not finish. Trying once more (no need to press the button again)."
+    sleep 1
+    teensy_loader_cli --mcu=TEENSY41 -w -v "$hex" || fail "the load did not finish. Press the white button and run this again."
+fi
 echo
 ok "Loaded $FILE from $TAG. The Teensy restarts by itself."
 [ "$PROGRAM" = board ] && echo "   Next: the Rig screen, Board check (docs/bench-test.md, \"The board check\")."
