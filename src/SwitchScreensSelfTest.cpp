@@ -220,6 +220,18 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
                                         + (missing.isEmpty() ? juce::String() : " (not: " + missing.trim() + ")"));
             check (allInside && firstGearKind + numGearPictures() <= 127, "switch screens: every gear picture lies inside its own size and has its own number (below 128, as MIDI needs)"
                                         + (outside.isEmpty() ? juce::String() : " (not: " + outside.trim() + ")"));
+            {
+                // Room to spare goes to the picture (Tom, 17 Dec 2026: they looked small on the bench screen): a tall stomp box
+                // under a short name is drawn taller than its own 150 dots (159 since that day; the name's chip takes the rest).
+                const auto dots = dotsOf (effectTile ("TS", nullptr, false, lookChainBorder, colours::electric, gearKind ("ts"), 0, 0), false, nullptr);
+                const auto rowUsed = [&dots] (int y) { for (int x = 100; x < 140; ++x) if (dots[(size_t) (y * side + x)] != colours::black) return true; return false; };
+                int top = 12;           // below the 10-dot border
+                while (top < side && ! rowUsed (top)) ++top;
+                int bottom = top;
+                while (bottom < side && rowUsed (bottom)) ++bottom;
+                check (bottom - top >= 155, "switch screens: a gear picture grows into the room the words leave (a stomp box "
+                                            + juce::String (bottom - top) + " dots tall)");
+            }
             check (allFit, "switch screens: every gear picture fits on a tile under a two-line name, in every look, on and off"
                            + (notFitting.isEmpty() ? juce::String() : " (not: " + notFitting.trim() + ")"));
 
