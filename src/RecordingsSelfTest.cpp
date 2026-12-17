@@ -328,7 +328,12 @@ static void runLoopReplaySelfTest (const Check& check, const juce::File& root)
 
         double worst = 0.0, loud = 0.0;
 
-        for (size_t i = 0; i < again.size() && i < live.size(); ++i)
+        // The loops left playing from the take are cleared as the soundcheck starts, and since 17 Dec 2026 a loop that is
+        // cleared while it plays fades out over 5 ms in place of stopping dead (Looper::fadeAway): those first 5 ms of
+        // the soundcheck hold that fade, which the night did not have, so the comparison starts just after it.
+        const size_t afterFade = 48000 / 200 + 8;
+
+        for (size_t i = afterFade; i < again.size() && i < live.size(); ++i)
         {
             worst = juce::jmax (worst, (double) std::abs (again[i] - live[i]));
             loud = juce::jmax (loud, (double) std::abs (live[i]));

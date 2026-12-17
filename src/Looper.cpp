@@ -362,7 +362,12 @@ void Looper::prepare (double sampleRate, double maxLoopSeconds)
 
             lane.ring.assign ((size_t) ringSize, 0.0f);
             lane.pre.assign ((size_t) crossfade, 0.0f);
+            lane.tail.assign ((size_t) stopRamp, 0.0f);
         }
+
+        // The buffers may just have moved: nothing of what was sounding fades away over them.
+        tr.gain = tr.gainTarget = tr.dubGain = 0.0f;
+        tr.tailLeft = 0;
     }
 
     now = 0;
@@ -535,11 +540,12 @@ void Looper::resetAll (bool logIt) noexcept
     {
         const auto dirty = tr.dubDirty || tr.hasDub;
 
+        fadeAway (tr);
         tr.state = TrackState::empty;
         tr.length = tr.phase = 0;
         tr.hasBase = tr.baseUndone = tr.hasDub = tr.dubUndone = false;
         tr.dubDirty = dirty;
-        tr.gain = tr.gainTarget = 0.0f;
+        tr.gain = tr.gainTarget = tr.dubGain = 0.0f;
         tr.peak = 0.0f;
         tr.recActive = tr.dubActive = tr.tentative = tr.folding = tr.fadingOut = false;
         tr.recEndAt = tr.stopAt = -1;
@@ -1081,11 +1087,12 @@ void Looper::startRecording (int track, int sw) noexcept
 
     juce::int64 lateBy = 0;
 
+    fadeAway (tr);
     tr.dubDirty = tr.dubDirty || tr.hasDub;
     tr.length = tr.phase = 0;
     tr.hasBase = tr.baseUndone = tr.hasDub = tr.dubUndone = false;
     tr.dubActive = tr.tentative = tr.folding = tr.fadingOut = false;
-    tr.gain = tr.gainTarget = 0.0f;
+    tr.gain = tr.gainTarget = tr.dubGain = 0.0f;
     tr.stopAt = -1;
 
     tr.recLead = 0;
@@ -1278,6 +1285,7 @@ void Looper::closeRecording (int track, juce::int64 length) noexcept
     tr.length = tr.recLength = length;
     tr.hasBase = true;
     tr.baseUndone = tr.hasDub = tr.dubUndone = false;
+    tr.dubGain = 0.0f;
     tr.phase = wrap (tr.recStart - origin, length);
     tr.recEndAt = -1;
 
@@ -1452,6 +1460,15 @@ void Looper::beginOverdub (int track, juce::int64 pressedAt) noexcept
     tr.state = TrackState::overdubbing;
     lastRecTrack = track;
     updateGain (tr);
+
+    // An overdub that began before now (one a press started and the foot has only now confirmed) is written up to
+    // this very sample at once, not at the end of the block, and the overdub layer comes in from nothing over a few
+    // milliseconds. Where the loop is playing the layer is empty (the old overdub has just been folded into the
+    // loop there), so this glide changes no sample, unless the loop is shorter than the wait was: then what was
+    // just written lies under the playing, and without the glide it would start in the middle of a wave, at a
+    // sample that depended on the size of the audio block (found by the random feet check, 17 Dec 2026).
+    writeDub (tr, now);
+    tr.dubGain = 0.0f;
     fireAssigns (LoopAssign::Source::trackRecDub, 0, track);
 }
 
@@ -1527,18 +1544,66 @@ void Looper::undo (int track) noexcept
     }
 }
 
+void Looper::fadeAway (Track& tr) noexcept
+{
+    // A loop that is thrown away while it is sounding (cleared, a first loop undone, a new song loaded) used to stop
+    // dead, in the middle of a wave: a click. Its next few milliseconds are worked out here, fading to nothing, and
+    // render() plays them out. They are a copy, so the track itself is empty at once, as it always was, and a new
+    // recording can start in its buffers straight away. A track that is not sounding leaves nothing.
+    if (tr.gain <= 0.0f || ! tr.hasBase || tr.length <= 0 || tr.lanes[0].tail.empty())
+        return;
+
+    const auto count = (int) tr.lanes[0].tail.size();
+    const auto step = tr.gain / (float) count;
+    const auto start = positionOf (tr, now);
+
+    for (int l = 0; l < maxLoopLanes; ++l)
+    {
+        auto& lane = tr.lanes[(size_t) l];
+        auto* tail = lane.tail.data();
+
+        // What was still left of an earlier fade (two loops thrown away within a few milliseconds) is let go.
+        if (l >= tr.numLanes)
+        {
+            juce::FloatVectorOperations::clear (tail, count);
+            continue;
+        }
+
+        const auto* base = lane.base.data();
+        const auto* dub = lane.dub.data();
+        auto index = start;
+        auto gain = tr.gain;
+
+        for (int i = 0; i < count; ++i)
+        {
+            gain = juce::jmax (0.0f, gain - step);
+            tail[i] = (base[index] + dub[index] * tr.dubGain) * gain * tr.level;
+
+            if (++index >= tr.length)
+                index = 0;
+        }
+
+        lane.tailInputMask = lane.inputMask;
+        lane.tailOutputMask = lane.outputMask;
+    }
+
+    tr.tailLanes = tr.numLanes;
+    tr.tailLeft = count;
+}
+
 void Looper::clearTrack (int track, bool logIt) noexcept
 {
     auto& tr = tracks[(size_t) track];
     const bool hadSomething = tr.hasBase || tr.state != TrackState::empty;
 
+    fadeAway (tr);
     tr.dubDirty = tr.dubDirty || tr.hasDub;
     tr.state = TrackState::empty;
     tr.length = tr.phase = 0;
     tr.hasBase = tr.baseUndone = tr.hasDub = tr.dubUndone = false;
     tr.recActive = tr.dubActive = tr.tentative = tr.folding = tr.fadingOut = false;
     tr.recEndAt = tr.stopAt = -1;
-    tr.gain = tr.gainTarget = 0.0f;
+    tr.gain = tr.gainTarget = tr.dubGain = 0.0f;
 
     if (logIt && hadSomething)
         log (LoopLogEntry::Kind::cleared, track);
@@ -1656,16 +1721,72 @@ juce::int64 Looper::nextTimed (juce::int64 after, juce::int64 limit) const noexc
 void Looper::render (juce::int64 from, juce::int64 to, float* const* outputs, int offset) noexcept
 {
     const auto count = (int) (to - from);
+    const auto dubStep = 1.0f / (float) fadeSamples;
+
+    // Where a lane is heard: with the mixer on, on the channel of the socket it was recorded from; otherwise on its returns.
+    const auto findOuts = [&] (juce::uint32 inputMask, juce::uint32 outputMask, float** outs) noexcept
+    {
+        int numOuts = 0;
+
+        if (laneBuses != nullptr)
+        {
+            float* bus = nullptr;
+
+            for (int socket = 0; socket < numLaneBuses && bus == nullptr; ++socket)
+                if ((inputMask & (1u << socket)) != 0)
+                    bus = laneBuses[socket];
+
+            if (bus == nullptr)
+                bus = strayBus;
+
+            if (bus != nullptr)
+                outs[numOuts++] = bus + offset;
+        }
+        else
+        {
+            for (int r = 0; r < numLoopOutputs; ++r)
+                if ((outputMask & (1u << r)) != 0 && outputs[r] != nullptr)
+                    outs[numOuts++] = outputs[r] + offset;
+        }
+
+        return numOuts;
+    };
 
     for (auto& tr : tracks)
     {
-        if (tr.length <= 0 || ! tr.hasBase || (tr.gain <= 0.0f && tr.gainTarget <= 0.0f))
-            continue;
+        // The last few milliseconds of a loop that was thrown away while it sounded (fadeAway).
+        if (tr.tailLeft > 0)
+        {
+            const auto size = (int) tr.lanes[0].tail.size();
+            const auto first = size - tr.tailLeft;
+            const auto n = juce::jmin (count, tr.tailLeft);
 
-        const bool withDub = tr.hasDub && ! tr.dubUndone;
+            for (int l = 0; l < tr.tailLanes; ++l)
+            {
+                const auto& lane = tr.lanes[(size_t) l];
+                float* outs[numLoopOutputs];
+                const int numOuts = findOuts (lane.tailInputMask, lane.tailOutputMask, outs);
+
+                for (int o = 0; o < numOuts; ++o)
+                    juce::FloatVectorOperations::add (outs[o], lane.tail.data() + first, n);
+            }
+
+            tr.tailLeft -= n;
+        }
+
+        const auto dubTarget = tr.hasDub && ! tr.dubUndone ? 1.0f : 0.0f;
+
+        if (tr.length <= 0 || ! tr.hasBase || (tr.gain <= 0.0f && tr.gainTarget <= 0.0f))
+        {
+            tr.dubGain = dubTarget;     // nothing is heard: the overdub layer is simply there, or not, when the track next plays
+            continue;
+        }
+
         const auto startIndex = positionOf (tr, from);
-        const auto startGain = tr.gain;
-        auto endGain = startGain;
+        const auto startGain = tr.gain, startDub = tr.dubGain;
+        const bool dubGliding = startDub != dubTarget;
+        const bool withDub = dubTarget > 0.0f || dubGliding;
+        auto endGain = startGain, endDub = startDub;
         auto peak = tr.peak;
 
         // Every lane is read from the same place with the same fade, so the lanes of a track stay locked together.
@@ -1676,38 +1797,29 @@ void Looper::render (juce::int64 from, juce::int64 to, float* const* outputs, in
             const auto* dub = lane.dub.data();
             auto index = startIndex;
             auto gain = startGain;
+            auto dubGain = startDub;
 
             float* outs[numLoopOutputs];
-            int numOuts = 0;
-
-            if (laneBuses != nullptr)
-            {
-                // The mixer is on: the lane returns to the channel of the socket it was recorded from.
-                float* bus = nullptr;
-
-                for (int socket = 0; socket < numLaneBuses && bus == nullptr; ++socket)
-                    if ((lane.inputMask & (1u << socket)) != 0)
-                        bus = laneBuses[socket];
-
-                if (bus == nullptr)
-                    bus = strayBus;
-
-                if (bus != nullptr)
-                    outs[numOuts++] = bus + offset;
-            }
-            else
-            {
-                for (int r = 0; r < numLoopOutputs; ++r)
-                    if ((lane.outputMask & (1u << r)) != 0 && outputs[r] != nullptr)
-                        outs[numOuts++] = outputs[r] + offset;
-            }
+            const int numOuts = findOuts (lane.inputMask, lane.outputMask, outs);
 
             for (int i = 0; i < count; ++i)
             {
                 if (gain < tr.gainTarget)       gain = juce::jmin (tr.gainTarget, gain + tr.gainUp);
                 else if (gain > tr.gainTarget)  gain = juce::jmax (tr.gainTarget, gain - tr.gainDown);
 
-                const auto sample = (withDub ? base[index] + dub[index] : base[index]) * gain * tr.level;
+                float sample;
+
+                if (dubGliding)
+                {
+                    if (dubGain < dubTarget)        dubGain = juce::jmin (dubTarget, dubGain + dubStep);
+                    else if (dubGain > dubTarget)   dubGain = juce::jmax (dubTarget, dubGain - dubStep);
+
+                    sample = (base[index] + dub[index] * dubGain) * gain * tr.level;
+                }
+                else
+                {
+                    sample = (withDub ? base[index] + dub[index] : base[index]) * gain * tr.level;
+                }
 
                 for (int o = 0; o < numOuts; ++o)
                     outs[o][i] += sample;
@@ -1719,9 +1831,11 @@ void Looper::render (juce::int64 from, juce::int64 to, float* const* outputs, in
             }
 
             endGain = gain;
+            endDub = dubGain;
         }
 
         tr.gain = endGain;
+        tr.dubGain = endDub;
         tr.peak = peak;
     }
 }
@@ -1767,6 +1881,43 @@ void Looper::finishFold (Track& tr) noexcept
 {
     if (tr.folding)
         fold (tr, tr.foldRemaining);
+}
+
+void Looper::writeDub (Track& tr, juce::int64 upTo) noexcept
+{
+    if (! tr.dubActive || tr.length <= 0)
+        return;
+
+    tr.touched = true;
+    const auto closed = tr.gateOff >= never ? never : tr.gateOff + fadeSamples;
+    const auto to = juce::jmin (upTo, closed);
+    const auto startIndex = wrap (tr.dubWrittenTo - tr.dubComp - origin - tr.phase, tr.length);
+    const auto fadeStep = 1.0f / (float) fadeSamples;
+
+    for (auto& lane : tr.lanes)
+    {
+        auto* dub = lane.dub.data();
+        const auto* ring = lane.ring.data();
+        auto index = startIndex;
+
+        for (auto time = tr.dubWrittenTo; time < to; ++time)
+        {
+            auto gate = juce::jmin (1.0f, (float) (time - tr.gateOn) * fadeStep);
+
+            if (time >= tr.gateOff)
+                gate *= juce::jmax (0.0f, 1.0f - (float) (time - tr.gateOff) * fadeStep);
+
+            dub[index] += ring[time & ringMask] * gate;
+
+            if (++index >= tr.length)
+                index = 0;
+        }
+    }
+
+    tr.dubWrittenTo = juce::jmax (tr.dubWrittenTo, to);
+
+    if (upTo >= closed)
+        tr.dubActive = false;
 }
 
 void Looper::runWriters (juce::int64 blockEnd) noexcept
@@ -1826,39 +1977,7 @@ void Looper::runWriters (juce::int64 blockEnd) noexcept
         }
 
         // ---- an overdub: added round the loop, with a short fade at each end ----
-        if (tr.dubActive && tr.length > 0)
-        {
-            tr.touched = true;
-            const auto closed = tr.gateOff >= never ? never : tr.gateOff + fadeSamples;
-            const auto to = juce::jmin (blockEnd, closed);
-            const auto startIndex = wrap (tr.dubWrittenTo - tr.dubComp - origin - tr.phase, tr.length);
-            const auto fadeStep = 1.0f / (float) fadeSamples;
-
-            for (auto& lane : tr.lanes)
-            {
-                auto* dub = lane.dub.data();
-                const auto* ring = lane.ring.data();
-                auto index = startIndex;
-
-                for (auto time = tr.dubWrittenTo; time < to; ++time)
-                {
-                    auto gate = juce::jmin (1.0f, (float) (time - tr.gateOn) * fadeStep);
-
-                    if (time >= tr.gateOff)
-                        gate *= juce::jmax (0.0f, 1.0f - (float) (time - tr.gateOff) * fadeStep);
-
-                    dub[index] += ring[time & ringMask] * gate;
-
-                    if (++index >= tr.length)
-                        index = 0;
-                }
-            }
-
-            tr.dubWrittenTo = juce::jmax (tr.dubWrittenTo, to);
-
-            if (blockEnd >= closed)
-                tr.dubActive = false;
-        }
+        writeDub (tr, blockEnd);
 
         if (tr.folding)
             fold (tr, foldPerBlock);
@@ -2307,6 +2426,7 @@ void Looper::applyRestore() noexcept
             tr.dubDirty = true;         // the next overdub clears or folds the overdub layer first, as after any restart
             tr.state = TrackState::stopped;
             tr.gain = tr.gainTarget = 0.0f;
+            tr.dubGain = tr.hasDub && ! tr.dubUndone ? 1.0f : 0.0f;
             tr.gainUp = 1.0f / (float) startRamp;
             tr.gainDown = 1.0f / (float) stopRamp;
             tr.recActive = tr.dubActive = tr.tentative = tr.folding = tr.fadingOut = false;
