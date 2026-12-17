@@ -1676,6 +1676,23 @@ GR.screens.tools = (root) =>
         pg.messages ? h ('p', { class: 'hint', text: pg.messages }) : null,
         pgBoard);
 
+    // ---- the expression pedal: Learn, Swap and Forget (18 Dec 2026; docs/remote.md, "The expression pedal on the Tools screen") ----
+    const ex = s.exp || { there: false };
+    const exLive0 = live0.exp || {};
+    const exLine = h ('p', { class: 'hint keep-line' }), exState = h ('b'), exToe = h ('span', { class: 'tag dim', text: 'Toe' });
+    const exBar = h ('i');
+    const exLearning = !! exLive0.learning;
+    const exSend = (op) => GR.send ({ op }, true).then (() => GR.render());
+    const exCard = ex.there ? h ('section', { class: 'card' },
+        h ('div', { class: 'row between' }, h ('h2', { text: 'Exp pedal' }), exState),
+        exLine,
+        h ('div', { class: 'row' }, h ('div', { class: 'break-fade grow', title: 'Pedal' }, exBar), exToe),
+        h ('div', { class: 'row wrap' },
+            h ('button', { class: 'btn' + (exLearning ? ' primary' : ''), onclick: () => exSend (exLearning ? 'exp.done' : 'exp.learn') }, exLearning ? 'Done' : 'Learn'),
+            h ('button', { class: 'btn', disabled: exLearning || ! ex.set, onclick: () => exSend ('exp.swap') }, 'Swap'),
+            h ('button', { class: 'btn danger-ghost', disabled: exLearning || ! ex.set, onclick: () => GR.ask ('Forget the expression pedal? It then moves nothing until you press Learn again.', 'Forget it',
+                () => exSend ('exp.forget'), { danger: true }) }, 'Forget'))) : null;
+
     root.append (
         h ('section', { class: 'card' },
             h ('div', { class: 'row between' },
@@ -1724,6 +1741,8 @@ GR.screens.tools = (root) =>
 
         pgCard,
 
+        exCard,
+
         h ('section', { class: 'card' },
             h ('h2', { text: 'ENC 5 (venue / break music)' }),
             knobLine,
@@ -1745,6 +1764,15 @@ GR.screens.tools = (root) =>
         needle.className = ! t.heard ? 'rest' : close ? 'good' : Math.abs (t.cents) < 15 ? 'near' : 'far';
         words.textContent = ! t.on ? 'Off' : ! t.heard ? 'No note' + (t.socket >= 0 ? ' (input ' + (t.socket + 1) + ')' : '')
             : (cents === 0 ? 'In tune' : cents + (cents === 1 ? ' cent ' : ' cents ') + (whole < 0 ? 'flat' : 'sharp')) + '. ' + Number (t.hz).toFixed (1) + ' Hz, input ' + (t.socket + 1) + '.';
+
+        const e = l.exp || {};
+        if (ex.there && !! e.learning !== exLearning) { GR.render(); return; }
+        exLine.textContent = e.line || '';
+        exState.textContent = ex.set ? (ex.toeSwitch ? 'Pedal + toe' : 'Pedal') : 'None';
+        exState.className = ex.set ? 'tag ok' : 'tag dim';
+        exBar.style.width = Math.round (GR.clamp ((e.pos === undefined ? -1 : e.pos) / 100, 0, 1) * 100) + '%';
+        exToe.hidden = ! ex.toeSwitch;
+        exToe.className = 'tag ' + (e.toe ? 'ok' : 'dim');
 
         const p = l.pages || {};
         pgLine.textContent = p.line || 'Off';
@@ -2357,6 +2385,11 @@ GR.screens.rig = (root) =>
     const startButton = h ('button', { class: 'choice go start-door', onclick: () => { GR.ui.rigPage = { kind: 'start' }; GR.render(); } },
         h ('b', { text: 'Start-up check' }), startWord);
 
+    // Shut down (Tom, 18 Dec 2026, as his desks do): the computer shuts down the ordinary way, then the wall switch is safe.
+    const offButton = r.canOff ? h ('button', { class: 'choice', onclick: () => GR.ask ('Shut the rig down? The sound stops. Switch off at the wall once the screen has gone dark.', 'Shut down',
+            () => GR.send ({ op: 'rig.off', sure: true }, true).then (() => { if (GR.demo) GR.render(); }), { danger: true }) },
+        h ('b', { text: 'Shut down' }), h ('small', { text: 'Then switch off at the wall' })) : null;
+
     // The Board check's door: the plywood test board, part by part (boardcheck.js). A workshop tool, so it sits low on the screen.
     const bringDoor = GR.boardCheckDoor();
 
@@ -2367,6 +2400,7 @@ GR.screens.rig = (root) =>
             h ('p', { class: 'hint', text: 'Loading a preset or a mixer set-up only says what would happen, because the demo does not have those files. Everything else can be changed, built, tried and saved, and is forgotten when the demo starts again.' }),
             h ('button', { class: 'btn', onclick: () => GR.ask ('Start the demo again from the beginning?', 'Start again', () => { GR.demoRig.reset(); GR.toast ('The demo is back at the start.'); }) }, 'Start the demo again')) : null,
         startButton,
+        offButton,
         h ('section', { class: 'card' }, healthHead, healthList),
         histCard,
         backupCard,

@@ -16,7 +16,7 @@ GR.makeDemoRig = (data) =>
     const copy = GR.copy;
     const now = () => performance.now();
     const rig = { changed: true, state: null };
-    let lo, perSong, commands = 0, bm, tuner, pages;
+    let lo, perSong, commands = 0, bm, tuner, pages, expd, byeUntil = 0;
 
     // Track states, as in the rig: 0 empty, 1 armed, 2 recording, 3 closing, 4 playing, 5 overdubbing, 6 stopping, 7 stopped
     const freshLooper = () => ({ bank: 0, cur: 0, bar: 0, t0: 0, tracks: Array.from ({ length: 6 }, () => ({ s: 0, a: false, d: false, u: false, len: 0, start: 0, at: 0, next: 4, last: 0, downAt: 0, hold: 0 })) });
@@ -70,6 +70,10 @@ GR.makeDemoRig = (data) =>
         if (! rig.state.pages) rig.state.pages = { on: false, output: '', outputs: [], kind: 'cc', channel: 16, first: 102, songs: 'automatic',
                                                    messages: 'control changes 102 to 105 on channel 16 (page down, page up, next song, previous song)' };
         pages = { mode: 1, last: '' };
+        // The expression pedal (18 Dec 2026): the demo pretends one is plugged in and not yet learned; once learned it rocks by itself.
+        rig.state.exp = { there: true, set: false, toeSwitch: false };
+        rig.state.rig.canOff = true;
+        expd = { learning: false, since: 0 };
         // Data captured before 28 Nov 2026 has no silence choice: the guitars, known by their names, as on the rig.
         const tu = rig.state.tuner;
         if (! tu.silence) tu.silence = tu.mutes === false ? 'nothing' : 'guitars';
@@ -489,6 +493,14 @@ GR.makeDemoRig = (data) =>
         const pgs = st().pages || {};
         live.pages = { line: ! pgs.on ? 'Off' : pgs.output ? 'Sending to ' + pgs.output : (pages.mode === 2 ? 'Bluetooth keyboard' : pages.mode === 3 ? 'Bluetooth MIDI and keyboard' : 'Bluetooth MIDI') + ': tablet connected' + (pages.mode === 2 ? '' : ', Songbook Pro listening'),
                        board: !! pgs.on && ! pgs.output, mode: pgs.on && ! pgs.output ? pages.mode : 0, tablet: !! pgs.on && pgs.songs !== 'rig', last: pages.last };
+
+        live.bye = t < byeUntil;
+        const ex = st().exp || {};
+        const rock = ex.set ? 50 + 50 * Math.sin ((t - expd.since) / 1500) : -1;
+        live.exp = { learning: expd.learning, pos: Math.round (rock * 10) / 10, toe: !! ex.toeSwitch && rock > 98,
+                     line: expd.learning ? 'Listening: controller 11 has gone from 0 to 127. Rock it fully both ways, then press Done.'
+                         : ! ex.set ? 'No expression pedal is set up. Plug one in, press Learn, rock it fully both ways and click its toe switch.'
+                         : 'Controller 11, channel 1 from \'EV-1-WL\', heel 0, toe 127. Now at ' + Math.round (rock) + ' (0 heel, 100 toe).' + (ex.toeSwitch ? ' Toe switch: controller 12.' : ' No toe switch.') };
 
         live.inMute = !! (st().mixer.on && st().mixer.inMute);
         live.fohMute = !! (st().mixer.on && st().mixer.foh && st().mixer.foh.mute);
@@ -1196,6 +1208,21 @@ GR.makeDemoRig = (data) =>
                 return ok();
             case 'pages.forget':
                 if (! s.pages.on || s.pages.output) return fail ('The rig\'s own page turner is not connected, so there is nothing to forget.');
+                return ok();
+            case 'rig.off':
+                if (! c.sure) return fail ('Shutting down needs "sure": the page asks first.');
+                byeUntil = now() + 6000;        // the demo pretends: the switch-off page shows for a few seconds, then the demo carries on
+                return ok ('Shutting down. Switch off at the wall once the screen has gone dark.');
+            case 'exp.learn':           expd.learning = true; return ok();
+            case 'exp.done':
+                if (! expd.learning) return fail ('Learn is not running.');
+                expd.learning = false; expd.since = now(); s.exp.set = true; s.exp.toeSwitch = true;
+                return ok ('Learned: controller 11 on channel 1 from \'EV-1-WL\', heel at 0 and toe at 127. Toe switch: controller 12. If it works backwards, press Swap.');
+            case 'exp.swap':
+            case 'exp.forget':
+                if (expd.learning) return fail ('Press Done first.');
+                if (! s.exp.set) return fail ('No expression pedal is set up.');
+                if (op === 'exp.forget') { s.exp.set = false; s.exp.toeSwitch = false; }
                 return ok();
             case 'knob':                return knob (c.do);
             case 'tuner.on':            tuner.on = !! c.on; tuner.since = now(); tunerChannels(); return ok();

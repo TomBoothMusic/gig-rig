@@ -633,6 +633,7 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
 .lockscreen { position: fixed; inset: 0; z-index: 90; background: #1f1500; color: #e0a020; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; touch-action: none; user-select: none; }
 .lockscreen h1 { margin: 0; font-size: clamp(28px, 9vw, 72px); line-height: 1.05; }
 .lockscreen p { margin: 0; max-width: 34em; font-size: clamp(14px, 3.4vw, 20px); opacity: .85; }
+.byescreen { z-index: 95; background: #0c0e11; color: #9fb4c8; }
 .lock-pad { position: relative; width: 84px; height: 96px; }
 .lock-arch { position: absolute; left: 22px; top: 0; width: 40px; height: 44px; border: 8px solid #e0a020; border-bottom: 0; border-radius: 24px 24px 0 0; box-sizing: border-box; }
 .lock-body { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; background: #e0a020; border-radius: 8px; }

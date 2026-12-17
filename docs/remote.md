@@ -586,6 +586,36 @@ plywood test board. What it checks and what each fail means is in `docs/bench-te
 - The demo has a pretend board that does what is asked by itself, with one switch in another's place and one knob back
   to front, so the page can be tried with no parts. Screens and the two voltages are answered by hand, as on the real page.
 
+## The expression pedal on the Tools screen (18 Dec 2026)
+
+The finished rig has one screen, the board's, and it shows this page: so the expression pedal is set up here and not only on
+the laptop window's Pedal tab. The Tools screen's **Exp pedal** card has **Learn** (then **Done**), **Swap** and **Forget**,
+a bar showing where the pedal is, and a **Toe** lamp lit while its toe switch is down. Press Learn, rock the pedal fully heel
+to toe twice, click its toe switch once or twice, press Done. The line says what was found.
+
+- **The pedal's own toe switch** (`src/ExpressionPedal.*`): during Learn, a controller from the pedal's own device that only
+  ever sent a switch's two values is its toe switch (a switch on another device never is; with none clicked, the old one of
+  the same pedal is kept). Each press goes through `MainComponent` as a press of the switch whose row has the toe switch job
+  in the song (`EffectsRack::toeSwitchSwitch`, CTL4 in Tom's songs), on the same road as a foot on that switch, so the carry
+  lock, the soundcheck's notes and the screens all see it; with no such row it does nothing and the report says so. Set the
+  pedal's switch to **momentary** (down while pressed): a latching switch would act on every second press.
+- The memory file `expression-pedal.txt` gained `toecc=` and `toechannel=` (on Tom's disk: never rename). An older file reads
+  as a pedal with no toe switch.
+- State `exp` (`there`, `set`, `toeSwitch`); live `exp` (`learning`, `line`, `pos`, `toe`). Orders `exp.learn`, `exp.done`,
+  `exp.swap`, `exp.forget` (table below). Checks: `src/ExpressionSelfTest.cpp` (part `pedal`).
+
+## Shut down (18 Dec 2026)
+
+Tom's ask (his desks have it): switching the rig off at the wall must never cut the computer off mid-run. The Rig screen's
+**Shut down** button (shown on the Linux rig only, state `rig.canOff`) asks first, then sends `rig.off` with `"sure": true`.
+The rig answers, sets live `bye` and, `RemoteApi::byeDelayMs` (1.5 s) later, runs `systemctl poweroff` through
+`launch::run` (no fork). The system then closes the app the ordinary way (`CloseWatch` in `src/Main.cpp`), so every file is
+finished and crash recovery does not take it for a crash. Every screen shows a full-screen **SHUTTING DOWN** page ("Switch
+off at the wall once the rig's screen has gone dark", `GR.drawBye` in `remote/core.js`), and it stays up after the rig stops
+answering. Refused while recording (stop it first). If the computer will not shut down, live `byeFailed` says why, every
+screen shows it as a message, and the page goes away. A user signed in at the rig's own desktop may power off without a
+password (the desktop's ordinary rule); if `systemctl` refuses, that is the first thing to look at. Checks: part `remote`.
+
 ## The EQ curve (28 Nov 2026)
 
 Tom's ask (27 and 28 Nov 2026): the mixer's EQ as a curve with a point to drag for each band, as
@@ -827,6 +857,10 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `bring.reset` | `stage` (left out: every stage): starts it again from nothing |
 | `bring.report` | Answers with the Board check's part of the report in `note` |
 | `pages.forget` | The page turner forgets the tablet it is paired with. Refused unless the rig's own page turner is connected |
+| `exp.learn` | Starts learning the expression pedal (rock it, click its toe switch). Refused on a rig with no pedal input |
+| `exp.done` | Ends Learn and keeps what it found; answers with the line in `note`. Refused when Learn is not running |
+| `exp.swap`, `exp.forget` | Turns the pedal's heel and toe round; forgets the pedal and its toe switch. Both saved. Refused while learning or with no pedal |
+| `rig.off` | `sure` (must be true): shuts the rig computer down (above, "Shut down"). Refused while recording and on any computer but the Linux rig |
 | `break.play` | `name` (a mix from the state's `breakMusic.mixes`; left out = the last one), `fromStart` |
 | `break.stop`, `break.up`, `break.down` | |
 | `break.level` | `value` (dB) |

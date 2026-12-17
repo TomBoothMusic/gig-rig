@@ -12,8 +12,11 @@
 #include "GearNames.h"
 #include "Pedal.h"
 #include "SongBook.h"
+#include "ExpressionPedal.h"
 
+#include <atomic>
 #include <functional>
+#include <memory>
 #include <map>
 
 namespace gigrig
@@ -59,6 +62,9 @@ public:
     /** The page turner (Songbook Pro's pages and songs), owned by the window. Unset, the page shows it as off. */
     void setPageTurner (PageTurner* p) noexcept          { pages = p; }
 
+    /** The expression pedal (Learn, Swap, Forget from the Tools screen; 18 Dec 2026), owned by the window. Unset, the page shows none. */
+    void setExpression (ExpressionInput* e) noexcept     { expPedal = e; }
+
     /** Crash recovery (docs/crash-recovery.md), owned by the window. Unset, the page shows none. */
     void setRecovery (Recovery* r) noexcept              { recover = r; }
 
@@ -73,6 +79,15 @@ public:
 
     /** How bright the board's screens are (docs/brightness.md), owned by the window. Unset, the page shows no control. */
     void setBrightness (Brightness* b) noexcept          { bright = b; }
+
+    /** Shutting the rig computer down from the Rig screen (Tom, 18 Dec 2026; docs/remote.md, "Shut down"). The order
+        `rig.off` with "sure": true starts it a moment after it answers, so every screen first hears live `bye` and shows the
+        "switch off at the wall once this screen goes dark" page. The system then closes the app the ordinary way (CloseWatch
+        in Main.cpp), so nothing is half written. A stand-in for the self-test; unset, `systemctl poweroff` on Linux, and
+        refused elsewhere. It returns empty, or why the computer would not shut down. */
+    std::function<juce::String()> powerOff;
+    /** How long after the order the computer is asked to shut down, so the screens hear it first. */
+    static constexpr int byeDelayMs = 1500;
 
     /** The whole report (the Copy report button's text), supplied by the window. */
     std::function<juce::String()> wholeReport;
@@ -99,11 +114,17 @@ private:
     juce::var breakJson();
     juce::String doBreak (const juce::String& op, const juce::var& c, juce::var& answer);
     juce::var pagesJson();
+    juce::var expressionJson (bool live);
+    juce::String doExpression (const juce::String& op, const juce::var& c, juce::var& answer);
     juce::String doPages (const juce::String& op, const juce::var& c, juce::var& answer);
     juce::String doAudio (const juce::String& op, const juce::var& c, juce::var& answer);    // the latency test and glitch check, run from afar (11 Dec 2026)
     juce::String doBoardCheck (const juce::String& op, const juce::var& c, juce::var& answer);
     juce::var boardCheckJson();
     PageTurner* pages = nullptr;
+    ExpressionInput* expPedal = nullptr;
+    struct Bye { std::atomic<bool> on { false }; juce::CriticalSection lock; juce::String failed; };
+    std::shared_ptr<Bye> bye = std::make_shared<Bye>();     // shared with the thread that asks the system, which may outlive the page's answer
+    juce::String doShutDown (const juce::var& c, juce::var& answer);
     Recovery* recover = nullptr;
     BoardCheck* bring = nullptr;
     HealthLog* healthLog = nullptr;

@@ -260,6 +260,30 @@ MainComponent::MainComponent()
     {
         engine.effects().moveExpressionPedal (position);
     };
+    // The pedal's own toe switch (18 Dec 2026): a press of the switch the song gives the toe switch job (CTL4), through
+    // the same door as a foot on it, so the carry lock, the soundcheck's notes and the screens all see it.
+    expression.onToe = [this] (bool down)
+    {
+        const int sw = engine.effects().toeSwitchSwitch();
+
+        if (sw < 0)
+        {
+            if (down)
+                expression.setToeNote ("nothing: no switch in this song has the toe switch job");
+            return;
+        }
+
+        PedalEvent event;
+        event.kind = down ? PedalEvent::Kind::down : PedalEvent::Kind::up;
+        event.sw = sw;
+        event.seconds = juce::Time::getMillisecondCounterHiRes() / 1000.0;
+
+        if (pedal.onEvent != nullptr)
+            pedal.onEvent (event);
+
+        if (down)
+            expression.setToeNote ("pressed " + pedalSwitchName (sw) + ", the switch with the toe switch job");
+    };
     engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + expression.reportText(); };
 
     // Break music: its tab goes after the remote screen's, so the tab numbers before it stay as they were.
@@ -334,6 +358,7 @@ MainComponent::MainComponent()
     };
     pageTurner.onBoardNotHeard = [this] { devicePanel.listenAgain(); };
     remoteApi.setPageTurner (&pageTurner);
+    remoteApi.setExpression (&expression);
 
     if (PageTurner::memoryOnDisk.load() && PageTurner::stateFile().existsAsFile())
         pageTurner.loadStateText (PageTurner::stateFile().loadFileAsString());
