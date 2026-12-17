@@ -1,6 +1,7 @@
 // See SwitchTile.h. Plain C++, shared by the controller's program and the app.
 #include "SwitchTile.h"
 #include "TileArt.h"
+#include "GearArt.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -107,6 +108,31 @@ struct Canvas
     void circle (float cx, float cy, float r, Colour c, int a = 255)
     {
         roundRect (cx - r, cy - r, r * 2.0f, r * 2.0f, r, c, a);
+    }
+
+    /** A straight line with round ends and smooth edges. */
+    void line (float x0, float y0, float x1, float y1, float width, Colour c, int a = 255)
+    {
+        const float r = width * 0.5f, dx = x1 - x0, dy = y1 - y0, len2 = dx * dx + dy * dy;
+        int bx0 = (int) floorf (fminf (x0, x1) - r - 1.0f), bx1 = (int) ceilf (fmaxf (x0, x1) + r + 1.0f);
+        int by0 = (int) floorf (fminf (y0, y1) - r - 1.0f), by1 = (int) ceilf (fmaxf (y0, y1) + r + 1.0f);
+        if (bx0 < 0) bx0 = 0;
+        if (by0 < 0) by0 = 0;
+        if (bx1 > side) bx1 = side;
+        if (by1 > side) by1 = side;
+
+        for (int py = by0; py < by1; ++py)
+            for (int px = bx0; px < bx1; ++px)
+            {
+                const float qx = (float) px + 0.5f - x0, qy = (float) py + 0.5f - y0;
+                float t = len2 > 0.0f ? (qx * dx + qy * dy) / len2 : 0.0f;
+                t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+                const float ex = qx - t * dx, ey = qy - t * dy;
+                const float cover = r + 0.5f - sqrtf (ex * ex + ey * ey);
+
+                if (cover >= 1.0f)          dots[py * side + px] = mix (dots[py * side + px], c, a);
+                else if (cover > 0.0f)      dots[py * side + px] = mix (dots[py * side + px], c, (int) (cover * (float) a));
+            }
     }
 };
 
@@ -348,9 +374,16 @@ void drawLanes (Canvas& canvas, const Item& item, int centreX, int top)
 // Pedal drawings: plain stand-ins for a kind of gear, in the colours the app sends.
 // (The looks of Tom's real pedals are in his private file and are not in this program.)
 
+const gear::Picture* gearPicture (int kind)
+{
+    const int i = kind - firstGearKind;
+    return i >= 0 && i < gear::numPictures ? &gear::pictures[i] : nullptr;
+}
+
 void pedalShape (int kind, int& w, int& h)
 {
-    if (kind == pedalRack)      { w = 190; h = 86; }
+    if (const auto* g = gearPicture (kind)) { w = (int) (g->w + 0.5f); h = (int) (g->h + 0.5f); }
+    else if (kind == pedalRack)      { w = 190; h = 86; }
     else if (kind == pedalAmp)  { w = 156; h = 126; }
     else                        { w = 110; h = 153; }
 }
@@ -365,6 +398,32 @@ void drawPedal (Canvas& canvas, const Item& item, float x, float y, float w, flo
     const Colour outline = rgb (0x0b, 0x0c, 0x0d), lampOn = rgb (0xff, 0x3b, 0x30), lampOff = rgb (0x55, 0x16, 0x12);
     const Colour lamp = item.lit ? lampOn : lampOff;
     const int kind = item.pedalKind;
+
+    // A gear picture (GearArt.h, made by tools/make_gear_art.py): its own shapes and colours, scaled to the room it has.
+    if (const auto* g = gearPicture (kind))
+    {
+        const float s = w / g->w;
+
+        for (int i = 0; i < g->count; ++i)
+        {
+            const gear::Shape& p = g->shapes[i];
+
+            if ((p.when == gear::whenLit && ! item.lit) || (p.when == gear::whenUnlit && item.lit))
+                continue;
+
+            const Colour c = rgb ((int) ((p.rgb >> 16) & 255), (int) ((p.rgb >> 8) & 255), (int) (p.rgb & 255));
+
+            if (p.op == gear::rect)
+                canvas.roundRect (x + p.v[0] * s, y + p.v[1] * s, p.v[2] * s, p.v[3] * s, p.v[4] * s, c, p.a);
+            else if (p.op == gear::circle)
+                canvas.circle (x + p.v[0] * s, y + p.v[1] * s, p.v[2] * s, c, p.a);
+            else if (p.op == gear::line)
+                canvas.line (x + p.v[0] * s, y + p.v[1] * s, x + p.v[2] * s, y + p.v[3] * s, fmaxf (1.0f, p.v[4] * s), c, p.a);
+        }
+
+        (void) h;
+        return;
+    }
 
     if (kind == pedalRack)
     {
@@ -503,6 +562,43 @@ int textWidth (const char* text, int size)
     if (size < textBig) size = textBig;
     if (size > textTiny) size = textTiny;
     return widthOf (fontFor (size), text, (int) strlen (text));
+}
+
+int gearKind (const char* id)
+{
+    for (int i = 0; id != nullptr && i < gear::numPictures; ++i)
+        if (strcmp (gear::pictures[i].id, id) == 0)
+            return firstGearKind + i;
+
+    return -1;
+}
+
+int numGearPictures()                   { return gear::numPictures; }
+const char* gearPictureId (int index)   { return index >= 0 && index < gear::numPictures ? gear::pictures[index].id : ""; }
+
+bool gearPictureFits (int index)
+{
+    if (index < 0 || index >= gear::numPictures)
+        return false;
+
+    const gear::Picture& g = gear::pictures[index];
+
+    for (int i = 0; i < g.count; ++i)
+    {
+        const gear::Shape& p = g.shapes[i];
+        float x0, y0, x1, y1;
+
+        if (p.op == gear::rect)          { x0 = p.v[0]; y0 = p.v[1]; x1 = p.v[0] + p.v[2]; y1 = p.v[1] + p.v[3]; }
+        else if (p.op == gear::circle)   { x0 = p.v[0] - p.v[2]; y0 = p.v[1] - p.v[2]; x1 = p.v[0] + p.v[2]; y1 = p.v[1] + p.v[2]; }
+        else if (p.op == gear::line)     { x0 = fminf (p.v[0], p.v[2]) - p.v[4] * 0.5f; y0 = fminf (p.v[1], p.v[3]) - p.v[4] * 0.5f;
+                                           x1 = fmaxf (p.v[0], p.v[2]) + p.v[4] * 0.5f; y1 = fmaxf (p.v[1], p.v[3]) + p.v[4] * 0.5f; }
+        else                             return false;
+
+        if (x0 < -0.01f || y0 < -0.01f || x1 > g.w + 0.01f || y1 > g.h + 0.01f)
+            return false;
+    }
+
+    return g.w > 0.0f && g.h > 0.0f && g.w <= (float) side && g.h <= (float) side;
 }
 
 bool draw (const Tile& tile, bool flashOn, Colour* dots)

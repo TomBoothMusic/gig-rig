@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AudioEngine.h"
+#include "GearNames.h"
 #include "Pedal.h"
 
 #include "../firmware/shared/SwitchTile.h"
@@ -9,6 +10,7 @@
 #include <array>
 #include <atomic>
 #include <functional>
+#include <map>
 
 namespace gigrig
 {
@@ -49,7 +51,7 @@ public:
             int action = 0;                 // EffectsRack::PedalAssign::action
             int chain = 0;
             juce::String chainName;         // "Electric", "Vocal": gives the chain colour
-            juce::String effectId, effectName;      // for a slot's on/off switch
+            juce::String effectId, effectName;      // for a slot's on/off switch; for a hold or step action, the gear its picture shows
             juce::String second;            // a second line: the harmony's key, the tempo
             int toggle = -1;                // 1 on, 0 off, -1 not an on/off action
         };
@@ -162,6 +164,14 @@ public:
     static tile::Colour chainColour (const juce::String& chainName);
     static juce::String offLookName (int look);
 
+    /** Tom's own names for the gear (Documents/GigRig/Gear names.txt, GearNames.h): an effect switch shows its name in
+        place of the plain one. The folder is read again every few seconds; the self-test sets names straight in. */
+    void setGearNamesFolder (const juce::File& folder)     { gearFolder = folder; gearReadAt = 0; }
+    void setGearNames (const std::vector<gearnames::Name>& names);
+    /** The words an effect switch shows for an effect: Tom's own name, else the plain name cut down. A name over
+        fifteen letters goes onto two lines at a space (first, second). */
+    std::pair<juce::String, juce::String> effectWords (const juce::String& effectId, const juce::String& plainName) const;
+
     /** A tile as a picture, for the tab (and anything else that wants to look at one). */
     static juce::Image picture (const tile::Tile&, bool flashOn);
 
@@ -177,6 +187,11 @@ private:
     std::array<Face, numPedalSwitches> faces;
     UndoLamp lamp = UndoLamp::unused;
     std::array<bool, numLoopTracks> wasUndone {};
+
+    std::map<juce::String, juce::String> ownNames;      // effect id -> Tom's name for it
+    juce::File gearFolder;
+    juce::uint32 gearReadAt = 0;
+    juce::int64 gearFileTime = -1;
 
     AudioEngine* engine = nullptr;
     PedalInput* pedal = nullptr;

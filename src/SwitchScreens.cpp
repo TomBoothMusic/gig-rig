@@ -58,6 +58,21 @@ namespace
         return (((c >> 16) & 255) * 299 + ((c >> 8) & 255) * 587 + (c & 255) * 114) / 1000 > 150;
     }
 
+    /** What an item's pedal picture is: the gear's own picture (GearArt.h) where there is one, with the plain stand-in's
+        colours too, which a controller program older than the gear pictures draws instead. */
+    struct GearLook { int kind; Colour body, knob; };
+
+    GearLook gearLookFor (const juce::String& id)
+    {
+        const auto old = lookFor (id);
+        const int kind = gearKind (id.toRawUTF8());
+        return { kind >= 0 ? kind : old.kind, colour565 (old.colour), isLight (old.colour) ? rgb (0x11, 0x11, 0x11) : rgb (0xf1, 0xea, 0xd2) };
+    }
+
+    /** The effect types a chain's drive preset or delay throw can be. */
+    bool isDrive (const juce::String& t)    { return t == "ts" || t == "bd" || t == "klon" || t == "marshall" || t == "fuzz" || t == "boost"; }
+    bool isDelay (const juce::String& t)    { return t == "analogdelay" || t == "digitaldelay" || t == "tapedelay"; }
+
     juce::String colourName (Colour c)
     {
         return c == colours::blue ? "blue" : c == colours::red ? "red" : c == colours::green ? "green" : c == colours::yellow ? "yellow"
@@ -223,6 +238,34 @@ SwitchScreens::Inputs SwitchScreens::readRig (AudioEngine& engine, PedalInput& p
             e.toggle = rack.pedalToggleState (a);
             const auto& model = rack.chain (c).model();
 
+            // The gear a hold or step action's picture shows: the chain's own drive or delay where it has one.
+            const auto firstOf = [&model] (bool (*kind) (const juce::String&), const juce::String& otherwise)
+            {
+                juce::String any;
+                for (const auto& slot : model.slots)
+                    if (kind (slot.type))
+                    {
+                        if (slot.on) return juce::String (slot.type);
+                        if (any.isEmpty()) any = slot.type;
+                    }
+                return any.isNotEmpty() ? any : otherwise;
+            };
+
+            switch (a.action)
+            {
+                case 3:  e.effectId = "whammy"; break;
+                case 5:  e.effectId = firstOf (isDelay, "digitaldelay"); break;
+                case 6:  e.effectId = "wah"; break;
+                case 7:
+                case EffectsRack::actionPreviousAmp:    e.effectId = "amp"; break;
+                case 8:  e.effectId = "harmony"; break;
+                case 9:
+                case EffectsRack::actionPedalToe:       e.effectId = "@expression"; break;
+                case EffectsRack::actionNextDrive:
+                case EffectsRack::actionPreviousDrive:  e.effectId = firstOf (isDrive, "ts"); break;
+                default: break;
+            }
+
             if (EffectsRack::isSlotAction (a.action) && a.action - 10 < (int) model.slots.size())
             {
                 e.effectId = model.slots[(size_t) (a.action - 10)].type;
@@ -277,32 +320,37 @@ SwitchScreens::Face SwitchScreens::effectFace (int sw, const Inputs& in) const
     const bool held = in.held[(size_t) sw];
     const auto chain = e.action == 2 || e.action == 4 ? colours::dimInk : chainColour (e.chainName);      // tap tempo and the test take belong to no chain
     const auto chainWords = e.chainName.isNotEmpty() ? e.chainName : "chain " + juce::String (e.chain + 1);
-    const auto words = [&] (const juce::String& name, const juce::String& second, bool on, const juce::String& what)
+    // Every job but the chain's own on/off has a picture of its gear (17 Dec 2026, Tom): pictureId names it.
+    const auto words = [&] (const juce::String& name, const juce::String& second, bool on, const juce::String& what, const juce::String& pictureId = {})
     {
         Face f;
-        f.tile = effectTile (name.toRawUTF8(), second.isEmpty() ? nullptr : second.toRawUTF8(), on, now.offLook, chain, -1, 0, 0);
-        f.words = what + ": " + lookInWords (f.tile);
+        const auto g = pictureId.isNotEmpty() ? gearLookFor (pictureId) : GearLook { -1, 0, 0 };
+        f.tile = effectTile (name.toRawUTF8(), second.isEmpty() ? nullptr : second.toRawUTF8(), on, now.offLook, chain, g.kind, g.body, g.knob);
+        f.words = what + ": " + lookInWords (f.tile) + (pictureId.isNotEmpty() ? ", with a picture of " + pictureId : juce::String());
         return f;
     };
 
     if (EffectsRack::isSlotAction (e.action))
     {
-        const auto look = lookFor (e.effectId);
-        const auto name = shortName (e.effectName.isNotEmpty() ? e.effectName : "Slot " + juce::String (e.action - 9));
+        const auto [name, more] = effectWords (e.effectId, e.effectName.isNotEmpty() ? e.effectName : "Slot " + juce::String (e.action - 9));
+        const auto g = gearLookFor (e.effectId);
         Face f;
-        f.tile = effectTile (name.toRawUTF8(), nullptr, e.toggle == 1, now.offLook, chain, look.kind, colour565 (look.colour),
-                             isLight (look.colour) ? rgb (0x11, 0x11, 0x11) : rgb (0xf1, 0xea, 0xd2));
-        f.words = name + " (" + chainWords + ") " + (e.toggle == 1 ? "ON: " : "off: ") + lookInWords (f.tile) + ", with a pedal picture";
+        f.tile = effectTile (name.toRawUTF8(), more.isEmpty() ? nullptr : more.toRawUTF8(), e.toggle == 1, now.offLook, chain, g.kind, g.body, g.knob);
+        f.words = (name + " " + more).trim() + " (" + chainWords + ") " + (e.toggle == 1 ? "ON: " : "off: ") + lookInWords (f.tile)
+                + ", with a picture of " + e.effectId;
         return f;
     }
 
+    // The gear readRig found in the chain, or the usual one for the job.
+    const auto gearOr = [&e] (const char* usual) { return e.effectId.isNotEmpty() ? e.effectId : juce::String (usual); };
+
     switch (e.action)
     {
-        case 0:  return words ("A/B", e.toggle == 1 ? "Effects" : "Dry", e.toggle == 1, "A/B on " + chainWords);
+        case 0:  return words ("A/B", e.toggle == 1 ? "Effects" : "Dry", e.toggle == 1, "A/B on " + chainWords, "@ab");
         case 1:  return words (shortName (chainWords), e.toggle == 1 ? "On" : "Off", e.toggle == 1, chainWords + " on/off");
         case 2:
         {
-            auto f = words ("Tap", e.second, in.bpm > 0.0, "tap tempo");
+            auto f = words ("Tap", e.second, in.bpm > 0.0, "tap tempo", "@tap");
 
             if (in.bpm > 0.0)       // blinks in time: purple on the beat, the off look between
             {
@@ -313,21 +361,21 @@ SwitchScreens::Face SwitchScreens::effectFace (int sw, const Inputs& in) const
 
             return f;
         }
-        case 3:  return words ("Whammy", {}, held, "whammy bend while held (" + chainWords + ")");
-        case 4:  return words ("Test take", {}, held, "test take");
-        case 5:  return words ("Delay throw", {}, held, "delay throw while held (" + chainWords + ")");
-        case 6:  return words ("Wah", {}, held, "wah sweep while held (" + chainWords + ")");
-        case 7:  return words ("Next amp", e.second, held, "next amp sound (" + chainWords + ")");
-        case 8:  return words ("Harmony", e.second, held, "harmony while held (" + chainWords + ")");
-        case 9:  return words ("Toe switch", e.toggle == 1 ? "On" : "Off", e.toggle == 1, "toe switch");
-        case EffectsRack::actionPreviousAmp:    return words ("Prev amp", e.second, held, "previous amp sound (" + chainWords + ")");
-        case EffectsRack::actionNextDrive:      return words ("Next drive", e.second, held, "next drive preset (" + chainWords + ")");
-        case EffectsRack::actionPreviousDrive:  return words ("Prev drive", e.second, held, "previous drive preset (" + chainWords + ")");
+        case 3:  return words ("Whammy", {}, held, "whammy bend while held (" + chainWords + ")", gearOr ("whammy"));
+        case 4:  return words ("Test take", {}, held, "test take", "@take");
+        case 5:  return words ("Delay throw", {}, held, "delay throw while held (" + chainWords + ")", gearOr ("digitaldelay"));
+        case 6:  return words ("Wah", {}, held, "wah sweep while held (" + chainWords + ")", gearOr ("wah"));
+        case 7:  return words ("Next amp", e.second, held, "next amp sound (" + chainWords + ")", gearOr ("amp"));
+        case 8:  return words ("Harmony", e.second, held, "harmony while held (" + chainWords + ")", gearOr ("harmony"));
+        case 9:  return words ("Toe switch", e.toggle == 1 ? "On" : "Off", e.toggle == 1, "toe switch", gearOr ("@expression"));
+        case EffectsRack::actionPreviousAmp:    return words ("Prev amp", e.second, held, "previous amp sound (" + chainWords + ")", gearOr ("amp"));
+        case EffectsRack::actionNextDrive:      return words ("Next drive", e.second, held, "next drive preset (" + chainWords + ")", gearOr ("ts"));
+        case EffectsRack::actionPreviousDrive:  return words ("Prev drive", e.second, held, "previous drive preset (" + chainWords + ")", gearOr ("ts"));
         case EffectsRack::actionPedalToe:       break;
         default: break;
     }
 
-    return words ("Pedal toe", {}, held, "expression pedal toe down while held");
+    return words ("Pedal toe", {}, held, "expression pedal toe down while held", "@expression");
 }
 
 SwitchScreens::Face SwitchScreens::faceFor (int sw, const Inputs& in) const
@@ -461,12 +509,27 @@ SwitchScreens::Face SwitchScreens::faceFor (int sw, const Inputs& in) const
     }
 
     // The board's SW 8 and SW 9 have a job of their own when nothing else is on them (MainComponent).
+    // Drawn as effect switches with their pictures (17 Dec 2026): purple on, the off look off, as an effect's tap switch is.
+    const auto pictured = [this, &made] (const char* name, const juce::String& second, bool on, const char* pictureId, const juce::String& what)
+    {
+        const auto g = gearLookFor (pictureId);
+        return made (effectTile (name, second.isEmpty() ? nullptr : second.toRawUTF8(), on, now.offLook, colours::dimInk, g.kind, g.body, g.knob),
+                     "\"" + juce::String (name) + "\", " + what + ", with a picture of " + pictureId);
+    };
+
     if (sw == tunerSwitch)
-        return in.tunerOn ? plain (colours::purple, "Tuner", "the tuner is on") : plain (colours::white, "Tuner", "the tuner is off");
+        return pictured ("Tuner", {}, in.tunerOn, "@tuner", in.tunerOn ? "the tuner is on" : "the tuner is off");
 
     if (sw == tapSwitch)
-        return in.bpm > 0.0 ? plain (colours::white, "Tap " + juce::String (juce::roundToInt (in.bpm)), "tap tempo, the tempo now")
-                            : plain (colours::white, "Tap", "tap tempo, no tempo yet");
+    {
+        if (in.bpm <= 0.0)
+            return pictured ("Tap", {}, false, "@tap", "tap tempo, no tempo yet");
+
+        auto f = pictured ("Tap", juce::String (juce::roundToInt (in.bpm)), true, "@tap", "tap tempo, " + juce::String (juce::roundToInt (in.bpm)) + " beats a minute");
+        f.tile.flashTo = now.offLook == lookFullWhite ? colours::white : colours::black;       // blinks in time, as an effect's tap switch does
+        f.tile.flashCentis = (uint8_t) juce::jlimit (5, 127, juce::roundToInt (3000.0 / in.bpm));
+        return f;
+    }
 
     return dimmed (pedalSwitchName (sw), "does nothing in this song");
 }
@@ -587,8 +650,48 @@ void SwitchScreens::follow (AudioEngine& e, PedalInput& p)
     startTimer (50);
 }
 
+void SwitchScreens::setGearNames (const std::vector<gearnames::Name>& names)
+{
+    ownNames.clear();
+
+    for (const auto& n : names)
+        ownNames[n.id] = n.name;
+}
+
+std::pair<juce::String, juce::String> SwitchScreens::effectWords (const juce::String& effectId, const juce::String& plainName) const
+{
+    const auto own = ownNames.find (effectId);
+
+    if (own == ownNames.end() || own->second.trim().isEmpty())
+        return { shortName (plainName), {} };
+
+    // Two lines of fifteen letters: break at the last space that leaves the first line short enough.
+    auto name = own->second.trim();
+
+    if (name.length() <= maxText)
+        return { name, {} };
+
+    auto first = name.substring (0, maxText + 1);
+    first = first.containsChar (' ') ? first.upToLastOccurrenceOf (" ", false, false).trim() : name.substring (0, maxText);
+    return { first, name.substring (first.length()).trim().substring (0, maxText).trim() };
+}
+
 void SwitchScreens::timerCallback()
 {
+    // Tom's names for the gear: looked at every five seconds, read again only when the file has changed.
+    if (gearFolder != juce::File() && juce::Time::getMillisecondCounter() - gearReadAt > 5000)
+    {
+        gearReadAt = juce::Time::getMillisecondCounter();
+        const auto file = gearFolder.getChildFile (gearnames::fileName);
+        const auto time = file.existsAsFile() ? file.getLastModificationTime().toMilliseconds() : -1;
+
+        if (time != gearFileTime)
+        {
+            gearFileTime = time;
+            setGearNames (time >= 0 ? gearnames::parse (file.loadFileAsString()) : std::vector<gearnames::Name>());
+        }
+    }
+
     if (engine != nullptr && pedal != nullptr)
     {
         auto in = readRig (*engine, *pedal);

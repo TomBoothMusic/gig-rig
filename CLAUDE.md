@@ -430,7 +430,8 @@ the exact steps, file names and rules. Keep it true.** In short:
 
 1. One effect = one folder `src/effects/<id>/` (plain C++, no JUCE) following
    `src/effects/Effect.h`. It must not reach into other effects or the engine.
-2. One line in `src/effects/Registry.cpp`, one line in `CMakeLists.txt`.
+2. One line in `src/effects/Registry.cpp`, one line in `CMakeLists.txt`, a face in `remote/gear.js` and a
+   footswitch screen picture at the end of `tools/make_gear_art.py` (a check fails without it).
 3. The standard checks in `src/effects/EffectChecks.cpp` then run on it in CI
    automatically; add its own character checks if it has one worth guarding.
 4. Effect and setting ids are saved in presets and songs: never rename them.
@@ -549,6 +550,11 @@ pictures and pedal kinds are shared by two programs updated separately, and the 
 the board's switches (`numPedalSwitches` 18 with PAGE, `numRc600Switches` 11; the song-file words `TUNER`, `TAP`,
 `FX B` to `FX E` and link sources 200 to 205 are saved on Tom's disk: never renumber, only add). The Switches
 screen draws the board's three rows or the RC-600's (`GR.boardView` in `remote/core.js`; since 14 Dec 2026 **the RC-600 is hidden everywhere unless one is plugged in, and kept, not deleted, until the new rig has done a few gigs**: `docs/handover.md`, "The RC-600 is hidden").
+**The gear pictures** (17 Dec 2026, Tom: every switch job drawn like the app's gear faces, simply; `docs/switch-screens.md`, "The gear pictures"):
+one picture per effect and per job (`@tuner`, `@tap`, `@take`, `@ab`, `@expression`), shape lists made by `tools/make_gear_art.py` into
+`firmware/shared/GearArt.h` (never edit by hand), sent as pedal kind `firstGearKind` + place: **only add at the end**. A new effect needs one (a check).
+The names under them are Tom's own (`Gear names.txt`, read by `SwitchScreens`); none in the repository. Seeing them on the board needs a
+controller program built after them; an older one draws a plain stomp box.
 `firmware/shared/` is also used by the kick pad's messages: keep the two apart.
 
 ## The page turner

@@ -59,6 +59,20 @@ enum TextSize  { textBig = 0, textWords = 1, textSmall = 2, textTiny = 3 };     
 enum Picture   { picMic = 0, picAcoustic = 1, picElectric = 2, picBass = 3, picKick = 4, numPictures = 5 };
 enum PedalKind { pedalStomp = 0, pedalRocker = 1, pedalRack = 2, pedalAmp = 3, pedalSliders = 4, numPedalKinds = 5 };
 
+/** The gear pictures (17 Dec 2026, Tom: every switch job drawn like its gear, as the app's effect faces are):
+    pedal kinds from firstGearKind on are pictures of the gear itself, one per effect id (and a few jobs that are
+    not effects: "@tuner", "@tap", "@take", "@ab", "@expression"). They are lists of shapes made by
+    tools/make_gear_art.py into GearArt.h; their colours are their own, so an item's body and knob colours only
+    matter to an older program, which draws a plain stomp box in those colours for a kind it does not know.
+    A picture's number never changes: new ones are only added at the end. */
+constexpr int firstGearKind = 16;
+/** The pedal kind for a picture's id, or -1 if there is none. */
+int gearKind (const char* id);
+int numGearPictures();
+const char* gearPictureId (int index);
+/** True if every shape of the picture lies inside its own size (the self-test asks this of each). */
+bool gearPictureFits (int index);
+
 /** One thing on a tile. Which fields count depends on the kind. */
 struct Item
 {
