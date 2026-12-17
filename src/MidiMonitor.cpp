@@ -44,6 +44,17 @@ juce::StringArray MidiMonitor::openAllInputs()
     return opened;
 }
 
+juce::StringArray MidiMonitor::inputsPresent()
+{
+    juce::StringArray present;
+
+    for (const auto& info : juce::MidiInput::getAvailableDevices())
+        present.add (info.identifier + " " + info.name);
+
+    present.sort (false);
+    return present;
+}
+
 juce::StringArray MidiMonitor::takeLines()
 {
     const juce::ScopedLock sl (lock);

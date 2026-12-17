@@ -178,7 +178,10 @@ step. The SPD::ONE and the board's pad can be plugged in together and both play.
 
 1. Load the newest `GigRig-Controller-Test.hex` onto the Teensy (bench test page, "Get the
    Teensy ready"). An older one still plays, but cannot be set from the app.
-2. Plug the Teensy into the computer. On the **Device check** tab click **Scan again**.
+2. Plug the Teensy into the computer. Within about two seconds the app finds it by itself (since
+   the build from PR 205: it looks at the MIDI devices once a second and listens again when the list
+   changes and settles, so a Teensy loaded with a new program needs no restart and no click). On an
+   older build, click **Scan again** on the **Device check** tab.
 3. On the **Kick pad** tab, the row that starts **Board's pad** should now say
    **Controller connected** at its right-hand end. Leave **Piezo pad** on **Off**.
 4. Stomp on the pad. The kick plays, and each hit shows in **The last hits** with
@@ -257,7 +260,7 @@ switched on; the sockets between the interface's last and the kick's are empty.
   runs. Change the pad's behaviour there, not in `firmware/bench-test/src/main.cpp`. A
   controller with an older program is still out there on Tom's bench: add new controller
   numbers, never give an old one a new meaning. The app opens a MIDI output only for the
-  controller (`KickPadPanel::midiOpened`, after each Scan again), and only to send the two levels.
+  controller (`KickPadPanel::midiOpened`, after each Scan again, and when `DeviceCheckPanel`'s once-a-second look sees the MIDI inputs change and settle: `MidiMonitor::shouldOpenAgain`), and only to send the two levels.
   `kick-pad.txt` gained `boardPad`, `boardFrom`, `boardFull` (on Tom's disk: never rename).
 - Logic: `src/KickPad.*` (no screen). Screen: `src/KickPadPanel.*`. Checks: `src/KickPadSelfTest.cpp`.
 - MIDI reaches it from `MainComponent` (the same place the pedal gets it). Hits cross to the

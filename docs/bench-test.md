@@ -104,7 +104,8 @@ Everything meets at one point, P (one free row of the breadboard):
 A stomp is sent to the computer as MIDI note 60 on channel 10 with a strength from 1 to 127,
 which is what the SPD::ONE Kick sends, with the height of the spike beside it. The Teensy names
 itself **Gig Rig Controller**, and the app (the build this program came with, or newer) knows it
-by that name: on the **Device check** tab click **Scan again**, and the **Kick pad** tab's
+by that name: it finds it by itself within about two seconds of it being plugged in or loaded with a new program
+(older builds: on the **Device check** tab click **Scan again**), and the **Kick pad** tab's
 **Board's pad** row says **Controller connected**. Stomp, and the kick plays. There is nothing to
 learn or choose. Screen 1 shows each hit's strength and spike height across its bottom for a couple of seconds.
 

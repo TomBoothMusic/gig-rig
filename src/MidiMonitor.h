@@ -21,6 +21,17 @@ public:
     /** Lines that arrived since the last call, oldest first. */
     juce::StringArray takeLines();
 
+    /** Every MIDI input now present, as "identifier name" lines, sorted: what openAllInputs would open. */
+    static juce::StringArray inputsPresent();
+
+    /** True when the MIDI inputs present differ from those opened and have looked the same for two
+        looks in a row (a device that restarts, such as the Teensy after a new program, vanishes for a
+        few seconds and comes back as a new device: 17 Dec 2026, the app went on listening to the old one). */
+    static bool shouldOpenAgain (const juce::StringArray& opened, const juce::StringArray& lookedBefore, const juce::StringArray& now)
+    {
+        return now != opened && now == lookedBefore;
+    }
+
     /** A readable description of one message, e.g. "CC 80 = 127 (channel 1)". */
     static juce::String describe (const juce::MidiMessage& message);
 
