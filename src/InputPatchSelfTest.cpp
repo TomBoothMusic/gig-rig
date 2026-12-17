@@ -260,6 +260,33 @@ void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)
                "inputs: play-through still sends the interface's In 1 to return 1, while the rig hears In 1 on its socket 8 (the Electric's)");
     }
 
+    // ---- play-through's mix to Out 1 and 2 never takes the Loopback, which is a copy of Out 1 and 2 (17 Dec 2026) ----
+    {
+        AudioEngine engine;
+        engine.openSimulated (96000.0, 64, 16, 14);     // not a CQ
+        inputs::setLiveLoopback (8);
+        engine.setPlayThrough (PlayThrough::mixToUsb);
+
+        std::vector<std::vector<float>> ins (16, std::vector<float> (64, 0.0f)), outs (14, std::vector<float> (64, 0.0f));
+        std::vector<const float*> inPtrs;
+        std::vector<float*> outPtrs;
+        for (auto& v : ins)  inPtrs.push_back (v.data());
+        for (auto& v : outs) outPtrs.push_back (v.data());
+        for (int i = 0; i < 64; ++i)
+        {
+            ins[0][(size_t) i] = 0.3f;
+            ins[8][(size_t) i] = ins[9][(size_t) i] = 0.25f;     // the Loopback
+        }
+
+        engine.processBlock (inPtrs.data(), 16, outPtrs.data(), 14, 64);
+        const bool clean = ! engine.isCQ() && std::abs (outs[0][10] - 0.3f) < 1.0e-6f && std::abs (outs[1][10] - 0.3f) < 1.0e-6f;
+        inputs::setLiveLoopback (-1);
+
+        check (clean, "inputs: play-through's mix of inputs 1 to 10 to Out 1 and 2 leaves the Scarlett's Loopback out, so it cannot feed back on itself");
+        check (returnName (0, false) == "Return 1 (Out 1)" && returnName (4, false) == "Return 5 (IEM 1 L)" && returnName (0, true) == returnName (0),
+               "inputs: the Latency tab names returns by the board's sockets on any interface but the CQ, and keeps the CQ's own names on the CQ");
+    }
+
     // ---- the preamps are the unit's: Gain goes to the socket the lead is in ----
     {
         AudioEngine engine;

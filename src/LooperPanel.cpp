@@ -315,6 +315,16 @@ void LooperPanel::slowUpdate()
 {
     timing = engine.updateLoopTiming();
 
+    // The loop output list names the CQ's channels on the CQ, the board's sockets on any other interface (they matter only with the mixer off).
+    if (const int kind = ! engine.isOpen() ? outNamesFor : engine.isCQ() ? 1 : 0; kind >= 0 && kind != outNamesFor)
+    {
+        outNamesFor = kind;
+        outBox.changeItemText (1, kind == 1 ? "returns 5+6 (the CQ's USB channel)" : "returns 5+6 (IEM 1 L+R)");
+        outBox.changeItemText (2, kind == 1 ? "vocal loops on 3+4 (ST1), the rest on 5+6" : "vocal loops on 3+4 (Out 3+4), the rest on 5+6 (IEM 1)");
+        outBox.changeItemText (3, kind == 1 ? "two-source tracks split: first on 3+4, second on 5+6"
+                                            : "two-source tracks split: first on 3+4 (Out 3+4), second on 5+6 (IEM 1)");
+    }
+
     if (pedal.followsBeat())
     {
         // Tom double-presses in time with the music (say beats 3 and 4), so the window is one beat and a bit.
@@ -330,7 +340,7 @@ void LooperPanel::slowUpdate()
     stripWarning = true;
 
     if (! engine.isOpen())
-        stripNote = "NO AUDIO: start the CQ on the Latency and audio test tab first. Nothing can be recorded until then.";
+        stripNote = "NO AUDIO: start the interface on the Latency and audio test tab first. Nothing can be recorded until then.";
     else if (engine.isMeasuring())
         stripNote = "PAUSED while the latency test runs.";
     else if (engine.glitchCheckOn())

@@ -147,7 +147,7 @@ private:
     bool followRail = false;
     int railFor (const juce::String& name) const;
 
-    juce::ToggleButton onButton { "Mixer on (the app mixes, not the CQ)" };
+    juce::ToggleButton onButton { "Mixer on" };
     juce::TextButton recordButton { "Record" }, recordFolderButton { "Open recordings" }, resetButton { "Reset" }, copyButton { "Copy mixer results" }, folderButton { "Open presets folder" };
     juce::Label noteLabel, warningLabel;
 

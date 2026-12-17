@@ -2764,7 +2764,7 @@ juce::StringArray Mixer::warnings (const std::function<juce::String (int)>& sock
     juce::StringArray w;
 
     if (guard.load())
-        w.add ("The mixer silenced itself: its main mix was far too loud for a quarter of a second, which is a howl round the CQ, not music. Find the loop (a CQ channel that sends the app's own output back to it), then press Reset.");
+        w.add ("The mixer silenced itself: its main mix was far too loud for a quarter of a second, which is a howl, not music. Find the loop (an output that comes back into an input, or a microphone near a speaker), then press Reset.");
 
     for (int c = 0; c < numMixChannels; ++c)
     {

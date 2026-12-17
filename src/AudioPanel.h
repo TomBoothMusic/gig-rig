@@ -42,6 +42,9 @@ private:
     void updateDropoutLine();
     void updateGlitchLine();
     void setControlsEnabled();
+    /** Names the test boxes for the interface in use: the CQ's channels, or the board's sockets (Out 1, IEM 1 L) on any other (17 Dec 2026). */
+    void relabelForDevice();
+    int labelledFor = -1;           // 1 = named for the CQ, 0 = for any other interface
 
     AudioEngine& engine;
     juce::Array<DeviceChoice> choices;
