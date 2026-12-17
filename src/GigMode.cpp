@@ -9,7 +9,7 @@ bool GigMode::changesSetUp (const juce::String& op, const juce::var& c)
     static const juce::StringArray never {
         // the looper's layout (Build) and every switch's job (Switches)
         "layout.save", "layout.saveAs", "layout.forget", "layout.try", "feet.pick",
-        "fx.switches", "fx.keepSwitches", "fx.forgetSwitches",
+        "fx.switches", "fx.keepSwitches", "fx.forgetSwitches", "fx.bassSetup",
         // songs and effect presets: saving, deleting, renaming, what a song holds
         "song.new", "song.keep", "song.program", "song.looper",
         "fx.save", "fx.update", "fx.add", "fx.remove", "fx.move", "fx.swap", "fx.stack", "fx.text", "fx.enabled",

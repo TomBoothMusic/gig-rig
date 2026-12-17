@@ -10,8 +10,8 @@ changed, what is kept cannot.
 
 | Works as normal | Refused while gig mode is on |
 | --- | --- |
-| The looper, every footswitch, the kick pad, the knobs | Saving or deleting an act, venue, monitors set-up, song or effect preset |
-| Faders, mutes, sends, the FOH fader, Mute inputs | The **Build** and **Switches** screens (closed, dimmed on the rail) |
+| The looper, every footswitch (BASS too), the kick pad, the knobs | Saving or deleting an act, venue, monitors set-up, song or effect preset |
+| Faders, mutes, sends, the FOH fader, Mute inputs | The **Build** and **Switches** screens (closed, dimmed on the rail); the BASS switch's set-up |
 | EQ, compressors, every effect's knobs, loading a preset | Renaming a channel; fader banks; a channel's block order |
 | Loading songs, acts and venues | Which socket an input or an output is on, Stereo, IEM channels |
 | The tuner, break music, Bluetooth | The Audio card (rate, Scarlett inputs) and the audio tests |

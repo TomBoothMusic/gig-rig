@@ -328,7 +328,12 @@ static void runLoopReplaySelfTest (const Check& check, const juce::File& root)
 
         double worst = 0.0, loud = 0.0;
 
-        for (size_t i = 0; i < again.size() && i < live.size(); ++i)
+        // The loops left playing from the take are cleared as the soundcheck starts, and since 17 Dec 2026 a loop that is
+        // cleared while it plays fades out over 5 ms in place of stopping dead (Looper::fadeAway): those first 5 ms of
+        // the soundcheck hold that fade, which the night did not have, so the comparison starts just after it.
+        const size_t afterFade = 48000 / 200 + 8;
+
+        for (size_t i = afterFade; i < again.size() && i < live.size(); ++i)
         {
             worst = juce::jmax (worst, (double) std::abs (again[i] - live[i]));
             loud = juce::jmax (loud, (double) std::abs (live[i]));
@@ -538,7 +543,8 @@ static void runLoopReplaySelfTest (const Check& check, const juce::File& root)
                              && has (LoopReplay::What::kick, 0, 100, 100.0f) && has (LoopReplay::What::kick, 1, 250, 60.0f)
                              && has (LoopReplay::What::fxSwitch, 0, 150, -1.0f) && has (LoopReplay::What::fxSwitch, 1, 155, -1.0f)
                              && has (LoopReplay::What::expression, 0, 200, 30.0f) && has (LoopReplay::What::expression, 1, 300, 75.0f)
-                             && tape.switches.size() == 1 && tape.switches[0].sw == 10 && tape.switches[0].chain == 0 && tape.switches[0].action == 1 && tape.switches[0].state == 0
+                             && tape.switches.size() == 2 && tape.switches[0].sw == 10 && tape.switches[0].chain == 0 && tape.switches[0].action == 1 && tape.switches[0].state == 0
+                             && tape.switches[1].sw == 9 && tape.switches[1].action == EffectsRack::actionBass && tape.switches[1].state == 0     // the BASS switch (18 Dec 2026), out
                              && std::abs (tape.pedalAtStart - 10.0f) < 0.01f && rack.routing (0).on;
 
         check (noted, "kicks and switches in a soundcheck: while recording, every kick from the pad, every effect switch press and every expression pedal move is noted with its place, and so is where the switches and the pedal stood at the start ("

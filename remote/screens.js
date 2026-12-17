@@ -211,8 +211,11 @@ GR.screens.songs = (root) =>
     const load = (i) =>
     {
         const busy = GR.live && GR.live.looper.tracks.some ((t) => t.a || t.s !== 0);
+        // Loops going (playing, overdubbing, stopping): the song waits for the longest loop's end (SongBook::choose), nothing is lost.
+        const going = GR.live && GR.live.looper.tracks.some ((t) => t.s >= 4 && t.s <= 6);
         const go = () => GR.send ({ op: 'song.load', index: i });
-        if (busy) GR.ask ('Load "' + s.songs[i].name + '"? The loops you have now are cleared.', 'Load it', go, { danger: true });
+        if (going) go();
+        else if (busy) GR.ask ('Load "' + s.songs[i].name + '"? The loops you have now are cleared.', 'Load it', go, { danger: true });
         else go();
     };
 
@@ -232,6 +235,11 @@ GR.screens.songs = (root) =>
             h ('div', { class: 'card-title' }, h ('small', { text: 'Loaded' }), h ('h2', { text: cur ? cur.name : 'No song' })),
             h ('p', { class: 'hint', text: s.songStatus }),
             s.songNote ? h ('p', { class: 'hint', text: s.songNote }) : null,
+            s.songWaiting >= 0 && s.songs[s.songWaiting] ? h ('div', { class: 'note warn' },
+                h ('b', { text: 'Next: ' + s.songs[s.songWaiting].name }), h ('div', { text: 'Loads when the longest loop ends.' }),
+                h ('div', { class: 'row' },
+                    h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'song.waiting', do: 'now' }) }, 'Now'),
+                    h ('button', { class: 'btn ghost', onclick: () => GR.send ({ op: 'song.waiting', do: 'cancel' }) }, 'Cancel'))) : null,
             s.songProblems.length ? h ('div', { class: 'note warn' }, h ('b', { text: 'Unusable lines in the song file:' }), s.songProblems.map ((p) => h ('div', { text: p }))) : null,
             h ('div', { class: 'row wrap' },
                 h ('button', { class: 'btn', onclick: () => GR.ask ('Save the current sounds (all chains) to this song?', 'Save', () => GR.send ({ op: 'song.keep' })) }, 'Save sounds to song'),

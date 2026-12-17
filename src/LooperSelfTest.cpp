@@ -1305,6 +1305,70 @@ void runLooperSelfTest (const Check& check)
                           [&] (juce::int64 t) { return rig.nearJoin (start, length, t) || rig.nearJoin (t2, bar, t); }) < exact,
                "after 5 minutes at 96 kHz both loops are still exact to the sample: no drift");
     }
+
+    // =========================================================================
+    // The next song while loops play (Tom, 18 Dec 2026, the RC-600 way): every loop plays on in step and all
+    // stop together at the end of the longest one, with the ordinary stop fade ending on that sample.
+    // =========================================================================
+    for (const int blockSize : { 32, 64, 256 })
+    {
+        auto rigOwner = std::make_unique<Rig> (48000.0, blockSize, 150, 250, "Standard layout");
+        auto& rig = *rigOwner;
+        const auto start = rig.tap (0);
+        rig.run (96000 - (rig.time - start));           // 2 s: track 1 is one bar at 120 BPM
+        rig.tap (0);
+        const auto bar = rig.bar();
+
+        rig.runSeconds (0.3);
+        rig.tap (2);                                    // track 2, two bars long
+        rig.run (2 * bar - ((rig.time - start) % bar) + bar - 4800);
+        rig.tap (2);
+        rig.runSeconds (1.7);
+
+        const auto longest = juce::jmax (rig.length (0), rig.length (1));
+        check (rig.track (0).state == TrackState::playing && rig.track (1).state == TrackState::playing && rig.length (1) > rig.length (0),
+               "the next song: two loops of different lengths are playing (block " + juce::String (blockSize) + ")");
+
+        const int longTrack = rig.length (1) >= rig.length (0) ? 1 : 0;
+        const auto positionBefore = (double) rig.track (longTrack).position;
+        const auto askedAt = rig.time;
+        rig.log.clear();
+        rig.looper.endAtLongestLoop();
+        rig.run (blockSize);
+
+        check (rig.track (0).state == TrackState::stopping && rig.track (1).state == TrackState::stopping,
+               "the next song: both loops are told to stop, and both play on meanwhile");
+
+        rig.run (longest + 4 * blockSize);
+
+        std::vector<juce::int64> stops;
+        for (const auto& e : rig.log)
+            if (e.kind == LoopLogEntry::Kind::stopped)
+                stops.push_back (e.when);
+
+        check (stops.size() == 2 && stops[0] == stops[1], "the next song: both loops stop on the same sample");
+
+        const auto expectedEnd = askedAt + (juce::int64) std::llround ((1.0 - positionBefore) * (double) longest);
+        const auto fadeEnd = stops.empty() ? (juce::int64) 0 : stops[0];   // the fade (a few ms) starts here
+        check (! stops.empty() && std::abs (fadeEnd - expectedEnd) <= (juce::int64) (blockSize + 400),
+               "the next song: they stop at the end of the longest loop, not at once and not a loop later");
+        check (rig.track (0).state == TrackState::stopped && rig.track (1).state == TrackState::stopped, "the next song: and then all are stopped");
+
+        float before = 0.0f, after = 0.0f;
+        if (! stops.empty())
+        {
+            for (auto t = stops[0] - 4800; t < stops[0] - 200; ++t)
+                before = juce::jmax (before, std::abs (rig.heard[(size_t) t]));
+            for (auto t = stops[0] + 2000; t < (juce::int64) rig.heard.size(); ++t)
+                after = juce::jmax (after, std::abs (rig.heard[(size_t) t]));
+        }
+
+        check (before > 0.01f && after == 0.0f, "the next song: the loops are heard right up to the stop and silent after it");
+
+        rig.looper.endAtLongestLoop();                  // nothing going: asking again does nothing
+        rig.run (blockSize * 4);
+        check (rig.track (0).state == TrackState::stopped && rig.track (1).state == TrackState::stopped, "the next song: asking with nothing going changes nothing");
+    }
 }
 
 } // namespace gigrig

@@ -272,6 +272,12 @@ public:
     /** Clear every track, from the screen. */
     void clearAll();
 
+    /** The next song was picked while loops play (Tom, 18 Dec 2026, the RC-600 way; docs/songs.md, "The next song while loops
+        play"): every loop plays on in step until the end of the longest one, and all of them stop there, to the sample, with
+        the same short fade as a stop at a loop's end. SongBook then loads the song. Asking again is harmless (a track already
+        stopping keeps its own stop). Any thread but the audio thread; never noted for a soundcheck (it is no press). */
+    void endAtLongestLoop() noexcept                { endAsked.store (true); }
+
     /** The audio thread. `outputs` holds numLoopOutputs pointers (null where a return does not exist); loops are added to them. */
     void process (const float* const* inputs, int numInputs, float* const* outputs, int numSamples) noexcept;
 
@@ -404,6 +410,10 @@ private:
     {
         std::vector<float> base, dub, ring, pre;
         juce::uint32 inputMask = 0, outputMask = 0;
+
+        // The last few milliseconds of a loop that was thrown away while it was sounding (fadeAway)
+        std::vector<float> tail;
+        juce::uint32 tailInputMask = 0, tailOutputMask = 0;
     };
 
     struct Track
@@ -417,6 +427,14 @@ private:
 
         float gain = 0.0f, gainTarget = 0.0f, gainUp = 1.0f, gainDown = 1.0f;
         float peak = 0.0f;
+
+        // How much of the overdub layer is heard: 1 with it, 0 without, gliding between the two over a few
+        // milliseconds so that an undo or a redo never cuts the overdub off (or in) in the middle of a wave.
+        float dubGain = 0.0f;
+
+        // A loop thrown away while it was sounding (clear, undo of a first loop, a new song) fades out over
+        // these last few samples in place of stopping dead: tailLeft of them are still to be played.
+        int tailLeft = 0, tailLanes = 0;
 
         // recording
         bool recActive = false, preCaptured = false, recForcedEnd = false;
@@ -506,8 +524,11 @@ private:
     void cancelTentative (int track, bool logIt) noexcept;
     void undo (int track) noexcept;
     void clearTrack (int track, bool logIt) noexcept;
+    void fadeAway (Track&) noexcept;
+    void writeDub (Track&, juce::int64 upTo) noexcept;
     void clearEverything() noexcept;
     void allStartStop() noexcept;
+    void stopAllAtLongestEnd() noexcept;
 
     void fireTimed() noexcept;
     juce::int64 nextTimed (juce::int64 after, juce::int64 limit) const noexcept;
@@ -562,6 +583,7 @@ private:
     // ---- shared ----
     std::atomic<int> compensation { 0 };
     std::atomic<bool> switchedOff { false };
+    std::atomic<bool> endAsked { false };
 
     juce::SpinLock producerLock;
     juce::AbstractFifo messageFifo { 256 };

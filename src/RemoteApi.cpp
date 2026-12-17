@@ -931,6 +931,7 @@ juce::var RemoteApi::state()
         s->setProperty ("songProblems", strings (book.lastProblems()));
         s->setProperty ("hasDefault", book.hasDefault());
         s->setProperty ("looperOff", book.looperIsOff());      // the loaded song has the looper off (band gigs, 3 Dec 2026)
+        s->setProperty ("songWaiting", book.waitingIndex());    // a song picked while loops play, waiting for the longest to end (-1 = none)
     }
 
     // ---- the looper's layout for the loaded song, and what the builder may choose from ----
@@ -939,6 +940,12 @@ juce::var RemoteApi::state()
         s->setProperty ("layoutTried", book.layoutIsTried());
         s->setProperty ("layoutOwn", ! book.currentEntry().sounds.layoutLines.isEmpty());
         s->setProperty ("layoutWords", book.song().title().isEmpty() ? juce::String() : describeSong (book.song()));
+
+        // The looper's safety check (LooperLayout.h): what is wrong with the loaded layout as the switches stand.
+        juce::Array<juce::var> wrong;
+        for (const auto& d : layout::dangers (book.song(), engine.effects().switchesTaken()))
+            wrong.add (d.words);
+        s->setProperty ("looperDangers", wrong);
 
         juce::Array<juce::var> functions, sources, switches;
 
@@ -1180,6 +1187,22 @@ juce::var RemoteApi::state()
         sw->setProperty ("rows", rows);
         sw->setProperty ("from", book.switchesFrom());
         s->setProperty ("fxSwitches", juce::var (sw));
+
+        // The BASS switch (BassSwitch.h): its set-up, and which chains it found.
+        const auto setup = rack.bassSetup();
+        const auto roles = rack.bassRoles();
+        auto* b = obj();
+        b->setProperty ("on", setup.on);
+        b->setProperty ("chain", setup.bassChain);          // -2 = found by itself
+        b->setProperty ("blend", setup.blendChain);         // -2 = found by itself, -1 = none
+        b->setProperty ("bassAt", roles.bass);              // the chain it found (-1 = none)
+        b->setProperty ("blendAt", roles.blend);
+        juce::Array<juce::var> guitars;
+        for (int c = 0; c < EffectsRack::numChains; ++c)
+            if (roles.guitar[(size_t) c])
+                guitars.add (c);
+        b->setProperty ("guitars", guitars);
+        s->setProperty ("bass", juce::var (b));
     }
 
     {
@@ -1525,7 +1548,8 @@ juce::var RemoteApi::live()
         oo->setProperty ("c", juce::jmax (0, ask.chain));
         oo->setProperty ("i", slot);
         l->setProperty ("fxo", juce::var (oo));
-        l->setProperty ("tap", tidy (engine.effects().tappedTempo()));     // the tapped tempo while no loop has set one (0 = none): the top bar and the Tap pad show it
+        l->setProperty ("tap", tidy (engine.effects().tappedTempo()));
+        l->setProperty ("bass", engine.effects().bassPlaying() ? 1 : 0);     // the BASS switch: 1 while the bass plays     // the tapped tempo while no loop has set one (0 = none): the top bar and the Tap pad show it
     }
 
     // ---- the board's Adjust knob (ENC 6): running counts, which the board's screen (?board) follows ----
@@ -1833,7 +1857,18 @@ juce::String RemoteApi::doSongs (const juce::String& op, const juce::var& c, juc
         const int index = (int) c.getProperty ("index", -1);
         if (index < 0 || index >= book.numEntries())
             return "That song is not in the list any more.";
-        book.load (index, "the remote screen");
+        book.choose (index, "the remote screen");
+        return {};
+    }
+
+    if (op == "song.waiting")       // the song waiting for the loops to end: "now" loads it at once, "cancel" forgets it
+    {
+        const auto what = c.getProperty ("do", {}).toString();
+        if (book.waitingIndex() < 0)
+            return "No song is waiting.";
+        if (what == "now")          book.loadWaitingNow();
+        else if (what == "cancel")  book.cancelWaiting();
+        else                        return "Say now or cancel.";
         return {};
     }
 
@@ -1869,13 +1904,32 @@ juce::String RemoteApi::doSongs (const juce::String& op, const juce::var& c, juc
         return {};
     }
 
-    if (op == "layout.try" || op == "layout.save" || op == "layout.saveAs")
+    if (op == "layout.try" || op == "layout.save" || op == "layout.saveAs" || op == "layout.check")
     {
         auto song = book.song();
         const auto wanted = c.getProperty ("layout", {});
 
         if (const auto error = layout::fromJson (wanted, song); error.isNotEmpty())
             return error;
+
+        // The looper's safety check: no change may add a way to leave the looper stuck (LooperLayout.h, dangers).
+        const auto taken = engine.effects().switchesTaken();
+        const auto fresh = layout::newDangers (book.song(), taken, song, taken);
+
+        if (op == "layout.check")
+        {
+            juce::Array<juce::var> all, added;
+            for (const auto& d : layout::dangers (song, taken))     all.add (d.words);
+            for (const auto& d : fresh)                             added.add (d.words);
+            auto* o = obj();
+            o->setProperty ("dangers", all);
+            o->setProperty ("fresh", added);
+            answer = juce::var (o);
+            return {};
+        }
+
+        if (! fresh.empty())
+            return layout::refusal (fresh);
 
         const double tempo = (double) wanted.getProperty ("tempo", 0.0);
         const bool withTempo = (bool) c.getProperty ("withTempo", false) && tempo >= 30.0 && tempo <= 300.0;
@@ -1948,10 +2002,43 @@ juce::String RemoteApi::doEffects (const juce::String& op, const juce::var& c, j
             rows.push_back (a);
         }
 
+        // The looper's safety check: an effect job that takes away the looper's only way out of something is refused.
+        const auto takenBefore = rack.switchesTaken();
+        juce::uint32 takenAfter = 0;
+        for (const auto& a : rows)
+            if (a.sw >= 0 && a.sw < 32)
+                takenAfter |= 1u << (unsigned) a.sw;
+        if (rack.bassTakesSwitch())
+            takenAfter |= 1u << (unsigned) bass::bassSwitch;
+        if (! book.looperIsOff())
+            if (const auto fresh = layout::newDangers (book.song(), takenBefore, book.song(), takenAfter); ! fresh.empty())
+                return layout::refusal (fresh);
+
         for (int i = 0; i < EffectsRack::numPedalAssigns; ++i)
             rack.setPedalAssign (i, i < (int) rows.size() ? rows[(size_t) i] : EffectsRack::PedalAssign {});
 
         rack.markChanged();
+        return {};
+    }
+
+    // ---- the BASS switch (BassSwitch.h) ----
+    if (op == "fx.bass")            // the screen's own BASS button: the same as a foot on SW 7
+    {
+        if (! rack.bassSetup().on)
+            return "The BASS switch is off. Turn it on first.";
+        if (rack.bassRoles().bass < 0)
+            return "No bass chain: name a chain Bass, or put the Bass9 copy in one.";
+        rack.setBassPlaying (c.hasProperty ("on") ? (bool) c.getProperty ("on", false) : ! rack.bassPlaying());
+        return {};
+    }
+
+    if (op == "fx.bassSetup")       // keys: on (true/false), chain (-2 found by itself, 0 to 3), blend (-2, -1 none, 0 to 3)
+    {
+        auto setup = rack.bassSetup();
+        if (c.hasProperty ("on"))       setup.on = (bool) c.getProperty ("on", true);
+        if (c.hasProperty ("chain"))    { const int v = (int) c.getProperty ("chain", -2); if (v != bass::automatic && (v < 0 || v >= EffectsRack::numChains)) return "There is no chain with that number."; setup.bassChain = v; }
+        if (c.hasProperty ("blend"))    { const int v = (int) c.getProperty ("blend", -2); if (v != bass::automatic && (v < -1 || v >= EffectsRack::numChains)) return "There is no chain with that number."; setup.blendChain = v; }
+        rack.setBassSetup (setup);
         return {};
     }
 
@@ -3487,13 +3574,19 @@ juce::var RemoteApi::command (const juce::var& c)
     ++done;
     listsRead = false;
 
-    if (onRigChanged != nullptr && op != "report" && op != "layout.of" && op != "health.log" && op != "audio.tests")
+    if (onRigChanged != nullptr && op != "report" && op != "layout.of" && op != "layout.check" && op != "health.log" && op != "audio.tests")
         onRigChanged();
 
     auto result = ok (answer.isString() ? answer.toString() : juce::String());
 
     if (op == "layout.of")
         result.getDynamicObject()->setProperty ("layout", answer);
+
+    if (op == "layout.check")
+    {
+        result.getDynamicObject()->setProperty ("dangers", answer["dangers"]);
+        result.getDynamicObject()->setProperty ("fresh", answer["fresh"]);
+    }
 
     if (op == "health.log")
         result.getDynamicObject()->setProperty ("log", logAnswer);

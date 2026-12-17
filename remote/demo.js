@@ -289,6 +289,7 @@ GR.makeDemoRig = (data) =>
     const feet = { down: new Set(), presses: Array (18).fill (0), taken: Array (18).fill (false), pickUntil: 0 };     // what the rig's live "feet" says (a finger on a pad is a foot)
 
     const tapped = { last: -1e9, gaps: [], bpm: 0 };
+    let bassPlaying = false;        // the BASS switch (SW 7): the demo plays no sound, it only remembers
     const pedal = (sw, down) =>
     {
         if (sw >= 0 && sw < 18) { if (down) { if (! feet.down.has (sw)) feet.presses[sw]++; feet.down.add (sw); } else feet.down.delete (sw); }
@@ -296,6 +297,7 @@ GR.makeDemoRig = (data) =>
         if (sw >= 0 && sw < 18 && (down ? (feet.taken[sw] = feet.pickUntil > now()) : feet.taken[sw])) { if (! down) feet.taken[sw] = false; return; }
         clearTimeout (press.timers[sw]);
         if (! down) return;
+        if (sw === 9 && s.bass && s.bass.on) { bassPlaying = ! bassPlaying; return; }     // SW 7, the BASS switch
         startedPlaying ('onSwitch');
 
         // The board's Tap switch, as EffectsRack::tap: two taps set a tempo, up to three gaps are averaged, more than two seconds starts again.
@@ -483,6 +485,7 @@ GR.makeDemoRig = (data) =>
                                       : { lv: 0, label: '', text: '' };
         }
         live.tap = Math.round (tapped.bpm * 10) / 10;      // the tapped tempo, while no loop has set one
+        live.bass = bassPlaying ? 1 : 0;                    // the BASS switch
         live.fxo = { n: 0, c: 0, i: -1 };      // hold an effect switch to open its page: the demo's switches work no effects
         live.start = demoStart;          // the demo "starts" when the page opens (RemoteApi::startedAt)
         live.ins = demoSockets (t);
@@ -989,6 +992,18 @@ GR.makeDemoRig = (data) =>
                                 : 'The looper is off for "' + song.name + '": every loop was cleared, and every switch is free for the effects. (In the demo this lasts until the demo starts again.)');
             }
             case 'song.new':            { const e = addSong (String (c.name || '').trim(), c.program); if (e) return fail (e); return loadSong (s.songs.length - 1, 'just added'); }
+            case 'layout.check':        return { ok: true, note: '', dangers: [], fresh: [] };     // the demo has no safety check of its own: the rig's is in LooperLayout.cpp
+            case 'song.waiting':        return fail ('No song is waiting.');                       // the demo's songs load at once
+            case 'fx.bass':
+                if (! s.bass || ! s.bass.on) return fail ('The BASS switch is off. Turn it on first.');
+                bassPlaying = c.on === undefined ? ! bassPlaying : !! c.on;
+                return ok();
+            case 'fx.bassSetup':
+                s.bass = Object.assign ({ on: true, chain: -2, blend: -2, bassAt: -1, blendAt: -1, guitars: [] }, s.bass);
+                if (c.on !== undefined) { s.bass.on = !! c.on; if (! c.on) bassPlaying = false; }
+                if (c.chain !== undefined) s.bass.chain = c.chain;
+                if (c.blend !== undefined) s.bass.blend = c.blend;
+                return ok();
             case 'layout.of':           return perSong[c.index] ? { ok: true, note: '', layout: copy (perSong[c.index].layout) } : fail ('There is no song with that number.');
             case 'layout.try':          { const e = goodLayout (c.layout); if (e) return fail (e); s.layout = copy (c.layout); if (! c.withTempo) s.layout.tempo = perSong[s.current].layout.tempo; s.layoutTried = true; clearAll(); return ok(); }
             case 'layout.save':         { const e = goodLayout (c.layout); return e ? fail (e) : saveLayout (c.layout, c.withTempo); }

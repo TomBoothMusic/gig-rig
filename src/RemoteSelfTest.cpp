@@ -262,6 +262,27 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                  && ! book.currentEntry().sounds.layoutLines.isEmpty() && book.currentEntry().sounds.notUnderstood.isEmpty(),
                "remote: saving a layout writes it into the song's file as 'looper' lines");
 
+        // The looper's safety check (18 Dec 2026): a layout that adds a way to get stuck is refused with the pop-up's words.
+        {
+            auto stuck = wanted.clone();
+            for (int b = 0; b < numLoopBanks; ++b)
+                for (int sw = 0; sw < 9; ++sw)
+                    stuck["banks"][b].getArray()->set (sw, 0);
+            stuck["banks"][0].getArray()->set (0, 1);           // T1 REC/PLAY1 and nothing that stops it
+            stuck.getDynamicObject()->setProperty ("links", juce::Array<juce::var>());
+            auto* q = new juce::DynamicObject();
+            q->setProperty ("op", "layout.check");
+            q->setProperty ("layout", stuck);
+            juce::var qv (q);
+            const auto looked = api.command (qv);
+            q->setProperty ("op", "layout.try");
+            const auto refused = api.command (qv);
+            check (fine (looked) && looked["fresh"].size() >= 1 && refused["error"].toString().startsWith ("Not allowed:") && ! book.layoutIsTried()
+                     && api.state().hasProperty ("looperDangers"),
+                   "remote: a layout that could leave a loop with no way to stop it is refused with a 'Not allowed' pop-up, and nothing is tried ("
+                     + refused["error"].toString() + ")");
+        }
+
         {
             AudioEngine engine2;
             engine2.openSimulated (96000.0, 64, 16, 16);
@@ -693,7 +714,7 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                                        && engine.gigMode().turnedAway() >= 6;
                     bool every = true;
 
-                    for (const auto* op : { "layout.save", "layout.try", "fx.switches", "fx.save", "song.new", "mix.save", "mix.forget", "mix.name", "mix.bank", "backup.restore", "wifi.password", "audio.open", "audio.tests" })
+                    for (const auto* op : { "layout.save", "layout.try", "fx.switches", "fx.bassSetup", "fx.save", "song.new", "mix.save", "mix.forget", "mix.name", "mix.bank", "backup.restore", "wifi.password", "audio.open", "audio.tests" })
                         every = every && GigMode::changesSetUp (op, {});
 
                     for (const auto* op : { "pedal", "song.load", "mix.foh", "mix.muteIn", "mix.preset", "mix.param", "fx.param", "fx.preset", "check.start", "check.pause", "check.next", "rec.start", "tuner.on", "break.play", "lock.set", "knob", "report" })
@@ -995,6 +1016,23 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                    + set["error"].toString() + " " + juce::String (a0.sw) + "/" + juce::String (a0.action) + " " + juce::String (a1.sw) + " " + juce::String (rows.size()) + ")");
             rack.takePedal (9, false);
 
+            // The BASS switch from the page (18 Dec 2026): set-up, the screen's own button, and its parts of the state.
+            {
+                const bool wasOn = rack.bassSetup().on;
+                const bool setUp = fine (cmd ("{\"op\":\"fx.bassSetup\",\"on\":true,\"chain\":-2,\"blend\":-1}"));
+                const bool badChain = ! fine (cmd ("{\"op\":\"fx.bassSetup\",\"chain\":9}"));
+                const auto st = api.state();
+                check (setUp && badChain && rack.bassSetup().on && rack.bassSetup().blendChain == -1 && st.hasProperty ("bass") && st.hasProperty ("songWaiting")
+                         && st["bass"].hasProperty ("guitars") && ! fine (cmd ("{\"op\":\"song.waiting\",\"do\":\"now\"}")),
+                       "remote: the BASS switch is set up from the page, a chain that is not there is refused, and the state has its parts");
+                cmd ("{\"op\":\"fx.bassSetup\",\"on\":false}");
+                check (! fine (cmd ("{\"op\":\"fx.bass\"}")) && ! rack.bassPlaying(), "remote: the screen's BASS button is refused while the switch is off");
+                auto back = rack.bassSetup();
+                back.on = wasOn;
+                back.blendChain = bass::automatic;
+                rack.setBassSetup (back);
+            }
+
             // Hold an effect switch (6 Dec 2026): the live part asks the board's screen for that effect's page, once a hold,
             // and the hold changes nothing in the chains. A switch whose job is the hold itself, and one the effects do not have, ask for nothing.
             {
@@ -1002,7 +1040,12 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                 const int n0 = (int) fxo()["n"];
                 const auto slotsBefore = juce::JSON::toString (api.state()["effects"]["chains"]);
                 const int want = rack.chain (0).model().slots.size() > 1 ? 1 : -1;
+                const auto bassBefore = rack.bassSetup();
+                auto bassOff = bassBefore;
+                bassOff.on = false;                         // CTL3's own row (with the BASS switch on, SW 7 opens no page)
+                rack.setBassSetup (bassOff);
                 const bool held = rack.takePedal (9, false, true);
+                rack.setBassSetup (bassBefore);
                 const auto one = fxo();
                 const bool same = juce::JSON::toString (api.state()["effects"]["chains"]) == slotsBefore;
                 rack.takePedal (10, false, true);       // next amp on chain 2: its amp's page, or the chain's pedalboard

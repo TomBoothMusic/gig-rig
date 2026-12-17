@@ -580,4 +580,159 @@ juce::String fromJson (const juce::var& v, SongSetup& song)
     return {};
 }
 
+//==============================================================================
+// The looper's safety check.
+
+std::vector<Danger> dangers (const SongSetup& song, juce::uint32 taken)
+{
+    using A = LoopAction;
+    std::vector<Danger> found;
+
+    const auto isTaken = [taken] (int sw) { return sw >= 0 && sw < 32 && (taken & (1u << (unsigned) sw)) != 0; };
+    const auto fnOf = [&] (int b, int sw) { return isTaken (sw) ? SwitchFunction {} : decodeRcFunction (song.bank[b][sw]); };
+    const auto has = [] (const SwitchFunction& f, A a) { return f.push == a || f.hold == a || f.click == a; };
+    const auto linkLive = [] (const LoopAssign& a) { return a.source != LoopAssign::Source::off && a.action != A::none && a.action != A::unsupported; };
+    const auto fromBank = [] (const LoopAssign& a, int b) { return a.source != LoopAssign::Source::pedal || a.bank < 0 || a.bank == b; };
+
+    // ---- the banks ----
+    bool toBank2 = false, backToBank1 = false;
+
+    for (int sw = 0; sw < 9; ++sw)
+    {
+        toBank2 = toBank2 || has (fnOf (0, sw), A::bankToggle);
+        backToBank1 = backToBank1 || has (fnOf (1, sw), A::bankToggle);
+    }
+
+    for (const auto& a : song.assign)
+        if (linkLive (a) && a.action == A::bankToggle)
+        {
+            toBank2 = toBank2 || fromBank (a, 0);
+            backToBank1 = backToBank1 || fromBank (a, 1);
+        }
+
+    if (toBank2 && ! backToBank1)
+        found.push_back ({ "bank", "Bank 2 has no switch back to Bank 1: once there, the looper would be stuck in Bank 2 until the song loads again." });
+
+    const int banksInUse = toBank2 ? 2 : 1;
+
+    // ---- combos that set each other off ----
+    // An edge s -> t: track s starting (to record or to play) or stopping does something to track t that starts or stops it.
+    std::array<std::array<bool, numLoopTracks>, numLoopTracks> edge {};
+
+    for (const auto& a : song.assign)
+    {
+        if (! linkLive (a) || a.source == LoopAssign::Source::pedal)
+            continue;
+
+        const bool moves = a.action == A::recPlay || a.action == A::playStop || a.action == A::stop || a.action == A::allStartStop;
+        const int s = a.sourceTrack;
+
+        if (! moves || s < 0 || s >= numLoopTracks)
+            continue;
+
+        for (int t = 0; t < numLoopTracks; ++t)
+            if (a.action == A::allStartStop || a.targetTrack < 0 || a.targetTrack == t)
+                edge[(size_t) s][(size_t) t] = true;
+    }
+
+    // Any circle: a track that can reach itself.
+    juce::StringArray circle;
+
+    for (int start = 0; start < numLoopTracks && circle.isEmpty(); ++start)
+    {
+        std::array<bool, numLoopTracks> seen {};
+        std::vector<int> todo { start };
+
+        while (! todo.empty() && circle.isEmpty())
+        {
+            const int s = todo.back();
+            todo.pop_back();
+
+            for (int t = 0; t < numLoopTracks; ++t)
+            {
+                if (! edge[(size_t) s][(size_t) t])
+                    continue;
+
+                if (t == start)
+                {
+                    circle.add ("track " + juce::String (start + 1));
+                    if (s != start)
+                        circle.add ("track " + juce::String (s + 1));
+                    break;
+                }
+
+                if (! seen[(size_t) t])
+                {
+                    seen[(size_t) t] = true;
+                    todo.push_back (t);
+                }
+            }
+        }
+    }
+
+    if (circle.size() == 1)
+        found.push_back ({ "links", "A combo on " + circle[0] + " starts or stops " + circle[0] + " itself when it starts or stops: it could keep setting itself off." });
+    else if (circle.size() > 1)
+        found.push_back ({ "links", "Combos set " + circle[0] + " and " + circle[1] + " off round a circle (each starts or stops the other): they could keep setting each other off." });
+
+    // ---- loops that nothing can stop ----
+    std::array<bool, numLoopTracks> records {}, stops {};
+    bool stopsAll = false, recordsCurrent = false, stopsCurrent = false;
+
+    const auto stopper = [] (A a) { return a == A::playStop || a == A::stop || a == A::clear; };
+    const auto stopsEverything = [] (A a) { return a == A::allStartStop || a == A::allClear; };
+    const auto mark = [&] (A a, int track)
+    {
+        if (stopsEverything (a))                    stopsAll = true;
+        if (a == A::recPlay && track >= 0)          records[(size_t) track] = true;
+        if (a == A::recPlay && track == -1)         recordsCurrent = true;
+        if (stopper (a) && track >= 0)              stops[(size_t) track] = true;
+        if (stopper (a) && track == -1)             stopsCurrent = true;
+    };
+
+    for (int b = 0; b < banksInUse; ++b)
+        for (int sw = 0; sw < 9; ++sw)
+        {
+            const auto f = fnOf (b, sw);
+            const int track = f.track >= 0 && f.track < numLoopTracks ? f.track : f.track == -1 ? -1 : -2;
+            mark (f.push, track);
+            mark (f.hold, track);
+            mark (f.click, track);
+        }
+
+    for (const auto& a : song.assign)
+        if (linkLive (a) && (a.source != LoopAssign::Source::pedal || a.bank < banksInUse))
+            mark (a.action, a.targetTrack >= 0 && a.targetTrack < numLoopTracks ? a.targetTrack : -1);
+
+    if (! stopsAll && ! stopsCurrent)
+        for (int t = 0; t < numLoopTracks; ++t)
+            if ((records[(size_t) t] || recordsCurrent) && ! stops[(size_t) t])
+                found.push_back ({ "stop " + juce::String (t + 1),
+                                   "Track " + juce::String (t + 1) + " can be recorded but no switch or combo can stop it (no Stop, Play/Stop, Clear or All start/stop reaches it)." });
+
+    return found;
+}
+
+std::vector<Danger> newDangers (const SongSetup& before, juce::uint32 takenBefore, const SongSetup& after, juce::uint32 takenAfter)
+{
+    const auto old = dangers (before, takenBefore);
+    std::vector<Danger> fresh;
+
+    for (const auto& d : dangers (after, takenAfter))
+        if (std::none_of (old.begin(), old.end(), [&] (const Danger& o) { return o.key == d.key; }))
+            fresh.push_back (d);
+
+    return fresh;
+}
+
+juce::String refusal (const std::vector<Danger>& list)
+{
+    juce::StringArray lines;
+
+    for (const auto& d : list)
+        lines.add (d.words);
+
+    return "Not allowed: " + lines.joinIntoString (" ") + " Pick another job for the switch.";
+}
+
 } // namespace gigrig::layout

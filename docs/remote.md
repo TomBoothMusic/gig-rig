@@ -391,6 +391,23 @@ effect switch rows (`GR.fxSwKit` in `fxpages.js`), with their orders (`layout.tr
   loads the song again), and **⋯**: **FX jobs as default**, **FX jobs: use default**, **Undo looper changes** and
   **Looper: On / Off**.
 
+### The looper's safety check (18 Dec 2026)
+
+Tom: block any switch job that could make the system lock up, with a pop-up. `layout::dangers` (`src/LooperLayout.*`, no
+screen; checks in part `bass`) finds three ways a layout could leave the looper stuck:
+
+- **Bank 2 with no way back** to Bank 1 (a bank switch or combo reaches Bank 2, nothing there comes back).
+- **Combos round a circle**: a combo on a track's start or stop that starts or stops a track whose own combo sets the first
+  off again (or a track that sets itself off).
+- **A loop nothing can stop**: a track that can be recorded with no Stop, Play/Stop, Clear, All start/stop or All clear able
+  to reach it (switches given to the effects, or the BASS switch, do not count).
+
+The rig refuses only a change that ADDS one (`layout::newDangers`), so an old song with one still loads and plays at a gig;
+the Switches screen's board lists any the loaded song has, in amber. A refusal starts `Not allowed:`, and `GR.send` shows any
+such answer as a pop-up (`GR.blocked` in `remote/core.js`); the Switches screen asks `layout.check` before it changes its
+draft, so a refused job never even shows on the tile. The looper itself already copes with each of these (a combo queue of 64,
+Clear all on the screen): the check is so a song is never set up to need them.
+
 ## The board's screen (1 Dec 2026)
 
 Tom's decision (1 Dec 2026): the board's built-in 8 inch touchscreen shows **this same page**, full
@@ -727,6 +744,10 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `layout.of` | `index`; the answer has `layout` |
 | `layout.try`, `layout.save` | `layout`, `withTempo` |
 | `layout.saveAs` | `name`, `program`, `layout`, `withTempo` |
+| `layout.check` | `layout`: changes nothing; the answer has `dangers` (every way the layout could leave the looper stuck) and `fresh` (those the loaded song does not have already). `layout.try`, `layout.save` and `layout.saveAs` are refused with `Not allowed: ...` when `fresh` would not be empty (18 Dec 2026, "The looper's safety check") |
+| `song.waiting` | `do`: `now` loads the song waiting for the loops to end at once, `cancel` forgets it and the loops play on (state `songWaiting`, -1 for none; `docs/songs.md`, "The next song while loops play"). Refused when nothing waits |
+| `fx.bass` | `on` (left out = turn it over): the BASS switch, as a foot on SW 7 (`docs/effects.md`, "The BASS switch"). Refused while the switch is off or there is no bass chain. Live `bass` 1 while the bass plays |
+| `fx.bassSetup` | `on` (the switch on SW 7 or Off), `chain` (the bass chain: -2 found by itself, 0 to 3), `blend` (the guitar the pedal brings back: -2 found by itself, -1 none, 0 to 3). State `bass`: `on`, `chain`, `blend`, `bassAt`, `blendAt` (what was found), `guitars` |
 | `layout.forget` | |
 | `fx.enabled`, `fx.chainOn` | `on`; `chain`, `on` |
 | `fx.preset` | `chain`, `name` |
@@ -739,7 +760,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `fx.stack` | `chain`, `name`: one more preset stacked on the chain, in front of the amp, as "Add to chain" does |
 | `fx.text` | `chain`, `slot`, `key` (`model` for the amp, `file` for a response file), `value`: a name in its folder, never a path. An amp model must be one of the state's `fxAmps` |
 | `fx.swap` | `chain`, `part` (its place in the chain's `recipe`, 0 first), `name`: swaps that preset for another. Only its effects change when the chain still matches its presets (`matches` in the state); otherwise the chain is built afresh from them, and the answer says so |
-| `fx.switches` | `rows`: up to 24 (`maxSwitchRows`) `{ sw, chain, action }` (the state's `fxSwitches.rows`; `action` as in `EffectsRack::PedalAssign`, 10 + k = effect k on or off, 91 / 92 next / previous drive preset, 93 previous amp). Live at once; a switch with no row is the looper's |
+| `fx.switches` | `rows`: up to 24 (`maxSwitchRows`) `{ sw, chain, action }` (the state's `fxSwitches.rows`; `action` as in `EffectsRack::PedalAssign`, 10 + k = effect k on or off, 91 / 92 next / previous drive preset, 93 previous amp). Live at once; a switch with no row is the looper's. Refused with `Not allowed: ...` when taking a switch from the looper leaves it a new way to get stuck (the looper's safety check) |
 | `fx.keepSwitches` | `asDefault`: writes the switch rows into the loaded song's file (or the default sounds) as `switch` lines, and nothing else |
 | `fx.forgetSwitches` | Takes the loaded song's own `switch` lines out, so it follows the default's switches |
 | `mix.on` | `on` |

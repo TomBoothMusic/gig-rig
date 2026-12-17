@@ -150,6 +150,7 @@ target_sources(GigRig PRIVATE
     src/LooperLayout.cpp
     src/LooperPanel.cpp
     src/LooperSelfTest.cpp
+    src/LooperFeetSelfTest.cpp
     src/MidiMonitor.cpp
     src/Mixer.cpp
     src/PreampControl.cpp
@@ -164,6 +165,7 @@ target_sources(GigRig PRIVATE
     src/RecordingPanel.cpp
     src/Backup.cpp
     src/BackupSelfTest.cpp
+    src/BassSwitchSelfTest.cpp
     src/Health.cpp
     src/HealthLog.cpp
     src/RecordingLibrary.cpp

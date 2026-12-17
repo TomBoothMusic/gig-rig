@@ -316,6 +316,13 @@ Every switch's job, the looper's and the effects', in one place. The words saved
 | **Looper jobs wait for Try** | A looper change is not on the looper yet, because loops are recorded and trying it would clear them. |
 | **FX jobs as default**, **FX jobs: use default** | The effect jobs as they are now become the default's; take the song's own out so it follows the default. |
 | **Undo looper changes** | Throws away looper changes not yet tried or saved. |
+| **BASS** | SW 7's own job in every song (18 Dec 2026): mutes the guitars and brings the bass chain in. **On** on its tile while the bass plays. |
+| **Bass chain** | On the BASS page: which chain is the bass. **Auto** finds it (a chain called Bass, or with the Bass9 copy). |
+| **Pedal** | On the BASS page: the guitar the expression pedal brings back over the bass (heel nothing, toe full). **Auto** = the Electric; **None** = the pedal does nothing while the bass plays. |
+| **Now** | On the BASS page: the same as a foot on SW 7. On the Songs page: load the waiting song now, loops or not. |
+| **Switch: BASS / Off** | SW 7 is the BASS switch, or (Off) the song's own CTL3 job again. |
+| **Not allowed** | The pop-up when a switch job could leave the looper stuck (Bank 2 with no way back, combos round a circle, a loop nothing can stop). The job is not made. |
+| **Next: (song)** | On the Songs page: picked while loops play; it loads when the longest loop ends. **Cancel** forgets it. |
 
 ## What was left alone
 
