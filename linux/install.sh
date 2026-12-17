@@ -242,11 +242,31 @@ if [ "$amd" = 1 ]; then
 fi
 echo "$word" > "$R"/run/gigrig-tune/gfxoff
 chmod 644 "$R"/run/gigrig-tune/gfxoff
+
+# The deepest sleep of the processor cores is not used (18 Dec 2026, the hour-long stress test on the W1). A core
+# that had dozed half a millisecond between two blocks of sound had gone into its deepest sleep ("C3" there, 350
+# millionths of a second to wake and its memory of recent work gone cold), and the next block then ran slow in every
+# part at once: 6 slow blocks in 30 minutes of full load with it allowed, 2 with it held off, and no other cause
+# in the traces. Every sleep state that says it takes longer than 100 millionths of a second to wake is switched
+# off; the lighter ones stay, so the cores still rest (holding them all awake ran far hotter and is not needed).
+# Undone by writing 0 to the same files, or by a restart without this service. One word in /run/gigrig-tune/deepsleep:
+# off (held off), none (this processor has no such state), allowed (could not be switched off).
+deep=none
+for l in "$R"/sys/devices/system/cpu/cpu*/cpuidle/state*/latency; do
+    [ -r "$l" ] || continue
+    [ "$(cat "$l")" -gt 100 ] 2>/dev/null || continue
+    d="${l%latency}disable"
+    [ "$deep" = none ] && deep=off
+    echo 1 > "$d" 2>/dev/null
+    [ "$(cat "$d" 2>/dev/null)" = 1 ] || deep=allowed
+done
+echo "$deep" > "$R"/run/gigrig-tune/deepsleep
+chmod 644 "$R"/run/gigrig-tune/deepsleep
 exit 0' || true
 sudo chmod 755 /usr/local/sbin/gigrig-tune
 
 put_file /etc/systemd/system/gigrig-tune.service "[Unit]
-Description=Gig Rig: CPU at full speed, USB power saving off, graphics core kept on
+Description=Gig Rig: CPU at full speed, no deepest sleep, USB power saving off, graphics core kept on
 # Before the desktop signs in, so the app never plays a block with the graphics core's power saving still allowed
 # (on the W1, 10 Dec 2026, the app opened 18 s before this ran: 22 slow blocks in its first 15 s). The sign-in
 # screen waits for this to finish; the launcher (gigrig) waits for its word too, in case the order is ever lost.
@@ -288,6 +308,10 @@ case "$(cat /run/gigrig-tune/gfxoff 2>/dev/null)" in
     off)     ok "The graphics core is kept on (its power saving made the sound work stall on the W1)" ;;
     allowed) note "The graphics core may still power itself off: the setting did not take. The DSP figure may spike; send Claude the lines of linux/rig-check.sh." ;;
     missing) note "AMD graphics found, but its power-saving setting could not be reached. The DSP figure may spike; send Claude the lines of linux/rig-check.sh." ;;
+esac
+case "$(cat /run/gigrig-tune/deepsleep 2>/dev/null)" in
+    off)     ok "The processor's deepest sleep is not used (a core waking from it ran the next block of sound slow)" ;;
+    allowed) note "The processor's deepest sleep could not be switched off. A few blocks an hour may run slow; send Claude the lines of linux/rig-check.sh." ;;
 esac
 
 if command -v rtirq > /dev/null 2>&1 || [ -x /etc/init.d/rtirq ]; then

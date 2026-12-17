@@ -695,6 +695,8 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
 .adj-read .adj-val { font-weight: 700; font-variant-numeric: tabular-nums; }
 .adj-read i { font-style: normal; font-size: 11px; font-weight: 800; background: var(--place); color: #111; border-radius: 999px; padding: 0 6px; }
 @media (max-width: 520px) { .adj-read .adj-name { display: none; } }
+/* On a phone the figure keeps its own width and the tempo's words make way for it (18 Dec 2026: squeezed, it sat over "no tempo yet"); the beat lamps stay. */
+@media (max-width: 520px) { .adj-read { flex: 0 0 auto; } .adj-read:not([hidden]) ~ .tempo { display: none; } }
 
 /* ---- the real foot switches on the screen: a foot on a switch lights it, a switch stepped on flashes */
 .pad.foot { background: var(--accent); color: var(--accent-ink); }

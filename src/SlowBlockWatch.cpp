@@ -542,6 +542,20 @@ std::vector<std::string> processorFacts()
         lines.push_back (line);
     }
 
+    // The cores' deepest sleep (18 Dec 2026, the stress test on the W1): a core woken from it ran the next block slow
+    // in every part at once. The tuning service switches off every sleep state slower than 100 us to wake.
+    {
+        const auto word = readFirstLine ("/run/gigrig-tune/deepsleep");
+        std::string line = "Processor's deepest sleep: ";
+
+        if (word == "off")              line += "not used (the cores still rest in their lighter sleep).";
+        else if (word == "allowed")     line += "STILL ALLOWED. A few blocks an hour may run slow: run linux/install.sh again.";
+        else if (word == "none")        line += "this processor has none slow enough to matter.";
+        else                            line += "not looked at since this start (linux/install.sh sets it up).";
+
+        lines.push_back (line);
+    }
+
     return lines;
 }
 

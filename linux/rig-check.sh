@@ -75,6 +75,14 @@ case "$(cat /run/gigrig-tune/gfxoff 2>/dev/null)" in
     *)       if grep -qs 0x1002 /sys/class/drm/card*/device/vendor; then warn "The graphics core's power saving has not been looked at since this start: run linux/install.sh again"; fi ;;
 esac
 
+# The cores' deepest sleep made a few blocks an hour run slow under full load (18 Dec 2026): gigrig-tune switches it off.
+case "$(cat /run/gigrig-tune/deepsleep 2>/dev/null)" in
+    off)     pass "The processor's deepest sleep is not used (a core waking from it runs the next block of sound slow)" ;;
+    none)    pass "This processor has no deep sleep slow enough to matter" ;;
+    allowed) warn "The processor's deepest sleep is still allowed (a few blocks an hour may run slow): sudo systemctl restart gigrig-tune" ;;
+    *)       warn "The processor's deepest sleep has not been looked at since this start: run linux/install.sh again" ;;
+esac
+
 if [ -w /dev/cpu_dma_latency ]; then pass "The app may keep the processor awake (its switch on the Audio tab)"
 else warn "The app may not keep the processor awake (the Audio tab switch will be refused): run linux/install.sh again, then restart"; fi
 
