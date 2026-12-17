@@ -705,6 +705,8 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
 /* ---- the board's screen and a tablet on its side (html.rail, set by core.js): the screens' buttons as big coloured tiles
    down the left edge, and each screen laid out to fit the 8 inch screen (1024 x 640 at the board's zoom) without scrolling */
 html.board-screen, html.board-screen body { user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+/* The board's touchscreen works the pointer like a mouse, so its arrow would sit on the picture: hidden 3 s after the last move (core.js) */
+html.board-screen.no-pointer, html.board-screen.no-pointer * { cursor: none !important; }
 html.rail #app { grid-template: "tabs top" auto "tabs banner" auto "tabs main" 1fr / 104px minmax(0, 1fr); }
 html.rail .tabs { flex-direction: column; gap: 6px; padding: 8px 6px; border-top: 0; border-right: 1px solid var(--line); }
 html.rail .tab { flex: 1 1 0; min-height: 0; flex-direction: column; justify-content: center; gap: 6px; padding: 4px; font-size: 14px; color: var(--fg);

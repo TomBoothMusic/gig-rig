@@ -478,7 +478,7 @@ as on stage; it goes back to Pick when the page is opened again.
 every log-in, a few seconds after the app, whenever the board's screen is plugged in (steps in `docs/linux-setup.md`,
 "The board's screen"). Since 15 Dec 2026 it also turns the Newhaven 10.1 inch screen and its touch upside down (it is
 mounted turned round) and closes the page when that screen is unplugged, so a monitor gets the desktop. The page
-fits the Newhaven's 1024 x 600 at zoom 1 (checked on the demo: nothing scrolls on Looper, Mixer or Effects). The
+fits the Newhaven's 1024 x 600 at zoom 1 (checked on the demo: nothing scrolls on Looper, Mixer or Effects). Its touch works the pointer like a mouse, so on the board's page the arrow hides itself three seconds after the last move (`no-pointer`, `remote/core.js`; looks only). The
 `?board` on the end always uses the side tiles and stops a finger from picking up text or opening a
 menu. The Remote screen must be switched on in the app. The sound never depends on the page: if the
 browser closed or froze, the audio carries on, and the page picks up again when it comes back.
