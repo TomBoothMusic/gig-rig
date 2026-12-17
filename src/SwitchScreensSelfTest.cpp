@@ -180,6 +180,74 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
                     }
         }
 
+        // The gear pictures (17 Dec 2026): every effect a chain can hold has one, each lies inside its own size, and each
+        // fits on a tile in every look, on and off, under a name of two lines.
+        {
+            bool allHave = true, allInside = true, allFit = true, jobsHave = true;
+            juce::String missing, outside, notFitting;
+
+            for (const auto& type : fx::effectTypes())
+                if (type.id != "wetfilter" && gearKind (type.id.c_str()) < firstGearKind)
+                {
+                    allHave = false;
+                    missing << type.id << " ";
+                }
+
+            for (const char* job : { "@tuner", "@tap", "@take", "@ab", "@expression" })
+                jobsHave = jobsHave && gearKind (job) >= firstGearKind;
+
+            for (int i = 0; i < numGearPictures(); ++i)
+            {
+                if (! gearPictureFits (i) || gearKind (gearPictureId (i)) != firstGearKind + i)
+                {
+                    allInside = false;
+                    outside << gearPictureId (i) << " ";
+                }
+
+                for (int look = 0; look < numOffLooks; ++look)
+                    for (int on = 0; on < 2; ++on)
+                        for (const char* second : { (const char*) nullptr, "Suppressor" })
+                        {
+                            bool ok = false;
+                            dotsOf (effectTile ("Noise Suppress", second, on == 1, look, colours::electric, gearKind (gearPictureId (i)), 0, 0), false, &ok);
+                            if (! ok) { allFit = false; notFitting << gearPictureId (i) << " "; }
+                        }
+            }
+
+            check (allHave && jobsHave, "switch screens: every effect has a picture of its gear, and so do the tuner, tap, test take, A/B and the expression pedal"
+                                        + (missing.isEmpty() ? juce::String() : " (not: " + missing.trim() + ")"));
+            check (allInside && firstGearKind + numGearPictures() <= 127, "switch screens: every gear picture lies inside its own size and has its own number (below 128, as MIDI needs)"
+                                        + (outside.isEmpty() ? juce::String() : " (not: " + outside.trim() + ")"));
+            check (allFit, "switch screens: every gear picture fits on a tile under a two-line name, in every look, on and off"
+                           + (notFitting.isEmpty() ? juce::String() : " (not: " + notFitting.trim() + ")"));
+
+            // A gear picture travels as a pedal kind like any other: the same message an older program reads, which then
+            // draws its plain stomp box in the colours sent (so the app sends them too).
+            Tile t = effectTile ("Uni-Vibe", nullptr, true, lookChainBorder, colours::electric, gearKind ("univibe"), colours::green, colours::white);
+            uint8_t bytes[maxMessage];
+            Message m;
+            const int n = encodeTile (2, t, bytes);
+            check (n > 0 && decode (bytes, n, m) && sameTile (m.tile, t) && m.tile.items[0].pedalKind == gearKind ("univibe") && m.tile.items[0].body == colours::green,
+                   "switch screens: a gear picture goes to the controller in the message it already reads, with plain colours for an older program");
+
+            // Lit and unlit draw differently (the lamp, the meter's light), and a picture changes no dot outside its tile's middle.
+            const auto onDots = dotsOf (effectTile ("1176LN", nullptr, true, lookFullWhite, colours::electric, gearKind ("comp"), 0, 0), false);
+            auto offTile = effectTile ("1176LN", nullptr, true, lookFullWhite, colours::electric, gearKind ("comp"), 0, 0);
+            offTile.items[0].lit = 0;
+            check (onDots != dotsOf (offTile, false), "switch screens: a gear picture's lamp shows whether the effect is on");
+        }
+
+        // Tom's own names for the gear (17 Dec 2026): his name in place of the plain one, two lines when it is long.
+        {
+            SwitchScreens named;
+            named.setGearNames (gearnames::parse ("ts = Tube Screamer | Overdrive Pro | Maker\ngate = Noise Suppressor | NS | Maker\nbuscomp = G Bus Compressor\n"));
+            const auto ts = named.effectWords ("ts", "Tube Screamer style"), gate = named.effectWords ("gate", "Noise gate"),
+                       bus = named.effectWords ("buscomp", "Bus compressor (SSL style)"), fuzz = named.effectWords ("fuzz", "Fuzz Face style");
+            check (ts.first == "Tube Screamer" && ts.second.isEmpty() && gate.first == "Noise" && gate.second == "Suppressor"
+                     && bus.first == "G Bus" && bus.second == "Compressor" && fuzz.first == "Fuzz Face" && fuzz.second.isEmpty(),
+                   "switch screens: an effect switch shows Tom's own name for the gear (two lines when it is long), else the plain name");
+        }
+
         check (namesShort, "switch screens: every effect's name cuts down to 15 letters or fewer for its tile");
         check (effectsFit, "switch screens: every effect's tile fits, in every look and with every kind of pedal picture" + (worst.isEmpty() ? juce::String() : " (not: " + juce::String (worst) + ")"));
         check (SwitchScreens::shortName ("1176 style compressor") == "1176 comp" && SwitchScreens::shortName ("Whammy style pedal") == "Whammy",
@@ -342,14 +410,26 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
                "switch screens: the chain colours are red vocal, yellow acoustic, blue electric, orange bass, purple stomp and green duo, taken from the chain's name");
 
         const auto& h = screens.face (1).tile;
-        check (h.background == colours::black && h.border == colours::vocal && firstWords (h) == "Harmony" && h.numItems == 2 && juce::String (h.items[1].text) == "Key of G",
-               "switch screens: a hold effect shows words only, with the key for the harmony");
+        check (h.background == colours::black && h.border == colours::vocal && firstWords (h) == "Harmony" && h.numItems == 3 && juce::String (h.items[2].text) == "Key of G"
+                 && h.items[0].kind == itemPedal && h.items[0].pedalKind == gearKind ("harmony"),
+               "switch screens: a hold effect shows a picture of its gear, its name, and the key for the harmony");
+        {
+            auto slotIn = in;
+            auto& hs = slotIn.effect[5];
+            hs.used = true; hs.action = 11; hs.chainName = "Vocal"; hs.effectId = "harmony"; hs.effectName = "Harmony"; hs.second = "Key of D"; hs.toggle = 1;
+            screens.update (slotIn);
+            const auto& hk = screens.face (5).tile;
+            check (hk.background == colours::purple && firstWords (hk) == "Harmony" && hk.numItems == 3 && juce::String (hk.items[2].text) == "Key of D"
+                     && hk.items[0].kind == itemPedal && hk.items[0].pedalKind == gearKind ("harmony"),
+                   "switch screens: the harmony's own on/off switch shows its key too (Tom, 17 Dec 2026: the quick way to see it)");
+            screens.update (in);
+        }
         in.held[1] = true;
         screens.update (in);
         check (screens.face (1).tile.background == colours::purple, "switch screens: a hold effect is purple while its switch is held");
 
         const auto& t = screens.face (2).tile;
-        check (t.background == colours::purple && t.flashTo == colours::black && t.flashCentis == 25 && juce::String (t.items[1].text) == "120",
+        check (t.background == colours::purple && t.flashTo == colours::black && t.flashCentis == 25 && juce::String (t.items[2].text) == "120",
                "switch screens: tap tempo blinks in time (120 beats a minute is a quarter of a second on, a quarter off)");
         in.bpm = 0.0;
         in.effect[2].second = {};
@@ -364,9 +444,10 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
         in.effect[7].used = true; in.effect[7].action = EffectsRack::actionPreviousAmp; in.effect[7].chainName = "Electric"; in.effect[7].second = "Clean";
         screens.update (in);
         const auto& nd = screens.face (5).tile;
-        check (firstWords (nd) == "Next drive" && nd.numItems == 2 && juce::String (nd.items[1].text) == "TubeScreamer" && nd.border == colours::electric
-                 && firstWords (screens.face (6).tile) == "Prev drive" && firstWords (screens.face (7).tile) == "Prev amp" && juce::String (screens.face (7).tile.items[1].text) == "Clean",
-               "switch screens: the next and previous drive and previous amp switches name themselves, with the drive or amp in now underneath");
+        check (firstWords (nd) == "Next drive" && nd.numItems == 3 && juce::String (nd.items[2].text) == "TubeScreamer" && nd.border == colours::electric
+                 && nd.items[0].pedalKind == gearKind ("ts") && screens.face (7).tile.items[0].pedalKind == gearKind ("amp")
+                 && firstWords (screens.face (6).tile) == "Prev drive" && firstWords (screens.face (7).tile) == "Prev amp" && juce::String (screens.face (7).tile.items[2].text) == "Clean",
+               "switch screens: the next and previous drive and previous amp switches name themselves over a picture of the drive or amp, with the one in now underneath");
     }
 
     // ---- sending ----
@@ -451,9 +532,12 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
             board.tunerOn = false;
             board.bpm = 96.0;
             screens.update (board);
-            check (tunerLit && screens.face (tunerSwitch).tile.background == tile::colours::white
-                     && screens.face (tapSwitch).words.contains ("Tap 96") && screens.face (15).words.contains ("does nothing"),
-                   "switch screens: SW 8 shows the tuner (purple when on), SW 9 the tapped tempo, an FX switch with nothing on it says so");
+            const auto& tunerOff = screens.face (tunerSwitch).tile;
+            const auto& tap = screens.face (tapSwitch).tile;
+            check (tunerLit && tunerOff.background == tile::colours::black && tunerOff.items[0].kind == itemPedal && tunerOff.items[0].pedalKind == gearKind ("@tuner")
+                     && screens.face (tapSwitch).words.contains ("96") && tap.flashCentis > 0 && tap.items[0].pedalKind == gearKind ("@tap")
+                     && screens.face (15).words.contains ("does nothing"),
+                   "switch screens: SW 8 shows the tuner with its picture (purple when on), SW 9 the tapped tempo blinking in time, an FX switch with nothing on it says so");
             screens.update (in);
         }
 

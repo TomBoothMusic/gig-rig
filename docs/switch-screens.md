@@ -55,9 +55,15 @@ the "Gig Rig bench tests" page in the project.
 | All start/stop | Green "All stop" while anything plays or records, red "All start" when everything is stopped, dim "All start" when nothing is recorded. |
 | Bank | White "Bank 1", purple "Bank 2". |
 | Clear | White when there is something to clear, dim when there is not. (Claude's guess; Tom has not said.) |
-| An effect on and off | Purple when on. A small drawing of the kind of pedal, and its name. Off follows the look chosen (below). |
-| A hold effect (delay throw, harmony, wah, whammy) | Words only, and the key for the harmony. Purple while the switch is held. |
-| Tap tempo | "Tap" and the tempo, blinking in time. |
+| An effect on and off | Purple when on. A picture of its gear and its name (Tom's own name from his `Gear names.txt`, two lines when it is long). Off follows the look chosen (below). |
+| A hold effect (delay throw, harmony, wah, whammy) | A picture of its gear (the chain's own delay for a throw), its name, and the key for the harmony. Purple while the switch is held. |
+| The harmony's own on/off switch | Its picture, its name and its key ("Key of G") on the second line, as on the hold switch (Tom, 17 Dec 2026: a glance tells him the key he is in). A two-line own name gives up its second line to the key. |
+| Next and previous amp, next and previous drive | A picture of the amp, or of the chain's drive, its name, and the sound in now underneath. |
+| Toe switch, pedal toe | A picture of an expression pedal and its name. |
+| A/B, test take | A picture (an A/B box, a little two-reel recorder) and the words. |
+| Tuner (SW 8) | A picture of a tuner with its purple strobe, purple when on, the off look when off. |
+| Tap tempo (SW 9, or an effects switch) | A picture of a tap box with one big lamp, "Tap" and the tempo, blinking in time. |
+| A whole chain on and off | Words only: the chain's name and On or Off (its border is the chain's colour). |
 | A switch with no job in this song | Dim, with the switch's name. |
 
 "Dim" is a dark grey background with paler words: readable but clearly less bright. It is done
@@ -71,9 +77,28 @@ with colour because the screens share one backlight.
 - **A white outline, black inside.**
 - **White all over.**
 
-**The pedal pictures are plain stand-ins**: a stomp box, a rocker pedal, a rack unit, an amp or
-a slider box, in a colour per effect. The looks of Tom's real pedals are in his private file and
-are not in this repository.
+## The gear pictures (17 Dec 2026)
+
+Tom asked for every switch job to have a drawing, and for the drawings to look like the gear faces of the
+remote page's Effects screen, kept simple (his example: the 1176 is a black box, two knobs and the VU
+between them). Every effect has one, and so do the tuner, tap, test take, A/B and the expression pedal.
+A picture of every one, off and on: `tools/tile_sheet.cpp` with `gear` (its top says how), and Tom's copy
+with his names in the project files, `switch-screens/gear-pictures-2026-12-17.png`.
+
+- **What a picture is:** a short list of shapes (boxes with round corners, circles, lines) in dots, made by
+  `tools/make_gear_art.py` into `firmware/shared/GearArt.h`. Change the script and run it again; never edit
+  the header. No words, names or logos in a picture: Tom's names go under it, from his own file.
+- **How it travels:** as a pedal item, kind `firstGearKind` (16) plus the picture's place in the list. The
+  message is the one the controller already reads. **Only ever add pictures at the end of the list.**
+- **The controller draws them, so it needs a program built after 17 Dec 2026** (load it with
+  `linux/teensy-load.sh`). Nothing about how the controller listens, reads switches or talks changed:
+  only its drawing. An older program draws its plain stomp box for a picture it does not know, in
+  the effect's colours, which the app still sends for that reason.
+- **A shape is drawn only when the effect is on, only when off, or always**: that is how a lamp lights and a
+  meter's window glows.
+- The plain stand-ins (stomp, rocker, rack, amp, slider box, kinds 0 to 4) stay, for older programs and the
+  sample pages.
+- **A new effect gets a picture** in `make_gear_art.py`, or the self-test fails ("every effect has a picture of its gear").
 
 ## What is not built yet (on purpose)
 
@@ -84,7 +109,9 @@ are not in this repository.
   the bench's three screens still show the switches picked on the tab. SW 8 shows **Tuner**
   (purple when on) and SW 9 **Tap** with the tempo, unless the song's effects take them.
 - **Secondary jobs** (hold and double-press) are not shown, by Tom's choice: he plays those from memory. Since 6 Dec 2026 a hold on an effect switch opens that effect's page on the board's screen (`docs/remote.md`).
-- **Real pedal pictures** sent from the computer. The messages have room for new kinds of item.
+- **Pictures sent from the computer**, so a new picture would need no new controller program. Today a new
+  picture means loading the new program once (one command). The messages have room for new kinds of item.
+- **Pictures for the looper switches**: they stay words and colours, the RC-600's way (Tom, 28 Nov 2026).
 - **The bass switch** as a job of its own: SW 7 is CTL3, which songs give the bass (an effects row).
 
 ## For whoever works on this next

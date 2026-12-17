@@ -316,6 +316,7 @@ MainComponent::MainComponent()
         return std::pair<juce::String, juce::String> { at > 0 && at - 1 < n ? songBook.entry (at - 1).shown() : juce::String(),
                                                        at + 1 < n ? songBook.entry (at + 1).shown() : juce::String() };
     };
+    switchScreens.setGearNamesFolder (songBook.presetsFolder().getParentDirectory());      // Documents/GigRig: Tom's "Gear names.txt"
     switchScreens.follow (engine, pedal);
 
     // The page turner: Songbook Pro's pages and songs from the PAGE switch. Off until switched on (the remote page's Tools screen).
