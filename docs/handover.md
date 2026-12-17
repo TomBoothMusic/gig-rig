@@ -115,6 +115,40 @@ The same day every check was run through a build with the compiler's memory and 
 `RelWithDebInfo`): no fault of that kind anywhere. Only the time budgets fail in such a build, which is expected.
 Worth doing again after a big change; it needs no hardware and about an hour.
 
+### 1c. Random hands, set lists and stomps
+
+Three more checks of the same kind (17 Dec 2026, the second round of that bug hunt). Each works from a fixed seed,
+names the round and step of a failure, and plays one round again with its log when asked.
+
+| Part | File | What it does | Run it after a change to | One round again |
+|---|---|---|---|---|
+| `hands` | `src/MixerRandomSelfTest.cpp` | A random whole mixer, then random hands on it between saves and loads of acts, venues and monitor set-ups; odd rounds on the rig's own sockets. Holds the recall promises (an act load changes nothing of the room, a venue load nothing of the mix, no level louder), that the mixer's memory reads back word for word, that no two mixes share a socket, and that a fresh rig started from the memory sounds like the worked-on one. | `src/Mixer.cpp`, anything saved in an act, venue or monitors set-up | `GIGRIG_HANDS_ROUND=<n>` |
+| `setlist` | `src/SongRandomSelfTest.cpp` | Random presets and songs, loaded in a random order with knob turns, "keep for this song" and rescans between. Holds that a song loads the same sounds whatever was loaded before it (against a fresh rig that loads it first). | `src/SongBook.cpp` | `GIGRIG_SETLIST_ROUND=<n>` |
+| `stomps` | the same file | A chain switched off and on by a foot switch while a note sounds (no click, no old repeats), then random presses, releases and song loads on the effect switches. Holds that with every foot up nothing is left held. | `src/EffectsRack.cpp` | `GIGRIG_STOMPS_ROUND=<n>` |
+
+`GIGRIG_HANDS_ROUNDS`, `GIGRIG_SETLIST_ROUNDS` and `GIGRIG_STOMPS_ROUNDS` set how many rounds; CI runs a few, a long run before a
+gig-critical change is cheap.
+
+What they found, all mended that day:
+
+- **Two mixes on one output socket after a load** (the rig's own sockets only, so never on the CQ). A monitor or fill that was
+  never given a socket by hand takes its usual one, and the usual one depends on where an older build had put things, which a
+  venue file does not carry. `Mixer::settledRigSocket` now settles it whenever sockets are asked for: the main mix first, then
+  an output Tom put on a socket, then an older build's hand-placed one, then a wedge's usual socket; the loser is on no socket
+  until Tom gives it one. Nothing saved is changed by it.
+- **A chain switched off or on by a foot switch clicked, and switched on again it replayed the delay repeats it held when it
+  was switched off.** `EffectsRack::process` now glides a chain out and in over 10 ms (`onGain`) and clears its effects before
+  the first block after it was off. A chain that is simply on does no extra work and is sample for sample as before.
+- **A held switch stayed held when the song changed under the foot** (delay throw left catching, harmony left singing, the
+  pedal a switch stands in for left at the toe): the release looked at the switch's rows as they were by then. A press now
+  remembers the hold jobs it started (`startHold`) and the release ends exactly those (`endHolds`), whatever the rows say.
+- **A harmony switch could work the chord bass**, which also has a setting called `hold`. `holdHarmony` now only takes an
+  effect of type `harmony`.
+
+Found clean: act, venue and monitor recall, the mixer's memory across a restart, and how a song picks its sounds.
+**Left as it was, a question for Tom:** with the mixer on, a chain switched off by a foot switch lets its instrument through
+without effects (the mixer hears the socket); with the mixer off its returns go silent.
+
 ### 2. Effects that follow pitch: the Bass9 copy, the chord bass, the harmony
 
 Files: `src/effects/bass9/BassMachine.*` (the voice of both `bass9` and `chordbass`),

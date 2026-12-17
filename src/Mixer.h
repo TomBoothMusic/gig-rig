@@ -887,6 +887,7 @@ private:
     juce::String applyVenue (const MixerSetup& from, const juce::String& name, bool withRigSockets = false);
     int rigSocketOf (int o) const noexcept;         // where it leaves on the rig's own sockets, whether or not they are in use now
     bool rigPairOf (int o) const noexcept;
+    int settledRigSocket (int o) const noexcept;    // the same with "one socket, one mix" held: -1 where another mix has the socket first
     void pushOffRigSockets (int o);                 // one socket, one mix
     void pushRouting();                             // only where each output leaves: no chain is touched
     juce::String loadVenueText (const juce::String& text, const juce::String& name, bool lastTime);

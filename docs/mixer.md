@@ -905,7 +905,11 @@ puts every lead's mix back where it was that night. Only the in-ears are fixed.
 - **One socket carries one mix.** An output put on a socket has it to itself: whatever was there
   goes to **None** by itself, so two mixes are never added together by accident. Putting the
   main mix back on **Out 1 + 2** takes both of those sockets the same way. The main mix itself
-  is never without a socket.
+  is never without a socket. Since 17 Dec 2026 the same holds after a venue, an act or a monitors
+  set-up is loaded: a monitor or fill that was never given a socket by hand takes its usual one only
+  if nothing else is there (the main mix first, then an output you put on a socket, then a wedge's
+  usual socket; `Mixer::settledRigSocket`, random check in part `hands`). The one that loses is on
+  **None** until you give it a socket; nothing saved is changed.
 - **A house system as well as your own speaker** (Tom's usual case): set the main mix **To**
   **Out 1 mono** for the front-of-house speaker, and put **Fill 1** on **Out 2** for the lead to
   the house system. A fill on **Feed: Main mix** carries the same mix as the front-of-house
