@@ -3135,6 +3135,7 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
 
     for (int c = 0; c < numMixChannels; ++c)
     {
+        const BlockLaps::Scope lap { laps, BlockLaps::mixRest, BlockLaps::strip + c };     // where the block's time went (effects/BlockLaps.h)
         auto& ch = chans[(size_t) c];
         // An in-ear channel whose monitor is not set to in-ears is as good as off.
         const bool on = ch.on.load (std::memory_order_relaxed) && ch.iemTo.load (std::memory_order_relaxed) != -2;
@@ -3264,6 +3265,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
     // ---- the channels ----
     for (int c = 0; c < numMixChannels; ++c)
     {
+        const BlockLaps::Scope lap { laps, BlockLaps::mixRest, BlockLaps::mixChannel + c };     // where the block's time went (effects/BlockLaps.h)
         auto& ch = chans[(size_t) c];
         const int iemTo = ch.iemTo.load (std::memory_order_relaxed);
         const bool on = ch.on.load (std::memory_order_relaxed) && iemTo != -2;
@@ -3517,6 +3519,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
     // ---- the mixer's reverbs and delays: after the looper, so never in a loop ----
     for (int k = 0; k < numMixFx; ++k)
     {
+        const BlockLaps::Scope lap { laps, BlockLaps::mixRest, BlockLaps::mixFx + k };     // where the block's time went (effects/BlockLaps.h)
         auto& f = fxs[(size_t) k];
         const bool on = f.on.load (std::memory_order_relaxed);
 
@@ -3647,6 +3650,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
 
     for (int o = 0; o < numMixOutputs; ++o)
     {
+        const BlockLaps::Scope lap { laps, BlockLaps::mixRest, BlockLaps::mixOutput + o };     // where the block's time went (effects/BlockLaps.h)
         auto& out = outs[(size_t) o];
 
         // A fill that follows the main mix is worked on last (below).
@@ -3916,6 +3920,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
     // delay and level, then the FOH fader. Nothing of the main output's EQ, limiter, delay, level or mute is in it. ----
     for (int o = firstFillOutput; o < numMixOutputs; ++o)
     {
+        const BlockLaps::Scope lap { laps, BlockLaps::mixRest, BlockLaps::mixOutput + o };     // where the block's time went (effects/BlockLaps.h)
         auto& out = outs[(size_t) o];
 
         if (! out.follow.load (std::memory_order_relaxed) || restsNow (out))

@@ -348,9 +348,18 @@ void Chain::runBuilt (Built& b, float* buffer, int n, int from) noexcept
 {
     const float step = 1.0f / (float) fadeLength;
     const bool tapping = tapTo != nullptr && &b == live;
+    // Each effect of the row in use is timed as its own piece; an old row (fading or ringing out) as the chain's "rest".
+    // An effect's lap is pressed as the next one starts (the loop below leaves an effect in three places) and after the last.
+    BlockLaps* const laps = lapsTo;
+    const bool lapEach = laps != nullptr && &b == live;
+    const size_t first = (size_t) std::max (0, from);
+    const auto lapFor = [this] (size_t slot) { return lapFirst + (int) std::min (slot, (size_t) BlockLaps::slotsTimed - 1); };
 
-    for (size_t k = (size_t) std::max (0, from); k < b.slots.size(); ++k)
+    for (size_t k = first; k < b.slots.size(); ++k)
     {
+        if (lapEach && k > first)
+            laps->mark (lapFor (k - 1));
+
         if (tapping && (int) k == tapAt)
             std::memcpy (tapTo, buffer, sizeof (float) * (size_t) n);
 
@@ -380,6 +389,9 @@ void Chain::runBuilt (Built& b, float* buffer, int n, int from) noexcept
             buffer[i] += (w[i] - buffer[i]) * s.mix;
         }
     }
+
+    if (laps != nullptr)
+        laps->mark (lapEach ? (b.slots.size() > first ? lapFor (b.slots.size() - 1) : lapRest) : lapRest);
 }
 
 void Chain::retireFading() noexcept

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Effect.h"
+#include "BlockLaps.h"
 
 #include <atomic>
 #include <memory>
@@ -89,6 +90,10 @@ public:
         the mixer's fills, which take the main mix between its compressors and its EQ). */
     void setTap (int beforeSlot, float* to) noexcept { tapAt = beforeSlot; tapTo = to; }
     void reset() noexcept;
+    /** Audio thread (or before audio starts): time each effect of the row in use into 'laps', effect k as piece
+        firstPiece + k, and anything else this chain does (an old row ringing out, a change-over) as restPiece.
+        Null, which is how every chain starts, times nothing. It only reads the clock (`BlockLaps.h`, 17 Dec 2026). */
+    void setLaps (BlockLaps* laps, int firstPiece, int restPiece) noexcept   { lapsTo = laps; lapFirst = firstPiece; lapRest = restPiece; }
     /** The song's tempo for effects that follow it (0 = not known). Audio thread. */
     void setTempo (double bpm) noexcept             { tempo = bpm; }
 
@@ -137,6 +142,8 @@ private:
     std::vector<float> wet, old;
     int tapAt = 0;                  // audio thread (setTap)
     float* tapTo = nullptr;
+    BlockLaps* lapsTo = nullptr;    // audio thread (setLaps)
+    int lapFirst = 0, lapRest = 0;
 };
 
 } // namespace gigrig::fx

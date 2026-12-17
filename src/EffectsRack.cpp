@@ -1738,6 +1738,8 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
 
             // The effects.
             juce::FloatVectorOperations::copy (s.wet.data(), dry, n);
+            if (laps != nullptr)
+                laps->mark (BlockLaps::rackRest);       // the chain presses a lap for each of its effects
             s.chain.process (s.wet.data(), n);
 
             // The chain's level, gliding.
@@ -1895,6 +1897,22 @@ juce::String EffectsRack::tempoText() const
     if (bpm <= 0.0)
         return "not known yet (no loop and no taps), so synced delays use their own Time";
     return juce::String (bpm, 1) + " bpm, " + (tempoFromLoop.load() ? "from the looper" : "tapped");
+}
+
+juce::String EffectsRack::slotName (int chain, int slot) const
+{
+    if (chain < 0 || chain >= numChains)
+        return {};
+
+    const auto& s = chains[(size_t) chain];
+    const auto& m = s.chain.model();
+    const auto row = s.route.name.isNotEmpty() ? s.route.name : "Chain " + juce::String (chain + 1);
+
+    if (slot < 0 || slot >= (int) m.slots.size())
+        return row + ": place " + juce::String (slot + 1);
+
+    const auto* type = fx::findEffectType (m.slots[(size_t) slot].type);
+    return row + ": " + juce::String (type != nullptr ? type->name : m.slots[(size_t) slot].type);
 }
 
 juce::String EffectsRack::reportText() const

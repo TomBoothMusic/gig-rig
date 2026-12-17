@@ -420,6 +420,7 @@ private:
     std::atomic<juce::int64> threadFaults { 0 }, threadBigFaults { 0 }, threadPushedAside { 0 };
     juce::int64 faultsAtReset = 0, bigFaultsAtReset = 0, pushedAtReset = 0;      // audio thread only
     bool threadCountsStarted = false;                                             // audio thread only
+    BlockLaps laps;                                         // audio thread: where each block's time went (17 Dec 2026, effects/BlockLaps.h)
     SlowBlockWatch slowWatch;                               // what the slow blocks had in common (9 Dec 2026)
     bool awakeWanted = false, oneCoreWanted = false;        // Tom's two switches (message thread), kept in audio-tuning.txt
     int memoryLockState = 0, memoryLockError = 0;           // 1 locked, -1 refused (message thread, set once in the constructor)

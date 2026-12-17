@@ -210,6 +210,42 @@ but was not the spikes), being pushed aside by interrupt threads (3), a firmware
 two speed switches are not needed**; they stay in the app, off, as tools for another computer. The sections below are kept as
 the record of how the search went.
 
+## The last small spikes: where a slow block's time went (17 December 2026)
+
+**Still open when this was written.** After the cure above the W1 runs clean nearly all the time, but about eighty blocks a day
+(of some 130 million) still take three or four times their usual time: Tom's report of 17 December on build 503 had 4 in 2 minutes
+48 seconds, the worst 0.87 ms against a block of 0.67 ms (130%), on a rig whose blocks usually take about 0.22 ms. Every one read
+"the thread's own work ran long": never pushed aside, no memory fetched, the processor at full speed before and after, the clock
+on the wall and the thread's own clock agreeing. They are too short to be heard so far (no late block, no dropout), but the
+7-day Trend line is amber because of them, and they are the thin end of what a heavier act would feel.
+
+What the code says: nothing was found that works in bursts. The amp model does the same work every block; an effect that is
+switched off keeps running unheard so the load never steps; the only planned doublings are a chain or a mixer channel changing
+its row of effects (old and new side by side for 10 ms, or an old delay or reverb ringing out for up to 10 s), and those happen
+only when something is changed.
+
+What the old list could not say is **which** work ran long, so the app now has a stopwatch with a lap button
+(`src/effects/BlockLaps.h`). The sound thread presses it as it leaves each piece of work: every effect of every chain, every mixer
+channel (once before the looper and once after), the looper, each of the mixer's four reverbs and delays, every output. The
+watch keeps each piece's usual time, and for a slow block the report (Linux, in the dropout watch) now adds:
+
+- under each of the six slowest blocks: what a block usually takes, and the three pieces that ran longest over their usual
+  time ("Electric: Amp model (NAM) 0.58 ms (usually 0.08)");
+- **Where the slow blocks lost their time**: how often each piece alone took half or more of a block's extra time, and how
+  often the extra was spread over several pieces;
+- **A usual block**: the usual time of the effects, the mixer's channels, the looper, the rest of the mixer and everything else.
+
+**How to read it.** The same piece nearly every time is that piece's own code doing something in bursts: fix that effect or
+that part of the mixer. A different piece each time, about as often as each piece's share of a usual block (the amp model most,
+then the mixer's outputs), is the processor itself standing still for a moment under whatever happened to be running. The
+thread's own clock cannot tell that from work, and the firmware's own pauses (SMI) are the usual cause; then the app is not at
+fault and the next look is at the computer (the BIOS, `linux/spike-look.sh --deep` left running for hours, since at three an
+hour a short look sees none). Spread over several pieces at once is a slow-down of the whole processor that lasted the block.
+
+What it costs: one read of the system's clock per press, about a hundred presses a block, well under a hundredth of a block.
+It only reads the clock: a chain that is timed sends exactly the samples of one that is not (a check, part `backup`). Only
+Linux has the list, so only Linux times.
+
 ## A folder button made one late block (10 December 2026)
 
 At 2:46:01 PM on the day the spikes were cured, the W1 had one late block: 31.8 ms on the clock, 2.2 ms of work, and the

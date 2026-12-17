@@ -1,5 +1,7 @@
 #pragma once
 
+#include "effects/BlockLaps.h"
+
 #include <atomic>
 #include <cstdint>
 #include <string>
@@ -41,7 +43,21 @@ public:
         int core = -1, coreBefore = -1;
         float speedStart = 1.0f, speedEnd = 1.0f;
         int pushed = 0, waited = 0, faults = 0;
+
+        // Where the time went (17 Dec 2026, `effects/BlockLaps.h`): the pieces of the block that ran longest over their
+        // usual time, longest first, and what the whole block usually takes. piece is -1 where there is none.
+        struct Hot { int piece = -1; float ms = 0.0f, usualMs = 0.0f; };
+        static constexpr int numHot = 3;
+        Hot hot[numHot];
+        float usualTotalMs = 0.0f;
     };
+
+    /** The numHot pieces furthest over their usual time, furthest first (only pieces that are over it). Pure. */
+    static void hottest (const float* ms, const float* usualMs, int count, Row::Hot* hot) noexcept;
+
+    /** The one piece that explains a slow block: the first of 'hot' when it alone took at least half of the time the block
+        ran over its usual; -1 when the extra time was spread over several pieces (or nothing was timed). Pure. */
+    static int chiefPiece (const Row&) noexcept;
 
     enum Flag : unsigned { slowCpu = 1, moved = 2, pushedAside = 4, waitedFor = 8, fetched = 16, held = 32 };
 
@@ -61,13 +77,19 @@ public:
         double bestSumNs = 0.0;        // the quickest the fixed sum has run: lower = a faster processor
         int worstCount = 0;
         Row worst[numWorst];
+        // Where the slow blocks' extra time went: how often each piece was the one that explains the block, how often
+        // it was spread over several, and what each piece usually takes (ms a block).
+        bool lapped = false;
+        int slowIn[BlockLaps::count] {};
+        std::int64_t slowSpread = 0;
+        float usualMs[BlockLaps::count] {};
         int oneCore = -1;              // the core the thread is kept on, -1 when it is free
         int oneCoreError = 0;          // the system's error number when it refused
     };
 
     /** Audio thread, round the work of one block. */
     void begin() noexcept;
-    void end (double periodSeconds, double wallSeconds, double atSeconds) noexcept;
+    void end (double periodSeconds, double wallSeconds, double atSeconds, const BlockLaps* laps = nullptr) noexcept;
 
     /** Any thread: start counting afresh (applied by the audio thread at its next block). */
     void reset() noexcept                           { resetAsked.store (true); }
@@ -95,6 +117,8 @@ private:
     void applyCore() noexcept;
 
     Mark mark;
+    float usualMs[BlockLaps::count] {};     // each piece's usual time, from the blocks that were not slow
+    bool usualStarted = false;
     int lastCore = -1;
     double bestNs = 1.0e12;
     double speedSum = 0.0;

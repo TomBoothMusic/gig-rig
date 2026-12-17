@@ -68,6 +68,7 @@ constexpr int firstSpareFill = 2;
 constexpr int numMixOutputs = 1 + numMixMonitors + numMixFills;    // 0 = main, 1 = monitor 1 (Tom), 2 = monitor 2 (the duo partner), 3 and 4 = fill 1 and fill 2, 5 and 6 = in-ears 1 and in-ears 2
 constexpr int firstFillOutput = 1 + numMixMonitors;
 constexpr int firstEarsOutput = 1 + numMixMonitors + firstSpareFill;
+static_assert (numMixChannels == BlockLaps::channelsTimed && numMixFx == BlockLaps::mixFxTimed && numMixOutputs == BlockLaps::outputsTimed, "effects/BlockLaps.h counts the mixer's parts: keep it in step");
 constexpr bool isEarsOutput (int o) noexcept    { return o >= firstEarsOutput && o < numMixOutputs; }
 constexpr bool isFillOutput (int o) noexcept    { return o >= firstFillOutput && o < numMixOutputs; }
 constexpr bool isMonitorOutput (int o) noexcept { return o >= 1 && o < firstFillOutput; }
@@ -674,6 +675,8 @@ public:
     /** Where the looper adds each loop: one bus per socket (null where no channel listens to that socket). */
     float* const* laneBuses() noexcept                  { return busPtrs.data(); }
     float* strayBus() noexcept                          { return stray.data(); }
+    /** Before audio starts: time each channel, each reverb or delay and each output into 'laps' (`effects/BlockLaps.h`, 17 Dec 2026). It only reads the clock. */
+    void setLaps (BlockLaps* l) noexcept                { laps = l; }
 
     /** raw = the sockets themselves; feed = the sockets as the looper hears them (after the effects). */
     /** Call after startBlock and before the looper. Runs every channel's own processing on its
@@ -766,6 +769,7 @@ public:
     const float* outputBuffer (int o, int side) const noexcept  { return outs[(size_t) o].buf[(size_t) side].data(); }
 
 private:
+    BlockLaps* laps = nullptr;                          // audio thread (setLaps)
     /** A gain that moves towards its target at a steady pace, so nothing clicks. */
     struct Glide
     {
