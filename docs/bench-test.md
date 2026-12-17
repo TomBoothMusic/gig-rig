@@ -248,14 +248,17 @@ that file too, so the app's self-test checks it against bouncing pretend contact
   | ENC 1 FOH | The FOH fader (the main mix and both fills together), 1 dB a click | The FOH mute: the main mix and the fills silent, break music too, monitors stay; push again to bring it back | none of its own: with ENC 6 for 2 seconds it is the lock |
   | ENC 2 MON 1 | Monitor 1 level (or In-ears 1, when Mon 1's Knob is set to IEM) | Mute monitor 1 (or In-ears 1) | **Mute inputs** for a set break (`docs/mixer.md`) |
   | ENC 3 MON 2 | Monitor 2 level (or In-ears 2, when Mon 2's Knob is set to IEM) | Mute monitor 2 (or In-ears 2) | Start a recording, hold again to stop it (`docs/recording.md`) |
-  | ENC 4 SONG | Browse the song list: nothing loads | Load the song shown | Set the loaded song's sounds afresh; the loops are not touched |
+  | ENC 4 SONG | Browse the song list: nothing loads. With a harmony switch held: the harmony's key | Load the song shown | Set the loaded song's sounds afresh; the loops are not touched |
   | ENC 5 VENUE | Browse venues | Load the venue shown | Hand the knob to the break music and back |
   | ENC 6 ADJUST | Whatever is picked on the board's screen | Fine and coarse steps | none of its own: with ENC 1 it is the lock |
 
   The level knobs need the mixer on, stop at +10 dB and read off below -60 dB; a turn never unmutes. The song knob gives up
   browsing after five seconds, like the venue knob, and is the backup for Songbook Pro. Holding SONG is the first slot to
   give away if a better job turns up (Tom, 6 Dec 2026). ENC 1 and ENC 6 are kept without a hold of their own so that half
-  of the lock's combination is never mistaken for something else. Not built yet: the harmony key (harmony switch held, SONG turned).
+  of the lock's combination is never mistaken for something else. **The harmony's key** (Tom, 17 Dec 2026): hold a harmony switch (the
+  harmony while held, or a harmony's own on/off) and turn SONG; each click is one key, round from B to C, and the switch screen shows
+  "Key of ...". An on/off switch held for it is put back as it was when you let go, so changing key never switches the harmony off.
+  Nothing changes on the engraving. (`EffectsRack::turnHeldHarmonyKey`.) A virtual soundcheck does not make the key turns again.
 - The board's screen (the `?board` page) shows for a moment what ENC 1 to ENC 5 just did, in words
   ("ENC 1 (FOH): FOH -6 dB", "ENC 5 (PA/VENUE): Venue: ..."), and lights each footswitch while it is down,
   so every switch and knob can be checked against the screen.

@@ -607,6 +607,25 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
                 event (K::down, 3);
                 const auto again = event (K::hold, 3);
                 event (K::up, 3);
+                // A harmony switch held: the turn is the harmony's key, and the song list stays where it was (Tom, 17 Dec 2026).
+                auto& fxr = engine.effects();
+                const auto fxBefore = fxr.chain (0).model();
+                fx::ChainModel hm;
+                hm.slots.push_back ({ "harmony", true, { { "key", 2.0f } }, {} });
+                fxr.chain (0).setModel (hm);
+                const bool fxWasOn = fxr.isEnabled();
+                fxr.setEnabled (true);
+                fxr.setPedalAssign (0, { 10, 0, 8 });
+                fxr.takePedalNow (10, true, 0.0);
+                const auto keyed = event (K::turn, 3, 1);
+                fxr.takePedalNow (10, false, 0.0);
+                const bool keyTurn = keyed.contains ("Harmony key") && (int) std::lround (fxr.chain (0).model().slots[0].param ("key", -1.0f)) == 3
+                                  && book.currentIndex() == 0;
+                fxr.setPedalAssign (0, { -1, 0, 0 });
+                fxr.chain (0).setModel (fxBefore);
+                fxr.setEnabled (fxWasOn);
+                check (keyTurn, "board knob: ENC 4 turned while a harmony switch is held changes the harmony's key and browses no song");
+
                 check (noBook.contains ("no songs") && enough && onlyBrowsed && didLoad && noSecond && forgot && clamped
                        && book.currentIndex() == 0 && again.contains ("afresh"),
                        "board knob: ENC 4 browses the songs without loading, a push loads the one shown, a push with nothing shown or after five seconds loads nothing, the list stops at its ends, and a hold sets the loaded song's sounds afresh");

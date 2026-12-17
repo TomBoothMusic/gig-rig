@@ -378,6 +378,51 @@ void runEffectsSelfTest (const Check& check)
                    "effects: a held switch makes the chain's harmony sing, letting go silences it, and a harmony left switched off is switched on by the first press");
         }
 
+        // The SONG knob turned while a harmony switch is held changes the key (Tom, 17 Dec 2026), round from B to C;
+        // an on/off switch held to change the key is put back as it was when let go; with no harmony switch down nothing changes.
+        {
+            const auto before = rack.chain (0).model();
+            fx::ChainModel hm;
+            hm.slots.push_back ({ "boost", true, {}, {} });
+            hm.slots.push_back ({ "harmony", true, { { "key", 7.0f } }, {} });       // G
+            rack.chain (0).setModel (hm);
+            const auto keyNow = [&rack] { return (int) std::lround (rack.chain (0).model().slots[1].param ("key", -1.0f)); };
+
+            rack.setPedalAssign (0, { 10, 0, 11 });     // the harmony slot's on/off
+            const bool upNothing = rack.turnHeldHarmonyKey (2).isEmpty() && keyNow() == 7;
+            rack.takePedalNow (10, true, 0.0);          // press: switched off
+            const bool pressedOff = ! rack.chain (0).model().slots[1].on;
+            const auto line = rack.turnHeldHarmonyKey (2);
+            const bool toA = keyNow() == 9 && line.contains ("A / F#m");
+            rack.turnHeldHarmonyKey (3);                // A, Bb, B, then round to C
+            const bool wraps = keyNow() == 0;
+            rack.turnHeldHarmonyKey (-1);
+            const bool back = keyNow() == 11;
+            rack.takePedalNow (10, false, 0.0);
+            const bool putBack = rack.chain (0).model().slots[1].on;
+            const bool releasedNothing = rack.turnHeldHarmonyKey (1).isEmpty() && keyNow() == 11;
+            rack.takePedalNow (10, true, 0.0);          // an ordinary press with no turn still switches it
+            rack.takePedalNow (10, false, 0.0);
+            const bool ordinary = ! rack.chain (0).model().slots[1].on;
+
+            rack.setPedalAssign (0, { 10, 0, 8 });      // the harmony while held
+            rack.takePedalNow (10, true, 0.0);
+            rack.turnHeldHarmonyKey (1);
+            const bool heldKey = keyNow() == 0;
+            rack.takePedalNow (10, false, 0.0);
+            const bool heldOn = rack.chain (0).model().slots[1].on;
+
+            rack.setPedalAssign (0, { 10, 0, 10 });     // the boost's switch is no harmony switch
+            rack.takePedalNow (10, true, 0.0);
+            const bool otherNothing = rack.turnHeldHarmonyKey (1).isEmpty() && keyNow() == 0;
+            rack.takePedalNow (10, false, 0.0);
+
+            rack.setPedalAssign (0, { -1, 0, 0 });
+            rack.chain (0).setModel (before);
+            check (upNothing && pressedOff && toA && wraps && back && putBack && releasedNothing && ordinary && heldKey && heldOn && otherNothing,
+                   "effects: the SONG knob turned while a harmony switch is held changes its key round the twelve, an on/off switch held for it is put back on release, and with no harmony switch down nothing changes");
+        }
+
         // The feedback guard.
         rack.chain (0).setModel (boostOnly (24.0f));
         r = rack.routing (0);
