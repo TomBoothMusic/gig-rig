@@ -246,6 +246,17 @@ What it costs: one read of the system's clock per press, about a hundred presses
 It only reads the clock: a chain that is timed sends exactly the samples of one that is not (a check, part `backup`). Only
 Linux has the list, so only Linux times.
 
+### One burst that was found: starting an overdub (17 December 2026)
+
+Reading the looper for the same reason turned up one real burst, though not the cause of the spikes above (those happen with
+no loop recorded). When an overdub starts on a track, the overdub before it is first folded into the loop, and that was done
+at 65,536 samples a block on all three lanes of the track, used or not. Measured in the cloud that is 0.18 to 0.25 ms a block,
+a quarter to a third of a 64-sample block at 96 kHz, for about thirty blocks on a 20-second loop, on every overdub. It is memory
+traffic, so it comes on top of whatever else the block does. The fold now moves 16,384 samples a block, still hundreds of times
+faster than the new overdub's writing that it has to stay ahead of, and only on the lanes the track uses: a few hundredths of
+a block. The loop that comes out is the same to the sample (the looper's checks). **Not yet measured on the W1**: the report's
+"the looper" piece in the slow-block list is where it would show.
+
 ## A folder button made one late block (10 December 2026)
 
 At 2:46:01 PM on the day the spikes were cured, the W1 had one late block: 31.8 ms on the clock, 2.2 ms of work, and the

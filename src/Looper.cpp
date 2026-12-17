@@ -10,7 +10,12 @@ namespace gigrig
 namespace
 {
     constexpr juce::int64 never = std::numeric_limits<juce::int64>::max() / 4;
-    constexpr juce::int64 foldPerBlock = 65536;
+    // How much of an old overdub is folded into its loop per block. It only has to stay ahead of the new overdub's
+    // writing, which moves one block a block, so this is still hundreds of times faster than it needs to be. It was
+    // 65536 until 17 Dec 2026: measured, that was a quarter to a third of a 64-sample block at 96 kHz for every block of
+    // the fold (memory traffic, not sums), on every overdub after a track's first, which is a spike exactly when Tom is
+    // building a song. A quarter of it, on only the lanes in use, is a few hundredths of a block.
+    constexpr juce::int64 foldPerBlock = 16384;
 
     juce::int64 wrap (juce::int64 value, juce::int64 length) noexcept
     {
@@ -1744,8 +1749,12 @@ void Looper::fold (Track& tr, juce::int64 count) noexcept
 
         const auto chunk = (int) juce::jmin (count, tr.length - tr.foldNext);
 
-        for (auto& lane : tr.lanes)
+        // Only the lanes this track uses (17 Dec 2026): an unused lane is never played or kept, and before it is used
+        // again (another song's layout) its first overdub clears it here, because a track that has ever held an overdub
+        // stays "dirty" for good.
+        for (int l = 0; l < tr.numLanes; ++l)
         {
+            auto& lane = tr.lanes[(size_t) l];
             auto* dub = lane.dub.data() + tr.foldNext;
 
             if (! tr.foldDiscard)
