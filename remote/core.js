@@ -1300,6 +1300,19 @@ GR.start = () =>
             wokeAt = Date.now();
             GR.sendQuiet ({ op: 'bright.wake' });
         }, true);
+
+        // The arrow: the Newhaven's touch moves the pointer like a mouse, so it would be left where the last finger was.
+        // Hidden three seconds after the last move; any move (a finger or a real mouse) shows it again.
+        let arrowTimer = 0;
+        const arrowSoon = () =>
+        {
+            document.documentElement.classList.remove ('no-pointer');
+            clearTimeout (arrowTimer);
+            arrowTimer = setTimeout (() => document.documentElement.classList.add ('no-pointer'), 3000);
+        };
+        window.addEventListener ('pointermove', arrowSoon, true);
+        window.addEventListener ('pointerdown', arrowSoon, true);
+        arrowSoon();
     }
 
     if (GR.demo)
