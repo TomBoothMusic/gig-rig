@@ -463,6 +463,59 @@ die further first); one that sticks on an old ringing note wants less; one that 
 wants a higher Gate; a weak low note it misses wants more `floor`. **Any change to the code is
 judged on the real take in the checks first, then by Tom's ears** (`docs/handover.md`, part 2).
 
+## The noise snare (17 December 2026)
+
+Tom's idea of 11 December 2026: when he slaps the muted strings of the acoustic as a snare (percussive
+playing, percussive loops), put a short, quiet burst of white noise under the slap, so it has a little
+of a snare's rattle without a snare sample. Subtle on purpose. **Built from his real strumming and
+made-up muted hits; not heard by Tom, and not tuned on his own muted hits, until he says so.**
+
+- Effect id `noisesnare` ("Noise snare", group Acoustic), `src/effects/noisesnare/`. Put it in the
+  acoustic's chain, **before** any delay or reverb (so the burst gets the same room as the guitar) and
+  before or after the EQ to taste. The starter preset **Starter - Noise snare** is the effect alone:
+  add it to the chain already there.
+- **The guitar itself is never touched.** It passes through sample for sample and with no delay; the
+  burst is only added on top, and a strum, a picked note or a ringing chord adds nothing at all.
+- **How a muted hit is told from a strum** (`noisesnare::MutedHits`, the hard part): by how the sound
+  dies. A slap and a hard strum start alike, so nothing can be known at the first sample. The finder
+  measures the strength of the strings' part of the sound (400 Hz to 5 kHz), averaged over 13 ms, and
+  after every jump of 3 dB or more it watches for up to 40 ms past the strongest moment. If the
+  strength falls by the "drop" Sens sets (5 to 13 dB, 8.2 dB as it starts) **and** the whole sound
+  from 70 Hz up falls by half as many dB, the hit was muted and the burst starts.
+- **Why 13 ms, and why the burst is late.** A low string's sound above 400 Hz is a row of pulses, one
+  per swing of the string, 13 ms apart on Tom's low string (he tunes a semitone down). Anything
+  quicker takes the gap between two pulses for the sound dying: a first version with a 5 ms follower
+  put 28 bursts into Tom's strumming take. So the burst starts **about 20 to 30 ms after the slap**,
+  sooner the deader the slap. That is the price of never adding noise to a strum. If Tom hears it as
+  a flam, the ways on are a softer fade-in or a longer Decay (so it reads as the rattle after the
+  hit), not a quicker finder.
+- **Why the whole sound must fall too.** On Tom's electric takes a low note played hard has a bright
+  start that dies as fast as a muted hit while the note rings on underneath. Without the second
+  test those notes got bursts.
+- **A slap that stops a ringing chord** counts: the jump is measured from the quietest moment just
+  before it, not from an average. **A chord choked a moment after it was struck** does not: by then
+  the watch is over, and what comes next is measured from where the watch ended.
+- Settings (ids never change; add new ones at the end): `thresh` (**Thresh**, dB: a hit whose loudest
+  sample is under this is ignored), `sens` (**Sens**, 0 to 10: how readily a hit counts as muted),
+  `level` (**Level**, dB: the burst against the hit; a harder hit gives a louder burst), `decay`
+  (**Decay**, ms: the burst is 30 dB down after this long), `tone` (**Tone**, 0 to 10: a band from
+  300 Hz to 1.5 kHz at one end, 900 Hz to 12 kHz at the other, as loud at both).
+- **Its line in the report** ("This effect: hits heard 41, taken as muted 12", on the Effects tab with
+  the effect chosen) counts hits at or over Thresh since the chain was loaded, and how many were
+  taken as muted. Tom sets Sens from it: play eight strums and eight slaps and read the two numbers.
+- Checks (`NoiseSnareChecks.cpp`): strums, picked notes, a stopped chord and a choked chord on the
+  made-up guitar, and **26 seconds of Tom's own strumming** (the chord bass's take,
+  `chordbass/RealTake.h`), all get nothing added, to the last sample, at any Sens the checks try;
+  eight made-up muted hits each get a burst within 35 ms; Thresh, Sens, Level, Decay and Tone do
+  what they say; the body's thump under a slap does not hide it; stereo; 48 kHz.
+- **The trap, the same as the chord bass's:** the muted hits in the checks are made up (six strings
+  struck at once and damped 4 ms later). Tom's real slaps may ring longer, thump more or be quieter
+  than the chord before them. **Ask Tom for a test take of his acoustic (strums, picked bass notes
+  and muted hits, half a minute), put a piece of it in the checks beside the strumming, and judge
+  every change to `MutedHits` on it.** On the three takes there were on 17 December (two of the
+  electric, one of the acoustic lying beside it) the finder took nothing in the strumming at any
+  Sens down to a 5 dB drop, and took the dead notes in the bass-line take.
+
 ## The delay throw
 
 Tom's use (25 Nov 2026): a tempo-synced delay on a held switch that catches one phrase

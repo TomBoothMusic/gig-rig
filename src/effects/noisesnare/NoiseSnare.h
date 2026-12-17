@@ -1,0 +1,129 @@
+#pragma once
+
+#include "../Effect.h"
+
+#include <atomic>
+#include <cstdint>
+#include <vector>
+
+namespace gigrig::fx
+{
+
+namespace noisesnare
+{
+    /** Finds the muted hits in a guitar's raw sound: the "chick" of a hand slapped onto damped
+        strings, which percussive players use as a snare. It must not be fooled by a strum, a
+        picked note or a chord left ringing.
+
+        What tells them apart is how the sound DIES, so the finder cannot know at the first
+        sample: a muted hit and a hard strum start alike. It measures the strength of the part of
+        the sound between about 400 Hz and 5 kHz (the body's thump is below that and rings on
+        after a slap; the strings' own sound is in it), and after every sudden rise it watches
+        that strength for up to 40 ms past its highest. A hit whose sound has fallen away by
+        "drop" dB inside that time was muted; a strum or a note is still ringing then and is let
+        go.
+
+        The strength is the average over the last 13 ms, and it has to be that long: a low
+        string's sound between 400 Hz and 5 kHz is a row of pulses, one per swing of the string
+        (every 13 ms on Tom's low string, tuned a semitone down), and anything quicker takes the
+        gap between two pulses for the sound dying. So the answer comes some 15 to 30 ms after
+        the hit, sooner the harder the strings were damped. That wait is the price of never
+        adding noise to a strum.
+
+        One thing more, learned from Tom's own takes (17 Dec 2026): a low note played hard has a
+        bright start that dies as fast as a muted hit while the note itself rings on underneath.
+        So the whole sound from 70 Hz up (under that is hum) must have fallen too, by half as
+        many dB.
+
+        Memory is taken in prepare() only; a handful of sums per sample. */
+    class MutedHits
+    {
+    public:
+        struct Settings
+        {
+            double threshDb = -36.0;    // a hit quieter than this (its loudest sample, whole sound) is ignored
+            double dropDb = 8.2;        // how far the hit's sound must have died within the watch to count as muted
+        };
+
+        void prepare (double sampleRate);
+        void clear() noexcept;
+        void set (const Settings& s) noexcept;
+
+        /** One sample in. Returns 0, or on the one sample a muted hit is known, how hard it was
+            hit: the loudest sample of the whole sound since the hit began (linear, 1 = full scale). */
+        float run (float x) noexcept;
+
+        /** Hits at or over the threshold since prepare(), and how many of them were taken as muted. */
+        std::uint32_t heard() const noexcept    { return heardCount.load (std::memory_order_relaxed); }
+        std::uint32_t taken() const noexcept    { return takenCount.load (std::memory_order_relaxed); }
+
+    private:
+        /** The average of the last 'size' values, kept as a running sum that is added up afresh
+            every time round so that rounding can never creep into it. */
+        struct Average
+        {
+            std::vector<float> ring;
+            double sum = 0.0;
+            size_t place = 0;
+
+            void clear() noexcept;
+            double run (float v) noexcept;
+        };
+
+        Biquad lowCut, highCut, bodyCut;
+        Average strings, body;                  // strength (power) of the strings' part and of the whole note
+        double before = 0.0, wide = 0.0;
+        double peak = 0.0, bodyPeak = 0.0, widePeak = 0.0;
+        double beforeStep = 0.0, wideDown = 0.0;
+        double thresh = 0.0, dropTo = 0.1, bodyDropTo = 0.3;
+        int sinceOnset = 0, sincePeak = 0, restLeft = 0;
+        int watchSamples = 0, longestSamples = 0, restSamples = 0;
+        bool watching = false;
+        std::atomic<std::uint32_t> heardCount { 0 }, takenCount { 0 };
+    };
+}
+
+/** "noisesnare": a short, quiet burst of white noise under muted-string hits (Tom's idea,
+    11 Dec 2026, built 17 Dec 2026), for percussive playing and loops on the acoustic: the muted
+    slap gets a little of a snare's rattle without a snare sample. Subtle on purpose.
+
+    The guitar itself passes through untouched, to the last sample, and with no delay; the noise
+    is only ever added on top. A strum, a picked note or a ringing chord adds nothing (see
+    MutedHits above for how they are told apart). A harder hit gives a louder burst.
+
+    Settings (ids are saved in presets and songs: never rename, only add at the end):
+      thresh  how hard a hit must be to count at all (dB)
+      sens    how readily a hit is taken as muted (0 = only the deadest slaps, 10 = nearly anything that dies quickly)
+      level   the burst against the hit it sits under (dB)
+      decay   how long the burst takes to die away (ms, to 30 dB down)
+      tone    dark to bright
+
+    Its line on the Effects tab and in the report counts the hits it heard and how many it took
+    as muted, so Sens can be set from numbers and not only by ear. */
+class NoiseSnare final : public Effect
+{
+public:
+    NoiseSnare();
+    std::string typeId() const override                 { return "noisesnare"; }
+    double cpuBudgetPercent() const noexcept override   { return 2.0; }
+    std::string status() const override;
+
+    /** How Sens (0 to 10) becomes the finder's "drop" in dB. */
+    static double dropDbFor (double sens) noexcept      { return 13.0 - 0.8 * sens; }
+
+private:
+    void onPrepare (double sampleRate, int maxBlock) override;
+    void onReset() noexcept override;
+    void processChunk (float* const* ch, int numCh, int n) noexcept override;
+    void setFilters();
+
+    int pThresh, pSens, pLevel, pDecay, pTone;
+    noisesnare::MutedHits hits;
+    Biquad noiseLow, noiseHigh;
+    std::uint32_t seed = 0x2545f491u;
+    double gain = 0.0, aim = 0.0, riseStep = 0.0, bandScale = 1.0;
+    int riseSamples = 1;
+    bool rising = false;
+};
+
+} // namespace gigrig::fx

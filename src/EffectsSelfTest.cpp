@@ -750,7 +750,7 @@ void runEffectsSelfTest (const Check& check)
     // ---- the starter presets built into the app ----
     {
         const auto presets = starterpresets::all();
-        bool sound = presets.size() == 10;
+        bool sound = presets.size() == 11;
         juce::String detail;
 
         for (const auto& [name, text] : presets)
@@ -772,7 +772,7 @@ void runEffectsSelfTest (const Check& check)
             detail << (detail.isEmpty() ? "" : ", ") << name << " (" << (int) m.slots.size() << " effects)";
         }
 
-        check (sound, "starter presets: all ten load, and every effect and setting in them exists: " + detail);
+        check (sound, "starter presets: all eleven load, and every effect and setting in them exists: " + detail);
 
         const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("GigRig self-test presets");
         folder.deleteRecursively();
@@ -781,7 +781,7 @@ void runEffectsSelfTest (const Check& check)
         mine.replaceWithText ("slot=peq\non=1\n");
         const int wroteAgain = starterpresets::setUp (folder);
         const auto kept = mine.loadFileAsString();
-        check (wrote == 10 && wroteAgain == 0 && kept.contains ("slot=peq") && ! kept.contains ("slot=harmony"),
+        check (wrote == 11 && wroteAgain == 0 && kept.contains ("slot=peq") && ! kept.contains ("slot=harmony"),
                "starter presets: copied into the presets folder once; a starter preset Tom has changed is never overwritten");
         const auto aside = folder.getChildFile ("Not used (moved 2026-11-27 120000)");
         aside.createDirectory();

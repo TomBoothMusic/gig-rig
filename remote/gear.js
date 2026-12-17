@@ -606,6 +606,8 @@ const FACES =
                     BOX ('list', ...[['lowDb', 'Low'], ['lowMidDb', 'Lo Mid'], ['midDb', 'Mid'], ['brightDb', 'Bright'], ['compress', 'Comp'], ['drive', 'Drive'], ['pluck', 'Pluck'], ['gateDb', 'Gate']]
                         .map ((x) => K (x[0], 'S', x[1], { style: 'white' })))],
                    [BOX ('list', ...[['low', 'Low'], ['high', 'High'], ['floor', 'Floor'], ['hold', 'Hold'], ['pure', 'Pure']].map ((x) => K (x[0], 'S', x[1], { style: 'white' })))]] },
+    noisesnare: { kind: 'stomp', cls: 'f-snare', knob: 'black', title: 'NOISE SNARE', sub: 'under muted hits', foot: 'metal', m: { k: 'box', n: ['sens', 'level'] },
+                  lay: [[K ('thresh', 'S', 'Thresh'), K ('sens', 'L', 'Sens'), K ('level', 'L', 'Level')], [K ('decay', 'S', 'Decay'), K ('tone', 'S', 'Tone')], [TITLE], [LED]] },
     gate: { kind: 'compact', cls: 'f-ns', knob: 'boss', title: 'Noise Suppressor', panel: true, m: { k: 'compact' }, lay: [[K ('threshold', 'L', 'Threshold'), K ('release', 'L', 'Decay'), K ('depth', 'L', 'Depth')]] },
     body: { kind: 'stomp', cls: 'f-rez', knob: 'black', title: 'BODY', sub: 'acoustic pickup enhancer', foot: 'metal', lamp: 'amber', m: { k: 'box', n: ['body'] },
             lay: [[K ('level', 'S', 'Level'), K ('body', 'L', 'Body'), K ('phase', 'S', 'Phase', { w: 'bat', ends: ['0°', '180°'] })], [TITLE], [LED]] },

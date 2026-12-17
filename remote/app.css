@@ -1776,6 +1776,13 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 
 /* The chord bass on every screen: its third row of knobs pushed the switch up over their figures. The switch stands under them. */
 .f-chord .gf-base { margin-top: 4px; }
+/* The noise snare (17 Dec 2026): a brushed silver box, like a snare's shell. */
+.f-snare   { --body: repeating-linear-gradient(180deg, #ffffff2e 0 1px, #0000 1px 3px), linear-gradient(180deg, #d9dde0, #b4b9be); --ink: #16181b; --ink2: #3a3f45; }
+.f-snare.gf-stomp { max-width: 440px; border-radius: 18px; padding: 10px 18px 6px; gap: 4px; box-shadow: inset 0 2px 0 #fff, inset 0 -3px 0 #0003, 0 6px 14px #000a; }
+.f-snare .gf-rows { gap: 6px; } .f-snare .gk-cap { font-weight: 800; letter-spacing: .06em; }
+.f-snare .gk-size-L .gk-dial { --d: clamp(70px, 18cqi, 88px); } .f-snare .gk-size-S .gk-dial { --d: 52px; }
+.f-snare .gf-words b { font: 900 clamp(22px, 6.5cqi, 30px)/1 "Arial Narrow", "Helvetica Neue", Arial, sans-serif; font-stretch: condensed; letter-spacing: .08em; }
+.f-snare .gf-words small { letter-spacing: .16em; font-size: 10px; font-weight: 700; }
 
 /* An upright tablet, and a phone on its side (a face of 400 to 740 points) */
 @container (max-width: 740px) {

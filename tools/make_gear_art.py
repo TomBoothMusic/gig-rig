@@ -493,6 +493,20 @@ p.foot(40, 64, 15)
 p.foot(100, 64, 15)
 
 
+# ---------------------------------------------------------------- effects added after 17 Dec 2026 (only ever add here, at the end)
+
+p = stomp("noisesnare", "Noise snare: a silver box with a snare's wires across it, two big knobs", 0xcfd3d6)
+p.rect(8, 58, 94, 26, 4, 0x8b9197)
+for i in range(9):
+    p.line(13, 62 + i * 2.3, 97, 62 + i * 2.3, 0.9, 0xeef1f3)
+p.rect(8, 58, 5, 26, 2, 0x5e646a)
+p.rect(97, 58, 5, 26, 2, 0x5e646a)
+p.knob(34, 30, 13, BLACK, -30)
+p.knob(76, 30, 13, BLACK, 35)
+p.lamp(55, 12, 3.2)
+p.foot(55, 118, 14)
+
+
 # ---------------------------------------------------------------- writing the file
 
 def fmt(v):

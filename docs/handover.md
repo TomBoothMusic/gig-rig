@@ -103,6 +103,9 @@ and "The chord bass".
   `src/effects/bass9/PlayedGuitar.h` (single notes and strums), and then **heard by Tom on a real
   guitar before it is called done**. The first chord bass passed every made-up strum and failed on Tom's
   guitar, whose low note is 10 to 20 dB weaker than the notes over it (10 Dec 2026).
+- **The noise snare (`noisesnare`) is the same kind of trap** though it follows no pitch: it tells a muted hit from a strum,
+  and its muted hits are made up. Its checks hold it to Tom's real strumming (nothing added); judge a change on those and
+  on a take of his real muted hits once there is one.
 - **`chordbass` is `LowestNote` in front of an untouched `BassMachine`** (since 10 Dec 2026). `LowestNote`
   finds the chord's lowest note and lifts it out; its checks play 24 seconds of Tom's own strumming
   (`chordbass/RealTake.h`). Judge any change to it on those checks, not on the made-up guitar alone.
@@ -268,6 +271,9 @@ chats are likely Opus with less usage: read "If you are short on usage" below, a
   so a new effect's picture needs no new controller program. Trap: the controller keeps them in about 90 kB of DMAMEM; the
   whole set is 1,097 shapes against room for 3,072. `docs/switch-screens.md`, "The gear pictures".
 - **The harmony's key from the board** (PR 207 = build 513): hold a harmony switch and turn SONG. Untried by Tom.
+- **The noise snare** (17 Dec, effect `noisesnare`): a burst of noise under muted hits on the acoustic. Tuned on Tom's
+  strumming takes and on made-up muted hits only: **it needs a test take of his real muted hits before any more tuning**, and
+  his ears on how late the burst is (20 to 30 ms after the slap, by design). `docs/effects.md`, "The noise snare".
 - **One switch screen on the bench showed no picture** (backlight on). PR 199 = build 491 re-sends the screen's start-up
   slowly and adds `teensy-load.sh finder`; Tom's retest is owed. Until a screen draws, nothing about the screens is proven.
 - **Loading the Teensy from the W1 works** (`linux/teensy-load.sh`, 16 Dec; the first write can fail, a retry works; the
