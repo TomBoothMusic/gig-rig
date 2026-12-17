@@ -263,7 +263,13 @@ void NamAmp::processChunk (float* const* ch, int numCh, int n) noexcept
     else
         std::copy (inner.begin(), inner.begin() + m, innerOut.begin());
 
-    if (fadingOut != nullptr)
+    // The old model runs only while it can still be heard. Once the fade is over it may have to wait here for the
+    // message thread to empty the bin (two changes of model close together: found 17 Dec 2026, the old one then ran
+    // unheard beside the new one, doubling the amp's work, until the next change of model, which could be all night).
+    const bool fadingAcross = fadingOut != nullptr && fadeLeft > 0;
+    twoRunning.store (fadingAcross, std::memory_order_relaxed);
+
+    if (fadingAcross)
     {
         runModel (*fadingOut, inner.data(), oldOut.data(), m);
         const int step = factor;
@@ -274,7 +280,10 @@ void NamAmp::processChunk (float* const* ch, int numCh, int n) noexcept
             innerOut[(size_t) i] = innerOut[(size_t) i] * (1.0f - t) + oldOut[(size_t) i] * t;
             fadeLeft -= step;
         }
+    }
 
+    if (fadingOut != nullptr)
+    {
         if (fadeLeft <= 0 && retired.load() == nullptr)
         {
             retired.store (fadingOut);

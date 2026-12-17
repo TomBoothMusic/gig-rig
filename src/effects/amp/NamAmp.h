@@ -50,6 +50,8 @@ public:
     /** For the checks only: false makes models loaded from then on use the C library's own tanh, as every build
         before 10 Dec 2026 did. The rig always runs with the quick one (QuickTanh.h: the same curve, as exact). */
     static void setQuickCurve (bool quick);
+    /** For the checks only: true while the last block ran two models (the 20 ms fade from one to the next). */
+    bool runningTwoModels() const noexcept      { return twoRunning.load (std::memory_order_relaxed); }
 
 private:
     struct Model;
@@ -68,6 +70,7 @@ private:
     std::unique_ptr<Model> current;             // audio thread's own (set before audio starts, or swapped in below)
     std::atomic<Model*> pending { nullptr };    // message thread -> audio thread
     std::atomic<Model*> retired { nullptr };    // audio thread -> message thread (deleted there)
+    std::atomic<bool> twoRunning { false };
     Model* fadingOut = nullptr;                 // audio thread
     int fadeLeft = 0, fadeLength = 1;
 

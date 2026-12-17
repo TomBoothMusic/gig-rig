@@ -257,6 +257,19 @@ faster than the new overdub's writing that it has to stay ahead of, and only on 
 a block. The loop that comes out is the same to the sample (the looper's checks). **Not yet measured on the W1**: the report's
 "the looper" piece in the slow-block list is where it would show.
 
+### A second find: the amp doing double work after two quick changes of model (17 December 2026)
+
+When the amp's model changes (the amp switch, the picker, a song with another amp) the old model and the new one both
+run for a fiftieth of a second while one fades into the other, and the old one is then handed back to be thrown away.
+There is room for one old model waiting at a time. With two changes close together (the amp switch pressed twice) the
+second old model found that place taken, and it went on running, unheard, beside the new one **until the next change of
+model**, which could be the rest of the night: about double the amp's work in every block, and the amp is the heaviest
+thing in the Electric chain. Nothing was heard and nothing was wrong on screen but a higher DSP figure. Now the old model
+runs only while its fade lasts; if it has to wait, it waits without working (`NamAmp::processChunk`). A check holds it
+("amp: after two changes of model close together only one model is left running"). Whether this ever happened on Tom's
+rig is not known: his reports' Electric loads look like one model.
+
+
 ## A folder button made one late block (10 December 2026)
 
 At 2:46:01 PM on the day the spikes were cured, the W1 had one late block: 31.8 ms on the clock, 2.2 ms of work, and the
