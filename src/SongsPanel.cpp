@@ -33,7 +33,7 @@ SongsPanel::SongsPanel (AudioEngine& e, SongBook& b)
 
     style::combo (songBox);
     songBox.setTooltip ("The same list as the Looper tab's Song box. Loading a song clears every loop and sets its sounds.");
-    songBox.onChange = [this] { book.load (songBox.getSelectedId() - 1, "chosen on the Songs tab"); };
+    songBox.onChange = [this] { book.choose (songBox.getSelectedId() - 1, "chosen on the Songs tab"); };
 
     field (programEditor, "e.g. 11");
     field (newName, "Name, e.g. Under The Bridge");
@@ -206,6 +206,8 @@ void SongsPanel::timerCallback()
 
     // Once a second: a song file written by hand (or sent by Claude) is picked up by itself.
     // The words only: filling the boxes again would close one Tom has open.
+    book.tickWaiting();     // a song picked while loops played loads once they have stopped
+
     if (++ticks % 4 == 0 && ! book.rescanIfChanged() && isShowing())
         refreshNotes();
 }

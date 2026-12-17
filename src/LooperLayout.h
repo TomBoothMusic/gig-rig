@@ -74,4 +74,31 @@ juce::var toJson (const SongSetup&);
 /** Returns an error for the screen, or an empty string. */
 juce::String fromJson (const juce::var&, SongSetup& onto);
 
+/** The looper's safety check (Tom, 18 Dec 2026: "block any switch assignment that would cause issues for the software";
+    docs/remote.md, "The looper's safety check"). On his RC-600 some songs lock up if switches are pressed in the wrong order and
+    only pulling the power gets out. A layout here is checked for the ways a set of switch jobs can leave the looper with no
+    way out at a gig:
+      - "bank":  a switch goes to Bank 2 and nothing in Bank 2 comes back to Bank 1;
+      - "links": combos that set each other off round a circle (track 2 starting starts track 3, which starts track 2 again),
+                 or a combo on a track's own start that acts on that same track;
+      - "stop N": track N can be recorded but no switch or combo can stop it (no Stop, Play/Stop, Clear or All start/stop).
+    'taken' has a bit for each pedal switch (Pedal.h) whose own looper job never happens because the effects or the BASS
+    switch have it (its combos still fire). The screens refuse any change that ADDS one of these; a song that already has one
+    still loads and plays (a song is never refused at a gig), and the report and the Switches screen say what is wrong.
+    Pure, checked by src/RemoteSelfTest.cpp. */
+struct Danger
+{
+    juce::String key;       // "bank", "links", "stop 3": the same problem has the same key
+    juce::String words;     // a full sentence for the pop-up and the report
+};
+
+std::vector<Danger> dangers (const SongSetup&, juce::uint32 taken = 0);
+
+/** What 'after' has wrong that 'before' did not. */
+std::vector<Danger> newDangers (const SongSetup& before, juce::uint32 takenBefore, const SongSetup& after, juce::uint32 takenAfter);
+
+/** The pop-up's text: "Not allowed: ..." with every danger's sentence. The page shows any refusal that starts with
+    "Not allowed:" as a pop-up, not a passing message. */
+juce::String refusal (const std::vector<Danger>&);
+
 } // namespace gigrig::layout

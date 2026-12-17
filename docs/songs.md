@@ -196,6 +196,29 @@ is program `pp + 1`, which is the RC-600 memory number Songbook Pro already call
 
 The report lists the last program changes heard and which entry each one loaded.
 
+A program change for another song while loops are playing waits for them (next section).
+
+## The next song while loops play (18 Dec 2026)
+
+Tom's choice, the RC-600's way: picking another song while loops are playing does not cut them off. **Every loop plays on,
+in step, to the end of the longest one, and they all stop there together, with the ordinary short stop fade. Then the new
+song loads, fresh.** Untried by Tom until he says so.
+
+- It is the same from the SONG knob, the Songs screen, the page turner, a program change from Songbook Pro and the Songs tab's
+  song box (`SongBook::choose`). The Looper tab's own song box, a crash come-back, a soundcheck and the start still load at once.
+- While it waits every screen's Songs page says **Next: (song) · Loads when the longest loop ends**, with **Now** (load it
+  now, loops or not) and **Cancel** (forget it; the loops play on). Picking the song already loaded also cancels it.
+- A loop started again meanwhile is stopped at the end of the longest loop too. A loop being recorded is left alone until it
+  closes. The report has a line, "Next song while loops play: ...".
+- Inside: `Looper::endAtLongestLoop` (a flag, never noted for a soundcheck since it is no press) and `SongBook::tickWaiting`,
+  called four times a second by the Songs tab's timer. Checks: `src/LooperSelfTest.cpp` (all stop on the same sample, at
+  three block sizes) and `src/BassSwitchSelfTest.cpp` (the waiting, Now, Cancel).
+
+## The BASS switch and a song's CTL3 rows
+
+Since 18 Dec 2026 SW 7 (CTL3) is the BASS switch in every song (`docs/effects.md`, "The BASS switch"). A song's own
+`switch CTL3 = ...` lines are kept in its file but rest while the switch is on; switch it off on its page and they work again.
+
 ## Tails ring out
 
 When a chain's effects change (a song loads, a preset loads), the old sound used to be cut in

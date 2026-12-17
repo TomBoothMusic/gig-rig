@@ -164,6 +164,7 @@ target_sources(GigRig PRIVATE
     src/RecordingPanel.cpp
     src/Backup.cpp
     src/BackupSelfTest.cpp
+    src/BassSwitchSelfTest.cpp
     src/Health.cpp
     src/HealthLog.cpp
     src/RecordingLibrary.cpp

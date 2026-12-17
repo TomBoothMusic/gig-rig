@@ -291,6 +291,10 @@ std::vector<LoopReplay::SwitchState> LoopReplay::switchesNow() const
             list.push_back ({ a.sw, a.chain, a.action, state });
     }
 
+    // The BASS switch is no row of the song's, but where it stood counts as much (EffectsRack::actionBass).
+    if (rack.bassTakesSwitch())
+        list.push_back ({ bass::bassSwitch, 0, EffectsRack::actionBass, rack.bassPlaying() ? 1 : 0 });
+
     return list;
 }
 
@@ -300,6 +304,14 @@ void LoopReplay::putSwitches (const std::vector<SwitchState>& list)
         return;
 
     for (const auto& s : list)
+    {
+        if (s.action == EffectsRack::actionBass)
+        {
+            if (rack.bassTakesSwitch() && rack.bassPlaying() != (s.state != 0))
+                rack.setBassPlaying (s.state != 0);
+            continue;
+        }
+
         for (int i = 0; i < EffectsRack::numPedalAssigns; ++i)
         {
             const auto a = rack.pedalAssign (i);
@@ -315,6 +327,7 @@ void LoopReplay::putSwitches (const std::vector<SwitchState>& list)
 
             break;
         }
+    }
 }
 
 void LoopReplay::backToStart()

@@ -272,6 +272,12 @@ public:
     /** Clear every track, from the screen. */
     void clearAll();
 
+    /** The next song was picked while loops play (Tom, 18 Dec 2026, the RC-600 way; docs/songs.md, "The next song while loops
+        play"): every loop plays on in step until the end of the longest one, and all of them stop there, to the sample, with
+        the same short fade as a stop at a loop's end. SongBook then loads the song. Asking again is harmless (a track already
+        stopping keeps its own stop). Any thread but the audio thread; never noted for a soundcheck (it is no press). */
+    void endAtLongestLoop() noexcept                { endAsked.store (true); }
+
     /** The audio thread. `outputs` holds numLoopOutputs pointers (null where a return does not exist); loops are added to them. */
     void process (const float* const* inputs, int numInputs, float* const* outputs, int numSamples) noexcept;
 
@@ -508,6 +514,7 @@ private:
     void clearTrack (int track, bool logIt) noexcept;
     void clearEverything() noexcept;
     void allStartStop() noexcept;
+    void stopAllAtLongestEnd() noexcept;
 
     void fireTimed() noexcept;
     juce::int64 nextTimed (juce::int64 after, juce::int64 limit) const noexcept;
@@ -562,6 +569,7 @@ private:
     // ---- shared ----
     std::atomic<int> compensation { 0 };
     std::atomic<bool> switchedOff { false };
+    std::atomic<bool> endAsked { false };
 
     juce::SpinLock producerLock;
     juce::AbstractFifo messageFifo { 256 };

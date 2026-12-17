@@ -1407,6 +1407,40 @@ void Looper::stopTrack (int track, bool immediately) noexcept
     }
 }
 
+void Looper::stopAllAtLongestEnd() noexcept
+{
+    // The end of the longest loop that is going: every going loop stops there, its fade ending on that sample.
+    juce::int64 end = -1, longest = 0;
+
+    for (const auto& tr : tracks)
+        if ((tr.state == TrackState::playing || tr.state == TrackState::overdubbing) && tr.length > longest)
+        {
+            longest = tr.length;
+            end = now + (tr.length - positionOf (tr, now));
+        }
+
+    if (end < 0)
+        return;
+
+    for (int t = 0; t < numLoopTracks; ++t)
+    {
+        auto& tr = tracks[(size_t) t];
+
+        if (tr.state != TrackState::playing && tr.state != TrackState::overdubbing)
+            continue;
+
+        if (tr.tentative)
+            cancelTentative (t, false);
+
+        if (tr.state == TrackState::overdubbing)
+            endOverdub (t);
+
+        tr.stopAt = juce::jmax (now, end - stopRamp);
+        tr.state = TrackState::stopping;
+        log (LoopLogEntry::Kind::stopPending, t, 0);
+    }
+}
+
 void Looper::finishStop (int track) noexcept
 {
     auto& tr = tracks[(size_t) track];
@@ -1997,6 +2031,9 @@ void Looper::process (const float* const* inputs, int numInputs, float* const* o
         for (int i = 0; i < scope.blockSize1; ++i)  take (messages[(size_t) (scope.startIndex1 + i)]);
         for (int i = 0; i < scope.blockSize2; ++i)  take (messages[(size_t) (scope.startIndex2 + i)]);
     }
+
+    if (endAsked.load (std::memory_order_relaxed) && endAsked.exchange (false))
+        stopAllAtLongestEnd();
 
     const auto blockStart = now, end = now + numSamples;
     int offset = 0, nextPress = 0;

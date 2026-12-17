@@ -34,6 +34,7 @@ void runBrightnessSelfTest (const std::function<void (bool, const juce::String&)
 void runPreampSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runInputPatchSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runSpareDriveSelfTest (const std::function<void (bool, const juce::String&)>& check);
+void runBassSwitchSelfTest (const std::function<void (bool, const juce::String&)>& check);
 
 namespace
 {
@@ -109,6 +110,7 @@ juce::String runSelfTest (bool& passed)
         else if (only == "gain")    runPreampSelfTest (check);
         else if (only == "inputs")  runInputPatchSelfTest (check);
         else if (only == "spare")   runSpareDriveSelfTest (check);
+        else if (only == "bass")    runBassSwitchSelfTest (check);
         else if (only == "looper")  runLooperSelfTest (check);
         else if (only == "ampbench")
         {
@@ -755,6 +757,7 @@ juce::String runSelfTest (bool& passed)
     runPreampSelfTest (check);
     runInputPatchSelfTest (check);
     runSpareDriveSelfTest (check);
+    runBassSwitchSelfTest (check);
 
     passed = failures == 0;
     log.add ({});
