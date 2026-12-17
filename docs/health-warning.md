@@ -295,6 +295,42 @@ working thread fetch no memory afresh") holds the launcher itself to it.
 **What it was not:** the break music's own code (the sound thread fetched 2 pages at Play and 4 in the first second,
 measured), and the system moving memory about (every compaction and migration counter on the W1 read 0).
 
+## The stress test, and the cores' deepest sleep (18 December 2026)
+
+An hour and more of everything at once on the W1 (build 532, the Scarlett at 96 kHz / 64): all four chains, the mixer
+with all four of its effects, six loops with overdubs, a recording to the drive, and one of Tom's test takes played
+round and round as the input by the virtual soundcheck. **No dropouts.** A usual block took 0.385 ms of its 0.667 ms
+(the effects 0.20, the mixer 0.18); the loads were Electric 14% average and 21% peak, the mixer 15% and 23%.
+
+**What the last small spikes were.** A recorder kept the system's own log of every interrupt and every change of thread
+and froze it at each slow block. In thirty untouched minutes there were six slow blocks, and in all six:
+
+- no interrupt of any kind landed on the sound thread's core during the block, and no firmware pause was counted;
+- the Scarlett's USB work was on another core (the lead of 17 December was wrong for these);
+- the core had dozed for about half a millisecond just before (four times longer than usual), long enough to drop into
+  its deepest sleep, "C3", which takes 350 millionths of a second to wake from and leaves the core's memory of its
+  recent work cold. The block then ran slow in every part at once, which is why the stopwatch said "spread over
+  several pieces" and never named one effect.
+
+With that sleep state switched off on every core, the next thirty minutes of the same load had two slow blocks and
+nothing late. So **`gigrig-tune` now switches off every sleep state that takes longer than 100 millionths of a second
+to wake, at every start**, and leaves one word in `/run/gigrig-tune/deepsleep` (`off`, `none`, `allowed`); the report
+("Processor's deepest sleep"), `linux/rig-check.sh` and CI's `linux/gigrig-tune-test.sh` show and hold it. The lighter
+sleeps stay, so the cores still rest. The Audio tab's **Keep the processor awake** is not the way: it stops every sleep,
+the cores spin all the time and the computer runs far hotter. The cost of this change: the hottest reading in the test
+went from 65 to 78 °C at full load, so the power drawn rises a little; measure it again before sizing a battery.
+The way back by hand: write 0 to `/sys/devices/system/cpu/cpu*/cpuidle/state*/disable`.
+
+**Six against two is a small count.** Read the health log's daily lines for a week on the new build before calling it
+cured: about eighty a day before, and a clear drop expected.
+
+**What is left.** One of the two remaining slow blocks was the Scarlett's USB interrupt thread (priority 83) taking
+the core from the sound thread (priority 70) for a moment; rare, and left alone. Bursts of slow blocks, and two late
+blocks, came only when Claude's own measuring tools moved gigabytes of memory about; in steady running the app makes
+no memory calls and the sound thread fetches no memory. At full load a buffer of **48 samples** ran ten minutes with
+ten slow blocks, nothing late and no dropouts (3.0 ms in and out against 4.0 ms at 64); **32 samples** had 178 slow
+blocks and has no margin. 64 stays the standard until Tom chooses otherwise.
+
 ## The speed switches and the slow-block list (9 December 2026)
 
 Written before Tom's second sitting with the W1 (Thursday 10 December), from his three reports of the first night. **Nothing

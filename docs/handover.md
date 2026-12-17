@@ -325,11 +325,12 @@ chats are likely Opus with less usage: read "If you are short on usage" below, a
   start; the report, `linux/rig-check.sh` and `linux/spike-look.sh` show the setting. Proven live on the W1 by hand
   (0 slow blocks in 120 s); **owed: Tom's report after the install line and a restart, showing "held off" and no slow
   blocks, and a power reading on a USB bank.** `docs/health-warning.md`, "The W1's spikes: found and cured".
-- **The W1's last small spikes: open, 17 Dec 2026.** About eighty blocks a day still take three or four times their usual
-  time with none of the system's marks ("own work ran long"). No burst was found in the code, so the report's slow-block list
-  now names the effect, channel or output each slow block lost its time in (`src/effects/BlockLaps.h`). **Owed: a long run on
-  the W1 and a reading of "Where the slow blocks lost their time":** the same piece every time is that piece's code, a
-  different piece every time is the processor pausing. `docs/health-warning.md`, "The last small spikes".
+- **The W1's last small spikes: cause found 18 Dec 2026, cure to be confirmed.** About eighty blocks a day took three or
+  four times their usual time. The hour-long stress test showed a core woken from its deepest sleep running the next block
+  slow in every part; `gigrig-tune` now switches that sleep off (word in `/run/gigrig-tune/deepsleep`). **Owed: the W1 takes
+  the build and runs `linux/install.sh`, then a week of the health log's daily lines (expect a clear drop from eighty).**
+  Still open and small: the Scarlett's USB interrupt thread now and then takes the sound thread's core for a moment.
+  `docs/health-warning.md`, "The stress test, and the cores' deepest sleep".
 - **Nothing is proven on the W1 beyond its first night.** The acceptance tests of
   `docs/linux-setup.md` Part D and the spare drive are owed. Since 10 Dec 2026 (Tom's word) a session on
   the W1 does the ones that need no ears and reads the reports itself, and keeps its access between

@@ -64,5 +64,29 @@ pretend usb 0x1002 0x0c0330
 GIGRIG_TUNE_ROOT="$work/usb" GIGRIG_TUNE_WAIT=20 sh "$tune"
 [ "$(word usb)" = none ] && say ok "an AMD device that is not a display is not taken for graphics" || say bad "AMD non-display: the word is '$(word usb)', wanted 'none'"
 
+# 6. The cores' deepest sleep (18 Dec 2026): every sleep state slower than 100 us to wake is switched off, the lighter
+#    ones are left, and a processor without one says "none".
+deepword() { cat "$work/$1/run/gigrig-tune/deepsleep" 2>/dev/null; }
+state() {       # state <name> <cpu> <n> <latency>
+    mkdir -p "$work/$1/sys/devices/system/cpu/cpu$2/cpuidle/state$3"
+    echo "$4" > "$work/$1/sys/devices/system/cpu/cpu$2/cpuidle/state$3/latency"
+    echo 0 > "$work/$1/sys/devices/system/cpu/cpu$2/cpuidle/state$3/disable"
+}
+pretend sleepy 0x8086 0x030000
+for cpu in 0 1; do state sleepy $cpu 0 0; state sleepy $cpu 1 1; state sleepy $cpu 2 18; state sleepy $cpu 3 350; done
+GIGRIG_TUNE_ROOT="$work/sleepy" GIGRIG_TUNE_WAIT=2 sh "$tune"
+dis() { cat "$work/sleepy/sys/devices/system/cpu/cpu$1/cpuidle/state$2/disable"; }
+[ "$(deepword sleepy)" = off ] && [ "$(dis 0 3)" = 1 ] && [ "$(dis 1 3)" = 1 ] && [ "$(dis 0 2)" = 0 ] && [ "$(dis 1 1)" = 0 ] && [ "$(dis 0 0)" = 0 ] \
+    && say ok "the cores' deepest sleep (350 us to wake) is switched off on every core and the lighter sleeps are left" \
+    || say bad "deepest sleep: the word is '$(deepword sleepy)', state3 $(dis 0 3)/$(dis 1 3), state2 $(dis 0 2)"
+
+pretend light 0x8086 0x030000
+state light 0 0 0; state light 0 1 1; state light 0 2 18
+GIGRIG_TUNE_ROOT="$work/light" GIGRIG_TUNE_WAIT=2 sh "$tune"
+[ "$(deepword light)" = none ] && [ "$(cat "$work/light/sys/devices/system/cpu/cpu0/cpuidle/state2/disable")" = 0 ] \
+    && say ok "a processor with no slow sleep state is left alone and says none" || say bad "no slow sleep: the word is '$(deepword light)', wanted 'none'"
+
+[ "$(deepword other)" = none ] && say ok "a computer that shows no sleep states at all says none" || say bad "no sleep states: the word is '$(deepword other)'"
+
 [ "$fails" -eq 0 ] && { echo "Tuning step: all checks passed"; exit 0; }
 echo "Tuning step: $fails check(s) failed"; exit 1

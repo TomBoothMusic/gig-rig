@@ -121,6 +121,7 @@ echo "Graphics driver (amdgpu) interrupts: $(paste -d'|' <(echo "$IRQ_BEFORE") <
     for (i = 2; i <= m; i++) if (b[i] ~ /^[0-9]+$/) after += b[i]
     total += after - before; seen = 1 }
     END { if (seen) printf "%d in the sample, %.1f a second", total, total / (secs > 0 ? secs : 1); else printf "none listed (no AMD graphics, or the driver is not loaded)" }')"
+echo "Processor's deepest sleep, as the rig's tuning left it at the start: $(cat /run/gigrig-tune/deepsleep 2>/dev/null || echo 'not looked at') (off = not used, the cure of 18 Dec 2026; allowed = a core woken from it runs a block slow)"
 echo "Graphics core's power saving, as the rig's tuning left it at the start: $(cat /run/gigrig-tune/gfxoff 2>/dev/null || echo 'not looked at') (off = kept on, the cure; allowed = it can power off and stall every core)"
 
 if [ -r /proc/pressure/cpu ]; then echo "Pressure (cpu / memory / io, 10 s averages): $(grep -h some /proc/pressure/cpu /proc/pressure/memory /proc/pressure/io | awk '{print $2}' | xargs)"; fi
