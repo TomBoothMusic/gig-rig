@@ -410,6 +410,10 @@ private:
     {
         std::vector<float> base, dub, ring, pre;
         juce::uint32 inputMask = 0, outputMask = 0;
+
+        // The last few milliseconds of a loop that was thrown away while it was sounding (fadeAway)
+        std::vector<float> tail;
+        juce::uint32 tailInputMask = 0, tailOutputMask = 0;
     };
 
     struct Track
@@ -423,6 +427,14 @@ private:
 
         float gain = 0.0f, gainTarget = 0.0f, gainUp = 1.0f, gainDown = 1.0f;
         float peak = 0.0f;
+
+        // How much of the overdub layer is heard: 1 with it, 0 without, gliding between the two over a few
+        // milliseconds so that an undo or a redo never cuts the overdub off (or in) in the middle of a wave.
+        float dubGain = 0.0f;
+
+        // A loop thrown away while it was sounding (clear, undo of a first loop, a new song) fades out over
+        // these last few samples in place of stopping dead: tailLeft of them are still to be played.
+        int tailLeft = 0, tailLanes = 0;
 
         // recording
         bool recActive = false, preCaptured = false, recForcedEnd = false;
@@ -512,6 +524,8 @@ private:
     void cancelTentative (int track, bool logIt) noexcept;
     void undo (int track) noexcept;
     void clearTrack (int track, bool logIt) noexcept;
+    void fadeAway (Track&) noexcept;
+    void writeDub (Track&, juce::int64 upTo) noexcept;
     void clearEverything() noexcept;
     void allStartStop() noexcept;
     void stopAllAtLongestEnd() noexcept;

@@ -55,7 +55,7 @@ xvfb-run -a build/GigRig_artefacts/Release/GigRig --self-test result.txt
 ```
 
 The whole self-test takes a few minutes. While working on one part,
-`GIGRIG_SELFTEST_ONLY=break` (or `bass`, `pedal`, `tuner`, `remote`, `looper`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`) in front of the
+`GIGRIG_SELFTEST_ONLY=break` (or `bass`, `pedal`, `tuner`, `remote`, `looper`, `feet`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`) in front of the
 last line runs only that part's checks. CI always runs all of them.
 
 Real audio and MIDI are proven only on Tom's hardware.
