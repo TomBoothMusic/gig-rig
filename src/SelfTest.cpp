@@ -15,6 +15,7 @@ namespace gigrig
 
 void runKickPadSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runLooperSelfTest (const std::function<void (bool, const juce::String&)>& check);
+void runLooperFeetSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runEffectsSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runSongSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runMixerSelfTest (const std::function<void (bool, const juce::String&)>& check);
@@ -87,7 +88,7 @@ juce::String runSelfTest (bool& passed)
     };
 
     // For working on one part without waiting for the rest (never used by the automatic builds):
-    // GIGRIG_SELFTEST_ONLY=break runs only that part's checks. Parts: break, pedal, tuner, remote, looper, mixer, recordings, songs, screens, kick, lock, board, backup, pages, recover, bringup, bright, spare, gain, inputs.
+    // GIGRIG_SELFTEST_ONLY=break runs only that part's checks. Parts: break, pedal, tuner, remote, looper, feet, mixer, recordings, songs, screens, kick, lock, board, backup, pages, recover, bringup, bright, spare, gain, inputs.
     if (const auto only = juce::SystemStats::getEnvironmentVariable ("GIGRIG_SELFTEST_ONLY", {}); only.isNotEmpty())
     {
         if (only == "break")        runBreakMusicSelfTest (check);
@@ -110,6 +111,7 @@ juce::String runSelfTest (bool& passed)
         else if (only == "inputs")  runInputPatchSelfTest (check);
         else if (only == "spare")   runSpareDriveSelfTest (check);
         else if (only == "looper")  runLooperSelfTest (check);
+        else if (only == "feet")    runLooperFeetSelfTest (check);
         else if (only == "ampbench")
         {
             // A developer's measuring tool, not a check (10 Dec 2026, the W1's uneven Electric chain): the amp model's
@@ -736,6 +738,7 @@ juce::String runSelfTest (bool& passed)
 
     runKickPadSelfTest (check);
     runLooperSelfTest (check);
+    runLooperFeetSelfTest (check);
     runEffectsSelfTest (check);
     runSongSelfTest (check);
     runMixerSelfTest (check);

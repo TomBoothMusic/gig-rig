@@ -90,6 +90,31 @@ and must always finish in time.
   self-test once before the pull request. On Windows, big objects in a check live on the heap
   (a stack overflow there reads as exit code -1073741571).
 
+### 1b. The looper's random feet
+
+`src/LooperFeetSelfTest.cpp` (part `feet`, 17 Dec 2026) plays thousands of random presses, holds, double-presses,
+clears and song changes on the looper, in the Song box's own songs, on three rigs with audio blocks of 32, 64 and
+256 samples. It holds three things: every sample is a number, the three rigs play the same samples, and nothing
+jumps from one sample to the next (a click). **Run it after any change to `src/Looper.cpp`**; a failure names the
+round, and `GIGRIG_FEET_ROUND=<n>` plays that round again and prints the looper's log.
+
+Its first run found three faults that no written check had, all mended that day:
+
+- **Undo and redo of an overdub cut the overdub off (or in) in the middle of a wave**: a click each time. The
+  overdub layer now has a level of its own (`Track::dubGain`) that glides over 5 ms.
+- **A loop thrown away while it played stopped dead** (Clear, Undo on a first loop, a song loaded over playing
+  loops): a click. `Looper::fadeAway` now works out the loop's next 5 ms, fading to nothing, into a small buffer
+  that `render` plays out. The track itself is still empty at once.
+- **An overdub on a loop shorter than the wait for a double-press** (under about half a second) came in mid-wave,
+  at a sample that depended on the block size. `beginOverdub` now writes what is owed at once (`writeDub`) and the
+  layer glides in. No real song has a loop that short; it mattered because the same press must sound the same at
+  every block size.
+
+The same day every check was run through a build with the compiler's memory and undefined-behaviour detectors on
+(`-fsanitize=address,undefined` added to `CMAKE_CXX_FLAGS`, `CMAKE_C_FLAGS` and `CMAKE_EXE_LINKER_FLAGS`, build type
+`RelWithDebInfo`): no fault of that kind anywhere. Only the time budgets fail in such a build, which is expected.
+Worth doing again after a big change; it needs no hardware and about an hour.
+
 ### 2. Effects that follow pitch: the Bass9 copy, the chord bass, the harmony
 
 Files: `src/effects/bass9/BassMachine.*` (the voice of both `bass9` and `chordbass`),
