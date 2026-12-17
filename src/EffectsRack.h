@@ -119,6 +119,15 @@ public:
     int pedalToggleState (const PedalAssign& a) const;
     /** Message thread: what a pedal press does. */
     void doPedalAction (const PedalAssign& a);
+    /** Message thread. The SONG knob turned while a harmony switch is held changes that harmony's key, one key a click,
+        round from B to C (Tom, 17 Dec 2026: the quick way to change key on the vocal chain). A harmony switch is one whose
+        job is the harmony while held, or the on/off of a harmony slot. An on/off switch whose key was turned while it was down
+        is put back as it was when it is let go, so changing the key never switches the harmony off or on. Returns the line for
+        the report, empty when no harmony switch is down (the knob then browses songs as before). */
+    juce::String turnHeldHarmonyKey (int clicks);
+    /** Any thread: is this switch down now, as the effects last heard it. */
+    bool switchIsDown (int sw) const noexcept   { return sw >= 0 && sw < maxSwitches && switchDown[(size_t) sw].load(); }
+
     /** Message thread: moves the Pedal of the first whammy in a chain to the toe (down) or the
         heel. The whammy's Bend time sets how fast it gets there. False if the chain has none. */
     bool bendWhammy (int chain, bool toeDown);
@@ -399,6 +408,12 @@ private:
     bool rockPedal (int chain, const char* type, bool toeDown);
     std::atomic<double> tempoNow { 0.0 }, tappedBpm { 0.0 };
     std::atomic<int> openCount { 0 }, openChain { -1 }, openSlot { -1 };
+    static constexpr int maxSwitches = 32;
+    std::array<std::atomic<bool>, maxSwitches> switchDown {};      // set by takePedal and takePedalNow
+    std::array<bool, maxSwitches> keyTurnedInHold {};               // message thread: the harmony's key was turned during this hold
+    void noteSwitch (int sw, bool isDown) noexcept      { if (sw >= 0 && sw < maxSwitches) switchDown[(size_t) sw].store (isDown); }
+    /** Message thread: a switch went down (forget a turn of an earlier hold) or up (put back an on/off the key knob was used under). */
+    void keyHoldEdge (int sw, bool isDown);
     std::atomic<bool> tempoFromLoop { false };
     juce::SpinLock tapLock;
     double lastTapMs = -1.0e9;

@@ -27,6 +27,7 @@ namespace gigrig
     - ENC 4 (SONG) is the song knob, the backup for Songbook Pro: a turn only browses the song list (it gives up
       after five seconds), a push loads the song shown, and a hold sets the loaded song's sounds afresh without
       touching the loops (Tom: the first slot to give away if a better job turns up). It needs setSongs().
+      While a harmony switch is held, a turn changes that harmony's key instead (EffectsRack::turnHeldHarmonyKey, Tom 17 Dec 2026).
     Guide: docs/bench-test.md, "What the knobs do". The engraving follows this list: docs/labels.md, "On the lid". */
 class BoardKnobs
 {

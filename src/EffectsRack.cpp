@@ -3,6 +3,7 @@
 #include "Pedal.h"
 #include "effects/Registry.h"
 #include "effects/amp/NamAmp.h"
+#include "effects/harmony/Harmony.h"
 
 #include <juce_events/juce_events.h>
 
@@ -183,6 +184,14 @@ bool EffectsRack::takePedal (int sw, bool isDown, bool stillHeld)
     // (Tom, 27 Nov 2026: bass on and electric off). Before 27 Nov 2026 only the first row did.
     bool taken = false;
 
+    if (! stillHeld)
+    {
+        noteSwitch (sw, isDown);
+
+        if (isDown)         // posted before the press's own work, so it runs first
+            juce::MessageManager::callAsync ([this, sw] { keyHoldEdge (sw, true); });
+    }
+
     for (int i = 0; i < numPedalAssigns; ++i)
     {
         const auto a = pedalAssign (i);
@@ -252,7 +261,92 @@ bool EffectsRack::takePedal (int sw, bool isDown, bool stillHeld)
         taken = true;
     }
 
+    if (taken && ! stillHeld && ! isDown)
+        juce::MessageManager::callAsync ([this, sw] { keyHoldEdge (sw, false); });
+
     return taken;
+}
+
+void EffectsRack::keyHoldEdge (int sw, bool isDown)
+{
+    if (sw < 0 || sw >= maxSwitches)
+        return;
+
+    if (isDown || ! keyTurnedInHold[(size_t) sw])
+    {
+        keyTurnedInHold[(size_t) sw] = false;
+        return;
+    }
+
+    // The key was changed under this press: undo what the press flipped (a slot, a chain, A/B, the toe switch).
+    keyTurnedInHold[(size_t) sw] = false;
+
+    for (int i = 0; i < numPedalAssigns; ++i)
+        if (const auto a = pedalAssign (i); a.sw == sw && pedalToggleState (a) >= 0)
+            doPedalAction (a);
+
+    if (onPedalAction != nullptr)
+        onPedalAction();
+}
+
+juce::String EffectsRack::turnHeldHarmonyKey (int clicks)
+{
+    if (! enabled.load() || clicks == 0)
+        return {};
+
+    for (int sw = 0; sw < maxSwitches; ++sw)
+    {
+        if (! switchDown[(size_t) sw].load())
+            continue;
+
+        for (int i = 0; i < numPedalAssigns; ++i)
+        {
+            const auto a = pedalAssign (i);
+
+            if (a.sw != sw || ! (a.action == 8 || isSlotAction (a.action)))
+                continue;
+
+            const int c = juce::jlimit (0, numChains - 1, a.chain);
+            auto& ch = chain (c);
+            const auto& slots = ch.model().slots;
+            int k = -1;
+
+            if (a.action == 8)
+            {
+                for (int s = 0; s < (int) slots.size(); ++s)
+                    if (slots[(size_t) s].type == "harmony")
+                    {
+                        k = s;
+                        break;
+                    }
+            }
+            else if (a.action - 10 < (int) slots.size() && slots[(size_t) (a.action - 10)].type == "harmony")
+            {
+                k = a.action - 10;
+            }
+
+            auto* fx = k >= 0 ? ch.effect (k) : nullptr;
+            const int p = fx != nullptr ? fx->paramIndex ("key") : -1;
+
+            if (p < 0)
+                continue;
+
+            const auto& keys = fx::Harmony::keyNames();
+            const int n = (int) keys.size();
+            const int was = juce::jlimit (0, n - 1, (int) std::lround (slots[(size_t) k].param ("key", 0.0f)));
+            const int key = ((was + clicks) % n + n) % n;
+            ch.setParam (k, p, (float) key);
+            dirty = true;
+            keyTurnedInHold[(size_t) sw] = true;
+
+            if (onPedalAction != nullptr)
+                onPedalAction();
+
+            return "Harmony key: " + juce::String (keys[(size_t) key]) + " (" + routing (c).name + ")";
+        }
+    }
+
+    return {};
 }
 
 bool EffectsRack::openTargetFor (const PedalAssign& a, int& chainOut, int& slotOut) const noexcept
@@ -275,6 +369,10 @@ bool EffectsRack::takePedalNow (int sw, bool isDown, double tapMs)
         return false;
 
     bool taken = false;
+    noteSwitch (sw, isDown);
+
+    if (isDown)
+        keyHoldEdge (sw, true);
 
     for (int i = 0; i < numPedalAssigns; ++i)
     {
@@ -297,6 +395,9 @@ bool EffectsRack::takePedalNow (int sw, bool isDown, double tapMs)
         if (onPedalAction != nullptr)
             onPedalAction();
     }
+
+    if (taken && ! isDown)
+        keyHoldEdge (sw, false);
 
     return taken;
 }

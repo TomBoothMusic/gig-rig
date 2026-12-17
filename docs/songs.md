@@ -276,9 +276,8 @@ looper clean); keeping them is a possible later improvement. A device scan (Devi
 
 ## Not built yet
 
-- The harmony key by hold-switch. A song sets the harmony's key with a `set` line. (The song knob itself is built since
-  6 Dec 2026, for the board's ENC 4: turn to browse, push to load, hold to set the sounds afresh; `docs/bench-test.md`,
-  "What the knobs do". Not tried on a real knob until Tom's test board is wired.)
+- (The harmony key by hold-switch is built since 17 Dec 2026: a harmony switch held and the SONG knob turned, `docs/bench-test.md`,
+  "What the knobs do". The song knob itself is built since 6 Dec 2026. Neither tried on a real knob until Tom's test board is wired.)
 - Songbook Pro's program changes have not reached the app from Tom's tablet yet (only the
   **Load that program** button and the self-test). The WIDI Jack needs a way into the laptop.
 - An expression pedal per song.

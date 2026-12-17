@@ -184,6 +184,10 @@ juce::String BoardKnobs::record()
 
 juce::String BoardKnobs::songTurn (int clicks, double nowMs)
 {
+    // A harmony switch held: the knob is the harmony's key (Tom, 17 Dec 2026), and the song list is left alone.
+    if (const auto key = engine.effects().turnHeldHarmonyKey (clicks); key.isNotEmpty())
+        return key;
+
     if (songs == nullptr || songs->numEntries() == 0)
         return "There are no songs to browse";
 
