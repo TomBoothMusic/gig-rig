@@ -82,7 +82,7 @@ GR.makeDemoRig = (data) =>
             { name: '2026-11-27 20-04-12', files: 12, min: 47.5, gb: 3.9, kept: false, copied: false, check: 5 },
             { name: '2026-11-21 19-31-40', files: 12, min: 132.0, gb: 10.8, kept: false, copied: true, check: 5 },
             { name: '2026-11-20 16-02-05', files: 7, min: 6.2, gb: 0.3, kept: true, copied: true, check: 5 }] };
-        vsc = { on: false, name: '', since: 0, len: 0 };
+        vsc = { on: false, name: '', since: 0, len: 0, from: 0, paused: false, at: 0, repeat: false, songs: [] };
         usb = { on: false, since: 0, names: [], result: '', ms: 6000 };
         // The safety net (docs/backup.md): the pretend USB stick holds two backups; the demo copies nothing.
         rig.state.backup = { pending: '', atStart: '', places: [
@@ -424,7 +424,15 @@ GR.makeDemoRig = (data) =>
             rig.changed = true;
         }
 
-        live.check = { on: vsc.on, name: vsc.name, pos: vsc.on && vsc.len > 0 ? Math.floor ((t - vsc.since) / 1000) % vsc.len : 0, len: vsc.len, missed: 0,
+        // The soundcheck controls (18 Dec 2026): the pretend recording holds three of the songs, a third each; Repeat starts a song again at its end.
+        if (vsc.on && vsc.repeat)
+        {
+            const m = checkSong (vsc.at), end = m + 1 < vsc.songs.length ? vsc.songs[m + 1].t : vsc.len;
+            if (checkPos (t) >= end) { vsc.from = vsc.songs[m].t; vsc.since = t; }
+        }
+        if (vsc.on) vsc.at = checkPos (t);
+        live.check = { on: vsc.on, name: vsc.name, pos: Math.floor (vsc.at), len: vsc.len, missed: 0, paused: vsc.paused, repeat: vsc.repeat, said: vsc.said || '',
+                       songs: vsc.on || vsc.paused ? vsc.songs : undefined, at: vsc.on || vsc.paused ? checkSong (vsc.at) : undefined,
                        loops: vsc.on && vsc.loops ? 'Made again as it plays: 6 looper presses, 48 kicks, 2 effect switch presses, all through the sound as it is now.' : '' };
         if (bk.on && t - bk.since >= bk.ms)
         {
@@ -562,7 +570,10 @@ GR.makeDemoRig = (data) =>
     // The recorder: a stand-in that keeps time and lists the files the rig would write. It writes nothing.
     const rec = { on: false, since: 0, sec: 0, files: 0, folder: '' };
     // The stand-ins for a virtual soundcheck and a copy to USB: they only count time.
-    let vsc = { on: false, name: '', since: 0, len: 0 }, usb = { on: false, since: 0, names: [], result: '', ms: 6000 };
+    const checkPos = (t) => vsc.len > 0 ? (vsc.from + (t - vsc.since) / 1000) % vsc.len : 0;
+    const checkSong = (pos) => { let m = 0; vsc.songs.forEach ((x, i) => { if (x.t <= pos + 0.01) m = i; }); return m; };
+    const checkGo = (m, said) => { vsc.from = vsc.songs[m].t; vsc.since = now(); vsc.at = vsc.from; vsc.on = true; vsc.paused = false; vsc.said = said || 'Playing song ' + (m + 1) + ' of ' + vsc.songs.length + ' (' + vsc.songs[m].song + ').'; return ok (vsc.said); };
+    let vsc = { on: false, name: '', since: 0, len: 0, from: 0, paused: false, at: 0, repeat: false, songs: [] }, usb = { on: false, since: 0, names: [], result: '', ms: 6000 };
     // The stand-in for a backup or a restore being read: it only counts time.
     let bk = { on: false, since: 0, ms: 4000, kind: '', place: '', name: '', result: '' };
     // The health list as RemoteApi::healthInputs and src/Health.cpp make it, for the pretend rig.
@@ -948,6 +959,9 @@ GR.makeDemoRig = (data) =>
         if (op === 'lock.set')          { if (c.on && lo.tracks.some ((t) => t.s === 1 || t.s === 2 || t.s === 3 || t.s === 5)) return { ok: false, error: 'A loop is being recorded. Finish it first, then lock: nothing could end it while the controls are locked.' };
                                           s.rig.locked = !! c.on; touch(); return ok(); }
         if (s.rig.locked && op !== 'report') return { ok: false, error: 'The rig is locked. Hold Unlock to carry on.' };
+        // Gig mode (18 Dec 2026, docs/gig-mode.md): the same list as GigMode::changesSetUp in src/GigMode.cpp. Keep the two in step.
+        if (op === 'gig.set')           { s.rig.gig = !! c.on; touch(); return ok (s.rig.gig ? 'Gig mode on: set-ups cannot be changed. Everything you play and mix with works as normal.' : 'Gig mode off: set-ups can be changed again.'); }
+        if (s.rig.gig && GR.gigRefuses (op, c)) return { ok: false, error: 'Gig mode is on, so set-ups cannot be changed. Turn it off on the Rig screen first.' };
         if (op === 'feet.pick')         { feet.pickUntil = c.on ? now() + 3000 : 0; return ok(); }
         if (op.startsWith ('bring.'))   return bringCommand (c);        // the Board check: nothing else on the pretend rig changes
         if (op === 'pedal')             { pedal (c.sw, !! c.down); return ok(); }
@@ -1230,13 +1244,39 @@ GR.makeDemoRig = (data) =>
                 const x = recOf (c.name);
                 if (! x) return fail ('There is no recording called "' + c.name + '".');
                 if (! (x.check > 0)) return fail ('This recording has no raw files, so it cannot be played back as a soundcheck.');
-                vsc = { on: true, name: x.name, since: now(), len: Math.max (1, Math.round (x.min * 60)), loops: c.loops !== false };
+                const len = Math.max (3, Math.round (x.min * 60)), names = st().songs.slice (0, 3).map ((y) => y.name);
+                vsc = { on: true, name: x.name, since: now(), len, loops: c.loops !== false, from: 0, paused: false, at: 0, repeat: false,
+                        songs: names.map ((song, i) => ({ t: Math.round (len * i / names.length), song })), said: '' };
                 return ok ('Playing ' + x.name + ' through the rig. (The demo only pretends: nothing is heard.)');
             }
             case 'check.stop':
-                if (! vsc.on) return fail ('No soundcheck is playing.');
-                vsc.on = false;
+                if (! vsc.on && ! vsc.paused) return fail ('No soundcheck is playing.');
+                vsc.on = false; vsc.paused = false; vsc.repeat = false;
                 return ok ('Stopped. The sockets hear what is plugged in again.');
+            // The soundcheck controls (18 Dec 2026): the same answers as src/SoundcheckDeck.cpp, on a pretend recording.
+            case 'check.pause':
+                if (vsc.paused) return fail ('It is already paused.');
+                if (! vsc.on) return fail ('No soundcheck is playing.');
+                vsc.at = checkPos (now()); vsc.on = false; vsc.paused = true; vsc.said = 'Paused. The sockets hear what is plugged in until Play.';
+                return ok (vsc.said);
+            case 'check.play':
+                if (! vsc.paused) return fail (vsc.on ? 'It is already playing.' : 'No soundcheck is paused.');
+                vsc.from = vsc.at; vsc.since = now(); vsc.on = true; vsc.paused = false; vsc.said = 'Playing on from where it was paused.';
+                return ok (vsc.said);
+            case 'check.song':
+            case 'check.next':
+            case 'check.prev':
+            {
+                if (! vsc.on && ! vsc.paused) return fail ('No soundcheck is playing.');
+                const pos = vsc.on ? checkPos (now()) : vsc.at, m = checkSong (pos);
+                const to = c.op === 'check.song' ? Number (c.n) : c.op === 'check.next' ? (m + 1) % vsc.songs.length : (m > 0 && pos - vsc.songs[m].t < 3 ? m - 1 : m);
+                if (! (to >= 0 && to < vsc.songs.length)) return fail ('There is no song ' + (Number (c.n) + 1) + ' in this recording.');
+                return checkGo (to);
+            }
+            case 'check.repeat':
+                vsc.repeat = c.on !== false;
+                vsc.said = vsc.repeat ? 'Repeat: this song starts again at its end.' : 'Repeat off: it plays on into the next song.';
+                return ok (vsc.said);
             case 'recs.keep':
             {
                 const x = recOf (c.name);

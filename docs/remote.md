@@ -762,7 +762,13 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `rec.start`, `rec.stop` | Start a recording, and stop it. Refused when it is already so |
 | `rec.set` | `key` (`main`, `mix`, `fx`: which mixes are written; `check`: the raw copy for a virtual soundcheck; `level`: the recording mix's level in dB; `phone`: the phone feed on or off; `phoneDb`: its level in dB, -40 to +12, kept by the rig and not the act, 14 Dec 2026), `value` |
 | `check.start` | `name` (a recording from the state's `recordings.list`), `loop` (round and round; left out = yes), `loops` (make the recording's looper presses, kicks, effect switch presses and pedal moves again; left out = yes): plays its raw files through the rig as a virtual soundcheck |
-| `check.stop` | Stops the soundcheck. Refused when none is playing |
+| `check.stop` | Stops the soundcheck, a paused one too. Refused when none is playing or paused |
+| `check.pause` | The soundcheck controls (18 Dec 2026, `src/SoundcheckDeck.h`, `docs/recording.md` "The soundcheck controls"): holds the place; the sockets hear what is plugged in. Refused when nothing plays |
+| `check.play` | Play after a pause: on from the place, or from the song's start if a loop had been started in that song. Refused when nothing is paused |
+| `check.next`, `check.prev` | The start of the next song (round to the first when going round); the start of this song, or the one before in a song's first three seconds |
+| `check.song` | `n` (from 0, an index into live `check.songs`): the start of that song |
+| `check.repeat` | `on`: this song plays to its end and starts again, until off |
+| `gig.set` | `on`: gig mode (`docs/gig-mode.md`). While on, every order that changes a saved set-up (`GigMode::changesSetUp`, the same list as `GR.gigRefuses` in `remote/core.js`) is refused with a sentence; the state's `rig.gig` says which |
 | `recs.keep` | `name`, `on`: a kept recording is never cleared or deleted |
 | `recs.delete` | `name`. Refused for a kept one, and for one that is being recorded or played |
 | `recs.clear` | `copied` (yes = only the ones copied to USB; no = all): deletes every recording that is not kept |

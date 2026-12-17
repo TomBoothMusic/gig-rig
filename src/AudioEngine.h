@@ -8,6 +8,7 @@
 #include "BluetoothChannel.h"
 #include "PreampControl.h"
 #include "Tuner.h"
+#include "GigMode.h"
 #include "Soundcheck.h"
 #include "SoundcheckDeck.h"
 #include "LoopReplay.h"
@@ -321,6 +322,8 @@ public:
 
     /** The carry lock (docs/carry-lock.md): every control locked while the sound carries on. */
     RigLock& rigLock() noexcept                     { return lockCore; }
+    /** Gig mode (docs/gig-mode.md): set-ups cannot be changed from the screens while it is on. */
+    GigMode& gigMode() noexcept                     { return gigCore; }
 
     /** The break music between sets (docs/break-music.md), and the knob that works it and the venue presets (ENC 5). */
     BreakMusic& breakMusic() noexcept               { return breakCore; }
@@ -469,6 +472,7 @@ private:
     Looper loopCore;
     double loopTrimMs = 0.0;
     RigLock lockCore;       // before the kick pad, which keeps a pointer to it
+    GigMode gigCore;
     KickPad kickCore;
     BreakMusic breakCore;
     PreampControl preampCore;       // the interface's preamp Gain, 48 V and Inst (7 and 11 Dec 2026): the Scarlett 4th gen on Linux, else none

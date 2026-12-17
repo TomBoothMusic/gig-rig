@@ -1013,8 +1013,9 @@ reaches for in a gig (his instruments, the main, tonight's monitor, Bluetooth), 
 menu away. A solo night and a duo night want different pages, so there can be several.
 
 - **What a bank is.** A name and up to eight faders, in the order you choose. Any channel, any
-  of the four reverbs and delays (its return), any output (Main, a monitor, a fill) and the
-  Bluetooth fader can go in one. There is room for four banks.
+  of the four reverbs and delays (its return), any output (Main, a monitor, a fill), the
+  Bluetooth fader and, since 18 Dec 2026 (Tom's yes), the **FOH** fader (first under Outputs) can go in one. There is
+  room for four banks. The file word for the FOH fader is `foh`; an older build leaves it out of the bank.
 - **A bank changes no sound.** It only says which faders the page draws together. The same
   fader in a bank and in Inputs, FX or Outputs is one fader: move it in either place.
 - **Making one.** On the phone or tablet page (or the board's screen): Mixer, **Banks**,

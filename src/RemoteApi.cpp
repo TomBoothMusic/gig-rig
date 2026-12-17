@@ -875,6 +875,7 @@ juce::var RemoteApi::state()
         r->setProperty ("buffer", engine.bufferSize());
         r->setProperty ("pedal", pedalInput.rc600Connected());
         r->setProperty ("locked", engine.rigLock().isLocked());     // the carry lock (docs/carry-lock.md)
+        r->setProperty ("gig", engine.gigMode().isOn());            // gig mode (docs/gig-mode.md)
         // What the screens call each of the rig's input sockets (src/InputPatch.h): ins[r] names rig socket r + 1 (the number in
         // every other part of the state), and inOrder lists the rig's sockets in the interface's own order, for any list to pick from.
         {
@@ -3202,6 +3203,23 @@ juce::var RemoteApi::command (const juce::var& c)
         engine.rigLock().noteTurnedAway();
         return failed ("The rig is locked. Hold Unlock to carry on.");
     }
+
+    // Gig mode (docs/gig-mode.md): the Rig screen's switch, and every order that would change a saved set-up refused while it is on.
+    if (op == "gig.set")
+    {
+        engine.gigMode().set ((bool) c.getProperty ("on", false));
+        engine.gigMode().saveTo (gigModeFile);
+        ++done;
+
+        if (onRigChanged != nullptr)
+            onRigChanged();
+
+        return ok (engine.gigMode().isOn() ? "Gig mode on: set-ups cannot be changed. Everything you play and mix with works as normal."
+                                           : "Gig mode off: set-ups can be changed again.");
+    }
+
+    if (const auto why = engine.gigMode().refuses (op, c); why.isNotEmpty())
+        return failed (why);
 
     // The rig's own Wi-Fi password (Tom, 13 Dec 2026; docs/rig-wifi.md): shown and changed ONLY on the rig's own screen. The
     // server marks a request that came from this computer with "_here" (and takes the word away from any other), so a tablet

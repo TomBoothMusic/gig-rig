@@ -655,6 +655,56 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                          && ! fine (cmd ("{\"op\":\"check.start\",\"name\":\"no such recording\"}")),
                        "remote: the page lists the recordings, starts and stops a virtual soundcheck, and a recording that is playing cannot be deleted (" + juce::JSON::toString (listNow(), true) + ")");
 
+                // The soundcheck controls (18 Dec 2026): pause, play, the songs, previous and next, Repeat.
+                {
+                    const bool started = fine (cmd ("{\"op\":\"check.start\",\"name\":" + q (recName) + "}"));
+                    const bool songs = api.live()["check"]["songs"].size() >= 1 && (int) api.live()["check"]["at"] == 0;
+                    const bool paused = fine (cmd ("{\"op\":\"check.pause\"}")) && (bool) api.live()["check"]["paused"] && ! (bool) api.live()["check"]["on"]
+                                          && api.live()["check"]["name"].toString() == recName && ! fine (cmd ("{\"op\":\"check.pause\"}"));
+                    const bool resumed = fine (cmd ("{\"op\":\"check.play\"}")) && (bool) api.live()["check"]["on"] && ! (bool) api.live()["check"]["paused"];
+                    const bool repeat = fine (cmd ("{\"op\":\"check.repeat\",\"on\":true}")) && (bool) api.live()["check"]["repeat"];
+                    const bool moved = fine (cmd ("{\"op\":\"check.song\",\"n\":0}")) && fine (cmd ("{\"op\":\"check.next\"}")) && fine (cmd ("{\"op\":\"check.prev\"}"))
+                                         && ! fine (cmd ("{\"op\":\"check.song\",\"n\":40}"));
+                    cmd ("{\"op\":\"check.pause\"}");
+                    const bool stopsPaused = fine (cmd ("{\"op\":\"check.stop\"}")) && ! (bool) api.live()["check"]["paused"] && ! (bool) api.live()["check"]["on"]
+                                               && ! fine (cmd ("{\"op\":\"check.play\"}")) && ! fine (cmd ("{\"op\":\"check.next\"}"));
+                    check (started && songs && paused && resumed && repeat && moved && stopsPaused,
+                           juce::String ("remote: the soundcheck controls pause and play, go to a song, the next and the previous, switch Repeat, and Stop ends a paused soundcheck too")
+                             + " (" + (started ? "" : "start ") + (songs ? "" : "songs ") + (paused ? "" : "pause ") + (resumed ? "" : "play ") + (repeat ? "" : "repeat ")
+                             + (moved ? "" : "move ") + (stopsPaused ? "" : "stop ") + ")");
+                }
+
+                // Gig mode (18 Dec 2026, Tom's yes): set-ups cannot be changed from the screens; playing and mixing work as normal.
+                {
+                    api.gigModeFile = root.getChildFile ("gig-mode.txt");
+                    const bool on = fine (cmd ("{\"op\":\"gig.set\",\"on\":true}")) && (bool) api.state()["rig"]["gig"] && engine.gigMode().isOn()
+                                      && api.gigModeFile.loadFileAsString().contains ("gig = on");
+                    const bool refused = ! fine (cmd ("{\"op\":\"mix.save\",\"kind\":\"act\",\"name\":\"Gig test\"}"))
+                                           && ! fine (cmd ("{\"op\":\"recs.delete\",\"name\":" + q (recName) + "}")) && listNow().size() == 1
+                                           && ! fine (cmd ("{\"op\":\"layout.save\"}")) && ! fine (cmd ("{\"op\":\"audio.rate\",\"fast\":true}"))
+                                           && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"socket\",\"value\":1}"))
+                                           && ! fine (cmd ("{\"op\":\"wifi.password\",\"password\":\"abcdefgh12\"}"))
+                                           && cmd ("{\"op\":\"mix.save\",\"kind\":\"act\",\"name\":\"Gig test\"}")["error"].toString().contains ("Gig mode");
+                    const bool plays = fine (cmd ("{\"op\":\"mix.foh\",\"key\":\"level\",\"value\":-3}")) && fine (cmd ("{\"op\":\"mix.foh\",\"key\":\"level\",\"value\":0}"))
+                                         && fine (cmd ("{\"op\":\"check.start\",\"name\":" + q (recName) + "}")) && fine (cmd ("{\"op\":\"check.stop\"}"))
+                                         && fine (cmd ("{\"op\":\"tuner.on\",\"on\":true}")) && fine (cmd ("{\"op\":\"tuner.on\",\"on\":false}"))
+                                         && fine (cmd ("{\"op\":\"pedal\",\"sw\":0,\"down\":false}"));
+                    const bool off = fine (cmd ("{\"op\":\"gig.set\",\"on\":false}")) && ! (bool) api.state()["rig"]["gig"] && api.gigModeFile.loadFileAsString().contains ("gig = off")
+                                       && engine.gigMode().turnedAway() >= 6;
+                    bool every = true;
+
+                    for (const auto* op : { "layout.save", "layout.try", "fx.switches", "fx.save", "song.new", "mix.save", "mix.forget", "mix.name", "mix.bank", "backup.restore", "wifi.password", "audio.open", "audio.tests" })
+                        every = every && GigMode::changesSetUp (op, {});
+
+                    for (const auto* op : { "pedal", "song.load", "mix.foh", "mix.muteIn", "mix.preset", "mix.param", "fx.param", "fx.preset", "check.start", "check.pause", "check.next", "rec.start", "tuner.on", "break.play", "lock.set", "knob", "report" })
+                        every = every && ! GigMode::changesSetUp (op, {});
+
+                    check (on && refused && plays && off && every,
+                           juce::String ("remote: gig mode refuses every order that changes a saved set-up (saving, Build, Switches, names, sockets, audio settings, the Wi-Fi password, deleting) with a sentence that says so, ")
+                             + "while the looper, faders, mutes, EQ, songs, the tuner, recording and the soundcheck controls work as normal; it is kept on the disk (" + (on ? "" : "on ") + (refused ? "" : "refused ")
+                             + (plays ? "" : "plays ") + (off ? "" : "off ") + (every ? "" : "list ") + ")");
+                }
+
                 const auto usb = root.getChildFile ("USB");
                 usb.createDirectory();
                 RecordingLibrary::drivesOverride = { usb };

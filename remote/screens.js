@@ -2350,6 +2350,12 @@ GR.screens.rig = (root) =>
     const startButton = h ('button', { class: 'choice go start-door', onclick: () => { GR.ui.rigPage = { kind: 'start' }; GR.render(); } },
         h ('b', { text: 'Start-up check' }), startWord);
 
+    // Gig mode (18 Dec 2026, Tom's yes; docs/gig-mode.md): set-ups cannot be changed while it is on. Not the carry lock.
+    const gigCard = h ('section', { class: 'card gig-card' },
+        h ('div', { class: 'row' }, h ('h2', { text: 'Gig mode' }),
+            GR.toggle (!! r.gig, (on) => GR.send ({ op: 'gig.set', on }).then (() => GR.render()), 'Gig mode')),
+        h ('p', { class: 'hint', text: r.gig ? 'On: nothing saved can be changed. Playing, faders, EQ, songs and soundcheck work.' : 'Off: set-ups can be changed.' }));
+
     // The Board check's door: the plywood test board, part by part (boardcheck.js). A workshop tool, so it sits low on the screen.
     const bringDoor = GR.boardCheckDoor();
 
@@ -2360,6 +2366,7 @@ GR.screens.rig = (root) =>
             h ('p', { class: 'hint', text: 'Loading a preset or a mixer set-up only says what would happen, because the demo does not have those files. Everything else can be changed, built, tried and saved, and is forgotten when the demo starts again.' }),
             h ('button', { class: 'btn', onclick: () => GR.ask ('Start the demo again from the beginning?', 'Start again', () => { GR.demoRig.reset(); GR.toast ('The demo is back at the start.'); }) }, 'Start the demo again')) : null,
         startButton,
+        gigCard,
         h ('section', { class: 'card' }, healthHead, healthList),
         histCard,
         backupCard,

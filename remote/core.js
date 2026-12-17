@@ -971,6 +971,18 @@ const tabs = [
 ];
 GR.placeColour = (tab) => (tabs.find ((t) => t.id === tab) || tabs[0]).colour;
 
+// Gig mode (18 Dec 2026, Tom's yes; docs/gig-mode.md): the orders that change a saved set-up, refused while it is on. The same
+// list as GigMode::changesSetUp in src/GigMode.cpp: keep the two in step (the demo uses this one). The Build and Switches
+// screens are closed while it is on; everything played and mixed with works as normal.
+const gigNever = ['layout.save', 'layout.saveAs', 'layout.forget', 'layout.try', 'feet.pick', 'fx.switches', 'fx.keepSwitches', 'fx.forgetSwitches',
+    'song.new', 'song.keep', 'song.program', 'song.looper', 'fx.save', 'fx.update', 'fx.add', 'fx.remove', 'fx.move', 'fx.swap', 'fx.stack', 'fx.text', 'fx.enabled',
+    'mix.save', 'mix.forget', 'mix.name', 'mix.keepFx', 'mix.bank', 'mix.order', 'mix.on', 'recs.delete', 'recs.clear',
+    'backup.restore', 'wifi.password', 'spare.mark', 'recover.keep', 'clock.shift', 'clock.reset', 'bright.set', 'pages.set', 'pages.mode', 'pages.forget'];
+GR.gigRefuses = (op, c) => op.startsWith ('audio.') || gigNever.includes (op)
+    || (op === 'mix.ch' && ['socket', 'link', 'iem'].includes (c && c.key)) || (op === 'mix.out' && ['socket', 'mono'].includes (c && c.key));
+GR.gigOn = () => !! (GR.state && GR.state.rig && GR.state.rig.gig);
+const gigClosed = ['build', 'switches'];
+
 let liveHead = null, adjRead = null;
 
 function frame()
@@ -995,12 +1007,14 @@ function frame()
     // The FOH mute (live "fohMute", 10 Dec 2026): a red chip on every screen while everything to the audience is muted. A tap brings it back.
     const fohMute = h ('button', { class: 'tag warn-chip bad in-mute', hidden: true, title: 'The main mix and the fills are muted, break music too. Tap to bring them back.',
                                    onclick: () => GR.send ({ op: 'mix.foh', key: 'mute', value: false }).then (() => GR.render()) }, 'FOH MUTED');
+    // Gig mode (18 Dec 2026): a quiet chip on every screen while set-ups cannot be changed. A tap opens the Rig screen, where it is switched.
+    const gig = h ('button', { class: 'tag gig-chip', hidden: true, title: 'Gig mode: set-ups cannot be changed. Switch it on the Rig screen.', onclick: () => GR.go ('rig', true) }, 'GIG');
     const warn = h ('button', { class: 'tag warn-chip', hidden: true, onclick: () => { if (liveHead.warnText) GR.toast (liveHead.warnText, liveHead.warnLevel === 2, 8000); GR.go ('rig', true); } });
 
     app.replaceChildren (
         h ('header', { class: 'top' },
             h ('div', { class: 'top-left' }, dot, song),
-            h ('div', { class: 'top-right' }, howl, inMute, fohMute, warn, adjRead, tempo, beat, dim, clock, GR.demo ? h ('button', { class: 'tag demo', onclick: () => GR.go ('rig') }, 'DEMO') : null)),
+            h ('div', { class: 'top-right' }, howl, inMute, fohMute, warn, gig, adjRead, tempo, beat, dim, clock, GR.demo ? h ('button', { class: 'tag demo', onclick: () => GR.go ('rig') }, 'DEMO') : null)),
         h ('div', { id: 'banner', class: 'banner', hidden: true }),
         h ('main', { id: 'main' }),
         h ('nav', { class: 'tabs', 'aria-label': 'Screens' }, tabs.map ((t) =>
@@ -1009,7 +1023,7 @@ function frame()
         h ('div', { id: 'sheets' }),
         h ('div', { id: 'toast', class: 'toast', role: 'status' }));
 
-    liveHead = { beat, tempo, song, dot, beats: 0, clock, warn, inMute, fohMute, howl, warnText: '', warnLevel: 0, dim, dimWord: '' };
+    liveHead = { beat, tempo, song, dot, beats: 0, clock, warn, inMute, fohMute, howl, gig, warnText: '', warnLevel: 0, dim, dimWord: '' };
 }
 
 // A screen's own pages (a switch, a strip, an effect, a recording) live in these. A tap on a screen's tile or button opens
@@ -1093,6 +1107,7 @@ GR.openEffectOnHold = openEffectOnHold;
 
 GR.go = (tab, home) =>
 {
+    if (GR.gigOn() && gigClosed.includes (tab)) { GR.toast ('Gig mode is on: Build and Switches are closed. Turn it off on the Rig screen.', true); return; }
     if (home) subPages.forEach ((k) => { GR.ui[k] = null; });
     GR.ui.tab = tab;
     GR.remember ('tab', tab);
@@ -1121,7 +1136,9 @@ GR.render = (force) =>
     if (! force && (GR.dragging > 0 || typing)) { renderOwed = true; return; }
     renderOwed = false;
 
-    document.querySelectorAll ('.tab').forEach ((b) => b.classList.toggle ('on', b.dataset.tab === GR.ui.tab));
+    if (GR.gigOn() && gigClosed.includes (GR.ui.tab)) GR.ui.tab = 'looper';     // gig mode switched on with Build or Switches open
+    document.querySelectorAll ('.tab').forEach ((b) => { b.classList.toggle ('on', b.dataset.tab === GR.ui.tab); b.classList.toggle ('gig-shut', GR.gigOn() && gigClosed.includes (b.dataset.tab)); });
+    liveHead.gig.hidden = ! GR.gigOn();
     document.getElementById ('app').dataset.screen = GR.ui.tab;
     document.getElementById ('app').style.setProperty ('--place', GR.placeColour (GR.ui.tab));
     GR.adj.items.clear();
@@ -1196,6 +1213,81 @@ GR.drawLock = () =>
 document.addEventListener ('focusout', () => { setTimeout (() => { if (renderOwed) GR.render(); }, 50); });
 window.addEventListener ('pointerup', () => { setTimeout (() => { if (renderOwed && GR.dragging === 0) GR.render(); }, 80); });
 
+// ---- the soundcheck controls (18 Dec 2026, Tom: "a hovering widget ... play, pause, next"; docs/recording.md, "The soundcheck controls") ----
+// A small panel that floats over every screen while a virtual soundcheck plays or is paused, so the EQ (even popped out full screen)
+// stays open beside it. Dragged by its top line to anywhere; the place is remembered on this screen. What each button does is the
+// rig's (src/SoundcheckDeck.h): this only draws and sends check.* orders. The song line opens the recording's songs to pick one.
+let checkDeckUi = null;
+function drawCheckDeck (c)
+{
+    const show = !! (c && (c.on || c.paused));
+    if (! show) { if (checkDeckUi) checkDeckUi.el.hidden = true; return; }
+
+    if (! checkDeckUi)
+    {
+        const send = (o) => GR.send (o, true);
+        const btn = (text, label, onclick, cls) => h ('button', { class: 'deck-btn' + (cls ? ' ' + cls : ''), 'aria-label': label, title: label, onclick }, text);
+        const grip = h ('div', { class: 'deck-grip' }, h ('span', { class: 'deck-title', text: 'Soundcheck' }),
+            btn ('\u2715', 'Stop the soundcheck', () => send ({ op: 'check.stop' }), 'deck-stop'));
+        const song = h ('button', { class: 'deck-song', onclick: () => { checkDeckUi.open = ! checkDeckUi.open; checkDeckUi.songsKey = ''; drawCheckDeck (GR.live && GR.live.check); } });
+        const time = h ('span', { class: 'deck-time' });
+        const list = h ('div', { class: 'deck-list', hidden: true });
+        const play = btn ('\u25b6', 'Play', () => send ({ op: checkDeckUi.paused ? 'check.play' : 'check.pause' }), 'deck-play');
+        const rpt = btn ('Rpt', 'Repeat this song', () => send ({ op: 'check.repeat', on: ! checkDeckUi.repeat }), 'deck-rpt');
+        const el = h ('div', { id: 'checkdeck', class: 'check-deck', role: 'group', 'aria-label': 'Soundcheck controls' },
+            grip, h ('div', { class: 'deck-line' }, song, time), list,
+            h ('div', { class: 'deck-row' }, btn ('\u23ee', 'Previous song', () => send ({ op: 'check.prev' })), play, btn ('\u23ed', 'Next song', () => send ({ op: 'check.next' })), rpt));
+        checkDeckUi = { el, song, time, list, play, rpt, open: false, songsKey: '', paused: false, repeat: false };
+        document.body.append (el);
+
+        // Dragged by its top line; kept inside the screen; the place remembered on this screen only.
+        const place = (x, y) =>
+        {
+            const w = el.offsetWidth || 220, hgt = el.offsetHeight || 120;
+            x = GR.clamp (x, 0, Math.max (0, window.innerWidth - w)); y = GR.clamp (y, 0, Math.max (0, window.innerHeight - hgt));
+            el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = 'auto'; el.style.bottom = 'auto';
+            return [x, y];
+        };
+        const kept = GR.recall ('deckAt', null);
+        if (kept && kept.length === 2) requestAnimationFrame (() => place (kept[0], kept[1]));
+        let from = null;
+        grip.addEventListener ('pointerdown', (ev) =>
+        {
+            if (ev.target.closest ('button')) return;
+            const r = el.getBoundingClientRect();
+            from = [ev.clientX - r.left, ev.clientY - r.top];
+            grip.setPointerCapture (ev.pointerId);
+            ev.preventDefault();
+        });
+        grip.addEventListener ('pointermove', (ev) => { if (from) place (ev.clientX - from[0], ev.clientY - from[1]); });
+        const drop = () => { if (! from) return; from = null; const r = el.getBoundingClientRect(); GR.remember ('deckAt', place (r.left, r.top)); };
+        grip.addEventListener ('pointerup', drop);
+        grip.addEventListener ('pointercancel', drop);
+    }
+
+    checkDeckUi.el.hidden = false;
+    checkDeckUi.paused = !! c.paused;
+    checkDeckUi.repeat = !! c.repeat;
+    const songs = c.songs || [], at = c.at || 0, here = songs[at];
+    const clock = (sec) => Math.floor (sec / 60) + ':' + String (Math.floor (sec % 60)).padStart (2, '0');
+    checkDeckUi.song.textContent = (songs.length > 1 ? (at + 1) + '/' + songs.length + ' ' : '') + (here && here.song ? here.song : c.name);
+    checkDeckUi.time.textContent = clock (c.pos || 0) + ' / ' + clock (c.len || 0);
+    checkDeckUi.play.textContent = c.paused ? '\u25b6' : '\u275a\u275a';
+    checkDeckUi.play.setAttribute ('aria-label', c.paused ? 'Play' : 'Pause');
+    checkDeckUi.play.classList.toggle ('on', ! c.paused);
+    checkDeckUi.rpt.classList.toggle ('on', !! c.repeat);
+    checkDeckUi.el.classList.toggle ('paused', !! c.paused);
+
+    const key = checkDeckUi.open + JSON.stringify (songs) + at;
+    if (key !== checkDeckUi.songsKey)
+    {
+        checkDeckUi.songsKey = key;
+        checkDeckUi.list.hidden = ! checkDeckUi.open || songs.length < 2;
+        checkDeckUi.list.replaceChildren (...(checkDeckUi.open ? songs.map ((x, i) => h ('button', { class: 'deck-pick' + (i === at ? ' on' : ''),
+            onclick: () => { checkDeckUi.open = false; GR.send ({ op: 'check.song', n: i }, true); } }, (i + 1) + '. ' + (x.song || 'Start') + ' \u00b7 ' + clock (x.t))) : []));
+    }
+}
+
 function liveTick()
 {
     const l = GR.live, lo = l.looper, s = GR.state;
@@ -1242,6 +1334,7 @@ function liveTick()
     if (GR.dimCover) GR.dimCover.style.opacity = String (dm ? GR.clamp (1 - (dm.page || 100) / 100, 0, 0.9) : 0);
 
     followFeet (l.feet);
+    drawCheckDeck (l.check);
     if (GR.strobe) GR.strobe.follow (l);
     if (GR.onLive) GR.onLive (l);
 }

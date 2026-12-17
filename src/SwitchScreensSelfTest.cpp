@@ -423,6 +423,41 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
                && screens.face (4).tile.border == colours::bass && screens.face (3).tile.border == colours::acoustic,
                "switch screens: the chain colours are red vocal, yellow acoustic, blue electric, orange bass, purple stomp and green duo, taken from the chain's name");
 
+        // Kept with the gear pictures (Tom, 18 Dec 2026: "the same effects on different chains, so I'll need to know which chain it's on"): an
+        // effect switch's whole outer ring is its chain's colour, on and off, with its gear picture drawn inside it.
+        {
+            bool ringKept = true;
+            juce::String odd;
+
+            for (const int toggle : { 0, 1 })
+            {
+                in.effect[4].toggle = toggle;
+                screens.update (in);
+                const auto t = screens.face (4).tile;
+                const auto dots = dotsOf (t, false);
+                bool hasPicture = false;
+
+                for (int i = 0; i < t.numItems; ++i)
+                    hasPicture = hasPicture || t.items[i].kind == itemPedal;
+
+                bool ring = t.borderWidth > 0 && t.border == colours::bass && hasPicture;
+
+                for (int k = 0; k < side && ring; ++k)
+                    ring = dots[(size_t) k] == colours::bass && dots[(size_t) ((side - 1) * side + k)] == colours::bass
+                        && dots[(size_t) (k * side)] == colours::bass && dots[(size_t) (k * side + side - 1)] == colours::bass;
+
+                if (! ring)
+                    odd << (toggle ? "on " : "off ");
+
+                ringKept = ringKept && ring;
+            }
+
+            in.effect[4].toggle = 1;
+            screens.update (in);
+            check (ringKept, "switch screens: with the gear pictures the chain colour border stays, all round the tile, on and off (Tom, 18 Dec 2026)"
+                               + (odd.isEmpty() ? juce::String() : " (not: " + odd + ")"));
+        }
+
         const auto& h = screens.face (1).tile;
         check (h.background == colours::black && h.border == colours::vocal && firstWords (h) == "Harmony" && h.numItems == 3 && juce::String (h.items[2].text) == "Key of G"
                  && h.items[0].kind == itemPedal && h.items[0].pedalKind == gearKind ("harmony"),
