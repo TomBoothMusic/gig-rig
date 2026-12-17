@@ -129,8 +129,8 @@ KickPadPanel::KickPadPanel (AudioEngine& engineToUse)
     lengthSlider.setRange (0.03, 0.2, 0.005);
     lengthSlider.onValueChange = [this] { engine.kick().setLength ((float) lengthSlider.getValue()); saveSettings(); };
     style::body (widthLabel, "Width");
-    setUpSlider (widthSlider, 0.0, 1.0, kick.getWidth(), {});
-    widthSlider.setRange (0.0, 1.0, 0.05);
+    setUpSlider (widthSlider, 0.0, 0.5, kick.getWidth(), {});
+    widthSlider.setRange (0.0, 0.5, 0.01);      // the useful part: Tom's sound sits at 0.20, and 0.30 is already hollow
     widthSlider.onValueChange = [this] { engine.kick().setWidth ((float) widthSlider.getValue()); saveSettings(); };
 
     style::body (soundLabel, "Sound");

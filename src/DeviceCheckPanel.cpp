@@ -95,6 +95,7 @@ void DeviceCheckPanel::runScan()
     reportView.setText (text, false);
     reportView.setCaretPosition (0);
 
+    inputsOpened = inputsLookedAt = MidiMonitor::inputsPresent();
     const auto opened = midiMonitor.openAllInputs();
     appendMidiLines ({ opened.isEmpty() ? juce::String ("No MIDI inputs to listen to.")
                                         : "Listening to: " + opened.joinIntoString (", ") });
@@ -110,6 +111,7 @@ void DeviceCheckPanel::runScan()
 
 void DeviceCheckPanel::listenAgain()
 {
+    inputsOpened = inputsLookedAt = MidiMonitor::inputsPresent();
     const auto opened = midiMonitor.openAllInputs();
     appendMidiLines ({ opened.isEmpty() ? juce::String ("No MIDI inputs to listen to.")
                                         : "Listening again to: " + opened.joinIntoString (", ") });
@@ -139,6 +141,19 @@ void DeviceCheckPanel::timerCallback()
 {
     if (scanCountdown > 0 && --scanCountdown == 0)
         runScan();
+
+    // Once a second: a MIDI device plugged in, unplugged or restarted (the Teensy after a new program)
+    // is listened to again by itself, once the list has settled. Nothing changes, nothing is reopened.
+    if (scanCountdown == 0 && ++untilLook >= timerHz)
+    {
+        untilLook = 0;
+        const auto now = MidiMonitor::inputsPresent();
+
+        if (MidiMonitor::shouldOpenAgain (inputsOpened, inputsLookedAt, now))
+            listenAgain();
+        else
+            inputsLookedAt = now;
+    }
 
     appendMidiLines (midiMonitor.takeLines());
 }

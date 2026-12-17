@@ -271,6 +271,14 @@ juce::String runSelfTest (bool& passed)
     check (MidiMonitor::describe (juce::MidiMessage::programChange (1, 10)) == "Program change 11 (channel 1)",
            "program change is shown counting from 1");
 
+    {
+        const juce::StringArray opened { "24:0 Gig Rig Controller MIDI 1", "28:0 SPD-1K" }, without { "28:0 SPD-1K" }, back { "32:0 Gig Rig Controller MIDI 1", "28:0 SPD-1K" };
+        check (! MidiMonitor::shouldOpenAgain (opened, opened, opened), "MIDI: nothing changed, nothing is opened again");
+        check (! MidiMonitor::shouldOpenAgain (opened, opened, without), "MIDI: a device gone for one look is waited on");
+        check (MidiMonitor::shouldOpenAgain (opened, without, without) && MidiMonitor::shouldOpenAgain (without, back, back),
+               "MIDI: a device that goes, or comes back as a new one (the Teensy after a new program), is listened to again once the list settles");
+    }
+
     // --- Latency probe: find a ping in a recording ----------------------------
     {
         const double rate = 48000.0;

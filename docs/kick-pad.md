@@ -52,7 +52,7 @@ still sends the same thing.
 | Click | How much beater click the kick has. A soft hit always has less than a hard one. |
 | Pitch | Built-in kick only: the note the drum settles on. 55 Hz sits under the bass guitar. |
 | Length | Built-in kick only: how long the drum rings, from 0.03 to 0.20 seconds. Shorter is tighter. |
-| Width | Built-in kick only: how broad the drum's note is, 0 to 1. 0 is one pure note (every build before 17 Dec 2026). More adds a ring of noise tuned to the same note, so the peak on the RTA is broader with its top in the same place. Starts at 0.30 (Tom: "a bit broader, it sounds too sine-wave-like"). |
+| Width | Built-in kick only: how broad the drum's note is, 0 to 1. 0 is one pure note (every build before 17 Dec 2026). More adds a ring of noise tuned to the same note, so the peak on the RTA is broader with its top in the same place. Starts at 0.20, where Tom settled on build 503 (0.30 sounded a bit hollow). The slider goes 0 to 0.50 in steps of 0.01; a saved setting above that still works. |
 | Sound | The built-in kick, or a recording of your own (below). |
 | Plays on | Where the kick goes. **Socket 10** (how it starts): the kick joins that socket as a stomp box plugged in there would, so the mixer's Stomp channel plays it, with its EQ and compressor, and the looper can record it. A pair of returns: straight out, never looped. |
 
@@ -178,7 +178,10 @@ step. The SPD::ONE and the board's pad can be plugged in together and both play.
 
 1. Load the newest `GigRig-Controller-Test.hex` onto the Teensy (bench test page, "Get the
    Teensy ready"). An older one still plays, but cannot be set from the app.
-2. Plug the Teensy into the computer. On the **Device check** tab click **Scan again**.
+2. Plug the Teensy into the computer. Within about two seconds the app finds it by itself (since
+   the build from PR 205: it looks at the MIDI devices once a second and listens again when the list
+   changes and settles, so a Teensy loaded with a new program needs no restart and no click). On an
+   older build, click **Scan again** on the **Device check** tab.
 3. On the **Kick pad** tab, the row that starts **Board's pad** should now say
    **Controller connected** at its right-hand end. Leave **Piezo pad** on **Off**.
 4. Stomp on the pad. The kick plays, and each hit shows in **The last hits** with
@@ -257,7 +260,7 @@ switched on; the sockets between the interface's last and the kick's are empty.
   runs. Change the pad's behaviour there, not in `firmware/bench-test/src/main.cpp`. A
   controller with an older program is still out there on Tom's bench: add new controller
   numbers, never give an old one a new meaning. The app opens a MIDI output only for the
-  controller (`KickPadPanel::midiOpened`, after each Scan again), and only to send the two levels.
+  controller (`KickPadPanel::midiOpened`, after each Scan again, and when `DeviceCheckPanel`'s once-a-second look sees the MIDI inputs change and settle: `MidiMonitor::shouldOpenAgain`), and only to send the two levels.
   `kick-pad.txt` gained `boardPad`, `boardFrom`, `boardFull` (on Tom's disk: never rename).
 - Logic: `src/KickPad.*` (no screen). Screen: `src/KickPadPanel.*`. Checks: `src/KickPadSelfTest.cpp`.
 - MIDI reaches it from `MainComponent` (the same place the pedal gets it). Hits cross to the

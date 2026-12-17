@@ -56,6 +56,8 @@ private:
     juce::String text;
     int scanCountdown = 0;      // timer ticks until a requested scan runs
     int midiLineCount = 0;
+    juce::StringArray inputsOpened, inputsLookedAt;     // the MIDI inputs at the last open, and at the last look
+    int untilLook = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DeviceCheckPanel)
 };
