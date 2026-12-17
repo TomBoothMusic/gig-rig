@@ -247,10 +247,32 @@ Kept on purpose: all the code, the RC-600 song import (`tools/`, `docs/songs.md`
 RC-600 numbers (song files on Tom's disk). **Remove for good only after the new rig has done a few
 gigs and Tom says so**; then also the RC-600 view of the switch pages and `rcMemory` lines.
 
-## Open work and known issues on 9 Dec 2026
+## Open work and known issues (refreshed 17 Dec 2026)
 
 Project memory and the run sheet are the live lists; this is the picture on the day of writing.
-Latest build seen published: **build-370** (updated 12 Dec 2026 for the Scarlett lines below: **build-435**).
+Latest build seen published: **build-513** (17 Dec 2026). From 19 Dec 2026 Tom's heavy-use subscription ends and later
+chats are likely Opus with less usage: read "If you are short on usage" below, and keep this list true.
+
+**The week of 14 to 17 Dec 2026, in short:**
+
+- **The CQ12T is retired** (Tom, 14 Dec: never again). Test only on the Scarlett and the W1. The app still knows a CQ by
+  its name; leave that code alone, but plan nothing on it.
+- **The board's kick pad is proven on the bench** (17 Dec, Teensy on the W1, builds 487 to 511): moved to pin 22 because pin
+  14 beside the screens' clock counted every redraw as a hit; three readings in a row to count, a ring guard, a soft hit never
+  cuts a harder one. Tom leans to the bare piezo disc (undecided). Still open: rubber, mounting on the real plate, refitting
+  the strength curve, and ignoring the pad for a moment after a footswitch closes. `docs/kick-pad.md`.
+- **A pad pin held up by a fault** gives one kick at most, and the board program runs on a half-wired board (PR 209,
+  17 Dec; `docs/bench-test.md`, "The plywood test board").
+- **Footswitch screen gear pictures** (PR 204 = build 511): 45 simple drawings and Tom's own gear names. **Since PR 208 the
+  app sends the pictures to the controller** when it says hello (command 5, `SentPictures` in `firmware/shared/SwitchTile.*`),
+  so a new effect's picture needs no new controller program. Trap: the controller keeps them in about 90 kB of DMAMEM; the
+  whole set is 1,097 shapes against room for 3,072. `docs/switch-screens.md`, "The gear pictures".
+- **The harmony's key from the board** (PR 207 = build 513): hold a harmony switch and turn SONG. Untried by Tom.
+- **One switch screen on the bench showed no picture** (backlight on). PR 199 = build 491 re-sends the screen's start-up
+  slowly and adds `teensy-load.sh finder`; Tom's retest is owed. Until a screen draws, nothing about the screens is proven.
+- **Loading the Teensy from the W1 works** (`linux/teensy-load.sh`, 16 Dec; the first write can fail, a retry works; the
+  app now notices a reloaded controller by itself, build 511).
+- **The Newhaven main screen** arrives about 21 Dec: the arrival page and run sheet step `newhaven-bench` say what to do.
 
 - **The live picture (RTA), redrawn 16 Dec 2026, not seen on real sound by Tom.** 241 points, the slow picture as a filled
   shape and the quick one as a line over it, Peak chip; `docs/remote.md`, "The live picture, redrawn"; run sheet `rta-look`.
@@ -288,14 +310,14 @@ Latest build seen published: **build-370** (updated 12 Dec 2026 for the Scarlett
   the turn, the dimming wire. Trap: the W1 has one HDMI socket.
 - **Loading the Teensy from the W1** (15 Dec 2026): `linux/teensy-load.sh` fetches the board program of the build
   running now and loads it with PJRC's `teensy_loader_cli` (installs it and PJRC's udev rule once, each asked first).
-  Untried on the W1 and on a Teensy.
+  Worked on the W1 with the bench Teensy, 16 Dec 2026.
 - **Not yet on real hardware:** the plywood test board and the board check, the footswitch
-  screens (bench and sun tests), the board's kick pad, the page turner, screen dimming, Bluetooth
+  screens (bench and sun tests; one screen has not drawn yet), the page turner, screen dimming, Bluetooth
   on its own fader, the rebuilt chord bass played live, crash recovery mid-set.
 - **The Amp capture tab's Mic on a cab, Match level and room-noise check (13 Dec 2026)**: not tried on real gear; low
   priority (Tom: rarely used). While a capture plays, the rig now plays nothing else (every other output silent). `docs/effects.md`, "A real amp with a microphone".
 - **The Scarlett 18i16 is the rig's interface (bought 11 Dec 2026, on the W1; Tom 12 Dec: "I'll be using the Scarlett from now
-  on").** The CQ12T is now only the laptop's test interface; the app still knows a CQ by its name (`deviceIsCQ`).
+  on").** The CQ12T is retired (14 Dec 2026); the app still knows a CQ by its name (`deviceIsCQ`).
   **Proven on the W1** (builds 424 to 433): 96 kHz / 64 = 5.2 ms there and back with no glitches (Tom's standard; fallback
   48 kHz / 32 = 5.1 ms), Gain and Inst from the app, the input layout, the emergency rate switch (order `audio.rate`) and the
   output routing (`ScarlettPreamps::routeOutputs`: analogue outputs 1 to 8 play PCM 1 to 8, a change on the unit is put back
@@ -316,9 +338,9 @@ Latest build seen published: **build-370** (updated 12 Dec 2026 for the Scarlett
   Auto Gain (`PreampControl::autoGain`, `watchAuto`) sends that input no Gain while it listens and takes the unit's Gain into the act when it ends.
   `docs/mixer.md`, "Gain, 48V and Inst on the Scarlett". The output sockets: `docs/mixer.md`, "The output sockets".
 - **Enclosure:** Rev C drawings are in the project files (final round 11 Dec 2026 with the 10.1 inch screen,
-  battery tray added 13 Dec, 18 parts; `rev-c/README.txt` there). A quote request went to one laser cutter
-  on 11 Dec with the 17-part set; Tom (13 Dec) waits for their reply and sends the battery version only
-  with the final design, if he takes their quote. Do not send them revisions unasked.
+  battery tray added 13 Dec, 18 parts; `rev-c/README.txt` there). The first laser cutter asked (11 Dec) never
+  answered; on 15 Dec a shortlist of others was made and Tom uploads the files himself. Do not send anyone
+  revisions unasked. Bracket sizes and the stripboard fixings wait on the ply board's measurements.
 - **Battery inside: fitted LATER** (Tom, 13 Dec 2026). The rig is built and gigged on mains first, and the
   pack drops in afterwards with no rework. Any build or assembly steps written for the enclosure **must
   include the "ready for battery" items**: tray E29, its base holes, the front air slots and the BATT hole

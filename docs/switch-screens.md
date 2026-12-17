@@ -90,10 +90,20 @@ with his names in the project files, `switch-screens/gear-pictures-2026-12-17.pn
   the header. No words, names or logos in a picture: Tom's names go under it, from his own file.
 - **How it travels:** as a pedal item, kind `firstGearKind` (16) plus the picture's place in the list. The
   message is the one the controller already reads. **Only ever add pictures at the end of the list.**
-- **The controller draws them, so it needs a program built after 17 Dec 2026** (load it with
-  `linux/teensy-load.sh`). Nothing about how the controller listens, reads switches or talks changed:
-  only its drawing. An older program draws its plain stomp box for a picture it does not know, in
-  the effect's colours, which the app still sends for that reason.
+- **The app sends them to the controller** (Tom, 17 Dec 2026: so a new effect's picture never needs the controller's
+  program loaded again). A controller program from after build 511 answers "are you there?" with two more figures:
+  that it keeps sent pictures, and how many it holds. Whenever it holds fewer than the app has (it was just plugged
+  in, or it lost power), the app sends its whole set, about 260 messages, in about a second (`SwitchScreens::sendPictures`,
+  message `commandPicture`, the store `SentPictures` in `firmware/shared/SwitchTile.*`). Each picture goes in pieces of up to
+  eight shapes, with every number exact, so a sent picture is drawn dot for dot as the app draws it (a check). A sent
+  picture is drawn in place of the controller's own copy of the same number, and a number it has no copy of is drawn
+  from what was sent. The store has room for 3,072 shapes (the 45 pictures take 1,097) and is lost at power-off.
+  If three sets in a row are not kept, the app stops sending and the report says so (unplug and plug in again).
+  The report's Switch screens part has a **Gear pictures:** line.
+- **A controller program from before that** (build 511 and older) keeps its own built-in pictures and is sent none:
+  load the newest program once with `linux/teensy-load.sh` and every picture after that comes from the app.
+  An older program still draws its plain stomp box for a picture it does not know, in the effect's colours, which
+  the app still sends for that reason.
 - **A shape is drawn only when the effect is on, only when off, or always**: that is how a lamp lights and a
   meter's window glows.
 - The plain stand-ins (stomp, rocker, rack, amp, slider box, kinds 0 to 4) stay, for older programs and the
@@ -109,8 +119,6 @@ with his names in the project files, `switch-screens/gear-pictures-2026-12-17.pn
   the bench's three screens still show the switches picked on the tab. SW 8 shows **Tuner**
   (purple when on) and SW 9 **Tap** with the tempo, unless the song's effects take them.
 - **Secondary jobs** (hold and double-press) are not shown, by Tom's choice: he plays those from memory. Since 6 Dec 2026 a hold on an effect switch opens that effect's page on the board's screen (`docs/remote.md`).
-- **Pictures sent from the computer**, so a new picture would need no new controller program. Today a new
-  picture means loading the new program once (one command). The messages have room for new kinds of item.
 - **Pictures for the looper switches**: they stay words and colours, the RC-600's way (Tom, 28 Nov 2026).
 - **The bass switch** as a job of its own: SW 7 is CTL3, which songs give the bass (an effects row).
 

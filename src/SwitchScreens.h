@@ -148,6 +148,14 @@ public:
 
     int messagesSent() const noexcept                   { return sent; }
 
+    /** The gear pictures (17 Dec 2026): sent to a controller that keeps them, the whole set whenever it says it holds
+        fewer than this app has (after a power-off, or a first plug-in), so new pictures never need its program loaded
+        again. How many whole sets have gone out since the output was opened, and whether the app gave up after three
+        sets in a row that the controller did not keep. */
+    int pictureSetsSent() const noexcept                { return pictureSets; }
+    bool picturesGaveUp() const noexcept                { return pictureGiveUp; }
+    juce::String picturesLine() const;
+
     /** One line for the tab. */
     juce::String statusLine() const;
     juce::String reportText() const;
@@ -182,6 +190,8 @@ private:
     void followUndo (const Inputs&);
     void send (const uint8_t* body, int length);
     void lookForController();
+    void sendPictures (uint8_t* body, juce::uint32 time);
+    void forgetPictures();
 
     Settings now;
     std::array<Face, numPedalSwitches> faces;
@@ -206,6 +216,9 @@ private:
     int sentShow = -1, sentPage = -1;
     bool taken = false;
     std::array<tile::Tile, tile::maxScreens> takenTiles;
+    bool picturesOwed = false, pictureGiveUp = false;
+    int pictureIndex = 0, pictureShape = 0, pictureSets = 0, pictureStreak = 0;
+    juce::uint32 picturesDoneAt = 0;
     DimLevels dim, dimSent;
     bool dimSet = false, dimOwed = false;
 

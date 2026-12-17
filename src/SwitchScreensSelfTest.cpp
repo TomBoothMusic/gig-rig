@@ -3,6 +3,8 @@
 #include "effects/Registry.h"
 
 #include <functional>
+#include <limits>
+#include <memory>
 
 // Checks for the footswitch screens (28 Nov 2026), run by the automatic builds. The drawing and
 // the messages checked here are the very code the board's controller runs (firmware/shared), so
@@ -597,6 +599,157 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
         other.loadStateText (screens.stateText());
         check (other.settings() == screens.settings() && screens.stateText().contains ("off look = white outline") && screens.stateText().contains ("bench screen 1 = 6"),
                "switch screens: the choices are remembered in a small text file and read back the same");
+    }
+
+    // ---- gear pictures sent by the app (17 Dec 2026, Tom: a new effect's picture must never need the controller's program
+    // loaded again). The pretend controller below is the very store and decoder the Teensy runs (firmware/shared). ----
+    {
+        const auto sendAll = [] (SentPictures& store, int& messages, bool& allSmall)
+        {
+            uint8_t bytes[maxMessage + 2];
+            for (int i = 0; i < numGearPictures(); ++i)
+                for (int first = 0; first < gearPictureShapes (i);)
+                {
+                    int taken = 0;
+                    const int n = encodeGearPicture (i, first, i == 0 && first == 0, bytes, taken);
+                    Message m;
+                    if (n <= 0 || taken <= 0 || n > maxMessage || ! decode (bytes, n, m) || m.command != commandPicture)
+                    {
+                        allSmall = false;
+                        return;
+                    }
+                    for (int k = 0; k < n; ++k) allSmall = allSmall && bytes[k] < 128;
+                    store.take (m.piece.kind, m.piece.startOver, m.piece.total, m.piece.first, m.piece.w, m.piece.h, m.piece.shapes, m.piece.count);
+                    first += taken;
+                    ++messages;
+                }
+        };
+
+        auto store = std::make_unique<SentPictures>();
+        store->clear();
+        int messages = 0;
+        bool allSmall = true;
+        sendAll (*store, messages, allSmall);
+        int shapes = 0;
+        for (int i = 0; i < numGearPictures(); ++i) shapes += gearPictureShapes (i);
+        check (allSmall && store->complete() == numGearPictures() && shapes <= SentPictures::maxShapes / 2,
+               "switch screens: every gear picture goes to the controller in " + juce::String (messages) + " messages of 7-bit bytes, and comes back whole ("
+               + juce::String (shapes) + " shapes, under half the controller's room)");
+
+        // Drawn from what was sent, every picture is dot for dot the built-in one, lit and unlit, in every look.
+        bool same = true;
+        juce::String differ;
+        for (int i = 0; i < numGearPictures(); ++i)
+            for (int on = 0; on < 2; ++on)
+            {
+                const auto t = effectTile ("Tube Screamer", nullptr, on == 1, on == 1 ? lookChainBorder : lookWhiteOutline, colours::electric, firstGearKind + i, 0, 0);
+                const auto builtIn = dotsOf (t, false);
+                drawWithSentPictures (store.get());
+                const auto sent = dotsOf (t, false);
+                drawWithSentPictures (nullptr);
+                if (builtIn != sent) { same = false; differ << gearPictureId (i) << " "; }
+            }
+        check (same, "switch screens: a gear picture drawn from what the app sent is dot for dot the built-in one" + (differ.isEmpty() ? juce::String() : " (not: " + differ.trim() + ")"));
+
+        // A sent picture wins over the built-in one, and a number the controller has no picture for is drawn from what was sent.
+        const int ts = gearKind ("ts"), fresh = firstGearKind + numGearPictures();
+        std::vector<GearShape> red;
+        {
+            float w = 0, h = 0; const GearShape* sh = nullptr; int count = 0;
+            store->get (ts, w, h, sh, count);
+            red.assign (sh, sh + count);
+            for (auto& g : red) g.rgb = 0xd42222;
+            uint8_t bytes[maxMessage + 2];
+            for (int k : { ts, fresh })
+                for (int first = 0; first < count;)
+                {
+                    int taken = 0;
+                    const int n = encodePicture (k, w, h, k == ts ? red.data() : sh, count, first, false, bytes, taken);
+                    Message m;
+                    if (n > 0 && taken > 0 && decode (bytes, n, m))
+                        store->take (m.piece.kind, m.piece.startOver, m.piece.total, m.piece.first, m.piece.w, m.piece.h, m.piece.shapes, m.piece.count);
+                    first += juce::jmax (1, taken);
+                }
+        }
+        const auto tileOf = [] (int kind) { return effectTile ("Drive", nullptr, true, lookChainBorder, colours::electric, kind, colours::green, colours::white); };
+        const auto tsBuiltIn = dotsOf (tileOf (ts), false), freshBuiltIn = dotsOf (tileOf (fresh), false);
+        drawWithSentPictures (store.get());
+        const auto tsSent = dotsOf (tileOf (ts), false), freshSent = dotsOf (tileOf (fresh), false);
+        drawWithSentPictures (nullptr);
+        check (store->complete() == numGearPictures() + 1 && tsSent != tsBuiltIn && freshSent != freshBuiltIn && freshSent == dotsOf (tileOf (ts), false),
+               "switch screens: a picture sent again is drawn in place of the built-in one, and a number the controller never had is drawn from what was sent");
+
+        // Damage is refused: a piece out of its turn, a value that is not a number, a broken check byte; starting over forgets all.
+        {
+            GearShape g;
+            g.v[0] = 1; g.v[1] = 1; g.v[2] = 10; g.v[3] = 10;
+            const int before = store->complete();
+            const bool outOfTurn = ! store->take (fresh + 1, false, 4, 2, 50, 50, &g, 1) && ! store->has (fresh + 1);
+            GearShape nan = g;
+            nan.v[2] = std::numeric_limits<float>::quiet_NaN();
+            const bool noNan = ! store->take (fresh + 1, false, 1, 0, 50, 50, &nan, 1) && ! store->has (fresh + 1);
+            uint8_t bytes[maxMessage + 2];
+            int taken = 0;
+            const int n = encodeGearPicture (0, 0, false, bytes, taken);
+            bytes[n / 2] ^= 1;
+            Message m;
+            const bool damaged = ! decode (bytes, n, m);
+            const bool kept = store->complete() == before;
+            store->take (fresh + 1, true, 1, 0, 50, 50, &g, 1);
+            check (outOfTurn && noNan && damaged && kept && store->complete() == 1,
+                   "switch screens: a picture piece out of its turn, one with a value that is not a number, or a damaged message is refused; a new set forgets the old one");
+        }
+
+        // The app: nothing for an older controller program; the whole set once a new one says it holds none; not again until it
+        // says it lost them (a power-off); never instead of the tiles.
+        SwitchScreens screens;
+        screens.setUseRealDevices (false);
+        auto pretend = std::make_unique<SentPictures>();
+        pretend->clear();
+        int pieces = 0, starts = 0, tiles = 0;
+        screens.sendMidi = [&] (const juce::MidiMessage& message)
+        {
+            Message m;
+            if (! message.isSysEx() || ! decode (message.getSysExData(), message.getSysExDataSize(), m))
+                return;
+            if (m.command == commandTile) ++tiles;
+            if (m.command != commandPicture) return;
+            ++pieces;
+            starts += m.piece.startOver ? 1 : 0;
+            pretend->take (m.piece.kind, m.piece.startOver, m.piece.total, m.piece.first, m.piece.w, m.piece.h, m.piece.shapes, m.piece.count);
+        };
+        const auto answer = [&] (bool takes, int held)
+        {
+            Status s;
+            s.program = 2; s.screens = 1; s.takesPictures = takes; s.pictures = held;
+            uint8_t bytes[maxMessage];
+            screens.handleMidi ("Teensy MIDI", juce::MidiMessage::createSysExMessage (bytes, encodeStatus (s, bytes)));
+        };
+        Inputs in;
+        auto st = screens.settings();
+        st.send = true;
+        screens.setSettings (st);
+        screens.update (in);
+        answer (false, 0);
+        for (int i = 0; i < 10; ++i) screens.update (in);
+        const bool olderNone = pieces == 0 && screens.picturesLine().contains ("built-in");
+
+        answer (true, 0);
+        tiles = 0;
+        for (int i = 0; i < 80; ++i) screens.update (in);
+        const bool wholeSet = pieces == messages && starts == 1 && pretend->complete() == numGearPictures() && screens.pictureSetsSent() == 1;
+        answer (true, 3);                                   // an answer to a hello sent while the set was going out
+        for (int i = 0; i < 10; ++i) screens.update (in);
+        const bool notTwice = pieces == messages;
+        juce::Thread::sleep (1600);
+        answer (true, numGearPictures());
+        for (int i = 0; i < 10; ++i) screens.update (in);
+        const bool heldLine = pieces == messages && screens.picturesLine().contains ("holds " + juce::String (numGearPictures()));
+        juce::Thread::sleep (100);
+        answer (true, 0);                                   // switched off and on: it lost them
+        for (int i = 0; i < 80; ++i) screens.update (in);
+        check (olderNone && wholeSet && notTwice && heldLine && pieces == 2 * messages && starts == 2 && screens.pictureSetsSent() == 2 && tiles > 0,
+               "switch screens: the app sends its gear pictures only to a controller program that keeps them, the whole set once, and again only after the controller says it lost them");
     }
 }
 

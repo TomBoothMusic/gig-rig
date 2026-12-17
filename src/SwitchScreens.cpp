@@ -731,6 +731,7 @@ void SwitchScreens::lookForController()
                 output = std::move (opened);
                 output->startBackgroundThread();        // sending never holds this thread up
                 outputName = device.name;
+                forgetPictures();
                 hasSent.fill (false);
                 sentShow = sentPage = -1;
                 return;
@@ -808,6 +809,8 @@ void SwitchScreens::update (const Inputs& in)
         dimOwed = false;
     }
 
+    sendPictures (body, time);
+
     // Only as many screens as the controller says it has (three on the bench, until it has answered).
     int screens = 3;
     {
@@ -836,6 +839,105 @@ void SwitchScreens::update (const Inputs& in)
             hasSent[(size_t) screen] = true;
         }
     }
+}
+
+void SwitchScreens::forgetPictures()
+{
+    picturesOwed = pictureGiveUp = false;
+    pictureIndex = pictureShape = pictureSets = pictureStreak = 0;
+    picturesDoneAt = 0;
+}
+
+void SwitchScreens::sendPictures (uint8_t* body, juce::uint32 time)
+{
+    Status s;
+    juce::uint32 heardAt = 0;
+    {
+        const juce::ScopedLock sl (statusLock);
+
+        if (! everAnswered)
+            return;
+
+        s = status;
+        heardAt = statusAt;
+    }
+
+    if (! s.takesPictures || pictureGiveUp)
+        return;             // an older controller program keeps its own built-in pictures
+
+    const int all = numGearPictures();
+
+    // A whole set is owed when the controller holds fewer than this app has, said in an answer that came well after
+    // the last set went out (so an answer to a hello sent before the set finished is not taken for a loss).
+    if (! picturesOwed)
+    {
+        const bool answerAfterSet = picturesDoneAt == 0 || (juce::int32) (heardAt - picturesDoneAt) > 1500;
+
+        if (s.pictures >= all)
+        {
+            pictureStreak = 0;
+            return;
+        }
+
+        if (! answerAfterSet)
+            return;
+
+        if (pictureStreak >= 3)
+        {
+            pictureGiveUp = true;   // said in the report: never a flood down the lead
+            return;
+        }
+
+        picturesOwed = true;
+        pictureIndex = pictureShape = 0;
+    }
+
+    // Twelve messages a pass (twenty passes a second): the whole set of 45 goes in about a second.
+    for (int k = 0; k < 12 && pictureIndex < all; ++k)
+    {
+        int shapes = 0;
+        const int n = encodeGearPicture (pictureIndex, pictureShape, pictureIndex == 0 && pictureShape == 0, body, shapes);
+
+        if (n > 0 && shapes > 0)
+        {
+            send (body, n);
+            pictureShape += shapes;
+        }
+
+        if (n <= 0 || shapes <= 0 || pictureShape >= gearPictureShapes (pictureIndex))
+        {
+            ++pictureIndex;
+            pictureShape = 0;
+        }
+    }
+
+    if (pictureIndex >= all)
+    {
+        picturesOwed = false;
+        picturesDoneAt = juce::jmax ((juce::uint32) 1, time);
+        ++pictureSets;
+        ++pictureStreak;
+    }
+}
+
+juce::String SwitchScreens::picturesLine() const
+{
+    const auto s = controllerStatus();
+
+    if (! controllerAnswering())
+        return "Gear pictures: nothing to say until the controller answers.";
+
+    if (! s.takesPictures)
+        return "Gear pictures: the controller's program keeps only its own built-in pictures. Load the newest controller "
+               "program once (teensy-load.sh) and every picture after that comes from the app.";
+
+    juce::String t = "Gear pictures: the controller holds " + juce::String (s.pictures) + " of the app's " + juce::String (numGearPictures())
+                   + ", sent from the app (" + juce::String (pictureSets) + (pictureSets == 1 ? " whole set" : " whole sets") + " since it was plugged in).";
+
+    if (pictureGiveUp)
+        t << " The app stopped sending after three sets it did not keep: unplug the controller and plug it in again.";
+
+    return t;
 }
 
 //==============================================================================
@@ -891,6 +993,7 @@ juce::String SwitchScreens::reportText() const
     t << "=== Switch screens (the small screens on the board's footswitches) ===\n";
     t << statusLine() << "\n";
     t << "Messages sent: " << sent << " (" << bytesSent << " bytes).\n";
+    t << picturesLine() << "\n";
     t << "Off look for effect switches: " << offLookName (now.offLook) << ". The screens show: "
       << (now.show == showDemo ? juce::String ("the sample pages, turning by themselves")
           : now.show == showDemoPage ? "sample page " + juce::String (now.page + 1) + " (" + demoPageName (now.page) + ")"
