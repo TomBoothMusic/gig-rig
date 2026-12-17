@@ -1800,7 +1800,7 @@ void runMixerSelfTest (const Check& check)
 
             mixer.saveAct ("Banked");
             const auto file = folder.getChildFile ("Acts").getChildFile ("Banked.txt").loadFileAsString().replace ("\r\n", "\n");
-            const bool written = file.contains ("[fader bank 1]\nname=Solo\nfaders=channel 2, channel 1, monitor 1, main, bluetooth\n")
+            const bool written = file.contains ("[fader bank 1]\nname=Solo\nfaders=channel 2, channel 1, monitor 1, main, bluetooth, foh\n")
                                    && file.contains ("[fader bank 2]\nname=Duo\nfaders=channel 6, fx 2, fill 1\n") && ! mixer.actChanged();
 
             // An act saved before fader banks has none; the act that has them brings them back, in their order.
