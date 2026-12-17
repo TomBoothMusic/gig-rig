@@ -85,6 +85,12 @@ between them). Every effect has one, and so do the tuner, tap, test take, A/B an
 A picture of every one, off and on: `tools/tile_sheet.cpp` with `gear` (its top says how), and Tom's copy
 with his names in the project files, `switch-screens/gear-pictures-2026-12-17.png`.
 
+- **How big it draws** (Tom, 17 Dec 2026: on the bench screen they looked small): a picture is drawn at least at its own
+  size and then grows into whatever room the words leave, as wide as the tile allows (a stomp box under a short name is
+  about 159 dots of the tile's 240, a rack fills the width). Under a picture a name too wide for one line goes a size down
+  (28 dots) instead of onto two lines, so a long name no longer halves the picture. The name and the key still win over
+  the picture when room runs out; the picture shrinks first, down to 45% of its own size. The growing is in the drawing,
+  so it shows on a controller only once its program is from build 514 or later; the smaller names need nothing loaded.
 - **What a picture is:** a short list of shapes (boxes with round corners, circles, lines) in dots, made by
   `tools/make_gear_art.py` into `firmware/shared/GearArt.h`. Change the script and run it again; never edit
   the header. No words, names or logos in a picture: Tom's names go under it, from his own file.

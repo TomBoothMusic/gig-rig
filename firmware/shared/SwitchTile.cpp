@@ -824,6 +824,29 @@ bool draw (const Tile& tile, bool flashOn, Colour* dots)
         smallest[biggest] = words[biggest].size + 1;
     }
 
+    // Room to spare: a gear picture grows into it, as big as the tile's width allows (Tom, 17 Dec 2026: on the bench screen
+    // the pictures looked small beside the sample pages' stomp boxes). Only the gear pictures, so older tiles keep their look.
+    {
+        bool gearPicture = false;
+        for (int i = 0; i < n; ++i)
+            gearPicture = gearPicture || (tile.items[i].kind == itemPedal && tile.items[i].pedalKind >= firstGearKind && heights[i] > 0);
+
+        if (gearPicture && gap > 6)
+            gap = 6;        // the picture and its name sit close; the room goes to the picture
+
+        int spare = room - (total + gap * (used > 1 ? used - 1 : 0));
+
+        for (int i = 0; i < n && spare > 0; ++i)
+            if (tile.items[i].kind == itemPedal && tile.items[i].pedalKind >= firstGearKind && heights[i] > 0 && pedalW[i] > 0)
+            {
+                int h = heights[i] + spare, w = pedalW[i] * h / heights[i];
+                if (w > room) { h = heights[i] * room / pedalW[i]; w = room; }
+                if (h <= heights[i]) continue;
+                spare -= h - heights[i]; total += h - heights[i];
+                heights[i] = h; pedalW[i] = w;
+            }
+    }
+
     int y = inset + (room - (total + gap * (used > 1 ? used - 1 : 0))) / 2;
     if (y < 0) y = 0;
 
@@ -924,6 +947,17 @@ Tile dimTile (const char* words)
     return t;
 }
 
+namespace
+{
+// Under a gear picture a name too wide for one line at the small size goes a size down rather than onto two lines
+// (Tom, 17 Dec 2026: the pictures looked small; "Tube Screamer" on two lines left the picture two thirds of its height).
+uint8_t nameSize (const char* text)
+{
+    constexpr int oneLine = side - 2 * (borderDots + 4) - 16;      // the room inside the border, less the chip's own margin
+    return (uint8_t) (textWidth (text, textSmall) > oneLine ? textTiny : textSmall);
+}
+}
+
 Tile effectTile (const char* name, const char* second, bool on, int offLook, Colour chain,
                  int pedalKind, Colour body, Colour knob)
 {
@@ -950,7 +984,7 @@ Tile effectTile (const char* name, const char* second, bool on, int offLook, Col
         pedal.body = body;
         pedal.knob = knob;
         t.items[t.numItems++] = pedal;
-        t.items[t.numItems++] = wordsItem (name, textSmall);
+        t.items[t.numItems++] = wordsItem (name, pedalKind >= firstGearKind ? nameSize (name) : (uint8_t) textSmall);
     }
     else
     {
@@ -958,7 +992,7 @@ Tile effectTile (const char* name, const char* second, bool on, int offLook, Col
     }
 
     if (second != nullptr && second[0] != 0 && t.numItems < maxItems)
-        t.items[t.numItems++] = wordsItem (second, textSmall);
+        t.items[t.numItems++] = wordsItem (second, pedalKind >= firstGearKind ? nameSize (second) : (uint8_t) textSmall);
 
     return t;
 }
