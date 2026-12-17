@@ -73,7 +73,9 @@ with colour because the screens share one backlight.
 
 - **A border in the chain's colour, black inside.** Red vocal, yellow acoustic, blue electric,
   orange bass (purple stomp and green duo partner, Tom's choice of 28 Nov 2026). The border stays when the
-  effect is on. The chain's colour comes from the chain's name on the Effects tab.
+  effect is on. The chain's colour comes from the chain's name on the Effects tab. **Kept with the gear pictures**
+  (Tom, 18 Dec 2026: the same effect is on several chains, so the border says which one); a check holds the whole
+  ring of the tile to the chain's colour, on and off, with the picture inside it.
 - **A white outline, black inside.**
 - **White all over.**
 

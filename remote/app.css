@@ -1907,3 +1907,29 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
     .gf-compact.wide .gl-slots .gs { width: auto; flex: 1 1 0; } .gf-compact.wide .gl-slots .gs-track { width: 100%; }
 }
 .picks.sources .pick.dim.on { opacity: .8; }     /* a picked input whose channel is off in this act, or not in it (14 Dec 2026) */
+
+/* ---- the soundcheck controls (18 Dec 2026, docs/recording.md "The soundcheck controls"): floats over every screen, the EQ too ---- */
+.check-deck { position: fixed; right: 12px; bottom: 76px; z-index: 45; width: 230px; background: #141a22f2; border: 2px solid #ff5a52; border-radius: 12px;
+              box-shadow: 0 6px 24px #000c; padding: 6px 8px 8px; display: flex; flex-direction: column; gap: 6px; touch-action: none; user-select: none; }
+.check-deck[hidden] { display: none; }
+.check-deck.paused { border-color: #8a8f96; }
+.deck-grip { display: flex; align-items: center; justify-content: space-between; cursor: grab; padding: 2px 0 2px 4px;
+             background: repeating-linear-gradient(90deg, #ffffff14 0 2px, transparent 2px 6px) left center / 40px 10px no-repeat; }
+.deck-title { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #ff8a84; padding-left: 46px; }
+.deck-line { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.deck-song { flex: 1; min-width: 0; background: none; border: 0; color: var(--fg); font-weight: 700; font-size: 14px; text-align: left; padding: 2px;
+             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: underline dotted #ffffff55; }
+.deck-time { font-variant-numeric: tabular-nums; font-size: 12px; color: #aab3bd; }
+.deck-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.deck-btn { min-height: 44px; border-radius: 9px; border: 1px solid #ffffff2a; background: #222b36; color: #e8ecf1; font-size: 20px; font-weight: 700; }
+.deck-btn.on { background: #ff5a52; color: #160404; border-color: #ff5a52; }
+.deck-btn.deck-rpt { font-size: 13px; }
+.deck-btn.deck-stop { min-height: 30px; width: 34px; font-size: 14px; background: none; }
+.deck-list { display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; }
+.deck-list[hidden] { display: none; }
+.deck-pick { text-align: left; min-height: 38px; border-radius: 8px; border: 1px solid #ffffff22; background: #1b222b; color: #e8ecf1; padding: 4px 8px; font-size: 13px; }
+.deck-pick.on { border-color: #ff5a52; color: #ff8a84; }
+
+/* ---- gig mode (18 Dec 2026, docs/gig-mode.md): its chip, and Build and Switches shut ---- */
+.tag.gig-chip { background: #2a3a2a; color: #9be59b; border: 1px solid #4f8f4f; font-weight: 800; letter-spacing: .06em; }
+.tab.gig-shut { opacity: .3; }

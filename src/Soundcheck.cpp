@@ -57,7 +57,7 @@ void Soundcheck::closeFiles()
     resamplers.clear();
 }
 
-juce::String Soundcheck::start (const juce::File& folder, bool roundAndRound, bool ownThread, const std::function<void()>& beforePlaying)
+juce::String Soundcheck::start (const juce::File& folder, bool roundAndRound, bool ownThread, const std::function<void()>& beforePlaying, double fromSeconds)
 {
     stop();
 
@@ -129,15 +129,20 @@ juce::String Soundcheck::start (const juce::File& folder, bool roundAndRound, bo
     resampled.assign ((size_t) n, std::vector<float> ((size_t) mostOut, 0.0f));
     readBuf.setSize (1, readChunk);
     staged = 0;
-    readPos = 0;
-    readerDone = false;
     fileRate = theirRate;
     fileLength = shortest;
     lengthSecs = (double) shortest / theirRate;
+    // Started part way in (the soundcheck controls): the files are read from there, and 'played' counts on from there,
+    // so everything that goes by how much has been played (the looper presses, the position) is where it would be.
+    readPos = juce::jlimit<juce::int64> (0, juce::jmax<juce::int64> (0, shortest - 1), (juce::int64) std::llround (juce::jmax (0.0, fromSeconds) * theirRate));
+    startedAt = (juce::int64) std::llround ((double) readPos * rate / theirRate);
+    readerDone = false;
     current = folder.getFileName();
     looping.store (roundAndRound);
     missed.store (0);
-    played.store (0);
+    played.store (startedAt);
+    stopAt.store (-1);
+    atStop.store (false);
     ended.store (false);
     wantStop.store (false);
     faded.store (false);
@@ -346,6 +351,7 @@ const float* const* Soundcheck::feed (const float* const* inputs, int numIns, in
     const juce::SpinLock::ScopedTryLockType guard (lock);
 
     blockAt = -1;
+    taken = 0;
 
     if (! guard.isLocked() || ! playing.load (std::memory_order_relaxed) || numIns > maxInputs || n <= 0 || n > block || numSources <= 0)
         return inputs;
@@ -360,11 +366,16 @@ const float* const* Soundcheck::feed (const float* const* inputs, int numIns, in
     if (! primed && (ready >= primeFrames || (over && ready > 0)))
         primed = true;
 
+    // The soundcheck controls' stop (Repeat): no further than it, and silent once there.
+    const auto halt = stopAt.load (std::memory_order_relaxed);
+    const auto playedSoFar = played.load (std::memory_order_relaxed);
+    const int want = halt >= 0 ? (int) juce::jlimit<juce::int64> (0, n, halt - playedSoFar) : n;
     int take = 0;
 
     if (primed)
     {
-        if (ready >= n)             take = n;
+        if (want == 0)              atStop.store (true, std::memory_order_relaxed);     // waiting at the stop: silence, not a miss
+        else if (ready >= want)     take = want;
         else if (over)              take = ready;       // the last block of a recording played once
         else                        missed.fetch_add (1, std::memory_order_relaxed);
     }
@@ -375,7 +386,8 @@ const float* const* Soundcheck::feed (const float* const* inputs, int numIns, in
         fifo.prepareToRead (take, start1, size1, start2, size2);
 
     const float step = 1.0f / (float) juce::jmax (1.0, rate * 0.01);       // a 10 ms fade in and out
-    const float target = stopping ? 0.0f : 1.0f;
+    const bool nearStop = halt >= 0 && (double) (halt - playedSoFar) <= rate * 0.01 + n;
+    const float target = stopping || nearStop ? 0.0f : 1.0f;
     float g = gain;
 
     for (int i = 0; i < numSources; ++i)
@@ -408,6 +420,7 @@ const float* const* Soundcheck::feed (const float* const* inputs, int numIns, in
         fifo.finishedRead (take);
         blockAt = played.load (std::memory_order_relaxed);
         played.fetch_add (take, std::memory_order_relaxed);
+        taken = take;
     }
 
     if (stopping && gain <= 0.0f)

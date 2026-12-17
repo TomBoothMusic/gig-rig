@@ -71,6 +71,21 @@ public:
         }
     };
 
+    /** A song's place in a recording (the soundcheck controls, 18 Dec 2026): where each song began, from the
+        program changes and song loads noted while it was recorded. The first is always at 0 (the song loaded then). */
+    struct Marker
+    {
+        double seconds = 0.0;
+        juce::String song;
+    };
+
+    /** The songs of a recording in the order they were played. Two loads of the same song less than two seconds apart
+        are one. A recording made before presses were noted has one marker, at 0, with no song. */
+    static std::vector<Marker> markers (const Tape&);
+    /** True if a looper press (or a clear) lies in [fromSeconds, toSeconds): loops started there would be missing if the
+        recording were picked up at toSeconds. Always false when the tape's loops cannot be built again anyway. */
+    static bool loopsBuiltBetween (const Tape&, double fromSeconds, double toSeconds);
+
     LoopReplay (Looper&, EffectsRack&, KickPad&);
     ~LoopReplay() override;
 
@@ -97,8 +112,12 @@ public:
 
     /** A soundcheck of this recording is about to start. Gets everything ready, loads its first
         song if another is loaded, clears the looper and puts the switches where they were.
-        Returns what will happen, in words. */
-    juce::String arm (const juce::File& recordingFolder, double engineRate, juce::int64 passFrames, bool roundAndRound);
+        Returns what will happen, in words.
+
+        Started part way in (startFrames, the soundcheck controls, 18 Dec 2026): the song that was loaded at that point is
+        loaded, and every effect switch press and pedal move before it is made at once, in order, so the switches stand
+        where they stood there on the night. Looper presses and kicks before it are skipped. */
+    juce::String arm (const juce::File& recordingFolder, double engineRate, juce::int64 passFrames, bool roundAndRound, juce::int64 startFrames = 0);
     /** Nothing more is made again. The loops the soundcheck built are cleared and the switches
         and the pedal go back to where they were before it began. */
     void disarm();

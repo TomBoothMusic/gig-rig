@@ -341,6 +341,8 @@ mid-loop, and the "Not allowed" pop-up on the Switches screen. CLAUDE.md has the
   slowly and adds `teensy-load.sh finder`; Tom's retest is owed. Until a screen draws, nothing about the screens is proven.
 - **Loading the Teensy from the W1 works** (`linux/teensy-load.sh`, 16 Dec; the first write can fail, a retry works; the
   app now notices a reloaded controller by itself, build 511).
+- **Soundcheck controls, gig mode, the FOH fader in banks** (18 Dec, untried by Tom): `docs/recording.md`, "The soundcheck
+  controls"; `docs/gig-mode.md`. Trap: gig mode's list of refused orders is in two places (`src/GigMode.cpp`, `remote/core.js`).
 - **The Newhaven main screen** arrives about 21 Dec: the arrival page and run sheet step `newhaven-bench` say what to do.
 
 - **The live picture (RTA), redrawn 16 Dec 2026, not seen on real sound by Tom.** 241 points, the slow picture as a filled

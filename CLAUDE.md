@@ -610,6 +610,21 @@ Logic in `src/RigLock.*` (no screen, checked by `src/RigLockSelfTest.cpp`), scre
 blatantly obvious (dim amber, ALL CONTROLS LOCKED). **Any new way to control the rig must ask `RigLock` too.** The state is kept in
 `lock.txt` (saved on Tom's disk: never rename), so a restart after a crash stays locked. No battery inside the enclosure (Tom, 29 Nov 2026): he carries his own USB-C bank.
 
+## The soundcheck controls and gig mode
+
+Built 18 Dec 2026 (Tom's asks; **not tried on the rig until Tom says so**). **The soundcheck controls** (`docs/recording.md`,
+"The soundcheck controls"): a small panel floating over every screen of the page while a virtual soundcheck plays or is paused
+(`drawCheckDeck` in `remote/core.js`): Prev, Play/Pause, Next, Rpt, the song list, Stop; orders `check.pause`, `check.play`,
+`check.next`, `check.prev`, `check.song`, `check.repeat`. All the deciding is `src/SoundcheckDeck.*` (message thread). Songs are
+the song loads already noted in a recording's `Looper presses.txt` (`LoopReplay::markers`). **A jump only ever lands on a
+song's start** (a song load clears every track, so the loops are built again exactly; a check holds them to the night's samples);
+Pause picks up where it was only if no loop was started in that song before. Rpt uses `Soundcheck::setStopAt` (silent at the
+song's end, never a sample of the next song) and starts the song afresh. `Soundcheck::start` takes a start point;
+`LoopReplay::arm` loads the song in use there and makes the switch presses before it at once. Checks in part `recordings`.
+**Gig mode** (`docs/gig-mode.md`, `src/GigMode.*`, `gig-mode.txt`): orders that change a saved set-up refused while on; the
+list is in `GigMode::changesSetUp` and `GR.gigRefuses`: **keep them in step**. Not the carry lock. **The FOH fader in fader
+banks** (file word `foh`, page key `foh`, 18 Dec 2026).
+
 ## The safety net and the Rig screen
 
 Built 3 Dec 2026; **`docs/backup.md` is the guide. Keep it true.** `src/Backup.*` copies songs, presets, mixer set-ups and

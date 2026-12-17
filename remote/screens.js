@@ -1270,7 +1270,7 @@ const bankFaderName = (key) =>
     if (what === 'ch')  return m.channels[i] ? m.channels[i].name + (m.channels[i].iem ? ' (IEM)' : '') : '';
     if (what === 'fx')  return m.fx[i] ? m.fx[i].name : '';
     if (what === 'out') return m.outputs[i] ? m.outputs[i].name : '';
-    return key === 'bt' ? 'BT' : '';
+    return key === 'bt' ? 'BT' : key === 'foh' && m.foh ? 'FOH' : '';
 };
 
 function bankEdit (at)
@@ -1298,7 +1298,7 @@ function bankEdit (at)
             h ('label', { class: 'field' }, 'Name', h ('input', { type: 'text', value: name, maxlength: 16, placeholder: 'Solo', oninput: (ev) => { name = ev.target.value; } })),
             h ('p', { class: 'hint', text: 'Tap in the order you want them, left to right. ' + items.length + ' of ' + max + '.' }),
             group ('Inputs', chans.map ((x) => chip (x.key, x.ch.iem ? 'iem' : ''))),
-            group ('Outputs', mx.outputs.map ((o, i) => chip ('out' + i))),
+            group ('Outputs', (mx.foh ? [chip ('foh', 'foh')] : []).concat (mx.outputs.map ((o, i) => chip ('out' + i)))),      // the FOH fader too (Tom, 18 Dec 2026)
             group ('FX', mx.fx.map ((e, f) => chip ('fx' + f)).concat ((bt && bt.can) || items.includes ('bt') ? [chip ('bt')] : [])),
             h ('div', { class: 'row end' },
                 h ('button', { class: 'btn', onclick: close }, 'Cancel'),
@@ -1552,6 +1552,7 @@ GR.screens.mixer = (root) =>
             else if (what === 'fx' && m.fx[i])          fxStrip (m.fx[i], i);
             else if (what === 'out' && m.outputs[i])    outStrip (m.outputs[i], i);
             else if (what === 'bt' && bt && bt.can)     btStrip();
+            else if (key === 'foh' && m.foh)            fohStrip();
         });
 
     const limit = h ('span', { class: 'tag lim-tag' });      // one fixed width (Tom, 11 Dec 2026): the figure changing must not move the page
@@ -2357,6 +2358,12 @@ GR.screens.rig = (root) =>
     const startButton = h ('button', { class: 'choice go start-door', onclick: () => { GR.ui.rigPage = { kind: 'start' }; GR.render(); } },
         h ('b', { text: 'Start-up check' }), startWord);
 
+    // Gig mode (18 Dec 2026, Tom's yes; docs/gig-mode.md): set-ups cannot be changed while it is on. Not the carry lock.
+    const gigCard = h ('section', { class: 'card gig-card' },
+        h ('div', { class: 'row' }, h ('h2', { text: 'Gig mode' }),
+            GR.toggle (!! r.gig, (on) => GR.send ({ op: 'gig.set', on }).then (() => GR.render()), 'Gig mode')),
+        h ('p', { class: 'hint', text: r.gig ? 'On: nothing saved can be changed. Playing, faders, EQ, songs and soundcheck work.' : 'Off: set-ups can be changed.' }));
+
     // The Board check's door: the plywood test board, part by part (boardcheck.js). A workshop tool, so it sits low on the screen.
     const bringDoor = GR.boardCheckDoor();
 
@@ -2367,6 +2374,7 @@ GR.screens.rig = (root) =>
             h ('p', { class: 'hint', text: 'Loading a preset or a mixer set-up only says what would happen, because the demo does not have those files. Everything else can be changed, built, tried and saved, and is forgotten when the demo starts again.' }),
             h ('button', { class: 'btn', onclick: () => GR.ask ('Start the demo again from the beginning?', 'Start again', () => { GR.demoRig.reset(); GR.toast ('The demo is back at the start.'); }) }, 'Start the demo again')) : null,
         startButton,
+        gigCard,
         h ('section', { class: 'card' }, healthHead, healthList),
         histCard,
         backupCard,

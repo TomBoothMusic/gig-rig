@@ -9,6 +9,7 @@ MainComponent::MainComponent()
 {
     // The carry lock (docs/carry-lock.md): a rig that was locked when the app closed or crashed wakes up locked.
     engine.rigLock().loadFrom (RigLock::stateFile());
+    engine.gigMode().loadFrom (GigMode::stateFile());
 
     title.setText ("Gig Rig", juce::dontSendNotification);
     title.setFont (juce::Font (juce::FontOptions (24.0f, juce::Font::bold)));
@@ -386,7 +387,7 @@ MainComponent::MainComponent()
         if (locked)
             lockOverlay.setBounds (getLocalBounds());
     };
-    engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + engine.rigLock().reportText(); };
+    engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + engine.rigLock().reportText() + engine.gigMode().reportText(); };
     engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + recovery.reportText(); };
     engine.extraReport = [this, rest = engine.extraReport]
     {

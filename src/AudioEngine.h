@@ -8,7 +8,9 @@
 #include "BluetoothChannel.h"
 #include "PreampControl.h"
 #include "Tuner.h"
+#include "GigMode.h"
 #include "Soundcheck.h"
+#include "SoundcheckDeck.h"
 #include "LoopReplay.h"
 #include "Backup.h"
 #include "RecordingLibrary.h"
@@ -320,6 +322,8 @@ public:
 
     /** The carry lock (docs/carry-lock.md): every control locked while the sound carries on. */
     RigLock& rigLock() noexcept                     { return lockCore; }
+    /** Gig mode (docs/gig-mode.md): set-ups cannot be changed from the screens while it is on. */
+    GigMode& gigMode() noexcept                     { return gigCore; }
 
     /** The break music between sets (docs/break-music.md), and the knob that works it and the venue presets (ENC 5). */
     BreakMusic& breakMusic() noexcept               { return breakCore; }
@@ -334,7 +338,11 @@ public:
     /** The safety net: songs, presets, mixer set-ups and settings to a USB drive and back (docs/backup.md). */
     Backup& backup() noexcept                       { return backupCore; }
     /** Starts a recording (by its folder's name) playing as a virtual soundcheck. Returns an error, or empty. */
-    juce::String startSoundcheck (const juce::String& recordingName, bool roundAndRound = true, bool withLoops = true, bool ownThread = true);
+    juce::String startSoundcheck (const juce::String& recordingName, bool roundAndRound = true, bool withLoops = true, bool ownThread = true, double fromSeconds = 0.0);
+    /** The soundcheck controls (play, pause, previous and next song, Repeat; src/SoundcheckDeck.h). Message thread. */
+    SoundcheckDeck& soundcheckDeck() noexcept       { return deck; }
+    /** For the self-test: the soundcheck controls start the soundcheck without its reading thread (the test fills it). */
+    void soundcheckDeckWithoutThread() noexcept     { deckOwnThread = false; }
     /** The looper presses noted in recordings and made again in a soundcheck. */
     LoopReplay& loopReplay() noexcept               { return replay; }
     /** The mixer channels (switched on) that go silent while the tuner is on, or with false the ones that stay live. Message thread. */
@@ -464,6 +472,7 @@ private:
     Looper loopCore;
     double loopTrimMs = 0.0;
     RigLock lockCore;       // before the kick pad, which keeps a pointer to it
+    GigMode gigCore;
     KickPad kickCore;
     BreakMusic breakCore;
     PreampControl preampCore;       // the interface's preamp Gain, 48 V and Inst (7 and 11 Dec 2026): the Scarlett 4th gen on Linux, else none
@@ -472,6 +481,8 @@ private:
     Tuner tunerCore;
     Soundcheck checkCore;
     LoopReplay replay { loopCore, fxRack, kickCore };
+    bool deckOwnThread = true;          // the self-test drives the soundcheck without its reading thread
+    SoundcheckDeck deck { checkCore, [this] (const juce::String& n, bool round, bool loops, double from) { return startSoundcheck (n, round, loops, deckOwnThread, from); } };
     std::array<Looper::Timed, 64> replayPresses {};
     RecordingLibrary library;
     Backup backupCore;

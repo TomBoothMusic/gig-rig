@@ -226,6 +226,43 @@ What to know:
   amp sound" steps on from whichever amp is chosen now, so choose the amp the take began with.
 - The best soundcheck take is short: one song, started with the looper clear. Tick **Keep** on it.
 
+## The soundcheck controls
+
+Built 18 Dec 2026 (Tom: "a hovering widget style thing on the screen that you could move around and have like a just like play,
+pause, next"; he wanted the EQ open beside it). While a virtual soundcheck plays or is paused, a small panel with a red edge
+floats over every screen of the phone, the tablet and the board's screen, the EQ popped out to full screen too. Drag it by its
+top line to wherever it is out of the way; each screen remembers where.
+
+| Button | What it does |
+| --- | --- |
+| **⏮** | Back to the start of this song. Pressed in the first three seconds of a song, to the song before. |
+| **▶** / **❚❚** | Play, Pause. Paused, the sockets hear what is plugged in again. |
+| **⏭** | The start of the next song (after the last song, the first, when the soundcheck goes round and round). |
+| **Rpt** | Repeat: this song plays to its end and starts again, until Rpt is pressed again. |
+| The song's name | Opens the list of the recording's songs: tap one to go there. |
+| **✕** | Stops the soundcheck. |
+
+**Where the songs come from.** Every song loaded while the recording was made (a program change from Songbook Pro, the SONG
+knob, a tap on the Songs screen) is noted in its `Looper presses.txt` already, so nothing new is written while recording. A
+recording made before 28 Nov 2026 has no songs: it is one song from the start.
+
+**Why to a song's start and not anywhere.** The soundcheck's loops are built afresh by making Tom's presses again. Loading a
+song clears every track, so a song's start is a clean place to begin: nothing that came before it is needed. Picked up in the
+middle of a song, loops started earlier in it would be missing. So:
+
+- **Pause** holds the place and clears the soundcheck's loops (as Stop does). **Play** picks up where it was if no loop had been
+  started in that song before then; otherwise it starts the song again, and says so. Played without "Replay footwork" it
+  always picks up where it was.
+- **Rpt** starts the song afresh each time round, with its loops built again: about a fifth of a second of quiet between, never
+  a loop of sound with the presses out of step. Nothing of the next song is heard and the next song is never loaded.
+- Effect switches and the expression pedal are put where they stood at that point of the recording (every press and move
+  before it is made at once, in order). Kicks and looper presses before it are skipped.
+
+**Not built (Tom, 18 Dec 2026: only if it works cleanly with the loops):** a loop of any stretch inside a song. A stretch that
+starts after a loop began would be missing that loop; Rpt on a whole song is the clean version of it.
+
+In the report: "Soundcheck controls:" says what they have in hand, how many times Rpt went round and the last thing done.
+
 ## The Recordings tab
 
 Every recording on the rig's drive, newest first, with its length, size and whether it is kept,
@@ -259,8 +296,7 @@ Two small files in a recording's folder are the memory of this: `Keep.txt` and
 
 - Listening to the recording mix on headphones before recording it (Tom, 28 Nov 2026: not needed).
 - Pausing the sound outright during a USB copy (the earlier plan); this build refuses and warns instead.
-- Choosing where in a recording a soundcheck starts.
-- Making the kick pad's kicks, effect switch presses and expression pedal moves again in a soundcheck.
+- Starting a soundcheck at any point but a song's start (the soundcheck controls go by songs, and Pause picks up where it was).
 - The recorder holds 24 files at most.
 
 ## For developers

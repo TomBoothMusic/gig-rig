@@ -55,7 +55,7 @@ public:
 
     /** Starts playing a recording from its start. Returns an error, or an empty string. */
     juce::String start (const juce::File& recordingFolder, bool roundAndRound = true, bool ownThread = true,
-                        const std::function<void()>& beforePlaying = {});
+                        const std::function<void()>& beforePlaying = {}, double fromSeconds = 0.0);
     /** Fades out and hands the sockets back to what is plugged into them. */
     void stop();
 
@@ -69,6 +69,16 @@ public:
     juce::int64 passFrames() const noexcept     { return fileRate > 0.0 ? (juce::int64) std::llround ((double) fileLength * rate / fileRate) : 0; }
     /** The sockets being stood in for, as a bit for each (bit 0 = socket 1). */
     unsigned sockets() const noexcept           { return playing.load() ? socketMask : 0u; }
+    /** Where the recording began playing this time (the soundcheck controls, 18 Dec 2026), in samples at the interface's rate. */
+    juce::int64 startFrames() const noexcept    { return startedAt; }
+
+    /** The soundcheck controls' Repeat (18 Dec 2026): the recording stops being heard when 'played' reaches this
+        (fading out over the last 10 ms) and stays silent there until it is started again. -1: no stop. Any thread. */
+    void setStopAt (juce::int64 playedFrames) noexcept  { stopAt.store (playedFrames); atStop.store (false); }
+    juce::int64 stopPoint() const noexcept      { return stopAt.load(); }
+    /** The recording reached its stop and is waiting there, silent. */
+    bool reachedStop() const noexcept           { return playing.load() && atStop.load(); }
+
     /** Blocks that had to be silent because the drive did not keep up. */
     int missedBlocks() const noexcept           { return missed.load(); }
     juce::String reportText() const;
@@ -86,6 +96,8 @@ public:
     /** After feed(), while playing: how much of the recording had been played before this block
         (every pass counted on), or -1 if this block played none of it. */
     juce::int64 blockStart() const noexcept     { return blockAt; }
+    /** After feed(): how many samples of the recording this block played (fewer than the block at an end or a stop). */
+    int blockTaken() const noexcept             { return taken; }
     /** Any thread: how much has been played so far (every pass counted on), or -1 when nothing is playing. */
     juce::int64 playedNow() const noexcept      { return playing.load() ? played.load() : -1; }
 
@@ -119,7 +131,10 @@ private:
 
     std::atomic<bool> playing { false }, looping { true }, wantStop { false }, ended { false }, faded { false };
     std::atomic<int> missed { 0 };
-    std::atomic<juce::int64> played { 0 };
+    std::atomic<juce::int64> played { 0 }, stopAt { -1 };
+    std::atomic<bool> atStop { false };
+    juce::int64 startedAt = 0;
+    int taken = 0;                              // audio thread
     bool primed = false;                        // audio thread
     juce::int64 blockAt = -1;                   // audio thread
     float gain = 0.0f;                          // audio thread: the fade in and out
