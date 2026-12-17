@@ -266,20 +266,29 @@ SwitchScreens::Inputs SwitchScreens::readRig (AudioEngine& engine, PedalInput& p
                 default: break;
             }
 
+            // The harmony's key, on its hold switch and on its own on/off switch alike (Tom, 17 Dec 2026: the quick way to see it).
+            const auto keyOf = [] (const auto& slot)
+            {
+                const auto& keys = fx::Harmony::keyNames();
+                const int k = juce::jlimit (0, (int) keys.size() - 1, (int) std::lround (slot.param ("key", 0.0f)));
+                return "Key of " + juce::String (keys[(size_t) k]).upToFirstOccurrenceOf (" /", false, false);
+            };
+
             if (EffectsRack::isSlotAction (a.action) && a.action - 10 < (int) model.slots.size())
             {
-                e.effectId = model.slots[(size_t) (a.action - 10)].type;
-                if (const auto* type = fx::findEffectType (model.slots[(size_t) (a.action - 10)].type))
+                const auto& slot = model.slots[(size_t) (a.action - 10)];
+                e.effectId = slot.type;
+                if (const auto* type = fx::findEffectType (slot.type))
                     e.effectName = type->name;
+                if (slot.type == "harmony")
+                    e.second = keyOf (slot);
             }
             else if (a.action == 8)
             {
                 for (const auto& slot : model.slots)
                     if (slot.type == "harmony")
                     {
-                        const auto& keys = fx::Harmony::keyNames();
-                        const int k = juce::jlimit (0, (int) keys.size() - 1, (int) std::lround (slot.param ("key", 0.0f)));
-                        e.second = "Key of " + juce::String (keys[(size_t) k]).upToFirstOccurrenceOf (" /", false, false);
+                        e.second = keyOf (slot);
                         break;
                     }
             }
@@ -332,7 +341,9 @@ SwitchScreens::Face SwitchScreens::effectFace (int sw, const Inputs& in) const
 
     if (EffectsRack::isSlotAction (e.action))
     {
-        const auto [name, more] = effectWords (e.effectId, e.effectName.isNotEmpty() ? e.effectName : "Slot " + juce::String (e.action - 9));
+        auto [name, more] = effectWords (e.effectId, e.effectName.isNotEmpty() ? e.effectName : "Slot " + juce::String (e.action - 9));
+        if (e.second.isNotEmpty())      // the harmony's key wins the second line; a two-line name keeps its first line
+            more = e.second;
         const auto g = gearLookFor (e.effectId);
         Face f;
         f.tile = effectTile (name.toRawUTF8(), more.isEmpty() ? nullptr : more.toRawUTF8(), e.toggle == 1, now.offLook, chain, g.kind, g.body, g.knob);

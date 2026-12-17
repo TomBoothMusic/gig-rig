@@ -57,6 +57,7 @@ the "Gig Rig bench tests" page in the project.
 | Clear | White when there is something to clear, dim when there is not. (Claude's guess; Tom has not said.) |
 | An effect on and off | Purple when on. A picture of its gear and its name (Tom's own name from his `Gear names.txt`, two lines when it is long). Off follows the look chosen (below). |
 | A hold effect (delay throw, harmony, wah, whammy) | A picture of its gear (the chain's own delay for a throw), its name, and the key for the harmony. Purple while the switch is held. |
+| The harmony's own on/off switch | Its picture, its name and its key ("Key of G") on the second line, as on the hold switch (Tom, 17 Dec 2026: a glance tells him the key he is in). A two-line own name gives up its second line to the key. |
 | Next and previous amp, next and previous drive | A picture of the amp, or of the chain's drive, its name, and the sound in now underneath. |
 | Toe switch, pedal toe | A picture of an expression pedal and its name. |
 | A/B, test take | A picture (an A/B box, a little two-reel recorder) and the words. |

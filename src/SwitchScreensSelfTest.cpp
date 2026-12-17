@@ -413,6 +413,17 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
         check (h.background == colours::black && h.border == colours::vocal && firstWords (h) == "Harmony" && h.numItems == 3 && juce::String (h.items[2].text) == "Key of G"
                  && h.items[0].kind == itemPedal && h.items[0].pedalKind == gearKind ("harmony"),
                "switch screens: a hold effect shows a picture of its gear, its name, and the key for the harmony");
+        {
+            auto slotIn = in;
+            auto& hs = slotIn.effect[5];
+            hs.used = true; hs.action = 11; hs.chainName = "Vocal"; hs.effectId = "harmony"; hs.effectName = "Harmony"; hs.second = "Key of D"; hs.toggle = 1;
+            screens.update (slotIn);
+            const auto& hk = screens.face (5).tile;
+            check (hk.background == colours::purple && firstWords (hk) == "Harmony" && hk.numItems == 3 && juce::String (hk.items[2].text) == "Key of D"
+                     && hk.items[0].kind == itemPedal && hk.items[0].pedalKind == gearKind ("harmony"),
+                   "switch screens: the harmony's own on/off switch shows its key too (Tom, 17 Dec 2026: the quick way to see it)");
+            screens.update (in);
+        }
         in.held[1] = true;
         screens.update (in);
         check (screens.face (1).tile.background == colours::purple, "switch screens: a hold effect is purple while its switch is held");
