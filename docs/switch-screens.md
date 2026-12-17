@@ -92,13 +92,19 @@ with his names in the project files, `switch-screens/gear-pictures-2026-12-17.pn
   message is the one the controller already reads. **Only ever add pictures at the end of the list.**
 - **The app sends them to the controller** (Tom, 17 Dec 2026: so a new effect's picture never needs the controller's
   program loaded again). A controller program from after build 511 answers "are you there?" with two more figures:
-  that it keeps sent pictures, and how many it holds. Whenever it holds fewer than the app has (it was just plugged
-  in, or it lost power), the app sends its whole set, about 260 messages, in about a second (`SwitchScreens::sendPictures`,
-  message `commandPicture`, the store `SentPictures` in `firmware/shared/SwitchTile.*`). Each picture goes in pieces of up to
+  that it keeps sent pictures, and how many it holds; from build 519 (a program from 518 or later answers with them) also **which** it
+  holds and how many pieces it threw away. The first time after the controller is plugged in the app sends its whole set, about
+  260 messages, two every 50 ms (about seven seconds), starting the controller's store afresh; after that, whenever an answer
+  says pictures are missing (a piece lost on the lead, or the controller lost power), it sends **only the missing ones**, round
+  after round (`SwitchScreens::sendPictures`, message `commandPicture`, the store `SentPictures` in `firmware/shared/SwitchTile.*`).
+  Why: on the first bench try (17 Dec 2026, build 518) the Teensy kept only 24 of 45 pictures sent at once. The controller now
+  also waits until no picture has come for 0.3 s before it draws the screens again, so drawing never keeps the lead waiting, and
+  a picture sent again goes back into its own room in the store. Each picture goes in pieces of up to
   eight shapes, with every number exact, so a sent picture is drawn dot for dot as the app draws it (a check). A sent
   picture is drawn in place of the controller's own copy of the same number, and a number it has no copy of is drawn
   from what was sent. The store has room for 3,072 shapes (the 45 pictures take 1,097) and is lost at power-off.
-  If three sets in a row are not kept, the app stops sending and the report says so (unplug and plug in again).
+  If three rounds in a row get no picture across, the app stops sending and the report says so (unplug and plug in again).
+  A check plays a lead that loses one piece in eight: every picture still gets across.
   The report's Switch screens part has a **Gear pictures:** line.
 - **A controller program from before that** (build 511 and older) keeps its own built-in pictures and is sent none:
   load the newest program once with `linux/teensy-load.sh` and every picture after that comes from the app.

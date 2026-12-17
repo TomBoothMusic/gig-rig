@@ -217,7 +217,9 @@ private:
     bool taken = false;
     std::array<tile::Tile, tile::maxScreens> takenTiles;
     bool picturesOwed = false, pictureGiveUp = false;
-    int pictureIndex = 0, pictureShape = 0, pictureSets = 0, pictureStreak = 0;
+    int pictureIndex = 0, pictureShape = 0, pictureSets = 0, pictureStreak = 0, pictureBest = -1;
+    int picturesInRound = 0;
+    std::array<bool, 128> pictureWanted {};     // this round: by index into the app's pictures
     juce::uint32 picturesDoneAt = 0;
     DimLevels dim, dimSent;
     bool dimSet = false, dimOwed = false;

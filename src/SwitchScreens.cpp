@@ -844,7 +844,9 @@ void SwitchScreens::update (const Inputs& in)
 void SwitchScreens::forgetPictures()
 {
     picturesOwed = pictureGiveUp = false;
-    pictureIndex = pictureShape = pictureSets = pictureStreak = 0;
+    pictureIndex = pictureShape = pictureSets = pictureStreak = picturesInRound = 0;
+    pictureBest = -1;
+    pictureWanted.fill (false);
     picturesDoneAt = 0;
 }
 
@@ -865,43 +867,76 @@ void SwitchScreens::sendPictures (uint8_t* body, juce::uint32 time)
     if (! s.takesPictures || pictureGiveUp)
         return;             // an older controller program keeps its own built-in pictures
 
-    const int all = numGearPictures();
+    const int all = juce::jmin (numGearPictures(), (int) pictureWanted.size());
 
-    // A whole set is owed when the controller holds fewer than this app has, said in an answer that came well after
-    // the last set went out (so an answer to a hello sent before the set finished is not taken for a loss).
+    // A round goes out: the whole set the first time after the controller is plugged in (starting its store afresh, so a
+    // picture changed in a new app reaches a controller that stayed switched on), then only the pictures it says it is
+    // missing, each round judged on an answer that came well after the last one went out. The first try on the bench
+    // (17 Dec 2026) kept 24 of 45 sent at once, so a lead that loses pieces is expected: the rounds carry on while each
+    // one gets more pictures across, and stop after three in a row that get none.
     if (! picturesOwed)
     {
-        const bool answerAfterSet = picturesDoneAt == 0 || (juce::int32) (heardAt - picturesDoneAt) > 1500;
+        const bool firstRound = pictureSets == 0;
+        const bool answerAfterRound = picturesDoneAt == 0 || (juce::int32) (heardAt - picturesDoneAt) > 1500;
 
-        if (s.pictures >= all)
+        if (! firstRound && s.pictures >= all)
         {
             pictureStreak = 0;
+            pictureBest = -1;               // a later loss (a power-off) starts counting afresh
             return;
         }
 
-        if (! answerAfterSet)
+        if (! answerAfterRound)
             return;
 
-        if (pictureStreak >= 3)
+        if (! firstRound)
         {
-            pictureGiveUp = true;   // said in the report: never a flood down the lead
-            return;
+            if (s.pictures > pictureBest)
+                pictureStreak = 0;          // the last round got more across: keep going
+
+            if (pictureStreak >= 3)
+            {
+                pictureGiveUp = true;       // said in the report: never a flood down the lead
+                return;
+            }
+
+            pictureBest = juce::jmax (pictureBest, s.pictures);
+        }
+
+        picturesInRound = 0;
+
+        for (int i = 0; i < all; ++i)
+        {
+            // A program that sends only its count is sent the whole set again; one that names what it holds, the rest.
+            pictureWanted[(size_t) i] = firstRound || ! s.hasHeld || ! heldBit (s.held, i);
+            picturesInRound += pictureWanted[(size_t) i] ? 1 : 0;
         }
 
         picturesOwed = true;
         pictureIndex = pictureShape = 0;
     }
 
-    // Twelve messages a pass (twenty passes a second): the whole set of 45 goes in about a second.
-    for (int k = 0; k < 12 && pictureIndex < all; ++k)
+    // Two messages a pass (twenty passes a second, so 25 ms apart): the whole set of 45 takes about seven seconds, once
+    // per plug-in, and a controller busy drawing has time to read each piece.
+    bool startOver = pictureSets == 0;
+
+    for (int k = 0; k < 2 && pictureIndex < all; )
     {
+        if (! pictureWanted[(size_t) pictureIndex])
+        {
+            ++pictureIndex;
+            pictureShape = 0;
+            continue;
+        }
+
         int shapes = 0;
-        const int n = encodeGearPicture (pictureIndex, pictureShape, pictureIndex == 0 && pictureShape == 0, body, shapes);
+        const int n = encodeGearPicture (pictureIndex, pictureShape, startOver && pictureIndex == 0 && pictureShape == 0, body, shapes);
 
         if (n > 0 && shapes > 0)
         {
             send (body, n);
             pictureShape += shapes;
+            ++k;
         }
 
         if (n <= 0 || shapes <= 0 || pictureShape >= gearPictureShapes (pictureIndex))
@@ -932,10 +967,15 @@ juce::String SwitchScreens::picturesLine() const
                "program once (teensy-load.sh) and every picture after that comes from the app.";
 
     juce::String t = "Gear pictures: the controller holds " + juce::String (s.pictures) + " of the app's " + juce::String (numGearPictures())
-                   + ", sent from the app (" + juce::String (pictureSets) + (pictureSets == 1 ? " whole set" : " whole sets") + " since it was plugged in).";
+                   + ", sent from the app (" + juce::String (pictureSets) + (pictureSets == 1 ? " round" : " rounds") + " since it was plugged in";
+
+    if (s.hasHeld)
+        t << "; it threw away " << s.refused << (s.refused == 1 ? " piece" : " pieces") << " lost or damaged on the way";
+
+    t << ").";
 
     if (pictureGiveUp)
-        t << " The app stopped sending after three sets it did not keep: unplug the controller and plug it in again.";
+        t << " The app stopped sending after three rounds that got no picture across: unplug the controller and plug it in again.";
 
     return t;
 }

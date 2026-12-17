@@ -658,13 +658,14 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
             float w = 0, h = 0; const GearShape* sh = nullptr; int count = 0;
             store->get (ts, w, h, sh, count);
             red.assign (sh, sh + count);
+            const std::vector<GearShape> plain (sh, sh + count);    // a copy: sending ts again writes into its own room in the store
             for (auto& g : red) g.rgb = 0xd42222;
             uint8_t bytes[maxMessage + 2];
             for (int k : { ts, fresh })
                 for (int first = 0; first < count;)
                 {
                     int taken = 0;
-                    const int n = encodePicture (k, w, h, k == ts ? red.data() : sh, count, first, false, bytes, taken);
+                    const int n = encodePicture (k, w, h, k == ts ? red.data() : plain.data(), count, first, false, bytes, taken);
                     Message m;
                     if (n > 0 && taken > 0 && decode (bytes, n, m))
                         store->take (m.piece.kind, m.piece.startOver, m.piece.total, m.piece.first, m.piece.w, m.piece.h, m.piece.shapes, m.piece.count);
@@ -700,13 +701,60 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
                    "switch screens: a picture piece out of its turn, one with a value that is not a number, or a damaged message is refused; a new set forgets the old one");
         }
 
-        // The app: nothing for an older controller program; the whole set once a new one says it holds none; not again until it
-        // says it lost them (a power-off); never instead of the tiles.
+        // A picture sent again many times goes back into its own room, so a lossy lead never fills the store; the answer
+        // says which pictures are whole and how many pieces were thrown away, and reads back as it was written.
+        {
+            auto room = std::make_unique<SentPictures>();
+            room->clear();
+            int sent = 0;
+            bool small = true;
+            for (int round = 0; round < 4; ++round)
+            {
+                int m = 0;
+                uint8_t bytes[maxMessage + 2];
+                for (int i = 0; i < numGearPictures(); ++i)
+                    for (int first = 0; first < gearPictureShapes (i);)
+                    {
+                        int taken = 0;
+                        const int n = encodeGearPicture (i, first, false, bytes, taken);
+                        Message msg;
+                        if (n <= 0 || taken <= 0 || ! decode (bytes, n, msg)) { small = false; break; }
+                        room->take (msg.piece.kind, false, msg.piece.total, msg.piece.first, msg.piece.w, msg.piece.h, msg.piece.shapes, msg.piece.count);
+                        first += taken;
+                        ++m;
+                    }
+                sent += m;
+            }
+            GearShape g;
+            g.v[2] = 5; g.v[3] = 5;
+            room->take (firstGearKind + 1, false, 99, 50, 50, 50, &g, 1);         // out of turn: one piece thrown away
+            Status st;
+            st.takesPictures = true;
+            st.pictures = room->complete();
+            st.hasHeld = true;
+            room->held (st.held);
+            st.refused = room->refused();
+            uint8_t bytes[maxMessage + 2];
+            Message back;
+            const bool read = decode (bytes, encodeStatus (st, bytes), back) && back.command == commandStatus && back.status.hasHeld
+                              && back.status.pictures == numGearPictures() && back.status.refused == 1;
+            bool bits = read;
+            for (int i = 0; i < numGearPictures() + 3; ++i)
+                bits = bits && heldBit (back.status.held, i) == (i < numGearPictures());
+            check (small && room->complete() == numGearPictures() && bits,
+                   "switch screens: the whole set sent four times over (" + juce::String (sent) + " pieces) still fits the controller's store, and its answer "
+                   "names which pictures it holds and how many pieces it threw away");
+        }
+
+        // The app: nothing for an older controller program; the whole set, starting the store afresh, once a new one answers;
+        // then only what it says is missing, and nothing while it holds them all.
         SwitchScreens screens;
         screens.setUseRealDevices (false);
         auto pretend = std::make_unique<SentPictures>();
         pretend->clear();
         int pieces = 0, starts = 0, tiles = 0;
+        juce::uint32 lose = 0;          // a lead that loses pieces: 0 = none, else one in this many, picked by a fixed sum
+        juce::uint32 dice = 12345;
         screens.sendMidi = [&] (const juce::MidiMessage& message)
         {
             Message m;
@@ -716,6 +764,9 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
             if (m.command != commandPicture) return;
             ++pieces;
             starts += m.piece.startOver ? 1 : 0;
+            dice = dice * 1103515245u + 12345u;
+            if (lose > 0 && ((dice >> 16) % lose) == 0)
+                return;
             pretend->take (m.piece.kind, m.piece.startOver, m.piece.total, m.piece.first, m.piece.w, m.piece.h, m.piece.shapes, m.piece.count);
         };
         const auto answer = [&] (bool takes, int held)
@@ -725,31 +776,82 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
             uint8_t bytes[maxMessage];
             screens.handleMidi ("Teensy MIDI", juce::MidiMessage::createSysExMessage (bytes, encodeStatus (s, bytes)));
         };
-        Inputs in;
+        const auto answerFromStore = [&]
+        {
+            Status s;
+            s.program = 2; s.screens = 1; s.takesPictures = true; s.pictures = pretend->complete();
+            s.hasHeld = true;
+            pretend->held (s.held);
+            s.refused = pretend->refused();
+            uint8_t bytes[maxMessage];
+            screens.handleMidi ("Teensy MIDI", juce::MidiMessage::createSysExMessage (bytes, encodeStatus (s, bytes)));
+        };
+        const auto run = [&] (int passes) { Inputs in; for (int i = 0; i < passes; ++i) screens.update (in); };
         auto st = screens.settings();
         st.send = true;
         screens.setSettings (st);
-        screens.update (in);
+        run (1);
         answer (false, 0);
-        for (int i = 0; i < 10; ++i) screens.update (in);
+        run (10);
         const bool olderNone = pieces == 0 && screens.picturesLine().contains ("built-in");
 
-        answer (true, 0);
+        answerFromStore();
         tiles = 0;
-        for (int i = 0; i < 80; ++i) screens.update (in);
+        run (20);
+        const bool paced = pieces <= 2 * 20 + 2;                             // two pieces a pass, never a flood
+        run (200);
         const bool wholeSet = pieces == messages && starts == 1 && pretend->complete() == numGearPictures() && screens.pictureSetsSent() == 1;
         answer (true, 3);                                   // an answer to a hello sent while the set was going out
-        for (int i = 0; i < 10; ++i) screens.update (in);
+        run (10);
         const bool notTwice = pieces == messages;
         juce::Thread::sleep (1600);
-        answer (true, numGearPictures());
-        for (int i = 0; i < 10; ++i) screens.update (in);
+        answerFromStore();
+        run (10);
         const bool heldLine = pieces == messages && screens.picturesLine().contains ("holds " + juce::String (numGearPictures()));
-        juce::Thread::sleep (100);
-        answer (true, 0);                                   // switched off and on: it lost them
-        for (int i = 0; i < 80; ++i) screens.update (in);
-        check (olderNone && wholeSet && notTwice && heldLine && pieces == 2 * messages && starts == 2 && screens.pictureSetsSent() == 2 && tiles > 0,
-               "switch screens: the app sends its gear pictures only to a controller program that keeps them, the whole set once, and again only after the controller says it lost them");
+        pretend->clear();                                   // switched off and on: it lost them
+        answerFromStore();
+        run (220);
+        check (olderNone && paced && wholeSet && notTwice && heldLine && pieces == 2 * messages && starts == 1
+               && pretend->complete() == numGearPictures() && screens.pictureSetsSent() == 2 && tiles > 0,
+               "switch screens: the app sends its gear pictures only to a controller program that keeps them, two pieces a pass, the whole set once, and again only after the controller says it lost them");
+
+        // A lead that loses one piece in eight (about as many pictures lost as on the first bench try, 24 of 45 kept): each
+        // round sends only what is missing, and every picture gets across.
+        pretend->clear();
+        lose = 8;
+        const int before = pieces;
+        int rounds = 0;
+        for (; rounds < 14 && pretend->complete() < numGearPictures(); ++rounds)
+        {
+            juce::Thread::sleep (1550);
+            answerFromStore();
+            run (220);
+        }
+        const int firstLoss = pieces - before;
+        lose = 0;
+        juce::Thread::sleep (1550);
+        answerFromStore();
+        run (10);
+        check (pretend->complete() == numGearPictures() && ! screens.picturesGaveUp() && firstLoss < 3 * messages
+               && screens.picturesLine().contains ("threw away"),
+               "switch screens: on a lead that loses one piece in eight every gear picture gets across in " + juce::String (rounds) + " rounds ("
+               + juce::String (firstLoss) + " pieces), sending only what is missing");
+
+        // A lead that loses everything: three rounds that get nothing across, then the app stops and the report says so.
+        pretend->clear();
+        lose = 1;
+        for (int r = 0; r < 6 && ! screens.picturesGaveUp(); ++r)
+        {
+            juce::Thread::sleep (1550);
+            answerFromStore();
+            run (220);
+        }
+        const int stopped = pieces;
+        juce::Thread::sleep (1550);
+        answerFromStore();
+        run (220);
+        check (screens.picturesGaveUp() && pieces == stopped && screens.picturesLine().contains ("stopped sending"),
+               "switch screens: on a lead that gets no picture across the app stops after three rounds, and the report says so");
     }
 }
 
