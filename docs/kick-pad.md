@@ -111,6 +111,14 @@ reading. Since program 3 of the controller (17 December 2026), a spike has to st
 a knock, so the report's **Tallest knock that did not count** shows how tall the crackles are.
 A controller with an older program still works, and the report says to load the newer one.
 
+**A pad pin that stays up** (17 December 2026, for a board wired a bit at a time): an unplugged
+lead, a broken wire or a short can hold the pin over **Counts from** for good. Before, that gave a
+kick every 40 ms. Now the controller gives one kick at most: after that a new hit only counts once
+the pin has come back under the line, and a pin over the line for 0.4 s is taken for unwired and
+nothing counts until it has rested under the line for a whole second. The Board check's Kick pad
+line already says when the pad sits high. A real stomp is over in a few thousandths of a second, so
+it never meets this guard (checks in part `kick`: a held pin, and stomps 120 ms apart all counted).
+
 ## Using your own kick recording
 
 Click **Open kick sounds folder** (`Documents/GigRig/Kick sounds`) and put a WAV of **one hard

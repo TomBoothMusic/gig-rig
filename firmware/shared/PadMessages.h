@@ -165,7 +165,13 @@ private:
 
     readingsOver readings in a row at or over "Counts from" start a watch of scanMicros (from the
     first of them) for the top of the spike; then the hit is given, and the pad is ignored for
-    holdMillis while the plate rings. Fewer in a row is a crackle, not a stomp: it is told as a knock. */
+    holdMillis while the plate rings. Fewer in a row is a crackle, not a stomp: it is told as a knock.
+
+    A pin that is not wired to a pad (a half-wired board, a broken lead) floats and can sit over the line for a long
+    time, which used to give a kick every holdMillis (17 Dec 2026). A piezo always swings back under the line, so:
+    after a hit, the next one needs the pin to have been under the line at least once; and a pin over the line for
+    stuckMicros in a row is taken for unwired, and nothing at all is counted from it until it has rested under the
+    line for stuckRestMicros. A real stomp's spike is over in a few thousandths of a second, far inside both. */
 class PadWatcher
 {
 public:
@@ -203,6 +209,45 @@ public:
     {
         // Times are compared by subtraction, which stays right when the controller's clock
         // wraps round to nought (every 71 minutes).
+
+        // A pin held over the line (unwired, floating): see the note above the class.
+        if (reading >= padThreshold (threshold))
+        {
+            if (! highRun)
+            {
+                highRun = true;
+                highStart = nowMicros;
+            }
+
+            lowRun = false;
+
+            if (nowMicros - highStart >= stuckMicros)
+                stuck = true;
+        }
+        else
+        {
+            highRun = false;
+            armed = true;
+
+            if (! lowRun)
+            {
+                lowRun = true;
+                lowStart = nowMicros;
+            }
+
+            if (stuck && nowMicros - lowStart >= stuckRestMicros)
+                stuck = false;
+        }
+
+        if (stuck)
+        {
+            scanning = false;
+            over = 0;
+            tallestKnock = 0;
+            knockSeen = false;
+            return {};
+        }
+
         if (holding)
         {
             if (nowMicros - holdStart < (uint32_t) holdMillis * 1000u)
@@ -221,6 +266,7 @@ public:
 
             scanning = false;
             holding = true;
+            armed = false;
             holdStart = nowMicros;
             tallestKnock = 0;
             knockSeen = false;
@@ -229,6 +275,9 @@ public:
 
         if (reading >= padThreshold (threshold))
         {
+            if (! armed)
+                return {};      // still over the line from the last hit: never been back under it
+
             if (over == 0)
             {
                 overStart = nowMicros;
@@ -283,8 +332,14 @@ public:
 
     static constexpr int knockFloor = 12;
     static constexpr uint32_t knockEveryMicros = 250000u, knockWatchMicros = 5000u;
+    static constexpr uint32_t stuckMicros = 400000u, stuckRestMicros = 1000000u;
+
+    /** True while the pin is taken for unwired (held over the line): nothing is counted. */
+    bool looksUnwired() const noexcept      { return stuck; }
 
 private:
+    bool highRun = false, lowRun = false, stuck = false, armed = true;
+    uint32_t highStart = 0, lowStart = 0;
     bool scanning = false, holding = false, knockSeen = false;
     uint32_t scanStart = 0, holdStart = 0, knockStart = 0, knockSent = 0, overStart = 0;
     int peak = 0, tallestKnock = 0, over = 0, overPeak = 0;

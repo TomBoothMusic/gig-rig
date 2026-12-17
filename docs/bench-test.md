@@ -152,6 +152,12 @@ and loaded the same way. It is the same code built with `GIGRIG_BOARD` (the `boa
   on screen 1. So one walk along the board proves every switch, its screen and its wiring.
 - The pad is as on the bench (pin 22), and works beside the switches and knobs: it is read by its
   own timer, ten thousand times a second, whatever the rest of the program is doing.
+- **It runs on a half-wired board** (checked 17 Dec 2026, so Tom can wire it a part at a time): with
+  no MCP23017 fitted it keeps running and looks for the chip again each second (one line on the
+  serial monitor says so); a knob or switch 17/18 not wired reads as untouched (pull-ups); a pad
+  not wired, or held up by a fault, gives one kick at most (see `docs/kick-pad.md`, "A pad pin that
+  stays up"). The Board check says what is missing: no switch chip, a switch held down, the pad
+  sitting high.
 
 ### The controller's pin map
 
