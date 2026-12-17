@@ -54,6 +54,41 @@ void SlowBlockWatch::keepWorst (Row* rows, int& count, const Row& row) noexcept
     count = std::min (count + 1, numWorst);
 }
 
+void SlowBlockWatch::hottest (const float* ms, const float* usualMs, int count, Row::Hot* hot) noexcept
+{
+    for (int h = 0; h < Row::numHot; ++h)
+        hot[h] = {};
+
+    for (int i = 0; i < count; ++i)
+    {
+        const float over = ms[i] - usualMs[i];
+
+        if (over <= 0.0f)
+            continue;
+
+        // Into its place, furthest over first; the last one falls off the end.
+        for (int h = 0; h < Row::numHot; ++h)
+            if (hot[h].piece < 0 || over > hot[h].ms - hot[h].usualMs)
+            {
+                for (int k = Row::numHot - 1; k > h; --k)
+                    hot[k] = hot[k - 1];
+
+                hot[h] = { i, ms[i], usualMs[i] };
+                break;
+            }
+    }
+}
+
+int SlowBlockWatch::chiefPiece (const Row& row) noexcept
+{
+    if (row.hot[0].piece < 0)
+        return -1;
+
+    const double extra = row.wallMs - (double) row.usualTotalMs;
+    const double itsOwn = (double) row.hot[0].ms - (double) row.hot[0].usualMs;
+    return extra > 0.0 && itsOwn >= 0.5 * extra ? row.hot[0].piece : -1;
+}
+
 #if defined (__linux__)
 
 namespace
@@ -180,7 +215,7 @@ void SlowBlockWatch::begin() noexcept
     mark.startNs = nowNs (CLOCK_MONOTONIC);
 }
 
-void SlowBlockWatch::end (double periodSeconds, double wallSeconds, double atSeconds) noexcept
+void SlowBlockWatch::end (double periodSeconds, double wallSeconds, double atSeconds, const BlockLaps* laps) noexcept
 {
     if (! mark.good || periodSeconds <= 0.0)
         return;
@@ -207,6 +242,39 @@ void SlowBlockWatch::end (double periodSeconds, double wallSeconds, double atSec
         row.pushed = (int) (use.ru_nivcsw - mark.pushed);
         row.waited = (int) (use.ru_nvcsw - mark.waited);
         row.faults = (int) (use.ru_minflt + use.ru_majflt - mark.faults);
+    }
+
+    // Where the time went. Whatever no piece claimed (the watch itself, the meters, the checks round the engine) is "the rest".
+    const bool lapped = laps != nullptr && laps->on;
+
+    if (lapped)
+    {
+        float ms[BlockLaps::count];
+        float claimed = 0.0f;
+
+        for (int i = 0; i < BlockLaps::count; ++i)
+            claimed += (ms[i] = laps->ms[i]);
+
+        ms[BlockLaps::rest] += std::max (0.0f, (float) (wallSeconds * 1000.0) - claimed);
+
+        if (wasSlow)
+        {
+            hottest (ms, usualMs, BlockLaps::count, row.hot);
+
+            for (const float u : usualMs)
+                row.usualTotalMs += u;
+        }
+        else if (! usualStarted)
+        {
+            std::copy (ms, ms + BlockLaps::count, usualMs);
+            usualStarted = true;
+        }
+        else
+        {
+            // A slow block never moves the usual: the usual is what it is measured against.
+            for (int i = 0; i < BlockLaps::count; ++i)
+                usualMs[i] += (ms[i] - usualMs[i]) * (1.0f / 512.0f);
+        }
     }
 
     lastCore = sched_getcpu();
@@ -237,7 +305,21 @@ void SlowBlockWatch::end (double periodSeconds, double wallSeconds, double atSec
         if (f & held)         ++live.slowHeld;
         if (f == 0)           ++live.slowPlain;
 
+        if (lapped)
+        {
+            if (const int chief = chiefPiece (row); chief >= 0)
+                ++live.slowIn[chief];
+            else
+                ++live.slowSpread;
+        }
+
         keepWorst (live.worst, live.worstCount, row);
+    }
+
+    if (lapped)
+    {
+        live.lapped = true;
+        std::copy (usualMs, usualMs + BlockLaps::count, live.usualMs);
     }
 
     busy.clear (std::memory_order_release);
@@ -468,7 +550,7 @@ std::vector<std::string> processorFacts()
 float SlowBlockWatch::timeTheSum() noexcept                         { return 1.0f; }
 void SlowBlockWatch::applyCore() noexcept                           {}
 void SlowBlockWatch::begin() noexcept                               {}
-void SlowBlockWatch::end (double, double, double) noexcept          {}
+void SlowBlockWatch::end (double, double, double, const BlockLaps*) noexcept {}
 SlowBlockWatch::Summary SlowBlockWatch::summary() const noexcept    { return {}; }
 int SlowBlockWatch::coreToUse() noexcept                            { return -1; }
 void SlowBlockWatch::setOneCore (bool) noexcept                     {}

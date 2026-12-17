@@ -216,6 +216,13 @@ AudioEngine::AudioEngine()
 {
     scarlettWanted = inputs::loadScarlettWanted (inputPatchFile);
 
+    // Where each block's time goes (effects/BlockLaps.h): only Linux has the slow-block list that reads it, so only Linux pays for it.
+   #if JUCE_LINUX
+    laps.on = true;
+   #endif
+    fxRack.setLaps (&laps);
+    mixCore.setLaps (&laps);
+
    #if JUCE_LINUX
     // Keep the app's memory in place (9 Dec 2026): a realtime thread that has to wait for a page of memory is a click.
     // Every audio program on Linux does this; linux/install.sh gives the audio group the right. Refused, nothing changes.
@@ -1133,12 +1140,13 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
    #endif
 
     slowWatch.begin();
+    laps.start();
     processBlock (inputs, numIns, outputs, numOuts, numSamples);
 
     if (counting && period > 0.0)
     {
         const auto load = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - startTicks) / period;
-        slowWatch.end (period, load * period, (double) samplesCounted / currentSampleRate);
+        slowWatch.end (period, load * period, (double) samplesCounted / currentSampleRate, &laps);
 
         samplesCounted += numSamples;
         blocksCounted.fetch_add (1, std::memory_order_relaxed);
@@ -1421,10 +1429,15 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
 
     fxRack.setTempo (loopCore.tempoNow());
 
+    // Where the block's time goes (effects/BlockLaps.h): each part presses its own laps, this presses the ones between.
+    laps.mark (BlockLaps::rest);
+
     if (quiet)
         fxRack.bypassBlock (inputs, numIns, numSamples);
     else
         fxRack.process (inputs, numIns, numSamples);
+
+    laps.mark (BlockLaps::rackRest);
 
     // ---- the looper: its loops come back on the returns ---------------------------
     if (! quiet)
@@ -1516,7 +1529,9 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
         }
 
         // With the mixer on, the looper hears each channel after that channel's own processing.
+        laps.mark (BlockLaps::rest);
         const auto* heard = mixing ? mixCore.stripChannels (afterEffects, numSockets, numSamples) : afterEffects;
+        laps.mark (BlockLaps::mixRest);
 
         if (mixing)
             loopCore.setLaneBuses (mixCore.laneBuses(), numMixSockets, mixCore.strayBus());
@@ -1525,6 +1540,7 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
 
         loopCore.setTimedPresses (replayPresses.data(), numReplayed);
         loopCore.process (heard, numSockets, loopOutputs, numSamples);
+        laps.mark (BlockLaps::looper);
 
         if (mixing)
         {
@@ -1536,6 +1552,8 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
             // The phone feed (14 Dec 2026): on two outputs past the rig's eight returns, never on a CQ.
             if (const int ph = mixCore.phoneOutput(); ph >= 0 && ! deviceIsCQ)
                 mixCore.addPhone (ph < numOuts ? outputs[ph] : nullptr, ph + 1 < numOuts ? outputs[ph + 1] : nullptr, numSamples);
+
+            laps.mark (BlockLaps::mixRest);
         }
         else
         {
@@ -2043,6 +2061,18 @@ juce::String AudioEngine::dropoutText() const
             const auto w = slowWatch.summary();
             const auto n = [] (std::int64_t v) { return juce::String ((juce::int64) v); };
             const auto pc = [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; };
+            const auto pieceName = [this] (int piece) -> juce::String
+            {
+                if (piece < BlockLaps::rackRest)        return fxRack.slotName (piece / BlockLaps::slotsTimed, piece % BlockLaps::slotsTimed);
+                if (piece == BlockLaps::rackRest)       return "the effects rack's own work";
+                if (piece < BlockLaps::looper)          return "channel " + mixCore.channelName (piece - BlockLaps::strip) + " (its own processing)";
+                if (piece == BlockLaps::looper)         return "the looper";
+                if (piece < BlockLaps::mixFx)           return "channel " + mixCore.channelName (piece - BlockLaps::mixChannel) + " (loops, fader, sends)";
+                if (piece < BlockLaps::mixOutput)       return "mixer effect " + juce::String (piece - BlockLaps::mixFx + 1);
+                if (piece < BlockLaps::mixRest)         return "output " + mixOutputName (piece - BlockLaps::mixOutput);
+                if (piece == BlockLaps::mixRest)        return "the mixer's other work";
+                return "everything else";
+            };
 
             add ("  Speed switches: keep the processor awake " + juce::String (awakeWanted ? (CpuAwake::state() == 1 ? "ON" : "asked, REFUSED") : "off")
                    + "; sound work on one core " + (oneCoreWanted ? (w.oneCore >= 0 ? "ON (core " + juce::String (w.oneCore) + ")"
@@ -2068,6 +2098,42 @@ juce::String AudioEngine::dropoutText() const
                            + (r.coreBefore >= 0 && r.coreBefore != r.core ? " (from " + juce::String (r.coreBefore) + ")" : juce::String())
                            + ", speed " + pc (r.speedStart) + " then " + pc (r.speedEnd)
                            + ", pushed aside " + juce::String (r.pushed) + ", waited " + juce::String (r.waited) + ", memory fetched " + juce::String (r.faults));
+
+                    // Where its time went (17 Dec 2026): the pieces furthest over their usual time.
+                    juce::StringArray hot;
+                    for (const auto& h : r.hot)
+                        if (h.piece >= 0)
+                            hot.add (pieceName (h.piece) + " " + juce::String (h.ms, 2) + " ms (usually " + juce::String (h.usualMs, 2) + ")");
+
+                    if (! hot.isEmpty())
+                        add ("       the block usually takes " + juce::String (r.usualTotalMs, 2) + " ms; longest over their usual: " + hot.joinIntoString ("; "));
+                }
+
+                if (w.lapped)
+                {
+                    // The same piece every time is that piece's own work coming in bursts; a different piece each time is the
+                    // processor standing still for a moment under whatever happened to be running.
+                    juce::StringArray where;
+                    for (int i = 0; i < BlockLaps::count; ++i)
+                        if (w.slowIn[i] > 0)
+                            where.add (pieceName (i) + " " + juce::String (w.slowIn[i]));
+
+                    if (w.slow > 0)
+                        add ("  Where the slow blocks lost their time (one piece took half or more of the extra): "
+                               + (where.isEmpty() ? juce::String ("no one piece") : where.joinIntoString (", "))
+                               + "; spread over several pieces " + n (w.slowSpread) + ".");
+
+                    double chainsMs = 0.0, stripMs = 0.0, mixMs = 0.0, all = 0.0;
+                    for (int i = 0; i < BlockLaps::count; ++i)
+                    {
+                        all += w.usualMs[i];
+                        if (i < BlockLaps::strip)                                         chainsMs += w.usualMs[i];
+                        else if (i < BlockLaps::looper)                                   stripMs += w.usualMs[i];
+                        else if (i >= BlockLaps::mixChannel && i < BlockLaps::rest)       mixMs += w.usualMs[i];
+                    }
+                    add ("  A usual block: " + juce::String (all, 3) + " ms (the effects " + juce::String (chainsMs, 3) + ", the mixer's channels before the looper "
+                           + juce::String (stripMs, 3) + ", the looper " + juce::String (w.usualMs[BlockLaps::looper], 3) + ", the rest of the mixer " + juce::String (mixMs, 3)
+                           + ", everything else " + juce::String (w.usualMs[BlockLaps::rest], 3) + ").");
                 }
             }
 

@@ -28,6 +28,7 @@ class EffectsRack
 {
 public:
     static constexpr int numChains = 4;
+    static_assert (numChains == BlockLaps::chainsTimed && fx::Chain::maxSlots == BlockLaps::slotsTimed, "effects/BlockLaps.h counts the chains and their slots: keep it in step");
 
     enum class Listen { effects, dry, reference };
 
@@ -353,6 +354,8 @@ public:
 
     /** The effects part of the report. */
     juce::String reportText() const;
+    /** "Electric: Amp model (NAM)": a chain's effect by its place, for the report's slow-block list. Message thread. */
+    juce::String slotName (int chain, int slot) const;
 
     //==============================================================================
     // Audio thread.
@@ -361,6 +364,13 @@ public:
 
     /** Runs every chain. Afterwards looperInputs() holds the inputs the looper should hear. */
     void process (const float* const* inputs, int numIns, int numSamples) noexcept;
+    /** Before audio starts: time every effect of every chain into 'laps' (`effects/BlockLaps.h`, 17 Dec 2026). It only reads the clock. */
+    void setLaps (BlockLaps* l) noexcept
+    {
+        laps = l;
+        for (int c = 0; c < numChains; ++c)
+            chains[(size_t) c].chain.setLaps (l, BlockLaps::chainSlot + c * BlockLaps::slotsTimed, BlockLaps::rackRest);
+    }
     const float* const* looperInputs (const float* const* inputs, int numIns) const noexcept
     {
         return (int) feed.size() >= numIns && numIns > 0 ? feed.data() : inputs;
@@ -449,6 +459,7 @@ private:
     void pushRouting (int c);
 
     std::array<ChainSlot, numChains> chains;
+    BlockLaps* laps = nullptr;                              // audio thread (setLaps)
     std::atomic<bool> enabled { false };
     bool running = false;          // audio thread: this block produced output
     double rate = 48000.0;

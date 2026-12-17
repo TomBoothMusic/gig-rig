@@ -2,6 +2,8 @@
 #include "Health.h"
 #include "HealthLog.h"
 #include "SlowBlockWatch.h"
+#include "effects/Chain.h"
+#include "effects/Registry.h"
 
 #include <functional>
 
@@ -442,6 +444,117 @@ void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& c
                    "slow blocks: off Linux the watch and both switches do nothing");
            #endif
             check (Backup::machineSettings().contains ("audio-tuning.txt"), "slow blocks: the two switches belong to one computer, so a backup from the laptop never brings them to the rig");
+        }
+
+        // ---- where a slow block's time went (17 Dec 2026, the W1's last small spikes; `effects/BlockLaps.h`) ----
+        {
+            using W = SlowBlockWatch;
+
+            float ms[6]    { 0.10f, 0.50f, 0.02f, 0.30f, 0.05f, 0.20f };
+            float usual[6] { 0.10f, 0.10f, 0.03f, 0.05f, 0.01f, 0.19f };
+            W::Row::Hot hot[W::Row::numHot];
+            W::hottest (ms, usual, 6, hot);
+            check (hot[0].piece == 1 && hot[1].piece == 3 && hot[2].piece == 4 && hot[0].ms == 0.50f && hot[0].usualMs == 0.10f,
+                   "where the time went: the pieces furthest over their usual time are named, furthest first");
+            W::hottest (usual, usual, 6, hot);
+            check (hot[0].piece == -1 && hot[1].piece == -1, "where the time went: a block with every piece at its usual time names none");
+
+            W::Row row;
+            row.wallMs = 0.9; row.usualTotalMs = 0.3f;
+            row.hot[0] = { 7, 0.5f, 0.1f };
+            check (W::chiefPiece (row) == 7, "where the time went: a piece that took half or more of a block's extra time is the one that explains it");
+            row.hot[0] = { 7, 0.3f, 0.1f };
+            check (W::chiefPiece (row) == -1 && W::chiefPiece (W::Row()) == -1, "where the time went: extra time spread over several pieces is put down to no one piece");
+
+            BlockLaps off;
+            off.start();
+            off.mark (BlockLaps::looper);
+            { const BlockLaps::Scope sc { &off, BlockLaps::mixRest, BlockLaps::mixFx }; }
+            bool untouched = true;
+            for (const float v : off.ms) untouched = untouched && v == 0.0f;
+            check (untouched, "where the time went: switched off, the stopwatch keeps nothing");
+
+            // The stopwatch round a row of effects: every effect gets a lap, and the sound is the same to the last bit.
+            fx::ChainModel model;
+            for (size_t i = 0; i < 3 && i < fx::effectTypes().size(); ++i)
+            {
+                fx::SlotModel sl;
+                sl.type = fx::effectTypes()[i].id;
+                model.slots.push_back (sl);
+            }
+
+            fx::Chain plain, timed;
+            BlockLaps laps;
+            laps.on = true;
+            timed.setLaps (&laps, BlockLaps::chainSlot + BlockLaps::slotsTimed, BlockLaps::rackRest);
+            bool same = true, everyEffect = true, nowhereElse = true;
+
+            for (auto* c : { &plain, &timed })
+            {
+                c->prepare (96000.0, 64);
+                c->setModel (model);
+            }
+
+            std::uint32_t seed = 12345u;
+            for (int block = 0; block < 400; ++block)
+            {
+                float a[64], b[64];
+                for (int i = 0; i < 64; ++i)
+                {
+                    seed = seed * 1664525u + 1013904223u;
+                    a[i] = b[i] = 0.2f * ((float) (seed >> 8) / 8388608.0f - 1.0f);
+                }
+
+                laps.start();
+                plain.process (a, 64);
+                timed.process (b, 64);
+                same = same && std::memcmp (a, b, sizeof (a)) == 0;
+
+                if (block > 300)      // past the fade from no row to this one
+                    for (int i = 0; i < BlockLaps::count; ++i)
+                    {
+                        const bool its = i >= BlockLaps::chainSlot + BlockLaps::slotsTimed && i < BlockLaps::chainSlot + BlockLaps::slotsTimed + (int) model.slots.size();
+                        everyEffect = everyEffect && (! its || laps.ms[i] > 0.0f);
+                        nowhereElse = nowhereElse && (its || laps.ms[i] == 0.0f);
+                    }
+            }
+
+            check (same, "where the time went: a chain that is being timed sends exactly the samples of one that is not");
+            check (model.slots.size() == 3 && everyEffect && nowhereElse, "where the time went: each effect of a chain has its own lap, and no other piece is given its time");
+
+           #if JUCE_LINUX
+            W live;
+            BlockLaps seen;
+            seen.on = true;
+
+            for (int block = 0; block < 50; ++block)
+            {
+                live.begin();
+                seen.start();
+                seen.ms[BlockLaps::looper] = 0.05f;
+                seen.ms[BlockLaps::mixFx + 1] = 0.10f;
+                live.end (0.001, 0.0003, 1.0 + block, &seen);
+            }
+
+            live.begin();
+            seen.start();
+            seen.ms[BlockLaps::looper] = 0.05f;
+            seen.ms[BlockLaps::mixFx + 1] = 1.50f;
+            live.end (0.001, 0.0017, 60.0, &seen);
+            live.begin();
+            seen.start();
+            seen.ms[BlockLaps::looper] = 0.50f;
+            seen.ms[BlockLaps::mixFx + 1] = 0.60f;
+            seen.ms[BlockLaps::strip] = 0.45f;
+            live.end (0.001, 0.0018, 61.0, &seen);
+            const auto found = live.summary();
+            check (found.lapped && found.slow == 2 && found.slowIn[BlockLaps::mixFx + 1] == 1 && found.slowSpread == 1
+                     && found.worst[1].hot[0].piece == BlockLaps::mixFx + 1 && std::abs (found.worst[1].hot[0].usualMs - 0.10f) < 0.001f
+                     && std::abs (found.worst[1].usualTotalMs - 0.30f) < 0.001f,
+                   "where the time went: a slow block names the piece that ran long against what that piece usually takes, and one spread over several is counted apart");
+            check (std::abs (found.usualMs[BlockLaps::looper] - 0.05f) < 0.001f && std::abs (found.usualMs[BlockLaps::rest] - 0.15f) < 0.001f,
+                   "where the time went: a slow block never moves the usual times, and what no piece claims is counted as everything else");
+           #endif
         }
 
         // ---- the clock (4 Dec 2026): the computer's time, shifted by hand, the shift remembered ----
