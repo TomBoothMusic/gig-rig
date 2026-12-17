@@ -1249,8 +1249,39 @@ static const Shape shapes44[] = {
     { 1, 0, 255, 0xc3c9cf, { 100.f, 63.4f, 12.3f, 0.f, 0.f } },
     { 1, 0, 200, 0xe9edf0, { 97.f, 59.8f, 5.1f, 0.f, 0.f } },
 };
+// 45: noisesnare, Noise snare: a silver box with a snare's wires across it, two big knobs
+static const Shape shapes45[] = {
+    { 0, 0, 255, 0x0b0c0d, { 0.f, 0.f, 110.f, 150.f, 10.f } },
+    { 0, 0, 255, 0xcfd3d6, { 2.5f, 2.5f, 105.f, 145.f, 8.f } },
+    { 0, 0, 255, 0x8b9197, { 8.f, 58.f, 94.f, 26.f, 4.f } },
+    { 2, 0, 255, 0xeef1f3, { 13.f, 62.f, 97.f, 62.f, 0.9f } },
+    { 2, 0, 255, 0xeef1f3, { 13.f, 64.3f, 97.f, 64.3f, 0.9f } },
+    { 2, 0, 255, 0xeef1f3, { 13.f, 66.6f, 97.f, 66.6f, 0.9f } },
+    { 2, 0, 255, 0xeef1f3, { 13.f, 68.9f, 97.f, 68.9f, 0.9f } },
+    { 2, 0, 255, 0xeef1f3, { 13.f, 71.2f, 97.f, 71.2f, 0.9f } },
+    { 2, 0, 255, 0xeef1f3, { 13.f, 73.5f, 97.f, 73.5f, 0.9f } },
+    { 2, 0, 255, 0xeef1f3, { 13.f, 75.8f, 97.f, 75.8f, 0.9f } },
+    { 2, 0, 255, 0xeef1f3, { 13.f, 78.1f, 97.f, 78.1f, 0.9f } },
+    { 2, 0, 255, 0xeef1f3, { 13.f, 80.4f, 97.f, 80.4f, 0.9f } },
+    { 0, 0, 255, 0x5e646a, { 8.f, 58.f, 5.f, 26.f, 2.f } },
+    { 0, 0, 255, 0x5e646a, { 97.f, 58.f, 5.f, 26.f, 2.f } },
+    { 1, 0, 255, 0x0b0c0d, { 34.f, 30.f, 14.6f, 0.f, 0.f } },
+    { 1, 0, 255, 0x141416, { 34.f, 30.f, 13.f, 0.f, 0.f } },
+    { 2, 0, 255, 0xf4f4f1, { 32.7f, 27.75f, 28.67f, 20.77f, 2.34f } },
+    { 1, 0, 255, 0x0b0c0d, { 76.f, 30.f, 14.6f, 0.f, 0.f } },
+    { 1, 0, 255, 0x141416, { 76.f, 30.f, 13.f, 0.f, 0.f } },
+    { 2, 0, 255, 0xf4f4f1, { 77.49f, 27.87f, 82.11f, 21.27f, 2.34f } },
+    { 1, 1, 70, 0xff3b30, { 55.f, 12.f, 7.04f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 55.f, 12.f, 4.f, 0.f, 0.f } },
+    { 1, 1, 255, 0xff3b30, { 55.f, 12.f, 3.2f, 0.f, 0.f } },
+    { 1, 2, 255, 0x47110d, { 55.f, 12.f, 3.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 55.f, 118.f, 16.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x7c838a, { 55.f, 118.f, 14.f, 0.f, 0.f } },
+    { 1, 0, 255, 0xc3c9cf, { 55.f, 117.4f, 11.48f, 0.f, 0.f } },
+    { 1, 0, 200, 0xe9edf0, { 52.2f, 114.08f, 4.76f, 0.f, 0.f } },
+};
 
-constexpr int numPictures = 45;
+constexpr int numPictures = 46;
 static const Picture pictures[numPictures] = {
     { "ts", 110.f, 150.f, shapes0, 17 },
     { "bd", 100.f, 150.f, shapes1, 25 },
@@ -1297,6 +1328,7 @@ static const Picture pictures[numPictures] = {
     { "@tap", 110.f, 150.f, shapes42, 11 },
     { "@take", 150.f, 96.f, shapes43, 13 },
     { "@ab", 140.f, 100.f, shapes44, 18 },
+    { "noisesnare", 110.f, 150.f, shapes45, 28 },
 };
 
 } } } // namespace gigrig::tile::gear

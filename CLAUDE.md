@@ -426,7 +426,7 @@ Tom's Dream '65 captures, a noise gate) the same night, the third (1176-style co
 GE-7-style graphic EQ) and the fourth (delays, spring reverb, tremolo, vibrato, chorus, tap
 tempo) on 24 Nov, a Whammy-style pitch pedal on 25 Nov, and the fifth (plate and room reverbs,
 flanger, Uni-Vibe, channel EQ, acoustic body, response files, a first vocal harmony, the test
-take) and a Cry Baby style wah on 25 Nov, the chord bass on 9 Dec; **`docs/effects.md` has
+take) and a Cry Baby style wah on 25 Nov, the chord bass on 9 Dec, the noise snare on 17 Dec; **`docs/effects.md` has
 the exact steps, file names and rules. Keep it true.** In short:
 
 1. One effect = one folder `src/effects/<id>/` (plain C++, no JUCE) following
@@ -454,6 +454,13 @@ note 10 to 20 dB weaker than the notes over it): **the real take is the judge of
 other notes share (the fifth in the bass; second round, 10 Dec). Ids `low`, `high`,
 `floor`, `hold`, `pure` after every `bass9` id: never rename, only add at the end. **Not built, on Tom's word: the expression pedal as the bass level with
 the electric muted** (it belongs in `EffectsRack` beside `toeSwitch`).
+
+**The noise snare** (17 Dec 2026, Tom's idea of 11 Dec; `docs/effects.md`, "The noise snare"; **not heard by Tom, and tuned on no real muted hit, until he says so**):
+effect `noisesnare` adds a short, quiet burst of white noise under a muted-string hit on the acoustic and **never touches the guitar itself: a strum, a picked
+note or a ringing chord must get nothing added, to the last sample** (checks, on the made-up guitar and on 26 s of Tom's own strumming). `noisesnare::MutedHits`
+tells a muted hit from a strum by how the sound dies (the strings' part averaged over 13 ms, one swing of his low string: anything quicker fires on strums), so the
+burst starts 20 to 30 ms after the slap, by design. Its muted hits are made up: **ask Tom for a test take of his real ones and judge every change on it.** Its line
+in the report counts hits heard and hits taken as muted. Ids `thresh`, `sens`, `level`, `decay`, `tone`: never rename, only add at the end.
 
 **Checks every effect must pass (in the self-test, so CI enforces them)**
 

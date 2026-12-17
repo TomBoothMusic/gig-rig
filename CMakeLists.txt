@@ -79,6 +79,7 @@ juce_add_binary_data(GigRigData SOURCES
     resources/presets/starter-vocal.txt
     resources/presets/starter-bass.txt
     resources/presets/starter-chord-bass.txt
+    resources/presets/starter-noise-snare.txt
     resources/presets/vocal-for-the-mixer.txt
     resources/presets/electric-base-1.txt
     resources/presets/blues-driver-baseline-1.txt
@@ -248,7 +249,9 @@ target_sources(GigRig PRIVATE
     src/effects/bass9/Bass9Checks.cpp
     src/effects/chordbass/ChordBass.cpp
     src/effects/chordbass/LowestNote.cpp
-    src/effects/chordbass/ChordBassChecks.cpp)
+    src/effects/chordbass/ChordBassChecks.cpp
+    src/effects/noisesnare/NoiseSnare.cpp
+    src/effects/noisesnare/NoiseSnareChecks.cpp)
 
 # What the app and the board's controller say to each other about the kick pad: one file,
 # built into both programs (the controller's is firmware/bench-test).
