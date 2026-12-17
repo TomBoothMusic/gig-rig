@@ -52,6 +52,7 @@ still sends the same thing.
 | Click | How much beater click the kick has. A soft hit always has less than a hard one. |
 | Pitch | Built-in kick only: the note the drum settles on. 55 Hz sits under the bass guitar. |
 | Length | Built-in kick only: how long the drum rings, from 0.03 to 0.20 seconds. Shorter is tighter. |
+| Width | Built-in kick only: how broad the drum's note is, 0 to 1. 0 is one pure note (every build before 17 Dec 2026). More adds a ring of noise tuned to the same note, so the peak on the RTA is broader with its top in the same place. Starts at 0.30 (Tom: "a bit broader, it sounds too sine-wave-like"). |
 | Sound | The built-in kick, or a recording of your own (below). |
 | Plays on | Where the kick goes. **Socket 10** (how it starts): the kick joins that socket as a stomp box plugged in there would, so the mixer's Stomp channel plays it, with its EQ and compressor, and the looper can record it. A pair of returns: straight out, never looped. |
 
@@ -88,6 +89,27 @@ hard hits), so the built-in kick can be matched to it by measurement.
 A stomp sometimes reaches the app as two hits a few thousandths of a second apart (9 times in
 Tom's first 370). When two hits from the pad arrive less than 30 ms apart, the app plays only
 the stronger one. Both are still counted, and the report says how many were not played.
+
+## A soft hit never cuts a stomp short
+
+With **Counts from** turned down (Tom's bench, 17 December 2026), the pad also caught the plate
+ringing and the foot lifting off, a few hits of strength 10 to 30 a fifth of a second after each
+stomp. Each one cut the stomp off and played a little kick in its place, so the stomp no longer
+sounded like a stomp. Two things now stop that:
+
+- **A soft hit leaves a hard kick ringing.** A kick still sounding fades out under a new hit only
+  if the new hit is at least half as strong. Otherwise the two sound together.
+- **The ring guard.** A hit that comes less than 200 ms after a played stomp and is under a
+  third of its strength is counted and not played. The report says how many, and marks each one
+  **ring** in the list of last hits.
+
+## Crackles that are not stomps (ghost hits)
+
+A stomp keeps the pad's pin up for thousandths of a second. A crackle on the wire lasts one
+reading. Since program 3 of the controller (17 December 2026), a spike has to stay at or over
+**Counts from** for three readings in a row (0.2 ms) to count. A shorter one is told to the app as
+a knock, so the report's **Tallest knock that did not count** shows how tall the crackles are.
+A controller with an older program still works, and the report says to load the newer one.
 
 ## Using your own kick recording
 

@@ -200,6 +200,10 @@ Two things to watch for on the test board, both unproven:
   each hit redraws screen 1, and the redraw's clock made the next hit. It is now on pin 22, with spare
   pins on both sides; `BoardPins.h` refuses to build with the pad beside the clock. If 22 is ever
   disturbed too, the next choice is 16 (`padSecondChoice`): one number, one wire.
+- **Odd ghost hits after the move** (Tom, 17 Dec 2026, build 496: one every few seconds at most,
+  nobody touching the pad). Since program 3 a spike must stay over **Counts from** for three readings
+  in a row (0.2 ms) to count; a one-reading crackle is told to the app as a knock instead. See
+  `docs/kick-pad.md`, "Crackles that are not stomps".
 - **A stomp on a footswitch shakes the board.** The pad's **Counts from** level has to sit above
   what a hard press on the nearest switch makes. If no level does both jobs, the controller can
   stop listening to the pad for a moment after a switch closes; it reads both now, so that is a

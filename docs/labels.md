@@ -173,6 +173,7 @@ The file names are unchanged, so old and new recordings sit together.
 | **Pedal** (tab, 14 Dec 2026) | Pedal (RC-600): its RC-600 part shows only while one is plugged in |
 | **To 48k / 32**, **To 96k / 64** (Audio tab, 12 Dec 2026) | The emergency rate switch: goes to the other rate (new) |
 | **Rec point** | When recording, record |
+| **Width** (Kick pad tab, 17 Dec 2026) | How broad the built-in kick's note is (new; `docs/kick-pad.md`) |
 | **Direct out** | Direct out for a sound crew |
 | **Stereo link** | Stereo (keys, a backing track) |
 | **FX sends: Per song (not act)** | Reverb and delay sends: Belong to this song, not the act |

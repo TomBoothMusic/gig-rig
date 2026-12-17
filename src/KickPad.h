@@ -108,6 +108,12 @@ public:
     void setLength (float seconds) noexcept         { length.store (juce::jlimit (0.03f, 0.2f, seconds)); }
     float getLength() const noexcept                { return length.load(); }
 
+    /** The built-in kick only: how broad the body's note is (0 to 1). 0 is one pure note, as every
+        build before 17 Dec 2026; more adds a ring of noise tuned to the same note, which widens the
+        peak on the RTA around the same top (Tom: "a bit broader, it sounds too sine-wave-like"). */
+    void setWidth (float v) noexcept                { width.store (juce::jlimit (0.0f, 1.0f, v)); }
+    float getWidth() const noexcept                 { return width.load(); }
+
     /** Which pair of returns the kick plays on: 0 = returns 1 and 2 ... 3 = returns 7 and 8. */
     void setReturnPair (int pair) noexcept          { returnPair.store (juce::jlimit (0, 3, pair)); }
     int getReturnPair() const noexcept              { return returnPair.load(); }
@@ -193,6 +199,7 @@ public:
         float peakDb = 0.0f;    // a piezo hit: how tall its spike was
         bool fromBoard = false; // the board's own pad, by way of the controller
         int height = -1;        // a board pad hit: how tall its spike was, of 4095 (-1 = the controller did not say)
+        bool inRing = false;    // not played: it came in the ring of a much harder stomp (ringGuardMs)
     };
 
     /** The most recent hits, oldest first (at most 32). */
@@ -211,13 +218,21 @@ public:
     static constexpr int maxRecent = 32;
     static constexpr int doubleHitMs = 30;      // two hits closer than this are one stomp: the weaker one is not played
 
+    /** A hit this soon after a played stomp, and under ringGuardShare of its strength, is the pad
+        still ringing or the foot lifting off (Tom's bench, 17 Dec 2026: strength 14 and 16 hits
+        144 to 183 ms after stomps of 64 and 71). It is counted and not played. */
+    static constexpr int ringGuardMs = 200;
+    static constexpr int ringGuardShare = 3;    // under a third
+
 private:
     struct Queued { int strength = 0; juce::int64 ticks = 0; };
     void queueHit (int strength, bool fromScreen, const juce::String& device, int note, int channel, int boardHeight = notFromBoard);
     void controllerMessage (const juce::String& deviceName, const juce::MidiMessage&);
     static constexpr int notFromBoard = -2;
 
-    /** One sounding kick. Two exist: the newest, and the one before it fading out underneath. */
+    /** One sounding kick. Several exist: the newest; a harder kick before it that a much softer
+        hit leaves ringing (a soft hit never cuts a stomp short: Tom's bench, 17 Dec 2026, "the
+        stomp doesn't sound like a stomp, it's glitching"); and any fading out underneath. */
     struct Voice
     {
         bool active = false;
@@ -233,7 +248,11 @@ private:
         double bodyPhase = 0.0, overtone1Phase = 0.0, overtone2Phase = 0.0;
         float noiseLow = 0.0f, clickLow = 0.0f, clickLow2 = 0.0f, splitLow = 0.0f;
         juce::uint32 noiseSeed = 1;
+        float width = 0.0f, ringLow = 0.0f, ringBand = 0.0f, ringPre1 = 0.0f, ringPre2 = 0.0f;     // the body's ring of tuned noise (Width)
+        juce::uint32 ringSeed = 1;
         int fadeLeft = -1;          // samples of fade-out still to go, or -1 when not fading
+        int strength = 0;           // of the hit that started it
+        juce::uint32 age = 0;       // when it started, counted in kicks: the oldest is taken first if all are busy
         bool usesSample = false;
     };
 
@@ -254,6 +273,7 @@ private:
     // Where a fresh install starts: the settings Tom settled on with the SPD::ONE on his studio
     // monitors (27 Nov 2026, build 103, "we'll lock that sound in"). A big PA may move them.
     std::atomic<float> level { 0.8f }, touch { 1.1f }, click { 0.86f }, pitch { 49.0f }, length { 0.155f };
+    std::atomic<float> width { 0.3f };       // 17 Dec 2026: a first guess at Tom's "a bit broader"
     std::atomic<int> returnPair { 2 }, socket { 9 }, piezoSocket { -1 };
     std::atomic<float> piezoThresholdDb { -36.0f }, piezoFullDb { -6.0f };
     std::atomic<bool> boardOn { true }, boardLevelsToSend { false };
@@ -278,8 +298,9 @@ private:
     double rate = 48000.0;
     int fadeSamples = 240, tailSamples = 1920;
     float sweepDecay = 0.0f, bendDecay = 0.0f, punchDecay = 0.0f, overtone1Decay = 0.0f, overtone2Decay = 0.0f;
-    float slapDecay = 0.0f, slapRise = 0.0f, noiseSplit = 0.0f, sampleSplit = 0.0f;
-    std::array<Voice, 2> voices {};
+    float slapDecay = 0.0f, slapRise = 0.0f, noiseSplit = 0.0f, sampleSplit = 0.0f, ringTop = 0.0f;
+    std::array<Voice, 4> voices {};
+    juce::uint32 voicesStarted = 0;
     std::shared_ptr<const Sample> playing;      // the recording the audio thread is using now
     juce::SpinLock sampleLock;                  // held only to swap 'playing' for 'waiting'
     std::shared_ptr<const Sample> waiting;
@@ -303,6 +324,8 @@ private:
     int boardHits = 0, boardWithHeight = 0, boardSoftest = 0, boardHardest = 0, boardIgnored = 0, boardNotPlayed = 0;
     float piezoSoftestDb = 0.0f, piezoHardestDb = 0.0f;
     int hits = 0, screenHits = 0, softest = 0, hardest = 0, doubles = 0, bounces = 0, lastHitStrength = 0, closestGapMs = -1;
+    int ringSkipped = 0, lastPlayedStrength = 0;
+    juce::int64 lastPlayedMs = 0;
     std::array<int, 128> strengthCounts {};
     int noteOffs = 0, otherMessages = 0, otherNotes = 0;
     juce::StringArray otherKinds;       // each different kind of other message from the pad, once
