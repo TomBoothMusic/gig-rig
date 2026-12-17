@@ -1455,10 +1455,59 @@ bool Mixer::rigPairOf (int o) const noexcept
     return ! isMonitorOutput (o) && out.pair && rigSocketOf (o) == firstAuxReturn;
 }
 
+int Mixer::settledRigSocket (int o) const noexcept
+{
+    // One socket, one mix, whatever was loaded (17 Dec 2026, found by the mixer's random hands): setRigSocket and takeSocket
+    // keep that rule when a socket is chosen on a screen, but a venue or a monitor set-up puts back only its own half of where
+    // things leave, and a set-up from before 9 Dec 2026 (or one made on the test interface) can then land two mixes on one
+    // socket. So where two would share, one keeps it and the other is on none until it is given a socket: the main mix first,
+    // then what was chosen for the rig, then what an older build put on a socket by hand, then a wedge on its usual socket.
+    // Nothing saved is changed by this, and a set-up with no two on one socket is exactly where it always was.
+    if (o == 0 || isEarsOutput (o))
+        return rigSocketOf (o);
+
+    const auto rank = [this] (int p)
+    {
+        const auto& out = now.output[(size_t) p];
+        return p == 0 ? 0 : out.rigSocket != rigSocketUsual ? 1 : isAuxReturn (out.firstReturn) && ! (isMonitorOutput (p) && out.inEars) ? 2 : 3;
+    };
+
+    std::array<bool, numRigSockets + 1> taken {};
+
+    for (int r = 0; r <= 3; ++r)
+        for (int p = 0; p < firstEarsOutput; ++p)
+        {
+            if (rank (p) != r)
+                continue;
+
+            const int first = rigSocketOf (p);
+            if (first < 0 || first >= numRigSockets)
+            {
+                if (p == o)
+                    return first < 0 ? -1 : first;
+                continue;
+            }
+
+            const int last = juce::jmin (numRigSockets - 1, first + (rigPairOf (p) ? 1 : 0));
+            bool free_ = true;
+            for (int k = first; k <= last; ++k)
+                free_ = free_ && ! taken[(size_t) k];
+
+            if (p == o)
+                return free_ ? first : -1;
+
+            if (free_)
+                for (int k = first; k <= last; ++k)
+                    taken[(size_t) k] = true;
+        }
+
+    return -1;
+}
+
 int Mixer::outputSocket (int o) const noexcept
 {
     o = juce::jlimit (0, numMixOutputs - 1, o);
-    return mainLock ? rigSocketOf (o) : now.output[(size_t) o].firstReturn;
+    return mainLock ? settledRigSocket (o) : now.output[(size_t) o].firstReturn;
 }
 
 bool Mixer::outputPair (int o) const noexcept

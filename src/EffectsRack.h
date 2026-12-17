@@ -453,6 +453,15 @@ private:
     static constexpr int maxSwitches = 32;
     std::array<std::atomic<bool>, maxSwitches> switchDown {};      // set by takePedal and takePedalNow
     std::array<bool, maxSwitches> keyTurnedInHold {};               // message thread: the harmony's key was turned during this hold
+    /** The jobs that last as long as the foot is down: whammy, throw, wah, harmony, pedal toe. */
+    static bool isHoldAction (int action) noexcept      { return action == 3 || action == 5 || action == 6 || action == 8 || action == actionPedalToe; }
+    std::array<std::atomic<bool>, maxSwitches> holdsOwed {};        // a press started a hold job that its release must end
+    std::array<std::array<int, 6>, maxSwitches> heldJobs {};        // message thread: chain * 256 + action + 1 of each job a press started, 0 = none
+    void doHold (const PedalAssign&, bool held);
+    /** Message thread: does a hold job and remembers it for the switch's release. */
+    void startHold (int sw, const PedalAssign&);
+    /** Message thread: lets go of every hold job the switch's press started, whatever its rows say now. True when there was one. */
+    bool endHolds (int sw);
     void noteSwitch (int sw, bool isDown) noexcept      { if (sw >= 0 && sw < maxSwitches) switchDown[(size_t) sw].store (isDown); }
     /** Message thread: a switch went down (forget a turn of an earlier hold) or up (put back an on/off the key knob was used under). */
     void keyHoldEdge (int sw, bool isDown);
@@ -489,6 +498,11 @@ private:
         double env = 0.0;
         int hot = 0;
         bool wasOn = false;
+        // A chain switched on or off while the rack runs (a "chain on off" switch, the Effects tab's tick) fades over 10 ms
+        // (17 Dec 2026): onGain is how much of it is there, 0 to 1, and offSeen says it has stood switched off in a running
+        // rack, so a chain that is simply on when the sound starts is there in full from the first sample, as it always was.
+        float onGain = 1.0f;
+        bool offSeen = false;
     };
 
     void pushRouting (int c);

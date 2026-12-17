@@ -151,6 +151,8 @@ target_sources(GigRig PRIVATE
     src/LooperPanel.cpp
     src/LooperSelfTest.cpp
     src/LooperFeetSelfTest.cpp
+    src/MixerRandomSelfTest.cpp
+    src/SongRandomSelfTest.cpp
     src/MidiMonitor.cpp
     src/Mixer.cpp
     src/PreampControl.cpp

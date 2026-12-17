@@ -237,45 +237,39 @@ bool EffectsRack::takePedal (int sw, bool isDown, bool stillHeld)
 
         if (isDown && a.action == 2)
             tap (juce::Time::getMillisecondCounterHiRes());     // at once, so the press time is exact
-        else if (a.action == 3)
-            juce::MessageManager::callAsync ([this, a, isDown]
+        else if (isHoldAction (a.action))
+        {
+            // A job that lasts as long as the foot is down. The press does it and remembers it; the release
+            // lets go of what the PRESS started (endHolds), whatever the rows say by then: a song loaded
+            // under the foot used to leave the throw catching, the harmony singing or the pedal at the toe.
+            if (isDown)
             {
-                bendWhammy (a.chain, isDown);
-                if (onPedalAction != nullptr)
-                    onPedalAction();
-            });
-        else if (a.action == 6)
-            juce::MessageManager::callAsync ([this, a, isDown]
-            {
-                sweepWah (a.chain, isDown);
-                if (onPedalAction != nullptr)
-                    onPedalAction();
-            });
-        else if (a.action == 8)
-            juce::MessageManager::callAsync ([this, a, isDown]
-            {
-                holdHarmony (a.chain, isDown);
-                if (onPedalAction != nullptr)
-                    onPedalAction();
-            });
-        else if (a.action == actionPedalToe)
-            juce::MessageManager::callAsync ([this, isDown]
-            {
-                moveExpressionPedal (isDown ? 100.0f : 0.0f);
-                if (onPedalAction != nullptr)
-                    onPedalAction();
-            });
-        else if (a.action == 5)
-            juce::MessageManager::callAsync ([this, a, isDown]
-            {
-                holdThrow (a.chain, isDown);
-                if (onPedalAction != nullptr)
-                    onPedalAction();
-            });
+                if (sw < maxSwitches)
+                    holdsOwed[(size_t) sw].store (true);
+
+                juce::MessageManager::callAsync ([this, sw, a]
+                {
+                    startHold (sw, a);
+                    if (onPedalAction != nullptr)
+                        onPedalAction();
+                });
+            }
+        }
         else if (isDown)
             juce::MessageManager::callAsync ([this, a] { doPedalAction (a); });
 
         taken = true;
+    }
+
+    if (! stillHeld && ! isDown && sw < maxSwitches && holdsOwed[(size_t) sw].exchange (false))
+    {
+        taken = true;
+        juce::MessageManager::callAsync ([this, sw]
+        {
+            endHolds (sw);
+            if (onPedalAction != nullptr)
+                onPedalAction();
+        });
     }
 
     if (taken && ! stillHeld && ! isDown)
@@ -415,16 +409,31 @@ bool EffectsRack::takePedalNow (int sw, bool isDown, double tapMs)
         taken = true;
 
         if (a.action == 2)                      { if (isDown) tap (tapMs); }
-        else if (a.action == 3)                 bendWhammy (a.chain, isDown);
-        else if (a.action == 6)                 sweepWah (a.chain, isDown);
-        else if (a.action == 8)                 holdHarmony (a.chain, isDown);
-        else if (a.action == actionPedalToe)    moveExpressionPedal (isDown ? 100.0f : 0.0f);
-        else if (a.action == 5)                 holdThrow (a.chain, isDown);
-        else if (isDown)                        { doPedalAction (a); continue; }
-        else                                    continue;
+        else if (isHoldAction (a.action))
+        {
+            if (isDown)
+            {
+                startHold (sw, a);
 
-        if (onPedalAction != nullptr)
-            onPedalAction();
+                if (onPedalAction != nullptr)
+                    onPedalAction();
+            }
+        }
+        else if (isDown)                        doPedalAction (a);
+    }
+
+    // The release lets go of what the press started, whatever the rows say now (see takePedal).
+    if (! isDown && sw < maxSwitches)
+    {
+        holdsOwed[(size_t) sw].store (false);
+
+        if (endHolds (sw))
+        {
+            taken = true;
+
+            if (onPedalAction != nullptr)
+                onPedalAction();
+        }
     }
 
     if (taken && ! isDown)
@@ -826,6 +835,50 @@ juce::String EffectsRack::nextAmp (int c, int step)
     return ampNote = label + "this chain has no amp";
 }
 
+void EffectsRack::doHold (const PedalAssign& a, bool held)
+{
+    if (a.action == 3)                      bendWhammy (a.chain, held);
+    else if (a.action == 6)                 sweepWah (a.chain, held);
+    else if (a.action == 8)                 holdHarmony (a.chain, held);
+    else if (a.action == actionPedalToe)    moveExpressionPedal (held ? 100.0f : 0.0f);
+    else if (a.action == 5)                 holdThrow (a.chain, held);
+}
+
+void EffectsRack::startHold (int sw, const PedalAssign& a)
+{
+    doHold (a, true);
+
+    if (sw < 0 || sw >= maxSwitches)
+        return;
+
+    const int job = juce::jlimit (0, numChains - 1, a.chain) * 256 + a.action + 1;
+
+    for (auto& h : heldJobs[(size_t) sw])
+        if (h == job || h == 0)
+        {
+            h = job;
+            return;
+        }
+}
+
+bool EffectsRack::endHolds (int sw)
+{
+    if (sw < 0 || sw >= maxSwitches)
+        return false;
+
+    bool any = false;
+
+    for (auto& h : heldJobs[(size_t) sw])
+        if (h != 0)
+        {
+            doHold ({ sw, (h - 1) / 256, (h - 1) % 256 }, false);
+            h = 0;
+            any = true;
+        }
+
+    return any;
+}
+
 bool EffectsRack::holdThrow (int c, bool held)
 {
     auto& ch = chain (juce::jlimit (0, numChains - 1, c));
@@ -848,8 +901,9 @@ bool EffectsRack::holdHarmony (int c, bool held)
 
     for (int k = 0; k < (int) ch.model().slots.size(); ++k)
         if (auto* fx = ch.effect (k))
-            if (const int p = fx->paramIndex ("hold"); p >= 0)
+            if (const int p = fx->paramIndex ("hold"); p >= 0 && ch.model().slots[(size_t) k].type == "harmony")
             {
+                // (Only a harmony: the chord bass has a setting called hold too, and a harmony switch must never work it.)
                 // A song saves the harmony switched off with its key set. The first press
                 // switches it on; from then on it waits, silent and already following the voice.
                 if (held && ! ch.model().slots[(size_t) k].on)
@@ -1778,6 +1832,8 @@ void EffectsRack::prepare (double sampleRate, int maxBlock, int numIns)
         s.trimNow = s.trim.load();
         s.hot = 0;
         s.wasOn = false;
+        s.onGain = 1.0f;
+        s.offSeen = false;
     }
 
     // A take made at another rate would play at the wrong speed: it is dropped (audio is stopped here).
@@ -1941,9 +1997,16 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
             const bool forced = s.bassForce.load() && ! s.guard.load();
             const bool fadingOut = s.wasOn && bassTarget <= 0.0f && s.bassNow > 0.0f;
 
-            if (! s.on.load() && ! forced && ! fadingOut)
+            // Switched off: gone once it has faded out (10 ms). Until 17 Dec 2026 it stopped dead, which clicked under a
+            // sounding note, and its delays and reverbs kept what they held and played it again when it was switched back on.
+            const bool wantOn = s.on.load() || forced;
+            const bool onFading = s.wasOn && s.onGain > 0.0f;
+
+            if (! wantOn && ! fadingOut && ! onFading)
             {
                 s.wasOn = false;
+                s.onGain = 0.0f;
+                s.offSeen = true;
 
                 // A guitar switched off is not heard through the chain, but its socket would reach the looper and the
                 // mixer bare: while the BASS switch silences it, that socket is silent too.
@@ -1982,7 +2045,10 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
             raise (s.inPeak, peakOf (dry, n));
             raise (s.refPeak, peakOf (ref, n));
 
-            // The effects.
+            // The effects. A chain coming back from off starts from fresh, not from the sound it held when it stopped.
+            if (! s.wasOn && s.offSeen)
+                s.chain.reset();
+
             juce::FloatVectorOperations::copy (s.wet.data(), dry, n);
             if (laps != nullptr)
                 laps->mark (BlockLaps::rackRest);       // the chain presses a lap for each of its effects
@@ -2002,6 +2068,7 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
                 s.trimNow = trimTarget;
                 s.bassNow = forced ? 0.0f : bassTarget;     // the bass fades in; anything else starts where it stands, as before
                 s.wasOn = true;
+                s.onGain = s.offSeen && ! forced ? 0.0f : 1.0f;     // switched on in a running rack: it fades in (the bass has its own fade)
             }
 
             const bool bassGlides = s.bassNow < 1.0f || bassTarget < 1.0f;
@@ -2047,6 +2114,17 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
                 s.played.fetch_add (played);
             }
 
+            // Fading in or out: what is heard of the chain, and (below) what the looper and the mixer hear in its place.
+            const float onTarget = wantOn ? 1.0f : 0.0f, onStart = s.onGain;
+            const bool onMoving = onStart != onTarget;
+
+            if (onMoving)
+                for (int i = 0; i < n; ++i)
+                {
+                    glide (s.onGain, onTarget);
+                    s.heard[(size_t) i] *= s.onGain;
+                }
+
             const float outPeak = peakOf (s.heard.data(), n);
             raise (s.outPeak, outPeak);
 
@@ -2057,6 +2135,7 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
                 s.on.store (false);
                 s.guard.store (true);
                 s.hot = 0;
+                s.onGain = 0.0f;        // a howl is cut at once, not faded
                 continue;
             }
 
@@ -2072,7 +2151,22 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
             const int hears = s.looperHears.load();
             const int socket = hears == -2 ? s.source.load() : hears;
             if (socket >= 0 && socket < numIns)
+            {
+                // With the chain off the looper and the mixer hear the socket itself, so on the way there the two cross over
+                // (not while the BASS switch silences this chain: its socket is silent then).
+                if (onMoving && bassTarget > 0.0f)
+                {
+                    const float* plain = pick (socket);
+                    float g = onStart;
+                    for (int i = 0; i < n; ++i)
+                    {
+                        glide (g, onTarget);
+                        s.heard[(size_t) i] += plain[i] * (1.0f - g);
+                    }
+                }
+
                 feed[(size_t) socket] = s.heard.data();
+            }
 
             // Capture.
             if (capturing.load() && captureChain.load() == c && capturedSamples.load() < (juce::int64) (maxCaptureSeconds * rate))
