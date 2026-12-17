@@ -142,11 +142,14 @@ else
     echo "       (Waiting for it; Ctrl+C gives up.)"
     [ "$ASSUME_YES" -eq 1 ] && WAIT=(timeout 120)
 fi
-# The first write after the button often stops part-way ("error writing to Teensy", seen twice on the
-# W1, 17 Dec 2026) and leaves the Teensy waiting in its loader: a second go then works with no button.
+# The first write nearly always stops ("error writing to Teensy", every load on the W1, 17 Dec 2026).
+# Why: the first block makes a Teensy 4.1 wipe its 8 MB of flash, which takes longer than Ubuntu's older
+# teensy-loader-cli waits (PJRC's newer source allows longer for early blocks). The wipe finishes anyway
+# and the Teensy stays in its loader, so a second go always works with no button. Expected, not a fault.
 if ! "${WAIT[@]}" teensy_loader_cli --mcu=TEENSY41 -w -v "$hex"; then
     echo
-    echo "   The first go did not finish. Trying once more (no need to press the button again)."
+    echo "   The first go stopped while the Teensy wiped its memory. That is normal with this loader."
+    echo "   Trying again now (no need to press the button)."
     sleep 1
     timeout 60 teensy_loader_cli --mcu=TEENSY41 -w -v "$hex" || fail "the load did not finish. Press the white button and run this again."
 fi
