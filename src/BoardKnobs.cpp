@@ -210,8 +210,9 @@ juce::String BoardKnobs::songPush (double nowMs)
 
     const int index = browsed;
     browsed = -1;
-    songs->load (index, "the SONG knob");
-    return "Song loaded: " + songs->entry (index).shown();
+    songs->choose (index, "the SONG knob");
+    return songs->waitingIndex() == index ? "Next song: " + songs->entry (index).shown() + " (when the longest loop ends)"
+                                          : "Song loaded: " + songs->entry (index).shown();
 }
 
 juce::String BoardKnobs::songHold()

@@ -119,7 +119,19 @@ function draft()
 }
 
 const touch = () => { GR.ui.draftDirty = ! sameLayout (GR.ui.draft, GR.state.layout); };
-const change = (fn) => { fn (GR.ui.draft); touch(); GR.render(); };
+/** Changes the draft, then asks the rig's safety check (LooperLayout.h, dangers): a change that would leave the looper with no
+    way out (stuck in Bank 2, combos setting each other off, a loop nothing can stop) is taken straight back with a pop-up.
+    Resolves true when the change stays. */
+const change = async (fn) =>
+{
+    const before = GR.copy (GR.ui.draft);
+    fn (GR.ui.draft); touch(); GR.render();
+    const r = await GR.sendQuiet ({ op: 'layout.check', layout: GR.ui.draft });
+    if (! r || ! r.ok || ! (r.fresh || []).length) return true;
+    GR.ui.draft = before; touch(); GR.render();
+    GR.blocked (r.fresh);
+    return false;
+};
 const go = (page) => { GR.ui.buildPage = page; const m = document.getElementById ('main'); if (m) m.scrollTop = 0; GR.render(); };
 
 /** A big button that is picked or not. */

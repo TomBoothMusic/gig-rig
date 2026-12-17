@@ -325,10 +325,12 @@ MainComponent::MainComponent()
         if (songBook.numEntries() == 0)
             return;
 
-        const int to = juce::jlimit (0, songBook.numEntries() - 1, songBook.currentIndex() + step);
+        // A second press while a song waits for the loops to end steps on from that one.
+        const int at = songBook.waitingIndex() >= 0 ? songBook.waitingIndex() : songBook.currentIndex();
+        const int to = juce::jlimit (0, songBook.numEntries() - 1, at + step);
 
-        if (to != songBook.currentIndex())
-            songBook.load (to, from);
+        if (to != at)
+            songBook.choose (to, from);
     };
     pageTurner.onBoardNotHeard = [this] { devicePanel.listenAgain(); };
     remoteApi.setPageTurner (&pageTurner);
