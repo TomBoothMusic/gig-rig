@@ -986,6 +986,38 @@ void ampChecks (const Check& check)
                "amp: the model given a whole block at once sounds the same as given it in sixteens (largest difference " + num (worst) + ")");
     }
 
+    // Two changes of model close together (the amp switch pressed twice, 17 Dec 2026): the second old model found
+    // the bin still full and went on running unheard beside the new one. Once a fade is over only one model runs.
+    {
+        auto fx = makeEffect ("amp");
+        fx->prepare (rate, 64);
+        const auto name = fx->getText ("model");
+        auto x = sine (196.0, 1.0, 0.1, rate);
+        size_t at = 0;
+        const auto play = [&] (double seconds)
+        {
+            for (const size_t end = std::min (x.size(), at + (size_t) (seconds * rate)); at + 64 <= end; at += 64)
+            {
+                float* c[1] { x.data() + at };
+                fx->process (c, 1, 64);
+            }
+        };
+
+        play (0.05);
+        fx->setText ("model", name);
+        play (0.002);                       // the first change is taken and is fading across
+        fx->setText ("model", name);        // the second comes while the bin is still empty
+        play (0.3);
+        auto* amp = dynamic_cast<NamAmp*> (fx.get());
+        const bool stuck = amp != nullptr && amp->runningTwoModels();
+        fx->setText ("model", name);        // and a later change is still taken
+        play (0.005);
+        const bool taken = amp != nullptr && amp->runningTwoModels();
+        play (0.3);
+        check (amp != nullptr && ! stuck && taken && ! amp->runningTwoModels() && allFinite (x),
+               "amp: after two changes of model close together only one model is left running, and the next change is still taken");
+    }
+
     // The model's curve worked out four at a time (10 Dec 2026, Tom's go-ahead for more headroom with no change of
     // sound). It must be the true curve to the last digits a float holds, and an amp with it must sound the same
     // as one with the C library's tanh.
