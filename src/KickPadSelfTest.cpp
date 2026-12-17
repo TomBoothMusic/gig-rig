@@ -795,6 +795,32 @@ void runKickPadSelfTest (const std::function<void (bool, const juce::String&)>& 
                    "controller: a level is taken only when both its parts have arrived, and it says when one really changed (that is when it writes its memory)");
         }
 
+        // ---- a pin that is not wired to a pad, or is held high by a fault (17 Dec 2026): one hit at most, never a run ----
+        {
+            PretendController c;
+            c.run (3000.0, [] (double) { return 1500; });
+            const int heldHigh = c.hits, heldKnocks = c.knocks;
+            const bool unwired = c.watcher.looksUnwired();
+            c.run (500.0, nullptr);                                 // half a second under the line: still taken for unwired
+            c.run (100.0, [] (double) { return 1500; });
+            const int afterShortRest = c.hits;
+            c.run (1200.0, nullptr);                                // a whole second under the line: a pad again
+            const int fine = c.stomp (1500);
+            check (heldHigh == 1 && heldKnocks == 0 && unwired && afterShortRest == 1 && ! c.watcher.looksUnwired() && fine > 0 && c.hits == 2,
+                   "controller: a pin held high (no pad wired, a fault) gives one hit at most, then nothing until it has rested a second; then stomps count again");
+
+            // A plate that rings on with a slow tail still counts its next stomp, as long as it swings back under the line.
+            PretendController d;
+            const auto rings = [] (double micros)
+            {
+                const auto t = std::fmod (micros, 120000.0);
+                return PretendController::spike (2500) (t);
+            };
+            d.run (1200.0, rings);
+            check (d.hits == 10 && ! d.watcher.looksUnwired(), "controller: stomps every 120 ms for a second, each ringing out, are ten hits");
+        }
+
+
         // ---- the controller and the app together ----
         KickPad p;
         p.prepare (rate);

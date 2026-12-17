@@ -203,6 +203,16 @@ void readPad()
 
 void watchPiezo()
 {
+    // A pin held over the line for long is taken for a pad that is not wired, and counts nothing (PadMessages.h).
+    static bool saidUnwired = false;
+
+    if (watcher.looksUnwired() != saidUnwired)
+    {
+        saidUnwired = ! saidUnwired;
+        Serial.println (saidUnwired ? "the pad's pin has stayed high: taken for a pad that is not wired, nothing is counted until it rests"
+                                    : "the pad's pin has come back down: the pad counts again");
+    }
+
     if (noteIsOn && sinceNoteOn > 20)
     {
         usbMIDI.sendNoteOff (midiNote, 0, midiChannel);

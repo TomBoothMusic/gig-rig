@@ -131,7 +131,14 @@ void readSwitches()
     {
         sinceLookedForExpander = 0;
         expanderFound = startExpander();
-        Serial.println (expanderFound ? "footswitch chip (MCP23017) found" : "no footswitch chip (MCP23017) answering at 0x20: switches 1 to 16 are not read");
+
+        // Said once, not every second, on a board whose chip is not wired yet (the check's Switches stage says so too).
+        static bool saidMissing = false;
+
+        if (expanderFound || ! saidMissing)
+            Serial.println (expanderFound ? "footswitch chip (MCP23017) found" : "no footswitch chip (MCP23017) answering at 0x20: switches 1 to 16 are not read (looked for again every second)");
+
+        saidMissing = ! expanderFound;
     }
 
     if (expanderFound && ! readExpander (lastPins))
