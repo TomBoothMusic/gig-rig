@@ -52,6 +52,12 @@ input socket --> chain (effect 1 -> effect 2 -> ...) --> chain level --> Listen 
 - The looper hears the chain's output in place of its own socket (or another socket, or
   not at all), so effects are baked into loops, as the design doc decides.
 - The Effects tab starts switched off; then the looper hears the raw inputs exactly as before.
+- A chain switched off or on (the Effects tab, a song, a foot switch) glides over 10 ms and starts clean: its effects are
+  cleared before its first block, so a delay never replays the repeats it held when it was switched off (17 Dec 2026,
+  `onGain` in `EffectsRack::process`; checks in part `stomps`). A chain that is simply on is untouched by it.
+- A switch job that lasts as long as the foot is down (whammy, wah, delay throw, harmony, pedal toe) is ended by the
+  release of the switch that started it, whatever that switch's rows say by then (`startHold`, `endHolds`): a song
+  may load under a held foot.
 - On the CQ12T only sockets 1 to 10 can feed a chain: USB channels 11 to 16 carry the mixer's
   own outputs and would howl. A feedback guard also switches a chain off if its output sits
   at full level for a quarter of a second.
