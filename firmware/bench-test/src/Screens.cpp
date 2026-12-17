@@ -91,6 +91,8 @@ Adafruit_ST7789 tft (-1, dcPin, -1);
 
 DMAMEM Colour frame[side * side];               // the tile being sent, as colours
 DMAMEM SentPictures sentPictures;               // the gear pictures the app sent (about 90 kB; cleared in begin(), lost at power-off)
+bool picturesNew = false;                       // a picture was finished: draw the screens again once the pictures stop coming
+elapsedMillis sincePicture;
 uint8_t slice[rowsPerSlice * side * 2];         // one slice of it, as the bytes the screen wants
 
 struct Screen
@@ -301,9 +303,10 @@ void handle (const Message& m)
     {
         const PicturePiece& p = m.piece;
 
+        sincePicture = 0;
+
         if (sentPictures.take (p.kind, p.startOver, p.total, p.first, p.w, p.h, p.shapes, p.count))
-            for (int i = 0; i < numScreens; ++i)
-                all[i].stale = true;            // drawn again with the new picture (about a second for all 18)
+            picturesNew = true;                 // not drawn now: redrawing all 18 between pieces would keep the lead waiting
     }
     else if (m.command == commandShow)
     {
@@ -320,6 +323,9 @@ void handle (const Message& m)
         s.page = pageNow();
         s.takesPictures = true;
         s.pictures = sentPictures.complete();
+        s.hasHeld = true;
+        sentPictures.held (s.held);
+        s.refused = sentPictures.refused() > 16383 ? 16383 : sentPictures.refused();
         uint8_t reply[maxMessage];
         const int n = encodeStatus (s, reply);
         usbMIDI.sendSysEx ((uint32_t) n, reply, false);
@@ -439,6 +445,14 @@ void service()
     }
 
     decide();
+
+    if (picturesNew && sincePicture > 300)
+    {
+        picturesNew = false;
+
+        for (int i = 0; i < numScreens; ++i)
+            all[i].stale = true;                // drawn again with the new pictures (about a second for all 18)
+    }
 
     // The pad's read-out goes first, and only its band of rows is sent, so it appears at once.
     if (noteStale && noteShowing)

@@ -580,6 +580,7 @@ void SentPictures::clear()
         e = Entry();
 
     poolUsed = 0;
+    refusedPieces = 0;
 }
 
 bool SentPictures::take (int kind, bool startOver, int total, int first, float w, float h, const GearShape* shapes, int count)
@@ -590,26 +591,45 @@ bool SentPictures::take (int kind, bool startOver, int total, int first, float w
     if (kind < firstGearKind || kind >= firstGearKind + maxPictures || total <= 0 || total > maxShapes
         || first < 0 || count < 0 || first + count > total || ! (w > 0.0f && w <= 1000.0f && h > 0.0f && h <= 1000.0f)
         || (count > 0 && shapes == nullptr))
+    {
+        ++refusedPieces;
         return false;
+    }
 
     Entry& e = entries[kind - firstGearKind];
 
     if (first == 0)
     {
-        e = Entry();            // a picture sent again is not drawn until the new copy is whole
+        // A picture sent again (after a lost piece) is not drawn until the new copy is whole. It goes back into its
+        // own room when it fits, so a lossy lead and many tries never fill the store.
+        const uint16_t start = e.start, room = e.room;
+        e = Entry();
 
-        if (poolUsed + total > maxShapes)
+        if (room >= total)
+        {
+            e.start = start;
+            e.room = room;
+        }
+        else if (poolUsed + total > maxShapes)
+        {
+            ++refusedPieces;
             return false;
+        }
+        else
+        {
+            e.start = (uint16_t) poolUsed;
+            e.room = (uint16_t) total;
+            poolUsed += total;
+        }
 
         e.w = w;
         e.h = h;
-        e.start = (uint16_t) poolUsed;
         e.total = (uint16_t) total;
         e.used = true;
-        poolUsed += total;
     }
     else if (! e.used || e.got != first || e.total != total)
     {
+        ++refusedPieces;
         return false;           // out of its turn: the rest of this picture is not taken
     }
 
@@ -624,6 +644,7 @@ bool SentPictures::take (int kind, bool startOver, int total, int first, float w
         if (! sound)
         {
             e.used = false;
+            ++refusedPieces;
             return false;
         }
 
@@ -642,6 +663,16 @@ int SentPictures::complete() const
         n += (e.used && e.got == e.total) ? 1 : 0;
 
     return n;
+}
+
+void SentPictures::held (uint8_t* bytes) const
+{
+    for (int b = 0; b < heldBytes; ++b)
+        bytes[b] = 0;
+
+    for (int i = 0; i < maxPictures && i < heldBytes * 7; ++i)
+        if (entries[i].used && entries[i].got == entries[i].total)
+            bytes[i / 7] = (uint8_t) (bytes[i / 7] | (1 << (i % 7)));
 }
 
 bool SentPictures::has (int kind) const
@@ -1231,6 +1262,10 @@ int encodeStatus (const Status& s, uint8_t* out)
     w.u7 (s.page);
     w.u7 (s.takesPictures ? 1 : 0);     // 17 Dec 2026: a program before that ends the answer here
     w.u7 (s.pictures);
+    for (int b = 0; b < heldBytes; ++b)  // added later the same day: a program that sent only the count ends here
+        w.u7 (s.held[b]);
+    w.u7 (s.refused >> 7);
+    w.u7 (s.refused);
     return w.finish();
 }
 
@@ -1300,6 +1335,16 @@ bool decode (const uint8_t* bytes, int length, Message& m)
         {
             m.status.takesPictures = r.u7() != 0;
             m.status.pictures = r.u7();
+
+            if (! r.bad && r.at + heldBytes + 2 <= r.length)
+            {
+                for (int b = 0; b < heldBytes; ++b)
+                    m.status.held[b] = (uint8_t) r.u7();
+
+                const int high = r.u7();
+                m.status.refused = (high << 7) | r.u7();
+                m.status.hasHeld = true;
+            }
         }
 
         return ! r.bad;

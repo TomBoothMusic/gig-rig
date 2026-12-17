@@ -97,15 +97,19 @@ public:
     bool take (int kind, bool startOver, int total, int first, float w, float h, const GearShape* shapes, int count);
     /** How many pictures are whole. */
     int complete() const;
+    /** Which pictures are whole, one bit a picture, seven to a byte (heldBytes bytes), so the app sends only what is missing. */
+    void held (uint8_t* bytes) const;
+    /** Pieces thrown away since the last clear (out of turn, damaged, no room): a lossy lead shows here. */
+    int refused() const noexcept { return refusedPieces; }
     bool has (int kind) const;
     /** The picture of a kind, if whole: its size and shapes. */
     bool get (int kind, float& w, float& h, const GearShape*& shapes, int& count) const;
 
 private:
-    struct Entry { float w = 0, h = 0; uint16_t start = 0, total = 0, got = 0; bool used = false; };
+    struct Entry { float w = 0, h = 0; uint16_t start = 0, total = 0, got = 0, room = 0; bool used = false; };
     Entry entries[maxPictures];
     GearShape pool[maxShapes];
-    int poolUsed = 0;
+    int poolUsed = 0, refusedPieces = 0;
 };
 
 /** The controller hands its store to the drawing here; null (the app, and every controller until it is
@@ -229,7 +233,13 @@ struct Status
     // Added 17 Dec 2026, at the end of the answer, so each program reads what it knows of the other's:
     bool takesPictures = false; // it keeps gear pictures sent by the app (a program before that leaves this out)
     int pictures = 0;       // how many whole pictures it holds
+    // Added later on 17 Dec 2026 (the first bench try kept 24 of 45 sent at once): which ones, and how many pieces it threw away.
+    bool hasHeld = false;   // false: a program that sends only the count
+    uint8_t held[16] = {};  // one bit a picture (kind - firstGearKind), seven to a byte
+    int refused = 0;        // pieces thrown away since the set began (0 to 16383)
 };
+constexpr int heldBytes = 16;   // (128 - firstGearKind + 6) / 7
+inline bool heldBit (const uint8_t* held, int index) { return index >= 0 && index < heldBytes * 7 && ((held[index / 7] >> (index % 7)) & 1) != 0; }
 
 /** A piece of a gear picture: up to maxPieceShapes of its shapes, in order. */
 constexpr int maxPieceShapes = 8;
