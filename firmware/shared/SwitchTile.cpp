@@ -374,15 +374,60 @@ void drawLanes (Canvas& canvas, const Item& item, int centreX, int top)
 // Pedal drawings: plain stand-ins for a kind of gear, in the colours the app sends.
 // (The looks of Tom's real pedals are in his private file and are not in this program.)
 
-const gear::Picture* gearPicture (int kind)
+// The controller's store of pictures the app sent (null in the app): a sent picture wins over the built-in one.
+const SentPictures* sentStore = nullptr;
+
+struct GearView
 {
+    float w = 0, h = 0;
+    const gear::Shape* builtIn = nullptr;
+    const GearShape* sent = nullptr;
+    int count = 0;
+};
+
+bool gearView (int kind, GearView& v)
+{
+    if (sentStore != nullptr && sentStore->get (kind, v.w, v.h, v.sent, v.count))
+        return true;
+
     const int i = kind - firstGearKind;
-    return i >= 0 && i < gear::numPictures ? &gear::pictures[i] : nullptr;
+
+    if (i < 0 || i >= gear::numPictures)
+        return false;
+
+    v.w = gear::pictures[i].w;
+    v.h = gear::pictures[i].h;
+    v.builtIn = gear::pictures[i].shapes;
+    v.count = gear::pictures[i].count;
+    return true;
+}
+
+template <typename ShapeType>
+void drawShapes (Canvas& canvas, const ShapeType* shapes, int count, bool lit, float x, float y, float s)
+{
+    for (int i = 0; i < count; ++i)
+    {
+        const ShapeType& p = shapes[i];
+
+        if ((p.when == gear::whenLit && ! lit) || (p.when == gear::whenUnlit && lit))
+            continue;
+
+        const Colour c = rgb ((int) ((p.rgb >> 16) & 255), (int) ((p.rgb >> 8) & 255), (int) (p.rgb & 255));
+
+        if (p.op == gear::rect)
+            canvas.roundRect (x + p.v[0] * s, y + p.v[1] * s, p.v[2] * s, p.v[3] * s, p.v[4] * s, c, p.a);
+        else if (p.op == gear::circle)
+            canvas.circle (x + p.v[0] * s, y + p.v[1] * s, p.v[2] * s, c, p.a);
+        else if (p.op == gear::line)
+            canvas.line (x + p.v[0] * s, y + p.v[1] * s, x + p.v[2] * s, y + p.v[3] * s, fmaxf (1.0f, p.v[4] * s), c, p.a);
+    }
 }
 
 void pedalShape (int kind, int& w, int& h)
 {
-    if (const auto* g = gearPicture (kind)) { w = (int) (g->w + 0.5f); h = (int) (g->h + 0.5f); }
+    GearView g;
+
+    if (gearView (kind, g))     { w = (int) (g.w + 0.5f); h = (int) (g.h + 0.5f); }
     else if (kind == pedalRack)      { w = 190; h = 86; }
     else if (kind == pedalAmp)  { w = 156; h = 126; }
     else                        { w = 110; h = 153; }
@@ -399,27 +444,18 @@ void drawPedal (Canvas& canvas, const Item& item, float x, float y, float w, flo
     const Colour lamp = item.lit ? lampOn : lampOff;
     const int kind = item.pedalKind;
 
-    // A gear picture (GearArt.h, made by tools/make_gear_art.py): its own shapes and colours, scaled to the room it has.
-    if (const auto* g = gearPicture (kind))
+    // A gear picture (GearArt.h, made by tools/make_gear_art.py, or the same sent by the app): its own shapes and
+    // colours, scaled to the room it has.
+    GearView g;
+
+    if (gearView (kind, g))
     {
-        const float s = w / g->w;
+        const float s = w / g.w;
 
-        for (int i = 0; i < g->count; ++i)
-        {
-            const gear::Shape& p = g->shapes[i];
-
-            if ((p.when == gear::whenLit && ! item.lit) || (p.when == gear::whenUnlit && item.lit))
-                continue;
-
-            const Colour c = rgb ((int) ((p.rgb >> 16) & 255), (int) ((p.rgb >> 8) & 255), (int) (p.rgb & 255));
-
-            if (p.op == gear::rect)
-                canvas.roundRect (x + p.v[0] * s, y + p.v[1] * s, p.v[2] * s, p.v[3] * s, p.v[4] * s, c, p.a);
-            else if (p.op == gear::circle)
-                canvas.circle (x + p.v[0] * s, y + p.v[1] * s, p.v[2] * s, c, p.a);
-            else if (p.op == gear::line)
-                canvas.line (x + p.v[0] * s, y + p.v[1] * s, x + p.v[2] * s, y + p.v[3] * s, fmaxf (1.0f, p.v[4] * s), c, p.a);
-        }
+        if (g.sent != nullptr)
+            drawShapes (canvas, g.sent, g.count, item.lit != 0, x, y, s);
+        else
+            drawShapes (canvas, g.builtIn, g.count, item.lit != 0, x, y, s);
 
         (void) h;
         return;
@@ -536,6 +572,98 @@ constexpr int borderDots = 10;      // thin, so a pedal picture fits inside at f
 } // namespace
 
 //==============================================================================
+void drawWithSentPictures (const SentPictures* store)      { sentStore = store; }
+
+void SentPictures::clear()
+{
+    for (auto& e : entries)
+        e = Entry();
+
+    poolUsed = 0;
+}
+
+bool SentPictures::take (int kind, bool startOver, int total, int first, float w, float h, const GearShape* shapes, int count)
+{
+    if (startOver)
+        clear();
+
+    if (kind < firstGearKind || kind >= firstGearKind + maxPictures || total <= 0 || total > maxShapes
+        || first < 0 || count < 0 || first + count > total || ! (w > 0.0f && w <= 1000.0f && h > 0.0f && h <= 1000.0f)
+        || (count > 0 && shapes == nullptr))
+        return false;
+
+    Entry& e = entries[kind - firstGearKind];
+
+    if (first == 0)
+    {
+        e = Entry();            // a picture sent again is not drawn until the new copy is whole
+
+        if (poolUsed + total > maxShapes)
+            return false;
+
+        e.w = w;
+        e.h = h;
+        e.start = (uint16_t) poolUsed;
+        e.total = (uint16_t) total;
+        e.used = true;
+        poolUsed += total;
+    }
+    else if (! e.used || e.got != first || e.total != total)
+    {
+        return false;           // out of its turn: the rest of this picture is not taken
+    }
+
+    for (int i = 0; i < count; ++i)
+    {
+        const GearShape& p = shapes[i];
+        bool sound = p.op <= gear::line && p.when <= gear::whenUnlit;
+
+        for (float v : p.v)
+            sound = sound && v == v && v > -1000.0f && v < 1000.0f;     // v == v: not "not a number"
+
+        if (! sound)
+        {
+            e.used = false;
+            return false;
+        }
+
+        pool[e.start + first + i] = p;
+    }
+
+    e.got = (uint16_t) (e.got + count);
+    return count > 0 && e.got == e.total;
+}
+
+int SentPictures::complete() const
+{
+    int n = 0;
+
+    for (const auto& e : entries)
+        n += (e.used && e.got == e.total) ? 1 : 0;
+
+    return n;
+}
+
+bool SentPictures::has (int kind) const
+{
+    const int i = kind - firstGearKind;
+    return i >= 0 && i < maxPictures && entries[i].used && entries[i].got == entries[i].total;
+}
+
+bool SentPictures::get (int kind, float& w, float& h, const GearShape*& shapes, int& count) const
+{
+    if (! has (kind))
+        return false;
+
+    const Entry& e = entries[kind - firstGearKind];
+    w = e.w;
+    h = e.h;
+    shapes = pool + e.start;
+    count = e.total;
+    return true;
+}
+
+//==============================================================================
 bool sameTile (const Tile& a, const Tile& b)
 {
     if (a.background != b.background || a.flashTo != b.flashTo || a.flashCentis != b.flashCentis
@@ -575,6 +703,7 @@ int gearKind (const char* id)
 
 int numGearPictures()                   { return gear::numPictures; }
 const char* gearPictureId (int index)   { return index >= 0 && index < gear::numPictures ? gear::pictures[index].id : ""; }
+int gearPictureShapes (int index)       { return index >= 0 && index < gear::numPictures ? (int) gear::pictures[index].count : 0; }
 
 bool gearPictureFits (int index)
 {
@@ -938,6 +1067,7 @@ struct Writer
     void u7 (int v)             { if (n < maxMessage) out[n] = (uint8_t) (v & 0x7F); ++n; }
     void colour (Colour c)      { u7 (c >> 9); u7 (c >> 2); u7 (c & 3); }
     void start (int command)    { u7 (0x7D); u7 (0x47); u7 (0x52); u7 (1); u7 (command); }
+    void f32 (float f)          { uint32_t b; memcpy (&b, &f, 4); u7 ((int) (b >> 28)); u7 ((int) (b >> 21)); u7 ((int) (b >> 14)); u7 ((int) (b >> 7)); u7 ((int) b); }
 
     int finish()
     {
@@ -956,7 +1086,67 @@ struct Reader
 
     int u7()                    { if (at >= length) { bad = true; return 0; } return in[at++] & 0x7F; }
     Colour colour()             { const int a = u7(), b = u7(), c = u7(); return (Colour) ((a << 9) | (b << 2) | (c & 3)); }
+
+    float f32()
+    {
+        uint32_t b = 0;
+        for (int i = 0; i < 5; ++i) b = (b << 7) | (uint32_t) u7();
+        float f;
+        memcpy (&f, &b, 4);
+        return f;
+    }
 };
+
+// A gear picture's piece: kind, flags, total (2), first (2), w, h, count, then each shape: op, when, a (2), rgb (4) and its values.
+constexpr int pieceHeader = 5 + 1 + 1 + 2 + 2 + 5 + 5 + 1;
+inline int valuesFor (int op)               { return op == gear::circle ? 3 : 5; }
+inline int shapeBytes (int op)              { return 8 + 5 * valuesFor (op); }
+
+template <typename ShapeType>
+int encodePiece (int kind, float w, float h, const ShapeType* shapes, int total, int firstShape, bool startOver,
+                 uint8_t* out, int& shapesTaken)
+{
+    shapesTaken = 0;
+
+    if (out == nullptr || shapes == nullptr || kind < firstGearKind || kind > 127 || total <= 0 || firstShape < 0 || firstShape >= total)
+        return 0;
+
+    int count = 0, bytes = pieceHeader;
+
+    while (firstShape + count < total && count < maxPieceShapes && bytes + shapeBytes (shapes[firstShape + count].op) + 1 <= maxMessage)
+        bytes += shapeBytes (shapes[firstShape + count++].op);
+
+    Writer wr { out };
+    wr.start (commandPicture);
+    wr.u7 (kind);
+    wr.u7 (startOver ? 1 : 0);
+    wr.u7 (total >> 7);
+    wr.u7 (total);
+    wr.u7 (firstShape >> 7);
+    wr.u7 (firstShape);
+    wr.f32 (w);
+    wr.f32 (h);
+    wr.u7 (count);
+
+    for (int i = 0; i < count; ++i)
+    {
+        const ShapeType& p = shapes[firstShape + i];
+        wr.u7 (p.op);
+        wr.u7 (p.when);
+        wr.u7 (p.a >> 7);
+        wr.u7 (p.a);
+        wr.u7 ((int) (p.rgb >> 21));
+        wr.u7 ((int) (p.rgb >> 14));
+        wr.u7 ((int) (p.rgb >> 7));
+        wr.u7 ((int) p.rgb);
+
+        for (int k = 0; k < valuesFor (p.op); ++k)
+            wr.f32 (p.v[k]);
+    }
+
+    shapesTaken = count;
+    return wr.finish();
+}
 }
 
 int encodeTile (int screen, const Tile& tile, uint8_t* out)
@@ -1039,7 +1229,26 @@ int encodeStatus (const Status& s, uint8_t* out)
     w.u7 (s.tilesHeard);
     w.u7 (s.mode);
     w.u7 (s.page);
+    w.u7 (s.takesPictures ? 1 : 0);     // 17 Dec 2026: a program before that ends the answer here
+    w.u7 (s.pictures);
     return w.finish();
+}
+
+int encodeGearPicture (int index, int firstShape, bool startOver, uint8_t* out, int& shapesTaken)
+{
+    shapesTaken = 0;
+
+    if (index < 0 || index >= gear::numPictures)
+        return 0;
+
+    const gear::Picture& g = gear::pictures[index];
+    return encodePiece (firstGearKind + index, g.w, g.h, g.shapes, (int) g.count, firstShape, startOver, out, shapesTaken);
+}
+
+int encodePicture (int kind, float w, float h, const GearShape* shapes, int total, int firstShape, bool startOver,
+                   uint8_t* out, int& shapesTaken)
+{
+    return encodePiece (kind, w, h, shapes, total, firstShape, startOver, out, shapesTaken);
 }
 
 bool decode (const uint8_t* bytes, int length, Message& m)
@@ -1086,7 +1295,51 @@ bool decode (const uint8_t* bytes, int length, Message& m)
         m.status.tilesHeard = (high << 7) | r.u7();
         m.status.mode = r.u7();
         m.status.page = r.u7();
+
+        if (! r.bad && r.at + 2 <= r.length)     // an older program's answer stops before these
+        {
+            m.status.takesPictures = r.u7() != 0;
+            m.status.pictures = r.u7();
+        }
+
         return ! r.bad;
+    }
+
+    if (m.command == commandPicture)
+    {
+        PicturePiece& p = m.piece;
+        p.kind = r.u7();
+        p.startOver = (r.u7() & 1) != 0;
+        const int totalHigh = r.u7();
+        p.total = (totalHigh << 7) | r.u7();
+        const int firstHigh = r.u7();
+        p.first = (firstHigh << 7) | r.u7();
+        p.w = r.f32();
+        p.h = r.f32();
+        p.count = r.u7();
+
+        if (r.bad || p.count > maxPieceShapes || p.kind < firstGearKind)
+            return false;
+
+        for (int i = 0; i < p.count; ++i)
+        {
+            GearShape& g = p.shapes[i];
+            g.op = (uint8_t) r.u7();
+            g.when = (uint8_t) r.u7();
+            const int aHigh = r.u7();
+            g.a = (uint8_t) ((aHigh << 7) | r.u7());
+            uint32_t c = 0;
+            for (int k = 0; k < 4; ++k) c = (c << 7) | (uint32_t) r.u7();
+            g.rgb = c & 0xFFFFFF;
+
+            if (g.op > gear::line)
+                return false;
+
+            for (int k = 0; k < valuesFor (g.op); ++k)
+                g.v[k] = r.f32();
+        }
+
+        return ! r.bad && r.at == r.length;
     }
 
     if (m.command != commandTile)

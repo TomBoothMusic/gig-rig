@@ -553,8 +553,10 @@ screen draws the board's three rows or the RC-600's (`GR.boardView` in `remote/c
 **The gear pictures** (17 Dec 2026, Tom: every switch job drawn like the app's gear faces, simply; `docs/switch-screens.md`, "The gear pictures"):
 one picture per effect and per job (`@tuner`, `@tap`, `@take`, `@ab`, `@expression`), shape lists made by `tools/make_gear_art.py` into
 `firmware/shared/GearArt.h` (never edit by hand), sent as pedal kind `firstGearKind` + place: **only add at the end**. A new effect needs one (a check).
-The names under them are Tom's own (`Gear names.txt`, read by `SwitchScreens`); none in the repository. Seeing them on the board needs a
-controller program built after them; an older one draws a plain stomp box.
+The names under them are Tom's own (`Gear names.txt`, read by `SwitchScreens`); none in the repository. **The app sends its pictures to the
+controller** (17 Dec 2026, `commandPicture`, store `SentPictures`, `SwitchScreens::sendPictures`), the whole set whenever the controller says it
+holds fewer, so a new or changed picture needs no new controller program: only one from build 511 or older needs loading once (it keeps its
+built-in pictures, and draws a plain stomp box for one it does not know). **A sent picture must draw dot for dot as the app draws it** (a check).
 `firmware/shared/` is also used by the kick pad's messages: keep the two apart.
 
 ## The page turner

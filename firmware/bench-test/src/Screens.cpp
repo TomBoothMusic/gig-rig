@@ -7,6 +7,9 @@
 //   - When the app sends tiles (its Switch screens tab), each screen shows what its footswitch
 //     is doing right now: loop track colours, effect on and off, and so on. The app decides
 //     every colour, word and picture, so a look can be changed without loading this program again.
+//   - Gear pictures (17 Dec 2026): the app sends its pictures of the gear (firmware/shared/SwitchTile.h,
+//     SentPictures) whenever this program says it holds fewer than the app has, so a new effect's picture
+//     needs no new program. A sent picture is drawn in place of the built-in copy of the same number.
 //   - If the app goes quiet for six seconds the sample pages come back, so a stale picture is
 //     never left looking live.
 //   - Dimming for night gigs (5 Dec 2026, firmware/shared/ScreenDimmer.h): the app can ask for a darker
@@ -87,6 +90,7 @@ constexpr uint32_t noteMillis = 2500;
 Adafruit_ST7789 tft (-1, dcPin, -1);
 
 DMAMEM Colour frame[side * side];               // the tile being sent, as colours
+DMAMEM SentPictures sentPictures;               // the gear pictures the app sent (about 90 kB; cleared in begin(), lost at power-off)
 uint8_t slice[rowsPerSlice * side * 2];         // one slice of it, as the bytes the screen wants
 
 struct Screen
@@ -293,6 +297,14 @@ void handle (const Message& m)
             all[m.screen].hasRigTile = true;
         }
     }
+    else if (m.command == commandPicture)
+    {
+        const PicturePiece& p = m.piece;
+
+        if (sentPictures.take (p.kind, p.startOver, p.total, p.first, p.w, p.h, p.shapes, p.count))
+            for (int i = 0; i < numScreens; ++i)
+                all[i].stale = true;            // drawn again with the new picture (about a second for all 18)
+    }
     else if (m.command == commandShow)
     {
         mode = m.mode;
@@ -306,6 +318,8 @@ void handle (const Message& m)
         s.tilesHeard = tilesHeard;
         s.mode = mode;
         s.page = pageNow();
+        s.takesPictures = true;
+        s.pictures = sentPictures.complete();
         uint8_t reply[maxMessage];
         const int n = encodeStatus (s, reply);
         usbMIDI.sendSysEx ((uint32_t) n, reply, false);
@@ -340,6 +354,9 @@ void onSysEx (const uint8_t* data, uint16_t length, bool last)
 //==============================================================================
 void begin()
 {
+    sentPictures.clear();       // DMAMEM is not cleared at start-up
+    drawWithSentPictures (&sentPictures);
+
     if (selectByChips)
     {
         pinMode (chipLatchPin, OUTPUT);

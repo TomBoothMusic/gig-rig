@@ -70,8 +70,47 @@ constexpr int firstGearKind = 16;
 int gearKind (const char* id);
 int numGearPictures();
 const char* gearPictureId (int index);
+/** How many shapes a built-in picture has. */
+int gearPictureShapes (int index);
 /** True if every shape of the picture lies inside its own size (the self-test asks this of each). */
 bool gearPictureFits (int index);
+
+/** One shape of a gear picture, as GearArt.h holds it and as the app sends it (17 Dec 2026).
+    op: 0 rect (x, y, w, h, corner), 1 circle (centre x, centre y, radius), 2 line (x0, y0, x1, y1, width).
+    when: 0 always, 1 only lit, 2 only unlit. a: 0 to 255. rgb: 0xRRGGBB. In dots at the picture's full size. */
+struct GearShape { uint8_t op = 0, when = 0, a = 255; uint32_t rgb = 0; float v[5] = {}; };
+
+/** Gear pictures sent by the app (Tom, 17 Dec 2026: "send the pictures from the app"), so a new effect's
+    picture never needs the controller's program loaded again. The controller keeps what the app sends here,
+    and a sent picture is drawn in place of its own built-in copy of the same number, or where it has none.
+    Lost at power-off: the app sends the whole set again whenever the controller says it holds fewer than it
+    was sent. The app itself never uses one: its own GearArt.h is the same data. */
+class SentPictures
+{
+public:
+    static constexpr int maxPictures = 128 - firstGearKind;    // every pedal kind a MIDI byte can name
+    static constexpr int maxShapes = 3072;                      // 45 pictures took 1097 on 17 Dec 2026: room for twice as many and more
+
+    void clear();
+    /** Takes one piece of a picture (a "picture" message). True when it finished a picture. A piece out of
+        its turn, or one that will not fit, is thrown away and its picture stays unfinished. */
+    bool take (int kind, bool startOver, int total, int first, float w, float h, const GearShape* shapes, int count);
+    /** How many pictures are whole. */
+    int complete() const;
+    bool has (int kind) const;
+    /** The picture of a kind, if whole: its size and shapes. */
+    bool get (int kind, float& w, float& h, const GearShape*& shapes, int& count) const;
+
+private:
+    struct Entry { float w = 0, h = 0; uint16_t start = 0, total = 0, got = 0; bool used = false; };
+    Entry entries[maxPictures];
+    GearShape pool[maxShapes];
+    int poolUsed = 0;
+};
+
+/** The controller hands its store to the drawing here; null (the app, and every controller until it is
+    sent a picture) draws only the built-in pictures. */
+void drawWithSentPictures (const SentPictures*);
 
 /** One thing on a tile. Which fields count depends on the kind. */
 struct Item
@@ -170,7 +209,8 @@ enum Command
     commandTile   = 1,      // computer -> controller: screen number, then the tile
     commandShow   = 2,      // computer -> controller: what to show (ShowMode), sample page
     commandHello  = 3,      // computer -> controller: "are you there?" (also keeps the tiles on screen)
-    commandStatus = 4       // controller -> computer: the answer to hello
+    commandStatus = 4,      // controller -> computer: the answer to hello
+    commandPicture = 5      // computer -> controller: a piece of a gear picture (17 Dec 2026; a program before that ignores it)
 };
 
 enum ShowMode
@@ -186,6 +226,20 @@ struct Status
     int screens = 0;        // how many screens it drives
     int tilesHeard = 0;     // tiles taken in since it was switched on (0 to 16383, then round again)
     int mode = 0, page = 0; // what it is showing
+    // Added 17 Dec 2026, at the end of the answer, so each program reads what it knows of the other's:
+    bool takesPictures = false; // it keeps gear pictures sent by the app (a program before that leaves this out)
+    int pictures = 0;       // how many whole pictures it holds
+};
+
+/** A piece of a gear picture: up to maxPieceShapes of its shapes, in order. */
+constexpr int maxPieceShapes = 8;
+struct PicturePiece
+{
+    int kind = 0;
+    bool startOver = false;     // the first piece of a whole set: the controller forgets every picture it was sent before
+    int total = 0, first = 0, count = 0;
+    float w = 0, h = 0;
+    GearShape shapes[maxPieceShapes];
 };
 
 struct Message
@@ -195,12 +249,19 @@ struct Message
     Tile tile;
     int mode = 0, page = 0; // commandShow
     Status status;          // commandStatus
+    PicturePiece piece;     // commandPicture
 };
 
 int encodeTile (int screen, const Tile&, uint8_t* out);
 int encodeShow (int mode, int page, uint8_t* out);
 int encodeHello (uint8_t* out);
 int encodeStatus (const Status&, uint8_t* out);
+/** One piece of built-in gear picture number index (pedal kind firstGearKind + index), from shape firstShape on:
+    as many shapes as fit one message. shapesTaken says how many went in. 0 when there is nothing to send. */
+int encodeGearPicture (int index, int firstShape, bool startOver, uint8_t* out, int& shapesTaken);
+/** The same for any picture (the self-test sends made-up ones). */
+int encodePicture (int kind, float w, float h, const GearShape* shapes, int total, int firstShape, bool startOver,
+                   uint8_t* out, int& shapesTaken);
 
 /** Reads one message, with or without its F0 and F7. False for anything that is not a whole,
     undamaged message of this kind. */
