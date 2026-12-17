@@ -605,6 +605,165 @@ static void runLoopReplaySelfTest (const Check& check, const juce::File& root)
         rack.setEnabled (false);
         Mixer::recordingFolderOverride = root.getChildFile ("Recordings");
     }
+
+    // ---- the soundcheck controls (18 Dec 2026, Tom's ask): songs, pause, previous and next, Repeat ----
+    {
+        Mixer::recordingFolderOverride = base;
+        auto bench = std::make_unique<Bench> (48000.0);
+        auto& b = *bench;
+        auto& looper = b.engine.looper();
+        auto& replay = b.engine.loopReplay();
+        auto& deck = b.engine.soundcheckDeck();
+        b.engine.soundcheckDeckWithoutThread();
+        juce::StringArray loaded;
+        replay.loadSong = [&] (const juce::String& name) { loaded.add (name); looper.setSong (loopSong (name.toRawUTF8())); return true; };
+        looper.setSong (loopSong ("Song A"));
+        b.source = [] (int s, juce::int64 t) { return s == 5 ? 0.05f * (float) std::sin (twoPi * 220.0 * (double) t / 48000.0) * (float) (1 + (t / 6000) % 4) : 0.0f; };
+        b.run (20);
+        logOf (looper);
+
+        // Two songs, a loop in each: song A from the start, song B loaded 1200 blocks in.
+        const auto error = b.engine.mixer().startRecording (Mixer::recordingFolder());
+        const auto press = [&] (int blocks) { looper.pedal (foot (0, PedalEvent::Kind::down)); b.run (5); looper.pedal (foot (0, PedalEvent::Kind::up)); b.run (blocks - 5); };
+        b.run (100);
+        press (300);            // 100: record
+        press (795);            // 400: the loop closes; to 1195
+        logOf (looper);
+        const auto liveB = looper.snapshot().now;
+        looper.setSong (loopSong ("Song B"));
+        b.run (100);            // 1300
+        press (400);            // record
+        press (300);            // 1700: the loop closes
+        press (300);            // 2000: an overdub
+        press (600);            // 2300: the overdub ends; to 2900
+        b.engine.mixer().stopRecording();
+        const auto folder = b.engine.mixer().recorder().folder();
+        const auto liveLog = logOf (looper);
+        replay.poll();
+        b.source = [] (int, juce::int64) { return 0.0f; };
+        b.run (40);
+
+        const auto tape = LoopReplay::read (folder);
+        const auto marks = LoopReplay::markers (tape);
+        const auto bFrames = (juce::int64) 1195 * block;     // song B was loaded 1195 blocks into the recording
+        const bool marked = error.isEmpty() && marks.size() == 2 && marks[0].song == "Song A" && marks[1].song == "Song B"
+                              && std::abs (marks[1].seconds - (double) bFrames / 48000.0) < 1.0e-9 && marks[0].seconds == 0.0
+                              && LoopReplay::loopsBuiltBetween (tape, marks[1].seconds, marks[1].seconds + 0.5)
+                              && ! LoopReplay::loopsBuiltBetween (tape, 0.0, 0.1);
+        check (marked, "soundcheck controls: the songs of a recording are found from the song loads noted while it was recorded (song A at 0, song B at "
+                         + juce::String (marks.size() > 1 ? marks[1].seconds : -1.0, 3) + " s), and nothing new is written for them");
+
+        // Next: song B from its own start, with its song loaded and its loops built on the same samples as on the night.
+        const auto played = deck.play (folder.getFileName(), folder, true, true);
+        b.run (200);
+        loaded.clear();
+        logOf (looper);
+        const auto went = deck.next();
+        juce::int64 second = -1;
+
+        for (int i = 0; i < 40 && second < 0; ++i)
+        {
+            const auto before = looper.snapshot().now;
+            b.run (1);
+            replay.poll();
+
+            if (b.engine.soundcheck().blockStart() == bFrames)
+                second = before;
+        }
+
+        for (int i = 0; i < 1650; ++i) { b.run (1); if (i % 4 == 0) replay.poll(); }
+        const auto againLog = logOf (looper);
+        bool sameMoments = played.isEmpty() && went.isEmpty() && second >= 0 && loaded.contains ("Song B") && ! liveLog.empty() && liveLog.size() == againLog.size()
+                             && b.engine.soundcheck().startFrames() == bFrames && deck.currentMarker() == 1;
+
+        for (size_t i = 0; i < liveLog.size() && sameMoments; ++i)
+            sameMoments = liveLog[i].kind == againLog[i].kind && liveLog[i].when - liveB == againLog[i].when - second && liveLog[i].a == againLog[i].a;
+
+        check (sameMoments, "soundcheck controls: Next starts the next song from its start with that song loaded, and its loops are built at the same samples of the song as on the night ("
+                              + juce::String ((int) againLog.size()) + " looper events)");
+
+        // Pause after song B's loop was started: Play starts song B again, so its loops are built again.
+        const auto paused = deck.pause();
+        b.run (4);
+        replay.poll();
+        b.run (4);
+        bool held = paused.isEmpty() && deck.isPaused() && ! b.engine.soundcheck().isPlaying() && ! replay.isArmed() && deck.positionSeconds() > marks[1].seconds + 1.0;
+
+        juce::String why;
+        why << (paused.isEmpty() ? "" : "pause-error ") << (deck.isPaused() ? "" : "not-paused ") << (b.engine.soundcheck().isPlaying() ? "playing " : "")
+            << (replay.isArmed() ? "armed " : "") << "at " << juce::String (deck.positionSeconds(), 2) << " ";
+
+        for (const auto& tr : looper.snapshot().track)
+        {
+            if (tr.state != TrackState::empty) why << "track ";
+            held = held && tr.state == TrackState::empty;
+        }
+
+        const auto resumed = deck.resume();
+        const bool fromSong = resumed.isEmpty() && ! deck.isPaused() && b.engine.soundcheck().startFrames() == bFrames && deck.lastWords().contains ("from its start");
+        b.run (30);
+
+        // Paused in song A before its loop began: Play picks up where it was.
+        const auto back = deck.jumpTo (0);
+        b.run (60);
+        replay.poll();
+        deck.pause();
+        const auto pausedFrames = (juce::int64) std::llround (deck.positionSeconds() * 48000.0);
+        b.run (10);
+        deck.resume();
+        const bool onFrom = back.isEmpty() && pausedFrames > 30 * block && std::abs (b.engine.soundcheck().startFrames() - pausedFrames) <= 1 && deck.lastWords().contains ("on from");
+
+        // Previous: early in a song it goes to the song before; Next on the last song goes round to the first.
+        b.run (10);
+        const auto toA = deck.previous();
+        const bool prevA = toA.isEmpty() && b.engine.soundcheck().startFrames() == 0;
+        deck.jumpTo (1);
+        b.run (20);
+        deck.previous();
+        const bool prevFromB = b.engine.soundcheck().startFrames() == 0;
+        deck.jumpTo (1);
+        b.run (20);
+        deck.next();
+        const bool round = b.engine.soundcheck().startFrames() == 0;
+        check (held && fromSong && onFrom && prevA && prevFromB && round,
+               juce::String ("soundcheck controls: Pause clears the soundcheck's loops and holds the place; Play starts the song again if a loop had been started in it, or picks up where it was if not; "
+                             "Previous goes to the song before early in a song; Next on the last song goes round to the first")
+                 + " (" + (held ? "" : "held: " + why) + (fromSong ? "" : "fromSong ") + (onFrom ? "" : "onFrom ") + (prevA ? "" : "prevA ") + (prevFromB ? "" : "prevB ") + (round ? "" : "round ") + ")");
+
+        // Repeat: song A plays to its end and starts again; song B is never reached, and nothing of it is heard.
+        deck.jumpTo (0);
+        deck.setRepeat (true);
+        loaded.clear();
+        bool neverB = true, cameBack = false, quietAtEnd = true;
+        double last = 0.0;
+
+        for (int i = 0; i < 2900; ++i)
+        {
+            b.run (1);
+            replay.poll();
+            b.engine.tick();
+            const auto pos = b.engine.soundcheck().positionSeconds();
+            neverB = neverB && pos <= marks[1].seconds + 1.0e-9 && ! loaded.contains ("Song B");
+            cameBack = cameBack || pos + 0.5 < last;
+            quietAtEnd = quietAtEnd && (b.engine.soundcheck().blockStart() < 0 || b.engine.soundcheck().blockStart() + b.engine.soundcheck().blockTaken() <= bFrames);
+            last = pos;
+        }
+
+        const bool repeating = deck.isRepeating() && b.engine.soundcheck().isPlaying() && deck.reportText().contains ("times round");
+        deck.setRepeat (false);
+
+        for (int i = 0; i < 1400; ++i) { b.run (1); replay.poll(); b.engine.tick(); }
+
+        const bool onToB = loaded.contains ("Song B") && deck.currentMarker() == 1;
+        deck.stop();
+        b.run (4);
+        replay.poll();
+        b.engine.tick();
+        check (neverB && cameBack && quietAtEnd && repeating && onToB && ! deck.isPaused() && ! b.engine.soundcheck().isPlaying() && deck.name().isEmpty(),
+               juce::String ("soundcheck controls: Repeat plays a song to its end and starts it again, never reaching the next song or a sample of it; Repeat off plays on into the next song; Stop ends it all")
+                 + " (" + (neverB ? "" : "reachedB ") + (cameBack ? "" : "noRepeat ") + (quietAtEnd ? "" : "leak ") + (repeating ? "" : "notRepeating ") + (onToB ? "" : "noB ") + ")");
+        Mixer::recordingFolderOverride = root.getChildFile ("Recordings");
+    }
 }
 
 void runRecordingsSelfTest (const Check& check)

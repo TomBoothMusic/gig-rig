@@ -264,6 +264,7 @@ AudioEngine::AudioEngine()
     replay.recordingFolder = [this] { return mixCore.recorder().folder(); };
     replay.recordedSamples = [this] { return mixCore.recorder().isRecording() ? mixCore.recorder().samplesNow() : (juce::int64) -1; };
     replay.soundcheckPlayed = [this] { return checkCore.playedNow(); };
+    deck.folderFor = [] (const juce::String& n) { return Mixer::recordingFolder().getChildFile (n); };
     library.root = [] { return Mixer::recordingFolder(); };
     library.busy = [this] (const juce::String& name) -> juce::String
     {
@@ -979,6 +980,7 @@ void AudioEngine::endJob()
 void AudioEngine::tick()
 {
     reopenScarlettIfDue();
+    deck.tick();            // the soundcheck controls' Repeat
     preampCore.follow (mixCore);   // with no interface the rig can set, this does nothing at all
 
     if (! job.active)
@@ -1048,7 +1050,7 @@ juce::String AudioEngine::measuringStatus() const
              + juce::String (juce::jmin (pingsPerRow, (int) job.pings.size() + 1)) + " of " + juce::String (pingsPerRow);
 }
 
-juce::String AudioEngine::startSoundcheck (const juce::String& name, bool roundAndRound, bool withLoops, bool ownThread)
+juce::String AudioEngine::startSoundcheck (const juce::String& name, bool roundAndRound, bool withLoops, bool ownThread, double fromSeconds)
 {
     if (job.active || measuring.load())
         return "A latency test is running. Wait for it to finish.";
@@ -1067,10 +1069,10 @@ juce::String AudioEngine::startSoundcheck (const juce::String& name, bool roundA
     const auto error = checkCore.start (folder, roundAndRound, ownThread, [&]
     {
         if (withLoops)
-            replay.arm (folder, currentSampleRate, checkCore.passFrames(), roundAndRound);
+            replay.arm (folder, currentSampleRate, checkCore.passFrames(), roundAndRound, checkCore.startFrames());
         else
             replay.disarm();
-    });
+    }, fromSeconds);
 
     if (error.isNotEmpty())
         replay.disarm();
@@ -1311,7 +1313,7 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
     // The looper presses of the recording that is playing, to be made again at their own samples.
     // Its kicks go straight to the kick pad, which is why this is before the kick pad's turn.
     const int numReplayed = checkWasPlaying && replay.isArmed()
-                              ? replay.pressesFor (checkCore.blockStart(), numSamples, replayPresses.data(), (int) replayPresses.size()) : 0;
+                              ? replay.pressesFor (checkCore.blockStart(), checkCore.blockTaken(), replayPresses.data(), (int) replayPresses.size()) : 0;
 
     for (int ch = 0; ch < juce::jmin (numIns, numMeteredInputs); ++ch)
         if (inputs[ch] != nullptr)

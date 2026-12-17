@@ -1391,13 +1391,35 @@ juce::var RemoteApi::live()
     // ---- the virtual soundcheck, and a copy to USB ----
     {
         auto& sc = engine.soundcheck();
+        auto& deck = engine.soundcheckDeck();
         auto* co = obj();
         co->setProperty ("on", sc.isPlaying());
-        co->setProperty ("name", sc.name());
-        co->setProperty ("pos", std::round (sc.positionSeconds()));
-        co->setProperty ("len", std::round (sc.lengthSeconds()));
+        co->setProperty ("name", deck.isPaused() ? deck.name() : sc.name());
+        co->setProperty ("pos", std::round (deck.isPaused() ? deck.positionSeconds() : sc.positionSeconds()));
+        co->setProperty ("len", std::round (deck.isPaused() ? deck.lengthSeconds() : sc.lengthSeconds()));
         co->setProperty ("missed", sc.missedBlocks());
         co->setProperty ("loops", engine.loopReplay().isArmed() ? engine.loopReplay().statusLine() : juce::String());
+        // The soundcheck controls: paused, Repeat, the songs of the recording and the one it is in.
+        co->setProperty ("paused", deck.isPaused());
+        co->setProperty ("repeat", deck.isRepeating());
+        co->setProperty ("said", deck.lastWords());
+
+        if (sc.isPlaying() || deck.isPaused())
+        {
+            juce::Array<juce::var> songs;
+
+            for (const auto& m : deck.markers())
+            {
+                auto* mo = obj();
+                mo->setProperty ("t", std::round (m.seconds));
+                mo->setProperty ("song", m.song);
+                songs.add (juce::var (mo));
+            }
+
+            co->setProperty ("songs", songs);
+            co->setProperty ("at", deck.currentMarker());
+        }
+
         l->setProperty ("check", juce::var (co));
 
         const auto p = engine.recordings().progress();
@@ -2173,7 +2195,9 @@ juce::String RemoteApi::doRecordings (const juce::String& op, const juce::var& c
 
     if (op == "check.start")
     {
-        if (const auto error = engine.startSoundcheck (name, (bool) c.getProperty ("loop", true), (bool) c.getProperty ("loops", true)); error.isNotEmpty())
+        auto& deck = engine.soundcheckDeck();
+
+        if (const auto error = deck.play (name, Mixer::recordingFolder().getChildFile (name), (bool) c.getProperty ("loop", true), (bool) c.getProperty ("loops", true)); error.isNotEmpty())
             return error;
 
         answer = "Playing " + name + " through the rig. Its sockets hear the recording until Stop. " + ((bool) c.getProperty ("loops", true) ? engine.loopReplay().statusLine() : juce::String ("Without its loops, kicks and switches."));
@@ -2182,11 +2206,34 @@ juce::String RemoteApi::doRecordings (const juce::String& op, const juce::var& c
 
     if (op == "check.stop")
     {
-        if (! engine.soundcheck().isPlaying())
+        auto& deck = engine.soundcheckDeck();
+
+        if (! engine.soundcheck().isPlaying() && ! deck.isPaused())
             return "No soundcheck is playing.";
 
+        deck.stop();
         engine.soundcheck().stop();
         answer = "Stopped. The sockets hear what is plugged in again.";
+        return {};
+    }
+
+    // The soundcheck controls (18 Dec 2026, Tom's ask; docs/recording.md, "The soundcheck controls"): the little floating panel.
+    if (op == "check.pause" || op == "check.play" || op == "check.next" || op == "check.prev" || op == "check.song" || op == "check.repeat")
+    {
+        auto& deck = engine.soundcheckDeck();
+        juce::String error;
+
+        if (op == "check.pause")        error = deck.pause();
+        else if (op == "check.play")    error = deck.resume();
+        else if (op == "check.next")    error = deck.next();
+        else if (op == "check.prev")    error = deck.previous();
+        else if (op == "check.song")    error = deck.jumpTo ((int) c.getProperty ("n", -1));
+        else                            deck.setRepeat ((bool) c.getProperty ("on", true));
+
+        if (error.isNotEmpty())
+            return error;
+
+        answer = deck.lastWords();
         return {};
     }
 

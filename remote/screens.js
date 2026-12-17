@@ -1262,7 +1262,7 @@ const bankFaderName = (key) =>
     if (what === 'ch')  return m.channels[i] ? m.channels[i].name + (m.channels[i].iem ? ' (IEM)' : '') : '';
     if (what === 'fx')  return m.fx[i] ? m.fx[i].name : '';
     if (what === 'out') return m.outputs[i] ? m.outputs[i].name : '';
-    return key === 'bt' ? 'BT' : '';
+    return key === 'bt' ? 'BT' : key === 'foh' && m.foh ? 'FOH' : '';
 };
 
 function bankEdit (at)
@@ -1290,7 +1290,7 @@ function bankEdit (at)
             h ('label', { class: 'field' }, 'Name', h ('input', { type: 'text', value: name, maxlength: 16, placeholder: 'Solo', oninput: (ev) => { name = ev.target.value; } })),
             h ('p', { class: 'hint', text: 'Tap in the order you want them, left to right. ' + items.length + ' of ' + max + '.' }),
             group ('Inputs', chans.map ((x) => chip (x.key, x.ch.iem ? 'iem' : ''))),
-            group ('Outputs', mx.outputs.map ((o, i) => chip ('out' + i))),
+            group ('Outputs', (mx.foh ? [chip ('foh', 'foh')] : []).concat (mx.outputs.map ((o, i) => chip ('out' + i)))),      // the FOH fader too (Tom, 18 Dec 2026)
             group ('FX', mx.fx.map ((e, f) => chip ('fx' + f)).concat ((bt && bt.can) || items.includes ('bt') ? [chip ('bt')] : [])),
             h ('div', { class: 'row end' },
                 h ('button', { class: 'btn', onclick: close }, 'Cancel'),
@@ -1544,6 +1544,7 @@ GR.screens.mixer = (root) =>
             else if (what === 'fx' && m.fx[i])          fxStrip (m.fx[i], i);
             else if (what === 'out' && m.outputs[i])    outStrip (m.outputs[i], i);
             else if (what === 'bt' && bt && bt.can)     btStrip();
+            else if (key === 'foh' && m.foh)            fohStrip();
         });
 
     const limit = h ('span', { class: 'tag lim-tag' });      // one fixed width (Tom, 11 Dec 2026): the figure changing must not move the page

@@ -166,7 +166,7 @@ RecordingsPanel::~RecordingsPanel() = default;
 
 juce::String RecordingsPanel::reportText() const
 {
-    return engine.soundcheck().reportText() + engine.loopReplay().reportText() + engine.recordings().reportText();
+    return engine.soundcheck().reportText() + engine.loopReplay().reportText() + engine.soundcheckDeck().reportText() + engine.recordings().reportText();
 }
 
 void RecordingsPanel::confirm (const juce::String& title, const juce::String& words, const juce::String& yes, std::function<void()> then)

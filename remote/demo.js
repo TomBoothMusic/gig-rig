@@ -1574,7 +1574,7 @@ GR.makeDemoRig = (data) =>
                 if (! name) return fail ('Type a name first.');
                 if (! items.length) return fail ('Pick at least one fader for the bank.');
                 if (items.length > maxF) return fail ('A bank holds up to ' + maxF + ' faders.');
-                const real = (k) => k === 'bt' || (/^ch\d+$/.test (k) && m.channels[Number (k.slice (2))]) || (/^fx\d+$/.test (k) && m.fx[Number (k.slice (2))]) || (/^out\d+$/.test (k) && m.outputs[Number (k.slice (3))]);
+                const real = (k) => k === 'bt' || k === 'foh' || (/^ch\d+$/.test (k) && m.channels[Number (k.slice (2))]) || (/^fx\d+$/.test (k) && m.fx[Number (k.slice (2))]) || (/^out\d+$/.test (k) && m.outputs[Number (k.slice (3))]);
                 const wrong = items.find ((k) => ! real (k));
                 if (wrong !== undefined) return fail ('There is no fader called \'' + wrong.slice (0, 12) + '\'.');
                 if (new Set (items).size !== items.length) return fail ('A fader can be in a bank once.');

@@ -11,7 +11,7 @@
     No screen and no mixer in here: plain lists and their words, checked by the mixer's self-test.
 
     THE WORDS HERE ARE SAVED ON TOM'S DISK (act files and mixer.txt): the section "fader bank N", its keys
-    "name" and "faders", and the fader words "channel N", "fx N", "main", "monitor N", "fill N", "bluetooth".
+    "name" and "faders", and the fader words "channel N", "fx N", "main", "monitor N", "fill N", "bluetooth", and since 18 Dec 2026 "foh" (Tom: the FOH fader in his banks).
     Never rename one, only add. */
 namespace faderbanks
 {
@@ -20,7 +20,7 @@ namespace faderbanks
 
     struct Fader
     {
-        enum class Kind { channel, fx, output, bluetooth };
+        enum class Kind { channel, fx, output, bluetooth, foh };      // foh: the FOH fader (18 Dec 2026)
         Kind kind = Kind::channel;
         int index = 0;                  // from 0: the channel, the mixer effect, or the output (0 = main)
 
@@ -38,11 +38,11 @@ namespace faderbanks
     /** How many channels, mixer effects and outputs there are, so a fader that does not exist is left out. */
     struct Limits { int channels = 0, fx = 0, monitors = 0, fills = 0; };
 
-    /** A fader as the page names it ("ch3", "fx0", "out1", "bt"; from 0), and back. An unknown word gives false. */
+    /** A fader as the page names it ("ch3", "fx0", "out1", "bt", "foh"; from 0), and back. An unknown word gives false. */
     juce::String pageKey (const Fader&);
     bool fromPageKey (const juce::String& key, const Limits&, Fader& into);
 
-    /** A fader as a file says it ("channel 4", "fx 1", "main", "monitor 1", "fill 2", "bluetooth"; from 1), and back. */
+    /** A fader as a file says it ("channel 4", "fx 1", "main", "monitor 1", "fill 2", "bluetooth", "foh"; from 1), and back. */
     juce::String fileWord (const Fader&, const Limits&);
     bool fromFileWord (const juce::String& word, const Limits&, Fader& into);
 

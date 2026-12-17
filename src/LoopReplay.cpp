@@ -1,5 +1,6 @@
 #include "LoopReplay.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <utility>
@@ -354,7 +355,56 @@ void LoopReplay::doControl (const Step& s, juce::int64 position)
 //==============================================================================
 // Soundcheck.
 
-juce::String LoopReplay::arm (const juce::File& folder, double engineRate, juce::int64 passFrames, bool roundAndRound)
+std::vector<LoopReplay::Marker> LoopReplay::markers (const Tape& tape)
+{
+    std::vector<Marker> list;
+    list.push_back ({ 0.0, tape.found ? tape.startSong : juce::String() });
+
+    if (! tape.found || tape.rate <= 0.0)
+        return list;
+
+    std::vector<Step> songs;
+
+    for (const auto& s : tape.steps)
+        if (s.what == What::song && s.song.isNotEmpty())
+            songs.push_back (s);
+
+    std::stable_sort (songs.begin(), songs.end(), [] (const Step& a, const Step& b) { return a.at < b.at; });
+
+    for (const auto& s : songs)
+    {
+        const double secs = (double) s.at / tape.rate;
+        auto& last = list.back();
+
+        if (secs - last.seconds < 2.0 && (s.song == last.song || last.song.isEmpty() || secs < 0.5))
+        {
+            last.song = s.song;         // a load at the very start, or the same song again a moment later: one marker
+            continue;
+        }
+
+        list.push_back ({ secs, s.song });
+    }
+
+    return list;
+}
+
+bool LoopReplay::loopsBuiltBetween (const Tape& tape, double fromSeconds, double toSeconds)
+{
+    if (! tape.found || tape.loopsGoing || tape.rate <= 0.0)
+        return false;
+
+    for (const auto& s : tape.steps)
+    {
+        const double secs = (double) s.at / tape.rate;
+
+        if ((s.what == What::pedal || s.what == What::clearAll) && secs >= fromSeconds && secs < toSeconds)
+            return true;
+    }
+
+    return false;
+}
+
+juce::String LoopReplay::arm (const juce::File& folder, double engineRate, juce::int64 passFrames, bool roundAndRound, juce::int64 startFrames)
 {
     poll();         // a recording stopped a moment ago has its last presses written first
     disarm();
@@ -388,10 +438,19 @@ juce::String LoopReplay::arm (const juce::File& folder, double engineRate, juce:
     if (forAudio.empty() && forControls.empty() && tape.switches.empty() && tape.pedalAtStart < 0.0f)
         return status = noLoops.isNotEmpty() ? noLoops : juce::String ("Nothing to make again: no looper press, kick, effect switch or pedal move is in this recording.");
 
+    // Started part way in: the song loaded at that point of the recording (the last song load before it).
+    startFrames = juce::jlimit<juce::int64> (0, juce::jmax<juce::int64> (0, passFrames - 1), startFrames);
+    auto firstSong = tape.startSong;
+
+    if (startFrames > 0)
+        for (const auto& s : forAudio)
+            if (s.what == What::song && s.at <= startFrames && s.song.isNotEmpty())
+                firstSong = s.song;
+
     // The first song: left alone if it is the one loaded now (so what Tom has changed in it stays), loaded if not.
-    if (looper.song().title() != tape.startSong)
-        if (loadSong == nullptr || ! loadSong (tape.startSong))
-            return status = "Nothing is made again: the song \"" + tape.startSong + "\" this recording was made with is not in the Songs list, and another song is loaded.";
+    if (looper.song().title() != firstSong)
+        if (loadSong == nullptr || ! loadSong (firstSong))
+            return status = "Nothing is made again: the song \"" + firstSong + "\" this recording was made with is not in the Songs list, and another song is loaded.";
 
     if (loops)
         looper.clearAll();
@@ -411,8 +470,14 @@ juce::String LoopReplay::arm (const juce::File& folder, double engineRate, juce:
     controlSteps = std::move (forControls);
     controlCursor = 0;
     lastPosition = -1;
-    controlled = 0;
     engineRateNow = engineRate;
+
+    // Started part way in: the switch presses and pedal moves before that point are made now, in order, so the switches
+    // and the pedal stand where they stood there. (A held switch whose release is still to come stays held.)
+    while (controlCursor < controlSteps.size() && controlSteps[controlCursor].at < startFrames)
+        doControl (controlSteps[controlCursor++], startFrames);
+
+    controlled = 0;
 
     {
         const juce::SpinLock::ScopedLockType guard (lock);
@@ -421,7 +486,7 @@ juce::String LoopReplay::arm (const juce::File& folder, double engineRate, juce:
         wraps = roundAndRound;
         clearsLoops = loops;
         cursor = 0;
-        startSong = tape.startSong;
+        startSong = tape.startSong;         // where it goes back to each time round
         made.store (0);
         kicked.store (0);
         songFifo.reset();
