@@ -28,6 +28,7 @@ const kit = () => GR.bkit;
 
 const pageColour = '#d4e157';
 const ownColour = '#95a1af';
+const bassColour = '#ff8a65';
 const go = (page) => { GR.ui.swPage = page; const m = document.getElementById ('main'); if (m) m.scrollTop = 0; GR.render(); };
 const bank = () => GR.ui.buildBank || 0;
 
@@ -43,9 +44,13 @@ const linksOf = (d, b, sw) => d.links.map ((l, i) => ({ l, i })).filter ((x) => 
 /** The effect rows on this switch, with their places in the whole list. */
 const rowsOf = (sw) => F().allRows().map ((r, i) => ({ r, i })).filter ((x) => x.r.sw === sw);
 
+/** SW 7 while it is the BASS switch (BassSwitch.h): the same in every song, the song's own rows on it rest. */
+const isBass = (sw) => sw === 9 && GR.bassSwitchOn();
+
 /** The main job of a switch: 'fx', 'looper', 'own' or 'free'. */
 function jobOf (d, b, sw)
 {
+    if (isBass (sw)) return 'own';
     if (rowsOf (sw).length) return 'fx';
     if (! GR.looperOff())
     {
@@ -65,9 +70,9 @@ const codeWords = (code) =>
 // ---------------------------------------------------------------- changing the looper's half
 
 /** Changes the looper draft, then tries it on the looper at once when no loop would be lost. */
-function loopChange (fn)
+async function loopChange (fn)
 {
-    L().change (fn);
+    if (! await L().change (fn)) return;       // the safety check took it back
     if (! GR.looperOff() && ! loopsGoing() && L().dirty())
         GR.send (L().tryOrder(), true).then (() => GR.render());
 }
@@ -117,7 +122,8 @@ function tile (d, b, sw)
     else
     {
         what = job === 'own' ? GR.ownJob (sw) : 'Free';
-        colour = job === 'own' ? ownColour : '';
+        colour = job === 'own' ? (isBass (sw) ? bassColour : ownColour) : '';
+        if (isBass (sw)) { tag = 'BASS'; who = (GR.live && GR.live.bass) ? 'On' : ''; }
         links.forEach ((x) => more.push ('+ ' + GR.linkTarget (x.l.tgt)));
     }
 
@@ -138,13 +144,43 @@ function board (root, d)
             h ('div', { class: 'page-title' }, h ('b', { text: 'Switches' }), h ('small', { text: GR.looperOff() ? 'No looper in this song' : 'Step on one, or tap it' })),
             h ('div', { class: 'row' }, GR.feetChip(), GR.pedalViewChips())),
         GR.looperOff() ? null : GR.chips ([{ id: 0, label: 'Bank 1' }, { id: 1, label: 'Bank 2' }], bank(), (x) => { GR.ui.buildBank = x; GR.render(); }),
+        GR.looperOff() ? null : (GR.state.looperDangers || []).map ((t) => h ('p', { class: 'hint warn', text: t })),
         h ('div', { class: 'build-switches' }, GR.padGrid ((sw) => tile (d, bank(), sw))));
 }
 
 // ---------------------------------------------------------------- one switch
 
+/** SW 7's page while it is the BASS switch: what it silences, which guitar the pedal brings back, and the switch itself. */
+function bassPage (root, sw)
+{
+    const { section, pick, picks, paint } = kit();
+    const b = GR.state.bass, chains = (GR.state.effects || {}).chains || [];
+    const chainName = (c) => c >= 0 && chains[c] ? chains[c].name || 'Chain ' + (c + 1) : 'None';
+    const set = (key, value) => GR.send ({ op: 'fx.bassSetup', [key]: value }).then (() => GR.render());
+    const order = GR.padOrder();
+    paint (root, bassColour);
+
+    root.append (
+        GR.pageHead (() => go (null), 'Switches', GR.padName (sw) || 'SW 7', 'Every song',
+            [GR.feetChip()].concat (GR.stepButtons (Math.max (0, order.indexOf (sw)), order.length, (to) => go ({ sw: order[to] }), 'switch'))),
+        section ('Job', picks ('jobs', [pick ('Bass', true, () => {}, { colour: bassColour, sub: 'Every song' })])),
+        b.bassAt < 0 ? h ('p', { class: 'hint warn', text: 'No bass chain found. Name a chain Bass, or put the Bass9 copy in one.' }) : null,
+        section ('Bass', picks ('', [pick ('Auto', b.chain === -2, () => set ('chain', -2), { sub: b.chain === -2 ? chainName (b.bassAt) : '' })]
+            .concat (chains.map ((ch, c) => pick (chainName (c), b.chain === c, () => set ('chain', c)))))),
+        h ('p', { class: 'hint', text: 'Mutes: ' + ((b.guitars || []).map (chainName).join (', ') || 'nothing') }),
+        section ('Pedal', picks ('', [pick ('Auto', b.blend === -2, () => set ('blend', -2), { sub: b.blend === -2 ? chainName (b.blendAt) : '' }),
+            pick ('None', b.blend === -1, () => set ('blend', -1))]
+            .concat (chains.map ((ch, c) => c === b.bassAt ? null : pick (chainName (c), b.blend === c, () => set ('blend', c)))))),
+        h ('p', { class: 'hint', text: 'Heel: bass alone. Toe: ' + chainName (b.blendAt) + ' full.' }),
+        section ('Now', picks ('', [pick ((GR.live && GR.live.bass) ? 'Bass on' : 'Bass off', !! (GR.live && GR.live.bass), () => GR.send ({ op: 'fx.bass' }).then (() => GR.render()), { colour: bassColour })])),
+        section ('Switch', picks ('', [pick ('BASS', true, () => {}, { colour: bassColour }),
+            pick ('Off', false, () => GR.ask ('Give SW 7 back to the songs? Each song\'s own CTL3 rows work again.', 'Turn off', () => set ('on', false)))])));
+}
+
 function switchPage (root, d, sw)
 {
+    if (isBass (sw)) return bassPage (root, sw);
+
     const { section, pick, picks, paint, hue } = kit();
     const b = bank();
     const job = jobOf (d, b, sw);

@@ -55,7 +55,7 @@ xvfb-run -a build/GigRig_artefacts/Release/GigRig --self-test result.txt
 ```
 
 The whole self-test takes a few minutes. While working on one part,
-`GIGRIG_SELFTEST_ONLY=break` (or `pedal`, `tuner`, `remote`, `looper`, `feet`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`) in front of the
+`GIGRIG_SELFTEST_ONLY=break` (or `bass`, `pedal`, `tuner`, `remote`, `looper`, `feet`, `mixer`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`) in front of the
 last line runs only that part's checks. CI always runs all of them.
 
 Real audio and MIDI are proven only on Tom's hardware.
@@ -486,6 +486,24 @@ in the report counts hits heard and hits taken as muted. Ids `thresh`, `sens`, `
 3. If anything is wrong at any point: `linux/rollback.sh`.
 4. Keep the design doc's effects list and the funny pedal names (in project
    memory) in step.
+
+## The BASS switch, the looper's safety check and the next song (18 Dec 2026)
+
+Tom's answers of 18 Dec 2026, one batch; **not tried by Tom until he says so.** Checks: `src/BassSwitchSelfTest.cpp` (part `bass`)
+and the end of `src/LooperSelfTest.cpp`.
+
+- **The BASS switch** (`docs/effects.md`, "The BASS switch"): SW 7 (pedal switch 9, CTL3) in every song mutes the guitar chains and
+  brings the bass chain in; the expression pedal then brings ONE guitar back (heel nothing, toe full). The roles are plain logic
+  in `src/BassSwitch.h`; `EffectsRack` gives each chain a gliding level (`bassTarget`/`bassNow`) instead of switching chains,
+  because **a chain switched off passes its socket on raw to the looper and mixer**. **Not pressed, it must change no sample**
+  (a check). A song's own CTL3 rows rest while it is on. Keys `bass.switch`, `bass.chain`, `bass.blend` in `effects-rack.txt`
+  and pedal action 94 (`actionBass`, the soundcheck's note): never rename or renumber.
+- **The looper's safety check** (`docs/remote.md`, "The looper's safety check"): `layout::dangers` finds Bank 2 with no way back,
+  combos round a circle and a loop nothing can stop; `layout.try`/`save`/`saveAs` and `fx.switches` refuse only a change that
+  ADDS one, with words starting `Not allowed:`, which every screen shows as a pop-up (`GR.blocked`).
+- **The next song while loops play** (`docs/songs.md`): `SongBook::choose` waits while loops play, `Looper::endAtLongestLoop`
+  stops every loop on the same sample at the end of the longest, `SongBook::tickWaiting` then loads. Every way Tom picks a
+  song goes through `choose`; a crash come-back, a soundcheck and the start still use `load`.
 
 ## The kick pad test
 

@@ -260,6 +260,21 @@ public:
         withSounds false sets only the looper's layout (the app's start: the effects come back
         from the rack's own memory instead). */
     void load (int index, const juce::String& why, bool withSounds = true);
+    /** A song picked to play next (the song list on any screen, the SONG knob, the page turner, a program change). While loops
+        play it waits (Tom, 18 Dec 2026, the RC-600 way; docs/songs.md, "The next song while loops play"): the screens name it at
+        once, every loop plays on in step to the end of the longest one, all stop there, and then the song loads fresh. With no
+        loop going it loads at once, as load() does. Picking the loaded song while another waits takes the wait back. */
+    void choose (int index, const juce::String& why);
+    /** The song waiting for the loops to end, or -1. */
+    int waitingIndex() const noexcept               { return waitIndex; }
+    /** Loads the waiting song now, loops or not (the screen's Now), or forgets it (Cancel: the loops play on). */
+    void loadWaitingNow();
+    void cancelWaiting();
+    /** Call a few times a second: loads the waiting song once no loop is going. */
+    void tickWaiting();
+    /** True while a loop plays, overdubs or is on its way to stopping: what makes a picked song wait. */
+    bool loopsGoing() const;
+
     /** Applies the loaded song's sounds again without touching the loops. */
     void applySounds (const juce::String& why);
     /** A program change (1 to 128). The entry that carries the number loads; a number no entry
@@ -383,6 +398,8 @@ private:
     std::vector<Entry> entries;
     SongSounds defaultSounds;
     int current = 0;
+    int waitIndex = -1;
+    juce::String waitWhy;
     SongSetup loadedSong;
     bool tried = false;
     bool looperOffNow = false;          // what the looper was last handed: off (an empty layout) or the song's layout

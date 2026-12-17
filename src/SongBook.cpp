@@ -1775,8 +1775,10 @@ void SongBook::load (int index, const juce::String& why, bool withSounds)
         return;
 
     current = index;
+    waitIndex = -1;
     loadedSong = layoutOf (index);
     tried = false;
+    engine.effects().setBassPlaying (false);    // a new song starts with the guitars, whatever the BASS switch was doing
     handLooper();
 
     if (withSounds)
@@ -1786,6 +1788,85 @@ void SongBook::load (int index, const juce::String& why, bool withSounds)
 
     if (onLoaded != nullptr)
         onLoaded();
+}
+
+bool SongBook::loopsGoing() const
+{
+    const auto snap = engine.looper().snapshot();
+
+    for (const auto& t : snap.track)
+        if (t.state == TrackState::playing || t.state == TrackState::overdubbing || t.state == TrackState::stopping)
+            return true;
+
+    return false;
+}
+
+void SongBook::choose (int index, const juce::String& why)
+{
+    if (index < 0 || index >= numEntries())
+        return;
+
+    if (index == current && waitIndex >= 0)
+    {
+        cancelWaiting();
+        return;
+    }
+
+    if (index != current && loopsGoing())
+    {
+        waitIndex = index;
+        waitWhy = why;
+        engine.looper().endAtLongestLoop();
+        note = "Next: " + entries[(size_t) index].shown() + ", when the longest loop ends.";
+        changed();
+        return;
+    }
+
+    load (index, why);
+}
+
+void SongBook::loadWaitingNow()
+{
+    if (waitIndex >= 0)
+        load (waitIndex, waitWhy + " (Now pressed)");
+}
+
+void SongBook::cancelWaiting()
+{
+    if (waitIndex < 0)
+        return;
+
+    note = "Next song taken back (" + entries[(size_t) juce::jlimit (0, numEntries() - 1, waitIndex)].shown() + "): the loops play on.";
+    waitIndex = -1;
+    changed();
+}
+
+void SongBook::tickWaiting()
+{
+    if (waitIndex < 0)
+        return;
+
+    if (waitIndex >= numEntries())
+    {
+        waitIndex = -1;
+        return;
+    }
+
+    if (! loopsGoing())
+    {
+        load (waitIndex, waitWhy + " (after the loops ended)");
+        return;
+    }
+
+    // A loop started again meanwhile (a foot on its switch): it too plays to the end of the longest and stops.
+    const auto snap = engine.looper().snapshot();
+
+    for (const auto& t : snap.track)
+        if (t.state == TrackState::playing || t.state == TrackState::overdubbing)
+        {
+            engine.looper().endAtLongestLoop();
+            break;
+        }
 }
 
 void SongBook::handLooper()
@@ -2054,6 +2135,7 @@ void SongBook::programChange (int program, const juce::String& from)
 
     if (index == current)
     {
+        cancelWaiting();
         line << " (already loaded: the loops were left alone and the sounds set afresh)";
         applySounds ("program " + juce::String (program) + " again");
 
@@ -2062,7 +2144,10 @@ void SongBook::programChange (int program, const juce::String& from)
     }
     else
     {
-        load (index, "program " + juce::String (program));
+        if (loopsGoing())
+            line << " (waits for the longest loop to end)";
+
+        choose (index, "program " + juce::String (program));
     }
 
     programLog.add (line);
@@ -3022,6 +3107,9 @@ juce::String SongBook::reportText() const
         t << "Song's short name (its file, Songbook links and 'looper =' lines): " << e.name << "\n";
     t << "Looper layout: " << builtInSong (e.layout).title() << (e.builtIn ? "" : " (borrowed: this entry has no looper layout of its own)") << "\n";
     t << "Looper: " << (looperOffNow ? "OFF for this song (use looper = no): no loops, every switch free for the effects" : "on") << "\n";
+    t << "Next song while loops play: " << (waitIndex >= 0 && waitIndex < numEntries()
+                                               ? "WAITING: " + entries[(size_t) waitIndex].shown() + " loads when the longest loop ends (" + waitWhy + ")"
+                                               : juce::String ("none waiting (a song picked while loops play waits for the longest loop's end, then loads)")) << "\n";
     t << "Tempo guide for the first loop: "
       << (e.sounds.tempo > 0.0 ? juce::String (e.sounds.tempo, 1) + " (the song's own tempo line)"
                                : e.builtIn && loadedSong.savedBpm > 0.0 ? juce::String (loadedSong.savedBpm, 1) + " (as saved in the RC-600 memory)"

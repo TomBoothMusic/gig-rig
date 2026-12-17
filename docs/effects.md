@@ -201,6 +201,36 @@ input socket --> chain (effect 1 -> effect 2 -> ...) --> chain level --> Listen 
   or whammy still gets the electric-full, acoustic-muted part. A new expression effect joins
   by being added to `expressionSlot` in `EffectsRack.cpp`.
 
+## The BASS switch (18 December 2026)
+
+Tom, 18 Dec 2026: "I'll always have a bass switch ... make it a solid thing that's always there", in the same place as on
+the RC-600 (row 2, **SW 7**, which the RC-600 calls CTL3). Not tried on Tom's guitar until he says so.
+
+- **What a press does.** SW 7 in every song is the BASS switch. A press mutes the guitar chains and brings the bass chain in;
+  a second press puts the guitars back and the bass out. The vocal and any other chain are never touched. Each chain glides
+  in or out over 10 ms, so there is no click. A song load always starts with the bass out.
+- **Which chain is which** (`src/BassSwitch.h`, plain logic with its checks in `src/BassSwitchSelfTest.cpp`, part `bass`):
+  the bass chain is the one picked on the switch's page, or else the first chain called "Bass", or else the first with the
+  Bass9 copy in it, or else the first with the chord bass. The guitars are chains whose name says electric, acoustic or
+  guitar, and any chain on the bass chain's input socket (not a vocal). Nothing to set for Tom's four chains.
+- **The pedal brings one guitar back** (Tom: Livin' on a Prayer). While the bass plays, the expression pedal no longer moves
+  the blend: it is the level of ONE guitar over the bass, heel nothing, toe full, on the volume pedal's curve. Which guitar
+  is a setting on the switch's page (**Pedal**: Auto = the Electric, None, or a chain). That chain's own volume pedals go to
+  full while the bass plays and the other volume pedals stay where they were; when the bass goes out the pedal is the blend
+  again, where the foot left it. The toe switch, when it is on, keeps the pedal for the wah as before.
+- **How it works inside.** A chain switched off passes its socket on raw to the looper and the mixer, so the BASS switch never
+  switches chains on or off: each chain has a level (`ChainSlot::bassTarget`, glided per sample in `EffectsRack::process`)
+  that silences its sound AND what it feeds the looper and the mixer. The bass chain is made to run while the bass plays, even
+  though it is switched off. **Not pressed, the switch must change no sample** (a check).
+- **A song's own CTL3 rows rest** while the switch is on (the report and the Switches page say so); with the switch off on its
+  page (`bass.switch=0`) they work as before. Tom's old Default sounds did the bass with three CTL3 rows (chain on/off): the
+  first start with the switch puts those chains back to guitars on, bass off, once, so SW 7 starts from the guitars.
+- **Saved** in the effects' memory file, `effects-rack.txt`: `bass.switch=1|0`, `bass.chain=auto|1..4`,
+  `bass.blend=auto|none|1..4` (on Tom's disk: never rename). Report: "BASS SWITCH (SW 7, CTL3 on the RC-600): ...".
+- **The page.** The Switches screen draws SW 7 as an orange **BASS** tile (**On** while the bass plays). Its page: **Bass chain**,
+  **Pedal**, a **Now** button (the same as a foot on it) and **Switch**: **BASS** / **Off**. Orders `fx.bass`, `fx.bassSetup`.
+- **A soundcheck** notes a press like any other switch and puts the bass back where it stood at the start of the recording.
+
 ## The studio-style blocks (26 November 2026)
 
 Five ordinary effects (group "Studio") built for the mixer's channels and outputs, and offered
