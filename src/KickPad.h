@@ -273,7 +273,7 @@ private:
     // Where a fresh install starts: the settings Tom settled on with the SPD::ONE on his studio
     // monitors (27 Nov 2026, build 103, "we'll lock that sound in"). A big PA may move them.
     std::atomic<float> level { 0.8f }, touch { 1.1f }, click { 0.86f }, pitch { 49.0f }, length { 0.155f };
-    std::atomic<float> width { 0.3f };       // 17 Dec 2026: a first guess at Tom's "a bit broader"
+    std::atomic<float> width { 0.2f };       // Tom settled on 0.20 (17 Dec 2026, build 503: 0.30 sounded a bit hollow)
     std::atomic<int> returnPair { 2 }, socket { 9 }, piezoSocket { -1 };
     std::atomic<float> piezoThresholdDb { -36.0f }, piezoFullDb { -6.0f };
     std::atomic<bool> boardOn { true }, boardLevelsToSend { false };

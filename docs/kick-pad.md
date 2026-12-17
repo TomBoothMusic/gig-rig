@@ -52,7 +52,7 @@ still sends the same thing.
 | Click | How much beater click the kick has. A soft hit always has less than a hard one. |
 | Pitch | Built-in kick only: the note the drum settles on. 55 Hz sits under the bass guitar. |
 | Length | Built-in kick only: how long the drum rings, from 0.03 to 0.20 seconds. Shorter is tighter. |
-| Width | Built-in kick only: how broad the drum's note is, 0 to 1. 0 is one pure note (every build before 17 Dec 2026). More adds a ring of noise tuned to the same note, so the peak on the RTA is broader with its top in the same place. Starts at 0.30 (Tom: "a bit broader, it sounds too sine-wave-like"). |
+| Width | Built-in kick only: how broad the drum's note is, 0 to 1. 0 is one pure note (every build before 17 Dec 2026). More adds a ring of noise tuned to the same note, so the peak on the RTA is broader with its top in the same place. Starts at 0.20, where Tom settled on build 503 (0.30 sounded a bit hollow). The slider goes 0 to 0.50 in steps of 0.01; a saved setting above that still works. |
 | Sound | The built-in kick, or a recording of your own (below). |
 | Plays on | Where the kick goes. **Socket 10** (how it starts): the kick joins that socket as a stomp box plugged in there would, so the mixer's Stomp channel plays it, with its EQ and compressor, and the looper can record it. A pair of returns: straight out, never looped. |
 
