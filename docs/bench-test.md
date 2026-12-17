@@ -100,6 +100,16 @@ Everything meets at one point, P (one free row of the breadboard):
 | Diode 1 (1N4148) | plain end at P | stripe end to 3.3V |
 | Diode 2 (1N4148) | stripe end at P | plain end to GND |
 | 10 kΩ resistor | P | pin 22 (A8) |
+| 10 nF capacitor (marked 103) | pin 22's end of the 10 kΩ | GND |
+
+The 10 nF capacitor was added on 17 Dec 2026. A three-hour watch on the W1 with the piezo
+unplugged and **Counts from** at 20 found about one tiny stray kick every 2.5 minutes, at random
+times (spikes 20 to 24, twice 142 and 114): the pin, held to ground only through the 1 MΩ, picks up
+electrical noise like an aerial (single readings of 70 to 90 every quarter second, up to 241; the
+program's three-readings rule ignores those). With the 10 kΩ the capacitor filters anything faster
+than about 1.6 kHz and leaves a stomp, which takes milliseconds, alone. Without it, set **Counts
+from** to about 150. Soldered parts with short leads, a twisted or screened piezo lead and the
+grounded metal enclosure all help too; the breadboard's long jumpers make the worst case.
 
 A stomp is sent to the computer as MIDI note 60 on channel 10 with a strength from 1 to 127,
 which is what the SPD::ONE Kick sends, with the height of the spike beside it. The Teensy names
@@ -333,7 +343,7 @@ a link to the step of the plywood test board page that built it.
   along the chain (pin 9 of one chip to pin 14 of the next).
 - **Pad sits high at rest**: the diode to 3.3V is the wrong way round. **Pad jumps by itself**:
   the 1 M resistor is missing, or the screens' clock next door is getting in (the cure is the
-  pad's second-choice pin, 22, and a new program).
+  pad's second-choice pin, 22, and a new program), or the 10 nF capacitor on pin 22 is missing.
 - **A footswitch sets the pad off**: raise the board pad's **Counts from** on the Kick pad tab
   to just above the height shown, then **Start again** on that stage.
 
