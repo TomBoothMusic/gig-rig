@@ -3,6 +3,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include "effects/Chain.h"
+#include "BassSwitch.h"
 
 #include <array>
 #include <functional>
@@ -193,6 +194,27 @@ public:
         volume pedal follows it) until the toe switch is on; then it rocks the wah or whammy
         the toe switch engaged. A real pedal, and the Pedal sliders on screen, call this. */
     void moveExpressionPedal (float position);
+    // ---- the BASS switch (BassSwitch.h; Tom, 18 Dec 2026: SW 7 is the bass in every song) ----
+    /** Message thread. Setup.on false gives CTL3 back to the songs' rows and changes no sample. */
+    void setBassSetup (const bass::Setup&);
+    bass::Setup bassSetup() const noexcept              { return bassSet; }
+    /** Which chain is the bass, which are the guitars, which one the pedal blends back in, as the chains stand now. */
+    bass::Roles bassRoles() const;
+    /** True while the bass plays and the guitars are silent. Never saved: the rig always starts with the guitars. */
+    bool bassPlaying() const noexcept                   { return bassOn; }
+    /** Message thread: the press of the BASS switch, or the screen's button. Starting the bass puts the blend guitar at
+        nothing until the pedal moves (heel = bass alone); stopping it puts every volume pedal back where the pedal stands. */
+    void setBassPlaying (bool shouldPlay);
+    /** The blend guitar's level now, 0 to 1 (0 until the pedal moves after the bass started). */
+    float bassBlendLevel() const noexcept               { return bassBlend; }
+    /** A made-up pedal action for the BASS switch, only for the virtual soundcheck's "where the switches stood" lines
+        (pedalToggleState, doPedalAction): never in a song file. */
+    static constexpr int actionBass = 94;
+    /** Any thread: true when a press of CTL3 / SW 7 is the BASS switch's and not the song's rows'. */
+    bool bassTakesSwitch() const noexcept               { return bassTaken.load(); }
+    /** The BASS switch's lines for the report. */
+    juce::String bassText() const;
+
     /** Message thread: the toe switch under the pedal (CTL4 on the RC-600 for now), pedal
         action 9. On: the electric goes to full and the acoustic is muted (every volume pedal
         to the toe), and the first wah or whammy in the chain is switched on and takes over the
@@ -209,6 +231,16 @@ public:
         or nothing when the looper has it: the effects are off, or no row names the switch.
         The Looper tab shows it on the switch's tile, so a switch that no longer loops says so. */
     juce::String pedalUse (int sw) const;
+    /** A bit for each pedal switch (0 to 31) whose own looper job never happens because the effects or the BASS switch have it:
+        for the looper's safety check (LooperLayout.h, dangers). */
+    juce::uint32 switchesTaken() const
+    {
+        juce::uint32 mask = 0;
+        for (int sw = 0; sw < 32; ++sw)
+            if (pedalUse (sw).isNotEmpty())
+                mask |= 1u << (unsigned) sw;
+        return mask;
+    }
 
     /** Loudest peak on an input since the last call (every input, whether a chain uses it or not). */
     float takeSocketMax (int input) noexcept            { return input >= 0 && input < 16 ? socketMax[(size_t) input].exchange (0.0f) : 0.0f; }
@@ -450,6 +482,8 @@ private:
         std::atomic<float> trim { 1.0f };
         std::atomic<float> inPeak { 0.0f }, outPeak { 0.0f }, refPeak { 0.0f };
         std::atomic<bool> guard { false };
+        std::atomic<float> bassTarget { 1.0f };         // the BASS switch's level for this chain (1 = untouched)
+        std::atomic<bool> bassForce { false };          // the bass chain plays while the bass does, even if it is switched off
         std::atomic<float> loadAverage { 0.0f }, loadPeak { 0.0f };
         std::array<float, 100> loadRing {};             // message thread: the busiest block in each of the last 100 ticks
         int loadRingAt = 0;
@@ -460,6 +494,7 @@ private:
         std::vector<float> wet, heard, takeDry;
         float trimNow = 1.0f;
         float mixEffects = 1.0f, mixDry = 0.0f, mixRef = 0.0f;
+        float bassNow = 1.0f;
         double env = 0.0;
         int hot = 0;
         bool wasOn = false;
@@ -486,6 +521,13 @@ private:
     std::array<std::atomic<int>, numPedalAssigns> assignSw, assignChain, assignAction;
     double envCoeff = 0.0;
     bool dirty = false, tails = true;
+    bass::Setup bassSet;            // message thread
+    std::atomic<bool> bassTaken { true };
+    bool bassOn = false;            // message thread: the bass plays, the guitars are silent
+    float bassBlend = 0.0f;         // message thread: the blend guitar's level, 0 to 1
+    juce::String bassNote;          // what the first start with the BASS switch did to chains an old CTL3 row had left switched
+    void applyBass();               // message thread: hands each chain its level (BassSwitch.h levelFor)
+    void putOldBassToggleBack();
     bool toeOn = false;             // the toe switch: the pedal works a wah or whammy, not the blend
     int toeChain = 0;
     std::atomic<float> expressionAt { 100.0f };

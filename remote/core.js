@@ -191,7 +191,8 @@ GR.send = async (c, quiet) =>
     {
         const r = await backend.cmd (c);
 
-        if (r && r.ok === false)        GR.toast (r.error || 'The rig could not do that.', true);
+        if (r && r.ok === false && /^Not allowed:/.test (r.error || '')) GR.blocked (r.error);
+        else if (r && r.ok === false)   GR.toast (r.error || 'The rig could not do that.', true);
         else if (r && r.note && ! quiet) GR.toast (r.note);
 
         return r || { ok: false };
@@ -293,6 +294,19 @@ GR.ask = (text, yes, then, opts) =>
                 h ('button', { class: 'btn ' + (o.danger ? 'danger' : 'primary'), onclick: () => { close(); then(); } }, yes)),
         ],
     });
+};
+
+/** The looper's safety check said no (LooperLayout.h, dangers; Tom, 18 Dec 2026): a pop-up that stays until OK, never a
+    passing message, because the change it refused has been taken back. */
+GR.blocked = (text) =>
+{
+    const lines = Array.isArray (text) ? text : [String (text).replace (/^Not allowed:\s*/, '')];
+    GR.openSheet ({ small: true, title: 'Not allowed', build: (close) => [
+        h ('p', { class: 'ask-text', text: 'That would leave the looper with no way out:' }),
+        lines.map ((t) => h ('p', { class: 'ask-text warn', text: t })),
+        h ('p', { class: 'hint', text: 'Nothing was changed.' }),
+        h ('div', { class: 'row end' }, h ('button', { class: 'btn primary', onclick: close }, 'OK')),
+    ] });
 };
 
 /** Asks for a name in a small sheet, then calls then (name). */
@@ -1419,7 +1433,9 @@ GR.padGrid = (tile) => h ('div', { class: 'pad-rows' + (GR.boardView() ? ' board
     GR.padRows().map ((row, i) => h ('div', { class: 'pads' + (GR.boardView() ? ' brow n' + row.length : i ? ' ctl' : '') }, row.map (tile))));
 
 /** What the board's SW 8, SW 9 and SW 18 do when nothing else is on them (MainComponent): "Tuner", "Tap", "Page"; else ''. */
-GR.ownJob = (sw) => sw === 11 ? 'Tuner' : sw === 12 ? 'Tap' : sw === 17 ? 'Page' : '';
+GR.ownJob = (sw) => sw === 11 ? 'Tuner' : sw === 12 ? 'Tap' : sw === 17 ? 'Page' : sw === 9 && GR.bassSwitchOn() ? 'Bass' : '';
+/** SW 7 (CTL3) is the BASS switch in every song while this is on (BassSwitch.h). */
+GR.bassSwitchOn = () => !! (GR.state && GR.state.bass && GR.state.bass.on);
 
 /** Looper off (Tom, 3 Dec 2026, band gigs; docs/songs.md "Looper off"): the loaded song has no looper, and every switch
  *  is free for the effects. Saved in the song (its "use looper = no" line) the moment it is changed. */

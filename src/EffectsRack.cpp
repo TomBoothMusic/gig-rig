@@ -180,6 +180,23 @@ bool EffectsRack::takePedal (int sw, bool isDown, bool stillHeld)
     if (! enabled.load() || sw < 0)
         return false;
 
+    // SW 7 is the BASS switch in every song (BassSwitch.h): the song's own rows on CTL3 rest while it is.
+    if (sw == bass::bassSwitch && bassTaken.load())
+    {
+        if (! stillHeld)
+            noteSwitch (sw, isDown);
+
+        if (isDown && ! stillHeld)
+            juce::MessageManager::callAsync ([this]
+            {
+                setBassPlaying (! bassOn);
+                if (onPedalAction != nullptr)
+                    onPedalAction();
+            });
+
+        return true;
+    }
+
     // Every row that names this switch acts: two rows on one switch swap two chains with one press
     // (Tom, 27 Nov 2026: bass on and electric off). Before 27 Nov 2026 only the first row did.
     bool taken = false;
@@ -362,6 +379,20 @@ bool EffectsRack::takePedalNow (int sw, bool isDown, double tapMs)
     if (! enabled.load() || sw < 0)
         return false;
 
+    if (sw == bass::bassSwitch && bassTaken.load())
+    {
+        noteSwitch (sw, isDown);
+
+        if (isDown)
+        {
+            setBassPlaying (! bassOn);
+            if (onPedalAction != nullptr)
+                onPedalAction();
+        }
+
+        return true;
+    }
+
     bool taken = false;
     noteSwitch (sw, isDown);
 
@@ -489,6 +520,16 @@ void EffectsRack::moveExpressionPedal (float position)
         toeOn = false;      // the song changed and that effect has gone: the pedal is the blend again
     }
 
+    // While the bass plays, the pedal is the one guitar's way back in under it, and the volume pedals stay put
+    // (the blend guitar's at full, so its level is the BASS switch's alone); they follow the pedal again when the bass stops.
+    if (bassOn)
+    {
+        blendPosition = position;
+        bassBlend = bass::blendLevelFor (position);
+        applyBass();
+        return;
+    }
+
     blendPosition = position;
     moveVolumePedals (position);
 }
@@ -526,6 +567,169 @@ bool EffectsRack::toeSwitch (int c)
 
     dirty = true;
     return toeOn;
+}
+
+//==============================================================================
+// The BASS switch (BassSwitch.h).
+
+bass::Roles EffectsRack::bassRoles() const
+{
+    std::array<bass::ChainFacts, bass::numChains> facts;
+
+    for (int c = 0; c < numChains; ++c)
+    {
+        const auto& slot = chains[(size_t) c];
+        auto& f = facts[(size_t) c];
+        f.name = slot.route.name;
+        f.source = slot.route.source;
+
+        for (const auto& sm : slot.chain.model().slots)
+        {
+            f.bass9 = f.bass9 || sm.type == "bass9";
+            f.chordBass = f.chordBass || sm.type == "chordbass";
+        }
+    }
+
+    return bass::rolesFor (bassSet, facts);
+}
+
+void EffectsRack::setBassSetup (const bass::Setup& setup)
+{
+    if (! setup.on && bassOn)
+        setBassPlaying (false);
+
+    bassSet = setup;
+    applyBass();
+    dirty = true;
+}
+
+void EffectsRack::setBassPlaying (bool shouldPlay)
+{
+    const auto roles = bassRoles();
+
+    if (shouldPlay && (! bassSet.on || roles.bass < 0))
+        shouldPlay = false;
+
+    if (shouldPlay == bassOn)
+    {
+        applyBass();
+        return;
+    }
+
+    if (shouldPlay)
+    {
+        // Heel = the bass alone, until the pedal moves. The blend guitar's own volume pedals go to full, so its level is the
+        // switch's alone and follows the pedal once (a reversed one, the acoustic's, is full at the heel).
+        bassBlend = 0.0f;
+
+        if (roles.blend >= 0)
+        {
+            auto& ch = chain (roles.blend);
+
+            for (int k = 0; k < (int) ch.model().slots.size(); ++k)
+                if (ch.model().slots[(size_t) k].type == "volume")
+                    if (auto* fx = ch.effect (k))
+                        ch.setParam (k, fx->paramIndex ("pedal"), ch.model().slots[(size_t) k].param ("reverse", 0.0f) >= 0.5f ? 0.0f : 100.0f);
+        }
+    }
+
+    bassOn = shouldPlay;
+
+    // Back to the guitars: every volume pedal where the pedal stands now, as if it had followed it all along.
+    if (! shouldPlay && ! toeOn)
+        moveVolumePedals (blendPosition);
+
+    applyBass();
+}
+
+void EffectsRack::applyBass()
+{
+    const auto roles = bassRoles();
+    bassTaken.store (bassSet.on);
+
+    for (int c = 0; c < numChains; ++c)
+    {
+        auto& s = chains[(size_t) c];
+        s.bassTarget.store (bass::levelFor (c, bassSet, roles, bassOn, bassBlend));
+        s.bassForce.store (bassSet.on && bassOn && c == roles.bass);
+    }
+}
+
+void EffectsRack::putOldBassToggleBack()
+{
+    const auto roles = bassRoles();
+
+    if (! bassSet.on || roles.bass < 0 || ! chains[(size_t) roles.bass].route.on)
+        return;
+
+    bool guitarsOff = false, anyGuitar = false;
+
+    for (int c = 0; c < numChains; ++c)
+        if (roles.guitar[(size_t) c])
+        {
+            anyGuitar = true;
+            guitarsOff = guitarsOff || ! chains[(size_t) c].route.on;
+        }
+
+    if (! anyGuitar || ! guitarsOff)
+        return;
+
+    juce::StringArray on;
+
+    for (int c = 0; c < numChains; ++c)
+    {
+        auto r = routing (c);
+
+        if (roles.guitar[(size_t) c] && ! r.on)
+        {
+            r.on = true;
+            setRouting (c, r);
+            on.add (r.name.isNotEmpty() ? r.name : "chain " + juce::String (c + 1));
+        }
+    }
+
+    auto r = routing (roles.bass);
+    r.on = false;
+    setRouting (roles.bass, r);
+    bassNote = "The old CTL3 rows had left the bass on: " + on.joinIntoString (", ") + " switched back on and " + r.name
+             + " off once, at the first start with the BASS switch.";
+    dirty = true;
+}
+
+juce::String EffectsRack::bassText() const
+{
+    const auto roles = bassRoles();
+    const auto nameOf = [this] (int c) { return c < 0 ? juce::String ("none") : routing (c).name.isNotEmpty() ? routing (c).name : "chain " + juce::String (c + 1); };
+    juce::String t;
+    t << "BASS SWITCH (SW 7, CTL3 on the RC-600): " << (bassSet.on ? "on" : "off (CTL3 is the songs' own switch)") << "\n";
+
+    if (! bassSet.on)
+        return t;
+
+    if (roles.bass < 0)
+        return t + "  No bass chain found: no chain is named Bass or holds the Bass9 copy or the chord bass, so the switch does nothing.\n";
+
+    juce::StringArray guitars;
+    for (int c = 0; c < numChains; ++c)
+        if (roles.guitar[(size_t) c])
+            guitars.add (nameOf (c));
+
+    t << "  Bass: " << nameOf (roles.bass) << (bassSet.bassChain >= 0 ? " (picked)" : " (found by itself)")
+      << ". Silenced while it plays: " << (guitars.isEmpty() ? juce::String ("nothing") : guitars.joinIntoString (", "))
+      << ". Pedal brings back: " << nameOf (roles.blend) << (bassSet.blendChain == bass::automatic ? " (found by itself)" : " (picked)") << "\n";
+    t << "  Now: " << (bassOn ? "BASS PLAYING, blend guitar at " + juce::String (juce::roundToInt (bassBlend * 100.0f)) + "%" : juce::String ("guitars")) << "\n";
+
+    for (int i = 0; i < numPedalAssigns; ++i)
+        if (pedalAssign (i).sw == bass::bassSwitch)
+        {
+            t << "  The song's own CTL3 rows rest while the BASS switch is on.\n";
+            break;
+        }
+
+    if (bassNote.isNotEmpty())
+        t << "  " << bassNote << "\n";
+
+    return t;
 }
 
 bool EffectsRack::bendWhammy (int c, bool toeDown)    { return rockPedal (c, "whammy", toeDown); }
@@ -721,6 +925,7 @@ int EffectsRack::pedalToggleState (const PedalAssign& a) const
     const int c = juce::jlimit (0, numChains - 1, a.chain);
 
     if (a.action == 9)      return toeOn ? 1 : 0;
+    if (a.action == actionBass) return bassTaken.load() ? (bassOn ? 1 : 0) : -1;
     if (a.action == 0)      return routing (c).listen == Listen::effects ? 1 : 0;
     if (a.action == 1)      return routing (c).on ? 1 : 0;
 
@@ -740,6 +945,8 @@ void EffectsRack::doPedalAction (const PedalAssign& a)
 
     if (a.action == 2)
         tap (juce::Time::getMillisecondCounterHiRes());
+    else if (a.action == actionBass)
+        setBassPlaying (! bassOn);
     else if (a.action == 4)
         takeNote = takeStep();
     else if (a.action == 7 || a.action == actionPreviousAmp)
@@ -808,7 +1015,8 @@ juce::String EffectsRack::pedalText() const
             continue;
 
         t << "Pedal switch " << (a.sw < 9 ? juce::String (a.sw + 1) : pedalSwitchName (a.sw))
-          << ": " << pedalAssignText (a, false) << " (the looper no longer hears this switch)\n";
+          << ": " << pedalAssignText (a, false)
+          << (a.sw == bass::bassSwitch && bassTaken.load() ? " (resting: SW 7 is the BASS switch)\n" : " (the looper no longer hears this switch)\n");
     }
 
     return t;
@@ -819,6 +1027,9 @@ juce::String EffectsRack::pedalUse (int sw) const
     // The same test as takePedal: every row that names the switch acts, in row order.
     if (! enabled.load() || sw < 0)
         return {};
+
+    if (sw == bass::bassSwitch && bassTaken.load())
+        return bassOn ? "BASS (playing)" : "BASS";
 
     juce::StringArray uses;
 
@@ -850,6 +1061,8 @@ void EffectsRack::tick()
 {
     for (auto& s : chains)
         s.chain.collectGarbage();
+
+    applyBass();        // a song that loaded or a chain renamed can change which chain is the bass
 
     if (ampDone.load() && ampPlaying.load())
         stopAmpCapture();
@@ -892,6 +1105,9 @@ juce::String EffectsRack::stateText() const
     t << "# GigRig effects rack: the app's own memory of the Effects tab. Safe to delete (it starts afresh).\n";
     t << "rack.on=" << (enabled.load() ? 1 : 0) << "\n";
     t << "rack.tails=" << (tails ? 1 : 0) << "\n";
+    t << "bass.switch=" << (bassSet.on ? 1 : 0) << "\n";
+    t << "bass.chain=" << bass::chainWord (bassSet.bassChain) << "\n";
+    t << "bass.blend=" << bass::chainWord (bassSet.blendChain) << "\n";
 
     for (int i = 0; i < numPedalAssigns; ++i)
     {
@@ -932,6 +1148,8 @@ void EffectsRack::loadStateText (const juce::String& text)
     auto lines = juce::StringArray::fromLines (text);
     int c = -1;
     juce::String chainText, baseText;
+    bool bassSaid = false;
+    auto setup = bass::Setup();
 
     const auto finishChain = [&]
     {
@@ -959,6 +1177,9 @@ void EffectsRack::loadStateText (const juce::String& text)
 
         if (key == "rack.on")       { enabled.store (value == "1"); continue; }
         if (key == "rack.tails")    { setTailsRingOut (value != "0"); continue; }
+        if (key == "bass.switch")   { setup.on = value != "0"; bassSaid = true; continue; }
+        if (key == "bass.chain")    { setup.bassChain = bass::chainFromWord (value, false); continue; }
+        if (key == "bass.blend")    { setup.blendChain = bass::chainFromWord (value, true); continue; }
 
         if (key.startsWith ("pedal") && c < 0)
         {
@@ -991,6 +1212,15 @@ void EffectsRack::loadStateText (const juce::String& text)
 
     for (int i = 0; i < numChains; ++i)
         pushRouting (i);
+
+    bassSet = setup;
+    bassOn = false;
+    applyBass();
+
+    // The first start with the BASS switch: Tom's old CTL3 rows (guitars off, bass on, all by chain on/off) may have been left
+    // pressed when the rig last stopped. The switch now does that itself, so the chains go back to guitars on, bass off.
+    if (! bassSaid)
+        putOldBassToggleBack();
 }
 
 void EffectsRack::saveState()
@@ -1761,15 +1991,32 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
         {
             auto& s = chains[(size_t) c];
 
+            // The BASS switch (BassSwitch.h): its level for this chain, and the bass chain played even when switched off.
+            // With the switch off every target is 1 and nothing below changes a sample.
+            const float bassTarget = s.bassTarget.load();
+            const bool forced = s.bassForce.load() && ! s.guard.load();
+            const bool fadingOut = s.wasOn && bassTarget <= 0.0f && s.bassNow > 0.0f;
+
             // Switched off: gone once it has faded out (10 ms). Until 17 Dec 2026 it stopped dead, which clicked under a
             // sounding note, and its delays and reverbs kept what they held and played it again when it was switched back on.
-            const bool wantOn = s.on.load();
+            const bool wantOn = s.on.load() || forced;
+            const bool onFading = s.wasOn && s.onGain > 0.0f;
 
-            if (! wantOn && (! s.wasOn || s.onGain <= 0.0f))
+            if (! wantOn && ! fadingOut && ! onFading)
             {
                 s.wasOn = false;
                 s.onGain = 0.0f;
                 s.offSeen = true;
+
+                // A guitar switched off is not heard through the chain, but its socket would reach the looper and the
+                // mixer bare: while the BASS switch silences it, that socket is silent too.
+                if (bassTarget <= 0.0f)
+                {
+                    const int hears = s.looperHears.load();
+                    const int socket = hears == -2 ? s.source.load() : hears;
+                    if (socket >= 0 && socket < numIns)
+                        feed[(size_t) socket] = silence.data();
+                }
                 continue;
             }
 
@@ -1819,9 +2066,12 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
             {
                 s.mixEffects = te; s.mixDry = td; s.mixRef = tr;
                 s.trimNow = trimTarget;
+                s.bassNow = forced ? 0.0f : bassTarget;     // the bass fades in; anything else starts where it stands, as before
                 s.wasOn = true;
-                s.onGain = s.offSeen ? 0.0f : 1.0f;     // switched on in a running rack: it fades in
+                s.onGain = s.offSeen && ! forced ? 0.0f : 1.0f;     // switched on in a running rack: it fades in (the bass has its own fade)
             }
+
+            const bool bassGlides = s.bassNow < 1.0f || bassTarget < 1.0f;
 
             const auto glide = [fadeStep] (float& v, float target)
             {
@@ -1839,6 +2089,12 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
                 s.wet[(size_t) i] = e;
                 glide (s.mixEffects, te); glide (s.mixDry, td); glide (s.mixRef, tr);
                 s.heard[(size_t) i] = e * s.mixEffects + dry[i] * s.mixDry + ref[i] * s.mixRef;
+
+                if (bassGlides)
+                {
+                    glide (s.bassNow, bassTarget);
+                    s.heard[(size_t) i] *= s.bassNow;
+                }
 
                 s.env += envCoeff * (std::abs (dry[i]) - s.env);
                 if (s.env > playingLevel)
@@ -1896,8 +2152,9 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
             const int socket = hears == -2 ? s.source.load() : hears;
             if (socket >= 0 && socket < numIns)
             {
-                // With the chain off the looper and the mixer hear the socket itself, so on the way there the two cross over.
-                if (onMoving)
+                // With the chain off the looper and the mixer hear the socket itself, so on the way there the two cross over
+                // (not while the BASS switch silences this chain: its socket is silent then).
+                if (onMoving && bassTarget > 0.0f)
                 {
                     const float* plain = pick (socket);
                     float g = onStart;
@@ -2015,6 +2272,7 @@ juce::String EffectsRack::reportText() const
     t << "Tempo for synced delays: " << tempoText() << "\n";
     t << "When a chain's effects change: delays and reverbs " << (tails ? "ring out" : "are cut in 10 ms")
       << (tailsRinging() > 0 ? " (" + juce::String (tailsRinging()) + " ringing out now)" : juce::String()) << "\n";
+    t << bassText();
 
     for (int c = 0; c < numChains; ++c)
     {
