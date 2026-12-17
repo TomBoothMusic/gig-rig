@@ -147,6 +147,7 @@ The file names are unchanged, so old and new recordings sit together.
 | **Virtual soundcheck** (phone) | Play as a soundcheck |
 | **Loop** | Round and round |
 | **Replay footwork** | With its loops, kicks and switches |
+| **Soundcheck** panel (18 Dec 2026): **⏮**, **▶**, **❚❚**, **⏭**, **Rpt**, **✕** | The soundcheck controls that float over every screen: the start of this song (or the one before), Play, Pause, the next song, Repeat this song, Stop. The song's name opens the list of songs. `docs/recording.md`, "The soundcheck controls". |
 | **Clear copied**, **Clear all** (phone) | Clear the copied ones, Clear all but the kept |
 
 ## Recall (4 Dec 2026)
@@ -404,6 +405,7 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 | **in 3** | On the In tile's meters: the input socket number. A tick means heard; **Full** (red) means it touched full scale, so turn that input's gain down. |
 | **Check again** | Every input starts again unheard, so each one has to be played or spoken into again. |
 | **Ready** | Leave the start-up check and go to the Looper. |
+| **Gig mode** (card, 18 Dec 2026) and **GIG** (top bar chip) | On: nothing saved can be changed from the screens; Build and Switches are closed. Playing, faders, mutes, EQ, songs and the soundcheck controls work as normal. `docs/gig-mode.md`. Not the carry lock. |
 
 ## A mixer channel's Order page
 

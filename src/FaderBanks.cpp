@@ -14,6 +14,7 @@ namespace
             case Fader::Kind::fx:           return f.index >= 0 && f.index < lim.fx;
             case Fader::Kind::output:       return f.index >= 0 && f.index < 1 + lim.monitors + lim.fills;
             case Fader::Kind::bluetooth:    return true;
+            case Fader::Kind::foh:          return true;
         }
 
         return false;
@@ -38,6 +39,7 @@ juce::String pageKey (const Fader& f)
         case Fader::Kind::fx:           return "fx" + juce::String (f.index);
         case Fader::Kind::output:       return "out" + juce::String (f.index);
         case Fader::Kind::bluetooth:    return "bt";
+        case Fader::Kind::foh:          return "foh";
     }
 
     return {};
@@ -49,6 +51,8 @@ bool fromPageKey (const juce::String& key, const Limits& lim, Fader& into)
 
     if (key == "bt")
         f.kind = Fader::Kind::bluetooth;
+    else if (key == "foh")
+        f.kind = Fader::Kind::foh;
     else
     {
         const auto word = key.initialSectionNotContaining ("0123456789");
@@ -79,6 +83,7 @@ juce::String fileWord (const Fader& f, const Limits& lim)
         case Fader::Kind::channel:      return "channel " + juce::String (f.index + 1);
         case Fader::Kind::fx:           return "fx " + juce::String (f.index + 1);
         case Fader::Kind::bluetooth:    return "bluetooth";
+        case Fader::Kind::foh:          return "foh";
         case Fader::Kind::output:
             if (f.index == 0)               return "main";
             if (f.index <= lim.monitors)    return "monitor " + juce::String (f.index);
@@ -95,6 +100,7 @@ bool fromFileWord (const juce::String& text, const Limits& lim, Fader& into)
     int n = -1;
 
     if (word == "bluetooth")                            f.kind = Fader::Kind::bluetooth;
+    else if (word == "foh")                             f.kind = Fader::Kind::foh;
     else if (word == "main")                            { f.kind = Fader::Kind::output; f.index = 0; }
     else if ((n = numbered (word, "channel")) >= 0)     { f.kind = Fader::Kind::channel; f.index = n; }
     else if ((n = numbered (word, "fx")) >= 0)          { f.kind = Fader::Kind::fx; f.index = n; }

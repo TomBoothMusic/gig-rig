@@ -97,6 +97,8 @@ public:
 
     /** Stand-ins for the self-test (a pretend Wi-Fi helper); unset, the real one (rigwifi::showHere / setHere) is asked. */
     std::function<rigwifi::Secret()> wifiShow;
+    /** Where gig mode is kept when a screen switches it (the self-test points it elsewhere). */
+    juce::File gigModeFile = GigMode::stateFile();
     std::function<juce::String (const juce::String&, bool&)> wifiSet;
     std::function<juce::String (bool)> wifiSwitch;
 

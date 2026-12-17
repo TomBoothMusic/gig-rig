@@ -1743,7 +1743,7 @@ void runMixerSelfTest (const Check& check)
 
             // Every fader has a word for the file and a key for the page, and both read back as the same fader.
             bool words = true;
-            std::vector<Fader> every { K (Fader::Kind::bluetooth, 0) };
+            std::vector<Fader> every { K (Fader::Kind::bluetooth, 0), K (Fader::Kind::foh, 0) };      // the FOH fader since 18 Dec 2026
             for (int c = 0; c < numMixChannels; ++c)    every.push_back (K (Fader::Kind::channel, c));
             for (int f = 0; f < numMixFx; ++f)          every.push_back (K (Fader::Kind::fx, f));
             for (int o = 0; o < numMixOutputs; ++o)     every.push_back (K (Fader::Kind::output, o));
@@ -1758,7 +1758,8 @@ void runMixerSelfTest (const Check& check)
                           && faderbanks::fileWord (K (Fader::Kind::output, firstFillOutput), lim) == "fill 1" && faderbanks::fileWord (K (Fader::Kind::channel, 3), lim) == "channel 4"
                           && ! faderbanks::fromFileWord ("channel 13", lim, none) && ! faderbanks::fromFileWord ("channel 0", lim, none) && ! faderbanks::fromFileWord ("monitor 3", lim, none)
                           && ! faderbanks::fromFileWord ("matrix 1", lim, none) && ! faderbanks::fromPageKey ("ch12", lim, none) && ! faderbanks::fromPageKey ("out7", lim, none) && faderbanks::fileWord (K (Fader::Kind::output, numMixOutputs - 1), lim) == "fill 4"
-                          && ! faderbanks::fromPageKey ("ch", lim, none) && ! faderbanks::fromPageKey ("ch-1", lim, none) && ! faderbanks::fromPageKey ("", lim, none);
+                          && ! faderbanks::fromPageKey ("ch", lim, none) && ! faderbanks::fromPageKey ("ch-1", lim, none) && ! faderbanks::fromPageKey ("", lim, none)
+                          && faderbanks::fileWord (K (Fader::Kind::foh, 0), lim) == "foh" && faderbanks::pageKey (K (Fader::Kind::foh, 0)) == "foh";
 
             // Kept tidy: a fader once, at most eight, at most four banks, a bank with nothing in it dropped, a name always.
             std::vector<faderbanks::Bank> messy;
@@ -1792,14 +1793,14 @@ void runMixerSelfTest (const Check& check)
             const bool startNone = mixer.faderBanks().empty() && ! mixer.actChanged();
 
             std::vector<faderbanks::Bank> mine;
-            mine.push_back ({ "Solo", { K (Fader::Kind::channel, 1), K (Fader::Kind::channel, 0), K (Fader::Kind::output, 1), K (Fader::Kind::output, 0), K (Fader::Kind::bluetooth, 0) } });
+            mine.push_back ({ "Solo", { K (Fader::Kind::channel, 1), K (Fader::Kind::channel, 0), K (Fader::Kind::output, 1), K (Fader::Kind::output, 0), K (Fader::Kind::bluetooth, 0), K (Fader::Kind::foh, 0) } });
             mine.push_back ({ "Duo", { K (Fader::Kind::channel, 5), K (Fader::Kind::fx, 1), K (Fader::Kind::output, firstFillOutput) } });
             mixer.setFaderBanks (mine);
             const bool set = mixer.faderBanks() == mine && mixer.actChanged() && textOf().replace ("actchanged=1", "actchanged=0") == heardBefore;
 
             mixer.saveAct ("Banked");
             const auto file = folder.getChildFile ("Acts").getChildFile ("Banked.txt").loadFileAsString().replace ("\r\n", "\n");
-            const bool written = file.contains ("[fader bank 1]\nname=Solo\nfaders=channel 2, channel 1, monitor 1, main, bluetooth\n")
+            const bool written = file.contains ("[fader bank 1]\nname=Solo\nfaders=channel 2, channel 1, monitor 1, main, bluetooth, foh\n")
                                    && file.contains ("[fader bank 2]\nname=Duo\nfaders=channel 6, fx 2, fill 1\n") && ! mixer.actChanged();
 
             // An act saved before fader banks has none; the act that has them brings them back, in their order.
@@ -1821,7 +1822,7 @@ void runMixerSelfTest (const Check& check)
             const bool reported = mixer.reportText().contains ("Fader banks: 'Solo' (") && mixer.reportText().contains ("Bluetooth");
 
             check (words && tidied && startNone && set && written && oldHasNone && back && remembered && olderMemory && venueLeaves && reported,
-                   juce::String ("fader banks: every fader has its word, banks are kept tidy, saved with the act and in the app's memory, an act saved before them has none, "
+                   juce::String ("fader banks: every fader has its word (the FOH fader too, \"foh\"), banks are kept tidy, saved with the act and in the app's memory, an act saved before them has none, "
                                  "a venue leaves them alone, and making one changes nothing of the mix")
                    + " (" + juce::String (words ? "" : "words ") + (tidied ? "" : "tidy ") + (startNone ? "" : "start ") + (set ? "" : "set ") + (written ? "" : "written ")
                    + (oldHasNone ? "" : "old ") + (back ? "" : "back ") + (remembered ? "" : "memory ") + (olderMemory ? "" : "older ") + (venueLeaves ? "" : "venue ") + (reported ? "" : "report ") + ")");

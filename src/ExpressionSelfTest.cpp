@@ -214,10 +214,13 @@ void runExpressionSelfTest (const std::function<void (bool, const juce::String&)
             engine.rigLock().lock ("the self-test");
             const bool locked = ! fine (cmd ("exp.forget")) && in.isSetUp();
             engine.rigLock().unlock ("the self-test");
+            engine.gigMode().set (true);
+            const bool gig = ! fine (cmd ("exp.forget")) && ! fine (cmd ("exp.learn")) && in.isSetUp() && ! in.isLearning();
+            engine.gigMode().set (false);
             const bool forgot = fine (cmd ("exp.forget")) && ! in.isSetUp() && ! (bool) api.state()["exp"]["set"];
 
-            check (bare && none && learn && learned && swap && locked && forgot && ! fine (cmd ("exp.dance")),
-                   "remote: the Tools screen learns the expression pedal and its toe switch, swaps its ends and forgets it; a locked rig refuses, and a rig without one says so");
+            check (bare && none && learn && learned && swap && locked && gig && forgot && ! fine (cmd ("exp.dance")),
+                   "remote: the Tools screen learns the expression pedal and its toe switch, swaps its ends and forgets it; a locked rig and gig mode refuse, and a rig without one says so");
             api.setExpression (nullptr);
         }
         root.deleteRecursively();
