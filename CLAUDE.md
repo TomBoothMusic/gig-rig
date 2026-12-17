@@ -494,8 +494,9 @@ and the end of `src/LooperSelfTest.cpp`.
 
 - **The BASS switch** (`docs/effects.md`, "The BASS switch"): SW 7 (pedal switch 9, CTL3) in every song mutes the guitar chains and
   brings the bass chain in; the expression pedal then brings ONE guitar back (heel nothing, toe full). The roles are plain logic
-  in `src/BassSwitch.h`; `EffectsRack` gives each chain a gliding level (`bassTarget`/`bassNow`) instead of switching chains,
-  because **a chain switched off passes its socket on raw to the looper and mixer**. **Not pressed, it must change no sample**
+  in `src/BassSwitch.h`; `EffectsRack` gives each chain a gliding level (`bassTarget`/`bassNow`) instead of switching chains.
+  The guitar's level starts where the pedal sits when BASS is pressed. **A chain switched off is SILENT to its return, the looper
+  and the mixer** (Tom, 18 Dec 2026; glides 10 ms; was dry before that; `docs/effects.md`). **Not pressed, it must change no sample**
   (a check). A song's own CTL3 rows rest while it is on. Keys `bass.switch`, `bass.chain`, `bass.blend` in `effects-rack.txt`
   and pedal action 94 (`actionBass`, the soundcheck's note): never rename or renumber.
 - **The looper's safety check** (`docs/remote.md`, "The looper's safety check"): `layout::dangers` finds Bank 2 with no way back,

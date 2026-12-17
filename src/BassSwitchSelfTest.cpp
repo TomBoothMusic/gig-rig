@@ -32,6 +32,7 @@ namespace
         std::vector<float*> outPtrs;
         juce::int64 t = 0;
         std::array<std::vector<float>, 4> heard;        // each chain's return, from the start
+        std::array<std::vector<float>, 2> feeds;        // sockets 7 and 8 as the looper and mixer get them
 
         static constexpr int returnOf (int chain) noexcept    { return 2 + chain; }
 
@@ -89,6 +90,11 @@ namespace
                     const auto& o = outs[(size_t) returnToOutput (returnOf (c), 16)];
                     heard[(size_t) c].insert (heard[(size_t) c].end(), o.begin(), o.end());
                 }
+
+                // What the looper and the mixer get from the acoustic's and the electric's sockets.
+                const auto* fed = engine.effects().looperInputs (inPtrs.data(), 16);
+                for (int k = 0; k < 2; ++k)
+                    feeds[(size_t) k].insert (feeds[(size_t) k].end(), fed[6 + k], fed[6 + k] + block);
             }
         }
 
@@ -101,6 +107,23 @@ namespace
             for (auto i = h.size() - n; i < h.size(); ++i)
                 p = juce::jmax (p, std::abs (h[i]));
             return p;
+        }
+
+        float feedPeak (int k, double seconds) const
+        {
+            const auto& h = feeds[(size_t) k];
+            const auto n = juce::jmin (h.size(), (size_t) (seconds * rate));
+            float p = 0.0f;
+            for (auto i = h.size() - n; i < h.size(); ++i)
+                p = juce::jmax (p, std::abs (h[i]));
+            return p;
+        }
+
+        void setChainOn (int c, bool on)
+        {
+            auto r = rack().routing (c);
+            r.on = on;
+            rack().setRouting (c, r);
         }
 
         /** The biggest step from one sample to the next on a chain's return over the last 'seconds' (a click shows as a big one). */
@@ -239,6 +262,50 @@ void runBassSwitchSelfTest (const Check& check)
                "bass switch: and in and out of it there is no click on the guitars or the bass");
         check (std::abs (pedalOf (0) - 50.0f) < 0.01f && std::abs (rig.peak (1, 0.3) - 0.1f * 0.1768f) < 0.004f,
                "bass switch: after it the pedal is the blend again, where it was left");
+    }
+
+    // =========================================================================
+    // Pressed with the pedal half way: the electric is half way over the bass at once (Tom, 18 Dec 2026)
+    // =========================================================================
+    {
+        auto rigOwner = std::make_unique<BassRig> (true);
+        auto& rig = *rigOwner;
+        rig.rack().moveExpressionPedal (50.0f);
+        rig.play (0.3);
+        rig.press (bass::bassSwitch);
+        rig.play (0.3);
+        check (std::abs (rig.peak (1, 0.2) - 0.1f * 0.1768f) < 0.003f && rig.peak (0, 0.2) == 0.0f && rig.peak (2, 0.2) > 0.01f,
+               "bass switch: pressed with the pedal half way, the electric starts half way over the bass (" + juce::String (rig.peak (1, 0.2), 4) + ")");
+    }
+
+    // =========================================================================
+    // A chain switched off is silent: no bare socket to the looper or the mixer (Tom, 18 Dec 2026)
+    // =========================================================================
+    {
+        auto rigOwner = std::make_unique<BassRig> (true);
+        auto& rig = *rigOwner;
+        rig.play (0.3);
+        const bool fedBefore = rig.feedPeak (0, 0.2) > 0.05f && rig.feedPeak (1, 0.2) > 0.05f;
+
+        rig.setChainOn (0, false);
+        rig.play (0.3);
+        check (fedBefore && rig.peak (0, 0.2) == 0.0f && rig.feedPeak (0, 0.2) == 0.0f && rig.biggestStep (0, 0.3) < 0.02f,
+               "chain off: the acoustic switched off is silent on its return AND to the looper and the mixer, gliding out with no click");
+
+        rig.setChainOn (1, false);                     // the electric off too, and the bass chain on its socket is off
+        rig.play (0.3);
+        check (rig.feedPeak (1, 0.2) == 0.0f, "chain off: with every chain on a socket off, that socket is silent to the looper and the mixer");
+
+        rig.press (bass::bassSwitch);
+        rig.play (0.3);
+        check (rig.feedPeak (1, 0.2) > 0.005f, "chain off: the bass chain playing on the same socket is what the looper and the mixer get");
+        rig.press (bass::bassSwitch);
+
+        rig.setChainOn (0, true);
+        rig.setChainOn (1, true);
+        rig.play (0.3);
+        check (rig.peak (0, 0.2) > 0.05f && rig.feedPeak (0, 0.2) > 0.05f && rig.feedPeak (1, 0.2) > 0.05f && rig.biggestStep (0, 0.3) < 0.02f,
+               "chain off: switched on again, it glides back in with no click");
     }
 
     // =========================================================================

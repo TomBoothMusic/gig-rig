@@ -615,8 +615,8 @@ void runStompsSelfTest (const Check& check)
         check (steady.peak > 0.2f && offPlaying.step <= most && onPlaying.step <= most,
                "chain on/off switch, " + where + ": switching a sounding chain off or on makes no click (biggest jump " + juce::String (offPlaying.step, 4) + " off, "
                + juce::String (onPlaying.step, 4) + " on, against " + juce::String (steady.step, 4) + " in the note itself)");
-        check (onQuiet.peak <= offQuiet.peak + 1.0e-4f && (mixerOn || offQuiet.peak == 0.0f),
-               "chain on/off switch, " + where + ": a chain switched back on in silence is silent: its delay does not play what it held when it was switched off (peak "
+        check (onQuiet.peak <= offQuiet.peak + 1.0e-4f && offQuiet.peak <= 1.0e-4f,
+               "chain on/off switch, " + where + ": a chain switched off is silent, and switched back on in silence it stays silent: its delay does not play what it held when it was switched off (peak "
                + juce::String (onQuiet.peak, 5) + ")");
     }
 

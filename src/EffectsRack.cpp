@@ -618,9 +618,10 @@ void EffectsRack::setBassPlaying (bool shouldPlay)
 
     if (shouldPlay)
     {
-        // Heel = the bass alone, until the pedal moves. The blend guitar's own volume pedals go to full, so its level is the
-        // switch's alone and follows the pedal once (a reversed one, the acoustic's, is full at the heel).
-        bassBlend = 0.0f;
+        // The guitar starts over the bass where the pedal stands (Tom, 18 Dec 2026: pressed with the pedal half way, it is half
+        // way blended); a pedal never moved since the start counts as the heel, the bass alone. The blend guitar's own volume
+        // pedals go to full, so its level is the switch's alone (a reversed one, the acoustic's, is full at the heel).
+        bassBlend = pedalMoved ? bass::blendLevelFor (blendPosition) : 0.0f;
 
         if (roles.blend >= 0)
         {
@@ -1999,6 +2000,8 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
 
             // Switched off: gone once it has faded out (10 ms). Until 17 Dec 2026 it stopped dead, which clicked under a
             // sounding note, and its delays and reverbs kept what they held and played it again when it was switched back on.
+            // A chain switched off is SILENT (Tom, 18 Dec 2026: a footswitch that turns a chain off must silence it, never let its
+            // socket through bare to the looper and the mixer), so what it feeds them fades out with it.
             const bool wantOn = s.on.load() || forced;
             const bool onFading = s.wasOn && s.onGain > 0.0f;
 
@@ -2008,15 +2011,11 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
                 s.onGain = 0.0f;
                 s.offSeen = true;
 
-                // A guitar switched off is not heard through the chain, but its socket would reach the looper and the
-                // mixer bare: while the BASS switch silences it, that socket is silent too.
-                if (bassTarget <= 0.0f)
-                {
-                    const int hears = s.looperHears.load();
-                    const int socket = hears == -2 ? s.source.load() : hears;
-                    if (socket >= 0 && socket < numIns)
-                        feed[(size_t) socket] = silence.data();
-                }
+                // Its socket is silent to the looper and the mixer, unless another chain on the same socket is playing it.
+                const int hears = s.looperHears.load();
+                const int socket = hears == -2 ? s.source.load() : hears;
+                if (socket >= 0 && socket < numIns && feed[(size_t) socket] == inputs[socket])
+                    feed[(size_t) socket] = silence.data();
                 continue;
             }
 
@@ -2152,19 +2151,7 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
             const int socket = hears == -2 ? s.source.load() : hears;
             if (socket >= 0 && socket < numIns)
             {
-                // With the chain off the looper and the mixer hear the socket itself, so on the way there the two cross over
-                // (not while the BASS switch silences this chain: its socket is silent then).
-                if (onMoving && bassTarget > 0.0f)
-                {
-                    const float* plain = pick (socket);
-                    float g = onStart;
-                    for (int i = 0; i < n; ++i)
-                    {
-                        glide (g, onTarget);
-                        s.heard[(size_t) i] += plain[i] * (1.0f - g);
-                    }
-                }
-
+                // Fading out, the looper and the mixer hear the chain fade with it: a chain switched off is silent (Tom, 18 Dec 2026).
                 feed[(size_t) socket] = s.heard.data();
             }
 

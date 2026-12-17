@@ -223,9 +223,9 @@ the RC-600 (row 2, **SW 7**, which the RC-600 calls CTL3). Not tried on Tom's gu
   the blend: it is the level of ONE guitar over the bass, heel nothing, toe full, on the volume pedal's curve. Which guitar
   is a setting on the switch's page (**Pedal**: Auto = the Electric, None, or a chain). That chain's own volume pedals go to
   full while the bass plays and the other volume pedals stay where they were; when the bass goes out the pedal is the blend
-  again, where the foot left it. The toe switch, when it is on, keeps the pedal for the wah as before.
-- **How it works inside.** A chain switched off passes its socket on raw to the looper and the mixer, so the BASS switch never
-  switches chains on or off: each chain has a level (`ChainSlot::bassTarget`, glided per sample in `EffectsRack::process`)
+  again, where the foot left it. **The guitar starts where the pedal sits** (Tom, 18 Dec 2026): press BASS with the pedal half
+  way down and the guitar is half way over the bass at once; a pedal never moved since the start counts as the heel (bass alone). The toe switch, when it is on, keeps the pedal for the wah as before.
+- **How it works inside.** The BASS switch never switches chains on or off: each chain has a level (`ChainSlot::bassTarget`, glided per sample in `EffectsRack::process`)
   that silences its sound AND what it feeds the looper and the mixer. The bass chain is made to run while the bass plays, even
   though it is switched off. **Not pressed, the switch must change no sample** (a check).
 - **A song's own CTL3 rows rest** while the switch is on (the report and the Switches page say so); with the switch off on its
@@ -236,6 +236,14 @@ the RC-600 (row 2, **SW 7**, which the RC-600 calls CTL3). Not tried on Tom's gu
 - **The page.** The Switches screen draws SW 7 as an orange **BASS** tile (**On** while the bass plays). Its page: **Bass chain**,
   **Pedal**, a **Now** button (the same as a foot on it) and **Switch**: **BASS** / **Off**. Orders `fx.bass`, `fx.bassSetup`.
 - **A soundcheck** notes a press like any other switch and puts the bass back where it stood at the start of the recording.
+
+### A chain switched off is silent (18 December 2026)
+
+Until 18 December 2026 a chain switched off passed its socket on, dry, to the looper and the mixer (the way an effects chain bypass
+works). Tom switches chains off with his feet to SILENCE them, so since 18 December 2026 **a chain switched off is silent to
+its return, the looper and the mixer**, gliding out and in over 10 ms with no click. This is every chain, the vocal too: a
+vocal chain switched off mutes the vocal. Two chains on one socket: the socket is silent only when both are off. The bass
+chain playing under the BASS switch still feeds its socket. Checks in `src/BassSwitchSelfTest.cpp` (part `bass`).
 
 ## The studio-style blocks (26 November 2026)
 
