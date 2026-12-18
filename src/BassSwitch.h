@@ -115,14 +115,17 @@ inline Roles rolesFor (const Setup& setup, const std::array<ChainFacts, numChain
 
 /** What a chain's own level is with the BASS switch as it stands (1 = untouched). 'blendLevel' is the blend guitar's level,
     0 to 1, from the pedal. Off, or no bass chain: every chain is untouched. On with the bass not playing: only the bass chain
-    is silent. Playing: the bass full, the guitars silent but the blend, which is at the pedal's level. */
-inline float levelFor (int chain, const Setup& setup, const Roles& roles, bool playing, float blendLevel) noexcept
+    is silent. Playing: the bass full, the guitars silent but the blend, which is at the pedal's level.
+    'bassOnByHand' (Tom, 19 Dec 2026): the bass chain's own on/off switch is on. A chain switched on by hand is heard, like any
+    other chain, whether BASS is pressed or not, and it changes nothing for the guitars: his way to find a fault when the chains
+    are not as a song should have left them. (Until then the bass chain was silent unless BASS was pressed, on or off.) */
+inline float levelFor (int chain, const Setup& setup, const Roles& roles, bool playing, float blendLevel, bool bassOnByHand = false) noexcept
 {
     if (! setup.on || roles.bass < 0 || chain < 0 || chain >= numChains)
         return 1.0f;
 
     if (chain == roles.bass)
-        return playing ? 1.0f : 0.0f;
+        return playing || bassOnByHand ? 1.0f : 0.0f;
 
     if (! playing || ! roles.guitar[(size_t) chain])
         return 1.0f;

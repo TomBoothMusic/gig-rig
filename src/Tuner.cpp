@@ -1,3 +1,4 @@
+#include "RtWatch.h"
 #include "Tuner.h"
 #include "InputPatch.h"
 
@@ -221,6 +222,8 @@ void Tuner::prepare (double sampleRate)
 
 void Tuner::hear (const float* const* inputs, int numIns, int numSamples) noexcept
 {
+    const rtwatch::Scope soundThreadWatch;
+
     if (! on.load (std::memory_order_relaxed))
         return;
 

@@ -778,8 +778,13 @@ void AudioPanel::timerCallback()
     {
         case ReconnectWatch::Action::lost:
             lostChoice = engine.currentChoice();
-            lostBuffer = engine.bufferSize();
-            lostRate = engine.sampleRate();
+            {
+                // Never "whatever the driver likes": see ReconnectWatch::settingToOpenAt.
+                const auto at = ReconnectWatch::settingToOpenAt (engine.bufferSize(), engine.sampleRate(), engine.lastGoodBuffer(), engine.lastGoodRate(),
+                                                                 rememberedBuffer(), loadSavedAudio().rate);
+                lostBuffer = at.buffer;
+                lostRate = at.rate;
+            }
             engine.close();
             syncToEngine();
             break;

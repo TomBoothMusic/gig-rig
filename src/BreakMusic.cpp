@@ -1,3 +1,4 @@
+#include "RtWatch.h"
 #include "BreakMusic.h"
 #include "Mixer.h"
 
@@ -628,6 +629,8 @@ void BreakMusic::run()
 //==============================================================================
 bool BreakMusic::render (int n) noexcept
 {
+    const rtwatch::Scope soundThreadWatch;
+
     if (n <= 0 || n > capacity)
         return false;
 
@@ -720,6 +723,8 @@ bool BreakMusic::render (int n) noexcept
 
 void BreakMusic::hear (const float* const* inputs, int numIns, int n) noexcept
 {
+    const rtwatch::Scope soundThreadWatch;
+
     if (! hearOn.load (std::memory_order_relaxed) || ! playing.load (std::memory_order_relaxed) || ! up.load (std::memory_order_relaxed))
     {
         hotSamples = 0;

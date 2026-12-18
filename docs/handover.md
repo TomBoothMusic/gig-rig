@@ -76,6 +76,18 @@ and must always finish in time.
   None of this fails in the self-test; it shows as a rare click on a gig.
 - **The pattern to copy:** the message thread prepares, the audio thread only swaps or reads a
   number. Meters and counters are plain numbers written by the audio thread and read by a timer.
+- **The check for all of that is the sound thread's watch** (18 Dec 2026, `src/RtWatch.h`). A build made with
+  `-DGIGRIG_RT_WATCH=ON` (Linux, `RelWithDebInfo`; add it to the "Building" lines in `CLAUDE.md`) catches every piece of memory
+  asked for and every lock taken while the sound thread is at work, in the whole self-test, and fails the self-test's last
+  check with the list (`rt-watch.txt`, or the file `GIGRIG_RT_WATCH_FILE` names: one paragraph per place, the functions it
+  was reached through). CI runs it on every pull request as the job **Sound thread watch**; it never holds up a release.
+  Every door into the sound thread's work puts a `rtwatch::Scope` on the stack (the engine, mixer, looper, effects rack,
+  every chain and effect, the kick pad, break music, tuner, soundcheck, recorder): **a new part of the sound thread's work
+  that is called from somewhere else does the same.** In an ordinary build it is nothing at all.
+  Its first run found two faults that had been there for weeks, both mended that day: **every block of every recording took
+  a lock and woke a thread** (JUCE's own threaded file writer does that at each write; `src/QueuedWriter.h` now stands in its
+  place, the same queue without the wake), and **the Bass9 copy asked for memory whenever one of its settings moved**
+  (`bilinear3` in `BassMachine.cpp` built its sums in `std::vector`s; the same sums are now on the stack).
 - **Other threads can hurt it too: never start another program the ordinary way.** On Linux `fork`
   write-protects all of the app's memory, and the sound thread waited 32 ms once when a folder button
   was pressed (10 Dec 2026). Use `launch::open` and `launch::run` (`src/Launch.h`); CI's
@@ -149,6 +161,39 @@ Found clean: act, venue and monitor recall, the mixer's memory across a restart,
 **Left as it was, a question for Tom:** with the mixer on, a chain switched off by a foot switch lets its instrument through
 without effects (the mixer hears the socket); with the mixer off its returns go silent.
 
+### 1d. Three threads at once, and random crashes
+
+The third round of that hunt (18 Dec 2026). Every check before it plays the rig from one thread, in turns. On a gig the
+sound thread, the screens' orders and Tom's feet happen at the same moment.
+
+| Part | File | What it does | Run it after a change to | More of it |
+|---|---|---|---|---|
+| `race` | `src/RaceSelfTest.cpp` | A sound thread playing blocks without a pause, a thread of random feet, and random orders from every screen (mixer, effects, songs, looper, recording, tuner, BASS switch, direct outs, a song left waiting for the loops), twice: the test interface's wiring and the rig's own sockets. Holds that nothing crashes or hangs, that no output ever carries "not a number", and that every kind of order it sends is really taken. Its first check is the recording's file queue with two threads for real. | anything two threads share: `src/RemoteApi.cpp`, how the mixer, rack or looper are told things | `GIGRIG_RACE_ORDERS=<n>` (500 as CI runs it); `GIGRIG_RACE_LOG=1` prints every order the rig refused and why |
+| `recover` (its last check) | `src/RecoverySelfTest.cpp` | Random feet on the looper in five songs' layouts with the loops kept as the app keeps them, the rig left to stand, then the plug pulled. Holds that a finished loop comes back exactly (every sample, its overdub, what undo hid), an empty track comes back empty, and a loop still being recorded comes back whole as it was before, or not at all. | `src/Recovery.cpp`, the end of `src/Looper.cpp` | `GIGRIG_CRASH_ROUNDS=<n>`, `GIGRIG_CRASH_ROUND=<n>` for one round with its steps |
+
+**The `race` part earns its keep in two special builds**, neither of which CI can afford on every push for long runs:
+
+- the sound thread's watch (above): the same check then also proves the sound thread asked for no memory and took no lock
+  while screens and feet were at work (CI's **Sound thread watch** job runs it at its usual length);
+- the compiler's thread detector: add `-fsanitize=thread -fno-omit-frame-pointer` to `CMAKE_CXX_FLAGS`, `-fsanitize=thread`
+  to `CMAKE_C_FLAGS` and `CMAKE_EXE_LINKER_FLAGS`, build type `RelWithDebInfo`, then
+  `GIGRIG_SELFTEST_ONLY=race GIGRIG_RACE_ORDERS=6000` (about eight minutes). Every report it prints is two threads touching
+  one thing with nothing between them.
+
+What the round found, all mended that day:
+
+- the two sound thread faults listed under "The audio thread" above (the recording's lock, the Bass9 copy's memory);
+- **if the Scarlett's start-up reopen ever failed** (the interface closed a moment ago and refusing the very next open), the
+  tab's watch opened it again a second later **at the driver's own buffer (512 on Linux, about 9 ms later than 64) and
+  remembered that for every start after**, because the engine's own figures are 0 with nothing open. The reopen now tries
+  three times, and a lost interface is opened again at what it last really ran at (`ReconnectWatch::settingToOpenAt`,
+  `AudioEngine::lastGoodBuffer`). It never happened on the W1; nothing but the code said it could.
+- one harmless clash the thread detector named (`Chain::setModel` looked at a pointer that is the sound thread's).
+
+Found clean: 10,000 random orders and 100,000 presses against 290,000 blocks under the thread detector (no other clash),
+2,500 random crashes with 8,655 loops compared sample for sample, and the whole self-test under the memory detector
+again with the new code of builds 550 to 587 in it.
+
 ### 2. Effects that follow pitch: the Bass9 copy, the chord bass, the harmony
 
 Files: `src/effects/bass9/BassMachine.*` (the voice of both `bass9` and `chordbass`),
@@ -167,7 +212,9 @@ and "The chord bass".
   on a take of his real muted hits once there is one.
 - **`chordbass` is `LowestNote` in front of an untouched `BassMachine`** (since 10 Dec 2026). `LowestNote`
   finds the chord's lowest note and lifts it out; its checks play 24 seconds of Tom's own strumming
-  (`chordbass/RealTake.h`). Judge any change to it on those checks, not on the made-up guitar alone.
+  (`chordbass/RealTake.h`) and, since 18 Dec 2026, his own arpeggio (`chordbass/RealArpeggio.h`). Judge any change
+  to it on those checks, not on the made-up guitar alone. Its two newest settings are the way back: **Stay off and
+  Clean at 0 is the build before them** (`docs/effects.md`, "Third round").
 - **Safe way to work:** do not rework the tracking. Tune with the live sliders and a preset
   first ("no rebuild for tweaks"). If code must change, ask Tom for a **test take** (the Effects
   tab records one; `docs/effects.md`, "The test take"), run the old and new code over it in the
@@ -323,6 +370,17 @@ machine could not reach it; it is checked against a made-up page): the first job
 W1 at home and mend `ChordBook::chartFromWebPage` / `resultsFromSearchPage` if the site's pages differ. The PAGE switch
 works the songbook when it holds songs and the page turner card is off. Not built: a setlist's own key and capo per song,
 and the SONG knob and FX D / FX E switch screens following the songbook's list. **Never commit a real song's words.**
+
+**18 Dec 2026 (the bug hunt before the heavy-use subscription ends):** a watch over the sound thread (section 1 and 1d)
+found and mended two faults: a recording took a lock at every block it wrote (JUCE's own file queue; now `QueuedWriter`), and
+the Bass9 copy asked for memory at every new note. Three threads at once (part `race`) and 2,500 random crashes (part
+`recover`) found nothing more. Read, never seen on the W1, mended: a Scarlett start-up reopen that failed left the rig to
+reopen at the driver's own buffer and remember it. The whole self-test under the compiler's memory detector (`-fsanitize=address,undefined`) found no memory fault, and one
+fragile spot: `Chain::resetEach` knew the word `tails` by where it sat in memory, which holds only while the linker folds two
+files' copies into one (it does in every released build; now compared by its letters). Owed: one real recording on the W1 on this build (files whole, the same
+length, no slow blocks while recording), and an amp capture. Not covered yet by a random check: the remote orders that need
+real files (recordings library, backup), and a soundcheck's jumps. The songs part run alone used to fail its amp switch check
+(it leaned on the amp models folder the effects part left behind); it now sets its own up.
 
 **18 Dec 2026 (dynamic EQ, the hall reverb and the studio delay, unheard):** each bell of the mixer EQ has Thresh, Range,
 Att, Rel and Ratio (Range 0 = the plain band, sample for sample); two new effects, `hall` and `studiodelay`, are choices for

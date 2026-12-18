@@ -1,3 +1,4 @@
+#include "RtWatch.h"
 #include "EffectsRack.h"
 #include "InputPatch.h"
 #include "Pedal.h"
@@ -140,6 +141,7 @@ void EffectsRack::setRouting (int c, const Routing& r)
     s.route = r;
     s.route.trimDb = juce::jlimit (-36.0f, 24.0f, r.trimDb);
     pushRouting (c);
+    applyBass();        // the bass chain switched on by hand is heard (BassSwitch.h levelFor)
     dirty = true;
 }
 
@@ -712,10 +714,12 @@ void EffectsRack::applyBass()
     const auto roles = bassRoles();
     bassTaken.store (bassSet.on);
 
+    const bool byHand = roles.bass >= 0 && chains[(size_t) roles.bass].route.on;
+
     for (int c = 0; c < numChains; ++c)
     {
         auto& s = chains[(size_t) c];
-        s.bassTarget.store (bass::levelFor (c, bassSet, roles, bassOn, blendByPedals ? 1.0f : bassBlend));
+        s.bassTarget.store (bass::levelFor (c, bassSet, roles, bassOn, blendByPedals ? 1.0f : bassBlend, byHand));
         s.bassForce.store (bassSet.on && bassOn && c == roles.bass);
     }
 }
@@ -783,6 +787,9 @@ juce::String EffectsRack::bassText() const
       << ". Silenced while it plays: " << (guitars.isEmpty() ? juce::String ("nothing") : guitars.joinIntoString (", "))
       << ". Pedal brings back: " << nameOf (roles.blend) << (bassSet.blendChain == bass::automatic ? " (found by itself)" : " (picked)") << "\n";
     t << "  Now: " << (bassOn ? "BASS PLAYING, blend guitar at " + juce::String (juce::roundToInt (bassBlend * 100.0f)) + "%" : juce::String ("guitars")) << "\n";
+
+    if (chains[(size_t) roles.bass].route.on)
+        t << "  The " << nameOf (roles.bass) << " chain is switched on by hand: the bass is heard whether BASS is pressed or not. Switch the chain off for the BASS switch alone to bring it in.\n";
 
     for (int i = 0; i < numPedalAssigns; ++i)
         if (pedalAssign (i).sw == bass::bassSwitch)
@@ -1328,7 +1335,7 @@ juce::String EffectsRack::startCapture (int c, const juce::File& folder)
 
     capturedSamples.store (0);
     captureChain.store (c);
-    auto threaded = std::make_unique<juce::AudioFormatWriter::ThreadedWriter> (made.release(), writerThread, 1 << 17);
+    auto threaded = std::make_unique<QueuedWriter> (made.release(), writerThread, 1 << 17);
 
     {
         const juce::SpinLock::ScopedLockType hold (writerLock);
@@ -1343,7 +1350,7 @@ juce::String EffectsRack::startCapture (int c, const juce::File& folder)
 void EffectsRack::stopCapture()
 {
     capturing.store (false);
-    std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> old;
+    std::unique_ptr<QueuedWriter> old;
 
     {
         const juce::SpinLock::ScopedLockType hold (writerLock);
@@ -1841,7 +1848,7 @@ juce::String EffectsRack::startAmpCapture (const AmpCaptureSetup& setup, const j
     ampPosition.store (0);
     ampDone.store (false);
 
-    auto threaded = std::make_unique<juce::AudioFormatWriter::ThreadedWriter> (made.release(), writerThread, 1 << 18);
+    auto threaded = std::make_unique<QueuedWriter> (made.release(), writerThread, 1 << 18);
 
     {
         const juce::SpinLock::ScopedLockType hold (ampWriterLock);
@@ -1857,7 +1864,7 @@ juce::String EffectsRack::startAmpCapture (const AmpCaptureSetup& setup, const j
 void EffectsRack::stopAmpCapture()
 {
     ampPlaying.store (false);
-    std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> old;
+    std::unique_ptr<QueuedWriter> old;
 
     {
         const juce::SpinLock::ScopedLockType hold (ampWriterLock);
@@ -1923,6 +1930,8 @@ void EffectsRack::bypassBlock (const float* const* inputs, int numIns, int) noex
 
 void EffectsRack::process (const float* const* inputs, int numIns, int n) noexcept
 {
+    const rtwatch::Scope soundThreadWatch;
+
     numIns = juce::jmin (numIns, (int) feed.size());
 
     for (int i = 0; i < numIns; ++i)

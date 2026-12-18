@@ -1,3 +1,4 @@
+#include "RtWatch.h"
 #include "PageTurner.h"
 #include "Brightness.h"
 #include "SelfTest.h"
@@ -19,6 +20,7 @@ void runLooperFeetSelfTest (const std::function<void (bool, const juce::String&)
 void runMixerRandomSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runSongRandomSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runStompsSelfTest (const std::function<void (bool, const juce::String&)>& check);
+void runRaceSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runEffectsSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runSongSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runMixerSelfTest (const std::function<void (bool, const juce::String&)>& check);
@@ -94,7 +96,7 @@ juce::String runSelfTest (bool& passed)
     };
 
     // For working on one part without waiting for the rest (never used by the automatic builds):
-    // GIGRIG_SELFTEST_ONLY=break runs only that part's checks. Parts: break, pedal, tuner, remote, looper, feet, hands, setlist, stomps, mixer, recordings, songs, screens, kick, lock, board, backup, pages, book, recover, bringup, bright, spare, gain, inputs.
+    // GIGRIG_SELFTEST_ONLY=break runs only that part's checks. Parts: break, pedal, tuner, remote, looper, feet, hands, setlist, stomps, race, mixer, recordings, songs, screens, kick, lock, board, backup, pages, book, recover, bringup, bright, spare, gain, inputs.
     if (const auto only = juce::SystemStats::getEnvironmentVariable ("GIGRIG_SELFTEST_ONLY", {}); only.isNotEmpty())
     {
         if (only == "break")        runBreakMusicSelfTest (check);
@@ -123,6 +125,7 @@ juce::String runSelfTest (bool& passed)
         else if (only == "hands")   runMixerRandomSelfTest (check);
         else if (only == "setlist") runSongRandomSelfTest (check);
         else if (only == "stomps")  runStompsSelfTest (check);
+        else if (only == "race")    runRaceSelfTest (check);
         else if (only == "ampbench")
         {
             // A developer's measuring tool, not a check (10 Dec 2026, the W1's uneven Electric chain): the amp model's
@@ -166,6 +169,12 @@ juce::String runSelfTest (bool& passed)
             log.add ("blocks over 1.4 x the median: " + juce::String (lateCount) + ": " + late);
         }
 
+       #if GIGRIG_RT_WATCH
+        // The sound thread's watch (src/RtWatch.h): only in a build made with -DGIGRIG_RT_WATCH=ON.
+        rtwatch::writeList (juce::SystemStats::getEnvironmentVariable ("GIGRIG_RT_WATCH_FILE", "rt-watch.txt").toRawUTF8());
+        check (rtwatch::placesCaught() == 0, "the sound thread asked for no memory and took no lock in any check (places caught: "
+                                                + juce::String (rtwatch::placesCaught()) + ", listed in rt-watch.txt)");
+       #endif
         passed = failures == 0;
         log.add ({});
         log.add ((passed ? "Part '" + only + "' only: passed (" : "Part '" + only + "' only: FAILED (" + juce::String (failures) + " of ") + juce::String (log.size() - 1) + " checks)");
@@ -756,6 +765,7 @@ juce::String runSelfTest (bool& passed)
     runMixerRandomSelfTest (check);
     runSongRandomSelfTest (check);
     runStompsSelfTest (check);
+    runRaceSelfTest (check);
     runRecordingsSelfTest (check);
     runRemoteSelfTest (check);
     runBreakMusicSelfTest (check);
@@ -783,6 +793,12 @@ juce::String runSelfTest (bool& passed)
         stray.deleteRecursively();
     }
 
+   #if GIGRIG_RT_WATCH
+    // The sound thread's watch (src/RtWatch.h): only in a build made with -DGIGRIG_RT_WATCH=ON.
+    rtwatch::writeList (juce::SystemStats::getEnvironmentVariable ("GIGRIG_RT_WATCH_FILE", "rt-watch.txt").toRawUTF8());
+    check (rtwatch::placesCaught() == 0, "the sound thread asked for no memory and took no lock in any check (places caught: "
+                                            + juce::String (rtwatch::placesCaught()) + ", listed in rt-watch.txt)");
+   #endif
     passed = failures == 0;
     log.add ({});
     log.add (passed ? "Self-test: passed (" + juce::String (log.size() - 1) + " checks)"

@@ -1,3 +1,4 @@
+#include "RtWatch.h"
 #include "Mixer.h"
 #include "InputPatch.h"
 
@@ -3528,6 +3529,8 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
 
 void Mixer::process (const float* const* raw, const float* const* feed, int numIns, int n) noexcept
 {
+    const rtwatch::Scope soundThreadWatch;
+
     if (n <= 0 || n > capacity)
         return;
 

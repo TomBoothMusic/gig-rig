@@ -3,6 +3,7 @@
 # made only from the lowest note played. Give this chain the electric's Input socket (cleanest) or
 # the acoustic's. low / high: the lowest and highest note it follows, in Hz. floor: how far under the
 # loudest note a tone can be and still count (dB). hold: how far the held note must die before a higher note takes over (dB).
+# pure and clean (percent): how far the chord's other notes are kept out of the bass. stay=1: picked notes and arpeggios never move the bass up.
 # GigRig effect chain. One effect per 'slot=' line, its settings below it.
 slot=chordbass
 on=1
@@ -22,3 +23,5 @@ high=160
 floor=24
 hold=14
 pure=75
+clean=80
+stay=1

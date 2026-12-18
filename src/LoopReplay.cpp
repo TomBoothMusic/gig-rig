@@ -1,3 +1,4 @@
+#include "RtWatch.h"
 #include "LoopReplay.h"
 
 #include <algorithm>
@@ -189,6 +190,8 @@ LoopReplay::Tape LoopReplay::read (const juce::File& folder)
 
 void LoopReplay::noteBlock (const Looper& l, const KickPad& k, bool recording, juce::int64 after, int n, double engineRate) noexcept
 {
+    const rtwatch::Scope soundThreadWatch;
+
     if (! recording)
     {
         wasRecording = false;
@@ -553,6 +556,8 @@ void LoopReplay::disarm()
 
 int LoopReplay::pressesFor (juce::int64 blockStart, int n, Looper::Timed* out, int maxOut) noexcept
 {
+    const rtwatch::Scope soundThreadWatch;
+
     if (! armed.load (std::memory_order_relaxed) || blockStart < 0 || n <= 0)
         return 0;
 

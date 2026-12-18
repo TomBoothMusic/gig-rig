@@ -1,3 +1,4 @@
+#include "../RtWatch.h"
 #include "Effect.h"
 
 #include <algorithm>
@@ -164,6 +165,8 @@ void Effect::reset() noexcept
 
 void Effect::process (float* const* channels, int numChannels, int numSamples) noexcept
 {
+    const rtwatch::Scope soundThreadWatch;
+
     numChannels = std::clamp (numChannels, 1, maxChannels);
     float* part[maxChannels] {};
 

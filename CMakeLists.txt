@@ -154,6 +154,7 @@ target_sources(GigRig PRIVATE
     src/LooperFeetSelfTest.cpp
     src/MixerRandomSelfTest.cpp
     src/SongRandomSelfTest.cpp
+    src/RaceSelfTest.cpp
     src/MidiMonitor.cpp
     src/Mixer.cpp
     src/PreampControl.cpp
@@ -182,6 +183,7 @@ target_sources(GigRig PRIVATE
     src/LoopReplay.cpp
     src/Brightness.cpp
     src/Launch.cpp
+    src/RtWatch.cpp
     src/SpareDrive.cpp
     src/RigWifi.cpp
     src/SpareDriveSelfTest.cpp
@@ -296,6 +298,17 @@ if(UNIX AND NOT APPLE)
     if(GIGRIG_ENABLE_JACK)
         target_compile_definitions(GigRig PRIVATE JUCE_JACK=1)
     endif()
+endif()
+
+# The sound thread's watch (src/RtWatch.h): a self-test build that fails when the sound thread asks the system for
+# memory or takes a lock. Linux only, never for a build that goes to a rig.
+option(GIGRIG_RT_WATCH "Self-test build that catches memory asked for and locks taken on the sound thread" OFF)
+if(GIGRIG_RT_WATCH)
+    target_compile_definitions(GigRig PRIVATE GIGRIG_RT_WATCH=1)
+    target_compile_definitions(namcore PRIVATE GIGRIG_RT_WATCH=1)
+    target_link_options(GigRig PRIVATE
+        -Wl,--wrap=malloc -Wl,--wrap=calloc -Wl,--wrap=realloc -Wl,--wrap=aligned_alloc -Wl,--wrap=posix_memalign
+        -Wl,--wrap=pthread_mutex_lock -rdynamic)
 endif()
 
 target_link_libraries(GigRig

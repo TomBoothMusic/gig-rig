@@ -1,6 +1,7 @@
 #include "../bass9/BassMachine.h"
 #include "../bass9/PlayedGuitar.h"
 #include "LowestNote.h"
+#include "RealArpeggio.h"
 #include "RealTake.h"
 #include "../Registry.h"
 
@@ -75,6 +76,17 @@ namespace
         std::vector<float> out;
         std::vector<float> note;        // the note followed, once per 64 samples
 
+        /** Share of the time between two moments that a note was followed that is NOT within half a semitone of hz. */
+        double shareOff (double hz, double fromSeconds, double toSeconds) const
+        {
+            const size_t from = (size_t) (fromSeconds * rate / 64.0), to = std::min (note.size(), (size_t) (toSeconds * rate / 64.0));
+            size_t wrong = 0;
+            for (size_t i = from; i < to; ++i)
+                if (note[i] > 0.0f && std::abs (note[i] / hz - 1.0) >= 0.03)
+                    ++wrong;
+            return (double) wrong / (double) std::max<size_t> (1, to - from);
+        }
+
         /** Share of the time between two moments that the note followed was within half a semitone of hz (0 = none followed). */
         double shareAt (double hz, double fromSeconds, double toSeconds) const
         {
@@ -119,22 +131,24 @@ namespace
         return r;
     }
 
-    /** Tom's take at the checks' own rate and the level he played it at. */
-    std::vector<float> realTake()
+    /** A piece of Tom's take at the checks' own rate and the level he played it at. */
+    std::vector<float> real (const short* samples, int count, double itsRate, double gain)
     {
-        namespace take = chordbass::take;
-        const int up = (int) std::lround (rate / take::rate);
-        std::vector<float> x ((size_t) take::count * (size_t) up);
+        const int up = (int) std::lround (rate / itsRate);
+        std::vector<float> x ((size_t) count * (size_t) up);
 
-        for (int i = 0; i < take::count; ++i)
+        for (int i = 0; i < count; ++i)
         {
-            const double a = take::samples[i], b = take::samples[std::min (i + 1, take::count - 1)];
+            const double a = samples[i], b = samples[std::min (i + 1, count - 1)];
             for (int j = 0; j < up; ++j)
-                x[(size_t) i * (size_t) up + (size_t) j] = (float) ((a + (b - a) * j / up) / (32768.0 * take::gain));
+                x[(size_t) i * (size_t) up + (size_t) j] = (float) ((a + (b - a) * j / up) / (32768.0 * gain));
         }
 
         return x;
     }
+
+    std::vector<float> realTake()       { namespace t = chordbass::take; return real (t::samples, t::count, t::rate, t::gain); }
+    std::vector<float> realArpeggio()   { namespace t = chordbass::arpeggio; return real (t::samples, t::count, t::rate, t::gain); }
 
     // The open strings, and chords as frets per string (-1 = not played).
     constexpr double openHz[6] = { 82.41, 110.0, 146.83, 196.0, 246.94, 329.63 };
@@ -144,6 +158,21 @@ namespace
     constexpr Shape chordD  { { -1, -1, 0, 2, 3, 2 }, 146.83 };
     constexpr Shape chordG  { { 3, 2, 0, 0, 0, 3 }, 98.0 };
     constexpr Shape chordC  { { -1, 3, 2, 0, 1, 0 }, 130.81 };
+    constexpr Shape chordAm { { -1, 0, 2, 2, 1, 0 }, 110.0 };
+
+    double pitch (const Shape& c, int string)    { return openHz[string] * std::pow (2.0, c.fret[string] / 12.0); }
+
+    /** A string struck again stops its earlier ringing there. */
+    void restrike (std::vector<Played>& notes)
+    {
+        for (size_t i = 0; i < notes.size(); ++i)
+            for (size_t j = i + 1; j < notes.size(); ++j)
+                if (std::abs (notes[j].hz - notes[i].hz) < 0.01 && notes[j].start < notes[i].stop && notes[j].start > notes[i].start)
+                {
+                    notes[i].stop = notes[j].start;
+                    break;
+                }
+    }
 
     /** One strum: the strings struck 7 ms apart, low to high (or the top four, high to low, for an upstroke). */
     void strum (std::vector<Played>& notes, const Shape& c, double at, double until, bool up = false, double level = 0.2)
@@ -238,14 +267,7 @@ void chordBassChecks (const Check& check)
             t += 2.0;
         }
 
-        // A string struck again stops its earlier ringing there.
-        for (size_t i = 0; i < notes.size(); ++i)
-            for (size_t j = i + 1; j < notes.size(); ++j)
-                if (std::abs (notes[j].hz - notes[i].hz) < 0.01 && notes[j].start < notes[i].stop && notes[j].start > notes[i].start)
-                {
-                    notes[i].stop = notes[j].start;
-                    break;
-                }
+        restrike (notes);
 
         const auto low = run (played (notes, t + 0.5, true), true);
         t = 0.2;
@@ -315,6 +337,152 @@ void chordBassChecks (const Check& check)
         const double share = low.shareAt (82.41, 0.3, 2.9);
         check (share > 0.97, "chord bass: picking higher notes over a ringing low E leaves the bass on the E (" + num (100.0 * share, 0) + "% of the time)");
     }
+    // ---- Stay (third round, 18 Dec 2026; Tom: "it must not play arpeggios"): strings picked one at a time over a
+    //      chord that rings on never move the bass up. All with High at 235 Hz, so the picked notes COULD be followed. ----
+    {
+        chordbass::FindSettings wide;
+        wide.highHz = 235.0;
+        chordbass::FindSettings moves = wide;
+        moves.stay = false;
+
+        // An E chord strummed once, then its B, E and G sharp picked round and round while the low E dies away.
+        {
+            std::vector<Played> notes;
+            strum (notes, chordE, 0.1, 6.0);
+            const int order[] = { 1, 2, 3, 2 };
+            for (int i = 0; i < 16; ++i)
+                notes.push_back ({ 0.8 + 0.3 * i, pitch (chordE, order[i % 4]), 0.25, 6.0 });
+            restrike (notes);
+            const auto in = played (notes, 6.2, true);
+            const auto low = run (in, true, wide), was = run (in, true, moves);
+            const double on = low.shareAt (82.41, 0.3, 2.8), off = low.shareOff (82.41, 0.0, 6.2), wasOff = was.shareOff (82.41, 0.0, 6.2);
+            check (on > 0.97 && off < 0.001 && wasOff > 0.3,
+                   "chord bass, Stay: strings picked one at a time over a strummed E leave the bass on the E (" + num (100.0 * on, 0)
+                   + "% of the time while it rings, another note followed " + num (100.0 * off, 1) + "% of the time; with Stay off: " + num (100.0 * wasOff, 0) + "%)");
+        }
+
+        // The same with no strum: picked from the low string up and back, four times round, everything ringing.
+        {
+            std::vector<Played> notes;
+            const int order[] = { 0, 1, 2, 3, 2, 1 };
+            for (int round = 0; round < 4; ++round)
+                for (int i = 0; i < 6; ++i)
+                    notes.push_back ({ 0.1 + 1.5 * round + 0.25 * i, pitch (chordE, order[i]), 0.25, 7.0 });
+            restrike (notes);
+            const auto low = run (played (notes, 6.4, true), true, wide);
+            const double on = low.shareAt (82.41, 0.3, 6.3);
+            check (on > 0.97, "chord bass, Stay: an E chord picked up and down from its low string keeps the bass on the E (" + num (100.0 * on, 0) + "% of the time)");
+        }
+
+        // Arpeggios through four chords, each from its own low string: the bass is the chords' low notes and nothing between.
+        {
+            std::vector<Played> notes;
+            const Shape* song[] = { &chordAm, &chordC, &chordG, &chordAm };
+            double worst = 1.0, wrong = 0.0;
+
+            for (int c = 0; c < 4; ++c)
+            {
+                int lowString = 0;
+                while (song[c]->fret[lowString] < 0)
+                    ++lowString;
+                const int order[] = { 0, 1, 2, 3, 2, 1, 2, 3 };
+                for (int i = 0; i < 8; ++i)
+                    notes.push_back ({ 0.1 + 2.0 * c + 0.25 * i, pitch (*song[c], lowString + order[i]), 0.25, 0.1 + 2.0 * c + 2.05 });
+            }
+
+            restrike (notes);
+            const auto low = run (played (notes, 8.4, true), true, wide);
+
+            for (int c = 0; c < 4; ++c)
+            {
+                worst = std::min (worst, low.shareAt (song[c]->rootHz, 0.35 + 2.0 * c, 2.0 + 2.0 * c));
+                wrong = std::max (wrong, low.shareOff (song[c]->rootHz, 0.35 + 2.0 * c, 2.0 + 2.0 * c));
+            }
+
+            check (worst > 0.95 && wrong < 0.01, "chord bass, Stay: arpeggios through A minor, C, G and A minor give each chord's low note (worst "
+                                                 + num (100.0 * worst, 0) + "% of the time, another note at most " + num (100.0 * wrong, 1) + "%)");
+        }
+
+        // A line of single notes, each stopped as the next is played, is still followed up and down.
+        {
+            const double line[] = { 82.41, 98.0, 110.0, 123.47, 146.83, 123.47, 110.0, 98.0 };
+            std::vector<Played> notes;
+            for (int i = 0; i < 8; ++i)
+                notes.push_back ({ 0.1 + 0.4 * i, line[i], 0.25, 0.5 + 0.4 * i });
+            const auto low = run (played (notes, 3.6, true), true, wide);
+            double worst = 1.0;
+            for (int i = 0; i < 8; ++i)
+                worst = std::min (worst, low.shareAt (line[i], 0.25 + 0.4 * i, 0.48 + 0.4 * i));
+            check (worst > 0.9, "chord bass, Stay: a line of single notes, each stopped as the next starts, is followed up and down (worst note "
+                                + num (100.0 * worst, 0) + "% of the time)");
+        }
+
+        // An arpeggio on E, then an A chord strummed over the still ringing low E: the strum is a new chord and takes the bass.
+        {
+            std::vector<Played> notes;
+            const int order[] = { 0, 1, 2, 3, 2, 1, 2, 3 };
+            for (int i = 0; i < 8; ++i)
+                notes.push_back ({ 0.1 + 0.25 * i, pitch (chordE, order[i]), 0.25, 5.0 });
+            for (auto& n : notes)
+                if (n.hz > 100.0)
+                    n.stop = 2.3;               // the fretted strings stop where the hand moves; the open low E rings on
+            strum (notes, chordA, 2.3, 5.0);
+            restrike (notes);
+            const auto low = run (played (notes, 5.2, true), true, wide);
+            const double before = low.shareAt (82.41, 0.3, 2.3), after = low.shareAt (110.0, 2.6, 5.0);
+            check (before > 0.97 && after > 0.95, "chord bass, Stay: after an arpeggio on E a strummed A takes the bass, the low E still ringing (E "
+                                                  + num (100.0 * before, 0) + "% of the time before, A " + num (100.0 * after, 0) + "% after)");
+        }
+
+        // Tom, 18 Dec 2026: a new chord strummed while an open low string still rings at full strength takes the bass
+        // at once, with no wait for that string to die Hold dB. Strums of the same chord that miss the low string
+        // (the upstrokes) must still leave the bass where it is.
+        {
+            std::vector<Played> notes;
+            double at = 0.2;
+            for (const auto* c : { &chordE, &chordA, &chordD })
+            {
+                strum (notes, *c, at, at + 1.97);
+                strum (notes, *c, at + 0.5, at + 1.97);
+                strum (notes, *c, at + 1.0, at + 1.97, true);
+                strum (notes, *c, at + 1.5, at + 1.97);
+                for (auto& n : notes)
+                    if (n.start >= at && (std::abs (n.hz - 82.41) < 0.1 || std::abs (n.hz - 110.0) < 0.1))
+                        n.stop += 0.8;          // the open low strings ring on under the next chord
+                at += 2.0;
+            }
+            restrike (notes);
+            const auto in = played (notes, 6.3, true);
+            auto old = wide;
+            old.stay = false;
+            const auto low = run (in, true, wide), was = run (in, true, old);
+            const double e = low.shareAt (82.41, 0.5, 2.2), a = low.shareAt (110.0, 2.45, 4.2), d = low.shareAt (146.83, 4.45, 6.1);
+            const double wasA = was.shareAt (110.0, 2.45, 4.2);
+            check (e > 0.97 && a > 0.97 && d > 0.97 && wasA < 0.8,
+                   "chord bass, Stay: a new chord strummed over an open low string that still rings takes the bass within a quarter of a second (E "
+                   + num (100.0 * e, 0) + "%, A " + num (100.0 * a, 0) + "%, D " + num (100.0 * d, 0) + "% of the time; with Stay off the A had it " + num (100.0 * wasA, 0) + "%)");
+        }
+
+        // Tom's own arpeggio (RealArpeggio.h): an F sharp chord, its strings picked over it while the low F sharp dies away.
+        // The second round followed the picked A sharp at 6.75 s of the take.
+        {
+            namespace arp = chordbass::arpeggio;
+            const auto in = realArpeggio();
+            BassSettings gated = plain();
+            gated.gateDb = -71.3f;
+            const auto low = run (in, true, {}, gated);
+            chordbass::FindSettings off;
+            off.stay = false;
+            const auto was = run (in, true, off, gated);
+            const auto at = [] (double takeSeconds) { return takeSeconds - arp::startSeconds; };
+            const double fSharp = 91.2;      // his F sharp is 92.9 Hz; this first, slow strum is read between 89.6 and 93 Hz
+            const double on = low.shareAt (fSharp, at (2.9), at (8.3)), wrong = low.shareOff (fSharp, at (2.9), at (8.5)), wasWrong = was.shareOff (fSharp, at (2.9), at (8.5));
+            check (on > 0.97 && wrong < 0.001 && wasWrong > 0.05,
+                   "chord bass, Tom's arpeggio: while he picks the strings of an F sharp chord the bass stays on the F sharp (" + num (100.0 * on, 0)
+                   + "% of the time, another note " + num (100.0 * wrong, 1) + "%; with Stay off: " + num (100.0 * wasWrong, 0) + "%)");
+        }
+    }
+
     // ---- Tom's own guitar (RealTake.h): the bass line is the chords' low notes, held, and nothing else ----
     {
         const auto in = realTake();
@@ -378,16 +546,38 @@ void chordBassChecks (const Check& check)
             const auto fifthDb = [&at] (const Ran& r) { return 20.0 * std::log10 (std::max (strength (r.out, at (18.0), at (22.5), 138.6), 1.0e-12)
                                                                                    / std::max (strength (r.out, at (18.0), at (22.5), 46.25), 1.0e-12)); };
             const double now = fifthDb (low), was = fifthDb (rich);
-            check (now < -10.0 && now < was - 10.0, "chord bass, Tom's take: under an F sharp chord the chord's fifth sounding in the bass is " + num (now, 1)
+            // (Since the third round Clean holds the same harmonics too, so Pure has less left to do: it was -4 dB with Pure at 0.)
+            check (now < -15.0 && now < was - 6.0, "chord bass, Tom's take: under an F sharp chord the chord's fifth sounding in the bass is " + num (now, 1)
                                                     + " dB against the bass note (with Pure at 0: " + num (was, 1) + " dB)");
         }
 
-        // And it holds: no holes in the bass while a chord is strummed.
+        // Clean: the other strings of the chord sit on the low note's octaves too (the F sharp two and three octaves up,
+        // at harmonics 4 and 8 of the low string), and came through far stronger than a low string alone gives them:
+        // halved, a whistle in the bass ("a weird high-pitched resonance", Tom, 10 Dec 2026). Clean holds every
+        // harmonic to the low string's own.
+        {
+            chordbass::FindSettings loose;
+            loose.clean = 0.0;
+            const auto ringing = run (in, true, loose, gated);
+            const auto over = [&at] (const Ran& r, double hz) { return 20.0 * std::log10 (std::max (strength (r.out, at (18.0), at (22.5), hz), 1.0e-12)
+                                                                                         / std::max (strength (r.out, at (18.0), at (22.5), 46.25), 1.0e-12)); };
+            const double now4 = over (low, 185.0), was4 = over (ringing, 185.0), now8 = over (low, 370.0), was8 = over (ringing, 370.0);
+            const double bassDb = 20.0 * std::log10 (strength (low.out, at (18.0), at (22.5), 46.25) / std::max (strength (ringing.out, at (18.0), at (22.5), 46.25), 1.0e-12));
+            check (now4 < was4 - 5.0 && now8 < was8 - 2.0 && std::abs (bassDb) < 1.5,
+                   "chord bass, Tom's take: under an F sharp chord Clean holds the bass's upper octaves down (two octaves over the bass note " + num (now4, 1)
+                   + " dB against it, was " + num (was4, 1) + "; three octaves " + num (now8, 1) + " dB, was " + num (was8, 1)
+                   + "; the bass note itself moved " + num (bassDb, 1) + " dB)");
+        }
+
+        // (His low B is stopped at 36.9 s of the take, three tenths of a second before the next chord's low note. Without
+        // Clean the bass droned on there, made of what the next chord's strings share with a B; with it the bass fades
+        // with the string, which is no hole: that stretch is judged to where the string stops.)
         int holes = 0;
         for (const auto& s : line)
         {
-            const double usual = rms (low.out, at (s.from), at (s.to));
-            for (double t = s.from; t + 0.05 <= s.to; t += 0.05)
+            const double to = std::abs (s.to - 37.2) < 0.01 ? 36.9 : s.to;
+            const double usual = rms (low.out, at (s.from), at (to));
+            for (double t = s.from; t + 0.05 <= to; t += 0.05)
                 if (rms (low.out, at (t), at (t + 0.05)) < 0.25 * usual)
                     ++holes;
         }

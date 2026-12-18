@@ -55,8 +55,15 @@ xvfb-run -a build/GigRig_artefacts/Release/GigRig --self-test result.txt
 ```
 
 The whole self-test takes a few minutes. While working on one part,
-`GIGRIG_SELFTEST_ONLY=break` (or `bass`, `pedal`, `tuner`, `remote`, `looper`, `feet`, `mixer`, `hands`, `setlist`, `stomps`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`, `book`) in front of the
+`GIGRIG_SELFTEST_ONLY=break` (or `bass`, `pedal`, `tuner`, `remote`, `looper`, `feet`, `mixer`, `hands`, `setlist`, `stomps`, `race`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`, `book`) in front of the
 last line runs only that part's checks. CI always runs all of them.
+
+**The sound thread's watch** (18 Dec 2026, `src/RtWatch.h`; `docs/handover.md`, "The audio thread" and "1d"): add `-DGIGRIG_RT_WATCH=ON`
+and `-DCMAKE_BUILD_TYPE=RelWithDebInfo` to the configure line above and the whole self-test fails, with a list, if the sound thread
+ever asks for memory or takes a lock. CI's **Sound thread watch** job runs it on every pull request. **A new door into the sound
+thread's work puts a `rtwatch::Scope` on its stack**, and a file written from the sound thread goes through `QueuedWriter`
+(`src/QueuedWriter.h`), never JUCE's own `ThreadedWriter` (it takes a lock at every write). Part `race` plays the rig from three
+threads at once (sound, feet, screens).
 
 Real audio and MIDI are proven only on Tom's hardware.
 
@@ -482,8 +489,12 @@ effect `chordbass` is `chordbass/LowestNote.*` (a note finder, one sharp filter 
 `BassMachine`, **which it must leave untouched** (no chord mode in `BassMachine`). One bass note under a strummed chord, the chord's lowest, an octave down.
 Its checks play the made-up guitar of `bass9/PlayedGuitar.h` AND 24 seconds of Tom's own strumming (`chordbass/RealTake.h`, his electric a semitone down, the low
 note 10 to 20 dB weaker than the notes over it): **the real take is the judge of any change.** A click gives no sound from it (`Effect::answersAClick`). `high` is a ceiling (picking above it never moves the bass) and `pure` turns down the comb's teeth the chord's
-other notes share (the fifth in the bass; second round, 10 Dec). Ids `low`, `high`,
-`floor`, `hold`, `pure` after every `bass9` id: never rename, only add at the end. **Not built, on Tom's word: the expression pedal as the bass level with
+other notes share (the fifth in the bass; second round, 10 Dec). **Third round, 18 Dec** (not heard by Tom until he says so): `stay` (a switch, on:
+a string picked alone above the bass note never takes the bass; only a strum, a fresh start or a stopped string lets a higher note in, `NoteFinder::newChord`; "struck" there is
+judged against the filter's level a fifth of a second before, never the 30 ms test, which flaps); a new chord strummed over a low string that still rings takes the bass at once (Tom's answer the same night; the new low note must be newly sounding, `strumNew`, or an upper-strings strum of the same chord would take it) and `clean` (every harmonic of the comb, octaves too, held to a share of the
+note's own first harmonic, the one thing only the low string makes: it cured the whistle of the chord's upper octaves; 0 = no limit). **Stay off and Clean 0 is the second round.**
+His own arpeggio is a second piece of the take in the checks (`chordbass/RealArpeggio.h`). Ids `low`, `high`,
+`floor`, `hold`, `pure`, `clean`, `stay` after every `bass9` id: never rename, only add at the end. **Not built, on Tom's word: the expression pedal as the bass level with
 the electric muted** (it belongs in `EffectsRack` beside `toeSwitch`).
 
 **The noise snare** (17 Dec 2026, Tom's idea of 11 Dec; `docs/effects.md`, "The noise snare"; **not heard by Tom, and tuned on no real muted hit, until he says so**):
@@ -539,6 +550,7 @@ and the end of `src/LooperSelfTest.cpp`.
 - **The BASS switch** (`docs/effects.md`, "The BASS switch"): SW 7 (pedal switch 9, CTL3) in every song mutes the guitar chains and
   brings the bass chain in; the expression pedal then brings ONE guitar back (heel nothing, toe full). The roles are plain logic
   in `src/BassSwitch.h`; `EffectsRack` gives each chain a gliding level (`bassTarget`/`bassNow`) instead of switching chains.
+  **The bass chain switched on by hand is heard, BASS pressed or not, and changes nothing for the guitars** (Tom, 19 Dec 2026, for fault finding; `bass::levelFor`'s `bassOnByHand`; checks); it stays off in Tom's rig.
   The guitar's level starts where the pedal sits when BASS is pressed. **The pedal's guitar keeps its own volume pedals under
   BASS and a guitar held silent is fed silence** (W1, build 567: with the volume pedals held at full and the level cut after the
   chain, the amp model played out unheard guitar at the let-go); a switched-off chain runs 0.25 s on silence before it stops, and

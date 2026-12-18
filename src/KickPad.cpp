@@ -1,3 +1,4 @@
+#include "RtWatch.h"
 #include "KickPad.h"
 #include "DeviceReport.h"
 #include "MidiMonitor.h"
@@ -135,6 +136,8 @@ int KickPad::piezoStrength (float peak, float thresholdDb, float fullDb) noexcep
 
 void KickPad::listen (const float* input, int numSamples, bool quiet) noexcept
 {
+    const rtwatch::Scope soundThreadWatch;
+
     const auto clockAtStart = piezoClock;
     piezoClock += numSamples;
 
@@ -407,6 +410,8 @@ float KickPad::nextSample (Voice& v) noexcept
 
 void KickPad::process (float* left, float* right, int numSamples, bool quiet) noexcept
 {
+    const rtwatch::Scope soundThreadWatch;
+
     // A different recording was chosen: take it, and leave the old one for the other thread to free.
     if (sampleChanged.load (std::memory_order_relaxed))
     {

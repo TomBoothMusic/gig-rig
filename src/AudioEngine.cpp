@@ -1,3 +1,4 @@
+#include "RtWatch.h"
 #include "AudioEngine.h"
 #include "DeviceReport.h"
 #include "InputPatch.h"
@@ -460,6 +461,13 @@ juce::String AudioEngine::open (const DeviceChoice& newChoice, int bufferSize, d
     if (error.isEmpty() && device != nullptr && ! simulated && ! scarlettReopened && inputs::isScarlett (newChoice.deviceName))
         scarlettReopenAt = juce::Time::getMillisecondCounter() + (juce::uint32) scarlettReopenAfterMs;
 
+    // What it last really ran at: for opening it again after an open that failed (ReconnectWatch::settingToOpenAt).
+    if (error.isEmpty() && device != nullptr && currentBufferSize > 0 && currentSampleRate > 0.0)
+    {
+        goodBuffer = currentBufferSize;
+        goodRate = currentSampleRate;
+    }
+
     return error;
 }
 
@@ -484,7 +492,17 @@ void AudioEngine::reopenScarlettIfDue()
     scarlettReopened = true;
     const auto rateNow = currentSampleRate;
     const auto sizeNow = currentBufferSize;
-    const auto error = open (choice, sizeNow, rateNow);
+    auto error = open (choice, sizeNow, rateNow);
+
+    // An interface that was closed a moment ago can refuse the very next open (still busy letting go). The rig must never
+    // be left with nothing open by its own start-up step: twice more, a fifth of a second apart (18 Dec 2026). If it still
+    // refuses, the Latency and audio test tab's watch sees nothing open and keeps trying, at this same rate and buffer.
+    for (int again = 0; again < 2 && error.isNotEmpty(); ++again)
+    {
+        juce::Thread::sleep (200);
+        error = open (choice, sizeNow, rateNow);
+    }
+
     scarlettReopenNote = error.isEmpty() ? "Start-up reopen: done (" + juce::String (rateNow / 1000.0, 1) + " kHz / " + juce::String (sizeNow)
                                            + "; the Scarlett's first stream after a start can be unclean on firmware 3.0)."
                                          : "Start-up reopen: FAILED: " + error;
@@ -1264,6 +1282,8 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
 void AudioEngine::processBlock (const float* const* inputs, int numIns,
                                 float* const* outputs, int numOuts, int numSamples) noexcept
 {
+    const rtwatch::Scope soundThreadWatch;
+
     // Dead silence must cost no more than sound (8 Dec 2026, Tom's 124% block with nothing plugged in): a filter or a
     // reverb tail fading towards nothing ends in numbers so small ("denormal") that the processor works on them about
     // ten times slower. For the length of this block such numbers count as zero, 300 dB and more below anything heard.

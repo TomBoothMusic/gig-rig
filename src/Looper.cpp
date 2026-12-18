@@ -1,3 +1,4 @@
+#include "RtWatch.h"
 #include "Looper.h"
 
 #include <cmath>
@@ -2094,6 +2095,8 @@ void Looper::publish() noexcept
 //==============================================================================
 void Looper::process (const float* const* inputs, int numInputs, float* const* outputs, int numSamples) noexcept
 {
+    const rtwatch::Scope soundThreadWatch;
+
     if (rate <= 0.0 || capacity <= 0 || numSamples <= 0)
         return;
 

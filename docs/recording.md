@@ -307,6 +307,7 @@ Two small files in a recording's folder are the memory of this: `Keep.txt` and
 | File | What it is |
 | --- | --- |
 | `src/MixRecorder.*` | The files. `write` (audio thread) only queues; a background thread writes. |
+| `src/QueuedWriter.h` | The queue itself (18 Dec 2026): the sound thread copies into it and takes no lock; its own thread comes round every few milliseconds and writes the file. It stands where JUCE's `ThreadedWriter` stood, which took a lock and woke a thread at every write. Checked with two threads for real (part `race`). |
 | `src/Mixer.*` | The tap points (`RecordPoint`), `MixRecordSetup`, the recording mix bus (`RecOut`, only worked on while `rec.wants (recSlotMix)` or the phone feed is live), `recordTracks`, `recordRoom`, `recordWithoutMixing` (mixer off), `recordingReportText`. The phone feed: `setPhone`, `setPhoneOutput`, `addPhone` (called by `AudioEngine` after `addOutputs`, never on a CQ). |
 | `src/ScarlettPreamps.*` | `routeOutputs` pins the 18i16's S/PDIF output to PCM 9 and 10 for the phone feed; `phoneOutputFor` says which interface gets it. |
 | `src/RecordingPanel.*` | The Recording tab. |
