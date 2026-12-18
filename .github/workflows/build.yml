@@ -62,7 +62,9 @@ jobs:
       # the matching logic is right, and a real device scan runs without crashing.
       - name: Self-test and device scan (Windows)
         if: runner.os == 'Windows'
-        timeout-minutes: 5
+        # 10 since 18 Dec 2026: the self-test had grown to 4 min 45 s on Windows and the merge of pull request 235
+        # ran past the old 5 minutes with every check passing. A stuck self-test is still stopped.
+        timeout-minutes: 10
         shell: pwsh
         run: |
           $exe = "build/GigRig_artefacts/Release/GigRig.exe"
