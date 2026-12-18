@@ -368,8 +368,8 @@ reopen at the driver's own buffer and remember it. The whole self-test under the
 fragile spot: `Chain::resetEach` knew the word `tails` by where it sat in memory, which holds only while the linker folds two
 files' copies into one (it does in every released build; now compared by its letters). Owed: one real recording on the W1 on this build (files whole, the same
 length, no slow blocks while recording), and an amp capture. Not covered yet by a random check: the remote orders that need
-real files (recordings library, backup), and a soundcheck's jumps. `GIGRIG_SELFTEST_ONLY=songs` alone fails "amp switch:
-each press moves to the next amp model"; in the whole self-test it passes (a part that leans on an earlier one; not looked into).
+real files (recordings library, backup), and a soundcheck's jumps. The songs part run alone used to fail its amp switch check
+(it leaned on the amp models folder the effects part left behind); it now sets its own up.
 
 **18 Dec 2026 (dynamic EQ, the hall reverb and the studio delay, unheard):** each bell of the mixer EQ has Thresh, Range,
 Att, Rel and Ratio (Range 0 = the plain band, sample for sample); two new effects, `hall` and `studiodelay`, are choices for

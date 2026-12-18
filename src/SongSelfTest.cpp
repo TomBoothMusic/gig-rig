@@ -102,6 +102,17 @@ namespace
 
 void runSongSelfTest (const Check& check)
 {
+    // The amp switch checks below step through the three built-in amp models. This part sets its own copy up, as the app does
+    // on start, so it passes run alone too (until 18 Dec 2026 it leaned on the folder the effects part left behind).
+    struct OwnModels
+    {
+        OwnModels()   { ampmodels::setUp (dir.getFile()); }
+        ~OwnModels()  { fx::NamAmp::setModelFolder (before); }
+        const std::string before = fx::NamAmp::modelFolder();
+        const juce::TemporaryFile dir;
+    };
+    const OwnModels ownModels;
+
     // ---- a song's sends to the mixer's reverbs and delays (26 Nov 2026) ----
     {
         const auto song = SongSounds::fromText ("send = Vocal / Vocal plate = -6\nsend = channel 2 / fx 3 = off\nsend = Nobody / Vocal plate = -3\nsend = Vocal / plate\nsend = Vocal / Vocal delay = loud\n");
