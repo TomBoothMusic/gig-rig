@@ -26,6 +26,8 @@
 #include "peq/ChannelEq.h"
 #include "plate/PlateReverb.h"
 #include "room/RoomReverb.h"
+#include "hall/HallReverb.h"
+#include "studiodelay/StudioDelay.h"
 #include "univibe/UniVibe.h"
 #include "bluesdriver/BluesDriver.h"
 #include "boost/CleanBoost.h"
@@ -46,6 +48,8 @@ void driveChecks (const std::string& id, const Check&);
 void bass9Checks (const Check&);
 void chordBassChecks (const Check&);
 void noiseSnareChecks (const Check&);
+void hallChecks (const Check&);
+void studioDelayChecks (const Check&);
 void fuzzChecks (const Check&);
 void ampChecks (const Check&);
 void gateChecks (const Check&);
@@ -147,6 +151,11 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<ChordBass>(); }, chordBassChecks },
         { "noisesnare", "Noise snare", "Acoustic", "A short, quiet burst of noise under muted-string hits, for a snare feel in percussive playing and loops. Strums and notes pass untouched. Sens sets how dead a hit must be.",
           [] { return std::make_unique<NoiseSnare>(); }, noiseSnareChecks },
+        // The fuller reverb and delay (Tom's wanted-later list, 18 Dec 2026): made for the mixer's four effect slots.
+        { "hall",        "Hall reverb",   "Time", "The full studio reverb: early reflections, a dense wobbling tail, its own low and high decay. Hall, Chamber or Church, any size. Best in the mixer.",
+          [] { return std::make_unique<HallReverb>(); }, hallChecks },
+        { "studiodelay", "Studio delay",  "Time", "A vocal delay the studio way: filters and drive inside the repeats, Diff to smear them, Duck to keep them out of the words. Best in the mixer.",
+          [] { return std::make_unique<StudioDelay>(); }, studioDelayChecks },
     };
 
     return list;

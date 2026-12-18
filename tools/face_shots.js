@@ -19,7 +19,7 @@ const fs = require ('fs');
 const [,, page_, out, filter] = process.argv;
 if (! page_ || ! out) { console.log ('usage: node tools/face_shots.js <demo.html> <folder for the pictures> [filter]'); process.exit (1); }
 const VPS = { phoneS: [360, 740], phoneP: [390, 844], phoneL: [844, 390], phoneSL: [740, 360], tabS: [600, 960], tabP: [800, 1280], tabL: [1280, 800], board: [1024, 640] };
-const MIXFX = ['plate', 'room', 'spring', 'digitaldelay', 'tapedelay', 'analogdelay'];
+const MIXFX = ['plate', 'room', 'spring', 'digitaldelay', 'tapedelay', 'analogdelay', 'hall', 'studiodelay'];
 
 // Runs in the page: what is wrong with the face now showing.
 const lookAtFace = () =>

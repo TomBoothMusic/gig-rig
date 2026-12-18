@@ -14,6 +14,7 @@
 #include "../Effect.h"
 
 #include <array>
+#include <atomic>
 #include <vector>
 
 namespace gigrig::fx
@@ -40,6 +41,9 @@ struct MixSvf
     void clear() noexcept   { s1 = {}; s2 = {}; }
     void flat() noexcept    { m0 = 1.0; m1 = 0.0; m2 = 0.0; }
 
+    /** The band around hz only, at its own level at hz (the dynamic EQ's ear, 18 Dec 2026). */
+    void bandPass  (double rate, double hz, double q) noexcept;
+
     void highPass  (double rate, double hz, double q) noexcept;
     void lowPass   (double rate, double hz, double q) noexcept;
     void bell      (double rate, double hz, double q, double db) noexcept;
@@ -60,7 +64,16 @@ private:
     shelf, six fully sweepable bells (frequency, gain and width each), a high shelf and a
     high cut: the CQ12T's layout with the Wing's extra bands.
 
-    Low cut at 20 Hz and High cut at 20 kHz are as good as off. */
+    Low cut at 20 Hz and High cut at 20 kHz are as good as off.
+
+    Dynamic bands (Tom's wanted-later list, built 18 Dec 2026; docs/mixer.md, "Dynamic EQ"): each bell
+    also has a Thresh and a Range. With Range at 0, where every band starts and where every file saved
+    before reads, the bell is the ordinary bell it always was, sample for sample, and nothing more is
+    worked out. Moved off 0, the bell listens to its own part of the sound (the band around its Freq, at
+    its Q, of the sound coming INTO the EQ): as that goes over Thresh, the bell moves from its Gain
+    towards Gain + Range, by (over Thresh) x (1 - 1 / Ratio) dB and never further than Range. A negative
+    Range cuts a band only while it is loud (a boomy note, a harsh "ah", sibilance); a positive one lifts
+    it only while it is loud. Each band has its own Att, Rel and Ratio (Tom, 18 Dec 2026). */
 class MixEq final : public Effect
 {
 public:
@@ -69,6 +82,10 @@ public:
 
     static constexpr int numBells = 6;     // four at first; B5 and B6 added 7 Dec 2026
 
+    /** How far each bell's dynamics have moved it from its Gain just now, in dB (0 when still). The audio thread
+        writes, any thread reads: for the checks and, later, the screens. */
+    float dynamicDb (int bellIndex) const noexcept  { return moved[(size_t) bellIndex].load (std::memory_order_relaxed); }
+
 private:
     void onPrepare (double rate, int maxBlock) override;
     void onReset() noexcept override;
@@ -76,8 +93,12 @@ private:
 
     int pLowCut, pHighCut, pLsf, pLsg, pHsf, pHsg;
     std::array<int, numBells> pF {}, pG {}, pQ {};
+    std::array<int, numBells> pThr {}, pRange {}, pAttack {}, pRelease {}, pRatio {};
     MixSvf lowCut, lowShelf, highShelf, highCut;
-    std::array<MixSvf, numBells> bell;
+    std::array<MixSvf, numBells> bell, ear;     // ear: the part of the sound a dynamic bell listens to
+    std::array<double, numBells> env {};        // how loud that part is (a level, not dB)
+    std::array<bool, numBells> listening {};
+    std::array<std::atomic<float>, numBells> moved {};
 };
 
 //==============================================================================

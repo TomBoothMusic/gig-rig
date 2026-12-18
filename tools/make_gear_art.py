@@ -507,6 +507,33 @@ p.lamp(55, 12, 3.2)
 p.foot(55, 118, 14)
 
 
+p = picture("hall", 190, 80, "Hall reverb: a midnight blue studio unit, red digits, four knobs and a row of small faders")
+p.rack(190, 80, 0x1d2a44)
+p.rect(24, 10, 34, 14, 2, 0x2a0a0a)
+p.rect(27, 13, 28, 8, 1, 0xff3b30, when=LIT)
+p.rect(27, 13, 28, 8, 1, 0x5a1612, when=UNLIT)
+for i, ang in enumerate((-40, 10, -10, 40)):
+    p.knob(78 + i * 24, 22, 8.5, 0xc9ccd1, ang)
+for i, at in enumerate((0.4, 0.6, 0.3, 0.7, 0.5, 0.35)):
+    x = 80 + i * 14
+    p.line(x, 42, x, 72, 1.3, 0x55607a)
+    p.rect(x - 4, 42 + 24 * at, 8, 6, 1.5, 0xf2f2ee)
+p.lamp(41, 60, 3)
+
+p = picture("studiodelay", 190, 80, "Studio delay: a graphite studio unit, red digits, four knobs and a row of small faders")
+p.rack(190, 80, 0x2b2d31)
+p.rect(24, 10, 34, 14, 2, 0x2a0a0a)
+p.rect(27, 13, 28, 8, 1, 0xff3b30, when=LIT)
+p.rect(27, 13, 28, 8, 1, 0x5a1612, when=UNLIT)
+for i, ang in enumerate((-20, 30, -30, 10)):
+    p.knob(78 + i * 24, 22, 8.5, 0xc9ccd1, ang)
+for i, at in enumerate((0.6, 0.3, 0.5, 0.4, 0.7, 0.45)):
+    x = 80 + i * 14
+    p.line(x, 42, x, 72, 1.3, 0x5d6066)
+    p.rect(x - 4, 42 + 24 * at, 8, 6, 1.5, 0xf2f2ee)
+p.lamp(41, 60, 3)
+
+
 # ---------------------------------------------------------------- writing the file
 
 def fmt(v):

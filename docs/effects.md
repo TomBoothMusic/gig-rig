@@ -580,6 +580,57 @@ made-up muted hits; not heard by Tom, and not tuned on his own muted hits, until
   electric, one of the acoustic lying beside it) the finder took nothing in the strumming at any
   Sens down to a 5 dB drop, and took the dead notes in the bass-line take.
 
+## The hall reverb and the studio delay (18 December 2026)
+
+Tom's wanted-later list: "a fuller reverb and delay engine" for the mixer. **Not heard by Tom
+until he says so.** Both are ordinary effects (`src/effects/hall/`, `src/effects/studiodelay/`),
+so they can go in a chain too, but their home is the mixer's four effect slots
+(`mixerFxChoices` in `src/Mixer.cpp`; [mixer.md](mixer.md), "The fuller reverb and delay").
+Mono, like every chain and mixer effect (Tom, 18 Dec 2026: stereo later). The dry sound always
+passes at full level, which is how the mixer takes it away and keeps only the wet sound.
+
+**The hall reverb (`hall`).** What the plate and room do not have: early reflections, a denser
+tail, and separate times for the lows and the highs.
+
+| Knob | What it does |
+|---|---|
+| **Mix** (id `reverb`) | How much reverb, 0 to 10. In the mixer leave it up and use the effect's fader. |
+| **Decay** | How long the tail rings, in real seconds (0.3 to 12). |
+| **Pre** (`predelay`) | The gap before the reverb starts, 0 to 250 ms. Keeps words clear. |
+| **Space** | Hall, Chamber (smaller, tighter) or Church (bigger, slower to build). |
+| **Size** | How big within that Space, 0 to 10. It moves in half steps; a change fades the tail out over 20 ms and a fresh tail starts, so there is no click. |
+| **Early** | How loud the first reflections off the walls are, 0 to 10. |
+| **Low x** (`lowx`) | How long the lows ring against the middle: 0.5x to 2x. Over 1 is warm and big, under 1 is tidy. |
+| **Tone** | Where the highs start to die away sooner, dark to bright. |
+| **HPF** (`lowcut`) | Keeps the reverb out of the bass. |
+| **Mod** | A slow wobble inside the tail, so it never rings on one note. |
+| **Diff** | How much the sound is smeared on the way in: low is grainy, high is smooth. |
+
+How it is made: ten taps on the pre-delay line for the reflections; four all-passes; eight
+delay lines mixed into each other through a Hadamard matrix, each with its own two one-pole
+filters (the highs' and the lows' losses) and its own slow wobble. About 2% of a block at
+96 kHz / 64 on the cloud machine (budget 10%).
+
+**The studio delay (`studiodelay`).** A vocal delay the way a desk does it.
+
+| Knob | What it does |
+|---|---|
+| **Sync**, **Div** (`follow`, `division`) | Follow the song's tempo in note values, as the digital delay does. |
+| **Time** | With Sync off, or before a tempo is known: 20 ms to 2 s. |
+| **Fdbk**, **Mix** | Repeats and amount. In the mixer leave Mix up and use the effect's fader. |
+| **HPF**, **LPF** (`lowcut`, `highcut`) | Inside the repeats: each one comes back thinner and darker. |
+| **Drive** | Saturates the repeats a little more each time round. 0 is clean. |
+| **Diff** | Smears each repeat into a soft wash, half way to a reverb. 0 is clean. |
+| **Mod**, **Rate** (`mod`, `modrate`) | A wobble on the repeats. |
+| **Duck** | In dB: how far the repeats are held down while the sound coming in is loud. They come back up in the gaps, so a big delay never muddies the words. 0 is off. Full depth from about -20 dB coming in, none under -40 dB. |
+
+It has no `throw` setting: the delay throw is the digital delay's job, in the vocal chain. In
+the mixer Duck listens to what is sent to the effect, after its EQ.
+
+Setting ids of both: **never rename, only add at the end.** Their own checks are
+`hall/HallChecks.cpp` and `studiodelay/StudioDelayChecks.cpp`. Faces `f-hall` and `f-sdly`
+in `remote/gear.js`, footswitch pictures at the end of `tools/make_gear_art.py`.
+
 ## The delay throw
 
 Tom's use (25 Nov 2026): a tempo-synced delay on a held switch that catches one phrase

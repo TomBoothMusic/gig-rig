@@ -436,7 +436,7 @@ Tom's Dream '65 captures, a noise gate) the same night, the third (1176-style co
 GE-7-style graphic EQ) and the fourth (delays, spring reverb, tremolo, vibrato, chorus, tap
 tempo) on 24 Nov, a Whammy-style pitch pedal on 25 Nov, and the fifth (plate and room reverbs,
 flanger, Uni-Vibe, channel EQ, acoustic body, response files, a first vocal harmony, the test
-take) and a Cry Baby style wah on 25 Nov, the chord bass on 9 Dec, the noise snare on 17 Dec; **`docs/effects.md` has
+take) and a Cry Baby style wah on 25 Nov, the chord bass on 9 Dec, the noise snare on 17 Dec, the hall reverb and studio delay on 18 Dec; **`docs/effects.md` has
 the exact steps, file names and rules. Keep it true.** In short:
 
 1. One effect = one folder `src/effects/<id>/` (plain C++, no JUCE) following
@@ -471,6 +471,13 @@ note or a ringing chord must get nothing added, to the last sample** (checks, on
 tells a muted hit from a strum by how the sound dies (the strings' part averaged over 13 ms, one swing of his low string: anything quicker fires on strums), so the
 burst starts 20 to 30 ms after the slap, by design. Its muted hits are made up: **ask Tom for a test take of his real ones and judge every change on it.** Its line
 in the report counts hits heard and hits taken as muted. Ids `thresh`, `sens`, `level`, `decay`, `tone`: never rename, only add at the end.
+
+**Dynamic EQ, the hall reverb and the studio delay** (18 Dec 2026, Tom's wanted-later list; **not heard by Tom until he says so**; `docs/mixer.md`,
+"Dynamic EQ" and "The fuller reverb and delay"; `docs/effects.md`, "The hall reverb and the studio delay"): each bell of `mixeq` has `bNthr`, `bNrng`,
+`bNatk`, `bNrel`, `bNrat` (Tom: per band, inside the one EQ). **Range 0 is the plain bell, sample for sample, and is where every band starts and every
+older file reads** (a check); the curve's sums in the three files are untouched (the page's dashed line is the same sums at Gain + Range). Effects `hall`
+and `studiodelay` are the last two of `mixerFxChoices` (**only add at the end**; the page's copy is `GR.mixFxTypes`, keep in step), picked on a mixer
+effect's page (`mix.fx` key `type`). Mono on purpose (Tom: stereo later). Ids: never rename, only add at the end.
 
 **Checks every effect must pass (in the self-test, so CI enforces them)**
 

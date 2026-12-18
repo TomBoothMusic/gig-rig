@@ -835,7 +835,7 @@ juce::String recordPointName (RecordPoint p)
 
 const std::vector<std::string>& mixerFxChoices()
 {
-    static const std::vector<std::string> list { "plate", "room", "spring", "digitaldelay", "tapedelay", "analogdelay" };
+    static const std::vector<std::string> list { "plate", "room", "spring", "digitaldelay", "tapedelay", "analogdelay", "hall", "studiodelay" };   // the last two added 18 Dec 2026: only add at the end
     return list;
 }
 
@@ -1242,6 +1242,9 @@ void Mixer::followLinks()
         const int socket = right.socket;
         left.pan = -1.0f;
         left.recPan = -1.0f;
+        if (left.compKey == r)
+            left.compKey = -1;                              // its own right side is no key (18 Dec 2026: the copy below made the
+                                                            // right side its own key, which a saved act then held and a load dropped)
         right = left;
         right.name = name;
         right.socket = socket;
