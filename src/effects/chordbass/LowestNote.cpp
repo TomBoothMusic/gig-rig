@@ -29,6 +29,10 @@ namespace
 
     // Stay: what tells a strum (a new chord) from one string picked over a chord that is still ringing.
     constexpr double companyJump = 1.8, ownJump = 1.35, jumpLag = 0.200;   // a string just struck is this many times what its filter held a fifth of a second before
+    constexpr int strumCompany = 1;                         // a strum over a ringing low string: this many other strings struck with the new low note
+    constexpr double strumNew = 2.0;                        // the new low note was not sounding before (a string of the same chord struck again is no new chord)
+    constexpr double strumLeast = 0.5;                      // and the new low note at least this share of the ringing one
+    constexpr double strumAfter = 0.25;                     // and never within this long of the held note's own start
     constexpr double companyLeast = 0.3;                    // another struck note counts from this share of the note's own level
     constexpr double bedLeast = 0.5;                        // a note still ringing counts from this share
     constexpr double backWithin = 1.0;                      // how long the note before is remembered
@@ -295,8 +299,19 @@ void NoteFinder::look() noexcept
             break;
         }
 
-        if (b.tone > rootHz * (1.0 + 1.3 * sameNote) && (rootLevel * takeOver < rootPeak || rootLevel < need) && level > 2.0 * rootLevel
-            && (! settings.stay || back || rootStopped || newChord (k, level)))
+        if (b.tone <= rootHz * (1.0 + 1.3 * sameNote))
+            continue;
+
+        // Stay: a new chord strummed over a low string that still rings takes the bass at once, with no wait
+        // for that string to die Hold dB (Tom, 18 Dec 2026). It has to be a strum (other strings struck with it)
+        // and the held string itself not struck again, or it is still the chord's low note.
+        int with = 0;
+        const bool sunk = (rootLevel * takeOver < rootPeak || rootLevel < need) && level > 2.0 * rootLevel;
+        const bool fresh = settings.stay && newChord (k, level, &with);
+        const bool strumOver = fresh && with >= strumCompany && b.size > strumNew * b.slow && level > strumLeast * rootLevel && rootLevel < ownJump * rootSlow
+                               && heldRuns * lookSeconds > strumAfter;
+
+        if ((sunk && (! settings.stay || back || rootStopped || fresh)) || strumOver)
         {
             wantHz = b.tone;
             break;
@@ -342,7 +357,7 @@ void NoteFinder::look() noexcept
 /** Is the note in band k (at this level) the start of something new: struck together with another note
     above it that is not one of its own harmonics (a strum), or struck with nothing else left ringing (a
     fresh start)? One string picked while the others ring on is neither. */
-bool NoteFinder::newChord (int k, double level) const noexcept
+bool NoteFinder::newChord (int k, double level, int* with) const noexcept
 {
     const double hz = bands[(size_t) k].tone;
     bool company = false, bed = false;
@@ -380,7 +395,14 @@ bool NoteFinder::newChord (int k, double level) const noexcept
             continue;
 
         if (jumped)
-            company = company || o.raw > companyLeast * level;
+        {
+            if (o.raw > companyLeast * level)
+            {
+                company = true;
+                if (with != nullptr)
+                    ++*with;
+            }
+        }
         else
             bed = bed || o.raw > bedLeast * level;
     }

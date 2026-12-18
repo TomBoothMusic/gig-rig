@@ -551,7 +551,14 @@ Known limits, by nature:
 - The other strings' harmonics that fall on the bass note's own (the octave, the fifth's
   second harmonic) are part of the bass that comes out: it is a little richer than one string.
 - A low string left ringing at a good level under the next chord IS the lowest note, and the
-  bass stays on it until it has died `hold` dB. Damp it, or lower `hold`.
+  bass stays on it until it has died `hold` dB. Damp it, or lower `hold`. **With Stay on, a new chord
+  strummed over it takes the bass at once** (Tom's answer, 18 Dec 2026: "I think so yes"): the new low
+  note must be struck with at least one other string that is not its own harmonic, must not have been
+  sounding before (its filter at twice its level of a fifth of a second before, `strumNew`: at 39.8 s of
+  the take Tom strums the upper strings of the same F sharp chord, and the C sharp already ringing in it
+  must not take the bass), and the held string itself must not have been struck again. A new chord whose
+  low note was already ringing in the old one still waits for `hold`. **Not on Tom's take: nothing in it
+  sets this rule off, so it is proven on the made-up guitar only** (one check).
 - With Stay on, when the low string has died away and the picking goes on, there is no bass until a low
   note is struck again: it does not move up to keep sounding.
 - Two strings picked together over a ringing chord (a pinch) can pass for a strum.

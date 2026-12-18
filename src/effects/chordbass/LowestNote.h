@@ -60,7 +60,7 @@ private:
     bool strike = false, rootStopped = false;
 
     void look() noexcept;
-    bool newChord (int band, double level) const noexcept;
+    bool newChord (int band, double level, int* with = nullptr) const noexcept;
     double levelAt (double hz, double within, double* tone = nullptr) const noexcept;
 };
 

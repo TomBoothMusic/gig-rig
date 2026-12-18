@@ -434,6 +434,35 @@ void chordBassChecks (const Check& check)
                                                   + num (100.0 * before, 0) + "% of the time before, A " + num (100.0 * after, 0) + "% after)");
         }
 
+        // Tom, 18 Dec 2026: a new chord strummed while an open low string still rings at full strength takes the bass
+        // at once, with no wait for that string to die Hold dB. Strums of the same chord that miss the low string
+        // (the upstrokes) must still leave the bass where it is.
+        {
+            std::vector<Played> notes;
+            double at = 0.2;
+            for (const auto* c : { &chordE, &chordA, &chordD })
+            {
+                strum (notes, *c, at, at + 1.97);
+                strum (notes, *c, at + 0.5, at + 1.97);
+                strum (notes, *c, at + 1.0, at + 1.97, true);
+                strum (notes, *c, at + 1.5, at + 1.97);
+                for (auto& n : notes)
+                    if (n.start >= at && (std::abs (n.hz - 82.41) < 0.1 || std::abs (n.hz - 110.0) < 0.1))
+                        n.stop += 0.8;          // the open low strings ring on under the next chord
+                at += 2.0;
+            }
+            restrike (notes);
+            const auto in = played (notes, 6.3, true);
+            auto old = wide;
+            old.stay = false;
+            const auto low = run (in, true, wide), was = run (in, true, old);
+            const double e = low.shareAt (82.41, 0.5, 2.2), a = low.shareAt (110.0, 2.45, 4.2), d = low.shareAt (146.83, 4.45, 6.1);
+            const double wasA = was.shareAt (110.0, 2.45, 4.2);
+            check (e > 0.97 && a > 0.97 && d > 0.97 && wasA < 0.8,
+                   "chord bass, Stay: a new chord strummed over an open low string that still rings takes the bass within a quarter of a second (E "
+                   + num (100.0 * e, 0) + "%, A " + num (100.0 * a, 0) + "%, D " + num (100.0 * d, 0) + "% of the time; with Stay off the A had it " + num (100.0 * wasA, 0) + "%)");
+        }
+
         // Tom's own arpeggio (RealArpeggio.h): an F sharp chord, its strings picked over it while the low F sharp dies away.
         // The second round followed the picked A sharp at 6.75 s of the take.
         {
