@@ -53,6 +53,7 @@ private:
     AudioEngine& engine;
     EffectsRack& rack;
     int chainIndex = 0, slotIndex = 0;
+    int outNamesFor = -1;           // the Output list was last named for: 1 the CQ, 0 any other interface (18 Dec 2026)
 
     juce::ToggleButton rackOn { "Effects on" }, chainOn { "This chain on" };
     juce::OwnedArray<juce::TextButton> chainButtons;

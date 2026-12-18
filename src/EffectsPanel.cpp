@@ -25,18 +25,20 @@ namespace
     int outputId (const EffectsRack::Output& o)    { return o.pair ? 100 + o.firstReturn : 200 + o.firstReturn; }
     EffectsRack::Output outputFromId (int id)      { return id >= 200 ? EffectsRack::Output { id - 200, false } : EffectsRack::Output { id - 100, true }; }
 
-    void fillOutputBox (juce::ComboBox& box)
+    void fillOutputBox (juce::ComboBox& box, bool cq = true)
     {
-        static const char* const pairs[4] = { "CQ channels 9 and 10", "ST1", "the USB stereo channel", "the Bluetooth channel" };
+        // The CQ's channels on the CQ; the board's sockets on any other interface (return N leaves on output N there, 18 Dec 2026).
+        static const char* const cqPairs[4] = { "CQ channels 9 and 10", "ST1", "the USB stereo channel", "the Bluetooth channel" };
+        static const char* const sockets[4] = { "Out 1 and Out 2", "Out 3 and Out 4", "IEM 1", "IEM 2" };
         box.clear (juce::dontSendNotification);
 
         for (int p = 0; p < 4; ++p)
-            box.addItem ("Returns " + juce::String (p * 2 + 1) + "+" + juce::String (p * 2 + 2) + " (" + pairs[p] + ")", 100 + p * 2);
+            box.addItem ("Returns " + juce::String (p * 2 + 1) + "+" + juce::String (p * 2 + 2) + " (" + (cq ? cqPairs : sockets)[p] + ")", 100 + p * 2);
 
         box.addSeparator();
 
         for (int r = 0; r < numReturns; ++r)
-            box.addItem (returnName (r) + " only", 200 + r);
+            box.addItem (returnName (r, cq) + " only", 200 + r);
     }
 
     void dim (juce::Label& l)
@@ -420,6 +422,12 @@ void EffectsPanel::refresh()
 
     if (! nameEditor.hasKeyboardFocus (true))
         nameEditor.setText (r.name, juce::dontSendNotification);
+
+    if (const int kind = ! engine.isOpen() ? outNamesFor : engine.isCQ() ? 1 : 0; kind >= 0 && kind != outNamesFor)
+    {
+        outNamesFor = kind;
+        fillOutputBox (outBox, kind == 1);
+    }
 
     fillInputBox (inBox, false);
     fillInputBox (refBox, true);
@@ -865,6 +873,10 @@ void EffectsPanel::timerCallback()
     if (++presetLookTicks >= timerHz)
     {
         presetLookTicks = 0;
+
+        // The interface opened or changed since the Output list was named: name it again (refresh does, 18 Dec 2026).
+        if (engine.isOpen() && (engine.isCQ() ? 1 : 0) != outNamesFor && ! outBox.isPopupActive())
+            refresh();
 
         if (! presetBox.isPopupActive() && presetsIn (presetFolder()) != presetFiles)
             refreshPresets();
