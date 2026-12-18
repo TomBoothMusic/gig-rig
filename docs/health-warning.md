@@ -155,7 +155,7 @@ The cause was not known when this was written. Three things were added so the re
   every audio program on Linux does. Refused, nothing changes and the line says why.
 
 The same night: on the rig **the interface always wins over the computer's own sound at a start** (and the app keeps looking
-for it for twenty seconds), a device picked by hand opens at the remembered buffer, and with nothing remembered at 128
+for it for twenty seconds, and since 18 Dec 2026, when nothing at all was there to open, it keeps looking every two seconds until an interface shows), a device picked by hand opens at the remembered buffer, and with nothing remembered at 128
 rather than the driver's own 512 (`AudioPanel::refreshDevices`, `rememberedBuffer`).
 
 ## The W1's spikes: found and cured (10 December 2026)

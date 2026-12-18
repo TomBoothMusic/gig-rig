@@ -9,6 +9,7 @@ namespace
 {
     constexpr int timerHz = 20;
     constexpr int startLooks = timerHz * 20;        // twenty seconds of looking for the interface after a start (Linux)
+    constexpr int laterLooks = timerHz * 2;         // after those: one look every two seconds for as long as nothing is open
     constexpr int noDeviceId = 1;          // ComboBox ids start at 1; the first entry is "audio off"
     constexpr int usbStereoMask = 0b00110000;
     constexpr double targetMs = 10.0;
@@ -139,6 +140,7 @@ AudioPanel::AudioPanel (AudioEngine& e)
         {
             // Picked by hand: at the buffer remembered, not the driver's own (512 on Linux), and its own only if it will not take that.
             startLooksLeft = 0;
+            keepLooking = false;
             const auto picked = choices[index];
             const int buffer = rememberedBuffer();
             openDevice (picked, buffer);
@@ -148,6 +150,8 @@ AudioPanel::AudioPanel (AudioEngine& e)
         }
         else
         {
+            startLooksLeft = 0;
+            keepLooking = false;        // "None (audio off)" picked by hand stays off
             reconnect.arm (false);
             engine.close();
             syncToEngine();
@@ -389,6 +393,10 @@ void AudioPanel::refreshDevices (bool openCQ)
 
         // The interface can take a few seconds to show after a restart (the app that just closed still held it): keep looking.
         startLooksLeft = found != nullptr && looksLikeInterface (found->deviceName) ? 0 : startLooks;
+
+        // And if it never shows in those seconds, the rig keeps looking while nothing is open (18 Dec 2026: the
+        // W1 started without the Scarlett, Tom plugged its lead in again, and the app found it but left it closed until a restart).
+        keepLooking = startLooksLeft > 0 && found == nullptr;
        #endif
 
         if (found != nullptr)
@@ -752,6 +760,16 @@ void AudioPanel::timerCallback()
                         openDevice (c, rememberedBuffer(), saved.rate);
                     break;
                 }
+        }
+
+        // Still nothing open: look again later, for as long as it takes (never over a device that is open, and never after
+        // "None (audio off)" or a device was picked by hand).
+        if (startLooksLeft == 0 && keepLooking)
+        {
+            if (engine.isOpen())
+                keepLooking = false;
+            else
+                startLooksLeft = laterLooks;
         }
     }
 

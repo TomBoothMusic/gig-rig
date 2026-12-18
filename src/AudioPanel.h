@@ -37,6 +37,7 @@ public:
 private:
     void timerCallback() override;
     int startLooksLeft = 0;         // timer ticks left of looking for the interface after a start (the rig only)
+    bool keepLooking = false;       // nothing was there at the start: keep looking until an interface is open
     void syncToEngine();
     void updateVerdict();
     void updateDropoutLine();
