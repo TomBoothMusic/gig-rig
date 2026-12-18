@@ -140,6 +140,7 @@ void EffectsRack::setRouting (int c, const Routing& r)
     s.route = r;
     s.route.trimDb = juce::jlimit (-36.0f, 24.0f, r.trimDb);
     pushRouting (c);
+    applyBass();        // the bass chain switched on by hand is heard (BassSwitch.h levelFor)
     dirty = true;
 }
 
@@ -712,10 +713,12 @@ void EffectsRack::applyBass()
     const auto roles = bassRoles();
     bassTaken.store (bassSet.on);
 
+    const bool byHand = roles.bass >= 0 && chains[(size_t) roles.bass].route.on;
+
     for (int c = 0; c < numChains; ++c)
     {
         auto& s = chains[(size_t) c];
-        s.bassTarget.store (bass::levelFor (c, bassSet, roles, bassOn, blendByPedals ? 1.0f : bassBlend));
+        s.bassTarget.store (bass::levelFor (c, bassSet, roles, bassOn, blendByPedals ? 1.0f : bassBlend, byHand));
         s.bassForce.store (bassSet.on && bassOn && c == roles.bass);
     }
 }
@@ -783,6 +786,9 @@ juce::String EffectsRack::bassText() const
       << ". Silenced while it plays: " << (guitars.isEmpty() ? juce::String ("nothing") : guitars.joinIntoString (", "))
       << ". Pedal brings back: " << nameOf (roles.blend) << (bassSet.blendChain == bass::automatic ? " (found by itself)" : " (picked)") << "\n";
     t << "  Now: " << (bassOn ? "BASS PLAYING, blend guitar at " + juce::String (juce::roundToInt (bassBlend * 100.0f)) + "%" : juce::String ("guitars")) << "\n";
+
+    if (chains[(size_t) roles.bass].route.on)
+        t << "  The " << nameOf (roles.bass) << " chain is switched on by hand: the bass is heard whether BASS is pressed or not. Switch the chain off for the BASS switch alone to bring it in.\n";
 
     for (int i = 0; i < numPedalAssigns; ++i)
         if (pedalAssign (i).sw == bass::bassSwitch)

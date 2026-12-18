@@ -518,6 +518,7 @@ and the end of `src/LooperSelfTest.cpp`.
 - **The BASS switch** (`docs/effects.md`, "The BASS switch"): SW 7 (pedal switch 9, CTL3) in every song mutes the guitar chains and
   brings the bass chain in; the expression pedal then brings ONE guitar back (heel nothing, toe full). The roles are plain logic
   in `src/BassSwitch.h`; `EffectsRack` gives each chain a gliding level (`bassTarget`/`bassNow`) instead of switching chains.
+  **The bass chain switched on by hand is heard, BASS pressed or not, and changes nothing for the guitars** (Tom, 19 Dec 2026, for fault finding; `bass::levelFor`'s `bassOnByHand`; checks); it stays off in Tom's rig.
   The guitar's level starts where the pedal sits when BASS is pressed. **The pedal's guitar keeps its own volume pedals under
   BASS and a guitar held silent is fed silence** (W1, build 567: with the volume pedals held at full and the level cut after the
   chain, the amp model played out unheard guitar at the let-go); a switched-off chain runs 0.25 s on silence before it stops, and

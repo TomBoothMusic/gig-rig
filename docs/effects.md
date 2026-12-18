@@ -215,6 +215,11 @@ the RC-600 (row 2, **SW 7**, which the RC-600 calls CTL3). Not tried on Tom's gu
 - **What a press does.** SW 7 in every song is the BASS switch. A press mutes the guitar chains and brings the bass chain in;
   a second press puts the guitars back and the bass out. The vocal and any other chain are never touched. Each chain glides
   in or out over 10 ms, so there is no click. A song load always starts with the bass out.
+- **The bass chain switched on by hand** (Tom, 19 Dec 2026): the bass chain's own on/off switch works like any other chain's.
+  Switched on, the bass is heard whether BASS is pressed or not, and the guitars are left as they are; BASS still mutes and
+  brings back the guitars. This is the way to find a fault when the chains are not as a song should have left them. The report's
+  BASS SWITCH part says when the chain is on by hand. For the switch alone to bring the bass in, the bass chain stays switched
+  off, which is how Tom's rig is set. (Until that day the bass chain was silent unless BASS was pressed, switched on or not.)
 - **Which chain is which** (`src/BassSwitch.h`, plain logic with its checks in `src/BassSwitchSelfTest.cpp`, part `bass`):
   the bass chain is the one picked on the switch's page, or else the first chain called "Bass", or else the first with the
   Bass9 copy in it, or else the first with the chord bass. The guitars are chains whose name says electric, acoustic or
