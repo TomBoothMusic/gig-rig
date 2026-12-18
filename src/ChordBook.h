@@ -231,6 +231,10 @@ public:
         double rating = 0.0;
     };
     /** The chord versions in a search page from ultimate-guitar.com, best rated first. Pure. */
+    /** How much of a fetched web page is kept. The site's pages were about 160 KB on 19 Dec 2026, and the first real
+        try on the rig computer failed because the launcher kept only its usual 64 KB. */
+    static constexpr int webPageLimit = 4 * 1024 * 1024;
+
     static bool resultsFromSearchPage (const juce::String& html, std::vector<WebResult>&, juce::String& error);
     /** Searches the site for a title on its own thread; webResults() then holds what came back and fetchNote() says. */
     juce::String searchWeb (const juce::String& words);

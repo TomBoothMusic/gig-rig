@@ -367,7 +367,7 @@ Songbook Pro: `src/ChordBook.*` (part `book`), `remote/book.js`, guide `docs/son
 transpose and capo, zoom, folders, setlists, a Songbook Pro backup import (Tom's own backup: 251 songs, 90 setlists, 6
 folders), and an Ultimate Guitar search and import. **The Ultimate Guitar half met the real site on 19 Dec 2026** (the W1
 fetched a search and a song page with the app's own command; every field was where the code looks, and one fault was mended:
-the site's key is the sounding key, so a chart's key is that less the capo). Mend `ChordBook::chartFromWebPage` /
+the site's key is the sounding key, so a chart's key is that less the capo; and build 602 cut every fetched page off at 64 KB, mended by `ChordBook::webPageLimit`). Mend `ChordBook::chartFromWebPage` /
 `resultsFromSearchPage` if the site's pages ever change. The PAGE switch
 works the songbook when it holds songs and the page turner card is off. Tom's first answers the same day are in: the scroll starts when
 a song opens, a song has its own key per setlist (from the backup too), and the SONG knob and the FX D / FX E screens follow the songbook. **Never commit a real song's words.**
