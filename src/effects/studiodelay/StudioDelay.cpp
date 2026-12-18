@@ -21,6 +21,7 @@ StudioDelay::StudioDelay()
     pDrive    = addParam ("drive",     "Drive",    "",   0.0f, 10.0f, 0.0f);
     pDiff     = addParam ("diff",      "Diff",     "",   0.0f, 10.0f, 0.0f);
     pDuck     = addParam ("duck",      "Duck",     "dB", 0.0f, 24.0f, 0.0f);
+    pWidth    = addParam ("width",     "Width",    "",   0.0f, 10.0f, 0.0f);     // 0 = mono, as before 18 Dec 2026's second round
 }
 
 double StudioDelay::targetSamples() const noexcept
@@ -29,9 +30,11 @@ double StudioDelay::targetSamples() const noexcept
     return std::clamp (s, 0.02, maxSeconds) * sampleRate();
 }
 
-void StudioDelay::onPrepare (double rate, int)
+void StudioDelay::onPrepare (double rate, int maxBlock)
 {
+    useSide (maxBlock);
     line.setMaxSamples ((int) ((maxSeconds + 0.02) * rate) + 256);
+    lineSide.setMaxSamples ((int) ((maxSeconds + 0.02) * rate) + 256);
     fadeLength = std::max (1, (int) (0.040 * rate));
 
     const double smearMs[3] { 4.3, 7.9, 13.1 };
@@ -40,6 +43,10 @@ void StudioDelay::onPrepare (double rate, int)
         auto& a = smear[(size_t) k];
         a.length = std::max (2, (int) std::lround (smearMs[k] * 0.001 * rate));
         a.line.setMaxSamples (a.length + 8);
+
+        auto& b = smearSide[(size_t) k];
+        b.length = a.length;
+        b.line.setMaxSamples (b.length + 8);
     }
 
     lastLowCut = lastHighCut = -1.0f;
@@ -51,6 +58,11 @@ void StudioDelay::onReset() noexcept
     line.clear();
     for (auto& a : smear) a.line.clear();
     loopLow.clear(); loopHigh.clear();
+    lineSide.clear();
+    for (auto& a : smearSide) a.line.clear();
+    loopLowSide.clear(); loopHighSide.clear();
+    sideOn = false;
+    sideClearAt = -1;
     lfo.phase = 0.0;
     tapA = tapB = targetSamples();
     fadeLeft = 0;
@@ -67,12 +79,14 @@ void StudioDelay::processChunk (float* const* ch, int numCh, int n) noexcept
     {
         lastLowCut = value (pLowCut);
         loopLow.set (rate, lastLowCut);
+        loopLowSide.set (rate, lastLowCut);
     }
 
     if (value (pHighCut) != lastHighCut)
     {
         lastHighCut = value (pHighCut);
         loopHigh.set (rate, lastHighCut);
+        loopHighSide.set (rate, lastHighCut);
     }
 
     // A new time starts a crossfade (one at a time; a later change waits for this one to end).
@@ -96,16 +110,63 @@ void StudioDelay::processChunk (float* const* ch, int numCh, int n) noexcept
     const double up = 1.0 - std::exp (-1.0 / (0.002 * rate)), down = 1.0 - std::exp (-1.0 / (0.15 * rate));
     const float glide = (float) (1.0 - std::exp (-1.0 / (0.01 * rate)));
 
+    // Width: a second set of repeats, every other one turned upside down, is the side signal (half of left minus right), so
+    // the first repeat is on the left, the second on the right, and so on (a ping-pong), while the two sides together are
+    // the mono repeats exactly. It runs only while Width is up; when Width comes back to 0 its line is emptied a piece per
+    // chunk, so the next time it starts from silence and never from old sound.
+    const float width = value (pWidth) * 0.1f;
+    float* side = nullptr;
+
+    // The main loop below is ONE loop, the same instructions at any Width; the side's own work is a second loop after it,
+    // from what the first noted for each sample. (With the side's work inside the main loop a compiler may build that loop
+    // twice, with and without, and nothing says the two round alike.)
+    constexpr int sideRoom = 64;
+    double readA[sideRoom], readB[sideRoom];
+    float fadeS[sideRoom], gains[sideRoom], dry[sideRoom];
+
+    if (width > 0.0f && n <= sideRoom)
+    {
+        if (sideClearAt < 0)
+        {
+            sideOn = true;
+            side = sideChunk();
+        }
+    }
+    else if (sideOn)
+    {
+        sideOn = false;
+        sideClearAt = 0;
+    }
+
+    if (sideClearAt >= 0)
+    {
+        constexpr int piece = 8192;
+        lineSide.clearPart (sideClearAt, piece);
+        sideClearAt += piece;
+
+        if (sideClearAt >= lineSide.size())
+        {
+            sideClearAt = -1;
+            for (auto& a : smearSide) a.line.clear();
+            loopLowSide.clear(); loopHighSide.clear();
+        }
+    }
+
     for (int i = 0; i < n; ++i)
     {
         const double m = modSamples * (1.0 + lfo.next (modHz, rate));
         float back = line.read (tapA + m);
+        const int at = i & (sideRoom - 1);
+        readA[at] = tapA + m;
+        readB[at] = tapB + m;
+        fadeS[at] = -1.0f;                                   // no fade at this sample
 
         if (fadeLeft > 0)
         {
             const float t = 1.0f - (float) fadeLeft / (float) fadeLength;
             const float s = 0.5f - 0.5f * std::cos (t * 3.14159265f);
             back += (line.read (tapB + m) - back) * s;
+            fadeS[at] = s;
             if (--fadeLeft == 0)
                 tapA = tapB;
         }
@@ -153,9 +214,36 @@ void StudioDelay::processChunk (float* const* ch, int numCh, int n) noexcept
         }
 
         const float out = x + wet * g * repeat;
+
+        gains[at] = g;
+        dry[at] = x;
+
         for (int c = 0; c < numCh; ++c)
             ch[c][i] = out;
     }
+
+    if (side != nullptr)
+        for (int i = 0; i < n; ++i)
+        {
+            float backSide = lineSide.read (readA[i]);
+            if (fadeS[i] >= 0.0f)
+                backSide += (lineSide.read (readB[i]) - backSide) * fadeS[i];
+
+            float rs = loopHighSide.run (loopLowSide.run (backSide, false), true);
+            float sm = rs;
+            for (auto& a : smearSide)
+                sm = a.run (sm, 0.6f);
+            if (diff > 0.0f)
+                rs += (sm - rs) * diff;
+            if (drive > 0.0f)
+                rs = std::tanh (rs * push) / push;
+
+            float inSide = dry[i] - fb * rs;                 // the other way round each time: left, right, left ...
+            if (std::abs (inSide) > 1.5f) inSide = 1.5f * std::tanh (inSide / 1.5f);
+            if (std::abs (inSide) < 1.0e-20f) inSide = 0.0f;
+            lineSide.write (inSide);
+            side[i] = width * wet * gains[i] * rs;
+        }
 
     setMeter (gainToDb (duckGain));
 }

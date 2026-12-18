@@ -546,6 +546,20 @@ GR.makeDemoRig = (data) =>
             });
 
             live.mix = { ch, gr: m.channels.map ((c, i) => c.on && c.strip.some ((b) => b.on && /comp|la2a/.test (b.type)) ? -Math.min (9, ch[i] * 12) : 0), out, fx, limit: out[0][0] > 0.9 ? -1.5 : 0, guard: false };
+
+            // Dynamic EQ: a pretend sound that comes and goes over each dynamic bell's Thresh, so its moving line can be seen.
+            const dyn = [];
+            const dynOf = (w, i, block) =>
+            {
+                if (! block || ! block.on || block.type !== 'mixeq') return;
+                const rng = [1, 2, 3, 4, 5, 6].map ((b) => Number (block.v['b' + b + 'rng']) || 0);
+                if (! rng.some (Boolean) || ! m.on) return;
+                dyn.push ({ w, i, db: rng.map ((r, b) => Math.round (r * Math.pow (Math.max (0, Math.sin (t / (520 + 90 * b) + b)), 2) * 10) / 10) });
+            };
+            m.channels.forEach ((c, i) => dynOf ('ch', i, (c.strip || []).find ((b) => b.type === 'mixeq')));
+            m.outputs.forEach ((o, i) => dynOf ('out', i, (o.chain || []).find ((b) => b.type === 'mixeq')));
+            m.fx.forEach ((e, i) => dynOf ('fx', i, (e.eq || [])[0]));
+            if (dyn.length) live.mix.dyn = dyn;
         }
 
         // The EQ curve's live picture: a pretend sound for the channel or output being looked at, lifted

@@ -68,6 +68,33 @@ namespace
                 return (double) i / rate;
         return 99.0;
     }
+
+    /** Runs the effect in blocks of 64 and gives its two sides: the sound through the chain plus and minus its side signal (Width). */
+    struct Sides { std::vector<float> left, right, mid; bool any = false; };
+    Sides sidesOf (Effect& fx, const std::vector<float>& x)
+    {
+        Sides s;
+        s.mid = x;
+        s.left.resize (x.size());
+        s.right.resize (x.size());
+
+        for (size_t at = 0; at < x.size(); at += 64)
+        {
+            const int n = (int) std::min<size_t> (64, x.size() - at);
+            float* p = s.mid.data() + at;
+            fx.process (&p, 1, n);
+            const float* sd = fx.side();
+            s.any = s.any || sd != nullptr;
+
+            for (int i = 0; i < n; ++i)
+            {
+                s.left[at + (size_t) i] = p[i] + (sd != nullptr ? sd[i] : 0.0f);
+                s.right[at + (size_t) i] = p[i] - (sd != nullptr ? sd[i] : 0.0f);
+            }
+        }
+
+        return s;
+    }
 }
 
 void hallChecks (const Check& check)
@@ -192,6 +219,65 @@ void hallChecks (const Check& check)
                                                   + num (db (during / before)) + " dB against just before)");
         fx->setParam ("space", 0.0f);
         fx->setParam ("size", 5.0f);
+    }
+
+    // ---- Width (stereo, second round 18 Dec 2026): 0 is the mono reverb with no side signal at all; turned up, the two sides
+    //      differ, are as loud as each other, and together are still the mono reverb to the last sample ----
+    {
+        auto fresh = makeEffect ("hall");       // every setting where it starts
+        fresh->prepare (rate, 64);
+        auto* const fx = fresh.get();
+        fx->setParam ("reverb", 10.0f);
+        fx->setParam ("width", 0.0f);
+        fx->reset();
+        auto x = noise (1.0, 0.1, 7);
+        x.resize ((size_t) (2.0 * rate), 0.0f);
+        const auto mono = sidesOf (*fx, x);
+
+        // A second reverb for Width up, so both start from the same place in their delay lines: a line read between two samples
+        // rounds by where its writing has got to, so one reverb played twice is the same sound only to about 150 dB under
+        // (the Windows build of 18 Dec 2026 failed on exactly that; on Linux the two happened to fall alike).
+        auto second = makeEffect ("hall");
+        second->prepare (rate, 64);
+        second->setParam ("reverb", 10.0f);
+        second->setParam ("width", 10.0f);
+        second->reset();
+        const auto wide = sidesOf (*second, x);
+
+        double sumGap = 0.0, lr = 0.0, ll = 0.0, rr = 0.0;
+        for (size_t i = 0; i < x.size(); ++i)
+        {
+            sumGap = std::max (sumGap, (double) std::abs (wide.mid[i] - mono.mid[i]));
+            const double l = wide.left[i] - x[i], r = wide.right[i] - x[i];
+            lr += l * r; ll += l * l; rr += r * r;
+        }
+
+        const double alike = lr / std::sqrt (std::max (ll * rr, 1.0e-30));
+        check (! mono.any && mono.left == mono.mid, "hall: Width at 0 is the mono reverb and makes no side signal");
+        check (wide.any && sumGap == 0.0, "hall: with Width up, the two sides together are the mono reverb to the last sample");
+        check (std::abs (alike) < 0.35 && std::abs (db (std::sqrt (ll / rr))) < 2.0,
+               "hall: at full Width the left and right reverbs are different sounds, as loud as each other (alike " + num (alike, 2)
+               + " where 1 is the same sound, left " + num (db (std::sqrt (ll / rr))) + " dB against right)");
+
+        // Width moved while it rings: no click on either side.
+        fx->setParam ("width", 0.0f);
+        fx->reset();
+        const auto tone = sine (330.0, 1.5, 0.3, rate);
+        auto a = sidesOf (*fx, std::vector<float> (tone.begin(), tone.begin() + (long) (0.8 * rate)));
+        fx->setParam ("width", 10.0f);
+        auto b = sidesOf (*fx, std::vector<float> (tone.begin() + (long) (0.8 * rate), tone.begin() + (long) (1.1 * rate)));
+        fx->setParam ("width", 0.0f);
+        auto c = sidesOf (*fx, std::vector<float> (tone.begin() + (long) (1.1 * rate), tone.end()));
+        a.left.insert (a.left.end(), b.left.begin(), b.left.end());
+        a.left.insert (a.left.end(), c.left.begin(), c.left.end());
+        double jump = 0.0, usual = 0.0;
+        for (size_t i = (size_t) (0.5 * rate); i + 1 < a.left.size(); ++i)
+        {
+            const double step = std::abs ((a.left[i + 1] - tone[i + 1]) - (a.left[i] - tone[i]));
+            (i < (size_t) (0.79 * rate) ? usual : jump) = std::max (i < (size_t) (0.79 * rate) ? usual : jump, step);
+        }
+        check (jump < usual * 3.0, "hall: Width turned up and down while it rings never clicks (the biggest step in the left reverb is "
+                                   + num (jump / usual, 2) + " times the biggest before Width moved)");
     }
 
     // ---- everything at full with a loud held note stays under control ----

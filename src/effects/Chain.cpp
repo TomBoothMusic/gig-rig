@@ -215,6 +215,7 @@ void Chain::prepare (double sampleRate, int maxBlockSize)
     fadeLength = std::max (1, (int) std::lround (rate * 0.010));
     wet.assign ((size_t) maxBlock, 0.0f);
     old.assign ((size_t) maxBlock, 0.0f);
+    sideOld.assign ((size_t) maxBlock, 0.0f);
 
     freeAll();
     live = latest = build (current);
@@ -344,7 +345,7 @@ int Chain::latencySamples() const
 }
 
 //==============================================================================
-void Chain::runBuilt (Built& b, float* buffer, int n, int from) noexcept
+void Chain::runBuilt (Built& b, float* buffer, int n, int from, float* side) noexcept
 {
     const float step = 1.0f / (float) fadeLength;
     const bool tapping = tapTo != nullptr && &b == live;
@@ -372,6 +373,15 @@ void Chain::runBuilt (Built& b, float* buffer, int n, int from) noexcept
         if (s.mix == 1.0f && target == 1.0f)
         {
             s.fx->process (&buffer, 1, n);
+
+            if (side != nullptr)
+                if (const float* sd = s.fx->side())
+                {
+                    for (int i = 0; i < n; ++i)
+                        side[i] += sd[i];
+                    sideHeard = true;
+                }
+
             continue;
         }
 
@@ -383,10 +393,15 @@ void Chain::runBuilt (Built& b, float* buffer, int n, int from) noexcept
         if (s.mix == 0.0f && target == 0.0f)
             continue;
 
+        const float* sd = side != nullptr ? s.fx->side() : nullptr;
+        sideHeard = sideHeard || sd != nullptr;
+
         for (int i = 0; i < n; ++i)
         {
             s.mix = target > s.mix ? std::min (target, s.mix + step) : std::max (target, s.mix - step);
             buffer[i] += (w[i] - buffer[i]) * s.mix;
+            if (sd != nullptr)
+                side[i] += sd[i] * s.mix;       // the side signal fades with the effect
         }
     }
 
@@ -436,6 +451,10 @@ void Chain::process (float* buffer, int n) noexcept
     if (tapTo != nullptr && (live == nullptr || tapAt <= 0 || tapAt >= (int) live->slots.size()))
         std::memcpy (tapTo, buffer, sizeof (float) * (size_t) n);
 
+    sideHeard = false;
+    if (sideTo != nullptr)
+        std::memset (sideTo, 0, sizeof (float) * (size_t) n);
+
     if (live == nullptr)
         return;
 
@@ -447,21 +466,28 @@ void Chain::process (float* buffer, int n) noexcept
 
     if (fading == nullptr)
     {
-        runBuilt (*live, buffer, n);
+        runBuilt (*live, buffer, n, 0, sideTo);
         return;
     }
+
+    // An old set's side signal is collected apart and faded as the old set's own sound is.
+    float* const sideWas = sideTo != nullptr ? sideOld.data() : nullptr;
+    if (sideWas != nullptr)
+        std::memset (sideWas, 0, sizeof (float) * (size_t) n);
 
     if (tailFrom < 0)
     {
         // Change-over: old set and new set side by side, fading from one to the other.
         std::memcpy (old.data(), buffer, sizeof (float) * (size_t) n);
-        runBuilt (*fading, old.data(), n);
-        runBuilt (*live, buffer, n);
+        runBuilt (*fading, old.data(), n, 0, sideWas);
+        runBuilt (*live, buffer, n, 0, sideTo);
 
         for (int i = 0; i < n; ++i)
         {
             const float t = std::min (1.0f, (float) fadePos++ / (float) fadeLength);
             buffer[i] = old[(size_t) i] + (buffer[i] - old[(size_t) i]) * t;
+            if (sideWas != nullptr)
+                sideTo[i] = sideWas[i] + (sideTo[i] - sideWas[i]) * t;
         }
 
         if (fadePos >= fadeLength)
@@ -504,8 +530,8 @@ void Chain::process (float* buffer, int n) noexcept
         std::memset (old.data(), 0, sizeof (float) * (size_t) n);
     }
 
-    runBuilt (*fading, old.data(), n, tailFrom);
-    runBuilt (*live, buffer, n);
+    runBuilt (*fading, old.data(), n, tailFrom, sideWas);
+    runBuilt (*live, buffer, n, 0, sideTo);
 
     // Ends: by itself once it has been quiet for 0.3 s; faded over the last second of its
     // longest time; or faded in 10 ms because another change is waiting for its turn.
@@ -526,6 +552,8 @@ void Chain::process (float* buffer, int n) noexcept
         const float o = old[(size_t) i] * tailGain;
         loudest = std::max (loudest, std::abs (o));
         buffer[i] = buffer[i] * t + o;
+        if (sideWas != nullptr)
+            sideTo[i] = sideTo[i] * t + sideWas[i] * tailGain;
     }
 
     fadePos = std::min (fadePos, fadeLength);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "AudioEngine.h"
@@ -180,11 +181,14 @@ private:
     // gives way to the curve, with the picked point's Freq, Gain and Q beside it.
     void buildEqCurve (const fx::SlotModel& slot, int blockIndex);
     void syncEqSide();
+    /** The setting id of a bell's dynamics (which: 0 Thresh, 1 Range, 2 Att, 3 Rel, 4 Ratio), empty for a shelf or a cut. */
+    static std::string eqDynId (int point, int which);
     std::unique_ptr<EqCurveView> eqView;
     juce::ComboBox* eqPointBox = nullptr;
     juce::Slider* eqFreq = nullptr;
     juce::Slider* eqGain = nullptr;
     juce::Slider* eqQ = nullptr;
+    std::array<juce::Slider*, 5> eqDyn {};     // a bell's dynamics: Thresh, Range, Att, Rel, Ratio (18 Dec 2026)
     juce::TextButton* eqFlat = nullptr;
     int eqRta = 2;                  // 0 off, 1 pre (before the EQ), 2 post: remembered while the app is open
     int eqFlatArmed = 0;            // ticks left in which a second press of Flat does it

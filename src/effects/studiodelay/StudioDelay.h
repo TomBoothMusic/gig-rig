@@ -25,7 +25,13 @@ namespace gigrig::fx
         from about -20 dB on the way in, none under -40 dB.
 
     Mix is the amount; the dry sound always passes at full level, so the mixer can take it away and keep
-    only the repeats. Mono, like every chain and mixer effect for now. No delay on the dry sound. */
+    only the repeats. No delay on the dry sound.
+
+    Width (second round, 18 Dec 2026, Tom: "Lets do stereo verbs and delays"): 0, where it starts, is the mono
+    delay exactly as it was. Turned up, the repeats go left, right, left (a ping-pong), further apart the
+    higher it is. The two sides together are always the mono repeats, so a wedge, a fill or a mono main mix
+    never changes with Width (Effect::side). Only a mixer effect slot uses it; in an instrument chain (mono)
+    Width does nothing but cost a little. */
 class StudioDelay final : public Effect
 {
 public:
@@ -57,7 +63,7 @@ private:
         }
     };
 
-    int pFollow, pDivision, pTime, pFeedback, pMix, pLowCut, pHighCut, pMod, pModRate, pDrive, pDiff, pDuck;
+    int pFollow, pDivision, pTime, pFeedback, pMix, pLowCut, pHighCut, pMod, pModRate, pDrive, pDiff, pDuck, pWidth;
     DelayLine line;
     Lfo lfo;
     /** The repeats' two filters: the kind that stays smooth while its frequency moves (a state variable filter), 12 dB per octave. */
@@ -84,6 +90,13 @@ private:
     float lastLowCut = -1.0f, lastHighCut = -1.0f;
     double env = 0.0;                // how loud the sound coming in is (for Duck)
     float duckGain = 1.0f;
+
+    // Width: the second set of repeats (see processChunk).
+    DelayLine lineSide;
+    Cut loopLowSide, loopHighSide;
+    std::array<AllPass, 3> smearSide;
+    bool sideOn = false;
+    int sideClearAt = -1;            // emptying the side's line: how far it has got (-1 = not emptying)
 };
 
 } // namespace gigrig::fx

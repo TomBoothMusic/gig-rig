@@ -477,7 +477,13 @@ in the report counts hits heard and hits taken as muted. Ids `thresh`, `sens`, `
 `bNatk`, `bNrel`, `bNrat` (Tom: per band, inside the one EQ). **Range 0 is the plain bell, sample for sample, and is where every band starts and every
 older file reads** (a check); the curve's sums in the three files are untouched (the page's dashed line is the same sums at Gain + Range). Effects `hall`
 and `studiodelay` are the last two of `mixerFxChoices` (**only add at the end**; the page's copy is `GR.mixFxTypes`, keep in step), picked on a mixer
-effect's page (`mix.fx` key `type`). Mono on purpose (Tom: stereo later). Ids: never rename, only add at the end.
+effect's page (`mix.fx` key `type`). Ids: never rename, only add at the end. **Second round the same day** (Tom: "a visual line to show what
+it's doing", "stereo everywhere except when output channels are in mono"): the curve's amber **moving line** is the same sums at Gain + how far
+each dynamic bell has moved (`Mixer::eqDynamicDb`, message thread only; live `mix.dyn` lists only EQs with a dynamic band; the laptop's Mixer
+tab has the Dyn sliders and the same lines). **Width** on `hall` and `studiodelay` (id `width`, 0 where it starts): chains stay mono; a stereo
+effect keeps half the difference of its sides as a side signal (`Effect::side`, `Chain::setSide`) that `Mixer::process` adds only to outputs
+that are not mono. **Width at 0 makes no side signal and not one sample more is worked on; the two sides together are the mono effect to the
+last sample, so a mono output plays exactly what it plays at Width 0** (checks in the two effects' own files and part `mixer`).
 
 **Checks every effect must pass (in the self-test, so CI enforces them)**
 

@@ -152,6 +152,12 @@ GR.eqCurve = (key, block, o, rta) =>
     const grid = s ('g', { class: 'eq-grid' }), fill = s ('path', { class: 'eq-fill' }), line = s ('path', { class: 'eq-line' }), dots = s ('g');
     // A dynamic band's reach (18 Dec 2026): a dashed line where the curve goes when every dynamic band has moved as far as its Range.
     const reach = s ('path', { class: 'eq-reach' });
+    // Where the dynamic bands are right now (second round, 18 Dec 2026, Tom: "a visual line to show what it's doing, like a
+    // typical dynamic EQ band on a plugin"): a bright line that leaves the curve as a band works and comes back as it lets go,
+    // with the gap between the two shaded. The rig says how far each band has moved (live mix.dyn); the sums are the curve's own.
+    const moveFill = s ('path', { class: 'eq-move-fill' }), moveLine = s ('path', { class: 'eq-move' });
+    const dynAt = (o && o.dyn) || rta;
+    const moved = { want: null, now: [0, 0, 0, 0, 0, 0], at: 0, drawn: false };
     // The live picture's four parts, behind the curve: the body (filled with a fade that is fixed to the graph, so loud is
     // bright and quiet is faint), its edge, the quick line and the peak line.
     const fade = s ('linearGradient', { id: 'eq-live-fade', gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: 0, y2: 1 });
@@ -162,7 +168,7 @@ GR.eqCurve = (key, block, o, rta) =>
           liveQuick = s ('path', { class: 'eq-live-quick' }), livePeak = s ('path', { class: 'eq-live-peak' });
     const live = s ('g', { class: 'eq-live' });
     live.append (liveBody, liveEdge, livePeak, liveQuick);
-    svg.append (defs, grid, live, fill, reach, line, dots);
+    svg.append (defs, grid, live, fill, reach, moveFill, line, moveLine, dots);
     const readout = h ('div', { class: 'eq-readout' });
 
     // The three figures above the graph are buttons for the Adjust knob (Tom, 9 Dec 2026: Freq, Gain and Q must be in reach
@@ -488,9 +494,80 @@ GR.eqCurve = (key, block, o, rta) =>
         livePeak.setAttribute ('d', peakOn ? trace (shown.peak) : '');
     };
 
-    /** The rig's news: asks it to keep looking, and takes in its two pictures. */
+    /** The dynamic bands' moving line: glides towards the rig's newest figures and draws the curve as it stands this moment. */
+    const paintMove = (t) =>
+    {
+        const secs = Math.min (0.25, Math.max (0, (t - moved.at) / 1000));
+        moved.at = t;
+        const want = moved.want || [0, 0, 0, 0, 0, 0];
+        const ease = 1 - Math.exp (-secs / 0.035);
+        let any = false;
+        const far = Object.assign ({}, v);
+        let bell = 0;
+
+        bands.forEach ((b) =>
+        {
+            if (b.kind !== 'bell') return;
+            const k = bell++;
+            const to = rangeOf (b) ? (want[k] || 0) : 0;
+            moved.now[k] += (to - moved.now[k]) * ease;
+            if (Math.abs (moved.now[k]) < 0.05 && ! to) moved.now[k] = 0;
+            if (Math.abs (moved.now[k]) >= 0.05) { any = true; far[b.g] = GR.clamp (v[b.g] + moved.now[k], -30, 30); }
+        });
+
+        if (! any)
+        {
+            if (moved.drawn) { moveLine.setAttribute ('d', ''); moveFill.setAttribute ('d', ''); moved.drawn = false; }
+            return;
+        }
+
+        const still = GR.eqResponse (v, curveFreqs, rate), r = GR.eqResponse (far, curveFreqs, rate);
+        const pt = (g, i) => xOf (curveFreqs[i]).toFixed (1) + ' ' + yOf (g).toFixed (1);
+        // Only where the two curves part: the amber line is drawn over the stretch a band has moved, not over the whole EQ.
+        let d = '', shade = '', from = -1;
+        const close = (to) =>
+        {
+            let back = '';
+            for (let i = to; i >= from; i--) back += 'L' + pt (still[i], i);
+            let along = '';
+            for (let i = from; i <= to; i++) along += (i === from ? 'M' : 'L') + pt (r[i], i);
+            d += along;
+            shade += along + back + 'Z';
+            from = -1;
+        };
+        for (let i = 0; i < r.length; i++)
+        {
+            const apart = Math.abs (r[i] - still[i]) > 0.08;
+            if (apart && from < 0) from = Math.max (0, i - 1);
+            if (! apart && from >= 0) close (i);
+        }
+        if (from >= 0) close (r.length - 1);
+        moveLine.setAttribute ('d', d);
+        moveFill.setAttribute ('d', shade);
+        moved.drawn = true;
+    };
+
+    const paintAll = (t) => { if (rta) paintLive (t); if (dynAt) paintMove (t); };
+    const startPainting = () =>
+    {
+        painter = { svg, paint: paintAll };
+        if (! painting) painting = requestAnimationFrame (paintLoop);
+    };
+
+    /** The rig's news: asks it to keep looking, and takes in its two pictures and how far the dynamic bands have moved. */
     const drawLive = (l) =>
     {
+        if (dynAt && bands.some (rangeOf))
+        {
+            const all = (l && l.mix && l.mix.dyn) || [];
+            const mine = all.find ((d) => d.w === dynAt.where && d.i === dynAt.i);
+            moved.want = mine ? mine.db : null;
+            GR.liveQuickUntil = performance.now() + 600;         // the news more often while a dynamic band is on the screen
+            startPainting();
+        }
+        else
+            moved.want = null;
+
         if (! rta) return;
         ask (rta, mode, Date.now());
         if (mode !== 'off') GR.liveQuickUntil = performance.now() + 600;       // the page's own loop asks for the news more often meanwhile
@@ -511,11 +588,10 @@ GR.eqCurve = (key, block, o, rta) =>
         shown.per = r.perOctave || 6;
         shown.low = r.lowHz || 20;
 
-        painter = { svg, paint: paintLive };
-        if (! painting) painting = requestAnimationFrame (paintLoop);
+        startPainting();
     };
 
-    if (rta) { GR.onLive = drawLive; drawLive (GR.live); }
+    if (rta || dynAt) { GR.onLive = drawLive; drawLive (GR.live); }
 
     // ---- under the graph: the picked band, big enough for a finger
     const b = bands[picked];

@@ -978,6 +978,7 @@ function fxItems (f)
     const set = (key, value) => GR.sendValue ('fx' + f + key, { op: 'mix.fx', f, key, value });
 
     return e.eq.map ((b, i) => blockItem ('mfxeq' + f + '.' + i, b, {
+        dyn: { where: 'fx', i: f },
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'fxeq', i: f, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('mfxeqp' + f + '.' + i + id, { op: 'mix.param', where: 'fxeq', i: f, slot: i, id, value }),
     })).concat (e.effect.map ((b, i) => blockItem ('mfx' + f + '.' + i, b, {

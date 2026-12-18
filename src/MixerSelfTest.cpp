@@ -722,6 +722,56 @@ void runMixerSelfTest (const Check& check)
         check (leaks.isEmpty(), "mixer: each of the " + juce::String ((int) mixerFxChoices().size()) + " reverbs and delays a mixer effect can hold gives only its wet sound on a send, none of the dry"
                                 + (leaks.isEmpty() ? juce::String() : ": WRONG for " + leaks.joinIntoString (", ")));
 
+        // Width (second round, 18 Dec 2026, Tom: "stereo everywhere except when output channels are in mono"): a stereo output
+        // hears the hall reverb and the studio delay different on its two sides; an output that is one signal plays exactly what
+        // it played with Width at 0, to the last sample; the two sides of the stereo output together are still the mono effect.
+        {
+            juce::StringArray wrong;
+            juce::String said;
+
+            for (const char* type : { "hall", "studiodelay" })
+            {
+                const auto play = [type] (float width, bool mainMono)
+                {
+                    Bench b;
+                    auto s = bareSetup();
+                    s.channel[0].on = true;
+                    s.channel[0].fxDb[0] = 0.0f;
+                    s.channel[0].faderDb = 0.0f;       // the sends are after the fader
+                    s.fx[0].on = true;
+                    s.fx[0].effect.slots = { { type, true, { { "mix", 100.0f }, { "reverb", 10.0f }, { "follow", 0.0f }, { "time", 120.0f }, { "feedback", 60.0f }, { "width", width } }, {} } };
+                    s.fx[0].returnDb = 0.0f;
+                    s.fx[0].monDb = { 0.0f, mixOffDb };
+                    s.output[0].mono = mainMono;
+                    s.output[1].mono = true;
+                    b.engine.mixer().setAll (s);
+                    b.engine.mixer().setOn (true);
+                    b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket && (t / 9600) % 3 == 0 ? tone (330.0, 0.2, t, b.rate) : 0.0f; };
+                    b.run (2.0);
+                    return std::array<std::vector<float>, 3> { b.last (4, 1.5), b.last (5, 1.5), b.last (2, 1.5) };       // the main mix leaves on returns 5 and 6, monitor 1 on return 3
+                };
+
+                const auto narrow = play (0.0f, false), wide = play (10.0f, false), wideMono = play (10.0f, true);
+                double apart = 0.0, sumGap = 0.0, loud = 0.0;
+                for (size_t i = 0; i < wide[0].size(); ++i)
+                {
+                    apart = std::max (apart, (double) std::abs (wide[0][i] - wide[1][i]));
+                    sumGap = std::max (sumGap, (double) std::abs ((wide[0][i] + wide[1][i]) - (narrow[0][i] + narrow[1][i])));
+                    loud = std::max (loud, (double) std::abs (narrow[0][i]));
+                }
+
+                const bool ok = narrow[0] == narrow[1] && loud > 0.01 && apart > 0.01 && sumGap < 2.0e-6
+                                && wide[2] == narrow[2] && wideMono[0] == narrow[0] && wideMono[1] == narrow[1];
+                if (! ok)
+                    wrong.add (type);
+                said << (said.isEmpty() ? "" : "; ") << type << ": the sides differ by up to " << juce::String (apart, 3) << " with the main mix peaking at " << juce::String (loud, 3)
+                     << ", and together are within " << juce::String (sumGap * 1.0e6, 2) << " millionths of full level of the mono effect";
+            }
+
+            check (wrong.isEmpty(), "mixer: with Width up a stereo main mix hears the hall reverb and the studio delay in stereo, while a mono wedge and a mono main mix play exactly what they play at Width 0 ("
+                                    + said + ")" + (wrong.isEmpty() ? juce::String() : ": WRONG for " + wrong.joinIntoString (", ")));
+        }
+
         const auto wetLevels = [] (float lowCut, float highCut)
         {
             Bench b;

@@ -1007,7 +1007,10 @@ controls (the chorus is a light blue pedal with Rate and Depth, the tape delay a
   `live.mix.olim[output]` is each output's limiter (10 Dec 2026), drawn as a row of ten lamps on the
   limiter's face (`ladder` in `remote/gear.js`), marked 1 to 20 dB; on the main output it shows the
   break music's own copy of the limiter too, whichever is turning down further;
-  `live.mix.gr[channel]` is a channel's three together, for the thin bar on its strip. All are
+  `live.mix.gr[channel]` is a channel's three together, for the thin bar on its strip.
+  `live.mix.dyn` (18 Dec 2026, the dynamic bands' moving line) is a list of `{ w: "ch" | "out" | "fx", i, db: [six] }`, one for
+  each EQ that is on and has a bell with a Range: how far each of its six bells has moved from its Gain just now. It is left
+  out when no EQ has one. `remote/eq-curve.js` draws the curve at Gain + those figures in amber (`paintMove`). All are
   dB at or below zero. (Until 7 Dec 2026 `gr` went out above zero, so on a real rig no meter on
   the page moved; the demo's pretend figures were the right way up, which hid it. Tom's step
   129.) A mixer effect's compressor has no figure yet, so its needle rests. The

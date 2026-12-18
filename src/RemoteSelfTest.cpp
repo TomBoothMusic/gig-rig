@@ -336,6 +336,31 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             check (hall && same && refused && delay, "remote: a mixer effect's type is picked from the page (the hall reverb, the studio delay); a pedal such as the Klon is refused");
         }
 
+        // The dynamic bands' moving line (second round, 18 Dec 2026): the live data lists an EQ only while one of its bells has a
+        // Range, with a figure for each of the six bells; an EQ with none, or one switched off, is not listed, so nothing more is sent.
+        {
+            const bool wasOn = mixer.isOn();
+            const auto before = mixer.setup().channel[2];
+            mixer.setOn (true);
+            const auto listed = [&api]
+            {
+                const auto dyn = api.live()["mix"]["dyn"];
+                for (int k = 0; k < dyn.size(); ++k)
+                    if (dyn[k]["w"].toString() == "ch" && (int) dyn[k]["i"] == 2)
+                        return dyn[k]["db"].size();
+                return -1;
+            };
+            const juce::String slot (stripEq);
+            const bool none = listed() < 0;
+            const bool on = fine (cmd ("{\"op\":\"mix.param\",\"where\":\"ch\",\"i\":2,\"slot\":" + slot + ",\"id\":\"on\",\"value\":true}"))
+                             && fine (cmd ("{\"op\":\"mix.param\",\"where\":\"ch\",\"i\":2,\"slot\":" + slot + ",\"id\":\"b3rng\",\"value\":-6}"));
+            const int with = listed();
+            const bool off = fine (cmd ("{\"op\":\"mix.param\",\"where\":\"ch\",\"i\":2,\"slot\":" + slot + ",\"id\":\"b3rng\",\"value\":0}")) && listed() < 0;
+            mixer.setChannel (2, before);
+            mixer.setOn (wasOn);
+            check (none && on && with == 6 && off, "remote: the live data lists an EQ's six dynamic bells only while one has a Range (for the curve's moving line), and nothing for an EQ without");
+        }
+
         // Mute inputs (5 Dec 2026): for a set break, from the page. It needs the mixer on, and touches no channel's own mute.
         {
             const bool wasOn = mixer.isOn();
