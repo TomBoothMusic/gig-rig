@@ -19,6 +19,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SOURCE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 RIG_HOME="${GIGRIG_HOME:-$HOME/gigrig}"
 
+ALL_ARGS=("$@")
 RESTART="ask"
 TAG=""
 while [ $# -gt 0 ]; do
@@ -36,9 +37,17 @@ before="$(basename "$(readlink "$RIG_HOME/current" 2>/dev/null || echo none)")"
 echo "Gig Rig update. Running now: $before"
 
 # The scripts and guides first, so a newer build is installed by the installer made for it.
-if [ -d "$SOURCE_DIR/.git" ]; then
+if [ -d "$SOURCE_DIR/.git" ] && [ -z "${GIGRIG_UPDATE_AGAIN:-}" ]; then
+    self_before="$(cksum < "${BASH_SOURCE[0]}")"
     if git -C "$SOURCE_DIR" pull --ff-only --quiet 2>/dev/null; then
         echo "   The scripts and guides are up to date."
+
+        # The pull may have changed this very script while it runs (18 Dec 2026: the W1 then finished the update with its
+        # old self). Start the new one from the top, once: the marker stops it going round.
+        if [ "$(cksum < "${BASH_SOURCE[0]}")" != "$self_before" ]; then
+            echo "   This updater itself changed: starting the new one."
+            GIGRIG_UPDATE_AGAIN=1 exec "${BASH_SOURCE[0]}" ${ALL_ARGS[@]+"${ALL_ARGS[@]}"}
+        fi
     else
         echo "   NOTE: could not fetch newer scripts (no internet, or this copy was changed by hand). Carrying on with the ones here."
     fi
