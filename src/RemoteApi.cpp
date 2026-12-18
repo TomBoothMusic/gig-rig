@@ -3580,6 +3580,7 @@ juce::var RemoteApi::command (const juce::var& c)
                 r->setProperty ("peak", d.peak);
                 r->setProperty ("starts", d.starts);
                 r->setProperty ("crash", d.crashes);
+                r->setProperty ("test", d.test);
                 rows.add (juce::var (r));
             }
         }
@@ -3588,6 +3589,30 @@ juce::var RemoteApi::command (const juce::var& c)
         o->setProperty ("days", rows);
         logAnswer = juce::var (o);
         error = {};
+    }
+    else if (op == "screens.send")      // the Switch screens tab's tick, from afar (so the board's screens can be tested with nobody at the window)
+    {
+        if (screensSend == nullptr)
+            error = "The switch screens are not running in this window.";
+        else
+        {
+            answer = screensSend ((bool) c.getProperty ("on", false));
+            error = {};
+        }
+    }
+    else if (op == "health.testDay")    // a day of deliberate crashes and restarts is left out of the Trend (18 Dec 2026); its counts stay
+    {
+        const auto day = c.getProperty ("d", juce::var()).toString();
+        const bool dated = day.isEmpty() || (day.length() == 10 && day.containsOnly ("0123456789-"));
+
+        if (healthLog == nullptr)
+            error = "The health history is not running in this window.";
+        else if (! dated)
+            error = "A day is written like 2026-12-18.";
+        else if (! healthLog->markTest (juce::Time::currentTimeMillis(), day, (bool) c.getProperty ("on", true)))
+            error = "The rig did not run on that day.";
+        else
+            error = {};
     }
     else if (op == "health.test")       // shows the warning chip for ten seconds with the word TEST; nothing is counted
     {

@@ -2037,7 +2037,9 @@ juce::String AudioEngine::dropoutText() const
                                            : mode == PlayThrough::straight ? "each input to its own return"
                                                                            : "inputs 1 to 10 mixed to the USB stereo channel")
            + (guardTripped.load() ? "  (SWITCHED OFF BY THE FEEDBACK GUARD)" : ""));
-    add ("Dropout watch, running for " + juce::String (seconds / 60) + " min " + juce::String (seconds % 60) + " s:");
+    add (device == nullptr && ! simulated
+           ? juce::String ("Dropout watch, not running (no audio device is open):")        // was "running for 29959255 min": the watch's clock starts at an open
+           : "Dropout watch, running for " + juce::String (seconds / 60) + " min " + juce::String (seconds % 60) + " s:");
     add ("  Dropouts counted by the driver: "
            + (stats.driverDropouts < 0 ? juce::String ("not reported") : juce::String (stats.driverDropouts)));
     add ("  Late blocks of audio: " + juce::String (stats.lateCallbacks)

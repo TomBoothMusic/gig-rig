@@ -142,6 +142,9 @@ void SwitchScreensPanel::timerCallback()
     using Tone = StatusRow::Tone;
     const auto st = screens.settings();
 
+    if (onBox.getToggleState() != st.send)      // switched from afar (order screens.send): the tick follows, so the next change here keeps it
+        showSettings();
+
     if (! st.send)
         status.set (Tone::neutral, "OFF", "Nothing is sent to the board", "The pictures below still follow the rig. The controller shows its own sample pages.");
     else if (screens.controllerAnswering())

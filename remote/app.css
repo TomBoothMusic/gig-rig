@@ -1573,6 +1573,7 @@ html.rail .clock { font-size: 18px; }
 .hist { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 .hist th { text-align: right; color: var(--muted); font-weight: 600; font-size: 12px; padding: 2px 6px; }
 .hist td { text-align: right; padding: 4px 6px; border-top: 1px solid var(--line); }
+.hist tr.hist-test td { opacity: 0.5; }     /* a test day: listed, left out of the comparison */
 .hist th:first-child, .hist td:first-child { text-align: left; }
 .hist td.lv1 { color: #f2a93b; font-weight: 700; } .hist td.lv2 { color: #ff5a52; font-weight: 700; }
 .clock-big { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }

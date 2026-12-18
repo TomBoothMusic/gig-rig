@@ -40,6 +40,7 @@ public:
         int over = 0;           // blocks that took longer than their own time
         int hot = 0;            // seconds in which a block used hotLoad or more of its time
         int peak = 0;           // the busiest block, percent
+        bool test = false;      // marked a test day by hand (18 Dec 2026): left out of the Trend, still listed
 
         int trouble() const noexcept    { return late + dropouts; }
     };
@@ -89,6 +90,11 @@ public:
     void showSample (juce::int64 nowMs) noexcept    { sampleMs = nowMs; }
     /** The last 7 days against the 30 before them. */
     Trend trend (juce::int64 nowMs) const;
+    /** Marks a day ("2026-12-18"; empty = today) as a test day or takes the mark off (Tom's rig was crashed and
+        restarted on purpose for a day of tests, and the Trend then read as trouble for a week). A test day is left
+        out of both sides of the Trend and nothing else changes: its counts are kept and listed. False when the rig
+        did not run that day. */
+    bool markTest (juce::int64 nowMs, const juce::String& date, bool on);
     /** Days the rig ran, newest first. */
     std::vector<Day> days (int most) const;
     /** Since the app started. */
