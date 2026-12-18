@@ -843,6 +843,21 @@ GR.makeDemoRig = (data) =>
     };
 
     // In-ear channels, as Mixer::inEarLive and Mixer::sendTakenByInEars work them out.
+    // Festival direct outs (18 Dec 2026): an In-ears output is off its pair while a direct is on either side of it.
+    const directsNow = () =>
+    {
+        const m = st().mixer;
+        if (! m.rigSockets) return;
+        m.channels.forEach ((ch) => { ch.direct = ch.direct || 0; ch.directOn = ch.direct > 0; });
+        [5, 6].forEach ((o) =>
+        {
+            const x = m.outputs[o], first = 5 + 2 * (o - 5);
+            if (x) Object.assign (x, m.channels.some ((ch) => ch.direct === first || ch.direct === first + 1) ? { connected: false } : { socket: first, connected: true });
+            if (x && m.outputs[o - 4]) m.outputs[o - 4].hasEars = x.connected;      // the monitor is the wedge only while its in-ears are live
+        });
+        inEarsNow();
+    };
+
     const inEarsNow = () =>
     {
         const m = st().mixer;
@@ -1263,6 +1278,25 @@ GR.makeDemoRig = (data) =>
                 return ok (m.inMute ? 'Inputs muted. Loops, break music and Bluetooth carry on.' : 'Inputs live again.');
             case 'mix.phantomGo':
                 return fail ('No 48 V is waiting to be switched on.');     // the pretend rig has no interface it can set, so it never asks
+            case 'mix.direct':
+            {
+                // Festival direct outs (Mixer::setDirectOut, 18 Dec 2026): channel c alone on one of the eight output signals, with the venue.
+                if (! m.rigSockets) return fail ('Direct outs are set on the rig\'s own sockets. This interface is the test one: use the laptop\'s Mixer tab.');
+                const ch = m.channels[c.c], socket = Number (c.socket) || 0;
+                if (! ch) return fail ('There is no channel with that number.');
+                if (! Number.isInteger (socket) || socket < 0 || socket > 8) return fail ('There is no output socket with that number.');
+                if (socket && ch.iem) return fail ('An IEM channel copies a voice for the in-ears. Give the voice\'s own channel the direct out.');
+                const main = m.outputs[0];
+                if (socket && socket <= 4 && main.connected && socket >= main.socket && socket <= main.socket + (main.pair ? 1 : 0))
+                    return fail (m.outSockets[socket - 1] + ' has the main mix on it. Set the main mix\'s To to None (direct outs only), or to one other socket, to free it.');
+                m.channels.forEach ((d) => { if (d === ch || (socket && d.direct === socket)) d.direct = 0; });
+                ch.direct = socket;
+                if (socket && socket <= 4)
+                    m.outputs.forEach ((y, j) => { if (j > 0 && ! y.ears && y.socket > 0 && socket >= y.socket && socket <= y.socket + (y.pair ? 1 : 0)) { y.socket = 0; y.connected = false; } });
+                directsNow();
+                m.venueChanged = true;
+                return ok (! socket ? 'Direct out off.' : 'Direct out on ' + m.outSockets[socket - 1] + '.' + (socket > 4 ? ' In-ears ' + (socket <= 6 ? 1 : 2) + ' is off while it is there.' : ''));
+            }
             case 'mix.foh':
                 if (! m.foh) m.foh = { level: 0, mute: false };
                 if (c.key === 'level') { m.foh.level = Math.max (-90, Math.min (10, Number (c.value) || 0)); return ok(); }
@@ -1578,7 +1612,7 @@ GR.makeDemoRig = (data) =>
                 {
                     const x = m.outputs[k];
                     if (k === 0 && x.monoSet === undefined) x.monoSet = !! x.mono;
-                    if (k === 0) Object.assign (x, socket >= 1 && socket <= 4 ? { socket, pair: false, mono: true } : { socket: 1, pair: true, mono: x.monoSet === undefined ? x.mono : x.monoSet });
+                    if (k === 0) Object.assign (x, { connected: true }, socket >= 1 && socket <= 4 ? { socket, pair: false, mono: true } : { socket: 1, pair: true, mono: x.monoSet === undefined ? x.mono : x.monoSet });
                     else Object.assign (x, { socket, pair: false, mono: true, connected: socket > 0 });
                     const last = x.socket + (x.pair ? 1 : 0);
                     if (x.socket > 0)
@@ -1609,15 +1643,25 @@ GR.makeDemoRig = (data) =>
                 else if (c.key === 'socket')
                 {
                     const socket = Number (c.value);
+                    if (socket === -1 && c.o === 0 && m.rigSockets)         // the main mix on no socket (Mixer::setMainNoSocket)
+                    {
+                        Object.assign (o, { socket: 0, pair: false, mono: true, connected: false });
+                        m.venueChanged = true;
+                        return ok();
+                    }
                     if (! Number.isInteger (socket) || socket < 0 || socket > 8) return fail ('There is no output socket with that number.');
                     if (m.rigSockets)
                     {
                         if (o.ears) return fail (o.kind + ' always goes out on its own in-ear socket.');
                         if (socket > 4) return fail ('The in-ear sockets belong to In-ears 1 and In-ears 2. Choose Out 1, Out 2, Out 3 or Out 4.');
                         const main = m.outputs[0];
-                        if (c.o > 0 && socket > 0 && socket >= main.socket && socket <= main.socket + (main.pair ? 1 : 0))
+                        if (c.o > 0 && socket > 0 && main.connected && socket >= main.socket && socket <= main.socket + (main.pair ? 1 : 0))
                             return fail (m.outSockets[socket - 1] + ' has the main mix on it. Set the main mix to Mono, or move it, to free that socket.');
                         rigSocket (c.o, socket);
+                        // the latest choice wins: a direct out on the socket it now takes comes off (Mixer::setRigSocket)
+                        { const x = m.outputs[c.o], last = x.socket + (x.pair ? 1 : 0);
+                          m.channels.forEach ((d) => { if (d.direct && d.direct <= 4 && d.direct >= x.socket && d.direct <= last) d.direct = 0; }); }
+                        directsNow();
                         m.venueChanged = true;
                         return ok();
                     }

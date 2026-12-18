@@ -426,6 +426,8 @@ juce::var RemoteApi::mixerJson()
         o->setProperty ("pan", tidy (ch.pan));
         o->setProperty ("link", ch.link);
         o->setProperty ("compKey", ch.compKey + 1);        // the compressor's key: a channel number, 0 = none (4 Dec 2026)
+        o->setProperty ("direct", mixer.directSocketOf (c) + 1);   // festival direct out (18 Dec 2026): 0 none, 1 to 8 = Out 1 .. IEM 2 R
+        o->setProperty ("directOn", mixer.directHeardOn (mixer.directSocketOf (c)) == c);   // and whether it is heard there now
         o->setProperty ("linked", stereoLeftOf (now, c) >= 0);     // the right side of a stereo channel: it has no strip of its own
         o->setProperty ("right", stereoRightOf (now, c) + 1);      // a stereo channel's right side: the number of the channel that carries it, 0 = mono (7 Dec 2026)
         o->setProperty ("mon", floats (ch.monDb.data(), numMixMonitors));
@@ -2734,6 +2736,23 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         return {};
     }
 
+    if (op == "mix.direct")
+    {
+        // Festival direct outs (Tom, 18 Dec 2026; docs/mixer.md): channel c alone on one of the rig's eight output signals, kept
+        // with the venue. socket 0 = none, 1 to 4 = Out 1 to Out 4, 5 to 8 = IEM 1 L, IEM 1 R, IEM 2 L, IEM 2 R.
+        if (! mixer.mainLocked())
+            return "Direct outs are set on the rig's own sockets. This interface is the test one: use the laptop's Mixer tab.";
+
+        const int ch = (int) c.getProperty ("c", -1);
+        const int socket = (int) c.getProperty ("socket", 0);
+        if (const auto error = mixer.setDirectOut (ch, socket - 1); error.isNotEmpty())
+            return error;
+
+        answer = socket <= 0 ? "Direct out off." : "Direct out on " + outputSocketName (socket - 1) + "."
+                 + (socket > numRigSockets ? " In-ears " + juce::String (socket <= numRigSockets + 2 ? 1 : 2) + " is off while it is there." : juce::String());
+        return {};
+    }
+
     if (op == "mix.foh")
     {
         const auto key = c.getProperty ("key", {}).toString();
@@ -3019,6 +3038,11 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         {
             // Which socket an output leaves on (6 Dec 2026): 0 none, 1 to 8.
             const int socket = (int) value;
+
+            // The main mix on no socket (Tom, 18 Dec 2026: direct outs only at a festival): -1, the rig's own sockets only.
+            if (socket == -1 && i == 0 && mixer.mainLocked())
+                return mixer.setMainNoSocket();
+
             if (socket < 0 || socket > numReturns)
                 return "There is no output socket with that number.";
 

@@ -1251,6 +1251,32 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                      && st["outSockets"].size() == 8 && st["outSockets"][0].toString() == "Out 1" && st["outSockets"][1].toString() == "Out 2"
                      && st["outSockets"][2].toString() == "Out 3" && st["outSockets"][3].toString() == "Out 4" && st["outSockets"][4].toString() == "IEM 1 L" && st["outSockets"][7].toString() == "IEM 2 R",
                    "remote: the page chooses the socket a monitor or a fill leaves on (Out 1 to Out 4 or none), and the one chosen has it to itself; with the rig's own sockets the two in-ears cannot be moved, no other output can take theirs or one the main mix is on, the main mix on one socket is one signal there and frees the other, a monitor cannot be switched to in-ears, and the sockets carry their names");
+            // Festival direct outs (Tom, 18 Dec 2026): mix.direct puts a channel alone on a socket, shows it in the state, refuses the main mix's
+            // socket and a channel or socket that is not there; on IEM 2 L the In-ears 2 output shows as off; 0 takes it off; unlocked it is refused.
+            {
+                const auto ch = [&api] (int c) { return api.state()["mixer"]["channels"][c]; };
+                const bool onOut = fine (cmd ("{\"op\":\"mix.direct\",\"c\":0,\"socket\":4}")) && mixer.directSocketOf (0) == 3 && (int) ch (0)["direct"] == 4 && (bool) ch (0)["directOn"]
+                                && ! fine (cmd ("{\"op\":\"mix.direct\",\"c\":0,\"socket\":1}")) && ! fine (cmd ("{\"op\":\"mix.direct\",\"c\":0,\"socket\":9}"))
+                                && ! fine (cmd ("{\"op\":\"mix.direct\",\"c\":40,\"socket\":4}")) && mixer.directSocketOf (0) == 3;
+                const bool onEars = fine (cmd ("{\"op\":\"mix.direct\",\"c\":0,\"socket\":7}")) && (int) ch (0)["direct"] == 7
+                                 && ! (bool) api.state()["mixer"]["outputs"][6]["connected"] && ! (bool) api.state()["mixer"]["outputs"][2]["hasEars"];
+                const bool off = fine (cmd ("{\"op\":\"mix.direct\",\"c\":0,\"socket\":0}")) && (int) ch (0)["direct"] == 0
+                              && (bool) api.state()["mixer"]["outputs"][6]["connected"] && mixer.setup().directOut == noDirectOuts();
+                // The main mix on no socket (mix.out socket -1, main only): its socket then takes a direct; a socket for the main puts it back.
+                const auto mainWas = mixer.setup().output[0];
+                const bool noMain = ! fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"socket\",\"value\":-1}"))
+                                 && fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"socket\",\"value\":-1}")) && ! (bool) api.state()["mixer"]["outputs"][0]["connected"]
+                                 && fine (cmd ("{\"op\":\"mix.direct\",\"c\":0,\"socket\":1}")) && (bool) ch (0)["directOn"]
+                                 && fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"socket\",\"value\":1}")) && (bool) api.state()["mixer"]["outputs"][0]["connected"]
+                                 && (int) ch (0)["direct"] == 0;
+                mixer.setOutput (0, mainWas);
+                mixer.setMainLocked (false);
+                const bool cq = ! fine (cmd ("{\"op\":\"mix.direct\",\"c\":0,\"socket\":4}")) && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"socket\",\"value\":-1}"));
+                mixer.setMainLocked (true);
+                check (noMain, "remote: mix.out socket -1 puts the main mix on no socket (the main only), its socket then takes a direct out, and a socket chosen for the main mix puts it back");
+                check (onOut && onEars && off && cq, "remote: mix.direct puts a channel's festival direct out on a socket (refusing the main mix's, a socket or channel not there, and the test interface), "
+                       "the state shows it, and on an in-ear jack that In-ears output shows as off until it is taken off");
+            }
             // The MON knob (Tom, 11 Dec 2026): mix.out knob turns a monitor's board knob over to its live in-ears and back; refused on any other output.
             {
                 const bool over = fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"knob\",\"value\":true}")) && mixer.setup().output[1].knobEars
