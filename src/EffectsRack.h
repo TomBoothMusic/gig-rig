@@ -4,6 +4,7 @@
 
 #include "effects/Chain.h"
 #include "BassSwitch.h"
+#include "QueuedWriter.h"
 
 #include <array>
 #include <functional>
@@ -563,7 +564,7 @@ private:
     // ---- capture ----
     juce::TimeSliceThread writerThread { "Effects capture writer" };
     juce::SpinLock writerLock;
-    std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> writer;
+    std::unique_ptr<QueuedWriter> writer;
     std::atomic<bool> capturing { false };
     std::atomic<int> captureChain { 0 };
     std::atomic<juce::int64> capturedSamples { 0 };
@@ -591,7 +592,7 @@ private:
     std::atomic<bool> ampOutPair { true };
     std::atomic<float> ampGain { 0.25f };
     std::atomic<float> ampReturnPeak { 0.0f };
-    std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> ampWriter;
+    std::unique_ptr<QueuedWriter> ampWriter;
     juce::SpinLock ampWriterLock;
     juce::File lastAmpCapture;
     juce::String ampSetupText;

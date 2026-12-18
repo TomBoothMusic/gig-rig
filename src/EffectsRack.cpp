@@ -1,3 +1,4 @@
+#include "RtWatch.h"
 #include "EffectsRack.h"
 #include "InputPatch.h"
 #include "Pedal.h"
@@ -1328,7 +1329,7 @@ juce::String EffectsRack::startCapture (int c, const juce::File& folder)
 
     capturedSamples.store (0);
     captureChain.store (c);
-    auto threaded = std::make_unique<juce::AudioFormatWriter::ThreadedWriter> (made.release(), writerThread, 1 << 17);
+    auto threaded = std::make_unique<QueuedWriter> (made.release(), writerThread, 1 << 17);
 
     {
         const juce::SpinLock::ScopedLockType hold (writerLock);
@@ -1343,7 +1344,7 @@ juce::String EffectsRack::startCapture (int c, const juce::File& folder)
 void EffectsRack::stopCapture()
 {
     capturing.store (false);
-    std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> old;
+    std::unique_ptr<QueuedWriter> old;
 
     {
         const juce::SpinLock::ScopedLockType hold (writerLock);
@@ -1841,7 +1842,7 @@ juce::String EffectsRack::startAmpCapture (const AmpCaptureSetup& setup, const j
     ampPosition.store (0);
     ampDone.store (false);
 
-    auto threaded = std::make_unique<juce::AudioFormatWriter::ThreadedWriter> (made.release(), writerThread, 1 << 18);
+    auto threaded = std::make_unique<QueuedWriter> (made.release(), writerThread, 1 << 18);
 
     {
         const juce::SpinLock::ScopedLockType hold (ampWriterLock);
@@ -1857,7 +1858,7 @@ juce::String EffectsRack::startAmpCapture (const AmpCaptureSetup& setup, const j
 void EffectsRack::stopAmpCapture()
 {
     ampPlaying.store (false);
-    std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> old;
+    std::unique_ptr<QueuedWriter> old;
 
     {
         const juce::SpinLock::ScopedLockType hold (ampWriterLock);
@@ -1923,6 +1924,8 @@ void EffectsRack::bypassBlock (const float* const* inputs, int numIns, int) noex
 
 void EffectsRack::process (const float* const* inputs, int numIns, int n) noexcept
 {
+    const rtwatch::Scope soundThreadWatch;
+
     numIns = juce::jmin (numIns, (int) feed.size());
 
     for (int i = 0; i < numIns; ++i)

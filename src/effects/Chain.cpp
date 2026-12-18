@@ -1,3 +1,4 @@
+#include "../RtWatch.h"
 #include "Chain.h"
 #include "Registry.h"
 
@@ -240,7 +241,9 @@ void Chain::setModel (const ChainModel& m)
 
     // Not prepared yet (no audio running): build at once so the screen can show the settings;
     // prepare() builds again at the real rate.
-    if (live == nullptr && latest == nullptr)
+    // (Only `latest` is asked: it is this thread's own, and it is null exactly when nothing was ever built. `live` is
+    // the sound thread's from the moment there is one, and is not looked at from here; 18 Dec 2026, the thread detector.)
+    if (latest == nullptr)
     {
         live = latest = build (current);
         return;
@@ -419,6 +422,8 @@ void Chain::retireFading() noexcept
 
 void Chain::process (float* buffer, int n) noexcept
 {
+    const rtwatch::Scope soundThreadWatch;
+
     if (n <= 0 || n > maxBlock)
         return;
 

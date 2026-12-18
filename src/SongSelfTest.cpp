@@ -999,6 +999,17 @@ void runSongSelfTest (const Check& check)
 
     // ---- the watch that opens the mixer again after it goes away ----
     {
+        // What it opens it at. Lost while running: as it ran. Lost because an open failed (nothing open, the engine's figures 0):
+        // as it last really ran, or as remembered; never "0", which is the driver's own buffer (512 on Linux).
+        const auto running = ReconnectWatch::settingToOpenAt (64, 96000.0, 64, 96000.0, 128, 48000.0);
+        const auto failedOpen = ReconnectWatch::settingToOpenAt (0, 0.0, 64, 96000.0, 128, 48000.0);
+        const auto neverOpened = ReconnectWatch::settingToOpenAt (0, 0.0, 0, 0.0, 128, 48000.0);
+        check (running.buffer == 64 && running.rate == 96000.0 && failedOpen.buffer == 64 && failedOpen.rate == 96000.0 && neverOpened.buffer == 128 && neverOpened.rate == 48000.0,
+               "reconnect: an interface lost because an open failed (the Scarlett's start-up reopen) is opened again at the buffer and rate it last ran at, never at the driver's own (it would ask for "
+                 + juce::String (failedOpen.buffer) + " at " + juce::String (failedOpen.rate / 1000.0, 0) + " kHz)");
+    }
+
+    {
         ReconnectWatch w;
         using Action = ReconnectWatch::Action;
         juce::int64 blocks = 0;

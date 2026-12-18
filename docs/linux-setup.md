@@ -345,6 +345,9 @@ below have not been tried on the unit yet.
    the glitch check's tone had six times its own level of other sound, or bursts every 4.4 s, with no dropout or late block to
    show it); every open after it was clean. So the app opens a Scarlett **once more, 1.5 s after its first open in each run**
    (`AudioEngine::reopenScarlettIfDue`; never during a recording, soundcheck or test). The report says "Start-up reopen:".
+   If the interface refuses that open (still letting go of the one before), the app tries twice more, a fifth of a second
+   apart, and if it still refuses, the watch that opens a lost interface again does so **at the rate and buffer it last
+   ran at**, never at the driver's own 512 (18 Dec 2026; it has not happened on the W1).
    **Take it out of Easy Start first** (11 Dec 2026, Tom's unit): a new Scarlett comes up as a
    USB stick ("Easy Start") and is held to 48 kHz. Switch it off, hold the **48V** button while
    switching it on, then switch it off and on again.

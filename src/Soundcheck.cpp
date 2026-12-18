@@ -1,3 +1,4 @@
+#include "RtWatch.h"
 #include "Soundcheck.h"
 
 namespace gigrig
@@ -345,6 +346,8 @@ bool Soundcheck::pump()
 //==============================================================================
 const float* const* Soundcheck::feed (const float* const* inputs, int numIns, int n) noexcept
 {
+    const rtwatch::Scope soundThreadWatch;
+
     if (! playing.load (std::memory_order_relaxed))
         return inputs;
 
