@@ -394,14 +394,14 @@ void runChordBookSelfTest (const std::function<void (bool, const juce::String&)>
                && ! ChordBook::webAddressAllowed ("file:///etc/passwd") && ! ChordBook::webAddressAllowed ("https://tabs.ultimate-guitar.com/a b"),
                "songbook: only a song's https address at ultimate-guitar.com is fetched");
 
-        const juce::String json = R"({"store":{"page":{"data":{"tab":{"song_name":"Paddock Gate","artist_name":"The Check Band","tonality_name":"G","type":"Chords"},)"
+        const juce::String json = R"({"store":{"page":{"data":{"tab":{"song_name":"Paddock Gate","artist_name":"The Check Band","tonality_name":"A","type":"Chords"},)"
                                   R"("tab_view":{"meta":{"capo":2},"wiki_tab":{"content":"[Verse 1]\r\n[tab][ch]G[/ch]        [ch]D/F#[/ch]\r\nThe gate swings wide[/tab]\r\n"}}}}}})";
         const auto html = "<html><body><div class=\"js-store\" data-content=\"" + json.replace ("&", "&amp;").replace ("\"", "&quot;") + "\"></div></body></html>";
         Chart got;
         juce::String error;
         check (ChordBook::chartFromWebPage (html, got, error) && got.title == "Paddock Gate" && got.artist == "The Check Band" && got.key == "G" && got.capo == 2
                && got.transpose == 2 && got.body == "[Verse 1]\nG        D/F#\nThe gate swings wide",
-               "songbook: a song's page from the web gives its title, artist, key, capo and chart");
+               "songbook: a song's page from the web gives its title, artist, capo and chart, and its key is the site's sounding key less the capo");
 
         const auto gotLines = got.lines();
         const auto* rows = gotLines.getArray();

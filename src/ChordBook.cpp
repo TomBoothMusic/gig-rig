@@ -1724,11 +1724,14 @@ bool ChordBook::chartFromWebPage (const juce::String& html, Chart& c, juce::Stri
     c = {};
     c.title = tab["song_name"].toString().trim();
     c.artist = tab["artist_name"].toString().trim();
-    c.key = chords::keyNumber (tab["tonality_name"].toString()) >= 0 ? tab["tonality_name"].toString().trim() : juce::String();
     c.capo = juce::jlimit (0, 11, (int) view["meta"]["capo"]);
 
-    // The site shows the chords as they are played with the capo on; here the capo lowers the shapes from the sounding
-    // key, so the sounding key is the written one moved up by the capo and the shapes come out as the site wrote them.
+    // The site writes the chords as the shapes played with the capo on, and its key is the key the song SOUNDS in
+    // (seen on the real site, 19 Dec 2026: key F#m, capo 2, chords in E minor shapes). Here a chart's key is the key
+    // its chords are written in, so the site's key is moved down by the capo; transpose = capo then makes the sounding
+    // key the site's own and the shapes come out as the site wrote them.
+    const auto sounds = tab["tonality_name"].toString().trim();
+    c.key = chords::keyNumber (sounds) >= 0 ? chords::transposeKey (sounds, -c.capo) : juce::String();
     c.transpose = c.capo;
 
     if (c.title.isEmpty())

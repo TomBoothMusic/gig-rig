@@ -167,7 +167,7 @@ under a song, never rename): it must never change the song's own file, and no ot
   words are on Tom's disk: never rename, only add (the list is at the top of `src/ChordBook.h`).
 - **The web fetch takes only an https address on Ultimate Guitar's own two hosts** (`ChordBook::webAddressAllowed`), handed
   to `curl` as one argument through `launch::run` on its own thread. Never weaken it; the page never names a program.
-- **The Ultimate Guitar half has never met the real site** (written from the page layout as known, checked on a made-up
+- **The Ultimate Guitar half met the real site on 19 Dec 2026** (the W1 fetched a search and a song page with the app's own command: every field is where the code looks; **the site's key is the SOUNDING key and its chords are the capo's shapes**, so an imported chart's key is the site's less the capo; first written from the page layout as known, checked on a made-up
   page): mend `chartFromWebPage` / `resultsFromSearchPage` when the W1 shows otherwise.
 - Deleting moves a file to `Songbook/Deleted`: nothing is destroyed. Gig mode refuses `book.remove`, `book.upload`, `book.own`.
 

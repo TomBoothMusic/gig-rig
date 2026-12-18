@@ -1,7 +1,6 @@
 # The songbook
 
-Built 19 December 2026 (Tom's ask). **Not tried by Tom on the rig until he says so, and the Ultimate Guitar search and
-import have never been run against the real site** (see "What is not proven yet" at the end).
+Built 19 December 2026 (Tom's ask). **Not tried by Tom on the rig until he says so** (see "What is not proven yet" at the end).
 
 The songbook is the words and chords for every song, on the tablet or phone, inside the rig's own control page. It takes
 the place of Songbook Pro. Because it is part of the rig, nothing has to be sent between a tablet app and the rig: picking
@@ -158,10 +157,12 @@ and a restore brings it back.
 
 ## What is not proven yet
 
-- **Ultimate Guitar search and import** were written from how the site's pages are known to be laid out, and checked only
-  against a made-up page: the place this was built could not reach the site. First test on the rig at home. If the site
-  refuses or its layout differs, the line under the search box says so in words, and the way round is to import through
-  Songbook Pro and bring its backup in.
+- **Ultimate Guitar search and import** met the real site on 19 December 2026: the rig computer fetched a search and a
+  song's page the way the app does, and everything was where the app looks. One fault was found and mended: the site
+  gives the key a song sounds in and writes the chords as the shapes played with the capo on, so an imported song now
+  shows both rightly (for example sounds in F#m, shapes in Em, capo 2). Not yet tried by Tom from the tablet. If the site
+  ever refuses or changes its layout, the line under the search box says so in words, and the way round is to import
+  through Songbook Pro and bring its backup in.
 - Auto scroll, the PAGE switch and song loading are checked by the self-test, not yet by Tom at a gig.
 
 ## For developers
