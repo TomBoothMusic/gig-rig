@@ -607,6 +607,7 @@ Run `~/gig-rig-code/linux/rig-check.sh --save` first: it saves its output in
 | GDM automatic log-in and X11 (Wayland off, so screenshots work over Remote Control) | `/etc/gdm3/custom.conf` (backup `.before-gigrig`) | rig |
 | No screen lock, blanking, sleep, notification banners or GNOME Software updates | gsettings | rig |
 | No unattended upgrades or apt timers; snaps held | `/etc/apt/apt.conf.d/99gigrig-no-auto-updates`, systemd, `snap refresh --hold` | rig |
+| The printer finder is off (it once held a shut-down for 90 seconds, 18 Dec 2026) | `systemctl disable --now cups-browsed.service`; back with `enable --now` | rig |
 
 | Only when a Scarlett 16i16, 18i16 or 18i20 4th gen is plugged in: runs `linux/scarlett-controls.sh --yes` (next table) | | both |
 

@@ -655,6 +655,13 @@ APT::Periodic::AutocleanInterval "0";' || true
         sudo snap refresh --hold > /dev/null 2>&1 || true
     fi
     ok "Automatic updates off (update by hand between gigs: see the guide)"
+
+    # The printer finder (cups-browsed) once ignored its stop and held a shut-down of the W1 for 90 seconds
+    # (18 Dec 2026). The rig prints nothing, so it is switched off. The way back: systemctl enable --now cups-browsed.
+    if systemctl list-unit-files cups-browsed.service > /dev/null 2>&1; then
+        sudo systemctl disable --now cups-browsed.service > /dev/null 2>&1 || true
+        ok "Printer finder off (it could hold a shut-down for 90 seconds)"
+    fi
 fi
 
 # ---------------------------------------------------------------------------
