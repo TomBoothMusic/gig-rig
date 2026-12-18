@@ -55,9 +55,11 @@ void runExpressionSelfTest (const std::function<void (bool, const juce::String&)
         in.deliver();
         check (moves.empty() && ! in.isSetUp(), "expression pedal: before a pedal is learned, nothing moves anything");
 
+        const int savedBefore = in.timesSaved();
         in.startLearning();
         const auto nothing = in.finishLearning();
-        check (! in.isSetUp() && nothing.contains ("Nothing arrived"), "expression pedal: Learn with no pedal moved says so and changes nothing");
+        check (! in.isSetUp() && nothing.contains ("Nothing arrived") && in.timesSaved() == savedBefore,
+               "expression pedal: Learn with no pedal moved says so, changes nothing and writes no memory file");
 
         in.startLearning();
         for (int i = 0; i < 6; ++i)
@@ -66,7 +68,8 @@ void runExpressionSelfTest (const std::function<void (bool, const juce::String&)
             in.handleMidi ("RC-600", cc (1, 22, 0));
         }
         const auto onlySwitch = in.finishLearning();
-        check (! in.isSetUp() && onlySwitch.contains ("footswitch"), "expression pedal: a footswitch is never taken for a pedal");
+        check (! in.isSetUp() && onlySwitch.contains ("footswitch") && in.timesSaved() == savedBefore,
+               "expression pedal: a footswitch is never taken for a pedal, and nothing is saved");
 
         in.startLearning();
         in.handleMidi ("RC-600", cc (1, 22, 127));
@@ -78,8 +81,9 @@ void runExpressionSelfTest (const std::function<void (bool, const juce::String&)
         const bool listening = in.learningLine().contains ("controller 31");
         const auto found = in.finishLearning();
         const auto s = in.setup();
-        check (listening && s.cc == 31 && s.channel == 2 && s.device == "RC-600" && s.heel == 3 && s.toe == 124 && found.contains ("Learned"),
-               "expression pedal: Learn picks the controller that swept, with its channel, its device and its two ends (" + found + ")");
+        check (listening && s.cc == 31 && s.channel == 2 && s.device == "RC-600" && s.heel == 3 && s.toe == 124 && found.contains ("Learned")
+                 && in.timesSaved() == savedBefore + 1,
+               "expression pedal: Learn picks the controller that swept, with its channel, its device and its two ends, and saves it once (" + found + ")");
         check (moves.empty(), "expression pedal: nothing moves while learning");
 
         // ---- only the learned controller counts, and fast moves are merged ----
