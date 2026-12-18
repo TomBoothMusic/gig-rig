@@ -231,6 +231,10 @@ target_sources(GigRig PRIVATE
     src/effects/univibe/UniVibe.cpp
     src/effects/plate/PlateReverb.cpp
     src/effects/room/RoomReverb.cpp
+    src/effects/hall/HallReverb.cpp
+    src/effects/hall/HallChecks.cpp
+    src/effects/studiodelay/StudioDelay.cpp
+    src/effects/studiodelay/StudioDelayChecks.cpp
     src/effects/peq/ChannelEq.cpp
     src/effects/body/AcousticBody.cpp
     src/effects/ir/IrTools.cpp

@@ -35,6 +35,13 @@ void MixSvf::lowPass (double rate, double hz, double q) noexcept
     m0 = 0.0; m1 = 0.0; m2 = 1.0;
 }
 
+void MixSvf::bandPass (double rate, double hz, double q) noexcept
+{
+    const double k = 1.0 / q;
+    set (warp (rate, hz), k);
+    m0 = 0.0; m1 = k; m2 = 0.0;
+}
+
 void MixSvf::bell (double rate, double hz, double q, double db) noexcept
 {
     const double a = std::pow (10.0, db / 40.0);
@@ -101,6 +108,21 @@ MixEq::MixEq()
         pG[(size_t) b] = addParam (band.g, std::string (band.name) + " Gain",  "dB", -15.0f, 15.0f, 0.0f);
         pQ[(size_t) b] = addParam (band.q, std::string (band.name) + " Q", "", 0.3f, 10.0f, 1.0f);
     }
+
+    // Dynamic bands (18 Dec 2026, Tom's wanted-later list): Thresh, Range, Att, Rel and Ratio for each bell (Tom: per band).
+    // Added after every older setting; Range starts at 0, which is the plain bell, so every file saved before (which has
+    // none of these) sounds exactly as it did.
+    for (int b = 0; b < numBells; ++b)
+    {
+        const auto name = "B" + std::to_string (b + 1);
+        const auto id = "b" + std::to_string (b + 1);
+        const auto i = (size_t) b;
+        pThr[i]     = addParam (id + "thr", name + " Thresh", "dB", -60.0f, 0.0f, -24.0f);
+        pRange[i]   = addParam (id + "rng", name + " Range",  "dB", -15.0f, 15.0f, 0.0f);
+        pAttack[i]  = addParam (id + "atk", name + " Att",    "ms", 0.5f, 100.0f, 5.0f);
+        pRelease[i] = addParam (id + "rel", name + " Rel",    "ms", 10.0f, 1000.0f, 120.0f);
+        pRatio[i]   = addParam (id + "rat", name + " Ratio",  ":1", 1.2f, 10.0f, 3.0f);
+    }
 }
 
 void MixEq::onPrepare (double, int)     { onReset(); }
@@ -109,17 +131,82 @@ void MixEq::onReset() noexcept
 {
     lowCut.clear(); lowShelf.clear(); highShelf.clear(); highCut.clear();
     for (auto& b : bell) b.clear();
+    for (auto& e : ear) e.clear();
+    env = {};
+    listening = {};
+    for (auto& m : moved) m.store (0.0f, std::memory_order_relaxed);
 }
 
 void MixEq::processChunk (float* const* ch, int numCh, int n) noexcept
 {
-    if (anyChanged())
+    const double rate = sampleRate();
+
+    // ---- the dynamic bells: each one that has a Range listens to its own band of what comes in ----
+    // A bell with Range at 0 does none of this, and its coefficients are the plain bell's: the EQ is then the one it
+    // always was, sample for sample (a check). One that has just stopped listening is set back to its plain bell here.
+    bool anyDynamic = false;
+    std::array<double, numBells> offset {};
+
+    for (int b = 0; b < numBells; ++b)
     {
-        const double rate = sampleRate();
+        const auto i = (size_t) b;
+        const double range = value (pRange[i]);
+        const bool dynamic = range != 0.0;
+
+        if (! dynamic)
+        {
+            if (listening[i])
+            {
+                listening[i] = false;
+                env[i] = 0.0;
+                ear[i].clear();
+                moved[i].store (0.0f, std::memory_order_relaxed);
+                anyDynamic = true;      // (sets the plain bell again below)
+            }
+            continue;
+        }
+
+        if (! listening[i])
+        {
+            listening[i] = true;
+            ear[i].clear();
+            env[i] = 0.0;
+        }
+
+        anyDynamic = true;
+        ear[i].bandPass (rate, value (pF[i]), std::max (0.5, (double) value (pQ[i])));
+
+        const double attack  = 1.0 - std::exp (-1.0 / std::max (1.0, value (pAttack[i])  * 0.001 * rate));
+        const double release = 1.0 - std::exp (-1.0 / std::max (1.0, value (pRelease[i]) * 0.001 * rate));
+        const float half = numCh > 1 ? 0.5f : 1.0f;
+        double e = env[i];
+
+        for (int s = 0; s < n; ++s)
+        {
+            float x = ch[0][s];
+            if (numCh > 1) x = (x + ch[1][s]) * half;
+            const double level = std::abs ((double) ear[i].run (x, 0));
+            e += (level - e) * (level > e ? attack : release);
+        }
+
+        if (e < 1.0e-12) e = 0.0;
+        env[i] = e;
+
+        // How far over Thresh, times (1 - 1/Ratio), never further than Range. A level, so sqrt(2) up for a sine's peak.
+        const double levelDb = 20.0 * std::log10 (std::max (e * 1.4142, 1.0e-9));
+        const double over = levelDb - value (pThr[i]);
+        const double slope = 1.0 - 1.0 / std::max (1.01, (double) value (pRatio[i]));
+        const double amount = std::clamp (over * slope, 0.0, std::abs (range));
+        offset[i] = range < 0.0 ? -amount : amount;
+        moved[i].store ((float) offset[i], std::memory_order_relaxed);
+    }
+
+    if (anyChanged() || anyDynamic)
+    {
         lowCut.highPass (rate, lowCutHz (value (pLowCut)), 0.7071);
         lowShelf.lowShelf (rate, value (pLsf), value (pLsg));
         for (int b = 0; b < numBells; ++b)
-            bell[(size_t) b].bell (rate, value (pF[(size_t) b]), value (pQ[(size_t) b]), value (pG[(size_t) b]));
+            bell[(size_t) b].bell (rate, value (pF[(size_t) b]), value (pQ[(size_t) b]), std::clamp (value (pG[(size_t) b]) + offset[(size_t) b], -30.0, 30.0));
         highShelf.highShelf (rate, value (pHsf), value (pHsg));
         highCut.lowPass (rate, highCutHz (value (pHighCut)), 0.7071);
     }

@@ -3061,6 +3061,30 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         else if (key == "lowCut")       { e.eq.slots[0].setParam ("lowcut", juce::jlimit (20.0f, 400.0f, db (20.0f, 2000.0f))); }
         else if (key == "highCut")      { e.eq.slots[0].setParam ("highcut", juce::jlimit (2000.0f, 20000.0f, db (1000.0f, 20000.0f))); }
         else if (key == "recLevel")     e.recDb = db (mixOffDb, 12.0f);
+        else if (key == "type")
+        {
+            // Which reverb or delay it is (18 Dec 2026, so the hall and studio delay can be tried from the board's screen):
+            // the same as the laptop's Type box. A song's own effect changes in the song's copy, the act's is left alone.
+            const auto type = value.toString().toStdString();
+            if (std::find (mixerFxChoices().begin(), mixerFxChoices().end(), type) == mixerFxChoices().end())
+                return "A mixer effect cannot be \"" + value.toString() + "\".";
+
+            if (! mixer.effectNow (i).slots.empty() && mixer.effectNow (i).slots[0].type == type)
+                return {};
+
+            fx::SlotModel slot;
+            slot.type = type;
+
+            if (mixer.hasSongFx (i))
+            {
+                fx::ChainModel m;
+                m.slots = { slot };
+                mixer.setSongFx (i, m);
+                return {};
+            }
+
+            e.effect.slots = { slot };
+        }
         else                            return "A mixer effect has no \"" + key + "\".";
 
         mixer.setFx (i, e);

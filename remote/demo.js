@@ -1632,6 +1632,11 @@ GR.makeDemoRig = (data) =>
                 else if (/^fill[0-3]$/.test (k)) { e.fill = e.fill || []; while (e.fill.length < 4) e.fill.push (m.offDb); e.fill[Number (k[4])] = level (c.value); }
                 else if (k === 'lowCut') e.lowCut = num (c.value, 20, 2000); else if (k === 'highCut') e.highCut = num (c.value, 1000, 20000);
                 else if (k === 'recLevel') e.recLevel = num (c.value, m.offDb, 12);
+                else if (k === 'type')
+                {
+                    if (! GR.mixFxTypes.includes (c.value)) return fail ('A mixer effect cannot be "' + c.value + '".');
+                    if ((e.effect[0] || {}).type !== c.value) { const v = {}; ((st().types[c.value] || {}).params || []).forEach ((p) => { v[p.id] = p.def; }); e.effect = [{ type: c.value, on: true, v }]; }
+                }
                 else return fail ('A mixer effect has no "' + k + '".');
                 m.venueChanged = true;
                 return ok();

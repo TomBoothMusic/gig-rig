@@ -242,6 +242,60 @@ Two things changed in the mixer itself for it, and neither changes the sound:
   rig that is being looked at sends every return exactly what a rig that is not sends (a check).
   The report's Mixer part has a line for it ("EQ curve's live picture").
 
+### Dynamic EQ: a band that only works while it is loud (18 Dec 2026)
+
+Tom's wanted-later list ("to give each instrument its own sound; not needed to gig"). **Not
+heard by Tom until he says so.** It is inside the ordinary EQ, on every channel, every output,
+the EQ in front of a mixer effect and the recording mix: each of the six bells (**B1** to
+**B6**) can be made dynamic. Nothing new to switch on and no second EQ.
+
+- **Range** is the switch and the amount in one. At **0 dB**, where every band starts and where
+  every act, venue and song saved before reads, the band is the ordinary band it always was,
+  to the last sample (a check), and costs nothing more.
+- A **negative Range** cuts the band only while it is loud there: a boomy note on the
+  acoustic, a harsh "ah" in a voice, sibilance, the stomp's ring. A **positive Range** lifts
+  it only while it is loud. The band's own **Gain** is where it rests; Gain + Range is the
+  furthest it goes.
+- **Thresh**: how loud the band's own part of the sound must be before it starts to move, in
+  dB. The band listens to the sound coming INTO the EQ, around its own Freq at its own Q, so a
+  loud low note never moves a band set at 3 kHz.
+- **Att** and **Rel**: how fast it moves and how fast it lets go, in ms. **Ratio**: how far it
+  moves for each dB over Thresh (3:1 moves two thirds of a dB per dB; it never passes Range).
+  Each band has its own (Tom, 18 Dec 2026).
+
+**On the board's screen, tablet and phone:** Mixer, **Open** on a fader, **EQ**. Touch one of
+the points **1** to **6**. Under its Freq, Gain and Q is a row marked **Dyn** with **Thresh**
+and **Range**; move Range off 0 and **Att**, **Rel** and **Ratio** join them. A dynamic band's
+button carries a **D**, and a **dashed line** on the graph shows where the curve goes when the
+dynamic bands have moved all the way. **The laptop's own Mixer tab does not have these
+controls** (its curve shows Freq, Gain and Q only); it plays whatever was set from the page, and
+the finished rig has only the page.
+
+A starting point for a boomy acoustic: B1 at the boomy note (often 100 to 200 Hz), Q 2 to 4,
+Gain 0, Range -6, then bring Thresh down until the dashed line is only reached on the loud notes.
+
+For a developer: `MixEq` in `src/effects/mixer/MixerBlocks.*`. Setting ids `b1thr`, `b1rng`,
+`b1atk`, `b1rel`, `b1rat` (and `b2...` to `b6...`), added after every older setting: **never
+rename, only add at the end.** The level is measured once per 16 samples from a band-pass
+(`MixSvf::bandPass`) of the input; the bell's coefficients are then set for Gain plus the
+offset. `MixEq::dynamicDb (band)` says how far a band has moved. The curve's sums
+(`EqCurveMath.h`, `remote/eq-curve.js`) are untouched: the curve shows the resting EQ and the
+dashed line is the same sums at Gain + Range. Checks in `MixerBlockChecks.cpp`.
+
+### The fuller reverb and delay: Hall and Studio (18 Dec 2026)
+
+Two more choices for the mixer's four effects, beside Plate, Room, Spring and the three
+delays: the **hall reverb** and the **studio delay** ([effects.md](effects.md) has what each
+knob does). **Not heard by Tom until he says so.** Nothing uses them until one is picked, and
+they are mono like the others (Tom, 18 Dec 2026: stereo later).
+
+**Picking one:** Mixer, the FX bank, **Open** on a reverb or delay, then its own page (the
+middle one, between EQ and Sends). Under its face is a row of buttons: **Plate, Room, Spring,
+Digital, Tape, Analog, Hall, Studio**. Touch one and that effect is now that kind, at its
+starting settings. With a song's own effect loaded the song's copy changes and the act's is
+left alone, as with every other setting there. On the laptop it is the Type box, as before.
+The order is `mix.fx` with key `type` ([remote.md](remote.md)).
+
 ### The studio-style blocks
 
 All four start switched off, and all are in the Effects tab's list too (under **Studio**), so

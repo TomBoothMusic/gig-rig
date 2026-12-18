@@ -323,6 +323,19 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                  && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":40,\"key\":\"fader\",\"value\":0}")) && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"volume\",\"value\":0}")),
                "remote: faders, sends, effect returns and the output level are set from the page, kept inside their limits, and moving them does not switch the mixer on");
 
+        // Which reverb or delay a mixer effect is (18 Dec 2026, mix.fx key type): the hall and the studio delay can be picked from the
+        // page, anything that is not a reverb or delay is refused, and picking the one it already is changes nothing.
+        {
+            const auto before = mixer.setup().fx[3];
+            const bool hall = fine (cmd ("{\"op\":\"mix.fx\",\"f\":3,\"key\":\"type\",\"value\":\"hall\"}"))
+                                && mixer.effectNow (3).slots.size() == 1 && mixer.effectNow (3).slots[0].type == "hall";
+            const bool same = fine (cmd ("{\"op\":\"mix.fx\",\"f\":3,\"key\":\"type\",\"value\":\"hall\"}")) && mixer.effectNow (3).slots[0].type == "hall";
+            const bool refused = ! fine (cmd ("{\"op\":\"mix.fx\",\"f\":3,\"key\":\"type\",\"value\":\"klon\"}")) && mixer.effectNow (3).slots[0].type == "hall";
+            const bool delay = fine (cmd ("{\"op\":\"mix.fx\",\"f\":3,\"key\":\"type\",\"value\":\"studiodelay\"}")) && mixer.effectNow (3).slots[0].type == "studiodelay";
+            mixer.setFx (3, before);
+            check (hall && same && refused && delay, "remote: a mixer effect's type is picked from the page (the hall reverb, the studio delay); a pedal such as the Klon is refused");
+        }
+
         // Mute inputs (5 Dec 2026): for a set break, from the page. It needs the mixer on, and touches no channel's own mute.
         {
             const bool wasOn = mixer.isOn();

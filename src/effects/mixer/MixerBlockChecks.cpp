@@ -118,6 +118,63 @@ void mixerBlockChecks (const Check& check)
             fx->setParam ("b1q", 1.0f);
         }
 
+        // ---- dynamic bands (18 Dec 2026, Tom's wanted-later list) ----
+        {
+            // Range at 0 (where every band starts, and what every file saved before reads as) is the plain bell, sample for sample,
+            // whatever Thresh, Att, Rel and Ratio say.
+            auto plain = makeEffect ("mixeq");
+            auto still = makeEffect ("mixeq");
+            plain->prepare (rate, 64);
+            still->prepare (rate, 64);
+            for (auto* e : { plain.get(), still.get() })
+            {
+                e->setParam ("b3g", 4.0f);
+                e->setParam ("b5f", 180.0f);
+                e->setParam ("b5g", -6.0f);
+            }
+            for (int b = 1; b <= MixEq::numBells; ++b)
+            {
+                const auto n = "b" + std::to_string (b);
+                still->setParam (n + "thr", -55.0f);
+                still->setParam (n + "atk", 1.0f);
+                still->setParam (n + "rel", 40.0f);
+                still->setParam (n + "rat", 10.0f);
+            }
+
+            std::vector<float> x ((size_t) (0.5 * rate));
+            std::mt19937 noise (7);
+            std::normal_distribution<float> d (0.0f, 0.3f);
+            for (auto& v : x) v = d (noise);
+            const auto a = run (*plain, x), b = run (*still, x);
+            float apart = 0.0f;
+            for (size_t i = 0; i < a.size(); ++i) apart = std::max (apart, std::abs (a[i] - b[i]));
+            check (apart == 0.0f, "mixeq: with every Range at 0 the dynamic settings change nothing, to the last sample (Thresh, Att, Rel and Ratio all moved)");
+
+            // B3 at 2.5 kHz, Range -9, Thresh -30: a loud note there is cut about 9 dB, a quiet one not at all, a loud low note is let be.
+            fx->setParam ("b3f", 2500.0f);
+            fx->setParam ("b3thr", -30.0f);
+            fx->setParam ("b3rng", -9.0f);
+            const double loud = gainAt (*fx, 2500.0, 0.3), quiet = gainAt (*fx, 2500.0, 0.002), low = gainAt (*fx, 250.0, 0.3);
+            const auto* eq = dynamic_cast<const MixEq*> (fx.get());
+            gainAt (*fx, 2500.0, 0.3);
+            const double told = eq != nullptr ? eq->dynamicDb (2) : 0.0;
+            check (loud < -7.0 && loud > -10.0 && std::abs (quiet) < 0.5 && std::abs (low) < 0.5 && std::abs (told - loud) < 1.0,
+                   "mixeq: a dynamic band (B3, Range -9, Thresh -30) cuts a loud note in its band " + num (-loud) + " dB, a quiet one " + num (quiet, 2)
+                   + " dB, and leaves a loud note two octaves under alone (" + num (low, 2) + " dB); it says how far it moved (" + num (told) + " dB)");
+
+            fx->setParam ("b3rng", 6.0f);
+            const double lift = gainAt (*fx, 2500.0, 0.3), stays = gainAt (*fx, 2500.0, 0.002);
+            check (lift > 4.5 && lift < 6.5 && std::abs (stays) < 0.5,
+                   "mixeq: a positive Range lifts the band only while it is loud (" + num (lift) + " dB loud, " + num (stays, 2) + " dB quiet)");
+
+            fx->setParam ("b3rng", 0.0f);
+            const double back = gainAt (*fx, 2500.0, 0.3);
+            check (std::abs (back) < 0.05 && (eq == nullptr || eq->dynamicDb (2) == 0.0f),
+                   "mixeq: Range back at 0 is the plain band again (" + num (back, 2) + " dB on the loud note)");
+            fx->setParam ("b3f", 2500.0f);
+            fx->setParam ("b3thr", -24.0f);
+        }
+
         // ---- a band as a notch (Tom, 7 Dec 2026: the notch filters left the screens, the EQ does their job) ----
         {
             fx->setParam ("b5f", 1000.0f);

@@ -314,7 +314,7 @@ const icons = {
 
 const typeIcon = { gate: 'gate', enhancer: 'enhancer', warmth: 'warmth', mixeq: 'eq', peq: 'eq', eq: 'eq', mixcomp: 'comp', comp: 'comp', la2a: 'comp', buscomp: 'comp',
                    limiter: 'limiter', notches: 'notch', tape: 'tape', linedelay: 'delay', digitaldelay: 'delay', tapedelay: 'delay', analogdelay: 'delay',
-                   plate: 'reverb', room: 'reverb', spring: 'reverb' };
+                   plate: 'reverb', room: 'reverb', spring: 'reverb', hall: 'reverb', studiodelay: 'delay' };
 
 const icon = (name) =>
 {
@@ -406,6 +406,7 @@ const pedalLook = {
     eq: { k: 'sliders', c: '#c9d2d8' }, gate: { k: 'stomp', c: '#e4e6e4' },
     bd: { k: 'stomp', c: '#2f6fd0' }, klon: { k: 'stomp', c: '#b89b4a' }, ts: { k: 'stomp', c: '#3fa35a' }, marshall: { k: 'stomp', c: '#d9b24a' },
     fuzz: { k: 'stomp', c: '#b23a2e' }, boost: { k: 'stomp', c: '#e6e6e2' }, bass9: { k: 'stomp', c: '#c4c8cc' }, chordbass: { k: 'stomp', c: '#c4c8cc' }, noisesnare: { k: 'stomp', c: '#cfd3d6' },
+    hall: { k: 'rack', c: '#1d2a44' }, studiodelay: { k: 'rack', c: '#2b2d31' },
     amp: { k: 'amp', c: '#20201f' },
     wah: { k: 'rocker', c: '#1b1b1d' }, whammy: { k: 'rocker', c: '#b3202a' }, volume: { k: 'rocker', c: '#5a6068' },
     flanger: { k: 'stomp', c: '#7d4bc2' }, chorus: { k: 'stomp', c: '#5db6e8' }, vibrato: { k: 'stomp', c: '#2aa39a' }, univibe: { k: 'stomp', c: '#3b3f46' },
@@ -936,6 +937,19 @@ function channelItems (c)
 
 /** One of the mixer's four reverbs and delays, in the order the sound meets it (Tom, 7 Dec 2026): its EQ (with the HPF and
     LPF that were once a filters block of their own), the effect itself, then where it is sent, as upright faders like a channel's. */
+/** The reverbs and delays a mixer effect may be, in the rig's order (mixerFxChoices in src/Mixer.cpp: keep the two in step).
+    The hall and the studio delay were added 18 Dec 2026, the fuller ones. */
+GR.mixFxTypes = ['plate', 'room', 'spring', 'digitaldelay', 'tapedelay', 'analogdelay', 'hall', 'studiodelay'];
+
+/** The row of buttons that picks which reverb or delay a mixer effect is (mix.fx key type). Short names, like a desk's. */
+const fxTypeShort = { plate: 'Plate', room: 'Room', spring: 'Spring', digitaldelay: 'Digital', tapedelay: 'Tape', analogdelay: 'Analog', hall: 'Hall', studiodelay: 'Studio' };
+const fxTypeRow = (f, e) =>
+{
+    const now = (e.effect[0] || {}).type;
+    return h ('div', { class: 'chips fx-types' }, GR.mixFxTypes.map ((t) => h ('button', { class: 'chip' + (t === now ? ' on' : ''),
+        onclick: () => { if (t === now) return; GR.send ({ op: 'mix.fx', f, key: 'type', value: t }); } }, fxTypeShort[t] || typeOf (t).name)));
+};
+
 function fxItems (f)
 {
     const m = GR.state.mixer, e = m.fx[f];
@@ -947,7 +961,8 @@ function fxItems (f)
     })).concat (e.effect.map ((b, i) => blockItem ('mfx' + f + '.' + i, b, {
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'fx', i: f, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('mfxp' + f + '.' + i + id, { op: 'mix.param', where: 'fx', i: f, slot: i, id, value }),
-    }, () => h ('button', { class: 'btn', onclick: () => GR.ask ('Save this effect and its settings to the loaded song? The act is not changed.', 'Save', () => GR.send ({ op: 'mix.keepFx', f })) }, 'Save to song'))), [
+    }, () => h ('div', { class: 'fx-after' }, fxTypeRow (f, e),
+        h ('button', { class: 'btn', onclick: () => GR.ask ('Save this effect and its settings to the loaded song? The act is not changed.', 'Save', () => GR.send ({ op: 'mix.keepFx', f })) }, 'Save to song')))), [
         { ico: 'sends', label: 'Sends', build: () => [
             h ('div', { class: 'row between' },
                 h ('span', { class: 'hint', text: e.song ? 'Song settings' : 'Act settings' }),

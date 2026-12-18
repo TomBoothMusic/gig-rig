@@ -27,6 +27,13 @@ public:
     }
 
     void clear() noexcept                    { std::fill (buffer.begin(), buffer.end(), 0.0f); }
+    /** For clearing a long line a piece at a time on the audio thread: how many samples it holds, and one part of them. */
+    int size() const noexcept                { return (int) buffer.size(); }
+    void clearPart (int from, int count) noexcept
+    {
+        const int a = std::clamp (from, 0, size()), b = std::clamp (from + count, a, size());
+        std::fill (buffer.begin() + a, buffer.begin() + b, 0.0f);
+    }
 
     void write (float x) noexcept
     {

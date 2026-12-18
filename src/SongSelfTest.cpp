@@ -371,7 +371,7 @@ void runSongSelfTest (const Check& check)
             if (auto made = type.make(); made->hasTail())
                 withTails.add (type.id);
         withTails.sort (true);
-        check (withTails.joinIntoString (" ") == "analogdelay digitaldelay plate room spring tapedelay",
+        check (withTails.joinIntoString (" ") == "analogdelay digitaldelay hall plate room spring studiodelay tapedelay",
                "tails: the delays and reverbs are the effects that ring out (" + withTails.joinIntoString (", ") + ")");
     }
 

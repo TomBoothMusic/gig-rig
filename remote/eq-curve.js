@@ -150,6 +150,8 @@ GR.eqCurve = (key, block, o, rta) =>
     // ---- the graph
     const svg = s ('svg', { class: 'eq-svg', role: 'img', 'aria-label': 'The EQ curve. Drag a point sideways for its frequency and up or down to boost or cut.' });
     const grid = s ('g', { class: 'eq-grid' }), fill = s ('path', { class: 'eq-fill' }), line = s ('path', { class: 'eq-line' }), dots = s ('g');
+    // A dynamic band's reach (18 Dec 2026): a dashed line where the curve goes when every dynamic band has moved as far as its Range.
+    const reach = s ('path', { class: 'eq-reach' });
     // The live picture's four parts, behind the curve: the body (filled with a fade that is fixed to the graph, so loud is
     // bright and quiet is faint), its edge, the quick line and the peak line.
     const fade = s ('linearGradient', { id: 'eq-live-fade', gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: 0, y2: 1 });
@@ -160,7 +162,7 @@ GR.eqCurve = (key, block, o, rta) =>
           liveQuick = s ('path', { class: 'eq-live-quick' }), livePeak = s ('path', { class: 'eq-live-peak' });
     const live = s ('g', { class: 'eq-live' });
     live.append (liveBody, liveEdge, livePeak, liveQuick);
-    svg.append (defs, grid, live, fill, line, dots);
+    svg.append (defs, grid, live, fill, reach, line, dots);
     const readout = h ('div', { class: 'eq-readout' });
 
     // The three figures above the graph are buttons for the Adjust knob (Tom, 9 Dec 2026: Freq, Gain and Q must be in reach
@@ -213,8 +215,10 @@ GR.eqCurve = (key, block, o, rta) =>
         return g;
     });
 
-    const chipEls = bands.map ((x, i) => h ('button', { class: 'chip' + (isOff (x) || (x.g && Math.abs (v[x.g]) < 0.05) ? ' dim' : ''), onclick: () => { GR.ui.eqBand[key] = i; GR.render(); } },
-        h ('span', { class: 'eq-chip' }, h ('i', { style: { background: x.colour } }), x.name)));
+    const rangeOf = (b) => b.kind === 'bell' && typeof v[b.id + 'rng'] === 'number' ? v[b.id + 'rng'] : 0;     // a dynamic band's Range, 0 = a plain band
+    const chipEls = bands.map ((x, i) => h ('button', { class: 'chip' + (isOff (x) || (x.g && Math.abs (v[x.g]) < 0.05 && ! rangeOf (x)) ? ' dim' : '') + (rangeOf (x) ? ' eq-dyn' : ''),
+        onclick: () => { GR.ui.eqBand[key] = i; GR.render(); } },
+        h ('span', { class: 'eq-chip' }, h ('i', { style: { background: x.colour } }), x.name + (rangeOf (x) ? ' D' : ''))));
 
     const drawGrid = () =>
     {
@@ -252,6 +256,17 @@ GR.eqCurve = (key, block, o, rta) =>
         const d = db.map ((g, i) => (i ? 'L' : 'M') + xOf (curveFreqs[i]).toFixed (1) + ' ' + yOf (g).toFixed (1)).join ('');
         line.setAttribute ('d', d);
         fill.setAttribute ('d', d + 'L' + xOf (highHz).toFixed (1) + ' ' + yOf (0).toFixed (1) + 'L' + xOf (lowHz).toFixed (1) + ' ' + yOf (0).toFixed (1) + 'Z');
+
+        // Where the dynamic bands can take the curve (each at its Gain + Range): drawn only while one has a Range.
+        if (bands.some (rangeOf))
+        {
+            const far = Object.assign ({}, v);
+            bands.forEach ((b) => { if (rangeOf (b)) far[b.g] = GR.clamp (v[b.g] + rangeOf (b), -30, 30); });
+            const r = GR.eqResponse (far, curveFreqs, rate);
+            reach.setAttribute ('d', r.map ((g, i) => (i ? 'L' : 'M') + xOf (curveFreqs[i]).toFixed (1) + ' ' + yOf (g).toFixed (1)).join (''));
+        }
+        else
+            reach.setAttribute ('d', '');
 
         bands.forEach ((b, i) =>
         {
@@ -523,6 +538,10 @@ GR.eqCurve = (key, block, o, rta) =>
     // (a cut has none: its Freq), and after Tom touched Gain or Freq here, that one for every point he touches next
     // (Tom, 9 Dec 2026: "touch the EQ point and then use the adjust knob to turn the gain up and down").
     const freqEl = slider (b.f, 'Freq'), gainEl = b.g ? slider (b.g, 'Gain') : null, qEl = b.q ? slider (b.q, 'Q') : null;
+    // A bell's dynamics (18 Dec 2026): Range 0 is a plain band. Its own Att, Rel and Ratio show once it has a Range (Tom: per band).
+    // A rig from before has none of these settings, and then none is drawn.
+    const dynEls = b.kind === 'bell' ? [slider (b.id + 'thr', 'Thresh'), slider (b.id + 'rng', 'Range')].filter (Boolean) : [];
+    const dynAll = rangeOf (b) ? [slider (b.id + 'atk', 'Att'), slider (b.id + 'rel', 'Rel'), slider (b.id + 'rat', 'Ratio')].filter (Boolean) : [];
     const knobHas = { f: freqEl, g: gainEl, q: qEl };
 
     Object.keys (knobHas).forEach ((what) =>
@@ -560,6 +579,7 @@ GR.eqCurve = (key, block, o, rta) =>
         h ('div', { class: 'eq-side' },
             h ('div', { class: 'eq-band' },
                 freqEl, gainEl, qEl),
+            dynEls.length ? h ('div', { class: 'eq-band eq-dyn-band' }, h ('span', { class: 'hint', text: 'Dyn' }), ...dynEls, ...dynAll) : null,
             rta ? h ('div', { class: 'eq-rta' },
                 h ('span', { class: 'hint', text: 'RTA' }),
                 GR.chips ([{ id: 'off', label: 'Off' }, { id: 'before', label: liveWords[rta.where].before }, { id: 'after', label: liveWords[rta.where].after }], mode,
