@@ -542,6 +542,9 @@ public:
     static juce::File recordingFolder();
     /** Set, recordings go here instead (the self-test does, so it never writes into Tom's recordings). */
     static inline juce::File recordingFolderOverride;
+    /** Where a recording goes when the self-test is running and no check said where: never Tom's own folder.
+        The self-test fails if it finds anything here at its end. */
+    static juce::File strayRecordingFolder();
     /** Starts a new folder of WAV files. Returns an error, or an empty string. */
     juce::String startRecording (const juce::File& parentFolder);
     void stopRecording();

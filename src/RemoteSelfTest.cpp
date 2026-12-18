@@ -1538,6 +1538,7 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                 sameShape (realOne[0], demoOne[0], where + "[0]");
         };
 
+        Mixer::recordingFolderOverride = root.getChildFile ("Recordings for shut-down");   // never Tom's own folder
         {
             const auto started = cmd ("{\"op\":\"rec.start\"}");
             check (fine (started), "remote: a recording starts, for the shut-down check");
@@ -1561,6 +1562,7 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                    "remote: Shut down is refused while recording and without sure, asks the computer once, shows every screen the switch-off page, and says why when the computer would not");
             api.powerOff = nullptr;
         }
+        Mixer::recordingFolderOverride = juce::File();
 
 
         sameShape (api.state(), demo["state"], {});

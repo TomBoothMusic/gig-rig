@@ -300,7 +300,42 @@ if [ "$MODE" = rig ] && systemctl list-unit-files power-profiles-daemon.service 
     sudo systemctl mask power-profiles-daemon.service > /dev/null 2>&1 || true
 fi
 
+# Closing the app the ordinary way when the computer shuts down or restarts (18 Dec 2026, the W1: a restart was read as a
+# crash). The system stops the desktop and, a quarter of a second later, simply kills whatever the log-in left running: the
+# app was never asked to close, so it left its "running" mark behind and a recording would have been cut short. This small
+# service is stopped BEFORE the log-in's own programs (it is ordered after them), and its stop asks the app to close and
+# waits up to five seconds for it. It does nothing unless the computer really is shutting down.
+put_file /usr/local/sbin/gigrig-close '#!/bin/sh
+# Gig Rig: run by gigrig-close.service as the computer shuts down or restarts (linux/install.sh).
+# Asks the app to close the ordinary way and waits for it, at most five seconds. Never at any other time.
+[ "$(systemctl is-system-running 2>/dev/null)" = stopping ] || exit 0
+pids=$(pgrep -x GigRig) || exit 0
+# shellcheck disable=SC2086
+kill -TERM $pids 2>/dev/null
+n=0
+while [ "$n" -lt 50 ] && pgrep -x GigRig > /dev/null; do sleep 0.1; n=$((n + 1)); done
+exit 0' || true
+sudo chmod 755 /usr/local/sbin/gigrig-close
+
+put_file /etc/systemd/system/gigrig-close.service "[Unit]
+Description=Gig Rig: the app is asked to close before the computer shuts down
+# Ordered AFTER the log-in's programs and the desktop, so that at a shut-down it is stopped BEFORE them: its stop
+# step then reaches the app while it is still running. Starting it does nothing.
+After=user@$(id -u).service display-manager.service gigrig-tune.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/true
+ExecStop=/usr/local/sbin/gigrig-close
+RemainAfterExit=yes
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target" || true
+
 sudo systemctl daemon-reload
+sudo systemctl enable gigrig-close.service > /dev/null 2>&1 || true
+sudo systemctl start gigrig-close.service > /dev/null 2>&1 || true
 sudo systemctl enable gigrig-tune.service > /dev/null 2>&1 || true
 sudo systemctl restart gigrig-tune.service || note "Could not apply the CPU and USB settings now; they apply at the next start."
 ok "CPU at full speed, USB kept awake (now and at every start)"
@@ -620,6 +655,13 @@ APT::Periodic::AutocleanInterval "0";' || true
         sudo snap refresh --hold > /dev/null 2>&1 || true
     fi
     ok "Automatic updates off (update by hand between gigs: see the guide)"
+
+    # The printer finder (cups-browsed) once ignored its stop and held a shut-down of the W1 for 90 seconds
+    # (18 Dec 2026). The rig prints nothing, so it is switched off. The way back: systemctl enable --now cups-browsed.
+    if systemctl list-unit-files cups-browsed.service > /dev/null 2>&1; then
+        sudo systemctl disable --now cups-browsed.service > /dev/null 2>&1 || true
+        ok "Printer finder off (it could hold a shut-down for 90 seconds)"
+    fi
 fi
 
 # ---------------------------------------------------------------------------

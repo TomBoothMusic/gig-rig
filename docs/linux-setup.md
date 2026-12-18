@@ -594,6 +594,7 @@ Run `~/gig-rig-code/linux/rig-check.sh --save` first: it saves its output in
 | Realtime rights: `@audio rtprio 95, memlock unlimited, nice -19`; user added to `audio` | `/etc/security/limits.d/95-gigrig-audio.conf` | both |
 | `vm.swappiness=10` | `/etc/sysctl.d/90-gigrig.conf` | both |
 | CPU governor `performance`, EPP `performance`, USB autosuspend off, all USB `power/control=on`, and the AMD graphics core never powered off (`amdgpu_gfxoff` = 0, the cure for the W1's DSP spikes; the word it leaves is in `/run/gigrig-tune/gfxoff`), and the cores' deepest sleep not used (every cpuidle state slower than 100 us to wake gets `disable` = 1, since 18 Dec 2026; word in `/run/gigrig-tune/deepsleep`), at every boot | `/usr/local/sbin/gigrig-tune`, `gigrig-tune.service`, `/etc/udev/rules.d/90-gigrig-usb-awake.rules` | both |
+| At a shut-down or restart the app is asked to close and given up to five seconds, before the system stops the log-in's programs (since 18 Dec 2026; without it a restart was read as a crash and a recording would be cut short) | `/usr/local/sbin/gigrig-close`, `gigrig-close.service` | both |
 | The audio group may ask for the processor to be kept awake (`/dev/cpu_dma_latency`; used only by the app's **Keep the processor awake** switch, off unless turned on) | `/etc/udev/rules.d/91-gigrig-cpu-awake.rules` | both |
 | `power-profiles-daemon` disabled and masked (the desktop's Power Mode menu started it again when it was only disabled; 9 Dec 2026) | systemd | rig |
 | Kernel options `preempt=full threadirqs usbcore.autosuspend=-1`, GRUB menu shown for 2 s | `/etc/default/grub.d/90-gigrig.cfg` + `update-grub` | rig |
@@ -606,6 +607,7 @@ Run `~/gig-rig-code/linux/rig-check.sh --save` first: it saves its output in
 | GDM automatic log-in and X11 (Wayland off, so screenshots work over Remote Control) | `/etc/gdm3/custom.conf` (backup `.before-gigrig`) | rig |
 | No screen lock, blanking, sleep, notification banners or GNOME Software updates | gsettings | rig |
 | No unattended upgrades or apt timers; snaps held | `/etc/apt/apt.conf.d/99gigrig-no-auto-updates`, systemd, `snap refresh --hold` | rig |
+| The printer finder is off (it once held a shut-down for 90 seconds, 18 Dec 2026) | `systemctl disable --now cups-browsed.service`; back with `enable --now` | rig |
 
 | Only when a Scarlett 16i16, 18i16 or 18i20 4th gen is plugged in: runs `linux/scarlett-controls.sh --yes` (next table) | | both |
 
