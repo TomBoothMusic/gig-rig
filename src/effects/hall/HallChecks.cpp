@@ -234,9 +234,15 @@ void hallChecks (const Check& check)
         x.resize ((size_t) (2.0 * rate), 0.0f);
         const auto mono = sidesOf (*fx, x);
 
-        fx->setParam ("width", 10.0f);
-        fx->reset();
-        const auto wide = sidesOf (*fx, x);
+        // A second reverb for Width up, so both start from the same place in their delay lines: a line read between two samples
+        // rounds by where its writing has got to, so one reverb played twice is the same sound only to about 150 dB under
+        // (the Windows build of 18 Dec 2026 failed on exactly that; on Linux the two happened to fall alike).
+        auto second = makeEffect ("hall");
+        second->prepare (rate, 64);
+        second->setParam ("reverb", 10.0f);
+        second->setParam ("width", 10.0f);
+        second->reset();
+        const auto wide = sidesOf (*second, x);
 
         double sumGap = 0.0, lr = 0.0, ll = 0.0, rr = 0.0;
         for (size_t i = 0; i < x.size(); ++i)

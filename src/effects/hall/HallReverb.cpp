@@ -207,8 +207,7 @@ void HallReverb::processChunk (float* const* ch, int numCh, int n) noexcept
 
     // Width: the side signal (half of left minus right), made only while Width is up. Nothing of the sound above changes with it.
     // The loop below is ONE loop, the same instructions at any Width: it only keeps the two raw sums the side signal is made of.
-    // (With the side's own work inside it, a compiler may build the loop twice, with and without, and round the two differently:
-    // the Windows build of 18 Dec 2026 did, and the mono reverb was no longer the same to the last sample with Width up.)
+    // (With the side's own work inside it a compiler may build the loop twice, with and without, and nothing says the two round alike.)
     const float width = value (pWidth) * 0.1f;
     constexpr int sideRoom = 64;
     float erSides[sideRoom], tailSides[sideRoom], ducks[sideRoom];

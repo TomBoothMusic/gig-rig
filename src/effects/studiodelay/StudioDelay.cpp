@@ -119,7 +119,7 @@ void StudioDelay::processChunk (float* const* ch, int numCh, int n) noexcept
 
     // The main loop below is ONE loop, the same instructions at any Width; the side's own work is a second loop after it,
     // from what the first noted for each sample. (With the side's work inside the main loop a compiler may build that loop
-    // twice, with and without, and round the two differently: the Windows build of 18 Dec 2026 did so in the hall reverb.)
+    // twice, with and without, and nothing says the two round alike.)
     constexpr int sideRoom = 64;
     double readA[sideRoom], readB[sideRoom];
     float fadeS[sideRoom], gains[sideRoom], dry[sideRoom];
