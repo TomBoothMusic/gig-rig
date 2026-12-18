@@ -117,7 +117,14 @@ void StudioDelay::processChunk (float* const* ch, int numCh, int n) noexcept
     const float width = value (pWidth) * 0.1f;
     float* side = nullptr;
 
-    if (width > 0.0f)
+    // The main loop below is ONE loop, the same instructions at any Width; the side's own work is a second loop after it,
+    // from what the first noted for each sample. (With the side's work inside the main loop a compiler may build that loop
+    // twice, with and without, and round the two differently: the Windows build of 18 Dec 2026 did so in the hall reverb.)
+    constexpr int sideRoom = 64;
+    double readA[sideRoom], readB[sideRoom];
+    float fadeS[sideRoom], gains[sideRoom], dry[sideRoom];
+
+    if (width > 0.0f && n <= sideRoom)
     {
         if (sideClearAt < 0)
         {
@@ -149,15 +156,17 @@ void StudioDelay::processChunk (float* const* ch, int numCh, int n) noexcept
     {
         const double m = modSamples * (1.0 + lfo.next (modHz, rate));
         float back = line.read (tapA + m);
-        float backSide = side != nullptr ? lineSide.read (tapA + m) : 0.0f;
+        const int at = i & (sideRoom - 1);
+        readA[at] = tapA + m;
+        readB[at] = tapB + m;
+        fadeS[at] = -1.0f;                                   // no fade at this sample
 
         if (fadeLeft > 0)
         {
             const float t = 1.0f - (float) fadeLeft / (float) fadeLength;
             const float s = 0.5f - 0.5f * std::cos (t * 3.14159265f);
             back += (line.read (tapB + m) - back) * s;
-            if (side != nullptr)
-                backSide += (lineSide.read (tapB + m) - backSide) * s;
+            fadeS[at] = s;
             if (--fadeLeft == 0)
                 tapA = tapB;
         }
@@ -206,8 +215,20 @@ void StudioDelay::processChunk (float* const* ch, int numCh, int n) noexcept
 
         const float out = x + wet * g * repeat;
 
-        if (side != nullptr)
+        gains[at] = g;
+        dry[at] = x;
+
+        for (int c = 0; c < numCh; ++c)
+            ch[c][i] = out;
+    }
+
+    if (side != nullptr)
+        for (int i = 0; i < n; ++i)
         {
+            float backSide = lineSide.read (readA[i]);
+            if (fadeS[i] >= 0.0f)
+                backSide += (lineSide.read (readB[i]) - backSide) * fadeS[i];
+
             float rs = loopHighSide.run (loopLowSide.run (backSide, false), true);
             float sm = rs;
             for (auto& a : smearSide)
@@ -217,15 +238,12 @@ void StudioDelay::processChunk (float* const* ch, int numCh, int n) noexcept
             if (drive > 0.0f)
                 rs = std::tanh (rs * push) / push;
 
-            float inSide = x - fb * rs;                      // the other way round each time: left, right, left ...
+            float inSide = dry[i] - fb * rs;                 // the other way round each time: left, right, left ...
             if (std::abs (inSide) > 1.5f) inSide = 1.5f * std::tanh (inSide / 1.5f);
             if (std::abs (inSide) < 1.0e-20f) inSide = 0.0f;
             lineSide.write (inSide);
-            side[i] = width * wet * g * rs;
+            side[i] = width * wet * gains[i] * rs;
         }
-        for (int c = 0; c < numCh; ++c)
-            ch[c][i] = out;
-    }
 
     setMeter (gainToDb (duckGain));
 }

@@ -206,8 +206,13 @@ void HallReverb::processChunk (float* const* ch, int numCh, int n) noexcept
     const float dc = dampCoeff, lc = lowCoeff;
 
     // Width: the side signal (half of left minus right), made only while Width is up. Nothing of the sound above changes with it.
+    // The loop below is ONE loop, the same instructions at any Width: it only keeps the two raw sums the side signal is made of.
+    // (With the side's own work inside it, a compiler may build the loop twice, with and without, and round the two differently:
+    // the Windows build of 18 Dec 2026 did, and the mono reverb was no longer the same to the last sample with Width up.)
     const float width = value (pWidth) * 0.1f;
-    float* const side = width > 0.0f ? sideChunk() : nullptr;
+    constexpr int sideRoom = 64;
+    float erSides[sideRoom], tailSides[sideRoom], ducks[sideRoom];
+    float* const side = width > 0.0f && n <= sideRoom ? sideChunk() : nullptr;
 
     if (side == nullptr && sideWas)
     {
@@ -287,12 +292,17 @@ void HallReverb::processChunk (float* const* ch, int numCh, int n) noexcept
         const float wet = lowCut.run (early * er + 0.35355339f * tail, 0) * duck;
         const float out = x + amount * wet;
 
-        if (side != nullptr)
-            side[i] = width * amount * duck * lowCutSide.run (early * erToneSide.run (erSide, 0) + 0.35355339f * tailSide, 0);
+        erSides[i & (sideRoom - 1)] = erSide;
+        tailSides[i & (sideRoom - 1)] = tailSide;
+        ducks[i & (sideRoom - 1)] = duck;
 
         for (int c = 0; c < numCh; ++c)
             ch[c][i] = out;
     }
+
+    if (side != nullptr)
+        for (int i = 0; i < n; ++i)
+            side[i] = width * amount * ducks[i] * lowCutSide.run (early * erToneSide.run (erSides[i], 0) + 0.35355339f * tailSides[i], 0);
 
     // The wobbles' circles drift off size with rounding: put them back on it once a piece.
     for (int k = 0; k < lines; ++k)
