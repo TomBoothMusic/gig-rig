@@ -150,6 +150,7 @@ void runRaceSelfTest (const Check& check)
     std::atomic<bool> stop { false };
     std::atomic<juce::int64> blocks { 0 }, notNumbers { 0 };
     std::atomic<int> feetMade { 0 };
+    std::atomic<bool> feetRest { false };
     int refused = 0, taken = 0, scrubbed = -1;
     juce::String lastOrder;
     std::map<juce::String, int> takenOf;       // each kind of order, and how often the rig took it
@@ -258,6 +259,11 @@ void runRaceSelfTest (const Check& check)
             Dice d (4242);
             while (! stop.load (std::memory_order_relaxed))
             {
+                if (feetRest.load (std::memory_order_relaxed))
+                {
+                    std::this_thread::sleep_for (std::chrono::milliseconds (2));
+                    continue;
+                }
                 PedalEvent e;
                 e.sw = d.upTo (numPedalSwitches - 1);       // never PAGE: it asks the window for a page turn
                 e.kind = PedalEvent::Kind::down;
@@ -313,16 +319,23 @@ void runRaceSelfTest (const Check& check)
                             return true;
                     return false;
                 };
-                send (order ("song.looper", { { "on", true } }));
-                for (int press = 0; press < 6 && ! going(); ++press)
+                // The feet stand still for it (a random foot would stop the loop), and on a slow machine it is tried again.
+                feetRest.store (true);
+                const int before = takenOf["song.waiting"];
+                for (int attempt = 0; attempt < 5 && takenOf["song.waiting"] == before; ++attempt)
                 {
-                    send (order ("pedal", { { "sw", 0 }, { "down", true } }));
-                    send (order ("pedal", { { "sw", 0 }, { "down", false } }));
-                    for (int wait = 0; wait < 40 && ! going(); ++wait)
-                        std::this_thread::sleep_for (std::chrono::milliseconds (20));
+                    send (order ("song.looper", { { "on", true } }));
+                    for (int press = 0; press < 6 && ! going(); ++press)
+                    {
+                        send (order ("pedal", { { "sw", 0 }, { "down", true } }));
+                        send (order ("pedal", { { "sw", 0 }, { "down", false } }));
+                        for (int wait = 0; wait < 100 && ! going(); ++wait)
+                            std::this_thread::sleep_for (std::chrono::milliseconds (20));
+                    }
+                    send (order ("song.load", { { "index", (book.currentIndex() + 1 + d.upTo (numSongs - 1)) % numSongs } }));
+                    send (order ("song.waiting", { { "do", n == 40 ? "cancel" : "now" } }));
                 }
-                send (order ("song.load", { { "index", (book.currentIndex() + 1 + d.upTo (numSongs - 1)) % numSongs } }));
-                send (order ("song.waiting", { { "do", n == 40 ? "cancel" : "now" } }));
+                feetRest.store (false);
             }
 
             switch (d.upTo (44))

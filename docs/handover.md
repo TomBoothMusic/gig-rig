@@ -364,7 +364,9 @@ chats are likely Opus with less usage: read "If you are short on usage" below, a
 found and mended two faults: a recording took a lock at every block it wrote (JUCE's own file queue; now `QueuedWriter`), and
 the Bass9 copy asked for memory at every new note. Three threads at once (part `race`) and 2,500 random crashes (part
 `recover`) found nothing more. Read, never seen on the W1, mended: a Scarlett start-up reopen that failed left the rig to
-reopen at the driver's own buffer and remember it. Owed: one real recording on the W1 on this build (files whole, the same
+reopen at the driver's own buffer and remember it. The whole self-test under the compiler's memory detector (`-fsanitize=address,undefined`) found no memory fault, and one
+fragile spot: `Chain::resetEach` knew the word `tails` by where it sat in memory, which holds only while the linker folds two
+files' copies into one (it does in every released build; now compared by its letters). Owed: one real recording on the W1 on this build (files whole, the same
 length, no slow blocks while recording), and an amp capture. Not covered yet by a random check: the remote orders that need
 real files (recordings library, backup), and a soundcheck's jumps. `GIGRIG_SELFTEST_ONLY=songs` alone fails "amp switch:
 each press moves to the next amp model"; in the whole self-test it passes (a part that leans on an earlier one; not looked into).
