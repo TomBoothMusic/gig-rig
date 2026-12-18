@@ -1200,8 +1200,15 @@ void MixerPanel::rebuildDetail()
                 if (index == 0 || ! mixer.mainHoldsRigSocket (r))
                     choices.push_back ({ r + 1, outputSocketName (r) });
             const int socket = mixer.outputSocket (index);
-            addCombo (0, 200, "Output", choices, socket < 0 || (index == 0 && mixer.outputPair (0)) ? otherId : socket + 1,
-                      [this, index, later, otherId] (int id) { mixer.setRigSocket (index, id == otherId ? -1 : id - 1); refreshStrips(); later(); });
+            const int noneId = otherId + 1;         // the main mix on no socket (Tom, 18 Dec 2026: direct outs only)
+            if (index == 0)
+                choices.push_back ({ noneId, "None (direct outs only)" });
+            addCombo (0, 200, "Output", choices, index == 0 && socket < 0 ? noneId : socket < 0 || (index == 0 && mixer.outputPair (0)) ? otherId : socket + 1,
+                      [this, index, later, otherId, noneId] (int id)
+                      {
+                          if (id == noneId) mixer.setMainNoSocket(); else mixer.setRigSocket (index, id == otherId ? -1 : id - 1);
+                          refreshStrips(); later();
+                      });
         }
         else
         {

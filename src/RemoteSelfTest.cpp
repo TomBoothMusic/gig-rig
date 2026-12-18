@@ -1239,9 +1239,18 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                                  && ! (bool) api.state()["mixer"]["outputs"][6]["connected"] && ! (bool) api.state()["mixer"]["outputs"][2]["hasEars"];
                 const bool off = fine (cmd ("{\"op\":\"mix.direct\",\"c\":0,\"socket\":0}")) && (int) ch (0)["direct"] == 0
                               && (bool) api.state()["mixer"]["outputs"][6]["connected"] && mixer.setup().directOut == noDirectOuts();
+                // The main mix on no socket (mix.out socket -1, main only): its socket then takes a direct; a socket for the main puts it back.
+                const auto mainWas = mixer.setup().output[0];
+                const bool noMain = ! fine (cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"socket\",\"value\":-1}"))
+                                 && fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"socket\",\"value\":-1}")) && ! (bool) api.state()["mixer"]["outputs"][0]["connected"]
+                                 && fine (cmd ("{\"op\":\"mix.direct\",\"c\":0,\"socket\":1}")) && (bool) ch (0)["directOn"]
+                                 && fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"socket\",\"value\":1}")) && (bool) api.state()["mixer"]["outputs"][0]["connected"]
+                                 && (int) ch (0)["direct"] == 0;
+                mixer.setOutput (0, mainWas);
                 mixer.setMainLocked (false);
-                const bool cq = ! fine (cmd ("{\"op\":\"mix.direct\",\"c\":0,\"socket\":4}"));
+                const bool cq = ! fine (cmd ("{\"op\":\"mix.direct\",\"c\":0,\"socket\":4}")) && ! fine (cmd ("{\"op\":\"mix.out\",\"o\":0,\"key\":\"socket\",\"value\":-1}"));
                 mixer.setMainLocked (true);
+                check (noMain, "remote: mix.out socket -1 puts the main mix on no socket (the main only), its socket then takes a direct out, and a socket chosen for the main mix puts it back");
                 check (onOut && onEars && off && cq, "remote: mix.direct puts a channel's festival direct out on a socket (refusing the main mix's, a socket or channel not there, and the test interface), "
                        "the state shows it, and on an in-ear jack that In-ears output shows as off until it is taken off");
             }

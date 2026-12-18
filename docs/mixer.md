@@ -904,8 +904,9 @@ puts every lead's mix back where it was that night. Only the in-ears are fixed.
   the main mix is on is not offered: move the main mix or set it to one socket first.
 - **One socket carries one mix.** An output put on a socket has it to itself: whatever was there
   goes to **None** by itself, so two mixes are never added together by accident. Putting the
-  main mix back on **Out 1 + 2** takes both of those sockets the same way. The main mix itself
-  is never without a socket. Since 17 Dec 2026 the same holds after a venue, an act or a monitors
+  main mix back on **Out 1 + 2** takes both of those sockets the same way. Nothing ever takes
+  the main mix off its socket but Tom's own choice of **None (directs only)** in its **To** list
+  (18 Dec 2026, for festivals: "Festival direct outs" below). Since 17 Dec 2026 the same holds after a venue, an act or a monitors
   set-up is loaded: a monitor or fill that was never given a socket by hand takes its usual one only
   if nothing else is there (the main mix first, then an output you put on a socket, then a wedge's
   usual socket; `Mixer::settledRigSocket`, random check in part `hands`). The one that loses is on
@@ -1099,9 +1100,10 @@ level, EQ and delay, and one hand still turns the whole room up, down or off.
 
 Tom's ask: at a festival the sound crew wants each source on its own line, mixed their way. His
 five: vocal, acoustic, electric, bass and stomp. The rig has four XLR outputs and two headphone
-sockets, so the usual layout is the **main mix mono on Out 1** (or no main at all if the crew
-takes everything), **directs on Out 2, Out 3 and Out 4**, and **two more on the IEM 2 jack**
-through a split lead (one stereo jack to two plugs: left = IEM 2 L, right = IEM 2 R).
+sockets. **With direct outs there is no main mix to send** (Tom, the same day: "I would never
+ever need a main output if I was doing direct outs"), so the usual layout is the **main mix on
+no socket**, **four directs on Out 1 to Out 4** and **the fifth on the left side of the IEM 2
+jack** through a split lead (one stereo jack to two plugs: left = IEM 2 L, right = IEM 2 R).
 **The headphone jack is stereo and the rig uses it as two separate mono lines**, one on the
 plug's tip (left) and one on its ring (right). So the lead into the jack must have a **stereo
 (TRS) plug**, splitting to two mono plugs or XLRs. **Never put a plain mono (TS) guitar lead
@@ -1122,8 +1124,16 @@ direct only, still use the split lead and plug in just its left side.
   IEM 1 L, IEM 1 R, IEM 2 L, IEM 2 R. Each choice says what is on that socket now. One socket
   per channel, one channel per socket. Not offered on an IEM channel (it copies a voice: give
   the voice's own channel the direct).
-- **One socket, one signal.** The main mix keeps its socket: a direct on it is refused (put the
-  main on one socket first, its **To** on the Level page). A wedge or fill on the socket goes to
+- **The main mix on no socket.** Main mix, **Level** page, **To**: **None (directs only)**
+  (order `mix.out` with `socket` -1, `Mixer::setMainNoSocket`; venue line `main=none` in
+  `[output sockets]`). Out 1 and Out 2 are then free for directs. The mix still runs inside the
+  rig (a wedge that follows it, the recordings), it just reaches no socket, **and neither does
+  the break music or Bluetooth**. The rig's warnings say so for as long as it lasts, because an
+  ordinary gig on this venue would be silent out front: load your usual venue, or choose a
+  socket in **To**, to put it back. Nothing but that choice ever takes the main mix off its
+  socket. A build older than this one reads `main=none` as Out 1 + 2.
+- **One socket, one signal.** While the main mix is on a socket it keeps it: a direct there is
+  refused. A wedge or fill on the socket goes to
   none. Put a wedge or fill back on that socket later and the direct comes off (the latest
   choice wins).
 - **The headphone sockets.** A direct on either side of an in-ear jack takes that **In-ears**
@@ -1147,7 +1157,7 @@ direct only, still use the split lead and plug in just its left side.
 - **Checks** (part `mixer`): none to start and nothing changes; on the test interface no sample
   changes; the channel arrives alone at full level and its fader, mute and EQ change nothing on
   it, to the sample; In-ears 2 leaves its jack and comes back; kept with the venue and the
-  memory. Remote checks for `mix.direct`. **Not tried on the Scarlett until Tom says so.**
+  memory; the main mix on no socket frees its socket, is kept, warned about and put back by a choice. Remote checks for `mix.direct`. **Not tried on the Scarlett until Tom says so.**
 
 ### Mute inputs: for a set break (5 Dec 2026)
 

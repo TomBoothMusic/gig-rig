@@ -417,6 +417,10 @@ public:
         taken goes to none, except that nothing takes a socket the main mix is on (an error text comes back, and nothing moves).
         The in-ears keep their own sockets. It changes the venue (venueChanged) and nothing that is saved for the test interface. */
     juce::String setRigSocket (int o, int socket);
+    /** The main mix on NO socket (Tom, 18 Dec 2026, festival direct outs: "I would never ever need a main output if I was
+        doing direct outs"): all four XLR sockets are then free for directs. Saved with the venue (`main=none`). The mix
+        still runs inside. setRigSocket (0, ...) puts it back on a socket. It is never taken off its socket by anything else. */
+    juce::String setMainNoSocket();
     /** Whether the main mix is on that one of the rig's sockets (0 to 3), so no other output can be put there. */
     bool mainHoldsRigSocket (int socket) const noexcept;
     /** Festival direct outs (Tom, 18 Dec 2026; MixerSetup::directOut): puts channel c's direct out on socket 0 to 7 (Out 1 to

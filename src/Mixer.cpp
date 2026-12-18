@@ -1462,8 +1462,10 @@ int Mixer::rigSocketOf (int o) const noexcept
     const auto& out = now.output[(size_t) o];
     const bool chosen = out.rigSocket >= 0 && out.rigSocket < numRigSockets;
 
-    if (o == 0)                 // one socket (mono there) once chosen, else Out 1 and Out 2
-        return chosen ? out.rigSocket : 0;
+    // The main mix: one socket (mono there) once chosen, else Out 1 and Out 2. Or none at all (Tom, 18 Dec 2026: "I would
+    // never ever need a main output if I was doing direct outs"), so a festival's directs can have all four XLR sockets.
+    if (o == 0)
+        return out.rigSocket == -1 ? -1 : chosen ? out.rigSocket : 0;
 
     if (isEarsOutput (o))
         return earsReturn (o);
@@ -1489,7 +1491,7 @@ bool Mixer::rigPairOf (int o) const noexcept
     const auto& out = now.output[(size_t) o];
 
     if (o == 0)
-        return ! (out.rigSocket >= 0 && out.rigSocket < numRigSockets);
+        return out.rigSocket != -1 && ! (out.rigSocket >= 0 && out.rigSocket < numRigSockets);
 
     if (isEarsOutput (o))
         return true;
@@ -1626,7 +1628,7 @@ void Mixer::pushOffRigSockets (int o)
     if (a0 < 0)
         return;
 
-    for (int p = 1; p < firstEarsOutput; ++p)       // never the main mix (it is never without a socket), never the in-ears
+    for (int p = 1; p < firstEarsOutput; ++p)       // never the main mix (only Tom's own choice takes it off its socket), never the in-ears
     {
         if (p == o)
             continue;
@@ -1653,7 +1655,7 @@ void Mixer::takeSocket (int o)
 bool Mixer::mainHoldsRigSocket (int socket) const noexcept
 {
     const int first = rigSocketOf (0);
-    return socket >= first && socket <= first + (rigPairOf (0) ? 1 : 0);
+    return first >= 0 && socket >= first && socket <= first + (rigPairOf (0) ? 1 : 0);
 }
 
 int Mixer::directSocketOf (int c) const noexcept
@@ -1674,7 +1676,7 @@ int Mixer::directHeardOn (int s) const noexcept
     if (c < 0 || c >= numMixChannels || directSocketOf (c) != s)
         return -1;
 
-    if (s < numRigSockets && mainHoldsRigSocket (s))        // the main mix is never without its socket
+    if (s < numRigSockets && mainHoldsRigSocket (s))        // the main mix keeps a socket it is on
         return -1;
 
     return c;
@@ -1708,7 +1710,7 @@ juce::String Mixer::setDirectOut (int c, int socket)
         return "An IEM channel copies a voice for the in-ears. Give the voice's own channel the direct out.";
 
     if (socket >= 0 && socket < numRigSockets && mainHoldsRigSocket (socket))
-        return outputSocketName (socket) + " has the main mix on it. Set the main mix to one socket, or move it, to free that socket.";
+        return outputSocketName (socket) + " has the main mix on it. Set the main mix's To to None (direct outs only), or to one other socket, to free it.";
 
     for (auto& k : now.directOut)       // one socket per channel
         if (k == c)
@@ -1728,6 +1730,17 @@ juce::String Mixer::setDirectOut (int c, int socket)
             }
     }
 
+    venueDirty = true;
+    pushRouting();
+    markChanged();
+    return {};
+}
+
+juce::String Mixer::setMainNoSocket()
+{
+    // Tom, 18 Dec 2026: with direct outs to a festival's desk there is no main mix to send, and its socket is wanted for a
+    // direct. The mix itself still runs (a fill or a wedge that follows it, the recordings), it only leaves on no socket.
+    now.output[0].rigSocket = -1;
     venueDirty = true;
     pushRouting();
     markChanged();
@@ -2982,7 +2995,8 @@ juce::StringArray Mixer::warnings (const std::function<juce::String (int)>& sock
         if (outputSocket (o) < 0)
         {
             if (o == 0)
-                w.add ("The main mix is not connected to any return, so nothing will be heard.");
+                w.add (mainLock ? "The main mix is on no output socket (direct outs only), so no speaker gets the mix or the break music. Main mix, Level, To puts it back."
+                                : "The main mix is not connected to any return, so nothing will be heard.");
             continue;
         }
 

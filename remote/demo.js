@@ -1287,8 +1287,8 @@ GR.makeDemoRig = (data) =>
                 if (! Number.isInteger (socket) || socket < 0 || socket > 8) return fail ('There is no output socket with that number.');
                 if (socket && ch.iem) return fail ('An IEM channel copies a voice for the in-ears. Give the voice\'s own channel the direct out.');
                 const main = m.outputs[0];
-                if (socket && socket <= 4 && socket >= main.socket && socket <= main.socket + (main.pair ? 1 : 0))
-                    return fail (m.outSockets[socket - 1] + ' has the main mix on it. Set the main mix to one socket, or move it, to free that socket.');
+                if (socket && socket <= 4 && main.connected && socket >= main.socket && socket <= main.socket + (main.pair ? 1 : 0))
+                    return fail (m.outSockets[socket - 1] + ' has the main mix on it. Set the main mix\'s To to None (direct outs only), or to one other socket, to free it.');
                 m.channels.forEach ((d) => { if (d === ch || (socket && d.direct === socket)) d.direct = 0; });
                 ch.direct = socket;
                 if (socket && socket <= 4)
@@ -1608,7 +1608,7 @@ GR.makeDemoRig = (data) =>
                 {
                     const x = m.outputs[k];
                     if (k === 0 && x.monoSet === undefined) x.monoSet = !! x.mono;
-                    if (k === 0) Object.assign (x, socket >= 1 && socket <= 4 ? { socket, pair: false, mono: true } : { socket: 1, pair: true, mono: x.monoSet === undefined ? x.mono : x.monoSet });
+                    if (k === 0) Object.assign (x, { connected: true }, socket >= 1 && socket <= 4 ? { socket, pair: false, mono: true } : { socket: 1, pair: true, mono: x.monoSet === undefined ? x.mono : x.monoSet });
                     else Object.assign (x, { socket, pair: false, mono: true, connected: socket > 0 });
                     const last = x.socket + (x.pair ? 1 : 0);
                     if (x.socket > 0)
@@ -1639,13 +1639,19 @@ GR.makeDemoRig = (data) =>
                 else if (c.key === 'socket')
                 {
                     const socket = Number (c.value);
+                    if (socket === -1 && c.o === 0 && m.rigSockets)         // the main mix on no socket (Mixer::setMainNoSocket)
+                    {
+                        Object.assign (o, { socket: 0, pair: false, mono: true, connected: false });
+                        m.venueChanged = true;
+                        return ok();
+                    }
                     if (! Number.isInteger (socket) || socket < 0 || socket > 8) return fail ('There is no output socket with that number.');
                     if (m.rigSockets)
                     {
                         if (o.ears) return fail (o.kind + ' always goes out on its own in-ear socket.');
                         if (socket > 4) return fail ('The in-ear sockets belong to In-ears 1 and In-ears 2. Choose Out 1, Out 2, Out 3 or Out 4.');
                         const main = m.outputs[0];
-                        if (c.o > 0 && socket > 0 && socket >= main.socket && socket <= main.socket + (main.pair ? 1 : 0))
+                        if (c.o > 0 && socket > 0 && main.connected && socket >= main.socket && socket <= main.socket + (main.pair ? 1 : 0))
                             return fail (m.outSockets[socket - 1] + ' has the main mix on it. Set the main mix to Mono, or move it, to free that socket.');
                         rigSocket (c.o, socket);
                         // the latest choice wins: a direct out on the socket it now takes comes off (Mixer::setRigSocket)

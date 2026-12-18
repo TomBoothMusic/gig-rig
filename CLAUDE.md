@@ -181,7 +181,7 @@ mono wedge on Out 3 or Out 4 (`usualMonitorReturn`); a fill on no socket until p
 output sockets ... saved with a venue"; his usual night is one speaker, a wedge each and a mono fill to the house system): `MixOutputSetup::rigSocket`
 (`rigSocketUsual` = never chosen = as before that day, -1 none, 0 to 3), set by `Mixer::setRigSocket`. The main mix on one socket is mono there and frees
 the other; never chosen it is on Out 1 + 2 (its `mono` flag then says one signal on both, or left and right). **One socket, one mix; nothing takes a socket
-the main mix is on and the main mix is never without one; a fill is one signal on one socket (Tom: no stereo fills).** Venue files hold it in
+the main mix is on, and the main mix is never without one unless Tom chose None for it (`setMainNoSocket`, 18 Dec 2026, festival direct outs; venue word `main=none`); a fill is one signal on one socket (Tom: no stereo fills).** Venue files hold it in
 `[output sockets]` (keys `main`, `monitor 1`, `monitor 2`, `fill 1`, `fill 2`; words `usual`, `none`, 1 to 4: on Tom's disk, never rename), the monitors'
 sockets too; a venue saved before names none and leaves them; a monitors set-up never moves one. Page: **To** on an output's Level page (`mix.out` keys
 `socket`, `mono`; state `mixer.rigSockets`).
@@ -210,7 +210,7 @@ a set-up saved before reads as Post); (the "Spare 1 and Spare 2" mixes and `Mixe
 **Festival direct outs** (Tom, 18 Dec 2026; `docs/mixer.md`, "Festival direct outs"; **not tried on the Scarlett until Tom says so**): `MixerSetup::directOut`, one
 channel (or -1) per output signal (Out 1 to 4, IEM 1 L to IEM 2 R), `Mixer::setDirectOut`, order `mix.direct`, page **Direct** on a channel's Input page. The old tap
 (after effects and Trim, with loops, no mixer). **Saved with the venue** (`[direct outs]`, keys `out 1` ... `iem 2 r`, words `none`: never rename); **a venue without the
-section has none**. Never on the main mix's socket (`directHeardOn`); a wedge or fill there goes to none and a later one takes it back; a direct on an in-ear jack takes
+section has none**. **The main mix may be on no socket** (Tom: no main mix with direct outs; `Mixer::setMainNoSocket`, `mix.out` `socket` -1, a warning while it lasts), so four directs fit Out 1 to 4. Never on a socket the main mix is on (`directHeardOn`); a wedge or fill there goes to none and a later one takes it back; a direct on an in-ear jack takes
 that In-ears output off it (`settledRigSocket`). Locked only: **on the rig's sockets the old per-channel `directReturn` (a CQ return) is never heard** (`directReturnNow`);
 **unlocked, a festival direct changes no sample** (checks, part `mixer`).
 **Rearrange** (3 Dec 2026, Tom's end-of-project goal): a channel's blocks can run in another order (`MixChannelSetup::order`,

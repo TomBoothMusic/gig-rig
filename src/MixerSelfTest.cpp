@@ -3632,6 +3632,27 @@ void runMixerSelfTest (const Check& check)
         again.loadStateText (mixer.stateText().replace ("[direct outs]", "[not direct outs]"));
         const bool memoryNone = again.setup().directOut == noDirectOuts();
 
+        // The main mix on no socket (Tom, 18 Dec 2026: "I would never ever need a main output if I was doing direct outs"): its socket is
+        // then free for a direct, the venue keeps it, the rig says so, and choosing a socket for the main mix puts it back (the direct there comes off).
+        const bool noMain = mixer.setDirectOut (2, 0).isNotEmpty() && mixer.setMainNoSocket().isEmpty() && mixer.outputSocket (0) == -1
+                         && ! mixer.mainHoldsRigSocket (0) && mixer.setDirectOut (2, 0).isEmpty() && mixer.directHeardOn (0) == 2
+                         && mixer.warnings().joinIntoString (" ").contains ("no output socket") && mixer.stateText().contains ("main=none");
+        const bool noMainSaved = mixer.saveVenue ("Festival four").isEmpty();
+        mixer.setRigSocket (0, rigSocketUsual);
+        const bool mainBack = mixer.outputSocket (0) == 0 && mixer.outputPair (0) && mixer.directSocketOf (2) == -1;
+        mixer.loadVenue ("Festival four");
+        const bool noMainKept = noMainSaved && mixer.outputSocket (0) == -1 && mixer.directHeardOn (0) == 2 && mixer.directSocketOf (0) == 1;
+        again.loadStateText (mixer.stateText());
+        const bool noMainMemory = again.outputSocket (0) == -1 && again.directHeardOn (0) == 2;
+        mixer.setMainLocked (false);
+        const bool noMainCq = mixer.outputSocket (0) == mixer.setup().output[0].firstReturn;       // the test interface's wiring is untouched by it
+        mixer.setMainLocked (true);
+
+        check (noMain && mainBack && noMainKept && noMainMemory && noMainCq,
+               "festival direct outs: the main mix can be put on no socket, which frees its socket for a direct; the rig warns, the venue and the rig's memory keep it, "
+               "a socket chosen for the main mix puts it back and takes the direct off, and the test interface's wiring is untouched ["
+               + juce::String ((int) noMain) + juce::String ((int) mainBack) + juce::String ((int) noMainKept) + juce::String ((int) noMainMemory) + juce::String ((int) noMainCq) + "]");
+
         check (start && unlocked && none && mainKept && alone && earsOff && noMixer && wedge && latest && rules && saved && said && cleared && back && memory && memoryNone,
                "festival direct outs: none to start and none in the rig's memory; on the test interface one is kept but changes no sample; a CQ-era direct out is not heard on the rig; "
                "the main mix's sockets are refused; a channel alone at full level on Out 2 and on IEM 2 L, after its effects, untouched by its fader, mute and EQ (worst "

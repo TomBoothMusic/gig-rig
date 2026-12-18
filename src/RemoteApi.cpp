@@ -3038,6 +3038,11 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         {
             // Which socket an output leaves on (6 Dec 2026): 0 none, 1 to 8.
             const int socket = (int) value;
+
+            // The main mix on no socket (Tom, 18 Dec 2026: direct outs only at a festival): -1, the rig's own sockets only.
+            if (socket == -1 && i == 0 && mixer.mainLocked())
+                return mixer.setMainNoSocket();
+
             if (socket < 0 || socket > numReturns)
                 return "There is no output socket with that number.";
 
