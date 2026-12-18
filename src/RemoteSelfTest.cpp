@@ -828,6 +828,29 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                                             && (int) day["crash"] == 1 && (double) day["h"] == 2.0 && (bool) got["log"]["rising"] && got["log"]["text"].toString().contains ("3 dropouts in 2.0 hours");
                         const bool trendLine = juce::JSON::toString (api.live()["health"]).contains ("\"trend\"");
                         const bool sample = fine (cmd ("{\"op\":\"health.test\"}")) && (int) api.live()["warn"]["lv"] == 1 && api.live()["warn"]["label"].toString() == "TEST";
+                        {
+                            // screens.send (18 Dec 2026): refused where no switch screens run, and otherwise it hands the tick on and answers in words.
+                            const bool refusedSend = ! fine (cmd ("{\"op\":\"screens.send\",\"on\":true}"));
+                            int asked = -1;
+                            api.screensSend = [&asked] (bool on) { asked = on ? 1 : 0; return juce::String (on ? "on" : "off"); };
+                            const auto onAnswer = cmd ("{\"op\":\"screens.send\",\"on\":true}");
+                            const bool wentOn = fine (onAnswer) && asked == 1 && onAnswer["note"].toString() == "on";
+                            const bool wentOff = fine (cmd ("{\"op\":\"screens.send\"}")) && asked == 0;
+                            api.screensSend = nullptr;
+                            check (refusedSend && wentOn && wentOff, "remote: screens.send is refused where no switch screens run, and otherwise switches the sending on and off and answers in words");
+                        }
+                        // A test day (18 Dec 2026): left out of the comparison, still listed with its counts, and the mark is in the file.
+                        const bool refusedDay = ! fine (cmd ("{\"op\":\"health.testDay\",\"d\":\"2001-01-01\"}")) && ! fine (cmd ("{\"op\":\"health.testDay\",\"d\":\"today; rm\"}"));
+                        const bool marked = fine (cmd ("{\"op\":\"health.testDay\",\"on\":true}"));
+                        const auto after = cmd ("{\"op\":\"health.log\"}");
+                        const bool leftOut = marked && ! (bool) after["log"]["rising"] && (bool) after["log"]["days"][0]["test"] && (int) after["log"]["days"][0]["drop"] == 3
+                                             && hl.toText().contains (" / test 1");
+                        HealthLog again;
+                        again.fromText (hl.toText());
+                        const bool kept = again.days (1)[0].test && again.days (1)[0].late == 3;
+                        const bool unmarked = fine (cmd ("{\"op\":\"health.testDay\",\"on\":false}")) && (bool) cmd ("{\"op\":\"health.log\"}")["log"]["rising"] && ! hl.toText().contains ("test");
+                        check (refusedDay && leftOut && kept && unmarked,
+                               "remote: health.testDay marks a day the rig ran as a test day (left out of the comparison, its counts kept, the mark saved and read back) and takes the mark off again");
                         api.setHealthLog (nullptr);
                         check (quiet && listed && trendLine && sample,
                                "remote: the History card's days and sentence arrive with order health.log, the health list gains its Trend line, and Test the warning shows the chip in the live data");

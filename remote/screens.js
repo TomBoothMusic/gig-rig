@@ -2293,21 +2293,27 @@ GR.screens.rig = (root) =>
         h ('table', { class: 'hist' },
             h ('thead', {}, h ('tr', {}, ['Day', 'Hrs', 'Drop', 'Hot s', 'Peak', 'Crash'].map ((t) => h ('th', { text: t })))),
             histBody),
-        h ('div', { class: 'row end' }, h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'health.test' }, true) }, 'Test the warning')));
-    GR.send ({ op: 'health.log' }, true).then ((r) =>
+        h ('div', { class: 'row end' },
+            h ('button', { class: 'btn', onclick: () => markTestDay ('', true) }, 'Today is a test day'),
+            h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'health.test' }, true) }, 'Test the warning')));
+    // A test day (crashes and restarts made on purpose) is left out of the comparison; tap a day's name to mark it or take the mark off.
+    const markTestDay = (d, on) => GR.send ({ op: 'health.testDay', d, on }, true).then (readHistory);
+    const readHistory = () => GR.send ({ op: 'health.log' }, true).then ((r) =>
     {
         const log = (r && r.log) || { days: [] };
         histLine.textContent = ! r || r.ok === false ? 'The history did not arrive.'
             : log.text || (log.days.length ? 'Too little in 7 days to compare.' : 'Nothing yet.');
         histLine.className = log.rising ? 'note warn' : 'hint';
-        histBody.replaceChildren (...log.days.map ((d) => h ('tr', {},
-            h ('td', { text: new Date (d.d + 'T12:00:00').toLocaleDateString ('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }) }),
+        histBody.replaceChildren (...log.days.map ((d) => h ('tr', { class: d.test ? 'hist-test' : '' },
+            h ('td', { onclick: () => markTestDay (d.d, ! d.test),
+                       text: new Date (d.d + 'T12:00:00').toLocaleDateString ('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }) + (d.test ? ' (test)' : '') }),
             h ('td', { text: Number (d.h).toFixed (1) }),
             h ('td', { class: d.drop ? 'lv2' : '', text: String (d.drop) }),
             h ('td', { class: d.hot ? 'lv1' : '', text: String (d.hot) }),
             h ('td', { class: d.peak >= 85 ? 'lv2' : d.peak >= 60 ? 'lv1' : '', text: d.peak + '%' }),
             h ('td', { class: d.crash ? 'lv2' : '', text: String (d.crash) }))));
     });
+    readHistory();
 
     // ---- the clock: the computer's own time, shifted by hand when it is wrong (the computer's clock is never touched) ----
     const clockBig = h ('div', { class: 'clock-big' }), clockLine = h ('p', { class: 'hint' });

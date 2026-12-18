@@ -168,6 +168,25 @@ HealthLog::Warning HealthLog::warning (juce::int64 nowMs) const
     return w;
 }
 
+bool HealthLog::markTest (juce::int64 nowMs, const juce::String& date, bool on)
+{
+    const auto wanted = date.isEmpty() ? dateOf (nowMs) : date;
+
+    for (auto& d : all)
+        if (d.date == wanted)
+        {
+            if (d.test != on)
+            {
+                d.test = on;
+                dirty = dirtyTrouble = true;        // saved soon, like trouble: a mark made just before a restart must not be lost
+            }
+
+            return true;
+        }
+
+    return false;
+}
+
 std::vector<HealthLog::Day> HealthLog::days (int most) const
 {
     std::vector<Day> out;
@@ -182,6 +201,7 @@ HealthLog::Trend HealthLog::trend (juce::int64 nowMs) const
 {
     struct Sum { int seconds = 0, trouble = 0, hot = 0, crashes = 0; };
     Sum recent, before;
+    int testDays = 0;
     const auto dayMs = 24LL * 60 * 60 * 1000;
     juce::StringArray recentDates, beforeDates;
 
@@ -191,6 +211,12 @@ HealthLog::Trend HealthLog::trend (juce::int64 nowMs) const
     for (const auto& d : all)
     {
         auto* s = recentDates.contains (d.date) ? &recent : beforeDates.contains (d.date) ? &before : nullptr;
+
+        if (s != nullptr && d.test)
+        {
+            testDays += s == &recent ? 1 : 0;       // a test day counts on neither side
+            continue;
+        }
 
         if (s != nullptr)
         {
@@ -202,9 +228,16 @@ HealthLog::Trend HealthLog::trend (juce::int64 nowMs) const
     }
 
     Trend t;
+    const auto leftOut = testDays == 0 ? juce::String()
+                                       : " (" + juce::String (testDays) + (testDays == 1 ? " test day" : " test days") + " left out.)";
 
     if (recent.seconds < 60 && recent.crashes == 0)
+    {
+        if (testDays > 0)
+            t.text = "Last 7 days: only test days." ;
+
         return t;
+    }
 
     const auto hours = [] (int seconds) { return juce::String (seconds / 3600.0, 1) + (seconds == 3600 ? " hour" : " hours"); };
     const auto count = [] (int n, const char* one, const char* many) { return n == 0 ? juce::String ("no ") + many : juce::String (n) + " " + (n == 1 ? one : many); };
@@ -242,6 +275,8 @@ HealthLog::Trend HealthLog::trend (juce::int64 nowMs) const
     if (t.rising)
         t.text << (enoughBefore ? " More often than before: worth finding out why before it gets worse." : " Nothing earlier to compare with yet, but that is worth a look.");
 
+    t.text << leftOut;
+
     return t;
 }
 
@@ -252,7 +287,8 @@ juce::String HealthLog::toText() const
 
     for (const auto& d : all)
         t << "day = " << d.date << " / seconds " << d.seconds << " / starts " << d.starts << " / crashes " << d.crashes
-          << " / late " << d.late << " / dropouts " << d.dropouts << " / over " << d.over << " / hot " << d.hot << " / peak " << d.peak << "\n";
+          << " / late " << d.late << " / dropouts " << d.dropouts << " / over " << d.over << " / hot " << d.hot << " / peak " << d.peak
+          << (d.test ? " / test 1" : "") << "\n";       // written only when marked, so an unmarked file is as every build before wrote it
 
     return t;
 }
@@ -288,6 +324,7 @@ void HealthLog::fromText (const juce::String& text)
             else if (key == "over")      d.over = value;
             else if (key == "hot")       d.hot = value;
             else if (key == "peak")      d.peak = value;
+            else if (key == "test")      d.test = value != 0;
         }
 
         all.push_back (d);
@@ -332,7 +369,7 @@ juce::String HealthLog::reportText (juce::int64 nowMs) const
     for (const auto& d : days (14))
         t << "  " << d.date << ": ran " << juce::String (d.seconds / 3600.0, 1) << " h, late blocks " << d.late << ", driver dropouts " << d.dropouts
           << ", blocks over time " << d.over << ", seconds close to overload " << d.hot << ", busiest " << d.peak << "%, starts " << d.starts
-          << ", crashes " << d.crashes << "\n";
+          << ", crashes " << d.crashes << (d.test ? "  (a test day: left out of the comparison)" : "") << "\n";
 
     return t;
 }

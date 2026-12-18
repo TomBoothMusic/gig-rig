@@ -86,6 +86,9 @@ public:
         in Main.cpp), so nothing is half written. A stand-in for the self-test; unset, `systemctl poweroff` on Linux, and
         refused elsewhere. It returns empty, or why the computer would not shut down. */
     std::function<juce::String()> powerOff;
+    /** Order screens.send (18 Dec 2026): switches "Send to the board's screens" on or off as the Switch screens tab's tick
+        does, keeps it, and answers in words. Not set: the order is refused. */
+    std::function<juce::String (bool)> screensSend;
     /** How long after the order the computer is asked to shut down, so the screens hear it first. */
     static constexpr int byeDelayMs = 1500;
 

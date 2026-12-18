@@ -1409,6 +1409,10 @@ GR.makeDemoRig = (data) =>
                 }
                 return { ok: true, note: '', log: { can: true, rising: false, text: 'Last 7 days: 1 dropout in 10.3 hours of running, 4 seconds close to overload. The 30 days before: no dropouts in 14.2 hours.', days } };
             }
+            case 'screens.send':
+                return ok (c.on ? 'Sending to the board\'s screens is on. (The demo only pretends.)' : 'Sending to the board\'s screens is off.');
+            case 'health.testDay':
+                return ok();        // the demo's history is made up afresh at each ask: nothing to mark
             case 'health.test':
                 warnUntil = now() + 10000;
                 return ok();

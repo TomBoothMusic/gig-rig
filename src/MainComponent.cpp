@@ -192,6 +192,15 @@ MainComponent::MainComponent()
     remoteApi.setRecovery (&recovery);
     healthWatch.begin (recovery.cameBack());
     remoteApi.setHealthLog (&healthWatch.log);
+    remoteApi.screensSend = [this] (bool on)
+    {
+        auto st = switchScreens.settings();
+        st.send = on;
+        switchScreens.setSettings (st);
+        switchScreens.saveState();      // the tab's tick follows by itself (SwitchScreensPanel::timerCallback)
+        return juce::String (on ? "Sending to the board's screens is on" : "Sending to the board's screens is off")
+             + (on ? (switchScreens.controllerAnswering() ? ", and the controller is answering." : "; the controller has not answered yet.") : ": nothing is open, nothing is sent.");
+    };
 
     devicePanel.onMidiOpened = [this] (const juce::StringArray& names)
     {

@@ -832,7 +832,9 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `backup.restart` | Closes the app and opens it again (on the rig through its launcher), half a second after answering so the page hears the answer first (8 Dec 2026). Refused while a copy runs or while recording |
 | `notes.set` | `text`: the Rig screen's Notes, up to 20,000 characters (empty deletes the file) |
 | `start.reset` | The start-up check's **Check again**: every input socket starts again unheard (`AudioEngine::resetInputHeld`) |
-| `health.log` | The Rig screen's **History** card (`docs/health-warning.md`). The answer has `log`: `text` (the last 7 days against the 30 before), `rising`, and `days` (the last 14 days the rig ran: `d`, `h` hours, `drop`, `hot`, `peak`, `starts`, `crash`) |
+| `screens.send` | `on`: switches **Send to the board's screens** on or off, as the Switch screens tab's tick does, and keeps it (18 Dec 2026, so Claude on the rig computer can test the footswitch screens with nobody at the window). The answer says whether the controller is answering. No button on the page |
+| `health.testDay` | `on` (true when left out), `d` a day like `2026-12-18` (left out: today). Marks a day as a **test day** (18 Dec 2026): it is left out of both sides of the History card's comparison and the Trend line, and its counts stay listed. Refused for a day the rig did not run. Page: **Today is a test day**, or a tap on a day's name |
+| `health.log` | The Rig screen's **History** card (`docs/health-warning.md`). The answer has `log`: `text` (the last 7 days against the 30 before), `rising`, and `days` (the last 14 days the rig ran: `d`, `h` hours, `drop`, `hot`, `peak`, `starts`, `crash`, `test`) |
 | `health.test` | **Test the warning**: the top bar's chip shows TEST for ten seconds. Nothing is counted |
 | `clock.shift` | `min`: shifts the clock the screens show by that many minutes (up to 14 hours either way). The computer's own clock is never touched. Remembered in `clock.txt` |
 | `clock.reset` | **Reset**: takes the shift off |
