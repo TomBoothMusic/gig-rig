@@ -90,6 +90,11 @@ public:
         the mixer's fills, which take the main mix between its compressors and its EQ). */
     void setTap (int beforeSlot, float* to) noexcept { tapAt = beforeSlot; tapTo = to; }
     void reset() noexcept;
+    /** Audio thread: start every effect of one type afresh in the row in use (its settings at where they were last set, no
+        glide). The BASS switch's let-go jumps the volume pedals with it (18 Dec 2026). `tails` = every effect with a tail
+        (Effect::hasTail: the delays and reverbs). */
+    void resetEach (const char* typeId) noexcept;
+    static constexpr const char* tails = "@tails";
     /** Audio thread (or before audio starts): time each effect of the row in use into 'laps', effect k as piece
         firstPiece + k, and anything else this chain does (an old row ringing out, a change-over) as restPiece.
         Null, which is how every chain starts, times nothing. It only reads the clock (`BlockLaps.h`, 17 Dec 2026). */
