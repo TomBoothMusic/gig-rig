@@ -15,6 +15,8 @@ struct FindSettings
     double holdDb = 14.0;                   // a higher note takes over only when the held one has died away this far from where it was struck
     double pure = 0.75;                     // how far the harmonics shared with the chord's other notes are turned down, 0 to 1
     double quietDb = -71.0;                 // under this level nothing is a note (the bass's own gate)
+    double clean = 0.8;                     // how closely each harmonic is held to what the low string alone gives, 0 (not at all) to 1
+    bool stay = true;                       // a note picked alone above the bass note never takes the bass: only a strum or a fresh start does
 };
 
 /** Finds the note. It and the comb run at the same inner rate (about 12 kHz); LowestNote below feeds them. */
@@ -42,7 +44,7 @@ private:
     {
         cd pole, centre, s[4], last, turn;
         double hz = 0, halfHz = 0, gain = 0, perHalf = 0, followCoeff = 0, lagCoeff = 0, perGapDown = 0, perGapUp = 0;
-        double size = 0, tone = 0, raw = 0, rawWas = 0, toneWas = 0;
+        double size = 0, tone = 0, raw = 0, rawWas = 0, toneWas = 0, slow = 0;
         int steadyRuns = 0, sinceStruck = 1 << 20;
         bool between = false;
     };
@@ -53,10 +55,12 @@ private:
     FindSettings settings;
 
     double rootHz = 0.0, takenHz = 0.0, rootPeak = 0.0, rootLevelWas = 0.0, pendingHz = 0.0, top = 0.0, topFall = 0.0;
-    int pendingRuns = 0, goneRuns = 0, heldRuns = 0;
-    bool strike = false;
+    double rootSlow = 0.0, slowCoeff = 0.0, slowerCoeff = 0.0, diedHz = 0.0, beforeHz = 0.0;      // Stay: the held note's level of a moment ago, and the last bass note if it only died away
+    int pendingRuns = 0, goneRuns = 0, heldRuns = 0, sinceBefore = 0;
+    bool strike = false, rootStopped = false;
 
     void look() noexcept;
+    bool newChord (int band, double level) const noexcept;
     double levelAt (double hz, double within, double* tone = nullptr) const noexcept;
 };
 
@@ -79,18 +83,25 @@ public:
         if (std::abs (share - others) > 1.0e-9) { others = share; if (f0 > 0.0) tune(); }
     }
 
+    /** How closely every harmonic is held to the low string's own, 0 (not at all) to 1: see tune(). */
+    void setClean (double amount) noexcept
+    {
+        if (std::abs (amount - clean) > 1.0e-9) { clean = amount; if (f0 > 0.0) tune(); }
+    }
+
 private:
     using cd = std::complex<double>;
     struct Tooth
     {
         cd osc { 1.0, 0.0 }, step { 1.0, 0.0 }, a1, a2, was, turn;
         double hz = 0.0, coeff = 0.0, share = 1.0;
+        double most = 0.0, held = 1.0, heldTo = 1.0;    // the most it may be against the note's own first harmonic (0 = no limit), and how far it is held back now
         bool on = false;
     };
     static constexpr int most = 16;
     std::array<Tooth, most> teeth {};
     double rate = 12000.0, f0 = 0.0, wantHz = 0.0, gain = 0.0, gainTo = 0.0, width = 0.0;
-    double gainUp = 0.0, gainDown = 0.0, narrowCoeff = 0.0, others = 0.25;
+    double gainUp = 0.0, gainDown = 0.0, narrowCoeff = 0.0, others = 0.25, clean = 0.0, heldCoeff = 0.0, own = 0.0, ownHolds = 0.0;
     int tick = 0;
 
     void tune() noexcept;
@@ -103,7 +114,7 @@ class LowestNote
 public:
     void prepare (double sampleRate);
     void reset() noexcept;
-    void set (const FindSettings& s) noexcept   { finder.set (s); comb.setOthers (1.0 - s.pure); }
+    void set (const FindSettings& s) noexcept   { finder.set (s); comb.setOthers (1.0 - s.pure); comb.setClean (s.clean); }
     void process (const float* in, float* out, int numSamples) noexcept;
 
     double noteHz() const noexcept              { return finder.noteHz(); }

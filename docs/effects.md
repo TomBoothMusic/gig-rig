@@ -427,7 +427,7 @@ top (`highestBandHz`) before reaching for EQ. Tom's take of 25 Nov (raw electric
 the project files under `effects/bass-takes/`) is the real-guitar reference: it is far too
 big for the repository.
 
-## The chord bass (9 December 2026, rebuilt 10 December)
+## The chord bass (9 December 2026, rebuilt 10 December, third round 18 December)
 
 Tom's ask: one bass note under strummed chords, "exactly the sound of our current Bass 9
 emulation", following only the lowest note of the chord, an octave down. He had tried the
@@ -452,7 +452,7 @@ tuned on that take, and 24 seconds of it are now in the checks (`chordbass/RealT
   highest note it follows; 70 and 160 since the second round, see below. Low is 70 because Tom tunes a semitone down: his low
   string is 77.8 Hz), `floor` (dB: a tone this far under the loudest is not a played note; 24)
   and `hold` (dB: how far the held note must have died from where it was struck before a
-  HIGHER note may take the bass; 14). New ids go at the END, as for `bass9`. The bass
+  HIGHER note may take the bass; 14), then `pure`, `clean` and `stay` (the second and third rounds, below). New ids go at the END, as for `bass9`. The bass
   settings' own Gate is also the level under which the finder follows nothing (hum, hiss).
 - The starter preset **Starter - Chord bass** is this effect with Tom's own bass settings of
   25 November. A copy already on a computer is not written over: there, set Low to 70 by hand.
@@ -503,11 +503,58 @@ notes still in the bass, and "I need it to not play arpeggios": higher picking m
 - A computer that already has the starter preset keeps its old `high` and has no `pure` line (it then
   reads 75): set High to 160 there by hand.
 
+**Third round, 18 December** (Tom, on the second round's files: "another big improvement", tracking much
+better, but "a weird high-pitched resonance" in the bass alone; and still owed from the round before: it
+must not follow arpeggios or higher picked notes, "it should stay on or around the low note"). Two new
+settings, after `pure`. **Not heard by Tom until he says so: he has only the listening files.**
+- **`stay` (a switch, on): a string picked on its own above the bass note never takes the bass.** The second
+  round moved the bass up to a picked A sharp at 6.75 s of the take, once the low F sharp had died 14 dB.
+  With Stay a HIGHER note takes over only when it is the start of something new (`NoteFinder::newChord`):
+  it was struck itself, AND either another string that is not one of its own harmonics was struck with it
+  (a strum, a new chord), or nothing else is left ringing (a fresh start: a line of single notes is still
+  followed up and down), or the held string was stopped by hand (its level fell to under 1 / 2.5 of what it
+  was 150 ms before, which a dying string never does). "Struck" is judged on each filter's own level against
+  its level a fifth of a second before (1.8 times for a string struck with the note, 1.35 for the note
+  itself): **the earlier 30 ms test flaps on a ringing string every time a neighbour is picked, never use it
+  for this.** A bass note that only died away is remembered (`diedHz`), so that strings picked out of the
+  chord it left ringing are still not a new bass; one that was stopped is forgotten. A lower struck note
+  always takes over, as before. One more rule rides on the switch: the note the bass was on less than a
+  second ago, before something lower and short-lived took it (an open string brushed on the way to a
+  chord), gets the bass back when that dies, with no new strike asked for.
+- **`clean` (percent, 80): every harmonic, the octaves too, is held to what the low string alone gives.**
+  The resonance was the comb's own doing, like the fifth in round two. The chord's other strings sit on
+  the low note's octaves as well (under an F sharp chord the F sharps two and three octaves up, harmonics 4,
+  8 and 16 of the low string) and came through 10 to 14 dB stronger than a low string alone makes them:
+  halved, a whistle at 370 and 740 Hz in the bass. The note's FIRST harmonic is the one thing only the low
+  string makes, so each tooth of the comb is now held to a share of it (`HarmonicComb::tune`, the `own...`
+  numbers: the octave +3 dB, harmonic 3 at -6 dB, 5 dB less for each doubling to 8 and 15 dB a doubling
+  above; measured on Tom's own single notes). At 80 that is the limit; 100 is 6 dB tighter; each 10 under
+  80 allows 3 dB more; **0 is no limit at all, the second round's sound**. The share is of the first
+  harmonic's own peak, let down over a second (`own`), so the bass does not drop out when the low string
+  dips or is stopped a moment before the others. `pure` still works as it did, on top.
+- Measured on the take with his settings, second round against third: under the F sharp chord the chord's
+  fifth in the bass 10 dB under the bass note, now 24; the octave three octaves up 5 dB under, now 17 (a
+  single note of his: 25); four octaves up 9 under, now 23. The bass note itself is unmoved. The bass is 2
+  to 5 dB quieter under a chord than it was, which puts it level with single notes. Through the picked
+  F sharp chord at the start of the take the bass stays on the F sharp from the first strike to the last.
+- New checks (`ChordBassChecks.cpp`): arpeggios over a strum, from the low string, and through four
+  chords; a line of single notes still followed; a strummed chord after an arpeggio; **6.6 seconds more of
+  Tom's take, his own arpeggio (`chordbass/RealArpeggio.h`)**; and Clean on his F sharp chord. The "never
+  drops out" check judges his B chord to where the low B stops (36.9 s of the take): there the second round
+  droned on what the next chord's strings share with a B, and with Clean the bass fades with the string.
+- **Stay off and Clean at 0 is the second round**, the way back if either sounds wrong on the day.
+- A computer that already has the starter preset has no `clean` or `stay` line and reads 80 and on.
+- Listening files of the whole take: project files, `effects/bass-takes/Chord bass round 3 - ...wav`,
+  at the same levels as the round 2 files beside them.
+
 Known limits, by nature:
 - The other strings' harmonics that fall on the bass note's own (the octave, the fifth's
   second harmonic) are part of the bass that comes out: it is a little richer than one string.
 - A low string left ringing at a good level under the next chord IS the lowest note, and the
   bass stays on it until it has died `hold` dB. Damp it, or lower `hold`.
+- With Stay on, when the low string has died away and the picking goes on, there is no bass until a low
+  note is struck again: it does not move up to keep sounding.
+- Two strings picked together over a ringing chord (a pinch) can pass for a strum.
 - A very brief wrong first note can still happen at a chord change when a higher string is
   struck well before the low one.
 - Today's electric chain was noisy (no DI); the finished rig's instrument input should be

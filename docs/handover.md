@@ -167,7 +167,9 @@ and "The chord bass".
   on a take of his real muted hits once there is one.
 - **`chordbass` is `LowestNote` in front of an untouched `BassMachine`** (since 10 Dec 2026). `LowestNote`
   finds the chord's lowest note and lifts it out; its checks play 24 seconds of Tom's own strumming
-  (`chordbass/RealTake.h`). Judge any change to it on those checks, not on the made-up guitar alone.
+  (`chordbass/RealTake.h`) and, since 18 Dec 2026, his own arpeggio (`chordbass/RealArpeggio.h`). Judge any change
+  to it on those checks, not on the made-up guitar alone. Its two newest settings are the way back: **Stay off and
+  Clean at 0 is the build before them** (`docs/effects.md`, "Third round").
 - **Safe way to work:** do not rework the tracking. Tune with the live sliders and a preset
   first ("no rebuild for tweaks"). If code must change, ask Tom for a **test take** (the Effects
   tab records one; `docs/effects.md`, "The test take"), run the old and new code over it in the

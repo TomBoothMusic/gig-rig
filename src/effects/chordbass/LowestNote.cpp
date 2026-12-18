@@ -27,9 +27,23 @@ namespace
     constexpr double struckJump = 1.6, struckWithin = 0.150;     // a note taken up must have jumped to 1.6 times its level of 30 ms before, within the last 150 ms
     constexpr double strikeJump = 1.8, strikeGap = 0.060;
 
+    // Stay: what tells a strum (a new chord) from one string picked over a chord that is still ringing.
+    constexpr double companyJump = 1.8, ownJump = 1.35, jumpLag = 0.200;   // a string just struck is this many times what its filter held a fifth of a second before
+    constexpr double companyLeast = 0.3;                    // another struck note counts from this share of the note's own level
+    constexpr double bedLeast = 0.5;                        // a note still ringing counts from this share
+    constexpr double backWithin = 1.0;                      // how long the note before is remembered
+    constexpr double stoppedFall = 2.5, stoppedLag = 0.150; // a string that was stopped fell to under 1 / 2.5 of its level of 150 ms before
+
     constexpr double combTopHz = 1500.0;
     constexpr double wideHz = 16.0, narrowHz = 7.0, narrowSeconds = 0.060, perHarmonic = 0.004;
     constexpr double pullIn = 0.012, stiff = 1.5e-4;
+
+    // What a low string alone gives (Tom's own single notes, and the made-up guitar): its octave about as strong as
+    // the note, the harmonics above that falling away. A harmonic stronger than this against the note's own first
+    // harmonic is not the low string's: it is another string of the chord sounding at the same place.
+    constexpr double ownOctaveDb = 3.0, ownThirdDb = -6.0, ownFallDb = 5.0, ownTopFallDb = 15.0;   // harmonic 2; harmonic 3; less for each doubling above 3; and above 8
+    constexpr double tighterDb = 6.0, looserDb = 30.0;      // Clean at 1 holds them this much tighter still; each tenth under 1 allows 3 dB more, and 0 is no limit at all
+    constexpr double heldBackSeconds = 0.025, ownHoldSeconds = 1.0;
 
     double dbToGain (double db)     { return std::pow (10.0, db / 20.0); }
 }
@@ -59,6 +73,8 @@ void NoteFinder::prepare (double innerRate)
     }
 
     topFall = 1.0 - std::exp (-lookSeconds / 0.150);
+    slowCoeff = 1.0 - std::exp (-lookSeconds / stoppedLag);
+    slowerCoeff = 1.0 - std::exp (-lookSeconds / jumpLag);
     reset();
 }
 
@@ -68,14 +84,15 @@ void NoteFinder::reset() noexcept
     {
         for (auto& s : b.s) s = 0.0;
         b.last = b.turn = 0.0;
-        b.size = b.raw = b.rawWas = 0.0;
+        b.size = b.raw = b.rawWas = b.slow = 0.0;
         b.tone = b.toneWas = b.hz;
         b.steadyRuns = 0;
         b.sinceStruck = 1 << 20;
         b.between = false;
     }
 
-    rootHz = rootPeak = rootLevelWas = pendingHz = top = 0.0;
+    rootHz = rootPeak = rootLevelWas = rootSlow = diedHz = beforeHz = pendingHz = top = 0.0;
+    sinceBefore = 0;
     pendingRuns = goneRuns = heldRuns = phase = 0;
     strike = false;
 }
@@ -164,6 +181,8 @@ void NoteFinder::look() noexcept
         b.steadyRuns = still ? std::min (b.steadyRuns + 1, 1 << 20) : 0;
         b.sinceStruck = b.raw > struckJump * b.rawWas && b.raw > 0.0 ? 0 : std::min (b.sinceStruck + 1, 1 << 24);
         b.rawWas += b.lagCoeff * (b.raw - b.rawWas);
+        b.slow += slowerCoeff * (b.size - b.slow);
+        b.size = m;
         b.toneWas += b.lagCoeff * (b.tone - b.toneWas);
 
         sorted[(size_t) k] = b.raw;
@@ -212,10 +231,15 @@ void NoteFinder::look() noexcept
 
         rootPeak = std::max (rootPeak, rootLevel);
         rootLevelWas += (1.0 - std::exp (-lookSeconds / 0.020)) * (rootLevel - rootLevelWas);
+        rootSlow += slowCoeff * (rootLevel - rootSlow);
+        rootStopped = rootSlow > stoppedFall * rootLevel;
         goneRuns = rootLevel < goneUnder * need ? goneRuns + 1 : 0;
 
         if (goneRuns * lookSeconds > goneFor)
         {
+            // A string that was stopped ends its chord. One that only died away, or was drowned, is remembered:
+            // the chord it was the bass of may still be ringing, and notes picked out of it are not a new bass (Stay).
+            diedHz = rootStopped ? 0.0 : rootHz;
             rootHz = rootLevel = 0.0;
             goneRuns = 0;
         }
@@ -252,9 +276,14 @@ void NoteFinder::look() noexcept
         if (b.steadyRuns * lookSeconds < longSteady && levelAt (2.0 * b.tone, sameNote) < octaveLeast * level)
             continue;
 
+        // Stay: the note the bass was on a moment ago, before something lower and short-lived took it (an open
+        // string brushed on the way to the chord), gets the bass back when that dies, with no new strike asked for.
+        const bool back = settings.stay && beforeHz > 0.0 && sinceBefore * lookSeconds < backWithin
+                          && std::abs (b.tone - beforeHz) < sameNote * beforeHz;
+
         // A bass note starts where a string is struck: a note that has only been ringing on
         // underneath never takes the bass over when the one above or below it stops.
-        if (b.sinceStruck * lookSeconds > struckWithin)
+        if (! back && b.sinceStruck * lookSeconds > struckWithin)
             continue;
 
         waitForLower = lowerComing;
@@ -266,12 +295,28 @@ void NoteFinder::look() noexcept
             break;
         }
 
-        if (b.tone > rootHz * (1.0 + 1.3 * sameNote) && (rootLevel * takeOver < rootPeak || rootLevel < need) && level > 2.0 * rootLevel)
+        if (b.tone > rootHz * (1.0 + 1.3 * sameNote) && (rootLevel * takeOver < rootPeak || rootLevel < need) && level > 2.0 * rootLevel
+            && (! settings.stay || back || rootStopped || newChord (k, level)))
         {
             wantHz = b.tone;
             break;
         }
     }
+
+    // Stay, with no note held: the last bass note died away under a chord that may still ring. A string picked
+    // out of that chord, above where the bass was, is an arpeggio and not a new bass note.
+    if (wantHz > 0.0 && rootHz <= 0.0 && settings.stay && diedHz > 0.0 && wantHz > diedHz * (1.0 + 1.3 * sameNote))
+    {
+        int k = 0;
+        while (k + 1 < count && std::abs (bands[(size_t) k].tone - wantHz) > 1.0e-9)
+            ++k;
+
+        if (! (beforeHz > 0.0 && sinceBefore * lookSeconds < backWithin && std::abs (wantHz - beforeHz) < sameNote * beforeHz)
+            && ! newChord (k, levelAt (wantHz, 0.02)))
+            wantHz = 0.0;
+    }
+
+    sinceBefore = std::min (sinceBefore + 1, 1 << 24);
 
     if (wantHz > 0.0)
     {
@@ -280,14 +325,67 @@ void NoteFinder::look() noexcept
 
         if (pendingRuns * lookSeconds >= (waitForLower ? confirmWaiting : (rootHz <= 0.0 ? confirmNew : (lower ? confirmLower : confirmHigher))))
         {
+            beforeHz = lower && rootHz > 0.0 ? rootHz : 0.0;
+            sinceBefore = 0;
             rootHz = takenHz = wantHz;
-            rootPeak = rootLevelWas = levelAt (rootHz, sameNote);
+            rootPeak = rootLevelWas = rootSlow = levelAt (rootHz, sameNote);
+            diedHz = 0.0;
+            rootStopped = false;
             pendingRuns = goneRuns = heldRuns = 0;
             strike = true;
         }
     }
     else
         pendingRuns = 0;
+}
+
+/** Is the note in band k (at this level) the start of something new: struck together with another note
+    above it that is not one of its own harmonics (a strum), or struck with nothing else left ringing (a
+    fresh start)? One string picked while the others ring on is neither. */
+bool NoteFinder::newChord (int k, double level) const noexcept
+{
+    const double hz = bands[(size_t) k].tone;
+    bool company = false, bed = false;
+
+    // It was struck itself: a string that only rings on is shaken by its neighbours' picks, never doubled.
+    if (bands[(size_t) k].size < ownJump * bands[(size_t) k].slow)
+        return false;
+
+    for (int j = 0; j < count; ++j)
+    {
+        const auto& o = bands[(size_t) j];
+        if (o.raw <= 0.0 || o.between || std::abs (o.tone - hz) < 2.0 * sameNote * hz || o.steadyRuns * lookSeconds < steadyFor)
+            continue;
+
+        // One note is heard by two filters at most: the stronger speaks for it.
+        if ((j > 0 && bands[(size_t) (j - 1)].raw > o.raw && std::abs (bands[(size_t) (j - 1)].tone - o.tone) < sameNote * o.tone)
+            || (j + 1 < count && bands[(size_t) (j + 1)].raw >= o.raw && std::abs (bands[(size_t) (j + 1)].tone - o.tone) < sameNote * o.tone))
+            continue;
+
+        const bool jumped = o.size > companyJump * o.slow;
+
+        if (o.tone < hz)
+        {
+            // A string just struck below it: that one is the low note of whatever this is, and it is asked on its own.
+            if (jumped && o.raw > companyLeast * level)
+                return false;
+
+            bed = bed || o.raw > bedLeast * level;
+            continue;
+        }
+
+        // The note's own harmonics are not other notes.
+        const double ratio = o.tone / hz, whole = std::round (ratio);
+        if (ratio > 1.5 && std::abs (ratio - whole) < 1.5 * sameNote * whole)
+            continue;
+
+        if (jumped)
+            company = company || o.raw > companyLeast * level;
+        else
+            bed = bed || o.raw > bedLeast * level;
+    }
+
+    return company || ! bed;
 }
 
 //==============================================================================
@@ -297,6 +395,8 @@ void HarmonicComb::prepare (double innerRate)
     gainUp = 1.0 - std::exp (-1.0 / (0.003 * rate));
     gainDown = 1.0 - std::exp (-1.0 / (0.050 * rate));
     narrowCoeff = 1.0 - std::exp (-(8.0 / rate) / narrowSeconds);
+    heldCoeff = 1.0 - std::exp (-1.0 / (heldBackSeconds * rate));
+    ownHolds = std::exp (-(8.0 / rate) / ownHoldSeconds);
     reset();
 }
 
@@ -305,7 +405,7 @@ void HarmonicComb::reset() noexcept
     for (auto& t : teeth)
         t = Tooth();
 
-    f0 = wantHz = gain = gainTo = 0.0;
+    f0 = wantHz = gain = gainTo = own = 0.0;
     width = wideHz;
     tick = 0;
 }
@@ -321,6 +421,12 @@ void HarmonicComb::tune() noexcept
         // The note's octaves (harmonics 1, 2, 4, 8, 16) belong to it alone. The others are also where the
         // chord's fifth and third have theirs, and halved they come out as those notes: they are turned down.
         t.share = ((k + 1) & k) == 0 ? 1.0 : others;
+
+        // And none of them, octaves included, may be stronger than the low string itself would make it (Clean).
+        const double ownDb = k == 0 ? 0.0 : (k == 1 ? ownOctaveDb : ownThirdDb - ownFallDb * std::log2 (std::min (h, 8.0) / 3.0) - ownTopFallDb * std::log2 (std::max (h, 8.0) / 8.0));
+        t.most = k == 0 || clean <= 0.0 ? 0.0 : dbToGain (ownDb - tighterDb + looserDb * (1.0 - clean));
+        if (t.most <= 0.0)
+            t.heldTo = 1.0;
         t.step = std::polar (1.0, 2.0 * pi * t.hz / rate);
     }
 }
@@ -341,6 +447,7 @@ void HarmonicComb::aim (double noteHz, bool fresh) noexcept
         f0 = noteHz;
         tune();
         width = wideHz;
+        own = 0.0;
     }
     else if (fresh)
         width = wideHz;
@@ -351,6 +458,12 @@ void HarmonicComb::aim (double noteHz, bool fresh) noexcept
     // sharp, and the note is never known to the hertz), within a small pull-in range.
     double sum = 0.0, weight = 0.0;
 
+    // What every harmonic is held against (Clean): the note's own first harmonic, which only the low string makes.
+    // It is let down slowly, so the bass does not drop out when the low string is stopped a moment before the
+    // rest of the chord, or dips for an instant: it fades as a held bass note would.
+    own = std::max (std::sqrt (std::norm (teeth[0].a2)), own * ownHolds);
+    const double first = own;
+
     for (int k = 0; k < most; ++k)
     {
         auto& t = teeth[(size_t) k];
@@ -359,6 +472,12 @@ void HarmonicComb::aim (double noteHz, bool fresh) noexcept
 
         const double h = k + 1.0;
         const double amp = std::norm (t.a2);
+
+        if (t.most > 0.0)
+        {
+            const double size = std::sqrt (amp);
+            t.heldTo = size > t.most * first ? t.most * first / size : 1.0;
+        }
 
         if (amp > tiny)
         {
@@ -395,7 +514,8 @@ double HarmonicComb::run (double x) noexcept
         t.a2 += t.coeff * (t.a1 - t.a2);
         t.turn += 0.02 * (t.a2 * std::conj (t.was) - t.turn);
         t.was = t.a2;
-        y += 2.0 * t.share * (t.a2 * t.osc).real();
+        t.held += heldCoeff * (t.heldTo - t.held);
+        y += 2.0 * t.share * t.held * (t.a2 * t.osc).real();
     }
 
     if (++tick >= 4096)
