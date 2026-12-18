@@ -1376,6 +1376,7 @@ void MixerPanel::clearGrid()
     eqView.reset();
     eqPointBox = nullptr;
     eqFreq = eqGain = eqQ = nullptr;
+    eqDyn = {};
     eqFlat = nullptr;
     eqFlatArmed = 0;
     gridLabels.clear();
@@ -1607,6 +1608,35 @@ void MixerPanel::buildEqCurve (const fx::SlotModel& slot, int b)
     eqGain = makeSlider ("Gain", 1);
     eqQ = makeSlider ("Q", 2);
 
+    // A bell's dynamics (second round, 18 Dec 2026, as on the phone and tablet page): Thresh and Range, and its own Att, Rel
+    // and Ratio. Range at 0 is a plain band. Dimmed on the shelves and cuts, which have none.
+    static const char* const dynWords[5] { "Thresh", "Range", "Att", "Rel", "Ratio" };
+    for (int k = 0; k < 5; ++k)
+    {
+        auto* slider = new juce::Slider();
+        styleBar (*slider);
+        slider->onValueChange = [this, slider, write, k]
+        {
+            if (eqView == nullptr)
+                return;
+
+            const auto id = eqDynId (eqView->picked(), k);
+
+            if (id.empty())
+                return;
+
+            eqView->setValue (id, (float) slider->getValue());
+            eqView->repaint();
+            write (id, (float) slider->getValue());
+            ++eqMoves;
+
+            if (k == 1)
+                syncEqSide();       // Range on or off 0 brings Att, Rel and Ratio in or out
+        };
+        addRow (dynWords[k], slider);
+        eqDyn[(size_t) k] = slider;
+    }
+
     auto* rta = new juce::ComboBox();
     style::combo (*rta);
     rta->addItem ("Off", 1);
@@ -1676,6 +1706,31 @@ void MixerPanel::syncEqSide()
     setUp (*eqFreq, p.f, " Hz");
     setUp (*eqGain, p.g, " dB");
     setUp (*eqQ, p.q, {});
+
+    static const char* const dynSuffix[5] { " dB", " dB", " ms", " ms", " : 1" };
+    const bool hasRange = eqView->value (eqDynId (eqView->picked(), 1)) != 0.0f;
+
+    for (int k = 0; k < 5; ++k)
+        if (auto* slider = eqDyn[(size_t) k])
+        {
+            const auto id = eqDynId (eqView->picked(), k);
+            setUp (*slider, id.empty() ? nullptr : id.c_str(), dynSuffix[k]);
+
+            if (k >= 2 && ! id.empty())         // a band's own Att, Rel and Ratio matter only once it has a Range
+                slider->setAlpha (hasRange ? 1.0f : 0.45f);
+        }
+}
+
+std::string MixerPanel::eqDynId (int point, int which)
+{
+    // Only the six bells have dynamics: their settings are b1thr, b1rng, b1atk, b1rel, b1rat ... (never renamed).
+    static const char* const ends[5] { "thr", "rng", "atk", "rel", "rat" };
+    const auto& p = EqCurveView::points()[(size_t) juce::jlimit (0, EqCurveView::numPoints - 1, point)];
+
+    if (p.g == nullptr || p.q == nullptr || which < 0 || which > 4)
+        return {};
+
+    return std::string (p.g, 2) + ends[which];
 }
 
 //==============================================================================
@@ -1743,6 +1798,12 @@ void MixerPanel::timerCallback()
         }
         else
             eqView->setPicture ({});
+
+        // The dynamic bands' moving line: how far each has moved just now (figures the EQ already keeps).
+        std::array<float, 6> moved {};
+        if (mixer.isOn() && isShowing() && eqView->isVisible() && page == Page::channel)
+            mixer.eqDynamicDb (s.kind == Kind::channel ? 0 : s.kind == Kind::fx ? 2 : 1, s.index, moved);
+        eqView->setMoved (moved);
 
         if (eqFlatArmed > 0 && --eqFlatArmed == 0 && eqFlat != nullptr)
             eqFlat->setButtonText ("Flat");

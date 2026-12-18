@@ -1795,6 +1795,9 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 .f-hall .gf-row, .f-sdly .gf-row { align-items: stretch; gap: 8px; }
 /* A dynamic EQ band's reach (18 Dec 2026): dashed, under the curve; its chip carries a D. */
 .eq-reach { fill: none; stroke: #ffffffa0; stroke-width: 1.5; stroke-dasharray: 5 4; }
+/* A dynamic band at work (18 Dec 2026): the curve as it stands this moment, and the gap between it and the set curve. */
+.eq-move { fill: none; stroke: #ffb020; stroke-width: 2.5; stroke-linejoin: round; pointer-events: none; }
+.eq-move-fill { fill: #ffb02038; stroke: none; pointer-events: none; }
 .chip.eq-dyn { box-shadow: inset 0 0 0 1px #ffd23f; }
 
 /* Which reverb or delay a mixer effect is: a row of buttons under its face (18 Dec 2026). */

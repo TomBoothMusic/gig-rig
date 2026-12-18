@@ -168,10 +168,14 @@ void Effect::process (float* const* channels, int numChannels, int numSamples) n
     float* part[maxChannels] {};
 
     const int piece = std::max (1, pieceSize());
+    sideMade = false;
 
     for (int start = 0; start < numSamples; start += piece)
     {
         const auto n = std::min (piece, numSamples - start);
+        sideAt = start;
+        sideLeft = n;
+        sideAsked = false;
 
         for (size_t i = 0; i < infos.size(); ++i)
         {
@@ -191,7 +195,23 @@ void Effect::process (float* const* channels, int numChannels, int numSamples) n
 
         processChunk (part, numChannels, n);
         changedFlag = false;
+
+        // A stereo effect's side signal: a chunk that wrote none, in a call that has some, is silence there.
+        if (sideMade && ! sideAsked)
+            std::fill_n (sideBuf.begin() + start, n, 0.0f);
     }
+}
+
+float* Effect::sideChunk() noexcept
+{
+    if (sideAt + sideLeft > (int) sideBuf.size())
+        return nullptr;
+
+    if (! sideMade)
+        std::fill_n (sideBuf.begin(), sideAt, 0.0f);       // the chunks before this one had none
+
+    sideMade = sideAsked = true;
+    return sideBuf.data() + sideAt;
 }
 
 //==============================================================================

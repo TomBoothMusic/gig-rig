@@ -63,6 +63,14 @@ public:
         when given, is the thin line over it, which follows the sound closely. */
     void setPicture (const std::vector<float>& db, const std::vector<float>& quick = {});
 
+    /** Dynamic EQ (second round, 18 Dec 2026): how far each bell's dynamics have moved it just now, in dB (Mixer::eqDynamicDb),
+        drawn as an amber line that leaves the curve while a band works. All zero = no line. The dashed line is where the
+        bells with a Range can reach (each at its Gain + Range); both are the curve's own sums. */
+    void setMoved (const std::array<float, 6>& db);
+    /** The curve's values with every dynamic bell at Gain + its Range (reach), or at Gain + how far it has moved now. */
+    fx::EqCurveValues curveValuesMoved (bool reach) const;
+    bool anyDynamic() const;
+
     // The graph's own sums, public so the self-test can hold them (no screen needed).
     static double xOfHz (double hz, juce::Rectangle<float> graph);
     static double hzOfX (double x, juce::Rectangle<float> graph);
@@ -98,6 +106,7 @@ private:
     bool dimmed = false;
 
     std::vector<float> shown, shownQuick;
+    std::array<float, 6> movedDb {};
     juce::uint32 shownAt = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EqCurveView)

@@ -634,6 +634,11 @@ public:
     /** One compressor's own figure (k = stripComp, stripInsert or stripOpto; outComp or outBus), in dB down, 0 or more. */
     float channelBlockDb (int c, int k) const;
     float outputBlockDb (int o, int k) const;
+    /** Dynamic EQ on the screens (second round, 18 Dec 2026, Tom: "a visual line to show what it's doing"): how far each of
+        the six bells of one EQ has been moved from its Gain by its dynamics just now, in dB. `at`: 0 a channel's EQ, 1 an
+        output's, 2 the EQ of a mixer effect. False (db untouched) when that EQ is off or no bell of it has a Range, so a
+        rig with no dynamic band sends the screens nothing. Message thread; it only reads figures the EQ already keeps. */
+    bool eqDynamicDb (int at, int index, std::array<float, 6>& db) const;
     float outputCompDb (int o) const;
     float outputLimiterDb (int o) const;
     /** Loudest the loops with no channel of their own got since the last call. */
@@ -881,6 +886,7 @@ private:
         std::array<Glide, numMixMonitors> monG, earG;
         std::array<Glide, numMixFills> fillG;
         std::vector<float> in, wet;
+        std::vector<float> side;        // a stereo effect's side signal (fx::Effect::side): left is wet + side, right wet - side
         bool live = false;
     };
 

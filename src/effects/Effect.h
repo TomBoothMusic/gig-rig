@@ -4,6 +4,7 @@
 // and docs/effects.md before changing anything here: songs and presets refer to effects
 // and their settings by their ids, so ids must never change once released.
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -103,6 +104,15 @@ public:
         such an effect ring out instead of cutting it off. See Chain::process. */
     virtual bool hasTail() const noexcept                   { return false; }
 
+    /** A stereo effect's second signal (18 Dec 2026, the hall reverb and the studio delay; docs/effects.md, "Width").
+        Chains are mono, and stay so: a stereo effect puts the SUM of its left and right (halved) into the chain, as it
+        always did, and keeps half their DIFFERENCE here, one sample for each sample of the last process call. Left is
+        the chain's sound plus this, right the chain's sound minus it, so anything that is one signal (a wedge, a fill,
+        a mono main mix) plays exactly what it played before the effect could be stereo. Null when the effect made
+        none in that call (every other effect, and these two with Width at 0): nothing then is to be added anywhere.
+        Audio thread, straight after process. */
+    const float* side() const noexcept                      { return sideMade ? sideBuf.data() : nullptr; }
+
     double sampleRate() const noexcept                      { return rate; }
 
     /** The song's tempo in beats per minute (0 = not known yet), for effects that follow it,
@@ -133,6 +143,12 @@ protected:
 
     static constexpr int chunk = 16;
 
+    /** For an effect that can be stereo. From onPrepare: makes room for the side signal. */
+    void useSide (int maxBlockSize)                         { sideBuf.assign ((size_t) std::max (1, maxBlockSize), 0.0f); }
+    /** From processChunk, only in a chunk that has a side signal: where to write it, one sample per sample of the chunk
+        (null when there is no room). A chunk that does not ask is silent on the side. */
+    float* sideChunk() noexcept;
+
     /** The most samples processChunk is handed at once: 16 unless an effect asks for more. An effect whose work
         costs far less in one long piece than in many short ones (the amp model) raises it; its settings then
         move once per piece, so it must glide them itself where a step could be heard. */
@@ -155,6 +171,9 @@ private:
     std::vector<Smooth> smooth;
     double rate = 48000.0;
     bool changedFlag = true;
+    std::vector<float> sideBuf;         // empty unless the effect called useSide
+    int sideAt = 0, sideLeft = 0;       // where this chunk starts in it, and how long the chunk is
+    bool sideMade = false, sideAsked = false;
     bool prepared = false;
 };
 

@@ -267,9 +267,18 @@ the EQ in front of a mixer effect and the recording mix: each of the six bells (
 the points **1** to **6**. Under its Freq, Gain and Q is a row marked **Dyn** with **Thresh**
 and **Range**; move Range off 0 and **Att**, **Rel** and **Ratio** join them. A dynamic band's
 button carries a **D**, and a **dashed line** on the graph shows where the curve goes when the
-dynamic bands have moved all the way. **The laptop's own Mixer tab does not have these
-controls** (its curve shows Freq, Gain and Q only); it plays whatever was set from the page, and
-the finished rig has only the page.
+dynamic bands have moved all the way.
+
+**The moving line** (second round, 18 Dec 2026, Tom: "a visual line to show what it's doing,
+like a typical dynamic EQ band on a plugin"): while a dynamic band works, an **amber line**
+leaves the curve at that band and the gap between the two is shaded; it comes back as the band
+lets go. It is the curve as the EQ stands at that moment. The dashed line is how far it can go,
+the amber line how far it has gone. It needs no RTA and shows with RTA off. On a channel's EQ,
+an output's EQ and the EQ in front of a mixer effect (not the recording mix's EQ).
+
+**On the laptop's own Mixer tab** (same round): the column beside the curve has **Thresh**,
+**Range**, **Att**, **Rel** and **Ratio** under Freq, Gain and Q for the picked point (dimmed on
+the shelves and cuts, which have none), and the curve draws the same dashed and amber lines.
 
 A starting point for a boomy acoustic: B1 at the boomy note (often 100 to 200 Hz), Q 2 to 4,
 Gain 0, Range -6, then bring Thresh down until the dashed line is only reached on the loud notes.
@@ -279,15 +288,40 @@ For a developer: `MixEq` in `src/effects/mixer/MixerBlocks.*`. Setting ids `b1th
 rename, only add at the end.** The level is measured once per 16 samples from a band-pass
 (`MixSvf::bandPass`) of the input; the bell's coefficients are then set for Gain plus the
 offset. `MixEq::dynamicDb (band)` says how far a band has moved. The curve's sums
-(`EqCurveMath.h`, `remote/eq-curve.js`) are untouched: the curve shows the resting EQ and the
-dashed line is the same sums at Gain + Range. Checks in `MixerBlockChecks.cpp`.
+(`EqCurveMath.h`, `remote/eq-curve.js`) are untouched: the curve shows the resting EQ, the
+dashed line is the same sums at Gain + Range and the amber line the same sums at Gain + how
+far the band has moved. `Mixer::eqDynamicDb` reads those figures on the message thread (nothing
+new on the audio thread); the page gets them as live `mix.dyn`, a list that holds only the EQs
+with a dynamic band, so a rig with none sends nothing more. Checks in `MixerBlockChecks.cpp`
+and `RemoteSelfTest.cpp`.
 
 ### The fuller reverb and delay: Hall and Studio (18 Dec 2026)
 
 Two more choices for the mixer's four effects, beside Plate, Room, Spring and the three
 delays: the **hall reverb** and the **studio delay** ([effects.md](effects.md) has what each
-knob does). **Not heard by Tom until he says so.** Nothing uses them until one is picked, and
-they are mono like the others (Tom, 18 Dec 2026: stereo later).
+knob does). **Not heard by Tom until he says so.** Nothing uses them until one is picked.
+
+**Stereo: the Width knob** (second round, 18 Dec 2026, Tom: "Lets do stereo verbs and delays ...
+stereo everywhere except when output channels are in mono"). Each of the two has a **Width**
+knob that starts at **0**, where it is the mono effect exactly as before. Turned up, the hall's
+tail and early bounces are different in each ear, and the studio delay's repeats go left, right,
+left (a ping-pong), further apart the higher Width is.
+
+- **Heard in stereo** on every output that is stereo: the in-ears, a stereo main mix, a stereo
+  monitor, and the recording mix.
+- **An output that is one signal** (a wedge, a fill, a main mix set to mono or on one socket)
+  gets the two sides added together, and that sum is the mono effect to the last sample: **it
+  plays exactly what it plays at Width 0** (checks). So Width can be set for the in-ears without
+  a thought for the room.
+- The effect's own recorded file (the wet sound alone) is still one signal, the two sides together.
+- The other reverbs and delays (Plate, Room, Spring, Digital, Tape, Analog) are mono as before.
+
+For a developer: chains stay mono. A stereo effect puts the sum of its sides through the chain as
+always and keeps half their difference as a **side signal** (`fx::Effect::side`, `useSide`,
+`sideChunk`); `fx::Chain::setSide` collects it through every fade the chain makes; `Mixer::process`
+adds it (plus on the left, minus on the right) only to outputs that are not mono, after everything
+it always did. No side signal (every other effect, Width at 0) = not one sample more is worked on.
+Setting id `width` on both, added at the end: never rename.
 
 **Picking one:** Mixer, the FX bank, **Open** on a reverb or delay, then its own page (the
 middle one, between EQ and Sends). Under its face is a row of buttons: **Plate, Room, Spring,

@@ -2633,6 +2633,48 @@ float Mixer::outputBlockDb (int o, int k) const
     return 0.0f;
 }
 
+bool Mixer::eqDynamicDb (int at, int index, std::array<float, 6>& db) const
+{
+    const fx::SlotModel* model = nullptr;
+    const fx::Effect* e = nullptr;
+
+    if (at == 0 && index >= 0 && index < numMixChannels)
+    {
+        const auto& a = chans[(size_t) index];
+        const int place = a.place[(size_t) stripEq];
+        const auto& chain = place >= 100 ? a.strip2[(size_t) a.pair.load()] : a.strip[(size_t) a.pair.load()];
+        model = &now.channel[(size_t) index].strip.slots[(size_t) stripEq];
+        e = chain.effect (place % 100);
+    }
+    else if (at == 1 && index >= 0 && index < numMixOutputs)
+    {
+        model = &now.output[(size_t) index].chain.slots[(size_t) outEq];
+        e = outs[(size_t) index].chain[(size_t) (index == 0 ? mainSet.load() : 0)][0].effect (outputRunPlace (outEq));
+    }
+    else if (at == 2 && index >= 0 && index < numMixFx && ! now.fx[(size_t) index].eq.slots.empty())
+    {
+        model = &now.fx[(size_t) index].eq.slots[0];
+        e = fxs[(size_t) index].pre.effect (0);
+    }
+
+    const auto* eq = dynamic_cast<const fx::MixEq*> (e);
+
+    if (model == nullptr || eq == nullptr || ! model->on)
+        return false;
+
+    bool any = false;
+    for (int b = 0; b < fx::MixEq::numBells; ++b)
+        any = any || model->param ("b" + std::to_string (b + 1) + "rng", 0.0f) != 0.0f;
+
+    if (! any)
+        return false;
+
+    for (int b = 0; b < fx::MixEq::numBells; ++b)
+        db[(size_t) b] = eq->dynamicDb (b);
+
+    return true;
+}
+
 float Mixer::outputCompDb (int o) const
 {
     // The compressor and the bus compressor together.
@@ -3308,6 +3350,8 @@ void Mixer::prepare (double sampleRate, int maxBlock)
         f.filter.prepare (rate, capacity);
         f.in.assign ((size_t) capacity, 0.0f);
         f.wet.assign ((size_t) capacity, 0.0f);
+        f.side.assign ((size_t) capacity, 0.0f);
+        f.chain.setSide (f.side.data());
         f.retG = {}; f.recG = {}; f.monG = {}; f.fillG = {};
         f.live = false;
     }
@@ -3794,16 +3838,41 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         f.chain.process (f.wet.data(), n);
         juce::FloatVectorOperations::subtract (f.wet.data(), f.in.data(), n);      // every effect passes its input straight through: take it away, the wet sound is left
         float* wet = f.wet.data();
-        f.filter.process (&wet, 1, n);
+
+        // A stereo effect (the hall reverb or the studio delay with Width up; 18 Dec 2026) also hands over a side signal:
+        // left is the wet sound plus it, right the wet sound minus it. It is added, after everything the mono effect
+        // always did, only to what is heard in stereo: the main mix, the recording mix, the in-ears outputs and a stereo
+        // monitor. Anything that is one signal never gets it, so it plays exactly what it played before. No side
+        // signal (every other effect, and Width at 0) = not one sample more is worked on.
+        float* const side = f.chain.sideSounding() ? f.side.data() : nullptr;
+
+        if (side != nullptr)
+        {
+            float* both[2] { wet, side };
+            f.filter.process (both, 2, n);
+        }
+        else
+            f.filter.process (&wet, 1, n);
+
+        const auto addSide = [side, n] (Out& to, float start, float step) noexcept
+        {
+            if (side != nullptr && ! to.mono.load (std::memory_order_relaxed))
+            {
+                addGliding (to.bus[0].data(), side, start, step, n);
+                addGliding (to.bus[1].data(), side, -start, -step, n);
+            }
+        };
+
         raise (f.peak, peakOf (wet, n));
 
         float start, step;
         f.retG.advance (on ? f.ret.load (std::memory_order_relaxed) : 0.0f, fastStep, n, start, step);
         addGliding (outs[0].bus[0].data(), wet, start, step, n);
         addGliding (outs[0].bus[1].data(), wet, start, step, n);
+        addSide (outs[0], start, step);
         bool sounding = f.retG.now != 0.0f;
 
-        // Recorded as a file of its own: the wet sound alone, at the level it has in the main mix.
+        // Recorded as a file of its own: the wet sound alone, at the level it has in the main mix (one signal: the two sides together).
         if (rec.wants (recSlotFx + k))
         {
             for (int i = 0; i < n; ++i)
@@ -3817,6 +3886,12 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
             f.recG.advance (on ? f.ret.load (std::memory_order_relaxed) * f.recGain.load (std::memory_order_relaxed) : 0.0f, fastStep, n, start, step);
             addGliding (recOut.bus[0].data(), wet, start, step, n);
             addGliding (recOut.bus[1].data(), wet, start, step, n);
+
+            if (side != nullptr)
+            {
+                addGliding (recOut.bus[0].data(), side, start, step, n);
+                addGliding (recOut.bus[1].data(), side, -start, -step, n);
+            }
         }
 
         for (int m = 0; m < numMixMonitors; ++m)
@@ -3824,6 +3899,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
             f.monG[(size_t) m].advance (on ? f.mon[(size_t) m].load (std::memory_order_relaxed) : 0.0f, fastStep, n, start, step);
             addGliding (outs[(size_t) (m + 1)].bus[0].data(), wet, start, step, n);
             addGliding (outs[(size_t) (m + 1)].bus[1].data(), wet, start, step, n);
+            addSide (outs[(size_t) (m + 1)], start, step);
             sounding = sounding || f.monG[(size_t) m].now != 0.0f;
 
             // The same send into that monitor's in-ears output while it is live.
@@ -3832,6 +3908,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
                 f.earG[(size_t) m].advance (on && twin ? f.mon[(size_t) m].load (std::memory_order_relaxed) : 0.0f, fastStep, n, start, step);
                 addGliding (outs[(size_t) (firstEarsOutput + m)].bus[0].data(), wet, start, step, n);
                 addGliding (outs[(size_t) (firstEarsOutput + m)].bus[1].data(), wet, start, step, n);
+                addSide (outs[(size_t) (firstEarsOutput + m)], start, step);
                 sounding = sounding || f.earG[(size_t) m].now != 0.0f;
             }
         }

@@ -1509,6 +1509,35 @@ juce::var RemoteApi::live()
         mo->setProperty ("fx", fxp);
         mo->setProperty ("limit", tidy ((double) mixer.outputLimiterDb (0)));
         mo->setProperty ("guard", mixer.guardTripped());
+
+        // Dynamic EQ (second round, 18 Dec 2026): how far each dynamic bell has moved just now, for the curve's moving line.
+        // Only the EQs that have a dynamic band are listed, so a rig with none sends nothing more.
+        {
+            juce::Array<juce::var> dyn;
+            const char* const words[3] { "ch", "out", "fx" };
+            const int counts[3] { numMixChannels, numMixOutputs, numMixFx };
+
+            for (int at = 0; at < 3; ++at)
+                for (int i = 0; i < counts[at]; ++i)
+                {
+                    std::array<float, 6> moved {};
+                    if (! mixer.eqDynamicDb (at, i, moved))
+                        continue;
+
+                    auto* d = obj();
+                    juce::Array<juce::var> db;
+                    for (const float v : moved)
+                        db.add (std::round ((double) v * 10.0) / 10.0);
+                    d->setProperty ("w", words[at]);
+                    d->setProperty ("i", i);
+                    d->setProperty ("db", db);
+                    dyn.add (juce::var (d));
+                }
+
+            if (! dyn.isEmpty())
+                mo->setProperty ("dyn", dyn);
+        }
+
         l->setProperty ("mix", juce::var (mo));
     }
 

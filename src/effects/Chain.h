@@ -89,6 +89,12 @@ public:
         chain starts. It only ever copies: the sound through the chain is the same with or without it (9 Dec 2026,
         the mixer's fills, which take the main mix between its compressors and its EQ). */
     void setTap (int beforeSlot, float* to) noexcept { tapAt = beforeSlot; tapTo = to; }
+    /** Audio thread (or before audio starts): where to put the side signal of the stereo effects in this chain
+        (Effect::side; 18 Dec 2026), one sample per sample of each process call, faded with every fade the chain
+        makes. Null, which is how every chain starts, collects none, and the chain's own sound is the same either way. */
+    void setSide (float* to) noexcept               { sideTo = to; }
+    /** Audio thread, after process: whether that call put anything but silence into the side signal. */
+    bool sideSounding() const noexcept              { return sideHeard; }
     void reset() noexcept;
     /** Audio thread: start every effect of one type afresh in the row in use (its settings at where they were last set, no
         glide). The BASS switch's let-go jumps the volume pedals with it (18 Dec 2026). `tails` = every effect with a tail
@@ -117,7 +123,7 @@ private:
 
     Built* build (const ChainModel& m) const;
     void submit (Built* b);
-    void runBuilt (Built& b, float* buffer, int numSamples, int from = 0) noexcept;
+    void runBuilt (Built& b, float* buffer, int numSamples, int from = 0, float* side = nullptr) noexcept;
     void retireFading() noexcept;
     void freeAll();
 
@@ -144,9 +150,11 @@ private:
     float tailGain = 1.0f, tailStep = 0.0f;
     std::atomic<bool> tailsOn { true }, ringing { false };
 
-    std::vector<float> wet, old;
+    std::vector<float> wet, old, sideOld;
     int tapAt = 0;                  // audio thread (setTap)
     float* tapTo = nullptr;
+    float* sideTo = nullptr;        // audio thread (setSide)
+    bool sideHeard = false;
     BlockLaps* lapsTo = nullptr;    // audio thread (setLaps)
     int lapFirst = 0, lapRest = 0;
 };

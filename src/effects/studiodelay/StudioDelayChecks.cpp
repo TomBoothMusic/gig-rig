@@ -139,6 +139,69 @@ void studioDelayChecks (const Check& check)
         fx->setParam ("highcut", 7000.0f);
     }
 
+    // ---- Width (stereo, second round 18 Dec 2026): 0 is the mono delay with no side signal; turned up, the repeats go left,
+    //      right, left, and the two sides together are still the mono repeats ----
+    {
+        auto wide = makeEffect ("studiodelay");
+        wide->prepare (rate, 64);
+        auto mono = makeEffect ("studiodelay");
+        mono->prepare (rate, 64);
+
+        for (auto* e : { wide.get(), mono.get() })
+        {
+            e->setParam ("follow", 0.0f);
+            e->setParam ("time", 250.0f);
+            e->setParam ("feedback", 50.0f);
+            e->setParam ("mix", 100.0f);
+            e->setParam ("mod", 0.0f);
+            e->setParam ("lowcut", 20.0f);
+            e->setParam ("highcut", 20000.0f);
+        }
+
+        wide->setParam ("width", 10.0f);
+        wide->reset();
+        mono->reset();
+
+        std::vector<float> x ((size_t) (1.0 * rate), 0.0f);
+        for (int i = 0; i < 480; ++i)
+            x[(size_t) i] = 0.5f * std::sin (6.2831853f * 1000.0f * (float) i / (float) rate);       // a 5 ms beep
+
+        std::vector<float> left (x.size()), right (x.size()), mid = x, plain = x;
+        bool monoSide = false, wideSide = false;
+        double gap = 0.0;
+
+        for (size_t at = 0; at < x.size(); at += 64)
+        {
+            float* p = mid.data() + at;
+            float* q = plain.data() + at;
+            wide->process (&p, 1, 64);
+            mono->process (&q, 1, 64);
+            const float* sd = wide->side();
+            wideSide = wideSide || sd != nullptr;
+            monoSide = monoSide || mono->side() != nullptr;
+
+            for (int i = 0; i < 64; ++i)
+            {
+                left[at + (size_t) i] = p[i] + (sd != nullptr ? sd[i] : 0.0f);
+                right[at + (size_t) i] = p[i] - (sd != nullptr ? sd[i] : 0.0f);
+                gap = std::max (gap, (double) std::abs (p[i] - q[i]));
+            }
+        }
+
+        const auto loud = [&] (const std::vector<float>& v, double from)
+        {
+            double s = 0.0;
+            for (size_t i = (size_t) (from * rate); i < (size_t) ((from + 0.02) * rate); ++i) s += (double) v[i] * v[i];
+            return 10.0 * std::log10 (std::max (s, 1.0e-20));
+        };
+
+        const double l1 = loud (left, 0.249), r1 = loud (right, 0.249), l2 = loud (left, 0.499), r2 = loud (right, 0.499), l3 = loud (left, 0.749), r3 = loud (right, 0.749);
+        check (! monoSide && wideSide && gap == 0.0, "studiodelay: Width at 0 makes no side signal, and with Width up the two sides together are the mono repeats to the last sample");
+        check (l1 - r1 > 40.0 && r2 - l2 > 40.0 && l3 - r3 > 40.0,
+               "studiodelay: at full Width the repeats go left, right, left (the first is " + num (l1 - r1) + " dB louder on the left, the second "
+               + num (r2 - l2) + " dB louder on the right, the third " + num (l3 - r3) + " dB louder on the left)");
+    }
+
     // ---- everything at full stays under control ----
     {
         fx->setParam ("feedback", 95.0f);

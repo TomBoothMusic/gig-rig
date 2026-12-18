@@ -166,6 +166,38 @@ fx::EqCurveValues EqCurveView::curveValues() const
     return v;
 }
 
+bool EqCurveView::anyDynamic() const
+{
+    for (int b = 1; b <= 6; ++b)
+        if (value ("b" + std::to_string (b) + "rng") != 0.0f)
+            return true;
+
+    return false;
+}
+
+fx::EqCurveValues EqCurveView::curveValuesMoved (bool reach) const
+{
+    auto v = curveValues();
+
+    for (size_t b = 0; b < v.bg.size(); ++b)
+    {
+        const float range = value ("b" + std::to_string (b + 1) + "rng");
+        if (range != 0.0f)
+            v.bg[b] = juce::jlimit (-30.0, 30.0, v.bg[b] + (double) (reach ? range : movedDb[b]));
+    }
+
+    return v;
+}
+
+void EqCurveView::setMoved (const std::array<float, 6>& db)
+{
+    if (db != movedDb)
+    {
+        movedDb = db;
+        repaint();
+    }
+}
+
 juce::Rectangle<float> EqCurveView::graphArea() const
 {
     return getLocalBounds().toFloat().withTrimmedLeft (8.0f).withTrimmedRight (8.0f).withTrimmedTop (18.0f).withTrimmedBottom (16.0f);
@@ -374,6 +406,39 @@ void EqCurveView::paint (juce::Graphics& g)
         g.fillPath (fill);
         g.setColour (colour);
         g.strokePath (line, juce::PathStrokeType (2.0f));
+
+        // Dynamic bands: a dashed line where they can reach, and an amber one where they are this moment.
+        if (anyDynamic())
+        {
+            const auto trace = [&] (const fx::EqCurveValues& w)
+            {
+                juce::Path p;
+                for (int i = 0; i <= steps; ++i)
+                {
+                    const double hz = lowHz * std::pow (highHz / lowHz, (double) i / steps);
+                    const juce::Point<float> at ((float) xOfHz (hz, area), (float) yOfDb (fx::eqCurveDb (w, hz, rate), area));
+                    if (i == 0)     p.startNewSubPath (at);
+                    else            p.lineTo (at);
+                }
+                return p;
+            };
+
+            juce::Path dashed;
+            const float dashes[2] { 5.0f, 4.0f };
+            juce::PathStrokeType (1.5f).createDashedStroke (dashed, trace (curveValuesMoved (true)), dashes, 2);
+            g.setColour (juce::Colours::white.withAlpha (dimmed ? 0.3f : 0.63f));
+            g.fillPath (dashed);
+
+            bool moving = false;
+            for (const float m : movedDb)
+                moving = moving || std::abs (m) >= 0.05f;
+
+            if (moving && ! dimmed)
+            {
+                g.setColour (juce::Colour (0xffffb020));
+                g.strokePath (trace (curveValuesMoved (false)), juce::PathStrokeType (2.5f));
+            }
+        }
     }
 
     // ---- the points, the picked one last so it is on top

@@ -17,6 +17,9 @@ namespace
     // Which way the sound goes into each line and is taken out again.
     constexpr float inSign[8]  { 1, -1, 1, -1, -1, 1, -1, 1 };
     constexpr float outSign[8] { 1, 1, -1, -1, 1, -1, 1, -1 };
+    // Stereo (Width): the left side hears lines 1, 3, 5 and 7, the right side the other four. As half the difference of the two
+    // sides that is every other line's sign turned round; the sum of the sides is the mono tail, untouched.
+    constexpr float sideSign[8] { 1, -1, -1, 1, 1, 1, 1, 1 };
     // The early reflections for a Hall at Size 5: when (ms after the pre-delay) and how loud.
     constexpr double erMs[10]   { 7.1, 11.3, 16.9, 22.7, 29.3, 36.1, 43.7, 52.3, 61.9, 71.3 };
     constexpr float erGain[10]  { 0.84f, -0.71f, 0.62f, 0.55f, -0.47f, 0.41f, -0.35f, 0.30f, 0.24f, -0.19f };
@@ -56,6 +59,7 @@ HallReverb::HallReverb()
     pLowCut = addParam ("lowcut",   "HPF",       "Hz", 20.0f, 500.0f, 150.0f);
     pMod    = addParam ("mod",      "Mod",       "",   0.0f, 10.0f, 3.0f);
     pDiff   = addParam ("diff",     "Diff",      "",   0.0f, 10.0f, 6.0f);
+    pWidth  = addParam ("width",    "Width",     "",   0.0f, 10.0f, 0.0f);             // 0 = mono, as before 18 Dec 2026's second round
 }
 
 double HallReverb::scaleFor (int space, float size) noexcept
@@ -64,8 +68,10 @@ double HallReverb::scaleFor (int space, float size) noexcept
     return spaceScale[std::clamp (space, 0, 2)] * 0.6 * std::pow (2.5, steps / 10.0) / (0.6 * std::pow (2.5, 0.5));
 }
 
-void HallReverb::onPrepare (double rate, int)
+void HallReverb::onPrepare (double rate, int maxBlock)
 {
+    useSide (maxBlock);
+
     const double longest = baseMs[7] * spaceScale[2] * scaleFor (0, 10.0f) * 0.001 * rate;
     for (auto& l : line)
         l.setMaxSamples ((int) (longest + 0.002 * rate) + 64);
@@ -111,6 +117,7 @@ void HallReverb::onReset() noexcept
     damp = {};
     low = {};
     bandwidth.clear(); erTone.clear(); lowCut.clear();
+    erToneSide.clear(); lowCutSide.clear();
 
     for (int k = 0; k < lines; ++k)
     {
@@ -137,12 +144,14 @@ void HallReverb::processChunk (float* const* ch, int numCh, int n) noexcept
         const double hz = 1500.0 * std::pow (10.0, lastTone / 10.0);    // 1.5 to 15 kHz: where the highs start dying sooner
         dampCoeff = onePoleCoeff (hz, rate);
         erTone.lowPass (rate, std::min (hz * 1.5, 18000.0));
+        erToneSide.lowPass (rate, std::min (hz * 1.5, 18000.0));
     }
 
     if (value (pLowCut) != lastLowCut)
     {
         lastLowCut = value (pLowCut);
         lowCut.highPass (rate, lastLowCut);
+        lowCutSide.highPass (rate, lastLowCut);
     }
 
     // A new Space or Size: fade the tail out (20 ms), move the lines and empty them, and let a fresh tail build (fading in over 20 ms).
@@ -196,6 +205,17 @@ void HallReverb::processChunk (float* const* ch, int numCh, int n) noexcept
     const double preTarget = value (pPre) * 0.001 * rate;
     const float dc = dampCoeff, lc = lowCoeff;
 
+    // Width: the side signal (half of left minus right), made only while Width is up. Nothing of the sound above changes with it.
+    const float width = value (pWidth) * 0.1f;
+    float* const side = width > 0.0f ? sideChunk() : nullptr;
+
+    if (side == nullptr && sideWas)
+    {
+        erToneSide.clear();
+        lowCutSide.clear();
+    }
+    sideWas = side != nullptr;
+
     for (int i = 0; i < n; ++i)
     {
         const float x = ch[0][i];
@@ -219,14 +239,16 @@ void HallReverb::processChunk (float* const* ch, int numCh, int n) noexcept
 
         // The early reflections: taps on the pre-delay line just after the pre-delay.
         // (Read between two samples, so they glide with the pre-delay and never step.)
-        float er = 0.0f;
+        float er = 0.0f, erSide = 0.0f;
         for (int k = 0; k < reflections; ++k)
         {
             const double at = preNow + erAt[(size_t) k];
             const int whole = (int) at;
             const float part = (float) (at - (double) whole);
             const float a = pre.readWhole (whole), b = pre.readWhole (whole + 1);
-            er += erGain[k] * (a + (b - a) * part);
+            const float tap = erGain[k] * (a + (b - a) * part);
+            er += tap;
+            erSide += (k & 1) ? -tap : tap;                  // stereo: the bounces come from the left and the right in turn
         }
         er = erTone.run (er, 0);
 
@@ -237,7 +259,7 @@ void HallReverb::processChunk (float* const* ch, int numCh, int n) noexcept
 
         // The eight lines: read (each wobbled), filtered and turned down, mixed into each other, written back with the new sound.
         std::array<float, lines> y {};
-        float tail = 0.0f;
+        float tail = 0.0f, tailSide = 0.0f;
 
         for (int k = 0; k < lines; ++k)
         {
@@ -254,6 +276,7 @@ void HallReverb::processChunk (float* const* ch, int numCh, int n) noexcept
             if (std::abs (g) < 1.0e-20f) g = 0.0f;
             y[s] = g;
             tail += outSign[k] * d;
+            tailSide += sideSign[k] * d;
         }
 
         hadamard (y);
@@ -263,6 +286,9 @@ void HallReverb::processChunk (float* const* ch, int numCh, int n) noexcept
 
         const float wet = lowCut.run (early * er + 0.35355339f * tail, 0) * duck;
         const float out = x + amount * wet;
+
+        if (side != nullptr)
+            side[i] = width * amount * duck * lowCutSide.run (early * erToneSide.run (erSide, 0) + 0.35355339f * tailSide, 0);
 
         for (int c = 0; c < numCh; ++c)
             ch[c][i] = out;

@@ -25,7 +25,14 @@ namespace gigrig::fx
       - Pre-delay up to 250 ms keeps the words clear; HPF keeps the reverb out of the bass.
 
     Reverb is the amount; the dry sound always passes at full level, so the mixer can take it away and
-    keep only the wet sound. Mono, like every chain and every mixer effect for now. No delay on the dry sound. */
+    keep only the wet sound. No delay on the dry sound.
+
+    Width (second round, 18 Dec 2026, Tom: "Lets do stereo verbs and delays"): 0, where it starts, is the mono
+    reverb exactly as it was. Turned up, the effect also makes a side signal (Effect::side): the early bounces
+    come from the left and the right in turn and each side hears four of the eight lines, so the tail is
+    different in each ear. The sum of the two sides is always the mono reverb, sample for sample, so a wedge,
+    a fill or a mono main mix never changes with Width. Only a mixer effect slot uses the side signal; in an
+    instrument chain (mono) Width does nothing. */
 class HallReverb final : public Effect
 {
 public:
@@ -45,7 +52,7 @@ private:
 
     static constexpr int lines = 8, reflections = 10, smears = 4;
 
-    int pReverb, pDecay, pPre, pSpace, pSize, pEarly, pLowX, pTone, pLowCut, pMod, pDiff;
+    int pReverb, pDecay, pPre, pSpace, pSize, pEarly, pLowX, pTone, pLowCut, pMod, pDiff, pWidth;
 
     std::array<DelayLine, lines> line;
     std::array<double, lines> length {};
@@ -70,6 +77,8 @@ private:
     double preNow = 0.0;
     std::array<double, reflections> erAt {};            // samples after the pre-delay
     OnePole bandwidth, erTone, lowCut;
+    OnePole erToneSide, lowCutSide;                     // the same two filters for the side signal (Width)
+    bool sideWas = false;
 
     double scaleNow = -1.0, scaleWanted = 1.0;
     float duck = 1.0f;                                  // the tail's own fader, down and up around a change of size

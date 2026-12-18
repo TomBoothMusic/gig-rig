@@ -586,7 +586,13 @@ Tom's wanted-later list: "a fuller reverb and delay engine" for the mixer. **Not
 until he says so.** Both are ordinary effects (`src/effects/hall/`, `src/effects/studiodelay/`),
 so they can go in a chain too, but their home is the mixer's four effect slots
 (`mixerFxChoices` in `src/Mixer.cpp`; [mixer.md](mixer.md), "The fuller reverb and delay").
-Mono, like every chain and mixer effect (Tom, 18 Dec 2026: stereo later). The dry sound always
+Since the second round the same day each has a **Width** knob for stereo (Tom: "Lets do stereo
+verbs and delays"): 0, where it starts, is the mono effect exactly; turned up, the hall's two
+sides hear different halves of its tail and its early bounces in turn, and the studio delay's
+repeats go left, right, left. The two sides together are always the mono effect to the last
+sample (checks), so anything that is one signal never changes with Width. Chains are mono, so
+only the mixer's effect slots use it ([mixer.md](mixer.md), "Stereo: the Width knob"; for how,
+`Effect::side` in `src/effects/Effect.h`); in an instrument chain Width does nothing. The dry sound always
 passes at full level, which is how the mixer takes it away and keeps only the wet sound.
 
 **The hall reverb (`hall`).** What the plate and room do not have: early reflections, a denser

@@ -319,7 +319,11 @@ chats are likely Opus with less usage: read "If you are short on usage" below, a
 Att, Rel and Ratio (Range 0 = the plain band, sample for sample); two new effects, `hall` and `studiodelay`, are choices for
 the mixer's four effects, picked by a row of buttons on the effect's page (`mix.fx` key `type`). All off until Tom moves or
 picks them. Owed: his ears on all three at the end of his test run, and the W1's load with a hall and a dynamic band in use.
-Mono on purpose (Tom: stereo later). `docs/mixer.md`, "Dynamic EQ"; `docs/effects.md`, "The hall reverb and the studio delay".
+Second round the same day (Tom: a moving line for the dynamic bands, stereo reverbs and delays): the curve draws an amber line
+where the dynamic bands are at that moment (live `mix.dyn`, `Mixer::eqDynamicDb`), the laptop's Mixer tab has the Dyn sliders
+and the same lines, and `hall` and `studiodelay` have **Width** (0 = mono as before; stereo on every output that is not mono,
+through a side signal beside the mono chain: `Effect::side`, `Chain::setSide`). Owed too: his ears on Width in the in-ears.
+`docs/mixer.md`, "Dynamic EQ"; `docs/effects.md`, "The hall reverb and the studio delay".
 
 **18 Dec 2026 (the expression pedal and Shut down, untried):** the Tools screen's **Exp pedal** card (Learn, Swap, Forget)
 and the pedal's own toe switch, learned with it and pressing the song's toe switch switch; and the Rig screen's **Shut down**
