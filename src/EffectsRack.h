@@ -504,6 +504,7 @@ private:
         float trimNow = 1.0f;
         float mixEffects = 1.0f, mixDry = 0.0f, mixRef = 0.0f;
         float bassNow = 1.0f;
+        bool bassHeld = false;      // held silent by the BASS switch: what built up inside it then was never heard
         double env = 0.0;
         int hot = 0;
         bool wasOn = false;

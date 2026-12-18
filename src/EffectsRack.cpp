@@ -1833,6 +1833,7 @@ void EffectsRack::prepare (double sampleRate, int maxBlock, int numIns)
         s.trimNow = s.trim.load();
         s.hot = 0;
         s.wasOn = false;
+        s.bassHeld = false;
         s.onGain = 1.0f;
         s.offSeen = false;
     }
@@ -2044,9 +2045,14 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
             raise (s.inPeak, peakOf (dry, n));
             raise (s.refPeak, peakOf (ref, n));
 
-            // The effects. A chain coming back from off starts from fresh, not from the sound it held when it stopped.
-            if (! s.wasOn && s.offSeen)
+            // The effects. A chain coming back from off starts from fresh, not from the sound it held when it stopped. So does a
+            // guitar the BASS switch held silent: its delays and reverbs kept filling unheard (its volume pedals at full under the
+            // switch) and would ring out, about -25 dB dying over 2 s, when the switch let it go with the pedal at the heel (W1, build 550).
+            if ((! s.wasOn && s.offSeen) || (s.bassHeld && bassTarget > 0.0f))
+            {
                 s.chain.reset();
+                s.bassHeld = false;
+            }
 
             juce::FloatVectorOperations::copy (s.wet.data(), dry, n);
             if (laps != nullptr)
@@ -2105,6 +2111,7 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
                 }
             }
             s.trimNow = trimTarget;
+            s.bassHeld = s.bassHeld || (bassTarget <= 0.0f && s.bassNow <= 0.0f);
 
             if (played > 0)
             {

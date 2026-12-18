@@ -279,6 +279,30 @@ void runBassSwitchSelfTest (const Check& check)
     }
 
     // =========================================================================
+    // Let go at the heel: no reverb that filled unheard while the bass played (W1, build 550)
+    // =========================================================================
+    {
+        auto rigOwner = std::make_unique<BassRig> (true);
+        auto& rig = *rigOwner;
+        rig.rack().chain (1).setModel (fx::ChainModel::fromText ("slot=volume\nslot=plate\n"));
+        rig.rack().moveExpressionPedal (100.0f);
+        rig.play (0.5);
+        rig.press (bass::bassSwitch);
+        rig.play (0.5);
+        const bool toeHeard = rig.peak (1, 0.2) > 0.02f;
+        rig.rack().moveExpressionPedal (0.0f);          // heel: the bass alone, while the electric's reverb fills unheard
+        rig.play (1.0);
+        const bool heelQuiet = rig.peak (1, 0.5) == 0.0f;
+        rig.press (bass::bassSwitch);                   // back to the guitars with the pedal at the heel: the electric stays silent
+        rig.play (0.05);
+        const float pop = rig.peak (1, 0.05);
+        rig.play (0.5);
+        check (toeHeard && heelQuiet && pop < 1.0e-5f && rig.peak (1, 0.5) < 1.0e-5f,
+               "bass switch: let go with the pedal at the heel, the electric stays silent: no reverb that filled while the bass played (peak "
+               + juce::String (pop, 6) + ")");
+    }
+
+    // =========================================================================
     // A chain switched off is silent: no bare socket to the looper or the mixer (Tom, 18 Dec 2026)
     // =========================================================================
     {
