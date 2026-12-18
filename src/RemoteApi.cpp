@@ -653,8 +653,7 @@ juce::String RemoteApi::doExpression (const juce::String& op, const juce::var&, 
         if (! expPedal->isLearning())
             return "Learn is not running.";
 
-        answer = expPedal->finishLearning();
-        expPedal->saveState();
+        answer = expPedal->finishLearning();    // saves only a pedal it learned
         return {};
     }
 

@@ -263,6 +263,7 @@ juce::String ExpressionInput::finishLearning()
     now.device = s.device;
     now.heel = s.low;
     now.toe = s.high;
+    saveState();
     return lastLearned = "Learned: controller " + juce::String (best) + " on channel " + juce::String (s.channel) + " from '" + s.device
                        + "', heel at " + juce::String (s.low) + " and toe at " + juce::String (s.high) + ". "
                        + (now.toeCc >= 0 ? "Toe switch: controller " + juce::String (now.toeCc) + (toe >= 0 ? ". " : " (kept from before). ")
@@ -311,6 +312,8 @@ void ExpressionInput::loadStateText (const juce::String& text)
 
 void ExpressionInput::saveState() const
 {
+    ++saves;
+
     if (! memoryOnDisk.load())
         return;
 

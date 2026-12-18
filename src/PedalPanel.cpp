@@ -137,10 +137,7 @@ PedalPanel::PedalPanel (PedalInput& pedalToUse, ExpressionInput& expressionToUse
     learnButton.onClick = [this]
     {
         if (expression.isLearning())
-        {
-            expression.finishLearning();
-            expression.saveState();
-        }
+            expression.finishLearning();    // saves only a pedal it learned
         else
             expression.startLearning();
 

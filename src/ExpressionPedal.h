@@ -66,7 +66,8 @@ public:
     void startLearning();
     bool isLearning() const noexcept                    { return learning.load(); }
     /** Ends learning. Returns a line for the screen: what it found, or why it found nothing
-        (the old set-up is then kept). */
+        (the old set-up is then kept). It writes the memory file itself, and only when it learned a pedal: a Learn that
+        found nothing must leave the file as it was, or make none (found on the W1, build 555). */
     juce::String finishLearning();
     /** What learning has seen so far, for the screen while the pedal is rocked. */
     juce::String learningLine() const;
@@ -92,7 +93,10 @@ public:
     void loadStateText (const juce::String&);
     static juce::File stateFile();
     void saveState() const;
+    /** How many times the set-up was saved (counted even when the memory file is off, for the checks). */
+    int timesSaved() const noexcept                     { return saves.load(); }
     static inline std::atomic<bool> memoryOnDisk { true };
+    mutable std::atomic<int> saves { 0 };
 
     /** One line for the screen. */
     juce::String statusLine() const;
