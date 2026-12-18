@@ -359,15 +359,16 @@ gigs and Tom says so**; then also the RC-600 view of the switch pages and `rcMem
 ## Open work and known issues (refreshed 17 Dec 2026)
 
 Project memory and the run sheet are the live lists; this is the picture on the day of writing.
-Latest build seen published: **build-513** (17 Dec 2026). From 19 Dec 2026 Tom's heavy-use subscription ends and later
+Latest build seen published: **build-602** (19 Dec 2026). From 19 Dec 2026 Tom's heavy-use subscription ends and later
 chats are likely Opus with less usage: read "If you are short on usage" below, and keep this list true.
 
 **19 Dec 2026 (the songbook, untried by Tom):** words and chords inside the rig's page, the **Book** screen, in place of
 Songbook Pro: `src/ChordBook.*` (part `book`), `remote/book.js`, guide `docs/songbook.md`. Auto scroll on the rig's clock,
 transpose and capo, zoom, folders, setlists, a Songbook Pro backup import (Tom's own backup: 251 songs, 90 setlists, 6
-folders), and an Ultimate Guitar search and import. **The Ultimate Guitar half has never met the real site** (the build
-machine could not reach it; it is checked against a made-up page): the first job is to try a search and an import on the
-W1 at home and mend `ChordBook::chartFromWebPage` / `resultsFromSearchPage` if the site's pages differ. The PAGE switch
+folders), and an Ultimate Guitar search and import. **The Ultimate Guitar half met the real site on 19 Dec 2026** (the W1
+fetched a search and a song page with the app's own command; every field was where the code looks, and one fault was mended:
+the site's key is the sounding key, so a chart's key is that less the capo). Mend `ChordBook::chartFromWebPage` /
+`resultsFromSearchPage` if the site's pages ever change. The PAGE switch
 works the songbook when it holds songs and the page turner card is off. Tom's first answers the same day are in: the scroll starts when
 a song opens, a song has its own key per setlist (from the backup too), and the SONG knob and the FX D / FX E screens follow the songbook. **Never commit a real song's words.**
 
