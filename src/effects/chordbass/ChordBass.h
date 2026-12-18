@@ -19,11 +19,14 @@ namespace gigrig::fx
     so this is the one effect that uses another effect's folder, on purpose.
     docs/effects.md, "The chord bass", has the story and what Tom's real take taught.
 
-    Settings: every setting of bass9 with the same ids, in the same order, then its own four:
+    Settings: every setting of bass9 with the same ids, in the same order, then its own:
       low    the lowest note followed, Hz (70: Tom tunes a semitone down, and a dropped D fits)
       high   the highest note followed, Hz (a tune picked on the top strings leaves the bass silent)
       floor  dB: a tone this far under the loudest low tone is not taken for a played note
       hold   dB: how far the held note must have died away from its strike before a higher one may take over
+      pure   %: how far the harmonics the chord's other notes share are turned down
+      clean  %: how closely every harmonic, octaves too, is held to what the low string alone would give (0 = not at all)
+      stay   on: a string picked alone above the bass note never takes the bass; only a strum or a fresh start does
     Ids are saved in presets and songs: never rename them, only add at the END.
 
     Mono: on a stereo chain both sides get the bass made from the left. */
@@ -47,7 +50,7 @@ private:
     bass9::BassMachine machine;
     std::array<float, 256> scratch {};
     bass9::BassSettings settings;
-    int bassParams = 0, pLow = 0, pHigh = 0, pFloor = 0, pHold = 0, pPure = 0;
+    int bassParams = 0, pLow = 0, pHigh = 0, pFloor = 0, pHold = 0, pPure = 0, pClean = 0, pStay = 0;
     std::atomic<float> followed { 0.0f };
 };
 

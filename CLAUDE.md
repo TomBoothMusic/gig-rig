@@ -461,8 +461,12 @@ effect `chordbass` is `chordbass/LowestNote.*` (a note finder, one sharp filter 
 `BassMachine`, **which it must leave untouched** (no chord mode in `BassMachine`). One bass note under a strummed chord, the chord's lowest, an octave down.
 Its checks play the made-up guitar of `bass9/PlayedGuitar.h` AND 24 seconds of Tom's own strumming (`chordbass/RealTake.h`, his electric a semitone down, the low
 note 10 to 20 dB weaker than the notes over it): **the real take is the judge of any change.** A click gives no sound from it (`Effect::answersAClick`). `high` is a ceiling (picking above it never moves the bass) and `pure` turns down the comb's teeth the chord's
-other notes share (the fifth in the bass; second round, 10 Dec). Ids `low`, `high`,
-`floor`, `hold`, `pure` after every `bass9` id: never rename, only add at the end. **Not built, on Tom's word: the expression pedal as the bass level with
+other notes share (the fifth in the bass; second round, 10 Dec). **Third round, 18 Dec** (not heard by Tom until he says so): `stay` (a switch, on:
+a string picked alone above the bass note never takes the bass; only a strum, a fresh start or a stopped string lets a higher note in, `NoteFinder::newChord`; "struck" there is
+judged against the filter's level a fifth of a second before, never the 30 ms test, which flaps); a new chord strummed over a low string that still rings takes the bass at once (Tom's answer the same night; the new low note must be newly sounding, `strumNew`, or an upper-strings strum of the same chord would take it) and `clean` (every harmonic of the comb, octaves too, held to a share of the
+note's own first harmonic, the one thing only the low string makes: it cured the whistle of the chord's upper octaves; 0 = no limit). **Stay off and Clean 0 is the second round.**
+His own arpeggio is a second piece of the take in the checks (`chordbass/RealArpeggio.h`). Ids `low`, `high`,
+`floor`, `hold`, `pure`, `clean`, `stay` after every `bass9` id: never rename, only add at the end. **Not built, on Tom's word: the expression pedal as the bass level with
 the electric muted** (it belongs in `EffectsRack` beside `toeSwitch`).
 
 **The noise snare** (17 Dec 2026, Tom's idea of 11 Dec; `docs/effects.md`, "The noise snare"; **not heard by Tom, and tuned on no real muted hit, until he says so**):
