@@ -509,6 +509,48 @@ void runBassSwitchSelfTest (const Check& check)
     }
 
     // =========================================================================
+    // The bass chain switched on by hand is heard, and changes nothing for the guitars (Tom, 19 Dec 2026)
+    // =========================================================================
+    {
+        auto rigOwner = std::make_unique<BassRig> (true);
+        auto& rig = *rigOwner;
+        {
+            // Tom's layout: the bass chain hands its sound to the looper and the mixer on a socket of its own (socket 9), so it
+            // never takes the electric's place there.
+            auto r = rig.rack().routing (2);
+            r.looperHears = 8;
+            rig.rack().setRouting (2, r);
+        }
+        rig.play (0.5);
+        const float acoustic = rig.peak (0, 0.2), electric = rig.peak (1, 0.2), vocal = rig.peak (3, 0.2);
+        const float feedA = rig.feedPeak (0, 0.2), feedE = rig.feedPeak (1, 0.2);
+        const bool silentBefore = rig.peak (2, 0.2) == 0.0f;
+
+        rig.setChainOn (2, true);
+        rig.play (0.5);
+        const auto same = [] (float a, float b) { return std::abs (a - b) < 1.0e-5f; };
+        check (silentBefore && rig.peak (2, 0.2) > 0.005f && ! rig.rack().bassPlaying(),
+               "bass switch: the bass chain switched on by hand is heard without a press of BASS");
+        check (same (rig.peak (0, 0.2), acoustic) && same (rig.peak (1, 0.2), electric) && same (rig.peak (3, 0.2), vocal)
+                 && same (rig.feedPeak (0, 0.2), feedA) && same (rig.feedPeak (1, 0.2), feedE),
+               "bass switch: the bass chain switched on by hand changes nothing for the guitars, the vocal, the looper or the mixer");
+        check (rig.rack().reportText().contains ("switched on by hand"), "bass switch: the report says when the bass chain is switched on by hand");
+
+        rig.press (bass::bassSwitch);
+        rig.play (0.3);
+        const bool playing = rig.rack().bassPlaying() && rig.peak (2, 0.2) > 0.005f && rig.peak (0, 0.2) == 0.0f;
+        rig.press (bass::bassSwitch);
+        rig.play (0.3);
+        check (playing && rig.peak (2, 0.2) > 0.005f && same (rig.peak (0, 0.2), acoustic),
+               "bass switch: with the bass chain on by hand BASS still mutes the guitars, and let go the guitars come back and the bass stays");
+
+        rig.setChainOn (2, false);
+        rig.play (0.3);
+        check (rig.peak (2, 0.2) == 0.0f && rig.biggestStep (2, 0.3) < 0.02f && ! rig.rack().reportText().contains ("switched on by hand"),
+               "bass switch: the bass chain switched off again goes silent with no click");
+    }
+
+    // =========================================================================
     // A song's own CTL3 rows rest while the switch is on, and work again when it is off
     // =========================================================================
     {
