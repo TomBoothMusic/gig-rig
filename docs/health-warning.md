@@ -64,6 +64,12 @@ sentence that compares **the last 7 days with the 30 days before them**. The sam
 line, and the report has it all under HEALTH HISTORY. The Trend line turns amber (and so does the start-up check) when
 trouble is coming more often than before:
 
+**A test day** (18 December 2026). A day on which the rig was crashed, restarted or overloaded on purpose would make
+the Trend read as trouble for a week. Press **Today is a test day** on the History card, or tap a day's name in the
+list, and that day is left out of both sides of the comparison (the sentence ends "1 test day left out"). Its counts
+stay in the list, dimmed and marked "(test)"; tap the name again to take the mark off. Nothing is deleted. The mark is
+the word `test 1` on that day's line of `health-log.txt` (order `health.testDay`).
+
 - 3 or more dropouts in the last 7 days, at more than twice the rate (per hour of running) of the 30 days before; or
 - 10 or more seconds close to overload, at more than twice the earlier rate; or
 - 2 or more crashes, and more than in the 30 days before.
