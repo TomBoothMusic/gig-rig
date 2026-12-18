@@ -660,7 +660,11 @@ static void runLoopReplaySelfTest (const Check& check, const juce::File& root)
                          + juce::String (marks.size() > 1 ? marks[1].seconds : -1.0, 3) + " s), and nothing new is written for them");
 
         // Next: song B from its own start, with its song loaded and its loops built on the same samples as on the night.
+        deck.shownName = [] (const juce::String& n) { return n == "Song B" ? juce::String ("Second song (live)") : juce::String(); };
         const auto played = deck.play (folder.getFileName(), folder, true, true);
+        const auto shown = deck.markers();
+        check (shown.size() == 2 && shown[0].song == "Song A" && shown[1].song == "Second song (live)",
+               "soundcheck controls: the panel shows a song by the name the Songs list shows (a built-in layout's song as \"General set-up\", not \"Dirty Slap\"), and keeps the noted name where it has none");
         b.run (200);
         loaded.clear();
         logOf (looper);

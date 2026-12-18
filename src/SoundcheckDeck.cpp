@@ -69,6 +69,7 @@ juce::String SoundcheckDeck::play (const juce::String& name, const juce::File& r
     folder = recordingFolder;
     tape = LoopReplay::read (recordingFolder);
     marks = LoopReplay::markers (tape);
+    showNames();
     round = roundAndRound;
     withLoops = loops;
     repeat = false;
@@ -203,6 +204,7 @@ void SoundcheckDeck::tick()
         folder = f;
         tape = LoopReplay::read (f);
         marks = LoopReplay::markers (tape);
+        showNames();
         round = check.isLooping();
         withLoops = true;
         paused = repeat = false;
@@ -245,6 +247,17 @@ juce::String SoundcheckDeck::reportText() const
 
     t << ", " << jumps << " starts by the controls. Last: " << words << "\n";
     return t;
+}
+
+void SoundcheckDeck::showNames()
+{
+    if (shownName == nullptr)
+        return;
+
+    for (auto& m : marks)
+        if (m.song.isNotEmpty())
+            if (const auto shown = shownName (m.song); shown.isNotEmpty())
+                m.song = shown;
 }
 
 } // namespace gigrig

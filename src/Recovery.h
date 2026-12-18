@@ -207,7 +207,7 @@ private:
     std::atomic<bool> keep { true };
     bool begun = false, comeBack = false, lastEndedBadly = false, songCameBack = false;
     juce::int64 lastAliveMs = 0, startedMs = 0, touchedMs = 0;
-    juce::String lastBuild, songWritten, songWanted, loopsNote;
+    juce::String lastBuild, songWritten, songWanted, songShown, loopsNote;
     std::atomic<int> loopsBack { -1 };  // -1: not known yet
 
     std::atomic<Stage> stage { Stage::none };
