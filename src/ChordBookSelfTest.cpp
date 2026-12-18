@@ -1,0 +1,442 @@
+#include "ChordBook.h"
+#include "AudioEngine.h"
+#include "GigMode.h"
+#include "Pedal.h"
+#include "RemoteApi.h"
+#include "SongBook.h"
+
+#include <functional>
+
+// Checks for the songbook inside the rig (19 Dec 2026, docs/songbook.md), run by the automatic builds: chords and keys
+// moved, a song file read and written, the chart as the screen draws it, folders and setlists, the auto scroll's clock,
+// the PAGE switch's four jobs, a Songbook Pro backup brought in, and a web page's song read. Every word of every song
+// in here is made up for the check.
+
+namespace gigrig
+{
+
+namespace
+{
+    juce::String partsText (const juce::var& line)
+    {
+        juce::String t;
+
+        if (const auto* parts = line["parts"].getArray())
+            for (const auto& p : *parts)
+                t << "<" << p[0].toString() << ">" << p[1].toString();
+
+        return t;
+    }
+
+    juce::MemoryBlock pretendBackup()
+    {
+        // The layout of a real Songbook Pro backup: a zip holding dataFile.txt, a version line and then JSON.
+        const juce::String data = juce::String ("1.0\n") + R"({"songs":[
+            {"Id":1,"name":"Paddock Gate","author":"The Check Band","content":"{c: Verse 1}\nThe [G]gate swings [D/F#]wide at [Em]dawn\n","key":7,"KeyShift":2,"Capo":0,"Duration":215,"Zoom":1.21,"type":1,"Deleted":false,"_folders":"[5,6]","midiOnLoad":"wAo=","NotesText":"","TempoInt":0},
+            {"Id":2,"name":"Gone Song","author":"Nobody","content":"[C]gone","key":0,"KeyShift":0,"Capo":0,"Duration":0,"Zoom":1.0,"type":1,"Deleted":true,"_folders":"[]","midiOnLoad":null},
+            {"Id":3,"name":"Tin Roof Rain","author":"The Check Band","content":"{title: Wrong Title}\n[Am]Rain on the [F]tin\n","key":9,"KeyShift":0,"Capo":3,"Duration":0,"Zoom":1.0,"type":1,"Deleted":false,"_folders":"[5]","midiOnLoad":null,"NotesText":"Start soft"},
+            {"Id":4,"name":"A Scanned Page","author":"","content":"","key":0,"KeyShift":0,"Capo":0,"Duration":0,"Zoom":1.0,"type":2,"Deleted":false,"_folders":"[]","midiOnLoad":null},
+            {"Id":5,"name":"Paddock Gate","author":"The Check Band","content":"[A]another of the same name\n","key":9,"KeyShift":0,"Capo":0,"Duration":0,"Zoom":1.0,"type":1,"Deleted":false,"_folders":"[]","midiOnLoad":null}],
+          "sets":[
+            {"details":{"Id":10,"name":"Hall Friday","date":"2026-12-20T00:00:00.000","Deleted":0},
+             "contents":[{"Id":1,"Order":1,"SongId":1,"Deleted":0,"ItemType":1},{"Id":2,"Order":0,"SongId":3,"Deleted":0,"ItemType":1},{"Id":3,"Order":2,"SongId":2,"Deleted":0,"ItemType":1}]},
+            {"details":{"Id":11,"name":"Old One","date":"2026-01-01T00:00:00.000","Deleted":1},"contents":[]}],
+          "folders":[{"Id":5,"Name":"Solo Songs","Order":0,"Deleted":0},{"Id":6,"Name":"Duo Songs","Order":0,"Deleted":0}]})";
+
+        juce::MemoryOutputStream zipped;
+        {
+            juce::ZipFile::Builder builder;
+            builder.addEntry (new juce::MemoryInputStream (data.toRawUTF8(), data.getNumBytesAsUTF8(), true), 6, "dataFile.txt", juce::Time::getCurrentTime());
+            builder.writeToStream (zipped, nullptr);
+        }
+
+        return zipped.getMemoryBlock();
+    }
+}
+
+void runChordBookSelfTest (const std::function<void (bool, const juce::String&)>& check)
+{
+    // ---- chords and keys ----
+    check (chords::looksLikeChord ("G") && chords::looksLikeChord ("F#m7") && chords::looksLikeChord ("Bb/D") && chords::looksLikeChord ("Cmaj7")
+           && chords::looksLikeChord ("Asus4") && chords::looksLikeChord ("Dadd9") && chords::looksLikeChord ("E7(#9)") && chords::looksLikeChord ("N.C.")
+           && chords::looksLikeChord ("Bm7b5") && chords::looksLikeChord ("G/B"),
+           "songbook: chords are known as chords");
+    check (! chords::looksLikeChord ("Go") && ! chords::looksLikeChord ("Bad") && ! chords::looksLikeChord ("Chorus") && ! chords::looksLikeChord ("Verse 1")
+           && ! chords::looksLikeChord ("the") && ! chords::looksLikeChord ("") && ! chords::looksLikeChord ("Dad") && ! chords::looksLikeChord ("Fade"),
+           "songbook: words are not taken for chords");
+    check (chords::isChordLine ("G     D/F#    Em   | C  x2") && ! chords::isChordLine ("A day goes by") && ! chords::isChordLine ("| . . |"),
+           "songbook: a line of chords is told from a line of words");
+    check (chords::transposeChord ("G", 2, false) == "A" && chords::transposeChord ("D/F#", 2, false) == "E/G#" && chords::transposeChord ("Em7", 1, true) == "Fm7"
+           && chords::transposeChord ("A", 1, true) == "Bb" && chords::transposeChord ("A", 1, false) == "A#" && chords::transposeChord ("Bbmaj7/D", -3, false) == "Gmaj7/B"
+           && chords::transposeChord ("C", 12, false) == "C" && chords::transposeChord ("N.C.", 3, false) == "N.C." && chords::transposeChord ("hello", 3, false) == "hello",
+           "songbook: a chord moves by semitones, its bass note with it, and anything else is left as written");
+
+    {
+        bool round = true;
+
+        for (const auto* chord : { "C", "F#m", "Bb7", "Eb/G", "Asus2", "Dmaj7" })
+            for (int by = 1; by < 12; ++by)
+            {
+                const auto there = chords::transposeChord (chord, by, true);
+                const auto back = chords::transposeChord (there, 12 - by, false);
+                round = round && chords::looksLikeChord (there) && chords::keyNumber (back) == chords::keyNumber (chord)
+                              && chords::keyNumber (there) == (chords::keyNumber (chord) + by) % 12;
+            }
+
+        check (round, "songbook: up some semitones and down the same lands on the same note");
+    }
+
+    check (chords::transposeKey ("G", 2) == "A" && chords::transposeKey ("A", 1) == "Bb" && chords::transposeKey ("Em", 3) == "Gm" && chords::transposeKey ("", 3).isEmpty()
+           && chords::keyUsesFlats ("F") && chords::keyUsesFlats ("Gm") && ! chords::keyUsesFlats ("E") && ! chords::keyUsesFlats ("Em"),
+           "songbook: a key moves with the chords and says whether flats suit it");
+    check (chords::clockText (225) == "3:45" && chords::clockText (0).isEmpty() && chords::clockSeconds ("3:45") == 225 && chords::clockSeconds ("3.05") == 185
+           && chords::clockSeconds ("200") == 200 && chords::clockSeconds ("soon") == 0,
+           "songbook: a song's time reads and writes as minutes and seconds");
+
+    // ---- a song file ----
+    Chart c;
+    c.title = "Paddock Gate";
+    c.artist = "The Check Band";
+    c.key = "G";
+    c.transpose = 2;
+    c.capo = 0;
+    c.seconds = 215;
+    c.zoom = 120;
+    c.pause = 6;
+    c.program = 11;
+    c.song = "Wicked Game";
+    c.folders = { "Solo Songs", "Duo Songs" };
+    c.body = "{comment: Verse 1}\nThe [G]gate swings [D/F#]wide at [Em]dawn\n\n{soc}\n[C]Home, [G]home\n{eoc}\n{sot}\ne|--3--|\n{eot}";
+
+    {
+        const auto back = Chart::fromText (c.toText());
+        check (back.title == c.title && back.artist == c.artist && back.key == c.key && back.transpose == 2 && back.seconds == 215 && back.zoom == 120
+               && back.pause == 6 && back.program == 11 && back.song == c.song && back.folders == c.folders && back.body == c.body,
+               "songbook: a song written to its file reads back the same");
+
+        const auto plain = Chart::fromText ("{t: Plain}\n{st: Somebody}\n[C]word\n{title: Second}\n");
+        check (plain.title == "Plain" && plain.artist == "Somebody" && plain.body == "[C]word" && plain.pause == -1 && plain.zoom == 100,
+               "songbook: a plain ChordPro file reads, short directives too, and the first title wins");
+        check (c.wantedId() == "Paddock Gate - The Check Band" && Chart().wantedId() == "Untitled",
+               "songbook: a song's file is named by its title and artist");
+    }
+
+    // ---- the chart as the screen draws it ----
+    {
+        const auto lines = c.lines();       // transpose 2, no capo: G becomes A
+        const auto* rows = lines.getArray();
+        check (rows != nullptr && rows->size() == 5
+               && (*rows)[0]["k"].toString() == "h" && (*rows)[0]["text"].toString() == "Verse 1"
+               && partsText ((*rows)[1]) == "<>The <A>gate swings <E/G#>wide at <F#m>dawn"
+               && (*rows)[2]["k"].toString() == "b"
+               && partsText ((*rows)[3]) == "<D>Home, <A>home" && (bool) (*rows)[3]["c"] && ! (bool) (*rows)[1]["c"]
+               && (*rows)[4]["k"].toString() == "t" && (*rows)[4]["text"].toString() == "e|--3--|",
+               "songbook: headings, words with moved chords, the chorus mark and tab come out as the screen draws them");
+
+        Chart capo = c;
+        capo.transpose = 2;
+        capo.capo = 2;
+        check (partsText ((*capo.lines().getArray())[1]) == "<>The <G>gate swings <D/F#>wide at <Em>dawn",
+               "songbook: a capo lowers the shapes by as much as the key was raised");
+
+        Chart flat = c;
+        flat.transpose = 1;     // G up one is Ab: flats
+        check (partsText ((*flat.lines().getArray())[1]).contains ("<Ab>") && partsText ((*flat.lines().getArray())[1]).contains ("<Eb/G>"),
+               "songbook: a flat key is written with flats");
+
+        Chart over;
+        over.title = "Over";
+        over.body = "[Verse 1]\nG        D/F#     Em\nThe gate swings wide at dawn\nC  G\n\nChorus:\nAm       F\nRain on the tin";
+        const auto overLines = over.lines();
+        const auto* o = overLines.getArray();
+        check (o != nullptr && o->size() == 6
+               && (*o)[0]["k"].toString() == "h" && (*o)[0]["text"].toString() == "Verse 1"
+               && partsText ((*o)[1]) == "<G>The gate <D/F#>swings wi<Em>de at dawn"
+               && partsText ((*o)[2]) == "<C><G>"
+               && (*o)[4]["text"].toString() == "Chorus"
+               && partsText ((*o)[5]) == "<Am>Rain on t<F>he tin",
+               "songbook: chords written on a line above the words are read too, and [Verse] and Chorus: are headings");
+
+        Chart same = over;
+        same.transpose = 5;
+        same.capo = 5;
+        check (juce::JSON::toString (same.lines()) == juce::JSON::toString (over.lines()), "songbook: no move leaves every chord exactly as written");
+    }
+
+    // ---- the book on a drive ----
+    const auto base = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("GigRig songbook check " + juce::String (juce::Random::getSystemRandom().nextInt (1000000)));
+    base.deleteRecursively();
+
+    {
+        ChordBook book (base.getChildFile ("Songbook"), base.getChildFile ("songbook.txt"));
+        juce::int64 clock = 1000000;
+        book.clockMs = [&clock] { return clock; };
+        juce::StringArray picked;
+        book.onPick = [&picked] (const Chart& ch, const juce::String&) { picked.add (ch.id + "/" + ch.song + "/" + juce::String (ch.program)); };
+
+        check (book.numCharts() == 0 && book.current().isEmpty() && book.listIds().isEmpty() && ! book.step (1, "check") && ! book.scrolling(),
+               "songbook: an empty book has nothing open and nothing to step to");
+
+        Chart a = c, b, d;
+        b.title = "Tin Roof Rain";  b.body = "[Am]Rain on the [F]tin";  b.folders = { "Solo Songs" };
+        d.title = "Zinc Sky";       d.body = "[E]Sky";
+        check (book.save (a).isEmpty() && book.save (b).isEmpty() && book.save (d).isEmpty() && book.numCharts() == 3
+               && a.id == "Paddock Gate - The Check Band" && book.charts()[0].title == "Paddock Gate" && book.charts()[2].title == "Zinc Sky"
+               && book.folders() == juce::StringArray ({ "Solo Songs", "Duo Songs" }),
+               "songbook: songs are saved, listed by title, and their folders appear");
+
+        Chart twin = c;
+        check (book.save (twin).isEmpty() && twin.id == "Paddock Gate - The Check Band (2)" && book.numCharts() == 4 && book.remove (twin.id).isEmpty()
+               && book.numCharts() == 3 && base.getChildFile ("Songbook/Deleted").getNumberOfChildFiles (juce::File::findFiles) == 1,
+               "songbook: a second song of the same name gets its own file, and a deleted song goes to the Deleted folder");
+        Chart blank;
+        check (! book.save (blank).isEmpty(), "songbook: a song with no title is not saved");
+
+        // folders
+        book.openList ("folder", "Solo Songs");
+        check (book.listIds().size() == 2 && book.listIds()[0] == a.id && book.listIds()[1] == b.id, "songbook: a folder lists its songs");
+        check (book.putInFolder (d.id, "Solo Songs", true).isEmpty() && book.listIds().size() == 3 && book.putInFolder (d.id, "Solo Songs", false).isEmpty() && book.listIds().size() == 2
+               && ! book.putInFolder (d.id, "Nowhere", true).isEmpty(),
+               "songbook: a song goes into a folder and out again");
+        check (book.addFolder ("Duo Bianca").isEmpty() && ! book.addFolder ("duo bianca").isEmpty() && book.renameFolder ("Solo Songs", "Solo").isEmpty()
+               && book.listName() == "Solo" && book.listIds().size() == 2 && book.removeFolder ("Solo").isEmpty() && book.listKind() == "all" && book.numCharts() == 3,
+               "songbook: folders are added, renamed and removed, and removing one keeps its songs");
+
+        // setlists
+        ChordBook::Setlist set;
+        set.name = "Hall Friday";
+        set.date = "2026-12-20";
+        set.ids = { d.id, a.id, b.id };
+        check (book.saveSetlist (set).isEmpty() && ! book.saveSetlist (set).isEmpty() && book.setlists().size() == 1, "songbook: a setlist is saved, and a second of the same name is refused");
+        book.openList ("set", "Hall Friday");
+        check (book.listIds().joinIntoString ("|") == d.id + "|" + a.id + "|" + b.id, "songbook: a setlist keeps its own order");
+
+        // picking and stepping
+        check (book.pick (d.id, "check").isEmpty() && book.current() == d.id && picked.size() == 1 && picked[0] == d.id + "//0", "songbook: picking a song opens it and asks for its sounds");
+        check (book.neighbour (1) == a.id && book.neighbour (-1).isEmpty() && book.step (1, "check") && book.current() == a.id && picked[1] == a.id + "/Wicked Game/11"
+               && book.step (1, "check") && ! book.step (1, "check") && book.current() == b.id,
+               "songbook: stepping follows the setlist and stops at its end");
+        check (! book.pick ("Not there", "check").isEmpty() && ! book.pick ("../songbook", "check").isEmpty() && book.current() == b.id, "songbook: a song that is not there cannot be picked");
+
+        // the PAGE switch
+        const int v = book.version();
+        check (book.foot (1).isNotEmpty() && book.foot (1).isNotEmpty() && book.foot (2).isNotEmpty() && book.pagesDown() == 2 && book.pagesUp() == 1 && book.current() == b.id,
+               "songbook: the PAGE switch turns the page down and up");
+        check (book.foot (4).isNotEmpty() && book.current() == a.id && book.foot (3).isNotEmpty() && book.current() == b.id && book.foot (3).contains ("last") && book.version() > v,
+               "songbook: PAGE with FX D and FX E steps the list");
+
+        // the scroll's clock
+        book.pick (a.id, "check");          // its own pause is 6 seconds
+        check (! book.scrolling() && book.scrollSeconds() == 0.0, "songbook: the scroll waits for its button");
+        book.startScroll();
+        check (book.scrolling() && book.scrollSeconds() == -6.0, "songbook: the scroll starts with the song's own pause");
+        clock += 9000;
+        check (book.scrollSeconds() == 3.0, "songbook: after the pause the scroll's clock runs");
+        book.pick (b.id, "check");
+        check (! book.scrolling(), "songbook: another song stops the scroll");
+        book.startScroll();
+        check (book.scrollSeconds() == -10.0, "songbook: a song with no pause of its own waits the book's ten seconds");
+
+        auto o = book.options();
+        o.startOnPick = true;
+        o.loadSounds = false;
+        o.pause = 4;
+        book.setOptions (o);
+        const int before = picked.size();
+        book.pick (d.id, "check");
+        check (book.scrolling() && book.scrollSeconds() == -4.0 && picked.size() == before, "songbook: set to start by itself the scroll does, and with sounds off no sounds are asked for");
+
+        // a new title renames the file and the setlist follows
+        Chart renamed;
+        book.read (d.id, renamed);
+        renamed.title = "Zinc Sky Tonight";
+        check (book.save (renamed, d.id).isEmpty() && renamed.id == "Zinc Sky Tonight" && book.listIds()[0] == "Zinc Sky Tonight" && book.current() == "Zinc Sky Tonight" && book.numCharts() == 3,
+               "songbook: a new title renames the song's file, and the setlist and the open song follow");
+        check (book.remove (b.id).isEmpty() && book.listIds().size() == 2 && book.removeSetlist ("Hall Friday").isEmpty() && book.setlists().empty() && book.listKind() == "all",
+               "songbook: a deleted song leaves its setlists, and a deleted setlist goes to the Deleted folder");
+        check (book.reportText().contains ("SONGBOOK") && book.reportText().contains ("2 songs"), "songbook: the report has its part");
+    }
+
+    {
+        // what was open comes back at the next start, and a file changed by hand is seen
+        ChordBook again (base.getChildFile ("Songbook"), base.getChildFile ("songbook.txt"));
+        check (again.numCharts() == 2 && again.current() == "Zinc Sky Tonight" && again.options().pause == 4 && again.options().startOnPick && ! again.options().loadSounds,
+               "songbook: the open song and the book's choices are back after a restart");
+
+        const int lists = again.listVersion();
+        base.getChildFile ("Songbook/Songs/By Hand.txt").replaceWithText ("{title: By Hand}\n[C]made in a text editor\n");
+        again.refresh();
+        check (again.numCharts() == 3 && again.listVersion() > lists, "songbook: a song file made by hand is found");
+    }
+
+    // ---- a Songbook Pro backup ----
+    {
+        const auto zip = pretendBackup();
+        std::vector<Chart> songs;
+        std::vector<ChordBook::Setlist> lists;
+        juce::StringArray folders;
+        const auto read = ChordBook::readBackup (zip.getData(), zip.getSize(), songs, lists, folders);
+
+        check (read.error.isEmpty() && songs.size() == 3 && read.skipped == 2 && folders == juce::StringArray ({ "Solo Songs", "Duo Songs" }),
+               "songbook: a Songbook Pro backup's songs and folders are read, deleted and scanned ones skipped");
+        check (songs.size() == 3 && songs[0].title == "Paddock Gate" && songs[0].key == "G" && songs[0].transpose == 2 && songs[0].seconds == 215 && songs[0].zoom == 121
+               && songs[0].program == 11 && songs[0].folders.size() == 2 && songs[0].body.startsWith ("{c: Verse 1}")
+               && songs[1].title == "Tin Roof Rain" && songs[1].capo == 3 && songs[1].key == "A" && songs[1].program == 0
+               && songs[1].body == "{comment: Start soft}\n[Am]Rain on the [F]tin" && songs[2].id == "Paddock Gate - The Check Band (2)",
+               "songbook: each song's key, transpose, capo, time, zoom, program number, folders and notes come across");
+        check (lists.size() == 1 && lists[0].name == "Hall Friday" && lists[0].date == "2026-12-20"
+               && lists[0].ids == juce::StringArray ({ "Tin Roof Rain - The Check Band", "Paddock Gate - The Check Band" }),
+               "songbook: a setlist comes across in its order, without songs that were deleted");
+
+        const auto fresh = base.getChildFile ("Imported");
+        ChordBook book (fresh.getChildFile ("Songbook"), fresh.getChildFile ("songbook.txt"));
+
+        // in pieces, as the page sends it
+        const auto b64 = juce::Base64::toBase64 (zip.getData(), zip.getSize());
+        const int cut = (b64.length() / 2 / 4) * 4;
+        ChordBook::Imported result;
+        bool finished = false;
+        check (book.takeUpload (0, 2, b64.substring (0, cut), false, result, finished).isEmpty() && ! finished && book.numCharts() == 0
+               && book.takeUpload (1, 2, b64.substring (cut), false, result, finished).isEmpty() && finished
+               && result.added == 3 && result.sets == 1 && result.folders == 2 && book.numCharts() == 3 && book.setlists().size() == 1 && book.folders().size() == 2,
+               "songbook: a backup sent in pieces is imported whole");
+        check (! book.takeUpload (1, 2, b64.substring (cut), false, result, finished).isEmpty() && ! book.takeUpload (0, 1, "not a zip at all", false, result, finished).isEmpty(),
+               "songbook: a piece out of order, or a file that is no backup, is refused in words");
+
+        // Tom changes a song on the rig; the same backup again leaves it alone, and replaces it only when asked
+        Chart mine;
+        book.read ("Tin Roof Rain - The Check Band", mine);
+        mine.song = "Rain Sounds";
+        mine.body = "[Am]changed on the rig";
+        book.save (mine, mine.id);
+        const auto second = book.importBackup (zip.getData(), zip.getSize(), false);
+        book.read (mine.id, mine);
+        check (second.added == 0 && second.same == 3 && mine.body == "[Am]changed on the rig", "songbook: importing again leaves the songs already here alone");
+        const auto third = book.importBackup (zip.getData(), zip.getSize(), true);
+        book.read (mine.id, mine);
+        check (third.replaced == 1 && third.same == 2 && mine.body.endsWith ("[Am]Rain on the [F]tin") && mine.song == "Rain Sounds",
+               "songbook: asked to replace, only the changed song is replaced, and it keeps its link to its sounds");
+        check (book.reportText().contains ("Last backup import"), "songbook: the report says what the last import did");
+    }
+
+    // ---- a song from the web ----
+    {
+        check (ChordBook::webAddressAllowed ("https://tabs.ultimate-guitar.com/tab/the-check-band/paddock-gate-chords-123")
+               && ChordBook::webAddressAllowed ("https://www.ultimate-guitar.com/x")
+               && ! ChordBook::webAddressAllowed ("http://tabs.ultimate-guitar.com/tab/x") && ! ChordBook::webAddressAllowed ("https://example.com/ultimate-guitar.com")
+               && ! ChordBook::webAddressAllowed ("https://evil-ultimate-guitar.com/x") && ! ChordBook::webAddressAllowed ("-o /tmp/x https://tabs.ultimate-guitar.com/")
+               && ! ChordBook::webAddressAllowed ("file:///etc/passwd") && ! ChordBook::webAddressAllowed ("https://tabs.ultimate-guitar.com/a b"),
+               "songbook: only a song's https address at ultimate-guitar.com is fetched");
+
+        const juce::String json = R"({"store":{"page":{"data":{"tab":{"song_name":"Paddock Gate","artist_name":"The Check Band","tonality_name":"G","type":"Chords"},)"
+                                  R"("tab_view":{"meta":{"capo":2},"wiki_tab":{"content":"[Verse 1]\r\n[tab][ch]G[/ch]        [ch]D/F#[/ch]\r\nThe gate swings wide[/tab]\r\n"}}}}}})";
+        const auto html = "<html><body><div class=\"js-store\" data-content=\"" + json.replace ("&", "&amp;").replace ("\"", "&quot;") + "\"></div></body></html>";
+        Chart got;
+        juce::String error;
+        check (ChordBook::chartFromWebPage (html, got, error) && got.title == "Paddock Gate" && got.artist == "The Check Band" && got.key == "G" && got.capo == 2
+               && got.transpose == 2 && got.body == "[Verse 1]\nG        D/F#\nThe gate swings wide",
+               "songbook: a song's page from the web gives its title, artist, key, capo and chart");
+
+        const auto gotLines = got.lines();
+        const auto* rows = gotLines.getArray();
+        check (rows != nullptr && rows->size() == 2 && (*rows)[0]["text"].toString() == "Verse 1" && partsText ((*rows)[1]) == "<G>The gate <D/F#>swings wide",
+               "songbook: with its capo on, a web song shows the shapes the site wrote");
+        check (! ChordBook::chartFromWebPage ("<html>Checking you are a person</html>", got, error) && error.contains ("Paste"),
+               "songbook: a page with no song in it says to use Paste");
+
+        const auto fresh = base.getChildFile ("Web");
+        ChordBook book (fresh.getChildFile ("Songbook"), fresh.getChildFile ("songbook.txt"));
+        juce::String asked;
+        book.webFetch = [&] (const juce::String& address, juce::String&) { asked = address; return html; };
+        check (! book.fetchFromWeb ("https://example.com/song").isEmpty() && asked.isEmpty(), "songbook: another site's address is refused before anything is fetched");
+        check (book.fetchFromWeb (" https://tabs.ultimate-guitar.com/tab/the-check-band/paddock-gate-chords-123 ").isEmpty() && asked.startsWith ("https://tabs.")
+               && book.numCharts() == 1 && book.current() == "Paddock Gate - The Check Band" && book.fetchNote().startsWith ("Added") && ! book.fetching(),
+               "songbook: a fetched song is saved and opened");
+        book.webFetch = [] (const juce::String&, juce::String& why) { why = "the site did not answer."; return juce::String(); };
+        check (book.fetchFromWeb ("https://tabs.ultimate-guitar.com/tab/x").isEmpty() && book.numCharts() == 1 && book.fetchNote().startsWith ("Not imported"),
+               "songbook: a fetch that fails adds nothing and says so");
+    }
+
+    // ---- the page's orders (docs/remote.md), against a pretend rig ----
+    {
+        const auto root = base.getChildFile ("Orders");
+        const auto songDir = root.getChildFile ("Songs"), presetDir = root.getChildFile ("Effect presets");
+        songDir.createDirectory();
+        presetDir.createDirectory();
+
+        AudioEngine engine;
+        engine.openSimulated (96000.0, 64, 16, 16);
+        engine.mixer().setPresetRoot (root.getChildFile ("Mixer"));
+        PedalInput pedal;
+        SongBook songs (engine, songDir, presetDir);
+        RemoteApi api (engine, pedal, songs);
+        const auto cmd = [&api] (const juce::String& json) { return api.command (juce::JSON::parse (json)); };
+        const auto fine = [] (const juce::var& r) { return (bool) r.getProperty ("ok", false); };
+
+        check (! (bool) api.state()["book"]["can"] && api.live().hasProperty ("book")
+               && ! fine (cmd (R"({"op":"book.pick","id":"x"})")),
+               "remote: a rig with no songbook says so, and refuses its orders");
+
+        ChordBook book (root.getChildFile ("Songbook"), root.getChildFile ("songbook.txt"));
+        juce::String loaded;
+        book.onPick = [&loaded] (const Chart& c, const juce::String&) { loaded = c.title; };
+        api.setChordBook (&book);
+
+        const auto made = cmd (R"({"op":"book.save","id":"","title":"Paddock Gate","artist":"The Check Band","key":"G","text":"[G]The gate swings [D]wide"})");
+        const auto id = made["book"]["id"].toString();
+        const bool second = fine (cmd (R"({"op":"book.save","id":"","title":"Tin Roof Rain","key":"A","text":"[A]Rain on the [D]tin"})"));
+        auto st = api.state()["book"];
+        check (fine (made) && second && id == "Paddock Gate - The Check Band" && (bool) st["can"] && st["songs"].size() == 2 && st["ids"].size() == 2
+               && st["songs"][0]["t"].toString() == "Paddock Gate" && st["songs"][0]["k"].toString() == "G",
+               "remote: a song written on the page is saved and listed");
+
+        const bool picked = fine (cmd (R"({"op":"book.pick","id":"Paddock Gate - The Check Band"})"));
+        const bool moved = fine (cmd (R"({"op":"book.save","id":"Paddock Gate - The Check Band","transpose":2,"seconds":"3:45","zoom":130})"));
+        const auto got = cmd (R"({"op":"book.get","id":""})");
+        const auto chart = got["chart"];
+        check (picked && loaded == "Paddock Gate" && moved && fine (got) && chart["sounds"].toString() == "A" && (int) chart["seconds"] == 225 && (int) chart["zoom"] == 130
+               && partsText (chart["lines"][0]) == "<A>The gate swings <E>wide" && api.live()["book"]["id"].toString() == id,
+               "remote: a picked song loads its sounds, and comes back with its chords moved, its time and its text size");
+
+        const bool folder = fine (cmd (R"({"op":"book.folder","do":"add","name":"Solo"})"))
+                         && fine (cmd (R"({"op":"book.folder","do":"put","id":"Tin Roof Rain","name":"Solo","on":true})"))
+                         && fine (cmd (R"({"op":"book.list","kind":"folder","name":"Solo"})"));
+        st = api.state()["book"];
+        const bool folderShown = st["list"].toString() == "folder" && st["ids"].size() == 1 && st["ids"][0].toString() == "Tin Roof Rain";
+        const bool set = fine (cmd (R"({"op":"book.set","do":"save","name":"Hall Friday","date":"2026-12-20","ids":["Tin Roof Rain","Paddock Gate - The Check Band"],"was":""})"))
+                      && fine (cmd (R"({"op":"book.list","kind":"set","name":"Hall Friday"})"))
+                      && fine (cmd (R"({"op":"book.pick","id":"Tin Roof Rain"})")) && fine (cmd (R"({"op":"book.step","by":1})"));
+        st = api.state()["book"];
+        check (folder && folderShown && set && st["sets"].size() == 1 && st["ids"].size() == 2 && st["cur"].toString() == id && loaded == "Paddock Gate",
+               "remote: folders and setlists are made from the page, and Next steps through the list showing");
+
+        const int downs = (int) api.live()["book"]["pd"];
+        const bool scroll = fine (cmd (R"({"op":"book.scroll","do":"start"})")) && (bool) api.live()["book"]["run"] && (double) api.live()["book"]["t"] < 0.0
+                         && fine (cmd (R"({"op":"book.scroll","do":"toggle"})")) && ! (bool) api.live()["book"]["run"]
+                         && fine (cmd (R"({"op":"book.turn","by":1})")) && (int) api.live()["book"]["pd"] == downs + 1
+                         && fine (cmd (R"({"op":"book.opt","key":"pause","value":4})")) && (int) api.state()["book"]["pause"] == 4
+                         && ! fine (cmd (R"({"op":"book.opt","key":"colour","value":4})"));
+        check (scroll, "remote: the auto scroll starts waiting and stops, a page turn is counted, and the book's choices are set");
+
+        book.webFetch = [] (const juce::String&, juce::String& why) { why = "no network in a check."; return juce::String(); };
+        check (! fine (cmd (R"({"op":"book.fetch","url":"https://example.com/x"})")) && ! fine (cmd (R"({"op":"book.search","words":"  "})"))
+               && ! fine (cmd (R"({"op":"book.upload","part":0,"of":1,"data":"bm90IGEgemlw","replace":false})")),
+               "remote: another site's address, an empty search and a file that is no backup are refused in words");
+
+        const juce::var none;
+        check (GigMode::changesSetUp ("book.remove", none) && GigMode::changesSetUp ("book.upload", none) && GigMode::changesSetUp ("book.own", none),
+               "gig mode: deleting a song, importing a backup and Its own sounds are refused");
+        check (! GigMode::changesSetUp ("book.pick", none) && ! GigMode::changesSetUp ("book.scroll", none) && ! GigMode::changesSetUp ("book.save", none),
+               "gig mode: picking a song, scrolling and changing a song's key are never refused");
+
+        const bool gone = fine (cmd (R"({"op":"book.remove","id":"Tin Roof Rain"})"));
+        check (gone && api.state()["book"]["songs"].size() == 1 && root.getChildFile ("Songbook/Deleted").findChildFiles (juce::File::findFiles, false, "*.txt").size() == 1,
+               "remote: a deleted song is moved to the Deleted folder, never destroyed");
+
+        api.setChordBook (nullptr);
+    }
+
+    base.deleteRecursively();
+}
+
+} // namespace gigrig

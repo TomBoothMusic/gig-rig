@@ -32,6 +32,7 @@ void runTunerSelfTest (const std::function<void (bool, const juce::String&)>& ch
 void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runPageTurnerSelfTest (const std::function<void (bool, const juce::String&)>& check);
+void runChordBookSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runRecoverySelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runBoardCheckSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runBrightnessSelfTest (const std::function<void (bool, const juce::String&)>& check);
@@ -93,7 +94,7 @@ juce::String runSelfTest (bool& passed)
     };
 
     // For working on one part without waiting for the rest (never used by the automatic builds):
-    // GIGRIG_SELFTEST_ONLY=break runs only that part's checks. Parts: break, pedal, tuner, remote, looper, feet, hands, setlist, stomps, mixer, recordings, songs, screens, kick, lock, board, backup, pages, recover, bringup, bright, spare, gain, inputs.
+    // GIGRIG_SELFTEST_ONLY=break runs only that part's checks. Parts: break, pedal, tuner, remote, looper, feet, hands, setlist, stomps, mixer, recordings, songs, screens, kick, lock, board, backup, pages, book, recover, bringup, bright, spare, gain, inputs.
     if (const auto only = juce::SystemStats::getEnvironmentVariable ("GIGRIG_SELFTEST_ONLY", {}); only.isNotEmpty())
     {
         if (only == "break")        runBreakMusicSelfTest (check);
@@ -109,6 +110,7 @@ juce::String runSelfTest (bool& passed)
         else if (only == "board")   runBoardSelfTest (check);
         else if (only == "backup")  runBackupSelfTest (check);
         else if (only == "pages")   runPageTurnerSelfTest (check);
+        else if (only == "book")    runChordBookSelfTest (check);
         else if (only == "recover") runRecoverySelfTest (check);
         else if (only == "bringup") runBoardCheckSelfTest (check);
         else if (only == "bright")  runBrightnessSelfTest (check);
@@ -764,6 +766,7 @@ juce::String runSelfTest (bool& passed)
     runBoardSelfTest (check);
     runBackupSelfTest (check);
     runPageTurnerSelfTest (check);
+    runChordBookSelfTest (check);
     runRecoverySelfTest (check);
     runBoardCheckSelfTest (check);
     runBrightnessSelfTest (check);

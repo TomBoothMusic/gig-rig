@@ -10,6 +10,10 @@ PAGE switch, with nothing extra on the floor.
 
 ## What it does
 
+**Since 19 Dec 2026 the rig has its own songbook** (`docs/songbook.md`, the Book screen). With songs in it and this card
+switched off, the PAGE switch turns the rig's own songbook and none of what follows is needed: no board, no Bluetooth,
+no Songbook Pro. This guide is kept for as long as Songbook Pro is still in use. Switched on, this card wins.
+
 - The board's **PAGE** switch asks for four things (this was built on 2 Dec; see
   `docs/bench-test.md`):
   - **Tap PAGE**: page down.

@@ -77,7 +77,14 @@ MainComponent::MainComponent()
 
                 juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this), action]
                 {
-                    if (safe != nullptr)
+                    if (safe == nullptr)
+                        return;
+
+                    // The songbook inside the rig takes the PAGE switch once it holds songs, unless the page turner for
+                    // Songbook Pro on a tablet is switched on (docs/songbook.md, "The PAGE switch").
+                    if (! safe->pageTurner.settings().on && safe->chordBook.numCharts() > 0)
+                        safe->remoteApi.boardKnob (safe->chordBook.foot (action));
+                    else
                         safe->pageTurner.turn (action);
                 });
                 return;
@@ -368,6 +375,12 @@ MainComponent::MainComponent()
             songBook.choose (to, from);
     };
     pageTurner.onBoardNotHeard = [this] { devicePanel.listenAgain(); };
+
+    // The songbook inside the rig (docs/songbook.md): a song picked there loads its sounds and looper layout, as a program
+    // change from Songbook Pro did; a song with neither a rig song nor a program number uses the general set-up.
+    chordBook.onPick = [this] (const Chart& c, const juce::String& why) { songBook.chooseFromBook (c.song, c.program, "the songbook: " + c.title + " (" + why + ")"); };
+    remoteApi.setChordBook (&chordBook);
+    engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + chordBook.reportText(); };
     remoteApi.setPageTurner (&pageTurner);
     remoteApi.setExpression (&expression);
 

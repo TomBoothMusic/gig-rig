@@ -2188,6 +2188,35 @@ void SongBook::programChange (int program, const juce::String& from)
     changed();
 }
 
+void SongBook::chooseFromBook (const juce::String& entryName, int program, const juce::String& from)
+{
+    if (entries.empty())
+        return;
+
+    int index = entryName.isNotEmpty() ? entryNamed (entryName) : -1;
+
+    if (index < 0 && program >= 1 && program <= 128)
+        index = entryForProgram (program);
+
+    if (index < 0)
+        index = juce::jmax (0, entryNamed (generalLayout));
+
+    if (index == current)
+    {
+        cancelWaiting();
+        applySounds (from + " (already loaded: the loops were left alone and the sounds set afresh)");
+
+        if (onLoaded != nullptr)
+            onLoaded();
+    }
+    else
+    {
+        choose (index, from);
+    }
+
+    changed();
+}
+
 //==============================================================================
 SongSounds SongBook::capture (const juce::String& songName, juce::StringArray& notes)
 {

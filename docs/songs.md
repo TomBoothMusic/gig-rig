@@ -185,6 +185,10 @@ then says which one is missing. `SongBook::tidyPresets`, `restoreTidiedPresets`,
 
 ## Program changes
 
+**Since 19 Dec 2026 the rig's own songbook** (the Book screen, `docs/songbook.md`) loads a song's entry directly when its
+words are opened: by the entry's name, or by the program number the song had in Songbook Pro, or the general set-up when it
+has neither (`SongBook::chooseFromBook`). Program changes from Songbook Pro still work as below.
+
 Any MIDI input the app has open is listened to, on any channel. Program change `pp` on the wire
 is program `pp + 1`, which is the RC-600 memory number Songbook Pro already calls up.
 
