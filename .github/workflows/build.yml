@@ -123,6 +123,9 @@ jobs:
       - name: The tuning step still finds the graphics chip when its driver loads late
         run: linux/gigrig-tune-test.sh
 
+      - name: The closing step asks the app to close at a shut-down, and only then
+        run: linux/gigrig-close-test.sh
+
       - name: The rig's own Wi-Fi never drops the home Wi-Fi for its hotspot, and a test always comes back
         run: linux/rig-wifi-test.sh
 
@@ -162,6 +165,10 @@ jobs:
           systemd-analyze verify /etc/systemd/system/gigrig-tune.service || true
           grep -q 'gigrig-tune/gfxoff' "$HOME/.local/bin/gigrig"
           linux/gigrig-tune-test.sh /usr/local/sbin/gigrig-tune
+          systemctl is-enabled gigrig-close.service
+          grep -q "^After=user@$(id -u).service" /etc/systemd/system/gigrig-close.service
+          systemd-analyze verify /etc/systemd/system/gigrig-close.service || true
+          linux/gigrig-close-test.sh /usr/local/sbin/gigrig-close
           bash -n "$HOME/.local/bin/gigrig"
           cat /sys/module/usbcore/parameters/autosuspend
           test "$(cat /sys/module/usbcore/parameters/autosuspend)" = "-1"

@@ -83,6 +83,10 @@ case "$(cat /run/gigrig-tune/deepsleep 2>/dev/null)" in
     *)       warn "The processor's deepest sleep has not been looked at since this start: run linux/install.sh again" ;;
 esac
 
+# A shut-down or restart must ask the app to close first (18 Dec 2026: a restart was read as a crash).
+if [ "$(systemctl is-active gigrig-close.service 2>/dev/null)" = active ]; then pass "A shut-down asks the app to close first (so a restart is never taken for a crash)"
+else warn "A shut-down does not ask the app to close first (a restart may be taken for a crash): run linux/install.sh again"; fi
+
 if [ -w /dev/cpu_dma_latency ]; then pass "The app may keep the processor awake (its switch on the Audio tab)"
 else warn "The app may not keep the processor awake (the Audio tab switch will be refused): run linux/install.sh again, then restart"; fi
 
