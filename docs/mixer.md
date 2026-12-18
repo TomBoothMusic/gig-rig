@@ -1102,6 +1102,11 @@ five: vocal, acoustic, electric, bass and stomp. The rig has four XLR outputs an
 sockets, so the usual layout is the **main mix mono on Out 1** (or no main at all if the crew
 takes everything), **directs on Out 2, Out 3 and Out 4**, and **two more on the IEM 2 jack**
 through a split lead (one stereo jack to two plugs: left = IEM 2 L, right = IEM 2 R).
+**The headphone jack is stereo and the rig uses it as two separate mono lines**, one on the
+plug's tip (left) and one on its ring (right). So the lead into the jack must have a **stereo
+(TRS) plug**, splitting to two mono plugs or XLRs. **Never put a plain mono (TS) guitar lead
+in that jack:** its sleeve shorts the ring, which is the right-hand direct, to ground. For one
+direct only, still use the split lead and plug in just its left side.
 
 - **What a direct out carries.** That one channel alone: its source **after its effects and
   Trim, with its loops**, and none of the mixer: no fader, no mute, no gate, EQ or compressors
