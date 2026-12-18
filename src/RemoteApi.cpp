@@ -181,6 +181,359 @@ PresetLoader RemoteApi::cachedLoader() const
 }
 
 //==============================================================================
+// The songbook inside the rig (19 Dec 2026, docs/songbook.md): words and chords, folders, setlists, auto scroll.
+juce::var RemoteApi::bookJson()
+{
+    auto* b = obj();
+    b->setProperty ("can", chordBook != nullptr);
+
+    if (chordBook == nullptr)
+        return juce::var (b);
+
+    chordBook->refresh();
+    juce::Array<juce::var> songs, sets, ids, found;
+
+    for (const auto& c : chordBook->charts())
+    {
+        auto* o = obj();
+        o->setProperty ("id", c.id);
+        o->setProperty ("t", c.title);
+        o->setProperty ("a", c.artist);
+        o->setProperty ("k", chords::transposeKey (c.key, c.transpose));
+        o->setProperty ("d", c.seconds);
+        o->setProperty ("f", strings (c.folders));
+        songs.add (juce::var (o));
+    }
+
+    for (const auto& s : chordBook->setlists())
+    {
+        auto* o = obj();
+        o->setProperty ("name", s.name);
+        o->setProperty ("date", s.date);
+        o->setProperty ("ids", strings (s.ids));
+        sets.add (juce::var (o));
+    }
+
+    for (const auto& w : chordBook->webResults())
+    {
+        auto* o = obj();
+        o->setProperty ("t", w.title);
+        o->setProperty ("a", w.artist);
+        o->setProperty ("v", w.version);
+        o->setProperty ("n", w.votes);
+        o->setProperty ("r", tidy (w.rating));
+        o->setProperty ("u", w.address);
+        found.add (juce::var (o));
+    }
+
+    const auto opts = chordBook->options();
+    b->setProperty ("songs", songs);
+    b->setProperty ("folders", strings (chordBook->folders()));
+    b->setProperty ("sets", sets);
+    b->setProperty ("list", chordBook->listKind());
+    b->setProperty ("listName", chordBook->listName());
+    b->setProperty ("ids", strings (chordBook->listIds()));
+    b->setProperty ("cur", chordBook->current());
+    b->setProperty ("pause", opts.pause);
+    b->setProperty ("usual", opts.usual);
+    b->setProperty ("start", opts.startOnPick ? "pick" : "button");
+    b->setProperty ("sounds", opts.loadSounds);
+    b->setProperty ("found", found);
+    b->setProperty ("foundFor", chordBook->webSearchWords());
+
+    // the rig songs (sounds and looper layouts) a chart can be tied to
+    juce::StringArray rigSongs;
+
+    for (int i = 0; i < book.numEntries(); ++i)
+        rigSongs.add (book.entry (i).name);
+
+    b->setProperty ("rigSongs", strings (rigSongs));
+    return juce::var (b);
+}
+
+juce::var RemoteApi::bookLive()
+{
+    auto* b = obj();
+
+    if (chordBook == nullptr)
+        return juce::var (b);
+
+    b->setProperty ("id", chordBook->current());
+    b->setProperty ("v", chordBook->version());
+    b->setProperty ("run", chordBook->scrolling());
+    b->setProperty ("t", tidy (chordBook->scrollSeconds()));
+    b->setProperty ("pd", chordBook->pagesDown());
+    b->setProperty ("pu", chordBook->pagesUp());
+    b->setProperty ("busy", chordBook->fetching());
+    b->setProperty ("note", chordBook->fetchNote());
+    return juce::var (b);
+}
+
+juce::String RemoteApi::doBook (const juce::String& op, const juce::var& c, juce::var& answer)
+{
+    if (chordBook == nullptr)
+        return "This rig has no songbook.";
+
+    auto& cb = *chordBook;
+    const auto id = c.getProperty ("id", {}).toString();
+    const auto name = c.getProperty ("name", {}).toString();
+
+    if (op == "book.pick")      return cb.pick (id, "the songbook screen");
+
+    if (op == "book.step")
+    {
+        const int by = (int) c.getProperty ("by", 1) < 0 ? -1 : 1;
+        return cb.step (by, "the songbook screen") ? juce::String() : juce::String (by > 0 ? "This is the last song of the list." : "This is the first song of the list.");
+    }
+
+    if (op == "book.list")
+    {
+        const auto kind = c.getProperty ("kind", "all").toString();
+
+        if (kind == "folder" && ! cb.folders().contains (name, true))
+            return "There is no folder called " + name + ".";
+
+        cb.openList (kind, name);
+        return {};
+    }
+
+    if (op == "book.get")
+    {
+        Chart chart;
+
+        if (! cb.read (id.isEmpty() ? cb.current() : id, chart))
+            return "That song is not in the songbook any more.";
+
+        // In an open setlist the song is shown in its key for that gig (Tom, 19 Dec 2026).
+        const int ownTranspose = chart.transpose, ownCapo = chart.capo;
+        const auto* inSet = cb.openSetWith (chart.id);
+        const bool setKey = cb.applySetKey (chart);
+
+        auto* o = obj();
+        o->setProperty ("inSet", inSet != nullptr ? inSet->name : juce::String());
+        o->setProperty ("setKey", setKey);
+        o->setProperty ("ownTranspose", ownTranspose);
+        o->setProperty ("ownCapo", ownCapo);
+        o->setProperty ("id", chart.id);
+        o->setProperty ("title", chart.title);
+        o->setProperty ("artist", chart.artist);
+        o->setProperty ("key", chart.key);                                                  // as written
+        o->setProperty ("sounds", chords::transposeKey (chart.key, chart.transpose));       // the key it sounds in
+        o->setProperty ("shapes", chords::transposeKey (chart.key, chart.shift()));         // the key of the shapes shown
+        o->setProperty ("transpose", chart.transpose);
+        o->setProperty ("capo", chart.capo);
+        o->setProperty ("seconds", chart.seconds);
+        o->setProperty ("zoom", chart.zoom);
+        o->setProperty ("pause", chart.pause);
+        o->setProperty ("tempo", chart.tempo);
+        o->setProperty ("program", chart.program);
+        o->setProperty ("song", chart.song);
+        o->setProperty ("folders", strings (chart.folders));
+        o->setProperty ("text", chart.body);
+        o->setProperty ("lines", chart.lines());
+        o->setProperty ("v", cb.version());
+
+        // which rig song picking it loads, in words
+        const int entry = chart.song.isNotEmpty() ? book.entryNamed (chart.song) : chart.program > 0 ? book.entryForProgram (chart.program) : -1;
+        o->setProperty ("loads", entry >= 0 ? book.entry (entry).name : juce::String());
+        answer = juce::var (o);
+        return {};
+    }
+
+    if (op == "book.save")
+    {
+        Chart chart;
+        const bool had = id.isNotEmpty() && cb.read (id, chart);
+
+        if (id.isNotEmpty() && ! had)
+            return "That song is not in the songbook any more.";
+
+        const auto has = [&c] (const char* key) { return ! c.getProperty (key, juce::var()).isVoid(); };
+
+        if (has ("title"))      chart.title = c["title"].toString();
+        if (has ("artist"))     chart.artist = c["artist"].toString();
+        if (has ("key"))        chart.key = chords::keyNumber (c["key"].toString()) >= 0 ? c["key"].toString().trim() : juce::String();
+        if (has ("text"))       chart.body = Chart::fromText (c["text"].toString().replace ("\r\n", "\n")).body;
+        if (has ("transpose"))  chart.transpose = (int) c["transpose"];
+        if (has ("capo"))       chart.capo = (int) c["capo"];
+        if (has ("seconds"))    chart.seconds = c["seconds"].isString() ? chords::clockSeconds (c["seconds"].toString()) : (int) c["seconds"];
+        if (has ("zoom"))       chart.zoom = (int) c["zoom"];
+        if (has ("pause"))      chart.pause = (int) c["pause"];
+        if (has ("program"))    chart.program = (int) c["program"];
+
+        if (has ("song"))
+        {
+            chart.song = c["song"].toString().trim();
+
+            if (chart.song.isNotEmpty() && book.entryNamed (chart.song) < 0)
+                return "There is no rig song called " + chart.song + ".";
+        }
+
+        if (! had && cb.listKind() == "folder" && cb.listName().isNotEmpty())
+            chart.folders.addIfNotAlreadyThere (cb.listName());
+
+        if (const auto why = cb.save (chart, had ? id : juce::String()); why.isNotEmpty())
+            return why;
+
+        if (! had && (bool) c.getProperty ("open", true))
+            cb.pick (chart.id, "a new song");
+
+        auto* o = obj();
+        o->setProperty ("id", chart.id);
+        answer = juce::var (o);
+        return {};
+    }
+
+    if (op == "book.setKey")
+    {
+        const auto has = [&c] (const char* key) { return ! c.getProperty (key, juce::var()).isVoid(); };
+
+        if ((bool) c.getProperty ("own", false))
+            return cb.setSetKey (id, -1, -1);
+
+        return cb.setSetKey (id, has ("transpose") ? ((((int) c["transpose"]) % 12) + 12) % 12 : -2,
+                                 has ("capo") ? juce::jlimit (0, 11, (int) c["capo"]) : -2);
+    }
+
+    if (op == "book.remove")        return cb.remove (id);
+
+    if (op == "book.folder")
+    {
+        const auto what = c.getProperty ("do", {}).toString();
+
+        if (what == "add")          return cb.addFolder (name);
+        if (what == "rename")       return cb.renameFolder (name, c.getProperty ("to", {}).toString());
+        if (what == "remove")       return cb.removeFolder (name);
+        if (what == "put")          return cb.putInFolder (id, name, (bool) c.getProperty ("on", true));
+        return "A folder can be added, renamed, removed, or a song put in it.";
+    }
+
+    if (op == "book.set")
+    {
+        const auto what = c.getProperty ("do", "save").toString();
+
+        if (what == "remove")
+            return cb.removeSetlist (name);
+
+        if (what == "add")      // one song onto the end of a setlist
+        {
+            for (auto s : cb.setlists())
+                if (s.name.equalsIgnoreCase (name))
+                {
+                    Chart chart;
+
+                    if (! cb.read (id, chart))
+                        return "That song is not in the songbook any more.";
+
+                    s.ids.add (id);
+                    return cb.saveSetlist (s, s.name);
+                }
+
+            return "There is no setlist called " + name + ".";
+        }
+
+        ChordBook::Setlist s;
+        s.name = name;
+        s.date = c.getProperty ("date", {}).toString();
+
+        if (const auto* ids = c.getProperty ("ids", {}).getArray())
+            for (const auto& i : *ids)
+            {
+                Chart chart;
+
+                if (cb.read (i.toString(), chart))
+                    s.ids.add (i.toString());
+            }
+
+        return cb.saveSetlist (s, c.getProperty ("was", {}).toString());
+    }
+
+    if (op == "book.scroll")
+    {
+        const auto what = c.getProperty ("do", "toggle").toString();
+        const bool on = what == "start" || (what == "toggle" && ! cb.scrolling());
+
+        if (on && cb.current().isEmpty())
+            return "Open a song first.";
+
+        if (on)     cb.startScroll();
+        else        cb.stopScroll();
+        return {};
+    }
+
+    if (op == "book.turn")
+    {
+        cb.turnPage ((int) c.getProperty ("by", 1) < 0 ? -1 : 1);
+        return {};
+    }
+
+    if (op == "book.opt")
+    {
+        const auto key = c.getProperty ("key", {}).toString();
+        const auto value = c.getProperty ("value", {});
+        auto o = cb.options();
+
+        if (key == "pause")             o.pause = (int) value;
+        else if (key == "usual")        o.usual = value.isString() ? chords::clockSeconds (value.toString()) : (int) value;
+        else if (key == "start")        o.startOnPick = value.toString() == "pick";
+        else if (key == "sounds")       o.loadSounds = (bool) value;
+        else                            return "The songbook has no \"" + key + "\".";
+
+        cb.setOptions (o);
+        return {};
+    }
+
+    if (op == "book.upload")        // a Songbook Pro backup, sent by the page in pieces
+    {
+        ChordBook::Imported result;
+        bool finished = false;
+
+        if (const auto why = cb.takeUpload ((int) c.getProperty ("part", 0), (int) c.getProperty ("of", 1), c.getProperty ("data", {}).toString(),
+                                            (bool) c.getProperty ("replace", false), result, finished); why.isNotEmpty())
+            return why;
+
+        if (finished)
+        {
+            juce::String note = result.summary();
+
+            for (int i = 0; i < juce::jmin (6, result.notes.size()); ++i)
+                note << "\n" << result.notes[i];
+
+            answer = note;
+        }
+
+        return {};
+    }
+
+    if (op == "book.fetch")         return cb.fetchFromWeb (c.getProperty ("url", {}).toString());
+    if (op == "book.search")        return cb.searchWeb (c.getProperty ("words", {}).toString());
+
+    if (op == "book.own")           // this song gets a rig song of its own: the sounds and looper layout as they stand now
+    {
+        Chart chart;
+
+        if (! cb.read (id, chart))
+            return "That song is not in the songbook any more.";
+
+        auto wanted = chart.title.trim();
+
+        if (book.entryNamed (wanted) < 0)
+            if (const auto why = book.addEntry (wanted, 0); why.isNotEmpty())
+                return why;
+
+        chart.song = wanted;
+
+        if (const auto why = cb.save (chart, id); why.isNotEmpty())
+            return why;
+
+        answer = "\"" + wanted + "\" now has its own rig song. Change the sounds or the looper layout, then Save sounds to song on the Songs screen.";
+        return {};
+    }
+
+    return "unknown";
+}
+
+//==============================================================================
 juce::var RemoteApi::chainJson (const fx::ChainModel& m)
 {
     juce::Array<juce::var> slots;
@@ -1205,6 +1558,7 @@ juce::var RemoteApi::state()
         s->setProperty ("bt", juce::var (b));
     }
     s->setProperty ("pages", pagesJson());
+    s->setProperty ("book", bookJson());
     s->setProperty ("exp", expressionJson (false));
 
     // The recordings on the drive (the Record screen's Recordings page). Names only: never a path from the disk.
@@ -1656,6 +2010,7 @@ juce::var RemoteApi::live()
         pg->setProperty ("tablet", pages != nullptr && pages->songsGoToTablet());
         pg->setProperty ("last", pages != nullptr ? pages->lastResult() : juce::String());
         l->setProperty ("pages", juce::var (pg));
+        l->setProperty ("book", bookLive());                // the songbook: the open song, the auto scroll's clock, pages turned by foot
         l->setProperty ("exp", expressionJson (true));      // the expression pedal: Learn's progress, where it stands
 
         auto& tuner = engine.tuner();
@@ -3626,6 +3981,7 @@ juce::var RemoteApi::command (const juce::var& c)
     else if (op.startsWith ("fx."))                                 error = doEffects (op, c, answer);
     else if (op.startsWith ("break.") || op.startsWith ("bt.") || op.startsWith ("tuner.") || op == "knob")              error = doBreak (op, c, answer);
     else if (op.startsWith ("pages."))                              error = doPages (op, c, answer);
+    else if (op.startsWith ("book."))                               error = doBook (op, c, answer);
     else if (op.startsWith ("exp."))                                error = doExpression (op, c, answer);
     else if (op.startsWith ("audio."))                              error = doAudio (op, c, answer);
     else if (op.startsWith ("mix."))                                error = doMixer (op, c, answer);
@@ -3826,7 +4182,7 @@ juce::var RemoteApi::command (const juce::var& c)
     ++done;
     listsRead = false;
 
-    if (onRigChanged != nullptr && op != "report" && op != "layout.of" && op != "layout.check" && op != "health.log" && op != "audio.tests")
+    if (onRigChanged != nullptr && op != "report" && op != "layout.of" && op != "layout.check" && op != "health.log" && op != "audio.tests" && op != "book.get")
         onRigChanged();
 
     auto result = ok (answer.isString() ? answer.toString() : juce::String());
@@ -3845,6 +4201,12 @@ juce::var RemoteApi::command (const juce::var& c)
 
     if (op == "audio.tests")
         result.getDynamicObject()->setProperty ("tests", answer);
+
+    if (op == "book.get")
+        result.getDynamicObject()->setProperty ("chart", answer);
+
+    if (op == "book.save")
+        result.getDynamicObject()->setProperty ("book", answer);
 
     return result;
 }

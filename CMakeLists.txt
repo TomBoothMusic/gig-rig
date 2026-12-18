@@ -99,6 +99,7 @@ juce_add_binary_data(GigRigData SOURCES
     remote/switches.js
     remote/gear.js
     remote/boardcheck.js
+    remote/book.js
     remote/demo-data.js)
 
 # ---------------------------------------------------------------------------
@@ -187,6 +188,8 @@ target_sources(GigRig PRIVATE
     src/RigWifi.cpp
     src/SpareDriveSelfTest.cpp
     src/BrightnessSelfTest.cpp
+    src/ChordBook.cpp
+    src/ChordBookSelfTest.cpp
     src/PageTurner.cpp
     src/PageTurnerSelfTest.cpp
     src/Pedal.cpp

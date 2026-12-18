@@ -29,6 +29,244 @@ GR.makeDemoRig = (data) =>
         return list;
     };
 
+    // ---------------------------------------------------------------- the pretend songbook (19 Dec 2026, docs/songbook.md)
+    // Made-up songs with made-up words (the demo is public: never one of Tom's own charts). The real rig reads the chords,
+    // moves them and keeps the scroll's clock in src/ChordBook.*; this is a stand-in close enough to try the screen.
+    let sbk = null;
+    const bkNotes = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+    const bkAt = (n) => ({ 'C': 0, 'B#': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3, 'E': 4, 'Fb': 4, 'F': 5, 'E#': 5, 'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11, 'Cb': 11 })[n];
+    const bkMove = (chord, by) => by % 12 === 0 ? chord : chord.replace (/[A-G][#b]?/g, (n) => bkAt (n) === undefined ? n : bkNotes[(bkAt (n) + by + 120) % 12]);
+    const bkKey = (key, by) => key ? bkMove (key, by) : '';
+
+    const bkLines = (text, by) =>
+    {
+        let chorus = false;
+        return text.split ('\n').map ((raw) =>
+        {
+            const line = raw.replace (/\s+$/, '');
+            const dir = line.match (/^\{\s*([a-z_]+)\s*:?\s*(.*?)\s*\}$/i);
+            if (dir)
+            {
+                const name = dir[1].toLowerCase();
+                if (name === 'soc' || name === 'start_of_chorus') { chorus = true; return dir[2] ? { k: 'h', text: dir[2] } : null; }
+                if (name === 'eoc' || name === 'end_of_chorus') { chorus = false; return null; }
+                return name === 'c' || name === 'comment' ? { k: 'h', text: dir[2] } : null;
+            }
+            const head = line.match (/^\[([^\]]+)\]$/) || line.match (/^([A-Za-z][A-Za-z0-9 -]*):$/);
+            if (head && ! /^[A-G][#b]?(m|maj|sus|dim|add|\d|\/|$)/.test (head[1])) return { k: 'h', text: head[1] };
+            if (! line.trim()) return { k: 'b' };
+            const parts = [];
+            let rest = line, chord = '';
+            for (;;)
+            {
+                const open = rest.indexOf ('['), shut = rest.indexOf (']', open);
+                if (open < 0 || shut < 0) break;
+                if (open > 0 || chord) parts.push ([chord, rest.slice (0, open)]);
+                chord = bkMove (rest.slice (open + 1, shut), by);
+                rest = rest.slice (shut + 1);
+            }
+            parts.push ([chord, rest]);
+            const o = { k: 'l', parts };
+            if (chorus) o.c = true;
+            return o;
+        }).filter ((x) => x);
+    };
+
+    const bkBody = (key, a, b, c) => ['{c: Intro}', '[1] [4] [1] [5]', '', '{c: Verse 1}',
+        '[1]' + a + ' in the [5]morning light', 'The [6m]kettle sings, the [4]day is bright', '[1]Boots beside the [5]kitchen door', '[4]One more mile and [5]then one [1]more', '',
+        '{soc: Chorus}', '[4]Oh, ' + b + ', [1]carry me home', '[5]Down the gravel [6m]road I\u2019ve known', '[4]Hold the note and [1]let it ring', '[5]This is the one we all can [1]sing', '{eoc}', '',
+        '{c: Verse 2}', '[1]Rain came through at [5]half past three', 'It [6m]washed the dust from the [4]apple tree', '[1]' + c + ' on the [5]radio', '[4]Turn it up and [5]off we [1]go', '',
+        '{soc: Chorus}', '[4]Oh, ' + b + ', [1]carry me home', '[5]Down the gravel [6m]road I\u2019ve known', '[4]Hold the note and [1]let it ring', '[5]This is the one we all can [1]sing', '{eoc}', '',
+        '{c: Bridge}', '[6m]Slow it down, [4]let it breathe', '[1]Count the stars be[5]tween the leaves', '[6m]Every road [4]bends around', '[5]To the place where we are found', '',
+        '{c: Verse 3}', '[1]Sun goes down on the [5]western hill', 'The [6m]band packs up, the [4]room is still', '[1]One last chord for the [5]folks who stayed', '[4]Thank you all, that\u2019s [5]how it\u2019s [1]played', '',
+        '{soc: Chorus}', '[4]Oh, ' + b + ', [1]carry me home', '[5]Down the gravel [6m]road I\u2019ve known', '[4]Hold the note and [1]let it ring', '[5]This is the one we all can [1]sing', '{eoc}', '',
+        '{c: Outro}', '[1] [4] [1] [5] [1]'].join ('\n')
+        .replace (/\[([1-6])(m?)\]/g, (m0, n, minor) => '[' + bkNotes[(bkAt (key) + [0, 0, 2, 4, 5, 7, 9][Number (n)]) % 12] + minor + ']');
+
+    const bookReset = () =>
+    {
+        const made = [['Paddock Gate', 'The Check Band', 'G', 215, 11], ['Tin Roof Rain', 'The Check Band', 'A', 0, 0], ['Zinc Sky Tonight', 'Marlow Reed', 'D', 248, 12],
+            ['Apple Tree Radio', 'Marlow Reed', 'C', 0, 0], ['Gravel Road Home', 'Juniper Lane', 'E', 232, 14], ['Half Past Three', 'Juniper Lane', 'G', 0, 0],
+            ['Kettle Song', 'The Lantern Club', 'A', 198, 0], ['Western Hill', 'The Lantern Club', 'D', 0, 16], ['Boots By The Door', 'Odd Sock Parade', 'C', 205, 0],
+            ['Count The Stars', 'Odd Sock Parade', 'F', 0, 0], ['Last Chord', 'Harbour Lights Trio', 'G', 221, 0], ['Let It Ring', 'Harbour Lights Trio', 'E', 0, 18],
+            ['Morning Light', 'Sally Fenn', 'D', 240, 0], ['One More Mile', 'Sally Fenn', 'A', 0, 0], ['Room Is Still', 'Copper Kite', 'C', 262, 0],
+            ['Slow It Down', 'Copper Kite', 'G', 0, 20], ['The Folks Who Stayed', 'Northbound Mail', 'F', 0, 0], ['Turn It Up', 'Northbound Mail', 'E', 187, 0]];
+        const words = ['Coffee', 'Sunday', 'Summer', 'River', 'Lantern', 'Harbour'];
+        const songs = made.map ((m, i) => ({ id: m[0] + ' - ' + m[1], title: m[0], artist: m[1], key: m[2], transpose: i === 0 ? 2 : 0, capo: i === 0 ? 2 : 0, seconds: m[3], zoom: 100, pause: -1, tempo: 0,
+            program: m[4], song: '', folders: i % 3 === 0 ? ['Solo', 'Duo'] : i % 3 === 1 ? ['Solo'] : ['Duo'],
+            text: bkBody (m[2], 'Woke up early', words[i % 6].toLowerCase() + ' wind', words[(i + 2) % 6] + ' songs') }));
+        sbk = { songs, folders: ['Solo', 'Duo'], sets: [{ name: 'Hall Friday', date: '2026-12-20', ids: [0, 4, 2, 7, 10, 12, 15, 1].map ((i) => songs[i].id), keys: { [songs[4].id]: { t: 10 } } },
+                                                        { name: 'Winery Sunday', date: '2026-12-28', ids: [6, 3, 9, 11, 13].map ((i) => songs[i].id), keys: {} }],
+               list: 'all', listName: '', cur: songs[0].id, pause: 10, usual: 210, start: 'pick', sounds: true, v: 1, run: false, at: 0, pd: 0, pu: 0, found: [], foundFor: '', note: '' };
+        bookState();
+    };
+
+    const bkSong = (id) => sbk.songs.find ((x) => x.id === id);
+    const bkIds = () => sbk.list === 'folder' ? sbk.songs.filter ((x) => x.folders.includes (sbk.listName)).map ((x) => x.id)
+                      : sbk.list === 'set' ? ((sbk.sets.find ((x) => x.name === sbk.listName) || { ids: [] }).ids.filter (bkSong)) : sbk.songs.map ((x) => x.id);
+
+    // a song's own key in the setlist that is open (the rig's ChordBook::applySetKey)
+    const bkOpenSet = (id) => { const s2 = sbk.list === 'set' ? sbk.sets.find ((y) => y.name === sbk.listName) : null; return s2 && s2.ids.includes (id) ? s2 : null; };
+
+    const bookState = () =>
+    {
+        sbk.songs.sort ((a, b) => a.title.localeCompare (b.title));
+        rig.state.book = { can: true, songs: sbk.songs.map ((x) => ({ id: x.id, t: x.title, a: x.artist, k: bkKey (x.key, x.transpose), d: x.seconds, f: x.folders.slice() })),
+            folders: sbk.folders.slice(), sets: copy (sbk.sets), list: sbk.list, listName: sbk.listName, ids: bkIds(), cur: sbk.cur, pause: sbk.pause, usual: sbk.usual, start: sbk.start, sounds: sbk.sounds,
+            found: copy (sbk.found), foundFor: sbk.foundFor, rigSongs: rig.state.songs.map ((x) => x.name) };
+        ++sbk.v;
+        touch();
+    };
+
+    const bookLive = () =>
+    {
+        const x = bkSong (sbk.cur), wait = x && x.pause >= 0 ? x.pause : sbk.pause;
+        return { id: sbk.cur, v: sbk.v, run: sbk.run, t: sbk.run ? (now() - sbk.at) / 1000 - wait : 0, pd: sbk.pd, pu: sbk.pu, busy: false, note: sbk.note };
+    };
+
+    const bookPick = (id) =>
+    {
+        if (! bkSong (id)) return fail ('That song is not in the songbook any more.');
+        sbk.cur = id;
+        sbk.run = sbk.run || sbk.start === 'pick';
+        sbk.at = now();
+        bookState();
+        return ok();
+    };
+
+    const bookCommand = (c) =>
+    {
+        const op = c.op, x = bkSong (c.id || sbk.cur);
+
+        switch (op)
+        {
+            case 'book.pick':   return bookPick (c.id);
+            case 'book.step':
+            {
+                const ids = bkIds(), i = ids.indexOf (sbk.cur), j = i < 0 ? 0 : i + (Number (c.by) < 0 ? -1 : 1);
+                return j < 0 || j >= ids.length ? ok ('That is the end of the list.') : bookPick (ids[j]);
+            }
+            case 'book.list':
+                sbk.list = c.kind === 'folder' && sbk.folders.includes (c.name) ? 'folder' : c.kind === 'set' && sbk.sets.some ((s2) => s2.name === c.name) ? 'set' : 'all';
+                sbk.listName = sbk.list === 'all' ? '' : c.name;
+                bookState();
+                return ok();
+            case 'book.get':
+            {
+                if (! x) return fail ('That song is not in the songbook any more.');
+                const inSet = bkOpenSet (x.id), own = (inSet && inSet.keys && inSet.keys[x.id]) || {};
+                const transpose = own.t !== undefined ? own.t : x.transpose, capo = own.c !== undefined ? own.c : x.capo;
+                const by = transpose - capo;
+                const answer = ok();
+                answer.chart = Object.assign (copy (x), { transpose, capo, inSet: inSet ? inSet.name : '', setKey: own.t !== undefined || own.c !== undefined, ownTranspose: x.transpose, ownCapo: x.capo,
+                                                         sounds: bkKey (x.key, transpose), shapes: bkKey (x.key, by), lines: bkLines (x.text, by), v: sbk.v,
+                                                         loads: x.song || (x.program ? (rig.state.songs.find ((y) => y.program === x.program) || { name: '' }).name : '') });
+                return answer;
+            }
+            case 'book.save':
+            {
+                let t = c.id ? bkSong (c.id) : null;
+                if (c.id && ! t) return fail ('That song is not in the songbook any more.');
+                if (! t)
+                {
+                    if (! String (c.title || '').trim()) return fail ('Give the song a title first.');
+                    t = { id: '', title: '', artist: '', key: '', transpose: 0, capo: 0, seconds: 0, zoom: 100, pause: -1, tempo: 0, program: 0, song: '', folders: sbk.list === 'folder' ? [sbk.listName] : [], text: '' };
+                    sbk.songs.push (t);
+                }
+                const was = t.id;
+                ['title', 'artist', 'key', 'text', 'song'].forEach ((k) => { if (typeof c[k] === 'string') t[k] = k === 'text' ? c[k] : c[k].trim(); });
+                ['transpose', 'capo', 'zoom', 'pause', 'program'].forEach ((k) => { if (c[k] !== undefined) t[k] = Math.round (Number (c[k]) || 0); });
+                if (c.seconds !== undefined) { const m = String (c.seconds).match (/^(\d+):(\d{1,2})$/); t.seconds = m ? Number (m[1]) * 60 + Number (m[2]) : Math.round (Number (c.seconds) || 0); }
+                t.id = t.title + (t.artist ? ' - ' + t.artist : '');
+                if (was && was !== t.id) sbk.sets.forEach ((s2) => { s2.ids = s2.ids.map ((id) => id === was ? t.id : id); });
+                if (! was || sbk.cur === was) sbk.cur = t.id;
+                bookState();
+                const answer = ok();
+                answer.book = { id: t.id };
+                return answer;
+            }
+            case 'book.setKey':
+            {
+                const s2 = x ? bkOpenSet (x.id) : null;
+                if (! s2) return fail ('Open a setlist with this song in it first.');
+                s2.keys = s2.keys || {};
+                const k = s2.keys[x.id] = c.own ? {} : Object.assign ({}, s2.keys[x.id]);
+                if (! c.own && c.transpose !== undefined) k.t = ((Math.round (Number (c.transpose) || 0) % 12) + 12) % 12;
+                if (! c.own && c.capo !== undefined) k.c = Math.min (11, Math.max (0, Math.round (Number (c.capo) || 0)));
+                bookState();
+                return ok();
+            }
+            case 'book.remove':
+                if (! x) return fail ('That song is not in the songbook any more.');
+                sbk.songs = sbk.songs.filter ((y) => y !== x);
+                sbk.sets.forEach ((s2) => { s2.ids = s2.ids.filter ((id) => id !== x.id); });
+                if (sbk.cur === x.id) sbk.cur = '';
+                bookState();
+                return ok ('Moved to the Deleted folder.');
+            case 'book.folder':
+            {
+                const name = String (c.name || '').trim(), to = String (c.to || '').trim();
+                if (c.do === 'add') { if (! name) return fail ('Give the folder a name.'); if (! sbk.folders.includes (name)) sbk.folders.push (name); }
+                else if (c.do === 'rename') { if (! to) return fail ('Give the folder a name.'); sbk.folders = sbk.folders.map ((f) => f === name ? to : f); sbk.songs.forEach ((y) => { y.folders = y.folders.map ((f) => f === name ? to : f); }); if (sbk.listName === name) sbk.listName = to; }
+                else if (c.do === 'remove') { sbk.folders = sbk.folders.filter ((f) => f !== name); sbk.songs.forEach ((y) => { y.folders = y.folders.filter ((f) => f !== name); }); if (sbk.list === 'folder' && sbk.listName === name) { sbk.list = 'all'; sbk.listName = ''; } }
+                else if (c.do === 'put') { if (! x) return fail ('That song is not in the songbook any more.'); x.folders = x.folders.filter ((f) => f !== name); if (c.on) x.folders.push (name); }
+                else return fail ('The songbook\u2019s folders have no "' + c.do + '".');
+                bookState();
+                return ok();
+            }
+            case 'book.set':
+            {
+                const name = String (c.name || '').trim();
+                if (! name) return fail ('Name the setlist first.');
+                if (c.do === 'save') { const old = sbk.sets.find ((s2) => s2.name === (c.was || name)); sbk.sets = sbk.sets.filter ((s2) => s2.name !== name && s2.name !== c.was); sbk.sets.push ({ name, date: String (c.date || ''), ids: (c.ids || []).filter (bkSong), keys: old && old.keys ? old.keys : {} }); if (sbk.list === 'set' && sbk.listName === c.was) sbk.listName = name; }
+                else if (c.do === 'add') { const s2 = sbk.sets.find ((y) => y.name === name); if (! s2 || ! x) return fail ('That setlist is not there any more.'); s2.ids.push (x.id); }
+                else if (c.do === 'remove') { sbk.sets = sbk.sets.filter ((s2) => s2.name !== name); if (sbk.list === 'set' && sbk.listName === name) { sbk.list = 'all'; sbk.listName = ''; } }
+                else return fail ('The setlists have no "' + c.do + '".');
+                bookState();
+                return ok();
+            }
+            case 'book.scroll':
+                sbk.run = c.do === 'start' ? true : c.do === 'stop' ? false : ! sbk.run;
+                sbk.at = now();
+                return ok();
+            case 'book.turn':   if (Number (c.by) < 0) ++sbk.pu; else ++sbk.pd; return ok();
+            case 'book.opt':
+                if (c.key === 'pause') sbk.pause = Math.min (120, Math.max (0, Math.round (Number (c.value) || 0)));
+                else if (c.key === 'usual') sbk.usual = Math.min (1200, Math.max (30, Math.round (Number (c.value) || 0)));
+                else if (c.key === 'start') sbk.start = c.value === 'pick' ? 'pick' : 'button';
+                else if (c.key === 'sounds') sbk.sounds = !! c.value;
+                else return fail ('The songbook has no "' + c.key + '".');
+                bookState();
+                return ok();
+            case 'book.search':
+            {
+                const w = String (c.words || '').trim();
+                if (! w) return fail ('Type a song\u2019s name first.');
+                sbk.foundFor = w;
+                sbk.found = [[1, 1482, 4.8], [2, 311, 4.6], [3, 57, 4.1], [4, 9, 3.2]].map (([v, n, r]) => ({ t: w.replace (/\b\w/g, (ch) => ch.toUpperCase()), a: 'A pretend band', v, n, r, u: 'https://tabs.ultimate-guitar.com/tab/pretend/' + v }));
+                sbk.note = 'Found ' + sbk.found.length + ' (pretend ones: the demo is not on the internet).';
+                bookState();
+                return ok();
+            }
+            case 'book.fetch':
+            {
+                if (! /^https:\/\/(tabs|www)\.ultimate-guitar\.com\//.test (String (c.url || ''))) return fail ('That is not an Ultimate Guitar address.');
+                const title = (sbk.foundFor || 'A fetched song').replace (/\b\w/g, (ch) => ch.toUpperCase());
+                const made = bookCommand ({ op: 'book.save', id: '', title, artist: 'A pretend band', key: 'G', text: bkBody ('G', 'Found it online', 'pretend wind', 'Borrowed songs') });
+                sbk.note = made.ok ? 'Imported "' + title + '" (a pretend song: the demo is not on the internet).' : made.error;
+                bookState();
+                return made.ok ? ok (sbk.note) : made;
+            }
+            case 'book.upload': return Number (c.part) === Number (c.of) - 1 ? ok ('The demo has no drive to keep a backup\u2019s songs on. On the rig this brings in every song, folder and setlist.') : ok();
+            case 'book.own':
+                if (! x) return fail ('That song is not in the songbook any more.');
+                x.song = x.title;
+                bookState();
+                return ok ('"' + x.title + '" has a rig song of its own now (pretend: the demo keeps no files).');
+            default: return fail ('The songbook has no order "' + op + '".');
+        }
+    };
+
     rig.reset = () =>
     {
         rig.state = copy (data.state);
@@ -72,6 +310,7 @@ GR.makeDemoRig = (data) =>
         pages = { mode: 1, last: '' };
         // The expression pedal (18 Dec 2026): the demo pretends one is plugged in and not yet learned; once learned it rocks by itself.
         rig.state.exp = { there: true, set: false, toeSwitch: false };
+        bookReset();
         rig.state.rig.canOff = true;
         expd = { learning: false, since: 0 };
         // Data captured before 28 Nov 2026 has no silence choice: the guitars, known by their names, as on the rig.
@@ -502,6 +741,7 @@ GR.makeDemoRig = (data) =>
         live.pages = { line: ! pgs.on ? 'Off' : pgs.output ? 'Sending to ' + pgs.output : (pages.mode === 2 ? 'Bluetooth keyboard' : pages.mode === 3 ? 'Bluetooth MIDI and keyboard' : 'Bluetooth MIDI') + ': tablet connected' + (pages.mode === 2 ? '' : ', Songbook Pro listening'),
                        board: !! pgs.on && ! pgs.output, mode: pgs.on && ! pgs.output ? pages.mode : 0, tablet: !! pgs.on && pgs.songs !== 'rig', last: pages.last };
 
+        live.book = bookLive();
         live.bye = t < byeUntil;
         const ex = st().exp || {};
         const rock = ex.set ? 50 + 50 * Math.sin ((t - expd.since) / 1500) : -1;
@@ -1007,6 +1247,7 @@ GR.makeDemoRig = (data) =>
         if (op === 'gig.set')           { s.rig.gig = !! c.on; touch(); return ok (s.rig.gig ? 'Gig mode on: set-ups cannot be changed. Everything you play and mix with works as normal.' : 'Gig mode off: set-ups can be changed again.'); }
         if (s.rig.gig && GR.gigRefuses (op, c)) return { ok: false, error: 'Gig mode is on, so set-ups cannot be changed. Turn it off on the Rig screen first.' };
         if (op === 'feet.pick')         { feet.pickUntil = c.on ? now() + 3000 : 0; return ok(); }
+        if (op.startsWith ('book.'))    return bookCommand (c);         // the pretend songbook
         if (op.startsWith ('bring.'))   return bringCommand (c);        // the Board check: nothing else on the pretend rig changes
         if (op === 'pedal')             { pedal (c.sw, !! c.down); return ok(); }
 

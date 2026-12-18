@@ -22,6 +22,9 @@ bool GigMode::changesSetUp (const juce::String& op, const juce::var& c)
         "pages.set", "pages.mode", "pages.forget",
         // the expression pedal's learned set-up (18 Dec 2026); Shut down (rig.off) is never refused
         "exp.learn", "exp.done", "exp.swap", "exp.forget",
+        // the songbook (19 Dec 2026): deleting, importing and a song's own rig song. Words, chords, key, zoom, folders and
+        // setlists can still be changed at a gig: a request or a wrong chord cannot wait.
+        "book.remove", "book.upload", "book.own",
     };
 
     if (op.startsWith ("audio."))       // the interface, its rate and buffer, its tests

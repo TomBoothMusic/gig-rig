@@ -3,6 +3,7 @@
 #include "AudioEngine.h"
 #include "BoardInput.h"
 #include "SongBook.h"
+#include "ChordBook.h"
 
 namespace gigrig
 {
@@ -28,6 +29,8 @@ namespace gigrig
       after five seconds), a push loads the song shown, and a hold sets the loaded song's sounds afresh without
       touching the loops (Tom: the first slot to give away if a better job turns up). It needs setSongs().
       While a harmony switch is held, a turn changes that harmony's key instead (EffectsRack::turnHeldHarmonyKey, Tom 17 Dec 2026).
+      Once the songbook holds songs and is in charge (setBook; Tom, 19 Dec 2026) a turn browses the songbook's open list
+      instead, and a push opens that song there, which loads its rig song; the hold is as before.
     Guide: docs/bench-test.md, "What the knobs do". The engraving follows this list: docs/labels.md, "On the lid". */
 class BoardKnobs
 {
@@ -36,6 +39,8 @@ public:
 
     /** The song list the SONG knob works. Without one the knob says so and does nothing. */
     void setSongs (SongBook* book) noexcept     { songs = book; }
+    /** The songbook (words and chords), and whether it is in charge of the song list just now. */
+    void setBook (ChordBook* book, std::function<bool()> inCharge)      { chords = book; chordsInCharge = std::move (inCharge); }
 
     static constexpr float levelStepDb = 1.0f;          // one click of a level knob
     static constexpr float levelFloorDb = -60.0f;       // below this a level knob reads off
@@ -62,6 +67,9 @@ private:
 
     AudioEngine& engine;
     SongBook* songs = nullptr;
+    ChordBook* chords = nullptr;
+    std::function<bool()> chordsInCharge;
+    juce::String browsedChart;          // the songbook song the SONG knob is showing, empty = none
     int browsed = -1;                   // the song the SONG knob is showing, -1 = none
     double browsedAtMs = 0.0;
     std::array<bool, RigLock::numEncoders> lastUpTaken {};      // the lock took the last release of this knob

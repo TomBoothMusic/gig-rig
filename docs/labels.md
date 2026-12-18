@@ -413,6 +413,27 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 | **Ready** | Leave the start-up check and go to the Looper. |
 | **Gig mode** (card, 18 Dec 2026) and **GIG** (top bar chip) | On: nothing saved can be changed from the screens; Build and Switches are closed. Playing, faders, mutes, EQ, songs and the soundcheck controls work as normal. `docs/gig-mode.md`. Not the carry lock. |
 
+## The Book screen (the songbook)
+
+Added 19 Dec 2026 (`docs/songbook.md`).
+
+| Label | Means |
+| --- | --- |
+| **Book** | The songbook: words and chords. Tablet and phone only, not the board's screen. |
+| **☰** | Hides or shows the song column. |
+| **A · capo 2** (the key button) | The key the song sounds in, and the capo. Opens **Key** (Transpose, Capo). |
+| **Song's own** (Key, in a setlist) | Takes this setlist's own key off the song: it shows in its usual key again. |
+| **▶ Scroll**, **■ in 7**, **■ 1:20 / 3:45** | Start the auto scroll; waiting, seconds to go; scrolling, time gone and the song's time. A tap stops it. |
+| **A−**, **A+** | Smaller and bigger text, kept with the song. |
+| **‹**, **›** | Previous and next song of the list showing. |
+| **⋯** | The open song's menu: edit, key, scroll time, folders, setlist, sounds, delete. |
+| **Full** / **Rig** | Hide the rig's top bar and screen buttons / bring them back. |
+| **+ Add** | Bring songs in: write one, Ultimate Guitar, a Songbook Pro backup. |
+| **Sets** | Setlists: the songs of one gig, in order. |
+| **Folders** | Song lists for each act. A song can be in several. |
+| **ver 2**, **★ 4.8 (1482)** | In an Ultimate Guitar search: the version's number, its star rating and how many people rated it. |
+| **Sounds** | Which rig song (sounds and looper layout) opening this song loads. **Its own sounds** makes one for it. |
+
 ## A mixer channel's Order page
 
 Added 3 Dec 2026 with Rearrange (`docs/mixer.md`, "Rearranging a channel").

@@ -975,6 +975,7 @@ function askPicking()
 const tabs = [
     { id: 'looper',  label: 'Looper',  colour: '#34d27b' },
     { id: 'songs',   label: 'Songs',   colour: '#f2a93b' },
+    { id: 'book',    label: 'Book',    colour: '#f47c5a' },      // the songbook: words and chords (Tom, 19 Dec 2026; remote/book.js). Not on the board's own screen.
     { id: 'switches', label: 'Switches', colour: '#d4e157' },      // every switch's job in one place (Tom, 12 Dec 2026)
     { id: 'build',   label: 'Build',   colour: '#e879b9' },
     { id: 'effects', label: 'Effects', colour: '#c08cff' },
@@ -992,7 +993,7 @@ const gigNever = ['mix.direct', 'layout.save', 'layout.saveAs', 'layout.forget',
     'song.new', 'song.keep', 'song.program', 'song.looper', 'fx.save', 'fx.update', 'fx.add', 'fx.remove', 'fx.move', 'fx.swap', 'fx.stack', 'fx.text', 'fx.enabled',
     'mix.save', 'mix.forget', 'mix.name', 'mix.keepFx', 'mix.bank', 'mix.order', 'mix.on', 'recs.delete', 'recs.clear',
     'backup.restore', 'wifi.password', 'spare.mark', 'recover.keep', 'clock.shift', 'clock.reset', 'bright.set', 'pages.set', 'pages.mode', 'pages.forget',
-    'exp.learn', 'exp.done', 'exp.swap', 'exp.forget'];
+    'exp.learn', 'exp.done', 'exp.swap', 'exp.forget', 'book.remove', 'book.upload', 'book.own'];
 GR.gigRefuses = (op, c) => op.startsWith ('audio.') || gigNever.includes (op)
     || (op === 'mix.ch' && ['socket', 'link', 'iem'].includes (c && c.key)) || (op === 'mix.out' && ['socket', 'mono'].includes (c && c.key));
 GR.gigOn = () => !! (GR.state && GR.state.rig && GR.state.rig.gig);
@@ -1032,7 +1033,7 @@ function frame()
             h ('div', { class: 'top-right' }, howl, inMute, fohMute, warn, gig, adjRead, tempo, beat, dim, clock, GR.demo ? h ('button', { class: 'tag demo', onclick: () => GR.go ('rig') }, 'DEMO') : null)),
         h ('div', { id: 'banner', class: 'banner', hidden: true }),
         h ('main', { id: 'main' }),
-        h ('nav', { class: 'tabs', 'aria-label': 'Screens' }, tabs.map ((t) =>
+        h ('nav', { class: 'tabs', 'aria-label': 'Screens' }, tabs.filter ((t) => ! (GR.board && t.id === 'book')).map ((t) =>
             h ('button', { class: 'tab', 'data-tab': t.id, style: { '--place': t.colour }, onclick: () => GR.go (t.id, true) },
                 h ('span', { class: 'tab-ico ico-' + t.id }), h ('span', { text: t.label })))),
         h ('div', { id: 'sheets' }),
@@ -1461,6 +1462,7 @@ GR.start = () =>
     window.addEventListener ('resize', setRail);
 
     GR.ui.tab = GR.recall ('tab', 'looper');
+    if (GR.board && GR.ui.tab === 'book') GR.ui.tab = 'looper';      // the songbook is for the tablet and phone, not the board's own screen
     if (! tabs.some ((t) => t.id === GR.ui.tab)) GR.ui.tab = 'looper';
     // Never start on the Switches screen: there the feet only pick a switch, and a screen that came back there after
     // a restart would leave the board's switches doing nothing on stage (12 Dec 2026).

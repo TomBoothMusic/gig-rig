@@ -287,6 +287,11 @@ public:
         Tom's shared memories do. The entry already loaded only has its sounds set afresh. */
     void programChange (int program, const juce::String& from);
 
+    /** A song picked in the songbook inside the rig (ChordBook.h, 19 Dec 2026): the entry it names, else the one that
+        carries its program number, else the general set-up, exactly as a program change from Songbook Pro did. The entry
+        already loaded keeps its loops and has its sounds set afresh; another waits for the loops as choose() does. */
+    void chooseFromBook (const juce::String& entryName, int program, const juce::String& from);
+
     /** Writes the loaded song's file from the chains as they stand: for each chain that is on,
         the presets it was built from plus what was changed since, and the switches. */
     juce::String keepForCurrent();

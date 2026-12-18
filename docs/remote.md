@@ -604,6 +604,15 @@ to toe twice, click its toe switch once or twice, press Done. The line says what
 - State `exp` (`there`, `set`, `toeSwitch`); live `exp` (`learning`, `line`, `pos`, `toe`). Orders `exp.learn`, `exp.done`,
   `exp.swap`, `exp.forget` and `exp.move` (sets where the pedal stands from afar; table below). Checks: `src/ExpressionSelfTest.cpp` (part `pedal`).
 
+## The Book screen (19 Dec 2026)
+
+The songbook: words and chords for a tablet stood upright or a phone, in place of Songbook Pro. **`docs/songbook.md` is its
+guide.** Its button is left off the board's own screen. State `book` (`songs`, `folders`, `sets`, the list showing as `list`,
+`listName` and `ids`, the open song `cur`, the choices `pause`, `usual`, `start`, `sounds`, and the last search's `found`);
+live `book` (`id`, `v`, the scroll's `run` and `t`, the page turn counts `pd` and `pu`, `busy`, `note`). The open song itself
+is asked for with `book.get` when live `id` or `v` changes. **Full** hides the page's top bar and screen buttons
+(`html.book-full`), so the warning chips are not seen there: the board's screen still shows them.
+
 ## Shut down (18 Dec 2026)
 
 Tom's ask (his desks have it): switching the rig off at the wall must never cut the computer off mid-run. The Rig screen's
@@ -867,6 +876,22 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `bring.report` | Answers with the Board check's part of the report in `note` |
 | `pages.forget` | The page turner forgets the tablet it is paired with. Refused unless the rig's own page turner is connected |
 | `exp.move` | `pos` 0 (heel) to 100 (toe): moves the expression pedal as a foot would (blend, wah, the BASS switch's guitar), with or without a pedal learned. Answers the `pos` the rig now has. So Claude on the rig can test with nobody at the board. Refused while locked |
+| `book.pick` | `id`: opens that song of the songbook, and loads its sounds unless that is switched off (`docs/songbook.md`) |
+| `book.step` | `by` 1 or -1: the next or previous song of the list showing |
+| `book.list` | `kind` (`all`, `folder`, `set`) and `name`: which songs the song column lists |
+| `book.get` | `id` (empty = the open song): the answer's `chart` holds the song's details, its text and its `lines` with the chords already moved |
+| `book.save` | `id` (empty = a new song) and any of `title`, `artist`, `key`, `text`, `transpose`, `capo`, `seconds`, `zoom`, `pause`, `program`, `song`. The answer's `book.id` is the song's id, which changes with its title |
+| `book.remove` | `id`: moves the song's file to the songbook's Deleted folder. Refused in gig mode |
+| `book.folder` | `do`: `add`, `rename` (`name`, `to`), `remove` (`name`), `put` (`id`, `name`, `on`) |
+| `book.setKey` | `id`, and `transpose` and/or `capo` (0 to 11): the song's key in the setlist that is open, for that setlist only. `own: true` takes it off. Refused when no setlist holding the song is open |
+| `book.set` | `do`: `save` (`name`, `date`, `ids`, `was`), `add` (`name`, `id`), `remove` (`name`) |
+| `book.scroll` | `do`: `start`, `stop` or `toggle` the auto scroll |
+| `book.turn` | `by` 1 or -1: a page down or up on every screen showing the song |
+| `book.opt` | `key` (`pause`, `usual`, `start`, `sounds`) and `value`: the songbook's own choices |
+| `book.upload` | A Songbook Pro backup in pieces: `part`, `of`, `data` (base64, at most 240 KB a piece), `replace`. The last piece's note says what came across. Refused in gig mode |
+| `book.search` | `words`: looks for a song on Ultimate Guitar; the versions found arrive in state `book.found` |
+| `book.fetch` | `url`: fetches one song from Ultimate Guitar (only that site's own addresses) and adds it |
+| `book.own` | `id`: gives the song a rig song of its own, copied from what is loaded now. Refused in gig mode |
 | `exp.learn` | Starts learning the expression pedal (rock it, click its toe switch). Refused on a rig with no pedal input |
 | `exp.done` | Ends Learn and keeps what it found; answers with the line in `note`. Refused when Learn is not running |
 | `exp.swap`, `exp.forget` | Turns the pedal's heel and toe round; forgets the pedal and its toe switch. Both saved. Refused while learning or with no pedal |

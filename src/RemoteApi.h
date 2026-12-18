@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ChordBook.h"
 #include "PageTurner.h"
 #include "Recovery.h"
 #include "BoardCheck.h"
@@ -61,6 +62,9 @@ public:
 
     /** The page turner (Songbook Pro's pages and songs), owned by the window. Unset, the page shows it as off. */
     void setPageTurner (PageTurner* p) noexcept          { pages = p; }
+
+    /** The songbook inside the rig (words and chords; docs/songbook.md), owned by the window. Unset, the page shows none. */
+    void setChordBook (ChordBook* b) noexcept            { chordBook = b; }
 
     /** The expression pedal (Learn, Swap, Forget from the Tools screen; 18 Dec 2026), owned by the window. Unset, the page shows none. */
     void setExpression (ExpressionInput* e) noexcept     { expPedal = e; }
@@ -126,6 +130,10 @@ private:
     juce::String doBoardCheck (const juce::String& op, const juce::var& c, juce::var& answer);
     juce::var boardCheckJson();
     PageTurner* pages = nullptr;
+    ChordBook* chordBook = nullptr;
+    juce::var bookJson();
+    juce::var bookLive();
+    juce::String doBook (const juce::String& op, const juce::var& c, juce::var& answer);
     ExpressionInput* expPedal = nullptr;
     struct Bye { std::atomic<bool> on { false }; juce::CriticalSection lock; juce::String failed; };
     std::shared_ptr<Bye> bye = std::make_shared<Bye>();     // shared with the thread that asks the system, which may outlive the page's answer

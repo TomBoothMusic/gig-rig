@@ -77,7 +77,14 @@ MainComponent::MainComponent()
 
                 juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this), action]
                 {
-                    if (safe != nullptr)
+                    if (safe == nullptr)
+                        return;
+
+                    // The songbook inside the rig takes the PAGE switch once it holds songs, unless the page turner for
+                    // Songbook Pro on a tablet is switched on (docs/songbook.md, "The PAGE switch").
+                    if (safe->bookInCharge())
+                        safe->remoteApi.boardKnob (safe->chordBook.foot (action));
+                    else
                         safe->pageTurner.turn (action);
                 });
                 return;
@@ -169,6 +176,7 @@ MainComponent::MainComponent()
         }
     };
     boardKnobs.setSongs (&songBook);
+    boardKnobs.setBook (&chordBook, [this] { return bookInCharge(); });
     boardKnobs.onAdjust = [this] (int clicks, bool push) { remoteApi.boardAdjust (clicks, push); };
 
     // The drive-stepping switches (3 Dec 2026): the rack does not know the presets, so the song book swaps the drive preset.
@@ -347,6 +355,10 @@ MainComponent::MainComponent()
 
     switchScreens.songsAround = [this]
     {
+        // the songbook in charge: PAGE with FX D and FX E steps its open list, so their screens name its songs
+        if (bookInCharge())
+            return std::pair<juce::String, juce::String> { chordBook.titleOf (chordBook.neighbour (-1)), chordBook.titleOf (chordBook.neighbour (1)) };
+
         const int at = songBook.currentIndex(), n = songBook.numEntries();
         return std::pair<juce::String, juce::String> { at > 0 && at - 1 < n ? songBook.entry (at - 1).shown() : juce::String(),
                                                        at + 1 < n ? songBook.entry (at + 1).shown() : juce::String() };
@@ -368,6 +380,12 @@ MainComponent::MainComponent()
             songBook.choose (to, from);
     };
     pageTurner.onBoardNotHeard = [this] { devicePanel.listenAgain(); };
+
+    // The songbook inside the rig (docs/songbook.md): a song picked there loads its sounds and looper layout, as a program
+    // change from Songbook Pro did; a song with neither a rig song nor a program number uses the general set-up.
+    chordBook.onPick = [this] (const Chart& c, const juce::String& why) { songBook.chooseFromBook (c.song, c.program, "the songbook: " + c.title + " (" + why + ")"); };
+    remoteApi.setChordBook (&chordBook);
+    engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + chordBook.reportText(); };
     remoteApi.setPageTurner (&pageTurner);
     remoteApi.setExpression (&expression);
 

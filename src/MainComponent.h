@@ -24,6 +24,7 @@
 #include "SongsPanel.h"
 #include "StrobeTuner.h"
 #include "SwitchScreensPanel.h"
+#include "ChordBook.h"
 #include "PageTurner.h"
 #include "Recovery.h"
 #include "HealthLog.h"
@@ -70,6 +71,10 @@ private:
     EffectsPanel effectsPanel { engine };
     MixerPanel mixerPanel { engine };
     AmpCapturePanel ampPanel { engine };
+    /** The songbook inside the rig runs the song list (PAGE switch, SONG knob, FX D and E's screens) once it holds songs,
+        unless the page turner for Songbook Pro on a tablet is switched on. */
+    bool bookInCharge() const       { return ! pageTurner.settings().on && chordBook.numCharts() > 0; }
+    ChordBook chordBook { ChordBook::defaultFolder(), ChordBook::defaultSettingsFile() };   // the songbook inside the rig: words and chords (docs/songbook.md)
     PageTurner pageTurner;                                  // Songbook Pro's pages and songs from the PAGE switch (docs/page-turner.md); off until switched on
     RemoteApi remoteApi { engine, pedal, songBook };        // the remote screen (docs/remote.md): what a phone or tablet can see and do
     RemoteServer remoteServer { remoteApi };                // off until the Remote screen tab switches it on

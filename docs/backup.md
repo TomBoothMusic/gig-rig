@@ -10,6 +10,8 @@ or a power cut or a bad change spoils something, one press on a USB stick gets h
 
 ## What a backup holds
 
+- **The songbook** (19 Dec 2026): every song's words and chords, the folders and the setlists live in `Documents/GigRig/Songbook`, so they are in every backup and come back with a restore (`docs/songbook.md`).
+
 - Everything in `Documents/GigRig` **except** `Recordings`, `Break music`, `Test takes`, `Amp captures` and `Backups`.
   Those are big, and are kept some other way: recordings copy to USB from the Recordings page, and the other three
   are Tom's own files he has elsewhere. Songs, effect presets, effect captures, amp models, response files, kick

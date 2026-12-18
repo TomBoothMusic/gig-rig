@@ -55,7 +55,7 @@ xvfb-run -a build/GigRig_artefacts/Release/GigRig --self-test result.txt
 ```
 
 The whole self-test takes a few minutes. While working on one part,
-`GIGRIG_SELFTEST_ONLY=break` (or `bass`, `pedal`, `tuner`, `remote`, `looper`, `feet`, `mixer`, `hands`, `setlist`, `stomps`, `race`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`) in front of the
+`GIGRIG_SELFTEST_ONLY=break` (or `bass`, `pedal`, `tuner`, `remote`, `looper`, `feet`, `mixer`, `hands`, `setlist`, `stomps`, `race`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`, `book`) in front of the
 last line runs only that part's checks. CI always runs all of them.
 
 **The sound thread's watch** (18 Dec 2026, `src/RtWatch.h`; `docs/handover.md`, "The audio thread" and "1d"): add `-DGIGRIG_RT_WATCH=ON`
@@ -147,6 +147,29 @@ what songs without lines of their own use. Program changes from Songbook Pro loa
 Logic in `src/SongBook.*` (no screen, checked by `src/SongSelfTest.cpp`), screen in
 `src/SongsPanel.*`. The words used in song files (chain, effect, setting and switch-action
 names) are saved on Tom's disk: never rename them, only add.
+
+## The songbook
+
+Built 19 Dec 2026 (Tom's ask: nearly everything Songbook Pro does, inside the rig; **not tried by Tom until he says so**).
+**`docs/songbook.md` is the guide. Keep it true.** Words and chords on the page's **Book** screen (`remote/book.js`; a tablet
+stood upright first, a phone second, **never the board's own screen**), in place of Songbook Pro. All the thinking is
+`src/ChordBook.*` (no screen, no sound; checks `src/ChordBookSelfTest.cpp`, part `book`): song files in ChordPro, chords moved
+by transpose less capo, folders, setlists, the auto scroll's clock (the rig's, so every screen scrolls together), a Songbook
+Pro backup import and an Ultimate Guitar search and import. **Not `SongBook`** (the rig's sounds and looper layouts): a chart
+names one of those by name or program number, or neither (the general set-up), and picking it goes through
+`SongBook::chooseFromBook`. The PAGE switch, the SONG knob and the FX D / FX E screens' names follow the songbook when it
+holds songs and the page turner is off (`MainComponent::bookInCharge`; Tom, 19 Dec 2026). The scroll starts when a song opens
+(his pick). **A song's key in a setlist is that setlist's alone** (`book.setKey`, setlist file lines `transpose =` / `capo =`
+under a song, never rename): it must never change the song's own file, and no other list shows it (checks). Rules:
+
+- **Never commit a real song's words or one of Tom's charts.** Checks and the demo use made-up songs only.
+- The folder `Documents/GigRig/Songbook`, its file names, the `x_rig_*` directives, the setlist lines and `songbook.txt`'s
+  words are on Tom's disk: never rename, only add (the list is at the top of `src/ChordBook.h`).
+- **The web fetch takes only an https address on Ultimate Guitar's own two hosts** (`ChordBook::webAddressAllowed`), handed
+  to `curl` as one argument through `launch::run` on its own thread. Never weaken it; the page never names a program.
+- **The Ultimate Guitar half has never met the real site** (written from the page layout as known, checked on a made-up
+  page): mend `chartFromWebPage` / `resultsFromSearchPage` when the W1 shows otherwise.
+- Deleting moves a file to `Songbook/Deleted`: nothing is destroyed. Gig mode refuses `book.remove`, `book.upload`, `book.own`.
 
 ## The mixer
 

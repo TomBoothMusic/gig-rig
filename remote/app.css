@@ -93,7 +93,7 @@ main { grid-area: main; overflow-y: auto; overflow-x: hidden; min-height: 0; -we
 .btn.tiny { min-height: 34px; padding: 4px 10px; font-size: 13px; }
 .btn:disabled { opacity: .4; }
 
-input[type=text], input[type=number], input[type=search], select, textarea {
+input[type=text], input[type=number], input[type=search], input[type=url], input[type=date], select, textarea {
     min-height: var(--tap); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; max-width: 100%; font-size: 16px; }
 select { width: 100%; }
 .field { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 13px; min-width: 0; }
@@ -1950,3 +1950,88 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 /* ---- gig mode (18 Dec 2026, docs/gig-mode.md): its chip, and Build and Switches shut ---- */
 .tag.gig-chip { background: #2a3a2a; color: #9be59b; border: 1px solid #4f8f4f; font-weight: 800; letter-spacing: .06em; }
 .tab.gig-shut { opacity: .3; }
+
+/* ---- the songbook (remote/book.js, docs/songbook.md; Tom, 19 Dec 2026): words and chords for a tablet stood upright,
+   the song list in a narrow column down the left, and a phone as the spare. "Full" (html.book-full) takes the rig's own
+   bars away so the song has the whole screen; a lost connection's banner still shows. Looks only. ---- */
+.ico-book { --m: linear-gradient(90deg, #000 0 10px, transparent 10px 12px, #000 12px 22px); border-radius: 2px; }
+#app[data-screen="book"] main { overflow: hidden; }
+html .screen.book { padding: 0; max-width: none; height: 100%; flex-direction: row; gap: 0; position: relative; display: flex; }
+html.book-full #app { grid-template: "banner" auto "main" 1fr / minmax(0, 1fr); }
+html.book-full .top, html.book-full .tabs { display: none; }
+
+.bk-list { flex: none; width: 172px; display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--line);
+           padding-left: env(safe-area-inset-left, 0px); }
+.bk-list.shut { display: none; }
+.bk-which, .bk-search { margin: 6px 6px 0; min-height: 34px; padding: 4px 6px; font-size: 13px; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+.bk-rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-top: 6px; border-top: 1px solid var(--line); -webkit-overflow-scrolling: touch; }
+.bk-row { display: flex; align-items: baseline; gap: 5px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+          border-left: 3px solid transparent; padding: 8px 6px 8px 5px; font-size: 13px; line-height: 1.2; }
+.bk-row span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-row i { flex: none; font-style: normal; color: var(--muted); font-size: 11px; min-width: 1.4em; text-align: right; font-variant-numeric: tabular-nums; }
+.bk-row small { flex: none; color: var(--muted); font-size: 11px; }
+.bk-row.on { background: color-mix(in srgb, var(--place) 24%, var(--panel2)); border-left-color: var(--place); font-weight: 700; }
+.bk-listfoot { display: flex; gap: 4px; padding: 6px; border-top: 1px solid var(--line); padding-bottom: max(6px, env(safe-area-inset-bottom, 0px)); }
+.bk-listfoot .btn { flex: 1 1 0; min-width: 0; padding-left: 2px; padding-right: 2px; font-size: 12px; }
+
+.bk-main { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.bk-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px var(--gut-r) 6px 8px; background: var(--panel); border-bottom: 2px solid color-mix(in srgb, var(--place) 70%, transparent);
+          padding-top: max(6px, env(safe-area-inset-top, 0px)); }
+html:not(.book-full) .bk-bar { padding-top: 6px; }
+.bk-bar .btn { flex: none; min-height: 38px; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+.bk-bar .bk-ico { min-width: 36px; padding-left: 4px; padding-right: 4px; font-size: 16px; }
+.bk-title { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.bk-title b, .bk-title small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-title b { font-size: 16px; } .bk-title small { color: var(--muted); font-size: 12px; }
+.bk-key { color: var(--accent); font-weight: 700; }
+.bk-scroll { min-width: 86px; font-variant-numeric: tabular-nums; }
+.bk-scroll.on { background: var(--play); border-color: var(--play); color: #06210f; font-weight: 700; }
+.bk-rig { color: var(--muted); }
+
+.bk-chart { --zoom: 1; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 12px var(--gut-r) 0 16px; font-size: calc(17px * var(--zoom)); line-height: 1.25;
+            -webkit-overflow-scrolling: touch; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; }
+.bk-page { padding-bottom: 45vh; }
+.bk-line { display: flex; flex-wrap: wrap; align-items: flex-end; margin: 0 0 .28em; }
+.bk-line.plain { margin-bottom: .12em; }
+.bk-line.chorus { border-left: 3px solid color-mix(in srgb, var(--place) 70%, transparent); padding-left: .55em; }
+.bk-seg { display: inline-flex; flex-direction: column; white-space: pre; }
+.bk-ch { color: var(--accent); font-weight: 700; font-size: .94em; padding-right: .45em; line-height: 1.15; }
+.bk-tx { line-height: 1.2; }
+.bk-head { margin: .9em 0 .3em; font-size: .78em; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--place); }
+.bk-head:first-child { margin-top: 0; }
+.bk-tab { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: .72em; white-space: pre; overflow-x: auto; color: var(--muted); line-height: 1.2; }
+.bk-blank { height: .7em; }
+.bk-empty { margin: 18vh auto 0; max-width: 420px; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; font-size: 15px; }
+
+/* a phone, or a very narrow window: the list lies over the song, and the bar takes two rows */
+@media (max-width: 699px) {
+    .bk-list { position: absolute; z-index: 6; left: 0; top: 0; bottom: 0; width: min(80vw, 290px); box-shadow: 6px 0 24px rgba(0, 0, 0, .55); }
+    .bk-row { font-size: 15px; padding-top: 11px; padding-bottom: 11px; }
+    .bk-shade { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, .5); }
+    .bk-bar { flex-wrap: wrap; row-gap: 5px; padding-left: max(6px, env(safe-area-inset-left, 0px)); }
+    .bk-title { flex: 1 1 calc(100% - 120px); order: 1; }
+    .bk-bar > :first-child { order: 0; } .bk-rig { order: 2; } .bk-bar::before { content: ''; order: 3; flex: 0 0 100%; height: 0; margin-top: -5px; }
+    .bk-bar > .btn:not(:first-child):not(.bk-rig) { order: 4; flex: 1 1 0; }
+    .bk-bar > .bk-scroll, .bk-bar > .bk-key { flex: 2.2 1 0 !important; min-width: 0; font-size: 12px; }
+    .bk-chart { padding-left: 12px; font-size: calc(15px * var(--zoom)); }
+}
+
+/* the songbook's sheets */
+.bk-step { padding: 6px 0; } .bk-step .row { gap: 8px; align-items: center; }
+.bk-fig { min-width: 7.5em; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bk-edit-top { gap: 8px; align-items: flex-end; }
+.bk-text { width: 100%; min-height: 46vh; resize: vertical; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px;
+           font: 14px/1.35 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; white-space: pre; overflow: auto; }
+.sheet input[type=file] { font-size: 14px; padding: 8px 0; }
+.bk-tick { padding: 7px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); gap: 10px; align-items: center; }
+.bk-menu { display: flex; flex-direction: column; gap: 8px; } .bk-menu .btn, .bk-wide { width: 100%; text-align: left; justify-content: flex-start; }
+.bk-pick, .bk-setrows, .bk-found { display: flex; flex-direction: column; max-height: 48vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; margin: 8px 0; }
+.bk-pickrow, .bk-foundrow, .bk-setopen { display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: 0; padding: 10px; min-height: var(--tap); }
+.bk-pickrow, .bk-foundrow, .bk-setrow { border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.bk-pickrow span, .bk-foundrow .grow, .bk-setopen { flex: 1 1 auto; min-width: 0; }
+.bk-pickrow small, .bk-foundrow small, .bk-setopen small { color: var(--muted); display: block; }
+.bk-pickrow.in { background: color-mix(in srgb, var(--ok) 16%, transparent); }
+.bk-setopen { flex-direction: column; align-items: flex-start; gap: 2px; }
+.bk-setrow { display: flex; align-items: center; gap: 6px; padding: 4px 8px; }
+.bk-num { color: var(--muted); min-width: 1.6em; text-align: right; font-variant-numeric: tabular-nums; }
+.bk-stars { flex: none; color: var(--accent); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
