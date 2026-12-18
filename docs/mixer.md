@@ -1095,6 +1095,55 @@ level, EQ and delay, and one hand still turns the whole room up, down or off.
 - **The report** has a line **FOH fader** with the level and whether it is muted.
 - **Not tried at a gig until Tom says so.**
 
+### Festival direct outs (18 Dec 2026)
+
+Tom's ask: at a festival the sound crew wants each source on its own line, mixed their way. His
+five: vocal, acoustic, electric, bass and stomp. The rig has four XLR outputs and two headphone
+sockets, so the usual layout is the **main mix mono on Out 1** (or no main at all if the crew
+takes everything), **directs on Out 2, Out 3 and Out 4**, and **two more on the IEM 2 jack**
+through a split lead (one stereo jack to two plugs: left = IEM 2 L, right = IEM 2 R).
+
+- **What a direct out carries.** That one channel alone: its source **after its effects and
+  Trim, with its loops**, and none of the mixer: no fader, no mute, no gate, EQ or compressors
+  on the channel, no reverbs or delays of the mixer (Tom: "effects and loops, no mixer"). It is
+  the old sound-crew tap, so the tuner still silences a guitar there while he tunes, and Mute
+  inputs silences it too. **Loops are recorded after the channel's own processing** (27 Nov
+  2026), so a loop keeps whatever gate, EQ or compressor the channel had when it was recorded:
+  switch those off in a festival act if the crew should get them dry (Tom, 18 Dec 2026: fine,
+  "leaving the mixer turned on but turning off the processing").
+- **Its level** is the channel's **Gain** and **Trim** and nothing else (Tom: as close to the raw
+  instrument as he can get, plus his effects). There is no separate level for a direct out.
+- **Where it is set.** A channel's **Input** page, **Direct**: Off, or one of Out 1 to Out 4,
+  IEM 1 L, IEM 1 R, IEM 2 L, IEM 2 R. Each choice says what is on that socket now. One socket
+  per channel, one channel per socket. Not offered on an IEM channel (it copies a voice: give
+  the voice's own channel the direct).
+- **One socket, one signal.** The main mix keeps its socket: a direct on it is refused (put the
+  main on one socket first, its **To** on the Level page). A wedge or fill on the socket goes to
+  none. Put a wedge or fill back on that socket later and the direct comes off (the latest
+  choice wins).
+- **The headphone sockets.** A direct on either side of an in-ear jack takes that **In-ears**
+  output off the jack (its page says "Off: Direct") until the direct is taken off again; its
+  monitor is then a wedge as before. **The level on a headphone socket is the Scarlett's own
+  knob for it**, which is inside the box: set the IEM 2 knob once with the crew (start about
+  three quarters up and let them trim) and leave it. The headphone sockets are unbalanced: a
+  short lead into the stage box or a DI is fine; a long run may hum.
+- **What is saved.** The **venue** (file section `[direct outs]`, keys `out 1` to `out 4`,
+  `iem 1 l`, `iem 1 r`, `iem 2 l`, `iem 2 r`, each a channel number or `none`: on Tom's disk,
+  never rename). Make a "Festival" venue once. **A venue saved without the section (every venue
+  saved before 18 Dec 2026) has no direct outs**, so loading an ordinary venue takes them all
+  off and puts In-ears 2 back. The rig's own memory keeps them through a restart.
+- **Only on the rig's own sockets.** On the test interface (the CQ) they are kept but do
+  nothing, and the old per-channel **Direct out** on the laptop's Mixer tab (a CQ return, act
+  key `direct=`) is obeyed there as before. **On the rig's sockets that old one is never heard**:
+  it named a CQ return, which here would add a channel on top of a wedge or the in-ears.
+- **The report** has a line **Direct outs** (each socket and its channel, or none), each
+  channel's line says DIRECT OUT on its socket, and a warning names a direct that sends nothing
+  (its channel off, or the main mix on its socket).
+- **Checks** (part `mixer`): none to start and nothing changes; on the test interface no sample
+  changes; the channel arrives alone at full level and its fader, mute and EQ change nothing on
+  it, to the sample; In-ears 2 leaves its jack and comes back; kept with the venue and the
+  memory. Remote checks for `mix.direct`. **Not tried on the Scarlett until Tom says so.**
+
 ### Mute inputs: for a set break (5 Dec 2026)
 
 Tom's ask: one control that silences the microphones, the instruments and the stomp while the

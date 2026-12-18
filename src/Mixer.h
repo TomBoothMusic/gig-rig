@@ -85,6 +85,10 @@ constexpr float gainNotSet = -1.0f;     // MixChannelSetup::gainDb: this channel
 constexpr int instNotSet = -1;          // MixChannelSetup::inst: this channel's socket has never been set to Line or Inst from the rig
 constexpr float mixOffDb = -90.0f;      // a fader or send at or below this is off
 inline std::array<float, numMixFills> fillSendsOff() noexcept   { std::array<float, numMixFills> a; a.fill (mixOffDb); return a; }
+/** The rig's eight output signals a festival direct out can take (MixerSetup::directOut): Out 1 to Out 4, then IEM 1 L, IEM 1 R,
+    IEM 2 L, IEM 2 R. */
+constexpr int numDirectSockets = 8;
+inline std::array<int, numDirectSockets> noDirectOuts() noexcept  { std::array<int, numDirectSockets> a; a.fill (-1); return a; }
 
 /** Where each block sits in a channel's processing (MixChannelSetup::strip). */
 constexpr int stripGate = 0, stripEnhancer = 1, stripWarmth = 2, stripEq = 3, stripComp = 4, stripInsert = 5, stripOpto = 6, numStripBlocks = 7;
@@ -286,6 +290,15 @@ struct MixerSetup
         and both fills, never a monitor or the in-ears. It has no processing: it is each of those outputs' own level
         moved by this much, so their balance stays. Saved with the venue. */
     float fohDb = 0.0f;
+    /** Festival direct outs (Tom, 18 Dec 2026; docs/mixer.md, "Festival direct outs"): for each of the rig's eight output
+        signals (numDirectSockets: Out 1 to Out 4, IEM 1 L to IEM 2 R), the channel (0-based) whose sound alone leaves there
+        for a sound crew, or -1. A channel is on one socket at most. Its sound is the channel's source after its effects and
+        Trim, with its loops, and none of the mixer's own processing, fader, reverbs or delays (the same tap as the old
+        per-channel direct out). Only used on the rig's own sockets (Mixer::mainLocked); SAVED WITH THE VENUE, and a venue
+        without them (every venue saved before that day) has none, so they are off until a festival venue is loaded.
+        Never on a socket the main mix is on; a monitor or fill on a direct's socket is on none; a direct on either side of
+        an in-ear socket takes that In-ears output off its pair until the direct is taken off again. */
+    std::array<int, numDirectSockets> directOut = noDirectOuts();
 };
 
 /** Stereo channels (7 Dec 2026, Tom: any channel goes stereo by choosing its two sockets, whatever sits beside it). The channel
@@ -406,6 +419,19 @@ public:
     juce::String setRigSocket (int o, int socket);
     /** Whether the main mix is on that one of the rig's sockets (0 to 3), so no other output can be put there. */
     bool mainHoldsRigSocket (int socket) const noexcept;
+    /** Festival direct outs (Tom, 18 Dec 2026; MixerSetup::directOut): puts channel c's direct out on socket 0 to 7 (Out 1 to
+        Out 4, IEM 1 L to IEM 2 R), or takes it off every socket with socket -1. A socket the main mix is on is refused (an error
+        text comes back, nothing moves); a monitor or fill on the socket goes to none; another channel's direct there is taken
+        off; this channel leaves any other socket. It changes the venue. Kept whatever the interface, heard only on the rig's
+        own sockets. */
+    juce::String setDirectOut (int c, int socket);
+    /** The socket (0 to 7) channel c's festival direct out is on as saved, or -1. */
+    int directSocketOf (int c) const noexcept;
+    /** The channel whose festival direct out is heard on socket s right now (on the rig's sockets, not under the main mix), or -1. */
+    int directHeardOn (int s) const noexcept;
+    /** Where channel c's direct out leaves now, 0-based return or -1: the festival direct out on the rig's own sockets, the
+        old per-channel directReturn on the test interface. */
+    int directReturnNow (int c) const noexcept;
     void setAll (const MixerSetup&);
     /** A new order for a channel's blocks (Rearrange) is never heard at once: it runs silently beside the
         old one for reorderWarmSeconds, so its compressors and gates have settled, then takes over in a

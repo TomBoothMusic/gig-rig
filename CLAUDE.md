@@ -207,6 +207,12 @@ key `link` (this channel + the next; refused next to an in-ear channel). **Tom's
 (`MixOutputSetup::preFader` false; the new key `sends=pre|post` is obeyed, the old `prefader=` line is still written for older builds but no longer read, so
 a set-up saved before reads as Post); (the "Spare 1 and Spare 2" mixes and `Mixer::placeFills` of that night are gone: those two outputs are In-ears 1 and 2, above; the keys `fill3=`, `fill4=` and `fillsplaced=` are still read and written, never rename); **a stereo channel is one strip** (since the evening of 7 Dec ANY channel but an in-ear one: its right side is carried by a spare channel not in use, `MixChannelSetup::linkTo`, `stereoRightOf`/`stereoLeftOf`, act key `stereowith=` with `link=` left 0 for older builds, never rename; **never look for a pair at c + 1 or c - 1 again, and making a channel stereo must not change the channels beside it** (checks); the page never draws a
 `linked` channel: `shownChannel`; L from / R from on the left side's Input page; inside it is still the linked pair).
+**Festival direct outs** (Tom, 18 Dec 2026; `docs/mixer.md`, "Festival direct outs"; **not tried on the Scarlett until Tom says so**): `MixerSetup::directOut`, one
+channel (or -1) per output signal (Out 1 to 4, IEM 1 L to IEM 2 R), `Mixer::setDirectOut`, order `mix.direct`, page **Direct** on a channel's Input page. The old tap
+(after effects and Trim, with loops, no mixer). **Saved with the venue** (`[direct outs]`, keys `out 1` ... `iem 2 r`, words `none`: never rename); **a venue without the
+section has none**. Never on the main mix's socket (`directHeardOn`); a wedge or fill there goes to none and a later one takes it back; a direct on an in-ear jack takes
+that In-ears output off it (`settledRigSocket`). Locked only: **on the rig's sockets the old per-channel `directReturn` (a CQ return) is never heard** (`directReturnNow`);
+**unlocked, a festival direct changes no sample** (checks, part `mixer`).
 **Rearrange** (3 Dec 2026, Tom's end-of-project goal): a channel's blocks can run in another order (`MixChannelSetup::order`,
 key `order=` written only when not standard, so old files and the standard order are untouched). The strip stays in its fixed
 places; a new order warms up on a second pair of chains and fades across (`Mixer::reorderWarmSeconds`): no click, no swell (checks).

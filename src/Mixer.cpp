@@ -256,6 +256,31 @@ namespace
         t << "[" << fohSection << "]\nlevel=" << num (s.fohDb) << "\n";
     }
 
+    /** Festival direct outs (Tom, 18 Dec 2026; MixerSetup::directOut), kept with the VENUE: for each of the rig's eight output
+        signals the channel whose sound alone leaves there, or none. THE SECTION NAME, THE KEYS AND THE WORD "none" ARE ON TOM'S
+        DISK: never rename them. A venue always writes it; a venue without it (saved before that day) has no direct outs. */
+    const char* const directSection = "direct outs";
+    const char* const directKeys[numDirectSockets] = { "out 1", "out 2", "out 3", "out 4", "iem 1 l", "iem 1 r", "iem 2 l", "iem 2 r" };
+
+    bool anyDirectOut (const MixerSetup& s)
+    {
+        for (const int c : s.directOut)
+            if (c >= 0)
+                return true;
+
+        return false;
+    }
+
+    void writeDirectOuts (juce::String& t, const MixerSetup& s)
+    {
+        t << "[" << directSection << "]\n";
+        for (int k = 0; k < numDirectSockets; ++k)
+        {
+            const int c = s.directOut[(size_t) k];
+            t << directKeys[k] << "=" << (c >= 0 && c < numMixChannels ? juce::String (c + 1) : juce::String ("none")) << "\n";
+        }
+    }
+
     /** The Recording tab's own settings: which mixes are written, and the recording mix's level, EQ and limiter. */
     void writeRecord (juce::String& t, const MixRecordSetup& s)
     {
@@ -368,7 +393,7 @@ namespace
         return juce::String (d) + " " + months[m - 1] + " " + juce::String (y);
     }
 
-    enum Parts { channelParts = 1, fxParts = 2, mainPart = 4, monitorParts = 8, socketParts = 16, recordParts = 32, rigSocketPart = 64 };
+    enum Parts { channelParts = 1, fxParts = 2, mainPart = 4, monitorParts = 8, socketParts = 16, recordParts = 32, rigSocketPart = 64, directPart = 128 };
 
     /** Reads the sections a file has into 's' (what a file leaves out stays as it was). Returns the parts it found. */
     int readInto (MixerSetup& s, const juce::String& text, int wanted)
@@ -487,6 +512,27 @@ namespace
                         const int n = word.getIntValue();
                         s.output[(size_t) o].rigSocket = word == "none" ? -1 : n >= 1 && n <= numRigSockets ? n - 1 : rigSocketUsual;
                     }
+            }
+            else if (sec.name == directSection && (wanted & mainPart) != 0)
+            {
+                // Festival direct outs come with the venue (Tom, 18 Dec 2026). Anything not a channel number is none; a channel
+                // named twice keeps its first socket.
+                found |= directPart;
+                s.directOut = noDirectOuts();
+
+                for (int k = 0; k < numDirectSockets; ++k)
+                {
+                    const int c = sec.values[directKeys[k]].trim().getIntValue() - 1;
+                    if (c < 0 || c >= numMixChannels)
+                        continue;
+
+                    bool already = false;
+                    for (int j = 0; j < k; ++j)
+                        already = already || s.directOut[(size_t) j] == c;
+
+                    if (! already)
+                        s.directOut[(size_t) k] = c;
+                }
             }
             else if (sec.name == fohSection && (wanted & mainPart) != 0)
             {
@@ -926,7 +972,7 @@ void Mixer::pushChannel (int c, bool first)
 
     a.socket.store (s.socket);
     a.record.store ((int) s.record);
-    a.direct.store (s.directReturn);
+    a.direct.store (directReturnNow (c));
     a.trim.store (juce::Decibels::decibelsToGain (s.trimDb));
     a.fader.store (gainOf (s.faderDb));
     a.pan.store (s.pan);
@@ -1463,8 +1509,16 @@ int Mixer::settledRigSocket (int o) const noexcept
     // socket. So where two would share, one keeps it and the other is on none until it is given a socket: the main mix first,
     // then what was chosen for the rig, then what an older build put on a socket by hand, then a wedge on its usual socket.
     // Nothing saved is changed by this, and a set-up with no two on one socket is exactly where it always was.
-    if (o == 0 || isEarsOutput (o))
+    if (o == 0)
         return rigSocketOf (o);
+
+    // An in-ears output leaves its pair while a festival direct out is on either side of it (Tom, 18 Dec 2026: the IEM 2 jack
+    // as two direct outs through a split lead), and comes back by itself when that direct is taken off.
+    if (isEarsOutput (o))
+    {
+        const int r = rigSocketOf (o);
+        return directHeardOn (r) >= 0 || directHeardOn (r + 1) >= 0 ? -1 : r;
+    }
 
     const auto rank = [this] (int p)
     {
@@ -1475,6 +1529,13 @@ int Mixer::settledRigSocket (int o) const noexcept
     std::array<bool, numRigSockets + 1> taken {};
 
     for (int r = 0; r <= 3; ++r)
+    {
+        // After the main mix, the festival direct outs (Tom, 18 Dec 2026): a monitor or fill never shares a socket with one.
+        if (r == 1)
+            for (int k = 0; k < numRigSockets; ++k)
+                if (directHeardOn (k) >= 0)
+                    taken[(size_t) k] = true;
+
         for (int p = 0; p < firstEarsOutput; ++p)
         {
             if (rank (p) != r)
@@ -1500,6 +1561,7 @@ int Mixer::settledRigSocket (int o) const noexcept
                 for (int k = first; k <= last; ++k)
                     taken[(size_t) k] = true;
         }
+    }
 
     return -1;
 }
@@ -1542,6 +1604,9 @@ void Mixer::pushRouting()
         a.firstReturn.store (outputSocket (o));
         a.inEars.store (outputInEars (o));
     }
+
+    for (int c = 0; c < numMixChannels; ++c)       // the direct outs leave where the rig's sockets now let them
+        chans[(size_t) c].direct.store (directReturnNow (c));
 
     pushInEars();
 }
@@ -1591,6 +1656,84 @@ bool Mixer::mainHoldsRigSocket (int socket) const noexcept
     return socket >= first && socket <= first + (rigPairOf (0) ? 1 : 0);
 }
 
+int Mixer::directSocketOf (int c) const noexcept
+{
+    for (int k = 0; k < numDirectSockets; ++k)
+        if (now.directOut[(size_t) k] == c)
+            return k;
+
+    return -1;
+}
+
+int Mixer::directHeardOn (int s) const noexcept
+{
+    if (! mainLock || s < 0 || s >= numDirectSockets)
+        return -1;
+
+    const int c = now.directOut[(size_t) s];
+    if (c < 0 || c >= numMixChannels || directSocketOf (c) != s)
+        return -1;
+
+    if (s < numRigSockets && mainHoldsRigSocket (s))        // the main mix is never without its socket
+        return -1;
+
+    return c;
+}
+
+int Mixer::directReturnNow (int c) const noexcept
+{
+    if (c < 0 || c >= numMixChannels)
+        return -1;
+
+    // On the rig's own sockets only the festival direct outs (18 Dec 2026): a per-channel direct out set on the test interface
+    // names one of the CQ's returns, which here would land on top of an output. Off the rig, that one as always.
+    if (mainLock)
+    {
+        const int s = directSocketOf (c);
+        return s >= 0 && directHeardOn (s) == c ? s : -1;
+    }
+
+    return now.channel[(size_t) c].directReturn;
+}
+
+juce::String Mixer::setDirectOut (int c, int socket)
+{
+    if (c < 0 || c >= numMixChannels)
+        return "There is no channel with that number.";
+
+    if (socket < -1 || socket >= numDirectSockets)
+        return "There is no output socket with that number.";
+
+    if (socket >= 0 && now.channel[(size_t) c].iem > 0)
+        return "An IEM channel copies a voice for the in-ears. Give the voice's own channel the direct out.";
+
+    if (socket >= 0 && socket < numRigSockets && mainHoldsRigSocket (socket))
+        return outputSocketName (socket) + " has the main mix on it. Set the main mix to one socket, or move it, to free that socket.";
+
+    for (auto& k : now.directOut)       // one socket per channel
+        if (k == c)
+            k = -1;
+
+    if (socket >= 0)
+    {
+        now.directOut[(size_t) socket] = c;     // another channel's direct there comes off
+
+        // One socket, one signal: a monitor or a fill on that XLR socket goes to none (the in-ears leave by themselves).
+        if (socket < numRigSockets)
+            for (int p = 1; p < firstEarsOutput; ++p)
+            {
+                const int b0 = rigSocketOf (p), b1 = b0 + (rigPairOf (p) ? 1 : 0);
+                if (b0 >= 0 && socket >= b0 && socket <= b1)
+                    now.output[(size_t) p].rigSocket = -1;
+            }
+    }
+
+    venueDirty = true;
+    pushRouting();
+    markChanged();
+    return {};
+}
+
 juce::String Mixer::setRigSocket (int o, int socket)
 {
     if (o < 0 || o >= numMixOutputs)
@@ -1613,6 +1756,11 @@ juce::String Mixer::setRigSocket (int o, int socket)
 
         out.rigSocket = socket < 0 ? -1 : socket;
     }
+
+    // The latest choice wins (Tom, 18 Dec 2026): a festival direct out on a socket this output is now put on comes off it.
+    if (const int a0 = rigSocketOf (o); a0 >= 0)
+        for (int k = a0; k <= juce::jmin (numRigSockets - 1, a0 + (rigPairOf (o) ? 1 : 0)); ++k)
+            now.directOut[(size_t) k] = -1;
 
     pushOffRigSockets (o);
     venueDirty = true;
@@ -1755,6 +1903,7 @@ juce::String Mixer::venueText() const
         writeOutput (t, o, now.output[(size_t) o], false);     // the delay fills: part of the room
     writeRigSockets (t, now);       // which of the rig's four XLR sockets each output leaves on (Tom, 9 Dec 2026)
     writeFoh (t, now);              // the FOH fader (Tom, 10 Dec 2026)
+    writeDirectOuts (t, now);       // festival direct outs (Tom, 18 Dec 2026)
     return t;
 }
 
@@ -2085,6 +2234,8 @@ juce::String Mixer::loadVenueText (const juce::String& text, const juce::String&
 {
     auto next = now;
     const int found = readInto (next, text, mainPart | fxParts);
+    if ((found & directPart) == 0)
+        next.directOut = noDirectOuts();        // festival direct outs are the venue's: one saved without them has none
     if ((found & mainPart) == 0)
         return "'" + name + "' holds no main output.";
 
@@ -2172,6 +2323,9 @@ juce::String Mixer::applyVenue (const MixerSetup& from, const juce::String& name
     if (withRigSockets)
         for (int o = 1; o < firstFillOutput; ++o)
             now.output[(size_t) o].rigSocket = from.output[(size_t) o].rigSocket;
+
+    // Festival direct outs are the venue's (Tom, 18 Dec 2026); 'from' holds none for a venue saved without them.
+    now.directOut = from.directOut;
 
     pushRouting();
 
@@ -2644,6 +2798,8 @@ juce::String Mixer::stateText() const
         writeRigSockets (t, now);
     if (now.fohDb != 0.0f)
         writeFoh (t, now);
+    if (anyDirectOut (now))
+        writeDirectOuts (t, now);
 
     t << "[song sends]\n";
     for (const auto& s : songSends())
@@ -2658,7 +2814,9 @@ juce::String Mixer::stateText() const
 void Mixer::loadStateText (const juce::String& text)
 {
     auto next = now;
-    readInto (next, text, channelParts | fxParts | mainPart | monitorParts | socketParts | recordParts);
+    // The rig's memory holds the direct outs only while one is set: without them there are none.
+    if ((readInto (next, text, channelParts | fxParts | mainPart | monitorParts | socketParts | recordParts) & directPart) == 0)
+        next.directOut = noDirectOuts();
     setAll (next);
 
     std::vector<SongSend> sends;
@@ -2777,6 +2935,19 @@ juce::StringArray Mixer::warnings (const std::function<juce::String (int)>& sock
     if (guard.load())
         w.add ("The mixer silenced itself: its main mix was far too loud for a quarter of a second, which is a howl, not music. Find the loop (an output that comes back into an input, or a microphone near a speaker), then press Reset.");
 
+    // Festival direct outs (18 Dec 2026): one the sound crew would get nothing from.
+    if (mainLock)
+        for (int k = 0; k < numDirectSockets; ++k)
+            if (const int c = now.directOut[(size_t) k]; c >= 0 && c < numMixChannels && directSocketOf (c) == k)
+            {
+                const auto& ch = now.channel[(size_t) c];
+                if (directHeardOn (k) != c)
+                    w.add ("The direct out of channel " + juce::String (c + 1) + " (" + ch.name + ") is set to " + outputSocketName (k)
+                           + ", which the main mix is on, so it sends nothing. Put the main mix on one socket or move the direct out.");
+                else if (! ch.on)
+                    w.add ("The direct out on " + outputSocketName (k) + " is channel " + juce::String (c + 1) + " (" + ch.name + "), which is off, so it sends nothing.");
+            }
+
     for (int c = 0; c < numMixChannels; ++c)
     {
         const auto& ch = now.channel[(size_t) c];
@@ -2872,6 +3043,15 @@ juce::String Mixer::reportText() const
 
     t << "FOH fader: " << dbText (now.fohDb) << (fohMute.load() ? ", MUTED (the main mix and the fills are silent, break music and Bluetooth too; monitors and in-ears stay live)" : ", not muted")
       << " (over the main mix and both fills; a fill that follows the main mix takes it between the main output's compressors and its EQ)\n";
+    {
+        // Festival direct outs (18 Dec 2026): which channel leaves alone on which socket.
+        juce::StringArray d;
+        for (int k = 0; k < numDirectSockets; ++k)
+            if (const int c = now.directOut[(size_t) k]; c >= 0 && c < numMixChannels && directSocketOf (c) == k)
+                d.add (outputSocketName (k) + " = ch " + juce::String (c + 1) + " " + now.channel[(size_t) c].name
+                       + (! mainLock ? " (rig only)" : directHeardOn (k) == c ? juce::String() : juce::String (" (SILENT: the main mix is there)")));
+        t << "Direct outs: " << (d.isEmpty() ? juce::String ("none") : d.joinIntoString (", ") + " (each after its effects and Trim, with its loops, before the mixer)") << "\n";
+    }
     t << "Mute inputs: " << (inputsOff.load() ? "ON (every channel's live sound is silent; loops, break music and Bluetooth carry on)" : "off") << "\n";
     if (const auto h = hushedSockets.load(); h != 0)
     {
@@ -2974,8 +3154,10 @@ juce::String Mixer::reportText() const
             t << ", REARRANGED: " << stripOrderWords (ch.order);
         t
           << ", records " << recordPointName (ch.record);
-        if (ch.directReturn >= 0)
-            t << ", direct out on return " << (ch.directReturn + 1);
+        if (mainLock && directSocketOf (c) >= 0)
+            t << ", DIRECT OUT on " << outputSocketName (directSocketOf (c)) << (directHeardOn (directSocketOf (c)) == c ? juce::String() : juce::String (" (silent: the main mix is on that socket)"));
+        else if (ch.directReturn >= 0)
+            t << ", direct out on return " << (ch.directReturn + 1) << (mainLock ? " (test interface only, not heard here)" : "");
         t << "\n";
     }
 

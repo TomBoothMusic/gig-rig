@@ -3520,6 +3520,128 @@ void runMixerSelfTest (const Check& check)
         check (before == view.changesMade() && drawn, "EQ curve on the Mixer tab: the live picture changes no setting, and the graph draws without a screen");
     }
 
+    // ---- festival direct outs (Tom, 18 Dec 2026; docs/mixer.md, "Festival direct outs") ----
+    {
+        // Two rigs side by side, fed the same: one never touches the direct outs, the other is set and taken off again.
+        Bench a, b;
+        auto s = bareSetup();
+        s.channel[0].on = true;
+        s.channel[0].socket = vocalSocket;
+        s.channel[1].on = true;
+        s.channel[1].socket = electricSocket;
+        s.channel[1].faderDb = -6.0f;
+        for (auto* x : { &a, &b })
+        {
+            x->engine.mixer().setAll (s);
+            x->engine.mixer().setOn (true);
+            x->source = [x] (int socket, juce::int64 t) { return socket == vocalSocket ? tone (vocalHz, 0.25, t, x->rate)
+                                                          : socket == electricSocket ? tone (electricHz, 0.2, t, x->rate) : 0.0f; };
+        }
+        auto& mixer = b.engine.mixer();
+        const auto equal = [&a, &b]
+        {
+            for (int r = 0; r < numReturns; ++r)
+                if (a.heard[(size_t) r] != b.heard[(size_t) r])
+                    return false;
+            return true;
+        };
+
+        // As it starts there are none, and the rig's memory holds no section for them.
+        bool start = mixer.setup().directOut == noDirectOuts() && ! mixer.stateText().contains ("[direct outs]") && mixer.directReturnNow (0) == -1;
+
+        // Unlocked (the test interface), a festival direct out is kept but changes no sample anywhere; the old per-channel one is still obeyed.
+        start = start && mixer.setDirectOut (0, 6).isEmpty() && mixer.directSocketOf (0) == 6 && mixer.directHeardOn (6) == -1 && mixer.directReturnNow (0) == -1;
+        a.run (0.3); b.run (0.3);
+        const bool unlocked = equal();
+
+        // Locked, with none set, both rigs are the same to the sample.
+        mixer.setDirectOut (0, -1);
+        a.engine.mixer().setMainLocked (true);
+        mixer.setMainLocked (true);
+        a.run (0.3); b.run (0.3);
+        bool none = equal() && peak (b.last (0, 0.1)) > 0.2f;
+
+        // A per-channel direct out set on the test interface (a CQ return) is not heard on the rig's sockets: it would land on an output.
+        auto old = mixer.setup().channel[1];
+        old.directReturn = 3;
+        mixer.setChannel (1, old);
+        a.run (0.3); b.run (0.3);
+        none = none && equal() && mixer.directReturnNow (1) == -1;
+        old.directReturn = -1;
+        mixer.setChannel (1, old);
+
+        // The main mix keeps its sockets: Out 1 + 2 stereo refuses both, then the main mix on Out 1 alone frees Out 2.
+        const bool mainKept = mixer.setDirectOut (0, 0).isNotEmpty() && mixer.setDirectOut (0, 1).isNotEmpty() && mixer.directSocketOf (0) == -1
+                           && mixer.setRigSocket (0, 0).isEmpty();
+
+        // The vocal on Out 2, the electric on IEM 2 L (one side of the split lead): each alone, at full level, before the mixer's fader.
+        const bool set = mixer.setDirectOut (0, 1).isEmpty() && mixer.setDirectOut (1, 6).isEmpty() && mixer.venueChanged();
+        b.run (0.4);
+        const auto out2 = b.last (1, 0.1), iemL = b.last (6, 0.1);
+        const double out2Hz = strength (out2, vocalHz, b.rate), iemHz = strength (iemL, electricHz, b.rate);
+        const bool alone = set && std::abs (out2Hz / 0.25 - 1.0) < 0.02 && strength (out2, electricHz, b.rate) < 1.0e-4
+                        && std::abs (iemHz / 0.2 - 1.0) < 0.02 && strength (iemL, vocalHz, b.rate) < 1.0e-4
+                        && peak (b.last (7, 0.1)) == 0.0f && peak (b.last (0, 0.1)) > 0.2f;
+
+        // In-ears 2 is off its pair while the direct is on its jack (and its monitor is a wedge again); In-ears 1 is untouched.
+        const bool earsOff = mixer.outputSocket (firstEarsOutput + 1) == -1 && ! mixer.earsLive (1) && mixer.outputSocket (firstEarsOutput) == 4 && mixer.earsLive (0);
+
+        // No mixer: the electric's fader down, its mute on and its EQ on change nothing on its direct out, to the sample.
+        auto el = mixer.setup().channel[1];
+        auto loud = el;
+        el.faderDb = mixOffDb;
+        el.mute = true;
+        el.strip.slots[stripEq].on = true;
+        el.strip.slots[stripEq].setParam ("lowcut", 2000.0f);
+        mixer.setChannel (1, el);
+        a.run (0.4); b.run (0.4);
+        // (Rig a has no direct out, so compare rig b's IEM 2 L with the electric as it arrives: the same tone at the same sample.)
+        std::vector<float> want;
+        for (juce::int64 t = b.t - (juce::int64) (0.1 * b.rate); t < b.t; ++t)
+            want.push_back (tone (electricHz, 0.2, t, b.rate));
+        const float apart = worstDifference (b.last (6, 0.1), want);
+        const bool noMixer = apart < 1.0e-6f;
+        mixer.setChannel (1, loud);
+
+        // A wedge on a direct's socket goes to none; then a fill put on that socket takes it back and the direct comes off (the latest choice wins).
+        const bool wedge = mixer.outputSocket (1) == 2 && mixer.setDirectOut (0, 2).isEmpty() && mixer.outputSocket (1) == -1 && mixer.directSocketOf (0) == 2;
+        const bool latest = mixer.setRigSocket (1, 2).isEmpty() && mixer.directSocketOf (0) == -1 && mixer.outputSocket (1) == 2;
+
+        // One socket per channel, one channel per socket; an IEM channel has none of its own.
+        const bool rules = mixer.setDirectOut (0, 3).isEmpty() && mixer.setDirectOut (0, 1).isEmpty() && mixer.directSocketOf (0) == 1
+                        && mixer.setup().directOut[3] == -1 && mixer.setDirectOut (2, 1).isEmpty() && mixer.directSocketOf (0) == -1 && mixer.directSocketOf (2) == 1
+                        && mixer.setDirectOut (2, -1).isEmpty() && mixer.setDirectOut (0, 1).isEmpty()
+                        && mixer.setup().channel[7].iem > 0 && mixer.setDirectOut (7, 3).isNotEmpty() && mixer.setup().directOut[3] == -1;
+
+        // Kept with the venue: saved, a venue without them has none (In-ears 2 back on its pair), and the festival venue brings them back.
+        mixer.setPresetRoot (temp.getChildFile ("direct outs"));
+        mixer.writeStarterPresets();
+        const bool saved = mixer.saveVenue ("Festival").isEmpty();
+        const auto report = mixer.reportText();
+        const bool said = report.contains ("Direct outs: Out 2 = ch 1") && report.contains ("IEM 2 L = ch 2");
+        mixer.loadVenue ("Starting point (flat)");
+        const bool cleared = mixer.setup().directOut == noDirectOuts() && mixer.outputSocket (firstEarsOutput + 1) == 6 && mixer.earsLive (1);
+        mixer.loadVenue ("Festival");
+        const bool back = mixer.directSocketOf (0) == 1 && mixer.directSocketOf (1) == 6 && mixer.outputSocket (firstEarsOutput + 1) == -1
+                       && mixer.stateText().contains ("[direct outs]");
+        // The rig's memory brings them back after a restart, and a memory without the section has none.
+        Mixer again;
+        again.setMainLocked (true);
+        again.loadStateText (mixer.stateText());
+        const bool memory = again.directSocketOf (0) == 1 && again.directSocketOf (1) == 6;
+        again.loadStateText (mixer.stateText().replace ("[direct outs]", "[not direct outs]"));
+        const bool memoryNone = again.setup().directOut == noDirectOuts();
+
+        check (start && unlocked && none && mainKept && alone && earsOff && noMixer && wedge && latest && rules && saved && said && cleared && back && memory && memoryNone,
+               "festival direct outs: none to start and none in the rig's memory; on the test interface one is kept but changes no sample; a CQ-era direct out is not heard on the rig; "
+               "the main mix's sockets are refused; a channel alone at full level on Out 2 and on IEM 2 L, after its effects, untouched by its fader, mute and EQ (worst "
+               + juce::String (apart, 8) + "); In-ears 2 off its jack while a direct is on it; a wedge there goes to none and a later wedge takes it back; "
+               "kept with the venue and the rig's memory, and a venue without them has none ["
+               + juce::String ((int) start) + juce::String ((int) unlocked) + juce::String ((int) none) + juce::String ((int) mainKept) + juce::String ((int) alone)
+               + juce::String ((int) earsOff) + juce::String ((int) noMixer) + juce::String ((int) wedge) + juce::String ((int) latest) + juce::String ((int) rules)
+               + juce::String ((int) saved) + juce::String ((int) said) + juce::String ((int) cleared) + juce::String ((int) back) + juce::String ((int) memory) + juce::String ((int) memoryNone) + "]");
+    }
+
     temp.deleteRecursively();
 }
 

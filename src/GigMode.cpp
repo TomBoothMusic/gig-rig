@@ -14,7 +14,7 @@ bool GigMode::changesSetUp (const juce::String& op, const juce::var& c)
         "song.new", "song.keep", "song.program", "song.looper",
         "fx.save", "fx.update", "fx.add", "fx.remove", "fx.move", "fx.swap", "fx.stack", "fx.text", "fx.enabled",
         // the mixer's saved set-ups, names, banks, order of blocks, the mixer on or off
-        "mix.save", "mix.forget", "mix.name", "mix.keepFx", "mix.bank", "mix.order", "mix.on",
+        "mix.save", "mix.forget", "mix.name", "mix.keepFx", "mix.bank", "mix.order", "mix.on", "mix.direct",
         // the recordings: deleting
         "recs.delete", "recs.clear",
         // the rig's own settings

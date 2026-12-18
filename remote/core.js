@@ -988,7 +988,7 @@ GR.placeColour = (tab) => (tabs.find ((t) => t.id === tab) || tabs[0]).colour;
 // Gig mode (18 Dec 2026, Tom's yes; docs/gig-mode.md): the orders that change a saved set-up, refused while it is on. The same
 // list as GigMode::changesSetUp in src/GigMode.cpp: keep the two in step (the demo uses this one). The Build and Switches
 // screens are closed while it is on; everything played and mixed with works as normal.
-const gigNever = ['layout.save', 'layout.saveAs', 'layout.forget', 'layout.try', 'feet.pick', 'fx.switches', 'fx.keepSwitches', 'fx.forgetSwitches', 'fx.bassSetup',
+const gigNever = ['mix.direct', 'layout.save', 'layout.saveAs', 'layout.forget', 'layout.try', 'feet.pick', 'fx.switches', 'fx.keepSwitches', 'fx.forgetSwitches', 'fx.bassSetup',
     'song.new', 'song.keep', 'song.program', 'song.looper', 'fx.save', 'fx.update', 'fx.add', 'fx.remove', 'fx.move', 'fx.swap', 'fx.stack', 'fx.text', 'fx.enabled',
     'mix.save', 'mix.forget', 'mix.name', 'mix.keepFx', 'mix.bank', 'mix.order', 'mix.on', 'recs.delete', 'recs.clear',
     'backup.restore', 'wifi.password', 'spare.mark', 'recover.keep', 'clock.shift', 'clock.reset', 'bright.set', 'pages.set', 'pages.mode', 'pages.forget',
