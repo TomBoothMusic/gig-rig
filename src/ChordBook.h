@@ -162,7 +162,8 @@ public:
     /** The songs of the open list, in its order (a setlist's own; else by title). */
     juce::StringArray listIds() const;
     juce::String current() const                        { return now; }
-    /** Opens a song: every screen shows it, the scroll goes back to the top, and its sounds load (onPick). */
+    /** Opens a song: every screen shows it, the scroll goes back to the top (and, if it was running, stays on and waits
+        the new song's pause; Tom, 19 Dec 2026), and its sounds load (onPick). */
     juce::String pick (const juce::String& id, const juce::String& why);
     /** The next (1) or previous (-1) song of the open list. False at either end. */
     bool step (int by, const juce::String& why);

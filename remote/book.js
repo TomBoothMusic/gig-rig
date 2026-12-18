@@ -453,6 +453,7 @@ GR.screens.book = (root) =>
     sc.keepId = chart ? chart.id : '';
     sc.el = el;
     sc.lastSet = null;
+    if (! same) { sc.base = 0; sc.offset = 0; }             // a scroll left running starts the new song from its top
     const top = same ? sc.keepTop : 0;
     requestAnimationFrame (() => { el.scrollTop = top; sc.lastSet = sc.run ? el.scrollTop : null; if (sc.run && ! sc.raf) sc.raf = requestAnimationFrame (tick); });
 

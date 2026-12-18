@@ -125,7 +125,7 @@ GR.makeDemoRig = (data) =>
     {
         if (! bkSong (id)) return fail ('That song is not in the songbook any more.');
         sbk.cur = id;
-        sbk.run = sbk.start === 'pick';
+        sbk.run = sbk.run || sbk.start === 'pick';
         sbk.at = now();
         bookState();
         return ok();

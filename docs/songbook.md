@@ -55,6 +55,8 @@ the song.
 - The same page sets the wait for this one song, the wait and usual time for every song, and whether the scroll starts
   **By its button** or **When a song opens**.
 - If you drag the song while it scrolls, it carries on from where you put it.
+- **Once it is on, it stays on from song to song** (Tom, 19 Dec 2026): the next song opens at its top, waits its 10 seconds
+  and scrolls, with no second press. Tap **■** to stop it, and it then stays off for the songs after.
 - The rig keeps the scroll's clock, so a tablet and a phone showing the same song scroll together.
 
 ## Key and capo

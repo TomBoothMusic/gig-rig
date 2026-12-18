@@ -1127,10 +1127,13 @@ juce::String ChordBook::pick (const juce::String& id, const juce::String& why)
     if (! read (id, c))
         return "That song is not in the songbook any more.";
 
+    // Tom, 19 Dec 2026: a scroll that is running stays on through a change of song (it starts the new song from
+    // the top, with that song's pause), so one press of the button lasts the set.
+    const bool wasScrolling = scrollOn;
     now = id;
     scrollOn = false;
 
-    if (opts.startOnPick)
+    if (opts.startOnPick || wasScrolling)
         startScroll();
 
     saveOptions();

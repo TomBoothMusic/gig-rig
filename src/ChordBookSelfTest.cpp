@@ -233,9 +233,14 @@ void runChordBookSelfTest (const std::function<void (bool, const juce::String&)>
         clock += 9000;
         check (book.scrollSeconds() == 3.0, "songbook: after the pause the scroll's clock runs");
         book.pick (b.id, "check");
-        check (! book.scrolling(), "songbook: another song stops the scroll");
-        book.startScroll();
-        check (book.scrollSeconds() == -10.0, "songbook: a song with no pause of its own waits the book's ten seconds");
+        check (book.scrolling() && book.scrollSeconds() == -10.0,
+               "songbook: a scroll that is running stays on for the next song, from the top, waiting the book's ten seconds");
+        clock += 15000;
+        book.pick (a.id, "check");
+        check (book.scrolling() && book.scrollSeconds() == -6.0, "songbook: and the song after starts afresh with its own pause");
+        book.stopScroll();
+        book.pick (b.id, "check");
+        check (! book.scrolling() && book.scrollSeconds() == 0.0, "songbook: a scroll that was stopped stays stopped for the next song");
 
         auto o = book.options();
         o.startOnPick = true;
