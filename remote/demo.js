@@ -1227,6 +1227,9 @@ GR.makeDemoRig = (data) =>
                 if (! c.sure) return fail ('Shutting down needs "sure": the page asks first.');
                 byeUntil = now() + 6000;        // the demo pretends: the switch-off page shows for a few seconds, then the demo carries on
                 return ok ('Shutting down. Switch off at the wall once the screen has gone dark.');
+            case 'exp.move':
+                if (typeof c.pos !== 'number') return fail ('exp.move needs "pos", 0 (heel) to 100 (toe).');
+                return ok();
             case 'exp.learn':           expd.learning = true; return ok();
             case 'exp.done':
                 if (! expd.learning) return fail ('Learn is not running.');

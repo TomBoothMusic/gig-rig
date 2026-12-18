@@ -636,11 +636,18 @@ void EffectsRack::setBassPlaying (bool shouldPlay)
 
     bassOn = shouldPlay;
 
+    // Pressed: the blend guitar's volume pedals have just jumped to full and the switch's level is the pedal's own curve, so the
+    // guitar is as loud as it was the moment before; the level is taken at once, not glided down from full while the volume pedals
+    // are already full (a blip of the electric at the press, W1, build 555). Let go, it glides as before: its volume pedals come
+    // down over one block while the level rises, so it dips, never jumps.
     // Back to the guitars: every volume pedal where the pedal stands now, as if it had followed it all along.
     if (! shouldPlay && ! toeOn)
         moveVolumePedals (blendPosition);
 
     applyBass();
+
+    if (shouldPlay && roles.blend >= 0)
+        chains[(size_t) roles.blend].bassSnap.store (true);       // after its new level, so the snap takes the new one
 }
 
 void EffectsRack::applyBass()
@@ -1833,6 +1840,7 @@ void EffectsRack::prepare (double sampleRate, int maxBlock, int numIns)
         s.trimNow = s.trim.load();
         s.hot = 0;
         s.wasOn = false;
+        s.bassHeld = false;
         s.onGain = 1.0f;
         s.offSeen = false;
     }
@@ -2044,9 +2052,14 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
             raise (s.inPeak, peakOf (dry, n));
             raise (s.refPeak, peakOf (ref, n));
 
-            // The effects. A chain coming back from off starts from fresh, not from the sound it held when it stopped.
-            if (! s.wasOn && s.offSeen)
+            // The effects. A chain coming back from off starts from fresh, not from the sound it held when it stopped. So does a
+            // guitar the BASS switch held silent: its delays and reverbs kept filling unheard (its volume pedals at full under the
+            // switch) and would ring out, about -25 dB dying over 2 s, when the switch let it go with the pedal at the heel (W1, build 550).
+            if ((! s.wasOn && s.offSeen) || (s.bassHeld && bassTarget > 0.0f))
+            {
                 s.chain.reset();
+                s.bassHeld = false;
+            }
 
             juce::FloatVectorOperations::copy (s.wet.data(), dry, n);
             if (laps != nullptr)
@@ -2069,6 +2082,9 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
                 s.wasOn = true;
                 s.onGain = s.offSeen && ! forced ? 0.0f : 1.0f;     // switched on in a running rack: it fades in (the bass has its own fade)
             }
+
+            if (s.bassSnap.exchange (false))
+                s.bassNow = bassTarget;
 
             const bool bassGlides = s.bassNow < 1.0f || bassTarget < 1.0f;
 
@@ -2105,6 +2121,7 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
                 }
             }
             s.trimNow = trimTarget;
+            s.bassHeld = s.bassHeld || (bassTarget <= 0.0f && s.bassNow <= 0.0f);
 
             if (played > 0)
             {

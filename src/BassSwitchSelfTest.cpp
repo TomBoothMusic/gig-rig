@@ -265,6 +265,26 @@ void runBassSwitchSelfTest (const Check& check)
     }
 
     // =========================================================================
+    // Pressed with the pedal at the heel or half way: no blip of the electric at the press (W1, build 555)
+    // =========================================================================
+    for (const float at : { 0.0f, 50.0f })
+    {
+        auto rigOwner = std::make_unique<BassRig> (true);
+        auto& rig = *rigOwner;
+        rig.rack().moveExpressionPedal (100.0f);
+        rig.play (0.1);
+        rig.rack().moveExpressionPedal (at);
+        rig.play (0.3);
+        const float before = rig.peak (1, 0.1);
+        rig.press (bass::bassSwitch);
+        rig.play (0.05);
+        const float after = rig.peak (1, 0.05);
+        check (after <= before * 1.02f + 1.0e-6f,
+               "bass switch: pressed with the pedal at " + juce::String ((int) at) + ", the electric never comes up at the press (" + juce::String (before, 6)
+               + " before, " + juce::String (after, 6) + " at the press)");
+    }
+
+    // =========================================================================
     // Pressed with the pedal half way: the electric is half way over the bass at once (Tom, 18 Dec 2026)
     // =========================================================================
     {
@@ -276,6 +296,30 @@ void runBassSwitchSelfTest (const Check& check)
         rig.play (0.3);
         check (std::abs (rig.peak (1, 0.2) - 0.1f * 0.1768f) < 0.003f && rig.peak (0, 0.2) == 0.0f && rig.peak (2, 0.2) > 0.01f,
                "bass switch: pressed with the pedal half way, the electric starts half way over the bass (" + juce::String (rig.peak (1, 0.2), 4) + ")");
+    }
+
+    // =========================================================================
+    // Let go at the heel: no reverb that filled unheard while the bass played (W1, build 550)
+    // =========================================================================
+    {
+        auto rigOwner = std::make_unique<BassRig> (true);
+        auto& rig = *rigOwner;
+        rig.rack().chain (1).setModel (fx::ChainModel::fromText ("slot=volume\nslot=plate\n"));
+        rig.rack().moveExpressionPedal (100.0f);
+        rig.play (0.5);
+        rig.press (bass::bassSwitch);
+        rig.play (0.5);
+        const bool toeHeard = rig.peak (1, 0.2) > 0.02f;
+        rig.rack().moveExpressionPedal (0.0f);          // heel: the bass alone, while the electric's reverb fills unheard
+        rig.play (1.0);
+        const bool heelQuiet = rig.peak (1, 0.5) == 0.0f;
+        rig.press (bass::bassSwitch);                   // back to the guitars with the pedal at the heel: the electric stays silent
+        rig.play (0.05);
+        const float pop = rig.peak (1, 0.05);
+        rig.play (0.5);
+        check (toeHeard && heelQuiet && pop < 1.0e-5f && rig.peak (1, 0.5) < 1.0e-5f,
+               "bass switch: let go with the pedal at the heel, the electric stays silent: no reverb that filled while the bass played (peak "
+               + juce::String (pop, 6) + ")");
     }
 
     // =========================================================================

@@ -636,8 +636,23 @@ juce::var RemoteApi::expressionJson (bool liveToo)
     return juce::var (e);
 }
 
-juce::String RemoteApi::doExpression (const juce::String& op, const juce::var&, juce::var& answer)
+juce::String RemoteApi::doExpression (const juce::String& op, const juce::var& c, juce::var& answer)
 {
+    // Where the pedal stands, set from afar (18 Dec 2026, so Claude on the rig can test the BASS switch's blend with nobody's foot
+    // on it): the same door as a move of the real pedal and the laptop's Pedal sliders. Works with no pedal learned.
+    if (op == "exp.move")
+    {
+        const auto pos = c.getProperty ("pos", juce::var());
+
+        if (! (pos.isDouble() || pos.isInt() || pos.isInt64()))
+            return "exp.move needs \"pos\", 0 (heel) to 100 (toe).";
+
+        engine.effects().moveExpressionPedal (juce::jlimit (0.0f, 100.0f, (float) (double) pos));
+        answer = juce::var (new juce::DynamicObject());
+        answer.getDynamicObject()->setProperty ("pos", tidy ((double) engine.effects().livePedal()));
+        return {};
+    }
+
     if (expPedal == nullptr)
         return "This rig has no expression pedal input.";
 

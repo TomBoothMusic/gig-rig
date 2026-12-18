@@ -227,7 +227,9 @@ the RC-600 (row 2, **SW 7**, which the RC-600 calls CTL3). Not tried on Tom's gu
   way down and the guitar is half way over the bass at once; a pedal never moved since the start counts as the heel (bass alone). The toe switch, when it is on, keeps the pedal for the wah as before.
 - **How it works inside.** The BASS switch never switches chains on or off: each chain has a level (`ChainSlot::bassTarget`, glided per sample in `EffectsRack::process`)
   that silences its sound AND what it feeds the looper and the mixer. The bass chain is made to run while the bass plays, even
-  though it is switched off. **Not pressed, the switch must change no sample** (a check).
+  though it is switched off. **Not pressed, the switch must change no sample** (a check). A guitar the switch held silent starts
+  from fresh when it comes back (its delays and reverbs filled unheard under the switch and rang out at the heel; found on the W1,
+  build 550).
 - **A song's own CTL3 rows rest** while the switch is on (the report and the Switches page say so); with the switch off on its
   page (`bass.switch=0`) they work as before. Tom's old Default sounds did the bass with three CTL3 rows (chain on/off): the
   first start with the switch puts those chains back to guitars on, bass off, once, so SW 7 starts from the guitars.
