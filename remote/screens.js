@@ -868,6 +868,27 @@ function stereoBox (c)
             GR.select (sockets, right.socket || 0, (v) => { right.socket = Number (v); GR.send ({ op: 'mix.ch', c: ch.right - 1, key: 'socket', value: right.socket }, true).then (() => GR.render()); }, 'R from')) : null);
 }
 
+/** A festival direct out (Tom, 18 Dec 2026; docs/mixer.md, "Festival direct outs"): this channel alone, after its effects and
+ *  Trim, with its loops, on one of the rig's eight output signals, for a sound crew. Kept with the venue. Each choice says what
+ *  is on that socket now; the rig refuses the main mix's socket, and a wedge, fill or In-ears there goes off. */
+function directParam (c, ch)
+{
+    const m = GR.state.mixer;
+    if (! m.rigSockets || ch.iem || ch.linked || ! m.outSockets) return null;
+    const on = (k) =>       // what socket k (1 to 8) carries now, beside its name
+    {
+        const d = m.channels.findIndex ((x, i) => i !== c && x.direct === k);
+        if (d >= 0) return 'Direct ' + m.channels[d].name;
+        const o = m.outputs.findIndex ((x) => x.connected && k >= x.socket && k <= x.socket + (x.pair ? 1 : 0));
+        return o >= 0 ? m.outputs[o].name : '';
+    };
+    const list = [{ id: 0, label: 'Off' }].concat (m.outSockets.slice (0, 8).map ((n, i) => ({ id: i + 1, label: n + (on (i + 1) ? ' \u00b7 ' + on (i + 1) : '') })));
+    return h ('div', { class: 'param' }, h ('label', { text: 'Direct' }),
+        GR.select (list, ch.direct || 0, (v) => { ch.direct = Number (v);
+            GR.send ({ op: 'mix.direct', c, socket: ch.direct }, true).then (() => GR.render()); }, 'Direct'),
+        ch.direct && ! ch.directOn ? h ('span', { class: 'hint', text: 'Silent: the main mix is there.' }) : null);
+}
+
 /** The signal chain of one mixer channel, top to bottom: the input, its own processing in the order the sound meets it, then where it is sent. */
 function channelItems (c)
 {
@@ -901,7 +922,8 @@ function channelItems (c)
                         { size: 'L', style: 'black', marks: [{ f: 0, t: 'L' }, { f: 0.5, t: 'C' }, { f: 1, t: 'R' }], say: panText })),
                 stereoBox (c)),
             h ('div', { class: 'param' }, h ('label', { text: 'IEM' }),
-                GR.select (iemChoices, ch.iem || 0, (v) => { ch.iem = Number (v); GR.send ({ op: 'mix.ch', c, key: 'iem', value: ch.iem }, true).then (() => GR.render()); }, 'IEM')) ] },
+                GR.select (iemChoices, ch.iem || 0, (v) => { ch.iem = Number (v); GR.send ({ op: 'mix.ch', c, key: 'iem', value: ch.iem }, true).then (() => GR.render()); }, 'IEM')),
+            directParam (c, ch) ] },
     ].concat (stripOrder (ch).map ((i) => blockItem ('ch' + c + '.' + i, ch.strip[i], {
         rta: { where: 'ch', i: c }, name: ch.name,
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'ch', i: c, slot: i, id: 'on', value: on }, true),
@@ -998,7 +1020,7 @@ function outSocketParam (o, out)
     const m = GR.state.mixer, names = m.outSockets;
     if (! names) return null;
     const label = (i) => names[i] + (out.pair && names[i + 1] ? ' + ' + names[i + 1].replace (/^(Out|Aux|Ret|Main|IEM \d) /, '') : '');
-    if (out.locked) return h ('div', { class: 'param' }, h ('label', { text: 'To' }), h ('span', { class: 'hint', text: label ((out.socket || 1) - 1) }));
+    if (out.locked) return h ('div', { class: 'param' }, h ('label', { text: 'To' }), h ('span', { class: 'hint', text: out.connected ? label ((out.socket || 1) - 1) : 'Off: Direct' }));
     const send = (v) => { out.socket = Number (v); out.connected = out.socket > 0;
         GR.send ({ op: 'mix.out', o, key: 'socket', value: out.socket }, true).then (() => GR.render()); };
     let list;
@@ -1007,19 +1029,26 @@ function outSocketParam (o, out)
     {
         // The main mix (Tom, 9 Dec 2026): both of its own sockets in stereo, both with the same one signal, or one socket alone,
         // where it is one signal and the other socket is free for a fill or a wedge. -1 and 0 are the two ways on both.
-        const list = [{ id: -1, label: 'Out 1 + 2 stereo' }, { id: 0, label: 'Out 1 + 2 mono' }].concat (names.slice (0, 4).map ((n, i) => ({ id: i + 1, label: n + ' mono' })));
+        // 9 = on no socket (Tom, 18 Dec 2026: direct outs only at a festival, so the directs can have all four).
+        const list = [{ id: -1, label: 'Out 1 + 2 stereo' }, { id: 0, label: 'Out 1 + 2 mono' }].concat (names.slice (0, 4).map ((n, i) => ({ id: i + 1, label: n + ' mono' })),
+            [{ id: 9, label: 'None (directs only)' }]);
         const pick = (v) =>
         {
+            if (Number (v) === 9)
+            {
+                Object.assign (out, { socket: 0, pair: false, mono: true, connected: false });
+                return GR.send ({ op: 'mix.out', o, key: 'socket', value: -1 }, true).then (() => GR.render());
+            }
             const id = Number (v), both = id < 1;
             Object.assign (out, { socket: both ? 1 : id, pair: both, mono: id >= 0, connected: true });
             (both ? GR.send ({ op: 'mix.out', o, key: 'mono', value: id === 0 }, true) : Promise.resolve())
                 .then (() => GR.send ({ op: 'mix.out', o, key: 'socket', value: both ? 0 : id }, true)).then (() => GR.render());
         };
-        return h ('div', { class: 'param' }, h ('label', { text: 'To' }), GR.select (list, out.pair ? (out.mono ? 0 : -1) : out.socket, pick, 'To'));
+        return h ('div', { class: 'param' }, h ('label', { text: 'To' }), GR.select (list, ! out.connected ? 9 : out.pair ? (out.mono ? 0 : -1) : out.socket, pick, 'To'));
     }
     else if (m.rigSockets)
     {
-        const main = m.outputs[0], held = (i) => i + 1 >= main.socket && i + 1 <= main.socket + (main.pair ? 1 : 0);
+        const main = m.outputs[0], held = (i) => main.connected && i + 1 >= main.socket && i + 1 <= main.socket + (main.pair ? 1 : 0);
         list = [{ id: 0, label: 'None' }].concat (names.slice (0, 4).map ((n, i) => ({ id: i + 1, label: n })).filter ((x) => ! held (x.id - 1)));
     }
     else
@@ -1076,7 +1105,7 @@ function outputItems (o)
                 ! out.follow ? h ('p', { class: 'hint', text: 'Pre or Post: under each send, on the channel\'s Sends page.' }) : null ] : null,
             // In-ears 1 or 2: the in-ear side of one monitor. Its in-ear channels on and off.
             out.ears ? [
-                h ('p', { class: 'hint', text: (out.connected ? 'Always on. ' : '') + ((m.outputs[out.ears] || {}).name || 'Monitor ' + out.ears) + '\'s sends, with its IEM ch.' }),
+                h ('p', { class: 'hint', text: (out.connected ? 'Always on. ' : 'Off while a channel\'s Direct is on this jack. ') + ((m.outputs[out.ears] || {}).name || 'Monitor ' + out.ears) + '\'s sends, with its IEM ch.' }),
                 out.connected ? m.channels.map ((ch, c) => ch.iem === out.ears ? h ('label', { class: 'inline' }, 'IEM ch ' + (c + 1) + ' ' + ch.name,
                     GR.toggle (ch.on, (on) => { ch.on = on; GR.send ({ op: 'mix.ch', c, key: 'on', value: on }, true).then (() => GR.render()); }, ch.name)) : null) : null ] : null,
             // A fill: a delayed copy of the main mix, or its own sends (its delay is on its Line delay page).

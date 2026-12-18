@@ -25,6 +25,7 @@ user (the blank-slate starter) can be built from this page.
 | **Makeup** | Make-up gain after a compressor. |
 | **Knee** | 0 dB is a hard knee. |
 | **SC HPF** | Side-chain high-pass, on every compressor: a low cut on what the compressor listens to, never on the sound. Fully down is **Off**. Was "Ignore bass below" on the bus compressor. |
+| **Direct** | On a channel's Input page: its festival direct out, the channel alone (after its effects and Trim, with its loops, no mixer) on one of Out 1 to Out 4 or an in-ear jack side, for a sound crew. **Off** is none. "Off: Direct" on an In-ears page: a direct is on its jack. `docs/mixer.md`, "Festival direct outs". |
 | **Key** | On a channel's Compressor: the other channel it listens to in place of its own (the stomp ducking the bass). **Off** is an ordinary compressor. **Post looper** beside it: with a key it works after the looper, so loops are ducked too. |
 | **Detect** | What the source enhancer measures: RMS or peak. Was "Listens to". |
 | **Fdbk** | Feedback of a delay. Was "Repeats". |
