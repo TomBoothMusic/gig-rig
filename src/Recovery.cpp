@@ -675,6 +675,7 @@ void Recovery::begin (bool withThread, juce::int64 nowMs)
         if (const int index = book.entryNamed (songWanted); songWanted.isNotEmpty() && index >= 0)
         {
             songCameBack = true;
+            songShown = book.entry (index).shown();     // the screens' name ("General set-up"), not the layout's
 
             if (index != book.currentIndex())
                 book.load (index, comeBack ? "back after the app stopped unexpectedly" : "the app started", false);
@@ -890,7 +891,7 @@ juce::String Recovery::comeBackText() const
         return {};
 
     juce::String t ("Back after the app stopped unexpectedly at " + clock (lastAliveMs) + ".");
-    t << (songCameBack ? " Song: \"" + songWanted + "\"." : songWanted.isNotEmpty() ? " The song \"" + songWanted + "\" is not in the list any more." : juce::String());
+    t << (songCameBack ? " Song: \"" + (songShown.isNotEmpty() ? songShown : songWanted) + "\"." : songWanted.isNotEmpty() ? " The song \"" + songWanted + "\" is not in the list any more." : juce::String());
 
     juce::String note;
 

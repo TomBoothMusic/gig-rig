@@ -253,6 +253,11 @@ public:
     const SongSetup& song() const noexcept          { return loadedSong; }
     bool hasDefault() const noexcept                { return defaultSounds.saysAnything(); }
     int entryNamed (const juce::String& name) const;
+    /** The entry a looper layout's name stands for (the name a recording's "Looper presses.txt" and the crash
+        come-back keep): the whole name, or one cut to fit the looper's 23 letters (22 before 18 Dec 2026). -1 = none. */
+    int entryForLooperName (const juce::String& noted) const;
+    /** A song's name cut as the looper keeps it (at most 23 bytes of UTF-8). */
+    static juce::String looperNameOf (const juce::String& name);
     /** The entry a program number loads: the one that carries it, else -1. */
     int entryForProgram (int program) const;
 

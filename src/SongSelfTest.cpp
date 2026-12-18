@@ -615,6 +615,13 @@ void runSongSelfTest (const Check& check)
             const bool shownFull = ntu >= 0 && book.entry (ntu).shown() == "Never Tear Us Apart" && book.entry (ntu).name == "Never Tear U"
                                 && book.entryForProgram (20) == ntu && book.entry (book.entryNamed (SongBook::generalLayout)).shown() == "General set-up"
                                 && book.entry (book.entryNamed ("Wicked Game")).shown() == "Wicked Game" && SongBook::fullTitleFor ("Not a memory").isEmpty();
+            // The looper's name for a song (18 Dec 2026, W1 check of build 550): all 23 letters kept, so a ")" at the end is not lost;
+            // a recording or crash come-back noted with the looper's name (22 letters before that day, or a built-in layout's) still finds its song.
+            const auto longName = juce::String ("Claude test (delete me)");
+            const bool looperNames = SongBook::looperNameOf (longName) == longName && SongBook::looperNameOf (longName + " and more").length() == 23
+                                  && book.entryForLooperName (SongBook::generalLayout) == book.entryNamed (SongBook::generalLayout)
+                                  && book.entryForLooperName ("Never Tear U") == ntu && book.entryForLooperName ("No such song") < 0;
+            check (looperNames, "song book: the looper keeps a song's name to 23 letters (a name ending in \")\" keeps it), and a name noted by the looper finds its song");
             const int before = book.numEntries();
             songDir.getChildFile ("Never Tear U.txt").replaceWithText ("chain 1 = Comp and EQ\n");                       // Tom's own file, as on his laptop
             songDir.getChildFile ("Title test.txt").replaceWithText ("program = 77\ntitle = Under The Bridge (live)\nlooper = Never Tear Us Apart\n");

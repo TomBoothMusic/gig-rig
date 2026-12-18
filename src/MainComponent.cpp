@@ -294,19 +294,20 @@ MainComponent::MainComponent()
     // A soundcheck that reaches a song change loads the song as a program change would.
     engine.loopReplay().loadSong = [this] (const juce::String& name)
     {
-        for (int i = 0; i < songBook.numEntries(); ++i)
-        {
-            char looperName[24] = {};
-            songBook.entry (i).name.copyToUTF8 (looperName, sizeof (looperName) - 1);
+        // The recording keeps the looper's name for the song (cut to 23 letters, 22 before 18 Dec 2026).
+        const int i = songBook.entryForLooperName (name);
 
-            if (juce::String::fromUTF8 (looperName).trim() == name)
-            {
-                songBook.load (i, "the soundcheck");
-                return true;
-            }
-        }
+        if (i < 0)
+            return false;
 
-        return false;
+        songBook.load (i, "the soundcheck");
+        return true;
+    };
+    // The soundcheck panel shows a song as the Songs list does ("General set-up", not its layout's name "Dirty Slap").
+    engine.soundcheckDeck().shownName = [this] (const juce::String& name)
+    {
+        const int i = songBook.entryForLooperName (name);
+        return i >= 0 ? songBook.entry (i).shown() : juce::String();
     };
 
     songBook.onLoaded = [this] { engine.breakMusic().startedPlaying (BreakMusic::Started::song); };

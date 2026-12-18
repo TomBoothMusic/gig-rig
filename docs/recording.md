@@ -244,7 +244,10 @@ top line to wherever it is out of the way; each screen remembers where.
 
 **Where the songs come from.** Every song loaded while the recording was made (a program change from Songbook Pro, the SONG
 knob, a tap on the Songs screen) is noted in its `Looper presses.txt` already, so nothing new is written while recording. A
-recording made before 28 Nov 2026 has no songs: it is one song from the start.
+recording made before 28 Nov 2026 has no songs: it is one song from the start. The file keeps each song by the looper's name for it (a built-in
+layout's song is "Dirty Slap" there); the panel shows the name the Songs screen shows ("General set-up"), and so does the
+message after a crash come-back. Since 18 Dec 2026 the looper keeps a song's name to 23 letters (one more than before, so
+"Claude test (delete me)" keeps its ")"); a recording made before still finds its songs.
 
 **Why to a song's start and not anywhere.** The soundcheck's loops are built afresh by making Tom's presses again. Loading a
 song clears every track, so a song's start is a clean place to begin: nothing that came before it is needed. Picked up in the

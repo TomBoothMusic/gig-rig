@@ -1653,6 +1653,36 @@ int SongBook::entryNamed (const juce::String& name) const
     return -1;
 }
 
+juce::String SongBook::looperNameOf (const juce::String& name)
+{
+    char cut[sizeof (SongSetup::name)] = {};
+    name.copyToUTF8 (cut, sizeof (cut));       // the size counts the ending zero: 23 letters at most
+    return juce::String::fromUTF8 (cut);
+}
+
+int SongBook::entryForLooperName (const juce::String& noted) const
+{
+    const auto n = noted.trim();
+
+    if (n.isEmpty())
+        return -1;
+
+    if (const int exact = entryNamed (n); exact >= 0)
+        return exact;
+
+    for (int i = 0; i < numEntries(); ++i)
+    {
+        const auto& name = entries[(size_t) i].name;
+        char old[sizeof (SongSetup::name)] = {};
+        name.copyToUTF8 (old, sizeof (old) - 1);        // how builds before 18 Dec 2026 cut it: 22 letters
+
+        if (looperNameOf (name).trim().equalsIgnoreCase (n) || juce::String::fromUTF8 (old).trim().equalsIgnoreCase (n))
+            return i;
+    }
+
+    return -1;
+}
+
 int SongBook::entryForProgram (int program) const
 {
     if (program <= 0)
@@ -1898,7 +1928,7 @@ SongSetup SongBook::layoutOf (int index) const
     if (! e.builtIn)
     {
         std::memset (song.name, 0, sizeof (song.name));
-        e.name.copyToUTF8 (song.name, sizeof (song.name) - 1);
+        e.name.copyToUTF8 (song.name, sizeof (song.name));     // the size counts the ending zero (18 Dec 2026: was one short, so a 23 letter name lost its last)
         song.rcMemory = 0;
     }
 

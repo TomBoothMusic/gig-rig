@@ -40,6 +40,9 @@ public:
 
     /** Where a recording of this name is kept (for one started some other way, which the controls take over). */
     std::function<juce::File (const juce::String&)> folderFor;
+    /** The name Tom sees for a song noted in a recording (the file holds the song's own name: a built-in layout's
+        song reads "Dirty Slap" there but is shown as "General set-up"). Words only: the file and the loading keep the noted name. */
+    std::function<juce::String (const juce::String&)> shownName;
 
     /** Starts a recording from its start (the old Virtual soundcheck button). Forgets any pause. */
     juce::String play (const juce::String& name, const juce::File& folder, bool roundAndRound, bool withLoops);
@@ -74,6 +77,7 @@ public:
     juce::String reportText() const;
 
 private:
+    void showNames();
     juce::String startAt (double seconds);
     double endOf (int marker) const;
     void armRepeat();
