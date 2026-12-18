@@ -395,6 +395,18 @@ juce::Array<DeviceChoice> AudioEngine::listDevices()
 {
     juce::Array<DeviceChoice> choices;
 
+   #if JUCE_LINUX
+    // On Linux a driver type looks at the sound cards once in its life, so a list asked for later was the list of the
+    // app's start: an interface plugged in afterwards was never seen (found on the W1, 18 Dec 2026). With nothing open
+    // the types are made afresh, the way the device check's scan does; never while a device is open.
+    if (device == nullptr)
+    {
+        types.clear();
+        juce::AudioDeviceManager manager;
+        manager.createAudioDeviceTypes (types);
+    }
+   #endif
+
     for (auto* type : types)
     {
         type->scanForDevices();
