@@ -618,12 +618,44 @@ juce::StringArray AudioEngine::loopbackWarnings() const
         if (! ch.on || ch.iem != 0 || ch.socket < 0 || ! inputs::isLoopback (ch.socket) || ch.socket == kickSocket)
             continue;           // the kick's own socket hears the kick: that one is right
 
+        // An effects chain that hands its sound to the looper and the mixer on this socket is what the channel hears (Tom's
+        // Bass chain on socket 9, CQ era): the Loopback was silenced before the chains, so that is right too (W1, 18 Dec 2026).
+        if (fxRack.feedsSocket (ch.socket))
+            continue;
+
         w.add ("Channel " + juce::String (c + 1) + " (" + ch.name + ") is on " + inputs::label (ch.socket)
                + ", the Scarlett's Loopback (a copy of what the rig sends to OUT 1 and 2). The rig keeps it silent so the mix cannot feed back "
                  "into itself, so this channel hears nothing. Choose another input (From), or switch the channel off and save the act.");
     }
 
     return w;
+}
+
+juce::String AudioEngine::bassChannelWarning() const
+{
+    // The BASS switch with the mixer on: the bass is heard live only through the mixer channel on the socket its chain plays
+    // into. With that channel off it is heard only in loops, and nothing said so (W1, 18 Dec 2026: an act with the Bass
+    // channel off, the bass silent live).
+    if (! mixCore.isOn() || ! fxRack.bassSetup().on)
+        return {};
+
+    const int b = fxRack.bassRoles().bass;
+    if (b < 0)
+        return {};
+
+    const auto r = fxRack.routing (b);
+    const int socket = r.looperHears == -2 ? r.source : r.looperHears;
+    if (socket < 0)
+        return {};
+
+    const auto& setup = mixCore.setup();
+    for (int c = 0; c < numMixChannels; ++c)
+        if (setup.channel[(size_t) c].on && setup.channel[(size_t) c].iem == 0 && setup.channel[(size_t) c].socket == socket)
+            return {};
+
+    const juce::String name = r.name.isNotEmpty() ? "'" + r.name + "'" : "chain " + juce::String (b + 1);
+    return "BASS switch: the " + name + " chain plays into socket " + juce::String (socket + 1) + ", but no mixer channel on that socket is switched on, "
+           "so the bass is heard only in loops. Switch that channel on in the Mixer and save the act.";
 }
 
 void AudioEngine::applyInputLayout()
@@ -1928,6 +1960,8 @@ juce::String AudioEngine::latencyText() const
                 add ("Loopback: the interface's inputs " + juce::String (lb + 1) + " and " + juce::String (lb + 2) + " are its Loopback (a copy of OUT 1 and 2); "
                      "the rig hears them as silence, so the mix can never come back into itself through them."
                      + (loopbackWarnings().isEmpty() ? juce::String() : " IN USE: " + loopbackWarnings().joinIntoString (" ")));
+        if (const auto bassWarn = bassChannelWarning(); bassWarn.isNotEmpty())
+            add (bassWarn);
 
         if (! simulated)
         {

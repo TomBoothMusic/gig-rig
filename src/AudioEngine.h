@@ -321,6 +321,9 @@ public:
     KickPad& kick() noexcept                        { return kickCore; }
     /** Sentences for every channel that is on and listens to the Scarlett's Loopback (heard as silence; src/InputPatch.h), 12 Dec 2026. */
     juce::StringArray loopbackWarnings() const;
+    /** The BASS switch on and the mixer on, but no mixer channel switched on where the bass chain plays: the bass would be
+        heard only in loops (18 Dec 2026). Empty when all is well. */
+    juce::String bassChannelWarning() const;
 
     /** The carry lock (docs/carry-lock.md): every control locked while the sound carries on. */
     RigLock& rigLock() noexcept                     { return lockCore; }

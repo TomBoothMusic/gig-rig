@@ -4,6 +4,7 @@
 #include "effects/Registry.h"
 #include "effects/amp/NamAmp.h"
 #include "effects/harmony/Harmony.h"
+#include "effects/volume/VolumePedal.h"
 
 #include <juce_events/juce_events.h>
 
@@ -485,6 +486,19 @@ int EffectsRack::moveVolumePedals (float position)
     return moved;
 }
 
+void EffectsRack::moveChainVolumePedals (int c, float position)
+{
+    auto& ch = chain (c);
+
+    for (int k = 0; k < (int) ch.model().slots.size(); ++k)
+        if (ch.model().slots[(size_t) k].type == "volume")
+            if (auto* fx = ch.effect (k))
+            {
+                ch.setParam (k, fx->paramIndex ("pedal"), juce::jlimit (0.0f, 100.0f, position));
+                dirty = true;
+            }
+}
+
 namespace
 {
     /** The first wah or whammy in a row: the effect a toe switch engages. -1 if none. */
@@ -520,12 +534,17 @@ void EffectsRack::moveExpressionPedal (float position)
         toeOn = false;      // the song changed and that effect has gone: the pedal is the blend again
     }
 
-    // While the bass plays, the pedal is the one guitar's way back in under it, and the volume pedals stay put
-    // (the blend guitar's at full, so its level is the BASS switch's alone); they follow the pedal again when the bass stops.
+    // While the bass plays, the pedal is the one guitar's way back in under it. That guitar's own volume pedals follow it, as they
+    // always do (blendByPedals); every other guitar's stay put, silent under the switch, and follow the pedal again when the bass stops.
+    // A blend guitar with no volume pedal, or a reversed one, is brought in by the switch's own level instead.
     if (bassOn)
     {
         blendPosition = position;
-        bassBlend = bass::blendLevelFor (position);
+        bool matched = false;
+        const int blend = bassRoles().blend;
+        bassBlend = blendGainAt (blend, position, matched);
+        if (blendByPedals && blend >= 0)
+            moveChainVolumePedals (blend, position);
         applyBass();
         return;
     }
@@ -621,9 +640,19 @@ void EffectsRack::setBassPlaying (bool shouldPlay)
         // The guitar starts over the bass where the pedal stands (Tom, 18 Dec 2026: pressed with the pedal half way, it is half
         // way blended); a pedal never moved since the start counts as the heel, the bass alone. The blend guitar's own volume
         // pedals go to full, so its level is the switch's alone (a reversed one, the acoustic's, is full at the heel).
-        bassBlend = pedalMoved ? bass::blendLevelFor (blendPosition) : 0.0f;
+        bool matched = false;
+        const float at = pedalMoved ? blendPosition : 0.0f;
+        bassBlend = blendGainAt (roles.blend, at, matched);
+        blendByPedals = matched;
 
-        if (roles.blend >= 0)
+        if (matched)
+        {
+            // The guitar keeps its own volume pedals where the pedal stands, so it sounds exactly as it did the moment before and
+            // every effect after them (Tom's amp is) hears what is heard (W1, build 567: with its pedals at full under the switch and
+            // the level cut after the chain, the amp model played out the last 85 ms of guitar it held at the let-go).
+            moveChainVolumePedals (roles.blend, at);
+        }
+        else if (roles.blend >= 0)
         {
             auto& ch = chain (roles.blend);
 
@@ -646,8 +675,36 @@ void EffectsRack::setBassPlaying (bool shouldPlay)
 
     applyBass();
 
-    if (shouldPlay && roles.blend >= 0)
+    if (shouldPlay && roles.blend >= 0 && ! blendByPedals)
         chains[(size_t) roles.blend].bassSnap.store (true);       // after its new level, so the snap takes the new one
+}
+
+float EffectsRack::blendGainAt (int c, float position, bool& matched) const
+{
+    // The blend guitar's level over the bass is what its own volume pedals would give at this position (Tom: as if the pedal
+    // had been on them all along), so pressing and letting go of BASS never changes how loud it is, whatever their travel and
+    // heel. A chain with none, or with a reversed one (which is full at the heel), takes the volume pedal's usual taper.
+    matched = false;
+    if (c < 0 || c >= numChains)
+        return bass::blendLevelFor (position);
+
+    double gain = 1.0;
+    int found = 0;
+
+    for (const auto& sm : chains[(size_t) c].chain.model().slots)
+        if (sm.type == "volume")
+        {
+            if (sm.param ("reverse", 0.0f) >= 0.5f)
+                return bass::blendLevelFor (position);
+            gain *= fx::VolumePedal::gainFor (juce::jlimit (0.0f, 100.0f, position), sm.param ("heel", -80.0f), sm.param ("curve", 0.0f) >= 0.5f);
+            ++found;
+        }
+
+    if (found == 0)
+        return bass::blendLevelFor (position);
+
+    matched = true;
+    return (float) gain;
 }
 
 void EffectsRack::applyBass()
@@ -658,7 +715,7 @@ void EffectsRack::applyBass()
     for (int c = 0; c < numChains; ++c)
     {
         auto& s = chains[(size_t) c];
-        s.bassTarget.store (bass::levelFor (c, bassSet, roles, bassOn, bassBlend));
+        s.bassTarget.store (bass::levelFor (c, bassSet, roles, bassOn, blendByPedals ? 1.0f : bassBlend));
         s.bassForce.store (bassSet.on && bassOn && c == roles.bass);
     }
 }
@@ -1841,6 +1898,7 @@ void EffectsRack::prepare (double sampleRate, int maxBlock, int numIns)
         s.hot = 0;
         s.wasOn = false;
         s.bassHeld = false;
+        s.drainLeft = 0;
         s.onGain = 1.0f;
         s.offSeen = false;
     }
@@ -1985,6 +2043,7 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
     if (rackOn)
     {
         const float fadeStep = 1.0f / (float) juce::jmax (1.0, 0.010 * rate);
+        constexpr float bassSilent = 1.0e-4f;          // -80 dB: a guitar the BASS switch holds this low is silent
 
         // The test take. The lock is only held by the message thread for a moment while it
         // swaps takes; if it is busy this block carries on live.
@@ -2015,6 +2074,17 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
 
             if (! wantOn && ! fadingOut && ! onFading)
             {
+                // Faded out: a quarter of a second more on silence, unheard, so its amp model, delays and reverbs are not left
+                // holding the last of the guitar to play out when it comes back on (an amp model's memory is about 85 ms).
+                if (s.wasOn)
+                    s.drainLeft = (int) (0.25 * rate);
+                if (s.drainLeft > 0)
+                {
+                    juce::FloatVectorOperations::clear (s.wet.data(), n);
+                    s.chain.process (s.wet.data(), n);
+                    s.drainLeft -= n;
+                }
+
                 s.wasOn = false;
                 s.onGain = 0.0f;
                 s.offSeen = true;
@@ -2055,13 +2125,22 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
             // The effects. A chain coming back from off starts from fresh, not from the sound it held when it stopped. So does a
             // guitar the BASS switch held silent: its delays and reverbs kept filling unheard (its volume pedals at full under the
             // switch) and would ring out, about -25 dB dying over 2 s, when the switch let it go with the pedal at the heel (W1, build 550).
-            if ((! s.wasOn && s.offSeen) || (s.bassHeld && bassTarget > 0.0f))
+            // Coming back from off, its delays and reverbs start from fresh: they kept what they held and played it again (17 Dec
+            // 2026). Only those: an amp model, a compressor or a gate is left as it stands, settled on the silence it was fed while it
+            // was off or held (a NAM amp started afresh mid-stream thumps). Let go by the BASS switch, the volume pedals that stayed put
+            // under it go straight to where the pedal stands: the guitar is silent at that moment, so nothing glides up and back down.
+            const bool letGo = s.bassHeld && bassTarget > bassSilent;
+            if ((! s.wasOn && s.offSeen) || letGo)
+                s.chain.resetEach (fx::Chain::tails);
+            if (letGo)
             {
-                s.chain.reset();
+                s.chain.resetEach ("volume");
                 s.bassHeld = false;
             }
 
-            juce::FloatVectorOperations::copy (s.wet.data(), dry, n);
+            // A guitar the BASS switch holds silent is fed silence: what it is not heard playing never fills its amp, delays or reverbs,
+            // to be played out when it is let go (W1, build 567: the amp model's last 85 ms of guitar, -32 dB at the let-go).
+            juce::FloatVectorOperations::copy (s.wet.data(), s.bassHeld ? silence.data() : dry, n);
             if (laps != nullptr)
                 laps->mark (BlockLaps::rackRest);       // the chain presses a lap for each of its effects
             s.chain.process (s.wet.data(), n);
@@ -2121,7 +2200,8 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
                 }
             }
             s.trimNow = trimTarget;
-            s.bassHeld = s.bassHeld || (bassTarget <= 0.0f && s.bassNow <= 0.0f);
+            // Held silent: a pedal resting a hair off the heel (a real pedal's heel can read 1 of 127) is still silence.
+            s.bassHeld = s.bassHeld || (bassTarget <= bassSilent && s.bassNow <= bassSilent);
 
             if (played > 0)
             {
@@ -2289,6 +2369,7 @@ juce::String EffectsRack::reportText() const
         t << "Chain " << (c + 1) << " \"" << r.name << "\": " << (r.on ? "on" : "off")
           << ", " << inputs::reportName (r.source) << " -> return " << (r.out.firstReturn + 1) << (r.out.pair ? "+" + juce::String (r.out.firstReturn + 2) : juce::String())
           << ", looper hears it as " << (r.looperHears == -1 ? juce::String ("nothing") : inputs::reportName (r.looperHears == -2 ? r.source : r.looperHears))
+          << (r.looperHears >= 0 && inputs::isLoopback (r.looperHears) ? " (the chain's own sound: the Loopback is only kept out of the sockets it plays into)" : "")
           << ", listening to " << listenWord (r.listen) << (r.reference >= 0 ? " (reference " + inputs::reportName (r.reference) + ")" : juce::String())
           << ", chain level " << juce::String (r.trimDb, 1) << " dB"
           << ", delay " << juce::String (s.chain.latencySamples() * 1000.0 / rate, 2) << " ms"

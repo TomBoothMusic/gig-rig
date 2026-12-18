@@ -221,15 +221,22 @@ the RC-600 (row 2, **SW 7**, which the RC-600 calls CTL3). Not tried on Tom's gu
   guitar, and any chain on the bass chain's input socket (not a vocal). Nothing to set for Tom's four chains.
 - **The pedal brings one guitar back** (Tom: Livin' on a Prayer). While the bass plays, the expression pedal no longer moves
   the blend: it is the level of ONE guitar over the bass, heel nothing, toe full, on the volume pedal's curve. Which guitar
-  is a setting on the switch's page (**Pedal**: Auto = the Electric, None, or a chain). That chain's own volume pedals go to
-  full while the bass plays and the other volume pedals stay where they were; when the bass goes out the pedal is the blend
-  again, where the foot left it. **The guitar starts where the pedal sits** (Tom, 18 Dec 2026): press BASS with the pedal half
+  is a setting on the switch's page (**Pedal**: Auto = the Electric, None, or a chain). While the bass plays the pedal moves
+  that chain's own volume pedals and no other (since the second fix of 18 Dec 2026, below); the other guitars' volume pedals stay
+  where they were, and when the bass goes out they jump straight to where the pedal stands (they are silent at that moment) and
+  the pedal is the blend again, where the foot left it. A chosen guitar with no volume pedal, or with a reversed one, is brought
+  in by the switch's own level on the volume pedal's curve instead. **The guitar starts where the pedal sits** (Tom, 18 Dec 2026): press BASS with the pedal half
   way down and the guitar is half way over the bass at once; a pedal never moved since the start counts as the heel (bass alone). The toe switch, when it is on, keeps the pedal for the wah as before.
 - **How it works inside.** The BASS switch never switches chains on or off: each chain has a level (`ChainSlot::bassTarget`, glided per sample in `EffectsRack::process`)
   that silences its sound AND what it feeds the looper and the mixer. The bass chain is made to run while the bass plays, even
-  though it is switched off. **Not pressed, the switch must change no sample** (a check). A guitar the switch held silent starts
-  from fresh when it comes back (its delays and reverbs filled unheard under the switch and rang out at the heel; found on the W1,
-  build 550).
+  though it is switched off. **Not pressed, the switch must change no sample** (a check). **A guitar the switch holds silent is
+  fed silence** (anything under -80 dB counts as silent), so nothing it is not heard playing builds up inside it; when it comes
+  back its delays and reverbs start from fresh. **The pedal's guitar keeps its own volume pedals under the switch**, so every effect
+  after them, Tom's amp model included, hears exactly what is heard. History, both found on the W1: build 550 let the electric's
+  reverb, filled unheard, ring out at the heel; build 567 still popped there (-32 dB over 50 ms) because the electric's volume
+  pedals were held at full under the switch and its level cut after the chain: the amp model played out the last of the guitar it
+  had been fed, and the volume pedals came down over their own 30 ms while the level rose in 10 ms. A check plays Tom's Dream '65
+  Break Up capture through it.
 - **A song's own CTL3 rows rest** while the switch is on (the report and the Switches page say so); with the switch off on its
   page (`bass.switch=0`) they work as before. Tom's old Default sounds did the bass with three CTL3 rows (chain on/off): the
   first start with the switch puts those chains back to guitars on, bass off, once, so SW 7 starts from the guitars.
@@ -246,6 +253,17 @@ works). Tom switches chains off with his feet to SILENCE them, so since 18 Decem
 its return, the looper and the mixer**, gliding out and in over 10 ms with no click. This is every chain, the vocal too: a
 vocal chain switched off mutes the vocal. Two chains on one socket: the socket is silent only when both are off. The bass
 chain playing under the BASS switch still feeds its socket. Checks in `src/BassSwitchSelfTest.cpp` (part `bass`).
+Once faded out, a chain runs a quarter of a second more on silence, unheard, so its amp model, delays and reverbs are not left
+holding the last of the note (an amp model remembers about 85 ms: before this a chain with one, switched off mid-note and on again
+later, played the old note back); switched on again, only its delays and reverbs are started afresh, never an amp model, compressor
+or gate.
+
+**The Bass chain on socket 9** (Tom's CQ-era routing: the Bass chain hands its sound to the looper and the mixer on socket 9,
+so it has its own mixer channel). On the Scarlett socket 9 is the Loopback, which the rig hears as silence, but that silence is
+put in where the sockets come in, BEFORE the chains: the Bass chain's own sound on socket 9 reaches the looper and the Bass mixer
+channel as before (a check). No Loopback warning is given for a channel a chain plays into. **With the mixer on, the bass is heard
+live only through a mixer channel that is switched on on that socket**: the rig warns when the BASS switch is on and there is none
+("BASS switch: ... heard only in loops", on every screen and in the report; found on the W1 with an act whose Bass channel was off).
 
 ## The studio-style blocks (26 November 2026)
 

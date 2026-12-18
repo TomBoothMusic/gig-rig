@@ -197,6 +197,15 @@ public:
     // ---- the BASS switch (BassSwitch.h; Tom, 18 Dec 2026: SW 7 is the bass in every song) ----
     /** Message thread. Setup.on false gives CTL3 back to the songs' rows and changes no sample. */
     void setBassSetup (const bass::Setup&);
+    /** Message thread: true when a chain hands its sound to the looper and the mixer on this socket in place of a socket of
+        its own (its "Looper in" set to that socket), switched on or not: the BASS switch plays the bass chain while it is off. */
+    bool feedsSocket (int socket) const
+    {
+        for (int c = 0; c < numChains; ++c)
+            if (socket >= 0 && chains[(size_t) c].route.looperHears == socket)
+                return true;
+        return false;
+    }
     bass::Setup bassSetup() const noexcept              { return bassSet; }
     /** Which chain is the bass, which are the guitars, which one the pedal blends back in, as the chains stand now. */
     bass::Roles bassRoles() const;
@@ -506,6 +515,7 @@ private:
         float mixEffects = 1.0f, mixDry = 0.0f, mixRef = 0.0f;
         float bassNow = 1.0f;
         bool bassHeld = false;      // held silent by the BASS switch: what built up inside it then was never heard
+        int drainLeft = 0;          // audio thread: samples still to run on silence after it was switched off
         double env = 0.0;
         int hot = 0;
         bool wasOn = false;
@@ -537,6 +547,9 @@ private:
     bool bassOn = false;            // message thread: the bass plays, the guitars are silent
     float bassBlend = 0.0f;         // message thread: the blend guitar's level, 0 to 1
     juce::String bassNote;          // what the first start with the BASS switch did to chains an old CTL3 row had left switched
+    float blendGainAt (int chain, float position, bool& matched) const;    // message thread: the blend guitar's level for a pedal position
+    void moveChainVolumePedals (int chain, float position);                // message thread: one chain's volume pedals only
+    bool blendByPedals = false;     // message thread: under BASS the blend guitar's level is its own volume pedals' (blendGainAt)
     void applyBass();               // message thread: hands each chain its level (BassSwitch.h levelFor)
     void putOldBassToggleBack();
     bool toeOn = false;             // the toe switch: the pedal works a wah or whammy, not the blend

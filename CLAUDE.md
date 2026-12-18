@@ -499,7 +499,12 @@ and the end of `src/LooperSelfTest.cpp`.
 - **The BASS switch** (`docs/effects.md`, "The BASS switch"): SW 7 (pedal switch 9, CTL3) in every song mutes the guitar chains and
   brings the bass chain in; the expression pedal then brings ONE guitar back (heel nothing, toe full). The roles are plain logic
   in `src/BassSwitch.h`; `EffectsRack` gives each chain a gliding level (`bassTarget`/`bassNow`) instead of switching chains.
-  The guitar's level starts where the pedal sits when BASS is pressed. **A chain switched off is SILENT to its return, the looper
+  The guitar's level starts where the pedal sits when BASS is pressed. **The pedal's guitar keeps its own volume pedals under
+  BASS and a guitar held silent is fed silence** (W1, build 567: with the volume pedals held at full and the level cut after the
+  chain, the amp model played out unheard guitar at the let-go); a switched-off chain runs 0.25 s on silence before it stops, and
+  coming back only its delays and reverbs restart (`Chain::resetEach`), never an amp model. The bass chain on socket 9 (the
+  Scarlett's Loopback) is heard: the Loopback is silenced before the chains; `AudioEngine::bassChannelWarning` says when no mixer
+  channel is on where the bass plays. **A chain switched off is SILENT to its return, the looper
   and the mixer** (Tom, 18 Dec 2026; glides 10 ms; was dry before that; `docs/effects.md`). **Not pressed, it must change no sample**
   (a check). A song's own CTL3 rows rest while it is on. Keys `bass.switch`, `bass.chain`, `bass.blend` in `effects-rack.txt`
   and pedal action 94 (`actionBass`, the soundcheck's note): never rename or renumber.

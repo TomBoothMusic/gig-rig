@@ -1,7 +1,14 @@
 #include "AudioEngine.h"
+#include "AmpModels.h"
 #include "BassSwitch.h"
+#include "InputPatch.h"
+#include "Mixer.h"
+#include "InputPatch.h"
+#include "Mixer.h"
 #include "LooperLayout.h"
 #include "SongBook.h"
+#include "effects/amp/NamAmp.h"
+#include "effects/volume/VolumePedal.h"
 
 #include <cmath>
 #include <functional>
@@ -31,6 +38,7 @@ namespace
         std::vector<const float*> inPtrs;
         std::vector<float*> outPtrs;
         juce::int64 t = 0;
+        float electricLevel = 0.1f;                     // the electric's socket: 0 = the guitar stops
         std::array<std::vector<float>, 4> heard;        // each chain's return, from the start
         std::array<std::vector<float>, 2> feeds;        // sockets 7 and 8 as the looper and mixer get them
 
@@ -76,7 +84,7 @@ namespace
                 {
                     const double s = (double) t / rate;
                     ins[6][(size_t) i] = (float) (0.1 * std::sin (twoPi * 196.0 * s));     // acoustic
-                    ins[7][(size_t) i] = (float) (0.1 * std::sin (twoPi * 110.0 * s));     // electric (and the bass's input)
+                    ins[7][(size_t) i] = (float) (electricLevel * std::sin (twoPi * 110.0 * s));     // electric (and the bass's input)
                     ins[5][(size_t) i] = (float) (0.1 * std::sin (twoPi * 440.0 * s));     // vocal
                 }
 
@@ -252,7 +260,9 @@ void runBassSwitchSelfTest (const Check& check)
                  + juce::String (full, 3) + ", " + juce::String (half, 4) + ")");
 
         const auto pedalOf = [&] (int chain) { return rig.rack().chain (chain).model().slots[0].param ("pedal", 100.0f); };
-        check (pedalOf (0) == 100.0f && pedalOf (1) == 100.0f, "bass switch: while it plays the pedal leaves the chains' own volume pedals alone (" + juce::String (pedalOf (0)) + ", " + juce::String (pedalOf (1)) + ")");
+        check (pedalOf (0) == 100.0f && std::abs (pedalOf (1) - 50.0f) < 0.01f,
+               "bass switch: while it plays the pedal moves the electric's own volume pedal and leaves the muted acoustic's alone ("
+                 + juce::String (pedalOf (0)) + ", " + juce::String (pedalOf (1)) + ")");
 
         rig.press (bass::bassSwitch);
         rig.play (0.5);
@@ -310,17 +320,163 @@ void runBassSwitchSelfTest (const Check& check)
         rig.press (bass::bassSwitch);
         rig.play (0.5);
         const bool toeHeard = rig.peak (1, 0.2) > 0.02f;
-        rig.rack().moveExpressionPedal (0.0f);          // heel: the bass alone, while the electric's reverb fills unheard
-        rig.play (1.0);
-        const bool heelQuiet = rig.peak (1, 0.5) == 0.0f;
+        rig.rack().moveExpressionPedal (0.0f);          // heel: the bass alone; the electric's reverb rings out, as after any volume pedal
+        rig.play (3.0);
+        const bool heelQuiet = rig.peak (1, 0.5) < 1.0e-4f;
+        const float before = rig.peak (1, 0.05);
         rig.press (bass::bassSwitch);                   // back to the guitars with the pedal at the heel: the electric stays silent
         rig.play (0.05);
         const float pop = rig.peak (1, 0.05);
         rig.play (0.5);
-        check (toeHeard && heelQuiet && pop < 1.0e-5f && rig.peak (1, 0.5) < 1.0e-5f,
-               "bass switch: let go with the pedal at the heel, the electric stays silent: no reverb that filled while the bass played (peak "
-               + juce::String (pop, 6) + ")");
+        check (toeHeard && heelQuiet && pop <= before * 1.01f + 1.0e-7f && rig.peak (1, 0.5) <= before * 1.01f + 1.0e-7f,
+               "bass switch: let go with the pedal at the heel, the electric stays silent: nothing filled unheard comes back (peak "
+               + juce::String (pop, 7) + ", " + juce::String (before, 7) + " before)");
     }
+
+    // =========================================================================
+    // Let go anywhere on the pedal: the electric carries straight on at its level, never swelling up for a moment (W1, build 567:
+    // let go at the heel, a pop of -32 dB gone by 50 ms; the volume pedals came down over their own 30 ms while the level rose in 10)
+    // =========================================================================
+    for (const float at : { 0.8f, 10.0f, 50.0f, 90.0f })      // 0.8: a real pedal's heel, 1 of 127
+    {
+        for (const bool blendCurve : { false, true })
+        {
+            auto rigOwner = std::make_unique<BassRig> (true);
+            auto& rig = *rigOwner;
+            rig.rack().chain (1).setModel (fx::ChainModel::fromText (blendCurve ? "slot=volume\ncurve=1\nheel=-30\n" : "slot=volume\n"));
+            rig.rack().moveExpressionPedal (100.0f);
+            rig.play (0.3);
+            rig.press (bass::bassSwitch);
+            rig.play (0.3);
+            rig.rack().moveExpressionPedal (at);
+            rig.play (0.5);
+            const float under = rig.peak (1, 0.1);
+            rig.press (bass::bassSwitch);
+            rig.play (0.06);
+            const float letGo = rig.peak (1, 0.06);
+            rig.play (0.3);
+            const float after = rig.peak (1, 0.2);
+            const float want = 0.1f * (float) fx::VolumePedal::gainFor (at, blendCurve ? -30.0 : -80.0, blendCurve);
+            check (letGo <= juce::jmax (under, after) * 1.02f + 1.0e-7f && std::abs (under - want) <= want * 0.02f + 1.0e-7f && std::abs (after - want) <= want * 0.02f + 1.0e-7f,
+                   "bass switch: let go with the pedal at " + juce::String (at, 1) + (blendCurve ? " (Blend travel, Min -30 dB)" : "")
+                   + ", the electric carries on at its level, never louder for a moment (" + juce::String (under, 6) + " under the bass, "
+                   + juce::String (letGo, 6) + " at the let-go, " + juce::String (after, 6) + " after)");
+        }
+    }
+
+    // A real pedal's heel reads a hair above nothing: the electric's reverb that filled while the bass played still never comes back.
+    {
+        auto rigOwner = std::make_unique<BassRig> (true);
+        auto& rig = *rigOwner;
+        rig.rack().chain (1).setModel (fx::ChainModel::fromText ("slot=volume\nslot=plate\n"));
+        rig.rack().moveExpressionPedal (100.0f);
+        rig.play (0.5);
+        rig.press (bass::bassSwitch);
+        rig.play (0.5);
+        rig.rack().moveExpressionPedal (0.8f);
+        rig.play (3.0);
+        const float before = rig.peak (1, 0.05);
+        rig.press (bass::bassSwitch);
+        rig.play (0.05);
+        const float pop = rig.peak (1, 0.05);
+        check (pop <= before * 1.01f + 1.0e-6f, "bass switch: let go with a real pedal's heel (1 of 127), nothing filled unheard comes back (peak "
+               + juce::String (pop, 7) + ", " + juce::String (before, 7) + " before)");
+    }
+
+    // =========================================================================
+    // Tom's Bass chain hands its sound to the looper and the mixer on socket 9, which on the Scarlett is its Loopback (a copy of
+    // OUT 1 and 2, heard as silence). The Loopback is silenced where the sockets come in, before the chains, so the Bass mixer
+    // channel and the main mix hear the bass, live, and no warning says the channel hears nothing (W1, 18 Dec 2026).
+    // =========================================================================
+    {
+        auto rigOwner = std::make_unique<BassRig> (true);
+        auto& rig = *rigOwner;
+        auto r = rig.rack().routing (2);
+        r.looperHears = 8;
+        rig.rack().setRouting (2, r);
+        rig.rack().chain (2).setModel (fx::ChainModel::fromText ("slot=bass9\n"));
+        auto& mx = rig.engine.mixer();
+        for (int c = 0; c < numMixChannels; ++c)
+        {
+            auto ch = mx.setup().channel[(size_t) c];
+            ch.on = c == 4;
+            ch.socket = c == 4 ? 8 : ch.socket;
+            mx.setChannel (c, ch);
+        }
+        mx.setOn (true);
+        inputs::setLiveLoopback (8);
+        rig.press (bass::bassSwitch);
+        rig.play (0.5);
+        mx.takeChannelPeak (4);
+        mx.takeOutputPeak (0, 0);
+        rig.play (0.2);
+        const float channel = mx.takeChannelPeak (4), main = mx.takeOutputPeak (0, 0);
+        const bool warned = ! rig.engine.loopbackWarnings().isEmpty() || rig.engine.bassChannelWarning().isNotEmpty();
+        auto off = mx.setup().channel[4];
+        off.on = false;
+        mx.setChannel (4, off);
+        const auto offWarning = rig.engine.bassChannelWarning();
+        inputs::setLiveLoopback (-1);
+        check (offWarning.startsWith ("BASS switch:") && offWarning.contains ("socket") && offWarning.contains ("only in loops"),
+               "bass switch: with the mixer channel where the bass plays switched off, the rig says the bass is heard only in loops (" + offWarning + ")");
+        check (rig.rack().bassPlaying() && channel > 0.03f && main > 0.03f && ! warned,
+               "bass switch: on a Scarlett the Bass chain on socket 9 (its Loopback) is heard live on the Bass channel and in the main mix ("
+               + juce::String (channel, 3) + ", " + juce::String (main, 3) + "), and no warning says that channel hears nothing");
+    }
+
+    // The amp checks below play Tom's Dream '65 Break Up capture, as the app copies it on start.
+    const auto modelsBefore = fx::NamAmp::modelFolder();
+    const juce::TemporaryFile modelsDir;
+    ampmodels::setUp (modelsDir.getFile());
+
+    // =========================================================================
+    // Tom's electric: the volume pedal in front of the amp model (W1, build 567: let go at the heel, the amp model played out the
+    // last of the guitar it had been fed at full under the switch, -32 dB over 50 ms)
+    // =========================================================================
+    {
+        auto rigOwner = std::make_unique<BassRig> (true);
+        auto& rig = *rigOwner;
+        rig.rack().chain (1).setModel (fx::ChainModel::fromText ("slot=volume\nslot=amp\ntext.model=" + ampmodels::defaultName().toStdString() + "\n"));
+        rig.rack().moveExpressionPedal (100.0f);
+        rig.play (0.5);
+        const bool ampPlays = rig.peak (1, 0.2) > 0.01f && rig.rack().chain (1).effect ((int) rig.rack().chain (1).model().slots.size() - 1)->status().find ("Break Up") != std::string::npos;
+        if (! ampPlays) check (false, "amp status: " + juce::String (rig.rack().chain (1).effect ((int) rig.rack().chain (1).model().slots.size() - 1)->status()));
+        rig.press (bass::bassSwitch);
+        rig.play (0.5);
+        rig.rack().moveExpressionPedal (0.0f);
+        rig.play (1.0);
+        const float before = rig.peak (1, 0.05);
+        rig.press (bass::bassSwitch);
+        rig.play (0.1);
+        const float pop = rig.peak (1, 0.1);
+        check (ampPlays && pop <= before * 1.01f + 1.0e-6f,
+               "bass switch: let go at the heel with an amp model after the volume pedal, the amp plays out nothing it was fed unheard (peak "
+               + juce::String (pop, 7) + ", " + juce::String (before, 7) + " before)");
+    }
+
+    // A chain with an amp model switched off while the guitar plays, then on after the guitar has stopped: nothing of the old guitar.
+    {
+        auto rigOwner = std::make_unique<BassRig> (false);
+        auto& rig = *rigOwner;
+        rig.rack().chain (1).setModel (fx::ChainModel::fromText ("slot=amp\ntext.model=" + ampmodels::defaultName().toStdString() + "\n"));
+        rig.play (0.5);
+        const bool ampPlays = rig.peak (1, 0.2) > 0.01f && rig.rack().chain (1).effect ((int) rig.rack().chain (1).model().slots.size() - 1)->status().find ("Break Up") != std::string::npos;
+        if (! ampPlays) check (false, "amp status: " + juce::String (rig.rack().chain (1).effect ((int) rig.rack().chain (1).model().slots.size() - 1)->status()));
+        rig.setChainOn (1, false);
+        rig.play (0.05);
+        rig.electricLevel = 0.0f;
+        rig.play (0.5);
+        rig.setChainOn (1, true);
+        rig.play (0.1);
+        const float back = rig.peak (1, 0.1);
+        check (ampPlays && back < 1.0e-4f,
+               "chain off and on: an amp model switched off mid-note and on again after the guitar stopped plays nothing of the old note (peak "
+               + juce::String (back, 7) + ")");
+    }
+
+    if (! modelsBefore.empty())
+        fx::NamAmp::setModelFolder (modelsBefore);
+    modelsDir.getFile().deleteRecursively();
 
     // =========================================================================
     // A chain switched off is silent: no bare socket to the looper or the mixer (Tom, 18 Dec 2026)

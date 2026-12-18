@@ -1039,6 +1039,8 @@ juce::var RemoteApi::state()
             warnings.add ("The feedback guard stopped the play-through.");
         if (const auto unit = engine.preamps().warning(); unit.isNotEmpty())
             warnings.add (unit);
+        if (const auto bassWarn = engine.bassChannelWarning(); bassWarn.isNotEmpty())
+            warnings.add (bassWarn);                                         // the BASS switch with its mixer channel off (18 Dec 2026)
         warnings.addArray (engine.loopbackWarnings());                       // a channel on the Scarlett's Loopback (12 Dec 2026)                                            // the Scarlett's routing changed on the unit and put back (12 Dec 2026)
         r->setProperty ("warnings", strings (warnings));
         s->setProperty ("rig", juce::var (r));

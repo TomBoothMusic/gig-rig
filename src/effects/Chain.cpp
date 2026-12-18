@@ -543,4 +543,12 @@ void Chain::reset() noexcept
             s->fx->reset();
 }
 
+void Chain::resetEach (const char* typeId) noexcept
+{
+    if (live != nullptr)
+        for (auto& s : live->slots)
+            if (typeId == tails ? s->fx->hasTail() : s->fx->typeId() == typeId)    // short ids fit inside the string itself: no memory is taken
+                s->fx->reset();
+}
+
 } // namespace gigrig::fx
