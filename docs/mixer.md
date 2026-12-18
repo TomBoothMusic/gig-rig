@@ -1206,7 +1206,7 @@ looper with its EQ and compressors), and there is a stereo file of the main mix 
 
 - Off by default, and off means untouched (see the top).
 - **Feedback guard.** If the main mix sits far over full level for a quarter of a second,
-  which is a howl round the CQ and not music, the mixer silences itself and says so. **Reset**
+  which is a howl (an output coming back into an input) and not music, the mixer silences itself and says so. **Reset**
   brings it back once the cause is found.
 - The **limiter** on every output is on from the start, at -1 dB.
 - Warnings appear in amber under the venue knob: a channel with no socket, two channels that

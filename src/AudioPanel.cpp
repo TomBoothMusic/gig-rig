@@ -115,7 +115,9 @@ AudioPanel::AudioPanel (AudioEngine& e)
     pingBox.onChange = [this]
     {
         const auto id = pingBox.getSelectedId();
+        // The first entry is the CQ's USB stereo channel on the CQ, and every output on any other interface (the engine's own choice there).
         engine.setPingReturns (id == 1 ? usbStereoMask : id == 2 + numReturns ? 0xff : 1 << (id - 2));
+        engine.setPingReturnsOnAnyDevice (id != 1);
     };
 
     playBox.addItem ("Off", 1);
@@ -191,7 +193,7 @@ AudioPanel::AudioPanel (AudioEngine& e)
     layoutButton.setToggleState (engine.scarlettLayoutWanted(), juce::dontSendNotification);
     layoutButton.onClick = [this] { engine.setScarlettLayout (layoutButton.getToggleState()); syncToEngine(); };
 
-    rateBox.setTooltip ("Sample rate. On Windows the CQ's rate is set in its driver settings, so only that one shows here.");
+    rateBox.setTooltip ("Sample rate. On Windows the interface's rate is set in its driver settings, so only that one shows here.");
     rateBox.onChange = [this]
     {
         const auto rate = (double) rateBox.getSelectedId();
@@ -466,10 +468,41 @@ void AudioPanel::syncToEngine()
     layoutButton.setToggleState (engine.scarlettLayoutWanted(), juce::dontSendNotification);
     layoutButton.setVisible (engine.layoutApplies());
 
+    relabelForDevice();
     setControlsEnabled();
     updateVerdict();
     updateDropoutLine();
     updateGlitchLine();
+}
+
+void AudioPanel::relabelForDevice()
+{
+    // Nothing open: keep the last names (a CQ start names the CQ, as before).
+    const int kind = engine.isOpen() ? (engine.isCQ() ? 1 : 0) : (labelledFor < 0 ? 1 : labelledFor);
+
+    if (kind == labelledFor)
+        return;
+
+    labelledFor = kind;
+    const bool cq = kind == 1;
+
+    pingBox.changeItemText (1, cq ? "The CQ's USB stereo channel (returns 5 and 6)" : "Every output");
+    for (int r = 0; r < numReturns; ++r)
+    {
+        pingBox.changeItemText (2 + r, returnName (r, cq));
+        toneButtons[r]->setTooltip (returnName (r, cq));
+    }
+    pingBox.changeItemText (2 + numReturns, cq ? "All eight returns" : "All eight (Out 1 to 4, both headphone pairs)");
+
+    playBox.changeItemText (2, cq ? "Each input to its own return (input 1 to return 1, and so on)"
+                                  : "Each input to its own output (In 1 to Out 1, In 5 to IEM 1 L, and so on)");
+    playBox.changeItemText (3, cq ? "Inputs 1 to 10 mixed to the CQ's USB stereo channel"
+                                  : "Inputs 1 to 10 mixed to Out 1 and Out 2 (never the Loopback)");
+
+    // The box shows what is chosen; on a new interface the ping starts where that interface's own default sends it.
+    pingBox.setSelectedId (1, juce::dontSendNotification);
+    engine.setPingReturns (usbStereoMask);
+    engine.setPingReturnsOnAnyDevice (false);
 }
 
 void AudioPanel::setControlsEnabled()
@@ -502,7 +535,7 @@ void AudioPanel::updateVerdict()
         verdict.set (engine.lastError().isNotEmpty() ? Tone::bad : Tone::neutral, "NO AUDIO",
                      "No audio device is running",
                      engine.lastError().isNotEmpty() ? engine.lastError()
-                                                     : juce::String ("Choose the CQ in the Audio device list. If it is not listed, "
+                                                     : juce::String ("Choose the interface (the Scarlett) in the Audio device list. If it is not listed, "
                                                                      "look at the Device check tab."));
         return;
     }
@@ -521,8 +554,10 @@ void AudioPanel::updateVerdict()
         verdict.set (Tone::neutral, "READY",
                      "Running: " + juce::String (engine.sampleRate() / 1000.0, 0) + " kHz, "
                          + juce::String (engine.bufferSize()) + "-sample buffer. Ready to measure.",
-                     "Run a microphone cable from MAIN OUT L to a spare input, pull that input's fader right down on the CQ, "
-                     "then press a Measure button.");
+                     engine.isCQ() ? "Run a microphone cable from MAIN OUT L to a spare input, pull that input's fader right down on the CQ, "
+                                     "then press a Measure button."
+                                   : "Run a lead from Out 1 to a spare input with its Gain low, keep the speakers and headphones down "
+                                     "(the ping goes out of every output), then press a Measure button.");
         return;
     }
 
@@ -553,8 +588,9 @@ void AudioPanel::updateVerdict()
     if (anyHeard == nullptr)
     {
         verdict.set (Tone::bad, "NOT HEARD", "The ping went out but did not come back",
-                     "On the CQ, check the USB stereo channel's fader is up and it is not muted. "
-                     "Then check the cable runs from MAIN OUT L to an input.");
+                     engine.isCQ() ? "On the CQ, check the USB stereo channel's fader is up and it is not muted. "
+                                     "Then check the cable runs from MAIN OUT L to an input."
+                                   : "Check the lead runs from Out 1 to an input, and that input's Gain is not right down.");
         return;
     }
 
@@ -565,7 +601,8 @@ void AudioPanel::updateVerdict()
     if (judged->acousticInput >= 0)
     {
         verdict.set (Tone::good, "MEASURED", headline,
-                     "Measured on the copy inside the mixer. " + inputName (judged->acousticInput, engine.isCQ())
+                     (engine.isCQ() ? "Measured on the copy inside the mixer. " : "Measured on the copy inside the unit (its Loopback). ")
+                     + inputName (judged->acousticInput, engine.isCQ())
                      + " also heard the chirp, but through the air from a speaker, so it was set aside. This is the right figure for the looper.");
         return;
     }
@@ -573,8 +610,10 @@ void AudioPanel::updateVerdict()
     if (! judged->bestIsAnalogue)
     {
         verdict.set (Tone::caution, "NO CABLE", headline,
-                     "No input socket heard the ping, only the copy inside the mixer, so the true figure is a little "
-                     "higher. Check the cable from MAIN OUT L to an input, and that input's Source Point is Post Preamp.");
+                     engine.isCQ() ? "No input socket heard the ping, only the copy inside the mixer, so the true figure is a little "
+                                     "higher. Check the cable from MAIN OUT L to an input, and that input's Source Point is Post Preamp."
+                                   : "No input socket heard the ping, only the unit's Loopback, so the true figure is a little "
+                                     "higher. Check the lead from Out 1 to an input.");
         return;
     }
 
@@ -660,7 +699,8 @@ void AudioPanel::updateGlitchLine()
     else if (found.state == State::notHeard)
     {
         colour = style::amber;
-        text = "The tone is not coming back cleanly. On the CQ, check the USB stereo channel's fader is up and not muted.";
+        text = engine.isCQ() ? "The tone is not coming back cleanly. On the CQ, check the USB stereo channel's fader is up and not muted."
+                             : "The tone is not coming back cleanly. Check the lead from Out 1 to an input, and that input's Gain.";
     }
     else if (found.state == State::listening)
     {

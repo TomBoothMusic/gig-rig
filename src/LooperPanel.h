@@ -72,6 +72,7 @@ private:
     juce::Rectangle<int> stripArea;
     bool beatLit = false, stripWarning = false;
     int shownBank = -1, logLines = 0, ticks = 0, copiedTicks = 0;
+    int outNamesFor = -1;       // the loop output list was last named for: 1 the CQ, 0 any other interface (17 Dec 2026)
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LooperPanel)
 };

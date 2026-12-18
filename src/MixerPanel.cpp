@@ -108,11 +108,12 @@ MixerPanel::MixerPanel (AudioEngine& e) : engine (e), mixer (e.mixer())
     mixer.writeStarterPresets();
 
     onButton.setColour (juce::ToggleButton::textColourId, style::textMain);
-    onButton.setTooltip ("Off: effect chains and loops go straight to their returns and the CQ mixes, exactly as before. On: everything goes through this mixer first.");
+    onButton.setTooltip ("Off: effect chains and loops go straight to their returns, exactly as before (the CQ mixed them). On: everything goes through this mixer first.");
     onButton.onClick = [this]
     {
         mixer.setOn (onButton.getToggleState());
-        note = onButton.getToggleState() ? "The mixer is on. On the CQ, turn down every channel that used to carry the app's sound except the one the main mix arrives on."
+        note = onButton.getToggleState() ? (engine.isCQ() ? "The mixer is on. On the CQ, turn down every channel that used to carry the app's sound except the one the main mix arrives on."
+                                                                 : "The mixer is on: the main mix leaves on Out 1 and 2.")
                                          : "The mixer is off: chains and loops go straight to their returns again.";
         noteTicks = 0;
     };

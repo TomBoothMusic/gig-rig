@@ -74,6 +74,14 @@ juce::String returnName (int returnIndex)
     return "Return " + juce::String (returnIndex + 1) + " (" + lands[returnIndex] + ")";
 }
 
+juce::String returnName (int returnIndex, bool isCQ)
+{
+    if (isCQ || returnIndex < 0 || returnIndex >= numReturns)
+        return returnName (returnIndex);
+
+    return "Return " + juce::String (returnIndex + 1) + " (" + outputSocketName (returnIndex) + ")";
+}
+
 juce::String inputName (int inputIndex, bool isCQ)
 {
     if (! isCQ)
@@ -1379,8 +1387,9 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
 
         // Every input socket, but never the CQ's USB channels 11 to 16: those
         // carry copies of the mixer's own outputs, and would loop straight round.
+        // On a Scarlett its Loopback is a copy of OUT 1 and 2, where this mix goes: never mix it in (17 Dec 2026).
         for (int ch = 0; ch < juce::jmin (cqAnalogueInputs, numIns); ++ch)
-            if (unitIns[ch] != nullptr)
+            if (unitIns[ch] != nullptr && (deviceIsCQ || ! inputs::isLoopbackUnit (ch)))
                 juce::FloatVectorOperations::add (mix.data(), unitIns[ch], numSamples);
 
         const auto first = usbPairFirstReturn (deviceIsCQ);
@@ -1765,7 +1774,7 @@ juce::String AudioEngine::driverDelayWarning()
         return {};
 
     const auto oneDp = [] (double v) { return juce::String (v, 1); };
-    return "DELAY HIGHER THAN BEFORE: the CQ's driver says " + oneDp (driverLatencySamples() * 1000.0 / currentSampleRate)
+    return "DELAY HIGHER THAN BEFORE: the interface's driver says " + oneDp (driverLatencySamples() * 1000.0 / currentSampleRate)
              + " ms now. At this same setting it said " + oneDp (before->ms()) + " ms on "
              + juce::Time (before->firstSeenMs).toString (true, false) + ". Loops still line up, but play-through will feel late. "
                "Restarting the computer is the first thing to try.";

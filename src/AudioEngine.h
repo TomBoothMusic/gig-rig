@@ -39,6 +39,8 @@ int returnToOutput (int returnIndex, int numOutputs, bool cq = true) noexcept;  
 
 /** "Return 3 (ST1 left)": the return and the CQ channel it lands on. */
 juce::String returnName (int returnIndex);
+/** The same on the interface in use: the CQ's channel, or on any other "Return 3 (Out 3)" / "Return 5 (IEM 1 L)", the board's sockets. */
+juce::String returnName (int returnIndex, bool isCQ);
 
 /** "input socket 10" or "inside the mixer (USB channel 15)" on the CQ;
     plain "input 3" on anything else. */
