@@ -51,6 +51,10 @@ start. So:
   **18 December 2026, the W1: neither was enough.** A restart of the whole computer was read as a crash again. The computer's
   record showed why: the system stopped the desktop and, 0.27 seconds later, simply ended every program the log-in had left
   running. The app was never asked to close, and the sign the display handler waits for came 14 thousandths of a second too late.
+  It happens only to an app that was opened from another program's window (the update script, or Claude working on the rig):
+  an app the desktop opened by itself at the log-in has a place of its own in the system's books and IS asked to close (the
+  Rig screen's Shut down, tried the same day: asked, closed in 0.19 s, an ordinary start after). So `linux/update.sh` now opens
+  the app in a place of its own too, and:
   So `linux/install.sh` now fits a small service, `gigrig-close`, which the system stops BEFORE the log-in's programs; its stop
   step asks the app to close and waits up to five seconds for it (`linux/gigrig-close-test.sh`, run by CI, holds the step: it
   asks only at a real shut-down, waits for the app, and never hangs a shut-down). It needs `linux/install.sh` run once. The same

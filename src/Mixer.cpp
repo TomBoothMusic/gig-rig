@@ -1692,10 +1692,21 @@ juce::File Mixer::presetFolder (Preset kind, const juce::File& rootFolder)
     return rootFolder.getChildFile (names[(int) kind]);
 }
 
+juce::File Mixer::strayRecordingFolder()
+{
+    return juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("GigRig self-test stray recordings");
+}
+
 juce::File Mixer::recordingFolder()
 {
     if (recordingFolderOverride != juce::File())
         return recordingFolderOverride;
+
+    // The self-test (memory off) must never record into Tom's own folder, even when a check forgets to say where
+    // (18 Dec 2026: build 555's self-test left an empty recording on the W1 at every update). The whole self-test
+    // fails if anything lands here.
+    if (! memoryOnDisk.load())
+        return strayRecordingFolder();
 
     return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("GigRig").getChildFile ("Recordings");
 }

@@ -84,7 +84,14 @@ if pgrep -x GigRig > /dev/null 2>&1; then
         if pgrep -x GigRig > /dev/null 2>&1; then
             echo "The app has opened again on $after."
         elif [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
-            nohup "$HOME/.local/bin/gigrig" > /dev/null 2>&1 &
+            # In a place of its own in the system's books where that can be had (18 Dec 2026, the W1): opened plainly from
+            # this window the app belongs to the window, goes down with it, and at a restart of the computer is ended
+            # without being asked to close. It keeps this log-in's real-time rights either way (measured on the W1).
+            if command -v systemd-run > /dev/null 2>&1 && systemd-run --user --scope --collect --quiet true > /dev/null 2>&1; then
+                nohup systemd-run --user --scope --collect --quiet -- "$HOME/.local/bin/gigrig" > /dev/null 2>&1 &
+            else
+                nohup "$HOME/.local/bin/gigrig" > /dev/null 2>&1 &
+            fi
             echo "The app is opening on $after."
         else
             echo "The app is closed. Open it from its icon (this window has no screen to open it on)."

@@ -79,6 +79,7 @@ juce::String runSelfTest (bool& passed)
     PageTurner::memoryOnDisk = false;
     BoardCheck::memoryOnDisk = false;
     Brightness::memoryOnDisk = false;
+    Mixer::strayRecordingFolder().deleteRecursively();
 
     juce::StringArray log;
     int failures = 0;
@@ -770,6 +771,14 @@ juce::String runSelfTest (bool& passed)
     runInputPatchSelfTest (check);
     runSpareDriveSelfTest (check);
     runBassSwitchSelfTest (check);
+
+    // No check may record without saying where: on Tom's computers that would be his own Recordings folder.
+    {
+        const auto stray = Mixer::strayRecordingFolder();
+        const bool none = stray.getNumberOfChildFiles (juce::File::findFilesAndDirectories) == 0;
+        check (none, "self-test: no check started a recording without naming its own folder (it would have landed in Tom's Recordings)");
+        stray.deleteRecursively();
+    }
 
     passed = failures == 0;
     log.add ({});
