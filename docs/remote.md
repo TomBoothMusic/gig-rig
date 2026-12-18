@@ -602,7 +602,7 @@ to toe twice, click its toe switch once or twice, press Done. The line says what
 - The memory file `expression-pedal.txt` gained `toecc=` and `toechannel=` (on Tom's disk: never rename). An older file reads
   as a pedal with no toe switch.
 - State `exp` (`there`, `set`, `toeSwitch`); live `exp` (`learning`, `line`, `pos`, `toe`). Orders `exp.learn`, `exp.done`,
-  `exp.swap`, `exp.forget` (table below). Checks: `src/ExpressionSelfTest.cpp` (part `pedal`).
+  `exp.swap`, `exp.forget` and `exp.move` (sets where the pedal stands from afar; table below). Checks: `src/ExpressionSelfTest.cpp` (part `pedal`).
 
 ## Shut down (18 Dec 2026)
 
@@ -863,6 +863,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `bring.reset` | `stage` (left out: every stage): starts it again from nothing |
 | `bring.report` | Answers with the Board check's part of the report in `note` |
 | `pages.forget` | The page turner forgets the tablet it is paired with. Refused unless the rig's own page turner is connected |
+| `exp.move` | `pos` 0 (heel) to 100 (toe): moves the expression pedal as a foot would (blend, wah, the BASS switch's guitar), with or without a pedal learned. Answers the `pos` the rig now has. So Claude on the rig can test with nobody at the board. Refused while locked |
 | `exp.learn` | Starts learning the expression pedal (rock it, click its toe switch). Refused on a rig with no pedal input |
 | `exp.done` | Ends Learn and keeps what it found; answers with the line in `note`. Refused when Learn is not running |
 | `exp.swap`, `exp.forget` | Turns the pedal's heel and toe round; forgets the pedal and its toe switch. Both saved. Refused while learning or with no pedal |

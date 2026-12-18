@@ -195,6 +195,12 @@ void runExpressionSelfTest (const std::function<void (bool, const juce::String&)
             const auto fine = [] (const juce::var& r) { return (bool) r.getProperty ("ok", false); };
 
             const bool bare = ! (bool) api.state()["exp"]["there"] && ! fine (cmd ("exp.learn"));
+            const auto move = api.command (juce::JSON::parse ("{\"op\":\"exp.move\",\"pos\":30}"));
+            const bool moved = fine (move) && std::abs (engine.effects().livePedal() - 30.0f) < 0.01f && ! fine (cmd ("exp.move"));
+            engine.rigLock().lock ("the self-test");
+            const bool moveLocked = ! fine (api.command (juce::JSON::parse ("{\"op\":\"exp.move\",\"pos\":80}"))) && std::abs (engine.effects().livePedal() - 30.0f) < 0.01f;
+            engine.rigLock().unlock ("the self-test");
+            check (moved && moveLocked, "remote: exp.move sets where the expression pedal stands, with no pedal learned; it needs a pos and a locked rig refuses it");
 
             ExpressionInput in;
             in.setDeliverByItself (false);

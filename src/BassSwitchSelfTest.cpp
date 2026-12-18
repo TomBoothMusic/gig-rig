@@ -265,6 +265,26 @@ void runBassSwitchSelfTest (const Check& check)
     }
 
     // =========================================================================
+    // Pressed with the pedal at the heel or half way: no blip of the electric at the press (W1, build 555)
+    // =========================================================================
+    for (const float at : { 0.0f, 50.0f })
+    {
+        auto rigOwner = std::make_unique<BassRig> (true);
+        auto& rig = *rigOwner;
+        rig.rack().moveExpressionPedal (100.0f);
+        rig.play (0.1);
+        rig.rack().moveExpressionPedal (at);
+        rig.play (0.3);
+        const float before = rig.peak (1, 0.1);
+        rig.press (bass::bassSwitch);
+        rig.play (0.05);
+        const float after = rig.peak (1, 0.05);
+        check (after <= before * 1.02f + 1.0e-6f,
+               "bass switch: pressed with the pedal at " + juce::String ((int) at) + ", the electric never comes up at the press (" + juce::String (before, 6)
+               + " before, " + juce::String (after, 6) + " at the press)");
+    }
+
+    // =========================================================================
     // Pressed with the pedal half way: the electric is half way over the bass at once (Tom, 18 Dec 2026)
     // =========================================================================
     {

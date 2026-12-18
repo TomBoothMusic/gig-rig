@@ -493,6 +493,7 @@ private:
         std::atomic<bool> guard { false };
         std::atomic<float> bassTarget { 1.0f };         // the BASS switch's level for this chain (1 = untouched)
         std::atomic<bool> bassForce { false };          // the bass chain plays while the bass does, even if it is switched off
+        std::atomic<bool> bassSnap { false };           // BASS pressed: the blend guitar takes its new level at once (no glide)
         std::atomic<float> loadAverage { 0.0f }, loadPeak { 0.0f };
         std::array<float, 100> loadRing {};             // message thread: the busiest block in each of the last 100 ticks
         int loadRingAt = 0;

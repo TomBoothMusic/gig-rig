@@ -636,11 +636,18 @@ void EffectsRack::setBassPlaying (bool shouldPlay)
 
     bassOn = shouldPlay;
 
+    // Pressed: the blend guitar's volume pedals have just jumped to full and the switch's level is the pedal's own curve, so the
+    // guitar is as loud as it was the moment before; the level is taken at once, not glided down from full while the volume pedals
+    // are already full (a blip of the electric at the press, W1, build 555). Let go, it glides as before: its volume pedals come
+    // down over one block while the level rises, so it dips, never jumps.
     // Back to the guitars: every volume pedal where the pedal stands now, as if it had followed it all along.
     if (! shouldPlay && ! toeOn)
         moveVolumePedals (blendPosition);
 
     applyBass();
+
+    if (shouldPlay && roles.blend >= 0)
+        chains[(size_t) roles.blend].bassSnap.store (true);       // after its new level, so the snap takes the new one
 }
 
 void EffectsRack::applyBass()
@@ -2075,6 +2082,9 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
                 s.wasOn = true;
                 s.onGain = s.offSeen && ! forced ? 0.0f : 1.0f;     // switched on in a running rack: it fades in (the bass has its own fade)
             }
+
+            if (s.bassSnap.exchange (false))
+                s.bassNow = bassTarget;
 
             const bool bassGlides = s.bassNow < 1.0f || bassTarget < 1.0f;
 
