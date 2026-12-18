@@ -883,6 +883,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `book.save` | `id` (empty = a new song) and any of `title`, `artist`, `key`, `text`, `transpose`, `capo`, `seconds`, `zoom`, `pause`, `program`, `song`. The answer's `book.id` is the song's id, which changes with its title |
 | `book.remove` | `id`: moves the song's file to the songbook's Deleted folder. Refused in gig mode |
 | `book.folder` | `do`: `add`, `rename` (`name`, `to`), `remove` (`name`), `put` (`id`, `name`, `on`) |
+| `book.setKey` | `id`, and `transpose` and/or `capo` (0 to 11): the song's key in the setlist that is open, for that setlist only. `own: true` takes it off. Refused when no setlist holding the song is open |
 | `book.set` | `do`: `save` (`name`, `date`, `ids`, `was`), `add` (`name`, `id`), `remove` (`name`) |
 | `book.scroll` | `do`: `start`, `stop` or `toggle` the auto scroll |
 | `book.turn` | `by` 1 or -1: a page down or up on every screen showing the song |

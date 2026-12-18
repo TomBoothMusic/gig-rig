@@ -304,7 +304,16 @@ juce::String RemoteApi::doBook (const juce::String& op, const juce::var& c, juce
         if (! cb.read (id.isEmpty() ? cb.current() : id, chart))
             return "That song is not in the songbook any more.";
 
+        // In an open setlist the song is shown in its key for that gig (Tom, 19 Dec 2026).
+        const int ownTranspose = chart.transpose, ownCapo = chart.capo;
+        const auto* inSet = cb.openSetWith (chart.id);
+        const bool setKey = cb.applySetKey (chart);
+
         auto* o = obj();
+        o->setProperty ("inSet", inSet != nullptr ? inSet->name : juce::String());
+        o->setProperty ("setKey", setKey);
+        o->setProperty ("ownTranspose", ownTranspose);
+        o->setProperty ("ownCapo", ownCapo);
         o->setProperty ("id", chart.id);
         o->setProperty ("title", chart.title);
         o->setProperty ("artist", chart.artist);
@@ -373,6 +382,17 @@ juce::String RemoteApi::doBook (const juce::String& op, const juce::var& c, juce
         o->setProperty ("id", chart.id);
         answer = juce::var (o);
         return {};
+    }
+
+    if (op == "book.setKey")
+    {
+        const auto has = [&c] (const char* key) { return ! c.getProperty (key, juce::var()).isVoid(); };
+
+        if ((bool) c.getProperty ("own", false))
+            return cb.setSetKey (id, -1, -1);
+
+        return cb.setSetKey (id, has ("transpose") ? ((((int) c["transpose"]) % 12) + 12) % 12 : -2,
+                                 has ("capo") ? juce::jlimit (0, 11, (int) c["capo"]) : -2);
     }
 
     if (op == "book.remove")        return cb.remove (id);

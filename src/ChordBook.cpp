@@ -696,6 +696,88 @@ void ChordBook::writeFolders() const
     root.getChildFile ("Folders.txt").replaceWithText (folderNames.joinIntoString ("\n") + "\n");
 }
 
+void ChordBook::Setlist::setKeyAt (int i, int transpose, int capo)
+{
+    if (! juce::isPositiveAndBelow (i, ids.size()))
+        return;
+
+    while (transposes.size() < ids.size())  transposes.add (-1);
+    while (capos.size() < ids.size())       capos.add (-1);
+
+    if (transpose >= -1)    transposes.set (i, juce::jmin (11, transpose));
+    if (capo >= -1)         capos.set (i, juce::jmin (11, capo));
+}
+
+void ChordBook::Setlist::removeSong (const juce::String& id)
+{
+    for (int i = ids.size(); --i >= 0;)
+        if (ids[i] == id)
+        {
+            ids.remove (i);
+
+            if (i < transposes.size())  transposes.remove (i);
+            if (i < capos.size())       capos.remove (i);
+        }
+}
+
+void ChordBook::Setlist::keepKeysOf (const Setlist& old)
+{
+    if (! transposes.isEmpty() || ! capos.isEmpty())
+        return;
+
+    juce::Array<int> taken;
+
+    for (int i = 0; i < ids.size(); ++i)
+        for (int j = 0; j < old.ids.size(); ++j)
+            if (old.ids[j] == ids[i] && ! taken.contains (j))
+            {
+                taken.add (j);
+                setKeyAt (i, old.transposeAt (j), old.capoAt (j));
+                break;
+            }
+}
+
+const ChordBook::Setlist* ChordBook::openSetWith (const juce::String& id) const
+{
+    if (kind == "set")
+        for (const auto& s : sets)
+            if (s.name.equalsIgnoreCase (kindName))
+                return s.ids.contains (id) ? &s : nullptr;
+
+    return nullptr;
+}
+
+bool ChordBook::applySetKey (Chart& c) const
+{
+    const auto* s = openSetWith (c.id);
+
+    if (s == nullptr)
+        return false;
+
+    const int i = s->ids.indexOf (c.id);
+    const int t = s->transposeAt (i), cp = s->capoAt (i);
+
+    if (t >= 0)     c.transpose = t;
+    if (cp >= 0)    c.capo = cp;
+
+    return t >= 0 || cp >= 0;
+}
+
+juce::String ChordBook::setSetKey (const juce::String& id, int transpose, int capo)
+{
+    const auto* open = openSetWith (id);
+
+    if (open == nullptr)
+        return "Open a setlist with this song in it first.";
+
+    Setlist s = *open;
+    s.setKeyAt (s.ids.indexOf (id), transpose < 0 ? juce::jmax (-2, transpose) : transpose % 12, capo < 0 ? juce::jmax (-2, capo) : juce::jmin (11, capo));
+    writeSet (s);
+    readSets();
+    changed (false);
+    return {};
+}
+
 void ChordBook::readSets()
 {
     sets.clear();
@@ -712,6 +794,9 @@ void ChordBook::readSets()
 
             if (key == "date")                              s.date = value;
             else if (key == "song" && value.isNotEmpty())   s.ids.add (value);
+            // the song above's own key for this gig
+            else if (key == "transpose" && ! s.ids.isEmpty())   s.setKeyAt (s.ids.size() - 1, juce::jlimit (0, 11, value.getIntValue()), -2);
+            else if (key == "capo" && ! s.ids.isEmpty())        s.setKeyAt (s.ids.size() - 1, -2, juce::jlimit (0, 11, value.getIntValue()));
         }
 
         sets.push_back (std::move (s));
@@ -732,8 +817,13 @@ void ChordBook::writeSet (const Setlist& s) const
     juce::String t;
     t << "date = " << s.date << "\n";
 
-    for (const auto& id : s.ids)
-        t << "song = " << id << "\n";
+    for (int i = 0; i < s.ids.size(); ++i)
+    {
+        t << "song = " << s.ids[i] << "\n";
+
+        if (s.transposeAt (i) >= 0)     t << "transpose = " << s.transposeAt (i) << "\n";
+        if (s.capoAt (i) >= 0)          t << "capo = " << s.capoAt (i) << "\n";
+    }
 
     const auto f = setFile (s.name);
     f.getParentDirectory().createDirectory();
@@ -772,6 +862,15 @@ void ChordBook::changed (bool lists)
 
     if (onChanged != nullptr)
         onChanged();
+}
+
+juce::String ChordBook::titleOf (const juce::String& id) const
+{
+    for (const auto& c : all)
+        if (c.id == id)
+            return c.title.isNotEmpty() ? c.title : c.id;
+
+    return {};
 }
 
 bool ChordBook::read (const juce::String& idAsked, Chart& c) const
@@ -899,7 +998,7 @@ juce::String ChordBook::remove (const juce::String& id)
     for (auto& s : sets)
         if (s.ids.contains (id))
         {
-            s.ids.removeString (id);
+            s.removeSong (id);
             writeSet (s);
         }
 
@@ -1043,6 +1142,11 @@ juce::String ChordBook::saveSetlist (const Setlist& in, const juce::String& was)
 
     if ((was.isEmpty() || renaming) && setFile (s.name).existsAsFile())
         return "There is already a setlist called " + s.name + ".";
+
+    // a list from the page names only its songs: each keeps the key it had for this gig
+    for (const auto& old : sets)
+        if (old.name.equalsIgnoreCase (was.isNotEmpty() ? was : s.name))
+            s.keepKeysOf (old);
 
     writeSet (s);
 
@@ -1379,17 +1483,40 @@ ChordBook::Imported ChordBook::readBackup (const void* data, size_t size, std::v
 
             setNames.add (list.name);
 
-            std::vector<std::pair<int, juce::String>> rows;
+            struct Row { int order; juce::String id; int transpose, capo; };
+            std::vector<Row> rows;
 
+            // Each entry has its own key shift ("keyOfset", Songbook Pro's spelling) and capo: kept only where they
+            // are not the song's own, so a later change to the song still reaches the gigs that never changed it.
             for (const auto& item : *s["contents"].getArray())
                 if (! (bool) item["Deleted"])
                     if (const auto found = idOf.find ((int) item["SongId"]); found != idOf.end())
-                        rows.push_back ({ (int) item["Order"], found->second });
+                    {
+                        Row row { (int) item["Order"], found->second, -1, -1 };
 
-            std::stable_sort (rows.begin(), rows.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
+                        for (const auto& song : songs)
+                            if (song.id == row.id)
+                            {
+                                const bool hasShift = item["keyOfset"].isInt() || item["keyOfset"].isDouble();
+                                const bool hasCapo = item["Capo"].isInt() || item["Capo"].isDouble();
+                                const int shift = ((((int) item["keyOfset"]) % 12) + 12) % 12;
+                                const int capo = juce::jlimit (0, 11, (int) item["Capo"]);
+
+                                if (hasShift && shift != song.transpose)    row.transpose = shift;
+                                if (hasCapo && capo != song.capo)           row.capo = capo;
+                                break;
+                            }
+
+                        rows.push_back (std::move (row));
+                    }
+
+            std::stable_sort (rows.begin(), rows.end(), [] (const auto& a, const auto& b) { return a.order < b.order; });
 
             for (const auto& r : rows)
-                list.ids.add (r.second);
+            {
+                list.ids.add (r.id);
+                list.setKeyAt (list.ids.size() - 1, r.transpose, r.capo);
+            }
 
             lists.push_back (std::move (list));
         }

@@ -25,6 +25,7 @@ namespace gigrig
 
       Documents/GigRig/Songbook/Songs/<Title> - <Artist>.txt   one song each, in ChordPro (below)
       Documents/GigRig/Songbook/Setlists/<name>.txt            "date = ..." then one "song = <file's name>" line each
+                                                               (under a song, "transpose = 5" and "capo = 2": its key for that gig only)
       Documents/GigRig/Songbook/Folders.txt                    the folders' names, one a line, in order
       Documents/GigRig/Songbook/Deleted/                       where a deleted song or setlist goes: nothing is destroyed
       <settings>/songbook.txt                                  the screen's own choices (pause, start, sounds, the song and list last open)
@@ -104,13 +105,23 @@ public:
     {
         juce::String name, date;        // date as "2026-12-20", or empty
         juce::StringArray ids;
+        /** A song's own key for this gig (Tom, 19 Dec 2026): beside each of `ids`, -1 = as the song itself says.
+            Either may be shorter than `ids` (a list from the page has none): the rest read as -1. */
+        juce::Array<int> transposes, capos;
+
+        int transposeAt (int i) const       { return juce::isPositiveAndBelow (i, transposes.size()) ? transposes[i] : -1; }
+        int capoAt (int i) const            { return juce::isPositiveAndBelow (i, capos.size()) ? capos[i] : -1; }
+        void setKeyAt (int i, int transpose, int capo);
+        void removeSong (const juce::String& id);
+        /** Gives each song the key it had in `old` (the first of that song not yet taken), where this list names none. */
+        void keepKeysOf (const Setlist& old);
     };
 
     struct Options
     {
         int pause = 10;                 // seconds before the auto scroll moves (Tom: covers most intros and first loops)
         int usual = 210;                // the scroll's time for a song with none of its own
-        bool startOnPick = false;       // false: the scroll starts by its button. true: by itself when a song is picked
+        bool startOnPick = true;        // true (Tom, 19 Dec 2026): the scroll starts by itself when a song is picked. false: by its button
         bool loadSounds = true;         // picking a song loads its rig song (sounds and looper layout)
     };
 
@@ -134,6 +145,8 @@ public:
     int numCharts() const noexcept                      { return (int) all.size(); }
     /** Every song, by title: details only (no body). */
     const std::vector<Chart>& charts() const noexcept   { return all; }
+    /** A song's title as the lists show it, or empty when it is not in the book. */
+    juce::String titleOf (const juce::String& id) const;
     /** One song whole, read from its file. False when it is not there. */
     bool read (const juce::String& id, Chart&) const;
     /** Writes a song. With `was` (the id it had) a changed title renames the file and every setlist follows.
@@ -153,6 +166,12 @@ public:
     /** Writes a setlist; `was` renames one. */
     juce::String saveSetlist (const Setlist&, const juce::String& was = {});
     juce::String removeSetlist (const juce::String& name);
+    /** The setlist that is open and holds this song, or nullptr. */
+    const Setlist* openSetWith (const juce::String& id) const;
+    /** Puts the open setlist's own key and capo for this song, where it has them, into the chart. True when it had either. */
+    bool applySetKey (Chart&) const;
+    /** This song's key in the open setlist: each 0 to 11, -1 = back to the song's own, -2 = leave as it is. */
+    juce::String setSetKey (const juce::String& id, int transpose, int capo);
 
     // ---- what is open ----
     /** The list on the left: "all", "folder" or "set", and which. */

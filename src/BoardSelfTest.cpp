@@ -629,6 +629,44 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
                 check (noBook.contains ("no songs") && enough && onlyBrowsed && didLoad && noSecond && forgot && clamped
                        && book.currentIndex() == 0 && again.contains ("afresh"),
                        "board knob: ENC 4 browses the songs without loading, a push loads the one shown, a push with nothing shown or after five seconds loads nothing, the list stops at its ends, and a hold sets the loaded song's sounds afresh");
+
+                // The songbook in charge (Tom, 19 Dec 2026): the knob walks its open list and a push opens the song there.
+                {
+                    const auto bookDir = root.getChildFile ("Knob songbook");
+                    ChordBook chords (bookDir.getChildFile ("Songbook"), bookDir.getChildFile ("songbook.txt"));
+                    juce::StringArray opened;
+                    chords.onPick = [&opened] (const Chart& ch, const juce::String& why) { opened.add (ch.title + "/" + why); };
+                    Chart one, two, three;
+                    one.title = "Apple Tree";   one.body = "[G]one";
+                    two.title = "Boots";        two.body = "[A]two";
+                    three.title = "Count";      three.body = "[C]three";
+                    chords.save (one);
+                    chords.save (two);
+                    chords.save (three);
+                    chords.pick (one.id, "the self-test");
+                    opened.clear();
+                    bool inCharge = false;
+                    knobs.setBook (&chords, [&inCharge] { return inCharge; });
+                    const auto rigList = event (K::turn, 3, 1);
+                    push (3);
+                    inCharge = true;
+                    const int rigAt = book.currentIndex();
+                    const auto walked = event (K::turn, 3, 2);
+                    const bool onlyShown = chords.current() == one.id && walked.contains ("Count") && walked.contains ("push to open") && opened.isEmpty();
+                    const auto opens = push (3);
+                    const bool didOpen = chords.current() == three.id && opened.size() == 1 && opened[0] == "Count/the SONG knob" && opens.contains ("Count");
+                    event (K::turn, 3, -1);
+                    now += BoardKnobs::songBrowseMs + 100.0;
+                    push (3);
+                    const bool forgotIt = chords.current() == three.id && opened.size() == 1;
+                    event (K::turn, 3, -500);
+                    push (3);
+                    const bool atTop = chords.current() == one.id;
+                    check (! rigList.contains ("push to open") && onlyShown && didOpen && forgotIt && atTop && book.currentIndex() == rigAt,
+                           "board knob: with the songbook in charge ENC 4 walks its open list, a push opens the song shown there, and the rig's own list is never stepped by the knob");
+                    knobs.setBook (nullptr, {});
+                }
+
                 knobs.setSongs (nullptr);
             }
 

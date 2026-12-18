@@ -368,8 +368,8 @@ transpose and capo, zoom, folders, setlists, a Songbook Pro backup import (Tom's
 folders), and an Ultimate Guitar search and import. **The Ultimate Guitar half has never met the real site** (the build
 machine could not reach it; it is checked against a made-up page): the first job is to try a search and an import on the
 W1 at home and mend `ChordBook::chartFromWebPage` / `resultsFromSearchPage` if the site's pages differ. The PAGE switch
-works the songbook when it holds songs and the page turner card is off. Not built: a setlist's own key and capo per song,
-and the SONG knob and FX D / FX E switch screens following the songbook's list. **Never commit a real song's words.**
+works the songbook when it holds songs and the page turner card is off. Tom's first answers the same day are in: the scroll starts when
+a song opens, a song has its own key per setlist (from the backup too), and the SONG knob and the FX D / FX E screens follow the songbook. **Never commit a real song's words.**
 
 **18 Dec 2026 (the bug hunt before the heavy-use subscription ends):** a watch over the sound thread (section 1 and 1d)
 found and mended two faults: a recording took a lock at every block it wrote (JUCE's own file queue; now `QueuedWriter`), and

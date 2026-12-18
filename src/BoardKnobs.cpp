@@ -188,6 +188,28 @@ juce::String BoardKnobs::songTurn (int clicks, double nowMs)
     if (const auto key = engine.effects().turnHeldHarmonyKey (clicks); key.isNotEmpty())
         return key;
 
+    // The songbook in charge: the knob walks the list that is open on the Book screen.
+    if (chords != nullptr && chordsInCharge != nullptr && chordsInCharge())
+    {
+        const auto ids = chords->listIds();
+
+        if (ids.isEmpty())
+            return "The songbook's open list has no songs";
+
+        int at = ids.indexOf (browsedChart);
+
+        if (at < 0 || nowMs - browsedAtMs > songBrowseMs)
+            at = juce::jmax (0, ids.indexOf (chords->current()));
+
+        at = juce::jlimit (0, ids.size() - 1, at + clicks);
+        browsedChart = ids[at];
+        browsedAtMs = nowMs;
+        browsed = -1;
+        return "Song: " + chords->titleOf (browsedChart) + (browsedChart == chords->current() ? " (open)" : " (push to open)");
+    }
+
+    browsedChart.clear();
+
     if (songs == nullptr || songs->numEntries() == 0)
         return "There are no songs to browse";
 
@@ -202,6 +224,21 @@ juce::String BoardKnobs::songTurn (int clicks, double nowMs)
 
 juce::String BoardKnobs::songPush (double nowMs)
 {
+    if (browsedChart.isNotEmpty() && chords != nullptr)
+    {
+        const auto id = browsedChart;
+        const bool fresh = nowMs - browsedAtMs <= songBrowseMs;
+        browsedChart.clear();
+
+        if (! fresh)
+            return "Turn to pick a song, then push to load it";
+
+        if (const auto why = chords->pick (id, "the SONG knob"); why.isNotEmpty())
+            return why;
+
+        return "Song: " + chords->titleOf (id);
+    }
+
     if (songs == nullptr || browsed < 0 || browsed >= songs->numEntries() || nowMs - browsedAtMs > songBrowseMs)
     {
         browsed = -1;

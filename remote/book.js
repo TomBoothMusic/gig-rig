@@ -126,14 +126,19 @@ const setZoom = (z) =>
 const keySheet = () => GR.openSheet ({ small: true, title: 'Key', build: (close) =>
 {
     if (! chart) return [h ('p', { class: 'hint', text: 'Open a song first.' })];
-    const move = (key, by) => save ({ [key]: (((chart[key] + by) % 12) + 12) % 12 });
+    // In a setlist the key is that gig's own (Tom, 19 Dec 2026): the song's own key is set from All songs or a folder.
+    const inSet = chart.inSet || '';
+    const put = (fields) => inSet ? GR.send (Object.assign ({ op: 'book.setKey', id: chart.id }, fields), true) : save (fields);
+    const move = (key, by) => put ({ [key]: (((chart[key] + by) % 12) + 12) % 12 });
     const stepper = (label, key, text) => h ('div', { class: 'row between bk-step' }, h ('b', { text: label }),
         h ('div', { class: 'row' }, h ('button', { class: 'btn', onclick: () => move (key, -1) }, '\u2212'), h ('span', { class: 'bk-fig', text }), h ('button', { class: 'btn', onclick: () => move (key, 1) }, '+')));
     return [
         h ('p', { class: 'hint', text: chart.key ? 'Written in ' + chart.key + '.' : 'No key written. Set it in Edit to see key names.' }),
+        inSet ? h ('p', { class: 'hint', text: chart.setKey ? 'This is its key in the setlist ' + inSet + ' only.' : 'A change here is kept for the setlist ' + inSet + ' only.' }) : null,
         stepper ('Transpose', 'transpose', (chart.transpose > 6 ? chart.transpose - 12 : '+' + chart.transpose) + (chart.sounds ? '  \u2192 ' + chart.sounds : '')),
         stepper ('Capo', 'capo', chart.capo ? 'fret ' + chart.capo + (chart.shapes ? '  (shapes in ' + chart.shapes + ')' : '') : 'none'),
-        h ('div', { class: 'row end' }, h ('button', { class: 'btn', onclick: () => save ({ transpose: 0, capo: 0 }) }, 'Reset'), h ('button', { class: 'btn primary', onclick: close }, 'Done')),
+        h ('div', { class: 'row end' }, inSet ? h ('button', { class: 'btn', disabled: ! chart.setKey, onclick: () => put ({ own: true }) }, 'Song\u2019s own')
+                                             : h ('button', { class: 'btn', onclick: () => save ({ transpose: 0, capo: 0 }) }, 'Reset'), h ('button', { class: 'btn primary', onclick: close }, 'Done')),
     ];
 } });
 

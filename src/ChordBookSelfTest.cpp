@@ -39,7 +39,7 @@ namespace
             {"Id":5,"name":"Paddock Gate","author":"The Check Band","content":"[A]another of the same name\n","key":9,"KeyShift":0,"Capo":0,"Duration":0,"Zoom":1.0,"type":1,"Deleted":false,"_folders":"[]","midiOnLoad":null}],
           "sets":[
             {"details":{"Id":10,"name":"Hall Friday","date":"2026-12-20T00:00:00.000","Deleted":0},
-             "contents":[{"Id":1,"Order":1,"SongId":1,"Deleted":0,"ItemType":1},{"Id":2,"Order":0,"SongId":3,"Deleted":0,"ItemType":1},{"Id":3,"Order":2,"SongId":2,"Deleted":0,"ItemType":1}]},
+             "contents":[{"Id":1,"Order":1,"SongId":1,"Deleted":0,"ItemType":1,"keyOfset":2,"Capo":0},{"Id":2,"Order":0,"SongId":3,"Deleted":0,"ItemType":1,"keyOfset":4,"Capo":3},{"Id":3,"Order":2,"SongId":2,"Deleted":0,"ItemType":1}]},
             {"details":{"Id":11,"name":"Old One","date":"2026-01-01T00:00:00.000","Deleted":1},"contents":[]}],
           "folders":[{"Id":5,"Name":"Solo Songs","Order":0,"Deleted":0},{"Id":6,"Name":"Duo Songs","Order":0,"Deleted":0}]})";
 
@@ -211,6 +211,54 @@ void runChordBookSelfTest (const std::function<void (bool, const juce::String&)>
         book.openList ("set", "Hall Friday");
         check (book.listIds().joinIntoString ("|") == d.id + "|" + a.id + "|" + b.id, "songbook: a setlist keeps its own order");
 
+        // a song's own key in a setlist (Tom, 19 Dec 2026)
+        {
+            Chart own, shown, still;
+            book.read (a.id, own);
+            shown = own;
+            const bool none = ! book.applySetKey (shown) && shown.transpose == own.transpose && shown.capo == own.capo;
+            const int up = (own.transpose + 5) % 12;
+            const bool put = book.setSetKey (a.id, up, -2).isEmpty();
+            shown = own;
+            const bool has = book.applySetKey (shown) && shown.transpose == up && shown.capo == own.capo;
+            book.read (a.id, still);
+            check (none && put && has && still.transpose == own.transpose,
+                   "songbook: a song's key in a setlist is shown there, and the song's own key is left as it was");
+
+            ChordBook::Setlist order;           // as the page sends a new order: songs only
+            order.name = "Hall Friday";
+            order.date = "2026-12-20";
+            order.ids = { a.id, d.id, b.id };
+            const bool saved = book.saveSetlist (order, "Hall Friday").isEmpty();
+            shown = own;
+            const bool kept = book.applySetKey (shown) && shown.transpose == up;
+            Chart other;
+            book.read (d.id, other);
+            const int dWas = other.transpose;
+            const bool otherOwn = ! book.applySetKey (other) && other.transpose == dWas;
+            check (saved && kept && otherOwn, "songbook: a setlist put in another order keeps each song's key, and the other songs have none");
+
+            ChordBook cold (base.getChildFile ("Songbook"), base.getChildFile ("songbook cold.txt"));
+            cold.openList ("set", "Hall Friday");
+            shown = own;
+            const bool fromFile = cold.applySetKey (shown) && shown.transpose == up;
+            book.openList ("all", {});
+            shown = own;
+            const bool elsewhere = ! book.applySetKey (shown) && ! book.setSetKey (a.id, 3, 3).isEmpty();
+            book.openList ("set", "Hall Friday");
+            const bool capo = book.setSetKey (a.id, -2, 4).isEmpty();
+            shown = own;
+            const bool both = book.applySetKey (shown) && shown.transpose == up && shown.capo == 4;
+            const bool back = book.setSetKey (a.id, -1, -1).isEmpty();
+            shown = own;
+            const bool cleared = ! book.applySetKey (shown) && ! base.getChildFile ("Songbook/Setlists/Hall Friday.txt").loadFileAsString().contains ("transpose");
+            check (fromFile && elsewhere && capo && both && back && cleared,
+                   "songbook: a setlist's keys are in its file, are not shown in another list, and go back to the song's own");
+
+            order.ids = { d.id, a.id, b.id };
+            book.saveSetlist (order, "Hall Friday");
+        }
+
         // picking and stepping
         check (book.pick (d.id, "check").isEmpty() && book.current() == d.id && picked.size() == 1 && picked[0] == d.id + "//0", "songbook: picking a song opens it and asks for its sounds");
         check (book.neighbour (1) == a.id && book.neighbour (-1).isEmpty() && book.step (1, "check") && book.current() == a.id && picked[1] == a.id + "/Wicked Game/11"
@@ -226,6 +274,13 @@ void runChordBookSelfTest (const std::function<void (bool, const juce::String&)>
                "songbook: PAGE with FX D and FX E steps the list");
 
         // the scroll's clock
+        check (book.options().startOnPick && book.scrolling(), "songbook: the scroll starts by itself when a song opens, until Tom chooses its button");
+        {
+            auto byButton = book.options();
+            byButton.startOnPick = false;
+            book.setOptions (byButton);
+            book.stopScroll();
+        }
         book.pick (a.id, "check");          // its own pause is 6 seconds
         check (! book.scrolling() && book.scrollSeconds() == 0.0, "songbook: the scroll waits for its button");
         book.startScroll();
@@ -305,6 +360,12 @@ void runChordBookSelfTest (const std::function<void (bool, const juce::String&)>
                && book.takeUpload (1, 2, b64.substring (cut), false, result, finished).isEmpty() && finished
                && result.added == 3 && result.sets == 1 && result.folders == 2 && book.numCharts() == 3 && book.setlists().size() == 1 && book.folders().size() == 2,
                "songbook: a backup sent in pieces is imported whole");
+
+        {
+            const auto& gig = book.setlists()[0];
+            check (gig.ids.size() == 2 && gig.transposeAt (0) == 4 && gig.capoAt (0) == -1 && gig.transposeAt (1) == -1 && gig.capoAt (1) == -1,
+                   "songbook: a backup's setlist keeps a song's own key for that gig only where it is not the song's usual one");
+        }
         check (! book.takeUpload (1, 2, b64.substring (cut), false, result, finished).isEmpty() && ! book.takeUpload (0, 1, "not a zip at all", false, result, finished).isEmpty(),
                "songbook: a piece out of order, or a file that is no backup, is refused in words");
 
@@ -408,12 +469,27 @@ void runChordBookSelfTest (const std::function<void (bool, const juce::String&)>
                          && fine (cmd (R"({"op":"book.list","kind":"folder","name":"Solo"})"));
         st = api.state()["book"];
         const bool folderShown = st["list"].toString() == "folder" && st["ids"].size() == 1 && st["ids"][0].toString() == "Tin Roof Rain";
+        const juce::var none0;
         const bool set = fine (cmd (R"({"op":"book.set","do":"save","name":"Hall Friday","date":"2026-12-20","ids":["Tin Roof Rain","Paddock Gate - The Check Band"],"was":""})"))
                       && fine (cmd (R"({"op":"book.list","kind":"set","name":"Hall Friday"})"))
                       && fine (cmd (R"({"op":"book.pick","id":"Tin Roof Rain"})")) && fine (cmd (R"({"op":"book.step","by":1})"));
         st = api.state()["book"];
         check (folder && folderShown && set && st["sets"].size() == 1 && st["ids"].size() == 2 && st["cur"].toString() == id && loaded == "Paddock Gate",
                "remote: folders and setlists are made from the page, and Next steps through the list showing");
+
+        // the key for this setlist only
+        const bool setKey = fine (cmd (R"({"op":"book.setKey","id":"Paddock Gate - The Check Band","transpose":5})"));
+        const auto inSet = cmd (R"({"op":"book.get","id":""})")["chart"];
+        const bool setShown = inSet["inSet"].toString() == "Hall Friday" && (bool) inSet["setKey"] && (int) inSet["transpose"] == 5 && (int) inSet["ownTranspose"] == 2
+                           && inSet["sounds"].toString() == "C" && partsText (inSet["lines"][0]) == "<C>The gate swings <G>wide";
+        const bool listAll = fine (cmd (R"({"op":"book.list","kind":"all","name":""})"));
+        const auto outside = cmd (R"({"op":"book.get","id":""})")["chart"];
+        const bool ownShown = outside["inSet"].toString().isEmpty() && ! (bool) outside["setKey"] && (int) outside["transpose"] == 2 && outside["sounds"].toString() == "A"
+                           && ! fine (cmd (R"({"op":"book.setKey","id":"Paddock Gate - The Check Band","transpose":1})"));
+        const bool ownAgain = fine (cmd (R"({"op":"book.list","kind":"set","name":"Hall Friday"})")) && fine (cmd (R"({"op":"book.setKey","id":"Paddock Gate - The Check Band","own":true})"))
+                           && ! (bool) cmd (R"({"op":"book.get","id":""})")["chart"]["setKey"];
+        check (setKey && setShown && listAll && ownShown && ownAgain && ! GigMode::changesSetUp ("book.setKey", none0),
+               "remote: a key set in a setlist is shown in that setlist only, the song's own key elsewhere, and Song's own takes it back");
 
         const int downs = (int) api.live()["book"]["pd"];
         const bool scroll = fine (cmd (R"({"op":"book.scroll","do":"start"})")) && (bool) api.live()["book"]["run"] && (double) api.live()["book"]["t"] < 0.0

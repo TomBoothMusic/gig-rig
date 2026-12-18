@@ -95,15 +95,18 @@ GR.makeDemoRig = (data) =>
         const songs = made.map ((m, i) => ({ id: m[0] + ' - ' + m[1], title: m[0], artist: m[1], key: m[2], transpose: i === 0 ? 2 : 0, capo: i === 0 ? 2 : 0, seconds: m[3], zoom: 100, pause: -1, tempo: 0,
             program: m[4], song: '', folders: i % 3 === 0 ? ['Solo', 'Duo'] : i % 3 === 1 ? ['Solo'] : ['Duo'],
             text: bkBody (m[2], 'Woke up early', words[i % 6].toLowerCase() + ' wind', words[(i + 2) % 6] + ' songs') }));
-        sbk = { songs, folders: ['Solo', 'Duo'], sets: [{ name: 'Hall Friday', date: '2026-12-20', ids: [0, 4, 2, 7, 10, 12, 15, 1].map ((i) => songs[i].id) },
-                                                        { name: 'Winery Sunday', date: '2026-12-28', ids: [6, 3, 9, 11, 13].map ((i) => songs[i].id) }],
-               list: 'all', listName: '', cur: songs[0].id, pause: 10, usual: 210, start: 'button', sounds: true, v: 1, run: false, at: 0, pd: 0, pu: 0, found: [], foundFor: '', note: '' };
+        sbk = { songs, folders: ['Solo', 'Duo'], sets: [{ name: 'Hall Friday', date: '2026-12-20', ids: [0, 4, 2, 7, 10, 12, 15, 1].map ((i) => songs[i].id), keys: { [songs[4].id]: { t: 10 } } },
+                                                        { name: 'Winery Sunday', date: '2026-12-28', ids: [6, 3, 9, 11, 13].map ((i) => songs[i].id), keys: {} }],
+               list: 'all', listName: '', cur: songs[0].id, pause: 10, usual: 210, start: 'pick', sounds: true, v: 1, run: false, at: 0, pd: 0, pu: 0, found: [], foundFor: '', note: '' };
         bookState();
     };
 
     const bkSong = (id) => sbk.songs.find ((x) => x.id === id);
     const bkIds = () => sbk.list === 'folder' ? sbk.songs.filter ((x) => x.folders.includes (sbk.listName)).map ((x) => x.id)
                       : sbk.list === 'set' ? ((sbk.sets.find ((x) => x.name === sbk.listName) || { ids: [] }).ids.filter (bkSong)) : sbk.songs.map ((x) => x.id);
+
+    // a song's own key in the setlist that is open (the rig's ChordBook::applySetKey)
+    const bkOpenSet = (id) => { const s2 = sbk.list === 'set' ? sbk.sets.find ((y) => y.name === sbk.listName) : null; return s2 && s2.ids.includes (id) ? s2 : null; };
 
     const bookState = () =>
     {
@@ -151,9 +154,12 @@ GR.makeDemoRig = (data) =>
             case 'book.get':
             {
                 if (! x) return fail ('That song is not in the songbook any more.');
-                const by = x.transpose - x.capo;
+                const inSet = bkOpenSet (x.id), own = (inSet && inSet.keys && inSet.keys[x.id]) || {};
+                const transpose = own.t !== undefined ? own.t : x.transpose, capo = own.c !== undefined ? own.c : x.capo;
+                const by = transpose - capo;
                 const answer = ok();
-                answer.chart = Object.assign (copy (x), { sounds: bkKey (x.key, x.transpose), shapes: bkKey (x.key, by), lines: bkLines (x.text, by), v: sbk.v,
+                answer.chart = Object.assign (copy (x), { transpose, capo, inSet: inSet ? inSet.name : '', setKey: own.t !== undefined || own.c !== undefined, ownTranspose: x.transpose, ownCapo: x.capo,
+                                                         sounds: bkKey (x.key, transpose), shapes: bkKey (x.key, by), lines: bkLines (x.text, by), v: sbk.v,
                                                          loads: x.song || (x.program ? (rig.state.songs.find ((y) => y.program === x.program) || { name: '' }).name : '') });
                 return answer;
             }
@@ -179,6 +185,17 @@ GR.makeDemoRig = (data) =>
                 answer.book = { id: t.id };
                 return answer;
             }
+            case 'book.setKey':
+            {
+                const s2 = x ? bkOpenSet (x.id) : null;
+                if (! s2) return fail ('Open a setlist with this song in it first.');
+                s2.keys = s2.keys || {};
+                const k = s2.keys[x.id] = c.own ? {} : Object.assign ({}, s2.keys[x.id]);
+                if (! c.own && c.transpose !== undefined) k.t = ((Math.round (Number (c.transpose) || 0) % 12) + 12) % 12;
+                if (! c.own && c.capo !== undefined) k.c = Math.min (11, Math.max (0, Math.round (Number (c.capo) || 0)));
+                bookState();
+                return ok();
+            }
             case 'book.remove':
                 if (! x) return fail ('That song is not in the songbook any more.');
                 sbk.songs = sbk.songs.filter ((y) => y !== x);
@@ -201,7 +218,7 @@ GR.makeDemoRig = (data) =>
             {
                 const name = String (c.name || '').trim();
                 if (! name) return fail ('Name the setlist first.');
-                if (c.do === 'save') { sbk.sets = sbk.sets.filter ((s2) => s2.name !== name && s2.name !== c.was); sbk.sets.push ({ name, date: String (c.date || ''), ids: (c.ids || []).filter (bkSong) }); if (sbk.list === 'set' && sbk.listName === c.was) sbk.listName = name; }
+                if (c.do === 'save') { const old = sbk.sets.find ((s2) => s2.name === (c.was || name)); sbk.sets = sbk.sets.filter ((s2) => s2.name !== name && s2.name !== c.was); sbk.sets.push ({ name, date: String (c.date || ''), ids: (c.ids || []).filter (bkSong), keys: old && old.keys ? old.keys : {} }); if (sbk.list === 'set' && sbk.listName === c.was) sbk.listName = name; }
                 else if (c.do === 'add') { const s2 = sbk.sets.find ((y) => y.name === name); if (! s2 || ! x) return fail ('That setlist is not there any more.'); s2.ids.push (x.id); }
                 else if (c.do === 'remove') { sbk.sets = sbk.sets.filter ((s2) => s2.name !== name); if (sbk.list === 'set' && sbk.listName === name) { sbk.list = 'all'; sbk.listName = ''; } }
                 else return fail ('The setlists have no "' + c.do + '".');

@@ -422,6 +422,7 @@ Added 19 Dec 2026 (`docs/songbook.md`).
 | **Book** | The songbook: words and chords. Tablet and phone only, not the board's screen. |
 | **☰** | Hides or shows the song column. |
 | **A · capo 2** (the key button) | The key the song sounds in, and the capo. Opens **Key** (Transpose, Capo). |
+| **Song's own** (Key, in a setlist) | Takes this setlist's own key off the song: it shows in its usual key again. |
 | **▶ Scroll**, **■ in 7**, **■ 1:20 / 3:45** | Start the auto scroll; waiting, seconds to go; scrolling, time gone and the song's time. A tap stops it. |
 | **A−**, **A+** | Smaller and bigger text, kept with the song. |
 | **‹**, **›** | Previous and next song of the list showing. |

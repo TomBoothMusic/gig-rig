@@ -157,8 +157,10 @@ stood upright first, a phone second, **never the board's own screen**), in place
 by transpose less capo, folders, setlists, the auto scroll's clock (the rig's, so every screen scrolls together), a Songbook
 Pro backup import and an Ultimate Guitar search and import. **Not `SongBook`** (the rig's sounds and looper layouts): a chart
 names one of those by name or program number, or neither (the general set-up), and picking it goes through
-`SongBook::chooseFromBook`. The PAGE switch works the songbook when it holds songs and the page turner is off
-(`MainComponent`). Rules:
+`SongBook::chooseFromBook`. The PAGE switch, the SONG knob and the FX D / FX E screens' names follow the songbook when it
+holds songs and the page turner is off (`MainComponent::bookInCharge`; Tom, 19 Dec 2026). The scroll starts when a song opens
+(his pick). **A song's key in a setlist is that setlist's alone** (`book.setKey`, setlist file lines `transpose =` / `capo =`
+under a song, never rename): it must never change the song's own file, and no other list shows it (checks). Rules:
 
 - **Never commit a real song's words or one of Tom's charts.** Checks and the demo use made-up songs only.
 - The folder `Documents/GigRig/Songbook`, its file names, the `x_rig_*` directives, the setlist lines and `songbook.txt`'s
