@@ -315,6 +315,13 @@ Project memory and the run sheet are the live lists; this is the picture on the 
 Latest build seen published: **build-513** (17 Dec 2026). From 19 Dec 2026 Tom's heavy-use subscription ends and later
 chats are likely Opus with less usage: read "If you are short on usage" below, and keep this list true.
 
+**18 Dec 2026 (the expression pedal and Shut down, untried):** the Tools screen's **Exp pedal** card (Learn, Swap, Forget)
+and the pedal's own toe switch, learned with it and pressing the song's toe switch switch; and the Rig screen's **Shut down**
+(`systemctl poweroff`, every screen shows SHUTTING DOWN). Owed: Shut down tried once on the W1 (does `systemctl poweroff`
+work from the app without a password; does the board screen go dark), and the EV-1-WL once Tom buys one. Dropped on Tom's
+word the same day: a TRS expression jack on the board, and the kick pad ignoring hits just after a footswitch press (he
+stomps the pad in time with loop presses).
+
 **18 Dec 2026 (PR for the BASS switch, the looper's safety check and the next song while loops play):** all three built and
 self-tested, none tried by Tom. Owed: his ears on the BASS switch with the pedal blend (Livin' on a Prayer), a real song change
 mid-loop, and the "Not allowed" pop-up on the Switches screen. CLAUDE.md has the section.

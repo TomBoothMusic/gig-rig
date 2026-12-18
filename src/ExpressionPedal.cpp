@@ -10,7 +10,10 @@ namespace
     constexpr int smallestSweep = 40;       // and covers a good part of the range
 }
 
-ExpressionInput::ExpressionInput() = default;
+ExpressionInput::ExpressionInput()
+{
+    toeWaiting.reserve (16);
+}
 
 juce::File ExpressionInput::stateFile()
 {
@@ -46,6 +49,23 @@ void ExpressionInput::setSetup (const Setup& s)
     now.channel = juce::jlimit (0, 16, s.channel);
     now.heel = juce::jlimit (0, 127, s.heel);
     now.toe = juce::jlimit (0, 127, s.toe);
+    now.toeCc = s.cc < 0 ? -1 : juce::jlimit (-1, 127, s.toeCc);       // a toe switch belongs to a pedal
+    now.toeChannel = juce::jlimit (0, 16, s.toeChannel);
+}
+
+void ExpressionInput::swapEnds()
+{
+    {
+        const juce::ScopedLock l (lock);
+        std::swap (now.heel, now.toe);
+    }
+    saveState();
+}
+
+void ExpressionInput::forget()
+{
+    setSetup ({});
+    saveState();
 }
 
 void ExpressionInput::handleMidi (const juce::String& deviceName, const juce::MidiMessage& message)
@@ -70,7 +90,33 @@ void ExpressionInput::handleMidi (const juce::String& deviceName, const juce::Mi
             return;
         }
 
-        if (cc != now.cc || (now.channel != 0 && message.getChannel() != now.channel) || (now.device.isNotEmpty() && deviceName != now.device))
+        if (now.device.isNotEmpty() && deviceName != now.device)
+            return;
+
+        // The pedal's own toe switch: each change of side is handed on, in order.
+        if (cc == now.toeCc && cc != now.cc && (now.toeChannel == 0 || message.getChannel() == now.toeChannel))
+        {
+            const bool down = value >= toeDownFrom;
+
+            if (down == toeDown.load())
+                return;
+
+            toeDown.store (down);
+            toeCount.fetch_add (down ? 1 : 0);
+
+            if (toeWaiting.size() < 16)
+                toeWaiting.push_back (down);
+
+            if (selfDeliver)
+                juce::MessageManager::callAsync ([this, stillHere = std::weak_ptr<int> (alive)]
+                {
+                    if (! stillHere.expired())
+                        deliverToe();
+                });
+            return;
+        }
+
+        if (cc != now.cc || (now.channel != 0 && message.getChannel() != now.channel))
             return;
     }
 
@@ -85,8 +131,24 @@ void ExpressionInput::handleMidi (const juce::String& deviceName, const juce::Mi
         });
 }
 
+void ExpressionInput::deliverToe()
+{
+    std::vector<bool> edges;
+    {
+        const juce::ScopedLock l (lock);
+        edges.swap (toeWaiting);
+        toeWaiting.reserve (16);
+    }
+
+    for (bool down : edges)
+        if (onToe != nullptr)
+            onToe (down);
+}
+
 void ExpressionInput::deliver()
 {
+    deliverToe();
+
     if (! pending.exchange (false))
         return;
 
@@ -126,7 +188,7 @@ juce::String ExpressionInput::learningLine() const
             best = cc;
 
     if (best < 0)
-        return "Listening: rock the pedal all the way back and all the way forward. Nothing has arrived yet.";
+        return "Listening: rock the pedal all the way back and all the way forward, and click its toe switch. Nothing has arrived yet.";
 
     const auto& s = seen[(size_t) best];
     return "Listening: controller " + juce::String (best) + " has gone from " + juce::String (s.low) + " to " + juce::String (s.high) + ". Rock it fully both ways, then press Done.";
@@ -167,13 +229,45 @@ juce::String ExpressionInput::finishLearning()
                                           : juce::String ("Nothing swept far enough to be a pedal, so nothing was changed.");
 
     const auto& s = seen[(size_t) best];
+
+    // The toe switch: from the pedal's own device, a controller that only ever sent a switch's values (the most pressed).
+    int toe = -1;
+
+    for (int cc = 0; cc < 128; ++cc)
+    {
+        const auto& t = seen[(size_t) cc];
+        int different = 0;
+
+        for (bool v : t.values)
+            different += v ? 1 : 0;
+
+        if (cc != best && t.messages > 0 && different <= 2 && t.device == s.device && t.high >= toeDownFrom && t.low < toeDownFrom
+              && (toe < 0 || t.messages > seen[(size_t) toe].messages))
+            toe = cc;
+    }
+
+    if (toe >= 0)
+    {
+        now.toeCc = toe;
+        now.toeChannel = seen[(size_t) toe].channel;
+    }
+    else if (now.device != s.device || now.toeCc == best)
+    {
+        now.toeCc = -1;         // a toe switch learned before belongs to another pedal
+        now.toeChannel = 0;
+    }
+
+    toeDown.store (false);
     now.cc = best;
     now.channel = s.channel;
     now.device = s.device;
     now.heel = s.low;
     now.toe = s.high;
     return lastLearned = "Learned: controller " + juce::String (best) + " on channel " + juce::String (s.channel) + " from '" + s.device
-                       + "', heel at " + juce::String (s.low) + " and toe at " + juce::String (s.high) + ". If it works backwards, press Swap heel and toe.";
+                       + "', heel at " + juce::String (s.low) + " and toe at " + juce::String (s.high) + ". "
+                       + (now.toeCc >= 0 ? "Toe switch: controller " + juce::String (now.toeCc) + (toe >= 0 ? ". " : " (kept from before). ")
+                                         : juce::String ("No toe switch was clicked. "))
+                       + "If it works backwards, press Swap.";
 }
 
 juce::String ExpressionInput::stateText() const
@@ -186,6 +280,8 @@ juce::String ExpressionInput::stateText() const
     t << "device=" << s.device << "\n";
     t << "heel=" << s.heel << "\n";
     t << "toe=" << s.toe << "\n";
+    t << "toecc=" << s.toeCc << "\n";
+    t << "toechannel=" << s.toeChannel << "\n";
     return t;
 }
 
@@ -206,6 +302,8 @@ void ExpressionInput::loadStateText (const juce::String& text)
         else if (key == "device")   s.device = value;
         else if (key == "heel")     s.heel = value.getIntValue();
         else if (key == "toe")      s.toe = value.getIntValue();
+        else if (key == "toecc")    s.toeCc = value.getIntValue();
+        else if (key == "toechannel") s.toeChannel = value.getIntValue();
     }
 
     setSetup (s);
@@ -229,12 +327,14 @@ juce::String ExpressionInput::statusLine() const
     const auto s = setup();
 
     if (s.cc < 0)
-        return "No expression pedal is set up. Plug one in, press Learn pedal and rock it.";
+        return "No expression pedal is set up. Plug one in, press Learn, rock it fully both ways and click its toe switch.";
 
     juce::String t ("Controller " + juce::String (s.cc) + (s.channel > 0 ? ", channel " + juce::String (s.channel) : juce::String())
                     + (s.device.isNotEmpty() ? " from '" + s.device + "'" : juce::String()) + ", heel " + juce::String (s.heel) + ", toe " + juce::String (s.toe) + ". ");
     const auto p = position();
     t << (p < 0.0f ? juce::String ("Not moved yet.") : "Now at " + juce::String (juce::roundToInt (p)) + " (0 heel, 100 toe), " + juce::String (messages()) + " moves seen.");
+    t << (s.toeCc < 0 ? juce::String (" No toe switch.")
+                      : " Toe switch: controller " + juce::String (s.toeCc) + ", " + juce::String (toePresses()) + " presses" + (toeIsDown() ? ", down now." : "."));
     return t;
 }
 
@@ -244,6 +344,9 @@ juce::String ExpressionInput::reportText() const
 
     if (lastLearned.isNotEmpty())
         t << "  Last Learn: " << lastLearned << "\n";
+
+    if (const auto note = [this] { const juce::ScopedLock l (lock); return toeNote; }(); note.isNotEmpty())
+        t << "  Last toe switch press: " << note << "\n";
 
     return t;
 }

@@ -1234,7 +1234,10 @@ An expression pedal that arrives as MIDI now works the blend, and the wah or wha
 toe switch, exactly as the **Pedal position** sliders do. On the **Pedal** tab: plug
 the pedal in (into the RC-600's expression socket, or any MIDI device), click **Learn pedal**,
 rock the pedal fully heel to toe twice, and click **Done**. The line beside the button says
-which controller it found and where the heel and toe are. **Swap heel and toe** turns it
+which controller it found and where the heel and toe are. Since 18 Dec 2026 the same is on the phone and board screen's
+Tools screen (**Exp pedal**), and a click of the pedal's own toe switch during Learn teaches the app that switch too: it then
+presses the switch that has the toe switch job in the song (`docs/remote.md`, "The expression pedal on the Tools screen").
+**Swap heel and toe** turns it
 round; **Forget pedal** forgets it. Foot switches are never taken for a pedal (a pedal sends
 many different values, a switch two). What it learned is kept in `expression-pedal.txt` in the
 app's settings folder. Code: `src/ExpressionPedal.*`, checks in `src/ExpressionSelfTest.cpp`.
@@ -1250,7 +1253,6 @@ file the words are `switch CTL4 = chain 2 / toe switch`.
 
 ## Not built yet
 
-- The pedal's real toe switch (it needs the board; CTL4 stands in). The pedal itself works now, over MIDI.
 - Virtual soundcheck and the Recordings tab (copy to USB, delete).
 - More than two monitor mixes (Tom: two is enough), stereo channels whose compressors are
   tied together, a stereo main mix by default (mono for now).

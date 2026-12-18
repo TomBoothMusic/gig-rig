@@ -1,4 +1,5 @@
 #include "RemoteApi.h"
+#include "Launch.h"
 #include "RigWifi.h"
 #include "Health.h"
 #include "LooperLayout.h"
@@ -614,6 +615,123 @@ juce::var RemoteApi::pagesJson()
     return juce::var (p);
 }
 
+/** The expression pedal (docs/remote.md, "The expression pedal on the Tools screen"). With none (the self-test's pretend rigs)
+    it reads as not there. The state says whether one is set up; the live part how it stands now. */
+juce::var RemoteApi::expressionJson (bool liveToo)
+{
+    auto* e = obj();
+    const auto set = expPedal != nullptr ? expPedal->setup() : ExpressionInput::Setup();
+    e->setProperty ("there", expPedal != nullptr);
+    e->setProperty ("set", set.cc >= 0);
+    e->setProperty ("toeSwitch", set.toeCc >= 0);
+
+    if (liveToo)
+    {
+        e->setProperty ("learning", expPedal != nullptr && expPedal->isLearning());
+        e->setProperty ("line", expPedal != nullptr ? expPedal->statusLine() : juce::String());
+        e->setProperty ("pos", expPedal != nullptr ? tidy ((double) expPedal->position()) : -1.0);
+        e->setProperty ("toe", expPedal != nullptr && expPedal->toeIsDown());
+    }
+
+    return juce::var (e);
+}
+
+juce::String RemoteApi::doExpression (const juce::String& op, const juce::var&, juce::var& answer)
+{
+    if (expPedal == nullptr)
+        return "This rig has no expression pedal input.";
+
+    if (op == "exp.learn")
+    {
+        if (! expPedal->isLearning())
+            expPedal->startLearning();
+        return {};
+    }
+
+    if (op == "exp.done")
+    {
+        if (! expPedal->isLearning())
+            return "Learn is not running.";
+
+        answer = expPedal->finishLearning();
+        expPedal->saveState();
+        return {};
+    }
+
+    if (op == "exp.swap" || op == "exp.forget")
+    {
+        if (expPedal->isLearning())
+            return "Press Done first.";
+
+        if (! expPedal->isSetUp())
+            return "No expression pedal is set up.";
+
+        if (op == "exp.swap")
+            expPedal->swapEnds();
+        else
+            expPedal->forget();
+
+        return {};
+    }
+
+    return "unknown";
+}
+
+/** The Rig screen's Shut down (18 Dec 2026). Refused while recording (the files must be finished first) and on any computer
+    but the Linux rig. The page has asked first; an order without "sure" does nothing. */
+juce::String RemoteApi::doShutDown (const juce::var& c, juce::var& answer)
+{
+    if (! (bool) c.getProperty ("sure", false))
+        return "Shutting down needs \"sure\": the page asks first.";
+
+    if (bye->on.load())
+        return {};      // already on its way
+
+    if (engine.mixer().recorder().isRecording())
+        return "A recording is running. Stop it first, then shut down.";
+
+    auto run = powerOff;
+
+    if (run == nullptr)
+    {
+       #if JUCE_LINUX
+        run = []
+        {
+            const auto r = launch::run ({ "systemctl", "poweroff" }, 20000);
+            return r.started && r.finished && r.exitCode == 0 ? juce::String()
+                 : ! r.started ? juce::String ("The computer could not be asked to shut down (systemctl is not there).")
+                               : "The computer would not shut down: " + r.said.trim().upToFirstOccurrenceOf ("\n", false, false);
+        };
+       #else
+        return "Only the rig computer can be shut down from here. Close the app on this computer as usual.";
+       #endif
+    }
+
+    {
+        const juce::ScopedLock l (bye->lock);
+        bye->failed = {};
+    }
+    bye->on.store (true);
+
+    const auto ask = [state = bye, run]
+    {
+        if (const auto error = run(); error.isNotEmpty())
+        {
+            const juce::ScopedLock l (state->lock);
+            state->failed = error;
+            state->on.store (false);
+        }
+    };
+
+    if (powerOff != nullptr)
+        ask();              // the self-test's stand-in: at once, so it can look
+    else
+        juce::Thread::launch ([ask] { juce::Thread::sleep (byeDelayMs); ask(); });
+
+    answer = "Shutting down. Switch off at the wall once the screen has gone dark.";
+    return {};
+}
+
 /** The latency test and the glitch check without anyone at the window (11 Dec 2026, Tom: Claude on the rig computer runs them while
     he is away). The same engine calls as the Latency and audio test tab's buttons; nothing here is saved, and a buffer or rate
     chosen here is not remembered for the next start. `returns` (1 to 8) chooses where the ping and the tone go, on any interface. */
@@ -875,6 +993,11 @@ juce::var RemoteApi::state()
         r->setProperty ("buffer", engine.bufferSize());
         r->setProperty ("pedal", pedalInput.rc600Connected());
         r->setProperty ("locked", engine.rigLock().isLocked());     // the carry lock (docs/carry-lock.md)
+       #if JUCE_LINUX
+        r->setProperty ("canOff", true);        // the Rig screen's Shut down (18 Dec 2026): only the Linux rig computer
+       #else
+        r->setProperty ("canOff", powerOff != nullptr);
+       #endif
         r->setProperty ("gig", engine.gigMode().isOn());            // gig mode (docs/gig-mode.md)
         // What the screens call each of the rig's input sockets (src/InputPatch.h): ins[r] names rig socket r + 1 (the number in
         // every other part of the state), and inOrder lists the rig's sockets in the interface's own order, for any list to pick from.
@@ -1064,6 +1187,7 @@ juce::var RemoteApi::state()
         s->setProperty ("bt", juce::var (b));
     }
     s->setProperty ("pages", pagesJson());
+    s->setProperty ("exp", expressionJson (false));
 
     // The recordings on the drive (the Record screen's Recordings page). Names only: never a path from the disk.
     {
@@ -1485,6 +1609,7 @@ juce::var RemoteApi::live()
         pg->setProperty ("tablet", pages != nullptr && pages->songsGoToTablet());
         pg->setProperty ("last", pages != nullptr ? pages->lastResult() : juce::String());
         l->setProperty ("pages", juce::var (pg));
+        l->setProperty ("exp", expressionJson (true));      // the expression pedal: Learn's progress, where it stands
 
         auto& tuner = engine.tuner();
         const auto r = tuner.reading();
@@ -1655,6 +1780,12 @@ juce::var RemoteApi::live()
 
         l->setProperty ("ins", ins);
         l->setProperty ("start", (double) startedAt);
+        l->setProperty ("bye", bye->on.load());         // shutting down: every screen shows the switch-off page
+        {
+            const juce::ScopedLock bl (bye->lock);
+            if (bye->failed.isNotEmpty())
+                l->setProperty ("byeFailed", bye->failed);
+        }
 
         // Crash recovery (docs/crash-recovery.md): "back" true when this start followed a crash a short while ago
         // (the board's screen then leaves the start-up check closed and says what came back instead).
@@ -3402,6 +3533,7 @@ juce::var RemoteApi::command (const juce::var& c)
     else if (op.startsWith ("fx."))                                 error = doEffects (op, c, answer);
     else if (op.startsWith ("break.") || op.startsWith ("bt.") || op.startsWith ("tuner.") || op == "knob")              error = doBreak (op, c, answer);
     else if (op.startsWith ("pages."))                              error = doPages (op, c, answer);
+    else if (op.startsWith ("exp."))                                error = doExpression (op, c, answer);
     else if (op.startsWith ("audio."))                              error = doAudio (op, c, answer);
     else if (op.startsWith ("mix."))                                error = doMixer (op, c, answer);
     else if (op.startsWith ("rec."))                                error = doRecord (op, c, answer);
@@ -3551,6 +3683,8 @@ juce::var RemoteApi::command (const juce::var& c)
         }
     }
 
+    else if (op == "rig.off")           // the Rig screen's Shut down (docs/remote.md, "Shut down")
+        error = doShutDown (c, answer);
     else if (op == "spare.mark")        // the spare drive: copy the system as it is now to it (docs/spare-drive.md)
     {
         // Nothing in the order is read: there is one thing to start, and the rig knows what it is.

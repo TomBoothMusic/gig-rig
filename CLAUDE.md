@@ -412,7 +412,11 @@ expression pedal is in `docs/mixer.md`. Keep them true.**
   **Mixer off, it must change no sample** (a check).
 - **The expression pedal** (`src/ExpressionPedal.*`, checks `src/ExpressionSelfTest.cpp`): a MIDI
   controller found by Learn on the Pedal tab; every move goes to
-  `EffectsRack::moveExpressionPedal`, the same door the on-screen Pedal sliders use.
+  `EffectsRack::moveExpressionPedal`, the same door the on-screen Pedal sliders use. Since 18 Dec 2026 Learn, Swap and
+  Forget are also on the page's Tools screen (`exp.*` orders; the finished rig has only that screen), and Learn takes a switch
+  clicked on the pedal's own device as its **toe switch**, which presses the switch the song gives the toe switch job
+  (`EffectsRack::toeSwitchSwitch`, CTL4) through `pedal.onEvent`, the road of a foot. Keys `toecc`, `toechannel`: never rename.
+  Planned pedal: the Boss EV-1-WL over its USB lead (Bluetooth untried on Linux); no TRS jack on the board (Tom, 18 Dec 2026).
 - All three have their part in the report, their memory file in the app's settings folder (keys
   are saved on Tom's disk: never rename, only add) and their controls on the remote screen's
   Tools screen (`break.*`, `knob`, `tuner.*` orders).
@@ -636,6 +640,11 @@ report). Checks: `src/BackupSelfTest.cpp` (part `backup`). Folder and file names
 **The start-up check** (3 Dec 2026, Tom's ask; `docs/remote.md` "The start-up check"): Rig, **Start-up check** draws the health
 list as big tiles for the board's screen, with two more lines, **In** (every socket in use heard since the start, kept by
 `AudioEngine::inputHeld`, changes no sample) and **Song**. Colours come from `health::lines` only; the board's screen opens it by itself once per app start (live `start`), never a tablet or phone.
+
+**Shut down** (18 Dec 2026, Tom's ask; `docs/remote.md`, "Shut down"): the Rig screen's button, order `rig.off` with `"sure": true`,
+runs `systemctl poweroff` (through `launch::run`) a moment after every screen hears live `bye` and shows SHUTTING DOWN; the system then
+closes the app the ordinary way. Refused while recording; Linux rig only (`rig.canOff`); a refusal from the system comes back as `byeFailed`.
+**Not tried on the W1 until Tom says so.**
 
 ## The health warning, its history and the clock
 

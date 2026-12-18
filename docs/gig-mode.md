@@ -16,7 +16,7 @@ changed, what is kept cannot.
 | Loading songs, acts and venues | Which socket an input or an output is on, Stereo, IEM channels |
 | The tuner, break music, Bluetooth | The Audio card (rate, Scarlett inputs) and the audio tests |
 | Recording, and the soundcheck controls | Deleting or clearing recordings |
-| The carry lock | The Wi-Fi password, putting a backup back, Mark as good, Keep loops, the clock, Brightness settings, the page turner's settings |
+| The carry lock | The Wi-Fi password, putting a backup back, Mark as good, Keep loops, the clock, Brightness settings, the page turner's settings, the expression pedal's Learn, Swap and Forget |
 
 A refused tap says so in one sentence: "Gig mode is on, so set-ups cannot be changed. Turn it off on the Rig screen first."
 A green **GIG** chip sits in the top bar of every screen while it is on; a tap on it opens the Rig screen.

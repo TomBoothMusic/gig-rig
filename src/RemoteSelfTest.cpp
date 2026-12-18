@@ -1538,6 +1538,31 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                 sameShape (realOne[0], demoOne[0], where + "[0]");
         };
 
+        {
+            const auto started = cmd ("{\"op\":\"rec.start\"}");
+            check (fine (started), "remote: a recording starts, for the shut-down check");
+        }
+        // Shut down (18 Dec 2026): never while recording, never without "sure", and when the system will not, every screen is told.
+        {
+            int asked = 0;
+            juce::String answerWith;
+            api.powerOff = [&] { ++asked; return answerWith; };
+            const bool whileRec = ! fine (cmd ("{\"op\":\"rig.off\",\"sure\":true}")) && asked == 0 && ! (bool) api.live()["bye"];
+            cmd ("{\"op\":\"rec.stop\"}");
+            const bool notSure = ! fine (cmd ("{\"op\":\"rig.off\"}")) && asked == 0;
+            answerWith = "Not allowed.";
+            const auto failedOff = cmd ("{\"op\":\"rig.off\",\"sure\":true}");
+            const bool toldWhy = fine (failedOff) && asked == 1 && ! (bool) api.live()["bye"] && api.live()["byeFailed"].toString().contains ("Not allowed");
+            answerWith = {};
+            const auto off = cmd ("{\"op\":\"rig.off\",\"sure\":true}");
+            const bool going = fine (off) && asked == 2 && (bool) api.live()["bye"] && ! api.live().hasProperty ("byeFailed") && (bool) api.state()["rig"]["canOff"]
+                            && off["note"].toString().contains ("Switch off at the wall") && fine (cmd ("{\"op\":\"rig.off\",\"sure\":true}")) && asked == 2;
+            check (whileRec && notSure && toldWhy && going,
+                   "remote: Shut down is refused while recording and without sure, asks the computer once, shows every screen the switch-off page, and says why when the computer would not");
+            api.powerOff = nullptr;
+        }
+
+
         sameShape (api.state(), demo["state"], {});
         check (demo["songs"].size() > 0 && demo["songs"].size() == demo["state"]["songs"].size() && missing.isEmpty(),
                "remote demo: the demo's copy of the rig has every part the real state has" + (missing.isEmpty() ? juce::String() : " (missing: " + missing.joinIntoString (", ") + ")"));

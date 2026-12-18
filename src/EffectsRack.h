@@ -221,6 +221,15 @@ public:
         pedal. Off: that effect is switched off and the blend comes back where the pedal was
         left. Returns true if it is now on. */
     bool toeSwitch (int chain);
+    /** Any thread: the switch whose row gives it the toe switch job in this song (CTL4 in Tom's songs), or -1. The
+        expression pedal's own toe switch presses this switch, so it does what the song says and a soundcheck notes it. */
+    int toeSwitchSwitch() const noexcept
+    {
+        for (int i = 0; i < numPedalAssigns; ++i)
+            if (const auto a = pedalAssign (i); a.sw >= 0 && a.action == 9)
+                return a.sw;
+        return -1;
+    }
     bool toeSwitchOn() const noexcept                   { return toeOn; }
 
     /** Called on the message thread after a pedal press changed something (so the screen can follow). */

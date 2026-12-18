@@ -20,6 +20,8 @@ bool GigMode::changesSetUp (const juce::String& op, const juce::var& c)
         // the rig's own settings
         "backup.restore", "wifi.password", "spare.mark", "recover.keep", "clock.shift", "clock.reset", "bright.set",
         "pages.set", "pages.mode", "pages.forget",
+        // the expression pedal's learned set-up (18 Dec 2026); Shut down (rig.off) is never refused
+        "exp.learn", "exp.done", "exp.swap", "exp.forget",
     };
 
     if (op.startsWith ("audio."))       // the interface, its rate and buffer, its tests

@@ -991,7 +991,8 @@ GR.placeColour = (tab) => (tabs.find ((t) => t.id === tab) || tabs[0]).colour;
 const gigNever = ['layout.save', 'layout.saveAs', 'layout.forget', 'layout.try', 'feet.pick', 'fx.switches', 'fx.keepSwitches', 'fx.forgetSwitches', 'fx.bassSetup',
     'song.new', 'song.keep', 'song.program', 'song.looper', 'fx.save', 'fx.update', 'fx.add', 'fx.remove', 'fx.move', 'fx.swap', 'fx.stack', 'fx.text', 'fx.enabled',
     'mix.save', 'mix.forget', 'mix.name', 'mix.keepFx', 'mix.bank', 'mix.order', 'mix.on', 'recs.delete', 'recs.clear',
-    'backup.restore', 'wifi.password', 'spare.mark', 'recover.keep', 'clock.shift', 'clock.reset', 'bright.set', 'pages.set', 'pages.mode', 'pages.forget'];
+    'backup.restore', 'wifi.password', 'spare.mark', 'recover.keep', 'clock.shift', 'clock.reset', 'bright.set', 'pages.set', 'pages.mode', 'pages.forget',
+    'exp.learn', 'exp.done', 'exp.swap', 'exp.forget'];
 GR.gigRefuses = (op, c) => op.startsWith ('audio.') || gigNever.includes (op)
     || (op === 'mix.ch' && ['socket', 'link', 'iem'].includes (c && c.key)) || (op === 'mix.out' && ['socket', 'mono'].includes (c && c.key));
 GR.gigOn = () => !! (GR.state && GR.state.rig && GR.state.rig.gig);
@@ -1224,6 +1225,23 @@ GR.drawLock = () =>
     document.body.append (el);
 };
 
+// Shut down (18 Dec 2026; docs/remote.md, "Shut down"): while the rig computer shuts down every screen says so, and it stays
+// up after the rig stops answering, which is the point: on the board's own screen it goes dark when it is safe to switch off.
+// A rig that answers again without shutting down (it would not, or the app came back) takes it away.
+GR.drawBye = (l) =>
+{
+    let el = document.getElementById ('byescreen');
+
+    if (l.byeFailed && l.byeFailed !== GR.byeFailedShown) { GR.byeFailedShown = l.byeFailed; GR.toast (l.byeFailed, true); }
+    if (! l.bye) { if (el) el.remove(); return; }
+    if (el) return;
+
+    el = h ('div', { id: 'byescreen', class: 'lockscreen byescreen', role: 'alert' },
+        h ('h1', {}, 'SHUTTING DOWN'),
+        h ('p', {}, 'Switch off at the wall once the rig\'s screen has gone dark.'));
+    document.body.append (el);
+};
+
 document.addEventListener ('focusout', () => { setTimeout (() => { if (renderOwed) GR.render(); }, 50); });
 window.addEventListener ('pointerup', () => { setTimeout (() => { if (renderOwed && GR.dragging === 0) GR.render(); }, 80); });
 
@@ -1320,6 +1338,7 @@ function liveTick()
     liveHead.dot.className = 'dot ' + (GR.lost ? 'bad' : l.open || GR.demo ? 'ok' : 'warn');
     liveHead.dot.title = GR.lost ? 'No answer from the rig' : l.open ? 'Connected, audio running' : 'Connected, but the rig has no audio device open';
 
+    GR.drawBye (l);
     if (liveHead.clock.textContent !== (l.clk || '')) liveHead.clock.textContent = l.clk || '';
     liveHead.inMute.hidden = ! l.inMute;
     liveHead.fohMute.hidden = ! l.fohMute;

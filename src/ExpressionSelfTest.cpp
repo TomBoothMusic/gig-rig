@@ -1,5 +1,7 @@
 #include "AudioEngine.h"
 #include "ExpressionPedal.h"
+#include "RemoteApi.h"
+#include "SongBook.h"
 
 #include <functional>
 
@@ -99,6 +101,129 @@ void runExpressionSelfTest (const std::function<void (bool, const juce::String&)
         other.loadStateText (in.stateText());
         check (other.setup() == in.setup() && other.stateText() == in.stateText(), "expression pedal: the learned pedal comes back from the app's memory file");
         check (in.reportText().contains ("Controller 31"), "expression pedal: the report has its part");
+    }
+
+    // ---- the pedal's own toe switch (18 Dec 2026) ----
+    {
+        ExpressionInput in;
+        in.setDeliverByItself (false);
+        std::vector<bool> toes;
+        std::vector<float> moves;
+        in.onToe = [&] (bool down) { toes.push_back (down); };
+        in.onMove = [&] (float p) { moves.push_back (p); };
+
+        // Learn: rock the pedal and click its toe switch; a switch on another device is never its toe switch.
+        in.startLearning();
+        for (int v = 0; v <= 127; v += 3)
+            in.handleMidi ("EV-1-WL", cc (1, 11, v));
+        in.handleMidi ("EV-1-WL", cc (1, 12, 127));
+        in.handleMidi ("EV-1-WL", cc (1, 12, 0));
+        in.handleMidi ("EV-1-WL", cc (1, 12, 127));
+        in.handleMidi ("EV-1-WL", cc (1, 12, 0));
+        in.handleMidi ("Other pedal", cc (1, 13, 127));
+        in.handleMidi ("Other pedal", cc (1, 13, 0));
+        in.handleMidi ("Other pedal", cc (1, 13, 127));
+        in.handleMidi ("Other pedal", cc (1, 13, 0));
+        in.handleMidi ("Other pedal", cc (1, 13, 127));
+        const auto found = in.finishLearning();
+        check (in.setup().cc == 11 && in.setup().toeCc == 12 && in.setup().toeChannel == 1 && found.contains ("Toe switch: controller 12") && toes.empty(),
+               "expression pedal: Learn takes a switch clicked on the pedal's own device as its toe switch, and never one from another device (" + found + ")");
+
+        // A press and release that arrive together are both delivered, in order; a value that stays on one side is not a press.
+        in.handleMidi ("EV-1-WL", cc (1, 12, 127));
+        in.handleMidi ("EV-1-WL", cc (1, 12, 120));
+        in.handleMidi ("EV-1-WL", cc (1, 12, 0));
+        in.deliver();
+        check (toes == std::vector<bool> { true, false } && in.toePresses() == 1 && ! in.toeIsDown() && moves.empty(),
+               "expression pedal: the toe switch's press and release reach the rig in order, once each, and move no pedal");
+        toes.clear();
+
+        in.handleMidi ("Other pedal", cc (1, 12, 127));
+        in.handleMidi ("EV-1-WL", cc (2, 12, 127));
+        in.deliver();
+        check (toes.empty(), "expression pedal: the same controller from another device or channel is not the toe switch");
+
+        // Learning again without a click keeps the toe switch of the same pedal; the memory file holds it.
+        in.startLearning();
+        for (int v = 127; v >= 0; v -= 3)
+            in.handleMidi ("EV-1-WL", cc (1, 11, v));
+        const auto again = in.finishLearning();
+        ExpressionInput other;
+        other.loadStateText (in.stateText());
+        check (in.setup().toeCc == 12 && again.contains ("kept from before") && other.setup() == in.setup() && in.stateText().contains ("toecc=12"),
+               "expression pedal: Learn again without a click keeps the toe switch, and it comes back from the memory file");
+
+        // An older memory file (before the toe switch) reads as a pedal with none.
+        ExpressionInput old;
+        old.loadStateText ("[expression pedal]\ncc=11\nchannel=1\ndevice=EV-1-WL\nheel=0\ntoe=127\n");
+        check (old.setup().cc == 11 && old.setup().toeCc == -1 && old.statusLine().contains ("No toe switch"),
+               "expression pedal: a memory file from before the toe switch reads as a pedal with no toe switch");
+
+        // Swap and Forget (the page's buttons).
+        in.swapEnds();
+        const bool swapped = in.setup().heel == 127 && in.setup().toe == 1;
+        in.forget();
+        check (swapped && ! in.isSetUp() && in.setup().toeCc == -1, "expression pedal: Swap turns the ends round and Forget forgets the pedal and its toe switch");
+    }
+
+    // ---- the toe switch presses the song's toe switch switch, so it does what CTL4 does ----
+    {
+        AudioEngine engine;
+        engine.openSimulated (48000.0, 64, 16, 16);
+        auto& rack = engine.effects();
+        rack.setEnabled (true);
+        check (rack.toeSwitchSwitch() == -1, "expression pedal: with no row giving a switch the toe switch job, the toe switch has no switch to press");
+        rack.setPedalAssign (0, { 10, 0, 9 });
+        check (rack.toeSwitchSwitch() == 10, "expression pedal: the toe switch presses the switch whose row is the toe switch (CTL4)");
+        rack.setPedalAssign (0, {});
+    }
+
+    // ---- the Tools screen's orders: Learn, Done, Swap, Forget ----
+    {
+        const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("GigRig self-test expression");
+        root.deleteRecursively();
+        root.getChildFile ("Songs").createDirectory();
+        root.getChildFile ("Effect presets").createDirectory();
+        {
+            AudioEngine engine;
+            engine.openSimulated (96000.0, 64, 16, 16);
+            engine.mixer().setPresetRoot (root.getChildFile ("Mixer"));
+            PedalInput pedal;
+            SongBook book (engine, root.getChildFile ("Songs"), root.getChildFile ("Effect presets"));
+            RemoteApi api (engine, pedal, book);
+            const auto cmd = [&api] (const juce::String& op) { return api.command (juce::JSON::parse ("{\"op\":\"" + op + "\"}")); };
+            const auto fine = [] (const juce::var& r) { return (bool) r.getProperty ("ok", false); };
+
+            const bool bare = ! (bool) api.state()["exp"]["there"] && ! fine (cmd ("exp.learn"));
+
+            ExpressionInput in;
+            in.setDeliverByItself (false);
+            api.setExpression (&in);
+            const bool none = (bool) api.state()["exp"]["there"] && ! (bool) api.state()["exp"]["set"] && ! fine (cmd ("exp.swap")) && ! fine (cmd ("exp.done"));
+
+            const bool learn = fine (cmd ("exp.learn")) && in.isLearning() && (bool) api.live()["exp"]["learning"] && ! fine (cmd ("exp.forget"));
+            for (int v = 0; v <= 127; v += 2)
+                in.handleMidi ("EV-1-WL", cc (1, 11, v));
+            in.handleMidi ("EV-1-WL", cc (1, 12, 127));
+            in.handleMidi ("EV-1-WL", cc (1, 12, 0));
+            const auto done = cmd ("exp.done");
+            const bool learned = fine (done) && done["note"].toString().contains ("Learned") && ! in.isLearning()
+                              && (bool) api.state()["exp"]["set"] && (bool) api.state()["exp"]["toeSwitch"] && api.live()["exp"]["line"].toString().contains ("Controller 11");
+
+            const bool swap = fine (cmd ("exp.swap")) && in.setup().heel > in.setup().toe;
+            engine.rigLock().lock ("the self-test");
+            const bool locked = ! fine (cmd ("exp.forget")) && in.isSetUp();
+            engine.rigLock().unlock ("the self-test");
+            engine.gigMode().set (true);
+            const bool gig = ! fine (cmd ("exp.forget")) && ! fine (cmd ("exp.learn")) && in.isSetUp() && ! in.isLearning();
+            engine.gigMode().set (false);
+            const bool forgot = fine (cmd ("exp.forget")) && ! in.isSetUp() && ! (bool) api.state()["exp"]["set"];
+
+            check (bare && none && learn && learned && swap && locked && gig && forgot && ! fine (cmd ("exp.dance")),
+                   "remote: the Tools screen learns the expression pedal and its toe switch, swaps its ends and forgets it; a locked rig and gig mode refuse, and a rig without one says so");
+            api.setExpression (nullptr);
+        }
+        root.deleteRecursively();
     }
 
     // ---- a move reaches the blend, and the wah once the toe switch is on ----

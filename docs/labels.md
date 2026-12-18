@@ -296,6 +296,7 @@ Added 1 Dec 2026 with the Order, Drive and Switches pages. The words saved in so
 | **Free** | On a switch while the looper is off: nothing is on it. **None** (in place of **Looper**) takes a switch's effects off it. |
 | **no looper** | On a song in the Songs list: that song has the looper off. |
 | **Toe sw** | The expression pedal's toe switch. |
+| **Exp pedal**: **Learn** / **Done**, **Swap**, **Forget**, **Toe** (Tools screen, 18 Dec 2026) | The expression pedal's card. Learn: rock it fully both ways and click its toe switch, then Done. Swap turns heel and toe round. Forget forgets it. The **Toe** lamp is lit while its toe switch is down; the tag says **Pedal + toe**, **Pedal** or **None**. |
 | **Tap**, **Take** | Tap tempo; the test take (record, play round and round, stop). |
 | **Pedal toe** | The switch stands in for the expression pedal: toe down while held. |
 | **Held** | Under an action: it lasts only while the switch is held down. |
@@ -379,6 +380,7 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 | **Scarlett inputs** (Audio card and Audio tab, 12 Dec 2026) | On: the Scarlett's sockets land where songs and acts expect them (In 1 electric, In 2 vocal ...; `docs/linux-setup.md`, "The Scarlett's inputs"). Off: each socket as numbered. Shown only with a Scarlett. |
 | **In 1** ... (everywhere a socket is named) | Since 12 Dec 2026 always the interface's own socket, as engraved on it. |
 | **Clock**: **-1 h**, **+1 h**, **-1 min**, **+1 min**, **Reset** | Shifts the time the screens show; the computer's own clock is not changed. Reset takes the shift off. |
+| **Shut down** (18 Dec 2026) | Shuts the rig computer down the ordinary way. **SHUTTING DOWN** then fills every screen: switch off at the wall once the rig's screen has gone dark. |
 | **Day**, **Night**, **Saver** (top bar chip, and the Brightness card) | The screens' three brightness set-ups (`docs/brightness.md`). The chip goes between Day and Night with one tap. Saver is for running from a USB bank. |
 | **Main**, **Sw scr** (Brightness) | How bright the main screen and the 18 small switch screens look, 10 to 100, in the set-up in use. |
 | **Wake**, **For** | A touch on the board's screen or any knob lights a dimmed main screen up, for that many seconds after the last touch. Footswitches never wake it. |
