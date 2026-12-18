@@ -167,6 +167,10 @@ public:
     juce::String slowBufferWarning() const;
     double sampleRate() const noexcept          { return currentSampleRate; }
     int bufferSize() const noexcept             { return currentBufferSize; }
+    /** The buffer and rate the interface last really ran at (0 before the first open that worked). They outlive an open
+        that failed, which leaves bufferSize() and sampleRate() at 0. */
+    int lastGoodBuffer() const noexcept         { return goodBuffer; }
+    double lastGoodRate() const noexcept        { return goodRate; }
     int numInputs() const noexcept              { return currentInputs; }
     int numOutputs() const noexcept             { return currentOutputs; }
     int driverLatencySamples() const;
@@ -264,7 +268,8 @@ public:
     /** The same input levels for the remote page's own meters, so the laptop's Audio tab and the page never take
         each other's readings (the start-up check, 3 Dec 2026). */
     /** The busiest block since this was last asked, as a share of its time (the health warning, src/HealthLog.h). One asker. */
-    int runawayBlocks() const noexcept              { return wildBlocks.load(); }      // blocks in which an input was held back
+    int runawayBlocks() const noexcept              { return wildBlocks.load(); }
+    int scrubbedOutputs() const noexcept            { return scrubbedBlocks.load(); }   // blocks in which the last guard took "not a number" off an output      // blocks in which an input was held back
     double takeRecentLoad() noexcept                { return recentLoad.exchange (0.0); }
     float takeRemoteInputPeak (int input) noexcept  { return remoteInputPeaks[(size_t) input].exchange (0.0f); }
     /** The loudest each input has been since the app started or since resetInputHeld (the start-up check's "heard"):
@@ -382,6 +387,8 @@ private:
     bool scarlettReopened = false;
     bool reopenHeldForTest = false;
     juce::String scarlettReopenNote;
+    int goodBuffer = 0;
+    double goodRate = 0.0;
     int dropoutTotal() const;
     void startRow();
     void finishRow();

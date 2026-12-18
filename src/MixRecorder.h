@@ -3,6 +3,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include "effects/Oversampler.h"
+#include "QueuedWriter.h"
 
 #include <array>
 #include <atomic>
@@ -60,7 +61,7 @@ public:
 private:
     struct Slot
     {
-        std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> writer;
+        std::unique_ptr<QueuedWriter> writer;
         int channels = 1;
         std::array<fx::HalfBand, 2> down;
         std::array<float, 2> carry {};

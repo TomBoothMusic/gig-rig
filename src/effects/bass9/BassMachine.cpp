@@ -45,17 +45,9 @@ namespace
         a2 = (1.0 - alpha / A) / a0;
     }
 
-    /** Multiplies two polynomials in z^-1. */
-    std::vector<double> times (const std::vector<double>& a, const std::vector<double>& b)
-    {
-        std::vector<double> r (a.size() + b.size() - 1, 0.0);
-        for (size_t i = 0; i < a.size(); ++i)
-            for (size_t j = 0; j < b.size(); ++j)
-                r[i + j] += a[i] * b[j];
-        return r;
-    }
-
-    /** Bilinear transform of a third-order (or lower) polynomial in s into z^-1. */
+    /** Bilinear transform of a third-order (or lower) polynomial in s into z^-1.
+        On the stack, never the heap: the sound thread works this out when a setting moves (18 Dec 2026, the sound
+        thread's watch caught the vectors it used to build here). The sums and their order are as they always were. */
     std::array<double, 4> bilinear3 (const double (&c)[4], double rate)
     {
         const double k = 2.0 * rate;
@@ -64,10 +56,26 @@ namespace
 
         for (int i = 0; i < 4; ++i)
         {
-            std::vector<double> poly { c[i] * kp };
-            for (int m = 0; m < i; ++m)      poly = times (poly, { 1.0, -1.0 });
-            for (int m = i; m < 3; ++m)      poly = times (poly, { 1.0, 1.0 });
-            for (int j = 0; j < 4; ++j)      out[(size_t) j] += poly[(size_t) j];
+            // (1 - z^-1)^i (1 + z^-1)^(3 - i), one factor at a time.
+            double poly[4] { c[i] * kp, 0.0, 0.0, 0.0 };
+            int size = 1;
+
+            const auto times = [&poly, &size] (double second)
+            {
+                double r[4] { 0.0, 0.0, 0.0, 0.0 };
+                for (int a = 0; a < size; ++a)
+                {
+                    r[a] += poly[a] * 1.0;
+                    r[a + 1] += poly[a] * second;
+                }
+                ++size;
+                for (int a = 0; a < size; ++a)
+                    poly[a] = r[a];
+            };
+
+            for (int m = 0; m < i; ++m)      times (-1.0);
+            for (int m = i; m < 3; ++m)      times (1.0);
+            for (int j = 0; j < 4; ++j)      out[(size_t) j] += poly[j];
             kp *= k;
         }
 

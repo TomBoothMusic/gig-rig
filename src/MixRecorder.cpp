@@ -1,3 +1,4 @@
+#include "RtWatch.h"
 #include "MixRecorder.h"
 
 namespace gigrig
@@ -56,7 +57,7 @@ juce::String MixRecorder::start (const juce::File& folder, const std::vector<Tra
 
         auto& s = fresh[(size_t) t.slot];
         s.channels = juce::jlimit (1, 2, t.channels);
-        s.writer = std::make_unique<juce::AudioFormatWriter::ThreadedWriter> (made.release(), thread, 1 << 17);     // well over a second of room
+        s.writer = std::make_unique<QueuedWriter> (made.release(), thread, 1 << 17);     // well over a second of room
 
         const auto coefs = fx::HalfBand::design (0.04);
         for (int c = 0; c < 2; ++c)
@@ -94,7 +95,7 @@ juce::String MixRecorder::start (const juce::File& folder, const std::vector<Tra
 void MixRecorder::stop()
 {
     recording.store (false);
-    std::array<std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter>, maxTracks> old;
+    std::array<std::unique_ptr<QueuedWriter>, maxTracks> old;
 
     {
         const juce::SpinLock::ScopedLockType hold (lock);
@@ -112,6 +113,8 @@ void MixRecorder::stop()
 
 void MixRecorder::write (int slot, const float* left, const float* right, int n) noexcept
 {
+    const rtwatch::Scope soundThreadWatch;
+
     if (! wants (slot) || left == nullptr || n <= 0)
         return;
 
@@ -171,6 +174,8 @@ void MixRecorder::write (int slot, const float* left, const float* right, int n)
 
 void MixRecorder::endBlock (int n) noexcept
 {
+    const rtwatch::Scope soundThreadWatch;
+
     if (recording.load (std::memory_order_relaxed))
         samples.fetch_add (n, std::memory_order_relaxed);
 }

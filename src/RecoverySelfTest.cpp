@@ -5,6 +5,7 @@
 #include "RemoteApi.h"
 #include "SongBook.h"
 
+#include <iostream>
 #include <cmath>
 #include <cstring>
 #include <memory>
@@ -728,6 +729,167 @@ void runRecoverySelfTest (const Check& check)
             check (leftBehind && ! app->recovery->cameBack() && app->loops() == 0 && loopFiles (folder) == 0 && app->recovery->reportText().contains ("started fresh"),
                    "recovery: switched off at the wall and started the next day is a fresh start: last night's loops are removed, never played");
         }
+    }
+
+    // =========================================================================
+    // Random crashes (18 Dec 2026, the third round of the gig-critical review)
+    // =========================================================================
+    // The checks above each stage one crash by hand. This plays random feet on the looper (presses, quick second presses,
+    // overdubs, undo, all start and stop, in several songs' layouts) with the loops being kept as the app keeps them, lets
+    // the rig stand for two seconds, and pulls the plug. Whatever the looper held then is held to three promises:
+    //   - a finished loop comes back exactly: its length, its place in the bar, its overdub and what undo had hidden,
+    //     and every sample of every lane;
+    //   - a track that held nothing comes back holding nothing (never last minute's loop);
+    //   - a track that was still being recorded into comes back as nothing, or as the whole loop it was before.
+    // GIGRIG_CRASH_ROUNDS=<n> plays more rounds, GIGRIG_CRASH_ROUND=<n> one round with a line for every step.
+    {
+        const int rounds = juce::jmax (1, juce::SystemStats::getEnvironmentVariable ("GIGRIG_CRASH_ROUNDS", "12").getIntValue());
+        const int onlyRound = juce::SystemStats::getEnvironmentVariable ("GIGRIG_CRASH_ROUND", "-1").getIntValue();
+        static const char* songs[] { "Standard layout", "One press per track", "Dreams", "Kiss Me", "Dirty Slap" };
+        int wrong = 0, loopsBack = 0, crashes = 0;
+        juce::String first;
+
+        for (int round = 0; round < rounds; ++round)
+        {
+            if (onlyRound >= 0 && round != onlyRound)
+                continue;
+
+            const bool talk = onlyRound >= 0;
+            juce::Random dice (9000 + round);
+            const auto* song = songs[round % (int) std::size (songs)];
+            const auto folder = root.getChildFile ("random crash " + juce::String (round));
+            auto a = std::make_unique<Rig> (48000.0, song);
+            LoopKeeper keeper (a->looper, folder);
+            juce::int64 clock = 5000;
+
+            // The app's background thread looks four times a second.
+            const auto play = [&] (double seconds)
+            {
+                for (double left = seconds; left > 0.0; left -= 0.25)
+                {
+                    a->seconds (juce::jmin (0.25, left));
+                    keeper.step (clock += (juce::int64) (1000.0 * juce::jmin (0.25, left)));
+                }
+            };
+
+            const int steps = 6 + dice.nextInt (30);
+            for (int k = 0; k < steps; ++k)
+            {
+                const int sw = dice.nextInt (9);
+                a->tap (sw);
+                if (dice.nextDouble() < 0.15)
+                    a->tap (sw);                                    // a quick second press
+                const double wait = dice.nextDouble() < 0.3 ? 0.05 + dice.nextDouble() * 0.3 : 0.3 + dice.nextDouble() * 2.5;
+                play (wait);
+                if (talk)
+                    std::cout << "  step " << k << ": switch " << sw + 1 << ", then " << wait << " s" << std::endl;
+            }
+
+            // The rig stands until nothing has been written into any track for two seconds (a loop that waits for the
+            // bar closes a while after the last press), so every finished loop has had its time to reach the drive. A
+            // track left recording or overdubbing never falls quiet: after twelve seconds the plug is pulled anyway, and
+            // a loop that closed in the last second and a half before it is one the drive may not have yet.
+            std::array<double, numLoopTracks> quietFor {};
+            {
+                std::array<juce::uint32, numLoopTracks> last {};
+                bool allStill = false;
+                for (double stood = 0.0; stood < 12.0 && ! allStill; stood += 0.25)
+                {
+                    play (0.25);
+                    allStill = true;
+                    for (int t = 0; t < numLoopTracks; ++t)
+                    {
+                        const auto v = a->looper.keptView (t);
+                        const bool still = v.audio == last[(size_t) t] && (v.quiet || ! v.hasBase);
+                        quietFor[(size_t) t] = still ? quietFor[(size_t) t] + 0.25 : 0.0;
+                        last[(size_t) t] = v.audio;
+                        allStill = allStill && quietFor[(size_t) t] >= 2.0;
+                    }
+                }
+            }
+
+            // What the looper holds at the moment the plug is pulled.
+            std::array<Looper::KeptView, numLoopTracks> viewA;
+            auto keptA = std::make_unique<std::array<Looper::KeptTrack, numLoopTracks>>();
+            std::array<bool, numLoopTracks> copiedA {};
+            for (int t = 0; t < numLoopTracks; ++t)
+            {
+                juce::uint32 audio = 0;
+                viewA[(size_t) t] = a->looper.keptView (t);
+                copiedA[(size_t) t] = a->looper.copyTrack (t, (*keptA)[(size_t) t], audio);
+            }
+
+            if (talk)
+            {
+                for (int t = 0; t < numLoopTracks; ++t)
+                {
+                    const auto& v = viewA[(size_t) t];
+                    const auto tv = a->track (t);
+                    std::cout << "  at the crash, track " << t + 1 << ": loop " << (int) v.hasBase << ", quiet " << (int) v.quiet << ", length " << v.length << ", overdub " << (int) v.hasDub
+                              << ", overdub hidden " << (int) v.dubUndone << ", loop hidden " << (int) v.undone << ", stopped " << (int) v.stopped << ", state " << (int) tv.state << std::endl;
+                }
+                std::cout << folder.getChildFile (recovery::indexFile).loadFileAsString() << std::endl;
+            }
+
+            // The crash, and the start after it.
+            auto b = std::make_unique<Rig> (48000.0, song);
+            juce::String why;
+            const int mask = b->putBack (folder, why);
+            ++crashes;
+
+            for (int t = 0; t < numLoopTracks; ++t)
+            {
+                const auto& va = viewA[(size_t) t];
+                const auto vb = b->looper.keptView (t);
+                const bool back = (mask & (1 << t)) != 0;
+                juce::String fault;
+
+                if (back != vb.hasBase)
+                    fault = "the looper says " + juce::String (back ? "it was put back but holds nothing" : "it holds a loop that was not put back");
+                else if (! va.hasBase && back)
+                    fault = "it held nothing at the crash and came back with a loop";
+                else if (va.hasBase && va.quiet && ! back && quietFor[(size_t) t] >= 1.5)
+                    fault = "its finished loop did not come back (" + why + ")";
+                else if (va.hasBase && back && vb.length != va.length)
+                    fault = "its loop came back " + juce::String (vb.length) + " samples long, not " + juce::String (va.length);
+                else if (va.hasBase && va.quiet && back && quietFor[(size_t) t] >= 1.5)
+                {
+                    auto kb = std::make_unique<Looper::KeptTrack>();
+                    juce::uint32 audio = 0;
+                    const auto& ka = (*keptA)[(size_t) t];
+
+                    if (! copiedA[(size_t) t] || ! b->looper.copyTrack (t, *kb, audio))
+                        fault = "its loop could not be read out to compare";
+                    else if (kb->phase != ka.phase || kb->lanes != ka.lanes || kb->hasDub != ka.hasDub || kb->dubUndone != ka.dubUndone || kb->undone != ka.undone)
+                        fault = "its place in the bar, lanes, overdub or undo came back different (place " + juce::String (kb->phase) + " for " + juce::String (ka.phase)
+                                  + ", overdub " + juce::String ((int) kb->hasDub) + " for " + juce::String ((int) ka.hasDub)
+                                  + ", overdub hidden " + juce::String ((int) kb->dubUndone) + " for " + juce::String ((int) ka.dubUndone)
+                                  + ", loop hidden " + juce::String ((int) kb->undone) + " for " + juce::String ((int) ka.undone) + ")";
+                    else
+                        for (int l = 0; l < ka.lanes && fault.isEmpty(); ++l)
+                            if (kb->base[(size_t) l] != ka.base[(size_t) l] || (ka.hasDub && kb->dub[(size_t) l] != ka.dub[(size_t) l]))
+                                fault = "its sound came back different (lane " + juce::String (l + 1) + ")";
+
+                    ++loopsBack;
+                }
+
+                if (fault.isNotEmpty())
+                {
+                    ++wrong;
+                    if (first.isEmpty())
+                        first = "round " + juce::String (round) + " (" + song + "), track " + juce::String (t + 1) + ": " + fault;
+                    if (talk)
+                        std::cout << "  track " << t + 1 << ": " << fault << std::endl;
+                }
+            }
+
+            folder.deleteRecursively();
+        }
+
+        check (wrong == 0 && (loopsBack > 0 || onlyRound >= 0),
+               "recovery: after random feet and a pulled plug every finished loop comes back exactly, an empty track comes back empty and a loop being recorded never comes back in part ("
+                 + juce::String (crashes) + " crashes, " + juce::String (loopsBack) + " loops compared sample for sample"
+                 + (wrong == 0 ? juce::String() : ", " + juce::String (wrong) + " wrong; the first: " + first) + ")");
     }
 
     root.deleteRecursively();

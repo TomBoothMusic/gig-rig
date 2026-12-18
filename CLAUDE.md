@@ -55,8 +55,15 @@ xvfb-run -a build/GigRig_artefacts/Release/GigRig --self-test result.txt
 ```
 
 The whole self-test takes a few minutes. While working on one part,
-`GIGRIG_SELFTEST_ONLY=break` (or `bass`, `pedal`, `tuner`, `remote`, `looper`, `feet`, `mixer`, `hands`, `setlist`, `stomps`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`) in front of the
+`GIGRIG_SELFTEST_ONLY=break` (or `bass`, `pedal`, `tuner`, `remote`, `looper`, `feet`, `mixer`, `hands`, `setlist`, `stomps`, `race`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`) in front of the
 last line runs only that part's checks. CI always runs all of them.
+
+**The sound thread's watch** (18 Dec 2026, `src/RtWatch.h`; `docs/handover.md`, "The audio thread" and "1d"): add `-DGIGRIG_RT_WATCH=ON`
+and `-DCMAKE_BUILD_TYPE=RelWithDebInfo` to the configure line above and the whole self-test fails, with a list, if the sound thread
+ever asks for memory or takes a lock. CI's **Sound thread watch** job runs it on every pull request. **A new door into the sound
+thread's work puts a `rtwatch::Scope` on its stack**, and a file written from the sound thread goes through `QueuedWriter`
+(`src/QueuedWriter.h`), never JUCE's own `ThreadedWriter` (it takes a lock at every write). Part `race` plays the rig from three
+threads at once (sound, feet, screens).
 
 Real audio and MIDI are proven only on Tom's hardware.
 

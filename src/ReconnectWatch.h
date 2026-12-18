@@ -81,6 +81,21 @@ public:
         return Action::none;
     }
 
+    /** The buffer and rate to open a lost device at again. Usually what it is running at now. But when the loss IS an open
+        that failed (the Scarlett's start-up reopen, the emergency rate switch, an order from afar), nothing is open and
+        the engine's own figures are 0: asking for "0" would open the interface at the driver's own buffer (512 on Linux,
+        about 9 ms later than Tom's 64, with nothing on the screens to say so) and remember that for every start after.
+        Then it is what it last really ran at, and failing that what is remembered (18 Dec 2026). */
+    struct Setting { int buffer = 0; double rate = 0.0; };
+
+    static Setting settingToOpenAt (int bufferNow, double rateNow, int lastGoodBuffer, double lastGoodRate, int rememberedBuffer, double rememberedRate) noexcept
+    {
+        Setting s;
+        s.buffer = bufferNow > 0 ? bufferNow : lastGoodBuffer > 0 ? lastGoodBuffer : rememberedBuffer;
+        s.rate = rateNow > 0.0 ? rateNow : lastGoodRate > 0.0 ? lastGoodRate : rememberedRate;
+        return s;
+    }
+
     /** How a try to open went. */
     void result (bool openNow) noexcept
     {
