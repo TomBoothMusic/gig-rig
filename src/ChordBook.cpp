@@ -88,10 +88,10 @@ namespace
     /** Bar lines, dots, repeat marks: part of a chord line, never chords. */
     bool isFiller (const juce::String& token)
     {
-        if (token.containsOnly ("|.-:/%*~"))
+        if (token.containsOnly ("|.-:/%*~=,"))
             return true;
 
-        const auto t = token.toLowerCase().removeCharacters ("()");
+        const auto t = token.toLowerCase().removeCharacters ("()").replaceCharacter ((juce::juce_wchar) 0xd7, 'x');
         return (t.startsWithChar ('x') && t.substring (1).containsOnly ("0123456789") && t.length() > 1)
             || (t.endsWithChar ('x') && t.dropLastCharacters (1).containsOnly ("0123456789") && t.length() > 1);
     }
@@ -106,6 +106,10 @@ bool looksLikeChord (const juce::String& tokenIn)
 
     if (token == "N.C." || token == "N.C" || token == "NC")
         return true;
+
+    // "(A)": a chord some play and some leave out
+    if (token.startsWithChar ('(') && token.endsWithChar (')') && token.length() > 2 && ! token.substring (1).containsChar ('('))
+        return looksLikeChord (token.substring (1, token.length() - 1));
 
     int used = 0;
 
@@ -143,12 +147,53 @@ bool isChordLine (const juce::String& line)
     return chordCount > 0;
 }
 
+bool isTabLine (const juce::String& lineIn)
+{
+    // A string of tablature, "e|--3--5h7--|": mostly dashes, and no word in it. A string's name may lead it.
+    const auto line = lineIn.removeCharacters (" \t");
+
+    if (line.length() < 8 || ! line.containsChar ('-'))
+        return false;
+
+    int dashes = 0, letters = 0, run = 0, longest = 0;
+
+    for (int i = 0; i < line.length(); ++i)
+    {
+        const auto ch = line[i];
+        dashes += ch == '-' ? 1 : 0;
+
+        if (juce::CharacterFunctions::isLetter (ch))    { ++letters; longest = juce::jmax (longest, ++run); }
+        else                                            run = 0;
+    }
+
+    return dashes * 2 >= line.length() && longest <= 2 && letters * 4 <= line.length();
+}
+
+bool isShapeLine (const juce::String& line)
+{
+    // "Em7   022030" or "F   x-8-x-0-10-x": a chord and where the fingers go
+    juce::StringArray tokens;
+    tokens.addTokens (line, " \t", {});
+    tokens.removeEmptyStrings();
+
+    if (tokens.size() < 2 || ! looksLikeChord (tokens[0]))
+        return false;
+
+    const auto& shape = tokens[1];
+    const bool dashed = shape.containsChar ('-');
+    return shape.containsOnly ("xX0123456789-") && shape.containsAnyOf ("0123456789")
+        && (dashed ? shape.length() >= 7 : (shape.length() == 6 || (shape.length() >= 4 && shape.length() <= 7 && shape.containsAnyOf ("xX"))));
+}
+
 juce::String transposeChord (const juce::String& chord, int semitones, bool flats)
 {
     const int by = ((semitones % 12) + 12) % 12;
 
     if (by == 0 || ! looksLikeChord (chord) || chord.startsWith ("N"))
         return chord;
+
+    if (chord.startsWithChar ('('))
+        return "(" + transposeChord (chord.substring (1, chord.length() - 1), semitones, flats) + ")";
 
     const auto* names = flats ? flatNames : sharpNames;
     int used = 0;
@@ -274,11 +319,17 @@ namespace
         return name;
     }
 
-    juce::var part (const juce::String& chord, const juce::String& words)
+    /** One piece of a line: what is written above, and the words under it. `mark` says the thing above is no chord
+        (a bar line, a repeat mark such as x4), so the screen draws it quietly and it never moves with the key. */
+    juce::var part (const juce::String& chord, const juce::String& words, bool mark = false)
     {
         juce::Array<juce::var> p;
         p.add (chord);
         p.add (words);
+
+        if (mark)
+            p.add (1);
+
         return p;
     }
 
@@ -316,7 +367,7 @@ namespace
         if (t.startsWithChar ('[') && t.endsWithChar (']') && t.indexOfChar (1, '[') < 0 && t.length() > 2 && t.length() <= 42)
         {
             const auto inner = t.substring (1, t.length() - 1).trim();
-            return chords::looksLikeChord (inner) ? juce::String() : inner;
+            return chords::looksLikeChord (inner) || inner.startsWithChar ('*') ? juce::String() : inner;
         }
 
         if (t.endsWithChar (':') && t.length() <= 30 && t.length() > 1 && ! t.containsChar ('[') && ! chords::isChordLine (t.dropLastCharacters (1)))
@@ -504,12 +555,27 @@ juce::var Chart::lines() const
             continue;
         }
 
+        // tablature written without {start_of_tab} round it (how the web sites write a riff): kept in its columns
+        // and a chord with its fingering ("Em7  022030"), which reads only in its columns
+        if (chords::isTabLine (raw) || chords::isShapeLine (raw))
+        {
+            add ("t", raw);
+            continue;
+        }
+
         juce::Array<juce::var> parts;
 
         // chords on a line of their own, over the words below (how most web sites write a song)
         if (! raw.containsChar ('[') && chords::isChordLine (raw))
         {
-            struct Placed { int column; juce::String chord; };
+            // chords over a string of tablature stay over their notes: as written, in the tab's columns
+            if (r + 1 < rows.size() && chords::isTabLine (rows[r + 1]))
+            {
+                add ("t", raw);
+                continue;
+            }
+
+            struct Placed { int column; juce::String chord; bool mark; };
             std::vector<Placed> placed;
 
             for (int i = 0; i < raw.length();)
@@ -520,7 +586,9 @@ juce::var Chart::lines() const
                 while (end < raw.length() && raw[end] != ' ')
                     ++end;
 
-                placed.push_back ({ i, moved (raw.substring (i, end)) });
+                const auto token = raw.substring (i, end);
+                const bool chord = chords::looksLikeChord (token);
+                placed.push_back ({ i, chord ? moved (token) : token, ! chord });
                 i = end;
             }
 
@@ -545,7 +613,7 @@ juce::var Chart::lines() const
             {
                 const int from = juce::jmin (placed[i].column, words.length());
                 const int to = i + 1 < placed.size() ? juce::jmin (placed[i + 1].column, words.length()) : words.length();
-                parts.add (part (placed[i].chord, words.substring (from, juce::jmax (from, to))));
+                parts.add (part (placed[i].chord, words.substring (from, juce::jmax (from, to)), placed[i].mark));
             }
 
             addParts (parts);
@@ -554,7 +622,7 @@ juce::var Chart::lines() const
 
         // chords in [brackets] inside the words
         juce::String words, chord;
-        bool have = false;
+        bool have = false, mark = false;
 
         for (int i = 0; i < raw.length(); ++i)
         {
@@ -562,12 +630,16 @@ juce::var Chart::lines() const
             {
                 const int close = raw.indexOfChar (i + 1, ']');
 
-                if (close > i && chords::looksLikeChord (raw.substring (i + 1, close)))
+                const auto inner = close > i ? raw.substring (i + 1, close).trim() : juce::String();
+
+                // [G] is a chord; [*Riff 1] is ChordPro's note among the chords: written above, never moved
+                if (chords::looksLikeChord (inner) || (inner.startsWithChar ('*') && inner.length() > 1))
                 {
                     if (have || words.isNotEmpty())
-                        parts.add (part (chord, words));
+                        parts.add (part (chord, words, mark));
 
-                    chord = moved (raw.substring (i + 1, close).trim());
+                    mark = inner.startsWithChar ('*');
+                    chord = mark ? inner.substring (1).trim() : moved (inner);
                     words.clear();
                     have = true;
                     i = close;
@@ -579,7 +651,7 @@ juce::var Chart::lines() const
         }
 
         if (have || words.isNotEmpty())
-            parts.add (part (chord, words));
+            parts.add (part (chord, words, mark));
 
         addParts (parts);
     }
@@ -1737,10 +1809,157 @@ bool ChordBook::chartFromWebPage (const juce::String& html, Chart& c, juce::Stri
     if (c.title.isEmpty())
         c.title = "Imported song";
 
-    content = content.replace ("\r\n", "\n").replace ("[ch]", "").replace ("[/ch]", "").replace ("[tab]", "").replace ("[/tab]", "")
-                     .replace ("[syllable]", "").replace ("[/syllable]", "");
-    c.body = Chart::fromText (content).body;
+    c.body = Chart::fromText (bodyFromSiteText (content)).body;
     return true;
+}
+
+juce::String ChordBook::bodyFromSiteText (const juce::String& content)
+{
+    // The site marks every chord ([ch]G[/ch]) and wraps lines that belong together in [tab] ... [/tab]: a line of
+    // chords with its line of words, or a riff written as tablature with whatever is written round it.
+    const auto lines = juce::StringArray::fromLines (content.replace ("\r\n", "\n").replace ("[syllable]", "").replace ("[/syllable]", ""));
+    const auto untabbed = [] (const juce::String& l) { return l.replace ("[tab]", "").replace ("[/tab]", ""); };
+    const auto bare = [&untabbed] (const juce::String& l) { return untabbed (l).replace ("[ch]", "").replace ("[/ch]", "").trimEnd(); };
+
+    // which lines are inside a block that holds tablature: those keep their columns, every one of them
+    std::vector<bool> inRiff ((size_t) lines.size(), false);
+
+    for (int i = 0, start = -1; i < lines.size(); ++i)
+    {
+        if (lines[i].contains ("[tab]"))
+            start = i;
+
+        if (start >= 0 && lines[i].contains ("[/tab]"))
+        {
+            bool riff = false;
+
+            for (int k = start; k <= i; ++k)
+                riff = riff || chords::isTabLine (bare (lines[k]));
+
+            for (int k = start; riff && k <= i; ++k)
+                inRiff[(size_t) k] = true;
+
+            start = -1;
+        }
+    }
+
+    juce::StringArray out;
+    bool open = false;
+
+    for (int i = 0; i < lines.size(); ++i)
+    {
+        const auto plain = bare (lines[i]);
+
+        if (inRiff[(size_t) i])
+        {
+            if (headingOf (plain).isNotEmpty())
+            {
+                if (open)   out.add ("{eot}");
+                open = false;
+                out.add (plain);
+            }
+            else
+            {
+                if (! open) out.add ("{sot}");
+                open = true;
+                out.add (plain);
+            }
+
+            if (open && (i + 1 >= lines.size() || ! inRiff[(size_t) (i + 1)] || lines[i].contains ("[/tab]")))
+            {
+                out.add ("{eot}");
+                open = false;
+            }
+
+            continue;
+        }
+
+        if (! lines[i].contains ("[ch]") || chords::isChordLine (plain) || chords::isShapeLine (plain))
+        {
+            out.add (plain);
+            continue;
+        }
+
+        // Chords the site marked, with something else among them ("A7  B7     Riff 1 x2"). The marks say which are
+        // the chords, so the line is written the ChordPro way, into the words under it: [A7] and [*Riff 1 x2].
+        struct Item { int column; juce::String text; };
+        std::vector<Item> items;
+        const auto marked = untabbed (lines[i]);
+        juce::String note;
+        int column = 0, noteAt = 0, gap = 2;
+
+        const auto endNote = [&]
+        {
+            if (note.containsAnyOf ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"))
+                items.push_back ({ noteAt, "[*" + note.removeCharacters ("[]{}").trim() + "]" });
+
+            note.clear();
+        };
+
+        for (int at = 0; at < marked.length();)
+        {
+            if (marked.substring (at, at + 4) == "[ch]")
+            {
+                const int close = marked.indexOf (at, "[/ch]");
+                const auto chord = (close < 0 ? marked.substring (at + 4) : marked.substring (at + 4, close)).removeCharacters ("[]{}").trim();
+                endNote();
+
+                if (chord.isNotEmpty())
+                    items.push_back ({ column, "[" + chord + "]" });
+
+                column += chord.length();
+                at = close < 0 ? marked.length() : close + 5;
+                gap = 0;
+                continue;
+            }
+
+            const auto ch = marked[at++];
+
+            if (ch == ' ' || ch == '\t')
+            {
+                if (++gap >= 2)
+                    endNote();          // words a single space apart are one note
+                else if (note.isNotEmpty())
+                    note << ' ';
+            }
+            else
+            {
+                if (note.isEmpty())
+                    noteAt = column;
+
+                note << ch;
+                gap = 0;
+            }
+
+            ++column;
+        }
+
+        endNote();
+        juce::String words;
+
+        if (i + 1 < lines.size() && ! inRiff[(size_t) (i + 1)] && ! lines[i + 1].contains ("[ch]"))
+        {
+            const auto next = bare (lines[i + 1]);
+
+            if (next.trim().isNotEmpty() && headingOf (next).isEmpty() && ! chords::isTabLine (next) && ! next.containsChar ('['))
+            {
+                words = next;
+                ++i;
+            }
+        }
+
+        std::sort (items.begin(), items.end(), [] (const Item& a, const Item& b) { return a.column < b.column; });
+
+        if (! items.empty() && words.length() < items.back().column)
+            words = words.paddedRight (' ', items.back().column);
+
+        for (auto it = items.rbegin(); it != items.rend(); ++it)
+            words = words.substring (0, it->column) + it->text + words.substring (it->column);
+
+        out.add (words.trimEnd());
+    }
+
+    return out.joinIntoString ("\n");
 }
 
 void ChordBook::finishFetch (const juce::String& page, const juce::String& errorIn)

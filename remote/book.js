@@ -108,7 +108,7 @@ const drawLines = (lines) => lines.map ((ln) =>
     const chords = parts.some ((p) => p[0]);
     return h ('div', { class: 'bk-line' + (ln.c ? ' chorus' : '') + (chords ? '' : ' plain') },
         parts.map ((p) => h ('span', { class: 'bk-seg' },
-            chords ? h ('span', { class: 'bk-ch', text: p[0] || '\u00a0' }) : null,
+            chords ? h ('span', { class: 'bk-ch' + (p[2] ? ' mark' : ''), text: p[0] || '\u00a0' }) : null,
             h ('span', { class: 'bk-tx', text: p[1] || (chords ? '\u00a0' : '') }))));
 });
 

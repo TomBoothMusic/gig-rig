@@ -140,6 +140,16 @@ Or paste a song's address from the site into the box under the list and tap **Im
 **By hand:** **Write or paste a song**. Chords go in [square brackets] inside the words, or on a line of their own above
 the words, as most web sites write them. A line like `[Chorus]` or `Chorus:` is a heading.
 
+**What the chart understands** (a song from the site, pasted or typed, all the same):
+
+- A repeat mark (`x4`, `(x2)`, `2x`), a bar line (`|`) or an `=` among the chords is drawn in grey, not in the chord
+  colour, and does not move when you change key. A chord in round brackets, `(A)`, and a starred chord, `G*`, are chords
+  and do move.
+- A note among the chords is written `[*Riff 1]`, with a star first. It is drawn in grey above the words, like a chord
+  that never moves. Songs from Ultimate Guitar that have such notes on a chord line come in written this way.
+- A riff written as tablature (`e|--3--5--|`) is drawn in its columns in a fixed-width typeface, with the chords written
+  over it, and so is a chord with its fingering (`Em7   022033`). Neither moves with the key: the numbers are frets.
+
 ## Editing
 
 **⋯**, **Edit words and chords** opens the song as text, with its title, artist and key. **Delete song** moves its file
@@ -165,6 +175,13 @@ and a restore brings it back.
   fetched and the site's pages are about 160 KB. That is mended too (the build after 604), with a check. If the site
   ever refuses or changes its layout, the line under the search box says so in words, and the way round is to import
   through Songbook Pro and bring its backup in.
+- **A wider look at the real site** (19 December 2026, after build 606): the rig computer fetched twelve well-known
+  songs chosen to be awkward (no capo, capo 2 and 3, a flat key, a guitar tuned down, riffs in tablature, chord shape
+  lists, slash chords, bar lines, repeat marks, notes such as "Riff 1" among the chords). Every key, capo and chord name
+  read rightly. Five things drew badly and are mended, each with a check on a made-up song: a repeat mark coloured as
+  a chord; a line with a chord in round brackets drawn as words; tablature drawn as words, with the chords over it laid
+  onto its first string; chord shape lists losing their columns; and a chord line with a note in it drawn as words.
+  **Tom has not looked at these on the tablet yet.**
 - Auto scroll, the PAGE switch and song loading are checked by the self-test, not yet by Tom at a gig.
 
 ## For developers
@@ -194,4 +211,15 @@ and a restore brings it back.
   so `saveSetlist` carries each song's key over (`keepKeysOf`). The backup's entry fields are `keyOfset` (its spelling) and `Capo`.
 - `MainComponent::bookInCharge` (songs in the book, page turner off) hands the PAGE switch, the SONG knob (`BoardKnobs::setBook`)
   and the FX D / FX E screens' names (`SwitchScreens::songsAround`) to the songbook.
+- **A song from the site** goes through `ChordBook::bodyFromSiteText` (pure, checked): the site marks every chord
+  (`[ch]G[/ch]`) and wraps lines that belong together in `[tab] ... [/tab]`. A `[tab]` block that holds a string of
+  tablature (`chords::isTabLine`) is written inside `{sot}` / `{eot}`, every line of it, a heading inside it put before.
+  A line with marked chords that is not a plain line of chords (words among them) is written the ChordPro way into the
+  words under it, `[A7]` and `[*Riff 1 x2]`, at the site's columns. **Every other line is kept exactly as the site wrote
+  it, column for column** (a check). What the look at twelve real songs found is in the checks' made-up song; to look
+  again, fetch pages on the W1 and mask every letter of the lines that have no `[ch]` before reading them anywhere else.
+- A part of a line handed to the page is `[above, words]`, or `[above, words, 1]` when what is above is no chord (a
+  mark: bar line, repeat mark, `[*note]`): the page draws it with class `mark`, and `Chart::lines` never moves it.
+  `chords::isFiller` says what counts as a mark on a line of chords; `chords::isShapeLine` and `isTabLine` lines are
+  kind `t`, as written.
 - Not built: notes between setlist songs; printing.

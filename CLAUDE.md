@@ -172,6 +172,10 @@ under a song, never rename): it must never change the song's own file, and no ot
   **A fetched page is about 160 KB: `fetchPage` asks `launch::run` to keep `ChordBook::webPageLimit`** (the launcher's usual
   64 KB cut every real page short on build 602, so search and import both failed on the W1; a check sends a page of the
   real size down that road).
+- **A second look at the real site** (19 Dec 2026, twelve awkward songs fetched on the W1, words masked before they left it): `ChordBook::bodyFromSiteText`
+  uses the site's `[ch]` and `[tab]` marks (a riff block goes in `{sot}`; a note among marked chords becomes ChordPro's `[*Riff 1]`; **every ordinary line is
+  kept column for column**), and `Chart::lines` hands a third item in a part for what is no chord (x4, a bar line, a `[*note]`: drawn grey, never moved).
+  Tablature and chord-with-fingering lines are kind `t`. The made-up song in the checks holds every case found; **not looked at by Tom until he says so.**
 - Deleting moves a file to `Songbook/Deleted`: nothing is destroyed. Gig mode refuses `book.remove`, `book.upload`, `book.own`.
 
 ## The mixer

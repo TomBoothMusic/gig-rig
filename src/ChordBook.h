@@ -54,6 +54,10 @@ namespace chords
     bool looksLikeChord (const juce::String& token);
     /** A line that holds nothing but chords (and bars, dots and repeat marks). */
     bool isChordLine (const juce::String& line);
+    /** A string of tablature ("e|--3--5--|"): drawn in its columns, never as words. */
+    bool isTabLine (const juce::String& line);
+    /** A chord and its fingering ("Em7   022030"): drawn in its columns too. */
+    bool isShapeLine (const juce::String& line);
     /** One chord moved by semitones (its bass note too). Not a chord, or no move: handed back as written. */
     juce::String transposeChord (const juce::String& chord, int semitones, bool flats);
     /** 0 (C) to 11 (B) for "G", "Bb", "F#m"; -1 when it is no key. */
@@ -219,6 +223,9 @@ public:
     juce::String takeUpload (int part, int of, const juce::String& base64, bool replace, Imported& result, bool& finished);
     /** A song's page from ultimate-guitar.com as fetched: title, artist, key, capo and the chart. Pure. */
     static bool chartFromWebPage (const juce::String& html, Chart&, juce::String& error);
+    /** The site's own text of a song (its [ch] and [tab] marks) as the words and chords of a chart: riffs written as
+        tablature kept in their columns ({sot}), and a note among the chords written the ChordPro way ([*Riff 1]). */
+    static juce::String bodyFromSiteText (const juce::String& content);
     /** True for an address this build will fetch: https, ultimate-guitar.com. */
     static bool webAddressAllowed (const juce::String& address);
     /** Fetches a song's page on its own thread and saves the song; fetchNote() says how it went. */
