@@ -17,11 +17,25 @@ slowed something, a USB lead on its way out), and Tom finds out long before it s
 |---|---|---|
 | red **DROPOUT** | a block of audio came late, or the audio driver itself counted a dropout | the sound very likely clicked |
 | red **SOUND LOST** | for about ten seconds the interface took less than 95% of the sound the sample rate calls for | part of the sound is missing from what is heard: choose a bigger buffer on the Audio tab |
-| amber **DSP 91%** | a block used 85% or more of its time | no click yet, but close to one |
+| amber **DSP 180%** | a block used 175% or more of its time (85% until 19 Dec 2026) | no click yet, but close to one |
+| amber **DSP x3** | blocks over their time in a row that added up to as much (three at 125%, say) | no click yet, but close to one |
 | amber **TEST** | **Test the warning** was pressed on the Rig screen | nothing: it shows the look for ten seconds and counts nothing |
 
 The chip stays for 30 seconds after the last trouble and then goes by itself. A tap on it says what happened in words and
-opens the Rig screen. Red wins over amber. 85% is the same line the health list's **DSP** uses for red.
+opens the Rig screen. Red wins over amber. 175% is the same line the health list's **DSP** uses for red.
+
+**Why 175% and not 85%** (19 Dec 2026, Tom's call): a block over 100% of its time is not yet a click, because the
+driver holds a spare block. The app counts a block **late** (red DROPOUT) when the next one starts more than two
+blocks' time after it (2 ms for very small blocks), which one block over about 200% does; whether a late block is
+heard depends on how much the driver holds, never measured. Tom wanted a warning before that, so amber is at 175%.
+**Slow blocks in a row add up** (Tom's question the same night): each block over its time puts the sound thread
+behind by what it ran over and each quicker block makes some back (`AudioEngine::takeRecentBehind`); three quarters
+of a block behind (`HealthLog::hotBehind`, the same as one block at 175%) is the amber **DSP x3** chip, x and the
+number of blocks in the run. The W1's 93-minute soak on build 611 at
+96 kHz / 64, with every chain and the new effects on, raised the old 85% chip about 330 times, peaks to 146%, with not
+one late block. `HealthLog::hotLoad` holds the line;
+the health list is amber from 100%. Days in `health-log.txt` before 19 Dec counted `hot` at 85%, so the first Trend
+lines after it may read as better than before.
 
 **One stray block is not the effects (8 December 2026).** Tom's report with the CQ at 96 kHz and 128 samples had 3 blocks
 over their time out of 652,629, two of them on the laptop's slow cores, while the effects and mixer together used about
@@ -54,7 +68,8 @@ day = 2026-12-04 / seconds 5400 / starts 2 / crashes 0 / late 0 / dropouts 0 / o
 - `starts`: times the app started. `crashes`: starts that were a come-back after a crash (`docs/crash-recovery.md`).
 - `late`: late blocks. `dropouts`: what the driver itself counted. The two together are the day's **dropouts** on screen.
 - `over`: blocks that took longer than their own time (one now and then is covered by the driver's own buffer).
-- `hot`: seconds in which a block used 85% or more of its time. `peak`: the busiest block of the day, in percent.
+- `hot`: seconds in which a block used 175% or more of its time, or slow blocks in a row added up to as much (one block at
+  85% before 19 Dec 2026). `peak`: the busiest block of the day, in percent.
 
 Trouble is written to the drive within about five seconds (a crash straight afterwards must not lose it); otherwise the
 file is written every five minutes and when the app closes. A crash can lose at most five minutes of running time.

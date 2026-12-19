@@ -15,8 +15,8 @@ class AudioEngine;
     Two jobs, both from figures the audio engine already counts:
 
       - **The warning.** When a block of audio came late or the driver counted a dropout (the sound very likely
-        clicked), or a block used 85% or more of its time (close to clicking), every screen shows a small chip for
-        half a minute: red DROPOUT or amber DSP 91%. Tom's hope is never to see it.
+        clicked), or a block used 175% or more of its time, or slow blocks in a row added up to as much (19 Dec 2026, Tom: was one
+        block at 85%; see hotLoad), every screen shows a small chip for half a minute: red DROPOUT, amber DSP 180% or DSP x3. Tom's hope is never to see it.
       - **The history.** One line per day the rig ran, in the settings folder's "health-log.txt": how long it ran, how
         many dropouts, how many seconds close to overload, the busiest block, how many starts and how many came back
         after a crash. The Rig screen's History card and the report show the last days, and one sentence compares the
@@ -51,6 +51,8 @@ public:
         bool open = false;
         int late = 0, dropouts = -1, over = 0;      // dropouts -1: the driver does not count
         double load = 0.0;                          // 0..1 and beyond
+        double behind = 0.0;                        // how far behind the sound thread fell, in blocks (AudioEngine::takeRecentBehind)
+        int run = 0;                                // the most blocks over time in a row
         juce::int64 samples = -1;                   // samples the device has asked for since the app started (-1: not known)
         double rate = 0.0;                          // the sample rate it is open at
     };
@@ -68,7 +70,14 @@ public:
         juce::String text;      // empty: nothing to say yet
     };
 
-    static constexpr double hotLoad = 0.85;         // the health list's red line for DSP
+    /** The amber chip's line and the health list's red line for DSP. 0.85 until 19 Dec 2026: the W1's 93-minute soak on
+        build 611 (64 samples, every chain and the new effects on) raised it about 330 times, peaks to 146%, with not one
+        late block. A block is counted late (red DROPOUT) when the next starts more than two blocks' time after it, so one
+        block over about 200%; Tom asked for a warning before that, and that late blocks are what matter. */
+    static constexpr double hotLoad = 1.75;
+    /** ... or blocks over time back to back that leave the sound thread this far behind, in blocks (19 Dec 2026, Tom: a run of
+        slow blocks can add up to a late one). The same line as hotLoad for one block alone. */
+    static constexpr double hotBehind = 0.75;
     /** The short-changed link (11 Dec 2026: the CQ at 32 samples delivered two thirds of the sound and nothing said so):
         over shortWindowMs the device must ask for at least shortShare of the samples its rate calls for, and two
         windows running must fall short before it is trouble (a device that is just opening is not). */
@@ -128,7 +137,7 @@ private:
     Now last;
     juce::int64 lastMs = 0, troubleMs = 0, hotMs = 0, sampleMs = 0;
     double partSeconds = 0.0;
-    int runTrouble = 0, runHot = 0, lastHotPercent = 0, runSeconds = 0;
+    int runTrouble = 0, runHot = 0, lastHotPercent = 0, lastHotRun = 0, runSeconds = 0;
     juce::String lastTroubleWord;
     juce::int64 shortMs = 0, windowMs = 0, windowSamples = 0;
     int shortRunning = 0, runShort = 0, lastShortPercent = 100;

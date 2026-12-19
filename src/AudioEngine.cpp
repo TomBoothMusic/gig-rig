@@ -1271,6 +1271,16 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
         if (load > recentLoad.load (std::memory_order_relaxed))
             recentLoad.store (load, std::memory_order_relaxed);
 
+        // Slow blocks back to back add up (19 Dec 2026): what a block ran over puts the thread behind, a quicker one makes it back.
+        behindNow = juce::jmax (0.0, behindNow + load - 1.0);
+        runNow = load > 1.0 ? runNow + 1 : 0;
+
+        if (behindNow > recentBehind.load (std::memory_order_relaxed))
+            recentBehind.store (behindNow, std::memory_order_relaxed);
+
+        if (runNow > recentRun.load (std::memory_order_relaxed))
+            recentRun.store (runNow, std::memory_order_relaxed);
+
         if (load > peakLoad.load (std::memory_order_relaxed))
         {
             peakLoad.store (load, std::memory_order_relaxed);

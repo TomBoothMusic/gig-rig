@@ -43,7 +43,7 @@ namespace health
         int buffer = 0;
         int soundLost = -1;                 // while the SOUND LOST chip is up: the share of the sound taken, in percent; -1: not up
         double dspPeak = 0.0;               // 0..1, the busiest block so far
-        int dspHotSeconds = -1;             // seconds this run in which a block used 85% or more (-1 = not known: the peak alone decides)
+        int dspHotSeconds = -1;             // seconds this run in which a block used HealthLog::hotLoad (175%) or more (-1 = not known: the peak alone decides)
         int runSeconds = 0;                 // seconds this run with a device open
         int lateBlocks = 0;                 // since the app started
         bool rc600 = false, board = false;
