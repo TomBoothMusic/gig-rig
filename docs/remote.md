@@ -634,8 +634,14 @@ the recording mix.
 
 **To use it:** Mixer, **Open** on a fader, then **EQ** in the strip down the left.
 
-- **Drag a point** sideways for its frequency and up or down to boost or cut. The graph never
-  scrolls the page, so a drag is always a drag. The numbers above the graph follow the point.
+- **Drag a point** sideways for its frequency and up or down to boost or cut. A finger put down on
+  or near a point never scrolls the page, so a drag is always a drag; a finger put down away from
+  every point scrolls the page up and down (Tom, 19 Dec 2026: on his phone on its side the graph
+  filled the screen and nothing could be scrolled). The numbers above the graph follow the point.
+  On a phone on its side the graph is half the height of the room the browser leaves (`svh`), so a
+  strip of the page shows above or below it. While a finger scrolls the page, or the page is still
+  gliding, the screen is not built again (the rig's news waits a quarter of a second): building it
+  under the finger made the page jump and stopped each glide dead.
 - There are **ten points** (eight until 7 Dec 2026; **5** and **6** are the two new bands): **LC** (low cut) and **HC** (high cut) on their own row near the
   bottom, **L** and **H** (the shelves) and **1** to **4** (the bells). A cut at the very end of
   its travel (20 Hz, 20 kHz) is off and is drawn faint.

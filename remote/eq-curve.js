@@ -312,7 +312,9 @@ GR.eqCurve = (key, block, o, rta) =>
     const set = (id, value) => { v[id] = value; o.setParam (id, value); };
     const tidyHz = (f) => f >= 1000 ? Math.round (f / 10) * 10 : Math.round (f);
 
-    // ---- dragging: a touch near a point takes hold of it; the graph never scrolls the page
+    // ---- dragging: a touch near a point takes hold of it. A finger put down away from every point scrolls the page up
+    // and down (Tom, 19 Dec 2026: on his phone on its side the graph filled the screen, so nothing could be scrolled);
+    // the graph is `touch-action: pan-y` and a touch that lands on a point, or a second finger, stops the scroll here.
     let hold = null;
 
     const nearest = (x, y) =>
@@ -343,6 +345,13 @@ GR.eqCurve = (key, block, o, rta) =>
     };
 
     const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot (a.x - b.x, a.y - b.y); };
+
+    svg.addEventListener ('touchstart', (ev) =>
+    {
+        const r = svg.getBoundingClientRect();
+        const onPoint = (t) => nearest ((t.clientX - r.left) / r.width * W, (t.clientY - r.top) / r.height * H) >= 0;
+        if (busy || ev.touches.length > 1 || [...ev.changedTouches].some (onPoint)) ev.preventDefault();
+    }, { passive: false });
 
     svg.addEventListener ('pointerdown', (ev) =>
     {
