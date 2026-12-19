@@ -717,7 +717,7 @@ closes the app the ordinary way. Refused while recording; Linux rig only (`rig.c
 Built 4 Dec 2026 (Tom's ask; **not tried on real gear until Tom says so**); **`docs/health-warning.md` is the guide. Keep it true.**
 `src/HealthLog.*` (no screen; checks in `src/BackupSelfTest.cpp`, part `backup`): `HealthWatch` copies the engine's counters once a
 second on the message thread. A late block or a driver dropout shows a red **DROPOUT** chip (and, since 11 Dec 2026, an interface that takes under 95% of the samples its rate calls for for about ten seconds a red **SOUND LOST** chip: `AudioEngine::samplesRun` against the clock, the CQ at 32 samples lost a third with no other sign) in the top bar of every screen for 30
-seconds, a block at 85% or more of its time an amber **DSP nn%** chip (live `warn`); each is counted in the day's line of the settings
+seconds, a block at 175% or more of its time, or slow blocks in a row adding up to as much (85% for one block until 19 Dec 2026, Tom), an amber **DSP nn%** or **DSP xN** chip (live `warn`); each is counted in the day's line of the settings
 folder's `health-log.txt`. The Rig screen's **History** card (order `health.log`), the health list's **Trend** line and the report
 compare the last 7 days with the 30 before: Tom's early sign of a set-up getting worse. **The audio thread only keeps one more number
 (`AudioEngine::takeRecentLoad`); counters that go down are a reset, never trouble.** The clock in the top bar (live `clk`) is the

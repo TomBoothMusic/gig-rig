@@ -2340,7 +2340,7 @@ GR.screens.rig = (root) =>
             h ('td', { text: Number (d.h).toFixed (1) }),
             h ('td', { class: d.drop ? 'lv2' : '', text: String (d.drop) }),
             h ('td', { class: d.hot ? 'lv1' : '', text: String (d.hot) }),
-            h ('td', { class: d.peak >= 85 ? 'lv2' : d.peak >= 60 ? 'lv1' : '', text: d.peak + '%' }),
+            h ('td', { class: d.peak >= 175 ? 'lv2' : d.peak >= 100 ? 'lv1' : '', text: d.peak + '%' }),
             h ('td', { class: d.crash ? 'lv2' : '', text: String (d.crash) }))));
     });
     readHistory();

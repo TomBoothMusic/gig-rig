@@ -271,6 +271,12 @@ public:
     int runawayBlocks() const noexcept              { return wildBlocks.load(); }
     int scrubbedOutputs() const noexcept            { return scrubbedBlocks.load(); }   // blocks in which the last guard took "not a number" off an output      // blocks in which an input was held back
     double takeRecentLoad() noexcept                { return recentLoad.exchange (0.0); }
+    /** How far behind the sound thread fell since this was last asked, in blocks (19 Dec 2026, Tom: several slow blocks
+        back to back add up): each block over its time puts it behind by what it ran over, each quicker one makes some of
+        that back. One block at 175% is 0.75 behind; so are three at 125% in a row. One asker, the health warning. */
+    double takeRecentBehind() noexcept              { return recentBehind.exchange (0.0); }
+    /** The most blocks over their time in a row since this was last asked. One asker, the health warning. */
+    int takeRecentRun() noexcept                    { return recentRun.exchange (0); }
     float takeRemoteInputPeak (int input) noexcept  { return remoteInputPeaks[(size_t) input].exchange (0.0f); }
     /** The loudest each input has been since the app started or since resetInputHeld (the start-up check's "heard"):
         reading it changes nothing. */
@@ -430,6 +436,10 @@ private:
     std::atomic<int> lateCallbacks { 0 };
     std::atomic<double> worstGapSeconds { 0.0 }, peakLoad { 0.0 }, peakAtSeconds { 0.0 };
     std::atomic<double> recentLoad { 0.0 };     // the busiest block since takeRecentLoad()
+    std::atomic<double> recentBehind { 0.0 };   // the furthest behind since takeRecentBehind()
+    std::atomic<int> recentRun { 0 };           // the longest run of blocks over time since takeRecentRun()
+    double behindNow = 0.0;                     // sound thread only: blocks behind, now
+    int runNow = 0;                             // sound thread only: blocks over time in a row, now
     std::atomic<int> overTimeBlocks { 0 };
     std::atomic<juce::int64> blocksCounted { 0 };
     std::atomic<juce::int64> blocksOnSlowCores { 0 };     // hybrid processors: blocks that ran on an efficiency core

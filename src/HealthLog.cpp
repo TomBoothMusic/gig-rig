@@ -62,6 +62,8 @@ void HealthLog::feed (juce::int64 nowMs, const Now& now)
         d.late += late;
         d.dropouts += drops;
         d.over += over;
+        // close to clicking: one block far over its time, or slow blocks in a row that add up to as much (19 Dec 2026)
+        const bool hot = now.load >= hotLoad || now.behind >= hotBehind;
 
         // The first half-minute of sound after the app started (14 Dec 2026): the W1's first start once had 22 slow blocks in its first
         // 15 seconds, because the tuning step had not run yet. Counted apart, so the report shows whether a start is clean.
@@ -69,7 +71,7 @@ void HealthLog::feed (juce::int64 nowMs, const Now& now)
         {
             startTrouble += late + drops;
             startOver += over;
-            startHot += now.load >= hotLoad ? 1 : 0;
+            startHot += hot ? 1 : 0;
         }
 
         const int percent = juce::jlimit (0, 999, juce::roundToInt (now.load * 100.0));
@@ -83,12 +85,13 @@ void HealthLog::feed (juce::int64 nowMs, const Now& now)
             dirty = dirtyTrouble = true;
         }
 
-        if (now.load >= hotLoad)
+        if (hot)
         {
             ++d.hot;
             ++runHot;
             hotMs = nowMs;
             lastHotPercent = percent;
+            lastHotRun = now.load >= hotLoad ? 0 : now.run;
             dirty = dirtyTrouble = true;
         }
     }
@@ -150,9 +153,11 @@ HealthLog::Warning HealthLog::warning (juce::int64 nowMs) const
     else if (recent (hotMs))
     {
         w.level = 1;
-        w.label = "DSP " + juce::String (lastHotPercent) + "%";
+        w.label = lastHotRun > 1 ? "DSP x" + juce::String (lastHotRun) : "DSP " + juce::String (lastHotPercent) + "%";
         // One stray block is the computer, not the effects (Tom's report of 8 Dec 2026: three in 650,000, the work light): say how often.
-        w.text = "A block used " + juce::String (lastHotPercent) + "% of its time a moment ago: close to clicking. "
+        w.text = (lastHotRun > 1 ? juce::String (lastHotRun) + " blocks in a row ran over their time a moment ago (the busiest "
+                                       + juce::String (lastHotPercent) + "%): together close to clicking. "
+                                 : "A block used " + juce::String (lastHotPercent) + "% of its time a moment ago: close to clicking. ")
                  + (health::dspStray (runHot, runSeconds)
                         ? juce::String (runHot == 1 ? "The only one since the app started" : juce::String (runHot) + " moments like it since the app started")
                               + ": now and then is the computer, not the effects."
@@ -408,6 +413,8 @@ void HealthWatch::timerCallback()
     n.dropouts = stats.driverDropouts;
     n.over = stats.overTimeBlocks;
     n.load = engine.takeRecentLoad();
+    n.behind = engine.takeRecentBehind();
+    n.run = engine.takeRecentRun();
     n.samples = engine.samplesRun();
     n.rate = engine.sampleRate();
     log.feed (now, n);

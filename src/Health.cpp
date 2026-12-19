@@ -1,5 +1,6 @@
 #include "Health.h"
 #include "InputPatch.h"
+#include "HealthLog.h"
 
 namespace gigrig
 {
@@ -64,14 +65,16 @@ namespace health
         }
 
         const int pct = juce::roundToInt (in.dspPeak * 100.0);
+        const int hotPct = juce::roundToInt (HealthLog::hotLoad * 100.0);
         // 8 Dec 2026: a block close to its limit now and then is the computer (Windows moving the work to a slow core), not the
         // effects, and one of them must not read "take an effect out" for the rest of the night. Red only when it keeps coming.
-        const bool stray = pct >= 85 && in.dspHotSeconds >= 0 && dspStray (in.dspHotSeconds, in.runSeconds);
-        add ("dsp", pct >= 85 && ! stray ? bad : pct >= 60 ? check : good, "DSP",
+        // 19 Dec 2026 (Tom): red from 175% (HealthLog::hotLoad), amber from 100%; was 85% and 60%, which every heavy song reached.
+        const bool stray = pct >= hotPct && in.dspHotSeconds >= 0 && dspStray (in.dspHotSeconds, in.runSeconds);
+        add ("dsp", pct >= hotPct && ! stray ? bad : pct >= 100 ? check : good, "DSP",
              "Peak " + juce::String (pct) + "%."
                  + (stray ? " " + juce::String (in.dspHotSeconds == 1 ? "1 hot moment" : juce::String (in.dspHotSeconds) + " hot moments")
                                 + ": the computer, not the effects."
-                    : pct >= 85 ? " Near clicking: take an effect out." : ""));
+                    : pct >= hotPct ? " Near clicking: take an effect out." : ""));
 
         add ("late", in.lateBlocks >= 10 ? bad : in.lateBlocks > 0 ? check : good, "Late",
              in.lateBlocks == 0 ? juce::String ("None since start.")

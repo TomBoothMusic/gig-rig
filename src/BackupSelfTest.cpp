@@ -189,10 +189,12 @@ void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& c
                "health: while the SOUND LOST chip is up the Audio line is red and says how much (the W1, 14 Dec 2026)");
         x.buffer = 256;
         check (levelOf (x, "audio") == health::bad, "health: sound lost is red even with a big buffer (red wins over amber)");
-        x = in; x.dspPeak = 0.7;
-        check (levelOf (x, "dsp") == health::check, "health: DSP at 70% is amber");
-        x.dspPeak = 0.9;
-        check (levelOf (x, "dsp") == health::bad, "health: DSP at 90% is red");
+        x = in; x.dspPeak = 0.9;
+        const bool ninetyGood = levelOf (x, "dsp") == health::good;
+        x.dspPeak = 1.2;
+        check (ninetyGood && levelOf (x, "dsp") == health::check, "health: DSP at 90% is fine and at 120% amber (19 Dec 2026, Tom: late blocks matter, not a busy block)");
+        x.dspPeak = 1.8;
+        check (levelOf (x, "dsp") == health::bad, "health: DSP at 180% is red");
         x.dspHotSeconds = 2; x.runSeconds = 900;
         const bool strayAmber = levelOf (x, "dsp") == health::check;
         x.dspHotSeconds = 20;
@@ -285,7 +287,7 @@ void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& c
             auto at = noon;
             early.noteStart (at, false);
             early.feed (at, e);
-            for (int i = 0; i < 15; ++i) { at += 1000; e.over += 2; e.load = i < 3 ? 1.6 : 0.3; early.feed (at, e); }
+            for (int i = 0; i < 15; ++i) { at += 1000; e.over += 2; e.load = i < 3 ? 1.8 : 0.3; early.feed (at, e); }
             check (early.reportText (at).contains ("(still counting)"), "health history: the start's count says it is still counting in its first half-minute");
             for (int i = 0; i < 60; ++i) { at += 1000; early.feed (at, e); }
             check (early.troubleAtStart() == 33 && early.reportText (at).contains ("30 blocks over time, 3 seconds close to overload: not clean."),
@@ -297,16 +299,31 @@ void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& c
         check (log.warning (t).level == 2 && log.warning (t).text.contains ("driver") && log.days (1)[0].dropouts == 2, "health warning: dropouts the driver counts are trouble too");
         run (40);
 
-        n.load = 0.91;
+        n.load = 1.81;
         run (1);
         n.load = 0.4;
         run (1);
         w = log.warning (t);
-        check (w.level == 1 && w.label == "DSP 91%" && log.days (1)[0].hot == 1 && log.days (1)[0].peak == 91 && log.hotThisRun() == 1,
-               "health warning: a block at 91% of its time shows the amber DSP chip and counts one second close to overload");
-        n.load = 0.84;
+        check (w.level == 1 && w.label == "DSP 181%" && log.days (1)[0].hot == 1 && log.days (1)[0].peak == 181 && log.hotThisRun() == 1,
+               "health warning: a block at 181% of its time shows the amber DSP chip and counts one second close to overload");
+        n.load = 1.74;
         run (40);
-        check (log.warning (t).level == 0 && log.days (1)[0].hot == 1, "health warning: 84% is not a warning");
+        check (log.warning (t).level == 0 && log.days (1)[0].hot == 1,
+               "health warning: 174% is not a warning (19 Dec 2026: the W1's soak had hundreds up to 146% and no late block)");
+
+        // slow blocks back to back add up (19 Dec 2026, Tom): three at 125% in a row are as far behind as one at 175%
+        n.load = 1.25; n.behind = 0.75; n.run = 3;
+        run (1);
+        n.load = 0.4; n.behind = 0.0; n.run = 0;
+        run (1);
+        w = log.warning (t);
+        check (w.level == 1 && w.label == "DSP x3" && w.text.contains ("3 blocks in a row") && w.text.contains ("125%") && log.days (1)[0].hot == 2,
+               "health warning: slow blocks in a row that leave the sound thread three quarters of a block behind show the amber chip, saying how many");
+        n.load = 1.25; n.behind = 0.5; n.run = 2;
+        run (1);
+        n.load = 0.4; n.behind = 0.0; n.run = 0;
+        run (40);
+        check (log.warning (t).level == 0 && log.days (1)[0].hot == 2, "health warning: two at 125% in a row (half a block behind) are not a warning");
 
         // Counters that go back to nothing (Reset counts, a device opened again) are a new count, never trouble.
         const auto before = log.days (1)[0];
@@ -354,7 +371,7 @@ void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& c
         const auto file = base.getChildFile ("health-log.txt");
         check (log.save (file) && ! log.unsaved(), "health history: saved");
         HealthLog again;
-        check (again.load (file) && again.toText() == log.toText() && again.days (1)[0].late == 1 && again.days (1)[0].dropouts == 2 && again.days (1)[0].peak == 91,
+        check (again.load (file) && again.toText() == log.toText() && again.days (1)[0].late == 1 && again.days (1)[0].dropouts == 2 && again.days (1)[0].peak == 181,
                "health history: read back from the drive, every figure is as it was written");
         again.fromText ("# words\nday = 2026-12-02 / seconds 3600 / late 2 / something new 9\nrubbish\nday = 2026-12-01 / seconds 60\n");
         check (again.days (5).size() == 2 && again.days (5)[0].date == "2026-12-02" && again.days (5)[0].late == 2 && again.days (5)[1].seconds == 60,
