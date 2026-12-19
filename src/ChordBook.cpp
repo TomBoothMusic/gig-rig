@@ -1874,14 +1874,51 @@ juce::String ChordBook::bodyFromSiteText (const juce::String& content)
             continue;
         }
 
-        if (! lines[i].contains ("[ch]") || chords::isChordLine (plain) || chords::isShapeLine (plain))
+        // A line of notes with no chord on it, over a line of words ("Riff 1          Riff 1" above the words): the
+        // site marks nothing in it, so its columns tell. Told from words by a wide gap in it (or one note set in far),
+        // and only with a line of words straight under it; it goes into those words as [*notes], as below.
+        const auto noteLineOverWords = [&]
+        {
+            if (lines[i].contains ("[ch]") || i + 1 >= lines.size() || inRiff[(size_t) (i + 1)] || lines[i + 1].contains ("[ch]"))
+                return false;
+
+            const auto next = bare (lines[i + 1]);
+
+            if (plain.trim().isEmpty() || plain.containsAnyOf ("[]{}") || headingOf (plain).isNotEmpty() || chords::isChordLine (plain)
+                || chords::isTabLine (plain) || chords::isShapeLine (plain)
+                || next.trim().isEmpty() || next.containsAnyOf ("[]{}") || headingOf (next).isNotEmpty() || chords::isTabLine (next))
+                return false;
+
+            juce::StringArray tokens;
+            tokens.addTokens (plain, " \t", {});
+            tokens.removeEmptyStrings();
+
+            if (tokens.size() > 8)
+                return false;
+
+            const auto text = plain.replace ("\t", "    ");
+            const int lead = text.length() - text.trimStart().length();
+            const auto inner = text.trimStart();
+            int run = 0, widest = 0;
+
+            for (int k = 0; k < inner.length(); ++k)
+            {
+                run = inner[k] == ' ' ? run + 1 : 0;
+                widest = juce::jmax (widest, run);
+            }
+
+            return widest >= 3 || (lead >= 4 && tokens.size() <= 3);
+        };
+
+        if ((! lines[i].contains ("[ch]") && ! noteLineOverWords()) || chords::isChordLine (plain) || chords::isShapeLine (plain))
         {
             out.add (plain);
             continue;
         }
 
-        // Chords the site marked, with something else among them ("A7  B7     Riff 1 x2"). The marks say which are
-        // the chords, so the line is written the ChordPro way, into the words under it: [A7] and [*Riff 1 x2].
+        // Chords the site marked, with something else among them ("A7  B7     Riff 1 x2"), or notes alone over words.
+        // The marks say which are the chords, so the line is written the ChordPro way, into the words under it:
+        // [A7] and [*Riff 1 x2].
         struct Item { int column; juce::String text; };
         std::vector<Item> items;
         const auto marked = untabbed (lines[i]);
