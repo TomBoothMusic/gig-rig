@@ -29,6 +29,32 @@ namespace
         return t;
     }
 
+    /** As partsText, with what is no chord (a bar line, x4, a note) in {curly brackets}. */
+    juce::String marksText (const juce::var& line)
+    {
+        juce::String t;
+
+        if (const auto* parts = line["parts"].getArray())
+            for (const auto& p : *parts)
+            {
+                const bool mark = p.size() > 2;
+                t << (mark ? "{" : "<") << p[0].toString() << (mark ? "}" : ">") << p[1].toString();
+            }
+
+        return t;
+    }
+
+    juce::String kinds (const juce::var& lines)
+    {
+        juce::String t;
+
+        if (const auto* rows = lines.getArray())
+            for (const auto& r : *rows)
+                t << r["k"].toString();
+
+        return t;
+    }
+
     juce::MemoryBlock pretendBackup()
     {
         // The layout of a real Songbook Pro backup: a zip holding dataFile.txt, a version line and then JSON.
@@ -410,6 +436,89 @@ void runChordBookSelfTest (const std::function<void (bool, const juce::String&)>
                "songbook: with its capo on, a web song shows the shapes the site wrote");
         check (! ChordBook::chartFromWebPage ("<html>Checking you are a person</html>", got, error) && error.contains ("Paste"),
                "songbook: a page with no song in it says to use Paste");
+
+        // ---- the awkward things real songs on the site hold (19 Dec 2026: twelve read on the W1), on a made-up song ----
+        {
+            check (chords::looksLikeChord ("(A)") && chords::looksLikeChord ("G*") && chords::looksLikeChord ("D#(b5)") && chords::looksLikeChord ("Ebaug")
+                   && chords::looksLikeChord ("Bsus/F#") && chords::looksLikeChord ("C#/E#") && chords::looksLikeChord ("Dmadd4") && chords::looksLikeChord ("F#dim7")
+                   && chords::looksLikeChord ("D9/F#") && chords::looksLikeChord ("E7sus") && chords::looksLikeChord ("Gm/Bb")
+                   && ! chords::looksLikeChord ("(x4)") && ! chords::looksLikeChord ("(Go)") && ! chords::looksLikeChord ("x4") && ! chords::looksLikeChord ("320003"),
+                   "songbook: the odd chord names the site's songs use are chords, a chord in round brackets too, and a repeat mark is not");
+            check (chords::transposeChord ("(A)", 2, false) == "(B)" && chords::transposeChord ("G*", 2, false) == "A*" && chords::transposeChord ("C#/E#", 1, false) == "D/F#"
+                   && chords::transposeChord ("x4", 2, false) == "x4",
+                   "songbook: a chord in round brackets and a starred chord move with the key, a repeat mark never");
+            check (chords::isChordLine ("(A)  E/G#  F#m   A/E") && chords::isChordLine ("| C G/B | Am7 G/B |") && chords::isChordLine ("Cmaj7 = F#m  / Dmaj7 / A")
+                   && chords::isChordLine ("G*      G*      G* ...") && chords::isChordLine ("Em7  G  Dsus4  A7sus4  (x4)") && ! chords::isChordLine ("A7  B7 N.C.    Riff 1 x2"),
+                   "songbook: bars, repeat marks, dots and an equals sign among chords still make a line of chords; a note in words does not");
+            check (chords::isTabLine ("e|------------------3-3----------------3-3---------|") && chords::isTabLine ("D|---------0--2-----2-2---2-----2--0---0-0---------| x2")
+                   && chords::isTabLine ("Bb|------------------------------------|--7---8---6---5---|") && chords::isTabLine ("|x---x---x---x---|    |x---x---x---x---|")
+                   && chords::isTabLine ("e|-7-|-7-|--9--|--4--|-5-|--7--|--9--|--11-|") && chords::isTabLine ("A|-----0h2-----------------------------2-2---------|")
+                   && ! chords::isTabLine ("Oh-oh-oh, the gate - it swings") && ! chords::isTabLine ("G - D - Em - C") && ! chords::isTabLine ("well-worn"),
+                   "songbook: a string of tablature is told from words and from chords with dashes between them");
+            check (chords::isShapeLine ("Em7     0-2-2-0-3-3") && chords::isShapeLine ("G     320003") && chords::isShapeLine ("D           x5x07x (Dadd4)")
+                   && chords::isShapeLine ("F           x-8-x-0-10-x (Fadd9)") && ! chords::isShapeLine ("G  D  Em") && ! chords::isShapeLine ("A 1969 night") && ! chords::isShapeLine ("320003"),
+                   "songbook: a chord with its fingering is known");
+
+            // the flaw of build 606: x4 at the end of a line of chords was coloured as a chord
+            Chart marks;
+            marks.key = "G";
+            marks.transpose = 2;
+            marks.body = "Em7   G   Dsus4   x4\n\n| C G/B | Am7 |\n\n(G)   D\nThe gate swings\n\nThe [G]gate [*Riff 1 x2]swings [D]wide\n[*To coda]";
+            const auto markLines = marks.lines();
+            const auto* m = markLines.getArray();
+            check (m != nullptr && m->size() == 8
+                   && marksText ((*m)[0]) == "<F#m7><A><Esus4>{x4}"
+                   && marksText ((*m)[2]) == "{|}<D><A/C#>{|}<Bm7>{|}"
+                   && marksText ((*m)[4]) == "<(A)>The ga<E>te swings"
+                   && marksText ((*m)[6]) == "<>The <A>gate {Riff 1 x2}swings <E>wide"
+                   && (*m)[7]["k"].toString() == "l" && marksText ((*m)[7]) == "{To coda}",
+                   "songbook: a repeat mark, a bar line and a [*note] among the chords are drawn as marks and never moved; the chords round them move");
+
+            // a pasted riff: chords over tablature stay in the tab's columns, as written, and are not laid over the first string
+            Chart riff;
+            riff.key = "Em";
+            riff.transpose = 3;
+            riff.body = "[Intro]\n      Em7        G\ne|----3-3--------3-3--|\nB|----3-3--------3-3--| x2\n\nEm7     022033\n\nEm7   G\nThe gate swings";
+            const auto riffLines = riff.lines();
+            const auto* rf = riffLines.getArray();
+            check (rf != nullptr && kinds (riffLines) == "htttbtbl" && (*rf)[1]["text"].toString() == "      Em7        G"
+                   && (*rf)[2]["text"].toString() == "e|----3-3--------3-3--|" && (*rf)[5]["text"].toString() == "Em7     022033"
+                   && marksText ((*rf)[7]) == "<Gm7>The ga<Bb>te swings",
+                   "songbook: tablature with the chords over it and a chord's fingering keep their columns; the song's own chords still move");
+
+            // the site's own text, made up: a riff block with its heading inside, chord shapes, bars, a bracketed chord,
+            // notes among marked chords with and without words under them, a pair of lines, a table of chords
+            const juce::String site = "Capo 2\r\n\r\n[ch]Em7[/ch]     022033\r\n\r\n"
+                                      "[tab][Intro]\r\n    Riff 1          [ch]B7[/ch]  [ch]C7[/ch]\r\ne|--------------|--7---8---|\r\nB|--5---5-------|--8---9---| x2\r\n  (play it twice)[/tab]\r\n\r\n"
+                                      "[Link]\r\n([ch]A[/ch])  [ch]E/G#[/ch]   x2\r\n| [ch]C[/ch] [ch]G/B[/ch] |\r\n\r\n"
+                                      "[Verse 1]\r\n[tab]     [ch]A7[/ch]  [ch]B7[/ch] N.C.        Riff 1 x2\r\nThe gate swings wide at dawn[/tab]\r\n"
+                                      "[tab][ch]G[/ch]        [ch]D/F#[/ch]\r\nThe gate swings wide[/tab]\r\n\r\n"
+                                      "[Instrumental]\r\n[ch]B7[/ch]  [ch]C7[/ch]     Riff 1 x2\r\n\r\n[ch]G[/ch]     = [ch]A[/ch]\r\n";
+            const auto body = ChordBook::bodyFromSiteText (site);
+            check (body == "Capo 2\n\nEm7     022033\n\n"
+                           "[Intro]\n{sot}\n    Riff 1          B7  C7\ne|--------------|--7---8---|\nB|--5---5-------|--8---9---| x2\n  (play it twice)\n{eot}\n\n"
+                           "[Link]\n(A)  E/G#   x2\n| C G/B |\n\n"
+                           "[Verse 1]\nThe g[A7]ate [B7]swi[*N.C.]ngs wide at [*Riff 1 x2]dawn\n"
+                           "G        D/F#\nThe gate swings wide\n\n"
+                           "[Instrumental]\n[B7]    [C7]       [*Riff 1 x2]\n\nG     = A\n",
+                   "songbook: the site's text becomes a chart: riffs in {sot}, notes among marked chords as [*notes], the rest as the site wrote it");
+
+            Chart from;
+            from.key = "A";
+            from.body = Chart::fromText (body).body;
+            const auto fromLines = from.lines();
+            const auto* f = fromLines.getArray();
+            check (f != nullptr && kinds (fromLines) == "lbtbhttttbhllbhllbhlbl"
+                   && marksText ((*f)[11]) == "<(A)><E/G#>{x2}" && marksText ((*f)[12]) == "{|}<C><G/B>{|}"
+                   && marksText ((*f)[15]) == "<>The g<A7>ate <B7>swi{N.C.}ngs wide at {Riff 1 x2}dawn"
+                   && marksText ((*f)[16]) == "<G>The gate <D/F#>swings wide"
+                   && marksText ((*f)[19]) == "<B7>    <C7>       {Riff 1 x2}" && marksText ((*f)[21]) == "<G>{=}<A>",
+                   "songbook: a song brought in from the site draws its riffs as tab, its notes and repeat marks as marks and its chords as chords");
+
+            const juce::String plainSite = "[Verse]\r\n[tab][ch]C[/ch]   [ch]G[/ch]\r\nRain on the tin[/tab]\r\n[ch]Am[/ch]  [ch]F[/ch]  x4\r\n";
+            check (ChordBook::bodyFromSiteText (plainSite) == "[Verse]\nC   G\nRain on the tin\nAm  F  x4\n",
+                   "songbook: an ordinary song from the site is kept exactly as the site wrote it, column for column");
+        }
 
         // The real pages are far bigger than a script's few lines (19 Dec 2026, the rig computer's first real search: the
         // launcher kept 64 KB of a 160 KB page and nothing could be read). A page of the real size goes down the road

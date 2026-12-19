@@ -1997,6 +1997,7 @@ html:not(.book-full) .bk-bar { padding-top: 6px; }
 .bk-seg { display: inline-flex; flex-direction: column; white-space: pre; }
 .bk-ch { color: var(--accent); font-weight: 700; font-size: .94em; padding-right: .45em; line-height: 1.15; }
 .bk-tx { line-height: 1.2; }
+.bk-ch.mark { color: var(--muted); font-weight: 400; }   /* a bar line or a repeat mark (x4) among the chords: no chord */
 .bk-head { margin: .9em 0 .3em; font-size: .78em; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--place); }
 .bk-head:first-child { margin-top: 0; }
 .bk-tab { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: .72em; white-space: pre; overflow-x: auto; color: var(--muted); line-height: 1.2; }
