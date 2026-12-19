@@ -636,6 +636,20 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
 .eq-full .eq-bands .chip { padding: 10px 14px; font-size: 16px; }
 .eq-full .eq-dot text { font-size: 14px; }
 @media (orientation: portrait) { .eq-wrap.eq-full { display: flex; overflow-y: auto; } .eq-full .eq-box { flex: none; height: 55vh; } .eq-full .eq-side { overflow: visible; } }
+/* A phone on its side (Tom, 20 Dec 2026, Chrome on his Samsung: the address bar and the bottom toolbar leave about 240 points,
+   and Full squeezed the graph to nothing under the band buttons and Freq / Gain / Q). The band buttons go small on one line,
+   and Full becomes one page that scrolls as a whole: the head, then a graph nearly the height of the screen, then the knobs. */
+@media (orientation: landscape) and (max-height: 520px) {
+    .eq-head .eq-bands, .eq-full .eq-head .eq-bands { flex-wrap: nowrap; gap: 3px; overflow-x: auto; scrollbar-width: none; }
+    .eq-head .eq-bands .chip, .eq-full .eq-head .eq-bands .chip { padding: 5px 6px; font-size: 13px; flex: none; }
+    .eq-head .eq-bands .eq-chip, .eq-full .eq-head .eq-bands .eq-chip { gap: 3px; }
+    .eq-head .eq-bands .eq-chip i { width: 9px; height: 9px; }
+    .eq-wrap.eq-full { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding-top: max(6px, env(safe-area-inset-top, 0px)); }
+    .eq-full .eq-box { flex: none; height: clamp(150px, calc(100dvh - 24px), 420px); }
+    .eq-full .eq-side { overflow: visible; }
+    .eq-full .eq-knob.gk .gk-dial { --d: 72px; }
+    .eq-full .eq-title { font-size: 16px; }
+}
 
 /* The carry lock: one dim amber screen over everything (docs/carry-lock.md). */
 .lockscreen { position: fixed; inset: 0; z-index: 90; background: #1f1500; color: #e0a020; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; touch-action: none; user-select: none; }
