@@ -406,23 +406,24 @@ What is left is almost all **his testing**, then the hardware: the plywood test 
 the Newhaven main screen (due about 21 Dec), the enclosure (drawings done, not ordered). A later chat should
 expect its work to be: read a result Tom pastes, mend one thing, one pull request.
 
-**Owed by Tom, all on the run sheet** (his ticks and notes live in the page's own store: read them there, do not
-guess from this list). Step ids, newest first:
+**Owed by Tom, all on the run sheet** (his ticks and notes live in the page's own store, collection `results`,
+one entry per step id: read them there, this list is only the picture on 19 Dec 2026). Everything not named here
+was ticked Worked.
 
-- `songbook` (build 606): the Book screen on his tablet, his real Songbook Pro backup brought in, a search and
-  import from Ultimate Guitar on the home Wi-Fi.
-- `chord-bass` (build 599, third round: Stay and Clean): played live. He heard the files: the whistle is gone,
-  the level may be low.
-- `festival-directs`, `dyn-eq`, `dyn-eq-line`, `hall-reverb`, `studio-delay`, `fx-width`: his ears.
-- `bass-switch`, the next song while loops play, `looper-not-allowed`, `chain-switch-clean`, `chain-off-silent`,
-  `soundcheck-controls`, `gig-mode`, `foh-in-bank`, `loop-no-tick`: Claude's half of each was done on the W1
-  (notes in the store); the look and the sound are his.
-- `noise-snare`, **and a test take of his real muted hits** (nothing more can be tuned without it).
-- Older and still open: `scarlett-preamps`, `scarlett-move`, `one-wedge`, `build-duo-inputs`, `switches-screen`,
-  `rig-wifi-gig`, `amp-mic-capture`, `rta-look`, `harmony-key-knob`, `switch-gear-pictures` (his look),
-  `phone-feed`, `foh-fader`, `power-draw`, `w1-measure`, `newhaven-bench`, and all of Part T (the test board).
-  Some older steps were written for the CQ12T (`foh-fader` among them): reword one for the Scarlett before he
-  reaches it.
+- **Not started:** `songbook` (build 606: his real Songbook Pro backup brought in, a search and import from
+  Ultimate Guitar on the home Wi-Fi), `chord-bass` (build 599, third round, played live; he heard the files: the
+  whistle is gone, the level may be low), `noise-snare` **and a test take of his real muted hits** (nothing more
+  can be tuned without it), `dyn-eq`, `dyn-eq-line`, `hall-reverb`, `studio-delay`, `fx-width`, `one-wedge`,
+  `scarlett-48v-mute`, `harmony-key-knob`, `rig-wifi-gig`, `phone-feed`, `power-draw`, `amp-mic-capture` (low
+  priority), `newhaven-bench` (when the screen comes).
+- **Claude's half done on the W1, the note is in the store, his ears or eyes owed:** `bass-switch`,
+  `next-song-loops`, `chain-switch-clean`, `chain-off-silent`, `soundcheck-controls`, `festival-directs`,
+  `scarlett-move`, `rta-look`, `screen-tidy-14-dec`, `rc600-hidden`.
+- **Skipped by him for now:** `w1-take` (five minutes of his heaviest song recorded on the W1, which Claude then
+  plays back as a full load): he will do it once the test board is built.
+- **Waiting on parts:** the test board's steps (Part T) and the footswitch screens' bench and sun tests.
+- The sheet was read through on 19 Dec 2026 for steps still worded for the retired CQ12T: only steps already
+  ticked name it now.
 
 **Owed on the W1, no ears needed** (ask Tom first where it restarts the app, section 6b):
 
