@@ -647,8 +647,11 @@ the recording mix.
   its travel (20 Hz, 20 kHz) is off and is drawn faint.
 - **Tap a point twice** to put it back: a band to no boost or cut, a cut to off. **Flat** does
   that for every point at once, after asking.
-- **Under the graph** the picked band has big sliders: Freq, Gain, and Q for the
-  bells (higher is narrower). The row of names (HPF, LS, B1 to B6, HS, LPF) picks a band without touching the graph.
+- **Under the graph** the picked band has knobs in a row: Freq, Gain, and Q for the
+  bells (higher is narrower), and a bell's Dyn knobs in a row under them. Drag a knob up or to
+  the right to turn it up; two quick taps put it back. Sliders until 19 Dec 2026 (Tom: "knobs
+  would probably be easier to use and navigate than sliders on a touch screen"); a row of knobs
+  is short enough for a phone on its side, even in Full. The row of names (HPF, LS, B1 to B6, HS, LPF) picks a band without touching the graph.
   Since 14 Dec 2026 (Tom's look round on the W1, to save the board's screen a scroll) that row sits at the top, between
   **EQ on** and **Flat** / **Full**, on any screen 900 points wide or more; on a phone or an upright tablet it has a line of
   its own just under them, above the graph. The picked band's name and its **Freq**, **Gain** and **Q** buttons (the numbers
@@ -664,7 +667,7 @@ the recording mix.
   Gain, then turn Adjust for its width; push for fine steps. The three figures above the graph (Freq, Gain, Q) are buttons
   for the knob: touch one and the knob has it, and it stays on that setting for every point touched
   after, until another is touched. The one the knob has is lit. They are there because on the board's
-  own screen the sliders are below the graph, out of sight without scrolling. This is the way on a screen that
+  own screen the knobs are below the graph, out of sight without scrolling. This is the way on a screen that
   takes only one finger at a time, which the board's own screen may be: **nothing on the page
   needs two fingers**, and anything new that uses two must have a one-finger or Adjust way too.
 - **RTA**, the live picture of the sound (channels and outputs): the blue shape behind the curve shows how
@@ -676,10 +679,12 @@ the recording mix.
   loop was recorded after the EQ, so the EQ no longer changes it.
 - **Full** (3 Dec 2026, Tom's ask: the room EQ at soundcheck): pops the EQ out to fill the whole
   screen, so the main output's EQ can be worked while walking the room with the tablet. On a
-  landscape screen the graph takes the left and the band names, sliders and RTA a column on the
+  landscape screen the graph takes the left and the band's knobs and RTA a column on the
   right; upright, they sit under the graph. **Close** (or Escape on a keyboard) puts it back. It is
   the same control on every EQ curve (channels, outputs, mixer effects), it only changes the
-  screen, and the tuner's strobe and the lock screen still cover it.
+  screen, and the tuner's strobe and the lock screen still cover it. Its column scrolls inside it,
+  and keeps its place when the screen is built again (`data-keep-scroll`; until 19 Dec 2026 it
+  jumped back to the top at each news from the rig, so on a phone it could not be scrolled).
 
 What it is and is not:
 

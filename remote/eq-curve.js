@@ -604,12 +604,15 @@ GR.eqCurve = (key, block, o, rta) =>
 
     // ---- under the graph: the picked band, big enough for a finger
     const b = bands[picked];
-    const slider = (id, label) => facts[id] ? GR.param (Object.assign ({}, facts[id], { label }), v[id] !== undefined ? v[id] : facts[id].def, (value, done) =>
+    // The picked band's settings are knobs (Tom, 19 Dec 2026: "knobs would probably be easier to use and navigate than sliders
+    // on a touch screen"): drag up or right to turn up, two quick taps put one back, the Adjust knob turns the one it has.
+    // A row of knobs is far shorter than a stack of sliders, so a phone on its side sees them all without scrolling.
+    const slider = (id, label) => facts[id] ? GR.gearKnob (Object.assign ({}, facts[id], { label }), v[id] !== undefined ? v[id] : facts[id].def, (value, done) =>
     {
         set (id, value);
         draw();
         if (done && ! GR.dragging) GR.render();
-    }) : null;
+    }, { size: 'M', style: 'black', cls: 'eq-knob', marks: [0, 1].map ((f) => { const x = f ? facts[id].max : facts[id].min; return { f, t: x >= 1000 ? (x / 1000) + 'k' : String (Math.round (x * 100) / 100) }; }) }) : null;
 
     const flat = () => GR.ask ('Flatten the EQ? Gains to 0 dB, HPF and LPF off.', 'Flat', () =>
     {
@@ -649,7 +652,9 @@ GR.eqCurve = (key, block, o, rta) =>
     const full = GR.ui.eqFull === key;
     const setFull = (on) => { GR.ui.eqFull = on ? key : null; GR.render(); };
 
-    return h ('div', { class: 'eq-wrap' + (full ? ' eq-full' : ''), 'data-eq': key },
+    // Both keep their place when the screen is built again (the full EQ scrolls inside itself, not the page: Tom, 19 Dec 2026,
+    // its column jumped back to the top at every news from the rig).
+    return h ('div', { class: 'eq-wrap' + (full ? ' eq-full' : ''), 'data-eq': key, 'data-keep-scroll': 'eq-wrap ' + key },
         h ('div', { class: 'row between wrap eq-head' },
             full && o.name ? h ('b', { class: 'eq-title', text: o.name + ' EQ' }) : null,
             h ('label', { class: 'inline' }, block.on ? 'EQ on' : 'EQ off', GR.toggle (block.on, (on) => { block.on = on; o.setOn (on); GR.render(); }, 'EQ')),
@@ -661,7 +666,7 @@ GR.eqCurve = (key, block, o, rta) =>
                 h ('button', { class: 'btn eq-pop' + (full ? ' on' : ''), 'aria-label': full ? 'Close the full screen EQ' : 'Show this EQ full screen', onclick: () => setFull (! full) }, full ? 'Close' : 'Full'))),
         readout,
         box,
-        h ('div', { class: 'eq-side' },
+        h ('div', { class: 'eq-side', 'data-keep-scroll': 'eq-side ' + key },
             h ('div', { class: 'eq-band' },
                 freqEl, gainEl, qEl),
             dynEls.length ? h ('div', { class: 'eq-band eq-dyn-band' }, h ('span', { class: 'hint', text: 'Dyn' }), ...dynEls, ...dynAll) : null,

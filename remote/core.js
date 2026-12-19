@@ -1149,7 +1149,8 @@ GR.watchScrolling = (main) =>
     const lift = (ev) => { if (ev.touches.length === 0) { fingerOnPage = false; renderOwedSoon(); } };
     main.addEventListener ('touchend', lift, { passive: true });
     main.addEventListener ('touchcancel', lift, { passive: true });
-    main.addEventListener ('scroll', () => { scrolledAt = performance.now(); renderOwedSoon(); }, { passive: true });
+    // (capture: a scroll inside the page, such as the full screen EQ's own column, does not bubble up to it)
+    main.addEventListener ('scroll', () => { scrolledAt = performance.now(); renderOwedSoon(); }, { passive: true, capture: true });
 };
 
 GR.render = (force) =>
@@ -1178,7 +1179,7 @@ GR.render = (force) =>
     GR.adjScope ('main');
 
     const top = main.scrollTop;
-    const sides = [...main.querySelectorAll ('[data-keep-scroll]')].map ((e) => [e.dataset.keepScroll, e.scrollLeft]);
+    const sides = [...main.querySelectorAll ('[data-keep-scroll]')].map ((e) => [e.dataset.keepScroll, e.scrollLeft, e.scrollTop]);
     GR.onLive = null;
     const root = h ('div', { class: 'screen screen-' + GR.ui.tab });
     root.append = (...kids) => kids.flat (Infinity).forEach ((k) => { if (k !== null && k !== undefined && k !== false) Element.prototype.append.call (root, k); });    // a screen may hand over nothing, or a list
@@ -1198,7 +1199,7 @@ GR.render = (force) =>
     // crept down a little at every press). A screen's live lines (the page turner's last message, the break music's line)
     // are drawn empty and filled by the live tick; put back before that, the page sat one line too high and then moved.
     main.scrollTop = top;
-    sides.forEach (([k, x]) => { const e = main.querySelector ('[data-keep-scroll="' + k + '"]'); if (e) e.scrollLeft = x; });
+    sides.forEach (([k, x, y]) => { const e = main.querySelector ('[data-keep-scroll="' + k + '"]'); if (e) { e.scrollLeft = x; e.scrollTop = y; } });
 };
 
 // The carry lock (docs/carry-lock.md): while the rig is locked, one dim amber screen covers the page, says so in huge letters,
