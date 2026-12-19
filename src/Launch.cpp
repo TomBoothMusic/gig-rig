@@ -10,6 +10,8 @@
  #include <vector>
  extern char** environ;
 #else
+ #include <atomic>
+ #include <thread>
 #endif
 
 namespace gigrig::launch
@@ -69,9 +71,10 @@ bool open (const juce::String& what)
     return ok;
 }
 
-Result run (const juce::StringArray& words, int limitMs, const juce::String& input)
+Result run (const juce::StringArray& words, int limitMs, const juce::String& input, int keepBytes)
 {
     Result r;
+    const auto keep = (size_t) juce::jmax (1024, keepBytes);
 
     if (words.isEmpty())
         return r;
@@ -160,12 +163,12 @@ Result run (const juce::StringArray& words, int limitMs, const juce::String& inp
 
             if (::poll (&p, 1, 20) > 0)
             {
-                char buf[1024];
+                char buf[4096];
                 const auto got = ::read (fds[0], buf, sizeof (buf));
 
                 if (got > 0)
                 {
-                    if (said.getDataSize() < 65536)
+                    if (said.getDataSize() < keep)
                         said.write (buf, (size_t) got);
                 }
                 else if (got == 0 || errno != EINTR)
@@ -202,10 +205,10 @@ Result run (const juce::StringArray& words, int limitMs, const juce::String& inp
     {
         // Whatever it wrote just before it ended is still in the pipe.
         ::fcntl (fds[0], F_SETFL, O_NONBLOCK);
-        char buf[1024];
+        char buf[4096];
         ssize_t got = 0;
 
-        while ((got = ::read (fds[0], buf, sizeof (buf))) > 0 && said.getDataSize() < 65536)
+        while ((got = ::read (fds[0], buf, sizeof (buf))) > 0 && said.getDataSize() < keep)
             said.write (buf, (size_t) got);
 
         r.exitCode = WIFEXITED (status) ? WEXITSTATUS (status) : -1;
@@ -226,7 +229,7 @@ bool open (const juce::String& what)
     return juce::File (what).startAsProcess();
 }
 
-Result run (const juce::StringArray& words, int limitMs, const juce::String&)
+Result run (const juce::StringArray& words, int limitMs, const juce::String&, int keepBytes)
 {
     Result r;
     juce::ChildProcess process;
@@ -235,12 +238,46 @@ Result run (const juce::StringArray& words, int limitMs, const juce::String&)
     if (! r.started)
         return r;
 
-    r.finished = process.waitForProcessToFinish (limitMs);
+    // What the program writes is read as it comes (19 Dec 2026): waiting for its end first left a program that writes
+    // more than the pipe holds, a web page from curl, waiting for ever on a full pipe. A read here comes back when the
+    // program has ended, so a watcher stops one that is still going at the time limit.
+    const auto keep = (size_t) juce::jmax (1024, keepBytes);
+    std::atomic<bool> done { false }, stopped { false };
 
-    if (! r.finished)
-        process.kill();
+    std::thread watcher ([&]
+    {
+        const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) juce::jmax (0, limitMs);
 
-    r.said = process.readAllProcessOutput();
+        while (! done.load() && juce::Time::getMillisecondCounter() < end)
+            juce::Thread::sleep (10);
+
+        if (! done.load())
+        {
+            stopped = true;
+            process.kill();
+        }
+    });
+
+    juce::MemoryOutputStream said;
+    char buf[4096];
+
+    for (;;)
+    {
+        const auto got = process.readProcessOutput (buf, (int) sizeof (buf));
+
+        if (got <= 0)
+            break;
+
+        if (said.getDataSize() < keep)
+            said.write (buf, (size_t) got);
+    }
+
+    process.waitForProcessToFinish (stopped.load() ? 1000 : juce::jmax (100, limitMs));
+    done = true;
+    watcher.join();
+
+    r.finished = ! stopped.load();
+    r.said = said.toString();
     r.exitCode = r.finished ? (int) process.getExitCode() : -1;
     return r;
 }

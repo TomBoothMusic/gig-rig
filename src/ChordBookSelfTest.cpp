@@ -1,6 +1,7 @@
 #include "ChordBook.h"
 #include "AudioEngine.h"
 #include "GigMode.h"
+#include "Launch.h"
 #include "Pedal.h"
 #include "RemoteApi.h"
 #include "SongBook.h"
@@ -409,6 +410,41 @@ void runChordBookSelfTest (const std::function<void (bool, const juce::String&)>
                "songbook: with its capo on, a web song shows the shapes the site wrote");
         check (! ChordBook::chartFromWebPage ("<html>Checking you are a person</html>", got, error) && error.contains ("Paste"),
                "songbook: a page with no song in it says to use Paste");
+
+        // The real pages are far bigger than a script's few lines (19 Dec 2026, the rig computer's first real search: the
+        // launcher kept 64 KB of a 160 KB page and nothing could be read). A page of the real size goes down the road
+        // the fetch uses, a program's output through launch::run, and must come back whole.
+        {
+            juce::String padding;
+            padding.preallocateBytes (260 * 1024);
+
+            for (int i = 0; i < 5000; ++i)
+                padding << "<div class=\"advert\">nothing to read here " << i << "</div>\n";
+
+            const auto bigPage = "<html><body>" + padding + html.fromFirstOccurrenceOf ("<body>", false, false);
+            const auto pageFile = base.getChildFile ("big-page.html");
+            pageFile.replaceWithText (bigPage);
+
+           #if JUCE_WINDOWS
+            const juce::StringArray show { "cmd", "/c", "type", pageFile.getFullPathName() };
+           #else
+            const juce::StringArray show { "cat", pageFile.getFullPathName() };
+           #endif
+
+            const auto whole = launch::run (show, 20000, {}, ChordBook::webPageLimit);
+            Chart big;
+            juce::String bigError;
+            check (bigPage.length() > 200000 && whole.started && whole.finished && whole.said.length() >= bigPage.length()
+                   && ChordBook::chartFromWebPage (whole.said, big, bigError) && big.title == "Paddock Gate",
+                   "songbook: a web page of the real size comes back whole from the fetch's road and is read ("
+                       + juce::String (whole.said.length()) + " of " + juce::String (bigPage.length()) + ")");
+
+            const auto cut = launch::run (show, 20000);
+            check (cut.started && cut.finished && cut.said.length() >= 60000 && cut.said.length() < 80000,
+                   "launch: without a bigger limit asked for, a program's output is kept to about 64 KB and it still ends ("
+                       + juce::String (cut.said.length()) + ")");
+            pageFile.deleteFile();
+        }
 
         const auto fresh = base.getChildFile ("Web");
         ChordBook book (fresh.getChildFile ("Songbook"), fresh.getChildFile ("songbook.txt"));

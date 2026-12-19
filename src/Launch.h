@@ -43,7 +43,11 @@ struct Result
 /** Runs a program with its words, waits for it up to the limit, and gives back what it said. The first word is looked
     for along the PATH. Nothing is passed through a shell unless the caller names one. `input` (a few lines at most) is
     what the program reads; empty, it reads nothing (on Windows it always reads nothing). Give a secret there, never as
-    one of the words: words are visible to every program on the computer while it runs. */
-Result run (const juce::StringArray& words, int limitMs, const juce::String& input = {});
+    one of the words: words are visible to every program on the computer while it runs.
+    `keepBytes` is how much of what it wrote is kept (the rest is read and dropped, so the program never waits on a
+    full pipe). The usual 64 KB is plenty for a script's few lines; a web page is far bigger (19 Dec 2026: the rig
+    computer's first real song search came back cut off at 64 KB and could not be read), so a caller that fetches one
+    asks for more. */
+Result run (const juce::StringArray& words, int limitMs, const juce::String& input = {}, int keepBytes = 65536);
 
 } // namespace gigrig::launch

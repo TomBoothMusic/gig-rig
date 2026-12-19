@@ -161,6 +161,8 @@ and a restore brings it back.
   song's page the way the app does, and everything was where the app looks. One fault was found and mended: the site
   gives the key a song sounds in and writes the chords as the shapes played with the capo on, so an imported song now
   shows both rightly (for example sounds in F#m, shapes in Em, capo 2). Not yet tried by Tom from the tablet. If the site
+  The first try inside the real app (build 602) still failed: the app kept only the first 64 KB of each page it
+  fetched and the site's pages are about 160 KB. That is mended too (the build after 604), with a check. If the site
   ever refuses or changes its layout, the line under the search box says so in words, and the way round is to import
   through Songbook Pro and bring its backup in.
 - Auto scroll, the PAGE switch and song loading are checked by the self-test, not yet by Tom at a gig.

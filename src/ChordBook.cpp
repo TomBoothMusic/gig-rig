@@ -1799,7 +1799,7 @@ void ChordBook::fetchPage (const juce::String& address, std::function<void (cons
         // is one word after "--", so nothing in it can be read as an option, and no shell sees it.
         const auto ran = launch::run ({ "curl", "-sSL", "--compressed", "--max-time", "20",
                                         "-A", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
-                                        "-H", "Accept: text/html", "--", address }, 30000);
+                                        "-H", "Accept: text/html", "--", address }, 30000, {}, webPageLimit);
 
         juce::String error;
 
