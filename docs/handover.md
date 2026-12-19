@@ -1,7 +1,9 @@
 # Hand-over guide: picking this project up cold
 
-Written 9 Dec 2026, for any later Claude chat (most likely Opus with less usage, after Tom's
-heavy-use subscription ends about 19 Dec 2026). From then the plan is **small tweaks only**.
+Written 9 Dec 2026 and brought up to date on 19 Dec 2026 (build 606), the day Tom's heavy-use
+subscription ends. It is for any later Claude chat: most likely Opus with less usage, or Claude Code
+on the rig computer itself. From now the plan is **small tweaks only**, and Tom's testing.
+**In a hurry? Read "Start here" under "Open work" near the end, then section 6b.**
 
 This page is short on purpose. It does not repeat what is already written down. It says where
 things are, then spends its words on the parts of this code where a small change can do quiet
@@ -22,8 +24,8 @@ damage, with the trap, the check to run, and the safe way to work for each.
 ## What the rig is, in five lines
 
 One box to replace Tom's pedalboard, Boss RC-600 looper and CQ12T mixer. A C++20 / JUCE 9 app
-(`GigRig`) runs on a Linux mini PC (an Acemagic W1) with an audio interface (the CQ12T today, a
-Scarlett 18i16 planned). Its screens are one web page (`remote/`) served by the app: the board's
+(`GigRig`) runs on a Linux mini PC (an Acemagic W1) with an audio interface (a Focusrite Scarlett
+18i16; the CQ12T it was first tested on is retired). Its screens are one web page (`remote/`) served by the app: the board's
 own screen, a tablet and a phone all show it. A Teensy 4.1 reads 18 footswitches, 6 knobs and a
 kick pad, and drives 18 small screens. Tom's present board stays in use until the rig is proven.
 
@@ -64,8 +66,8 @@ can still be wrong. If a small tweak lands in one of them, read the section firs
 
 ### 1. The audio thread
 
-Everything reached from `AudioEngine::processBlock` runs about 750 times a second at 96 kHz / 128
-and must always finish in time.
+Everything reached from `AudioEngine::processBlock` runs 1,500 times a second at Tom's standard 96 kHz / 64
+and must always finish in time (on the W1 a usual block takes a little under half its time).
 
 - **Never there:** memory allocation (a `std::vector` growing, a `juce::String` or `std::string`
   being built, `std::function` capturing), locks that can wait, files, logging, MIDI output,
@@ -158,8 +160,8 @@ What they found, all mended that day:
   effect of type `harmony`.
 
 Found clean: act, venue and monitor recall, the mixer's memory across a restart, and how a song picks its sounds.
-**Left as it was, a question for Tom:** with the mixer on, a chain switched off by a foot switch lets its instrument through
-without effects (the mixer hears the socket); with the mixer off its returns go silent.
+**Answered by Tom the next day (18 Dec 2026):** a chain switched off is silent to its return, the looper and the mixer
+(it used to let its instrument through without effects). `docs/effects.md`.
 
 ### 1d. Three threads at once, and random crashes
 
@@ -292,6 +294,40 @@ changes). Health check that changes nothing: `linux/rig-check.sh`.
 - **The spare drive script's five rules** are at the top of `linux/spare-drive.sh`. Do not
   weaken them for convenience; a mistake there wipes a drive.
 
+### 6b. Working on the W1 from a chat
+
+The W1 sits on Tom's bench with the Scarlett, switched on, with a Claude link that starts by itself
+(`linux/claude-remote.sh`, `docs/linux-setup.md` Part F). A chat in the project reaches it as a session on the
+W1; the code is in `~/gig-rig-code` there. This is how every build since 10 Dec 2026 was checked without Tom.
+
+- **An update or an app restart needs Tom's own yes, in the thread, naming the build.** The W1 session's safety
+  check refused a yes that another chat passed along as a quote (19 Dec 2026). Post a decision card that names
+  the build ("Update the W1 to build 606?") and wait for his tap. Never while he may be playing or on a gig day.
+- **The routine that has worked every time:** `linux/update.sh` (fetches, self-tests, switches; it starts the app
+  in a scope of its own with `systemd-run --user --scope`, which keeps the real-time rights and an ordinary
+  close). Then check: exactly one GigRig process, `linux/rig-check.sh` says 0 FAIL 0 WARN, the report shows the
+  Scarlett open at 96 kHz / 64, the sound thread at FIFO 70. Only when something in `linux/` changed since the
+  build the W1 was on: `linux/install.sh` too (it uses `sudo`; `docs/health-warning.md`, "Sudo for the day").
+- **The way back** is `linux/rollback.sh`: one step, to the build before. Say in the thread which build that is.
+- **Never read the build number by running `GigRig --version` on the W1**: it starts a second app. Read the
+  report or where `~/gigrig/current` points.
+- **Ears-free tests** go through `POST /api/cmd` on the rig's own page address (every order the page can send,
+  `docs/remote.md`) and the report. Useful roads: a channel's record point set to "after effects" and a short
+  recording to measure a chain; `exp.move` for the pedal; pedal `{"sw":9}` for BASS; `audio.tests`,
+  `audio.latency`, `audio.glitch`; a virtual soundcheck of Tom's own take as a full load. Put the evidence in
+  `~/claude-checks/b<build>/` on the W1, as before.
+- **Put everything back** as it was: nothing saved, test recordings deleted, the venue's last-time copy as it
+  stood, 96 kHz / 64. Say so in the reply.
+- **A day of testing spoils the health history** (deliberate crashes, restarts, load tests). Mark it with the
+  order `health.testDay` so the Trend line leaves it out. 17, 18 and 19 Dec 2026 are marked.
+- **Never start a headless browser on the W1 during a slow-block count**: drawing the page pushed the sound
+  thread's load to about 100%.
+- **The Scarlett is missing after a full power-off of the W1 on the bench** (its USB port stays powered, so the
+  unit never announces itself again): pull and replug its USB lead. A warm restart never loses it. Not a gig
+  risk: in the finished rig both lose power together (Tom, 18 Dec 2026). `docs/linux-setup.md`, Part G.
+- What a session on the W1 may never do without asking is in `CLAUDE.md` ("If you are running on the rig
+  itself"). Tom gave a free hand on the W1 short of damaging it (17 Dec 2026); the BIOS is still his.
+
 ### 7. Releases
 
 - **A merge is not a build.** Two merges minutes apart cancel the earlier `main` run, and a
@@ -356,11 +392,89 @@ Kept on purpose: all the code, the RC-600 song import (`tools/`, `docs/songs.md`
 RC-600 numbers (song files on Tom's disk). **Remove for good only after the new rig has done a few
 gigs and Tom says so**; then also the RC-600 view of the switch pages and `rcMemory` lines.
 
-## Open work and known issues (refreshed 17 Dec 2026)
+## Open work and known issues (refreshed 19 Dec 2026)
 
 Project memory and the run sheet are the live lists; this is the picture on the day of writing.
-Latest build seen published: **build-602** (19 Dec 2026). From 19 Dec 2026 Tom's heavy-use subscription ends and later
-chats are likely Opus with less usage: read "If you are short on usage" below, and keep this list true.
+Latest build seen published: **build-606** (19 Dec 2026, 12:01 PM Sydney). **The W1 runs build 606** (one step
+back is 604). No pull request was open when this was written.
+
+### Start here (19 Dec 2026)
+
+**Where the project stands.** The software is built as far as it can be without Tom's hands. Everything he asked
+for up to 19 Dec is merged and self-tested, and whatever needs no ears was checked on the W1 with the Scarlett.
+What is left is almost all **his testing**, then the hardware: the plywood test board (parts in hand, not wired),
+the Newhaven main screen (due about 21 Dec), the enclosure (drawings done, not ordered). A later chat should
+expect its work to be: read a result Tom pastes, mend one thing, one pull request.
+
+**Owed by Tom, all on the run sheet** (his ticks and notes live in the page's own store: read them there, do not
+guess from this list). Step ids, newest first:
+
+- `songbook` (build 606): the Book screen on his tablet, his real Songbook Pro backup brought in, a search and
+  import from Ultimate Guitar on the home Wi-Fi.
+- `chord-bass` (build 599, third round: Stay and Clean): played live. He heard the files: the whistle is gone,
+  the level may be low.
+- `festival-directs`, `dyn-eq`, `dyn-eq-line`, `hall-reverb`, `studio-delay`, `fx-width`: his ears.
+- `bass-switch`, the next song while loops play, `looper-not-allowed`, `chain-switch-clean`, `chain-off-silent`,
+  `soundcheck-controls`, `gig-mode`, `foh-in-bank`, `loop-no-tick`: Claude's half of each was done on the W1
+  (notes in the store); the look and the sound are his.
+- `noise-snare`, **and a test take of his real muted hits** (nothing more can be tuned without it).
+- Older and still open: `scarlett-preamps`, `scarlett-move`, `one-wedge`, `build-duo-inputs`, `switches-screen`,
+  `rig-wifi-gig`, `amp-mic-capture`, `rta-look`, `harmony-key-knob`, `switch-gear-pictures` (his look),
+  `phone-feed`, `foh-fader`, `power-draw`, `w1-measure`, `newhaven-bench`, and all of Part T (the test board).
+  Some older steps were written for the CQ12T (`foh-fader` among them): reword one for the Scarlett before he
+  reaches it.
+
+**Owed on the W1, no ears needed** (ask Tom first where it restarts the app, section 6b):
+
+- **A week of the health log's daily lines** after the deepest-sleep cure (about eighty slow blocks a day
+  before; the first half hour with the cure had one). The Rig screen's History card or the report. 17 to 19 Dec
+  are test days and are left out.
+- **An amp capture** on a build from 599 on: the capture's file writer changed (`QueuedWriter`). It starts only
+  from the laptop window's Amp capture tab, there is no remote order for it, so it needs Tom or a click on the
+  W1's own window. The other half, a real recording, passed on build 599 (18 files, every one the same length).
+- **The spare drive** is not set up on the W1 (`docs/spare-drive.md`), and `docs/linux-setup.md` Part D's
+  acceptance tests were never run as one sitting, though most of their parts have been done one by one.
+- Ultimate Guitar cases not tried on the real site: a song with no capo, a flat key, a song with tab blocks.
+- The phone feed's routing line in the report ("S/PDIF out plays PCM 9 and 10"), not yet looked for.
+
+**Known small flaws, none mended, none urgent:**
+
+- Songbook: a repeat mark such as "x4" on a chord line is drawn in the chords' colour, as if it were a chord.
+  The place to mend it is where `ChordBook` decides what on a chord line is a chord; add a made-up song to the
+  checks (part `book`).
+- Songbook, three things assumed and never answered by Tom: a tap of PAGE is page down (not "start the scroll");
+  gig mode refuses only delete, a backup import and "Its own sounds"; Full screen hides the warning chips on the
+  tablet. Ask before changing any.
+- The Electric channel's Gain and Inst read **Not sent** in an act saved before the Scarlett's input layout:
+  Tom sets them once and saves the act.
+- Tom's rule that the Bass mixer channel is on in every act was applied to the acts on the W1 only; the copies
+  on his laptop were not checked.
+- CI's **Sound thread watch** job warns but does not hold up a release. Tom was never asked whether it should.
+- No random check covers the orders that need real files (the recordings library, backup) or a soundcheck's
+  jumps (section 1d).
+- Nothing checks the page's JavaScript copy of the EQ sums against the C++ (section 3).
+- Now and then the Scarlett's USB interrupt thread takes the sound thread's core for a moment. Small, open.
+- The amp model is the biggest single piece of every block (the Electric chain, about 13% on the W1). If more
+  headroom is ever wanted, that is where it is. Never the library's "fast tanh" without Tom's word.
+
+**The 48-sample buffer: measured, not adopted** (19 Dec 2026, build 587, full load, an hour). 64 samples: 0.8
+slow blocks a minute, none late. **48: 2.0 a minute, none late, no driver dropouts, worst block 182%.** 32: 7.2 a
+minute, none late. The slow blocks are the processor running slowly for a moment straight after idling, not the
+app's margin (a usual block takes about 59% of its time at every size), not wake-up delay and not USB. Holding the
+cores out of their lighter sleep too made no clear difference and is not worth the heat. **Advice given to Tom:
+48 looks safe by the numbers; keep 64 the standard until he has played at 48 at a rehearsal** (the Audio tab's
+buffer; no build needed). The there-and-back delay at 48 was not measured (the loop lead was out; 5.2 ms at 64).
+Evidence on the W1: `~/claude-checks/b587-buf48/`.
+
+**Undecided, Tom's to decide** (the design doc marks each): the software's name; a WIDI Jack or Bluetooth page
+turner now that the songbook is inside the rig (he will test at home first); a bare piezo disc for the kick pad;
+the buffer at 48; the chord bass's level on the expression pedal (not built, on his word); the phone feed's
+parts; whether the W1's Claude link is switched off at gigs.
+
+**Tom may pay for another month** of the heavy-use subscription if the test board throws up big problems. A job
+bigger than a tweak: tell him so plainly first (below, "If you are short on usage").
+
+### Each piece of work, newest first
 
 **19 Dec 2026 (the songbook, untried by Tom):** words and chords inside the rig's page, the **Book** screen, in place of
 Songbook Pro: `src/ChordBook.*` (part `book`), `remote/book.js`, guide `docs/songbook.md`. Auto scroll on the rig's clock,
@@ -372,21 +486,29 @@ the site's key is the sounding key, so a chart's key is that less the capo; and 
 works the songbook when it holds songs and the page turner card is off. Tom's first answers the same day are in: the scroll starts when
 a song opens, a song has its own key per setlist (from the backup too), and the SONG knob and the FX D / FX E screens follow the songbook. **Never commit a real song's words.**
 
+**18 Dec 2026 (festival direct outs, untried by Tom):** one channel alone on any output socket (Out 1 to 4 and
+each side of the two in-ear jacks), **Direct** on a channel's Input page, saved with the venue; the main mix may
+then be on no socket (Tom: no main mix with directs; a warning shows while it lasts). His plan: four directs on
+Out 1 to 4 and the stomp on IEM 2 L through a stereo-plug split lead. **Routing proven on the W1 with tones and
+the Scarlett's own meters** (build 587): each source only on its own socket, the fader makes no difference, no
+reverb tail, the refusals right. Owed: his leads and ears. `docs/mixer.md`, "Festival direct outs".
+
 **18 Dec 2026 (the bug hunt before the heavy-use subscription ends):** a watch over the sound thread (section 1 and 1d)
 found and mended two faults: a recording took a lock at every block it wrote (JUCE's own file queue; now `QueuedWriter`), and
 the Bass9 copy asked for memory at every new note. Three threads at once (part `race`) and 2,500 random crashes (part
 `recover`) found nothing more. Read, never seen on the W1, mended: a Scarlett start-up reopen that failed left the rig to
 reopen at the driver's own buffer and remember it. The whole self-test under the compiler's memory detector (`-fsanitize=address,undefined`) found no memory fault, and one
 fragile spot: `Chain::resetEach` knew the word `tails` by where it sat in memory, which holds only while the linker folds two
-files' copies into one (it does in every released build; now compared by its letters). Owed: one real recording on the W1 on this build (files whole, the same
-length, no slow blocks while recording), and an amp capture. Not covered yet by a random check: the remote orders that need
+files' copies into one (it does in every released build; now compared by its letters). A real recording on the W1 on build 599 passed (18 files, every one whole and
+the same length, nothing lost, no new slow blocks). Still owed: an amp capture (no remote order starts one). Not covered yet by a random check: the remote orders that need
 real files (recordings library, backup), and a soundcheck's jumps. The songs part run alone used to fail its amp switch check
 (it leaned on the amp models folder the effects part left behind); it now sets its own up.
 
 **18 Dec 2026 (dynamic EQ, the hall reverb and the studio delay, unheard):** each bell of the mixer EQ has Thresh, Range,
 Att, Rel and Ratio (Range 0 = the plain band, sample for sample); two new effects, `hall` and `studiodelay`, are choices for
 the mixer's four effects, picked by a row of buttons on the effect's page (`mix.fx` key `type`). All off until Tom moves or
-picks them. Owed: his ears on all three at the end of his test run, and the W1's load with a hall and a dynamic band in use.
+picks them. Owed: his ears on all three at the end of his test run. The W1's load is measured (build 587): a hall and a studio
+delay at full Width with six dynamic bells cost about 1.2% of a block.
 Second round the same day (Tom: a moving line for the dynamic bands, stereo reverbs and delays): the curve draws an amber line
 where the dynamic bands are at that moment (live `mix.dyn`, `Mixer::eqDynamicDb`), the laptop's Mixer tab has the Dyn sliders
 and the same lines, and `hall` and `studiodelay` have **Width** (0 = mono as before; stereo on every output that is not mono,
@@ -395,14 +517,18 @@ through a side signal beside the mono chain: `Effect::side`, `Chain::setSide`). 
 
 **18 Dec 2026 (the expression pedal and Shut down, untried):** the Tools screen's **Exp pedal** card (Learn, Swap, Forget)
 and the pedal's own toe switch, learned with it and pressing the song's toe switch switch; and the Rig screen's **Shut down**
-(`systemctl poweroff`, every screen shows SHUTTING DOWN). Owed: Shut down tried once on the W1 (does `systemctl poweroff`
-work from the app without a password; does the board screen go dark), and the EV-1-WL once Tom buys one. Dropped on Tom's
+(`systemctl poweroff`, every screen shows SHUTTING DOWN). **Shut down passed on the W1** (build 555: the app was asked to close 1.5 s after the order and closed in 0.2 s,
+an ordinary start after). Owed: the EV-1-WL once Tom buys one, and his look at the SHUTTING DOWN screen. Dropped on Tom's
 word the same day: a TRS expression jack on the board, and the kick pad ignoring hits just after a footswitch press (he
 stomps the pad in time with loop presses).
 
-**18 Dec 2026 (PR for the BASS switch, the looper's safety check and the next song while loops play):** all three built and
-self-tested, none tried by Tom. Owed: his ears on the BASS switch with the pedal blend (Livin' on a Prayer), a real song change
-mid-loop, and the "Not allowed" pop-up on the Switches screen. CLAUDE.md has the section.
+**18 Dec 2026 (the BASS switch, the looper's safety check and the next song while loops play):** all three built and
+self-tested, none tried by Tom. Checked on the W1 without ears (builds 550 to 599): the guitar glides with no step, the
+loops stop together and the next song loads, the pop-up refuses what it should. Mended after the W1 found them: a pop from
+the amp model when BASS was let go with the pedal at the heel (build 573), and **the bass chain switched on by hand is now
+heard**, BASS pressed or not, for fault finding (Tom, 19 Dec; build 599). **Tom's rule: the Bass mixer channel is on in
+every act, the Bass chain stays off** (the BASS switch brings it in). Owed: his ears on the BASS switch with the pedal blend
+(Livin' on a Prayer), a real song change mid-loop, and the "Not allowed" pop-up on the Switches screen. CLAUDE.md has the section.
 
 **The week of 14 to 17 Dec 2026, in short:**
 
@@ -410,8 +536,8 @@ mid-loop, and the "Not allowed" pop-up on the Switches screen. CLAUDE.md has the
   its name; leave that code alone, but plan nothing on it.
 - **The board's kick pad is proven on the bench** (17 Dec, Teensy on the W1, builds 487 to 511): moved to pin 22 because pin
   14 beside the screens' clock counted every redraw as a hit; three readings in a row to count, a ring guard, a soft hit never
-  cuts a harder one. Tom leans to the bare piezo disc (undecided). Still open: rubber, mounting on the real plate, refitting
-  the strength curve, and ignoring the pad for a moment after a footswitch closes. `docs/kick-pad.md`.
+  cuts a harder one. Tom leans to the bare piezo disc (undecided). Still open: rubber, mounting on the real plate and refitting
+  the strength curve. Dropped on Tom's word (18 Dec): ignoring the pad for a moment after a footswitch closes. `docs/kick-pad.md`.
 - **A pad pin held up by a fault** gives one kick at most, and the board program runs on a half-wired board (PR 209,
   17 Dec; `docs/bench-test.md`, "The plywood test board").
 - **Footswitch screen gear pictures** (PR 204 = build 511): 45 simple drawings and Tom's own gear names. **Since PR 208 the
@@ -444,22 +570,22 @@ mid-loop, and the "Not allowed" pop-up on the Switches screen. CLAUDE.md has the
   and Tom says so. Until the Teensy board works, the RC-600 stays the test pedal.
 - **The FOH fader (10 Dec 2026), not tried at a gig.** One fader and mute over the main mix and both fills; a fill that
   follows the main mix is now fed before the main output's EQ; ENC 1 is the FOH fader (the lid's engraving changes from
-  MAIN to FOH). `docs/mixer.md`, "The FOH fader". The FOH fader cannot go in one of Tom's own fader banks yet.
+  MAIN to FOH). `docs/mixer.md`, "The FOH fader". Since build 550 it can go in one of Tom's own fader banks (file word `foh`).
 - **Load spikes on the W1: found and cured, 10 Dec 2026.** The built-in graphics core powering itself off (GFXOFF)
   slowed every core for about 1.7 ms at each wake. `gigrig-tune` (written by `linux/install.sh`) now holds it on at every
-  start; the report, `linux/rig-check.sh` and `linux/spike-look.sh` show the setting. Proven live on the W1 by hand
-  (0 slow blocks in 120 s); **owed: Tom's report after the install line and a restart, showing "held off" and no slow
-  blocks, and a power reading on a USB bank.** `docs/health-warning.md`, "The W1's spikes: found and cured".
-- **The W1's last small spikes: cause found 18 Dec 2026, cure to be confirmed.** About eighty blocks a day took three or
+  start; the report, `linux/rig-check.sh` and `linux/spike-look.sh` show the setting. Proven on the W1 across the install line and many restarts
+  since (the cure holds at every start). **Owed: a power reading on a USB bank** (run sheet `power-draw`). `docs/health-warning.md`, "The W1's spikes: found and cured".
+- **The W1's last small spikes: cause found 18 Dec 2026, cure fitted, a week's figures owed.** About eighty blocks a day took three or
   four times their usual time. The hour-long stress test showed a core woken from its deepest sleep running the next block
-  slow in every part; `gigrig-tune` now switches that sleep off (word in `/run/gigrig-tune/deepsleep`). **Owed: the W1 takes
-  the build and runs `linux/install.sh`, then a week of the health log's daily lines (expect a clear drop from eighty).**
+  slow in every part; `gigrig-tune` now switches that sleep off (word in `/run/gigrig-tune/deepsleep`). The W1 took it on build 550 (the first half hour after: 1 slow block of 2.8 million, 6 before).
+  **Owed: a week of the health log's daily lines (expect a clear drop from eighty).**
   Still open and small: the Scarlett's USB interrupt thread now and then takes the sound thread's core for a moment.
   `docs/health-warning.md`, "The stress test, and the cores' deepest sleep".
-- **Nothing is proven on the W1 beyond its first night.** The acceptance tests of
-  `docs/linux-setup.md` Part D and the spare drive are owed. Since 10 Dec 2026 (Tom's word) a session on
-  the W1 does the ones that need no ears and reads the reports itself, and keeps its access between
-  sittings: `docs/health-warning.md`, "Who does what on the rig computer".
+- **The W1 is the test rig, and much is proven on it** (section 6b): updating and going back, closing, restarting
+  and shutting down without a false crash, crash recovery with real loops, the Scarlett opening by itself when it
+  shows late, a real recording, the tuner. Still owed: the spare drive, and `docs/linux-setup.md` Part D run as
+  one sitting. Since 10 Dec 2026 (Tom's word) a session on the W1 does the checks that need no ears, reads the
+  reports itself and keeps its access between sittings: `docs/health-warning.md`, "Who does what on the rig computer".
 - **The rig's own Wi-Fi (13 Dec 2026), set up on the W1, walk test PASSED (build 457).** `linux/rig-wifi.sh`: home Wi-Fi at
   home, its own hotspot anywhere else, at the same address, so the tablet's one bookmark works everywhere (`docs/rig-wifi.md`).
   Then (same day): 2.4 GHz on the quietest of 1/6/11 (5 GHz a choice; the MT7922 refused it), the password and a join code on
@@ -475,7 +601,7 @@ mid-loop, and the "Not allowed" pop-up on the Switches screen. CLAUDE.md has the
   Worked on the W1 with the bench Teensy, 16 Dec 2026.
 - **Not yet on real hardware:** the plywood test board and the board check, the footswitch
   screens (bench and sun tests; one screen has not drawn yet), the page turner, screen dimming, Bluetooth
-  on its own fader, the rebuilt chord bass played live, crash recovery mid-set.
+  on its own fader, the rebuilt chord bass played live, the songbook on Tom's tablet.
 - **The Amp capture tab's Mic on a cab, Match level and room-noise check (13 Dec 2026)**: not tried on real gear; low
   priority (Tom: rarely used). While a capture plays, the rig now plays nothing else (every other output silent). `docs/effects.md`, "A real amp with a microphone".
 - **The Scarlett 18i16 is the rig's interface (bought 11 Dec 2026, on the W1; Tom 12 Dec: "I'll be using the Scarlett from now
@@ -532,3 +658,9 @@ mid-loop, and the "Not allowed" pop-up on the Switches screen. CLAUDE.md has the
 - One pull request per sitting, with the docs in it.
 - If a change lands in "Where to slow down" and is more than a few lines, tell Tom plainly that
   it is a bigger job than a tweak and what the risk is, before starting.
+- **If you are Claude Code on the W1 itself:** you are on the gig computer. Change code in `~/gig-rig-code` on a
+  branch and let CI build it; the rig only ever runs a numbered release fetched by `linux/update.sh`, never
+  something built by hand there. `CLAUDE.md`, "The rig computer", says what may not be done while Tom might be
+  playing; section 6b above is the routine.
+- **Keep project memory small and true:** its index (`MEMORY.md`) is long. Update the one line and the one
+  file for the part you touched; say "confirmed published" for a build only after reading the release.
