@@ -518,6 +518,14 @@ void runChordBookSelfTest (const std::function<void (bool, const juce::String&)>
             const juce::String plainSite = "[Verse]\r\n[tab][ch]C[/ch]   [ch]G[/ch]\r\nRain on the tin[/tab]\r\n[ch]Am[/ch]  [ch]F[/ch]  x4\r\n";
             check (ChordBook::bodyFromSiteText (plainSite) == "[Verse]\nC   G\nRain on the tin\nAm  F  x4\n",
                    "songbook: an ordinary song from the site is kept exactly as the site wrote it, column for column");
+
+            // the flaw of build 611: a line of notes with no chord on it, over the words, lost its columns
+            const juce::String noteSite = "[Verse 2]\r\n    Riff 1          Riff 1\r\nThe gate swings wide at dawn\r\n"
+                                          "Rain on the tin\r\nAnd down the lane\r\n\r\nCapo 2\r\n";
+            const auto noteBody = ChordBook::bodyFromSiteText (noteSite);
+            check (noteBody == "[Verse 2]\nThe [*Riff 1]gate swings wide[*Riff 1] at dawn\nRain on the tin\nAnd down the lane\n\nCapo 2\n",
+                   "songbook: notes alone over the words go into them at their columns as [*notes]; two lines of words stay as they were ("
+                       + noteBody.replace ("\n", " / ") + ")");
         }
 
         // The real pages are far bigger than a script's few lines (19 Dec 2026, the rig computer's first real search: the

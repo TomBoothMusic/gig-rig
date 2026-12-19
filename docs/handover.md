@@ -1,6 +1,6 @@
 # Hand-over guide: picking this project up cold
 
-Written 9 Dec 2026 and brought up to date on 19 Dec 2026 (build 606), the day Tom's heavy-use
+Written 9 Dec 2026 and brought up to date on 19 Dec 2026 (build 611), the day Tom's heavy-use
 subscription ends. It is for any later Claude chat: most likely Opus with less usage, or Claude Code
 on the rig computer itself. From now the plan is **small tweaks only**, and Tom's testing.
 **In a hurry? Read "Start here" under "Open work" near the end, then section 6b.**
@@ -302,7 +302,11 @@ W1; the code is in `~/gig-rig-code` there. This is how every build since 10 Dec 
 
 - **An update or an app restart needs Tom's own yes, in the thread, naming the build.** The W1 session's safety
   check refused a yes that another chat passed along as a quote (19 Dec 2026). Post a decision card that names
-  the build ("Update the W1 to build 606?") and wait for his tap. Never while he may be playing or on a gig day.
+  the build ("Update the W1 to build 611?") and wait for his tap. Never while he may be playing or on a gig day.
+- **Start a W1 session on Opus** (`model: opus`) while Fable's allowance is used up: on 19 Dec 2026 sessions
+  started without a model ran on Fable and paused at once on its limit, even after Tom switched the model on his
+  phone. The W1's Terminal window ("Claude remote connection") takes no typing; red "Session failed" lines there
+  are sessions that stopped.
 - **The routine that has worked every time:** `linux/update.sh` (fetches, self-tests, switches; it starts the app
   in a scope of its own with `systemd-run --user --scope`, which keeps the real-time rights and an ordinary
   close). Then check: exactly one GigRig process, `linux/rig-check.sh` says 0 FAIL 0 WARN, the report shows the
@@ -395,8 +399,8 @@ gigs and Tom says so**; then also the RC-600 view of the switch pages and `rcMem
 ## Open work and known issues (refreshed 19 Dec 2026)
 
 Project memory and the run sheet are the live lists; this is the picture on the day of writing.
-Latest build seen published: **build-606** (19 Dec 2026, 12:01 PM Sydney). **The W1 runs build 606** (one step
-back is 604). No pull request was open when this was written.
+Latest build seen published: **build-611** (19 Dec 2026, 3:24 PM Hobart). **The W1 runs build 611** (one step
+back is 606). No pull request was open when this was written.
 
 ### Start here (19 Dec 2026)
 
@@ -410,8 +414,10 @@ expect its work to be: read a result Tom pastes, mend one thing, one pull reques
 one entry per step id: read them there, this list is only the picture on 19 Dec 2026). Everything not named here
 was ticked Worked.
 
-- **Not started:** `songbook` (build 606: his real Songbook Pro backup brought in, a search and import from
-  Ultimate Guitar on the home Wi-Fi), `chord-bass` (build 599, third round, played live; he heard the files: the
+- **Not started:** `songbook` (build 611: **his own import of his Songbook Pro backup, from the tablet**: Book,
+  + Add, Songbook Pro backup; expect 251 songs, 90 setlists, 6 folders; the file is too big to carry through a
+  chat. The Ultimate Guitar half passed on the W1 on build 611: five real songs searched, imported and drawn
+  right in the real app, then moved to `Songbook/Deleted`), `chord-bass` (build 599, third round, played live; he heard the files: the
   whistle is gone, the level may be low), `noise-snare` **and a test take of his real muted hits** (nothing more
   can be tuned without it), `dyn-eq`, `dyn-eq-line`, `hall-reverb`, `studio-delay`, `fx-width`, `one-wedge`,
   `scarlett-48v-mute`, `harmony-key-knob`, `rig-wifi-gig`, `phone-feed`, `power-draw`, `amp-mic-capture` (low
@@ -435,14 +441,15 @@ was ticked Worked.
   W1's own window. The other half, a real recording, passed on build 599 (18 files, every one the same length).
 - **The spare drive** is not set up on the W1 (`docs/spare-drive.md`), and `docs/linux-setup.md` Part D's
   acceptance tests were never run as one sitting, though most of their parts have been done one by one.
-- Ultimate Guitar cases not tried on the real site: a song with no capo, a flat key, a song with tab blocks.
+- (Ultimate Guitar on the real site: done. Twelve awkward songs were looked at with their words masked and five
+  imported for real on build 611; capo or none, flat keys, tab riffs, chord shapes all read right.)
 - The phone feed's routing line in the report ("S/PDIF out plays PCM 9 and 10"), not yet looked for.
 
 **Known small flaws, none mended, none urgent:**
 
-- Songbook: a repeat mark such as "x4" on a chord line is drawn in the chords' colour, as if it were a chord.
-  The place to mend it is where `ChordBook` decides what on a chord line is a chord; add a made-up song to the
-  checks (part `book`).
+- Songbook: header lines from the site ("Capo 2", "Tuning: ...") stay as plain words at the top of a chart. (The
+  "x4" coloured as a chord was mended in build 611; a line of riff notes with no chord, over the words, keeps its
+  place since the build after 611.)
 - Songbook, three things assumed and never answered by Tom: a tap of PAGE is page down (not "start the scroll");
   gig mode refuses only delete, a backup import and "Its own sounds"; Full screen hides the warning chips on the
   tablet. Ask before changing any.

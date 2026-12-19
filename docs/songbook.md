@@ -181,6 +181,8 @@ and a restore brings it back.
   read rightly. Five things drew badly and are mended, each with a check on a made-up song: a repeat mark coloured as
   a chord; a line with a chord in round brackets drawn as words; tablature drawn as words, with the chords over it laid
   onto its first string; chord shape lists losing their columns; and a chord line with a note in it drawn as words.
+  A sixth was mended after build 611: a line of notes with no chord in it ("Riff 1 ... Riff 1"), over the words, lost
+  its columns; it is now written into the words as `[*Riff 1]` notes, like the fifth.
   **Tom has not looked at these on the tablet yet.**
 - Auto scroll, the PAGE switch and song loading are checked by the self-test, not yet by Tom at a gig.
 
@@ -215,7 +217,9 @@ and a restore brings it back.
   (`[ch]G[/ch]`) and wraps lines that belong together in `[tab] ... [/tab]`. A `[tab]` block that holds a string of
   tablature (`chords::isTabLine`) is written inside `{sot}` / `{eot}`, every line of it, a heading inside it put before.
   A line with marked chords that is not a plain line of chords (words among them) is written the ChordPro way into the
-  words under it, `[A7]` and `[*Riff 1 x2]`, at the site's columns. **Every other line is kept exactly as the site wrote
+  words under it, `[A7]` and `[*Riff 1 x2]`, at the site's columns. So is a line with no marked chord that is a line
+  of notes over a line of words: told from words by a gap of three spaces or more in it (or up to three notes set
+  in four spaces or more), at most eight words, and a line of words straight under it. **Every other line is kept exactly as the site wrote
   it, column for column** (a check). What the look at twelve real songs found is in the checks' made-up song; to look
   again, fetch pages on the W1 and mask every letter of the lines that have no `[ch]` before reading them anywhere else.
 - A part of a line handed to the page is `[above, words]`, or `[above, words, 1]` when what is above is no chord (a
