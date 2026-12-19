@@ -572,9 +572,10 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
 .param.hue label { border-left: 5px solid var(--chain); padding-left: 6px; }
 @media (max-width: 520px) { .rec-button { width: 108px; height: 108px; font-size: 17px; } .rec-clock { font-size: 32px; } .tab { font-size: 11px; padding-left: 0; padding-right: 0; } }
 
-/* ---- the EQ curve (eq-curve.js): a graph that is dragged, never scrolled, and the picked band's sliders under it */
+/* ---- the EQ curve (eq-curve.js): a graph whose points are dragged (a finger away from every point scrolls the page up
+   and down), and the picked band's sliders under it */
 .eq-box { position: relative; height: clamp(230px, 42vh, 420px); background: #0c1014; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.eq-svg { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.eq-svg { display: block; width: 100%; height: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: crosshair; }
 .eq-grid line { stroke: #1c242d; stroke-width: 1; } .eq-grid line.zero { stroke: #3a4755; }
 .eq-grid text { fill: #6b7786; font-size: 11px; font-variant-numeric: tabular-nums; }
 /* the live picture (RTA): the slow picture a filled shape that fades towards the bottom, the quick one a thin bright line, the peak a faint one */
@@ -598,9 +599,16 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
 .eq-readout .eq-pick.adj-on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .eq-chip { display: inline-flex; align-items: center; gap: 6px; }
 .eq-bands .chip { padding: 6px 12px; }
-.eq-band { display: flex; flex-direction: column; gap: 10px; }
+/* The picked band's knobs in a row (19 Dec 2026, Tom: knobs, not sliders, on a touch screen); Dyn's knobs a row under them */
+.eq-band { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 4px 6px; }
+.eq-band > .hint { flex: 1 1 100%; }
+.eq-knob { --ink: #9aa6b4; --ink2: var(--fg); display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 72px; }
+.eq-knob.gk .gk-dial { --d: clamp(58px, 7vw, 84px); }
+.eq-knob .gk-cap { color: var(--muted); } .eq-knob .gk-val { color: var(--fg); font-size: 14px; }
 .eq-rta { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
-@media (orientation: landscape) and (max-height: 520px) { .eq-box { height: clamp(190px, 62vh, 300px); } }
+/* A phone on its side: vh is the screen with the browser's address bar hidden, so 62vh filled nearly all the room under
+   the top bar (Tom's phone, 19 Dec 2026). svh is the room with the bar showing: the graph leaves a strip to scroll by. */
+@media (orientation: landscape) and (max-height: 520px) { .eq-box { height: clamp(190px, 62vh, 300px); height: clamp(160px, 50svh, 300px); } }
 .eq-wrap { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .eq-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .pane-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }

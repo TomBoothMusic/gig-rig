@@ -1132,8 +1132,26 @@ GR.go = (tab, home) =>
     GR.render();
 };
 
-/** Builds the screen now showing again. Put off while a finger is on a slider or the keyboard is in a box. */
+/** Builds the screen now showing again. Put off while a finger is on a slider, the keyboard is in a box, or the page is
+    being scrolled by a finger or is still gliding after one (Tom, 19 Dec 2026: on his phone the EQ page jumped and stuck,
+    because the rig's news built the screen again under his finger and stopped each glide dead). */
 let renderOwed = false;
+let fingerOnPage = false, scrolledAt = -1e9, owedSoon = 0;
+const scrolling = () => fingerOnPage || performance.now() - scrolledAt < 200;
+const renderOwedSoon = () =>
+{
+    clearTimeout (owedSoon);
+    owedSoon = setTimeout (() => { if (renderOwed && GR.dragging === 0 && ! scrolling()) GR.render(); else if (renderOwed && ! fingerOnPage) renderOwedSoon(); }, 250);
+};
+GR.watchScrolling = (main) =>
+{
+    main.addEventListener ('touchstart', () => { fingerOnPage = true; }, { passive: true });
+    const lift = (ev) => { if (ev.touches.length === 0) { fingerOnPage = false; renderOwedSoon(); } };
+    main.addEventListener ('touchend', lift, { passive: true });
+    main.addEventListener ('touchcancel', lift, { passive: true });
+    // (capture: a scroll inside the page, such as the full screen EQ's own column, does not bubble up to it)
+    main.addEventListener ('scroll', () => { scrolledAt = performance.now(); renderOwedSoon(); }, { passive: true, capture: true });
+};
 
 GR.render = (force) =>
 {
@@ -1149,7 +1167,7 @@ GR.render = (force) =>
                    && ((document.activeElement.tagName === 'INPUT' && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox')
                        || document.activeElement.tagName === 'TEXTAREA');
 
-    if (! force && (GR.dragging > 0 || typing)) { renderOwed = true; return; }
+    if (! force && (GR.dragging > 0 || typing || scrolling())) { renderOwed = true; return; }
     renderOwed = false;
 
     if (GR.gigOn() && gigClosed.includes (GR.ui.tab)) GR.ui.tab = 'looper';     // gig mode switched on with Build or Switches open
@@ -1161,7 +1179,7 @@ GR.render = (force) =>
     GR.adjScope ('main');
 
     const top = main.scrollTop;
-    const sides = [...main.querySelectorAll ('[data-keep-scroll]')].map ((e) => [e.dataset.keepScroll, e.scrollLeft]);
+    const sides = [...main.querySelectorAll ('[data-keep-scroll]')].map ((e) => [e.dataset.keepScroll, e.scrollLeft, e.scrollTop]);
     GR.onLive = null;
     const root = h ('div', { class: 'screen screen-' + GR.ui.tab });
     root.append = (...kids) => kids.flat (Infinity).forEach ((k) => { if (k !== null && k !== undefined && k !== false) Element.prototype.append.call (root, k); });    // a screen may hand over nothing, or a list
@@ -1181,7 +1199,7 @@ GR.render = (force) =>
     // crept down a little at every press). A screen's live lines (the page turner's last message, the break music's line)
     // are drawn empty and filled by the live tick; put back before that, the page sat one line too high and then moved.
     main.scrollTop = top;
-    sides.forEach (([k, x]) => { const e = main.querySelector ('[data-keep-scroll="' + k + '"]'); if (e) e.scrollLeft = x; });
+    sides.forEach (([k, x, y]) => { const e = main.querySelector ('[data-keep-scroll="' + k + '"]'); if (e) { e.scrollLeft = x; e.scrollTop = y; } });
 };
 
 // The carry lock (docs/carry-lock.md): while the rig is locked, one dim amber screen covers the page, says so in huge letters,
@@ -1468,6 +1486,7 @@ GR.start = () =>
     // a restart would leave the board's switches doing nothing on stage (12 Dec 2026).
     if (GR.ui.tab === 'switches') GR.ui.tab = 'looper';
     frame();
+    GR.watchScrolling (document.getElementById ('main'));
     document.getElementById ('main').append (h ('p', { class: 'hint pad', text: 'Asking the rig…' }));
     setInterval (askPicking, 1000);
     loop();
