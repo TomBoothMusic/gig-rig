@@ -447,9 +447,9 @@ was ticked Worked.
 
 **Known small flaws, none mended, none urgent:**
 
-- Songbook: a line of notes with no chord on it, above the words ("Riff 1 ... Riff 1"), is drawn as plain
-  words and loses its columns. Header lines ("Capo 2", "Tuning: ...") stay as plain words at the top. (The "x4"
-  coloured as a chord was mended in build 611.)
+- Songbook: header lines from the site ("Capo 2", "Tuning: ...") stay as plain words at the top of a chart. (The
+  "x4" coloured as a chord was mended in build 611; a line of riff notes with no chord, over the words, keeps its
+  place since the build after 611.)
 - Songbook, three things assumed and never answered by Tom: a tap of PAGE is page down (not "start the scroll");
   gig mode refuses only delete, a backup import and "Its own sounds"; Full screen hides the warning chips on the
   tablet. Ask before changing any.
