@@ -370,8 +370,8 @@ const chainPage = (items, picked, pick) =>
                 icon (it.ico), h ('span', { text: it.label }), it.on === undefined ? null : h ('i', { class: 'rail-led' })))),
         paneOf (items[picked]));
 
-/** The picked item's page. An EQ's picked band and its Freq / Gain / Q buttons go up beside the page's title (Tom, 14 Dec 2026:
-    one row less to scroll on the board's screen); a narrow screen wraps them under it. Not while the EQ fills the screen. */
+/** The picked item's page. (Until 21 Dec 2026 an EQ's Freq / Gain / Q buttons went up beside the page's title, Tom 14 Dec 2026:
+    one row less to scroll on the board's screen; they are gone, but a page that still has an .eq-readout gets it there.) */
 const paneOf = (it) =>
 {
     const body = it.build();

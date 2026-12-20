@@ -659,16 +659,16 @@ the recording mix.
   its travel (20 Hz, 20 kHz) is off and is drawn faint.
 - **Tap a point twice** to put it back: a band to no boost or cut, a cut to off. **Flat** does
   that for every point at once, after asking.
-- **Under the graph** the picked band has knobs in a row: Freq, Gain, and Q for the
-  bells (higher is narrower), and a bell's Dyn knobs in a row under them. Drag a knob up or to
+- **Above the graph** the picked band has knobs in a row: Freq, Gain, and Q for the
+  bells (higher is narrower); a bell's Dyn knobs are in a row under the graph, apart from them (Tom, 21 Dec 2026; they were
+  all under the graph before). Drag a knob up or to
   the right to turn it up; two quick taps put it back. Sliders until 19 Dec 2026 (Tom: "knobs
   would probably be easier to use and navigate than sliders on a touch screen"); a row of knobs
   is short enough for a phone on its side, even in Full. The row of names (HPF, LS, B1 to B6, HS, LPF) picks a band without touching the graph.
   Since 14 Dec 2026 (Tom's look round on the W1, to save the board's screen a scroll) that row sits at the top, between
   **EQ on** and **Flat** / **Full**, on any screen 900 points wide or more; on a phone or an upright tablet it has a line of
-  its own just under them, above the graph. The picked band's name and its **Freq**, **Gain** and **Q** buttons (the numbers
-  above the graph, which hand the Adjust knob one of them) sit in the page's title row, to the right of the EQ's name; a narrow
-  screen puts them under the name. In Full they stay above the graph.
+  its own just under them, above the knobs. The **Freq**, **Gain** and **Q** buttons that stood above the graph from 9 to 21 Dec
+  2026 are gone (Tom: they overlapped the graph on his phone, and the knobs above the graph now do their job).
 - **Two fingers on the graph set the picked bell's Q** (Tom's ask, 28 Nov 2026): spread them
   apart for wider, squeeze them together for narrower. The first finger may be holding the point
   or both may be anywhere on the graph. It suits a phone on its side and bigger screens; with a
@@ -676,10 +676,9 @@ the recording mix.
   graph does the same.
 - **One finger and the Adjust knob** (Tom's ask, 9 Dec 2026): touching or dragging a point hands
   that band's **Q** to the Adjust knob (a cut has no Q, so its Freq). Drag the point for Freq and
-  Gain, then turn Adjust for its width; push for fine steps. The three figures above the graph (Freq, Gain, Q) are buttons
-  for the knob: touch one and the knob has it, and it stays on that setting for every point touched
-  after, until another is touched. The one the knob has is lit. They are there because on the board's
-  own screen the knobs are below the graph, out of sight without scrolling. This is the way on a screen that
+  Gain, then turn Adjust for its width; push for fine steps. Touch the Freq, Gain or Q knob above the graph and the Adjust
+  knob has it, and it stays on that setting for every point touched after, until another is touched. The one the knob has
+  is lit. They are above the graph so that the board's own screen has them without scrolling. This is the way on a screen that
   takes only one finger at a time, which the board's own screen may be: **nothing on the page
   needs two fingers**, and anything new that uses two must have a one-finger or Adjust way too.
 - **RTA**, the live picture of the sound (channels and outputs): the blue shape behind the curve shows how

@@ -654,7 +654,8 @@ GR.eqCurve = (key, block, o, rta) =>
 
     // Both keep their place when the screen is built again (the full EQ scrolls inside itself, not the page: Tom, 19 Dec 2026,
     // its column jumped back to the top at every news from the rig).
-    return h ('div', { class: 'eq-wrap' + (full ? ' eq-full' : ''), 'data-eq': key, 'data-keep-scroll': 'eq-wrap ' + key },
+    const sideless = ! dynEls.length && ! rta;
+    return h ('div', { class: 'eq-wrap' + (full ? ' eq-full' : '') + (sideless ? ' sideless' : ''), 'data-eq': key, 'data-keep-scroll': 'eq-wrap ' + key },
         h ('div', { class: 'row between wrap eq-head' },
             full && o.name ? h ('b', { class: 'eq-title', text: o.name + ' EQ' }) : null,
             h ('label', { class: 'inline' }, block.on ? 'EQ on' : 'EQ off', GR.toggle (block.on, (on) => { block.on = on; o.setOn (on); GR.render(); }, 'EQ')),
@@ -664,11 +665,12 @@ GR.eqCurve = (key, block, o, rta) =>
             h ('span', { class: 'row eq-acts' },
                 h ('button', { class: 'btn', onclick: flat }, 'Flat'),
                 h ('button', { class: 'btn eq-pop' + (full ? ' on' : ''), 'aria-label': full ? 'Close the full screen EQ' : 'Show this EQ full screen', onclick: () => setFull (! full) }, full ? 'Close' : 'Full'))),
-        readout,
+        // The picked band's Freq, Gain and Q knobs sit above the graph (Tom, 21 Dec 2026: the Freq / Gain / Q buttons that
+        // were here overlapped the graph, and with knobs they are not needed: touch a knob and the Adjust knob has it). The
+        // knobs are in reach without scrolling on the board's screen, and the band's EQ sits apart from its dynamics below.
+        h ('div', { class: 'eq-band eq-top' }, freqEl, gainEl, qEl),
         box,
         h ('div', { class: 'eq-side', 'data-keep-scroll': 'eq-side ' + key },
-            h ('div', { class: 'eq-band' },
-                freqEl, gainEl, qEl),
             dynEls.length ? h ('div', { class: 'eq-band eq-dyn-band' }, h ('span', { class: 'hint', text: 'Dyn' }), ...dynEls, ...dynAll) : null,
             rta ? h ('div', { class: 'eq-rta' },
                 h ('span', { class: 'hint', text: 'RTA' }),

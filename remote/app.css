@@ -607,6 +607,7 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
 /* The picked band's knobs in a row (19 Dec 2026, Tom: knobs, not sliders, on a touch screen); Dyn's knobs a row under them */
 .eq-band { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 4px 6px; }
 .eq-band > .hint { flex: 1 1 100%; }
+.eq-top { justify-content: space-around; gap: 4px 6px; max-width: 460px; width: 100%; align-self: center; }
 .eq-knob { --ink: #9aa6b4; --ink2: var(--fg); display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 72px; }
 .eq-knob.gk .gk-dial { --d: clamp(58px, 7vw, 84px); }
 .eq-knob .gk-cap { color: var(--muted); } .eq-knob .gk-val { color: var(--fg); font-size: 14px; }
@@ -635,7 +636,11 @@ fieldset.plain { border: 0; margin: 0; padding: 0; display: flex; flex-direction
    under the toast's level only in that a toast is short; the tuner's strobe and the lock screen still cover it. */
 .eq-wrap.eq-full { position: fixed; inset: 0; z-index: 40; background: var(--bg); padding: max(10px, env(safe-area-inset-top, 0px)) 12px max(10px, env(safe-area-inset-bottom, 0px));
                    display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 30%); grid-template-rows: auto auto minmax(0, 1fr); gap: 8px 14px; }
-.eq-full .eq-head, .eq-full .eq-readout { grid-column: 1 / -1; }
+.eq-full .eq-head, .eq-full .eq-top { grid-column: 1 / -1; }
+.eq-full.sideless .eq-box { grid-column: 1 / -1; }
+/* Upright or on a phone's side, Full is one column that scrolls: nothing in it may be squeezed under the next (Tom's
+   phone, 21 Dec 2026: the Freq / Gain / Q row was pressed into the top of the graph). */
+.eq-wrap.eq-full > * { flex-shrink: 0; }
 .eq-full .eq-box { grid-column: 1; grid-row: 3; height: auto; min-height: 0; }
 .eq-full .eq-side { grid-column: 2; grid-row: 3; overflow-y: auto; }
 .eq-full .eq-bands .chip { padding: 10px 14px; font-size: 16px; }
