@@ -266,7 +266,10 @@ summary { cursor: pointer; color: var(--muted); }
 .pane .blocks.solo .block-name b { display: none; }
 @media (min-width: 760px) { .chain-page { grid-template-columns: 96px minmax(0, 1fr); gap: 16px; } .rail-item { font-size: 12px; } }
 @media (max-width: 520px) { .chain-page { grid-template-columns: 66px minmax(0, 1fr); gap: 8px; } .pane { padding: 10px; } .pane .g1176 { zoom: .7; } .rail-item { font-size: 10px; }
-    .btn.back { padding: 8px 10px; } .btn.step { min-width: 40px; } .page-head { gap: 6px; } }
+    .btn.back { padding: 8px 10px; } .btn.step { min-width: 40px; } .page-head { gap: 6px; }
+    /* An upright phone (Tom, 21 Dec 2026: a switch's name was squeezed to a letter a line between the way back and Feet: Pick,
+       ◄ ►). The name keeps its own width; when the buttons on the right do not fit beside it they take a line of their own. */
+    .page-head { flex-wrap: wrap; row-gap: 8px; } .page-title { flex: 1 1 auto; } .page-head > .row { margin-left: auto; } }
 @media (orientation: landscape) and (max-height: 520px) { .chain-page { grid-template-columns: 118px minmax(0, 1fr); } .rail-item { min-height: 44px; flex-direction: row; gap: 6px; margin-bottom: 6px; } .rail-item:not(:last-child)::after { height: 7px; } .ico { width: 18px; height: 18px; flex: none; } }
 
 /* ---- effects: the pedalboard */
