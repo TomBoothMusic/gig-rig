@@ -269,7 +269,10 @@ summary { cursor: pointer; color: var(--muted); }
     .btn.back { padding: 8px 10px; } .btn.step { min-width: 40px; } .page-head { gap: 6px; }
     /* An upright phone (Tom, 21 Dec 2026: a switch's name was squeezed to a letter a line between the way back and Feet: Pick,
        ◄ ►). The name keeps its own width; when the buttons on the right do not fit beside it they take a line of their own. */
-    .page-head { flex-wrap: wrap; row-gap: 8px; } .page-title { flex: 1 1 auto; } .page-head > .row { margin-left: auto; } }
+    .page-head { flex-wrap: wrap; row-gap: 8px; } .page-title { flex: 1 1 auto; } .page-head > .row { margin-left: auto; gap: 6px; }
+    /* and the buttons beside it a little smaller, still a finger wide (Tom, the same day) */
+    .page-head .btn.back { padding: 8px; font-size: 15px; } .page-head .btn.step { min-width: 38px; }
+    .page-head .feet-chip { padding: 6px 8px; font-size: 13px; } }
 @media (orientation: landscape) and (max-height: 520px) { .chain-page { grid-template-columns: 118px minmax(0, 1fr); } .rail-item { min-height: 44px; flex-direction: row; gap: 6px; margin-bottom: 6px; } .rail-item:not(:last-child)::after { height: 7px; } .ico { width: 18px; height: 18px; flex: none; } }
 
 /* ---- effects: the pedalboard */
