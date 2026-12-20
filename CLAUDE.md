@@ -119,6 +119,13 @@ Real audio and MIDI are proven only on Tom's hardware.
   `input`): never answer them for another address and never keep, log or put the password in the state. Same rule for Tom's override buttons
   `wifi.hotspot` (a 4-hour `try`, comes back by itself) and `wifi.home` (`seek-home`: **leaves the hotspot only if the home Wi-Fi is seen and joins;
   otherwise the hotspot comes straight back**, Tom: never strand the tablet at a gig).
+- **The tablet app** (Tom, 20 Dec 2026; `docs/tablet-app.md`; **not tried on his tablet until he says so**): Chrome installs the page as an app
+  (no browser bar, `display: fullscreen`) only from a secure address, so `linux/rig-https.sh setup` puts nginx on 443 in front of port 8080 with
+  the rig's own certificate authority (name-constrained to private addresses, `rig` and `.local`; works offline). **Its five rules are at the top
+  of the script: never weaken them.** nginx marks every request `X-GigRig-Via`, and **a marked request is never this computer's own screen**
+  (`RemoteServer::isThisComputer`). `remote/sw.js` (registered only over https, never on the board) fetches every page file from the rig first and
+  keeps a copy only to open the **demo** with an amber DEMO bar when the rig can not be reached (Tom: show friends; it reopens the real rig by
+  itself). A new script in `remote/index.html` goes in `sw.js`'s `FILES` too (a check). In plain Chrome a touch asks for full screen.
 - **Looking live** (Tom's idea, 9 Dec 2026): a Claude session on the rig itself runs `linux/spike-look.sh` (looks only; `--deep` with sudo adds the kernel's stall detector and a trace) while the app plays. The brief, what may be tried live and each way back: `docs/health-warning.md`, "Looking live on the rig computer". One change at a time; nothing is a fix until it is in a script or the app, through a pull request.
 - **The board's screen** (the Newhaven 10.1 inch, 1024 x 600, mounted turned round; 15 Dec 2026): `linux/board-screen.sh --on-start`
   turns its picture and touch upside down (`xrandr`, `xinput map-to-output`, again at each log-in and plug-in), opens the page only on

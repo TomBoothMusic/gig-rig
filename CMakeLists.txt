@@ -100,7 +100,12 @@ juce_add_binary_data(GigRigData SOURCES
     remote/gear.js
     remote/boardcheck.js
     remote/book.js
-    remote/demo-data.js)
+    remote/demo-data.js
+    # The tablet app (docs/tablet-app.md): its description, its helper and its icon.
+    remote/manifest.webmanifest
+    remote/sw.js
+    remote/icon-192.png
+    remote/icon-512.png)
 
 # ---------------------------------------------------------------------------
 # The app. Stage 0 was a device check; stage 1 adds the audio engine with

@@ -34,6 +34,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .beat i { width: 10px; height: 10px; border-radius: 50%; background: var(--raise); }
 .beat i.on { background: var(--play); } .beat i.one { background: var(--accent); }
 .banner { grid-area: banner; background: var(--bad); color: #fff; padding: 8px var(--gut-r) 8px var(--gut-l); font-weight: 600; }
+.banner.demo-banner { background: #e0a020; color: #111; }     /* the tablet app's DEMO with no rig (docs/tablet-app.md) */
 main { grid-area: main; overflow-y: auto; overflow-x: hidden; min-height: 0; -webkit-overflow-scrolling: touch; }
 .screen { padding: 12px var(--gut-r) 24px var(--gut-l); display: flex; flex-direction: column; gap: 12px; max-width: 1100px; margin: 0 auto; }
 .screen-mixer, .screen-looper { max-width: none; }
