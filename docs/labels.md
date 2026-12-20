@@ -308,6 +308,8 @@ Added 1 Dec 2026 with the Order, Drive and Switches pages. The words saved in so
 | **Held** | Under an action: it lasts only while the switch is held down. |
 | **Song's own**, **Default's**, **None saved** | Where the switches shown came from. **Changed, not saved**: changed since, and not in the song yet. |
 | **Save as default**, **Use default** | The switches as they are now become the default's; take the song's own out so it follows the default. |
+| **Stomp** (21 Dec 2026) | The stomp's own sound, drawn like a drum module. **Sound**: **Classic**, **Tight**, **Deep** or **Rec:** a recording of your own. **DRUM**: Pitch, Length, Click, Width, Touch. **EQ**: **Low** (thump), **Mid** with its **Freq** (150 to 800 Hz, the cardboard), **High** (beater). **DYN**: **Punch** (holds the hit, brings the ring up). **OUT**: **Level**. **TAP**: plays one kick. |
+| **Use for this song**, **Use for every song**, **Song: none** | The stomp preset in use goes in the loaded song (or every song without its own); none takes the song's own out. |
 
 ## The Switches screen (12 Dec 2026)
 

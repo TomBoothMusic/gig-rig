@@ -5,6 +5,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "AudioEngine.h"
+#include "StompSound.h"
 #include "Style.h"
 
 namespace gigrig
@@ -30,7 +31,7 @@ class KickPadPanel final : public juce::Component,
 {
     int shownLayout = -1;       // the input layout the socket names were last written for (src/InputPatch.h)
 public:
-    explicit KickPadPanel (AudioEngine&);
+    KickPadPanel (AudioEngine&, StompSound&);
     ~KickPadPanel() override;
 
     void resized() override;
@@ -43,15 +44,18 @@ public:
         controller among the outputs, so the two levels of the board's pad can be sent to it. */
     void midiOpened();
 
+    /** The stomp's sound changed elsewhere (the page's Stomp screen, a song, a preset): the controls follow within a tenth of a second. */
+    void stompChanged() noexcept                { stompMoved = true; }
+
 private:
     void timerCallback() override;
     void refreshSounds();
-    void chooseSound (const juce::String& fileName);
     void loadSettings();
+    void showSettings();
     void saveSettings();
-    static juce::File settingsFile();
 
     AudioEngine& engine;
+    StompSound& stomp;
 
     StatusRow status;
     juce::Label help, levelLabel, touchLabel, clickLabel, pitchLabel, lengthLabel, widthLabel, soundLabel, returnLabel, piezoLabel, piezoFromLabel, piezoFullLabel, boardFromLabel, boardFullLabel, boardNote, graphHeading, logHeading;
@@ -68,7 +72,7 @@ private:
     juce::String shownStatus, shownReport, soundNote;
     juce::StringArray soundFiles;
     int copiedTicks = 0, soundScanTicks = 0;
-    bool loading = false;
+    bool loading = false, stompMoved = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (KickPadPanel)
 };

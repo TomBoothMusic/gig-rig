@@ -6,6 +6,7 @@
  *   Order     which place each effect has in the chain: tap one, then tap its new place.
  *   Drive     the chain's drives on and off, and the drive preset swapped in one tap.
  *   Amp       which amp model the chain's amp plays (Tom's Dream '65 captures), one tap each.
+ *   Stomp     the stomp box's own sound (remote/stomp.js), the same on every chain.
  *   Switches  opens the Switches screen (switches.js, 12 Dec 2026), where every switch's job is set,
  *             looper and effects together; this file keeps the effect rows' words and picks for it.
  *
@@ -54,6 +55,7 @@ GR.fxNavs = (c) =>
         nav ('Order', chain.slots.length + ' FX', { kind: 'order' }, chainColour (c)),
         nav ('Drive', drives.length ? drives.map ((x) => GR.shortName (GR.typeOf (x.type).name) + (x.on ? '' : ' off')).join (' · ') : 'None', { kind: 'drive' }, chainColour (c)),
         amps.length ? nav ('Amp', amps.map ((x) => ampLabel (modelOf (x)).label + (x.on ? '' : ' off')).join (' · '), { kind: 'amp' }, chainColour (c)) : null,
+        (s.stomp || {}).there ? nav ('Stomp', (s.stomp.rec ? 'Rec' : (s.stomp.voices || [])[s.stomp.voice] || '') + (s.stomp.preset ? ' · ' + s.stomp.preset : ''), { kind: 'stomp' }, '#c08cff') : null,
         hue (h ('button', { class: 'bnav', onclick: () => GR.openSwitches() }, h ('b', { text: 'Switches' }),
             h ('small', { text: (rows.length ? rows.length + ' FX jobs' : 'No FX jobs') + (GR.looperOff() ? ' · no looper' : '') }), h ('span', { class: 'bnav-go', text: '›' })), switchColour()));
 };
@@ -336,6 +338,7 @@ GR.fxView = (root, c) =>
     if (v.kind === 'order')                       orderPage (root, c);
     else if (v.kind === 'drive')                  drivePage (root, c);
     else if (v.kind === 'amp')                    ampPage (root, c);
+    else if (v.kind === 'stomp' && GR.stompPage)  GR.stompPage (root);
     else { GR.ui.fxView = null; return false; }
     return true;
 };

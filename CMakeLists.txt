@@ -96,6 +96,7 @@ juce_add_binary_data(GigRigData SOURCES
     remote/eq-curve.js
     remote/builder.js
     remote/fxpages.js
+    remote/stomp.js
     remote/switches.js
     remote/gear.js
     remote/boardcheck.js
@@ -149,6 +150,7 @@ target_sources(GigRig PRIVATE
     src/ExpressionSelfTest.cpp
     src/GlitchWatch.cpp
     src/KickPad.cpp
+    src/StompSound.cpp
     src/KickPadPanel.cpp
     src/KickPadSelfTest.cpp
     src/LatencyProbe.cpp

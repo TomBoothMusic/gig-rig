@@ -2059,3 +2059,37 @@ html:not(.book-full) .bk-bar { padding-top: 6px; }
 .bk-setrow { display: flex; align-items: center; gap: 6px; padding: 4px 8px; }
 .bk-num { color: var(--muted); min-width: 1.6em; text-align: right; font-variant-numeric: tabular-nums; }
 .bk-stars { flex: none; color: var(--accent); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ---- the Stomp page (remote/stomp.js): one drum module in a rack, black anodised with white printing ---- */
+.sd-face { position: relative; margin: 8px 0 12px; padding: 12px 54px 14px; border-radius: 6px;
+    background: linear-gradient(180deg, #2a2a30 0%, #18181c 55%, #111114 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 -2px 0 rgba(0,0,0,.6), 0 3px 10px rgba(0,0,0,.5); color: #e9e6f0; }
+.sd-ear { position: absolute; top: 0; bottom: 0; width: 38px; background: linear-gradient(90deg, #3a3a40, #222226); }
+.sd-ear.l { left: 0; border-radius: 6px 0 0 6px; } .sd-ear.r { right: 0; border-radius: 0 6px 6px 0; }
+.sd-ear::before, .sd-ear::after { content: ''; position: absolute; left: 11px; width: 16px; height: 9px; border-radius: 5px; background: #0b0b0d;
+    box-shadow: inset 0 1px 2px #000, 0 1px 0 rgba(255,255,255,.08); }
+.sd-ear::before { top: 16%; } .sd-ear::after { bottom: 16%; }
+.sd-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,.14); }
+.sd-name { font-family: 'Desk', inherit; letter-spacing: .18em; font-size: 1.15em; }
+.sd-sub { font-size: .7em; letter-spacing: .2em; opacity: .65; }
+.sd-window { display: flex; align-items: center; gap: 8px; margin-left: auto; padding: 4px 8px; border-radius: 4px; background: #0a0c0a;
+    box-shadow: inset 0 2px 4px #000; }
+.sd-wlabel { font-size: .65em; letter-spacing: .15em; color: #c08cff; }
+.sd-window select { background: transparent; color: #d9c4ff; border: 0; font: inherit; font-size: 1em; min-width: 9em; }
+.sd-window select option { background: #111; }
+.sd-led { width: 10px; height: 10px; border-radius: 50%; background: #3b2a4d; box-shadow: inset 0 1px 2px #000; }
+.sd-led.on { background: #d7b4ff; box-shadow: 0 0 8px #c08cff, inset 0 -1px 2px rgba(0,0,0,.3); }
+.sd-body { display: flex; flex-wrap: wrap; gap: 10px 18px; padding-top: 10px; align-items: stretch; }
+.sd-group { display: flex; flex-direction: column; gap: 4px; padding: 0 4px; }
+.sd-group + .sd-group { border-left: 1px solid rgba(255,255,255,.1); padding-left: 14px; }
+.sd-glabel { font-size: .65em; letter-spacing: .25em; opacity: .7; }
+.sd-knobs { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-end; }
+.sd-face .gk-cap, .sd-face .gk-val { color: #e9e6f0; }
+.sd-outrow { display: flex; align-items: stretch; gap: 14px; height: 200px; }
+.sd-fader { height: 100%; width: 64px; flex: none; }
+.sd-outrow .sd-pad { align-self: center; }
+.sd-pad { width: 86px; height: 86px; border-radius: 50%; border: 0; cursor: pointer; touch-action: none;
+    background: radial-gradient(circle at 45% 38%, #4a4a50, #1c1c20 70%); box-shadow: inset 0 2px 6px rgba(255,255,255,.08), inset 0 -4px 10px #000, 0 0 0 3px #2c2c32, 0 0 0 4px #c08cff55;
+    color: #c08cff; font-weight: 700; letter-spacing: .2em; }
+.sd-pad.hit { background: radial-gradient(circle at 45% 38%, #6b4f8f, #2a1f38 70%); box-shadow: 0 0 14px #c08cff, inset 0 -2px 6px #000; }
+@media (max-width: 600px) { .sd-face { padding: 10px 40px 12px; } .sd-ear { width: 28px; } .sd-ear::before, .sd-ear::after { left: 6px; } .sd-group + .sd-group { border-left: 0; padding-left: 4px; } }

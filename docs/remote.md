@@ -915,6 +915,12 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `exp.learn` | Starts learning the expression pedal (rock it, click its toe switch). Refused on a rig with no pedal input |
 | `exp.done` | Ends Learn and keeps what it found; answers with the line in `note`. Refused when Learn is not running |
 | `exp.swap`, `exp.forget` | Turns the pedal's heel and toe round; forgets the pedal and its toe switch. Both saved. Refused while learning or with no pedal |
+| `stomp.set` | `key` (a knob of state `stomp.knobs`: `level`, `touch`, `click`, `pitch`, `length`, `width`, `low`, `mid`, `midhz`, `high`, `punch`) and `value`: the Stomp page (docs/kick-pad.md, "The Stomp page") |
+| `stomp.voice` | `voice` (0 Classic, 1 Tight, 2 Deep): the stomp's built-in sound, with its own Pitch, Length, Click and Width |
+| `stomp.rec` | `name`: a recording in the Kick sounds folder plays instead (empty = the built-in sound). A name only, never a path |
+| `stomp.hit` | `strength` (1 to 127): the TAP pad plays one kick |
+| `stomp.save`, `stomp.load` | `name`: saves the stomp as it is now as a Stomp preset, or loads one. Save is refused in gig mode |
+| `stomp.song` | `name` (a Stomp preset, or empty), `default`: writes `stomp =` in the loaded song (or Default sounds) and loads it. Refused in gig mode |
 | `rig.off` | `sure` (must be true): shuts the rig computer down (above, "Shut down"). Refused while recording and on any computer but the Linux rig |
 | `break.play` | `name` (a mix from the state's `breakMusic.mixes`; left out = the last one), `fromStart` |
 | `break.stop`, `break.up`, `break.down` | |

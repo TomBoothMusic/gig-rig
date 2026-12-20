@@ -1,5 +1,7 @@
 #include "AudioEngine.h"
 #include "KickPad.h"
+#include "StompSound.h"
+#include "SongBook.h"
 #include "PadMessages.h"
 
 #include <cmath>
@@ -957,6 +959,116 @@ void runKickPadSelfTest (const std::function<void (bool, const juce::String&)>& 
         old.handleMidi ("Teensy MIDI", juce::MidiMessage::noteOn (channel, note, (juce::uint8) 70));
         check (peak (run (old, 0.1)) > 0.05f && old.reportText().contains ("(board)") && old.reportText().contains ("first bench program"),
                "board pad: a controller with the first bench program still plays, and the report says to load the newer one");
+    }
+
+    // ---- the Stomp page (Tom, 21 Dec 2026; docs/kick-pad.md, "The Stomp page") ----------------------------------------
+    {
+        const auto hitAt = [] (KickPad& k, int strength) { return oneHit (k, strength, 1.2); };
+
+        // Classic and all flat is the kick every build before made, also after shaping was switched on and off again.
+        KickPad before, after;
+        before.prepare (rate);
+        after.prepare (rate);
+        testSettings (before);
+        testSettings (after);
+        after.setShape ({ 6.0f, -8.0f, 300.0f, 4.0f, 0.7f });
+        hitAt (after, 100);
+        after.setShape ({});
+        after.setVoice (0);
+        run (after, 0.5);
+        check (hitAt (before, 100) == hitAt (after, 100), "stomp: Classic with the EQ flat and Punch 0 is the kick as it always was, sample for sample");
+
+        // Tight and Deep: real sounds of their own, no clipping, no NaN, ended within a second.
+        std::array<std::vector<float>, KickPad::numVoices> sounds;
+        for (int v = 0; v < KickPad::numVoices; ++v)
+        {
+            KickPad k;
+            k.prepare (rate);
+            float p, l, c, w;
+            KickPad::voiceStart (v, p, l, c, w);
+            k.setPitch (p); k.setLength (l); k.setClick (c); k.setWidth (w); k.setLevel (1.0f);
+            k.setVoice (v);
+            sounds[(size_t) v] = hitAt (k, 127);
+            const auto& x = sounds[(size_t) v];
+            check (peak (x) > 0.2f && peak (x) < 1.0f && allFinite (x) && peak (x, (size_t) (0.95 * rate)) == 0.0f,
+                   "stomp: the " + juce::String (KickPad::voiceName (v)) + " sound plays, does not clip on the hardest hit and has ended within a second");
+        }
+        const auto tail = [] (const std::vector<float>& x) { return peak (x, (size_t) (0.15 * rate), (size_t) (0.4 * rate)) / peak (x); };
+        const auto beater = [] (const std::vector<float>& x) { return band (x, 2500.0, 7000.0, 0.02) / juce::jmax (1.0e-9, band (x, 40.0, 70.0, 0.1)); };
+        check (tail (sounds[1]) < tail (sounds[0]) && tail (sounds[0]) < tail (sounds[2]), "stomp: Tight rings shorter than Classic, and Deep longer");
+        check (beater (sounds[1]) > beater (sounds[0]) && beater (sounds[2]) < beater (sounds[0]), "stomp: Tight has more beater than Classic, and Deep less");
+        check (sounds[1] != sounds[0] && sounds[2] != sounds[0], "stomp: Tight and Deep are not the Classic sound");
+
+        // The EQ does what it says, where a kick needs it.
+        KickPad flat, shaped;
+        flat.prepare (rate);
+        shaped.prepare (rate);
+        testSettings (flat);
+        testSettings (shaped);
+        const auto plain = hitAt (flat, 127);
+        shaped.setShape ({ 0.0f, -12.0f, 400.0f, 0.0f, 0.0f });
+        const auto midCut = hitAt (shaped, 127);
+        check (band (midCut, 300.0, 500.0, 0.05) < 0.5 * band (plain, 300.0, 500.0, 0.05) && level (midCut, 55.0, 0.2) > 0.8 * level (plain, 55.0, 0.2),
+               "stomp: Mid at -12 dB on 400 Hz takes out the cardboard and leaves the thump");
+        shaped.setShape ({ 6.0f, 0.0f, 350.0f, 0.0f, 0.0f });
+        const auto lowUp = hitAt (shaped, 127);
+        check (level (lowUp, 55.0, 0.2) > 1.5 * level (plain, 55.0, 0.2), "stomp: Low at +6 dB brings up the thump");
+        shaped.setShape ({ 0.0f, 0.0f, 350.0f, 6.0f, 0.0f });
+        const auto highUp = hitAt (shaped, 127);
+        check (band (highUp, 5000.0, 9000.0, 0.01) > 1.4 * band (plain, 5000.0, 9000.0, 0.01), "stomp: High at +6 dB brings up the beater");
+        check (allFinite (lowUp) && allFinite (midCut) && allFinite (highUp) && peak (lowUp, (size_t) (1.1 * rate)) == 0.0f,
+               "stomp: the EQ makes no NaN and rings out to silence after the kick");
+
+        // Punch holds the hit and brings the ring up under it.
+        shaped.setShape ({ 0.0f, 0.0f, 350.0f, 0.0f, 1.0f });
+        const auto punched = hitAt (shaped, 127);
+        const auto ring = [] (const std::vector<float>& x) { return peak (x, (size_t) (0.06 * rate), (size_t) (0.12 * rate)) / peak (x, (size_t) (0.003 * rate), (size_t) (0.02 * rate)); };
+        check (allFinite (punched) && peak (punched) < 1.5f && ring (punched) > 1.2f * ring (plain), "stomp: Punch brings the ring up against the hit, and does not run away (ring " + juce::String (ring (plain), 3) + " to " + juce::String (ring (punched), 3) + ", peak " + juce::String (peak (punched), 3) + ")");
+    }
+
+    // ---- the stomp's files: settings, presets, a song's line ----------------------------------------------------------
+    {
+        const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("GigRig stomp check " + juce::String (juce::Random::getSystemRandom().nextInt()));
+        dir.createDirectory();
+        const auto settingsFile = dir.getChildFile ("kick-pad.txt");
+
+        // A settings file from before the Stomp page reads as Classic and unshaped.
+        settingsFile.replaceWithText ("on=1\nlevel=0.70\npitch=50\nwidth=0.20\nsocket=9\n");
+        KickPad k;
+        StompSound st (k, settingsFile, dir.getChildFile ("Kick sounds"), dir.getChildFile ("Stomp presets"));
+        k.setVoice (2);
+        k.setShape ({ 3.0f, 0.0f, 350.0f, 0.0f, 0.0f });
+        st.loadSettings();
+        check (k.getVoice() == 0 && k.getShape().flat() && std::abs (k.getLevel() - 0.7f) < 1.0e-6f && k.getSocket() == 9,
+               "stomp: a settings file from before the Stomp page reads as the Classic sound with no EQ or Punch, and keeps the rest");
+
+        check (st.set ("mid", -6.0f).isEmpty() && st.set ("midhz", 2000.0f).isEmpty() && std::abs (k.getShape().midHz - 800.0f) < 1.0e-3f && st.set ("bogus", 1.0f).isNotEmpty(),
+               "stomp: a knob is kept to its range, and one it does not have is refused");
+        check (st.chooseRecording ("../secret.wav").isNotEmpty() && k.sampleName().isEmpty(), "stomp: a recording is a name in the Kick sounds folder, never a path");
+
+        check (st.pickVoice (1).isEmpty() && k.getVoice() == 1 && std::abs (k.getPitch() - 58.0f) < 1.0e-3f, "stomp: picking Tight brings its own Pitch with it");
+        check (st.savePreset ("Tight room").isEmpty() && st.presets().contains ("Tight room") && st.presetInUse() == "Tight room" && ! st.edited(),
+               "stomp: a preset saves under its name and is the one in use");
+
+        StompSound again (k, settingsFile, dir.getChildFile ("Kick sounds"), dir.getChildFile ("Stomp presets"));
+        k.setVoice (0);
+        k.setShape ({});
+        again.loadSettings();
+        check (k.getVoice() == 1 && std::abs (k.getShape().midDb + 6.0f) < 0.05f && again.presetInUse() == "Tight room",
+               "stomp: the settings file brings back the sound, the EQ and the preset's name at the next start");
+
+        st.pickVoice (2);
+        st.set ("low", 4.0f);
+        check (st.edited() && st.loadPreset ("Tight room").isEmpty() && k.getVoice() == 1 && std::abs (k.getShape().lowDb) < 1.0e-3f && ! st.edited(),
+               "stomp: loading a preset puts back every knob it holds");
+        check (st.forSong ({}).isEmpty() && k.getVoice() == 1, "stomp: a song with no stomp line, and no default one, leaves the sound as it is");
+        check (st.forSong ("Nothing like it").isNotEmpty(), "stomp: a song naming a preset that is not there says so");
+
+        const auto song = SongSounds::fromText ("stomp = Tight room\n");
+        check (song.stomp == "Tight room" && song.saysAnything() && song.toText ("x").contains ("stomp = Tight room") && song.notUnderstood.isEmpty(),
+               "stomp: a song's \"stomp =\" line is read, counts as the song's own sound and is written back");
+
+        dir.deleteRecursively();
     }
 }
 

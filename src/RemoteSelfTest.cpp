@@ -2,6 +2,7 @@
 #include "effects/amp/NamAmp.h"
 #include "RemoteServer.h"
 #include "LooperLayout.h"
+#include "StompSound.h"
 #include "BinaryData.h"
 #include "effects/Registry.h"
 #include "EffectsPanel.h"
@@ -1678,6 +1679,34 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             check (whileRec && notSure && toldWhy && going,
                    "remote: Shut down is refused while recording and without sure, asks the computer once, shows every screen the switch-off page, and says why when the computer would not");
             api.powerOff = nullptr;
+        }
+        // The Effects screen's Stomp page (21 Dec 2026; docs/kick-pad.md, "The Stomp page"): its knobs, sounds, presets and the song's line.
+        // It stays set for the demo's check below, which needs the whole of its part of the state.
+        StompSound stompSound (engine.kick(), root.getChildFile ("kick-pad.txt"), root.getChildFile ("Kick sounds"), root.getChildFile ("Stomp presets"));
+        {
+            check (! (bool) api.state()["stomp"]["there"] && ! fine (cmd ("{\"op\":\"stomp.set\",\"key\":\"low\",\"value\":3}")),
+                   "remote: with no stomp sound the page is told there is none, and its orders are refused");
+            api.setStomp (&stompSound);
+            const auto st = api.state()["stomp"];
+            const bool shown = (bool) st["there"] && st["voices"].size() == KickPad::numVoices && st["knobs"].size() == (int) StompSound::params().size()
+                               && st["knobs"][0].hasProperty ("min") && st["knobs"][0].hasProperty ("def") && ! st["rec"].toString().containsChar ('/');
+            const bool knobs = fine (cmd ("{\"op\":\"stomp.set\",\"key\":\"mid\",\"value\":-6}")) && std::abs (engine.kick().getShape().midDb + 6.0f) < 1.0e-3f
+                               && ! fine (cmd ("{\"op\":\"stomp.set\",\"key\":\"moon\",\"value\":1}"));
+            const bool voice = fine (cmd ("{\"op\":\"stomp.voice\",\"voice\":2}")) && engine.kick().getVoice() == 2 && ! fine (cmd ("{\"op\":\"stomp.voice\",\"voice\":9}"))
+                               && ! fine (cmd ("{\"op\":\"stomp.rec\",\"name\":\"../x.wav\"}"));
+            const bool hit = fine (cmd ("{\"op\":\"stomp.hit\",\"strength\":90}"));
+            const bool saved = fine (cmd ("{\"op\":\"stomp.save\",\"name\":\"Big room\"}")) && api.state()["stomp"]["presets"].size() == 1
+                               && api.state()["stomp"]["preset"].toString() == "Big room" && fine (cmd ("{\"op\":\"stomp.load\",\"name\":\"Big room\"}"))
+                               && ! fine (cmd ("{\"op\":\"stomp.load\",\"name\":\"Nothing\"}"));
+            const bool song = fine (cmd ("{\"op\":\"stomp.song\",\"name\":\"Big room\"}")) && book.currentEntry().sounds.stomp == "Big room"
+                              && api.state()["stomp"]["song"].toString() == "Big room" && ! fine (cmd ("{\"op\":\"stomp.song\",\"name\":\"Nothing\"}"))
+                              && fine (cmd ("{\"op\":\"stomp.song\",\"name\":\"\"}")) && book.currentEntry().sounds.stomp.isEmpty();
+            engine.gigMode().set (true);
+            const bool gig = ! fine (cmd ("{\"op\":\"stomp.save\",\"name\":\"Other\"}")) && fine (cmd ("{\"op\":\"stomp.set\",\"key\":\"low\",\"value\":2}"));
+            engine.gigMode().set (false);
+            check (shown && knobs && voice && hit && saved && song && gig,
+                   "remote: the Stomp page shows its knobs and sounds, turns them, saves and loads a preset, sets the song's stomp line, and gig mode keeps the presets but lets the knobs turn ("
+                     + juce::String ((int) shown) + juce::String ((int) knobs) + juce::String ((int) voice) + juce::String ((int) hit) + juce::String ((int) saved) + juce::String ((int) song) + juce::String ((int) gig) + ")");
         }
         Mixer::recordingFolderOverride = juce::File();
 

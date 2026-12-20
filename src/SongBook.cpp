@@ -244,6 +244,10 @@ SongSounds SongSounds::fromText (const juce::String& text)
             else if (v == "yes" || v == "on")       s.looperOff = false;
             else                                    s.notUnderstood.add (line + "  (use looper = yes, or no)");
         }
+        else if (low == "stomp")
+        {
+            s.stomp = value;        // a Stomp preset's name; a name with no file is said when the song loads
+        }
         else if (low == "tempo")
         {
             s.tempo = value.getDoubleValue();
@@ -420,6 +424,7 @@ juce::String SongSounds::toText (const juce::String& title, const juce::StringAr
     if (this->title.isNotEmpty()) t << "title = " << this->title << "\n";
     if (looper.isNotEmpty())    t << "looper = " << looper << "\n";
     if (tempo > 0.0)            t << "tempo = " << juce::String (tempo, 1) << "\n";
+    if (stomp.isNotEmpty())     t << "stomp = " << stomp << "\n";
     if (looperOff)              t << "# The looper is off for this song: every switch is free for the effects (docs/songs.md).\nuse looper = no\n";
 
     if (! layoutLines.isEmpty())
@@ -2126,6 +2131,11 @@ void SongBook::applySounds (const juce::String& why)
         engine.mixer().setSongNames (names);
     }
 
+    // The stomp's sound (21 Dec 2026): the song's own preset, else the Default sounds', else the stomp stays as it is.
+    if (onStomp != nullptr)
+        if (const auto why = onStomp (stompForSong()); why.isNotEmpty())
+            problems.add (why);
+
     for (const auto& line : e.sounds.notUnderstood)
         problems.add ("Line not understood in the song's file: " + line);
 
@@ -2390,6 +2400,7 @@ juce::String SongBook::keepForCurrent()
     s.title = e.sounds.title;
     s.layoutLines = e.sounds.layoutLines;
     s.looperOff = e.sounds.looperOff;       // keeping the sounds never turns the looper back on
+    s.stomp = e.sounds.stomp;               // nor changes the song's stomp sound
 
     if (! writeSong (e.name, s))
         return note = "Could not write the song's file in " + songFolder.getFullPathName();
@@ -2466,6 +2477,40 @@ juce::String SongBook::setLooperOff (bool off)
                : "The looper is back on for \"" + e.shown() + "\", with its own layout. Switches the effects have no row for are the looper's again.";
     changed();
     return note;
+}
+
+juce::String SongBook::stompForSong() const
+{
+    const auto& e = currentEntry();
+    return e.sounds.stomp.isNotEmpty() ? e.sounds.stomp : hasDefault() ? defaultSounds.stomp : juce::String();
+}
+
+juce::String SongBook::setStomp (const juce::String& presetName, bool asDefault)
+{
+    const auto e = currentEntry();
+    auto s = asDefault ? defaultSounds : e.sounds;
+    s.notUnderstood.clear();
+    s.stomp = presetName.trim();
+
+    if (! asDefault && ! e.hasFile)
+    {
+        if (! e.builtIn)
+            s.looper = builtInSong (e.layout).title();
+        if (! e.builtIn || e.program != builtInSong (e.layout).rcMemory)
+            s.program = e.program;
+    }
+
+    if (! writeSong (asDefault ? juce::String (defaultFileName) : e.name, s))
+        return "Could not write the song's file in " + songFolder.getFullPathName();
+
+    rescan();
+    const auto now = stompForSong();
+    const auto why = onStomp != nullptr ? onStomp (now) : juce::String();
+    note = (asDefault ? juce::String ("Every song without its own stomp line: ") : "\"" + e.shown() + "\": ")
+         + (s.stomp.isNotEmpty() ? "stomp sound \"" + s.stomp + "\"." : juce::String ("no stomp sound of its own."))
+         + (why.isNotEmpty() ? " " + why : juce::String());
+    changed();
+    return {};
 }
 
 juce::String SongBook::stepDrive (int c, int step)

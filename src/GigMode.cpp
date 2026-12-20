@@ -25,6 +25,8 @@ bool GigMode::changesSetUp (const juce::String& op, const juce::var& c)
         // the songbook (19 Dec 2026): deleting, importing and a song's own rig song. Words, chords, key, zoom, folders and
         // setlists can still be changed at a gig: a request or a wrong chord cannot wait.
         "book.remove", "book.upload", "book.own",
+        // the stomp's presets and a song's stomp line (21 Dec 2026); its knobs still turn
+        "stomp.save", "stomp.song",
     };
 
     if (op.startsWith ("audio."))       // the interface, its rate and buffer, its tests
