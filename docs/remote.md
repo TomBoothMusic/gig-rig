@@ -682,7 +682,11 @@ the recording mix.
   landscape screen the graph takes the left and the band's knobs and RTA a column on the
   right; upright, they sit under the graph. **Close** (or Escape on a keyboard) puts it back. It is
   the same control on every EQ curve (channels, outputs, mixer effects), it only changes the
-  screen, and the tuner's strobe and the lock screen still cover it. Its column scrolls inside it,
+  screen, and the tuner's strobe and the lock screen still cover it. **On a phone on its side**
+  (any screen on its side under 521 points high; Tom, 20 Dec 2026: Chrome's address bar and
+  bottom toolbar leave his phone about 240 points) Full is one page that scrolls as a whole: the
+  head, then a graph nearly the height of the screen, then the knobs; the band buttons go small on
+  one line there, in Full and on the channel page. Elsewhere its column scrolls inside it,
   and keeps its place when the screen is built again (`data-keep-scroll`; until 19 Dec 2026 it
   jumped back to the top at each news from the rig, so on a phone it could not be scrolled).
 
