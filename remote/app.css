@@ -402,6 +402,9 @@ summary { cursor: pointer; color: var(--muted); }
     .screen-mixer .sends > .hint, .sends-none { display: none; }
     .strip-name { height: 26px; } .fader-well { padding: 12px 0 10px; } .mute, .strip-open { min-height: 28px; }
     .banks .bank { min-height: 36px; } .nudge { padding: 2px 8px; } .nudge-btn { min-height: 36px; }
+    /* Tom, 21 Dec 2026: on its side the page scrolls to the mutes anyway, so the faders are twice as long as they were (76 to
+       about 155 points; "not as long as in portrait"); the fader plate still fits what Chrome shows with its bars (about 200). */
+    .screen-mixer.faders .fader-well { min-height: 178px; }
 }
 
 
@@ -519,6 +522,7 @@ summary { cursor: pointer; color: var(--muted); }
     :root { --scroll-strip: 28px; }     /* 40 at first; Tom, 28 Nov 2026: a little slimmer */
     .screen { padding-right: calc(var(--gut-r) + var(--scroll-strip)); }
     .sheet-body { padding-right: calc(max(16px, env(safe-area-inset-right, 0px)) + var(--scroll-strip)); }
+    html:not(.rail) .screen.strip-off { padding-right: var(--gut-r); }     /* GR.fitStrip in core.js: no strip where it is not needed (Tom, 21 Dec 2026) */
 }
 /* A narrow phone (360 wide): nothing may push the page wider than the screen. */
 .top-left { flex: 1 1 auto; } .top-right { flex: 0 1 auto; overflow: hidden; }
@@ -1614,6 +1618,8 @@ html.rail .clock { font-size: 18px; }
 .banks.has-mine .bank { min-width: 0; padding-left: 2px; padding-right: 2px; }
 .mix-banks { font-weight: 700; }
 .sends .btn.tiny { margin-left: 8px; flex: 0 0 auto; }
+/* One of Tom's own banks: the send choices and Edit bank on one line (21 Dec 2026). */
+.sends-line { display: flex; align-items: center; gap: 8px; min-width: 0; } .sends-line > .chips { flex: 1 1 auto; min-width: 0; } .sends-line > .btn.tiny { margin-left: 0; }
 .bank-picks { gap: 8px; margin-top: 8px; }
 .chip.bank-pick { min-height: var(--tap); display: inline-flex; align-items: center; gap: 6px; }
 .chip.bank-pick.iem { border-color: var(--iem, teal); }
@@ -2093,3 +2099,25 @@ html:not(.book-full) .bk-bar { padding-top: 6px; }
     color: #c08cff; font-weight: 700; letter-spacing: .2em; }
 .sd-pad.hit { background: radial-gradient(circle at 45% 38%, #6b4f8f, #2a1f38 70%); box-shadow: 0 0 14px #c08cff, inset 0 -2px 6px #000; }
 @media (max-width: 600px) { .sd-face { padding: 10px 40px 12px; } .sd-ear { width: 28px; } .sd-ear::before, .sd-ear::after { left: 6px; } .sd-group + .sd-group { border-left: 0; padding-left: 4px; } }
+
+/* ---- 21 Dec 2026 (Tom's look round on the tablet app and the phone) ----
+   The mixer's bank tabs take the whole width when they would be crammed beside the tools (the page adds .stacked). */
+.mix-top.stacked { flex-wrap: wrap; gap: 6px; } .mix-top.stacked > .banks { flex-basis: 100%; } .mix-top.stacked > .mix-bar-tools { margin-left: auto; }
+/* An upright phone: the tools' row fits the width with Mixer off in full (it was cut off by the limiter's wider tag). */
+@media (max-width: 520px) {
+    .mix-bar-tools { gap: 4px; } .mix-bar-tools .btn { padding-left: 8px; padding-right: 8px; }
+    .tag.lim-tag { min-width: 6.6em; padding: 2px 4px; font-size: 10.5px; }
+}
+/* The top bar on a phone: the chips (DEMO, warnings, mutes) are never cut off. The song's name keeps at least 130 points; when
+   the chips need more than what is left they take a line of their own under it. "no tempo yet" is left out there. */
+@media (max-width: 520px) {
+    .top { flex-wrap: wrap; row-gap: 4px; }
+    .top-left { flex: 1 1 130px; } .top-right { flex: 0 1 auto; overflow: visible; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
+    .tempo.none { display: none; }
+    .beat i { width: 8px; height: 8px; } .beat { gap: 3px; }
+}
+.tag.demo.offline { background: #e0a020; color: #111; }     /* the tablet app's DEMO with no rig: the banner's amber */
+.adj-read[hidden] { display: none; }     /* its display: flex beat the hidden attribute: an empty pill sat in the top bar */
+/* One of Tom's own banks showing a monitor's or fill's sends (21 Dec 2026): its outputs, the FOH fader and Bluetooth are still
+   their own levels, so they keep the main mix's colour and never read as a send. */
+.strips.v-mon .strip.master, .strips.v-fill .strip.master, .strips.v-fx .strip.master, .strips.v-fx .strip.fxret, .strips:not(.v-main) .strip.bt { --view: var(--accent); }

@@ -66,6 +66,9 @@ const tick = () =>
     sc.raf = requestAnimationFrame (tick);
 };
 
+// The auto scroll's own moves are not a finger: the page must go on drawing (a tapped tab) while it runs.
+GR.ownScroll = (el) => sc.run && el === sc.el && sc.lastSet !== null && Math.abs (el.scrollTop - sc.lastSet) <= 1.5;
+
 const paintScrollButton = () =>
 {
     if (! sc.btn) return;

@@ -101,6 +101,7 @@ GR.fxTextSize = (text) => text.length > 44 ? ' longer' : text.length > 26 ? ' lo
 
 GR.screens.looper = (root) =>
 {
+    root.classList.add ('strip-fit');       // the scroll strip only while the page scrolls (GR.fitStrip)
     // Looper off: no tracks, and the switches show only what the effects (and the board's own jobs) do with them.
     const s = GR.state, lay = GR.looperOff() ? { tracks: [], banks: [[], []], links: [] } : s.layout;
     const tiles = [], pads = [];
@@ -544,6 +545,9 @@ GR.screens.effects = (root) =>
 
     if (page && page.c === c && chain.slots[page.i]) return pedalPage (root, c, page.i);
     GR.ui.fxPage = null;
+    // The pedalboard and its big-button pages hold nothing a thumb could move by scrolling: no scroll strip (Tom, 21 Dec 2026).
+    // An effect's own page keeps it.
+    root.classList.add ('strip-none');
     if (GR.fxView && GR.fxView (root, c)) return;       // Order, Drive, Switches (fxpages.js)
 
     // The pedalboard: the sound comes in at the top left and snakes along each row and back along the next.
@@ -1384,6 +1388,9 @@ function bankSheet()
 
 // The fader that is picked moves by the nudge buttons, and by the Adjust knob (ENC 6) and its stand-ins, the arrow keys
 // and a mouse wheel (GR.adjustable in core.js).
+/** A bank tab's name: "In 1-5", or "Out 9" for a tab of one fader (never "Out 9-9"). */
+const bankSpan = (what, a, b) => what + ' ' + a + (b > a ? '-' + b : '');
+
 GR.screens.mixer = (root) =>
 {
     const m = GR.state.mixer;
@@ -1400,7 +1407,7 @@ GR.screens.mixer = (root) =>
     const page = GR.ui.mixPage;
     if (page && (page.kind === 'ch' ? m.channels : page.kind === 'fx' ? m.fx : m.outputs)[page.i]) return mixPage (root, page);
     GR.ui.mixPage = null;
-    root.classList.add ('faders');
+    root.classList.add ('faders', 'strip-fit');     // the scroll strip only while the faders page scrolls (GR.fitStrip)
 
     // Three banks of faders, as on the CQ: the inputs, the mixer's four effects, the outputs.
     // An upright phone has room for five faders wide enough for a thumb, so there the inputs take two banks.
@@ -1411,7 +1418,7 @@ GR.screens.mixer = (root) =>
     const inBanks = [];
     for (let from = 0; from < shown.length; from += per)
         inBanks.push ({ id: 'in' + inBanks.length, from, to: Math.min (shown.length, from + per),
-                        label: shown.length <= per ? 'Inputs' : 'In ' + (from + 1) + '-' + Math.min (shown.length, from + per) });
+                        label: shown.length <= per ? 'Inputs' : bankSpan ('In', from + 1, Math.min (shown.length, from + per)) });
     // Tom's own banks come first (5 Dec 2026): the faders he reaches for in a gig, on one page, and the page opens on the first.
     // Tom's own banks (5 Dec 2026): the faders he reaches for in a gig. As on the CQ, one button swaps the row of tabs between
     // his own (Custom) and the usual three (Standard). With banks made the screen opens on Custom; a new act has none, so Standard.
@@ -1431,7 +1438,7 @@ GR.screens.mixer = (root) =>
     const outBanks = [];
     for (let from = 0; from < outCount; from += per)
         outBanks.push ({ id: 'out' + (from ? '.' + outBanks.length : ''), from, to: Math.min (outCount, from + per),
-                         label: outCount <= per ? 'Outputs' : 'Out ' + (from + 1) + '-' + Math.min (outCount, from + per) });
+                         label: outCount <= per ? 'Outputs' : bankSpan ('Out', from + 1, Math.min (outCount, from + per)) });
     const banks = custom ? myBanks : inBanks.concat ([{ id: 'fx', label: 'FX' }], outBanks);
     const tab = banks.some ((b) => b.id === GR.ui.mixBank) ? GR.ui.mixBank : banks[0].id;
     const outBank = custom ? null : outBanks.find ((b) => b.id === tab);
@@ -1442,8 +1449,9 @@ GR.screens.mixer = (root) =>
 
     const views = mixViews();
     if (! views.some ((v) => v.id === GR.ui.mixView)) GR.ui.mixView = 'main';
-    // One of Tom's own banks mixes channels, returns and outputs, so its faders are always each one's own level (the main mix).
-    const view = mine ? 'main' : GR.ui.mixView, kind = view.replace (/\d+$/, ''), n = Number (view.replace (/\D+/g, '')) || 0;
+    // Sends on faders on one of Tom's own banks too (Tom, 21 Dec 2026): its channels and returns show their sends to the mix
+    // picked, as on the Inputs and FX tabs; its outputs, the FOH fader and Bluetooth are always their own level, as on the CQ.
+    const view = GR.ui.mixView, kind = view.replace (/\d+$/, ''), n = Number (view.replace (/\D+/g, '')) || 0;
     const viewNow = views.find ((v) => v.id === view);
     const meters = { ch: [], fx: [], out: [], gr: [] };
     const built = {};       // strip key -> { el, o }
@@ -1485,7 +1493,7 @@ GR.screens.mixer = (root) =>
             o.gr ? gr : h ('div', { class: 'gr none' }),
             f,
             // On a monitor's or fill's sends: a red strip under the fader of a channel whose send there is Pre (Tom, 7 Dec 2026, the red his Wing uses).
-            ! (inBank && (kind === 'mon' || kind === 'fill')) ? null : h ('div', { class: 'pre-strip' + (o.pre ? ' on' : ''), title: o.pre ? 'This send is Pre' : 'This send is Post', text: o.pre ? 'PRE' : '' }),
+            ! ((inBank || mine) && (kind === 'mon' || kind === 'fill')) ? null : h ('div', { class: 'pre-strip' + (o.pre ? ' on' : ''), title: o.pre ? 'This send is Pre' : 'This send is Post', text: o.pre ? 'PRE' : '' }),
             o.mute ? h ('button', { class: 'mute' + (o.muted ? ' on' : '') + (o.muteCls ? ' ' + o.muteCls : ''), onclick: o.mute }, o.muteLabel || 'Mute') : h ('div', { class: 'mute none' }));
 
         tint (el, o.colour);
@@ -1606,8 +1614,10 @@ GR.screens.mixer = (root) =>
     const onFx = ! custom && bank === 'fx';
     const sendViews = onFx ? views.filter ((v) => ! v.id.startsWith ('fx')) : views;
     const sendsRow = ! custom && bank === 'out' ? h ('p', { class: 'hint sends-none', text: 'Output levels' })
-        : mine ? h ('div', { class: 'sends' }, h ('span', { class: 'hint', text: 'Main levels' }),
-                    h ('button', { class: 'btn tiny', onclick: () => bankEdit (myTab.at) }, 'Edit bank'))
+        : mine ? h ('div', { class: 'sends mine' },
+                    h ('div', { class: 'sends-line' },
+                        GR.chips (views, view, (id) => { GR.ui.mixView = id; GR.render(); }, 'scroll'),
+                        h ('button', { class: 'btn tiny', onclick: () => bankEdit (myTab.at) }, 'Edit bank')))
         : h ('div', { class: 'sends' },
             h ('span', { class: 'hint', text: onFx ? 'Returns to' : 'Sends on faders' }),
             GR.chips (sendViews, onFx && kind === 'fx' ? 'main' : view, (id) => { GR.ui.mixView = id; GR.render(); }, 'scroll'));
@@ -1625,14 +1635,24 @@ GR.screens.mixer = (root) =>
         } }, 'Custom'));
     bankTabs.style.gridTemplateColumns = 'repeat(' + banks.length + ', minmax(0, 1fr)) minmax(64px, 0.5fr)';
     if (custom) bankTabs.classList.add ('has-mine');
-    const stripsRow = h ('div', { class: 'strips ' + (mine || bank === 'out' ? 'v-main' : bank === 'fx' && kind === 'fx' ? 'v-main' : viewNow.cls) }, strips);
+    const stripsRow = h ('div', { class: 'strips ' + (bank === 'out' && ! mine ? 'v-main' : bank === 'fx' && kind === 'fx' ? 'v-main' : viewNow.cls) }, strips);
     stripsRow.style.gridTemplateColumns = 'repeat(' + Math.max (per, strips.length) + ', minmax(0, 1fr))';
+
+    // Too many tabs for the row beside the tools (a phone on its side with two pages of inputs and of outputs, Tom 21 Dec 2026):
+    // the tabs then take the whole width and the tools a row of their own under them, so every tab stays wide enough to tap.
+    const mixTop = h ('div', { class: 'mix-top' });
+    (root.settle = root.settle || []).push (() =>
+    {
+        const wraps = (b) => { const r = document.createRange(); r.selectNodeContents (b); return r.getClientRects().length > 1; };
+        const tabsNow = [...mixTop.querySelectorAll ('.bank:not(.layout)')];
+        if (tabsNow.some ((b) => b.clientWidth < 64 || b.scrollWidth > b.clientWidth + 1 || wraps (b))) mixTop.classList.add ('stacked');
+    });
 
     root.append (
         m.warnings.map ((w) => h ('div', { class: 'note warn', text: w })),
         // The tools sit beside the bank tabs (Tom, 7 Dec 2026: beside the send choices they hid the last of them), so the
         // row of send choices has the whole width to itself and every choice can be read.
-        h ('div', { class: 'mix-top' }, bankTabs,
+        ((...kids) => { mixTop.append (...kids); return mixTop; }) (bankTabs,
             h ('div', { class: 'mix-bar-tools' },
                 h ('button', { class: 'btn mix-presets', onclick: presetSheet, title: (m.act || 'no act') + ' / ' + (m.venue || 'no venue') },
                     h ('b', { text: 'Presets' }), h ('small', { class: 'setups-now', text: (m.act || 'no act') + ' / ' + (m.venue || 'no venue') })),
@@ -1925,6 +1945,8 @@ GR.screens.record = (root) =>
     const m = GR.state.mixer, r = m.rec, live0 = (GR.live || {}).rec || {};
     const page = GR.ui.recPage;
     const go = (to) => { GR.ui.recPage = to; GR.render(); };
+    // Record's own pages are buttons and switches only: no scroll strip (Tom, 21 Dec 2026). The recording mix has faders and keeps it.
+    if (! (page && page.kind === 'mix')) root.classList.add ('strip-none');
     const listed = m.channels.map ((ch, c) => ({ ch, c })).filter ((x) => x.ch.on && ! x.ch.linked);
     const unused = m.channels.map ((ch, c) => ({ ch, c })).filter ((x) => ! x.ch.on && ! x.ch.linked);     // the duo channels, on a solo night
 
