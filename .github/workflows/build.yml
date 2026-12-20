@@ -152,6 +152,7 @@ jobs:
           if curl -sS http://127.0.0.1/ca.key http://127.0.0.1/rig.key | grep -q 'PRIVATE KEY'; then exit 1; fi
           sudo linux/rig-https.sh status
           sudo linux/rig-https.sh remove --all
+          sleep 3     # nginx lets its old workers finish after a reload
           if curl -fsS --cacert ca.crt --resolve rig:443:127.0.0.1 https://rig/ > /dev/null 2>&1; then exit 1; fi
           kill %1 || true
 
