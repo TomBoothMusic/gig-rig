@@ -1030,7 +1030,7 @@ function frame()
     app.replaceChildren (
         h ('header', { class: 'top' },
             h ('div', { class: 'top-left' }, dot, song),
-            h ('div', { class: 'top-right' }, howl, inMute, fohMute, warn, gig, adjRead, tempo, beat, dim, clock, GR.demo ? h ('button', { class: 'tag demo', onclick: () => GR.go ('rig') }, 'DEMO') : null)),
+            h ('div', { class: 'top-right' }, howl, inMute, fohMute, warn, gig, adjRead, tempo, beat, dim, clock, GR.demo ? h ('button', { class: 'tag demo' + (GR.offline ? ' offline' : ''), onclick: () => GR.go ('rig') }, 'DEMO') : null)),
         h ('div', { id: 'banner', class: 'banner', hidden: true }),
         h ('main', { id: 'main' }),
         h ('nav', { class: 'tabs', 'aria-label': 'Screens' }, tabs.filter ((t) => ! (GR.board && t.id === 'book')).map ((t) =>
@@ -1154,7 +1154,31 @@ GR.watchScrolling = (main) =>
     // (capture: a scroll inside the page, such as the full screen EQ's own column, does not bubble up to it)
     // A scroll the page made itself (the songbook's auto scroll, GR.ownScroll) is no finger: counting it held every new drawing,
     // a tapped tab too, until the scroll reached the end (Tom, 21 Dec 2026).
+    // The page or the screen changing size (turned on its side, a warning come or gone) may make a strip-fit screen scroll or fit.
+    if (window.ResizeObserver)
+    {
+        let looking = false;
+        const look = () => { if (looking) return; looking = true; requestAnimationFrame (() => { looking = false; GR.fitStrip(); }); };
+        const ro = new ResizeObserver (look);
+        ro.observe (main);
+        new MutationObserver (() => { const root = main.querySelector (':scope > .screen'); if (root) ro.observe (root); }).observe (main, { childList: true });
+    }
     main.addEventListener ('scroll', (ev) => { if (GR.ownScroll (ev.target)) return; scrolledAt = performance.now(); renderOwedSoon(); }, { passive: true, capture: true });
+};
+
+/** The scroll strip (app.css, "a strip to scroll by") on the screen now showing. A screen marked strip-none never has it
+    (nothing on it a thumb could move by mistake: Effects' pedalboard, Record's own pages; Tom, 21 Dec 2026). One marked
+    strip-fit has it only while it scrolls (the Looper, Switches, Build and the mixer's faders: on a tablet, and on a phone
+    upright, they fit, and the strip only took room). Every other screen keeps it. Looked at again whenever the page or the
+    screen changes size. */
+GR.fitStrip = () =>
+{
+    const main = document.getElementById ('main'), root = main && main.querySelector (':scope > .screen');
+    if (! root) return;
+    if (root.classList.contains ('strip-none')) { root.classList.add ('strip-off'); return; }
+    if (! root.classList.contains ('strip-fit')) return;
+    root.classList.add ('strip-off');
+    if (main.scrollHeight > main.clientHeight + 1) root.classList.remove ('strip-off');
 };
 
 GR.render = (force) =>
@@ -1198,6 +1222,8 @@ GR.render = (force) =>
     GR.showAdjust();
     askPicking();
     if (GR.live) liveTick();
+    (root.settle || []).forEach ((f) => f());      // a screen's own look at how it came out (the mixer's tabs)
+    GR.fitStrip();
 
     // The place the page was scrolled to goes back LAST, once the live lines are filled in (Tom, 7 Dec 2026: the Tools page
     // crept down a little at every press). A screen's live lines (the page turner's last message, the break music's line)
@@ -1358,6 +1384,7 @@ function liveTick()
     [...liveHead.beat.children].forEach ((d, i) => { d.className = known && lo.running && i === lo.beat ? (i === 0 ? 'one' : 'on') : ''; });
     // No loop yet: a tapped tempo (the board's Tap switch, for the synced delays) shows here, marked as tapped.
     liveHead.tempo.textContent = known ? lo.bpm.toFixed (1) + ' BPM' : l.tap > 0 ? l.tap.toFixed (1) + ' BPM tap' : 'no tempo yet';
+    liveHead.tempo.classList.toggle ('none', ! known && ! (l.tap > 0));
     liveHead.dot.className = 'dot ' + (GR.lost ? 'bad' : l.open || GR.demo ? 'ok' : 'warn');
     liveHead.dot.title = GR.lost ? 'No answer from the rig' : l.open ? 'Connected, audio running' : 'Connected, but the rig has no audio device open';
 
@@ -1417,13 +1444,16 @@ async function loop()
     setTimeout (loop, document.hidden ? 1000 : performance.now() < (GR.liveQuickUntil || 0) ? 60 : GR.demo ? 80 : 120);
 }
 
+let demoSince = 0;
 function banner()
 {
     const b = document.getElementById ('banner');
     if (! b) return;
-    b.hidden = ! (GR.lost || GR.offline);
-    b.classList.toggle ('demo-banner', !! GR.offline);
-    b.textContent = GR.offline ? 'DEMO: the rig is not connected. Nothing here changes the rig. The real rig opens by itself once this tablet finds it.'
+    // The DEMO banner goes after 7 seconds (Tom, 21 Dec 2026: it only takes that long to read); the DEMO chip in the top bar stays.
+    const demoLine = GR.offline && performance.now() - demoSince < 7000;
+    b.hidden = ! (GR.lost || demoLine);
+    b.classList.toggle ('demo-banner', !! demoLine && ! GR.lost);
+    b.textContent = demoLine && ! GR.lost ? 'DEMO: the rig is not connected. Nothing here changes the rig. The real rig opens by itself once this device finds it.'
                   : GR.lost ? 'No answer from the rig. This screen is showing what it last heard. Check that this device is on the rig\'s Wi-Fi; it will carry on by itself.' : '';
 }
 
@@ -1442,6 +1472,8 @@ function tabletApp()
 
     if (GR.offline)
     {
+        demoSince = performance.now();
+        setTimeout (banner, 7100);
         const look = () => fetch ('api/live', { cache: 'no-store' }).then ((r) => { if (r.ok) location.reload(); else setTimeout (look, 3000); },
                                                                        () => setTimeout (look, 3000));
         setTimeout (look, 3000);

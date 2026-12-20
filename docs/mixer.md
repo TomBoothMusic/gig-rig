@@ -1109,6 +1109,10 @@ menu away. A solo night and a duo night want different pages, so there can be se
   of the four reverbs and delays (its return), any output (Main, a monitor, a fill), the
   Bluetooth fader and, since 18 Dec 2026 (Tom's yes), the **FOH** fader (first under Outputs) can go in one. There is
   room for four banks. The file word for the FOH fader is `foh`; an older build leaves it out of the bank.
+- **Sends on faders** (Tom, 21 Dec 2026): a bank has the same row of send choices as Inputs (Main, each monitor,
+  each fill, each effect), with **Edit bank** at its end. On a monitor's or fill's choice the bank's channels and
+  returns show their sends there (with the red PRE mark under a Pre send); its outputs, the FOH fader and Bluetooth stay
+  their own levels and keep the main colour, as the masters do on the CQ.
 - **A bank changes no sound.** It only says which faders the page draws together. The same
   fader in a bank and in Inputs, FX or Outputs is one fader: move it in either place.
 - **Making one.** On the phone or tablet page (or the board's screen): Mixer, **Banks**,

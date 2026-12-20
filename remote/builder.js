@@ -535,6 +535,7 @@ function moreSheet (guard)
 
 GR.screens.build = (root) =>
 {
+    root.classList.add ('strip-fit');       // the scroll strip only while the page scrolls (GR.fitStrip)
     const s = GR.state, d = draft(), ui = GR.ui;
     const cur = s.songs[s.current] || { name: 'No song' };
     const busy = () => GR.live && GR.live.looper.tracks.some ((t) => t.a || t.s !== 0);

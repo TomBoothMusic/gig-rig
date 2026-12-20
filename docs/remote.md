@@ -69,8 +69,15 @@ recording loops in time at a gig.
 
 ## The screens
 
-On a phone or tablet the **right-hand edge of every screen is a strip to scroll by** (it is
+On a phone or tablet the **right-hand edge of a screen is a strip to scroll by** (it is
 the colour of the background). No slider or fader reaches into it, so a thumb there always scrolls and never moves a level.
+Since 21 Dec 2026 (Tom's look round) it is only where it is needed (`GR.fitStrip` in `remote/core.js`): the Looper, Switches,
+Build and the mixer's faders have it only while the page scrolls (on a phone on its side; on a tablet and an upright phone they
+fit, and the strip only took room); Effects' pedalboard and its Order, Drive and Amp pages, and Record's own pages (not the
+recording mix) never have it, since nothing there can be moved by a thumb that scrolls; every other screen (each effect's and
+channel's own page, the recording mix, Tools, Rig) keeps it. A new screen chooses with the class `strip-fit` or `strip-none`
+on its root, or neither to keep the strip. `tools/screen_shots.js` photographs every screen on a phone and a tablet both ways and
+lists what overlaps, what is cut off and whether each page scrolls and has the strip: run it before and after a layout change.
 A switch shows its new place the moment it is pressed, and the Rig screen's Keep loops, Wake and Day, Night, Saver follow the rig's
 live news (7 Dec 2026; before, they did the job and did not move until the page was opened again).
 A screen stays where it was scrolled to when a button on it is pressed: the page puts the place back last, after the live
