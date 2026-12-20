@@ -352,6 +352,7 @@ GR.openSwitches = (sw, b) =>
 
 GR.screens.switches = (root) =>
 {
+    root.classList.add ('strip-fit');       // the scroll strip only while the page scrolls (GR.fitStrip)
     const d = L().draft();
     topBar (root);
     const p = GR.ui.swPage;

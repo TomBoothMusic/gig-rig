@@ -53,7 +53,7 @@ To leave the app, swipe up from the bottom edge as for any app.
 
 ### To check the demo
 
-Switch the rig computer off (or the tablet's Wi-Fi off) and open the **Rig** icon. It opens with the amber DEMO bar.
+Switch the rig computer off (or the tablet's Wi-Fi off) and open the **Rig** icon. It opens with the amber DEMO bar, which goes after 7 seconds (Tom, 21 Dec 2026); an amber **DEMO** chip stays in the top bar.
 Switch the rig back on: within a few seconds of the rig's page answering, the app opens the real rig by itself.
 
 ## In Chrome without installing
