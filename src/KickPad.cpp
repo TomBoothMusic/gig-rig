@@ -47,6 +47,27 @@ namespace
     constexpr double ringTopHz = 250.0;        // and has its top rounded off twice here first, so it adds no hiss
     constexpr float ringShare = 0.5f;           // at Width 1, half the body is the tuned noise and half the pure note
 
+    // The Stomp page's sounds (Tom, 21 Dec 2026: "give me 2 separate sounds"). Classic is exactly the kick above, every
+    // build before; Tight and Deep change how the head and beater are voiced, and where Pitch, Length, Click and Width start.
+    struct Voicing
+    {
+        const char* name;
+        float punch, overtone1, overtone2;
+        double sweepSoft, sweepHard;
+        float slap;
+        double slapFloor;
+        float body;
+        float pitch, length, click, width;      // where the page's knobs start when the sound is picked
+    };
+
+    constexpr Voicing voicings[] =
+    {
+        { "Classic", punchAmount, overtone1Level, overtone2Level, sweepSoftHz, sweepHardHz, slapLevel, slapFloorHz, bodyLevel, 49.0f, 0.155f, 0.86f, 0.20f },
+        { "Tight",   0.80f, 0.18f, 0.07f, 30.0, 95.0, 0.62f, 1500.0, 0.60f, 58.0f, 0.095f, 1.15f, 0.10f },   // short, knocky, more beater: cuts through a busy mix
+        { "Deep",    0.25f, 0.14f, 0.05f, 14.0, 42.0, 0.30f,  700.0, 0.72f, 44.0f, 0.170f, 0.55f, 0.30f },   // long, round, soft beater: a big room's kick
+    };
+    static_assert (std::size (voicings) == (size_t) KickPad::numVoices);
+
     float decayFor (double seconds, double rate) noexcept    { return (float) std::exp (-1.0 / (seconds * rate)); }
     float onePole (double hz, double rate) noexcept          { return (float) (1.0 - std::exp (-twoPi * hz / rate)); }
 
@@ -85,6 +106,31 @@ float kickClickForStrength (int strength) noexcept
     return 0.15f + 0.85f * s;
 }
 
+const char* KickPad::voiceName (int v) noexcept
+{
+    return voicings[(size_t) juce::jlimit (0, numVoices - 1, v)].name;
+}
+
+void KickPad::voiceStart (int v, float& pitchHz, float& lengthSeconds, float& clickAmount, float& widthAmount) noexcept
+{
+    const auto& x = voicings[(size_t) juce::jlimit (0, numVoices - 1, v)];
+    pitchHz = x.pitch; lengthSeconds = x.length; clickAmount = x.click; widthAmount = x.width;
+}
+
+void KickPad::setShape (const stomp::Shaper::Settings& s) noexcept
+{
+    shapeLow.store (juce::jlimit (-stomp::Shaper::maxDb, stomp::Shaper::maxDb, s.lowDb));
+    shapeMid.store (juce::jlimit (-stomp::Shaper::maxDb, stomp::Shaper::maxDb, s.midDb));
+    shapeMidHz.store (juce::jlimit (stomp::Shaper::minMidHz, stomp::Shaper::maxMidHz, s.midHz));
+    shapeHigh.store (juce::jlimit (-stomp::Shaper::maxDb, stomp::Shaper::maxDb, s.highDb));
+    shapePunch.store (juce::jlimit (0.0f, 1.0f, s.punch));
+}
+
+stomp::Shaper::Settings KickPad::getShape() const noexcept
+{
+    return { shapeLow.load(), shapeMid.load(), shapeMidHz.load(), shapeHigh.load(), shapePunch.load() };
+}
+
 KickPad::KickPad()
 {
     prepare (48000.0);
@@ -109,6 +155,10 @@ void KickPad::prepare (double sampleRate)
 
     for (auto& v : voices)
         v = {};
+
+    shaper.reset();
+    shaperRate = 0.0;
+    shaperTail = 0;
 
     piezoScanSamples = juce::jmax (1, (int) std::lround (piezoScanMs * 0.001 * rate));
     piezoHoldSamples = juce::jmax (1, (int) std::lround (piezoHoldMs * 0.001 * rate));
@@ -281,7 +331,14 @@ void KickPad::startVoice (int strength) noexcept
     v.bodyHz = pitch.load (std::memory_order_relaxed);
     v.bodyDecay = decayFor ((double) length.load (std::memory_order_relaxed), rate);
     v.lengthSamples = (int) std::lround (lengthsPlayed * (double) length.load (std::memory_order_relaxed) * rate);
-    v.sweepHz = (float) (sweepSoftHz + (sweepHardHz - sweepSoftHz) * (double) hard);
+    const auto& voicing = voicings[(size_t) juce::jlimit (0, numVoices - 1, voice.load (std::memory_order_relaxed))];
+    v.punchAmount = voicing.punch;
+    v.overtone1Level = voicing.overtone1;
+    v.overtone2Level = voicing.overtone2;
+    v.slapLevel = voicing.slap;
+    v.bodyLevel = voicing.body;
+    v.noiseSplit = voicing.slapFloor == slapFloorHz ? noiseSplit : onePole (voicing.slapFloor, rate);
+    v.sweepHz = (float) (voicing.sweepSoft + (voicing.sweepHard - voicing.sweepSoft) * (double) hard);
     v.bend = (float) (bendSoft + (bendHard - bendSoft) * (double) hard);
     v.overtones = 0.35f + 0.65f * hard;     // a soft hit wakes the higher notes of the head less
     v.squash = squash * hard;
@@ -333,9 +390,9 @@ float KickPad::nextSample (Voice& v) noexcept
         // hit, then slowly as the stretched head relaxes. Two higher notes of the head ring
         // briefly with it, and the first moment is louder than what follows.
         const auto hz = (double) (v.bodyHz * (1.0f + v.bend * v.bendEnv) + v.sweepHz * v.sweepEnv);
-        auto drum = (float) std::sin (v.bodyPhase) * v.bodyEnv * (1.0f + punchAmount * v.punchEnv)
-                      + v.overtones * (overtone1Level * (float) std::sin (v.overtone1Phase) * v.overtone1Env
-                                         + overtone2Level * (float) std::sin (v.overtone2Phase) * v.overtone2Env);
+        auto drum = (float) std::sin (v.bodyPhase) * v.bodyEnv * (1.0f + v.punchAmount * v.punchEnv)
+                      + v.overtones * (v.overtone1Level * (float) std::sin (v.overtone1Phase) * v.overtone1Env
+                                         + v.overtone2Level * (float) std::sin (v.overtone2Phase) * v.overtone2Env);
         const auto step = twoPi * hz / rate;
 
         // Width: noise run through a filter tuned to the body's own note as it moves, under the
@@ -374,8 +431,8 @@ float KickPad::nextSample (Voice& v) noexcept
         // instead of starting at full, which is the difference between a slap and a tick.
         v.noiseSeed = v.noiseSeed * 1664525u + 1013904223u;
         const auto white = (float) (int) (v.noiseSeed >> 8) * (1.0f / 8388608.0f) - 1.0f;
-        v.noiseLow += noiseSplit * (white - v.noiseLow);
-        const auto raw = slapLevel * (white - v.noiseLow) * v.slapEnv * (1.0f - v.slapGate);
+        v.noiseLow += v.noiseSplit * (white - v.noiseLow);
+        const auto raw = v.slapLevel * (white - v.noiseLow) * v.slapEnv * (1.0f - v.slapGate);
         v.clickLow += v.clickTone * (raw - v.clickLow);
         v.clickLow2 += v.clickTone * (v.clickLow - v.clickLow2);
 
@@ -389,7 +446,7 @@ float KickPad::nextSample (Voice& v) noexcept
         v.slapGate *= slapRise;
         v.position += 1.0;
 
-        out = bodyLevel * drum + v.clickLow2 * v.clickAmount;
+        out = v.bodyLevel * drum + v.clickLow2 * v.clickAmount;
 
         if (const auto left = v.lengthSamples - n; left < tailSamples)
             out *= (float) left / (float) tailSamples;
@@ -491,10 +548,30 @@ void KickPad::process (float* left, float* right, int numSamples, bool quiet) no
         for (auto& v : voices)
             v.active = false;
 
+        shaperTail = 0;
+        shaper.reset();
         return;
     }
 
-    if (std::none_of (voices.begin(), voices.end(), [] (const Voice& v) { return v.active; }))
+    // The Stomp page's EQ and Punch: none at all while every one is flat, so the kick is what it always was.
+    const auto shape = getShape();
+    const bool shaping = ! shape.flat();
+
+    if (shaping && (! (shape == shaper.now) || shaperRate != rate))
+    {
+        shaper.setUp (shape, rate);
+        shaperRate = rate;
+    }
+
+    if (! shaping && shaperTail > 0)
+    {
+        shaperTail = 0;
+        shaper.reset();
+    }
+
+    const bool sounding = std::any_of (voices.begin(), voices.end(), [] (const Voice& v) { return v.active; });
+
+    if (! sounding && shaperTail <= 0)
         return;     // nothing sounding: the outputs are left exactly as they were
 
     for (int i = 0; i < numSamples; ++i)
@@ -505,8 +582,22 @@ void KickPad::process (float* left, float* right, int numSamples, bool quiet) no
             if (v.active)
                 s += nextSample (v);
 
+        if (shaping)
+            s = shaper.run (s);
+
         if (left != nullptr)    left[i] += s;
         if (right != nullptr)   right[i] += s;
+    }
+
+    if (shaping)
+    {
+        if (sounding)
+            shaperTail = (int) (0.15 * rate);       // the filters and Punch ring out for 150 ms after the last kick
+        else if ((shaperTail -= numSamples) <= 0)
+        {
+            shaperTail = 0;
+            shaper.reset();
+        }
     }
 }
 
@@ -899,6 +990,16 @@ juce::String KickPad::reportText() const
                  + (socket.load() >= 0 ? ". Joins socket " + juce::String (socket.load() + 1) + ": the looper hears it there, and with the mixer on the channel on that socket plays it (mixer off: returns "
                                          : juce::String (". Plays straight on returns "))
                  + juce::String (returnPair.load() * 2 + 1) + " and " + juce::String (returnPair.load() * 2 + 2) + (socket.load() >= 0 ? ")." : ", never looped."));
+
+    {
+        // The Stomp page (docs/kick-pad.md, "The Stomp page").
+        const auto sh = getShape();
+        lines.add ("  Stomp page: sound " + juce::String (sampleLabel.isEmpty() ? voiceName (voice.load()) : "(a recording)")
+                     + ", preset " + (stompLabel.isEmpty() ? juce::String ("none") : "\"" + stompLabel + "\"")
+                     + (sh.flat() ? juce::String (". EQ and Punch flat (no shaping).")
+                                  : ". Low " + juce::String (sh.lowDb, 1) + " dB, Mid " + juce::String (sh.midDb, 1) + " dB at " + juce::String (sh.midHz, 0)
+                                      + " Hz, High " + juce::String (sh.highDb, 1) + " dB, Punch " + juce::String (sh.punch, 2) + "."));
+    }
 
     if (device.isEmpty())
         lines.add ("  Pad: none seen yet. (The app looks for a MIDI device with SPD-1 in its name; Learn pad takes any other.)");

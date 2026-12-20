@@ -61,9 +61,11 @@ struct SongSounds
                                         // is free for the effects. The song's own line only; the Default sounds cannot set it.
     juce::StringArray layoutLines;      // the song's own looper layout: every "looper <something> = ..." line as written (LooperLayout.h).
                                         // Empty = the layout comes from 'looper' above or the general one.
+    juce::String stomp;                 // "stomp = preset name" (Tom, 21 Dec 2026): the stomp's sound for this song (Stomp presets folder).
+                                        // Empty = Default sounds' line, else the stomp stays as it is (docs/kick-pad.md, "The Stomp page")
     juce::StringArray notUnderstood;    // lines the reader could not use, for the report
 
-    bool saysAnything() const noexcept  { return ! chains.empty() || ! settings.empty() || hasSwitches || ! amps.empty() || ! drives.empty() || looperOff || ! sends.empty() || ! mixerEffects.empty(); }
+    bool saysAnything() const noexcept  { return ! chains.empty() || ! settings.empty() || hasSwitches || ! amps.empty() || ! drives.empty() || looperOff || ! sends.empty() || ! mixerEffects.empty() || stomp.isNotEmpty(); }
 
     juce::String toText (const juce::String& title, const juce::StringArray& chainNames = {}) const;
     static SongSounds fromText (const juce::String& text);
@@ -339,6 +341,16 @@ public:
         takes the line out). Off clears every loop. Turning it back on hands the looper the song's own layout again
         and gives back the switches the effects have no row for. Returns a line for the screen. */
     juce::String setLooperOff (bool off);
+
+    /** The stomp's sound for the loaded song ("stomp = preset name"; empty takes the line out, so the Default sounds'
+        line or the sound as it is plays), or with asDefault for every song without its own line. Writes the file and
+        loads the preset at once. Empty answer = done (the line for the screen is in lastNote()), else why not. */
+    juce::String setStomp (const juce::String& presetName, bool asDefault);
+    /** The stomp preset the loaded song names, its own or the Default sounds'; empty = neither. */
+    juce::String stompForSong() const;
+    juce::String stompForSongDefault() const        { return defaultSounds.stomp; }
+    /** Loads a stomp preset by name and answers a problem, or nothing (StompSound::forSong, set by the window). */
+    std::function<juce::String (const juce::String&)> onStomp;
 
     // ---- the drive-stepping switches (Tom, 3 Dec 2026) ----
     /** Swaps the chain's drive preset (the last preset in its recipe that is all drives) for the next (step +1) or

@@ -993,7 +993,7 @@ const gigNever = ['mix.direct', 'layout.save', 'layout.saveAs', 'layout.forget',
     'song.new', 'song.keep', 'song.program', 'song.looper', 'fx.save', 'fx.update', 'fx.add', 'fx.remove', 'fx.move', 'fx.swap', 'fx.stack', 'fx.text', 'fx.enabled',
     'mix.save', 'mix.forget', 'mix.name', 'mix.keepFx', 'mix.bank', 'mix.order', 'mix.on', 'recs.delete', 'recs.clear',
     'backup.restore', 'wifi.password', 'spare.mark', 'recover.keep', 'clock.shift', 'clock.reset', 'bright.set', 'pages.set', 'pages.mode', 'pages.forget',
-    'exp.learn', 'exp.done', 'exp.swap', 'exp.forget', 'book.remove', 'book.upload', 'book.own'];
+    'exp.learn', 'exp.done', 'exp.swap', 'exp.forget', 'book.remove', 'book.upload', 'book.own', 'stomp.save', 'stomp.song'];
 GR.gigRefuses = (op, c) => op.startsWith ('audio.') || gigNever.includes (op)
     || (op === 'mix.ch' && ['socket', 'link', 'iem'].includes (c && c.key)) || (op === 'mix.out' && ['socket', 'mono'].includes (c && c.key));
 GR.gigOn = () => !! (GR.state && GR.state.rig && GR.state.rig.gig);

@@ -194,6 +194,9 @@ MainComponent::MainComponent()
         // A moment later, because this can be called from one of that tab's own buttons.
         juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this)] { if (safe != nullptr) safe->mixerPanel.refresh(); });
     };
+    // The stomp's sound (docs/kick-pad.md, "The Stomp page"): a song's "stomp =" line loads its preset; the Kick pad tab follows any change.
+    songBook.onStomp = [this] (const juce::String& name) { return stompSound.forSong (name); };
+    stompSound.onChange = [this] { kickPanel.stompChanged(); };
     // Crash recovery (docs/crash-recovery.md): the song that was loaded last comes back at every start, and after
     // a start that follows a crash the finished loops are put back, stopped, once the audio device is open.
     recovery.begin();
@@ -407,6 +410,7 @@ MainComponent::MainComponent()
         brightness.setSettings (brightness.settings());
 
     remoteApi.setBrightness (&brightness);
+    remoteApi.setStomp (&stompSound);
 
     // The spare drive (docs/spare-drive.md): nothing until linux/spare-drive.sh has set one up on this computer.
     remoteApi.setSpareDrive (&spareDrive);

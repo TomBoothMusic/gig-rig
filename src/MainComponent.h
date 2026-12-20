@@ -59,13 +59,17 @@ private:
     HealthWatch healthWatch { engine };                     // the health warning and its history (docs/health-warning.md)
     Recovery recovery { engine, songBook };                 // crash recovery (docs/crash-recovery.md): the last song at every start, the loops after a crash
 
+    /** The stomp's sound: its knobs, built-in sounds, recordings, presets and a song's choice (docs/kick-pad.md, "The Stomp page").
+        Before the Kick pad tab, which reads the settings through it. */
+    StompSound stompSound { engine.kick(), StompSound::defaultSettingsFile(), StompSound::defaultRecordingsFolder(), StompSound::defaultPresetsFolder() };
+
     juce::Label title, subtitle;
     juce::TextButton copyButton { "Copy report" };
     juce::TabbedComponent tabs { juce::TabbedButtonBar::TabsAtTop };
     AudioPanel audioPanel { engine };
     DeviceCheckPanel devicePanel;
     PedalPanel pedalPanel { pedal, expression };
-    KickPadPanel kickPanel { engine };
+    KickPadPanel kickPanel { engine, stompSound };
     LooperPanel looperPanel { engine, pedal, songBook };
     SongsPanel songsPanel { engine, songBook };
     EffectsPanel effectsPanel { engine };

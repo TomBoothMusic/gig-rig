@@ -954,6 +954,91 @@ juce::var RemoteApi::breakJson()
     return juce::var (b);
 }
 
+/** The stomp's sound for the Effects screen's Stomp page (docs/kick-pad.md, "The Stomp page"). Names only, never a path.
+    With none (the self-test's pretend rigs without one) it reads as not there. */
+juce::var RemoteApi::stompJson()
+{
+    auto* o = obj();
+    o->setProperty ("there", stompSound != nullptr);
+
+    if (stompSound == nullptr)
+        return juce::var (o);
+
+    auto& kick = engine.kick();
+    juce::Array<juce::var> voices, knobs;
+
+    for (int v = 0; v < KickPad::numVoices; ++v)
+        voices.add (juce::String (KickPad::voiceName (v)));
+
+    for (const auto& p : StompSound::params())
+    {
+        auto* k = obj();
+        k->setProperty ("id", p.id);
+        k->setProperty ("label", p.label);
+        k->setProperty ("unit", p.unit);
+        k->setProperty ("min", tidy ((double) p.min));
+        k->setProperty ("max", tidy ((double) p.max));
+        k->setProperty ("def", tidy ((double) p.def));
+        k->setProperty ("value", tidy ((double) stompSound->valueOf (p.id)));
+        knobs.add (juce::var (k));
+    }
+
+    o->setProperty ("on", kick.isOn());
+    o->setProperty ("voices", voices);
+    o->setProperty ("voice", kick.getVoice());
+    o->setProperty ("rec", kick.sampleName());
+    o->setProperty ("recs", strings (stompSound->recordings()));
+    o->setProperty ("knobs", knobs);
+    o->setProperty ("presets", strings (stompSound->presets()));
+    o->setProperty ("preset", stompSound->presetInUse());
+    o->setProperty ("edited", stompSound->edited());
+    o->setProperty ("song", book.currentEntry().sounds.stomp);         // the loaded song's own line
+    o->setProperty ("songDefault", book.hasDefault() ? book.stompForSongDefault() : juce::String());
+    o->setProperty ("socket", kick.getSocket());
+    return juce::var (o);
+}
+
+juce::String RemoteApi::doStomp (const juce::String& op, const juce::var& c, juce::var& answer)
+{
+    if (stompSound == nullptr)
+        return "This rig has no stomp sound to set.";
+
+    auto& st = *stompSound;
+    const auto name = c.getProperty ("name", {}).toString();
+
+    if (op == "stomp.set")      return st.set (c.getProperty ("key", {}).toString(), (float) (double) c.getProperty ("value", 0.0));
+    if (op == "stomp.voice")    return st.pickVoice ((int) c.getProperty ("voice", -1));
+    if (op == "stomp.rec")      return st.chooseRecording (name);
+    if (op == "stomp.load")     { const auto why = st.loadPreset (name); if (why.isEmpty()) answer = "Stomp sound \"" + st.presetInUse() + "\"."; return why; }
+
+    if (op == "stomp.hit")
+    {
+        engine.kick().screenHit (juce::jlimit (1, 127, (int) c.getProperty ("strength", 100)));
+        return {};
+    }
+
+    if (op == "stomp.save")
+    {
+        const auto why = st.savePreset (name);
+        if (why.isEmpty())
+            answer = "Saved as \"" + st.presetInUse() + "\".";
+        return why;
+    }
+
+    if (op == "stomp.song")
+    {
+        if (name.isNotEmpty() && ! st.presets().contains (name))
+            return "There is no stomp preset called \"" + name + "\".";
+
+        const auto why = book.setStomp (name, (bool) c.getProperty ("default", false));
+        if (why.isEmpty())
+            answer = book.lastNote();
+        return why;
+    }
+
+    return "unknown";
+}
+
 /** The page turner's settings (docs/page-turner.md). With no page turner (the self-test's pretend rigs) it reads as off. */
 juce::var RemoteApi::pagesJson()
 {
@@ -1558,6 +1643,7 @@ juce::var RemoteApi::state()
         s->setProperty ("bt", juce::var (b));
     }
     s->setProperty ("pages", pagesJson());
+    s->setProperty ("stomp", stompJson());
     s->setProperty ("book", bookJson());
     s->setProperty ("exp", expressionJson (false));
 
@@ -3983,6 +4069,7 @@ juce::var RemoteApi::command (const juce::var& c)
     else if (op.startsWith ("pages."))                              error = doPages (op, c, answer);
     else if (op.startsWith ("book."))                               error = doBook (op, c, answer);
     else if (op.startsWith ("exp."))                                error = doExpression (op, c, answer);
+    else if (op.startsWith ("stomp."))                              error = doStomp (op, c, answer);
     else if (op.startsWith ("audio."))                              error = doAudio (op, c, answer);
     else if (op.startsWith ("mix."))                                error = doMixer (op, c, answer);
     else if (op.startsWith ("rec."))                                error = doRecord (op, c, answer);
@@ -4182,7 +4269,7 @@ juce::var RemoteApi::command (const juce::var& c)
     ++done;
     listsRead = false;
 
-    if (onRigChanged != nullptr && op != "report" && op != "layout.of" && op != "layout.check" && op != "health.log" && op != "audio.tests" && op != "book.get")
+    if (onRigChanged != nullptr && op != "report" && op != "stomp.hit" && op != "layout.of" && op != "layout.check" && op != "health.log" && op != "audio.tests" && op != "book.get")
         onRigChanged();
 
     auto result = ok (answer.isString() ? answer.toString() : juce::String());

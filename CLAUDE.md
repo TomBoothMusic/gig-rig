@@ -592,6 +592,12 @@ the SPD::ONE Kick over USB plays a kick made inside the app, by how hard it was 
 `Documents/GigRig/Kick sounds`: never commit one. Since 27 Nov 2026 the same tab can also listen
 to an input socket for a bare piezo pad (the cheap bench test of the pad that could replace the
 SPD::ONE): `KickPad::listen` on the audio thread, off unless a socket is chosen.
+**The Stomp page** (Tom, 21 Dec 2026; `docs/kick-pad.md`, "The Stomp page"; **not heard by Tom until he says so**): the Effects
+screen's **Stomp** button, a drum-module face (`remote/stomp.js`, orders `stomp.*`): sounds Classic / Tight / Deep (`voicings` in
+`src/KickPad.cpp`, Classic = the old constants, only add at the end) or a recording, a kick EQ and Punch (`src/StompShaper.h`, inside
+the kick so the mixer off and a direct out hear it; **Classic with all flat is the old kick sample for sample**, a check), Stomp presets
+(`Documents/GigRig/Stomp presets`) and a song's `stomp =` line (else Default sounds', else unchanged). Files, presets and the song's
+choice: `src/StompSound.*` (the Kick pad tab goes through it too). Its words and `kick-pad.txt`'s new keys are on Tom's disk: never rename.
 Since 28 Nov 2026 the piezo can also be read by the board's controller, which is how the finished
 board has it ("the board's pad"): the controller sends a hit like the SPD::ONE's, so it takes the
 SPD::ONE's road (mixer, loops, soundcheck notes) with nothing to learn. What the two programs say

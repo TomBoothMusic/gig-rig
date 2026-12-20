@@ -252,6 +252,40 @@ inputs, and all eight are free for leads. (Before this, on such an interface the
 straight to the returns, past the mixer and the looper.) This holds while the kick pad is
 switched on; the sockets between the interface's last and the kick's are empty.
 
+## The Stomp page (21 Dec 2026)
+
+Tom's ask: the stomp's sound on the page (tablet or board screen), on the **Effects** screen beside Order, Drive and
+Amp, so he no longer goes back to the laptop's Kick pad tab; a few sounds to pick from; presets; a sound per song. It
+is drawn like one drum module in a rack: knobs, a Level fader and a **TAP** pad (one tap plays a medium-hard kick).
+**Not heard by Tom until he says so.**
+
+- **Sound**: **Classic** (the kick locked in on 27 Nov 2026, every build before), **Tight** (short, knocky, more
+  beater, for a busy mix) and **Deep** (long and round, a soft beater). Picking one moves Pitch, Length, Click and
+  Width to where that sound starts. Any WAV in the Kick sounds folder shows as **Rec: name** and plays instead.
+- **DRUM**: Pitch, Length, Click, Width, Touch (as on the Kick pad tab).
+- **EQ**, tuned for a kick: **Low** a shelf under 90 Hz (the thump), **Mid** a bell with its own **Freq** from 150
+  to 800 Hz (the cardboard; a cut usually helps), **High** a shelf over 4 kHz (the beater). 12 dB each way.
+- **DYN**: **Punch**, a compressor that holds the hit down and brings the body's ring up under it (a fatter, more
+  even thump). 0 is off.
+- **OUT**: **Level**.
+
+**Where it works:** inside the kick itself (`src/StompShaper.h`, called by `KickPad::process`), before the mixer and
+the looper, so the mixer off and a festival direct out hear it too, and loops record it. **Classic with the EQ flat
+and Punch 0 is the kick as it always was, sample for sample** (a check).
+
+**Presets** are text files in `Documents/GigRig/Stomp presets` (keys `sound`, `recording`, and one per knob: `level`,
+`touch`, `click`, `pitch`, `length`, `width`, `low`, `mid`, `midhz`, `high`, `punch`; a knob left out starts where it
+starts). **Save as** names one; **Save** writes over the one in use. The page shows **(changed)** after a knob moves.
+
+**A song's stomp:** `stomp = preset name` in the song's file (**Use for this song**), or in Default sounds (**Use
+for every song**). A song with neither leaves the stomp as it is. **Song: none** takes the song's line out. Gig mode
+refuses Save and the song buttons; the knobs still turn.
+
+Settings: `kick-pad.txt` gained `voice` (a sound's name), `eqLow`, `eqMid`, `eqMidHz`, `eqHigh`, `punch`,
+`stompPreset`, `stompEdited` (on Tom's disk: never rename). A file without them is Classic and unshaped. The report's
+Kick pad part has a **Stomp page:** line. The Kick pad tab's Sound box lists the three sounds too; its EQ and Punch are
+on the page only.
+
 ## For a future Claude
 
 - The engine makes the kick's sound before the effects and adds it to its socket's feed after
@@ -271,6 +305,10 @@ switched on; the sockets between the interface's last and the kick's are empty.
   controller (`KickPadPanel::midiOpened`, after each Scan again, and when `DeviceCheckPanel`'s once-a-second look sees the MIDI inputs change and settle: `MidiMonitor::shouldOpenAgain`), and only to send the two levels.
   `kick-pad.txt` gained `boardPad`, `boardFrom`, `boardFull` (on Tom's disk: never rename).
 - Logic: `src/KickPad.*` (no screen). Screen: `src/KickPadPanel.*`. Checks: `src/KickPadSelfTest.cpp`.
+- The Stomp page (21 Dec 2026): the sounds are `voicings` in `src/KickPad.cpp` (Classic must stay the old constants;
+  only add at the end), the EQ and Punch `src/StompShaper.h`, the settings file, presets and a song's choice
+  `src/StompSound.*` (no screen; the Kick pad tab and the page's `stomp.*` orders both go through it), the page
+  `remote/stomp.js`. Checks: the end of `src/KickPadSelfTest.cpp` and `src/RemoteSelfTest.cpp`.
 - MIDI reaches it from `MainComponent` (the same place the pedal gets it). Hits cross to the
   audio thread through a small queue and start on the first sample of the next block.
 - Design doc: Effects, "Built-in kick pad" (undecided). The plan is this test first, then one

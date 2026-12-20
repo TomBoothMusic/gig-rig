@@ -14,6 +14,7 @@
 #include "Pedal.h"
 #include "SongBook.h"
 #include "ExpressionPedal.h"
+#include "StompSound.h"
 
 #include <atomic>
 #include <functional>
@@ -84,6 +85,9 @@ public:
     /** How bright the board's screens are (docs/brightness.md), owned by the window. Unset, the page shows no control. */
     void setBrightness (Brightness* b) noexcept          { bright = b; }
 
+    /** The stomp's sound (the Effects screen's Stomp page; docs/kick-pad.md, "The Stomp page"), owned by the window. Unset, the page shows none. */
+    void setStomp (StompSound* s) noexcept               { stompSound = s; }
+
     /** Shutting the rig computer down from the Rig screen (Tom, 18 Dec 2026; docs/remote.md, "Shut down"). The order
         `rig.off` with "sure": true starts it a moment after it answers, so every screen first hears live `bye` and shows the
         "switch off at the wall once this screen goes dark" page. The system then closes the app the ordinary way (CloseWatch
@@ -123,6 +127,9 @@ private:
     juce::var breakJson();
     juce::String doBreak (const juce::String& op, const juce::var& c, juce::var& answer);
     juce::var pagesJson();
+    juce::var stompJson();
+    juce::String doStomp (const juce::String& op, const juce::var& c, juce::var& answer);
+    StompSound* stompSound = nullptr;
     juce::var expressionJson (bool live);
     juce::String doExpression (const juce::String& op, const juce::var& c, juce::var& answer);
     juce::String doPages (const juce::String& op, const juce::var& c, juce::var& answer);

@@ -1500,6 +1500,29 @@ GR.makeDemoRig = (data) =>
             case 'exp.move':
                 if (typeof c.pos !== 'number') return fail ('exp.move needs "pos", 0 (heel) to 100 (toe).');
                 return ok();
+            // The Effects screen's Stomp page (21 Dec 2026): the demo keeps the knobs and presets on the page; there is no sound.
+            case 'stomp.set':
+            {
+                const k = (s.stomp.knobs || []).find ((x) => x.id === c.key);
+                if (! k) return fail ('The stomp has no knob called "' + c.key + '".');
+                k.value = Math.min (k.max, Math.max (k.min, Number (c.value))); s.stomp.edited = true; return ok();
+            }
+            case 'stomp.voice':
+                if (! (c.voice >= 0 && c.voice < s.stomp.voices.length)) return fail ('There is no such stomp sound.');
+                s.stomp.voice = c.voice; s.stomp.rec = ''; s.stomp.edited = true; return ok();
+            case 'stomp.rec':           return c.name ? fail ('"' + c.name + '" is not in the Kick sounds folder, so the built-in kick is playing.') : ok();
+            case 'stomp.hit':           return ok();
+            case 'stomp.save':
+                if (! (c.name || '').trim()) return fail ('Give the stomp preset a name.');
+                if (! s.stomp.presets.includes (c.name)) s.stomp.presets = s.stomp.presets.concat ([c.name]).sort();
+                s.stomp.preset = c.name; s.stomp.edited = false; return ok ('Saved as "' + c.name + '".');
+            case 'stomp.load':
+                if (! s.stomp.presets.includes (c.name)) return fail ('There is no stomp preset called "' + c.name + '".');
+                s.stomp.preset = c.name; s.stomp.edited = false; return ok ('Stomp sound "' + c.name + '".');
+            case 'stomp.song':
+                if (c.name && ! s.stomp.presets.includes (c.name)) return fail ('There is no stomp preset called "' + c.name + '".');
+                if (c.default) s.stomp.songDefault = c.name; else s.stomp.song = c.name;
+                return ok (c.name ? 'Stomp sound "' + c.name + '" for ' + (c.default ? 'every song without its own.' : 'this song.') : 'No stomp sound of its own for this song.');
             case 'exp.learn':           expd.learning = true; return ok();
             case 'exp.done':
                 if (! expd.learning) return fail ('Learn is not running.');

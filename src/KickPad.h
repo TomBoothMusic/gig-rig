@@ -1,5 +1,7 @@
 #pragma once
 
+#include "StompShaper.h"
+
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include "RigLock.h"
@@ -113,6 +115,22 @@ public:
         peak on the RTA around the same top (Tom: "a bit broader, it sounds too sine-wave-like"). */
     void setWidth (float v) noexcept                { width.store (juce::jlimit (0.0f, 1.0f, v)); }
     float getWidth() const noexcept                 { return width.load(); }
+
+    /** The Stomp page (Tom, 21 Dec 2026; docs/kick-pad.md, "The Stomp page"). Which built-in sound plays: 0 Classic (Tom's
+        locked-in kick of 27 Nov 2026, every build before this), 1 Tight, 2 Deep. A recording, when one is chosen, plays instead. */
+    static constexpr int numVoices = 3;
+    static const char* voiceName (int v) noexcept;
+    /** Where a sound's Pitch, Length, Click and Width start when it is picked on the Stomp page. */
+    static void voiceStart (int v, float& pitchHz, float& lengthSeconds, float& clickAmount, float& widthAmount) noexcept;
+    void setVoice (int v) noexcept                  { voice.store (juce::jlimit (0, numVoices - 1, v)); }
+    int getVoice() const noexcept                   { return voice.load(); }
+
+    /** The Stomp page's EQ and Punch, worked inside the kick (so the mixer off and a direct out hear them). All flat = none. */
+    void setShape (const stomp::Shaper::Settings&) noexcept;
+    stomp::Shaper::Settings getShape() const noexcept;
+
+    /** The Stomp preset in use, for the report only (empty = none named). */
+    void setStompLabel (const juce::String& s)      { const juce::ScopedLock sl (lock); stompLabel = s; }
 
     /** Which pair of returns the kick plays on: 0 = returns 1 and 2 ... 3 = returns 7 and 8. */
     void setReturnPair (int pair) noexcept          { returnPair.store (juce::jlimit (0, 3, pair)); }
@@ -254,6 +272,7 @@ private:
         int strength = 0;           // of the hit that started it
         juce::uint32 age = 0;       // when it started, counted in kicks: the oldest is taken first if all are busy
         bool usesSample = false;
+        float punchAmount = 0.0f, overtone1Level = 0.0f, overtone2Level = 0.0f, slapLevel = 0.0f, bodyLevel = 0.0f, noiseSplit = 0.0f;   // the sound's voicing
     };
 
     void startVoice (int strength) noexcept;
@@ -273,7 +292,9 @@ private:
     // Where a fresh install starts: the settings Tom settled on with the SPD::ONE on his studio
     // monitors (27 Nov 2026, build 103, "we'll lock that sound in"). A big PA may move them.
     std::atomic<float> level { 0.8f }, touch { 1.1f }, click { 0.86f }, pitch { 49.0f }, length { 0.155f };
-    std::atomic<float> width { 0.2f };       // Tom settled on 0.20 (17 Dec 2026, build 503: 0.30 sounded a bit hollow)
+    std::atomic<float> width { 0.2f };
+    std::atomic<int> voice { 0 };
+    std::atomic<float> shapeLow { 0.0f }, shapeMid { 0.0f }, shapeMidHz { 350.0f }, shapeHigh { 0.0f }, shapePunch { 0.0f };       // Tom settled on 0.20 (17 Dec 2026, build 503: 0.30 sounded a bit hollow)
     std::atomic<int> returnPair { 2 }, socket { 9 }, piezoSocket { -1 };
     std::atomic<float> piezoThresholdDb { -36.0f }, piezoFullDb { -6.0f };
     std::atomic<bool> boardOn { true }, boardLevelsToSend { false };
@@ -300,6 +321,9 @@ private:
     float sweepDecay = 0.0f, bendDecay = 0.0f, punchDecay = 0.0f, overtone1Decay = 0.0f, overtone2Decay = 0.0f;
     float slapDecay = 0.0f, slapRise = 0.0f, noiseSplit = 0.0f, sampleSplit = 0.0f, ringTop = 0.0f;
     std::array<Voice, 4> voices {};
+    stomp::Shaper shaper;               // the Stomp page's EQ and Punch
+    double shaperRate = 0.0;
+    int shaperTail = 0;                 // samples the shaper still runs after the last kick, for its filters to ring out
     juce::uint32 voicesStarted = 0;
     std::shared_ptr<const Sample> playing;      // the recording the audio thread is using now
     juce::SpinLock sampleLock;                  // held only to swap 'playing' for 'waiting'
@@ -315,7 +339,7 @@ private:
     juce::String device;                // the pad in use; empty until one is found
     int note = -1, channel = 0;
     bool foundByName = false, learned = false;
-    juce::String sampleLabel;
+    juce::String sampleLabel, stompLabel;
     std::vector<Hit> recent;
     int piezoHits = 0;
     juce::String controllerIn, controllerOut;       // the controller's names as a MIDI input (once heard) and output (once opened)

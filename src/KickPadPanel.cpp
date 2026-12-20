@@ -8,9 +8,8 @@ namespace gigrig
 
 namespace
 {
-    constexpr int builtInId = 1, firstFileId = 2;
+    constexpr int builtInId = 1, firstFileId = 1 + KickPad::numVoices;     // the built-in sounds, then the recordings
     constexpr int softStrength = 25, mediumStrength = 75, hardStrength = 127;
-    constexpr double longestSoundSeconds = 4.0;     // a kick, not a song: anything longer is cut here
 
     void setUpSlider (juce::Slider& s, double low, double high, double value, const juce::String& tip)
     {
@@ -86,16 +85,11 @@ void HitGraph::paint (juce::Graphics& g)
 //==============================================================================
 juce::File KickPadPanel::soundFolder()
 {
-    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("GigRig").getChildFile ("Kick sounds");
+    return StompSound::defaultRecordingsFolder();
 }
 
-juce::File KickPadPanel::settingsFile()
-{
-    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("GigRig").getChildFile ("kick-pad.txt");
-}
-
-KickPadPanel::KickPadPanel (AudioEngine& engineToUse)
-    : engine (engineToUse)
+KickPadPanel::KickPadPanel (AudioEngine& engineToUse, StompSound& stompToUse)
+    : engine (engineToUse), stomp (stompToUse)
 {
     style::body (help, "A test (26 Nov 2026): plug the SPD::ONE Kick into the computer with a micro-USB cable, with its own power adaptor or batteries in "
                        "and its power switch on, then press Scan again on the Device check tab. Stomp from very soft to very hard. Each hit shows below "
@@ -116,22 +110,22 @@ KickPadPanel::KickPadPanel (AudioEngine& engineToUse)
     setUpSlider (levelSlider, 0.0, 1.0, kick.getLevel(), "How loud the hardest hit is");
     setUpSlider (touchSlider, 0.5, 3.0, kick.getTouch(), "How much quieter a soft hit is than a hard one. 1 is even steps; higher makes soft hits softer still.");
     setUpSlider (clickSlider, 0.0, 2.0, kick.getClick(), "How much beater click the kick has. A soft hit always has less click than a hard one.");
-    levelSlider.onValueChange = [this] { engine.kick().setLevel ((float) levelSlider.getValue()); saveSettings(); };
-    touchSlider.onValueChange = [this] { engine.kick().setTouch ((float) touchSlider.getValue()); saveSettings(); };
-    clickSlider.onValueChange = [this] { engine.kick().setClick ((float) clickSlider.getValue()); saveSettings(); };
+    levelSlider.onValueChange = [this] { if (! loading) stomp.set ("level", (float) levelSlider.getValue()); };
+    touchSlider.onValueChange = [this] { if (! loading) stomp.set ("touch", (float) touchSlider.getValue()); };
+    clickSlider.onValueChange = [this] { if (! loading) stomp.set ("click", (float) clickSlider.getValue()); };
 
     style::body (pitchLabel, "Pitch");
     style::body (lengthLabel, "Length");
     setUpSlider (pitchSlider, 40.0, 90.0, kick.getPitch(), "The built-in kick only: the note the drum settles on, in Hz. 55 sits under the bass guitar.");
     setUpSlider (lengthSlider, 0.03, 0.2, kick.getLength(), "The built-in kick only: how long the drum rings, in seconds. Shorter is tighter.");
     pitchSlider.setRange (40.0, 90.0, 1.0);
-    pitchSlider.onValueChange = [this] { engine.kick().setPitch ((float) pitchSlider.getValue()); saveSettings(); };
+    pitchSlider.onValueChange = [this] { if (! loading) stomp.set ("pitch", (float) pitchSlider.getValue()); };
     lengthSlider.setRange (0.03, 0.2, 0.005);
-    lengthSlider.onValueChange = [this] { engine.kick().setLength ((float) lengthSlider.getValue()); saveSettings(); };
+    lengthSlider.onValueChange = [this] { if (! loading) stomp.set ("length", (float) lengthSlider.getValue()); };
     style::body (widthLabel, "Width");
     setUpSlider (widthSlider, 0.0, 0.5, kick.getWidth(), {});
     widthSlider.setRange (0.0, 0.5, 0.01);      // the useful part: Tom's sound sits at 0.20, and 0.30 is already hollow
-    widthSlider.onValueChange = [this] { engine.kick().setWidth ((float) widthSlider.getValue()); saveSettings(); };
+    widthSlider.onValueChange = [this] { if (! loading) stomp.set ("width", (float) widthSlider.getValue()); };
 
     style::body (soundLabel, "Sound");
     style::combo (soundBox);
@@ -142,8 +136,7 @@ KickPadPanel::KickPadPanel (AudioEngine& engineToUse)
             return;
 
         const auto id = soundBox.getSelectedId();
-        chooseSound (id >= firstFileId ? soundFiles[id - firstFileId] : juce::String());
-        saveSettings();
+        soundNote = id >= firstFileId ? stomp.chooseRecording (soundFiles[id - firstFileId]) : stomp.pickVoice (id - builtInId);
     };
 
     folderButton.setTooltip ("Put a WAV of one kick in this folder and it appears in the Sound box");
@@ -354,101 +347,42 @@ void KickPadPanel::resized()
 //==============================================================================
 void KickPadPanel::refreshSounds()
 {
-    juce::StringArray found;
-
-    for (const auto& f : soundFolder().findChildFiles (juce::File::findFiles, false, "*.wav;*.WAV;*.aif;*.aiff;*.flac"))
-        found.addIfNotAlreadyThere (f.getFileName());
-
-    found.sortNatural();
+    const auto found = stomp.recordings();
+    const auto current = engine.kick().sampleName();
+    const auto selected = current.isNotEmpty() ? firstFileId + found.indexOf (current) : builtInId + engine.kick().getVoice();
 
     if (found == soundFiles && soundBox.getNumItems() > 0)
+    {
+        if (soundBox.getSelectedId() != selected && selected >= builtInId)
+            soundBox.setSelectedId (selected, juce::dontSendNotification);
         return;
+    }
 
     soundFiles = found;
-    const auto current = engine.kick().sampleName();
 
     loading = true;
     soundBox.clear (juce::dontSendNotification);
-    soundBox.addItem ("Built-in kick (deep, with a click)", builtInId);
+
+    for (int v = 0; v < KickPad::numVoices; ++v)
+        soundBox.addItem ("Built-in: " + juce::String (KickPad::voiceName (v)), builtInId + v);
 
     for (int i = 0; i < soundFiles.size(); ++i)
         soundBox.addItem (soundFiles[i], firstFileId + i);
 
-    const auto index = soundFiles.indexOf (current);
-    soundBox.setSelectedId (index >= 0 ? firstFileId + index : builtInId, juce::dontSendNotification);
+    soundBox.setSelectedId (selected >= builtInId ? selected : builtInId, juce::dontSendNotification);
     loading = false;
-}
-
-void KickPadPanel::chooseSound (const juce::String& fileName)
-{
-    soundNote.clear();
-
-    if (fileName.isEmpty())
-    {
-        engine.kick().setSample ({}, 48000.0, {});
-        return;
-    }
-
-    juce::AudioFormatManager formats;
-    formats.registerBasicFormats();
-    const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (soundFolder().getChildFile (fileName)));
-
-    if (reader == nullptr || reader->lengthInSamples <= 0 || reader->sampleRate <= 0.0)
-    {
-        soundNote = "\"" + fileName + "\" could not be read as a sound file, so the built-in kick is playing.";
-        engine.kick().setSample ({}, 48000.0, {});
-        return;
-    }
-
-    const auto length = (int) juce::jmin (reader->lengthInSamples, (juce::int64) (longestSoundSeconds * reader->sampleRate));
-    juce::AudioBuffer<float> buffer ((int) reader->numChannels, length);
-    reader->read (&buffer, 0, length, 0, true, true);
-
-    // Both sides of a stereo file are added into one: a kick has no left and right here.
-    std::vector<float> mono ((size_t) length, 0.0f);
-
-    for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
-        for (int i = 0; i < length; ++i)
-            mono[(size_t) i] += buffer.getSample (ch, i) / (float) buffer.getNumChannels();
-
-    // The last 5 ms fade out, so a recording that was cut short does not end on a tick.
-    const auto fade = juce::jmin (length, (int) (0.005 * reader->sampleRate));
-
-    for (int i = 0; i < fade; ++i)
-        mono[(size_t) (length - 1 - i)] *= (float) i / (float) fade;
-
-    engine.kick().setSample (std::move (mono), reader->sampleRate, fileName);
 }
 
 void KickPadPanel::loadSettings()
 {
+    stomp.loadSettings();
+    showSettings();
+}
+
+/** Puts every control where the kick is now (after a load, or a change from the page's Stomp screen or a song). */
+void KickPadPanel::showSettings()
+{
     auto& kick = engine.kick();
-    juce::StringPairArray values;
-
-    for (const auto& line : juce::StringArray::fromLines (settingsFile().loadFileAsString()))
-        if (line.containsChar ('='))
-            values.set (line.upToFirstOccurrenceOf ("=", false, false).trim(), line.fromFirstOccurrenceOf ("=", false, false).trim());
-
-    if (values.containsKey ("on"))      kick.setOn (values["on"].getIntValue() != 0);
-    if (values.containsKey ("level"))   kick.setLevel (values["level"].getFloatValue());
-    if (values.containsKey ("touch"))   kick.setTouch (values["touch"].getFloatValue());
-    if (values.containsKey ("click"))   kick.setClick (values["click"].getFloatValue());
-    if (values.containsKey ("pitch"))   kick.setPitch (values["pitch"].getFloatValue());
-    if (values.containsKey ("length"))  kick.setLength (values["length"].getFloatValue());
-    if (values.containsKey ("width"))   kick.setWidth (values["width"].getFloatValue());
-    if (values.containsKey ("returns")) kick.setReturnPair (values["returns"].getIntValue());
-    if (values.containsKey ("socket"))  kick.setSocket (values["socket"].getIntValue());
-    if (values.containsKey ("piezoSocket")) kick.setPiezoSocket (values["piezoSocket"].getIntValue());
-    if (values.containsKey ("piezoFrom"))   kick.setPiezoThresholdDb (values["piezoFrom"].getFloatValue());
-    if (values.containsKey ("piezoFull"))   kick.setPiezoFullDb (values["piezoFull"].getFloatValue());
-
-    if (values.containsKey ("boardPad"))    kick.setBoardPadOn (values["boardPad"].getIntValue() != 0);
-    if (values.containsKey ("boardFrom"))   kick.setBoardThreshold (values["boardFrom"].getIntValue());
-    if (values.containsKey ("boardFull"))   kick.setBoardFull (values["boardFull"].getIntValue());
-
-    if (values["pad"].isNotEmpty())
-        kick.setPad (values["pad"], values.containsKey ("note") ? values["note"].getIntValue() : -1);
-
     loading = true;
     onBox.setToggleState (kick.isOn(), juce::dontSendNotification);
     levelSlider.setValue (kick.getLevel(), juce::dontSendNotification);
@@ -465,46 +399,13 @@ void KickPadPanel::loadSettings()
     boardFromSlider.setValue (kick.getBoardThreshold(), juce::dontSendNotification);
     boardFullSlider.setValue (kick.getBoardFull(), juce::dontSendNotification);
     loading = false;
-
-    if (values["sound"].isNotEmpty() && soundFolder().getChildFile (values["sound"]).existsAsFile())
-        chooseSound (values["sound"]);
-
     refreshSounds();
 }
 
 void KickPadPanel::saveSettings()
 {
-    if (loading)
-        return;
-
-    const auto& kick = engine.kick();
-    juce::StringArray lines;
-    lines.add ("on=" + juce::String (kick.isOn() ? 1 : 0));
-    lines.add ("level=" + juce::String (kick.getLevel(), 2));
-    lines.add ("touch=" + juce::String (kick.getTouch(), 2));
-    lines.add ("click=" + juce::String (kick.getClick(), 2));
-    lines.add ("pitch=" + juce::String (kick.getPitch(), 0));
-    lines.add ("length=" + juce::String (kick.getLength(), 3));
-    lines.add ("width=" + juce::String (kick.getWidth(), 2));
-    lines.add ("returns=" + juce::String (kick.getReturnPair()));
-    lines.add ("socket=" + juce::String (kick.getSocket()));
-    lines.add ("piezoSocket=" + juce::String (kick.getPiezoSocket()));
-    lines.add ("piezoFrom=" + juce::String (kick.getPiezoThresholdDb(), 0));
-    lines.add ("piezoFull=" + juce::String (kick.getPiezoFullDb(), 0));
-    lines.add ("boardPad=" + juce::String (kick.isBoardPadOn() ? 1 : 0));
-    lines.add ("boardFrom=" + juce::String (kick.getBoardThreshold()));
-    lines.add ("boardFull=" + juce::String (kick.getBoardFull()));
-    lines.add ("sound=" + kick.sampleName());
-
-    // A pad found by its name is found again next time; only a learned one is written down.
-    if (const auto note = kick.padNote(); note >= 0)
-    {
-        lines.add ("pad=" + kick.padDevice());
-        lines.add ("note=" + juce::String (note));
-    }
-
-    settingsFile().getParentDirectory().createDirectory();
-    settingsFile().replaceWithText (lines.joinIntoString ("\n") + "\n");
+    if (! loading)
+        stomp.saveSettings();
 }
 
 void KickPadPanel::midiOpened()
@@ -530,6 +431,12 @@ void KickPadPanel::timerCallback()
 {
     auto& kick = engine.kick();
     kick.collect();
+
+    if (stompMoved && ! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())
+    {
+        stompMoved = false;
+        showSettings();
+    }
 
     // The sockets are named by the interface's own (src/InputPatch.h), which can change once a Scarlett opens.
     if (const int l = (int) inputs::live(); l != shownLayout)

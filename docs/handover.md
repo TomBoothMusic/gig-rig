@@ -484,6 +484,13 @@ bigger than a tweak: tell him so plainly first (below, "If you are short on usag
 
 ### Each piece of work, newest first
 
+**21 Dec 2026 (the Stomp page, unheard by Tom):** the stomp's sound on the Effects screen's **Stomp** page, a drum-module
+face (`remote/stomp.js`): Classic / Tight / Deep or a recording, a kick EQ (Mid bell 150 to 800 Hz), Punch, Level, a TAP pad,
+Stomp presets and a song's `stomp =` line. Inside the kick (`src/StompShaper.h`), so the mixer off and direct outs hear it.
+Files and song choice `src/StompSound.*`. Guide `docs/kick-pad.md`, "The Stomp page". Owed: Tom's ears (run sheet `stomp-page`);
+Tight, Deep and Punch were tuned by measurement only. From 21 Dec Tom asked for new work to be merged straight into the app and
+tested in bulk on the run sheet (the rig is not gigging yet).
+
 **20 Dec 2026 (the tablet app, untried by Tom):** the page installs on the tablet as an app with no browser bar, through
 the rig's own https door (`linux/rig-https.sh`, nginx on 443, the rig's own certificate), and opens the demo with a DEMO
 bar when the rig is not there. Guide `docs/tablet-app.md`. Owed: Tom's set-up on the tablet (run sheet `tablet-app`) and
