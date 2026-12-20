@@ -132,6 +132,29 @@ jobs:
       - name: The rig's own Wi-Fi never drops the home Wi-Fi for its hotspot, and a test always comes back
         run: linux/rig-wifi-test.sh
 
+      - name: The rig's https door for the tablet app, first with pretend programs
+        run: linux/rig-https-test.sh
+
+      - name: The rig's https door with the real nginx (a page on 8080 stands in for the app)
+        run: |
+          python3 -c '
+          import http.server as h
+          class H (h.BaseHTTPRequestHandler):
+              def do_GET (s):
+                  b = str (s.headers).encode (); s.send_response (200); s.send_header ("Content-Length", str (len (b))); s.end_headers (); s.wfile.write (b)
+          h.HTTPServer (("127.0.0.1", 8080), H).serve_forever ()' &
+          sudo linux/rig-https.sh setup
+          sudo cat /etc/gigrig-https/ca.crt > ca.crt
+          curl -fsS --cacert ca.crt --resolve rig:443:127.0.0.1 https://rig/ | tee seen.txt
+          grep -qi '^x-gigrig-via: https' seen.txt
+          curl -fsS --cacert ca.crt --resolve rig:443:127.0.0.1 -H 'X-GigRig-Via: tablet' https://rig/ | grep -qi '^x-gigrig-via: https'
+          curl -fsS http://127.0.0.1/gigrig-ca.crt | cmp - ca.crt
+          if curl -sS http://127.0.0.1/ca.key http://127.0.0.1/rig.key | grep -q 'PRIVATE KEY'; then exit 1; fi
+          sudo linux/rig-https.sh status
+          sudo linux/rig-https.sh remove --all
+          if curl -fsS --cacert ca.crt --resolve rig:443:127.0.0.1 https://rig/ > /dev/null 2>&1; then exit 1; fi
+          kill %1 || true
+
       - name: The board's screen is turned with its touch, and a big monitor never is
         run: linux/board-screen-test.sh
 

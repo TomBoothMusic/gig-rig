@@ -203,6 +203,11 @@ A line the rig cannot use is reported on the Songs tab and changes nothing.
 lines. It reports them as lines it could not use and plays the song with its built-in layout.
 Nothing is lost; the lines work again on a newer build.
 
+## The tablet app (20 Dec 2026)
+
+The page can be installed on the tablet as an app that opens full screen, and opens the demo with a DEMO bar when
+the rig can not be reached. Everything about it is in `docs/tablet-app.md`.
+
 ## The demo
 
 The page has a demo inside it: a pretend rig kept in the page, for trying the screens with no

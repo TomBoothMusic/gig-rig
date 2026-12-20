@@ -1417,13 +1417,48 @@ function banner()
 {
     const b = document.getElementById ('banner');
     if (! b) return;
-    b.hidden = ! GR.lost;
-    b.textContent = GR.lost ? 'No answer from the rig. This screen is showing what it last heard. Check that this device is on the rig\'s Wi-Fi; it will carry on by itself.' : '';
+    b.hidden = ! (GR.lost || GR.offline);
+    b.classList.toggle ('demo-banner', !! GR.offline);
+    b.textContent = GR.offline ? 'DEMO: the rig is not connected. Nothing here changes the rig. The real rig opens by itself once this tablet finds it.'
+                  : GR.lost ? 'No answer from the rig. This screen is showing what it last heard. Check that this device is on the rig\'s Wi-Fi; it will carry on by itself.' : '';
+}
+
+// ---------------------------------------------------------------- the tablet app (20 Dec 2026, docs/tablet-app.md)
+//
+// Installed from Chrome as an app (over the rig's https address, linux/rig-https.sh) it opens with no browser bar.
+// sw.js keeps a copy of the page only for one thing: opening the DEMO when the rig can not be reached (Tom's ask, to show
+// friends). Then GIGRIG_OFFLINE is set, a banner says DEMO on every screen and the rig is asked for every three seconds;
+// the moment it answers, the page loads afresh from the rig. Never on the board's own screen or over plain http.
+function tabletApp()
+{
+    if (GR.board || window.GIGRIG_DEMO_ONLY) return;
+
+    if (location.protocol === 'https:' && 'serviceWorker' in navigator)
+        navigator.serviceWorker.register ('sw.js').catch ((e) => console.warn ('GigRig remote: no app helper', e));
+
+    if (GR.offline)
+    {
+        const look = () => fetch ('api/live', { cache: 'no-store' }).then ((r) => { if (r.ok) location.reload(); else setTimeout (look, 3000); },
+                                                                       () => setTimeout (look, 3000));
+        setTimeout (look, 3000);
+    }
+
+    // In Chrome itself (not installed): the first touch anywhere asks for full screen, and again after leaving it. Chrome
+    // only allows full screen after a touch, so a page can never take it the moment it opens.
+    const installed = window.matchMedia ('(display-mode: fullscreen), (display-mode: standalone)').matches;
+    if (! installed && document.fullscreenEnabled)
+        window.addEventListener ('pointerup', (ev) =>
+        {
+            if (ev.pointerType !== 'touch' || document.fullscreenElement) return;
+            document.documentElement.requestFullscreen ({ navigationUI: 'hide' }).catch (() => {});
+        }, true);
 }
 
 GR.start = () =>
 {
-    GR.demo = !! (window.GIGRIG_DEMO && (window.GIGRIG_DEMO_ONLY || location.hash === '#demo'));
+    // The tablet app with no rig to reach opens the demo (sw.js, tabletApp below).
+    GR.offline = !! (window.GIGRIG_OFFLINE && window.GIGRIG_DEMO && ! window.GIGRIG_DEMO_ONLY);
+    GR.demo = !! (window.GIGRIG_DEMO && (window.GIGRIG_DEMO_ONLY || GR.offline || location.hash === '#demo'));
 
     // The board's own screen opens the page as http://127.0.0.1:8080/?board (linux/board-screen.sh): always the side
     // buttons, no text picking up under a finger, no long-press menu.
@@ -1486,6 +1521,8 @@ GR.start = () =>
     // a restart would leave the board's switches doing nothing on stage (12 Dec 2026).
     if (GR.ui.tab === 'switches') GR.ui.tab = 'looper';
     frame();
+    banner();
+    tabletApp();
     GR.watchScrolling (document.getElementById ('main'));
     document.getElementById ('main').append (h ('p', { class: 'hint pad', text: 'Asking the rig…' }));
     setInterval (askPicking, 1000);

@@ -515,7 +515,8 @@ void runSpareDriveSelfTest (const std::function<void (bool, const juce::String&)
                "rig Wi-Fi: the app's password rules match the script's");
 
         check (RemoteServer::isThisComputer ("127.0.0.1") && ! RemoteServer::isThisComputer ("192.168.1.23") && ! RemoteServer::isThisComputer ("10.42.0.5")
-               && ! RemoteServer::isThisComputer (""), "rig Wi-Fi: only this computer counts as the rig's own screen");
+               && ! RemoteServer::isThisComputer ("") && ! RemoteServer::isThisComputer ("127.0.0.1", true),
+               "rig Wi-Fi: only this computer counts as the rig's own screen, never a tablet through the https door");
     }
 }
 

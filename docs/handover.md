@@ -484,6 +484,12 @@ bigger than a tweak: tell him so plainly first (below, "If you are short on usag
 
 ### Each piece of work, newest first
 
+**20 Dec 2026 (the tablet app, untried by Tom):** the page installs on the tablet as an app with no browser bar, through
+the rig's own https door (`linux/rig-https.sh`, nginx on 443, the rig's own certificate), and opens the demo with a DEMO
+bar when the rig is not there. Guide `docs/tablet-app.md`. Owed: Tom's set-up on the tablet (run sheet `tablet-app`) and
+`rig-https.sh setup` on the W1 (with his yes). If Chrome will not install from a privately trusted address, see the
+guide's last lines before building anything else.
+
 **19 Dec 2026 (the songbook, untried by Tom):** words and chords inside the rig's page, the **Book** screen, in place of
 Songbook Pro: `src/ChordBook.*` (part `book`), `remote/book.js`, guide `docs/songbook.md`. Auto scroll on the rig's clock,
 transpose and capo, zoom, folders, setlists, a Songbook Pro backup import (Tom's own backup: 251 songs, 90 setlists, 6

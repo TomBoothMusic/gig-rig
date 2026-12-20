@@ -1461,6 +1461,36 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                  && server.handle ("GET", "/app.css", {}).status == 200,
                "remote server: the page and every file it names are inside the app (" + juce::String (filesServed) + " of " + juce::String (filesNamed) + " scripts)");
 
+        // ---- the tablet app (20 Dec 2026, docs/tablet-app.md): what Chrome needs to install the page, and the demo helper ----
+        {
+            const auto manifest = server.handle ("GET", "/manifest.webmanifest", {});
+            const auto m = juce::JSON::parse (text8 (manifest));
+            bool iconsOk = m["icons"].size() >= 2;
+            for (int i = 0; i < m["icons"].size(); ++i)
+            {
+                const auto icon = server.handle ("GET", "/" + m["icons"][i]["src"].toString(), {});
+                const auto* b = (const unsigned char*) icon.body.getData();
+                const int px = m["icons"][i]["sizes"].toString().getIntValue();
+                // A PNG says its width in bytes 16 to 19 (big end first).
+                iconsOk = iconsOk && icon.status == 200 && icon.type == "image/png" && icon.body.getSize() > 24 && b[1] == 'P' && b[2] == 'N'
+                            && ((b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19]) == px;
+            }
+            check (manifest.status == 200 && manifest.type.startsWith ("application/manifest+json") && m["start_url"].toString() == "/"
+                     && m["display"].toString() == "fullscreen" && m["name"].toString().isNotEmpty() && iconsOk && html.contains ("rel=\"manifest\""),
+                   "tablet app: the page names its description, which opens full screen at the page and has two square icons of the sizes it says");
+
+            const auto helper = server.handle ("GET", "/sw.js", {});
+            const auto sw = text8 (helper);
+            bool everyFileKept = true;
+            for (int at = html.indexOf ("src=\""); at >= 0; at = html.indexOf (at + 1, "src=\""))
+                everyFileKept = everyFileKept && sw.contains ("'" + html.substring (at + 5).upToFirstOccurrenceOf ("\"", false, false) + "'");
+            check (helper.status == 200 && helper.type.contains ("javascript") && everyFileKept && sw.contains ("'/api/'")
+                     && html.contains ("<script>GR.start();</script>") && sw.contains ("'<script>GR.start();</script>'"),
+                   "tablet app: its helper keeps a copy of every script the page names (for the demo with no rig), leaves the rig's own talk alone, and finds the line it marks");
+            check (server.handle ("GET", "/icon-1.png", {}).status == 404 && server.handle ("GET", "/x.webmanifest", {}).status == 404,
+                   "tablet app: no other picture or description is handed out");
+        }
+
         const auto stateAnswer = juce::JSON::parse (text8 (server.handle ("GET", "/api/state", {})));
         const auto liveAnswer = juce::JSON::parse (text8 (server.handle ("GET", "/api/live", {})));
         check (stateAnswer.hasProperty ("v") && stateAnswer["s"]["songs"].size() == book.numEntries() && (int) liveAnswer["v"] == (int) stateAnswer["v"] && liveAnswer["l"].hasProperty ("looper"),

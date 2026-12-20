@@ -94,7 +94,7 @@ public:
     Response handle (const juce::String& method, const juce::String& path, const juce::String& body, bool fromThisComputer = false);
 
     /** True for a request from this computer itself (the board's own screen), by the address it came from. */
-    static bool isThisComputer (const juce::String& peerAddress);
+    static bool isThisComputer (const juce::String& peerAddress, bool throughSecureDoor = false);
 
 private:
     void run() override;

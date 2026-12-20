@@ -17,6 +17,8 @@ namespace
         if (name.endsWith (".css"))     return "text/css; charset=utf-8";
         if (name.endsWith (".json"))    return "application/json; charset=utf-8";
         if (name.endsWith (".svg"))     return "image/svg+xml";
+        if (name.endsWith (".png"))     return "image/png";
+        if (name.endsWith (".webmanifest")) return "application/manifest+json";
         return "text/plain; charset=utf-8";
     }
 
@@ -311,9 +313,15 @@ juce::var RemoteServer::onMessageThread (const juce::var& command)
     return juce::var (o);
 }
 
-bool RemoteServer::isThisComputer (const juce::String& peer)
+bool RemoteServer::isThisComputer (const juce::String& peer, bool throughSecureDoor)
 {
     // Only the loopback addresses: a request from any other machine (a tablet, a phone, anything on the home Wi-Fi) is not.
+    // The rig's https door (linux/rig-https.sh, 20 Dec 2026) is a program on this computer that passes on the tablet's
+    // requests, so they arrive from 127.0.0.1; it marks every one with "X-GigRig-Via" (written over whatever the tablet
+    // sent), and a marked request is never this computer's own screen.
+    if (throughSecureDoor)
+        return false;
+
     return peer.startsWith ("127.") || peer == "::1" || peer == "::ffff:127.0.0.1";
 }
 
@@ -380,8 +388,10 @@ RemoteServer::Response RemoteServer::handle (const juce::String& method, const j
     for (int i = 0; i < BinaryData::namedResourceListSize; ++i)
         if (wanted == BinaryData::originalFilenames[i])
         {
-            // Only the page's own files are handed out, never the amp models or presets built in beside them.
-            if (! (wanted.endsWith (".html") || wanted.endsWith (".js") || wanted.endsWith (".css") || wanted.endsWith (".svg")))
+            // Only the page's own files are handed out, never the amp models or presets built in beside them. The tablet
+            // app's description and its two icons too (docs/tablet-app.md), and no other picture.
+            if (! (wanted.endsWith (".html") || wanted.endsWith (".js") || wanted.endsWith (".css") || wanted.endsWith (".svg")
+                   || wanted == "manifest.webmanifest" || wanted == "icon-192.png" || wanted == "icon-512.png"))
                 break;
 
             int size = 0;
@@ -503,6 +513,7 @@ void RemoteServer::serve (std::unique_ptr<juce::StreamingSocket> socket)
         const auto first = juce::StringArray::fromTokens (lines[0], " ", "");
         int length = 0;
         bool close = false;
+        bool throughSecureDoor = false;
 
         for (int i = 1; i < lines.size(); ++i)
         {
@@ -511,6 +522,7 @@ void RemoteServer::serve (std::unique_ptr<juce::StreamingSocket> socket)
 
             if (name == "content-length")   length = value.getIntValue();
             if (name == "connection")       close = value.equalsIgnoreCase ("close");
+            if (name == "x-gigrig-via")     throughSecureDoor = true;
         }
 
         Response response;
@@ -544,7 +556,7 @@ void RemoteServer::serve (std::unique_ptr<juce::StreamingSocket> socket)
 
             const auto body = juce::String::fromUTF8 (static_cast<const char*> (pending.getData()) + bodyStart, length);
             pending.removeSection (0, bodyStart + (size_t) length);
-            response = handle (first[0], first[1], body, isThisComputer (socket->getHostName()));
+            response = handle (first[0], first[1], body, isThisComputer (socket->getHostName(), throughSecureDoor));
         }
 
         juce::String header;

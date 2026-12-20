@@ -692,3 +692,11 @@ On Linux the app promotes its audio thread to `SCHED_FIFO` priority 70 on the
 first audio callback (JUCE's ALSA thread is not realtime by itself), and the
 STAGE 1 section of its report says whether that worked. rtirq ranks the USB and
 sound interrupt threads above it.
+
+`linux/rig-https.sh setup` (optional, never run by `install.sh` or `update.sh`; `remove` undoes it; the guide is
+`docs/tablet-app.md`, 20 Dec 2026): nginx installed; the rig's own certificate authority and certificate in
+`/etc/gigrig-https/` (root only); the site `/etc/nginx/sites-available/gigrig-https` (https on 443 passed to the app on
+127.0.0.1:8080, marked `X-GigRig-Via`; port 80 serves only `/var/www/gigrig-https`, the door page and the public
+certificate) with nginx's own `default` site link taken out while it is on (put back by `remove`);
+`/usr/local/sbin/gigrig-https` (a copy of the script) and `/etc/NetworkManager/dispatcher.d/90-gigrig-https` (renews
+the certificate when a network comes up). The app and port 8080 are never touched.
