@@ -402,6 +402,9 @@ summary { cursor: pointer; color: var(--muted); }
     .screen-mixer .sends > .hint, .sends-none { display: none; }
     .strip-name { height: 26px; } .fader-well { padding: 12px 0 10px; } .mute, .strip-open { min-height: 28px; }
     .banks .bank { min-height: 36px; } .nudge { padding: 2px 8px; } .nudge-btn { min-height: 36px; }
+    /* Tom, 21 Dec 2026: on its side the page scrolls to the mutes anyway, so the faders are twice as long as they were (76 to
+       about 155 points; "not as long as in portrait"); the fader plate still fits what Chrome shows with its bars (about 200). */
+    .screen-mixer.faders .fader-well { min-height: 178px; }
 }
 
 
