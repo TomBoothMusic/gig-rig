@@ -1136,6 +1136,8 @@ GR.go = (tab, home) =>
     being scrolled by a finger or is still gliding after one (Tom, 19 Dec 2026: on his phone the EQ page jumped and stuck,
     because the rig's news built the screen again under his finger and stopped each glide dead). */
 let renderOwed = false;
+/** True for a scroll the page made itself, not a finger (the songbook's auto scroll sets this). */
+GR.ownScroll = () => false;
 let fingerOnPage = false, scrolledAt = -1e9, owedSoon = 0;
 const scrolling = () => fingerOnPage || performance.now() - scrolledAt < 200;
 const renderOwedSoon = () =>
@@ -1150,7 +1152,9 @@ GR.watchScrolling = (main) =>
     main.addEventListener ('touchend', lift, { passive: true });
     main.addEventListener ('touchcancel', lift, { passive: true });
     // (capture: a scroll inside the page, such as the full screen EQ's own column, does not bubble up to it)
-    main.addEventListener ('scroll', () => { scrolledAt = performance.now(); renderOwedSoon(); }, { passive: true, capture: true });
+    // A scroll the page made itself (the songbook's auto scroll, GR.ownScroll) is no finger: counting it held every new drawing,
+    // a tapped tab too, until the scroll reached the end (Tom, 21 Dec 2026).
+    main.addEventListener ('scroll', (ev) => { if (GR.ownScroll (ev.target)) return; scrolledAt = performance.now(); renderOwedSoon(); }, { passive: true, capture: true });
 };
 
 GR.render = (force) =>
