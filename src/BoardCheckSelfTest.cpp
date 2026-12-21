@@ -289,7 +289,7 @@ void runBoardCheckSelfTest (const Check& check)
         // SW 2 is asked for and the press arrives as SW 5: SW 2 fails with both places named, SW 5 is not passed by it.
         b.press (4);
         const auto crossed = b.line ("sw2");
-        const bool wrong = crossed.state == State::fail && crossed.text.contains ("SW 5") && crossed.fix.contains ("A1") && crossed.fix.contains ("A4")
+        const bool wrong = crossed.state == State::fail && crossed.text.contains ("SW 5") && crossed.fix.contains ("A5") && crossed.fix.contains ("A1")
                         && b.state ("sw5") == State::waiting && b.check.target().index == 1;
         b.press (1);
         const bool put = b.state ("sw2") == State::pass && b.check.target().index == 2;
@@ -751,7 +751,7 @@ void runBoardCheckSelfTest (const Check& check)
             b.press (0);
             const auto open = api.live()["bring"];
             const bool openFull = (bool) open["on"] && (int) open["stage"] == 3 && (int) open["aim"] == 1 && open["lines"].size() == 18
-                               && open["lines"][0]["id"].toString() == "sw1" && (int) open["lines"][0]["st"] == 1 && open["lines"][1]["fix"].toString().contains ("A1")
+                               && open["lines"][0]["id"].toString() == "sw1" && (int) open["lines"][0]["st"] == 1 && open["lines"][1]["fix"].toString().contains ("A5")
                                && open["lines"][1]["link"].toString() == "wiring" && open["now"].toString().contains ("SW 2")
                                && open["guide"].toString().startsWith ("https://") && (int) open["pass"] >= 1;
 
