@@ -7,7 +7,7 @@
 //
 // How the pad got its pin (Tom's decision, 28 Nov 2026). Read one pin each, 18 footswitches,
 // 6 knobs and the screens' wires fill the Teensy's 42 easy pins, with nothing left for the pad.
-// So footswitches 1 to 16 are read by one MCP23017 chip (since 21 Dec 2026 all but 8 and 16, below), which talks to the Teensy over two
+// So footswitches 1 to 16 are read by one MCP23017 chip (since 21 Dec 2026 twelve of them, below), which talks to the Teensy over two
 // wires (pins 18 and 19). That hands back fourteen pins: the pad takes one that can measure a
 // voltage (pin 22 since 17 Dec 2026, was 14), the sense wire, the two screen dimmers and the power sense wire have one each since, and the rest are spare.
 //
@@ -15,6 +15,13 @@
 //
 // NOT YET RUN ON HARDWARE (3 Dec 2026). Before Tom has soldered anything a pin may still move.
 // After that, moving one means moving a wire on his board: ask first.
+//
+// THE THREE-BOARD PLATE (21 Dec 2026, Tom's dry layout): every pin of a plug needs a copper strip of its
+// own on a Perma-Proto, and two boards had far too few. So the plate has three boards (Teensy board, chip
+// board, switch board) and the pins moved so that most plugs sit STRAIGHT IN the strips of the pins they
+// serve, with no wires: knob plugs beside their Teensy pins, the screens' CS plugs in the 74HC595 sockets'
+// own strips (screenChipBit), the switch plugs in the MCP23017 board's strips (switchChipBit). Three
+// Teensy pins (7, 17, 27) have no socket contact under them: their strips are a plug's ground.
 
 #pragma once
 
@@ -34,7 +41,7 @@ constexpr int pad = 22;                 // marked 22 and A8 on the Teensy
     the pad counted a soft hit every 42 ms with nobody touching it. Each hit redraws screen 1, the redraw's clock
     makes the next "hit": a loop. Pin 22 has spare pins on both sides and is far from the screen wires.
     The pin to try next if 22 is ever disturbed too: able to measure, nothing on either side of it. */
-constexpr int padSecondChoice = 16;
+constexpr int padSecondChoice = 21;    // 16 until 21 Dec 2026 (now VENUE's push); 21 sits beside the pad itself
 
 //==============================================================================
 // The screens (both builds). The Teensy's own fast screen wires are fixed on 11, 12 and 13.
@@ -52,7 +59,7 @@ constexpr int benchScreenSelect[numBenchScreens] = { 10, 7, 6 };   // bench buil
 // 3.3 V. Never straight to the pin: the screens' 3.3 V goes through one resistor to this pin, and a second
 // resistor of the same value goes from this pin to ground, so the pin sees half (and is safe if the
 // screens' supply is on while the Teensy is off). Only read while the board check is asking.
-constexpr int screenSense = 40;         // marked 40 and A16 on the Teensy; 39 and 41 beside it are spare
+constexpr int screenSense = 38;         // marked 38 and A14 on the Teensy (40 until 21 Dec 2026); read only while the board check asks
 
 //==============================================================================
 // The screen dimmers (board build; Tom's ask, 5 Dec 2026; firmware/shared/ScreenDimmer.h, docs/brightness.md).
@@ -69,10 +76,11 @@ constexpr int screenSense = 40;         // marked 40 and A16 on the Teensy; 39 a
 // suit it. Unused if the screen dims over its HDMI lead or not at all.
 //
 // Both pins are ones the Teensy can switch fast by itself (canPwm), on different timers, so each has its own
-// speed. Both speeds are above anything an ear or the interface can hear and fast enough not to band on a
-// wedding video. Pins 6 and 7 are screens 2 and 3 in the bench build, which has no dimmer wires.
-constexpr int switchBacklight = 6;
-constexpr int mainScreenDim = 7;
+// speed (36 is FlexPWM2 module 3, 28 is FlexPWM3 module 1; never put the two on 36 and 37, or 28 and 29,
+// which share a timer). Both speeds are above anything an ear or the interface can hear and fast enough not
+// to band on a wedding video. Pins 6 and 7 until 21 Dec 2026 (now MON 1's push, and a pin with no socket).
+constexpr int switchBacklight = 36;
+constexpr int mainScreenDim = 28;
 constexpr bool switchBacklightLowIsBright = true;
 constexpr bool mainScreenLowIsBright = false;
 constexpr float switchBacklightHz = 36621.09f;      // the Teensy 4.1's own speed for 4096 steps
@@ -95,35 +103,72 @@ constexpr int mainScreenFastHz = 2000;
 constexpr int powerSense = 20;
 
 //==============================================================================
-// The footswitches (board build). Fourteen are on the MCP23017: switch 1 to 7 on its GPA0 to GPA6,
-// switch 9 to 15 on GPB0 to GPB6, its address pins left as they come (address 0x20). Its GPA7 and GPB7
-// are never inputs (21 Dec 2026): the chip's maker says a read can be corrupted while one of those two
-// changes, so the program makes them outputs and switches 8 and 16 go straight to the Teensy, as 17 and 18 do.
+// The footswitches (board build). Twelve are on the MCP23017, its address pins left as they come (0x20),
+// on whichever of its pins sits beside the switch plug's strip on the switch board (21 Dec 2026): each
+// plug's three wires in their usual order, pin 4 ground. Its GPA7 and GPB7 are never inputs: the chip's
+// maker says a read can be corrupted while one of those two changes, so the program makes them outputs.
+// GPA3 and GPB3 are left empty (no header pin), so their strips can be the plugs' ground. Switches 13 to 18
+// go straight to the Teensy, beside the Teensy board's two switch plugs.
 constexpr int switchChipData = 18;      // SDA: the Teensy's two-wire pins are fixed on 18 and 19
 constexpr int switchChipClock = 19;     // SCL
 constexpr int switchChipAddress = 0x20;
-constexpr int switchesOnChip = 14;
-constexpr int switch8 = 14;             // straight to the Teensy (was the chip's GPA7 until 21 Dec 2026)
-constexpr int switch16 = 35;            // straight to the Teensy (was the chip's GPB7 until 21 Dec 2026)
-constexpr int switch17 = 33;            // FX E, straight to the Teensy
-constexpr int switch18 = 34;            // PAGE, straight to the Teensy
+constexpr int switchesOnChip = 12;
 
-/** The bit of the chip's two ports (0 to 6 = GPA0 to GPA6, 8 to 14 = GPB0 to GPB6) a footswitch (0 = switch 1) is on, or -1. */
+/** Switch 1 to 18 (index 0 to 17): the chip's bit (0 to 7 = GPA0 to GPA7, 8 to 15 = GPB0 to GPB7), or -1. */
+constexpr int switchChipBits[board::numSwitches] = { 4, 5, 6,   2, 1, 0,   10, 9, 8,   12, 13, 14,   -1, -1, -1,   -1, -1, -1 };
+/** The same switches: the Teensy pin, or -1 if it is on the chip. 18 PAGE is 39, 17 FX E is 33. */
+constexpr int switchTeensyPins[board::numSwitches] = { -1, -1, -1,   -1, -1, -1,   -1, -1, -1,   -1, -1, -1,   40, 41, 35,   34, 33, 39 };
+
+/** The bit of the chip's two ports a footswitch (0 = switch 1) is on, or -1. */
 constexpr int switchChipBit (int sw)
 {
-    return (sw >= 0 && sw <= 6) || (sw >= 8 && sw <= 14) ? sw : -1;
+    return sw >= 0 && sw < board::numSwitches ? switchChipBits[sw] : -1;
 }
 
 /** The Teensy pin a footswitch (0 = switch 1) is wired to, or -1 if it is on the chip. */
 constexpr int switchTeensyPin (int sw)
 {
-    return sw == 7 ? switch8 : sw == 15 ? switch16 : sw == 16 ? switch17 : sw == 17 ? switch18 : -1;
+    return sw >= 0 && sw < board::numSwitches ? switchTeensyPins[sw] : -1;
 }
 
 //==============================================================================
-// The knobs (board build): ENC 1 to 6 are MAIN, MON 1, MON 2, SONG, PA/VENUE, ADJUST.
+// The screens' CS wires (board build): which output of the three 74HC595 chips (bit 0 to 7 = the first
+// chip's QA to QH, 8 to 15 the second's, 16 to 23 the third's) selects which screen. Each strip piece's
+// 3-way CS plug sits in the strips of three outputs side by side (QB to QD, or QF to QH; QA and QE are left
+// empty), so the order follows the chips' legs, not the screens' numbers (21 Dec 2026).
+constexpr int numChipScreens = 18;
+constexpr int screenChipBits[numChipScreens] = { 1, 2, 3,   5, 6, 7,   9, 10, 11,   13, 14, 15,   18, 19, 21,   22, 23, 17 };
+
+/** The chips' bit for screen index i (0 = screen 1), or -1. */
+constexpr int screenChipBit (int i)
+{
+    return i >= 0 && i < numChipScreens ? screenChipBits[i] : -1;
+}
+
+/** Turns "bit i = screen i + 1" into the chips' own bits. */
+constexpr unsigned long chipBitsForScreens (unsigned long screens)
+{
+    unsigned long bits = 0;
+
+    for (int i = 0; i < numChipScreens; ++i)
+        if (screens & (1ul << i))
+            bits |= 1ul << screenChipBit (i);
+
+    return bits;
+}
+
+//==============================================================================
+// The pins with no socket contact (board build, 21 Dec 2026): the Teensy's female socket strips are cut so
+// nothing touches pins 7, 17 and 27, and those strips of the Teensy board are a knob plug's ground. Never
+// give one of them a job: it is not connected to anything.
+constexpr int numNoSocketPins = 3;
+constexpr int noSocketPins[numNoSocketPins] = { 7, 17, 27 };
+
+//==============================================================================
+// The knobs (board build): ENC 1 to 6 are FOH, MON 1, MON 2, SONG, VENUE, ADJUST. Since 21 Dec 2026 each
+// knob plug sits in the strips of its own three pins on the Teensy board (ADJUST's is wired: 3, 29 and 37).
 struct Knob { int a, b, push; };
-constexpr Knob knobs[board::numEncoders] = { { 0, 1, 2 }, { 3, 4, 5 }, { 24, 25, 26 }, { 27, 28, 29 }, { 30, 31, 32 }, { 36, 37, 38 } };
+constexpr Knob knobs[board::numEncoders] = { { 2, 1, 0 }, { 4, 5, 6 }, { 24, 25, 26 }, { 30, 31, 32 }, { 14, 15, 16 }, { 3, 29, 37 } };
 
 //==============================================================================
 // The checks. Everything below only reads the numbers above.
@@ -155,14 +200,16 @@ constexpr int jobsOnBoard (int pin)
     jobs += pin == chipLatch;
     jobs += pin == switchChipData;
     jobs += pin == switchChipClock;
-    jobs += pin == switch8;
-    jobs += pin == switch16;
-    jobs += pin == switch17;
-    jobs += pin == switch18;
     jobs += pin == screenSense;
     jobs += pin == switchBacklight;
     jobs += pin == mainScreenDim;
     jobs += pin == powerSense;
+
+    for (int sw = 0; sw < board::numSwitches; ++sw)
+        jobs += pin == switchTeensyPins[sw];
+
+    for (int i = 0; i < numNoSocketPins; ++i)
+        jobs += pin == noSocketPins[i];
 
     for (int i = 0; i < board::numEncoders; ++i)
     {
@@ -204,7 +251,7 @@ constexpr bool boardHasNoClash()
     for (int pin = 0; pin < numTeensyPins; ++pin)
         jobs += jobsOnBoard (pin);
 
-    return jobs == 17 + 3 * board::numEncoders;     // a pin number off the end of the Teensy would be missing here
+    return jobs == 13 + (board::numSwitches - switchesOnChip) + numNoSocketPins + 3 * board::numEncoders;     // a pin number off the end of the Teensy would be missing here
 }
 
 constexpr bool benchHasNoClash()
@@ -249,10 +296,10 @@ constexpr bool quietSpareBut (int pin)
 static_assert (boardHasNoClash(), "two jobs on one Teensy pin in the board build");
 static_assert (benchHasNoClash(), "two jobs on one Teensy pin in the bench build");
 static_assert (canMeasure (pad), "the kick pad must be on a pin that can measure a voltage");
-static_assert (quietSpare (padSecondChoice), "the pad's second-choice pin must be spare, able to measure, with spare neighbours");
+static_assert (canMeasure (padSecondChoice) && jobsOnBoard (padSecondChoice) == 0, "the pad's second-choice pin must be spare and able to measure");
 static_assert (quietSpareBut (pad), "the kick pad must have spare pins on both sides of it");
 static_assert (pad != screenClock - 1 && pad != screenClock + 1, "the kick pad must never sit beside the screens' clock (it hears every redraw)");
-static_assert (quietSpareBut (screenSense), "the sense wire must be on a pin that can measure a voltage, with spare neighbours");
+static_assert (canMeasure (screenSense) && jobsOnBoard (screenSense) == 1, "the sense wire must be on a pin of its own that can measure a voltage");
 static_assert (canPwm (switchBacklight) && canPwm (mainScreenDim), "the dimmer wires must be on pins the Teensy can switch fast (PWM)");
 constexpr bool everySwitchWiredOnce()
 {
@@ -266,13 +313,34 @@ constexpr bool everySwitchWiredOnce()
         if (switchChipBit (sw) == 7 || switchChipBit (sw) == 15)
             return false;
 
+        for (int other = 0; other < sw; ++other)
+            if (switchChipBit (other) >= 0 && switchChipBit (other) == switchChipBit (sw))
+                return false;
+
         onChip += switchChipBit (sw) >= 0;
     }
 
     return onChip == switchesOnChip;
 }
 
-static_assert (everySwitchWiredOnce(), "every footswitch needs one place: 14 on the chip (never its GPA7 or GPB7), four on the Teensy");
+static_assert (everySwitchWiredOnce(), "every footswitch needs one place: 12 on the chip (never its GPA7 or GPB7), six on the Teensy");
+
+constexpr bool everyScreenSelectedOnce()
+{
+    for (int i = 0; i < numChipScreens; ++i)
+    {
+        if (screenChipBit (i) < 0 || screenChipBit (i) > 23)
+            return false;
+
+        for (int other = 0; other < i; ++other)
+            if (screenChipBit (other) == screenChipBit (i))
+                return false;
+    }
+
+    return true;
+}
+
+static_assert (everyScreenSelectedOnce(), "every screen needs its own output of the three 74HC595 chips");
 
 } // namespace pins
 } // namespace gigrig

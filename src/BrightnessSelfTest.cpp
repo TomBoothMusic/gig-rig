@@ -97,9 +97,9 @@ void runBrightnessSelfTest (const std::function<void (bool, const juce::String&)
                  && board::decode (1, 101, 64).kind == board::Event::none && board::decode (1, 102, 64).kind == board::Event::none,
                "brightness: its three message numbers are 100, 101 and 102, and mean nothing to the switches, the knobs or the board check");
 
-        check (pn::switchBacklight == 6 && pn::mainScreenDim == 7 && pn::canPwm (6) && pn::canPwm (7) && pn::jobsOnBoard (6) == 1 && pn::jobsOnBoard (7) == 1
+        check (pn::switchBacklight == 36 && pn::mainScreenDim == 28 && pn::canPwm (36) && pn::canPwm (28) && pn::jobsOnBoard (36) == 1 && pn::jobsOnBoard (28) == 1
                  && ! pn::canPwm (pn::screenSense) && ! pn::canPwm (34),
-               "brightness: the two dimmer wires are on the controller's pins 6 and 7, which can switch fast and have no other job on the board");
+               "brightness: the two dimmer wires are on the controller's pins 36 and 28, which can switch fast and have no other job on the board");
     }
 
     // ---- what each set-up sends ----

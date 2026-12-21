@@ -289,7 +289,7 @@ void runBoardCheckSelfTest (const Check& check)
         // SW 2 is asked for and the press arrives as SW 5: SW 2 fails with both places named, SW 5 is not passed by it.
         b.press (4);
         const auto crossed = b.line ("sw2");
-        const bool wrong = crossed.state == State::fail && crossed.text.contains ("SW 5") && crossed.fix.contains ("A1") && crossed.fix.contains ("A4")
+        const bool wrong = crossed.state == State::fail && crossed.text.contains ("SW 5") && crossed.fix.contains ("A5") && crossed.fix.contains ("A1")
                         && b.state ("sw5") == State::waiting && b.check.target().index == 1;
         b.press (1);
         const bool put = b.state ("sw2") == State::pass && b.check.target().index == 2;
@@ -298,8 +298,8 @@ void runBoardCheckSelfTest (const Check& check)
         b.check.aim (BoardCheck::stageSwitches, 17);
         const auto up = bc::switchMessage (17, false);
         b.from (cc (bc::channel, up.number, up.value));
-        const bool halfIsNothing = b.state ("sw18") == State::waiting && b.line ("sw18").fix.contains ("Teensy pin 34") && b.line ("sw17").fix.contains ("Teensy pin 33")
-                                && b.line ("sw16").fix.contains ("Teensy pin 35") && b.line ("sw8").fix.contains ("Teensy pin 14") && b.line ("sw15").fix.contains ("B6") && b.line ("sw18").fix.contains ("Back left");
+        const bool halfIsNothing = b.state ("sw18") == State::waiting && b.line ("sw18").fix.contains ("Teensy pin 39") && b.line ("sw17").fix.contains ("Teensy pin 33")
+                                && b.line ("sw16").fix.contains ("Teensy pin 34") && b.line ("sw8").fix.contains ("B1") && b.line ("sw15").fix.contains ("Teensy pin 35") && b.line ("sw18").fix.contains ("Back left");
 
         // A contact that bounces after the let-go: it passes, with a note.
         b.check.aim (BoardCheck::stageSwitches, 2);
@@ -377,7 +377,7 @@ void runBoardCheckSelfTest (const Check& check)
         // ENC 2 wired back to front: clockwise counts down.
         b.turn (1, -4);
         const auto back = b.line ("enc2");
-        const bool backwards = back.state == State::fail && back.text.contains ("backwards") && back.fix.contains ("pins 3 and 4");
+        const bool backwards = back.state == State::fail && back.text.contains ("backwards") && back.fix.contains ("pins 4 and 5");
         b.turn (1, 4);          // swapped, turned again
         b.turn (1, -4);
         b.push (1);
@@ -393,7 +393,7 @@ void runBoardCheckSelfTest (const Check& check)
         b.turn (2, -4);
         const bool anyOrder = b.state ("enc3") == State::pass;
         b.check.giveUp (BoardCheck::stageKnobs, 3);
-        const bool gaveUp = b.state ("enc4") == State::fail && b.line ("enc4").text.contains ("turn clockwise") && b.line ("enc4").fix.contains ("pin 27");
+        const bool gaveUp = b.state ("enc4") == State::fail && b.line ("enc4").text.contains ("turn clockwise") && b.line ("enc4").fix.contains ("pin 30");
 
         auto c = healthy();
         c.closed = 1u << (bc::numSwitches + 5);
@@ -751,7 +751,7 @@ void runBoardCheckSelfTest (const Check& check)
             b.press (0);
             const auto open = api.live()["bring"];
             const bool openFull = (bool) open["on"] && (int) open["stage"] == 3 && (int) open["aim"] == 1 && open["lines"].size() == 18
-                               && open["lines"][0]["id"].toString() == "sw1" && (int) open["lines"][0]["st"] == 1 && open["lines"][1]["fix"].toString().contains ("A1")
+                               && open["lines"][0]["id"].toString() == "sw1" && (int) open["lines"][0]["st"] == 1 && open["lines"][1]["fix"].toString().contains ("A5")
                                && open["lines"][1]["link"].toString() == "wiring" && open["now"].toString().contains ("SW 2")
                                && open["guide"].toString().startsWith ("https://") && (int) open["pass"] >= 1;
 

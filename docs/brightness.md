@@ -120,14 +120,14 @@ Every way works from the same Day, Night and Saver levels.
 |---|---|---|
 | **Picture** (the start) | The board's own page lays a black sheet over itself | Works on any screen with nothing extra. The backlight stays fully on behind it: black still glows a little, and **no power is saved** |
 | **DDC** | The rig computer tells the screen its brightness down the HDMI lead | The real backlight dims, so black is black and power is saved. Only some screens take it. `linux/screen-dimming.sh` finds out in a minute |
-| **Wire** | A wire from the controller's **pin 7** to the dimming (PWM) input of the screen's driver board | The real backlight dims. Needs a screen whose board has that input, and the switch screens' sending switched on |
+| **Wire** | A wire from the controller's **pin 28** (pin 7 until 21 Dec 2026) to the dimming (PWM) input of the screen's driver board | The real backlight dims. Needs a screen whose board has that input, and the switch screens' sending switched on |
 
 **Sw scr by** (the 18 small screens):
 
 | Choice | How | Good and bad |
 |---|---|---|
 | **Picture** (the start) | The controller darkens every dot before it sends it | No extra part, works on the bench today. The backlights stay on: black glows a little and no power is saved |
-| **Backlight** | A transistor on the controller's **pin 6** switches the screens' shared backlight feed on and off very fast | The proper dimmer: black is black and it saves power. One transistor and two resistors (below) |
+| **Backlight** | A transistor on the controller's **pin 36** (pin 6 until 21 Dec 2026) switches the screens' shared backlight feed on and off very fast | The proper dimmer: black is black and it saves power. One transistor and two resistors (below) |
 
 Both of the small screens' ways, and **Wire**, need the controller to be listening: the levels ride on the lead the
 switch screens already use, so the laptop's **Switch screens** tab must have **Send** ticked. With it off, nothing is
@@ -146,7 +146,7 @@ their own, fed through one transistor:
    gate, not only at 4.5 V or 10 V). Candidate: NDP6020P, a three-leg TO-220 part that fits stripboard. Not ordered;
    check its data sheet and stock first. **Buy three: one and two spares.**
 2. Its **source** leg to the screens' 3.3 V strip. Its **drain** leg to the new BL strip.
-3. Its **gate** leg through a **100 ohm** resistor to **Teensy pin 6**.
+3. Its **gate** leg through a **100 ohm** resistor to **Teensy pin 36** (pin 6 until 21 Dec 2026).
 4. A **10 k** resistor from the gate to ground. This holds the screens **on** whenever the Teensy is off, starting or
    unplugged, so a broken wire fails bright, never dark.
 
@@ -178,7 +178,7 @@ wants 5 V on its dimming input needs a small level shifter between.
 Newhaven's answers (their engineer, 9 Dec 2026): no dimming over HDMI or USB is offered, so **DDC** will not work;
 it has a **PWM terminal** on its driver board (CN6, the small push-button terminal block), and it dims by **how fast**
 that input switches, not how long it is on: **200 times a second is dim, 2000 bright**. So for **Wire** the controller
-holds pin 7 half on, half off and changes its speed with the level (`mainScreenDimsBySpeed`, `mainScreenSlowHz`,
+holds pin 28 half on, half off and changes its speed with the level (`mainScreenDimsBySpeed`, `mainScreenSlowHz`,
 `mainScreenFastHz` in `firmware/shared/BoardPins.h`; the sum is `dimSpeed` in `firmware/shared/ScreenDimmer.h`,
 checked in part `bright`). **Not tried:** whether 3.3 V from the Teensy is enough for that terminal, which way its
 light follows the speed between the two ends, and what it does with nothing on it (expected: full). Until a wire is

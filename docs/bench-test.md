@@ -150,12 +150,12 @@ and loaded the same way. It is the same code built with `GIGRIG_BOARD` (the `boa
 
 - **All 18 screens** chosen through three 74HC595 chips (`selectByChips` in `Screens.cpp`):
   Teensy pin 10 is the chips' latch, the chips share the screens' clock (13) and data (11).
-  Screen 1 is the first chip's QA. The screens run a little slower than on the bench (12 MHz).
-- **18 footswitches** (the 18th, PAGE, added 2 Dec 2026; where it sits in the top row is Tom's call): fourteen on an MCP23017 at address 0x20 on pins 18 (SDA) and 19 (SCL),
-  switch 1 to 7 on GPA0 to GPA6, 9 to 15 on GPB0 to GPB6; switch 8 on pin 14, 16 on pin 35, 17 on pin 33, 18 (PAGE) on pin 34 (since 21 Dec 2026: the chip's maker says GPA7 and GPB7 must never be inputs, a read can be corrupted, so the program makes them outputs); its screen is the third 74HC595's QB. Each switch goes
+  Which output is which screen is in the pin map below. The screens run a little slower than on the bench (12 MHz).
+- **18 footswitches** (the 18th, PAGE, added 2 Dec 2026; where it sits in the top row is Tom's call): twelve on an MCP23017 at address 0x20 on pins 18 (SDA) and 19 (SCL),
+  switches 13 to 18 straight to the Teensy (the pin map below, since 21 Dec 2026). Each switch goes
   to ground. Read once a millisecond; a press is sent about 2 ms after the contact closes.
 - **6 knobs** (ENC 1 to 6: FOH (MAIN until 10 Dec 2026), MON 1, MON 2, SONG, PA/VENUE, ADJUST): A, B and push on pins
-  0-1-2, 3-4-5, 24-25-26, 27-28-29, 30-31-32, 36-37-38, the common legs to ground. Watched 5,000
+  2-1-0, 4-5-6, 24-25-26, 30-31-32, 14-15-16, 3-29-37 (since 21 Dec 2026), the common legs to ground. Watched 5,000
   times a second by their own timer. If a knob counts the wrong way round, swap its A and B wires.
 - **Its own check, with no app:** while the sample pages are showing, a footswitch press shows
   **SW n pressed** on that switch's own screen, and a knob shows **ENC n** with its running count
@@ -164,7 +164,7 @@ and loaded the same way. It is the same code built with `GIGRIG_BOARD` (the `boa
   own timer, ten thousand times a second, whatever the rest of the program is doing.
 - **It runs on a half-wired board** (checked 17 Dec 2026, so Tom can wire it a part at a time): with
   no MCP23017 fitted it keeps running and looks for the chip again each second (one line on the
-  serial monitor says so); a knob or switch 17/18 not wired reads as untouched (pull-ups); a pad
+  serial monitor says so); a knob or a switch on the Teensy not wired reads as untouched (pull-ups); a pad
   not wired, or held up by a fault, gives one kick at most (see `docs/kick-pad.md`, "A pad pin that
   stays up"). The Board check says what is missing: no switch chip, a switch held down, the pad
   sitting high.
@@ -177,38 +177,53 @@ a pin that cannot measure a voltage, and the app's self-test (part `board`) list
 **Change a pin there, then here, then on Tom's plywood test board page.** Once Tom has soldered,
 a pin only moves with his say-so.
 
+Since 21 Dec 2026 the plate has three boards and the pins sit where each plug can go straight into the
+strips of the pins it serves (Tom's dry layout showed two boards had nowhere near enough strips). The
+hole-by-hole drawing is on Tom's build steps page, part J.
+
 | Teensy pin | Job in the board program |
 |---|---|
-| 0, 1, 2 | ENC 1 (FOH): A, B, push |
-| 3, 4, 5 | ENC 2 (MON 1): A, B, push |
-| 6 | **the small screens' dimmer** (optional, 5 Dec 2026): through 100 Ω to the gate of the backlight transistor (`docs/brightness.md`). Screen 2 in the bench program |
-| 7 | **the main screen's dimming wire** (optional, for a screen with a PWM input). Screen 3 in the bench program |
+| 0, 1, 2 | ENC 1 (FOH): push, B, A (A is pin 2) |
+| 3 | ENC 6 (ADJUST): A (wired to its plug) |
+| 4, 5, 6 | ENC 2 (MON 1): A, B, push |
+| 7 | **no socket contact**: its strip is MON 1's plug ground |
 | 8 | screens' RST |
 | 9 | screens' DC |
 | 10 | latch of the three 74HC595 chips (screen 1 in the bench program) |
 | 11 | screens' SDA, and the first chip's data in |
 | 12 | nothing wired, but kept by the Teensy for the screen wires: do not use |
 | 13 | screens' SCL, and the chips' clock |
-| 14 | footswitch 8 (was the MCP23017's GPA7 until 21 Dec 2026) |
-| 15, 16, 17 | spare (can measure a voltage); 16 is the pad's next choice |
-| 18, 19 | the MCP23017's SDA and SCL: footswitches 1 to 7 and 9 to 15 |
+| 14, 15, 16 | ENC 5 (VENUE): A, B, push |
+| 17 | **no socket contact**: its strip is VENUE's plug ground |
+| 18, 19 | the MCP23017's SDA and SCL: footswitches 1 to 12 |
 | **20** | **the power sense wire** (optional): the mains supply's DC output through a 100 kΩ resistor, with an 18 kΩ from this pin to ground (`docs/brightness.md`, "Saver by itself") |
-| 21 | spare (can measure a voltage) |
+| 21 | spare (can measure a voltage); the pad's next choice |
 | **22 (A8)** | **the kick pad**, through its 10 kΩ resistor |
 | 23 | spare (can measure a voltage) |
 | 24, 25, 26 | ENC 3 (MON 2): A, B, push |
-| 27, 28, 29 | ENC 4 (SONG): A, B, push |
-| 30, 31, 32 | ENC 5 (PA/VENUE): A, B, push |
+| 27 | **no socket contact**: its strip is MON 2's plug ground |
+| 28 | **the main screen's dimming wire** (optional, for a screen with a PWM input) |
+| 29 | ENC 6 (ADJUST): B (wired to its plug) |
+| 30, 31, 32 | ENC 4 (SONG): A, B, push |
 | 33 | footswitch 17 (FX E) |
-| 34 | footswitch 18 (PAGE) |
-| 35 | footswitch 16 (was the MCP23017's GPB7 until 21 Dec 2026) |
-| 36, 37, 38 | ENC 6 (ADJUST): A, B, push |
-| 39, 41 | spare (can measure a voltage) |
-| **40 (A16)** | **the sense wire**: the screens' 3.3 V through a 10 kΩ resistor, with a second 10 kΩ from this pin to ground |
+| 34 | footswitch 16 |
+| 35 | footswitch 15 |
+| 36 | **the small screens' dimmer** (optional): through 100 Ω to the gate of the backlight transistor (`docs/brightness.md`) |
+| 37 | ENC 6 (ADJUST): push (wired to its plug) |
+| **38 (A14)** | **the sense wire**: the screens' 3.3 V through a 10 kΩ resistor, with a second 10 kΩ from this pin to ground |
+| 39 | footswitch 18 (PAGE) |
+| 40 | footswitch 13 |
+| 41 | footswitch 14 |
 
-That is 34 pins with a job, pin 12 held, and 7 spare: 15, 16, 17, 21, 23, 39, 41. Nothing is planned for the spares yet. Likely takers are the fan (a speed wire and a
-"still turning" wire), and the Bluetooth keyboard part for turning Songbook Pro's pages if that is
-built (two wires).
+The MCP23017 (switch board): switch 1, 2, 3 on GPA4, GPA5, GPA6; switch 4, 5, 6 on GPA2, GPA1, GPA0;
+switch 7, 8, 9 on GPB2, GPB1, GPB0; switch 10, 11, 12 on GPB4, GPB5, GPB6 (`pins::switchChipBits`).
+GPA7 and GPB7 are never inputs (the chip's maker says a read can be corrupted while one changes);
+GPA3 and GPB3 are left empty. The screens' CS (chip board): the first chip's QB, QC, QD are screens
+1, 2, 3 and its QF, QG, QH screens 4, 5, 6; the second chip the same for 7 to 12; the third chip's
+QB, QC, QD are screens 18, 13, 14 and QF, QG, QH screens 15, 16, 17; every QA and QE is empty
+(`pins::screenChipBits`).
+
+That is 37 pins with a job, pin 12 held, pins 7, 17 and 27 with no contact, and 2 spare: 21 and 23.
 
 Two things to watch for on the test board, both unproven:
 
@@ -232,8 +247,8 @@ phone charger), sharing only ground with the Teensy. The finished board needs it
 for the same reason (design doc, Power).
 
 **Dimming the screens** (5 Dec 2026, `docs/brightness.md`). The app can ask the controller for a darker picture on
-the small screens (no part needed), and through two optional wires for less backlight: pin 6 to a transistor on the
-small screens' shared backlight feed, pin 7 to a main screen with a dimming input. The messages are CC 100, 101 and
+the small screens (no part needed), and through two optional wires for less backlight: pin 36 to a transistor on the
+small screens' shared backlight feed, pin 28 to a main screen with a dimming input. The messages are CC 100, 101 and
 102 (`firmware/shared/ScreenDimmer.h`). Both wires can be left off: nothing depends on them.
 
 **Mains or bank** (5 Dec 2026, `docs/brightness.md`, "Saver by itself"). One more optional wire, to pin 20, lets the
@@ -352,8 +367,8 @@ a link to the step of the plywood test board page that built it.
 One wire and two resistors let the rig read the screens' 3.3 V itself, so the Power stage shows it
 live and a sag when the screens light is caught without a multimeter in hand.
 
-- **Wiring:** from the screens' 3.3 V strip through a 10 kΩ resistor to **Teensy pin 40**, and a
-  second 10 kΩ resistor from pin 40 to ground. Both are in the resistor kit. **Never the strip
+- **Wiring:** from the screens' 3.3 V strip through a 10 kΩ resistor to **Teensy pin 38** (pin 40 until 21 Dec 2026), and a
+  second 10 kΩ resistor from pin 38 to ground. Both are in the resistor kit. **Never the strip
   straight to the pin**: the two resistors halve the voltage and keep the Teensy safe if the screens'
   supply is on while the Teensy is unplugged.
 - **What it is good for:** a supply that is missing, far too high (5 V on the strip) or too low, and

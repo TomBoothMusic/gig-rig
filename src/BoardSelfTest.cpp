@@ -119,7 +119,7 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
                  && bc::channel != padmsg::channel,
                "board: the switch, turn and push numbers do not overlap, and the kick pad keeps its own channel");
 
-        // The controller's pins (firmware/shared/BoardPins.h, the numbers its program is built from). Sixteen
+        // The controller's pins (firmware/shared/BoardPins.h, the numbers its program is built from). Twelve
         // footswitches on one chip is what leaves the kick pad a pin: here that is held to on every build.
         {
             namespace pn = gigrig::pins;
@@ -135,15 +135,35 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
             check (pn::boardHasNoClash() && pn::benchHasNoClash() && twice.isEmpty(),
                    "board pins: no pin of the controller has two jobs, on the bench or on the board" + (twice.isEmpty() ? juce::String() : " (twice: " + twice.joinIntoString (", ") + ")"));
             check (pn::canMeasure (pn::pad) && pn::jobsOnBoard (pn::pad) == 1 && pn::jobsOnBench (pn::pad) == 1
-                     && pn::quietSpare (pn::padSecondChoice) && ! pn::canMeasure (pn::switch17) && ! pn::canMeasure (pn::chipLatch),
-                   "board pins: the kick pad has a pin of its own that can measure, and a quiet second choice is kept spare");
-            check (pn::everySwitchWiredOnce() && pn::switchTeensyPin (7) == 14 && pn::switchTeensyPin (15) == 35
-                     && pn::switchChipBit (6) == 6 && pn::switchChipBit (8) == 8 && pn::switchChipBit (14) == 14
+                     && pn::canMeasure (pn::padSecondChoice) && pn::jobsOnBoard (pn::padSecondChoice) == 0
+                     && ! pn::canMeasure (pn::switchTeensyPin (16)) && ! pn::canMeasure (pn::chipLatch),
+                   "board pins: the kick pad has a pin of its own that can measure, and a second choice is kept spare");
+            check (pn::everySwitchWiredOnce() && pn::switchTeensyPin (12) == 40 && pn::switchTeensyPin (17) == 39 && pn::switchTeensyPin (16) == 33
+                     && pn::switchChipBit (0) == 4 && pn::switchChipBit (5) == 0 && pn::switchChipBit (8) == 8 && pn::switchChipBit (11) == 14
+                     && pn::switchChipBit (12) == -1 && pn::switchesOnChip == 12
                      && pn::switchChipData == 18 && pn::switchChipClock == 19
                      && pn::screenData == 11 && pn::screenClock == 13,
-                   "board pins: 14 footswitches on the chip (never its GPA7 or GPB7) and four on the Teensy make all 18; the chip and the screens are on the Teensy's fixed wires");
-            check (spare.joinIntoString (" ") == "15 16 17 21 23 39 41" && pn::freeOnBoard() == 7 && pn::screenSense == 40 && pn::powerSense == 20,
-                   "board pins: the sense wire is on pin 40, the power sense wire on pin 20 and seven pins are spare (" + spare.joinIntoString (", ") + "); change the pin map in docs/bench-test.md when this changes");
+                   "board pins: 12 footswitches on the chip (never its GPA7 or GPB7) and six on the Teensy make all 18; the chip and the screens are on the Teensy's fixed wires");
+            {
+                bool screensOnce = pn::everyScreenSelectedOnce();
+                unsigned long all = pn::chipBitsForScreens ((1ul << pn::numChipScreens) - 1);
+                int lit = 0;
+
+                for (int bit = 0; bit < 24; ++bit)
+                    lit += (all >> bit) & 1 ? 1 : 0;
+
+                // QA (bits 0, 8, 16) and QE (bits 4, 12, 20) of every chip are left empty: the CS plugs sit in QB to QD and QF to QH.
+                const unsigned long emptyOutputs = (1ul << 0) | (1ul << 4) | (1ul << 8) | (1ul << 12) | (1ul << 16) | (1ul << 20);
+
+                check (screensOnce && lit == 18 && (all & emptyOutputs) == 0 && pn::chipBitsForScreens (1ul) == (1ul << 1)
+                         && pn::chipBitsForScreens (1ul << 17) == (1ul << 17) && pn::chipBitsForScreens (1ul << 12) == (1ul << 18),
+                       "board pins: each of the 18 screens has its own output of the 74HC595 chips, never a QA or QE (screen 1 = the first chip's QB, 18 PAGE = the third's QB)");
+            }
+            check (pn::knobs[0].a == 2 && pn::knobs[0].push == 0 && pn::knobs[4].a == 14 && pn::knobs[5].b == 29
+                     && pn::jobsOnBoard (7) == 1 && pn::jobsOnBoard (17) == 1 && pn::jobsOnBoard (27) == 1,
+                   "board pins: the knobs sit beside their plugs, and pins 7, 17 and 27 (no socket contact) are kept from every other job");
+            check (spare.joinIntoString (" ") == "21 23" && pn::freeOnBoard() == 2 && pn::screenSense == 38 && pn::powerSense == 20,
+                   "board pins: the sense wire is on pin 38, the power sense wire on pin 20 and two pins are spare (" + spare.joinIntoString (", ") + "); change the pin map in docs/bench-test.md when this changes");
         }
 
         const juce::String name ("Gig Rig Controller");

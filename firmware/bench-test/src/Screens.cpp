@@ -63,8 +63,9 @@ constexpr int programVersion = 2;
 //   selectByChips = true (the "board" build, for the plywood test board and the finished board; untried): the CS pins of all 18
 //       screens come from three 74HC595 chips in a chain, which listen to the same clock and
 //       data wires as the screens and need ONE Teensy pin (chipLatchPin) between them. That is
-//       how 18 screens fit the Teensy's pin budget. Screen 1 is the first chip's output QA,
-//       screen 9 the second chip's QA, screen 17 the third chip's QA and screen 18 (PAGE) its QB. The first chip is the one
+//       how 18 screens fit the Teensy's pin budget. Which output is which screen is the table
+//       pins::screenChipBits (21 Dec 2026: each CS plug sits in three leg strips of a chip, QB to QD or QF to QH,
+//       QA and QE left empty; until then screen 1 was QA in order). The first chip is the one
 //       whose SER (pin 14) is wired to the Teensy's pin 11; its QH' (pin 9) feeds the next chip's SER.
 #ifdef GIGRIG_BOARD
 constexpr bool selectByChips = true;
@@ -151,7 +152,7 @@ int incomingLength = 0;
 bool incomingTooLong = false;
 
 //==============================================================================
-void chipsWrite (uint32_t pattern)      // one bit per screen, 0 = chosen. Screen 1 is bit 0.
+void chipsWrite (uint32_t pattern)      // one bit per chip output, 0 = chosen (BoardPins.h, screenChipBits).
 {
     // Mode 3, the same as the screens, so the clock wire never moves while a screen is listening.
     SPI.beginTransaction (SPISettings (4000000, MSBFIRST, SPI_MODE3));
@@ -171,7 +172,9 @@ void chooseOnly (uint32_t chosenBits)   // bit i set = screen i + 1 listens
         // Sent highest bit first, so each byte's bit 0 is the last in and lands on its chip's QA:
         // bit 0 = screen 1 = the first chip's QA, as the wiring says. (Until 2 Dec 2026 each byte was
         // turned back to front here, which would have put screen 1 on QH: caught before any was wired.)
-        chipsWrite (~chosenBits);
+        // Since 21 Dec 2026 the screens are not on the outputs in order: each CS plug sits in three of a
+        // chip's leg strips, so the screen's number is turned into its output here (BoardPins.h).
+        chipsWrite (~(uint32_t) gigrig::pins::chipBitsForScreens (chosenBits));
         return;
     }
 

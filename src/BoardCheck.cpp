@@ -829,7 +829,7 @@ std::vector<BoardCheck::Line> BoardCheck::linesAt (double t) const
 
         add (stageController, -1, "chip", "Switch chip", state, text,
              "On the MCP23017 board: SDA to Teensy pin " + juce::String (pins::switchChipData) + ", SCL to pin " + juce::String (pins::switchChipClock)
-               + " (these two swapped is the usual slip), VIN to the Teensy's 3.3V pin, GND to ground, and A0, A1 and A2 (its address pins) to ground. "
+               + " (these two swapped is the usual slip), VIN to the Teensy's 3.3V, GND to ground, Rst joined to VIN, and its address pins (D0, D1, D2) left unwired. "
                  "If it answers but drops out, one of those wires is loose or a solder joint is dry.",
              "Step 3, Wiring: Teensy pins", "wiring");
     }
