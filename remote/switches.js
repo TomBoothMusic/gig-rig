@@ -356,7 +356,8 @@ GR.screens.switches = (root) =>
     const d = L().draft();
     topBar (root);
     const p = GR.ui.swPage;
-    if (p && p.sw >= 0 && p.sw < 17 && GR.padOrder().includes (p.sw)) switchPage (root, d, p.sw);
+    // A switch's own page is big buttons only, like the pedalboard: no scroll strip (Tom, 21 Dec 2026), its room goes to the name.
+    if (p && p.sw >= 0 && p.sw < 17 && GR.padOrder().includes (p.sw)) { root.classList.replace ('strip-fit', 'strip-none'); switchPage (root, d, p.sw); }
     else { GR.ui.swPage = null; board (root, d); }
 };
 
