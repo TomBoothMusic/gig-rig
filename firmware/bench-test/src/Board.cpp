@@ -4,9 +4,10 @@
 //
 // Wiring (the test board guide page has the pictures):
 //   Footswitches 1 to 16: an MCP23017 board on the Teensy's I2C pins (SDA 18, SCL 19), address 0x20
-//       (A0, A1, A2 to GND). Switch 1 to 8 on GPA0 to GPA7, switch 9 to 16 on GPB0 to GPB7. Each
-//       switch is wired between its pin and GND; the chip's own pull-ups hold the pin high.
-//   Footswitch 17: Teensy pin 33 and GND. Footswitch 18 (PAGE, added 2 Dec 2026): Teensy pin 34 and GND.
+//       (address pins left as they come). Switch 1 to 7 on GPA0 to GPA6, switch 9 to 15 on GPB0 to GPB6.
+//       Each switch is wired between its pin and GND; the chip's own pull-ups hold the pin high. GPA7 and
+//       GPB7 are made outputs and never read as inputs (the maker's warning: a read can be corrupted).
+//   Footswitches 8, 16, 17 (FX E) and 18 (PAGE): Teensy pins 14, 35, 33 and 34, each with GND.
 //   ENC 1 to ENC 6 (MAIN, MON 1, MON 2, SONG, PA/VENUE, ADJUST): A, B and push on
 //       0-1-2, 3-4-5, 24-25-26, 27-28-29, 30-31-32, 36-37-38. The middle leg of the two-leg side
 //       and one push leg go to GND.
@@ -47,8 +48,6 @@ namespace pins = gigrig::pins;
 
 constexpr int expanderAddress = pins::switchChipAddress;
 constexpr uint8_t regIoDirA = 0x00, regIoDirB = 0x01, regPullUpA = 0x0C, regPullUpB = 0x0D, regGpioA = 0x12;
-constexpr int switch17Pin = pins::switch17;
-constexpr int switch18Pin = pins::switch18;
 constexpr const pins::Knob* encoderPins = pins::knobs;
 const char* const encoderNames[numEncoders] = { "FOH", "MON 1", "MON 2", "SONG", "PA/VENUE", "ADJUST" };
 
@@ -89,11 +88,12 @@ bool writeExpander (uint8_t reg, uint8_t value)
     return Wire.endTransmission() == 0;
 }
 
-/** Sets up the MCP23017: every pin an input with its pull-up. Returns false if it did not answer. */
+/** Sets up the MCP23017: GPA0-6 and GPB0-6 inputs with their pull-ups, GPA7 and GPB7 outputs (never inputs:
+    the maker's warning), so reading both ports is safe. Returns false if it did not answer. */
 bool startExpander()
 {
-    return writeExpander (regIoDirA, 0xFF) && writeExpander (regIoDirB, 0xFF)
-        && writeExpander (regPullUpA, 0xFF) && writeExpander (regPullUpB, 0xFF);
+    return writeExpander (regIoDirA, 0x7F) && writeExpander (regIoDirB, 0x7F)
+        && writeExpander (regPullUpA, 0x7F) && writeExpander (regPullUpB, 0x7F);
 }
 
 /** All 16 pins in one go: bit 0 = switch 1. A pin reads low while its switch is down. */
@@ -151,7 +151,8 @@ void readSwitches()
 
     for (int sw = 0; sw < numSwitches; ++sw)
     {
-        const bool closed = sw < pins::switchesOnChip ? (lastPins & (1u << sw)) == 0 : digitalReadFast (sw == pins::switchesOnChip ? switch17Pin : switch18Pin) == LOW;
+        const int bit = pins::switchChipBit (sw);
+        const bool closed = bit >= 0 ? (lastPins & (1u << bit)) == 0 : digitalReadFast (pins::switchTeensyPin (sw)) == LOW;
         const auto change = switches[sw].read (closed, now);
 
         if (change != Debouncer::nothing)
@@ -251,8 +252,9 @@ void fromComputer (int midiChannel, int number, int)
 
 void begin()
 {
-    pinMode (switch17Pin, INPUT_PULLUP);
-    pinMode (switch18Pin, INPUT_PULLUP);
+    for (int sw = 0; sw < numSwitches; ++sw)
+        if (pins::switchTeensyPin (sw) >= 0)
+            pinMode (pins::switchTeensyPin (sw), INPUT_PULLUP);
 
     for (int i = 0; i < numEncoders; ++i)
     {

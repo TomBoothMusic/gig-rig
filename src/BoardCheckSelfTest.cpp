@@ -299,7 +299,7 @@ void runBoardCheckSelfTest (const Check& check)
         const auto up = bc::switchMessage (17, false);
         b.from (cc (bc::channel, up.number, up.value));
         const bool halfIsNothing = b.state ("sw18") == State::waiting && b.line ("sw18").fix.contains ("Teensy pin 34") && b.line ("sw17").fix.contains ("Teensy pin 33")
-                                && b.line ("sw16").fix.contains ("B7") && b.line ("sw18").fix.contains ("Back left");
+                                && b.line ("sw16").fix.contains ("Teensy pin 35") && b.line ("sw8").fix.contains ("Teensy pin 14") && b.line ("sw15").fix.contains ("B6") && b.line ("sw18").fix.contains ("Back left");
 
         // A contact that bounces after the let-go: it passes, with a note.
         b.check.aim (BoardCheck::stageSwitches, 2);
