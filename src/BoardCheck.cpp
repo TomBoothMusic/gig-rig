@@ -112,13 +112,15 @@ juce::String BoardCheck::switchPlace (int sw)
     if (sw < 0 || sw >= bc::numSwitches)
         return {};
 
-    if (sw < 8)
-        return "the MCP23017's A" + juce::String (sw) + " (GPA" + juce::String (sw) + ")";
+    const int bit = pins::switchChipBit (sw);
 
-    if (sw < pins::switchesOnChip)
-        return "the MCP23017's B" + juce::String (sw - 8) + " (GPB" + juce::String (sw - 8) + ")";
+    if (bit >= 0 && bit < 8)
+        return "the MCP23017's A" + juce::String (bit) + " (GPA" + juce::String (bit) + ")";
 
-    return "Teensy pin " + juce::String (sw == pins::switchesOnChip ? pins::switch17 : pins::switch18);
+    if (bit >= 8)
+        return "the MCP23017's B" + juce::String (bit - 8) + " (GPB" + juce::String (bit - 8) + ")";
+
+    return "Teensy pin " + juce::String (pins::switchTeensyPin (sw));
 }
 
 juce::String BoardCheck::switchPlug (int sw)
@@ -820,7 +822,7 @@ std::vector<BoardCheck::Line> BoardCheck::linesAt (double t) const
         if (fresh)
         {
             state = ! last.chipAnswering ? State::fail : chipDrops > 0 ? State::look : State::pass;
-            text = ! last.chipAnswering ? "The MCP23017 does not answer at address 0x20, so switches 1 to 16 cannot be read."
+            text = ! last.chipAnswering ? "The MCP23017 does not answer at address 0x20, so only switches 8, 16, 17 and 18 can be read."
                  : chipDrops > 0 ? "The MCP23017 answers, but has dropped out " + juce::String (chipDrops) + (chipDrops == 1 ? " time" : " times") + " while this page was open."
                                  : juce::String ("The MCP23017 answers.");
         }
@@ -987,7 +989,7 @@ std::vector<BoardCheck::Line> BoardCheck::linesAt (double t) const
             state = State::fail;
             text = "Pressed, and nothing arrived.";
         }
-        else if (i < pins::switchesOnChip && fresh && ! last.chipAnswering)
+        else if (pins::switchChipBit (i) >= 0 && fresh && ! last.chipAnswering)
         {
             text = "Waits for the switch chip (MCP23017), which is not answering.";
         }
@@ -1300,7 +1302,7 @@ juce::String BoardCheck::hint (int s) const
     if (s == stageSwitches)
     {
         if (controllerFresh (t) && ! last.chipAnswering)
-            return "The switch chip (MCP23017) is not answering, so only SW 17 and SW 18 can be read. See the Controller stage.";
+            return "The switch chip (MCP23017) is not answering, so only SW 8, SW 16, SW 17 and SW 18 can be read. See the Controller stage.";
 
         // A whole plug dead while others work points at the plug's one ground wire.
         static const int plugs[6][3] = { { 0, 1, 2 }, { 3, 4, 5 }, { 6, 7, 8 }, { 9, 10, 11 }, { 17, 12, 13 }, { 14, 15, 16 } };

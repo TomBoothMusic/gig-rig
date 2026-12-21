@@ -137,11 +137,13 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
             check (pn::canMeasure (pn::pad) && pn::jobsOnBoard (pn::pad) == 1 && pn::jobsOnBench (pn::pad) == 1
                      && pn::quietSpare (pn::padSecondChoice) && ! pn::canMeasure (pn::switch17) && ! pn::canMeasure (pn::chipLatch),
                    "board pins: the kick pad has a pin of its own that can measure, and a quiet second choice is kept spare");
-            check (pn::switchesOnChip + 2 == bc::numSwitches && pn::switchChipData == 18 && pn::switchChipClock == 19
+            check (pn::everySwitchWiredOnce() && pn::switchTeensyPin (7) == 14 && pn::switchTeensyPin (15) == 35
+                     && pn::switchChipBit (6) == 6 && pn::switchChipBit (8) == 8 && pn::switchChipBit (14) == 14
+                     && pn::switchChipData == 18 && pn::switchChipClock == 19
                      && pn::screenData == 11 && pn::screenClock == 13,
-                   "board pins: 16 footswitches on the chip and two on the Teensy make all 18; the chip and the screens are on the Teensy's fixed wires");
-            check (spare.joinIntoString (" ") == "14 15 16 17 21 23 35 39 41" && pn::freeOnBoard() == 9 && pn::screenSense == 40 && pn::powerSense == 20,
-                   "board pins: the sense wire is on pin 40, the power sense wire on pin 20 and nine pins are spare (" + spare.joinIntoString (", ") + "); change the pin map in docs/bench-test.md when this changes");
+                   "board pins: 14 footswitches on the chip (never its GPA7 or GPB7) and four on the Teensy make all 18; the chip and the screens are on the Teensy's fixed wires");
+            check (spare.joinIntoString (" ") == "15 16 17 21 23 39 41" && pn::freeOnBoard() == 7 && pn::screenSense == 40 && pn::powerSense == 20,
+                   "board pins: the sense wire is on pin 40, the power sense wire on pin 20 and seven pins are spare (" + spare.joinIntoString (", ") + "); change the pin map in docs/bench-test.md when this changes");
         }
 
         const juce::String name ("Gig Rig Controller");

@@ -133,7 +133,7 @@ messages to USB.
 **The pin in the finished board.** Decided by Tom on 28 Nov 2026 and built into the board program:
 the pad has pin 22 (A8; pin 14 until 17 Dec 2026, see below). Read one pin each, the footswitches, knobs and screens would fill all 42
 of the Teensy's easy pins and leave the pad nothing. So footswitches 1 to 16 are read by one small
-chip (an MCP23017) over two wires, which hands back fourteen pins: one for the pad, one for the sense wire (4 Dec 2026), two for the screen dimmers and one for the power sense wire (5 Dec 2026), nine spare.
+chip (an MCP23017) over two wires, which hands back fourteen pins: one for the pad, one for the sense wire (4 Dec 2026), two for the screen dimmers and one for the power sense wire (5 Dec 2026), two for footswitches 8 and 16 (21 Dec 2026, off the chip's GPA7 and GPB7), seven spare.
 The whole map is below, under "The controller's pin map".
 
 ## The plywood test board (the "board" program)
@@ -151,8 +151,8 @@ and loaded the same way. It is the same code built with `GIGRIG_BOARD` (the `boa
 - **All 18 screens** chosen through three 74HC595 chips (`selectByChips` in `Screens.cpp`):
   Teensy pin 10 is the chips' latch, the chips share the screens' clock (13) and data (11).
   Screen 1 is the first chip's QA. The screens run a little slower than on the bench (12 MHz).
-- **18 footswitches** (the 18th, PAGE, added 2 Dec 2026; where it sits in the top row is Tom's call): 1 to 16 on an MCP23017 at address 0x20 on pins 18 (SDA) and 19 (SCL),
-  switch 1 to 8 on GPA0 to GPA7, 9 to 16 on GPB0 to GPB7; switch 17 on pin 33, switch 18 (PAGE) on pin 34; its screen is the third 74HC595's QB. Each switch goes
+- **18 footswitches** (the 18th, PAGE, added 2 Dec 2026; where it sits in the top row is Tom's call): fourteen on an MCP23017 at address 0x20 on pins 18 (SDA) and 19 (SCL),
+  switch 1 to 7 on GPA0 to GPA6, 9 to 15 on GPB0 to GPB6; switch 8 on pin 14, 16 on pin 35, 17 on pin 33, 18 (PAGE) on pin 34 (since 21 Dec 2026: the chip's maker says GPA7 and GPB7 must never be inputs, a read can be corrupted, so the program makes them outputs); its screen is the third 74HC595's QB. Each switch goes
   to ground. Read once a millisecond; a press is sent about 2 ms after the contact closes.
 - **6 knobs** (ENC 1 to 6: FOH (MAIN until 10 Dec 2026), MON 1, MON 2, SONG, PA/VENUE, ADJUST): A, B and push on pins
   0-1-2, 3-4-5, 24-25-26, 27-28-29, 30-31-32, 36-37-38, the common legs to ground. Watched 5,000
@@ -189,8 +189,9 @@ a pin only moves with his say-so.
 | 11 | screens' SDA, and the first chip's data in |
 | 12 | nothing wired, but kept by the Teensy for the screen wires: do not use |
 | 13 | screens' SCL, and the chips' clock |
-| 14, 15, 16, 17 | spare (can measure a voltage); 16 is the pad's next choice |
-| 18, 19 | the MCP23017's SDA and SCL: footswitches 1 to 16 |
+| 14 | footswitch 8 (was the MCP23017's GPA7 until 21 Dec 2026) |
+| 15, 16, 17 | spare (can measure a voltage); 16 is the pad's next choice |
+| 18, 19 | the MCP23017's SDA and SCL: footswitches 1 to 7 and 9 to 15 |
 | **20** | **the power sense wire** (optional): the mains supply's DC output through a 100 kΩ resistor, with an 18 kΩ from this pin to ground (`docs/brightness.md`, "Saver by itself") |
 | 21 | spare (can measure a voltage) |
 | **22 (A8)** | **the kick pad**, through its 10 kΩ resistor |
@@ -200,13 +201,12 @@ a pin only moves with his say-so.
 | 30, 31, 32 | ENC 5 (PA/VENUE): A, B, push |
 | 33 | footswitch 17 (FX E) |
 | 34 | footswitch 18 (PAGE) |
-| 35 | spare |
+| 35 | footswitch 16 (was the MCP23017's GPB7 until 21 Dec 2026) |
 | 36, 37, 38 | ENC 6 (ADJUST): A, B, push |
 | 39, 41 | spare (can measure a voltage) |
 | **40 (A16)** | **the sense wire**: the screens' 3.3 V through a 10 kΩ resistor, with a second 10 kΩ from this pin to ground |
 
-That is 32 pins with a job, pin 12 held, and 9 spare: 14, 15, 16, 17, 21, 23, 35, 39,
-41. Nothing is planned for the spares yet. Likely takers are the fan (a speed wire and a
+That is 34 pins with a job, pin 12 held, and 7 spare: 15, 16, 17, 21, 23, 39, 41. Nothing is planned for the spares yet. Likely takers are the fan (a speed wire and a
 "still turning" wire), and the Bluetooth keyboard part for turning Songbook Pro's pages if that is
 built (two wires).
 
