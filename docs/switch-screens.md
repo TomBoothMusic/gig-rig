@@ -194,5 +194,5 @@ program compiles. **Nothing here has run on a real Teensy or screen yet.**
 The screens can be dimmed for night gigs, together, from the Rig screen's **Brightness** card or the chip in the top
 bar: `docs/brightness.md`. The levels travel as three control changes down the same lead as the tiles
 (`SwitchScreens::setDimLevels`, `firmware/shared/ScreenDimmer.h`), only while **Send** is on. The controller either
-darkens the dots it sends, or switches the screens' shared backlight through a transistor on its pin 6. The Switch
+darkens the dots it sends, or switches the screens' shared backlight through a transistor on its pin 36. The Switch
 screens tab's own pictures are not darkened: they show what is sent, not how bright it is.

@@ -619,10 +619,10 @@ until Tom says so. It is a test program, not the final board's controller progra
 
 **The plywood test board** (Tom's decision, 2 Dec 2026): the same program built with `GIGRIG_BOARD`
 (`[env:board]`, CI's `GigRig-Controller-Board.hex`) drives all 18 screens through the 74HC595 chips and
-reads 18 footswitches (16 on an MCP23017, two straight to the Teensy) and 6 knobs. **The count is 18 and 18: every footswitch has a screen, PAGE too** (checked 7 Dec 2026). The messages and the switch and knob logic are one shared
+reads 18 footswitches (12 on an MCP23017, six straight to the Teensy since 21 Dec 2026) and 6 knobs. **The count is 18 and 18: every footswitch has a screen, PAGE too** (checked 7 Dec 2026). The messages and the switch and knob logic are one shared
 file, `firmware/shared/BoardControls.h` (only add numbers), checked by `src/BoardSelfTest.cpp` (part `board`).
 Every pin of the controller is in `firmware/shared/BoardPins.h` (3 Dec 2026): sixteen footswitches on the MCP23017 leave the kick pad
-pin 22 (14 until 17 Dec 2026: beside the screens' clock it counted every redraw as a hit), the sense wire pin 40 (the screens' 3.3 V through two 10 k resistors, read only while the board check asks), the two screen dimmers pins 6 and 7 and the power sense wire pin 20 (5 Dec 2026, optional wires), two footswitches (8 and 16 on pins 14 and 35, 21 Dec 2026: never the MCP23017's GPA7 or GPB7) and seven pins spare; a clash stops the build; the table is `docs/bench-test.md`, "The controller's pin map" (keep the file,
+pin 22 (14 until 17 Dec 2026: beside the screens' clock it counted every redraw as a hit), the sense wire pin 38 (the screens' 3.3 V through two 10 k resistors, read only while the board check asks), the two screen dimmers pins 36 and 28 and the power sense wire pin 20 (5 Dec 2026, optional wires), six footswitches (13 to 18, never the MCP23017's GPA7 or GPB7), three pins with no socket contact (7, 17, 27) and two pins spare (21 Dec 2026, the three-board plate: every plug sits straight in its pins' strips, so knobs, switch-chip bits and the screens' chip outputs follow the boards, `switchChipBits`, `screenChipBits`); a clash stops the build; the table is `docs/bench-test.md`, "The controller's pin map" (keep the file,
 that table and Tom's test board page in step; once Tom has soldered, a pin moves only with his say-so).
 The app takes them in `src/BoardInput.*` (every board switch is a pedal switch, `src/Pedal.h`
 `pedalSwitchForBoardSwitch`: eleven on the RC-600's numbers, SW 8 tuner, SW 9 tap and FX B to E the board's own, 11 to 16) and `src/BoardKnobs.*` (ENC 5 the venue knob, ENC 6 the board screen's Adjust knob
@@ -746,7 +746,7 @@ light is the square). **Wake** (Tom): a touch on the board's screen or any knob 
 again about ten seconds after the last touch; **footswitches never wake it** (Tom's decision), the small screens stay, and the lock is asked
 first. How each screen dims is a choice, because the screens are not bought or wired: the main screen by **picture** (the board's page darkens
 itself, live `dim.page`), **ddc** (the `ddcutil` program on Linux, on its own low thread; `linux/screen-dimming.sh` tests a screen) or **wire**
-(the controller's pin 7); the small screens by **picture** (the controller darkens the dots) or **backlight** (a transistor on pin 6). The sums
+(the controller's pin 28); the small screens by **picture** (the controller darkens the dots) or **backlight** (a transistor on pin 36). The sums
 and the three message numbers (CC 100 to 102) are one file built into both programs, `firmware/shared/ScreenDimmer.h`: only add numbers.
 **`Brightness` opens no MIDI output: its levels ride on the switch screens' lead (`SwitchScreens::setDimLevels`), so off still opens and sends
 nothing; no screen can be set fully dark; the page can never name a program to run** (checks). Card: the Rig screen's Brightness, and a chip in
