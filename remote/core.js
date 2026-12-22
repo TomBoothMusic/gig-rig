@@ -157,6 +157,7 @@ const real =
             if (before !== real.orders || GR.ordersWaiting()) return false;
             real.stateV = s.v;
             GR.state = s.s;
+            newBuildSeen (s.s.build);
             return true;
         }
 
@@ -1422,6 +1423,33 @@ function liveTick()
     if (GR.onLive) GR.onLive (l);
 }
 
+// ---------------------------------------------------------------- a new build on the rig (Tom, 22 Dec 2026)
+//
+// After the rig is updated, a screen left open (the tablet app above all) still runs the page of the build before, and
+// Tom tested an old screen without knowing. So the page remembers the build of the rig it first met and, when the rig
+// says another one, loads itself afresh from the rig. Never under a finger, while a box is typed in or while a sheet
+// (a question, a name) is open: it waits until the screen has been left alone for three seconds. The real rig only.
+let pageBuild = null, buildOwed = false, lastTouch = 0;
+window.addEventListener ('pointerdown', () => { lastTouch = performance.now(); }, true);
+window.addEventListener ('pointerup', () => { lastTouch = performance.now(); }, true);
+window.addEventListener ('keydown', () => { lastTouch = performance.now(); }, true);
+
+function newBuildSeen (build)
+{
+    if (! build) return;
+    if (pageBuild === null) pageBuild = build;
+    else if (build !== pageBuild) buildOwed = true;
+}
+
+function reloadIfNewBuild()
+{
+    if (! buildOwed || backend !== real) return;
+    const a = document.activeElement, typing = a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type !== 'range' && a.type !== 'checkbox'));
+    if (GR.dragging > 0 || typing || GR.sheetStack.length || performance.now() - lastTouch < 3000) return;
+    buildOwed = false;
+    location.reload();
+}
+
 let failures = 0;
 
 async function loop()
@@ -1429,6 +1457,7 @@ async function loop()
     try
     {
         const changed = await backend.tick();
+        reloadIfNewBuild();
 
         if (failures > 0 || GR.lost) { failures = 0; GR.lost = false; banner(); }
         if (changed) GR.render();
