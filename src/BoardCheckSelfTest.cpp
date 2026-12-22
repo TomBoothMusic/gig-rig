@@ -328,7 +328,7 @@ void runBoardCheckSelfTest (const Check& check)
         for (int sw : { 6, 7, 8 })
             b.check.giveUp (BoardCheck::stageSwitches, sw);
 
-        const bool plug = b.state ("sw7") == State::fail && b.check.hint (BoardCheck::stageSwitches).contains ("Switches 7 to 9") && b.check.hint (BoardCheck::stageSwitches).contains ("ground");
+        const bool plug = b.state ("sw7") == State::fail && b.check.hint (BoardCheck::stageSwitches).contains ("P19 (Middle left") && b.check.hint (BoardCheck::stageSwitches).contains ("ground");
 
         // With the chip silent, the sixteen on it wait for it and say so.
         c = healthy();
