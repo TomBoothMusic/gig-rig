@@ -154,12 +154,35 @@ and loaded the same way. It is the same code built with `GIGRIG_BOARD` (the `boa
 - **18 footswitches** (the 18th, PAGE, added 2 Dec 2026; where it sits in the top row is Tom's call): twelve on an MCP23017 at address 0x20 on pins 18 (SDA) and 19 (SCL),
   switches 13 to 18 straight to the Teensy (the pin map below, since 21 Dec 2026). Each switch goes
   to ground. Read once a millisecond; a press is sent about 2 ms after the contact closes.
-- **6 knobs** (ENC 1 to 6: FOH (MAIN until 10 Dec 2026), MON 1, MON 2, SONG, PA/VENUE, ADJUST): A, B and push on pins
+- **6 knobs** (ENC 1 to 6: FOH (MAIN until 10 Dec 2026), MON 1, MON 2, SONG, VENUE, ADJUST; plugs P1 to P6): A, B and push on pins
   2-1-0, 4-5-6, 24-25-26, 30-31-32, 14-15-16, 3-29-37 (since 21 Dec 2026), the common legs to ground. Watched 5,000
   times a second by their own timer. If a knob counts the wrong way round, swap its A and B wires.
-- **Its own check, with no app:** while the sample pages are showing, a footswitch press shows
-  **SW n pressed** on that switch's own screen, and a knob shows **ENC n** with its running count
-  on screen 1. So one walk along the board proves every switch, its screen and its wiring.
+- **Its own check, with no app** (the fault finder, 22 Dec 2026): for 20 seconds after it starts,
+  every screen shows **its own number** on its CS plug's colour (P8 red, P9 orange, P10 yellow, P11
+  green, P12 blue, P13 purple) with the plug and pin its CS wire is on, **P10 pin 2**, and **no MCP**
+  under the number of switches 1 to 12 while the switch chip does not answer. A screen showing
+  another number has its CS wire where that number's belongs; a whole colour wrong or dark is that
+  plug or its chip. After that, while the sample pages are showing, a footswitch press shows **SW n**
+  with its plug and pin (**P19 pin 1**) on that switch's own screen, and a knob shows **ENC n** with
+  its plug and running count (**P2 MON 1 +3**, **P2 push**) on screen 1. The serial line says the same,
+  with the chip pin or Teensy pin as well. So one walk along the board proves every switch, its screen
+  and its wiring, and a dead or crossed wire names its plug.
+- **The screens' own supply** (22 Dec 2026): the sense wire (pin 38) is read ten times a second all
+  the time, not only while the board check asks. If the screens' 3.3 V comes on after the program has
+  started (the charger plugged in after the USB lead), every screen is woken again (reset wire, then
+  the start-up commands): before this, a screen that got its power after the start-up commands stayed
+  lit and blank until the Teensy was restarted. Never more than once every 5 seconds; with no sense
+  wire it does nothing.
+- **Letting go of a screen** (22 Dec 2026): the chips hear every clock, so choosing a screen sends 24
+  bits along the clock and data wires while the last screen still listens. The program now sends a NOP
+  command first, so those bits are ignored. Before this they were three more bytes of picture (a white
+  dot at the start of every eight rows, or a wrong setting at start-up). Found by the bus simulation below.
+- **Typed orders for Claude on the rig computer** (22 Dec 2026): on the Teensy's serial line
+  (`/dev/ttyACM0`, 115200), one per line: `numbers` (the numbers for a minute), `wake` (wake every
+  screen again), `speed N` (the screens' speed in MHz, 1 to 24; 12 as built), `drive N` (how hard the
+  clock and data wires are driven, 1 gentlest to 7 as built: a gentler wire rings less on a long lead),
+  `status` (switch chip, the screens' 3.3 V, what is held down). Kept only until the power goes, so a
+  wrong guess never sticks; a good speed or drive goes into the program by a pull request.
 - The pad is as on the bench (pin 22), and works beside the switches and knobs: it is read by its
   own timer, ten thousand times a second, whatever the rest of the program is doing.
 - **It runs on a half-wired board** (checked 17 Dec 2026, so Tom can wire it a part at a time): with
@@ -338,8 +361,8 @@ a link to the step of the plywood test board page that built it.
   was plugged in (the app listens again by itself once; if that does not find it, close and open
   the app).
 - **Switch chip does not answer**: SDA and SCL (Teensy pins 18 and 19) swapped is the usual slip;
-  then VIN to the Teensy's 3.3V, GND, and A0 to A2 to ground. Until it answers, only SW 17 and
-  SW 18 can be read.
+  then VIN to the Teensy's 3.3V and GND (on the Adafruit 5346 board the address pins D0 to D2 are
+  left unsoldered: it pulls them to ground itself). Until it answers, only SW 13 to SW 18 can be read.
 - **A switch "arrived as SW n"**: you pressed the one asked for and another's number came in, so
   the two wires are swapped at the plug or the chip. The page names both places.
 - **A switch "reads pressed all the time"**: its wire touches ground, or it is on the switch's

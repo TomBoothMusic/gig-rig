@@ -299,7 +299,8 @@ void runBoardCheckSelfTest (const Check& check)
         const auto up = bc::switchMessage (17, false);
         b.from (cc (bc::channel, up.number, up.value));
         const bool halfIsNothing = b.state ("sw18") == State::waiting && b.line ("sw18").fix.contains ("Teensy pin 39") && b.line ("sw17").fix.contains ("Teensy pin 33")
-                                && b.line ("sw16").fix.contains ("Teensy pin 34") && b.line ("sw8").fix.contains ("B1") && b.line ("sw15").fix.contains ("Teensy pin 35") && b.line ("sw18").fix.contains ("Back left");
+                                && b.line ("sw16").fix.contains ("Teensy pin 34") && b.line ("sw8").fix.contains ("B1") && b.line ("sw15").fix.contains ("Teensy pin 35") && b.line ("sw18").fix.contains ("Back left")
+                                && b.line ("sw8").fix.contains ("P19") && b.line ("sw8").fix.contains ("its pin 2") && b.line ("sw18").fix.contains ("P21");
 
         // A contact that bounces after the let-go: it passes, with a note.
         b.check.aim (BoardCheck::stageSwitches, 2);
@@ -418,18 +419,19 @@ void runBoardCheckSelfTest (const Check& check)
         b.check.markScreen (3, BoardCheck::seenBlank);
         b.check.markScreen (4, BoardCheck::seenBroken);
         b.run (100.0, BoardCheck::stageScreens);
-        const bool marked = b.state ("scr1") == State::pass && b.state ("scr2") == State::fail && b.line ("scr2").fix.contains ("chip 1, QB (pin 1)")
-                         && b.line ("scr3").fix.contains ("VCC") && b.line ("scr4").fix.contains ("chip 1, QD (pin 3)") && b.line ("scr5").fix.contains ("speed")
+        const bool marked = b.state ("scr1") == State::pass && b.state ("scr2") == State::fail && b.line ("scr2").fix.contains ("P8 pin 2, chip 1, QC (pin 2)")
+                         && b.line ("scr3").fix.contains ("VCC") && b.line ("scr4").fix.contains ("P9 pin 1, chip 1, QF (pin 5)") && b.line ("scr5").fix.contains ("speed")
                          && b.check.target().index == 5 && b.tiles[0].background == tile::colours::green && b.tiles[0].flashCentis == 0
-                         && b.line ("scr17").fix.contains ("chip 3, QA (pin 15)") && b.line ("scr18").fix.contains ("chip 3, QB (pin 1)") && b.line ("scr9").fix.contains ("chip 2, QA (pin 15)");
+                         && b.line ("scr17").fix.contains ("P13 pin 3, chip 3, QH (pin 7)") && b.line ("scr18").fix.contains ("P12 pin 1, chip 3, QB (pin 1)")
+                         && b.line ("scr9").fix.contains ("P10 pin 3, chip 2, QD (pin 3)");
 
         b.check.reset (BoardCheck::stageScreens);
 
-        for (int i = 0; i < 8; ++i)
+        for (int i = 0; i < 6; ++i)                 // screens 1 to 6 are chip 1's, 7 to 12 chip 2's (BoardPins.h)
             b.check.markScreen (i, BoardCheck::seenGood);
 
-        b.check.markScreen (8, BoardCheck::seenBlank);
-        b.check.markScreen (9, BoardCheck::seenWrong);
+        b.check.markScreen (6, BoardCheck::seenBlank);
+        b.check.markScreen (7, BoardCheck::seenWrong);
         const bool chain = b.check.hint (BoardCheck::stageScreens).contains ("chip 1's pin 9") && b.check.hint (BoardCheck::stageScreens).contains ("chip 2's pin 14");
 
         b.check.reset (BoardCheck::stageScreens);

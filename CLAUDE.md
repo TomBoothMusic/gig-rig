@@ -630,6 +630,10 @@ through the live data's `adj`, ENC 1 + ENC 6 the carry lock; every knob asks `Ri
 Mute inputs, ENC 3 held record, ENC 4 the song knob (browse, load, hold = sounds afresh), ENC 1 and ENC 6 no hold of their own (the lock). The table
 in `docs/bench-test.md` ("What the knobs do") **is what is engraved under the knobs** (`docs/labels.md`, "On the lid"): change a knob's job and both change. Guide: `docs/bench-test.md`,
 "The plywood test board"; Tom's build page is the "Plywood test board" artifact (sources in the project files, `test-board/`).
+**The board build's screens on pretend parts** (22 Dec 2026): `firmware/sim/run.sh` (CI's controller job) runs `Screens.cpp` and `Board.cpp`
+against three pretend 74HC595s, 18 pretend ST7789s and an MCP23017. **A screen is let go only through `letGo()`** (a NOP first: the chips'
+24 bits reach the screen still chosen), and the screens wake again when the sense wire sees their supply come on. Plug numbers (P1 to P22)
+are in `BoardPins.h` beside the pins, checked against the build steps' drawings; the board check and the controller name them.
 
 **The board check** (4 Dec 2026, Tom's parts on the way; **not run on hardware until Tom says so**): the Rig screen's **Board check**
 (`remote/boardcheck.js`, live `bring`, orders `bring.*`) walks Tom through the test board part by part as he wires it: Controller, Power,

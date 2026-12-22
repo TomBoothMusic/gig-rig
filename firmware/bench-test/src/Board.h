@@ -19,8 +19,15 @@ void fromComputer (int midiChannel, int number, int value);
     with one writer each way, so nothing needs interrupts switched off. */
 extern volatile int padLowest, padHighest;
 
-/** The sense wire (pins::screenSense), for the board check: the latest steadied reading, 0 to 4095 (-1 = none yet), and how
-    many more readings to take. main.cpp's pad timer takes one every tenth of a second while the app is asking, and none otherwise. */
-extern volatile int screenSense, senseReadsLeft;
+/** The sense wire (pins::screenSense): half of the screens' own 3.3 V, the latest steadied reading, 0 to 4095 (-1 = none
+    yet). main.cpp's pad timer takes one every tenth of a second in the board build (since 22 Dec 2026 all the time, not only
+    while the board check asks: the screens watch it to wake again when their supply comes on). */
+extern volatile int screenSense;
+
+/** True while the footswitch chip (MCP23017) answers. False in the bench build. */
+bool switchChipAnswering();
+
+/** A line typed on the USB serial line: "status" says how the switch chip, the sense wire and the switches stand. */
+bool command (const char* line);
 
 }

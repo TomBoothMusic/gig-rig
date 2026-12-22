@@ -14,6 +14,9 @@ void service();
 /** A control change from the computer: the dimming levels (firmware/shared/ScreenDimmer.h). Anything else is left alone. */
 void fromComputer (int midiChannel, int number, int value);
 
+/** A line typed on the USB serial line (numbers, wake, speed N, drive N, status). True if it was one of these. */
+bool command (const char* line);
+
 /** A read-out across the bottom of screen 1 for a few seconds (the kick pad's "hit" numbers). */
 void note (const char* big, const char* small);
 

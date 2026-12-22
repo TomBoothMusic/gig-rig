@@ -892,21 +892,29 @@ GR.makeDemoRig = (data) =>
         add (1, -1, 'sense', '3.3 V, sense wire', on ? 1 : 0,
              on ? 'Reads about 3.31 V now, steady (between 3.30 and 3.32 V this sitting). The sense wire is good to about 0.15 V: the multimeter\'s two lines are the exact ones.'
                 : 'Nothing on the sense wire yet. Once it is fitted and the screens\' supply is on, the rig reads the 3.3 V by itself.',
-             'The sense wire: from the screens\' 3.3 V strip through one 10 k resistor to Teensy pin 40, and a second 10 k resistor from pin 40 to ground. Never the strip straight to the pin.',
+             'The sense wire: from the screens\' 3.3 V strip through one 10 k resistor to Teensy pin 38, and a second 10 k resistor from pin 38 to ground. Never the strip straight to the pin.',
              'Step 3, Wiring: The rest, one line each (Sense wire)', 'wiring');
+
+        // The controller's pins and plugs as firmware/shared/BoardPins.h has them (21 and 22 Dec 2026).
+        const csBits = [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15, 18, 19, 21, 22, 23, 17];
+        const csPlugs = [[8, 1], [8, 2], [8, 3], [9, 1], [9, 2], [9, 3], [10, 1], [10, 2], [10, 3], [11, 1], [11, 2], [11, 3], [12, 2], [12, 3], [13, 1], [13, 2], [13, 3], [12, 1]];
 
         for (let i = 0; i < 18; i++)
         {
             const seen = bring.scr[i] || 0;
+            const bit = csBits[i];
             add (2, i, 'scr' + (i + 1), 'Screen ' + (i + 1), seen === 1 ? 1 : seen ? 2 : 0, seen ? 'Tom saw: ' + bringSeen[seen] + '.' : 'Not looked at yet.',
-                 'Its CS wire comes from chip ' + (Math.floor (i / 8) + 1) + ', Q' + 'ABCDEFGH'[i % 8] + ' (pin ' + [15, 1, 2, 3, 4, 5, 6, 7][i % 8] + '); the other seven are shared along its row strip.',
+                 'Its CS wire comes from P' + csPlugs[i][0] + ' pin ' + csPlugs[i][1] + ', chip ' + (Math.floor (bit / 8) + 1) + ', Q' + 'ABCDEFGH'[bit % 8] + ' (pin ' + [15, 1, 2, 3, 4, 5, 6, 7][bit % 8] + '); the other seven are shared along its row strip.',
                  'Step 3, Wiring: Screens on plugs', 'screen-plugs', seen);
         }
 
         for (let i = 0; i < 18; i++)
         {
             const st = bring.sw[i] || 0;
-            const place = i < 8 ? 'the MCP23017\'s A' + i : i < 16 ? 'the MCP23017\'s B' + (i - 8) : 'Teensy pin ' + (i === 16 ? 33 : 34);
+            const swBits = [4, 5, 6, 2, 1, 0, 10, 9, 8, 12, 13, 14], swPins = [40, 41, 35, 34, 33, 39];
+            const swPlugs = [[17, 1], [17, 2], [17, 3], [18, 1], [18, 2], [18, 3], [19, 1], [19, 2], [19, 3], [20, 1], [20, 2], [20, 3], [21, 2], [21, 3], [22, 1], [22, 2], [22, 3], [21, 1]];
+            const place = (i < 12 ? (swBits[i] < 8 ? 'the MCP23017\'s A' + swBits[i] : 'the MCP23017\'s B' + (swBits[i] - 8)) : 'Teensy pin ' + swPins[i - 12])
+                        + ', through plug P' + swPlugs[i][0] + ', its pin ' + swPlugs[i][1];
             add (3, i, 'sw' + (i + 1), 'SW ' + (i + 1) + ' (' + bringJobs[i] + ')', st,
                  st === 1 ? 'Pressed and let go (1 press).' : st === 2 ? 'A press arrived as SW 8 (tuner) while this switch was asked for.' : 'Not pressed yet.',
                  'Its wire goes to ' + place + '. ' + (st === 2 ? 'If you did press this one, its wire sits where SW 8 (tuner)\'s belongs: swap the two.'
@@ -914,14 +922,14 @@ GR.makeDemoRig = (data) =>
                  'Step 3, Wiring: Leads cut for the finished board', 'wiring');
         }
 
-        const knobPins = [[0, 1, 2], [3, 4, 5], [24, 25, 26], [27, 28, 29], [30, 31, 32], [36, 37, 38]];
+        const knobPins = [[2, 1, 0], [4, 5, 6], [24, 25, 26], [30, 31, 32], [14, 15, 16], [3, 29, 37]];
 
         for (let i = 0; i < 6; i++)
         {
             const st = bring.enc[i] || 0, p = knobPins[i];
             add (4, i, 'enc' + (i + 1), 'ENC ' + (i + 1) + ' (' + bringKnobs[i] + ')', st,
                  st === 1 ? '6 clicks clockwise, 5 anticlockwise, 1 push.' : st === 2 ? 'Counts backwards: turned clockwise, it counted down.' : 'Still to do: turn clockwise, turn anticlockwise, push.',
-                 'A is Teensy pin ' + p[0] + ', B is pin ' + p[1] + ', the push is pin ' + p[2] + '; the middle leg of the three and one push leg go to ground. '
+                 'Plug P' + (i + 1) + ': pin 1 A (Teensy pin ' + p[0] + '), pin 2 B (pin ' + p[1] + '), pin 3 the push (pin ' + p[2] + '), pin 4 ground; the middle leg of the three and one push leg go to ground. '
                    + (st === 2 ? 'Swap its A and B wires (pins ' + p[0] + ' and ' + p[1] + '), then turn it clockwise again.' : 'No count when turned: A or B is not reaching its pin, or the ground is missing.'),
                  'Step 3, Wiring: The rest, one line each (Encoders)', 'wiring');
         }
