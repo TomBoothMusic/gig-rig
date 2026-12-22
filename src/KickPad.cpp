@@ -479,8 +479,11 @@ void KickPad::process (float* left, float* right, int numSamples, bool quiet) no
             std::swap (playing, waiting);
             sampleChanged.store (false, std::memory_order_relaxed);
 
+            // Only a kick playing the old recording has to stop (it reads the recording sample by sample). A built-in
+            // kick rings on: a song load that changes the stomp's sound must not cut off the kick Tom just stomped (22 Dec 2026).
             for (auto& v : voices)
-                v.active = false;
+                if (v.usesSample)
+                    v.active = false;
         }
     }
 

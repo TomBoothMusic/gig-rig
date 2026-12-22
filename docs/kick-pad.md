@@ -309,6 +309,9 @@ on the page only.
   only add at the end), the EQ and Punch `src/StompShaper.h`, the settings file, presets and a song's choice
   `src/StompSound.*` (no screen; the Kick pad tab and the page's `stomp.*` orders both go through it), the page
   `remote/stomp.js`. Checks: the end of `src/KickPadSelfTest.cpp` and `src/RemoteSelfTest.cpp`.
+- **A song load must never cut off a kick that is still sounding** (22 Dec 2026): `StompSound::chooseRecording` leaves the
+  recording already playing alone when it is unchanged on the disk (every song with a `stomp =` line, or a Default sounds
+  one, comes through it), and a new recording stops only the kicks playing the old one; a built-in kick rings on (checks).
 - MIDI reaches it from `MainComponent` (the same place the pedal gets it). Hits cross to the
   audio thread through a small queue and start on the first sample of the next block.
 - Design doc: Effects, "Built-in kick pad" (undecided). The plan is this test first, then one

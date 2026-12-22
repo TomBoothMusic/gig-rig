@@ -349,7 +349,14 @@ void runKickPadSelfTest (const std::function<void (bool, const juce::String&)>& 
         for (size_t i = 0; i < tone.size(); ++i)
             tone[i] = 0.5f * (float) std::sin (twoPi * 200.0 * (double) i / 48000.0);
 
+        // A built-in kick still sounding when a recording is chosen (a song load with a stomp line) rings on: only a kick
+        // playing the old recording has to stop (22 Dec 2026).
+        run (pad, 1.0);
+        pad.screenHit (127);
+        run (pad, 0.03);
         pad.setSample (tone, 48000.0, "tone.wav");
+        check (peak (run (pad, 0.02)) > 0.01f, "kick pad: a built-in kick still sounding is not cut off when a recording is chosen");
+
         const auto out = oneHit (pad, 127, 1.0);
         size_t last = out.size();
 
@@ -1045,6 +1052,33 @@ void runKickPadSelfTest (const std::function<void (bool, const juce::String&)>& 
         check (st.set ("mid", -6.0f).isEmpty() && st.set ("midhz", 2000.0f).isEmpty() && std::abs (k.getShape().midHz - 800.0f) < 1.0e-3f && st.set ("bogus", 1.0f).isNotEmpty(),
                "stomp: a knob is kept to its range, and one it does not have is refused");
         check (st.chooseRecording ("../secret.wav").isNotEmpty() && k.sampleName().isEmpty(), "stomp: a recording is a name in the Kick sounds folder, never a path");
+
+        {
+            // A song load naming the recording already playing leaves it alone, so a kick that is still sounding rings on.
+            const auto rec = dir.getChildFile ("Kick sounds").getChildFile ("Thump.wav");
+            rec.getParentDirectory().createDirectory();
+            {
+                juce::AudioBuffer<float> b (1, 24000);
+                for (int i = 0; i < b.getNumSamples(); ++i)
+                    b.setSample (0, i, (float) (0.5 * std::sin (twoPi * 60.0 * i / 48000.0)));
+
+                std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (rec);
+                juce::WavAudioFormat wav;
+                auto w = wav.createWriterFor (stream, juce::AudioFormatWriterOptions{}.withSampleRate (48000.0).withNumChannels (1).withBitsPerSample (24));
+                if (w != nullptr)
+                    w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+            }
+            KickPad kp;
+            kp.prepare (rate);
+            kp.setLevel (0.8f); kp.setTouch (1.5f);
+            StompSound s2 (kp, dir.getChildFile ("kick-pad-2.txt"), dir.getChildFile ("Kick sounds"), dir.getChildFile ("Stomp presets"));
+            check (s2.chooseRecording ("Thump.wav").isEmpty() && kp.sampleName() == "Thump.wav", "stomp: a recording in the Kick sounds folder is taken");
+            run (kp, 0.1);              // the sound thread takes it
+            kp.screenHit (127);
+            run (kp, 0.05);
+            s2.chooseRecording ("Thump.wav");
+            check (peak (run (kp, 0.02)) > 0.01f, "stomp: choosing the recording already playing (a song load) does not cut off the kick still sounding");
+        }
 
         check (st.pickVoice (1).isEmpty() && k.getVoice() == 1 && std::abs (k.getPitch() - 58.0f) < 1.0e-3f, "stomp: picking Tight brings its own Pitch with it");
         check (st.savePreset ("Tight room").isEmpty() && st.presets().contains ("Tight room") && st.presetInUse() == "Tight room" && ! st.edited(),
