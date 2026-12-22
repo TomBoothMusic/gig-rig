@@ -56,6 +56,13 @@ To leave the app, swipe up from the bottom edge as for any app.
 Switch the rig computer off (or the tablet's Wi-Fi off) and open the **Rig** icon. It opens with the amber DEMO bar, which goes after 7 seconds (Tom, 21 Dec 2026); an amber **DEMO** chip stays in the top bar.
 Switch the rig back on: within a few seconds of the rig's page answering, the app opens the real rig by itself.
 
+### After the rig is updated
+
+Every screen (the tablet app, a phone, the board's own screen) loads the new page by itself once the rig is running a
+new build (Tom, 22 Dec 2026: an old page left open on the tablet looked like a missing fix). It waits until nobody has
+touched the screen for three seconds, and never while you are typing a name or have a question open. Pulling down on
+the page still does the same by hand.
+
 ## In Chrome without installing
 
 On any phone or tablet in Chrome (http or https), the **first touch** anywhere on the page switches to full screen,
@@ -99,6 +106,10 @@ and again after leaving it. Chrome never lets a page go full screen by itself be
   `remote/core.js` (registers the helper over https only and never on the board's own screen, the DEMO bar
   `GR.offline`, the look for the rig, the full screen on a touch). `RemoteServer` hands out the manifest and the two
   icons and no other picture. Checks in part `remote` ("tablet app: ...").
+- **A new build reloads every screen** (`newBuildSeen` / `reloadIfNewBuild` in `remote/core.js`): the page keeps the
+  `build` of the first state it reads from the real rig and calls `location.reload()` when a later state names another,
+  only with no finger down (`GR.dragging`), no box being typed in, no sheet open and three seconds since the last touch
+  or key. Never in the demo. The board's screen gets it too.
 - **A new script file in `remote/index.html` goes in `FILES` in `remote/sw.js` too** (a check fails otherwise), or the
   demo with no rig would lack it.
 - Unproven: Chrome's install on Tom's tablet with the rig's own authority. If Chrome will not install from a
