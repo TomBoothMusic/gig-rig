@@ -23,7 +23,7 @@
 //   Piezo:   red -> point P, black -> GND. At P: 1 M to GND, a diode up to 3.3V, a diode up
 //            from GND, and 10 k from P to pin 22 (A8; pin 14 until 17 Dec 2026, too near the screens' clock).
 //
-// The pad keeps pin 22 in the board build too: sixteen of the footswitches are read through one
+// The pad keeps pin 22 in the board build too: twelve of the footswitches are read through one
 // chip (Board.cpp), which is what leaves the pad a pin. Every pin number is in
 // firmware/shared/BoardPins.h, which stops the build if two jobs land on one pin.
 
@@ -171,21 +171,23 @@ void readPad()
     if (reading < board::padLowest)   board::padLowest = reading;
     if (reading > board::padHighest)  board::padHighest = reading;
 
-    // For the board check's sense wire: one reading every tenth of a second, and only for three seconds after
-    // the app last asked, so at a gig this pin is never read. It is read here, between two pad readings, because
-    // two readings at once would spoil each other. The first reading after a change of pin is thrown away.
+    // The sense wire (board build): half of the screens' own 3.3 V, one reading every tenth of a second. The board
+    // check shows it, and the screens wake again when it comes on (Screens.cpp). Until 22 Dec 2026 it was read only
+    // while the board check asked. It is read here, between two pad readings, because two readings at once would
+    // spoil each other. The first reading after a change of pin is thrown away. About 15 us a tenth of a second.
+#ifdef GIGRIG_BOARD
     static int untilSense = 0;
 
-    if (board::senseReadsLeft > 0 && ++untilSense >= 1000)
+    if (++untilSense >= 1000)
     {
         untilSense = 0;
-        board::senseReadsLeft = board::senseReadsLeft - 1;
         analogRead (gigrig::pins::screenSense);
         const int sense = analogRead (gigrig::pins::screenSense);
         const int was = board::screenSense;
         board::screenSense = was < 0 ? sense : (was * 3 + sense + 2) / 4;
         analogRead (piezoPin);              // back to the pad's pin, so its next reading is a settled one
     }
+#endif
 
     const auto event = watcher.read (reading, micros(), timerThreshold, timerFull);
 
@@ -198,6 +200,38 @@ void readPad()
     {
         queued[queueIn] = event;
         queueIn = next;
+    }
+}
+
+// A line typed on the USB serial line (115200), for Claude on the rig computer during a fault finding sitting:
+// numbers, wake, speed N, drive N, status (Screens.cpp and Board.cpp). Nothing here waits for the line.
+void readSerial()
+{
+    static char line[40];
+    static int length = 0;
+
+    while (Serial.available() > 0)
+    {
+        const int c = Serial.read();
+
+        if (c != '\n' && c != '\r')
+        {
+            if (length < (int) sizeof line - 1)
+                line[length++] = (char) c;
+
+            continue;
+        }
+
+        if (length == 0)
+            continue;
+
+        line[length] = 0;
+        length = 0;
+        const bool screensTook = screens::command (line);
+        const bool boardTook = board::command (line);
+
+        if (! screensTook && ! boardTook)
+            Serial.println ("orders: numbers, wake, speed N (MHz, 1 to 24), drive N (1 to 7), status");
     }
 }
 
@@ -263,6 +297,7 @@ void loop()
 {
     watchPiezo();
     readFromComputer();
+    readSerial();
     saveLevelsWhenQuiet();
 
     screens::service();     // the footswitch screens: one small piece of work each pass

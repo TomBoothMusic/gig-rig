@@ -2,19 +2,22 @@
 // sent to the app as MIDI. Built only in the "board" build (GIGRIG_BOARD); the bench build has none
 // of it. Guide: docs/bench-test.md, "The plywood test board".
 //
-// Wiring (the test board guide page has the pictures):
-//   Footswitches 1 to 16: an MCP23017 board on the Teensy's I2C pins (SDA 18, SCL 19), address 0x20
-//       (address pins left as they come). Switch 1 to 7 on GPA0 to GPA6, switch 9 to 15 on GPB0 to GPB6.
-//       Each switch is wired between its pin and GND; the chip's own pull-ups hold the pin high. GPA7 and
-//       GPB7 are made outputs and never read as inputs (the maker's warning: a read can be corrupted).
-//   Footswitches 8, 16, 17 (FX E) and 18 (PAGE): Teensy pins 14, 35, 33 and 34, each with GND.
-//   ENC 1 to ENC 6 (MAIN, MON 1, MON 2, SONG, PA/VENUE, ADJUST): A, B and push on
-//       0-1-2, 3-4-5, 24-25-26, 27-28-29, 30-31-32, 36-37-38. The middle leg of the two-leg side
-//       and one push leg go to GND.
+// Wiring (the build steps page, parts J to L, has the three boards hole by hole):
+//   Footswitches 1 to 12: an MCP23017 board (Adafruit 5346, powered from the Teensy's 3.3 V) on the Teensy's
+//       I2C pins (SDA 18, SCL 19), address 0x20 (address pins left as they come). Each switch is wired between
+//       its pin and GND; the chip's own pull-ups hold the pin high. Which chip pin each switch is on follows
+//       the switch board's plugs (BoardPins.h, switchChipBits). GPA7 and GPB7 are made outputs and never read
+//       as inputs (the maker's warning: a read can be corrupted).
+//   Footswitches 13 to 18: Teensy pins 40, 41, 35, 34, 33 and 39 (PAGE), each with GND.
+//   ENC 1 to ENC 6 (FOH, MON 1, MON 2, SONG, VENUE, ADJUST): A, B and push on 2-1-0, 4-5-6, 24-25-26,
+//       30-31-32, 14-15-16, 3-29-37. The middle leg of the two-leg side and one push leg go to GND.
+//
+// With no app, every press and turn shows on a screen with the plug and pin its wire is on ("SW 7",
+// "P19 pin 1"), and the serial line says the same, so a dead or crossed wire points at its plug.
 //
 // The pin numbers themselves are in firmware/shared/BoardPins.h (one place, checked for clashes
-// on every build); the lines above are a reading of it. Sixteen switches on the chip is what
-// leaves the kick pad a pin of its own (main.cpp).
+// on every build); the lines above are a reading of it. Switches on the chip are what
+// leave the kick pad a pin of its own (main.cpp).
 //
 // What the switches and knobs mean is all in firmware/shared/BoardControls.h, which the app is
 // built from too, and which the app's self-test checks.
@@ -49,7 +52,7 @@ namespace pins = gigrig::pins;
 constexpr int expanderAddress = pins::switchChipAddress;
 constexpr uint8_t regIoDirA = 0x00, regIoDirB = 0x01, regPullUpA = 0x0C, regPullUpB = 0x0D, regGpioA = 0x12;
 constexpr const pins::Knob* encoderPins = pins::knobs;
-const char* const encoderNames[numEncoders] = { "FOH", "MON 1", "MON 2", "SONG", "PA/VENUE", "ADJUST" };
+const char* const encoderNames[numEncoders] = { "FOH", "MON 1", "MON 2", "SONG", "VENUE", "ADJUST" };
 
 Debouncer switches[numSwitches];
 Debouncer pushes[numEncoders];
@@ -62,7 +65,7 @@ volatile int32_t clicksCounted[numEncoders];    // the timer moves these
 int32_t clicksSent[numEncoders];                // loop() moves these
 int32_t clicksShown[numEncoders];
 
-bool expanderFound = false, expanderDropped = false, somethingSent = false;
+bool expanderFound = false, expanderDropped = false, somethingSent = false, i2cSlow = false;
 bool checkAsked = false;
 gigrig::power::MainsWatcher mainsWatcher;      // the power sense wire (PowerSense.h): mains or bank
 elapsedMillis sinceRead, sinceLookedForExpander = 60000;
@@ -113,13 +116,20 @@ bool readExpander (uint16_t& pins)
 
 void showSwitch (int sw, bool down)
 {
-    Serial.printf ("footswitch %d %s\n", sw + 1, down ? "down" : "up");
+    const pins::PlugPin p = pins::switchPlugs[sw];
+    const int bit = pins::switchChipBit (sw);
+
+    if (bit >= 0)
+        Serial.printf ("footswitch %d %s (plug P%d pin %d, the MCP23017's %c%d)\n", sw + 1, down ? "down" : "up", p.plug, p.pin, bit < 8 ? 'A' : 'B', bit % 8);
+    else
+        Serial.printf ("footswitch %d %s (plug P%d pin %d, Teensy pin %d)\n", sw + 1, down ? "down" : "up", p.plug, p.pin, pins::switchTeensyPin (sw));
 
     if (down)
     {
-        char big[16];
+        char big[16], small[16];
         snprintf (big, sizeof big, "SW %d", sw + 1);
-        screens::noteOn (sw, big, "pressed");
+        snprintf (small, sizeof small, "P%d pin %d", p.plug, p.pin);
+        screens::noteOn (sw, big, small);
     }
 }
 
@@ -132,11 +142,24 @@ void readSwitches()
         sinceLookedForExpander = 0;
         expanderFound = startExpander();
 
+        // Every other look is at 100 kHz (22 Dec 2026): the Adafruit board's level shifter and its 10 k pull-ups make slow
+        // edges, and a long or loaded pair of wires may not keep up with 400 kHz. A chip found slowly is read slowly.
+        if (! expanderFound)
+        {
+            i2cSlow = ! i2cSlow;
+            Wire.setClock (i2cSlow ? 100000 : 400000);
+        }
+        else
+        {
+            Serial.printf ("footswitch chip read at %d kHz\n", i2cSlow ? 100 : 400);
+        }
+
         // Said once, not every second, on a board whose chip is not wired yet (the check's Switches stage says so too).
         static bool saidMissing = false;
 
         if (expanderFound || ! saidMissing)
-            Serial.println (expanderFound ? "footswitch chip (MCP23017) found" : "no footswitch chip (MCP23017) answering at 0x20: switches 1 to 16 are not read (looked for again every second)");
+            Serial.println (expanderFound ? "footswitch chip (MCP23017) found" : "no footswitch chip (MCP23017) answering at 0x20: switches 1 to 12 are not read (looked for again every second). "
+                                                                                 "Its four wires: VIN to 3.3 V, GND, SDA to Teensy pin 18 (W8), SCL to pin 19 (W9)");
 
         saidMissing = ! expanderFound;
     }
@@ -169,13 +192,15 @@ void readSwitches()
         if (change != Debouncer::nothing)
         {
             send (pushMessage (enc, change == Debouncer::wentDown));
-            Serial.printf ("ENC %d (%s) push %s\n", enc + 1, encoderNames[enc], change == Debouncer::wentDown ? "down" : "up");
+            Serial.printf ("ENC %d (%s) push %s (plug P%d pin 3, Teensy pin %d)\n", enc + 1, encoderNames[enc], change == Debouncer::wentDown ? "down" : "up",
+                           pins::firstKnobPlug + enc, encoderPins[enc].push);
 
             if (change == Debouncer::wentDown)
             {
-                char big[16];
+                char big[16], small[16];
                 snprintf (big, sizeof big, "ENC %d", enc + 1);
-                screens::noteOn (0, big, "pushed");
+                snprintf (small, sizeof small, "P%d push", pins::firstKnobPlug + enc);
+                screens::noteOn (0, big, small);
             }
         }
     }
@@ -194,11 +219,12 @@ void sendTurns()
         send (turnMessage (enc, clicks));
         clicksSent[enc] += clicks;
 
-        Serial.printf ("ENC %d (%s) turned %+d\n", enc + 1, encoderNames[enc], clicks);
+        Serial.printf ("ENC %d (%s) turned %+d (plug P%d, A pin %d, B pin %d)\n", enc + 1, encoderNames[enc], clicks, pins::firstKnobPlug + enc,
+                       encoderPins[enc].a, encoderPins[enc].b);
         clicksShown[enc] += clicks;
         char big[16], small[28];
         snprintf (big, sizeof big, "ENC %d", enc + 1);
-        snprintf (small, sizeof small, "%s %+ld", encoderNames[enc], (long) clicksShown[enc]);
+        snprintf (small, sizeof small, "P%d %s %+ld", pins::firstKnobPlug + enc, encoderNames[enc], (long) clicksShown[enc]);
         screens::noteOn (0, big, small);
     }
 }
@@ -226,12 +252,8 @@ void answerCheck()
     c.padLowest = low > high ? 0 : low;     // no reading in between (it cannot happen): say nothing alarming
     c.padHighest = high;
 
-    if (senseReadsLeft <= 0)
-        screenSense = -1;                   // the last reading is from an earlier sitting: start again
-
-    const int sense = screenSense;
+    const int sense = screenSense;          // read ten times a second all the time since 22 Dec 2026 (the screens watch it)
     c.sense = sense < 0 ? 0 : sense;
-    senseReadsLeft = 30;                    // read the sense wire for the next three seconds, then leave the pin alone again
 
     Message out[numCheckMessages];
     const int n = c.messages (out);
@@ -242,7 +264,46 @@ void answerCheck()
 } // namespace
 
 volatile int padLowest = 4095, padHighest = 0;
-volatile int screenSense = -1, senseReadsLeft = 0;
+volatile int screenSense = -1;
+
+bool switchChipAnswering()
+{
+    return expanderFound;
+}
+
+bool command (const char* line)
+{
+    if (strcmp (line, "status") != 0)
+        return false;
+
+    Serial.printf ("switch chip (MCP23017 at 0x20): %s, %d kHz\n", expanderFound ? "answering" : "NOT answering (VIN, GND, SDA pin 18, SCL pin 19)", i2cSlow ? 100 : 400);
+    const int sense = screenSense;
+
+    if (sense < 0)
+        Serial.println ("screens' own 3.3 V (sense wire, pin 38): no reading yet");
+    else
+        Serial.printf ("screens' own 3.3 V (sense wire, pin 38): about %d mV\n", (int) (sense * 6600L / 4095));
+
+    Serial.print ("down now:");
+    bool any = false;
+
+    for (int sw = 0; sw < numSwitches; ++sw)
+        if (switches[sw].isDown())
+        {
+            Serial.printf (" SW %d (P%d pin %d)", sw + 1, pins::switchPlugs[sw].plug, pins::switchPlugs[sw].pin);
+            any = true;
+        }
+
+    for (int enc = 0; enc < numEncoders; ++enc)
+        if (pushes[enc].isDown())
+        {
+            Serial.printf (" ENC %d push (P%d pin 3)", enc + 1, pins::firstKnobPlug + enc);
+            any = true;
+        }
+
+    Serial.println (any ? "" : " nothing");
+    return true;
+}
 
 void fromComputer (int midiChannel, int number, int)
 {
@@ -310,11 +371,13 @@ void service()
 namespace board
 {
 volatile int padLowest = 4095, padHighest = 0;
-volatile int screenSense = -1, senseReadsLeft = 0;
+volatile int screenSense = -1;
 
 void begin()    {}
 void service()  {}
 void fromComputer (int, int, int) {}
+bool switchChipAnswering()          { return false; }
+bool command (const char*)          { return false; }
 }
 
 #endif

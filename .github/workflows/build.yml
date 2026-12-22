@@ -294,9 +294,10 @@ jobs:
         run: sudo linux/spare-drive-test.sh
 
   # The test programs for the board's controller (a Teensy 4.1): the bench build (three small
-  # screens and the piezo kick pad) and the test board build (17 screens, 17 footswitches, 6
+  # screens and the piezo kick pad) and the test board build (18 screens, 18 footswitches, 6
   # knobs and the pad). Built here so Tom gets one file to load; there is no Teensy on a build
-  # machine, so this proves only that they compile. Guide: docs/bench-test.md.
+  # machine, so this proves that they compile, and the simulation (firmware/sim) runs the board
+  # build's screens, chips and switch chip on pretend parts. Guide: docs/bench-test.md.
   controller:
     name: Controller test program
     runs-on: ubuntu-24.04
@@ -304,6 +305,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+
+      - name: Screens and chips simulation
+        run: firmware/sim/run.sh
 
       - name: Install the build tool
         run: pipx install platformio

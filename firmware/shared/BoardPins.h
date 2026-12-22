@@ -171,6 +171,40 @@ struct Knob { int a, b, push; };
 constexpr Knob knobs[board::numEncoders] = { { 2, 1, 0 }, { 4, 5, 6 }, { 24, 25, 26 }, { 30, 31, 32 }, { 14, 15, 16 }, { 3, 29, 37 } };
 
 //==============================================================================
+// The plugs (board build, 22 Dec 2026): the numbers Tom writes on the headers of the three Perma-Protos, from
+// the build steps page (part J to L, "proto_boards.py" in the project's test-board files), and which pin of its
+// plug each wire is on. Only for words: the controller's own read-outs ("SW 7", "P19 pin 1") and the board
+// check's fault finding name a plug and pin with them. Change a plug on the drawing and change it here.
+//   P1 to P6   the knobs FOH, MON 1, MON 2, SONG, VENUE, ADJUST: pin 1 A, 2 B, 3 push, 4 ground
+//   P7         the screens' signal wires: 1 SCL, 2 SDA, 3 RST, 4 DC
+//   P8 to P13  the screens' CS wires, three to a plug (front L, front R, middle L, middle R, back L, back R)
+//   P14        5 V in for the screens' supply, P15 the screens' 3.3 V, P16 the kick pad
+//   P17 to P22 the footswitch groups (front L, front R, middle L, middle R, back L, back R): pins 1 to 3, 4 ground
+struct PlugPin { int plug, pin; };
+
+/** Footswitch 1 to 18 (index 0 to 17): its plug and pin. PAGE (18) is the first pin of the back left plug. */
+constexpr PlugPin switchPlugs[board::numSwitches] = { { 17, 1 }, { 17, 2 }, { 17, 3 },   { 18, 1 }, { 18, 2 }, { 18, 3 },
+                                                      { 19, 1 }, { 19, 2 }, { 19, 3 },   { 20, 1 }, { 20, 2 }, { 20, 3 },
+                                                      { 21, 2 }, { 21, 3 }, { 22, 1 },   { 22, 2 }, { 22, 3 }, { 21, 1 } };
+
+/** Screen 1 to 18: the plug and pin of its CS wire. Screen 18 (PAGE) is the first pin of the back left plug. */
+constexpr PlugPin screenPlugs[numChipScreens] = { { 8, 1 }, { 8, 2 }, { 8, 3 },   { 9, 1 }, { 9, 2 }, { 9, 3 },
+                                                  { 10, 1 }, { 10, 2 }, { 10, 3 },   { 11, 1 }, { 11, 2 }, { 11, 3 },
+                                                  { 12, 2 }, { 12, 3 }, { 13, 1 },   { 13, 2 }, { 13, 3 }, { 12, 1 } };
+
+constexpr int firstKnobPlug = 1;        // ENC 1 (FOH) is P1 ... ENC 6 (ADJUST) is P6
+constexpr int firstScreenCsPlug = 8;
+constexpr int firstSwitchPlug = 17;
+
+/** Where a screen's CS plug sits on the chip board: plug P8 + 2c + h, pin n is chip c + 1's output QB + n - 1
+    (h = 0) or QF + n - 1 (h = 1), so its chips' bit is 8c + 1 + 4h + n - 1. */
+constexpr int chipBitOfCsPlug (PlugPin p)
+{
+    return p.plug < firstScreenCsPlug || p.plug >= firstScreenCsPlug + 6 || p.pin < 1 || p.pin > 3
+         ? -1 : 8 * ((p.plug - firstScreenCsPlug) / 2) + 1 + 4 * ((p.plug - firstScreenCsPlug) % 2) + p.pin - 1;
+}
+
+//==============================================================================
 // The checks. Everything below only reads the numbers above.
 
 /** True for the pins of a Teensy 4.1 that can measure a voltage (marked A0 to A17). */
@@ -341,6 +375,46 @@ constexpr bool everyScreenSelectedOnce()
 }
 
 static_assert (everyScreenSelectedOnce(), "every screen needs its own output of the three 74HC595 chips");
+
+/** The plug tables against the pins (22 Dec 2026): every plug pin has one wire, each screen's CS plug pin sits in
+    the strip of the chip output it is given, and each switch plug pin is beside the chip bit or Teensy pin the
+    drawing puts it on (switch board: P17 A4 A5 A6, P18 A2 A1 A0, P19 B2 B1 B0, P20 B4 B5 B6; Teensy board:
+    P21 pins 39 40 41, P22 pins 35 34 33). */
+constexpr bool plugsMatchPins()
+{
+    constexpr int drawnChipBits[4][3] = { { 4, 5, 6 }, { 2, 1, 0 }, { 10, 9, 8 }, { 12, 13, 14 } };
+    constexpr int drawnTeensyPins[2][3] = { { 39, 40, 41 }, { 35, 34, 33 } };
+
+    for (int i = 0; i < numChipScreens; ++i)
+    {
+        if (chipBitOfCsPlug (screenPlugs[i]) != screenChipBit (i))
+            return false;
+
+        for (int other = 0; other < i; ++other)
+            if (screenPlugs[other].plug == screenPlugs[i].plug && screenPlugs[other].pin == screenPlugs[i].pin)
+                return false;
+    }
+
+    for (int sw = 0; sw < board::numSwitches; ++sw)
+    {
+        const PlugPin p = switchPlugs[sw];
+        const int group = p.plug - firstSwitchPlug;
+
+        if (group < 0 || group >= 6 || p.pin < 1 || p.pin > 3)
+            return false;
+
+        if (group < 4 ? switchChipBit (sw) != drawnChipBits[group][p.pin - 1] : switchTeensyPin (sw) != drawnTeensyPins[group - 4][p.pin - 1])
+            return false;
+
+        for (int other = 0; other < sw; ++other)
+            if (switchPlugs[other].plug == p.plug && switchPlugs[other].pin == p.pin)
+                return false;
+    }
+
+    return true;
+}
+
+static_assert (plugsMatchPins(), "the plug tables must match the pins and the build steps' drawings");
 
 } // namespace pins
 } // namespace gigrig

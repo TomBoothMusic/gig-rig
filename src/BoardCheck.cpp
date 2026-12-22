@@ -125,14 +125,14 @@ juce::String BoardCheck::switchPlace (int sw)
 
 juce::String BoardCheck::switchPlug (int sw)
 {
-    // As the plywood test board page names its six switch plugs. PAGE (SW 18) shares the back left plug.
-    if (sw == 17 || sw == 12 || sw == 13)   return "Back left (SW 18, SW 13, SW 14)";
-    if (sw >= 14 && sw <= 16)               return "Back right (SW 15, SW 16, SW 17)";
-    if (sw >= 0 && sw <= 2)                 return "Switches 1 to 3 (front left)";
-    if (sw >= 3 && sw <= 5)                 return "Switches 4 to 6 (front right)";
-    if (sw >= 6 && sw <= 8)                 return "Switches 7 to 9 (middle left)";
-    if (sw >= 9 && sw <= 11)                return "Switches 10 to 12 (middle right)";
-    return {};
+    // As the build steps page numbers the six switch plugs (P17 to P22, BoardPins.h). PAGE (SW 18) shares the back left plug.
+    if (sw < 0 || sw >= bc::numSwitches)
+        return {};
+
+    static const char* const groups[6] = { "Front left: SW 1, SW 2, SW 3", "Front right: SW 4, SW 5, SW 6", "Middle left: SW 7, SW 8, SW 9",
+                                           "Middle right: SW 10, SW 11, SW 12", "Back left: SW 18, SW 13, SW 14", "Back right: SW 15, SW 16, SW 17" };
+    const int plug = pins::switchPlugs[sw].plug;
+    return "P" + juce::String (plug) + " (" + groups[(plug - pins::firstSwitchPlug) % 6] + ")";
 }
 
 juce::String BoardCheck::screenPlace (int screen)
@@ -140,10 +140,12 @@ juce::String BoardCheck::screenPlace (int screen)
     if (screen < 0 || screen >= tile::maxScreens)
         return {};
 
+    // Since 21 Dec 2026 each CS plug sits in three of a chip's leg strips (QB to QD or QF to QH), so screen 1 is QB.
     static const int outputPins[8] = { 15, 1, 2, 3, 4, 5, 6, 7 };       // a 74HC595's QA to QH
-    const int output = screen % 8;
-    return "chip " + juce::String (screen / 8 + 1) + ", Q" + juce::String::charToString ((juce::juce_wchar) ('A' + output))
-         + " (pin " + juce::String (outputPins[output]) + ")";
+    const int bit = pins::screenChipBit (screen);
+    const auto plug = pins::screenPlugs[screen];
+    return "P" + juce::String (plug.plug) + " pin " + juce::String (plug.pin) + ", chip " + juce::String (bit / 8 + 1) + ", Q"
+         + juce::String::charToString ((juce::juce_wchar) ('A' + bit % 8)) + " (pin " + juce::String (outputPins[bit % 8]) + ")";
 }
 
 //==============================================================================
@@ -995,7 +997,7 @@ std::vector<BoardCheck::Line> BoardCheck::linesAt (double t) const
         }
 
         const auto place = switchPlace (i);
-        juce::String fix = "Its wire goes to " + place + ", through the plug \"" + switchPlug (i) + "\". ";
+        juce::String fix = "Its wire goes to " + place + ", through plug " + switchPlug (i) + ", its pin " + juce::String (pins::switchPlugs[i].pin) + ". ";
 
         if (s.stuck)
             fix << "Pressed all the time means its wire touches ground somewhere, or it is on the switch's other pair of lugs (the pair that is joined until you press). "
@@ -1058,8 +1060,8 @@ std::vector<BoardCheck::Line> BoardCheck::linesAt (double t) const
         }
 
         const auto& p = pins::knobs[i];
-        juce::String fix = "A is Teensy pin " + juce::String (p.a) + ", B is pin " + juce::String (p.b) + ", the push is pin " + juce::String (p.push)
-                         + "; the middle leg of the three and one push leg go to ground. ";
+        juce::String fix = "Plug P" + juce::String (pins::firstKnobPlug + i) + ": pin 1 A (Teensy pin " + juce::String (p.a) + "), pin 2 B (pin " + juce::String (p.b)
+                         + "), pin 3 the push (pin " + juce::String (p.push) + "), pin 4 ground; the middle leg of the three and one push leg go to ground. ";
 
         if (k.backwards)
             fix << "Swap its A and B wires (pins " << p.a << " and " << p.b << "), then turn it clockwise again.";
@@ -1274,8 +1276,9 @@ juce::String BoardCheck::hint (int s) const
             good += seen == seenGood ? 1 : 0;
             dark += seen == seenDark ? 1 : 0;
             wrong += seen == seenWrong ? 1 : 0;
-            ++chipMarked[(size_t) (i / 8)];
-            chipBad[(size_t) (i / 8)] += seen != seenGood && seen != seenDark ? 1 : 0;
+            const auto chip = (size_t) (pins::screenChipBit (i) / 8);     // not i / 8: screens 7 and 8 are on chip 2 (BoardPins.h)
+            ++chipMarked[chip];
+            chipBad[chip] += seen != seenGood && seen != seenDark ? 1 : 0;
         }
 
         if (marked >= 3 && dark == marked)
@@ -1302,7 +1305,15 @@ juce::String BoardCheck::hint (int s) const
     if (s == stageSwitches)
     {
         if (controllerFresh (t) && ! last.chipAnswering)
-            return "The switch chip (MCP23017) is not answering, so only SW 8, SW 16, SW 17 and SW 18 can be read. See the Controller stage.";
+        {
+            juce::StringArray onTeensy;
+
+            for (int sw = 0; sw < bc::numSwitches; ++sw)
+                if (pins::switchTeensyPin (sw) >= 0)
+                    onTeensy.add ("SW " + juce::String (sw + 1));
+
+            return "The switch chip (MCP23017) is not answering, so only " + onTeensy.joinIntoString (", ") + " can be read. See the Controller stage.";
+        }
 
         // A whole plug dead while others work points at the plug's one ground wire.
         static const int plugs[6][3] = { { 0, 1, 2 }, { 3, 4, 5 }, { 6, 7, 8 }, { 9, 10, 11 }, { 17, 12, 13 }, { 14, 15, 16 } };
@@ -1319,7 +1330,7 @@ juce::String BoardCheck::hint (int s) const
                 dead += switches[(size_t) sw].gaveUp && ! switches[(size_t) sw].passed ? 1 : 0;
 
             if (dead == 3 && anyPassed > 0)
-                return "All three switches on the plug \"" + switchPlug (plug[0]) + "\" are dead while others work: that is the plug's ground wire (pin 4), "
+                return "All three switches on plug " + switchPlug (plug[0]) + " are dead while others work: that is the plug's ground wire (pin 4), "
                        "which runs lug to lug across the three.";
         }
 
