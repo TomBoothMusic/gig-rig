@@ -152,6 +152,17 @@ juce::String StompSound::chooseRecording (const juce::String& fileName)
         return "\"" + fileName + "\" is not in the Kick sounds folder, so the built-in kick is playing.";
     }
 
+    // The recording already playing, unchanged on the disk: nothing to do. Every song load with a stomp line (or a Default
+    // sounds one) comes through here, and taking the same recording again would stop a kick that is still sounding,
+    // often the one Tom stomped on the first beat of the next song (22 Dec 2026).
+    const auto modified = recordingsDir.getChildFile (fileName).getLastModificationTime();
+
+    if (kick.sampleName() == fileName && modified == loadedModified)
+    {
+        changed (true);
+        return {};
+    }
+
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
     const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (recordingsDir.getChildFile (fileName)));
@@ -181,6 +192,7 @@ juce::String StompSound::chooseRecording (const juce::String& fileName)
         mono[(size_t) (length - 1 - i)] *= (float) i / (float) fade;
 
     kick.setSample (std::move (mono), reader->sampleRate, fileName);
+    loadedModified = modified;
     changed (true);
     return {};
 }

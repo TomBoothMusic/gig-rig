@@ -69,6 +69,7 @@ private:
     KickPad& kick;
     juce::File settings, recordingsDir, presetsDir;
     juce::String preset;
+    juce::Time loadedModified;      // when the recording playing now was last changed on the disk, as it was read
     bool changedSince = false;
 };
 
