@@ -1101,6 +1101,40 @@ void runMixerSelfTest (const Check& check)
                  && odd.setup().channel[2].compKey == -1 && odd.setup().channel[3].compKey == -1 && odd.setup().channel[4].compKey == 0,
                "key: a compressor's key is kept in the act and the rig's memory as one line (compkey), an act with no key saves exactly as before, and a channel keyed to itself or to a channel that does not exist has no key");
 
+        // The strip's own colour (Tom, 23 Dec 2026): one line in the act, only once picked; a word this build does not know is no colour.
+        {
+            Mixer plain, coloured, back, strange;
+            auto c = defaultMixerSetup();
+            c.channel[0].colour = channelColourIndex ("green");      // Vocal: on, so the report has its line
+            coloured.setAll (c);
+            back.loadStateText (coloured.stateText());
+            strange.loadStateText ("[channel 2]\ncolour=Tartan\n[channel 3]\ncolour=PINK\n");
+            check (! plain.actText().contains ("colour=") && coloured.actText().contains ("colour=green") && back.setup().channel[0].colour == channelColourIndex ("green")
+                     && back.setup().channel[5].colour == -1 && strange.setup().channel[1].colour == -1 && strange.setup().channel[2].colour == channelColourIndex ("pink")
+                     && coloured.reportText().contains ("strip colour green") && channelColourIndex ("red") == 0,
+                   "colour: a strip's colour is kept in the act as one line (colour), an act with none saves exactly as before, and a word this build does not know reads as the colour of its sound");
+
+            // Looks only: a coloured rig sends every return exactly what a plain one sends.
+            Bench plainRig, colouredRig;
+            for (int k = 0; k < numMixChannels; ++k)
+                c.channel[(size_t) k].colour = k % numChannelColours;
+            colouredRig.engine.mixer().setAll (c);
+            bool same = true;
+            float loudest = 0.0f;
+            for (auto* b : { &plainRig, &colouredRig })
+            {
+                b->source = [] (int socket, juce::int64 t) { return tone (110.0 * (socket + 1), 0.2, t, 96000.0); };
+                b->engine.mixer().setOn (true);
+                b->run (0.5);
+            }
+            for (int r = 0; r < numReturns; ++r)
+            {
+                same = same && plainRig.heard[(size_t) r] == colouredRig.heard[(size_t) r];
+                loudest = std::max (loudest, peak (plainRig.heard[(size_t) r]));
+            }
+            check (same && loudest > 0.01f, "colour: a strip's colour changes no sample on any output (every channel coloured against none)");
+        }
+
         auto offKey = defaultMixerSetup();
         offKey.channel[4].compKey = 5;                          // Duo vocal, off
         offKey.channel[4].strip.slots[stripComp].on = true;

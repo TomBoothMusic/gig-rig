@@ -522,6 +522,23 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                    "remote: a channel compressor's key is chosen from the page (mix.ch, compKey) and taken away again, and its own channel or a channel that does not exist is refused");
         }
 
+        // The strip's own colour (Tom, 23 Dec 2026): one of the colour words, "" for its sound's colour; looks only.
+        {
+            const auto before = mixer.setup();
+            const bool none = api.state()["mixer"]["channels"][5]["colour"].toString().isEmpty();
+            const bool set = fine (cmd ("{\"op\":\"mix.ch\",\"c\":5,\"key\":\"colour\",\"value\":\"green\"}")) && mixer.setup().channel[5].colour == channelColourIndex ("green")
+                               && api.state()["mixer"]["channels"][5]["colour"].toString() == "green";
+            auto onlyColour = mixer.setup();
+            onlyColour.channel[5].colour = before.channel[5].colour;
+            const bool nothingElse = onlyColour.channel[5].faderDb == before.channel[5].faderDb && onlyColour.channel[5].name == before.channel[5].name
+                                       && mixer.setup().channel[4].colour == -1 && mixer.setup().channel[6].colour == -1;
+            const bool refused = ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":5,\"key\":\"colour\",\"value\":\"tartan\"}")) && mixer.setup().channel[5].colour == channelColourIndex ("green");
+            const bool cleared = fine (cmd ("{\"op\":\"mix.ch\",\"c\":5,\"key\":\"colour\",\"value\":\"\"}")) && mixer.setup().channel[5].colour == -1
+                                   && api.state()["mixer"]["channels"][5]["colour"].toString().isEmpty();
+            check (none && set && nothingElse && refused && cleared,
+                   "remote: a channel strip's colour is picked from the page (mix.ch, colour) and put back to its sound's colour, no other channel or setting moves, and a colour that is not on the list is refused");
+        }
+
         // Rearrange (3 Dec 2026): a channel's blocks in a new order, and orders that are refused.
         {
             const bool standardFirst = api.state()["mixer"]["channels"][2]["order"].size() == numStripBlocks && (int) api.state()["mixer"]["channels"][2]["order"][3] == stripEq;
@@ -1488,6 +1505,21 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             check (helper.status == 200 && helper.type.contains ("javascript") && everyFileKept && sw.contains ("'/api/'")
                      && html.contains ("<script>GR.start();</script>") && sw.contains ("'<script>GR.start();</script>'"),
                    "tablet app: its helper keeps a copy of every script the page names (for the demo with no rig), leaves the rig's own talk alone, and finds the line it marks");
+            // The strip colours (23 Dec 2026): the page's list and the act file's words are the same, in the same order.
+            {
+                const auto screens = text8 (server.handle ("GET", "/screens.js", {}));
+                const auto list = screens.fromFirstOccurrenceOf ("GR.stripColours = [", false, false).upToFirstOccurrenceOf ("];", false, false);
+                int at = 0;
+                bool same = list.isNotEmpty();
+                for (int k = 0; k < numChannelColours && same; ++k)
+                {
+                    const int found = list.indexOf (at, "id: '" + juce::String (channelColourWords[k]) + "'");
+                    same = found >= at;
+                    at = found + 1;
+                }
+                check (same && list.indexOf (at, "id: '") < 0,
+                       "mixer: the page offers exactly the strip colours an act file can hold, in the same order (GR.stripColours, channelColourWords)");
+            }
             check (server.handle ("GET", "/icon-1.png", {}).status == 404 && server.handle ("GET", "/x.webmanifest", {}).status == 404,
                    "tablet app: no other picture or description is handed out");
         }

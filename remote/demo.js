@@ -1826,6 +1826,12 @@ GR.makeDemoRig = (data) =>
                 else if (k === 'preTap') ch.preTap = Math.round (num (c.value, 0, 2));
                 else if (/^fillTap[0-3]$/.test (k)) { ch.fillTap = ch.fillTap || [0, 0, 0, 0]; ch.fillTap[Number (k[7])] = Math.round (num (c.value, 0, 1)); }
                 else if (k === 'iem') ch.iem = Math.round (num (c.value, 0, 2));
+                else if (k === 'colour')        // the strip's own colour (23 Dec 2026); looks only
+                {
+                    if (c.value && ! GR.stripColours.some ((x) => x.id === c.value)) return fail ('That is not one of the strip colours.');
+                    ch.colour = c.value || '';
+                    m.actChanged = true;
+                }
                 else if (k === 'socket')
                 {
                     const s = Math.round (Number (c.value));

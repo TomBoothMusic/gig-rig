@@ -1306,6 +1306,27 @@ not: it knows a guitar channel by the channel itself, whatever the act calls it 
 `docs/tuner.md`, **Guitar channels**). A song's `send` lines still find a
 channel under its starting name ("Vocal") whatever the act calls it.
 
+### A channel's colour (23 Dec 2026)
+
+Tom's ask: Nikayla likes green, so her channel strips can be green. On a channel's own page,
+under **Input**, the **Colour** button beside **Name** opens a sheet of swatches: **Auto** and
+thirteen colours, the ones the app already uses for its sounds and screens (red, orange, amber,
+yellow, lime, green, teal, blue, sky, purple, pink, coral, grey), so the look stays of a piece.
+
+- **Auto** is how every channel starts: the colour of its sound, as before (blue for the
+  electric, yellow for the acoustic, red for a vocal, a duo channel green).
+- A colour picked here is the channel's on every screen: its fader strip, its own page, the
+  Record screen's faders and lists.
+- It is **saved with the act** (one line `colour=green` in the channel's part, written only
+  once a colour is picked; the words are on Tom's disk: never rename them). An act saved before
+  it, or an act with a word a build does not know, shows Auto.
+- **It changes nothing that is heard** (a check plays the rig with every channel coloured and
+  with none and compares every sample). The report says "strip colour green" on that channel's line.
+- Not on an in-ear channel (always teal) or on the right side of a stereo channel.
+
+For developers: `channelColourWords` in `src/Mixer.h` and `GR.stripColours` in
+`remote/screens.js` are one list (a check holds them in step): only add at the end.
+
 The whole mixer is also remembered as it was left (`mixer.txt` beside the app's other
 settings), so after closing the app or a power cut it comes back as it was.
 

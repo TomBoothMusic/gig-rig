@@ -171,6 +171,8 @@ namespace
             t << "order=" << stripOrderText (s.order) << "\n";
         if (s.compKey >= 0)                    // the compressor's key, a channel number; written only when there is one
             t << "compkey=" << (s.compKey + 1) << "\n";
+        if (s.colour >= 0 && s.colour < numChannelColours)     // the strip's own colour (23 Dec 2026): written only when picked
+            t << "colour=" << channelColourWords[s.colour] << "\n";
         t << "[channel " << (c + 1) << " processing]\n" << juce::String (s.strip.toText());
         if (s.iem > 0)
             t << "[channel " << (c + 1) << " in-ear reverb]\n" << juce::String (s.iemVerb.toText());
@@ -500,6 +502,8 @@ namespace
                 ch.compKey = has ("compkey") ? sec.values["compkey"].getIntValue() - 1 : -1;
                 if (ch.compKey < 0 || ch.compKey >= numMixChannels || ch.compKey == c)
                     ch.compKey = -1;
+                // The strip's own colour (23 Dec 2026). No line, or a word this build does not know, is the colour of its sound.
+                ch.colour = has ("colour") ? channelColourIndex (sec.values["colour"].trim()) : -1;
             }
             else if (sec.name == rigSocketSection && (wanted & mainPart) != 0)
             {
@@ -3218,6 +3222,8 @@ juce::String Mixer::reportText() const
             t << ", DIRECT OUT on " << outputSocketName (directSocketOf (c)) << (directHeardOn (directSocketOf (c)) == c ? juce::String() : juce::String (" (silent: the main mix is on that socket)"));
         else if (ch.directReturn >= 0)
             t << ", direct out on return " << (ch.directReturn + 1) << (mainLock ? " (test interface only, not heard here)" : "");
+        if (ch.colour >= 0 && ch.colour < numChannelColours)
+            t << ", strip colour " << channelColourWords[ch.colour];
         t << "\n";
     }
 

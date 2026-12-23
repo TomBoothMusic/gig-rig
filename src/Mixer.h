@@ -88,6 +88,20 @@ inline std::array<float, numMixFills> fillSendsOff() noexcept   { std::array<flo
 /** The rig's eight output signals a festival direct out can take (MixerSetup::directOut): Out 1 to Out 4, then IEM 1 L, IEM 1 R,
     IEM 2 L, IEM 2 R. */
 constexpr int numDirectSockets = 8;
+
+/** The colours a channel strip can be given by hand (Tom, 23 Dec 2026: Nikayla's channel in green), the colours the page already
+    uses for the sounds and its screens, nothing more. The words are saved in act files (key colour=) on Tom's disk: never rename
+    or reorder, only add at the end, and keep GR.stripColours in remote/screens.js in step (a check). */
+inline constexpr const char* channelColourWords[] = { "red", "orange", "amber", "yellow", "lime", "green", "teal", "blue", "sky", "purple", "pink", "coral", "grey" };
+constexpr int numChannelColours = (int) (sizeof (channelColourWords) / sizeof (channelColourWords[0]));
+/** The place of a colour word in channelColourWords, or -1 (the colour of the channel's sound) for any other word. */
+inline int channelColourIndex (const juce::String& word)
+{
+    for (int k = 0; k < numChannelColours; ++k)
+        if (word.equalsIgnoreCase (channelColourWords[k]))
+            return k;
+    return -1;
+}
 inline std::array<int, numDirectSockets> noDirectOuts() noexcept  { std::array<int, numDirectSockets> a; a.fill (-1); return a; }
 
 /** Where each block sits in a channel's processing (MixChannelSetup::strip). */
@@ -220,6 +234,10 @@ struct MixChannelSetup
         (and the compressor switched on) it works AFTER the looper, on the channel's live sound and its loops
         together, so a loop already playing is ducked too and no loop is recorded with the ducking in it. */
     int compKey = -1;
+    /** The colour the screens draw this channel in (Tom, 23 Dec 2026): -1 = the colour of its sound (the effects chain on its
+        socket, the duo partner green), as every channel starts and all an older act holds; else an index into channelColourWords.
+        Looks only: it changes nothing that is heard. Saved with the act. */
+    int colour = -1;
     // The recording mix (Tom, 28 Nov 2026): a second balance of the same channels, only ever written to a file.
     float recDb = 0.0f;                 // this much louder or quieter than in the main mix (it follows the fader and the mute); mixOffDb = not in it
     float recPan = 0.0f;                // its own pan, -1 left .. 1 right
