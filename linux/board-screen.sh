@@ -199,6 +199,69 @@ find_chromium() {
         || { [ -x /snap/bin/chromium ] && echo /snap/bin/chromium; }
 }
 
+# Ask the desktop to put the page's window full screen (the _NET_WM_STATE message, which wmctrl would send; wmctrl
+# and xdotool are not on the rig, python3 and libX11 always are). The page's window: Chromium's own window for the
+# page's address. Tries for twenty seconds while the page opens; does nothing if it never shows.
+full_screen_page() {
+    [ -z "${GIGRIG_BOARD_NO_FULLSCREEN:-}" ] || return 0
+    command -v python3 > /dev/null 2>&1 || return 0
+    python3 -I - <<'PY'
+import ctypes, ctypes.util, time
+x = ctypes.cdll.LoadLibrary(ctypes.util.find_library("X11") or "libX11.so.6")
+x.XOpenDisplay.restype = ctypes.c_void_p
+x.XDefaultRootWindow.restype = ctypes.c_ulong
+x.XInternAtom.restype = ctypes.c_ulong
+x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+x.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+x.XGetWindowProperty.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_long, ctypes.c_long,
+    ctypes.c_int, ctypes.c_ulong, ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_int),
+    ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_void_p)]
+d = x.XOpenDisplay(None)
+if not d:
+    raise SystemExit(0)
+root = x.XDefaultRootWindow(d)
+A = lambda n: x.XInternAtom(d, n.encode(), 0)
+
+def prop(w, name, kind):
+    t, f, n, left, data = ctypes.c_ulong(), ctypes.c_int(), ctypes.c_ulong(), ctypes.c_ulong(), ctypes.c_void_p()
+    if x.XGetWindowProperty(d, w, A(name), 0, 65536, 0, 0, ctypes.byref(t), ctypes.byref(f), ctypes.byref(n),
+                            ctypes.byref(left), ctypes.byref(data)) != 0 or not data.value:
+        return None
+    if kind == "s":
+        out = ctypes.string_at(data.value, n.value)
+    else:
+        out = list(ctypes.cast(data.value, ctypes.POINTER(ctypes.c_ulong))[:n.value])
+    x.XFree(data)
+    return out
+
+class Msg(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_int), ("serial", ctypes.c_ulong), ("send_event", ctypes.c_int),
+                ("display", ctypes.c_void_p), ("window", ctypes.c_ulong), ("message_type", ctypes.c_ulong),
+                ("format", ctypes.c_int), ("l", ctypes.c_long * 5)]
+class Event(ctypes.Union):
+    _fields_ = [("m", Msg), ("pad", ctypes.c_long * 24)]
+x.XSendEvent.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_long, ctypes.POINTER(Event)]
+
+for _ in range(40):
+    done = False
+    for w in prop(root, "_NET_CLIENT_LIST", "l") or []:
+        cls = (prop(w, "WM_CLASS", "s") or b"").lower()
+        if b"127.0.0.1" not in cls:
+            continue
+        state = prop(w, "_NET_WM_STATE", "l") or []
+        if A("_NET_WM_STATE_FULLSCREEN") in state:
+            done = True; continue
+        e = Event(); e.m.type = 33; e.m.send_event = 1; e.m.window = w
+        e.m.message_type = A("_NET_WM_STATE"); e.m.format = 32
+        e.m.l[0] = 1; e.m.l[1] = A("_NET_WM_STATE_FULLSCREEN"); e.m.l[3] = 1
+        x.XSendEvent(d, root, 0, (1 << 20) | (1 << 19), ctypes.byref(e))
+        x.XFlush(d)
+    if done:
+        break
+    time.sleep(0.5)
+PY
+}
+
 page_running() { pgrep -f -- "$PROFILE" > /dev/null 2>&1; }
 close_page()   { pkill -f -- "$PROFILE" > /dev/null 2>&1 || true; }
 
@@ -246,6 +309,10 @@ open_page() {
             --overscroll-history-navigation=0 --disable-features=Translate,TouchpadOverscrollHistoryNavigation \
             > /dev/null 2>&1 < /dev/null 9>&- &
         log "page open (Chromium, zoom $zoom, at $x,$y)"
+        # Snap Chromium 159 on the W1 opened in an ordinary window, title bar, dock and top bar showing, whatever its
+        # options (23 Dec 2026). So the desktop is asked to make the page's window full screen: it then fills the
+        # screen the window is on. In the background, so this returns at once.
+        ( full_screen_page > /dev/null 2>&1 & ) 9>&-
         return 0
     fi
 
