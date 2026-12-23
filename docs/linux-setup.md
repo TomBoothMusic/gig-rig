@@ -280,7 +280,9 @@ the screen's size: 1 on the Newhaven). These are kept in `~/gigrig/board-screen.
 both at once (a monitor on a USB-C socket): the page goes on the board's screen only with Chromium
 (`sudo snap install chromium`); Firefox opens where it likes. When a monitor is plugged in or out beside the
 board's screen, the desktop moves windows about, so the plug watcher opens the page again on the board's screen and
-puts its touch back on it (23 Dec 2026, the W1 with Tom's USB-C monitor). To undo it all: `--off`.
+puts its touch back on it (23 Dec 2026, the W1 with Tom's USB-C monitor). The page is then made full screen (snap
+Chromium opens it in an ordinary window), and any other window left on the board's screen, such as the app's own, is
+moved onto the monitor; with the board's screen alone nothing is moved. To undo it all: `--off`.
 
 **A camera monitor as a stand-in screen.** It should show the page over HDMI like any monitor,
 but most camera monitors have no touch over USB, so use the mouse to tap and the arrow keys for
