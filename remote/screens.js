@@ -342,12 +342,40 @@ const colourOfName = (name) =>
 
 GR.colourOfName = colourOfName;
 
-const channelColour = (ch) =>
+/** The colours a channel strip can be given by hand (Tom, 23 Dec 2026: "every colour tone that's been used in the app so far"):
+    the sounds' colours and the screens' own, nothing more. The ids are the words saved in act files (channelColourWords in
+    src/Mixer.h, a check holds the two lists together): never rename or reorder, only add at the end. */
+GR.stripColours = [
+    { id: 'red', label: 'Red', colour: '#ff5a52' },
+    { id: 'orange', label: 'Orange', colour: '#ff9330' },
+    { id: 'amber', label: 'Amber', colour: '#f2a93b' },
+    { id: 'yellow', label: 'Yellow', colour: '#ffd23f' },
+    { id: 'lime', label: 'Lime', colour: '#d4e157' },
+    { id: 'green', label: 'Green', colour: '#34d27b' },
+    { id: 'teal', label: 'Teal', colour: '#2bb5c8' },
+    { id: 'blue', label: 'Blue', colour: '#4c8dff' },
+    { id: 'sky', label: 'Sky', colour: '#58a6ff' },
+    { id: 'purple', label: 'Purple', colour: '#c08cff' },
+    { id: 'pink', label: 'Pink', colour: '#e879b9' },
+    { id: 'coral', label: 'Coral', colour: '#f47c5a' },
+    { id: 'grey', label: 'Grey', colour: '#95a1af' },
+];
+
+/** The colour of a channel's sound: the effects chain on its socket, the duo partner green. */
+const soundColour = (ch) =>
 {
     if (String (ch.name).toLowerCase().startsWith ('duo')) return colourOfName (ch.name);
     const chain = ((GR.state.effects || {}).chains || []).find ((x) => x.socket === ch.socket);
     return (chain && colourOfName (chain.name)) || colourOfName (ch.name);
 };
+
+/** A channel's colour on every screen: the one picked on its Input page, else the colour of its sound. */
+const channelColour = (ch) =>
+{
+    const own = GR.stripColours.find ((x) => x.id === ch.colour);
+    return own ? own.colour : soundColour (ch);
+};
+GR.channelColour = channelColour;
 
 /** Gives a part of the screen its sound's colour (the styles use it as --chain). */
 const tint = (el, colour) => { if (colour) { el.classList.add ('hue'); el.style.setProperty ('--chain', colour); } return el; };
@@ -872,6 +900,24 @@ function stereoBox (c)
             GR.select (sockets, right.socket || 0, (v) => { right.socket = Number (v); GR.send ({ op: 'mix.ch', c: ch.right - 1, key: 'socket', value: right.socket }, true).then (() => GR.render()); }, 'R from')) : null);
 }
 
+/** The strip's colour (Tom, 23 Dec 2026: Nikayla likes green): a button with the colour on it that opens a sheet of swatches.
+    Auto is the colour of its sound, as every channel starts. Saved with the act; looks only. */
+function colourButton (c, ch)
+{
+    if (ch.iem || ch.linked) return null;
+    const own = GR.stripColours.find ((x) => x.id === ch.colour);
+    const pick = (id) => { ch.colour = id; GR.send ({ op: 'mix.ch', c, key: 'colour', value: id }, true).then (() => GR.render()); };
+    const sheet = () => GR.openSheet ({ small: true, title: 'Colour: ' + ch.name, build: (close) => [
+        h ('div', { class: 'swatches' },
+            h ('button', { class: 'swatch auto' + (own ? '' : ' on'), style: { '--sw': soundColour (ch) || 'var(--muted)' }, onclick: () => { close(); pick (''); } },
+                h ('span'), h ('b', { text: 'Auto' })),
+            GR.stripColours.map ((x) => h ('button', { class: 'swatch' + (own === x ? ' on' : ''), style: { '--sw': x.colour }, 'aria-label': x.label,
+                onclick: () => { close(); pick (x.id); } }, h ('span'), h ('b', { text: x.label })))),
+        h ('p', { class: 'hint', text: 'Saved with the act.' }) ] });
+    return h ('button', { class: 'btn ch-colour', style: { '--sw': channelColour (ch) || 'var(--muted)' }, onclick: sheet },
+        h ('small', { text: 'Colour' }), h ('span', { class: 'sw-dot' }), h ('b', { text: own ? own.label : 'Auto' }));
+}
+
 /** A festival direct out (Tom, 18 Dec 2026; docs/mixer.md, "Festival direct outs"): this channel alone, after its effects and
  *  Trim, with its loops, on one of the rig's eight output signals, for a sound crew. Kept with the venue. Each choice says what
  *  is on that socket now; the rig refuses the main mix's socket, and a wedge, fill or In-ears there goes off. */
@@ -904,7 +950,7 @@ function channelItems (c)
 
     return [
         { ico: 'input', label: 'Input', build: () => [
-            h ('div', { class: 'row between' },
+            h ('div', { class: 'row between ch-top' },
                 // The socket the channel listens to (4 Dec 2026): chosen here, so a spare channel can be set up from the board's screen.
                 h ('div', { class: 'param ch-from' }, h ('label', { text: ch.link ? 'L from' : 'From' }),
                     GR.select ([{ id: 0, label: 'None' }].concat (GR.inChoices (m.sockets || 16)), ch.socket || 0,
@@ -913,6 +959,7 @@ function channelItems (c)
                 // needs it; a song file that still has one is obeyed, and then one button here takes it off again).
                 h ('button', { class: 'btn ch-name', onclick: () => GR.askName ('Channel ' + (c + 1) + ' name', 'Saved with the act.', ch.actName || '', 'Set',
                     (name) => GR.send ({ op: 'mix.name', c, name })) }, h ('small', { text: 'Name' }), h ('b', { text: ch.actName || ch.name })),
+                colourButton (c, ch),
                 ch.nameSong ? h ('button', { class: 'btn', title: 'This song calls the channel ' + ch.name, onclick: () => GR.send ({ op: 'mix.name', c, name: '', song: true }) }, 'Song name off') : null,
                 h ('label', { class: 'inline' }, ch.on ? 'On' : 'Off', GR.toggle (ch.on, (on) => { ch.on = on; GR.send ({ op: 'mix.ch', c, key: 'on', value: on }); GR.render(); }))),
             // Trim as a fader and Pan as a round knob with a pointer, as on a desk (Tom, 7 Dec 2026). Two quick taps put either back to the middle.

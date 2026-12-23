@@ -779,6 +779,7 @@ juce::var RemoteApi::mixerJson()
         o->setProperty ("pan", tidy (ch.pan));
         o->setProperty ("link", ch.link);
         o->setProperty ("compKey", ch.compKey + 1);        // the compressor's key: a channel number, 0 = none (4 Dec 2026)
+        o->setProperty ("colour", ch.colour >= 0 && ch.colour < numChannelColours ? juce::String (channelColourWords[ch.colour]) : juce::String());   // the strip's own colour, "" = its sound's (23 Dec 2026)
         o->setProperty ("direct", mixer.directSocketOf (c) + 1);   // festival direct out (18 Dec 2026): 0 none, 1 to 8 = Out 1 .. IEM 2 R
         o->setProperty ("directOn", mixer.directHeardOn (mixer.directSocketOf (c)) == c);   // and whether it is heard there now
         o->setProperty ("linked", stereoLeftOf (now, c) >= 0);     // the right side of a stereo channel: it has no strip of its own
@@ -3395,6 +3396,16 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
                 return "A compressor's key is another channel's number, or 0 for none.";
 
             ch.compKey = k - 1;
+        }
+        else if (key == "colour")
+        {
+            // The strip's own colour (Tom, 23 Dec 2026): one of channelColourWords, or "" for the colour of its sound. Looks only.
+            const auto word = value.toString().trim();
+            const int k = channelColourIndex (word);
+            if (k < 0 && word.isNotEmpty())
+                return "That is not one of the strip colours.";
+
+            ch.colour = k;
         }
         else if (key == "mon0")         ch.monDb[0] = db (mixOffDb, 10.0f);
         else if (key == "mon1")         ch.monDb[1] = db (mixOffDb, 10.0f);
