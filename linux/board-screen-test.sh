@@ -60,6 +60,7 @@ if [ -f "$FAKE/on-sleep" ]; then bash "$FAKE/on-sleep"; rm -f "$FAKE/on-sleep"; 
 X
 chmod +x "$BIN"/*
 export PATH="$BIN:$PATH"
+export GIGRIG_BOARD_NO_FULLSCREEN=1   # no real desktop to ask; and its pause must not run the pretend plugs
 
 # Screens as xrandr --current prints them.
 NEWHAVEN_ALONE='Screen 0: minimum 320 x 200, current 1024 x 600, maximum 16384 x 16384
@@ -164,6 +165,16 @@ printf 'printf "%%s\\n" "%s" > "$FAKE/screens"\n' "$MONITOR_ALONE" > "$FAKE/on-s
 GIGRIG_BOARD_WATCH_ONCE=1 "$SCRIPT" --watch > /dev/null
 /bin/sleep 0.3
 check "unplugging it closes the page (the monitor gets the desktop; also proves the browser never holds the watcher's lock)" '! pgrep -f -- "$HOME/gigrig/board-screen-browser" > /dev/null'
+
+# ---- 5b. A monitor plugged in beside the board's screen: the page is put back on the board's screen ----
+fresh "$NEWHAVEN_ALONE"
+"$SCRIPT" > /dev/null; wait_for browser || true
+rm -f "$FAKE/browser" "$FAKE/mapped"
+printf 'printf "%%s\\n" "%s" > "$FAKE/screens"\n' "$BOTH" > "$FAKE/on-sleep"
+GIGRIG_BOARD_WATCH_ONCE=1 "$SCRIPT" --watch > /dev/null
+wait_for browser || true
+check "a monitor plugged in beside it: the page opens again on the board's screen" 'grep -q -- "--window-position=3440,0" "$FAKE/browser"'
+check "and its touch is put on the board's screen again" 'grep -qx "11 HDMI-A-0" "$FAKE/mapped"'
 
 # ---- 6. The desktop turns it back: put right again ----
 fresh "$NEWHAVEN_ALONE"
