@@ -165,6 +165,16 @@ GIGRIG_BOARD_WATCH_ONCE=1 "$SCRIPT" --watch > /dev/null
 /bin/sleep 0.3
 check "unplugging it closes the page (the monitor gets the desktop; also proves the browser never holds the watcher's lock)" '! pgrep -f -- "$HOME/gigrig/board-screen-browser" > /dev/null'
 
+# ---- 5b. A monitor plugged in beside the board's screen: the page is put back on the board's screen ----
+fresh "$NEWHAVEN_ALONE"
+"$SCRIPT" > /dev/null; wait_for browser || true
+rm -f "$FAKE/browser" "$FAKE/mapped"
+printf 'printf "%%s\\n" "%s" > "$FAKE/screens"\n' "$BOTH" > "$FAKE/on-sleep"
+GIGRIG_BOARD_WATCH_ONCE=1 "$SCRIPT" --watch > /dev/null
+wait_for browser || true
+check "a monitor plugged in beside it: the page opens again on the board's screen" 'grep -q -- "--window-position=3440,0" "$FAKE/browser"'
+check "and its touch is put on the board's screen again" 'grep -qx "11 HDMI-A-0" "$FAKE/mapped"'
+
 # ---- 6. The desktop turns it back: put right again ----
 fresh "$NEWHAVEN_ALONE"
 printf 'sed -i "s/1024x600+0+0 inverted (/1024x600+0+0 (/" "$FAKE/screens"\n' > "$FAKE/on-sleep"

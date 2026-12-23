@@ -193,6 +193,12 @@ set_up_screen() {
     return 0
 }
 
+# Chromium, which can be put on one screen. The snap's own folder too: a log-in's programs may start without it on PATH.
+find_chromium() {
+    command -v chromium || command -v chromium-browser || command -v google-chrome \
+        || { [ -x /snap/bin/chromium ] && echo /snap/bin/chromium; }
+}
+
 page_running() { pgrep -f -- "$PROFILE" > /dev/null 2>&1; }
 close_page()   { pkill -f -- "$PROFILE" > /dev/null 2>&1 || true; }
 
@@ -231,7 +237,7 @@ open_page() {
 
     close_page
     mkdir -p "$PROFILE"
-    if browser="$(command -v chromium || command -v chromium-browser || command -v google-chrome)"; then
+    if browser="$(find_chromium)"; then
         # Chromium goes full screen on the screen its window starts on, so it is put on the board's screen even
         # with a monitor plugged in as well.
         setsid "$browser" --kiosk --app="$url" --force-device-scale-factor="$zoom" --user-data-dir="$PROFILE/chromium" \
@@ -282,13 +288,23 @@ EOF
 watch_plugs() {
     exec 9> "$LOCK"
     flock -n 9 || { log "already watching"; exit 0; }
-    local was had now touchnow
+    local was had now touchnow layout laidnow
     was="$(board_screen | awk '{ print $1 }' || true)"
     had="$(touch_devices | md5sum)"
+    layout="$(screens | awk '{ print $1 }' | sort | md5sum)"
     while sleep "$WATCH_SECONDS"; do
         now="$(board_screen | awk '{ print $1 }' || true)"
         touchnow="$(touch_devices | md5sum)"
-        if [ "$now" != "$was" ]; then
+        laidnow="$(screens | awk '{ print $1 }' | sort | md5sum)"
+        if [ -n "$now" ] && [ "$now" = "$was" ] && [ "$laidnow" != "$layout" ]; then
+            # Another screen (a monitor) plugged in or out beside the board's: the desktop moves windows about when that
+            # happens and took the page onto the monitor (W1, 23 Dec 2026). Let it settle, then put the board's screen
+            # and its touch right again and open the page afresh where the board's screen now is.
+            log "another screen plugged in or out: page put back on $now"
+            sleep 2; set_up_screen || true
+            if page_running; then close_page; sleep 1; fi
+            open_page || true
+        elif [ "$now" != "$was" ]; then
             if [ -n "$now" ]; then
                 log "board screen plugged in: $now"
                 sleep 1; set_up_screen || true
@@ -303,7 +319,7 @@ watch_plugs() {
                 && [ "$(echo "$line" | awk '{ print $6 }')" != "$(turn_word "$line")" ]; then
             set_up_screen || true      # the desktop put it back the other way up (a monitor plugged in, say)
         fi
-        was="$now"; had="$touchnow"
+        was="$now"; had="$touchnow"; layout="$laidnow"
         [ -z "${GIGRIG_BOARD_WATCH_ONCE:-}" ] || break
     done
 }
@@ -336,7 +352,7 @@ check)
     done < <(touch_devices)
     [ -n "$found" ] || note "No touch device found. Is the screen's micro-USB lead in? ('touch = <name>' in $MINE names one by hand)"
     say "The page"
-    browser="$(command -v chromium || command -v chromium-browser || command -v google-chrome || command -v firefox || echo none)"
+    browser="$(find_chromium || command -v firefox || echo none)"
     echo "   Browser: $browser"
     if page_running; then ok "Open"; else echo "   Not open"; fi
     if [ -f "$AUTOSTART" ]; then ok "Opens by itself after log-in"; else echo "   Not set to open after log-in (--on-start)"; fi

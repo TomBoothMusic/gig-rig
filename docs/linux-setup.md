@@ -278,7 +278,9 @@ If the picture should not be turned (a different screen, or the right way up on 
 turns it again. If the page is too big or too small: `--zoom 1` is smaller, `--zoom 1.25` bigger (it is worked out from
 the screen's size: 1 on the Newhaven). These are kept in `~/gigrig/board-screen.txt`. A monitor and the board's screen
 both at once (a monitor on a USB-C socket): the page goes on the board's screen only with Chromium
-(`sudo snap install chromium`); Firefox opens where it likes. To undo it all: `--off`.
+(`sudo snap install chromium`); Firefox opens where it likes. When a monitor is plugged in or out beside the
+board's screen, the desktop moves windows about, so the plug watcher opens the page again on the board's screen and
+puts its touch back on it (23 Dec 2026, the W1 with Tom's USB-C monitor). To undo it all: `--off`.
 
 **A camera monitor as a stand-in screen.** It should show the page over HDMI like any monitor,
 but most camera monitors have no touch over USB, so use the mouse to tap and the arrow keys for
