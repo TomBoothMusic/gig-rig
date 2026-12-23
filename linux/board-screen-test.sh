@@ -60,6 +60,7 @@ if [ -f "$FAKE/on-sleep" ]; then bash "$FAKE/on-sleep"; rm -f "$FAKE/on-sleep"; 
 X
 chmod +x "$BIN"/*
 export PATH="$BIN:$PATH"
+export GIGRIG_BOARD_NO_FULLSCREEN=1   # no real desktop to ask; and its pause must not run the pretend plugs
 
 # Screens as xrandr --current prints them.
 NEWHAVEN_ALONE='Screen 0: minimum 320 x 200, current 1024 x 600, maximum 16384 x 16384

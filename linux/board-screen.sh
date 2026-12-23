@@ -262,6 +262,89 @@ for _ in range(40):
 PY
 }
 
+# With a monitor plugged in beside the board's screen, every other window sitting on the board's screen (the app's
+# own window, an updater) is moved onto the monitor, so clicking it opens it there, not under the page (W1, 23 Dec
+# 2026: the app's window had been left on the Newhaven from a start with it alone). With the board's screen alone
+# nothing is moved: the board must stay usable on its own.
+move_off_board_screen() {
+    [ -z "${GIGRIG_BOARD_NO_FULLSCREEN:-}" ] || return 0
+    command -v python3 > /dev/null 2>&1 || return 0
+    local line bx by bw bh tx="" ty="" s
+    line="$(board_screen)" || return 0
+    set -- $line; [ "$2" != off ] || return 0
+    bw="$2"; bh="$3"; bx="$4"; by="$5"
+    while read -r s; do       # the monitor: the primary one if it is not the board's, else the first other one
+        set -- $s
+        [ "$1" != "$(echo "$line" | awk '{ print $1 }')" ] && [ "$2" != off ] || continue
+        if [ -z "$tx" ] || xrandr --current 2>/dev/null | grep -q "^$1 connected primary"; then tx="$4"; ty="$5"; fi
+    done < <(screens)
+    [ -n "$tx" ] || return 0
+    sleep 3                   # let the desktop settle after a plug
+    python3 -I - "$bx" "$by" "$bw" "$bh" "$tx" "$ty" <<'PY'
+import ctypes, ctypes.util, sys
+bx, by, bw, bh, tx, ty = (int(a) for a in sys.argv[1:7])
+x = ctypes.cdll.LoadLibrary(ctypes.util.find_library("X11") or "libX11.so.6")
+x.XOpenDisplay.restype = ctypes.c_void_p
+x.XDefaultRootWindow.restype = ctypes.c_ulong
+x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+x.XInternAtom.restype = ctypes.c_ulong
+x.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+x.XGetWindowProperty.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_long, ctypes.c_long,
+    ctypes.c_int, ctypes.c_ulong, ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_int),
+    ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_void_p)]
+x.XTranslateCoordinates.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_int, ctypes.c_int,
+    ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_ulong)]
+x.XGetGeometry.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_ulong)] + \
+    [ctypes.POINTER(ctypes.c_int)] * 2 + [ctypes.POINTER(ctypes.c_uint)] * 4
+d = x.XOpenDisplay(None)
+if not d:
+    raise SystemExit(0)
+root = x.XDefaultRootWindow(d)
+A = lambda n: x.XInternAtom(d, n.encode(), 0)
+
+def prop(w, name, kind):
+    t, f, n, left, data = ctypes.c_ulong(), ctypes.c_int(), ctypes.c_ulong(), ctypes.c_ulong(), ctypes.c_void_p()
+    if x.XGetWindowProperty(d, w, A(name), 0, 65536, 0, 0, ctypes.byref(t), ctypes.byref(f), ctypes.byref(n),
+                            ctypes.byref(left), ctypes.byref(data)) != 0 or not data.value:
+        return None
+    out = ctypes.string_at(data.value, n.value) if kind == "s" else \
+        list(ctypes.cast(data.value, ctypes.POINTER(ctypes.c_ulong))[:n.value])
+    x.XFree(data)
+    return out
+
+class Msg(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_int), ("serial", ctypes.c_ulong), ("send_event", ctypes.c_int),
+                ("display", ctypes.c_void_p), ("window", ctypes.c_ulong), ("message_type", ctypes.c_ulong),
+                ("format", ctypes.c_int), ("l", ctypes.c_long * 5)]
+class Event(ctypes.Union):
+    _fields_ = [("m", Msg), ("pad", ctypes.c_long * 24)]
+x.XSendEvent.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_long, ctypes.POINTER(Event)]
+
+skip = {A("_NET_WM_WINDOW_TYPE_DESKTOP"), A("_NET_WM_WINDOW_TYPE_DOCK")}
+for w in prop(root, "_NET_CLIENT_LIST", "l") or []:
+    if b"127.0.0.1" in (prop(w, "WM_CLASS", "s") or b"").lower():
+        continue                                    # the page itself
+    if skip & set(prop(w, "_NET_WM_WINDOW_TYPE", "l") or []):
+        continue
+    gx, gy, child = ctypes.c_int(), ctypes.c_int(), ctypes.c_ulong()
+    rw, ix, iy = ctypes.c_ulong(), ctypes.c_int(), ctypes.c_int()
+    ww, wh, bd, dp = ctypes.c_uint(), ctypes.c_uint(), ctypes.c_uint(), ctypes.c_uint()
+    if not x.XGetGeometry(d, w, ctypes.byref(rw), ctypes.byref(ix), ctypes.byref(iy), ctypes.byref(ww),
+                          ctypes.byref(wh), ctypes.byref(bd), ctypes.byref(dp)):
+        continue
+    x.XTranslateCoordinates(d, w, root, 0, 0, ctypes.byref(gx), ctypes.byref(gy), ctypes.byref(child))
+    cx, cy = gx.value + ww.value // 2, gy.value + wh.value // 2
+    if not (bx <= cx < bx + bw and by <= cy < by + bh):
+        continue
+    e = Event(); e.m.type = 33; e.m.send_event = 1; e.m.window = w
+    e.m.message_type = A("_NET_MOVERESIZE_WINDOW"); e.m.format = 32
+    e.m.l[0] = 10 | (1 << 8) | (1 << 9) | (2 << 12)  # static gravity, x and y, from a tool
+    e.m.l[1] = tx + 200; e.m.l[2] = ty + 150
+    x.XSendEvent(d, root, 0, (1 << 20) | (1 << 19), ctypes.byref(e))
+x.XFlush(d)
+PY
+}
+
 page_running() { pgrep -f -- "$PROFILE" > /dev/null 2>&1; }
 close_page()   { pkill -f -- "$PROFILE" > /dev/null 2>&1 || true; }
 
@@ -313,6 +396,7 @@ open_page() {
         # options (23 Dec 2026). So the desktop is asked to make the page's window full screen: it then fills the
         # screen the window is on. In the background, so this returns at once.
         ( full_screen_page > /dev/null 2>&1 & ) 9>&-
+        ( move_off_board_screen > /dev/null 2>&1 & ) 9>&-
         return 0
     fi
 
