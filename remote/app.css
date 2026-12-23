@@ -382,14 +382,9 @@ summary { cursor: pointer; color: var(--muted); }
 .mute { min-height: 36px; padding: 0; border-radius: 8px; border: 1px solid var(--line); background: var(--raise); font-size: 11px; font-weight: 700; }
 .mute.on { background: var(--bad); border-color: var(--bad); color: #fff; } .mute.none, .strip-open.none { visibility: hidden; }
 .mute.bt-on.on { background: var(--ok); border-color: var(--ok); }   /* the Bluetooth fader's On: lit is sounding, not silenced */
-.nudge { display: flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 1180px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px 6px 12px; }
-.nudge-what { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; } .nudge-what b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-.nudge-what output { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); min-height: 1.2em; }
-.nudge-btns { display: flex; gap: 6px; flex: none; } .nudge-btn { min-width: 52px; padding: 8px 4px; font-variant-numeric: tabular-nums; }
 @media (min-width: 700px) {
     .strips { gap: 10px; } .strip { padding: 6px; gap: 6px; } .strip-name { font-size: 13px; height: 40px; } .strip-name small { font-size: 11px; }
     .strip-open, .mute { font-size: 13px; min-height: 40px; } .fader-val { font-size: 14px; } .meter { width: 8px; } .fader-well { gap: 8px; } .fader-track { flex-basis: 56px; } .fader-cap { height: 34px; margin-bottom: -17px; } .fader-cap::after { top: 15px; }
-    .nudge-btn { min-width: 72px; } .nudge-what b { font-size: 15px; }
 }
 /* An upright phone: five faders to a bank, and everything but the faders squeezed so they run most of the screen's height with nothing to scroll. */
 @media (max-width: 520px) {
@@ -400,14 +395,13 @@ summary { cursor: pointer; color: var(--muted); }
     .strips { gap: 6px; min-height: 300px; } .strip { padding: 4px; }
     .strip-name { font-size: 10.5px; letter-spacing: -.3px; height: 30px; }
     .fader-track { flex-basis: 44px; } .fader-val { font-size: 12px; }
-    .nudge { padding: 4px 6px 4px 10px; } .nudge-what { flex: 1; } .nudge-btn { min-width: 46px; } .nudge-btns { gap: 4px; }
     .board { gap: 14px 10px; padding: 12px 8px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
     .strips { min-height: 250px; }
     .screen-mixer .sends > .hint, .sends-none { display: none; }
     .strip-name { height: 26px; } .fader-well { padding: 12px 0 10px; } .mute, .strip-open { min-height: 28px; }
-    .banks .bank { min-height: 36px; } .nudge { padding: 2px 8px; } .nudge-btn { min-height: 36px; }
+    .banks .bank { min-height: 36px; }
     /* Tom, 21 Dec 2026: on its side the page scrolls to the mutes anyway, so the faders are twice as long as they were (76 to
        about 155 points; "not as long as in portrait"); the fader plate still fits what Chrome shows with its bars (about 200). */
     .screen-mixer.faders .fader-well { min-height: 178px; }
@@ -422,7 +416,7 @@ summary { cursor: pointer; color: var(--muted); }
 /* Old-school legends (Tom, 3 Dec 2026): the mixer's own labels in a condensed engraved-style typeface ('Desk',
    remote/desk-font.css), its buttons in capitals like a desk's. The words are the same as before (docs/labels.md). */
 .screen-mixer button, .screen-mixer .strip-name, .screen-mixer .send-name, .screen-mixer .page-title, .screen-mixer h2, .screen-mixer h3,
-.screen-mixer .nudge-what, .fader-scale b { font-family: 'Desk', 'Barlow Condensed', 'Roboto Condensed', 'Arial Narrow', sans-serif; font-weight: 700; }
+.fader-scale b { font-family: 'Desk', 'Barlow Condensed', 'Roboto Condensed', 'Arial Narrow', sans-serif; font-weight: 700; }
 .screen-mixer .strip-open, .screen-mixer .mute, .screen-mixer .bank, .screen-mixer .rail-item span, .screen-mixer .chip { text-transform: uppercase; letter-spacing: .06em; }
 .screen-mixer .strip-name { font-size: 12.5px; } .screen-mixer .send-name { font-size: 13px; } .screen-mixer .strip-name small { font-size: 11px; }
 @media (min-width: 700px) { .screen-mixer .strip-name { font-size: 14.5px; line-height: 1.05; } .screen-mixer .send-name { font-size: 15px; } .screen-mixer .strip-name small { font-size: 12px; } }
@@ -776,7 +770,6 @@ html.rail .looper-pads .pad-fx { font-size: 15px; padding: 0 4px; -webkit-line-c
 /* Mixer: the faders run the whole height */
 html.rail .screen-mixer.faders { height: 100%; gap: 8px; }
 html.rail .screen-mixer .strips { min-height: 0; flex: 1 1 0; max-width: none; }
-html.rail .screen-mixer .nudge { max-width: none; }
 html.rail .screen-mixer .sends > .hint { display: none; }
 
 /* Pages of cards (Record, Tools, Rig, Songs' loaded song): two columns side by side instead of one long column */

@@ -1386,8 +1386,9 @@ function bankSheet()
     } });
 }
 
-// The fader that is picked moves by the nudge buttons, and by the Adjust knob (ENC 6) and its stand-ins, the arrow keys
-// and a mouse wheel (GR.adjustable in core.js).
+// The fader that is picked moves by the Adjust knob (ENC 6) and its stand-ins, the arrow keys and a mouse wheel
+// (GR.adjustable in core.js). The four step buttons under the faders that stood in for the knob are gone (Tom, 23 Dec 2026:
+// the faders get their height); the top bar's Adj box names the picked fader and its level.
 /** A bank tab's name: "In 1-5", or "Out 9" for a tab of one fader (never "Out 9-9"). */
 const bankSpan = (what, a, b) => what + ' ' + a + (b > a ? '-' + b : '');
 
@@ -1456,16 +1457,9 @@ GR.screens.mixer = (root) =>
     const meters = { ch: [], fx: [], out: [], gr: [] };
     const built = {};       // strip key -> { el, o }
 
-    const nudgeName = h ('b'), nudgeVal = h ('output');
-    const nudgeBtns = [-1, -0.1, 0.1, 1].map ((d) => h ('button', { class: 'btn nudge-btn', onclick: () => nudge (d) }, (d > 0 ? '+' : '−') + Math.abs (d)));
-
     const showPicked = () =>
     {
-        const p = built[GR.ui.mixSel];
         Object.keys (built).forEach ((k) => built[k].el.classList.toggle ('picked', k === GR.ui.mixSel));
-        nudgeName.textContent = p ? p.o.name : 'Tap a fader';
-        nudgeVal.textContent = p ? GR.db (p.o.db) + (GR.db (p.o.db) === 'off' ? '' : ' dB') : '';
-        nudgeBtns.forEach ((b) => { b.disabled = ! p; });
     };
 
     const pick = (key) => { GR.ui.mixSel = key; showPicked(); if (GR.adj.key !== 'mix:' + key) GR.pickAdjust ('mix:' + key); };
@@ -1664,10 +1658,7 @@ GR.screens.mixer = (root) =>
                 h ('button', { class: 'btn tiny ghost', onclick: () => GR.ask ('Switch the mixer off? The rig goes back to sounding exactly as it did without a mixer, at once.', 'Switch the mixer off',
                     () => GR.send ({ op: 'mix.on', on: false }), { danger: true }) }, 'Mixer off'))),
         h ('div', { class: 'mix-bar' }, sendsRow),
-        stripsRow,
-        h ('div', { class: 'nudge' },
-            h ('div', { class: 'nudge-what' }, nudgeName, nudgeVal),
-            h ('div', { class: 'nudge-btns' }, nudgeBtns)));
+        stripsRow);
 
     if (! built[GR.ui.mixSel]) GR.ui.mixSel = null;
     showPicked();
