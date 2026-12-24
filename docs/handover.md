@@ -1,8 +1,11 @@
 # Hand-over guide: picking this project up cold
 
-Written 9 Dec 2026 and brought up to date on 19 Dec 2026 (build 611), the day Tom's heavy-use
-subscription ends. It is for any later Claude chat: most likely Opus with less usage, or Claude Code
-on the rig computer itself. From now the plan is **small tweaks only**, and Tom's testing.
+Written 9 Dec 2026, brought up to date on 19 Dec 2026 (build 611, the day Tom's heavy-use subscription ended)
+and again on 24 Dec 2026 (**build 658**, the three-board test board half wired). It is for any later Claude chat:
+most likely Opus on the Pro plan with little usage, or Claude Code on the rig computer itself. **Bulk mode** (Tom,
+20 Dec 2026, until the rig plays gigs): no separate test builds; work is merged into the app and put on the W1, and
+he tests it all in bulk on the run sheet. **Claude merges any pull request whose checks all pass** (Tom, 22 and 23
+Dec 2026, bulk mode only), confirms the release and tells him the build number.
 **In a hurry? Read "Start here" under "Open work" near the end, then section 6b.**
 
 This page is short on purpose. It does not repeat what is already written down. It says where
@@ -265,6 +268,26 @@ two separately. A Teensy with an older program is on his bench.
   build on a clash or on a pin that cannot do its job. The table in `docs/bench-test.md` ("The
   controller's pin map") and Tom's test board page must match it. **Once Tom has soldered, a pin
   moves only with his say-so.**
+- **The test board is three Perma-Proto boards** (Tom, 21 Dec 2026): the **Teensy board**, the **chip board** (the
+  three 74HC595s that choose a screen) and the **switch board** (the MCP23017, the level shifter, the kick pad's and the
+  sense wire's parts), joined by wires W1 to W11. Every lead plugs in by a numbered plug, **P1 to P22** (P1 to P6 the
+  knobs, P7 the screens' signal, P8 to P13 the screens' CS, P14 5V IN, P15 SCREENS 3.3V, P16 KICK, P17 to P22 the
+  switch groups); the numbers are in `BoardPins.h` beside the pins. The drawings, hole by hole, are made by
+  `test-board/build-steps/proto_boards.py`, `boards_in_place.py` and `harness.py` in the **project files** (not the
+  repository); `harness.py` checks every pin against `BoardPins.h` and stops if one differs. **Tom looks at the boards
+  from underneath** (back at the top, the left wall on the right): draw them that way for him. Where the soldering
+  stands is in project memory (`test-board-plugs`); on 24 Dec 2026 the chip and Teensy boards were soldered and
+  beep-tested and the switch board wired, W6 to W11 still to do. **The pins are soldered now: none moves without his
+  say-so.** A group-to-plug swap needs no soldering (`switchChipBits`, `screenChipBits`).
+- **The board program on pretend parts** (`firmware/sim/run.sh`, CI's controller job, 22 Dec 2026): it runs the real
+  `Screens.cpp` and `Board.cpp` against three pretend 74HC595s, 18 pretend screens and an MCP23017. It found two faults
+  before any power-up: a screen let go while the chips still clocked its bytes (now only through `letGo()`, a NOP
+  first) and screens powered after the Teensy staying asleep (the sense wire wakes them). A change to the board
+  program gets a case there. **The fault finder** (same day): for 20 s after a start every screen shows its number and
+  plug ("P10 pin 2"), "no MCP" if the switch chip does not answer, a press shows its switch and plug; serial orders on
+  the W1's `/dev/ttyACM0` (`numbers`, `wake`, `status`, `speed N`, `drive N`); `docs/bench-test.md`. **First power-up
+  order for Tom:** the charger into the USB-C breakout first (the screens' 3.3 V, check P15 reads 3.15 to 3.45 V), then
+  the Teensy's USB. Load the program from the W1 with `linux/teensy-load.sh` (a build from 647 on).
 - **Nothing here has run on Tom's hardware until he says so.** Say "builds and passes its
   checks", never "works".
 
@@ -329,6 +352,11 @@ W1; the code is in `~/gig-rig-code` there. This is how every build since 10 Dec 
 - **The Scarlett is missing after a full power-off of the W1 on the bench** (its USB port stays powered, so the
   unit never announces itself again): pull and replug its USB lead. A warm restart never loses it. Not a gig
   risk: in the finished rig both lose power together (Tom, 18 Dec 2026). `docs/linux-setup.md`, Part G.
+- **The board screen's plug watcher runs from the checkout**, `~/gig-rig-code/linux/board-screen.sh`, not from a
+  build: after a change to that script, `git pull` there and restart the watcher (`board-screen.sh --on-start`), as on
+  23 Dec 2026. The Newhaven is HDMI-A-0, its touch is the USB device "NHD Newhaven Display"; a monitor beside it on
+  USB-C becomes the desktop and the page goes back on the Newhaven by itself (build 656). The page opens in Chromium
+  (snap), which ignores `--kiosk`, so the script asks the desktop for full screen itself.
 - What a session on the W1 may never do without asking is in `CLAUDE.md` ("If you are running on the rig
   itself"). Tom gave a free hand on the W1 short of damaging it (17 Dec 2026); the BIOS is still his.
 
@@ -396,40 +424,42 @@ Kept on purpose: all the code, the RC-600 song import (`tools/`, `docs/songs.md`
 RC-600 numbers (song files on Tom's disk). **Remove for good only after the new rig has done a few
 gigs and Tom says so**; then also the RC-600 view of the switch pages and `rcMemory` lines.
 
-## Open work and known issues (refreshed 19 Dec 2026)
+## Open work and known issues (refreshed 24 Dec 2026)
 
 Project memory and the run sheet are the live lists; this is the picture on the day of writing.
-Latest build seen published: **build-611** (19 Dec 2026, 3:24 PM Hobart). **The W1 runs build 611** (one step
-back is 606). No pull request was open when this was written.
+Latest build seen published: **build-658** (24 Dec 2026). **The W1 runs build 658** (one step back is 656).
+No pull request was open when this was written.
 
-### Start here (19 Dec 2026)
+### Start here (24 Dec 2026)
 
 **Where the project stands.** The software is built as far as it can be without Tom's hands. Everything he asked
-for up to 19 Dec is merged and self-tested, and whatever needs no ears was checked on the W1 with the Scarlett.
-What is left is almost all **his testing**, then the hardware: the plywood test board (parts in hand, not wired),
-the Newhaven main screen (due about 21 Dec), the enclosure (drawings done, not ordered). A later chat should
-expect its work to be: read a result Tom pastes, mend one thing, one pull request.
+for up to 24 Dec is merged and self-tested, and whatever needs no ears was checked on the W1 with the Scarlett.
+**The Newhaven main screen arrived on 23 Dec and works on the W1** (picture and touch turned, page on it, a real
+unplug and replug passed). **The test board is being wired** (section 5): after it, Tom's order is a few days of
+the run sheet. The enclosure is drawn (Rev C, the controller plate's E24 now L-shaped for the third board) and not
+ordered. A later chat should expect its work to be: read a result Tom pastes, mend one thing, one pull request.
 
 **Owed by Tom, all on the run sheet** (his ticks and notes live in the page's own store, collection `results`,
-one entry per step id: read them there, this list is only the picture on 19 Dec 2026). Everything not named here
-was ticked Worked.
+one entry per step id: read them there, this list is only the picture on the day of writing). Everything not named
+here was ticked Worked.
 
-- **Not started:** `songbook` (build 611: **his own import of his Songbook Pro backup, from the tablet**: Book,
-  + Add, Songbook Pro backup; expect 251 songs, 90 setlists, 6 folders; the file is too big to carry through a
-  chat. The Ultimate Guitar half passed on the W1 on build 611: five real songs searched, imported and drawn
-  right in the real app, then moved to `Songbook/Deleted`), `chord-bass` (build 599, third round, played live; he heard the files: the
-  whistle is gone, the level may be low), `noise-snare` **and a test take of his real muted hits** (nothing more
-  can be tuned without it), `dyn-eq`, `dyn-eq-line`, `hall-reverb`, `studio-delay`, `fx-width`, `one-wedge`,
-  `scarlett-48v-mute`, `harmony-key-knob`, `rig-wifi-gig`, `phone-feed`, `power-draw`, `amp-mic-capture` (low
-  priority), `newhaven-bench` (when the screen comes).
+- **Not started:** `songbook` (Tom imported his Songbook Pro backup from the tablet on 23 Dec: 250 songs, 90
+  setlists, 6 folders, 3 skipped; one song he expected is missing, probably a PDF or picture chart, nothing built
+  for it; his look round on the tablet is owed), `chord-bass` (build 599, third round, played live; he heard the
+  files: the whistle is gone, the level may be low), `noise-snare` **and a test take of his real muted hits**
+  (nothing more can be tuned without it), `stomp-page` (unheard), `dyn-eq`, `dyn-eq-line`, `hall-reverb`,
+  `studio-delay`, `fx-width`, `one-wedge`, `scarlett-48v-mute`, `harmony-key-knob`, `rig-wifi-gig`, `phone-feed`,
+  `power-draw`, `amp-mic-capture` (low priority), `look-round-21-dec`, `newhaven-bench`, and the phone EQ page's
+  retest (builds 620 and 622).
+- **New since 21 Dec, not yet tried by him:** the channel strip colours (build 656), the longer faders with no step
+  buttons on the board's screen (656), and **Keep this song?** for a song fetched from Ultimate Guitar (658).
 - **Claude's half done on the W1, the note is in the store, his ears or eyes owed:** `bass-switch`,
   `next-song-loops`, `chain-switch-clean`, `chain-off-silent`, `soundcheck-controls`, `festival-directs`,
   `scarlett-move`, `rta-look`, `screen-tidy-14-dec`, `rc600-hidden`.
 - **Skipped by him for now:** `w1-take` (five minutes of his heaviest song recorded on the W1, which Claude then
   plays back as a full load): he will do it once the test board is built.
-- **Waiting on parts:** the test board's steps (Part T) and the footswitch screens' bench and sun tests.
-- The sheet was read through on 19 Dec 2026 for steps still worded for the retired CQ12T: only steps already
-  ticked name it now.
+- **Waiting on the test board:** its steps (Part T), the board check, the footswitch screens' bench and sun tests,
+  and the chip board's beep test (owed since he soldered it without a meter; he does it with the switch board).
 
 **Owed on the W1, no ears needed** (ask Tom first where it restarts the app, section 6b):
 
@@ -446,6 +476,11 @@ was ticked Worked.
 - The phone feed's routing line in the report ("S/PDIF out plays PCM 9 and 10"), not yet looked for.
 
 **Known small flaws, none mended, none urgent:**
+
+- At power-on the Ubuntu desktop shows on the Newhaven for a few seconds before the page. Cosmetic; a black
+  start-up screen was asked for on 24 Dec 2026 (its own thread).
+- The board's screen had about 214 "blocks over time" in the health list on the day build 656 went on; most likely
+  `update.sh`'s own self-test running beside the app. Watch that it stays quiet.
 
 - Songbook: header lines from the site ("Capo 2", "Tuning: ...") stay as plain words at the top of a chart. (The
   "x4" coloured as a chord was mended in build 611; a line of riff notes with no chord, over the words, keeps its
@@ -483,6 +518,15 @@ parts; whether the W1's Claude link is switched off at gigs.
 bigger than a tweak: tell him so plainly first (below, "If you are short on usage").
 
 ### Each piece of work, newest first
+
+**22 to 24 Dec 2026 (bulk mode, merged by Claude, untried by Tom unless said):** build 640 moved the board's pins for the
+three boards (switches 8 and 16 straight to the Teensy, never the MCP23017's GPA7 or GPB7, which may not be inputs);
+build 647 the board program's two faults, the fault finder and `firmware/sim` (section 5); every screen reloads the page by
+itself after a rig update (PR 256); a song load no longer cuts off a kick still sounding (PR 257); build 656 the board's
+screen with a monitor beside it (section 6b), longer faders with the four step buttons gone, and a colour per channel strip
+(Auto or one of 13, saved with the act, looks only); build 658 **Keep this song?** for an Ultimate Guitar song
+(`ChordBook::waiting`, orders `book.keep` / `book.drop`; only the screen that asked opens it). The DSP chip (build 620)
+now shows only near a click: one block at 175% or slow blocks in a row adding up to as much (Tom, 19 Dec 2026).
 
 **21 Dec 2026 (the Stomp page, unheard by Tom):** the stomp's sound on the Effects screen's **Stomp** page, a drum-module
 face (`remote/stomp.js`): Classic / Tight / Deep or a recording, a kick EQ (Mid bell 150 to 800 Hz), Punch, Level, a TAP pad,
@@ -575,7 +619,7 @@ every act, the Bass chain stays off** (the BASS switch brings it in). Owed: his 
   app now notices a reloaded controller by itself, build 511).
 - **Soundcheck controls, gig mode, the FOH fader in banks** (18 Dec, untried by Tom): `docs/recording.md`, "The soundcheck
   controls"; `docs/gig-mode.md`. Trap: gig mode's list of refused orders is in two places (`src/GigMode.cpp`, `remote/core.js`).
-- **The Newhaven main screen** arrives about 21 Dec: the arrival page and run sheet step `newhaven-bench` say what to do.
+- **The Newhaven main screen** arrived 23 Dec and works on the W1 (section 6b); Tom's bench step `newhaven-bench` is still owed.
 
 - **The live picture (RTA), redrawn 16 Dec 2026, not seen on real sound by Tom.** 241 points, the slow picture as a filled
   shape and the quick one as a line over it, Peak chip; `docs/remote.md`, "The live picture, redrawn"; run sheet `rta-look`.
