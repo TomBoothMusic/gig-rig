@@ -131,13 +131,15 @@ it is not the song's usual one. What does not come across: notes placed between 
 
 **From Ultimate Guitar** (the rig must be on the home Wi-Fi: the rig fetches the song, not the tablet)
 
-1. Type the song's name under **Ultimate Guitar** and tap **Search**.
+1. Type the song's name in the box at the top of **Add songs** and tap **Search**.
 2. The versions are listed with their version number, star rating and how many people rated them.
-3. Tap one. It is fetched and shown in a **Keep this song?** window, drawn as it will be in the book.
+3. Tap one. Its row says **Fetching...** (the other rows wait) and then it is shown in a **Keep this song?** window,
+   drawn as it will be in the book.
 4. Tap **Keep** to add it and open it, or **Throw away** if the version is poor. Nothing is added until you tap Keep, so
    tapping a version twice never adds it twice. Closing the window throws it away too.
 
-Or paste a song's address from the site into the box under the list and tap **Import**.
+Or open **More** under the list, paste a song's address from the site and tap **Import**. Writing a song and the
+Songbook Pro backup are under **More** too (folded away once a search has found something, so a phone shows the list).
 
 **By hand:** **Write or paste a song**. Chords go in [square brackets] inside the words, or on a line of their own above
 the words, as most web sites write them. A line like `[Chorus]` or `Chorus:` is a heading.

@@ -355,9 +355,11 @@ const previewSheet = (addClose) =>
 };
 
 // The rig fetches on its own thread, so the look opens once the state names the song waiting (up to half a minute).
-let addClose = null;
+let addClose = null, fetchingUrl = '';
 const fetchSong = (url) =>
 {
+    fetchingUrl = url;
+    GR.renderSheets();
     GR.ui.bookAsked = true;
     GR.send ({ op: 'book.fetch', url }, true);
     const began = Date.now();
@@ -367,15 +369,19 @@ const fetchSong = (url) =>
     let cleared = ! named();
     const look = setInterval (() =>
     {
-        if (GR.ui.bookPreview || ! GR.ui.bookAsked || Date.now() - began > 30000) { clearInterval (look); return; }
-        if (! named()) cleared = true;
-        else if (cleared) { clearInterval (look); previewSheet (addClose); }
+        const stop = () => { clearInterval (look); fetchingUrl = ''; GR.renderSheets(); };
+        if (GR.ui.bookPreview || ! GR.ui.bookAsked || Date.now() - began > 30000) { stop(); return; }
+        const w = named();
+        if (! w) cleared = true;
+        if (w && cleared) { stop(); previewSheet (addClose); return; }
+        // the rig said no (another fetch still running, an address it will not fetch) or the fetch failed: the rows come back
+        if (Date.now() - began > 1500 && ! ((GR.live && GR.live.book) || {}).busy) stop();
     }, 250);
 };
 
 const addSheet = () =>
 {
-    let words = '', link = '', replace = false;
+    let words = '', link = '', replace = false, moreOpen = null;
     const line = h ('p', { class: 'note', hidden: true });
     const say = (text, bad) => { line.hidden = false; line.textContent = text; line.classList.toggle ('warn', !! bad); };
 
@@ -383,29 +389,32 @@ const addSheet = () =>
     {
         const b = book(), live = (GR.live && GR.live.book) || {};
         addClose = close;
+        // The search and its list come first, the list as tall as the screen allows, and the other ways in are folded
+        // under More (Tom, 24 Dec 2026: on a phone only one result could be seen). While a song is being fetched its row
+        // says so and the others wait, so a second tap is never refused unseen.
+        const busy = !! live.busy || fetchingUrl !== '', search = () => GR.send ({ op: 'book.search', words }, true);
         return [
-            h ('button', { class: 'btn bk-wide', onclick: () => { close(); editSheet (true); } }, 'Write or paste a song'),
-
-            h ('h3', { text: 'Ultimate Guitar' }),
-            h ('div', { class: 'row' },
-                h ('input', { type: 'search', class: 'grow', placeholder: 'Song name', value: words, oninput: (ev) => { words = ev.target.value; },
-                              onkeydown: (ev) => { if (ev.key === 'Enter') GR.send ({ op: 'book.search', words }, true); } }),
-                h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'book.search', words }, true) }, 'Search')),
-            live.note ? h ('p', { class: 'hint', text: live.note }) : null,
+            h ('div', { class: 'row bk-search' },
+                h ('input', { type: 'search', class: 'grow', placeholder: 'Ultimate Guitar: song name', value: words, oninput: (ev) => { words = ev.target.value; },
+                              onkeydown: (ev) => { if (ev.key === 'Enter') search(); } }),
+                h ('button', { class: 'btn', disabled: busy, onclick: search }, 'Search')),
+            live.note ? h ('p', { class: 'hint bk-note', text: live.note }) : null,
             (b.found || []).length ? h ('div', { class: 'bk-found' }, b.found.map ((f) =>
-                h ('button', { class: 'bk-foundrow', onclick: () => fetchSong (f.u) },
+                h ('button', { class: 'bk-foundrow' + (busy && f.u === fetchingUrl ? ' on' : ''), disabled: busy, onclick: () => fetchSong (f.u) },
                     h ('span', { class: 'grow' }, h ('b', { text: f.t }), h ('small', { text: f.a + (f.v ? ' \u00b7 ver ' + f.v : '') })),
-                    h ('span', { class: 'bk-stars', text: (f.r ? '\u2605 ' + Number (f.r).toFixed (1) : 'no rating') + (f.n ? '  (' + f.n + ')' : '') })))) : null,
-            h ('div', { class: 'row' },
-                h ('input', { type: 'url', class: 'grow', placeholder: 'Or paste a song\u2019s address', value: link, oninput: (ev) => { link = ev.target.value; } }),
-                h ('button', { class: 'btn', onclick: () => fetchSong (link.trim()) }, 'Import')),
-            h ('p', { class: 'hint', text: 'The rig fetches the song itself, so it must be on the home Wi-Fi.' }),
-
-            h ('h3', { text: 'Songbook Pro backup' }),
-            h ('p', { class: 'hint', text: 'In Songbook Pro: Settings, Backup & Sync, Backup Library. Then pick that file here. Songs, folders and setlists all come across.' }),
-            h ('label', { class: 'row between bk-tick' }, h ('span', { text: 'Replace songs already here' }), GR.toggle (replace, (on) => { replace = on; }, 'Replace')),
-            h ('input', { type: 'file', accept: '.sbpbackup,.zip,application/zip,application/octet-stream', onchange: (ev) => { const f = ev.target.files && ev.target.files[0]; if (f) sendBackup (f, replace, say); } }),
-            line,
+                    h ('span', { class: 'bk-stars', text: busy && f.u === fetchingUrl ? 'Fetching...' : (f.r ? '\u2605 ' + Number (f.r).toFixed (1) : 'no rating') + (f.n ? '  (' + f.n + ')' : '') })))) : null,
+            h ('details', { class: 'bk-more', open: moreOpen === null ? ! (b.found || []).length : moreOpen, ontoggle: (ev) => { moreOpen = ev.target.open; } },
+                h ('summary', { text: 'More: paste, write, Songbook Pro backup' }),
+                h ('div', { class: 'row' },
+                    h ('input', { type: 'url', class: 'grow', placeholder: 'Or paste a song\u2019s address', value: link, oninput: (ev) => { link = ev.target.value; } }),
+                    h ('button', { class: 'btn', disabled: busy, onclick: () => fetchSong (link.trim()) }, 'Import')),
+                h ('p', { class: 'hint', text: 'The rig fetches songs itself: it must be on the home Wi-Fi.' }),
+                h ('button', { class: 'btn bk-wide', onclick: () => { close(); editSheet (true); } }, 'Write or paste a song'),
+                h ('h3', { text: 'Songbook Pro backup' }),
+                h ('p', { class: 'hint', text: 'In Songbook Pro: Settings, Backup & Sync, Backup Library. Then pick that file here. Songs, folders and setlists all come across.' }),
+                h ('label', { class: 'row between bk-tick' }, h ('span', { text: 'Replace songs already here' }), GR.toggle (replace, (on) => { replace = on; }, 'Replace')),
+                h ('input', { type: 'file', accept: '.sbpbackup,.zip,application/zip,application/octet-stream', onchange: (ev) => { const f = ev.target.files && ev.target.files[0]; if (f) sendBackup (f, replace, say); } }),
+                line),
             h ('div', { class: 'row end' }, h ('button', { class: 'btn primary', onclick: close }, 'Done')),
         ];
     } });

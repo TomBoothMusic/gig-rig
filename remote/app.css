@@ -2081,6 +2081,28 @@ html:not(.book-full) .bk-bar { padding-top: 6px; }
 .bk-setopen { flex-direction: column; align-items: flex-start; gap: 2px; }
 .bk-setrow { display: flex; align-items: center; gap: 6px; padding: 4px 8px; }
 .bk-num { color: var(--muted); min-width: 1.6em; text-align: right; font-variant-numeric: tabular-nums; }
+/* The Add songs sheet (24 Dec 2026): the search's list as tall as the screen allows, close rows, the rest under More. */
+.bk-search { margin-top: 0; }
+.bk-note { margin: 4px 0; }
+.bk-found { max-height: none; flex: none; }
+.bk-foundrow { padding: 5px 10px; min-height: 42px; line-height: 1.2; }
+.bk-foundrow:disabled { opacity: 0.55; }
+.bk-foundrow.on { opacity: 1; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.bk-more { margin: 6px 0; }
+@media (max-height: 300px)      /* a phone on its side in Chrome: one line a version */
+{
+    .bk-foundrow { min-height: 34px; padding: 3px 8px; }
+    .bk-foundrow .grow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bk-foundrow small { display: inline; margin-left: 8px; }
+    .bk-note { font-size: 12px; margin: 2px 0; }
+}
+@media (max-height: 300px)      /* every pop-up on a phone on its side in Chrome: the whole height, a slimmer title bar */
+{
+    .sheet { max-height: 100%; }
+    .sheet-head { padding: 2px 4px 2px 12px; }
+    .sheet-body { padding-top: 6px; gap: 6px; }
+}
+.bk-more > summary { cursor: pointer; color: var(--muted); padding: 6px 0; }
 .bk-stars { flex: none; color: var(--accent); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* ---- the Stomp page (remote/stomp.js): one drum module in a rack, black anodised with white printing ---- */
