@@ -240,6 +240,12 @@ juce::var RemoteApi::bookJson()
     b->setProperty ("sounds", opts.loadSounds);
     b->setProperty ("found", found);
     b->setProperty ("foundFor", chordBook->webSearchWords());
+    {
+        // The song fetched from the web and not kept yet (24 Dec 2026), as the live data names it too: the page opens its
+        // Keep this song? look by it. In the state as well as the live data, so every screen sees it whichever it reads.
+        Chart w;
+        b->setProperty ("waiting", chordBook->waitingChart (w) ? juce::var (w.title + (w.artist.isNotEmpty() ? " - " + w.artist : juce::String())) : juce::var());
+    }
 
     // the rig songs (sounds and looper layouts) a chart can be tied to
     juce::StringArray rigSongs;

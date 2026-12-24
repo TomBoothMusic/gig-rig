@@ -2107,6 +2107,10 @@ juce::String ChordBook::fetchFromWeb (const juce::String& addressIn)
     if (fetchBusy.exchange (true))
         return "The last search or song is still being fetched. Wait for it.";
 
+    // A song still waiting from an earlier fetch is let go now, not when this one comes back: the page opens its look as
+    // soon as a song is waiting, and it must never open the earlier one in place of the one just asked for (24 Dec 2026).
+    waitingSet = false;
+    waiting = {};
     fetchLine = "Fetching the song...";
     fetchPage (address, [this] (const juce::String& page, const juce::String& error) { finishFetch (page, error); });
     return {};

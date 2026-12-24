@@ -121,7 +121,7 @@ GR.makeDemoRig = (data) =>
     const bookLive = () =>
     {
         const x = bkSong (sbk.cur), wait = x && x.pause >= 0 ? x.pause : sbk.pause;
-        return { id: sbk.cur, v: sbk.v, run: sbk.run, t: sbk.run ? (now() - sbk.at) / 1000 - wait : 0, pd: sbk.pd, pu: sbk.pu, busy: false, note: sbk.note };
+        return { id: sbk.cur, v: sbk.v, run: sbk.run, t: sbk.run ? (now() - sbk.at) / 1000 - wait : 0, pd: sbk.pd, pu: sbk.pu, busy: false, note: sbk.note, waiting: sbk.waiting ? sbk.waiting.title + ' - ' + sbk.waiting.artist : undefined };
     };
 
     const bookPick = (id) =>
