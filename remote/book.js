@@ -364,7 +364,7 @@ const fetchSong = (url) =>
     const look = setInterval (() =>
     {
         if (GR.ui.bookPreview || ! GR.ui.bookAsked || Date.now() - began > 30000) { clearInterval (look); return; }
-        console.log ('look', !! book().waiting); if (book().waiting) { clearInterval (look); previewSheet (addClose); }
+        if (book().waiting) { clearInterval (look); previewSheet (addClose); }
     }, 250);
 };
 
