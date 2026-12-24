@@ -266,6 +266,10 @@ juce::var RemoteApi::bookLive()
     b->setProperty ("pu", chordBook->pagesUp());
     b->setProperty ("busy", chordBook->fetching());
     b->setProperty ("note", chordBook->fetchNote());
+    {
+        Chart w;
+        b->setProperty ("waiting", chordBook->waitingChart (w) ? juce::var (w.title + (w.artist.isNotEmpty() ? " - " + w.artist : juce::String())) : juce::var());
+    }
     return juce::var (b);
 }
 
@@ -300,9 +304,10 @@ juce::String RemoteApi::doBook (const juce::String& op, const juce::var& c, juce
     if (op == "book.get")
     {
         Chart chart;
+        const bool waiting = (bool) c.getProperty ("waiting", false);      // the fetched song not kept yet
 
-        if (! cb.read (id.isEmpty() ? cb.current() : id, chart))
-            return "That song is not in the songbook any more.";
+        if (waiting ? ! cb.waitingChart (chart) : ! cb.read (id.isEmpty() ? cb.current() : id, chart))
+            return waiting ? "There is no fetched song waiting." : "That song is not in the songbook any more.";
 
         // In an open setlist the song is shown in its key for that gig (Tom, 19 Dec 2026).
         const int ownTranspose = chart.transpose, ownCapo = chart.capo;
@@ -506,6 +511,8 @@ juce::String RemoteApi::doBook (const juce::String& op, const juce::var& c, juce
     }
 
     if (op == "book.fetch")         return cb.fetchFromWeb (c.getProperty ("url", {}).toString());
+    if (op == "book.keep")          return cb.keepWaiting();
+    if (op == "book.drop")          { cb.dropWaiting(); return {}; }
     if (op == "book.search")        return cb.searchWeb (c.getProperty ("words", {}).toString());
 
     if (op == "book.own")           // this song gets a rig song of its own: the sounds and looper layout as they stand now

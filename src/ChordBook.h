@@ -228,8 +228,14 @@ public:
     static juce::String bodyFromSiteText (const juce::String& content);
     /** True for an address this build will fetch: https, ultimate-guitar.com. */
     static bool webAddressAllowed (const juce::String& address);
-    /** Fetches a song's page on its own thread and saves the song; fetchNote() says how it went. */
+    /** Fetches a song's page on its own thread and holds the song unsaved for a look first (Tom, 24 Dec 2026:
+        some versions on the site are poor, and a second press must not add it twice); fetchNote() says how it went.
+        keepWaiting() saves and opens it, dropWaiting() forgets it. A new fetch replaces one still waiting. */
     juce::String fetchFromWeb (const juce::String& address);
+    bool hasWaiting() const noexcept                    { return waitingSet; }
+    bool waitingChart (Chart& c) const                  { if (waitingSet) c = waiting; return waitingSet; }
+    juce::String keepWaiting();
+    void dropWaiting();
     /** One version of a song in the site's search list (Tom: the version number, stars and votes are his quality control). */
     struct WebResult
     {
@@ -299,6 +305,8 @@ private:
     std::atomic<bool> fetchBusy { false };
     juce::String fetchLine, lastImport, foundFor;
     std::vector<WebResult> found;
+    Chart waiting;
+    bool waitingSet = false;
     std::shared_ptr<std::atomic<bool>> alive { std::make_shared<std::atomic<bool>> (true) };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChordBook)

@@ -568,9 +568,19 @@ void runChordBookSelfTest (const std::function<void (bool, const juce::String&)>
         juce::String asked;
         book.webFetch = [&] (const juce::String& address, juce::String&) { asked = address; return html; };
         check (! book.fetchFromWeb ("https://example.com/song").isEmpty() && asked.isEmpty(), "songbook: another site's address is refused before anything is fetched");
+        Chart shown;
         check (book.fetchFromWeb (" https://tabs.ultimate-guitar.com/tab/the-check-band/paddock-gate-chords-123 ").isEmpty() && asked.startsWith ("https://tabs.")
-               && book.numCharts() == 1 && book.current() == "Paddock Gate - The Check Band" && book.fetchNote().startsWith ("Added") && ! book.fetching(),
-               "songbook: a fetched song is saved and opened");
+               && book.numCharts() == 0 && book.hasWaiting() && book.waitingChart (shown) && shown.title == "Paddock Gate" && shown.lines().size() > 0
+               && book.fetchNote().startsWith ("Fetched") && ! book.fetching(),
+               "songbook: a fetched song waits to be looked at and is not saved yet");
+        check (book.fetchFromWeb ("https://tabs.ultimate-guitar.com/tab/the-check-band/paddock-gate-chords-123").isEmpty() && book.numCharts() == 0 && book.hasWaiting(),
+               "songbook: fetching the same song twice still adds nothing until it is kept");
+        book.dropWaiting();
+        check (book.numCharts() == 0 && ! book.hasWaiting() && book.fetchNote().startsWith ("Not kept") && book.keepWaiting().isNotEmpty() && book.numCharts() == 0,
+               "songbook: a fetched song thrown away is not saved, and Keep then has nothing to keep");
+        book.fetchFromWeb ("https://tabs.ultimate-guitar.com/tab/the-check-band/paddock-gate-chords-123");
+        check (book.keepWaiting().isEmpty() && book.numCharts() == 1 && ! book.hasWaiting() && book.current() == "Paddock Gate - The Check Band" && book.fetchNote().startsWith ("Added"),
+               "songbook: a fetched song kept is saved once and opened");
         book.webFetch = [] (const juce::String&, juce::String& why) { why = "the site did not answer."; return juce::String(); };
         check (book.fetchFromWeb ("https://tabs.ultimate-guitar.com/tab/x").isEmpty() && book.numCharts() == 1 && book.fetchNote().startsWith ("Not imported"),
                "songbook: a fetch that fails adds nothing and says so");
@@ -656,6 +666,9 @@ void runChordBookSelfTest (const std::function<void (bool, const juce::String&)>
         check (! fine (cmd (R"({"op":"book.fetch","url":"https://example.com/x"})")) && ! fine (cmd (R"({"op":"book.search","words":"  "})"))
                && ! fine (cmd (R"({"op":"book.upload","part":0,"of":1,"data":"bm90IGEgemlw","replace":false})")),
                "remote: another site's address, an empty search and a file that is no backup are refused in words");
+        check (! fine (cmd (R"({"op":"book.keep"})")) && fine (cmd (R"({"op":"book.drop"})")) && api.state()["book"]["waiting"].isVoid()
+               && ! fine (cmd (R"({"op":"book.get","waiting":true})")),
+               "remote: with no fetched song waiting, Keep is refused in words, Throw away does nothing and the state names none");
 
         const juce::var none;
         check (GigMode::changesSetUp ("book.remove", none) && GigMode::changesSetUp ("book.upload", none) && GigMode::changesSetUp ("book.own", none),

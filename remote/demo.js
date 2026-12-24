@@ -113,7 +113,7 @@ GR.makeDemoRig = (data) =>
         sbk.songs.sort ((a, b) => a.title.localeCompare (b.title));
         rig.state.book = { can: true, songs: sbk.songs.map ((x) => ({ id: x.id, t: x.title, a: x.artist, k: bkKey (x.key, x.transpose), d: x.seconds, f: x.folders.slice() })),
             folders: sbk.folders.slice(), sets: copy (sbk.sets), list: sbk.list, listName: sbk.listName, ids: bkIds(), cur: sbk.cur, pause: sbk.pause, usual: sbk.usual, start: sbk.start, sounds: sbk.sounds,
-            found: copy (sbk.found), foundFor: sbk.foundFor, rigSongs: rig.state.songs.map ((x) => x.name) };
+            found: copy (sbk.found), foundFor: sbk.foundFor, waiting: sbk.waiting ? sbk.waiting.title + ' - ' + sbk.waiting.artist : undefined, rigSongs: rig.state.songs.map ((x) => x.name) };
         ++sbk.v;
         touch();
     };
@@ -153,6 +153,13 @@ GR.makeDemoRig = (data) =>
                 return ok();
             case 'book.get':
             {
+                if (c.waiting)
+                {
+                    if (! sbk.waiting) return fail ('There is no fetched song waiting.');
+                    const answer = ok();
+                    answer.chart = Object.assign (copy (sbk.waiting), { sounds: sbk.waiting.key, shapes: sbk.waiting.key, capo: 0, lines: bkLines (sbk.waiting.text, 0) });
+                    return answer;
+                }
                 if (! x) return fail ('That song is not in the songbook any more.');
                 const inSet = bkOpenSet (x.id), own = (inSet && inSet.keys && inSet.keys[x.id]) || {};
                 const transpose = own.t !== undefined ? own.t : x.transpose, capo = own.c !== undefined ? own.c : x.capo;
@@ -252,11 +259,26 @@ GR.makeDemoRig = (data) =>
             {
                 if (! /^https:\/\/(tabs|www)\.ultimate-guitar\.com\//.test (String (c.url || ''))) return fail ('That is not an Ultimate Guitar address.');
                 const title = (sbk.foundFor || 'A fetched song').replace (/\b\w/g, (ch) => ch.toUpperCase());
-                const made = bookCommand ({ op: 'book.save', id: '', title, artist: 'A pretend band', key: 'G', text: bkBody ('G', 'Found it online', 'pretend wind', 'Borrowed songs') });
-                sbk.note = made.ok ? 'Imported "' + title + '" (a pretend song: the demo is not on the internet).' : made.error;
+                sbk.waiting = { title, artist: 'A pretend band', key: 'G', text: bkBody ('G', 'Found it online', 'pretend wind', 'Borrowed songs') };
+                sbk.note = 'Fetched "' + title + '": keep it or throw it away (a pretend song: the demo is not on the internet).';
                 bookState();
-                return made.ok ? ok (sbk.note) : made;
+                return ok();
             }
+            case 'book.keep':
+            {
+                if (! sbk.waiting) return fail ('There is no fetched song waiting.');
+                const w = sbk.waiting;
+                sbk.waiting = null;
+                const made = bookCommand ({ op: 'book.save', id: '', title: w.title, artist: w.artist, key: w.key, text: w.text });
+                sbk.note = made.ok ? 'Added "' + w.title + '".' : made.error;
+                bookState();
+                return made;
+            }
+            case 'book.drop':
+                if (sbk.waiting) sbk.note = 'Not kept: ' + sbk.waiting.title + '.';
+                sbk.waiting = null;
+                bookState();
+                return ok();
             case 'book.upload': return Number (c.part) === Number (c.of) - 1 ? ok ('The demo has no drive to keep a backup\u2019s songs on. On the rig this brings in every song, folder and setlist.') : ok();
             case 'book.own':
                 if (! x) return fail ('That song is not in the songbook any more.');
