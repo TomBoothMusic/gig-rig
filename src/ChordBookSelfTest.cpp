@@ -666,6 +666,24 @@ void runChordBookSelfTest (const std::function<void (bool, const juce::String&)>
         check (! fine (cmd (R"({"op":"book.fetch","url":"https://example.com/x"})")) && ! fine (cmd (R"({"op":"book.search","words":"  "})"))
                && ! fine (cmd (R"({"op":"book.upload","part":0,"of":1,"data":"bm90IGEgemlw","replace":false})")),
                "remote: another site's address, an empty search and a file that is no backup are refused in words");
+        // A fetched song is named in the state and the live data (24 Dec 2026: the page's Keep this song? look opens by it;
+        // build 658 named it only in the live data while the page read the state, so the look never opened on the rig).
+        {
+            const juce::String json = R"({"store":{"page":{"data":{"tab":{"song_name":"Back Road","artist_name":"The Check Band","tonality_name":"D","type":"Chords"},)"
+                                      R"("tab_view":{"meta":{},"wiki_tab":{"content":"[Verse 1]\r\n[tab][ch]D[/ch]        [ch]G[/ch]\r\nDown the back road[/tab]\r\n"}}}}}})";
+            const auto page = "<html><body><div class=\"js-store\" data-content=\"" + json.replace ("&", "&amp;").replace ("\"", "&quot;") + "\"></div></body></html>";
+            book.webFetch = [page] (const juce::String&, juce::String&) { return page; };
+            const bool asked = fine (cmd (R"({"op":"book.fetch","url":"https://tabs.ultimate-guitar.com/tab/the-check-band/back-road-chords-9"})"));
+            const bool named = api.state()["book"]["waiting"].toString() == "Back Road - The Check Band" && api.live()["book"]["waiting"].toString() == "Back Road - The Check Band";
+            const bool shown = cmd (R"({"op":"book.get","waiting":true})")["chart"]["title"].toString() == "Back Road";
+            // a second fetch lets the first go at once, so the page can never open the earlier song for the later press
+            book.webFetch = [] (const juce::String&, juce::String& why) { why = "no network in a check."; return juce::String(); };
+            const bool again = fine (cmd (R"({"op":"book.fetch","url":"https://tabs.ultimate-guitar.com/tab/the-check-band/back-road-chords-10"})"))
+                            && api.live()["book"]["waiting"].isVoid() && api.state()["book"]["waiting"].isVoid();
+            check (asked && named && shown && again, "remote: a fetched song waiting is named in the state and the live data, and a new fetch lets it go first");
+        }
+
+        book.webFetch = [] (const juce::String&, juce::String& why) { why = "no network in a check."; return juce::String(); };
         check (! fine (cmd (R"({"op":"book.keep"})")) && fine (cmd (R"({"op":"book.drop"})")) && api.state()["book"]["waiting"].isVoid()
                && ! fine (cmd (R"({"op":"book.get","waiting":true})")),
                "remote: with no fetched song waiting, Keep is refused in words, Throw away does nothing and the state names none");

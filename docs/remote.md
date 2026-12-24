@@ -916,7 +916,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `book.opt` | `key` (`pause`, `usual`, `start`, `sounds`) and `value`: the songbook's own choices |
 | `book.upload` | A Songbook Pro backup in pieces: `part`, `of`, `data` (base64, at most 240 KB a piece), `replace`. The last piece's note says what came across. Refused in gig mode |
 | `book.search` | `words`: looks for a song on Ultimate Guitar; the versions found arrive in state `book.found` |
-| `book.fetch` | `url`: fetches one song from Ultimate Guitar (only that site's own addresses) and holds it unsaved; state `book.waiting` names it and `book.get` with `"waiting": true` gives it to draw |
+| `book.fetch` | `url`: fetches one song from Ultimate Guitar (only that site's own addresses) and holds it unsaved; state and live `book.waiting` name it (a new fetch lets one still waiting go first) and `book.get` with `"waiting": true` gives it to draw |
 | `book.keep` | saves the fetched song that waits and opens it |
 | `book.drop` | forgets the fetched song that waits; nothing is saved |
 | `book.own` | `id`: gives the song a rig song of its own, copied from what is loaded now. Refused in gig mode |

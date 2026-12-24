@@ -361,10 +361,15 @@ const fetchSong = (url) =>
     GR.ui.bookAsked = true;
     GR.send ({ op: 'book.fetch', url }, true);
     const began = Date.now();
+    // The live data names the waiting song at once (the state only once it is sent again). A song still named from
+    // an earlier fetch is the rig's news from before this press: the look waits until the rig has let it go.
+    const named = () => { const lb = GR.live && GR.live.book; return lb ? lb.waiting : book().waiting; };
+    let cleared = ! named();
     const look = setInterval (() =>
     {
         if (GR.ui.bookPreview || ! GR.ui.bookAsked || Date.now() - began > 30000) { clearInterval (look); return; }
-        if (book().waiting) { clearInterval (look); previewSheet (addClose); }
+        if (! named()) cleared = true;
+        else if (cleared) { clearInterval (look); previewSheet (addClose); }
     }, 250);
 };
 
