@@ -265,6 +265,10 @@ big monitor is never turned and always gets the ordinary desktop.
    and in). From then on the page opens by itself on the board's screen at every start, the right way up, and touch
    lands where the finger is. Unplug the board's screen and plug a monitor in, and the page closes and the monitor has
    the ordinary desktop; plug the board's screen back and the page comes back by itself (it looks every 3 seconds).
+   While the page opens, the board's screen is held **black** (since 24 Dec 2026), so the desktop never shows on it
+   or turns over: black, then the page. The black lifts by itself after two and a half minutes at most, so a start
+   that goes wrong still shows the desktop and its warning. A monitor beside it is never blacked out. (The computer's
+   own start-up pictures before the log-in, the maker's logo and Ubuntu's, still show the right way up.)
 4. Try it: tap **Mixer**, tap a fader, then press the **Up arrow** key a few times on a keyboard. The fader
    rises 1 dB a press and the top bar shows **Adj** with the fader's name and level. The arrow keys
    and the mouse wheel stand in for the Adjust knob until the board is built.

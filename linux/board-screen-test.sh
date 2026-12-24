@@ -61,6 +61,7 @@ X
 chmod +x "$BIN"/*
 export PATH="$BIN:$PATH"
 export GIGRIG_BOARD_NO_FULLSCREEN=1   # no real desktop to ask; and its pause must not run the pretend plugs
+export GIGRIG_BOARD_LOGIN_WAIT=0       # the log-in's settling pause is for a real desktop
 
 # Screens as xrandr --current prints them.
 NEWHAVEN_ALONE='Screen 0: minimum 320 x 200, current 1024 x 600, maximum 16384 x 16384

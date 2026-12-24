@@ -23,6 +23,8 @@
 # or smaller (the Newhaven is 1024 x 600). A big monitor is never taken for it, never turned, and gets the ordinary
 # desktop. Settings, kept between runs: ~/gigrig/board-screen.txt (turn, zoom, output, touch).
 #
+# While the page opens the board's screen is held black (the cover, below), so the desktop never shows on it.
+#
 # Needs the app's Remote screen switched on (the tick box on its Remote screen tab). --on-start offers to
 # switch it on for the next start. To get out of the full-screen page with a keyboard: Alt+F4.
 #
@@ -40,6 +42,7 @@ PROFILE="$RIG_HOME/board-screen-browser"
 LOCK="$RIG_HOME/board-screen-watch.lock"
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 WATCH_SECONDS="${GIGRIG_BOARD_WATCH_SECONDS:-3}"
+COVER="$RIG_HOME/board-screen-cover.pid"
 
 MODE="open"
 ZOOM_ASKED=""
@@ -345,6 +348,73 @@ x.XFlush(d)
 PY
 }
 
+# ---------------------------------------------------------------------------
+# The black cover (Tom, 24 Dec 2026: at power-on the Newhaven showed the Ubuntu desktop the right way up for a few
+# seconds, then turned it over, then the page came). A plain black window over the board's screen alone, put up the
+# moment the board's screen is seen and taken down only once the page fills the screen, so the board shows black and
+# then the page. It sits above every window (an "override-redirect" window, which the desktop never moves or hides)
+# and takes no keys; it never touches the monitor beside it. It takes itself down after two and a half minutes
+# whatever happens, so a stuck start can never leave the board black: the desktop (and any warning) shows instead.
+COVER_PY="$(cat <<'PY'
+import ctypes, ctypes.util, sys, time
+bx, by, bw, bh, limit = (int(float(a)) for a in sys.argv[2:7])
+x = ctypes.cdll.LoadLibrary(ctypes.util.find_library("X11") or "libX11.so.6")
+x.XOpenDisplay.restype = ctypes.c_void_p
+x.XDefaultRootWindow.restype = ctypes.c_ulong
+x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+x.XDefaultScreen.argtypes = [ctypes.c_void_p]
+x.XBlackPixel.restype = ctypes.c_ulong
+x.XBlackPixel.argtypes = [ctypes.c_void_p, ctypes.c_int]
+class Attrs(ctypes.Structure):
+    _fields_ = [("background_pixmap", ctypes.c_ulong), ("background_pixel", ctypes.c_ulong),
+                ("border_pixmap", ctypes.c_ulong), ("border_pixel", ctypes.c_ulong), ("bit_gravity", ctypes.c_int),
+                ("win_gravity", ctypes.c_int), ("backing_store", ctypes.c_int), ("backing_planes", ctypes.c_ulong),
+                ("backing_pixel", ctypes.c_ulong), ("save_under", ctypes.c_int), ("event_mask", ctypes.c_long),
+                ("do_not_propagate_mask", ctypes.c_long), ("override_redirect", ctypes.c_int),
+                ("colormap", ctypes.c_ulong), ("cursor", ctypes.c_ulong)]
+x.XCreateWindow.restype = ctypes.c_ulong
+x.XCreateWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint,
+    ctypes.c_uint, ctypes.c_int, ctypes.c_uint, ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(Attrs)]
+x.XStoreName.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_char_p]
+x.XMapRaised.argtypes = x.XRaiseWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+x.XFlush.argtypes = [ctypes.c_void_p]
+d = x.XOpenDisplay(None)
+if not d or bw <= 0 or bh <= 0:
+    raise SystemExit(0)
+a = Attrs(); a.background_pixel = x.XBlackPixel(d, x.XDefaultScreen(d)); a.override_redirect = 1
+w = x.XCreateWindow(d, x.XDefaultRootWindow(d), bx, by, bw, bh, 0, 0, 1, None, (1 << 1) | (1 << 9), ctypes.byref(a))
+x.XStoreName(d, w, b"Gig Rig: black cover")
+x.XMapRaised(d, w); x.XFlush(d)
+end = time.time() + limit
+while time.time() < end:          # kept on top of anything that opens under it, until it is taken down
+    time.sleep(0.5); x.XRaiseWindow(d, w); x.XFlush(d)
+PY
+)"
+
+cover_is_mine() { [ -n "${1:-}" ] && tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null | grep -q gigrig-board-cover; }
+
+# Put the black cover over the board's screen as it is now (a new one first, then the old one goes: no gap).
+cover_on() {
+    [ -z "${GIGRIG_BOARD_NO_FULLSCREEN:-}" ] || return 0
+    command -v python3 > /dev/null 2>&1 || return 0
+    local line old
+    line="$(board_screen)" || return 0
+    set -- $line; [ "$2" != off ] || return 0
+    old="$(cat "$COVER" 2>/dev/null || true)"
+    python3 -I -c "$COVER_PY" gigrig-board-cover "$4" "$5" "$2" "$3" "${GIGRIG_BOARD_COVER_SECONDS:-150}" \
+        > /dev/null 2>&1 < /dev/null 9>&- &
+    echo $! > "$COVER"
+    sleep 0.3
+    if cover_is_mine "$old"; then kill "$old" 2>/dev/null || true; fi
+    log "black cover on $1"
+}
+cover_off() {
+    local c
+    c="$(cat "$COVER" 2>/dev/null || true)"
+    if cover_is_mine "$c"; then kill "$c" 2>/dev/null || true; log "black cover off"; fi
+    rm -f "$COVER"
+}
+
 page_running() { pgrep -f -- "$PROFILE" > /dev/null 2>&1; }
 close_page()   { pkill -f -- "$PROFILE" > /dev/null 2>&1 || true; }
 
@@ -360,6 +430,7 @@ open_page() {
         if [ "$i" -eq 120 ]; then
             msg="The rig's page did not answer at $url. Is the app open, with 'Remote screen on' ticked on its Remote screen tab?"
             echo "$msg"; log "$msg"
+            cover_off
             command -v zenity > /dev/null 2>&1 && zenity --warning --no-wrap --text="$msg" 2>/dev/null || true
             return 1
         fi
@@ -395,7 +466,8 @@ open_page() {
         # Snap Chromium 159 on the W1 opened in an ordinary window, title bar, dock and top bar showing, whatever its
         # options (23 Dec 2026). So the desktop is asked to make the page's window full screen: it then fills the
         # screen the window is on. In the background, so this returns at once.
-        ( full_screen_page > /dev/null 2>&1 & ) 9>&-
+        # The black cover comes off once the page fills the screen and has had a moment to draw.
+        ( { full_screen_page; sleep 1.5; cover_off; } > /dev/null 2>&1 & ) 9>&-
         ( move_off_board_screen > /dev/null 2>&1 & ) 9>&-
         return 0
     fi
@@ -424,9 +496,11 @@ EOF
         # MOZ_USE_XINPUT2 lets a touchscreen touch (not just click) on the X11 desktop.
         MOZ_USE_XINPUT2=1 setsid firefox --kiosk --no-remote --profile "$PROFILE/firefox" "$url" > /dev/null 2>&1 < /dev/null 9>&- &
         log "page open (Firefox, zoom $zoom)"
+        ( { sleep 6; cover_off; } > /dev/null 2>&1 & ) 9>&-
         return 0
     fi
 
+    cover_off
     echo "No web browser found. Ubuntu comes with Firefox: install it with  sudo snap install firefox"
     log "no browser"
     return 1
@@ -452,17 +526,17 @@ watch_plugs() {
             # happens and took the page onto the monitor (W1, 23 Dec 2026). Let it settle, then put the board's screen
             # and its touch right again and open the page afresh where the board's screen now is.
             log "another screen plugged in or out: page put back on $now"
-            sleep 2; set_up_screen || true
+            cover_on; sleep 2; set_up_screen || true; cover_on
             if page_running; then close_page; sleep 1; fi
             open_page || true
         elif [ "$now" != "$was" ]; then
             if [ -n "$now" ]; then
                 log "board screen plugged in: $now"
-                sleep 1; set_up_screen || true
-                page_running || open_page || true
+                cover_on; sleep 1; set_up_screen || true
+                if page_running; then cover_off; else cover_on; open_page || true; fi
             else
                 log "board screen unplugged: page closed, desktop left"
-                close_page
+                close_page; cover_off
             fi
         elif [ -n "$now" ] && [ "$touchnow" != "$had" ]; then
             set_up_screen || true
@@ -480,12 +554,13 @@ case "$MODE" in
 off)
     rm -f "$AUTOSTART" "$APPS/gigrig-board-screen.desktop" "$APPS/gigrig-desktop.desktop"
     pkill -f -- "$SELF --at-login" > /dev/null 2>&1 || true
+    cover_off
     ok "The board's screen no longer opens by itself after log-in, and its two icons are gone. The app still opens."
     ok "Its picture is turned back at the next log-in (or now: Settings, Displays, Orientation)."
     exit 0 ;;
 
 desktop)
-    close_page
+    close_page; cover_off
     ok "The board's page is closed; the ordinary desktop is showing. It opens again with the 'Gig Rig: board screen' icon, or when the board's screen is next plugged in."
     exit 0 ;;
 
@@ -520,7 +595,7 @@ Name=Gig Rig: board's screen
 Comment=The rig's control page, full screen on the board's screen (linux/board-screen.sh)
 Exec="$SELF" --at-login
 Terminal=false
-X-GNOME-Autostart-Delay=6
+X-GNOME-Autostart-Delay=0
 EOF
     cat > "$APPS/gigrig-board-screen.desktop" <<EOF
 [Desktop Entry]
@@ -558,7 +633,15 @@ EOF
 
 at-login)
     log "log-in"
-    if set_up_screen; then page_running || open_page || true; fi
+    # Black at once, then the same few seconds the log-in used to wait (the autostart's own delay until 24 Dec 2026)
+    # for the desktop to settle its screens before they are turned.
+    cover_on; [ "${GIGRIG_BOARD_LOGIN_WAIT:-5}" = 0 ] || sleep "${GIGRIG_BOARD_LOGIN_WAIT:-5}"
+    if set_up_screen; then
+        cover_on
+        if page_running; then cover_off; else open_page || true; fi
+    else
+        cover_off
+    fi
     watch_plugs
     exit 0 ;;
 
@@ -567,7 +650,9 @@ watch)
     exit 0 ;;
 
 open)
+    cover_on
     set_up_screen > /dev/null 2>&1 || true
+    cover_on
     open_page
     exit $? ;;
 esac
