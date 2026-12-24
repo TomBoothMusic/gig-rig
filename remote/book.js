@@ -330,6 +330,44 @@ const sendBackup = async (file, replace, say) =>
     }
 };
 
+// A song fetched from Ultimate Guitar is shown before it is saved (Tom, 24 Dec 2026: some versions are poor, and a
+// second press on a version must not add it twice). Only the screen that asked for it opens the look.
+const previewSheet = (addClose) =>
+{
+    GR.ui.bookPreview = true;
+    let shown = null;
+    const done = () => { GR.ui.bookPreview = false; GR.ui.bookAsked = false; };
+    GR.sendQuiet ({ op: 'book.get', waiting: true }).then ((r) => { shown = r && r.ok ? r.chart : false; GR.renderSheets(); });
+
+    GR.openSheet ({ title: 'Keep this song?', onClose: () => { if (GR.ui.bookPreview) { done(); GR.send ({ op: 'book.drop' }, true); } }, build: (close) =>
+    {
+        const head = shown ? h ('p', { class: 'hint' }, h ('b', { text: shown.title }), shown.artist ? ' \u00b7 ' + shown.artist : '',
+                                 shown.sounds ? ' \u00b7 key ' + shown.sounds : '', shown.capo ? ' \u00b7 capo ' + shown.capo : '') : null;
+        return [
+            head,
+            h ('div', { class: 'bk-page bk-preview' },
+                shown ? drawLines (shown.lines || []) : h ('p', { class: 'hint', text: shown === false ? 'The fetched song is gone.' : 'Opening...' })),
+            h ('div', { class: 'row end' },
+                h ('button', { class: 'btn', onclick: () => { done(); GR.send ({ op: 'book.drop' }, true); close(); } }, 'Throw away'),
+                h ('button', { class: 'btn primary', disabled: ! shown, onclick: () => { done(); GR.send ({ op: 'book.keep' }, true); close(); if (addClose) addClose(); } }, 'Keep')),
+        ];
+    } });
+};
+
+// The rig fetches on its own thread, so the look opens once the state names the song waiting (up to half a minute).
+let addClose = null;
+const fetchSong = (url) =>
+{
+    GR.ui.bookAsked = true;
+    GR.send ({ op: 'book.fetch', url }, true);
+    const began = Date.now();
+    const look = setInterval (() =>
+    {
+        if (GR.ui.bookPreview || ! GR.ui.bookAsked || Date.now() - began > 30000) { clearInterval (look); return; }
+        if (book().waiting) { clearInterval (look); previewSheet (addClose); }
+    }, 250);
+};
+
 const addSheet = () =>
 {
     let words = '', link = '', replace = false;
@@ -339,6 +377,7 @@ const addSheet = () =>
     GR.openSheet ({ title: 'Add songs', build: (close) =>
     {
         const b = book(), live = (GR.live && GR.live.book) || {};
+        addClose = close;
         return [
             h ('button', { class: 'btn bk-wide', onclick: () => { close(); editSheet (true); } }, 'Write or paste a song'),
 
@@ -349,12 +388,12 @@ const addSheet = () =>
                 h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'book.search', words }, true) }, 'Search')),
             live.note ? h ('p', { class: 'hint', text: live.note }) : null,
             (b.found || []).length ? h ('div', { class: 'bk-found' }, b.found.map ((f) =>
-                h ('button', { class: 'bk-foundrow', onclick: () => GR.send ({ op: 'book.fetch', url: f.u }, true) },
+                h ('button', { class: 'bk-foundrow', onclick: () => fetchSong (f.u) },
                     h ('span', { class: 'grow' }, h ('b', { text: f.t }), h ('small', { text: f.a + (f.v ? ' \u00b7 ver ' + f.v : '') })),
                     h ('span', { class: 'bk-stars', text: (f.r ? '\u2605 ' + Number (f.r).toFixed (1) : 'no rating') + (f.n ? '  (' + f.n + ')' : '') })))) : null,
             h ('div', { class: 'row' },
                 h ('input', { type: 'url', class: 'grow', placeholder: 'Or paste a song\u2019s address', value: link, oninput: (ev) => { link = ev.target.value; } }),
-                h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'book.fetch', url: link.trim() }, true) }, 'Import')),
+                h ('button', { class: 'btn', onclick: () => fetchSong (link.trim()) }, 'Import')),
             h ('p', { class: 'hint', text: 'The rig fetches the song itself, so it must be on the home Wi-Fi.' }),
 
             h ('h3', { text: 'Songbook Pro backup' }),

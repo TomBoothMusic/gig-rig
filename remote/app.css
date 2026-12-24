@@ -2036,6 +2036,7 @@ html:not(.book-full) .bk-bar { padding-top: 6px; }
 .bk-chart { --zoom: 1; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 12px var(--gut-r) 0 16px; font-size: calc(17px * var(--zoom)); line-height: 1.25;
             -webkit-overflow-scrolling: touch; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; }
 .bk-page { padding-bottom: 45vh; }
+.bk-page.bk-preview { padding: 8px 10px; max-height: 58vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; margin: 6px 0 10px; }
 .bk-line { display: flex; flex-wrap: wrap; align-items: flex-end; margin: 0 0 .28em; }
 .bk-line.plain { margin-bottom: .12em; }
 .bk-line.chorus { border-left: 3px solid color-mix(in srgb, var(--place) 70%, transparent); padding-left: .55em; }

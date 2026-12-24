@@ -183,6 +183,8 @@ under a song, never rename): it must never change the song's own file, and no ot
   uses the site's `[ch]` and `[tab]` marks (a riff block goes in `{sot}`; a note among marked chords becomes ChordPro's `[*Riff 1]`; **every ordinary line is
   kept column for column**), and `Chart::lines` hands a third item in a part for what is no chord (x4, a bar line, a `[*note]`: drawn grey, never moved).
   Tablature and chord-with-fingering lines are kind `t`. The made-up song in the checks holds every case found; **not looked at by Tom until he says so.**
+- **A fetched song waits unsaved** (Tom, 24 Dec 2026): `ChordBook::waiting`, the page's **Keep this song?** window (`previewSheet`),
+  orders `book.keep` / `book.drop`, `book.get` with `waiting`; only the screen that asked opens it.
 - Deleting moves a file to `Songbook/Deleted`: nothing is destroyed. Gig mode refuses `book.remove`, `book.upload`, `book.own`.
 
 ## The mixer

@@ -2010,17 +2010,43 @@ void ChordBook::finishFetch (const juce::String& page, const juce::String& error
         if (kind == "folder" && kindName.isNotEmpty())
             c.folders.add (kindName);
 
-        error = save (c);
-
-        if (error.isEmpty())
-        {
-            fetchLine = "Added " + c.title + (c.artist.isNotEmpty() ? " by " + c.artist : juce::String()) + ".";
-            pick (c.id, "an import from the web");
-            return;
-        }
+        waiting = c;
+        waitingSet = true;
+        fetchLine = "Fetched " + c.title + (c.artist.isNotEmpty() ? " by " + c.artist : juce::String()) + ": keep it or throw it away.";
+        changed (false);
+        return;
     }
 
     fetchLine = "Not imported: " + error;
+    changed (false);
+}
+
+juce::String ChordBook::keepWaiting()
+{
+    if (! waitingSet)
+        return "There is no fetched song waiting.";
+
+    Chart c = waiting;
+    const auto error = save (c);
+
+    if (error.isNotEmpty())
+        return error;
+
+    waitingSet = false;
+    waiting = {};
+    fetchLine = "Added " + c.title + (c.artist.isNotEmpty() ? " by " + c.artist : juce::String()) + ".";
+    pick (c.id, "an import from the web");
+    return {};
+}
+
+void ChordBook::dropWaiting()
+{
+    if (! waitingSet)
+        return;
+
+    fetchLine = "Not kept: " + waiting.title + ".";
+    waitingSet = false;
+    waiting = {};
     changed (false);
 }
 
