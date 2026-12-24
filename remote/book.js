@@ -354,28 +354,30 @@ const previewSheet = (addClose) =>
     } });
 };
 
-// The rig fetches on its own thread, so the look opens once the state names the song waiting (up to half a minute).
+// The rig fetches on its own thread, so the look opens once the rig names the song waiting (up to about half a minute).
+// The page only believes live news read wholly after the rig answered the fetch order: the rig lets any older waiting song
+// go when it takes the order, so a song named after that is the one just asked for. Build 666 gave up 1.5 s after the tap
+// on news from before it (Tom's phone, 25 Dec 2026: a slow state download held the live news up), so the window never came.
+// If the window is missed anyway, Add songs shows the waiting song as a row that opens it.
 let addClose = null, fetchingUrl = '';
-const fetchSong = (url) =>
+const fetchSong = async (url) =>
 {
     fetchingUrl = url;
     GR.renderSheets();
     GR.ui.bookAsked = true;
-    GR.send ({ op: 'book.fetch', url }, true);
-    const began = Date.now();
-    // The live data names the waiting song at once (the state only once it is sent again). A song still named from
-    // an earlier fetch is the rig's news from before this press: the look waits until the rig has let it go.
-    const named = () => { const lb = GR.live && GR.live.book; return lb ? lb.waiting : book().waiting; };
-    let cleared = ! named();
+    const done = () => { fetchingUrl = ''; GR.renderSheets(); };
+    const r = await GR.send ({ op: 'book.fetch', url }, true);
+    if (! r || ! r.ok) { done(); return; }          // refused (another fetch running, an address it will not fetch): said in a pop-up
+
+    const answered = GR.liveSeq || 0, began = Date.now();
     const look = setInterval (() =>
     {
-        const stop = () => { clearInterval (look); fetchingUrl = ''; GR.renderSheets(); };
-        if (GR.ui.bookPreview || ! GR.ui.bookAsked || Date.now() - began > 30000) { stop(); return; }
-        const w = named();
-        if (! w) cleared = true;
-        if (w && cleared) { stop(); previewSheet (addClose); return; }
-        // the rig said no (another fetch still running, an address it will not fetch) or the fetch failed: the rows come back
-        if (Date.now() - began > 1500 && ! ((GR.live && GR.live.book) || {}).busy) stop();
+        const stop = () => { clearInterval (look); done(); };
+        if (GR.ui.bookPreview || ! GR.ui.bookAsked || Date.now() - began > 45000) { stop(); return; }
+        if ((GR.liveSeq || 0) < answered + 2) return;          // no live news read wholly after the answer yet
+        const lb = (GR.live && GR.live.book) || {};
+        if (lb.waiting) { stop(); previewSheet (addClose); return; }
+        if (! lb.busy) stop();                                 // the fetch failed: the note says why
     }, 250);
 };
 
@@ -399,6 +401,8 @@ const addSheet = () =>
                               onkeydown: (ev) => { if (ev.key === 'Enter') search(); } }),
                 h ('button', { class: 'btn', disabled: busy, onclick: search }, 'Search')),
             live.note ? h ('p', { class: 'hint bk-note', text: live.note }) : null,
+            (live.waiting || b.waiting) && ! GR.ui.bookPreview
+                ? h ('button', { class: 'btn primary bk-wide', onclick: () => { GR.ui.bookAsked = true; previewSheet (addClose); } }, 'Fetched: ' + (live.waiting || b.waiting) + '. Keep it?') : null,
             (b.found || []).length ? h ('div', { class: 'bk-found' }, b.found.map ((f) =>
                 h ('button', { class: 'bk-foundrow' + (busy && f.u === fetchingUrl ? ' on' : ''), disabled: busy, onclick: () => fetchSong (f.u) },
                     h ('span', { class: 'grow' }, h ('b', { text: f.t }), h ('small', { text: f.a + (f.v ? ' \u00b7 ver ' + f.v : '') })),

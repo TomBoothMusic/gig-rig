@@ -142,6 +142,7 @@ const real =
     {
         const l = await real.get ('/api/live');
         GR.live = l.l;
+        GR.liveSeq = (GR.liveSeq || 0) + 1;      // counts live reads, so a screen can wait for one begun after an order was answered
         GR.followBoardKnob (l.l && l.l.adj);
         startCheckAtPowerOn (l.l);
         openEffectOnHold (l.l);
@@ -175,6 +176,7 @@ const demoBackend =
         const changed = GR.demoRig.changed;
         if (changed) { GR.demoRig.changed = false; GR.state = GR.demoRig.state; }
         GR.live = GR.demoRig.live();
+        GR.liveSeq = (GR.liveSeq || 0) + 1;
         startCheckAtPowerOn (GR.live);
         openEffectOnHold (GR.live);
         askPhantom (GR.live);
