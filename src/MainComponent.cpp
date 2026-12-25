@@ -135,6 +135,13 @@ MainComponent::MainComponent()
                 if (safe != nullptr)
                     safe->brightness.powerHeard (value);
             });
+        // The battery's voltage from the same controller (PowerSense.h, CC 104): every five seconds at most.
+        if (message.isController() && power::isBatteryMessage (message.getChannel(), message.getControllerNumber()) && looksLikeController (deviceName))
+            juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this), value = message.getControllerValue()]
+            {
+                if (safe != nullptr)
+                    safe->brightness.batteryHeard (value);
+            });
         // A real expression pedal, once one has been learned on the Pedal tab. What the board's
         // controller says about its kick pad, switches and knobs is never a pedal, so a Learn cannot pick it up.
         if (! isBoardPadMessage (deviceName, message) && ! isBoardControlMessage (deviceName, message)

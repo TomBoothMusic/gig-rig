@@ -109,6 +109,30 @@ on the Rig Parts List.
 - The controller says what it sees when it changes (after half a second of holding still) and every two seconds
   (CC 103 on channel 1: 127 mains, 1 no mains).
 
+## The battery
+
+Tom, 25 Dec 2026: the rig should say how full its battery pack is, and the lid must still lift off the base on plugs
+only. **Not wired or tried yet.** A second thin wire, the same two resistors as the mains wire, and a capacitor
+(`firmware/shared/PowerSense.h`, "The battery wire"):
+
+- **In the base:** from the pack's plus through a **100 k** resistor to the wire, an **18 k** and a **100 nF** from the
+  wire to the pack's minus (ground). Same for the mains wire (100 k and 18 k). Only these low voltages cross to the lid.
+- **The plug:** **P23 POWER SENSE**, a 3-way JST-XH on the switch board (holes A14 to A16): pin 1 mains, pin 2 battery,
+  pin 3 ground. W12 takes the mains to the Teensy's pin 20 (hole H7), W13 the battery to pin 23 (hole H4).
+- **What the pin sees:** 16.8 V (full) gives 2.56 V, 12 V gives 1.83 V, 20 V would still be only 3.05 V. The 118 k draws
+  about a seventh of a milliamp: nothing beside the rig, but unplug the pack to store it for months.
+
+The controller reads pin 23 ten times a second and once a second again with its own weak pull to ground on for a moment:
+a pin fed by the divider hardly moves, a pin with nothing on it drops to nothing, so **a loose wire never shows a battery**.
+It sends the voltage as CC 104 (tenths of a volt; 0 = no battery) when steady for two seconds, on a move of 0.2 V and every
+five seconds.
+
+**The app** shows **BAT nn%** in the top bar of every screen only while the controller says there is a pack (live `bat`):
+amber at 20% or under, red at 10% or under, with a pop-up each time it drops a level. A tap says the volts. The report has
+a "Battery" line. Nothing changes by itself. The percentage is a resting lithium cell's curve times four
+(`power::batteryPercent`); under the rig's load it reads a little low. **After a bench run with the real pack**
+(voltage noted every few minutes from full to the cut-off) only that table changes.
+
 ## How a screen is dimmed
 
 The screens are not bought or wired yet, so the way each is dimmed is a choice on the card, not something built in.

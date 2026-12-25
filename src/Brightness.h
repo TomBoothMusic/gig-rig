@@ -115,6 +115,16 @@ public:
     void powerHeard (int value);
     /** power::onMains, power::onBank, or 0 while the controller has said nothing. */
     int powerNow() const noexcept                       { return heardPower; }
+
+    /** The battery wire (25 Dec 2026; PowerSense.h, "The battery wire"): CC 104 from the controller, 0 = no battery. Only
+        shown and reported; nothing changes by itself. nowMs is the message thread's millisecond counter (the checks hand
+        in made-up times). Message thread. */
+    void batteryHeard (int value, juce::uint32 nowMs);
+    void batteryHeard (int value)                       { batteryHeard (value, juce::Time::getMillisecondCounter()); }
+    /** The pack's voltage in millivolts, or 0: no battery, or nothing heard for batteryStaleMs (the controller unplugged). */
+    int batteryMillivoltsAt (juce::uint32 nowMs) const noexcept;
+    int batteryMillivolts() const noexcept              { return batteryMillivoltsAt (juce::Time::getMillisecondCounter()); }
+    static constexpr juce::uint32 batteryStaleMs = 12000;   // the controller says it every five seconds
     static juce::String nightByWord (int by);           // "off", "sunset", "time"
 
     Brightness();
@@ -185,6 +195,8 @@ private:
     NightTimes times;
     bool timesKnown = false;
     int heardPower = 0, powerHeardTimes = 0;
+    int heardBattery = 0, batteryHeardTimes = 0;
+    juce::uint32 batteryHeardAt = 0;
     int beforeSaver = day;
     juce::String lastByItself;
     juce::int64 awakeUntil = 0;

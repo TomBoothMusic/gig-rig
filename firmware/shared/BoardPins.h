@@ -9,7 +9,7 @@
 // 6 knobs and the screens' wires fill the Teensy's 42 easy pins, with nothing left for the pad.
 // So footswitches 1 to 16 are read by one MCP23017 chip (since 21 Dec 2026 twelve of them, below), which talks to the Teensy over two
 // wires (pins 18 and 19). That hands back fourteen pins: the pad takes one that can measure a
-// voltage (pin 22 since 17 Dec 2026, was 14), the sense wire, the two screen dimmers and the power sense wire have one each since, and the rest are spare.
+// voltage (pin 22 since 17 Dec 2026, was 14), the sense wire, the two screen dimmers and the power sense wire and (25 Dec 2026) the battery wire have one each since, and the rest are spare.
 //
 // Plain C++14 with no Arduino and no JUCE, like the rest of firmware/shared.
 //
@@ -101,6 +101,13 @@ constexpr int mainScreenFastHz = 2000;
 // 18 k resistor goes from this pin to ground. Only looked at as on or off (no measuring), so any spare pin
 // would do; this one is well away from the kick pad's. An optional wire: with nothing on it the pin reads off.
 constexpr int powerSense = 20;
+
+/** The battery wire (25 Dec 2026, Tom: the lid lifts off the base on plugs only; PowerSense.h, "The battery wire"): the
+    pack's voltage through 100 k and 18 k in the base, MEASURED, so a pin marked A (23 is A9). It sits beside the kick pad
+    (22): it carries a slow, steady voltage with a 100 nF capacitor on it, which the pad cannot hear, unlike the
+    screens' clock that once sat beside the pad. Both sense wires reach the Teensy board from P23 on the switch board
+    (W12 to hole H7, W13 to hole H4). */
+constexpr int batterySense = 23;
 
 //==============================================================================
 // The footswitches (board build). Twelve are on the MCP23017, its address pins left as they come (0x20),
@@ -238,6 +245,7 @@ constexpr int jobsOnBoard (int pin)
     jobs += pin == switchBacklight;
     jobs += pin == mainScreenDim;
     jobs += pin == powerSense;
+    jobs += pin == batterySense;
 
     for (int sw = 0; sw < board::numSwitches; ++sw)
         jobs += pin == switchTeensyPins[sw];
@@ -285,7 +293,7 @@ constexpr bool boardHasNoClash()
     for (int pin = 0; pin < numTeensyPins; ++pin)
         jobs += jobsOnBoard (pin);
 
-    return jobs == 13 + (board::numSwitches - switchesOnChip) + numNoSocketPins + 3 * board::numEncoders;     // a pin number off the end of the Teensy would be missing here
+    return jobs == 14 + (board::numSwitches - switchesOnChip) + numNoSocketPins + 3 * board::numEncoders;     // a pin number off the end of the Teensy would be missing here
 }
 
 constexpr bool benchHasNoClash()
@@ -320,10 +328,16 @@ constexpr bool quietSpare (int pin)
     return canMeasure (pin) && jobsOnBoard (pin) == 0 && jobsOnBoard (pin - 1) == 0 && jobsOnBoard (pin + 1) == 0;
 }
 
-/** The same for a pin that has its own job: able to measure, one job, nothing on either side of it. */
+/** True if a pin beside the kick pad is spare or carries only a slow, steady voltage (the battery wire). */
+constexpr bool quietNeighbour (int pin)
+{
+    return jobsOnBoard (pin) == 0 || (pin == batterySense && jobsOnBoard (pin) == 1);
+}
+
+/** The same for a pin that has its own job: able to measure, one job, nothing noisy on either side of it. */
 constexpr bool quietSpareBut (int pin)
 {
-    return canMeasure (pin) && jobsOnBoard (pin) == 1 && jobsOnBoard (pin - 1) == 0 && jobsOnBoard (pin + 1) == 0;
+    return canMeasure (pin) && jobsOnBoard (pin) == 1 && quietNeighbour (pin - 1) && quietNeighbour (pin + 1);
 }
 
 // A build with a clash stops here, in the controller's build and the app's alike.
@@ -331,7 +345,8 @@ static_assert (boardHasNoClash(), "two jobs on one Teensy pin in the board build
 static_assert (benchHasNoClash(), "two jobs on one Teensy pin in the bench build");
 static_assert (canMeasure (pad), "the kick pad must be on a pin that can measure a voltage");
 static_assert (canMeasure (padSecondChoice) && jobsOnBoard (padSecondChoice) == 0, "the pad's second-choice pin must be spare and able to measure");
-static_assert (quietSpareBut (pad), "the kick pad must have spare pins on both sides of it");
+static_assert (quietSpareBut (pad), "the kick pad must have spare pins (or only the battery wire) on both sides of it");
+static_assert (canMeasure (batterySense) && jobsOnBoard (batterySense) == 1, "the battery wire must be on a pin of its own that can measure a voltage");
 static_assert (pad != screenClock - 1 && pad != screenClock + 1, "the kick pad must never sit beside the screens' clock (it hears every redraw)");
 static_assert (canMeasure (screenSense) && jobsOnBoard (screenSense) == 1, "the sense wire must be on a pin of its own that can measure a voltage");
 static_assert (canPwm (switchBacklight) && canPwm (mainScreenDim), "the dimmer wires must be on pins the Teensy can switch fast (PWM)");

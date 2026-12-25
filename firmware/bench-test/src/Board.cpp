@@ -68,6 +68,8 @@ int32_t clicksShown[numEncoders];
 bool expanderFound = false, expanderDropped = false, somethingSent = false, i2cSlow = false;
 bool checkAsked = false;
 gigrig::power::MainsWatcher mainsWatcher;      // the power sense wire (PowerSense.h): mains or bank
+gigrig::power::BatteryWatcher batteryWatcher;  // the battery wire (PowerSense.h): the pack's voltage, or none
+int batteryLooksSeen = 0;
 elapsedMillis sinceRead, sinceLookedForExpander = 60000;
 uint16_t lastPins = 0xFFFF;
 
@@ -265,6 +267,7 @@ void answerCheck()
 
 volatile int padLowest = 4095, padHighest = 0;
 volatile int screenSense = -1;
+volatile int batteryFree = 0, batteryPulled = 0, batteryLooks = 0;
 
 bool switchChipAnswering()
 {
@@ -283,6 +286,13 @@ bool command (const char* line)
         Serial.println ("screens' own 3.3 V (sense wire, pin 38): no reading yet");
     else
         Serial.printf ("screens' own 3.3 V (sense wire, pin 38): about %d mV\n", (int) (sense * 6600L / 4095));
+
+    if (batteryLooks == 0)
+        Serial.println ("battery (pin 23, P23 pin 2): no reading yet");
+    else if (! gigrig::power::batteryWired (batteryFree, batteryPulled))
+        Serial.println ("battery (pin 23, P23 pin 2): none (nothing on the pin)");
+    else
+        Serial.printf ("battery (pin 23, P23 pin 2): about %d mV\n", gigrig::power::packMillivoltsFromReading (batteryFree));
 
     Serial.print ("down now:");
     bool any = false;
@@ -326,6 +336,8 @@ void begin()
 
     // The power sense wire: a weak pull to ground too, so a board without the wire reads a steady "off".
     pinMode (pins::powerSense, INPUT_PULLDOWN);
+    // The battery wire: measured, so no pull (main.cpp's pad timer switches a weak pull-down on for a moment once a second).
+    pinMode (pins::batterySense, INPUT);
 
     Wire.begin();
     Wire.setClock (400000);
@@ -351,6 +363,22 @@ void service()
         somethingSent = true;
     }
 
+    // The battery: a fresh pair of readings once a second from the pad timer (main.cpp). Sent once steady, on a move
+    // of 0.2 V and every five seconds (PowerSense.h). 0 = no battery.
+    const int looks = batteryLooks;
+
+    if (looks != batteryLooksSeen)
+    {
+        batteryLooksSeen = looks;
+        const int value = batteryWatcher.read (batteryFree, batteryPulled, millis());
+
+        if (value >= 0)
+        {
+            usbMIDI.sendControlChange (gigrig::power::ccBattery, value, gigrig::power::channel);
+            somethingSent = true;
+        }
+    }
+
     if (checkAsked)
     {
         checkAsked = false;
@@ -372,6 +400,7 @@ namespace board
 {
 volatile int padLowest = 4095, padHighest = 0;
 volatile int screenSense = -1;
+volatile int batteryFree = 0, batteryPulled = 0, batteryLooks = 0;
 
 void begin()    {}
 void service()  {}

@@ -572,6 +572,8 @@ lays a black sheet over itself as far as live `dim.page` says (100 = not at all)
 once a second; a tablet or phone does neither. Everything is in the live data (`dim`: `mode`, `main`, `sw`, `page`, `awake`,
 `mainHow`, `swHow`, `wake`, `wakeSec`, `note`, and for Night by the clock and Saver by the power sense wire `auto`,
 `nightAt`, `nightText`, `saverAuto`, `power`), so the demo's state needed nothing new. The rig decides every level and word.
+**The battery** (25 Dec 2026, `docs/brightness.md`, "The battery"): live `bat` (`pc` about how full, `v` volts, `lv` 0 fine,
+1 low, 2 very low) is there only while the controller reports a pack; the top bar's **BAT nn%** chip draws it. No orders.
 
 ## The Audio card and socket names (12 Dec 2026)
 

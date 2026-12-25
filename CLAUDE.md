@@ -624,7 +624,7 @@ until Tom says so. It is a test program, not the final board's controller progra
 reads 18 footswitches (12 on an MCP23017, six straight to the Teensy since 21 Dec 2026) and 6 knobs. **The count is 18 and 18: every footswitch has a screen, PAGE too** (checked 7 Dec 2026). The messages and the switch and knob logic are one shared
 file, `firmware/shared/BoardControls.h` (only add numbers), checked by `src/BoardSelfTest.cpp` (part `board`).
 Every pin of the controller is in `firmware/shared/BoardPins.h` (3 Dec 2026): sixteen footswitches on the MCP23017 leave the kick pad
-pin 22 (14 until 17 Dec 2026: beside the screens' clock it counted every redraw as a hit), the sense wire pin 38 (the screens' 3.3 V through two 10 k resistors, read only while the board check asks), the two screen dimmers pins 36 and 28 and the power sense wire pin 20 (5 Dec 2026, optional wires), six footswitches (13 to 18, never the MCP23017's GPA7 or GPB7), three pins with no socket contact (7, 17, 27) and two pins spare (21 Dec 2026, the three-board plate: every plug sits straight in its pins' strips, so knobs, switch-chip bits and the screens' chip outputs follow the boards, `switchChipBits`, `screenChipBits`); a clash stops the build; the table is `docs/bench-test.md`, "The controller's pin map" (keep the file,
+pin 22 (14 until 17 Dec 2026: beside the screens' clock it counted every redraw as a hit), the sense wire pin 38 (the screens' 3.3 V through two 10 k resistors, read only while the board check asks), the two screen dimmers pins 36 and 28 and the power sense wire pin 20 (5 Dec 2026, optional wires), the battery wire pin 23 (25 Dec 2026, measured, beside the pad on purpose: slow and steady), six footswitches (13 to 18, never the MCP23017's GPA7 or GPB7), three pins with no socket contact (7, 17, 27) and one pin spare (21 Dec 2026, the three-board plate: every plug sits straight in its pins' strips, so knobs, switch-chip bits and the screens' chip outputs follow the boards, `switchChipBits`, `screenChipBits`); a clash stops the build; the table is `docs/bench-test.md`, "The controller's pin map" (keep the file,
 that table and Tom's test board page in step; once Tom has soldered, a pin moves only with his say-so).
 The app takes them in `src/BoardInput.*` (every board switch is a pedal switch, `src/Pedal.h`
 `pedalSwitchForBoardSwitch`: eleven on the RC-600's numbers, SW 8 tuner, SW 9 tap and FX B to E the board's own, 11 to 16) and `src/BoardKnobs.*` (ENC 5 the venue knob, ENC 6 the board screen's Adjust knob
@@ -762,6 +762,9 @@ file's place, Hobart) or at a set time (7 pm), and back at sunrise; with the **p
 ground; `firmware/shared/PowerSense.h`, CC 103 from the controller) and **Saver by: Wire**, the mains going puts the rig in Saver. **Both act only
 at a crossing, so a set-up Tom picks by hand stays until the next one; the clock never leaves Saver; Saver after dark is the dimmer of Saver and
 Night** (checks). The wire is not fitted or tried; Saver by starts on Hand because a board without it reads "no mains" for ever.
+**The battery** (Tom, 25 Dec 2026; `docs/brightness.md`, "The battery"; not wired or tried): pin 23 measured, CC 104 = pack volts in tenths (0 = none),
+both sense wires on one plug P23 (switch board) with the dividers in the base; the controller decides "no battery" with a moment's pull-down, so **a loose pin
+must never show a battery** (a check); the app's BAT chip (live `bat`) and report line only show, nothing changes by itself; `power::batteryPercent` is the one table to tune.
 
 ## The spare drive
 
