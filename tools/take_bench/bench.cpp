@@ -61,6 +61,37 @@ namespace
         snprintf (buf, sizeof buf, "%s%d", names[((m % 12) + 12) % 12], m / 12 - 1);
         return buf;
     }
+    // How noise-like the strings' part is over 'len' samples from i: spectral flatness (1 = white noise, near 0 =
+    // a few clear tones) of the bins from 400 Hz to 5 kHz.
+    double flatness (const std::vector<float>& x, size_t i, size_t len, double rate)
+    {
+        const int lo = (int) std::ceil (400.0 * len / rate), hi = (int) (5000.0 * len / rate);
+        double logSum = 0, sum = 0; int n = 0;
+        for (int b = lo; b <= hi; ++b)
+        {
+            double re = 0, im = 0;
+            for (size_t k = 0; k < len && i + k < x.size(); ++k)
+            {
+                const double w = 0.5 - 0.5 * std::cos (2 * M_PI * k / len), ph = 2 * M_PI * b * k / len;
+                re += w * x[i + k] * std::cos (ph); im -= w * x[i + k] * std::sin (ph);
+            }
+            const double p = re * re + im * im + 1e-20;
+            logSum += std::log (p); sum += p; ++n;
+        }
+        return std::exp (logSum / n) / (sum / n);
+    }
+    // How periodic the sound is over 'len' from i: the best normalised autocorrelation for periods of 2 to 14 ms.
+    double periodic (const std::vector<float>& x, size_t i, size_t len, double rate)
+    {
+        double best = 0;
+        for (size_t lag = (size_t) (0.002 * rate); lag <= (size_t) (0.014 * rate); ++lag)
+        {
+            double c = 0, a = 0, b = 0;
+            for (size_t k = 0; k < len && i + k + lag < x.size(); ++k) { c += x[i + k] * x[i + k + lag]; a += x[i + k] * x[i + k]; b += x[i + k + lag] * x[i + k + lag]; }
+            if (a > 0 && b > 0) best = std::max (best, c / std::sqrt (a * b));
+        }
+        return best;
+    }
     double median (std::vector<double> v) { if (v.empty()) return -1; std::sort (v.begin(), v.end()); return v[v.size() / 2]; }
 }
 
@@ -72,7 +103,7 @@ int main (int argc, char** argv)
     if (! readWav (argv[2], x, rate)) { printf ("cannot read %s\n", argv[2]); return 1; }
 
     std::unique_ptr<Effect> fx;
-    if (what == "snare") fx = std::make_unique<NoiseSnare>(); else fx = std::make_unique<ChordBass>();
+    if (what == "snare" || what == "features") fx = std::make_unique<NoiseSnare>(); else fx = std::make_unique<ChordBass>();
     float ingain = 1.0f;
     std::string settings;
     for (int i = 3; i < argc; ++i)
@@ -90,7 +121,7 @@ int main (int argc, char** argv)
     { std::vector<float> quiet (64, 0.0f); float* q[1] = { quiet.data() }; for (int i = 0; i < (int) (rate / 64); ++i) { std::fill (quiet.begin(), quiet.end(), 0.0f); fx->process (q, 1, 64); } fx->reset(); }
 
     std::vector<float> y (x.size(), 0.0f);
-    const bool snare = what == "snare";
+    const bool snare = what == "snare" || what == "features", features = what == "features";
     // For the chord bass, the finder's note is followed through a LowestNote of its own with the same settings.
     chordbass::LowestNote ln; std::vector<float> lnOut (64);
     if (! snare)
@@ -123,7 +154,7 @@ int main (int argc, char** argv)
     if (snare)
     {
         // Every onset: how hard, how far its strings' sound has died 15 / 30 / 45 ms on, and whether (and how late) a burst came.
-        printf ("  time    peak  die15 die30 die45   burst\n");
+        printf (features ? "  time    peak  die15 die30 die45  flat0 flat5 flat10  per0 per10  hi/lo   burst\n" : "  time    peak  die15 die30 die45   burst\n");
         std::vector<double> waits; int fired = 0, stray = 0;
         size_t next = 0;
         for (size_t n = 0; n < on.size(); ++n)
@@ -133,10 +164,22 @@ int main (int argc, char** argv)
             const size_t w = (size_t) (0.005 * rate);
             const double d0 = dbAt (band.y, o, w), d15 = dbAt (band.y, o + (size_t) (0.015 * rate), w) - d0,
                          d30 = dbAt (band.y, o + (size_t) (0.030 * rate), w) - d0, d45 = dbAt (band.y, o + (size_t) (0.045 * rate), w) - d0;
-            double wait = -1;
+            double wait = -1000;
             for (size_t k = o > (size_t) (0.005 * rate) ? o - (size_t) (0.005 * rate) : 0; k < std::min (end, y.size()); ++k)
                 if (y[k] != 0.0f && (k == 0 || y[k - 1] == 0.0f)) { wait = 1000.0 * ((double) k - (double) o) / rate; break; }
-            if (wait > -100) { if (wait >= -5) { ++fired; waits.push_back (wait); } }
+            if (wait > -100) { ++fired; waits.push_back (wait); }
+            if (features)
+            {
+                const size_t fl = (size_t) (0.010 * rate);
+                const double f0 = flatness (band.y, o, fl, rate), f5 = flatness (band.y, o + fl / 2, fl, rate), f10 = flatness (band.y, o + fl, fl, rate);
+                const double p0 = periodic (x, o, (size_t) (0.010 * rate), rate), p10 = periodic (x, o + (size_t) (0.010 * rate), (size_t) (0.010 * rate), rate);
+                // brightness: 2 to 5 kHz against 400 Hz to 2 kHz over the first 10 ms
+                Biquad a, b2, c; a.highPass (rate, 2000.0); b2.highPass (rate, 400.0); c.lowPass (rate, 2000.0);
+                double eh = 0, el = 0; for (size_t k = o > 200 ? o - 200 : 0; k < std::min (x.size(), o + fl); ++k) { const float h = a.run (x[k], 0), l = c.run (b2.run (x[k], 0), 0); if (k >= o) { eh += h * h; el += l * l; } }
+                printf ("%7.3f %6.1f %5.1f %5.1f %5.1f  %5.3f %5.3f %5.3f  %4.2f %4.2f %6.1f   %s\n", o / rate, 20 * std::log10 (std::max (peak, 1e-9)), d15, d30, d45,
+                        f0, f5, f10, p0, p10, 10 * std::log10 ((eh + 1e-20) / (el + 1e-20)), wait > -6 ? (std::to_string ((int) std::lround (wait)) + " ms").c_str() : "-");
+            }
+            else
             printf ("%7.3f %6.1f %5.1f %5.1f %5.1f   %s\n", o / rate, 20 * std::log10 (std::max (peak, 1e-9)), d15, d30, d45,
                     wait > -6 ? (std::to_string ((int) std::lround (wait)) + " ms").c_str() : "-");
             (void) next;
