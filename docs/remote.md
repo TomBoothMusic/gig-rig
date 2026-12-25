@@ -542,6 +542,9 @@ the board's 8 inch screen, landscape first:
 - A word across the top: **READY** (green), **CHECK** (amber) or **FIX FIRST** (red), from the worst line (grey notes do not count).
 - One tile per line, coloured the same way. **In** is wide and has a meter for each socket in use with a tick once it has been
   heard (-50 dBFS), or **Full** in red if it touched full scale. **Song** says which song is loaded, or its first problem.
+  A socket the rig fills itself is left out (Tom, 25 Dec 2026, after "Bass not heard" at every start): one an effects chain
+  plays into (the Bass chain's, heard only while BASS is pressed), the kick's socket (unless a piezo is plugged into it) and
+  any socket past the interface's last input. Sockets are named as the screens name them (`inputs::label`: In 1, Loop 1).
 - A tap on **Song** opens the Songs screen; a tap on **Backup** or **Restore** goes back to the Rig screen's Backup card.
 - **Check again** starts every socket unheard (order `start.reset`); **Ready** goes to the Looper.
 

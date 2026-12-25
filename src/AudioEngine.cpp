@@ -684,7 +684,7 @@ juce::String AudioEngine::bassChannelWarning() const
             return {};
 
     const juce::String name = r.name.isNotEmpty() ? "'" + r.name + "'" : "chain " + juce::String (b + 1);
-    return "BASS switch: the " + name + " chain plays into socket " + juce::String (socket + 1) + ", but no mixer channel on that socket is switched on, "
+    return "BASS switch: the " + name + " chain plays into " + inputs::label (socket) + ", but no mixer channel on that socket is switched on, "
            "so the bass is heard only in loops. Switch that channel on in the Mixer and save the act.";
 }
 

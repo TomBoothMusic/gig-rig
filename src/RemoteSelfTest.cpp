@@ -845,6 +845,64 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                     check (healthText.contains ("\"inputs\"") && healthText.contains ("\"song\"") && l1["ins"].isArray() && (double) l1["start"] > 0.0 && (double) api.live()["start"] == (double) l1["start"] && fine (reset) && allUnheard,
                            "remote: the start-up check has its In and Song lines and its meters, the same start number each time (so the board opens it once), and Check again starts every socket unheard");
 
+                    // ---- the In line leaves out a socket the rig fills itself (Tom, 25 Dec 2026: "Bass not heard (in 9)" at every start) ----
+                    {
+                        auto& mix = engine.mixer();
+                        auto& fx = engine.effects();
+                        auto& kick = engine.kick();
+                        const auto mixWas = mix.setup();
+                        const bool mixOnWas = mix.isOn(), kickOnWas = kick.isOn();
+                        const int kickSocketWas = kick.getSocket(), piezoWas = kick.getPiezoSocket();
+                        const auto routeWas = fx.routing (2);
+
+                        mix.setOn (true);
+                        const auto put = [&mix] (int c, int socket, const juce::String& name)
+                        {
+                            auto ch = mix.setup().channel[(size_t) c];
+                            ch.on = true; ch.iem = 0; ch.socket = socket; ch.name = name;
+                            mix.setChannel (c, ch);
+                        };
+                        put (0, 0, "Elec");
+                        put (1, 8, "Bass");
+                        put (2, 9, "Stomp");
+                        for (int c = 3; c < numMixChannels; ++c)
+                        {
+                            auto ch = mix.setup().channel[(size_t) c];
+                            ch.on = false;
+                            mix.setChannel (c, ch);
+                        }
+
+                        auto bassRoute = routeWas;
+                        bassRoute.source = 0; bassRoute.looperHears = 8; bassRoute.name = "Bass";
+                        fx.setRouting (2, bassRoute);
+                        kick.setOn (true); kick.setSocket (9); kick.setPiezoSocket (-1);
+
+                        const auto listed = [&api] (int socket)
+                        {
+                            for (const auto& k : api.healthInputs().sockets)
+                                if (k.socket == socket)
+                                    return true;
+                            return false;
+                        };
+                        const bool inside = listed (0) && ! listed (8) && ! listed (9);
+                        kick.setPiezoSocket (9);                    // a piezo plugged into the kick's socket is a lead to check
+                        const bool piezo = listed (9);
+                        kick.setPiezoSocket (-1);
+                        auto own = bassRoute;
+                        own.looperHears = -2;                       // the chain hears its own socket: socket 9 is an ordinary input again
+                        fx.setRouting (2, own);
+                        const bool plain = listed (8);
+                        check (inside && piezo && plain,
+                               "remote: the start-up check's In line leaves out a socket an effects chain plays into (the Bass chain) and the kick's socket, "
+                               "but keeps a piezo plugged into the kick's socket and every ordinary input");
+
+                        fx.setRouting (2, routeWas);
+                        kick.setOn (kickOnWas); kick.setSocket (kickSocketWas); kick.setPiezoSocket (piezoWas);
+                        for (int c = 0; c < numMixChannels; ++c)
+                            mix.setChannel (c, mixWas.channel[(size_t) c]);
+                        mix.setOn (mixOnWas);
+                    }
+
                     // ---- the health warning, its history and the clock (4 Dec 2026, docs/health-warning.md) ----
                     {
                         // The tests from afar (11 Dec 2026): read with no test running, and a latency run starts and is read back.
