@@ -483,6 +483,38 @@ void chordBassChecks (const Check& check)
         }
     }
 
+    // ---- a weak low string under a strong fifth and octave: the root is taken first, the fifth never (25 Dec 2026) ----
+    // On Tom's own chord take the bass often went fifth, then root, a few hundredths of a second apart: his low
+    // string, struck first, had not settled when the fifth above it already had.
+    for (const double rootDb : { -12.0, -15.0, -18.0 })
+    {
+        std::vector<Played> notes;
+        const double root = 82.41, fifth = 123.47, octave = 164.81;
+        notes.push_back ({ 0.1, root, 0.2 * std::pow (10.0, rootDb / 20.0), 1.4 });
+        notes.push_back ({ 0.107, fifth, 0.2, 1.4 });
+        notes.push_back ({ 0.114, octave, 0.2, 1.4 });
+        const auto low = run (played (notes, 1.5, true), true);
+        const double on = low.shareAt (root, 0.35, 1.3), wrong = low.shareOff (root, 0.0, 1.4);
+        check (on > 0.97 && wrong < 0.001,
+               "chord bass: a low E " + num (-rootDb, 0) + " dB under its fifth and octave gives the E, and never the fifth first (E "
+               + num (100.0 * on, 0) + "% of the time, another note " + num (100.0 * wrong, 1) + "%)");
+    }
+
+    // ---- Tilt: the finder's own ears only. At 0 it judges every note as it hears it; the bass made is the same voice either way ----
+    {
+        std::vector<Played> notes;
+        strum (notes, chordA, 0.1, 1.5);
+        const auto in = played (notes, 1.6, true);
+        chordbass::FindSettings flat;
+        flat.tiltDb = 0.0;
+        const auto tilted = run (in, true), level = run (in, true, flat);
+        const double a = tilted.shareAt (110.0, 0.3, 1.5), b = level.shareAt (110.0, 0.3, 1.5);
+        const double db = 20.0 * std::log10 (std::max (rms (tilted.out, 0.5, 1.4), 1.0e-9) / std::max (rms (level.out, 0.5, 1.4), 1.0e-9));
+        check (a > 0.97 && b > 0.97 && std::abs (db) < 0.5,
+               "chord bass, Tilt: a strummed A gives the A with Tilt 4 and with Tilt 0, at the same level (" + num (100.0 * a, 0) + "%, "
+               + num (100.0 * b, 0) + "%, " + num (db, 2) + " dB apart)");
+    }
+
     // ---- Tom's own guitar (RealTake.h): the bass line is the chords' low notes, held, and nothing else ----
     {
         const auto in = realTake();

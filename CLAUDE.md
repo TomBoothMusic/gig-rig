@@ -512,7 +512,7 @@ a string picked alone above the bass note never takes the bass; only a strum, a 
 judged against the filter's level a fifth of a second before, never the 30 ms test, which flaps); a new chord strummed over a low string that still rings takes the bass at once (Tom's answer the same night; the new low note must be newly sounding, `strumNew`, or an upper-strings strum of the same chord would take it) and `clean` (every harmonic of the comb, octaves too, held to a share of the
 note's own first harmonic, the one thing only the low string makes: it cured the whistle of the chord's upper octaves; 0 = no limit). **Stay off and Clean 0 is the second round.**
 His own arpeggio is a second piece of the take in the checks (`chordbass/RealArpeggio.h`). Ids `low`, `high`,
-`floor`, `hold`, `pure`, `clean`, `stay` after every `bass9` id: never rename, only add at the end. **Not built, on Tom's word: the expression pedal as the bass level with
+`floor`, `hold`, `pure`, `clean`, `stay`, `tilt` after every `bass9` id: never rename, only add at the end. **Not built, on Tom's word: the expression pedal as the bass level with
 the electric muted** (it belongs in `EffectsRack` beside `toeSwitch`).
 
 **The noise snare** (17 Dec 2026, Tom's idea of 11 Dec; `docs/effects.md`, "The noise snare"; **not heard by Tom, and tuned on no real muted hit, until he says so**):

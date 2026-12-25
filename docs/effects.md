@@ -600,9 +600,23 @@ rig (3 minutes, raw input on socket 8); it was measured on the rig with `tools/t
   The made-up weak-low-string chords and the 10 December take pick the same notes as before.
 - **Two combs.** One plays; the other rings up, silent, on the note the finder is about to take, and the two swap
   when it does, so the bass sounds about 12 ms sooner after every decision.
-- Not yet better: on his chord take the finder's wait after a strum is still about 50 ms, and it still sometimes
-  takes the fifth a moment before the root. Tom's rule for that (25 Dec): root and fifth sounding together, the
-  root only; a fifth picked on its own after the root was muted, the fifth.
+- Tom's rule for root and fifth (25 Dec): root and fifth sounding together, the root only; a fifth picked on its
+  own after the root was muted, the fifth.
+- **A weak root that has not settled holds the decision** (second commit, the same night). On his take the bass
+  often went fifth, then root, a few hundredths of a second apart: the low string was struck first but was still
+  ringing up when the fifth had settled. A lower note struck within the last moments and loud enough to count now
+  makes the finder wait up to 130 ms for it (`confirmUnsettled`) instead of taking the note above. Checks: a low E
+  12, 15 and 18 dB under its fifth and octave gives the E and never the fifth first.
+- **`tilt` (dB an octave, 4; after `stay`)**, Tom's idea: the finder judges which notes are loud with notes above
+  Low counted down by Tilt for every octave, a taper and not a cut. Only the finder's ears: the bass made is the
+  same voice at any Tilt (a check). 0 = as the second commit.
+- Measured on his chord take on the rig (one take, 48 kHz, notes only; nobody has listened): quick corrections (a
+  note, then a lower one within a quarter of a second) 9 before this round, 4 with the wait, 3 with Tilt 4, 1 with
+  Tilt 8. **Tilt 8 is not better:** it held one wrong note (the fifth of an F sharp) for 0.9 s instead of
+  correcting it, which scores as one correction fewer and sounds worse. The cost of the wait on that take: one
+  0.4 s stretch with no bass (85.4 s) where an F sharp chord was read as a G sharp, then C sharp, and one note 95 ms
+  later (67.9 s). Wait median 48 ms, as before.
+- A computer whose chain was saved before this round reads Tilt 4 (a missing setting takes the effect's own).
 
 **The take bench** (`tools/take_bench`, 25 December 2026): `build.sh` builds it with g++ alone, so it runs on the
 rig computer, which has no cmake. `bench chord <raw.wav> id=value ...` lists every note the finder takes and its

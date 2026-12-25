@@ -147,6 +147,7 @@ int main (int argc, char** argv)
         auto v = [&] (const char* id) { return fx->getParam (fx->paramIndex (id)); };
         f.lowHz = v ("low"); f.highHz = v ("high"); f.floorDb = v ("floor"); f.holdDb = v ("hold");
         f.pure = 0.01 * v ("pure"); f.clean = 0.01 * v ("clean"); f.stay = v ("stay") > 0.5f; f.quietDb = v ("gateDb");
+        if (fx->paramIndex ("tilt") >= 0) f.tiltDb = v ("tilt");
         ln.prepare (rate); ln.set (f);
     }
     struct Change { size_t at; double hz; };
@@ -239,6 +240,15 @@ int main (int argc, char** argv)
             printf ("%8.3f  %-4s %6.1f Hz  onset %7.3f  wait %4.0f ms\n", c.at / rate, noteName (c.hz), c.hz, o, wait);
         }
         int taken = 0; for (auto& c : changes) taken += c.hz > 0;
+        // Quick corrections: a note taken and, within a quarter of a second, swapped for a lower one (the fifth or
+        // third first, then the root): what Tom hears as jumping.
+        int quick = 0;
+        for (size_t k = 0; k + 1 < changes.size(); ++k)
+        {
+            size_t j = k + 1; if (changes[j].hz <= 0 && j + 1 < changes.size()) ++j;
+            if (changes[k].hz > 0 && changes[j].hz > 0 && changes[j].hz < 0.97 * changes[k].hz && changes[j].at - changes[k].at < (size_t) (0.25 * rate)) ++quick;
+        }
+        printf ("quick corrections (a note, then a lower one within 0.25 s): %d\n", quick);
         printf ("notes taken %d, let go %zu, wait median %.1f ms; onsets %zu\n", taken, changes.size() - taken, median (waits), on.size());
     }
 }
