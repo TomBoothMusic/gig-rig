@@ -22,6 +22,7 @@ namespace
     constexpr double octaveLeast = 0.1;                     // a string sounds its octave too, within 20 dB
     constexpr double longSteady = 0.12;                     // (a tone that has held this long needs no octave)
     constexpr double confirmWaiting = 0.060;                // ... or this long while something lower is still swelling
+    constexpr double lowerApart = 0.92;                     // (something lower: reading at least a semitone and a half under the note)
     constexpr double confirmNew = 0.018, confirmLower = 0.015, confirmHigher = 0.025;
     constexpr double goneUnder = 0.4, goneFor = 0.060;      // the held note is let go 8 dB under where a new one would be taken, after this long
     constexpr double struckJump = 1.6, struckWithin = 0.150;     // a note taken up must have jumped to 1.6 times its level of 30 ms before, within the last 150 ms
@@ -256,6 +257,7 @@ void NoteFinder::look() noexcept
     bool lower = false, waitForLower = false;
 
     bool lowerComing = false;      // something under this band is still swelling: the low filters are the slow ones, so wait for it
+    double lowestSwelling = 0.0;   // where the lowest swelling filter's tone reads
 
     for (int k = 0; k < count; ++k)
     {
@@ -264,8 +266,14 @@ void NoteFinder::look() noexcept
         if (k > 0)
         {
             const auto& u = bands[(size_t) (k - 1)];
-            lowerComing = lowerComing || (u.hz >= settings.lowHz * 0.97 && u.raw > 0.3 * need && u.raw > 1.25 * u.rawWas);
+            if (u.hz >= settings.lowHz * 0.97 && u.raw > 0.3 * need && u.raw > 1.25 * u.rawWas)
+                lowestSwelling = lowestSwelling > 0.0 ? std::min (lowestSwelling, u.tone) : u.tone;
         }
+
+        // Only something at least a whole tone under this note is a lower note coming. The filters just under a note
+        // swell with that very note as it rings up (their readings pulled towards their own middles, up to a semitone
+        // and a bit under it), and waiting on them held every new single note back 25 to 40 ms (25 Dec 2026).
+        lowerComing = lowestSwelling > 0.0 && lowestSwelling < b.tone * lowerApart;
 
         if (b.raw <= 0.0 || b.between || b.tone < settings.lowHz * (1.0 - 0.5 * sameNote) || b.steadyRuns * lookSeconds < steadyFor)
             continue;
@@ -453,7 +461,7 @@ void HarmonicComb::tune() noexcept
     }
 }
 
-void HarmonicComb::aim (double noteHz, bool fresh) noexcept
+void HarmonicComb::aim (double noteHz, bool fresh, bool heardNow) noexcept
 {
     if (noteHz <= 0.0)
     {
@@ -461,7 +469,7 @@ void HarmonicComb::aim (double noteHz, bool fresh) noexcept
         return;
     }
 
-    gainTo = 1.0;
+    gainTo = heardNow ? 1.0 : 0.0;
     wantHz = noteHz;
 
     if (f0 <= 0.0 || std::abs (noteHz / f0 - 1.0) > 0.03)
@@ -557,14 +565,18 @@ void LowestNote::prepare (double sampleRate)
     step = std::clamp ((int) std::lround (sampleRate / innerRateWanted), 1, mostStep);
     perStep = 1.0 / step;
     finder.prepare (sampleRate / step);
-    comb.prepare (sampleRate / step);
+    for (auto& c : combs)
+        c.prepare (sampleRate / step);
     reset();
 }
 
 void LowestNote::reset() noexcept
 {
     finder.reset();
-    comb.reset();
+    for (auto& c : combs)
+        c.reset();
+    heard = 0;
+    readyHz = 0.0;
     hist1.fill (0.0);
     hist2.fill (0.0);
     hist3.fill (0.0);
@@ -596,11 +608,36 @@ void LowestNote::process (const float* in, float* out, int numSamples) noexcept
             if (++looks >= lookEvery)
             {
                 looks = 0;
-                comb.aim (finder.noteHz(), finder.struck());
+                const double note = finder.noteHz(), coming = finder.comingHz();
+
+                // The note the spare comb is ready on has been taken: it is heard now, and the other one fades out.
+                if (note > 0.0 && readyHz > 0.0 && std::abs (note / readyHz - 1.0) < 0.03
+                    && std::abs (note / std::max (combs[(size_t) heard].aimedHz(), 1.0) - 1.0) > 0.03)
+                {
+                    combs[(size_t) heard].aim (0.0, false);
+                    heard = 1 - heard;
+                    readyHz = 0.0;
+                }
+
+                combs[(size_t) heard].aim (note, finder.struck());
+
+                // The spare rings up on what is coming, once whatever it played before has faded right out.
+                auto& other = combs[(size_t) (1 - heard)];
+                if (coming > 0.0 && (other.level() < 0.01 || std::abs (coming / std::max (readyHz, 1.0) - 1.0) < 0.03))
+                {
+                    other.aim (coming, std::abs (coming / std::max (readyHz, 1.0) - 1.0) > 0.03, false);
+                    readyHz = coming;
+                }
+                else if (other.level() >= 0.01 || coming <= 0.0)
+                {
+                    other.aim (0.0, false);
+                    if (coming <= 0.0)
+                        readyHz = 0.0;
+                }
             }
 
             before = now;
-            now = comb.run (v);
+            now = combs[0].run (v) + combs[1].run (v);
         }
 
         // And back up along a straight line; the bass machine's own filters do the rest.

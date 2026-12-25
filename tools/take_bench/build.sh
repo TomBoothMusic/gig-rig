@@ -1,0 +1,7 @@
+#!/bin/sh
+# Builds the take bench with g++ alone (works on the rig computer, which has no cmake): ./build.sh [out]
+set -e
+here=$(cd "$(dirname "$0")" && pwd); src="$here/../../src"
+g++ -O2 -std=c++20 -I"$src" -o "${1:-$here/bench}" "$here/bench.cpp" "$src/effects/Effect.cpp" \
+  "$src/effects/noisesnare/NoiseSnare.cpp" "$src/effects/chordbass/ChordBass.cpp" "$src/effects/chordbass/LowestNote.cpp" \
+  "$src/effects/bass9/BassMachine.cpp"

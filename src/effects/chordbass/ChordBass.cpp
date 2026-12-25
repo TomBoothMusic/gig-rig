@@ -7,16 +7,19 @@ namespace gigrig::fx
 
 ChordBass::ChordBass()
 {
+    // Level glides over twice the usual time: its bass sits an octave under notes no higher than High, and at
+    // that depth a level swept end to end in 80 ms is a step the ear (and the standard click check) can catch.
     for (const auto& r : bass9::BassSettings::ranges())
-        addParam (r.key, r.label, r.unit, r.min, r.max, r.def);
+        addParam (r.key, r.label, r.unit, r.min, r.max, r.def, std::string (r.key) == "levelDb" ? 160.0f : 80.0f);
 
     bassParams = (int) params().size();
 
     const chordbass::FindSettings f;
     pLow   = addParam ("low",   "Low",   "Hz", 60.0f, 110.0f, (float) f.lowHz);
-    // A bare effect follows up to 235 Hz, so any note low on the neck gives a bass; the starter preset sets the
-    // ceiling Tom plays with (160 Hz, FindSettings' own), under which picking higher notes leaves the bass alone.
-    pHigh  = addParam ("high",  "High",  "Hz", 110.0f, 400.0f, 235.0f);
+    // The ceiling Tom plays with (160 Hz, FindSettings' own), under which picking higher notes leaves the bass alone.
+    // Until 25 Dec 2026 a bare effect followed up to 235 Hz, and a chain built without the starter preset (the W1's,
+    // and a starter preset written by an older build) ran there and took the chord's G#3s and A#3s as bass notes.
+    pHigh  = addParam ("high",  "High",  "Hz", 110.0f, 400.0f, (float) f.highHz);
     pFloor = addParam ("floor", "Floor", "dB", 6.0f, 40.0f, (float) f.floorDb);
     pHold  = addParam ("hold",  "Hold",  "dB", 0.0f, 30.0f, (float) f.holdDb);
     pPure  = addParam ("pure",  "Pure",  "%", 0.0f, 100.0f, (float) (100.0 * f.pure));

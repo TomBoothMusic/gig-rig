@@ -39,7 +39,7 @@ void MutedHits::prepare (double rate)
     bodyCut.highPass (rate, 70.0);
 
     // 13 ms: one whole swing of the lowest string (77.8 Hz, Tom's low string a semitone down).
-    const auto window = (size_t) std::max (8.0, 0.013 * rate);
+    const auto window = (size_t) std::max (8.0, benchWindowSeconds * rate);
     strings.ring.assign (window, 0.0f);
     body.ring.assign (window, 0.0f);
 
@@ -47,7 +47,7 @@ void MutedHits::prepare (double rate)
     wideDown = std::exp (-1.0 / (0.005 * rate));
     watchSamples = (int) (0.040 * rate);                    // a muted hit has died within this of its strongest moment
     longestSamples = (int) (0.100 * rate);                  // a slow rake across the strings is given up on after this
-    restSamples = (int) (0.030 * rate);
+    restSamples = (int) (benchRestSeconds * rate);
     heardCount.store (0, std::memory_order_relaxed);
     takenCount.store (0, std::memory_order_relaxed);
     clear();
@@ -105,6 +105,7 @@ float MutedHits::run (float x) noexcept
     }
 
     ++sinceOnset;
+
     widePeak = std::max (widePeak, wide);
     bodyPeak = std::max (bodyPeak, bodyNow);
 

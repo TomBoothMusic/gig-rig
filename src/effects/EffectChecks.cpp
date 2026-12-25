@@ -157,7 +157,7 @@ namespace
         // ---- sound in, sound out ----
         {
             auto fx = fresh (t, rate, block);
-            const auto out = run (*fx, sine (220.0, 0.6, 0.1, rate));
+            const auto out = run (*fx, sine (fx->checkToneHz(), 0.6, 0.1, rate));
             const auto level = rms (out, (size_t) (0.3 * rate));
             check (level > 0.003, name + "a -20 dB note in gives sound out (" + num (gainToDb ((float) level)) + " dB)");
         }
@@ -165,7 +165,7 @@ namespace
         // ---- every setting jumped between its ends: no broken numbers, no clicks ----
         {
             auto fx = fresh (t, rate, block);
-            auto x = sine (220.0, 1.2, 0.1, rate);
+            auto x = sine (fx->checkToneHz(), 1.2, 0.1, rate);
 
             for (int p = 0; p < (int) fx->params().size(); ++p)
             {
@@ -213,7 +213,7 @@ namespace
             m.slots.push_back ({ t.id, true, {}, {} });
             chain.setModel (m);
             chain.prepare (rate, block);
-            auto x = sine (220.0, 1.6, 0.1, rate);
+            auto x = sine (fresh (t, rate, block)->checkToneHz(), 1.6, 0.1, rate);
 
             const auto steadyRun = [&] (bool on)
             {
@@ -262,7 +262,7 @@ namespace
         // ---- processor time at 96 kHz / 64 samples ----
         {
             auto fx = fresh (t, rate, block);
-            auto x = sine (220.0, 2.0, 0.2, rate);
+            auto x = sine (fx->checkToneHz(), 2.0, 0.2, rate);
             double best = 1.0e9;
 
             for (int attempt = 0; attempt < 3; ++attempt)

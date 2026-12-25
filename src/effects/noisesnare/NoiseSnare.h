@@ -46,6 +46,9 @@ namespace noisesnare
         };
 
         void prepare (double sampleRate);
+
+        /** For the take bench only (tools/take_bench), read by prepare(): the averaging window and the rest after a hit. */
+        static inline double benchWindowSeconds = 0.013, benchRestSeconds = 0.030;
         void clear() noexcept;
         void set (const Settings& s) noexcept;
 

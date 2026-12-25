@@ -2,6 +2,7 @@
 // The chord bass's ears: finds the lowest note of what is played (NoteFinder) and lets only
 // that note's own harmonics through (HarmonicComb). Plain C++, no JUCE, nothing of the engine.
 #include <array>
+#include <cmath>
 #include <complex>
 #include <vector>
 
@@ -31,6 +32,8 @@ public:
     void run (double x) noexcept;
 
     double noteHz() const noexcept      { return rootHz; }      // 0 = none
+    /** A note that is waiting to be confirmed as the new bass note (0 = none): the comb gets ready on it. */
+    double comingHz() const noexcept    { return pendingRuns > 0 && std::abs (pendingHz - rootHz) > 0.03 * pendingHz ? pendingHz : 0.0; }
     bool struck() const noexcept        { return strike; }      // true for one look when the held note is played again
     double heldSeconds() const noexcept { return heldRuns * lookSeconds; }
 
@@ -70,8 +73,12 @@ public:
     void prepare (double innerRate);
     void reset() noexcept;
 
-    /** Called at the finder's looks: the note to let through (0 = none), and whether it was just struck. */
-    void aim (double noteHz, bool fresh) noexcept;
+    /** Called at the finder's looks: the note to let through (0 = none), and whether it was just struck.
+        With heard false the comb rings up on the note but lets nothing out: it is getting ready for it. */
+    void aim (double noteHz, bool fresh, bool heard = true) noexcept;
+
+    double aimedHz() const noexcept     { return f0 > 0.0 ? wantHz : 0.0; }
+    double level() const noexcept       { return gain; }
 
     double run (double x) noexcept;
 
@@ -114,14 +121,18 @@ class LowestNote
 public:
     void prepare (double sampleRate);
     void reset() noexcept;
-    void set (const FindSettings& s) noexcept   { finder.set (s); comb.setOthers (1.0 - s.pure); comb.setClean (s.clean); }
+    void set (const FindSettings& s) noexcept   { finder.set (s); for (auto& c : combs) { c.setOthers (1.0 - s.pure); c.setClean (s.clean); } }
     void process (const float* in, float* out, int numSamples) noexcept;
 
     double noteHz() const noexcept              { return finder.noteHz(); }
 
 private:
     NoteFinder finder;
-    HarmonicComb comb;
+    // Two combs: the one heard, and one ringing up silently on a note the finder is about to take, so that the bass
+    // is ready the moment it does (about 15 ms sooner than a comb tuned only then; 25 Dec 2026). They swap.
+    std::array<HarmonicComb, 2> combs;
+    int heard = 0;
+    double readyHz = 0.0;
     static constexpr int mostStep = 16;
     std::array<double, mostStep> hist1 {}, hist2 {}, hist3 {};
     double box1 = 0.0, box2 = 0.0, box3 = 0.0, perStep = 1.0, before = 0.0, now = 0.0;
