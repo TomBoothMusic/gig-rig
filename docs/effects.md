@@ -501,8 +501,8 @@ notes still in the bass, and "I need it to not play arpeggios": higher picking m
   take only 1 to 4 dB under the bass note). New setting `pure` (percent, 75, after `hold`): the comb's teeth
   that are not the note's own octaves (harmonics 3, 5, 6, 7 ...) are turned down by that much. At 75 the
   fifth is 13 to 20 dB under the bass note on the take. 100 is cleanest and plainest; 0 is the first rebuild.
-- **`high` is a ceiling** (160 Hz in the starter preset; a bare effect still starts at 235 so that the standard
-  checks' 220 Hz note gives sound; just over the D string's open note): what counts as "the
+- **`high` is a ceiling** (160 Hz, just over the D string's open note; until 25 December 2026 a bare effect
+  started at 235, see "Fourth round" below): what counts as "the
   loudest note" for the floor is taken only from notes up to `high`, so picking above it neither moves the
   bass nor pushes the held low note under the floor (a check). With no low string ringing the bass is silent.
 - A computer that already has the starter preset keeps its old `high` and has no `pure` line (it then
@@ -586,6 +586,30 @@ die further first); one that sticks on an old ringing note wants less; one that 
 wants a higher Gate; a weak low note it misses wants more `floor`. **Any change to the code is
 judged on the real take in the checks first, then by Tom's ears** (`docs/handover.md`, part 2).
 
+**Fourth round, 25 December** (Tom played it on the W1: "90% better", arpeggios much better, but a fair bit of
+latency, and it still jumps from the root up to the fifth or third now and then). He recorded a chord take on the
+rig (3 minutes, raw input on socket 8); it was measured on the rig with `tools/take_bench` (below), not copied off.
+- **The W1 was following notes up to 235 Hz.** Its Bass chain was built without the starter preset, and a chain
+  takes a bare effect's value for any setting it does not name; the rig's own copy of Starter - Chord bass is the
+  10 December one (the app never writes a starter preset again once it exists). On the take that let it take G#3,
+  A3 and A#3 as bass notes. **`high` now starts at 160** (FindSettings' own), which took about a fifth of the note
+  changes off the take. The standard checks play this effect a 110 Hz note (`Effect::checkToneHz`).
+- **Quicker on a new note, 25 to 45 ms on a single low note.** The finder waits while "something lower is still
+  swelling", but the filters just under a note swell with that very note as it rings up, so every new note waited
+  60 ms for nothing. Only a filter reading at least a semitone and a half under the note counts now (`lowerApart`).
+  The made-up weak-low-string chords and the 10 December take pick the same notes as before.
+- **Two combs.** One plays; the other rings up, silent, on the note the finder is about to take, and the two swap
+  when it does, so the bass sounds about 12 ms sooner after every decision.
+- Not yet better: on his chord take the finder's wait after a strum is still about 50 ms, and it still sometimes
+  takes the fifth a moment before the root. Tom's rule for that (25 Dec): root and fifth sounding together, the
+  root only; a fifth picked on its own after the root was muted, the fifth.
+
+**The take bench** (`tools/take_bench`, 25 December 2026): `build.sh` builds it with g++ alone, so it runs on the
+rig computer, which has no cmake. `bench chord <raw.wav> id=value ...` lists every note the finder takes and its
+wait after the strum; `bench snare` (or `features`) lists every onset with how its sound dies and whether, and how
+late, a burst came; `strums=a-b,...` counts bursts in stretches with no muted hits; `ingain=` sets the level the
+effect hears (Tom's noise snare sits after about 20 dB of chain).
+
 ## The noise snare (17 December 2026)
 
 Tom's idea of 11 December 2026: when he slaps the muted strings of the acoustic as a snare (percussive
@@ -618,6 +642,12 @@ made-up muted hits; not heard by Tom, and not tuned on his own muted hits, until
 - **A slap that stops a ringing chord** counts: the jump is measured from the quietest moment just
   before it, not from an average. **A chord choked a moment after it was struck** does not: by then
   the watch is over, and what comes next is measured from where the watch ended.
+- **On Tom's own muted hits** (his take of 26 December 2026, measured on the rig with the take bench): his slaps
+  ring for 30 to 40 ms in the strings' part before they die, so the burst comes about 50 ms after the slap
+  (median), not 20 to 30. A shorter average is no way out: at 11 ms and 9 ms the 10 December strumming got 11
+  and 30 bursts against 7. About one hit in ten was missed, most of them a slap that came just after a small
+  noise (a pick's tick) whose watch was then given up as a slow rake before the slap had died; a new jump during
+  a watch now gives the watch its full time again (25 December 2026).
 - Settings (ids never change; add new ones at the end): `thresh` (**Thresh**, dB: a hit whose loudest
   sample is under this is ignored), `sens` (**Sens**, 0 to 10: how readily a hit counts as muted),
   `level` (**Level**, dB: the burst against the hit; a harder hit gives a louder burst), `decay`

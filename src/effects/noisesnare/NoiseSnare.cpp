@@ -107,17 +107,14 @@ float MutedHits::run (float x) noexcept
 
     ++sinceOnset;
 
-    // A fresh hit while still watching the last one (a pick's tick or a strum just before the slap): it is watched
-    // from its own start. Without this a slap that came 60 ms after a small noise was given up on as a slow rake
-    // before it had died, and missed (Tom's take of 26 Dec 2026: most of the hits it missed were like that).
+    // A fresh hit while still watching the last one (a pick's tick just before the slap): the watch is given its
+    // full time again from here. Without this a slap that came 60 ms after a small noise was given up on as a slow
+    // rake before it had died, and missed (Tom's take of 26 Dec 2026). What it is measured against is not reset:
+    // starting the measure afresh made many bursts later.
     if (sincePeak > freshAfter && now > rise * before && now > floorPower)
     {
-        peak = now;
-        bodyPeak = bodyNow;
-        widePeak = wide;
-        sinceOnset = sincePeak = 0;
+        sinceOnset = 0;
         before = now;
-        return 0.0f;
     }
 
     widePeak = std::max (widePeak, wide);
