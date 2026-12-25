@@ -515,8 +515,8 @@ void runPreampSelfTest (const std::function<void (bool, const juce::String&)>& c
         // Tom, 25 Dec 2026: the question showed before the interface was open for good, and Continue then did nothing. While the
         // Scarlett's start-up reopen is still to come, no screen is asked and an answer is refused; afterwards the same question.
         engine.holdStartUpReopenForTest (true);
-        const auto early = cmd (R"({"op":"mix.phantomGo","value":true})");
-        const bool held = api.live()["ask48"].isVoid() && ! fine (early) && card->controls[ScarlettPreamps::phantomControl (0)].value == 0
+        const auto tooSoon = cmd (R"({"op":"mix.phantomGo","value":true})");
+        const bool held = api.live()["ask48"].isVoid() && ! fine (tooSoon) && card->controls[ScarlettPreamps::phantomControl (0)].value == 0
                             && preamps.pendingPhantom() == std::vector<int> { 0, 2 };
         engine.holdStartUpReopenForTest (false);
         check (held && (int) api.live()["ask48"]["n"] == askedOnce,
