@@ -133,7 +133,7 @@ messages to USB.
 **The pin in the finished board.** Decided by Tom on 28 Nov 2026 and built into the board program:
 the pad has pin 22 (A8; pin 14 until 17 Dec 2026, see below). Read one pin each, the footswitches, knobs and screens would fill all 42
 of the Teensy's easy pins and leave the pad nothing. So footswitches 1 to 16 are read by one small
-chip (an MCP23017) over two wires, which hands back fourteen pins: one for the pad, one for the sense wire (4 Dec 2026), two for the screen dimmers and one for the power sense wire (5 Dec 2026), two for footswitches 8 and 16 (21 Dec 2026, off the chip's GPA7 and GPB7), seven spare.
+chip (an MCP23017) over two wires, which hands back fourteen pins: one for the pad, one for the sense wire (4 Dec 2026), two for the screen dimmers and one for the power sense wire (5 Dec 2026), two for footswitches 8 and 16 (21 Dec 2026, off the chip's GPA7 and GPB7), one for the battery wire (25 Dec 2026), and what is left spare.
 The whole map is below, under "The controller's pin map".
 
 ## The plywood test board (the "board" program)
@@ -219,10 +219,10 @@ hole-by-hole drawing is on Tom's build steps page, part J.
 | 14, 15, 16 | ENC 5 (VENUE): A, B, push |
 | 17 | **no socket contact**: its strip is VENUE's plug ground |
 | 18, 19 | the MCP23017's SDA and SCL: footswitches 1 to 12 |
-| **20** | **the power sense wire** (optional): the mains supply's DC output through a 100 kΩ resistor, with an 18 kΩ from this pin to ground (`docs/brightness.md`, "Saver by itself") |
+| **20** | **the power sense wire** (optional): the mains supply's DC output through a 100 kΩ resistor, with an 18 kΩ from this pin to ground (`docs/brightness.md`, "Saver by itself"). Reaches the Teensy board as W12 from P23 on the switch board, into hole H7 |
 | 21 | spare (can measure a voltage); the pad's next choice |
 | **22 (A8)** | **the kick pad**, through its 10 kΩ resistor |
-| 23 | spare (can measure a voltage) |
+| **23 (A9)** | **the battery wire** (optional, 25 Dec 2026): the battery pack through a 100 kΩ resistor, with an 18 kΩ and a 100 nF from the wire to ground, both in the base (`docs/brightness.md`, "The battery"). Measured. Reaches the Teensy board as W13 from P23 on the switch board, into hole H4 |
 | 24, 25, 26 | ENC 3 (MON 2): A, B, push |
 | 27 | **no socket contact**: its strip is MON 2's plug ground |
 | 28 | **the main screen's dimming wire** (optional, for a screen with a PWM input) |
@@ -246,7 +246,7 @@ GPA3 and GPB3 are left empty. The screens' CS (chip board): the first chip's QB,
 QB, QC, QD are screens 18, 13, 14 and QF, QG, QH screens 15, 16, 17; every QA and QE is empty
 (`pins::screenChipBits`).
 
-That is 37 pins with a job, pin 12 held, pins 7, 17 and 27 with no contact, and 2 spare: 21 and 23.
+That is 37 pins with a job, pin 12 held, pins 7, 17 and 27 with no contact, and 1 spare: 21 (the battery wire took 23 on 25 Dec 2026).
 
 Two things to watch for on the test board, both unproven:
 

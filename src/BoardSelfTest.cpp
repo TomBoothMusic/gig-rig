@@ -162,8 +162,8 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
             check (pn::knobs[0].a == 2 && pn::knobs[0].push == 0 && pn::knobs[4].a == 14 && pn::knobs[5].b == 29
                      && pn::jobsOnBoard (7) == 1 && pn::jobsOnBoard (17) == 1 && pn::jobsOnBoard (27) == 1,
                    "board pins: the knobs sit beside their plugs, and pins 7, 17 and 27 (no socket contact) are kept from every other job");
-            check (spare.joinIntoString (" ") == "21 23" && pn::freeOnBoard() == 2 && pn::screenSense == 38 && pn::powerSense == 20,
-                   "board pins: the sense wire is on pin 38, the power sense wire on pin 20 and two pins are spare (" + spare.joinIntoString (", ") + "); change the pin map in docs/bench-test.md when this changes");
+            check (spare.joinIntoString (" ") == "21" && pn::freeOnBoard() == 1 && pn::screenSense == 38 && pn::powerSense == 20 && pn::batterySense == 23,
+                   "board pins: the sense wire is on pin 38, the power sense wire on pin 20, the battery wire on pin 23 and one pin is spare (" + spare.joinIntoString (", ") + "); change the pin map in docs/bench-test.md when this changes");
         }
 
         const juce::String name ("Gig Rig Controller");

@@ -2235,6 +2235,18 @@ juce::var RemoteApi::live()
         d->setProperty ("saverAuto", b.saverByWire);
         d->setProperty ("power", bright->powerNow() == power::onMains ? "mains" : bright->powerNow() == power::onBank ? "bank" : "");
         l->setProperty ("dim", juce::var (d));
+
+        // The battery (25 Dec 2026, PowerSense.h): only while the controller says there is one. pc = about how full,
+        // v = volts, lv = 0 fine, 1 low, 2 very low. The BAT chip on every screen.
+        if (const int mv = bright->batteryMillivolts(); mv > 0)
+        {
+            const int pc = power::batteryPercent (mv);
+            auto* bt = obj();
+            bt->setProperty ("pc", pc);
+            bt->setProperty ("v", juce::String (mv / 1000.0, 1));
+            bt->setProperty ("lv", pc <= power::batteryVeryLowPercent ? 2 : pc <= power::batteryLowPercent ? 1 : 0);
+            l->setProperty ("bat", juce::var (bt));
+        }
     }
 
     // ---- the safety net's copy, and the health list (the Rig screen) ----

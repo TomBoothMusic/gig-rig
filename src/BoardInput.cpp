@@ -35,7 +35,8 @@ bool isBoardControlMessage (const juce::String& deviceName, const juce::MidiMess
     return m.isController() && looksLikeController (deviceName)
         && (bc::decode (m.getChannel(), m.getControllerNumber(), m.getControllerValue()).kind != bc::Event::none
               || bc::isCheckMessage (m.getChannel(), m.getControllerNumber())      // the board check's answers are never a pedal either
-              || power::isSourceMessage (m.getChannel(), m.getControllerNumber()));  // nor is "mains or bank" (PowerSense.h)
+              || power::isSourceMessage (m.getChannel(), m.getControllerNumber())   // nor is "mains or bank" (PowerSense.h)
+              || power::isBatteryMessage (m.getChannel(), m.getControllerNumber())); // nor the battery's voltage
 }
 
 //==============================================================================

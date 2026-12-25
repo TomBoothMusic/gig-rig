@@ -24,6 +24,11 @@ extern volatile int padLowest, padHighest;
     while the board check asks: the screens watch it to wake again when their supply comes on). */
 extern volatile int screenSense;
 
+/** The battery wire (pins::batterySense, PowerSense.h): main.cpp's pad timer reads it ten times a second (batteryFree, steadied,
+    0 to 4095) and once a second with the Teensy's weak pull-down on for a moment (batteryPulled), then adds one to batteryLooks.
+    service() hands each new pair to the BatteryWatcher. A pin with nothing on it drops with the pull-down: no battery. */
+extern volatile int batteryFree, batteryPulled, batteryLooks;
+
 /** True while the footswitch chip (MCP23017) answers. False in the bench build. */
 bool switchChipAnswering();
 

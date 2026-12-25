@@ -1028,12 +1028,16 @@ function frame()
                                    onclick: () => GR.send ({ op: 'mix.foh', key: 'mute', value: false }).then (() => GR.render()) }, 'FOH MUTED');
     // Gig mode (18 Dec 2026): a quiet chip on every screen while set-ups cannot be changed. A tap opens the Rig screen, where it is switched.
     const gig = h ('button', { class: 'tag gig-chip', hidden: true, title: 'Gig mode: set-ups cannot be changed. Switch it on the Rig screen.', onclick: () => GR.go ('rig', true) }, 'GIG');
+    // The battery (live "bat", 25 Dec 2026: docs/brightness.md, "The battery"): shown only while the controller says there is
+    // one. Amber when low, red when very low; a tap says the volts.
+    const bat = h ('button', { class: 'tag bat-chip', hidden: true, title: 'Battery. More in the report.',
+        onclick: () => { const b = (GR.live || {}).bat; if (b) GR.toast ('Battery about ' + b.pc + '% (' + b.v + ' V).', b.lv === 2, 5000); } });
     const warn = h ('button', { class: 'tag warn-chip', hidden: true, onclick: () => { if (liveHead.warnText) GR.toast (liveHead.warnText, liveHead.warnLevel === 2, 8000); GR.go ('rig', true); } });
 
     app.replaceChildren (
         h ('header', { class: 'top' },
             h ('div', { class: 'top-left' }, dot, song),
-            h ('div', { class: 'top-right' }, howl, inMute, fohMute, warn, gig, adjRead, tempo, beat, dim, clock, GR.demo ? h ('button', { class: 'tag demo' + (GR.offline ? ' offline' : ''), onclick: () => GR.go ('rig') }, 'DEMO') : null)),
+            h ('div', { class: 'top-right' }, howl, inMute, fohMute, warn, gig, adjRead, tempo, beat, bat, dim, clock, GR.demo ? h ('button', { class: 'tag demo' + (GR.offline ? ' offline' : ''), onclick: () => GR.go ('rig') }, 'DEMO') : null)),
         h ('div', { id: 'banner', class: 'banner', hidden: true }),
         h ('main', { id: 'main' }),
         h ('nav', { class: 'tabs', 'aria-label': 'Screens' }, tabs.filter ((t) => ! (GR.board && t.id === 'book')).map ((t) =>
@@ -1042,7 +1046,7 @@ function frame()
         h ('div', { id: 'sheets' }),
         h ('div', { id: 'toast', class: 'toast', role: 'status' }));
 
-    liveHead = { beat, tempo, song, dot, beats: 0, clock, warn, inMute, fohMute, howl, gig, warnText: '', warnLevel: 0, dim, dimWord: '' };
+    liveHead = { beat, tempo, song, dot, beats: 0, clock, warn, inMute, fohMute, howl, gig, warnText: '', warnLevel: 0, dim, dimWord: '', bat, batLevel: 0 };
 }
 
 // A screen's own pages (a switch, a strip, an effect, a recording) live in these. A tap on a screen's tile or button opens
@@ -1406,6 +1410,19 @@ function liveTick()
     }
     liveHead.warnText = w.lv ? w.text : '';
     liveHead.warnLevel = w.lv || 0;
+
+    // The battery: BAT and how full, amber at 20% or under, red at 10%; one pop-up each time it gets lower.
+    const bt = l.bat;
+    liveHead.bat.hidden = ! bt;
+    if (bt)
+    {
+        const words = 'BAT ' + bt.pc + '%';
+        if (liveHead.bat.textContent !== words) liveHead.bat.textContent = words;
+        liveHead.bat.className = 'tag bat-chip' + (bt.lv === 2 ? ' warn-chip bad' : bt.lv === 1 ? ' warn-chip warn' : '');
+        if (bt.lv > liveHead.batLevel)
+            GR.toast (bt.lv === 2 ? 'Battery very low: about ' + bt.pc + '% (' + bt.v + ' V). Plug the mains in.' : 'Battery low: about ' + bt.pc + '% (' + bt.v + ' V).', bt.lv === 2, 8000);
+    }
+    liveHead.batLevel = bt ? bt.lv : 0;
 
     // Brightness: the chip says the set-up in use, and the board's own page darkens itself as far as the rig says
     // (a tablet or phone never does: it has its own brightness).

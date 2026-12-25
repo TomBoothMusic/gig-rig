@@ -1,5 +1,6 @@
 #include "AudioEngine.h"
 #include "Backup.h"
+#include "BoardInput.h"
 #include "Brightness.h"
 #include "Pedal.h"
 #include "RemoteApi.h"
@@ -447,6 +448,79 @@ void runBrightnessSelfTest (const std::function<void (bool, const juce::String&)
         c.powerHeard (pw::onMains);
         check (waiting && dayOnBank && darkOnBank && wakes && c.settings().mode == Brightness::night,
                "brightness: on a bank after dark each screen takes the dimmer of Saver and Night, a touch still wakes the main screen, and back on the mains the clock's set-up returns");
+    }
+
+    // ---- The battery wire (Tom, 25 Dec 2026; PowerSense.h) ----
+    {
+        namespace pw = gigrig::power;
+        const auto readingFor = [] (int packMv) { return (int) ((int64_t) pw::batteryPinMillivolts (packMv) * 4095 / 3300); };
+
+        check (pw::batteryPinMillivolts (16800) < 2700 && pw::batteryPinMillivolts (20000) < pw::pinMaxMillivolts && pw::batteryPinMillivolts (12000) > 1500
+                 && std::abs (pw::packMillivoltsFromReading (readingFor (16800)) - 16800) <= 10 && std::abs (pw::packMillivoltsFromReading (readingFor (12000)) - 12000) <= 10,
+               "battery: a full 4S pack (16.8 V) and even 20 V stay under the pin's 3.3 volts, and the reading turns back into the pack's voltage to within 10 mV");
+        check (pw::batteryValue (14800) == 68 && pw::batteryMillivolts (68) == 14800 && pw::batteryValue (8500) == pw::batteryNone && pw::batteryValue (19500) == pw::batteryNone
+                 && pw::batteryMillivolts (0) == 0 && pw::isBatteryMessage (1, 104) && ! pw::isBatteryMessage (1, 103) && ! pw::isSourceMessage (1, 104)
+                 && ! bc::isCheckMessage (1, 104) && bc::decode (1, 104, 68).kind == bc::Event::none && ! dm::isDimmerMessage (1, 104)
+                 && isBoardControlMessage ("Gig Rig Controller", juce::MidiMessage::controllerEvent (1, 104, 68)),
+               "battery: CC 104 carries the pack in tenths of a volt, 0 for a voltage no 4S pack can have, and is nobody else's number (and never a pedal)");
+
+        int lastPc = -1;
+        bool rises = true;
+
+        for (int mv = 12000; mv <= 17000; mv += 50)
+        {
+            const int pc = pw::batteryPercent (mv);
+            rises = rises && pc >= lastPc && pc >= 0 && pc <= 100;
+            lastPc = pc;
+        }
+
+        check (rises && pw::batteryPercent (16800) == 100 && pw::batteryPercent (12000) == 0 && pw::batteryPercent (15360) == 50,
+               "battery: the percentage climbs with the voltage, 0 at 3.0 V a cell, 50 at 3.84 V, 100 at 4.2 V (16.8 V for four cells)");
+
+        // The controller's side, on a pretend pin: once a second a steadied reading and one with the pull-down on.
+        const auto runFor = [&] (pw::BatteryWatcher& w, int freeReading, int pulledReading, uint32_t from, uint32_t to, std::vector<std::pair<int, uint32_t>>& said)
+        {
+            for (uint32_t t = from; t < to; t += 1000)
+                if (const int v = w.read (freeReading, pulledReading, t); v >= 0)
+                    said.push_back ({ v, t });
+        };
+        const int full = readingFor (16000);
+
+        pw::BatteryWatcher wired;
+        std::vector<std::pair<int, uint32_t>> fromPack;
+        runFor (wired, full, full * 87 / 100, 1000, 10000, fromPack);
+        runFor (wired, readingFor (15950), readingFor (15950) * 87 / 100, 10000, 12000, fromPack);   // a twentieth of a volt: not said till the repeat
+        runFor (wired, readingFor (15600), readingFor (15600) * 87 / 100, 12000, 13000, fromPack);   // 0.4 V down: said at once
+        check (fromPack.size() >= 3 && fromPack[0] == std::make_pair (80, (uint32_t) 3000) && fromPack[1] == std::make_pair (80, (uint32_t) 8000)
+                 && fromPack.back() == std::make_pair (76, (uint32_t) 12000),
+               "battery: the controller says the pack's voltage once it has held for two seconds, again every five, and at once when it moves 0.2 V");
+
+        pw::BatteryWatcher loose;
+        std::vector<std::pair<int, uint32_t>> fromNothing;
+        runFor (loose, full, 3, 1000, 20000, fromNothing);           // a loose pin that happens to float up: the pull-down drags it to nothing
+        runFor (loose, 0, 0, 20000, 30000, fromNothing);
+        bool allNone = ! fromNothing.empty();
+
+        for (const auto& p : fromNothing)
+            allNone = allNone && p.first == pw::batteryNone;
+
+        check (allNone && ! pw::batteryWired (0, 0) && pw::batteryWired (full, full * 82 / 100) && ! pw::batteryWired (full, full / 3),
+               "battery: a pin with nothing on it is never taken for a battery, however it floats (it drops when the pull-down comes on)");
+
+        // The app's side: shown only while the controller says there is one, and forgotten when it goes quiet.
+        Brightness b;
+        b.setUseRealThreads (false);
+        b.memoryOnDisk = false;
+        const bool nothingAtFirst = b.batteryMillivoltsAt (5000) == 0;
+        b.batteryHeard (80, 5000);
+        const bool heard = b.batteryMillivoltsAt (6000) == 16000;
+        b.batteryHeard (pw::batteryNone, 7000);
+        const bool none = b.batteryMillivoltsAt (7500) == 0;
+        b.batteryHeard (70, 8000);
+        const bool stale = b.batteryMillivoltsAt (8000 + Brightness::batteryStaleMs + 1) == 0;
+        const auto settingsBefore = b.settings();
+        check (nothingAtFirst && heard && none && stale && b.settings().mode == settingsBefore.mode && b.reportText().contains ("Battery (wire on pin 23)"),
+               "battery: the app shows the pack only while the controller says there is one, forgets it when the controller goes quiet, changes nothing by itself and has a line in the report");
     }
 
     // ---- the levels ride on the switch screens' lead: off sends nothing, on sends them when they change ----

@@ -187,6 +187,35 @@ void readPad()
         board::screenSense = was < 0 ? sense : (was * 3 + sense + 2) / 4;
         analogRead (piezoPin);              // back to the pad's pin, so its next reading is a settled one
     }
+    else if (untilSense == 500)
+    {
+        // The battery wire (25 Dec 2026, PowerSense.h): ten times a second, half way between two sense readings. Once a
+        // second it is read again with the Teensy's own weak pull-down switched on for a moment (only this pin's own pad
+        // register is written, never a register other pins share): a pin fed by the divider hardly moves, a pin with
+        // nothing on it drops to nothing. About 15 us, and 40 us more once a second.
+        static int untilPulled = 0;
+        const int pin = gigrig::pins::batterySense;
+        analogRead (pin);
+        const int free = analogRead (pin);
+        const int was = board::batteryFree;
+        const int steadied = board::batteryLooks == 0 && untilPulled == 0 ? free : (was * 3 + free + 2) / 4;
+        board::batteryFree = steadied;
+
+        if (++untilPulled >= 10)
+        {
+            untilPulled = 0;
+            volatile uint32_t* pad = portControlRegister (pin);
+            const uint32_t plain = *pad;
+            *pad = IOMUXC_PAD_DSE (7) | IOMUXC_PAD_PKE | IOMUXC_PAD_PUE | IOMUXC_PAD_PUS (0) | IOMUXC_PAD_HYS;     // 100 k to ground
+            delayMicroseconds (20);
+            analogRead (pin);
+            board::batteryPulled = analogRead (pin);
+            *pad = plain;
+            board::batteryLooks = board::batteryLooks + 1;
+        }
+
+        analogRead (piezoPin);
+    }
 #endif
 
     const auto event = watcher.read (reading, micros(), timerThreshold, timerFull);

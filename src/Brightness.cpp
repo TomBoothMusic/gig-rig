@@ -383,6 +383,24 @@ void Brightness::powerHeard (int value)
         actOnPower (was);
 }
 
+void Brightness::batteryHeard (int value, juce::uint32 nowMs)
+{
+    if (value < 0 || value > 127)
+        return;
+
+    ++batteryHeardTimes;
+    heardBattery = value;
+    batteryHeardAt = nowMs;
+}
+
+int Brightness::batteryMillivoltsAt (juce::uint32 nowMs) const noexcept
+{
+    if (batteryHeardTimes == 0 || (juce::uint32) (nowMs - batteryHeardAt) > batteryStaleMs)
+        return 0;
+
+    return power::batteryMillivolts (heardBattery);
+}
+
 void Brightness::actOnPower (int was)
 {
     juce::ignoreUnused (was);
@@ -484,6 +502,20 @@ juce::String Brightness::reportText() const
     t << "Saver by itself (power sense wire): " << (now.saverByWire ? "on" : "off") << ". The controller says: "
       << (heardPower == power::onMains ? "mains" : heardPower == power::onBank ? "no mains (bank, or no wire fitted)" : "nothing yet")
       << " (heard " << powerHeardTimes << (powerHeardTimes == 1 ? " time" : " times") << ").\n";
+
+    {
+        const int mv = batteryMillivolts();
+        t << "Battery (wire on pin 23): ";
+
+        if (mv > 0)
+            t << juce::String (mv / 1000.0, 1) << " V, about " << power::batteryPercent (mv) << "%"
+              << (power::batteryPercent (mv) <= power::batteryVeryLowPercent ? " (very low)" : power::batteryPercent (mv) <= power::batteryLowPercent ? " (low)" : "");
+        else
+            t << (batteryHeardTimes == 0 ? "nothing heard (no controller, or one with an older program)"
+                                         : heardBattery == power::batteryNone ? "none (no wire, or the plug out)" : "nothing heard lately");
+
+        t << " (heard " << batteryHeardTimes << (batteryHeardTimes == 1 ? " time" : " times") << ").\n";
+    }
 
     if (lastByItself.isNotEmpty())
         t << "Last change made by itself: " << lastByItself << "\n";
