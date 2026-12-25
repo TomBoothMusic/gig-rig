@@ -646,8 +646,9 @@ made-up muted hits; not heard by Tom, and not tuned on his own muted hits, until
   ring for 30 to 40 ms in the strings' part before they die, so the burst comes about 50 ms after the slap
   (median), not 20 to 30. A shorter average is no way out: at 11 ms and 9 ms the 10 December strumming got 11
   and 30 bursts against 7. About one hit in ten was missed, most of them a slap that came just after a small
-  noise (a pick's tick) whose watch was then given up as a slow rake before the slap had died; a new jump during
-  a watch now gives the watch its full time again (25 December 2026).
+  noise (a pick's tick) whose watch was then given up as a slow rake before the slap had died. Watching afresh
+  from such a slap caught a few more but made many bursts later and took a chord choked 120 ms after its strum
+  for a hit (a check), so it was left out: the next round needs the take itself, not numbers from the rig.
 - Settings (ids never change; add new ones at the end): `thresh` (**Thresh**, dB: a hit whose loudest
   sample is under this is ignored), `sens` (**Sens**, 0 to 10: how readily a hit counts as muted),
   `level` (**Level**, dB: the burst against the hit; a harder hit gives a louder burst), `decay`

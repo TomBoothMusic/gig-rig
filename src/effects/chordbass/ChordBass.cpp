@@ -7,8 +7,10 @@ namespace gigrig::fx
 
 ChordBass::ChordBass()
 {
+    // Level glides over twice the usual time: its bass sits an octave under notes no higher than High, and at
+    // that depth a level swept end to end in 80 ms is a step the ear (and the standard click check) can catch.
     for (const auto& r : bass9::BassSettings::ranges())
-        addParam (r.key, r.label, r.unit, r.min, r.max, r.def);
+        addParam (r.key, r.label, r.unit, r.min, r.max, r.def, std::string (r.key) == "levelDb" ? 160.0f : 80.0f);
 
     bassParams = (int) params().size();
 

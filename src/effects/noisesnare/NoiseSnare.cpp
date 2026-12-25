@@ -48,7 +48,6 @@ void MutedHits::prepare (double rate)
     watchSamples = (int) (0.040 * rate);                    // a muted hit has died within this of its strongest moment
     longestSamples = (int) (0.100 * rate);                  // a slow rake across the strings is given up on after this
     restSamples = (int) (benchRestSeconds * rate);
-    freshAfter = (int) (0.005 * rate);
     heardCount.store (0, std::memory_order_relaxed);
     takenCount.store (0, std::memory_order_relaxed);
     clear();
@@ -106,16 +105,6 @@ float MutedHits::run (float x) noexcept
     }
 
     ++sinceOnset;
-
-    // A fresh hit while still watching the last one (a pick's tick just before the slap): the watch is given its
-    // full time again from here. Without this a slap that came 60 ms after a small noise was given up on as a slow
-    // rake before it had died, and missed (Tom's take of 26 Dec 2026). What it is measured against is not reset:
-    // starting the measure afresh made many bursts later.
-    if (sincePeak > freshAfter && now > rise * before && now > floorPower)
-    {
-        sinceOnset = 0;
-        before = now;
-    }
 
     widePeak = std::max (widePeak, wide);
     bodyPeak = std::max (bodyPeak, bodyNow);

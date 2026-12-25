@@ -80,7 +80,7 @@ namespace noisesnare
         double beforeStep = 0.0, wideDown = 0.0;
         double thresh = 0.0, dropTo = 0.1, bodyDropTo = 0.3;
         int sinceOnset = 0, sincePeak = 0, restLeft = 0;
-        int watchSamples = 0, longestSamples = 0, restSamples = 0, freshAfter = 0;
+        int watchSamples = 0, longestSamples = 0, restSamples = 0;
         bool watching = false;
         std::atomic<std::uint32_t> heardCount { 0 }, takenCount { 0 };
     };
