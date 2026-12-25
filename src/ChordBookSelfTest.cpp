@@ -686,7 +686,7 @@ void runChordBookSelfTest (const std::function<void (bool, const juce::String&)>
         book.webFetch = [] (const juce::String&, juce::String& why) { why = "no network in a check."; return juce::String(); };
         check (! fine (cmd (R"({"op":"book.keep"})")) && fine (cmd (R"({"op":"book.drop"})")) && api.state()["book"]["waiting"].isVoid()
                && ! fine (cmd (R"({"op":"book.get","waiting":true})")),
-               "remote: with no fetched song waiting, Keep is refused in words, Throw away does nothing and the state names none");
+               "remote: with no fetched song waiting, Keep is refused in words, Discard does nothing and the state names none");
 
         const juce::var none;
         check (GigMode::changesSetUp ("book.remove", none) && GigMode::changesSetUp ("book.upload", none) && GigMode::changesSetUp ("book.own", none),

@@ -348,7 +348,7 @@ const previewSheet = (addClose) =>
             h ('div', { class: 'bk-page bk-preview' },
                 shown ? drawLines (shown.lines || []) : h ('p', { class: 'hint', text: shown === false ? 'The fetched song is gone.' : 'Opening...' })),
             h ('div', { class: 'row end' },
-                h ('button', { class: 'btn', onclick: () => { done(); GR.send ({ op: 'book.drop' }, true); close(); } }, 'Throw away'),
+                h ('button', { class: 'btn', onclick: () => { done(); GR.send ({ op: 'book.drop' }, true); close(); } }, 'Discard'),
                 h ('button', { class: 'btn primary', disabled: ! shown, onclick: () => { done(); GR.send ({ op: 'book.keep' }, true); close(); if (addClose) addClose(); } }, 'Keep')),
         ];
     } });

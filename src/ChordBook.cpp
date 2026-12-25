@@ -2012,7 +2012,7 @@ void ChordBook::finishFetch (const juce::String& page, const juce::String& error
 
         waiting = c;
         waitingSet = true;
-        fetchLine = "Fetched " + c.title + (c.artist.isNotEmpty() ? " by " + c.artist : juce::String()) + ": keep it or throw it away.";
+        fetchLine = "Fetched " + c.title + (c.artist.isNotEmpty() ? " by " + c.artist : juce::String()) + ": keep it or discard it.";
         changed (false);
         return;
     }

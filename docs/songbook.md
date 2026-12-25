@@ -135,8 +135,8 @@ it is not the song's usual one. What does not come across: notes placed between 
 2. The versions are listed with their version number, star rating and how many people rated them.
 3. Tap one. Its row says **Fetching...** (the other rows wait) and then it is shown in a **Keep this song?** window,
    drawn as it will be in the book.
-4. Tap **Keep** to add it and open it, or **Throw away** if the version is poor. Nothing is added until you tap Keep, so
-   tapping a version twice never adds it twice. Closing the window throws it away too.
+4. Tap **Keep** to add it and open it, or **Discard** if the version is poor. Nothing is added until you tap Keep, so
+   tapping a version twice never adds it twice. Closing the window discards it too.
 
 Or open **More** under the list, paste a song's address from the site and tap **Import**. Writing a song and the
 Songbook Pro backup are under **More** too (folded away once a search has found something, so a phone shows the list).
