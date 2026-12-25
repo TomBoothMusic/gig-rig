@@ -232,7 +232,7 @@ void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& c
 
         // ---- the start-up check's lines (3 Dec 2026) ----
         x = in; x.sockets[1].held = 0.001f;         // -60 dBFS: only noise
-        check (levelOf (x, "inputs") == health::check && health::lines (x)[1].text.startsWith ("Not heard: Elec (in 3)."), "start-up check: a socket in use that has heard only noise is amber, by name and socket");
+        check (levelOf (x, "inputs") == health::check && health::lines (x)[1].text.startsWith ("Not heard: Elec (In 3)."), "start-up check: a socket in use that has heard only noise is amber, by name and socket");
         x.sockets[1].held = health::heardLevel;
         check (levelOf (x, "inputs") == health::good, "start-up check: -50 dBFS counts as heard");
         x.sockets[0].held = 1.0f;

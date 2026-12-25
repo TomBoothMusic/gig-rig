@@ -3098,9 +3098,31 @@ health::Inputs RemoteApi::healthInputs()
 std::vector<health::Socket> RemoteApi::socketsInUse() const
 {
     std::vector<health::Socket> all;
-    const auto add = [&all, this] (int socket, const juce::String& name)
+    // A socket whose sound the rig makes itself is no lead to check (Tom, 25 Dec 2026: "Bass not heard (in 9)" at every start, a
+    // CQ-era warning): an effects chain playing into it (the Bass chain, heard only while BASS is pressed), the kick's socket (the
+    // pad's kick joins after the sockets are measured) unless a piezo is plugged into it, or a socket past the interface's last input.
+    const auto madeInside = [this] (int socket)
     {
-        if (socket < 0 || socket >= numMeteredInputs)
+        const auto& kick = engine.kick();
+        if (kick.isOn() && kick.getSocket() == socket && kick.getPiezoSocket() != socket)
+            return true;
+
+        if (engine.numInputs() > 0 && socket >= engine.numInputs())
+            return true;
+
+        for (int c = 0; c < EffectsRack::numChains; ++c)
+        {
+            const auto r = engine.effects().routing (c);
+            if (r.looperHears == socket && r.source != socket)
+                return true;
+        }
+
+        return false;
+    };
+
+    const auto add = [&all, &madeInside, this] (int socket, const juce::String& name)
+    {
+        if (socket < 0 || socket >= numMeteredInputs || madeInside (socket))
             return;
 
         for (const auto& k : all)

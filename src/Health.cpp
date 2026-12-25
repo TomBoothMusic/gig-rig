@@ -40,9 +40,9 @@ namespace health
                 names.add (name);
 
                 if (k.held < heardLevel)
-                    quiet.add (name + " (in " + juce::String (k.socket + 1) + ")");
+                    quiet.add (name + " (" + inputs::label (k.socket) + ")");
                 else if (k.held >= hotLevel)
-                    hot.add (name + " (in " + juce::String (k.socket + 1) + ")");
+                    hot.add (name + " (" + inputs::label (k.socket) + ")");
             }
 
             if (in.sockets.empty())
