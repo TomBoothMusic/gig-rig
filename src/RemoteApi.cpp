@@ -1840,6 +1840,12 @@ juce::var RemoteApi::ask48() const
     if (waiting.empty())
         return {};
 
+    // Not while the Scarlett's start-up reopen is still to come (Tom, 25 Dec 2026: the question showed at once on the board's
+    // screen, and an answer given then did nothing). That reopen drops the interface's preamps and finds them again, which
+    // forgets the question and any answer; the question is asked afresh once the interface is open for good.
+    if (engine.startUpReopenDue())
+        return {};
+
     const auto& now = engine.mixer().setup();
     juce::StringArray where;
     juce::Array<juce::var> sockets;
@@ -3228,6 +3234,8 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
     {
         if (engine.preamps().pendingPhantom().empty())
             return "No 48 V is waiting to be switched on.";
+        if (engine.startUpReopenDue())
+            return "The interface is still starting. The 48V question comes back in a moment.";
         answer = engine.preamps().answerPhantom (engine.mixer(), (bool) c.getProperty ("value", false));
         return {};
     }

@@ -512,6 +512,16 @@ void runPreampSelfTest (const std::function<void (bool, const juce::String&)>& c
                              && card->controls[ScarlettPreamps::gainControl (3)].value == 20 && card->controls[ScarlettPreamps::instControl (0)].value == 0;
         check (waits, "gain: an act that holds 48V on never switches it on by itself: it sets its Gains and Inst, switches off a 48V it holds off, and asks ONE short question for all its inputs (\"48V on In 1 ... and In 3. Are you sure?\"), once");
 
+        // Tom, 25 Dec 2026: the question showed before the interface was open for good, and Continue then did nothing. While the
+        // Scarlett's start-up reopen is still to come, no screen is asked and an answer is refused; afterwards the same question.
+        engine.holdStartUpReopenForTest (true);
+        const auto tooSoon = cmd (R"({"op":"mix.phantomGo","value":true})");
+        const bool held = api.live()["ask48"].isVoid() && ! fine (tooSoon) && card->controls[ScarlettPreamps::phantomControl (0)].value == 0
+                            && preamps.pendingPhantom() == std::vector<int> { 0, 2 };
+        engine.holdStartUpReopenForTest (false);
+        check (held && (int) api.live()["ask48"]["n"] == askedOnce,
+               "gain: the 48V question waits until the interface is open for good (no question and no answer taken before the Scarlett's start-up reopen), then is asked as before");
+
         const auto go = cmd (R"({"op":"mix.phantomGo","value":true})");
         engine.tick();
         engine.tick();
