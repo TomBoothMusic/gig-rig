@@ -236,7 +236,7 @@ void runBackupSelfTest (const std::function<void (bool, const juce::String&)>& c
         x.sockets[1].held = health::heardLevel;
         check (levelOf (x, "inputs") == health::good, "start-up check: -50 dBFS counts as heard");
         x.sockets[0].held = 1.0f;
-        check (levelOf (x, "inputs") == health::check && health::lines (x)[1].text.contains ("Clipped: Vox 1 (in 1)."), "start-up check: a socket that touched full scale is amber");
+        check (levelOf (x, "inputs") == health::check && health::lines (x)[1].text.contains ("Clipped: Vox 1 (In 1)."), "start-up check: a socket that touched full scale is amber");
         x = in; x.sockets.clear();
         check (levelOf (x, "inputs") == health::check, "start-up check: no socket in use is amber");
         x = in; x.song = {};
