@@ -260,7 +260,7 @@ GR.makeDemoRig = (data) =>
                 if (! /^https:\/\/(tabs|www)\.ultimate-guitar\.com\//.test (String (c.url || ''))) return fail ('That is not an Ultimate Guitar address.');
                 const title = (sbk.foundFor || 'A fetched song').replace (/\b\w/g, (ch) => ch.toUpperCase());
                 sbk.waiting = { title, artist: 'A pretend band', key: 'G', text: bkBody ('G', 'Found it online', 'pretend wind', 'Borrowed songs') };
-                sbk.note = 'Fetched "' + title + '": keep it or throw it away (a pretend song: the demo is not on the internet).';
+                sbk.note = 'Fetched "' + title + '": keep it or discard it (a pretend song: the demo is not on the internet).';
                 bookState();
                 return ok();
             }
