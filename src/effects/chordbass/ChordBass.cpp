@@ -26,6 +26,8 @@ ChordBass::ChordBass()
     // Third round (18 Dec 2026). Both at 0 / off, the effect is what it was before them.
     pClean = addParam ("clean", "Clean", "%", 0.0f, 100.0f, (float) (100.0 * f.clean));
     pStay  = addToggle ("stay", "Stay", f.stay);
+    // Fourth round (25 Dec 2026): 0 is the effect as it was before it.
+    pTilt  = addParam ("tilt",  "Tilt",  "dB", 0.0f, 12.0f, (float) f.tiltDb);
 }
 
 void ChordBass::onPrepare (double sampleRate, int)
@@ -57,6 +59,7 @@ void ChordBass::processChunk (float* const* ch, int numCh, int n) noexcept
         f.pure = 0.01 * value (pPure);
         f.clean = 0.01 * value (pClean);
         f.stay = value (pStay) > 0.5f;
+        f.tiltDb = value (pTilt);
         f.quietDb = settings.gateDb;        // what the bass's own gate calls silence is no note either
         lowest.set (f);
     }

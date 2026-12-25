@@ -22,6 +22,7 @@ namespace
     constexpr double octaveLeast = 0.1;                     // a string sounds its octave too, within 20 dB
     constexpr double longSteady = 0.12;                     // (a tone that has held this long needs no octave)
     constexpr double confirmWaiting = 0.060;                // ... or this long while something lower is still swelling
+    constexpr double confirmUnsettled = 0.150;              // ... or this long while a note under it, loud enough, has not settled
     constexpr double lowerApart = 0.92;                     // (something lower: reading at least a semitone and a half under the note)
     constexpr double confirmNew = 0.018, confirmLower = 0.015, confirmHigher = 0.025;
     constexpr double goneUnder = 0.4, goneFor = 0.060;      // the held note is let go 8 dB under where a new one would be taken, after this long
@@ -193,7 +194,7 @@ void NoteFinder::look() noexcept
         sorted[(size_t) k] = b.raw;
         // Only notes it may follow set what "loud" means: picking above High must not push the held low note under the floor.
         if (b.hz <= settings.highHz * (1.0 + sameNote))
-            loudest = std::max (loudest, b.raw);
+            loudest = std::max (loudest, b.raw * tiltAt (b.tone));
     }
 
     // A filter midway between two notes a tone apart hears both and reads a note that is not
@@ -258,6 +259,7 @@ void NoteFinder::look() noexcept
 
     bool lowerComing = false;      // something under this band is still swelling: the low filters are the slow ones, so wait for it
     double lowestSwelling = 0.0;   // where the lowest swelling filter's tone reads
+    bool lowerLoud = false, waitLonger = false;
 
     for (int k = 0; k < count; ++k)
     {
@@ -266,8 +268,16 @@ void NoteFinder::look() noexcept
         if (k > 0)
         {
             const auto& u = bands[(size_t) (k - 1)];
-            if (u.hz >= settings.lowHz * 0.97 && u.raw > 0.3 * need && u.raw > 1.25 * u.rawWas)
+            // ... or a note there already loud enough to be the bass and just struck, whose reading has not held still
+            // long enough yet: on Tom's guitar a weak root's reading is shaken by its stronger fifth, which then took
+            // the bass for a moment before the root did (his chord take of 26 Dec 2026).
+            const bool unsettled = u.raw > need && ! u.between && u.sinceStruck * lookSeconds < struckWithin
+                                   && u.tone >= settings.lowHz * (1.0 - 0.5 * sameNote);
+            if (u.hz >= settings.lowHz * 0.97 && ((u.raw > 0.3 * need && u.raw > 1.25 * u.rawWas) || unsettled))
+            {
                 lowestSwelling = lowestSwelling > 0.0 ? std::min (lowestSwelling, u.tone) : u.tone;
+                lowerLoud = lowerLoud || unsettled;
+            }
         }
 
         // Only something at least a whole tone under this note is a lower note coming. The filters just under a note
@@ -282,7 +292,7 @@ void NoteFinder::look() noexcept
             break;
 
         const double level = levelAt (b.tone, 0.02);
-        if (level < need)
+        if (level * tiltAt (b.tone) < need)
             continue;
 
         if (b.steadyRuns * lookSeconds < longSteady && levelAt (2.0 * b.tone, sameNote) < octaveLeast * level)
@@ -299,6 +309,7 @@ void NoteFinder::look() noexcept
             continue;
 
         waitForLower = lowerComing;
+        waitLonger = lowerComing && lowerLoud;
 
         if (rootHz <= 0.0 || b.tone < rootHz * (1.0 - 1.3 * sameNote))
         {
@@ -314,7 +325,7 @@ void NoteFinder::look() noexcept
         // for that string to die Hold dB (Tom, 18 Dec 2026). It has to be a strum (other strings struck with it)
         // and the held string itself not struck again, or it is still the chord's low note.
         int with = 0;
-        const bool sunk = (rootLevel * takeOver < rootPeak || rootLevel < need) && level > 2.0 * rootLevel;
+        const bool sunk = (rootLevel * takeOver < rootPeak || rootLevel < need) && level * tiltAt (b.tone) > 2.0 * rootLevel * tiltAt (rootHz);
         const bool fresh = settings.stay && newChord (k, level, &with);
         const bool strumOver = fresh && with >= strumCompany && b.size > strumNew * b.slow && level > strumLeast * rootLevel && rootLevel < ownJump * rootSlow
                                && heldRuns * lookSeconds > strumAfter;
@@ -346,7 +357,7 @@ void NoteFinder::look() noexcept
         pendingRuns = pendingRuns > 0 && std::abs (wantHz - pendingHz) < sameNote * pendingHz ? pendingRuns + 1 : 1;
         pendingHz = wantHz;
 
-        if (pendingRuns * lookSeconds >= (waitForLower ? confirmWaiting : (rootHz <= 0.0 ? confirmNew : (lower ? confirmLower : confirmHigher))))
+        if (pendingRuns * lookSeconds >= (waitForLower ? (waitLonger ? confirmUnsettled : confirmWaiting) : (rootHz <= 0.0 ? confirmNew : (lower ? confirmLower : confirmHigher))))
         {
             beforeHz = lower && rootHz > 0.0 ? rootHz : 0.0;
             sinceBefore = 0;

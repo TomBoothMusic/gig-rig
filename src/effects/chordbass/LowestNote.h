@@ -18,6 +18,7 @@ struct FindSettings
     double quietDb = -71.0;                 // under this level nothing is a note (the bass's own gate)
     double clean = 0.8;                     // how closely each harmonic is held to what the low string alone gives, 0 (not at all) to 1
     bool stay = true;                       // a note picked alone above the bass note never takes the bass: only a strum or a fresh start does
+    double tiltDb = 0.0;                    // dB an octave the finder favours lower notes by (its own ears only: the bass is untouched)
 };
 
 /** Finds the note. It and the comb run at the same inner rate (about 12 kHz); LowestNote below feeds them. */
@@ -65,6 +66,14 @@ private:
     void look() noexcept;
     bool newChord (int band, double level, int* with = nullptr) const noexcept;
     double levelAt (double hz, double within, double* tone = nullptr) const noexcept;
+
+    /** Tilt: how much a note at hz counts for, against one at Low (1), when the finder judges which notes are loud
+        enough to be the bass and whether a higher one has outgrown the held one. Tom's idea (25 Dec 2026): on his
+        guitar the chord's root is often 10 to 20 dB under its fifth. */
+    double tiltAt (double hz) const noexcept
+    {
+        return settings.tiltDb <= 0.0 || hz <= settings.lowHz ? 1.0 : std::pow (10.0, -settings.tiltDb / 20.0 * std::log2 (hz / settings.lowHz));
+    }
 };
 
 class HarmonicComb
