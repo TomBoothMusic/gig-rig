@@ -408,6 +408,22 @@ cover_on() {
     if cover_is_mine "$old"; then kill "$old" 2>/dev/null || true; fi
     log "black cover on $1"
 }
+# Before the cover comes off: the board's screen must have stayed the right way up for two seconds running. On a plug-in
+# the desktop sometimes turns it back a few seconds after it was turned (Tom, 25 Dec 2026: the page showed upside down,
+# then flicked round); it is turned again here, still under the cover. Gives up after ten seconds.
+turn_settled() {
+    [ -z "${GIGRIG_BOARD_NO_FULLSCREEN:-}" ] || return 0     # the test's pretend desktop: its pauses run the pretend plugs
+    local line steady=0 i
+    for i in $(seq 1 20); do
+        line="$(board_screen)" || return 0
+        if [ "$(echo "$line" | awk '{ print $6 }')" = "$(turn_word "$line")" ]; then
+            steady=$((steady + 1)); [ "$steady" -lt 4 ] || return 0
+        else
+            steady=0; set_up_screen > /dev/null 2>&1 || true
+        fi
+        sleep 0.5
+    done
+}
 cover_off() {
     local c
     c="$(cat "$COVER" 2>/dev/null || true)"
@@ -467,7 +483,7 @@ open_page() {
         # options (23 Dec 2026). So the desktop is asked to make the page's window full screen: it then fills the
         # screen the window is on. In the background, so this returns at once.
         # The black cover comes off once the page fills the screen and has had a moment to draw.
-        ( { full_screen_page; sleep 1.5; cover_off; } > /dev/null 2>&1 & ) 9>&-
+        ( { full_screen_page; sleep 1.5; turn_settled; cover_off; } > /dev/null 2>&1 & ) 9>&-
         ( move_off_board_screen > /dev/null 2>&1 & ) 9>&-
         return 0
     fi
@@ -542,7 +558,8 @@ watch_plugs() {
             set_up_screen || true
         elif [ -n "$now" ] && line="$(board_screen)" && [ "$(echo "$line" | awk '{ print $6 }')" != off ] \
                 && [ "$(echo "$line" | awk '{ print $6 }')" != "$(turn_word "$line")" ]; then
-            set_up_screen || true      # the desktop put it back the other way up (a monitor plugged in, say)
+            # the desktop put it back the other way up (a monitor plugged in, say): turned again under the cover
+            cover_on; set_up_screen || true; turn_settled; page_running && cover_off
         fi
         was="$now"; had="$touchnow"; layout="$laidnow"
         [ -z "${GIGRIG_BOARD_WATCH_ONCE:-}" ] || break

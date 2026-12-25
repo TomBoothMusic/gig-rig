@@ -1095,6 +1095,7 @@ function askPhantom (l)
 {
     const a = l && l.ask48;
     if (! a || ! a.n || a.n === ask48Seen) return;
+    if (! GR.state) return;      // not before the page has the rig (Tom, 25 Dec 2026: it showed over a page still opening)
     ask48Seen = a.n;
     GR.ask (a.text, 'Continue',
         () => GR.send ({ op: 'mix.phantomGo', value: true }, true),
