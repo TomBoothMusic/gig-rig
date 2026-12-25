@@ -106,10 +106,27 @@ int main (int argc, char** argv)
     if (what == "snare" || what == "features") fx = std::make_unique<NoiseSnare>(); else fx = std::make_unique<ChordBass>();
     float ingain = 1.0f;
     std::string settings;
+    std::vector<std::pair<double, double>> strumSpans;     // strums=a-b,c-d: stretches with no muted hits in them
     for (int i = 3; i < argc; ++i)
     {
         const std::string a = argv[i]; const auto e = a.find ('=');
         if (e == std::string::npos) continue;
+        const std::string k = a.substr (0, e), v = a.substr (e + 1);
+        if (k == "window") noisesnare::MutedHits::benchWindowSeconds = std::stod (v) / 1000.0;
+        else if (k == "rest") noisesnare::MutedHits::benchRestSeconds = std::stod (v) / 1000.0;
+        else if (k == "strums")
+            for (size_t p = 0; p < v.size();)
+            {
+                const auto c = v.find (',', p); const std::string span = v.substr (p, c == std::string::npos ? std::string::npos : c - p);
+                const auto d = span.find ('-'); strumSpans.push_back ({ std::stod (span.substr (0, d)), std::stod (span.substr (d + 1)) });
+                if (c == std::string::npos) break; p = c + 1;
+            }
+    }
+    for (int i = 3; i < argc; ++i)
+    {
+        const std::string a = argv[i]; const auto e = a.find ('=');
+        if (e == std::string::npos) continue;
+        if (a.substr (0, e) == "window" || a.substr (0, e) == "rest" || a.substr (0, e) == "strums") { settings += a + " "; continue; }
         if (a.substr (0, e) == "ingain") ingain = std::pow (10.0f, std::stof (a.substr (e + 1)) / 20.0f);
         else if (! fx->setParam (a.substr (0, e), std::stof (a.substr (e + 1)))) printf ("(no setting %s)\n", a.c_str());
         settings += a + " ";
@@ -192,6 +209,19 @@ int main (int argc, char** argv)
                 for (size_t o : on) if (k + (size_t) (0.005 * rate) >= o && k < o + (size_t) (0.12 * rate)) { near = true; break; }
                 if (! near) { ++stray; printf ("  burst with no onset at %.3f\n", k / rate); }
             }
+        if (! strumSpans.empty())
+        {
+            int inStrums = 0, elsewhere = 0;
+            size_t lastSound = 0; const size_t quietGap = (size_t) (0.02 * rate);
+            for (size_t k = 1; k < y.size(); ++k)
+                if (y[k] != 0.0f && (k - lastSound > quietGap || lastSound == 0) && (lastSound = k, true))
+                {
+                    bool in = false; for (auto& sp : strumSpans) in = in || (k / rate >= sp.first && k / rate < sp.second);
+                    (in ? inStrums : elsewhere)++;
+                }
+                else if (y[k] != 0.0f) lastSound = k;
+            printf ("bursts in the strum stretches %d, elsewhere %d\n", inStrums, elsewhere);
+        }
         printf ("onsets %zu, bursts on them %d, stray bursts %d, wait median %.1f ms, min %.1f, max %.1f; effect says: %s\n",
                 on.size(), fired, stray, median (waits), waits.empty() ? -1 : *std::min_element (waits.begin(), waits.end()),
                 waits.empty() ? -1 : *std::max_element (waits.begin(), waits.end()), fx->status().c_str());

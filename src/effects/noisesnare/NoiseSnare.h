@@ -46,6 +46,9 @@ namespace noisesnare
         };
 
         void prepare (double sampleRate);
+
+        /** For the take bench only (tools/take_bench), read by prepare(): the averaging window and the rest after a hit. */
+        static inline double benchWindowSeconds = 0.013, benchRestSeconds = 0.030;
         void clear() noexcept;
         void set (const Settings& s) noexcept;
 
@@ -77,7 +80,7 @@ namespace noisesnare
         double beforeStep = 0.0, wideDown = 0.0;
         double thresh = 0.0, dropTo = 0.1, bodyDropTo = 0.3;
         int sinceOnset = 0, sincePeak = 0, restLeft = 0;
-        int watchSamples = 0, longestSamples = 0, restSamples = 0;
+        int watchSamples = 0, longestSamples = 0, restSamples = 0, freshAfter = 0;
         bool watching = false;
         std::atomic<std::uint32_t> heardCount { 0 }, takenCount { 0 };
     };

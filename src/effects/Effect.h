@@ -87,6 +87,9 @@ public:
         click, is then left out for it; its own checks time how soon a note is followed. */
     virtual bool answersAClick() const noexcept             { return true; }
 
+    /** The note the standard checks play through it (220 Hz). An effect that follows only low notes plays a lower one. */
+    virtual double checkToneHz() const noexcept             { return 220.0; }
+
     /** Most of one audio block this effect may use, in percent, at 96 kHz / 64 samples on the
         build machine. The self-test fails the build above it. */
     virtual double cpuBudgetPercent() const noexcept        { return 5.0; }

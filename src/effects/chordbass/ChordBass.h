@@ -37,6 +37,7 @@ public:
     std::string typeId() const override                 { return "chordbass"; }
     double cpuBudgetPercent() const noexcept override   { return 25.0; }
     bool answersAClick() const noexcept override        { return false; }   // a click is no note: nothing comes out
+    double checkToneHz() const noexcept override        { return 110.0; }  // it follows notes up to High (160 Hz)
 
     /** The note followed now, in Hz at the guitar's pitch (0 = none). Audio thread writes, any thread reads. */
     float followedHz() const noexcept                   { return followed.load (std::memory_order_relaxed); }
