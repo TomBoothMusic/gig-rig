@@ -653,7 +653,10 @@ void chordBassChecks (const Check& check)
                                                                                          / std::max (strength (r.out, at (18.0), at (22.5), 46.25), 1.0e-12)); };
             const double now4 = over (low, 185.0), was4 = over (ringing, 185.0), now8 = over (low, 370.0), was8 = over (ringing, 370.0);
             const double bassDb = 20.0 * std::log10 (strength (low.out, at (18.0), at (22.5), 46.25) / std::max (strength (ringing.out, at (18.0), at (22.5), 46.25), 1.0e-12));
-            check (now4 < was4 - 5.0 && now8 < was8 - 2.0 && std::abs (bassDb) < 1.5,
+            // Since the octave cure (27 Dec 2026) the comb holds every harmonic to its share of the first one with Clean off
+            // too, so at three octaves up Clean off is already as low as Clean on: that one is held to where build 695 had it
+            // with Clean on (-25.3 dB), with room, in place of against Clean off.
+            check (now4 < was4 - 5.0 && now8 < -27.0 && std::abs (bassDb) < 1.5,
                    "chord bass, Tom's take: under an F sharp chord Clean holds the bass's upper octaves down (two octaves over the bass note " + num (now4, 1)
                    + " dB against it, was " + num (was4, 1) + "; three octaves " + num (now8, 1) + " dB, was " + num (was8, 1)
                    + "; the bass note itself moved " + num (bassDb, 1) + " dB)");

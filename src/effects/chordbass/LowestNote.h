@@ -38,6 +38,10 @@ public:
     double comingHz() const noexcept    { return pendingRuns > 0 && std::abs (pendingHz - rootHz) > 0.03 * pendingHz ? pendingHz : 0.0; }
     bool struck() const noexcept        { return strike; }      // true for one look when the held note is played again
     double heldSeconds() const noexcept { return heldRuns * lookSeconds; }
+    /** The held string has just been stopped (its level fell fast), and the guitar is still sounding: Ring on. */
+    bool stopping() const noexcept      { return rootHz > 0.0 && rootStopped; }
+    /** Something the bass may follow is still sounding (over the finder's quiet floor). */
+    bool playing() const noexcept       { return heardNow > quietNow; }
 
     // for tests and the report
     struct Look { double hz, tone, level; };
@@ -50,6 +54,7 @@ private:
         cd pole, centre, s[4], last, turn;
         double hz = 0, halfHz = 0, gain = 0, perHalf = 0, followCoeff = 0, lagCoeff = 0, perGapDown = 0, perGapUp = 0;
         double size = 0, tone = 0, raw = 0, rawWas = 0, toneWas = 0, slow = 0;
+        int quickRuns = 0; double quickWas = 0.0;   // the pitch reading's steadiness against a 5 ms average (a lower or first note)
         int steadyRuns = 0, sinceStruck = 1 << 20;
         bool between = false;
     };
@@ -59,10 +64,13 @@ private:
     double rate = 12000.0, lookSeconds = 0.0;
     FindSettings settings;
 
+    double settleFromHz = 0.0;   // where a note just taken was first read
     double rootHz = 0.0, takenHz = 0.0, rootPeak = 0.0, rootLevelWas = 0.0, pendingHz = 0.0, top = 0.0, topFall = 0.0;
+    double quickCoeff = 0.0;
     double rootSlow = 0.0, slowCoeff = 0.0, slowerCoeff = 0.0, diedHz = 0.0, beforeHz = 0.0;      // Stay: the held note's level of a moment ago, and the last bass note if it only died away
     int pendingRuns = 0, goneRuns = 0, heldRuns = 0, sinceBefore = 0, takenRuns = 0;   // takenRuns: looks since the note was taken (a strike does not restart it)
     bool strike = false, rootStopped = false;
+    double heardNow = 0.0, quietNow = 0.0;
 
     void look() noexcept;
     bool newChord (int band, double level, int* with = nullptr) const noexcept;
@@ -92,6 +100,16 @@ public:
 
     double run (double x) noexcept;
 
+    /** Ring on (Tom, 27 Dec 2026): when the bass note's string is stopped while the guitar still plays, the bass
+        keeps sounding at the level it had a moment before, falling ringFallDb over half a second, until the next
+        bass note, the same string struck again, or the guitar stops. The comb stops listening and plays on. */
+    void ringOn() noexcept;
+    void ringOff() noexcept             { ringing = false; }
+    bool isRinging() const noexcept     { return ringing; }
+private:
+    void keepRinging() noexcept;
+public:
+
     double tunedHz() const noexcept     { return f0; }
 
     /** How much of the harmonics that are not the note's own octaves is let through, 0 to 1. */
@@ -113,13 +131,18 @@ private:
         cd osc { 1.0, 0.0 }, step { 1.0, 0.0 }, a1, a2, was, turn;
         double hz = 0.0, coeff = 0.0, share = 1.0;
         double most = 0.0, held = 1.0, heldTo = 1.0;    // the most it may be against the note's own first harmonic (0 = no limit), and how far it is held back now
+        double slowSize = 0.0, ringTo = 0.0;           // its size of a moment ago (Ring on), and the size it rings at
+        double ratio = 0.0, cap = 1.0;                  // its share of the first harmonic it may keep, and how far that holds it back now
         bool on = false;
     };
     static constexpr int most = 16;
     std::array<Tooth, most> teeth {};
     double rate = 12000.0, f0 = 0.0, wantHz = 0.0, gain = 0.0, gainTo = 0.0, width = 0.0;
     double gainUp = 0.0, gainDown = 0.0, narrowCoeff = 0.0, others = 0.25, clean = 0.0, heldCoeff = 0.0, own = 0.0, ownHolds = 0.0;
-    int tick = 0;
+    int tick = 0, learn = 0;
+    double t0Was = 0.0, firstLagCoeff = 0.0;
+    bool ringing = false;
+    double ringLevel = 1.0, ringFall = 1.0, slowSizeCoeff = 0.0, ringGlide = 0.0;
 
     void tune() noexcept;
 };
@@ -146,7 +169,8 @@ private:
     static constexpr int mostStep = 16;
     std::array<double, mostStep> hist1 {}, hist2 {}, hist3 {};
     double box1 = 0.0, box2 = 0.0, box3 = 0.0, perStep = 1.0, before = 0.0, now = 0.0;
-    int step = 8, at = 0, looks = 0;
+    int step = 8, at = 0, looks = 0, ringLooks = 0, ringMostLooks = 1;
+    double ringHz = 0.0;
 };
 
 } // namespace gigrig::fx::chordbass

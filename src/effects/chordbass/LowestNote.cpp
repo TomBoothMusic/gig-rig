@@ -17,12 +17,13 @@ namespace
     constexpr double tiny = 1.0e-12;
     constexpr double sameNote = 0.03;                       // readings within 3% are one note
     constexpr double steadyTone = 0.012;                    // a note's reading moves less than this between looks 30 ms apart
+    constexpr double settleSeconds = 0.100;                 // a note just taken follows its reading this long (27 Dec 2026: taken sooner, it may still be rising to pitch)
     constexpr double steadyFor = 0.012;                     // and has to hold still this long to be believed
     constexpr double standClear = 2.5;                      // a note stands this far over what the middle filter holds
     constexpr double octaveLeast = 0.1;                     // a string sounds its octave too, within 20 dB
     constexpr double longSteady = 0.12;                     // (a tone that has held this long needs no octave)
-    constexpr double confirmWaiting = 0.060;                // ... or this long while something lower is still swelling
-    constexpr double confirmUnsettled = 0.150;              // ... or this long while a note under it, loud enough, has not settled
+    constexpr double confirmWaiting = 0.030;                // ... or this long while something lower is still swelling (60 ms until 27 Dec 2026: every pick swells the filters under it)
+    constexpr double confirmUnsettled = 0.075;              // ... or this long while a note under it, loud enough, has not settled (150 ms until 27 Dec 2026)
     constexpr double lowerApart = 0.92;                     // (something lower: reading at least a semitone and a half under the note)
     constexpr double confirmNew = 0.018, confirmLower = 0.015, confirmHigher = 0.025;
     constexpr double goneUnder = 0.4, goneFor = 0.060;      // the held note is let go 8 dB under where a new one would be taken, after this long
@@ -50,6 +51,12 @@ namespace
     // harmonic is not the low string's: it is another string of the chord sounding at the same place.
     constexpr double ownOctaveDb = 3.0, ownThirdDb = -6.0, ownFallDb = 5.0, ownTopFallDb = 15.0;   // harmonic 2; harmonic 3; less for each doubling above 3; and above 8
     constexpr double tighterDb = 6.0, looserDb = 30.0;      // Clean at 1 holds them this much tighter still; each tenth under 1 allows 3 dB more, and 0 is no limit at all
+    constexpr double ringFallDb = 8.0, ringSlow = 0.060, ringLongest = 3.0;   // Ring on: dB it falls over half a second; the size it starts from is of this long before; and never longer than this
+    // A harmonic of the held note may grow only as its first harmonic grows (a re-strike of the low string); a note an
+    // octave up picked over it cannot swell the bass again (Tom, 27 Dec 2026). After the note is taken, or its first
+    // harmonic jumps, each harmonic is free for this long; after that it is held to its share of the first harmonic
+    // (with this much room, let up this slowly), and never turned down more than this.
+    constexpr double learnSeconds = 0.080, ratioHead = 1.25, ratioRoom = 1.0003, ratioFloor = 0.5, firstJump = 1.15;
     constexpr double heldBackSeconds = 0.025, ownHoldSeconds = 1.0;
 
     double dbToGain (double db)     { return std::pow (10.0, db / 20.0); }
@@ -67,7 +74,7 @@ void NoteFinder::prepare (double innerRate)
         auto& b = bands[(size_t) count++];
         const double half = std::clamp (stageHalfOfPitch * hz, stageHalfLeast, stageHalfMost);
         const double r = std::exp (-2.0 * pi * half / rate), turn = 2.0 * pi * hz / rate;
-        b.hz = b.tone = b.toneWas = hz;
+        b.hz = b.tone = b.toneWas = b.quickWas = hz;
         b.halfHz = half;
         b.pole = std::polar (r, turn);
         b.centre = std::polar (1.0, turn);
@@ -80,6 +87,7 @@ void NoteFinder::prepare (double innerRate)
     }
 
     topFall = 1.0 - std::exp (-lookSeconds / 0.150);
+    quickCoeff = 1.0 - std::exp (-lookSeconds / 0.005);
     slowCoeff = 1.0 - std::exp (-lookSeconds / stoppedLag);
     slowerCoeff = 1.0 - std::exp (-lookSeconds / jumpLag);
     reset();
@@ -92,7 +100,8 @@ void NoteFinder::reset() noexcept
         for (auto& s : b.s) s = 0.0;
         b.last = b.turn = 0.0;
         b.size = b.raw = b.rawWas = b.slow = 0.0;
-        b.tone = b.toneWas = b.hz;
+        b.tone = b.toneWas = b.quickWas = b.hz;
+        b.quickRuns = 0;
         b.steadyRuns = 0;
         b.sinceStruck = 1 << 20;
         b.between = false;
@@ -186,6 +195,9 @@ void NoteFinder::look() noexcept
 
         const bool still = b.raw > 0.0 && std::abs (b.tone - b.toneWas) < steadyTone * b.tone && b.raw > 0.7 * b.rawWas;
         b.steadyRuns = still ? std::min (b.steadyRuns + 1, 1 << 20) : 0;
+        const bool quick = b.raw > 0.0 && std::abs (b.tone - b.quickWas) < steadyTone * b.tone && b.raw > 0.7 * b.rawWas;
+        b.quickRuns = quick ? std::min (b.quickRuns + 1, 1 << 20) : 0;
+        b.quickWas += quickCoeff * (b.tone - b.quickWas);
         b.sinceStruck = b.raw > struckJump * b.rawWas && b.raw > 0.0 ? 0 : std::min (b.sinceStruck + 1, 1 << 24);
         b.rawWas += b.lagCoeff * (b.raw - b.rawWas);
         b.slow += slowerCoeff * (b.size - b.slow);
@@ -214,6 +226,8 @@ void NoteFinder::look() noexcept
     top = loudest > top ? loudest : top + topFall * (loudest - top);
 
     const double quiet = dbToGain (settings.quietDb);
+    heardNow = loudest;
+    quietNow = quiet;
     const double need = std::max ({ top * dbToGain (-settings.floorDb), standClear * middle, quiet });
 
     // ---- the held note ----
@@ -228,7 +242,17 @@ void NoteFinder::look() noexcept
 
         // A held string does not change note: the reading may only settle, within a quarter tone of where it was taken.
         if (rootLevel > 0.0)
-            rootHz = std::clamp (rootHz + 0.02 * (tone - rootHz), takenHz * (1.0 - 0.5 * sameNote), takenHz * (1.0 + 0.5 * sameNote));
+        {
+            // Just taken, the reading may still be rising to pitch (a string read before it settled): the note
+            // follows it closely for a moment, and where it settles is the note taken.
+            if (takenRuns * lookSeconds < settleSeconds)
+            {
+                rootHz = std::clamp (rootHz + 0.2 * (tone - rootHz), settleFromHz * (1.0 - 0.67 * sameNote), settleFromHz * (1.0 + 0.67 * sameNote));
+                takenHz = rootHz;
+            }
+            else
+                rootHz = std::clamp (rootHz + 0.02 * (tone - rootHz), takenHz * (1.0 - 0.5 * sameNote), takenHz * (1.0 + 0.5 * sameNote));
+        }
 
         if (rootLevel > strikeJump * rootLevelWas && rootLevel > need && heldRuns * lookSeconds > strikeGap)
         {
@@ -287,7 +311,7 @@ void NoteFinder::look() noexcept
         // and a bit under it), and waiting on them held every new single note back 25 to 40 ms (25 Dec 2026).
         lowerComing = lowestSwelling > 0.0 && lowestSwelling < b.tone * lowerApart;
 
-        if (b.raw <= 0.0 || b.between || b.tone < settings.lowHz * (1.0 - 0.5 * sameNote) || b.steadyRuns * lookSeconds < steadyFor)
+        if (b.raw <= 0.0 || b.between || b.tone < settings.lowHz * (1.0 - 0.5 * sameNote) || b.quickRuns * lookSeconds < steadyFor)
             continue;
 
         if (b.tone > settings.highHz * (1.0 + 0.5 * sameNote))
@@ -315,6 +339,11 @@ void NoteFinder::look() noexcept
 
         if (rootHz <= 0.0 || b.tone < rootHz * (1.0 - 1.3 * sameNote))
         {
+            // A lower note taking the bass from one that is held is judged on the slower steadiness too: a ringing
+            // low string shaken by the next strum must not snatch the bass back (27 Dec 2026). From nothing, the quick one.
+            if (rootHz > 0.0 && b.steadyRuns * lookSeconds < steadyFor)
+                continue;
+
             // Change (Tom, 26 Dec 2026): a lower string caught by accident on a strum of the chord in hand is weak against
             // the bass note still ringing; one picked on purpose is strong. So once the bass has settled on its note, and only
             // while that note is still sounding, a lower note takes the bass only if it is no more than 3 dB a step of Change
@@ -334,6 +363,11 @@ void NoteFinder::look() noexcept
         }
 
         if (b.tone <= rootHz * (1.0 + 1.3 * sameNote))
+            continue;
+
+        // A higher note taking over a held one is still judged on the slower steadiness (30 ms): it keeps
+        // a note picked over a ringing bass from taking it before it has settled.
+        if (b.steadyRuns * lookSeconds < steadyFor)
             continue;
 
         // Stay: a new chord strummed over a low string that still rings takes the bass at once, with no wait
@@ -376,7 +410,7 @@ void NoteFinder::look() noexcept
         {
             beforeHz = lower && rootHz > 0.0 ? rootHz : 0.0;
             sinceBefore = 0;
-            rootHz = takenHz = wantHz;
+            rootHz = takenHz = settleFromHz = wantHz;
             rootPeak = rootLevelWas = rootSlow = levelAt (rootHz, sameNote);
             diedHz = 0.0;
             rootStopped = false;
@@ -453,6 +487,10 @@ void HarmonicComb::prepare (double innerRate)
     narrowCoeff = 1.0 - std::exp (-(8.0 / rate) / narrowSeconds);
     heldCoeff = 1.0 - std::exp (-1.0 / (heldBackSeconds * rate));
     ownHolds = std::exp (-(8.0 / rate) / ownHoldSeconds);
+    firstLagCoeff = 1.0 - std::exp (-(8.0 / rate) / 0.020);
+    slowSizeCoeff = 1.0 - std::exp (-(8.0 / rate) / ringSlow);
+    ringFall = std::pow (10.0, -ringFallDb / 20.0 * (8.0 / rate) / 0.5);
+    ringGlide = 1.0 - std::exp (-(8.0 / rate) / 0.010);
     reset();
 }
 
@@ -461,7 +499,10 @@ void HarmonicComb::reset() noexcept
     for (auto& t : teeth)
         t = Tooth();
 
-    f0 = wantHz = gain = gainTo = own = 0.0;
+    f0 = wantHz = gain = gainTo = own = t0Was = 0.0;
+    ringing = false;
+    ringLevel = 1.0;
+    learn = 0;
     width = wideHz;
     tick = 0;
 }
@@ -491,7 +532,20 @@ void HarmonicComb::aim (double noteHz, bool fresh, bool heardNow) noexcept
 {
     if (noteHz <= 0.0)
     {
-        gainTo = 0.0;
+        if (ringing)
+            keepRinging();
+        else
+            gainTo = 0.0;
+        return;
+    }
+
+    if (ringing && (fresh || f0 <= 0.0 || std::abs (noteHz / f0 - 1.0) > 0.03))
+        ringing = false;
+
+    if (ringing)
+    {
+        gainTo = heardNow ? 1.0 : 0.0;
+        keepRinging();
         return;
     }
 
@@ -504,9 +558,13 @@ void HarmonicComb::aim (double noteHz, bool fresh, bool heardNow) noexcept
         tune();
         width = wideHz;
         own = 0.0;
+        learn = (int) (learnSeconds * rate / 8.0);
     }
     else if (fresh)
+    {
         width = wideHz;
+        learn = (int) (learnSeconds * rate / 8.0);
+    }
 
     width += narrowCoeff * (narrowHz - width);
 
@@ -517,6 +575,12 @@ void HarmonicComb::aim (double noteHz, bool fresh, bool heardNow) noexcept
     // What every harmonic is held against (Clean): the note's own first harmonic, which only the low string makes.
     // It is let down slowly, so the bass does not drop out when the low string is stopped a moment before the
     // rest of the chord, or dips for an instant: it fades as a held bass note would.
+    // The first harmonic jumping is the low string struck again: its harmonics may grow with it.
+    const double t0 = std::sqrt (std::norm (teeth[0].a2));
+    if (t0Was > 0.0 && t0 > firstJump * t0Was)
+        learn = std::max (learn, (int) (learnSeconds * rate / 8.0));
+    t0Was += firstLagCoeff * (t0 - t0Was);
+
     own = std::max (std::sqrt (std::norm (teeth[0].a2)), own * ownHolds);
     const double first = own;
 
@@ -528,11 +592,19 @@ void HarmonicComb::aim (double noteHz, bool fresh, bool heardNow) noexcept
 
         const double h = k + 1.0;
         const double amp = std::norm (t.a2);
+        t.slowSize += slowSizeCoeff * (std::sqrt (amp) - t.slowSize);
 
         if (t.most > 0.0)
         {
             const double size = std::sqrt (amp);
             t.heldTo = size > t.most * first ? t.most * first / size : 1.0;
+        }
+
+        if (k > 0)
+        {
+            const double r = t0 > tiny ? std::sqrt (amp) / t0 : 0.0;
+            t.ratio = learn > 0 || t.ratio <= 0.0 ? r : std::min (r, t.ratio * ratioRoom);
+            t.cap = learn <= 0 && r > ratioHead * t.ratio ? std::max (ratioFloor, ratioHead * t.ratio / r) : 1.0;
         }
 
         if (amp > tiny)
@@ -551,8 +623,38 @@ void HarmonicComb::aim (double noteHz, bool fresh, bool heardNow) noexcept
         t.coeff = 1.0 - std::exp (-2.0 * pi * (width + perHarmonic * t.hz) / rate);
     }
 
+    if (learn > 0)
+        --learn;
+
     if (weight > 0.0)
         f0 = std::clamp (f0 + 0.01 * (sum / weight - f0), wantHz * 0.975, wantHz * 1.025);
+}
+
+void HarmonicComb::ringOn() noexcept
+{
+    if (ringing || f0 <= 0.0)
+        return;
+    ringing = true;
+    ringLevel = 1.0;
+    for (auto& t : teeth)
+        t.ringTo = std::max (t.slowSize, std::sqrt (std::norm (t.a2)));
+}
+
+void HarmonicComb::keepRinging() noexcept
+{
+    // Each tooth glides to its ring size (from where the stopped string left it) and the whole falls together.
+    ringLevel *= ringFall;
+    for (auto& t : teeth)
+    {
+        if (! t.on)
+            continue;
+        const double size = std::sqrt (std::norm (t.a2));
+        const double want = t.ringTo * ringLevel;
+        const double next = size + ringGlide * (want - size);
+        t.a2 = size > tiny ? t.a2 * (next / size) : cd (next, 0.0);
+        t.a1 = t.a2;
+        t.was = t.a2;
+    }
 }
 
 double HarmonicComb::run (double x) noexcept
@@ -565,13 +667,16 @@ double HarmonicComb::run (double x) noexcept
             continue;
 
         t.osc *= t.step;
-        const cd u = x * std::conj (t.osc);
-        t.a1 += t.coeff * (u - t.a1);
-        t.a2 += t.coeff * (t.a1 - t.a2);
-        t.turn += 0.02 * (t.a2 * std::conj (t.was) - t.turn);
-        t.was = t.a2;
+        if (! ringing)
+        {
+            const cd u = x * std::conj (t.osc);
+            t.a1 += t.coeff * (u - t.a1);
+            t.a2 += t.coeff * (t.a1 - t.a2);
+            t.turn += 0.02 * (t.a2 * std::conj (t.was) - t.turn);
+            t.was = t.a2;
+        }
         t.held += heldCoeff * (t.heldTo - t.held);
-        y += 2.0 * t.share * t.held * (t.a2 * t.osc).real();
+        y += 2.0 * t.share * t.held * t.cap * (t.a2 * t.osc).real();
     }
 
     if (++tick >= 4096)
@@ -591,6 +696,7 @@ void LowestNote::prepare (double sampleRate)
     step = std::clamp ((int) std::lround (sampleRate / innerRateWanted), 1, mostStep);
     perStep = 1.0 / step;
     finder.prepare (sampleRate / step);
+    ringMostLooks = std::max (1, (int) (ringLongest * sampleRate / step / lookEvery));
     for (auto& c : combs)
         c.prepare (sampleRate / step);
     reset();
@@ -635,6 +741,29 @@ void LowestNote::process (const float* in, float* out, int numSamples) noexcept
             {
                 looks = 0;
                 const double note = finder.noteHz(), coming = finder.comingHz();
+
+                // Ring on: the held string stopped while the guitar plays on. Never past the guitar stopping, never longer than ringLongest.
+                auto& h = combs[(size_t) heard];
+                if (finder.stopping() && finder.playing() && ! h.isRinging())
+                {
+                    h.ringOn();
+                    ringHz = note;
+                    ringLooks = 0;
+                }
+                if (h.isRinging())
+                {
+                    ++ringLooks;
+                    if (! finder.playing() || ringLooks > ringMostLooks
+                        || (note > 0.0 && std::abs (note / ringHz - 1.0) > 0.03))
+                    {
+                        h.ringOff();
+                        if (note <= 0.0 || std::abs (note / ringHz - 1.0) > 0.03)
+                            h.aim (0.0, false);
+                    }
+                    // Still held and no longer falling: it was a dip, not a stop. The comb listens again.
+                    else if (note > 0.0 && ! finder.stopping())
+                        h.ringOff();
+                }
 
                 // The note the spare comb is ready on has been taken: it is heard now, and the other one fades out.
                 if (note > 0.0 && readyHz > 0.0 && std::abs (note / readyHz - 1.0) < 0.03
