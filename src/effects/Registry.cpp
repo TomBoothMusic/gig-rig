@@ -149,7 +149,7 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<Bass9>(); }, bass9Checks },
         { "chordbass", "Chord bass (lowest note)", "Bass", "One bass note under a strummed chord: the same bass as the Bass9 copy, made only from the lowest note you play. Low and High set which notes it follows.",
           [] { return std::make_unique<ChordBass>(); }, chordBassChecks },
-        { "noisesnare", "Noise snare", "Acoustic", "A short, quiet burst of noise under muted-string hits, for a snare feel in percussive playing and loops. Strums and notes pass untouched. Sens sets how dead a hit must be.",
+        { "noisesnare", "Noise snare", "Acoustic", "A short, quiet burst of noise under muted-string hits, for a snare feel in percussive playing and loops. The burst starts at once and a strum keeps only a faint touch (Early off: none). Sens sets how dead a hit must be. Fast: every hit at once, for snare-drum bars.",
           [] { return std::make_unique<NoiseSnare>(); }, noiseSnareChecks },
         // The fuller reverb and delay (Tom's wanted-later list, 18 Dec 2026): made for the mixer's four effect slots.
         { "hall",        "Hall reverb",   "Time", "The full studio reverb: early reflections, a dense wobbling tail, its own low and high decay. Hall, Chamber or Church, any size. Best in the mixer.",

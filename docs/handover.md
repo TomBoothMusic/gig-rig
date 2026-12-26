@@ -610,9 +610,10 @@ every act, the Bass chain stays off** (the BASS switch brings it in). Owed: his 
   so a new effect's picture needs no new controller program. Trap: the controller keeps them in about 90 kB of DMAMEM; the
   whole set is 1,097 shapes against room for 3,072. `docs/switch-screens.md`, "The gear pictures".
 - **The harmony's key from the board** (PR 207 = build 513): hold a harmony switch and turn SONG. Untried by Tom.
-- **The noise snare** (17 Dec, effect `noisesnare`): a burst of noise under muted hits on the acoustic. Tuned on Tom's
-  strumming takes and on made-up muted hits only: **it needs a test take of his real muted hits before any more tuning**, and
-  his ears on how late the burst is (20 to 30 ms after the slap, by design). `docs/effects.md`, "The noise snare".
+- **The noise snare** (17 Dec, effect `noisesnare`): a burst of noise under muted hits on the acoustic. Tom recorded his real
+  muted hits on 26 Dec (the take is on the W1 only, `Recordings/2026-12-26 00-19-04`; judge changes on it there with
+  `tools/take_bench`). Same day: **Fast** (every hit at once, for snare-drum bars) and **Early** (on to start: the burst starts at
+  once and is faded for a strum), both chosen by Tom by ear from files made on the rig. `docs/effects.md`, "The noise snare".
 - **One switch screen on the bench showed no picture** (backlight on). PR 199 = build 491 re-sends the screen's start-up
   slowly and adds `teensy-load.sh finder`; Tom's retest is owed. Until a screen draws, nothing about the screens is proven.
 - **Loading the Teensy from the W1 works** (`linux/teensy-load.sh`, 16 Dec; the first write can fail, a retry works; the

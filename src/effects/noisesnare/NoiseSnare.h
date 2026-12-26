@@ -114,6 +114,60 @@ namespace noisesnare
         int growLeft = 0, quietLeft = 0, growSamples = 0, gapSamples = 0;
         std::atomic<std::uint32_t> heardCount { 0 };
     };
+
+    /** The early start (Tom, 26 Dec 2026: start the burst at once, then taper it once it is known to be a strum;
+        the old wait of about 48 ms sounded "like two distinct sounds, almost a flam"). With Fast off and Early on
+        the burst no longer waits for MutedHits: it starts the moment the hand lands, as FastHits would, but
+        softer, and MutedHits, running beside it as before, decides what happens next. A muted hit takes the
+        burst up to its full level; anything MutedHits has not called muted 58 ms after the start (a strum, a
+        picked note) is pulled down quickly, so a strum keeps only a faint touch of noise (Tom: fine, even good
+        with the kick, "as long as it's not loud").
+
+        The rule is the one Tom heard and picked on his own take (the listening file "7 Leave-on, starts at once,
+        softer", made on the W1 26 Dec 2026; he heard "a single hit" with "much better latency"):
+          - fire: the strings' part (400 Hz to 5 kHz, a peak follower falling over 4 ms) jumps to 3 times where it
+            lately sat (up over 12 ms, down over 40 ms), over -70 dB, and the whole sound has reached Thresh;
+            then nothing new for 60 ms.
+          - for 20 ms the aim is the hit's loudest sample so far, already decayed along the Decay curve, cut by
+            up to 12 dB when the strings' part rose little over where it sat (all 12 dB at a 14 dB rise or less,
+            none at 24 dB or more): strings already ringing rise less than a slap onto quiet strings.
+          - the burst fades up to its aim over 15 ms (one hit, not a flam, and no click).
+          - MutedHits' answer takes over (decayed by the time since the start, if that was under 120 ms).
+          - not called muted 58 ms after the start: the burst falls with an extra 10 ms time constant until it
+            is 60 dB under the hit.
+        On Tom's take: the noise is 20 dB under full after a median 6 ms (was 48), at half height after 14 ms;
+        ringing strokes louder than -15 dB 36 of 110.
+
+        Memory is taken in prepare() only; a handful of sums per sample. */
+    class EarlyStart
+    {
+    public:
+        void prepare (double sampleRate);
+        void clear() noexcept;
+        void set (double threshDb, double decaySeconds) noexcept;
+
+        /** One sample of the guitar, and what MutedHits returned for that same sample. Returns the burst's
+            gain against the hit (1 = as loud as the hit's loudest sample), before Level. */
+        double run (float x, float muted) noexcept;
+
+        /** Takes over a burst already sounding (gain against the hit), so switching Early never jumps. */
+        void carryOn (double g) noexcept        { gain = g; aim = 0.0; }
+        double now() const noexcept             { return gain; }
+
+        std::uint32_t heard() const noexcept    { return heardCount.load (std::memory_order_relaxed); }
+
+    private:
+        Biquad lowCut, highCut;
+        double env = 0.0, before = 0.0, wide = 0.0, best = 0.0, was = 0.0, highest = 0.0, decaySince = 0.0;
+        double gain = 0.0, aim = 0.0;
+        double envDown = 0.0, wideDown = 0.0, beforeUp = 0.0, beforeDown = 0.0, thresh = 0.0, decay = 0.0, pull = 0.0;
+        double rate = 48000.0;
+        int since = never, quietSamples = 0, growSamples = 0, waitSamples = 0, confirmSamples = 0;
+        double rampSamples = 1.0;
+        bool called = true;
+        std::atomic<std::uint32_t> heardCount { 0 };
+        static constexpr int never = 1 << 30;
+    };
 }
 
 /** "noisesnare": a short, quiet burst of white noise under muted-string hits (Tom's idea,
@@ -121,8 +175,9 @@ namespace noisesnare
     slap gets a little of a snare's rattle without a snare sample. Subtle on purpose.
 
     The guitar itself passes through untouched, to the last sample, and with no delay; the noise
-    is only ever added on top. A strum, a picked note or a ringing chord adds nothing (see
-    MutedHits above for how they are told apart). A harder hit gives a louder burst.
+    is only ever added on top. With Early off a strum, a picked note or a ringing chord adds nothing (see
+    MutedHits above for how they are told apart); with Early on they get only a faint, short touch. A harder
+    hit gives a louder burst.
 
     Settings (ids are saved in presets and songs: never rename, only add at the end):
       thresh  how hard a hit must be to count at all (dB)
@@ -133,6 +188,9 @@ namespace noisesnare
       fast    a switch: off, only muted hits (the burst comes 15 to 30 ms after the slap); on, every hit at once,
               strums too (FastHits, for bars played as a snare drum)
       gap     with Fast on, the shortest time between two bursts (ms)
+      early   a switch, on to start (Tom, 26 Dec 2026): with Fast off, the burst starts at once, softer, and is
+              taken up for a muted hit or faded for a strum (EarlyStart); off, the burst waits for MutedHits and
+              a strum gets nothing, to the last sample, as every build before it
 
     Its line on the Effects tab and in the report counts the hits it heard and how many it took
     as muted, so Sens can be set from numbers and not only by ear. */
@@ -152,11 +210,13 @@ private:
     void onReset() noexcept override;
     void processChunk (float* const* ch, int numCh, int n) noexcept override;
     void setFilters();
+    void addNoise (float* const* ch, int numCh, int i, double g) noexcept;
 
-    int pThresh, pSens, pLevel, pDecay, pTone, pFast, pGap;
+    int pThresh, pSens, pLevel, pDecay, pTone, pFast, pGap, pEarly;
     noisesnare::MutedHits hits;
     noisesnare::FastHits fastHits;
-    bool fast = false;
+    noisesnare::EarlyStart earlyStart;
+    bool fast = false, early = false, noiseRunning = false;
     Biquad noiseLow, noiseHigh;
     std::uint32_t seed = 0x2545f491u;
     double gain = 0.0, aim = 0.0, riseStep = 0.0, bandScale = 1.0;
