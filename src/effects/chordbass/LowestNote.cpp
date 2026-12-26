@@ -38,7 +38,7 @@ namespace
     constexpr double companyLeast = 0.3;                    // another struck note counts from this share of the note's own level
     constexpr double bedLeast = 0.5;                        // a note still ringing counts from this share
     constexpr double backWithin = 1.0;                      // how long the note before is remembered
-    constexpr double settledAfter = 0.25;                   // Change: the bass has settled this long after its note was taken
+    constexpr double settledAfter = 0.50;                   // Change: the bass has settled this long after its note was taken
     constexpr double stoppedFall = 2.5, stoppedLag = 0.150; // a string that was stopped fell to under 1 / 2.5 of its level of 150 ms before
 
     constexpr double combTopHz = 1500.0;
