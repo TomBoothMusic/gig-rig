@@ -321,6 +321,7 @@ Every switch's job, the looper's and the effects', in one place. The words saved
 | **Switches** | The screen's button (lime). |
 | **Job** | A switch's main job: **Looper**, **FX**, **Free**, or its own (**Tuner**, **Tap**). |
 | **LOOP**, **FX** | In a tile's corner: the job is the looper's, or the effects'. |
+| **SW 1** to **SW 18** | The board look (26 Dec 2026): engraved under each small screen on the Looper and Switches screens, the switch's number on the board. The LOOP and FX tags are not drawn there (Tom, 26 Dec 2026). |
 | **Free** | Nothing is on the switch (a combo may still be). |
 | **Also** | What else the same press does. **Looper:** a looper action (a combo); **FX:** another effect. |
 | **Looper jobs wait for Try** | A looper change is not on the looper yet, because loops are recorded and trying it would clear them. |

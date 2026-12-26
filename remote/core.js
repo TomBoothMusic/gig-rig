@@ -1441,6 +1441,7 @@ function liveTick()
     drawCheckDeck (l.check);
     if (GR.strobe) GR.strobe.follow (l);
     if (GR.onLive) GR.onLive (l);
+    GR.paintTiles();
 }
 
 // ---------------------------------------------------------------- a new build on the rig (Tom, 22 Dec 2026)
@@ -1683,9 +1684,79 @@ GR.sourceSwitch = (src) => src >= 13 && src <= 30 ? (src - 13) % 9 : src === 42 
 GR.pedalViewChips = () => ! GR.rc600Here() ? null : GR.chips ([{ id: 'rc600', label: 'RC-600' }, { id: 'board', label: 'Board' }], GR.boardView() ? 'board' : 'rc600',
     (v) => { GR.ui.pedalView = v; GR.remember ('pedalView', v); GR.render(); });
 
-/** The pads of a switch page, in rows, from a tile function. */
-GR.padGrid = (tile) => h ('div', { class: 'pad-rows' + (GR.boardView() ? ' board' : '') },
-    GR.padRows().map ((row, i) => h ('div', { class: 'pads' + (GR.boardView() ? ' brow n' + row.length : i ? ' ctl' : '') }, row.map (tile))));
+/** The pads of a switch page, in rows, from a tile function. With look true (the Looper and Switches screens) the board's
+ *  switches are drawn as the board has them (GR.boardLook). */
+GR.padGrid = (tile, look) =>
+{
+    if (look && GR.boardView()) return h ('div', { class: 'pad-rows board bl-plate' },
+        GR.padRows().map ((row) => h ('div', { class: 'bl-row' }, row.map ((sw) => GR.boardLook (tile (sw), sw)))));
+    return h ('div', { class: 'pad-rows' + (GR.boardView() ? ' board' : '') },
+        GR.padRows().map ((row, i) => h ('div', { class: 'pads' + (GR.boardView() ? ' brow n' + row.length : i ? ' ctl' : '') }, row.map (tile))));
+};
+
+/** The board look (Tom, 26 Dec 2026; docs/remote.md, "The board look"): a pad made into one switch of the board, its small
+ *  screen in a black bezel, the engraved SW number under it and the footswitch under that, all one thing to tap. The small
+ *  screen shows the very tile the board's controller is sent (live `tiles`, drawn by the rig: GR.paintTiles); until one
+ *  comes (the demo, an older rig) the pad's own words stand in. The pad keeps its handlers and its state classes, which the
+ *  screens set on it as before; only its children move: the number to the label (a Switches tag is left out), the purple words
+ *  under a Switches tile to the caption, the rest into the screen. */
+GR.boardLook = (pad, sw) =>
+{
+    const win = h ('div', { class: 'bl-win' }, h ('img', { class: 'bl-tile', 'data-tile': sw, alt: '', draggable: 'false' }));
+    const lbl = h ('div', { class: 'bl-lbl' });
+    const cap = pad.classList.contains ('build') ? h ('div', { class: 'bl-cap' }) : null;
+    [...pad.childNodes].forEach ((c) =>
+    {
+        const k = c.classList ? c.classList : { contains: () => false };
+        if (k.contains ('pad-tag')) return;          // Tom, 26 Dec 2026: the number alone; the small screen already says what the switch does
+        if (k.contains ('pad-n')) lbl.append (c);
+        else if (cap && k.contains ('pad-fx')) cap.append (c);
+        else win.append (c);
+    });
+    pad.append (win, lbl, cap || '', h ('i', { class: 'bl-foot' }));
+    GR.paintTiles();
+    return pad;
+};
+
+/** Puts each switch's tile picture on the board look's small screens, both halves of a flash in turn. Cheap when nothing
+ *  changed (a comparison per screen); called on every live tick and on a short clock for the flashing. */
+GR.paintTiles = () =>
+{
+    const words = (GR.live && ! GR.demo && GR.live.tiles) || [];
+    document.querySelectorAll ('img.bl-tile').forEach ((img) =>
+    {
+        const sw = +img.dataset.tile, word = words[sw] || '', win = img.parentElement;
+        if (! word) { win.classList.remove ('tiled'); return; }
+        const [key, flash] = word.split ('~');
+        const half = flash ? Math.floor (Date.now() / (10 * +flash)) % 2 : 0;
+        const src = '/api/tile?sw=' + sw + '&f=' + half + '&k=' + key;
+        if (img.dataset.src === src) return;
+        img.dataset.src = src;
+        img.onload = () => win.classList.add ('tiled');
+        img.onerror = () => win.classList.remove ('tiled');
+        img.src = src;
+    });
+};
+
+/** Sizes the board look to the room it has: the small screens as big as the width allows, and small enough that the three
+ *  rows fit above the bottom of the screen (or the tabs along it), as the mock-ups Tom approved on 26 Dec 2026. */
+GR.fitBoardLook = () =>
+{
+    const plate = document.querySelector ('.bl-plate');
+    if (! plate) return;
+    const box = plate.getBoundingClientRect(), tabs = document.querySelector ('.tabs');
+    const tb = tabs ? tabs.getBoundingClientRect() : null;
+    const bottom = tb && tb.top > box.top + 40 ? tb.top : window.innerHeight;
+    const sig = [box.width, box.top, bottom].map (Math.round).join (',');
+    if (plate.dataset.fit === sig) return;
+    plate.dataset.fit = sig;
+    const caps = !! plate.querySelector ('.bl-cap');
+    const room = bottom - box.top - 10 - 2 * 8 - 2 * 10;        // the plate's own padding and the gaps between the rows
+    const scr = Math.max (40, Math.floor (Math.min ((box.width - 12) / 6 * .8, room / 3 / (caps ? 2.05 : 1.75))));
+    plate.style.setProperty ('--scr', scr + 'px');
+};
+
+setInterval (() => { if (document.querySelector ('img.bl-tile')) { GR.paintTiles(); GR.fitBoardLook(); } }, 60);
 
 /** What the board's SW 8, SW 9 and SW 18 do when nothing else is on them (MainComponent): "Tuner", "Tap", "Page"; else ''. */
 GR.ownJob = (sw) => sw === 11 ? 'Tuner' : sw === 12 ? 'Tap' : sw === 17 ? 'Page' : sw === 9 && GR.bassSwitchOn() ? 'Bass' : '';

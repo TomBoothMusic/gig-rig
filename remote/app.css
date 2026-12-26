@@ -2160,3 +2160,51 @@ html:not(.book-full) .bk-bar { padding-top: 6px; }
 /* One of Tom's own banks showing a monitor's or fill's sends (21 Dec 2026): its outputs, the FOH fader and Bluetooth are still
    their own levels, so they keep the main mix's colour and never read as a send. */
 .strips.v-mon .strip.master, .strips.v-fill .strip.master, .strips.v-fx .strip.master, .strips.v-fx .strip.fxret, .strips:not(.v-main) .strip.bt { --view: var(--accent); }
+
+/* ---------------------------------------------------------------- the board look (Tom, 26 Dec 2026; docs/remote.md, "The board look")
+   The Looper and Switches screens draw each of the board's switches as the board has it: its small screen in a black bezel (the
+   very tile the controller is sent, or the pad's words until one comes), the engraved SW number, the footswitch. --scr (the small
+   screen's side) is set by GR.fitBoardLook. Looks only. */
+#main .bl-plate { --scr: 96px; display: flex; flex-direction: column; justify-content: space-around; gap: 8px; padding: 10px 6px;
+  border-radius: 14px; border: 1px solid #000;
+  background: radial-gradient(120% 90% at 30% 0%, #3a3d42 0%, #26282c 45%, #1a1b1e 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), inset 0 -2px 6px rgba(0,0,0,.6), 0 4px 14px rgba(0,0,0,.5); }
+html.rail #main .looper-pads .bl-plate { flex: 1 1 auto; min-height: 0; }
+#main .bl-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); justify-items: center; align-items: start; }
+#main .bl-plate .pad { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: calc(var(--scr) * .06);
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; position: relative; min-width: 0; }
+#main .bl-plate .pad.idle { opacity: 1; }
+#main .bl-win { --c: #2c2f33; position: relative; width: var(--scr); height: var(--scr); box-sizing: border-box; padding: calc(var(--scr) * .045);
+  border-radius: calc(var(--scr) * .06); background: #050506; overflow: hidden;
+  box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #2c2f33, 0 1px 0 rgba(255,255,255,.07);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #fff; }
+#main .bl-win img.bl-tile { display: none; position: absolute; inset: calc(var(--scr) * .045); width: calc(100% - var(--scr) * .09); height: calc(100% - var(--scr) * .09);
+  border-radius: 2px; pointer-events: none; -webkit-user-drag: none; }
+#main .bl-win.tiled img.bl-tile { display: block; }
+#main .bl-win.tiled > :not(img) { visibility: hidden; }
+/* the pad's own words, until the rig sends its tiles (the demo): in the screen, on the state's colour */
+#main .bl-win > .pad-who, #main .bl-win > .pad-fn, #main .bl-win > .pad-fx { position: relative; z-index: 1; max-width: 100%; }
+#main .bl-win > .pad-fn { font-size: calc(var(--scr) * .15); line-height: 1.1; }
+#main .bl-win > .pad-who { font-size: calc(var(--scr) * .1); min-height: 0; color: #e6e8ea; }
+#main .bl-win > .pad-fx { font-size: max(8px, calc(var(--scr) * .095)); }
+#main .bl-win::before { content: ''; position: absolute; inset: calc(var(--scr) * .045); border-radius: 2px; background: var(--bl, transparent);
+  box-shadow: inset 0 0 0 calc(var(--scr) * .04) var(--blb, transparent); }
+#main .bl-plate .pad.rec .bl-win { --bl: #d42222; } .bl-plate .pad.play .bl-win, .bl-plate .pad.stopping .bl-win { --bl: #17a34a; }
+#main .bl-plate .pad.dub .bl-win, #main .bl-plate .pad.armed .bl-win { --bl: #f2c200; } .bl-plate .pad.stopped .bl-win { --bl: #a51c1c; }
+#main .bl-plate .pad.empty .bl-win { --bl: #1d5fd6; }
+#main .bl-plate .pad.tinted .bl-win { --blb: var(--hue); }
+#main .bl-plate .pad.idle .bl-win { --bl: #3a3d41; color: #aeb4ba; }
+#main .bl-plate .pad.dub .bl-win:not(.tiled), #main .bl-plate .pad.armed .bl-win:not(.tiled) { color: #111; }
+#main .bl-lbl { font: 700 max(8px, calc(var(--scr) * .1))/1 Inter, system-ui, sans-serif; letter-spacing: .06em; color: #e9ebee; white-space: nowrap;
+  max-width: calc(var(--scr) * 1.25); overflow: hidden; text-overflow: ellipsis; display: flex; gap: .4em; }
+#main .bl-lbl > * { all: unset; }
+#main .bl-cap { font: 600 max(8px, calc(var(--scr) * .095))/1.15 Inter, system-ui, sans-serif; text-align: center; max-width: calc(var(--scr) * 1.2); min-height: 1.15em; }
+#main .bl-cap > .pad-fx { font-size: inherit; -webkit-line-clamp: 1; line-clamp: 1; }
+#main .bl-foot { width: calc(var(--scr) * .42); height: calc(var(--scr) * .42); border-radius: 50%; position: relative;
+  background: radial-gradient(circle at 50% 50%, #6d737a 0 58%, #2b2e32 60% 66%, #9aa1a8 68% 100%);
+  box-shadow: 0 0 0 1px #000, 0 3px 5px rgba(0,0,0,.6); transition: transform .06s; }
+#main .bl-foot::after { content: ''; position: absolute; inset: 22%; border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #f4f6f8 0%, #c3c9cf 35%, #80878e 80%, #5b6167 100%); box-shadow: 0 1px 2px rgba(0,0,0,.7); }
+/* pressed (a tap, or a foot on the real switch): the footswitch goes down and the screen is outlined in the page's accent */
+#main .bl-plate .pad.down .bl-foot, #main .bl-plate .pad.foot .bl-foot { transform: scale(.9); box-shadow: 0 0 0 1px #000, 0 0 0 3px var(--accent); }
+#main .bl-plate .pad.down .bl-win, #main .bl-plate .pad.foot .bl-win, #main .bl-plate .pad.stepped .bl-win { box-shadow: 0 0 0 2px var(--accent); }

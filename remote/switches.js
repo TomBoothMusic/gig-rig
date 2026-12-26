@@ -145,7 +145,7 @@ function board (root, d)
             h ('div', { class: 'row' }, GR.feetChip(), GR.pedalViewChips())),
         GR.looperOff() ? null : GR.chips ([{ id: 0, label: 'Bank 1' }, { id: 1, label: 'Bank 2' }], bank(), (x) => { GR.ui.buildBank = x; GR.render(); }),
         GR.looperOff() ? null : (GR.state.looperDangers || []).map ((t) => h ('p', { class: 'hint warn', text: t })),
-        h ('div', { class: 'build-switches' }, GR.padGrid ((sw) => tile (d, bank(), sw))));
+        h ('div', { class: 'build-switches' }, GR.padGrid ((sw) => tile (d, bank(), sw), true)));
 }
 
 // ---------------------------------------------------------------- one switch

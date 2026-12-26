@@ -417,6 +417,7 @@ the name; an act without it leaves the layout alone and the track records silenc
 place (`remote/switches.js`, its own button on the rail). It has no orders of its own: the looper half is Build's draft (`GR.loopKit`), the effects half
 the switch rows (`GR.fxSwKit`); Build's and Effects' own Switches pages are gone. **A looper change is tried at once only while no loop is
 recorded; Save writes the effect rows before the layout** (a layout save that was not tried loads the song again).
+**The board look** (Tom, 26 Dec 2026; `docs/remote.md`, "The board look"): the Looper and Switches screens draw the board's switches as the board has them (small screen, engraved SW number, footswitch), each small screen the very tile the controller is sent (live `tiles`, `/api/tile`, `RemoteApi::liveTiles`); looks only, and the demo shows the pad's words in its place.
 **The board's screen** (Tom's decision, 1 Dec 2026): the board's 8 inch screen shows this same page full screen
 (`linux/board-screen.sh`, `?board`), and a landscape tablet is the same layout. New screens are built in the page first,
 landscape first; the laptop tabs are for set-up and testing. Landscape at 900 points or wider puts the screens' buttons
