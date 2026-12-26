@@ -676,14 +676,32 @@ made-up muted hits; not heard by Tom, and not tuned on his own muted hits, until
   string (the kick pad's bounce guard, longer). **It fires on strums and picked notes too**: that is the price,
   and why it is a switch. Fast off is the finder above, sample for sample, whatever Gap says (a check). Checks:
   the eight made-up hits each start their burst within 3.5 ms and a harder hit is louder; a roll over 40 ms is
-  one burst; two hits 90 ms apart are two at Gap 60, one at Gap 120; a chord and a low note left ringing fire once each. **Not heard by Tom and not run on his take
-  until he says so.**
+  one burst; two hits 90 ms apart are two at Gap 60, one at Gap 120; a chord and a low note left ringing fire once each. On Tom's take
+  (measured on the rig): 67 of 73 muted hits, median 0.5 ms, no doubles, fires on 41 of 110 ringing strokes. Tom heard it 26 Dec 2026 and
+  liked it ("a bit more touch sensitive than the first try").
+- **Early** (Tom, 26 December 2026: start the burst at once and taper it once it is known to be a strum; the old
+  wait of about 50 ms sounded "like two distinct sounds, almost a flam"). A switch, **on to start**, for Fast off:
+  `noisesnare::EarlyStart` fires like FastHits (60 ms before it fires again), aims the burst at the hit's loudest
+  in its first 20 ms (already decayed along Decay) but cut by up to 12 dB when the strings' part rose little over
+  where it sat (all of it at a 14 dB rise or less, none at 24 dB or more: strings already ringing rise less than a
+  slap onto quiet strings), and fades up to that over 15 ms. MutedHits runs beside it as always: a muted hit takes
+  the burst up to its usual level; anything not called muted 58 ms after the start is pulled down with an extra
+  10 ms time constant until it is 60 dB under the hit, so a strum keeps only a faint, short touch (Tom: fine, even
+  good with the kick, "as long as it's not loud"). The rule was tried on Tom's take on the rig and he picked it by
+  ear (file 7, "a single hit", "much better latency", no downside heard): the noise 20 dB under full after a median
+  6 ms (was 48), half height after 14 ms; strokes louder than -15 dB 36 of 110. **Early off is the build of before,
+  sample for sample** (checked against build 687's code on 20 s of made-up hits and strums, both modes). Checks: each
+  made-up hit's burst a tenth of its height within 12 ms and as loud as the waiting finder's; a strum's noise 80 ms
+  on at least 15 dB under a muted hit's; on Tom's 10 Dec strumming it starts on few strokes, its loudest 18 dB or
+  more under his loudest strum; Fast on does not hear it. The other checks here are the waiting finder's and run
+  with Early off.
 - Settings (ids never change; add new ones at the end): `thresh` (**Thresh**, dB: a hit whose loudest
   sample is under this is ignored), `sens` (**Sens**, 0 to 10: how readily a hit counts as muted),
   `level` (**Level**, dB: the burst against the hit; a harder hit gives a louder burst), `decay`
   (**Decay**, ms: the burst is 30 dB down after this long), `tone` (**Tone**, 0 to 10: a band from
   300 Hz to 1.5 kHz at one end, 900 Hz to 12 kHz at the other, as loud at both), `fast` (**Fast**, a switch:
-  every hit at once, strums too), `gap` (**Gap**, ms, 30 to 200: with Fast on, the shortest time between bursts).
+  every hit at once, strums too), `gap` (**Gap**, ms, 30 to 200: with Fast on, the shortest time between bursts), `early` (**Early**, a
+  switch, on to start: with Fast off, the burst starts at once and is taken up or faded).
 - **Its line in the report** ("This effect: hits heard 41, taken as muted 12", on the Effects tab with
   the effect chosen) counts hits at or over Thresh since the chain was loaded, and how many were
   taken as muted. Tom sets Sens from it: play eight strums and eight slaps and read the two numbers.

@@ -521,9 +521,13 @@ effect `noisesnare` adds a short, quiet burst of white noise under a muted-strin
 note or a ringing chord must get nothing added, to the last sample** (checks, on the made-up guitar and on 26 s of Tom's own strumming). `noisesnare::MutedHits`
 tells a muted hit from a strum by how the sound dies (the strings' part averaged over 13 ms, one swing of his low string: anything quicker fires on strums), so the
 burst starts 20 to 30 ms after the slap, by design. Its muted hits are made up: **ask Tom for a test take of his real ones and judge every change on it.** Its line
-in the report counts hits heard and hits taken as muted. Ids `thresh`, `sens`, `level`, `decay`, `tone`, `fast`, `gap`: never rename, only add at the end.
+in the report counts hits heard and hits taken as muted. Ids `thresh`, `sens`, `level`, `decay`, `tone`, `fast`, `gap`, `early`: never rename, only add at the end.
 **Fast** (Tom, 26 Dec 2026; `noisesnare::FastHits`): a switch for bars played as a snare drum, a burst within a few ms of every hit, strums too,
 then nothing for **Gap** ms; **Fast off must be the finder of before, sample for sample** (a check).
+**Early** (Tom, 26 Dec 2026, picked by ear on his take; `noisesnare::EarlyStart`): a switch, **on to start**, for Fast off: the burst
+starts at once, softer, MutedHits beside it takes a muted hit up to full and a strum is faded after 58 ms, so a strum keeps a faint,
+short touch (Tom's choice; the "nothing on a strum, to the last sample" checks run with Early off). **Early off must be the build of
+before, sample for sample.**
 
 **Dynamic EQ, the hall reverb and the studio delay** (18 Dec 2026, Tom's wanted-later list; **not heard by Tom until he says so**; `docs/mixer.md`,
 "Dynamic EQ" and "The fuller reverb and delay"; `docs/effects.md`, "The hall reverb and the studio delay"): each bell of `mixeq` has `bNthr`, `bNrng`,

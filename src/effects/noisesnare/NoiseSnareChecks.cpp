@@ -51,9 +51,11 @@ namespace
         return bass9::made::played (notes, seconds, true);
     }
 
+    /** The noise snare with Early OFF unless the settings say otherwise: most checks here are the waiting finder's own. */
     std::unique_ptr<Effect> snare (std::initializer_list<std::pair<const char*, float>> settings = {})
     {
         auto fx = makeEffect ("noisesnare");
+        fx->setParam ("early", 0.0f);
         for (const auto& [id, v] : settings)
             fx->setParam (id, v);
         fx->prepare (rate, 64);
@@ -158,6 +160,7 @@ namespace
     std::uint32_t heard (const Effect& fx)  { return countIn (fx.status(), "hits heard "); }
     std::uint32_t taken (const Effect& fx)  { return countIn (fx.status(), "taken as muted "); }
     std::uint32_t quick (const Effect& fx)  { return countIn (fx.status(), "fast hits "); }
+    std::uint32_t starts (const Effect& fx) { return countIn (fx.status(), "early starts "); }
 }
 
 void noiseSnareChecks (const Check& check)
@@ -440,6 +443,87 @@ void noiseSnareChecks (const Check& check)
         auto plain = snare(), turned = snare ({ { "gap", 150.0f } });
         const auto a = added (*plain, slaps), b = added (*turned, slaps);
         check (a == b && quick (*plain) == 0, name + "with Fast off, Gap changes nothing and no fast hit is counted");
+    }
+
+    // ---- Early (Tom, 26 Dec 2026): the burst starts at once, softer, and is taken up for a muted hit or faded for a strum ----
+    {
+        auto fx = snare ({ { "early", 1.0f } }), waiting = snare();
+        const auto a = added (*fx, slaps), w = added (*waiting, slaps);
+
+        bool each = true;
+        double latest = 0.0, worstLevel = 0.0;
+        for (int h = 0; h < 8; ++h)
+        {
+            const size_t hit = at (hitAt[h]);
+            const float top = peakOf (a, hit, hit + at (0.1));
+            size_t first = hit;
+            while (first < hit + at (0.1) && std::abs (a[first]) < 0.1f * top)
+                ++first;
+            const double wait = ((double) first - (double) hit) / rate;
+            each = each && top > 0.0f && wait < 0.1;
+            latest = std::max (latest, wait);
+            worstLevel = std::max (worstLevel, std::abs (db (top / peakOf (w, hit, hit + at (0.1)))));
+        }
+
+        check (each && taken (*fx) == 8 && starts (*fx) == 8 && nothingAdded (a, 0, at (hitAt[0])),
+               name + "Early: each of the eight muted hits starts its burst at once and is taken as muted (" + fx->status() + ")");
+        check (latest < 0.012, name + "Early: every burst is a tenth of its height within 12 ms of the hit (latest " + num (latest * 1000.0, 1)
+                                   + " ms; waiting for the finder it is 15 to 35 ms)");
+        check (worstLevel < 3.0, name + "Early: a muted hit's burst is as loud as when it waits for the finder (" + num (worstLevel, 1) + " dB apart at most)");
+
+        const double strong = rmsOf (a, at (2.03), at (2.07)), weak = rmsOf (a, at (1.28), at (1.32));
+        check (std::abs (db (strong / weak) - 9.5) < 3.0, name + "Early: a hit played 9.5 dB harder gets a burst " + num (db (strong / weak)) + " dB louder");
+    }
+
+    {
+        // It comes in over 15 ms: one hit and not a flam, and no click.
+        auto fx = snare ({ { "early", 1.0f } });
+        const auto a = added (*fx, single);
+        const size_t began = firstAdded (a, 0);
+        const float top = peakOf (a, began, began + at (0.05));
+        check (began < a.size() && peakOf (a, began, began + at (0.002)) < 0.35f * top && nothingAdded (a, began + at (0.6)),
+               name + "Early: the burst fades in, it does not start with a step, and 0.6 s on nothing is added any more");
+    }
+
+    {
+        // Strums, picked notes and Tom's own strumming: only a faint touch, and gone soon after.
+        std::vector<Played> notes;
+        strum (notes, 0.3, 1.2);
+        strum (notes, 1.3, 2.2, 0.08);
+        notes.push_back ({ 2.4, 82.41, 0.15, 3.2 });
+        strum (notes, 4.0, 5.5);
+        const auto in = guitar (notes, 6.0);
+
+        // A muted hit as hard as the loudest strum, for scale.
+        std::vector<Played> slap;
+        mutedHit (slap, 0.3, 0.08);
+        auto ref = snare ({ { "early", 1.0f } });
+        auto fx = snare ({ { "early", 1.0f } });
+        const auto a = added (*fx, in);
+        const auto hitNoise = added (*ref, guitar (slap, 1.0));
+        // From 80 ms on a strum's noise has been pulled down; a muted hit's burst runs out at Decay.
+        double worst = -200.0;
+        for (double t : { 0.3, 1.3, 2.4, 4.0 })
+            worst = std::max (worst, db (rmsOf (a, at (t + 0.08), at (t + 0.12)) / rmsOf (hitNoise, at (0.38), at (0.42))));
+        const bool gone = nothingAdded (a, at (4.6), at (6.0));
+        check (taken (*fx) == 0 && worst < -15.0 && gone,
+               name + "Early: strums and a picked low note get only a short touch: 80 ms on, their noise is at least " + num (-worst) + " dB under a muted hit's as hard, "
+                    + "none is taken as muted, and 0.6 s after a strum nothing is added (" + fx->status() + ")");
+
+        auto real = snare ({ { "early", 1.0f }, { "thresh", -50.0f } });
+        const auto r = added (*real, realStrumming());
+        const auto take = realStrumming();
+        const double realTop = db (peakOf (r, 0, r.size()) / peakOf (take, 0, take.size()));
+        check (taken (*real) == 0 && starts (*real) <= heard (*real) / 4 && realTop < -18.0,
+               name + "Early: on Tom's own strumming it starts on few strokes and the noise's loudest is " + num (-realTop) + " dB under his loudest strum ("
+                    + real->status() + ")");
+    }
+
+    {
+        // Fast mode does not hear the Early switch.
+        auto on = snare ({ { "fast", 1.0f }, { "early", 1.0f } }), off = snare ({ { "fast", 1.0f } });
+        const auto a = added (*on, slaps), b = added (*off, slaps);
+        check (a == b && starts (*on) == 0, name + "with Fast on, Early changes nothing");
     }
 }
 
