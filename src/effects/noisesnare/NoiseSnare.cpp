@@ -151,7 +151,7 @@ void FastHits::prepare (double sampleRate)
     wideDown = std::exp (-1.0 / (0.005 * rate));
     beforeUp = 1.0 - std::exp (-1.0 / (0.012 * rate));      // where the level lately sat: up over 12 ms, down over 40 ms, so
     beforeDown = 1.0 - std::exp (-1.0 / (0.040 * rate));    // it never sinks into the dips between a ringing string's pulses
-    growSamples = (int) (0.006 * rate);                     // how hard the hand landed: its loudest in the first 6 ms
+    growSamples = (int) (0.020 * rate);                     // how hard the hand landed: its loudest in the first 20 ms (6 ms left most of Tom's hits too quiet)
     heardCount.store (0, std::memory_order_relaxed);
     set (-36.0, 0.06);
     clear();

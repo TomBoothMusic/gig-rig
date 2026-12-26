@@ -669,7 +669,7 @@ made-up muted hits; not heard by Tom, and not tuned on his own muted hits, until
   where it lately sat (a level that rises over 12 ms and falls over 40 ms, so it never sinks into the dips between
   a ringing string's pulses: the first try, falling at once, fired about eleven times a second through every strum
   on Tom's take) and the hit has reached Thresh, so the burst starts within a millisecond or two of the
-  slap (3 ms for a hit right at Thresh). For its first 6 ms the burst keeps rising to the hit's loudest so far,
+  slap (3 ms for a hit right at Thresh). For its first 20 ms (6 ms on the first try left most of his hits too quiet) the burst keeps rising to the hit's loudest so far,
   so a hand landing across the strings sets the burst by how hard it landed. Then it hears nothing for **Gap**
   (60 ms to start: on Tom's take the shortest with no double bursts; 30 ms gave 9, his closest muted hits were
   130 ms apart): a hand rolled slowly across the strings, or a hit's own rattle, makes one burst, not one a

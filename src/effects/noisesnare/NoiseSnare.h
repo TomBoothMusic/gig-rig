@@ -89,7 +89,7 @@ namespace noisesnare
         while looping"). It does not wait to hear how a hit dies, so it also fires on strums and picked notes: Tom
         switches it on only for those bars. It fires the moment the strings' part of the sound (400 Hz to 5 kHz)
         jumps well over where it lately sat and the hit has reached the threshold, then for the next few
-        milliseconds keeps reporting the hit's loudest sample so far (the first strings of a hand landing tell how
+        milliseconds keeps reporting the hit's loudest sample so far for 20 ms (the first strings of a hand landing tell how
         hard it landed), and after that hears nothing for 'gap' seconds, so a slower hand rolling across the
         strings, or a hit's own rattle, makes one burst and not several (the kick pad's bounce guard, longer).
 
