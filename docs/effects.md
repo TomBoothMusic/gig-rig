@@ -617,7 +617,7 @@ rig (3 minutes, raw input on socket 8); it was measured on the rig with `tools/t
   0.4 s stretch with no bass (85.4 s) where an F sharp chord was read as a G sharp, then C sharp, and one note 95 ms
   later (67.9 s). Wait median 48 ms, as before.
 - A computer whose chain was saved before this round reads Tilt 4 (a missing setting takes the effect's own).
-- **Fifth round, `change` (0 to 10, 0 to start; after `tilt`)**, Tom's idea of 26 December 2026. He heard the
+- **Fifth round, `change` (0 to 10, 8 to start since Tom heard it; after `tilt`)**, Tom's idea of 26 December 2026. He heard the
   phone page's files and found build 687 "quite an improvement, more cohesive", but the bass still jumped for a
   few seconds at one spot: strumming a C shape three times a second, his pick caught the open low E on some strums,
   about 10 dB under the chord, and the bass went to E (the 3rd) and back each time. Every existing knob cost more
@@ -635,7 +635,8 @@ rig (3 minutes, raw input on socket 8); it was measured on the rig with `tools/t
   they also lost a fresh chord's open-A root strummed 0.3 s after the note before (the bass went back up 0.9 s
   later), and 10 missed that root. With the wait at half a second, 8, 9 and 10 do only the good: the jumping and
   the short wrong note go, every other change of note is where Change 0 has it, and the two takes in the checks
-  are unchanged. Tom's pick to try: Change 8. Not heard by Tom on the rig until he says so.
+  are unchanged. Tom heard 8 on his take ("it sounds great") and made it where Change starts: a song or preset with no
+  `change=` line gets 8; 0 is the finder of before. Not played live by Tom until he says so.
 
 **The take bench** (`tools/take_bench`, 25 December 2026): `build.sh` builds it with g++ alone, so it runs on the
 rig computer, which has no cmake. `bench chord <raw.wav> id=value ...` lists every note the finder takes and its

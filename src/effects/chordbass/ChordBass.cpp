@@ -28,8 +28,9 @@ ChordBass::ChordBass()
     pStay  = addToggle ("stay", "Stay", f.stay);
     // Fourth round (25 Dec 2026): 0 is the effect as it was before it.
     pTilt  = addParam ("tilt",  "Tilt",  "dB", 0.0f, 12.0f, (float) f.tiltDb);
-    // Fifth round (26 Dec 2026): 0 is the effect as it was before it.
-    pChange = addParam ("change", "Change", "", 0.0f, 10.0f, (float) f.change);
+    // Fifth round (26 Dec 2026): 0 is the effect as it was before it. It starts at 8 (Tom, 26 Dec 2026, after
+    // hearing 8 on his chord take), so a song or preset with no change= line gets 8.
+    pChange = addParam ("change", "Change", "", 0.0f, 10.0f, 8.0f);
 }
 
 void ChordBass::onPrepare (double sampleRate, int)
