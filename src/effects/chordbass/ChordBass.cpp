@@ -1,6 +1,7 @@
 #include "ChordBass.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace gigrig::fx
 {
@@ -35,12 +36,15 @@ ChordBass::ChordBass()
 
 void ChordBass::onPrepare (double sampleRate, int)
 {
+    rate = sampleRate;
+    toneNow = -1.0f;
     lowest.prepare (sampleRate);
     machine.prepare (sampleRate);
 }
 
 void ChordBass::onReset() noexcept
 {
+    toneNow = -1.0f;
     lowest.reset();
     machine.reset();
 }
@@ -66,6 +70,20 @@ void ChordBass::processChunk (float* const* ch, int numCh, int n) noexcept
         f.change = value (pChange);
         f.quietDb = settings.gateDb;        // what the bass's own gate calls silence is no note either
         lowest.set (f);
+    }
+
+    // Tone: index 1 of the bass's own settings (CTRL 2). It glides, about 10 ms, so a jump of the knob never clicks.
+    const float toneWant = value (1);
+    if (toneNow < 0.0f)
+        toneNow = toneWant;
+    if (toneNow != toneWant || settings.tone != toneNow)
+    {
+        const float step = (float) (1.0 - std::exp (-(double) n / (0.010 * rate)));
+        toneNow += step * (toneWant - toneNow);
+        if (std::abs (toneWant - toneNow) < 1.0e-4f)
+            toneNow = toneWant;
+        settings.tone = toneNow;
+        machine.setSettings (settings);
     }
 
     // Only the lowest note played goes on to the bass machine, which is the Bass9 copy's own, untouched.

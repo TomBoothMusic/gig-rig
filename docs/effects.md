@@ -662,7 +662,9 @@ rig (3 minutes, raw input on socket 8); it was measured on the rig with `tools/t
   again still plays again. "Clean holds the upper octaves down" now holds three octaves up under -27 dB outright,
   since Clean off is held down too.
   Travis: the bass stays on the root; the thumb's quick open low string under a ringing root is not found cleanly.
-  Not heard by Tom on speakers until he says so (his phone has no low end).
+  Tone now glides to a new setting over about 10 ms inside the chord bass (the Bass9 copy's own code untouched): its
+  tone filter steps when the knob jumps, and with this round's quieter note starts that step sat just over the
+  standard click check. Not heard by Tom on speakers until he says so (his phone has no low end).
 
 **The take bench** (`tools/take_bench`, 25 December 2026): `build.sh` builds it with g++ alone, so it runs on the
 rig computer, which has no cmake. `bench chord <raw.wav> id=value ...` lists every note the finder takes and its
