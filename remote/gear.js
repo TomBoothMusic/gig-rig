@@ -614,7 +614,7 @@ const FACES =
                    [BOX ('art', X ('nine', '1'), NAME, LED),
                     BOX ('list', ...[['lowDb', 'Low'], ['lowMidDb', 'Lo Mid'], ['midDb', 'Mid'], ['brightDb', 'Bright'], ['compress', 'Comp'], ['drive', 'Drive'], ['pluck', 'Pluck'], ['gateDb', 'Gate']]
                         .map ((x) => K (x[0], 'S', x[1], { style: 'white' })))],
-                   [BOX ('list', ...[['low', 'Low'], ['high', 'High'], ['floor', 'Floor'], ['hold', 'Hold'], ['pure', 'Pure'], ['clean', 'Clean'], ['tilt', 'Tilt']].map ((x) => K (x[0], 'S', x[1], { style: 'white' })),
+                   [BOX ('list', ...[['low', 'Low'], ['high', 'High'], ['floor', 'Floor'], ['hold', 'Hold'], ['pure', 'Pure'], ['clean', 'Clean'], ['tilt', 'Tilt'], ['change', 'Change']].map ((x) => K (x[0], 'S', x[1], { style: 'white' })),
                          K ('stay', 'S', 'Stay', { w: 'bat' }))]] },
     noisesnare: { kind: 'stomp', cls: 'f-snare', knob: 'black', title: 'NOISE SNARE', sub: 'under muted hits', foot: 'metal', m: { k: 'box', n: ['sens', 'level'] },
                   lay: [[K ('thresh', 'S', 'Thresh'), K ('sens', 'L', 'Sens'), K ('level', 'L', 'Level')], [K ('decay', 'S', 'Decay'), K ('tone', 'S', 'Tone'), K ('gap', 'S', 'Gap'), K ('fast', 'S', 'Fast', { w: 'bat' }), K ('early', 'S', 'Early', { w: 'bat' })], [TITLE], [LED]] },

@@ -38,6 +38,7 @@ namespace
     constexpr double companyLeast = 0.3;                    // another struck note counts from this share of the note's own level
     constexpr double bedLeast = 0.5;                        // a note still ringing counts from this share
     constexpr double backWithin = 1.0;                      // how long the note before is remembered
+    constexpr double settledAfter = 0.50;                   // Change: the bass has settled this long after its note was taken
     constexpr double stoppedFall = 2.5, stoppedLag = 0.150; // a string that was stopped fell to under 1 / 2.5 of its level of 150 ms before
 
     constexpr double combTopHz = 1500.0;
@@ -99,7 +100,7 @@ void NoteFinder::reset() noexcept
 
     rootHz = rootPeak = rootLevelWas = rootSlow = diedHz = beforeHz = pendingHz = top = 0.0;
     sinceBefore = 0;
-    pendingRuns = goneRuns = heldRuns = phase = 0;
+    pendingRuns = goneRuns = heldRuns = phase = takenRuns = 0;
     strike = false;
 }
 
@@ -223,6 +224,7 @@ void NoteFinder::look() noexcept
         double tone = rootHz;
         rootLevel = levelAt (rootHz, sameNote, &tone);
         heldRuns = std::min (heldRuns + 1, 1 << 24);
+        takenRuns = std::min (takenRuns + 1, 1 << 24);
 
         // A held string does not change note: the reading may only settle, within a quarter tone of where it was taken.
         if (rootLevel > 0.0)
@@ -313,6 +315,19 @@ void NoteFinder::look() noexcept
 
         if (rootHz <= 0.0 || b.tone < rootHz * (1.0 - 1.3 * sameNote))
         {
+            // Change (Tom, 26 Dec 2026): a lower string caught by accident on a strum of the chord in hand is weak against
+            // the bass note still ringing; one picked on purpose is strong. So once the bass has settled on its note, and only
+            // while that note is still sounding, a lower note takes the bass only if it is no more than 3 dB a step of Change
+            // under the held note as it sounds now (Change 10: as loud; 7: 9 dB under; 5: 15 dB under). After a gap between
+            // chords, or once the held note has faded that far, nothing is held back. (Only a strike the finder hears, a jump
+            // of 1.8 times, restarts the held note's clock, and a strum over a ringing string rarely is one, so the test does
+            // not ask for the held note to have been struck again.) The two levels as heard, without Tilt: Tilt is there to
+            // let a weak root be the bass at all, and would make the caught string count 3 dB nearer. 0 = no test: the
+            // finder of before.
+            if (settings.change > 0.0 && rootHz > 0.0 && rootLevel > need && takenRuns * lookSeconds > settledAfter
+                && level < rootLevel * dbToGain (-3.0 * (10.0 - std::min (10.0, settings.change))))
+                continue;
+
             wantHz = b.tone;
             lower = true;
             break;
@@ -365,7 +380,7 @@ void NoteFinder::look() noexcept
             rootPeak = rootLevelWas = rootSlow = levelAt (rootHz, sameNote);
             diedHz = 0.0;
             rootStopped = false;
-            pendingRuns = goneRuns = heldRuns = 0;
+            pendingRuns = goneRuns = heldRuns = takenRuns = 0;
             strike = true;
         }
     }

@@ -19,6 +19,7 @@ struct FindSettings
     double clean = 0.8;                     // how closely each harmonic is held to what the low string alone gives, 0 (not at all) to 1
     bool stay = true;                       // a note picked alone above the bass note never takes the bass: only a strum or a fresh start does
     double tiltDb = 4.0;                    // dB an octave the finder favours lower notes by (its own ears only: the bass is untouched)
+    double change = 0.0;                    // 0 to 10: once the bass has settled, how strong a lower note must be to take it (0 = no test)
 };
 
 /** Finds the note. It and the comb run at the same inner rate (about 12 kHz); LowestNote below feeds them. */
@@ -60,7 +61,7 @@ private:
 
     double rootHz = 0.0, takenHz = 0.0, rootPeak = 0.0, rootLevelWas = 0.0, pendingHz = 0.0, top = 0.0, topFall = 0.0;
     double rootSlow = 0.0, slowCoeff = 0.0, slowerCoeff = 0.0, diedHz = 0.0, beforeHz = 0.0;      // Stay: the held note's level of a moment ago, and the last bass note if it only died away
-    int pendingRuns = 0, goneRuns = 0, heldRuns = 0, sinceBefore = 0;
+    int pendingRuns = 0, goneRuns = 0, heldRuns = 0, sinceBefore = 0, takenRuns = 0;   // takenRuns: looks since the note was taken (a strike does not restart it)
     bool strike = false, rootStopped = false;
 
     void look() noexcept;
