@@ -425,6 +425,17 @@ void noiseSnareChecks (const Check& check)
     }
 
     {
+        // A chord and a low note left ringing (26 Dec 2026, Tom's take: the first baseline sank between a ringing string's pulses and
+        // fired about eleven times a second through every strum): each fires once, as it is struck, and never again while it rings.
+        std::vector<Played> notes;
+        strum (notes, 0.3, 2.0);
+        notes.push_back ({ 2.3, 82.41, 0.15, 4.0 });
+        auto fx = snare ({ { "fast", 1.0f } });
+        added (*fx, guitar (notes, 4.2));
+        check (quick (*fx) == 2, name + "Fast: a strummed chord and a low note, each left ringing for nearly two seconds, fire once each (" + fx->status() + ")");
+    }
+
+    {
         // Fast off is the finder of before: the same strums and hits, the same answer, Gap turned or not.
         auto plain = snare(), turned = snare ({ { "gap", 150.0f } });
         const auto a = added (*plain, slaps), b = added (*turned, slaps);

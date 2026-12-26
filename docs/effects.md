@@ -666,7 +666,9 @@ made-up muted hits; not heard by Tom, and not tuned on his own muted hits, until
 - **Fast** (Tom, 26 December 2026: two modes, one left on that never touches chords, one switched on for the
   bars he plays the guitar as a snare drum while looping). Fast on swaps in `noisesnare::FastHits`, which does
   not wait to hear the hit die: it fires the moment the strings' part (400 Hz to 5 kHz) jumps nearly 10 dB over
-  where it lately sat and the hit has reached Thresh, so the burst starts within a millisecond or two of the
+  where it lately sat (a level that rises over 12 ms and falls over 40 ms, so it never sinks into the dips between
+  a ringing string's pulses: the first try, falling at once, fired about eleven times a second through every strum
+  on Tom's take) and the hit has reached Thresh, so the burst starts within a millisecond or two of the
   slap (3 ms for a hit right at Thresh). For its first 6 ms the burst keeps rising to the hit's loudest so far,
   so a hand landing across the strings sets the burst by how hard it landed. Then it hears nothing for **Gap**
   (60 ms to start: on Tom's take the shortest with no double bursts; 30 ms gave 9, his closest muted hits were
@@ -674,7 +676,7 @@ made-up muted hits; not heard by Tom, and not tuned on his own muted hits, until
   string (the kick pad's bounce guard, longer). **It fires on strums and picked notes too**: that is the price,
   and why it is a switch. Fast off is the finder above, sample for sample, whatever Gap says (a check). Checks:
   the eight made-up hits each start their burst within 3.5 ms and a harder hit is louder; a roll over 40 ms is
-  one burst; two hits 90 ms apart are two at Gap 60, one at Gap 120. **Not heard by Tom and not run on his take
+  one burst; two hits 90 ms apart are two at Gap 60, one at Gap 120; a chord and a low note left ringing fire once each. **Not heard by Tom and not run on his take
   until he says so.**
 - Settings (ids never change; add new ones at the end): `thresh` (**Thresh**, dB: a hit whose loudest
   sample is under this is ignored), `sens` (**Sens**, 0 to 10: how readily a hit counts as muted),

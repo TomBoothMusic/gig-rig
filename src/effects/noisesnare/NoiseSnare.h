@@ -110,7 +110,7 @@ namespace noisesnare
     private:
         Biquad lowCut, highCut;
         double env = 0.0, before = 0.0, wide = 0.0, best = 0.0;
-        double envDown = 0.0, wideDown = 0.0, beforeUp = 0.0, thresh = 0.0, rate = 48000.0;
+        double envDown = 0.0, wideDown = 0.0, beforeUp = 0.0, beforeDown = 0.0, thresh = 0.0, rate = 48000.0;
         int growLeft = 0, quietLeft = 0, growSamples = 0, gapSamples = 0;
         std::atomic<std::uint32_t> heardCount { 0 };
     };

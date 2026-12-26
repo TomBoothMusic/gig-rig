@@ -149,7 +149,8 @@ void FastHits::prepare (double sampleRate)
     highCut.lowPass (rate, 5000.0);
     envDown = std::exp (-1.0 / (0.004 * rate));             // the strings' level: up at once, down over 4 ms
     wideDown = std::exp (-1.0 / (0.005 * rate));
-    beforeUp = 1.0 - std::exp (-1.0 / (0.040 * rate));      // where the level lately sat: down at once, up over 40 ms
+    beforeUp = 1.0 - std::exp (-1.0 / (0.012 * rate));      // where the level lately sat: up over 12 ms, down over 40 ms, so
+    beforeDown = 1.0 - std::exp (-1.0 / (0.040 * rate));    // it never sinks into the dips between a ringing string's pulses
     growSamples = (int) (0.006 * rate);                     // how hard the hand landed: its loudest in the first 6 ms
     heardCount.store (0, std::memory_order_relaxed);
     set (-36.0, 0.06);
@@ -177,7 +178,8 @@ float FastHits::run (float x) noexcept
 
     const double s = std::abs (highCut.run (lowCut.run (x, 0), 0));
     env = std::max (s, env * envDown);
-    before = std::min (env, before + beforeUp * (env - before));
+    const double was = before;                  // a hit is judged against where the level sat before this sample
+    before += (env > before ? beforeUp : beforeDown) * (env - before);
     wide = std::max ((double) std::abs (x), wide * wideDown);
 
     if (growLeft > 0)
@@ -197,7 +199,7 @@ float FastHits::run (float x) noexcept
         return 0.0f;
     }
 
-    if (env > floorLevel && env > jump * before && wide >= thresh)
+    if (env > floorLevel && env > jump * was && wide >= thresh)
     {
         heardCount.fetch_add (1, std::memory_order_relaxed);
         best = wide;
