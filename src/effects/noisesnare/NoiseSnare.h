@@ -84,6 +84,36 @@ namespace noisesnare
         bool watching = false;
         std::atomic<std::uint32_t> heardCount { 0 }, takenCount { 0 };
     };
+
+    /** Fast mode's finder (Tom, 26 Dec 2026: "an effect I turn on and off while I play the guitar as a snare drum
+        while looping"). It does not wait to hear how a hit dies, so it also fires on strums and picked notes: Tom
+        switches it on only for those bars. It fires the moment the strings' part of the sound (400 Hz to 5 kHz)
+        jumps well over where it lately sat and the hit has reached the threshold, then for the next few
+        milliseconds keeps reporting the hit's loudest sample so far for 20 ms (the first strings of a hand landing tell how
+        hard it landed), and after that hears nothing for 'gap' seconds, so a slower hand rolling across the
+        strings, or a hit's own rattle, makes one burst and not several (the kick pad's bounce guard, longer).
+
+        Memory is taken in prepare() only; a handful of sums per sample. */
+    class FastHits
+    {
+    public:
+        void prepare (double sampleRate);
+        void clear() noexcept;
+        void set (double threshDb, double gapSeconds) noexcept;
+
+        /** One sample in. Returns 0, or how hard the hit is so far (linear) on the sample it fires and on each
+            sample of its first moments where it has grown louder. */
+        float run (float x) noexcept;
+
+        std::uint32_t heard() const noexcept    { return heardCount.load (std::memory_order_relaxed); }
+
+    private:
+        Biquad lowCut, highCut;
+        double env = 0.0, before = 0.0, wide = 0.0, best = 0.0;
+        double envDown = 0.0, wideDown = 0.0, beforeUp = 0.0, beforeDown = 0.0, thresh = 0.0, rate = 48000.0;
+        int growLeft = 0, quietLeft = 0, growSamples = 0, gapSamples = 0;
+        std::atomic<std::uint32_t> heardCount { 0 };
+    };
 }
 
 /** "noisesnare": a short, quiet burst of white noise under muted-string hits (Tom's idea,
@@ -100,6 +130,9 @@ namespace noisesnare
       level   the burst against the hit it sits under (dB)
       decay   how long the burst takes to die away (ms, to 30 dB down)
       tone    dark to bright
+      fast    a switch: off, only muted hits (the burst comes 15 to 30 ms after the slap); on, every hit at once,
+              strums too (FastHits, for bars played as a snare drum)
+      gap     with Fast on, the shortest time between two bursts (ms)
 
     Its line on the Effects tab and in the report counts the hits it heard and how many it took
     as muted, so Sens can be set from numbers and not only by ear. */
@@ -120,8 +153,10 @@ private:
     void processChunk (float* const* ch, int numCh, int n) noexcept override;
     void setFilters();
 
-    int pThresh, pSens, pLevel, pDecay, pTone;
+    int pThresh, pSens, pLevel, pDecay, pTone, pFast, pGap;
     noisesnare::MutedHits hits;
+    noisesnare::FastHits fastHits;
+    bool fast = false;
     Biquad noiseLow, noiseHigh;
     std::uint32_t seed = 0x2545f491u;
     double gain = 0.0, aim = 0.0, riseStep = 0.0, bandScale = 1.0;

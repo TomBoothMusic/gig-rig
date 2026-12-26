@@ -157,6 +157,7 @@ namespace
     }
     std::uint32_t heard (const Effect& fx)  { return countIn (fx.status(), "hits heard "); }
     std::uint32_t taken (const Effect& fx)  { return countIn (fx.status(), "taken as muted "); }
+    std::uint32_t quick (const Effect& fx)  { return countIn (fx.status(), "fast hits "); }
 }
 
 void noiseSnareChecks (const Check& check)
@@ -370,6 +371,75 @@ void noiseSnareChecks (const Check& check)
         const auto a = added (*fast, slaps);
         const double same = db (burst / rmsOf (a, at (2.0), at (2.2)));
         check (taken (*slow) == 8 && std::abs (same) < 2.0, name + "at 48 kHz the same eight hits are taken and the burst is as loud (" + num (same) + " dB apart)");
+    }
+
+    // ---- Fast (Tom, 26 Dec 2026): every hit at once, for bars played as a snare drum ----
+    {
+        auto fx = snare ({ { "fast", 1.0f } });
+        const auto a = added (*fx, slaps);
+        bool each = true;
+        double latest = 0.0, latestFull = 0.0;
+        for (int h = 0; h < 8; ++h)
+        {
+            // Where the new burst rises clear of an earlier one's dying tail: three times the tail's tallest just before the hit.
+            const float tail = peakOf (a, at (hitAt[h]) - at (0.01), at (hitAt[h]));
+            size_t i = at (hitAt[h]);
+            while (i < a.size() && ! (std::abs (a[i]) > 3.0f * tail && std::abs (a[i]) > 0.0f))
+                ++i;
+            const double wait = ((double) i - (double) at (hitAt[h])) / rate;
+            const double full = ((double) burstStart (a, at (hitAt[h])) - (double) at (hitAt[h])) / rate;
+            each = each && wait >= 0.0 && wait < 0.0035 && full < 0.006;   // the softest hit, right at Thresh, is the slowest
+            latest = std::max (latest, wait);
+            latestFull = std::max (latestFull, full);
+        }
+        check (each && quick (*fx) == 8 && taken (*fx) == 0 && nothingAdded (a, 0, at (hitAt[0])),
+               name + "Fast: each of the eight muted hits starts its burst within 3.5 ms (latest " + num (latest * 1000.0, 1) + " ms, a fifth of its height by "
+               + num (latestFull * 1000.0, 1) + " ms; " + fx->status() + ")");
+
+        const double strong = rmsOf (a, at (2.006), at (2.04)), weak = rmsOf (a, at (1.256), at (1.29));
+        check (std::abs (db (strong / weak) - 9.5) < 3.0, name + "Fast: a hit played 9.5 dB harder still gets a burst " + num (db (strong / weak)) + " dB louder");
+    }
+
+    {
+        // A slow hand: the six strings landed on 8 ms apart, low to high, and each dead 5 ms later.
+        std::vector<Played> notes;
+        for (int s = 0; s < 6; ++s)
+            notes.push_back ({ 0.5 + 0.008 * s, openHz[s] * std::pow (2.0, chordE[s] / 12.0), 0.05, 0.505 + 0.008 * s });
+        auto fx = snare ({ { "fast", 1.0f } });
+        added (*fx, guitar (notes, 1.0));
+        check (quick (*fx) == 1, name + "Fast: a hand rolled across the six strings over 40 ms makes one burst, not one a string (" + fx->status() + ")");
+    }
+
+    {
+        // Two hits 90 ms apart: both with Gap at 60 ms, the second lost with Gap at 120 ms.
+        std::vector<Played> notes;
+        mutedHit (notes, 0.5);
+        mutedHit (notes, 0.59);
+        const auto in = guitar (notes, 1.0);
+        auto usual = snare ({ { "fast", 1.0f } });
+        auto longer = snare ({ { "fast", 1.0f }, { "gap", 120.0f } });
+        added (*usual, in);
+        added (*longer, in);
+        check (quick (*usual) == 2 && quick (*longer) == 1,
+               name + "Fast: two hits 90 ms apart make two bursts with Gap at 60 ms and one with Gap at 120 ms (" + usual->status() + "; " + longer->status() + ")");
+    }
+
+    {
+        // A chord and a low note left ringing (26 Dec 2026, Tom's take: the first baseline sank between a ringing string's pulses and
+        // fired about eleven times a second through every strum): each fires once, as it is struck, and never again while it rings.
+        std::vector<Played> notes;
+        strum (notes, 0.3, 2.0);
+        notes.push_back ({ 2.3, 82.41, 0.15, 4.0 });
+        auto fx = snare ({ { "fast", 1.0f } });
+        added (*fx, guitar (notes, 4.2));
+        check (quick (*fx) == 2, name + "Fast: a strummed chord and a low note, each left ringing for nearly two seconds, fire once each (" + fx->status() + ")");
+    }
+
+    {
+        // Fast off is the finder of before: the same strums and hits, the same answer, Gap turned or not.
+        auto plain = snare(), turned = snare ({ { "gap", 150.0f } });
+        const auto a = added (*plain, slaps), b = added (*turned, slaps);
+        check (a == b && quick (*plain) == 0, name + "with Fast off, Gap changes nothing and no fast hit is counted");
     }
 }
 

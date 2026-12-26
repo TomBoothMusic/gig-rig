@@ -142,6 +142,75 @@ float MutedHits::run (float x) noexcept
     return 0.0f;
 }
 
+void FastHits::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    lowCut.highPass (rate, 400.0);
+    highCut.lowPass (rate, 5000.0);
+    envDown = std::exp (-1.0 / (0.004 * rate));             // the strings' level: up at once, down over 4 ms
+    wideDown = std::exp (-1.0 / (0.005 * rate));
+    beforeUp = 1.0 - std::exp (-1.0 / (0.012 * rate));      // where the level lately sat: up over 12 ms, down over 40 ms, so
+    beforeDown = 1.0 - std::exp (-1.0 / (0.040 * rate));    // it never sinks into the dips between a ringing string's pulses
+    growSamples = (int) (0.020 * rate);                     // how hard the hand landed: its loudest in the first 20 ms (6 ms left most of Tom's hits too quiet)
+    heardCount.store (0, std::memory_order_relaxed);
+    set (-36.0, 0.06);
+    clear();
+}
+
+void FastHits::clear() noexcept
+{
+    lowCut.clear();
+    highCut.clear();
+    env = before = wide = best = 0.0;
+    growLeft = quietLeft = 0;
+}
+
+void FastHits::set (double threshDb, double gapSeconds) noexcept
+{
+    thresh = std::pow (10.0, threshDb * 0.05);
+    gapSamples = std::max (1, (int) (gapSeconds * rate));
+}
+
+float FastHits::run (float x) noexcept
+{
+    constexpr double floorLevel = 3.0e-4;       // -70 dB: under this the strings' part is only hiss
+    constexpr double jump = 3.0;                // a hit is a jump of nearly 10 dB over where the level lately sat
+
+    const double s = std::abs (highCut.run (lowCut.run (x, 0), 0));
+    env = std::max (s, env * envDown);
+    const double was = before;                  // a hit is judged against where the level sat before this sample
+    before += (env > before ? beforeUp : beforeDown) * (env - before);
+    wide = std::max ((double) std::abs (x), wide * wideDown);
+
+    if (growLeft > 0)
+    {
+        --growLeft;
+        if (wide > best)
+        {
+            best = wide;
+            return (float) best;
+        }
+        return 0.0f;
+    }
+
+    if (quietLeft > 0)
+    {
+        --quietLeft;
+        return 0.0f;
+    }
+
+    if (env > floorLevel && env > jump * was && wide >= thresh)
+    {
+        heardCount.fetch_add (1, std::memory_order_relaxed);
+        best = wide;
+        growLeft = growSamples;
+        quietLeft = std::max (0, gapSamples - growSamples);
+        return (float) best;
+    }
+
+    return 0.0f;
+}
+
 } // namespace noisesnare
 
 //==============================================================================
@@ -152,11 +221,14 @@ NoiseSnare::NoiseSnare()
     pLevel  = addParam ("level",  "Level",  "dB", -40.0f, 6.0f, -12.0f);
     pDecay  = addParam ("decay",  "Decay",  "ms", 20.0f, 400.0f, 110.0f);
     pTone   = addParam ("tone",   "Tone",   "",   0.0f, 10.0f, 6.0f);
+    pFast   = addToggle ("fast",  "Fast",   false);
+    pGap    = addParam ("gap",    "Gap",    "ms", 30.0f, 200.0f, 60.0f);
 }
 
 std::string NoiseSnare::status() const
 {
-    return "hits heard " + std::to_string (hits.heard()) + ", taken as muted " + std::to_string (hits.taken());
+    return "hits heard " + std::to_string (hits.heard()) + ", taken as muted " + std::to_string (hits.taken())
+           + ", fast hits " + std::to_string (fastHits.heard());
 }
 
 void NoiseSnare::setFilters()
@@ -170,11 +242,20 @@ void NoiseSnare::setFilters()
     bandScale = 1.0 / (0.5774 * std::sqrt (2.0 * (high - low) / sr));
 
     hits.set ({ value (pThresh), dropDbFor (value (pSens)) });
+    fastHits.set (value (pThresh), value (pGap) * 0.001);
+
+    if (const bool f = value (pFast) > 0.5f; f != fast)
+    {
+        fast = f;
+        hits.clear();               // each finder starts fresh when it takes over: no half-heard hit is carried across
+        fastHits.clear();
+    }
 }
 
 void NoiseSnare::onPrepare (double sr, int)
 {
     hits.prepare (sr);
+    fastHits.prepare (sr);
     riseSamples = std::max (1, (int) (0.001 * sr));       // the burst comes in over 1 ms: no click of its own
     setFilters();
     onReset();
@@ -183,6 +264,7 @@ void NoiseSnare::onPrepare (double sr, int)
 void NoiseSnare::onReset() noexcept
 {
     hits.clear();
+    fastHits.clear();
     noiseLow.clear();
     noiseHigh.clear();
     gain = aim = 0.0;
@@ -203,7 +285,7 @@ void NoiseSnare::processChunk (float* const* ch, int numCh, int n) noexcept
         if (numCh > 1)
             x = 0.5f * (x + ch[1][i]);
 
-        if (const float hit = hits.run (x); hit > 0.0f)
+        if (const float hit = fast ? fastHits.run (x) : hits.run (x); hit > 0.0f)
         {
             const double want = std::min (0.25, (double) hit * level);
 
