@@ -617,6 +617,20 @@ rig (3 minutes, raw input on socket 8); it was measured on the rig with `tools/t
   0.4 s stretch with no bass (85.4 s) where an F sharp chord was read as a G sharp, then C sharp, and one note 95 ms
   later (67.9 s). Wait median 48 ms, as before.
 - A computer whose chain was saved before this round reads Tilt 4 (a missing setting takes the effect's own).
+- **Fifth round, `change` (0 to 10, 0 to start; after `tilt`)**, Tom's idea of 26 December 2026. He heard the
+  phone page's files and found build 687 "quite an improvement, more cohesive", but the bass still jumped for a
+  few seconds at one spot: strumming a C shape three times a second, his pick caught the open low E on some strums,
+  about 10 dB under the chord, and the bass went to E (the 3rd) and back each time. Every existing knob cost more
+  than it saved there (High can't help, the E is lower; Floor and Tilt left gaps). His rule: a note picked on
+  purpose is strong, one caught by accident is soft, so only a strong lower note should move a settled bass, and
+  only while the held note is still ringing (a short gap between chords lets the bass find the next note freely).
+  So once the bass has held its note a quarter of a second, and while that note still sounds, a lower note takes it
+  only if it is no more than 3 dB a step of Change under the held note as it sounds now (10: as loud; 7: 9 dB
+  under; 5: 15 dB under). Levels as heard, without Tilt. Higher notes are untouched (Hold and Stay already rule
+  them). **Change 0 is the finder of before** (every other check runs there). Checks at Change 7: a low E caught
+  10 dB under one strum of a repeated C leaves the bass on C (at 0 the E took it); the low E picked on purpose
+  under a C still takes it; a soft chord change from C to G, a third as loud, with no gap and after 80 ms of
+  nothing, still takes the G. Judged on his chord take on the rig before it goes to him.
 
 **The take bench** (`tools/take_bench`, 25 December 2026): `build.sh` builds it with g++ alone, so it runs on the
 rig computer, which has no cmake. `bench chord <raw.wav> id=value ...` lists every note the finder takes and its

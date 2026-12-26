@@ -515,6 +515,64 @@ void chordBassChecks (const Check& check)
                + num (100.0 * b, 0) + "%, " + num (db, 2) + " dB apart)");
     }
 
+    // ---- Change (26 Dec 2026): a low string caught by accident on one strum of a settled chord does not take the bass;
+    //      one picked on purpose still does. Change 0 is the finder of before (every other check here runs with it). ----
+    {
+        // Tom's take, 26 Dec: the C shape strummed three times a second, the pick catching the open low E on one strum
+        // about 10 dB under the chord. The E is lower than C, so the finder took it (the 3rd), then went back to C.
+        std::vector<Played> notes;
+        for (int k = 0; k < 6; ++k)
+            strum (notes, chordC, 0.1 + 0.33 * k, 2.3);
+        notes.push_back ({ 0.1 + 0.33 * 3 - 0.004, 82.41, 0.2 * std::pow (10.0, -10.0 / 20.0), 2.3 });
+        restrike (notes);
+        const auto in = played (notes, 2.4, true);
+        chordbass::FindSettings firm;
+        firm.change = 7.0;
+        const auto before = run (in, true), now = run (in, true, firm);
+        const double wasE = before.shareAt (82.41, 1.0, 2.3), isE = now.shareAt (82.41, 0.0, 2.3), onC = now.shareAt (130.81, 0.3, 2.3);
+        check (wasE > 0.1 && isE < 0.001 && onC > 0.97,
+               "chord bass, Change 7: a low E caught 10 dB under the chord on one strum of a C leaves the bass on C (C " + num (100.0 * onC, 0) + "% of the time, E "
+               + num (100.0 * isE, 1) + "%; at Change 0 the E took it " + num (100.0 * wasE, 0) + "% of the time after that strum)");
+    }
+
+    {
+        // His way of moving the bass on purpose: the low string picked alone, hard, then the rest of the chord strummed.
+        std::vector<Played> notes;
+        strum (notes, chordC, 0.1, 2.3);
+        strum (notes, chordC, 0.43, 2.3);
+        notes.push_back ({ 0.9, 82.41, 0.3, 2.3 });
+        strum (notes, chordC, 1.1, 2.3, true);
+        strum (notes, chordC, 1.43, 2.3, true);
+        restrike (notes);
+        const auto in = played (notes, 2.4, true);
+        chordbass::FindSettings firm;
+        firm.change = 7.0;
+        const auto now = run (in, true, firm);
+        const double onC = now.shareAt (130.81, 0.3, 0.9), onE = now.shareAt (82.41, 1.0, 2.2);
+        check (onC > 0.97 && onE > 0.9,
+               "chord bass, Change 7: the low E picked on purpose under a C still takes the bass (C before it " + num (100.0 * onC, 0) + "% of the time, E after it "
+               + num (100.0 * onE, 0) + "%)");
+    }
+
+    {
+        // Tom's worry: a quiet chord change must still come through. A C strummed hard, then a G strummed softly (a third
+        // as loud) the moment the C is let go, and once more with 80 ms of nothing between them.
+        for (const double gap : { 0.0, 0.08 })
+        {
+            std::vector<Played> notes;
+            strum (notes, chordC, 0.1, 1.0);
+            strum (notes, chordC, 0.43, 1.0);
+            strum (notes, chordG, 1.0 + gap, 2.3, false, 0.07);
+            const auto in = played (notes, 2.4, true);
+            chordbass::FindSettings firm;
+            firm.change = 7.0;
+            const auto now = run (in, true, firm);
+            const double onG = now.shareAt (98.0, 1.3 + gap, 2.2);
+            check (onG > 0.95, "chord bass, Change 7: a soft chord change from C to G " + std::string (gap > 0.0 ? "after 80 ms of nothing" : "with no gap")
+                               + " still takes the G (" + num (100.0 * onG, 0) + "% of the time)");
+        }
+    }
+
     // ---- Tom's own guitar (RealTake.h): the bass line is the chords' low notes, held, and nothing else ----
     {
         const auto in = realTake();

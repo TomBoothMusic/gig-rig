@@ -51,7 +51,7 @@ private:
     bass9::BassMachine machine;
     std::array<float, 256> scratch {};
     bass9::BassSettings settings;
-    int bassParams = 0, pLow = 0, pHigh = 0, pFloor = 0, pHold = 0, pPure = 0, pClean = 0, pStay = 0, pTilt = 0;
+    int bassParams = 0, pLow = 0, pHigh = 0, pFloor = 0, pHold = 0, pPure = 0, pClean = 0, pStay = 0, pTilt = 0, pChange = 0;
     std::atomic<float> followed { 0.0f };
 };
 
