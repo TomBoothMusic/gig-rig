@@ -270,6 +270,7 @@ MainComponent::MainComponent()
     // The remote screen: a phone or tablet on the same network. Its tab goes last so the tab numbers before it stay as they were.
     tabs.addTab ("Remote screen", style::background, &remotePanel, false);
     engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + remoteServer.reportText(); };
+    remoteApi.switchTile = [this] (int sw) { return &switchScreens.face (sw).tile; };
     remoteApi.wholeReport = [this] { return devicePanel.reportText() + "\n" + engine.reportText(); };
     remoteServer.onRigChanged = [this]
     {

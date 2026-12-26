@@ -147,7 +147,7 @@ GR.screens.looper = (root) =>
                     h ('span', {}, 'Switches, ', bankLabel),
                     GR.looperOff() ? null : h ('button', { class: 'btn tiny danger-ghost', onclick: () => GR.ask ('Clear every loop on every track? This cannot be undone.', 'Clear all loops',
                         () => GR.send ({ op: 'looper.clearAll' }), { danger: true }) }, 'Clear all loops')),
-                GR.padGrid (pad))));
+                GR.padGrid (pad, true))));
 
     const linksFor = (bank, sw) =>
     {

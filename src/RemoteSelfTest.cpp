@@ -1537,6 +1537,38 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                  && server.handle ("GET", "/app.css", {}).status == 200,
                "remote server: the page and every file it names are inside the app (" + juce::String (filesServed) + " of " + juce::String (filesNamed) + " scripts)");
 
+        // ---- the board look (26 Dec 2026, docs/remote.md "The board look"): the switch screens' tiles as pictures ----
+        {
+            const bool noneUnset = ! api.live().hasProperty ("tiles") && server.handle ("GET", "/api/tile?sw=0&f=0", {}).status == 404;
+            std::array<tile::Tile, numPedalSwitches> tiles;
+            for (int i = 0; i < numPedalSwitches; ++i)
+                tiles[(size_t) i] = tile::wordsTile (tile::colours::white, ("Sw " + juce::String (i + 1)).toRawUTF8(), nullptr, tile::lookChainBorder);
+            tiles[3] = tile::trackTile (4, tile::trackRecording, nullptr, 0, 0);       // a recording track flashes
+            api.switchTile = [&tiles] (int sw) { return &tiles[(size_t) sw]; };
+
+            const auto first = api.live()["tiles"];
+            const auto again = api.live()["tiles"];
+            tiles[5] = tile::wordsTile (tile::colours::green, "All stop", nullptr, tile::lookChainBorder);
+            const auto changed = api.live()["tiles"];
+            server.refreshNow();
+
+            const auto png = [&] (const juce::String& q) { const auto r = server.handle ("GET", "/api/tile?" + q, {});
+                                                           const auto* b = (const unsigned char*) r.body.getData();
+                                                           return r.status == 200 && r.type == "image/png" && r.body.getSize() > 24 && b[1] == 'P' && b[2] == 'N'
+                                                                  && ((b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19]) == tile::side; };
+            const auto bytes = [&] (const juce::String& q) { return server.handle ("GET", "/api/tile?" + q, {}).body; };
+            bool keysOk = first.size() == numPedalSwitches;
+            for (int i = 0; i < first.size(); ++i)
+                keysOk = keysOk && first[i].toString().isNotEmpty() && first[i] == again[i] && (i == 5) == (first[i] != changed[i]);
+
+            check (noneUnset && keysOk && first[3].toString().endsWith ("~" + juce::String ((int) tiles[3].flashCentis)) && ! first[0].toString().contains ("~")
+                     && png ("sw=0&f=0") && png ("sw=17&f=0") && png ("sw=3&f=1") && bytes ("sw=3&f=0") != bytes ("sw=3&f=1")
+                     && bytes ("sw=0&f=1") == bytes ("sw=0&f=0") && server.handle ("GET", "/api/tile?sw=18", {}).status == 404
+                     && server.handle ("GET", "/api/tile?sw=-1", {}).status == 404,
+                   "remote: the board look gets every switch screen's tile as a 240-dot picture, both halves of a flash, and a new word only for a tile that changed");
+            api.switchTile = nullptr;
+        }
+
         // ---- the tablet app (20 Dec 2026, docs/tablet-app.md): what Chrome needs to install the page, and the demo helper ----
         {
             const auto manifest = server.handle ("GET", "/manifest.webmanifest", {});

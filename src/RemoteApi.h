@@ -15,8 +15,11 @@
 #include "SongBook.h"
 #include "ExpressionPedal.h"
 #include "StompSound.h"
+#include "../firmware/shared/SwitchTile.h"
 
+#include <array>
 #include <atomic>
+#include <mutex>
 #include <functional>
 #include <memory>
 #include <map>
@@ -100,6 +103,15 @@ public:
     /** How long after the order the computer is asked to shut down, so the screens hear it first. */
     static constexpr int byeDelayMs = 1500;
 
+    /** The footswitch screens on the page (Tom, 26 Dec 2026; docs/remote.md, "The board look"): the Looper and Switches
+        screens draw each switch as the board's own small screen, showing the very tile the controller is sent. The window
+        hands over a switch's tile (SwitchScreens::face); unset (the self-test, mostly), live has no `tiles` and no picture
+        is given out. Message thread. */
+    std::function<const tile::Tile* (int sw)> switchTile;
+    /** A switch's tile as a PNG (240 x 240), the first or second half of its flash, as last seen by live(). Any thread
+        (the server's): false for a switch with no picture yet. */
+    bool tilePicture (int sw, bool flashHalf, juce::MemoryBlock& png) const;
+
     /** The whole report (the Copy report button's text), supplied by the window. */
     std::function<juce::String()> wholeReport;
 
@@ -120,6 +132,14 @@ public:
     int commandsDone() const noexcept           { return done; }
 
 private:
+    /** live's `tiles`: one word per pedal switch that changes whenever its tile does ("" with no tile), "~N" on the end
+        while it flashes (N hundredths a half). The pictures are made here, on the message thread, only when a tile changes. */
+    juce::var liveTiles();
+    mutable std::mutex tileLock;
+    std::array<tile::Tile, numPedalSwitches> tileSeen {};
+    std::array<int, numPedalSwitches> tileCount {};
+    std::array<std::array<juce::MemoryBlock, 2>, numPedalSwitches> tilePngs;
+    const juce::String tileRun = juce::String::toHexString (juce::Random::getSystemRandom().nextInt (0x7fffffff)).substring (0, 5);
     juce::var ask48() const;      // the one 48 V question (12 Dec 2026), or null
     juce::var chainJson (const fx::ChainModel&);
     juce::var typesJson();

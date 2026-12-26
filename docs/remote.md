@@ -403,6 +403,32 @@ effect switch rows (`GR.fxSwKit` in `fxpages.js`), with their orders (`layout.tr
   loads the song again), and **⋯**: **FX jobs as default**, **FX jobs: use default**, **Undo looper changes** and
   **Looper: On / Off**.
 
+### The board look (26 Dec 2026)
+
+Tom's idea, from his mock-ups of 26 December: on the **Looper** and **Switches** screens each of the board's eighteen switches
+is drawn the way the finished board has it. A small square screen in a black frame, the switch's number engraved under it
+(SW 1 to SW 18), and a round metal footswitch under that, all on a dark plate, in three straight rows. The whole switch is one
+thing to tap: the screen, the number or the footswitch.
+
+The small screens show **exactly what the board's own switch screens show**: the rig draws each switch's picture with the
+same code it uses for the board's controller (the colours, the track's lane pictures, the gear pictures and Tom's own gear
+names) and hands it to the page. So the page and the board can never disagree, and a new picture or colour on the switch
+screens reaches the page by itself. A recording track flashes on the page as it does on the board.
+
+On the Switches screen what a hold does ("Hold: Undo") sits under the screen; the LOOP and FX tags are left out (Tom: the
+small screen already says what the switch does). The RC-600's layout (only while one is plugged in) and the Build screen keep their plain tiles.
+
+The screens are as big as the room allows: on the board's screen and a tablet they fill the space under the track cards; on
+a phone they get small, but the colours and big numbers still read. Until the rig has sent its pictures (the demo, which has
+no rig) the switch's own words stand in on the screen, on the state's colour.
+
+How: live `tiles` holds one word per pedal switch that changes whenever that switch's picture does (with `~N` on the end while
+it flashes, N hundredths of a second a half); the page fetches `/api/tile?sw=N&f=0` (or `f=1`, the flash's other half) and
+only when the word has changed. The pictures are made on the message thread, only for a tile that changed
+(`RemoteApi::liveTiles`, from `SwitchScreens::face`); the server only hands out the last one made. Looks only: nothing heard
+or sent to the board changes. Page: `GR.boardLook`, `GR.paintTiles` and `GR.fitBoardLook` in `remote/core.js`; the look is
+the block "the board look" at the end of `remote/app.css`.
+
 ### The looper's safety check (18 Dec 2026)
 
 Tom: block any switch job that could make the system lock up, with a pop-up. `layout::dangers` (`src/LooperLayout.*`, no

@@ -374,6 +374,28 @@ RemoteServer::Response RemoteServer::handle (const juce::String& method, const j
         return json (juce::JSON::toString (result, true));
     }
 
+    // A footswitch screen's picture (docs/remote.md, "The board look"): /api/tile?sw=N&f=0|1&k=<word from live tiles>.
+    if (path == "/api/tile")
+    {
+        const auto query = fullPath.fromFirstOccurrenceOf ("?", false, false);
+        int sw = -1;
+        bool half = false;
+
+        for (const auto& part : juce::StringArray::fromTokens (query, "&", {}))
+        {
+            if (part.startsWith ("sw="))    sw = part.substring (3).getIntValue();
+            if (part == "f=1")              half = true;
+        }
+
+        Response r;
+
+        if (! api.tilePicture (sw, half, r.body))
+            return text (404, "text/plain; charset=utf-8", "No such switch picture.");
+
+        r.type = "image/png";
+        return r;
+    }
+
     if (path == "/api/report")
     {
         auto* o = new juce::DynamicObject();

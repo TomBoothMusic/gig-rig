@@ -7,6 +7,7 @@
 #include "effects/amp/NamAmp.h"
 #include "AmpModels.h"
 #include "InputPatch.h"
+#include "SwitchScreens.h"
 
 #include <algorithm>
 #include <vector>
@@ -2338,7 +2339,66 @@ juce::var RemoteApi::live()
     }
 
     l->setProperty ("bring", boardCheckJson());     // the board check: a few numbers when its page is shut, every line while it is open
+
+    if (switchTile != nullptr)
+        l->setProperty ("tiles", liveTiles());
+
     return juce::var (l);
+}
+
+//==============================================================================
+// The footswitch screens on the page (Tom, 26 Dec 2026; docs/remote.md, "The board look"): the tiles the controller is sent,
+// as pictures. Only a changed tile is drawn again, so a steady board costs a comparison per switch.
+juce::var RemoteApi::liveTiles()
+{
+    juce::Array<juce::var> words;
+
+    for (int sw = 0; sw < numPedalSwitches; ++sw)
+    {
+        const auto* t = switchTile (sw);
+
+        if (t == nullptr)
+        {
+            words.add ("");
+            continue;
+        }
+
+        if (tileCount[(size_t) sw] == 0 || ! tile::sameTile (*t, tileSeen[(size_t) sw]))
+        {
+            std::array<juce::MemoryBlock, 2> made;
+
+            for (int half = 0; half < (t->flashCentis > 0 ? 2 : 1); ++half)
+            {
+                juce::MemoryOutputStream out (made[(size_t) half], false);
+                juce::PNGImageFormat().writeImageToStream (SwitchScreens::picture (*t, half == 1), out);
+            }
+
+            const std::lock_guard<std::mutex> lock (tileLock);
+            tileSeen[(size_t) sw] = *t;
+            tilePngs[(size_t) sw] = std::move (made);
+            ++tileCount[(size_t) sw];
+        }
+
+        words.add (tileRun + "." + juce::String (tileCount[(size_t) sw]) + (t->flashCentis > 0 ? "~" + juce::String ((int) t->flashCentis) : juce::String()));
+    }
+
+    return juce::var (words);
+}
+
+bool RemoteApi::tilePicture (int sw, bool flashHalf, juce::MemoryBlock& png) const
+{
+    if (sw < 0 || sw >= numPedalSwitches)
+        return false;
+
+    const std::lock_guard<std::mutex> lock (tileLock);
+    const auto& pair = tilePngs[(size_t) sw];
+    const auto& pick = flashHalf && pair[1].getSize() > 0 ? pair[1] : pair[0];
+
+    if (pick.getSize() == 0)
+        return false;
+
+    png = pick;
+    return true;
 }
 
 //==============================================================================
