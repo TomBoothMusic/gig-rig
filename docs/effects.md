@@ -663,11 +663,25 @@ made-up muted hits; not heard by Tom, and not tuned on his own muted hits, until
   noise (a pick's tick) whose watch was then given up as a slow rake before the slap had died. Watching afresh
   from such a slap caught a few more but made many bursts later and took a chord choked 120 ms after its strum
   for a hit (a check), so it was left out: the next round needs the take itself, not numbers from the rig.
+- **Fast** (Tom, 26 December 2026: two modes, one left on that never touches chords, one switched on for the
+  bars he plays the guitar as a snare drum while looping). Fast on swaps in `noisesnare::FastHits`, which does
+  not wait to hear the hit die: it fires the moment the strings' part (400 Hz to 5 kHz) jumps nearly 10 dB over
+  where it lately sat and the hit has reached Thresh, so the burst starts within a millisecond or two of the
+  slap (3 ms for a hit right at Thresh). For its first 6 ms the burst keeps rising to the hit's loudest so far,
+  so a hand landing across the strings sets the burst by how hard it landed. Then it hears nothing for **Gap**
+  (60 ms to start: on Tom's take the shortest with no double bursts; 30 ms gave 9, his closest muted hits were
+  130 ms apart): a hand rolled slowly across the strings, or a hit's own rattle, makes one burst, not one a
+  string (the kick pad's bounce guard, longer). **It fires on strums and picked notes too**: that is the price,
+  and why it is a switch. Fast off is the finder above, sample for sample, whatever Gap says (a check). Checks:
+  the eight made-up hits each start their burst within 3.5 ms and a harder hit is louder; a roll over 40 ms is
+  one burst; two hits 90 ms apart are two at Gap 60, one at Gap 120. **Not heard by Tom and not run on his take
+  until he says so.**
 - Settings (ids never change; add new ones at the end): `thresh` (**Thresh**, dB: a hit whose loudest
   sample is under this is ignored), `sens` (**Sens**, 0 to 10: how readily a hit counts as muted),
   `level` (**Level**, dB: the burst against the hit; a harder hit gives a louder burst), `decay`
   (**Decay**, ms: the burst is 30 dB down after this long), `tone` (**Tone**, 0 to 10: a band from
-  300 Hz to 1.5 kHz at one end, 900 Hz to 12 kHz at the other, as loud at both).
+  300 Hz to 1.5 kHz at one end, 900 Hz to 12 kHz at the other, as loud at both), `fast` (**Fast**, a switch:
+  every hit at once, strums too), `gap` (**Gap**, ms, 30 to 200: with Fast on, the shortest time between bursts).
 - **Its line in the report** ("This effect: hits heard 41, taken as muted 12", on the Effects tab with
   the effect chosen) counts hits at or over Thresh since the chain was loaded, and how many were
   taken as muted. Tom sets Sens from it: play eight strums and eight slaps and read the two numbers.
