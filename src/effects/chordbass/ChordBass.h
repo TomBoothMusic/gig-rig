@@ -53,6 +53,10 @@ private:
     bass9::BassSettings settings;
     int bassParams = 0, pLow = 0, pHigh = 0, pFloor = 0, pHold = 0, pPure = 0, pClean = 0, pStay = 0, pTilt = 0, pChange = 0;
     std::atomic<float> followed { 0.0f };
+    // Tone glides to a new setting over a few ms (27 Dec 2026): the Bass9 copy's tone filter, untouched, steps when
+    // its knob jumps, and the chord bass's quieter note starts left that step at the edge of a click.
+    float toneNow = -1.0f;
+    double rate = 48000.0;
 };
 
 } // namespace gigrig::fx

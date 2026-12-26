@@ -637,6 +637,34 @@ rig (3 minutes, raw input on socket 8); it was measured on the rig with `tools/t
   the short wrong note go, every other change of note is where Change 0 has it, and the two takes in the checks
   are unchanged. Tom heard 8 on his take ("it sounds great") and made it where Change starts: a song or preset with no
   `change=` line gets 8; 0 is the finder of before. Not played live by Tom until he says so.
+- **Sixth round (27 December 2026): quicker, ring on, the octave cure.** Tom's new takes on the W1 (slow strums with gaps,
+  fast strums, finger picking, Travis picking, `2026-12-27 03-48-03` and `03-52-38`) showed the bass coming in 90 to
+  170 ms late, and **every build since 599 came in at the same moment**: no round had slowed it; slow quiet strums hid
+  it. The cause, measured: (1) one clean pluck took 75 to 83 ms, because a note was believed only once its pitch
+  reading (which creeps up to pitch over about 60 ms) held still against a 30 ms average of itself, plus about 20 ms
+  waiting for the filters under it, which swell on every pick; (2) in fast strumming the new low note is often 19 dB
+  under the last chord's ring, so for about 100 ms no filter reads it at all. (2) is not a wait and needs a new way of
+  finding the note (being studied). This round cures (1) as far as it safely goes: a first or lower note is believed
+  against a 5 ms average (`quickRuns`), a lower note taking over from a HELD one, or a higher one, still needs the
+  30 ms test (without it a ringing low string shaken by the next strum snatched the bass back, and 8 of the 35 checks
+  failed), a note just taken follows its reading for 100 ms (`settleSeconds`), and the two waits for a lower note are
+  30 and 75 ms (were 60 and 150). On the takes, median ms against build 695: fast strums 171 to 136, Travis 114 to 91,
+  finger picking 98 to 92, slow strums unchanged (93), one clean pluck 61 to 77 (was 73 to 83); the slowest tenth is
+  unchanged; wrong-note time within a few per cent.
+  **Ring on** (Tom: the bass rings into the next note, a little damped): when the bass note's string is stopped while
+  the guitar still plays, the comb stops listening and plays on at its size of 60 ms before, falling 8 dB over half a
+  second, until the next bass note, the same string struck again, the guitar going quiet (never across a silence) or
+  3 s. Gaps of 80 ms or more: Travis 8 to 4, fast strums 5 to 1. It changes no note choice.
+  **The octave cure** (Tom: a C picked an octave over a ringing low C played the bass note again): the comb's octave
+  tooth belongs to the held note, so the octave's attack swelled the bass 5 dB, as a re-strike does. Now every
+  harmonic may grow only as its first harmonic grows (`ratio`, `cap`); the first harmonic jumping (the low string
+  struck again) frees them for 80 ms. An octave picked over B2 adds 1.0 dB (was 5.3); the low note itself picked
+  again still plays again. "Clean holds the upper octaves down" now holds three octaves up under -27 dB outright,
+  since Clean off is held down too.
+  Travis: the bass stays on the root; the thumb's quick open low string under a ringing root is not found cleanly.
+  Tone now glides to a new setting over about 10 ms inside the chord bass (the Bass9 copy's own code untouched): its
+  tone filter steps when the knob jumps, and with this round's quieter note starts that step sat just over the
+  standard click check. Not heard by Tom on speakers until he says so (his phone has no low end).
 
 **The take bench** (`tools/take_bench`, 25 December 2026): `build.sh` builds it with g++ alone, so it runs on the
 rig computer, which has no cmake. `bench chord <raw.wav> id=value ...` lists every note the finder takes and its
