@@ -1107,6 +1107,7 @@ const buildFace = (key, block, o, type, f) =>
                 h ('div', { class: 'gx-mb' }, h ('span', { text: t }), h ('i', { class: i === 2 ? 'in' : '' })))), h ('div', { class: 'gx-mb-cap', text: 'Meter' }));
         if (n.deco === 'valve') return h ('div', { class: 'gf-valve' + (on ? ' lit' : '') }, h ('i'));
         if (n.deco === 'horseman') return h ('div', { class: 'gx gx-horseman', 'aria-hidden': 'true' }, horseman());
+        if (n.deco === 'dlxdiag') return h ('div', { class: 'gx gx-dlxdiag', 'aria-hidden': 'true' }, h ('span', { text: n.text || '' }));   // lettering that runs along the panel's slanted edge
         if (n.deco) return h ('div', { class: 'gx gx-' + n.deco, text: n.text || '' });
         return null;
     };

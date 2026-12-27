@@ -1907,7 +1907,9 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 .f-dlx { --body: repeating-linear-gradient(90deg, #ffffff14 0 1px, #0000 1px 3px), radial-gradient(120% 90% at 30% 20%, #e4e2dc, #b9b6ad 70%, #a5a299); --ink: #c8281e; --ink2: #c8281e; }
 .f-dlx .gf-row.first { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto; gap: 2px 6px; width: 100%; align-items: center; justify-items: center; position: relative; }
 .f-dlx .gl-dlxpanel { grid-area: 1 / 1 / 5 / 3; align-self: stretch; justify-self: stretch; position: relative; background: #101012; border-radius: 6px; clip-path: polygon(0 5%, 3% 0, 100% 72%, 100% 100%, 0 100%); display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; padding: 0 0 10px 12px; min-height: 300px; }
-.f-dlx .gx-dlxdiag { grid-area: 1 / 1 / 5 / 3; align-self: start; justify-self: start; margin: 0 0 0 9%; transform-origin: 0 0; transform: rotate(28deg); color: #c8281e; font: 800 clamp(13px, 2.6cqi, 19px) "Helvetica Neue", Helvetica, Arial, sans-serif; white-space: nowrap; pointer-events: none; z-index: 2; text-shadow: 0 0 1px #0006; }
+.f-dlx .gx-dlxdiag { grid-area: 1 / 1 / 5 / 3; align-self: stretch; justify-self: stretch; position: relative; container-type: size; pointer-events: none; z-index: 2; }
+/* The slant runs from (3%, 0) to (100%, 72%) of the panel (its clip-path): the lettering takes its angle from the panel's own size, so it lies along the edge at every size. */
+.f-dlx .gx-dlxdiag span { position: absolute; left: 3cqw; bottom: 100%; transform-origin: 0 100%; transform: rotate(atan2(72cqh, 97cqw)) translate(9cqw, -0.35em); line-height: 1; color: #c8281e; font: 800 clamp(10px, 4.4cqw, 19px) "Helvetica Neue", Helvetica, Arial, sans-serif; white-space: nowrap; text-shadow: 0 0 1px #0006; }
 .f-dlx .gf-words { align-items: flex-start; text-align: left; gap: 2px; max-width: 58%; }
 .f-dlx .gf-words small { order: -1; background: #d63a2c; color: #101012; font: 900 clamp(18px, 4cqi, 30px) "Arial Black", "Helvetica Neue", Arial, sans-serif; letter-spacing: .02em; padding: 0 6px; margin: 0; }
 .f-dlx .gf-words b { color: #e9e7e0; font: 300 clamp(20px, 5cqi, 40px) "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .1em; line-height: 1.05; text-transform: uppercase; width: min-content; }
@@ -1925,7 +1927,7 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 .f-dlx .gk-size-L .gk-dial { --d: clamp(56px, 9cqi, 76px); }
 .f-dlx .gbtns button { min-height: 38px; min-width: 70px; }
 .f-dlx .gf-rows { align-self: stretch; } .f-dlx .gf-row.first { padding: 0 2% 0 0; }
-@container (max-width: 460px) { .f-dlx .gl-dlxpanel { min-height: 250px; padding-left: 6px; } .f-dlx .gk-size-L .gk-dial { --d: 46px; } .f-dlx .gk-cap { font-size: 10px; } .f-dlx .gbtns button { min-width: 44px; padding: 0 4px; font-size: 11px; } .f-dlx .gx-dlxdiag { font-size: 10px; transform: rotate(50deg); margin-left: 14%; } .f-dlx .gx-dlxover { font-size: 8px; margin-right: 0; } }
+@container (max-width: 460px) { .f-dlx .gl-dlxpanel { min-height: 250px; padding-left: 6px; } .f-dlx .gk-size-L .gk-dial { --d: 46px; } .f-dlx .gk-cap { font-size: 10px; } .f-dlx .gbtns button { min-width: 44px; padding: 0 4px; font-size: 11px; } .f-dlx .gx-dlxover { font-size: 8px; margin-right: 0; } }
 /* The tube doubler (28 Dec 2026): a slate blue studio panel, cream lettering, black pointer knobs. */
 .f-dyn.f-cube { --body: linear-gradient(180deg, #46566a, #2c3848); --ink: #efe8d4; --ink2: #c3bca6; }
 .f-dyn.f-cube .gl-dsec { border-color: #efe8d466; } .f-dyn.f-cube .gl-dsec .gx-sec { color: #efe8d4; }
