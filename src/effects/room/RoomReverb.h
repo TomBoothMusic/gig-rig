@@ -16,7 +16,8 @@ namespace gigrig::fx
     (changing it fades the tail out and in over a few milliseconds, so it never clicks);
     Decay how long it rings within that size; Tone how bright; Low cut keeps it out of the bass.
 
-    Mono, like every chain for now. No delay on the dry sound. */
+    Mono, like every chain, unless Width is up in a mixer effect (27 Dec 2026): the eight lines added another way give a side
+    signal. No delay on the dry sound. */
 class RoomReverb final : public Effect
 {
 public:
@@ -36,7 +37,7 @@ private:
 
     static constexpr int lines = 8;
 
-    int pReverb, pSize, pDecay, pTone, pLowCut;
+    int pReverb, pSize, pDecay, pTone, pLowCut, pWidth;
     std::array<DelayLine, lines> line;
     std::array<double, lines> length {};
     std::array<float, lines> lowState {};
@@ -44,7 +45,8 @@ private:
     std::array<int, 2> diffuserLength {};
     DelayLine pre;
     int preLength = 1;
-    OnePole lowCut;
+    OnePole lowCut, lowCutSide;     // lowCutSide: the same low cut on the side signal (Width, 27 Dec 2026)
+    bool sideWas = false;
     Lfo lfo;
     int sizeNow = -1;
     float duck = 1.0f;          // the tail's own fader: down and up again around a change of size

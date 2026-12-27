@@ -1222,10 +1222,11 @@ function outSocketParam (o, out)
     const now = out.socket || 0;
     if (m.rigSockets && o === 0)
     {
-        // The main mix (Tom, 9 Dec 2026): both of its own sockets in stereo, both with the same one signal, or one socket alone,
-        // where it is one signal and the other socket is free for a fill or a wedge. -1 and 0 are the two ways on both.
+        // The main mix (Tom, 9 Dec 2026): both of its own sockets, or one socket alone, where it is one signal and the other socket
+        // is free for a fill or a wedge. On both it is mono to start, and only there is Stereo offered (Tom, 27 Dec 2026: "mono is
+        // the only option if there's only 1 output selected"; two speakers in mono when they cannot be placed for stereo).
         // 9 = on no socket (Tom, 18 Dec 2026: direct outs only at a festival, so the directs can have all four).
-        const list = [{ id: -1, label: 'Out 1 + 2 stereo' }, { id: 0, label: 'Out 1 + 2 mono' }].concat (names.slice (0, 4).map ((n, i) => ({ id: i + 1, label: n + ' mono' })),
+        const list = [{ id: 0, label: 'Out 1 + 2' }].concat (names.slice (0, 4).map ((n, i) => ({ id: i + 1, label: n })),
             [{ id: 9, label: 'None (directs only)' }]);
         const pick = (v) =>
         {
@@ -1235,11 +1236,16 @@ function outSocketParam (o, out)
                 return GR.send ({ op: 'mix.out', o, key: 'socket', value: -1 }, true).then (() => GR.render());
             }
             const id = Number (v), both = id < 1;
-            Object.assign (out, { socket: both ? 1 : id, pair: both, mono: id >= 0, connected: true });
-            (both ? GR.send ({ op: 'mix.out', o, key: 'mono', value: id === 0 }, true) : Promise.resolve())
+            Object.assign (out, { socket: both ? 1 : id, pair: both, mono: true, connected: true });
+            (both ? GR.send ({ op: 'mix.out', o, key: 'mono', value: true }, true) : Promise.resolve())
                 .then (() => GR.send ({ op: 'mix.out', o, key: 'socket', value: both ? 0 : id }, true)).then (() => GR.render());
         };
-        return h ('div', { class: 'param' }, h ('label', { text: 'To' }), GR.select (list, ! out.connected ? 9 : out.pair ? (out.mono ? 0 : -1) : out.socket, pick, 'To'));
+        return [h ('div', { class: 'param' }, h ('label', { text: 'To' }), GR.select (list, ! out.connected ? 9 : out.pair ? 0 : out.socket, pick, 'To')),
+            out.connected && out.pair ? h ('label', { class: 'inline' }, 'Stereo', GR.toggle (! out.mono, (on) =>
+            {
+                out.mono = ! on;
+                GR.send ({ op: 'mix.out', o, key: 'mono', value: out.mono }, true).then (() => GR.render());
+            }, 'Stereo')) : null];
     }
     else if (m.rigSockets)
     {
