@@ -1838,6 +1838,15 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 .f-sdly    { --body: linear-gradient(180deg, #2b2d31, #17181b); --ink: #ece7dc; --ink2: #b7ad98; }
 .f-hall .gd-win, .f-sdly .gd-win { background: #1b0606; color: #ff5a45; text-shadow: 0 0 6px #ff5a4588; text-transform: uppercase; letter-spacing: .12em; }
 .f-hall .gf-row, .f-sdly .gf-row { align-items: stretch; gap: 8px; }
+/* The dynamic digital delay (28 Dec 2026): a black rack, a thin white box round each section, red figures, keys that light red. */
+.f-dyn     { --body: linear-gradient(180deg, #131416, #08090a); --ink: #e6e9ee; --ink2: #aab0ba; }
+.f-dyn .gd-win { background: #1b0606; color: #ff5a45; text-shadow: 0 0 6px #ff5a4588; text-transform: uppercase; letter-spacing: .12em; }
+.f-dyn .gf-row { align-items: stretch; gap: 8px; flex-wrap: wrap; }
+.f-dyn .gl-dsec { flex: 1 1 auto; flex-direction: column; gap: 4px; border: 1.5px solid #d5dae2; border-radius: 4px; padding: 4px 10px 6px; }
+.f-dyn .gl-dsec .gx-sec { align-self: flex-start; font: 700 11px/1.2 "Arial Narrow", Arial, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #e6e9ee; }
+.f-dyn .gl-dsec .gl-row { flex-wrap: nowrap; align-items: center; }
+.f-dyn .glit-btn.on { background: #c8281e; color: #fff; box-shadow: 0 0 8px #ff3b2f88; }
+.f-dyn .gk-size-L .gk-dial { --d: clamp(60px, 9cqi, 80px); } .f-dyn .gk-size-M .gk-dial { --d: clamp(46px, 6.6cqi, 58px); } .f-dyn .gk-size-S .gk-dial { --d: 44px; }
 /* A dynamic EQ band's reach (18 Dec 2026): dashed, under the curve; its chip carries a D. */
 .eq-reach { fill: none; stroke: #ffffffa0; stroke-width: 1.5; stroke-dasharray: 5 4; }
 /* A dynamic band at work (18 Dec 2026): the curve as it stands this moment, and the gap between it and the set curve. */

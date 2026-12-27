@@ -315,7 +315,7 @@ const icons = {
 
 const typeIcon = { gate: 'gate', enhancer: 'enhancer', warmth: 'warmth', mixeq: 'eq', peq: 'eq', eq: 'eq', mixcomp: 'comp', comp: 'comp', la2a: 'comp', buscomp: 'comp',
                    limiter: 'limiter', notches: 'notch', tape: 'tape', linedelay: 'delay', digitaldelay: 'delay', tapedelay: 'delay', analogdelay: 'delay',
-                   plate: 'reverb', room: 'reverb', spring: 'reverb', hall: 'reverb', studiodelay: 'delay' };
+                   plate: 'reverb', room: 'reverb', spring: 'reverb', hall: 'reverb', studiodelay: 'delay', dyndelay: 'delay' };
 
 const icon = (name) =>
 {
@@ -435,7 +435,7 @@ const pedalLook = {
     eq: { k: 'sliders', c: '#c9d2d8' }, gate: { k: 'stomp', c: '#e4e6e4' },
     bd: { k: 'stomp', c: '#2f6fd0' }, klon: { k: 'stomp', c: '#b89b4a' }, ts: { k: 'stomp', c: '#3fa35a' }, marshall: { k: 'stomp', c: '#d9b24a' },
     fuzz: { k: 'stomp', c: '#b23a2e' }, boost: { k: 'stomp', c: '#e6e6e2' }, bass9: { k: 'stomp', c: '#c4c8cc' }, chordbass: { k: 'stomp', c: '#c4c8cc' }, noisesnare: { k: 'stomp', c: '#cfd3d6' },
-    hall: { k: 'rack', c: '#1d2a44' }, studiodelay: { k: 'rack', c: '#2b2d31' },
+    hall: { k: 'rack', c: '#1d2a44' }, studiodelay: { k: 'rack', c: '#2b2d31' }, dyndelay: { k: 'rack', c: '#131416' },
     amp: { k: 'amp', c: '#20201f' },
     wah: { k: 'rocker', c: '#1b1b1d' }, whammy: { k: 'rocker', c: '#b3202a' }, volume: { k: 'rocker', c: '#5a6068' },
     flanger: { k: 'stomp', c: '#7d4bc2' }, chorus: { k: 'stomp', c: '#5db6e8' }, vibrato: { k: 'stomp', c: '#2aa39a' }, univibe: { k: 'stomp', c: '#3b3f46' },

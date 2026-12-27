@@ -28,6 +28,7 @@
 #include "room/RoomReverb.h"
 #include "hall/HallReverb.h"
 #include "studiodelay/StudioDelay.h"
+#include "dyndelay/DynDelay.h"
 #include "univibe/UniVibe.h"
 #include "bluesdriver/BluesDriver.h"
 #include "boost/CleanBoost.h"
@@ -50,6 +51,7 @@ void bass9Checks (const Check&);
 void chordBassChecks (const Check&);
 void noiseSnareChecks (const Check&);
 void hallChecks (const Check&);
+void dynDelayChecks (const Check&);
 void studioDelayChecks (const Check&);
 void fuzzChecks (const Check&);
 void ampChecks (const Check&);
@@ -158,6 +160,9 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<HallReverb>(); }, hallChecks },
         { "studiodelay", "Studio delay",  "Time", "A vocal delay the studio way: filters and drive inside the repeats, Diff to smear them, Duck to keep them out of the words. Best in the mixer.",
           [] { return std::make_unique<StudioDelay>(); }, studioDelayChecks },
+        // The delays from Tom's table (28 Dec 2026): each a copy of one well-known unit, with that unit's own control names.
+        { "dyndelay",    "Dynamic digital delay", "Time", "The studio rack delay of the 1980s: a clean echo that ducks under the playing and comes up in the gaps, pans from side to side, and sweeps into chorus and flanger. Mixer or guitar chain.",
+          [] { return std::make_unique<DynDelay>(); }, dynDelayChecks },
         // Split and Join (27 Dec 2026, Tom's DI and amp blend): three blocks that mark two sides of a chain.
         { "split",    "Split (DI side)", "Utility", "Starts two sides: the effects after it, up to Amp side, are the DI side. Join blends them back.",
           [] { return std::make_unique<SplitStart>(); }, {} },

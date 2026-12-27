@@ -565,6 +565,24 @@ p.lamp(55, 12, 3.2)
 p.foot(55, 120, 13)
 
 
+# The delays from Tom's table (28 Dec 2026). Added at the end: only add here.
+p = picture("dyndelay", 190, 80, "Dynamic digital delay: a black studio rack, three white-lined sections with red digits, and a row of keys")
+p.rack(190, 80, 0x131416)
+for i, w in enumerate((44, 40, 40)):
+    x = 24 + (0, 50, 96)[i]
+    p.line(x, 12, x + w, 12, 1, 0xd5dae2)
+    p.line(x, 48, x + w, 48, 1, 0xd5dae2)
+    p.line(x, 12, x, 48, 1, 0xd5dae2)
+    p.line(x + w, 12, x + w, 48, 1, 0xd5dae2)
+    p.rect(x + 6, 18, w - 12, 12, 2, 0x2a0a0a)
+    p.rect(x + 9, 21, w - 18, 6, 1, 0xff3b30, when=LIT)
+    p.rect(x + 9, 21, w - 18, 6, 1, 0x5a1612, when=UNLIT)
+    p.rect(x + 6, 36, 12, 7, 1.5, 0x3a3d42)
+    p.rect(x + w - 18, 36, 12, 7, 1.5, 0x3a3d42)
+for i in range(9):
+    p.rect(26 + i * 16, 58, 11, 9, 1.5, 0x3a3d42)
+p.lamp(171, 62, 3)
+
 def main():
     ids = [p.id for p in PICTURES]
     assert len(ids) == len(set(ids)), "two pictures with one id"

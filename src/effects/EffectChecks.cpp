@@ -1,4 +1,5 @@
 #include "EffectChecks.h"
+
 #include "Chain.h"
 #include "Oversampler.h"
 #include "amp/NamAmp.h"
@@ -8,6 +9,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstdio>
 #include <random>
 
@@ -1634,6 +1636,20 @@ void runEffectChecks (const Check& check)
     oversamplerChecks (check);
     chainChecks (check);
     listenCutChecks (check);
+
+    // A developer's short cut while working on one effect: GIGRIG_EFFECT_ONLY=<id> runs only that effect's checks (the
+    // standard ones and its own). CI never sets it, so CI always runs them all.
+    if (const char* only = std::getenv ("GIGRIG_EFFECT_ONLY"); only != nullptr && *only != 0)
+    {
+        for (const auto& t : effectTypes())
+            if (t.id == only)
+            {
+                standardChecks (t, check);
+                if (t.extraChecks)
+                    t.extraChecks (check);
+            }
+        return;
+    }
 
     for (const auto& t : effectTypes())
     {
