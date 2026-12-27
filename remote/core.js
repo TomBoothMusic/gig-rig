@@ -1718,24 +1718,53 @@ GR.boardLook = (pad, sw) =>
     return pad;
 };
 
-/** Puts each switch's tile picture on the board look's small screens, both halves of a flash in turn. Cheap when nothing
- *  changed (a comparison per screen); called on every live tick and on a short clock for the flashing. */
+/** Puts each switch's tile picture on the board look's small screens, both halves of a flash in turn. Each picture is
+ *  fetched from the rig ONCE and kept here (GR.tileHeld, address -> picture in memory): a screen drawn again, a flash's
+ *  other half or a second screen showing the same switch costs no trip to the rig. Tom, 27 Dec 2026: on the phone every
+ *  flash and every redraw went back to the rig for its pictures, and the looper presses waited up to ten seconds behind
+ *  them. Called on every live tick and on a short clock for the flashing; cheap when nothing changed. */
+GR.tileHeld = new Map();
+GR.tilePicture = (src) =>
+{
+    const held = GR.tileHeld.get (src);
+    if (held) return held.url;                       // null while it is on its way
+    GR.tileHeld.set (src, { url: null });
+    fetch (src).then ((r) => r.ok ? r.blob() : Promise.reject())
+        .then ((b) => { GR.tileHeld.get (src).url = URL.createObjectURL (b); GR.paintTiles(); })
+        .catch (() => { GR.tileHeld.delete (src); });          // asked again at its next tick
+    return null;
+};
+
 GR.paintTiles = () =>
 {
     const words = (GR.live && ! GR.demo && GR.live.tiles) || [];
+    const wanted = new Set();
     document.querySelectorAll ('img.bl-tile').forEach ((img) =>
     {
         const sw = +img.dataset.tile, word = words[sw] || '', win = img.parentElement;
         if (! word) { win.classList.remove ('tiled'); return; }
         const [key, flash] = word.split ('~');
+        const base = '/api/tile?sw=' + sw + '&k=' + key + '&f=';
+        const halves = flash ? [0, 1] : [0];
+        halves.forEach ((f) => { wanted.add (base + f); GR.tilePicture (base + f); });      // both halves fetched before the flash needs them
         const half = flash ? Math.floor (Date.now() / (10 * +flash)) % 2 : 0;
-        const src = '/api/tile?sw=' + sw + '&f=' + half + '&k=' + key;
-        if (img.dataset.src === src) return;
-        img.dataset.src = src;
-        img.onload = () => win.classList.add ('tiled');
-        img.onerror = () => win.classList.remove ('tiled');
-        img.src = src;
+        const url = GR.tilePicture (base + half) || GR.tilePicture (base + 0);
+        if (! url) return;                           // the old picture stays up until the new one is here
+        if (img.getAttribute ('src') !== url) img.src = url;
+        win.classList.add ('tiled');
     });
+
+    // Pictures no switch shows any more are let go (only while a board look is on screen, so a quick visit elsewhere keeps them).
+    if (wanted.size)
+    {
+        const shown = new Set ([...document.querySelectorAll ('img.bl-tile')].map ((i) => i.getAttribute ('src')));
+        GR.tileHeld.forEach ((held, src) =>
+        {
+            if (wanted.has (src) || ! held.url || shown.has (held.url)) return;
+            URL.revokeObjectURL (held.url);
+            GR.tileHeld.delete (src);
+        });
+    }
 };
 
 /** Sizes the board look to the room it has: the small screens as big as the width allows, and small enough that the three

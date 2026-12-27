@@ -393,6 +393,7 @@ RemoteServer::Response RemoteServer::handle (const juce::String& method, const j
             return text (404, "text/plain; charset=utf-8", "No such switch picture.");
 
         r.type = "image/png";
+        r.keepable = true;      // the address carries the tile's word, so it never names another picture (27 Dec 2026: no-store made a phone fetch every flash again)
         return r;
     }
 
@@ -585,7 +586,7 @@ void RemoteServer::serve (std::unique_ptr<juce::StreamingSocket> socket)
         header << "HTTP/1.1 " << response.status << " " << reason (response.status) << "\r\n"
                << "Content-Type: " << response.type << "\r\n"
                << "Content-Length: " << (int) response.body.getSize() << "\r\n"
-               << "Cache-Control: no-store\r\n"
+               << "Cache-Control: " << (response.keepable ? "max-age=86400, immutable" : "no-store") << "\r\n"
                << "Connection: " << (close ? "close" : "keep-alive") << "\r\n\r\n";
 
         if (! writeAll (*socket, header.toRawUTF8(), (int) header.getNumBytesAsUTF8())

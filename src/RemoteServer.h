@@ -90,7 +90,7 @@ public:
     std::function<void()> onRigChanged;
 
     /** One request worked out into an answer: used by the connection threads, and by the self-test without a network. */
-    struct Response { int status = 200; juce::String type; juce::MemoryBlock body; };
+    struct Response { int status = 200; juce::String type; juce::MemoryBlock body; bool keepable = false; };   // keepable: the address names this very content for ever (a switch picture), so a browser may keep it
     Response handle (const juce::String& method, const juce::String& path, const juce::String& body, bool fromThisComputer = false);
 
     /** True for a request from this computer itself (the board's own screen), by the address it came from. */
