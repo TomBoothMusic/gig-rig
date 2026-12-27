@@ -114,7 +114,8 @@ juce_add_binary_data(GigRigData SOURCES
     remote/manifest.webmanifest
     remote/sw.js
     remote/icon-192.png
-    remote/icon-512.png)
+    remote/icon-512.png
+    remote/logo.png)
 
 # ---------------------------------------------------------------------------
 # The app. Stage 0 was a device check; stage 1 adds the audio engine with

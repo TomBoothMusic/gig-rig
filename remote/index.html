@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#11151a">
+<meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Rig Control</title>
+<title>Black Box</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="desk-font.css">
@@ -14,6 +14,9 @@
 <body>
 <!-- The remote screen (docs/remote.md). The rig serves these files; tools/remote_demo.py joins them into the one-file demo. -->
 <div id="app"><p class="hint pad">Starting. If this stays, the page needs JavaScript switched on.</p></div>
+<!-- The loading screen (27 Dec 2026, docs/tablet-app.md "The look at start-up"): the board screen's cover drawn again, until the rig answers. -->
+<div id="splash" aria-hidden="true"><div class="splash-ring"><div class="splash-track"></div><div class="splash-glow"><div class="splash-run"></div></div>
+<img class="splash-logo" src="logo.png" alt=""></div><div class="splash-name">Black Box</div></div>
 <script src="core.js"></script>
 <script src="screens.js"></script>
 <script src="eq-curve.js"></script>

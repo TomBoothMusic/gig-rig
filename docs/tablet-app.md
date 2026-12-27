@@ -47,7 +47,7 @@ The tablet must have a screen lock (a PIN, pattern or password). Android will no
    do steps 4 and 5 again.
 7. Tap Chrome's **⋮** menu (top right), then **Add to home screen**, then **Install**. (Some versions say
    **Install app** straight in the menu.)
-8. A **Rig** icon (three faders) is on the home screen. Open it: the rig's screen fills the whole tablet.
+8. A **Black Box** icon (three faders in an amber ring) is on the home screen. Open it: the rig's screen fills the whole tablet.
 
 To leave the app, swipe up from the bottom edge as for any app.
 
@@ -62,6 +62,23 @@ Every screen (the tablet app, a phone, the board's own screen) loads the new pag
 new build (Tom, 22 Dec 2026: an old page left open on the tablet looked like a missing fix). It waits until nobody has
 touched the screen for three seconds, and never while you are typing a name or have a question open. Pulling down on
 the page still does the same by hand.
+
+### The look at start-up (27 Dec 2026)
+
+Tom's ask: the rig's own name and logo while it starts, the same on the board's screen, the tablet and a phone, with a
+glow that runs round a ring like a desk switching on. The name is **Black Box** for now (Tom: "call it black box now";
+the design doc has it as a name idea, undecided). The app's icon is the logo inside the amber ring on black, and the
+app is called Black Box under it. **An icon already on the tablet keeps the old picture and name until it is taken off
+the home screen and added again** (Chrome only reads them when it installs).
+
+Every screen opens on the loading screen: black, the logo in the ring with the glow running round, BLACK BOX under it.
+It stays until the rig answers, a second and a half at least, then fades. If the rig never answers, it goes and the
+usual "No answer from the rig" bar shows. The board's screen has the same picture drawn by the rig computer before the
+page is even open (`linux/board-cover.py`, `docs/linux-setup.md`, "The board's screen"), so there the two run into one.
+
+To change the logo (the thylacine, one day): put a square PNG with a clear ground in `remote/logo.png`, run
+`python3 tools/make_app_icon.py remote --keep-logo` for the icons, and the board's cover, the page and the icons all
+change together. To try a logo on the board's screen alone first: `~/gigrig/splash.png` on the rig computer.
 
 ## In Chrome without installing
 
@@ -100,12 +117,14 @@ and again after leaving it. Chrome never lets a page go full screen by itself be
 - **Rule 4 matters:** nginx's requests reach the app from 127.0.0.1, which the app counts as the rig's own screen
   (the Wi-Fi password is only shown there). nginx marks every request `X-GigRig-Via` and
   `RemoteServer::isThisComputer` never counts a marked request (a check in part `spare`).
-- Page side: `remote/manifest.webmanifest` (name, `display: fullscreen`, icons), `remote/icon-192.png` and
-  `icon-512.png` (made by `tools/make_app_icon.py`), `remote/sw.js` (the helper: network first for every page file,
+- Page side: `remote/manifest.webmanifest` (name, `display: fullscreen`, icons), `remote/icon-192.png`,
+  `icon-512.png` and `logo.png` (all made by `tools/make_app_icon.py`), the loading screen (`#splash` in
+  `remote/index.html`, its block at the end of `remote/app.css`, `splashDone` in `remote/core.js`; the one-file demo
+  never shows it, so the picture tools are not held up, and `tools/remote_demo.py` puts the logo inside the file), `remote/sw.js` (the helper: network first for every page file,
   a 5 s limit, the kept copy only when the rig does not answer; never handles `/api/`), `tabletApp()` in
   `remote/core.js` (registers the helper over https only and never on the board's own screen, the DEMO bar
-  `GR.offline`, the look for the rig, the full screen on a touch). `RemoteServer` hands out the manifest and the two
-  icons and no other picture. Checks in part `remote` ("tablet app: ...").
+  `GR.offline`, the look for the rig, the full screen on a touch). `RemoteServer` hands out the manifest, the two
+  icons and the logo and no other picture. Checks in part `remote` ("tablet app: ...").
 - **A new build reloads every screen** (`newBuildSeen` / `reloadIfNewBuild` in `remote/core.js`): the page keeps the
   `build` of the first state it reads from the real rig and calls `location.reload()` when a later state names another,
   only with no finger down (`GR.dragging`), no box being typed in, no sheet open and three seconds since the last touch

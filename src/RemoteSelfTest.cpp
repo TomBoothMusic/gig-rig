@@ -1533,7 +1533,7 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             filesServed += server.handle ("GET", "/" + name, {}).status == 200 ? 1 : 0;
         }
 
-        check (page.status == 200 && page.type.contains ("html") && html.contains ("Rig Control") && filesNamed >= 4 && filesServed == filesNamed
+        check (page.status == 200 && page.type.contains ("html") && html.contains ("Black Box") && html.contains ("id=\"splash\"") && filesNamed >= 4 && filesServed == filesNamed
                  && server.handle ("GET", "/app.css", {}).status == 200,
                "remote server: the page and every file it names are inside the app (" + juce::String (filesServed) + " of " + juce::String (filesNamed) + " scripts)");
 
