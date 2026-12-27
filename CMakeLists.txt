@@ -258,6 +258,14 @@ target_sources(GigRig PRIVATE
     src/effects/classicverb/ClassicChecks.cpp
     src/effects/studiodelay/StudioDelay.cpp
     src/effects/studiodelay/StudioDelayChecks.cpp
+    src/effects/dyndelay/DynDelay.cpp
+    src/effects/dyndelay/DynDelayChecks.cpp
+    src/effects/tapeecho/TapeEcho.cpp
+    src/effects/tapeecho/TapeEchoChecks.cpp
+    src/effects/delayproc/DelayProcessor.cpp
+    src/effects/delayproc/DelayProcessorChecks.cpp
+    src/effects/drumecho/DrumEcho.cpp
+    src/effects/drumecho/DrumEchoChecks.cpp
     src/effects/peq/ChannelEq.cpp
     src/effects/body/AcousticBody.cpp
     src/effects/ir/IrTools.cpp

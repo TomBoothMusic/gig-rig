@@ -583,6 +583,9 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                 const auto group = mixerFxGroup (id);
                 wrong += slot.isNotEmpty() != (group == "Reverb" || group == "Delay" || group == "Mod") || (slot.isNotEmpty() && (! choice || slot != group)) ? 1 : 0;
             }
+            int kept = 0;
+            for (const auto& id : mixerFxChoices())
+                kept += mixerFxGroup (id) == "Kept" ? 1 : 0;
             bool everyPicked = true;
             for (const auto& id : mixerFxChoices())
                 everyPicked = everyPicked && fine (cmd ("{\"op\":\"mix.fx\",\"f\":3,\"key\":\"type\",\"value\":\"" + juce::String (id) + "\"}"))
@@ -590,7 +593,7 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             const bool notAnEffect = ! fine (cmd ("{\"op\":\"mix.fx\",\"f\":3,\"key\":\"type\",\"value\":\"klon\"}"));
             mixer.setFx (3, before.fx[3]);
             const auto screens = juce::String::fromUTF8 (BinaryData::screens_js, BinaryData::screens_jsSize);
-            check (named && nameRefused && none && coloured && colourRefused && cleared && offered == (int) mixerFxChoices().size() - 1 && wrong == 0 && everyPicked      // all but the spring, which is kept for older acts and not offered && notAnEffect
+            check (named && nameRefused && none && coloured && colourRefused && cleared && offered == (int) mixerFxChoices().size() - kept && wrong == 0 && everyPicked      // all but the ones kept for older acts and not offered (the spring, the plain digital delay) && notAnEffect
                      && screens.contains ("GR.mixFxGroups") && ! screens.contains ("GR.mixFxTypes = ["),
                    "remote: a mixer effect slot is named (mix.name with f) and coloured (mix.fx, colour) from the page, an empty name and a colour not on the list are refused, "
                    "and the page's Type drop-down is the rig's own list of reverbs and delays (" + juce::String (offered) + "), each of which a slot takes");

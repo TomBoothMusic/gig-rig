@@ -562,6 +562,22 @@ Diff, Mode Enh, Decay Opt (the manual's Decay Optimization: shorter tail while p
 model number in the repository**. One of `mixerFxChoices` (in the slots' Type drop-down as Classic digital). Programs only add at the end; ids never rename. The `room`
 reverb's sound is untouched; only its face changed (the cream remote is the classic one's now).
 
+**The delays from Tom's table** (28 Dec 2026; `docs/effects.md`, "The delays from Tom's table"; **none heard by Tom until he says so**): one well-known
+unit of each type, each built from the original's manual with its own control names; studio gear for the mixer, a stomp box only in a guitar chain (Tom's
+rule). No maker's name or model number in the repository. Built so far: **`dyndelay`**, the 1980s studio rack delay (`src/effects/dyndelay/`): one clean
+line, three modulations (Delay, Pan, Dyn), each with SINE, RAND, ENV, TRIG, Speed and Depth; ducking is Dyn Mod on TRIG. **The dry sound always passes
+untouched; the echo's pan is the side signal, so a mono output plays the echo as with Pan off** (checks). Ids never rename, only add at the end.
+**`tapeecho`**, the 1970s three-head tape echo with its spring reverb (`src/effects/tapeecho/`): Repeat Rate is the tape's speed, the Mode
+Selector's twelve places pick heads and reverb as the machine's table has them, Intensity past 6 or 7 sings by itself and is held in hand.
+**The old `tapedelay` is untouched and still loads; a replaced plain delay's registry word becomes "Kept", never nothing** (`digitaldelay`,
+`tapedelay` so far). An effect meant to sing by itself says so (`Effect::singsByItself`) and the "jumping a setting does not click" check then starts its jumps afresh.
+**`delayproc`**, the early-1980s digital delay processor with the sweeping clock (`src/effects/delayproc/`): **every change of delay is a
+change of the clock that reads the memory, never of where it is read** (so a sweep bends what is already in the memory); X2, Inf Rpt, VCO
+Sweep (Manual, Depth, Waveform, Rate). `studiodelay` went to "Kept" with it.
+**`drumecho`**, the 1960s valve echo on a spinning drum (`src/effects/drumecho/`): four evenly spaced heads, the twelve-place Switch,
+Selector Echo / Rep / Swell, Length of Swell (sings by itself past 8, held in hand). The heads of places 5 to 12 and Swell's rule are
+read from plug-in copies' manuals: mend `headPicked` / `headTargets` if a real unit shows otherwise.
+`GIGRIG_EFFECT=<id>` with `GIGRIG_SELFTEST_ONLY=effects` runs one effect's checks alone.
 **The saturator** (28 Dec 2026, Tom: one effect with many kinds of saturation, not one copied box; `docs/effects.md`, "The saturator"; **not heard by Tom until he says so**):
 effect `sat` (`src/effects/sat/`), up to three bands (`bands`, `xlo`, `xhi`), each with a Type (Tape, Tube, Trans, Solid, Diode, Master, Fold: **only add at the end**) and three
 flavours, Drive, Tone, Low Cut + Thump, High Cut + Steep, Dyn, Mix, Out; Punish, Auto, Output for the unit. **It took `tape`'s place on every output** (`outTape` is its slot;

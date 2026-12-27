@@ -102,6 +102,10 @@ public:
     /** True for effects meant to make sound on their own (a tail, a tone). */
     virtual bool makesSoundFromSilence() const noexcept     { return false; }
 
+    /** True for an effect that is meant to keep sounding for ever at the top of one of its settings, held in hand by
+        its own ceiling (the three-head tape echo's Intensity). Only the self-test's "jumping a setting does not
+        click" check asks: it then starts its jumping run from a fresh effect. */
+    virtual bool singsByItself() const noexcept             { return false; }
     /** True for an effect whose sound carries on after the playing stops: a delay's repeats, a
         reverb's tail. When the chain is changed (another song, another preset) the chain lets
         such an effect ring out instead of cutting it off. See Chain::process. */

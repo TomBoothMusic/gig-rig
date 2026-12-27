@@ -635,6 +635,30 @@ void runMixerRandomSelfTest (const Check& check)
                 }
             };
 
+            if (talk)
+                for (const auto& f : m.setup().fx)
+                {
+                    std::cerr << "   slot: " << (f.on ? "on " : "off ");
+                    for (const auto& sl : f.effect.slots)
+                    {
+                        std::cerr << sl.type << (sl.on ? "" : " (off)");
+                        for (const auto& v : sl.params) std::cerr << " " << v.first << "=" << v.second;
+                    }
+                    std::cerr << std::endl;
+                }
+            // An effect that is meant to sing by itself (a tape echo with its Intensity up) needs a few seconds of sound to get
+            // going on a rig started afresh: both rigs play that long first, so the two are compared once the singing has settled.
+            bool sings = false;
+            for (const auto& f : m.setup().fx)
+                for (const auto& sl : f.effect.slots)
+                    if (const auto e = fx::makeEffect (sl.type))
+                        sings = sings || e->singsByItself();
+            if (sings)
+            {
+                rig.run (t, 10.0, true);
+                fresh.run (tFresh, 10.0, true);
+            }
+
             compare (4.0, 6.0, "reverbs and delays playing");
 
             for (auto* mixer : { &m, &fresh.mixer() })

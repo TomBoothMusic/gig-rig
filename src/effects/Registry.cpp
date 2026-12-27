@@ -30,6 +30,10 @@
 #include "hall/HallReverb.h"
 #include "classicverb/ClassicReverb.h"
 #include "studiodelay/StudioDelay.h"
+#include "dyndelay/DynDelay.h"
+#include "tapeecho/TapeEcho.h"
+#include "delayproc/DelayProcessor.h"
+#include "drumecho/DrumEcho.h"
 #include "univibe/UniVibe.h"
 #include "bluesdriver/BluesDriver.h"
 #include "boost/CleanBoost.h"
@@ -53,6 +57,7 @@ void chordBassChecks (const Check&);
 void noiseSnareChecks (const Check&);
 void hallChecks (const Check&);
 void classicReverbChecks (const Check&);
+void dynDelayChecks (const Check&);
 void studioDelayChecks (const Check&);
 void fuzzChecks (const Check&);
 void ampChecks (const Check&);
@@ -60,6 +65,9 @@ void gateChecks (const Check&);
 void compChecks (const Check&);
 void eqChecks (const Check&);
 void delayChecks (const std::string& id, const Check&);
+void tapeEchoChecks (const Check&);
+void delayProcessorChecks (const Check&);
+void drumEchoChecks (const Check&);
 void tremoloChecks (const Check&);
 void springChecks (const Check&);
 void modulationChecks (const std::string& id, const Check&);
@@ -109,9 +117,9 @@ const std::vector<EffectType>& effectTypes()
         { "analogdelay",  "Analog delay",          "Time", "Short, warm bucket-brigade echo for slapback: each repeat darker and a little dirty. Not synced (DM-2 / Carbon Copy).",
           [] { return std::make_unique<AnalogDelay>(); }, [] (const Check& c) { delayChecks ("analogdelay", c); }, "Delay" },
         { "digitaldelay", "Digital delay",         "Time", "Clean echo with a touch of chorus on the repeats; follows the song's tempo in note values, or its own time.",
-          [] { return std::make_unique<DigitalDelay>(); }, [] (const Check& c) { delayChecks ("digitaldelay", c); }, "Delay" },
+          [] { return std::make_unique<DigitalDelay>(); }, [] (const Check& c) { delayChecks ("digitaldelay", c); }, "Kept" },      // off the mixer's list since the dynamic digital delay (Tom, 28 Dec 2026); older acts and songs with it in a slot still load
         { "tapedelay",    "Tape delay",            "Time", "Tape echo (Space Echo / Echoplex): wow, flutter and darkening, saturating repeats. Lovely on vocals.",
-          [] { return std::make_unique<TapeDelay>(); }, [] (const Check& c) { delayChecks ("tapedelay", c); }, "Delay" },
+          [] { return std::make_unique<TapeDelay>(); }, [] (const Check& c) { delayChecks ("tapedelay", c); }, "Kept" },         // off the mixer's list since the three-head tape echo (Tom, 28 Dec 2026); older acts and songs with it in a slot still load
         { "spring",       "Spring reverb",         "Time", "Two-spring tank like a Fender Deluxe Reverb's, with the drip. Put it after the amp.",
           [] { return std::make_unique<SpringReverb>(); }, springChecks, "Kept" },      // in the chains only (Tom, 28 Dec 2026); older acts and songs with it in a mixer slot still load
         { "tremolo",      "Tremolo",               "Modulation", "The amp's pulsing volume (the Dream calls it vibrato): speed, intensity and a smooth-to-choppy shape. After the amp.",
@@ -162,10 +170,19 @@ const std::vector<EffectType>& effectTypes()
         { "hall",        "Hall reverb",   "Time", "The full studio reverb: early reflections, a dense wobbling tail, its own low and high decay. Hall, Chamber or Church, any size. Best in the mixer.",
           [] { return std::make_unique<HallReverb>(); }, hallChecks, "Reverb" },
         { "studiodelay", "Studio delay",  "Time", "A vocal delay the studio way: filters and drive inside the repeats, Diff to smear them, Duck to keep them out of the words. Best in the mixer.",
-          [] { return std::make_unique<StudioDelay>(); }, studioDelayChecks, "Delay" },
+          [] { return std::make_unique<StudioDelay>(); }, studioDelayChecks, "Kept" },        // off the slots' list since the digital delay processor (28 Dec 2026); still loads
         // The classic digital reverb (Tom's idea, 27 Dec 2026): the 1978 studio unit's programs and split decay, for the mixer and any chain.
         { "classicverb", "Classic digital reverb", "Time", "The classic late-70s studio digital reverb: eight programs (halls, plates, chamber, room), Bass and Mid decay split at Xover, Treble decay, Depth, Diff, Mod. Vintage: the old machine's grit. Freeze holds the tail for big guitar washes.",
           [] { return std::make_unique<ClassicReverb>(); }, classicReverbChecks, "Reverb" },
+        // The delays from Tom's table (28 Dec 2026): each a copy of one well-known unit, with that unit's own control names.
+        { "dyndelay",    "Dynamic digital delay", "Time", "The studio rack delay of the 1980s: a clean echo that ducks under the playing and comes up in the gaps, pans from side to side, and sweeps into chorus and flanger. Mixer or guitar chain.",
+          [] { return std::make_unique<DynDelay>(); }, dynDelayChecks, "Delay" },
+        { "tapeecho",    "Tape echo, three heads", "Time", "The tape echo machine of the 1970s: three playback heads and a spring reverb picked by its twelve-way Mode Selector, a tape that bends in pitch when its speed is turned, and repeats that sing by themselves past Intensity 7. Lovely on vocals.",
+          [] { return std::make_unique<TapeEcho>(); }, tapeEchoChecks, "Delay" },
+        { "delayproc",   "Digital delay processor", "Time", "The studio digital delay of the early 1980s that players love for its character: every sweep changes the clock, so echoes bend in pitch like a slowed tape. Sine, envelope or square sweep, X2, Inf Rpt to hold a phrase. Mixer or guitar chain.",
+          [] { return std::make_unique<DelayProcessor>(); }, delayProcessorChecks, "Delay" },
+        { "drumecho",    "Drum echo", "Time", "The valve echo of the 1960s that records on a spinning steel drum: four playback heads a quarter turn apart, a twelve-place Switch that picks them, and Echo, Rep and Swell, where the echoes pile into something near a reverb.",
+          [] { return std::make_unique<DrumEcho>(); }, drumEchoChecks, "Delay" },
         // Split and Join (27 Dec 2026, Tom's DI and amp blend): three blocks that mark two sides of a chain.
         { "split",    "Split (DI side)", "Utility", "Starts two sides: the effects after it, up to Amp side, are the DI side. Join blends them back.",
           [] { return std::make_unique<SplitStart>(); }, {} },

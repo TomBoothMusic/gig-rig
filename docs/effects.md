@@ -941,6 +941,179 @@ Width's sides sum to the mono reverb to the last sample; everything at full stay
 test sounds through it, their responses compared with this one's, program by program. Until then it is tuned by the
 manual's descriptions and on Tom's own takes.
 
+## The delays from Tom's table (28 December 2026)
+
+Tom's table of classic studio delays, 28 Dec 2026. His rules for choosing: **one of each type** (clean digital, digital with
+character, tape, magnetic drum, mechanical, bucket-brigade), two of one type only where they sound clearly different;
+**what goes in the mixer is studio gear** (a stomp box belongs in a guitar chain, though rack gear in a guitar chain is
+fine); well-known, versatile units whose manuals and plug-in copies are easy to find, so they can be copied properly;
+each with the original's own control names (`docs/labels.md`, "Copies of real gear") and a face as close to the unit as
+the screens allow. Built one at a time; each has its own part below. **None heard by Tom until he says so.** The makers'
+names and model numbers are in the project's notes and Tom's `Gear names.txt`, never here.
+
+### The dynamic digital delay (`dyndelay`)
+
+In the mixer it is on a slot's **Type** list under Delays. The plain digital delay left that list the same day (its registry word is "Kept"): a slot, an act or a song that holds it still loads and sounds as it did, and it is still in the chains' Add effect list.
+
+The clean one: the best known studio digital delay of the 1980s, as famous in guitar racks as in control rooms. For the
+mixer's effect slots and for the electric's chain, where it takes the place of the digital delay pedal in new songs (the
+old `digitaldelay` stays, so songs and presets saved with it load and sound as before). `src/effects/dyndelay/`.
+
+**The unit's own owner's manual is the guide** (online as a PDF; its address is in the project's notes). Its sections
+3.7 to 3.9 are a tutorial for exactly what is below, and 5.2 to 5.7 give every name and range. One clean delay line,
+and three things that can each be modulated, each with its own **Waveform** (SINE, RAND, ENV, TRIG), **Speed** (0.1 to
+10 Hz) and **Depth** (0 to 99), switched in by its own key:
+
+| Key | What is modulated | SINE, RAND | ENV | TRIG |
+|---|---|---|---|---|
+| **Mod** (Delay) | the delay time | a sweep: chorus at 5 to 50 ms, flanger under 10 ms with Feedback up, a doubler at 20 to 80 ms | a ramp while playing, back in the gaps (a pitch dip) | a sine sweep that only moves while playing |
+| **Pan Mod** | where the echo sits | moves from side to side | swaps sides each time the playing starts again | sweeps only in the gaps (a moving tail) |
+| **Dyn Mod** | the echo's level | a tremolo on the echo | compresses the echo while playing, softly; **Reverse**: an expander | **ducking**: the echo and its feedback held down while playing, up in the gaps, Speed = how soon; **Reverse**: a gate |
+
+**Delay** is 0.5 to 4000 ms. **Feedback** is 0 to 99, with the unit's two filters on the repeats only (the first echo
+comes back as it went in): **High** off, 8, 4 or 2 kHz and **Low** off, 0.1, 0.2 or 0.4 kHz; **F.Back Inv** turns the
+feedback upside down. **Delay** (in the Pan section) lets the echo be placed with **Pan** (the unit's figures: 0 right,
+50 centre, 99 left). At Depth 99, Delay Mod sweeps the time down to a quarter.
+
+**Not the unit's:** **Sync** and **Div** (the song's tempo in note values; the unit's own LEARN key is the rig's tap
+tempo), **Mix**, and **Thresh** as one knob for all three (the unit sets it per modulation in nine steps of 3 dB, -48
+to -24, through a special number; -36 is its default and ours). **Left out:** panning and tremolo of the DIRECT signal
+(the dry sound passes untouched and at full level from every effect in the rig, so the mixer can take it away and keep
+the echo), the sampler, the presets' numeric keyboard and the external effects loops.
+
+**Stereo.** Chains are mono. The echo's pan is carried as the side signal (`Effect::side`), so a wedge, a fill or a mono
+main mix plays exactly the echo it would with Pan off (a check), and a ping-pong is Pan Mod on SINE with Speed matched
+to the delay time, as on the unit.
+
+Ids (never rename, only add at the end): `follow`, `division`, `time`, `feedback`, `mix`, `fbhigh`, `fblow`, `fbinv`,
+`dmod`, `dwave`, `dspeed`, `ddepth`, `pandelay`, `pan`, `panmod`, `pwave`, `pspeed`, `pdepth`, `dynmod`, `dynwave`,
+`dynspeed`, `dyndepth`, `reverse`, `thresh`. Checks: `dyndelay/DynDelayChecks.cpp` (ducking and gating as the manual's
+tutorial describes them, the feedback filters leaving the first echo alone, the chorus, the pan). Face `f-dyn`. While
+working on one effect, `GIGRIG_EFFECT=dyndelay GIGRIG_SELFTEST_ONLY=effects` in front of the self-test line runs
+only that effect's checks.
+
+### The three-head tape echo (`tapeecho`)
+
+**Not heard by Tom until he says so.** A copy of the best known tape echo machine of the 1970s, the one whose green panel
+the old tape delay's face already borrowed. Tom's word on the old one: the face is good, but the sound under it is "just
+a basic tape echo". This one works the way the machine works, built from its owner's manual, with the manual's own names
+for every control, so that manual is this effect's guide. The old `tapedelay` stays exactly as it was, so every song,
+preset and act saved with it loads and sounds the same; it is no longer offered on a mixer slot's Type list (its
+registry word is "Kept") and is still in the chains' Add effect list.
+
+**How it works**
+
+- One loop of tape runs past a record head and then **three playback heads**. **Repeat Rate** is the tape's speed and
+  nothing else: turned up, every head's echo comes sooner. Head 1 runs from 177 ms (fully down) to 69 ms (fully up),
+  head 2 is 1.9 times head 1 and head 3 2.75 times (the machine's heads are not quite evenly spaced, which is part of
+  its rhythm). The motor has weight: a turn of the knob takes about a quarter of a second to arrive and bends the pitch
+  of what is on the tape on the way.
+- **Mode Selector**, twelve places, as printed on the machine: 1 to 4 are echo alone (head 1, head 2, head 3, heads 2
+  and 3); 5 to 11 are echo with the spring reverb (head 1, head 2, head 3, heads 1 and 2, heads 2 and 3, heads 1 and 3,
+  all three); the last is the reverb alone.
+- **Intensity** sends the heads' sound back to the record head. Under about 6 the repeats die away; past 6 or 7 they
+  grow until the tape can take no more, and the machine sings by itself (the manual warns of it; players use it). With
+  two or three heads it starts sooner. It can not run away: the tape has a ceiling, and the echo added to the sound is
+  held under 2.
+- **Bass** and **Treble** are flat at 5 and work on the echo only, 10 dB either way. They are inside the loop, so each
+  repeat is shaped again, and they change how the machine sings.
+- **Echo Volume** and **Reverb Volume** are how much of each is added. The sound itself always passes untouched.
+- The **spring reverb** has three springs and hears what goes to the record head: the playing, and the echoes that
+  Intensity feeds back. Reverb Volume does nothing in modes 1 to 4, as on the machine.
+- The **meter** shows what is going to the tape.
+
+**What is not the machine's** (on the plain strip under the face)
+
+| Control | What it does |
+|---|---|
+| **Input** | How hard the tape is hit. 5 is as the sound comes; above 5 the tape saturates sooner (up to 12 dB harder). It changes the echo's dirt, not its loudness. The machine has two microphone knobs and an instrument knob instead. |
+| **Tape** | New, Used, Old: wow, flutter, darkness and dirt together, as the well-known plug-in copy has it. |
+| **Sync**, **Div** | The tape's speed is set so the LAST head heard lands on the note value at the song's tempo. With heads 2 and 3 (mode 4) head 3 is on the beat and head 2 falls before it. The tape may then run slower or faster than the machine's motor could (head 1 from 30 to 420 ms). With no tempo known, Repeat Rate is used. |
+| **Width** | 0 is mono. Up, echoes fall left, right, left (a second length of tape carries the side signal) and the outer springs lean left and right. A mono output plays exactly the Width 0 sound. |
+| **Mix** | All the echo and reverb together, 100 to start. A mixer slot holds it at 100. |
+
+**Choices that are mine, not the manual's** (it does not give figures): the heads' times are the ones the well-known
+plug-in copy lists; Bass and Treble are taken to be inside the loop; the springs are taken to hear the record head's
+feed; the tape's top falls as the tape slows (about 7 kHz new at the middle of Repeat Rate, 3.6 kHz old).
+
+**Left out:** the Echo / Normal switch (the rig's own switches and sends do it), the three input knobs, the output
+level switch, the tape splice.
+
+**Checks** (`src/effects/tapeecho/TapeEchoChecks.cpp`): where each head's echo lands at both ends of Repeat Rate; the
+twelve modes against the machine's table, heads and reverb; untouched sound at Echo Volume 0, Mix 0 and Reverb only
+with Reverb Volume 0; Intensity 0 gives one echo, 4 dies away, 6 still dies away, 10 sings for nine seconds and stays
+in hand; Bass and Treble on the echo only; the pitch bend of a turned Repeat Rate with no jump; Sync; Tape and Input;
+Width (the mono sound the same to the last sample, first echo left, second right, springs spread). About 1.2% of a
+block at 96 kHz / 64 on the build machine.
+
+**One addition to the standard checks** came with it: an effect that is meant to sing by itself at the top of a
+setting says so (`Effect::singsByItself`), and the "jumping a setting does not click" check then starts its jumping
+run from a fresh effect, as its two steady runs always did. Otherwise the run with Intensity held at 10 was still
+singing on the tape when the jumps began, and was counted as a click. Every other effect is checked as before.
+
+### The digital delay processor (`delayproc`)
+
+The studio digital delay of the early 1980s that players love for its character: the one with the sweeping clock and
+the big red figures. Built from its maker's owner's manuals (this unit's and its smaller brother's) and from the manual
+of the best known plug-in copy, so those manuals work as guides to ours. **Not heard by Tom until he says so.**
+
+What makes it itself: the delay is a memory read out by a clock, and every control that changes the delay does it by
+changing the clock's speed. A slower clock makes the delay longer and, at once, plays what is already in the memory
+lower and slower, like a tape slowed down, and it narrows the bandwidth. That is the whole sound of its sweeps, and it
+is why this is a different effect from the dynamic digital delay, which stays clean.
+
+| Control | What it does |
+|---|---|
+| **Input** | 0 to 10. 5 is as the sound comes; higher leans on the unit's soft limiter, part of its warmth. The echo's loudness is evened out after, so Input changes the grit and not the level. |
+| **Feedback**, **Fdbk Inv**, **Hi Cut** | Repeats, 0 to 10 (at 10 the memory goes round at full strength). Fdbk Inv turns each repeat upside down. Hi Cut is a gentle cut from 6 kHz in the repeats only. |
+| **Output Mix**, **Dly Inv** | How much delay is added (in a mixer slot the rig holds it at 100), and the delay upside down. |
+| **Delay** | The figure in the window, 1 to 2400 ms. |
+| **X2** | Halves the clock: twice the delay, about 6 kHz bandwidth. |
+| **Inf Rpt** | Holds what is in the memory and plays it round and round; nothing new is let in. The clock still works, so Manual and the sweep bend the held phrase. |
+| **Manual** | The delay from half (X.5) to one and a half times (X1.5) the figure in the window. It moves with a little weight (about a sixth of a second), as a hand's turn does. |
+| **Depth** | Hands Manual's range over to the automatic sweep. At 10 Manual does nothing, as the manual says. |
+| **Waveform** | The sweep's source: sine at one end, the playing's own envelope in the middle (a loud note pushes the delay longer, so its echo dips in pitch and rises again as the note dies), a square wave at the other end (the delay jumps between two lengths). |
+| **Rate** | The sine's and square's speed, 0.1 to 10 Hz. |
+| **Sync**, **Div**, **Width** | Ours, on the plain strip under the face. Sync sets the figure in the window from the song's tempo and Div's note value (the unit has a metronome clock instead). Width makes the repeats fall left, right, left; the two sides together are the mono sound. |
+
+Left out: the unit's metronome clock and its footswitch jacks (Sync, and any switch of the board, do those jobs).
+
+Its own checks (`DelayProcessorChecks.cpp`): the delay lands where the window says, X2 doubles it and narrows the band,
+Manual and Depth follow the manual's rule, a slower clock plays the memory lower until it has run through, the three
+sweep shapes, Inf Rpt holds a phrase with nothing lost and nothing new let in, Sync, Width (the two sides together are
+the mono sound), and the dry sound untouched at Output Mix 0. It uses under 1% of a block (budget 5%).
+
+**When this landed the plain `studiodelay` went to "Kept"**: still loaded by every act and song that names it, no
+longer offered in a slot's Type list.
+
+### The drum echo (`drumecho`)
+
+The Italian valve echo of the 1960s that records on a spinning steel drum instead of a tape. Built from its owner's
+booklet (the second model's operating instructions) and from the manuals of two well-known plug-in copies; the control
+names are the unit's own. **Not heard by Tom until he says so.**
+
+How the unit works, and so how this does: a drum with a magnetic band round its rim turns at one steady speed past a
+record head and then four playback heads, evenly spaced, so the echoes come after about 75, 150, 225 and 300 ms. The
+drum does not stretch or slip as tape does, so its echoes are steadier than the tape echo's, with a fine quick shimmer.
+
+| Control | What it does |
+|---|---|
+| **Input Control** | 0 to 10: how hard the valves and the drum are hit. 5 is as it comes. It changes the echo's warmth and not its loudness. The magic eye shows it. |
+| **Length of Swell** | How much goes round again. Past 8 the unit sings by itself (the booklet's own test of a clean drum is that it does at 8 or 9); it gets loud and never runs away. |
+| **Volume** | How much echo is added. The sound itself passes untouched. |
+| **Bass/Treble** | The unit's one tone knob, on the echo only: dark to the left, bright to the right, flat at 5. |
+| **Selector** | **Echo**: the heads picked are heard once. **Rep**: the heads picked are heard and go round again. **Swell**: all four heads are heard and the heads picked go round again, so the echoes pile into something near a reverb (the booklet's "cathedral tone"). |
+| **Switch** | Twelve places that pick the heads: 1 to 4 one head each, then 1+2, 2+3, 3+4, 1+3, 2+4, 1+2+3, 2+3+4 and all four. |
+| **Delay**, **Sync**, **Div**, **Drum**, **Width**, **Mix** | Ours, on the plain strip under the face. Delay is the drum's speed, given as the fourth head's time (the unit has one speed, 300 ms). Sync sets the drum's speed so the LAST head heard lands on Div's note value. Drum (New, Used, Old) is the shimmer, the darkness and the dirt together. Width makes the repeats fall left, right, left; the two sides together are the mono echo. |
+
+Two things here are my reading of the plug-in copies' manuals and not the booklet's own words, which are brief: the
+exact heads each of the Switch's places 5 to 12 picks, and that Swell plays all four heads while the Switch picks what
+goes round again. Mend `DrumEcho::headPicked` and `headTargets` if a real unit shows otherwise.
+
+Its own checks (`DrumEchoChecks.cpp`): where the four heads sit, the twelve places on Echo (once, and nothing after),
+Rep from one echo to singing by itself at 9, Swell, the sound untouched at Volume 0 and Mix 0, the tone knob, the
+drum's weight, Sync, wear and Input Control, and Width. It uses about 1% of a block (budget 6%).
+
 ## Split and Join: a DI side and an amp side (27 December 2026)
 
 Tom's bass sound (round 6, file 5 of the listening pages): the bass goes two ways, a clean DI with a touch of chorus and

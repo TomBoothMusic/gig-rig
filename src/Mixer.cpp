@@ -968,11 +968,13 @@ MixerSetup defaultMixerSetup()
     s.fx[0] = { "FX 1", true, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
     s.fx[0].effect.slots.push_back (slot ("plate", true, { { "reverb", 5.0f }, { "decay", 5.0f }, { "predelay", 30.0f }, { "tone", 6.0f }, { "lowcut", 20.0f } }));
     s.fx[1] = { "FX 2", true, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
-    s.fx[1].effect.slots.push_back (slot ("digitaldelay", true, { { "follow", 1.0f }, { "time", 375.0f }, { "feedback", 30.0f }, { "mix", 100.0f }, { "tone", 8.0f }, { "mod", 2.0f }, { "throw", 0.0f } }));
+    // Since 28 Dec 2026 a fresh rig's two delays are the studio units that took the plain delays' places in the slots' list
+    // (the dynamic digital delay and the three-head tape echo). An act or song that names the old ones still loads them.
+    s.fx[1].effect.slots.push_back (slot ("dyndelay", true, { { "follow", 1.0f }, { "time", 375.0f }, { "feedback", 30.0f }, { "mix", 100.0f } }));
     s.fx[2] = { "FX 3", true, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
     s.fx[2].effect.slots.push_back (slot ("room", true, { { "reverb", 5.0f }, { "size", 1.0f }, { "decay", 5.0f }, { "tone", 5.0f }, { "lowcut", 20.0f } }));
     s.fx[3] = { "FX 4", false, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
-    s.fx[3].effect.slots.push_back (slot ("tapedelay", true, { { "follow", 0.0f }, { "time", 300.0f }, { "feedback", 35.0f }, { "mix", 100.0f } }));
+    s.fx[3].effect.slots.push_back (slot ("tapeecho", true, { { "mix", 100.0f } }));
 
     // The cuts above were on the wet sound until 7 Dec 2026; now they are the HPF and LPF of each effect's own EQ.
     for (auto& e : s.fx)

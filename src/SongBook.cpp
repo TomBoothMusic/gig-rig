@@ -588,7 +588,10 @@ namespace
     }
 
     bool isMixerReverb (const std::string& type)   { return mixerFxGroup (type) == "Reverb" || type == "spring"; }     // the spring: a reverb, though the mixer's list no longer offers it
-    bool isMixerDelay (const std::string& type)    { return mixerFxGroup (type) == "Delay"; }
+    bool isMixerDelay (const std::string& type)    // the plain delays: delays still, though the mixer's list stops offering each as its replacement lands (28 Dec 2026)
+    {
+        return mixerFxGroup (type) == "Delay" || type == "digitaldelay" || type == "tapedelay" || type == "analogdelay" || type == "studiodelay";
+    }
 }
 
 SongSounds::MixerEffect mixerEffectLine (int f, const fx::ChainModel& effect, const MixerSetup& mixer)
