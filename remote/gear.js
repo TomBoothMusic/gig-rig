@@ -569,9 +569,19 @@ const FACES =
                     COL (NAME, BRAND, PWR ('bat')),
                     BOX ('sect', X ('sec', 'Equalizer'), K ('tone', 'S', 'Tone', { marks: SCALE (10, 2) })),
                     COL (VU ('cream', 'LEVEL', { rest: true }), BOX ('sect', X ('sec', 'Blend'), ROW (K ('predelay', 'S', 'Pre Delay', { marks: [0, 150] }), K ('reverb', 'S', 'Mix', { marks: SCALE (100, 1) }))))]] },
-    room: { kind: 'rack', cls: 'f-remote', knob: 'grey', title: 'DIGITAL REVERB', sub: 'remote', m: { k: 'rack', n: [], win: 'remote' },
-            lay: [[COL (TITLE, K ('size', 'M', 'Program', { w: 'lcd' }), PWR ('in')),
-                   BOX ('faders', SL ('decay', 'Decay'), SL ('reverb', 'Mix'), SL ('tone', 'Tone'), SL ('lowcut', 'HPF'), SL ('width', 'Width'))]] },
+    // The simple room reverb (25 Nov 2026). It wore the classic remote's look until the classic digital reverb was built (27 Dec 2026);
+    // now a plain dark unit, so the cream remote belongs to the classic one.
+    room: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'ROOM', sub: 'simple reverb', m: { k: 'rack', n: ['decay', 'reverb'], win: 'lcd' },
+            lay: [[COL (TITLE, K ('size', 'M', 'Size', { w: 'lcd' }), PWR ('in')),
+                   K ('decay', 'L', 'Decay'), K ('reverb', 'L', 'Mix'), K ('tone', 'M', 'Tone'), K ('lowcut', 'M', 'HPF'), K ('width', 'M', 'Width')]] },
+    // The classic digital reverb (27 Dec 2026, Tom: copy the old studio unit's look): its cream remote, red digits for the
+    // program, the six faders it had (Bass, Mid, Xover, Treble, Depth, Pre), then the rest as small knobs and lit buttons.
+    classicverb: { kind: 'rack', cls: 'f-remote', knob: 'grey', title: 'DIGITAL REVERB', sub: 'remote', m: { k: 'rack', n: [], win: 'remote' },
+            lay: [[COL (TITLE, K ('program', 'M', 'Program', { w: 'lcd' }), PWR ('in')),
+                   BOX ('faders', SL ('bass', 'Bass'), SL ('mid', 'Mid'), SL ('xover', 'Cross')),
+                   BOX ('faders', SL ('treble', 'Treble'), SL ('depth', 'Depth'), SL ('predelay', 'Pre-Dly'))],
+                  [K ('reverb', 'M', 'Mix'), K ('diff', 'S', 'Diff'), K ('mod', 'S', 'Mode Enh'), K ('lowcut', 'S', 'HPF'), K ('width', 'S', 'Width'),
+                   K ('decayopt', 'S', 'Decay Opt', { w: 'lit' }), K ('vintage', 'S', 'Vintage', { w: 'lit' }), K ('freeze', 'S', 'Freeze', { w: 'lit' })]] },
     // The fuller reverb and delay (18 Dec 2026): two dark studio units, for the mixer's effect slots and any chain.
     hall: { kind: 'rack', cls: 'f-hall', knob: 'grey', title: 'HALL', sub: 'studio reverb', m: { k: 'rack', n: ['decay', 'reverb'], win: 'lcd' },
             lay: [[COL (TITLE, K ('space', 'M', 'Space', { w: 'lcd' }), PWR ('in')),

@@ -884,10 +884,10 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
                "switch screens: on a lead that loses one piece in eight every gear picture gets across in " + juce::String (rounds) + " rounds ("
                + juce::String (firstLoss) + " pieces), sending only what is missing");
 
-        // A lead that loses everything: three rounds that get nothing across, then the app stops and the report says so.
+        // A lead that loses everything: eight rounds that get nothing across, then the app stops and the report says so.
         pretend->clear();
         lose = 1;
-        for (int r = 0; r < 6 && ! screens.picturesGaveUp(); ++r)
+        for (int r = 0; r < 12 && ! screens.picturesGaveUp(); ++r)
         {
             juce::Thread::sleep (1550);
             answerFromStore();
@@ -898,7 +898,7 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
         answerFromStore();
         run (220);
         check (screens.picturesGaveUp() && pieces == stopped && screens.picturesLine().contains ("stopped sending"),
-               "switch screens: on a lead that gets no picture across the app stops after three rounds, and the report says so");
+               "switch screens: on a lead that gets no picture across the app stops after eight rounds, and the report says so");
     }
 }
 
