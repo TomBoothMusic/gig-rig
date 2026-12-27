@@ -1034,6 +1034,15 @@ The rule about makers stands: no maker's name, model number or logo in the repos
 own `Gear names.txt`. Left alone on purpose: the analog and digital delays, the tape echo and the classic reverb (being
 replaced or owned by other work that week), and the compressors.
 
+**What we added sits under the face (27 Dec 2026).** Tom: our extra controls had crowded the compressors until they no
+longer looked like the originals. A `FACES` entry may now have `add`, the settings the original never had; they are drawn
+as plain knobs on a dark strip under the face (`.gf-added` in `remote/app.css`), and any setting the face leaves out goes
+there too. The compressors use it: the peak limiter's Mix and SC HPF, the levelling amplifier's SC HPF, the channel
+compressor's Attack, Release, Knee and SC HPF (and its Key, which `blockItem` in `screens.js` puts on the same strip), the
+bus compressor's Mix (its HPF stays on the face: the original module has one). The channel compressor's face has its
+original's Below/Above lamps (Above lit while the meter shows it turning down) and METER buttons. Looks only: no setting,
+order or file changed.
+
 **On an upright tablet and on a phone (11 Dec 2026).** Tom looked at every face on his tablet held upright and on his
 phone, both ways up: the tablet on its side was "absolutely perfect", upright two faces ran their words together, and
 on the phone many did not fit at all. What was done, all of it in the last block of `remote/app.css` ("11 Dec 2026,
