@@ -1625,6 +1625,7 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
 
         loopCore.setTimedPresses (replayPresses.data(), numReplayed);
         loopCore.process (heard, numSockets, loopOutputs, numSamples);
+        fxRack.setLoopBank (loopCore.bankNow());     // FX switches by bank (27 Dec 2026): one number for the next press
         laps.mark (BlockLaps::looper);
 
         if (mixing)

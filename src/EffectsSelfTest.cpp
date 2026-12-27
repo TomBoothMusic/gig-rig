@@ -210,6 +210,30 @@ void runEffectsSelfTest (const Check& check)
                "effects: three rows on one switch are all named on its tile, so all three act on one press (\"" + rack.pedalUse (10) + "\")");
         rack.setPedalAssign (2, { -1, 0, 0 });
         rack.setPedalAssign (1, { -1, 0, 0 });
+        // FX switches by looper bank (Tom, 27 Dec 2026): Bank 2 is Bank 1 unless a switch has rows of its own for Bank 2.
+        {
+            rack.setLoopBank (1);
+            check (rack.pedalUse (10) == "chain 1 A/B" && rack.takePedal (10, true) && rack.takePedal (10, false),
+                   "effects: in Bank 2 a switch with no Bank 2 rows does what it does in Bank 1");
+            rack.setPedalAssign (1, { 10, 2, 1, EffectsRack::bankOwn });
+            rack.setPedalAssign (2, { 4, 0, EffectsRack::actionFree, EffectsRack::bankOwn });
+            rack.setPedalAssign (3, { 4, 1, 1 });
+            check (rack.pedalUse (10) == "chain 3 chain on/off" && rack.pedalUseIn (10, 0) == "chain 1 A/B",
+                   "effects: a switch with its own Bank 2 row does only that in Bank 2 and Bank 1's job in Bank 1 (\"" + rack.pedalUse (10) + "\")");
+            check (! rack.takePedal (4, true) && ! rack.takePedal (4, false) && rack.pedalUse (4).isEmpty() && rack.pedalUseIn (4, 0) == "chain 2 chain on/off",
+                   "effects: \"free\" in Bank 2 gives the switch back to the looper there, and Bank 1 keeps its effect");
+            check ((rack.switchesTaken() & (1u << 4)) != 0, "effects: the looper's safety check sees a switch the effects hold in either bank");
+            const auto text = rack.stateText();
+            EffectsRack other;
+            other.loadStateText (text);
+            check (other.stateText() == text && other.pedalAssign (1).bank == EffectsRack::bankOwn && other.pedalAssign (0).bank == 0,
+                   "effects: Bank 2 rows read back from the rack's memory as Bank 2 rows, the others as before");
+            rack.setLoopBank (0);
+            check (rack.pedalUse (10) == "chain 1 A/B" && rack.takePedal (4, true) && rack.takePedal (4, false),
+                   "effects: back in Bank 1, every switch does its Bank 1 job again");
+            for (int i = 1; i <= 3; ++i)
+                rack.setPedalAssign (i, { -1, 0, 0 });
+        }
         rack.setEnabled (false);
         check (! rack.takePedal (10, true) && rack.pedalUse (10).isEmpty(), "effects: with the effects off, CTL4 goes back to the looper and its tile says so");
         rack.setEnabled (true);

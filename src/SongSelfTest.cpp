@@ -113,6 +113,18 @@ void runSongSelfTest (const Check& check)
     };
     const OwnModels ownModels;
 
+    // ---- FX switches by looper bank (Tom, 27 Dec 2026): "bank 2 switch" lines ----
+    {
+        const auto song = SongSounds::fromText ("switch 5 = Electric / chorus on off\nbank 2 switch 5 = Electric / tremolo on off\nbank 2 switch 6 = free\nbank 2 switch 99 = free\n");
+        const auto again = SongSounds::fromText (song.toText ("x"));
+        check (song.switches.size() == 3 && song.notUnderstood.size() == 1
+               && song.switches[0].bank == 0 && song.switches[1].bank == EffectsRack::bankOwn && song.switches[1].action == "tremolo on off"
+               && song.switches[2].sw == 5 && song.switches[2].action == "free"
+               && again.switches.size() == 3 && again.switches[1].bank == EffectsRack::bankOwn && again.switches[0].bank == 0
+               && song.toText ("x").contains ("bank 2 switch 6 = free") && song.toText ("x").contains ("switch 5 = Electric / chorus on off"),
+               "songs: a 'bank 2 switch' line is a switch's own job in looper Bank 2, 'free' gives it back to the looper there, and the lines come back from the file as written");
+    }
+
     // ---- a song's sends to the mixer's reverbs and delays (26 Nov 2026) ----
     {
         const auto song = SongSounds::fromText ("send = Vocal / Vocal plate = -6\nsend = channel 2 / fx 3 = off\nsend = Nobody / Vocal plate = -3\nsend = Vocal / plate\nsend = Vocal / Vocal delay = loud\n");

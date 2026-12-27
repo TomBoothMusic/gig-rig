@@ -272,7 +272,8 @@ function rowWords (r)
 /** How many switch rows a song can hold (EffectsRack::numPedalAssigns: 6 until 2 Dec 2026, 12 until 3 Dec, now 24). */
 const maxRows = () => GR.state.maxSwitchRows || 6;
 
-const allRows = () => ((GR.state.fxSwitches || {}).rows || []).filter ((r) => r.sw >= 0).map ((r) => ({ sw: r.sw, chain: r.chain, action: r.action }));
+// bank 2 = looper Bank 2's own row (EffectsRack::bankOwn, 27 Dec 2026); action 95 = free in Bank 2 (EffectsRack::actionFree).
+const allRows = () => ((GR.state.fxSwitches || {}).rows || []).filter ((r) => r.sw >= 0).map ((r) => ({ sw: r.sw, chain: r.chain, action: r.action, bank: r.bank === 2 ? 2 : 0 }));
 
 /** Sends the whole list of rows; the rig takes them at once. */
 function sendRows (rows)

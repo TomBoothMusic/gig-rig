@@ -30,7 +30,7 @@ const pageColour = '#d4e157';
 const ownColour = '#95a1af';
 const bassColour = '#ff8a65';
 const go = (page) => { GR.ui.swPage = page; const m = document.getElementById ('main'); if (m) m.scrollTop = 0; GR.render(); };
-const bank = () => GR.ui.buildBank || 0;
+const bank = () => GR.looperOff() ? 0 : GR.ui.buildBank || 0;
 
 /** True while the looper holds a loop: then a looper change waits for Try rather than clear it. */
 const loopsGoing = () => !! (GR.live && GR.live.looper && GR.live.looper.tracks.some ((t) => t.a || t.s !== 0));
@@ -41,8 +41,31 @@ const comboOnly = (sw) => sw >= 9;
 /** The looper's links that a press of this switch in this bank fires. */
 const linksOf = (d, b, sw) => d.links.map ((l, i) => ({ l, i })).filter ((x) => x.l.src === GR.switchSource (b, sw));
 
-/** The effect rows on this switch, with their places in the whole list. */
-const rowsOf = (sw) => F().allRows().map ((r, i) => ({ r, i })).filter ((x) => x.r.sw === sw);
+// FX switches by bank (Tom, 27 Dec 2026; EffectsRack::rowActs): Bank 2 does what Bank 1 does unless the switch has rows
+// of its own for Bank 2 (bank 2). A Bank 2 row 'free' (action 95) gives the switch back to the looper in Bank 2.
+const B2 = 2, FREE = 95;
+const ownB2 = (sw) => F().allRows().some ((r) => r.sw === sw && r.bank === B2);
+
+/** The effect rows a press of this switch does in a bank (Bank 2's own, else the shared ones), with their places in the whole list. */
+const rowsOf = (sw, b = bank()) => F().allRows().map ((r, i) => ({ r, i }))
+    .filter ((x) => x.r.sw === sw && x.r.action !== FREE && (b === 1 && ownB2 (sw) ? x.r.bank === B2 : x.r.bank !== B2));
+
+/** Sets what this switch does for the effects in a bank. In Bank 2 that makes the switch's own Bank 2 rows (Bank 1 stays as it is);
+    in Bank 1 it changes the shared rows (Bank 2 follows them unless it has its own). */
+function setRows (sw, b, list)
+{
+    const all = F().allRows();
+    const two = b === 1;
+    const keep = all.filter ((r) => r.sw !== sw || (two ? r.bank !== B2 : r.bank === B2));
+    const mine = list.map ((r) => ({ sw, chain: r.chain, action: r.action, bank: two ? B2 : 0 }));
+    if (two && ! mine.length && all.some ((r) => r.sw === sw && r.bank !== B2))
+        mine.push ({ sw, chain: 0, action: FREE, bank: B2 });       // Bank 2 without Bank 1's FX
+    if (keep.length + mine.length > F().maxRows()) return GR.toast ('All ' + F().maxRows() + ' effect rows are in use.', true);
+    F().sendRows (keep.concat (mine));
+}
+
+/** Bank 2 goes back to doing what Bank 1 does on this switch. */
+const sameAsBank1 = (sw) => F().sendRows (F().allRows().filter ((r) => ! (r.sw === sw && r.bank === B2)));
 
 /** SW 7 while it is the BASS switch (BassSwitch.h): the same in every song, the song's own rows on it rest. */
 const isBass = (sw) => sw === 9 && GR.bassSwitchOn();
@@ -51,7 +74,7 @@ const isBass = (sw) => sw === 9 && GR.bassSwitchOn();
 function jobOf (d, b, sw)
 {
     if (isBass (sw)) return 'own';
-    if (rowsOf (sw).length) return 'fx';
+    if (rowsOf (sw, b).length) return 'fx';
     if (! GR.looperOff())
     {
         if (! comboOnly (sw) && d.banks[b][sw]) return 'looper';
@@ -84,7 +107,7 @@ function tile (d, b, sw)
     if (sw === 17) return GR.pageTile();
     const { hue } = kit();
     const job = jobOf (d, b, sw);
-    const rows = rowsOf (sw);
+    const rows = rowsOf (sw, b);
     const links = linksOf (d, b, sw).filter ((x) => GR.linkKnown (x.l.tgt));
     let who = '', what = '', colour = '', tag = '';
     const more = [];
@@ -184,7 +207,7 @@ function switchPage (root, d, sw)
     const { section, pick, picks, paint, hue } = kit();
     const b = bank();
     const job = jobOf (d, b, sw);
-    const rows = rowsOf (sw);
+    const rows = rowsOf (sw, b);
     const links = linksOf (d, b, sw);
     const own = GR.ownJob (sw);
     const name = GR.padName (sw) || 'Switch';
@@ -194,7 +217,7 @@ function switchPage (root, d, sw)
     const toLooper = () =>
     {
         if (GR.looperOff()) return GR.toast ('The looper is off for this song. Turn it on first.', true);
-        if (rows.length) F().sendRows (F().allRows().filter ((r) => r.sw !== sw));
+        if (rows.length) setRows (sw, b, []);
         if (comboOnly (sw)) { if (! links.length) loopChange ((x) => { x.links.push ({ src: GR.switchSource (b, sw), tgt: 0 }); }); else GR.render(); return; }
         if (! d.banks[b][sw])
         {
@@ -206,13 +229,11 @@ function switchPage (root, d, sw)
     const toFx = () =>
     {
         if (rows.length) return;
-        const all = F().allRows();
-        if (all.length >= F().maxRows()) return GR.toast ('All ' + F().maxRows() + ' effect rows are in use.', true);
-        F().sendRows (all.concat ([Object.assign ({ sw }, F().firstRow())]));
+        setRows (sw, b, [b === 1 && rowsOf (sw, 0).length ? rowsOf (sw, 0)[0].r : F().firstRow()]);
     };
     const toFree = () =>
     {
-        if (rows.length) F().sendRows (F().allRows().filter ((r) => r.sw !== sw));
+        if (rows.length) setRows (sw, b, []);
         if (! comboOnly (sw) && d.banks[b][sw]) loopChange ((x) => { x.banks[b][sw] = 0; });
         else if (comboOnly (sw) && links.length && job === 'looper') loopChange ((x) => { x.links = x.links.filter ((l) => l.src !== GR.switchSource (b, sw)); });
         else GR.render();
@@ -223,7 +244,7 @@ function switchPage (root, d, sw)
 
     const order = GR.padOrder();
     root.append (
-        GR.pageHead (() => go (null), 'Switches', name, comboOnly (sw) ? 'Both banks' : GR.looperOff() ? '' : 'Bank ' + (b + 1),
+        GR.pageHead (() => go (null), 'Switches', name, GR.looperOff() ? '' : 'Bank ' + (b + 1),
             [GR.feetChip()].concat (GR.stepButtons (Math.max (0, order.indexOf (sw)), order.length, (to) => go ({ sw: order[to] }), 'switch'))),
         section ('Job', picks ('jobs', [
             // A switch with a job of its own (SW 8 Tuner, SW 9 Tap) keeps it under a looper combo, so it has no Looper job.
@@ -232,19 +253,26 @@ function switchPage (root, d, sw)
             pick (own || 'Free', job === 'own' || job === 'free', toFree, { colour: own ? ownColour : '' }),
         ])));
 
+    // Bank 2's FX: the same as Bank 1, or its own (Tom, 27 Dec 2026).
+    if (b === 1 && (ownB2 (sw) || rowsOf (sw, 0).length))
+        root.append (section ('Bank 2 FX', picks ('', [
+            pick ('Same as B1', ! ownB2 (sw), () => sameAsBank1 (sw)),
+            pick ('Own', ownB2 (sw), () => { if (! ownB2 (sw)) setRows (sw, 1, rowsOf (sw, 0).map ((x) => x.r)); }, { colour: '#c08cff' }),
+        ])));
+
     // The picks for the main job.
     if (job === 'looper' && ! comboOnly (sw))
         root.append (L().loopPicks (d, b, sw, loopChange));
     else if (job === 'looper' && comboOnly (sw) && links[0])
         root.append (section ('Looper', L().targetPicks (links[0].l.tgt, (tgt) => loopChange ((x) => { x.links[links[0].i].tgt = tgt; }))));
     else if (job === 'fx')
-        root.append (F().rowPicks (rows[0].r, (row) => { const all = F().allRows(); all[rows[0].i] = Object.assign ({ sw }, row); F().sendRows (all); }, false));
+        root.append (F().rowPicks (rows[0].r, (row) => { const list = rows.map ((x) => x.r); list[0] = row; setRows (sw, b, list); }, false));
 
     // Everything else on this press: more effects (only with an effect job) and looper combos.
     const extraFx = job === 'fx' ? rows.slice (1) : [];
     const extraLinks = job === 'looper' && comboOnly (sw) ? links.slice (1) : links;
     const items = [];
-    extraFx.forEach ((x) => items.push (hue (h ('button', { class: 'blink', onclick: () => fxSheet (x.i, sw) },
+    extraFx.forEach ((x, k) => items.push (hue (h ('button', { class: 'blink', onclick: () => fxSheet (k + 1, sw, b) },
         h ('b', { text: 'FX: ' + F().rowWords (x.r).who + ' ' + F().rowWords (x.r).what }), h ('span', { class: 'bnav-go', text: '›' })), F().rowColour (x.r))));
     extraLinks.forEach ((x) => items.push (GR.linkKnown (x.l.tgt)
         ? hue (h ('button', { class: 'blink', onclick: () => L().targetSheet (name + ': also', x.i, loopChange) },
@@ -261,10 +289,9 @@ function switchPage (root, d, sw)
     };
     const addFx = () =>
     {
-        const all = F().allRows();
-        if (all.length >= F().maxRows()) return GR.toast ('All ' + F().maxRows() + ' effect rows are in use.', true);
-        F().sendRows (all.concat ([{ sw, chain: rows[0].r.chain, action: 1 }]));
-        fxSheet (all.length, sw);
+        if (F().allRows().length >= F().maxRows()) return GR.toast ('All ' + F().maxRows() + ' effect rows are in use.', true);
+        setRows (sw, b, rows.map ((x) => x.r).concat ([{ chain: rows[0].r.chain, action: 1 }]));
+        fxSheet (rows.length, sw, b);
     };
     const add = () => job !== 'fx' ? addLink()
         : GR.openSheet ({ small: true, title: name + ': add', build: (close) => [h ('div', { class: 'bmore' },
@@ -282,17 +309,18 @@ function switchPage (root, d, sw)
         root.append (h ('p', { class: 'hint', text: own + ' stays on this switch. The looper combo fires as well.' }));
 }
 
-/** An extra effect row's sheet: what it does, or take it off. */
-function fxSheet (at, sw)
+/** An extra effect row's sheet (the switch's k-th row in this bank): what it does, or take it off. */
+function fxSheet (k, sw, b)
 {
     GR.openSheet ({ title: (GR.padName (sw) || 'Switch') + ': also', build: (close) =>
     {
-        const r = F().allRows()[at];
+        const list = rowsOf (sw, b).map ((x) => x.r);
+        const r = list[k];
         if (! r) { close(); return []; }
         return [
-            F().rowPicks (r, (row) => { const all = F().allRows(); all[at] = Object.assign ({ sw }, row); F().sendRows (all); }, false),
+            F().rowPicks (r, (row) => { list[k] = row; setRows (sw, b, list); }, false),
             h ('div', { class: 'row end' },
-                h ('button', { class: 'btn danger-ghost', onclick: () => { close(); const all = F().allRows(); all.splice (at, 1); F().sendRows (all); } }, 'Remove'),
+                h ('button', { class: 'btn danger-ghost', onclick: () => { close(); list.splice (k, 1); setRows (sw, b, list); } }, 'Remove'),
                 h ('button', { class: 'btn primary', onclick: close }, 'Done')),
         ];
     } });

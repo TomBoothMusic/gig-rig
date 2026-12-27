@@ -104,6 +104,7 @@ EffectsRack::EffectsRack()
         assignSw[(size_t) i].store (-1);
         assignChain[(size_t) i].store (0);
         assignAction[(size_t) i].store (0);
+        assignBank[(size_t) i].store (0);
     }
 
     writerThread.startThread();
@@ -164,7 +165,26 @@ EffectsRack::PedalAssign EffectsRack::pedalAssign (int i) const noexcept
     if (i < 0 || i >= numPedalAssigns)
         return {};
 
-    return { assignSw[(size_t) i].load(), assignChain[(size_t) i].load(), assignAction[(size_t) i].load() };
+    return { assignSw[(size_t) i].load(), assignChain[(size_t) i].load(), assignAction[(size_t) i].load(), assignBank[(size_t) i].load() };
+}
+
+bool EffectsRack::rowActs (const PedalAssign& a, int sw, int loopBankNow) const noexcept
+{
+    if (a.sw != sw || sw < 0)
+        return false;
+
+    if (a.bank == bankOwn)
+        return loopBankNow == 1 && a.action != actionFree;
+
+    if (loopBankNow != 1)
+        return true;
+
+    // Bank 2 is Bank 1 unless this switch has rows of its own for Bank 2 (the looper's own rule, Tom 3 Dec 2026).
+    for (int i = 0; i < numPedalAssigns; ++i)
+        if (assignSw[(size_t) i].load() == sw && assignBank[(size_t) i].load() == bankOwn)
+            return false;
+
+    return true;
 }
 
 void EffectsRack::setPedalAssign (int i, PedalAssign a) noexcept
@@ -175,6 +195,7 @@ void EffectsRack::setPedalAssign (int i, PedalAssign a) noexcept
     assignSw[(size_t) i].store (a.sw);
     assignChain[(size_t) i].store (juce::jlimit (0, numChains - 1, a.chain));
     assignAction[(size_t) i].store (a.action);
+    assignBank[(size_t) i].store (a.bank == bankOwn ? bankOwn : 0);
     dirty = true;
 }
 
@@ -212,11 +233,13 @@ bool EffectsRack::takePedal (int sw, bool isDown, bool stillHeld)
             juce::MessageManager::callAsync ([this, sw] { keyHoldEdge (sw, true); });
     }
 
+    const int bankNow = loopBank.load();
+
     for (int i = 0; i < numPedalAssigns; ++i)
     {
         const auto a = pedalAssign (i);
 
-        if (a.sw != sw)
+        if (! rowActs (a, sw, bankNow))
             continue;
 
         // "Held for 2 seconds" is news for the looper only. The switch is still down, so a
@@ -296,7 +319,7 @@ void EffectsRack::keyHoldEdge (int sw, bool isDown)
     keyTurnedInHold[(size_t) sw] = false;
 
     for (int i = 0; i < numPedalAssigns; ++i)
-        if (const auto a = pedalAssign (i); a.sw == sw && pedalToggleState (a) >= 0)
+        if (const auto a = pedalAssign (i); rowActs (a, sw, loopBank.load()) && pedalToggleState (a) >= 0)
             doPedalAction (a);
 
     if (onPedalAction != nullptr)
@@ -317,7 +340,7 @@ juce::String EffectsRack::turnHeldHarmonyKey (int clicks)
         {
             const auto a = pedalAssign (i);
 
-            if (a.sw != sw || ! (a.action == 8 || isSlotAction (a.action)))
+            if (! rowActs (a, sw, loopBank.load()) || ! (a.action == 8 || isSlotAction (a.action)))
                 continue;
 
             const int c = juce::jlimit (0, numChains - 1, a.chain);
@@ -406,7 +429,7 @@ bool EffectsRack::takePedalNow (int sw, bool isDown, double tapMs)
     {
         const auto a = pedalAssign (i);
 
-        if (a.sw != sw)
+        if (! rowActs (a, sw, loopBank.load()))
             continue;
 
         taken = true;
@@ -1058,6 +1081,8 @@ void EffectsRack::doPedalAction (const PedalAssign& a)
 juce::String EffectsRack::pedalAssignText (const PedalAssign& a, bool brief) const
 {
     const auto& m = chains[(size_t) a.chain].chain.model();
+    if (a.action == actionFree)
+        return brief ? "free" : "free for the looper";
     if (a.action == actionPedalToe)
         return brief ? "pedal toe down while held" : "expression pedal toe down while held, heel down when let go (stands in for the pedal until there is one)";
 
@@ -1087,14 +1112,26 @@ juce::String EffectsRack::pedalText() const
             continue;
 
         t << "Pedal switch " << (a.sw < 9 ? juce::String (a.sw + 1) : pedalSwitchName (a.sw))
-          << ": " << pedalAssignText (a, false)
+          << (a.bank == bankOwn ? " in Bank 2" : "") << ": " << pedalAssignText (a, false)
           << (a.sw == bass::bassSwitch && bassTaken.load() ? " (resting: SW 7 is the BASS switch)\n" : " (the looper no longer hears this switch)\n");
     }
+
+    int ownRows = 0;
+    for (int i = 0; i < numPedalAssigns; ++i)
+        if (const auto a = pedalAssign (i); a.sw >= 0 && a.bank == bankOwn)
+            ++ownRows;
+    t << "FX switches in Bank 2: " << (ownRows == 0 ? juce::String ("same as Bank 1") : juce::String (ownRows) + " row(s) of its own")
+      << "; the looper is in Bank " << (loopBank.load() == 1 ? 2 : 1) << " now\n";
 
     return t;
 }
 
 juce::String EffectsRack::pedalUse (int sw) const
+{
+    return pedalUseIn (sw, loopBank.load());
+}
+
+juce::String EffectsRack::pedalUseIn (int sw, int bankNow) const
 {
     // The same test as takePedal: every row that names the switch acts, in row order.
     if (! enabled.load() || sw < 0)
@@ -1106,7 +1143,7 @@ juce::String EffectsRack::pedalUse (int sw) const
     juce::StringArray uses;
 
     for (int i = 0; i < numPedalAssigns; ++i)
-        if (const auto a = pedalAssign (i); a.sw == sw)
+        if (const auto a = pedalAssign (i); rowActs (a, sw, bankNow))
             uses.add (pedalAssignText (a, true));
 
     return uses.joinIntoString (" + ");
@@ -1184,7 +1221,10 @@ juce::String EffectsRack::stateText() const
     for (int i = 0; i < numPedalAssigns; ++i)
     {
         const auto a = pedalAssign (i);
-        t << "pedal" << (i + 1) << "=" << a.sw << "," << a.chain << "," << a.action << "\n";
+        t << "pedal" << (i + 1) << "=" << a.sw << "," << a.chain << "," << a.action;
+        if (a.bank == bankOwn)
+            t << "," << bankOwn;        // a fourth number only on a Bank 2 row, so an older build reads every other row as before
+        t << "\n";
     }
 
     for (int c = 0; c < numChains; ++c)
@@ -1256,8 +1296,8 @@ void EffectsRack::loadStateText (const juce::String& text)
         if (key.startsWith ("pedal") && c < 0)
         {
             const auto parts = juce::StringArray::fromTokens (value, ",", "");
-            if (parts.size() == 3)
-                setPedalAssign (key.getTrailingIntValue() - 1, { parts[0].getIntValue(), parts[1].getIntValue(), parts[2].getIntValue() });
+            if (parts.size() == 3 || parts.size() == 4)
+                setPedalAssign (key.getTrailingIntValue() - 1, { parts[0].getIntValue(), parts[1].getIntValue(), parts[2].getIntValue(), parts.size() == 4 ? parts[3].getIntValue() : 0 });
             continue;
         }
         if (key == "chain")         { finishChain(); c = value.getIntValue() - 1; continue; }
