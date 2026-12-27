@@ -425,7 +425,10 @@ no rig) the switch's own words stand in on the screen, on the state's colour.
 How: live `tiles` holds one word per pedal switch that changes whenever that switch's picture does (with `~N` on the end while
 it flashes, N hundredths of a second a half); the page fetches `/api/tile?sw=N&f=0` (or `f=1`, the flash's other half) and
 only when the word has changed. The pictures are made on the message thread, only for a tile that changed
-(`RemoteApi::liveTiles`, from `SwitchScreens::face`); the server only hands out the last one made. Looks only: nothing heard
+(`RemoteApi::liveTiles`, from `SwitchScreens::face`); the server only hands out the last one made. **Each picture is fetched
+once and kept by the page** (`GR.tileHeld`; the server marks only these answers as keepable, `Response::keepable`): a flash
+swaps between two pictures already held, and a screen drawn again costs no trip to the rig. Tom, 27 Dec 2026: on build 710
+the phone fetched the pictures again at every flash and his looper presses waited up to ten seconds behind them. Looks only: nothing heard
 or sent to the board changes. Page: `GR.boardLook`, `GR.paintTiles` and `GR.fitBoardLook` in `remote/core.js`; the look is
 the block "the board look" at the end of `remote/app.css`.
 

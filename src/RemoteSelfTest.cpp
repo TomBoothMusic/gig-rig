@@ -1566,6 +1566,13 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                      && bytes ("sw=0&f=1") == bytes ("sw=0&f=0") && server.handle ("GET", "/api/tile?sw=18", {}).status == 404
                      && server.handle ("GET", "/api/tile?sw=-1", {}).status == 404,
                    "remote: the board look gets every switch screen's tile as a 240-dot picture, both halves of a flash, and a new word only for a tile that changed");
+
+            // Tom, 27 Dec 2026: with every answer marked no-store the phone fetched the pictures again at every flash, and his
+            // looper presses waited up to ten seconds behind them. A picture's address names it for ever, so it may be kept;
+            // nothing else the rig answers may be.
+            check (server.handle ("GET", "/api/tile?sw=3&f=1&k=x", {}).keepable && ! server.handle ("GET", "/api/live", {}).keepable
+                     && ! server.handle ("GET", "/api/state", {}).keepable && ! server.handle ("GET", "/api/tile?sw=18", {}).keepable,
+                   "remote: a switch screen's picture may be kept by the screen that fetched it, and nothing else the rig answers may be");
             api.switchTile = nullptr;
         }
 
