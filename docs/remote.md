@@ -1110,6 +1110,38 @@ controls (the chorus is a light blue pedal with Rate and Depth, the tape delay a
   for the small picture), and a finish class in `remote/app.css` if none fits. Without an entry
   an effect keeps its sliders. Tom may then add a line for it to his names file.
 
+#### Each amp capture drawn as its own gear, and the split on the pedalboard (27 Dec 2026)
+
+Tom's ask (27 Dec 2026, the new Bass chain): every piece of gear drawn as close to the real thing as can be. The amp effect
+plays captures of different gear, so its face follows the capture it plays (`faceOf`, `ampCapture` in `remote/gear.js`):
+`amp.head` (a big valve bass head), `amp.di` (a bass preamp and DI box), `amp.fliptop` (a small head sitting on its tall cab),
+and the old combo face (`amp`) for anything else. Same two settings, same orders; only the words beside them change (Gain and
+Master, Drive and Level, Volume and Master).
+
+Which look a capture has comes from Tom's names file, a line of its own per capture: `amp`, a colon, words found in the
+capture's file name, then the usual three parts and a fourth, the look (`combo`, `head`, `di`, `fliptop`):
+
+    amp: Gain 3 = Name on the face | small line | maker's line | head
+
+The longest words found win. Without a line, a plain word in the capture's name chooses (`cab` or `flip top`: fliptop; `DI`: di;
+`head`: head). A capture drawn as other gear never takes the plain `amp =` line (the combo's name on a bass head would be wrong).
+The state's `gearNames` carries these lines with ids `amp:<words>` and a `look`. Tom's ready-filled file in the project files
+has lines for his bass captures. Faces: `f-bhead`, `f-bddi`, `f-flip` at the end of `remote/app.css`, from photos.
+
+**The split on the pedalboard.** A chain with Split ... Amp side ... Join (`docs/effects.md`, "Split and Join") is drawn as a panel
+across the whole board between the pedals before and after it (`splitRegions`, `splitPanel` in `remote/screens.js`): the fork
+(SPLIT) on the left, the **DI** lane over the **AMP** lane (or **DRY** with no Amp side), and **JOIN** on the right showing the
+share of each side and a small Blend dial. Every piece opens its own page, as a pedal does (the AMP tag opens the Amp side block).
+A lane not heard (Join off, or Blend at the other end) is drawn faint with a dashed wire. The pedals after Join start on the right,
+under Join. A lane's pedals spread out evenly along it and close up as more are added (Tom's look, 27 Dec 2026): both lanes draw
+their pedals one size, a board column wide while they fit, smaller down to about 48 points (42 on a phone) as more come, and past
+that the lane scrolls sideways. On a narrow board (a phone upright) the fork takes a thin column. **The wires are one drawing**
+(an SVG under the pedals, `split-wires`), worked out from where the fork, the lanes and Join really sit once the page is laid out and
+again whenever the panel changes size, so every line meets the next (Tom: the first build's lines, each its own piece, looked
+broken): in from the pedal above at half a row's gap over the panel, down the fork, along each lane, into Join and down to the next
+row. Don't go back to lines drawn piece by piece in CSS. A Split without a Join after it is drawn as a plain pedal, as `Chain::runBuilt` would not split there either. Looks
+only: no new orders. Split, Amp side and Join are plain grey utility boxes (`f-blend`); Join's Blend knob reads DI to AMP.
+
 #### Real names on the faces (3 Dec 2026)
 
 Tom asked (27 Nov and again 3 Dec 2026) for the real names of the gear on his own screens. The

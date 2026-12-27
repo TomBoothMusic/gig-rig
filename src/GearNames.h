@@ -20,14 +20,22 @@ namespace gigrig
 
     Only the name is needed. The id on the left is the effect's id (the one presets and songs use). A line with nothing
     after the = is skipped, as is anything after a # and a line the app does not know. The file's name and this layout
-    are on Tom's disk: never rename them, only add. No screen and no sound in here; checked by src/RemoteSelfTest.cpp. */
+    are on Tom's disk: never rename them, only add. No screen and no sound in here; checked by src/RemoteSelfTest.cpp.
+
+    An amp capture (27 Dec 2026, Tom: each capture drawn like the gear it was captured from) has a line of its own,
+    the effect's id, a colon and words found in the capture's name, and a fourth part, the look:
+
+        amp: Gain 3 = Name on the face | small line | maker's line | head
+
+    The looks (remote/gear.js, AMP_LOOKS): combo (the usual), head, di, fliptop. The longest words found in a
+    capture's name win. The id goes into the state as "amp:<words>" with the look. */
 namespace gearnames
 {
     inline const char* const fileName = "Gear names.txt";
 
     struct Name
     {
-        juce::String id, name, sub, brand;
+        juce::String id, name, sub, brand, look;
     };
 
     /** Reads the file's text. A later line for the same effect wins. */
@@ -48,8 +56,20 @@ namespace gearnames
             n.name = parts[0].trim().substring (0, 40);
             n.sub = parts[1].trim().substring (0, 40);
             n.brand = parts[2].trim().substring (0, 40);
+            n.look = parts[3].trim().toLowerCase().substring (0, 20);
 
-            if (n.id.isEmpty() || n.name.isEmpty() || fx::findEffectType (n.id.toStdString()) == nullptr)
+            // "amp: Gain 3": one capture of the amp (the words found in its name), not the effect as a whole.
+            auto type = n.id;
+            if (n.id.contains (":"))
+            {
+                type = n.id.upToFirstOccurrenceOf (":", false, false).trim();
+                const auto words = n.id.fromFirstOccurrenceOf (":", false, false).trim().substring (0, 40);
+                if (words.isEmpty())
+                    continue;
+                n.id = type + ":" + words;
+            }
+
+            if (n.id.isEmpty() || n.name.isEmpty() || fx::findEffectType (type.toStdString()) == nullptr)
                 continue;
 
             bool had = false;
@@ -75,6 +95,10 @@ namespace gearnames
           << "# Example:               comp = My Limiter | limiting amplifier | Studio Co.\n"
           << "# Save the file; the screens show the new names within a few seconds.\n"
           << "# The words to the right of each # only say which effect the line is for.\n"
+          << "#\n"
+          << "# An amp capture drawn like the gear it was captured from: amp, a colon, words in the capture's name,\n"
+          << "# then a fourth part, the look (combo, head, di or fliptop):\n"
+          << "#                        amp: Clean = My Amp | 1965 | Amp Co. | combo\n"
           << "#\n";
 
         const auto add = [&t] (const std::vector<fx::EffectType>& types)

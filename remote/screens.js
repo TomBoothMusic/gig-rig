@@ -474,6 +474,118 @@ const pedalPicture = (slot) =>
 
 GR.pedalPicture = pedalPicture;
 
+/** The split regions of a chain's row (27 Dec 2026, docs/effects.md "Split and Join"): a Split, maybe an Amp side, then a Join, as
+    Chain::runBuilt reads them. A Split with no Join after it, or an Amp side or Join outside one, is drawn as a plain pedal. */
+const splitRegions = (slots) =>
+{
+    const out = [];
+    let r = null;
+    slots.forEach ((slot, i) =>
+    {
+        if (slot.type === 'split' && ! r) r = { split: i, amp: -1, join: -1 };
+        else if (slot.type === 'splitamp' && r && r.amp < 0) r.amp = i;
+        else if (slot.type === 'join' && r) { r.join = i; out.push (r); r = null; }
+    });
+    return out;
+};
+GR.splitRegions = splitRegions;
+
+/** One split region across the whole pedalboard: the fork, the DI lane over the amp lane (or the dry sound, with no Amp side), Join
+    with its blend. Each piece opens its own page, as a pedal does. entry: the board column the sound comes down from. */
+const splitPanel = (chain, r, pedalButton, cols, entry, gap, width) =>
+{
+    const slots = chain.slots, join = slots[r.join], split = slots[r.split];
+    const ampAt = r.amp >= 0 ? r.amp : r.join;
+    const di = [], amp = [];
+    for (let i = r.split + 1; i < ampAt; ++i) di.push (i);
+    for (let i = ampAt + 1; i < r.join; ++i) amp.push (i);
+    const blend = GR.clamp (Math.round ((join.v || {}).blend !== undefined ? join.v.blend : 50), 0, 100);
+    const open = (i) => () => { GR.ui.fxPage = { c: GR.clamp (GR.ui.fxChain, 0, GR.state.effects.chains.length - 1), i }; GR.render(); };
+    const joinOn = !! join.on;
+    // Join off is the amp side alone; Blend at an end is one side alone too.
+    const diHeard = joinOn && blend < 100, ampHeard = ! joinOn || blend > 0;
+
+    // Both lanes draw their pedals one size: as wide as a board column while they fit, smaller (down to about 48 points, 42 on a phone) as more are
+    // added, and past that they scroll sideways. A narrow board (a phone upright) gives the fork a thin column, not a whole pedal's.
+    const narrow = cols <= 4;
+    const laneWidth = narrow ? width - 56 - width / cols - 2 * gap : width * (cols - 2) / cols;
+    const laneGap = narrow ? 10 : 30;     // --lane-gap in app.css
+    const laneCols = Math.max (narrow ? 1 : cols - 2, Math.min (Math.max (di.length, amp.length), Math.floor ((laneWidth + laneGap) / ((narrow ? 42 : 48) + laneGap))));
+    const lane = (cls, tag, list, heard, tagSlot) => h ('div', { class: 'split-lane ' + cls + (heard ? '' : ' unheard') },
+        tagSlot !== undefined
+            ? h ('button', { class: 'lane-tag', 'aria-label': 'Open ' + tag + ' side', onclick: open (tagSlot) }, tag)
+            : h ('span', { class: 'lane-tag' }, tag),
+        h ('div', { class: 'lane-run' + (list.length > laneCols ? ' crowded' : '') },
+            list.map ((i) => h ('div', { class: 'lane-cell' }, pedalButton (slots[i], i)))));
+
+    const el = h ('div', { class: 'split-panel' + (split.on ? '' : ' off') },
+        h ('button', { class: 'split-fork', 'aria-label': 'Open Split', onclick: open (r.split) }, h ('b', { text: 'SPLIT' })),
+        h ('div', { class: 'split-lanes' },
+            lane ('di', 'DI', di, diHeard),
+            r.amp >= 0 ? lane ('amp', 'AMP', amp, ampHeard, r.amp) : lane ('amp dry', 'DRY', [], ampHeard)),
+        h ('button', { class: 'split-join' + (joinOn ? ' on' : ''), 'aria-label': 'Open Join, blend ' + blend, onclick: open (r.join) },
+            h ('b', { text: 'JOIN' }),
+            h ('span', { class: 'join-dial' }, h ('i', { class: 'join-turn' })),
+            h ('span', { class: 'join-mix' }, h ('small', { text: 'DI' }), h ('em', { text: String (100 - blend) }), h ('small', { text: 'AMP' }), h ('em', { text: String (blend) })),
+            h ('i', { class: 'pedal-lamp' })));
+    el.style.setProperty ('--cols', String (cols));
+    el.classList.toggle ('narrow', narrow);
+    el.style.setProperty ('--lane-cols', String (laneCols));
+    el.style.setProperty ('--gap', gap + 'px');
+    el.querySelector ('.join-turn').style.transform = 'rotate(' + (-135 + 2.7 * blend) + 'deg)';
+
+    // The wires (Tom, 27 Dec 2026: the lines looked broken when each was its own piece). One drawing under the pedals, worked out
+    // from where the fork, the lanes and Join really are once the page is laid out, so every line meets the next: in from the pedal
+    // above (its cable ends half a row's gap over the panel), down the fork, along each lane, into Join and down to the next row.
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const wires = document.createElementNS (svgNS, 'svg');
+    wires.setAttribute ('class', 'split-wires');
+    wires.setAttribute ('aria-hidden', 'true');
+    el.prepend (wires);
+    const path = (d, dashed) =>
+    {
+        const p = document.createElementNS (svgNS, 'path');
+        p.setAttribute ('d', d);
+        if (dashed) p.setAttribute ('class', 'unheard');
+        return p;
+    };
+    const draw = () =>
+    {
+        if (! el.isConnected) return;
+        const box = el.getBoundingClientRect();
+        const W = box.width, H = box.height;
+        if (W <= 0 || H <= 0) return;
+        const board = el.parentElement, bs = board ? getComputedStyle (board) : null;
+        const cg = bs ? parseFloat (bs.columnGap) || 0 : gap, rg = bs ? parseFloat (bs.rowGap) || 0 : gap;
+        const colW = (W - (cols - 1) * cg) / cols;
+        const colX = (k) => (k - 1) * (colW + cg) + colW / 2;
+        const midX = (q) => { const b = el.querySelector (q).getBoundingClientRect(); return b.left + b.width / 2 - box.left; };
+        const laneY = (q) => { const b = el.querySelector (q + ' .lane-run').getBoundingClientRect(); return b.top + b.height / 2 - box.top; };
+        const inX = colX (entry), outX = colX (cols), top = -rg / 2, bottom = H + rg / 2;
+        // Join sits over the column the next row starts in; a point or two out (a phone's thin fork column) is drawn straight down.
+        const fx = midX ('.split-fork'), jx0 = midX ('.split-join'), jx = Math.abs (jx0 - outX) < 6 ? outX : jx0, dy = laneY ('.split-lane.di'), ay = laneY ('.split-lane.amp');
+        const rad = Math.max (2, Math.min (10, (ay - dy) / 3));
+        // A turn with a rounded corner from (x1, y) along to x2 then down, and its mirror.
+        const turn = (x1, x2, y, down) => x1 === x2 ? '' : 'H ' + (x2 - Math.sign (x2 - x1) * rad) + ' Q ' + x2 + ' ' + y + ' ' + x2 + ' ' + (y + (down ? rad : -rad)) + ' ';
+        const n = (v) => Math.round (v * 10) / 10;
+        wires.setAttribute ('viewBox', '0 ' + n (top - 4) + ' ' + n (W) + ' ' + n (bottom - top + 8));
+        wires.style.top = n (top - 4) + 'px';
+        wires.style.height = n (bottom - top + 8) + 'px';
+        wires.replaceChildren (
+            // in: along under the pedal above, down the fork to the amp lane, round the corner and along it to Join
+            path ('M ' + n (inX) + ' ' + n (top - 2) + ' V ' + n (top) + ' ' + turn (n (inX), n (fx), n (top), true)
+                + 'V ' + n (ay - rad) + ' Q ' + n (fx) + ' ' + n (ay) + ' ' + n (fx + rad) + ' ' + n (ay) + ' H ' + n (jx - rad)
+                + ' Q ' + n (jx) + ' ' + n (ay) + ' ' + n (jx) + ' ' + n (ay + rad), ! ampHeard),
+            // the DI lane: from the fork across to Join, round its corner and down Join to the amp lane
+            path ('M ' + n (fx) + ' ' + n (dy) + ' H ' + n (jx - rad) + ' Q ' + n (jx) + ' ' + n (dy) + ' ' + n (jx) + ' ' + n (dy + rad) + ' V ' + n (ay), ! diHeard),
+            // out: from Join down past the panel and along to the column the next row starts in
+            path ('M ' + n (jx) + ' ' + n (ay) + ' V ' + n (bottom) + ' ' + turn (n (jx), n (outX), n (bottom), true) + 'V ' + n (bottom + 2)));
+    };
+    if (typeof ResizeObserver === 'function') new ResizeObserver (draw).observe (el);
+    requestAnimationFrame (draw);
+    return el;
+};
+
 /** The list "Add an effect" offers: every effect the rig has, under its kind. */
 function addEffectSheet (c)
 {
@@ -544,7 +656,7 @@ function pedalPage (root, c, i)
     tint (root, colourOfName (chain.name));
 
     root.append (
-        pageHead (back, 'Pedalboard', ((GR.gearName && GR.gearName (slot.type)) || {}).name || shortName (type.name), chain.name + ', ' + (i + 1) + ' of ' + chain.slots.length, stepButtons (i, chain.slots.length, go, 'effect')),
+        pageHead (back, 'Pedalboard', ((GR.gearNameOf && GR.gearNameOf (slot)) || {}).name || shortName (type.name), chain.name + ', ' + (i + 1) + ' of ' + chain.slots.length, stepButtons (i, chain.slots.length, go, 'effect')),
         h ('div', { class: 'pedal-page' + (GR.hasFace && GR.hasFace (slot) ? ' faced' : '') },
             // A pedal drawn as a face (gear.js) is its own picture; the small one is only for the sliders.
             GR.hasFace && GR.hasFace (slot) ? null : h ('div', { class: 'pedal-hero' }, pedalPicture (slot)),
@@ -584,23 +696,54 @@ GR.screens.effects = (root) =>
     const width = Math.min (1100, (main ? main.clientWidth : 360)) - 32 - (coarse ? 40 : 0);
     const gap = 14;
     const cols = GR.clamp (Math.floor ((width + gap) / ((width < 520 ? 84 : 118) + gap)), 2, 8);
-    const items = [{ jack: 'IN', sub: GR.inName (chain.socket) }].concat (chain.slots.map ((slot, i) => ({ slot, i })), [{ jack: 'OUT', sub: 'mixer' }]);
+    const pedalButton = (slot, i) => h ('button', { class: 'pedal-btn', 'aria-label': 'Open ' + typeOf (slot.type).name + (slot.on ? ', on' : ', off'),
+        onclick: () => { GR.ui.fxPage = { c, i }; GR.render(); } }, GR.pedalPicture (slot));
 
-    const cells = items.map ((it, n) =>
+    // The row is cut into runs that snake as before and split regions (Split ... Amp side ... Join, 27 Dec 2026), each drawn
+    // across the whole board as two lanes, the DI side over the amp side, from a fork on the left to Join on the right. A run
+    // after a region starts on the right, under Join.
+    const segs = [];
+    let run = [{ jack: 'IN', sub: GR.inName (chain.socket) }];
+    run.last = 0;
+    splitRegions (chain.slots).forEach ((r) =>
     {
-        const row = Math.floor (n / cols), pos = n % cols, forward = row % 2 === 0;
-        const into = n === 0 ? '' : pos === 0 ? 't' : forward ? 'l' : 'r';
-        const out = n === items.length - 1 ? '' : pos === cols - 1 ? 'b' : forward ? 'r' : 'l';
-        const type = it.slot ? typeOf (it.slot.type) : null;
+        for (let i = run.last; i < r.split; ++i) run.push ({ slot: chain.slots[i], i });
+        segs.push ({ run }); segs.push ({ region: r }); run = []; run.last = r.join + 1;
+    });
+    for (let i = run.last; i < chain.slots.length; ++i) run.push ({ slot: chain.slots[i], i });
+    run.push ({ jack: 'OUT', sub: 'mixer' });
+    segs.push ({ run });
 
-        const cell = h ('div', { class: 'board-cell' },
-            into ? h ('i', { class: 'cable ' + into }) : null,
-            out ? h ('i', { class: 'cable ' + out }) : null,
-            it.jack ? h ('div', { class: 'jack' }, h ('b', { text: it.jack }), h ('small', { text: it.sub }))
-                    : h ('button', { class: 'pedal-btn', 'aria-label': 'Open ' + type.name + (it.slot.on ? ', on' : ', off'), onclick: () => { GR.ui.fxPage = { c, i: it.i }; GR.render(); } }, GR.pedalPicture (it.slot)));
-        cell.style.gridRow = String (row + 1);
-        cell.style.gridColumn = String (forward ? pos + 1 : cols - pos);
-        return cell;
+    const cells = [];
+    let row = 0, entry = 1;
+    segs.forEach ((seg, k) =>
+    {
+        if (seg.region)
+        {
+            const panel = splitPanel (chain, seg.region, pedalButton, cols, entry, gap, width);
+            panel.style.gridRow = String (row + 1);
+            panel.style.gridColumn = '1 / -1';
+            cells.push (panel);
+            row += 1; entry = cols;
+            return;
+        }
+        const items = seg.run, afterRegion = k > 0, beforeRegion = k < segs.length - 1;
+        items.forEach ((it, n) =>
+        {
+            const r = Math.floor (n / cols), pos = n % cols, forward = (r % 2 === 0) !== afterRegion;
+            const into = n === 0 ? (afterRegion ? 't' : '') : pos === 0 ? 't' : forward ? 'l' : 'r';
+            const out = n === items.length - 1 ? (beforeRegion ? 'b' : '') : pos === cols - 1 ? 'b' : forward ? 'r' : 'l';
+            const cell = h ('div', { class: 'board-cell' },
+                into ? h ('i', { class: 'cable ' + into }) : null,
+                out ? h ('i', { class: 'cable ' + out }) : null,
+                it.jack ? h ('div', { class: 'jack' }, h ('b', { text: it.jack }), h ('small', { text: it.sub })) : pedalButton (it.slot, it.i));
+            const col = forward ? pos + 1 : cols - pos;
+            cell.style.gridRow = String (row + r + 1);
+            cell.style.gridColumn = String (col);
+            cells.push (cell);
+            if (n === items.length - 1) entry = col;
+        });
+        row += Math.ceil (items.length / cols);
     });
 
     const board = tint (h ('div', { class: 'board' + (chain.on && fx.enabled ? '' : ' dark') }, cells), colourOfName (chain.name));
