@@ -797,7 +797,9 @@ Tom's wanted-later list: "a fuller reverb and delay engine" for the mixer. **Not
 until he says so.** Both are ordinary effects (`src/effects/hall/`, `src/effects/studiodelay/`),
 so they can go in a chain too, but their home is the mixer's four effect slots
 (`mixerFxChoices` in `src/Mixer.cpp`; [mixer.md](mixer.md), "The fuller reverb and delay").
-Since the second round the same day each has a **Width** knob for stereo (Tom: "Lets do stereo
+Since the second round the same day each has a **Width** knob for stereo (and since 27 Dec 2026 the
+plate, room, digital, tape and analogue delays too, `width` at the end of each one's settings; the
+delays' ping-pong is `src/effects/SideLine.h`) (Tom: "Lets do stereo
 verbs and delays"): 0, where it starts, is the mono effect exactly; turned up, the hall's two
 sides hear different halves of its tail and its early bounces in turn, and the studio delay's
 repeats go left, right, left. The two sides together are always the mono effect to the last

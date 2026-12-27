@@ -121,7 +121,7 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Blend**, **Align** | Join only (the end of a Split, where the DI side and the amp side meet). Blend: how much of the amp side, in percent (0 = the DI side alone, 50 = half each, where it starts, 100 = the amp side alone). Align: how much later the DI side is heard, in ms (minus = earlier), to put back the body a microphone's delay in a capture takes away. Each side's own delay is lined up by itself. |
 | **Dyn**, **Range**, **Att**, **Rel**, **Ratio** on the mixer EQ | A band's dynamics (18 Dec 2026). Dyn marks the row. Range: how far the band moves from its Gain while it is loud, in dB (0 = an ordinary band; minus cuts, plus lifts). Thresh: how loud the band's own part of the sound must be before it moves. Att and Rel: how fast it moves and lets go, in ms. Ratio: how far it moves per dB over Thresh. A **D** on a band's button means it has a Range; the dashed line on the graph is as far as the dynamic bands can take the curve. |
 | **Space**, **Size**, **Pre**, **Early**, **Low x**, **Diff** on the hall reverb | Space: Hall, Chamber or Church. Size: how big within it. Pre: pre-delay in ms. Early: how loud the first reflections are. Low x: how long the lows ring against the middle (1.5x = half as long again). Diff: how smooth the tail starts (diffusion). Mix is the amount of reverb. |
-| **Width** on the hall reverb and the studio delay | Stereo. 0 = mono. Up = the reverb different in each ear, the delay's repeats left, right, left. Heard on stereo outputs only; a mono output never changes with it. |
+| **Width** on the reverbs (hall, plate, room) and the delays (studio, digital, tape, analog; all but the spring) | Stereo. 0 = mono. Up = the reverb different in each ear, the delay's repeats left, right, left. Heard on stereo outputs only; a mono output never changes with it. |
 | **Duck**, **Diff**, **Drive**, **Div** on the studio delay | Duck: how far the repeats are held down while you sing or play, in dB (0 = off). Diff: smears the repeats into a wash. Drive: saturation on the repeats. Div: the note value when Sync is on. HPF and LPF are inside the repeats. |
 | **Plate**, **Room**, **Spring**, **Digital**, **Tape**, **Analog**, **Hall**, **Studio** | The row of buttons on a mixer reverb's or delay's page: which kind it is. Digital, Tape, Analog and Studio are delays. |
 | **Harmony**, **Voice 2**, **Level 2** | The vocal harmony's first voice, its second voice and the second voice's level. |
@@ -150,6 +150,9 @@ The file names are unchanged, so old and new recordings sit together.
 | --- | --- |
 | **Rec mix** | Recording mix |
 | **Phone** (Rec mix's last page) | The phone feed: the recording mix to the USB OUT socket, at its own level |
+| **Pre** (after a reverb's or delay's name on Rec mix, Balance; 27 Dec 2026) | Its level in the recording mix is its own: the room's level of that reverb does not move it. Channels there are post-fader. |
+| **Pk** (Rec mix, Level) | The recording mix's highest peak in the last three seconds, in dB (aim for about -6). |
+| **Hear** (Rec mix, Level) | The main speakers play the recording mix instead of the main mix, at the main's level and under the FOH fader. Never saved. **On main** shows while it is on. |
 | **Phone out** (page title) | The same |
 | **L**, **C**, **R** (over a pan fader) | Left, centre, right. The read-out beside it says **C**, or **L 35** for 35% left. |
 | **∞** (on the big Level knob) | Fully down: off. |
@@ -200,7 +203,7 @@ The file names are unchanged, so old and new recordings sit together.
 | **In-ears 1**, **In-ears 2** | The two in-ear mixes on the Outputs tab, always on, on the rig's two in-ear sockets. Each is its monitor's sends with that singer's in-ear channel. |
 | **Tap: Pre all, Post EQ, Post comp** | From where in each channel: before its processing, after its gate and EQ, after its compressors |
 | **Pair: Stereo** | Two returns: And the next one |
-| **To** (an output's Level page) | The output socket it leaves on, saved with the venue. The main mix: **Out 1 + 2 stereo**, **Out 1 + 2 mono** (the same signal on both) or one socket in mono, which frees the other. A monitor or a fill: None or any of Out 1 to Out 4 the main mix is not on, and then it has that socket to itself. The in-ears are fixed on IEM 1 and IEM 2. |
+| **To** (an output's Level page) | The output socket it leaves on, saved with the venue. The main mix: **Out 1 + 2** (mono, the same signal on both, until **Stereo** beside it is switched on; since 27 Dec 2026) or one socket in mono, which frees the other. A monitor or a fill: None or any of Out 1 to Out 4 the main mix is not on, and then it has that socket to itself. The in-ears are fixed on IEM 1 and IEM 2. |
 | **Out 1** to **Out 4** (were Main L, Main R, Aux 1, Aux 2 until 9 Dec 2026), **IEM 1 L** to **IEM 2 R** | The rig's six output sockets (each in-ear socket is two signals, left and right). On the CQ12T the boxes say **Ret 1** to **Ret 8** (the laptop: Return 1 to 8), its own returns. |
 | **Act settings**, **Song settings** (a mixer effect's page) | Whose this reverb or delay is: the act's own, or the loaded song's. |
 | **Inputs**, **FX**, **Outputs** (Mixer, faders page) | The three fader banks, as tabs (30 Nov 2026; were the headings INPUTS, FX, OUTPUTS over one row of strips) |

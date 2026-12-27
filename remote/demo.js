@@ -1823,6 +1823,7 @@ GR.makeDemoRig = (data) =>
                 return ok();
             case 'rec.set':
                 if (c.key === 'phone') { m.rec.phone = !! c.value; return ok(); }          // kept by the rig, not the act
+                if (c.key === 'hear') { m.rec.hear = !! c.value; return ok (m.rec.hear ? 'The main speakers play the recording mix, at the main\'s level.' : 'The main speakers play the main mix again.'); }     // never saved
                 if (c.key === 'phoneDb') { m.rec.phoneDb = Math.max (m.rec.phoneMin ?? -40, Math.min (m.rec.phoneMax ?? 12, Number (c.value) || 0)); return ok(); }
                 if (c.key === 'level') m.rec.level = level (c.value);
                 else if (['main', 'mix', 'fx', 'check'].includes (c.key)) { m.rec[c.key] = !! c.value; recFiles(); }

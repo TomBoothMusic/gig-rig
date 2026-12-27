@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../DelayLine.h"
+#include "../SideLine.h"
 #include "../Effect.h"
 
 namespace gigrig::fx
@@ -34,8 +35,10 @@ private:
     void processChunk (float* const* ch, int numCh, int n) noexcept override;
     double targetSamples() const noexcept;
 
-    int pFollow, pDivision, pTime, pFeedback, pMix, pTone, pMod, pModRate, pThrow;
+    int pFollow, pDivision, pTime, pFeedback, pMix, pTone, pMod, pModRate, pThrow, pWidth;
     DelayLine line;
+    SideLine sideLine;               // Width: the ping-pong's second line of repeats (27 Dec 2026)
+    OnePole fbLowSide, fbHighSide;
     Lfo lfo;
     OnePole fbLow, fbHigh;
     double tapA = 0.0, tapB = 0.0;   // samples: the echo now, and the one being faded to
