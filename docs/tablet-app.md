@@ -119,6 +119,12 @@ and again after leaving it. Chrome never lets a page go full screen by itself be
 - **Rule 4 matters:** nginx's requests reach the app from 127.0.0.1, which the app counts as the rig's own screen
   (the Wi-Fi password is only shown there). nginx marks every request `X-GigRig-Via` and
   `RemoteServer::isThisComputer` never counts a marked request (a check in part `spare`).
+- **When nginx will not start** (28 Dec 2026): `nginx -t` forgives a port that is already taken, so a set-up can pass
+  the test and still fail at the start. `setup` then takes the doors back out (rule 5), and says why: nginx's own
+  words, its journal and what is listening on ports 80 and 443. A `renew` nginx will not take leaves the doors open
+  with the certificate before. CI's test machines sometimes have port 80 or 443 busy for a moment (seen 26 and 27 Dec
+  2026 on pull requests that changed nothing in `linux/`): the install job prints what holds them, checks rule 5 held,
+  and tries once more with a warning on the run. A second failure fails the job.
 - Page side: `remote/manifest.webmanifest` (name, `display: fullscreen`, icons), `remote/icon-192.png`,
   `icon-512.png` and `logo.png` (all made by `tools/make_app_icon.py`), the loading screen (`#splash` in
   `remote/index.html`, its block at the end of `remote/app.css`, `splashDone` in `remote/core.js`; the one-file demo

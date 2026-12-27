@@ -70,7 +70,7 @@ Three things to know:
 | --- | --- | --- |
 | **Main mix** | `Main mix.wav`, stereo | Exactly what the PA was sent: the venue's EQ, limiter and level included. If the main output is set to mono, both sides are the same. |
 | **Rec mix** | `Recording mix.wav`, stereo | The second mix, below. |
-| **FX returns** | `Effect 1 Vocal plate.wav` and so on | Each mixer effect that is on, alone. |
+| **FX returns** | `Effect 1 Vox plate.wav` and so on (the slot's number, then your name for it; plain `Effect 1.wav` while it is still called FX 1) | Each mixer effect that is on, alone. |
 | **A raw copy of every socket** (on to begin with; **Raw inputs** on the phone) | `Vocal (raw for soundcheck).wav` and so on | Each socket in use, plain, before any effect. This is what a virtual soundcheck plays back. A channel already recorded raw needs no second file. |
 
 Break music is never in any of them.

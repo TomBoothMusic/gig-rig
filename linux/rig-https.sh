@@ -28,7 +28,8 @@
 #      "<anything>.local" (its name constraints): even a copy of it could never vouch for a real website.
 #   4. Every request passed to the app is marked X-GigRig-Via (written over whatever the tablet sent), so a tablet coming
 #      through the door never counts as the rig's own screen (RemoteServer::isThisComputer; the Wi-Fi password).
-#   5. nginx is never left broken: a set-up that "nginx -t" refuses is taken back out before anything is reloaded.
+#   5. nginx is never left broken: a set-up that "nginx -t" refuses is taken back out before anything is reloaded, and
+#      one it reads but will not start with (a port already taken) is taken back out too, with the reason said.
 #
 # CI tests it with pretend programs: linux/rig-https-test.sh. Run as root except "status".
 
@@ -210,17 +211,60 @@ EOF
     chmod 755 "$HOOK"
 }
 
+# The rig's doors out of nginx's set-up again, and nginx's own page back where it was.
+take_doors_out()
+{
+    rm -f "$SITE_ON"
+    if [ -f "$DEFAULT_WAS" ] && [ -e "$ROOT/etc/nginx/sites-available/default" ]; then
+        ln -sfn "$ROOT/etc/nginx/sites-available/default" "$DEFAULT_ON"
+    fi
+}
+
+# Why nginx would not start: its own last words, and whoever is listening on its two ports (another web server on port
+# 80 or 443 is the usual reason). Looks only; changes nothing.
+say_why()
+{
+    say "What nginx said:"
+    { nginx -t 2>&1 || true; } | sed 's/^/    /'
+    if command -v journalctl > /dev/null 2>&1; then
+        { journalctl -u nginx -n 12 --no-pager -o cat 2>/dev/null || true; } | sed 's/^/    /'
+    fi
+    if command -v ss > /dev/null 2>&1; then
+        say "Listening on ports 80 and 443 now (nothing listed = nothing):"
+        { ss -H -ltnp '( sport = :80 or sport = :443 )' 2>/dev/null || true; } | sed 's/^/    /'
+    fi
+}
+
+# Rule 5. "setup" as its word: a set-up nginx refuses, or will not start with, is taken back out. Without the word (a
+# renewed certificate): the doors stay, because nginx goes on serving with the certificate it already had.
 reload_nginx()
 {
+    local fresh="${1:-}" failed=0
+
     if ! nginx -t > /dev/null 2>&1; then
         say "nginx refused the set-up, so the rig's doors are taken back out (nothing else was changed)."
-        rm -f "$SITE_ON"
-        [ -f "$DEFAULT_WAS" ] && [ -e "$ROOT/etc/nginx/sites-available/default" ] && ln -sfn "$ROOT/etc/nginx/sites-available/default" "$DEFAULT_ON"
+        say_why
+        take_doors_out
         nginx -t > /dev/null 2>&1 && systemctl reload nginx || true
         return 1
     fi
+
     systemctl enable nginx > /dev/null 2>&1 || true
-    if systemctl is-active --quiet nginx; then systemctl reload nginx; else systemctl start nginx; fi
+    if systemctl is-active --quiet nginx; then systemctl reload nginx || failed=1; else systemctl start nginx || failed=1; fi
+    [ "$failed" -eq 0 ] && return 0
+
+    # The set-up read well but nginx would not run with it (20 and 27 Dec 2026, on a test machine: something else already
+    # held a port). Say why, and leave nothing half done.
+    if [ "$fresh" = setup ]; then
+        say "nginx would not start with the rig's doors, so they are taken back out (nothing else was changed)."
+        say_why
+        take_doors_out
+        if systemctl is-active --quiet nginx; then systemctl reload nginx > /dev/null 2>&1 || true; fi
+    else
+        say "nginx would not take the new certificate; the doors stay open with the one before."
+        say_why
+    fi
+    return 1
 }
 
 cmd_setup()
@@ -240,7 +284,7 @@ cmd_setup()
     if [ -L "$DEFAULT_ON" ] || [ -e "$DEFAULT_ON" ]; then touch "$DEFAULT_WAS"; rm -f "$DEFAULT_ON"; fi
     write_site
     write_hook
-    reload_nginx || die "nginx would not take the set-up; nothing is left half done."
+    reload_nginx setup || die "nginx would not take the set-up; nothing is left half done."
     say ""
     say "Done. On the tablet, once: open http://<the rig's address>/ and follow the page (docs/tablet-app.md)."
     say "Then the rig is at https://<the rig's address>/  for example https://$(addresses_now | head -n 1)/"
