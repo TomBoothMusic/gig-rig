@@ -143,8 +143,8 @@ class Picture:
         return img
 
     def frame(self, t):
-        """The ring's square at t seconds: one turn every 1.8 s."""
-        angle = (t / 1.8) * 360.0
+        """The ring's square at t seconds: one turn every 2.6 s (Tom, 27 Dec 2026: a little slower than first drawn)."""
+        angle = (t / 2.6) * 360.0
         f = self.base.copy()
         f.alpha_composite(self.comet.rotate(-angle, resample=self.Image.BICUBIC))
         return f.convert("RGB")

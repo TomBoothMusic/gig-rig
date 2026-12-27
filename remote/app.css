@@ -2361,7 +2361,7 @@ button.lane-tag { min-height: 0; }
 .splash-track { background: #2e2210; }
 .splash-glow { position: absolute; inset: 0; filter: drop-shadow(0 0 4px rgba(255, 176, 46, 0.9)) drop-shadow(0 0 12px rgba(255, 176, 46, 0.5)); }
 .splash-run { background: conic-gradient(from 0deg, rgba(255, 176, 46, 0) 0deg, rgba(255, 176, 46, 0) 200deg, rgba(255, 176, 46, 0.35) 300deg,
-          #ffb02e 356deg, rgba(255, 176, 46, 0) 357deg); animation: splash-turn 1.8s linear infinite; }
+          #ffb02e 356deg, rgba(255, 176, 46, 0) 357deg); animation: splash-turn 2.6s linear infinite; }
 @keyframes splash-turn { to { transform: rotate(360deg); } }
 .splash-logo { position: absolute; left: 50%; top: 50%; width: 66%; height: 66%; transform: translate(-50%, -50%); object-fit: contain; }
 .splash-name { color: #cdcdd2; font: 400 min(5.5vmin, 34px) / 1 "DejaVu Sans", Roboto, "Segoe UI", Arial, sans-serif;
