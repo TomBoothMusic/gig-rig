@@ -2208,3 +2208,139 @@ html.rail #main .looper-pads .bl-plate { flex: 1 1 auto; min-height: 0; }
 /* pressed (a tap, or a foot on the real switch): the footswitch goes down and the screen is outlined in the page's accent */
 #main .bl-plate .pad.down .bl-foot, #main .bl-plate .pad.foot .bl-foot { transform: scale(.9); box-shadow: 0 0 0 1px #000, 0 0 0 3px var(--accent); }
 #main .bl-plate .pad.down .bl-win, #main .bl-plate .pad.foot .bl-win, #main .bl-plate .pad.stepped .bl-win { box-shadow: 0 0 0 2px var(--accent); }
+
+/* ---- a split region on the pedalboard (27 Dec 2026, docs/remote.md "The split on the pedalboard"): the fork, the DI lane over the
+   amp lane, Join with its blend, across the board's whole width and on its own columns. */
+.split-panel { position: relative; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); column-gap: var(--gap); padding: 14px 0 4px;
+               border-radius: 12px; background: linear-gradient(180deg, #0000 0 10px, #ffffff08 10px); }
+.split-panel.off { opacity: .55; }
+.split-feed { position: absolute; top: calc(-1 * var(--gap) / 2); height: calc(var(--gap) / 2 + 6px); left: min(var(--entry), var(--forkc, calc(50% / var(--cols))));
+              right: calc(100% - max(var(--entry), var(--forkc, calc(50% / var(--cols)))) - 4px); border: 4px solid #c9ced6; border-bottom: 0; border-top: 0; }
+.split-feed::after { content: ""; position: absolute; left: -4px; right: -4px; bottom: -4px; height: 4px; background: #c9ced6; border-radius: 2px; }
+.split-fork, .split-join { position: relative; z-index: 1; grid-row: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+               background: none; border: 0; padding: 0; color: var(--fg); min-height: 100%; }
+.split-fork { grid-column: 1; }
+.split-join { grid-column: -2 / -1; }
+.split-fork::before { content: ""; position: absolute; top: -8px; height: calc(50% + 8px); left: 50%; width: 4px; margin-left: -2px; background: #c9ced6; z-index: -1; }
+.split-fork b, .split-join b { position: relative; z-index: 1; font-size: 11px; letter-spacing: .1em; padding: 5px 7px; border-radius: 6px; background: #2c333c; border: 2px solid #c9ced6; }
+.fork-y { position: absolute; top: 25%; bottom: 25%; border: 4px solid #c9ced6; z-index: -1; }
+.split-fork .fork-y { left: 50%; right: calc(-1 * var(--gap)); border-right: 0; border-radius: 10px 0 0 10px; }
+.split-join .fork-y { right: 50%; left: calc(-1 * var(--gap)); border-left: 0; border-radius: 0 10px 10px 0; }
+.split-lanes { grid-row: 1; grid-column: 2 / -2; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.split-lane { position: relative; display: block; min-width: 0; }
+.lane-run { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - var(--gap) * (var(--lane-cols) - 1)) / var(--lane-cols));
+            column-gap: var(--gap); align-items: center; min-height: 64px; overflow-x: auto; scrollbar-width: none; }
+.lane-wire { position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; background: #c9ced6; border-radius: 2px; }
+.split-lane.unheard .lane-wire { background: repeating-linear-gradient(90deg, #c9ced6 0 8px, #0000 8px 14px); }
+.split-lane.unheard .lane-cell { opacity: .45; }
+.lane-cell { position: relative; z-index: 1; display: flex; justify-content: center; min-width: 0; }
+.lane-tag { position: absolute; z-index: 2; left: -6px; top: -9px; font: 700 11px/1 system-ui, sans-serif; letter-spacing: .08em; padding: 4px 7px; border-radius: 999px;
+            border: 0; color: #111; background: #e8c547; box-shadow: 0 1px 3px #0009; }
+.split-lane.amp .lane-tag { background: #e8833a; }
+.split-lane.dry .lane-tag { background: #9aa3ad; }
+button.lane-tag { min-height: 0; }
+.join-dial { position: relative; z-index: 1; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #3b3b3b, #0d0d0d 72%); box-shadow: 0 0 0 2px #c9ced6, 0 2px 4px #000a; }
+.join-turn { position: absolute; inset: 0; } .join-turn::after { content: ""; position: absolute; left: 50%; top: 4px; width: 3px; height: 13px; margin-left: -1.5px; border-radius: 2px; background: #fff; }
+.join-mix { position: relative; z-index: 1; display: grid; grid-template-columns: auto auto; column-gap: 5px; align-items: baseline; font-size: 12px; padding: 2px 6px; border-radius: 6px; background: #14181dcc; }
+.join-mix small { font-size: 9px; letter-spacing: .08em; color: var(--muted); } .join-mix em { font-style: normal; font-weight: 700; text-align: right; }
+.split-join .pedal-lamp { top: 4px; right: 8%; }
+.split-join.on .pedal-lamp { background: #ff3b30; box-shadow: 0 0 6px 2px #ff3b30aa; }
+.split-exit { position: absolute; z-index: 0; left: calc(100% * (var(--cols) - .5) / var(--cols)); width: 4px; margin-left: -2px; top: 50%; bottom: calc(-1 * var(--gap) / 2); background: #c9ced6; }
+.board.dark .split-panel .pedal { filter: saturate(.3) brightness(.7); }
+
+/* ---- the amp's captures drawn like the gear each came from (27 Dec 2026). No maker's name or logo here: Tom's own file names them. */
+/* head: a big valve bass head. Black tolex, a dark control strip with white-ruled boxes, the model's plate on the right, rocker switches,
+   a tall black grille with a white piping line, the maker's badge in a ruled box at its left. */
+.f-bhead { --tolex: repeating-linear-gradient(45deg, #111 0 2px, #191919 2px 4px); --body: linear-gradient(180deg, #2b2c2e, #1a1b1c); --ink: #f2f2ee; --ink2: #cfcfca;
+           --cloth: repeating-linear-gradient(90deg, #0b0b0b 0 2px, #1c1c1c 2px 3px), #121212; }
+.f-bhead.gf-amp { border-radius: 8px; padding: 12px 12px 8px; box-shadow: inset 0 0 0 2px #000, inset 0 0 0 5px #2a2a2a, 0 6px 14px #000a; }
+.f-bhead .gf-panel { box-shadow: inset 0 0 0 2px #f2f2ee55; padding: 10px 14px 8px; }
+.f-bhead .gl-ruled { padding: 6px 12px 2px; border: 2px solid #f2f2eecc; border-radius: 3px; }
+.f-bhead .gk-cap { font: 700 11px/1.1 Helvetica, Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.f-bhead .gf-panel .gf-words { padding: 6px 12px; border: 2px solid #f2f2eecc; border-radius: 3px; background: #141414; align-items: center; }
+.f-bhead .gf-panel .gf-words b { font: 900 clamp(22px, 3.6cqi, 30px)/1 "Arial Black", Helvetica, Arial, sans-serif; letter-spacing: .06em; font-style: normal; text-transform: uppercase; }
+.f-bhead .gf-panel .gf-words small { font-size: 8px; letter-spacing: .2em; }
+.f-bhead .gf-jewel span { font-size: 9px; letter-spacing: .14em; }
+.f-bhead .gf-jewel i { width: 22px; height: 34px; border-radius: 3px; background: linear-gradient(180deg, #3a3a3a 0 48%, #111 52%); box-shadow: 0 0 0 2px #000, 0 0 0 3px #555; }
+.f-bhead .gf-jewel.lit i { background: linear-gradient(180deg, #111 0 48%, #3a3a3a 52%); box-shadow: 0 0 0 2px #000, 0 0 0 3px #555, 0 0 10px 2px #ff3b2f66; }
+.f-bhead .gf-cloth { min-height: 120px; margin-top: 10px; align-items: flex-end; padding: 16px 20px; border-radius: 3px; box-shadow: inset 0 0 0 2px #000, inset 0 0 0 5px #0000, inset 0 0 0 7px #e9e9e4; }
+.f-bhead .gf-badge { transform: none; font: italic 900 clamp(18px, 3cqi, 26px)/1 "Arial Black", Helvetica, Arial, sans-serif; letter-spacing: .02em; color: #f4f4f0;
+                     padding: 5px 14px 6px; border: 3px solid #f4f4f0; border-radius: 3px; box-shadow: 0 0 0 2px #111; text-shadow: none; background: #0e0e0e; }
+.gk-bhead { inset: 24%; background: radial-gradient(circle at 40% 30%, #3a3a3a, #0b0b0b 70%); box-shadow: 0 3px 6px #000b, 0 0 0 1px #000; }
+.gk-bhead::before { inset: 26%; background: radial-gradient(circle at 38% 30%, #ffffff, #b9bcc0 50%, #7d8084); }
+.gk-bhead::after { top: 2%; height: 26%; width: 3px; background: #f2f2ee; }
+/* the small one on the pedalboard */
+.gm-amp.f-bhead .gm-panel { box-shadow: inset 0 0 0 1px #f2f2ee66; }
+.gm-amp.f-bhead .gm-cloth { box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2.5cqi #0000, inset 0 0 0 3.5cqi #e9e9e4; }
+.gm-amp.f-bhead .gm-cloth .gm-name { background: #0e0e0e; border: 1.5px solid #f4f4f0; border-radius: 1cqi; font: italic 900 clamp(8px, 10cqi, 14px) "Arial Black", Helvetica, sans-serif; }
+
+/* di: a bass preamp and DI box. Black crinkle finish, gold lettering, a thin gold line round the knobs, the name big at the foot. */
+.f-bddi { --body: radial-gradient(circle at 30% 30%, #ffffff10 0 1px, #0000 1.5px) 0 0 / 4px 4px, linear-gradient(170deg, #1f1f1f, #121212 60%, #191919); --ink: #e8c33a; --ink2: #e8c33a; }
+.f-bddi.gf-stomp { border-radius: 8px; box-shadow: inset 0 0 0 2px #000, 0 6px 14px #000a; }
+.f-bddi .gf-rows { padding: 10px 18px 4px; border: 2px solid #e8c33a; border-radius: 4px 4px 40px 4px; }
+.f-bddi .gk-cap { font: 800 12px/1 Helvetica, Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #e8c33a; }
+.f-bddi .gk-black::after { background: #e8c33a; width: 4px; margin-left: -2px; }
+.f-bddi .gk-tick { stroke: #e8c33a; } .f-bddi .gk-val { color: #e8c33a; }
+.f-bddi .gf-base { align-self: stretch; justify-content: space-between; padding: 0 8px; }
+.f-bddi .gf-words { align-items: flex-start; }
+.f-bddi .gf-words b { font: 900 clamp(26px, 5cqi, 40px)/.9 "Arial Black", Helvetica, Arial, sans-serif; letter-spacing: .01em; color: #e8c33a; text-transform: none; }
+.f-bddi .gf-words small, .f-bddi .gf-words em { font: 800 clamp(13px, 2.2cqi, 18px)/1 Helvetica, Arial, sans-serif; letter-spacing: .18em; color: #e8c33a; text-transform: uppercase; font-style: normal; }
+.gm-box.f-bddi .gm-name { color: #e8c33a; font-weight: 900; }
+.gm-box.f-bddi .gm-k .gk-turn::after { background: #e8c33a; }
+
+/* fliptop: a small valve head on its own tall cab. Blue-black check covering, a chrome panel, a silver grille, chrome corners. */
+.f-flip { --tolex: repeating-linear-gradient(45deg, #1a2333 0 3px, #0f1520 3px 6px), repeating-linear-gradient(-45deg, #0000 0 3px, #ffffff0d 3px 6px);
+          --body: linear-gradient(180deg, #eceff2, #b8bec5 45%, #dfe3e7 70%, #a9afb6); --ink: #111; --ink2: #333;
+          --cloth: repeating-linear-gradient(90deg, #c7ccd2 0 2px, #8f969e 2px 3px), repeating-linear-gradient(0deg, #0000 0 2px, #0000002a 2px 3px); }
+.gf-fliptop { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 0; }
+.gf-fhead { width: 78%; padding: 8px 10px 6px; border-radius: 6px 6px 2px 2px; background: var(--tolex); box-shadow: inset 0 0 0 2px #0008, 0 4px 8px #0009; }
+.gf-fhead .gf-panel { gap: 12px; padding: 8px 12px 4px; box-shadow: inset 0 0 0 1px #fff8, 0 1px 2px #0008; }
+.gf-fhead .gf-words b { font: italic 700 clamp(16px, 2.6cqi, 22px)/1 "Brush Script MT", "Segoe Script", cursive; }
+.gf-fhead .gf-words em { display: none; }
+.gf-fhead .gk-cap { font: 700 10px Helvetica, Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.gf-fcab { position: relative; width: 100%; aspect-ratio: 1 / 1.02; margin-top: 4px; padding: 18px; border-radius: 8px; background: var(--tolex); box-shadow: inset 0 0 0 2px #0009, 0 6px 14px #000a; }
+.gf-fliptop .gf-grille { position: relative; height: 100%; border-radius: 3px; background: var(--cloth); box-shadow: inset 0 0 0 2px #000a, inset 0 4px 12px #0007; }
+.gf-fplate { position: absolute; top: 8%; left: 7%; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 10px; border-radius: 3px;
+             background: linear-gradient(180deg, #f4f4f0, #d9dbd6); color: #1a2333; box-shadow: 0 0 0 2px #1a2333, 0 2px 4px #0008; }
+.gf-fplate b { font: 900 clamp(12px, 2cqi, 16px)/1 Helvetica, Arial, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.gf-fplate small { font: 700 8px Helvetica, Arial, sans-serif; letter-spacing: .16em; text-transform: uppercase; }
+.gf-corner { position: absolute; width: 22px; height: 22px; background: radial-gradient(circle at 40% 35%, #fff, #b8bec5 50%, #6d737a); box-shadow: 0 1px 3px #000a; z-index: 1; }
+.gf-corner.tl { top: -2px; left: -2px; border-radius: 8px 2px 10px 2px; } .gf-corner.tr { top: -2px; right: -2px; border-radius: 2px 8px 2px 10px; }
+.gf-corner.bl { bottom: -2px; left: -2px; border-radius: 2px 10px 2px 8px; } .gf-corner.br { bottom: -2px; right: -2px; border-radius: 10px 2px 8px 2px; }
+.gf-fliptop .gf-foot { align-self: stretch; padding: 0 8px; }
+.gk-chrome { inset: 24%; background: radial-gradient(circle at 40% 30%, #3a3a3a, #0b0b0b 70%); box-shadow: 0 2px 4px #000b, 0 0 0 3px #c9cdd2, 0 0 0 4px #000; }
+.gk-chrome::before { inset: 30%; background: radial-gradient(circle at 38% 30%, #fff, #aeb3b8 55%, #6c7176); }
+.gk-chrome::after { top: -12%; height: 24%; width: 3px; background: #111; }
+/* its small picture: the head, then the cab */
+.gm-fliptop { padding: 0; gap: 2cqi; background: none; box-shadow: none; justify-content: flex-start; }
+.gm-fliptop .gm-panel { width: 80%; padding: 2.5cqi 10cqi 2.5cqi 3cqi; box-shadow: 0 0 0 2cqi #1a2333, 0 2px 3px #0008; margin-top: 3cqi; }
+.gm-fliptop .gm-cab { flex: 1; width: 100%; padding: 5cqi; border-radius: 3cqi; background: var(--tolex); box-shadow: inset 0 0 0 1px #000a; display: flex; }
+.gm-fliptop .gm-cloth { align-items: flex-start; }
+.gm-fliptop .gm-cloth .gm-name { background: #f1f1ee; color: #1a2333; font-style: normal; font-weight: 800; }
+
+/* Split, Amp side and Join: a plain grey hammertone utility box, black lettering in a ruled panel */
+.f-blend { --body: radial-gradient(circle at 30% 30%, #ffffff22 0 2px, #0000 3px) 0 0 / 9px 9px, radial-gradient(circle at 70% 60%, #00000018 0 2px, #0000 3px) 0 0 / 11px 11px, linear-gradient(170deg, #a9afb5, #8c9298 60%, #9aa0a6); --ink: #121417; --ink2: #24272b; }
+.f-blend.gf-stomp { max-width: 460px; border-radius: 10px; box-shadow: inset 0 1px 0 #fff6, inset 0 -3px 0 #0004, 0 6px 14px #000a; }
+.f-blend .gf-row.first { align-items: center; gap: 8px 18px; }
+.f-blend .gx-end { font: 900 13px/1 Helvetica, Arial, sans-serif; letter-spacing: .1em; padding: 4px 7px; border: 2px solid #121417; border-radius: 3px; align-self: center; }
+.f-blend .gk-cap { font: 800 11px Helvetica, Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.f-blend .gf-words { padding: 6px 16px; border: 2px solid #121417; border-radius: 4px; background: #e9ecef; }
+.f-blend .gf-words b { font: 900 clamp(20px, 5cqi, 28px)/1 "Arial Black", Helvetica, Arial, sans-serif; letter-spacing: .08em; }
+.f-blend .gf-words small { font-size: 9px; letter-spacing: .18em; }
+.gm-box.f-blend .gm-name { color: #121417; font-weight: 900; }
+/* the touches from the first look */
+.f-bhead .gf-cloth { min-height: 170px; }
+.f-bddi .gf-words em { order: 3; margin-top: 4px; }
+.gf-fliptop { background: none; box-shadow: none; padding: 0; max-width: 430px; }
+.gf-fcab { aspect-ratio: 1 / .92; }
+.gf-fhead .gf-panel { flex-wrap: nowrap; }
+.split-join .pedal-lamp { position: relative; top: auto; right: auto; order: -1; }
+
+.split-panel.narrow { --forkc: 28px; grid-template-columns: 56px minmax(0, 1fr) calc((100% - 2 * var(--gap)) / var(--cols)); }
+.split-panel.narrow .split-lanes { grid-column: 2 / 3; }
+.split-panel.narrow .split-fork b { font-size: 9px; padding: 4px 4px; letter-spacing: .04em; }
+.split-panel.narrow .lane-run { min-height: 54px; }
+.gf-fhead .gf-row { flex-wrap: nowrap; gap: 4px 18px; }
+.gf-fhead .gf-panel .gf-rows { flex: 0 1 auto; }
+.gf-fcab { aspect-ratio: 1 / .75; }
+.gf-fhead { width: 86%; }

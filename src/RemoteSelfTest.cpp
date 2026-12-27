@@ -1733,6 +1733,12 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                    && names[1].id == "klon" && names[1].name == "Gold One",
                    "gear names: a line gives an effect its name, small line and maker's line; empty lines, notes and unknown effects are skipped");
 
+            const auto caps = gearnames::parse ("amp: Gain 3 = Big Head | Classic | Maker | Head\namp = Combo\namp:   = Nothing\nnosuch: x = Thing | a | b | di\n"
+                                                "amp:Clean DI = Little Box | | | di   # the words after the colon are matched in the capture's name\n");
+            check (caps.size() == 3 && caps[0].id == "amp:Gain 3" && caps[0].name == "Big Head" && caps[0].look == "head"
+                   && caps[1].id == "amp" && caps[1].look.isEmpty() && caps[2].id == "amp:Clean DI" && caps[2].look == "di",
+                   "gear names: an amp capture's own line (amp: words = ... | look) is kept with its look; empty words and unknown effects are skipped");
+
             const auto first = gearnames::starter();
             check (gearnames::parse (first).empty() && first.contains ("\ncomp ") && first.contains ("\nmixcomp "),
                    "gear names: the file the app first writes lists every effect and names none");

@@ -1759,6 +1759,8 @@ juce::var RemoteApi::state()
             o->setProperty ("name", n.name);
             o->setProperty ("sub", n.sub);
             o->setProperty ("brand", n.brand);
+            if (n.look.isNotEmpty())
+                o->setProperty ("look", n.look);
             names.add (juce::var (o));
         }
 

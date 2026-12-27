@@ -590,6 +590,19 @@ const FACES =
     // ---- the amp
     amp: { kind: 'amp', cls: 'f-blackface', knob: 'skirt', title: 'Amp', sub: 'captures', m: { k: 'amp', n: ['input', 'output'] },
            lay: [[K ('input', 'L', 'Volume'), K ('output', 'L', 'Master')]] },
+    // The amp's captures drawn like the gear each was captured from (Tom, 27 Dec 2026). Which look a capture has comes from Tom's
+    // file (a line "amp: words in its name = Name | small line | maker | look") or, failing that, a plain word in its name
+    // (cab, DI, head). The settings are the amp's own two; only the words beside them change with the gear.
+    // head: a big valve bass head (black tolex, a dark control strip with white-ruled boxes, the model's own plate on the right,
+    // two rocker switches, a tall black grille with a white piping line and the maker's badge in a ruled box).
+    'amp.head': { kind: 'amp', cls: 'f-bhead', knob: 'bhead', title: 'BASS', sub: 'valve head', m: { k: 'amp', n: ['input', 'output'] },
+                  lay: [[BOX ('ruled', K ('input', 'L', 'Gain')), BOX ('ruled', K ('output', 'L', 'Master'))]] },
+    // di: a bass preamp and DI box (black crinkle box, gold lettering and a gold line round the controls, the name big under them).
+    'amp.di': { kind: 'stomp', cls: 'f-bddi', knob: 'black', title: 'BASS DRIVER', sub: 'DI', foot: 'metal', lamp: 'red', wide: true, m: { k: 'box', n: ['output', 'input'] },
+                lay: [[K ('output', 'L', 'Level'), K ('input', 'L', 'Drive')]] },
+    // fliptop: a small valve head sitting on its own tall cab (blue-black check covering, silver grille, chrome corners).
+    'amp.fliptop': { kind: 'fliptop', cls: 'f-flip', knob: 'chrome', title: 'BASS', sub: 'flip top', m: { k: 'fliptop', n: ['input', 'output'] },
+                     lay: [[K ('input', 'M', 'Volume'), K ('output', 'M', 'Master')]] },
     marshall: { kind: 'amphead', cls: 'f-head', knob: 'gold', title: 'Amp in a box', m: { k: 'head', n: ['presence', 'bass', 'middle', 'treble', 'gain', 'level'] },
                 lay: [[K ('presence', 'M', 'Presence'), K ('bass', 'M', 'Bass'), K ('middle', 'M', 'Middle'), K ('treble', 'M', 'Treble'), K ('gain', 'M', 'Gain'), K ('level', 'M', 'Volume')]] },
 
@@ -654,11 +667,12 @@ const FACES =
            lay: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [K ('heel', 'S', 'Heel'), K ('toe', 'S', 'Toe F'), K ('q', 'S', 'Q')], [K ('depth', 'S', 'Depth'), K ('level', 'S', 'Level'), K ('glide', 'S', 'Glide')]] },
     whammy: { kind: 'rocker', cls: 'f-whammy', knob: 'black', title: 'PITCH', sub: 'bend · harmony · detune', nameArt: 'angular', treadName: true, m: { k: 'rocker' },
               lay: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [BOX ('modes', X ('leds'), K ('mode', 'M', 'Mode', { w: 'rot', short: (c) => c }), X ('leds'))], [K ('glide', 'S', 'Glide'), K ('mix', 'S', 'Mix')]] },
-    // Split and Join (27 Dec 2026): a plain grey box each; Join has the blend knobs.
-    split: { kind: 'stomp', cls: 'f-boost', knob: 'black', title: 'SPLIT', sub: 'DI side from here', foot: 'metal', m: { k: 'box', n: [] }, lay: [[TITLE], [LED]] },
-    splitamp: { kind: 'stomp', cls: 'f-boost', knob: 'black', title: 'AMP SIDE', sub: 'from here to Join', foot: 'metal', m: { k: 'box', n: [] }, lay: [[TITLE], [LED]] },
-    join: { kind: 'stomp', cls: 'f-boost', knob: 'black', title: 'JOIN', sub: 'DI and amp', foot: 'metal', m: { k: 'box', n: ['blend', 'align'] },
-            lay: [[K ('blend', 'L', 'Blend'), K ('align', 'S', 'Align')], [TITLE], [LED]] },
+    // Split and Join (27 Dec 2026): a plain grey utility box each, as a blender or A/B box is (no one unit behind them). Join's Blend
+    // knob reads from the DI side (left) to the amp side (right).
+    split: { kind: 'stomp', cls: 'f-blend', knob: 'black', title: 'SPLIT', sub: 'DI side from here', foot: 'metal', m: { k: 'box', n: [] }, lay: [[TITLE], [LED]] },
+    splitamp: { kind: 'stomp', cls: 'f-blend', knob: 'black', title: 'AMP SIDE', sub: 'from here to Join', foot: 'metal', m: { k: 'box', n: [] }, lay: [[TITLE], [LED]] },
+    join: { kind: 'stomp', cls: 'f-blend', knob: 'black', title: 'JOIN', sub: 'DI and amp', foot: 'metal', m: { k: 'box', n: ['blend', 'align'] },
+            lay: [[X ('end', 'DI'), K ('blend', 'L', 'Blend'), X ('end', 'AMP'), K ('align', 'S', 'Align')], [TITLE], [LED]] },
     volume: { kind: 'rocker', cls: 'f-volume', knob: 'black', title: 'VOLUME', m: { k: 'rocker' },
               lay: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [K ('heel', 'S', 'Heel'), K ('curve', 'S', 'Curve', { w: 'bat' }), K ('reverse', 'S', 'Rev', { w: 'bat' })]] },
 };
@@ -673,10 +687,48 @@ GR.gearKnob = knob;     // the same knob for a page outside a face (a channel's 
 GR.gearName = (type) => (window.GIGRIG_GEAR_NAMES || ((GR.state || {}).gearNames) || []).find ((x) => x.id === type) || null;
 // (GIGRIG_GEAR_NAMES: a demo page Tom builds for himself can carry his file's names, tools/remote_demo.py.)
 
-/** What a face prints: Tom's name for it when his file has one, else the generic words. */
-const wordsFor = (type, f) =>
+const allNames = () => window.GIGRIG_GEAR_NAMES || ((GR.state || {}).gearNames) || [];
+
+/** The amp capture a slot plays and Tom's line for it, if his file has one ("amp: Gain 3 = ... | head"): the longest words found in
+    the capture's name win. Returns { look, own }: look is combo, head, di or fliptop. */
+const ampCapture = (block) =>
 {
-    const own = GR.gearName (type);
+    const model = ((block.t || {}).model || '').toLowerCase();
+    let own = null;
+    if (model)
+        allNames().forEach ((n) =>
+        {
+            if (! n.id || n.id.indexOf ('amp:') !== 0) return;
+            const words = n.id.slice (4).trim().toLowerCase();
+            if (words && model.indexOf (words) >= 0 && (! own || words.length > own.id.length - 4)) own = n;
+        });
+    const plain = /\bcab\b|flip ?top/.test (model) ? 'fliptop' : /\bdi\b/.test (model) ? 'di' : /\bhead\b/.test (model) ? 'head' : 'combo';
+    const look = own && FACES['amp.' + own.look] ? own.look : own && own.look === 'combo' ? 'combo' : plain;
+    return { look, own };
+};
+
+/** The face a block is drawn with: its type's, or for the amp the look of the capture it plays. */
+const faceOf = (block) =>
+{
+    if (block.type !== 'amp') return FACES[block.type];
+    const look = ampCapture (block).look;
+    return FACES['amp.' + look] || FACES.amp;
+};
+GR.faceOf = faceOf;
+
+/** Tom's name for what this block is: the capture's own line for the amp, else the effect's. A capture drawn as other gear never
+    takes the amp's line (the combo's name on a bass head would be wrong). */
+GR.gearNameOf = (block) =>
+{
+    if (block.type !== 'amp') return GR.gearName (block.type);
+    const c = ampCapture (block);
+    return c.own || (c.look === 'combo' ? GR.gearName ('amp') : null);
+};
+
+/** What a face prints: Tom's name for it when his file has one, else the generic words. */
+const wordsFor = (block, f) =>
+{
+    const own = GR.gearNameOf (block);
     return own && own.name ? { title: own.name, sub: own.sub || '', brand: own.brand || '', own: true } : { title: f.title, sub: f.sub || '', brand: '', own: false };
 };
 
@@ -688,7 +740,7 @@ const isPlain = (type) => plainTypes.includes (type);
 const setPlain = (type, plain) => { plainTypes = plainTypes.filter ((t) => t !== type).concat (plain ? [type] : []); GR.remember ('plainFaces', plainTypes); GR.render(); };
 
 /** True when this block is drawn as a face (the pedal page then leaves out its small picture). */
-GR.hasFace = (block) => !! FACES[block.type] && ! isPlain (block.type) && !! (GR.state.types || {})[block.type];
+GR.hasFace = (block) => !! faceOf (block) && ! isPlain (block.type) && !! (GR.state.types || {})[block.type];
 
 const widgetFor = (p, spec) =>
 {
@@ -767,7 +819,7 @@ const buildFace = (key, block, o, type, f) =>
 
     const on = !! block.on;
     const setOn = () => { block.on = ! block.on; o.setOn (block.on); GR.render(); };
-    const W = wordsFor (block.type, f);
+    const W = wordsFor (block, f);
     const placed = { title: false, power: false, led: false, brand: false };
 
     const control = (spec) =>
@@ -870,6 +922,16 @@ const buildFace = (key, block, o, type, f) =>
             h ('div', { class: 'gf-cloth' }, f.kind === 'amp' ? (W.brand ? h ('span', { class: 'gf-badge', text: W.brand }) : null) : words ('plate')),
             foot);
     }
+    else if (f.kind === 'fliptop')
+    {
+        // A small head on top (its chrome panel, the knobs, the lamp), the tall cab under it with the maker's plate at its corner.
+        const jewel = h ('button', { class: 'gf-jewel' + (on ? ' lit' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': 'On', onclick: setOn }, h ('i'), h ('span', { text: on ? 'ON' : 'OFF' }));
+        face = h ('div', { class: 'gf gf-fliptop ' + f.cls + state },
+            h ('div', { class: 'gf-fhead' }, h ('div', { class: 'gf-panel' }, h ('div', { class: 'gf-rows' }, rowEls), words ('script', 'name'), jewel)),
+            h ('div', { class: 'gf-fcab' }, h ('i', { class: 'gf-corner tl' }), h ('i', { class: 'gf-corner tr' }), h ('i', { class: 'gf-corner bl' }), h ('i', { class: 'gf-corner br' }),
+                h ('div', { class: 'gf-grille' }, h ('span', { class: 'gf-fplate' }, h ('b', { text: W.brand || W.title }), W.sub ? h ('small', { text: W.sub }) : null))),
+            foot);
+    }
     else if (f.kind === 'rocker')
     {
         face = h ('div', { class: 'gf gf-rocker ' + f.cls + (f.right ? ' tread-right' : '') + state },
@@ -916,15 +978,15 @@ const plainPicture = GR.pedalPicture;
 
 GR.pedalPicture = (slot) =>
 {
-    const f = FACES[slot.type], type = (GR.state.types || {})[slot.type];
+    const f = faceOf (slot), type = (GR.state.types || {})[slot.type];
     if (! f || ! type || ! f.m) return plainPicture (slot);
 
     const m = f.m, P = {};
     type.params.forEach ((p) => { P[p.id] = p; });
     const v = slot.v || {};
     const frac = (id) => P[id] ? toFrac (P[id], v[id] !== undefined ? v[id] : P[id].def) : 0.5;
-    const own = GR.gearName (slot.type);
-    const name = (own && own.name) || GR.shortName (type.name);
+    const own = GR.gearNameOf (slot);
+    const name = (own && own.name) || (f !== FACES[slot.type] ? f.title : '') || GR.shortName (type.name);
 
     // The knobs shown: the ones the face names for its small picture, else the first row's.
     const firstKnobs = idsIn (f.lay[0], []).filter ((id) => P[id] && (P[id].kind === 'knob' || ! P[id].kind));
@@ -953,6 +1015,7 @@ GR.pedalPicture = (slot) =>
     else if (m.k === 'round')   parts = [knobs ('eyes'), label, h ('div', { class: 'gm-fsw' }), lamp];
     else if (m.k === 'rocker')  parts = [h ('div', { class: 'gm-tread' }), label, lamp];
     else if (m.k === 'amp')     parts = [h ('div', { class: 'gm-panel' }, knobs(), lamp), h ('div', { class: 'gm-cloth' }, label)];
+    else if (m.k === 'fliptop') parts = [h ('div', { class: 'gm-panel' }, knobs(), lamp), h ('div', { class: 'gm-cab' }, h ('div', { class: 'gm-cloth' }, label))];
     else if (m.k === 'head')    parts = [h ('div', { class: 'gm-cloth' }, label), h ('div', { class: 'gm-panel' }, knobs(), lamp)];
     else if (m.k === 'rack')
     {
@@ -984,11 +1047,11 @@ GR.block = (key, block, o) =>
 {
     const el = plainBlock (key, block, o);
     const type = (GR.state.types || {})[block.type];
-    const f = FACES[block.type];
+    const f = faceOf (block);
     const body = el.querySelector ('.block-body');
 
     // Tom's own name for the gear, over the name the rig has for it.
-    const own = GR.gearName (block.type), nameEl = el.querySelector ('.block-name b');
+    const own = GR.gearNameOf (block), nameEl = el.querySelector ('.block-name b');
     if (own && own.name && nameEl) { nameEl.textContent = own.name + (own.sub ? ' ' + own.sub : ''); nameEl.title = type ? type.name : ''; }
 
     if (! f || ! type || ! body) return el;
