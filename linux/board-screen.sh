@@ -374,7 +374,8 @@ cover_on() {
     old="$(cat "$COVER" 2>/dev/null || true)"
     [ -f "$COVER_PY" ] || return 0
     python3 -I "$COVER_PY" gigrig-board-cover "$4" "$5" "$2" "$3" "${GIGRIG_BOARD_COVER_SECONDS:-150}" \
-        "$(cover_logo)" "$(setting name "Black Box")" > /dev/null 2>&1 < /dev/null 9>&- &
+        "$(cover_logo)" "$(setting name "Black Box")" "$(basename "$(readlink -f "$RIG_HOME/current" 2>/dev/null)" 2>/dev/null | sed 's/^build-//')" \
+        "$(port)" > /dev/null 2>&1 < /dev/null 9>&- &
     echo $! > "$COVER"
     sleep 0.3
     if cover_is_mine "$old"; then kill "$old" 2>/dev/null || true; fi

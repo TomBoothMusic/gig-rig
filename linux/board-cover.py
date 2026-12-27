@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # The board screen's loading picture (linux/board-screen.sh, "The cover"; docs/linux-setup.md, "The board's screen").
 #
-#   board-cover.py gigrig-board-cover X Y W H LIMIT [LOGO] [NAME]   a window over the board's screen (the script starts it)
-#   board-cover.py film DIR W H FRAMES [LOGO] [NAME]                 the same picture as PNG files, to look at (no screen)
+#   board-cover.py gigrig-board-cover X Y W H LIMIT [LOGO] [NAME] [BUILD] [PORT]   over the board's screen (the script starts it)
+#   board-cover.py film DIR W H FRAMES [LOGO] [NAME]                                the same picture as PNG files (no screen)
 #
 # A black window over the board's screen alone, above every other window (override-redirect: the desktop never moves or
 # hides it), taking no keys. On it, once Pillow is there: the logo in the middle, a ring round it with an amber glow that
@@ -11,7 +11,28 @@
 #
 # The logo is a PNG: ~/gigrig/splash.png if Tom puts one there, else remote/logo.png (made by tools/make_app_icon.py,
 # the same picture as the tablet app's icon and loading screen). The name is board-screen.txt's `name` (Black Box).
-import ctypes, ctypes.util, math, sys, time
+# Under the name, small, what is loading (Tom, 27 Dec 2026): the build, then once the app's page answers on PORT (it is
+# asked once a second, on its own thread), the interface and the song. The page's own loading screen says the same
+# words (splashInfo in remote/core.js): keep the two in step.
+import ctypes, ctypes.util, json, math, sys, threading, time, urllib.request
+
+
+def info_lines(state, build):
+    """The two small lines under the name. state: the app's /api/state answer's "s", or None before the app answers."""
+    if not state:
+        return ["Build " + build if build else "", "Starting the app"]
+    b = str(state.get("build") or build or "")
+    rig = state.get("rig") or {}
+    first = "Build " + b if b else ""
+    if rig.get("open"):
+        dev = str(rig.get("device") or "")[:32]
+        first += (" \u00b7 " if first else "") + "%s \u00b7 %gk / %d" % (dev, float(rig.get("rate") or 0) / 1000, int(rig.get("buffer") or 0))
+        songs, cur = state.get("songs") or [], state.get("current", -1)
+        song = songs[cur].get("name", "") if isinstance(cur, int) and 0 <= cur < len(songs) and isinstance(songs[cur], dict) else ""
+        second = "Song: " + song[:40] if song else "Ready"
+    else:
+        second = "Looking for the interface"
+    return [first, second]
 
 AMBER = (255, 176, 46)
 
@@ -29,7 +50,7 @@ class Picture:
 
     def __init__(self, pil, w, h, logo, name):
         Image, ImageDraw, ImageFilter, ImageFont = pil
-        self.Image = Image
+        self.Image, self.ImageDraw = Image, ImageDraw
         self.w, self.h = w, h
         R = int(min(w, h) * 0.26)                       # the ring's radius
         G = int(R * 0.3)                                # room for the glow
@@ -99,6 +120,27 @@ class Picture:
                 td.text((x, 0), ch, font=font, fill=(205, 205, 210)); x += cw + gap
             self.text = img
             self.tx, self.ty = (w - img.width) // 2, self.cy + R + G // 2 + int(h * 0.05)
+        self.small = None
+        for f in ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"):
+            try:
+                self.small = ImageFont.truetype(f, max(11, int(h * 0.028))); break
+            except Exception:
+                pass
+        self.iy = (self.ty + self.text.height if self.text else self.cy + R + G) + int(h * 0.04)
+        self.ih = int(h * 0.1)
+
+    def info(self, lines):
+        """The small lines under the name, as a strip the whole width of the screen (black where there are none)."""
+        img = self.Image.new("RGB", (self.w, max(1, self.ih)), (0, 0, 0))
+        if self.small:
+            d = self.ImageDraw.Draw(img)
+            y = 0
+            for i, line in enumerate(lines):
+                if line:
+                    tw = d.textlength(line, font=self.small)
+                    d.text(((self.w - tw) / 2, y), line, font=self.small, fill=(150, 150, 158) if i == 0 else (120, 120, 128))
+                y += int(self.ih / 2)
+        return img
 
     def frame(self, t):
         """The ring's square at t seconds: one turn every 1.8 s."""
@@ -107,11 +149,13 @@ class Picture:
         f.alpha_composite(self.comet.rotate(-angle, resample=self.Image.BICUBIC))
         return f.convert("RGB")
 
-    def whole(self, t):
+    def whole(self, t, lines=None):
         im = self.Image.new("RGB", (self.w, self.h), (0, 0, 0))
         im.paste(self.frame(t), (self.cx - self.S // 2, self.cy - self.S // 2))
         if self.text:
             im.paste(self.text, (self.tx, self.ty))
+        if lines:
+            im.paste(self.info(lines), (0, self.iy))
         return im
 
 
@@ -121,14 +165,19 @@ def film(argv):
     name = argv[7] if len(argv) > 7 else "Black Box"
     pil = load_pil()
     p = Picture(pil, w, h, logo, name)
+    example = {"build": "690", "rig": {"open": True, "device": "Scarlett 18i16 4th Gen", "rate": 96000, "buffer": 64},
+               "songs": [{"name": "Made-up Song"}], "current": 0}
     for i in range(n):
-        p.whole(i / 30.0).save("%s/frame-%04d.png" % (out, i))
+        lines = info_lines(None, "690") if i < n * 0.45 else info_lines(example, "690")
+        p.whole(i / 30.0, lines).save("%s/frame-%04d.png" % (out, i))
 
 
 def cover(argv):
     bx, by, bw, bh, limit = (int(float(a)) for a in argv[2:7])
     logo = argv[7] if len(argv) > 7 else ""
     name = argv[8] if len(argv) > 8 else ""
+    build = argv[9] if len(argv) > 9 else ""
+    port = argv[10] if len(argv) > 10 else ""
     x = ctypes.cdll.LoadLibrary(ctypes.util.find_library("X11") or "libX11.so.6")
     x.XOpenDisplay.restype = ctypes.c_void_p
     x.XDefaultRootWindow.restype = ctypes.c_ulong
@@ -185,12 +234,30 @@ def cover(argv):
 
             ring_buf, ring = ximage(p.frame(0))
             text = ximage(p.text) if p.text else None
+            news = {"state": None}
+
+            def ask():          # the app's page, once a second; never holds the picture up
+                while port:
+                    try:
+                        with urllib.request.urlopen("http://127.0.0.1:%s/api/state" % port, timeout=1) as r:
+                            news["state"] = json.loads(r.read().decode("utf-8")).get("s")
+                    except Exception:
+                        pass
+                    time.sleep(1)
+            threading.Thread(target=ask, daemon=True).start()
+            shown = {"lines": None, "img": None}
 
             def draw(t, all_of_it):
                 ctypes.memmove(ring_buf, p.frame(t).tobytes("raw", "BGRX"), p.S * p.S * 4)
                 x.XPutImage(d, w, gc, ring, 0, 0, p.cx - p.S // 2, p.cy - p.S // 2, p.S, p.S)
                 if all_of_it and text:
                     x.XPutImage(d, w, gc, text[1], 0, 0, p.tx, p.ty, p.text.width, p.text.height)
+                lines = info_lines(news["state"], build)
+                if lines != shown["lines"]:
+                    shown["lines"], shown["img"] = lines, ximage(p.info(lines))
+                    all_of_it = True
+                if all_of_it:
+                    x.XPutImage(d, w, gc, shown["img"][1], 0, 0, 0, p.iy, p.w, p.ih)
                 x.XFlush(d)
         except Exception:
             draw = None

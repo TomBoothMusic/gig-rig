@@ -270,7 +270,8 @@ big monitor is never turned and always gets the ordinary desktop.
    that goes wrong still shows the desktop and its warning. A monitor beside it is never blacked out. (The computer's
    own start-up pictures before the log-in, the maker's logo and Ubuntu's, still show the right way up.)
    **The loading screen** (27 Dec 2026): on the black, the logo inside a ring whose amber glow runs round while the rig
-   starts, and the name under it (**Black Box** for now; `name = ...` in `~/gigrig/board-screen.txt` changes it). It stays
+   starts, the build and what is loading in small lines (the interface and the song, read from the app's page once it
+   answers), and the name (**Black Box** for now; `name = ...` in `~/gigrig/board-screen.txt` changes it). It stays
    up three seconds at least, and the page then opens on the same picture until the rig answers, so the two run into one.
    To try another logo, put a square PNG with a clear ground at `~/gigrig/splash.png` (the rig's own is `remote/logo.png`,
    drawn by `tools/make_app_icon.py`, which also draws the tablet app's icon). The picture is drawn by

@@ -1498,11 +1498,33 @@ async function loop()
 // The loading screen (index.html's #splash, 27 Dec 2026): taken away once the rig has answered, after a second and a half
 // at least so it never just flickers (Tom: better a moment longer), or at once when no rig answers (the banner says so).
 // The one-file demo, which tools take pictures of, never shows it.
+// Under the name, small, what loaded (Tom, 27 Dec 2026): the build, the interface and the song, the same words as the board
+// screen's cover (info_lines in linux/board-cover.py: keep the two in step), shown for a moment before the screen fades.
+let splashInfoAt = 0;
+function splashInfo (s)
+{
+    const one = document.getElementById ('splash-1'), two = document.getElementById ('splash-2');
+    if (! one || ! two || ! s || splashInfoAt) return;
+    const rig = s.rig || {};
+    let first = s.build && ! s.demo ? 'Build ' + s.build : s.demo ? 'Demo' : '';
+    let second = 'Looking for the interface';
+    if (rig.open)
+    {
+        first += (first ? ' \u00b7 ' : '') + String (rig.device || '').slice (0, 32) + ' \u00b7 ' + (Number (rig.rate) || 0) / 1000 + 'k / ' + (rig.buffer || 0);
+        const song = ((s.songs || [])[s.current] || {}).name || '';
+        second = song ? 'Song: ' + song.slice (0, 40) : 'Ready';
+    }
+    one.textContent = first;
+    two.textContent = second;
+    splashInfoAt = performance.now();
+}
+
 function splashDone (now)
 {
     const s = document.getElementById ('splash');
     if (! s || s.classList.contains ('gone')) return;
-    const wait = now || window.GIGRIG_DEMO_ONLY ? 0 : 1500 - performance.now();
+    if (! now) splashInfo (GR.state);
+    const wait = now || window.GIGRIG_DEMO_ONLY ? 0 : Math.max (1500 - performance.now(), splashInfoAt + 1200 - performance.now());
     if (wait > 0) { setTimeout (() => splashDone (true), wait); return; }
     s.classList.add ('gone');
     setTimeout (() => s.remove(), 600);

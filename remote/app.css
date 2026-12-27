@@ -2366,3 +2366,6 @@ button.lane-tag { min-height: 0; }
 .splash-logo { position: absolute; left: 50%; top: 50%; width: 66%; height: 66%; transform: translate(-50%, -50%); object-fit: contain; }
 .splash-name { color: #cdcdd2; font: 400 min(5.5vmin, 34px) / 1 "DejaVu Sans", Roboto, "Segoe UI", Arial, sans-serif;
           letter-spacing: 0.45em; margin-right: -0.45em; text-transform: uppercase; }
+.splash-info { margin-top: calc(-1 * min(3vmin, 20px)); text-align: center; font: 400 min(3.2vmin, 17px) / 1.7 "DejaVu Sans", Roboto, "Segoe UI", Arial, sans-serif;
+          color: #96969e; min-height: 3.4em; padding: 0 1em; }
+#splash-2 { color: #78787f; }

@@ -72,7 +72,9 @@ app is called Black Box under it. **An icon already on the tablet keeps the old 
 the home screen and added again** (Chrome only reads them when it installs).
 
 Every screen opens on the loading screen: black, the logo in the ring with the glow running round, BLACK BOX under it.
-It stays until the rig answers, a second and a half at least, then fades. If the rig never answers, it goes and the
+Under the name, small, it says what loaded: the build, the interface with its rate and buffer, and the song (Tom's
+ask), the same words on the board's screen, where before the app is up it says **Starting the app**. It stays until the
+rig answers, a second and a half at least and long enough to read those lines, then fades. If the rig never answers, it goes and the
 usual "No answer from the rig" bar shows. The board's screen has the same picture drawn by the rig computer before the
 page is even open (`linux/board-cover.py`, `docs/linux-setup.md`, "The board's screen"), so there the two run into one.
 
