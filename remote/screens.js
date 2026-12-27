@@ -1181,10 +1181,13 @@ GR.mixFxGroups = () => [['Reverb', 'Reverbs'], ['Delay', 'Delays']].map (([slot,
     was a row of buttons, which took a row of the page for every slot). */
 const fxTypePick = (f, e) =>
 {
-    const now = (e.effect[0] || {}).type;
+    const now = (e.effect[0] || {}).type, groups = GR.mixFxGroups();
+    // A slot that holds one the list no longer offers (the spring, from an older act or song) shows it, so nothing reads wrongly.
+    const listed = groups.some ((g) => g.list.some ((t) => t.id === now));
     return h ('label', { class: 'field fx-type' }, 'Type',
         h ('select', { 'aria-label': 'Type', onchange: (ev) => { if (ev.target.value !== now) GR.send ({ op: 'mix.fx', f, key: 'type', value: ev.target.value }); } },
-            GR.mixFxGroups().map ((g) => h ('optgroup', { label: g.label }, g.list.map ((t) => h ('option', { value: t.id, selected: t.id === now }, t.label))))));
+            listed || ! now ? null : h ('option', { value: now, selected: true }, typeOf (now).name),
+            groups.map ((g) => h ('optgroup', { label: g.label }, g.list.map ((t) => h ('option', { value: t.id, selected: t.id === now }, t.label))))));
 };
 
 /** A slot's own name and colour (Tom, 28 Dec 2026: the slots are plain effect slots, his to name and colour like a channel).

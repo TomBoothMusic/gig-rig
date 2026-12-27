@@ -79,8 +79,8 @@ void splitChecks (const Check&);
 
 const std::vector<EffectType>& effectTypes()
 {
-    // One line per effect. The order is the order on screen. A reverb or delay ends its line with "Reverb" or "Delay"
-    // (EffectType::mixerSlot), which is what puts it on the list of a mixer effect slot.
+    // One line per effect. The order is the order on screen. A studio reverb or delay ends its line with "Reverb" or "Delay"
+    // (EffectType::mixerSlot), which is what puts it on the list of a mixer effect slot ("Kept": once on it, still loads).
     static const std::vector<EffectType> list {
         { "ts",       "Tube Screamer style", "Drive", "Mid-hump overdrive with a tight low end (TS808 / TS9).",
           [] { return std::make_unique<TubeScreamer>(); }, tubeScreamerChecks },
@@ -109,7 +109,7 @@ const std::vector<EffectType>& effectTypes()
         { "tapedelay",    "Tape delay",            "Time", "Tape echo (Space Echo / Echoplex): wow, flutter and darkening, saturating repeats. Lovely on vocals.",
           [] { return std::make_unique<TapeDelay>(); }, [] (const Check& c) { delayChecks ("tapedelay", c); }, "Delay" },
         { "spring",       "Spring reverb",         "Time", "Two-spring tank like a Fender Deluxe Reverb's, with the drip. Put it after the amp.",
-          [] { return std::make_unique<SpringReverb>(); }, springChecks, "Reverb" },
+          [] { return std::make_unique<SpringReverb>(); }, springChecks, "Kept" },      // in the chains only (Tom, 28 Dec 2026); older acts and songs with it in a mixer slot still load
         { "tremolo",      "Tremolo",               "Modulation", "The amp's pulsing volume (the Dream calls it vibrato): speed, intensity and a smooth-to-choppy shape. After the amp.",
           [] { return std::make_unique<Tremolo>(); }, tremoloChecks },
         { "vibrato",      "Vibrato",               "Modulation", "True pitch vibrato (VB-2 style): only the wobbled sound comes out.",

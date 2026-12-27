@@ -90,7 +90,8 @@ input socket --> chain (effect 1 -> effect 2 -> ...) --> chain level --> Listen 
    `tubescreamer/TubeScreamer.*` (with oversampling) as the starting point.
 2. In `src/effects/Registry.cpp`: include the header and add one line to the list:
    `{ "<id>", "<Name on screen>", "<Group>", "<one plain sentence>", [] { return std::make_unique<Name>(); }, <checks or {}> },`
-   **A reverb or a delay ends its line with one more word, `"Reverb"` or `"Delay"`** (after the checks; 28 Dec 2026). That
+   **A studio reverb or delay ends its line with one more word, `"Reverb"` or `"Delay"`** (after the checks; 28 Dec 2026;
+   not a stomp box: Tom keeps those in the chains, and the spring's word is `"Kept"`, still loaded but not offered). That
    word alone puts it in the **Type** drop-down of the mixer's four effect slots, under that heading (`docs/mixer.md`, "The
    effect slots"). Such an effect must give only its wet sound with `mix` at 100: the mixer's own check then runs on it.
 3. In `CMakeLists.txt`: add `src/effects/<id>/<Name>.cpp` under the effects list.

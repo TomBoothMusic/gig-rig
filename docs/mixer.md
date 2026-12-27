@@ -351,8 +351,11 @@ each slot is yours to set up:
 - **Colour.** **Colour**, beside Name, opens the same sheet of colours a channel has. **Auto**
   is no colour of its own: the slot then takes the colour its name gives it (a slot with
   "vocal" in its name is the vocal's red, as before) or the screens' plain one.
-- **Type.** The **Type** drop-down beside them lists every reverb and every delay the rig
-  has, under two headings, **Reverbs** and **Delays**. Any slot can be any of them.
+- **Type.** The **Type** drop-down beside them lists the rig's studio reverbs and delays,
+  under two headings, **Reverbs** and **Delays**. Any slot can be any of them. The list is
+  studio gear only (Tom, 28 Dec 2026): stomp boxes stay in the effects chains, and so does the
+  **spring reverb**, which is no longer on it. An act or a song saved with a spring in a slot
+  still loads with it, and the drop-down then shows it until you pick something else.
 - **EQ.** The EQ in front of every slot starts flat, with no cuts. (**Flat** on the EQ page
   puts one that has been moved back.)
 
@@ -374,6 +377,9 @@ is heard** (a check). What a slot may hold is `mixerFxChoices()`, made from the 
 an effect is on it when its line in `src/effects/Registry.cpp` ends with `"Reverb"` or
 `"Delay"` (`fx::EffectType::mixerSlot`), and the page reads the same word from the state's
 `fxCatalogue` (`slot`), so **a new reverb or delay needs only that word on its own line**.
+The word `"Kept"` (the spring) means a slot may still hold it but the page does not offer it:
+to take an effect off the list, change its word to `"Kept"`, never to nothing, or acts and
+songs that hold it would lose it.
 The old names are `oldNames` in `mixerEffectFromWords` (`src/SongBook.cpp`): on Tom's disk,
 never take one out.
 

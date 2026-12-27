@@ -267,7 +267,8 @@ that In-ears output off it (`settledRigSocket`). Locked only: **on the rig's soc
 A fresh rig names them FX 1 to FX 4 with a flat EQ in front; `MixFxSetup::name` and `colour` are Tom's own (the act's: `[fx N]` keys `name=`, `colour=`, never
 rename; orders `mix.name` with `f`, `mix.fx` key `colour`; **looks only, a check**). **What a slot may hold is every effect whose line in
 `src/effects/Registry.cpp` ends with "Reverb" or "Delay"** (`EffectType::mixerSlot`; `mixerFxChoices()` and the page's Type drop-down, `GR.mixFxGroups`, both read
-it: a new reverb or delay touches neither). **A song file's name for a slot must keep finding it:** `mixerEffectFromWords` tries the slots' names now, then
+it: a new reverb or delay touches neither; **studio gear only, no stomp boxes** (Tom); the spring's word is "Kept", not offered but still loaded from older
+acts and songs: take one off the list that way, never by removing its word). **A song file's name for a slot must keep finding it:** `mixerEffectFromWords` tries the slots' names now, then
 `fx N`, then the four names they had before that day (`oldNames`, on Tom's disk: never take one out), and the rig writes `fx N`.
 **Rearrange** (3 Dec 2026, Tom's end-of-project goal): a channel's blocks can run in another order (`MixChannelSetup::order`,
 key `order=` written only when not standard, so old files and the standard order are untouched). The strip stays in its fixed

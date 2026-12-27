@@ -376,10 +376,12 @@ fx::ChainModel defaultRecordModel();
 juce::String recordPointName (RecordPoint);
 /** "none", "raw", "effects", "looper", "processed": a record point as preset files and the remote screen say it. Never rename one. */
 const char* recordWord (RecordPoint);
-/** The effects a mixer effect slot may hold (ids from the effects list): every reverb, then every delay. Made from the
-    effects list itself (fx::EffectType::mixerSlot), so a new reverb or delay is on it with nothing changed here. */
+/** The effects a mixer effect slot may hold (ids from the effects list): every studio reverb, then every delay, then those
+    no longer offered that an older act or song may still hold there (the spring reverb). Made from the effects list itself
+    (fx::EffectType::mixerSlot), so a new reverb or delay is on it with nothing changed here. */
 const std::vector<std::string>& mixerFxChoices();
-/** "Reverb" or "Delay" for an effect a slot may hold (the heading it is picked under), empty for any other. */
+/** "Reverb" or "Delay" for an effect a slot may hold (the heading it is picked under), "Kept" for one a slot may hold
+    but the page does not offer, empty for any other. */
 juce::String mixerFxGroup (const std::string& type);
 juce::String mixOutputName (int output);
 /** The six output sockets as the finished rig has them (Tom, 7 Dec 2026, the Scarlett 18i16): Out 1, Out 2, Out 3, Out 4,

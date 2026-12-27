@@ -853,10 +853,11 @@ const std::vector<std::string>& mixerFxChoices()
 {
     // Every reverb and delay on the effects list (Tom, 28 Dec 2026: "I should be able to choose from all of my reverbs and delays"):
     // an effect is on this list because its line in effects/Registry.cpp ends with "Reverb" or "Delay". The reverbs first.
+    // Last come those the page no longer offers but an older act or song may still hold in a slot ("Kept": the spring).
     static const std::vector<std::string> list = []
     {
         std::vector<std::string> ids;
-        for (const char* group : { "Reverb", "Delay" })
+        for (const char* group : { "Reverb", "Delay", "Kept" })
             for (const auto& t : fx::effectTypes())
                 if (t.mixerSlot == group)
                     ids.push_back (t.id);

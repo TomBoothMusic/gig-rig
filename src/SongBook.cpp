@@ -587,7 +587,7 @@ namespace
         return unique ? name.trim() : juce::String (kind) + " " + juce::String (index + 1);
     }
 
-    bool isMixerReverb (const std::string& type)   { return mixerFxGroup (type) == "Reverb"; }
+    bool isMixerReverb (const std::string& type)   { return mixerFxGroup (type) == "Reverb" || type == "spring"; }     // the spring: a reverb, though the mixer's list no longer offers it
     bool isMixerDelay (const std::string& type)    { return mixerFxGroup (type) == "Delay"; }
 }
 
