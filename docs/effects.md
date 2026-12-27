@@ -1155,7 +1155,8 @@ an older chain or preset that names it, but is no longer offered.
   punch back after the drive, to the left it thickens; **Mix**; **Out**.
 - For the whole unit: **Punish** (20 dB more drive on every band), **Auto** (on to start: the level stays put as Drive
   goes up; off, Drive makes it louder, as on hardware) and **Output**.
-  Auto takes off the Drive knob's gain only, never Punish's, so Punish is denser and louder, never quieter.
+  Under Auto, Punish is levelled so that a sound at a played level stays as loud as it was: quiet parts come up,
+  the loudest are held, so it is denser without a 20 dB jump (found on Tom's own takes, 28 Dec 2026).
 - What it costs at 96 kHz / 64: about a third of one percent of a block for one band, up to about 3% with three
   bands and everything on. It sits on every output, so use three bands where they earn it.
 - The meter shows how hard band 1's drive is squashing.

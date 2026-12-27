@@ -170,10 +170,21 @@ void Saturator::update()
                 b.dcOn = b.flav == 1;
                 break;
             case fold:      // the wild one: past the top the wave folds back on itself
-                { static const double v[] = { 1.0, 1.6, 2.6 }; b.foldK = v[b.flav]; }
+                { static const double v[] = { 2.0, 3.2, 5.0 }; b.foldK = v[b.flav]; }
                 break;
             default:
                 break;
+        }
+
+        // Punish under Auto: 20 dB more into the curve, and of that Auto takes off whatever keeps a sound at the
+        // reference level (a peak of 0.2, about where a played instrument sits) as loud as it was. Quieter sounds come
+        // up and the loudest are held: denser, not a 20 dB jump (taking none off) and not a mix that vanishes (taking all).
+        b.punishUp = 1.0;
+        if (punish > 0.0f)
+        {
+            const double ref = 0.2, plain = b.in / 10.0;
+            const auto at = [&b, ref] (double g) { return 0.5 * (std::abs (b.shape (ref * g)) + std::abs (b.shape (-ref * g))) / g; };
+            b.punishUp = std::clamp (at (plain) / std::max (at (b.in), 1.0e-9), 1.0, 10.0);
         }
     }
 }
@@ -196,8 +207,10 @@ double Saturator::Band::shape (double u) const noexcept
         {
             if (flav == 0)      // Soft: the "spiral" curve of the open-source Airwindows saturators (MIT), sin(u|u|)/|u|: its curvature
             {                   // too changes smoothly, the smoothest of the knees. Held short of the top of the sine.
-                const double v = std::clamp (u, -1.2533, 1.2533), a = std::abs (v);
-                return a < 1.0e-9 ? v : std::sin (v * a) / a;
+                // Worked 1.6 times harder than the knob says (and turned back down): at the knob's own scale a mix at
+                // middle Drive came out 62 dB clean of anything added, which is no saturator.
+                const double v = std::clamp (u * 1.6, -1.2533, 1.2533), a = std::abs (v);
+                return a < 1.0e-9 ? u : std::sin (v * a) / (a * 1.6);
             }
             if (flav == 1) { const double t = std::tanh (u); return (t + 0.1 * t * t); }
             const double v = std::clamp (u / 1.5, -1.0, 1.0);
@@ -254,11 +267,9 @@ void Saturator::processChunk (float* const* ch, int numCh, int n) noexcept
         update();
 
     // Auto off: the drive raises the level, as on the hardware (the shape's output is not turned back down).
-    // Auto on takes off the Drive knob's gain only, never Punish's 20 dB: taking that off too left a loud sound 20 dB
-    // quieter (the curve tops out), and on the hardware Punish is denser and louder, never quieter.
-    const double punishUp = value (pPunish) > 0.5f ? 10.0 : 1.0;
+    // Auto on: the Drive knob's gain is taken off, and Punish's as far as punishUp says (update).
     std::array<double, maxBands> keepIn {};
-    for (int b = 0; b < count; ++b) { keepIn[(size_t) b] = bands[(size_t) b].out; bands[(size_t) b].out *= autoGain ? punishUp : bands[(size_t) b].in; }
+    for (int b = 0; b < count; ++b) { keepIn[(size_t) b] = bands[(size_t) b].out; bands[(size_t) b].out *= autoGain ? bands[(size_t) b].punishUp : bands[(size_t) b].in; }
 
     float most = 0.0f, mostIn = 0.0f;
 
@@ -414,19 +425,26 @@ void satChecks (const Check& check)
         set ("auto", 1.0f);
         check (std::abs (highAuto - lowAuto) < 6.0 && highOff > highAuto + 10.0,
                "sat: with Auto the level stays put as Drive goes from 1 to 9 (" + num (highAuto - lowAuto, 1) + " dB); with Auto off Drive raises it (" + num (highOff - highAuto, 1) + " dB more)");
-        // Punish with Auto on is denser and louder, never quieter, on a loud sound and a quiet one, on every type.
-        bool louder = true; double least = 100.0;
+        // Punish with Auto on: a sound at a played level keeps its level, a quiet one comes up, a loud one is held:
+        // never the 20 dB jump of taking nothing off, never the vanishing mix of taking it all off.
+        bool steady = true; double mid0 = 100.0, mid1 = -100.0, quietUp = 100.0, loudDown = 0.0;
         for (int t = 0; t < Saturator::numTypes; ++t)
-            for (double amp : { 0.02, 0.4 })
+        {
+            if (t == Saturator::fold) continue;      // (a folded wave's first harmonic comes and goes as it folds)
+            set ("b1type", (float) t); set ("b1flav", 1.0f); set ("b1drive", 5.0f);
+            const auto change = [&] (double amp)
             {
-                set ("b1type", (float) t); set ("b1flav", 1.0f); set ("b1drive", 10.0f);
                 set ("punish", 0.0f); const double plain = levelDb (220.0, amp);
                 set ("punish", 1.0f); const double hard = levelDb (220.0, amp);
                 set ("punish", 0.0f);
-                least = std::min (least, hard - plain);
-                if (hard < plain && t != Saturator::fold) louder = false;      // (a folded wave's first harmonic can fall as it folds)
-            }
-        check (louder, "sat: Punish with Auto on never makes a sound quieter, loud or quiet, on any type but Fold (least change with Fold counted " + num (least, 1) + " dB)");
+                return hard - plain;
+            };
+            const double mid = change (0.2), quiet = change (0.01), loud = change (0.8);
+            mid0 = std::min (mid0, mid); mid1 = std::max (mid1, mid); quietUp = std::min (quietUp, quiet); loudDown = std::min (loudDown, loud);
+            if (std::abs (mid) > 4.0 || quiet < 3.0 || quiet > 20.0 || loud < -12.0) steady = false;
+        }
+        check (steady, "sat: Punish with Auto on holds a played level (" + num (mid0, 1) + " to " + num (mid1, 1) + " dB), brings a quiet sound up (" + num (quietUp, 1)
+                       + " dB at least) and never drops a loud one far (" + num (loudDown, 1) + " dB at most)");
     }
 
     // 7. Steep: the High Cut goes from 6 dB an octave to 30.
