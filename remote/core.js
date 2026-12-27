@@ -1688,7 +1688,9 @@ GR.pedalViewChips = () => ! GR.rc600Here() ? null : GR.chips ([{ id: 'rc600', la
  *  switches are drawn as the board has them (GR.boardLook). */
 GR.padGrid = (tile, look) =>
 {
-    if (look && GR.boardView()) return h ('div', { class: 'pad-rows board bl-plate' },
+    // Drawn at the size it was last fitted to (GR.boardScr), so a screen drawn again never shows the plate's starting size for a
+    // moment before GR.fitBoardLook catches up (Tom, 27 Dec 2026: the switches grew and shrank at every looper change).
+    if (look && GR.boardView()) return h ('div', { class: 'pad-rows board bl-plate', style: GR.boardScr ? { '--scr': GR.boardScr + 'px' } : null },
         GR.padRows().map ((row) => h ('div', { class: 'bl-row' }, row.map ((sw) => GR.boardLook (tile (sw), sw)))));
     return h ('div', { class: 'pad-rows' + (GR.boardView() ? ' board' : '') },
         GR.padRows().map ((row, i) => h ('div', { class: 'pads' + (GR.boardView() ? ' brow n' + row.length : i ? ' ctl' : '') }, row.map (tile))));
@@ -1703,18 +1705,17 @@ GR.padGrid = (tile, look) =>
 GR.boardLook = (pad, sw) =>
 {
     const win = h ('div', { class: 'bl-win' }, h ('img', { class: 'bl-tile', 'data-tile': sw, alt: '', draggable: 'false' }));
-    const lbl = h ('div', { class: 'bl-lbl' });
     const cap = pad.classList.contains ('build') ? h ('div', { class: 'bl-cap' }) : null;
     [...pad.childNodes].forEach ((c) =>
     {
         const k = c.classList ? c.classList : { contains: () => false };
         if (k.contains ('pad-tag')) return;          // Tom, 26 Dec 2026: the number alone; the small screen already says what the switch does
-        if (k.contains ('pad-n')) lbl.append (c);
+        if (k.contains ('pad-n')) { pad.title = c.textContent; return; }    // Tom, 27 Dec 2026: no SW number either, the room goes to the screens
         else if (cap && k.contains ('pad-fx')) cap.append (c);
         else win.append (c);
     });
-    pad.append (win, lbl, cap || '', h ('i', { class: 'bl-foot' }));
-    GR.paintTiles();
+    pad.append (win, cap || '', h ('i', { class: 'bl-foot' }));
+    GR.paintTile (win.querySelector ('img.bl-tile'), (GR.live && ! GR.demo && GR.live.tiles) || []);
     return pad;
 };
 
@@ -1735,24 +1736,29 @@ GR.tilePicture = (src) =>
     return null;
 };
 
+/** One small screen: its picture from the ones already held, or asked for. Works on a screen not yet on the page too, so a
+ *  screen drawn again shows its picture from the first frame. Returns the addresses it wants kept. */
+GR.paintTile = (img, words) =>
+{
+    const sw = +img.dataset.tile, word = words[sw] || '', win = img.parentElement;
+    if (! word) { win.classList.remove ('tiled'); return []; }
+    const [key, flash] = word.split ('~');
+    const base = '/api/tile?sw=' + sw + '&k=' + key + '&f=';
+    const halves = (flash ? [0, 1] : [0]).map ((f) => base + f);
+    halves.forEach (GR.tilePicture);                 // both halves fetched before the flash needs them
+    const half = flash ? Math.floor (Date.now() / (10 * +flash)) % 2 : 0;
+    const url = GR.tilePicture (base + half) || GR.tilePicture (base + 0);
+    if (! url) return halves;                        // the old picture stays up until the new one is here
+    if (img.getAttribute ('src') !== url) img.src = url;
+    win.classList.add ('tiled');
+    return halves;
+};
+
 GR.paintTiles = () =>
 {
     const words = (GR.live && ! GR.demo && GR.live.tiles) || [];
     const wanted = new Set();
-    document.querySelectorAll ('img.bl-tile').forEach ((img) =>
-    {
-        const sw = +img.dataset.tile, word = words[sw] || '', win = img.parentElement;
-        if (! word) { win.classList.remove ('tiled'); return; }
-        const [key, flash] = word.split ('~');
-        const base = '/api/tile?sw=' + sw + '&k=' + key + '&f=';
-        const halves = flash ? [0, 1] : [0];
-        halves.forEach ((f) => { wanted.add (base + f); GR.tilePicture (base + f); });      // both halves fetched before the flash needs them
-        const half = flash ? Math.floor (Date.now() / (10 * +flash)) % 2 : 0;
-        const url = GR.tilePicture (base + half) || GR.tilePicture (base + 0);
-        if (! url) return;                           // the old picture stays up until the new one is here
-        if (img.getAttribute ('src') !== url) img.src = url;
-        win.classList.add ('tiled');
-    });
+    document.querySelectorAll ('img.bl-tile').forEach ((img) => GR.paintTile (img, words).forEach ((src) => wanted.add (src)));
 
     // Pictures no switch shows any more are let go (only while a board look is on screen, so a quick visit elsewhere keeps them).
     if (wanted.size)
@@ -1781,8 +1787,9 @@ GR.fitBoardLook = () =>
     plate.dataset.fit = sig;
     const caps = !! plate.querySelector ('.bl-cap');
     const room = bottom - box.top - 10 - 2 * 8 - 2 * 10;        // the plate's own padding and the gaps between the rows
-    const scr = Math.max (40, Math.floor (Math.min ((box.width - 12) / 6 * .8, room / 3 / (caps ? 2.05 : 1.75))));
+    const scr = Math.max (40, Math.floor (Math.min ((box.width - 12) / 6 * .8, room / 3 / (caps ? 1.66 : 1.46))));
     plate.style.setProperty ('--scr', scr + 'px');
+    GR.boardScr = scr;
 };
 
 setInterval (() => { if (document.querySelector ('img.bl-tile')) { GR.paintTiles(); GR.fitBoardLook(); } }, 60);

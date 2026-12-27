@@ -140,10 +140,11 @@ function board (root, d)
     const { paint } = kit();
     paint (root, pageColour);
     root.append (
-        h ('div', { class: 'page-head' },
+        h ('div', { class: 'page-head sw-head' },
             h ('div', { class: 'page-title' }, h ('b', { text: 'Switches' }), h ('small', { text: GR.looperOff() ? 'No looper in this song' : 'Step on one, or tap it' })),
+            // the Bank chips beside the heading (Tom, 27 Dec 2026): the room under it goes to the switch screens
+            GR.looperOff() ? null : GR.chips ([{ id: 0, label: 'Bank 1' }, { id: 1, label: 'Bank 2' }], bank(), (x) => { GR.ui.buildBank = x; GR.render(); }),
             h ('div', { class: 'row' }, GR.feetChip(), GR.pedalViewChips())),
-        GR.looperOff() ? null : GR.chips ([{ id: 0, label: 'Bank 1' }, { id: 1, label: 'Bank 2' }], bank(), (x) => { GR.ui.buildBank = x; GR.render(); }),
         GR.looperOff() ? null : (GR.state.looperDangers || []).map ((t) => h ('p', { class: 'hint warn', text: t })),
         h ('div', { class: 'build-switches' }, GR.padGrid ((sw) => tile (d, bank(), sw), true)));
 }

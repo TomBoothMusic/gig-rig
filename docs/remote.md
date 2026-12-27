@@ -406,8 +406,8 @@ effect switch rows (`GR.fxSwKit` in `fxpages.js`), with their orders (`layout.tr
 ### The board look (26 Dec 2026)
 
 Tom's idea, from his mock-ups of 26 December: on the **Looper** and **Switches** screens each of the board's eighteen switches
-is drawn the way the finished board has it. A small square screen in a black frame, the switch's number engraved under it
-(SW 1 to SW 18), and a round metal footswitch under that, all on a dark plate, in three straight rows. The whole switch is one
+is drawn the way the finished board has it. A small square screen in a black frame and a round metal footswitch under it
+(since 27 Dec 2026 without the engraved SW number: Tom reads the screens from a metre back, so the room went to them), all on a dark plate, in three straight rows. The whole switch is one
 thing to tap: the screen, the number or the footswitch.
 
 The small screens show **exactly what the board's own switch screens show**: the rig draws each switch's picture with the
@@ -417,6 +417,9 @@ screens reaches the page by itself. A recording track flashes on the page as it 
 
 On the Switches screen what a hold does ("Hold: Undo") sits under the screen; the LOOP and FX tags are left out (Tom: the
 small screen already says what the switch does). The RC-600's layout (only while one is plugged in) and the Build screen keep their plain tiles.
+
+On the Switches screen the Bank 1 / Bank 2 chips sit beside the heading (Tom, 27 Dec 2026), so the screens get the room under it.
+A screen drawn again (every looper change) starts at the size the last one was fitted to (`GR.boardScr`), so nothing jumps.
 
 The screens are as big as the room allows: on the board's screen and a tablet they fill the space under the track cards; on
 a phone they get small, but the colours and big numbers still read. Until the rig has sent its pictures (the demo, which has

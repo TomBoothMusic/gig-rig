@@ -2200,7 +2200,7 @@ html.rail #main .looper-pads .bl-plate { flex: 1 1 auto; min-height: 0; }
 #main .bl-lbl > * { all: unset; }
 #main .bl-cap { font: 600 max(8px, calc(var(--scr) * .095))/1.15 Inter, system-ui, sans-serif; text-align: center; max-width: calc(var(--scr) * 1.2); min-height: 1.15em; }
 #main .bl-cap > .pad-fx { font-size: inherit; -webkit-line-clamp: 1; line-clamp: 1; }
-#main .bl-foot { width: calc(var(--scr) * .42); height: calc(var(--scr) * .42); border-radius: 50%; position: relative;
+#main .bl-foot { width: calc(var(--scr) * .36); height: calc(var(--scr) * .36); border-radius: 50%; position: relative;
   background: radial-gradient(circle at 50% 50%, #6d737a 0 58%, #2b2e32 60% 66%, #9aa1a8 68% 100%);
   box-shadow: 0 0 0 1px #000, 0 3px 5px rgba(0,0,0,.6); transition: transform .06s; }
 #main .bl-foot::after { content: ''; position: absolute; inset: 22%; border-radius: 50%;
@@ -2347,3 +2347,9 @@ button.lane-tag { min-height: 0; }
 .lane-cell .gm-name { font-size: clamp(6px, 9.4cqi, 15px); overflow-wrap: normal; }
 .lane-cell .gm-compact .gm-name { font-size: clamp(6px, 8.6cqi, 14px); }
 .lane-cell .pedal-name { font-size: clamp(7px, 2.4vw, 13px); overflow-wrap: normal; }
+
+/* The Switches screen's Bank chips sit beside its heading (Tom, 27 Dec 2026: the room goes to the switch screens). */
+#main .page-head.sw-head { flex-wrap: wrap; }
+#main .page-head.sw-head .page-title { flex: 0 1 auto; }
+#main .page-head.sw-head > .chips { margin: 0; }
+#main .page-head.sw-head > .row { margin-left: auto; }
