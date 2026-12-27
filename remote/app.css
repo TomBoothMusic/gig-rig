@@ -2211,27 +2211,21 @@ html.rail #main .looper-pads .bl-plate { flex: 1 1 auto; min-height: 0; }
 
 /* ---- a split region on the pedalboard (27 Dec 2026, docs/remote.md "The split on the pedalboard"): the fork, the DI lane over the
    amp lane, Join with its blend, across the board's whole width and on its own columns. */
-.split-panel { position: relative; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); column-gap: var(--gap); padding: 14px 0 4px;
+.split-panel { --lane-gap: 30px; position: relative; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); column-gap: inherit; padding: 18px 0 6px;
                border-radius: 12px; background: linear-gradient(180deg, #0000 0 10px, #ffffff08 10px); }
 .split-panel.off { opacity: .55; }
-.split-feed { position: absolute; top: calc(-1 * var(--gap) / 2); height: calc(var(--gap) / 2 + 6px); left: min(var(--entry), var(--forkc, calc(50% / var(--cols))));
-              right: calc(100% - max(var(--entry), var(--forkc, calc(50% / var(--cols)))) - 4px); border: 4px solid #c9ced6; border-bottom: 0; border-top: 0; }
-.split-feed::after { content: ""; position: absolute; left: -4px; right: -4px; bottom: -4px; height: 4px; background: #c9ced6; border-radius: 2px; }
 .split-fork, .split-join { position: relative; z-index: 1; grid-row: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
                background: none; border: 0; padding: 0; color: var(--fg); min-height: 100%; }
 .split-fork { grid-column: 1; }
 .split-join { grid-column: -2 / -1; }
-.split-fork::before { content: ""; position: absolute; top: -8px; height: calc(50% + 8px); left: 50%; width: 4px; margin-left: -2px; background: #c9ced6; z-index: -1; }
 .split-fork b, .split-join b { position: relative; z-index: 1; font-size: 11px; letter-spacing: .1em; padding: 5px 7px; border-radius: 6px; background: #2c333c; border: 2px solid #c9ced6; }
-.fork-y { position: absolute; top: 25%; bottom: 25%; border: 4px solid #c9ced6; z-index: -1; }
-.split-fork .fork-y { left: 50%; right: calc(-1 * var(--gap)); border-right: 0; border-radius: 10px 0 0 10px; }
-.split-join .fork-y { right: 50%; left: calc(-1 * var(--gap)); border-left: 0; border-radius: 0 10px 10px 0; }
-.split-lanes { grid-row: 1; grid-column: 2 / -2; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.split-lanes { grid-row: 1; grid-column: 2 / -2; display: flex; flex-direction: column; gap: 30px; min-width: 0; }
 .split-lane { position: relative; display: block; min-width: 0; }
-.lane-run { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - var(--gap) * (var(--lane-cols) - 1)) / var(--lane-cols));
-            column-gap: var(--gap); align-items: center; min-height: 64px; overflow-x: auto; scrollbar-width: none; }
-.lane-wire { position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; background: #c9ced6; border-radius: 2px; }
-.split-lane.unheard .lane-wire { background: repeating-linear-gradient(90deg, #c9ced6 0 8px, #0000 8px 14px); }
+/* A lane's pedals spread out evenly along it and close up as more are added (Tom, 27 Dec 2026); past what fits, they scroll. */
+.lane-run { position: relative; display: flex; justify-content: space-evenly; column-gap: var(--lane-gap); align-items: center; min-height: 64px;
+            overflow-x: auto; scrollbar-width: none; }
+.lane-run.crowded { justify-content: flex-start; }
+.lane-run > .lane-cell { flex: 0 0 calc((100% - var(--lane-gap) * (var(--lane-cols) - 1)) / var(--lane-cols)); }
 .split-lane.unheard .lane-cell { opacity: .45; }
 .lane-cell { position: relative; z-index: 1; display: flex; justify-content: center; min-width: 0; }
 .lane-tag { position: absolute; z-index: 2; left: -6px; top: -9px; font: 700 11px/1 system-ui, sans-serif; letter-spacing: .08em; padding: 4px 7px; border-radius: 999px;
@@ -2241,11 +2235,10 @@ html.rail #main .looper-pads .bl-plate { flex: 1 1 auto; min-height: 0; }
 button.lane-tag { min-height: 0; }
 .join-dial { position: relative; z-index: 1; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #3b3b3b, #0d0d0d 72%); box-shadow: 0 0 0 2px #c9ced6, 0 2px 4px #000a; }
 .join-turn { position: absolute; inset: 0; } .join-turn::after { content: ""; position: absolute; left: 50%; top: 4px; width: 3px; height: 13px; margin-left: -1.5px; border-radius: 2px; background: #fff; }
-.join-mix { position: relative; z-index: 1; display: grid; grid-template-columns: auto auto; column-gap: 5px; align-items: baseline; font-size: 12px; padding: 2px 6px; border-radius: 6px; background: #14181dcc; }
+.join-mix { position: relative; z-index: 1; display: grid; grid-template-columns: auto auto; column-gap: 5px; align-items: baseline; font-size: 12px; padding: 2px 6px; border-radius: 6px; background: #14181d; border: 2px solid #c9ced6; }
 .join-mix small { font-size: 9px; letter-spacing: .08em; color: var(--muted); } .join-mix em { font-style: normal; font-weight: 700; text-align: right; }
 .split-join .pedal-lamp { top: 4px; right: 8%; }
 .split-join.on .pedal-lamp { background: #ff3b30; box-shadow: 0 0 6px 2px #ff3b30aa; }
-.split-exit { position: absolute; z-index: 0; left: calc(100% * (var(--cols) - .5) / var(--cols)); width: 4px; margin-left: -2px; top: 50%; bottom: calc(-1 * var(--gap) / 2); background: #c9ced6; }
 .board.dark .split-panel .pedal { filter: saturate(.3) brightness(.7); }
 
 /* ---- the amp's captures drawn like the gear each came from (27 Dec 2026). No maker's name or logo here: Tom's own file names them. */
@@ -2336,7 +2329,7 @@ button.lane-tag { min-height: 0; }
 .gf-fhead .gf-panel { flex-wrap: nowrap; }
 .split-join .pedal-lamp { position: relative; top: auto; right: auto; order: -1; }
 
-.split-panel.narrow { --forkc: 28px; grid-template-columns: 56px minmax(0, 1fr) calc((100% - 2 * var(--gap)) / var(--cols)); }
+.split-panel.narrow { --lane-gap: 10px; grid-template-columns: 56px minmax(0, 1fr) calc((100% - 2 * var(--gap)) / var(--cols)); }
 .split-panel.narrow .split-lanes { grid-column: 2 / 3; }
 .split-panel.narrow .split-fork b { font-size: 9px; padding: 4px 4px; letter-spacing: .04em; }
 .split-panel.narrow .lane-run { min-height: 54px; }
@@ -2344,4 +2337,13 @@ button.lane-tag { min-height: 0; }
 .gf-fhead .gf-panel .gf-rows { flex: 0 1 auto; }
 .gf-fcab { aspect-ratio: 1 / .75; }
 .gf-fhead { width: 86%; }
-.fork-y { top: calc(25% - 2.5px); bottom: calc(25% - 2.5px); }
+/* the split's wires, one drawing worked out from the laid-out panel (screens.js, splitPanel) */
+.split-wires { position: absolute; left: 0; width: 100%; z-index: 0; overflow: visible; pointer-events: none; }
+.split-wires path { fill: none; stroke: #c9ced6; stroke-width: 4; stroke-linecap: butt; stroke-linejoin: round; }
+.split-wires path.unheard { stroke-dasharray: 8 6; }
+/* a jack the cable comes into from above (the OUT after a split) has its name beside it, not on the cable */
+.cable.t ~ .jack b { top: 50%; right: calc(100% + 6px); transform: translateY(-50%); }
+/* a lane's pedals drawn small (many on a phone): the names shrink with them rather than break a word */
+.lane-cell .gm-name { font-size: clamp(6px, 9.4cqi, 15px); overflow-wrap: normal; }
+.lane-cell .gm-compact .gm-name { font-size: clamp(6px, 8.6cqi, 14px); }
+.lane-cell .pedal-name { font-size: clamp(7px, 2.4vw, 13px); overflow-wrap: normal; }

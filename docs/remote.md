@@ -1133,8 +1133,13 @@ across the whole board between the pedals before and after it (`splitRegions`, `
 (SPLIT) on the left, the **DI** lane over the **AMP** lane (or **DRY** with no Amp side), and **JOIN** on the right showing the
 share of each side and a small Blend dial. Every piece opens its own page, as a pedal does (the AMP tag opens the Amp side block).
 A lane not heard (Join off, or Blend at the other end) is drawn faint with a dashed wire. The pedals after Join start on the right,
-under Join. On a narrow board (a phone upright) the fork takes a thin column and a long lane draws its pedals smaller, then scrolls
-sideways. A Split without a Join after it is drawn as a plain pedal, as `Chain::runBuilt` would not split there either. Looks
+under Join. A lane's pedals spread out evenly along it and close up as more are added (Tom's look, 27 Dec 2026): both lanes draw
+their pedals one size, a board column wide while they fit, smaller down to about 48 points (42 on a phone) as more come, and past
+that the lane scrolls sideways. On a narrow board (a phone upright) the fork takes a thin column. **The wires are one drawing**
+(an SVG under the pedals, `split-wires`), worked out from where the fork, the lanes and Join really sit once the page is laid out and
+again whenever the panel changes size, so every line meets the next (Tom: the first build's lines, each its own piece, looked
+broken): in from the pedal above at half a row's gap over the panel, down the fork, along each lane, into Join and down to the next
+row. Don't go back to lines drawn piece by piece in CSS. A Split without a Join after it is drawn as a plain pedal, as `Chain::runBuilt` would not split there either. Looks
 only: no new orders. Split, Amp side and Join are plain grey utility boxes (`f-blend`); Join's Blend knob reads DI to AMP.
 
 #### Real names on the faces (3 Dec 2026)

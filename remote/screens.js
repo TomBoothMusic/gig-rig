@@ -505,37 +505,84 @@ const splitPanel = (chain, r, pedalButton, cols, entry, gap, width) =>
     // Join off is the amp side alone; Blend at an end is one side alone too.
     const diHeard = joinOn && blend < 100, ampHeard = ! joinOn || blend > 0;
 
+    // Both lanes draw their pedals one size: as wide as a board column while they fit, smaller (down to about 48 points, 42 on a phone) as more are
+    // added, and past that they scroll sideways. A narrow board (a phone upright) gives the fork a thin column, not a whole pedal's.
+    const narrow = cols <= 4;
+    const laneWidth = narrow ? width - 56 - width / cols - 2 * gap : width * (cols - 2) / cols;
+    const laneGap = narrow ? 10 : 30;     // --lane-gap in app.css
+    const laneCols = Math.max (narrow ? 1 : cols - 2, Math.min (Math.max (di.length, amp.length), Math.floor ((laneWidth + laneGap) / ((narrow ? 42 : 48) + laneGap))));
     const lane = (cls, tag, list, heard, tagSlot) => h ('div', { class: 'split-lane ' + cls + (heard ? '' : ' unheard') },
         tagSlot !== undefined
             ? h ('button', { class: 'lane-tag', 'aria-label': 'Open ' + tag + ' side', onclick: open (tagSlot) }, tag)
             : h ('span', { class: 'lane-tag' }, tag),
-        h ('div', { class: 'lane-run' }, h ('i', { class: 'lane-wire' }),
+        h ('div', { class: 'lane-run' + (list.length > laneCols ? ' crowded' : '') },
             list.map ((i) => h ('div', { class: 'lane-cell' }, pedalButton (slots[i], i)))));
 
     const el = h ('div', { class: 'split-panel' + (split.on ? '' : ' off') },
-        h ('i', { class: 'split-feed' }),
-        h ('button', { class: 'split-fork', 'aria-label': 'Open Split', onclick: open (r.split) }, h ('b', { text: 'SPLIT' }), h ('i', { class: 'fork-y' })),
+        h ('button', { class: 'split-fork', 'aria-label': 'Open Split', onclick: open (r.split) }, h ('b', { text: 'SPLIT' })),
         h ('div', { class: 'split-lanes' },
             lane ('di', 'DI', di, diHeard),
             r.amp >= 0 ? lane ('amp', 'AMP', amp, ampHeard, r.amp) : lane ('amp dry', 'DRY', [], ampHeard)),
         h ('button', { class: 'split-join' + (joinOn ? ' on' : ''), 'aria-label': 'Open Join, blend ' + blend, onclick: open (r.join) },
-            h ('i', { class: 'fork-y' }),
             h ('b', { text: 'JOIN' }),
             h ('span', { class: 'join-dial' }, h ('i', { class: 'join-turn' })),
             h ('span', { class: 'join-mix' }, h ('small', { text: 'DI' }), h ('em', { text: String (100 - blend) }), h ('small', { text: 'AMP' }), h ('em', { text: String (blend) })),
-            h ('i', { class: 'pedal-lamp' })),
-        h ('i', { class: 'split-exit' }));
-    el.style.setProperty ('--entry', ((entry - 0.5) / cols * 100).toFixed (2) + '%');
+            h ('i', { class: 'pedal-lamp' })));
     el.style.setProperty ('--cols', String (cols));
-    // A lane longer than its columns (a phone has room for one pedal a lane) draws its pedals smaller, down to about 60 points each,
-    // before the rest scroll sideways.
-    // On a narrow board (a phone upright) the fork takes a thin column, not a whole pedal's.
-    const narrow = cols <= 4;
-    const laneWidth = narrow ? width - 56 - width / cols - 2 * gap : width * (cols - 2) / cols;
     el.classList.toggle ('narrow', narrow);
-    el.style.setProperty ('--lane-cols', String (Math.max (narrow ? 1 : cols - 2, Math.min (Math.max (di.length, amp.length), Math.floor (laneWidth / 56)))));
+    el.style.setProperty ('--lane-cols', String (laneCols));
     el.style.setProperty ('--gap', gap + 'px');
     el.querySelector ('.join-turn').style.transform = 'rotate(' + (-135 + 2.7 * blend) + 'deg)';
+
+    // The wires (Tom, 27 Dec 2026: the lines looked broken when each was its own piece). One drawing under the pedals, worked out
+    // from where the fork, the lanes and Join really are once the page is laid out, so every line meets the next: in from the pedal
+    // above (its cable ends half a row's gap over the panel), down the fork, along each lane, into Join and down to the next row.
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const wires = document.createElementNS (svgNS, 'svg');
+    wires.setAttribute ('class', 'split-wires');
+    wires.setAttribute ('aria-hidden', 'true');
+    el.prepend (wires);
+    const path = (d, dashed) =>
+    {
+        const p = document.createElementNS (svgNS, 'path');
+        p.setAttribute ('d', d);
+        if (dashed) p.setAttribute ('class', 'unheard');
+        return p;
+    };
+    const draw = () =>
+    {
+        if (! el.isConnected) return;
+        const box = el.getBoundingClientRect();
+        const W = box.width, H = box.height;
+        if (W <= 0 || H <= 0) return;
+        const board = el.parentElement, bs = board ? getComputedStyle (board) : null;
+        const cg = bs ? parseFloat (bs.columnGap) || 0 : gap, rg = bs ? parseFloat (bs.rowGap) || 0 : gap;
+        const colW = (W - (cols - 1) * cg) / cols;
+        const colX = (k) => (k - 1) * (colW + cg) + colW / 2;
+        const midX = (q) => { const b = el.querySelector (q).getBoundingClientRect(); return b.left + b.width / 2 - box.left; };
+        const laneY = (q) => { const b = el.querySelector (q + ' .lane-run').getBoundingClientRect(); return b.top + b.height / 2 - box.top; };
+        const inX = colX (entry), outX = colX (cols), top = -rg / 2, bottom = H + rg / 2;
+        // Join sits over the column the next row starts in; a point or two out (a phone's thin fork column) is drawn straight down.
+        const fx = midX ('.split-fork'), jx0 = midX ('.split-join'), jx = Math.abs (jx0 - outX) < 6 ? outX : jx0, dy = laneY ('.split-lane.di'), ay = laneY ('.split-lane.amp');
+        const rad = Math.max (2, Math.min (10, (ay - dy) / 3));
+        // A turn with a rounded corner from (x1, y) along to x2 then down, and its mirror.
+        const turn = (x1, x2, y, down) => x1 === x2 ? '' : 'H ' + (x2 - Math.sign (x2 - x1) * rad) + ' Q ' + x2 + ' ' + y + ' ' + x2 + ' ' + (y + (down ? rad : -rad)) + ' ';
+        const n = (v) => Math.round (v * 10) / 10;
+        wires.setAttribute ('viewBox', '0 ' + n (top - 4) + ' ' + n (W) + ' ' + n (bottom - top + 8));
+        wires.style.top = n (top - 4) + 'px';
+        wires.style.height = n (bottom - top + 8) + 'px';
+        wires.replaceChildren (
+            // in: along under the pedal above, down the fork to the amp lane, round the corner and along it to Join
+            path ('M ' + n (inX) + ' ' + n (top - 2) + ' V ' + n (top) + ' ' + turn (n (inX), n (fx), n (top), true)
+                + 'V ' + n (ay - rad) + ' Q ' + n (fx) + ' ' + n (ay) + ' ' + n (fx + rad) + ' ' + n (ay) + ' H ' + n (jx - rad)
+                + ' Q ' + n (jx) + ' ' + n (ay) + ' ' + n (jx) + ' ' + n (ay + rad), ! ampHeard),
+            // the DI lane: from the fork across to Join, round its corner and down Join to the amp lane
+            path ('M ' + n (fx) + ' ' + n (dy) + ' H ' + n (jx - rad) + ' Q ' + n (jx) + ' ' + n (dy) + ' ' + n (jx) + ' ' + n (dy + rad) + ' V ' + n (ay), ! diHeard),
+            // out: from Join down past the panel and along to the column the next row starts in
+            path ('M ' + n (jx) + ' ' + n (ay) + ' V ' + n (bottom) + ' ' + turn (n (jx), n (outX), n (bottom), true) + 'V ' + n (bottom + 2)));
+    };
+    if (typeof ResizeObserver === 'function') new ResizeObserver (draw).observe (el);
+    requestAnimationFrame (draw);
     return el;
 };
 
