@@ -103,8 +103,8 @@ void DynDelay::onReset() noexcept
     lowNow = std::max (5.0, lowHz[std::clamp ((int) std::lround (value (pLow)), 0, 3)]);
     tapA = tapB = targetSamples();
     fadeLeft = 0;
-    delayMod.clear (0x2290u);
-    panMod.clear (0x1985u);
+    delayMod.clear (0x51f7u);
+    panMod.clear (0x3c6bu);
     dynMod.clear (0x0042u);
     sweep = 0.0;
     panNow = 0.0;

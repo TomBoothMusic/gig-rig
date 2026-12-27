@@ -64,7 +64,7 @@ private:
     struct Mod
     {
         double phase = 0.0, from = 0.0, to = 0.0, ramp = 0.0;
-        std::uint32_t seed = 0x2290u;
+        std::uint32_t seed = 0x51f7u;
         void clear (std::uint32_t s) noexcept       { phase = from = to = ramp = 0.0; seed = s; }
         double sine (double hz, double rate) noexcept;
         double random (double hz, double rate) noexcept;
