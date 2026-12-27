@@ -7,6 +7,10 @@
 #include "effects/noisesnare/NoiseSnare.h"
 #include "effects/chordbass/ChordBass.h"
 #include "effects/chordbass/LowestNote.h"
+#include "effects/classicverb/ClassicReverb.h"
+#include "effects/hall/HallReverb.h"
+#include "effects/plate/PlateReverb.h"
+#include "effects/room/RoomReverb.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -95,9 +99,62 @@ namespace
     double median (std::vector<double> v) { if (v.empty()) return -1; std::sort (v.begin(), v.end()); return v[v.size() / 2]; }
 }
 
+namespace
+{
+    /** bench render <in.wav> <out.wav> <classicverb|hall|plate|room> [id=value ...] [ingain=dB] [outgain=dB]:
+        a take through one reverb as the rig plays it (mono reverb, plus its Width side signal), written as a stereo
+        float file, left = mono + side, right = mono - side. For listening pages; changes nothing in the app. */
+    int render (int argc, char** argv)
+    {
+        if (argc < 5) { printf ("bench render <in.wav> <out.wav> <classicverb|hall|plate|room> [id=value ...]\n"); return 1; }
+        std::vector<float> x; double rate = 48000;
+        if (! readWav (argv[2], x, rate)) { printf ("cannot read %s\n", argv[2]); return 1; }
+        const std::string type = argv[4];
+        std::unique_ptr<Effect> fx;
+        if (type == "classicverb") fx = std::make_unique<ClassicReverb>();
+        else if (type == "hall") fx = std::make_unique<HallReverb>();
+        else if (type == "plate") fx = std::make_unique<PlateReverb>();
+        else if (type == "room") fx = std::make_unique<RoomReverb>();
+        else { printf ("no such reverb %s\n", type.c_str()); return 1; }
+        float ingain = 1.0f, outgain = 1.0f;
+        for (int i = 5; i < argc; ++i)
+        {
+            const std::string a = argv[i]; const auto e = a.find ('=');
+            if (e == std::string::npos) continue;
+            const std::string k = a.substr (0, e); const float v = std::stof (a.substr (e + 1));
+            if (k == "ingain") ingain = std::pow (10.0f, v / 20.0f);
+            else if (k == "outgain") outgain = std::pow (10.0f, v / 20.0f);
+            else if (! fx->setParam (k, v)) printf ("(no setting %s)\n", a.c_str());
+        }
+        for (auto& v : x) v *= ingain;
+        x.resize (x.size() + (size_t) (6.0 * rate), 0.0f);          // room for the tail
+        fx->prepare (rate, 64);
+        { std::vector<float> quiet (64, 0.0f); float* q[1] = { quiet.data() }; for (int i = 0; i < (int) (rate / 64); ++i) { std::fill (quiet.begin(), quiet.end(), 0.0f); fx->process (q, 1, 64); } fx->reset(); }
+        std::vector<std::vector<float>> out (2, std::vector<float> (x.size(), 0.0f));
+        float top = 0.0f;
+        for (size_t i = 0; i + 64 <= x.size(); i += 64)
+        {
+            float buf[64]; std::copy (&x[i], &x[i] + 64, buf); float* chs[1] = { buf };
+            fx->process (chs, 1, 64);
+            const float* side = fx->side();
+            for (int k = 0; k < 64; ++k)
+            {
+                const float s = side != nullptr ? side[k] : 0.0f;
+                out[0][i + k] = outgain * (buf[k] + s);
+                out[1][i + k] = outgain * (buf[k] - s);
+                top = std::max ({ top, std::abs (out[0][i + k]), std::abs (out[1][i + k]) });
+            }
+        }
+        writeWav (argv[3], out, rate);
+        printf ("%s -> %s through %s: %.1f s, peak %.1f dB\n", argv[2], argv[3], type.c_str(), x.size() / rate, 20.0 * std::log10 (std::max (top, 1.0e-9f)));
+        return 0;
+    }
+}
+
 int main (int argc, char** argv)
 {
-    if (argc < 3) { printf ("bench snare|chord <wav> [id=value ...]\n"); return 1; }
+    if (argc >= 2 && std::string (argv[1]) == "render") return render (argc, argv);
+    if (argc < 3) { printf ("bench snare|chord <wav> [id=value ...], or bench render <in.wav> <out.wav> <reverb> [id=value ...]\n"); return 1; }
     const std::string what = argv[1];
     std::vector<float> x; double rate = 48000;
     if (! readWav (argv[2], x, rate)) { printf ("cannot read %s\n", argv[2]); return 1; }

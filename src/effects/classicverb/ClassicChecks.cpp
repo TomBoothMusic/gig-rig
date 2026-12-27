@@ -180,6 +180,7 @@ void classicReverbChecks (const Check& check)
             auto fx = makeEffect ("classicverb");
             fx->prepare (rate, 64);
             fx->setParam ("reverb", mix);
+            fx->setParam ("decayopt", 0.0f);                  // the level at the times set; Decay Opt's hold-back has its own check
             fx->reset();
             const auto x = noise (4.0, 0.1, 3);
             const auto y = wetOf (*fx, x);
@@ -340,6 +341,50 @@ void classicReverbChecks (const Check& check)
         check (! mono.any && wide.any && sumGap == 0.0, "classicverb: Width at 0 makes no side signal, and up the two sides together are the mono reverb to the last sample");
         check (std::abs (alike) < 0.5 && std::abs (db (std::sqrt (ll / rr))) < 2.0,
                "classicverb: at full Width left and right are different sounds, as loud as each other (alike " + num (alike, 2) + ", left " + num (db (std::sqrt (ll / rr))) + " dB against right)");
+    }
+
+    // ---- Decay Opt (the unit's button 8): shorter while you play, the full tail in the gap after ----
+    {
+        // Noise played as phrases: 0.25 s on, 0.1 s off, for 3 s; then silence.
+        auto phrases = noise (3.0, 0.1, 21);
+        for (size_t i = 0; i < phrases.size(); ++i)
+            if (std::fmod ((double) i / rate, 0.35) > 0.25) phrases[i] = 0.0f;
+        phrases.resize ((size_t) (8.0 * rate), 0.0f);
+        const auto wet = [&] (bool opt, const std::vector<float>& x)
+        {
+            auto fx = fresh (3.0f, 3.0f);
+            fx->setParam ("decayopt", opt ? 1.0f : 0.0f);
+            fx->setParam ("vintage", 0.0f);
+            fx->setParam ("depth", 71.0f);                   // the tail alone: Decay Opt leaves the first sound as it is
+            fx->reset();
+            return wetOf (*fx, x);
+        };
+        const auto on = wet (true, phrases), off = wet (false, phrases);
+        const double heldBack = db (windowRms (on, 1.5, 3.0) / windowRms (off, 1.5, 3.0));
+        const double ringOn = ringSeconds (on, 3.05), ringOff = ringSeconds (off, 3.05);
+        check (heldBack < -2.0 && ringOn > ringOff * 0.8,
+               "classicverb: Decay Opt holds the tail back while you play (" + num (heldBack) + " dB) and gives the full tail once you stop (rings "
+               + num (ringOn, 2) + " s on, " + num (ringOff, 2) + " s off)");
+
+        // Off, the reverb does not listen to the level at all: two sounds together give the two tails added, near enough exactly.
+        auto quiet = noise (3.0, 0.01, 22);
+        quiet.resize (phrases.size(), 0.0f);
+        std::vector<float> both (phrases.size());
+        for (size_t i = 0; i < both.size(); ++i) both[i] = phrases[i] + quiet[i];
+        const auto gap = [&] (bool opt)
+        {
+            const auto a = wet (opt, phrases), q = wet (opt, quiet), ab = wet (opt, both);
+            double worst = 0.0, top = 0.0;
+            for (size_t i = 0; i < ab.size(); ++i)
+            {
+                worst = std::max (worst, (double) std::abs (ab[i] - a[i] - q[i]));
+                top = std::max (top, (double) std::abs (ab[i]));
+            }
+            return worst / std::max (top, 1.0e-12);
+        };
+        const double offGap = gap (false);
+        check (offGap < 1.0e-4, "classicverb: with Decay Opt off the reverb ignores how loud you play (two sounds together are the two tails added, to "
+               + num (db (offGap)) + " dB)");
     }
 
     // ---- everything at full with a loud held note stays under control ----

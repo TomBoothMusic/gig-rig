@@ -71,6 +71,7 @@ ClassicReverb::ClassicReverb()
     pFreeze  = addToggle ("freeze",  "Freeze",  false);
     pLowCut  = addParam ("lowcut",   "HPF",     "Hz", 20.0f, 500.0f, 80.0f);
     pWidth   = addParam ("width",    "Width",   "",   0.0f, 10.0f, 0.0f);
+    pDecayOpt = addToggle ("decayopt", "Decay Opt", true);                 // the unit's button 8: shorter while you play
 }
 
 void ClassicReverb::onPrepare (double rate, int maxBlock)
@@ -92,6 +93,8 @@ void ClassicReverb::onPrepare (double rate, int maxBlock)
     grainOut.lowPass (rate, std::min (10000.0, 0.45 * rate), 0.5412);
     grainOut2.lowPass (rate, std::min (10000.0, 0.45 * rate), 1.3066);     // the two together: a steep 10 kHz top
     lastLowCut = lastBand = -1.0f;
+    inFall = (float) std::exp (-1.0 / (0.08 * rate));
+    peakFall = (float) std::exp (-1.0 / (3.0 * rate));
     programNow = -1;
     onReset();
 }
@@ -125,6 +128,9 @@ void ClassicReverb::onReset() noexcept
     damp = {};
     low = {};
     feedLeft = feedRight = 0.0f;
+    inNow = inPeak = playing = optNow = 0.0f;
+    gainsKnown = false;
+    compKnown = false;
     bandIn.clear(); grainIn.clear(); grainOut.clear(); grainOut2.clear(); lowCut.clear();
     lfo = 0.0;
     programWanted = (int) std::lround (value (pProgram));
@@ -185,8 +191,18 @@ void ClassicReverb::processChunk (float* const* ch, int numCh, int n) noexcept
     const float freezeStep = (float) (1.0 / (0.03 * rate)) * (float) n;
     frozen = value (pFreeze) >= 0.5f ? std::min (1.0f, frozen + freezeStep) : std::max (0.0f, frozen - freezeStep);
 
+    // Decay Opt (the unit's button 8): while you play, the tail rings shorter, so it never clouds what comes next; in a gap
+    // or at the end it goes back to the set times. "Playing" is the input within 12 dB of its own recent peak (fully) to
+    // 24 dB under it (not at all), so it works at any level. Off (and once settled) the times are exactly as set.
+    const float optTarget = value (pDecayOpt) >= 0.5f ? playing : 0.0f;
+    const float optRise = (float) (1.0 - std::exp (-n / (0.02 * rate))), optFall = (float) (1.0 - std::exp (-n / (0.25 * rate)));
+    optNow += (optTarget - optNow) * (optTarget > optNow ? optRise : optFall);
+    if (optTarget == 0.0f && optNow < 1.0e-6f) optNow = 0.0f;
+    const double shorter = 1.0 - (double) optLoss * (double) optNow;
+
     // Each delay's loss once round, for the middle and for the lows, from the times in seconds. Frozen, none.
-    const double tMid = std::max (0.1, (double) value (pMid)), tBass = std::max (0.1, (double) value (pBass));
+    const double tMidSet = std::max (0.1, (double) value (pMid));
+    const double tMid = tMidSet * shorter, tBass = std::max (0.1, (double) value (pBass)) * shorter;
     std::array<float, 4> gMid {}, gLow {};
     for (int k = 0; k < 4; ++k)
     {
@@ -196,6 +212,16 @@ void ClassicReverb::processChunk (float* const* ch, int numCh, int n) noexcept
         gMid[(size_t) k] = (float) (m + (hold - m) * frozen);
         gLow[(size_t) k] = (float) (b + (hold - b) * frozen) - gMid[(size_t) k];
     }
+    if (! gainsKnown) { gMidWas = gMid; gLowWas = gLow; gainsKnown = true; }
+    std::array<float, 4> gMidStep {}, gLowStep {};
+    for (int k = 0; k < 4; ++k)
+    {
+        gMidStep[(size_t) k] = (gMid[(size_t) k] - gMidWas[(size_t) k]) / (float) n;
+        gLowStep[(size_t) k] = (gLow[(size_t) k] - gLowWas[(size_t) k]) / (float) n;
+    }
+    std::array<float, 4> gM = gMidWas, gL = gLowWas;       // glide from last chunk's to this one's, sample by sample
+    gMidWas = gMid;
+    gLowWas = gLow;
 
     // The unit ran at about 29.8 kHz, so its 10.9 kHz top was close to the highest it could carry: nearly no treble
     // loss. The same warp here (Treble against the old unit's top of 14.9 kHz) makes the top of the slider open too.
@@ -210,8 +236,13 @@ void ClassicReverb::processChunk (float* const* ch, int numCh, int n) noexcept
     const double wobble = value (pMod) * 0.1 * prog.modDepth * rate / designRate;
     const double lfoStep = prog.modHz / rate;
 
-    // The tail is louder the longer it rings: take part of that back, so Mix means about the same at any time.
-    const float amount = value (pReverb) * 0.1f * 1.4f * (float) std::pow (tMid / 2.2, -0.35);
+    // The tail is louder the longer it rings: take part of that back, so Mix means about the same at any time. The
+    // correction follows Mid slowly (about half a second), as the tail's own level does, so a Mid flung from 70 s to
+    // 0.6 s never turns up a tail that is still full of the long one.
+    const float compWanted = (float) std::log (tMidSet / 2.2);
+    if (! compKnown) { compNow = compWanted; compKnown = true; }
+    compNow += (compWanted - compNow) * (float) (1.0 - std::exp (-n / (0.5 * rate)));
+    const float amount = value (pReverb) * 0.1f * 1.4f * std::exp (-0.35f * compNow);
     const float early = prog.early * (1.0f - value (pDepth) / 71.0f);
     const float feed = 1.0f - frozen;
     const double preTarget = value (pPre) * 0.001 * rate;
@@ -238,6 +269,11 @@ void ClassicReverb::processChunk (float* const* ch, int numCh, int n) noexcept
         else
             duck = std::min (1.0f, duck + duckStep);
 
+        // Decay Opt's ears: how loud the input is now (quick) against how loud it has been lately (slow).
+        const float level = std::abs (x);
+        inNow = level > inNow ? level : inNow * inFall;
+        inPeak = level > inPeak ? level : inPeak * peakFall;
+
         preNow += std::clamp (preTarget - preNow, -0.0625, 0.0625);
         pre.write (x);
 
@@ -252,6 +288,7 @@ void ClassicReverb::processChunk (float* const* ch, int numCh, int n) noexcept
         const float firstSound = v;
 
         // The tank: two halves, each feeding the other.
+        for (int k = 0; k < 4; ++k) { gM[(size_t) k] += gMidStep[(size_t) k]; gL[(size_t) k] += gLowStep[(size_t) k]; }
         lfo += lfoStep;
         lfo -= std::floor (lfo);
         const double wl = wobble * std::sin (twoPi * lfo), wr = wobble * std::cos (twoPi * lfo);
@@ -263,12 +300,12 @@ void ClassicReverb::processChunk (float* const* ch, int numCh, int n) noexcept
         damp[0] += (d - damp[0]) * damping;
         d = damp[0];
         low[0] += (d - low[0]) * lowC;
-        d = gMid[0] * d + gLow[0] * low[0];
+        d = gM[0] * d + gL[0] * low[0];
         a = tankAp[1].run (d, dd2);
         tankLine[1].write (a);
         d = tankLine[1].readWhole ((int) tankLen[1] - 1);
         low[1] += (d - low[1]) * lowC;
-        const float toRight = gMid[1] * d + gLow[1] * low[1];
+        const float toRight = gM[1] * d + gL[1] * low[1];
 
         // Right half.
         a = tankAp[2].run (v + feedLeft, -dd1, wobble > 0.0 ? wobble + wr : 0.0);
@@ -277,12 +314,12 @@ void ClassicReverb::processChunk (float* const* ch, int numCh, int n) noexcept
         damp[1] += (d - damp[1]) * damping;
         d = damp[1];
         low[2] += (d - low[2]) * lowC;
-        d = gMid[2] * d + gLow[2] * low[2];
+        d = gM[2] * d + gL[2] * low[2];
         a = tankAp[3].run (d, dd2);
         tankLine[3].write (a);
         d = tankLine[3].readWhole ((int) tankLen[3] - 1);
         low[3] += (d - low[3]) * lowC;
-        const float toLeft = gMid[3] * d + gLow[3] * low[3];
+        const float toLeft = gM[3] * d + gL[3] * low[3];
 
         feedLeft = std::abs (toRight) < 1.0e-20f ? 0.0f : toRight;     // the left half's end goes to the right half
         feedRight = std::abs (toLeft) < 1.0e-20f ? 0.0f : toLeft;
@@ -315,6 +352,11 @@ void ClassicReverb::processChunk (float* const* ch, int numCh, int n) noexcept
         for (int c = 0; c < numCh; ++c)
             ch[c][i] = out;
     }
+
+    const float under = inPeak > 1.0e-5f && inNow > 0.0f ? 20.0f * std::log10 (inNow / inPeak) : -99.0f;
+    playing = std::clamp ((under + 24.0f) / 12.0f, 0.0f, 1.0f);
+    if (inNow < 1.0e-30f) inNow = 0.0f;
+    if (inPeak < 1.0e-30f) inPeak = 0.0f;
 
     if (side != nullptr)
         for (int i = 0; i < n; ++i)

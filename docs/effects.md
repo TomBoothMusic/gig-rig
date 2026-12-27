@@ -864,7 +864,7 @@ no maker's name or model number anywhere in the repository: Tom's real name for 
 as ours). The original owner's manual is online as a scanned PDF (its address is in the project's notes, not here,
 because the repository never names the maker or model); the licensed plug-in's manual covers the later programs. Section 2.2 of the original ("Parameters") explains every
 slider below under the same name and range. What the unit had that this does not: the four registers and SET / CALL /
-IMMEDIATE (our presets do that job), and Decay Optimization (button 8, a decay that changes with the input level).
+IMMEDIATE (our presets do that job). Decay Optimization (button 8) is here as **Decay Opt**, our own take on it (below).
 
 **The controls** (ids in brackets: never rename, only add at the end):
 
@@ -890,6 +890,13 @@ IMMEDIATE (our presets do that job), and Decay Optimization (button 8, a decay t
 - **Vintage** (`vintage`, a switch, **on to start**): the old machine's grit. Its converters were 12 bits with gain
   ranging and it heard nothing over about 10 kHz, so the sound into the tank and out of it is cut to 12 bits at its own
   range and filtered at 10 kHz. Off = clean and as bright as the program is. (Tom to say: switch, or always on.)
+- **Decay Opt** (`decayopt`, a switch, **on to start**; Tom, 27 Dec 2026: "makes a lot of sense in a full mix"): the
+  manual's Decay Optimization, button 8, done our own way. While you play, the Bass and Mid times ring shorter (down to
+  30% of what is set, `optLoss`), so the tail does not pile up under the next notes; when you stop, they go back to
+  what is set within a quarter of a second, so the last chord gets the whole tail. "Playing" is judged by how far the
+  sound of the last 80 ms is under its loudest of the last few seconds: within 12 dB is playing, 24 dB under is a gap.
+  The level correction for Mix follows the times set, not the shortened ones, so the reverb is quieter while you play.
+  Off = the times are the sliders, whatever you play (the reverb is then the same however loud you play: a check).
 - **Freeze** (`freeze`, a switch; **not on the unit**, added for Tom's big electric washes): the tail is held for ever
   and nothing new goes in (not even to the first sound). Let go, it dies away at the Bass and Mid times.
 
@@ -900,7 +907,8 @@ reverb (`room`) is untouched in sound; its face, which borrowed this unit's remo
 
 Its checks (`ClassicChecks.cpp`): Mid is the time in seconds in all eight programs; Bass and Mid ring apart round Xover;
 Treble darkens; the level at Mix 3 and 10; Mix 0 leaves the sound exactly as it was; Pre; Depth; Room denser than
-Large hall; a program change fades round the tail; Freeze holds, lets nothing in and lets go; Vintage takes the top off;
+Large hall; a program change fades round the tail; Freeze holds, lets nothing in and lets go; Vintage takes the top off; Decay Opt holds the tail back while you play
+and gives the whole tail when you stop, and off it ignores how loud you play;
 Width's sides sum to the mono reverb to the last sample; everything at full stays under control.
 
 **Judging it.** Tom has never used the real unit. The best reference would be the licensed plug-in's trial on the laptop:

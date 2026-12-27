@@ -551,7 +551,7 @@ last sample, so a mono output plays exactly what it plays at Width 0** (checks i
 
 **The classic digital reverb** (27 Dec 2026, Tom's idea; `docs/effects.md`, "The classic digital reverb"; **not heard by Tom until he says so**):
 effect `classicverb` (`src/effects/classicverb/`), the late-70s studio unit's eight programs, split Bass/Mid decay with Cross(over), Treble, Depth (0 to 71),
-Diff, Mode Enh, Vintage (12-bit gain-ranged grit, 10 kHz top) and Freeze, built from public descriptions: **not the unit's code, and no maker's name or
+Diff, Mode Enh, Decay Opt (the manual's Decay Optimization: shorter tail while playing, the whole tail in the gaps; on to start), Vintage (12-bit gain-ranged grit, 10 kHz top) and Freeze, built from public descriptions: **not the unit's code, and no maker's name or
 model number in the repository**. Last of `mixerFxChoices` (page button Classic). Programs only add at the end; ids never rename. The `room`
 reverb's sound is untouched; only its face changed (the cream remote is the classic one's now).
 

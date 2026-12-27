@@ -64,7 +64,7 @@ private:
         }
     };
 
-    int pReverb, pProgram, pBass, pMid, pXover, pTreble, pDepth, pPre, pDiff, pMod, pVintage, pFreeze, pLowCut, pWidth;
+    int pReverb, pProgram, pBass, pMid, pXover, pTreble, pDepth, pPre, pDiff, pMod, pVintage, pFreeze, pLowCut, pWidth, pDecayOpt;
 
     std::array<AllPass, 4> inDiff;                      // in front of the tank
     std::array<AllPass, 4> tankAp;                      // left 1, left 2, right 1, right 2
@@ -86,6 +86,16 @@ private:
     float duck = 1.0f, frozen = 0.0f;
     int clearPart = 99, clearAt = 0;                    // after a change of program the lines are emptied a piece per chunk
     float lastLowCut = -1.0f, lastBand = -1.0f;
+
+    // Decay Opt: the input now (falls in about 80 ms) and its recent peak (about 3 s), how far it says "playing" (0..1),
+    // and the shortening now, which comes in over about 20 ms and lets go over about 250 ms (per chunk).
+    static constexpr float optLoss = 0.7f;              // fully playing, the times ring 30% as long
+    float inNow = 0.0f, inPeak = 0.0f, playing = 0.0f, optNow = 0.0f;
+    float inFall = 1.0f, peakFall = 1.0f;
+    std::array<float, 4> gMidWas {}, gLowWas {};          // last chunk's losses: the new ones glide in over the chunk
+    bool gainsKnown = false;
+    float compNow = 0.0f;                               // log of Mid against 2.2 s, gliding: the level correction
+    bool compKnown = false;
 };
 
 } // namespace gigrig::fx

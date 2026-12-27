@@ -581,7 +581,7 @@ const FACES =
                    BOX ('faders', SL ('bass', 'Bass'), SL ('mid', 'Mid'), SL ('xover', 'Cross')),
                    BOX ('faders', SL ('treble', 'Treble'), SL ('depth', 'Depth'), SL ('predelay', 'Pre-Dly'))],
                   [K ('reverb', 'M', 'Mix'), K ('diff', 'S', 'Diff'), K ('mod', 'S', 'Mode Enh'), K ('lowcut', 'S', 'HPF'), K ('width', 'S', 'Width'),
-                   K ('vintage', 'S', 'Vintage', { w: 'lit' }), K ('freeze', 'S', 'Freeze', { w: 'lit' })]] },
+                   K ('decayopt', 'S', 'Decay Opt', { w: 'lit' }), K ('vintage', 'S', 'Vintage', { w: 'lit' }), K ('freeze', 'S', 'Freeze', { w: 'lit' })]] },
     // The fuller reverb and delay (18 Dec 2026): two dark studio units, for the mixer's effect slots and any chain.
     hall: { kind: 'rack', cls: 'f-hall', knob: 'grey', title: 'HALL', sub: 'studio reverb', m: { k: 'rack', n: ['decay', 'reverb'], win: 'lcd' },
             lay: [[COL (TITLE, K ('space', 'M', 'Space', { w: 'lcd' }), PWR ('in')),
