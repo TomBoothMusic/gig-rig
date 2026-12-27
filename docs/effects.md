@@ -1114,6 +1114,70 @@ Its own checks (`DrumEchoChecks.cpp`): where the four heads sit, the twelve plac
 Rep from one echo to singing by itself at 9, Swell, the sound untouched at Volume 0 and Mix 0, the tone knob, the
 drum's weight, Sync, wear and Input Control, and Width. It uses about 1% of a block (budget 6%).
 
+### The tube doubler (`tubedelay`)
+
+The acoustic delay of 1971: its two delays are two coils of plastic tube with a small speaker at one end and a
+microphone capsule at the other, so the sound really travels down the tube. The hardware has almost no controls (its
+delays are fixed at 16 and 14 ms), so the control names here are those of its well-known plug-in copy, whose manual
+works as the guide. **Not heard by Tom until he says so.**
+
+What it is for: thickening and widening a voice or a guitar. Delay A (16 ms) starts on the left and delay B (14 ms)
+on the right. That is short enough to give no flam, and because Pan is carried as a side signal a mono output plays
+both delays at their own levels wherever the pans are.
+
+| Control | What it does |
+|---|---|
+| **Delay A**, **Delay B** | 5 ms to 2.5 s (the plug-in's range). 16 and 14 ms are the hardware's. A new time fades across, it never slides. |
+| **Decay A**, **Decay B** | Feeds a delay back to itself. 0 is one repeat. It can never run away: the more the tube lifts, the less Decay sends round. |
+| **Pan A**, **Pan B** | Where each delay sits. |
+| **Echo Volume A**, **Echo Volume B** | Each delay's level: 0 off, 7 as it went in, 10 about 10 dB up. |
+| **HP Filter** | Cuts lows going into both delays (20 Hz is as good as out). |
+| **Treble**, **Bass** | Cut and boost, 12 dB either way, on the delayed sound only. |
+| **Coils** | 1: one tube. 2: both tubes joined end to end, duller, with a second lump lower down. |
+| **Color** | A: the hardware's own nasal lift at about 1.5 kHz. B: the plug-in's leveled tube, flatter, which lets Decay run longer. |
+| **Send** | Off: nothing new goes into the delays; what is in them plays out. |
+| **Sync**, **Div A**, **Div B**, **Mix** | Ours, on the plain strip under the face: each delay on its own note value. |
+
+Left out: the plug-in's Gain (it works on the dry sound too, which the rig always passes untouched) and Wet Solo (Mix,
+and a mixer slot, do that job).
+
+Its own checks (`TubeDelayChecks.cpp`): the hardware's two times, the tube's colour in figures, Decay dying away in
+every Color and Coils setting, the pans (the two sides together are the same at any pan), Send, the filters, a change
+of time with no click, and Sync. About 1% of a block.
+
+**When this landed the plain `analogdelay` went to "Kept"**: every act and song that names it still loads it; it is no
+longer offered in a mixer slot's Type list (it is a stomp box: it stays in Add effect for the chains).
+
+### The deluxe analog delay (`deluxedelay`)
+
+The big analog delay pedal of the late 1970s with its chorus and vibrato, built from its owner's sheet, with the
+pedal's own control names. It is a stomp box, so it is for the guitar chains and is **not** offered in a mixer slot.
+The plain `analogdelay` stays beside it for the songs that use it. **Not heard by Tom until he says so.**
+
+| Control | What it does |
+|---|---|
+| **Level** | The preamp in front of the delay. 5 is as it comes. Turned up, the echo distorts softly and gets no louder; the sheet says to set it so the overload lamp blinks on the loudest notes. |
+| **Blend** | The mix of the direct and the delayed sound: the direct sound alone fully left, both equally loud at the centre, the delayed sound alone fully right. |
+| **Feedback** | The repeats. Each one is duller than the last. Past about 8.5 the pedal runs away and sings by itself; it is held in hand and never gets loud enough to hurt. |
+| **Delay** | 30 to 550 ms. A long delay is duller than a short one. Turned while a note plays, it bends the note's pitch. |
+| **Chorus/Vibrato** | How deep the wobble of the delayed sound is. The switch picks Chorus (slow, under one swing a second) or Vibrato (five a second). |
+| **Sync**, **Div** | Ours, on the plain strip under the face: the delay on a note value. A note value longer than 550 ms is halved until it fits. |
+
+Stated guesses, to be mended by ear or against a real pedal: the chorus and vibrato speeds (0.8 and 5 swings a second),
+their depth (about 35 cents at full), and the filter's corner (4.2 kHz at the shortest delay, 2.3 kHz at the longest).
+Level works on the delayed sound only; on the pedal it also lifts the direct sound.
+
+Its own checks (`DeluxeDelayChecks.cpp`): where the echo lands, Blend's three places, Feedback from one repeat to
+singing, repeats getting duller, Level's overload, the two wobbles, a turn of Delay with no click, and Sync.
+
+### A reset may run on the sound thread
+
+A chain that comes back from off, and the BASS switch letting a guitar go, reset that chain's delays and reverbs on
+the sound thread, inside one block. So every effect's reset is timed by the standard checks and must take under 30%
+of one block (96 kHz, 64 samples). The delay processor's first reset cleared about 8 MB and took nearly half a block;
+it now clears nothing (every sample written before the reset reads as silence). **A new long delay must not clear
+megabytes in `onReset`.**
+
 ## Split and Join: a DI side and an amp side (27 December 2026)
 
 Tom's bass sound (round 6, file 5 of the listening pages): the bass goes two ways, a clean DI with a touch of chorus and

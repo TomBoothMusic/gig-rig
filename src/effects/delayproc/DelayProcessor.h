@@ -71,6 +71,7 @@ private:
     std::vector<float> memory, sideMemory;
     std::vector<double> counts;         // the clock's count when each sample was written
     std::int64_t written = 0;           // samples written so far
+    std::int64_t silentBefore = 0;      // a reset clears nothing: every sample written before this one reads as silence
     int mask = 0;
     double count = 0.0;                 // the clock's count now
     double clockNow = 1.0;              // the clock's speed, gliding (1 = one count a sample)

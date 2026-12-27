@@ -266,6 +266,10 @@ target_sources(GigRig PRIVATE
     src/effects/delayproc/DelayProcessorChecks.cpp
     src/effects/drumecho/DrumEcho.cpp
     src/effects/drumecho/DrumEchoChecks.cpp
+    src/effects/tubedelay/TubeDelay.cpp
+    src/effects/tubedelay/TubeDelayChecks.cpp
+    src/effects/deluxedelay/DeluxeDelay.cpp
+    src/effects/deluxedelay/DeluxeDelayChecks.cpp
     src/effects/peq/ChannelEq.cpp
     src/effects/body/AcousticBody.cpp
     src/effects/ir/IrTools.cpp

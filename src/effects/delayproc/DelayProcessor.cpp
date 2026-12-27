@@ -56,20 +56,21 @@ void DelayProcessor::onPrepare (double rate, int maxBlock)
     counts.assign ((size_t) size, 0.0);
     mask = size - 1;
     useSide (maxBlock);
+
+    // As if the clock had always run at its ordinary speed over silence.
+    for (int k = 0; k < size; ++k)
+        counts[(size_t) k] = (double) k;
+    written = size;
+    count = (double) (size - 1);
     onReset();
 }
 
 void DelayProcessor::onReset() noexcept
 {
-    std::fill (memory.begin(), memory.end(), 0.0f);
-    std::fill (sideMemory.begin(), sideMemory.end(), 0.0f);
-
-    // As if the clock had always run at its ordinary speed over silence.
-    const int size = mask + 1;
-    for (int k = 0; k < size; ++k)
-        counts[(size_t) k] = (double) k;
-    written = size;
-    count = (double) (size - 1);
+    // A reset may run on the sound thread (a chain coming back from off), so it clears nothing: the memory is
+    // megabytes. Every sample written before now reads as silence, and the clock's counts carry on from where
+    // they were (still rising, which is all the readers need).
+    silentBefore = written;
 
     manualNow = value (pManual);
     clockNow = (value (pX2) > 0.5f ? 0.5 : 1.0) / multiplier (manualNow, value (pDepth), 0.0);
@@ -138,8 +139,8 @@ void DelayProcessor::follow (Reader& r, double want) const noexcept
 
 float DelayProcessor::take (const std::vector<float>& from, const Reader& r) const noexcept
 {
-    const float y0 = from[(size_t) ((r.at - 1) & mask)], y1 = from[(size_t) (r.at & mask)],
-                y2 = from[(size_t) ((r.at + 1) & mask)], y3 = from[(size_t) ((r.at + 2) & mask)];
+    const auto at = [this, &from] (std::int64_t k) noexcept { return k >= silentBefore ? from[(size_t) (k & mask)] : 0.0f; };
+    const float y0 = at (r.at - 1), y1 = at (r.at), y2 = at (r.at + 1), y3 = at (r.at + 2);
     const float f = (float) r.frac;
     const float c1 = 0.5f * (y2 - y0);
     const float c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3;
