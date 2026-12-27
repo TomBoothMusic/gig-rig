@@ -242,6 +242,14 @@ Two things changed in the mixer itself for it, and neither changes the sound:
   rig that is being looked at sends every return exactly what a rig that is not sends (a check).
   The report's Mixer part has a line for it ("EQ curve's live picture").
 
+### A band at 0 dB costs nothing (28 Dec 2026)
+
+Every channel, every output, the recording mix and each mixer effect has its own EQ of ten filters, and each output
+six notch filters, so a duo's act runs about two hundred and twenty filters, most of them sitting at 0 dB. Since
+28 Dec 2026 a band, a shelf or a notch at exactly 0 dB is left out of the work: it gives back every sample exactly as
+it came, so nothing you hear changes, to the last sample (checks), and a flat EQ takes about a fifth of the work it
+did. The HPF and LPF always run, and so does a band with a Range (a dynamic band). Nothing to set and nothing saved.
+
 ### Dynamic EQ: a band that only works while it is loud (18 Dec 2026)
 
 Tom's wanted-later list ("to give each instrument its own sound; not needed to gig"). **Not

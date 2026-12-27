@@ -190,6 +190,80 @@ void mixerBlockChecks (const Check& check)
             fx->setParam ("b5f", 500.0f);
         }
 
+        // ---- a band at 0 dB is left out of the work, and not one sample changes (28 Dec 2026) ----
+        {
+            std::mt19937 rng (2812);
+            std::uniform_real_distribution<float> hiss (-0.5f, 0.5f);
+            std::vector<float> x ((size_t) rate);
+            for (auto& v : x) v = hiss (rng);
+
+            // The filter itself: a bell or a shelf at 0 dB, its memory full of old sound, gives back every sample to the last bit.
+            int wrong = 0, notResting = 0, restingWithGain = 0;
+            for (int kind = 0; kind < 3; ++kind)
+            {
+                MixSvf f;
+                const auto set = [&] (double db)
+                {
+                    if (kind == 0)      f.bell (rate, 700.0, 2.0, db);
+                    else if (kind == 1) f.lowShelf (rate, 120.0, db);
+                    else                f.highShelf (rate, 6000.0, db);
+                };
+                set (9.0);
+                for (size_t i = 0; i < 4800; ++i) f.run (x[i], 0);         // old sound in its memory
+                restingWithGain += f.passes() ? 1 : 0;
+                set (0.01);
+                restingWithGain += f.passes() ? 1 : 0;
+                set (0.0);
+                notResting += f.passes() ? 0 : 1;
+                for (size_t i = 4800; i < 9600; ++i)
+                    wrong += f.run (x[i], 0) == x[i] ? 0 : 1;
+            }
+            check (wrong == 0 && notResting == 0 && restingWithGain == 0,
+                   "mixeq: a bell, a low shelf and a high shelf at 0 dB each give back every sample exactly as it came, even with old sound in their memory, and one with any Gain at all does not count as flat ("
+                     + std::to_string (wrong) + " samples changed)");
+
+            // The whole EQ with three of its eight bands in use against the same ten filters run one after another, none left out.
+            auto part = makeEffect ("mixeq");
+            part->prepare (rate, 64);
+            const float freqs[6] { 180.0f, 450.0f, 900.0f, 2200.0f, 5000.0f, 9000.0f }, gains[6] { 4.0f, 0.0f, -6.0f, 0.0f, 0.0f, 0.0f };
+            part->setParam ("lowcut", 120.0f);
+            part->setParam ("highcut", 12000.0f);
+            part->setParam ("lsf", 100.0f);
+            part->setParam ("lsg", 0.0f);
+            part->setParam ("hsf", 8000.0f);
+            part->setParam ("hsg", 3.0f);
+            for (int b = 0; b < 6; ++b)
+            {
+                const std::string id = "b" + std::to_string (b + 1);
+                part->setParam (id + "f", freqs[b]);
+                part->setParam (id + "g", gains[b]);
+                part->setParam (id + "q", 1.5f);
+            }
+            part->reset();
+            const auto got = run (*part, x);
+
+            MixSvf lowCut, lowShelf, highShelf, highCut, bells[6];
+            lowCut.highPass (rate, 120.0, 0.7071);
+            lowShelf.lowShelf (rate, 100.0, 0.0);
+            for (int b = 0; b < 6; ++b)
+                bells[b].bell (rate, freqs[b], 1.5, gains[b]);
+            highShelf.highShelf (rate, 8000.0, 3.0);
+            highCut.lowPass (rate, 12000.0, 0.7071);
+
+            size_t apart = 0;
+            for (size_t i = 0; i < got.size(); ++i)
+            {
+                float v = lowShelf.run (lowCut.run (x[i], 0), 0);
+                for (auto& b : bells)
+                    v = b.run (v, 0);
+                v = highCut.run (highShelf.run (v, 0), 0);
+                apart += v == got[i] ? 0 : 1;
+            }
+            check (apart == 0 && got.size() == x.size() && rms (got) > 0.01,
+                   "mixeq: with five of its eight bands at 0 dB and left out of the work, the EQ gives to the last sample what all ten of its filters give run one after another ("
+                     + std::to_string (apart) + " samples apart)");
+        }
+
         // Two channels are filtered apart from each other.
         fx->setParam ("lsg", 0.0f);
         fx->setParam ("hsg", 0.0f);
@@ -260,6 +334,13 @@ void mixerBlockChecks (const Check& check)
         for (double hz : { 125.0, 1000.0, 4000.0 })
             flat = std::max (flat, std::abs (gainAt (*fx, hz)));
         check (flat < 0.05, "notches: every notch at 0 dB changes nothing (within " + num (flat, 2) + " dB)");
+
+        // With no cut the notches are left out of the work (28 Dec 2026) and the sound passes to the last bit.
+        {
+            fx->reset();
+            const auto x = sine (330.0, 0.3, 0.2, rate);
+            check (run (*fx, x) == x, "notches: with every notch at 0 dB the sound passes exactly as it was, to the last sample");
+        }
 
         fx->setParam ("n4f", 1000.0f);
         fx->setParam ("n4g", -12.0f);

@@ -540,6 +540,13 @@ said so). A new standard check on every effect: every setting worked end to end 
 sounding as one never touched (`comesBackChecks`; it is what found the classic reverb silent after its second program
 change). New tools: `tools/page_crawl.js` (section 8), self-test part `effects`
 (`GIGRIG_SELFTEST_ONLY=effects`, and `GIGRIG_EFFECT=<id>` for one effect's own checks).
+**Efficiency, from the W1's own figures** (a usual block on build 729 took 49% of its time, the mixer about half of
+that; a duo's act runs nineteen mixer EQs and thirty notch filters): **a bell, shelf or notch at exactly 0 dB is left out
+of the work** (`MixSvf::passes`, the `take` list in `MixEq::processChunk`, the same in `Notches::processChunk`). Such a
+filter gives back every sample to the last bit, so nothing heard changes (checks in `MixerBlockChecks.cpp`); a flat EQ
+costs a fifth of what it did. The traps: the two cuts always run (at their ends they are as good as off but not exactly
+nothing); a dynamic bell always runs (it is about to move); a filter that rests has its memory emptied. **A new filter
+in the mixer's EQ goes through `take`, and "is it flat" is asked of the filter's own sums, never of the knob.**
 
 **22 to 24 Dec 2026 (bulk mode, merged by Claude, untried by Tom unless said):** build 640 moved the board's pins for the
 three boards (switches 8 and 16 straight to the Teensy, never the MCP23017's GPA7 or GPB7, which may not be inputs);
