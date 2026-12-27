@@ -673,6 +673,19 @@ rig (3 minutes, raw input on socket 8); it was measured on the rig with `tools/t
   the bass no longer plucks between the guitar's notes. 80 ms pumped nicely in places but was too slow for anything
   fast. **Swell 0 is the plucked start of before, sample for sample** (a check), and it never changes which note is
   followed. The rise is fixed when the note begins, so turning the knob never jumps the level.
+  **Even** (Tom, 27 Dec 2026, after hearing 75% and 100% on car speakers: "I actually think I like the 100% setting the
+  best"; id `even`, %, 0 to 100, starts at **100**): in a strum Tom can't choose how hard the low string is hit, so the
+  bass jumped 7 to 12 dB from note to note (softest tenth against loudest). Even follows the chosen note's own level
+  (30 ms up, 300 ms down) on the comb's output, before the Bass9 copy, and pulls it toward one level (-44 dB, a little
+  over the held note's middle level on his fast strums): at 100% the spread is 3 to 5 dB. It never lifts more than
+  18 dB, and a lift fades out between 24 and 12 dB over the bass's own gate, so quiet stays quiet. It cuts loud notes
+  more than it lifts soft ones, so the bass gets 5 dB back after it (scaled with Even, gliding), the middle of the two
+  level matches Tom heard (+7 dB fast strums, +2.5 dB Travis); Level trims the rest. The Bass9 copy's Compress made
+  no difference to the spread (it works within a note). **Even 0 is the bass as played, sample for sample** (a check),
+  and it never changes which note is followed.
+  Also tried on 27 Dec and dropped: the acoustic as the input (no different to Tom's ears, a little slower), both
+  guitars mixed (worse: the two sets of strings blur) or two finders side by side (no quicker), and an OC-5-like quick
+  start playing every low note until the finder decides (about 80% wrong notes; "jumping around a lot" on fast strums).
   Not built, studied and parked (27 Dec 2026, W1 `~/claude-checks/chordbass-26dec/study-fine/`): a quicker note
   reading by a 40 ms linear-prediction fit of 60 to 180 Hz. It halves the median wait but on Tom's guitar a strum
   often holds a short, real, louder note that is not the bass note (his B to F#: the open G# string loudest for

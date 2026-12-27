@@ -679,14 +679,46 @@ void chordBassChecks (const Check& check)
         check (holes == 0, "chord bass, Tom's take: while a chord is strummed the bass never drops out (" + std::to_string (holes) + " twentieths of a second fell 12 dB or more under the chord's own level)");
     }
 
+
+    // ---- Even (Tom, 27 Dec 2026): each note pulled toward one level. 0 is the bass as played ----
+    {
+        // A loud note, then one 12 dB softer, then the guitar at rest.
+        const auto in = played ({ { 0.2, 110.0, 0.3, 1.0 }, { 1.2, 82.4, 0.075, 2.0 } }, 3.0, true);
+        auto through = [&in] (float evenPercent, std::vector<float>& followed)
+        {
+            ChordBass fx;
+            fx.setParam ("swell", 0.0f);
+            fx.setParam ("even", evenPercent);
+            fx.prepare (rate, 64);
+            std::vector<float> out (in);
+            for (size_t i = 0; i < out.size(); i += 64)
+            {
+                float* one[1] = { out.data() + i };
+                fx.process (one, 1, (int) std::min<size_t> (64, out.size() - i));
+                followed.push_back (fx.followedHz());
+            }
+            return out;
+        };
+        std::vector<float> f0, f100;
+        const auto at0 = through (0.0f, f0), at100 = through (100.0f, f100);
+        auto db = [] (double a, double b) { return 20.0 * std::log10 (std::max (a, 1.0e-12) / std::max (b, 1.0e-12)); };
+        const double gap0 = db (rms (at0, 0.5, 0.95), rms (at0, 1.5, 1.95));
+        const double gap100 = db (rms (at100, 0.5, 0.95), rms (at100, 1.5, 1.95));
+        const double restDb = 20.0 * std::log10 (std::max (rms (at100, 2.5, 3.0), 1.0e-12));
+        check (f0 == f100 && gap0 > 4.0 && std::abs (gap100) < 0.5 * gap0 && restDb < -90.0,
+               "chord bass, Even 100: a note struck 12 dB softer comes out under half as far from the loud one (" + num (gap100, 1) + " dB apart; at Even 0 "
+               + num (gap0, 1) + " dB), the notes followed are the same, and the guitar at rest stays silent (" + num (restDb, 0) + " dB)");
+    }
+
     // ---- Swell (Tom, 27 Dec 2026): each new bass note dips out and swells back in. 0 is the plucked start of before ----
     {
         const auto in = played ({ { 0.2, 110.0, 0.3, 1.0 }, { 1.2, 82.4, 0.3, 2.0 } }, 2.2, true);
         auto through = [&in] (float swellMs, std::vector<float>& followed)
         {
             ChordBass fx;
-            fx.prepare (rate, 64);
             fx.setParam ("swell", swellMs);
+            fx.setParam ("even", 0.0f);
+            fx.prepare (rate, 64);
             std::vector<float> out (in);
             for (size_t i = 0; i < out.size(); i += 64)
             {
@@ -706,7 +738,7 @@ void chordBassChecks (const Check& check)
         double most = 0.0;
         for (size_t i = 0; i < at0.size(); ++i)
             most = std::max (most, (double) std::abs (at0[i] - straight.out[i]));
-        check (most == 0.0, "chord bass, Swell 0: the bass starts with its pluck exactly as before Swell, sample for sample (biggest difference " + num (most, 9) + ")");
+        check (most == 0.0, "chord bass, Swell 0 and Even 0: the bass is exactly as before them, sample for sample (biggest difference " + num (most, 9) + ")");
 
         // Where the first note was taken, and how it comes in at Swell 40 against Swell 0.
         size_t first = 0;

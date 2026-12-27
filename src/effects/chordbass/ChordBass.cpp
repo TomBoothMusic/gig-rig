@@ -35,6 +35,10 @@ ChordBass::ChordBass()
     // Sixth round, second half (27 Dec 2026): 0 is the effect as it was before it. It starts at 40 ms (Tom, 27 Dec
     // 2026, after hearing 0, 40 and 80 ms on his fast strums and Travis picking: "the best all-rounder").
     pSwell = addParam ("swell", "Swell", "ms", 0.0f, 150.0f, 40.0f);
+    // The same day: 0 is the effect as it was before it. It starts at 100% (Tom, 27 Dec 2026, after hearing 75% and
+    // 100% on his fast strums and Travis picking: 100% best). The leveller brings loud notes down more than it lifts
+    // soft ones, so the bass gets back evenMakeUpDb (scaled with Even) after it: the middle of what Tom heard.
+    pEven  = addParam ("even",  "Even",  "%", 0.0f, 100.0f, 100.0f);
 }
 
 float ChordBass::swellGainAt (int pos, int dip, int rise) const noexcept
@@ -53,6 +57,7 @@ void ChordBass::onPrepare (double sampleRate, int)
     toneNow = -1.0f;
     swellAt = -1;
     swellFrom = swellGain = 1.0f;
+    makeUpNow = -1.0f;
     lowest.prepare (sampleRate);
     machine.prepare (sampleRate);
 }
@@ -62,6 +67,7 @@ void ChordBass::onReset() noexcept
     toneNow = -1.0f;
     swellAt = -1;
     swellFrom = swellGain = 1.0f;
+    makeUpNow = -1.0f;
     lowest.reset();
     machine.reset();
 }
@@ -85,6 +91,7 @@ void ChordBass::processChunk (float* const* ch, int numCh, int n) noexcept
         f.stay = value (pStay) > 0.5f;
         f.tiltDb = value (pTilt);
         f.change = value (pChange);
+        f.even = 0.01 * value (pEven);
         f.quietDb = settings.gateDb;        // what the bass's own gate calls silence is no note either
         lowest.set (f);
     }
@@ -109,6 +116,23 @@ void ChordBass::processChunk (float* const* ch, int numCh, int n) noexcept
         const int now = std::min (n - done, (int) scratch.size());
         lowest.process (ch[0] + done, scratch.data(), now);
         machine.process (scratch.data(), ch[0] + done, now);
+
+        // Even's make-up, gliding (10 ms) so a turn of the knob never clicks. At Even 0 and settled nothing here runs.
+        const float makeUpWant = (float) std::pow (10.0, evenMakeUpDb * 0.01 * value (pEven) / 20.0);
+        if (makeUpNow < 0.0f)
+            makeUpNow = makeUpWant;
+        if (makeUpNow != 1.0f || makeUpWant != 1.0f)
+        {
+            const float glide = (float) (1.0 - std::exp (-1.0 / (0.010 * rate)));
+            float* out = ch[0] + done;
+            for (int i = 0; i < now; ++i)
+            {
+                makeUpNow += glide * (makeUpWant - makeUpNow);
+                if (std::abs (makeUpWant - makeUpNow) < 1.0e-6f)
+                    makeUpNow = makeUpWant;
+                out[i] *= makeUpNow;
+            }
+        }
 
         // Swell: each new note dips out in 3 ms and comes back in along an S-shaped rise. At 0 nothing here runs.
         const float swellMs = value (pSwell);
