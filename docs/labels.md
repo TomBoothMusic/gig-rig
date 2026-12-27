@@ -18,6 +18,11 @@ echo return) does it use the desk words above. When building a copy, find the or
 names and ranges from it; say in `docs/effects.md` where the manual is and what of the original was left out. The
 maker's name and model number still never go in the repository (`Gear names.txt` only).
 
+**What the copy adds goes under the face** (Tom, 27 Dec 2026, first on the compressors): a control the original never had
+(our SC HPF, a Mix knob, Attack and Release on a unit whose own timing was fixed, the channel compressor's Key) is not
+squeezed onto the copy's panel. It sits as a plain knob on a dark strip under the face (`add` in a `FACES` entry,
+`remote/gear.js`), so the face stays the original's own and the strip shows at a glance what is ours.
+
 ## Words used everywhere
 
 | Label | Means |
@@ -102,7 +107,10 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Meter: GR, OFF** | The peak limiter's in/out switch, as that unit has it: GR is in (the meter shows gain reduction), OFF is out. |
 | **Engage** | The source enhancer's in/out button. |
 | **Time Constant** | The source enhancer's Time, as a stepped switch (A to F, fast to slow). |
-| **SC HPF** | On every compressor's face: its side-chain high-pass. Bass below it does not make it compress. Fully down is Off. |
+| **SC HPF** | On the strip under three compressors (peak limiter, levelling amplifier, channel compressor): their side-chain high-pass. Bass below it does not make it compress. Fully down is Off. |
+| **HPF** (bus compressor) | The same side-chain high-pass, on the bus compressor's face under its original's own word: that unit has it on its panel. |
+| **Below**, **Above** | The channel compressor's two lamps over Threshold: Above lights while it is turning the sound down. |
+| **Meter: Input, Output, Gain Change** | The channel compressor's meter buttons as its panel has them. Ours always shows the gain change, so that one stays pressed. |
 | **Attack ms**, **Release s** | The bus compressor's stepped switches, in milliseconds and seconds. |
 | **LF**, **HF** | The Channel EQ's low and high bands. |
 | **Reverb Time** | The plate's needle: it shows the Decay setting, not a sound. |
