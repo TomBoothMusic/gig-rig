@@ -150,7 +150,7 @@ public:
 
     /** The gear pictures (17 Dec 2026): sent to a controller that keeps them, the whole set whenever it says it holds
         fewer than this app has (after a power-off, or a first plug-in), so new pictures never need its program loaded
-        again. How many whole sets have gone out since the output was opened, and whether the app gave up after three
+        again. How many whole sets have gone out since the output was opened, and whether the app gave up after eight
         sets in a row that the controller did not keep. */
     int pictureSetsSent() const noexcept                { return pictureSets; }
     bool picturesGaveUp() const noexcept                { return pictureGiveUp; }

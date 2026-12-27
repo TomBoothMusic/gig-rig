@@ -28,6 +28,7 @@
 #include "plate/PlateReverb.h"
 #include "room/RoomReverb.h"
 #include "hall/HallReverb.h"
+#include "classicverb/ClassicReverb.h"
 #include "studiodelay/StudioDelay.h"
 #include "univibe/UniVibe.h"
 #include "bluesdriver/BluesDriver.h"
@@ -51,6 +52,7 @@ void bass9Checks (const Check&);
 void chordBassChecks (const Check&);
 void noiseSnareChecks (const Check&);
 void hallChecks (const Check&);
+void classicReverbChecks (const Check&);
 void studioDelayChecks (const Check&);
 void fuzzChecks (const Check&);
 void ampChecks (const Check&);
@@ -160,6 +162,9 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<HallReverb>(); }, hallChecks },
         { "studiodelay", "Studio delay",  "Time", "A vocal delay the studio way: filters and drive inside the repeats, Diff to smear them, Duck to keep them out of the words. Best in the mixer.",
           [] { return std::make_unique<StudioDelay>(); }, studioDelayChecks },
+        // The classic digital reverb (Tom's idea, 27 Dec 2026): the 1978 studio unit's programs and split decay, for the mixer and any chain.
+        { "classicverb", "Classic digital reverb", "Time", "The classic late-70s studio digital reverb: eight programs (halls, plates, chamber, room), Bass and Mid decay split at Xover, Treble decay, Depth, Diff, Mod. Vintage: the old machine's grit. Freeze holds the tail for big guitar washes.",
+          [] { return std::make_unique<ClassicReverb>(); }, classicReverbChecks },
         // Split and Join (27 Dec 2026, Tom's DI and amp blend): three blocks that mark two sides of a chain.
         { "split",    "Split (DI side)", "Utility", "Starts two sides: the effects after it, up to Amp side, are the DI side. Join blends them back.",
           [] { return std::make_unique<SplitStart>(); }, {} },
