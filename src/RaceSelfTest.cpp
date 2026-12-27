@@ -4,6 +4,7 @@
 #include "RemoteApi.h"
 #include "RtWatch.h"
 #include "SongBook.h"
+#include "StompSound.h"
 #include "effects/Registry.h"
 
 #include <atomic>
@@ -168,6 +169,11 @@ void runRaceSelfTest (const Check& check)
         PedalInput pedal;
         SongBook book (engine, songDir, presetDir);
         RemoteApi api (engine, pedal, book);
+
+        // The stomp and its page (28 Dec 2026): the kick is made on the sound thread while the screens turn its knobs.
+        StompSound stomp (engine.kick(), root.getChildFile ("kick-pad " + juce::String (round) + ".txt"), root.getChildFile ("Kick sounds"), root.getChildFile ("Stomp presets"));
+        api.setStomp (&stomp);
+        engine.kick().setOn (true);
 
         // A foot's road, as the window wires it (MainComponent): the effects first, the looper for the rest.
         pedal.onEvent = [&engine] (const PedalEvent& event)
@@ -338,7 +344,7 @@ void runRaceSelfTest (const Check& check)
                 feetRest.store (false);
             }
 
-            switch (d.upTo (44))
+            switch (d.upTo (49))
             {
                 case 0:  if (d.chance (0.4)) send (order ("song.load", { { "index", d.upTo (numSongs) } })); break;
                 case 1:  if (d.chance (0.4)) send (order ("song.program", { { "program", 100 + d.upTo (3) } })); break;
@@ -418,6 +424,26 @@ void runRaceSelfTest (const Check& check)
                 }
                 case 41: send (order ("break.level", { { "value", d.between (-30.0, 0.0) } })); break;
                 case 42: if (d.chance (0.2)) send (order ("fx.enabled", { { "on", d.chance (0.8) } })); break;
+
+                // The orders of 21 to 28 Dec 2026: the stomp's page, Hear, the phone feed and the effect slots' names and colours.
+                case 43:
+                {
+                    const int k = d.upTo (3);
+                    send (order ("rec.set", { { "key", k == 0 ? "hear" : k == 1 ? "phone" : "level" }, { "value", k == 2 ? juce::var (d.between (-20.0, 6.0)) : juce::var (d.chance (0.5)) } }));
+                    break;
+                }
+                case 44:
+                {
+                    const auto& knob = StompSound::params()[(size_t) d.upTo ((int) StompSound::params().size())];
+                    send (order ("stomp.set", { { "key", juce::String (knob.id) }, { "value", d.between ((double) knob.min, (double) knob.max) } }));
+                    break;
+                }
+                case 45: send (order ("stomp.voice", { { "voice", d.upTo (KickPad::numVoices) } })); break;
+                case 46: send (order ("stomp.hit", { { "strength", 1 + d.upTo (127) } })); break;
+                case 47:
+                    if (d.chance (0.5)) send (order ("mix.name", { { "f", d.upTo (numMixFx) }, { "name", d.chance (0.3) ? juce::String() : "Slot " + juce::String (d.upTo (9)) } }));
+                    else                send (order ("mix.fx", { { "f", d.upTo (numMixFx) }, { "key", "colour" }, { "value", d.chance (0.3) ? juce::String() : juce::String (channelColourWords[d.upTo (numChannelColours)]) } }));
+                    break;
                 default: if (d.chance (0.5)) (void) api.state(); else (void) api.live(); break;
             }
 

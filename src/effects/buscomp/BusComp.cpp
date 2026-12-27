@@ -55,6 +55,7 @@ void BusComp::processChunk (float* const* ch, int numCh, int n) noexcept
     const bool autoRelease = releaseChoice == 4;
     const double releaseC = coeffFor (autoRelease ? 0.15 : releases[releaseChoice], rate);
     const double releaseSlowC = coeffFor (1.8, rate);
+    const double attackSlowC = coeffFor (0.4, rate);       // worked out once a chunk: it was an exp() at every sample (28 Dec 2026)
     const double ripple = coeffFor (0.003, rate);
     const double thresholdDb = value (pThreshold);
     const double makeup = dbToGain (value (pMakeup));
@@ -87,7 +88,7 @@ void BusComp::processChunk (float* const* ch, int numCh, int n) noexcept
         if (autoRelease)
         {
             // Auto: a short peak lets go quickly, a long squeeze lets go slowly.
-            grSlow += (grFast > grSlow ? coeffFor (0.4, rate) : releaseSlowC) * (grFast - grSlow);
+            grSlow += (grFast > grSlow ? attackSlowC : releaseSlowC) * (grFast - grSlow);
             gr = std::max (grFast, 0.6 * grSlow);
         }
         else

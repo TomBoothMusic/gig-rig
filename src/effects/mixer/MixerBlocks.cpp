@@ -211,16 +211,34 @@ void MixEq::processChunk (float* const* ch, int numCh, int n) noexcept
         highCut.lowPass (rate, highCutHz (value (pHighCut)), 0.7071);
     }
 
+    // A band at 0 dB is left out of the work (28 Dec 2026, the review's look at the W1: nineteen of these EQs run in a
+    // duo's act, ten filters each, and most of their bands sit at 0 dB). Such a band gives back every sample exactly as it
+    // came (MixSvf::passes), so the sound is the same to the last bit with it or without it; only the work goes. Its memory
+    // is emptied while it rests, so when its Gain next moves it starts from silence and never from old sound.
+    // The two cuts always run: at 20 Hz and 20 kHz they are as good as off, but not exactly nothing. So does a dynamic
+    // bell, even while it is still: it is about to move, and it moves as it always did only if it has been listening.
+    std::array<MixSvf*, numBells + 4> work {};
+    int used = 0;
+    const auto take = [&work, &used] (MixSvf& f, bool always)
+    {
+        if (! always && f.passes())     f.clear();
+        else                            work[(size_t) used++] = &f;
+    };
+
+    take (lowCut, true);
+    take (lowShelf, false);
+    for (int b = 0; b < numBells; ++b)
+        take (bell[(size_t) b], listening[(size_t) b]);
+    take (highShelf, false);
+    take (highCut, true);
+
     for (int c = 0; c < numCh; ++c)
         for (int i = 0; i < n; ++i)
         {
             float x = ch[c][i];
-            x = lowCut.run (x, c);
-            x = lowShelf.run (x, c);
-            for (auto& b : bell)
-                x = b.run (x, c);
-            x = highShelf.run (x, c);
-            ch[c][i] = highCut.run (x, c);
+            for (int k = 0; k < used; ++k)
+                x = work[(size_t) k]->run (x, c);
+            ch[c][i] = x;
         }
 }
 
@@ -321,12 +339,25 @@ void Notches::processChunk (float* const* ch, int numCh, int n) noexcept
         for (int k = 0; k < count; ++k)
             notch[(size_t) k].bell (sampleRate(), value (pF[(size_t) k]), value (pWidth), value (pCut[(size_t) k]));
 
+    // A notch with no cut is left out of the work, as a flat band of the EQ is (MixEq::processChunk, 28 Dec 2026): it
+    // gives back every sample exactly as it came, so nothing that is heard changes. All six at 0 dB is how they start.
+    std::array<MixSvf*, count> work {};
+    int used = 0;
+    for (auto& f : notch)
+    {
+        if (f.passes())     f.clear();
+        else                work[(size_t) used++] = &f;
+    }
+
+    if (used == 0)
+        return;
+
     for (int c = 0; c < numCh; ++c)
         for (int i = 0; i < n; ++i)
         {
             float x = ch[c][i];
-            for (auto& f : notch)
-                x = f.run (x, c);
+            for (int k = 0; k < used; ++k)
+                x = work[(size_t) k]->run (x, c);
             ch[c][i] = x;
         }
 }

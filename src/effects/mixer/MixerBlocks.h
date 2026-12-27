@@ -41,6 +41,11 @@ struct MixSvf
     void clear() noexcept   { s1 = {}; s2 = {}; }
     void flat() noexcept    { m0 = 1.0; m1 = 0.0; m2 = 0.0; }
 
+    /** True when this filter gives back every sample exactly as it came, whatever it remembers: a bell or a shelf at
+        0 dB (its three mix figures are then exactly 1, 0, 0, and run() returns x to the last bit). Such a band can be
+        left out of the work altogether (28 Dec 2026): see MixEq::processChunk. */
+    bool passes() const noexcept    { return m0 == 1.0 && m1 == 0.0 && m2 == 0.0; }
+
     /** The band around hz only, at its own level at hz (the dynamic EQ's ear, 18 Dec 2026). */
     void bandPass  (double rate, double hz, double q) noexcept;
 
