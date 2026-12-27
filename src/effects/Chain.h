@@ -151,6 +151,7 @@ private:
     std::atomic<bool> tailsOn { true }, ringing { false };
 
     std::vector<float> wet, old, sideOld;
+    std::vector<float> splitBase, splitDi;  // audio thread: a split's sound as it reached the split, and its DI side's
     int tapAt = 0;                  // audio thread (setTap)
     float* tapTo = nullptr;
     float* sideTo = nullptr;        // audio thread (setSide)

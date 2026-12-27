@@ -1364,8 +1364,59 @@ static const Shape shapes47[] = {
     { 1, 1, 255, 0xff3b30, { 41.f, 60.f, 3.f, 0.f, 0.f } },
     { 1, 2, 255, 0x47110d, { 41.f, 60.f, 3.f, 0.f, 0.f } },
 };
+// 48: split, Split: a grey box, one line in and two out
+static const Shape shapes48[] = {
+    { 0, 0, 255, 0x0b0c0d, { 0.f, 0.f, 110.f, 150.f, 10.f } },
+    { 0, 0, 255, 0xb9bec4, { 2.5f, 2.5f, 105.f, 145.f, 8.f } },
+    { 2, 0, 255, 0x2a2a2a, { 55.f, 30.f, 55.f, 52.f, 3.f } },
+    { 2, 0, 255, 0x2a2a2a, { 55.f, 52.f, 32.f, 78.f, 3.f } },
+    { 2, 0, 255, 0x2a2a2a, { 55.f, 52.f, 78.f, 78.f, 3.f } },
+    { 1, 1, 70, 0xff3b30, { 55.f, 14.f, 7.04f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 55.f, 14.f, 4.f, 0.f, 0.f } },
+    { 1, 1, 255, 0xff3b30, { 55.f, 14.f, 3.2f, 0.f, 0.f } },
+    { 1, 2, 255, 0x47110d, { 55.f, 14.f, 3.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 55.f, 118.f, 16.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x7c838a, { 55.f, 118.f, 14.f, 0.f, 0.f } },
+    { 1, 0, 255, 0xc3c9cf, { 55.f, 117.4f, 11.48f, 0.f, 0.f } },
+    { 1, 0, 200, 0xe9edf0, { 52.2f, 114.08f, 4.76f, 0.f, 0.f } },
+};
+// 49: splitamp, Amp side: a grey box, two lines with the right one marked
+static const Shape shapes49[] = {
+    { 0, 0, 255, 0x0b0c0d, { 0.f, 0.f, 110.f, 150.f, 10.f } },
+    { 0, 0, 255, 0xb9bec4, { 2.5f, 2.5f, 105.f, 145.f, 8.f } },
+    { 2, 0, 255, 0x2a2a2a, { 34.f, 28.f, 34.f, 82.f, 3.f } },
+    { 2, 0, 255, 0xc8a24a, { 76.f, 28.f, 76.f, 82.f, 3.f } },
+    { 0, 0, 255, 0xc8a24a, { 66.f, 46.f, 20.f, 16.f, 3.f } },
+    { 1, 1, 70, 0xff3b30, { 55.f, 14.f, 7.04f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 55.f, 14.f, 4.f, 0.f, 0.f } },
+    { 1, 1, 255, 0xff3b30, { 55.f, 14.f, 3.2f, 0.f, 0.f } },
+    { 1, 2, 255, 0x47110d, { 55.f, 14.f, 3.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 55.f, 118.f, 16.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x7c838a, { 55.f, 118.f, 14.f, 0.f, 0.f } },
+    { 1, 0, 255, 0xc3c9cf, { 55.f, 117.4f, 11.48f, 0.f, 0.f } },
+    { 1, 0, 200, 0xe9edf0, { 52.2f, 114.08f, 4.76f, 0.f, 0.f } },
+};
+// 50: join, Join: a grey box, two lines into one, a black knob
+static const Shape shapes50[] = {
+    { 0, 0, 255, 0x0b0c0d, { 0.f, 0.f, 110.f, 150.f, 10.f } },
+    { 0, 0, 255, 0xb9bec4, { 2.5f, 2.5f, 105.f, 145.f, 8.f } },
+    { 2, 0, 255, 0x2a2a2a, { 32.f, 24.f, 55.f, 50.f, 3.f } },
+    { 2, 0, 255, 0x2a2a2a, { 78.f, 24.f, 55.f, 50.f, 3.f } },
+    { 2, 0, 255, 0x2a2a2a, { 55.f, 50.f, 55.f, 66.f, 3.f } },
+    { 1, 0, 255, 0x0b0c0d, { 55.f, 80.f, 12.6f, 0.f, 0.f } },
+    { 1, 0, 255, 0x141416, { 55.f, 80.f, 11.f, 0.f, 0.f } },
+    { 2, 0, 255, 0xf4f4f1, { 55.f, 77.8f, 55.f, 70.98f, 1.98f } },
+    { 1, 1, 70, 0xff3b30, { 55.f, 12.f, 7.04f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 55.f, 12.f, 4.f, 0.f, 0.f } },
+    { 1, 1, 255, 0xff3b30, { 55.f, 12.f, 3.2f, 0.f, 0.f } },
+    { 1, 2, 255, 0x47110d, { 55.f, 12.f, 3.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 55.f, 120.f, 15.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x7c838a, { 55.f, 120.f, 13.f, 0.f, 0.f } },
+    { 1, 0, 255, 0xc3c9cf, { 55.f, 119.4f, 10.66f, 0.f, 0.f } },
+    { 1, 0, 200, 0xe9edf0, { 52.4f, 116.36f, 4.42f, 0.f, 0.f } },
+};
 
-constexpr int numPictures = 48;
+constexpr int numPictures = 51;
 static const Picture pictures[numPictures] = {
     { "ts", 110.f, 150.f, shapes0, 17 },
     { "bd", 100.f, 150.f, shapes1, 25 },
@@ -1415,6 +1466,9 @@ static const Picture pictures[numPictures] = {
     { "noisesnare", 110.f, 150.f, shapes45, 28 },
     { "hall", 190.f, 80.f, shapes46, 39 },
     { "studiodelay", 190.f, 80.f, shapes47, 39 },
+    { "split", 110.f, 150.f, shapes48, 13 },
+    { "splitamp", 110.f, 150.f, shapes49, 13 },
+    { "join", 110.f, 150.f, shapes50, 16 },
 };
 
 } } } // namespace gigrig::tile::gear

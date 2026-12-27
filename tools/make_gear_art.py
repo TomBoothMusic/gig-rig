@@ -541,6 +541,30 @@ def fmt(v):
     return ("0.00" if s == "-0.00" else s).rstrip("0") + "f"     # "12.f", "0.5f": always a point
 
 
+# Split and Join (27 Dec 2026): grey boxes with the two paths drawn on them.
+p = stomp("split", "Split: a grey box, one line in and two out", 0xb9bec4)
+p.line(55, 30, 55, 52, 3, 0x2a2a2a)
+p.line(55, 52, 32, 78, 3, 0x2a2a2a)
+p.line(55, 52, 78, 78, 3, 0x2a2a2a)
+p.lamp(55, 14, 3.2)
+p.foot(55, 118, 14)
+
+p = stomp("splitamp", "Amp side: a grey box, two lines with the right one marked", 0xb9bec4)
+p.line(34, 28, 34, 82, 3, 0x2a2a2a)
+p.line(76, 28, 76, 82, 3, 0xc8a24a)
+p.rect(66, 46, 20, 16, 3, 0xc8a24a)
+p.lamp(55, 14, 3.2)
+p.foot(55, 118, 14)
+
+p = stomp("join", "Join: a grey box, two lines into one, a black knob", 0xb9bec4)
+p.line(32, 24, 55, 50, 3, 0x2a2a2a)
+p.line(78, 24, 55, 50, 3, 0x2a2a2a)
+p.line(55, 50, 55, 66, 3, 0x2a2a2a)
+p.knob(55, 80, 11, BLACK, 0)
+p.lamp(55, 12, 3.2)
+p.foot(55, 120, 13)
+
+
 def main():
     ids = [p.id for p in PICTURES]
     assert len(ids) == len(set(ids)), "two pictures with one id"

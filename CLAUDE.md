@@ -542,6 +542,11 @@ effect keeps half the difference of its sides as a side signal (`Effect::side`, 
 that are not mono. **Width at 0 makes no side signal and not one sample more is worked on; the two sides together are the mono effect to the
 last sample, so a mono output plays exactly what it plays at Width 0** (checks in the two effects' own files and part `mixer`).
 
+**Split and Join** (27 Dec 2026, Tom's DI and amp blend for the bass; `docs/effects.md`, "Split and Join"): blocks `split`,
+`splitamp`, `join` (`src/effects/split/`) mark a DI side and an amp side inside one chain; `Chain::runBuilt` does the splitting
+(`Effect::lane`, `Effect::joinWith`), Join lines both sides' delays up and blends (`blend`, `align`). **No Split in a chain changes
+no sample; Blend 100 is the amp side alone, sample for sample** (checks, `SplitChecks.cpp`). Ids: never rename.
+
 **Checks every effect must pass (in the self-test, so CI enforces them)**
 
 - No crash and no NaN or infinity on silence, full-scale noise, a sine sweep,

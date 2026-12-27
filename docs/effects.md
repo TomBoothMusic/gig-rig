@@ -848,6 +848,31 @@ Setting ids of both: **never rename, only add at the end.** Their own checks are
 `hall/HallChecks.cpp` and `studiodelay/StudioDelayChecks.cpp`. Faces `f-hall` and `f-sdly`
 in `remote/gear.js`, footswitch pictures at the end of `tools/make_gear_art.py`.
 
+## Split and Join: a DI side and an amp side (27 December 2026)
+
+Tom's bass sound (round 6, file 5 of the listening pages): the bass goes two ways, a clean DI with a touch of chorus and
+an amp with its cab, and the two are blended. A chain is one row, so three blocks mark the two sides inside it:
+
+    ... Split  [DI side effects]  Amp side  [amp side effects]  Join ...
+
+- `split` starts the DI side; `splitamp` starts the amp side, which is fed the sound as it reached Split; `join` blends.
+- **Join** has Blend (0 = the DI side alone, 100 = the amp side alone, 50 to start) and Align (-5 to +5 ms, the DI side
+  later or earlier). Each side's delay (an amp model's 10 samples, a drive's filters) is added up as the row runs and the
+  quicker side held back to meet the other, so the two never comb; Align is on top of that, for a capture made with a
+  microphone, whose sound arrives late. A change of either side's delay fades across in 10 ms.
+- The splitting is done by `Chain::runBuilt`; the blocks only mark the places (`Effect::lane`, `Effect::joinWith`).
+  `Chain::latencySamples` gives the longer side. With no Split in a chain, nothing is different, to the sample.
+- Join off, or no Join, is the amp side alone. Split with no Amp side before Join blends the effects since Split against
+  the dry sound (a wet and dry blend). An Amp side or Join with no Split before it does nothing. A split region sends no
+  stereo side signal (Width) out. An old row with a Split ahead of its first delay or reverb cross-fades in 10 ms instead
+  of ringing out.
+- Checks (`src/effects/split/SplitChecks.cpp`): Blend 100 is the amp side alone, sample for sample; Blend 0 is the DI
+  side alone, lined up; a 50/50 blend of a delayed side and a plain one cancels nothing; Align 1 ms is 96 samples at
+  96 kHz and the chain's delay says so; Join off or missing is the amp side alone; out of order changes nothing.
+- An effect that is off still runs (so it never thumps on), so the processor pays for both sides all the time: Tom's
+  file 5 (Sansamp on the DI side; SVT, EQ and the B-15 on the amp side) is about 18% of a block on the W1.
+- Ids `split`, `splitamp`, `join`, settings `blend`, `align`: on Tom's disk, never rename.
+
 ## The delay throw
 
 Tom's use (25 Nov 2026): a tempo-synced delay on a held switch that catches one phrase
