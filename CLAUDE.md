@@ -577,6 +577,9 @@ Sweep (Manual, Depth, Waveform, Rate). `studiodelay` went to "Kept" with it.
 **`drumecho`**, the 1960s valve echo on a spinning drum (`src/effects/drumecho/`): four evenly spaced heads, the twelve-place Switch,
 Selector Echo / Rep / Swell, Length of Swell (sings by itself past 8, held in hand). The heads of places 5 to 12 and Swell's rule are
 read from plug-in copies' manuals: mend `headPicked` / `headTargets` if a real unit shows otherwise.
+**`tubedelay`**, the 1971 acoustic tube delay (`src/effects/tubedelay/`): two tubes, 16 ms on the left and 14 ms on the right, the tube's
+colour (Color, Coils), Decay that can never run away. **Pan is the side signal: the two sides together are the same sound at any pan** (a check).
+`analogdelay` went to "Kept" with it (a stomp box: chains only).
 `GIGRIG_EFFECT=<id>` with `GIGRIG_SELFTEST_ONLY=effects` runs one effect's checks alone.
 **The saturator** (28 Dec 2026, Tom: one effect with many kinds of saturation, not one copied box; `docs/effects.md`, "The saturator"; **not heard by Tom until he says so**):
 effect `sat` (`src/effects/sat/`), up to three bands (`bands`, `xlo`, `xhi`), each with a Type (Tape, Tube, Trans, Solid, Diode, Master, Fold: **only add at the end**) and three

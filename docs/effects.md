@@ -1114,6 +1114,40 @@ Its own checks (`DrumEchoChecks.cpp`): where the four heads sit, the twelve plac
 Rep from one echo to singing by itself at 9, Swell, the sound untouched at Volume 0 and Mix 0, the tone knob, the
 drum's weight, Sync, wear and Input Control, and Width. It uses about 1% of a block (budget 6%).
 
+### The tube doubler (`tubedelay`)
+
+The acoustic delay of 1971: its two delays are two coils of plastic tube with a small speaker at one end and a
+microphone capsule at the other, so the sound really travels down the tube. The hardware has almost no controls (its
+delays are fixed at 16 and 14 ms), so the control names here are those of its well-known plug-in copy, whose manual
+works as the guide. **Not heard by Tom until he says so.**
+
+What it is for: thickening and widening a voice or a guitar. Delay A (16 ms) starts on the left and delay B (14 ms)
+on the right. That is short enough to give no flam, and because Pan is carried as a side signal a mono output plays
+both delays at their own levels wherever the pans are.
+
+| Control | What it does |
+|---|---|
+| **Delay A**, **Delay B** | 5 ms to 2.5 s (the plug-in's range). 16 and 14 ms are the hardware's. A new time fades across, it never slides. |
+| **Decay A**, **Decay B** | Feeds a delay back to itself. 0 is one repeat. It can never run away: the more the tube lifts, the less Decay sends round. |
+| **Pan A**, **Pan B** | Where each delay sits. |
+| **Echo Volume A**, **Echo Volume B** | Each delay's level: 0 off, 7 as it went in, 10 about 10 dB up. |
+| **HP Filter** | Cuts lows going into both delays (20 Hz is as good as out). |
+| **Treble**, **Bass** | Cut and boost, 12 dB either way, on the delayed sound only. |
+| **Coils** | 1: one tube. 2: both tubes joined end to end, duller, with a second lump lower down. |
+| **Color** | A: the hardware's own nasal lift at about 1.5 kHz. B: the plug-in's leveled tube, flatter, which lets Decay run longer. |
+| **Send** | Off: nothing new goes into the delays; what is in them plays out. |
+| **Sync**, **Div A**, **Div B**, **Mix** | Ours, on the plain strip under the face: each delay on its own note value. |
+
+Left out: the plug-in's Gain (it works on the dry sound too, which the rig always passes untouched) and Wet Solo (Mix,
+and a mixer slot, do that job).
+
+Its own checks (`TubeDelayChecks.cpp`): the hardware's two times, the tube's colour in figures, Decay dying away in
+every Color and Coils setting, the pans (the two sides together are the same at any pan), Send, the filters, a change
+of time with no click, and Sync. About 1% of a block.
+
+**When this landed the plain `analogdelay` went to "Kept"**: every act and song that names it still loads it; it is no
+longer offered in a mixer slot's Type list (it is a stomp box: it stays in Add effect for the chains).
+
 ## Split and Join: a DI side and an amp side (27 December 2026)
 
 Tom's bass sound (round 6, file 5 of the listening pages): the bass goes two ways, a clean DI with a touch of chorus and

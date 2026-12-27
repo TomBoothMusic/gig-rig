@@ -646,6 +646,18 @@ p.circle(160, 40, 4, 0x2a2c30)
 p.lamp(160, 18, 2.2)
 
 
+p = picture("tubedelay", 190, 80, "Tube doubler: a slate blue studio unit with a meter, two rows of small knobs and a coil of tube")
+p.rack(190, 80, 0x3c4a5a)
+p.vu(22, 24, 34, 26)
+for i in range(4):
+    p.knob(72 + i * 18, 28, 5.5, 0x17181b, -40 + 25 * i)
+    p.knob(72 + i * 18, 54, 5.5, 0x17181b, 30 - 25 * i)
+p.circle(160, 40, 15, 0xd9c9a0)
+p.circle(160, 40, 11, 0x3c4a5a)
+p.circle(160, 40, 8, 0xd9c9a0)
+p.circle(160, 40, 4, 0x3c4a5a)
+p.lamp(146, 18, 2.2)
+
 def main():
     ids = [p.id for p in PICTURES]
     assert len(ids) == len(set(ids)), "two pictures with one id"

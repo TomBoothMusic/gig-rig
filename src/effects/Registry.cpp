@@ -34,6 +34,7 @@
 #include "tapeecho/TapeEcho.h"
 #include "delayproc/DelayProcessor.h"
 #include "drumecho/DrumEcho.h"
+#include "tubedelay/TubeDelay.h"
 #include "univibe/UniVibe.h"
 #include "bluesdriver/BluesDriver.h"
 #include "boost/CleanBoost.h"
@@ -68,6 +69,7 @@ void delayChecks (const std::string& id, const Check&);
 void tapeEchoChecks (const Check&);
 void delayProcessorChecks (const Check&);
 void drumEchoChecks (const Check&);
+void tubeDelayChecks (const Check&);
 void tremoloChecks (const Check&);
 void springChecks (const Check&);
 void modulationChecks (const std::string& id, const Check&);
@@ -115,7 +117,7 @@ const std::vector<EffectType>& effectTypes()
         { "amp",      "Amp model (NAM)",     "Amp",   "An amp and its cab from a capture: Tom's Dream '65 settings, or any .nam model in Documents\\GigRig\\Amp models.",
           [] { return std::make_unique<NamAmp>(); }, ampChecks },
         { "analogdelay",  "Analog delay",          "Time", "Short, warm bucket-brigade echo for slapback: each repeat darker and a little dirty. Not synced (DM-2 / Carbon Copy).",
-          [] { return std::make_unique<AnalogDelay>(); }, [] (const Check& c) { delayChecks ("analogdelay", c); }, "Delay" },
+          [] { return std::make_unique<AnalogDelay>(); }, [] (const Check& c) { delayChecks ("analogdelay", c); }, "Kept" },
         { "digitaldelay", "Digital delay",         "Time", "Clean echo with a touch of chorus on the repeats; follows the song's tempo in note values, or its own time.",
           [] { return std::make_unique<DigitalDelay>(); }, [] (const Check& c) { delayChecks ("digitaldelay", c); }, "Kept" },      // off the mixer's list since the dynamic digital delay (Tom, 28 Dec 2026); older acts and songs with it in a slot still load
         { "tapedelay",    "Tape delay",            "Time", "Tape echo (Space Echo / Echoplex): wow, flutter and darkening, saturating repeats. Lovely on vocals.",
@@ -183,6 +185,8 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<DelayProcessor>(); }, delayProcessorChecks, "Delay" },
         { "drumecho",    "Drum echo", "Time", "The valve echo of the 1960s that records on a spinning steel drum: four playback heads a quarter turn apart, a twelve-place Switch that picks them, and Echo, Rep and Swell, where the echoes pile into something near a reverb.",
           [] { return std::make_unique<DrumEcho>(); }, drumEchoChecks, "Delay" },
+        { "tubedelay",   "Tube doubler", "Time", "The acoustic delay of 1971: two coils of tube with a speaker at one end and a microphone at the other, 16 and 14 ms, one left and one right. It thickens and widens a voice or a guitar without a flam, and the tube gives it its nasal colour.",
+          [] { return std::make_unique<TubeDelay>(); }, tubeDelayChecks, "Delay" },
         // Split and Join (27 Dec 2026, Tom's DI and amp blend): three blocks that mark two sides of a chain.
         { "split",    "Split (DI side)", "Utility", "Starts two sides: the effects after it, up to Amp side, are the DI side. Join blends them back.",
           [] { return std::make_unique<SplitStart>(); }, {} },

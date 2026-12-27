@@ -815,6 +815,14 @@ const FACES =
                        BOX ('dsec', ROW (K ('input', 'M', 'Input Control'), K ('swell', 'M', 'Length of Swell'), K ('volume', 'M', 'Volume'), K ('tone', 'M', 'Bass/Treble', { marks: [{ f: 0, t: 'BASS' }, { f: 1, t: 'TREBLE' }] }))),
                        BOX ('dsec', ROW (K ('selector', 'M', 'Selector', { w: 'rot', ring: true }), K ('switch', 'L', 'Switch', { w: 'rot', ring: true }), PWR ('lit', 'ON')))],
                       [BOX ('plus', K ('time', 'S', 'Delay'), K ('follow', 'S', 'Sync', { w: 'lit' }), K ('division', 'S', 'Div', { w: 'lcd' }), K ('drum', 'S', 'Drum', { w: 'btns' }), K ('width', 'S', 'Width'), K ('mix', 'S', 'Mix'))]] },
+    // The tube doubler (28 Dec 2026): the hardware has almost no controls (its two delays are fixed), so the face follows its
+    // well-known plug-in copy: a slate panel, the meter, a row for each delay, the tone and tube switches; ours on the strip under it.
+    tubedelay: { kind: 'rack', cls: 'f-dyn f-cube', knob: 'chicken', title: 'TUBE DOUBLER', sub: 'acoustic delay line', m: { k: 'rack', n: ['delaya', 'delayb', 'decaya'], win: 'vu-left' },
+                 lay: [[BOX ('dsec', TITLE, VU ('amber', 'LEVEL'), ROW (K ('send', 'S', 'Send', { w: 'lit' }), PWR ('lit', 'POWER'))),
+                        BOX ('dsec', X ('sec', 'A'), ROW (K ('delaya', 'M', 'Delay A'), K ('decaya', 'M', 'Decay A'), K ('pana', 'M', 'Pan A', { marks: [{ f: 0, t: 'L' }, { f: 0.5, t: 'C' }, { f: 1, t: 'R' }] }), K ('vola', 'M', 'Echo Volume A')),
+                                    X ('sec', 'B'), ROW (K ('delayb', 'M', 'Delay B'), K ('decayb', 'M', 'Decay B'), K ('panb', 'M', 'Pan B', { marks: [{ f: 0, t: 'L' }, { f: 0.5, t: 'C' }, { f: 1, t: 'R' }] }), K ('volb', 'M', 'Echo Volume B'))),
+                        BOX ('dsec', ROW (K ('hpf', 'M', 'HP Filter'), K ('treble', 'M', 'Treble'), K ('bass', 'M', 'Bass')), ROW (K ('coils', 'S', 'Coils', { w: 'btns' }), K ('color', 'S', 'Color', { w: 'btns' })))],
+                       [BOX ('plus', K ('follow', 'S', 'Sync', { w: 'lit' }), K ('diva', 'S', 'Div A', { w: 'lcd' }), K ('divb', 'S', 'Div B', { w: 'lcd' }), K ('mix', 'S', 'Mix'))]] },
     digitaldelay: { kind: 'stomp', cls: 'f-dd', knob: 'chicken', title: 'Digital Delay', sub: 'with modulation', foot: 'none', wide: true, under: true, m: { k: 'box', n: ['division', 'time', 'feedback', 'mix'] },
                     lay: [[BRAND],
                           [BOX ('strip', NAME, ROW (K ('division', 'M', 'Mode', { w: 'rot', short: (c) => c.replace ('Dotted ', '').replace (' triplet', 'T') + (/Dotted/.test (c) ? '.' : '') }),
