@@ -665,6 +665,18 @@ rig (3 minutes, raw input on socket 8); it was measured on the rig with `tools/t
   Tone now glides to a new setting over about 10 ms inside the chord bass (the Bass9 copy's own code untouched): its
   tone filter steps when the knob jumps, and with this round's quieter note starts that step sat just over the
   standard click check. Not heard by Tom on speakers until he says so (his phone has no low end).
+  Heard by Tom on car speakers, 27 Dec 2026: "a fairly significant improvement again"; the delay still noticeable.
+  **Swell** (Tom, 27 Dec 2026, after hearing 0, 40 and 80 ms on his fast strums and Travis picking; id `swell`, ms,
+  0 to 150, starts at **40**, "the best all-rounder"): each new bass note (a new note taken, or the held one struck
+  again, `LowestNote::noteBeganAt`) dips out in 3 ms and swells back in along an S-shaped rise over Swell ms, like a
+  bass ducked by a kick compressor. A late note then joins softly instead of plucking out of time; in Travis picking
+  the bass no longer plucks between the guitar's notes. 80 ms pumped nicely in places but was too slow for anything
+  fast. **Swell 0 is the plucked start of before, sample for sample** (a check), and it never changes which note is
+  followed. The rise is fixed when the note begins, so turning the knob never jumps the level.
+  Not built, studied and parked (27 Dec 2026, W1 `~/claude-checks/chordbass-26dec/study-fine/`): a quicker note
+  reading by a 40 ms linear-prediction fit of 60 to 180 Hz. It halves the median wait but on Tom's guitar a strum
+  often holds a short, real, louder note that is not the bass note (his B to F#: the open G# string loudest for
+  0.3 s, the F# unheard under it), so every version played more wrong first notes than build 698.
 
 **The take bench** (`tools/take_bench`, 25 December 2026): `build.sh` builds it with g++ alone, so it runs on the
 rig computer, which has no cmake. `bench chord <raw.wav> id=value ...` lists every note the finder takes and its

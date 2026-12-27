@@ -32,12 +32,27 @@ ChordBass::ChordBass()
     // Fifth round (26 Dec 2026): 0 is the effect as it was before it. It starts at 8 (Tom, 26 Dec 2026, after
     // hearing 8 on his chord take), so a song or preset with no change= line gets 8.
     pChange = addParam ("change", "Change", "", 0.0f, 10.0f, 8.0f);
+    // Sixth round, second half (27 Dec 2026): 0 is the effect as it was before it. It starts at 40 ms (Tom, 27 Dec
+    // 2026, after hearing 0, 40 and 80 ms on his fast strums and Travis picking: "the best all-rounder").
+    pSwell = addParam ("swell", "Swell", "ms", 0.0f, 150.0f, 40.0f);
+}
+
+float ChordBass::swellGainAt (int pos, int dip, int rise) const noexcept
+{
+    if (pos < dip)
+        return swellFrom * (1.0f - (float) pos / (float) dip);
+    const int t = pos - dip;
+    if (t >= rise)
+        return 1.0f;
+    return 0.5f - 0.5f * std::cos (3.14159265f * (float) t / (float) rise);
 }
 
 void ChordBass::onPrepare (double sampleRate, int)
 {
     rate = sampleRate;
     toneNow = -1.0f;
+    swellAt = -1;
+    swellFrom = swellGain = 1.0f;
     lowest.prepare (sampleRate);
     machine.prepare (sampleRate);
 }
@@ -45,6 +60,8 @@ void ChordBass::onPrepare (double sampleRate, int)
 void ChordBass::onReset() noexcept
 {
     toneNow = -1.0f;
+    swellAt = -1;
+    swellFrom = swellGain = 1.0f;
     lowest.reset();
     machine.reset();
 }
@@ -92,6 +109,33 @@ void ChordBass::processChunk (float* const* ch, int numCh, int n) noexcept
         const int now = std::min (n - done, (int) scratch.size());
         lowest.process (ch[0] + done, scratch.data(), now);
         machine.process (scratch.data(), ch[0] + done, now);
+
+        // Swell: each new note dips out in 3 ms and comes back in along an S-shaped rise. At 0 nothing here runs.
+        const float swellMs = value (pSwell);
+        if (swellMs > 0.0f || swellAt >= 0)
+        {
+            const int dip = std::max (1, (int) (0.003 * rate));
+            const int began = swellMs > 0.0f ? lowest.noteBeganAt() : -1;
+            float* out = ch[0] + done;
+            for (int i = 0; i < now; ++i)
+            {
+                if (i == began)
+                {
+                    swellFrom = swellGain;
+                    swellAt = 0;
+                    swellRise = std::max (1, (int) (0.001 * swellMs * rate));   // kept for this note, so a turn of the knob never jumps it
+                }
+                if (swellAt >= 0)
+                {
+                    swellGain = swellGainAt (swellAt, dip, swellRise);
+                    if (swellGain >= 1.0f && swellAt >= dip)
+                        swellAt = -1;
+                    else
+                        ++swellAt;
+                }
+                out[i] *= swellGain;
+            }
+        }
     }
 
     followed.store ((float) lowest.noteHz(), std::memory_order_relaxed);
