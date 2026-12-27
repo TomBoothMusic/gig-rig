@@ -111,7 +111,7 @@ with his names in the project files, `switch-screens/gear-pictures-2026-12-17.pn
   eight shapes, with every number exact, so a sent picture is drawn dot for dot as the app draws it (a check). A sent
   picture is drawn in place of the controller's own copy of the same number, and a number it has no copy of is drawn
   from what was sent. The store has room for 3,072 shapes (the 45 pictures take 1,097) and is lost at power-off.
-  If three rounds in a row get no picture across, the app stops sending and the report says so (unplug and plug in again).
+  If eight rounds in a row get no picture across (three until 27 Dec 2026: the biggest picture comes in seven pieces, and on a lead losing one piece in eight it gets across whole only two rounds in five), the app stops sending and the report says so (unplug and plug in again).
   A check plays a lead that loses one piece in eight: every picture still gets across.
   The report's Switch screens part has a **Gear pictures:** line.
 - **A controller program from before that** (build 511 and older) keeps its own built-in pictures and is sent none:

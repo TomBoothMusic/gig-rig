@@ -35,7 +35,7 @@ namespace
         { "eq", pedalSliders, 0xc9d2d8 }, { "gate", pedalStomp, 0x6b7480 },
         { "bd", pedalStomp, 0x2f6fd0 }, { "klon", pedalStomp, 0xb89b4a }, { "ts", pedalStomp, 0x3fa35a }, { "marshall", pedalStomp, 0x26262a },
         { "fuzz", pedalStomp, 0xb23a2e }, { "boost", pedalStomp, 0xe6e6e2 }, { "bass9", pedalStomp, 0x1c1c1f }, { "chordbass", pedalStomp, 0x1c1c1f }, { "noisesnare", pedalStomp, 0xcfd3d6 },
-        { "hall", pedalRack, 0x1d2a44 }, { "studiodelay", pedalRack, 0x2b2d31 }, { "dyndelay", pedalRack, 0x131416 },
+        { "hall", pedalRack, 0x1d2a44 }, { "studiodelay", pedalRack, 0x2b2d31 }, { "classicverb", pedalRack, 0xd9d4c6 }, { "dyndelay", pedalRack, 0x131416 },
         { "amp", pedalAmp, 0x20201f },
         { "wah", pedalRocker, 0x1b1b1d }, { "whammy", pedalRocker, 0xb3202a }, { "volume", pedalRocker, 0x5a6068 },
         { "flanger", pedalStomp, 0x7d4bc2 }, { "chorus", pedalStomp, 0x5db6e8 }, { "vibrato", pedalStomp, 0x2aa39a }, { "univibe", pedalStomp, 0x3b3f46 },
@@ -874,7 +874,9 @@ void SwitchScreens::sendPictures (uint8_t* body, juce::uint32 time)
     // picture changed in a new app reaches a controller that stayed switched on), then only the pictures it says it is
     // missing, each round judged on an answer that came well after the last one went out. The first try on the bench
     // (17 Dec 2026) kept 24 of 45 sent at once, so a lead that loses pieces is expected: the rounds carry on while each
-    // one gets more pictures across, and stop after three in a row that get none.
+    // one gets more pictures across, and stop after eight in a row that get none. (Three until 27 Dec 2026: the biggest
+    // picture, seven pieces, gets across whole on such a lead only two rounds in five, so three empty rounds could stop
+    // the app one picture short.)
     if (! picturesOwed)
     {
         const bool firstRound = pictureSets == 0;
@@ -895,7 +897,7 @@ void SwitchScreens::sendPictures (uint8_t* body, juce::uint32 time)
             if (s.pictures > pictureBest)
                 pictureStreak = 0;          // the last round got more across: keep going
 
-            if (pictureStreak >= 3)
+            if (pictureStreak >= 8)
             {
                 pictureGiveUp = true;       // said in the report: never a flood down the lead
                 return;
@@ -976,7 +978,7 @@ juce::String SwitchScreens::picturesLine() const
     t << ").";
 
     if (pictureGiveUp)
-        t << " The app stopped sending after three rounds that got no picture across: unplug the controller and plug it in again.";
+        t << " The app stopped sending after eight rounds that got no picture across: unplug the controller and plug it in again.";
 
     return t;
 }

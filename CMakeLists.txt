@@ -254,6 +254,8 @@ target_sources(GigRig PRIVATE
     src/effects/room/RoomReverb.cpp
     src/effects/hall/HallReverb.cpp
     src/effects/hall/HallChecks.cpp
+    src/effects/classicverb/ClassicReverb.cpp
+    src/effects/classicverb/ClassicChecks.cpp
     src/effects/studiodelay/StudioDelay.cpp
     src/effects/studiodelay/StudioDelayChecks.cpp
     src/effects/dyndelay/DynDelay.cpp

@@ -315,7 +315,7 @@ const icons = {
 
 const typeIcon = { gate: 'gate', enhancer: 'enhancer', warmth: 'warmth', mixeq: 'eq', peq: 'eq', eq: 'eq', mixcomp: 'comp', comp: 'comp', la2a: 'comp', buscomp: 'comp',
                    limiter: 'limiter', notches: 'notch', tape: 'tape', linedelay: 'delay', digitaldelay: 'delay', tapedelay: 'delay', analogdelay: 'delay',
-                   plate: 'reverb', room: 'reverb', spring: 'reverb', hall: 'reverb', studiodelay: 'delay', dyndelay: 'delay' };
+                   plate: 'reverb', room: 'reverb', spring: 'reverb', hall: 'reverb', studiodelay: 'delay', classicverb: 'reverb', dyndelay: 'delay' };
 
 const icon = (name) =>
 {
@@ -435,7 +435,7 @@ const pedalLook = {
     eq: { k: 'sliders', c: '#c9d2d8' }, gate: { k: 'stomp', c: '#e4e6e4' },
     bd: { k: 'stomp', c: '#2f6fd0' }, klon: { k: 'stomp', c: '#b89b4a' }, ts: { k: 'stomp', c: '#3fa35a' }, marshall: { k: 'stomp', c: '#d9b24a' },
     fuzz: { k: 'stomp', c: '#b23a2e' }, boost: { k: 'stomp', c: '#e6e6e2' }, bass9: { k: 'stomp', c: '#c4c8cc' }, chordbass: { k: 'stomp', c: '#c4c8cc' }, noisesnare: { k: 'stomp', c: '#cfd3d6' },
-    hall: { k: 'rack', c: '#1d2a44' }, studiodelay: { k: 'rack', c: '#2b2d31' }, dyndelay: { k: 'rack', c: '#131416' },
+    hall: { k: 'rack', c: '#1d2a44' }, studiodelay: { k: 'rack', c: '#2b2d31' }, classicverb: { k: 'rack', c: '#d9d4c6' }, dyndelay: { k: 'rack', c: '#131416' },
     amp: { k: 'amp', c: '#20201f' },
     wah: { k: 'rocker', c: '#1b1b1d' }, whammy: { k: 'rocker', c: '#b3202a' }, volume: { k: 'rocker', c: '#5a6068' },
     flanger: { k: 'stomp', c: '#7d4bc2' }, chorus: { k: 'stomp', c: '#5db6e8' }, vibrato: { k: 'stomp', c: '#2aa39a' }, univibe: { k: 'stomp', c: '#3b3f46' },
@@ -1155,10 +1155,10 @@ function channelItems (c)
     LPF that were once a filters block of their own), the effect itself, then where it is sent, as upright faders like a channel's. */
 /** The reverbs and delays a mixer effect may be, in the rig's order (mixerFxChoices in src/Mixer.cpp: keep the two in step).
     The hall and the studio delay were added 18 Dec 2026, the fuller ones. */
-GR.mixFxTypes = ['plate', 'room', 'spring', 'digitaldelay', 'tapedelay', 'analogdelay', 'hall', 'studiodelay'];
+GR.mixFxTypes = ['plate', 'room', 'spring', 'digitaldelay', 'tapedelay', 'analogdelay', 'hall', 'studiodelay', 'classicverb'];
 
 /** The row of buttons that picks which reverb or delay a mixer effect is (mix.fx key type). Short names, like a desk's. */
-const fxTypeShort = { plate: 'Plate', room: 'Room', spring: 'Spring', digitaldelay: 'Digital', tapedelay: 'Tape', analogdelay: 'Analog', hall: 'Hall', studiodelay: 'Studio' };
+const fxTypeShort = { plate: 'Plate', room: 'Room', spring: 'Spring', digitaldelay: 'Digital', tapedelay: 'Tape', analogdelay: 'Analog', hall: 'Hall', studiodelay: 'Studio', classicverb: 'Classic' };
 const fxTypeRow = (f, e) =>
 {
     const now = (e.effect[0] || {}).type;
