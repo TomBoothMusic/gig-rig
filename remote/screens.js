@@ -420,7 +420,10 @@ const blockItem = (key, block, o, after) =>
                  // The mixer's EQ is a curve with a point to drag for each band (eq-curve.js); every other block is its sliders.
                  if (block.type === 'mixeq' && GR.eqCurve) return [GR.eqCurve (key, block, o, o.rta), after ? after() : null];
                  GR.ui.open[key] = true;
-                 return [h ('div', { class: 'blocks solo' }, GR.block (key, block, o)), after ? after() : null];
+                 // Drawn as its gear with a strip of added controls under it (gear.js, "add"): what follows the block goes on that strip.
+                 const drawn = GR.block (key, block, o), strip = drawn && drawn.querySelector ? drawn.querySelector ('.gf-added') : null;
+                 if (strip && after) { strip.append (after()); return [h ('div', { class: 'blocks solo' }, drawn)]; }
+                 return [h ('div', { class: 'blocks solo' }, drawn), after ? after() : null];
              } };
 };
 
