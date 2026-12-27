@@ -566,7 +566,7 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                 const bool choice = std::find (mixerFxChoices().begin(), mixerFxChoices().end(), id) != mixerFxChoices().end();
                 offered += slot.isNotEmpty() ? 1 : 0;
                 const auto group = mixerFxGroup (id);
-                wrong += slot.isNotEmpty() != (group == "Reverb" || group == "Delay") || (slot.isNotEmpty() && (! choice || slot != group)) ? 1 : 0;
+                wrong += slot.isNotEmpty() != (group == "Reverb" || group == "Delay" || group == "Mod") || (slot.isNotEmpty() && (! choice || slot != group)) ? 1 : 0;
             }
             bool everyPicked = true;
             for (const auto& id : mixerFxChoices())
@@ -1194,6 +1194,35 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                    "remote: the switch rows are set from the page and the effects take those switches at once; a switch, chain or action that is not there is refused and changes nothing ("
                    + set["error"].toString() + " " + juce::String (a0.sw) + "/" + juce::String (a0.action) + " " + juce::String (a1.sw) + " " + juce::String (rows.size()) + ")");
             rack.takePedal (9, false);
+
+            // The looper's safety check and FX switches by bank (28 Dec 2026): the bank switch given an effect job in Bank 2 only
+            // would go to Bank 2 with no way back. Refused with the pop-up's words, and nothing is set.
+            if (! book.looperIsOff())
+            {
+                std::vector<EffectsRack::PedalAssign> rowsWere;         // the rows the checks after this one lean on
+                for (int i = 0; i < EffectsRack::numPedalAssigns; ++i)
+                    rowsWere.push_back (rack.pedalAssign (i));
+                const auto layoutWas = book.song();
+                const bool wasTried = book.layoutIsTried();
+                cmd ("{\"op\":\"fx.switches\",\"rows\":[]}");
+                SongSetup banks;
+                juce::String ("Two banks").copyToUTF8 (banks.name, sizeof (banks.name) - 1);
+                banks.bank[0][8] = 193;         // the bank switch, in both banks
+                banks.bank[1][8] = 193;
+                book.tryLayout (banks);
+                const auto refused = cmd ("{\"op\":\"fx.switches\",\"rows\":[{\"sw\":8,\"chain\":0,\"action\":1,\"bank\":2}]}");
+                const bool nothingSet = rack.pedalAssign (0).sw == -1;
+                const auto elsewhere = cmd ("{\"op\":\"fx.switches\",\"rows\":[{\"sw\":3,\"chain\":0,\"action\":1,\"bank\":2}]}");
+                const auto bothBanks = cmd ("{\"op\":\"fx.switches\",\"rows\":[{\"sw\":8,\"chain\":0,\"action\":1},{\"sw\":8,\"chain\":0,\"action\":95,\"bank\":2}]}");
+                check (refused["error"].toString().startsWith ("Not allowed:") && refused["error"].toString().contains ("Bank 2") && nothingSet
+                         && fine (elsewhere) && fine (bothBanks),
+                       "remote: an effect job in Bank 2 only on the looper's bank switch is refused (no way back to Bank 1); on another switch, or with the switch held in Bank 1 and free in Bank 2, it is allowed ("
+                         + refused["error"].toString() + ")");
+                if (wasTried)   book.tryLayout (layoutWas);
+                else            cmd ("{\"op\":\"layout.forget\"}");
+                for (int i = 0; i < EffectsRack::numPedalAssigns; ++i)
+                    rack.setPedalAssign (i, rowsWere[(size_t) i]);
+            }
 
             // The BASS switch from the page (18 Dec 2026): set-up, the screen's own button, and its parts of the state.
             {

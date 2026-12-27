@@ -267,12 +267,34 @@ public:
     juce::String pedalUse (int sw) const;
     /** A bit for each pedal switch (0 to 31) whose own looper job never happens because the effects or the BASS switch have it:
         for the looper's safety check (LooperLayout.h, dangers). */
-    juce::uint32 switchesTaken() const
+    juce::uint32 switchesTaken() const      { return switchesTakenIn (0) | switchesTakenIn (1); }      // in either bank
+    /** The same for one looper bank (0 = Bank 1, 1 = Bank 2): what the safety check works from since 28 Dec 2026, because a
+        switch can be the looper's in one bank and an effect's in the other. */
+    juce::uint32 switchesTakenIn (int loopBankNow) const
     {
         juce::uint32 mask = 0;
-        for (int sw = 0; sw < 32; ++sw)      // either bank: the looper's safety check must see every switch the effects may hold
-            if (pedalUseIn (sw, 0).isNotEmpty() || pedalUseIn (sw, 1).isNotEmpty())
+        for (int sw = 0; sw < 32; ++sw)
+            if (pedalUseIn (sw, loopBankNow).isNotEmpty())
                 mask |= 1u << (unsigned) sw;
+        return mask;
+    }
+    /** What switchesTakenIn would say with these rows in place of the rack's own (the effects on, the BASS switch as it is):
+        for judging a change before it is made. */
+    static juce::uint32 switchesTakenBy (const std::vector<PedalAssign>& rows, int loopBankNow) noexcept
+    {
+        juce::uint32 mask = 0;
+        for (int sw = 0; sw < 32; ++sw)
+        {
+            bool own = false, ownActs = false, shared = false;
+            for (const auto& a : rows)
+                if (a.sw == sw)
+                {
+                    if (a.bank == bankOwn)  { own = true; ownActs = ownActs || a.action != actionFree; }
+                    else                    shared = true;
+                }
+            if (loopBankNow == 1 && own ? ownActs : shared)
+                mask |= 1u << (unsigned) sw;
+        }
         return mask;
     }
 

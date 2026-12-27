@@ -325,8 +325,13 @@ left (a ping-pong), further apart the higher Width is.
   second line of repeats turned over at every pass (`src/effects/SideLine.h`), so its repeats go left,
   right, left too. The **Spring** stays mono, like the spring tank in an amp. **With the main mix
   mono, on one socket or on Out 1 + 2, the recording mix still has every effect's full Width.**
-  The chorus and the other effects in an instrument's chain stay mono (chains are one signal up to
-  the looper and the channel strip).
+  The other effects in an instrument's chain stay mono (chains are one signal up to the looper and
+  the channel strip). **The chorus** (Tom, later the same day: "build a width function into the chorus
+  too") has a Width knob and may be put in a mixer effect slot, under the drop-down's **Mod** heading (its line in
+  `src/effects/Registry.cpp` ends with "Mod"; the one stomp box there, because only there is it heard wide): on a
+  send its two voices go one to each side. There the mixer tells it, with the text word `send` that is
+  never saved, to pass its input whole, so the send is its voices alone; in a chain Width changes nothing
+  that is heard and its dry share is as before.
 
 For a developer: chains stay mono. A stereo effect puts the sum of its sides through the chain as
 always and keeps half their difference as a **side signal** (`fx::Effect::side`, `useSide`,

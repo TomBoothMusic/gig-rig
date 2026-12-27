@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <cstdint>
 #include <cstdio>
 #include <random>
@@ -1635,8 +1636,16 @@ void runEffectChecks (const Check& check)
     chainChecks (check);
     listenCutChecks (check);
 
+    // For working on one effect: GIGRIG_EFFECT=<id> runs only that effect's checks (never set by the automatic builds).
+    const char* onlyEnv = std::getenv ("GIGRIG_EFFECT");
+    const std::string onlyId = onlyEnv != nullptr ? onlyEnv : "";
+    const auto wanted = [&onlyId] (const EffectType& t) { return onlyId.empty() || t.id == onlyId; };
+
     for (const auto& t : effectTypes())
     {
+        if (! wanted (t))
+            continue;
+
         standardChecks (t, check);
 
         if (t.extraChecks)
@@ -1645,6 +1654,9 @@ void runEffectChecks (const Check& check)
 
     for (const auto& t : mixerEffectTypes())
     {
+        if (! wanted (t))
+            continue;
+
         standardChecks (t, check);
 
         if (t.extraChecks)

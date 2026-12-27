@@ -4,6 +4,10 @@ comparable to something old school"). It is Barlow Condensed Bold (SIL Open Font
 letters as the footswitch screens, cut down to the characters the page uses and packed into the CSS file, so the
 rig's page needs no internet and no extra file type. Never edit remote/desk-font.css by hand: run this again.
 
+Since 28 Dec 2026 the same file also carries two typefaces for the gear faces' names (Tom: match the text style of the
+real gear): 'GearWide' (Michroma, the wide rounded lettering of the compact pedals) and 'GearScript' (Kaushan Script, the
+brush script on an amp's panel and the vibe unit). Both SIL Open Font Licence, letters and digits only.
+
 Needs Python with fonttools and brotli (pip install fonttools brotli).
 
     python3 tools/make_desk_font.py
@@ -24,25 +28,39 @@ OUT = ROOT / "remote" / "desk-font.css"
 CHARS = [*range(0x20, 0x7F), 0xB0, 0xB7, 0xD7, 0x2013, 0x2018, 0x2019, 0x201C, 0x201D, 0x2039, 0x203A, 0x2212, 0x221E]
 
 
-def main():
-    font = TTFont(FONT)
+# The gear faces' own typefaces: (family name in the CSS, file, who made it). Names are short, so plain ASCII is enough.
+GEAR = [("GearWide", "Michroma-Regular.ttf", "Michroma, (c) The Michroma Project Authors"),
+        ("GearScript", "KaushanScript-Regular.ttf", "Kaushan Script, (c) Pablo Impallari and Igino Marini")]
+
+
+def packed(path, chars):
+    """The font cut down to these characters, as base64 woff2."""
+    font = TTFont(path)
     opts = subset.Options()
     opts.flavor = "woff2"
     opts.layout_features = ["kern", "liga"]
     opts.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14]   # keep the copyright and licence lines inside the font
     opts.notdef_outline = True
     sub = subset.Subsetter(opts)
-    sub.populate(unicodes=CHARS)
+    sub.populate(unicodes=chars)
     sub.subset(font)
     buf = io.BytesIO()
     font.flavor = "woff2"
     font.save(buf)
-    data = base64.b64encode(buf.getvalue()).decode("ascii")
+    return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def main():
+    data = packed(FONT, CHARS)
 
     css = ("/* The mixer's console-look typeface: Barlow Condensed Bold, (c) The Barlow Project Authors, SIL Open Font\n"
            "   Licence 1.1 (tools/fonts/). Made by tools/make_desk_font.py: never edit by hand. Used as 'Desk' in app.css. */\n"
            "@font-face { font-family: 'Desk'; font-weight: 100 900; font-style: normal; font-display: swap;\n"
            "  src: url(data:font/woff2;base64," + data + ") format('woff2'); }\n")
+    for family, name, credit in GEAR:
+        css += (f"/* A gear-face typeface: {credit}, SIL Open Font Licence 1.1 (tools/fonts/). Used as '{family}' in app.css. */\n"
+                f"@font-face {{ font-family: '{family}'; font-weight: 100 900; font-style: normal; font-display: swap;\n"
+                "  src: url(data:font/woff2;base64," + packed(ROOT / "tools" / "fonts" / name, list(range(0x20, 0x7F))) + ") format('woff2'); }\n")
     OUT.write_text(css, encoding="utf-8")
     print(f"Wrote {OUT.relative_to(ROOT)}: {len(css) // 1024} KB")
 

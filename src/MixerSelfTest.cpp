@@ -726,7 +726,7 @@ void runMixerSelfTest (const Check& check)
         // hears the hall reverb and the studio delay different on its two sides; an output that is one signal plays exactly what
         // it played with Width at 0, to the last sample; the two sides of the stereo output together are still the mono effect.
         // Since 27 Dec 2026 the plate, room and the three older delays have Width too; the spring stays mono.
-        const std::vector<const char*> wideTypes { "hall", "studiodelay", "plate", "room", "digitaldelay", "tapedelay", "analogdelay" };
+        const std::vector<const char*> wideTypes { "hall", "studiodelay", "plate", "room", "digitaldelay", "tapedelay", "analogdelay", "chorus" };
         {
             juce::StringArray wrong;
             juce::String said;
@@ -770,7 +770,7 @@ void runMixerSelfTest (const Check& check)
                      << ", and together are within " << juce::String (sumGap * 1.0e6, 2) << " millionths of full level of the mono effect";
             }
 
-            check (wrong.isEmpty(), "mixer: with Width up a stereo main mix hears each of the " + juce::String (wideTypes.size()) + " reverbs and delays with a Width in stereo, while a mono wedge and a mono main mix play exactly what they play at Width 0 ("
+            check (wrong.isEmpty(), "mixer: with Width up a stereo main mix hears each of the " + juce::String (wideTypes.size()) + " reverbs, delays and the chorus with a Width in stereo, while a mono wedge and a mono main mix play exactly what they play at Width 0 ("
                                     + said + ")" + (wrong.isEmpty() ? juce::String() : ": WRONG for " + wrong.joinIntoString (", ")));
         }
 
@@ -1330,18 +1330,19 @@ void runMixerSelfTest (const Check& check)
                    "effect slots: a fresh rig's four mixer effects are plain slots, FX 1 to FX 4 with no colour, and the EQ in front of each starts flat (every setting where the EQ itself starts, no cuts)");
 
             // Every reverb and delay, and nothing else: the list is made from the effects list's own word for each.
-            int reverbs = 0, delays = 0, kept = 0, wrong = 0;
+            int reverbs = 0, delays = 0, mods = 0, kept = 0, wrong = 0;
             bool reverbsFirst = true;
             for (const auto& t : fx::effectTypes())
             {
                 const bool offered = std::find (mixerFxChoices().begin(), mixerFxChoices().end(), t.id) != mixerFxChoices().end();
-                wrong += offered != ! t.mixerSlot.empty() || (offered && t.mixerSlot != "Reverb" && t.mixerSlot != "Delay" && t.mixerSlot != "Kept") ? 1 : 0;
+                wrong += offered != ! t.mixerSlot.empty() || (offered && t.mixerSlot != "Reverb" && t.mixerSlot != "Delay" && t.mixerSlot != "Mod" && t.mixerSlot != "Kept") ? 1 : 0;
             }
             for (const auto& id : mixerFxChoices())
             {
                 const auto group = mixerFxGroup (id);
                 reverbs += group == "Reverb" ? 1 : 0;
                 delays += group == "Delay" ? 1 : 0;
+                mods += group == "Mod" ? 1 : 0;
                 kept += group == "Kept" ? 1 : 0;
                 reverbsFirst = reverbsFirst && (group == "Reverb" ? delays == 0 : true) && (group == "Kept" || kept == 0);
             }
@@ -1351,9 +1352,9 @@ void runMixerSelfTest (const Check& check)
             sprung.loadStateText ("[fx 1]\nname=Old spring\non=1\n[fx 1 effect]\n" + juce::String (fx::ChainModel { { { "spring", true, { { "reverb", 7.0f } }, {} } } }.toText()));
             const bool springLoads = sprung.setup().fx[0].effect.slots.size() == 1 && sprung.setup().fx[0].effect.slots[0].type == "spring"
                                        && sprung.setup().fx[0].effect.slots[0].param ("reverb", 0.0f) == 7.0f;
-            check (wrong == 0 && reverbs >= 3 && delays >= 4 && reverbs + delays + kept == (int) mixerFxChoices().size() && reverbsFirst && mixerFxGroup ("klon").isEmpty()
+            check (wrong == 0 && reverbs >= 3 && delays >= 4 && reverbs + delays + mods + kept == (int) mixerFxChoices().size() && reverbsFirst && mixerFxGroup ("klon").isEmpty()
                      && has ("plate") && has ("room") && has ("hall") && has ("digitaldelay") && has ("tapedelay") && has ("analogdelay") && has ("studiodelay")
-                     && has ("spring") && mixerFxGroup ("spring") == "Kept" && springLoads,
+                     && has ("chorus") && mixerFxGroup ("chorus") == "Mod" && has ("spring") && mixerFxGroup ("spring") == "Kept" && springLoads,
                    "effect slots: a slot is offered every studio reverb and delay on the effects list and nothing else (" + juce::String (reverbs) + " reverbs, " + juce::String (delays)
                    + " delays), each known by the word on its own line of the effects list; the spring reverb is not offered, and an act saved with it in a slot still loads with it");
 

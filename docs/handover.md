@@ -385,6 +385,14 @@ W1; the code is in `~/gig-rig-code` there. This is how every build since 10 Dec 
 - To see a change, open `remote/index.html` with its demo in the pre-installed browser and take
   a screenshot at 1024 x 640 (the board) and at a phone's size. The demo is never evidence about
   sound or timing.
+- **Run the robot after any change to `remote/*.js`** (28 Dec 2026): `tools/page_crawl.js` opens every screen of the
+  demo, presses every button on it and every button of any window that opens, and lists every error and any press that
+  freezes the page (its top lines say how to run it; about four minutes a screen size). It is not in CI yet.
+- **A drawing must never start a request whose answer draws again, unless the answer is new.** `GR.render` runs the live
+  tick, and a screen's live tick may ask the rig for something (the Book screen asks for the chart when the live line names
+  another song). The Book screen went round and round that way for as long as the live line was a moment behind the rig,
+  a request and a whole drawing each time; in the demo, which answers at once, the page froze for good (found by the
+  robot, 28 Dec 2026). `loadChart` in `remote/book.js` now draws only when the chart it got is not the one it had.
 
 ## Adding an effect without risking a gig
 
@@ -520,6 +528,14 @@ parts; whether the W1's Claude link is switched off at gigs.
 bigger than a tweak: tell him so plainly first (below, "If you are short on usage").
 
 ### Each piece of work, newest first
+
+**28 Dec 2026, the review of everything since build 615 (Fable; merged by Claude, untried by Tom):** the whole self-test
+under the sound thread's watch and under the memory fault detectors found nothing. Found and mended: the looper's safety
+check is now told which switches the effects hold bank by bank (an effect job in Bank 2 only on the bank switch was
+allowed, and left no way back; `docs/remote.md`, "The looper's safety check"); the Book screen no longer asks for the chart
+round and round after a song is picked (section 8); the install check says why nginx would not start and no longer
+leaves the https door half put in (PR 296). New tools: `tools/page_crawl.js` (section 8), self-test part `effects`
+(`GIGRIG_SELFTEST_ONLY=effects`, and `GIGRIG_EFFECT=<id>` for one effect's own checks).
 
 **22 to 24 Dec 2026 (bulk mode, merged by Claude, untried by Tom unless said):** build 640 moved the board's pins for the
 three boards (switches 8 and 16 straight to the Teensy, never the MCP23017's GPA7 or GPB7, which may not be inputs);

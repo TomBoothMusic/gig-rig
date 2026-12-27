@@ -97,7 +97,7 @@ juce::String runSelfTest (bool& passed)
     };
 
     // For working on one part without waiting for the rest (never used by the automatic builds):
-    // GIGRIG_SELFTEST_ONLY=break runs only that part's checks. Parts: break, pedal, tuner, remote, looper, feet, hands, setlist, stomps, race, mixer, recordings, songs, screens, kick, lock, board, backup, pages, book, recover, bringup, bright, spare, gain, inputs.
+    // GIGRIG_SELFTEST_ONLY=break runs only that part's checks. Parts: break, pedal, tuner, remote, looper, feet, hands, setlist, stomps, race, mixer, recordings, songs, screens, kick, lock, board, backup, pages, book, recover, bringup, bright, spare, gain, inputs, effects.
     if (const auto only = juce::SystemStats::getEnvironmentVariable ("GIGRIG_SELFTEST_ONLY", {}); only.isNotEmpty())
     {
         if (only == "break")        runBreakMusicSelfTest (check);
@@ -128,6 +128,7 @@ juce::String runSelfTest (bool& passed)
         else if (only == "stomps")  runStompsSelfTest (check);
         else if (only == "race")    runRaceSelfTest (check);
         else if (only.startsWith ("effect:")) fx::runEffectChecksFor (only.fromFirstOccurrenceOf (":", false, false).toStdString(), [&check] (bool ok, const std::string& what) { check (ok, "effects: " + juce::String (what)); });
+        else if (only == "effects") runEffectsSelfTest (check);     // GIGRIG_EFFECT=<id> narrows it to one effect's own checks
         else if (only == "ampbench")
         {
             // A developer's measuring tool, not a check (10 Dec 2026, the W1's uneven Electric chain): the amp model's

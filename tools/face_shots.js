@@ -92,10 +92,18 @@ const lookAtFace = () =>
         const check = async (name) =>
         {
             if (! wanted (name)) return;
-            await page.waitForTimeout (60);
+            await page.waitForTimeout (200);       // long enough for a slow computer to draw the face that was asked for
             report.push (vp + ' ' + name + ': ' + (await page.evaluate (lookAtFace)).join (' | '));
-            const el = await page.$ ('.gface');
-            if (el) await el.screenshot ({ path: `${out}/${name}.${vp}.png` }); else await page.screenshot ({ path: `${out}/${name}.${vp}.png` });
+            for (let go = 0; ; go++)          // the page may draw itself again between finding the face and photographing it: try again
+            {
+                try
+                {
+                    const el = await page.$ ('.gface');
+                    if (el) await el.screenshot ({ path: `${out}/${name}.${vp}.png`, timeout: 5000 }); else await page.screenshot ({ path: `${out}/${name}.${vp}.png` });
+                    break;
+                }
+                catch (e) { if (go >= 4) throw e; }
+            }
         };
 
         // The Effects screen: every type that has a face, alone in the first chain.
