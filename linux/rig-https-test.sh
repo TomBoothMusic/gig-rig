@@ -44,7 +44,9 @@ EOF
 cat > "$BIN/systemctl" << 'EOF'
 #!/usr/bin/env bash
 echo "systemctl $*" >> "$FAKE/calls"
-[ "$1" = is-active ] && exit 0
+if [ "$1" = is-active ]; then [ -f "$FAKE/nginx-stopped" ] && exit 3; exit 0; fi
+# A port already taken: nginx reads the set-up well and then will not start (or reload) with the rig's doors in it.
+case "$1" in start|reload) [ -f "$FAKE/port-taken" ] && [ -e "$GIGRIG_HTTPS_ROOT/etc/nginx/sites-enabled/gigrig-https" ] && exit 1 ;; esac
 exit 0
 EOF
 cat > "$BIN/apt-get" << 'EOF'
@@ -115,6 +117,25 @@ check "rule 5: setup says so when nginx refuses"          '! run setup'
 check "... and leaves no door open and nginx's own page back" \
       '[ ! -e "$R/etc/nginx/sites-enabled/gigrig-https" ] && [ -L "$R/etc/nginx/sites-enabled/default" ]'
 rm -f "$FAKE/nginx-refuses"
+
+# ---- rule 5: a set-up nginx reads but will not start with (a port already taken) is taken back out too ----
+touch "$FAKE/port-taken" "$FAKE/nginx-stopped"
+check "rule 5: setup says so when nginx will not start (a port already taken)" \
+      '! run setup && grep -q "would not start" "$WORK/out.txt" && grep -q "nothing is left half done" "$WORK/out.txt"'
+check "... and leaves no door open and nginx's own page back" \
+      '[ ! -e "$R/etc/nginx/sites-enabled/gigrig-https" ] && [ -L "$R/etc/nginx/sites-enabled/default" ]'
+rm -f "$FAKE/nginx-stopped"
+run setup || true
+check "... and with nginx already running it is the same (a reload that fails)" \
+      '[ ! -e "$R/etc/nginx/sites-enabled/gigrig-https" ] && [ -L "$R/etc/nginx/sites-enabled/default" ]'
+rm -f "$FAKE/port-taken"
+run setup
+touch "$FAKE/port-taken"
+printf '192.168.7.7\n' > "$FAKE/addrs"
+check "a renewed certificate nginx will not take leaves the doors open, and says so" \
+      '! run renew && grep -q "doors stay open" "$WORK/out.txt" && [ -L "$R/etc/nginx/sites-enabled/gigrig-https" ]'
+rm -f "$FAKE/port-taken"
+"$SCRIPT" remove > /dev/null 2>&1
 
 # ---- the way back ----
 run setup
