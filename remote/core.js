@@ -1481,17 +1481,53 @@ async function loop()
         reloadIfNewBuild();
 
         if (failures > 0 || GR.lost) { failures = 0; GR.lost = false; banner(); }
+        if (GR.state) splashDone();
         if (changed) GR.render();
         else if (GR.state) liveTick();
     }
     catch (e)
     {
         if (failures === 0) console.warn ('GigRig remote:', e);
-        if (++failures >= 6 && ! GR.lost) { GR.lost = true; banner(); if (GR.live) liveTick(); }
+        if (++failures >= 6 && ! GR.lost) { GR.lost = true; banner(); splashDone (true); if (GR.live) liveTick(); }
     }
 
     // The news ten times a second or so; twice as often while a Fast live picture is on the screen (remote/eq-curve.js).
     setTimeout (loop, document.hidden ? 1000 : performance.now() < (GR.liveQuickUntil || 0) ? 60 : GR.demo ? 80 : 120);
+}
+
+// The loading screen (index.html's #splash, 27 Dec 2026): taken away once the rig has answered, after a second and a half
+// at least so it never just flickers (Tom: better a moment longer), or at once when no rig answers (the banner says so).
+// The one-file demo, which tools take pictures of, never shows it.
+// Under the name, small, what loaded (Tom, 27 Dec 2026): the build, the interface and the song, the same words as the board
+// screen's cover (info_lines in linux/board-cover.py: keep the two in step), shown for a moment before the screen fades.
+let splashInfoAt = 0;
+function splashInfo (s)
+{
+    const one = document.getElementById ('splash-1'), two = document.getElementById ('splash-2');
+    if (! one || ! two || ! s || splashInfoAt) return;
+    const rig = s.rig || {};
+    let first = s.build && ! s.demo ? 'Build ' + s.build : s.demo ? 'Demo' : '';
+    let second = 'Looking for the interface';
+    if (rig.open)
+    {
+        first += (first ? ' \u00b7 ' : '') + String (rig.device || '').slice (0, 32) + ' \u00b7 ' + (Number (rig.rate) || 0) / 1000 + 'k / ' + (rig.buffer || 0);
+        const song = ((s.songs || [])[s.current] || {}).name || '';
+        second = song ? 'Song: ' + song.slice (0, 40) : 'Ready';
+    }
+    one.textContent = first;
+    two.textContent = second;
+    splashInfoAt = performance.now();
+}
+
+function splashDone (now)
+{
+    const s = document.getElementById ('splash');
+    if (! s || s.classList.contains ('gone')) return;
+    if (! now) splashInfo (GR.state);
+    const wait = now || window.GIGRIG_DEMO_ONLY ? 0 : Math.max (1500 - performance.now(), splashInfoAt + 1200 - performance.now());
+    if (wait > 0) { setTimeout (() => splashDone (true), wait); return; }
+    s.classList.add ('gone');
+    setTimeout (() => s.remove(), 600);
 }
 
 let demoSince = 0;
@@ -1606,6 +1642,7 @@ GR.start = () =>
     // Never start on the Switches screen: there the feet only pick a switch, and a screen that came back there after
     // a restart would leave the board's switches doing nothing on stage (12 Dec 2026).
     if (GR.ui.tab === 'switches') GR.ui.tab = 'looper';
+    if (window.GIGRIG_DEMO_ONLY) { const s = document.getElementById ('splash'); if (s) s.remove(); }
     frame();
     banner();
     tabletApp();

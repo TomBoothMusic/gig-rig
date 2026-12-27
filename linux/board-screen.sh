@@ -21,7 +21,7 @@
 #
 # Which screen is the board's: the one named in the settings file (below), or else a plugged-in screen of 1280 x 800
 # or smaller (the Newhaven is 1024 x 600). A big monitor is never taken for it, never turned, and gets the ordinary
-# desktop. Settings, kept between runs: ~/gigrig/board-screen.txt (turn, zoom, output, touch).
+# desktop. Settings, kept between runs: ~/gigrig/board-screen.txt (turn, zoom, output, touch, name).
 #
 # While the page opens the board's screen is held black (the cover, below), so the desktop never shows on it.
 #
@@ -41,7 +41,7 @@ APPS="$HOME/.local/share/applications"
 PROFILE="$RIG_HOME/board-screen-browser"
 LOCK="$RIG_HOME/board-screen-watch.lock"
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
-WATCH_SECONDS="${GIGRIG_BOARD_WATCH_SECONDS:-3}"
+WATCH_SECONDS="${GIGRIG_BOARD_WATCH_SECONDS:-1}"
 COVER="$RIG_HOME/board-screen-cover.pid"
 
 MODE="open"
@@ -73,7 +73,7 @@ log()  { [ "$MODE" = at-login ] || [ "$MODE" = watch ] && printf '%s %s\n' "$(da
 mkdir -p "$RIG_HOME"
 
 # ---------------------------------------------------------------------------
-# The settings file: "key = value" lines. Words kept on Tom's disk: turn, zoom, output, touch (never rename).
+# The settings file: "key = value" lines. Words kept on Tom's disk: turn, zoom, output, touch, name (never rename).
 setting() {   # setting <key> <default>
     local v
     v="$(sed -n "s/^ *$1 *= *\(.*[^ ]\) *$/\1/p" "$MINE" 2>/dev/null | tail -1)"
@@ -355,41 +355,12 @@ PY
 # then the page. It sits above every window (an "override-redirect" window, which the desktop never moves or hides)
 # and takes no keys; it never touches the monitor beside it. It takes itself down after two and a half minutes
 # whatever happens, so a stuck start can never leave the board black: the desktop (and any warning) shows instead.
-COVER_PY="$(cat <<'PY'
-import ctypes, ctypes.util, sys, time
-bx, by, bw, bh, limit = (int(float(a)) for a in sys.argv[2:7])
-x = ctypes.cdll.LoadLibrary(ctypes.util.find_library("X11") or "libX11.so.6")
-x.XOpenDisplay.restype = ctypes.c_void_p
-x.XDefaultRootWindow.restype = ctypes.c_ulong
-x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
-x.XDefaultScreen.argtypes = [ctypes.c_void_p]
-x.XBlackPixel.restype = ctypes.c_ulong
-x.XBlackPixel.argtypes = [ctypes.c_void_p, ctypes.c_int]
-class Attrs(ctypes.Structure):
-    _fields_ = [("background_pixmap", ctypes.c_ulong), ("background_pixel", ctypes.c_ulong),
-                ("border_pixmap", ctypes.c_ulong), ("border_pixel", ctypes.c_ulong), ("bit_gravity", ctypes.c_int),
-                ("win_gravity", ctypes.c_int), ("backing_store", ctypes.c_int), ("backing_planes", ctypes.c_ulong),
-                ("backing_pixel", ctypes.c_ulong), ("save_under", ctypes.c_int), ("event_mask", ctypes.c_long),
-                ("do_not_propagate_mask", ctypes.c_long), ("override_redirect", ctypes.c_int),
-                ("colormap", ctypes.c_ulong), ("cursor", ctypes.c_ulong)]
-x.XCreateWindow.restype = ctypes.c_ulong
-x.XCreateWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint,
-    ctypes.c_uint, ctypes.c_int, ctypes.c_uint, ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(Attrs)]
-x.XStoreName.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_char_p]
-x.XMapRaised.argtypes = x.XRaiseWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
-x.XFlush.argtypes = [ctypes.c_void_p]
-d = x.XOpenDisplay(None)
-if not d or bw <= 0 or bh <= 0:
-    raise SystemExit(0)
-a = Attrs(); a.background_pixel = x.XBlackPixel(d, x.XDefaultScreen(d)); a.override_redirect = 1
-w = x.XCreateWindow(d, x.XDefaultRootWindow(d), bx, by, bw, bh, 0, 0, 1, None, (1 << 1) | (1 << 9), ctypes.byref(a))
-x.XStoreName(d, w, b"Gig Rig: black cover")
-x.XMapRaised(d, w); x.XFlush(d)
-end = time.time() + limit
-while time.time() < end:          # kept on top of anything that opens under it, until it is taken down
-    time.sleep(0.5); x.XRaiseWindow(d, w); x.XFlush(d)
-PY
-)"
+# The picture on it (Tom, 27 Dec 2026: a loading screen, the logo in a ring that glows round while the rig starts, the
+# name under it) is drawn by board-cover.py beside this script, with Pillow; without Pillow it stays plain black.
+COVER_PY="$(dirname "$SELF")/board-cover.py"
+cover_logo() {
+    if [ -f "$RIG_HOME/splash.png" ]; then echo "$RIG_HOME/splash.png"; else echo "$(dirname "$SELF")/../remote/logo.png"; fi
+}
 
 cover_is_mine() { [ -n "${1:-}" ] && tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null | grep -q gigrig-board-cover; }
 
@@ -401,8 +372,10 @@ cover_on() {
     line="$(board_screen)" || return 0
     set -- $line; [ "$2" != off ] || return 0
     old="$(cat "$COVER" 2>/dev/null || true)"
-    python3 -I -c "$COVER_PY" gigrig-board-cover "$4" "$5" "$2" "$3" "${GIGRIG_BOARD_COVER_SECONDS:-150}" \
-        > /dev/null 2>&1 < /dev/null 9>&- &
+    [ -f "$COVER_PY" ] || return 0
+    python3 -I "$COVER_PY" gigrig-board-cover "$4" "$5" "$2" "$3" "${GIGRIG_BOARD_COVER_SECONDS:-150}" \
+        "$(cover_logo)" "$(setting name "Black Box")" "$(basename "$(readlink -f "$RIG_HOME/current" 2>/dev/null)" 2>/dev/null | sed 's/^build-//')" \
+        "$(port)" > /dev/null 2>&1 < /dev/null 9>&- &
     echo $! > "$COVER"
     sleep 0.3
     if cover_is_mine "$old"; then kill "$old" 2>/dev/null || true; fi
@@ -424,10 +397,15 @@ turn_settled() {
         sleep 0.5
     done
 }
+# The cover comes down once it has been up three seconds at least (Tom, 27 Dec 2026: better a moment longer than a flash).
 cover_off() {
-    local c
+    local c age
     c="$(cat "$COVER" 2>/dev/null || true)"
-    if cover_is_mine "$c"; then kill "$c" 2>/dev/null || true; log "black cover off"; fi
+    if cover_is_mine "$c"; then
+        age=$(( $(date +%s) - $(stat -c %Y "$COVER" 2>/dev/null || date +%s) ))
+        [ "$age" -ge "${GIGRIG_BOARD_COVER_MIN:-3}" ] || sleep $(( ${GIGRIG_BOARD_COVER_MIN:-3} - age ))
+        kill "$c" 2>/dev/null || true; log "black cover off"
+    fi
     rm -f "$COVER"
 }
 
@@ -551,15 +529,28 @@ watch_plugs() {
                 cover_on; sleep 1; set_up_screen || true
                 if page_running; then cover_off; else cover_on; open_page || true; fi
             else
-                log "board screen unplugged: page closed, desktop left"
-                close_page; cover_off
+                # Gone for a moment only? When the screen's power comes back, or its touch lead is plugged in, the desktop
+                # reads the screens again and the board's can be missing for a second (W1, 27 Dec 2026: the page was closed
+                # and the desktop showed). Looked at again before the page is closed.
+                sleep 1.5
+                now="$(board_screen | awk '{ print $1 }' || true)"
+                if [ -n "$now" ]; then
+                    log "board screen gone for a moment: $now"
+                    cover_on; set_up_screen || true; turn_settled
+                    if page_running; then cover_off; else open_page || true; fi
+                else
+                    log "board screen unplugged: page closed, desktop left"
+                    close_page; cover_off
+                fi
             fi
-        elif [ -n "$now" ] && [ "$touchnow" != "$had" ]; then
-            set_up_screen || true
         elif [ -n "$now" ] && line="$(board_screen)" && [ "$(echo "$line" | awk '{ print $6 }')" != off ] \
                 && [ "$(echo "$line" | awk '{ print $6 }')" != "$(turn_word "$line")" ]; then
-            # the desktop put it back the other way up (a monitor plugged in, say): turned again under the cover
+            # The desktop put it back the other way up: a monitor plugged in, or the screen's own power pulled and put back
+            # with its lead left in (W1, 27 Dec 2026: no plug is seen then, only its touch coming back). Looked at before
+            # the touch below, so it is turned again under the cover.
             cover_on; set_up_screen || true; turn_settled; page_running && cover_off
+        elif [ -n "$now" ] && [ "$touchnow" != "$had" ]; then
+            set_up_screen || true
         fi
         was="$now"; had="$touchnow"; layout="$laidnow"
         [ -z "${GIGRIG_BOARD_WATCH_ONCE:-}" ] || break

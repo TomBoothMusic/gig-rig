@@ -10,7 +10,7 @@
 
 const KEEP = 'gigrig-page';
 const FILES = ['./', 'app.css', 'desk-font.css', 'core.js', 'screens.js', 'eq-curve.js', 'builder.js', 'fxpages.js', 'stomp.js', 'switches.js',
-               'gear.js', 'boardcheck.js', 'book.js', 'demo.js', 'demo-data.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+               'gear.js', 'boardcheck.js', 'book.js', 'demo.js', 'demo-data.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo.png'];
 const WAIT_MS = 5000;           // longer than the rig ever takes on its own Wi-Fi; a rig that is not there may never answer at all
 
 self.addEventListener ('install', (ev) =>

@@ -264,11 +264,21 @@ big monitor is never turned and always gets the ordinary desktop.
 3. Open a Terminal and run `~/gig-rig-code/linux/board-screen.sh --on-start`, then restart the computer (or log out
    and in). From then on the page opens by itself on the board's screen at every start, the right way up, and touch
    lands where the finger is. Unplug the board's screen and plug a monitor in, and the page closes and the monitor has
-   the ordinary desktop; plug the board's screen back and the page comes back by itself (it looks every 3 seconds).
+   the ordinary desktop; plug the board's screen back and the page comes back by itself (it looks every second).
    While the page opens, the board's screen is held **black** (since 24 Dec 2026), so the desktop never shows on it
    or turns over: black, then the page. The black lifts by itself after two and a half minutes at most, so a start
    that goes wrong still shows the desktop and its warning. A monitor beside it is never blacked out. (The computer's
    own start-up pictures before the log-in, the maker's logo and Ubuntu's, still show the right way up.)
+   **The loading screen** (27 Dec 2026): on the black, the logo inside a ring whose amber glow runs round while the rig
+   starts, the build and what is loading in small lines (the interface and the song, read from the app's page once it
+   answers), and the name (**Black Box** for now; `name = ...` in `~/gigrig/board-screen.txt` changes it). It stays
+   up three seconds at least, and the page then opens on the same picture until the rig answers, so the two run into one.
+   To try another logo, put a square PNG with a clear ground at `~/gigrig/splash.png` (the rig's own is `remote/logo.png`,
+   drawn by `tools/make_app_icon.py`, which also draws the tablet app's icon). The picture is drawn by
+   `linux/board-cover.py` (it needs `python3-pil`, which `install.sh` adds; without it the cover is plain black).
+   Pulling only the screen's own power and putting it back (its lead left in) is covered too: the desktop turns the
+   screen back the right way up then, and the watcher, looking every second, turns it again under the cover. The screen's
+   own blue "no signal" picture, while it waits for the computer's, is the screen's and can not be hidden from here.
 4. Try it: tap **Mixer**, tap a fader, then press the **Up arrow** key a few times on a keyboard. The fader
    rises 1 dB a press and the top bar shows **Adj** with the fader's name and level. The arrow keys
    and the mouse wheel stand in for the Adjust knob until the board is built.
@@ -687,7 +697,7 @@ and turns that screen and its touch with `xrandr` and `xinput map-to-output` (do
 | What | Where |
 | --- | --- |
 | The browser's own profile for the board's screen (Firefox: `user.js` written each time, zoom `layout.css.devPixelsPerPx`, no first-run pages, no pinch zoom; Chromium: `--force-device-scale-factor`) | `~/gigrig/board-screen-browser/` |
-| With `--on-start`: after log-in, 6 s after the app, turns the board's screen and opens the page, then looks at the plugs every 3 s | `~/.config/autostart/gigrig-board-screen.desktop` (`--at-login`), its log `~/gigrig/board-screen.log`, lock `~/gigrig/board-screen-watch.lock` |
+| With `--on-start`: after log-in, 6 s after the app, turns the board's screen and opens the page, then looks at the plugs every second | `~/.config/autostart/gigrig-board-screen.desktop` (`--at-login`), its log `~/gigrig/board-screen.log`, lock `~/gigrig/board-screen-watch.lock` |
 | With `--on-start`: the two icons **Gig Rig: board screen** and **Gig Rig: desktop** | `~/.local/share/applications/gigrig-board-screen.desktop`, `gigrig-desktop.desktop` |
 | `--turn`, `--zoom`, and by hand `output =`, `touch =` (words on Tom's disk: never rename) | `~/gigrig/board-screen.txt` |
 | With `--on-start`, only if the user says yes: the Remote screen switched on for the next start | `~/.config/GigRig/remote.txt` (`on = 1`, port kept) |
