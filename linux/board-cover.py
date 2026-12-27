@@ -208,7 +208,7 @@ def cover(argv):
     w = x.XCreateWindow(d, x.XDefaultRootWindow(d), bx, by, bw, bh, 0, 0, 1, None, (1 << 1) | (1 << 9), ctypes.byref(a))
     x.XStoreName(d, w, b"Gig Rig: black cover")
     x.XMapRaised(d, w); x.XFlush(d)          # black at once: the picture is worked out after
-    end = time.time() + limit
+    end = time.monotonic() + limit        # the computer's own stopwatch: a clock set back at start-up must never hold the cover up
 
     # The picture, if this computer can draw it (Pillow, and an ordinary 24-bit colour screen).
     draw = None
@@ -262,10 +262,10 @@ def cover(argv):
         except Exception:
             draw = None
 
-    start, n = time.time(), 0
-    while time.time() < end:          # kept on top of anything that opens under it, until it is taken down
+    start, n = time.monotonic(), 0
+    while time.monotonic() < end:          # kept on top of anything that opens under it, until it is taken down
         if draw:
-            draw(time.time() - start, n % 15 == 0)
+            draw(time.monotonic() - start, n % 15 == 0)
             time.sleep(1 / 30)
             if n % 15 == 0:
                 x.XRaiseWindow(d, w); x.XFlush(d)
