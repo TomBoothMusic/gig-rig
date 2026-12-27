@@ -773,6 +773,7 @@ GR.makeDemoRig = (data) =>
                          : 'Controller 11, channel 1 from \'EV-1-WL\', heel 0, toe 127. Now at ' + Math.round (rock) + ' (0 heel, 100 toe).' + (ex.toeSwitch ? ' Toe switch: controller 12.' : ' No toe switch.') };
 
         live.inMute = !! (st().mixer.on && st().mixer.inMute);
+        live.hear = !! (st().mixer.on && st().mixer.rec && st().mixer.rec.hear);
         live.fohMute = !! (st().mixer.on && st().mixer.foh && st().mixer.foh.mute);
         live.howl = false;
         live.bt = { on: !! (st().bt && st().bt.on), peak: st().bt && st().bt.on ? 0.12 + 0.1 * Math.random() : 0 };

@@ -375,6 +375,21 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             check (refusedOff && muted && live, "remote: Mute inputs is switched on and off from the page, every screen is told while it is on, and with the mixer off it says why not");
         }
 
+        // Hear left on (28 Dec 2026, found by the review): the main speakers playing the recording mix was said only on the Record
+        // screen's own page. Every screen is told now (live "hear", the REC MIX ON MAIN chip), and a tap on the chip is the same order off.
+        {
+            const bool wasOn = mixer.isOn();
+            mixer.setOn (true);
+            const bool quiet = ! (bool) api.live()["hear"];
+            const bool on = fine (cmd ("{\"op\":\"rec.set\",\"key\":\"hear\",\"value\":true}")) && mixer.recordingHeard() && (bool) api.live()["hear"];
+            mixer.setOn (false);
+            const bool notOff = ! (bool) api.live()["hear"];        // the mixer off plays no recording mix: no chip
+            mixer.setOn (true);
+            const bool off = fine (cmd ("{\"op\":\"rec.set\",\"key\":\"hear\",\"value\":false}")) && ! mixer.recordingHeard() && ! (bool) api.live()["hear"];
+            mixer.setOn (wasOn);
+            check (quiet && on && notOff && off, "remote: while Hear has the recording mix on the main speakers every screen is told (the REC MIX ON MAIN chip), and the same order switches it off");
+        }
+
         // The 48 V question (12 Dec 2026): with no interface the rig can set, nothing waits, nothing is asked, and the answer is refused.
         {
             const auto r = cmd ("{\"op\":\"mix.phantomGo\",\"value\":true}");

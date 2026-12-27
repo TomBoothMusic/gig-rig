@@ -2215,6 +2215,7 @@ juce::var RemoteApi::live()
         const auto now = juce::Time::currentTimeMillis();
         l->setProperty ("inMute", engine.mixer().isOn() && engine.mixer().inputsMuted());     // the INPUTS MUTED chip on every screen
         l->setProperty ("fohMute", engine.mixer().isOn() && engine.mixer().fohMuted());       // the FOH MUTED chip on every screen (10 Dec 2026)
+        l->setProperty ("hear", engine.mixer().isOn() && engine.mixer().recordingHeard());   // the REC MIX ON MAIN chip on every screen (28 Dec 2026): Hear left on
         l->setProperty ("howl", engine.mixer().guardTripped());      // the MIXER SILENCED chip on every screen (8 Dec 2026): a tap is Reset
         l->setProperty ("clk", rigclock::text (rigclock::minutesNow (now)));
         l->setProperty ("clkShift", rigclock::shiftMinutes());

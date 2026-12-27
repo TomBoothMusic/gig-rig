@@ -532,7 +532,9 @@ under the sound thread's watch and under the memory fault detectors found nothin
 check is now told which switches the effects hold bank by bank (an effect job in Bank 2 only on the bank switch was
 allowed, and left no way back; `docs/remote.md`, "The looper's safety check"); the Book screen no longer asks for the chart
 round and round after a song is picked (section 8); the install check says why nginx would not start and no longer
-leaves the https door half put in (PR 296). New tools: `tools/page_crawl.js` (section 8), self-test part `effects`
+leaves the https door half put in (PR 296); **Hear** (the recording mix on the main speakers) left on is said on every
+screen by an amber **REC MIX ON MAIN** chip, live `hear`, a tap switches it off (before, only the Record screen's own page
+said so). New tools: `tools/page_crawl.js` (section 8), self-test part `effects`
 (`GIGRIG_SELFTEST_ONLY=effects`, and `GIGRIG_EFFECT=<id>` for one effect's own checks).
 
 **22 to 24 Dec 2026 (bulk mode, merged by Claude, untried by Tom unless said):** build 640 moved the board's pins for the
