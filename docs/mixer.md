@@ -301,6 +301,10 @@ Two more choices for the mixer's four effects, beside Plate, Room, Spring and th
 delays: the **hall reverb** and the **studio delay** ([effects.md](effects.md) has what each
 knob does). **Not heard by Tom until he says so.** Nothing uses them until one is picked.
 
+**The classic digital reverb** (27 Dec 2026, Tom's idea; [effects.md](effects.md), "The classic digital reverb"): one
+more choice, one of `mixerFxChoices` (**Classic digital** in the Type drop-down): the late-70s studio unit's eight programs, split Bass and
+Mid decay, Treble, Depth, Vintage grit and Freeze. It has Width too. Not heard by Tom until he says so.
+
 **Stereo: the Width knob** (second round, 18 Dec 2026, Tom: "Lets do stereo verbs and delays ...
 stereo everywhere except when output channels are in mono"). Each of the two has a **Width**
 knob that starts at **0**, where it is the mono effect exactly as before. Turned up, the hall's

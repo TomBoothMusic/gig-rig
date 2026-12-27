@@ -1910,7 +1910,7 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 
     /* the room reverb: its four faders inside their panel */
     .gl-faders { padding: 10px 6px 6px; gap: 0 2px; align-self: stretch; justify-content: space-around; } .gl-faders .gs-track { width: min(56px, 15cqi); }
-    .gl-faders .gk-val { font-size: 11px; } .gl-faders .gk-cap { font-size: 10px; letter-spacing: .06em; } .f-remote .gd-win { min-width: 0; flex: 1 1 auto; } .f-remote .gd-row { align-self: stretch; } .f-remote .gd { align-self: stretch; }
+    .gl-faders .gk-val { font-size: 11px; } .gl-faders .gk-cap { font-size: 10px; letter-spacing: .06em; } .f-remote .gd-win { min-width: 0; flex: 1 1 auto; max-width: none; padding: 0 4px; letter-spacing: .02em; font-size: 13px; } .f-remote .gd-step { width: 38px; } .f-remote .gd-row { align-self: stretch; } .f-remote .gd { align-self: stretch; }
 
     /* the tape echo: Power and Sync on a row of their own under the three knobs, so nothing hangs over the green panel's edge */
     .f-echo .gl-green .gl-row { flex-wrap: wrap; justify-content: space-around; gap: 6px 2px; } .f-echo .gl-green .gl-row > .gl-col { flex: 1 1 100%; flex-direction: row; justify-content: center; gap: 28px; }
