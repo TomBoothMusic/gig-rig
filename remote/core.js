@@ -1510,7 +1510,7 @@ function splashInfo (s)
     let second = 'Looking for the interface';
     if (rig.open)
     {
-        first += (first ? ' \u00b7 ' : '') + String (rig.device || '').slice (0, 32) + ' \u00b7 ' + (Number (rig.rate) || 0) / 1000 + 'k / ' + (rig.buffer || 0);
+        first += (first ? ' \u00b7 ' : '') + String (rig.device || '').split (',')[0].trim ().slice (0, 32) + ' \u00b7 ' + (Number (rig.rate) || 0) / 1000 + 'k / ' + (rig.buffer || 0);
         const song = ((s.songs || [])[s.current] || {}).name || '';
         second = song ? 'Song: ' + song.slice (0, 40) : 'Ready';
     }
