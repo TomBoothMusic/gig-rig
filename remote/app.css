@@ -1902,16 +1902,30 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 .f-dyn.f-drum .glit-btn.on { background: radial-gradient(circle at 50% 40%, #8dffb0, #1fae55 60%, #0c6a31); box-shadow: inset 0 1px 0 #ffffff60, 0 0 12px 2px #3cff8088, 0 1px 0 #000; color: #06250f; }
 .f-drum .gl-plus .glit-btn { min-width: 58px; min-height: 40px; } .f-drum .gl-plus .gd-win { min-width: 96px; height: 40px; } .f-drum .gl-plus .gb button, .f-drum .gl-plus .gbtns button { min-height: 40px; min-width: 52px; }
 .f-dyn.f-drum .gl-plus .glit-btn.on { background: radial-gradient(circle at 50% 40%, #ff6a5c, #c8281e 60%, #8f1a12); box-shadow: inset 0 1px 0 #ffffff60, 0 0 12px 2px #ff3b2f88, 0 1px 0 #000; color: #fff; }
-/* The deluxe analog delay (28 Dec 2026): brushed steel, black knobs with white pointers, black lettering with a blue rule and red name. */
-.f-dlx { --body: repeating-linear-gradient(90deg, #ffffff14 0 1px, #0000 1px 3px), linear-gradient(180deg, #d3d6da, #a9adb3); --ink: #111214; --ink2: #111214; }
+/* The deluxe analog delay (28 Dec 2026, laid out from Tom's photo): scuffed steel, a black panel cut on the slant, red lettering on
+   the steel and white on the black, black knobs with a white pointer. */
+.f-dlx { --body: repeating-linear-gradient(90deg, #ffffff14 0 1px, #0000 1px 3px), radial-gradient(120% 90% at 30% 20%, #e4e2dc, #b9b6ad 70%, #a5a299); --ink: #c8281e; --ink2: #c8281e; }
+.f-dlx .gf-row.first { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto; gap: 2px 6px; width: 100%; align-items: center; justify-items: center; position: relative; }
+.f-dlx .gl-dlxpanel { grid-area: 1 / 1 / 5 / 3; align-self: stretch; justify-self: stretch; position: relative; background: #101012; border-radius: 6px; clip-path: polygon(0 5%, 3% 0, 100% 72%, 100% 100%, 0 100%); display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; padding: 0 0 10px 12px; min-height: 300px; }
+.f-dlx .gx-dlxdiag { grid-area: 1 / 1 / 5 / 3; align-self: start; justify-self: start; margin: 0 0 0 9%; transform-origin: 0 0; transform: rotate(28deg); color: #c8281e; font: 800 clamp(13px, 2.6cqi, 19px) "Helvetica Neue", Helvetica, Arial, sans-serif; white-space: nowrap; pointer-events: none; z-index: 2; text-shadow: 0 0 1px #0006; }
+.f-dlx .gf-words { align-items: flex-start; text-align: left; gap: 2px; max-width: 58%; }
+.f-dlx .gf-words small { order: -1; background: #d63a2c; color: #101012; font: 900 clamp(18px, 4cqi, 30px) "Arial Black", "Helvetica Neue", Arial, sans-serif; letter-spacing: .02em; padding: 0 6px; margin: 0; }
+.f-dlx .gf-words b { color: #e9e7e0; font: 300 clamp(20px, 5cqi, 40px) "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .1em; line-height: 1.05; text-transform: uppercase; width: min-content; }
+.f-dlx .gf-words em { order: 3; color: #e9e7e0; font: italic 600 clamp(12px, 2.2cqi, 16px) Georgia, serif; text-transform: lowercase; letter-spacing: .02em; margin-top: 4px; }
+.f-dlx .gl-dlxpanel .gfs { position: absolute; left: 12px; top: 44%; flex-direction: row; gap: 8px; align-items: center; } .f-dlx .gl-dlxpanel .gfs .gk-cap { display: none; }
+.f-dlx .gl-dlxpanel .gfs .gf-fsw { width: 38px; height: 38px; }
+.f-dlx .gf-row.first > .gk:nth-child(2) { grid-area: 1 / 3; } .f-dlx .gf-row.first > .gk:nth-child(3) { grid-area: 2 / 2; }
+.f-dlx .gx-dlxover { grid-area: 3 / 2; align-self: start; justify-self: end; margin: 4px 12% 0 0; z-index: 2; color: #c8281e; font: 700 10px "Helvetica Neue", Arial, sans-serif; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.f-dlx .gx-dlxover::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ff8a7a, #a3170f 70%); box-shadow: 0 0 0 2px #8d8a82; }
+.f-dlx .gf-row.first > .gk:nth-child(5) { grid-area: 2 / 3; } .f-dlx .gf-row.first > .gk:nth-child(6) { grid-area: 3 / 3; }
+.f-dlx .gf-row.first > .gk:nth-child(7) { grid-area: 4 / 2; z-index: 2; } .f-dlx .gf-row.first > .gk:nth-child(8) { grid-area: 4 / 3; }
+.f-dlx .gf-row.first > .gk:nth-child(7) .gk-cap, .f-dlx .gf-row.first > .gk:nth-child(7) .gk-val { color: #e9e7e0; }
 .f-dlx .gk-black::after { background: #fff; width: 4px; margin-left: -2px; height: 44%; top: 2%; }
-.f-dlx .gk-cap { font: 800 13px "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; } .f-dlx .gk-val { color: #23252a; }
-.f-dlx .gf-row.first { border-bottom: 4px solid #1a4fa0; padding-bottom: 8px; }
-.f-dlx .gf-words b { font: 900 clamp(18px, 3.6cqi, 26px) "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .05em; color: #b3261e; }
-.f-dlx .gf-words small { color: #1a4fa0; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
-.f-dlx .gbtns button { min-height: 40px; min-width: 84px; }
-.f-dlx .gl-plus { background: #17181b; border-radius: 8px; padding: 8px 14px; gap: 18px; } .f-dlx .gl-plus .gk-cap { color: #e9e9e4; } .f-dlx .gl-plus .glit-btn { min-width: 58px; min-height: 40px; } .f-dlx .gl-plus .gd-win { min-width: 96px; height: 40px; }
-@container (max-width: 460px) { .f-dlx .gf-row.first { flex-wrap: nowrap; gap: 2px; } .f-dlx .gf-row.first .gk-dial { --d: 15.5cqi; margin: 2px 0; } .f-dlx .gk-cap { font-size: 9px; letter-spacing: 0; } .f-dlx .gk-val { font-size: 10px; white-space: nowrap; } }
+.f-dlx .gk-cap { font: 700 12px "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .02em; text-transform: none; white-space: nowrap; color: #c8281e; } .f-dlx .gk-val { color: #3a3a38; }
+.f-dlx .gk-size-L .gk-dial { --d: clamp(56px, 9cqi, 76px); }
+.f-dlx .gbtns button { min-height: 38px; min-width: 70px; }
+.f-dlx .gf-rows { align-self: stretch; } .f-dlx .gf-row.first { padding: 0 2% 0 0; }
+@container (max-width: 460px) { .f-dlx .gl-dlxpanel { min-height: 250px; padding-left: 6px; } .f-dlx .gk-size-L .gk-dial { --d: 46px; } .f-dlx .gk-cap { font-size: 10px; } .f-dlx .gbtns button { min-width: 44px; padding: 0 4px; font-size: 11px; } .f-dlx .gx-dlxdiag { font-size: 10px; transform: rotate(50deg); margin-left: 14%; } .f-dlx .gx-dlxover { font-size: 8px; margin-right: 0; } }
 /* The tube doubler (28 Dec 2026): a slate blue studio panel, cream lettering, black pointer knobs. */
 .f-dyn.f-cube { --body: linear-gradient(180deg, #46566a, #2c3848); --ink: #efe8d4; --ink2: #c3bca6; }
 .f-dyn.f-cube .gl-dsec { border-color: #efe8d466; } .f-dyn.f-cube .gl-dsec .gx-sec { color: #efe8d4; }

@@ -1167,6 +1167,10 @@ Stated guesses, to be mended by ear or against a real pedal: the chorus and vibr
 their depth (about 35 cents at full), and the filter's corner (4.2 kHz at the shortest delay, 2.3 kHz at the longest).
 Level works on the delayed sound only; on the pedal it also lifts the direct sound.
 
+Its face is laid out from Tom's photo of the pedal he remembers (28 Dec 2026; the photo is in the project files, never here): a black panel cut on
+the slant with the name, Level and Blend across the top, Feedback and Delay down the right, Chorus-Vibrato at the foot of the
+panel, its switch at the top right. The OverLoad lamp is drawn but does not light yet.
+
 Its own checks (`DeluxeDelayChecks.cpp`): where the echo lands, Blend's three places, Feedback from one repeat to
 singing, repeats getting duller, Level's overload, the two wobbles, a turn of Delay with no click, and Sync.
 
