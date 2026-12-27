@@ -265,6 +265,8 @@ target_sources(GigRig PRIVATE
     src/effects/whammy/Whammy.cpp
     src/effects/wah/Wah.cpp
     src/effects/volume/VolumePedal.cpp
+    src/effects/split/SplitBlocks.cpp
+    src/effects/split/SplitChecks.cpp
     src/effects/la2a/OptoComp.cpp
     src/effects/enhancer/SourceEnhancer.cpp
     src/effects/warmth/Warmth.cpp

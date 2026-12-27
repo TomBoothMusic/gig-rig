@@ -654,6 +654,11 @@ const FACES =
            lay: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [K ('heel', 'S', 'Heel'), K ('toe', 'S', 'Toe F'), K ('q', 'S', 'Q')], [K ('depth', 'S', 'Depth'), K ('level', 'S', 'Level'), K ('glide', 'S', 'Glide')]] },
     whammy: { kind: 'rocker', cls: 'f-whammy', knob: 'black', title: 'PITCH', sub: 'bend · harmony · detune', nameArt: 'angular', treadName: true, m: { k: 'rocker' },
               lay: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [BOX ('modes', X ('leds'), K ('mode', 'M', 'Mode', { w: 'rot', short: (c) => c }), X ('leds'))], [K ('glide', 'S', 'Glide'), K ('mix', 'S', 'Mix')]] },
+    // Split and Join (27 Dec 2026): a plain grey box each; Join has the blend knobs.
+    split: { kind: 'stomp', cls: 'f-boost', knob: 'black', title: 'SPLIT', sub: 'DI side from here', foot: 'metal', m: { k: 'box', n: [] }, lay: [[TITLE], [LED]] },
+    splitamp: { kind: 'stomp', cls: 'f-boost', knob: 'black', title: 'AMP SIDE', sub: 'from here to Join', foot: 'metal', m: { k: 'box', n: [] }, lay: [[TITLE], [LED]] },
+    join: { kind: 'stomp', cls: 'f-boost', knob: 'black', title: 'JOIN', sub: 'DI and amp', foot: 'metal', m: { k: 'box', n: ['blend', 'align'] },
+            lay: [[K ('blend', 'L', 'Blend'), K ('align', 'S', 'Align')], [TITLE], [LED]] },
     volume: { kind: 'rocker', cls: 'f-volume', knob: 'black', title: 'VOLUME', m: { k: 'rocker' },
               lay: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [K ('heel', 'S', 'Heel'), K ('curve', 'S', 'Curve', { w: 'bat' }), K ('reverse', 'S', 'Rev', { w: 'bat' })]] },
 };

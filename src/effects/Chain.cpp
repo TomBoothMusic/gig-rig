@@ -1,5 +1,6 @@
 #include "../RtWatch.h"
 #include "Chain.h"
+#include "split/SplitBlocks.h"
 #include "Registry.h"
 
 #include <algorithm>
@@ -217,6 +218,8 @@ void Chain::prepare (double sampleRate, int maxBlockSize)
     wet.assign ((size_t) maxBlock, 0.0f);
     old.assign ((size_t) maxBlock, 0.0f);
     sideOld.assign ((size_t) maxBlock, 0.0f);
+    splitBase.assign ((size_t) maxBlock, 0.0f);
+    splitDi.assign ((size_t) maxBlock, 0.0f);
 
     freeAll();
     live = latest = build (current);
@@ -337,12 +340,35 @@ void Chain::collectGarbage()
 
 int Chain::latencySamples() const
 {
-    int total = 0;
+    // A split region (Split ... Amp side ... Join) delays the sound by its longer side, as Join lines them up.
+    int total = 0, diSide = 0, ampSide = 0;
+    Effect::Lane in = Effect::Lane::none;    // none, split (on the DI side) or ampSide
 
     if (latest != nullptr)
         for (const auto& s : latest->slots)
-            if (s->on.load())
-                total += s->fx->latencySamples();
+        {
+            const auto lane = s->fx->lane();
+
+            if (lane == Effect::Lane::split && in == Effect::Lane::none)          { in = lane; diSide = ampSide = 0; continue; }
+            if (lane == Effect::Lane::ampSide && in == Effect::Lane::split)       { in = lane; continue; }
+
+            if (lane == Effect::Lane::join && in != Effect::Lane::none)
+            {
+                int extraDi = 0, extraAmp = 0;
+                const auto* j = static_cast<const SplitJoin*> (s->fx.get());
+                SplitJoin::extras (diSide, ampSide, j->alignSamplesSet(), extraDi, extraAmp);
+                const int both = std::max (std::min (diSide + extraDi, ampSide + j->maxLineUp()), std::min (ampSide + extraAmp, diSide + j->maxLineUp()));
+                total += s->on.load() ? both : ampSide;                         // Join off: the amp side alone
+                in = Effect::Lane::none;
+                continue;
+            }
+
+            const int d = s->on.load() ? s->fx->latencySamples() : 0;
+            (in == Effect::Lane::split ? diSide : in == Effect::Lane::ampSide ? ampSide : total) += d;
+        }
+
+    if (in == Effect::Lane::split)          total += diSide;        // no Join: the DI side is what goes on
+    else if (in == Effect::Lane::ampSide)   total += ampSide;       // no Join: the amp side alone
 
     return total;
 }
@@ -359,6 +385,23 @@ void Chain::runBuilt (Built& b, float* buffer, int n, int from, float* side) noe
     const size_t first = (size_t) std::max (0, from);
     const auto lapFor = [this] (size_t slot) { return lapFirst + (int) std::min (slot, (size_t) BlockLaps::slotsTimed - 1); };
 
+    // Split and Join (27 Dec 2026): in = where this slot stands, outside a split, on its DI side or on its amp side.
+    // Each side's delay is added up as it runs, for Join to line the two up. Inside a split no side signal is kept.
+    const size_t bytes = sizeof (float) * (size_t) n;
+    Effect::Lane in = Effect::Lane::none;
+    int diDelay = 0, ampDelay = 0;
+    float* const sideOutside = side;
+
+    for (size_t k = 0; k < first; ++k)          // starting part way (an old row ringing out): which side is that on?
+    {
+        const auto lane = b.slots[k]->fx->lane();
+        if (lane == Effect::Lane::split && in == Effect::Lane::none)        { in = lane; std::memcpy (splitBase.data(), buffer, bytes); }
+        else if (lane == Effect::Lane::ampSide && in == Effect::Lane::split) { in = lane; std::memset (splitDi.data(), 0, bytes); }
+        else if (lane == Effect::Lane::join)                                 in = Effect::Lane::none;
+    }
+    if (in != Effect::Lane::none)
+        side = nullptr;
+
     for (size_t k = first; k < b.slots.size(); ++k)
     {
         if (lapEach && k > first)
@@ -370,6 +413,46 @@ void Chain::runBuilt (Built& b, float* buffer, int n, int from, float* side) noe
         auto& s = *b.slots[k];
         s.fx->setTempo (tempo);
         const float target = s.on.load (std::memory_order_relaxed) ? 1.0f : 0.0f;
+
+        switch (s.fx->lane())
+        {
+            case Effect::Lane::split:
+                if (in == Effect::Lane::none)
+                {
+                    std::memcpy (splitBase.data(), buffer, bytes);
+                    in = Effect::Lane::split;
+                    diDelay = ampDelay = 0;
+                    side = nullptr;
+                }
+                continue;
+
+            case Effect::Lane::ampSide:
+                if (in == Effect::Lane::split)
+                {
+                    std::memcpy (splitDi.data(), buffer, bytes);
+                    std::memcpy (buffer, splitBase.data(), bytes);
+                    in = Effect::Lane::ampSide;
+                }
+                continue;
+
+            case Effect::Lane::join:
+                if (in == Effect::Lane::split)          // no Amp side: the effects since Split against the sound as it reached it
+                {
+                    std::memcpy (splitDi.data(), buffer, bytes);
+                    std::memcpy (buffer, splitBase.data(), bytes);
+                    ampDelay = 0;
+                    in = Effect::Lane::ampSide;
+                }
+                s.fx->joinWith (in == Effect::Lane::ampSide ? splitDi.data() : nullptr, diDelay, ampDelay);
+                in = Effect::Lane::none;
+                side = sideOutside;
+                break;                                  // then runs as any effect (off: the amp side alone, faded)
+
+            case Effect::Lane::none:
+                if (target == 1.0f)
+                    (in == Effect::Lane::split ? diDelay : ampDelay) += s.fx->latencySamples();
+                break;
+        }
 
         // An effect that is off keeps running unheard, so switching it on never starts it from
         // cold (a cold start can thump) and the processor load is the same either way.
@@ -440,8 +523,12 @@ void Chain::process (float* buffer, int n) noexcept
             // Does the old set have a delay or reverb sounding? Then it rings out.
             if (fading != nullptr && tailsOn.load (std::memory_order_relaxed))
                 for (size_t k = 0; k < fading->slots.size() && tailFrom < 0; ++k)
+                {
+                    if (fading->slots[k]->fx->lane() != Effect::Lane::none)
+                        break;      // a split ahead of any tail: a plain cross-fade (a tail inside a split rings with its row)
                     if (fading->slots[k]->mix > 0.0f && fading->slots[k]->fx->hasTail())
                         tailFrom = (int) k;
+                }
 
             tailPos = 0;
             tailQuiet = 0;

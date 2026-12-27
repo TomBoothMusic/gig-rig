@@ -39,6 +39,7 @@
 #include "marshall/MarshallBox.h"
 #include "mixer/MixerBlocks.h"
 #include "tubescreamer/TubeScreamer.h"
+#include "split/SplitBlocks.h"
 
 namespace gigrig::fx
 {
@@ -74,6 +75,7 @@ void sourceEnhancerChecks (const Check&);
 void tapeChecks (const Check&);
 void busCompChecks (const Check&);
 void mixerBlockChecks (const Check&);
+void splitChecks (const Check&);
 
 const std::vector<EffectType>& effectTypes()
 {
@@ -156,6 +158,13 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<HallReverb>(); }, hallChecks },
         { "studiodelay", "Studio delay",  "Time", "A vocal delay the studio way: filters and drive inside the repeats, Diff to smear them, Duck to keep them out of the words. Best in the mixer.",
           [] { return std::make_unique<StudioDelay>(); }, studioDelayChecks },
+        // Split and Join (27 Dec 2026, Tom's DI and amp blend): three blocks that mark two sides of a chain.
+        { "split",    "Split (DI side)", "Utility", "Starts two sides: the effects after it, up to Amp side, are the DI side. Join blends them back.",
+          [] { return std::make_unique<SplitStart>(); }, {} },
+        { "splitamp", "Amp side",        "Utility", "After a Split: the effects from here to Join are the amp side, fed the same sound the Split was.",
+          [] { return std::make_unique<SplitAmpSide>(); }, {} },
+        { "join",     "Join",            "Utility", "Blends the DI side and the amp side, each side's delay lined up: Blend 100 is the amp side alone. Align moves the DI side later.",
+          [] { return std::make_unique<SplitJoin>(); }, splitChecks },
     };
 
     return list;

@@ -107,6 +107,16 @@ public:
         such an effect ring out instead of cutting it off. See Chain::process. */
     virtual bool hasTail() const noexcept                   { return false; }
 
+    /** Split and Join (27 Dec 2026, Tom's DI and amp blend; docs/effects.md, "Split and Join"). Three blocks mark two
+        sides inside a chain: `split` starts the DI side, `splitamp` starts the amp side (fed what reached the split),
+        `join` blends them. The chain does the splitting (Chain::runBuilt); these say which block is which. Every other
+        effect is `none`, and a chain with no split runs exactly as before. */
+    enum class Lane { none, split, ampSide, join };
+    virtual Lane lane() const noexcept                      { return Lane::none; }
+    /** Join only, audio thread, straight before its process call: the DI side's sound for that call (null = none: the
+        join then passes the amp side through untouched) and each side's delay through its effects, in samples. */
+    virtual void joinWith (const float* /*di*/, int /*diDelay*/, int /*ampDelay*/) noexcept {}
+
     /** A stereo effect's second signal (18 Dec 2026, the hall reverb and the studio delay; docs/effects.md, "Width").
         Chains are mono, and stay so: a stereo effect puts the SUM of its left and right (halved) into the chain, as it
         always did, and keeps half their DIFFERENCE here, one sample for each sample of the last process call. Left is
