@@ -1013,6 +1013,27 @@ python3 tools/remote_demo.py build demo.html      # the one-file demo page
 
 ### The gear faces (2 Dec 2026)
 
+**The lettering, closer to the gear's own (28 Dec 2026, Tom: "match the text style ... a little bit more realistic").**
+Looks only: no setting, order or sound changed. Two more typefaces ride in `remote/desk-font.css` beside the desk one
+(made by `tools/make_desk_font.py` from `tools/fonts/`, both SIL Open Font Licence, letters and digits only):
+**`GearWide`** (wide rounded letters) and **`GearScript`** (a brush script). What uses them, all in one block of
+`remote/app.css` ("Lettering closer to the gear's own"), placed before the phone tiers so those still win:
+
+- **A compact pedal** prints its name in `GearWide`; a two-word name is stepped down to the right with the model number
+  tucked under its end (`gf-two`, made in `nameEl` in `remote/gear.js`), the arrows beside OUTPUT and INPUT are bold, and
+  the maker's word is pressed into the rubber pad as an outline. The pad is a little shorter under a two-line name, so
+  the pedal is no taller than before.
+- **The green overdrive's** name is tall and narrow (the `Desk` typeface); the acoustic body pedal, the clean boost and
+  the noise snare use `Desk` too, in place of a narrow font most tablets do not have.
+- **The gold overdrive** has a horseman on the left of its lid (`X ('horseman')`, `HORSEMAN` in `remote/gear.js`: our own
+  line drawing of a figure from the old stories, not a tracing of anyone's artwork), its switch and name on the right.
+- **The vibe unit, the amp-in-a-box and the amp's own panel** write their names in `GearScript` (they asked for a brush
+  script that no Android tablet or Linux screen has, and fell back to plain italics there).
+
+The rule about makers stands: no maker's name, model number or logo in the repository; the names still come from Tom's
+own `Gear names.txt`. Left alone on purpose: the analog and digital delays, the tape echo and the classic reverb (being
+replaced or owned by other work that week), and the compressors.
+
 **On an upright tablet and on a phone (11 Dec 2026).** Tom looked at every face on his tablet held upright and on his
 phone, both ways up: the tablet on its side was "absolutely perfect", upright two faces ran their words together, and
 on the phone many did not fit at all. What was done, all of it in the last block of `remote/app.css` ("11 Dec 2026,

@@ -620,7 +620,7 @@ const FACES =
     bd: { kind: 'compact', cls: 'f-bd', knob: 'boss', title: 'Blues Overdrive', under: true, m: { k: 'compact', n: ['level', 'tone', 'gain'] },
           lay: [[K ('level', 'L', 'Level'), BOX ('low', K ('tone', 'M', 'Tone')), K ('gain', 'L', 'Gain')]] },
     klon: { kind: 'stomp', cls: 'f-klon', knob: 'oxblood', title: 'OVERDRIVE', sub: 'professional', foot: 'metal', under: true, m: { k: 'wide' },
-            lay: [[K ('gain', 'L', 'Gain'), K ('treble', 'L', 'Treble'), K ('output', 'L', 'Output')]] },
+            lay: [[K ('gain', 'L', 'Gain'), K ('treble', 'L', 'Treble'), K ('output', 'L', 'Output')], [X ('horseman')]] },
     ts: { kind: 'stomp', cls: 'f-ts', knob: 'flat', title: 'OVERDRIVE', sub: 'screamer', foot: 'square', under: true, m: { k: 'ts', n: ['drive', 'tone', 'level'] },
           lay: [[LED], [K ('drive', 'L', 'Overdrive'), BOX ('low', K ('tone', 'M', 'Tone'), K ('low', 'S', 'Low')), K ('level', 'L', 'Level')]] },
     fuzz: { kind: 'round', cls: 'f-fuzz', knob: 'black', title: 'Fuzz', foot: 'metal', under: true, brandLast: true, nameArt: 'arc', m: { k: 'round', n: ['volume', 'fuzz'] },
@@ -819,6 +819,34 @@ const angularName = (text) =>
     return svg ('svg', { viewBox: '-2 -10 ' + (end + 10) + ' ' + (base + 30), class: 'gf-angular', 'aria-hidden': 'true' }, layer ('ga-edge'), layer ('ga-metal'), layer ('ga-core'));
 };
 
+// The figure printed on one gold overdrive's lid: a horseman of the old stories, half man and half horse, swinging a blade
+// forward. Our own line drawing (28 Dec 2026, Tom's ask), not a tracing of anyone's artwork.
+const HORSEMAN = [
+    'M142 70 C122 64 98 62 78 65 C62 67 52 74 50 86 C49 94 50 100 48 108',
+    'M70 100 C88 106 110 105 128 98',
+    'M52 74 C40 68 28 72 20 84 C13 95 14 110 6 124',
+    'M50 82 C40 78 32 84 28 94 C24 106 24 118 16 128',
+    'M22 100 C19 110 18 118 11 126',
+    'M48 108 C44 114 40 118 40 122 C42 130 46 136 46 144 L44 147 L58 147 L57 143 C57 136 52 128 52 123 C56 118 64 110 70 100',
+    'M76 102 C82 110 86 114 84 120 C82 126 80 132 82 140 L80 146 L93 146 L92 141 C92 134 94 126 96 120 C98 114 94 108 90 104',
+    'M152 88 C160 90 168 90 176 86 C184 88 190 96 192 106 L196 110 L186 114 L184 108 C182 102 178 98 174 97 C166 100 154 100 146 96',
+    'M138 98 C144 104 152 108 160 108 C164 112 164 118 162 126 L165 130 L154 131 L154 126 C155 121 155 117 153 115 C145 114 136 110 128 98',
+    'M142 70 C138 60 138 50 143 40',
+    'M152 88 C158 80 161 68 160 56',
+    'M148 60 C151 62 154 62 157 60',
+    'M148 37 C143 31 144 22 151 19 C158 16 164 21 164 27 L166 30 L163 31 C163 35 160 38 156 38',
+    'M151 19 C146 16 140 20 141 27 C141 31 143 34 146 35',
+    'M156 38 C156 42 153 43 151 41',
+    'M159 44 C169 40 179 39 189 40',
+    'M160 52 C170 49 180 47 189 47',
+    'M189 40 C192 40 193 46 189 47',
+    'M187 35 L191 52',
+    'M191 41 L237 37 L191 46',
+    'M143 40 C133 38 123 41 114 48',
+    'M141 48 C133 47 126 50 119 55',
+    'M114 48 C109 45 105 48 107 53 C109 58 115 58 119 55' ];
+const horseman = () => svg ('svg', { viewBox: '0 0 240 150', class: 'gf-horseman' }, HORSEMAN.map ((d) => svg ('path', { d })));
+
 const buildFace = (key, block, o, type, f) =>
 {
     const P = {};
@@ -852,6 +880,8 @@ const buildFace = (key, block, o, type, f) =>
     // The name as the gear letters it: 'arc' bends it over a curve, 'angular' draws it in hollow straight-sided letters.
     const nameEl = () => f.nameArt === 'arc' ? h ('b', { class: 'gf-art', 'aria-label': W.title }, arcName (W.title, key))
                        : f.nameArt === 'angular' ? h ('b', { class: 'gf-art', 'aria-label': W.title }, angularName (W.title))
+                       : f.kind === 'compact' && W.title.trim().split (/\s+/).length === 2      // a compact pedal steps a two-word name down to the right, as the box prints it
+                           ? h ('b', { class: 'gf-two', 'aria-label': W.title }, W.title.trim().split (/\s+/).map ((w) => h ('span', { text: w })))
                        : h ('b', { text: W.title });
     const words = (cls, part) =>
     {
@@ -901,6 +931,7 @@ const buildFace = (key, block, o, type, f) =>
             return g.el;
         }
         if (n.deco === 'valve') return h ('div', { class: 'gf-valve' + (on ? ' lit' : '') }, h ('i'));
+        if (n.deco === 'horseman') return h ('div', { class: 'gx gx-horseman', 'aria-hidden': 'true' }, horseman());
         if (n.deco) return h ('div', { class: 'gx gx-' + n.deco, text: n.text || '' });
         return null;
     };
@@ -959,7 +990,7 @@ const buildFace = (key, block, o, type, f) =>
                 f.nocheck ? null : h ('div', { class: 'gf-check' }, h ('span', { text: 'CHECK' }), lamp()), h ('div', { class: 'gf-rows' }, rowEls))),
             h ('div', { class: 'gf-body' },
                 h ('i', { class: 'gf-hinge l' }), h ('i', { class: 'gf-hinge r' }),
-                h ('div', { class: 'gf-io' }, h ('span', { text: '\u2190 OUTPUT' }), h ('span', { text: 'INPUT \u2190' })),
+                h ('div', { class: 'gf-io' }, h ('span', {}, h ('i', { text: '\u2190' }), 'OUTPUT'), h ('span', {}, 'INPUT', h ('i', { text: '\u2190' }))),
                 h ('div', { class: 'gf-band' }, words()),
                 sw ('gf-plate', [h ('span', { class: 'gf-rubber', text: W.brand || '' })]),
                 h ('div', { class: 'gf-under' }, h ('i', { class: 'gf-thumb' }), foot)));
