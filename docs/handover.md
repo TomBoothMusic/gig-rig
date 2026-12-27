@@ -547,6 +547,9 @@ filter gives back every sample to the last bit, so nothing heard changes (checks
 costs a fifth of what it did. The traps: the two cuts always run (at their ends they are as good as off but not exactly
 nothing); a dynamic bell always runs (it is about to move); a filter that rests has its memory emptied. **A new filter
 in the mixer's EQ goes through `take`, and "is it flat" is asked of the filter's own sums, never of the knob.**
+**The race check sends the newest orders too** (part `race`: the Stomp page's knobs, voices and hits with the kick on,
+Hear, the phone feed, the effect slots' names and colours): clean under the thread checker, 3,000 orders. A new order
+that reaches something the sound thread reads goes in its list (`src/RaceSelfTest.cpp`, the `switch`).
 
 **22 to 24 Dec 2026 (bulk mode, merged by Claude, untried by Tom unless said):** build 640 moved the board's pins for the
 three boards (switches 8 and 16 straight to the Teensy, never the MCP23017's GPA7 or GPB7, which may not be inputs);
