@@ -933,6 +933,8 @@ names and model numbers are in the project's notes and Tom's `Gear names.txt`, n
 
 ### The dynamic digital delay (`dyndelay`)
 
+In the mixer it is on a slot's **Type** list under Delays. The plain digital delay left that list the same day (its registry word is "Kept"): a slot, an act or a song that holds it still loads and sounds as it did, and it is still in the chains' Add effect list.
+
 The clean one: the best known studio digital delay of the 1980s, as famous in guitar racks as in control rooms. For the
 mixer's effect slots and for the electric's chain, where it takes the place of the digital delay pedal in new songs (the
 old `digitaldelay` stays, so songs and presets saved with it load and sound as before). `src/effects/dyndelay/`.
