@@ -1539,7 +1539,7 @@ juce::var RemoteApi::state()
 
         // The looper's safety check (LooperLayout.h): what is wrong with the loaded layout as the switches stand.
         juce::Array<juce::var> wrong;
-        for (const auto& d : layout::dangers (book.song(), engine.effects().switchesTaken()))
+        for (const auto& d : layout::dangers (book.song(), { engine.effects().switchesTakenIn (0), engine.effects().switchesTakenIn (1) }))
             wrong.add (d.words);
         s->setProperty ("looperDangers", wrong);
 
@@ -2632,7 +2632,7 @@ juce::String RemoteApi::doSongs (const juce::String& op, const juce::var& c, juc
             return error;
 
         // The looper's safety check: no change may add a way to leave the looper stuck (LooperLayout.h, dangers).
-        const auto taken = engine.effects().switchesTaken();
+        const layout::Taken taken { engine.effects().switchesTakenIn (0), engine.effects().switchesTakenIn (1) };
         const auto fresh = layout::newDangers (book.song(), taken, song, taken);
 
         if (op == "layout.check")
@@ -2726,13 +2726,14 @@ juce::String RemoteApi::doEffects (const juce::String& op, const juce::var& c, j
         }
 
         // The looper's safety check: an effect job that takes away the looper's only way out of something is refused.
-        const auto takenBefore = rack.switchesTaken();
-        juce::uint32 takenAfter = 0;
-        for (const auto& a : rows)
-            if (a.sw >= 0 && a.sw < 32)
-                takenAfter |= 1u << (unsigned) a.sw;
+        // Bank by bank (28 Dec 2026): the bank switch given an effect job in Bank 2 only is a way into Bank 2 with none back.
+        const layout::Taken takenBefore { rack.switchesTakenIn (0), rack.switchesTakenIn (1) };
+        layout::Taken takenAfter { EffectsRack::switchesTakenBy (rows, 0), EffectsRack::switchesTakenBy (rows, 1) };
         if (rack.bassTakesSwitch())
-            takenAfter |= 1u << (unsigned) bass::bassSwitch;
+        {
+            takenAfter.bank1 |= 1u << (unsigned) bass::bassSwitch;
+            takenAfter.bank2 |= 1u << (unsigned) bass::bassSwitch;
+        }
         if (! book.looperIsOff())
             if (const auto fresh = layout::newDangers (book.song(), takenBefore, book.song(), takenAfter); ! fresh.empty())
                 return layout::refusal (fresh);

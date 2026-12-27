@@ -223,6 +223,19 @@ void runEffectsSelfTest (const Check& check)
             check (! rack.takePedal (4, true) && ! rack.takePedal (4, false) && rack.pedalUse (4).isEmpty() && rack.pedalUseIn (4, 0) == "chain 2 chain on/off",
                    "effects: \"free\" in Bank 2 gives the switch back to the looper there, and Bank 1 keeps its effect");
             check ((rack.switchesTaken() & (1u << 4)) != 0, "effects: the looper's safety check sees a switch the effects hold in either bank");
+            {
+                // Bank by bank (28 Dec 2026), and the same answer for rows judged before they are set (fx.switches).
+                std::vector<EffectsRack::PedalAssign> all;
+                for (int i = 0; i < EffectsRack::numPedalAssigns; ++i)
+                    if (const auto a = rack.pedalAssign (i); a.sw >= 0)
+                        all.push_back (a);
+                const auto notBass = ~(1u << (unsigned) bass::bassSwitch);
+                check ((rack.switchesTakenIn (0) & (1u << 4)) != 0 && (rack.switchesTakenIn (1) & (1u << 4)) == 0
+                         && (rack.switchesTakenIn (0) & (1u << 10)) != 0 && (rack.switchesTakenIn (1) & (1u << 10)) != 0
+                         && (rack.switchesTakenIn (0) & notBass) == (EffectsRack::switchesTakenBy (all, 0) & notBass)
+                         && (rack.switchesTakenIn (1) & notBass) == (EffectsRack::switchesTakenBy (all, 1) & notBass),
+                       "effects: the safety check is told which switches the effects hold bank by bank: one that is free in Bank 2 is the looper's there");
+            }
             const auto text = rack.stateText();
             EffectsRack other;
             other.loadStateText (text);

@@ -58,7 +58,7 @@ xvfb-run -a build/GigRig_artefacts/Release/GigRig --self-test result.txt
 ```
 
 The whole self-test takes a few minutes. While working on one part,
-`GIGRIG_SELFTEST_ONLY=break` (or `bass`, `pedal`, `tuner`, `remote`, `looper`, `feet`, `mixer`, `hands`, `setlist`, `stomps`, `race`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`, `book`) in front of the
+`GIGRIG_SELFTEST_ONLY=break` (or `bass`, `pedal`, `tuner`, `remote`, `looper`, `feet`, `mixer`, `hands`, `setlist`, `stomps`, `race`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`, `book`, `effects`; with `effects`, `GIGRIG_EFFECT=<id>` runs one effect's own checks) in front of the
 last line runs only that part's checks. CI always runs all of them.
 
 **The sound thread's watch** (18 Dec 2026, `src/RtWatch.h`; `docs/handover.md`, "The audio thread" and "1d"): add `-DGIGRIG_RT_WATCH=ON`
@@ -618,7 +618,9 @@ and the end of `src/LooperSelfTest.cpp`.
   and pedal action 94 (`actionBass`, the soundcheck's note): never rename or renumber.
 - **The looper's safety check** (`docs/remote.md`, "The looper's safety check"): `layout::dangers` finds Bank 2 with no way back,
   combos round a circle and a loop nothing can stop; `layout.try`/`save`/`saveAs` and `fx.switches` refuse only a change that
-  ADDS one, with words starting `Not allowed:`, which every screen shows as a pop-up (`GR.blocked`).
+  ADDS one, with words starting `Not allowed:`, which every screen shows as a pop-up (`GR.blocked`). **It is told which switches
+  the effects hold bank by bank** (`layout::Taken`, 28 Dec 2026): with one list for both banks an effect job in Bank 2 only on
+  the bank switch got through.
 - **The next song while loops play** (`docs/songs.md`): `SongBook::choose` waits while loops play, `Looper::endAtLongestLoop`
   stops every loop on the same sample at the end of the longest, `SongBook::tickWaiting` then loads. Every way Tom picks a
   song goes through `choose`; a crash come-back, a soundcheck and the start still use `load`.

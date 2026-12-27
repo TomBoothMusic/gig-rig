@@ -1,6 +1,7 @@
 #include "AudioEngine.h"
 #include "AmpModels.h"
 #include "BassSwitch.h"
+#include "EffectsRack.h"
 #include "InputPatch.h"
 #include "Mixer.h"
 #include "InputPatch.h"
@@ -644,6 +645,27 @@ void runBassSwitchSelfTest (const Check& check)
         check (hasKey (layout::dangers (s), "bank"), "safety check: Bank 2 with no way back to Bank 1 is found");
         s.bank[1][8] = 193;
         check (! hasKey (layout::dangers (s), "bank"), "safety check: a bank switch in Bank 2 too makes it safe");
+
+        // FX switches by the looper's bank (27 Dec 2026) met the safety check (28 Dec 2026): the bank switch itself, given an
+        // effect job in Bank 2 only, goes to Bank 2 and never comes back. One list of taken switches for both banks hid it.
+        {
+            const std::vector<EffectsRack::PedalAssign> inBank2Only { { 8, 0, 1, EffectsRack::bankOwn } };
+            const layout::Taken taken { EffectsRack::switchesTakenBy (inBank2Only, 0), EffectsRack::switchesTakenBy (inBank2Only, 1) };
+            const auto fresh = layout::newDangers (s, {}, s, taken);
+            check (taken.bank1 == 0 && taken.bank2 == (1u << 8) && hasKey (layout::dangers (s, taken), "bank")
+                     && fresh.size() == 1 && fresh[0].key == "bank" && layout::refusal (fresh).startsWith ("Not allowed:"),
+                   "safety check: the bank switch given an effect job in Bank 2 only leaves no way back to Bank 1, and is refused");
+
+            const std::vector<EffectsRack::PedalAssign> freeInBank2 { { 8, 0, 1 }, { 8, 0, EffectsRack::actionFree, EffectsRack::bankOwn } };
+            const layout::Taken other { EffectsRack::switchesTakenBy (freeInBank2, 0), EffectsRack::switchesTakenBy (freeInBank2, 1) };
+            check (other.bank1 == (1u << 8) && other.bank2 == 0 && ! hasKey (layout::dangers (s, other), "bank")
+                     && ! hasKey (layout::dangers (s, 1u << 8), "bank"),
+                   "safety check: a bank switch the effects hold in Bank 1 never reaches Bank 2, so there is nothing to come back from");
+
+            const std::vector<EffectsRack::PedalAssign> elsewhere { { 3, 0, 1, EffectsRack::bankOwn } };
+            check (layout::newDangers (s, {}, s, { EffectsRack::switchesTakenBy (elsewhere, 0), EffectsRack::switchesTakenBy (elsewhere, 1) }).empty(),
+                   "safety check: an effect job in Bank 2 on a switch that is no way out is allowed");
+        }
 
         auto looped = emptySong ("Circle");
         looped.bank[0][0] = 186;

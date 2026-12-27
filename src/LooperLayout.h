@@ -83,7 +83,7 @@ juce::String fromJson (const juce::var&, SongSetup& onto);
                  or a combo on a track's own start that acts on that same track;
       - "stop N": track N can be recorded but no switch or combo can stop it (no Stop, Play/Stop, Clear or All start/stop).
     'taken' has a bit for each pedal switch (Pedal.h) whose own looper job never happens because the effects or the BASS
-    switch have it (its combos still fire). The screens refuse any change that ADDS one of these; a song that already has one
+    switch have it (its combos still fire), for each bank (Taken, below). The screens refuse any change that ADDS one of these; a song that already has one
     still loads and plays (a song is never refused at a gig), and the report and the Switches screen say what is wrong.
     Pure, checked by src/RemoteSelfTest.cpp. */
 struct Danger
@@ -92,10 +92,23 @@ struct Danger
     juce::String words;     // a full sentence for the pop-up and the report
 };
 
-std::vector<Danger> dangers (const SongSetup&, juce::uint32 taken = 0);
+/** The switches the effects hold, bank by bank (28 Dec 2026). Since FX switches go by the looper's bank (27 Dec 2026) a
+    switch can be the looper's in Bank 1 and an effect's in Bank 2: with one list for both banks the check took the bank
+    switch itself, given an effect job in Bank 2 only, for a switch that never goes to Bank 2 at all, and let through the
+    very thing it is there to stop (into Bank 2, and no way back). One number means the same in both banks. */
+struct Taken
+{
+    juce::uint32 bank1 = 0, bank2 = 0;
+
+    Taken() = default;
+    Taken (juce::uint32 both) : bank1 (both), bank2 (both) {}
+    Taken (juce::uint32 inBank1, juce::uint32 inBank2) : bank1 (inBank1), bank2 (inBank2) {}
+};
+
+std::vector<Danger> dangers (const SongSetup&, Taken taken = {});
 
 /** What 'after' has wrong that 'before' did not. */
-std::vector<Danger> newDangers (const SongSetup& before, juce::uint32 takenBefore, const SongSetup& after, juce::uint32 takenAfter);
+std::vector<Danger> newDangers (const SongSetup& before, Taken takenBefore, const SongSetup& after, Taken takenAfter);
 
 /** The pop-up's text: "Not allowed: ..." with every danger's sentence. The page shows any refusal that starts with
     "Not allowed:" as a pop-up, not a passing message. */

@@ -454,6 +454,14 @@ such answer as a pop-up (`GR.blocked` in `remote/core.js`); the Switches screen 
 draft, so a refused job never even shows on the tile. The looper itself already copes with each of these (a combo queue of 64,
 Clear all on the screen): the check is so a song is never set up to need them.
 
+**Bank by bank (28 Dec 2026).** Since the effects' switches go by the looper's bank (27 Dec 2026, docs/songs.md, "FX switches
+in Bank 2") a switch can be the looper's in Bank 1 and an effect's in Bank 2. The check was still told one list of "switches
+the effects hold" for both banks, so the bank switch itself, given an effect job in Bank 2 only, counted as a switch that
+never goes to Bank 2 at all: the change was allowed, and at a gig that song would have gone into Bank 2 with no switch back.
+The check now works from two lists (`layout::Taken`, `EffectsRack::switchesTakenIn` for the rows in place and
+`switchesTakenBy` for rows judged before they are set), and `fx.switches` refuses that job with the Bank 2 pop-up. Held in
+Bank 1 and free in Bank 2 is fine (the looper then never reaches Bank 2 by that switch). Checks in parts `bass` and `remote`.
+
 ## The board's screen (1 Dec 2026)
 
 Tom's decision (1 Dec 2026): the board's built-in 8 inch touchscreen shows **this same page**, full
