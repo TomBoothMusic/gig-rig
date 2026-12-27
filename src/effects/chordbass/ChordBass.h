@@ -31,6 +31,7 @@ namespace gigrig::fx
       change 0 to 10: while the held note rings, a lower note takes over only if it is nearly as loud (0 = any)
       swell  ms: each new bass note dips out in 3 ms and swells back in over this long, so a late note joins
              softly instead of plucking out of time (Tom, 27 Dec 2026; 0 = the plucked start, as before)
+      even   %: how far each bass note is pulled to one level, whatever its string's strike (Tom, 27 Dec 2026; 0 = as played)
     Ids are saved in presets and songs: never rename them, only add at the END.
 
     Mono: on a stereo chain both sides get the bass made from the left. */
@@ -55,7 +56,7 @@ private:
     bass9::BassMachine machine;
     std::array<float, 256> scratch {};
     bass9::BassSettings settings;
-    int bassParams = 0, pLow = 0, pHigh = 0, pFloor = 0, pHold = 0, pPure = 0, pClean = 0, pStay = 0, pTilt = 0, pChange = 0, pSwell = 0;
+    int bassParams = 0, pLow = 0, pHigh = 0, pFloor = 0, pHold = 0, pPure = 0, pClean = 0, pStay = 0, pTilt = 0, pChange = 0, pSwell = 0, pEven = 0;
     std::atomic<float> followed { 0.0f };
     // Tone glides to a new setting over a few ms (27 Dec 2026): the Bass9 copy's tone filter, untouched, steps when
     // its knob jumps, and the chord bass's quieter note starts left that step at the edge of a click.
@@ -65,6 +66,9 @@ private:
     int swellAt = -1, swellRise = 1;
     float swellFrom = 1.0f, swellGain = 1.0f;
     float swellGainAt (int pos, int dip, int rise) const noexcept;
+    // Even's make-up after the bass: +5 dB at 100% (scaled with Even), gliding.
+    static constexpr double evenMakeUpDb = 5.0;
+    float makeUpNow = -1.0f;
 };
 
 } // namespace gigrig::fx

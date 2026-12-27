@@ -20,6 +20,7 @@ struct FindSettings
     bool stay = true;                       // a note picked alone above the bass note never takes the bass: only a strum or a fresh start does
     double tiltDb = 4.0;                    // dB an octave the finder favours lower notes by (its own ears only: the bass is untouched)
     double change = 0.0;                    // 0 to 10: once the bass has settled, how strong a lower note must be to take it (0 = no test)
+    double even = 0.0;                      // 0 to 1: how far each note is pulled to one level (Even; 0 = as played, untouched)
 };
 
 /** Finds the note. It and the comb run at the same inner rate (about 12 kHz); LowestNote below feeds them. */
@@ -154,7 +155,13 @@ class LowestNote
 public:
     void prepare (double sampleRate);
     void reset() noexcept;
-    void set (const FindSettings& s) noexcept   { finder.set (s); for (auto& c : combs) { c.setOthers (1.0 - s.pure); c.setClean (s.clean); } }
+    void set (const FindSettings& s) noexcept   { finder.set (s); for (auto& c : combs) { c.setOthers (1.0 - s.pure); c.setClean (s.clean); } even = s.even; gateDb = s.quietDb; }
+
+    /** Even (Tom, 27 Dec 2026): each note's level pulled toward one level, so how hard one string of a strum
+        was hit no longer sets the bass's level. At 0 nothing here runs. Public for the checks. */
+    static constexpr double evenTargetDb = -44.0;   // a little over the held note's median level on Tom's fast strums
+    static constexpr double evenMostLiftDb = 18.0;  // never lifts more than this
+    static constexpr double evenEaseDb = 12.0;      // a lift fades out from gate + 24 dB down to gate + 12 dB, so quiet stays quiet
     void process (const float* in, float* out, int numSamples) noexcept;
 
     double noteHz() const noexcept              { return finder.noteHz(); }
@@ -176,6 +183,7 @@ private:
     double ringHz = 0.0;
     double lastNote = 0.0;
     int beganAt = -1;
+    double even = 0.0, gateDb = -71.0, evEnv = 0.0, evUp = 0.0, evDown = 0.0;
 };
 
 } // namespace gigrig::fx::chordbass

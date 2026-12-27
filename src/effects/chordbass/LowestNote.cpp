@@ -699,6 +699,8 @@ void LowestNote::prepare (double sampleRate)
     ringMostLooks = std::max (1, (int) (ringLongest * sampleRate / step / lookEvery));
     for (auto& c : combs)
         c.prepare (sampleRate / step);
+    evUp   = 1.0 - std::exp (-1.0 / (0.030 * sampleRate / step));
+    evDown = 1.0 - std::exp (-1.0 / (0.300 * sampleRate / step));
     reset();
 }
 
@@ -716,6 +718,7 @@ void LowestNote::reset() noexcept
     at = looks = 0;
     lastNote = 0.0;
     beganAt = -1;
+    evEnv = 0.0;
 }
 
 void LowestNote::process (const float* in, float* out, int numSamples) noexcept
@@ -799,6 +802,19 @@ void LowestNote::process (const float* in, float* out, int numSamples) noexcept
 
             before = now;
             now = combs[0].run (v) + combs[1].run (v);
+
+            // Even: the note's power followed (30 ms up, 300 ms down) and the note pulled toward one level. A lift fades
+            // out near the bass's gate so quiet stays quiet; a cut always applies. At 0 not one sample changes.
+            if (even > 0.0)
+            {
+                const double p = now * now;
+                evEnv += (p > evEnv ? evUp : evDown) * (p - evEnv);
+                const double envDb = 10.0 * std::log10 (evEnv + 1.0e-30);
+                double g = std::min (evenMostLiftDb, even * (evenTargetDb - envDb));
+                if (g > 0.0)
+                    g *= std::clamp ((envDb - (gateDb + evenEaseDb)) / evenEaseDb, 0.0, 1.0);
+                now *= std::pow (10.0, g / 20.0);
+            }
         }
 
         // And back up along a straight line; the bass machine's own filters do the rest.
