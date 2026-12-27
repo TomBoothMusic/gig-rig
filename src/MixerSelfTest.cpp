@@ -1012,11 +1012,11 @@ void runMixerSelfTest (const Check& check)
         const auto fresh = defaultMixerSetup();
         bool startFolded = true;
         for (const auto& e : fresh.fx)
-            startFolded = startFolded && e.lowCutHz == 20.0f && e.highCutHz == 20000.0f && e.eq.slots.size() == 1 && e.eq.slots[0].param ("lowcut", 20.0f) > 100.0f && e.eq.slots[0].param ("highcut", 20000.0f) < 12000.0f;
+            startFolded = startFolded && e.lowCutHz == 20.0f && e.highCutHz == 20000.0f && e.eq.slots.size() == 1 && e.eq.slots[0].param ("lowcut", 20.0f) == 20.0f && e.eq.slots[0].param ("highcut", 20000.0f) == 20000.0f;     // flat since 28 Dec 2026
 
         check (before[3] == 0.0 && after[3] == 1.0 && before[1] > 0.0005 && worst < 1.5 && startFolded,
                "mixer effects: a set-up saved with cuts on a reverb's wet sound keeps its sound when it is read: the cuts become the HPF and LPF of the effect's own EQ (110 Hz, 1 kHz and 9 kHz within "
-               + juce::String (worst, 2) + " dB of before), and a new mixer starts that way");
+               + juce::String (worst, 2) + " dB of before), and a new mixer starts with no cuts in either place");
     }
 
     // ---- 7 Dec 2026: an output's blocks run compressor, bus compressor, EQ, tape, limiter, line delay ----
@@ -1310,6 +1310,94 @@ void runMixerSelfTest (const Check& check)
                 loudest = std::max (loudest, peak (plainRig.heard[(size_t) r]));
             }
             check (same && loudest > 0.01f, "colour: a strip's colour changes no sample on any output (every channel coloured against none)");
+        }
+
+        // The four effect slots are plain ones (Tom, 28 Dec 2026): none belongs to a job. Each starts as FX 1 to FX 4 with a flat EQ
+        // in front, may hold any reverb or delay on the effects list, and has a name and a colour of Tom's own, saved with the act.
+        {
+            const auto fresh = defaultMixerSetup();
+            bool plainNames = true, flat = true;
+            const auto eqType = fx::makeEffect ("mixeq");
+            for (int f = 0; f < numMixFx; ++f)
+            {
+                const auto& e = fresh.fx[(size_t) f];
+                plainNames = plainNames && e.name == "FX " + juce::String (f + 1) && e.colour == -1 && e.effect.slots.size() == 1;
+                flat = flat && e.eq.slots.size() == 1 && e.eq.slots[0].on && e.lowCutHz == 20.0f && e.highCutHz == 20000.0f;
+                for (const auto& info : eqType->params())
+                    flat = flat && ! e.eq.slots.empty() && e.eq.slots[0].param (info.id, info.def) == info.def;
+            }
+            check (plainNames && flat && eqType->params().size() > 10,
+                   "effect slots: a fresh rig's four mixer effects are plain slots, FX 1 to FX 4 with no colour, and the EQ in front of each starts flat (every setting where the EQ itself starts, no cuts)");
+
+            // Every reverb and delay, and nothing else: the list is made from the effects list's own word for each.
+            int reverbs = 0, delays = 0, kept = 0, wrong = 0;
+            bool reverbsFirst = true;
+            for (const auto& t : fx::effectTypes())
+            {
+                const bool offered = std::find (mixerFxChoices().begin(), mixerFxChoices().end(), t.id) != mixerFxChoices().end();
+                wrong += offered != ! t.mixerSlot.empty() || (offered && t.mixerSlot != "Reverb" && t.mixerSlot != "Delay" && t.mixerSlot != "Kept") ? 1 : 0;
+            }
+            for (const auto& id : mixerFxChoices())
+            {
+                const auto group = mixerFxGroup (id);
+                reverbs += group == "Reverb" ? 1 : 0;
+                delays += group == "Delay" ? 1 : 0;
+                kept += group == "Kept" ? 1 : 0;
+                reverbsFirst = reverbsFirst && (group == "Reverb" ? delays == 0 : true) && (group == "Kept" || kept == 0);
+            }
+            const auto has = [] (const char* id) { return std::find (mixerFxChoices().begin(), mixerFxChoices().end(), std::string (id)) != mixerFxChoices().end(); };
+            // The spring reverb is for the effects chains (Tom, 28 Dec 2026: studio gear only in the mixer): not offered, but an act saved with it in a slot loads as it was.
+            Mixer sprung;
+            sprung.loadStateText ("[fx 1]\nname=Old spring\non=1\n[fx 1 effect]\n" + juce::String (fx::ChainModel { { { "spring", true, { { "reverb", 7.0f } }, {} } } }.toText()));
+            const bool springLoads = sprung.setup().fx[0].effect.slots.size() == 1 && sprung.setup().fx[0].effect.slots[0].type == "spring"
+                                       && sprung.setup().fx[0].effect.slots[0].param ("reverb", 0.0f) == 7.0f;
+            check (wrong == 0 && reverbs >= 3 && delays >= 4 && reverbs + delays + kept == (int) mixerFxChoices().size() && reverbsFirst && mixerFxGroup ("klon").isEmpty()
+                     && has ("plate") && has ("room") && has ("hall") && has ("digitaldelay") && has ("tapedelay") && has ("analogdelay") && has ("studiodelay")
+                     && has ("spring") && mixerFxGroup ("spring") == "Kept" && springLoads,
+                   "effect slots: a slot is offered every studio reverb and delay on the effects list and nothing else (" + juce::String (reverbs) + " reverbs, " + juce::String (delays)
+                   + " delays), each known by the word on its own line of the effects list; the spring reverb is not offered, and an act saved with it in a slot still loads with it");
+
+            // The name and the colour: the act's, one line each, the colour only once picked.
+            Mixer plain, named, back, old;
+            auto s = fresh;
+            s.fx[1].name = "Slap";
+            s.fx[1].colour = channelColourIndex ("teal");
+            named.setAll (s);
+            back.loadStateText (named.stateText());
+            old.setAll (s);
+            old.loadStateText ("[fx 2]\nname=Echo\non=1\n");
+            check (! plain.actText().contains ("colour=") && named.actText().contains ("name=Slap") && named.actText().contains ("colour=teal")
+                     && back.setup().fx[1].name == "Slap" && back.setup().fx[1].colour == channelColourIndex ("teal") && back.setup().fx[0].colour == -1
+                     && old.setup().fx[1].name == "Echo" && old.setup().fx[1].colour == -1 && named.reportText().contains ("colour teal"),
+                   "effect slots: a slot's name and colour are kept in the act (the colour as one line, only once picked), and an act that names a slot but no colour gives it none");
+
+            // Looks only: named and coloured slots send every return exactly what plain ones send.
+            Bench plainRig, namedRig;
+            auto p = fresh, n = fresh;
+            for (auto* setup : { &p, &n })
+                for (int c = 0; c < numMixChannels; ++c)
+                    setup->channel[(size_t) c].fxDb = { -6.0f, -6.0f, -6.0f, -6.0f };
+            for (int f = 0; f < numMixFx; ++f)
+            {
+                n.fx[(size_t) f].name = "Slot " + juce::String (f + 5);
+                n.fx[(size_t) f].colour = f % numChannelColours;
+            }
+            plainRig.engine.mixer().setAll (p);
+            namedRig.engine.mixer().setAll (n);
+            bool same = true;
+            float loudest = 0.0f;
+            for (auto* b : { &plainRig, &namedRig })
+            {
+                b->source = [] (int socket, juce::int64 t) { return tone (110.0 * (socket + 1), 0.2, t, 96000.0); };
+                b->engine.mixer().setOn (true);
+                b->run (0.5);
+            }
+            for (int r = 0; r < numReturns; ++r)
+            {
+                same = same && plainRig.heard[(size_t) r] == namedRig.heard[(size_t) r];
+                loudest = std::max (loudest, peak (plainRig.heard[(size_t) r]));
+            }
+            check (same && loudest > 0.01f, "effect slots: a slot's name and colour change no sample on any output (every slot named and coloured against none)");
         }
 
         auto offKey = defaultMixerSetup();
@@ -2387,7 +2475,7 @@ void runMixerSelfTest (const Check& check)
         const auto files = rec.fileNames();
         juce::WavAudioFormat wav;
         std::vector<float> wet;
-        if (auto reader = std::unique_ptr<juce::AudioFormatReader> (openWav (wav, rec.folder().getChildFile ("02 Effect 1 Vocal plate.wav"))))
+        if (auto reader = std::unique_ptr<juce::AudioFormatReader> (openWav (wav, rec.folder().getChildFile ("02 Effect 1.wav"))))
         {
             juce::AudioBuffer<float> buffer (1, (int) reader->lengthInSamples);
             reader->read (&buffer, 0, buffer.getNumSamples(), 0, true, true);

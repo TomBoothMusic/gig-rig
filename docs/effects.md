@@ -90,6 +90,10 @@ input socket --> chain (effect 1 -> effect 2 -> ...) --> chain level --> Listen 
    `tubescreamer/TubeScreamer.*` (with oversampling) as the starting point.
 2. In `src/effects/Registry.cpp`: include the header and add one line to the list:
    `{ "<id>", "<Name on screen>", "<Group>", "<one plain sentence>", [] { return std::make_unique<Name>(); }, <checks or {}> },`
+   **A studio reverb or delay ends its line with one more word, `"Reverb"` or `"Delay"`** (after the checks; 28 Dec 2026;
+   not a stomp box: Tom keeps those in the chains, and the spring's word is `"Kept"`, still loaded but not offered). That
+   word alone puts it in the **Type** drop-down of the mixer's four effect slots, under that heading (`docs/mixer.md`, "The
+   effect slots"). Such an effect must give only its wet sound with `mix` at 100: the mixer's own check then runs on it.
 3. In `CMakeLists.txt`: add `src/effects/<id>/<Name>.cpp` under the effects list.
 4. Build and run the self-test (see the README, "For developers"). Every standard check
    runs on the new effect automatically: no broken numbers on silence, noise, a sweep and
@@ -904,7 +908,7 @@ IMMEDIATE (our presets do that job). Decay Optimization (button 8) is here as **
   and nothing new goes in (not even to the first sound). Let go, it dies away at the Bass and Mid times.
 
 Where it goes: any chain (the electric for the over-the-top sounds), and the mixer's four effect slots (the last of
-`mixerFxChoices`; the page's button is **Classic**), so it can be the vocal reverb or the room reverb. The plain room
+`mixerFxChoices`; in the slots' Type drop-down it is **Classic digital**), so it can be the vocal reverb or the room reverb. The plain room
 reverb (`room`) is untouched in sound; its face, which borrowed this unit's remote, is now a plain dark unit (Tom,
 27 Dec 2026: the old one could change or go).
 
