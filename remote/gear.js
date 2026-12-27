@@ -635,11 +635,13 @@ const FACES =
     bd: { kind: 'compact', cls: 'f-bd', knob: 'boss', title: 'Blues Overdrive', under: true, m: { k: 'compact', n: ['level', 'tone', 'gain'] },
           lay: [[K ('level', 'L', 'Level'), BOX ('low', K ('tone', 'M', 'Tone')), K ('gain', 'L', 'Gain')]] },
     klon: { kind: 'stomp', cls: 'f-klon', knob: 'oxblood', title: 'OVERDRIVE', sub: 'professional', foot: 'metal', under: true, m: { k: 'wide' },
-            lay: [[K ('gain', 'L', 'Gain'), K ('treble', 'L', 'Treble'), K ('output', 'L', 'Output')]] },
+            lay: [[K ('gain', 'L', 'Gain'), K ('treble', 'L', 'Treble'), K ('output', 'L', 'Output')], [X ('horseman')]] },
     ts: { kind: 'stomp', cls: 'f-ts', knob: 'flat', title: 'OVERDRIVE', sub: 'screamer', foot: 'square', under: true, m: { k: 'ts', n: ['drive', 'tone', 'level'] },
-          lay: [[LED], [K ('drive', 'L', 'Overdrive'), BOX ('low', K ('tone', 'M', 'Tone'), K ('low', 'S', 'Low')), K ('level', 'L', 'Level')]] },
+          lay: [[LED], [K ('drive', 'L', 'Overdrive'), BOX ('low', K ('tone', 'M', 'Tone')), K ('level', 'L', 'Level')]],
+          add: [K ('low', 'M', 'Low')] },
     fuzz: { kind: 'round', cls: 'f-fuzz', knob: 'black', title: 'Fuzz', foot: 'metal', under: true, brandLast: true, nameArt: 'arc', m: { k: 'round', n: ['volume', 'fuzz'] },
-            lay: [[K ('volume', 'L', 'Volume'), COL (NAME, ROW (K ('tone', 'S', 'Tone'), K ('bias', 'S', 'Bias'))), K ('fuzz', 'L', 'Fuzz')]] },
+            lay: [[K ('volume', 'L', 'Volume'), COL (NAME), K ('fuzz', 'L', 'Fuzz')]],
+            add: [K ('tone', 'M', 'Tone'), K ('bias', 'M', 'Bias')] },
     boost: { kind: 'stomp', cls: 'f-boost', knob: 'cream', title: 'boost', sub: 'clean', foot: 'metal', brandLast: true, m: { k: 'box', n: ['boost', 'bright'] },
              lay: [[K ('boost', 'L', 'Gain'), K ('bright', 'L', 'Treble')], [LED], [NAME]] },
     bass9: { kind: 'stomp', cls: 'f-bass9', knob: 'flat', title: 'BASS MACHINE', sub: '', foot: 'metal', under: true, brandLast: true, m: { k: 'box', n: ['tracking', 'levelDb', 'subMix', 'tone'] },
@@ -658,18 +660,21 @@ const FACES =
                   lay: [[K ('thresh', 'S', 'Thresh'), K ('sens', 'L', 'Sens'), K ('level', 'L', 'Level')], [K ('decay', 'S', 'Decay'), K ('tone', 'S', 'Tone'), K ('gap', 'S', 'Gap'), K ('fast', 'S', 'Fast', { w: 'bat' }), K ('early', 'S', 'Early', { w: 'bat' })], [TITLE], [LED]] },
     gate: { kind: 'compact', cls: 'f-ns', knob: 'boss', title: 'Noise Suppressor', panel: true, m: { k: 'compact' }, lay: [[K ('threshold', 'L', 'Threshold'), K ('release', 'L', 'Decay'), K ('depth', 'L', 'Depth')]] },
     body: { kind: 'stomp', cls: 'f-rez', knob: 'black', title: 'BODY', sub: 'acoustic pickup enhancer', foot: 'metal', lamp: 'amber', m: { k: 'box', n: ['body'] },
-            lay: [[K ('level', 'S', 'Level'), K ('body', 'L', 'Body'), K ('phase', 'S', 'Phase', { w: 'bat', ends: ['0°', '180°'] })], [TITLE], [LED]] },
+            lay: [[K ('body', 'L', 'Body')], [TITLE], [LED]],
+            add: [K ('level', 'M', 'Level'), K ('phase', 'M', 'Phase', { w: 'bat', ends: ['0°', '180°'] })] },
     eq: { kind: 'compact', cls: 'f-ge', knob: 'boss', title: 'Equalizer', sub: 'graphic', wide: true, nocheck: true, m: { k: 'compact', sliders: ['b100', 'b200', 'b400', 'b800', 'b1k6', 'b3k2', 'b6k4', 'level'] },
           lay: [[BOX ('slots', SL ('b100', '100'), SL ('b200', '200'), SL ('b400', '400'), SL ('b800', '800'), SL ('b1k6', '1.6k'), SL ('b3k2', '3.2k'), SL ('b6k4', '6.4k'),
                       COL (LED), SL ('level', 'Level', { cls: 'gs-level' }))]] },
     // ---- modulation
     chorus: { kind: 'compact', cls: 'f-chorus', knob: 'boss', title: 'Chorus', under: true, m: { k: 'compact', n: ['speed', 'depth'] },
-              lay: [[K ('speed', 'L', 'Rate'), BOX ('low', K ('mix', 'S', 'E.Level')), K ('depth', 'L', 'Depth')]] },
+              lay: [[K ('speed', 'L', 'Rate'), K ('depth', 'L', 'Depth')]],
+              add: [K ('mix', 'M', 'E.Level')] },      // (a Width the chorus gains goes on the strip by itself)
     vibrato: { kind: 'compact', cls: 'f-vib', knob: 'knurl', title: 'Vibrato', panel: true, m: { k: 'compact' }, lay: [[K ('speed', 'L', 'Rate'), K ('depth', 'L', 'Depth')]] },
     tremolo: { kind: 'compact', cls: 'f-trem', knob: 'boss', title: 'Tremolo', under: true, m: { k: 'compact', n: ['speed', 'shape', 'intensity'] },
                lay: [[K ('speed', 'L', 'Rate'), BOX ('low', K ('shape', 'S', 'Wave')), K ('intensity', 'L', 'Depth')]] },
     flanger: { kind: 'compact', cls: 'f-flanger', knob: 'boss', title: 'Flanger', panel: true, m: { k: 'compact', n: ['manual', 'depth', 'speed', 'resonance'] },
-               lay: [[K ('manual', 'M', 'Manual'), K ('depth', 'M', 'Depth'), K ('speed', 'M', 'Rate'), K ('resonance', 'M', 'Res'), K ('mix', 'S', 'Mix')]] },
+               lay: [[K ('manual', 'M', 'Manual'), K ('depth', 'M', 'Depth'), K ('speed', 'M', 'Rate'), K ('resonance', 'M', 'Res')]],
+               add: [K ('mix', 'M', 'Mix')] },
     univibe: { kind: 'stomp', cls: 'f-vibe', knob: 'chicken', title: 'Vibe', foot: 'none', m: { k: 'box', n: ['level', 'intensity'] },
                lay: [[TITLE], [K ('level', 'M', 'Volume'), K ('mode', 'S', '', { w: 'bat', ends: ['Chorus', 'Vibrato'] }), K ('intensity', 'M', 'Intensity'), K ('speed', 'M', 'Speed'), PWR ('bat')]] },
     // ---- time
@@ -686,7 +691,8 @@ const FACES =
                                                     K ('time', 'M', 'Delay Time'), K ('feedback', 'M', 'Repeats'), K ('modrate', 'M', 'Tweak Rate'), K ('mod', 'M', 'Tweez Mod'), K ('mix', 'M', 'Mix'), K ('tone', 'S', 'Tone'), K ('width', 'S', 'Width')))],
                           [BOX ('feet', PWR ('foot', 'On'), K ('follow', 'S', 'Sync', { w: 'foot' }), K ('throw', 'S', 'Throw', { w: 'foot', pick: [0, 1] }), K ('throw', 'S', 'Catch', { w: 'foot', pick: [1, 2] }))]] },
     spring: { kind: 'amp', cls: 'f-spring', knob: 'cream', title: 'Reverb', sub: 'spring tank', m: { k: 'amp', n: ['dwell', 'reverb', 'tone'] },
-              lay: [[K ('dwell', 'M', 'Dwell'), K ('reverb', 'M', 'Mixer'), K ('tone', 'M', 'Tone'), K ('decay', 'S', 'Decay')]] },
+              lay: [[K ('dwell', 'M', 'Dwell'), K ('reverb', 'M', 'Mixer'), K ('tone', 'M', 'Tone')]],
+              add: [K ('decay', 'M', 'Decay')] },
     // ---- pedals the foot tilts
     wah: { kind: 'rocker', cls: 'f-wah', knob: 'black', title: 'WAH', sub: 'original', m: { k: 'rocker' },
            lay: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [K ('heel', 'S', 'Heel'), K ('toe', 'S', 'Toe F'), K ('q', 'S', 'Q')], [K ('depth', 'S', 'Depth'), K ('level', 'S', 'Level'), K ('glide', 'S', 'Glide')]] },
@@ -834,6 +840,34 @@ const angularName = (text) =>
     return svg ('svg', { viewBox: '-2 -10 ' + (end + 10) + ' ' + (base + 30), class: 'gf-angular', 'aria-hidden': 'true' }, layer ('ga-edge'), layer ('ga-metal'), layer ('ga-core'));
 };
 
+// The figure printed on one gold overdrive's lid: a horseman of the old stories, half man and half horse, swinging a blade
+// forward. Our own line drawing (28 Dec 2026, Tom's ask), not a tracing of anyone's artwork.
+const HORSEMAN = [
+    'M142 70 C122 64 98 62 78 65 C62 67 52 74 50 86 C49 94 50 100 48 108',
+    'M70 100 C88 106 110 105 128 98',
+    'M52 74 C40 68 28 72 20 84 C13 95 14 110 6 124',
+    'M50 82 C40 78 32 84 28 94 C24 106 24 118 16 128',
+    'M22 100 C19 110 18 118 11 126',
+    'M48 108 C44 114 40 118 40 122 C42 130 46 136 46 144 L44 147 L58 147 L57 143 C57 136 52 128 52 123 C56 118 64 110 70 100',
+    'M76 102 C82 110 86 114 84 120 C82 126 80 132 82 140 L80 146 L93 146 L92 141 C92 134 94 126 96 120 C98 114 94 108 90 104',
+    'M152 88 C160 90 168 90 176 86 C184 88 190 96 192 106 L196 110 L186 114 L184 108 C182 102 178 98 174 97 C166 100 154 100 146 96',
+    'M138 98 C144 104 152 108 160 108 C164 112 164 118 162 126 L165 130 L154 131 L154 126 C155 121 155 117 153 115 C145 114 136 110 128 98',
+    'M142 70 C138 60 138 50 143 40',
+    'M152 88 C158 80 161 68 160 56',
+    'M148 60 C151 62 154 62 157 60',
+    'M148 37 C143 31 144 22 151 19 C158 16 164 21 164 27 L166 30 L163 31 C163 35 160 38 156 38',
+    'M151 19 C146 16 140 20 141 27 C141 31 143 34 146 35',
+    'M156 38 C156 42 153 43 151 41',
+    'M159 44 C169 40 179 39 189 40',
+    'M160 52 C170 49 180 47 189 47',
+    'M189 40 C192 40 193 46 189 47',
+    'M187 35 L191 52',
+    'M191 41 L237 37 L191 46',
+    'M143 40 C133 38 123 41 114 48',
+    'M141 48 C133 47 126 50 119 55',
+    'M114 48 C109 45 105 48 107 53 C109 58 115 58 119 55' ];
+const horseman = () => svg ('svg', { viewBox: '0 0 240 150', class: 'gf-horseman' }, HORSEMAN.map ((d) => svg ('path', { d })));
+
 const buildFace = (key, block, o, type, f) =>
 {
     const P = {};
@@ -867,6 +901,8 @@ const buildFace = (key, block, o, type, f) =>
     // The name as the gear letters it: 'arc' bends it over a curve, 'angular' draws it in hollow straight-sided letters.
     const nameEl = () => f.nameArt === 'arc' ? h ('b', { class: 'gf-art', 'aria-label': W.title }, arcName (W.title, key))
                        : f.nameArt === 'angular' ? h ('b', { class: 'gf-art', 'aria-label': W.title }, angularName (W.title))
+                       : f.kind === 'compact' && W.title.trim().split (/\s+/).length === 2      // a compact pedal steps a two-word name down to the right, as the box prints it
+                           ? h ('b', { class: 'gf-two', 'aria-label': W.title }, W.title.trim().split (/\s+/).map ((w) => h ('span', { text: w })))
                        : h ('b', { text: W.title });
     const words = (cls, part) =>
     {
@@ -921,6 +957,7 @@ const buildFace = (key, block, o, type, f) =>
             return h ('div', { class: 'gx-meterbtns' }, h ('div', { class: 'gx-mb-row' }, ['Input', 'Output', 'Gain Change'].map ((t, i) =>
                 h ('div', { class: 'gx-mb' }, h ('span', { text: t }), h ('i', { class: i === 2 ? 'in' : '' })))), h ('div', { class: 'gx-mb-cap', text: 'Meter' }));
         if (n.deco === 'valve') return h ('div', { class: 'gf-valve' + (on ? ' lit' : '') }, h ('i'));
+        if (n.deco === 'horseman') return h ('div', { class: 'gx gx-horseman', 'aria-hidden': 'true' }, horseman());
         if (n.deco) return h ('div', { class: 'gx gx-' + n.deco, text: n.text || '' });
         return null;
     };
@@ -981,7 +1018,7 @@ const buildFace = (key, block, o, type, f) =>
                 f.nocheck ? null : h ('div', { class: 'gf-check' }, h ('span', { text: 'CHECK' }), lamp()), h ('div', { class: 'gf-rows' }, rowEls))),
             h ('div', { class: 'gf-body' },
                 h ('i', { class: 'gf-hinge l' }), h ('i', { class: 'gf-hinge r' }),
-                h ('div', { class: 'gf-io' }, h ('span', { text: '\u2190 OUTPUT' }), h ('span', { text: 'INPUT \u2190' })),
+                h ('div', { class: 'gf-io' }, h ('span', {}, h ('i', { text: '\u2190' }), 'OUTPUT'), h ('span', {}, 'INPUT', h ('i', { text: '\u2190' }))),
                 h ('div', { class: 'gf-band' }, words()),
                 sw ('gf-plate', [h ('span', { class: 'gf-rubber', text: W.brand || '' })]),
                 h ('div', { class: 'gf-under' }, h ('i', { class: 'gf-thumb' }), foot)));
