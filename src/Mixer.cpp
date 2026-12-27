@@ -192,7 +192,10 @@ namespace
             t << "monitor" << (m + 1) << "=" << num (s.monDb[(size_t) m]) << "\n";
         for (int m = 0; m < numMixFills; ++m)
             t << "fill" << (m + 1) << "=" << num (s.fillDb[(size_t) m]) << "\n";
+        // reclevel= is read by builds before 27 Dec 2026 as a level against the return (here as against a return at 0 dB, so the
+        // act never depends on the venue); recfx= is its own level now and wins.
         t << "reclevel=" << num (s.recDb) << "\n";
+        t << "recfx=" << num (s.recDb) << "\n";
         t << "[fx " << (f + 1) << " effect]\n" << juce::String (s.effect.toText());
         t << "[fx " << (f + 1) << " eq]\n" << juce::String (s.eq.toText());
     }
@@ -586,7 +589,11 @@ namespace
                 if (has ("lowcut"))  fxs.lowCutHz = juce::jlimit (20.0f, 1000.0f, f ("lowcut"));
                 if (has ("highcut")) fxs.highCutHz = juce::jlimit (1000.0f, 20000.0f, f ("highcut"));
                 if (has ("return"))  fxs.returnDb = juce::jlimit (mixOffDb, 10.0f, f ("return"));
-                if (has ("reclevel")) fxs.recDb = juce::jlimit (mixOffDb, 12.0f, f ("reclevel"));
+                if (has ("recfx"))
+                    fxs.recDb = juce::jlimit (mixOffDb, 12.0f, f ("recfx"));
+                else if (has ("reclevel"))      // a file from before 27 Dec 2026: the level was against the return
+                    fxs.recDb = f ("reclevel") <= mixOffDb + 0.01f || fxs.returnDb <= mixOffDb + 0.01f ? mixOffDb
+                              : juce::jlimit (mixOffDb, 12.0f, f ("reclevel") + fxs.returnDb);
                 for (int m = 0; m < numMixMonitors; ++m)
                     if (const auto key = "monitor" + juce::String (m + 1); sec.values.containsKey (key))
                         fxs.monDb[(size_t) m] = juce::jlimit (mixOffDb, 10.0f, sec.values[key].getFloatValue());
@@ -2581,7 +2588,8 @@ juce::String Mixer::recordingReportText() const
       << ", EQ " << (now.rec.chain.slots[recEq].on ? "on" : "off") << ", bus compressor " << (now.rec.chain.slots[recBus].on ? "on" : "off")
       << ", limiter " << (now.rec.chain.slots[recLimiter].on ? "on at " + juce::String (now.rec.chain.slots[recLimiter].param ("ceiling", -1.0f), 1) + " dB" : juce::String ("off"))
       << ". Main mix file: " << (now.rec.mainMix ? "written" : "not written") << ". Reverbs and delays as files of their own: " << (now.rec.fxTracks ? "yes" : "no")
-      << ". Raw copy for a virtual soundcheck: " << (now.rec.checkCopy ? "yes" : "no") << ".\n";
+      << ". Raw copy for a virtual soundcheck: " << (now.rec.checkCopy ? "yes" : "no")
+      << ". Heard on the main speakers (Hear): " << (recordingHeard() ? "YES, the main output plays the recording mix" : "no") << ".\n";
 
     for (int c = 0; c < numMixChannels; ++c)
     {
@@ -2593,8 +2601,8 @@ juce::String Mixer::recordingReportText() const
     }
 
     for (int f = 0; f < numMixFx; ++f)
-        if (now.fx[(size_t) f].on && std::abs (now.fx[(size_t) f].recDb) > 0.01f)
-            t << "  " << now.fx[(size_t) f].name << ": in the recording mix " << (now.fx[(size_t) f].recDb <= mixOffDb + 0.01f ? juce::String ("not at all") : juce::String (now.fx[(size_t) f].recDb, 1) + " dB against the main mix") << "\n";
+        if (now.fx[(size_t) f].on)
+            t << "  " << now.fx[(size_t) f].name << ": in the recording mix " << (now.fx[(size_t) f].recDb <= mixOffDb + 0.01f ? juce::String ("not at all") : juce::String (now.fx[(size_t) f].recDb, 1) + " dB, its own level (Pre: the room's level does not change it)") << "\n";
 
     t << phoneReportLine() << "\n";
     return t;
@@ -3553,7 +3561,8 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
     // Its gains start from silence each time, which fades the first few milliseconds in.
     // Since 14 Dec 2026 also while the phone feed is live: it is the recording mix, sent to a phone.
     const bool phoneNow = phoneLive();
-    const bool recMixing = rec.wants (recSlotMix) || phoneNow;
+    const bool hearing = hearRec.load (std::memory_order_relaxed) || hearG.now != 0.0f;     // the recording mix on the main speakers (27 Dec 2026)
+    const bool recMixing = rec.wants (recSlotMix) || phoneNow || hearing;
     phoneMade = false;
 
     if (recMixing)
@@ -3892,7 +3901,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
 
         if (recMixing)
         {
-            f.recG.advance (on ? f.ret.load (std::memory_order_relaxed) * f.recGain.load (std::memory_order_relaxed) : 0.0f, fastStep, n, start, step);
+            f.recG.advance (on ? f.recGain.load (std::memory_order_relaxed) : 0.0f, fastStep, n, start, step);       // its own level (27 Dec 2026)
             addGliding (recOut.bus[0].data(), wet, start, step, n);
             addGliding (recOut.bus[1].data(), wet, start, step, n);
 
@@ -4150,7 +4159,31 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         {
             phoneG = {};        // the next time it comes on, it fades in from silence
         }
+
+        // Hear: the main output plays the finished recording mix in place of the main mix, at the main's level (Mixer.h).
+        if (hearing)
+        {
+            float hStart, hStep;
+            hearG.advance (hearRec.load (std::memory_order_relaxed) ? 1.0f : 0.0f, (float) (1.0 / (0.02 * rate)), n, hStart, hStep);
+            auto& out = outs[0];
+            const bool mono = out.mono.load (std::memory_order_relaxed);
+            const float* recL = recOut.bus[0].data();
+            const float* recR = recOut.bus[1].data();
+
+            for (int i = 0; i < n; ++i)
+            {
+                const float g = hStart + hStep * (float) i, level = mainStart + mainStep * (float) i;     // the master fade is in the recording mix already
+                const float l = mono ? 0.5f * (recL[i] + recR[i]) : recL[i], r = mono ? l : recR[i];
+                out.buf[0][(size_t) i] += (l * level - out.buf[0][(size_t) i]) * g;
+                out.buf[1][(size_t) i] += (r * level - out.buf[1][(size_t) i]) * g;
+            }
+
+            for (int s = 0; s < 2; ++s)
+                out.peak[(size_t) s].store (peakOf (out.buf[(size_t) s].data(), n), std::memory_order_relaxed);
+        }
     }
+    else
+        hearG = {};
 
     // ---- the tuner: the live mix to the audience goes silent (after the recording, before the
     // break music, which plays on). The front of house is the main mix and both fills, never a monitor or the in-ears. ----

@@ -83,8 +83,13 @@ the live balance does not.
 
 - **Balance:** each channel is this much louder or quieter than it is in the main mix. At 0 dB
   it is the same. It still follows the channel's fader and mute, so a song played quietly is
-  quiet in the recording too. All the way down leaves the channel out. Each reverb and delay
-  has the same control. On the phone, tablet and board screen each one is an upright fader, like
+  quiet in the recording too. All the way down leaves the channel out. **Each reverb and delay
+  has its own level in the recording mix, marked Pre** (Tom, 27 Dec 2026): the room's level of
+  it (its return, which the venue keeps) does not move it, so a wet room can take the reverb
+  down without thinning the recording, and the recording can carry more reverb than the room.
+  0 dB is the reverb as loud as at a return of 0 dB. An act saved before then is read as its old
+  level plus the return as it stood. Saved with the act (`recfx=`; `reclevel=` is still written
+  for older builds). On the phone, tablet and board screen each one is an upright fader, like
   a channel's sends in the mixer.
 - **Pan:** where each channel sits, left to right, in the recording only. The recording mix is
   always stereo, even when the main output is mono. A stereo pair of channels sits hard left
@@ -93,6 +98,14 @@ the live balance does not.
 - **EQ, bus compressor, limiter:** the recording mix's own. The EQ is its own curve (low cut,
   low shelf, four bands, high shelf, high cut). The limiter starts switched on so a loud chorus
   cannot clip the file. The bus compressor starts off.
+- **Pk and Hear** (Tom, 27 Dec 2026), on the Level page: **Pk** is the recording mix's highest
+  peak of the last three seconds (aim for about -6 dB, ready to master). **Hear** puts the
+  recording mix on the main speakers in place of the main mix, so a virtual soundcheck can be
+  mixed for the recording by ear at home. It plays at the main output's level and under the FOH
+  fader (never louder than the room was set), with none of the main's own EQ or limiter on it,
+  mono when the main mix is mono. Monitors, in-ears, fills, the files and the phone feed are
+  untouched. It is never saved: every start is off. The top of the page says **On main** while it
+  is on, and the report says so.
 - **Level:** the whole recording mix into its file. On the screen it is one big knob, like the
   volume knob of a hi-fi amplifier. Drag it up or down, or just turn the board's Adjust knob:
   the big knob is picked for it as soon as the Level page opens.

@@ -150,6 +150,9 @@ The file names are unchanged, so old and new recordings sit together.
 | --- | --- |
 | **Rec mix** | Recording mix |
 | **Phone** (Rec mix's last page) | The phone feed: the recording mix to the USB OUT socket, at its own level |
+| **Pre** (after a reverb's or delay's name on Rec mix, Balance; 27 Dec 2026) | Its level in the recording mix is its own: the room's level of that reverb does not move it. Channels there are post-fader. |
+| **Pk** (Rec mix, Level) | The recording mix's highest peak in the last three seconds, in dB (aim for about -6). |
+| **Hear** (Rec mix, Level) | The main speakers play the recording mix instead of the main mix, at the main's level and under the FOH fader. Never saved. **On main** shows while it is on. |
 | **Phone out** (page title) | The same |
 | **L**, **C**, **R** (over a pan fader) | Left, centre, right. The read-out beside it says **C**, or **L 35** for 35% left. |
 | **∞** (on the big Level knob) | Fully down: off. |

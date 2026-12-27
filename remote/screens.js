@@ -2094,6 +2094,17 @@ const recMaster = (db, change) =>
         step: (dir, fine) => { const v = GR.stepDb (k.get(), dir * (fine ? 0.1 : 1)); k.set (v); put (v); } });
 };
 
+/** The recording mix's peak on its Level page: two bars and the highest peak of the last three seconds in dB. */
+const recPeak = { meters: [h ('i'), h ('i')], text: h ('b', { class: 'rec-peak', text: 'Pk --' }), held: -120, at: 0 };
+recPeak.show = (pk) =>
+{
+    const now = performance.now(), top = Math.max (...(pk || [0]).map (Number), 0);
+    const db = top > 0 ? 20 * Math.log10 (top) : -120;
+    (pk || []).forEach ((p, i) => { if (recPeak.meters[i]) recPeak.meters[i].style.width = Math.round (GR.meterPos (p) * 100) + '%'; });
+    if (db >= recPeak.held || now - recPeak.at > 3000) { recPeak.held = db; recPeak.at = now; }
+    recPeak.text.textContent = recPeak.held > -90 ? 'Pk ' + recPeak.held.toFixed (1) : 'Pk --';
+};
+
 /** The recording mix as a chain page: its balance, its pans, then its own EQ, compressor and limiter, then its level. */
 function recMixItems()
 {
@@ -2102,9 +2113,11 @@ function recMixItems()
     const setCh = (c, key, value) => GR.sendValue ('rec' + c + key, { op: 'mix.ch', c, key, value });
 
     return [
-        { ico: 'level', label: 'Balance', title: 'Levels (post-fader, 0 dB = main mix)', build: () => h ('div', { class: 'send-faders rec-faders' },
+        // Channels are post-fader (0 dB = as in the main mix); each reverb and delay has its own level, Pre: the room's level of it
+        // does not move it (Tom, 27 Dec 2026).
+        { ico: 'level', label: 'Balance', title: 'Balance', build: () => h ('div', { class: 'send-faders rec-faders' },
             chans.map ((x) => recFader (x.ch.name, x.ch.recLevel, channelColour (x.ch), (v) => { x.ch.recLevel = v; setCh (x.c, 'recLevel', v); })),
-            m.fx.map ((e, f) => e.on ? recFader (e.name, e.recLevel, null, (v) => { e.recLevel = v; GR.sendValue ('recfx' + f, { op: 'mix.fx', f, key: 'recLevel', value: v }); }) : null)) },
+            m.fx.map ((e, f) => e.on ? recFader (e.name + ' Pre', e.recLevel, null, (v) => { e.recLevel = v; GR.sendValue ('recfx' + f, { op: 'mix.fx', f, key: 'recLevel', value: v }); }) : null)) },
         { ico: 'sends', label: 'Pan', title: 'Pan', build: () => h ('div', { class: 'pan-rows' },
             chans.map ((x) => x.ch.link ? h ('p', { class: 'hint', text: x.ch.name + ': stereo pair, hard L/R' })
                 : recPanRow (x.ch.name, x.ch.recPan, channelColour (x.ch), (v) => { x.ch.recPan = v; setCh (x.c, 'recPan', v); }))) },
@@ -2113,7 +2126,16 @@ function recMixItems()
         setParam: (id, value) => GR.sendValue ('recp' + i + id, { op: 'mix.param', where: 'rec', i: 0, slot: i, id, value }),
     })), [
         { ico: 'level', label: 'Level', title: 'Rec mix level', build: () => [
-            recMaster (r.level, (v) => { r.level = v; GR.sendValue ('reclevel', { op: 'rec.set', key: 'level', value: v }); }) ] },
+            recMaster (r.level, (v) => { r.level = v; GR.sendValue ('reclevel', { op: 'rec.set', key: 'level', value: v }); }),
+            // The peak of the finished recording mix, held for a few seconds (Tom, 27 Dec 2026: aim for peaks around -6), and Hear:
+            // the recording mix on the main speakers at the main's level, never saved.
+            h ('div', { class: 'rec-meters rec-peak-row' }, recPeak.meters.map ((i) => h ('div', { class: 'meter flat' }, i)), recPeak.text),
+            r.hear === undefined ? null : h ('label', { class: 'inline' }, 'Hear', GR.toggle (!! r.hear, (on) =>
+            {
+                r.hear = on;
+                GR.send ({ op: 'rec.set', key: 'hear', value: on }, true).then (() => GR.render());
+            }, 'Hear')),
+            r.hear ? h ('p', { class: 'hint bad', text: 'On main' }) : null ] },
     ], r.phone === undefined ? [] : [
         // The phone feed (14 Dec 2026): this mix, after its Level, to the USB OUT socket at its own level (docs/recording.md).
         { ico: 'level', label: 'Phone', title: 'Phone out', build: () => [
@@ -2180,8 +2202,9 @@ GR.screens.record = (root) =>
         const items = recMixItems();
         const picked = GR.clamp (GR.ui.recRail || 0, 0, items.length - 1);
         root.append (
-            pageHead (() => go (null), 'Record', 'Rec mix', 'File only'),
+            pageHead (() => go (null), 'Record', 'Rec mix', r.hear ? 'On main' : 'File only'),
             chainPage (items, picked, (n) => { GR.ui.recRail = n; GR.render(); }));
+        GR.onLive = (l) => recPeak.show ((l.rec || {}).pk);
         return;
     }
 
