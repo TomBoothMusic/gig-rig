@@ -54,12 +54,30 @@ namespace
         fx::ChainModel m = shape;
 
         for (auto& want : m.slots)
+        {
+            bool found = false;
             for (const auto& have : from.slots)
                 if (have.type == want.type)
                 {
                     want = have;
+                    found = true;
                     break;
                 }
+
+            // The outputs' `tape` block became the saturator's Tape type (Tom, 28 Dec 2026): an older file's tape
+            // settings move into band 1, which then sounds exactly as the tape did (a check in satChecks).
+            if (! found && want.type == "sat")
+                for (const auto& have : from.slots)
+                    if (have.type == "tape")
+                    {
+                        want.on = have.on;
+                        want.setParam ("b1type", 0.0f);
+                        want.setParam ("b1drive", have.param ("drive", 4.0f));
+                        want.setParam ("b1flav", have.param ("speed", 1.0f));
+                        want.setParam ("b1out", have.param ("level", 0.0f));
+                        break;
+                    }
+        }
 
         return m;
     }
@@ -779,7 +797,7 @@ fx::ChainModel defaultOutputModel()
     m.slots.push_back (slot ("notches", false));        // left out of the screens since 7 Dec 2026 (Tom: the EQ does it); an older venue's cuts still work
     m.slots.push_back (slot ("mixcomp", false));
     m.slots.push_back (slot ("buscomp", false));
-    m.slots.push_back (slot ("tape", false));
+    m.slots.push_back (slot ("sat", false));      // was "tape" until 28 Dec 2026: conform moves an older tape into it
     m.slots.push_back (slot ("limiter", true));
     m.slots.push_back (slot ("linedelay", true));
     return m;

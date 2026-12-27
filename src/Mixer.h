@@ -123,7 +123,7 @@ juce::String stripOrderText (const StripOrder&);
     ones listed, in the standard order, so any text gives a whole order. */
 StripOrder stripOrderFromText (const juce::String&);
 /** Where each block sits in an output's processing (MixOutputSetup::chain). */
-constexpr int outEq = 0, outNotches = 1, outComp = 2, outBus = 3, outTape = 4, outLimiter = 5, outDelay = 6, numOutBlocks = 7;
+constexpr int outEq = 0, outNotches = 1, outComp = 2, outBus = 3, outTape = 4 /* the saturator (sat) since 28 Dec 2026 */, outLimiter = 5, outDelay = 6, numOutBlocks = 7;
 
 /** The order an output's blocks RUN in (Tom, 7 Dec 2026): compressor, bus compressor, EQ, tape, limiter, line delay,
     then its level. The blocks keep their places in MixOutputSetup::chain (above), so every venue, monitor and

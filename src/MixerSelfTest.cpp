@@ -1025,7 +1025,7 @@ void runMixerSelfTest (const Check& check)
         juce::StringArray types;
         for (const auto& slot : run.slots)
             types.add (slot.type);
-        const bool listed = types.joinIntoString (",") == "mixcomp,buscomp,mixeq,notches,tape,limiter,linedelay" && ! defaultOutputModel().slots[outNotches].on
+        const bool listed = types.joinIntoString (",") == "mixcomp,buscomp,mixeq,notches,sat,limiter,linedelay" && ! defaultOutputModel().slots[outNotches].on
                               && defaultOutputModel().slots[outEq].type == "mixeq" && defaultOutputModel().slots[outDelay].type == "linedelay"
                               && outputRunPlace (outComp) == 0 && outputRunPlace (outEq) == 2 && outputRunPlace (outLimiter) == 5;
 

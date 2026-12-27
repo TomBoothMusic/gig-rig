@@ -306,6 +306,7 @@ const icons = {
     enhancer: '<path d="M12 2v6M12 16v6M2 12h6M16 12h6M5 5l4 4M15 15l4 4M19 5l-4 4M9 15l-4 4"/>',
     warmth:   '<path d="M8 21V8a4 4 0 0 1 8 0v13M6 21h12M10 12h4M10 16h4"/>',
     tape:     '<circle cx="7" cy="12" r="4"/><circle cx="17" cy="12" r="4"/><path d="M7 16h10"/>',
+    sat:      '<path d="M2 12c3 0 4-7 6-7s2 14 4 14 3-14 5-14 2 7 5 7"/>',
     delay:    '<path d="M4 20V4M10 20V8M15 20v-8M19 20v-5"/>',
     reverb:   '<path d="M5 8a6 6 0 0 1 0 8M10 5a10 10 0 0 1 0 14M15 2a14 14 0 0 1 0 20"/>',
     sends:    '<path d="M3 12h8M11 12l8-7M11 12h10M11 12l8 7"/>',
@@ -314,7 +315,7 @@ const icons = {
 };
 
 const typeIcon = { gate: 'gate', enhancer: 'enhancer', warmth: 'warmth', mixeq: 'eq', peq: 'eq', eq: 'eq', mixcomp: 'comp', comp: 'comp', la2a: 'comp', buscomp: 'comp',
-                   limiter: 'limiter', notches: 'notch', tape: 'tape', linedelay: 'delay', digitaldelay: 'delay', tapedelay: 'delay', analogdelay: 'delay',
+                   limiter: 'limiter', notches: 'notch', tape: 'tape', sat: 'sat', linedelay: 'delay', digitaldelay: 'delay', tapedelay: 'delay', analogdelay: 'delay',
                    plate: 'reverb', room: 'reverb', spring: 'reverb', hall: 'reverb', studiodelay: 'delay' };
 
 const icon = (name) =>
@@ -1257,7 +1258,7 @@ function outSocketParam (o, out)
     return h ('div', { class: 'param' }, h ('label', { text: 'To' }), GR.select (list, now, send, 'To'));
 }
 
-const outputRun = ['mixcomp', 'buscomp', 'mixeq', 'notches', 'tape', 'limiter', 'linedelay'];
+const outputRun = ['mixcomp', 'buscomp', 'mixeq', 'notches', 'sat', 'limiter', 'linedelay'];
 const notchesInUse = (b) => b.on && Object.keys (b.v || {}).some ((k) => /^n\d+g$/.test (k) && Math.abs (b.v[k]) > 0.05);
 
 /** One output: its chain, then its level. */

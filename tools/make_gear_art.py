@@ -534,6 +534,17 @@ for i, at in enumerate((0.6, 0.3, 0.5, 0.4, 0.7, 0.45)):
 p.lamp(41, 60, 3)
 
 
+p = picture("sat", 190, 80, "Saturator: a dark grey studio unit, three coloured band blocks over a row of knobs and a glowing valve")
+p.rack(190, 80, 0x2a2c30)
+for i, (x, w, c) in enumerate(((22, 40, 0xe0a050), (64, 52, 0xf0c070), (118, 34, 0x8ab4e0))):
+    p.rect(x, 12, w, 16, 2, c, when=LIT)
+    p.rect(x, 12, w, 16, 2, 0x4a4c50, when=UNLIT)
+for i, ang in enumerate((-40, 0, 30, -10)):
+    p.knob(36 + i * 28, 52, 9, 0x141516, ang, pointer=0xe9e9e9)
+p.rect(156, 36, 14, 30, 6, 0xff8a1c, when=LIT)
+p.rect(156, 36, 14, 30, 6, 0x5a3412, when=UNLIT)
+
+
 # ---------------------------------------------------------------- writing the file
 
 def fmt(v):

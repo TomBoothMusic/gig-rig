@@ -57,6 +57,7 @@ namespace
         if (type == "enhancer")     return "Enhancer";
         if (type == "buscomp")      return "Bus comp";
         if (type == "tape")         return "Tape";
+        if (type == "sat")          return "SAT";
         if (type == "mixeq")        return "EQ";
         if (type == "mixcomp")      return "Comp";
         if (type == "notches")      return "Notches";
