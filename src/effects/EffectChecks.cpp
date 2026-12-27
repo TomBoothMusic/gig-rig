@@ -1664,4 +1664,18 @@ void runEffectChecks (const Check& check)
     }
 }
 
+/** One effect's standard checks and its own, for working on that effect: GIGRIG_SELFTEST_ONLY=effect:<id>. */
+void runEffectChecksFor (const std::string& id, const Check& check)
+{
+    if (const auto* t = findEffectType (id))
+    {
+        standardChecks (*t, check);
+
+        if (t->extraChecks)
+            t->extraChecks (check);
+    }
+    else
+        check (false, "no effect is called " + id);
+}
+
 } // namespace gigrig::fx

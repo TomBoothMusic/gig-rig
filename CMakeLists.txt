@@ -274,6 +274,7 @@ target_sources(GigRig PRIVATE
     src/effects/enhancer/SourceEnhancer.cpp
     src/effects/warmth/Warmth.cpp
     src/effects/tape/TapeMachine.cpp
+    src/effects/sat/Saturator.cpp
     src/effects/buscomp/BusComp.cpp
     src/effects/mixer/MixerBlocks.cpp
     src/effects/mixer/MixerBlockChecks.cpp

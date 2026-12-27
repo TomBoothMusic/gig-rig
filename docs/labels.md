@@ -33,6 +33,13 @@ squeezed onto the copy's panel. It sits as a plain knob on a dark strip under th
 | **Gain** | Boost or cut of a band, in dB. |
 | **Q** | How narrow a band is. A higher number is narrower. Was "width". |
 | **LS**, **HS** | Low shelf, high shelf. |
+| **SAT** | The saturator (`docs/effects.md`, "The saturator"). |
+| **X-Over** | Crossover: the frequency where one band of the saturator ends and the next begins. |
+| **Trans**, **Solid** | Saturator types: transformer, solid-state (transistor). |
+| **Ge**, **Si** | Germanium, silicon: kinds of transistor or diode. |
+| **Dyn** | Dynamics on the saturator: right puts the punch back, left thickens. |
+| **Thump**, **Steep**, **Punish**, **Auto** | Saturator switches: a bass bump at the Low Cut; a sharper High Cut; 20 dB more drive; steady level as Drive goes up. |
+| **IPS** | Inches per second: tape speed. |
 | **B1** to **B6** | The six sweepable bands of the mixer EQ (B5 and B6 added 7 Dec 2026). Was "Band 1" to "Band 4". With Q fully up a band is a notch. |
 | **LF**, **LMF**, **HMF**, **HF** | The low, low-mid, high-mid and high bands of the Channel EQ. |
 | **N1** to **N6** | The six notch filters. "N1 Cut" is how deep notch 1 is. Off the screens since 7 Dec 2026 (an EQ band does it); shown only for a venue saved with notch cuts. |
