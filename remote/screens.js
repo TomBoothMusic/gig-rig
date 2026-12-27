@@ -1051,18 +1051,34 @@ function stereoBox (c)
 function colourButton (c, ch)
 {
     if (ch.iem || ch.linked) return null;
-    const own = GR.stripColours.find ((x) => x.id === ch.colour);
-    const pick = (id) => { ch.colour = id; GR.send ({ op: 'mix.ch', c, key: 'colour', value: id }, true).then (() => GR.render()); };
-    const sheet = () => GR.openSheet ({ small: true, title: 'Colour: ' + ch.name, build: (close) => [
+    return swatchButton (ch, soundColour (ch), channelColour (ch), (id) => GR.send ({ op: 'mix.ch', c, key: 'colour', value: id }, true));
+}
+
+/** The Colour button and its sheet of swatches, for a channel or one of the mixer's effect slots: "it" holds the name and
+    the picked colour's id, auto is the colour it has with none picked, now the colour it is drawn in. */
+function swatchButton (it, auto, now, send)
+{
+    const own = GR.stripColours.find ((x) => x.id === it.colour);
+    const pick = (id) => { it.colour = id; send (id).then (() => GR.render()); };
+    const sheet = () => GR.openSheet ({ small: true, title: 'Colour: ' + it.name, build: (close) => [
         h ('div', { class: 'swatches' },
-            h ('button', { class: 'swatch auto' + (own ? '' : ' on'), style: { '--sw': soundColour (ch) || 'var(--muted)' }, onclick: () => { close(); pick (''); } },
+            h ('button', { class: 'swatch auto' + (own ? '' : ' on'), style: { '--sw': auto || 'var(--muted)' }, onclick: () => { close(); pick (''); } },
                 h ('span'), h ('b', { text: 'Auto' })),
             GR.stripColours.map ((x) => h ('button', { class: 'swatch' + (own === x ? ' on' : ''), style: { '--sw': x.colour }, 'aria-label': x.label,
                 onclick: () => { close(); pick (x.id); } }, h ('span'), h ('b', { text: x.label })))),
         h ('p', { class: 'hint', text: 'Saved with the act.' }) ] });
-    return h ('button', { class: 'btn ch-colour', style: { '--sw': channelColour (ch) || 'var(--muted)' }, onclick: sheet },
+    return h ('button', { class: 'btn ch-colour', style: { '--sw': now || 'var(--muted)' }, onclick: sheet },
         h ('small', { text: 'Colour' }), h ('span', { class: 'sw-dot' }), h ('b', { text: own ? own.label : 'Auto' }));
 }
+
+/** The colour of one of the mixer's effect slots on every screen (Tom, 28 Dec 2026): the one picked on its page, else the
+    colour its name gives it (a slot called "Vocal plate" is the vocal's red, as before), else the screens' plain one. */
+const fxColour = (e) =>
+{
+    const own = GR.stripColours.find ((x) => x.id === e.colour);
+    return own ? own.colour : colourOfName (e.name);
+};
+GR.fxColour = fxColour;
 
 /** A festival direct out (Tom, 18 Dec 2026; docs/mixer.md, "Festival direct outs"): this channel alone, after its effects and
  *  Trim, with its loops, on one of the rig's eight output signals, for a sound crew. Kept with the venue. Each choice says what
@@ -1156,18 +1172,33 @@ function channelItems (c)
 
 /** One of the mixer's four reverbs and delays, in the order the sound meets it (Tom, 7 Dec 2026): its EQ (with the HPF and
     LPF that were once a filters block of their own), the effect itself, then where it is sent, as upright faders like a channel's. */
-/** The reverbs and delays a mixer effect may be, in the rig's order (mixerFxChoices in src/Mixer.cpp: keep the two in step).
-    The hall and the studio delay were added 18 Dec 2026, the fuller ones. */
-GR.mixFxTypes = ['plate', 'room', 'spring', 'digitaldelay', 'tapedelay', 'analogdelay', 'hall', 'studiodelay', 'classicverb'];
+/** The reverbs and delays a mixer effect slot may hold, under their two headings (Tom, 28 Dec 2026: any of his reverbs and
+    delays in any slot). The rig says which they are: an entry of the effects catalogue with "slot" (Reverb or Delay), which
+    comes from the effect's own line in src/effects/Registry.cpp, so a new reverb or delay needs nothing here. */
+GR.mixFxGroups = () => [['Reverb', 'Reverbs'], ['Delay', 'Delays']].map (([slot, label]) => ({ label,
+    list: (GR.state.fxCatalogue || []).filter ((t) => t.slot === slot).map ((t) => ({ id: t.id,
+        // "Plate reverb" under Reverbs is plain "Plate"
+        label: String (t.name).replace (new RegExp ('\\s+' + slot + '$', 'i'), '') || t.name })) })).filter ((g) => g.list.length);
 
-/** The row of buttons that picks which reverb or delay a mixer effect is (mix.fx key type). Short names, like a desk's. */
-const fxTypeShort = { plate: 'Plate', room: 'Room', spring: 'Spring', digitaldelay: 'Digital', tapedelay: 'Tape', analogdelay: 'Analog', hall: 'Hall', studiodelay: 'Studio', classicverb: 'Classic' };
-const fxTypeRow = (f, e) =>
+/** Picks which reverb or delay a mixer effect slot holds (mix.fx key type): one drop-down, by kind (Tom, 28 Dec 2026; it
+    was a row of buttons, which took a row of the page for every slot). */
+const fxTypePick = (f, e) =>
 {
-    const now = (e.effect[0] || {}).type;
-    return h ('div', { class: 'chips fx-types' }, GR.mixFxTypes.map ((t) => h ('button', { class: 'chip' + (t === now ? ' on' : ''),
-        onclick: () => { if (t === now) return; GR.send ({ op: 'mix.fx', f, key: 'type', value: t }); } }, fxTypeShort[t] || typeOf (t).name)));
+    const now = (e.effect[0] || {}).type, groups = GR.mixFxGroups();
+    // A slot that holds one the list no longer offers (the spring, from an older act or song) shows it, so nothing reads wrongly.
+    const listed = groups.some ((g) => g.list.some ((t) => t.id === now));
+    return h ('label', { class: 'field fx-type' }, 'Type',
+        h ('select', { 'aria-label': 'Type', onchange: (ev) => { if (ev.target.value !== now) GR.send ({ op: 'mix.fx', f, key: 'type', value: ev.target.value }); } },
+            listed || ! now ? null : h ('option', { value: now, selected: true }, typeOf (now).name),
+            groups.map ((g) => h ('optgroup', { label: g.label }, g.list.map ((t) => h ('option', { value: t.id, selected: t.id === now }, t.label))))));
 };
+
+/** A slot's own name and colour (Tom, 28 Dec 2026: the slots are plain effect slots, his to name and colour like a channel).
+    Both are saved with the act. */
+const fxNameButtons = (f, e) => [
+    h ('button', { class: 'btn ch-name', onclick: () => GR.askName ('FX ' + (f + 1) + ' name', 'Saved with the act.', e.name || '', 'Set',
+        (name) => GR.send ({ op: 'mix.name', f, name })) }, h ('small', { text: 'Name' }), h ('b', { text: e.name })),
+    swatchButton (e, colourOfName (e.name), fxColour (e), (id) => GR.send ({ op: 'mix.fx', f, key: 'colour', value: id }, true)) ];
 
 function fxItems (f)
 {
@@ -1181,7 +1212,7 @@ function fxItems (f)
     })).concat (e.effect.map ((b, i) => blockItem ('mfx' + f + '.' + i, b, {
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'fx', i: f, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('mfxp' + f + '.' + i + id, { op: 'mix.param', where: 'fx', i: f, slot: i, id, value }),
-    }, () => h ('div', { class: 'fx-after' }, fxTypeRow (f, e),
+    }, () => h ('div', { class: 'fx-after' }, fxTypePick (f, e), fxNameButtons (f, e),
         h ('button', { class: 'btn', onclick: () => GR.ask ('Save this effect and its settings to the loaded song? The act is not changed.', 'Save', () => GR.send ({ op: 'mix.keepFx', f })) }, 'Save to song')))), [
         { ico: 'sends', label: 'Sends', build: () => [
             h ('div', { class: 'row between' },
@@ -1328,7 +1359,7 @@ function mixPage (root, page)
     const items = kind === 'ch' ? channelItems (i) : kind === 'fx' ? fxItems (i) : outputItems (i);
     const what = kind === 'ch' ? 'channel' : kind === 'fx' ? 'effect' : 'output';
 
-    tint (root, kind === 'ch' ? channelColour (list[i]) : kind === 'fx' ? colourOfName (list[i].name) : '');
+    tint (root, kind === 'ch' ? channelColour (list[i]) : kind === 'fx' ? fxColour (list[i]) : '');
     if (kind === 'ch' && page.order) return mixOrderPage (root, i);
 
     // The place in the chain is remembered by kind and by name, so stepping to the next channel stays on the
@@ -1737,7 +1768,7 @@ GR.screens.mixer = (root) =>
         {
             const toMon = kind === 'mon', toFill = kind === 'fill', key = toMon ? 'mon' + n : toFill ? 'fill' + n : 'ret';
             strips.push (strip ({
-                key: 'fx' + f, name: e.name, cls: 'fxret', colour: colourOfName (e.name), db: toMon ? e.mon[n] : toFill ? fillSend (e, n) : e.ret, dim: ! e.on, sub: e.on ? '' : 'off',
+                key: 'fx' + f, name: e.name, cls: 'fxret', colour: fxColour (e), db: toMon ? e.mon[n] : toFill ? fillSend (e, n) : e.ret, dim: ! e.on, sub: e.on ? '' : 'off',
                 change: (v) => { if (toMon) e.mon[n] = v; else if (toFill) { fillSend (e, n); e.fill[n] = v; } else e.ret = v; GR.sendValue ('fx' + f + key, { op: 'mix.fx', f, key, value: v }); },
                 open: () => { GR.ui.mixPage = { kind: 'fx', i: f }; GR.render(); },
                 meter: (el) => { meters.fx[f] = el; },
