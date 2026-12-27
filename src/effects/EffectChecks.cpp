@@ -1,5 +1,4 @@
 #include "EffectChecks.h"
-
 #include "Chain.h"
 #include "Oversampler.h"
 #include "amp/NamAmp.h"
@@ -8,8 +7,8 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <cstdint>
 #include <cstdlib>
+#include <cstdint>
 #include <cstdio>
 #include <random>
 
@@ -1637,22 +1636,16 @@ void runEffectChecks (const Check& check)
     chainChecks (check);
     listenCutChecks (check);
 
-    // A developer's short cut while working on one effect: GIGRIG_EFFECT_ONLY=<id> runs only that effect's checks (the
-    // standard ones and its own). CI never sets it, so CI always runs them all.
-    if (const char* only = std::getenv ("GIGRIG_EFFECT_ONLY"); only != nullptr && *only != 0)
-    {
-        for (const auto& t : effectTypes())
-            if (t.id == only)
-            {
-                standardChecks (t, check);
-                if (t.extraChecks)
-                    t.extraChecks (check);
-            }
-        return;
-    }
+    // For working on one effect: GIGRIG_EFFECT=<id> runs only that effect's checks (never set by the automatic builds).
+    const char* onlyEnv = std::getenv ("GIGRIG_EFFECT");
+    const std::string onlyId = onlyEnv != nullptr ? onlyEnv : "";
+    const auto wanted = [&onlyId] (const EffectType& t) { return onlyId.empty() || t.id == onlyId; };
 
     for (const auto& t : effectTypes())
     {
+        if (! wanted (t))
+            continue;
+
         standardChecks (t, check);
 
         if (t.extraChecks)
@@ -1661,6 +1654,9 @@ void runEffectChecks (const Check& check)
 
     for (const auto& t : mixerEffectTypes())
     {
+        if (! wanted (t))
+            continue;
+
         standardChecks (t, check);
 
         if (t.extraChecks)

@@ -126,7 +126,7 @@ void classicReverbChecks (const Check& check)
 
         std::string said;
         bool fine = true;
-        for (int p = 0; p < ClassicReverb::programs; ++p)
+        for (int p = 0; p < ClassicReverb::reverbPrograms; ++p)
         {
             const double t = ring (p, 2.2f);
             fine = fine && t > 2.2 * 0.6 && t < 2.2 * 1.3;
@@ -402,6 +402,128 @@ void classicReverbChecks (const Check& check)
         bool finite = true;
         for (float v : r) { top = std::max (top, std::abs (v)); finite = finite && std::isfinite (v); }
         check (finite && top < 4.0f, "classicverb: everything at full with a loud held note stays under control (peak " + num (db (top)) + " dB)");
+    }
+
+    // ---- one change of program after another: each is taken and the reverb sounds after it (build 733 went silent at the second) ----
+    {
+        auto fx = makeEffect ("classicverb");
+        fx->prepare (rate, 64);
+        fx->setParam ("reverb", 10.0f);
+        fx->reset();
+        const auto tone = sine (220.0, 1.0, 0.2, rate);
+        std::string said;
+        bool fine = true;
+        for (int program : { 6, 0, 2, ClassicReverb::chorusProgram, 1, 4 })
+        {
+            fx->setParam ("program", (float) program);
+            std::vector<float> y = tone;
+            for (size_t i = 0; i < y.size(); i += 64)
+            {
+                float* ptr = y.data() + i;
+                fx->process (&ptr, 1, (int) std::min<size_t> (64, y.size() - i));
+            }
+            for (size_t i = 0; i < y.size(); ++i) y[i] -= tone[i];
+            const double r = db (windowRms (y, 0.6, 1.0) / windowRms (tone, 0.6, 1.0));
+            fine = fine && r > -40.0;
+            said += (said.empty() ? "" : ", ") + num (r);
+        }
+        check (fine, "classicverb: six changes of program in a row are each taken and each sounds (" + said + " dB)");
+    }
+
+    // ---- Chorus A (Tom, 28 Dec 2026): eight wandering voices, the four sliders their levels, no tail ----
+    {
+        const auto chorus = [&] (float bass, float mid, float xover, float treble, float mod)
+        {
+            auto fx = makeEffect ("classicverb");
+            fx->prepare (rate, 64);
+            fx->setParam ("program", (float) ClassicReverb::chorusProgram);
+            fx->setParam ("reverb", 10.0f);
+            fx->setParam ("predelay", 0.0f);
+            fx->setParam ("vintage", 0.0f);
+            fx->setParam ("bass", bass);
+            fx->setParam ("mid", mid);
+            fx->setParam ("xover", xover);
+            fx->setParam ("treble", treble);
+            fx->setParam ("mod", mod);
+            fx->reset();
+            return fx;
+        };
+        const float half[4] = { 6.48f, 6.48f, 1044.0f, 1044.0f };       // every fader halfway (6 dB down)
+        auto x = sine (440.0, 2.0, 0.2, rate);
+        x.resize ((size_t) (2.5 * rate), 0.0f);
+
+        auto fx = chorus (half[0], half[1], half[2], half[3], 4.0f);
+        const auto y = wetOf (*fx, x);
+        const double level = db (windowRms (y, 1.0, 2.0) / windowRms (x, 1.0, 2.0)), after = db (windowRms (y, 2.3, 2.5) / windowRms (x, 1.0, 2.0));
+        check (level > -12.0 && level < 6.0 && after < -90.0,
+               "classicverb: Chorus A sounds at Mix 10 with the faders halfway (" + num (level) + " dB) and leaves no tail (" + num (after) + " dB after 0.3 s)");
+
+        auto quiet = chorus (0.6f, 0.6f, 100.0f, 100.0f, 4.0f);
+        const auto q = wetOf (*quiet, x);
+        check (windowRms (q, 0.5, 2.0) < 1.0e-6, "classicverb: Chorus A with all four faders down is silent");
+
+        // Each fader is one pair: only the first up gives a sound close to a single delay, only the fourth up a smeared one.
+        auto one = chorus (70.0f, 0.6f, 100.0f, 100.0f, 0.0f), four = chorus (0.6f, 0.6f, 100.0f, 10900.0f, 0.0f);
+        std::vector<float> click ((size_t) (0.2 * rate), 0.0f);
+        click[0] = 0.5f;
+        const auto c1 = wetOf (*one, click), c4 = wetOf (*four, click);
+        const auto spread = [&] (const std::vector<float>& c)        // samples within 40 dB of the loudest
+        {
+            float top = 0.0f;
+            for (float v : c) top = std::max (top, std::abs (v));
+            int count = 0;
+            for (float v : c) count += std::abs (v) > top * 0.01f ? 1 : 0;
+            return count;
+        };
+        const int s1 = spread (c1), s4 = spread (c4);
+        check (s1 > 0 && s1 < 40 && s4 > s1 * 4, "classicverb: Chorus A's first fader is a plain pair of voices (" + std::to_string (s1)
+               + " samples of a click) and its fourth a smeared cluster (" + std::to_string (s4) + ")");
+
+        // The voices wander with Mode Enh, and sit still at 0.
+        const auto swing = [&] (float mod)
+        {
+            auto f = chorus (half[0], half[1], half[2], half[3], mod);
+            const auto w = wetOf (*f, x);
+            double lo = 1.0e9, hi = 0.0;
+            for (double t = 0.5; t < 1.95; t += 0.05) { const double r = windowRms (w, t, t + 0.05); lo = std::min (lo, r); hi = std::max (hi, r); }
+            return db (hi / std::max (lo, 1.0e-12));
+        };
+        const double still = swing (0.0f), moving = swing (8.0f);
+        check (still < 0.5 && moving > 2.0, "classicverb: Chorus A's voices wander with Mode Enh (a held note swings " + num (moving)
+               + " dB at 8, " + num (still) + " dB at 0)");
+
+        // Flinging the faders end to end, and going in and out of Chorus A, never clicks.
+        const auto music = sine (220.0, 3.0, 0.3, rate);
+        float steady = 0.0f;
+        {
+            auto f = chorus (half[0], half[1], half[2], half[3], 4.0f);
+            const auto o = run (*f, music);
+            for (size_t i = (size_t) (0.5 * rate); i + 1 < o.size(); ++i) steady = std::max (steady, std::abs (o[i + 1] - o[i]));
+        }
+        auto f = chorus (half[0], half[1], half[2], half[3], 4.0f);
+        std::vector<float> o = music;
+        bool high = false;
+        int k = 0;
+        for (size_t i = 0; i < o.size(); i += 64)
+        {
+            if (i % (size_t) (0.1 * rate) < 64)
+            {
+                high = ! high;
+                for (const char* id : { "bass", "mid", "xover", "treble" })
+                {
+                    const auto& info = f->params()[(size_t) f->paramIndex (id)];
+                    f->setParam (id, high ? info.max : info.min);
+                }
+                if (++k % 5 == 0) f->setParam ("program", k % 10 == 0 ? (float) ClassicReverb::chorusProgram : 6.0f);
+            }
+            float* ptr = o.data() + i;
+            f->process (&ptr, 1, (int) std::min<size_t> (64, o.size() - i));
+        }
+        float jump = 0.0f;
+        bool finite = true;
+        for (size_t i = (size_t) (0.2 * rate); i + 1 < o.size(); ++i) { jump = std::max (jump, std::abs (o[i + 1] - o[i])); finite = finite && std::isfinite (o[i]); }
+        check (finite && jump <= steady * 2.0f + 1.0e-4f, "classicverb: Chorus A's faders flung end to end, and Chorus A in and out, never click (biggest step "
+               + num (jump, 4) + ", music alone " + num (steady, 4) + ")");
     }
 }
 

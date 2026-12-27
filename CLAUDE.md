@@ -58,7 +58,7 @@ xvfb-run -a build/GigRig_artefacts/Release/GigRig --self-test result.txt
 ```
 
 The whole self-test takes a few minutes. While working on one part,
-`GIGRIG_SELFTEST_ONLY=break` (or `bass`, `pedal`, `tuner`, `remote`, `looper`, `feet`, `mixer`, `hands`, `setlist`, `stomps`, `race`, `effects`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`, `book`) in front of the
+`GIGRIG_SELFTEST_ONLY=break` (or `bass`, `pedal`, `tuner`, `remote`, `looper`, `feet`, `mixer`, `hands`, `setlist`, `stomps`, `race`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`, `book`, `effects`; with `effects`, `GIGRIG_EFFECT=<id>` runs one effect's own checks) in front of the
 last line runs only that part's checks. CI always runs all of them.
 
 **The sound thread's watch** (18 Dec 2026, `src/RtWatch.h`; `docs/handover.md`, "The audio thread" and "1d"): add `-DGIGRIG_RT_WATCH=ON`
@@ -269,7 +269,7 @@ that In-ears output off it (`settledRigSocket`). Locked only: **on the rig's soc
 **The effect slots** (Tom, 28 Dec 2026; `docs/mixer.md`, "The effect slots"; **not seen by Tom until he says so**): the four mixer effects belong to no job.
 A fresh rig names them FX 1 to FX 4 with a flat EQ in front; `MixFxSetup::name` and `colour` are Tom's own (the act's: `[fx N]` keys `name=`, `colour=`, never
 rename; orders `mix.name` with `f`, `mix.fx` key `colour`; **looks only, a check**). **What a slot may hold is every effect whose line in
-`src/effects/Registry.cpp` ends with "Reverb" or "Delay"** (`EffectType::mixerSlot`; `mixerFxChoices()` and the page's Type drop-down, `GR.mixFxGroups`, both read
+`src/effects/Registry.cpp` ends with "Reverb" or "Delay"** (or "Mod": the chorus, 27 Dec 2026, for its Width, which only a mixer slot plays wide; the mixer sets its never-saved text `send` so a send is its voices alone) (`EffectType::mixerSlot`; `mixerFxChoices()` and the page's Type drop-down, `GR.mixFxGroups`, both read
 it: a new reverb or delay touches neither; **studio gear only, no stomp boxes** (Tom); the spring's word is "Kept", not offered but still loaded from older
 acts and songs: take one off the list that way, never by removing its word). **A song file's name for a slot must keep finding it:** `mixerEffectFromWords` tries the slots' names now, then
 `fx N`, then the four names they had before that day (`oldNames`, on Tom's disk: never take one out), and the rig writes `fx N`.
@@ -557,7 +557,7 @@ that are not mono. **Width at 0 makes no side signal and not one sample more is 
 last sample, so a mono output plays exactly what it plays at Width 0** (checks in the two effects' own files and part `mixer`).
 
 **The classic digital reverb** (27 Dec 2026, Tom's idea; `docs/effects.md`, "The classic digital reverb"; **not heard by Tom until he says so**):
-effect `classicverb` (`src/effects/classicverb/`), the late-70s studio unit's eight programs, split Bass/Mid decay with Cross(over), Treble, Depth (0 to 71),
+effect `classicverb` (`src/effects/classicverb/`), the late-70s studio unit's eight programs and its Chorus A (Tom, 28 Dec 2026: eight wandering voices, the four sliders their pair levels as on the unit, the face naming them Voice 1 to 4), split Bass/Mid decay with Cross(over), Treble, Depth (0 to 71),
 Diff, Mode Enh, Decay Opt (the manual's Decay Optimization: shorter tail while playing, the whole tail in the gaps; on to start), Vintage (12-bit gain-ranged grit, 10 kHz top) and Freeze, built from public descriptions: **not the unit's code, and no maker's name or
 model number in the repository**. One of `mixerFxChoices` (in the slots' Type drop-down as Classic digital). Programs only add at the end; ids never rename. The `room`
 reverb's sound is untouched; only its face changed (the cream remote is the classic one's now).
@@ -567,7 +567,7 @@ unit of each type, each built from the original's manual with its own control na
 rule). No maker's name or model number in the repository. Built so far: **`dyndelay`**, the 1980s studio rack delay (`src/effects/dyndelay/`): one clean
 line, three modulations (Delay, Pan, Dyn), each with SINE, RAND, ENV, TRIG, Speed and Depth; ducking is Dyn Mod on TRIG. **The dry sound always passes
 untouched; the echo's pan is the side signal, so a mono output plays the echo as with Pan off** (checks). Ids never rename, only add at the end.
-`GIGRIG_EFFECT_ONLY=<id>` with `GIGRIG_SELFTEST_ONLY=effects` runs one effect's checks alone.
+`GIGRIG_EFFECT=<id>` with `GIGRIG_SELFTEST_ONLY=effects` runs one effect's checks alone.
 
 **Split and Join** (27 Dec 2026, Tom's DI and amp blend for the bass; `docs/effects.md`, "Split and Join"): blocks `split`,
 `splitamp`, `join` (`src/effects/split/`) mark a DI side and an amp side inside one chain; `Chain::runBuilt` does the splitting
@@ -625,7 +625,9 @@ and the end of `src/LooperSelfTest.cpp`.
   and pedal action 94 (`actionBass`, the soundcheck's note): never rename or renumber.
 - **The looper's safety check** (`docs/remote.md`, "The looper's safety check"): `layout::dangers` finds Bank 2 with no way back,
   combos round a circle and a loop nothing can stop; `layout.try`/`save`/`saveAs` and `fx.switches` refuse only a change that
-  ADDS one, with words starting `Not allowed:`, which every screen shows as a pop-up (`GR.blocked`).
+  ADDS one, with words starting `Not allowed:`, which every screen shows as a pop-up (`GR.blocked`). **It is told which switches
+  the effects hold bank by bank** (`layout::Taken`, 28 Dec 2026): with one list for both banks an effect job in Bank 2 only on
+  the bank switch got through.
 - **The next song while loops play** (`docs/songs.md`): `SongBook::choose` waits while loops play, `Looper::endAtLongestLoop`
   stops every loop on the same sample at the end of the longest, `SongBook::tickWaiting` then loads. Every way Tom picks a
   song goes through `choose`; a crash come-back, a soundcheck and the start still use `load`.

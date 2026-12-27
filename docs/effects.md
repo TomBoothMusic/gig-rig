@@ -802,7 +802,7 @@ until he says so.** Both are ordinary effects (`src/effects/hall/`, `src/effects
 so they can go in a chain too, but their home is the mixer's four effect slots
 (`mixerFxChoices` in `src/Mixer.cpp`; [mixer.md](mixer.md), "The fuller reverb and delay").
 Since the second round the same day each has a **Width** knob for stereo (and since 27 Dec 2026 the
-plate, room, digital, tape and analogue delays too, `width` at the end of each one's settings; the
+plate, room, digital, tape and analogue delays and the chorus too (the chorus is wide only as a mixer effect), `width` at the end of each one's settings; the
 delays' ping-pong is `src/effects/SideLine.h`) (Tom: "Lets do stereo
 verbs and delays"): 0, where it starts, is the mono effect exactly; turned up, the hall's two
 sides hear different halves of its tail and its early bounces in turn, and the studio delay's
@@ -874,13 +874,23 @@ IMMEDIATE (our presets do that job). Decay Optimization (button 8) is here as **
 
 **The controls** (ids in brackets: never rename, only add at the end):
 
-- **Program** (`program`): Sm Hall B, Vocal Plate, Lg Hall B, Chamber, Perc Plate A, Sm Hall A, Room A, CD Plate A
+- **Program** (`program`): Sm Hall B, Vocal Plate, Lg Hall B, Chamber, Perc Plate A, Sm Hall A, Room A, CD Plate A, Chorus A
   (the manual's Small Concert Hall B, Vocal Plate, Large Concert Hall B, Acoustic Chamber, Percussion Plate A, Small
-  Concert Hall A, Room A and Constant Density Plate A), in the unit's own order (only add at the end; a Chorus program is not built yet, Tom to say if he wants it). **Room A to start** (Tom, 28 Dec 2026, from his takes on the phone page: "a basic starting point for now"). Each sets the tank's
+  Concert Hall A, Room A and Constant Density Plate A, then the later Chorus A), in the unit's own order (only add at the end). **Room A to start** (Tom, 28 Dec 2026, from his takes on the phone page: "a basic starting point for now"). Each sets the tank's
   size, how dense the start is, how much it builds up, the top end going in, the wobble, and how gentle Treble is. The
   knobs stay where they are when the program changes (the unit's IMMED held). A change fades the tail out over 20 ms and
   starts a fresh one about 10 ms later, as the hall does. Chamber's density is fixed (Diff does nothing there) and Const
-  plate does not build up, as the manual says of the real ones.
+  plate does not build up, as the manual says of the real ones. (Build 733 took only the first change of program and then
+  went silent until the effect was reset; mended 28 Dec 2026, with a check that changes program six times in a row.)
+- **Chorus A** (the ninth program, Tom, 28 Dec 2026: "if the original equipment had the chorus program, there's probably no
+  reason why we can't add it"; from the licensed plug-in's manual, which describes the unit's own): eight voices, four a side,
+  each a copy delayed 8 to 37 ms (after Pre-Dly) that wanders at random on its own, so the copies never line up: a thick,
+  rich double. As on the unit, **Bass, Mid, Cross and Treble each become the level of one pair of voices** (left and right),
+  a straight fader: halfway is 6 dB down, fully down is off; the face then names them **Voice 1** to **Voice 4** and shows
+  dB, and they stay where they are, so going back to a reverb finds the times as they were. Pairs 1 and 2 overlap (level
+  them for phasing and flanging, more so on a mono output); **Diff** smears pairs 3 and 4 into clusters of close echoes (the
+  unit's own touch); **Mode Enh** is how far the voices wander (0 = still, 10 = 3 ms either way); Pre-Dly, Mix, HPF, Width
+  and Vintage as for the reverbs. No tail, so Depth, Decay Opt and Freeze do nothing in it. Code: `chorusChunk`.
 - **Bass** and **Mid** (`bass`, `mid`): the split decay, the unit's best-known feature. Each is a reverb time in real
   seconds, 0.6 to 70 s (the unit's range): Bass for what is under **Cross** (the manual's Crossover, `xover`, 100 Hz to 10.9 kHz), Mid
   for what is over it.
@@ -914,7 +924,9 @@ reverb (`room`) is untouched in sound; its face, which borrowed this unit's remo
 Its checks (`ClassicChecks.cpp`): Mid is the time in seconds in all eight programs; Bass and Mid ring apart round Xover;
 Treble darkens; the level at Mix 3 and 10; Mix 0 leaves the sound exactly as it was; Pre; Depth; Room denser than
 Large hall; a program change fades round the tail; Freeze holds, lets nothing in and lets go; Vintage takes the top off; Decay Opt holds the tail back while you play
-and gives the whole tail when you stop, and off it ignores how loud you play;
+and gives the whole tail when you stop, and off it ignores how loud you play; changes of program one after another are each
+taken; Chorus A sounds, has no tail, is silent with every fader down, its first fader is a plain pair and its fourth a smeared
+cluster, its voices wander with Mode Enh and sit still at 0, and flinging its faders or going in and out of it never clicks;
 Width's sides sum to the mono reverb to the last sample; everything at full stays under control.
 
 **Judging it.** Tom has never used the real unit. The best reference would be the licensed plug-in's trial on the laptop:
@@ -969,7 +981,7 @@ Ids (never rename, only add at the end): `follow`, `division`, `time`, `feedback
 `dmod`, `dwave`, `dspeed`, `ddepth`, `pandelay`, `pan`, `panmod`, `pwave`, `pspeed`, `pdepth`, `dynmod`, `dynwave`,
 `dynspeed`, `dyndepth`, `reverse`, `thresh`. Checks: `dyndelay/DynDelayChecks.cpp` (ducking and gating as the manual's
 tutorial describes them, the feedback filters leaving the first echo alone, the chorus, the pan). Face `f-dyn`. While
-working on one effect, `GIGRIG_EFFECT_ONLY=dyndelay GIGRIG_SELFTEST_ONLY=effects` in front of the self-test line runs
+working on one effect, `GIGRIG_EFFECT=dyndelay GIGRIG_SELFTEST_ONLY=effects` in front of the self-test line runs
 only that effect's checks.
 
 ## Split and Join: a DI side and an amp side (27 December 2026)
