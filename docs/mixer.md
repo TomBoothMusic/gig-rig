@@ -331,12 +331,51 @@ adds it (plus on the left, minus on the right) only to outputs that are not mono
 it always did. No side signal (every other effect, Width at 0) = not one sample more is worked on.
 Setting id `width` on each of the seven, added at the end: never rename.
 
-**Picking one:** Mixer, the FX bank, **Open** on a reverb or delay, then its own page (the
-middle one, between EQ and Sends). Under its face is a row of buttons: **Plate, Room, Spring,
-Digital, Tape, Analog, Hall, Studio**. Touch one and that effect is now that kind, at its
+**Picking one:** Mixer, the FX bank, **Open** on a slot, then its own page (the middle one,
+between EQ and Sends). Under its face is the **Type** drop-down (see "The effect slots" below;
+until 28 Dec 2026 it was a row of buttons). Pick one and that slot is now that kind, at its
 starting settings. With a song's own effect loaded the song's copy changes and the act's is
 left alone, as with every other setting there. On the laptop it is the Type box, as before.
 The order is `mix.fx` with key `type` ([remote.md](remote.md)).
+
+### The effect slots: FX 1 to FX 4 (28 Dec 2026)
+
+Tom, 28 Dec 2026: the mixer's four reverbs and delays are no longer each tied to a job (they
+were "Vocal plate", "Vocal delay", "Instrument room" and a spare tape echo). They are four
+plain **effect slots**. Any channel can send to any of them, as before; what changed is that
+each slot is yours to set up:
+
+- **Name.** A fresh rig calls them **FX 1** to **FX 4**. To name one: Mixer, the **FX** bank,
+  **Open** on the slot, touch the effect's block in the left-hand list (the middle one), then
+  **Name** under its face. Type the name, press **Set**.
+- **Colour.** **Colour**, beside Name, opens the same sheet of colours a channel has. **Auto**
+  is no colour of its own: the slot then takes the colour its name gives it (a slot with
+  "vocal" in its name is the vocal's red, as before) or the screens' plain one.
+- **Type.** The **Type** drop-down beside them lists every reverb and every delay the rig
+  has, under two headings, **Reverbs** and **Delays**. Any slot can be any of them.
+- **EQ.** The EQ in front of every slot starts flat, with no cuts. (**Flat** on the EQ page
+  puts one that has been moved back.)
+
+The name and the colour are **saved with the act**, with the rest of the slot's sound, so
+press **Save** on the act to keep them. An act saved before 28 Dec 2026 keeps the names and
+EQ cuts it was saved with: nothing in your own acts moves until you change it.
+
+**Your songs still find their slots.** A song file names a slot (`mixer effect = Vocal delay /
+...`, `send = Vocal / Vocal plate = -6`). A name is looked for in this order: a slot called
+that now; `fx 2` (its number); and last the four names the slots had before 28 Dec 2026, so
+"Vocal delay" means slot 2 even after you rename it. Every line the rig writes from now on
+names the slot by its number (`fx 2`), because a name can change and each act may name its
+slots differently.
+
+For developers: `MixFxSetup::name` and `colour` (act keys `name=` and `colour=` in `[fx N]`,
+the colour written only once picked, its words `channelColourWords`: never rename); orders
+`mix.name` with `f`, and `mix.fx` key `colour`. **A slot's name and colour change nothing that
+is heard** (a check). What a slot may hold is `mixerFxChoices()`, made from the effects list:
+an effect is on it when its line in `src/effects/Registry.cpp` ends with `"Reverb"` or
+`"Delay"` (`fx::EffectType::mixerSlot`), and the page reads the same word from the state's
+`fxCatalogue` (`slot`), so **a new reverb or delay needs only that word on its own line**.
+The old names are `oldNames` in `mixerEffectFromWords` (`src/SongBook.cpp`): on Tom's disk,
+never take one out.
 
 ### The studio-style blocks
 
@@ -776,8 +815,10 @@ mixer, after the looper, and a song that has its own delay time or its own tape 
 When another song loads, the act's own effect comes back, unless that song has a line of its
 own. The **Default sounds** file may have these lines too. By hand a line reads
 `mixer effect = which one / the effect's id / setting = value / ...`, with the effect by name
-or number (`fx 2`); a setting left out takes the effect's own starting value. The ids the
-mixer has are `plate`, `room`, `spring`, `tapedelay`, `analogdelay` and `digitaldelay`.
+or number (`fx 2`; the rig writes the number, see "The effect slots"); a setting left out takes
+the effect's own starting value. The ids are those of every reverb and delay on the effects
+list (`plate`, `room`, `spring`, `hall`, `tapedelay`, `analogdelay`, `digitaldelay`,
+`studiodelay` and any added since).
 
 **Save to this song** and **Save as default**, under the tick box, do steps 2 to 4 for that one
 effect in one press: the effect as it is now is written into the loaded song's file (or the
@@ -815,7 +856,8 @@ report lists what moved, song by song, on lines starting **Moved to the mixer**.
 Which mixer effect is which is worked out from names: a channel with "vocal" in its name goes
 to the reverb and the delay with "vocal" in their names, any other channel to the reverb
 without. If no mixer effect has "vocal" in its name, the places the mixer starts with are used:
-effect 1 for the vocal's reverb, 2 for the vocal's delay, 3 for the instruments' room. A mixer
+effect 1 for the vocal's reverb, 2 for the vocal's delay, 3 for the instruments' room (so on a
+rig whose slots are plain FX 1 to FX 4, the places are what is used). A mixer
 effect that is switched off is switched on (save the act to keep it on). A chain meets the
 channel whose **Comes from** socket is the chain's socket, or failing that the channel with the
 chain's name. The line under **What happened** and the report say how each chain met the mixer,
@@ -871,9 +913,10 @@ a socket **inside the rig**: the kick still goes through the Stomp channel and i
 all eight real sockets are free. Before this the kick skipped the mixer on such an interface
 and went straight to the returns. See `docs/kick-pad.md`, "Through the mixer and into loops".
 
-Reverbs and delays: **Vocal plate**, **Vocal delay** (follows the song's tempo), **Instrument
-room**, and a spare tape echo (off). Every send starts at off, so nothing has reverb until
-you raise a send.
+Reverbs and delays: four plain slots, **FX 1** to **FX 4** (28 Dec 2026; "The effect slots"
+above). To have something to start from they hold a plate, a digital delay that follows the
+song's tempo, a room, and a tape echo (off); each can be any reverb or delay, and the EQ in
+front of each is flat. Every send starts at off, so nothing has reverb until you raise a send.
 
 Outputs on the CQ12T: **Main** on returns 5 and 6 (the USB stereo channel), **Monitor 1**
 on return 3 and **Monitor 2** on return 4 (ST1 left and right). All mono to start with, the
@@ -1476,7 +1519,8 @@ file the words are `switch CTL4 = chain 2 / toe switch`.
   outputs. Play-through from the first tab stays quiet while the mixer is on.
 - A reverb or delay on a send gives only its wet sound: every one of those effects passes the
   dry sound at exactly unity, so the mixer subtracts what it sent in. The self-test checks
-  this for each effect a mixer effect may hold (`mixerFxChoices()`); check it for any new one.
+  this for each effect a mixer effect may hold (`mixerFxChoices()`, which since 28 Dec 2026 is every
+  effect whose registry line ends with "Reverb" or "Delay", so a new one is checked by itself).
 - A channel's and an output's blocks are fixed (`defaultStripModel`, `defaultOutputModel`).
   A preset file can only change their settings, never what a channel is made of (`conform`),
   so older or hand-edited files stay safe. To add a block, add it to the model; older files

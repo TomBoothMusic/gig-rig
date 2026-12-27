@@ -865,6 +865,7 @@ juce::var RemoteApi::mixerJson()
         o->setProperty ("effect", chainJson (mixer.effectNow (f)));
         o->setProperty ("eq", chainJson (e.eq));
         o->setProperty ("recLevel", tidy (e.recDb));
+        o->setProperty ("colour", e.colour >= 0 && e.colour < numChannelColours ? juce::String (channelColourWords[e.colour]) : juce::String());   // the slot's own colour, "" = none picked (28 Dec 2026)
         effects.add (juce::var (o));
     }
 
@@ -1741,6 +1742,8 @@ juce::var RemoteApi::state()
             o->setProperty ("id", juce::String (t.id));
             o->setProperty ("name", juce::String (t.name));
             o->setProperty ("group", juce::String (t.group));
+            if (! t.mixerSlot.empty())      // "Reverb" or "Delay": it may be picked for a mixer effect slot, under that heading (28 Dec 2026)
+                o->setProperty ("slot", juce::String (t.mixerSlot));
             catalogue.add (juce::var (o));
         }
 
@@ -3698,6 +3701,16 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         else if (key == "lowCut")       { e.eq.slots[0].setParam ("lowcut", juce::jlimit (20.0f, 400.0f, db (20.0f, 2000.0f))); }
         else if (key == "highCut")      { e.eq.slots[0].setParam ("highcut", juce::jlimit (2000.0f, 20000.0f, db (1000.0f, 20000.0f))); }
         else if (key == "recLevel")     e.recDb = db (mixOffDb, 12.0f);
+        else if (key == "colour")
+        {
+            // The slot's own colour (Tom, 28 Dec 2026, as a channel's): one of channelColourWords, or "" for none. Looks only.
+            const auto word = value.toString().trim();
+            const int k = channelColourIndex (word);
+            if (k < 0 && word.isNotEmpty())
+                return "That is not one of the strip colours.";
+
+            e.colour = k;
+        }
         else if (key == "type")
         {
             // Which reverb or delay it is (18 Dec 2026, so the hall and studio delay can be tried from the board's screen):
@@ -3819,11 +3832,27 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
     // A channel's name (4 Dec 2026): the act's own, or what it is called while the loaded song is loaded.
     if (op == "mix.name")
     {
+        const auto name = c.getProperty ("name", {}).toString().replaceCharacters ("/=[]\r\n", "      ").trim().substring (0, 40);
+
+        // One of the mixer's effect slots (Tom, 28 Dec 2026: the slots are his to name): "f" in place of "c". Saved with the act.
+        if (c.hasProperty ("f"))
+        {
+            const int f = (int) c.getProperty ("f", -1);
+            if (f < 0 || f >= numMixFx)
+                return "There is no mixer effect with that number.";
+            if (name.isEmpty())
+                return "Type a name first.";
+
+            auto e = mixer.setup().fx[(size_t) f];
+            e.name = name;
+            mixer.setFx (f, e);
+            answer = "Effect " + juce::String (f + 1) + " is now \"" + name + "\". Save the act to keep it.";
+            return {};
+        }
+
         const int i = (int) c.getProperty ("c", -1);
         if (i < 0 || i >= numMixChannels)
             return "There is no channel with that number.";
-
-        const auto name = c.getProperty ("name", {}).toString().replaceCharacters ("/=[]\r\n", "      ").trim().substring (0, 40);
 
         if ((bool) c.getProperty ("song", false))
         {

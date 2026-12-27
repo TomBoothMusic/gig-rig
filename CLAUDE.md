@@ -263,6 +263,12 @@ channel (or -1) per output signal (Out 1 to 4, IEM 1 L to IEM 2 R), `Mixer::setD
 section has none**. **The main mix may be on no socket** (Tom: no main mix with direct outs; `Mixer::setMainNoSocket`, `mix.out` `socket` -1, a warning while it lasts), so four directs fit Out 1 to 4. Never on a socket the main mix is on (`directHeardOn`); a wedge or fill there goes to none and a later one takes it back; a direct on an in-ear jack takes
 that In-ears output off it (`settledRigSocket`). Locked only: **on the rig's sockets the old per-channel `directReturn` (a CQ return) is never heard** (`directReturnNow`);
 **unlocked, a festival direct changes no sample** (checks, part `mixer`).
+**The effect slots** (Tom, 28 Dec 2026; `docs/mixer.md`, "The effect slots"; **not seen by Tom until he says so**): the four mixer effects belong to no job.
+A fresh rig names them FX 1 to FX 4 with a flat EQ in front; `MixFxSetup::name` and `colour` are Tom's own (the act's: `[fx N]` keys `name=`, `colour=`, never
+rename; orders `mix.name` with `f`, `mix.fx` key `colour`; **looks only, a check**). **What a slot may hold is every effect whose line in
+`src/effects/Registry.cpp` ends with "Reverb" or "Delay"** (`EffectType::mixerSlot`; `mixerFxChoices()` and the page's Type drop-down, `GR.mixFxGroups`, both read
+it: a new reverb or delay touches neither). **A song file's name for a slot must keep finding it:** `mixerEffectFromWords` tries the slots' names now, then
+`fx N`, then the four names they had before that day (`oldNames`, on Tom's disk: never take one out), and the rig writes `fx N`.
 **Rearrange** (3 Dec 2026, Tom's end-of-project goal): a channel's blocks can run in another order (`MixChannelSetup::order`,
 key `order=` written only when not standard, so old files and the standard order are untouched). The strip stays in its fixed
 places; a new order warms up on a second pair of chains and fades across (`Mixer::reorderWarmSeconds`): no click, no swell (checks).
@@ -537,7 +543,7 @@ before, sample for sample.**
 "Dynamic EQ" and "The fuller reverb and delay"; `docs/effects.md`, "The hall reverb and the studio delay"): each bell of `mixeq` has `bNthr`, `bNrng`,
 `bNatk`, `bNrel`, `bNrat` (Tom: per band, inside the one EQ). **Range 0 is the plain bell, sample for sample, and is where every band starts and every
 older file reads** (a check); the curve's sums in the three files are untouched (the page's dashed line is the same sums at Gain + Range). Effects `hall`
-and `studiodelay` are the last two of `mixerFxChoices` (**only add at the end**; the page's copy is `GR.mixFxTypes`, keep in step), picked on a mixer
+and `studiodelay` are two of `mixerFxChoices` (since 28 Dec 2026 made from the effects list's own word for each, "The effect slots" above), picked on a mixer
 effect's page (`mix.fx` key `type`). Ids: never rename, only add at the end. **Second round the same day** (Tom: "a visual line to show what
 it's doing", "stereo everywhere except when output channels are in mono"): the curve's amber **moving line** is the same sums at Gain + how far
 each dynamic bell has moved (`Mixer::eqDynamicDb`, message thread only; live `mix.dyn` lists only EQs with a dynamic band; the laptop's Mixer

@@ -213,9 +213,9 @@ void runSongSelfTest (const Check& check)
         const auto m = moveToMixer (song, names, feeds, mixer, load);
         const auto& fxs = m.song.mixerEffects;
         const bool three = m.changed && fxs.size() == 3 && m.song.sends.empty();
-        check (three && fxs[0].effect == "Instrument room" && fxs[0].type == "room" && valueOf (fxs[0], "reverb") == 1.65f && valueOf (fxs[0], "decay") == 4.0f
-               && fxs[1].effect == "Vocal plate" && fxs[1].type == "plate" && valueOf (fxs[1], "reverb") == 2.5f && valueOf (fxs[1], "decay") == 3.55f
-               && fxs[2].effect == "Vocal delay" && fxs[2].type == "tapedelay" && valueOf (fxs[2], "time") == 140.0f && valueOf (fxs[2], "mix") == 27.0f,
+        check (three && fxs[0].effect == "fx 3" && fxs[0].type == "room" && valueOf (fxs[0], "reverb") == 1.65f && valueOf (fxs[0], "decay") == 4.0f
+               && fxs[1].effect == "fx 1" && fxs[1].type == "plate" && valueOf (fxs[1], "reverb") == 2.5f && valueOf (fxs[1], "decay") == 3.55f
+               && fxs[2].effect == "fx 2" && fxs[2].type == "tapedelay" && valueOf (fxs[2], "time") == 140.0f && valueOf (fxs[2], "mix") == 27.0f,
                "move to the mixer: the acoustic's room, the vocal's plate and the vocal's own tape echo each become a 'mixer effect' line with the settings the song had "
                "(the song's own changes on top of the preset's), and no send line is written: the send level is the venue's (" + juce::String (fxs.size()) + " lines)");
         check (three && offLine (m.song, "chain 1", "room") && offLine (m.song, "chain 4", "plate") && offLine (m.song, "chain 4", "tapedelay")
@@ -249,7 +249,7 @@ void runSongSelfTest (const Check& check)
 
         // A song with the vocal's delays all off says so with the delay's level at nothing, so the venue's send does not give it one.
         const auto dry = moveToMixer (SongSounds::fromText ("chain 4 = Vocal\nset = chain 4 / analogdelay / off\n"), names, feeds, mixer, load);
-        check (dry.changed && dry.song.mixerEffects.size() == 2 && dry.song.mixerEffects[1].effect == "Vocal delay" && valueOf (dry.song.mixerEffects[1], "mix") == 0.0f
+        check (dry.changed && dry.song.mixerEffects.size() == 2 && dry.song.mixerEffects[1].effect == "fx 2" && valueOf (dry.song.mixerEffects[1], "mix") == 0.0f
                && valueOf (dry.song.mixerEffects[0], "reverb") == 1.05f,
                "move to the mixer: a song with no vocal delay switched on gets the mixer's delay with its level at nothing, so it stays dry whatever the venue's send is");
 
@@ -267,9 +267,27 @@ void runSongSelfTest (const Check& check)
         bare.fx[1].name = "Echo";
         bare.fx[2].name = "Hall";
         const auto offVenue = moveToMixer (song, names, feeds, bare, load);
-        check (offVenue.changed && offVenue.song.mixerEffects.size() == 3 && offVenue.song.mixerEffects[0].effect == "Hall" && offVenue.song.mixerEffects[1].effect == "Plate"
-               && offVenue.song.mixerEffects[2].effect == "Echo" && offVenue.sends.size() == 3,
+        check (offVenue.changed && offVenue.song.mixerEffects.size() == 3 && offVenue.song.mixerEffects[0].effect == "fx 3" && offVenue.song.mixerEffects[1].effect == "fx 1"
+               && offVenue.song.mixerEffects[2].effect == "fx 2" && offVenue.sends.size() == 3,
                "move to the mixer: mixer reverbs and delays that are switched off or have been renamed are still used (" + juce::String (offVenue.song.mixerEffects.size()) + " lines)");
+
+        // The slots are Tom's to name (28 Dec 2026): a song file that calls one by the name it had before that day still finds it
+        // after a rename, a name a slot has now wins over an old one, and every line the rig writes names the slot by its number.
+        {
+            auto moved = bare;
+            moved.fx[3].name = "Vocal delay";       // the fourth slot now has the name the second started with
+            juce::StringArray problems;
+            const auto old = SongSounds::fromText ("send = Vocal / Vocal plate = -6\nmixer effect = Vocal delay / tapedelay / time = 121\nmixer effect = Instrument room / room\n");
+            const auto oldSends = resolveSends (old, nullptr, bare, problems);
+            const auto oldFx = resolveMixerEffects (old, nullptr, bare, problems);
+            check (mixerEffectFromWords ("Vocal plate", bare) == 0 && mixerEffectFromWords ("vocal delay", bare) == 1 && mixerEffectFromWords ("Instrument room", bare) == 2
+                   && mixerEffectFromWords ("Spare (tape echo)", bare) == 3 && mixerEffectFromWords ("Echo", bare) == 1 && mixerEffectFromWords ("Vocal delay", moved) == 3
+                   && mixerEffectFromWords ("Nobody", bare) == -1 && mixerEffectFromWords ("FX 2", defaultMixerSetup()) == 1
+                   && oldSends.size() == 1 && oldSends[0].fx == 0 && oldFx.size() == 2 && problems.isEmpty()
+                   && mixerEffectLine (1, {}, bare).effect == "fx 2",
+                   "mixer effect slots: a song that names a slot as it was called before the slots became plain ones (Vocal plate, Vocal delay, Instrument room) still finds it "
+                   "after Tom renames it, a name a slot has now comes first, and the rig writes a slot by its number so a rename never loses a line");
+        }
 
         // Saving one mixer effect into a song replaces the line for that effect only.
         auto kept = m.song;

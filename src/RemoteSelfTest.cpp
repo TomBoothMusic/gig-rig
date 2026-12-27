@@ -539,6 +539,47 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                    "remote: a channel strip's colour is picked from the page (mix.ch, colour) and put back to its sound's colour, no other channel or setting moves, and a colour that is not on the list is refused");
         }
 
+        // The mixer's effect slots are Tom's to name and colour (28 Dec 2026), and may be any reverb or delay the rig has.
+        {
+            const auto before = mixer.setup();
+            const bool named = fine (cmd ("{\"op\":\"mix.name\",\"f\":2,\"name\":\"Big hall\"}")) && mixer.setup().fx[2].name == "Big hall"
+                                 && api.state()["mixer"]["fx"][2]["name"].toString() == "Big hall" && mixer.setup().channel[2].name == before.channel[2].name
+                                 && mixer.setup().fx[1].name == before.fx[1].name;
+            const bool nameRefused = ! fine (cmd ("{\"op\":\"mix.name\",\"f\":2,\"name\":\"  \"}")) && ! fine (cmd ("{\"op\":\"mix.name\",\"f\":9,\"name\":\"Nine\"}"))
+                                       && mixer.setup().fx[2].name == "Big hall" && GigMode::changesSetUp ("mix.name", {});
+            const bool none = api.state()["mixer"]["fx"][2]["colour"].toString().isEmpty();
+            const bool coloured = fine (cmd ("{\"op\":\"mix.fx\",\"f\":2,\"key\":\"colour\",\"value\":\"teal\"}")) && mixer.setup().fx[2].colour == channelColourIndex ("teal")
+                                    && api.state()["mixer"]["fx"][2]["colour"].toString() == "teal" && mixer.setup().fx[0].colour == -1;
+            const bool colourRefused = ! fine (cmd ("{\"op\":\"mix.fx\",\"f\":2,\"key\":\"colour\",\"value\":\"tartan\"}")) && mixer.setup().fx[2].colour == channelColourIndex ("teal");
+            const bool cleared = fine (cmd ("{\"op\":\"mix.fx\",\"f\":2,\"key\":\"colour\",\"value\":\"\"}")) && mixer.setup().fx[2].colour == -1;
+            auto e = mixer.setup().fx[2];
+            e.name = before.fx[2].name;
+            mixer.setFx (2, e);
+
+            // The page's drop-down is the rig's own list: every catalogue entry with a "slot" word, and each can be picked.
+            const auto st = api.state();
+            int offered = 0, wrong = 0;
+            for (int k = 0; k < st["fxCatalogue"].size(); ++k)
+            {
+                const auto id = st["fxCatalogue"][k]["id"].toString().toStdString();
+                const auto slot = st["fxCatalogue"][k]["slot"].toString();
+                const bool choice = std::find (mixerFxChoices().begin(), mixerFxChoices().end(), id) != mixerFxChoices().end();
+                offered += slot.isNotEmpty() ? 1 : 0;
+                wrong += choice != slot.isNotEmpty() || (choice && slot != mixerFxGroup (id)) ? 1 : 0;
+            }
+            bool everyPicked = true;
+            for (const auto& id : mixerFxChoices())
+                everyPicked = everyPicked && fine (cmd ("{\"op\":\"mix.fx\",\"f\":3,\"key\":\"type\",\"value\":\"" + juce::String (id) + "\"}"))
+                                && ! mixer.effectNow (3).slots.empty() && mixer.effectNow (3).slots[0].type == id;
+            const bool notAnEffect = ! fine (cmd ("{\"op\":\"mix.fx\",\"f\":3,\"key\":\"type\",\"value\":\"klon\"}"));
+            mixer.setFx (3, before.fx[3]);
+            const auto screens = juce::String::fromUTF8 (BinaryData::screens_js, BinaryData::screens_jsSize);
+            check (named && nameRefused && none && coloured && colourRefused && cleared && offered == (int) mixerFxChoices().size() && wrong == 0 && everyPicked && notAnEffect
+                     && screens.contains ("GR.mixFxGroups") && ! screens.contains ("GR.mixFxTypes = ["),
+                   "remote: a mixer effect slot is named (mix.name with f) and coloured (mix.fx, colour) from the page, an empty name and a colour not on the list are refused, "
+                   "and the page's Type drop-down is the rig's own list of reverbs and delays (" + juce::String (offered) + "), each of which a slot takes");
+        }
+
         // Rearrange (3 Dec 2026): a channel's blocks in a new order, and orders that are refused.
         {
             const bool standardFirst = api.state()["mixer"]["channels"][2]["order"].size() == numStripBlocks && (int) api.state()["mixer"]["channels"][2]["order"][3] == stripEq;

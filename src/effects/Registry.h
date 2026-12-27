@@ -24,6 +24,11 @@ struct EffectType
     std::string description;    // one plain sentence for the screen
     std::function<std::unique_ptr<Effect>()> make;
     std::function<void (const Check&)> extraChecks;     // the effect's own self-test checks, may be empty
+    /** "Reverb" or "Delay": this effect can be picked for one of the mixer's effect slots, and this is the heading it is listed
+        under there (Tom, 28 Dec 2026: the slots are general, any reverb or delay in any of them). Empty = not offered in a slot.
+        It is all a new reverb or delay needs to be on the mixer's list: the mixer (mixerFxChoices) and the page (the state's
+        types, "slot") both read it here. Such an effect must give only its wet sound with "mix" at 100 (a check, part mixer). */
+    std::string mixerSlot;
 };
 
 const std::vector<EffectType>& effectTypes();

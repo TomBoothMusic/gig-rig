@@ -184,6 +184,8 @@ namespace
         t << "[fx " << (f + 1) << "]\n";
         t << "name=" << s.name << "\n";
         t << "on=" << (s.on ? 1 : 0) << "\n";
+        if (s.colour >= 0 && s.colour < numChannelColours)     // the slot's own colour (28 Dec 2026): written only when picked
+            t << "colour=" << channelColourWords[s.colour] << "\n";
         t << "lowcut=" << num (s.lowCutHz) << "\n";
         t << "highcut=" << num (s.highCutHz) << "\n";
         if (withLevel)
@@ -586,6 +588,8 @@ namespace
 
                 if (has ("name"))    fxs.name = sec.values["name"];
                 if (has ("on"))      fxs.on = b ("on");
+                // The slot's own colour (28 Dec 2026), the act's: a section that names the slot but no colour (every older act) is no colour.
+                if (has ("name"))    fxs.colour = has ("colour") ? channelColourIndex (sec.values["colour"].trim()) : -1;
                 if (has ("lowcut"))  fxs.lowCutHz = juce::jlimit (20.0f, 1000.0f, f ("lowcut"));
                 if (has ("highcut")) fxs.highCutHz = juce::jlimit (1000.0f, 20000.0f, f ("highcut"));
                 if (has ("return"))  fxs.returnDb = juce::jlimit (mixOffDb, 10.0f, f ("return"));
@@ -847,8 +851,24 @@ juce::String recordPointName (RecordPoint p)
 
 const std::vector<std::string>& mixerFxChoices()
 {
-    static const std::vector<std::string> list { "plate", "room", "spring", "digitaldelay", "tapedelay", "analogdelay", "hall", "studiodelay" };   // the last two added 18 Dec 2026: only add at the end
+    // Every reverb and delay on the effects list (Tom, 28 Dec 2026: "I should be able to choose from all of my reverbs and delays"):
+    // an effect is on this list because its line in effects/Registry.cpp ends with "Reverb" or "Delay". The reverbs first.
+    static const std::vector<std::string> list = []
+    {
+        std::vector<std::string> ids;
+        for (const char* group : { "Reverb", "Delay" })
+            for (const auto& t : fx::effectTypes())
+                if (t.mixerSlot == group)
+                    ids.push_back (t.id);
+        return ids;
+    }();
     return list;
+}
+
+juce::String mixerFxGroup (const std::string& type)
+{
+    const auto* info = fx::findEffectType (type);
+    return info != nullptr ? juce::String (info->mixerSlot) : juce::String();
 }
 
 juce::String mixOutputName (int output)
@@ -921,13 +941,17 @@ MixerSetup defaultMixerSetup()
     // (Tom, 30 Nov 2026), so the in-ears preset alone brings Tom's in, and a duo act brings the partner's.
     s.channel[7].on = s.channel[8].on = true;
 
-    s.fx[0] = { "Vocal plate", true, {}, 180.0f, 9000.0f, 0.0f, { mixOffDb, mixOffDb } };
+    // Four plain effect slots (Tom, 28 Dec 2026): none belongs to a job. Each is named FX 1 to FX 4 until he names it, may be any
+    // reverb or delay, and the EQ in front of it starts flat. (Until that day they were "Vocal plate", "Vocal delay",
+    // "Instrument room" and "Spare (tape echo)", each with its own cuts: songs that name those still find the slot,
+    // mixerEffectFromWords in SongBook.cpp.) What each holds to start with is only somewhere to start.
+    s.fx[0] = { "FX 1", true, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
     s.fx[0].effect.slots.push_back (slot ("plate", true, { { "reverb", 5.0f }, { "decay", 5.0f }, { "predelay", 30.0f }, { "tone", 6.0f }, { "lowcut", 20.0f } }));
-    s.fx[1] = { "Vocal delay", true, {}, 200.0f, 6000.0f, 0.0f, { mixOffDb, mixOffDb } };
+    s.fx[1] = { "FX 2", true, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
     s.fx[1].effect.slots.push_back (slot ("digitaldelay", true, { { "follow", 1.0f }, { "time", 375.0f }, { "feedback", 30.0f }, { "mix", 100.0f }, { "tone", 8.0f }, { "mod", 2.0f }, { "throw", 0.0f } }));
-    s.fx[2] = { "Instrument room", true, {}, 120.0f, 10000.0f, 0.0f, { mixOffDb, mixOffDb } };
+    s.fx[2] = { "FX 3", true, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
     s.fx[2].effect.slots.push_back (slot ("room", true, { { "reverb", 5.0f }, { "size", 1.0f }, { "decay", 5.0f }, { "tone", 5.0f }, { "lowcut", 20.0f } }));
-    s.fx[3] = { "Spare (tape echo)", false, {}, 150.0f, 5000.0f, 0.0f, { mixOffDb, mixOffDb } };
+    s.fx[3] = { "FX 4", false, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
     s.fx[3].effect.slots.push_back (slot ("tapedelay", true, { { "follow", 0.0f }, { "time", 300.0f }, { "feedback", 35.0f }, { "mix", 100.0f } }));
 
     // The cuts above were on the wet sound until 7 Dec 2026; now they are the HPF and LPF of each effect's own EQ.
@@ -2449,7 +2473,12 @@ std::vector<Mixer::RecordTrack> Mixer::recordTracks() const
         if (now.rec.fxTracks)
             for (int f = 0; f < numMixFx; ++f)
                 if (now.fx[(size_t) f].on)
-                    tracks.push_back ({ recSlotFx + f, "Effect " + juce::String (f + 1) + " " + now.fx[(size_t) f].name, 1 });
+                {
+                    // "Effect 1 Vox plate"; a slot still called FX 1 is plain "Effect 1"
+                    const auto name = now.fx[(size_t) f].name.trim();
+                    const bool plain = name.isEmpty() || name.equalsIgnoreCase ("FX " + juce::String (f + 1));
+                    tracks.push_back ({ recSlotFx + f, "Effect " + juce::String (f + 1) + (plain ? juce::String() : " " + name), 1 });
+                }
 
         if (now.rec.mainMix)    tracks.push_back ({ recSlotMain, "Main mix", 2 });
         if (now.rec.mix)        tracks.push_back ({ recSlotMix, "Recording mix", 2 });
@@ -3246,6 +3275,7 @@ juce::String Mixer::reportText() const
                 settings << " " << juce::String (p.first) << "=" << juce::String (p.second, 2);
         t << "Mixer effect " << (f + 1) << " " << s.name << ": " << (s.on ? "on" : "off") << ", " << (type != nullptr ? juce::String (type->name) : juce::String ("?"))
           << (hasSongFx (f) ? " (this song's own; the act's comes back with the next song)" : "") << (settings.isNotEmpty() ? " [" + settings.trim() + "]" : juce::String())
+          << (s.colour >= 0 && s.colour < numChannelColours ? ", colour " + juce::String (channelColourWords[s.colour]) : juce::String())
           << ", wet low cut " << juce::String (s.lowCutHz, 0) << " Hz, wet high cut " << juce::String (s.highCutHz, 0) << " Hz, return " << dbText (s.returnDb);
         for (int m = 0; m < numMixMonitors; ++m)
             if (s.monDb[(size_t) m] > mixOffDb)
