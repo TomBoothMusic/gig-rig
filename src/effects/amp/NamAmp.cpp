@@ -23,9 +23,9 @@ namespace
 
         static void use (bool quick)
         {
-            static QuickCurve ours;
-            static nam::activations::Activation* const theirs = get_activation ("Tanh");
-            _activations["Tanh"] = quick ? static_cast<nam::activations::Activation*> (&ours) : theirs;
+            static const Ptr ours = std::make_shared<QuickCurve>();
+            static const Ptr theirs = get_activation (std::string ("Tanh"));
+            _activations["Tanh"] = quick ? ours : theirs;
         }
     };
 
@@ -105,14 +105,22 @@ std::unique_ptr<NamAmp::Model> NamAmp::load (const std::string& nameOrPath, std:
             return nullptr;
         }
 
+        if (m->dsp->NumInputChannels() != 1 || m->dsp->NumOutputChannels() != 1)
+        {
+            error = "the model \"" + nameOrPath + "\" is not one channel in and one out";
+            return nullptr;
+        }
+
         m->name = path.stem().string();
         m->trainedRate = m->dsp->GetExpectedSampleRate() > 0.0 ? m->dsp->GetExpectedSampleRate() : 48000.0;
-        m->dsp->ResetAndPrewarm (m->trainedRate, maxInner);
+        m->dsp->Reset (m->trainedRate, maxInner);     // Reset settles the model too (prewarm)
 
         // Let it settle on silence, and remember what it puts out then.
         std::vector<float> zeros (maxInner, 0.0f), out (maxInner, 0.0f);
+        float* zp[1] = { zeros.data() };
+        float* op[1] = { out.data() };
         for (int i = 0; i < 8192; i += maxInner)
-            m->dsp->process (zeros.data(), out.data(), maxInner);
+            m->dsp->process (zp, op, maxInner);
         m->silence = out[maxInner - 1];
         return m;
     }
@@ -203,7 +211,9 @@ void NamAmp::onReset() noexcept
 
 void NamAmp::runModel (Model& m, const float* in, float* out, int n) noexcept
 {
-    m.dsp->process (const_cast<float*> (in), out, n);
+    float* inputs[1]  = { const_cast<float*> (in) };   // one channel in and out
+    float* outputs[1] = { out };
+    m.dsp->process (inputs, outputs, n);
     for (int i = 0; i < n; ++i)
         out[i] -= m.silence;
 }

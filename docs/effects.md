@@ -944,7 +944,11 @@ chords at many levels, guitar-shaped noise, then a repeat of plucked notes. A WA
 ## Amp models (NAM)
 
 The effect `amp` (`src/effects/amp/NamAmp.*`) plays a `.nam` file with the Neural Amp
-Modeler core (MIT licence, fetched by CMake at tag v0.3.0, with Eigen at the commit NAM pins).
+Modeler core (MIT licence, fetched by CMake at commit a17870c, its version 0.7.0, with Eigen at the commit NAM pins).
+- **Since 27 Dec 2026 it reads the newer captures too** (the "A2" files TONE3000 offers first, `"version":"0.7.0"`), as well
+  as the older ones ("A1 Legacy", 0.5.x). Moving from v0.3.0 changed not one sample of the three Dream '65 models (compared
+  bit for bit on a 6 s sweep), and the newer captures cost less than the older ones (about 7 to 11% of real time against 21 to 31%,
+  on the cloud build machine). A model that is not one channel in and one out is refused with a plain message.
 - The model runs at 48 kHz. At 96 kHz the effect takes the sound down to 48 kHz and back up
   around it with the half-band filters from `Oversampler.h` (10 samples of delay, reported).
 - Its text setting `model` is a file name in `Documents/GigRig/Amp models` (or a full path).
