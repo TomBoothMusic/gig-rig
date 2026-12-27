@@ -917,6 +917,55 @@ Width's sides sum to the mono reverb to the last sample; everything at full stay
 test sounds through it, their responses compared with this one's, program by program. Until then it is tuned by the
 manual's descriptions and on Tom's own takes.
 
+## The delays from Tom's table (28 December 2026)
+
+Tom's table of classic studio delays, 28 Dec 2026. His rules for choosing: **one of each type** (clean digital, digital with
+character, tape, magnetic drum, mechanical, bucket-brigade), two of one type only where they sound clearly different;
+**what goes in the mixer is studio gear** (a stomp box belongs in a guitar chain, though rack gear in a guitar chain is
+fine); well-known, versatile units whose manuals and plug-in copies are easy to find, so they can be copied properly;
+each with the original's own control names (`docs/labels.md`, "Copies of real gear") and a face as close to the unit as
+the screens allow. Built one at a time; each has its own part below. **None heard by Tom until he says so.** The makers'
+names and model numbers are in the project's notes and Tom's `Gear names.txt`, never here.
+
+### The dynamic digital delay (`dyndelay`)
+
+The clean one: the best known studio digital delay of the 1980s, as famous in guitar racks as in control rooms. For the
+mixer's effect slots and for the electric's chain, where it takes the place of the digital delay pedal in new songs (the
+old `digitaldelay` stays, so songs and presets saved with it load and sound as before). `src/effects/dyndelay/`.
+
+**The unit's own owner's manual is the guide** (online as a PDF; its address is in the project's notes). Its sections
+3.7 to 3.9 are a tutorial for exactly what is below, and 5.2 to 5.7 give every name and range. One clean delay line,
+and three things that can each be modulated, each with its own **Waveform** (SINE, RAND, ENV, TRIG), **Speed** (0.1 to
+10 Hz) and **Depth** (0 to 99), switched in by its own key:
+
+| Key | What is modulated | SINE, RAND | ENV | TRIG |
+|---|---|---|---|---|
+| **Mod** (Delay) | the delay time | a sweep: chorus at 5 to 50 ms, flanger under 10 ms with Feedback up, a doubler at 20 to 80 ms | a ramp while playing, back in the gaps (a pitch dip) | a sine sweep that only moves while playing |
+| **Pan Mod** | where the echo sits | moves from side to side | swaps sides each time the playing starts again | sweeps only in the gaps (a moving tail) |
+| **Dyn Mod** | the echo's level | a tremolo on the echo | compresses the echo while playing, softly; **Reverse**: an expander | **ducking**: the echo and its feedback held down while playing, up in the gaps, Speed = how soon; **Reverse**: a gate |
+
+**Delay** is 0.5 to 4000 ms. **Feedback** is 0 to 99, with the unit's two filters on the repeats only (the first echo
+comes back as it went in): **High** off, 8, 4 or 2 kHz and **Low** off, 0.1, 0.2 or 0.4 kHz; **F.Back Inv** turns the
+feedback upside down. **Delay** (in the Pan section) lets the echo be placed with **Pan** (the unit's figures: 0 right,
+50 centre, 99 left). At Depth 99, Delay Mod sweeps the time down to a quarter.
+
+**Not the unit's:** **Sync** and **Div** (the song's tempo in note values; the unit's own LEARN key is the rig's tap
+tempo), **Mix**, and **Thresh** as one knob for all three (the unit sets it per modulation in nine steps of 3 dB, -48
+to -24, through a special number; -36 is its default and ours). **Left out:** panning and tremolo of the DIRECT signal
+(the dry sound passes untouched and at full level from every effect in the rig, so the mixer can take it away and keep
+the echo), the sampler, the presets' numeric keyboard and the external effects loops.
+
+**Stereo.** Chains are mono. The echo's pan is carried as the side signal (`Effect::side`), so a wedge, a fill or a mono
+main mix plays exactly the echo it would with Pan off (a check), and a ping-pong is Pan Mod on SINE with Speed matched
+to the delay time, as on the unit.
+
+Ids (never rename, only add at the end): `follow`, `division`, `time`, `feedback`, `mix`, `fbhigh`, `fblow`, `fbinv`,
+`dmod`, `dwave`, `dspeed`, `ddepth`, `pandelay`, `pan`, `panmod`, `pwave`, `pspeed`, `pdepth`, `dynmod`, `dynwave`,
+`dynspeed`, `dyndepth`, `reverse`, `thresh`. Checks: `dyndelay/DynDelayChecks.cpp` (ducking and gating as the manual's
+tutorial describes them, the feedback filters leaving the first echo alone, the chorus, the pan). Face `f-dyn`. While
+working on one effect, `GIGRIG_EFFECT_ONLY=dyndelay GIGRIG_SELFTEST_ONLY=effects` in front of the self-test line runs
+only that effect's checks.
+
 ## Split and Join: a DI side and an amp side (27 December 2026)
 
 Tom's bass sound (round 6, file 5 of the listening pages): the bass goes two ways, a clean DI with a touch of chorus and
