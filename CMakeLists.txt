@@ -34,13 +34,12 @@ FetchContent_MakeAvailable(JUCE)
 FetchContent_Declare(
     namcore
     GIT_REPOSITORY https://github.com/sdatkinson/NeuralAmpModelerCore.git
-    GIT_TAG        v0.3.0
-    GIT_SHALLOW    TRUE
+    GIT_TAG        a17870c3b0dfc0a3a49dc053d6f34d6bd2e7a018   # 0.7.0: reads the newer (A2) captures too
     GIT_SUBMODULES ""
     SOURCE_SUBDIR  no-cmake-here)    # only the sources are used: their own CMake projects are not run
 FetchContent_Declare(
     eigen
-    URL https://gitlab.com/libeigen/eigen/-/archive/87300c93cae6a8afd9a4f8aa8d9d5c5324cf02e1/eigen-87300c93cae6a8afd9a4f8aa8d9d5c5324cf02e1.tar.gz
+    URL https://gitlab.com/libeigen/eigen/-/archive/bc3b39870ecb690a623a3f49149a358b95c5781d/eigen-bc3b39870ecb690a623a3f49149a358b95c5781d.tar.gz
     SOURCE_SUBDIR  no-cmake-here)
 FetchContent_MakeAvailable(namcore eigen)
 
@@ -48,18 +47,27 @@ FetchContent_MakeAvailable(namcore eigen)
 # initialisers, which a linker would otherwise drop as unused.
 add_library(namcore OBJECT
     ${namcore_SOURCE_DIR}/NAM/activations.cpp
+    ${namcore_SOURCE_DIR}/NAM/container.cpp
+    ${namcore_SOURCE_DIR}/NAM/conv1d.cpp
     ${namcore_SOURCE_DIR}/NAM/convnet.cpp
     ${namcore_SOURCE_DIR}/NAM/dsp.cpp
     ${namcore_SOURCE_DIR}/NAM/get_dsp.cpp
+    ${namcore_SOURCE_DIR}/NAM/linear.cpp
     ${namcore_SOURCE_DIR}/NAM/lstm.cpp
+    ${namcore_SOURCE_DIR}/NAM/nam_file.cpp
+    ${namcore_SOURCE_DIR}/NAM/ring_buffer.cpp
+    ${namcore_SOURCE_DIR}/NAM/sequential.cpp
+    ${namcore_SOURCE_DIR}/NAM/standard/a2/model.cpp
     ${namcore_SOURCE_DIR}/NAM/util.cpp
-    ${namcore_SOURCE_DIR}/NAM/wavenet.cpp)
+    ${namcore_SOURCE_DIR}/NAM/wav.cpp
+    ${namcore_SOURCE_DIR}/NAM/wavenet/model.cpp
+    ${namcore_SOURCE_DIR}/NAM/wavenet/slimmable.cpp)
 target_include_directories(namcore SYSTEM PUBLIC
     ${namcore_SOURCE_DIR}
     ${namcore_SOURCE_DIR}/NAM
     ${namcore_SOURCE_DIR}/Dependencies/nlohmann
     ${eigen_SOURCE_DIR})
-target_compile_definitions(namcore PUBLIC NAM_SAMPLE_FLOAT)
+target_compile_definitions(namcore PUBLIC NAM_SAMPLE_FLOAT NAM_ENABLE_A2_FAST)
 set_target_properties(namcore PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)
     target_compile_options(namcore PRIVATE /bigobj /W0)
