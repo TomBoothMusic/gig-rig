@@ -143,7 +143,26 @@ jobs:
               def do_GET (s):
                   b = str (s.headers).encode (); s.send_response (200); s.send_header ("Content-Length", str (len (b))); s.end_headers (); s.wfile.write (b)
           h.HTTPServer (("127.0.0.1", 8080), H).serve_forever ()' &
-          sudo linux/rig-https.sh setup
+          # A test machine is not the rig. On 26 and 27 Dec 2026 nginx read the set-up well and then would not start
+          # here, on pull requests that touched none of this, while the same commit passed on another machine: the
+          # mark of a port already taken. So: say who listens on ports 80 and 443 before the set-up; when the set-up
+          # fails, the script says why and takes its doors back out (its rule 5), this step shows the whole story
+          # with a warning on the run, moves whatever else holds those ports aside and tries ONCE more. A fault of
+          # ours fails the second try the same way, so nothing real is hidden.
+          listeners() { sudo ss -H -ltnp '( sport = :80 or sport = :443 )' || true; }
+          echo "Listening on ports 80 and 443 before the set-up (nothing listed = nothing):"; listeners
+          if ! sudo linux/rig-https.sh setup; then
+              echo "::warning title=The https door needed a second try::nginx would not start on this test machine. What held it up is in the log of the step 'The rig's https door with the real nginx'."
+              sudo systemctl status nginx --no-pager -l || true
+              sudo journalctl -u nginx -n 40 --no-pager || true
+              sudo nginx -t || true
+              echo "Listening on ports 80 and 443 after the failed start:"; listeners
+              test ! -e /etc/nginx/sites-enabled/gigrig-https     # rule 5: the failed set-up left no door behind
+              for port in 80 443; do sudo fuser -v -k -TERM "$port/tcp" || true; done
+              sudo systemctl reset-failed nginx || true
+              sleep 5
+              sudo linux/rig-https.sh setup
+          fi
           sudo cat /etc/gigrig-https/ca.crt > ca.crt
           curl -fsS --cacert ca.crt --resolve rig:443:127.0.0.1 https://rig/ | tee seen.txt
           grep -qi '^x-gigrig-via: https' seen.txt
