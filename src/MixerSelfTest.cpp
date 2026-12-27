@@ -725,11 +725,13 @@ void runMixerSelfTest (const Check& check)
         // Width (second round, 18 Dec 2026, Tom: "stereo everywhere except when output channels are in mono"): a stereo output
         // hears the hall reverb and the studio delay different on its two sides; an output that is one signal plays exactly what
         // it played with Width at 0, to the last sample; the two sides of the stereo output together are still the mono effect.
+        // Since 27 Dec 2026 the plate, room and the three older delays have Width too; the spring stays mono.
+        const std::vector<const char*> wideTypes { "hall", "studiodelay", "plate", "room", "digitaldelay", "tapedelay", "analogdelay" };
         {
             juce::StringArray wrong;
             juce::String said;
 
-            for (const char* type : { "hall", "studiodelay" })
+            for (const char* type : wideTypes)
             {
                 const auto play = [type] (float width, bool mainMono)
                 {
@@ -768,8 +770,183 @@ void runMixerSelfTest (const Check& check)
                      << ", and together are within " << juce::String (sumGap * 1.0e6, 2) << " millionths of full level of the mono effect";
             }
 
-            check (wrong.isEmpty(), "mixer: with Width up a stereo main mix hears the hall reverb and the studio delay in stereo, while a mono wedge and a mono main mix play exactly what they play at Width 0 ("
+            check (wrong.isEmpty(), "mixer: with Width up a stereo main mix hears each of the " + juce::String (wideTypes.size()) + " reverbs and delays with a Width in stereo, while a mono wedge and a mono main mix play exactly what they play at Width 0 ("
                                     + said + ")" + (wrong.isEmpty() ? juce::String() : ": WRONG for " + wrong.joinIntoString (", ")));
+        }
+
+        // The recording mix keeps the full stereo of every effect whatever the main mix is (Tom, 27 Dec 2026: "if I have my main mix
+        // set to mono, I'd like the recording mix to receive the full stereo width of the effects still"): with the main mix mono, the
+        // recording mix's two sides differ with Width up, and together they are what they are at Width 0.
+        {
+            juce::StringArray wrong;
+            juce::String said;
+
+            for (const char* type : wideTypes)
+            {
+                const auto record = [&temp, type] (float width)
+                {
+                    Bench b;
+                    auto s = bareSetup();
+                    for (auto& slot : s.rec.chain.slots) slot.on = false;
+                    s.channel[0].on = true;
+                    s.channel[0].fxDb[0] = 0.0f;
+                    s.channel[0].faderDb = 0.0f;
+                    s.channel[0].recDb = mixOffDb;     // only the effect in the recording mix
+                    s.fx[0].on = true;
+                    s.fx[0].effect.slots = { { type, true, { { "mix", 100.0f }, { "reverb", 10.0f }, { "follow", 0.0f }, { "time", 120.0f }, { "feedback", 60.0f }, { "width", width } }, {} } };
+                    s.fx[0].returnDb = 0.0f;
+                    s.output[0].mono = true;
+                    b.engine.mixer().setAll (s);
+                    b.engine.mixer().setOn (true);
+                    b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket && (t / 9600) % 3 == 0 ? tone (330.0, 0.2, t, b.rate) : 0.0f; };
+                    b.run (0.1);
+                    const auto error = b.engine.mixer().startRecording (temp.getChildFile (juce::String ("rec width ") + type + " " + juce::String (width)));
+                    b.run (1.5);
+                    b.engine.mixer().stopRecording();
+
+                    std::array<std::vector<float>, 2> sides;
+                    auto& rec = b.engine.mixer().recorder();
+                    juce::WavAudioFormat wav;
+                    for (const auto& name : rec.fileNames())
+                        if (name.endsWith ("Recording mix.wav"))
+                            if (auto reader = std::unique_ptr<juce::AudioFormatReader> (openWav (wav, rec.folder().getChildFile (name))); reader != nullptr && reader->numChannels == 2)
+                            {
+                                juce::AudioBuffer<float> buffer (2, (int) reader->lengthInSamples);
+                                reader->read (&buffer, 0, buffer.getNumSamples(), 0, true, true);
+                                for (int c = 0; c < 2; ++c)
+                                    sides[(size_t) c].assign (buffer.getReadPointer (c), buffer.getReadPointer (c) + buffer.getNumSamples());
+                            }
+
+                    rec.folder().deleteRecursively();
+                    return error.isEmpty() ? sides : std::array<std::vector<float>, 2> {};
+                };
+
+                const auto narrow = record (0.0f), wide = record (10.0f);
+                double apart = 0.0, sumGap = 0.0, loud = 0.0;
+                const bool sized = ! narrow[0].empty() && narrow[0].size() == wide[0].size();
+                for (size_t i = 0; sized && i < wide[0].size(); ++i)
+                {
+                    apart = std::max (apart, (double) std::abs (wide[0][i] - wide[1][i]));
+                    sumGap = std::max (sumGap, (double) std::abs ((wide[0][i] + wide[1][i]) - (narrow[0][i] + narrow[1][i])));
+                    loud = std::max (loud, (double) std::abs (narrow[0][i]));
+                }
+
+                // The file is 24-bit: the two sides together may differ from Width 0 by the file's rounding, never more.
+                if (! (sized && loud > 0.01 && apart > 0.01 && sumGap < 1.0e-6))
+                    wrong.add (type);
+                said << (said.isEmpty() ? "" : "; ") << type << " " << juce::String (apart, 3) << " apart";
+            }
+
+            check (wrong.isEmpty(), "mixer: with the main mix mono, the recording mix still hears every reverb and delay with a Width in full stereo, and its two sides together are what they are at Width 0 ("
+                                    + said + ")" + (wrong.isEmpty() ? juce::String() : ": WRONG for " + wrong.joinIntoString (", ")));
+        }
+
+        // A reverb's level in the recording mix is its own (Tom, 27 Dec 2026, "it should probably just stand on its own"): with its
+        // return into the room all the way down it is still in the recording mix at its recording level, and an old file's
+        // level against the return is read as that level plus the return.
+        {
+            const auto peakOf = [] (const std::vector<float>& x) { double p = 0.0; for (auto v : x) p = std::max (p, (double) std::abs (v)); return p; };
+            const auto recordWet = [&temp, peakOf] (float returnDb, float recDb)
+            {
+                Bench b;
+                auto s = bareSetup();
+                for (auto& slot : s.rec.chain.slots) slot.on = false;
+                s.channel[0].on = true;
+                s.channel[0].fxDb[0] = 0.0f;
+                s.channel[0].recDb = mixOffDb;     // only the reverb in the recording mix
+                s.fx[0].on = true;
+                s.fx[0].returnDb = returnDb;
+                s.fx[0].recDb = recDb;
+                b.engine.mixer().setAll (s);
+                b.engine.mixer().setOn (true);
+                b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket && (t / 9600) % 3 == 0 ? tone (330.0, 0.2, t, b.rate) : 0.0f; };
+                b.run (0.1);
+                b.engine.mixer().startRecording (temp.getChildFile ("rec own level " + juce::String (returnDb) + " " + juce::String (recDb)));
+                b.run (1.0);
+                b.engine.mixer().stopRecording();
+                float peak = 0.0f;
+                auto& rec = b.engine.mixer().recorder();
+                juce::WavAudioFormat wav;
+                for (const auto& name : rec.fileNames())
+                    if (name.endsWith ("Recording mix.wav"))
+                        if (auto reader = std::unique_ptr<juce::AudioFormatReader> (openWav (wav, rec.folder().getChildFile (name))))
+                        {
+                            juce::AudioBuffer<float> buffer ((int) reader->numChannels, (int) reader->lengthInSamples);
+                            reader->read (&buffer, 0, buffer.getNumSamples(), 0, true, true);
+                            peak = buffer.getMagnitude (0, 0, buffer.getNumSamples());
+                        }
+                rec.folder().deleteRecursively();
+                return std::pair<float, double> { peak, peakOf (b.last (4, 0.5)) };       // and what the room heard
+            };
+
+            const auto roomOn = recordWet (0.0f, 0.0f), roomOff = recordWet (mixOffDb, 0.0f), roomDown = recordWet (-12.0f, 0.0f);
+
+            Mixer reader;
+            auto old = bareSetup();
+            old.fx[0].returnDb = -6.0f;
+            reader.setAll (old);
+            {
+                // As a build before 27 Dec 2026 wrote it: no recfx= line, and the first effect 3 dB over its return.
+                auto lines = juce::StringArray::fromLines (reader.stateText());
+                juce::String section;
+                for (int i = lines.size(); --i >= 0;)
+                    if (lines[i].startsWith ("recfx="))
+                        lines.remove (i);
+                for (auto& line : lines)
+                {
+                    if (line.startsWith ("["))
+                        section = line;
+                    else if (section == "[fx 1]" && line.startsWith ("reclevel="))
+                        line = "reclevel=3";
+                }
+                reader.loadStateText (lines.joinIntoString ("\n"));
+            }
+            const float migrated = reader.setup().fx[0].recDb;
+
+            check (roomOn.first > 0.01f && std::abs (roomOff.first - roomOn.first) < 1.0e-4f && std::abs (roomDown.first - roomOn.first) < 1.0e-4f
+                   && std::abs (migrated + 3.0f) < 0.01f,
+                   "mixer: a reverb's level in the recording mix is its own (peak " + juce::String (roomOn.first, 3) + " with the room's return at 0 dB, "
+                   + juce::String (roomDown.first, 3) + " at -12 dB, " + juce::String (roomOff.first, 3) + " with it off), and an old act's level against the return reads as that plus the return (-6 + 3 = "
+                   + juce::String (migrated, 1) + " dB)");
+        }
+
+        // Hear (Tom, 27 Dec 2026): the main speakers play the recording mix at the main's level, and off again they play exactly what
+        // a rig that never heard it plays.
+        {
+            const auto peakOf = [] (const std::vector<float>& x) { double p = 0.0; for (auto v : x) p = std::max (p, (double) std::abs (v)); return p; };
+            const auto heardSetup = []
+            {
+                auto s = bareSetup();
+                for (auto& slot : s.rec.chain.slots) slot.on = false;
+                s.channel[0].on = true;
+                s.channel[0].recPan = -1.0f;       // hard left in the recording mix, centre in the main mix
+                s.output[0].mono = false;
+                return s;
+            };
+
+            Bench plain, heard;
+            for (auto* bench : { &plain, &heard })
+            {
+                bench->engine.mixer().setAll (heardSetup());
+                bench->engine.mixer().setOn (true);
+                bench->source = [bench] (int socket, juce::int64 t) { return socket == vocalSocket ? tone (330.0, 0.2, t, bench->rate) : 0.0f; };
+                bench->run (0.2);
+            }
+
+            heard.engine.mixer().setRecordingHeard (true);
+            plain.run (0.5);
+            heard.run (0.5);
+            const double leftOn = peakOf (heard.last (4, 0.2)), rightOn = peakOf (heard.last (5, 0.2)), plainLeft = peakOf (plain.last (4, 0.2));
+            const bool reported = heard.engine.mixer().recordingReportText().contains ("YES");
+
+            heard.engine.mixer().setRecordingHeard (false);
+            plain.run (0.5);
+            heard.run (0.5);
+            const bool same = plain.last (4, 0.3) == heard.last (4, 0.3) && plain.last (5, 0.3) == heard.last (5, 0.3);
+
+            check (leftOn > 0.1 && rightOn < 1.0e-4 && plainLeft > 0.1 && reported && same,
+                   "mixer: Hear puts the recording mix on the main speakers (left " + juce::String (leftOn, 3) + ", right " + juce::String (rightOn, 5)
+                   + " with the vocal hard left in it), the report says so, and switched off the main speakers play exactly what a rig that never heard it plays");
         }
 
         const auto wetLevels = [] (float lowCut, float highCut)

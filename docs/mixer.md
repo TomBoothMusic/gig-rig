@@ -318,14 +318,22 @@ left (a ping-pong), further apart the higher Width is.
   plays exactly what it plays at Width 0** (checks). So Width can be set for the in-ears without
   a thought for the room.
 - The effect's own recorded file (the wet sound alone) is still one signal, the two sides together.
-- The other reverbs and delays (Plate, Room, Spring, Digital, Tape, Analog) are mono as before.
+- **Since 27 Dec 2026** (Tom: "the recording mix gets this really cool full stereo image, and the
+  main mix doesn't necessarily need to be confined to that") the **Plate**, **Room**, **Digital**,
+  **Tape** and **Analog** have the same Width knob, starting at 0: the plate uses its two outputs
+  (it always added them for one tail), the room its eight lines added another way, and each delay a
+  second line of repeats turned over at every pass (`src/effects/SideLine.h`), so its repeats go left,
+  right, left too. The **Spring** stays mono, like the spring tank in an amp. **With the main mix
+  mono, on one socket or on Out 1 + 2, the recording mix still has every effect's full Width.**
+  The chorus and the other effects in an instrument's chain stay mono (chains are one signal up to
+  the looper and the channel strip).
 
 For a developer: chains stay mono. A stereo effect puts the sum of its sides through the chain as
 always and keeps half their difference as a **side signal** (`fx::Effect::side`, `useSide`,
 `sideChunk`); `fx::Chain::setSide` collects it through every fade the chain makes; `Mixer::process`
 adds it (plus on the left, minus on the right) only to outputs that are not mono, after everything
 it always did. No side signal (every other effect, Width at 0) = not one sample more is worked on.
-Setting id `width` on both, added at the end: never rename.
+Setting id `width` on each of the seven, added at the end: never rename.
 
 **Picking one:** Mixer, the FX bank, **Open** on a reverb or delay, then its own page (the
 middle one, between EQ and Sends). Under its face is a row of buttons: **Plate, Room, Spring,
@@ -984,13 +992,19 @@ puts every lead's mix back where it was that night. Only the in-ears are fixed.
   exactly how the rig behaved before, so nothing moves until you choose.
 - **To choose.** Open the output (Mixer, **Outputs**, **Open**), press **Level**, and pick under
   **To**. On the laptop it is the **Output** box.
-- **The main mix has six choices:**
-  - **Out 1 + 2 stereo**: left on Out 1, right on Out 2.
-  - **Out 1 + 2 mono**: the same one signal on both, for two speakers that are not a left and a
-    right. (This is how the main mix has always started.)
-  - **Out 1 mono**, **Out 2 mono**, **Out 3 mono**, **Out 4 mono**: one signal on that one
-    socket, as loud as before, for a single front-of-house speaker. **The other socket is then
-    free** for a fill or a wedge.
+- **The main mix** (the page's way since 27 Dec 2026, Tom: pick one or two sockets, and Stereo
+  only where it can be stereo):
+  - **Out 1 + 2**: two speakers. It is **mono** (the same one signal on both) until you switch
+    **Stereo** on beside To; Stereo is left on Out 1, right on Out 2. Mono is for two speakers
+    that are not placed as a left and a right, so a stereo effect never sounds lopsided. Picking
+    Out 1 + 2 again always starts it mono. (Mono on both is how the main mix has always started.)
+  - **Out 1**, **Out 2**, **Out 3**, **Out 4**: one signal on that one socket, as loud as before,
+    for a single front-of-house speaker; no Stereo switch. **The other socket is then free** for a
+    fill or a wedge.
+  - **None (directs only)**: festival direct outs, below.
+  - **The recording mix is stereo whatever the main mix is.** With the main mix mono, on one
+    socket or two, the reverbs' and delays' Width is still heard in full in the recording mix
+    (`docs/recording.md`).
 - **A monitor or a fill** chooses **None** or any socket the main mix is not on. On the rig each
   is one signal on one socket (Tom, 9 Dec 2026: a stereo fill is never useful to him). A socket
   the main mix is on is not offered: move the main mix or set it to one socket first.

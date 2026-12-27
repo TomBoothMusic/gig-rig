@@ -912,6 +912,7 @@ juce::var RemoteApi::mixerJson()
         // The phone feed (14 Dec 2026, docs/recording.md "The phone feed"): the recording mix to the USB OUT socket, its own level.
         r->setProperty ("phone", mixer.phoneOn());
         r->setProperty ("phoneDb", tidy (mixer.phoneDb()));
+        r->setProperty ("hear", mixer.recordingHeard());        // the recording mix on the main speakers (27 Dec 2026, never saved)
         r->setProperty ("phoneOut", mixer.phoneOutput() >= 0);      // this interface has somewhere for it (the 18i16's S/PDIF)
         r->setProperty ("phoneMin", Mixer::phoneMinDb);
         r->setProperty ("phoneMax", Mixer::phoneMaxDb);
@@ -2978,6 +2979,14 @@ juce::String RemoteApi::doRecord (const juce::String& op, const juce::var& c, ju
         {
             if (key == "phone")     mixer.setPhone ((bool) value, mixer.phoneDb());
             else                    mixer.setPhone (mixer.phoneOn(), (float) (double) value);
+            return {};
+        }
+
+        // Hear (27 Dec 2026): the recording mix on the main speakers, never saved (Mixer::setRecordingHeard).
+        if (key == "hear")
+        {
+            mixer.setRecordingHeard ((bool) value);
+            answer = (bool) value ? "The main speakers play the recording mix, at the main's level." : "The main speakers play the main mix again.";
             return {};
         }
 

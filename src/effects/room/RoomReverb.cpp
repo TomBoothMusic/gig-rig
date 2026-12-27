@@ -25,10 +25,12 @@ RoomReverb::RoomReverb()
     pDecay  = addParam ("decay",  "Decay",   "",   0.0f, 10.0f, 5.0f);
     pTone   = addParam ("tone",   "Tone",    "",   0.0f, 10.0f, 5.0f);
     pLowCut = addParam ("lowcut", "HPF",     "Hz", 20.0f, 500.0f, 120.0f);
+    pWidth  = addParam ("width",  "Width",   "",   0.0f, 10.0f, 0.0f);     // 27 Dec 2026: 0 = mono, as before
 }
 
-void RoomReverb::onPrepare (double rate, int)
+void RoomReverb::onPrepare (double rate, int maxBlock)
 {
+    useSide (maxBlock);
     for (int k = 0; k < lines; ++k)
         line[(size_t) k].setMaxSamples ((int) (baseMs[k] * sizeScale[2] * 0.001 * rate) + 64);
 
@@ -60,7 +62,7 @@ void RoomReverb::onReset() noexcept
     for (auto& d : diffuser) d.clear();
     pre.clear();
     lowState = {};
-    lowCut.clear();
+    lowCut.clear(); lowCutSide.clear();
     lfo.phase = 0.0;
     duck = 1.0f;
     setSize ((int) std::lround (value (pSize)));
@@ -75,6 +77,7 @@ void RoomReverb::processChunk (float* const* ch, int numCh, int n) noexcept
     {
         lastLowCut = value (pLowCut);
         lowCut.highPass (rate, lastLowCut);
+        lowCutSide.highPass (rate, lastLowCut);
     }
 
     const double t60 = decaySeconds (sizeNow, value (pDecay));
@@ -87,6 +90,16 @@ void RoomReverb::processChunk (float* const* ch, int numCh, int n) noexcept
     const float amount = value (pReverb) * 0.1f * (float) std::pow (t60 / 1.0, -0.3);
     const float duckStep = (float) (1.0 / (0.012 * rate));
     const double excursion = 0.00025 * rate;
+
+    // Width (27 Dec 2026): the side signal is the eight lines added another way (+ + - - + + - -, which shares nothing with the
+    // way the mono tail adds them), made only while Width is up. The loop below is ONE loop, the same instructions at any
+    // Width: it only keeps that sum and the duck, and the side's work comes after it.
+    const float width = value (pWidth) * 0.1f;
+    float apart[chunk], ducks[chunk];
+    float* const side = width > 0.0f && n <= chunk ? sideChunk() : nullptr;
+    if (side == nullptr && sideWas)
+        lowCutSide.clear();
+    sideWas = side != nullptr;
 
     for (int i = 0; i < n; ++i)
     {
@@ -122,7 +135,7 @@ void RoomReverb::processChunk (float* const* ch, int numCh, int n) noexcept
 
         const double wob = excursion * lfo.next (0.7, rate);
         std::array<float, lines> out {};
-        float sum = 0.0f, wet = 0.0f;
+        float sum = 0.0f, wet = 0.0f, other = 0.0f;
 
         for (int k = 0; k < lines; ++k)
         {
@@ -137,6 +150,7 @@ void RoomReverb::processChunk (float* const* ch, int numCh, int n) noexcept
             out[s] = back;
             sum += back;
             wet += (k & 1) ? -back : back;
+            other += (k & 2) ? -back : back;
         }
 
         // The mixing matrix (Householder): every line feeds every other, and nothing is lost or gained.
@@ -144,10 +158,16 @@ void RoomReverb::processChunk (float* const* ch, int numCh, int n) noexcept
         for (int k = 0; k < lines; ++k)
             line[(size_t) k].write (out[(size_t) k] - spread + v * 0.35f);
 
+        apart[i & (chunk - 1)] = other;
+        ducks[i & (chunk - 1)] = duck;
         const float y = x + amount * duck * 1.6f * lowCut.run (wet, 0);
         for (int c = 0; c < numCh; ++c)
             ch[c][i] = y;
     }
+
+    if (side != nullptr)
+        for (int i = 0; i < n; ++i)
+            side[i] = width * amount * ducks[i] * 1.6f * lowCutSide.run (apart[i], 0);
 }
 
 } // namespace gigrig::fx

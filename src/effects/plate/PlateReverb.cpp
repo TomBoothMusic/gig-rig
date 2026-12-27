@@ -10,10 +10,12 @@ PlateReverb::PlateReverb()
     pPre    = addParam ("predelay", "Pre-delay", "ms", 0.0f, 150.0f, 30.0f, 0.0f);     // glides on its own
     pTone   = addParam ("tone",     "Tone",      "",   0.0f, 10.0f, 6.0f);
     pLowCut = addParam ("lowcut",   "HPF",       "Hz", 20.0f, 500.0f, 180.0f);
+    pWidth  = addParam ("width",    "Width",     "",   0.0f, 10.0f, 0.0f);     // 27 Dec 2026: 0 = mono, as before
 }
 
-void PlateReverb::onPrepare (double rate, int)
+void PlateReverb::onPrepare (double rate, int maxBlock)
 {
+    useSide (maxBlock);
     scale = rate / 29761.0;
     const auto len = [this] (double samples) { return std::max (2, (int) std::lround (samples * scale)); };
 
@@ -54,7 +56,7 @@ void PlateReverb::onPrepare (double rate, int)
 void PlateReverb::onReset() noexcept
 {
     pre.clear();
-    bandwidth.clear(); lowCut.clear();
+    bandwidth.clear(); lowCut.clear(); lowCutSide.clear();
     for (auto& d : damp) d.clear();
     for (auto& a : inAp) a.line.clear();
     for (auto& a : ap2) a.line.clear();
@@ -81,6 +83,7 @@ void PlateReverb::processChunk (float* const* ch, int numCh, int n) noexcept
     {
         lastLowCut = value (pLowCut);
         lowCut.highPass (rate, lastLowCut);
+        lowCutSide.highPass (rate, lastLowCut);
     }
 
     // Once round the figure of eight is about 0.73 s and passes the decay gain four times.
@@ -90,6 +93,15 @@ void PlateReverb::processChunk (float* const* ch, int numCh, int n) noexcept
     const float amount = value (pReverb) * 0.1f * 1.6f * (float) std::pow (t60 / 2.0, -0.2);
     const double target = value (pPre) * 0.001 * rate;
     const double excursion = 8.0 * scale;
+
+    // Width (27 Dec 2026): the side signal is half of the two outputs' difference, made only while Width is up. The loop below
+    // is ONE loop, the same instructions at any Width: it only keeps the difference, and the side's work comes after it.
+    const float width = value (pWidth) * 0.1f;
+    float apart[chunk];
+    float* const side = width > 0.0f && n <= chunk ? sideChunk() : nullptr;
+    if (side == nullptr && sideWas)
+        lowCutSide.clear();
+    sideWas = side != nullptr;
 
     for (int i = 0; i < n; ++i)
     {
@@ -138,10 +150,15 @@ void PlateReverb::processChunk (float* const* ch, int numCh, int n) noexcept
         const float right = d1[0].readWhole (tap[7]) + d1[0].readWhole (tap[8]) - ap2[0].line.readWhole (tap[9]) + d2[0].readWhole (tap[10])
                           - d1[1].readWhole (tap[11]) - ap2[1].line.readWhole (tap[12]) - d2[1].readWhole (tap[13]);
 
+        apart[i & (chunk - 1)] = left - right;
         const float out = x + amount * 0.3f * lowCut.run (left + right, 0);
         for (int c = 0; c < numCh; ++c)
             ch[c][i] = out;
     }
+
+    if (side != nullptr)
+        for (int i = 0; i < n; ++i)
+            side[i] = width * amount * 0.3f * lowCutSide.run (apart[i], 0);
 }
 
 } // namespace gigrig::fx

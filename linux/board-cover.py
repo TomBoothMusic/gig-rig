@@ -25,7 +25,7 @@ def info_lines(state, build):
     rig = state.get("rig") or {}
     first = "Build " + b if b else ""
     if rig.get("open"):
-        dev = str(rig.get("device") or "")[:32]
+        dev = str(rig.get("device") or "").split(",")[0].strip()[:32]
         first += (" \u00b7 " if first else "") + "%s \u00b7 %gk / %d" % (dev, float(rig.get("rate") or 0) / 1000, int(rig.get("buffer") or 0))
         songs, cur = state.get("songs") or [], state.get("current", -1)
         song = songs[cur].get("name", "") if isinstance(cur, int) and 0 <= cur < len(songs) and isinstance(songs[cur], dict) else ""

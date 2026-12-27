@@ -253,7 +253,10 @@ struct MixFxSetup
     std::array<float, numMixMonitors> monDb { mixOffDb, mixOffDb };
     std::array<float, numMixFills> fillDb = fillSendsOff();     // to a fill output that takes its own sends
     fx::ChainModel eq;                  // one mixeq, on what goes INTO the effect (Tom, 27 Nov 2026)
-    float recDb = 0.0f;                 // in the recording mix: this much louder or quieter than its return into the main mix
+    // In the recording mix: its own level there, whatever its return into the main mix is (Tom, 27 Dec 2026: "it should probably just
+    // stand on its own"; the page marks it Pre). Until that day it was this much louder or quieter than the return: a file with only
+    // the old "reclevel=" line reads as that line plus the return (act key "recfx=", never rename).
+    float recDb = 0.0f;
 };
 
 /** MixOutputSetup::rigSocket: this output's socket on the rig was never chosen, so it is where it was before 9 Dec 2026
@@ -639,6 +642,14 @@ public:
     float takePhonePeak (int side) noexcept             { return phonePeak[(size_t) side].exchange (0.0f); }
     /** The report's line, "Phone feed: ...". */
     juce::String phoneReportLine() const;
+
+    /** Hear the recording mix on the main speakers (Tom, 27 Dec 2026: "reroute the recording mix ... straight to the output of the
+        mains", for tuning the recording mix at home on a soundcheck): the main output plays the finished recording mix in place of
+        the main mix, after the main's own chain (none of it on the recording mix), at the main output's level and under the FOH
+        fader, so it is never louder than the room was set. A fill that follows the main mix, the monitors, the in-ears, the files
+        and the phone feed are untouched. Fades across in about 20 ms. Never saved: every start is off. Off, it touches no sample. */
+    void setRecordingHeard (bool on) noexcept           { hearRec.store (on, std::memory_order_relaxed); }
+    bool recordingHeard() const noexcept                { return hearRec.load (std::memory_order_relaxed); }
     /** The Recording tab's part of the report. */
     juce::String recordingReportText() const;
     MixRecorder& recorder() noexcept                    { return rec; }
@@ -1038,6 +1049,8 @@ private:
     std::vector<float> recScratch;
     bool recMixWas = false;
     std::atomic<bool> phoneWanted { true };
+    std::atomic<bool> hearRec { false };                    // the recording mix on the main speakers (never saved)
+    Glide hearG;                                            // audio thread: how far across to the recording mix
     std::atomic<int> phoneFirst { -1 };
     std::atomic<float> phoneGain { 0.25118864f };          // phoneStartDb
     float phoneLevelDb = phoneStartDb;

@@ -1222,10 +1222,11 @@ function outSocketParam (o, out)
     const now = out.socket || 0;
     if (m.rigSockets && o === 0)
     {
-        // The main mix (Tom, 9 Dec 2026): both of its own sockets in stereo, both with the same one signal, or one socket alone,
-        // where it is one signal and the other socket is free for a fill or a wedge. -1 and 0 are the two ways on both.
+        // The main mix (Tom, 9 Dec 2026): both of its own sockets, or one socket alone, where it is one signal and the other socket
+        // is free for a fill or a wedge. On both it is mono to start, and only there is Stereo offered (Tom, 27 Dec 2026: "mono is
+        // the only option if there's only 1 output selected"; two speakers in mono when they cannot be placed for stereo).
         // 9 = on no socket (Tom, 18 Dec 2026: direct outs only at a festival, so the directs can have all four).
-        const list = [{ id: -1, label: 'Out 1 + 2 stereo' }, { id: 0, label: 'Out 1 + 2 mono' }].concat (names.slice (0, 4).map ((n, i) => ({ id: i + 1, label: n + ' mono' })),
+        const list = [{ id: 0, label: 'Out 1 + 2' }].concat (names.slice (0, 4).map ((n, i) => ({ id: i + 1, label: n })),
             [{ id: 9, label: 'None (directs only)' }]);
         const pick = (v) =>
         {
@@ -1235,11 +1236,16 @@ function outSocketParam (o, out)
                 return GR.send ({ op: 'mix.out', o, key: 'socket', value: -1 }, true).then (() => GR.render());
             }
             const id = Number (v), both = id < 1;
-            Object.assign (out, { socket: both ? 1 : id, pair: both, mono: id >= 0, connected: true });
-            (both ? GR.send ({ op: 'mix.out', o, key: 'mono', value: id === 0 }, true) : Promise.resolve())
+            Object.assign (out, { socket: both ? 1 : id, pair: both, mono: true, connected: true });
+            (both ? GR.send ({ op: 'mix.out', o, key: 'mono', value: true }, true) : Promise.resolve())
                 .then (() => GR.send ({ op: 'mix.out', o, key: 'socket', value: both ? 0 : id }, true)).then (() => GR.render());
         };
-        return h ('div', { class: 'param' }, h ('label', { text: 'To' }), GR.select (list, ! out.connected ? 9 : out.pair ? (out.mono ? 0 : -1) : out.socket, pick, 'To'));
+        return [h ('div', { class: 'param' }, h ('label', { text: 'To' }), GR.select (list, ! out.connected ? 9 : out.pair ? 0 : out.socket, pick, 'To')),
+            out.connected && out.pair ? h ('label', { class: 'inline' }, 'Stereo', GR.toggle (! out.mono, (on) =>
+            {
+                out.mono = ! on;
+                GR.send ({ op: 'mix.out', o, key: 'mono', value: out.mono }, true).then (() => GR.render());
+            }, 'Stereo')) : null];
     }
     else if (m.rigSockets)
     {
@@ -2088,6 +2094,17 @@ const recMaster = (db, change) =>
         step: (dir, fine) => { const v = GR.stepDb (k.get(), dir * (fine ? 0.1 : 1)); k.set (v); put (v); } });
 };
 
+/** The recording mix's peak on its Level page: two bars and the highest peak of the last three seconds in dB. */
+const recPeak = { meters: [h ('i'), h ('i')], text: h ('b', { class: 'rec-peak', text: 'Pk --' }), held: -120, at: 0 };
+recPeak.show = (pk) =>
+{
+    const now = performance.now(), top = Math.max (...(pk || [0]).map (Number), 0);
+    const db = top > 0 ? 20 * Math.log10 (top) : -120;
+    (pk || []).forEach ((p, i) => { if (recPeak.meters[i]) recPeak.meters[i].style.width = Math.round (GR.meterPos (p) * 100) + '%'; });
+    if (db >= recPeak.held || now - recPeak.at > 3000) { recPeak.held = db; recPeak.at = now; }
+    recPeak.text.textContent = recPeak.held > -90 ? 'Pk ' + recPeak.held.toFixed (1) : 'Pk --';
+};
+
 /** The recording mix as a chain page: its balance, its pans, then its own EQ, compressor and limiter, then its level. */
 function recMixItems()
 {
@@ -2096,9 +2113,11 @@ function recMixItems()
     const setCh = (c, key, value) => GR.sendValue ('rec' + c + key, { op: 'mix.ch', c, key, value });
 
     return [
-        { ico: 'level', label: 'Balance', title: 'Levels (post-fader, 0 dB = main mix)', build: () => h ('div', { class: 'send-faders rec-faders' },
+        // Channels are post-fader (0 dB = as in the main mix); each reverb and delay has its own level, Pre: the room's level of it
+        // does not move it (Tom, 27 Dec 2026).
+        { ico: 'level', label: 'Balance', title: 'Balance', build: () => h ('div', { class: 'send-faders rec-faders' },
             chans.map ((x) => recFader (x.ch.name, x.ch.recLevel, channelColour (x.ch), (v) => { x.ch.recLevel = v; setCh (x.c, 'recLevel', v); })),
-            m.fx.map ((e, f) => e.on ? recFader (e.name, e.recLevel, null, (v) => { e.recLevel = v; GR.sendValue ('recfx' + f, { op: 'mix.fx', f, key: 'recLevel', value: v }); }) : null)) },
+            m.fx.map ((e, f) => e.on ? recFader (e.name + ' Pre', e.recLevel, null, (v) => { e.recLevel = v; GR.sendValue ('recfx' + f, { op: 'mix.fx', f, key: 'recLevel', value: v }); }) : null)) },
         { ico: 'sends', label: 'Pan', title: 'Pan', build: () => h ('div', { class: 'pan-rows' },
             chans.map ((x) => x.ch.link ? h ('p', { class: 'hint', text: x.ch.name + ': stereo pair, hard L/R' })
                 : recPanRow (x.ch.name, x.ch.recPan, channelColour (x.ch), (v) => { x.ch.recPan = v; setCh (x.c, 'recPan', v); }))) },
@@ -2107,7 +2126,16 @@ function recMixItems()
         setParam: (id, value) => GR.sendValue ('recp' + i + id, { op: 'mix.param', where: 'rec', i: 0, slot: i, id, value }),
     })), [
         { ico: 'level', label: 'Level', title: 'Rec mix level', build: () => [
-            recMaster (r.level, (v) => { r.level = v; GR.sendValue ('reclevel', { op: 'rec.set', key: 'level', value: v }); }) ] },
+            recMaster (r.level, (v) => { r.level = v; GR.sendValue ('reclevel', { op: 'rec.set', key: 'level', value: v }); }),
+            // The peak of the finished recording mix, held for a few seconds (Tom, 27 Dec 2026: aim for peaks around -6), and Hear:
+            // the recording mix on the main speakers at the main's level, never saved.
+            h ('div', { class: 'rec-meters rec-peak-row' }, recPeak.meters.map ((i) => h ('div', { class: 'meter flat' }, i)), recPeak.text),
+            r.hear === undefined ? null : h ('label', { class: 'inline' }, 'Hear', GR.toggle (!! r.hear, (on) =>
+            {
+                r.hear = on;
+                GR.send ({ op: 'rec.set', key: 'hear', value: on }, true).then (() => GR.render());
+            }, 'Hear')),
+            r.hear ? h ('p', { class: 'hint bad', text: 'On main' }) : null ] },
     ], r.phone === undefined ? [] : [
         // The phone feed (14 Dec 2026): this mix, after its Level, to the USB OUT socket at its own level (docs/recording.md).
         { ico: 'level', label: 'Phone', title: 'Phone out', build: () => [
@@ -2174,8 +2202,9 @@ GR.screens.record = (root) =>
         const items = recMixItems();
         const picked = GR.clamp (GR.ui.recRail || 0, 0, items.length - 1);
         root.append (
-            pageHead (() => go (null), 'Record', 'Rec mix', 'File only'),
+            pageHead (() => go (null), 'Record', 'Rec mix', r.hear ? 'On main' : 'File only'),
             chainPage (items, picked, (n) => { GR.ui.recRail = n; GR.render(); }));
+        GR.onLive = (l) => recPeak.show ((l.rec || {}).pk);
         return;
     }
 

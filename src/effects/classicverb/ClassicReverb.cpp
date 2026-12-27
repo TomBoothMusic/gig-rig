@@ -58,7 +58,7 @@ ClassicReverb::ClassicReverb()
 {
     // Ids never change: they are saved in presets, songs and mixer set-ups. New settings go at the end, new programs at the end of the list.
     pReverb  = addParam ("reverb",   "Mix",     "",   0.0f, 10.0f, 3.0f);
-    pProgram = addChoice ("program", "Program", { "Sm Hall B", "Vocal Plate", "Lg Hall B", "Chamber", "Perc Plate A", "Sm Hall A", "Room A", "CD Plate A" }, 0);
+    pProgram = addChoice ("program", "Program", { "Sm Hall B", "Vocal Plate", "Lg Hall B", "Chamber", "Perc Plate A", "Sm Hall A", "Room A", "CD Plate A" }, 6);   // Room A to start (Tom, 28 Dec 2026)
     pBass    = addParam ("bass",     "Bass",    "s",  0.6f, 70.0f, 2.6f);
     pMid     = addParam ("mid",      "Mid",     "s",  0.6f, 70.0f, 2.2f);
     pXover   = addParam ("xover",    "Cross",   "Hz", 100.0f, 10900.0f, 700.0f);

@@ -797,7 +797,9 @@ Tom's wanted-later list: "a fuller reverb and delay engine" for the mixer. **Not
 until he says so.** Both are ordinary effects (`src/effects/hall/`, `src/effects/studiodelay/`),
 so they can go in a chain too, but their home is the mixer's four effect slots
 (`mixerFxChoices` in `src/Mixer.cpp`; [mixer.md](mixer.md), "The fuller reverb and delay").
-Since the second round the same day each has a **Width** knob for stereo (Tom: "Lets do stereo
+Since the second round the same day each has a **Width** knob for stereo (and since 27 Dec 2026 the
+plate, room, digital, tape and analogue delays too, `width` at the end of each one's settings; the
+delays' ping-pong is `src/effects/SideLine.h`) (Tom: "Lets do stereo
 verbs and delays"): 0, where it starts, is the mono effect exactly; turned up, the hall's two
 sides hear different halves of its tail and its early bounces in turn, and the studio delay's
 repeats go left, right, left. The two sides together are always the mono effect to the last
@@ -870,7 +872,7 @@ IMMEDIATE (our presets do that job). Decay Optimization (button 8) is here as **
 
 - **Program** (`program`): Sm Hall B, Vocal Plate, Lg Hall B, Chamber, Perc Plate A, Sm Hall A, Room A, CD Plate A
   (the manual's Small Concert Hall B, Vocal Plate, Large Concert Hall B, Acoustic Chamber, Percussion Plate A, Small
-  Concert Hall A, Room A and Constant Density Plate A), in the unit's own order (only add at the end; a Chorus program is not built yet, Tom to say if he wants it). Each sets the tank's
+  Concert Hall A, Room A and Constant Density Plate A), in the unit's own order (only add at the end; a Chorus program is not built yet, Tom to say if he wants it). **Room A to start** (Tom, 28 Dec 2026, from his takes on the phone page: "a basic starting point for now"). Each sets the tank's
   size, how dense the start is, how much it builds up, the top end going in, the wobble, and how gentle Treble is. The
   knobs stay where they are when the program changes (the unit's IMMED held). A change fades the tail out over 20 ms and
   starts a fresh one about 10 ms later, as the hall does. Chamber's density is fixed (Diff does nothing there) and Const

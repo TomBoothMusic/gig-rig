@@ -17,7 +17,8 @@ namespace gigrig::fx
     (about 0.4 to 8 seconds); Pre-delay the gap before the reverb starts, which keeps words
     clear; Tone how bright the tail is; Low cut keeps the reverb out of the bass.
 
-    Mono, like every chain for now. No delay on the dry sound. */
+    Mono, like every chain, unless Width is up in a mixer effect (27 Dec 2026): Dattorro's two outputs, which it adds for one
+    tail, then also give a side signal (half their difference). No delay on the dry sound. */
 class PlateReverb final : public Effect
 {
 public:
@@ -47,11 +48,12 @@ private:
         }
     };
 
-    int pReverb, pDecay, pPre, pTone, pLowCut;
+    int pReverb, pDecay, pPre, pTone, pLowCut, pWidth;
     double scale = 1.0;                         // delay lengths were written for 29761 Hz
     DelayLine pre;
     double preNow = 0.0;
-    OnePole bandwidth, lowCut;
+    OnePole bandwidth, lowCut, lowCutSide;     // lowCutSide: the same low cut on the side signal (Width, 27 Dec 2026)
+    bool sideWas = false;
     std::array<OnePole, 2> damp;
     std::array<AllPass, 4> inAp;
     std::array<DelayLine, 2> modAp;             // the two wobbled all-passes in the loops
