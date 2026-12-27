@@ -382,8 +382,10 @@ effect switch rows (`GR.fxSwKit` in `fxpages.js`), with their orders (`layout.tr
 - **The board.** Every switch as it sits (the board's three rows, or the RC-600's eleven: **RC-600** / **Board**),
   coloured by its job: the track's colour for a looper job, the chain's for an effect job, grey for Tuner, Tap and
   Page, dim for **Free**. A small **FX** or **LOOP** in the corner says which (not on a phone). Under the job: a hold
-  or double press, and the first two extra actions (**+ T2 Stop**). **Bank 1** / **Bank 2** change only the looper
-  jobs: effect jobs, CTL3, CTL4 and the board's SW 8, SW 9 and FX B to E are the same in both banks. Step on a switch
+  or double press, and the first two extra actions (**+ T2 Stop**). **Bank 1** / **Bank 2** show each bank's
+  jobs. Since 27 Dec 2026 effect jobs can differ too: in Bank 2 a switch's page has **Bank 2 FX: Same as B1 / Own**, and
+  an effect job changed in Bank 2 becomes that switch's own (docs/songs.md, "FX switches in Bank 2"). A looper combo on
+  CTL3, CTL4, SW 8, SW 9 or FX B to E is the same in both banks. Step on a switch
   (**Feet: Pick**) or tap its tile for its page.
 - **A switch's page.** **Job** first, as three big buttons: **Looper**, **FX**, and **Free** (or the switch's own job,
   **Tuner** or **Tap**, on SW 8 and SW 9, which have no looper job of their own). Under it, the picks for that job:
@@ -406,8 +408,8 @@ effect switch rows (`GR.fxSwKit` in `fxpages.js`), with their orders (`layout.tr
 ### The board look (26 Dec 2026)
 
 Tom's idea, from his mock-ups of 26 December: on the **Looper** and **Switches** screens each of the board's eighteen switches
-is drawn the way the finished board has it. A small square screen in a black frame, the switch's number engraved under it
-(SW 1 to SW 18), and a round metal footswitch under that, all on a dark plate, in three straight rows. The whole switch is one
+is drawn the way the finished board has it. A small square screen in a black frame and a round metal footswitch under it
+(since 27 Dec 2026 without the engraved SW number: Tom reads the screens from a metre back, so the room went to them), all on a dark plate, in three straight rows. The whole switch is one
 thing to tap: the screen, the number or the footswitch.
 
 The small screens show **exactly what the board's own switch screens show**: the rig draws each switch's picture with the
@@ -417,6 +419,9 @@ screens reaches the page by itself. A recording track flashes on the page as it 
 
 On the Switches screen what a hold does ("Hold: Undo") sits under the screen; the LOOP and FX tags are left out (Tom: the
 small screen already says what the switch does). The RC-600's layout (only while one is plugged in) and the Build screen keep their plain tiles.
+
+On the Switches screen the Bank 1 / Bank 2 chips sit beside the heading (Tom, 27 Dec 2026), so the screens get the room under it.
+A screen drawn again (every looper change) starts at the size the last one was fitted to (`GR.boardScr`), so nothing jumps.
 
 The screens are as big as the room allows: on the board's screen and a tablet they fill the space under the track cards; on
 a phone they get small, but the colours and big numbers still read. Until the rig has sent its pictures (the demo, which has
@@ -859,7 +864,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `fx.stack` | `chain`, `name`: one more preset stacked on the chain, in front of the amp, as "Add to chain" does |
 | `fx.text` | `chain`, `slot`, `key` (`model` for the amp, `file` for a response file), `value`: a name in its folder, never a path. An amp model must be one of the state's `fxAmps` |
 | `fx.swap` | `chain`, `part` (its place in the chain's `recipe`, 0 first), `name`: swaps that preset for another. Only its effects change when the chain still matches its presets (`matches` in the state); otherwise the chain is built afresh from them, and the answer says so |
-| `fx.switches` | `rows`: up to 24 (`maxSwitchRows`) `{ sw, chain, action }` (the state's `fxSwitches.rows`; `action` as in `EffectsRack::PedalAssign`, 10 + k = effect k on or off, 91 / 92 next / previous drive preset, 93 previous amp). Live at once; a switch with no row is the looper's. Refused with `Not allowed: ...` when taking a switch from the looper leaves it a new way to get stuck (the looper's safety check) |
+| `fx.switches` | `rows`: up to 24 (`maxSwitchRows`) `{ sw, chain, action, bank }` (the state's `fxSwitches.rows`; `action` as in `EffectsRack::PedalAssign`, 10 + k = effect k on or off, 91 / 92 next / previous drive preset, 93 previous amp, 95 free; `bank` 2 = looper Bank 2's own row, else 0, docs/songs.md "FX switches in Bank 2"; state `fxSwitches.loopBank` is the looper's bank now). Live at once; a switch with no row is the looper's. Refused with `Not allowed: ...` when taking a switch from the looper leaves it a new way to get stuck (the looper's safety check) |
 | `fx.keepSwitches` | `asDefault`: writes the switch rows into the loaded song's file (or the default sounds) as `switch` lines, and nothing else |
 | `fx.forgetSwitches` | Takes the loaded song's own `switch` lines out, so it follows the default's switches |
 | `mix.on` | `on` |

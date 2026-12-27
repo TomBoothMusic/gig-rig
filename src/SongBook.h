@@ -36,7 +36,7 @@ struct SongSounds
 {
     struct ChainLine    { juce::String chain; juce::StringArray presets; };
     struct Setting      { juce::String chain, effect, setting, value; };     // setting "on": value "1" or "0"
-    struct Switch       { int sw = -1; juce::String chain, action; };
+    struct Switch       { int sw = -1; juce::String chain, action; int bank = 0; };   // bank 2 = "bank 2 switch": looper Bank 2's own row (27 Dec 2026)
     struct AmpList      { juce::String chain; juce::StringArray models; };
     struct Send         { juce::String channel, effect; float db = 0.0f; };      // a mixer channel's send to a mixer reverb or delay
     struct ChannelName  { int channel = 0; juce::String name; };                // what a mixer channel (0-based here, counted from 1 in the file) is called while this song is loaded
