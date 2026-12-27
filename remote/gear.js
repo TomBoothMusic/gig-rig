@@ -639,7 +639,7 @@ const FACES =
                       COL (LED), SL ('level', 'Level', { cls: 'gs-level' }))]] },
     // ---- modulation
     chorus: { kind: 'compact', cls: 'f-chorus', knob: 'boss', title: 'Chorus', under: true, m: { k: 'compact', n: ['speed', 'depth'] },
-              lay: [[K ('speed', 'L', 'Rate'), BOX ('low', K ('mix', 'S', 'E.Level')), K ('depth', 'L', 'Depth')]] },
+              lay: [[K ('speed', 'L', 'Rate'), BOX ('low', K ('mix', 'S', 'E.Level'), K ('width', 'S', 'Width')), K ('depth', 'L', 'Depth')]] },
     vibrato: { kind: 'compact', cls: 'f-vib', knob: 'knurl', title: 'Vibrato', panel: true, m: { k: 'compact' }, lay: [[K ('speed', 'L', 'Rate'), K ('depth', 'L', 'Depth')]] },
     tremolo: { kind: 'compact', cls: 'f-trem', knob: 'boss', title: 'Tremolo', under: true, m: { k: 'compact', n: ['speed', 'shape', 'intensity'] },
                lay: [[K ('speed', 'L', 'Rate'), BOX ('low', K ('shape', 'S', 'Wave')), K ('intensity', 'L', 'Depth')]] },

@@ -537,7 +537,7 @@ before, sample for sample.**
 "Dynamic EQ" and "The fuller reverb and delay"; `docs/effects.md`, "The hall reverb and the studio delay"): each bell of `mixeq` has `bNthr`, `bNrng`,
 `bNatk`, `bNrel`, `bNrat` (Tom: per band, inside the one EQ). **Range 0 is the plain bell, sample for sample, and is where every band starts and every
 older file reads** (a check); the curve's sums in the three files are untouched (the page's dashed line is the same sums at Gain + Range). Effects `hall`
-and `studiodelay` are the last two of `mixerFxChoices` (**only add at the end**; the page's copy is `GR.mixFxTypes`, keep in step), picked on a mixer
+and `studiodelay` are the last two of `mixerFxChoices` before `chorus` (27 Dec 2026, Width, wide only as a mixer effect; the mixer sets its never-saved text `send`) (**only add at the end**; the page's copy is `GR.mixFxTypes`, keep in step), picked on a mixer
 effect's page (`mix.fx` key `type`). Ids: never rename, only add at the end. **Second round the same day** (Tom: "a visual line to show what
 it's doing", "stereo everywhere except when output channels are in mono"): the curve's amber **moving line** is the same sums at Gain + how far
 each dynamic bell has moved (`Mixer::eqDynamicDb`, message thread only; live `mix.dyn` lists only EQs with a dynamic band; the laptop's Mixer

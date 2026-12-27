@@ -847,7 +847,7 @@ juce::String recordPointName (RecordPoint p)
 
 const std::vector<std::string>& mixerFxChoices()
 {
-    static const std::vector<std::string> list { "plate", "room", "spring", "digitaldelay", "tapedelay", "analogdelay", "hall", "studiodelay" };   // the last two added 18 Dec 2026: only add at the end
+    static const std::vector<std::string> list { "plate", "room", "spring", "digitaldelay", "tapedelay", "analogdelay", "hall", "studiodelay", "chorus" };   // hall + studiodelay 18 Dec, chorus 27 Dec 2026: only add at the end
     return list;
 }
 
@@ -1088,8 +1088,15 @@ void Mixer::pushFx (int f, bool first)
     if (songFxHas[(size_t) f])
         songFxModel[(size_t) f] = conformFx (songFxModel[(size_t) f]);
 
-    if (first)  a.chain.setModel (effectNow (f));
-    else        a.chain.setModelGently (effectNow (f));
+    // A chorus keeps part of the dry sound in a chain; as a mixer effect it is told to pass its input whole, so the send
+    // carries only its voices (27 Dec 2026). The word is never saved: the chorus does not list it among its text keys.
+    auto run = effectNow (f);
+    for (auto& slot : run.slots)
+        if (slot.type == "chorus")
+            slot.setText ("send", "1");
+
+    if (first)  a.chain.setModel (run);
+    else        a.chain.setModelGently (run);
 }
 
 void Mixer::pushOutput (int o, bool first)

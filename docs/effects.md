@@ -798,7 +798,7 @@ until he says so.** Both are ordinary effects (`src/effects/hall/`, `src/effects
 so they can go in a chain too, but their home is the mixer's four effect slots
 (`mixerFxChoices` in `src/Mixer.cpp`; [mixer.md](mixer.md), "The fuller reverb and delay").
 Since the second round the same day each has a **Width** knob for stereo (and since 27 Dec 2026 the
-plate, room, digital, tape and analogue delays too, `width` at the end of each one's settings; the
+plate, room, digital, tape and analogue delays and the chorus too (the chorus is wide only as a mixer effect), `width` at the end of each one's settings; the
 delays' ping-pong is `src/effects/SideLine.h`) (Tom: "Lets do stereo
 verbs and delays"): 0, where it starts, is the mono effect exactly; turned up, the hall's two
 sides hear different halves of its tail and its early bounces in turn, and the studio delay's

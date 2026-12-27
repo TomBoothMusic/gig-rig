@@ -1155,7 +1155,7 @@ function channelItems (c)
     LPF that were once a filters block of their own), the effect itself, then where it is sent, as upright faders like a channel's. */
 /** The reverbs and delays a mixer effect may be, in the rig's order (mixerFxChoices in src/Mixer.cpp: keep the two in step).
     The hall and the studio delay were added 18 Dec 2026, the fuller ones. */
-GR.mixFxTypes = ['plate', 'room', 'spring', 'digitaldelay', 'tapedelay', 'analogdelay', 'hall', 'studiodelay'];
+GR.mixFxTypes = ['plate', 'room', 'spring', 'digitaldelay', 'tapedelay', 'analogdelay', 'hall', 'studiodelay', 'chorus'];
 
 /** The row of buttons that picks which reverb or delay a mixer effect is (mix.fx key type). Short names, like a desk's. */
 const fxTypeShort = { plate: 'Plate', room: 'Room', spring: 'Spring', digitaldelay: 'Digital', tapedelay: 'Tape', analogdelay: 'Analog', hall: 'Hall', studiodelay: 'Studio' };

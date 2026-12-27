@@ -726,7 +726,7 @@ void runMixerSelfTest (const Check& check)
         // hears the hall reverb and the studio delay different on its two sides; an output that is one signal plays exactly what
         // it played with Width at 0, to the last sample; the two sides of the stereo output together are still the mono effect.
         // Since 27 Dec 2026 the plate, room and the three older delays have Width too; the spring stays mono.
-        const std::vector<const char*> wideTypes { "hall", "studiodelay", "plate", "room", "digitaldelay", "tapedelay", "analogdelay" };
+        const std::vector<const char*> wideTypes { "hall", "studiodelay", "plate", "room", "digitaldelay", "tapedelay", "analogdelay", "chorus" };
         {
             juce::StringArray wrong;
             juce::String said;
@@ -770,7 +770,7 @@ void runMixerSelfTest (const Check& check)
                      << ", and together are within " << juce::String (sumGap * 1.0e6, 2) << " millionths of full level of the mono effect";
             }
 
-            check (wrong.isEmpty(), "mixer: with Width up a stereo main mix hears each of the " + juce::String (wideTypes.size()) + " reverbs and delays with a Width in stereo, while a mono wedge and a mono main mix play exactly what they play at Width 0 ("
+            check (wrong.isEmpty(), "mixer: with Width up a stereo main mix hears each of the " + juce::String (wideTypes.size()) + " reverbs, delays and the chorus with a Width in stereo, while a mono wedge and a mono main mix play exactly what they play at Width 0 ("
                                     + said + ")" + (wrong.isEmpty() ? juce::String() : ": WRONG for " + wrong.joinIntoString (", ")));
         }
 
