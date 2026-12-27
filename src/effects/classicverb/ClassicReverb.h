@@ -4,6 +4,7 @@
 #include "../Effect.h"
 
 #include <array>
+#include <cstdint>
 
 namespace gigrig::fx
 {
@@ -41,7 +42,9 @@ public:
     bool hasTail() const noexcept override              { return true; }
     double cpuBudgetPercent() const noexcept override   { return 10.0; }
 
-    static constexpr int programs = 8;
+    static constexpr int programs = 9;
+    static constexpr int reverbPrograms = 8;            // the eight reverbs; after them the unit's Chorus A
+    static constexpr int chorusProgram = 8;
     /** The tank's size against the published design's, for a program (for the checks and the docs). */
     static double sizeOf (int program) noexcept;
 
@@ -50,6 +53,7 @@ private:
     void onReset() noexcept override;
     void processChunk (float* const* ch, int numCh, int n) noexcept override;
     void setProgram (int program) noexcept;
+    void chorusChunk (float* const* ch, int numCh, int n, float amount, bool vintage) noexcept;
 
     struct AllPass
     {
@@ -96,6 +100,14 @@ private:
     bool gainsKnown = false;
     float compNow = 0.0f;                               // log of Mid against 2.2 s, gliding: the level correction
     bool compKnown = false;
+
+    // Chorus A (Tom, 28 Dec 2026): eight voices, four a side, read from the pre-delay line, each wandering on its own.
+    struct Voice { double cur = 0.0, mid = 0.0, target = 0.0; int left = 0; };
+    std::array<Voice, 8> voices {};                     // L1 R1 L2 R2 L3 R3 L4 R4: pair n is the nth slider
+    std::array<float, 4> pairGain {};                   // gliding, from the four sliders
+    bool pairKnown = false;
+    std::uint32_t seed = 22422u;
+    double nextRandom() noexcept;                       // -1 .. 1
 };
 
 } // namespace gigrig::fx
