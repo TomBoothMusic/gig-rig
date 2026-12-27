@@ -1868,7 +1868,10 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 .chip.eq-dyn { box-shadow: inset 0 0 0 1px #ffd23f; }
 
 /* Which reverb or delay a mixer effect is: a row of buttons under its face (18 Dec 2026). */
-.fx-after { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; } .fx-after > .btn { align-self: flex-start; }
+.fx-after { display: flex; flex-flow: row wrap; align-items: flex-end; gap: 8px 10px; margin-top: 8px; } .fx-after > .btn { flex: none; margin: 0; }
+/* A mixer effect slot's Type drop-down, its Name and Colour (28 Dec 2026): one row under the effect's face */
+.fx-after .fx-type { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); margin: 0; min-width: 150px; }
+.fx-after .fx-type select { min-height: 48px; font-size: 16px; }
 
 /* An upright tablet, and a phone on its side (a face of 400 to 740 points) */
 @container (max-width: 740px) {

@@ -521,14 +521,7 @@ std::vector<Mixer::SongSend> resolveSends (const SongSounds& song, const SongSou
 
         return numbered (words, { "channel", "ch" }, numMixChannels);
     };
-    const auto effectOf = [&] (const juce::String& words)
-    {
-        for (int f = 0; f < numMixFx; ++f)
-            if (mixer.fx[(size_t) f].name.trim().equalsIgnoreCase (words.trim()))
-                return f;
-
-        return numbered (words, { "effect", "fx" }, numMixFx);
-    };
+    const auto effectOf = [&] (const juce::String& words) { return mixerEffectFromWords (words, mixer); };
 
     std::vector<Mixer::SongSend> sends;
     const auto add = [&] (const SongSounds& from, const char* whose)
@@ -568,7 +561,18 @@ int mixerEffectFromWords (const juce::String& words, const MixerSetup& mixer)
         if (w.startsWith (start))
             w = w.substring ((int) std::strlen (start)).trim();
 
-    return w.containsOnly ("0123456789") && w.isNotEmpty() && w.getIntValue() >= 1 && w.getIntValue() <= numMixFx ? w.getIntValue() - 1 : -1;
+    if (w.containsOnly ("0123456789") && w.isNotEmpty() && w.getIntValue() >= 1 && w.getIntValue() <= numMixFx)
+        return w.getIntValue() - 1;
+
+    // The names the four slots had until 28 Dec 2026, when each belonged to a job. Tom's song files name them so
+    // ("mixer effect = Vocal delay / ..."), and a slot he has since renamed must still be found: a name no slot has now
+    // means the slot that started with it. On Tom's disk: never take one out.
+    static const char* const oldNames[numMixFx] { "Vocal plate", "Vocal delay", "Instrument room", "Spare (tape echo)" };
+    for (int f = 0; f < numMixFx; ++f)
+        if (words.trim().equalsIgnoreCase (oldNames[f]))
+            return f;
+
+    return -1;
 }
 
 namespace
@@ -583,13 +587,16 @@ namespace
         return unique ? name.trim() : juce::String (kind) + " " + juce::String (index + 1);
     }
 
-    bool isMixerReverb (const std::string& type)   { return type == "plate" || type == "room" || type == "spring"; }
-    bool isMixerDelay (const std::string& type)    { return type == "digitaldelay" || type == "tapedelay" || type == "analogdelay"; }
+    bool isMixerReverb (const std::string& type)   { return mixerFxGroup (type) == "Reverb" || type == "spring"; }     // the spring: a reverb, though the mixer's list no longer offers it
+    bool isMixerDelay (const std::string& type)    { return mixerFxGroup (type) == "Delay"; }
 }
 
 SongSounds::MixerEffect mixerEffectLine (int f, const fx::ChainModel& effect, const MixerSetup& mixer)
 {
-    SongSounds::MixerEffect e { mixerWords (mixer.fx, f, "fx"), {}, {} };
+    // By its number, never its name (28 Dec 2026): a slot is renamed freely now, and each act may name it differently,
+    // so a line written by name would lose its slot at the next rename. Older lines by name are still read.
+    juce::ignoreUnused (mixer);
+    SongSounds::MixerEffect e { "fx " + juce::String (f + 1), {}, {} };
 
     if (effect.slots.empty())
         return e;
@@ -2320,12 +2327,11 @@ SongSounds SongBook::capture (const juce::String& songName, juce::StringArray& n
         for (const auto& x : engine.mixer().songSends())
         {
             const auto& ch = mix.channel[(size_t) x.channel].name;
-            const auto& fxName = mix.fx[(size_t) x.fx].name;
             // A channel that has been renamed is written by its number, so the line still finds it under another act's names (4 Dec 2026).
             static const MixerSetup starting = defaultMixerSetup();
             const bool ownName = ch.trim().equalsIgnoreCase (starting.channel[(size_t) x.channel].name.trim());
             s.sends.push_back ({ unique (ch, mix.channel) && ownName ? ch.trim() : "channel " + juce::String (x.channel + 1),
-                                 unique (fxName, mix.fx) ? fxName.trim() : "fx " + juce::String (x.fx + 1), x.db });
+                                 "fx " + juce::String (x.fx + 1), x.db });      // by number: a slot's name is Tom's to change, act by act (28 Dec 2026)
         }
     }
 
