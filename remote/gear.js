@@ -246,8 +246,9 @@ const slider = (p, value, change, o) =>
     // (the graphic EQ on an upright phone, Tom, 11 Dec 2026). The style sheet shows one of them.
     const full = h ('span', { class: 'v-full' }), short = h ('span', { class: 'v-short' });
     val.append (full, short);
-    const place = () => { cap.style.bottom = 'calc(' + (toFrac (p, v) * 100).toFixed (1) + '% - 9px)'; full.textContent = valueText (p, v);
-                          const r = Math.round (v); short.textContent = (p.unit === 'dB' && r > 0 ? '+' : '') + r; };
+    const say = (x) => o.textOf ? o.textOf (p, x) : valueText (p, x);
+    const place = () => { cap.style.bottom = 'calc(' + (toFrac (p, v) * 100).toFixed (1) + '% - 9px)'; full.textContent = say (v);
+                          const r = Math.round (v); short.textContent = o.textOf ? say (v).replace (' dB', '') : (p.unit === 'dB' && r > 0 ? '+' : '') + r; };
     place();
     let from = null, lastTap = 0;
     track.addEventListener ('pointerdown', (ev) => { track.setPointerCapture (ev.pointerId); from = GR.fineStart ({ y: ev.clientY, f: toFrac (p, v), moved: false }, -ev.clientY, ev.clientX); GR.dragging++; track.classList.add ('moving'); ev.preventDefault(); });
@@ -275,7 +276,7 @@ const slider = (p, value, change, o) =>
     track.addEventListener ('pointerup', end);
     track.addEventListener ('pointercancel', end);
     const el = h ('div', { class: 'gs' + (o.cls ? ' ' + o.cls : '') }, val, track, h ('div', { class: 'gk-cap', text: o.name || p.label }));
-    return GR.adjustable (el, o.name || p.label, { text: () => valueText (p, v),
+    return GR.adjustable (el, o.name || p.label, { text: () => say (v),
         step: (dir, fine) => { const nv = tidy (p, fromFrac (p, toFrac (p, v) + dir * (fine ? 0.01 : 0.034))); if (nv === v) return; v = nv; place(); change (v, false); GR.adjustDone (() => change (v, true)); } });
 };
 
@@ -515,6 +516,10 @@ const TITLE = { title: true }, LED = { led: true }, REEL = { reel: true };
 const NAME = { title: true, part: 'name' }, BRAND = { title: true, part: 'brand' };   // the name and the maker's line, when the gear prints them apart
 const SCALE = (top, steps) => Array.from ({ length: steps + 1 }, (x, i) => ({ f: i / steps, t: String (Math.round (top * i / steps)) }));   // a printed scale that is not the setting's own units
 const SL = (id, n, more) => K (id, 'S', n, Object.assign ({ w: 'slider' }, more || {}));
+// The classic reverb's Chorus A (its ninth program, Tom 28 Dec 2026): as on the unit, Bass, Mid, Cross and Treble each become the level
+// of one pair of voices, a straight fader (halfway = -6 dB). The fader keeps its place; only its name and figure change.
+const VOICE = (n) => ({ alt: { when: (val) => Math.round (val ('program')) === 8, n: 'Voice ' + n,
+                               text: (p, v) => { const g = toFrac (p, v); return g < 0.001 ? 'Off' : (20 * Math.log10 (g)).toFixed (1) + ' dB'; } } });
 
 const FACES =
 {
@@ -578,8 +583,8 @@ const FACES =
     // program, the six faders it had (Bass, Mid, Xover, Treble, Depth, Pre), then the rest as small knobs and lit buttons.
     classicverb: { kind: 'rack', cls: 'f-remote', knob: 'grey', title: 'DIGITAL REVERB', sub: 'remote', m: { k: 'rack', n: [], win: 'remote' },
             lay: [[COL (TITLE, K ('program', 'M', 'Program', { w: 'lcd' }), PWR ('in')),
-                   BOX ('faders', SL ('bass', 'Bass'), SL ('mid', 'Mid'), SL ('xover', 'Cross')),
-                   BOX ('faders', SL ('treble', 'Treble'), SL ('depth', 'Depth'), SL ('predelay', 'Pre-Dly'))],
+                   BOX ('faders', SL ('bass', 'Bass', VOICE (1)), SL ('mid', 'Mid', VOICE (2)), SL ('xover', 'Cross', VOICE (3))),
+                   BOX ('faders', SL ('treble', 'Treble', VOICE (4)), SL ('depth', 'Depth'), SL ('predelay', 'Pre-Dly'))],
                   [K ('reverb', 'M', 'Mix'), K ('diff', 'S', 'Diff'), K ('mod', 'S', 'Mode Enh'), K ('lowcut', 'S', 'HPF'), K ('width', 'S', 'Width'),
                    K ('decayopt', 'S', 'Decay Opt', { w: 'lit' }), K ('vintage', 'S', 'Vintage', { w: 'lit' }), K ('freeze', 'S', 'Freeze', { w: 'lit' })]] },
     // The fuller reverb and delay (18 Dec 2026): two dark studio units, for the mixer's effect slots and any chain.
@@ -838,6 +843,7 @@ const buildFace = (key, block, o, type, f) =>
         if (! p) return null;
         const w = widgetFor (p, spec), opts = { name: spec.n === '' ? ' ' : (spec.n || p.label), size: spec.s || 'M', style: spec.style || f.knob, marks: spec.marks, cls: spec.cls, ends: spec.ends, short: spec.short,
                                                 show: spec.show, col: spec.col, cap: spec.cap, pick: spec.pick };
+        if (spec.alt && spec.alt.when (val)) { opts.name = spec.alt.n; opts.textOf = spec.alt.text; }
         if (w === 'btns' && p.choices)   return buttons (p, val (p.id), set (p.id), opts);
         if (w === 'rot' && p.choices)    return rotary (p, val (p.id), set (p.id), opts);
         if (w === 'lit')                 return litButton (p, val (p.id), set (p.id), opts);
