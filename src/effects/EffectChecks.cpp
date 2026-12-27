@@ -103,6 +103,103 @@ namespace
         return fx;
     }
 
+    /** Every setting worked from end to end while a note plays, slowly and then fast, and never reset:
+        once every setting is back where it started, the effect must sound as one that was never touched.
+        (The jump check above resets the effect between settings, so a setting that leaves it stuck, such as
+        the classic reverb going silent for good at its second change of program, went through it unseen.) */
+    void comesBackChecks (const EffectType& t, const Check& check)
+    {
+        constexpr double rate = 96000.0;
+        constexpr int block = 64;
+        constexpr double settle = 8.0, listen = 1.0;
+        const auto name = t.id + ": ";
+
+        auto worked = fresh (t, rate, block);
+        auto left = fresh (t, rate, block);
+        const double hz = worked->checkToneHz();
+        const int count = (int) worked->params().size();
+
+        if (count == 0)
+            return;
+
+        double phase = 0.0;
+        std::vector<float> in ((size_t) block), a ((size_t) block), b ((size_t) block);
+        bool finite = true;
+
+        const auto blocks = [&] (int howMany, double* sumA, double* sumB, double* sumAdd, double* sumAddB, double* sumIn)
+        {
+            for (int n = 0; n < howMany; ++n)
+            {
+                for (auto& v : in)
+                {
+                    v = (float) (0.1 * std::sin (phase));
+                    phase += twoPi * hz / rate;
+                    if (phase > twoPi) phase -= twoPi;
+                }
+
+                a = in;
+                b = in;
+                float* pa = a.data();
+                float* pb = b.data();
+                worked->process (&pa, 1, block);
+                left->process (&pb, 1, block);
+
+                for (int i = 0; i < block; ++i)
+                {
+                    finite = finite && std::isfinite (a[(size_t) i]) && std::abs (a[(size_t) i]) < 1.0e3f;
+                    if (sumA != nullptr)
+                    {
+                        *sumA += (double) a[(size_t) i] * a[(size_t) i];
+                        *sumB += (double) b[(size_t) i] * b[(size_t) i];
+                        *sumAdd += (double) (a[(size_t) i] - in[(size_t) i]) * (a[(size_t) i] - in[(size_t) i]);
+                        *sumAddB += (double) (b[(size_t) i] - in[(size_t) i]) * (b[(size_t) i] - in[(size_t) i]);
+                        *sumIn += (double) in[(size_t) i] * in[(size_t) i];
+                    }
+                }
+            }
+        };
+
+        const int slow = (int) (0.12 * rate / block), fast = 3;
+
+        for (int p = 0; p < count; ++p)
+        {
+            const auto info = worked->params()[(size_t) p];
+            const auto saved = worked->getParam (p);
+
+            for (int k = 0; k < 4; ++k)
+            {
+                worked->setParam (p, (k % 2) == 0 ? info.min : info.max);
+                blocks (slow, nullptr, nullptr, nullptr, nullptr, nullptr);
+            }
+
+            for (int k = 0; k < 24; ++k)
+            {
+                worked->setParam (p, (k % 2) == 0 ? info.min : info.max);
+                blocks (fast, nullptr, nullptr, nullptr, nullptr, nullptr);
+            }
+
+            worked->setParam (p, saved);
+            blocks (slow, nullptr, nullptr, nullptr, nullptr, nullptr);
+        }
+
+        blocks ((int) (settle * rate / block), nullptr, nullptr, nullptr, nullptr, nullptr);
+
+        double sa = 0.0, sb = 0.0, da = 0.0, db = 0.0, si = 0.0;
+        blocks ((int) (listen * rate / block), &sa, &sb, &da, &db, &si);
+
+        const auto dB = [] (double x) { return 10.0 * std::log10 (std::max (x, 1.0e-20)); };
+        const double whole = dB (sa) - dB (sb);                 // the whole sound, worked against left alone
+        const double addedA = dB (da) - dB (si), addedB = dB (db) - dB (si);   // what the effect adds, against the note
+        // Under 6% of the note in both, what it adds is not worth comparing (the optical compressor's slow cell
+        // still holds a third of a dB eight seconds after a hard squeeze, as the real one does).
+        const bool addsSomething = addedA > -24.0 || addedB > -24.0;
+        const double added = addsSomething ? std::max (addedA, -24.0) - std::max (addedB, -24.0) : 0.0;
+
+        check (finite && std::abs (whole) < 3.0 && std::abs (added) < 6.0,
+               name + "every setting worked from end to end and put back, never reset: it sounds as one left alone (whole sound "
+                   + num (whole, 1) + " dB, what it adds " + num (added, 1) + " dB against one never touched)");
+    }
+
     void standardChecks (const EffectType& t, const Check& check)
     {
         constexpr double rate = 96000.0;
@@ -281,6 +378,8 @@ namespace
 
             check (best <= fx->cpuBudgetPercent(), name + "uses " + num (best, 2) + "% of each block (budget " + num (fx->cpuBudgetPercent(), 0) + "%)");
         }
+
+        comesBackChecks (t, check);
     }
 
     void oversamplerChecks (const Check& check)
@@ -1662,6 +1761,20 @@ void runEffectChecks (const Check& check)
         if (t.extraChecks)
             t.extraChecks (check);
     }
+}
+
+/** One effect's standard checks and its own, for working on that effect: GIGRIG_SELFTEST_ONLY=effect:<id>. */
+void runEffectChecksFor (const std::string& id, const Check& check)
+{
+    if (const auto* t = findEffectType (id))
+    {
+        standardChecks (*t, check);
+
+        if (t->extraChecks)
+            t->extraChecks (check);
+    }
+    else
+        check (false, "no effect is called " + id);
 }
 
 } // namespace gigrig::fx

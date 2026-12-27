@@ -568,6 +568,12 @@ rule). No maker's name or model number in the repository. Built so far: **`dynde
 line, three modulations (Delay, Pan, Dyn), each with SINE, RAND, ENV, TRIG, Speed and Depth; ducking is Dyn Mod on TRIG. **The dry sound always passes
 untouched; the echo's pan is the side signal, so a mono output plays the echo as with Pan off** (checks). Ids never rename, only add at the end.
 `GIGRIG_EFFECT=<id>` with `GIGRIG_SELFTEST_ONLY=effects` runs one effect's checks alone.
+**The saturator** (28 Dec 2026, Tom: one effect with many kinds of saturation, not one copied box; `docs/effects.md`, "The saturator"; **not heard by Tom until he says so**):
+effect `sat` (`src/effects/sat/`), up to three bands (`bands`, `xlo`, `xhi`), each with a Type (Tape, Tube, Trans, Solid, Diode, Master, Fold: **only add at the end**) and three
+flavours, Drive, Tone, Low Cut + Thump, High Cut + Steep, Dyn, Mix, Out; Punish, Auto, Output for the unit. **It took `tape`'s place on every output** (`outTape` is its slot;
+`conform` in `Mixer.cpp` moves an older file's tape settings into band 1; `tape` is still made, not offered). **One band of Tape at its starting knobs is the old tape block, sample
+for sample; it adds no delay** (checks). The page draws a face per Type for the band picked on the band bar (`satLook`, `satFace`, `satBar` in `remote/gear.js`; flavour names
+`GR.satFlavours`). One effect's checks alone: `GIGRIG_SELFTEST_ONLY=effect:<id>`. Ids: never rename.
 
 **Split and Join** (27 Dec 2026, Tom's DI and amp blend for the bass; `docs/effects.md`, "Split and Join"): blocks `split`,
 `splitamp`, `join` (`src/effects/split/`) mark a DI side and an amp side inside one chain; `Chain::runBuilt` does the splitting
@@ -587,6 +593,8 @@ or model's name in the repository, not even in a match**: the words to match liv
 - No silence where there should be sound, and no sound out of silence (unless
   the effect is meant to make sound, such as a tail).
 - No clicks when it is switched on and off or when parameters move.
+- Every setting worked end to end and put back, with no reset, leaves it sounding as one never touched (28 Dec 2026:
+  the classic reverb went silent for good at its second program change, and the checks that reset between settings never saw it).
 - Within its CPU budget: time `process` at 96 kHz and 64 samples and fail above
   the budget (start with 5% of one block per effect and adjust when the whole
   chain is known).

@@ -8,6 +8,8 @@ namespace gigrig::fx
 /** Every check in CLAUDE.md "Adding an effect", run on every effect in the registry, plus
     each effect's own checks, the chain and the oversampler. The self-test calls this. */
 void runEffectChecks (const Check& check);
+/** One effect only: its standard checks and its own (GIGRIG_SELFTEST_ONLY=effect:<id>). */
+void runEffectChecksFor (const std::string& id, const Check& check);
 
 /** Tools for effects' own checks. */
 namespace test

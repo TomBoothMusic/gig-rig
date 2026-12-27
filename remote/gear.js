@@ -527,6 +527,86 @@ const SL = (id, n, more) => K (id, 'S', n, Object.assign ({ w: 'slider' }, more 
 const VOICE = (n) => ({ alt: { when: (val) => Math.round (val ('program')) === 8, n: 'Voice ' + n,
                                text: (p, v) => { const g = toFrac (p, v); return g < 0.001 ? 'Off' : (20 * Math.log10 (g)).toFixed (1) + ' dB'; } } });
 
+
+// ---- the saturator's faces (see FACES 'sat.*') and the band bar
+GR.satTypes = ['Tape', 'Tube', 'Trans', 'Solid', 'Diode', 'Master', 'Fold'];          // the effect's own order (Saturator.cpp): only add at the end
+GR.satFlavours = { Tape: ['7.5', '15', '30'], Tube: ['Smooth', 'Triode', 'Pentode'], Trans: ['Clean', 'Iron', 'Heavy'], Solid: ['Desk', 'Ge', 'Si'],
+                   Diode: ['Si', 'Ge', 'LED'], Master: ['Soft', 'Even', 'Odd'], Fold: ['Soft', 'Hard', 'Wild'] };
+const satLook = (cls, knob, title, sub, win, deco) =>
+{
+    const kind = { TAPE: 'Tape', VALVE: 'Tube', TRANSFORMER: 'Trans', 'CLASS A': 'Solid', DIODE: 'Diode', MASTER: 'Master', FOLD: 'Fold' }[title];
+    const flav = (c) => GR.satFlavours[kind]['ABC'.indexOf (c)] || c;
+    // Three rows: the gear's own window (name, Type, flavour, the reels or valves, the meter), the picked band's knobs, then a strip
+    // for the whole unit. An X-Over shows only when there is a split for it to move (satFace leaves the others out).
+    const mid = [COL (NAME, K ('bNtype', 'S', 'Type', { w: 'btns' }), K ('bNflav', 'S', title === 'TAPE' ? 'IPS' : 'Flavour', { w: 'btns', short: flav })),
+                 deco ? BOX ('win', ...deco) : null, VU (title === 'MASTER' ? 'cream' : 'amber', 'DRIVE')].filter (Boolean);
+    const knobs = [K ('bNdrive', 'L', 'Drive', { marks: SCALE (10, 10) }), K ('bNtone', 'M', 'Tone'),
+                   COL (K ('bNlow', 'M', 'Low Cut'), K ('bNthump', 'S', 'Thump', { w: 'lit' })), COL (K ('bNhigh', 'M', 'High Cut'), K ('bNsteep', 'S', 'Steep', { w: 'lit' })),
+                   K ('bNdyn', 'M', 'Dyn'), K ('bNmix', 'M', 'Mix'), K ('bNout', 'M', 'Out')];
+    const whole = [BOX ('satall', K ('bands', 'S', 'Bands', { w: 'btns' }), K ('xlo', 'S', 'X-Over 1'), K ('xhi', 'S', 'X-Over 2'), K ('punish', 'S', 'Punish', { w: 'lit' }),
+                        K ('auto', 'S', 'Auto', { w: 'lit' }), K ('level', 'S', 'Output'), PWR ('in'))];
+    return { kind: 'rack', cls: cls + ' f-sat', knob, title, sub, sat: true, m: { k: 'rack', n: ['b1drive', 'b1tone', 'b1mix'], win: win === 'reels' ? 'reels' : win === 'valve' ? 'valve' : 'vu-right' },
+             lay: [mid, knobs, whole] };
+};
+/** The band whose face is shown, per block on this screen. */
+const satBandOf = (key) => Math.min ((GR.satBand || {})[key] || 0, 2);
+const satFace = (block, key) =>
+{
+    const v = block.v || {}, bands = Math.round (v.bands || 0) + 1, b = Math.min (satBandOf (key), bands - 1);
+    const type = GR.satTypes[Math.round (v['b' + (b + 1) + 'type'] || 0)] || 'Tape';
+    const base = FACES['sat.' + type];
+    const gone = (n) => n && ((n.id === 'xlo' && bands < 2) || (n.id === 'xhi' && bands < 3));
+    const swap = (n) => Array.isArray (n) ? n.filter ((x) => ! gone (x)).map (swap) : n && n.id ? Object.assign ({}, n, { id: n.id.replace ('bN', 'b' + (b + 1)) })
+                                                 : n && n.kids ? Object.assign ({}, n, { kids: swap (n.kids) }) : n;
+    return Object.assign ({}, base, { lay: swap (base.lay), only: (id) => /^b\d/.test (id) ? false : ! gone ({ id }), band: b, bands });
+};
+/** The band bar over the face: each band a block of its own colour with its Type and Drive; tap one to show its face, drag a split to move that X-Over. */
+const satBar = (key, block, o) =>
+{
+    const v = block.v || {}, bands = Math.round (v.bands || 0) + 1, pick = Math.min (satBandOf (key), bands - 1);
+    const lo = Math.log (20), hi = Math.log (20000), at = (hz) => (Math.log (hz) - lo) / (hi - lo), hzAt = (f) => Math.exp (lo + f * (hi - lo));
+    const xs = [v.xlo !== undefined ? v.xlo : 180, v.xhi !== undefined ? v.xhi : 4000].slice (0, bands - 1);
+    const edges = [0].concat (xs.map (at), [1]);
+    const cols = ['#e0a050', '#f0c070', '#8ab4e0'];
+    const bar = h ('div', { class: 'sat-bar' });
+    for (let b = 0; b < bands; ++b)
+    {
+        const type = GR.satTypes[Math.round (v['b' + (b + 1) + 'type'] || 0)] || 'Tape', drive = v['b' + (b + 1) + 'drive'] !== undefined ? v['b' + (b + 1) + 'drive'] : 4;
+        const el = h ('button', { class: 'sat-band' + (b === pick ? ' on' : ''), onclick: () => { GR.satBand = Object.assign (GR.satBand || {}, { [key]: b }); GR.render(); } },
+            h ('b', { text: (bands === 1 ? 'ALL' : ['LOW', bands === 2 ? 'HIGH' : 'MID', 'HIGH'][b]) + ' · ' + type }), h ('small', { text: 'Drive ' + Number (drive).toFixed (1) }),
+            h ('i', { class: 'sat-drive' }));
+        el.style.left = (edges[b] * 100).toFixed (2) + '%';
+        el.style.width = ((edges[b + 1] - edges[b]) * 100).toFixed (2) + '%';
+        el.style.setProperty ('--c', cols[b]);
+        el.lastChild.style.width = Math.max (4, drive * 10).toFixed (0) + '%';
+        bar.append (el);
+    }
+    xs.forEach ((hz, i) =>
+    {
+        const id = i === 0 ? 'xlo' : 'xhi', line = h ('div', { class: 'sat-x' }, h ('span', { text: hz >= 1000 ? (hz / 1000).toFixed (1) + ' kHz' : Math.round (hz) + ' Hz' }));
+        line.style.left = (at (hz) * 100).toFixed (2) + '%';
+        line.addEventListener ('pointerdown', (e) =>
+        {
+            e.preventDefault (); line.setPointerCapture (e.pointerId); GR.dragging = true;
+            const r = bar.getBoundingClientRect ();
+            const move = (ev) =>
+            {
+                const lim = id === 'xlo' ? [40, 1000] : [1000, 12000];
+                const hz2 = Math.min (lim[1], Math.max (lim[0], hzAt ((ev.clientX - r.left) / r.width)));
+                block.v[id] = Math.round (hz2); o.setParam (id, block.v[id]);
+                line.style.left = (at (hz2) * 100).toFixed (2) + '%';
+                line.firstChild.textContent = hz2 >= 1000 ? (hz2 / 1000).toFixed (1) + ' kHz' : Math.round (hz2) + ' Hz';
+            };
+            const up = () => { GR.dragging = false; line.removeEventListener ('pointermove', move); GR.render(); };
+            line.addEventListener ('pointermove', move);
+            line.addEventListener ('pointerup', up, { once: true });
+            line.addEventListener ('pointercancel', up, { once: true });
+        });
+        bar.append (line);
+    });
+    return bar;
+};
+
 const FACES =
 {
     // ---- the studio units
@@ -564,6 +644,15 @@ const FACES =
             lay: [[BOX ('deck', REEL, X ('heads'), REEL)],
                   [COL (NAME, K ('speed', 'S', 'IPS', { w: 'btns', short: (c) => c.replace (' ips', '') })),
                    K ('drive', 'M', 'Input', { marks: SCALE (10, 2) }), COL (VU ('amber', 'LEVEL', { rest: true }), PWR ('in', 'REPRO')), K ('level', 'M', 'Output', { marks: [-12, 0, 12] })]] },
+    // ---- the saturator (28 Dec 2026): one face per Type, drawn for the band picked on the band bar over it. 'bN' in an id
+    // stands for that band (satFace swaps it in). The top row is the same on every face: Bands, the two X-Overs, Punish, Auto, Output.
+    'sat.Tape':   satLook ('f-tape', 'grey', 'TAPE', 'saturation', 'reels', [BOX ('deck', REEL, X ('heads'), REEL)]),
+    'sat.Tube':   satLook ('f-valve', 'chicken', 'VALVE', 'saturation', 'valve', [X ('valve'), X ('valve'), X ('valve')]),
+    'sat.Trans':  satLook ('f-console', 'desk', 'TRANSFORMER', 'line amplifier', 'vu', null),
+    'sat.Solid':  satLook ('f-vca', 'captop', 'CLASS A', 'input channel', 'vu', null),
+    'sat.Diode':  satLook ('f-black', 'chrome', 'DIODE', 'clipper', 'vu', null),
+    'sat.Master': satLook ('f-opto', 'black', 'MASTER', 'bus saturation', 'vu', null),
+    'sat.Fold':   satLook ('f-black', 'red', 'FOLD', 'wave folder', 'vu', null),
     warmth: { kind: 'rack', cls: 'f-valve', knob: 'chicken', title: 'VALVE PREAMP', m: { k: 'rack', n: ['drive', 'colour', 'level'], win: 'valve' },
             lay: [[K ('drive', 'L', 'Drive'), K ('colour', 'M', 'Colour'), K ('level', 'M', 'Level'), K ('mix', 'M', 'Mix'), X ('valve')]] },
     enhancer: { kind: 'rack', cls: 'f-rnd', knob: 'cream', title: 'SOURCE ENHANCER', sub: 'primary source', m: { k: 'rack', n: ['time', 'threshold', 'depth'], caps: ['#c81f2b', '', ''] },
@@ -755,8 +844,9 @@ const ampCapture = (block) =>
 };
 
 /** The face a block is drawn with: its type's, or for the amp the look of the capture it plays. */
-const faceOf = (block) =>
+const faceOf = (block, key) =>
 {
+    if (block.type === 'sat') return satFace (block, key);
     if (block.type !== 'amp') return FACES[block.type];
     const look = ampCapture (block).look;
     return FACES['amp.' + look] || FACES.amp;
@@ -981,7 +1071,7 @@ const buildFace = (key, block, o, type, f) =>
 
     // Every setting the type has is on the face: the ones the face names, then any others on a last row.
     const named = new Set (idsIn (f.lay, []).concat (idsIn (f.add || [], [])));
-    const rest = type.params.filter ((p) => ! named.has (p.id)).map ((p) => K (p.id, f.add ? 'M' : 'S'));
+    const rest = type.params.filter ((p) => ! named.has (p.id) && (! f.only || f.only (p.id))).map ((p) => K (p.id, f.add ? 'M' : 'S'));
     const rowEls = f.lay.concat (rest.length && ! f.add ? [rest] : []).map (node);
     // The strip under a copy of real gear: what we added, as plain knobs a finger can turn.
     const added = f.add ? h ('div', { class: 'gf-added' + (on ? '' : ' off') }, f.add.concat (rest).map ((k) => control (Object.assign ({ style: 'flat' }, k)))) : null;
@@ -1133,7 +1223,7 @@ GR.block = (key, block, o) =>
 {
     const el = plainBlock (key, block, o);
     const type = (GR.state.types || {})[block.type];
-    const f = faceOf (block);
+    const f = faceOf (block, key);
     const body = el.querySelector ('.block-body');
 
     // Tom's own name for the gear, over the name the rig has for it.
@@ -1150,7 +1240,7 @@ GR.block = (key, block, o) =>
 
     const tools = body.querySelector ('.block-tools');
     const hints = [...body.querySelectorAll ('p.hint')];
-    body.replaceChildren (buildFace (key, block, o, type, f), ...hints, ...(tools ? [tools] : []));
+    body.replaceChildren (...(f.sat ? [satBar (key, block, o)] : []), buildFace (key, block, o, type, f), ...hints, ...(tools ? [tools] : []));
     body.classList.add ('faced');
     el.classList.add ('has-face');
     return el;

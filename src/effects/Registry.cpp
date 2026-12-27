@@ -13,6 +13,7 @@
 #include "la2a/OptoComp.h"
 #include "enhancer/SourceEnhancer.h"
 #include "warmth/Warmth.h"
+#include "sat/Saturator.h"
 #include "tape/TapeMachine.h"
 #include "buscomp/BusComp.h"
 #include "whammy/Whammy.h"
@@ -75,6 +76,7 @@ void wahChecks (const Check&);
 void volumeChecks (const Check&);
 void optoCompChecks (const Check&);
 void warmthChecks (const Check&);
+void satChecks (const Check&);
 void sourceEnhancerChecks (const Check&);
 void tapeChecks (const Check&);
 void busCompChecks (const Check&);
@@ -148,8 +150,8 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<SourceEnhancer>(); }, sourceEnhancerChecks },
         { "warmth",       "Warmth (valve preamp)",  "Studio", "A valve preamp's colour: clean when quiet, rounder and richer as Drive comes up. On every mixer channel, and here for a chain.",
           [] { return std::make_unique<Warmth>(); }, warmthChecks },
-        { "tape",         "Tape machine",           "Studio", "A mix printed to reel-to-reel tape: soft squash on the peaks, the top tamed first, a bass bump set by the tape speed. On the mixer's outputs, and here for a chain.",
-          [] { return std::make_unique<TapeMachine>(); }, tapeChecks },
+        { "sat",          "Saturator",              "Studio", "Analog saturation of many kinds in one: Tape, Tube, Trans, Solid, Diode, Master and Fold, each with three flavours, on up to three bands. Drive, Tone, Low Cut, High Cut, Dyn and Mix per band. On the mixer's outputs, and here for a chain.",
+          [] { return std::make_unique<Saturator>(); }, satChecks },
         { "buscomp",      "Bus compressor (SSL style)", "Studio", "The mix-bus glue compressor from the centre of a big desk: Threshold, Ratio, stepped Attack and Release. On the mixer's outputs, and here for a chain.",
           [] { return std::make_unique<BusComp>(); }, busCompChecks },
         { "bass9",    "Bass9 PRECISION copy", "Bass", "Guitar in, P-bass out: the app's copy of the EHX Bass9 PRECISION patch.",
@@ -198,6 +200,8 @@ const std::vector<EffectType>& mixerEffectTypes()
           [] { return std::make_unique<LineDelay>(); }, {} },
         { "wetfilter", "Wet filter",       "Mixer", "Low cut and high cut for the wet sound of a mixer reverb or delay.",
           [] { return std::make_unique<WetFilter>(); }, {} },
+        { "tape",         "Tape machine",           "Studio", "A mix printed to reel-to-reel tape: soft squash on the peaks, the top tamed first, a bass bump set by the tape speed. Replaced by the Saturator's Tape type (28 Dec 2026); kept so an older chain or preset still loads it.",
+          [] { return std::make_unique<TapeMachine>(); }, tapeChecks },
     };
 
     return list;

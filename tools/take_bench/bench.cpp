@@ -11,6 +11,7 @@
 #include "effects/hall/HallReverb.h"
 #include "effects/plate/PlateReverb.h"
 #include "effects/room/RoomReverb.h"
+#include "effects/sat/Saturator.h"
 #include "effects/dyndelay/DynDelay.h"
 #include <algorithm>
 #include <cmath>
@@ -102,12 +103,12 @@ namespace
 
 namespace
 {
-    /** bench render <in.wav> <out.wav> <classicverb|hall|plate|room|dyndelay> [id=value ...] [ingain=dB] [outgain=dB]:
+    /** bench render <in.wav> <out.wav> <classicverb|hall|plate|room|sat|dyndelay> [id=value ...] [ingain=dB] [outgain=dB]:
         a take through one reverb as the rig plays it (mono reverb, plus its Width side signal), written as a stereo
         float file, left = mono + side, right = mono - side. For listening pages; changes nothing in the app. */
     int render (int argc, char** argv)
     {
-        if (argc < 5) { printf ("bench render <in.wav> <out.wav> <classicverb|hall|plate|room> [id=value ...]\n"); return 1; }
+        if (argc < 5) { printf ("bench render <in.wav> <out.wav> <classicverb|hall|plate|room|sat> [id=value ...]\n"); return 1; }
         std::vector<float> x; double rate = 48000;
         if (! readWav (argv[2], x, rate)) { printf ("cannot read %s\n", argv[2]); return 1; }
         const std::string type = argv[4];
@@ -116,6 +117,7 @@ namespace
         else if (type == "hall") fx = std::make_unique<HallReverb>();
         else if (type == "plate") fx = std::make_unique<PlateReverb>();
         else if (type == "room") fx = std::make_unique<RoomReverb>();
+        else if (type == "sat") fx = std::make_unique<Saturator>();
         else if (type == "dyndelay") fx = std::make_unique<DynDelay>();
         else { printf ("no such reverb %s\n", type.c_str()); return 1; }
         float ingain = 1.0f, outgain = 1.0f;

@@ -1,3 +1,4 @@
+#include "effects/EffectChecks.h"
 #include "RtWatch.h"
 #include "PageTurner.h"
 #include "Brightness.h"
@@ -126,6 +127,7 @@ juce::String runSelfTest (bool& passed)
         else if (only == "setlist") runSongRandomSelfTest (check);
         else if (only == "stomps")  runStompsSelfTest (check);
         else if (only == "race")    runRaceSelfTest (check);
+        else if (only.startsWith ("effect:")) fx::runEffectChecksFor (only.fromFirstOccurrenceOf (":", false, false).toStdString(), [&check] (bool ok, const std::string& what) { check (ok, "effects: " + juce::String (what)); });
         else if (only == "effects") runEffectsSelfTest (check);     // GIGRIG_EFFECT=<id> narrows it to one effect's own checks
         else if (only == "ampbench")
         {
