@@ -10,3 +10,7 @@ CMakeUserPresets.json
 # Python packages downloaded while working (never commit them)
 *.whl
 fast/
+
+# Python's compiled copies of the scripts (made when a script is run or checked; never commit them)
+__pycache__/
+*.pyc
