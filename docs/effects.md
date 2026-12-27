@@ -83,6 +83,13 @@ input socket --> chain (effect 1 -> effect 2 -> ...) --> chain level --> Listen 
    `latencySamples()`; the self-test checks it against a pick-like burst.
 7. **CPU**: `cpuBudgetPercent()` is the most of one 64-sample block at 96 kHz the effect may
    use on the build machine (5% unless it says otherwise; the Bass9 copy has 20%).
+8. **Every setting comes back** (28 Dec 2026, `comesBackChecks` in `EffectChecks.cpp`): while a note plays, every setting
+   of the effect is taken from one end to the other and back, slowly and then fast, **with no reset in between**; once every
+   setting is where it started, the effect must sound as one that was never touched (the whole sound within 3 dB, what it
+   adds within 6 dB). The older jump check resets the effect between settings, so a setting that leaves the effect stuck
+   went through it unseen: the classic reverb went silent for good at its second change of program on build 733, and this
+   check is what found it. A state machine inside an effect (a fade, a clearing, a program change) is what it guards.
+   To run one effect's checks alone: `GIGRIG_SELFTEST_ONLY=effects GIGRIG_EFFECT=<id>` in front of the self-test line.
 
 ## Adding an effect, step by step
 

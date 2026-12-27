@@ -580,6 +580,8 @@ or model's name in the repository, not even in a match**: the words to match liv
 - No silence where there should be sound, and no sound out of silence (unless
   the effect is meant to make sound, such as a tail).
 - No clicks when it is switched on and off or when parameters move.
+- Every setting worked end to end and put back, with no reset, leaves it sounding as one never touched (28 Dec 2026:
+  the classic reverb went silent for good at its second program change, and the checks that reset between settings never saw it).
 - Within its CPU budget: time `process` at 96 kHz and 64 samples and fail above
   the budget (start with 5% of one block per effect and adjust when the whole
   chain is known).

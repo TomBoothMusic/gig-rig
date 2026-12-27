@@ -534,7 +534,9 @@ allowed, and left no way back; `docs/remote.md`, "The looper's safety check"); t
 round and round after a song is picked (section 8); the install check says why nginx would not start and no longer
 leaves the https door half put in (PR 296); **Hear** (the recording mix on the main speakers) left on is said on every
 screen by an amber **REC MIX ON MAIN** chip, live `hear`, a tap switches it off (before, only the Record screen's own page
-said so). New tools: `tools/page_crawl.js` (section 8), self-test part `effects`
+said so). A new standard check on every effect: every setting worked end to end and put back with no reset must leave it
+sounding as one never touched (`comesBackChecks`; it is what found the classic reverb silent after its second program
+change). New tools: `tools/page_crawl.js` (section 8), self-test part `effects`
 (`GIGRIG_SELFTEST_ONLY=effects`, and `GIGRIG_EFFECT=<id>` for one effect's own checks).
 
 **22 to 24 Dec 2026 (bulk mode, merged by Claude, untried by Tom unless said):** build 640 moved the board's pins for the
