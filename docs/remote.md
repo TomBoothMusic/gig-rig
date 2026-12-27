@@ -1042,6 +1042,9 @@ compressor's Attack, Release, Knee and SC HPF (and its Key, which `blockItem` in
 bus compressor's Mix (its HPF stays on the face: the original module has one). The channel compressor's face has its
 original's Below/Above lamps (Above lit while the meter shows it turning down) and METER buttons. Looks only: no setting,
 order or file changed.
+Since 28 Dec 2026 the pedals use the strip too: the green overdrive's Low, the round fuzz's Tone and Bias, the chorus's
+E.Level (and a Width, when it gains one: a setting the face leaves out lands on the strip by itself), the flanger's Mix, the
+acoustic body pedal's Level and Phase, and the spring reverb's Decay. Their faces now carry only the original's own knobs.
 
 **On an upright tablet and on a phone (11 Dec 2026).** Tom looked at every face on his tablet held upright and on his
 phone, both ways up: the tablet on its side was "absolutely perfect", upright two faces ran their words together, and
