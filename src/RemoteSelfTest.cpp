@@ -566,7 +566,7 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                 const bool choice = std::find (mixerFxChoices().begin(), mixerFxChoices().end(), id) != mixerFxChoices().end();
                 offered += slot.isNotEmpty() ? 1 : 0;
                 const auto group = mixerFxGroup (id);
-                wrong += slot.isNotEmpty() != (group == "Reverb" || group == "Delay") || (slot.isNotEmpty() && (! choice || slot != group)) ? 1 : 0;
+                wrong += slot.isNotEmpty() != (group == "Reverb" || group == "Delay" || group == "Mod") || (slot.isNotEmpty() && (! choice || slot != group)) ? 1 : 0;
             }
             bool everyPicked = true;
             for (const auto& id : mixerFxChoices())

@@ -1175,7 +1175,7 @@ function channelItems (c)
 /** The reverbs and delays a mixer effect slot may hold, under their two headings (Tom, 28 Dec 2026: any of his reverbs and
     delays in any slot). The rig says which they are: an entry of the effects catalogue with "slot" (Reverb or Delay), which
     comes from the effect's own line in src/effects/Registry.cpp, so a new reverb or delay needs nothing here. */
-GR.mixFxGroups = () => [['Reverb', 'Reverbs'], ['Delay', 'Delays']].map (([slot, label]) => ({ label,
+GR.mixFxGroups = () => [['Reverb', 'Reverbs'], ['Delay', 'Delays'], ['Mod', 'Mod']].map (([slot, label]) => ({ label,
     list: (GR.state.fxCatalogue || []).filter ((t) => t.slot === slot).map ((t) => ({ id: t.id,
         // "Plate reverb" under Reverbs is plain "Plate"
         label: String (t.name).replace (new RegExp ('\\s+' + slot + '$', 'i'), '') || t.name })) })).filter ((g) => g.list.length);
