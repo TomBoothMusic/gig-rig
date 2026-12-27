@@ -1,0 +1,363 @@
+#include "ClassicReverb.h"
+
+#include "../EffectChecks.h"
+
+#include <algorithm>
+#include <cmath>
+#include <random>
+
+// The classic digital reverb's own checks (the standard ones in EffectChecks.cpp run on it too). Written with it, 27 Dec 2026.
+
+namespace gigrig::fx
+{
+
+using namespace test;
+
+namespace
+{
+    constexpr double rate = 96000.0;
+
+    std::vector<float> noise (double seconds, double level, int seed = 1)
+    {
+        std::mt19937 g ((unsigned) seed);
+        std::normal_distribution<float> d (0.0f, (float) level);
+        std::vector<float> v ((size_t) (seconds * rate));
+        for (auto& x : v) x = d (g);
+        return v;
+    }
+
+    /** The effect's sound with the dry sound taken away. */
+    std::vector<float> wetOf (Effect& fx, const std::vector<float>& x)
+    {
+        auto y = run (fx, x);
+        for (size_t i = 0; i < x.size(); ++i) y[i] -= x[i];
+        return y;
+    }
+
+    double windowRms (const std::vector<float>& y, double from, double to)
+    {
+        const size_t a = (size_t) (from * rate), b = std::min (y.size(), (size_t) (to * rate));
+        double s = 0.0;
+        for (size_t i = a; i < b; ++i) s += (double) y[i] * y[i];
+        return std::sqrt (s / (double) std::max<size_t> (1, b - a));
+    }
+
+    /** Seconds from 'start' until the sound in 10 ms windows has fallen 60 dB under its first window. */
+    double ringSeconds (const std::vector<float>& y, double start)
+    {
+        const double ref = windowRms (y, start, start + 0.01);
+        for (double t = start; t + 0.01 < (double) y.size() / rate; t += 0.01)
+            if (windowRms (y, t, t + 0.01) < ref * 1.0e-3)
+                return t - start;
+        return 99.0;
+    }
+
+    double db (double v)        { return 20.0 * std::log10 (std::max (v, 1.0e-12)); }
+
+    /** When the wet sound of a click first gets within 40 dB of its loudest, in seconds. */
+    double firstArrival (Effect& fx)
+    {
+        fx.reset();
+        std::vector<float> x ((size_t) (0.5 * rate), 0.0f);
+        x[0] = 0.5f;
+        const auto y = wetOf (fx, x);
+        float top = 0.0f;
+        for (float v : y) top = std::max (top, std::abs (v));
+        for (size_t i = 0; i < y.size(); ++i)
+            if (std::abs (y[i]) > top * 0.01f)
+                return (double) i / rate;
+        return 99.0;
+    }
+
+    /** Runs the effect in blocks of 64 and gives its two sides: the sound through the chain plus and minus its side signal (Width). */
+    struct Sides { std::vector<float> left, right, mid; bool any = false; };
+    Sides sidesOf (Effect& fx, const std::vector<float>& x)
+    {
+        Sides s;
+        s.mid = x;
+        s.left.resize (x.size());
+        s.right.resize (x.size());
+
+        for (size_t at = 0; at < x.size(); at += 64)
+        {
+            const int n = (int) std::min<size_t> (64, x.size() - at);
+            float* p = s.mid.data() + at;
+            fx.process (&p, 1, n);
+            const float* sd = fx.side();
+            s.any = s.any || sd != nullptr;
+
+            for (int i = 0; i < n; ++i)
+            {
+                s.left[at + (size_t) i] = p[i] + (sd != nullptr ? sd[i] : 0.0f);
+                s.right[at + (size_t) i] = p[i] - (sd != nullptr ? sd[i] : 0.0f);
+            }
+        }
+
+        return s;
+    }
+
+    /** Bass and Mid at one time, everything else where it starts. */
+    std::unique_ptr<Effect> fresh (float mid = 2.2f, float bass = 2.2f)
+    {
+        auto fx = makeEffect ("classicverb");
+        fx->prepare (rate, 64);
+        fx->setParam ("reverb", 10.0f);
+        fx->setParam ("mid", mid);
+        fx->setParam ("bass", bass);
+        fx->reset();
+        return fx;
+    }
+}
+
+void classicReverbChecks (const Check& check)
+{
+    // ---- Mid is the tail's time in real seconds, near enough, in every program ----
+    {
+        const auto ring = [&] (int program, float mid)
+        {
+            auto fx = fresh (mid, mid);
+            fx->setParam ("program", (float) program);
+            fx->setParam ("treble", 10900.0f);
+            fx->reset();
+            auto x = noise (0.3, 0.1);
+            x.resize ((size_t) ((mid * 1.6 + 1.0) * rate), 0.0f);
+            return ringSeconds (wetOf (*fx, x), 0.33);
+        };
+
+        std::string said;
+        bool fine = true;
+        for (int p = 0; p < ClassicReverb::programs; ++p)
+        {
+            const double t = ring (p, 2.2f);
+            fine = fine && t > 2.2 * 0.6 && t < 2.2 * 1.3;
+            said += (p > 0 ? ", " : "") + num (t, 2);
+        }
+        const double shortRing = ring (0, 0.8f), longRing = ring (0, 6.0f);
+        check (fine && shortRing < 1.3 && longRing > 4.2,
+               "classicverb: Mid is the tail's time in seconds (2.2 s rings " + said + " s in the eight programs; 0.8 and 6 s ring "
+               + num (shortRing, 2) + " and " + num (longRing, 2) + " s)");
+    }
+
+    // ---- Split decay: with Bass longer than Mid a low note rings longer than a high one, and the other way round ----
+    {
+        const auto ringAt = [&] (double hz, float bass, float mid)
+        {
+            auto fx = fresh (mid, bass);
+            fx->setParam ("xover", 500.0f);
+            fx->setParam ("treble", 10900.0f);
+            fx->reset();
+            auto x = sine (hz, 0.4, 0.2, rate);
+            x.resize ((size_t) 9.0 * (size_t) rate, 0.0f);
+            return ringSeconds (wetOf (*fx, x), 0.42);
+        };
+        const double lowLong = ringAt (90.0, 5.0f, 1.2f), lowShort = ringAt (90.0, 1.2f, 5.0f);
+        const double highLong = ringAt (2000.0, 1.2f, 5.0f), highShort = ringAt (2000.0, 5.0f, 1.2f);
+        check (lowLong > lowShort * 2.0 && highLong > highShort * 2.0,
+               "classicverb: Bass and Mid ring apart round Xover (a 90 Hz note rings " + num (lowLong, 2) + " s with Bass 5 s and " + num (lowShort, 2)
+               + " s with Bass 1.2 s; a 2 kHz note " + num (highLong, 2) + " s with Mid 5 s and " + num (highShort, 2) + " s with Mid 1.2 s)");
+    }
+
+    // ---- Treble: the highs die sooner the lower it is set ----
+    {
+        const auto highRing = [&] (float treble)
+        {
+            auto fx = fresh (3.0f, 3.0f);
+            fx->setParam ("treble", treble);
+            fx->setParam ("vintage", 0.0f);
+            fx->reset();
+            auto x = sine (6000.0, 0.4, 0.2, rate);
+            x.resize ((size_t) 6 * (size_t) rate, 0.0f);
+            return ringSeconds (wetOf (*fx, x), 0.42);
+        };
+        const double dark = highRing (1500.0f), open = highRing (10900.0f);
+        check (dark < open * 0.5, "classicverb: Treble low makes the highs die sooner (a 6 kHz note rings " + num (dark, 2) + " s at 1.5 kHz and " + num (open, 2) + " s at 10.9 kHz)");
+    }
+
+    // ---- how loud: at its starting setting well under the sound, and about level with it at Mix 10 ----
+    {
+        const auto wetDb = [&] (float mix)
+        {
+            auto fx = makeEffect ("classicverb");
+            fx->prepare (rate, 64);
+            fx->setParam ("reverb", mix);
+            fx->reset();
+            const auto x = noise (4.0, 0.1, 3);
+            const auto y = wetOf (*fx, x);
+            return db (windowRms (y, 3.0, 4.0) / windowRms (x, 3.0, 4.0));
+        };
+        const double start = wetDb (3.0f), full = wetDb (10.0f);
+        check (start > -20.0 && start < -9.0 && full > -7.0 && full < 2.0,
+               "classicverb: the reverb is " + num (start) + " dB under the sound at its starting setting and " + num (full) + " dB at Mix 10");
+
+        auto fx = makeEffect ("classicverb");
+        fx->prepare (rate, 64);
+        fx->setParam ("reverb", 0.0f);
+        fx->reset();
+        const auto x = sine (196.0, 0.6, 0.1, rate);
+        const auto y = run (*fx, x);
+        double diff = 0.0;
+        for (size_t i = 0; i < x.size(); ++i) diff = std::max (diff, (double) std::abs (y[i] - x[i]));
+        check (diff == 0.0, "classicverb: Mix at 0 leaves the sound exactly as it was");
+    }
+
+    // ---- Pre: nothing of the reverb comes before it ----
+    {
+        auto fx = fresh();
+        fx->setParam ("predelay", 120.0f);
+        const double arrives = firstArrival (*fx);
+        fx->setParam ("predelay", 0.0f);
+        const double straight = firstArrival (*fx);
+        check (arrives > 0.120 && arrives < 0.135 && straight < 0.015,
+               "classicverb: with Pre at 120 ms the reverb starts " + num (arrives * 1000.0) + " ms after the sound (" + num (straight * 1000.0) + " ms at 0)");
+    }
+
+    // ---- Depth: at 0 the first 60 ms are much stronger against the tail than at 71 (close, then far) ----
+    {
+        const auto firstShare = [&] (float depth)
+        {
+            auto fx = fresh();
+            fx->setParam ("depth", depth);
+            fx->setParam ("predelay", 0.0f);
+            fx->reset();
+            std::vector<float> x ((size_t) (1.0 * rate), 0.0f);
+            x[0] = 0.5f;
+            const auto y = wetOf (*fx, x);
+            return windowRms (y, 0.0, 0.06) / windowRms (y, 0.3, 0.6);
+        };
+        const double close = firstShare (0.0f), far = firstShare (71.0f);
+        check (close > far * 1.4, "classicverb: Depth moves the sound away (the first 60 ms against the tail are " + num (db (close / far)) + " dB stronger at 0 than at 71)");
+    }
+
+    // ---- the programs differ: a small room's echoes come back sooner than a large hall's ----
+    {
+        check (ClassicReverb::sizeOf (6) < ClassicReverb::sizeOf (0) && ClassicReverb::sizeOf (0) < ClassicReverb::sizeOf (2),
+               "classicverb: Room is smaller than Small hall B, which is smaller than Large hall B");
+
+        const auto density = [&] (int program)
+        {
+            auto fx = fresh();
+            fx->setParam ("program", (float) program);
+            fx->setParam ("predelay", 0.0f);
+            fx->reset();
+            std::vector<float> x ((size_t) (0.6 * rate), 0.0f);
+            x[0] = 0.5f;
+            const auto y = wetOf (*fx, x);
+            // How spiky the tail is between 150 and 400 ms: its loudest sample against its average (a dense tail is smooth).
+            const double avg = windowRms (y, 0.15, 0.4);
+            float top = 0.0f;
+            for (size_t i = (size_t) (0.15 * rate); i < (size_t) (0.4 * rate); ++i) top = std::max (top, std::abs (y[i]));
+            return db (top / std::max (avg, 1.0e-12));
+        };
+        const double big = density (2), room = density (6);
+        check (room < big, "classicverb: a Room's tail is denser than a Large hall's (peaks " + num (room) + " dB over its average against " + num (big) + " dB)");
+    }
+
+    // ---- a change of program while it rings: the tail fades out and back in, never a burst ----
+    {
+        auto fx = fresh();
+        auto x = noise (0.5, 0.1, 5);
+        x.resize ((size_t) (1.0 * rate), 0.0f);
+        auto y = run (*fx, std::vector<float> (x.begin(), x.begin() + (long) (0.7 * rate)));
+        fx->setParam ("program", 2.0f);
+        const auto after = run (*fx, std::vector<float> (x.begin() + (long) (0.7 * rate), x.end()));
+        y.insert (y.end(), after.begin(), after.end());
+        float before = 0.0f, during = 0.0f;
+        for (size_t i = (size_t) (0.5 * rate); i < (size_t) (0.7 * rate); ++i) before = std::max (before, std::abs (y[i]));
+        for (size_t i = (size_t) (0.7 * rate); i < y.size(); ++i) during = std::max (during, std::abs (y[i]));
+        check (during <= before && during > 0.0f, "classicverb: a change of program while it rings fades the tail round it (loudest after the change "
+                                                  + num (db (during / before)) + " dB against just before)");
+    }
+
+    // ---- Freeze: the tail holds, nothing new goes in; let go, it dies away ----
+    {
+        const auto x = noise (0.5, 0.1, 9);
+        const auto gap = std::vector<float> ((size_t) (0.1 * rate), 0.0f);
+        const auto tone = sine (440.0, 3.0, 0.3, rate);          // played while frozen: must not get in
+        auto fx = fresh (1.5f, 1.5f), quiet = fresh (1.5f, 1.5f);
+        for (auto* f : { fx.get(), quiet.get() })
+        {
+            wetOf (*f, x);
+            f->setParam ("freeze", 1.0f);
+            wetOf (*f, gap);
+        }
+        const auto held = wetOf (*fx, tone);
+        const auto heldQuiet = wetOf (*quiet, std::vector<float> (tone.size(), 0.0f));
+        fx->setParam ("freeze", 0.0f);
+        const auto after = wetOf (*fx, std::vector<float> ((size_t) (4.0 * rate), 0.0f));
+        const double early = windowRms (held, 0.2, 0.5), late = windowRms (held, 2.5, 2.9);
+        double leak = 0.0;
+        for (size_t i = 0; i < held.size(); ++i) leak = std::max (leak, (double) std::abs (held[i] - heldQuiet[i]));
+        check (std::abs (db (late / early)) < 1.5 && windowRms (after, 3.5, 3.9) < late * 0.01 && leak < 1.0e-6,
+               "classicverb: Freeze holds the tail (" + num (db (late / early), 2) + " dB over 2.5 s), lets nothing new in (" + num (db (leak)) + " dB) and dies away once let go");
+    }
+
+    // ---- Vintage: the old converters' grit and 10 kHz top; off is clean ----
+    {
+        const auto topShare = [&] (bool vintage)
+        {
+            auto fx = fresh();
+            fx->setParam ("vintage", vintage ? 1.0f : 0.0f);
+            fx->setParam ("treble", 10900.0f);
+            fx->setParam ("program", 1.0f);                  // the bright plate
+            fx->reset();
+            const auto y = wetOf (*fx, noise (2.0, 0.1, 11));
+            // A steep high-pass (four in a row): one alone lets so much under 13 kHz through that it reads the 8 to 10 kHz
+            // the unit does carry, and no top cut could show.
+            Biquad hp[4];
+            for (auto& h : hp) h.highPass (rate, 13000.0);
+            double hi = 0.0, all = 0.0;
+            for (size_t i = (size_t) rate; i < y.size(); ++i)
+            {
+                double v = y[i];
+                for (auto& h : hp) v = h.run ((float) v, 0);
+                hi += v * v;
+                all += (double) y[i] * y[i];
+            }
+            return db (std::sqrt (hi / all));
+        };
+        const double old = topShare (true), clean = topShare (false);
+        check (old < clean - 12.0, "classicverb: Vintage takes the top off over 10 kHz (the part over 13 kHz is " + num (old) + " dB of the reverb on, " + num (clean) + " dB off)");
+    }
+
+    // ---- Width: 0 is mono with no side signal; up, the sides differ and together are still the mono reverb to the last sample ----
+    {
+        auto x = noise (1.0, 0.1, 7);
+        x.resize ((size_t) (2.0 * rate), 0.0f);
+        auto a = fresh();
+        const auto mono = sidesOf (*a, x);
+        auto b = fresh();
+        b->setParam ("width", 10.0f);
+        b->reset();
+        const auto wide = sidesOf (*b, x);
+        double sumGap = 0.0, lr = 0.0, ll = 0.0, rr = 0.0;
+        for (size_t i = 0; i < x.size(); ++i)
+        {
+            sumGap = std::max (sumGap, (double) std::abs (wide.mid[i] - mono.mid[i]));
+            const double l = wide.left[i] - x[i], r = wide.right[i] - x[i];
+            lr += l * r; ll += l * l; rr += r * r;
+        }
+        const double alike = lr / std::sqrt (std::max (ll * rr, 1.0e-30));
+        check (! mono.any && wide.any && sumGap == 0.0, "classicverb: Width at 0 makes no side signal, and up the two sides together are the mono reverb to the last sample");
+        check (std::abs (alike) < 0.5 && std::abs (db (std::sqrt (ll / rr))) < 2.0,
+               "classicverb: at full Width left and right are different sounds, as loud as each other (alike " + num (alike, 2) + ", left " + num (db (std::sqrt (ll / rr))) + " dB against right)");
+    }
+
+    // ---- everything at full with a loud held note stays under control ----
+    {
+        auto fx = fresh (70.0f, 70.0f);
+        for (const char* id : { "mod", "diff", "width" }) fx->setParam (id, 10.0f);
+        fx->setParam ("treble", 10900.0f);
+        fx->setParam ("program", 4.0f);
+        fx->setParam ("vintage", 0.0f);
+        fx->reset();
+        auto loud = sine (220.0, 3.0, 0.9, rate);
+        loud.resize ((size_t) (6.0 * rate), 0.0f);
+        const auto r = run (*fx, loud);
+        float top = 0.0f;
+        bool finite = true;
+        for (float v : r) { top = std::max (top, std::abs (v)); finite = finite && std::isfinite (v); }
+        check (finite && top < 4.0f, "classicverb: everything at full with a loud held note stays under control (peak " + num (db (top)) + " dB)");
+    }
+}
+
+} // namespace gigrig::fx

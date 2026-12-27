@@ -23,6 +23,9 @@ computer, releases), each with its trap, its check and the safe way to work. Kee
   **`docs/labels.md` is the key to every short label: add to it when you add one.**
   Warnings, and questions asked before something is lost, stay in full sentences. Only
   labels change: ids, file words and the report's own lines are never renamed.
+- **A copy of real gear uses the original's own words** (Tom, 27 Dec 2026): the names and ranges on its panel, so the
+  original's manual works as a guide to ours; desk words only for what the original never had (Freeze, Width, Mix).
+  Find the original's manual first. `docs/labels.md`, "Copies of real gear".
 - **The app reports, Tom pastes.** New features get a line in the app's report
   (the **Copy report** button) so results come back as text, not descriptions.
 - **The self-test grows with the code.** `GigRig --self-test <file>` runs on
@@ -541,6 +544,12 @@ tab has the Dyn sliders and the same lines). **Width** on `hall` and `studiodela
 effect keeps half the difference of its sides as a side signal (`Effect::side`, `Chain::setSide`) that `Mixer::process` adds only to outputs
 that are not mono. **Width at 0 makes no side signal and not one sample more is worked on; the two sides together are the mono effect to the
 last sample, so a mono output plays exactly what it plays at Width 0** (checks in the two effects' own files and part `mixer`).
+
+**The classic digital reverb** (27 Dec 2026, Tom's idea; `docs/effects.md`, "The classic digital reverb"; **not heard by Tom until he says so**):
+effect `classicverb` (`src/effects/classicverb/`), the late-70s studio unit's eight programs, split Bass/Mid decay with Cross(over), Treble, Depth (0 to 71),
+Diff, Mode Enh, Vintage (12-bit gain-ranged grit, 10 kHz top) and Freeze, built from public descriptions: **not the unit's code, and no maker's name or
+model number in the repository**. Last of `mixerFxChoices` (page button Classic). Programs only add at the end; ids never rename. The `room`
+reverb's sound is untouched; only its face changed (the cream remote is the classic one's now).
 
 **Split and Join** (27 Dec 2026, Tom's DI and amp blend for the bass; `docs/effects.md`, "Split and Join"): blocks `split`,
 `splitamp`, `join` (`src/effects/split/`) mark a DI side and an amp side inside one chain; `Chain::runBuilt` does the splitting

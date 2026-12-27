@@ -848,6 +848,65 @@ Setting ids of both: **never rename, only add at the end.** Their own checks are
 `hall/HallChecks.cpp` and `studiodelay/StudioDelayChecks.cpp`. Faces `f-hall` and `f-sdly`
 in `remote/gear.js`, footswitch pictures at the end of `tools/make_gear_art.py`.
 
+## The classic digital reverb (27 December 2026)
+
+Tom's idea, after hearing a pedal built on the plate sounds of the famous late-1970s studio digital reverb: copy that
+unit properly, with its programs and controls and a face like its remote. **Not heard by Tom until he says so.**
+
+**What it is and is not.** The unit's code was its maker's trade secret and was never published (the one plug-in that
+sounds exactly like it was given the real code under licence). So this is **not its code**. It is built the way the unit
+is known to have been built, from public sources: its own manual and later write-ups of it, and the tank design its
+designer let be published (a figure-of-eight of two halves, as Jon Dattorro wrote it down in 1997). It is "that unit's
+style, done properly", not a copy you could null against the original. Effect id `classicverb` (`src/effects/classicverb/`;
+no maker's name or model number anywhere in the repository: Tom's real name for it goes in his own `Gear names.txt`).
+
+**The unit's own manual is the guide** (Tom, 27 Dec 2026: an emulation uses the original's words, so its manual works
+as ours). The original owner's manual is online as a scanned PDF (its address is in the project's notes, not here,
+because the repository never names the maker or model); the licensed plug-in's manual covers the later programs. Section 2.2 of the original ("Parameters") explains every
+slider below under the same name and range. What the unit had that this does not: the four registers and SET / CALL /
+IMMEDIATE (our presets do that job), and Decay Optimization (button 8, a decay that changes with the input level).
+
+**The controls** (ids in brackets: never rename, only add at the end):
+
+- **Program** (`program`): Sm Hall B, Vocal Plate, Lg Hall B, Chamber, Perc Plate A, Sm Hall A, Room A, CD Plate A
+  (the manual's Small Concert Hall B, Vocal Plate, Large Concert Hall B, Acoustic Chamber, Percussion Plate A, Small
+  Concert Hall A, Room A and Constant Density Plate A), in the unit's own order (only add at the end; a Chorus program is not built yet, Tom to say if he wants it). Each sets the tank's
+  size, how dense the start is, how much it builds up, the top end going in, the wobble, and how gentle Treble is. The
+  knobs stay where they are when the program changes (the unit's IMMED held). A change fades the tail out over 20 ms and
+  starts a fresh one about 10 ms later, as the hall does. Chamber's density is fixed (Diff does nothing there) and Const
+  plate does not build up, as the manual says of the real ones.
+- **Bass** and **Mid** (`bass`, `mid`): the split decay, the unit's best-known feature. Each is a reverb time in real
+  seconds, 0.6 to 70 s (the unit's range): Bass for what is under **Cross** (the manual's Crossover, `xover`, 100 Hz to 10.9 kHz), Mid
+  for what is over it.
+- **Treble** (`treble`, the manual's Treble Decay, 100 Hz to 10.9 kHz as on the unit): where the highs start dying away
+  sooner. Low = dark. The unit ran at about 29.8 kHz, so its top setting was nearly no treble loss; the same warp is
+  used here (the frequency against the old unit's top of 14.9 kHz), so the top of the slider is open too.
+- **Depth** (`depth`, 0 to 71 as on the unit): how far away it sounds. 0 = the first smeared sound strong (close),
+  71 = only the tail.
+- **Pre-Dly** (the manual's Pre-Delay, `predelay`, 0 to 200 ms; glides, never clicks), **Diff** (`diff`: how dense the start is; the
+  manual's Diffusion), **Mode Enh** (`mod`: the manual's Mode Enhancement, button 7 on the unit, the slow movement in
+  the tail that stops it ringing; here an amount, 0 = off), **Mix** (`reverb`: the amount; the dry sound always passes
+  at full level), **HPF** (`lowcut`), **Width** (`width`: stereo exactly as the hall's, 0 = mono and no side signal).
+- **Vintage** (`vintage`, a switch, **on to start**): the old machine's grit. Its converters were 12 bits with gain
+  ranging and it heard nothing over about 10 kHz, so the sound into the tank and out of it is cut to 12 bits at its own
+  range and filtered at 10 kHz. Off = clean and as bright as the program is. (Tom to say: switch, or always on.)
+- **Freeze** (`freeze`, a switch; **not on the unit**, added for Tom's big electric washes): the tail is held for ever
+  and nothing new goes in (not even to the first sound). Let go, it dies away at the Bass and Mid times.
+
+Where it goes: any chain (the electric for the over-the-top sounds), and the mixer's four effect slots (the last of
+`mixerFxChoices`; the page's button is **Classic**), so it can be the vocal reverb or the room reverb. The plain room
+reverb (`room`) is untouched in sound; its face, which borrowed this unit's remote, is now a plain dark unit (Tom,
+27 Dec 2026: the old one could change or go).
+
+Its checks (`ClassicChecks.cpp`): Mid is the time in seconds in all eight programs; Bass and Mid ring apart round Xover;
+Treble darkens; the level at Mix 3 and 10; Mix 0 leaves the sound exactly as it was; Pre; Depth; Room denser than
+Large hall; a program change fades round the tail; Freeze holds, lets nothing in and lets go; Vintage takes the top off;
+Width's sides sum to the mono reverb to the last sample; everything at full stays under control.
+
+**Judging it.** Tom has never used the real unit. The best reference would be the licensed plug-in's trial on the laptop:
+test sounds through it, their responses compared with this one's, program by program. Until then it is tuned by the
+manual's descriptions and on Tom's own takes.
+
 ## Split and Join: a DI side and an amp side (27 December 2026)
 
 Tom's bass sound (round 6, file 5 of the listening pages): the bass goes two ways, a clean DI with a touch of chorus and

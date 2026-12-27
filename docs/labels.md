@@ -8,6 +8,16 @@ This page is the key. The older test steps in the README and the other guides we
 before the change and may still use a long name; look it up here. A set-up manual for a new
 user (the blank-slate starter) can be built from this page.
 
+## Copies of real gear: the original's own words
+
+Tom, 27 Dec 2026: an effect that copies a real piece of gear uses **the same words the original has on its panel**,
+even where a sound desk would say it another way, so that the original's own manual works as a guide to ours. Short
+forms are fine where the panel has no room (Mode Enh for Mode Enhancement), and the full word goes in this page. Only
+where the copy does something the original never could (Freeze, Width, a Mix knob on a unit that was only ever an
+echo return) does it use the desk words above. When building a copy, find the original's manual first and take the
+names and ranges from it; say in `docs/effects.md` where the manual is and what of the original was left out. The
+maker's name and model number still never go in the repository (`Gear names.txt` only).
+
 ## Words used everywhere
 
 | Label | Means |
@@ -123,7 +133,8 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Space**, **Size**, **Pre**, **Early**, **Low x**, **Diff** on the hall reverb | Space: Hall, Chamber or Church. Size: how big within it. Pre: pre-delay in ms. Early: how loud the first reflections are. Low x: how long the lows ring against the middle (1.5x = half as long again). Diff: how smooth the tail starts (diffusion). Mix is the amount of reverb. |
 | **Width** on the hall reverb and the studio delay | Stereo. 0 = mono. Up = the reverb different in each ear, the delay's repeats left, right, left. Heard on stereo outputs only; a mono output never changes with it. |
 | **Duck**, **Diff**, **Drive**, **Div** on the studio delay | Duck: how far the repeats are held down while you sing or play, in dB (0 = off). Diff: smears the repeats into a wash. Drive: saturation on the repeats. Div: the note value when Sync is on. HPF and LPF are inside the repeats. |
-| **Plate**, **Room**, **Spring**, **Digital**, **Tape**, **Analog**, **Hall**, **Studio** | The row of buttons on a mixer reverb's or delay's page: which kind it is. Digital, Tape, Analog and Studio are delays. |
+| **Program**, **Bass**, **Mid**, **Cross**, **Treble**, **Depth**, **Pre-Dly**, **Diff**, **Mode Enh**, **Vintage**, **Freeze** on the classic digital reverb | The unit's own words: its owner's manual, section 2.2, explains each one (`docs/effects.md`, "The classic digital reverb"). Program: which of its eight sounds, named as on the unit (Sm Hall B = Small Concert Hall B, CD Plate A = Constant Density Plate A). Bass and Mid: how long the reverb rings, in seconds, under and over Cross (the manual's Crossover, in Hz; its own panel says CROSS). Treble (the manual's Treble Decay): where the highs start dying away sooner (low = dark). Depth: how far away it sounds (0 close, 71 far, the unit's scale). Pre-Dly: the manual's Pre-Delay, in ms. Diff (Diffusion): how dense the start is. Mode Enh (Mode Enhancement): the slow movement in the tail. Vintage (a switch, on to start): the old machine's grit and 10 kHz top. Freeze (a switch, not on the unit): holds the tail for ever, nothing new goes in. Mix is the amount, HPF and Width as on the hall. |
+| **Plate**, **Room**, **Spring**, **Digital**, **Tape**, **Analog**, **Hall**, **Studio**, **Classic** | The row of buttons on a mixer reverb's or delay's page: which kind it is. Digital, Tape, Analog and Studio are delays; Classic is the classic digital reverb. |
 | **Harmony**, **Voice 2**, **Level 2** | The vocal harmony's first voice, its second voice and the second voice's level. |
 | **Reverberation Time**, **Input Filter**, **Equalizer**, **Blend**, **Pre Delay** | The plate's boxes: decay (the gauge with the red line, dragged up and down), the HPF, tone, and the pre-delay and mix. Its meter is only lit: the plate has no reading for it. |
 | **Treble** (the booster) | Its Bright setting, as a white booster pedal prints it. **Gain** is the boost. |
