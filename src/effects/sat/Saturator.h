@@ -53,7 +53,7 @@ private:
         bool lowOn = false, thumpOn = false, tiltOn = false, highOn = false, steep = false, dcOn = false, dynOn = false;
         int type = 0, flav = 1;
         float lowIn = 0.0f, highIn = 0.0f;
-        double in = 1.0, out = 1.0, mix = 1.0, dyn = 0.0, foldK = 1.0, vf = 1.0, knee = 2.5;
+        double in = 1.0, punishUp = 1.0, out = 1.0, mix = 1.0, dyn = 0.0, foldK = 1.0, vf = 1.0, knee = 2.5;
         std::array<double, maxChannels> fast {}, slow {};
 
         double shape (double u) const noexcept;
