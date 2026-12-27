@@ -272,6 +272,7 @@ for an effect or an output), then the button down the left that holds the contro
 | **FOH MUTED** (red chip, every screen) | The FOH mute is on. A tap unmutes |
 | **Mute in** (Mixer, beside Banks) | Mute inputs: every microphone, instrument and the stomp, for a set break. Red while on. Never the break music or Bluetooth |
 | **INPUTS MUTED** (top of every screen, red) | Mute inputs is on. Tap it to bring the inputs back |
+| **REC MIX ON MAIN** (top of every screen, amber) | Hear is on: the main speakers are playing the recording mix in place of the main mix. Tap it to put the main mix back |
 | **MIXER SILENCED · RESET** (top of every screen, red) | The mixer turned itself off because its main mix howled (a loop). Find the loop, then tap it |
 | **Banks** (Mixer, beside Presets) | Your own fader banks: make, change or remove a page of the faders you choose. Saved with the act. |
 | **Edit bank** (Mixer, above the faders of one of your banks) | Change that bank's name and faders |

@@ -105,7 +105,9 @@ the live balance does not.
   fader (never louder than the room was set), with none of the main's own EQ or limiter on it,
   mono when the main mix is mono. Monitors, in-ears, fills, the files and the phone feed are
   untouched. It is never saved: every start is off. The top of the page says **On main** while it
-  is on, and the report says so.
+  is on, and the report says so. Since 28 Dec 2026 every screen also shows an amber chip,
+  **REC MIX ON MAIN**, for as long as it is on, so it can not be left on unseen before a gig;
+  a tap on the chip puts the main mix back.
 - **Level:** the whole recording mix into its file. On the screen it is one big knob, like the
   volume knob of a hi-fi amplifier. Drag it up or down, or just turn the board's Adjust knob:
   the big knob is picked for it as soon as the Level page opens.

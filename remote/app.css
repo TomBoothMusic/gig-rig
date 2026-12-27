@@ -1667,6 +1667,8 @@ html.rail .clock { font-size: 18px; }
 .btn.mute-in { font-weight: 700; }
 .btn.mute-in.on { background: var(--bad); border-color: var(--bad); color: #fff; }
 .tag.in-mute { cursor: pointer; font-weight: 700; color: #fff; background: var(--bad); }
+/* Hear left on (28 Dec 2026): amber, the main speakers are playing the recording mix. */
+.tag.hear-rec { cursor: pointer; font-weight: 700; color: #1a1205; background: #f2a93b; }
 
 /* ---- brightness (5 Dec 2026, docs/brightness.md): the chip in the top bar, the Rig screen's card, and the black sheet the board's own page darkens itself with ---- */
 .dim-chip { flex: none; font-size: 13px; padding: 4px 10px; min-width: 52px; text-align: center; }

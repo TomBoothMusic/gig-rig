@@ -1026,6 +1026,10 @@ function frame()
     // The FOH mute (live "fohMute", 10 Dec 2026): a red chip on every screen while everything to the audience is muted. A tap brings it back.
     const fohMute = h ('button', { class: 'tag warn-chip bad in-mute', hidden: true, title: 'The main mix and the fills are muted, break music too. Tap to bring them back.',
                                    onclick: () => GR.send ({ op: 'mix.foh', key: 'mute', value: false }).then (() => GR.render()) }, 'FOH MUTED');
+    // Hear (live "hear", 28 Dec 2026): an amber chip on every screen while the main speakers play the recording mix in place of
+    // the main mix. It is a switch for a listen at home, and nothing but the Record screen's own page said it was on. A tap puts the main mix back.
+    const hearRec = h ('button', { class: 'tag warn-chip hear-rec', hidden: true, title: 'The main speakers are playing the recording mix, not the main mix (Hear, on the Record screen). Tap to put the main mix back.',
+                                   onclick: () => GR.send ({ op: 'rec.set', key: 'hear', value: false }).then (() => GR.render()) }, 'REC MIX ON MAIN');
     // Gig mode (18 Dec 2026): a quiet chip on every screen while set-ups cannot be changed. A tap opens the Rig screen, where it is switched.
     const gig = h ('button', { class: 'tag gig-chip', hidden: true, title: 'Gig mode: set-ups cannot be changed. Switch it on the Rig screen.', onclick: () => GR.go ('rig', true) }, 'GIG');
     // The battery (live "bat", 25 Dec 2026: docs/brightness.md, "The battery"): shown only while the controller says there is
@@ -1037,7 +1041,7 @@ function frame()
     app.replaceChildren (
         h ('header', { class: 'top' },
             h ('div', { class: 'top-left' }, dot, song),
-            h ('div', { class: 'top-right' }, howl, inMute, fohMute, warn, gig, adjRead, tempo, beat, bat, dim, clock, GR.demo ? h ('button', { class: 'tag demo' + (GR.offline ? ' offline' : ''), onclick: () => GR.go ('rig') }, 'DEMO') : null)),
+            h ('div', { class: 'top-right' }, howl, inMute, fohMute, hearRec, warn, gig, adjRead, tempo, beat, bat, dim, clock, GR.demo ? h ('button', { class: 'tag demo' + (GR.offline ? ' offline' : ''), onclick: () => GR.go ('rig') }, 'DEMO') : null)),
         h ('div', { id: 'banner', class: 'banner', hidden: true }),
         h ('main', { id: 'main' }),
         h ('nav', { class: 'tabs', 'aria-label': 'Screens' }, tabs.filter ((t) => ! (GR.board && t.id === 'book')).map ((t) =>
@@ -1046,7 +1050,7 @@ function frame()
         h ('div', { id: 'sheets' }),
         h ('div', { id: 'toast', class: 'toast', role: 'status' }));
 
-    liveHead = { beat, tempo, song, dot, beats: 0, clock, warn, inMute, fohMute, howl, gig, warnText: '', warnLevel: 0, dim, dimWord: '', bat, batLevel: 0 };
+    liveHead = { beat, tempo, song, dot, beats: 0, clock, warn, inMute, fohMute, hearRec, howl, gig, warnText: '', warnLevel: 0, dim, dimWord: '', bat, batLevel: 0 };
 }
 
 // A screen's own pages (a switch, a strip, an effect, a recording) live in these. A tap on a screen's tile or button opens
@@ -1400,6 +1404,7 @@ function liveTick()
     if (liveHead.clock.textContent !== (l.clk || '')) liveHead.clock.textContent = l.clk || '';
     liveHead.inMute.hidden = ! l.inMute;
     liveHead.fohMute.hidden = ! l.fohMute;
+    liveHead.hearRec.hidden = ! l.hear;
     liveHead.howl.hidden = ! l.howl;
     const w = l.warn || { lv: 0 };
     liveHead.warn.hidden = ! w.lv;
