@@ -14,7 +14,7 @@ namespace gigrig::fx
     drive, so it sets which part of the sound is driven hardest), Low Cut before the drive with Thump (a bump at the cut,
     like a tape head), High Cut after it (Steep: 30 dB an octave in place of 6), Dyn (+ puts the punch back,
     - thickens), Mix and Out. Auto keeps the level steady as Drive goes up; Punish adds 20 dB
-    of drive to every band. The names and ranges follow Decapitator's manual where it has the control.
+    of drive to every band. The names and ranges follow the manuals of the plug-ins it was studied from (docs/effects.md, "The saturator").
 
     Types (only add at the end, the number is saved): Tape, Tube, Trans (transformer), Solid (solid-state), Diode,
     Master (the gentle one for a mix bus) and Fold (the one wild type: a wave folder, Tom's "something wacky").

@@ -1145,8 +1145,9 @@ Rules its checks hold (`satChecks` in `Saturator.cpp`; run them alone with `GIGR
   48 kHz fallback, Fold and hard Diode settings on bright sound can fold harmonics back down. High Cut tames it.
 - Type and flavour numbers, and every id, are saved: never rename or renumber, only add at the end.
 
-Where the ideas came from: the band layout and per-band Drive, Tone, Dynamics, Mix and Level from FabFilter Saturn 2;
-Low Cut and Tone before the drive, High Cut after it, Steep, Thump, Punish and Auto from Soundtoys Decapitator (whose
-five styles are a tape preamp, two transistor desk channels and a triode and a pentode valve: our Tube and Solid
-flavours follow those descriptions); Dyn and the drive meter from Softube Harmonics; Master Soft's curve from the
-open-source Airwindows saturators. No maker's name is in the code or on a face.
+Where the ideas came from: the manuals of the four saturation plug-ins on Tom's list (the list and the links are in
+the project's memory, not here: no maker's name goes in the repository). From them come the band layout with each
+band's own Drive, Tone, Dynamics, Mix and Level; Low Cut and Tone before the drive and High Cut after it; Steep,
+Thump, Punish and Auto; Dyn and the drive meter. The Tube and Solid flavours follow one manual's descriptions of its
+styles (a tape preamp, two transistor desk channels, a triode and a pentode valve). Master Soft's curve is the
+"spiral" of the open-source (MIT) Airwindows saturators.
