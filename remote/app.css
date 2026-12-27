@@ -2344,3 +2344,4 @@ button.lane-tag { min-height: 0; }
 .gf-fhead .gf-panel .gf-rows { flex: 0 1 auto; }
 .gf-fcab { aspect-ratio: 1 / .75; }
 .gf-fhead { width: 86%; }
+.fork-y { top: calc(25% - 2.5px); bottom: calc(25% - 2.5px); }
