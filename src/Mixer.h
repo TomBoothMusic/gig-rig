@@ -245,9 +245,9 @@ struct MixChannelSetup
 
 struct MixFxSetup
 {
-    juce::String name;
+    juce::String name;                  // Tom's own name for the slot ("FX 1" until he gives one); saved with the act
     bool on = true;
-    fx::ChainModel effect;              // one reverb or delay from the effects list
+    fx::ChainModel effect;              // one reverb or delay from the effects list (any of mixerFxChoices)
     float lowCutHz = 20.0f, highCutHz = 20000.0f;   // on the wet sound only
     float returnDb = 0.0f;              // into the main mix
     std::array<float, numMixMonitors> monDb { mixOffDb, mixOffDb };
@@ -257,6 +257,10 @@ struct MixFxSetup
     // stand on its own"; the page marks it Pre). Until that day it was this much louder or quieter than the return: a file with only
     // the old "reclevel=" line reads as that line plus the return (act key "recfx=", never rename).
     float recDb = 0.0f;
+    /** The colour the screens draw this slot in (Tom, 28 Dec 2026, as a channel's): -1 = none of its own (the colour its name
+        gives it, as before, or the screens' plain one); else an index into channelColourWords. Looks only: it changes nothing
+        that is heard. Saved with the act, key colour= in [fx N], written only once picked. */
+    int colour = -1;
 };
 
 /** MixOutputSetup::rigSocket: this output's socket on the rig was never chosen, so it is where it was before 9 Dec 2026
@@ -372,8 +376,13 @@ fx::ChainModel defaultRecordModel();
 juce::String recordPointName (RecordPoint);
 /** "none", "raw", "effects", "looper", "processed": a record point as preset files and the remote screen say it. Never rename one. */
 const char* recordWord (RecordPoint);
-/** The effects a mixer effect slot may hold (ids from the effects list). */
+/** The effects a mixer effect slot may hold (ids from the effects list): every studio reverb, then every delay, then those
+    no longer offered that an older act or song may still hold there (the spring reverb). Made from the effects list itself
+    (fx::EffectType::mixerSlot), so a new reverb or delay is on it with nothing changed here. */
 const std::vector<std::string>& mixerFxChoices();
+/** "Reverb" or "Delay" for an effect a slot may hold (the heading it is picked under), "Kept" for one a slot may hold
+    but the page does not offer, empty for any other. */
+juce::String mixerFxGroup (const std::string& type);
 juce::String mixOutputName (int output);
 /** The six output sockets as the finished rig has them (Tom, 7 Dec 2026, the Scarlett 18i16): Out 1, Out 2, Out 3, Out 4,
     and the two stereo in-ear sockets, which are the interface's two headphone outputs: IEM 1 L, IEM 1 R, IEM 2 L, IEM 2 R.

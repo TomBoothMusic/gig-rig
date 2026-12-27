@@ -18,6 +18,11 @@ echo return) does it use the desk words above. When building a copy, find the or
 names and ranges from it; say in `docs/effects.md` where the manual is and what of the original was left out. The
 maker's name and model number still never go in the repository (`Gear names.txt` only).
 
+**What the copy adds goes under the face** (Tom, 27 Dec 2026, first on the compressors): a control the original never had
+(our SC HPF, a Mix knob, Attack and Release on a unit whose own timing was fixed, the channel compressor's Key) is not
+squeezed onto the copy's panel. It sits as a plain knob on a dark strip under the face (`add` in a `FACES` entry,
+`remote/gear.js`), so the face stays the original's own and the strip shows at a glance what is ours.
+
 ## Words used everywhere
 
 | Label | Means |
@@ -102,7 +107,10 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Meter: GR, OFF** | The peak limiter's in/out switch, as that unit has it: GR is in (the meter shows gain reduction), OFF is out. |
 | **Engage** | The source enhancer's in/out button. |
 | **Time Constant** | The source enhancer's Time, as a stepped switch (A to F, fast to slow). |
-| **SC HPF** | On every compressor's face: its side-chain high-pass. Bass below it does not make it compress. Fully down is Off. |
+| **SC HPF** | On the strip under three compressors (peak limiter, levelling amplifier, channel compressor): their side-chain high-pass. Bass below it does not make it compress. Fully down is Off. |
+| **HPF** (bus compressor) | The same side-chain high-pass, on the bus compressor's face under its original's own word: that unit has it on its panel. |
+| **Below**, **Above** | The channel compressor's two lamps over Threshold: Above lights while it is turning the sound down. |
+| **Meter: Input, Output, Gain Change** | The channel compressor's meter buttons as its panel has them. Ours always shows the gain change, so that one stays pressed. |
 | **Attack ms**, **Release s** | The bus compressor's stepped switches, in milliseconds and seconds. |
 | **LF**, **HF** | The Channel EQ's low and high bands. |
 | **Reverb Time** | The plate's needle: it shows the Decay setting, not a sound. |
@@ -135,7 +143,8 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Duck**, **Diff**, **Drive**, **Div** on the studio delay | Duck: how far the repeats are held down while you sing or play, in dB (0 = off). Diff: smears the repeats into a wash. Drive: saturation on the repeats. Div: the note value when Sync is on. HPF and LPF are inside the repeats. |
 | **Program**, **Bass**, **Mid**, **Cross**, **Treble**, **Depth**, **Pre-Dly**, **Diff**, **Mode Enh**, **Decay Opt**, **Vintage**, **Freeze** on the classic digital reverb | The unit's own words: its owner's manual, section 2.2, explains each one (`docs/effects.md`, "The classic digital reverb"). Program: which of its eight sounds, named as on the unit (Sm Hall B = Small Concert Hall B, CD Plate A = Constant Density Plate A). Bass and Mid: how long the reverb rings, in seconds, under and over Cross (the manual's Crossover, in Hz; its own panel says CROSS). Treble (the manual's Treble Decay): where the highs start dying away sooner (low = dark). Depth: how far away it sounds (0 close, 71 far, the unit's scale). Pre-Dly: the manual's Pre-Delay, in ms. Diff (Diffusion): how dense the start is. Mode Enh (Mode Enhancement): the slow movement in the tail. Decay Opt (the manual's Decay Optimization, a switch, on to start): the tail rings shorter while you play and in full when you stop. Vintage (a switch, on to start): the old machine's grit and 10 kHz top. Freeze (a switch, not on the unit): holds the tail for ever, nothing new goes in. Mix is the amount, HPF and Width as on the hall. |
 | **Mod**, **Pan Mod**, **Dyn Mod**, **Waveform** (SINE, RAND, ENV, TRIG), **Speed**, **Depth**, **Reverse**, **Delay** (in Pan), **High**, **Low**, **F.Back Inv** on the dynamic digital delay | The unit's own words: its owner's manual, sections 3.7 to 3.9 and 5.2 to 5.7, explains each one (`docs/effects.md`, "The dynamic digital delay"). Three things can be modulated, each with its own Waveform, Speed and Depth: the delay time (Mod: chorus, flanger), the echo's place (Pan Mod) and the echo's level (Dyn Mod: on TRIG the echo ducks while you play and comes up in the gaps; Reverse makes it a gate). High and Low are filters on the repeats only. Ours, not the unit's: Sync, Div, Mix, Thresh. |
-| **Plate**, **Room**, **Spring**, **Digital**, **Tape**, **Analog**, **Hall**, **Studio**, **Classic** | The row of buttons on a mixer reverb's or delay's page: which kind it is. Digital, Tape, Analog and Studio are delays; Classic is the classic digital reverb. |
+| **Type** (a mixer effect slot's page), with **Reverbs** and **Delays** | The drop-down that picks which reverb or delay the slot holds (28 Dec 2026; it was a row of buttons: Plate, Room, Spring, Digital, Tape, Analog, Hall, Studio). The names in it are the effects' own, without the word reverb or delay. |
+| **FX 1** to **FX 4** | The mixer's four effect slots as a fresh rig names them. **Name** and **Colour** under a slot's effect rename and colour it; both are saved with the act. |
 | **Harmony**, **Voice 2**, **Level 2** | The vocal harmony's first voice, its second voice and the second voice's level. |
 | **Reverberation Time**, **Input Filter**, **Equalizer**, **Blend**, **Pre Delay** | The plate's boxes: decay (the gauge with the red line, dragged up and down), the HPF, tone, and the pre-delay and mix. Its meter is only lit: the plate has no reading for it. |
 | **Treble** (the booster) | Its Bright setting, as a white booster pedal prints it. **Gain** is the boost. |

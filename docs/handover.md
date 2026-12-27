@@ -569,9 +569,14 @@ the same length, nothing lost, no new slow blocks). Still owed: an amp capture (
 real files (recordings library, backup), and a soundcheck's jumps. The songs part run alone used to fail its amp switch check
 (it leaned on the amp models folder the effects part left behind); it now sets its own up.
 
+**28 Dec 2026 (the mixer's effect slots, unseen by Tom):** the four mixer effects are plain slots, FX 1 to FX 4, each with
+Tom's own name and colour (the act's) and a flat EQ to start; the Type drop-down lists every reverb and delay, and **a new
+reverb or delay gets on that list by ending its line in `src/effects/Registry.cpp` with "Reverb" or "Delay"**, nothing else.
+Song files that name a slot by its old name still find it; the rig now writes `fx N`. `docs/mixer.md`, "The effect slots".
+
 **18 Dec 2026 (dynamic EQ, the hall reverb and the studio delay, unheard):** each bell of the mixer EQ has Thresh, Range,
 Att, Rel and Ratio (Range 0 = the plain band, sample for sample); two new effects, `hall` and `studiodelay`, are choices for
-the mixer's four effects, picked by a row of buttons on the effect's page (`mix.fx` key `type`). All off until Tom moves or
+the mixer's four effects, picked on the effect's page (`mix.fx` key `type`; a drop-down since 28 Dec 2026). All off until Tom moves or
 picks them. Owed: his ears on all three at the end of his test run. The W1's load is measured (build 587): a hall and a studio
 delay at full Width with six dynamic bells cost about 1.2% of a block.
 Second round the same day (Tom: a moving line for the dynamic bands, stereo reverbs and delays): the curve draws an amber line

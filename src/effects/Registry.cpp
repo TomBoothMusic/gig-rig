@@ -83,7 +83,8 @@ void splitChecks (const Check&);
 
 const std::vector<EffectType>& effectTypes()
 {
-    // One line per effect. The order is the order on screen.
+    // One line per effect. The order is the order on screen. A studio reverb or delay ends its line with "Reverb" or "Delay"
+    // (EffectType::mixerSlot), which is what puts it on the list of a mixer effect slot ("Kept": once on it, still loads).
     static const std::vector<EffectType> list {
         { "ts",       "Tube Screamer style", "Drive", "Mid-hump overdrive with a tight low end (TS808 / TS9).",
           [] { return std::make_unique<TubeScreamer>(); }, tubeScreamerChecks },
@@ -106,13 +107,13 @@ const std::vector<EffectType>& effectTypes()
         { "amp",      "Amp model (NAM)",     "Amp",   "An amp and its cab from a capture: Tom's Dream '65 settings, or any .nam model in Documents\\GigRig\\Amp models.",
           [] { return std::make_unique<NamAmp>(); }, ampChecks },
         { "analogdelay",  "Analog delay",          "Time", "Short, warm bucket-brigade echo for slapback: each repeat darker and a little dirty. Not synced (DM-2 / Carbon Copy).",
-          [] { return std::make_unique<AnalogDelay>(); }, [] (const Check& c) { delayChecks ("analogdelay", c); } },
+          [] { return std::make_unique<AnalogDelay>(); }, [] (const Check& c) { delayChecks ("analogdelay", c); }, "Delay" },
         { "digitaldelay", "Digital delay",         "Time", "Clean echo with a touch of chorus on the repeats; follows the song's tempo in note values, or its own time.",
-          [] { return std::make_unique<DigitalDelay>(); }, [] (const Check& c) { delayChecks ("digitaldelay", c); } },
+          [] { return std::make_unique<DigitalDelay>(); }, [] (const Check& c) { delayChecks ("digitaldelay", c); }, "Kept" },      // off the mixer's list since the dynamic digital delay (Tom, 28 Dec 2026); older acts and songs with it in a slot still load
         { "tapedelay",    "Tape delay",            "Time", "Tape echo (Space Echo / Echoplex): wow, flutter and darkening, saturating repeats. Lovely on vocals.",
-          [] { return std::make_unique<TapeDelay>(); }, [] (const Check& c) { delayChecks ("tapedelay", c); } },
+          [] { return std::make_unique<TapeDelay>(); }, [] (const Check& c) { delayChecks ("tapedelay", c); }, "Delay" },
         { "spring",       "Spring reverb",         "Time", "Two-spring tank like a Fender Deluxe Reverb's, with the drip. Put it after the amp.",
-          [] { return std::make_unique<SpringReverb>(); }, springChecks },
+          [] { return std::make_unique<SpringReverb>(); }, springChecks, "Kept" },      // in the chains only (Tom, 28 Dec 2026); older acts and songs with it in a mixer slot still load
         { "tremolo",      "Tremolo",               "Modulation", "The amp's pulsing volume (the Dream calls it vibrato): speed, intensity and a smooth-to-choppy shape. After the amp.",
           [] { return std::make_unique<Tremolo>(); }, tremoloChecks },
         { "vibrato",      "Vibrato",               "Modulation", "True pitch vibrato (VB-2 style): only the wobbled sound comes out.",
@@ -124,9 +125,9 @@ const std::vector<EffectType>& effectTypes()
         { "univibe",      "Uni-Vibe",              "Modulation", "The swirling, throbbing phase sound of a Uni-Vibe (rotary-speaker style), with its lopsided lamp pulse. Chorus or Vibrato.",
           [] { return std::make_unique<UniVibe>(); }, [] (const Check& c) { sweepChecks ("univibe", c); } },
         { "plate",        "Plate reverb",          "Time", "Bright, smooth studio plate for the voice. A simple one to try now; its home will be the mixer.",
-          [] { return std::make_unique<PlateReverb>(); }, [] (const Check& c) { reverbChecks ("plate", c); } },
+          [] { return std::make_unique<PlateReverb>(); }, [] (const Check& c) { reverbChecks ("plate", c); }, "Reverb" },
         { "room",         "Room reverb",           "Time", "Small room, room or hall around an acoustic guitar or a voice. A simple one to try now; its home will be the mixer.",
-          [] { return std::make_unique<RoomReverb>(); }, [] (const Check& c) { reverbChecks ("room", c); } },
+          [] { return std::make_unique<RoomReverb>(); }, [] (const Check& c) { reverbChecks ("room", c); }, "Reverb" },
         { "peq",          "Channel EQ",            "Utility", "Mixer-style EQ: low cut, high cut, low and high shelves and two sweepable mid bands. For the acoustic's boost-and-EQ sounds and the voice.",
           [] { return std::make_unique<ChannelEq>(); }, channelEqChecks },
         { "body",         "Acoustic body",         "Acoustic", "Makes a pickup sound more like the guitar's wooden body and less like a quack (BodyRez style): one Body knob and a phase flip for feedback.",
@@ -159,15 +160,15 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<NoiseSnare>(); }, noiseSnareChecks },
         // The fuller reverb and delay (Tom's wanted-later list, 18 Dec 2026): made for the mixer's four effect slots.
         { "hall",        "Hall reverb",   "Time", "The full studio reverb: early reflections, a dense wobbling tail, its own low and high decay. Hall, Chamber or Church, any size. Best in the mixer.",
-          [] { return std::make_unique<HallReverb>(); }, hallChecks },
+          [] { return std::make_unique<HallReverb>(); }, hallChecks, "Reverb" },
         { "studiodelay", "Studio delay",  "Time", "A vocal delay the studio way: filters and drive inside the repeats, Diff to smear them, Duck to keep them out of the words. Best in the mixer.",
-          [] { return std::make_unique<StudioDelay>(); }, studioDelayChecks },
+          [] { return std::make_unique<StudioDelay>(); }, studioDelayChecks, "Delay" },
         // The classic digital reverb (Tom's idea, 27 Dec 2026): the 1978 studio unit's programs and split decay, for the mixer and any chain.
         { "classicverb", "Classic digital reverb", "Time", "The classic late-70s studio digital reverb: eight programs (halls, plates, chamber, room), Bass and Mid decay split at Xover, Treble decay, Depth, Diff, Mod. Vintage: the old machine's grit. Freeze holds the tail for big guitar washes.",
-          [] { return std::make_unique<ClassicReverb>(); }, classicReverbChecks },
+          [] { return std::make_unique<ClassicReverb>(); }, classicReverbChecks, "Reverb" },
         // The delays from Tom's table (28 Dec 2026): each a copy of one well-known unit, with that unit's own control names.
         { "dyndelay",    "Dynamic digital delay", "Time", "The studio rack delay of the 1980s: a clean echo that ducks under the playing and comes up in the gaps, pans from side to side, and sweeps into chorus and flanger. Mixer or guitar chain.",
-          [] { return std::make_unique<DynDelay>(); }, dynDelayChecks },
+          [] { return std::make_unique<DynDelay>(); }, dynDelayChecks, "Delay" },
         // Split and Join (27 Dec 2026, Tom's DI and amp blend): three blocks that mark two sides of a chain.
         { "split",    "Split (DI side)", "Utility", "Starts two sides: the effects after it, up to Amp side, are the DI side. Join blends them back.",
           [] { return std::make_unique<SplitStart>(); }, {} },
