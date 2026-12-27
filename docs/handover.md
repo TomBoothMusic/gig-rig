@@ -432,6 +432,8 @@ No pull request was open when this was written.
 
 ### Start here (24 Dec 2026)
 
+**28 Dec 2026: the saturator** (`sat`, `docs/effects.md`, "The saturator") took the tape block's place on the outputs. Owed: Tom's ears on every type; its faces are a first pass.
+
 **Where the project stands.** The software is built as far as it can be without Tom's hands. Everything he asked
 for up to 24 Dec is merged and self-tested, and whatever needs no ears was checked on the W1 with the Scarlett.
 **The Newhaven main screen arrived on 23 Dec and works on the W1** (picture and touch turned, page on it, a real

@@ -555,6 +555,13 @@ Diff, Mode Enh, Decay Opt (the manual's Decay Optimization: shorter tail while p
 model number in the repository**. Last of `mixerFxChoices` (page button Classic). Programs only add at the end; ids never rename. The `room`
 reverb's sound is untouched; only its face changed (the cream remote is the classic one's now).
 
+**The saturator** (28 Dec 2026, Tom: one effect with many kinds of saturation, not one copied box; `docs/effects.md`, "The saturator"; **not heard by Tom until he says so**):
+effect `sat` (`src/effects/sat/`), up to three bands (`bands`, `xlo`, `xhi`), each with a Type (Tape, Tube, Trans, Solid, Diode, Master, Fold: **only add at the end**) and three
+flavours, Drive, Tone, Low Cut + Thump, High Cut + Steep, Dyn, Mix, Out; Punish, Auto, Output for the unit. **It took `tape`'s place on every output** (`outTape` is its slot;
+`conform` in `Mixer.cpp` moves an older file's tape settings into band 1; `tape` is still made, not offered). **One band of Tape at its starting knobs is the old tape block, sample
+for sample; it adds no delay** (checks). The page draws a face per Type for the band picked on the band bar (`satLook`, `satFace`, `satBar` in `remote/gear.js`; flavour names
+`GR.satFlavours`). One effect's checks alone: `GIGRIG_SELFTEST_ONLY=effect:<id>`. Ids: never rename.
+
 **Split and Join** (27 Dec 2026, Tom's DI and amp blend for the bass; `docs/effects.md`, "Split and Join"): blocks `split`,
 `splitamp`, `join` (`src/effects/split/`) mark a DI side and an amp side inside one chain; `Chain::runBuilt` does the splitting
 (`Effect::lane`, `Effect::joinWith`), Join lines both sides' delays up and blends (`blend`, `align`). **No Split in a chain changes

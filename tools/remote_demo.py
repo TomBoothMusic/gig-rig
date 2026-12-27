@@ -133,6 +133,17 @@ def top_up(base):
     except KeyError:
         pass
 
+    # A block the app has swapped in an output's chain (28 Dec 2026: the tape machine became the saturator) follows the
+    # app: same place in the chain, the app's own starting settings.
+    try:
+        for have, new in zip(data["state"]["mixer"]["outputs"], real["mixer"]["outputs"]):
+            for i, block in enumerate(new["chain"]):
+                if i < len(have["chain"]) and have["chain"][i]["type"] != block["type"]:
+                    added.append(f"mixer output block {have['chain'][i]['type']} -> {block['type']}")
+                    have["chain"][i] = block
+    except KeyError:
+        pass
+
     # An effect whose description changed in the app (a setting gained, a range widened) is described afresh.
     refreshed = []
     for kind, facts in ask(base, "/api/state")["s"]["types"].items():

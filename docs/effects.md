@@ -281,6 +281,7 @@ in the Effects tab too. None adds delay.
 | `warmth` | `src/effects/warmth/` | Valve-desk colour with the loudness held steady as Drive rises | `drive`, `colour`, `level`, `mix` |
 | `enhancer` | `src/effects/enhancer/` | Source enhancer in the style of the Portico 5045: turns a microphone down by a set depth between phrases, never shut | `threshold`, `depth`, `time` (A to F), `mode` (RMS, Peak) |
 | `tape` | `src/effects/tape/` | Tape machine: soft squeeze on peaks, head bump, softer top | `drive`, `speed` (7.5, 15, 30), `level` |
+| `sat` | `src/effects/sat/` | The saturator: seven kinds of analog saturation on up to three bands (see "The saturator") | `bands`, `xlo`, `xhi`, `punish`, `auto`, `level`, then per band `bNtype`, `bNflav`, `bNdrive`, `bNtone`, `bNlow`, `bNthump`, `bNhigh`, `bNsteep`, `bNdyn`, `bNmix`, `bNout` |
 | `buscomp` | `src/effects/buscomp/` | Desk-style bus compressor | `threshold`, `ratio`, `attack`, `release`, `makeup`, `listencut`, `mix` |
 
 **Every compressor has `listencut`** (label SC HPF, 4 Dec 2026): a 12 dB an octave low cut on what it
@@ -1101,3 +1102,51 @@ int main()
     return fails != 0;
 }
 ```
+
+## The saturator
+
+Built 28 December 2026 (Tom's direction of 27 December: saturation is a quality of analog gear, not one box, so one
+effect with many kinds, studied from the best plug-ins of the kind). **Not heard by Tom until he says so.** Effect
+`sat`, `src/effects/sat/`. It took the place of the plain `tape` block on the mixer's outputs; `tape` is still made for
+an older chain or preset that names it, but is no longer offered.
+
+- **Bands** 1, 2 or 3, split at **X-Over 1** (40 Hz to 1 kHz) and **X-Over 2** (1 to 12 kHz). On the page the bar over
+  the face shows each band as a coloured block with its Type and Drive: tap a block to see that band's face, drag a
+  split line (or turn its X-Over knob) to move it. With one band there is no split at all.
+- Each band has a **Type** and one of three flavours:
+
+| Type | What it is | Flavours |
+| --- | --- | --- |
+| Tape | Highs squashed first, the head's bass bump, a softer top | 7.5, 15, 30 (tape speed) |
+| Tube | A valve stage | Smooth (the smoothest), Triode (adds the octave: warm), Pentode (adds the twelfth: firmer) |
+| Trans | Transformer iron: the lows saturate first | Clean, Iron, Heavy |
+| Solid | Transistor desk channels | Desk (full low, airy top), Ge (germanium: weighty, focused mids), Si (clean, then firm) |
+| Diode | Diode clipping | Si, Ge (sooner and softer), LED (more room, then hard) |
+| Master | The gentle one for a whole mix | Soft, Even, Odd |
+| Fold | The one wild type: past the top the wave folds back on itself | Soft, Hard, Wild |
+
+- Each band's knobs, named and ranged as the plug-in manuals have them: **Drive** 0 to 10; **Tone** Dark to Bright, a
+  gentle tilt BEFORE the drive, so it chooses which part of the sound is driven hardest; **Low Cut** 20 Hz (off) to
+  1 kHz, before the drive, with **Thump**, a bump at the cut like a tape head's; **High Cut** 1 to 20 kHz (off), AFTER
+  the drive, to take fizz off, with **Steep** (30 dB an octave in place of 6); **Dyn**, to the right it puts a hit's
+  punch back after the drive, to the left it thickens; **Mix**; **Out**.
+- For the whole unit: **Punish** (20 dB more drive on every band), **Auto** (on to start: the level stays put as Drive
+  goes up; off, Drive makes it louder, as on hardware) and **Output**.
+- The meter shows how hard band 1's drive is squashing.
+
+Rules its checks hold (`satChecks` in `Saturator.cpp`; run them alone with `GIGRIG_SELFTEST_ONLY=effect:sat`):
+
+- **One band of Tape with every other knob where it starts is the old `tape` block, sample for sample.** That is how
+  an older venue or act keeps its sound: `conform` in `Mixer.cpp` moves a file's `tape` settings into band 1
+  (drive, speed as the flavour, level as Out).
+- Three bands with nothing driven add back to the sound at its own level; one band with Mix at 0 is the sound exactly
+  as it went in; every type and flavour passes a quiet sound clean at its own level and adds harmonics to a loud one.
+- It adds no delay (nothing in the mixer may), so it does not oversample. The rig's 96 kHz gives it room; at the
+  48 kHz fallback, Fold and hard Diode settings on bright sound can fold harmonics back down. High Cut tames it.
+- Type and flavour numbers, and every id, are saved: never rename or renumber, only add at the end.
+
+Where the ideas came from: the band layout and per-band Drive, Tone, Dynamics, Mix and Level from FabFilter Saturn 2;
+Low Cut and Tone before the drive, High Cut after it, Steep, Thump, Punish and Auto from Soundtoys Decapitator (whose
+five styles are a tape preamp, two transistor desk channels and a triode and a pentode valve: our Tube and Solid
+flavours follow those descriptions); Dyn and the drive meter from Softube Harmonics; Master Soft's curve from the
+open-source Airwindows saturators. No maker's name is in the code or on a face.

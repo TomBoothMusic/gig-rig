@@ -523,16 +523,19 @@ GR.satFlavours = { Tape: ['7.5', '15', '30'], Tube: ['Smooth', 'Triode', 'Pentod
                    Diode: ['Si', 'Ge', 'LED'], Master: ['Soft', 'Even', 'Odd'], Fold: ['Soft', 'Hard', 'Wild'] };
 const satLook = (cls, knob, title, sub, win, deco) =>
 {
-    const flav = (c) => (GR.satFlavours[title === 'TAPE' ? 'Tape' : GR.satTypes.find ((t) => title.indexOf (t.toUpperCase()) === 0) || 'Tape'] || ['A', 'B', 'C'])['ABC'.indexOf (c)] || c;
-    const top = [K ('bands', 'S', 'Bands', { w: 'btns' }), K ('xlo', 'S', 'X-Over 1'), K ('xhi', 'S', 'X-Over 2'), K ('punish', 'S', 'Punish', { w: 'lit' }),
-                 K ('auto', 'S', 'Auto', { w: 'lit' }), K ('level', 'S', 'Output')];
+    const kind = { TAPE: 'Tape', VALVE: 'Tube', TRANSFORMER: 'Trans', 'CLASS A': 'Solid', DIODE: 'Diode', MASTER: 'Master', FOLD: 'Fold' }[title];
+    const flav = (c) => GR.satFlavours[kind]['ABC'.indexOf (c)] || c;
+    // Three rows: the gear's own window (name, Type, flavour, the reels or valves, the meter), the picked band's knobs, then a strip
+    // for the whole unit. An X-Over shows only when there is a split for it to move (satFace leaves the others out).
     const mid = [COL (NAME, K ('bNtype', 'S', 'Type', { w: 'btns' }), K ('bNflav', 'S', title === 'TAPE' ? 'IPS' : 'Flavour', { w: 'btns', short: flav })),
                  deco ? BOX ('win', ...deco) : null, VU (title === 'MASTER' ? 'cream' : 'amber', 'DRIVE')].filter (Boolean);
-    const knobs = [K ('bNdrive', 'L', 'Drive', { marks: SCALE (10, 10) }), K ('bNtone', 'M', 'Tone', { ends: ['Dark', 'Bright'] }),
+    const knobs = [K ('bNdrive', 'L', 'Drive', { marks: SCALE (10, 10) }), K ('bNtone', 'M', 'Tone'),
                    COL (K ('bNlow', 'M', 'Low Cut'), K ('bNthump', 'S', 'Thump', { w: 'lit' })), COL (K ('bNhigh', 'M', 'High Cut'), K ('bNsteep', 'S', 'Steep', { w: 'lit' })),
                    K ('bNdyn', 'M', 'Dyn'), K ('bNmix', 'M', 'Mix'), K ('bNout', 'M', 'Out')];
-    return { kind: 'rack', cls, knob, title, sub, sat: true, m: { k: 'rack', n: ['b1drive', 'b1tone', 'b1mix'], win: win === 'reels' ? 'reels' : win === 'valve' ? 'valve' : 'vu-right' },
-             lay: [top, mid, knobs] };
+    const whole = [BOX ('satall', K ('bands', 'S', 'Bands', { w: 'btns' }), K ('xlo', 'S', 'X-Over 1'), K ('xhi', 'S', 'X-Over 2'), K ('punish', 'S', 'Punish', { w: 'lit' }),
+                        K ('auto', 'S', 'Auto', { w: 'lit' }), K ('level', 'S', 'Output'), PWR ('in'))];
+    return { kind: 'rack', cls: cls + ' f-sat', knob, title, sub, sat: true, m: { k: 'rack', n: ['b1drive', 'b1tone', 'b1mix'], win: win === 'reels' ? 'reels' : win === 'valve' ? 'valve' : 'vu-right' },
+             lay: [mid, knobs, whole] };
 };
 /** The band whose face is shown, per block on this screen. */
 const satBandOf = (key) => Math.min ((GR.satBand || {})[key] || 0, 2);
@@ -541,9 +544,10 @@ const satFace = (block, key) =>
     const v = block.v || {}, bands = Math.round (v.bands || 0) + 1, b = Math.min (satBandOf (key), bands - 1);
     const type = GR.satTypes[Math.round (v['b' + (b + 1) + 'type'] || 0)] || 'Tape';
     const base = FACES['sat.' + type];
-    const swap = (n) => Array.isArray (n) ? n.map (swap) : n && n.id ? Object.assign ({}, n, { id: n.id.replace ('bN', 'b' + (b + 1)) })
+    const gone = (n) => n && ((n.id === 'xlo' && bands < 2) || (n.id === 'xhi' && bands < 3));
+    const swap = (n) => Array.isArray (n) ? n.filter ((x) => ! gone (x)).map (swap) : n && n.id ? Object.assign ({}, n, { id: n.id.replace ('bN', 'b' + (b + 1)) })
                                                  : n && n.kids ? Object.assign ({}, n, { kids: swap (n.kids) }) : n;
-    return Object.assign ({}, base, { lay: swap (base.lay), only: (id) => ! /^b\d/.test (id) || id.indexOf ('b' + (b + 1)) === 0, band: b, bands });
+    return Object.assign ({}, base, { lay: swap (base.lay), only: (id) => /^b\d/.test (id) ? false : ! gone ({ id }), band: b, bands });
 };
 /** The band bar over the face: each band a block of its own colour with its Type and Drive; tap one to show its face, drag a split to move that X-Over. */
 const satBar = (key, block, o) =>

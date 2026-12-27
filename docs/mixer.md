@@ -25,7 +25,7 @@ a socket, after its effects chain
      (each monitor chooses: before the processing, after the EQ, or after the compressors),
      and fill 1 and fill 2 when a fill is on its own sends
 reverbs and delays: its own EQ (with HPF and LPF) -> the reverb or delay -> main mix (and the monitors and fills, if sent)
-main mix and each monitor -> compressor, bus compressor, EQ, tape, limiter, speaker delay, level -> a return
+main mix and each monitor -> compressor, bus compressor, EQ, saturator, limiter, speaker delay, level -> a return
 the main mix after its compressor and bus compressor (before its EQ) -> each fill that follows it -> its own EQ ... speaker delay, level -> a return
 the FOH fader and its mute: over the main mix and both fills, after everything (never a monitor or the in-ears)
 an in-ear channel -> its fader -> one monitor only (nothing else)
@@ -147,7 +147,7 @@ low shelf, **six bells** (each with where, how much and how wide), a high shelf 
   into the HPF and LPF of that effect's EQ (the same filter, now in front of the effect). If
   both were set, the tighter one is kept. The order of EQ and effect cannot be swapped: for a
   reverb or a delay the two orders sound the same.
-- **Every output runs compressor, bus compressor, EQ, tape, limiter, speaker delay, level.**
+- **Every output runs compressor, bus compressor, EQ, saturator, limiter, speaker delay, level.**
   Before, the EQ came first. A venue, monitor or output you saved loads as before; only the
   order the sound meets the blocks changed. If a compressor on an output is switched on, it now
   works on the sound before the EQ, so check its threshold once by ear.
@@ -364,9 +364,10 @@ they can go in an effects chain as well.
 - **Bus comp** (main and both monitors): the desk-style compressor that glues a mix together.
   Threshold, ratio (2, 4 or 10), attack, release, make-up, **SC HPF** (a low cut on what it
   listens to, so the stomp does not pump the mix; see below) and **Mix** to blend the untouched sound back in.
-- **Tape** (main and both monitors): a tape machine across the mix. **Drive** pushes the tape,
-  **Tape speed** chooses 7.5, 15 or 30 inches a second (slower is fatter and softer on top),
-  **Level** trims.
+- **SAT** (every output; it took the tape machine's place on 28 December 2026): the saturator, seven kinds of analog
+  saturation on up to three bands. Its Tape type with one band is the old tape machine, and an older venue or act
+  that had the tape on keeps exactly that sound. For glue on a whole mix use Tape or Master with a low Drive.
+  `docs/effects.md`, "The saturator", has every control.
 
 The amber bar beside a strip's meter adds up every compressor on that strip.
 
