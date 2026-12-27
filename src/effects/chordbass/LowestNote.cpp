@@ -714,10 +714,13 @@ void LowestNote::reset() noexcept
     hist3.fill (0.0);
     box1 = box2 = box3 = before = now = 0.0;
     at = looks = 0;
+    lastNote = 0.0;
+    beganAt = -1;
 }
 
 void LowestNote::process (const float* in, float* out, int numSamples) noexcept
 {
+    beganAt = -1;
     for (int i = 0; i < numSamples; ++i)
     {
         // Down to the inner rate through three running averages, each one step long.
@@ -741,6 +744,9 @@ void LowestNote::process (const float* in, float* out, int numSamples) noexcept
             {
                 looks = 0;
                 const double note = finder.noteHz(), coming = finder.comingHz();
+                if (note > 0.0 && (lastNote <= 0.0 || std::abs (note / lastNote - 1.0) > 0.03 || finder.struck()))
+                    beganAt = i;
+                lastNote = note;
 
                 // Ring on: the held string stopped while the guitar plays on. Never past the guitar stopping, never longer than ringLongest.
                 auto& h = combs[(size_t) heard];

@@ -158,6 +158,9 @@ public:
     void process (const float* in, float* out, int numSamples) noexcept;
 
     double noteHz() const noexcept              { return finder.noteHz(); }
+    /** Where in the last process() call a bass note last began (a new note, or the held one struck again), or -1.
+        Only read: it changes nothing that is heard (the Swell setting of ChordBass uses it; 27 Dec 2026). */
+    int noteBeganAt() const noexcept            { return beganAt; }
 
 private:
     NoteFinder finder;
@@ -171,6 +174,8 @@ private:
     double box1 = 0.0, box2 = 0.0, box3 = 0.0, perStep = 1.0, before = 0.0, now = 0.0;
     int step = 8, at = 0, looks = 0, ringLooks = 0, ringMostLooks = 1;
     double ringHz = 0.0;
+    double lastNote = 0.0;
+    int beganAt = -1;
 };
 
 } // namespace gigrig::fx::chordbass

@@ -1,5 +1,6 @@
 #include "../bass9/BassMachine.h"
 #include "../bass9/PlayedGuitar.h"
+#include "ChordBass.h"
 #include "LowestNote.h"
 #include "RealArpeggio.h"
 #include "RealTake.h"
@@ -676,6 +677,59 @@ void chordBassChecks (const Check& check)
         }
 
         check (holes == 0, "chord bass, Tom's take: while a chord is strummed the bass never drops out (" + std::to_string (holes) + " twentieths of a second fell 12 dB or more under the chord's own level)");
+    }
+
+    // ---- Swell (Tom, 27 Dec 2026): each new bass note dips out and swells back in. 0 is the plucked start of before ----
+    {
+        const auto in = played ({ { 0.2, 110.0, 0.3, 1.0 }, { 1.2, 82.4, 0.3, 2.0 } }, 2.2, true);
+        auto through = [&in] (float swellMs, std::vector<float>& followed)
+        {
+            ChordBass fx;
+            fx.prepare (rate, 64);
+            fx.setParam ("swell", swellMs);
+            std::vector<float> out (in);
+            for (size_t i = 0; i < out.size(); i += 64)
+            {
+                float* one[1] = { out.data() + i };
+                fx.process (one, 1, (int) std::min<size_t> (64, out.size() - i));
+                followed.push_back (fx.followedHz());
+            }
+            return out;
+        };
+        std::vector<float> f0, f40;
+        const auto at0 = through (0.0f, f0), at40 = through (40.0f, f40);
+
+        // Swell 0 against the two parts run straight, as the effect ran before Swell: not one sample apart.
+        chordbass::FindSettings find;
+        find.change = 8.0;
+        const auto straight = run (in, true, find, BassSettings {});
+        double most = 0.0;
+        for (size_t i = 0; i < at0.size(); ++i)
+            most = std::max (most, (double) std::abs (at0[i] - straight.out[i]));
+        check (most == 0.0, "chord bass, Swell 0: the bass starts with its pluck exactly as before Swell, sample for sample (biggest difference " + num (most, 9) + ")");
+
+        // Where the first note was taken, and how it comes in at Swell 40 against Swell 0.
+        size_t first = 0;
+        while (first < f0.size() && f0[first] <= 0.0f)
+            ++first;
+        const double t0 = (double) first * 64.0 / rate;
+        const double earlyDb = 20.0 * std::log10 (std::max (rms (at40, t0, t0 + 0.010), 1.0e-12) / std::max (rms (at0, t0, t0 + 0.010), 1.0e-12));
+        const double laterDb = 20.0 * std::log10 (std::max (rms (at40, t0 + 0.06, t0 + 0.6), 1.0e-12) / std::max (rms (at0, t0 + 0.06, t0 + 0.6), 1.0e-12));
+        check (f0 == f40 && earlyDb < -6.0 && std::abs (laterDb) < 0.5,
+               "chord bass, Swell 40: a new note swells in (its first 10 ms " + num (earlyDb, 1) + " dB against the plucked start, from 60 ms on "
+               + num (laterDb, 2) + " dB) and the notes followed are the same");
+
+        // The jump from one sample to the next as the second note swells in is no bigger than the plucked start's.
+        auto biggestStep = [] (const std::vector<float>& x, double from, double to)
+        {
+            double b = 0.0;
+            for (size_t i = (size_t) (from * rate) + 1; i < std::min (x.size(), (size_t) (to * rate)); ++i)
+                b = std::max (b, (double) std::abs (x[i] - x[i - 1]));
+            return b;
+        };
+        const double step40 = biggestStep (at40, 1.1, 1.5), step0 = biggestStep (at0, 1.1, 1.5);
+        check (step40 <= step0 * 1.05, "chord bass, Swell 40: a note change dips and swells with no click (biggest step " + num (step40, 5)
+                                         + " against " + num (step0, 5) + " for the plucked start)");
     }
 }
 
