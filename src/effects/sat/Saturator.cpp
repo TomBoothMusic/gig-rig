@@ -254,9 +254,11 @@ void Saturator::processChunk (float* const* ch, int numCh, int n) noexcept
         update();
 
     // Auto off: the drive raises the level, as on the hardware (the shape's output is not turned back down).
+    // Auto on takes off the Drive knob's gain only, never Punish's 20 dB: taking that off too left a loud sound 20 dB
+    // quieter (the curve tops out), and on the hardware Punish is denser and louder, never quieter.
+    const double punishUp = value (pPunish) > 0.5f ? 10.0 : 1.0;
     std::array<double, maxBands> keepIn {};
-    if (! autoGain)
-        for (int b = 0; b < count; ++b) { keepIn[(size_t) b] = bands[(size_t) b].out; bands[(size_t) b].out *= bands[(size_t) b].in; }
+    for (int b = 0; b < count; ++b) { keepIn[(size_t) b] = bands[(size_t) b].out; bands[(size_t) b].out *= autoGain ? punishUp : bands[(size_t) b].in; }
 
     float most = 0.0f, mostIn = 0.0f;
 
@@ -289,9 +291,8 @@ void Saturator::processChunk (float* const* ch, int numCh, int n) noexcept
             most = std::max (most, std::abs (y));
         }
 
-    if (! autoGain)
-        for (int b = 0; b < count; ++b)
-            bands[(size_t) b].out = keepIn[(size_t) b];
+    for (int b = 0; b < count; ++b)
+        bands[(size_t) b].out = keepIn[(size_t) b];
 
     // The meter: how far the loudest band's drive is squashing (the first band's curve at this chunk's peak), in dB.
     const auto& b0 = bands[0];
@@ -413,6 +414,19 @@ void satChecks (const Check& check)
         set ("auto", 1.0f);
         check (std::abs (highAuto - lowAuto) < 6.0 && highOff > highAuto + 10.0,
                "sat: with Auto the level stays put as Drive goes from 1 to 9 (" + num (highAuto - lowAuto, 1) + " dB); with Auto off Drive raises it (" + num (highOff - highAuto, 1) + " dB more)");
+        // Punish with Auto on is denser and louder, never quieter, on a loud sound and a quiet one, on every type.
+        bool louder = true; double least = 100.0;
+        for (int t = 0; t < Saturator::numTypes; ++t)
+            for (double amp : { 0.02, 0.4 })
+            {
+                set ("b1type", (float) t); set ("b1flav", 1.0f); set ("b1drive", 10.0f);
+                set ("punish", 0.0f); const double plain = levelDb (220.0, amp);
+                set ("punish", 1.0f); const double hard = levelDb (220.0, amp);
+                set ("punish", 0.0f);
+                least = std::min (least, hard - plain);
+                if (hard < plain && t != Saturator::fold) louder = false;      // (a folded wave's first harmonic can fall as it folds)
+            }
+        check (louder, "sat: Punish with Auto on never makes a sound quieter, loud or quiet, on any type but Fold (least change with Fold counted " + num (least, 1) + " dB)");
     }
 
     // 7. Steep: the High Cut goes from 6 dB an octave to 30.

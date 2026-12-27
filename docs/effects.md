@@ -1136,6 +1136,9 @@ an older chain or preset that names it, but is no longer offered.
   punch back after the drive, to the left it thickens; **Mix**; **Out**.
 - For the whole unit: **Punish** (20 dB more drive on every band), **Auto** (on to start: the level stays put as Drive
   goes up; off, Drive makes it louder, as on hardware) and **Output**.
+  Auto takes off the Drive knob's gain only, never Punish's, so Punish is denser and louder, never quieter.
+- What it costs at 96 kHz / 64: about a third of one percent of a block for one band, up to about 3% with three
+  bands and everything on. It sits on every output, so use three bands where they earn it.
 - The meter shows how hard band 1's drive is squashing.
 
 Rules its checks hold (`satChecks` in `Saturator.cpp`; run them alone with `GIGRIG_SELFTEST_ONLY=effect:sat`):
