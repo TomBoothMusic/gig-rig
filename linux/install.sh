@@ -128,6 +128,8 @@ RUNTIME_PACKAGES=(
     # Tools the guide, the check script and Claude use
     # (xauth: xvfb-run cannot start without it, and the build's self-test runs under xvfb-run)
     alsa-utils xvfb xauth gh git curl ca-certificates pciutils usbutils
+    # The board screen's loading picture (linux/board-cover.py; without it the cover is plain black)
+    python3-pil
     # Realtime interrupt priorities for the sound and USB hardware
     rtirq-init
 )

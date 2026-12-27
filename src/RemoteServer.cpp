@@ -412,9 +412,9 @@ RemoteServer::Response RemoteServer::handle (const juce::String& method, const j
         if (wanted == BinaryData::originalFilenames[i])
         {
             // Only the page's own files are handed out, never the amp models or presets built in beside them. The tablet
-            // app's description and its two icons too (docs/tablet-app.md), and no other picture.
+            // app's description, its two icons and the logo of its loading screen too (docs/tablet-app.md), and no other picture.
             if (! (wanted.endsWith (".html") || wanted.endsWith (".js") || wanted.endsWith (".css") || wanted.endsWith (".svg")
-                   || wanted == "manifest.webmanifest" || wanted == "icon-192.png" || wanted == "icon-512.png"))
+                   || wanted == "manifest.webmanifest" || wanted == "icon-192.png" || wanted == "icon-512.png" || wanted == "logo.png"))
                 break;
 
             int size = 0;

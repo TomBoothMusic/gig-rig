@@ -30,7 +30,7 @@
 
 Only Python's own library is used.
 """
-import json, pathlib, re, sys, urllib.request
+import base64, json, pathlib, re, sys, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "remote"
 
@@ -170,6 +170,8 @@ def build(out, board=False, names=None):
         return "<script>\n" + code + "\n</script>"
 
     body = re.sub(r'<script src="([^"]+)"></script>', script, body)
+    # The loading screen's logo goes in whole, as the demo is one file.
+    body = body.replace('src="logo.png"', 'src="data:image/png;base64,' + base64.b64encode((ROOT / "logo.png").read_bytes()).decode() + '"')
     body = body.replace("<script>GR.start();</script>", "<script>window.GIGRIG_DEMO_ONLY = true;"
                         + (" window.GIGRIG_BOARD = true;" if board else "")
                         + (" window.GIGRIG_GEAR_NAMES = " + json.dumps(names).replace("</", "<\\/") + ";" if names else "") + " GR.start();</script>")

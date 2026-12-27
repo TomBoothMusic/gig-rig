@@ -133,7 +133,11 @@ Real audio and MIDI are proven only on Tom's hardware.
 - **The board's screen** (the Newhaven 10.1 inch, 1024 x 600, mounted turned round; 15 Dec 2026): `linux/board-screen.sh --on-start`
   turns its picture and touch upside down (`xrandr`, `xinput map-to-output`, again at each log-in and plug-in), opens the page only on
   it and closes it when it is unplugged; a screen bigger than 1280 x 800 is never taken for it or turned (CI: `linux/board-screen-test.sh`).
-  The W1 has one HDMI socket. Settings `~/gigrig/board-screen.txt` (words `turn`, `zoom`, `output`, `touch`: never rename).
+  The W1 has one HDMI socket. Settings `~/gigrig/board-screen.txt` (words `turn`, `zoom`, `output`, `touch`, `name`: never rename).
+  **The loading screen** (27 Dec 2026): while the page opens, and when the screen's own power comes back, a cover over the board's screen
+  only (`linux/board-cover.py`, Pillow) shows the logo (`remote/logo.png`, or `~/gigrig/splash.png`) in a ring whose amber glow runs round,
+  name **Black Box** under it (undecided name); the page shows the same (`#splash`) until the rig answers, and the tablet app's icon matches
+  (`tools/make_app_icon.py`; `docs/tablet-app.md`, "The look at start-up"). The cover always lifts by itself (150 s).
 - Updates: `linux/update.sh` (the **Gig Rig: update** icon) fetches, self-tests and switches a build with no `sudo`; it never closes the running app without a yes. A fresh computer: `linux/bootstrap.sh`. The phone as break music: `linux/break-music.sh` (optional, unproven on hardware).
 - The desktop runs X11, so `import -window root shot.png` (ImageMagick) or
   `gnome-screenshot -f shot.png` can show what is on screen.
