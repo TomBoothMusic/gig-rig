@@ -1,3 +1,4 @@
+#include <array>
 #include "Saturator.h"
 #include "../EffectChecks.h"
 #include "../Registry.h"
@@ -162,14 +163,14 @@ void Saturator::update()
                 if (b.flav == 2) b.knee = 6.0;
                 break;
             case diode:     // Si, Ge (clips sooner and softer), LED (more room, then hard)
-                b.vf = (const double[]) { 0.6, 0.35, 1.5 }[b.flav];
-                b.knee = (const double[]) { 2.5, 2.0, 3.5 }[b.flav];
+                { static const double v[] = { 0.6, 0.35, 1.5 }; b.vf = v[b.flav]; }
+                { static const double v[] = { 2.5, 2.0, 3.5 }; b.knee = v[b.flav]; }
                 break;
             case master:    // the bus: Soft, Even (a touch of the octave), Odd
                 b.dcOn = b.flav == 1;
                 break;
             case fold:      // the wild one: past the top the wave folds back on itself
-                b.foldK = (const double[]) { 1.0, 1.6, 2.6 }[b.flav];
+                { static const double v[] = { 1.0, 1.6, 2.6 }; b.foldK = v[b.flav]; }
                 break;
             default:
                 break;
@@ -390,7 +391,7 @@ void satChecks (const Check& check)
             harmonics (0.7, l2, l3);
             const bool coloured = std::max (l2, l3) > 0.01;
             check (std::abs (quiet) < 1.6 && clean && coloured,
-                   "sat: " + std::string ((const char*[]) { "Tape", "Tube", "Trans", "Solid", "Diode", "Master", "Fold" }[t]) + " flavour " + std::to_string (f + 1)
+                   "sat: " + std::string (std::array<const char*, 7> { "Tape", "Tube", "Trans", "Solid", "Diode", "Master", "Fold" }[(size_t) t]) + " flavour " + std::to_string (f + 1)
                    + ": quiet sound at its own level (" + num (quiet, 2) + " dB) and clean, a loud one gains harmonics (octave " + num (20.0 * std::log10 (l2 + 1e-12)) + " dB, twelfth " + num (20.0 * std::log10 (l3 + 1e-12)) + " dB)");
         }
 
