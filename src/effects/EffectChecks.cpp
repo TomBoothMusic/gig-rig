@@ -280,7 +280,11 @@ namespace
                     steady = std::max (steady, biggestStep (out, (size_t) (0.2 * rate), out.size()));
                 }
 
-                // Then jumping every 0.1 s.
+                // Then jumping every 0.1 s. An effect that can sing by itself at the top of a setting (the three-head tape
+                // echo past Intensity 7) starts the jumps afresh, as the steady runs did: what the steady run at the top
+                // left singing on its tape is no click of the jumps' (28 Dec 2026). Every other effect carries on as before.
+                if (fx->singsByItself())
+                    fx->reset();
                 std::vector<float> out = x;
                 bool high = false;
                 for (size_t i = 0; i < out.size(); i += (size_t) block)

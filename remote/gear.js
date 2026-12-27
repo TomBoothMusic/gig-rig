@@ -192,7 +192,7 @@ const rotary = (p, value, change, o) =>
 {
     const n = p.choices.length, short = o.short || ((c) => c.replace (/:.*$/, ''));
     const pp = { id: p.id, label: p.label, min: 0, max: n - 1, def: p.def, kind: 'choice', choices: p.choices, unit: '' };
-    const marks = n <= 8 ? p.choices.map ((c, i) => ({ f: i / (n - 1), t: short (c) })) : [];
+    const marks = n <= 8 || o.ring ? p.choices.map ((c, i) => ({ f: i / (n - 1), t: short (c) })) : [];
     return knob (pp, Math.round (value), change, Object.assign ({}, o, { marks, step: true, say: (x) => short (p.choices[Math.round (x)] || '') }));
 };
 
@@ -496,7 +496,7 @@ const ladder = (key, block) =>
 //   nameArt  'arc' (the name bent over a curve) or 'angular' (hollow straight-sided letters); treadName, the name on a treadle's own plate too
 //   lay    what is on it, top to bottom: each entry a row. A row holds controls and boxes:
 //            K (id, size, label, more)   a setting. size 'L' | 'M' | 'S'; more: { w: widget, marks, style, cap, ... }.
-//                                        Widgets: knob (the default), btns, rot (a rotary switch), bat, lit, lcd, slider, treadle, foot (a small footswitch under a lamp).
+//                                        Widgets: knob (the default), btns, rot (a rotary switch; ring: true prints every choice round it however many), bat, lit, lcd, slider, treadle, foot (a small footswitch under a lamp).
 //            COL (...), ROW (...), BOX (cls, ...)   boxes that stack or sit side by side
 //            VU (look)        a meter for the gain reduction: 'amber', 'cream' (VU faces) or 'gr' (0 to 20 dB, left to right)
 //            TITLE, PWR (how), LED   the name, the in/out switch and the lamp, when the gear has them in a certain place.
@@ -711,6 +711,16 @@ const FACES =
                             ROW (K ('pan', 'M', 'Pan', { marks: [{ f: 0, t: 'R' }, { f: 0.5, t: 'C' }, { f: 1, t: 'L' }] }), K ('pspeed', 'M', 'Speed'), K ('pdepth', 'M', 'Depth'))),
                        BOX ('dsec', X ('sec', 'Modulation: Dyn'), ROW (K ('dynmod', 'S', 'Dyn Mod', { w: 'lit' }), K ('reverse', 'S', 'Reverse', { w: 'lit' }), K ('dynwave', 'S', 'Waveform', { w: 'lcd' })),
                             ROW (K ('dynspeed', 'M', 'Speed'), K ('dyndepth', 'M', 'Depth'), K ('thresh', 'S', 'Thresh')))]] },
+    // The digital delay processor (28 Dec 2026): the unit's panel left to right, Input, Feedback with its two keys, Output Mix, the delay with X2 and
+    // Inf Rpt, then the VCO Sweep's four knobs. Sync, Div and Width are ours, on the plain strip.
+    delayproc: { kind: 'rack', cls: 'f-dyn f-proc', knob: 'grey', title: 'DIGITAL DELAY PROCESSOR', sub: 'sweep and hold', m: { k: 'rack', n: ['time', 'feedback', 'mix'], win: 'lcd' },
+                 lay: [[BOX ('dsec', X ('sec', 'Input'), K ('input', 'M', 'Input')),
+                        BOX ('dsec', X ('sec', 'Feedback'), ROW (K ('feedback', 'L', 'Feedback'), COL (K ('fbinv', 'S', 'Fdbk Inv', { w: 'lit' }), K ('hicut', 'S', 'Hi Cut', { w: 'lit' })))),
+                        BOX ('dsec', X ('sec', 'Output'), ROW (K ('mix', 'L', 'Output Mix'), K ('dlyinv', 'S', 'Dly Inv', { w: 'lit' }))),
+                        BOX ('dsec', TITLE, ROW (BOX ('dled', K ('time', 'L', 'Delay')), COL (K ('x2', 'S', 'X2', { w: 'lit' }), K ('rpt', 'S', 'Inf Rpt', { w: 'lit' })), PWR ('lit', 'POWER')))],
+                       [BOX ('dsec', X ('sec', 'VCO Sweep'), ROW (K ('manual', 'M', 'Manual', { marks: [{ f: 0, t: 'X.5' }, { f: 0.5, t: 'X1' }, { f: 1, t: 'X1.5' }] }), K ('depth', 'M', 'Depth'),
+                                                              K ('waveform', 'M', 'Waveform', { marks: [{ f: 0, t: 'SINE' }, { f: 0.5, t: 'ENV' }, { f: 1, t: 'SQ' }] }), K ('rate', 'M', 'Rate'))),
+                        BOX ('plus', K ('follow', 'S', 'Sync', { w: 'lit' }), K ('division', 'S', 'Div', { w: 'lcd' }), K ('width', 'S', 'Width'))]] },
     ir: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'RESPONSE', sub: 'file player', m: { k: 'rack', n: ['mix', 'level'], win: 'lcd' }, lay: [[K ('mix', 'L', 'Mix'), K ('level', 'L', 'Level')]] },
     harmony: { kind: 'stomp', cls: 'f-harm', knob: 'ivory', title: 'HARMONY', sub: 'vocal', foot: 'metal', m: { k: 'box', n: ['voice', 'level', 'voice2'] },
                lay: [[BRAND],
@@ -790,6 +800,21 @@ const FACES =
                         BOX ('green', K ('division', 'L', 'Mode Selector', { w: 'rot', short: (c) => c.replace ('Dotted ', '').replace (' triplet', 'T').replace (/^(1\/\d)$/, '$1') + (/Dotted/.test (c) ? '.' : '') })),
                         BOX ('green', TITLE, ROW (K ('time', 'M', 'Repeat Rate'), K ('feedback', 'M', 'Intensity'), K ('mix', 'M', 'Echo Volume'),
                                                   COL (PWR ('in', 'POWER'), K ('follow', 'S', 'Sync', { w: 'bat' }))))]] },
+    // The three-head tape echo (28 Dec 2026): the machine's panel left to right, the meter and input on the black part, then the green
+    // panel with the Mode Selector and the six knobs in the machine's order. What the machine never had sits on the plain strip under it.
+    tapeecho: { kind: 'rack', cls: 'f-echo f-echo3', knob: 'captop', title: 'TAPE ECHO', sub: 'three heads', m: { k: 'rack', n: ['rate', 'intensity', 'echo'], win: 'vu-left' },
+                lay: [[BOX ('black', VU ('amber', 'LEVEL'), K ('input', 'S', 'Input')),
+                       BOX ('green', X ('arc', 'Repeat 1-4 \u00b7 Reverb Echo 5-11'), K ('mode', 'L', 'Mode Selector', { w: 'rot', ring: true, short: (c) => c === 'Reverb only' ? 'R' : c })),
+                       BOX ('green', TITLE, ROW (K ('bass', 'S', 'Bass'), K ('treble', 'S', 'Treble'), K ('reverb', 'M', 'Reverb Volume'), K ('rate', 'M', 'Repeat Rate'),
+                                                 K ('intensity', 'M', 'Intensity'), K ('echo', 'M', 'Echo Volume'), PWR ('in', 'POWER')))],
+                      [BOX ('plus', K ('tape', 'S', 'Tape', { w: 'btns' }), K ('follow', 'S', 'Sync', { w: 'lit' }), K ('division', 'S', 'Div', { w: 'lcd' }), K ('width', 'S', 'Width'), K ('mix', 'S', 'Mix'))]] },
+    // The drum echo (28 Dec 2026): the unit's gold panel with its green magic eye, black pointer knobs in the booklet's order, the
+    // three-place Selector and the twelve-place Switch; what the unit never had sits on the plain strip under it.
+    drumecho: { kind: 'rack', cls: 'f-dyn f-drum', knob: 'chicken', title: 'DRUM ECHO', sub: 'memory disc', m: { k: 'rack', n: ['swell', 'volume', 'tone'], win: 'vu-left' },
+                lay: [[BOX ('dsec', TITLE, VU ('amber', 'MAGIC EYE')),
+                       BOX ('dsec', ROW (K ('input', 'M', 'Input Control'), K ('swell', 'M', 'Length of Swell'), K ('volume', 'M', 'Volume'), K ('tone', 'M', 'Bass/Treble', { marks: [{ f: 0, t: 'BASS' }, { f: 1, t: 'TREBLE' }] }))),
+                       BOX ('dsec', ROW (K ('selector', 'M', 'Selector', { w: 'rot', ring: true }), K ('switch', 'L', 'Switch', { w: 'rot', ring: true }), PWR ('lit', 'ON')))],
+                      [BOX ('plus', K ('time', 'S', 'Delay'), K ('follow', 'S', 'Sync', { w: 'lit' }), K ('division', 'S', 'Div', { w: 'lcd' }), K ('drum', 'S', 'Drum', { w: 'btns' }), K ('width', 'S', 'Width'), K ('mix', 'S', 'Mix'))]] },
     digitaldelay: { kind: 'stomp', cls: 'f-dd', knob: 'chicken', title: 'Digital Delay', sub: 'with modulation', foot: 'none', wide: true, under: true, m: { k: 'box', n: ['division', 'time', 'feedback', 'mix'] },
                     lay: [[BRAND],
                           [BOX ('strip', NAME, ROW (K ('division', 'M', 'Mode', { w: 'rot', short: (c) => c.replace ('Dotted ', '').replace (' triplet', 'T') + (/Dotted/.test (c) ? '.' : '') }),
@@ -992,7 +1017,7 @@ const buildFace = (key, block, o, type, f) =>
         const p = P[spec.id];
         if (! p) return null;
         const w = widgetFor (p, spec), opts = { name: spec.n === '' ? ' ' : (spec.n || p.label), size: spec.s || 'M', style: spec.style || f.knob, marks: spec.marks, cls: spec.cls, ends: spec.ends, short: spec.short,
-                                                show: spec.show, col: spec.col, cap: spec.cap, pick: spec.pick };
+                                                show: spec.show, col: spec.col, cap: spec.cap, pick: spec.pick, ring: spec.ring };
         if (spec.alt && spec.alt.when (val)) { opts.name = spec.alt.n; opts.textOf = spec.alt.text; }
         if (w === 'btns' && p.choices)   return buttons (p, val (p.id), set (p.id), opts);
         if (w === 'rot' && p.choices)    return rotary (p, val (p.id), set (p.id), opts);

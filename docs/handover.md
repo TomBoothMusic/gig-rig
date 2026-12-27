@@ -440,6 +440,11 @@ No pull request was open when this was written.
 
 ### Start here (24 Dec 2026)
 
+**28 Dec 2026: the delays from Tom's table** (`docs/effects.md`, "The delays from Tom's table"): `dyndelay`, `tapeecho`, `delayproc` and `drumecho` are in;
+the tube doubler and the analog delay pedal (guitar chains only) are owed, and when the last lands `analogdelay`'s registry word goes to "Kept". Owed for all:
+Tom's ears (every setting is a first guess from a manual), the tape echo's face against a photo of the real machine, and the drum echo's Switch table
+against a real unit.
+
 **28 Dec 2026: the saturator** (`sat`, `docs/effects.md`, "The saturator") took the tape block's place on the outputs. Owed: Tom's ears on every type; its faces are a first pass.
 
 **Where the project stands.** The software is built as far as it can be without Tom's hands. Everything he asked

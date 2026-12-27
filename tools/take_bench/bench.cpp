@@ -13,6 +13,9 @@
 #include "effects/room/RoomReverb.h"
 #include "effects/sat/Saturator.h"
 #include "effects/dyndelay/DynDelay.h"
+#include "effects/tapeecho/TapeEcho.h"
+#include "effects/delayproc/DelayProcessor.h"
+#include "effects/drumecho/DrumEcho.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -103,7 +106,7 @@ namespace
 
 namespace
 {
-    /** bench render <in.wav> <out.wav> <classicverb|hall|plate|room|sat|dyndelay> [id=value ...] [ingain=dB] [outgain=dB]:
+    /** bench render <in.wav> <out.wav> <classicverb|hall|plate|room|sat|dyndelay|tapeecho|delayproc|drumecho> [id=value ...] [ingain=dB] [outgain=dB]:
         a take through one reverb as the rig plays it (mono reverb, plus its Width side signal), written as a stereo
         float file, left = mono + side, right = mono - side. For listening pages; changes nothing in the app. */
     int render (int argc, char** argv)
@@ -119,6 +122,9 @@ namespace
         else if (type == "room") fx = std::make_unique<RoomReverb>();
         else if (type == "sat") fx = std::make_unique<Saturator>();
         else if (type == "dyndelay") fx = std::make_unique<DynDelay>();
+        else if (type == "tapeecho") fx = std::make_unique<TapeEcho>();
+        else if (type == "delayproc") fx = std::make_unique<DelayProcessor>();
+        else if (type == "drumecho") fx = std::make_unique<DrumEcho>();
         else { printf ("no such reverb %s\n", type.c_str()); return 1; }
         float ingain = 1.0f, outgain = 1.0f;
         for (int i = 5; i < argc; ++i)

@@ -1883,6 +1883,43 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 .f-hall .gd-win, .f-sdly .gd-win { background: #1b0606; color: #ff5a45; text-shadow: 0 0 6px #ff5a4588; text-transform: uppercase; letter-spacing: .12em; }
 .f-hall .gf-row, .f-sdly .gf-row { align-items: stretch; gap: 8px; }
 /* The dynamic digital delay (28 Dec 2026): a black rack, a thin white box round each section, red figures, keys that light red. */
+/* The digital delay processor (28 Dec 2026): the dynamic delay's black rack with the unit's blue lines and blue-lit keys. */
+.f-dyn.f-proc .gl-dsec { border-color: #5f8fd6; } .f-dyn.f-proc .gl-dsec .gx-sec { color: #a9c6f2; }
+.f-proc .glit-btn.on { background: radial-gradient(circle at 50% 40%, #ff6a5c, #c8281e 60%, #8f1a12); }
+.f-proc .gl-plus { flex: 1 1 200px; } .f-proc .gl-plus .gd-win { min-width: 96px; }
+.f-proc .gk-mark { font-weight: 700; }
+/* The delay time reads in big red figures, as the unit's display does. */
+.f-proc .gl-dled .gk-val { min-width: 104px; margin-top: 4px; padding: 5px 8px; border-radius: 3px; background: #1b0606; border: 1px solid #000; box-shadow: inset 0 2px 5px #000c;
+                           color: #ff5a45; text-shadow: 0 0 7px #ff5a4599; font: 700 20px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .06em; text-align: center; }
+/* The drum echo (28 Dec 2026): the unit's gold panel, dark lettering, a green magic eye, black pointer knobs. */
+.f-dyn.f-drum { --body: linear-gradient(180deg, #d9b765, #b58f3c 60%, #a07b2e); --ink: #1c1608; --ink2: #3d3113; }
+.f-dyn.f-drum .gl-dsec { border-color: #3d311388; background: #ffffff14; } .f-dyn.f-drum .gl-dsec .gx-sec { color: #1c1608; }
+.f-drum .gk-cap { font: 800 10px/1.2 "Arial Narrow", "Helvetica Neue", Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.f-drum .gf-words b { font: 900 clamp(15px, 2.6cqi, 21px)/1.05 Georgia, "Times New Roman", serif; font-style: italic; letter-spacing: .1em; } .f-drum .gf-words small { font-style: italic; letter-spacing: .2em; }
+.f-drum .gvu { width: clamp(92px, 14cqi, 124px); filter: hue-rotate(75deg) saturate(1.3); }
+.f-dyn.f-drum .gk-size-M .gk-dial { --d: clamp(56px, 7.6cqi, 70px); } .f-dyn.f-drum .gk-size-L .gk-dial { --d: clamp(76px, 10.5cqi, 96px); }
+.f-drum .gl-dsec .gl-row { gap: 4px clamp(6px, 1.6cqi, 16px); align-items: flex-end; justify-content: space-around; }
+.f-dyn.f-drum .glit-btn.on { background: radial-gradient(circle at 50% 40%, #8dffb0, #1fae55 60%, #0c6a31); box-shadow: inset 0 1px 0 #ffffff60, 0 0 12px 2px #3cff8088, 0 1px 0 #000; color: #06250f; }
+.f-drum .gl-plus .glit-btn { min-width: 58px; min-height: 40px; } .f-drum .gl-plus .gd-win { min-width: 96px; height: 40px; } .f-drum .gl-plus .gb button, .f-drum .gl-plus .gbtns button { min-height: 40px; min-width: 52px; }
+.f-dyn.f-drum .gl-plus .glit-btn.on { background: radial-gradient(circle at 50% 40%, #ff6a5c, #c8281e 60%, #8f1a12); box-shadow: inset 0 1px 0 #ffffff60, 0 0 12px 2px #ff3b2f88, 0 1px 0 #000; color: #fff; }
+/* The three-head tape echo (28 Dec 2026): the old tape echo's black and green panel, with the machine's meter on the black part, the
+   Mode Selector under its two arcs of words, the six knobs in the machine's order, and a plain strip under it for what the machine never had. */
+.f-echo3 .gf-rows { gap: 8px; } .f-echo3 .gf-row.first { align-items: stretch; }
+.f-echo3 .gl-black { flex-direction: column; align-items: center; justify-content: center; align-self: stretch; gap: 6px; }
+.f-echo3 .gl-black .gvu { width: clamp(96px, 15cqi, 132px); }
+.f-echo3 .gx-arc { font: 800 9.5px/1.2 "Arial Narrow", "Helvetica Neue", Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); text-align: center; white-space: nowrap; }
+.f-echo3 .gk-cap, .f-echo3 .gf-words small { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 700; text-transform: uppercase; }
+.f-echo3 .gf-words b { font-family: "Arial Rounded MT Bold", "Helvetica Rounded", "Nunito", "Helvetica Neue", Arial, sans-serif; font-weight: 800; letter-spacing: .12em; }
+.f-echo3 .gk-size-S .gk-dial { --d: clamp(40px, 5.6cqi, 50px); } .f-echo3 .gk-size-M .gk-dial { --d: clamp(52px, 7.4cqi, 68px); } .f-echo3 .gk-size-L .gk-dial { --d: clamp(74px, 10.5cqi, 96px); }
+.f-echo3 .gl-green .gl-row { gap: 4px clamp(4px, 1.2cqi, 12px); align-items: flex-end; }
+.gl-plus { flex: 1; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 18px; padding: 6px 12px; border-radius: 5px; background: #0d0e0e; box-shadow: inset 0 0 0 1px #ffffff1f; --ink: #d9dcd6; --ink2: #aab0a8; color: var(--ink); }
+.f-echo3 .gl-plus .glit-btn { min-width: 58px; min-height: 40px; } .f-echo3 .gl-plus .gd-win { min-width: 96px; height: 40px; } .f-echo3 .gl-plus .gd-step { width: 38px; height: 40px; }
+.f-echo3 .gl-plus .gb button, .f-echo3 .gl-plus .gbtns button { min-height: 40px; min-width: 52px; }
+.f-echo3 .gx-arc { white-space: normal; max-width: 15em; align-self: center; }
+@container (max-width: 1080px) { .f-echo3 .gl { gap: 6px 6px; } .f-echo3 .gl-green { padding: 8px 8px 4px; } .f-echo3 .gk-cap { letter-spacing: .02em; font-size: 9px; } .f-echo3 .gf-power { padding: 0 6px; font-size: 10px; }
+    .f-echo3 .gl-green .gl-row { gap: 4px 3px; } .f-echo3 .gk-size-M .gk-dial { --d: 54px; } .f-echo3 .gk-size-S .gk-dial { --d: 42px; } .f-echo3 .gk-size-L .gk-dial { --d: 76px; } .f-echo3 .gl-black .gvu { width: 96px; } }
+@container (max-width: 800px) { .f-echo3 .gf-row.first { flex-wrap: wrap; justify-content: center; } .f-echo3 .gf-row.first > .gl-black { order: 0; flex: 1 1 100%; flex-direction: row; gap: 18px; } .f-echo3 .gf-row.first > .gl-green { flex: 1 1 100%; }
+    .f-echo3 .gl-green .gl-row { flex-wrap: wrap; justify-content: space-around; } }
 .f-dyn     { --body: linear-gradient(180deg, #131416, #08090a); --ink: #e6e9ee; --ink2: #aab0ba; }
 .f-dyn .gd-win { background: #1b0606; color: #ff5a45; text-shadow: 0 0 6px #ff5a4588; text-transform: uppercase; letter-spacing: .1em; min-width: 78px; height: 40px; padding: 0 6px; font-size: 14px; }
 .f-dyn .gd-step { width: 38px; height: 40px; } .f-dyn .gd-row { gap: 4px; } .f-dyn .gd { gap: 2px; }

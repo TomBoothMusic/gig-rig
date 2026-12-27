@@ -609,6 +609,42 @@ for i, ang in enumerate((-40, 0, 30, -10)):
 p.rect(156, 36, 14, 30, 6, 0xff8a1c, when=LIT)
 p.rect(156, 36, 14, 30, 6, 0x5a3412, when=UNLIT)
 
+p = picture("tapeecho", 190, 84, "Three-head tape echo: a black unit, the meter on the left, a long green panel with the big selector and a row of knobs")
+p.box(0, 0, 190, 84, 7, 0x16181a)
+p.rect(6, 6, 178, 8, 2, 0xd4d7d9)
+p.vu(10, 22, 36, 28)
+p.knob(28, 64, 6, 0xe6e6e2, -20, skirt=0x161616)
+p.rect(54, 20, 130, 56, 4, 0x2f6a35)
+p.knob(74, 48, 13, 0xe6e6e2, -60, skirt=0x161616)
+for i in range(6):
+    p.knob(100 + i * 13, 54, 4.5 if i < 2 else 5.5, 0xe6e6e2, -30 + 20 * i, skirt=0x161616)
+p.rect(98, 26, 62, 9, 1.5, 0x111312)
+p.lamp(174, 30, 2.4)
+
+p = picture("delayproc", 190, 80, "Digital delay processor: a black studio rack with blue lines, big red figures in the middle and a row of grey knobs")
+p.rack(190, 80, 0x101216)
+p.line(24, 14, 166, 14, 1, 0x5f8fd6)
+p.line(24, 66, 166, 66, 1, 0x5f8fd6)
+for i in range(3):
+    p.knob(34 + i * 20, 40, 7, 0x8d9299, -40 + 30 * i)
+p.rect(92, 28, 34, 22, 2, 0x2a0a0a)
+p.rect(96, 33, 26, 12, 1, 0xff3b30, when=LIT)
+p.rect(96, 33, 26, 12, 1, 0x5a1612, when=UNLIT)
+for i in range(4):
+    p.knob(136 + i * 10, 40, 4, 0x8d9299, -40 + 25 * i)
+p.lamp(171, 22, 2.4)
+
+p = picture("drumecho", 190, 80, "Drum echo: a gold panel with a green magic eye, a row of black knobs and a spinning drum at the right")
+p.rack(190, 80, 0xc9a24a)
+p.rect(22, 30, 16, 20, 2, 0x10301a)
+p.rect(25, 34, 10, 12, 1, 0x4dff8a, when=LIT)
+p.rect(25, 34, 10, 12, 1, 0x1d5a33, when=UNLIT)
+for i in range(5):
+    p.knob(54 + i * 19, 40, 6.5, 0x17181b, -50 + 25 * i)
+p.circle(160, 40, 15, 0x8d9299)
+p.circle(160, 40, 4, 0x2a2c30)
+p.lamp(160, 18, 2.2)
+
 
 def main():
     ids = [p.id for p in PICTURES]
