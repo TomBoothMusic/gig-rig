@@ -580,6 +580,8 @@ read from plug-in copies' manuals: mend `headPicked` / `headTargets` if a real u
 **`tubedelay`**, the 1971 acoustic tube delay (`src/effects/tubedelay/`): two tubes, 16 ms on the left and 14 ms on the right, the tube's
 colour (Color, Coils), Decay that can never run away. **Pan is the side signal: the two sides together are the same sound at any pan** (a check).
 `analogdelay` went to "Kept" with it (a stomp box: chains only).
+**`deluxedelay`**, the late-1970s analog delay pedal with chorus and vibrato (`src/effects/deluxedelay/`): **chains only, no mixer word on its registry line.**
+**A reset may run on the sound thread** (`Chain::resetEach`): the standard checks time every effect's reset (under 30% of a block), so `onReset` never clears megabytes (`delayproc` keeps `silentBefore` instead).
 `GIGRIG_EFFECT=<id>` with `GIGRIG_SELFTEST_ONLY=effects` runs one effect's checks alone.
 **The saturator** (28 Dec 2026, Tom: one effect with many kinds of saturation, not one copied box; `docs/effects.md`, "The saturator"; **not heard by Tom until he says so**):
 effect `sat` (`src/effects/sat/`), up to three bands (`bands`, `xlo`, `xhi`), each with a Type (Tape, Tube, Trans, Solid, Diode, Master, Fold: **only add at the end**) and three

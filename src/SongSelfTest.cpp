@@ -412,7 +412,7 @@ void runSongSelfTest (const Check& check)
             if (auto made = type.make(); made->hasTail())
                 withTails.add (type.id);
         withTails.sort (true);
-        check (withTails.joinIntoString (" ") == "analogdelay classicverb delayproc digitaldelay drumecho dyndelay hall plate room spring studiodelay tapedelay tapeecho tubedelay",
+        check (withTails.joinIntoString (" ") == "analogdelay classicverb delayproc deluxedelay digitaldelay drumecho dyndelay hall plate room spring studiodelay tapedelay tapeecho tubedelay",
                "tails: the delays and reverbs are the effects that ring out (" + withTails.joinIntoString (", ") + ")");
     }
 

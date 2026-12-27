@@ -823,6 +823,12 @@ const FACES =
                                     X ('sec', 'B'), ROW (K ('delayb', 'M', 'Delay B'), K ('decayb', 'M', 'Decay B'), K ('panb', 'M', 'Pan B', { marks: [{ f: 0, t: 'L' }, { f: 0.5, t: 'C' }, { f: 1, t: 'R' }] }), K ('volb', 'M', 'Echo Volume B'))),
                         BOX ('dsec', ROW (K ('hpf', 'M', 'HP Filter'), K ('treble', 'M', 'Treble'), K ('bass', 'M', 'Bass')), ROW (K ('coils', 'S', 'Coils', { w: 'btns' }), K ('color', 'S', 'Color', { w: 'btns' })))],
                        [BOX ('plus', K ('follow', 'S', 'Sync', { w: 'lit' }), K ('diva', 'S', 'Div A', { w: 'lcd' }), K ('divb', 'S', 'Div B', { w: 'lcd' }), K ('mix', 'S', 'Mix'))]] },
+    // The deluxe analog delay (28 Dec 2026): the wide brushed-steel box, five black knobs in the pedal's own order, the
+    // chorus / vibrato switch by its knob; Sync and Div are ours, on the plain strip under the face.
+    deluxedelay: { kind: 'stomp', cls: 'f-dlx', knob: 'black', title: 'DELUXE ANALOG DELAY', sub: 'chorus · vibrato', foot: 'metal', lamp: 'red', wide: true, under: true, m: { k: 'box', n: ['level', 'blend', 'feedback', 'delay', 'depth'] },
+                   lay: [[K ('level', 'L', 'Level'), K ('blend', 'L', 'Blend'), K ('feedback', 'L', 'Feedback'), K ('delay', 'L', 'Delay'), K ('depth', 'L', 'Chorus/Vibrato')],
+                         [K ('mode', 'S', '', { w: 'btns' })],
+                         [BOX ('plus', K ('follow', 'S', 'Sync', { w: 'lit' }), K ('division', 'S', 'Div', { w: 'lcd' }))]] },
     digitaldelay: { kind: 'stomp', cls: 'f-dd', knob: 'chicken', title: 'Digital Delay', sub: 'with modulation', foot: 'none', wide: true, under: true, m: { k: 'box', n: ['division', 'time', 'feedback', 'mix'] },
                     lay: [[BRAND],
                           [BOX ('strip', NAME, ROW (K ('division', 'M', 'Mode', { w: 'rot', short: (c) => c.replace ('Dotted ', '').replace (' triplet', 'T') + (/Dotted/.test (c) ? '.' : '') }),

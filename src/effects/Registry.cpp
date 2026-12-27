@@ -35,6 +35,7 @@
 #include "delayproc/DelayProcessor.h"
 #include "drumecho/DrumEcho.h"
 #include "tubedelay/TubeDelay.h"
+#include "deluxedelay/DeluxeDelay.h"
 #include "univibe/UniVibe.h"
 #include "bluesdriver/BluesDriver.h"
 #include "boost/CleanBoost.h"
@@ -70,6 +71,7 @@ void tapeEchoChecks (const Check&);
 void delayProcessorChecks (const Check&);
 void drumEchoChecks (const Check&);
 void tubeDelayChecks (const Check&);
+void deluxeDelayChecks (const Check&);
 void tremoloChecks (const Check&);
 void springChecks (const Check&);
 void modulationChecks (const std::string& id, const Check&);
@@ -187,6 +189,8 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<DrumEcho>(); }, drumEchoChecks, "Delay" },
         { "tubedelay",   "Tube doubler", "Time", "The acoustic delay of 1971: two coils of tube with a speaker at one end and a microphone at the other, 16 and 14 ms, one left and one right. It thickens and widens a voice or a guitar without a flam, and the tube gives it its nasal colour.",
           [] { return std::make_unique<TubeDelay>(); }, tubeDelayChecks, "Delay" },
+        { "deluxedelay", "Analog delay, deluxe", "Time", "The big analog delay pedal of the late 1970s with its chorus and vibrato: warm repeats that get duller each time round, a preamp that can be pushed, and Feedback that runs away into oscillation when set very high. A stomp box: for the guitar chains.",
+          [] { return std::make_unique<DeluxeDelay>(); }, deluxeDelayChecks },
         // Split and Join (27 Dec 2026, Tom's DI and amp blend): three blocks that mark two sides of a chain.
         { "split",    "Split (DI side)", "Utility", "Starts two sides: the effects after it, up to Amp side, are the DI side. Join blends them back.",
           [] { return std::make_unique<SplitStart>(); }, {} },

@@ -17,6 +17,7 @@
 #include "effects/delayproc/DelayProcessor.h"
 #include "effects/drumecho/DrumEcho.h"
 #include "effects/tubedelay/TubeDelay.h"
+#include "effects/deluxedelay/DeluxeDelay.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -107,7 +108,7 @@ namespace
 
 namespace
 {
-    /** bench render <in.wav> <out.wav> <classicverb|hall|plate|room|sat|dyndelay|tapeecho|delayproc|drumecho|tubedelay> [id=value ...] [ingain=dB] [outgain=dB]:
+    /** bench render <in.wav> <out.wav> <classicverb|hall|plate|room|sat|dyndelay|tapeecho|delayproc|drumecho|tubedelay|deluxedelay> [id=value ...] [ingain=dB] [outgain=dB]:
         a take through one reverb as the rig plays it (mono reverb, plus its Width side signal), written as a stereo
         float file, left = mono + side, right = mono - side. For listening pages; changes nothing in the app. */
     int render (int argc, char** argv)
@@ -127,6 +128,7 @@ namespace
         else if (type == "delayproc") fx = std::make_unique<DelayProcessor>();
         else if (type == "drumecho") fx = std::make_unique<DrumEcho>();
         else if (type == "tubedelay") fx = std::make_unique<TubeDelay>();
+        else if (type == "deluxedelay") fx = std::make_unique<DeluxeDelay>();
         else { printf ("no such reverb %s\n", type.c_str()); return 1; }
         float ingain = 1.0f, outgain = 1.0f;
         for (int i = 5; i < argc; ++i)

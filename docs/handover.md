@@ -440,7 +440,7 @@ No pull request was open when this was written.
 
 ### Start here (24 Dec 2026)
 
-**28 Dec 2026: the delays from Tom's table** (`docs/effects.md`, "The delays from Tom's table"): `dyndelay`, `tapeecho`, `delayproc` and `drumecho` are in;
+**28 Dec 2026: the delays from Tom's table (all six built: `dyndelay`, `tapeecho`, `delayproc`, `drumecho`, `tubedelay`, `deluxedelay`; none heard by Tom)** (`docs/effects.md`, "The delays from Tom's table"): `dyndelay`, `tapeecho`, `delayproc` and `drumecho` are in; **The footswitch pictures are now at exactly half the controller's store (1536 of 3072 shapes; the check in part `screens` wants half or less): the next new effect's picture needs older pictures thinned, or the margin rethought with a new controller program.**
 the tube doubler and the analog delay pedal (guitar chains only) are owed, and when the last lands `analogdelay`'s registry word goes to "Kept". Owed for all:
 Tom's ears (every setting is a first guess from a manual), the tape echo's face against a photo of the real machine, and the drum echo's Switch table
 against a real unit.

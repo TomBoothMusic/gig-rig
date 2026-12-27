@@ -1148,6 +1148,36 @@ of time with no click, and Sync. About 1% of a block.
 **When this landed the plain `analogdelay` went to "Kept"**: every act and song that names it still loads it; it is no
 longer offered in a mixer slot's Type list (it is a stomp box: it stays in Add effect for the chains).
 
+### The deluxe analog delay (`deluxedelay`)
+
+The big analog delay pedal of the late 1970s with its chorus and vibrato, built from its owner's sheet, with the
+pedal's own control names. It is a stomp box, so it is for the guitar chains and is **not** offered in a mixer slot.
+The plain `analogdelay` stays beside it for the songs that use it. **Not heard by Tom until he says so.**
+
+| Control | What it does |
+|---|---|
+| **Level** | The preamp in front of the delay. 5 is as it comes. Turned up, the echo distorts softly and gets no louder; the sheet says to set it so the overload lamp blinks on the loudest notes. |
+| **Blend** | The mix of the direct and the delayed sound: the direct sound alone fully left, both equally loud at the centre, the delayed sound alone fully right. |
+| **Feedback** | The repeats. Each one is duller than the last. Past about 8.5 the pedal runs away and sings by itself; it is held in hand and never gets loud enough to hurt. |
+| **Delay** | 30 to 550 ms. A long delay is duller than a short one. Turned while a note plays, it bends the note's pitch. |
+| **Chorus/Vibrato** | How deep the wobble of the delayed sound is. The switch picks Chorus (slow, under one swing a second) or Vibrato (five a second). |
+| **Sync**, **Div** | Ours, on the plain strip under the face: the delay on a note value. A note value longer than 550 ms is halved until it fits. |
+
+Stated guesses, to be mended by ear or against a real pedal: the chorus and vibrato speeds (0.8 and 5 swings a second),
+their depth (about 35 cents at full), and the filter's corner (4.2 kHz at the shortest delay, 2.3 kHz at the longest).
+Level works on the delayed sound only; on the pedal it also lifts the direct sound.
+
+Its own checks (`DeluxeDelayChecks.cpp`): where the echo lands, Blend's three places, Feedback from one repeat to
+singing, repeats getting duller, Level's overload, the two wobbles, a turn of Delay with no click, and Sync.
+
+### A reset may run on the sound thread
+
+A chain that comes back from off, and the BASS switch letting a guitar go, reset that chain's delays and reverbs on
+the sound thread, inside one block. So every effect's reset is timed by the standard checks and must take under 30%
+of one block (96 kHz, 64 samples). The delay processor's first reset cleared about 8 MB and took nearly half a block;
+it now clears nothing (every sample written before the reset reads as silence). **A new long delay must not clear
+megabytes in `onReset`.**
+
 ## Split and Join: a DI side and an amp side (27 December 2026)
 
 Tom's bass sound (round 6, file 5 of the listening pages): the bass goes two ways, a clean DI with a touch of chorus and

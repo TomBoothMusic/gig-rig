@@ -71,6 +71,8 @@ using namespace test;
 
 namespace
 {
+    constexpr double resetBudgetPercent = 30.0;     // of one block at 96 kHz / 64: the most a reset may take
+
     bool allFinite (const std::vector<float>& x, float limit = 1.0e3f)
     {
         for (auto v : x)
@@ -381,6 +383,26 @@ namespace
             }
 
             check (best <= fx->cpuBudgetPercent(), name + "uses " + num (best, 2) + "% of each block (budget " + num (fx->cpuBudgetPercent(), 0) + "%)");
+        }
+
+        // ---- a reset on the sound thread (28 Dec 2026) ----
+        // A chain that comes back from off, and the BASS switch letting a guitar go, reset its delays and reverbs
+        // on the sound thread (Chain::resetEach), inside one block. A reset that clears megabytes of memory takes
+        // a large share of that block by itself: the delay processor's first took nearly half.
+        {
+            auto fx = fresh (t, rate, block);
+            run (*fx, sine (fx->checkToneHz(), 0.2, 0.2, rate));
+            double best = 1.0e9;
+
+            for (int attempt = 0; attempt < 5; ++attempt)
+            {
+                const auto start = std::chrono::steady_clock::now();
+                fx->reset();
+                best = std::min (best, std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count());
+            }
+
+            const double share = best / ((double) block / rate) * 100.0;
+            check (share <= resetBudgetPercent, name + "a reset takes " + num (share, 1) + "% of one block (it may run on the sound thread: budget " + num (resetBudgetPercent, 0) + "%)");
         }
 
         comesBackChecks (t, check);
