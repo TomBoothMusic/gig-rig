@@ -14,6 +14,7 @@ namespace
 {
     constexpr double rate = 96000.0;
     constexpr int block = 64;
+    constexpr double pi = 3.14159265358979323846;
 
     std::vector<float> played()
     {
@@ -22,8 +23,8 @@ namespace
         for (size_t i = 0; i < x.size(); ++i)
         {
             const double t = (double) i / rate, env = std::exp (-3.0 * t);
-            x[i] = (float) (0.3 * env * (std::sin (2 * M_PI * 82.4 * t) + 0.5 * std::sin (2 * M_PI * 164.8 * t)
-                                         + 0.3 * std::sin (2 * M_PI * 1230.0 * t) + 0.2 * std::sin (2 * M_PI * 3100.0 * t)));
+            x[i] = (float) (0.3 * env * (std::sin (2 * pi * 82.4 * t) + 0.5 * std::sin (2 * pi * 164.8 * t)
+                                         + 0.3 * std::sin (2 * pi * 1230.0 * t) + 0.2 * std::sin (2 * pi * 3100.0 * t)));
         }
         return x;
     }
