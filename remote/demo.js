@@ -1369,9 +1369,9 @@ GR.makeDemoRig = (data) =>
             {
                 const rows = (c.rows || []).filter ((r) => r.sw >= 0);
                 if (rows.length > st().maxSwitchRows) return fail ('Send up to ' + st().maxSwitchRows + ' switch rows.');
-                const bad = rows.find ((r) => ! (r.sw < s.switches.length) || ! fx.chains[r.chain] || ! ((r.action >= 0 && r.action <= 9) || (r.action >= 90 && r.action <= 93) || (r.action >= 10 && r.action - 10 < fx.chains[r.chain].slots.length)));
+                const bad = rows.find ((r) => ! (r.sw < s.switches.length) || ! fx.chains[r.chain] || ! ((r.action >= 0 && r.action <= 9) || (r.action >= 90 && r.action <= 93) || (r.action === 95 && r.bank === 2) || (r.action >= 10 && r.action - 10 < fx.chains[r.chain].slots.length)));
                 if (bad) return fail ('A switch cannot do that.');
-                const padded = rows.map ((r) => ({ sw: r.sw, chain: r.chain, action: r.action }));
+                const padded = rows.map ((r) => ({ sw: r.sw, chain: r.chain, action: r.action, bank: r.bank === 2 ? 2 : 0 }));
                 while (padded.length < st().maxSwitchRows) padded.push ({ sw: -1, chain: 0, action: 0 });
                 s.fxSwitches = { rows: padded, from: s.fxSwitches.from };
                 return ok();

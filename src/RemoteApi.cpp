@@ -1779,12 +1779,14 @@ juce::var RemoteApi::state()
             o->setProperty ("sw", a.sw);
             o->setProperty ("chain", a.chain);
             o->setProperty ("action", a.action);
+            o->setProperty ("bank", a.bank);        // 2 = looper Bank 2's own row (27 Dec 2026)
             rows.add (juce::var (o));
         }
 
         auto* sw = obj();
         sw->setProperty ("rows", rows);
         sw->setProperty ("from", book.switchesFrom());
+        sw->setProperty ("loopBank", rack.loopBankNow());
         s->setProperty ("fxSwitches", juce::var (sw));
 
         // The BASS switch (BassSwitch.h): its set-up, and which chains it found.
@@ -2697,7 +2699,8 @@ juce::String RemoteApi::doEffects (const juce::String& op, const juce::var& c, j
 
         for (const auto& r : *list)
         {
-            EffectsRack::PedalAssign a { (int) r.getProperty ("sw", -1), (int) r.getProperty ("chain", 0), (int) r.getProperty ("action", 0) };
+            EffectsRack::PedalAssign a { (int) r.getProperty ("sw", -1), (int) r.getProperty ("chain", 0), (int) r.getProperty ("action", 0),
+                                         (int) r.getProperty ("bank", 0) == EffectsRack::bankOwn ? EffectsRack::bankOwn : 0 };
 
             if (a.sw < 0)
                 continue;
@@ -2706,7 +2709,10 @@ juce::String RemoteApi::doEffects (const juce::String& op, const juce::var& c, j
             if (a.chain < 0 || a.chain >= EffectsRack::numChains)
                 return "There is no chain with that number.";
 
-            const bool known = (a.action >= 0 && a.action <= 9) || a.action == EffectsRack::actionPedalToe
+            if (a.action == EffectsRack::actionFree && a.bank != EffectsRack::bankOwn)
+                return "Free is only for Bank 2.";
+
+            const bool known = (a.action >= 0 && a.action <= 9) || a.action == EffectsRack::actionPedalToe || a.action == EffectsRack::actionFree
                             || a.action == EffectsRack::actionNextDrive || a.action == EffectsRack::actionPreviousDrive || a.action == EffectsRack::actionPreviousAmp
                             || (EffectsRack::isSlotAction (a.action) && a.action - 10 < (int) rack.chain (a.chain).model().slots.size());
             if (! known)

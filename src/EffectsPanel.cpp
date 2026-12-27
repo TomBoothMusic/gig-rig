@@ -828,6 +828,7 @@ void EffectsPanel::pushPedalRow (EffectsRack& rack, int i, const juce::ComboBox&
     const auto sid = sb.getSelectedId();
     const auto aid = juce::jmax (1, ab.getSelectedId());
     EffectsRack::PedalAssign a;
+    a.bank = rack.pedalAssign (i).bank;     // the laptop tab has no bank picker: a Bank 2 row stays one (27 Dec 2026)
     a.sw = sid >= 10 ? sid - 10 : -1;
     a.chain = aid / 100;
     const auto code = aid % 100;

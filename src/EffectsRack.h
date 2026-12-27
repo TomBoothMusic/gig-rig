@@ -88,7 +88,22 @@ public:
         int sw = -1;        // pedal switch (0..8 = switches 1 to 9, 9 = CTL3, 10 = CTL4, 11 to 16 the board's own, Pedal.h), -1 = none
         int chain = 0;
         int action = 0;
+        int bank = 0;       // 0 = both looper banks (every row before 27 Dec 2026); 2 = looper Bank 2's own row (bankOwn)
     };
+    /** FX switches by looper bank (Tom, 27 Dec 2026; docs/songs.md, "FX switches in Bank 2"): Bank 2 plays the same rows as
+        Bank 1 unless a switch has rows of its own for Bank 2 (bank 2); then, in Bank 2, that switch does only those.
+        actionFree on a Bank 2 row gives the switch back to the looper in Bank 2. Nothing marked: exactly as before. */
+    static constexpr int bankOwn = 2;
+    static constexpr int actionFree = 95;
+    /** Actions that work on no chain in particular. */
+    static constexpr bool needsNoChain (int action) noexcept  { return action == 2 || action == 4 || action == actionPedalToe || action == actionFree; }
+    /** Is this row what the switch does with the looper in this bank (0 = Bank 1, 1 = Bank 2)? */
+    bool rowActs (const PedalAssign& a, int sw, int loopBankNow) const noexcept;
+    /** Audio thread, after the looper's block: the looper's bank now (0 or 1). One number, no work. */
+    void setLoopBank (int b) noexcept                   { loopBank.store (b); }
+    int loopBankNow() const noexcept                    { return loopBank.load(); }
+    /** The jobs a switch has in one bank, as pedalUse says them for the bank in use. */
+    juce::String pedalUseIn (int sw, int loopBankNow) const;
     static constexpr int numPedalAssigns = 24;     // 6 until 2 Dec 2026, 12 until 3 Dec (a song with the looper off can give all 17 switches to the effects)
     static constexpr int actionPedalToe = 90;       // a held switch stands in for the expression pedal: toe down while held, heel down when let go
     static constexpr int actionNextDrive = 91;      // the chain's next drive preset (Tom, 3 Dec 2026)
@@ -236,7 +251,7 @@ public:
     int toeSwitchSwitch() const noexcept
     {
         for (int i = 0; i < numPedalAssigns; ++i)
-            if (const auto a = pedalAssign (i); a.sw >= 0 && a.action == 9)
+            if (const auto a = pedalAssign (i); a.sw >= 0 && a.action == 9 && rowActs (a, a.sw, loopBank.load()))
                 return a.sw;
         return -1;
     }
@@ -255,8 +270,8 @@ public:
     juce::uint32 switchesTaken() const
     {
         juce::uint32 mask = 0;
-        for (int sw = 0; sw < 32; ++sw)
-            if (pedalUse (sw).isNotEmpty())
+        for (int sw = 0; sw < 32; ++sw)      // either bank: the looper's safety check must see every switch the effects may hold
+            if (pedalUseIn (sw, 0).isNotEmpty() || pedalUseIn (sw, 1).isNotEmpty())
                 mask |= 1u << (unsigned) sw;
         return mask;
     }
@@ -540,7 +555,8 @@ private:
     std::vector<const float*> feed;
     std::atomic<double> peakLoad { 0.0 };
     std::array<std::atomic<float>, 16> socketMax {};
-    std::array<std::atomic<int>, numPedalAssigns> assignSw, assignChain, assignAction;
+    std::array<std::atomic<int>, numPedalAssigns> assignSw, assignChain, assignAction, assignBank;
+    std::atomic<int> loopBank { 0 };
     double envCoeff = 0.0;
     bool dirty = false, tails = true;
     bass::Setup bassSet;            // message thread

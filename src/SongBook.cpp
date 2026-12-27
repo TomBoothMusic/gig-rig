@@ -118,7 +118,7 @@ namespace
     constexpr const char* actionWords[] = { "compare", "chain on off", "tap tempo", "whammy", "test take", "delay throw", "wah", "next amp", "harmony", "toe switch" };
     // The actions numbered 91 to 93 (EffectsRack, 3 Dec 2026). SAVED ON TOM'S DISK as song-file words: never change one, only add.
     constexpr std::pair<int, const char*> moreActionWords[] = { { EffectsRack::actionNextDrive, "next drive" }, { EffectsRack::actionPreviousDrive, "previous drive" },
-                                                                { EffectsRack::actionPreviousAmp, "previous amp" } };
+                                                                { EffectsRack::actionPreviousAmp, "previous amp" }, { EffectsRack::actionFree, "free" } };
 }
 
 //==============================================================================
@@ -257,6 +257,23 @@ SongSounds SongSounds::fromText (const juce::String& text)
                 s.tempo = 0.0;
                 s.notUnderstood.add (line + "  (a tempo is 30 to 300 beats a minute)");
             }
+        }
+        else if (low.startsWith ("bank 2 switch"))
+        {
+            // FX switches in Bank 2 (Tom, 27 Dec 2026): what a switch does while the looper is in Bank 2.
+            // SAVED ON TOM'S DISK: never rename the words.
+            const int sw = switchFromWords (key.substring (13));
+
+            if (sw < 0 || value.isEmpty())
+            {
+                s.notUnderstood.add (line);
+                continue;
+            }
+
+            s.hasSwitches = true;
+            auto x = parts.size() >= 2 ? Switch { sw, parts[0], parts[1] } : Switch { sw, {}, value };
+            x.bank = EffectsRack::bankOwn;
+            s.switches.push_back (x);
         }
         else if (low == "switches")
         {
@@ -451,7 +468,7 @@ juce::String SongSounds::toText (const juce::String& title, const juce::StringAr
         t << "switches = none\n";
 
     for (const auto& s : switches)
-        t << "switch " << switchWords (s.sw) << " = " << (s.chain.isNotEmpty() ? s.chain + " / " : juce::String()) << s.action << "\n";
+        t << (s.bank == EffectsRack::bankOwn ? "bank 2 switch " : "switch ") << switchWords (s.sw) << " = " << (s.chain.isNotEmpty() ? s.chain + " / " : juce::String()) << s.action << "\n";
 
     for (const auto& a : amps)
         t << "amps = " << a.chain << " / " << a.models.joinIntoString (" / ") << "\n";
@@ -872,8 +889,8 @@ ResolvedSounds resolveSounds (const SongSounds& song, const SongSounds* fallback
         for (const auto& s : src->switches)
         {
             const auto words = s.action.trim().toLowerCase();
-            const auto where = "\"switch " + switchWords (s.sw) + " = ...\": ";
-            EffectsRack::PedalAssign a { s.sw, 0, -1 };
+            const auto where = juce::String (s.bank == EffectsRack::bankOwn ? "\"bank 2 switch " : "\"switch ") + switchWords (s.sw) + " = ...\": ";
+            EffectsRack::PedalAssign a { s.sw, 0, -1, s.bank == EffectsRack::bankOwn ? EffectsRack::bankOwn : 0 };
 
             for (int i = 0; i < (int) std::size (actionWords); ++i)
                 if (words == actionWords[i])
@@ -886,7 +903,13 @@ ResolvedSounds resolveSounds (const SongSounds& song, const SongSounds* fallback
                 if (words == w)
                     a.action = n;
 
-            const bool anyChain = a.action == 2 || a.action == 4 || a.action == EffectsRack::actionPedalToe;
+            if (a.action == EffectsRack::actionFree && a.bank != EffectsRack::bankOwn)
+            {
+                r.problems.add (where + "\"free\" is only for Bank 2, as in \"bank 2 switch 5 = free\".");
+                continue;
+            }
+
+            const bool anyChain = EffectsRack::needsNoChain (a.action);
 
             if (! anyChain)
             {
@@ -2319,7 +2342,7 @@ SongSounds SongBook::capture (const juce::String& songName, juce::StringArray& n
     for (int i = 0; i < EffectsRack::numPedalAssigns; ++i)
         if (const auto a = rack.pedalAssign (i); a.sw >= 0)
             if (const auto words = switchActionWords (a.action, rack.chain (a.chain).model()); words.isNotEmpty())
-                s.switches.push_back ({ a.sw, a.action == 2 || a.action == 4 || a.action == EffectsRack::actionPedalToe ? juce::String() : chainWordsFor (a.chain), words });
+                s.switches.push_back ({ a.sw, EffectsRack::needsNoChain (a.action) ? juce::String() : chainWordsFor (a.chain), words, a.bank });
 
     return s;
 }
@@ -2426,7 +2449,7 @@ juce::String SongBook::keepSwitches (bool asDefault)
     for (int i = 0; i < EffectsRack::numPedalAssigns; ++i)
         if (const auto a = rack.pedalAssign (i); a.sw >= 0)
             if (const auto words = switchActionWords (a.action, rack.chain (a.chain).model()); words.isNotEmpty())
-                s.switches.push_back ({ a.sw, a.action == 2 || a.action == 4 || a.action == EffectsRack::actionPedalToe ? juce::String() : chainWordsFor (a.chain), words });
+                s.switches.push_back ({ a.sw, EffectsRack::needsNoChain (a.action) ? juce::String() : chainWordsFor (a.chain), words, a.bank });
 
     if (asDefault && s.switches.empty())
         s.hasSwitches = false;

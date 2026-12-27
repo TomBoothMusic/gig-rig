@@ -271,6 +271,26 @@ Tom's ask: step through drives and amps with his feet, not only on the screen.
 - Action numbers (`EffectsRack`): 91 next drive, 92 previous drive, 93 previous amp. Slots stay
   10 + k (`EffectsRack::isSlotAction`).
 
+## FX switches in Bank 2 (27 Dec 2026)
+
+Tom's ask: more effect switches in a song without giving up another switch. The looper's **Bank** switch changes the
+effect switches too. **Bank 2 does what Bank 1 does unless a switch has jobs of its own for Bank 2** (the looper's own
+Bank 2 rule, 3 Dec 2026). A song with no Bank 2 lines changes nothing when the bank changes.
+
+- `bank 2 switch 5 = Electric / tremolo on off`: what switch 5 does while the looper is in Bank 2. Any `switch` job can
+  be written this way, and a switch can have several. While a switch has any Bank 2 line, its ordinary `switch 5 = ...`
+  lines work in Bank 1 only.
+- `bank 2 switch 5 = free`: in Bank 2 the effects leave switch 5 alone, so the looper's Bank 2 job on it works.
+  `free` is only for Bank 2.
+- Words SAVED ON TOM'S DISK: `bank 2 switch`, `free`. Never rename.
+- Logic: `EffectsRack::rowActs` (the row's `bank`, `bankOwn` = 2, `actionFree` = 95). The bank is the looper's, handed
+  over once a block (`AudioEngine`, `setLoopBank`). The rack's memory writes a fourth number `,2` on a Bank 2 row only.
+- The looper's safety check counts a switch the effects hold in either bank (`switchesTaken`).
+- Screen: the Switches screen with **Bank 2** picked. A switch's page has **Bank 2 FX: Same as B1 / Own**. Changing an
+  effect job in Bank 2 makes the switch's own Bank 2 jobs. Bank 1 is not touched.
+- Report: `FX switches in Bank 2: same as Bank 1` (or `N row(s) of its own`) `; the looper is in Bank N now`, and each
+  Bank 2 row says `in Bank 2`.
+
 ## Looper off (3 Dec 2026)
 
 Tom's idea: a song for electric band gigs (no iPad, no loops), where every footswitch is free for
