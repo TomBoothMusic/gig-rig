@@ -583,13 +583,14 @@ juce::String fromJson (const juce::var& v, SongSetup& song)
 //==============================================================================
 // The looper's safety check.
 
-std::vector<Danger> dangers (const SongSetup& song, juce::uint32 taken)
+std::vector<Danger> dangers (const SongSetup& song, Taken taken)
 {
     using A = LoopAction;
     std::vector<Danger> found;
 
-    const auto isTaken = [taken] (int sw) { return sw >= 0 && sw < 32 && (taken & (1u << (unsigned) sw)) != 0; };
-    const auto fnOf = [&] (int b, int sw) { return isTaken (sw) ? SwitchFunction {} : decodeRcFunction (song.bank[b][sw]); };
+    // Bank by bank: a switch the effects hold in Bank 2 only is still the looper's in Bank 1 (LooperLayout.h, Taken).
+    const auto isTaken = [taken] (int b, int sw) { return sw >= 0 && sw < 32 && ((b == 1 ? taken.bank2 : taken.bank1) & (1u << (unsigned) sw)) != 0; };
+    const auto fnOf = [&] (int b, int sw) { return isTaken (b, sw) ? SwitchFunction {} : decodeRcFunction (song.bank[b][sw]); };
     const auto has = [] (const SwitchFunction& f, A a) { return f.push == a || f.hold == a || f.click == a; };
     const auto linkLive = [] (const LoopAssign& a) { return a.source != LoopAssign::Source::off && a.action != A::none && a.action != A::unsupported; };
     const auto fromBank = [] (const LoopAssign& a, int b) { return a.source != LoopAssign::Source::pedal || a.bank < 0 || a.bank == b; };
@@ -713,7 +714,7 @@ std::vector<Danger> dangers (const SongSetup& song, juce::uint32 taken)
     return found;
 }
 
-std::vector<Danger> newDangers (const SongSetup& before, juce::uint32 takenBefore, const SongSetup& after, juce::uint32 takenAfter)
+std::vector<Danger> newDangers (const SongSetup& before, Taken takenBefore, const SongSetup& after, Taken takenAfter)
 {
     const auto old = dangers (before, takenBefore);
     std::vector<Danger> fresh;

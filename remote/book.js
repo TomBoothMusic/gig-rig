@@ -28,8 +28,13 @@ const loadChart = async () =>
     fetching = true;
     const r = await GR.sendQuiet ({ op: 'book.get', id: '' });
     fetching = false;
-    const before = chart ? chart.id : '';
+    const before = chart ? chart.id : '', was = JSON.stringify (chart);
     chart = r && r.ok ? r.chart : null;
+    // The same answer as last time: nothing new to draw, and drawing is what asks again. A drawing runs the live tick, which
+    // asks for the chart whenever the live line names another song than the chart held; with the live line a moment behind
+    // the rig (just after a song was picked) that went round and round, a request and a whole drawing each time, until the
+    // next live line came. In the demo, which answers at once, it never came: the page froze (found 28 Dec 2026).
+    if (JSON.stringify (chart) === was) return;
     if (chart && chart.id !== before) { sc.keepTop = 0; sc.offset = 0; sc.base = 0; sc.lastSet = null; }
     if (GR.ui.tab === 'book') GR.render();
     else GR.renderSheets();
