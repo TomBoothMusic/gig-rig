@@ -37,7 +37,13 @@ namespace
         { 1.00, 0.75f, 0.625f, 0.70f, 0.50f, 11500.0, 1.00, 16.0, 1.8, 0.45f, false, false },   // Small hall A: B made brighter, gentler Treble
         { 0.45, 0.80f, 0.70f,  0.65f, 0.50f, 10000.0, 1.20,  8.0, 1.2, 0.60f, false, false },   // Room: dense start, small
         { 0.75, 0.85f, 0.75f,  0.00f, 0.00f, 10500.0, 0.90, 10.0, 1.3, 0.40f, false, true  },   // Const plate: dense from the start, no build-up
+        { 0.45, 0.80f, 0.70f,  0.65f, 0.50f, 12000.0, 1.00,  8.0, 1.0, 0.00f, false, false },   // Chorus A: no tank (its own path, chorusChunk)
     };
+
+    // Chorus A's voices: where each sits (ms, after Pre-Dly) and how far Mode Enh at 10 lets it wander either way. The first
+    // two pairs overlap (the manual: set them level for phasing and flanging); pairs 3 and 4 go through the diffusers.
+    constexpr double voiceAt[8]   { 8.0, 9.5, 11.0, 12.5, 19.0, 23.0, 31.0, 37.0 };
+    constexpr double voiceRoam = 3.0;
 
     float coeffFor (double hz, double rate) noexcept    { return (float) (1.0 - std::exp (-twoPi * std::min (hz, 0.45 * rate) / rate)); }
 
@@ -58,7 +64,7 @@ ClassicReverb::ClassicReverb()
 {
     // Ids never change: they are saved in presets, songs and mixer set-ups. New settings go at the end, new programs at the end of the list.
     pReverb  = addParam ("reverb",   "Mix",     "",   0.0f, 10.0f, 3.0f);
-    pProgram = addChoice ("program", "Program", { "Sm Hall B", "Vocal Plate", "Lg Hall B", "Chamber", "Perc Plate A", "Sm Hall A", "Room A", "CD Plate A" }, 6);   // Room A to start (Tom, 28 Dec 2026)
+    pProgram = addChoice ("program", "Program", { "Sm Hall B", "Vocal Plate", "Lg Hall B", "Chamber", "Perc Plate A", "Sm Hall A", "Room A", "CD Plate A", "Chorus A" }, 6);   // Room A to start (Tom, 28 Dec 2026)
     pBass    = addParam ("bass",     "Bass",    "s",  0.6f, 70.0f, 2.6f);
     pMid     = addParam ("mid",      "Mid",     "s",  0.6f, 70.0f, 2.2f);
     pXover   = addParam ("xover",    "Cross",   "Hz", 100.0f, 10900.0f, 700.0f);
@@ -88,7 +94,7 @@ void ClassicReverb::onPrepare (double rate, int maxBlock)
         tankLine[(size_t) k].setMaxSamples ((int) (lineLen[k] * most) + 16);
     }
 
-    pre.setMaxSamples ((int) (0.2 * rate) + 16);
+    pre.setMaxSamples ((int) ((0.2 + 0.045) * rate) + 16);    // Pre-Dly, then Chorus A's furthest voice
     grainIn.lowPass (rate, std::min (10000.0, 0.45 * rate));
     grainOut.lowPass (rate, std::min (10000.0, 0.45 * rate), 0.5412);
     grainOut2.lowPass (rate, std::min (10000.0, 0.45 * rate), 1.3066);     // the two together: a steep 10 kHz top
@@ -140,6 +146,106 @@ void ClassicReverb::onReset() noexcept
     clearPart = 99;
     clearAt = 0;
     preNow = value (pPre) * 0.001 * sampleRate();
+    for (auto& v : voices) v = {};
+    pairKnown = false;
+    seed = 22422u;
+}
+
+double ClassicReverb::nextRandom() noexcept
+{
+    seed = seed * 1664525u + 1013904223u;
+    return (double) (seed >> 8) / 8388608.0 - 1.0;
+}
+
+/** Chorus A, the unit's ninth program: eight voices, four a side, each a delay that wanders at random on its own, so the copies
+    never line up. Bass, Mid, Cross and Treble are each the level of one pair (left and right), a straight fader: halfway is 6 dB
+    down, as the manual says. Diff smears pairs 3 and 4 into clusters of echoes; Mode Enh is how far the voices wander; Pre-Dly
+    comes before them all. No tail, so Decay Opt and Freeze do nothing here. */
+void ClassicReverb::chorusChunk (float* const* ch, int numCh, int n, float amount, bool vintage) noexcept
+{
+    const double rate = sampleRate();
+    const auto fader = [&] (int p)
+    {
+        const auto& info = params()[(size_t) p];
+        return (float) (std::log (std::max ((double) value (p), (double) info.min) / info.min) / std::log ((double) info.max / info.min));
+    };
+    const std::array<float, 4> wanted { fader (pBass), fader (pMid), fader (pXover), fader (pTreble) };
+    if (! pairKnown) { pairGain = wanted; pairKnown = true; }
+    const float glide = (float) (1.0 - std::exp (-1.0 / (0.01 * rate)));
+
+    const double roam = value (pMod) * 0.1 * voiceRoam * 0.001 * rate;
+    const double ms = 0.001 * rate;
+    const float g = 0.3f + 0.04f * value (pDiff);                 // a short cluster, never a tail of its own
+    const double preTarget = value (pPre) * 0.001 * rate;
+    const double follow = 1.0 - std::exp (-1.0 / (0.12 * rate));     // two gentle followers: a smooth, never stepping, wander
+    const float width = value (pWidth) * 0.1f;
+    constexpr int room = 64;
+    float lefts[room], rights[room], ducks[room];
+    float* const side = width > 0.0f && n <= room ? sideChunk() : nullptr;
+    const bool moving = programWanted != programNow;
+    const float duckStep = (float) (1.0 / (0.02 * rate));
+
+    for (int i = 0; i < n; ++i)
+    {
+        const float x = ch[0][i];
+        if (moving)
+        {
+            duck = std::max (0.0f, duck - duckStep);
+            if (duck <= 0.0f && clearPart == 99)
+            {
+                setProgram (programWanted);
+                clearPart = 0;
+                clearAt = 0;
+            }
+        }
+        else
+            duck = std::min (1.0f, duck + duckStep);
+
+        preNow += std::clamp (preTarget - preNow, -0.0625, 0.0625);
+        pre.write (x);
+        for (int k = 0; k < 4; ++k) pairGain[(size_t) k] += (wanted[(size_t) k] - pairGain[(size_t) k]) * glide;
+
+        float side4[2] = { 0.0f, 0.0f }, near[2] = { 0.0f, 0.0f };
+        for (int v = 0; v < 8; ++v)
+        {
+            auto& vo = voices[(size_t) v];
+            if (--vo.left <= 0)
+            {
+                vo.target = nextRandom();
+                vo.left = (int) ((0.25 + 0.25 * (nextRandom() + 1.0)) * rate);      // a new place every 0.25 to 0.75 s
+            }
+            vo.mid += (vo.target - vo.mid) * follow;
+            vo.cur += (vo.mid - vo.cur) * follow;
+            // The fade goes on the way in as well as on the way out: a voice that started at full would ring the diffusers.
+            const float s = pre.read (preNow + voiceAt[v] * ms + roam * vo.cur) * pairGain[(size_t) (v / 2)] * duck;
+            (v < 4 ? near : side4)[v & 1] += s;
+        }
+
+        // Pairs 3 and 4 smeared by the diffusers (two a side), pairs 1 and 2 as they are.
+        float dl = inDiff[0].run (side4[0], g);
+        dl = inDiff[1].run (dl, g);
+        float dr = inDiff[2].run (side4[1], g);
+        dr = inDiff[3].run (dr, g);
+
+        float l = lowCut.run (near[0] + dl, 0);
+        float r = lowCut.run (near[1] + dr, 1);
+        if (vintage)
+        {
+            l = grainOut2.run (grainOut.run (twelveBit (l), 0), 0);
+            r = grainOut2.run (grainOut.run (twelveBit (r), 1), 1);
+        }
+        lefts[i & (room - 1)] = l;
+        rights[i & (room - 1)] = r;
+        ducks[i & (room - 1)] = duck;
+
+        const float out = x + amount * duck * 0.5f * (l + r);
+        for (int c = 0; c < numCh; ++c)
+            ch[c][i] = out;
+    }
+
+    if (side != nullptr)
+        for (int i = 0; i < n; ++i)
+            side[i] = width * amount * ducks[i] * 0.5f * (lefts[i] - rights[i]);
 }
 
 void ClassicReverb::processChunk (float* const* ch, int numCh, int n) noexcept
@@ -179,10 +285,18 @@ void ClassicReverb::processChunk (float* const* ch, int numCh, int n) noexcept
                 damp = {};
                 low = {};
                 feedLeft = feedRight = 0.0f;
+                clearPart = 99;                         // done: the next change of program may come (build 733 left it at 4,
+                                                        // so a second change never happened and the reverb went silent)
             }
         }
         for (int i = 0; i < n; ++i)
             pre.write (ch[0][i]);
+        return;
+    }
+
+    if (programNow == chorusProgram)
+    {
+        chorusChunk (ch, numCh, n, value (pReverb) * 0.1f, vintage);
         return;
     }
 
