@@ -3,6 +3,8 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include "FaderBanks.h"
+#include "Loudness.h"
+#include "MasterChain.h"
 #include "MixRecorder.h"
 #include "Spectrum.h"
 #include "effects/Chain.h"
@@ -148,14 +150,17 @@ juce::String stripOrderText (const StripOrder&);
     ones listed, in the standard order, so any text gives a whole order. */
 StripOrder stripOrderFromText (const juce::String&);
 /** Where each block sits in an output's processing (MixOutputSetup::chain). */
-constexpr int outEq = 0, outNotches = 1, outComp = 2, outBus = 3, outTape = 4 /* the saturator (sat) since 28 Dec 2026 */, outLimiter = 5, outDelay = 6, numOutBlocks = 7;
+constexpr int outEq = 0, outNotches = 1, outComp = 2, outBus = 3, outTape = 4 /* the saturator (sat) since 28 Dec 2026 */, outLimiter = 5, outDelay = 6,
+              outInflate = 7 /* added 28 Dec 2026, Tom: the inflator on the main bus; off to start */, numOutBlocks = 8;
 
 /** The order an output's blocks RUN in (Tom, 7 Dec 2026): compressor, bus compressor, EQ, tape, limiter, line delay,
     then its level. The blocks keep their places in MixOutputSetup::chain (above), so every venue, monitor and
     output file on Tom's disk reads as it always did; only the order the sound meets them changed. The notch
     filters are no longer on the screens (the EQ does their job, and has two more bands for it): they start
     switched off, and a venue saved with cuts in them still plays them, right after the EQ, until it is saved without. */
-constexpr std::array<int, numOutBlocks> outputRunOrder { outComp, outBus, outEq, outNotches, outTape, outLimiter, outDelay };
+constexpr std::array<int, numOutBlocks> outputRunOrder { outComp, outBus, outEq, outNotches, outTape, outInflate, outLimiter, outDelay };
+/** The main output's blocks that belong to the act, the mix's own (Tom, 4 Dec 2026; the inflator 28 Dec 2026): the rest is the venue's. */
+constexpr std::array<int, 4> mainActBlocks { outComp, outBus, outTape, outInflate };
 /** Where block k (outEq ...) runs in that order. */
 constexpr int outputRunPlace (int k) noexcept
 {
@@ -331,10 +336,28 @@ struct MixRecordSetup
     bool fxTracks = false;              // each of the mixer's reverbs and delays (its wet sound alone) as a file of its own
     bool checkCopy = true;              // every socket in use also raw, so the recording can be played back as a virtual soundcheck
     float levelDb = 0.0f;               // the recording mix's level
-    fx::ChainModel chain;               // mixeq, buscomp, limiter
+    /** The master chain (28 Dec 2026, docs/recording.md "The master chain"), held in this order in files, which only ever grows
+        at its end: mixeq, buscomp, masterlimit (a "limiter" before that day: conform carries its Ceiling and Release over),
+        mseq, consoleeq, programeq, la2a, sat, inflate, cleancomp, cleancomp, air, clipper. It RUNS in recRunOrder. */
+    fx::ChainModel chain;
+    /** Tom's own order for the master chain (28 Dec 2026: "the order that you have set up is pretty bang on for 90% of
+        applications, but there might be a certain circumstance where I'd like to change it"): slot numbers in working order.
+        Empty = the standard order, recRunOrder. Saved with the act (key order= under [recording], only when not standard). */
+    std::vector<int> order;
 };
 
-constexpr int recEq = 0, recBus = 1, recLimiter = 2, numRecBlocks = 3;
+constexpr int recEq = 0, recBus = 1, recLimiter = 2, recMs = 3, recConsole = 4, recProgram = 5, recLevelComp = 6, recSat = 7, recInflate = 8,
+              recComp1 = 9, recComp2 = 10, recAir = 11, recClip = 12, numRecBlocks = 13;
+/** The order the master chain works in (Tom, 28 Dec 2026; change it here, nowhere else): the clean EQs for cleanup first (the curve
+    EQ, whose dynamic bands are also the multiband compressor Tom reaches for now and then, and the mid-side EQ), then the two clean
+    compressors in series (quick, then slower), the two studio equalisers for colour and tone, the extras (glue, the optical
+    compressor, saturation, Air), the inflator, the clipper and the limiter last. */
+constexpr std::array<int, numRecBlocks> recRunOrder { recEq, recMs, recComp1, recComp2, recConsole, recProgram, recBus, recLevelComp,
+                                                      recSat, recAir, recInflate, recClip, recLimiter };
+/** The order the recording mix's chain works in now: its own order if it holds every slot once, else the standard order. */
+std::vector<int> recordRunOrder (const MixRecordSetup& s);
+/** Whether an order holds every slot of the master chain exactly once. */
+bool isRecordOrder (const std::vector<int>& order);
 
 struct MixerSetup
 {
@@ -676,6 +699,21 @@ public:
     /** Why the last recording stopped by itself, or empty. */
     juce::String recordNote() const                     { return recNote; }
     float takeRecordPeak (int side) noexcept            { return recOut.peak[(size_t) side].exchange (0.0f); }
+    /** The recording mix's loudness (docs/recording.md, "The loudness meter"): Momentary, Short-term and Integrated LUFS of
+        what goes into its file, measured whenever the recording mix is worked on. Message thread. */
+    LoudnessMeter::Reading recordLoudness() const noexcept  { return recOut.loudness.reading(); }
+    /** Starts the Integrated figure afresh (also done at the start of every recording and whenever Hear is switched on). */
+    void resetRecordLoudness() noexcept                 { recOut.loudness.reset(); }
+    /** The recording mix's VU reading of each side, in dB against full scale (an average of the sound's size over about 300 ms,
+        set so a steady sine reads its RMS level, as a VU meter does). The page shows 0 VU at -18 dB. Message thread. */
+    float recordVu (int side) const noexcept            { return recOut.vu[(size_t) (side & 1)].load (std::memory_order_relaxed); }
+    /** A screen has the Rec mix page open (order rec.watch, once a second): for three seconds after the last ask the recording mix
+        is worked on even when nothing records it, so its meters move (28 Dec 2026). It is heard nowhere it was not before.
+        Message thread. */
+    void watchRecordMix (juce::uint32 nowMs) noexcept   { recWatchedAt = nowMs; recWatched.store (true, std::memory_order_relaxed); }
+    bool recordMixWatched() const noexcept              { return recWatched.load (std::memory_order_relaxed); }
+    /** The effect at a place of the recording mix's master chain (the model's numbering), for its meter; null if none. */
+    fx::Effect* recordEffect (int slot) const           { return recOut.chain.effect (slot); }
 
     // ---- the phone feed (Tom, 14 Dec 2026; docs/recording.md, "The phone feed") ----
     /** A copy of the recording mix, at its own level, on two outputs of the interface that reach a phone (on the 18i16: PCM 9 and 10, which
@@ -714,7 +752,7 @@ public:
         the main mix, after the main's own chain (none of it on the recording mix), at the main output's level and under the FOH
         fader, so it is never louder than the room was set. A fill that follows the main mix, the monitors, the in-ears, the files
         and the phone feed are untouched. Fades across in about 20 ms. Never saved: every start is off. Off, it touches no sample. */
-    void setRecordingHeard (bool on) noexcept           { hearRec.store (on, std::memory_order_relaxed); }
+    void setRecordingHeard (bool on) noexcept           { if (on && ! hearRec.load() && ! rec.isRecording()) recOut.loudness.reset(); hearRec.store (on, std::memory_order_relaxed); }
     bool recordingHeard() const noexcept                { return hearRec.load (std::memory_order_relaxed); }
     /** The Recording tab's part of the report. */
     juce::String recordingReportText() const;
@@ -1032,9 +1070,12 @@ private:
     /** The recording mix: a stereo bus that is only worked on while it is being recorded. */
     struct RecOut
     {
-        std::array<fx::Chain, 2> chain;
+        MasterChain chain;              // both sides at once (28 Dec 2026: before, a mono chain a side, unlinked)
+        LoudnessMeter loudness;         // of the finished recording mix (its sound thread half)
         std::atomic<float> level { 1.0f };
         std::array<std::atomic<float>, 2> peak {};
+        std::array<std::atomic<float>, 2> vu { -120.0f, -120.0f };
+        std::array<float, 2> vuNow {};  // sound thread: the averaged size of each side
         Glide levelG;
         std::array<std::vector<float>, 2> bus;
     };
@@ -1154,6 +1195,8 @@ private:
     std::vector<float> recScratch;
     bool recMixWas = false;
     std::atomic<bool> phoneWanted { true };
+    std::atomic<bool> recWatched { false };                 // a screen has the Rec mix page open (watchRecordMix)
+    juce::uint32 recWatchedAt = 0;                          // message thread
     std::atomic<bool> hearRec { false };                    // the recording mix on the main speakers (never saved)
     Glide hearG;                                            // audio thread: how far across to the recording mix
     std::atomic<int> phoneFirst { -1 };

@@ -625,6 +625,8 @@ const reductionNow = (n, t, dt) =>
         else if (n.output >= 0 && b.type === 'limiter') { const own = l.mix && l.mix.olim ? l.mix.olim[n.output] : undefined; n.gr = typeof own === 'number' ? -Math.abs (own) : 0; }
         else if (n.output >= 0)  { const own = l.mix && l.mix.ogr && l.mix.ogr[n.output] ? l.mix.ogr[n.output][n.slot - 2] : undefined;
                                    n.gr = typeof own === 'number' ? -Math.abs (own) : 0; }
+        // A block of the recording mix's master chain (28 Dec 2026): live "rec.gr", each block's own figure.
+        else if (n.rec >= 0) { const m = ((l.rec || {}).gr || [])[n.rec]; n.gr = typeof m === 'number' ? Math.min (0, m) : 0; }
         else n.gr = 0;
         return;
     }
@@ -709,9 +711,9 @@ document.addEventListener ('visibilitychange', () => { if (! document.hidden) st
 const meter = (key, block, look, words, rest, lvl) =>
 {
     const m = /^gr/.test (look) ? grFace (look === 'grd') : look === 'db' ? dbFace() : vuFace (look, words);
-    const fx = /^fx(\d+)\.(\d+)/.exec (key), ch = /^ch(\d+)\.(\d+)/.exec (key), out = /^out(\d+)\.(\d+)/.exec (key), mfx = /^mfx(\d+)\./.exec (key);
+    const fx = /^fx(\d+)\.(\d+)/.exec (key), ch = /^ch(\d+)\.(\d+)/.exec (key), out = /^out(\d+)\.(\d+)/.exec (key), mfx = /^mfx(\d+)\./.exec (key), rec = /^rec\.(\d+)/.exec (key);
     const n = needles.get (key) || { pos: /^gr/.test (look) ? grAngle (0) : look === 'db' ? dbAngle (0) : vuAngle (-60), vel: 0, gr: 0, seed: needles.size, off: false };
-    Object.assign (n, { off: !! rest, lvl: !! lvl, mixfx: mfx ? Number (mfx[1]) : -1, look, el: m.needle, lamps: undefined, block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : ch ? Number (ch[2]) : out ? Number (out[2]) : -1, channel: ch ? Number (ch[1]) : -1, output: out ? Number (out[1]) : -1, seen: performance.now() });
+    Object.assign (n, { off: !! rest, lvl: !! lvl, mixfx: mfx ? Number (mfx[1]) : -1, look, el: m.needle, lamps: undefined, block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : ch ? Number (ch[2]) : out ? Number (out[2]) : -1, channel: ch ? Number (ch[1]) : -1, output: out ? Number (out[1]) : -1, rec: rec ? Number (rec[1]) : -1, seen: performance.now() });
     m.needle.style.transform = 'rotate(' + n.pos.toFixed (2) + 'deg)';
     needles.set (key, n);
     startNeedles();
@@ -723,13 +725,13 @@ const meter = (key, block, look, words, rest, lvl) =>
 const ladderMarks = [1, 2, 3, 4, 6, 8, 10, 13, 16, 20];
 const ladder = (key, block) =>
 {
-    const fx = /^fx(\d+)\.(\d+)/.exec (key), ch = /^ch(\d+)\.(\d+)/.exec (key), out = /^out(\d+)\.(\d+)/.exec (key);
+    const fx = /^fx(\d+)\.(\d+)/.exec (key), ch = /^ch(\d+)\.(\d+)/.exec (key), out = /^out(\d+)\.(\d+)/.exec (key), rec = /^rec\.(\d+)/.exec (key);
     const lamps = ladderMarks.map ((m, i) => ({ el: h ('i', { class: i >= 6 ? 'hot' : '' }), lit: false }));
     const el = h ('div', { class: 'gled' + (block.on ? '' : ' dark') },
         h ('div', { class: 'gled-cap', text: 'GAIN REDUCTION dB' }),
         h ('div', { class: 'gled-row' }, lamps.map ((x, i) => h ('div', { class: 'gled-one' }, x.el, h ('span', { text: String (ladderMarks[i]) })))));
     const n = needles.get (key + '.leds') || { pos: 0, vel: 0, gr: 0, seed: needles.size, off: false };
-    Object.assign (n, { el, leds: lamps, look: 'leds', block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : ch ? Number (ch[2]) : out ? Number (out[2]) : -1, channel: ch ? Number (ch[1]) : -1, output: out ? Number (out[1]) : -1, seen: performance.now() });
+    Object.assign (n, { el, leds: lamps, look: 'leds', block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : ch ? Number (ch[2]) : out ? Number (out[2]) : -1, channel: ch ? Number (ch[1]) : -1, output: out ? Number (out[1]) : -1, rec: rec ? Number (rec[1]) : -1, seen: performance.now() });
     n.pos = 0;
     needles.set (key + '.leds', n);
     startNeedles();
@@ -1010,6 +1012,36 @@ const FACES =
                    K ('depth', 'M', 'Depth', { marks: [{ f: 0, t: '0' }, { f: 0.5, t: '-10' }, { f: 1, t: '-20' }],
                                              say: (x) => x < 0.05 ? '0 dB' : '\u2212' + Number (x).toFixed (1) + ' dB' })]],
             add: [K ('listen', 'S', 'SC Filter', { w: 'lit' })] },
+    // ---- the recording mix's master chain (28 Dec 2026). The mastering limiter, as the best-known look-ahead limiter's panel
+    // has it: Threshold, Out Ceiling and Release, its Auto release, and the reduction on a row of lamps.
+    masterlimit: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'MASTERING LIMITER', sub: 'look-ahead', m: { k: 'rack', n: ['threshold', 'ceiling', 'release'], win: 'leds' },
+            lay: [[K ('threshold', 'L', 'Threshold'), K ('ceiling', 'L', 'Out Ceiling'), COL (K ('release', 'M', 'Release'), K ('auto', 'S', 'Auto', { w: 'lit' })), LADDER]] },
+    // The inflator, as the plug-in's own panel: Input, Effect and Curve, the Clip 0 dB and Band Split switches, Output, and
+    // Effect In (the block's own switch).
+    inflate: { kind: 'rack', cls: 'f-console', knob: 'desk', title: 'INFLATOR', sub: 'loudness and life', m: { k: 'rack', n: ['input', 'effect', 'curve', 'output'], win: 'vu-right' },
+            lay: [[TITLE, K ('input', 'M', 'Input'), K ('effect', 'L', 'Effect'), K ('curve', 'L', 'Curve'),
+                   COL (K ('clip', 'S', 'Clip 0dB', { w: 'lit' }), K ('split', 'S', 'Band Split', { w: 'lit' })), K ('output', 'M', 'Output'), PWR ('lit', 'EFFECT IN')]] },
+    // The mid-side EQ (after the free equaliser Tom uses): a bar of six bands over the face of the band picked (msFace swaps
+    // 'bN' for that band), then Width and Out for the whole unit.
+    mseq: { kind: 'rack', cls: 'f-black f-ms', knob: 'chrome', title: 'MID / SIDE EQ', sub: 'six band', ms: true, m: { k: 'rack', n: ['b2g', 'b3g', 'b4g', 'b5g'], win: 'lcd' },
+            lay: [[COL (K ('bNon', 'S', 'On', { w: 'lit' }), K ('bNtype', 'S', 'Type', { w: 'btns' })), K ('bNst', 'S', 'St', { w: 'btns' }),
+                   K ('bNf', 'L', 'Freq'), K ('bNg', 'L', 'Gain'), K ('bNq', 'M', 'Q')],
+                  [K ('width', 'M', 'Width'), K ('out', 'M', 'Out'), PWR ('in')]] },
+    // The two clean mastering compressors (Tom's mix bus, 28 Dec 2026), as the free digital compressor he uses lays its panel out:
+    // the gain control row (Threshold, Peak Crest, Soft Knee, Ratio), the timing row (Attack, Release Peak, Release RMS), Low Freq
+    // Relax and Stereo Diff, and the output row (Makeup, Dry Mix, Output), its reduction on lamps. Drawn from memory: to check
+    // against a picture of the plug-in.
+    cleancomp: { kind: 'rack', cls: 'f-black f-slate', knob: 'chrome', title: 'MASTERING COMPRESSOR', sub: 'peak + rms', m: { k: 'rack', n: ['threshold', 'ratio', 'attack', 'makeup'], win: 'leds' },
+            lay: [[K ('threshold', 'L', 'Threshold'), K ('crest', 'M', 'Peak Crest'), K ('knee', 'M', 'Soft Knee'), K ('ratio', 'L', 'Ratio'), LADDER],
+                  [K ('attack', 'M', 'Attack'), K ('relpeak', 'M', 'Release Peak'), K ('relrms', 'M', 'Release RMS'),
+                   COL (K ('relax', 'S', 'Low Freq Relax'), K ('slope', 'S', 'Slope', { w: 'btns' })), K ('diff', 'S', 'Stereo Diff'),
+                   K ('makeup', 'M', 'Makeup'), K ('dry', 'S', 'Dry Mix'), K ('output', 'M', 'Output'), PWR ('in')]] },
+    // The high lift, as the two-knob plug-in has it: Mid Air and High Air, Link between them, and Trim. From memory, as above.
+    air: { kind: 'rack', cls: 'f-air', knob: 'black', title: 'AIR', sub: 'dynamic high lift', m: { k: 'rack', n: ['mid', 'high'], win: 'vu-right' },
+            lay: [[K ('mid', 'L', 'Mid Air'), K ('link', 'S', 'Link', { w: 'lit' }), K ('high', 'L', 'High Air'), K ('trim', 'M', 'Trim'), PWR ('lit', 'IN')]] },
+    // The clipper before the limiter: Input, Ceiling, Knee, Output, and how much it shaves on lamps.
+    clipper: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'CLIPPER', sub: 'before the limiter', m: { k: 'rack', n: ['input', 'ceiling', 'knee'], win: 'leds' },
+            lay: [[K ('input', 'M', 'Input'), K ('ceiling', 'L', 'Ceiling'), K ('knee', 'M', 'Knee'), K ('output', 'M', 'Output'), LADDER, PWR ('in')]] },
     limiter: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'LIMITER', sub: 'brick wall', m: { k: 'rack', n: ['ceiling', 'release'], win: 'leds' },
             lay: [[K ('ceiling', 'L', 'Ceiling'), K ('release', 'L', 'Release'), LADDER]] },
     linedelay: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'DELAY LINE', sub: 'speaker time', m: { k: 'rack', n: ['ms'], win: 'lcd' }, lay: [[K ('ms', 'L', 'Delay')]] },
@@ -1275,15 +1307,44 @@ const ampCapture = (block) =>
     return { look, own };
 };
 
+// ---- the mid-side EQ's band bar (28 Dec 2026): one button a band (its shape, place, frequency and gain); tap one for its face.
+const msShapes = ['Bell', 'Lo Shelf', 'Hi Shelf', 'Lo Cut', 'Hi Cut'], msPlaces = ['Stereo', 'Left', 'Right', 'Mid', 'Side'];
+const msBandOf = (key) => Math.min ((GR.msBand || {})[key] || 0, 5);
+const msFace = (block, key) =>
+{
+    const b = msBandOf (key), base = FACES.mseq;
+    const swap = (n) => Array.isArray (n) ? n.map (swap) : n && n.id ? Object.assign ({}, n, { id: n.id.replace ('bN', 'b' + (b + 1)) })
+                                                 : n && n.kids ? Object.assign ({}, n, { kids: swap (n.kids) }) : n;
+    return Object.assign ({}, base, { lay: swap (base.lay), band: b });
+};
+const msBar = (key, block) =>
+{
+    const v = block.v || {}, pick = msBandOf (key), val = (b, id, d) => { const x = v['b' + (b + 1) + id]; return x !== undefined ? x : d; };
+    const hz = (f) => f >= 1000 ? (f / 1000).toFixed (f >= 10000 ? 0 : 1) + 'k' : Math.round (f) + '';
+    const cols = { Stereo: '#9aa7b4', Left: '#e0a050', Right: '#e0a050', Mid: '#6fc08a', Side: '#8ab4e0' };
+    return h ('div', { class: 'ms-bar' }, Array.from ({ length: 6 }, (_, b) =>
+    {
+        const shape = msShapes[Math.round (val (b, 'type', 0))] || 'Bell', place = msPlaces[Math.round (val (b, 'st', 0))] || 'Stereo', on = val (b, 'on', 0) >= 0.5;
+        const cut = shape === 'Lo Cut' || shape === 'Hi Cut', g = Number (val (b, 'g', 0));
+        const el = h ('button', { class: 'ms-band' + (b === pick ? ' on' : '') + (on ? ' live' : ''), onclick: () => { GR.msBand = Object.assign (GR.msBand || {}, { [key]: b }); GR.render(); } },
+            h ('b', { text: (b + 1) + ' ' + shape }), h ('small', { text: place + ' ' + hz (Number (val (b, 'f', 1000))) + (cut ? '' : ' ' + (g > 0 ? '+' : '') + g.toFixed (1)) }));
+        el.style.setProperty ('--c', cols[place]);
+        return el;
+    }));
+};
+
 /** The face a block is drawn with: its type's, or for the amp the look of the capture it plays. */
 const faceOf = (block, key) =>
 {
     if (block.type === 'sat') return satFace (block, key);
+    if (block.type === 'mseq') return msFace (block, key);
     if (block.type !== 'amp') return FACES[block.type];
     const look = ampCapture (block).look;
     return FACES['amp.' + look] || FACES.amp;
 };
 GR.faceOf = faceOf;
+GR.vuFace = vuFace;     // the VU face, for a meter outside a face (the recording mix's meter bar)
+GR.vuAngle = vuAngle;
 
 /** Tom's name for what this block is: the capture's own line for the amp, else the effect's. A capture drawn as other gear never
     takes the amp's line (the combo's name on a bass head would be wrong). */
@@ -1706,7 +1767,7 @@ GR.block = (key, block, o) =>
 
     const tools = body.querySelector ('.block-tools');
     const hints = [...body.querySelectorAll ('p.hint')];
-    body.replaceChildren (...(f.sat ? [satBar (key, block, o)] : []), buildFace (key, block, o, type, f), ...hints, ...(tools ? [tools] : []));
+    body.replaceChildren (...(f.sat ? [satBar (key, block, o)] : f.ms ? [msBar (key, block)] : []), buildFace (key, block, o, type, f), ...hints, ...(tools ? [tools] : []));
     body.classList.add ('faced');
     el.classList.add ('has-face');
     return el;

@@ -577,6 +577,13 @@ credits). A job bigger than a tweak in a quieter month: tell him so plainly firs
 
 **28 Dec 2026, the studio gear day (merged by Claude, builds 787 to 824, none heard by Tom):** Tom's heavy-use plan came back and he asked for one really good copy of each studio unit, from its manual, faced like the original (section 2b). What was built, and the trap in each:
 
+**28 Dec 2026: the recording mix's master chain** (`docs/recording.md`, "The master chain"; `src/MasterChain.*`): one linked stereo
+chain in Tom's order (`recRunOrder`), six new mixer blocks (`mseq`, `cleancomp` twice, `air`, `inflate`, `clipper`, `masterlimit`), a VU, Pk and
+LUFS over every Rec mix page. **The trap:** the recording mix is worked on only while something needs it (`recMixing`: recorded, the phone
+feed, Hear, or a screen watching the page through `rec.set` key `watch`); a new user of it (the remaster player) adds its own reason to that
+line, and `MasterChain::snap` starts the chain afresh each time work starts. The faces of `cleancomp` and `air` are from memory (the plug-ins'
+pictures could not be fetched): check them against a picture. Owed: Tom's ears (the phone page of clips) and his starting levels.
+
 **28 Dec 2026: the delays from Tom's table** (all six built and in: `dyndelay`, `tapeecho`, `delayproc`, `drumecho`, `tubedelay`, `deluxedelay`, the last in guitar chains only; `docs/effects.md`, "The delays from Tom's table"). The plain delays they replace (`digitaldelay`, `tapedelay`, `analogdelay`, `studiodelay`) went to "Kept" or retired and still load. Owed: Tom's ears (every setting is a first guess from a manual), the tape echo's face against a photo of the real machine, the drum echo's Switch table against a real unit.
 **The footswitch pictures** (28 Dec 2026): the check in part `screens` asks only that the whole set fits the controller's 3,072-shape store with a tenth to spare (it asked for half); 63 pictures take about 1,670, so a new picture needs neither thinning nor a controller program load (`docs/switch-screens.md`).
 

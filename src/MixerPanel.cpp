@@ -58,6 +58,7 @@ namespace
         if (type == "buscomp")      return "Bus comp";
         if (type == "tape")         return "Tape";
         if (type == "sat")          return "SAT";
+        if (type == "inflate")      return "Inflator";
         if (type == "mixeq")        return "EQ";
         if (type == "mixcomp")      return "Comp";
         if (type == "notches")      return "Notches";
@@ -1324,7 +1325,7 @@ void MixerPanel::finishDetail()
         if ((int) chain.slots.size() == numOutBlocks)
         {
             for (const int k : outputRunOrder)
-                if (k != outNotches || chain.slots[(size_t) k].on)
+                if ((k != outNotches || chain.slots[(size_t) k].on) && (k != outInflate || s.index == 0 || chain.slots[(size_t) k].on))
                     rail.push_back ({ blockName (chain.slots[(size_t) k].type), 0, k });
         }
         else

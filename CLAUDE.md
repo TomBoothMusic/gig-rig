@@ -365,6 +365,17 @@ off `Mixer::recordWithoutMixing` still records the sockets. Screen: `src/Recordi
 `reclevel`/`recpan` keys and the `[recording]` sections are saved in act files on Tom's disk:
 never rename, only add.
 
+**The master chain** (Tom, 28 Dec 2026; `docs/recording.md`, "The master chain"; **not heard by Tom until he says so**): the recording mix
+runs `src/MasterChain.*`, one row of effects on BOTH sides at once (linked; before, a mono chain a side), in `recRunOrder` (`src/Mixer.h`,
+the one place to change the STANDARD order; Tom's; an act may hold its own, `MixRecordSetup::order`, key `order=`, `rec.set` key `order`, page **Order**; a change dips the rec mix 20 ms, `MasterChain::setOrder`): curve EQ, `mseq` (mid-side EQ), two `cleancomp` (Comp 1 quick, Comp 2 slower, his mix bus),
+`consoleeq`, `programeq`, `buscomp`, `la2a`, `sat`, `air`, `inflate`, `clipper`, `masterlimit` (looks ahead 1.5 ms, so the rec mix file is
+1.5 ms late; never on a speaker). On to start: the EQs, the two compressors and the limiter only. Files hold the slots in
+`MixRecordSetup::chain` order, which only grows at its end; a type held twice is matched in order (`conform`); an older act's `limiter`
+moves into `masterlimit`. Its shape never changes, so the sound thread builds nothing. The meters over every Rec mix page (VU, live
+`rec.vu`; Pk; LUFS, `src/Loudness.h`, live `rec.lufs`, `rec.set` key `lufs`) only read the sound, and **while a screen has the page open
+(`rec.set` key `watch`, a 3 s lease) the recording mix is worked on unrecorded, heard nowhere but by Hear**. The new blocks are mixer blocks
+(`mixerEffectTypes`): offered in no chain. Ids never rename, only add at the end.
+
 Since 28 Nov 2026 (second round, Tom's ask): **virtual soundcheck** (`src/Soundcheck.*`) plays a
 recording's raw files back into the sockets they came from, first thing in
 `AudioEngine::processBlock`, so effects, looper and mixer work on it as on Tom playing; **not
@@ -639,7 +650,7 @@ effect `sat` (`src/effects/sat/`), up to three bands (`bands`, `xlo`, `xhi`), ea
 flavours, Drive, Tone, Low Cut + Thump, High Cut + Steep, Dyn, Mix, Out; Punish, Auto, Output for the unit. **It took `tape`'s place on every output** (`outTape` is its slot;
 `conform` in `Mixer.cpp` moves an older file's tape settings into band 1; `tape` is still made, not offered). **One band of Tape at its starting knobs is the old tape block, sample
 for sample; it adds no delay** (checks). The page draws a face per Type for the band picked on the band bar (`satLook`, `satFace`, `satBar` in `remote/gear.js`; flavour names
-`GR.satFlavours`). **On every channel too, in Warmth's place** (Tom, 28 Dec 2026; `stripWarmth` holds `sat`, off to start; an act's warmth
+`GR.satFlavours`). **The inflator on the main bus** (Tom, 28 Dec 2026): `outInflate`, the output chain's eighth slot (added at its end; runs after SAT, before the limiter, `outputRunOrder`), off to start, the act's (`mainActBlocks`; an act saved before it switches it off), shown only on the main output's page; no colour EQ on the main (Tom). **On every channel too, in Warmth's place** (Tom, 28 Dec 2026; `stripWarmth` holds `sat`, off to start; an act's warmth
 is not carried over; `warmth` is still made, offered nowhere; **the place's word in an act's `order=` line stays `warmth`**; a check, part `mixer`). On a wide, short
 screen the page draws tighter so it fits the board's screen (end of `remote/app.css`). One effect's checks alone: `GIGRIG_SELFTEST_ONLY=effect:<id>`. Ids: never rename.
 
