@@ -140,8 +140,6 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<Flanger>(); }, [] (const Check& c) { sweepChecks ("flanger", c); } },
         { "univibe",      "Uni-Vibe",              "Modulation", "The swirling, throbbing phase sound of a Uni-Vibe (rotary-speaker style), with its lopsided lamp pulse. Chorus or Vibrato.",
           [] { return std::make_unique<UniVibe>(); }, [] (const Check& c) { sweepChecks ("univibe", c); } },
-        { "plate",        "Plate reverb (simple)", "Time", "The first, simple plate: bright and smooth, and light on the processor. The steel plate reverb is the real one.",
-          [] { return std::make_unique<PlateReverb>(); }, [] (const Check& c) { reverbChecks ("plate", c); }, "Kept" },        // off the slots' list since the steel plate (28 Dec 2026); still loads, and still the in-ears' own reverb
         { "room",         "Room reverb",           "Time", "Small room, room or hall around an acoustic guitar or a voice. A simple one to try now; its home will be the mixer.",
           [] { return std::make_unique<RoomReverb>(); }, [] (const Check& c) { reverbChecks ("room", c); }, "Reverb" },
         { "peq",          "Channel EQ",            "Utility", "Mixer-style EQ: low cut, high cut, low and high shelves and two sweepable mid bands. For the acoustic's boost-and-EQ sounds and the voice.",
@@ -232,6 +230,11 @@ const std::vector<EffectType>& mixerEffectTypes()
           [] { return std::make_unique<WetFilter>(); }, {} },
         { "tape",         "Tape machine",           "Studio", "A mix printed to reel-to-reel tape: soft squash on the peaks, the top tamed first, a bass bump set by the tape speed. Replaced by the Saturator's Tape type (28 Dec 2026); kept so an older chain or preset still loads it.",
           [] { return std::make_unique<TapeMachine>(); }, tapeChecks },
+        // The first, simple plate (Tom, 28 Dec 2026: "New plate absolutely. The old plate can be removed"): offered nowhere now.
+        // It is still made, because a guitar chain or a preset saved with it must load and sound as it did, and because it is
+        // the in-ear channels' own small reverb. A mixer effect slot saved with it opens with the steel plate (Mixer.cpp).
+        { "plate",        "Plate reverb (simple)", "Time", "The first, simple plate: bright and smooth, and light on the processor. The steel plate reverb took its place.",
+          [] { return std::make_unique<PlateReverb>(); }, [] (const Check& c) { reverbChecks ("plate", c); } },
     };
 
     return list;

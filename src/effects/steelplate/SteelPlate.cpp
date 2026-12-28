@@ -307,6 +307,8 @@ void SteelPlate::onReset() noexcept
     outMid = {}; outSide = {}; feedMid = {}; feedSide = {};
     xa = {}; ya = {}; xb = {}; yb = {};
     head = 0; at = 0;
+    meterSquare = 0.0f;
+    setMeter (-60.0f);
 
     down.clear(); upMid.clear(); upSide.clear();
     haveCarry = false;
@@ -501,6 +503,7 @@ void SteelPlate::core (const float* in, int m, float* mid, float* side, bool wan
 
     const float amount = wetAtFull * std::pow (value (pMix) * 0.01f, 1.5f);
     const float width = value (pWidth) * 0.01f, lean = value (pBalance) * 0.01f;
+    float square = 0.0f;
 
     for (int j = 0; j < m; ++j)
     {
@@ -618,6 +621,16 @@ void SteelPlate::core (const float* in, int m, float* mid, float* side, bool wan
         const float level = amount * duck;
         mid[j] = level * wetMid;
         side[j] = level * (width * wetSide - lean * wetMid);
+        square += mid[j] * mid[j];
+    }
+
+    // The VU (28 Dec 2026, Tom: "VU - yes"): the reverb leaving the unit, averaged over about 60 ms as a meter's rectifier
+    // does (the needle's own weight is the page's), against 0 = 18 dB under full scale. It only reads what was just made.
+    if (m > 0)
+    {
+        meterSquare += (square / (float) m - meterSquare) * (1.0f - std::exp (-(float) m / (float) (0.06 * coreRate)));
+        if (meterSquare < 1.0e-12f) meterSquare = 0.0f;
+        setMeter (std::clamp (10.0f * std::log10 (std::max (meterSquare, 1.0e-12f) / (meterZero * meterZero)), -60.0f, 6.0f));
     }
 
     if (swing > 0.0)

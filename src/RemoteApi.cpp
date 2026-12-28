@@ -1977,6 +1977,25 @@ juce::var RemoteApi::live()
         mo->setProperty ("olim", olim);
         mo->setProperty ("out", out);
         mo->setProperty ("fx", fxp);
+
+        // A mixer effect's own meter (28 Dec 2026: the steel plate's VU needle, a studio delay's overload lamp): listed
+        // only while some slot holds an effect that has one, null for the slots that do not.
+        {
+            juce::Array<juce::var> fxm;
+            bool any = false;
+
+            for (int f = 0; f < numMixFx; ++f)
+            {
+                float db = 0.0f;
+                const bool has = mixer.fxMeterDb (f, db);
+                any = any || has;
+                fxm.add (has ? juce::var (tidy ((double) db)) : juce::var());
+            }
+
+            if (any)
+                mo->setProperty ("fxm", fxm);
+        }
+
         mo->setProperty ("limit", tidy ((double) mixer.outputLimiterDb (0)));
         mo->setProperty ("guard", mixer.guardTripped());
 

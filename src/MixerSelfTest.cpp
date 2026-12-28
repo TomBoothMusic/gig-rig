@@ -728,8 +728,9 @@ void runMixerSelfTest (const Check& check)
         // Width (second round, 18 Dec 2026, Tom: "stereo everywhere except when output channels are in mono"): a stereo output
         // hears the hall reverb and the studio delay different on its two sides; an output that is one signal plays exactly what
         // it played with Width at 0, to the last sample; the two sides of the stereo output together are still the mono effect.
-        // Since 27 Dec 2026 the plate, room and the three older delays have Width too; the spring stays mono.
-        const std::vector<const char*> wideTypes { "hall", "studiodelay", "plate", "room", "digitaldelay", "tapedelay", "analogdelay", "chorus", "spatialchorus", "steelplate" };
+        // Since 27 Dec 2026 the room and the three older delays have Width too; the spring stays mono. (The first, simple plate
+        // was here until it left the mixer, 28 Dec 2026: the steel plate is.)
+        const std::vector<const char*> wideTypes { "hall", "studiodelay", "room", "digitaldelay", "tapedelay", "analogdelay", "chorus", "spatialchorus", "steelplate" };
         {
             juce::StringArray wrong;
             juce::String said;
@@ -1357,17 +1358,81 @@ void runMixerSelfTest (const Check& check)
             sprung.loadStateText ("[fx 1]\nname=Old spring\non=1\n[fx 1 effect]\n" + juce::String (fx::ChainModel { { { "spring", true, { { "reverb", 7.0f } }, {} } } }.toText()));
             const bool springLoads = sprung.setup().fx[0].effect.slots.size() == 1 && sprung.setup().fx[0].effect.slots[0].type == "spring"
                                        && sprung.setup().fx[0].effect.slots[0].param ("reverb", 0.0f) == 7.0f;
-            // The first, simple plate (28 Dec 2026, when the steel plate took its place on the list): the same, with every setting it was saved with.
-            Mixer plated;
-            plated.loadStateText ("[fx 1]\nname=Vocal plate\non=1\n[fx 1 effect]\n" + juce::String (fx::ChainModel { { { "plate", true, { { "reverb", 4.0f }, { "decay", 6.5f }, { "tone", 3.0f } }, {} } } }.toText()));
-            const auto& oldPlate = plated.setup().fx[0].effect.slots;
-            const bool plateLoads = oldPlate.size() == 1 && oldPlate[0].type == "plate" && oldPlate[0].param ("reverb", 0.0f) == 4.0f && oldPlate[0].param ("decay", 0.0f) == 6.5f && oldPlate[0].param ("tone", 0.0f) == 3.0f
-                                      && mixerFxGroup ("plate") == "Kept" && has ("steelplate") && mixerFxGroup ("steelplate") == "Reverb"
-                                      && ! fresh.fx[0].effect.slots.empty() && fresh.fx[0].effect.slots[0].type == "steelplate";
-            check (plateLoads, "effect slots: the first, simple plate is not offered now the steel plate is, an act saved with it in a slot still loads with it and its settings, and a fresh rig's FX 1 is the steel plate");
+            // The first, simple plate has left the mixer (Tom, 28 Dec 2026: "New plate absolutely. The old plate can be removed"):
+            // an act or a song saved with it in a slot opens with the steel plate, its settings carried over, playing its
+            // reverb about as loud as it was; the file is not touched. Offered nowhere, it is still made for the chains.
+            {
+                Mixer plated, sung, wide;
+                plated.loadStateText ("[fx 1]\nname=Vocal plate\non=1\n[fx 1 effect]\n"
+                                        + juce::String (fx::ChainModel { { { "plate", true, { { "reverb", 4.0f }, { "decay", 6.5f }, { "predelay", 45.0f }, { "tone", 3.0f }, { "lowcut", 180.0f }, { "width", 0.0f } }, {} } } }.toText()));
+                const auto moved = plated.setup().fx[0].effect.slots;
+                const float seconds = 0.4f * std::pow (20.0f, 0.65f);
+                const bool carried = moved.size() == 1 && moved[0].type == "steelplate" && moved[0].on && plated.setup().fx[0].name == "Vocal plate"
+                                       && moved[0].param ("plate", -1.0f) == 1.0f && std::abs (moved[0].param ("timeb", 0.0f) - seconds) < 0.01f
+                                       && moved[0].param ("predelay", 0.0f) == 45.0f && moved[0].param ("filter", -1.0f) == 3.0f      // 160 Hz, the nearest to 180
+                                       && moved[0].param ("eq", 0.0f) == 1.0f && moved[0].param ("hifreq", 0.0f) == 4000.0f && moved[0].param ("higain", 0.0f) == -6.0f
+                                       && moved[0].param ("width", -1.0f) == -1.0f                                                   // never widened: the steel plate's own Width
+                                       && moved[0].param ("reverb", 0.0f) > 20.0f && moved[0].param ("reverb", 0.0f) < 80.0f;
+
+                // A song's own line for the slot, and a plate that was widened and left at Tone 6 with no low cut.
+                sung.setSongFx (0, fx::ChainModel { { { "plate", true, { { "decay", 3.5f } }, {} } } });
+                const auto songs = sung.songFx();
+                wide.setFx (2, [] { auto e = Mixer().setup().fx[2]; e.effect = fx::ChainModel { { { "plate", false, { { "width", 4.0f }, { "lowcut", 20.0f }, { "decay", 10.0f } }, {} } } }; return e; }());
+                const auto widened = wide.setup().fx[2].effect.slots;
+                const bool others = songs.size() == 1 && songs[0].effect.slots.size() == 1 && songs[0].effect.slots[0].type == "steelplate"
+                                      && std::abs (songs[0].effect.slots[0].param ("timeb", 0.0f) - 0.4f * std::pow (20.0f, 0.35f)) < 0.01f
+                                      && widened.size() == 1 && widened[0].type == "steelplate" && ! widened[0].on && widened[0].param ("width", 0.0f) == 40.0f
+                                      && widened[0].param ("filter", -1.0f) == 0.0f && widened[0].param ("eq", 0.0f) == 0.0f && widened[0].param ("timeb", 0.0f) == 5.5f;
+
+                // The level: the same played notes through the simple plate as saved and through the steel plate it becomes.
+                juce::String levels;
+                bool levelHeld = true;
+                for (const auto& saved : { fx::SlotModel { "plate", true, { { "reverb", 4.0f }, { "decay", 6.5f } }, {} },
+                                           fx::SlotModel { "plate", true, { { "reverb", 5.0f }, { "decay", 3.0f } }, {} },
+                                           fx::SlotModel { "plate", true, { { "reverb", 2.0f }, { "decay", 8.0f } }, {} } })
+                {
+                    const auto wetOf = [] (const fx::SlotModel& model)
+                    {
+                        auto unit = fx::makeEffect (model.type);
+                        unit->prepare (48000.0, 64);
+                        for (const auto& [id, v] : model.params)
+                            unit->setParam (id, v);
+                        juce::Random dice (7);
+                        double sum = 0.0, tone = 0.0;
+                        float low = 0.0f;
+                        for (int at = 0; at < 4 * 48000; at += 64)
+                        {
+                            float in[64], out[64];
+                            for (int i = 0; i < 64; ++i)
+                            {
+                                // Strummed-guitar-like: a chord of three notes with a hiss on top, struck twice a second and dying away.
+                                const double t = (at + i) / 48000.0, since = std::fmod (t, 0.5);
+                                tone = 0.3 * (std::sin (6.2832 * 196.0 * t) + std::sin (6.2832 * 247.0 * t) + 0.6 * std::sin (6.2832 * 587.0 * t));
+                                low += 0.2f * ((dice.nextFloat() * 2.0f - 1.0f) - low);
+                                in[i] = out[i] = (float) ((tone + 0.2 * low) * std::exp (-6.0 * since));
+                            }
+                            float* io[1] { out };
+                            unit->process (io, 1, 64);
+                            if (at >= 48000)
+                                for (int i = 0; i < 64; ++i)
+                                    sum += (double) (out[i] - in[i]) * (out[i] - in[i]);
+                        }
+                        return 10.0 * std::log10 (sum / (3.0 * 48000.0) + 1.0e-20);
+                    };
+                    const double apart = wetOf (steelPlateFromSimple (saved)) - wetOf (saved);
+                    levelHeld = levelHeld && std::abs (apart) < 5.0;      // how loud a plate rings depends on what is played into it: the law was fitted to Tom's own takes (about 2 dB there)
+                    levels << (levels.isEmpty() ? "" : ", ") << juce::String (apart, 1);
+                }
+
+                check (carried && others && levelHeld && ! has ("plate") && mixerFxGroup ("plate").isEmpty() && fx::findEffectType ("plate") != nullptr
+                         && has ("steelplate") && mixerFxGroup ("steelplate") == "Reverb"
+                         && ! fresh.fx[0].effect.slots.empty() && fresh.fx[0].effect.slots[0].type == "steelplate",
+                       "effect slots: the first, simple plate has left the mixer: an act or a song saved with it in a slot opens with the steel plate, its decay, pre delay, low cut, tone and width "
+                       "carried over and its reverb about as loud as it was (the steel plate less the simple one on a made-up strum: " + levels + " dB); it is offered nowhere, still made for the chains, and a fresh rig's FX 1 is the steel plate");
+            }
 
             check (wrong == 0 && reverbs >= 3 && delays >= 4 && reverbs + delays + mods + kept == (int) mixerFxChoices().size() && reverbsFirst && mixerFxGroup ("klon").isEmpty()
-                     && has ("plate") && has ("room") && has ("hall") && has ("digitaldelay") && has ("tapedelay") && has ("analogdelay") && has ("studiodelay")
+                     && has ("steelplate") && has ("room") && has ("hall") && has ("digitaldelay") && has ("tapedelay") && has ("analogdelay") && has ("studiodelay")
                      && has ("chorus") && mixerFxGroup ("chorus") == "Kept" && has ("spatialchorus") && mixerFxGroup ("spatialchorus") == "Mod" && mods == 1 && has ("spring") && mixerFxGroup ("spring") == "Kept" && springLoads,
                    "effect slots: a slot is offered every studio reverb and delay on the effects list and nothing else (" + juce::String (reverbs) + " reverbs, " + juce::String (delays)
                    + " delays), each known by the word on its own line of the effects list; under Mod is the rack chorus alone; the spring reverb and the pedal chorus are not offered, and an act saved with the spring in a slot still loads with it");

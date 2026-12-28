@@ -389,6 +389,17 @@ const std::vector<std::string>& mixerFxChoices();
 /** "Reverb" or "Delay" for an effect a slot may hold (the heading it is picked under), "Kept" for one a slot may hold
     but the page does not offer, empty for any other. */
 juce::String mixerFxGroup (const std::string& type);
+/** The first, simple plate has left the mixer (Tom, 28 Dec 2026: "New plate absolutely. The old plate can be removed"): what
+    a mixer effect slot saved with it ("plate") opens with, the steel plate with its settings carried over:
+      Decay (0.4 to 8 s on its knob)  ->  plate B's Reverberation Time, as far as the gauge goes (0.5 to 5.5 s)
+      Pre Delay                       ->  Pre Delay, the same
+      HPF                             ->  the nearest place of the Input Filter (Off below 60 Hz)
+      Tone                            ->  the Equalizer's high shelf at 4 kHz, 2 dB for each step off 6 (In only when Tone was off 6)
+      Width                           ->  Width; a plate that was never widened plays as wide as the steel plate starts (100)
+      Reverb                          ->  Mix, at the level the reverb had (measured on Tom's own takes: within about 2 dB,
+                                          except a very short plate turned right up, which Mix at 100 cannot reach)
+    The file it was read from is not changed until it is saved again. */
+fx::SlotModel steelPlateFromSimple (const fx::SlotModel& simple);
 juce::String mixOutputName (int output);
 /** The six output sockets as the finished rig has them (Tom, 7 Dec 2026, the Scarlett 18i16): Out 1, Out 2, Out 3, Out 4,
     and the two stereo in-ear sockets, which are the interface's two headphone outputs: IEM 1 L, IEM 1 R, IEM 2 L, IEM 2 R.
@@ -685,6 +696,10 @@ public:
     bool eqDynamicDb (int at, int index, std::array<float, 6>& db) const;
     float outputCompDb (int o) const;
     float outputLimiterDb (int o) const;
+    /** A mixer effect's own meter (28 Dec 2026: the steel plate's VU, a studio delay's overload lamp), in dB against the
+        mark the unit calls 0. False when the effect in that slot has no meter. A slot switched off reads far down.
+        Message thread; it only reads the figure the effect already keeps. */
+    bool fxMeterDb (int f, float& db) const;
     /** Loudest the loops with no channel of their own got since the last call. */
     float takeStrayPeak() noexcept                      { return strayPeak.exchange (0.0f); }
     bool guardTripped() const noexcept                  { return guard.load(); }

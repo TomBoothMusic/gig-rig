@@ -571,6 +571,24 @@ const pretendLevel = (t, seed) =>
     return -30 + 22 * hit * Math.exp (-3.2 * x) + 1.5 * Math.sin (t / 90 + seed);
 };
 
+/** An effect's own meter right now (dB against the mark its panel calls 0), or undefined where it has none: live "fxm" for
+    an effect in a chain, live "mix.fxm" for one in a mixer effect slot (28 Dec 2026). */
+const ownMeter = (n) =>
+{
+    const l = GR.live || {};
+    const m = n.chain >= 0 ? ((l.fxm || [])[n.chain] || [])[n.slot] : n.mixfx >= 0 ? ((l.mix || {}).fxm || [])[n.mixfx] : undefined;
+    return typeof m === 'number' ? m : undefined;
+};
+
+/** What a VU that shows a level reads (the steel plate's: the reverb leaving the unit). The demo plays a pretend guitar. */
+const meterLevel = (n, t) =>
+{
+    if (! n.block.on) return -60;
+    if (GR.demo) return pretendLevel (t, n.seed) + 8;
+    const m = ownMeter (n);
+    return m === undefined ? -60 : m;
+};
+
 /** Gain reduction in dB (0 or below) for one block right now. */
 const reductionNow = (n, t, dt) =>
 {
@@ -626,13 +644,14 @@ const frame = (t) =>
         if (n.over)
         {
             // An overload lamp: lit while the effect's own meter reads at or over its mark (0 dB), held a moment so a short peak is seen.
-            const m = n.block.on && ! GR.demo && n.chain >= 0 ? (((GR.live || {}).fxm || [])[n.chain] || [])[n.slot] : undefined;
-            if (typeof m === 'number' && m >= 0) n.until = t + 160;
+            const m = n.block.on && ! GR.demo ? ownMeter (n) : undefined;
+            if (m !== undefined && m >= 0) n.until = t + 160;
             const lit = t < (n.until || 0);
             if (n.lit !== lit) { n.lit = lit; n.el.classList.toggle ('lit', lit); }
             return;
         }
-        reductionNow (n, t, dt);
+        if (n.lvl) n.gr = meterLevel (n, t);        // a level meter: the same needle, fed the effect's own meter
+        else reductionNow (n, t, dt);
         if (n.leds)
         {
             // A ladder of lamps: up at once, down slowly enough for the eye to catch a short peak.
@@ -658,13 +677,14 @@ const frame = (t) =>
 const startNeedles = () => { if (! running && needles.size) { running = true; last = performance.now(); requestAnimationFrame (frame); } };
 document.addEventListener ('visibilitychange', () => { if (! document.hidden) startNeedles(); });
 
-/** A VU meter that follows one block's gain reduction, with a lamp that is lit while the block is on. */
-const meter = (key, block, look, words, rest) =>
+/** A VU meter that follows one block's gain reduction, with a lamp that is lit while the block is on. With `lvl` it shows a
+    level in place of gain reduction: the effect's own meter (meterLevel). */
+const meter = (key, block, look, words, rest, lvl) =>
 {
     const m = /^gr/.test (look) ? grFace (look === 'grd') : look === 'db' ? dbFace() : vuFace (look, words);
-    const fx = /^fx(\d+)\.(\d+)/.exec (key), ch = /^ch(\d+)\.(\d+)/.exec (key), out = /^out(\d+)\.(\d+)/.exec (key);
+    const fx = /^fx(\d+)\.(\d+)/.exec (key), ch = /^ch(\d+)\.(\d+)/.exec (key), out = /^out(\d+)\.(\d+)/.exec (key), mfx = /^mfx(\d+)\./.exec (key);
     const n = needles.get (key) || { pos: /^gr/.test (look) ? grAngle (0) : look === 'db' ? dbAngle (0) : vuAngle (-60), vel: 0, gr: 0, seed: needles.size, off: false };
-    Object.assign (n, { off: !! rest, look, el: m.needle, lamps: undefined, block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : ch ? Number (ch[2]) : out ? Number (out[2]) : -1, channel: ch ? Number (ch[1]) : -1, output: out ? Number (out[1]) : -1, seen: performance.now() });
+    Object.assign (n, { off: !! rest, lvl: !! lvl, mixfx: mfx ? Number (mfx[1]) : -1, look, el: m.needle, lamps: undefined, block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : ch ? Number (ch[2]) : out ? Number (out[2]) : -1, channel: ch ? Number (ch[1]) : -1, output: out ? Number (out[1]) : -1, seen: performance.now() });
     m.needle.style.transform = 'rotate(' + n.pos.toFixed (2) + 'deg)';
     needles.set (key, n);
     startNeedles();
@@ -749,7 +769,7 @@ const K = (id, s, n, more) => Object.assign ({ id, s, n }, more || {});
 const ROW = (...kids) => ({ box: 'row', kids });
 const COL = (...kids) => ({ box: 'col', kids });
 const BOX = (cls, ...kids) => ({ box: cls, kids });
-const VU = (look, words, more) => Object.assign ({ vu: look, words }, more || {});   // more: { rest: true } for a meter that is only lit (the effect has no reading for it)
+const VU = (look, words, more) => Object.assign ({ vu: look, words }, more || {});   // more: { rest: true } for a meter that is only lit (the effect has no reading for it), { lvl: true } for one that shows the effect's own level
 const LEVEL = { level: true };        // a column of lamps for the level coming out (the spatial chorus)
 const LADDER = { ladder: true };      // a row of lamps for how far a limiter is turning down (live "olim" for an output's limiter)
 const PWR = (how, text) => ({ power: how, text });
@@ -965,7 +985,7 @@ const FACES =
                               X ('upright'),
                               COL (X ('shelf hi'), K ('hifreq', 'S', 'HF', { cls: 'nocap', marks: [{ f: 0, t: '0,2' }, { f: 1, t: '20' }], say: PLATEHZ }), X ('rule'),
                                    K ('higain', 'S', 'HF Gain', { print: 'Gain', marks: [{ f: 0, t: '\u221212' }, { f: 1, t: '+12' }], say: PLATEDB })))),
-                    COL (VU ('cream', ' ', { rest: true }),
+                    COL (VU ('cream', ' ', { lvl: true }),
                          BOX ('sect', X ('sec', 'Blend'), ROW (K ('predelay', 'S', 'Pre Delay', { marks: [0, 250], say: (x) => Math.round (x) + ' ms' }), X ('upright'),
                                                                COL (X ('wetsolo', 'Wet Solo'), K ('reverb', 'S', 'Mix', { marks: [0, { f: 1.1, t: '%' }, 100], say: (x) => Math.round (x) + ' %' })))))]] },
     // The simple room reverb (25 Nov 2026). It wore the classic remote's look until the classic digital reverb was built (27 Dec 2026);
@@ -1397,7 +1417,7 @@ const buildFace = (key, block, o, type, f) =>
         if (Array.isArray (n)) return h ('div', { class: 'gf-row' }, n.map (node));
         if (n.id) return control (n);
         if (n.box) return h ('div', { class: 'gl gl-' + n.box }, n.kids.map (node));
-        if (n.vu) return h ('div', { class: 'gf-side' }, meter (key, block, n.vu, n.words, n.rest));
+        if (n.vu) return h ('div', { class: 'gf-side' }, meter (key, block, n.vu, n.words, n.rest, n.lvl));
         if (n.ladder) return h ('div', { class: 'gf-side' }, ladder (key, block));
         if (n.level) return levelColumn (key, block);
         if (n.title) { if (n.part === 'brand') { placed.brand = true; return words ('', 'brand'); } placed.title = true; return words ('', n.part); }
@@ -1425,8 +1445,8 @@ const buildFace = (key, block, o, type, f) =>
         if (n.deco === 'horseman') return h ('div', { class: 'gx gx-horseman', 'aria-hidden': 'true' }, horseman());
         if (n.deco === 'dlxover')      // the pedal's OverLoad lamp, lit by the effect's own meter
         {
-            const el = h ('div', { class: 'gx gx-dlxover', text: n.text || '' }), fx = /^fx(\d+)\.(\d+)/.exec (key);
-            if (fx) { needles.set (key + '.over', { over: true, el, block, chain: Number (fx[1]), slot: Number (fx[2]), seen: performance.now() }); startNeedles(); }
+            const el = h ('div', { class: 'gx gx-dlxover', text: n.text || '' }), fx = /^fx(\d+)\.(\d+)/.exec (key), mfx = /^mfx(\d+)\./.exec (key);
+            if (fx || mfx) { needles.set (key + '.over', { over: true, el, block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : -1, mixfx: mfx ? Number (mfx[1]) : -1, seen: performance.now() }); startNeedles(); }
             return el;
         }
         if (n.deco === 'dlxdiag') return h ('div', { class: 'gx gx-dlxdiag', 'aria-hidden': 'true' }, h ('span', { text: n.text || '' }));   // lettering that runs along the panel's slanted edge

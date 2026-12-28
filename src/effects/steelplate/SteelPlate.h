@@ -50,7 +50,11 @@ public:
     SteelPlate();
     std::string typeId() const override                 { return "steelplate"; }
     bool hasTail() const noexcept override              { return true; }
+    bool hasMeter() const noexcept override             { return true; }      // the panel's VU: the reverb leaving the unit
     double cpuBudgetPercent() const noexcept override   { return 8.0; }
+
+    /** The level the VU calls 0: a steady reverb of this size (root mean square) leaving the unit, 18 dB under full scale. */
+    static constexpr float meterZero = 0.1259f;
 
     static constexpr int numPlates = 3;
     static constexpr float timeMin = 0.5f, timeMax = 5.5f;
@@ -113,6 +117,7 @@ private:
     float eqAmount = 0.0f;
 
     int plateNow = -1, filterNow = -1;
+    float meterSquare = 0.0f;                               // the VU's own slow average of the reverb leaving the unit
     float timeNow = -1.0f, duck = 1.0f, feedIn = 1.0f;      // the reverb's own fader and the one on what goes into the plate, both for a change of plate
     int hold = 0, changing = 0;
     float lastRate = -1.0f, lastLoF = -1.0f, lastLoG = -100.0f, lastHiF = -1.0f, lastHiG = -100.0f, lastEqAmount = -1.0f;
