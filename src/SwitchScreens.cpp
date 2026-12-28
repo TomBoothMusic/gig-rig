@@ -874,9 +874,12 @@ void SwitchScreens::sendPictures (uint8_t* body, juce::uint32 time)
     // picture changed in a new app reaches a controller that stayed switched on), then only the pictures it says it is
     // missing, each round judged on an answer that came well after the last one went out. The first try on the bench
     // (17 Dec 2026) kept 24 of 45 sent at once, so a lead that loses pieces is expected: the rounds carry on while each
-    // one gets more pictures across, and stop after eight in a row that get none. (Three until 27 Dec 2026: the biggest
-    // picture, seven pieces, gets across whole on such a lead only two rounds in five, so three empty rounds could stop
-    // the app one picture short.)
+    // one gets more pictures across, and stop after eight in a row that get none while the controller holds none of
+    // them. (Three until 27 Dec 2026.) Once it holds even one, the lead and the controller's store are proven, and the app
+    // goes on for forty rounds in a row with none across before it stops (28 Dec 2026): the pictures have grown, the
+    // biggest goes in about thirteen pieces now and gets across whole on a lead losing one piece in eight only one round
+    // in six, so eight such rounds stopped the app one picture short about one time in five. Those rounds send only the
+    // pictures still missing, a few pieces every second and a half: never a flood.
     if (! picturesOwed)
     {
         const bool firstRound = pictureSets == 0;
@@ -897,7 +900,7 @@ void SwitchScreens::sendPictures (uint8_t* body, juce::uint32 time)
             if (s.pictures > pictureBest)
                 pictureStreak = 0;          // the last round got more across: keep going
 
-            if (pictureStreak >= 8)
+            if (pictureStreak >= (s.pictures > 0 ? 40 : 8))
             {
                 pictureGiveUp = true;       // said in the report: never a flood down the lead
                 return;
@@ -978,7 +981,7 @@ juce::String SwitchScreens::picturesLine() const
     t << ").";
 
     if (pictureGiveUp)
-        t << " The app stopped sending after eight rounds that got no picture across: unplug the controller and plug it in again.";
+        t << " The app stopped sending after " << (s.pictures > 0 ? "forty" : "eight") << " rounds that got no picture across: unplug the controller and plug it in again.";
 
     return t;
 }

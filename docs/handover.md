@@ -451,8 +451,7 @@ the same day (registry word "Kept": still loads, still told `send`). The footswi
 
 **28 Dec 2026: the steel plate reverb** (`steelplate`, `docs/effects.md`, "The steel plate reverb") is the mixer's plate now; the first plate is "Kept". Owed: Tom's
 ears (plates A and C are set either side of the measured B by judgement), whether his saved acts' vocal plate should move over to it, and a live needle for its meter.
-Its footswitch picture took the set to 61 pictures and 1558 shapes, so the store's check now asks that the whole set fits with a tenth of the controller's 3072
-shapes to spare (it asked for half; the same two lines as the footswitch pictures' own pull request, 310, word for word).
+Its footswitch picture is the 61st (1606 of the controller's 3072 shapes).
 
 **28 Dec 2026: the saturator** (`sat`, `docs/effects.md`, "The saturator") took the tape block's place on the outputs. Owed: Tom's ears on every type; its faces are a first pass.
 
