@@ -849,10 +849,12 @@ void runMixerSelfTest (const Check& check)
         // together they are the mono sound; a main mix that is one signal and a mono wedge play the very samples they play with
         // Width at 0; and the recording mix has the width even then.
         {
-            const auto setUp = [] (Bench& b, const char* type, float width, bool mainMono, bool strip)
+            const auto setUp = [] (Bench& b, const char* type, float width, bool mainMono, bool strip, int eqKind = eqCurve)
             {
                 auto s = bareSetup();
                 s.channel[0].on = true;
+                s.channel[0].eqKind = eqKind;
+                s.channel[0].strip.slots[(size_t) stripEq].on = true;
                 s.channel[0].faderDb = -3.0f;
                 s.channel[0].monDb = { 0.0f, mixOffDb };
                 if (strip)
@@ -912,6 +914,34 @@ void runMixerSelfTest (const Check& check)
 
             check (wrong.isEmpty(), "stereo from a chain: a stereo effect in a guitar chain is heard left and right by a stereo main mix, whose two sides together are the mono sound, while a mono main mix and a mono wedge play the very samples they play at Width 0 ("
                                     + said + ")" + (wrong.isEmpty() ? juce::String() : ": WRONG for " + wrong.joinIntoString (", ")));
+
+            // The two studio equalisers (28 Dec 2026, "Three kinds of channel EQ") are each one circuit that colours the sound, and
+            // cannot be handed a stereo part beside it: a channel on one of them ends it there. So a stereo main mix plays the chain's
+            // chorus as the one signal, both sides alike, and exactly what it plays at Width 0. The curve EQ carries it (above).
+            {
+                juce::StringArray ended;
+                bool ok = true;
+                for (const int kind : { eqConsole, eqProgram })
+                {
+                    const auto play = [&setUp, kind] (float width)
+                    {
+                        Bench b;
+                        setUp (b, "spatialchorus", width, false, false, kind);
+                        b.run (2.0);
+                        return std::array<std::vector<float>, 2> { b.last (4, 1.5), b.last (5, 1.5) };
+                    };
+
+                    const auto narrow = play (0.0f), wide = play (10.0f);
+                    double loud = 0.0;
+                    for (const float v : wide[0])
+                        loud = std::max (loud, (double) std::abs (v));
+                    const bool one = loud > 0.01 && wide[0] == wide[1] && wide[0] == narrow[0] && wide[1] == narrow[1];
+                    ok = ok && one;
+                    ended.add (juce::String (kind == eqConsole ? "the console EQ" : "the program EQ") + (one ? "" : " (WRONG)") + " at a peak of " + juce::String (loud, 3));
+                }
+                check (ok, "stereo from a chain: a channel on one of the two studio equalisers ends the stereo part there: a stereo main mix plays the chain's chorus as one signal, both sides alike and the very samples of Width 0 ("
+                               + ended.joinIntoString ("; ") + ")");
+            }
 
             // The recording mix has the width with the main mix mono.
             const auto record = [&temp, &setUp] (float width)
