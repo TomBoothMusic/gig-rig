@@ -1203,11 +1203,15 @@ html.rail .screen-switches .pads.brow .pad-who { font-size: 13px; } html.rail .s
 .gf-added .comp-key label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); }
 .gf-added .comp-key select { min-width: 140px; min-height: 44px; } .gf-added .comp-key .hint { font-size: 11px; }
 /* The channel compressor's threshold lamps and meter buttons, as its own panel has them. */
-.gx-lamps { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 9px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--ink2); margin-bottom: -2px; }
+.gx-lamps { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 9px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--ink2); margin: 1px 0 -4px; }
 .gx-lamps i { width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 1px 2px #000a, 0 0 0 1px #000; }
 .gx-lamps i.lo { background: #5a4a10; } .gx-lamps i.hi { background: #4a1210; }
 .gx-lamps.below i.lo { background: radial-gradient(circle at 40% 35%, #fff6a8, #f2c21d 60%); box-shadow: 0 0 6px 1px #f2c21d99, 0 0 0 1px #000; }
 .gx-lamps.above i.hi { background: radial-gradient(circle at 40% 35%, #ffb3a8, #e0281a 60%); box-shadow: 0 0 6px 1px #e0281a99, 0 0 0 1px #000; }
+.gx-kcap { font-size: var(--capsize, 11px); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); text-align: center; white-space: nowrap; }
+.gk.nocap .gk-cap { display: none; }
+.gk.rests, .gt.rests { opacity: .38; }
+.gvu-db svg { border-radius: 1px; }
 .gx-meterbtns { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-left: 14px; }
 .gx-mb-row { display: flex; gap: 6px; }
 .gx-mb { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 9px; font-weight: 700; text-transform: uppercase; color: var(--ink2); white-space: nowrap; }
@@ -2061,8 +2065,10 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
     .gl-list { flex: 1 1 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); } .f-bass9 .gk-size-S .gk-dial { --d: min(38px, 12cqi); margin: 0 2px; } .f-bass9 .gk-val { font-size: 10px; }
     .f-bass9 .gf-base { margin-top: 6px; } .f-bass9 .gf-brandline { margin-bottom: 0; font-size: 18px; }
 
-    /* the bus compressor: the six knobs' names small enough to stand clear of each other */
-    .f-bus .gl-frame { padding: 4px 4px 0; gap: 2px; } .f-bus .gk-cap { font-size: 9px; letter-spacing: .02em; } .f-bus .gk-size-M .gk-dial { --d: min(56px, 18cqi); margin: 3px 2px; } .f-bus .gk-val { font-size: 11px; }
+    /* the bus compressor: two knobs across and three down, as the module itself has them (Threshold and Make Up, Attack and Release,
+       Ratio and HPF), so the switch places' marks stand clear of each other */
+    .f-bus .gl-frame { display: grid; grid-template-columns: 1fr 1fr; padding: 6px 14px 2px; gap: 2px 22px; justify-items: center; } .f-bus .gl-frame .gl-col { display: contents; }
+    .f-bus .gl-frame .gk-size-M .gk-dial { --d: 58px; margin: 5px 2px; } .f-bus .gl-frame .gk-val { margin-bottom: 4px; }
     .f-bus .gvu { width: min(190px, 70cqi); }
 
     /* the tape machine: the deck, then the name beside the meter, then Input and Output */

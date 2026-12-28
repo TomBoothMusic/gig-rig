@@ -4,6 +4,7 @@
 #include "../EffectChecks.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <random>
 
@@ -283,6 +284,7 @@ void mixerBlockChecks (const Check& check)
     {
         auto fx = makeEffect ("mixcomp");
         fx->prepare (rate, 64);
+        fx->setParam ("auto", 0.0f);            // Manual: the compressor every build before 28 Dec 2026 had
         fx->setParam ("threshold", -20.0f);
         fx->setParam ("ratio", 4.0f);
         fx->setParam ("knee", 0.0f);
@@ -324,6 +326,213 @@ void mixerBlockChecks (const Check& check)
         }
         const double linked = 20.0 * std::log10 (rms (right, from) / before);
         check (linked < -6.0, "mixcomp: on two channels both sides are turned down together (the quiet side fell " + num (-linked) + " dB)");
+    }
+
+    // ---- the compressor, Manual: the compressor of before, to the last sample ----
+    {
+        // The compressor as every build before 28 Dec 2026 had it, written out again here. Older acts read
+        // as Manual, so this is what keeps every mix Tom has saved sounding as it did.
+        const auto before = [] (std::vector<float> x, double threshold, double ratio, double attackMs, double releaseMs, double knee, double makeup)
+        {
+            const auto coeff = [] (double seconds) { return 1.0 - std::exp (-1.0 / std::max (1.0, seconds * rate)); };
+            const double slope = 1.0 - 1.0 / std::max (1.0, ratio);
+            const double attackC = coeff (attackMs * 0.001), releaseC = coeff (releaseMs * 0.001), ripple = coeff (0.002);
+            double env = 0.0, gr = 0.0;
+
+            for (auto& v : x)
+            {
+                const double level = std::abs (v);
+                env = level > env ? level : env + ripple * (level - env);
+                const double levelDb = env > 1.0e-9 ? 20.0 * std::log10 (env) : -180.0;
+                const double over = levelDb - threshold;
+                double target = 0.0;
+                if (knee <= 0.01 || over >= knee * 0.5)     target = std::max (0.0, over) * slope;
+                else if (over > -knee * 0.5)                target = slope * (over + knee * 0.5) * (over + knee * 0.5) / (2.0 * knee);
+                gr += (target > gr ? attackC : releaseC) * (target - gr);
+                if (gr < 1.0e-9) gr = 0.0;
+                v *= dbToGain ((float) (makeup - gr));
+            }
+
+            return x;
+        };
+
+        // A note that swells and dies away three times, with hiss: over the knee, through it and under it.
+        std::vector<float> x ((size_t) (1.5 * rate));
+        std::mt19937 dice (2812);
+        std::uniform_real_distribution<float> hiss (-0.01f, 0.01f);
+        for (size_t i = 0; i < x.size(); ++i)
+        {
+            const double t = (double) i / rate;
+            x[i] = (float) (0.7 * std::pow (std::sin (3.14159265358979 * std::fmod (t, 0.5) / 0.5), 4.0) * std::sin (6.283185307179586 * 147.0 * t)) + hiss (dice);
+        }
+
+        double worst = 0.0;
+        for (const auto& set : { std::array<float, 6> { -24.0f, 4.0f, 5.0f, 120.0f, 6.0f, 3.0f }, std::array<float, 6> { -18.0f, 3.0f, 10.0f, 150.0f, 6.0f, 0.0f },
+                                 std::array<float, 6> { -30.0f, 8.0f, 1.0f, 50.0f, 0.0f, 0.0f }, std::array<float, 6> { -26.0f, 20.0f, 0.5f, 80.0f, 3.0f, 6.0f } })
+        {
+            auto fx = makeEffect ("mixcomp");
+            fx->prepare (rate, 64);
+            fx->setParam ("auto", 0.0f);
+            fx->setParam ("threshold", set[0]);
+            fx->setParam ("ratio", set[1]);
+            fx->setParam ("attack", set[2]);
+            fx->setParam ("release", set[3]);
+            fx->setParam ("knee", set[4]);
+            fx->setParam ("makeup", set[5]);
+            fx->reset();
+            const auto now = run (*fx, x);
+            const auto then = before (x, set[0], set[1], set[2], set[3], set[4], set[5]);
+            for (size_t i = 0; i < x.size(); ++i)
+                worst = std::max (worst, (double) std::abs (now[i] - then[i]));
+        }
+        check (worst == 0.0, "mixcomp: with Auto off (Manual) it is the compressor of every build before, to the last sample, at four settings, 20 to 1 among them (furthest apart " + num (worst, 9) + ")");
+    }
+
+    // ---- the compressor, Auto: the original VCA unit, from its specification ----
+    {
+        auto fx = makeEffect ("mixcomp");
+        fx->prepare (rate, 64);
+        fx->setParam ("threshold", -20.0f);
+        fx->setParam ("ratio", 4.0f);
+        fx->setParam ("knee", 0.0f);
+        const bool startsAuto = fx->getParam (fx->paramIndex ("auto")) >= 0.5f;
+
+        const auto levelDb = [&] (double rmsDb, double hz = 1000.0)
+        {
+            fx->reset();
+            const auto x = sine (hz, 1.0, std::sqrt (2.0) * std::pow (10.0, rmsDb / 20.0), rate);
+            return 20.0 * std::log10 (std::max (rms (run (*fx, x), (size_t) (0.5 * rate)), 1.0e-12)) - 20.0 * std::log10 (rms (x, (size_t) (0.5 * rate)));
+        };
+
+        // Its detector reads the true RMS level: a note whose RMS level is just under the threshold is left
+        // alone (its peaks are 3 dB over), and one 10 dB over is turned down by three quarters of that.
+        const double under = levelDb (-20.5), over = levelDb (-10.0);
+        check (startsAuto && std::abs (under) < 0.05 && std::abs (over + 7.5) < 0.3,
+               "mixcomp: it starts on Auto, the original's own detector: the threshold is the note's true RMS level (half a dB under it: " + num (under, 2)
+                   + " dB; 10 dB over at 4 to 1: " + num (over, 2) + " dB, 7.5 by the sums) with a hard knee");
+
+        // Compression fully up is infinity to 1: the output stays where it is whatever comes in.
+        fx->setParam ("ratio", 21.0f);
+        const double flatA = levelDb (-10.0), flatB = levelDb (0.0 - 3.1);
+        const double growth = 6.9 + flatB - flatA;
+        check (std::abs (growth) < 0.15, "mixcomp: Compression fully up is infinity to 1: 6.9 dB more in gives " + num (growth, 2) + " dB more out");
+
+        // Release: 120 dB a second, whatever came before. A loud note (30 dB over) stops and a quiet one,
+        // under the threshold, carries on: how far it is turned down is read 50 and 150 ms later.
+        fx->setParam ("threshold", -40.0f);
+        const auto fallAfter = [&] (double loudRmsDb, double seconds, double hz)
+        {
+            fx->reset();
+            auto x = sine (hz, 1.0, std::sqrt (2.0) * std::pow (10.0, loudRmsDb / 20.0), rate);
+            const auto quiet = sine (hz, 1.0, std::sqrt (2.0) * std::pow (10.0, -52.0 / 20.0), rate);
+            const size_t stop = (size_t) (0.5 * rate);
+            for (size_t i = stop; i < x.size(); ++i)
+                x[i] = quiet[i];
+            const auto y = run (*fx, x);
+            const size_t at = stop + (size_t) (seconds * rate), half = (size_t) (0.002 * rate);
+            double in = 0.0, out = 0.0;
+            for (size_t i = at - half; i < at + half; ++i)
+            {
+                in += (double) x[i] * x[i];
+                out += (double) y[i] * y[i];
+            }
+            return -10.0 * std::log10 (std::max (out, 1.0e-30) / in);
+        };
+        const double at50 = fallAfter (-10.0, 0.05, 1000.0), at150 = fallAfter (-10.0, 0.15, 1000.0);
+        const double perSecond = (at50 - at150) / 0.1;
+        check (std::abs (perSecond - 120.0) < 4.0 && std::abs (at50 - 24.0) < 1.0,
+               "mixcomp: Auto lets go at the original's 120 dB a second (" + num (perSecond) + " dB a second; 30 dB of reduction is " + num (at50) + " dB 50 ms after the note stops)");
+
+        // Attack: the manual gives 15 ms for 10 dB over the threshold, 5 ms for 20 dB and 3 ms for 30 dB.
+        // Those are one RMS detector seen three ways: at each of those times the reduction is over half-way there.
+        const auto riseAt = [&] (double overDb, double seconds)
+        {
+            fx->reset();
+            auto x = sine (4000.0, 0.5, std::sqrt (2.0) * std::pow (10.0, (-40.0 + overDb) / 20.0), rate);
+            const size_t start = (size_t) (0.1 * rate);
+            for (size_t i = 0; i < start; ++i)
+                x[i] = 0.0f;
+            const auto y = run (*fx, x);
+            const size_t at = start + (size_t) (seconds * rate), half = (size_t) (0.0005 * rate);
+            double in = 0.0, out = 0.0;
+            for (size_t i = at - half; i < at + half; ++i)
+            {
+                in += (double) x[i] * x[i];
+                out += (double) y[i] * y[i];
+            }
+            return -10.0 * std::log10 (std::max (out, 1.0e-30) / in) / overDb;
+        };
+        const double a10 = riseAt (10.0, 0.015), a20 = riseAt (20.0, 0.005), a30 = riseAt (30.0, 0.003);
+        check (a10 > 0.48 && a10 < 0.68 && a20 > 0.48 && a20 < 0.68 && a30 > 0.48 && a30 < 0.68,
+               "mixcomp: Auto's attack is the original's, quicker the harder it is hit: 15 ms after a note 10 dB over the threshold, 5 ms after one 20 dB over and 3 ms after one 30 dB over, "
+                   "the reduction is " + num (100.0 * a10, 0) + ", " + num (100.0 * a20, 0) + " and " + num (100.0 * a30, 0) + "% of the way there");
+
+        // The Attack, Release and Knee of Manual are not this unit's: on Auto the first two do nothing.
+        fx->setParam ("threshold", -24.0f);
+        fx->setParam ("ratio", 4.0f);
+        fx->reset();
+        std::vector<float> x ((size_t) (0.8 * rate));
+        for (size_t i = 0; i < x.size(); ++i)
+        {
+            const double t = (double) i / rate;
+            x[i] = (float) (0.6 * std::pow (std::sin (3.14159265358979 * std::fmod (t, 0.4) / 0.4), 4.0) * std::sin (6.283185307179586 * 196.0 * t));
+        }
+        const auto usual = run (*fx, x);
+        fx->setParam ("attack", 0.1f);
+        fx->setParam ("release", 1000.0f);
+        fx->reset();
+        const auto moved = run (*fx, x);
+        double apart = 0.0;
+        for (size_t i = 0; i < x.size(); ++i)
+            apart = std::max (apart, (double) std::abs (usual[i] - moved[i]));
+        check (apart == 0.0, "mixcomp: on Auto the Attack and Release knobs change nothing, to the last sample (they are Manual's)");
+
+        // Its colour: a trace of second harmonic from the VCA, and at infinity to 1 a little third harmonic
+        // on low notes from the detector's own ripple (the original: 0.075% second, 0.5% third typical).
+        fx->setParam ("threshold", -30.0f);
+        fx->setParam ("ratio", 21.0f);
+        fx->setParam ("makeup", 15.0f);
+        const auto harmonic = [&] (double hz, int which)
+        {
+            fx->reset();
+            const auto y = run (*fx, sine (hz, 1.0, 0.25, rate));
+            return 100.0 * strength (y, (size_t) (0.5 * rate), hz * which, rate) / strength (y, (size_t) (0.5 * rate), hz, rate);
+        };
+        const double second = harmonic (1000.0, 2), thirdLow = harmonic (110.0, 3), thirdHigh = harmonic (1000.0, 3);
+        check (second > 0.03 && second < 0.2 && thirdLow > 0.15 && thirdLow < 1.2 && thirdHigh < 0.1,
+               "mixcomp: Auto has the original's colour at infinity to 1: " + num (second, 3) + "% second harmonic on a 1 kHz note at about -15 dB, " + num (thirdLow, 2)
+                   + "% third harmonic on a 110 Hz note and " + num (thirdHigh, 3) + "% on the 1 kHz note");
+
+        // With a key the mixer reads its gain from a row of ones: nothing but the gain may come out.
+        auto keyed = makeEffect ("mixcomp");
+        keyed->prepare (rate, 64);
+        keyed->setParam ("threshold", -30.0f);
+        keyed->setParam ("ratio", 8.0f);
+        keyed->reset();
+        auto* comp = dynamic_cast<MixComp*> (keyed.get());
+        const auto silentKey = std::vector<float> ((size_t) (0.3 * rate), 0.0f);
+        const auto loudKey = sine (220.0, 0.3, 0.3, rate);
+        const auto gainUnder = [&] (const std::vector<float>& k)
+        {
+            std::vector<float> ones (k.size(), 1.0f);
+            keyed->reset();
+            for (size_t i = 0; i + 64 <= ones.size(); i += 64)
+            {
+                comp->setKey (k.data() + i);
+                float* one[1] { ones.data() + i };
+                keyed->process (one, 1, 64);
+            }
+            comp->setKey (nullptr);
+            return ones;
+        };
+        const auto rest = gainUnder (silentKey), duck = gainUnder (loudKey);
+        const bool onesStay = std::all_of (rest.begin(), rest.end(), [] (float v) { return v == 1.0f; });
+        const size_t late = (size_t) (0.2 * rate);
+        const float top = *std::max_element (duck.begin() + (std::ptrdiff_t) late, duck.begin() + (std::ptrdiff_t) (duck.size() / 64 * 64));
+        const float bottom = *std::min_element (duck.begin() + (std::ptrdiff_t) late, duck.begin() + (std::ptrdiff_t) (duck.size() / 64 * 64));
+        check (comp != nullptr && onesStay && top < 0.25f && bottom > 0.1f,
+               "mixcomp: with a key, on Auto, what comes out is the gain and nothing else: a silent key leaves a row of ones exactly as it was, a loud one holds it between "
+                   + num (bottom, 3) + " and " + num (top, 3) + " (no colour is added to a gain)");
     }
 
     // ---- the notches ----

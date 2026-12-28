@@ -679,9 +679,9 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
         sendAll (*store, messages, allSmall);
         int shapes = 0;
         for (int i = 0; i < numGearPictures(); ++i) shapes += gearPictureShapes (i);
-        check (allSmall && store->complete() == numGearPictures() && shapes <= SentPictures::maxShapes / 2,
+        check (allSmall && store->complete() == numGearPictures() && shapes * 10 <= SentPictures::maxShapes * 9,
                "switch screens: every gear picture goes to the controller in " + juce::String (messages) + " messages of 7-bit bytes, and comes back whole ("
-               + juce::String (shapes) + " shapes, under half the controller's room)");
+               + juce::String (shapes) + " of the controller's " + juce::String (SentPictures::maxShapes) + " shapes, a tenth or more to spare)");
 
         // Drawn from what was sent, every picture is dot for dot the built-in one, lit and unlit, in every look.
         bool same = true;

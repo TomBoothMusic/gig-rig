@@ -31,6 +31,7 @@ struct ParamInfo
     std::vector<std::string> choices;   // for Kind::choice: value 0 = choices[0] and so on
     float smoothingMs = 80.0f;          // a knob swept end to end glides there over this long (0 = at once)
     std::string minText;                // if not empty, what the screen shows with the knob fully down ("Off")
+    std::string (*say) (float) = nullptr;       // if set, how it words its own value (a ratio knob that ends on "∞ :1")
 
     /** "3.5 dB", "On", "Built-in": the value as the screen should show it. */
     std::string format (float value) const;

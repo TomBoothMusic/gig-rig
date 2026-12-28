@@ -820,6 +820,24 @@ void compChecks (const Check& check)
     check (growth20 < growth - 1.0, "comp: ratio 20 squeezes harder than ratio 4 (" + num (growth20, 1) + " dB more out for 10 dB more in)");
     fx->setParam ("ratio", 0.0f);
 
+    // The buttons move where it starts, as the original's do: 4 starts where it always has (3 dB under its
+    // -24 dB threshold: the sounds Tom has saved use 4), and each higher ratio starts later and bends sharper.
+    const auto starts = [&] (float ratio, double underDb, double overDb)
+    {
+        fx->setParam ("ratio", ratio);
+        levelDb (*fx, underDb);
+        const bool left = fx->meterValue() > -0.05f;
+        levelDb (*fx, overDb);
+        return left && fx->meterValue() < -0.05f;
+    };
+    const bool four = starts (0.0f, -27.3, -26.0), eight = starts (1.0f, -25.3, -24.0), twelve = starts (2.0f, -23.3, -22.0), twenty = starts (3.0f, -20.8, -19.5);
+    fx->setParam ("ratio", 4.0f);
+    const double allGrowth = 10.0 + levelDb (*fx, -5.0) - levelDb (*fx, -15.0);
+    fx->setParam ("ratio", 0.0f);
+    check (four && eight && twelve && twenty && allGrowth < 1.5,
+           "comp: 4 to 1 starts where it always has (27 dB under full level after Input) and 8, 12 and 20 each start later, as the original's buttons do; all buttons in holds a note 10 dB louder to "
+               + num (allGrowth, 2) + " dB more out");
+
     // Mix at 0% is the dry guitar.
     fx->setParam ("mix", 0.0f);
     const double dry = levelDb (*fx, 0.0);

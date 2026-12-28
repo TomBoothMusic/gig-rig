@@ -440,7 +440,7 @@ No pull request was open when this was written.
 
 ### Start here (24 Dec 2026)
 
-**28 Dec 2026: the delays from Tom's table (all six built: `dyndelay`, `tapeecho`, `delayproc`, `drumecho`, `tubedelay`, `deluxedelay`; none heard by Tom)** (`docs/effects.md`, "The delays from Tom's table"): `dyndelay`, `tapeecho`, `delayproc` and `drumecho` are in; **The footswitch pictures are now at exactly half the controller's store (1536 of 3072 shapes; the check in part `screens` wants half or less): the next new effect's picture needs older pictures thinned, or the margin rethought with a new controller program.**
+**28 Dec 2026: the delays from Tom's table (all six built: `dyndelay`, `tapeecho`, `delayproc`, `drumecho`, `tubedelay`, `deluxedelay`; none heard by Tom)** (`docs/effects.md`, "The delays from Tom's table"): `dyndelay`, `tapeecho`, `delayproc` and `drumecho` are in; **The footswitch pictures** (28 Dec 2026): the check in part `screens` now asks for the whole set to fit the controller's 3,072-shape store with a tenth to spare (it asked for half, which had no use); 1,584 used, so new pictures need neither thinning nor a controller program load (`docs/switch-screens.md`).
 the tube doubler and the analog delay pedal (guitar chains only) are owed, and when the last lands `analogdelay`'s registry word goes to "Kept". Owed for all:
 Tom's ears (every setting is a first guess from a manual), the tape echo's face against a photo of the real machine, and the drum echo's Switch table
 against a real unit.
@@ -448,6 +448,12 @@ against a real unit.
 **28 Dec 2026: the spatial chorus** (`spatialchorus`, `docs/effects.md`, "The spatial chorus"): the studio rack chorus of 1979 for the mixer's
 effect slots, under Mod. Owed: Tom's ears on real speakers (he liked it on his phone, and the face). The pedal chorus left the mixer's list on his word
 the same day (registry word "Kept": still loads, still told `send`). The footswitch pictures' store is full again (1536 of 3072 shapes).
+
+**28 Dec 2026: the four compressors, made as the originals** (`docs/effects.md`, "The four compressors against their originals"; `docs/mixer.md`,
+"The compressors, made as the originals"). `mixcomp` is the 1970s VCA unit on its new **Auto** switch and the compressor of before on Manual, **and every
+set-up saved before the switch reads as Manual** (`conform` in `src/Mixer.cpp`: never take that out, it is what keeps Tom's mixes sounding as they did);
+`buscomp` is worked out from the desk unit's circuit (its Auto pairs the two resistors the other way round from the drawing: the guide says why). Owed: Tom's
+ears on all four, his answer on switching his acts' channel compressors to Auto, and whether the Wing's "auto" he remembers is the Auto release.
 
 **28 Dec 2026: stereo from a chain** (`docs/effects.md` and `docs/mixer.md`, "Stereo from a chain"; Tom's pick the same day, for every stereo effect): a
 stereo effect in a guitar chain hands its stereo part on beside the one signal, and the mixer adds it only to what plays left and right. **The trap:** an

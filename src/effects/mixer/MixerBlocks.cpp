@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace gigrig::fx
 {
@@ -247,12 +248,40 @@ void MixEq::processChunk (float* const* ch, int numCh, int n) noexcept
 MixComp::MixComp()
 {
     pThreshold = addParam ("threshold", "Thresh",    "dB", -60.0f, 0.0f, -18.0f);
-    pRatio     = addParam ("ratio",     "Ratio",     ":1", 1.0f, 20.0f, 3.0f);
+    {
+        // The original's Compression knob: 1 to 20, and a last stretch that runs on up to infinity to 1 at the end.
+        // Up to 20 the value is the ratio, as it always was (saved mixes hold it); 21 is infinity.
+        ParamInfo p;
+        p.id = "ratio"; p.label = "Ratio"; p.unit = ":1";
+        p.min = 1.0f; p.max = 21.0f; p.def = 3.0f;
+        p.say = [] (float v) -> std::string
+        {
+            if (v >= 20.995f)
+                return "\xe2\x88\x9e :1";
+
+            char text[32];
+            if (v > 20.0f)      std::snprintf (text, sizeof (text), "%.0f :1", 20.0 / (21.0 - (double) v));
+            else                std::snprintf (text, sizeof (text), "%.1f :1", (double) v);
+            return text;
+        };
+        pRatio = addParam (std::move (p));
+    }
     pAttack    = addParam ("attack",    "Attack",    "ms", 0.1f, 100.0f, 10.0f);
     pRelease   = addParam ("release",   "Release",   "ms", 20.0f, 1000.0f, 150.0f);
     pKnee      = addParam ("knee",      "Knee", "dB", 0.0f, 12.0f, 6.0f);
-    pMakeup    = addParam ("makeup",    "Makeup", "dB", 0.0f, 24.0f, 0.0f);
+    pMakeup    = addParam ("makeup",    "Makeup", "dB", -20.0f, 24.0f, 0.0f);      // the original's Output Gain goes 20 dB down too (0 to 24 until 28 Dec 2026)
     pListenCut = addListenCut();
+    pAuto      = addToggle ("auto", "Auto", true);     // the original's own timing; off = Attack and Release by hand (the compressor of before)
+}
+
+namespace
+{
+    /** How much of what is over the threshold is taken off, for a place of the Compression knob: 1 - 1 / ratio up
+        to 20, then straight on to all of it (infinity to 1) at 21. */
+    double slopeFor (double knob) noexcept
+    {
+        return knob <= 20.0 ? 1.0 - 1.0 / std::max (1.0, knob) : std::min (1.0, 1.0 - (21.0 - knob) / 20.0);
+    }
 }
 
 void MixComp::onPrepare (double, int)   { onReset(); }
@@ -262,23 +291,25 @@ void MixComp::onReset() noexcept
     listen.clear();
     env = 0.0;
     gr = 0.0;
+    ms = 0.0;
+    blend = -1.0;
+    dc = {};
     setMeter (0.0f);
 }
 
-void MixComp::processChunk (float* const* ch, int numCh, int n) noexcept
+/** Auto off: the compressor as it was before 28 Dec 2026, line for line (a check holds it to the last sample). */
+void MixComp::runManual (float* const* ch, int numCh, int n) noexcept
 {
     const double rate = sampleRate();
     const double threshold = value (pThreshold);
-    const double slope = 1.0 - 1.0 / std::max (1.0, (double) value (pRatio));
+    const double ratio = value (pRatio);
+    const double slope = slopeFor (ratio);
     const double knee = value (pKnee);
     const double attackC = coeffFor (value (pAttack) * 0.001, rate);
     const double releaseC = coeffFor (value (pRelease) * 0.001, rate);
     const double ripple = coeffFor (0.002, rate);       // the detector's own smoothing, so bass notes do not wobble the gain
     const double makeup = value (pMakeup);
     double deepest = 0.0;
-
-    if (anyChanged())
-        listen.set (rate, value (pListenCut));
 
     for (int i = 0; i < n; ++i)
     {
@@ -304,6 +335,118 @@ void MixComp::processChunk (float* const* ch, int numCh, int n) noexcept
         const float g = dbToGain ((float) (makeup - gr));
         for (int c = 0; c < numCh; ++c)
             ch[c][i] *= g;
+    }
+
+    setMeter ((float) -deepest);
+}
+
+void MixComp::processChunk (float* const* ch, int numCh, int n) noexcept
+{
+    const double rate = sampleRate();
+    const bool wantAuto = value (pAuto) >= 0.5f;
+
+    if (anyChanged())
+        listen.set (rate, value (pListenCut));
+
+    if (blend < 0.0)
+        blend = wantAuto ? 1.0 : 0.0;
+
+    if (blend == 0.0 && ! wantAuto)
+    {
+        runManual (ch, numCh, n);
+
+        if (key != nullptr)
+            key += n;
+        return;
+    }
+
+    // The switch has just been moved: the side coming in starts from where the other one is, so nothing jumps,
+    // and the two fade over in 20 ms.
+    if (blend == 0.0)                           ms = 0.5 * env * env;
+    if (blend == 1.0 && ! wantAuto)             env = std::sqrt (2.0 * ms);
+    const bool both = blend != (wantAuto ? 1.0 : 0.0);
+    const double blendStep = (wantAuto ? 1.0 : -1.0) / std::max (1.0, 0.020 * rate);
+
+    const double threshold = value (pThreshold);
+    const double ratio = value (pRatio);
+    const double slope = slopeFor (ratio);
+    const double knee = value (pKnee);
+    const double makeup = value (pMakeup);
+    const double makeupGain = dbToGain ((float) makeup);
+    const double rmsC = coeffFor (rmsSeconds, rate);
+    const double quiet = std::pow (10.0, (threshold - 0.5 * knee) * 0.1);      // a mean square under this is under the knee: nothing to work out
+    const double dcC = coeffFor (0.03, rate);
+
+    // Manual's side, only while the two fade over.
+    const double attackC = coeffFor (value (pAttack) * 0.001, rate);
+    const double releaseC = coeffFor (value (pRelease) * 0.001, rate);
+    const double ripple = coeffFor (0.002, rate);
+    double deepest = 0.0;
+
+    for (int i = 0; i < n; ++i)
+    {
+        double sq = 0.0, level = 0.0;
+        if (key != nullptr)
+        {
+            level = std::abs (listen.run (key[i], 0));
+            sq = level * level;
+        }
+        else
+            for (int c = 0; c < numCh; ++c)
+            {
+                const double s = std::abs (listen.run (ch[c][i], c));
+                level = std::max (level, s);
+                sq = std::max (sq, s * s);
+            }
+
+        // The original's detector: the mean of the square. That one filter is its whole timing.
+        ms += rmsC * (sq - ms);
+
+        double grAuto = 0.0;
+        if (ms > quiet)
+        {
+            const double over = 10.0 * std::log10 (ms) - threshold;
+            if (knee <= 0.01 || over >= knee * 0.5)     grAuto = std::max (0.0, over) * slope;
+            else if (over > -knee * 0.5)                grAuto = slope * (over + knee * 0.5) * (over + knee * 0.5) / (2.0 * knee);
+        }
+
+        double now = grAuto;
+
+        if (both)
+        {
+            env = level > env ? level : env + ripple * (level - env);
+            const double over = (env > 1.0e-9 ? 20.0 * std::log10 (env) : -180.0) - threshold;
+            double target = 0.0;
+            if (knee <= 0.01 || over >= knee * 0.5)     target = std::max (0.0, over) * slope;
+            else if (over > -knee * 0.5)                target = slope * (over + knee * 0.5) * (over + knee * 0.5) / (2.0 * knee);
+            gr += (target > gr ? attackC : releaseC) * (target - gr);
+            if (gr < 1.0e-9) gr = 0.0;
+
+            blend = std::clamp (blend + blendStep, 0.0, 1.0);
+            now = blend * grAuto + (1.0 - blend) * gr;
+        }
+        else
+            gr = grAuto;        // so Manual starts from here if the switch is moved
+
+        deepest = std::max (deepest, now);
+        const double g = now > 0.0 ? (double) dbToGain ((float) (makeup - now)) : makeupGain;
+
+        if (key != nullptr)
+        {
+            // Keyed, the mixer hands it a row of ones to read the gain from: no sound passes, so no colour.
+            for (int c = 0; c < numCh; ++c)
+                ch[c][i] = (float) (ch[c][i] * g);
+            continue;
+        }
+
+        for (int c = 0; c < numCh; ++c)
+        {
+            // The VCA: a trace of second harmonic, and what that adds that is no sound taken out again.
+            const double y = ch[c][i] * g;
+            const double d = vcaSecond * y * y;
+            dc[(size_t) c] += dcC * (d - dc[(size_t) c]);
+            ch[c][i] = (float) (y + blend * (d - dc[(size_t) c]));
+        }
     }
 
     if (key != nullptr)

@@ -16,7 +16,15 @@ namespace
         return 1.0 - std::exp (-1.0 / std::max (1.0, seconds * rate));
     }
 
-    constexpr double kneeDb = 12.0;
+    // The original's 1966 manual gives the curve of Limit as a table: from where it starts ("breakaway") the
+    // output is 1.7 dB down 5 dB further in and 5 dB down 10 dB further in, and from there on it is flat ("the
+    // input increases 20 dB, the output less than 1 dB"). That is a bend 10 dB wide and then all but infinity
+    // to 1. Compress has the same bend and then about 3 to 1. (12 dB wide and 12 to 1 until 28 Dec 2026.)
+    constexpr double kneeDb = 10.0;
+    constexpr double limitRatio = 25.0, compressRatio = 3.0;
+
+    // The cell lets half of the reduction go in 0.06 s (the manual), and the rest over seconds.
+    constexpr double halfGoneSeconds = 0.060;
 }
 
 OptoComp::OptoComp()
@@ -40,8 +48,8 @@ void OptoComp::processChunk (float* const* ch, int numCh, int n) noexcept
 {
     const double rate = sampleRate();
     const double thresholdDb = -0.5 * value (pReduction);          // 0 = never, 100 = from -50 dB
-    const double slope = value (pMode) >= 0.5f ? 1.0 - 1.0 / 12.0 : 1.0 - 1.0 / 3.0;
-    const double attackC = coeffFor (0.010, rate), releaseFastC = coeffFor (0.060, rate);
+    const double slope = 1.0 - 1.0 / (value (pMode) >= 0.5f ? limitRatio : compressRatio);
+    const double attackC = coeffFor (0.010, rate), releaseFastC = coeffFor (halfGoneSeconds / 0.6931471805599453, rate);
     const double chargeC = coeffFor (0.5, rate), releaseSlowC = coeffFor (3.0, rate);
     const double outGain = dbToGain (value (pGain));
     const bool off = value (pReduction) < 0.05f;
@@ -112,6 +120,40 @@ void optoCompChecks (const Check& check)
     fx->setParam ("reduction", 0.0f);
     const double none = changeDb (*fx, -6.0);
     check (std::abs (none) < 0.3, "la2a: with Peak reduction at 0 nothing is turned down (" + num (none, 2) + " dB)");
+    fx->setParam ("reduction", 60.0f);
+
+    // Limit's curve is the manual's table. Peak reduction at 50 starts it at -30 dB: 5 dB over that the note is
+    // about 1.5 dB down, 10 dB over it 5 dB down, and from there 10 dB more in gives under 1 dB more out.
+    fx->setParam ("reduction", 50.0f);
+    fx->setParam ("mode", 1.0f);
+    const double starts = changeDb (*fx, -31.0), five = changeDb (*fx, -25.0), ten = changeDb (*fx, -20.0);
+    const double flat = 10.0 + changeDb (*fx, -5.0) - changeDb (*fx, -15.0);
+    check (std::abs (starts) < 0.2 && five < -0.5 && five > -2.2 && ten < -3.2 && ten > -6.0 && flat < 1.0 && flat > 0.0,
+           "la2a: Limit follows the original manual's curve: untouched under where it starts, " + num (-five, 1) + " dB down 5 dB over it (the manual: 1.7), " + num (-ten, 1)
+               + " dB down 10 dB over it (5), and from there 10 dB more in gives " + num (flat, 2) + " dB more out (under 1)");
+    fx->setParam ("mode", 0.0f);
+    const double three = 10.0 / (10.0 + changeDb (*fx, -5.0) - changeDb (*fx, -15.0));
+    check (three > 2.6 && three < 3.4, "la2a: Compress is about 3 to 1 past the bend (" + num (three, 2) + " to 1)");
+
+    // After a short loud note half of the reduction is gone 0.06 s later (the manual's figure).
+    {
+        fx->setParam ("mode", 1.0f);
+        fx->reset();
+        auto note = sine (2000.0, 0.15, 0.5, rate);
+        const auto after = sine (2000.0, 0.3, 0.0005, rate);
+        note.insert (note.end(), after.begin(), after.end());
+        std::vector<float> meters;
+        for (size_t at = 0; at + 64 <= note.size(); at += 64)
+        {
+            float* p = note.data() + at;
+            fx->process (&p, 1, 64);
+            meters.push_back (-fx->meterValue());
+        }
+        const auto when = [&] (double seconds) { return (double) meters[std::min (meters.size() - 1, (size_t) (seconds * rate / 64.0))]; };
+        const double left = when (0.15 + 0.060) / when (0.149);
+        check (left > 0.42 && left < 0.58, "la2a: 0.06 s after a short loud note stops half of the reduction is gone, as the original's (" + num (100.0 * left, 0) + "% left)");
+        fx->setParam ("mode", 0.0f);
+    }
     fx->setParam ("reduction", 60.0f);
 
     // The two-stage release: after a long loud note, half the squeeze goes quickly and the rest hangs on.
