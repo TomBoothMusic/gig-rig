@@ -349,6 +349,7 @@ juce::String MasterPlayer::startMaster (int chainDelay)
 
         haveCarry = false;
         carry = {};
+        masterFed = false;
         masterSkip = (juce::int64) std::llround (early * rate) + juce::jmax (0, chainDelay);
         masterTarget = (juce::int64) std::llround ((to - from) * rate);
         skipped = 0;
@@ -677,6 +678,12 @@ bool MasterPlayer::replace (float* left, float* right, int n) noexcept
     if (take > 0)
         fifo.prepareToRead (take, start1, size1, start2, size2);
 
+    // A master counts from the first block the recording really reaches the chain (bug check, 28 Dec 2026): until the reading
+    // thread has the queue primed after Rec, the blocks are silence, and counted they ate into the early start and the chain's
+    // delay, so the file began that much early and ended that much short.
+    if (take > 0 && mastering.load (std::memory_order_relaxed))
+        masterFed = true;
+
     float* outs[2] { left, right };
     const float step = 1.0f / (float) juce::jmax (1.0, rate * 0.01);       // a 10 ms fade in and out
     const float target = go && ! stopping ? 1.0f : 0.0f;
@@ -726,7 +733,7 @@ void MasterPlayer::take (const float* left, const float* right, int n) noexcept
 
     const juce::SpinLock::ScopedTryLockType guard (lock);
 
-    if (! guard.isLocked() || writer == nullptr || n <= 0)
+    if (! guard.isLocked() || writer == nullptr || n <= 0 || ! masterFed)
         return;
 
     // Leave out the early start and the chain's own delay, then keep exactly as much as is being mastered.

@@ -477,6 +477,18 @@ namespace
     {
         int found = 0;
         std::array<bool, numMixChannels> oldChannel {};   // a channel section with no iemset line (written before 30 Nov 2026)
+        // A file with a channel's names and routing but none of its processing (Tom's "names and routing" acts, 14 Dec 2026:
+        // "every sound stays as it was") leaves which EQ the place holds, the blocks' order and the compressor's key as they
+        // were. Every act the rig saves has both sections, so for those a missing line still means the standard.
+        std::array<bool, numMixChannels> sawProcessing {}, sawEq {}, sawOrder {}, sawKey {};
+        std::array<int, numMixChannels> eqBefore {}, keyBefore {};
+        std::array<StripOrder, numMixChannels> orderBefore {};
+        for (int c = 0; c < numMixChannels; ++c)
+        {
+            eqBefore[(size_t) c] = s.channel[(size_t) c].eqKind;
+            keyBefore[(size_t) c] = s.channel[(size_t) c].compKey;
+            orderBefore[(size_t) c] = s.channel[(size_t) c].order;
+        }
 
         for (const auto& sec : parseSections (text))
         {
@@ -496,6 +508,7 @@ namespace
 
                 if (words.size() > 2 && words[2] == "processing")
                 {
+                    sawProcessing[(size_t) c] = true;
                     ch.strip = conform (fx::ChainModel::fromText (sec.body.toStdString()), defaultStripModel());
                     continue;
                 }
@@ -580,6 +593,9 @@ namespace
                 ch.colour = has ("colour") ? channelColourIndex (sec.values["colour"].trim()) : -1;
                 // Which equaliser the EQ's place holds (28 Dec 2026). No line, or a word this build does not know, is the curve EQ.
                 ch.eqKind = has ("eq") ? std::max (0, eqKindIndex (sec.values["eq"].trim())) : eqCurve;
+                sawEq[(size_t) c] = sawEq[(size_t) c] || has ("eq");
+                sawOrder[(size_t) c] = sawOrder[(size_t) c] || has ("order");
+                sawKey[(size_t) c] = sawKey[(size_t) c] || has ("compkey");
             }
             else if (sec.name == rigSocketSection && (wanted & mainPart) != 0)
             {
@@ -749,6 +765,15 @@ namespace
         }
 
         mendOldInEarChannels (s, oldChannel);
+
+        for (int c = 0; c < numMixChannels; ++c)
+            if (! sawProcessing[(size_t) c])
+            {
+                auto& ch = s.channel[(size_t) c];
+                if (! sawEq[(size_t) c])    ch.eqKind = eqBefore[(size_t) c];
+                if (! sawOrder[(size_t) c]) ch.order = orderBefore[(size_t) c];
+                if (! sawKey[(size_t) c])   ch.compKey = keyBefore[(size_t) c];
+            }
 
         if ((found & fxParts) != 0)
             for (auto& e : s.fx)

@@ -1,4 +1,5 @@
 #include "AudioEngine.h"
+#include "MasterPlayer.h"
 #include "Pedal.h"
 #include "QueuedWriter.h"
 #include "RemoteApi.h"
@@ -308,6 +309,26 @@ void runRaceSelfTest (const Check& check)
             return false;
         };
 
+        // The newest finished recording (with its file from before mastering, for the master player), and a raw file in it.
+        const auto newestRecording = [&engine] (bool forMaster = true) -> juce::String
+        {
+            if (engine.mixer().recorder().isRecording())
+                return {};
+            juce::File best;
+            for (const auto& f : Mixer::recordingFolder().findChildFiles (juce::File::findDirectories, false))
+                if ((! forMaster || MasterPlayer::preMasterIn (f).existsAsFile()) && (best == juce::File() || f.getFileName() > best.getFileName()))
+                    best = f;
+            return best.getFileName();
+        };
+        const auto rawIn = [] (const juce::String& name) -> juce::String
+        {
+            // The soundcheck copy's lines name every raw file: "soundcheck: <file> = socket <n>".
+            for (const auto& line : juce::StringArray::fromLines (Mixer::recordingFolder().getChildFile (name).getChildFile ("About this recording.txt").loadFileAsString()))
+                if (line.trim().startsWith ("soundcheck:"))
+                    return line.fromFirstOccurrenceOf (":", false, false).upToLastOccurrenceOf ("=", false, false).trim();
+            return {};
+        };
+
         for (int n = 0; n < orders; ++n)
         {
             const int c = d.upTo (numMixChannels), chain = d.upTo (4), slot = d.upTo (5);
@@ -344,7 +365,7 @@ void runRaceSelfTest (const Check& check)
                 feetRest.store (false);
             }
 
-            switch (d.upTo (49))
+            switch (d.upTo (52))
             {
                 case 0:  if (d.chance (0.4)) send (order ("song.load", { { "index", d.upTo (numSongs) } })); break;
                 case 1:  if (d.chance (0.4)) send (order ("song.program", { { "program", 100 + d.upTo (3) } })); break;
@@ -445,6 +466,62 @@ void runRaceSelfTest (const Check& check)
                     else if (d.chance (0.5)) send (order ("mix.name", { { "f", d.upTo (numMixFx) }, { "name", d.chance (0.3) ? juce::String() : "Slot " + juce::String (d.upTo (9)) } }));
                     else                send (order ("mix.fx", { { "f", d.upTo (numMixFx) }, { "key", "colour" }, { "value", d.chance (0.3) ? juce::String() : juce::String (channelColourWords[d.upTo (numChannelColours)]) } }));
                     break;
+                // The orders of the newest work (bug check, 28 Dec 2026): the master player, which the sound thread reads while its
+                // own thread fills the queue and the screens jump, loop and write masters; the master chain's order and its page
+                // watching; Tune vocal, whose worker thread and solo player run beside the sound thread.
+                case 49:
+                {
+                    const auto open = engine.masterPlayer().isOpen();
+                    const int k = d.upTo (10);
+                    if (! open)
+                    {
+                        if (const auto name = newestRecording(); name.isNotEmpty())
+                        {
+                            if (d.chance (0.5)) send (order ("rec.stop", {}));
+                            send (order ("master.open", { { "name", name } }));
+                        }
+                    }
+                    else if (k == 0) send (order ("master.play", {}));
+                    else if (k == 1) send (order ("master.pause", {}));
+                    else if (k == 2) send (order ("master.seek", { { "t", d.between (-1.0, 5.0) } }));
+                    else if (k == 3) send (order ("master.section", { { "a", d.between (0.0, 2.0) }, { "b", d.between (0.0, 4.0) } }));
+                    else if (k == 4) send (order ("master.loop", { { "on", d.chance (0.5) } }));
+                    else if (k == 5) send (order ("master.rec", {}));
+                    else if (k == 6) send (order ("master.stop", {}));
+                    else if (k == 7) send (order (d.chance (0.5) ? "master.peaks" : "master.discard", {}));
+                    else if (k == 8) send (order ("master.play", {}));
+                    else             send (order (d.chance (0.2) ? "master.close" : "master.play", {}));
+                    break;
+                }
+                case 50:
+                {
+                    if (d.chance (0.5)) { send (order ("rec.set", { { "key", "watch" } })); break; }
+                    juce::Array<juce::var> list;
+                    std::vector<int> o;
+                    for (int b = 0; b < numRecBlocks; ++b)
+                        o.push_back (b);
+                    for (int b = numRecBlocks - 1; b > 0; --b)
+                        std::swap (o[(size_t) b], o[(size_t) d.upTo (b + 1)]);
+                    for (const int b : o)
+                        list.add (b);
+                    send (order ("rec.set", { { "key", "order" }, { "value", d.chance (0.3) ? juce::var ("standard") : juce::var (list) } }));
+                    break;
+                }
+                case 51:
+                {
+                    const auto name = newestRecording (false);
+                    const int k = d.upTo (8);
+                    if (name.isEmpty()) break;
+                    if (k == 0 || ! engine.vocalTune().isOpen()) send (order ("tune.open", { { "name", name }, { "file", rawIn (name) } }));
+                    else if (k == 1) send (order ("tune.play", { { "from", d.between (0.0, 2.0) } }));
+                    else if (k == 2) send (order ("tune.stop", {}));
+                    else if (k == 3) send (order ("tune.orig", { { "on", d.chance (0.5) } }));
+                    else if (k == 4) send (order ("tune.loop", { { "from", d.between (0.0, 1.0) }, { "to", d.between (0.0, 3.0) } }));
+                    else if (k == 5) send (order ("tune.level", { { "db", d.between (-20.0, 6.0) } }));
+                    else if (k == 6) send (order (d.chance (0.5) ? "tune.keep" : "tune.back", {}));
+                    else             send (order ("tune.close", {}));
+                    break;
+                }
                 default: if (d.chance (0.5)) (void) api.state(); else (void) api.live(); break;
             }
 
@@ -471,7 +548,8 @@ void runRaceSelfTest (const Check& check)
 
     juce::StringArray never;
     for (const auto& [op, times] : takenOf)
-        if (times == 0 && op != "mix.guardReset" && op != "rec.stop")     // those two are right to be refused when there is nothing to do
+        if (times == 0 && op != "mix.guardReset" && op != "rec.stop"     // those two are right to be refused when there is nothing to do
+            && op != "master.discard" && op != "tune.keep" && op != "tune.back" && op != "tune.play")   // nor these, with no master or tuning made yet
             never.add (op);
 
     check (never.isEmpty(), "three threads at once: every kind of order it sends was taken by the rig at least once, so the check still tests what it means to (never taken: "
