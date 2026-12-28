@@ -1123,6 +1123,25 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                      && st["fxCatalogue"][0].hasProperty ("name") && st["fxCatalogue"][0].hasProperty ("group"),
                    "remote: the state lists every effect that can be added and how many a chain holds");
 
+            {
+                // An effect that was retired (the old digital delay pedal and the old tape delay, Tom, 28 Dec 2026) is marked so the page's Add list leaves it out,
+                // but it is still on the list and still added by an order that names it, so what was saved with it loads as it did.
+                int retired = 0;
+                bool pedalIs = false, tapeIs = false;
+                for (int k = 0; k < st["fxCatalogue"].size(); ++k)
+                    if ((bool) st["fxCatalogue"][k].getProperty ("retired", false))
+                    {
+                        ++retired;
+                        pedalIs = pedalIs || st["fxCatalogue"][k]["id"].toString() == "digitaldelay";
+                        tapeIs = tapeIs || st["fxCatalogue"][k]["id"].toString() == "tapedelay";
+                    }
+                const auto took = cmd ("{\"op\":\"fx.add\",\"chain\":0,\"type\":\"digitaldelay\",\"at\":0}");
+                const bool there = slotsOf().size() == before0.size() + 1 && slotsOf()[0].type == "digitaldelay";
+                cmd ("{\"op\":\"fx.remove\",\"chain\":0,\"slot\":0}");
+                check (retired == 2 && pedalIs && tapeIs && fine (took) && there && slotsOf().size() == before0.size(),
+                       "remote: the old digital delay pedal and the old tape delay are marked retired, so the page no longer offers them, yet an order that names one still adds it (a chain or song saved with it loads)");
+            }
+
             auto added = cmd ("{\"op\":\"fx.add\",\"chain\":0,\"type\":\"boost\",\"at\":0}");
             auto afterAdd = slotsOf();
             const bool addedFirst = fine (added) && afterAdd.size() == before0.size() + 1 && afterAdd[0].type == "boost" && afterAdd[0].on;

@@ -1761,6 +1761,8 @@ juce::var RemoteApi::state()
             o->setProperty ("group", juce::String (t.group));
             if (t.mixerSlot == "Reverb" || t.mixerSlot == "Delay" || t.mixerSlot == "Mod")      // it may be picked for a mixer effect slot, under that heading (28 Dec 2026)
                 o->setProperty ("slot", juce::String (t.mixerSlot));
+            if (t.retired)      // still made and still loads, but the page's Add list leaves it out (the old digital delay pedal, 28 Dec 2026)
+                o->setProperty ("retired", true);
             catalogue.add (juce::var (o));
         }
 

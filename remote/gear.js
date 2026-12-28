@@ -1062,9 +1062,9 @@ const FACES =
                          [K ('follow', 'S', 'Sync', { w: 'bat' }), K ('lowcut', 'S', 'HPF'), K ('highcut', 'S', 'LPF'), K ('drive', 'S', 'Drive'), K ('diff', 'S', 'Diff'), K ('mod', 'S', 'Mod'), K ('modrate', 'S', 'Rate'), K ('width', 'S', 'Width')]] },
     // The delays from Tom's table (28 Dec 2026). The dynamic digital delay: a black rack with a white box round each section,
     // red figures and lit keys, the sections and key names the unit's own (Delay, Feedback, and Modulation's three: Delay, Pan, Dyn).
-    dyndelay: { kind: 'rack', cls: 'f-dyn', knob: 'grey', title: 'DYNAMIC DIGITAL DELAY', sub: 'duck, pan and sweep', m: { k: 'rack', n: ['time', 'feedback', 'mix'], win: 'lcd' },
+    dyndelay: { kind: 'rack', cls: 'f-dyn f-2u', knob: 'grey', title: 'DYNAMIC DIGITAL DELAY', sub: 'duck, pan and sweep', m: { k: 'rack', n: ['time', 'feedback', 'mix'], win: 'lcd' },
                 lay: [[BOX ('dsec', X ('sec', 'Delay'), ROW (K ('time', 'L', 'Delay'), COL (K ('dmod', 'S', 'Mod', { w: 'lit' }), K ('follow', 'S', 'Sync', { w: 'lit' }))), K ('division', 'S', 'Div', { w: 'lcd' })),
-                       BOX ('dsec', X ('sec', 'Feedback'), ROW (K ('feedback', 'L', 'Level'), COL (K ('fbhigh', 'S', 'High', { w: 'lcd' }), K ('fblow', 'S', 'Low', { w: 'lcd' }))), K ('fbinv', 'S', 'F.Back Inv', { w: 'lit' })),
+                       BOX ('dsec', X ('sec', 'Feedback'), ROW (K ('feedback', 'L', 'Level'), COL (K ('fbhigh', 'S', 'High', { w: 'lcd' }), K ('fblow', 'S', 'Low', { w: 'lcd' })), K ('fbinv', 'S', 'F.Back Inv', { w: 'lit' }))),
                        BOX ('dsec', TITLE, ROW (K ('mix', 'L', 'Mix'), PWR ('lit', 'DELAY ON')))],
                       [BOX ('dsec', X ('sec', 'Modulation: Delay'), K ('dwave', 'S', 'Waveform', { w: 'lcd' }), ROW (K ('dspeed', 'M', 'Speed'), K ('ddepth', 'M', 'Depth'))),
                        BOX ('dsec', X ('sec', 'Modulation: Pan'), ROW (K ('pandelay', 'S', 'Delay', { w: 'lit' }), K ('panmod', 'S', 'Pan Mod', { w: 'lit' }), K ('pwave', 'S', 'Waveform', { w: 'lcd' })),
@@ -1073,14 +1073,17 @@ const FACES =
                             ROW (K ('dynspeed', 'M', 'Speed'), K ('dyndepth', 'M', 'Depth'), K ('thresh', 'S', 'Thresh')))]] },
     // The digital delay processor (28 Dec 2026): the unit's panel left to right, Input, Feedback with its two keys, Output Mix, the delay with X2 and
     // Inf Rpt, then the VCO Sweep's four knobs. Sync, Div and Width are ours, on the plain strip.
-    delayproc: { kind: 'rack', cls: 'f-dyn f-proc', knob: 'grey', title: 'DIGITAL DELAY PROCESSOR', sub: 'sweep and hold', m: { k: 'rack', n: ['time', 'feedback', 'mix'], win: 'lcd' },
+    delayproc: { kind: 'rack', cls: 'f-dyn f-proc f-2u', knob: 'grey', title: 'DIGITAL DELAY PROCESSOR', sub: 'sweep and hold', m: { k: 'rack', n: ['time', 'feedback', 'mix'], win: 'lcd' },
+                 // Two rack units, one over the other (Tom, 28 Dec 2026: the real unit is one long row, too long for a screen, so its
+                 // controls are spread across two units in the unit's own order), each one row of controls; ours on the plain strip.
                  lay: [[BOX ('dsec', X ('sec', 'Input'), K ('input', 'M', 'Input')),
-                        BOX ('dsec', X ('sec', 'Feedback'), ROW (K ('feedback', 'L', 'Feedback'), COL (K ('fbinv', 'S', 'Fdbk Inv', { w: 'lit' }), K ('hicut', 'S', 'Hi Cut', { w: 'lit' })))),
-                        BOX ('dsec', X ('sec', 'Output'), ROW (K ('mix', 'L', 'Output Mix'), K ('dlyinv', 'S', 'Dly Inv', { w: 'lit' }))),
-                        BOX ('dsec', TITLE, ROW (BOX ('dled', K ('time', 'L', 'Delay')), COL (K ('x2', 'S', 'X2', { w: 'lit' }), K ('rpt', 'S', 'Inf Rpt', { w: 'lit' })), PWR ('lit', 'POWER')))],
+                        BOX ('dsec', X ('sec', 'Feedback'), ROW (K ('feedback', 'M', 'Feedback'), K ('fbinv', 'S', 'Fdbk Inv', { w: 'lit' }), K ('hicut', 'S', 'Hi Cut', { w: 'lit' }))),
+                        BOX ('dsec', X ('sec', 'Output'), ROW (K ('mix', 'M', 'Output Mix'), K ('dlyinv', 'S', 'Dly Inv', { w: 'lit' }))),
+                        BOX ('dname', TITLE, PWR ('lit', 'POWER'))],
                        [BOX ('dsec', X ('sec', 'VCO Sweep'), ROW (K ('manual', 'M', 'Manual', { marks: [{ f: 0, t: 'X.5' }, { f: 0.5, t: 'X1' }, { f: 1, t: 'X1.5' }] }), K ('depth', 'M', 'Depth'),
                                                               K ('waveform', 'M', 'Waveform', { marks: [{ f: 0, t: 'SINE' }, { f: 0.5, t: 'ENV' }, { f: 1, t: 'SQ' }] }), K ('rate', 'M', 'Rate'))),
-                        BOX ('plus', K ('follow', 'S', 'Sync', { w: 'lit' }), K ('division', 'S', 'Div', { w: 'lcd' }), K ('width', 'S', 'Width'))]] },
+                        BOX ('dsec', X ('sec', 'Delay'), ROW (BOX ('dled', K ('time', 'M', 'Delay')), K ('x2', 'S', 'X2', { w: 'lit' }), K ('rpt', 'S', 'Inf Rpt', { w: 'lit' })))],
+                       [BOX ('plus', K ('follow', 'S', 'Sync', { w: 'lit' }), K ('division', 'S', 'Div', { w: 'lcd' }), K ('width', 'S', 'Width'))]] },
     ir: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'RESPONSE', sub: 'file player', m: { k: 'rack', n: ['mix', 'level'], win: 'lcd' }, lay: [[K ('mix', 'L', 'Mix'), K ('level', 'L', 'Level')]] },
     harmony: { kind: 'stomp', cls: 'f-harm', knob: 'ivory', title: 'HARMONY', sub: 'vocal', foot: 'metal', m: { k: 'box', n: ['voice', 'level', 'voice2'] },
                lay: [[BRAND],

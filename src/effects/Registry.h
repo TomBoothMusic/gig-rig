@@ -32,6 +32,10 @@ struct EffectType
         It is all a new reverb or delay needs to be on the mixer's list: the mixer (mixerFxChoices) and the page (the state's
         types, "slot") both read it here. Such an effect must give only its wet sound with "mix" at 100 (a check, part mixer). */
     std::string mixerSlot;
+    /** True = no longer offered when an effect is added to a chain (Tom, 28 Dec 2026: the old digital delay pedal, "won't be needed
+        now that we have the new delays"). It is still made, still on this list and still takes an order that names it, so a chain,
+        a preset or a song saved with it loads and sounds as it did; only the page's Add list leaves it out (the state's "retired"). */
+    bool retired = false;
 };
 
 const std::vector<EffectType>& effectTypes();

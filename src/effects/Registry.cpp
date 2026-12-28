@@ -129,9 +129,9 @@ const std::vector<EffectType>& effectTypes()
         { "analogdelay",  "Analog delay",          "Time", "Short, warm bucket-brigade echo for slapback: each repeat darker and a little dirty. Not synced (DM-2 / Carbon Copy).",
           [] { return std::make_unique<AnalogDelay>(); }, [] (const Check& c) { delayChecks ("analogdelay", c); }, "Kept" },
         { "digitaldelay", "Digital delay",         "Time", "Clean echo with a touch of chorus on the repeats; follows the song's tempo in note values, or its own time.",
-          [] { return std::make_unique<DigitalDelay>(); }, [] (const Check& c) { delayChecks ("digitaldelay", c); }, "Kept" },      // off the mixer's list since the dynamic digital delay (Tom, 28 Dec 2026); older acts and songs with it in a slot still load
+          [] { return std::make_unique<DigitalDelay>(); }, [] (const Check& c) { delayChecks ("digitaldelay", c); }, "Kept", true },   // retired: off the Add list too (Tom, 28 Dec 2026)      // off the mixer's list since the dynamic digital delay (Tom, 28 Dec 2026); older acts and songs with it in a slot still load
         { "tapedelay",    "Tape delay",            "Time", "Tape echo (Space Echo / Echoplex): wow, flutter and darkening, saturating repeats. Lovely on vocals.",
-          [] { return std::make_unique<TapeDelay>(); }, [] (const Check& c) { delayChecks ("tapedelay", c); }, "Kept" },         // off the mixer's list since the three-head tape echo (Tom, 28 Dec 2026); older acts and songs with it in a slot still load
+          [] { return std::make_unique<TapeDelay>(); }, [] (const Check& c) { delayChecks ("tapedelay", c); }, "Kept", true },   // retired: off the Add list too (Tom, 28 Dec 2026)         // off the mixer's list since the three-head tape echo (Tom, 28 Dec 2026); older acts and songs with it in a slot still load
         { "spring",       "Spring reverb",         "Time", "Two-spring tank like a Fender Deluxe Reverb's, with the drip. Put it after the amp.",
           [] { return std::make_unique<SpringReverb>(); }, springChecks, "Kept" },      // in the chains only (Tom, 28 Dec 2026); older acts and songs with it in a mixer slot still load
         { "tremolo",      "Tremolo",               "Modulation", "The amp's pulsing volume (the Dream calls it vibrato): speed, intensity and a smooth-to-choppy shape. After the amp.",
