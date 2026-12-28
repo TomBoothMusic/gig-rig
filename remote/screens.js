@@ -795,13 +795,17 @@ const shownChannel = (ch) => ! ch.linked && (ch.iem ? ch.iemLive && ch.on : ! (c
 const hiddenSpare = (ch) => !! ch.spare && ! ch.on && ! ch.iem && ! ch.linked;
 const iemName = (ch) => 'IEM ' + ((GR.state.mixer.outputs[ch.iem] || {}).name || ch.iem);
 
+/** A spare effect slot (FX 5 to FX 8; Tom, 28 Dec 2026) is left off every screen until it is switched on (+ FX on the FX
+    faders), as a spare channel is: so four effects look as they always did and eight are there when wanted. */
+const hiddenFx = (e) => !! e.spare && ! e.on;
+
 const mixViews = () =>
 {
     const m = GR.state.mixer;
     return [{ id: 'main', label: 'Main', cls: 'v-main' }]
         .concat (monitorsOf (m).map ((o, i) => ({ id: 'mon' + i, label: o.name, cls: 'v-mon' })))
         .concat (ownFills (m).map ((x) => ({ id: 'fill' + x.i, label: x.o.name, cls: 'v-fill' })))
-        .concat (m.fx.map ((f, i) => ({ id: 'fx' + i, label: f.name, cls: 'v-fx' })));
+        .concat (m.fx.map ((f, i) => ({ id: 'fx' + i, label: f.name, cls: 'v-fx', hide: hiddenFx (f) })).filter ((v) => ! v.hide));
 };
 
 /** The order the sound meets a channel's blocks: their places in ch.strip, first to last (Rearrange, 3 Dec 2026).
@@ -1162,7 +1166,7 @@ function channelItems (c)
                     ch.monTap ? { value: ch.monTap[i], change: (v) => { ch.monTap[i] = v; setNow ('monTap' + i, v).then (() => GR.render()); } } : null)),
             ownFills (m).map ((x) => sendFader (x.o.name, 'v-fill', fillSend (ch, x.i), (v) => { ch.fill[x.i] = v; set ('fill' + x.i, v); },
                 ch.fillTap ? { value: ch.fillTap[x.i], change: (v) => { ch.fillTap[x.i] = v; setNow ('fillTap' + x.i, v); } } : null)),
-            m.fx.map ((f, i) => sendFader (f.name + (ch.fxSong[i] ? ' (song)' : ''), 'v-fx', ch.fx[i], (v) => { ch.fx[i] = v; set ('fx' + i, v); }))),
+            m.fx.map ((f, i) => hiddenFx (f) ? null : sendFader (f.name + (ch.fxSong[i] ? ' (song)' : ''), 'v-fx', ch.fx[i], (v) => { ch.fx[i] = v; set ('fx' + i, v); }))),
             // Where this channel's Pre sends to the monitors are taken: only there to choose while one of them is Pre (Tom, 7 Dec 2026).
             ch.monTap && monitorsOf (m).some ((o, i) => ch.monTap[i] && ! (ch.monTaken || [])[i])
                 ? h ('div', { class: 'param send-pretap' }, h ('label', { text: 'Pre tap' }),
@@ -1371,11 +1375,15 @@ function mixPage (root, page)
     const named = items.findIndex ((it) => it.label === GR.ui.mixRailName[kind]);
     const picked = named >= 0 ? named : GR.clamp (GR.ui.mixRail[kind] || 0, 0, items.length - 1);
 
+    // Stepping from one effect to the next passes over a spare slot that is off (it is on no screen until it is added).
+    const fxAt = kind === 'fx' ? list.map ((e, f) => f).filter ((f) => f === i || ! hiddenFx (list[f])) : [];
+    const fxSteps = kind === 'fx' ? stepButtons (fxAt.indexOf (i), fxAt.length, (to) => { GR.ui.mixPage = { kind, i: fxAt[to] }; GR.render(); }, what) : null;
+
     root.append (
         pageHead (() => { GR.ui.mixPage = null; GR.render(); }, 'Faders', list[i].name + (kind === 'out' ? ' output' : ''),
-            (kind === 'ch' ? 'Ch ' : kind === 'fx' ? 'FX ' : 'Out ') + (i + 1) + '/' + list.length + (kind === 'ch' && ! isStandardOrder (list[i]) ? ' · ⇅' : ''),
+            (kind === 'ch' ? 'Ch ' : kind === 'fx' ? 'FX ' : 'Out ') + (kind === 'fx' ? (fxAt.indexOf (i) + 1) + '/' + fxAt.length : (i + 1) + '/' + list.length) + (kind === 'ch' && ! isStandardOrder (list[i]) ? ' · ⇅' : ''),
             [kind === 'ch' ? h ('button', { class: 'btn', 'aria-label': 'Order of this channel\'s processing', onclick: () => { GR.ui.mixPage = { kind, i, order: true }; GR.ui.mixMoving = null; GR.render(); } }, 'Order') : null]
-                .concat (stepButtons (i, list.length, (to) => { GR.ui.mixPage = { kind, i: to }; GR.render(); }, what))),
+                .concat (kind === 'fx' ? fxSteps : stepButtons (i, list.length, (to) => { GR.ui.mixPage = { kind, i: to }; GR.render(); }, what))),
         chainPage (items, picked, (n) => { GR.ui.mixRail[kind] = n; GR.ui.mixRailName[kind] = items[n].label; GR.render(); }));
 }
 
@@ -1580,7 +1588,7 @@ function bankEdit (at)
             h ('p', { class: 'hint', text: 'Tap in the order you want them, left to right. ' + items.length + ' of ' + max + '.' }),
             group ('Inputs', chans.map ((x) => chip (x.key, x.ch.iem ? 'iem' : ''))),
             group ('Outputs', (mx.foh ? [chip ('foh', 'foh')] : []).concat (mx.outputs.map ((o, i) => chip ('out' + i)))),      // the FOH fader too (Tom, 18 Dec 2026)
-            group ('FX', mx.fx.map ((e, f) => chip ('fx' + f)).concat ((bt && bt.can) || items.includes ('bt') ? [chip ('bt')] : [])),
+            group ('FX', mx.fx.map ((e, f) => hiddenFx (e) && ! items.includes ('fx' + f) ? null : chip ('fx' + f)).concat ((bt && bt.can) || items.includes ('bt') ? [chip ('bt')] : [])),
             h ('div', { class: 'row end' },
                 h ('button', { class: 'btn', onclick: close }, 'Cancel'),
                 h ('button', { class: 'btn primary', onclick: () =>
@@ -1642,7 +1650,7 @@ GR.screens.mixer = (root) =>
     GR.ui.mixPage = null;
     root.classList.add ('faders', 'strip-fit');     // the scroll strip only while the faders page scrolls (GR.fitStrip)
 
-    // Three banks of faders, as on the CQ: the inputs, the mixer's four effects, the outputs.
+    // Three banks of faders, as on the CQ: the inputs, the mixer's effects, the outputs.
     // An upright phone has room for five faders wide enough for a thumb, so there the inputs take two banks.
     const narrow = window.matchMedia && window.matchMedia ('(max-width: 520px)').matches;
     const per = narrow ? 5 : 8;
@@ -1672,9 +1680,29 @@ GR.screens.mixer = (root) =>
     for (let from = 0; from < outCount; from += per)
         outBanks.push ({ id: 'out' + (from ? '.' + outBanks.length : ''), from, to: Math.min (outCount, from + per),
                          label: outCount <= per ? 'Outputs' : bankSpan ('Out', from + 1, Math.min (outCount, from + per)) });
-    const banks = custom ? myBanks : inBanks.concat ([{ id: 'fx', label: 'FX' }], outBanks);
+    // The FX bank: the effect slots in use (a spare one, FX 5 to 8, only once it is switched on), Bluetooth, and + FX while a
+    // spare slot is left. On an upright phone five to a tab, so a second tab is only there once there are more than five to
+    // show (Tom, 28 Dec 2026); every other screen has them all in one row.
+    const fxShown = m.fx.map ((e, f) => ({ e, f })).filter ((x) => ! hiddenFx (x.e)).map ((x) => ({ fx: x }));
+    if (GR.state.bt && GR.state.bt.can) fxShown.push ({ bt: true });
+    const spareFx = m.fx.findIndex (hiddenFx);
+    // + FX is a place in the row where there is room for it; on an upright phone it is a small button beside "Returns to",
+    // so it never takes a fader's place or pushes the faders onto a second tab by itself.
+    if (spareFx >= 0 && ! narrow) fxShown.push ({ add: true });
+    const addFx = () => { m.fx[spareFx].on = true; GR.send ({ op: 'mix.fx', f: spareFx, key: 'on', value: true }); GR.ui.mixPage = { kind: 'fx', i: spareFx }; GR.render(); };
+    const fxPer = narrow ? per : fxShown.length || 1;
+    // One FX tab however many pages (Tom, 28 Dec 2026: tabs squashed too small to press are worse than a second tap): with
+    // more than five to show the tab reads "FX 1/2", and a tap on it while it is lit turns to the next page.
+    const fxPages = [];
+    for (let from = 0; from < Math.max (1, fxShown.length); from += fxPer)
+        fxPages.push (fxShown.slice (from, from + fxPer));
+    const fxPage = GR.clamp (GR.ui.mixFxPage || 0, 0, fxPages.length - 1);
+    const fxTab = { id: 'fx', items: fxPages[fxPage], label: fxPages.length > 1 ? 'FX ' + (fxPage + 1) + '/' + fxPages.length : 'FX',
+                    flip: fxPages.length > 1 ? () => { GR.ui.mixFxPage = (fxPage + 1) % fxPages.length; GR.render(); } : null };
+    const banks = custom ? myBanks : inBanks.concat ([fxTab], outBanks);
     const tab = banks.some ((b) => b.id === GR.ui.mixBank) ? GR.ui.mixBank : banks[0].id;
     const outBank = custom ? null : outBanks.find ((b) => b.id === tab);
+    const fxBank = ! custom && tab === 'fx' ? fxTab : null;
     const bank = outBank ? 'out' : tab;       // 'out' for either page of the outputs: everything below asks only "the outputs?"
     const inBank = inBanks.find ((b) => b.id === bank && ! custom);
     const myTab = custom ? myBanks.find ((b) => b.id === bank) : null;
@@ -1777,7 +1805,6 @@ GR.screens.mixer = (root) =>
             }));
         };
 
-    if (! custom && bank === 'fx') m.fx.forEach (fxStrip);
 
     // Bluetooth on its own fader (Tom, 5 Dec 2026): the phone's sound, to the main output only, so it is drawn
     // beside the effects' returns while the faders show the main mix. Only on a rig that can play it.
@@ -1791,7 +1818,16 @@ GR.screens.mixer = (root) =>
             muted: bt.on, muteLabel: 'On', muteCls: 'bt-on',
         }));
 
-    if (! custom && bank === 'fx' && bt && bt.can && (kind === 'main' || kind === 'fx')) btStrip();
+    if (fxBank)
+        fxBank.items.forEach ((it) =>
+        {
+            if (it.fx) fxStrip (it.fx.e, it.fx.f);
+            else if (it.bt) { if (kind === 'main' || kind === 'fx') btStrip(); }
+            // The way to a spare effect slot that is still off: it is switched on and its page opens (Type, Name, Colour).
+            else strips.push (h ('button', { class: 'btn ghost add-ch', title: 'Add an effect slot',
+                onclick: addFx },
+                h ('b', { text: '+ FX' }), h ('small', { text: m.fx.filter (hiddenFx).length + ' spare' })));
+        });
 
     const outStrip = (out, o) =>
         {
@@ -1846,10 +1882,14 @@ GR.screens.mixer = (root) =>
                         h ('button', { class: 'btn tiny', onclick: () => bankEdit (myTab.at) }, 'Edit bank')))
         : h ('div', { class: 'sends' },
             h ('span', { class: 'hint', text: onFx ? 'Returns to' : 'Sends on faders' }),
-            GR.chips (sendViews, onFx && kind === 'fx' ? 'main' : view, (id) => { GR.ui.mixView = id; GR.render(); }, 'scroll'));
+            onFx && narrow && spareFx >= 0
+                ? h ('div', { class: 'sends-line' },         // on the chips' own line, so no row is added and the faders keep their length
+                    GR.chips (sendViews, kind === 'fx' ? 'main' : view, (id) => { GR.ui.mixView = id; GR.render(); }, 'scroll'),
+                    h ('button', { class: 'btn tiny add-fx', title: 'Add an effect slot', onclick: addFx }, '+ FX'))
+                : GR.chips (sendViews, onFx && kind === 'fx' ? 'main' : view, (id) => { GR.ui.mixView = id; GR.render(); }, 'scroll'));
 
     const bankTabs = h ('div', { class: 'banks', role: 'tablist', 'aria-label': 'Fader banks' }, banks.map ((b) =>
-        h ('button', { class: 'bank' + (b.id === tab ? ' on' : '') + (b.mine ? ' mine' : ''), role: 'tab', 'aria-selected': b.id === tab ? 'true' : 'false', onclick: () => { GR.ui.mixBank = b.id; GR.render(); } }, b.label)));
+        h ('button', { class: 'bank' + (b.id === tab ? ' on' : '') + (b.mine ? ' mine' : ''), role: 'tab', 'aria-selected': b.id === tab ? 'true' : 'false', onclick: () => { if (b.id === tab && b.flip) return b.flip(); GR.ui.mixBank = b.id; GR.render(); } }, b.label)));
     // Custom / Standard: lit while the tabs are Tom's own. With no bank made yet it goes straight to making one.
     bankTabs.append (h ('button', { class: 'bank layout' + (custom ? ' on' : ''), 'aria-pressed': custom ? 'true' : 'false', title: 'Your own banks, or the standard three',
         onclick: () =>

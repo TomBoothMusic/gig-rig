@@ -101,7 +101,7 @@ input socket --> chain (effect 1 -> effect 2 -> ...) --> chain level --> Listen 
    not a stomp box: Tom keeps those in the chains, and the spring's word is `"Kept"`, still loaded but not offered). That
    word alone puts it in the **Type** drop-down of the mixer's four effect slots, under that heading (`docs/mixer.md`, "The
    effect slots"). Such an effect must give only its wet sound with `mix` at 100: the mixer's own check then runs on it.
-   A studio modulation unit ends its line with `"Mod"` (the chorus and the spatial chorus): it must also answer the mixer's
+   A studio modulation unit ends its line with `"Mod"` (the spatial chorus; the pedal chorus was there for a day and is now `"Kept"`): it must also answer the mixer's
    never-saved text word `send` by passing its input whole, so a send carries its voices alone.
 3. In `CMakeLists.txt`: add `src/effects/<id>/<Name>.cpp` under the effects list.
 4. Build and run the self-test (see the README, "For developers"). Every standard check
@@ -1231,7 +1231,7 @@ balance) and **Width** (10 is the unit's own stereo, 0 the two sides as one).
 (still a gentle chorus in modes 1 to 3; mode 4 is nearly the dry sound there, as on the unit in mono). Only a mixer
 slot plays it wide. There the mixer tells it, with the never-saved text word `send`, to pass its input whole, so the
 send carries the delays alone at the level they have beside a dry sound at full level. **Every effect whose registry
-word is "Mod" must answer `send`** (`Mixer.cpp` now sets it by the word, not by the id).
+word is "Mod" must answer `send`** (`Mixer.cpp` sets it by the word, and on the pedal chorus by its id, now that its word is "Kept").
 
 **Guesses, for Tom's ears or a real unit to settle:**
 

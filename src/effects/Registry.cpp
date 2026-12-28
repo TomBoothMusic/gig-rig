@@ -133,7 +133,7 @@ const std::vector<EffectType>& effectTypes()
         { "vibrato",      "Vibrato",               "Modulation", "True pitch vibrato (VB-2 style): only the wobbled sound comes out.",
           [] { return std::make_unique<Vibrato>(); }, [] (const Check& c) { modulationChecks ("vibrato", c); } },
         { "chorus",       "Chorus",                "Modulation", "Analog-style chorus (CE-2): two swept, slightly dark copies with the dry guitar.",
-          [] { return std::make_unique<Chorus>(); }, [] (const Check& c) { modulationChecks ("chorus", c); }, "Mod" },      // also a mixer effect slot, under Mod, for its Width (27 Dec 2026)
+          [] { return std::make_unique<Chorus>(); }, [] (const Check& c) { modulationChecks ("chorus", c); }, "Kept" },     // a mixer slot's choice for one day (27 Dec 2026); the rack chorus took its place there (Tom, 28 Dec): still loaded, not offered
         { "flanger",      "Flanger",               "Modulation", "Jet-plane sweep (BF-2 style): a very short swept copy fed back on itself. For the vocal in Come As You Are, or a guitar.",
           [] { return std::make_unique<Flanger>(); }, [] (const Check& c) { sweepChecks ("flanger", c); } },
         { "univibe",      "Uni-Vibe",              "Modulation", "The swirling, throbbing phase sound of a Uni-Vibe (rotary-speaker style), with its lopsided lamp pulse. Chorus or Vibrato.",

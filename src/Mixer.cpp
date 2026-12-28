@@ -975,6 +975,16 @@ MixerSetup defaultMixerSetup()
     s.fx[2].effect.slots.push_back (slot ("room", true, { { "reverb", 5.0f }, { "size", 1.0f }, { "decay", 5.0f }, { "tone", 5.0f }, { "lowcut", 20.0f } }));
     s.fx[3] = { "FX 4", false, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
     s.fx[3].effect.slots.push_back (slot ("tapeecho", true, { { "mix", 100.0f } }));
+    // FX 5 to FX 8 (Tom, 28 Dec 2026): four spare slots, off and off every screen until he adds one. What each holds is
+    // only somewhere to start: one of each kind of studio reverb and delay the first four do not start with.
+    {
+        static const char* const types[numMixFx - firstSpareFx] { "hall", "studiodelay", "classicverb", "plate" };
+        for (int f = firstSpareFx; f < numMixFx; ++f)
+        {
+            s.fx[(size_t) f] = { "FX " + juce::String (f + 1), false, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
+            s.fx[(size_t) f].effect.slots.push_back (slot (types[f - firstSpareFx], true));
+        }
+    }
 
     // The cuts above were on the wet sound until 7 Dec 2026; now they are the HPF and LPF of each effect's own EQ.
     for (auto& e : s.fx)
@@ -1136,11 +1146,11 @@ void Mixer::pushFx (int f, bool first)
 
     // A chorus keeps part of the dry sound in a chain; as a mixer effect it is told to pass its input whole, so the send
     // carries only its voices (27 Dec 2026). The word is never saved: the chorus does not list it among its text keys.
-    // Since 28 Dec 2026 every effect under Mod is told so (the pedal chorus and the studio rack chorus): a new one there
-    // must answer the same word.
+    // Since 28 Dec 2026 every effect under Mod is told so (the studio rack chorus): a new one there must answer the same
+    // word. The pedal chorus is told too: it was under Mod for a day, and an act saved with it in a slot must sound as it did.
     auto run = effectNow (f);
     for (auto& slot : run.slots)
-        if (mixerFxGroup (slot.type) == "Mod")
+        if (mixerFxGroup (slot.type) == "Mod" || slot.type == "chorus")
             slot.setText ("send", "1");
 
     if (first)  a.chain.setModel (run);
@@ -2059,6 +2069,14 @@ juce::String Mixer::loadAct (const juce::String& name)
         const auto fresh = defaultMixerSetup();
         for (int c = firstSpareChannel; c < numMixChannels; ++c)
             next.channel[(size_t) c] = fresh.channel[(size_t) c];
+        // The same for effect slots 5 to 8 (28 Dec 2026) and every channel's send to them: an act that says nothing of
+        // them has them off and nothing sent, whatever the act before did. Their level into the main mix is the venue's.
+        for (int f = firstSpareFx; f < numMixFx; ++f)
+        {
+            next.fx[(size_t) f] = fresh.fx[(size_t) f];
+            for (auto& ch : next.channel)
+                ch.fxDb[(size_t) f] = mixOffDb;
+        }
     }
     if ((readInto (next, text, channelParts | recordParts | fxParts) & channelParts) == 0)
         return "'" + name + "' holds no channels.";
@@ -3220,7 +3238,7 @@ juce::String Mixer::reportText() const
                 left.add ("'" + v.name + "'" + (v.lastTime.isNotEmpty() ? " (" + v.lastTime + ")" : juce::String()));
 
         t << "Recall: an act brings back every channel (names, levels, EQ, compressors, every send) and the main output's compressors and tape. "
-             "A venue brings back the main EQ, notches, limiter, speaker delay and level (never louder), the fills and the four reverbs and delays, and leaves the act's part alone. "
+             "A venue brings back the main EQ, notches, limiter, speaker delay and level (never louder), the fills and the reverbs and delays, and leaves the act's part alone. "
              "Last-time copies: " << (left.isEmpty() ? juce::String ("none") : left.joinIntoString (", ")) << ".\n";
 
         juce::StringArray named;

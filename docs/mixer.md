@@ -335,14 +335,17 @@ left (a ping-pong), further apart the higher Width is.
   mono, on one socket or on Out 1 + 2, the recording mix still has every effect's full Width.**
   The other effects in an instrument's chain stay mono (chains are one signal up to the looper and
   the channel strip). **The chorus** (Tom, later the same day: "build a width function into the chorus
-  too") has a Width knob and may be put in a mixer effect slot, under the drop-down's **Mod** heading (its line in
-  `src/effects/Registry.cpp` ends with "Mod"; the one stomp box there, because only there is it heard wide): on a
+  too") has a Width knob and, for one day, could be picked for a mixer effect slot under the drop-down's **Mod**
+  heading (the one stomp box there; no longer offered, see the end of this paragraph): on a
   send its two voices go one to each side. There the mixer tells it, with the text word `send` that is
   never saved, to pass its input whole, so the send is its voices alone; in a chain Width changes nothing
   that is heard and its dry share is as before.
   **The spatial chorus** (28 Dec 2026, Tom's ask: a rack chorus for the slots; `docs/effects.md`, "The spatial
-  chorus") is the second choice under **Mod**: a studio rack unit, stereo by nature, with its own four mode
+  chorus") is the choice under **Mod**: a studio rack unit, stereo by nature, with its own four mode
   buttons. Every effect under Mod answers the word `send` (the mixer sets it by the heading, not by the effect).
+  **The pedal chorus left the list the same day** (Tom: "the pedal chorus can probably leave the mixer list now
+  that we have the dimension"): its registry word is "Kept", so an act or song saved with it in a slot still
+  loads it and it still sounds as it did there (the mixer still tells it `send`); it stays in Add effect for the chains.
 
 For a developer: chains stay mono. A stereo effect puts the sum of its sides through the chain as
 always and keeps half their difference as a **side signal** (`fx::Effect::side`, `useSide`,
@@ -358,7 +361,7 @@ starting settings. With a song's own effect loaded the song's copy changes and t
 left alone, as with every other setting there. On the laptop it is the Type box, as before.
 The order is `mix.fx` with key `type` ([remote.md](remote.md)).
 
-### The effect slots: FX 1 to FX 4 (28 Dec 2026)
+### The effect slots: FX 1 to FX 4 (28 Dec 2026; eight since the same day, next section)
 
 Tom, 28 Dec 2026: the mixer's four reverbs and delays are no longer each tied to a job (they
 were "Vocal plate", "Vocal delay", "Instrument room" and a spare tape echo). They are four
@@ -402,6 +405,42 @@ to take an effect off the list, change its word to `"Kept"`, never to nothing, o
 songs that hold it would lose it.
 The old names are `oldNames` in `mixerEffectFromWords` (`src/SongBook.cpp`): on Tom's disk,
 never take one out.
+
+### Eight effect slots: FX 5 to FX 8 (28 Dec 2026)
+
+Tom, 28 Dec 2026: "the option of 8 ... makes sense", and for the slots not in use,
+"disappearing works well". There are now **eight** effect slots. **FX 1 to FX 4** are as
+before and always on the screens. **FX 5 to FX 8** are spare slots: they start **off**, and a
+spare slot that is off is on no screen at all (no fader, no send, no chip), exactly as a spare
+channel is until you switch it on.
+
+- **To add one:** Mixer, the **FX** bank, **+ FX**. On the board and a tablet it is the small
+  box after the last fader (it says how many are spare); on an upright phone it is the small
+  button at the right of the row of chips above the faders. The next spare slot is switched
+  on and its page opens, ready for a **Type**, a **Name** and a **Colour**.
+- **To put one away again:** switch it **Off** on its own page. It leaves every screen, and
+  whatever was sent to it stays in the act for the next time it is switched on.
+- **On an upright phone** the FX bank shows five faders at a time. With more than five to
+  show (the slots in use, and **BT** on the rig computer) the **FX** tab reads **FX 1/2**; tap
+  it again while it is lit to turn to the second page, and again to come back. There is still
+  one FX tab, so no tab gets narrower and no fader gets shorter.
+- **A channel's Sends page** shows a send for every slot in use, in rows.
+- **An off slot costs nothing.** The rig does no work for it, and a check holds that not one
+  sample changes on any output whatever is sent to an off slot.
+- **Your saved acts load with FX 5 to FX 8 off.** An act saved before them says nothing about
+  them, so they go back to off with nothing sent, whatever the act before had. An act saved
+  from now on keeps the ones you use, with every send to them.
+- Song files name them `fx 5` to `fx 8`, or by the name you give them.
+- What each spare slot holds to start with (a hall, the studio delay, the classic digital
+  reverb, a plate) is only somewhere to start: pick anything in **Type**.
+
+For developers: `numMixFx` is 8 and `firstSpareFx` 4 (`src/Mixer.h`). Slots 1 to 4 keep their
+numbers in every file; the new sections are `[fx 5]` to `[fx 8]` (with `effect` and `eq`), a
+channel's sends `fx5=` to `fx8=`: only added, never rename. `Mixer::loadAct` puts the spare
+slots and every send to them back to how they start before it reads the act. The state marks
+them `spare` (`mixer.fx[n].spare`); the page's rule is `hiddenFx` in `remote/screens.js`. The
+recorder has a slot for each (`MixRecorder::maxTracks`), and the slow-block stopwatch times
+each (`BlockLaps::mixFxTimed`).
 
 ### The studio-style blocks
 

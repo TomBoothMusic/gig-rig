@@ -446,8 +446,8 @@ Tom's ears (every setting is a first guess from a manual), the tape echo's face 
 against a real unit.
 
 **28 Dec 2026: the spatial chorus** (`spatialchorus`, `docs/effects.md`, "The spatial chorus"): the studio rack chorus of 1979 for the mixer's
-effect slots, under Mod. Owed: Tom's ears (the guesses are listed in that section), his look at the face, and his answer on whether the pedal
-chorus now leaves the mixer's list (its registry word would go to "Kept"). The footswitch pictures' store is full again (1536 of 3072 shapes).
+effect slots, under Mod. Owed: Tom's ears on real speakers (he liked it on his phone, and the face). The pedal chorus left the mixer's list on his word
+the same day (registry word "Kept": still loads, still told `send`). The footswitch pictures' store is full again (1536 of 3072 shapes).
 
 **28 Dec 2026: the saturator** (`sat`, `docs/effects.md`, "The saturator") took the tape block's place on the outputs. Owed: Tom's ears on every type; its faces are a first pass.
 
@@ -614,6 +614,11 @@ real files (recordings library, backup), and a soundcheck's jumps. The songs par
 Tom's own name and colour (the act's) and a flat EQ to start; the Type drop-down lists every reverb and delay, and **a new
 reverb or delay gets on that list by ending its line in `src/effects/Registry.cpp` with "Reverb" or "Delay"**, nothing else.
 Song files that name a slot by its old name still find it; the rig now writes `fx N`. `docs/mixer.md`, "The effect slots".
+**The same day, eight slots (unseen by Tom):** `numMixFx` 8, `firstSpareFx` 4. FX 5 to FX 8 are spare: off to start, on no screen
+until **+ FX** switches one on, no work done for an off one, and an act saved before them switches them off again
+(`docs/mixer.md`, "Eight effect slots"). **The trap:** anything that lists the mixer's effects on a screen must pass over a
+hidden one (`hiddenFx` in `remote/screens.js`), and on a phone the FX bank stays ONE tab that turns its page (Tom: no squashed
+tabs, no shorter faders). A new list of "four" things sized by `numMixFx` needs all eight filled in.
 
 **18 Dec 2026 (dynamic EQ, the hall reverb and the studio delay, unheard):** each bell of the mixer EQ has Thresh, Range,
 Att, Rel and Ratio (Range 0 = the plain band, sample for sample); two new effects, `hall` and `studiodelay`, are choices for
