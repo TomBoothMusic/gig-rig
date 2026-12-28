@@ -618,6 +618,7 @@ colour (Color, Coils), Decay that can never run away. **Pan is the side signal: 
 **`deluxedelay`**, the late-1970s analog delay pedal with chorus and vibrato (`src/effects/deluxedelay/`): **chains only, no mixer word on its registry line.**
 **A reset may run on the sound thread** (`Chain::resetEach`): the standard checks time every effect's reset (under 30% of a block), so `onReset` never clears megabytes (`delayproc` keeps `silentBefore` instead).
 `GIGRIG_EFFECT=<id>` with `GIGRIG_SELFTEST_ONLY=effects` runs one effect's checks alone.
+**Retired** (Tom, 28 Dec 2026): `EffectType::retired` takes an effect off the page's Add list only (the old `digitaldelay` pedal and the old `tapedelay`); it still loads and is still added by an order that names it. **Never take an effect's line out.** A long rack unit is drawn as two units, one over the other (face class `f-2u`: `delayproc`, `dyndelay`).
 **The spatial chorus** (28 Dec 2026, Tom's ask: a rack chorus for the mixer's slots; `docs/effects.md`, "The spatial chorus"; **not heard by Tom until he says so**):
 effect `spatialchorus` (`src/effects/spatialchorus/`), the studio rack chorus of 1979 with four mode buttons and no knobs, built from the unit's service notes: two
 delays swept opposite ways (the table of sweeps and the output mix's resistor sums are held by its checks), each inside its noise reducer. Under **Mod** in the slots'

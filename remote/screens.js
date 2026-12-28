@@ -601,7 +601,7 @@ function addEffectSheet (c)
         if (! chain) return [];
         const full = chain.slots.length >= s.fxMaxSlots;
         const groups = [];
-        s.fxCatalogue.forEach ((e) => { let g = groups.find ((x) => x.name === e.group); if (! g) groups.push (g = { name: e.group, list: [] }); g.list.push (e); });
+        s.fxCatalogue.filter ((e) => ! e.retired).forEach ((e) => { let g = groups.find ((x) => x.name === e.group); if (! g) groups.push (g = { name: e.group, list: [] }); g.list.push (e); });
 
         return [
             full ? h ('p', { class: 'hint', text: 'Chain full (' + s.fxMaxSlots + '). Remove one first.' }) : null,

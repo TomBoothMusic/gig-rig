@@ -1098,6 +1098,24 @@ each with the original's own control names (`docs/labels.md`, "Copies of real ge
 the screens allow. Built one at a time; each has its own part below. **None heard by Tom until he says so.** The makers'
 names and model numbers are in the project's notes and Tom's `Gear names.txt`, never here.
 
+**Tom's look at the faces on the board's screen (28 Dec 2026, evening).** Four things changed, looks only:
+
+- **The tape echo keeps its one-row panel on a mixer effect's page.** There it used to break into three stacked blocks and no
+  longer looked like the unit. From 690 points wide up it is the machine's panel left to right (meter and Input, the Mode
+  Selector, the six knobs and POWER), with smaller knobs and the names on two lines so they never touch. Narrower than that (a phone, an upright tablet's mixer page)
+  it still stacks.
+- **The digital delay processor and the dynamic digital delay are two rack units, one over the other** (class `f-2u` in
+  `remote/app.css`): each row of the face is its own unit with its own ears and screws. The real units are one long row, too
+  long for a screen, so their controls are spread across the two in the unit's own order. A row that holds only our plain
+  strip stays the strip. A new long rack unit can take the same class.
+- **The old tape delay's** names and power switch stay inside its green panel, and the three-head tape echo now has the same
+  lettering and knob sizes as that face (Tom: make it look more like that one).
+- **The old digital delay pedal (`digitaldelay`) and the old tape delay (`tapedelay`) are retired** (Tom: "won't be needed now
+  that we have the new delays", and of the old tape delay "might as well come off the list"):
+  `EffectType::retired` in `src/effects/Registry.h`. Each is still made and still on the effects list, so a chain, a preset or a
+  song saved with one loads and sounds as it did, and an order that names one still adds it; only the page's Add effect list
+  leaves them out (the state's `retired`, a check in part `remote`). **Retire an effect that way, never by taking its line out.**
+
 ### The dynamic digital delay (`dyndelay`)
 
 In the mixer it is on a slot's **Type** list under Delays. The plain digital delay left that list the same day (its registry word is "Kept"): a slot, an act or a song that holds it still loads and sounds as it did, and it is still in the chains' Add effect list.
