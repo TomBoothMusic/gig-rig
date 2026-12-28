@@ -1003,8 +1003,10 @@ and range, so that manual explains ours (its address is in the project's notes, 
 **The first, simple plate has left the mixer** (Tom, 28 Dec 2026: "New plate absolutely. The old plate can be
 removed"). Effect `plate` (a ring of delays with a Tone knob) is offered nowhere now: not in a mixer slot's Type list
 and not under **Add an effect** (its line moved to the list of effects that are made but not offered, in
-`src/effects/Registry.cpp`). It is still made, for two reasons: **a guitar chain or a preset saved with it loads and
-sounds as it did, and it is the in-ear channels' own small reverb.**
+`src/effects/Registry.cpp`). It is still made, for one reason: **a guitar chain or a preset saved with it loads and
+sounds as it did.** The in-ear channels' own reverb was the last place the mixer used it; that is the steel plate too
+since Tom's word the same evening ("the in-ear should definitely use the new plate"), with the same carry-over for an
+act saved before (`conformIemVerb` in `src/Mixer.cpp`; [mixer.md](mixer.md), "In-ear channels").
 
 **A mixer effect slot saved with it opens with the steel plate**, in an act and in a song's `mixer effect =` line
 alike (`steelPlateFromSimple` in `src/Mixer.cpp`, called where every slot is read). The file is not changed until it

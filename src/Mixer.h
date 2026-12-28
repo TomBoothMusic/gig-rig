@@ -397,6 +397,9 @@ MixerSetup defaultMixerSetup();
 fx::ChainModel defaultStripModel();
 /** An in-ear channel's own reverb: one plate, switched off. */
 fx::ChainModel defaultIemVerbModel();
+/** An in-ear channel's reverb as the rig keeps it: one steel plate. A model that still holds the first, simple plate (an
+    act saved before 28 Dec 2026) has its settings carried over (steelPlateFromSimple). */
+fx::ChainModel conformIemVerb (const fx::ChainModel& from);
 /** A monitor set to in-ears goes stereo on its pair of sockets; set back to a wedge it is mono on its first socket
     (the board's in-ear jacks are wired across each pair of XLRs, so one click swaps them, Tom 30 Nov 2026). */
 void setMonitorInEars (MixOutputSetup&, bool inEars);

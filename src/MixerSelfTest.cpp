@@ -3361,8 +3361,8 @@ void runMixerSelfTest (const Check& check)
         mixer.setChannel (0, front);
         auto wet = mixer.setup().channel[7];
         wet.iemVerb.slots[0].on = true;
-        wet.iemVerb.slots[0].setParam ("reverb", 6.0f);
-        wet.iemVerb.slots[0].setParam ("decay", 6.0f);
+        wet.iemVerb.slots[0].setParam ("reverb", 60.0f);
+        wet.iemVerb.slots[0].setParam ("timeb", 2.4f);
         mixer.setChannel (7, wet);
         b.run (0.5);
         b.source = [] (int, juce::int64) { return 0.0f; };
@@ -3372,9 +3372,87 @@ void runMixerSelfTest (const Check& check)
         Mixer verbBack;
         verbBack.loadStateText (withVerb);
         check (tail > 1.0e-3f && mainTail == 0.0f && withVerb.contains ("[channel 8 in-ear reverb]") && verbBack.setup().channel[7].iemVerb.slots[0].on
-               && std::abs (verbBack.setup().channel[7].iemVerb.slots[0].param ("reverb", 0.0f) - 6.0f) < 0.01f && ! defaultIemVerbModel().slots[0].on,
+               && std::abs (verbBack.setup().channel[7].iemVerb.slots[0].param ("reverb", 0.0f) - 60.0f) < 0.01f && ! defaultIemVerbModel().slots[0].on,
                "mixer: an in-ear channel's own reverb rings on in its in-ears after the voice stops (" + juce::String (tail, 4) + ") and puts nothing in the main ("
                + juce::String (mainTail, 6) + "); it starts off, and is saved and comes back");
+
+        // The steel plate (Tom, 28 Dec 2026: "the in-ear should definitely use the new plate"). In in-ears that are left
+        // and right the plate is heard wide; in a monitor that is one signal, and with Width at 0, both sides are the same;
+        // and the main mix still gets nothing of it, on either side.
+        {
+            const auto differ = [&b, mon1] (double seconds)
+            {
+                const auto l = b.last (mon1, seconds), r = b.last (mon1 + 1, seconds);
+                float most = 0.0f;
+                for (size_t i = 0; i < l.size(); ++i)
+                    most = std::max (most, std::abs (l[i] - r[i]));
+                return most;
+            };
+
+            b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket ? tone (440.0, 0.25, t, b.rate) : 0.0f; };
+            auto oneSignal = mixer.setup().output[1];
+            oneSignal.mono = true;
+            oneSignal.pair = true;
+            mixer.setOutput (1, oneSignal);
+            b.run (0.5);
+            const float asOne = differ (0.2);
+
+            auto leftRight = oneSignal;
+            leftRight.mono = false;
+            mixer.setOutput (1, leftRight);
+            b.run (0.5);
+            const float wide = differ (0.2);
+            b.source = [] (int, juce::int64) { return 0.0f; };
+            b.run (0.15);
+            const float mainSides = std::max (peak (b.last (4, 0.05)), peak (b.last (5, 0.05)));
+
+            b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket ? tone (440.0, 0.25, t, b.rate) : 0.0f; };
+            wet.iemVerb.slots[0].setParam ("width", 0.0f);
+            mixer.setChannel (7, wet);
+            b.run (0.5);
+            const float narrow = differ (0.2);
+            wet.iemVerb.slots[0].setParam ("width", 100.0f);
+            mixer.setChannel (7, wet);
+            mixer.setOutput (1, inEars);
+            b.run (0.3);
+
+            check (defaultIemVerbModel().slots[0].type == "steelplate" && mixer.setup().channel[7].iemVerb.slots[0].type == "steelplate"
+                     && asOne == 0.0f && wide > 1.0e-3f && narrow == 0.0f && mainSides == 0.0f,
+                   "mixer: an in-ear channel's own reverb is the steel plate, heard left and right in in-ears that are left and right (the two sides differ by "
+                   + juce::String (wide, 4) + "); in a monitor that is one signal (" + juce::String (asOne, 6) + ") and with Width at 0 (" + juce::String (narrow, 6)
+                   + ") both sides are the same, and the main mix gets nothing of it on either side (" + juce::String (mainSides, 6) + ")");
+
+            // An act saved while the in-ear reverb was the first, simple plate: it opens with the steel plate, switched
+            // on as it was, its length, pre-delay, low cut and level carried over, and the dry voice is still at full level.
+            fx::ChainModel old;
+            {
+                fx::SlotModel plate;
+                plate.type = "plate";
+                plate.on = true;
+                plate.setParam ("reverb", 4.0f);
+                plate.setParam ("decay", 5.0f);
+                plate.setParam ("predelay", 25.0f);
+                plate.setParam ("tone", 6.0f);
+                plate.setParam ("lowcut", 180.0f);
+                old.slots.push_back (plate);
+            }
+            auto text = mixer.stateText();
+            const juce::String head ("[channel 8 in-ear reverb]\n");
+            const int from = text.indexOf (head) + head.length(), to = text.indexOf (from, "[");
+            const bool found = from >= head.length() && to > from;
+            if (found)
+                text = text.substring (0, from) + juce::String (old.toText()) + text.substring (to);
+            Mixer older;
+            older.loadStateText (text);
+            const auto moved = older.setup().channel[7].iemVerb.slots.empty() ? fx::SlotModel() : older.setup().channel[7].iemVerb.slots[0];
+            const float seconds = 0.4f * std::pow (20.0f, 0.5f), mix = 100.0f * std::pow (0.4f * 1.72f * std::pow (seconds, -0.63f), 1.0f / 1.5f);
+            check (found && moved.type == "steelplate" && moved.on && std::abs (moved.param ("plate", 0.0f) - 1.0f) < 0.01f
+                     && std::abs (moved.param ("timeb", 0.0f) - seconds) < 0.01f && std::abs (moved.param ("predelay", 0.0f) - 25.0f) < 0.01f
+                     && std::abs (moved.param ("filter", 0.0f) - 3.0f) < 0.01f && std::abs (moved.param ("reverb", 0.0f) - mix) < 0.1f
+                     && older.setup().channel[7].iemVerb.slots.size() == 1,
+                   "mixer: an act saved while the in-ear reverb was the first, simple plate opens with the steel plate, on as it was, with the old plate's length ("
+                   + juce::String (moved.param ("timeb", 0.0f), 2) + " s), pre-delay, low cut and level (Mix " + juce::String (moved.param ("reverb", 0.0f), 1) + ") carried over");
+        }
 
         // It comes on with the voice it copies: the duo partner's in-ear vocal sounds only while the duo vocal is on.
         b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket ? tone (440.0, 0.25, t, b.rate) : 0.0f; };

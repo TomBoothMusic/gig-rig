@@ -214,7 +214,7 @@ Since 29 Nov 2026 (Tom's ask): **in-ear channels** (`MixChannelSetup::iem`, chan
 a vocal): the fader is the send to one monitor only, after all its own processing; never in the main mix, a
 reverb, a fill or the recording mix, and silent unless that monitor is ticked **IEM** (`inears`) and the ordinary
 channel on its socket is on (Tom, 30 Nov 2026: both start on and come in by themselves); drawn teal; its own reverb
-(`iemVerb`, section `[channel N in-ear reverb]`) is heard only there. IEM makes a monitor stereo on its pair (`setMonitorInEars`).
+(`iemVerb`, section `[channel N in-ear reverb]`; the steel plate since 28 Dec 2026, heard wide in in-ears that are left and right, `conformIemVerb` carries an older act's plate over) is heard only there. IEM makes a monitor stereo on its pair (`setMonitorInEars`).
 **A monitor can follow the main mix** (Tom, 14 Dec 2026, one wedge for a duo; `docs/mixer.md`, "One wedge for a duo"): `MixOutputSetup::follow` on a monitor (starts false; a monitors set-up without `source=` reads as false), the main mix at the fills' tap (`fohTap`) with the monitor's own chain and level; **never the FOH fader, the main's EQ/limiter/level, break music or the tuner's whole-mix silence** (checks). **Fill 1 and Fill 2** (outputs 3 and 4, on no socket by default, saved with the venue): follow the main mix (since 10 Dec 2026 taken
 before the main output's EQ, see "The FOH fader" below) with their own EQ, speaker delay (set in metres, plus `fillLeadMs`) and level, or take their own sends (an aux or sub).
 **What an act and a venue recall** (Tom's decision, 4 Dec 2026; `docs/mixer.md` has the section): **the act is the mix, everything before the
@@ -584,7 +584,7 @@ into `PlateOnset.h` (**never edit it by hand**) and played by a short convolutio
 plate (those recordings are never in the repository). Controls are the well-known plug-in copy's own: Plate Select A/B/C, a Reverberation Time for each, Input Filter,
 Width, Balance, Mod, Equalizer, Pre Delay, Mix (0 to 100). **The first plate (`plate`) has left the mixer and every list (Tom, 28 Dec: "The old plate can be removed"):
 a mixer slot saved with it, in an act or a song, opens with the steel plate, its settings carried over at the level it had (`steelPlateFromSimple`, `src/Mixer.cpp`; a check);
-it is still made, never delete it: a saved guitar chain loads it sounding as it did and it is the in-ear reverb. A fresh rig's FX 1 is the steel plate.** The VU needle reads
+it is still made, never delete it: a saved guitar chain loads it sounding as it did. A fresh rig's FX 1 is the steel plate, and the in-ear channels' own reverb is the steel plate too (Tom, the same evening).** The VU needle reads
 the reverb leaving the unit (live `mix.fxm`: a mixer slot's own meter). A mono output plays the same at any Width or Balance (checks). No maker's name or
 model number in the repository. Ids: never rename, only add at the end. Its face is the panel from Tom's photo, with no strip under it.
 

@@ -475,7 +475,7 @@ namespace
 
                 if (words.size() > 2 && words[2] == "in-ear")
                 {
-                    ch.iemVerb = conform (fx::ChainModel::fromText (sec.body.toStdString()), defaultIemVerbModel());
+                    ch.iemVerb = conformIemVerb (fx::ChainModel::fromText (sec.body.toStdString()));
                     continue;
                 }
 
@@ -820,8 +820,21 @@ fx::ChainModel defaultIemVerbModel()
 {
     fx::ChainModel m;
     // A short, gentle plate: just enough to sing into (Tom, 30 Nov 2026). The dry voice always stays at full level.
-    m.slots.push_back (slot ("plate", false, { { "reverb", 2.0f }, { "decay", 3.0f }, { "predelay", 20.0f }, { "tone", 6.0f }, { "lowcut", 180.0f } }));
+    // The steel plate since 28 Dec 2026 (Tom: "the in-ear should definitely use the new plate"): the settings below are
+    // what the first plate's starting settings (Reverb 2, Decay 3, 20 ms, low cut 180 Hz) come to in steelPlateFromSimple.
+    m.slots.push_back (slot ("steelplate", false, { { "plate", 1.0f }, { "timeb", 1.0f }, { "predelay", 20.0f }, { "filter", 3.0f }, { "reverb", 50.0f } }));
     return m;
+}
+
+fx::ChainModel conformIemVerb (const fx::ChainModel& from)
+{
+    // An act saved while the in-ear reverb was the first, simple plate: its settings are carried over at the level they had.
+    fx::ChainModel moved = from;
+    for (auto& s : moved.slots)
+        if (s.type == "plate")
+            s = steelPlateFromSimple (s);
+
+    return conform (moved, defaultIemVerbModel());
 }
 
 void setMonitorInEars (MixOutputSetup& out, bool inEars)
@@ -1126,7 +1139,7 @@ void Mixer::pushChannel (int c, bool first)
     auto& a = chans[(size_t) c];
     auto& s = now.channel[(size_t) c];
     s.strip = conform (s.strip, defaultStripModel());
-    s.iemVerb = conform (s.iemVerb, defaultIemVerbModel());
+    s.iemVerb = conformIemVerb (s.iemVerb);
 
     a.socket.store (s.socket);
     a.record.store ((int) s.record);
@@ -3383,7 +3396,7 @@ juce::String Mixer::reportText() const
                                 : ! (outputInEars (ch.iem) || earsLive (ch.iem - 1)) ? juce::String ("silent: that monitor is set to a wedge")
                                                                        : juce::String ("silent: the voice on its socket is off")) << "; its fader is its send there, "
               << "own reverb " << (! ch.iemVerb.slots.empty() && ch.iemVerb.slots[0].on
-                                    ? "on (" + juce::String (ch.iemVerb.slots[0].param ("reverb", 2.0f), 1) + ", decay " + juce::String (ch.iemVerb.slots[0].param ("decay", 3.0f), 1) + ")"
+                                    ? "on (" + juce::String (ch.iemVerb.slots[0].param ("reverb", 50.0f), 1) + ", decay " + juce::String (ch.iemVerb.slots[0].param ("timeb", 1.0f), 1) + " s)"
                                     : juce::String ("off")) << ", ";
         t << inputs::reportName (ch.socket) << ", trim " << juce::String (ch.trimDb, 1) << " dB"
           << (ch.gainDb >= 0.0f ? ", preamp gain " + juce::String (ch.gainDb, 1) + " dB" : juce::String())
@@ -3779,9 +3792,15 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
 
         if (looking == c)
             lookTap.write (mid, nullptr, n);
-        // An in-ear channel's own reverb, after all its processing: only its in-ears ever hear this channel.
+        // An in-ear channel's own reverb, after all its processing: only its in-ears ever hear this channel. The steel
+        // plate is left and right (its Width): that part rides beside the channel as a side signal, so the in-ears hear
+        // the plate wide and the voice itself, and anything that is one signal, as they were.
         if (ch.iemTo.load (std::memory_order_relaxed) >= 0)
+        {
+            ch.verb.carrySide (sidePost, widePost);
             ch.verb.process (post, n);
+            widePost = ch.verb.sideSounding();
+        }
         stripped[(size_t) c] = true;
         chanWide[(size_t) c] = (widePre ? 1 : 0) | (wideMidNow ? 2 : 0) | (widePost ? 4 : 0);
 

@@ -162,6 +162,18 @@ def top_up(base):
     except KeyError:
         pass
 
+    # An in-ear channel's own reverb is the steel plate too (28 Dec 2026): its two figures are now the plate's Mix
+    # (0 to 100) and its time in seconds, so a demo channel still on the first plate's scale (a decay of 0 to 10 with an
+    # amount of 10 or less) takes the app's.
+    try:
+        for have, new in zip(data["state"]["mixer"]["channels"], real["mixer"]["channels"]):
+            old, now = have.get("iemVerb"), new.get("iemVerb")
+            if old and now and old.get("amount", 0) <= 10 and (old.get("amount"), old.get("decay")) != (now["amount"], now["decay"]):
+                old["amount"], old["decay"] = now["amount"], now["decay"]
+                added.append("in-ear reverb on the steel plate's scale")
+    except KeyError:
+        pass
+
     # An effect whose description changed in the app (a setting gained, a range widened) is described afresh.
     refreshed = []
     for kind, facts in ask(base, "/api/state")["s"]["types"].items():

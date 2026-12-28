@@ -471,7 +471,7 @@ over all of `tr.lanes`, or take the side lane (`maxLoopLanes + l`) with it**; th
 no side lane. Owed: Tom's ears.
 **28 Dec 2026: the steel plate reverb** (`steelplate`, `docs/effects.md`, "The steel plate reverb") is the mixer's plate now. On Tom's word the same day
 the first plate (`plate`) left the mixer and every list: a slot saved with it, in an act or a song, opens with the steel plate with its settings carried over
-(`steelPlateFromSimple` in `src/Mixer.cpp`); it is still made for saved guitar chains and as the in-ear reverb, so never delete its folder. The VU needle moves
+(`steelPlateFromSimple` in `src/Mixer.cpp`); it is still made for saved guitar chains, so never delete its folder. The in-ear channels' own reverb is the steel plate too (Tom, the same evening; `conformIemVerb`; heard left and right in the in-ears; state `iemVerb.amount` is now its Mix 0 to 100 and `decay` its seconds). The VU needle moves
 (live `mix.fxm`, a mixer slot's own meter). Owed: Tom's ears (plates A and C are set either side of the measured B by judgement; whether a moved-over act's
 reverb sits where it did). Its footswitch picture is the 63rd (1670 of the controller's 3072 shapes).
 
