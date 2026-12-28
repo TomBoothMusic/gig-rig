@@ -1948,6 +1948,32 @@ juce::var RemoteApi::live()
         }
 
         l->setProperty ("fxm", chains);
+
+        // Each chain effect's lamp that the sound lights (the source enhancer's Active, 28 Dec 2026): listed only while some
+        // chain holds an effect that has one, 1 or 0 for those, null for the rest.
+        {
+            juce::Array<juce::var> lamps;
+            bool any = false;
+
+            for (int c = 0; c < EffectsRack::numChains; ++c)
+            {
+                juce::Array<juce::var> slots;
+                const int n = (int) rack.chain (c).model().slots.size();
+
+                for (int s = 0; s < n; ++s)
+                {
+                    const auto* f = rack.chain (c).effect (s);
+                    const bool has = f != nullptr && f->hasLamp();
+                    any = any || has;
+                    slots.add (has ? juce::var (f->lampLit() ? 1 : 0) : juce::var());
+                }
+
+                lamps.add (slots);
+            }
+
+            if (any)
+                l->setProperty ("fxl", lamps);
+        }
     }
 
     auto& mixer = engine.mixer();
@@ -1955,7 +1981,7 @@ juce::var RemoteApi::live()
     if (mixer.isOn())
     {
         auto* mo = obj();
-        juce::Array<juce::var> ch, gr, grb, ogr, olim, out, fxp;
+        juce::Array<juce::var> ch, gr, grb, ogr, olim, out, fxp, act;
 
         for (int c = 0; c < numMixChannels; ++c)
         {
@@ -1967,6 +1993,7 @@ juce::var RemoteApi::live()
             for (int k : { stripComp, stripInsert, stripOpto })
                 own.add (tidy (0.0 - (double) mixer.channelBlockDb (c, k)));
             grb.add (own);
+            act.add (mixer.channelBlockLamp (c, stripEnhancer) ? 1 : 0);      // the source enhancer's Active lamp (28 Dec 2026)
         }
 
         for (int o = 0; o < numMixOutputs; ++o)
@@ -1989,6 +2016,7 @@ juce::var RemoteApi::live()
         mo->setProperty ("ch", ch);
         mo->setProperty ("gr", gr);
         mo->setProperty ("grb", grb);
+        mo->setProperty ("lamp", act);
         mo->setProperty ("ogr", ogr);
         mo->setProperty ("olim", olim);
         mo->setProperty ("out", out);

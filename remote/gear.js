@@ -658,6 +658,16 @@ const frame = (t) =>
             n.level.forEach ((lamp, i) => { const lit = n.pos >= levelMarks[i] - 0.5; if (lamp.lit !== lit) { lamp.lit = lit; lamp.el.classList.toggle ('lit', lit); } });
             return;
         }
+        if (n.act)
+        {
+            const l = GR.live || {}, b = n.block;
+            let lit = false;
+            if (b.on && GR.demo) lit = Math.sin (t / 1400 + n.seed) > -0.35;      // the demo: a pretend singer, phrases and gaps
+            else if (b.on && n.channel >= 0) lit = !! (l.mix && l.mix.lamp && l.mix.lamp[n.channel]);
+            else if (b.on && n.chain >= 0) lit = !! ((l.fxl || [])[n.chain] || [])[n.slot];
+            if (n.lit !== lit) { n.lit = lit; n.el.classList.toggle ('lit', lit); }
+            return;
+        }
         if (n.over)
         {
             // An overload lamp: lit while the effect's own meter reads at or over its mark (0 dB), held a moment so a short peak is seen.
@@ -988,10 +998,18 @@ const FACES =
     'sat.Fold':   satLook ('f-black', 'red', 'FOLD', 'wave folder', 'vu', null),
     warmth: { kind: 'rack', cls: 'f-valve', knob: 'chicken', title: 'VALVE PREAMP', m: { k: 'rack', n: ['drive', 'colour', 'level'], win: 'valve' },
             lay: [[K ('drive', 'L', 'Drive'), K ('colour', 'M', 'Colour'), K ('level', 'M', 'Level'), K ('mix', 'M', 'Mix'), X ('valve')]] },
+    // The source enhancer (28 Dec 2026, from the unit's manual): Engage, Time Constant, RMS/Peak, Threshold printed -18 to +12 (dBu,
+    // -3 at twelve o'clock), the green Active lamp the sound lights (live mix.lamp / fxl), Depth printed 0 to -20 (-10 at twelve).
+    // Our SC Filter sits on the strip under it.
     enhancer: { kind: 'rack', cls: 'f-rnd', knob: 'cream', title: 'SOURCE ENHANCER', sub: 'primary source', m: { k: 'rack', n: ['time', 'threshold', 'depth'], caps: ['#c81f2b', '', ''] },
             lay: [[TITLE, PWR ('lit', 'ENGAGE'), K ('time', 'L', 'Time Constant', { w: 'rot', style: 'red', short: (c) => c.charAt (0) }),
-                   K ('mode', 'S', 'RMS / Peak', { w: 'lit', ends: ['RMS', 'PEAK'] }), K ('threshold', 'M', 'Threshold'),
-                   COL (LED, X ('cap', 'Active')), K ('depth', 'M', 'Depth')]] },
+                   K ('mode', 'S', 'RMS / Peak', { w: 'lit', ends: ['RMS', 'PEAK'] }),
+                   K ('threshold', 'M', 'Threshold', { marks: [{ f: 0, t: '-18' }, { f: 0.5, t: '-3' }, { f: 1, t: '+12' }],
+                                                     say: (x) => { const u = Math.round (x + 24); return (u > 0 ? '+' : '') + u + ' dBu'; } }),
+                   COL (X ('act'), X ('cap', 'Active')),
+                   K ('depth', 'M', 'Depth', { marks: [{ f: 0, t: '0' }, { f: 0.5, t: '-10' }, { f: 1, t: '-20' }],
+                                             say: (x) => x < 0.05 ? '0 dB' : '\u2212' + Number (x).toFixed (1) + ' dB' })]],
+            add: [K ('listen', 'S', 'SC Filter', { w: 'lit' })] },
     limiter: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'LIMITER', sub: 'brick wall', m: { k: 'rack', n: ['ceiling', 'release'], win: 'leds' },
             lay: [[K ('ceiling', 'L', 'Ceiling'), K ('release', 'L', 'Release'), LADDER]] },
     linedelay: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'DELAY LINE', sub: 'speaker time', m: { k: 'rack', n: ['ms'], win: 'lcd' }, lay: [[K ('ms', 'L', 'Delay')]] },
@@ -1499,6 +1517,14 @@ const buildFace = (key, block, o, type, f) =>
         {
             const el = h ('div', { class: 'gx gx-dlxover', text: n.text || '' }), fx = /^fx(\d+)\.(\d+)/.exec (key), mfx = /^mfx(\d+)\./.exec (key);
             if (fx || mfx) { needles.set (key + '.over', { over: true, el, block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : -1, mixfx: mfx ? Number (mfx[1]) : -1, seen: performance.now() }); startNeedles(); }
+            return el;
+        }
+        if (n.deco === 'act')          // the source enhancer's Active lamp: lit while its detector reads over Threshold
+        {
+            const el = h ('i', { class: 'gf-led green' }), fx = /^fx(\d+)\.(\d+)/.exec (key), ch = /^ch(\d+)\.(\d+)/.exec (key);
+            needles.set (key + '.act', { act: true, el, block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : ch ? Number (ch[2]) : -1,
+                                         channel: ch ? Number (ch[1]) : -1, seed: needles.size, seen: performance.now() });
+            startNeedles();
             return el;
         }
         if (n.deco === 'dlxdiag') return h ('div', { class: 'gx gx-dlxdiag', 'aria-hidden': 'true' }, h ('span', { text: n.text || '' }));   // lettering that runs along the panel's slanted edge

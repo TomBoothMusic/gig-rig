@@ -1020,6 +1020,8 @@ html.rail .screen-switches .pads.brow .pad-who { font-size: 13px; } html.rail .s
 /* the lamp and the switch a foot presses */
 .gf-led { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #7a2020, #2d0707); box-shadow: 0 0 0 2px #0007; }
 .gf-led.lit { background: radial-gradient(circle at 40% 35%, #fff0f0, #ff3b2f 45%, #a3120a); box-shadow: 0 0 0 2px #0007, 0 0 12px 3px #ff3b2faa; }
+.gf-led.green { background: radial-gradient(circle at 40% 35%, #1f4a24, #071a09); }
+.gf-led.green.lit { background: radial-gradient(circle at 40% 35%, #f0fff0, #3ddc55 45%, #0d7a1f); box-shadow: 0 0 0 2px #0007, 0 0 14px 4px #3ddc55bb; }
 .gf-led.blue { background: radial-gradient(circle at 40% 35%, #25406b, #0a1630); }
 .gf-led.blue.lit { background: radial-gradient(circle at 40% 35%, #f2f8ff, #3d9bff 45%, #0d4fb8); box-shadow: 0 0 0 2px #0007, 0 0 14px 4px #3d9bffbb; }
 .gf-fsw { flex: none; width: 66px; height: 66px; border-radius: 50%; border: 0; padding: 0; background: radial-gradient(circle at 40% 32%, #ffffff, #b9b9b9 45%, #6e6e6e 75%, #3c3c3c);

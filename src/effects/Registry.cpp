@@ -160,7 +160,7 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<VolumePedal>(); }, volumeChecks },
         { "la2a",         "LA-2A style compressor", "Studio", "The slow, smooth optical compressor for voices and bass: Peak reduction and Gain, Compress or Limit. On every mixer channel, and here for a chain.",
           [] { return std::make_unique<OptoComp>(); }, optoCompChecks },
-        { "enhancer",     "Source enhancer",        "Studio", "The gentle alternative to a gate on a microphone, in the style of the Portico 5045: untouched while you sing, turned down a few dB between phrases, never shut. On every mixer channel, and here for a chain.",
+        { "enhancer",     "Source enhancer",        "Studio", "The gentle alternative to a gate on a microphone, made as the well-known live source enhancer rack unit: untouched while you sing, turned down a few dB between phrases, never shut. On every mixer channel, and here for a chain.",
           [] { return std::make_unique<SourceEnhancer>(); }, sourceEnhancerChecks },
         { "warmth",       "Warmth (valve preamp)",  "Studio", "A valve preamp's colour: clean when quiet, rounder and richer as Drive comes up. On every mixer channel, and here for a chain.",
           [] { return std::make_unique<Warmth>(); }, warmthChecks },

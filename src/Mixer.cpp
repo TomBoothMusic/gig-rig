@@ -2906,6 +2906,22 @@ float Mixer::channelBlockDb (int c, int k) const
     return 0.0f;
 }
 
+bool Mixer::channelBlockLamp (int c, int k) const
+{
+    if (c < 0 || c >= numMixChannels || k < 0 || k >= numStripBlocks)
+        return false;
+
+    const auto& a = chans[(size_t) c];
+    const int p = a.pair.load();
+    const int at = a.place[(size_t) k];
+    const auto& chain = at >= 100 ? a.strip2[(size_t) p] : a.strip[(size_t) p];
+
+    if (const auto* e = chain.effect (at % 100); e != nullptr && now.channel[(size_t) c].strip.slots[(size_t) k].on)
+        return e->hasLamp() && e->lampLit();
+
+    return false;
+}
+
 float Mixer::channelCompDb (int c) const
 {
     // The compressor, the 1176-style insert and the levelling amplifier together.

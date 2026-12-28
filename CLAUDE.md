@@ -559,6 +559,12 @@ the mix after the reduction; the ratio switch moves the threshold; attack and re
 1.6 s): the face puts them in the unit's order (`order`, `old` on a rotary in `remote/gear.js`). `comp`: **4 to 1 untouched**, the other buttons start later; `la2a`:
 Limit is the 1966 manual's curve. A setting can word its own value (`ParamInfo::say`). Ids: never rename, only add at the end.
 
+**The source enhancer, from the manual** (28 Dec 2026, Tom: "how well was this emulated?"; `docs/effects.md`, "The source enhancer, from the manual";
+**not heard by Tom until he says so**): `enhancer`'s Time Constant is the specification's detector time (RMS up and down alike 50 ms to 3 s; Peak up
+20 ms, down 20 ms to 30 s), Threshold the panel's -18 to +12 dBu (stored in dBFS, 0 dBFS read as +24 dBu: our assumption), Depth worded 0 to -20, the green
+**Active** lamp lit by the detector (`Effect::hasLamp`/`lampLit`, live `mix.lamp` and `fxl`). Its old listening filter is `listen` (SC Filter, ours, off).
+The curve under Threshold is still ours (nothing published). Ids never rename, only add at the end.
+
 **Dynamic EQ, the hall reverb and the studio delay** (18 Dec 2026, Tom's wanted-later list; **not heard by Tom until he says so**; `docs/mixer.md`,
 "Dynamic EQ" and "The fuller reverb and delay"; `docs/effects.md`, "The hall reverb and the studio delay"): each bell of `mixeq` has `bNthr`, `bNrng`,
 `bNatk`, `bNrel`, `bNrat` (Tom: per band, inside the one EQ). **Range 0 is the plain bell, sample for sample, and is where every band starts and every
