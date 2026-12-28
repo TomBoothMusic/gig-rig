@@ -593,6 +593,26 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             const bool notAnEffect = ! fine (cmd ("{\"op\":\"mix.fx\",\"f\":3,\"key\":\"type\",\"value\":\"klon\"}"));
             mixer.setFx (3, before.fx[3]);
             const auto screens = juce::String::fromUTF8 (BinaryData::screens_js, BinaryData::screens_jsSize);
+
+            // Slots 5 to 8 (Tom, 28 Dec 2026): the page is told which slots are spare, so it leaves one out until it is on;
+            // a spare slot is switched on, sent to and named like any other.
+            {
+                const auto fxState = api.state()["mixer"]["fx"];
+                bool marked = fxState.size() == numMixFx && api.state()["mixer"]["channels"][0]["fx"].size() == numMixFx;
+                for (int f = 0; f < numMixFx; ++f)
+                    marked = marked && (bool) fxState[f]["spare"] == (f >= firstSpareFx) && (f < firstSpareFx || ! (bool) fxState[f]["on"]);
+                const bool used = fine (cmd ("{\"op\":\"mix.fx\",\"f\":6,\"key\":\"on\",\"value\":true}")) && mixer.setup().fx[6].on
+                                    && (bool) api.state()["mixer"]["fx"][6]["on"]
+                                    && fine (cmd ("{\"op\":\"mix.ch\",\"c\":1,\"key\":\"fx6\",\"value\":-12}")) && std::abs (mixer.setup().channel[1].fxDb[6] + 12.0f) < 0.01f
+                                    && fine (cmd ("{\"op\":\"mix.name\",\"f\":7,\"name\":\"Long echo\"}")) && mixer.setup().fx[7].name == "Long echo"
+                                    && ! fine (cmd ("{\"op\":\"mix.fx\",\"f\":8,\"key\":\"on\",\"value\":true}"));
+                mixer.setFx (6, before.fx[6]);
+                mixer.setFx (7, before.fx[7]);
+                mixer.setChannel (1, before.channel[1]);
+                check (marked && used && screens.contains ("hiddenFx") && screens.contains ("'+ FX'"),
+                       "remote: the state marks effect slots 5 to 8 as spare (off on a fresh rig, so the page leaves them out until + FX), and a spare slot is switched on, sent to and named like the first four");
+            }
+
             check (named && nameRefused && none && coloured && colourRefused && cleared && offered == (int) mixerFxChoices().size() - kept && wrong == 0 && everyPicked      // all but the ones kept for older acts and not offered (the spring, the plain digital delay) && notAnEffect
                      && screens.contains ("GR.mixFxGroups") && ! screens.contains ("GR.mixFxTypes = ["),
                    "remote: a mixer effect slot is named (mix.name with f) and coloured (mix.fx, colour) from the page, an empty name and a colour not on the list are refused, "

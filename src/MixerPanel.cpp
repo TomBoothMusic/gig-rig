@@ -1055,8 +1055,8 @@ void MixerPanel::rebuildDetail()
                 else        mixer.clearSongSend (lead, f);
             }
 
-            note = on ? "These four sends now belong to the song that is loaded. Set them, then press 'Keep these sounds for this song' on the Songs tab. Another song puts them back to the act's."
-                      : "These four sends are back to the act's own. Press 'Keep these sounds for this song' on the Songs tab if the song's file should forget them too.";
+            note = on ? "These sends now belong to the song that is loaded. Set them, then press 'Keep these sounds for this song' on the Songs tab. Another song puts them back to the act's."
+                      : "These sends are back to the act's own. Press 'Keep these sounds for this song' on the Songs tab if the song's file should forget them too.";
             noteTicks = 0;
             later();
         });

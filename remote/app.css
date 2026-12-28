@@ -1656,6 +1656,8 @@ html.rail .clock { font-size: 18px; }
 .banks.has-mine .bank { min-width: 0; padding-left: 2px; padding-right: 2px; }
 .mix-banks { font-weight: 700; }
 .sends .btn.tiny { margin-left: 8px; flex: 0 0 auto; }
+/* + FX on an upright phone (28 Dec 2026): on the chips' own line, as tall as a chip and wide enough for a thumb. */
+.sends .sends-line > .btn.add-fx { min-width: 56px; min-height: 40px; }
 /* One of Tom's own banks: the send choices and Edit bank on one line (21 Dec 2026). */
 .sends-line { display: flex; align-items: center; gap: 8px; min-width: 0; } .sends-line > .chips { flex: 1 1 auto; min-width: 0; } .sends-line > .btn.tiny { margin-left: 0; }
 .bank-picks { gap: 8px; margin-top: 8px; }
