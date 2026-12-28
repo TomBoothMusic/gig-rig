@@ -385,6 +385,63 @@ namespace
             check (best <= fx->cpuBudgetPercent(), name + "uses " + num (best, 2) + "% of each block (budget " + num (fx->cpuBudgetPercent(), 0) + "%)");
         }
 
+        // ---- a side signal carried beside the sound (Effect::SideRule, 28 Dec 2026) ----
+        // A stereo effect earlier in a chain makes a side signal (left is the chain's sound plus it, right minus it). An
+        // effect that says it rides through, or follows, is handed it as a second channel. The chain's own sound must
+        // then be the very samples it is with no side signal there: the room, the looper and every mono output hear
+        // only that. An effect that rides must also treat the side as left and right each put through it alone would
+        // come out; one that follows must give the side the level it gives the sound.
+        if (const auto rule = t.make()->sideRule(); rule == Effect::SideRule::rides || rule == Effect::SideRule::follows)
+        {
+            const size_t len = (size_t) rate;
+            std::vector<float> x (len), sd (len);
+            for (size_t i = 0; i < len; ++i)
+            {
+                const double s = (double) i / rate;
+                const double pluck = 0.25 + 0.75 * std::exp (-3.0 * std::fmod (s, 0.5));       // a note every half second, dying away
+                x[i] = (float) (0.3 * pluck * (std::sin (twoPi * 220.0 * s) + 0.4 * std::sin (twoPi * 440.0 * s) + 0.2 * std::sin (twoPi * 1320.0 * s)));
+                sd[i] = (float) (0.06 * pluck * (std::sin (twoPi * 331.0 * s + 0.7) + 0.5 * std::sin (twoPi * 2210.0 * s)) * (0.6 + 0.4 * std::sin (twoPi * 0.9 * s)));
+            }
+
+            auto alone = fresh (t, rate, block), beside = fresh (t, rate, block);
+            const auto plain = run (*alone, x, block);
+            auto sound = x, side = sd;
+            for (size_t i = 0; i < len; i += (size_t) block)
+                beside->processCarrying (sound.data() + i, side.data() + i, (int) std::min<size_t> ((size_t) block, len - i));
+
+            const size_t from = len / 4;
+            const double sideIn = rms (sd, from), sideOut = rms (side, from);
+
+            if (rule == Effect::SideRule::rides)
+            {
+                std::vector<float> l (len), r (len);
+                for (size_t i = 0; i < len; ++i)
+                {
+                    l[i] = x[i] + sd[i];
+                    r[i] = x[i] - sd[i];
+                }
+                auto left = fresh (t, rate, block), right = fresh (t, rate, block);
+                l = run (*left, l, block);
+                r = run (*right, r, block);
+
+                double worst = 0.0;
+                for (size_t i = from; i < len; ++i)
+                    worst = std::max (worst, (double) std::abs (0.5f * (l[i] - r[i]) - side[i]));
+
+                check (plain == sound && allFinite (side) && worst < 0.05 * std::max (sideOut, 1.0e-6),
+                       name + "a side signal riding through leaves the sound itself the same to the last sample, and comes out as left and right each put through it would (off by "
+                            + num (100.0 * worst / std::max (sideOut, 1.0e-6), 2) + "% of its level)");
+            }
+            else
+            {
+                const double soundDb = gainToDb ((float) (rms (plain, from) / std::max (rms (x, from), 1.0e-9)));
+                const double sideDb = gainToDb ((float) (sideOut / std::max (sideIn, 1.0e-9)));
+                check (plain == sound && allFinite (side) && std::abs (sideDb - soundDb) < 1.5,
+                       name + "a side signal following leaves the sound itself the same to the last sample, and is turned up or down as the sound is (sound "
+                            + num (soundDb, 2) + " dB, side " + num (sideDb, 2) + " dB)");
+            }
+        }
+
         // ---- a reset on the sound thread (28 Dec 2026) ----
         // A chain that comes back from off, and the BASS switch letting a guitar go, reset its delays and reverbs
         // on the sound thread (Chain::resetEach), inside one block. A reset that clears megabytes of memory takes
@@ -527,6 +584,112 @@ namespace
         const bool sums = chain.latencySamples() == expect;
         chain.setSlotOn (0, false);
         check (sums && chain.latencySamples() == chain.effect (1)->latencySamples(), "chain: its delay is the sum of the effects that are on");
+
+        // ---- a side signal through a chain (Effect::SideRule; Tom, 28 Dec 2026: "pedal in the chain, hidden stereo") ----
+        // A stereo effect in a chain makes a side signal; the effects after it treat it each by its own rule. Whatever
+        // they do with it, the chain's own sound is the samples it is with nobody collecting a side signal at all.
+        {
+            constexpr int blk = 64;
+            const size_t len = (size_t) (2.0 * rate);
+            std::vector<float> guitar (len);
+            for (size_t i = 0; i < len; ++i)
+            {
+                const double s = (double) i / rate;
+                const double pluck = 0.2 + 0.8 * std::exp (-3.0 * std::fmod (s, 0.5));
+                guitar[i] = (float) (0.25 * pluck * (std::sin (twoPi * 196.0 * s) + 0.5 * std::sin (twoPi * 392.0 * s) + 0.25 * std::sin (twoPi * 1568.0 * s)));
+            }
+
+            struct Played { std::vector<float> sound, side; bool heard = false, heardLast = false; };
+            const auto play = [&] (const ChainModel& m, std::vector<float> in, bool collect, const std::vector<float>* carried = nullptr, int offAt = -1, int onAt = -1)
+            {
+                Chain ch;
+                ch.setModel (m);
+                ch.prepare (rate, blk);
+                Played p;
+                p.sound = std::move (in);
+                p.side = carried != nullptr ? *carried : std::vector<float> (len, 0.0f);
+
+                for (size_t i = 0; i < len; i += (size_t) blk)
+                {
+                    if ((int) i == offAt) ch.setSlotOn (1, false);
+                    if ((int) i == onAt)  ch.setSlotOn (1, true);
+                    if (carried != nullptr)     ch.carrySide (p.side.data() + i, true);
+                    else                        ch.setSide (collect ? p.side.data() + i : nullptr);
+                    ch.process (p.sound.data() + i, blk);
+                    p.heardLast = ch.sideSounding();
+                    p.heard = p.heard || p.heardLast;
+                }
+                return p;
+            };
+
+            const SlotModel chorus { "spatialchorus", true, { { "mode", 2.0f }, { "width", 10.0f } }, {} };
+            const SlotModel peq { "peq", true, { { "lowcut", 120.0f }, { "high", 6.0f }, { "hmg", -5.0f } }, {} };
+            const SlotModel pedal { "volume", true, { { "pedal", 60.0f } }, {} };
+            const size_t from = (size_t) (0.5 * rate);
+
+            // The chorus alone: what it puts in the chain, and its side signal.
+            ChainModel alone;
+            alone.slots = { chorus };
+            const auto made = play (alone, guitar, true);
+
+            // Then an EQ, the channel EQ and a volume pedal: the side rides through all three.
+            ChainModel linear;
+            linear.slots = { chorus, peq, pedal };
+            const auto wide = play (linear, guitar, true), narrow = play (linear, guitar, false);
+
+            ChainModel after;
+            after.slots = { peq, pedal };
+            std::vector<float> l (len), r (len);
+            for (size_t i = 0; i < len; ++i)
+            {
+                l[i] = made.sound[i] + made.side[i];
+                r[i] = made.sound[i] - made.side[i];
+            }
+            const auto left = play (after, l, false), right = play (after, r, false);
+            double worstSide = 0.0, worstSum = 0.0, sideLevel = 0.0;
+            for (size_t i = from; i < len; ++i)
+            {
+                worstSide = std::max (worstSide, (double) std::abs (0.5f * (left.sound[i] - right.sound[i]) - wide.side[i]));
+                worstSum = std::max (worstSum, (double) std::abs (0.5f * (left.sound[i] + right.sound[i]) - wide.sound[i]));
+                sideLevel = std::max (sideLevel, (double) std::abs (wide.side[i]));
+            }
+            check (wide.sound == narrow.sound && wide.heard && made.heard && sideLevel > 0.005 && worstSide < 1.0e-5 && worstSum < 1.0e-5,
+                   "chain: a stereo chorus followed by an EQ and a volume pedal gives the chain the same samples whether or not its side signal is collected, and the side comes out as left and right each put through the EQ and the pedal would (side peaks at "
+                   + num (sideLevel, 3) + ", off by " + num (worstSide * 1.0e6, 2) + " millionths; the two together off by " + num (worstSum * 1.0e6, 2) + ")");
+
+            // A drive after the chorus bends the sound: the side signal ends there, and the chain's own sound is as ever.
+            ChainModel bent;
+            bent.slots = { chorus, { "ts", true, {}, {} } };
+            const auto ended = play (bent, guitar, true), endedPlain = play (bent, guitar, false);
+            check (ended.sound == endedPlain.sound && ! ended.heardLast && peak (ended.side, from) == 0.0f,
+                   "chain: a drive after a stereo effect ends its side signal (two sides through a drive are not the two sides of anything), and the chain sounds as it always did");
+
+            // A reverb after it leaves the dry sound whole and adds its tail: the side goes round it untouched.
+            ChainModel tailed;
+            tailed.slots = { chorus, { "spring", true, {}, {} } };
+            const auto round = play (tailed, guitar, true), roundPlain = play (tailed, guitar, false);
+            check (round.sound == roundPlain.sound && round.side == made.side,
+                   "chain: a reverb after a stereo chorus leaves the chorus's side signal exactly as it was (the reverb adds its tail to the one signal)");
+
+            // A side signal that comes in from outside (the mixer's channel strip is handed a guitar chain's): the same rules.
+            const auto carried = play (after, made.sound, false, &made.side);
+            double worstCarried = 0.0;
+            for (size_t i = from; i < len; ++i)
+                worstCarried = std::max (worstCarried, (double) std::abs (carried.side[i] - wide.side[i]));
+            const auto afterPlain = play (after, made.sound, false);
+            check (carried.sound == afterPlain.sound && carried.heardLast && worstCarried < 1.0e-6,
+                   "chain: a side signal handed in from outside rides through an EQ and a volume pedal as one made in the chain does, and the chain's own sound is untouched by it (off by "
+                   + num (worstCarried * 1.0e6, 2) + " millionths)");
+
+            // The EQ switched off and on again under a side signal: the side fades across with the sound, with no click,
+            // and the chain's own sound is what it is with no side collected.
+            const int offAt = (int) (0.8 * rate) / blk * blk, onAt = (int) (1.3 * rate) / blk * blk;
+            const auto switched = play (linear, guitar, true, nullptr, offAt, onAt), switchedPlain = play (linear, guitar, false, nullptr, offAt, onAt);
+            const float steady = biggestStep (wide.side, from, len);
+            const float jump = std::max (biggestStep (switched.side, (size_t) offAt - 64, (size_t) offAt + 4000), biggestStep (switched.side, (size_t) onAt - 64, (size_t) onAt + 4000));
+            check (switched.sound == switchedPlain.sound && jump <= steady * 2.0f + 1.0e-4f,
+                   "chain: switching an EQ off and on under a side signal fades the side across with the sound, no click (biggest step " + num (jump, 5) + " against " + num (steady, 5) + " steady)");
+        }
     }
 
     void driveCommonChecks (const std::string& id, const std::string& gainId, const std::string& levelId, const Check& check)

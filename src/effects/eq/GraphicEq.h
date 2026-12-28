@@ -13,6 +13,7 @@ class GraphicEq final : public Effect
 public:
     GraphicEq();
     std::string typeId() const override     { return "eq"; }
+    SideRule sideRule() const noexcept override { return SideRule::rides; }     // Effect.h: a side signal from an earlier stereo effect in the chain
 
     static constexpr int numBands = 7;
     static constexpr double bandHz[numBands] { 100.0, 200.0, 400.0, 800.0, 1600.0, 3200.0, 6400.0 };

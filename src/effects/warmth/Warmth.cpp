@@ -20,6 +20,7 @@ Warmth::Warmth()
 void Warmth::onPrepare (double rate, int)
 {
     dc.highPass (rate, 5.0);
+    sideDc.highPass (rate, 5.0);
     update();
 }
 
@@ -28,6 +29,9 @@ void Warmth::onReset() noexcept
     low.clear();
     high.clear();
     dc.clear();
+    sideLow.clear();
+    sideHigh.clear();
+    sideDc.clear();
 }
 
 void Warmth::update()
@@ -41,6 +45,8 @@ void Warmth::update()
     mix = 0.01 * value (pMix);
     low.lowShelf (sampleRate(), 160.0, 0.12 * drive, 0.7);
     high.highShelf (sampleRate(), 9000.0, -0.15 * drive, 0.7);
+    sideLow.lowShelf (sampleRate(), 160.0, 0.12 * drive, 0.7);
+    sideHigh.highShelf (sampleRate(), 9000.0, -0.15 * drive, 0.7);
 }
 
 void Warmth::processChunk (float* const* ch, int numCh, int n) noexcept
@@ -48,14 +54,34 @@ void Warmth::processChunk (float* const* ch, int numCh, int n) noexcept
     if (anyChanged())
         update();
 
-    for (int c = 0; c < numCh; ++c)
+    const auto warmWith = [this] (Biquad& lo, OnePole& block, Biquad& hi, float in, int c) noexcept
+    {
+        const double x = lo.run (in, c);
+        const double y = (std::tanh (k * x + bias) - offset) * norm;
+        const double wet = hi.run (block.run ((float) y, c), c);
+        return (float) (out * (in + mix * (wet - in)));
+    };
+    const auto warm = [&] (float in, int c) noexcept { return warmWith (low, dc, high, in, c); };
+
+    // A side signal carried beside the sound (Effect::SideRule, 28 Dec 2026). Warmth bends the sound a little, so the
+    // side cannot simply be put through it by itself. The left side (the sound plus the side) and the right side (the
+    // sound less it) each go through a warmth of their own, on a second set of filters, and the side that leaves is
+    // half of what lies between them: what a stereo warmth would give. The sound itself is worked on as it is with one
+    // channel, to the last sample.
+    if (carryingSide() && numCh > 1)
+    {
         for (int i = 0; i < n; ++i)
         {
-            const double x = low.run (ch[c][i], c);
-            const double y = (std::tanh (k * x + bias) - offset) * norm;
-            const double wet = high.run (dc.run ((float) y, c), c);
-            ch[c][i] = (float) (out * (ch[c][i] + mix * (wet - ch[c][i])));
+            const float sound = ch[0][i], side = ch[1][i];
+            ch[0][i] = warm (sound, 0);
+            ch[1][i] = 0.5f * (warmWith (sideLow, sideDc, sideHigh, sound + side, 0) - warmWith (sideLow, sideDc, sideHigh, sound - side, 1));
         }
+        return;
+    }
+
+    for (int c = 0; c < numCh; ++c)
+        for (int i = 0; i < n; ++i)
+            ch[c][i] = warm (ch[c][i], c);
 }
 
 //==============================================================================

@@ -368,13 +368,13 @@ left (a ping-pong), further apart the higher Width is.
   second line of repeats turned over at every pass (`src/effects/SideLine.h`), so its repeats go left,
   right, left too. The **Spring** stays mono, like the spring tank in an amp. **With the main mix
   mono, on one socket or on Out 1 + 2, the recording mix still has every effect's full Width.**
-  The other effects in an instrument's chain stay mono (chains are one signal up to the looper and
-  the channel strip). **The chorus** (Tom, later the same day: "build a width function into the chorus
+  An instrument's chain is still one signal up to the looper and the channel strip, but since 28 Dec 2026 a
+  stereo effect in a chain hands its stereo part on beside it ("Stereo from a chain", below). **The chorus** (Tom, later the same day: "build a width function into the chorus
   too") has a Width knob and, for one day, could be picked for a mixer effect slot under the drop-down's **Mod**
   heading (the one stomp box there; no longer offered, see the end of this paragraph): on a
   send its two voices go one to each side. There the mixer tells it, with the text word `send` that is
-  never saved, to pass its input whole, so the send is its voices alone; in a chain Width changes nothing
-  that is heard and its dry share is as before.
+  never saved, to pass its input whole, so the send is its voices alone; in a chain its dry share is as before, and
+  since 28 Dec 2026 its Width is heard by whatever plays left and right ("Stereo from a chain", below).
   **The spatial chorus** (28 Dec 2026, Tom's ask: a rack chorus for the slots; `docs/effects.md`, "The spatial
   chorus") is the choice under **Mod**: a studio rack unit, stereo by nature, with its own four mode
   buttons. Every effect under Mod answers the word `send` (the mixer sets it by the heading, not by the effect).
@@ -395,6 +395,34 @@ until 28 Dec 2026 it was a row of buttons). Pick one and that slot is now that k
 starting settings. With a song's own effect loaded the song's copy changes and the act's is
 left alone, as with every other setting there. On the laptop it is the Type box, as before.
 The order is `mix.fx` with key `type` ([remote.md](remote.md)).
+
+### Stereo from a chain (28 Dec 2026)
+
+Tom's pick, 28 Dec 2026: a stereo effect on a footswitch is a pedal in the guitar's chain, and its stereo part
+travels unseen to whatever plays left and right. The whole story and the table of what may follow the effect in the
+chain are in `docs/effects.md`, "Stereo from a chain". **Not heard by Tom until he says so.** In the mixer:
+
+- **Gets the stereo part:** the main mix when it is on Out 1 + 2 with **Stereo** on, **the recording mix always**
+  (so a mono night still gives a stereo recording), a monitor that is left and right, and the in-ears outputs.
+- **Never gets it, and plays exactly what it played before:** a main mix that is one signal, a wedge, a fill,
+  the mixer's reverbs and delays, a direct out and a channel's own recording file. An in-ear channel never carries one. (The phone feed is the
+  recording mix, so it has it.)
+- **Loops are in stereo too** (step two, the same day): a loop recorded with a stereo effect on keeps the stereo
+  part beside it and plays it back to the same stereo places, following the channel's fader, pans and sends as
+  the loop does. The loop itself is the one signal it was, so everything in the line above plays a loop exactly
+  as before. After a crash a loop comes back as the one signal.
+- It follows the channel: Trim, the gate, EQ and compressors (the compressors listen to the channel's own sound
+  only, so that is squeezed as before), the keyed compressor, the fader, the mute, both pans, each monitor send
+  and its Pre or Post, and the tuner's silence.
+- **The two studio equalisers end it** ("Three kinds of channel EQ"): a channel whose EQ is the **Console** or the
+  **Program** kind plays the chain's stereo effects as the one signal, in every output. Each of the two is one
+  circuit worked out sample by sample, and a circuit that colours the sound cannot be handed a stereo part beside
+  it; it would take two more copies of the circuit. The **Curve** EQ, where every channel starts, carries the
+  stereo part. Not asked of Tom yet: whether a channel on a studio equaliser should carry it at that cost.
+- Nothing is to be set and nothing shows. With no stereo effect on in a chain, nothing more is worked on.
+
+`Mixer::setChainSides`, `stripChannels` and `process`; for loops `Looper::setSides`, `Mixer::loopSides` and
+`laneSideBuses`; checks "stereo from a chain" in part `mixer` and "loops in stereo" in part `looper`.
 
 ### The effect slots: FX 1 to FX 4 (28 Dec 2026; eight since the same day, next section)
 

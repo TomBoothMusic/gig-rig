@@ -52,9 +52,10 @@ void SourceEnhancer::processChunk (float* const* ch, int numCh, int n) noexcept
     for (int i = 0; i < n; ++i)
     {
         double x = 0.0;
-        for (int c = 0; c < numCh; ++c)
+        const int ears = listened (numCh);       // a carried side signal is not listened to (Effect.h, SideRule)
+        for (int c = 0; c < ears; ++c)
             x += (double) ch[c][i];
-        x /= (double) std::max (1, numCh);
+        x /= (double) std::max (1, ears);
 
         // The listening path: under 150 Hz and over 5 kHz count for less, so a kick drum or a
         // cymbal next to the microphone does not open it the way a voice does.

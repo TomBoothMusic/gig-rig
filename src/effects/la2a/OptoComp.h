@@ -19,6 +19,7 @@ class OptoComp final : public Effect
 public:
     OptoComp();
     std::string typeId() const override         { return "la2a"; }
+    SideRule sideRule() const noexcept override { return SideRule::follows; }     // Effect.h: a side signal from an earlier stereo effect in the chain
     bool hasMeter() const noexcept override     { return true; }
 
 private:

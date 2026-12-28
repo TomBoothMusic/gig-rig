@@ -7,6 +7,7 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <tuple>
 #include <memory>
 
 // Checks for the mixer stage (26 Nov 2026), run by the automatic builds (GigRig --self-test).
@@ -839,6 +840,187 @@ void runMixerSelfTest (const Check& check)
 
             check (wrong.isEmpty(), "mixer: with the main mix mono, the recording mix still hears every reverb and delay with a Width in full stereo, and its two sides together are what they are at Width 0 ("
                                     + said + ")" + (wrong.isEmpty() ? juce::String() : ": WRONG for " + wrong.joinIntoString (", ")));
+        }
+
+        // Stereo from a chain (Tom, 28 Dec 2026: "pedal in the chain, hidden stereo"; docs/mixer.md, "Stereo from a chain"). A stereo
+        // effect in a GUITAR CHAIN (the rack chorus on a footswitch, a reverb or a delay with Width up) is one signal to the looper
+        // and to everything that is one signal, exactly as before; its side signal travels beside the channel, through the strip,
+        // and is added only to what is heard in stereo. So: a main mix that is left and right hears its two sides differ, and
+        // together they are the mono sound; a main mix that is one signal and a mono wedge play the very samples they play with
+        // Width at 0; and the recording mix has the width even then.
+        {
+            const auto setUp = [] (Bench& b, const char* type, float width, bool mainMono, bool strip, int eqKind = eqCurve)
+            {
+                auto s = bareSetup();
+                s.channel[0].on = true;
+                s.channel[0].eqKind = eqKind;
+                s.channel[0].strip.slots[(size_t) stripEq].on = true;
+                s.channel[0].faderDb = -3.0f;
+                s.channel[0].monDb = { 0.0f, mixOffDb };
+                if (strip)
+                    for (auto& slot : s.channel[0].strip.slots)
+                    {
+                        if (slot.type == "mixeq")   { slot.on = true; slot.setParam ("lowcut", 150.0f); slot.setParam ("hsg", 6.0f); }
+                        if (slot.type == "mixcomp") { slot.on = true; slot.setParam ("threshold", -30.0f); slot.setParam ("ratio", 4.0f); }
+                        if (slot.type == "gate")    { slot.on = true; }
+                    }
+                s.output[0].mono = mainMono;
+                s.output[1].mono = true;
+                b.engine.mixer().setAll (s);
+                b.engine.mixer().setOn (true);
+
+                b.engine.effects().setEnabled (true);
+                auto r = b.engine.effects().routing (0);
+                r.on = true;
+                r.source = vocalSocket;
+                b.engine.effects().setRouting (0, r);
+                fx::ChainModel chain;
+                chain.slots = { { type, true, { { "mode", 2.0f }, { "mix", 100.0f }, { "reverb", 8.0f }, { "width", width } }, {} }, { "volume", true, { { "pedal", 80.0f } }, {} } };
+                b.engine.effects().chain (0).setModel (chain);
+                b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket && (t / 9600) % 3 != 2 ? tone (330.0, 0.2, t, b.rate) + tone (495.0, 0.1, t, b.rate) : 0.0f; };
+            };
+
+            juce::StringArray wrong;
+            juce::String said;
+
+            for (const char* type : { "spatialchorus", "plate" })
+                for (const bool strip : { false, true })
+                {
+                    const auto play = [&setUp, type, strip] (float width, bool mainMono)
+                    {
+                        Bench b;
+                        setUp (b, type, width, mainMono, strip);
+                        b.run (2.0);
+                        return std::array<std::vector<float>, 3> { b.last (4, 1.5), b.last (5, 1.5), b.last (2, 1.5) };       // main left, main right, monitor 1
+                    };
+
+                    const auto narrow = play (0.0f, false), wide = play (10.0f, false), wideMono = play (10.0f, true), narrowMono = play (0.0f, true);
+                    double apart = 0.0, sumGap = 0.0, loud = 0.0;
+                    for (size_t i = 0; i < wide[0].size(); ++i)
+                    {
+                        apart = std::max (apart, (double) std::abs (wide[0][i] - wide[1][i]));
+                        sumGap = std::max (sumGap, (double) std::abs ((wide[0][i] + wide[1][i]) - (narrow[0][i] + narrow[1][i])));
+                        loud = std::max (loud, (double) std::abs (narrow[0][i]));
+                    }
+
+                    const bool ok = narrow[0] == narrow[1] && loud > 0.01 && apart > 0.01 && sumGap < 4.0e-6
+                                    && wide[2] == narrow[2] && wideMono[0] == narrowMono[0] && wideMono[1] == narrowMono[1] && wideMono[2] == narrowMono[2];
+                    const auto label = juce::String (type) + (strip ? " through a gate, EQ and compressor" : "");
+                    if (! ok)
+                        wrong.add (label);
+                    said << (said.isEmpty() ? "" : "; ") << label << ": sides " << juce::String (apart, 3) << " apart at a peak of " << juce::String (loud, 3)
+                         << ", together within " << juce::String (sumGap * 1.0e6, 2) << " millionths of the mono sound";
+                }
+
+            check (wrong.isEmpty(), "stereo from a chain: a stereo effect in a guitar chain is heard left and right by a stereo main mix, whose two sides together are the mono sound, while a mono main mix and a mono wedge play the very samples they play at Width 0 ("
+                                    + said + ")" + (wrong.isEmpty() ? juce::String() : ": WRONG for " + wrong.joinIntoString (", ")));
+
+            // The two studio equalisers (28 Dec 2026, "Three kinds of channel EQ") are each one circuit that colours the sound, and
+            // cannot be handed a stereo part beside it: a channel on one of them ends it there. So a stereo main mix plays the chain's
+            // chorus as the one signal, both sides alike, and exactly what it plays at Width 0. The curve EQ carries it (above).
+            {
+                juce::StringArray ended;
+                bool ok = true;
+                for (const int kind : { eqConsole, eqProgram })
+                {
+                    const auto play = [&setUp, kind] (float width)
+                    {
+                        Bench b;
+                        setUp (b, "spatialchorus", width, false, false, kind);
+                        b.run (2.0);
+                        return std::array<std::vector<float>, 2> { b.last (4, 1.5), b.last (5, 1.5) };
+                    };
+
+                    const auto narrow = play (0.0f), wide = play (10.0f);
+                    double loud = 0.0;
+                    for (const float v : wide[0])
+                        loud = std::max (loud, (double) std::abs (v));
+                    const bool one = loud > 0.01 && wide[0] == wide[1] && wide[0] == narrow[0] && wide[1] == narrow[1];
+                    ok = ok && one;
+                    ended.add (juce::String (kind == eqConsole ? "the console EQ" : "the program EQ") + (one ? "" : " (WRONG)") + " at a peak of " + juce::String (loud, 3));
+                }
+                check (ok, "stereo from a chain: a channel on one of the two studio equalisers ends the stereo part there: a stereo main mix plays the chain's chorus as one signal, both sides alike and the very samples of Width 0 ("
+                               + ended.joinIntoString ("; ") + ")");
+            }
+
+            // The recording mix has the width with the main mix mono.
+            const auto record = [&temp, &setUp] (float width)
+            {
+                Bench b;
+                setUp (b, "spatialchorus", width, true, true);
+                b.run (0.1);
+                const auto error = b.engine.mixer().startRecording (temp.getChildFile (juce::String ("rec chain width ") + juce::String (width)));
+                b.run (1.5);
+                b.engine.mixer().stopRecording();
+
+                std::array<std::vector<float>, 2> sides;
+                auto& rec = b.engine.mixer().recorder();
+                juce::WavAudioFormat wav;
+                for (const auto& name : rec.fileNames())
+                    if (name.endsWith ("Recording mix.wav"))
+                        if (auto reader = std::unique_ptr<juce::AudioFormatReader> (openWav (wav, rec.folder().getChildFile (name))); reader != nullptr && reader->numChannels == 2)
+                        {
+                            juce::AudioBuffer<float> buffer (2, (int) reader->lengthInSamples);
+                            reader->read (&buffer, 0, buffer.getNumSamples(), 0, true, true);
+                            for (int c = 0; c < 2; ++c)
+                                sides[(size_t) c].assign (buffer.getReadPointer (c), buffer.getReadPointer (c) + buffer.getNumSamples());
+                        }
+
+                rec.folder().deleteRecursively();
+                return error.isEmpty() ? sides : std::array<std::vector<float>, 2> {};
+            };
+
+            const auto narrow = record (0.0f), wide = record (10.0f);
+            double apart = 0.0, sumGap = 0.0, loud = 0.0;
+            const bool sized = ! narrow[0].empty() && narrow[0].size() == wide[0].size();
+            for (size_t i = 0; sized && i < wide[0].size(); ++i)
+            {
+                apart = std::max (apart, (double) std::abs (wide[0][i] - wide[1][i]));
+                sumGap = std::max (sumGap, (double) std::abs ((wide[0][i] + wide[1][i]) - (narrow[0][i] + narrow[1][i])));
+                loud = std::max (loud, (double) std::abs (narrow[0][i]));
+            }
+            check (sized && loud > 0.01 && apart > 0.01 && sumGap < 1.0e-6,
+                   "stereo from a chain: with the main mix mono, the recording mix still has a chain's stereo chorus left and right, and its two sides together are what they are at Width 0 (sides "
+                   + juce::String (apart, 3) + " apart, together within " + juce::String (sumGap * 1.0e6, 2) + " millionths)");
+
+            // Loops in stereo (step two, the same day; Looper::setSides): a loop recorded under a chain's stereo chorus keeps the
+            // chorus's stereo part beside it. Played back with nothing live, a stereo main mix hears the loop left and right,
+            // and its two sides together are the very loop a rig with Width at 0 recorded; a main mix that is one signal and
+            // a mono wedge play the very samples they play at Width 0. The report says how long the chain handed its stereo
+            // part on, and says nothing when there was none.
+            const auto loop = [&setUp] (float width, bool mainMono)
+            {
+                Bench b;
+                setUp (b, "spatialchorus", width, mainMono, true);
+                b.engine.looper().setSong (mixerSong());
+                b.run (0.3);
+                b.tap (0);
+                b.run (1.0);
+                b.tap (0);
+                b.source = [] (int, juce::int64) { return 0.0f; };
+                b.run (2.0);
+                return std::tuple<std::vector<float>, std::vector<float>, std::vector<float>, bool> { b.last (4, 1.0), b.last (5, 1.0), b.last (2, 1.0),
+                                                                                                    b.engine.effects().reportText().contains ("  Stereo: ") };
+            };
+
+            const auto [flatL, flatR, flatWedge, flatSays] = loop (0.0f, false);
+            const auto [wideL, wideR, wideWedge, wideSays] = loop (10.0f, false);
+            const auto [monoFlatL, monoFlatR, monoFlatWedge, monoFlatSays] = loop (0.0f, true);
+            const auto [monoWideL, monoWideR, monoWideWedge, monoWideSays] = loop (10.0f, true);
+            double sidesApart = 0.0, loopGap = 0.0, loopLoud = 0.0;
+            for (size_t i = 0; i < wideL.size() && i < flatL.size(); ++i)
+            {
+                sidesApart = std::max (sidesApart, (double) std::abs (wideL[i] - wideR[i]));
+                loopGap = std::max (loopGap, (double) std::abs ((wideL[i] + wideR[i]) - (flatL[i] + flatR[i])));
+                loopLoud = std::max (loopLoud, (double) std::abs (flatL[i]));
+            }
+            check (! wideL.empty() && wideL.size() == flatL.size() && loopLoud > 0.01 && sidesApart > 0.005 && loopGap < 4.0e-6
+                       && monoWideL == monoFlatL && monoWideR == monoFlatR && monoWideWedge == monoFlatWedge && wideWedge == flatWedge
+                       && wideSays && ! flatSays,
+                   "stereo from a chain: a loop recorded under a chain's stereo chorus keeps its stereo part: a stereo main mix hears the loop left and right and its two sides together are the very loop recorded at Width 0, a mono main mix and a mono wedge play the very samples they play at Width 0, and the report's Stereo line is there only when a stereo part was handed on (loop peaks at "
+                   + juce::String (loopLoud, 3) + ", sides " + juce::String (sidesApart, 3) + " apart, together within " + juce::String (loopGap * 1.0e6, 2) + " millionths"
+                   + (monoWideL == monoFlatL && monoWideWedge == monoFlatWedge && wideWedge == flatWedge ? "" : "; A MONO OUTPUT CHANGED")
+                   + (wideSays ? "" : "; NO Stereo line with Width up") + (flatSays ? "; a Stereo line with Width at 0" : "") + ")");
         }
 
         // A reverb's level in the recording mix is its own (Tom, 27 Dec 2026, "it should probably just stand on its own"): with its

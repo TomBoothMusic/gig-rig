@@ -535,6 +535,49 @@ void mixerBlockChecks (const Check& check)
                    + num (bottom, 3) + " and " + num (top, 3) + " (no colour is added to a gain)");
     }
 
+    // ---- the compressor and a stereo part carried beside the sound (Effect::SideRule, 28 Dec 2026) ----
+    // The standard checks try this on the compressor as it starts, which is on Auto. Manual has its own road, so it is
+    // tried here: the compressor hears the sound alone, and the stereo part beside it changes no sample of the sound.
+    {
+        const size_t len = (size_t) rate;
+        std::vector<float> x (len), sd (len);
+        for (size_t i = 0; i < len; ++i)
+        {
+            const double t = (double) i / rate;
+            const double pluck = 0.25 + 0.75 * std::exp (-3.0 * std::fmod (t, 0.5));
+            x[i] = (float) (0.5 * pluck * std::sin (6.283185307179586 * 220.0 * t));
+            sd[i] = (float) (0.4 * pluck * std::sin (6.283185307179586 * 331.0 * t + 0.7));      // loud, so a compressor that heard it would show
+        }
+
+        bool same = true;
+        double sideDb = 0.0, soundDb = 0.0;
+        for (const float automatic : { 0.0f, 1.0f })
+        {
+            auto alone = makeEffect ("mixcomp"), beside = makeEffect ("mixcomp");
+            for (auto* fx : { alone.get(), beside.get() })
+            {
+                fx->prepare (rate, 64);
+                fx->setParam ("auto", automatic);
+                fx->setParam ("threshold", -30.0f);
+                fx->setParam ("ratio", 4.0f);
+                fx->reset();
+            }
+            const auto plain = run (*alone, x);
+            auto sound = x, side = sd;
+            for (size_t i = 0; i < len; i += 64)
+                beside->processCarrying (sound.data() + i, side.data() + i, (int) std::min<size_t> (64, len - i));
+            same = same && plain == sound;
+            if (automatic < 0.5f)
+            {
+                soundDb = gainToDb ((float) (rms (plain, len / 4) / rms (x, len / 4)));
+                sideDb = gainToDb ((float) (rms (side, len / 4) / rms (sd, len / 4)));
+            }
+        }
+        check (same && std::abs (sideDb - soundDb) < 1.5,
+               "mixcomp: on Manual and on Auto a stereo part carried beside the sound is not listened to (the sound is the same to the last sample) and is turned down as the sound is (Manual: sound "
+                   + num (soundDb, 2) + " dB, stereo part " + num (sideDb, 2) + " dB)");
+    }
+
     // ---- the notches ----
     {
         auto fx = makeEffect ("notches");

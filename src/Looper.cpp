@@ -358,18 +358,26 @@ void Looper::prepare (double sampleRate, double maxLoopSeconds)
 
     for (auto& tr : tracks)
     {
-        for (auto& lane : tr.lanes)
+        for (size_t l = 0; l < tr.lanes.size(); ++l)
         {
+            auto& lane = tr.lanes[l];
+
             if ((juce::int64) lane.base.size() != capacity)
             {
                 lane.base.assign ((size_t) capacity, 0.0f);
                 lane.dub.assign ((size_t) capacity, 0.0f);
+                tr.wide = 0;        // loops in stereo (setSides): no side lane holds anything
             }
 
             lane.ring.assign ((size_t) ringSize, 0.0f);
             lane.pre.assign ((size_t) crossfade, 0.0f);
             lane.tail.assign ((size_t) stopRamp, 0.0f);
+            lane.side = l >= (size_t) maxLoopLanes;
+            lane.sideUntil = std::numeric_limits<juce::int64>::min();
+            lane.ringZeros = ringSize;
         }
+
+        tr.tailWide = 0;
 
         // The buffers may just have moved: nothing of what was sounding fades away over them.
         tr.gain = tr.gainTarget = tr.dubGain = 0.0f;
@@ -530,6 +538,11 @@ void Looper::rebuildRouting() noexcept
                 case 3:  lane.outputMask = tr.numLanes > 1 && l == 0 ? 0b00001100u : 0b00110000u; break;
                 default: lane.outputMask = 0b00110000u; break;
             }
+
+            // Its side lane (setSides) listens to the same sockets' side signals, and is only ever played to the mixer.
+            auto& sideLane = tr.lanes[(size_t) (maxLoopLanes + l)];
+            sideLane.inputMask = lane.inputMask;
+            sideLane.outputMask = 0u;
         }
 
         tr.level = (float) juce::jlimit (0, 200, setup.level) * 0.01f;
@@ -1131,6 +1144,7 @@ void Looper::startRecording (int track, int sw) noexcept
     }
 
     tr.recActive = true;
+    tr.wide = 0;                // a new loop: what its side lanes hold is found as it is written (runWriters)
     tr.preCaptured = false;
     tr.recLength = 0;
     tr.recWrittenTo = juce::jmin (now, tr.recStart);
@@ -1625,9 +1639,32 @@ void Looper::fadeAway (Track& tr) noexcept
 
         lane.tailInputMask = lane.inputMask;
         lane.tailOutputMask = lane.outputMask;
+
+        // The loop's stereo part (setSides) fades away with it, on the same slope.
+        if ((tr.wide >> l & 1u) != 0)
+        {
+            auto& sideLane = tr.lanes[(size_t) (maxLoopLanes + l)];
+            auto* sideTail = sideLane.tail.data();
+            const auto* sideBase = sideLane.base.data();
+            const auto* sideDub = sideLane.dub.data();
+            index = start;
+            gain = tr.gain;
+
+            for (int i = 0; i < count; ++i)
+            {
+                gain = juce::jmax (0.0f, gain - step);
+                sideTail[i] = (sideBase[index] + sideDub[index] * tr.dubGain) * gain * tr.level;
+
+                if (++index >= tr.length)
+                    index = 0;
+            }
+
+            sideLane.tailInputMask = lane.inputMask;
+        }
     }
 
     tr.tailLanes = tr.numLanes;
+    tr.tailWide = tr.wide;
     tr.tailLeft = count;
 }
 
@@ -1792,6 +1829,32 @@ void Looper::render (juce::int64 from, juce::int64 to, float* const* outputs, in
         return numOuts;
     };
 
+    // Loops in stereo (setSides): where a lane's stereo part is heard, which is the side bus of the mixer channel the
+    // lane itself is heard on, or nowhere (the mixer off, no channel on that socket). A bus is cleared the first time
+    // a block plays into it, and its bit says so; one that nothing plays into is never touched.
+    const auto findSideOut = [&] (juce::uint32 inputMask) noexcept -> float*
+    {
+        if (laneBuses == nullptr || laneSideBuses == nullptr)
+            return nullptr;
+
+        for (int socket = 0; socket < numLaneBuses; ++socket)
+            if ((inputMask & (1u << socket)) != 0 && laneBuses[socket] != nullptr)
+            {
+                if (socket >= numLaneSideBuses || socket >= 32 || laneSideBuses[socket] == nullptr)
+                    return nullptr;
+
+                if ((sideBusUsed & (1u << socket)) == 0)
+                {
+                    juce::FloatVectorOperations::clear (laneSideBuses[socket], currentBlock);
+                    sideBusUsed |= 1u << socket;
+                }
+
+                return laneSideBuses[socket] + offset;
+            }
+
+        return nullptr;
+    };
+
     for (auto& tr : tracks)
     {
         // The last few milliseconds of a loop that was thrown away while it sounded (fadeAway).
@@ -1809,6 +1872,10 @@ void Looper::render (juce::int64 from, juce::int64 to, float* const* outputs, in
 
                 for (int o = 0; o < numOuts; ++o)
                     juce::FloatVectorOperations::add (outs[o], lane.tail.data() + first, n);
+
+                if ((tr.tailWide >> l & 1u) != 0)
+                    if (auto* sideOut = findSideOut (tr.lanes[(size_t) (maxLoopLanes + l)].tailInputMask))
+                        juce::FloatVectorOperations::add (sideOut, tr.lanes[(size_t) (maxLoopLanes + l)].tail.data() + first, n);
             }
 
             tr.tailLeft -= n;
@@ -1872,6 +1939,44 @@ void Looper::render (juce::int64 from, juce::int64 to, float* const* outputs, in
 
             endGain = gain;
             endDub = dubGain;
+
+            // The lane's stereo part (setSides), where it holds one: read from the same place with the same fades.
+            // It is no part of the loop's level on the screens.
+            if ((tr.wide >> l & 1u) == 0)
+                continue;
+
+            auto* const sideOut = findSideOut (lane.inputMask);
+
+            if (sideOut == nullptr)
+                continue;
+
+            const auto& sideLane = tr.lanes[(size_t) (maxLoopLanes + l)];
+            const auto* sideBase = sideLane.base.data();
+            const auto* sideDub = sideLane.dub.data();
+            index = startIndex;
+            gain = startGain;
+            dubGain = startDub;
+
+            for (int i = 0; i < count; ++i)
+            {
+                if (gain < tr.gainTarget)       gain = juce::jmin (tr.gainTarget, gain + tr.gainUp);
+                else if (gain > tr.gainTarget)  gain = juce::jmax (tr.gainTarget, gain - tr.gainDown);
+
+                if (dubGliding)
+                {
+                    if (dubGain < dubTarget)        dubGain = juce::jmin (dubTarget, dubGain + dubStep);
+                    else if (dubGain > dubTarget)   dubGain = juce::jmax (dubTarget, dubGain - dubStep);
+
+                    sideOut[i] += (sideBase[index] + sideDub[index] * dubGain) * gain * tr.level;
+                }
+                else
+                {
+                    sideOut[i] += (withDub ? sideBase[index] + sideDub[index] : sideBase[index]) * gain * tr.level;
+                }
+
+                if (++index >= tr.length)
+                    index = 0;
+            }
         }
 
         tr.gain = endGain;
@@ -1901,9 +2006,10 @@ void Looper::fold (Track& tr, juce::int64 count) noexcept
         // Only the lanes this track uses (17 Dec 2026): an unused lane is never played or kept, and before it is used
         // again (another song's layout) its first overdub clears it here, because a track that has ever held an overdub
         // stays "dirty" for good.
-        for (int l = 0; l < tr.numLanes; ++l)
+        // Each lane's side lane (setSides) is folded with it, always, so the two hold the same layers.
+        for (int l = 0; l < tr.numLanes * 2; ++l)
         {
-            auto& lane = tr.lanes[(size_t) l];
+            auto& lane = tr.lanes[(size_t) (l < tr.numLanes ? l : maxLoopLanes + l - tr.numLanes)];
             auto* dub = lane.dub.data() + tr.foldNext;
 
             if (! tr.foldDiscard)
@@ -1937,6 +2043,11 @@ void Looper::writeDub (Track& tr, juce::int64 upTo) noexcept
     const auto to = juce::jmin (upTo, closed);
     const auto startIndex = wrap (tr.dubWrittenTo - tr.dubComp - origin - tr.phase, tr.length);
     const auto fadeStep = 1.0f / (float) fadeSamples;
+
+    // Loops in stereo (setSides): a side lane that was handed a side signal in the stretch about to be written holds something.
+    for (int l = 0; l < maxLoopLanes; ++l)
+        if (tr.lanes[(size_t) (maxLoopLanes + l)].sideUntil > tr.dubWrittenTo)
+            tr.wide |= 1u << l;
 
     for (auto& lane : tr.lanes)
     {
@@ -1987,6 +2098,11 @@ void Looper::runWriters (juce::int64 blockEnd) noexcept
             const auto limit = tr.recLength > 0 ? tr.recLength : capacity;
             const auto from = juce::jmax (tr.recWrittenTo, zero);
             const auto to = juce::jmin (blockEnd, zero + limit);
+
+            // Loops in stereo (setSides): a side lane handed a side signal since just before the loop's start holds something.
+            for (int l = 0; l < maxLoopLanes; ++l)
+                if (tr.lanes[(size_t) (maxLoopLanes + l)].sideUntil > zero - crossfade)
+                    tr.wide |= 1u << l;
 
             for (auto& lane : tr.lanes)
             {
@@ -2074,6 +2190,7 @@ void Looper::publish() noexcept
         v.overdubUndone = tr.hasDub && tr.dubUndone;
         v.tentative = tr.tentative;
         v.lanes = tr.numLanes;
+        v.wide = tr.hasBase ? (int) (tr.wide & ((1u << tr.numLanes) - 1u)) : 0;
         v.peak = juce::jmax (tr.peak, v.peak * 0.85f);
         tr.peak = 0.0f;
 
@@ -2114,6 +2231,29 @@ void Looper::process (const float* const* inputs, int numInputs, float* const* o
     {
         for (auto& lane : tr.lanes)
         {
+            // A side lane (setSides) keeps its sockets' side signals the same way. With none there, and its ring all
+            // silence already, there is nothing to write.
+            const auto* const* from = lane.side ? inputSides : inputs;
+            const int fromCount = juce::jmin (lane.side ? numInputSides : numInputs, 32);
+
+            if (lane.side)
+            {
+                bool any = false;
+
+                for (int ch = 0; ch < fromCount && ! any; ++ch)
+                    any = (lane.inputMask & (1u << ch)) != 0 && from[ch] != nullptr;
+
+                if (any)
+                {
+                    lane.sideUntil = now + numSamples;
+                    lane.ringZeros = 0;
+                }
+                else if (lane.ringZeros >= ringSize)
+                    continue;
+                else
+                    lane.ringZeros += numSamples;
+            }
+
             auto* ring = lane.ring.data();
             auto position = now & ringMask;
 
@@ -2123,16 +2263,16 @@ void Looper::process (const float* const* inputs, int numInputs, float* const* o
                 position = (position + 1) & ringMask;
             }
 
-            for (int ch = 0; ch < juce::jmin (numInputs, 32); ++ch)
+            for (int ch = 0; ch < fromCount; ++ch)
             {
-                if ((lane.inputMask & (1u << ch)) == 0 || inputs[ch] == nullptr)
+                if ((lane.inputMask & (1u << ch)) == 0 || from[ch] == nullptr)
                     continue;
 
                 position = now & ringMask;
 
                 for (int i = 0; i < numSamples; ++i)
                 {
-                    ring[position] += inputs[ch][i];
+                    ring[position] += from[ch][i];
                     position = (position + 1) & ringMask;
                 }
             }
@@ -2473,6 +2613,7 @@ void Looper::applyRestore() noexcept
             tr.hasDub = k.hasDub;
             tr.dubUndone = k.hasDub && k.dubUndone;
             tr.dubDirty = true;         // the next overdub clears or folds the overdub layer first, as after any restart
+            tr.wide = 0;                // a loop comes back as the one signal: its stereo part is not kept (setSides)
             tr.state = TrackState::stopped;
             tr.gain = tr.gainTarget = 0.0f;
             tr.dubGain = tr.hasDub && ! tr.dubUndone ? 1.0f : 0.0f;
