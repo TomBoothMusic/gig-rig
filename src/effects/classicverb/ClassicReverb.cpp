@@ -45,6 +45,13 @@ namespace
     constexpr double voiceAt[8]   { 8.0, 9.5, 11.0, 12.5, 19.0, 23.0, 31.0, 37.0 };
     constexpr double voiceRoam = 3.0;
 
+    // E/L's early reflections: the pattern's span at a program's size 1 (ms; a Room is under half of it, a Large hall half as
+    // long again), where it starts, and the light smear after it (ms, left 1, left 2, right 1, right 2).
+    constexpr double erSpanMs = 70.0, erStartMs = 2.5;
+    constexpr double erDiffMs[4] { 2.9, 4.3, 3.4, 5.1 };
+    // The two parts matched in loudness at Early 50 (measured on noise, Sm Hall B, Mid 2.2 s, Depth 21: the checks hold it).
+    constexpr float erLevel = 1.36f;
+
     float coeffFor (double hz, double rate) noexcept    { return (float) (1.0 - std::exp (-twoPi * std::min (hz, 0.45 * rate) / rate)); }
 
     /** The old converters: 12 bits at whichever of eight ranges (6 dB apart) the sample needs. */
@@ -78,6 +85,8 @@ ClassicReverb::ClassicReverb()
     pLowCut  = addParam ("lowcut",   "HPF",     "Hz", 20.0f, 500.0f, 80.0f);
     pWidth   = addParam ("width",    "Width",   "",   0.0f, 10.0f, 0.0f);
     pDecayOpt = addToggle ("decayopt", "Decay Opt", true);                 // the unit's button 8: shorter while you play
+    pSplit   = addToggle ("split",   "E/L",     false);                     // not on the unit (28 Dec 2026): early and late apart
+    pEarly   = addParam ("early",    "Early",   "%",  0.0f, 100.0f, 50.0f); // with E/L on: the early part's share
 }
 
 void ClassicReverb::onPrepare (double rate, int maxBlock)
@@ -95,6 +104,9 @@ void ClassicReverb::onPrepare (double rate, int maxBlock)
     }
 
     pre.setMaxSamples ((int) ((0.2 + 0.045) * rate) + 16);    // Pre-Dly, then Chorus A's furthest voice
+    erLine.setMaxSamples ((int) ((erStartMs + erSpanMs * biggest) * 0.001 * rate) + 16);
+    for (int k = 0; k < 4; ++k)
+        erDiff[(size_t) k].line.setMaxSamples ((int) (erDiffMs[k] * biggest * 0.001 * rate) + 16);
     grainIn.lowPass (rate, std::min (10000.0, 0.45 * rate));
     grainOut.lowPass (rate, std::min (10000.0, 0.45 * rate), 0.5412);
     grainOut2.lowPass (rate, std::min (10000.0, 0.45 * rate), 1.3066);     // the two together: a steep 10 kHz top
@@ -123,6 +135,43 @@ void ClassicReverb::setProgram (int program) noexcept
         tapL[(size_t) k] = (int) std::round (leftTaps[k].at * scale);
         tapR[(size_t) k] = (int) std::round (rightTaps[k].at * scale);
     }
+
+    for (int k = 0; k < 4; ++k)
+        erDiff[(size_t) k].length = std::max (2.0, std::round (erDiffMs[k] * table[programNow].size * 0.001 * rate));
+    lastErDepth = -1.0f;
+    setEarlyTaps();
+}
+
+/** The early reflections' pattern for the program's size and Depth. The taps spread like a room's: few at first, closer
+    together later; left and right differ. Depth 0 is a near source (the first reflections loudest, falling about 20 dB over the
+    pattern); at 71 the pattern's weight is later and even, so nothing stands out at its start and the source sits back. */
+void ClassicReverb::setEarlyTaps() noexcept
+{
+    const double rate = sampleRate();
+    const double size = table[(size_t) std::max (programNow, 0)].size;
+    const float depth = std::clamp (value (pDepth) / 71.0f, 0.0f, 1.0f);
+    lastErDepth = value (pDepth);
+    std::uint32_t r = 2240u;
+    const auto random = [&r]() { r = r * 1664525u + 1013904223u; return (double) (r >> 8) / 16777216.0; };     // 0 .. 1
+
+    const auto make = [&] (std::array<int, erTaps>& at, std::array<float, erTaps>& sign, std::array<float, erTaps>& gain)
+    {
+        double sum = 0.0;
+        for (int i = 0; i < erTaps; ++i)
+        {
+            const double u = std::clamp ((i + 0.2 + 0.6 * random()) / erTaps, 0.0, 1.0);
+            at[(size_t) i] = (int) std::round ((erStartMs + erSpanMs * size * std::pow (u, 0.7)) * 0.001 * rate);
+            sign[(size_t) i] = random() < 0.5 ? -1.0f : 1.0f;
+            const double fall = 2.3 - 2.8 * depth;                       // near: -20 dB over the pattern; far: a little rising
+            const double near = depth > 0.0f && i == 0 ? 1.0 - 0.6 * depth : 1.0;   // far away, the very first is no louder
+            gain[(size_t) i] = (float) (std::exp (-fall * u) * near * (0.75 + 0.5 * random()));
+            sum += (double) gain[(size_t) i] * gain[(size_t) i];
+        }
+        const float norm = (float) (1.0 / std::sqrt (std::max (sum, 1.0e-12)));
+        for (auto& g : gain) g *= norm;
+    };
+    make (erAtL, erSignL, erGainL);
+    make (erAtR, erSignR, erGainR);
 }
 
 void ClassicReverb::onReset() noexcept
@@ -131,6 +180,10 @@ void ClassicReverb::onReset() noexcept
     for (auto& a : tankAp) a.line.clear();
     for (auto& l : tankLine) l.clear();
     pre.clear();
+    erLine.clear();
+    for (auto& a : erDiff) a.line.clear();
+    splitNow = value (pSplit) >= 0.5f ? 1.0f : 0.0f;
+    earlyNow = value (pEarly) * 0.01f;
     damp = {};
     low = {};
     feedLeft = feedRight = 0.0f;
@@ -282,6 +335,7 @@ void ClassicReverb::processChunk (float* const* ch, int numCh, int n) noexcept
             {
                 for (auto& a : tankAp) a.line.clear();
                 for (auto& a : inDiff) a.line.clear();
+                for (auto& a : erDiff) a.line.clear();
                 damp = {};
                 low = {};
                 feedLeft = feedRight = 0.0f;
@@ -366,6 +420,16 @@ void ClassicReverb::processChunk (float* const* ch, int numCh, int n) noexcept
     float lefts[room], rights[room], ducks[room];
     float* const side = width > 0.0f && n <= room ? sideChunk() : nullptr;
 
+    // E/L: early reflections and the tail apart, Early the early part's share. Off and settled, none of it is worked out, so
+    // the sound is the one before it existed, to the last sample. It glides in and out (20 ms), and so does Early.
+    const float splitTarget = value (pSplit) >= 0.5f ? 1.0f : 0.0f, earlyTarget = value (pEarly) * 0.01f;
+    const bool splitting = splitTarget > 0.0f || splitNow > 0.0f;
+    const float splitGlide = (float) (1.0 - std::exp (-1.0 / (0.02 * rate)));
+    if (splitting && value (pDepth) != lastErDepth)
+        setEarlyTaps();
+    const float erSmear = prog.fixedDiff ? 0.6f : std::min (0.75f, 0.35f + 0.03f * value (pDiff) + 0.15f * value (pDepth) / 71.0f);
+    const float erScale = erLevel * std::exp (0.35f * compNow) / 0.6f;     // the early part leaves Mid's level correction out
+
     for (int i = 0; i < n; ++i)
     {
         const float x = ch[0][i];
@@ -394,6 +458,7 @@ void ClassicReverb::processChunk (float* const* ch, int numCh, int n) noexcept
         // In: the top end trimmed, the old converter, smeared by the four all-passes.
         float v = bandIn.run (pre.read (preNow), 0);
         if (vintage) v = twelveBit (grainIn.run (v, 0));
+        if (splitting) erLine.write (v * feed);
         v = inDiff[0].run (v, in1);
         v = inDiff[1].run (v, in1);
         v = inDiff[2].run (v, in2);
@@ -450,8 +515,31 @@ void ClassicReverb::processChunk (float* const* ch, int numCh, int n) noexcept
             l += tapOf (leftTaps[t], tapL[(size_t) t]);
             r += tapOf (rightTaps[t], tapR[(size_t) t]);
         }
-        l = lowCut.run (0.6f * l + early * firstSound, 0);
-        r = lowCut.run (0.6f * r + early * firstSound, 1);
+        if (splitting)
+        {
+            splitNow += (splitTarget - splitNow) * splitGlide;
+            earlyNow += (earlyTarget - earlyNow) * splitGlide;
+            if (splitTarget == 0.0f && splitNow < 1.0e-6f) splitNow = 0.0f;
+            float el = 0.0f, er = 0.0f;
+            for (int t = 0; t < erTaps; ++t)
+            {
+                el += erSignL[(size_t) t] * erGainL[(size_t) t] * erLine.readWhole (erAtL[(size_t) t]);
+                er += erSignR[(size_t) t] * erGainR[(size_t) t] * erLine.readWhole (erAtR[(size_t) t]);
+            }
+            el = erDiff[1].run (erDiff[0].run (el, erSmear), erSmear);
+            er = erDiff[3].run (erDiff[2].run (er, erSmear), erSmear);
+            const float lateShare = (1.0f - earlyNow) * 0.6f, earlyShare = earlyNow * 0.6f * erScale;
+            const float lWas = 0.6f * l + early * firstSound, rWas = 0.6f * r + early * firstSound;
+            l = lWas + splitNow * (lateShare * l + earlyShare * el - lWas);
+            r = rWas + splitNow * (lateShare * r + earlyShare * er - rWas);
+        }
+        else
+        {
+            l = 0.6f * l + early * firstSound;      // as before E/L, to the last sample
+            r = 0.6f * r + early * firstSound;
+        }
+        l = lowCut.run (l, 0);
+        r = lowCut.run (r, 1);
         if (vintage)
         {
             l = grainOut2.run (grainOut.run (twelveBit (l), 0), 0);    // the converter, then its 10 kHz filter after it, as in the machine

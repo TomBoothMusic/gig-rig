@@ -31,6 +31,12 @@ namespace gigrig::fx
       - Freeze (not on the unit; for Tom's over-the-top electric sounds): the tail is held for ever and nothing new
         goes in. Let go, it dies away at the Bass and Mid times.
 
+      - E/L and Early (not on the unit; Tom, 28 Dec 2026, for his front, back and room reverbs in a mix): with E/L on, the
+        reverb is two parts, early reflections (a pattern of taps, as long as the program's room is big, then a light
+        smear; Depth moves the pattern's weight later and softens its start, so the source sits further back) and the late
+        tail (the tank alone), and Early is the share of the early part in per cent: 95 is nearly all early, 5 nearly all
+        tail. The two parts are matched in loudness at Early 50. Off (to start), the reverb is as before, to the last sample.
+
     Reverb is the amount; the dry sound always passes at full level (the mixer takes it away). No delay on the dry sound.
     Width as on the hall: 0 is mono and makes no side signal; up, the tank's left and right taps differ, and the
     two sides together are always the mono reverb, sample for sample. */
@@ -68,7 +74,7 @@ private:
         }
     };
 
-    int pReverb, pProgram, pBass, pMid, pXover, pTreble, pDepth, pPre, pDiff, pMod, pVintage, pFreeze, pLowCut, pWidth, pDecayOpt;
+    int pReverb, pProgram, pBass, pMid, pXover, pTreble, pDepth, pPre, pDiff, pMod, pVintage, pFreeze, pLowCut, pWidth, pDecayOpt, pSplit, pEarly;
 
     std::array<AllPass, 4> inDiff;                      // in front of the tank
     std::array<AllPass, 4> tankAp;                      // left 1, left 2, right 1, right 2
@@ -100,6 +106,17 @@ private:
     bool gainsKnown = false;
     float compNow = 0.0f;                               // log of Mid against 2.2 s, gliding: the level correction
     bool compKnown = false;
+
+    // E/L (28 Dec 2026): the pre-delayed sound, read by the early reflections' taps, then a light smear a side.
+    static constexpr int erTaps = 18;
+    DelayLine erLine;
+    std::array<int, erTaps> erAtL {}, erAtR {};         // where each tap reads, in samples (set with the program)
+    std::array<float, erTaps> erSignL {}, erSignR {};
+    std::array<float, erTaps> erGainL {}, erGainR {};   // sign and level, set with the program and Depth
+    std::array<AllPass, 4> erDiff;                      // left 1, left 2, right 1, right 2
+    float lastErDepth = -1.0f;
+    float splitNow = 0.0f, earlyNow = 0.5f;             // gliding: E/L in or out, and the early share
+    void setEarlyTaps() noexcept;
 
     // Chorus A (Tom, 28 Dec 2026): eight voices, four a side, read from the pre-delay line, each wandering on its own.
     struct Voice { double cur = 0.0, mid = 0.0, target = 0.0; int left = 0; };

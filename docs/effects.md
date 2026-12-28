@@ -925,6 +925,18 @@ IMMEDIATE (our presets do that job). Decay Optimization (button 8) is here as **
   Off = the times are the sliders, whatever you play (the reverb is then the same however loud you play: a check).
 - **Freeze** (`freeze`, a switch; **not on the unit**, added for Tom's big electric washes): the tail is held for ever
   and nothing new goes in (not even to the first sound). Let go, it dies away at the Bass and Mid times.
+- **E/L** (`split`, a switch, off to start) and **Early** (`early`, 0 to 100%, 50 to start); **not on the unit**, on the plain
+  strip under its face (Tom, 28 Dec 2026, for his front, back and room reverbs: `docs/mixer.md`, "Front, back and room
+  reverbs"). With E/L on the reverb is two parts: **early reflections**, eighteen taps a side spread like a room's (few at
+  first, closer later) over 2.5 ms plus 70 ms times the program's size (a Room about 34 ms, a Large hall about 111 ms), then
+  a light smear (Diff, and more with Depth), and the **tail**, the tank alone with no first sound in it. Early is the early
+  part's share: 95 is nearly all early reflections, 5 nearly all tail. **Depth** shapes the early part instead: at 0 its first
+  reflections are loudest and it falls about 20 dB across the pattern (a near source); at 71 its weight is later and even
+  (the source sits back). The two parts are matched in loudness at Early 50 on a held sound (Sm Hall B within 0.3 dB; the
+  programs spread from -1.7 to +1.2 dB) and the early part leaves Mid's level correction out, so a longer tail does not turn
+  the early reflections down. Pre-Dly comes before both; Width, HPF, Vintage and Freeze act on both. **Off is the reverb as
+  it was before, to the last sample** (a check, and measured against the code before it on every program). E/L and Early glide (20 ms):
+  no click. Chorus A ignores them. Cost: about a third more work while on (3.4% of one core at 96 kHz against 2.6%).
 
 Where it goes: any chain (the electric for the over-the-top sounds), and the mixer's four effect slots (the last of
 `mixerFxChoices`; in the slots' Type drop-down it is **Classic digital**), so it can be the vocal reverb or the room reverb. The plain room

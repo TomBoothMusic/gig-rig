@@ -911,6 +911,45 @@ void foldWetCuts (MixFxSetup& e)
     e.highCutHz = 20000.0f;
 }
 
+int spatialRoleOf (const juce::String& word)
+{
+    static const char* const words[] { "front", "mid", "back", "room" };     // the page's words: never rename
+    for (int r = 0; r < 4; ++r)
+        if (word.trim().equalsIgnoreCase (words[r]))
+            return r;
+    return -1;
+}
+
+void startSpatialReverb (MixFxSetup& e, int f, int role)
+{
+    if (role < 0 || role > 3)
+        return;
+
+    // Tom, 28 Dec 2026: front about 95% early and narrower with the most pre-delay; back 80 to 85% early, wider, more Depth, less
+    // pre-delay; room about 5% early, wide, next to no pre-delay; sometimes a middle one between front and back. Decays the same:
+    // with the tail taken out of the front and back, it sorts itself out. One program for all, so they sound one room.
+    struct Recipe { const char* name; float early, width, pre, depth, hpf, lpf; };
+    static constexpr Recipe recipes[4]
+    {
+        { "Front", 95.0f,  3.0f, 35.0f, 10.0f, 250.0f, 9000.0f },
+        { "Mid",   88.0f,  5.0f, 22.0f, 30.0f, 220.0f, 8000.0f },
+        { "Back",  82.0f,  8.0f, 12.0f, 55.0f, 200.0f, 7000.0f },
+        { "Room",   5.0f, 10.0f,  0.0f, 21.0f, 180.0f, 8000.0f },
+    };
+    const auto& r = recipes[role];
+
+    e.effect.slots = { slot ("classicverb", true, { { "program", 0.0f }, { "bass", 2.4f }, { "mid", 2.0f }, { "decayopt", 0.0f },
+                                                     { "split", 1.0f }, { "early", r.early }, { "width", r.width },
+                                                     { "predelay", r.pre }, { "depth", r.depth } }) };
+    e.eq = conformFxEq (e.eq);
+    e.eq.slots[0].on = true;
+    e.eq.slots[0].setParam ("lowcut", r.hpf);
+    e.eq.slots[0].setParam ("highcut", r.lpf);
+
+    if (e.name.trim().isEmpty() || e.name.trim() == "FX " + juce::String (f + 1))
+        e.name = r.name;
+}
+
 fx::ChainModel outputRunModel (const fx::ChainModel& chain)
 {
     if (chain.slots.size() != (size_t) numOutBlocks)
