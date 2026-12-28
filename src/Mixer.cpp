@@ -3389,6 +3389,7 @@ void Mixer::prepare (double sampleRate, int maxBlock)
     capacity = juce::jmax (16, maxBlock);
 
     laneData.assign ((size_t) numMixSockets * (size_t) capacity, 0.0f);
+    laneSideData.assign ((size_t) numMixSockets * (size_t) capacity, 0.0f);
     stray.assign ((size_t) capacity, 0.0f);
     chanPre.assign ((size_t) numMixChannels * (size_t) capacity, 0.0f);
     chanSidePre.assign ((size_t) numMixChannels * (size_t) capacity, 0.0f);
@@ -3517,7 +3518,11 @@ bool Mixer::startBlock (int n) noexcept
         }
         else
             busPtrs[(size_t) s] = nullptr;
+
+        sideBusPtrs[(size_t) s] = busPtrs[(size_t) s] != nullptr ? laneSideData.data() + (size_t) s * (size_t) capacity : nullptr;     // cleared by the looper when it plays into one
     }
+
+    loopSidesPlayed = 0;
 
     juce::FloatVectorOperations::clear (stray.data(), n);
     return true;
@@ -3527,6 +3532,7 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
 {
     stripped.fill (false);
     chanWide.fill (0);
+    loopSideFeed.fill (nullptr);
 
     if (n <= 0 || n > capacity || numIns > (int) loopFeed.size())
         return feed;
@@ -3670,7 +3676,10 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
 
         // The looper hears the first channel that is on and listens to this socket.
         if (on && plugged && loopFeed[(size_t) socket] == feed[socket])
+        {
             loopFeed[(size_t) socket] = post;
+            loopSideFeed[(size_t) socket] = widePost ? sidePost : nullptr;      // and its stereo part, for loops in stereo (loopSides)
+        }
     }
 
     return loopFeed.data();
@@ -3762,10 +3771,24 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         // Stereo from a chain (setChainSides): this channel's side signal at the same three places, where it has one.
         // It is live sound only: a loop is one signal. Everything below that uses it is skipped when there is none.
         const int wide = stripped[(size_t) c] ? chanWide[(size_t) c] : 0;
-        const float* const sidePre = (wide & 1) != 0 ? chanSidePre.data() + (size_t) c * (size_t) capacity : nullptr;
-        const float* const sideMid = (wide & 2) != 0 ? chanSideMid.data() + (size_t) c * (size_t) capacity : nullptr;
-        float* const sidePost = (wide & 4) != 0 ? chanSidePost.data() + (size_t) c * (size_t) capacity : nullptr;
+        float* const storePre = chanSidePre.data() + (size_t) c * (size_t) capacity;
+        float* const storeMid = chanSideMid.data() + (size_t) c * (size_t) capacity;
+        float* const storePost = chanSidePost.data() + (size_t) c * (size_t) capacity;
+        const float* sidePre = (wide & 1) != 0 ? storePre : nullptr;
+        const float* sideMid = (wide & 2) != 0 ? storeMid : nullptr;
+        float* sidePost = (wide & 4) != 0 ? storePost : nullptr;
         const float* sideMain = sidePost;       // what the main mix and the recording mix get of it
+
+        // Loops in stereo (step two, 28 Dec 2026): the stereo part of the loops recorded from this channel's socket, as the
+        // looper played it in this block (Looper::setSides), rejoins where the loops do. Null when no such loop plays.
+        const float* const loopSide = iemTo == -1 && plugged && socket < 32 && (loopSidesPlayed >> socket & 1u) != 0 ? sideBusPtrs[(size_t) socket] : nullptr;
+        if (loopSide != nullptr)
+        {
+            if (sidePre != nullptr) juce::FloatVectorOperations::add (storePre, loopSide, n);  else juce::FloatVectorOperations::copy (storePre, loopSide, n);
+            if (sideMid != nullptr) juce::FloatVectorOperations::add (storeMid, loopSide, n);  else juce::FloatVectorOperations::copy (storeMid, loopSide, n);
+            sidePre = storePre;
+            sideMid = storeMid;
+        }
         const auto addWide = [n] (Out& to, const float* side, float leftStart, float leftStep, float rightStart, float rightStep) noexcept
         {
             if (side != nullptr && ! to.mono.load (std::memory_order_relaxed))
@@ -3793,18 +3816,25 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
                 g = target > g ? juce::jmin (target, g + pace) : juce::jmax (target, g - pace);
                 tuneFeed[(size_t) i] = work[i] * g + loops[i];
                 tuneDirect[(size_t) i] = (tapPre[i] - loops[i]) * g + loops[i];     // tapPre already holds the loops
-                if (sidePost != nullptr)
-                    tuneSide[(size_t) i] = sidePost[i] * g;                         // the side is live sound: it goes with it
+                if (sidePost != nullptr || loopSide != nullptr)                     // the live side goes with the live sound, a loop's stays
+                    tuneSide[(size_t) i] = (sidePost != nullptr ? sidePost[i] * g : 0.0f) + (loopSide != nullptr ? loopSide[i] : 0.0f);
             }
 
             ch.tuneMain = g;
             forMain = tuneFeed.data();
             forDirect = tuneDirect.data();
-            if (sidePost != nullptr)
+            if (sidePost != nullptr || loopSide != nullptr)
                 sideMain = tuneSide.data();
         }
 
         juce::FloatVectorOperations::add (work, loops, n);
+        if (loopSide != nullptr)
+        {
+            if (sidePost != nullptr) juce::FloatVectorOperations::add (storePost, loopSide, n);  else juce::FloatVectorOperations::copy (storePost, loopSide, n);
+            sidePost = storePost;
+            if (sideMain != tuneSide.data())
+                sideMain = sidePost;
+        }
         float start, step;
 
         // The compressor with a key (Tom, 4 Dec 2026: the stomp ducking the bass). It listens to another

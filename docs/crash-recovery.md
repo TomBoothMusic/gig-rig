@@ -24,6 +24,9 @@ launcher starts the app again by itself within a few seconds. On the laptop you 
   closed is gone. A loop that was being overdubbed comes back as it was before that overdub.
 - **Which loops were playing.** They all come back stopped. A few seconds of silence have passed, so
   starting them is your call.
+- **A loop's stereo part** (28 Dec 2026, [effects.md](effects.md), "Stereo from a chain"). A loop recorded with a
+  stereo effect on comes back as the one signal the room hears: complete, but narrow in the recording mix and the
+  in-ears until it is recorded again.
 - **A looper layout that was being tried and not saved** (the builder's Try). The song's saved layout
   loads, and loops made in the tried layout are not put back into a different one.
 - **A recording to disk.** It stops, as after any restart. The files written up to that point are kept.

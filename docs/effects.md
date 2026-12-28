@@ -1275,8 +1275,13 @@ that plays left and right: **a main mix on Out 1 + 2 with Stereo on, the recordi
 mix mono), stereo monitors and the in-ears.** Nothing shows on any screen and nothing is to be set: put the effect in
 the chain, give it a footswitch on the Switches screen (**FX on/off**), and turn its Width up.
 
-**A loop is still one signal** (step two, not built: loops recorded in stereo). A loop recorded with the chorus on
-keeps the chorus as the room hears it; only the live playing is wide (a check).
+**Loops are in stereo too** (step two, built the same day). A loop recorded with a stereo effect on keeps that
+effect's stereo part beside it, layer by layer: record a loop with the chorus on and the loop plays back wide in the
+recording mix, the in-ears and a stereo main mix; overdub with the chorus off and that layer is narrow, as played.
+**The loop itself is the one signal it always was**: a wedge, a fill and a main mix on one speaker play a loop
+exactly as before, to the last sample (checks). Two things to know: after a crash a loop comes back as the one
+signal (its stereo part is not kept on the disk), and the looper now holds twice the memory (about 3.3 GB at
+96 kHz in place of 1.7 GB; the W1 has 16 GB).
 
 **The report says when it is at work.** Under a chain's line in the Effects part of the report (Copy report), a line
 starting `Stereo:` says for how many seconds since the start that chain has handed the mixer a stereo part. No such
@@ -1319,6 +1324,17 @@ own sound is the sum). What is new:
   right side (its own filters) and hands on half of what lies between them, which is what the check asks of `rides`.
 - The report's `Stereo:` line is `EffectsRack`'s `playedWide` (a count of samples, one add in a block). Never rename
   the word.
+- **Loops in stereo** (`Looper::setSides`): every lane of every track has a hidden **side lane** (lanes
+  `maxLoopLanes` and up, `Lane::side`). It listens to the side signal of the same sockets
+  (`Mixer::loopSides`, the channel's side after its strip, where the looper hears the channel) and is written by
+  the very loops that write the lane: the ring, a first recording, the join's blend, an overdub, the fold, a
+  clear's fade. So a lane and its side lane can never drift apart: **handed the very signal its loop is recorded
+  from, a side lane plays back exactly as the lane does, sample for sample** (a check, part `looper`).
+  `Track::wide` says which side lanes hold something, so a loop with no stereo part is played with not one sample
+  more work. A side lane is played to the mixer's side bus for its socket (`Mixer::laneSideBuses`, cleared by the
+  looper only when it plays into one) and the mixer adds it to the channel's side signal where the loops rejoin.
+  With the mixer off nothing is recorded or played of it. Crash recovery keeps the lanes only: a loop put back
+  after a crash has no stereo part. The report's track line ends ", in stereo" for a loop that holds one.
 
 ## Split and Join: a DI side and an amp side (27 December 2026)
 

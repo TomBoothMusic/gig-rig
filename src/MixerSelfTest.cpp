@@ -953,13 +953,15 @@ void runMixerSelfTest (const Check& check)
                    "stereo from a chain: with the main mix mono, the recording mix still has a chain's stereo chorus left and right, and its two sides together are what they are at Width 0 (sides "
                    + juce::String (apart, 3) + " apart, together within " + juce::String (sumGap * 1.0e6, 2) + " millionths)");
 
-            // A loop is one signal (step two, loops in stereo, is not built): recorded under a stereo chorus into a stereo main
-            // mix, it plays back the same on both sides, and is the very loop a rig with Width at 0 recorded. The report says how
-            // long the chain handed its stereo part on, and says nothing when there was none.
-            const auto loop = [&setUp] (float width)
+            // Loops in stereo (step two, the same day; Looper::setSides): a loop recorded under a chain's stereo chorus keeps the
+            // chorus's stereo part beside it. Played back with nothing live, a stereo main mix hears the loop left and right,
+            // and its two sides together are the very loop a rig with Width at 0 recorded; a main mix that is one signal and
+            // a mono wedge play the very samples they play at Width 0. The report says how long the chain handed its stereo
+            // part on, and says nothing when there was none.
+            const auto loop = [&setUp] (float width, bool mainMono)
             {
                 Bench b;
-                setUp (b, "spatialchorus", width, false, true);
+                setUp (b, "spatialchorus", width, mainMono, true);
                 b.engine.looper().setSong (mixerSong());
                 b.run (0.3);
                 b.tap (0);
@@ -967,21 +969,27 @@ void runMixerSelfTest (const Check& check)
                 b.tap (0);
                 b.source = [] (int, juce::int64) { return 0.0f; };
                 b.run (2.0);
-                return std::tuple<std::vector<float>, std::vector<float>, bool> { b.last (4, 1.0), b.last (5, 1.0), b.engine.effects().reportText().contains ("  Stereo: ") };
+                return std::tuple<std::vector<float>, std::vector<float>, std::vector<float>, bool> { b.last (4, 1.0), b.last (5, 1.0), b.last (2, 1.0),
+                                                                                                    b.engine.effects().reportText().contains ("  Stereo: ") };
             };
 
-            const auto [flatL, flatR, flatSays] = loop (0.0f);
-            const auto [wideL, wideR, wideSays] = loop (10.0f);
+            const auto [flatL, flatR, flatWedge, flatSays] = loop (0.0f, false);
+            const auto [wideL, wideR, wideWedge, wideSays] = loop (10.0f, false);
+            const auto [monoFlatL, monoFlatR, monoFlatWedge, monoFlatSays] = loop (0.0f, true);
+            const auto [monoWideL, monoWideR, monoWideWedge, monoWideSays] = loop (10.0f, true);
             double sidesApart = 0.0, loopGap = 0.0, loopLoud = 0.0;
             for (size_t i = 0; i < wideL.size() && i < flatL.size(); ++i)
             {
                 sidesApart = std::max (sidesApart, (double) std::abs (wideL[i] - wideR[i]));
-                loopGap = std::max (loopGap, (double) std::abs (wideL[i] - flatL[i]));
-                loopLoud = std::max (loopLoud, (double) std::abs (wideL[i]));
+                loopGap = std::max (loopGap, (double) std::abs ((wideL[i] + wideR[i]) - (flatL[i] + flatR[i])));
+                loopLoud = std::max (loopLoud, (double) std::abs (flatL[i]));
             }
-            check (! wideL.empty() && wideL.size() == flatL.size() && loopLoud > 0.01 && sidesApart == 0.0 && loopGap == 0.0 && wideSays && ! flatSays,
-                   "stereo from a chain: a loop recorded under a chain's stereo chorus is one signal, the same on both sides of a stereo main mix and the very loop recorded at Width 0, and the report's Stereo line is there only when a stereo part was handed on (loop peaks at "
-                   + juce::String (loopLoud, 3) + ", sides " + juce::String (sidesApart * 1.0e6, 2) + " millionths apart, " + juce::String (loopGap * 1.0e6, 2) + " from the Width 0 loop"
+            check (! wideL.empty() && wideL.size() == flatL.size() && loopLoud > 0.01 && sidesApart > 0.005 && loopGap < 4.0e-6
+                       && monoWideL == monoFlatL && monoWideR == monoFlatR && monoWideWedge == monoFlatWedge && wideWedge == flatWedge
+                       && wideSays && ! flatSays,
+                   "stereo from a chain: a loop recorded under a chain's stereo chorus keeps its stereo part: a stereo main mix hears the loop left and right and its two sides together are the very loop recorded at Width 0, a mono main mix and a mono wedge play the very samples they play at Width 0, and the report's Stereo line is there only when a stereo part was handed on (loop peaks at "
+                   + juce::String (loopLoud, 3) + ", sides " + juce::String (sidesApart, 3) + " apart, together within " + juce::String (loopGap * 1.0e6, 2) + " millionths"
+                   + (monoWideL == monoFlatL && monoWideWedge == monoFlatWedge && wideWedge == flatWedge ? "" : "; A MONO OUTPUT CHANGED")
                    + (wideSays ? "" : "; NO Stereo line with Width up") + (flatSays ? "; a Stereo line with Width at 0" : "") + ")");
         }
 

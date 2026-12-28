@@ -1621,13 +1621,23 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
         const auto* heard = mixing ? mixCore.stripChannels (afterEffects, numSockets, numSamples) : afterEffects;
         laps.mark (BlockLaps::mixRest);
 
+        // Loops in stereo (28 Dec 2026): with the mixer on a loop also keeps the stereo part of what it was recorded from,
+        // and plays it back beside the loop to the mixer's stereo outputs only. The loop itself is the one signal it was.
         if (mixing)
+        {
             loopCore.setLaneBuses (mixCore.laneBuses(), numMixSockets, mixCore.strayBus());
+            loopCore.setSides (mixCore.loopSides(), juce::jmin (numSockets, 64), mixCore.laneSideBuses(), numMixSockets);
+        }
         else
+        {
             loopCore.setLaneBuses (nullptr, 0, nullptr);
+            loopCore.setSides (nullptr, 0, nullptr, 0);
+        }
 
         loopCore.setTimedPresses (replayPresses.data(), numReplayed);
         loopCore.process (heard, numSockets, loopOutputs, numSamples);
+        if (mixing)
+            mixCore.setLoopSidesPlayed (loopCore.sideBusesPlayed());
         fxRack.setLoopBank (loopCore.bankNow());     // FX switches by bank (27 Dec 2026): one number for the next press
         laps.mark (BlockLaps::looper);
 

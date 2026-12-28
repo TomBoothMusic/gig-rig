@@ -369,15 +369,20 @@ chain are in `docs/effects.md`, "Stereo from a chain". **Not heard by Tom until 
 
 - **Gets the stereo part:** the main mix when it is on Out 1 + 2 with **Stereo** on, **the recording mix always**
   (so a mono night still gives a stereo recording), a monitor that is left and right, and the in-ears outputs.
-- **Never gets it, and plays exactly what it played before:** a main mix that is one signal, a wedge, a fill, the
-  looper and every loop, the mixer's reverbs and delays, a direct out and a channel's own recording file. An in-ear channel never carries one. (The phone feed is the
+- **Never gets it, and plays exactly what it played before:** a main mix that is one signal, a wedge, a fill,
+  the mixer's reverbs and delays, a direct out and a channel's own recording file. An in-ear channel never carries one. (The phone feed is the
   recording mix, so it has it.)
+- **Loops are in stereo too** (step two, the same day): a loop recorded with a stereo effect on keeps the stereo
+  part beside it and plays it back to the same stereo places, following the channel's fader, pans and sends as
+  the loop does. The loop itself is the one signal it was, so everything in the line above plays a loop exactly
+  as before. After a crash a loop comes back as the one signal.
 - It follows the channel: Trim, the gate, EQ and compressors (the compressors listen to the channel's own sound
   only, so that is squeezed as before), the keyed compressor, the fader, the mute, both pans, each monitor send
   and its Pre or Post, and the tuner's silence.
 - Nothing is to be set and nothing shows. With no stereo effect on in a chain, nothing more is worked on.
 
-`Mixer::setChainSides`, `stripChannels` and `process`; checks "stereo from a chain" in part `mixer`.
+`Mixer::setChainSides`, `stripChannels` and `process`; for loops `Looper::setSides`, `Mixer::loopSides` and
+`laneSideBuses`; checks "stereo from a chain" in part `mixer` and "loops in stereo" in part `looper`.
 
 ### The effect slots: FX 1 to FX 4 (28 Dec 2026; eight since the same day, next section)
 

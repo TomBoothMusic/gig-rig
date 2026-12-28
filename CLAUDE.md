@@ -599,7 +599,8 @@ a chain is still one signal, but a stereo effect in it hands its side signal on 
 (a stereo main, the recording mix always, stereo monitors, in-ears). What an effect later in the chain, or a block of the channel strip, does with it is its `Effect::SideRule`
 (`ends` unless it has a tail, then `passes`; `rides` for a filter or level; `follows` for a compressor or gate, which then listens to the first channel only: `listened()`).
 **The chain's own sound, the looper, every loop and every mono output must be the samples they were, and with no stereo effect sounding nothing more is worked on** (checks: standard,
-chain, and part `mixer` "stereo from a chain"). A loop is one signal (step two, loops in stereo by a hidden looper lane, is not built). Report: a chain's `Stereo:` line (seconds it handed a stereo part on; never rename).
+chain, and part `mixer` "stereo from a chain"). Report: a chain's `Stereo:` line (seconds it handed a stereo part on; never rename).
+**Loops in stereo** (step two, the same day; `Looper::setSides`): every lane has a hidden side lane (`maxLoopLanes + l`, `Lane::side`) written by the very code that writes the lane, played to `Mixer::laneSideBuses` only where `Track::wide` says it holds something. **The loop itself is the samples it was; handed the signal its loop is recorded from, a side lane plays back exactly as the lane** (checks, parts `looper` and `mixer`). New looper code that touches a lane's memory takes its side lane with it. The looper's memory doubled (3.3 GB at 96 kHz); a loop put back after a crash has no stereo part; the report's track line ends ", in stereo".
 
 **The saturator** (28 Dec 2026, Tom: one effect with many kinds of saturation, not one copied box; `docs/effects.md`, "The saturator"; **not heard by Tom until he says so**):
 effect `sat` (`src/effects/sat/`), up to three bands (`bands`, `xlo`, `xhi`), each with a Type (Tape, Tube, Trans, Solid, Diode, Master, Fold: **only add at the end**) and three

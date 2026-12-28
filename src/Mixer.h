@@ -770,6 +770,14 @@ public:
         numChainSides = sides != nullptr ? numSockets : 0;
     }
     float* const* laneBuses() noexcept                  { return busPtrs.data(); }
+    /** Loops in stereo (28 Dec 2026, step two of "stereo from a chain"; Looper::setSides). loopSides(): after
+        stripChannels(), for each socket the side signal that goes with what the looper hears there, or null.
+        laneSideBuses(): where the looper plays a loop's own side signal back, per socket. setLoopSidesPlayed():
+        after the looper's block and before process(), the sockets whose bus it played into; only those are read.
+        Audio thread. With no loop holding a stereo part none of it costs anything. */
+    const float* const* loopSides() const noexcept      { return loopSideFeed.data(); }
+    float* const* laneSideBuses() noexcept              { return sideBusPtrs.data(); }
+    void setLoopSidesPlayed (juce::uint32 sockets) noexcept { loopSidesPlayed = sockets; }
     float* strayBus() noexcept                          { return stray.data(); }
     /** Before audio starts: time each channel, each reverb or delay and each output into 'laps' (`effects/BlockLaps.h`, 17 Dec 2026). It only reads the clock. */
     void setLaps (BlockLaps* l) noexcept                { laps = l; }
@@ -1044,6 +1052,10 @@ private:
     int numChainSides = 0;
     std::vector<float> altMid, altPost;                 // a channel's new order warming up (one channel at a time)
     std::array<const float*, 64> loopFeed {};
+    std::array<const float*, 64> loopSideFeed {};       // loops in stereo (loopSides)
+    std::array<float*, numMixSockets> sideBusPtrs {};
+    std::vector<float> laneSideData;
+    juce::uint32 loopSidesPlayed = 0;
     std::array<bool, numMixChannels> stripped {};
     std::array<bool, 8> directUsed {};
     std::array<float*, numMixSockets> busPtrs {};
