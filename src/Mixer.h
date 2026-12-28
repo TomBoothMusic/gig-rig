@@ -54,7 +54,11 @@ constexpr int numMixChannels = 12;      // channel 9 (the duo partner's in-ear v
     start switched off, on no socket, and an act saved before them switches them off again when it loads
     (an act is every channel). Channels 1 to 9 keep their numbers: they are in act files on Tom's disk. */
 constexpr int firstSpareChannel = 9;
-constexpr int numMixFx = 4;
+constexpr int numMixFx = 8;
+/** The mixer's effect slots 5 to 8 (Tom, 28 Dec 2026: "the option of 8 ... makes sense"): spare slots. They start off, are left
+    off every screen until one is switched on (+ FX, as + Ch for a spare channel), an off slot does no work at all, and an act
+    saved before them switches them off again. Slots 1 to 4 keep their numbers (act, venue and song files). */
+constexpr int firstSpareFx = 4;
 constexpr int numMixMonitors = 2;
 /** Fill 1 and Fill 2 are the delay speakers, or aux / sub sends (Tom, 29 Nov 2026).
     Outputs 5 and 6 are In-ears 1 and In-ears 2 (Tom, 7 Dec 2026, with the six-socket interface: the two headphone sockets
@@ -172,6 +176,8 @@ enum class TapPoint { beforeProcessing, afterEq, afterCompressors };
 
 /** One send's own choice of where it is taken (MixChannelSetup::monTap, fillTap). The numbers go to the page: only add. */
 constexpr int sendAsOutput = -1, sendPost = 0, sendPre = 1;
+/** A channel's sends to the mixer's effect slots all start off. */
+constexpr std::array<float, numMixFx> fxSendsOff() { std::array<float, numMixFx> a {}; for (auto& x : a) x = mixOffDb; return a; }
 template <size_t n> constexpr std::array<int, n> sendTapsAsOutput() { std::array<int, n> a {}; for (auto& x : a) x = sendAsOutput; return a; }
 
 /** What a channel records when Record is pressed (the Recording tab, docs/recording.md).
@@ -233,7 +239,7 @@ struct MixChannelSetup
     /** Where this channel's Pre sends to the monitors are taken (one choice for the channel; it does nothing while every
         send is Post). A fill's send is always the whole channel. */
     TapPoint preTap = TapPoint::afterCompressors;
-    std::array<float, numMixFx> fxDb { mixOffDb, mixOffDb, mixOffDb, mixOffDb };
+    std::array<float, numMixFx> fxDb = fxSendsOff();
     /** 0: an ordinary channel. 1 or 2: an in-ear channel for monitor 1 or 2 (Tom, 29 Nov 2026). Its fader is
         its send into that monitor alone, taken after its own processing: it is never in the main mix, a
         reverb, a fill or the recording mix. It sounds only while that monitor is set to in-ears, and then a
