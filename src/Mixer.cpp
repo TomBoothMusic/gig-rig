@@ -46,6 +46,15 @@ namespace
         return { type, on, std::move (params), {} };
     }
 
+    bool says (const fx::SlotModel& slot, const char* id)
+    {
+        for (const auto& p : slot.params)
+            if (p.first == id)
+                return true;
+
+        return false;
+    }
+
     /** The same blocks in the same order as 'shape', taking each block's settings from 'from'
         where it has that block. So a hand-edited or older preset can never change what a
         channel or an output is made of. */
@@ -61,6 +70,14 @@ namespace
                 {
                     want = have;
                     found = true;
+
+                    // The channel compressor's Auto switch (28 Dec 2026): on, it is the original VCA unit, with that
+                    // unit's own detector and timing; off, the compressor every build before had. A set-up saved
+                    // before the switch existed says nothing about it and is that earlier compressor, so it stays
+                    // one: no saved mix changes its sound. A fresh strip (the shape) says Auto in so many words.
+                    if (want.type == "mixcomp" && ! says (want, "auto"))
+                        want.setParam ("auto", 0.0f);
+
                     break;
                 }
 
@@ -768,6 +785,13 @@ StripOrder stripOrderFromText (const juce::String& text)
     return order;
 }
 
+/** The channel compressor as a new strip or output has it (28 Dec 2026): the original VCA unit, Auto on, with that
+    unit's hard knee. It says both in so many words, so a file written from it reads back the same (conform). */
+static fx::SlotModel freshCompressor()
+{
+    return slot ("mixcomp", false, { { "auto", 1.0f }, { "knee", 0.0f } });
+}
+
 fx::ChainModel defaultStripModel()
 {
     fx::ChainModel m;
@@ -777,7 +801,7 @@ fx::ChainModel defaultStripModel()
     m.slots.push_back (slot ("enhancer", false));       // the gentle gate for a voice (Tom, 27 Nov 2026)
     m.slots.push_back (slot ("warmth", false));
     m.slots.push_back (slot ("mixeq", true));
-    m.slots.push_back (slot ("mixcomp", false));
+    m.slots.push_back (freshCompressor());
     m.slots.push_back (slot ("comp", false));
     m.slots.push_back (slot ("la2a", false));
     // The two studio equalisers the EQ's place can hold in place of the curve EQ (28 Dec 2026, Mixer.h "stripEqConsole"):
@@ -807,7 +831,7 @@ fx::ChainModel defaultOutputModel()
     fx::ChainModel m;
     m.slots.push_back (slot ("mixeq", true));
     m.slots.push_back (slot ("notches", false));        // left out of the screens since 7 Dec 2026 (Tom: the EQ does it); an older venue's cuts still work
-    m.slots.push_back (slot ("mixcomp", false));
+    m.slots.push_back (freshCompressor());
     m.slots.push_back (slot ("buscomp", false));
     m.slots.push_back (slot ("sat", false));      // was "tape" until 28 Dec 2026: conform moves an older tape into it
     m.slots.push_back (slot ("limiter", true));

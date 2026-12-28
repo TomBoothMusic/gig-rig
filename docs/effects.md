@@ -295,7 +295,7 @@ in the Effects tab too. None adds delay.
 | `enhancer` | `src/effects/enhancer/` | Source enhancer in the style of the Portico 5045: turns a microphone down by a set depth between phrases, never shut | `threshold`, `depth`, `time` (A to F), `mode` (RMS, Peak) |
 | `tape` | `src/effects/tape/` | Tape machine: soft squeeze on peaks, head bump, softer top | `drive`, `speed` (7.5, 15, 30), `level` |
 | `sat` | `src/effects/sat/` | The saturator: seven kinds of analog saturation on up to three bands (see "The saturator") | `bands`, `xlo`, `xhi`, `punish`, `auto`, `level`, then per band `bNtype`, `bNflav`, `bNdrive`, `bNtone`, `bNlow`, `bNthump`, `bNhigh`, `bNsteep`, `bNdyn`, `bNmix`, `bNout` |
-| `buscomp` | `src/effects/buscomp/` | Desk-style bus compressor | `threshold`, `ratio`, `attack`, `release`, `makeup`, `listencut`, `mix` |
+| `buscomp` | `src/effects/buscomp/` | The desk's bus compressor, from its circuit (see "The four compressors against their originals") | `threshold`, `ratio`, `attack`, `release`, `makeup`, `listencut`, `mix` |
 
 **Every compressor has `listencut`** (label SC HPF, 4 Dec 2026): a 12 dB an octave low cut on what it
 listens to, never on the sound, 20 Hz (shown as Off, and then not there at all) to 500 Hz. One helper
@@ -1444,6 +1444,97 @@ int main()
     return fails != 0;
 }
 ```
+
+## The four compressors against their originals (28 December 2026)
+
+Tom's ask of 28 December 2026: the compressors had the faces of the gear they copy but were plain compressors
+inside; make them true to the originals, from manuals, the best plug-in copies and open work, and keep what he
+relies on (the channel compressor's Key and SC HPF). **Not heard by Tom until he says so.** What Tom reads about
+them is `docs/mixer.md`, "The compressors, made as the originals". No maker's name or model number is in the
+repository: the names below are what each unit is, and Tom's `Gear names.txt` has the real ones.
+
+### `mixcomp`: the 1970s VCA compressor (the channel and output compressor)
+
+Built from the original's published specification (its owner's manual and the manual of the best-known plug-in
+copy give the same figures): true RMS detection, feed-forward, hard knee, threshold 10 mV to 3 V, compression 1 to
+infinity, output gain 20 dB either way, attack 15 ms for 10 dB over the threshold, 5 ms for 20 dB and 3 ms for
+30 dB, release 120 dB a second, 0.075% second harmonic and typically 0.5% third at infinite compression.
+
+- **Those timing figures are one filter.** A mean-square detector with a time constant of 36.2 ms (10 / (ln 10 x
+  120) seconds) lets go at exactly 120 dB a second, and reaches a little over half of its final reduction at
+  exactly the manual's three attack times. So Auto has no attack or release of its own: `MixComp::rmsSeconds` is
+  the whole timing (checks hold the 120 dB a second and the three attack figures).
+- **The colour.** The VCA's second harmonic is one small term (`vcaSecond`, set so a 1 kHz note at about -15 dB
+  shows the manual's 0.075%), with what it adds that is no sound taken out again. The third harmonic on low notes
+  is not added: it falls out of the detector's own ripple at infinity to 1, and comes out at the manual's 0.5% on
+  a 110 Hz note (a check holds both).
+- **Auto** (`auto`, a switch, on to start): on is the above. Off is **Manual, the compressor every build before
+  had, to the last sample** (`MixComp::runManual`; a check runs it against the old sums written out again in the
+  check). Moving the switch fades the two over in 20 ms.
+- **Older set-ups read as Manual.** `conform` in `src/Mixer.cpp` gives a `mixcomp` slot read from a file that has
+  no `auto` line `auto=0`; a new strip or output says `auto=1` and `knee=0` in so many words
+  (`freshCompressor`). So no saved act, venue or monitor set-up changes its sound (a check, part `mixer`).
+- **Compression** (`ratio`) now runs 1 to 21. Up to 20 the value is the ratio, as it always was, so saved mixes
+  are untouched; from 20 to 21 it runs on to infinity to 1 (`slopeFor`), as the last stretch of the original's knob
+  does. The setting words its own value (`ParamInfo::say`, new: the laptop's tab shows the infinity sign too).
+- **Output Gain** (`makeup`) runs -20 to +24 dB (0 to 24 before).
+- **With a key** the mixer reads its gain from a row of ones, so no colour is added (a check).
+- **Left out:** the original's INPUT and OUTPUT meter buttons (our meter always shows the gain change), and its
+  stereo strapping (two channels are linked here anyway). The threshold is in dB against full level, printed on
+  the face in the unit's volts by taking full level as +18 on its scale.
+- Ids: `threshold`, `ratio`, `attack`, `release`, `knee`, `makeup`, `listencut`, `auto`. Never rename; only add
+  at the end.
+
+### `buscomp`: the desk's mix-bus compressor
+
+Built from a published drawing of the circuit of the original desk compressor (a well-known build-it-yourself copy
+of it; the drawing gives every part), with the later rack module's extra switch places from Tom's photo and the
+Wing's effects guide.
+
+- **The loop.** The detector hears a copy of the mix turned down by its own VCA, which follows the audio VCAs, full
+  wave rectified and with no smoothing but the timing capacitor. With the reduction in dB as `g`, the level at the
+  detector is `level x 10^(-g/20)`, and the detector's output is a straight line over its start. That alone gives
+  the unit's law: the ratio at the threshold is `1 + steep x ln(10) / 20`, and it grows by 1 for every 8.7 dB of
+  reduction.
+- **The ratio switch** changes the detector's gain and its offset together (`ratioPlaces`): 2 starts at 0.46 of
+  4's level (6.7 dB lower) and 10 at 1.5 times (3.5 dB higher). The drawing does not give the VCAs' volts per dB,
+  so one scale was set by us: 4 to 1 is exactly 4 at the threshold. With that, 2 comes out at 1.9 and 10 at about
+  14 at their own thresholds, and the attack times printed on the knob come out right at 4 to 1 (0.385 ms of
+  resistor and capacitor become 0.1 ms in the loop; a check), which says the scale is about right.
+- **Attack** is the drawing's six resistors (820 ohms to 270 k) into 0.47 uF; **Release** its four (180 k to
+  1.2 M) with the 3.3 M that is always across the capacitor: 80, 117, 225 and 414 ms for the places marked 0.1,
+  0.3, 0.6 and 1.2 s. The module's 0.2, 0.4, 0.8 and 1.6 s lie between those (102, 153, 290, 533 ms).
+- **Auto** is two capacitors in a row, 0.47 uF and 6.8 uF, each with a resistor across it (91 k and 750 k). A
+  short peak goes almost wholly onto the small one and is gone in 43 ms; a long squeeze moves onto the big one,
+  which takes 5 s. **The drawing shows the two resistors the other way round**, which would make Auto all but a
+  fixed 0.4 s release. The maker's own description of Auto (the release depends on how long the peak lasted) and
+  the notes of a maker of a copy (a little comes back quickly, the rest slowly) fit only the pairing used here, so
+  that is what was built. If a real unit ever shows otherwise, it is two numbers in `BusComp.cpp`.
+- **The update never overshoots**, however fast the attack: each sample's charge is worked out with the loop
+  closed (one Newton step; the function is concave, so a step from below cannot pass the answer).
+- It hears both sides added (the drawing sums them), and its VCA leaves second harmonic about 75 dB under a mix
+  at -18 dB (the drawing's own note).
+- **Left out:** at 2 to 1 the drawing has a diode that lowers the detector's gain at very deep reduction; the
+  module's HPF is our one-pole SC HPF knob with the module's six places drawn round it.
+- **Choices are added at the end of their lists** (their numbers are in saved mixes): `ratio` is 2, 4, 10, then
+  1.5, 3, 5; `release` is 0.1, 0.3, 0.6, 1.2, Auto, then 0.2, 0.4, 0.8, 1.6. The face draws them in the unit's
+  order (`order` and `old` on a rotary in `remote/gear.js`). `threshold` now runs to +2 dB and `makeup` to 20 dB.
+
+### `comp`: the 1970s FET limiter, and `la2a`: the 1960s optical leveller
+
+Checked against the originals' manuals and mended where the manual gives a figure.
+
+- `comp`: attack 20 to 800 millionths of a second and release 50 ms to 1.1 s were already the manual's. New: the
+  ratio buttons also move where it starts and how sharply it bends (`curveFor`), as the manual says the original's
+  do. It gives no figures for that, so the steps are our reading of its curves, and **4 to 1 is exactly as it
+  was**, because Tom's sounds use it. All buttons in is 16 to 1 (the manual: "between 12 and 20"; it was 30).
+  Left as it is: it is still a feed-forward design with a soft knee; the original is feedback.
+- `la2a`: the 1966 manual's table for Limit (from where it starts: 1.7 dB down 5 dB further in, 5 dB down 10 dB
+  further in, then flat, "the input increases 20 dB, the output less than 1 dB") is a bend 10 dB wide and then
+  all but infinity to 1 (`kneeDb`, `limitRatio`; it was 12 dB wide and 12 to 1). Compress is the same bend and
+  3 to 1. Half of the reduction is gone 0.06 s after a note stops (`halfGoneSeconds`; it was 0.04 s), and the rest
+  over seconds, more slowly after a long squeeze, as before. Left out: the manual's extra reduction at 15 kHz
+  (a trimmer inside, set flat here).
 
 ## The saturator
 

@@ -107,10 +107,24 @@ private:
 };
 
 //==============================================================================
-/** "mixcomp": a clean channel and output compressor, set the way a mixer's is: threshold,
-    ratio, attack, release, knee and make-up gain. On two channels it turns both down
-    together, so a stereo picture does not wander. SC HPF is a low cut on what it listens to
-    only (off when fully down). Its meter shows how far it is turning down now. */
+/** "mixcomp": the channel and output compressor. Since 28 Dec 2026 (Tom: make it a true copy of the 1970s VCA
+    compressor whose face it wears, and keep what he relies on) it is two things behind one switch, **Auto**:
+
+    Auto on (how a new one starts): the original, from its own specification sheet. It has three knobs, Threshold,
+    Compression (1:1 to infinity:1) and Output Gain (20 dB either way), and no attack or release controls, because
+    its timing is its detector's: it measures the true RMS level (the mean of the square, over 36 ms), so it catches
+    a 10 dB jump in 15 ms, a 20 dB jump in 5 ms and a 30 dB jump in 3 ms, and lets go at a steady 120 dB a second,
+    whatever the knobs say. Hard knee, feed-forward (it measures what comes in, never what goes out), and a trace of
+    the VCA's second harmonic. Attack and Release do nothing in Auto; Knee (ours) still rounds the corner, 0 = the
+    original's hard knee.
+
+    Auto off ("Manual"): the rig's first compressor exactly as it was, to the last sample: a peak detector with
+    Attack, Release and Knee. Every act saved before the switch existed reads as Manual (Mixer.cpp, conform), so no
+    saved mix changed its sound.
+
+    In both: Compression fully up is infinity:1; on two channels it turns both down together; SC HPF is a low cut on
+    what it listens to only (off when fully down); the Key (setKey) makes it listen to another sound. Its meter
+    shows how far it is turning down now. docs/mixer.md, "The channel compressor". */
 class MixComp final : public Effect
 {
 public:
@@ -124,15 +138,25 @@ public:
         call. Audio thread. The mixer uses it to duck a channel by another (Mixer.h, compKey). */
     void setKey (const float* keySound) noexcept    { key = keySound; }
 
+    /** The original's detector: the time its mean-square takes, in seconds. Its release rate in dB a second is
+        10 / (ln 10 x this): 120 dB a second, as the specification says. */
+    static constexpr double rmsSeconds = 10.0 / (2.302585092994046 * 120.0);
+    /** The VCA's second harmonic: 0.075% at the unit's nominal level (a sine 18 dB under full level RMS). */
+    static constexpr double vcaSecond = 0.006;
+
 private:
     void onPrepare (double rate, int maxBlock) override;
     void onReset() noexcept override;
     void processChunk (float* const* ch, int numCh, int n) noexcept override;
+    void runManual (float* const* ch, int numCh, int n) noexcept;
 
-    int pThreshold, pRatio, pAttack, pRelease, pKnee, pMakeup, pListenCut;
+    int pThreshold, pRatio, pAttack, pRelease, pKnee, pMakeup, pListenCut, pAuto;
     ListenCut listen;
     const float* key = nullptr;
-    double env = 0.0, gr = 0.0;
+    double env = 0.0, gr = 0.0;                 // Manual: the peak detector and the gain reduction it glides
+    double ms = 0.0;                            // Auto: the mean of the square of what it listens to
+    double blend = -1.0;                        // 0 Manual, 1 Auto, between while the switch fades over; -1 = take the switch's place at once
+    std::array<double, maxChannels> dc {};      // what the second harmonic adds that is no sound (taken out again)
 };
 
 //==============================================================================

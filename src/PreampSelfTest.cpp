@@ -421,7 +421,7 @@ void runPreampSelfTest (const std::function<void (bool, const juce::String&)>& c
             const auto after = channelOf (api.state(), 1);
             const bool took = std::abs (mixer.setup().channel[1].gainDb - 33.0f * 69.0f / 70.0f) < 0.01f && (bool) after["gainSet"]
                               && ! (bool) after["autoRun"] && after["autoLast"].toString() == "Set" && card->controls[gain1].value == 33
-                              && mixer.actText().contains ("\ngain=32.53\n") && ! mixer.actText().contains ("auto");
+                              && mixer.actText().contains ("\ngain=32.53\n") && ! mixer.actText().replace ("\nauto=", "\n").contains ("auto");      // "auto=" by itself is the channel compressor's Auto switch (28 Dec 2026), not this
             const bool reported = preamps.reportText (mixer.setup()).contains ("Auto Gain on 4")
                                   && preamps.reportText (mixer.setup()).contains ("Auto Gain last: Set (the unit said Success)");
 

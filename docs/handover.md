@@ -456,6 +456,12 @@ component value and the checks against the true analog answer say at once whethe
 `eq-kinds`); the outputs, the mixer's effects and the recording mix still have the curve EQ only. **The footswitch pictures' room:** with these two the 62 pictures
 take 1,648 of the controller's 3,072 shapes; the check asks only that the set fits with a tenth to spare (`docs/switch-screens.md`, "The gear pictures").
 
+**28 Dec 2026: the four compressors, made as the originals** (`docs/effects.md`, "The four compressors against their originals"; `docs/mixer.md`,
+"The compressors, made as the originals"). `mixcomp` is the 1970s VCA unit on its new **Auto** switch and the compressor of before on Manual, **and every
+set-up saved before the switch reads as Manual** (`conform` in `src/Mixer.cpp`: never take that out, it is what keeps Tom's mixes sounding as they did);
+`buscomp` is worked out from the desk unit's circuit (its Auto pairs the two resistors the other way round from the drawing: the guide says why). Owed: Tom's
+ears on all four, his answer on switching his acts' channel compressors to Auto, and whether the Wing's "auto" he remembers is the Auto release.
+
 **28 Dec 2026: the saturator** (`sat`, `docs/effects.md`, "The saturator") took the tape block's place on the outputs. Owed: Tom's ears on every type; its faces are a first pass.
 
 **Where the project stands.** The software is built as far as it can be without Tom's hands. Everything he asked

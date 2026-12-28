@@ -8,20 +8,24 @@ namespace gigrig::fx
 
 namespace
 {
-    // Fixed threshold, in the digital level after Input: a guitar peaking around -20 dBFS sits
-    // just over it with Input at 0, so the first turn of the knob already compresses.
-    constexpr double thresholdDb = -24.0;
-    constexpr double kneeDb = 6.0;
+    /** What each ratio button does. On the original the buttons change more than the ratio: the higher the
+        ratio, the higher the level at which it starts and the sharper it bends there (its manual: "the higher
+        ratios also raise the threshold"). The manual gives no figures for how much, so the steps here are our
+        own reading of its curves (28 Dec 2026). 4 to 1 is exactly as it has been since the first build, because
+        that is the one Tom's sounds use: a guitar peaking around -20 dBFS sits just over its threshold with
+        Input at 0, so the first turn of the knob already compresses. All buttons in is "somewhere between 12
+        and 20 to 1" (the manual again), with the extra bite and the slowed attack below. */
+    struct Curve { double ratio, thresholdDb, kneeDb; };
 
-    double ratioFor (int choice) noexcept
+    Curve curveFor (int choice) noexcept
     {
         switch (choice)
         {
-            case 0:  return 4.0;
-            case 1:  return 8.0;
-            case 2:  return 12.0;
-            case 3:  return 20.0;
-            default: return 30.0;     // all buttons in
+            case 0:  return { 4.0,  -24.0, 6.0 };
+            case 1:  return { 8.0,  -22.5, 5.0 };
+            case 2:  return { 12.0, -21.0, 4.0 };
+            case 3:  return { 20.0, -19.0, 3.0 };
+            default: return { 16.0, -24.0, 6.0 };     // all buttons in
         }
     }
 
@@ -70,8 +74,9 @@ void Comp1176::processChunk (float* const* ch, int numCh, int n) noexcept
     const double rate = sampleRate();
     const int ratioChoice = (int) std::lround (value (pRatio));
     const bool allButtons = ratioChoice >= 4;
-    const double ratio = ratioFor (ratioChoice);
-    const double slope = 1.0 - 1.0 / ratio;
+    const auto curve = curveFor (ratioChoice);
+    const double slope = 1.0 - 1.0 / curve.ratio;
+    const double thresholdDb = curve.thresholdDb, kneeDb = curve.kneeDb;
 
     // "All buttons" famously slows the attack a touch (the first transient pokes through).
     const double attackS = knobToSeconds (value (pAttack), 800.0e-6, 20.0e-6) * (allButtons ? 3.0 : 1.0);
