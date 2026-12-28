@@ -445,6 +445,10 @@ the tube doubler and the analog delay pedal (guitar chains only) are owed, and w
 Tom's ears (every setting is a first guess from a manual), the tape echo's face against a photo of the real machine, and the drum echo's Switch table
 against a real unit.
 
+**28 Dec 2026: the spatial chorus** (`spatialchorus`, `docs/effects.md`, "The spatial chorus"): the studio rack chorus of 1979 for the mixer's
+effect slots, under Mod. Owed: Tom's ears on real speakers (he liked it on his phone, and the face). The pedal chorus left the mixer's list on his word
+the same day (registry word "Kept": still loads, still told `send`). The footswitch pictures' store is full again (1536 of 3072 shapes).
+
 **28 Dec 2026: the saturator** (`sat`, `docs/effects.md`, "The saturator") took the tape block's place on the outputs. Owed: Tom's ears on every type; its faces are a first pass.
 
 **Where the project stands.** The software is built as far as it can be without Tom's hands. Everything he asked
