@@ -313,6 +313,12 @@ knob does). **Not heard by Tom until he says so.** Nothing uses them until one i
 more choice, one of `mixerFxChoices` (**Classic digital** in the Type drop-down): the late-70s studio unit's eight programs, split Bass and
 Mid decay, Treble, Depth, Vintage grit and Freeze. It has Width too. Not heard by Tom until he says so.
 
+**The steel plate reverb** (28 Dec 2026, Tom's ask; [effects.md](effects.md), "The steel plate reverb"): the plate
+rebuilt as a real one (**Steel plate reverb** in the Type drop-down): three plates, a Reverberation Time gauge for each,
+the Input Filter, Width and Balance, Mod, a two-band Equalizer, Pre Delay and Mix. **A fresh rig's FX 1 is this one.**
+The first, simple plate is no longer on the list but every act and song saved with it loads it as it was; to move a
+saved act over, open the slot, pick Steel plate reverb under Type and save the act. Not heard by Tom until he says so.
+
 **Stereo: the Width knob** (second round, 18 Dec 2026, Tom: "Lets do stereo verbs and delays ...
 stereo everywhere except when output channels are in mono"). Each of the two has a **Width**
 knob that starts at **0**, where it is the mono effect exactly as before. Turned up, the hall's
@@ -335,11 +341,17 @@ left (a ping-pong), further apart the higher Width is.
   mono, on one socket or on Out 1 + 2, the recording mix still has every effect's full Width.**
   The other effects in an instrument's chain stay mono (chains are one signal up to the looper and
   the channel strip). **The chorus** (Tom, later the same day: "build a width function into the chorus
-  too") has a Width knob and may be put in a mixer effect slot, under the drop-down's **Mod** heading (its line in
-  `src/effects/Registry.cpp` ends with "Mod"; the one stomp box there, because only there is it heard wide): on a
+  too") has a Width knob and, for one day, could be picked for a mixer effect slot under the drop-down's **Mod**
+  heading (the one stomp box there; no longer offered, see the end of this paragraph): on a
   send its two voices go one to each side. There the mixer tells it, with the text word `send` that is
   never saved, to pass its input whole, so the send is its voices alone; in a chain Width changes nothing
   that is heard and its dry share is as before.
+  **The spatial chorus** (28 Dec 2026, Tom's ask: a rack chorus for the slots; `docs/effects.md`, "The spatial
+  chorus") is the choice under **Mod**: a studio rack unit, stereo by nature, with its own four mode
+  buttons. Every effect under Mod answers the word `send` (the mixer sets it by the heading, not by the effect).
+  **The pedal chorus left the list the same day** (Tom: "the pedal chorus can probably leave the mixer list now
+  that we have the dimension"): its registry word is "Kept", so an act or song saved with it in a slot still
+  loads it and it still sounds as it did there (the mixer still tells it `send`); it stays in Add effect for the chains.
 
 For a developer: chains stay mono. A stereo effect puts the sum of its sides through the chain as
 always and keeps half their difference as a **side signal** (`fx::Effect::side`, `useSide`,

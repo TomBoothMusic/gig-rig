@@ -415,6 +415,33 @@ const stepSlide = (p, value, change, o) =>
     return GR.adjustable (el, o.name || p.label, { text: () => p.choices[v] || '', step: (dir) => pick (v + dir, true) });
 };
 
+/** The spatial chorus's row of five push buttons, as its panel has them: OFF, then 1 to 4. OFF is the effect's own switch (o.on,
+    o.setOn). 1, 2 and 3 push each other out, as on the unit. 4 goes in BESIDE 1 or 2 at the first touch (the old studio trick
+    of pushing two buttons in together) and stands alone at the second. The setting's choices are 1, 2, 3, 4, 1+4, 2+4. */
+const modeButtons = (p, value, change, o) =>
+{
+    const now = clamp (Math.round (value), 0, 5), on = o.on;
+    const base = [0, 1, 2, -1, 0, 1][now], four = now >= 3;          // which of 1 to 3 is in (none for 4 alone), and whether 4 is
+    const pick = (v) => { if (v !== now) change (v, true); if (! on) o.setOn(); };
+    const press = (i) =>
+    {
+        if (i < 0) { if (on) o.setOn(); return; }                     // OFF
+        if (i < 3) return pick (i);                                   // 1, 2 or 3: that one alone
+        pick (! on || four || base === 2 ? 3 : base + 4);             // 4: beside 1 or 2 first, then alone
+    };
+    const key = (i, word, cls) =>
+    {
+        const isIn = i < 0 ? ! on : on && (i < 3 ? base === i && ! (four && base < 0) : four);
+        return h ('div', { class: 'gdim-key ' + cls + (isIn ? ' in' : '') }, h ('span', { text: word }),
+            h ('button', { 'aria-pressed': isIn ? 'true' : 'false', 'aria-label': i < 0 ? 'Off' : 'Mode ' + word, onclick: () => press (i) }));
+    };
+    const el = h ('div', { class: 'gdim' }, h ('div', { class: 'gk-cap', text: o.name || p.label }),
+        h ('div', { class: 'gdim-keys' }, key (-1, 'OFF', 'k-off'), key (0, '1', 'k-ivory'), key (1, '2', 'k-ivory'), key (2, '3', 'k-ivory'), key (3, '4', 'k-grey')));
+    return GR.adjustable (el, o.name || p.label, {
+        text: () => on ? (p.choices[now] || '') : 'Off',
+        step: (dir) => { const v = clamp (now + dir, 0, p.choices.length - 1); if (v !== now) change (v, true); } });
+};
+
 // ---------------------------------------------------------------- the VU meter
 
 /** Where a VU needle sits for a reading in VU (0 VU is about 71% of the way across, as on a real one). */
@@ -532,6 +559,14 @@ const frame = (t) =>
         if (! n.el || ! n.el.isConnected) { if (t - n.seen > 4000) needles.delete (key); return; }
         alive++;
         n.seen = t;
+        if (n.level)
+        {
+            // A column of level lamps (the spatial chorus's OUTPUT LEVEL): up at once, down at 30 dB a second.
+            const db = levelNow (n, t);
+            n.pos = db >= n.pos ? db : Math.max (db, n.pos - dt * 0.03);
+            n.level.forEach ((lamp, i) => { const lit = n.pos >= levelMarks[i] - 0.5; if (lamp.lit !== lit) { lamp.lit = lit; lamp.el.classList.toggle ('lit', lit); } });
+            return;
+        }
         if (n.over)
         {
             // An overload lamp: lit while the effect's own meter reads at or over its mark (0 dB), held a moment so a short peak is seen.
@@ -598,6 +633,35 @@ const ladder = (key, block) =>
     return el;
 };
 
+/** A column of lamps for the level coming out (the spatial chorus's OUTPUT LEVEL window, +5 at the top, -30 at the foot, as its
+    panel prints them). In a chain it reads the effect's own meter (live "fxm", dB against its 0 dB mark); in a mixer effect slot,
+    which has no meter of its own on the page, the slot's level (live "mix.fx", a peak) against the same mark. */
+const levelMarks = [5, 3, 0, -3, -6, -10, -13, -16, -20, -30];
+const levelWords = ['+5', '', '0 dB', '', '', '-10', '', '', '-20', '-30'];
+const levelZero = 0.25;         // SpatialChorus::meterZero
+const levelNow = (n, t) =>
+{
+    if (! n.block.on) return -100;
+    if (GR.demo) return pretendLevel (t, n.seed) + 14;
+    const l = GR.live || {};
+    if (n.chain >= 0) { const m = ((l.fxm || [])[n.chain] || [])[n.slot]; return typeof m === 'number' ? m : -100; }
+    if (n.mixfx >= 0) { const pk = l.mix && l.mix.fx ? l.mix.fx[n.mixfx] : 0; return pk > 0 ? 20 * Math.log10 (pk / levelZero) : -100; }
+    return -100;
+};
+const levelColumn = (key, block) =>
+{
+    const fx = /^fx(\d+)\.(\d+)/.exec (key), mfx = /^mfx(\d+)\./.exec (key);
+    const lamps = levelMarks.map (() => ({ el: h ('i'), lit: false }));
+    const el = h ('div', { class: 'gdl' + (block.on ? '' : ' dark') },
+        h ('div', { class: 'gdl-win' }, lamps.map ((x) => x.el)),
+        h ('div', { class: 'gdl-scale' }, levelWords.map ((w) => w ? h ('span', { text: w }) : h ('span', { class: 'tri' }))));
+    const n = needles.get (key + '.level') || { pos: -100, vel: 0, gr: 0, seed: needles.size, off: false };
+    Object.assign (n, { el, level: lamps, look: 'level', block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : -1, mixfx: mfx ? Number (mfx[1]) : -1, channel: -1, output: -1, seen: performance.now() });
+    needles.set (key + '.level', n);
+    startNeedles();
+    return el;
+};
+
 // ---------------------------------------------------------------- the faces
 
 // One entry per effect type. A face is:
@@ -630,6 +694,7 @@ const ROW = (...kids) => ({ box: 'row', kids });
 const COL = (...kids) => ({ box: 'col', kids });
 const BOX = (cls, ...kids) => ({ box: cls, kids });
 const VU = (look, words, more) => Object.assign ({ vu: look, words }, more || {});   // more: { rest: true } for a meter that is only lit (the effect has no reading for it)
+const LEVEL = { level: true };        // a column of lamps for the level coming out (the spatial chorus)
 const LADDER = { ladder: true };      // a row of lamps for how far a limiter is turning down (live "olim" for an output's limiter)
 const PWR = (how, text) => ({ power: how, text });
 const GAUGE = (id, words, marks) => ({ gauge: id, words, marks });
@@ -971,6 +1036,15 @@ const FACES =
                                     X ('sec', 'B'), ROW (K ('delayb', 'M', 'Delay B'), K ('decayb', 'M', 'Decay B'), K ('panb', 'M', 'Pan B', { marks: [{ f: 0, t: 'L' }, { f: 0.5, t: 'C' }, { f: 1, t: 'R' }] }), K ('volb', 'M', 'Echo Volume B'))),
                         BOX ('dsec', ROW (K ('hpf', 'M', 'HP Filter'), K ('treble', 'M', 'Treble'), K ('bass', 'M', 'Bass')), ROW (K ('coils', 'S', 'Coils', { w: 'btns' }), K ('color', 'S', 'Color', { w: 'btns' })))],
                        [BOX ('plus', K ('follow', 'S', 'Sync', { w: 'lit' }), K ('diva', 'S', 'Div A', { w: 'lcd' }), K ('divb', 'S', 'Div B', { w: 'lcd' }), K ('mix', 'S', 'Mix'))]] },
+    // The studio rack chorus (28 Dec 2026): the unit's own panel, left to right between its white lines: BYPASS, the five DIMENSION
+    // MODE buttons with the effect lamp and the REMOTE socket under them, OUTPUT LEVEL, then the name and POWER. It has no knobs
+    // at all. Mix and Width are ours, on the plain strip under it.
+    spatialchorus: { kind: 'rack', cls: 'f-dim', knob: 'flat', title: 'SPATIAL CHORUS', sub: 'stereo', m: { k: 'rack', n: [], win: 'leds', btns: 5 },
+                     lay: [[BOX ('dimby', X ('dimhead', 'Bypass'), PWR ('dimbypass')),
+                            BOX ('dimmode', K ('mode', 'S', 'Dimension Mode', { w: 'dim' }), X ('dimlamp'), X ('dimjack', 'Remote')),
+                            BOX ('dimlev', X ('dimhead', 'Output Level'), LEVEL),
+                            BOX ('dimname', BRAND, NAME, X ('dimpower', 'Power'))]],
+                     add: [K ('mix', 'M', 'Mix'), K ('width', 'M', 'Width')] },
     // The deluxe analog delay (28 Dec 2026): the wide brushed-steel box, five black knobs in the pedal's own order, the
     // chorus / vibrato switch at the top right, laid out from Tom's photo of the pedal he remembers (28 Dec 2026): a black panel cut on
     // the slant with the name, Level and Blend across the top, Feedback and Delay down the right, Chorus-Vibrato at the foot of the panel.
@@ -1184,6 +1258,7 @@ const buildFace = (key, block, o, type, f) =>
         const w = widgetFor (p, spec), opts = { name: spec.n === '' ? ' ' : (spec.n || p.label), size: spec.s || 'M', style: spec.style || f.knob, marks: spec.marks, cls: spec.cls, ends: spec.ends, short: spec.short,
                                                 show: spec.show, col: spec.col, cap: spec.cap, pick: spec.pick, ring: spec.ring, red: spec.red, say: spec.say, print: spec.print, dim: spec.dim ? spec.dim (val) : false };
         if (spec.alt && spec.alt.when (val)) { opts.name = spec.alt.n; opts.textOf = spec.alt.text; }
+        if (w === 'dim' && p.choices)    return modeButtons (p, val (p.id), set (p.id), Object.assign (opts, { on, setOn }));
         if (w === 'btns' && p.choices)   return buttons (p, val (p.id), set (p.id), opts);
         if (w === 'rot' && p.choices)    return rotary (p, val (p.id), set (p.id), opts);
         if (w === 'lit')                 return litButton (p, val (p.id), set (p.id), opts);
@@ -1226,6 +1301,9 @@ const buildFace = (key, block, o, type, f) =>
             return h ('div', { class: 'gt gf-pbat' }, h ('i', { class: 'gf-jewel-lamp' + (on ? ' lit' : '') }),
                 h ('button', Object.assign ({ class: 'gt-sw' + (on ? ' up' : '') }, sw), h ('span', { class: 'gt-end hi', text: 'On' }), h ('i', { class: 'gt-bat' }), h ('span', { class: 'gt-end', text: 'Off' })),
                 h ('div', { class: 'gk-cap', text: 'Power' }));
+        if (how === 'dimbypass')   // the spatial chorus's BYPASS: a black push switch, in = bypass on = the effect off
+            return h ('div', { class: 'gdim-push' + (on ? '' : ' in') }, h ('div', { class: 'gdim-marks' }, h ('span', { text: 'ON' }), h ('span', { text: 'OFF' })),
+                h ('button', { role: 'switch', 'aria-checked': on ? 'false' : 'true', 'aria-label': 'Bypass', onclick: setOn }));
         if (how === 'lit')         // a push button that lights
             return h ('div', { class: 'gb glit' }, h ('button', Object.assign ({ class: 'glit-btn big' + (on ? ' on' : '') }, sw), text || 'IN'));
         if (how === 'foot')        // a small footswitch under its lamp
@@ -1241,6 +1319,7 @@ const buildFace = (key, block, o, type, f) =>
         if (n.box) return h ('div', { class: 'gl gl-' + n.box }, n.kids.map (node));
         if (n.vu) return h ('div', { class: 'gf-side' }, meter (key, block, n.vu, n.words, n.rest));
         if (n.ladder) return h ('div', { class: 'gf-side' }, ladder (key, block));
+        if (n.level) return levelColumn (key, block);
         if (n.title) { if (n.part === 'brand') { placed.brand = true; return words ('', 'brand'); } placed.title = true; return words ('', n.part); }
         if (n.power) { placed.power = true; return power (n.power, n.text); }
         if (n.led) { placed.led = true; return lamp(); }
@@ -1257,6 +1336,11 @@ const buildFace = (key, block, o, type, f) =>
         if (n.deco === 'meterbtns')   // the meter's three push buttons; the meter always shows the gain change, so that one stays in
             return h ('div', { class: 'gx-meterbtns' }, h ('div', { class: 'gx-mb-row' }, ['Input', 'Output', 'Gain Change'].map ((t, i) =>
                 h ('div', { class: 'gx-mb' }, h ('span', { text: t }), h ('i', { class: i === 2 ? 'in' : '' })))), h ('div', { class: 'gx-mb-cap', text: 'Meter' }));
+        if (n.deco === 'dimlamp') return h ('i', { class: 'gx-dimlamp' + (on ? ' lit' : '') });      // the effect lamp under the mode buttons
+        if (n.deco === 'dimjack') return h ('div', { class: 'gx gx-dimjack', 'aria-hidden': 'true' }, h ('span', { text: n.text || '' }), h ('i'));   // the REMOTE socket: only a picture
+        if (n.deco === 'dimpower')      // the power lamp and switch: only a picture (the rig is on)
+            return h ('div', { class: 'gx-dimpower', 'aria-hidden': 'true' }, h ('i', { class: 'gx-dimlamp lit' }), h ('span', { class: 'gx', text: n.text || '' }),
+                h ('div', { class: 'gdim-push in' }, h ('b'), h ('div', { class: 'gdim-marks' }, h ('span', { text: 'ON' }), h ('span', { text: 'OFF' }))));
         if (n.deco === 'valve') return h ('div', { class: 'gf-valve' + (on ? ' lit' : '') }, h ('i'));
         if (n.deco === 'horseman') return h ('div', { class: 'gx gx-horseman', 'aria-hidden': 'true' }, horseman());
         if (n.deco === 'dlxover')      // the pedal's OverLoad lamp, lit by the effect's own meter

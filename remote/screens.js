@@ -308,6 +308,7 @@ const icons = {
     tape:     '<circle cx="7" cy="12" r="4"/><circle cx="17" cy="12" r="4"/><path d="M7 16h10"/>',
     sat:      '<path d="M2 12c3 0 4-7 6-7s2 14 4 14 3-14 5-14 2 7 5 7"/>',
     delay:    '<path d="M4 20V4M10 20V8M15 20v-8M19 20v-5"/>',
+    chorus:   '<path d="M2 9c3-5 6-5 10 0s7 5 10 0M2 15c3 5 6 5 10 0s7-5 10 0"/>',
     reverb:   '<path d="M5 8a6 6 0 0 1 0 8M10 5a10 10 0 0 1 0 14M15 2a14 14 0 0 1 0 20"/>',
     sends:    '<path d="M3 12h8M11 12l8-7M11 12h10M11 12l8 7"/>',
     level:    '<path d="M12 3v18"/><rect x="7" y="8" width="10" height="5" rx="1"/>',
@@ -316,7 +317,7 @@ const icons = {
 
 const typeIcon = { gate: 'gate', enhancer: 'enhancer', warmth: 'warmth', mixeq: 'eq', peq: 'eq', eq: 'eq', mixcomp: 'comp', comp: 'comp', la2a: 'comp', buscomp: 'comp',
                    limiter: 'limiter', notches: 'notch', tape: 'tape', sat: 'sat', linedelay: 'delay', digitaldelay: 'delay', tapedelay: 'delay', analogdelay: 'delay',
-                   plate: 'reverb', room: 'reverb', spring: 'reverb', hall: 'reverb', studiodelay: 'delay', classicverb: 'reverb', dyndelay: 'delay', tapeecho: 'delay', delayproc: 'delay', drumecho: 'delay', tubedelay: 'delay', deluxedelay: 'delay' };
+                   plate: 'reverb', room: 'reverb', spring: 'reverb', hall: 'reverb', studiodelay: 'delay', classicverb: 'reverb', dyndelay: 'delay', tapeecho: 'delay', delayproc: 'delay', drumecho: 'delay', tubedelay: 'delay', chorus: 'chorus', spatialchorus: 'chorus', deluxedelay: 'delay' };
 
 const icon = (name) =>
 {
@@ -439,7 +440,7 @@ const pedalLook = {
     eq: { k: 'sliders', c: '#c9d2d8' }, gate: { k: 'stomp', c: '#e4e6e4' },
     bd: { k: 'stomp', c: '#2f6fd0' }, klon: { k: 'stomp', c: '#b89b4a' }, ts: { k: 'stomp', c: '#3fa35a' }, marshall: { k: 'stomp', c: '#d9b24a' },
     fuzz: { k: 'stomp', c: '#b23a2e' }, boost: { k: 'stomp', c: '#e6e6e2' }, bass9: { k: 'stomp', c: '#c4c8cc' }, chordbass: { k: 'stomp', c: '#c4c8cc' }, noisesnare: { k: 'stomp', c: '#cfd3d6' },
-    hall: { k: 'rack', c: '#1d2a44' }, studiodelay: { k: 'rack', c: '#2b2d31' }, classicverb: { k: 'rack', c: '#d9d4c6' }, dyndelay: { k: 'rack', c: '#131416' }, tapeecho: { k: 'rack', c: '#2f6a35' }, delayproc: { k: 'rack', c: '#101216' }, drumecho: { k: 'rack', c: '#c9a24a' }, tubedelay: { k: 'rack', c: '#3c4a5a' }, deluxedelay: { k: 'stomp', c: '#b9bcc0' },
+    hall: { k: 'rack', c: '#1d2a44' }, studiodelay: { k: 'rack', c: '#2b2d31' }, classicverb: { k: 'rack', c: '#d9d4c6' }, dyndelay: { k: 'rack', c: '#131416' }, tapeecho: { k: 'rack', c: '#2f6a35' }, delayproc: { k: 'rack', c: '#101216' }, drumecho: { k: 'rack', c: '#c9a24a' }, tubedelay: { k: 'rack', c: '#3c4a5a' }, spatialchorus: { k: 'rack', c: '#0e0e10' }, deluxedelay: { k: 'stomp', c: '#b9bcc0' },
     amp: { k: 'amp', c: '#20201f' },
     wah: { k: 'rocker', c: '#1b1b1d' }, whammy: { k: 'rocker', c: '#b3202a' }, volume: { k: 'rocker', c: '#5a6068' },
     flanger: { k: 'stomp', c: '#7d4bc2' }, chorus: { k: 'stomp', c: '#5db6e8' }, vibrato: { k: 'stomp', c: '#2aa39a' }, univibe: { k: 'stomp', c: '#3b3f46' },

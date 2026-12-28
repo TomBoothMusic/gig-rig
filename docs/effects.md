@@ -101,6 +101,8 @@ input socket --> chain (effect 1 -> effect 2 -> ...) --> chain level --> Listen 
    not a stomp box: Tom keeps those in the chains, and the spring's word is `"Kept"`, still loaded but not offered). That
    word alone puts it in the **Type** drop-down of the mixer's four effect slots, under that heading (`docs/mixer.md`, "The
    effect slots"). Such an effect must give only its wet sound with `mix` at 100: the mixer's own check then runs on it.
+   A studio modulation unit ends its line with `"Mod"` (the spatial chorus; the pedal chorus was there for a day and is now `"Kept"`): it must also answer the mixer's
+   never-saved text word `send` by passing its input whole, so a send carries its voices alone.
 3. In `CMakeLists.txt`: add `src/effects/<id>/<Name>.cpp` under the effects list.
 4. Build and run the self-test (see the README, "For developers"). Every standard check
    runs on the new effect automatically: no broken numbers on silence, noise, a sweep and
@@ -941,6 +943,90 @@ Width's sides sum to the mono reverb to the last sample; everything at full stay
 test sounds through it, their responses compared with this one's, program by program. Until then it is tuned by the
 manual's descriptions and on Tom's own takes.
 
+## The steel plate reverb (28 December 2026)
+
+Tom's ask (28 Dec 2026): rebuild the mixer's plate "as closely as possible" as the famous studio reverb plate of 1957,
+from the original's documents, the best plug-in copy and open-source work, with a face exactly like it. **Not heard
+by Tom until he says so.** Effect id `steelplate` (`src/effects/steelplate/`); no maker's name or model number anywhere
+in the repository: Tom's real name for it goes in his own `Gear names.txt`.
+
+**What the real thing is.** A sheet of steel two metres by one and half a millimetre thick, hung under tension in a
+frame. A driver shakes it, two pickups (left and right) hear it, and a damping pad moved closer to the sheet shortens
+the ring from about 5 seconds to under 1. Highs travel faster through steel than lows, so a click arrives as a short
+downward "chirp" and the sound is dense from the first instant: that, and no early echoes, is the plate sound.
+
+**How this one is built** (three parts, each from public knowledge):
+
+1. **The start is the sheet itself.** `tools/make_plate_onset.py` works out the first 60 ms of the sheet's answer to a
+   click from the textbook equation of a thin tensioned steel sheet (about 29,000 resonances below 22 kHz, for the
+   driver's and each pickup's place on it), and writes it as a table, `src/effects/steelplate/PlateOnset.h` (**never
+   edit it by hand: run the tool**; `--check` prints the finished reverb against the worked-out sheet). The effect plays
+   the table with a quick block-by-block convolution (32 samples, no added delay: the sheet's own travel time covers it).
+2. **The tail is a ring of 32 delay lines** fed from the start, each with its own loss by pitch. The well-known
+   plug-in copies are built the same way (their makers published the method in 2009): a short true start, then a
+   cheaper tail that matches it in level and decay where they join.
+3. **How long each pitch rings is measured, not guessed.** Fifteen freely licensed recordings of a real plate at
+   different damper settings were measured band by band; the plate's own loss and the damper's fit a simple curve
+   (the numbers are in the tool). **The recordings are not in the repository and are never played**: they were the
+   measuring stick only. Reverberation Time is the time at 500 Hz, as on the original's gauge; the lows ring longer
+   and the highs die sooner, as on the plate (at 4.5 s: about 11 s at 125 Hz, 1 s at 8 kHz).
+
+Above a rig rate of 88 kHz the reverb itself works at half the rate (a plate has nothing above 20 kHz); the dry
+sound is never touched and nothing is delayed. It uses about 3% of a block (budget 8%).
+
+**The plug-in copy's manual is the guide** (Tom, 27 Dec 2026: an emulation uses the original's words). The hardware
+had one control, the damper's remote; every other control here is the well-known plug-in copy's, under its own name
+and range, so that manual explains ours (its address is in the project's notes, not here).
+
+**The controls** (ids in brackets: never rename, only add at the end):
+
+- **Plate Select** (`plate`): A, B or C, three different plates: A the brightest, B in between (where it starts),
+  C the darkest. Each has its own pickups' places and tone. A change fades the sound going in, lets the old plate ring
+  for a moment, swaps and fades back: no click (a check).
+- **Reverberation Time** (`timea`, `timeb`, `timec`): one gauge per plate, 0.5 to 5.5 seconds, each remembered, so
+  three plates can be set up and switched between. The **-** and **+** under a gauge move it a tenth of a second.
+  They start at 1.5, 2.0 and 3.0 s.
+- **Input Filter** (`filter`): what goes into the plate. Off; a 12 dB an octave low cut at 90, 125, 160, 250, 270 or
+  350 Hz (the red figures); or a gentle shelf at 80 Hz of -4, -10 or -16 dB (the black figures).
+- **Width** (`width`, 0 to 100 %): 100 = the two pickups as they are (where it starts), 0 = mono. **Balance**
+  (`balance`): leans the reverb left or right. Both only on a stereo output; **a mono output plays the same sound at
+  any Width or Balance** (the side signal, as on every other effect with a Width).
+- **Mod**: **Rate** (`rate`, 0.01 to 1 Hz) and **Depth** (`depth`, 0 to 10 cents): a slow drift of pitch in the tail.
+  A real plate has none, so Depth starts at 0.
+- **Equalizer** (`eq`, Out or In): two shelves on the reverb only. **LF** (`lofreq`, 20 Hz to 2 kHz) with its
+  **Gain** (`logain`, -12 to +12 dB), and **HF** (`hifreq`, 200 Hz to 20 kHz) with its **Gain** (`higain`).
+- **Pre Delay** (`predelay`, 0 to 250 ms; glides, never clicks) and **Mix** (`reverb`, 0 to 100 %): the reverb's
+  level. In a mixer slot the dry sound is never in it (the send is the wet sound alone), which is what the panel's
+  Wet Solo tag says; in a chain the dry sound always passes untouched and Mix is how much reverb joins it. Mix 100 is
+  as loud as what goes in (for a steady sound at 2 seconds); it starts at 50.
+
+**The first, simple plate is kept.** Effect `plate` (a ring of delays with a Tone knob) still loads from every act,
+song and preset that names it, with its own settings and its own sound, but the mixer's Type list no longer offers it
+(its line in the effects list ends "Kept"). **A fresh rig's FX 1 is the steel plate.** The in-ear channels' own small
+reverb is still the simple one. Tom's saved acts keep the simple plate in their slot until he picks **Steel plate
+reverb** in the slot's Type list.
+
+**Its checks** (`SteelPlateChecks.cpp`, eleven besides the standard ones; one effect alone:
+`GIGRIG_SELFTEST_ONLY=effects GIGRIG_EFFECT=steelplate`): the first 29 ms of a click are the table to the last digit;
+nothing before the sheet's travel time, and the highs before the lows; Reverberation Time holds at 500 Hz on all three
+plates; every pitch from 125 Hz to 8 kHz dies as the measured plate does at 1 s and 4.5 s; the level falls in a
+straight line where the start hands over to the tail (within 3 dB); Mix 100 is level with what goes in and Mix 0 is
+silent; no side signal at Width 0, the two sides unlike each other, the two together the mono sound; A brighter than B
+brighter than C; a plate change makes no click; the filter, the Equalizer, Mod and Pre Delay each do what they say;
+and the same plate at 44.1, 48 and 96 kHz.
+
+**The face** (`steelplate` in `remote/gear.js`, block "The steel plate reverb" in `remote/app.css`): the plug-in
+copy's panel part for part, from Tom's photo of it, compared against the photo three times. Every control on it is the
+panel's own, so there is no strip under it. Three small departures, on purpose: each knob's figure is shown live where
+the panel prints the figure at twelve o'clock; the gauge of the plate in use is lit and the other two are a shade
+darker; and the seconds are shown in small figures under each gauge's buttons. The meter is lit but its needle rests
+(the rig keeps no reading for it yet).
+
+**Guesses, for Tom's ears or a real plate to settle:** where each plate's pickups sit and how bright A and C are
+against B (B's tone is the measured one, A and C are set either side of it); the damper's curve below 0.8 s and above
+4 s (the recordings covered 0.8 to 4.2 s); the lows in the first 100 ms on plate B are a few dB under the worked-out
+sheet at 125 Hz.
+
 ## The delays from Tom's table (28 December 2026)
 
 Tom's table of classic studio delays, 28 Dec 2026. His rules for choosing: **one of each type** (clean digital, digital with
@@ -1181,6 +1267,81 @@ the sound thread, inside one block. So every effect's reset is timed by the stan
 of one block (96 kHz, 64 samples). The delay processor's first reset cleared about 8 MB and took nearly half a block;
 it now clears nothing (every sample written before the reset reads as silence). **A new long delay must not clear
 megabytes in `onReset`.**
+
+## The spatial chorus (28 December 2026)
+
+Tom's ask (27 Dec 2026): a rack chorus for the mixer's effect slots, to put on a song at a time, copied as closely as
+we can from the original. Effect `spatialchorus` (`src/effects/spatialchorus/`) is the studio rack chorus of 1979 with
+four push buttons and no knobs. It is in a mixer slot's Type list under **Mod** and in Add effect for the chains.
+**Not heard by Tom until he says so.** No maker's name or model number is in the repository: Tom's `Gear names.txt`
+names it on his screens.
+
+Built from the unit's own service notes (the circuit diagram, read part by part, and the adjustment table), with the
+manual of its best-known plug-in copy as a second opinion. The links are in the project's memory, not here, because
+their addresses hold the maker's name.
+
+**How the unit works, and so how this does.** Two short delays on analog delay chips, one for each side. A slow
+triangle sweeps one delay longer while it sweeps the other shorter, so the two sides drift against each other. That is
+why it widens a sound without the wobble of an ordinary chorus.
+
+| Dimension Mode | Delay sweep | One sweep takes | The cross-mix (below) |
+|---|---|---|---|
+| **1** | 8 to 12 ms | 4 s | 0.31 |
+| **2** | 5 to 10 ms | 4 s | 0.31 |
+| **3** | 6 to 9 ms | 2 s | 0.31 |
+| **4** | 6 to 9 ms | 2 s | 0.99 |
+| **1+4**, **2+4** | as 1, as 2 | 4 s | 0.99 |
+
+The sweep moves the chip's clock, not the delay, so the delay spends longer near its long end (the sum in
+`SpatialChorus::delayAt`), as on the unit.
+
+**The output mix**, from the diagram's resistors. Each side plays the dry sound, the OTHER side's delay whole, and its
+OWN delay upside down with its lows taken out (482 Hz), at the cross-mix level in the table. So in mode 4, above about
+500 Hz, the two delays all but cancel when the sides are added (a mono speaker hears almost only the dry sound) and
+double when they are heard apart: wide in stereo, clean in mono. The dry sound gets a little bass back (+1.7 dB at
+the bottom) and the whole output is 3.25 dB down with the effect on, so on and off are about as loud.
+
+**The noise reducer round each chip** is copied too, because it shapes the sound: the lows are turned down going in
+and back up coming out, a compressor halves the dynamic range before the chip and an expander doubles it after, both
+with a 2.2 ms ear, and steep filters hold the delayed sound to about 9 kHz.
+
+**The controls.** On the face, as on the unit: **Bypass** (the effect's on and off), **Dimension Mode** (OFF, 1, 2,
+3, 4: OFF is also the effect's on and off; a touch on 4 while 1 or 2 is in pushes it in beside that one, a second
+touch leaves 4 alone), the red effect lamp, and **Output Level** (ten lamps, +5 to -30). The Remote socket and the
+Power switch are drawn and do nothing. On the plain strip under the face, ours: **Mix** (100 is the unit's own
+balance) and **Width** (10 is the unit's own stereo, 0 the two sides as one).
+
+**In a mixer slot and in a chain.** A chain is one signal, so in a chain it is heard as its two sides added together
+(still a gentle chorus in modes 1 to 3; mode 4 is nearly the dry sound there, as on the unit in mono). Only a mixer
+slot plays it wide. There the mixer tells it, with the never-saved text word `send`, to pass its input whole, so the
+send carries the delays alone at the level they have beside a dry sound at full level. **Every effect whose registry
+word is "Mod" must answer `send`** (`Mixer.cpp` sets it by the word, and on the pedal chorus by its id, now that its word is "Kept").
+
+**Guesses, for Tom's ears or a real unit to settle:**
+
+- The last filter after each chip: one of its stages could not be read off the diagram. It is taken as flat to 8 kHz,
+  1.6 dB down at 9 kHz and 17 dB down at 12 kHz (before the expander doubles that).
+- How loud the chip runs inside the noise reducer (how soon it saturates). Taken so an ordinary level is clean (third
+  harmonic about 80 dB under a 1 kHz note) and only a very hot one thickens.
+- 1+4 and 2+4 are taken as that mode's sweep with button 4's cross-mix. 3+4 is left out, because nothing we found
+  says it differs from 4 alone; it can be added at the end of the list later.
+- Which side takes which delay, and the unit's INPUT MODE switch on the back (taken as MONO: one signal in).
+- No hiss is added. The real unit has a little.
+- On a send the dry sound's bass lift is left out (a send has no dry path).
+- The level lamps' unmarked steps are taken as +3, -3, -6, -13 and -16, and 0 dB as a peak of a quarter of full scale.
+
+**Its own checks** (`SpatialChorusChecks.cpp`, 14): every mode's sweep timed on each side with noise bursts (its ends
+within 0.3 ms of the table, its period, and the two sides opposite at every moment); button 4 against button 3 by the
+resistors' sums; the dry sound's level and bass lift; a send carrying the delays alone and Mix 0 untouched; the noise
+reducer leaving the level alone over 40 dB, its distortion and its top end; Width (0 makes no side signal, and the two
+sides together are the same to the last sample at any Width); a change of mode with no click; the meter; and a
+strummed guitar. About 0.8% of a block at 96 kHz.
+
+Ids `mode`, `mix`, `width`: never rename. The modes only add at the end.
+
+**The footswitch pictures' store was full**, so two older pictures were thinned to make room for this one: the plain
+analog delay's sparkle (11 flecks, was 12) and the plain studio delay's faders (four, was six). The store is again at
+exactly half the controller's room (1536 of 3072 shapes): the next new picture needs the same.
 
 ## Split and Join: a DI side and an amp side (27 December 2026)
 

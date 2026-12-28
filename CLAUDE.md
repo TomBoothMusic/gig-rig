@@ -274,7 +274,7 @@ is one tab that turns its page (FX 1/2): never add a tab or a row there** (Tom: 
 **The effect slots** (Tom, 28 Dec 2026; `docs/mixer.md`, "The effect slots"; **not seen by Tom until he says so**): the mixer effects belong to no job.
 A fresh rig names them FX 1 to FX 4 with a flat EQ in front; `MixFxSetup::name` and `colour` are Tom's own (the act's: `[fx N]` keys `name=`, `colour=`, never
 rename; orders `mix.name` with `f`, `mix.fx` key `colour`; **looks only, a check**). **What a slot may hold is every effect whose line in
-`src/effects/Registry.cpp` ends with "Reverb" or "Delay"** (or "Mod": the chorus, 27 Dec 2026, for its Width, which only a mixer slot plays wide; the mixer sets its never-saved text `send` so a send is its voices alone) (`EffectType::mixerSlot`; `mixerFxChoices()` and the page's Type drop-down, `GR.mixFxGroups`, both read
+`src/effects/Registry.cpp` ends with "Reverb" or "Delay"** (or "Mod": the rack chorus, `spatialchorus`; the pedal chorus was there for a day, 27 Dec 2026, and is "Kept" since Tom's word of 28 Dec; the mixer sets the never-saved text `send` on both so a send is the voices alone) (`EffectType::mixerSlot`; `mixerFxChoices()` and the page's Type drop-down, `GR.mixFxGroups`, both read
 it: a new reverb or delay touches neither; **studio gear only, no stomp boxes** (Tom); the spring's word is "Kept", not offered but still loaded from older
 acts and songs: take one off the list that way, never by removing its word). **A song file's name for a slot must keep finding it:** `mixerEffectFromWords` tries the slots' names now, then
 `fx N`, then the four names they had before that day (`oldNames`, on Tom's disk: never take one out), and the rig writes `fx N`.
@@ -567,6 +567,14 @@ Diff, Mode Enh, Decay Opt (the manual's Decay Optimization: shorter tail while p
 model number in the repository**. One of `mixerFxChoices` (in the slots' Type drop-down as Classic digital). Programs only add at the end; ids never rename. The `room`
 reverb's sound is untouched; only its face changed (the cream remote is the classic one's now).
 
+**The steel plate reverb** (28 Dec 2026, Tom: the plate rebuilt as closely as possible as the real one; `docs/effects.md`, "The steel plate reverb"; **not heard
+by Tom until he says so**): effect `steelplate` (`src/effects/steelplate/`): the first 60 ms are the steel sheet itself, worked out by `tools/make_plate_onset.py`
+into `PlateOnset.h` (**never edit it by hand**) and played by a short convolution, the tail a ring of 32 delay lines whose loss by pitch is measured from a real
+plate (those recordings are never in the repository). Controls are the well-known plug-in copy's own: Plate Select A/B/C, a Reverberation Time for each, Input Filter,
+Width, Balance, Mod, Equalizer, Pre Delay, Mix (0 to 100). **The first plate (`plate`) is "Kept": it still loads from every act, song and preset, sounding as it did;
+a fresh rig's FX 1 is the steel plate; the in-ear reverb is still the simple one.** A mono output plays the same at any Width or Balance (checks). No maker's name or
+model number in the repository. Ids: never rename, only add at the end. Its face is the panel from Tom's photo, with no strip under it.
+
 **The delays from Tom's table** (28 Dec 2026; `docs/effects.md`, "The delays from Tom's table"; **none heard by Tom until he says so**): one well-known
 unit of each type, each built from the original's manual with its own control names; studio gear for the mixer, a stomp box only in a guitar chain (Tom's
 rule). No maker's name or model number in the repository. Built so far: **`dyndelay`**, the 1980s studio rack delay (`src/effects/dyndelay/`): one clean
@@ -588,6 +596,12 @@ colour (Color, Coils), Decay that can never run away. **Pan is the side signal: 
 **`deluxedelay`**, the late-1970s analog delay pedal with chorus and vibrato (`src/effects/deluxedelay/`): **chains only, no mixer word on its registry line.**
 **A reset may run on the sound thread** (`Chain::resetEach`): the standard checks time every effect's reset (under 30% of a block), so `onReset` never clears megabytes (`delayproc` keeps `silentBefore` instead).
 `GIGRIG_EFFECT=<id>` with `GIGRIG_SELFTEST_ONLY=effects` runs one effect's checks alone.
+**The spatial chorus** (28 Dec 2026, Tom's ask: a rack chorus for the mixer's slots; `docs/effects.md`, "The spatial chorus"; **not heard by Tom until he says so**):
+effect `spatialchorus` (`src/effects/spatialchorus/`), the studio rack chorus of 1979 with four mode buttons and no knobs, built from the unit's service notes: two
+delays swept opposite ways (the table of sweeps and the output mix's resistor sums are held by its checks), each inside its noise reducer. Under **Mod** in the slots'
+Type list; **every "Mod" effect answers the mixer's text word `send`** (`Mixer.cpp` sets it by the word). **The pedal `chorus` left the mixer's list the same day** (Tom; word "Kept", still loaded and still told `send`). The face is the unit's own (keys, level lamps; `modeButtons`,
+`levelColumn` in `remote/gear.js`), Mix and Width on the strip. **No maker's name or model number in the repository.** Ids `mode`, `mix`, `width`: never rename; modes
+only add at the end (3+4 was left out). **The footswitch pictures' store is full** (1536 of 3072 shapes): a new picture needs older ones thinned.
 **The saturator** (28 Dec 2026, Tom: one effect with many kinds of saturation, not one copied box; `docs/effects.md`, "The saturator"; **not heard by Tom until he says so**):
 effect `sat` (`src/effects/sat/`), up to three bands (`bands`, `xlo`, `xhi`), each with a Type (Tape, Tube, Trans, Solid, Diode, Master, Fold: **only add at the end**) and three
 flavours, Drive, Tone, Low Cut + Thump, High Cut + Steep, Dyn, Mix, Out; Punish, Auto, Output for the unit. **It took `tape`'s place on every output** (`outTape` is its slot;

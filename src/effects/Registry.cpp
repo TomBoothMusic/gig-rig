@@ -37,6 +37,7 @@
 #include "drumecho/DrumEcho.h"
 #include "tubedelay/TubeDelay.h"
 #include "deluxedelay/DeluxeDelay.h"
+#include "spatialchorus/SpatialChorus.h"
 #include "univibe/UniVibe.h"
 #include "bluesdriver/BluesDriver.h"
 #include "boost/CleanBoost.h"
@@ -74,6 +75,7 @@ void delayProcessorChecks (const Check&);
 void drumEchoChecks (const Check&);
 void tubeDelayChecks (const Check&);
 void deluxeDelayChecks (const Check&);
+void spatialChorusChecks (const Check&);
 void tremoloChecks (const Check&);
 void springChecks (const Check&);
 void modulationChecks (const std::string& id, const Check&);
@@ -133,7 +135,7 @@ const std::vector<EffectType>& effectTypes()
         { "vibrato",      "Vibrato",               "Modulation", "True pitch vibrato (VB-2 style): only the wobbled sound comes out.",
           [] { return std::make_unique<Vibrato>(); }, [] (const Check& c) { modulationChecks ("vibrato", c); } },
         { "chorus",       "Chorus",                "Modulation", "Analog-style chorus (CE-2): two swept, slightly dark copies with the dry guitar.",
-          [] { return std::make_unique<Chorus>(); }, [] (const Check& c) { modulationChecks ("chorus", c); }, "Mod" },      // also a mixer effect slot, under Mod, for its Width (27 Dec 2026)
+          [] { return std::make_unique<Chorus>(); }, [] (const Check& c) { modulationChecks ("chorus", c); }, "Kept" },     // a mixer slot's choice for one day (27 Dec 2026); the rack chorus took its place there (Tom, 28 Dec): still loaded, not offered
         { "flanger",      "Flanger",               "Modulation", "Jet-plane sweep (BF-2 style): a very short swept copy fed back on itself. For the vocal in Come As You Are, or a guitar.",
           [] { return std::make_unique<Flanger>(); }, [] (const Check& c) { sweepChecks ("flanger", c); } },
         { "univibe",      "Uni-Vibe",              "Modulation", "The swirling, throbbing phase sound of a Uni-Vibe (rotary-speaker style), with its lopsided lamp pulse. Chorus or Vibrato.",
@@ -196,6 +198,9 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<TubeDelay>(); }, tubeDelayChecks, "Delay" },
         { "deluxedelay", "Analog delay, deluxe", "Time", "The big analog delay pedal of the late 1970s with its chorus and vibrato: warm repeats that get duller each time round, a preamp that can be pushed, and Feedback that runs away into oscillation when set very high. A stomp box: for the guitar chains.",
           [] { return std::make_unique<DeluxeDelay>(); }, deluxeDelayChecks },
+        // The studio rack chorus (28 Dec 2026, Tom: a rack chorus for the mixer's slots, assigned song by song): under Mod, beside the pedal chorus.
+        { "spatialchorus", "Spatial chorus", "Modulation", "The studio rack chorus of 1979 with four push buttons and no knobs: two short delays swept in opposite directions, one for each side, cross-mixed so the sound gets wide and deep without the wobble of an ordinary chorus. Mixer or guitar chain.",
+          [] { return std::make_unique<SpatialChorus>(); }, spatialChorusChecks, "Mod" },
         // Split and Join (27 Dec 2026, Tom's DI and amp blend): three blocks that mark two sides of a chain.
         { "split",    "Split (DI side)", "Utility", "Starts two sides: the effects after it, up to Amp side, are the DI side. Join blends them back.",
           [] { return std::make_unique<SplitStart>(); }, {} },

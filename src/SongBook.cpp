@@ -587,7 +587,7 @@ namespace
         return unique ? name.trim() : juce::String (kind) + " " + juce::String (index + 1);
     }
 
-    bool isMixerReverb (const std::string& type)   { return mixerFxGroup (type) == "Reverb" || type == "spring"; }     // the spring: a reverb, though the mixer's list no longer offers it
+    bool isMixerReverb (const std::string& type)   { return mixerFxGroup (type) == "Reverb" || type == "spring" || type == "plate"; }     // the spring and the first, simple plate: reverbs, though the mixer's list no longer offers them
     bool isMixerDelay (const std::string& type)    // the plain delays: delays still, though the mixer's list stops offering each as its replacement lands (28 Dec 2026)
     {
         return mixerFxGroup (type) == "Delay" || type == "digitaldelay" || type == "tapedelay" || type == "analogdelay" || type == "studiodelay";

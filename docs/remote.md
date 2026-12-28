@@ -1031,6 +1031,18 @@ Looks only: no setting, order or sound changed. Two more typefaces ride in `remo
   tucked under its end (`gf-two`, made in `nameEl` in `remote/gear.js`), the arrows beside OUTPUT and INPUT are bold, and
   the maker's word is pressed into the rubber pad as an outline. The pad is a little shorter under a two-line name, so
   the pedal is no taller than before.
+- **The steel plate reverb** (28 Dec 2026) is drawn from Tom's photo of the plug-in copy's panel and brought three
+  things to `remote/gear.js` that any later face may use: a third typeface in `remote/desk-font.css`, **`GearNarrow`**
+  (Barlow Condensed Medium: the tall narrow lettering a studio panel is printed in, at a lighter weight than `Desk`),
+  and three controls: `w: 'tgauge'` (an upright gauge with a printed scale, a red needle that can be dragged, and a
+  **-** and **+** under it; the scale's places are `SCALE_TG`), `w: 'hslide'` (a slider on its side that clicks from one
+  choice to the next, each printed under its place; `red` says which are printed in red) and `w: 'pointer'` (a pointer
+  knob under its letters: touch a letter, touch the knob for the next, or slide a finger across). A face can also give
+  a knob its own way of writing its figure (`say`), print another word than the setting's name over it (`print`: both
+  Equalizer knobs say GAIN, the Adjust knob still calls them LF Gain and HF Gain), and place the name, the maker's
+  badge and the small line apart (`NAMEB`, `BRAND`, `SUBLINE`). On an upright tablet or a phone on its side the
+  panel's seven parts fold into two rows, on an upright phone into four (the container rules at the end of its block
+  in `remote/app.css`). `tools/face_shots.js` photographs it in a mixer slot as well as in a chain.
 - **The green overdrive's** name is tall and narrow (the `Desk` typeface); the acoustic body pedal, the clean boost and
   the noise snare use `Desk` too, in place of a narrow font most tablets do not have.
 - **The gold overdrive** has a horseman on the left of its lid (`X ('horseman')`, `HORSEMAN` in `remote/gear.js`: our own
@@ -1053,6 +1065,23 @@ order or file changed.
 Since 28 Dec 2026 the pedals use the strip too: the green overdrive's Low, the round fuzz's Tone and Bias, the chorus's
 E.Level (and a Width, when it gains one: a setting the face leaves out lands on the strip by itself), the flanger's Mix, the
 acoustic body pedal's Level and Phase, and the spring reverb's Decay. Their faces now carry only the original's own knobs.
+
+**The spatial chorus's face (28 Dec 2026).** The rack chorus (`docs/effects.md`, "The spatial chorus") is drawn from
+photos of the real unit and compared with them three times: a black panel with big handles, thin white lines between its
+parts, a Bypass push switch, five long keys (orange OFF, three ivory, one grey), the red effect lamp over the Remote
+socket, a tall red window of ten level lamps and the name in orange over a white line. It has no knobs: Mix and Width
+are on the strip under it. Three things on it are new to the faces (`remote/gear.js`):
+
+- **The mode keys** (`modeButtons`, a setting with `w: 'dim'`): OFF switches the effect off, 1 to 3 switch it on in that
+  mode, and 4 goes in beside 1 or 2 at the first touch (the choices 1+4 and 2+4) and stands alone at the second. The keys
+  that are in are drawn pushed down. Bypass does the same as OFF. The same orders as any on switch and choice.
+- **The level lamps** (`levelColumn`, `LEVEL` in a layout): ten lamps from +5 to -30, read from the effect's own meter in
+  a chain (live `fxm`) and from the slot's own level in a mixer slot (live `mix.fx`). It only reads.
+- **Upright phones**: under 560 points wide the panel stands in two rows, and under 340 the keys take a row of their own
+  so each is still a finger wide. The keys and switches are bigger than on the unit, on purpose.
+
+The keys are wider apart and the panel is shorter than the real one, so that it fits beside the other faces; the
+reference photo is in the project files (`gear-faces/reference-photos/spatialchorus.png`), never in the repository.
 
 **On an upright tablet and on a phone (11 Dec 2026).** Tom looked at every face on his tablet held upright and on his
 phone, both ways up: the tablet on its side was "absolutely perfect", upright two faces ran their words together, and
