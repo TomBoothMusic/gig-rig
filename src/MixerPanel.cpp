@@ -1011,8 +1011,8 @@ void MixerPanel::rebuildDetail()
                 });
             };
             addToggle (2, 80, "Rev", "On", verb.on, [setVerb] (bool on) { setVerb ([on] (fx::SlotModel& v) { v.on = on; }); });
-            addSlider (2, 110, "Rev", 0.0, 10.0, 0.1, {}, verb.param ("reverb", 2.0f), 2.0, [setVerb] (float v) { setVerb ([v] (fx::SlotModel& m) { m.setParam ("reverb", v); }); });
-            addSlider (2, 110, "Decay", 0.0, 10.0, 0.1, {}, verb.param ("decay", 3.0f), 3.0, [setVerb] (float v) { setVerb ([v] (fx::SlotModel& m) { m.setParam ("decay", v); }); });
+            addSlider (2, 110, "Rev", 0.0, 100.0, 1.0, {}, verb.param ("reverb", 50.0f), 50.0, [setVerb] (float v) { setVerb ([v] (fx::SlotModel& m) { m.setParam ("reverb", v); }); });
+            addSlider (2, 110, "Decay", 0.5, 5.5, 0.1, " s", verb.param ("timeb", 1.0f), 1.0, [setVerb] (float v) { setVerb ([v] (fx::SlotModel& m) { m.setParam ("plate", 1.0f); m.setParam ("timeb", v); }); });
             finishDetail();
             return;
         }

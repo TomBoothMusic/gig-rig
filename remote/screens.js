@@ -601,7 +601,7 @@ function addEffectSheet (c)
         if (! chain) return [];
         const full = chain.slots.length >= s.fxMaxSlots;
         const groups = [];
-        s.fxCatalogue.forEach ((e) => { let g = groups.find ((x) => x.name === e.group); if (! g) groups.push (g = { name: e.group, list: [] }); g.list.push (e); });
+        s.fxCatalogue.filter ((e) => ! e.retired).forEach ((e) => { let g = groups.find ((x) => x.name === e.group); if (! g) groups.push (g = { name: e.group, list: [] }); g.list.push (e); });
 
         return [
             full ? h ('p', { class: 'hint', text: 'Chain full (' + s.fxMaxSlots + '). Remove one first.' }) : null,
@@ -1173,8 +1173,8 @@ function channelItems (c)
             h ('div', { class: 'fader-row' },
                 sendFader (iemName (ch), 'v-iem', ch.fader, (v) => { ch.fader = v; set ('fader', v); }),
                 ch.iemVerb ? [
-                    GR.valueFader ({ id: 'rev', label: 'Rev', unit: '', min: 0, max: 10, def: 2, kind: 'knob' }, ch.iemVerb.amount, (v) => { ch.iemVerb.amount = v; set ('iemVerbAmount', v); }, { cls: 'v-iem' }),
-                    GR.valueFader ({ id: 'decay', label: 'Decay', unit: '', min: 0, max: 10, def: 3, kind: 'knob' }, ch.iemVerb.decay, (v) => { ch.iemVerb.decay = v; set ('iemVerbDecay', v); }, { cls: 'v-iem' }),
+                    GR.valueFader ({ id: 'rev', label: 'Rev', unit: '', min: 0, max: 100, def: 50, whole: true, kind: 'knob' }, ch.iemVerb.amount, (v) => { ch.iemVerb.amount = v; set ('iemVerbAmount', v); }, { cls: 'v-iem' }),
+                    GR.valueFader ({ id: 'decay', label: 'Decay', unit: 's', min: 0.5, max: 5.5, def: 1, kind: 'knob' }, ch.iemVerb.decay, (v) => { ch.iemVerb.decay = v; set ('iemVerbDecay', v); }, { cls: 'v-iem' }),
                     h ('div', { class: 'fader-side' }, h ('label', { class: 'inline' }, 'Rev', GR.toggle (!! ch.iemVerb.on, (on) => { ch.iemVerb.on = on; set ('iemVerb', on); }, 'Rev'))) ] : null) ] }
         : { ico: 'sends', label: 'Sends', build: () => [ h ('div', { class: 'send-faders' },
             sendFader ('Main', 'v-main', ch.fader, (v) => { ch.fader = v; set ('fader', v); }),

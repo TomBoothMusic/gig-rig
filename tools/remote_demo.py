@@ -144,21 +144,45 @@ def top_up(base):
     except KeyError:
         pass
 
+    # The same for a channel's strip (28 Dec 2026: warmth became the saturator, off).
+    try:
+        for have, new in zip(data["state"]["mixer"]["channels"], real["mixer"]["channels"]):
+            for i, block in enumerate(new["strip"]):
+                if i < len(have["strip"]) and have["strip"][i]["type"] != block["type"]:
+                    added.append(f"mixer channel block {have['strip'][i]['type']} -> {block['type']}")
+                    have["strip"][i] = block
+    except KeyError:
+        pass
+
     # What can be added, and what a mixer effect slot offers, is the app's own list and not Tom's set-up: it follows the
     # app whole (28 Dec 2026: the demo still offered the first, simple plate and none of that week's studio units).
     if real.get("fxCatalogue") and data["state"].get("fxCatalogue") != real["fxCatalogue"]:
         data["state"]["fxCatalogue"] = real["fxCatalogue"]
         added.append("fxCatalogue (the app's list)")
 
-    # A mixer effect slot that holds the first, simple plate opens with the steel plate in the app (28 Dec 2026), so
-    # the demo's does too: the app's own steel plate as a fresh rig has it.
+    # A mixer effect slot that holds the first, simple plate opens with the steel plate in the app, and one that holds the
+    # simple room or hall with the classic digital reverb (28 Dec 2026), so the demo's does too: the app's own unit as a
+    # fresh rig has it.
     try:
-        steel = next((block for fx in real["mixer"]["fx"] for block in fx["effect"] if block["type"] == "steelplate"), None)
-        for fx in data["state"]["mixer"]["fx"]:
-            for i, block in enumerate(fx["effect"]):
-                if block["type"] == "plate" and steel is not None:
-                    fx["effect"][i] = json.loads(json.dumps(steel))
-                    added.append("mixer effect slot: plate -> steelplate")
+        for old, new in (("plate", "steelplate"), ("room", "classicverb"), ("hall", "classicverb")):
+            unit = next((block for fx in real["mixer"]["fx"] for block in fx["effect"] if block["type"] == new), None)
+            for fx in data["state"]["mixer"]["fx"]:
+                for i, block in enumerate(fx["effect"]):
+                    if block["type"] == old and unit is not None:
+                        fx["effect"][i] = json.loads(json.dumps(unit))
+                        added.append(f"mixer effect slot: {old} -> {new}")
+    except KeyError:
+        pass
+
+    # An in-ear channel's own reverb is the steel plate too (28 Dec 2026): its two figures are now the plate's Mix
+    # (0 to 100) and its time in seconds, so a demo channel still on the first plate's scale (a decay of 0 to 10 with an
+    # amount of 10 or less) takes the app's.
+    try:
+        for have, new in zip(data["state"]["mixer"]["channels"], real["mixer"]["channels"]):
+            old, now = have.get("iemVerb"), new.get("iemVerb")
+            if old and now and old.get("amount", 0) <= 10 and (old.get("amount"), old.get("decay")) != (now["amount"], now["decay"]):
+                old["amount"], old["decay"] = now["amount"], now["decay"]
+                added.append("in-ear reverb on the steel plate's scale")
     except KeyError:
         pass
 

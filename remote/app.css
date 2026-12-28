@@ -1020,6 +1020,8 @@ html.rail .screen-switches .pads.brow .pad-who { font-size: 13px; } html.rail .s
 /* the lamp and the switch a foot presses */
 .gf-led { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #7a2020, #2d0707); box-shadow: 0 0 0 2px #0007; }
 .gf-led.lit { background: radial-gradient(circle at 40% 35%, #fff0f0, #ff3b2f 45%, #a3120a); box-shadow: 0 0 0 2px #0007, 0 0 12px 3px #ff3b2faa; }
+.gf-led.green { background: radial-gradient(circle at 40% 35%, #1f4a24, #071a09); }
+.gf-led.green.lit { background: radial-gradient(circle at 40% 35%, #f0fff0, #3ddc55 45%, #0d7a1f); box-shadow: 0 0 0 2px #0007, 0 0 14px 4px #3ddc55bb; }
 .gf-led.blue { background: radial-gradient(circle at 40% 35%, #25406b, #0a1630); }
 .gf-led.blue.lit { background: radial-gradient(circle at 40% 35%, #f2f8ff, #3d9bff 45%, #0d4fb8); box-shadow: 0 0 0 2px #0007, 0 0 14px 4px #3d9bffbb; }
 .gf-fsw { flex: none; width: 66px; height: 66px; border-radius: 50%; border: 0; padding: 0; background: radial-gradient(circle at 40% 32%, #ffffff, #b9b9b9 45%, #6e6e6e 75%, #3c3c3c);
@@ -1236,6 +1238,11 @@ html.rail .screen-switches .pads.brow .pad-who { font-size: 13px; } html.rail .s
 .f-console .gf-row { gap: 8px clamp(6px, 1.5cqi, 16px); }
 .f-remote    { --body: linear-gradient(180deg, #e2dfd4, #c9c5b8); --ink: #23262a; --ink2: #3d4147; }
 .f-remote .gd-win { background: #1b0606; color: #ff5a45; text-shadow: 0 0 6px #ff5a4588; text-transform: uppercase; letter-spacing: .12em; min-width: 150px; }
+/* The remote's lettering (Tom, 28 Dec 2026: "Needs the ... branding"): the maker's word in its own heavy lower-case logotype over
+   a big model number, as the real remote prints them, when Tom's own names file gives them. No maker's name in the code. */
+.f-remote .gf-words.own em { text-transform: none; font-size: clamp(18px, 3cqi, 24px); font-weight: 900; letter-spacing: -.03em; opacity: 1; color: var(--ink); }
+.f-remote .gf-words.own b { font-size: clamp(24px, 4cqi, 32px); font-weight: 800; letter-spacing: .02em; line-height: .95; }
+.f-remote .gf-words.own small { font-size: 9px; letter-spacing: .22em; margin-top: 2px; }
 .gl-faders { align-items: flex-end; gap: 0 clamp(6px, 2cqi, 22px); padding: 10px 18px 6px; border-radius: 6px; background: linear-gradient(180deg, #2b2f35, #1b1e22); box-shadow: inset 0 2px 5px #000, 0 1px 0 #ffffff70; --ink: #e9ebee; --ink2: #b3bac2; color: var(--ink); }
 .gl-faders .gs-track { width: 56px; }
 .gl-faders .gs-cap { background: linear-gradient(180deg, #f4f4f4, #c9c9c9 45%, #7d7d7d 55%, #dcdcdc); }
@@ -1279,7 +1286,8 @@ html.rail .screen-switches .pads.brow .pad-who { font-size: 13px; } html.rail .s
 /* the maker's line sits in a gap in the box's bottom line, as on the pedal (Tom, 6 Dec 2026: the line ran through it) */
 .f-ts .gf-words em, .f-ts .gf-words.own em { left: 50%; right: auto; transform: translateX(-50%); bottom: -13px; padding: 0 12px; background: #25a55a; white-space: nowrap; z-index: 1; }
 .f-ts .gf-sq { height: 48px; }
-.f-echo .gf-power { padding: 0 8px; min-width: 0; font-size: 11px; } .f-echo .gf-power span { letter-spacing: .04em; } .f-echo .gl-green .gl-col { flex: none; }
+.f-echo .gf-power { padding: 0 8px; min-width: 0; font-size: 11px; }
+@container (min-width: 761px) { .f-echo:not(.f-echo3) .gf-row.first > .gl-green:last-child { flex: 0 0 auto; min-width: max-content; padding-right: 12px; } .f-echo:not(.f-echo3) .gf-row.first > .gl-black { flex: 1 1 auto; min-width: 0; } .f-echo:not(.f-echo3) .gf-row.first > .gl-green:not(:last-child) { flex: 0 0 auto; min-width: max-content; padding-left: 14px; padding-right: 14px; } } .f-echo .gf-power span { letter-spacing: .04em; } .f-echo .gl-green .gl-col { flex: none; }
 .f-echo .gf-row, .f-echo .gl-row { flex-wrap: nowrap; align-items: center; } .f-echo .gl-green { justify-content: center; } .f-echo .gk-size-M .gk-dial { --d: clamp(58px, 8.4cqi, 76px); } .f-echo .gl { gap: 6px clamp(6px, 1.6cqi, 14px); }
 .f-ts .gf-words b { letter-spacing: .04em; }
 .f-ns      { --body: linear-gradient(180deg, #e9e9e7, #d2d3d1); --ink: #17191c; --ink2: #3b3f44; }
@@ -2069,17 +2077,22 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 .f-echo3 .gl-black { flex-direction: column; align-items: center; justify-content: center; align-self: stretch; gap: 6px; }
 .f-echo3 .gl-black .gvu { width: clamp(96px, 15cqi, 132px); }
 .f-echo3 .gx-arc { font: 800 9.5px/1.2 "Arial Narrow", "Helvetica Neue", Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); text-align: center; white-space: nowrap; }
-.f-echo3 .gk-cap, .f-echo3 .gf-words small { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 700; text-transform: uppercase; }
-.f-echo3 .gf-words b { font-family: "Arial Rounded MT Bold", "Helvetica Rounded", "Nunito", "Helvetica Neue", Arial, sans-serif; font-weight: 800; letter-spacing: .12em; }
-.f-echo3 .gk-size-S .gk-dial { --d: clamp(40px, 5.6cqi, 50px); } .f-echo3 .gk-size-M .gk-dial { --d: clamp(52px, 7.4cqi, 68px); } .f-echo3 .gk-size-L .gk-dial { --d: clamp(74px, 10.5cqi, 96px); }
+/* The same lettering and knobs as the smaller machine's face (Tom, 28 Dec 2026: make it look more like that one). */
+.f-echo3 .gk-size-S .gk-dial { --d: clamp(42px, 5.8cqi, 52px); } .f-echo3 .gk-size-M .gk-dial { --d: clamp(56px, 7.8cqi, 72px); } .f-echo3 .gk-size-L .gk-dial { --d: clamp(74px, 10.5cqi, 96px); }
 .f-echo3 .gl-green .gl-row { gap: 4px clamp(4px, 1.2cqi, 12px); align-items: flex-end; }
 .gl-plus { flex: 1; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 18px; padding: 6px 12px; border-radius: 5px; background: #0d0e0e; box-shadow: inset 0 0 0 1px #ffffff1f; --ink: #d9dcd6; --ink2: #aab0a8; color: var(--ink); }
 .f-echo3 .gl-plus .glit-btn { min-width: 58px; min-height: 40px; } .f-echo3 .gl-plus .gd-win { min-width: 96px; height: 40px; } .f-echo3 .gl-plus .gd-step { width: 38px; height: 40px; }
 .f-echo3 .gl-plus .gb button, .f-echo3 .gl-plus .gbtns button { min-height: 40px; min-width: 52px; }
 .f-echo3 .gx-arc { white-space: normal; max-width: 15em; align-self: center; }
 @container (max-width: 1080px) { .f-echo3 .gl { gap: 6px 6px; } .f-echo3 .gl-green { padding: 8px 8px 4px; } .f-echo3 .gk-cap { letter-spacing: .02em; font-size: 9px; } .f-echo3 .gf-power { padding: 0 6px; font-size: 10px; }
-    .f-echo3 .gl-green .gl-row { gap: 4px 3px; } .f-echo3 .gk-size-M .gk-dial { --d: 54px; } .f-echo3 .gk-size-S .gk-dial { --d: 42px; } .f-echo3 .gk-size-L .gk-dial { --d: 76px; } .f-echo3 .gl-black .gvu { width: 96px; } }
-@container (max-width: 800px) { .f-echo3 .gf-row.first { flex-wrap: wrap; justify-content: center; } .f-echo3 .gf-row.first > .gl-black { order: 0; flex: 1 1 100%; flex-direction: row; gap: 18px; } .f-echo3 .gf-row.first > .gl-green { flex: 1 1 100%; }
+    .f-echo3 .gl-green .gl-row { gap: 4px 3px; } .f-echo3 .gk-size-M .gk-dial { --d: 62px; } .f-echo3 .gk-size-S .gk-dial { --d: 46px; } .f-echo3 .gk-size-L .gk-dial { --d: 76px; } .f-echo3 .gl-black .gvu { width: 96px; } }
+/* The machine's panel stays one row down to a mixer effect's page on the board (Tom, 28 Dec 2026: stacked, it no longer looked like the unit): smaller knobs, captions on two lines. */
+.f-echo3 .gl-green .gk-size-M .gk-cap, .f-echo .gl-green .gk-size-M .gk-cap { white-space: normal; text-align: center; max-width: 5.6em; min-height: 2.3em; line-height: 1.15; display: flex; align-items: flex-end; justify-content: center; }
+@container (min-width: 690.01px) and (max-width: 800px) { .f-echo3 .gf-row.first { flex-wrap: nowrap; } .f-echo3 .gf-row.first > .gl-black { order: 0; flex: 0 0 auto; flex-direction: column; }
+    .f-echo3 .gk-size-M .gk-dial { --d: 50px; } .f-echo3 .gk-size-S .gk-dial { --d: 38px; } .f-echo3 .gk-size-L .gk-dial { --d: 68px; } .f-echo3 .gl-black .gvu { width: 88px; }
+    .f-echo3 .gl { gap: 4px; } .f-echo3 .gl-green { padding: 6px 5px 4px; } .f-echo3 .gk-cap { font-size: 8px; letter-spacing: 0; } .f-echo3 .gl-green .gl-row { gap: 2px 1px; }
+    .f-echo3 .gf-power { padding: 0 4px; font-size: 8.5px; min-height: 34px; } .f-echo3 .gx-arc { font-size: 8px; letter-spacing: .04em; max-width: 12em; } }
+@container (max-width: 690px) { .f-echo3 .gf-row.first { flex-wrap: wrap; justify-content: center; } .f-echo3 .gf-row.first > .gl-black { order: 0; flex: 1 1 100%; flex-direction: row; gap: 18px; } .f-echo3 .gf-row.first > .gl-green { flex: 1 1 100%; }
     .f-echo3 .gl-green .gl-row { flex-wrap: wrap; justify-content: space-around; } }
 .f-dyn     { --body: linear-gradient(180deg, #131416, #08090a); --ink: #e6e9ee; --ink2: #aab0ba; }
 .f-dyn .gd-win { background: #1b0606; color: #ff5a45; text-shadow: 0 0 6px #ff5a4588; text-transform: uppercase; letter-spacing: .1em; min-width: 78px; height: 40px; padding: 0 6px; font-size: 14px; }
@@ -2094,6 +2107,25 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 .f-dyn .gk-size-L .gk-dial { --d: clamp(56px, 8cqi, 72px); } .f-dyn .gk-size-M .gk-dial { --d: clamp(46px, 6.4cqi, 56px); } .f-dyn .gk-size-S .gk-dial { --d: 44px; }
 .f-dyn .gf-words b { font: 800 clamp(13px, 2.2cqi, 17px)/1.1 "Arial Narrow", "Helvetica Neue", Arial, sans-serif; letter-spacing: .14em; }
 .f-dyn .gf-words small { letter-spacing: .14em; font-size: 9px; }
+/* Two rack units, one over the other (Tom, 28 Dec 2026): each row of the face is its own unit with its own ears and screws, so a
+   unit too long for the screen keeps the look of rack gear. A row that only holds our plain strip is left as the strip. */
+.f-2u.gf-rack { padding: 4px; background: #040405; box-shadow: 0 3px 8px #0009; } .f-2u > .gf-ear { display: none; } .f-2u .gf-rows { gap: 5px; }
+.f-2u .gf-row:not(:has(> .gl-plus)) { position: relative; padding: 8px 40px; border-radius: 3px; background: var(--body); box-shadow: inset 0 1px 0 #ffffff40, inset 0 -1px 0 #000, inset 30px 0 0 -1px #ffffff08, inset -30px 0 0 -1px #ffffff08; }
+.f-2u .gf-row:not(:has(> .gl-plus))::before, .f-2u .gf-row:not(:has(> .gl-plus))::after { content: ""; position: absolute; top: 0; bottom: 0; width: 30px;
+    background: radial-gradient(ellipse 6.5px 8.5px at 50% 20px, #d5d5d5 0 3.5px, #555 4.5px, #0b0b0b 5.5px, #0000 6.5px), radial-gradient(ellipse 6.5px 8.5px at 50% calc(100% - 20px), #d5d5d5 0 3.5px, #555 4.5px, #0b0b0b 5.5px, #0000 6.5px); }
+.f-2u .gf-row:not(:has(> .gl-plus))::before { left: 0; border-right: 1px solid #0006; } .f-2u .gf-row:not(:has(> .gl-plus))::after { right: 0; border-left: 1px solid #0006; }
+.f-2u .gf-row:has(> .gl-plus) { padding: 2px 4px 4px; } .f-2u .gf-rows { align-items: stretch; } .f-2u .gf-row { align-self: stretch; justify-content: center; }
+.f-2u:not(.f-proc) .gf-row.first > .gl-dsec:nth-child(1) { flex: 1 1 180px; } .f-2u:not(.f-proc) .gf-row.first > .gl-dsec:nth-child(2) { flex: 2 1 300px; } .f-2u:not(.f-proc) .gf-row.first > .gl-dsec:nth-child(3) { flex: 1 1 150px; }
+@container (min-width: 700px) { .f-2u .gf-row:not(:has(> .gl-plus)) { flex-wrap: nowrap; } .f-2u .gl-dsec { min-width: 0; } }
+@container (min-width: 700px) { .f-2u:not(.f-proc) .gf-row.first > .gl-dsec:nth-child(2) .gl-row { flex-wrap: nowrap; } }
+.f-proc.f-2u { --body: linear-gradient(180deg, #1b2230, #0d121b); } .f-proc.f-2u .gk-cap { white-space: nowrap; }
+.f-proc.f-2u .gl-dsec { flex: 1 1 auto; } .f-proc.f-2u .gl-dsec .gl-row { align-items: center; gap: 4px 8px; justify-content: center; }
+@container (min-width: 700px) { .f-proc.f-2u .gl-dsec .gl-row { flex-wrap: nowrap; } }
+.f-proc.f-2u .gl-dname { flex: 0 1 auto; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 6px; padding: 2px 4px; }
+.f-proc.f-2u .gl-dname .gf-words { align-items: flex-end; text-align: right; } .f-proc.f-2u .gf-power { min-height: 36px; }
+.f-proc.f-2u .gl-dled { flex-direction: row; align-items: center; gap: 8px; }
+@container (max-width: 560px) { .f-2u .gf-row:not(:has(> .gl-plus)) { padding: 8px 22px; } .f-2u .gf-row:not(:has(> .gl-plus))::before, .f-2u .gf-row:not(:has(> .gl-plus))::after { width: 18px; }
+    .f-proc.f-2u .gl-dsec .gl-row { flex-wrap: wrap; } }
 /* A dynamic EQ band's reach (18 Dec 2026): dashed, under the curve; its chip carries a D. */
 .eq-reach { fill: none; stroke: #ffffffa0; stroke-width: 1.5; stroke-dasharray: 5 4; }
 /* A dynamic band at work (18 Dec 2026): the curve as it stands this moment, and the gap between it and the set curve. */
@@ -2861,3 +2893,25 @@ button.lane-tag { min-height: 0; }
 /* the three kinds of EQ, over the EQ's own page */
 .eq-kinds { display: flex; flex: 0 1 312px; gap: 8px; align-items: center; margin: 0 auto 0 8px; min-width: 0; }
 .eq-kinds .btn { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; } .eq-kinds .btn.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+/* ---- the saturator on the board's own screen (Tom, 28 Dec 2026: "Is the band control section cut off?"). On a wide, short screen
+        (the board's 1024 x 600, a landscape tablet) the band bar, the face and the unit's own strip fit with no scrolling: every
+        row on one line, smaller knobs and meter, a slimmer bar. Looks only. */
+@media (min-width: 900px) and (max-height: 720px)
+{
+    .sat-bar { height: 46px; margin-bottom: 4px; } .sat-band { padding: 3px 8px; gap: 1px; } .sat-band b { font-size: 11px; } .sat-band small { display: none; } .sat-drive { height: 4px; }
+    .sat-x span { top: 2px; }
+    .f-sat.gf-rack, .f-tape.f-sat.gf-rack { padding: 4px 10px 2px; } .f-sat .gf-ear { display: none; }
+    .f-sat .gf-rows { gap: 4px; } .f-sat .gf-row, .f-tape.f-sat .gf-row:nth-child(n) { flex-wrap: nowrap; gap: 4px 10px; }
+    .f-sat .gf-row.first .gl-col { gap: 1px; } .f-sat .gb-btn { min-width: 0; height: 34px; padding: 0 8px; } .f-sat .gf-words small { display: none; } .f-sat .gf-words b { font-size: 15px; }
+    .blocks.solo > .block.has-face:has(.f-sat) > .block-head { display: none; }      /* the face's own IN switch does its job */
+    .f-sat .gvu { width: 132px; padding: 4px; } .f-sat .gl-win .gf-reel { width: 76px; } .f-sat .gl-win .gf-valve { padding: 3px 5px; }
+    .f-sat .gk-size-L .gk-dial, .f-sat.gf-rack .gk-size-L .gk-dial { --d: 66px; margin: 2px 4px; } .f-sat .gk-size-M .gk-dial { --d: 48px; margin: 2px 4px; } .f-sat .gk-size-S .gk-dial { --d: 42px; margin: 2px 4px; }
+    .f-sat .glit-btn { min-width: 54px; min-height: 34px; } .f-sat .gf-power { min-height: 34px; }
+    .f-sat .gl-satall { flex-wrap: nowrap; padding: 3px 12px; gap: 4px 16px; }
+    .f-sat .gf-foot { margin-top: -22px; justify-content: flex-end; }
+    .f-sat .gb-row { flex-wrap: nowrap; } .f-sat .gl-win { gap: 4px; flex: none; } .f-tape.f-sat .gf-reel { width: 68px; } .f-tape.f-sat .gx-heads { width: 74px; height: 26px; margin: 0 -8px; } .f-tape.f-sat .gb-btn { padding: 0 6px; font-size: 12px; } .f-sat .gf-side { flex: none; }
+    .f-sat .gl-satall .gk-size-S .gk-dial { --d: 36px; margin: 1px 4px; } .f-sat .gl-satall .gk-val { min-height: 13px; font-size: 11px; }
+    .pane:has(.f-sat) { padding-top: 6px; padding-bottom: 6px; } .pane:has(.f-sat) > .pane-title { margin: 0 0 -10px; padding-bottom: 2px; }
+    .blocks.solo > .block.has-face:has(.f-sat) > .block-body { padding-top: 0; border-top: 0; } .f-tape.f-sat.gf-rack { border-width: 6px; }
+}

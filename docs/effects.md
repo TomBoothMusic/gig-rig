@@ -291,8 +291,8 @@ in the Effects tab too. None adds delay.
 | Id | Folder | What | Settings |
 |---|---|---|---|
 | `la2a` | `src/effects/la2a/` | LA-2A style optical leveller: slow, programme-dependent release | `reduction`, `gain`, `mode` (Compress, Limit), `listencut` |
-| `warmth` | `src/effects/warmth/` | Valve-desk colour with the loudness held steady as Drive rises | `drive`, `colour`, `level`, `mix` |
-| `enhancer` | `src/effects/enhancer/` | Source enhancer in the style of the Portico 5045: turns a microphone down by a set depth between phrases, never shut | `threshold`, `depth`, `time` (A to F), `mode` (RMS, Peak) |
+| `warmth` | `src/effects/warmth/` | Valve-desk colour with the loudness held steady as Drive rises. Offered nowhere since 28 Dec 2026 (the saturator took its place on the channels); kept so a saved chain loads | `drive`, `colour`, `level`, `mix` |
+| `enhancer` | `src/effects/enhancer/` | Source enhancer made as the well-known live rack unit from its manual (see "The source enhancer, from the manual"): turns a microphone down by a set depth between phrases, never shut | `threshold`, `depth`, `time` (A to F), `mode` (RMS, Peak), `listen` |
 | `tape` | `src/effects/tape/` | Tape machine: soft squeeze on peaks, head bump, softer top | `drive`, `speed` (7.5, 15, 30), `level` |
 | `sat` | `src/effects/sat/` | The saturator: seven kinds of analog saturation on up to three bands (see "The saturator") | `bands`, `xlo`, `xhi`, `punish`, `auto`, `level`, then per band `bNtype`, `bNflav`, `bNdrive`, `bNtone`, `bNlow`, `bNthump`, `bNhigh`, `bNsteep`, `bNdyn`, `bNmix`, `bNout` |
 | `buscomp` | `src/effects/buscomp/` | The desk's bus compressor, from its circuit (see "The four compressors against their originals") | `threshold`, `ratio`, `attack`, `release`, `makeup`, `listencut`, `mix`, `automakeup` |
@@ -304,8 +304,8 @@ compressor uses those two, and `listenCutChecks` in `EffectChecks.cpp` then hold
 (add it to that function's list, which fails the build if a compressor is left out). `comp`, `la2a` and
 the mixer's `mixcomp` and `buscomp` all start at Off (`buscomp` started at 60 Hz until 5 Dec 2026, Tom's decision); `buscomp` keeps its gentler 6 dB filter.
 
-Each has its own character checks beside the standard ones. In the mixer, `enhancer`, `warmth` and `la2a`
-sit on every channel and `buscomp` and `tape` on every output (`docs/mixer.md`).
+Each has its own character checks beside the standard ones. In the mixer, `enhancer`, `sat` and `la2a`
+sit on every channel and `buscomp` and `sat` on every output (`docs/mixer.md`).
 
 ## The mixer's own blocks
 
@@ -929,7 +929,47 @@ IMMEDIATE (our presets do that job). Decay Optimization (button 8) is here as **
 Where it goes: any chain (the electric for the over-the-top sounds), and the mixer's four effect slots (the last of
 `mixerFxChoices`; in the slots' Type drop-down it is **Classic digital**), so it can be the vocal reverb or the room reverb. The plain room
 reverb (`room`) is untouched in sound; its face, which borrowed this unit's remote, is now a plain dark unit (Tom,
-27 Dec 2026: the old one could change or go).
+27 Dec 2026: the old one could change or go). Since 28 Dec 2026 the simple room and hall have left the mixer and every
+list, and a slot saved with either opens with this reverb ("The simple room and hall leave the mixer", below).
+
+**The real name on its face** (Tom, 28 Dec 2026: "Needs the ... branding"): only from Tom's own `Gear names.txt`, line
+`classicverb = <model> | <small line> | <maker>` (the project files' copy holds it; the room's old line there is empty now, so
+the simple room no longer takes the name). The remote's title then prints the maker's word in a heavy lower-case logotype over a
+big model number, as the real remote does (`.f-remote .gf-words.own` in `remote/app.css`). No maker's name in the repository.
+
+**The simple room and hall leave the mixer** (Tom, 28 Dec 2026, on the room's face: "These older reverbs can be removed now").
+Effects `room` and `hall` are offered nowhere now, as the simple plate before them: their lines moved to the list of effects that
+are made but not offered (`src/effects/Registry.cpp`). Both are still made, so **a guitar chain or preset saved with either loads
+and sounds as it did** (Tom's acoustic chain has the room). **A mixer effect slot saved with either opens with this reverb**, in
+an act and in a song's `mixer effect =` line alike (`classicFromRoom`, `classicFromHall` in `src/Mixer.cpp`, called where every
+slot is read); the file is not changed until it is saved. A fresh rig's FX 3 is this reverb on Room A, FX 7 on Lg Hall B, and the
+spare FX 5 (the hall until then) the digital delay processor.
+
+| The simple room | This reverb |
+|---|---|
+| Size Small room or Room | Room A |
+| Size Hall | Sm Hall A |
+| Decay (seconds for its size) | Mid, in seconds (at least 0.6); Bass 1.2 x Mid |
+| (its own pre-delay: 2, 8 or 22 ms by size) | Pre-Dly, the same |
+| Tone | Treble: 5 = 6.5 kHz, an octave each 2 steps |
+| HPF, Width | the same |
+
+| The simple hall | This reverb |
+|---|---|
+| Space Hall | Sm Hall B; Lg Hall B from Size 6 |
+| Space Chamber | Chamber |
+| Space Church | Lg Hall B |
+| Decay, Low x | Mid = Decay; Bass = Decay x Low x |
+| Pre-delay | Pre-Dly (to 200 ms) |
+| Tone | Treble: 6 = 6.5 kHz, an octave each 2 steps |
+| Diff, Mod, HPF, Width | Diff, Mode Enh, HPF, Width |
+| Early | left out: the unit has no such control |
+
+Reverb becomes Mix at the level the reverb had, from a table of how much louder this reverb rings than the old one at each size
+and decay, measured on a made-up strum (mostly noise with a quiet chord in it: the chord's notes alone made a room's resonances
+swing the reading by 3 dB). Decay Opt and Vintage start on, as this reverb starts. A check holds six saved settings to within
+2 dB of the level they had (they land within 0.6 dB); Mix stops at 10, so a very quiet old setting turned right up is the case
+it cannot reach.
 
 Its checks (`ClassicChecks.cpp`): Mid is the time in seconds in all eight programs; Bass and Mid ring apart round Xover;
 Treble darkens; the level at Mix 3 and 10; Mix 0 leaves the sound exactly as it was; Pre; Depth; Room denser than
@@ -1003,8 +1043,10 @@ and range, so that manual explains ours (its address is in the project's notes, 
 **The first, simple plate has left the mixer** (Tom, 28 Dec 2026: "New plate absolutely. The old plate can be
 removed"). Effect `plate` (a ring of delays with a Tone knob) is offered nowhere now: not in a mixer slot's Type list
 and not under **Add an effect** (its line moved to the list of effects that are made but not offered, in
-`src/effects/Registry.cpp`). It is still made, for two reasons: **a guitar chain or a preset saved with it loads and
-sounds as it did, and it is the in-ear channels' own small reverb.**
+`src/effects/Registry.cpp`). It is still made, for one reason: **a guitar chain or a preset saved with it loads and
+sounds as it did.** The in-ear channels' own reverb was the last place the mixer used it; that is the steel plate too
+since Tom's word the same evening ("the in-ear should definitely use the new plate"), with the same carry-over for an
+act saved before (`conformIemVerb` in `src/Mixer.cpp`; [mixer.md](mixer.md), "In-ear channels").
 
 **A mixer effect slot saved with it opens with the steel plate**, in an act and in a song's `mixer effect =` line
 alike (`steelPlateFromSimple` in `src/Mixer.cpp`, called where every slot is read). The file is not changed until it
@@ -1057,6 +1099,24 @@ fine); well-known, versatile units whose manuals and plug-in copies are easy to 
 each with the original's own control names (`docs/labels.md`, "Copies of real gear") and a face as close to the unit as
 the screens allow. Built one at a time; each has its own part below. **None heard by Tom until he says so.** The makers'
 names and model numbers are in the project's notes and Tom's `Gear names.txt`, never here.
+
+**Tom's look at the faces on the board's screen (28 Dec 2026, evening).** Four things changed, looks only:
+
+- **The tape echo keeps its one-row panel on a mixer effect's page.** There it used to break into three stacked blocks and no
+  longer looked like the unit. From 690 points wide up it is the machine's panel left to right (meter and Input, the Mode
+  Selector, the six knobs and POWER), with smaller knobs and the names on two lines so they never touch. Narrower than that (a phone, an upright tablet's mixer page)
+  it still stacks.
+- **The digital delay processor and the dynamic digital delay are two rack units, one over the other** (class `f-2u` in
+  `remote/app.css`): each row of the face is its own unit with its own ears and screws. The real units are one long row, too
+  long for a screen, so their controls are spread across the two in the unit's own order. A row that holds only our plain
+  strip stays the strip. A new long rack unit can take the same class.
+- **The old tape delay's** names and power switch stay inside its green panel, and the three-head tape echo now has the same
+  lettering and knob sizes as that face (Tom: make it look more like that one).
+- **The old digital delay pedal (`digitaldelay`) and the old tape delay (`tapedelay`) are retired** (Tom: "won't be needed now
+  that we have the new delays", and of the old tape delay "might as well come off the list"):
+  `EffectType::retired` in `src/effects/Registry.h`. Each is still made and still on the effects list, so a chain, a preset or a
+  song saved with one loads and sounds as it did, and an order that names one still adds it; only the page's Add effect list
+  leaves them out (the state's `retired`, a check in part `remote`). **Retire an effect that way, never by taking its line out.**
 
 ### The dynamic digital delay (`dyndelay`)
 
@@ -1419,14 +1479,14 @@ own sound is the sum). What is new:
   `Chain::carrySide` hands a chain a side signal made elsewhere.
 - `EffectsRack::looperSides` is each socket's side signal, with the chain's level, compare fades, BASS switch level
   and on/off fade. `AudioEngine` hands it to `Mixer::setChainSides`; `Mixer::stripChannels` carries it through Trim
-  and the strip's blocks (the strips are chains: gate, enhancer and compressors follow, the EQ and warmth ride), and
+  and the strip's blocks (the strips are chains: gate, enhancer and compressors follow, the EQ rides; the saturator, switched on, ends it), and
   `Mixer::process` adds it, left plus and right minus, only to outputs that are not mono, the recording mix and the
   in-ears, with the channel's fader, pan, keyed compressor and the tuner's fade. An in-ear channel takes none.
 - **No stereo effect sounding in any chain: not one sample more is worked on.** Checks: the standard one, the chain's
   (part `effects`) and "stereo from a chain" (part `mixer`).
 - A new effect: say `rides` only for a filter or a level that treats each channel by itself, `follows` for a level
-  set by listening, and leave everything that bends the sound at `ends`. The one exception is the channel strip's
-  `warmth`: it bends the sound gently, so with a side beside it it runs a second warmth on the left side and on the
+  set by listening, and leave everything that bends the sound at `ends`. The one exception is
+  `warmth` (on the channel strip until 28 Dec 2026): it bends the sound gently, so with a side beside it it runs a second warmth on the left side and on the
   right side (its own filters) and hands on half of what lies between them, which is what the check asks of `rides`.
 - **Side twins** (28 Dec 2026, Tom: the two studio equalisers must carry the stereo part as the curve EQ does). An
   effect that bends the sound gently and holds a great deal between samples (`consoleeq`, `programeq`: each a
@@ -1792,6 +1852,49 @@ band's own Drive, Tone, Dynamics, Mix and Level; Low Cut and Tone before the dri
 Thump, Punish and Auto; Dyn and the drive meter. The Tube and Solid flavours follow one manual's descriptions of its
 styles (a tape preamp, two transistor desk channels, a triode and a pentode valve). Master Soft's curve is the
 "spiral" of the open-source (MIT) Airwindows saturators.
+
+**On the board's screen** (Tom, 28 Dec 2026: "Is the band control section cut off?"). It was: at 1024 x 600 the band bar,
+the face and the unit's strip were taller than the screen, and on six of the seven faces the knobs wrapped onto a second
+line. On a wide, short screen (`@media (min-width: 900px) and (max-height: 720px)` at the end of `remote/app.css`) the page
+now draws the same face tighter: every row on one line, smaller knobs, meter and reels, a slimmer band bar (no Drive
+figure, its strip stays), and the block's own title row left out (the face's IN switch does its job). All seven faces
+fit with nothing to scroll. A taller screen (an upright tablet, the laptop) draws the full-size face as before. Tom's
+word the same day: the look comes first, and a scroll is fine if the big face looks better; say so and that block goes.
+
+**On every channel** since 28 Dec 2026, in Warmth's place, off to start: `docs/mixer.md`, "SAT on every channel".
+
+## The source enhancer, from the manual (28 December 2026)
+
+Tom, 28 Dec 2026, looking at its face: "How well was this effect emulated? We went pretty in depth from memory." The answer
+was: right controls and look, but the timing, the knob scales and the Active lamp were guesses. Reworked the same day from
+the unit's operations manual (Rev C2, on the maker's site) and its specification page, and the licensed digital desk copy's
+manual page (the same time table). No maker's name in the repository.
+
+- **Time Constant** (`time`, A to F) is now the detector's own time, from the specification. RMS: attack and release
+  50 ms, 100 ms, 200 ms, 750 ms, 1.5 s, 3 s (a true average of the power over that time, up and down alike). Peak: attack
+  20 ms fixed, release 20 ms, 200 ms, 1 s, 2 s, 5 s, 30 s. The turn-down follows the detector with no smoothing of its own:
+  no hold and no quick opening (the build before opened in 4 ms, held 60 ms and closed in 80 ms to 2.5 s in both modes).
+  So a slow RMS setting fades the start of a phrase in as well as the end out, which is what the manual warns about
+  ("choose the time constant that doesn't soften the beginnings and endings of phrases"). **Our reading**: the
+  specification gives the times without saying whether they are the detector's or the gain's; equal attack and release in
+  RMS and a fixed attack in Peak are a detector's signature, so that is how it is built. If Tom hears it fade words in too
+  much, B or Peak is the unit's own answer.
+- **Threshold** (`threshold`) is the unit's knob, printed -18 to +12 dBu (the specification says -20 to +10; the panel
+  wins, it is what the knob reads). Kept in dBFS as saved acts have it, -42 to -12 dBFS, with **0 dBFS read as +24 dBu**
+  (our assumption: a digital desk's usual line-up). A saved Threshold outside that range is held at its end (the old knob
+  ran -70 to 0). `ParamInfo::say` words it in dBu.
+- **Depth** (`depth`) 0 to 20 dB as before, worded 0 to -20 dB as the panel prints it.
+- **Active** is lit while the detector reads over Threshold (`Effect::hasLamp`, `setLamp`, `lampLit`; live `mix.lamp`
+  and `fxl`; the face's green lamp, `X ('act')`). Before it only showed the effect was in, so the manual's set-up (lit on
+  words, dark between) could not be followed.
+- **SC Filter** (`listen`, ours, on the strip under the face, **off to start**): the old listening filter (150 Hz high pass,
+  5 kHz low pass) as a choice. The unit's block diagram has none, so off is the unit.
+- **Still ours, because nothing is published**: the curve under Threshold (2 dB down for every dB under, a 6 dB soft knee,
+  held at Depth). The block diagram shows the plain path and a VCA path meeting at a mix amp, so the real one may blend
+  rather than turn down; that would sound the same at full Depth and differ only on the knee. The unit's transformer colour
+  is left out (it sits on a desk channel that has its own).
+- Checks (`sourceEnhancerChecks`): the four of before, the panel's scales, each mode's times to 15% (RMS A and D, Peak A
+  and C), how a phrase opens at RMS A, RMS F and Peak F, the lamp, and SC Filter on and off.
 
 ## The two studio equalisers (28 December 2026)
 

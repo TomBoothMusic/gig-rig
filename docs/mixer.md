@@ -15,7 +15,7 @@ instead; untick it and you are back where you were.
 
 ```
 a socket, after its effects chain
-  -> the channel: Trim, gate, source enhancer, warmth, EQ, compressor, 1176-style compressor, LA-2A style compressor
+  -> the channel: Trim, gate, source enhancer, saturator, EQ, compressor, 1176-style compressor, LA-2A style compressor
   -> out to the looper, which records the channel here, after all of its processing
   + every loop that was recorded from that socket      (each loop comes back on its own channel, at the same point)
   -> fader, pan, mute -> main mix
@@ -34,7 +34,7 @@ an in-ear channel -> its fader -> one monitor only (nothing else)
 What follows from that order:
 
 - **A loop is processed once, as it was played** (Tom, 27 Nov 2026). The channel's Trim, gate,
-  enhancer, warmth, EQ and compressors are in the loop when it is recorded, and the loop comes
+  enhancer, saturator, EQ and compressors are in the loop when it is recorded, and the loop comes
   back after them. So layers never pile into a channel's compressor, and changing the Trim or
   the EQ later does not change a loop already down. From there a loop shares the live sound's
   fader, mute, monitor sends and reverb. A track that recorded the acoustic and the electric
@@ -81,7 +81,7 @@ and no swell from a compressor starting from nothing (both checked by the self-t
 changes, that one channel costs twice its usual work for that tenth of a second.
 
 **Files.** The order is saved in the act as one line in the channel's section, the blocks' ids
-in order: `order=gate,enhancer,warmth,mixcomp,mixeq,comp,la2a`. The line is written only when the
+in order: `order=gate,enhancer,warmth,mixcomp,mixeq,comp,la2a` (`warmth` is the file word of the saturator's place: it held the Warmth block until 28 December 2026, and the word is kept so an older build still reads the line). The line is written only when the
 order is not the standard one, so an act in the standard order saves exactly as before, and an
 act with no `order` line (every act from before) is the standard order. An older build ignores
 the line and plays the standard order, so rolling back is safe. The report's channel line ends
@@ -354,8 +354,13 @@ the Input Filter, Width and Balance, Mod, a two-band Equalizer, Pre Delay and Mi
 **The first, simple plate has left the mixer** (Tom, 28 Dec 2026): an act or a song saved with it in a slot opens with
 the steel plate in its place, with its decay, pre delay, low cut, tone and width carried over and its reverb about as
 loud as it was (the table is in [effects.md](effects.md)). Nothing is written to the file until the act is saved. The
-in-ear channels' own reverb is still the small simple one. The VU needle on its face shows the reverb leaving the
-plate. Not heard by Tom until he says so.
+in-ear channels' own reverb is the steel plate as well (see "In-ear channels"). The VU needle on its face shows the
+reverb leaving the plate. Tom on the listening page's clips and pictures, 28 Dec 2026: "looks really cool, as well as
+sounding much better"; not played live by him until he says so.
+**The simple room and hall have left the mixer too** (Tom, 28 Dec 2026: "These older reverbs can be removed now"): an act or a
+song saved with either in a slot opens with the classic digital reverb (Room A, a hall program or Chamber), its settings carried
+over and its reverb about as loud as it was (the tables are in [effects.md](effects.md), "The classic digital reverb"). A fresh
+rig's FX 3 is the classic reverb on Room A. Both are still made for saved guitar chains.
 
 **Stereo: the Width knob** (second round, 18 Dec 2026, Tom: "Lets do stereo verbs and delays ...
 stereo everywhere except when output channels are in mono"). Each of the two has a **Width**
@@ -414,7 +419,7 @@ chain are in `docs/effects.md`, "Stereo from a chain". **Not heard by Tom until 
 - **Gets the stereo part:** the main mix when it is on Out 1 + 2 with **Stereo** on, **the recording mix always**
   (so a mono night still gives a stereo recording), a monitor that is left and right, and the in-ears outputs.
 - **Never gets it, and plays exactly what it played before:** a main mix that is one signal, a wedge, a fill,
-  the mixer's reverbs and delays, a direct out and a channel's own recording file. An in-ear channel never carries one. (The phone feed is the
+  the mixer's reverbs and delays, a direct out and a channel's own recording file. An in-ear channel never carries a chain's (its own reverb's wide part is its only one, and only its in-ears get it). (The phone feed is the
   recording mix, so it has it.)
 - **Loops are in stereo too** (step two, the same day): a loop recorded with a stereo effect on keeps the stereo
   part beside it and plays it back to the same stereo places, following the channel's fader, pans and sends as
@@ -522,15 +527,14 @@ each (`BlockLaps::mixFxTimed`).
 All four start switched off, and all are in the Effects tab's list too (under **Studio**), so
 they can go in an effects chain as well.
 
-- **Enhancer** (every channel, after the gate): a source enhancer in the style of the Rupert
-  Neve Portico 5045, the gentle alternative to a gate on a voice. While you sing the channel
-  is untouched; between phrases it is turned down by **Depth** (a few dB), never shut, so
-  spill and feedback in the gaps drop and no word is cut. Set **Threshold** just under your
-  quietest singing. **Time** (A fastest to F slowest) is how slowly it closes, and it opens
-  again within a few thousandths of a second. It listens to the voice's part of the sound,
-  so a kick or a cymbal near the microphone opens it less than a voice does. **Listens to**
-  chooses RMS (loudness, the usual) or Peak. The amber bar does not include it; its own
-  turn-down shows in the report.
+- **Enhancer** (every channel, after the gate): a source enhancer made as the
+  well-known live source enhancer rack unit from its manual (28 December 2026), the gentle alternative to a gate on a voice. While you sing the
+  channel is untouched; between phrases it is turned down by **Depth** (0 to -20 dB), never shut, so spill and feedback
+  in the gaps drop. Set **Threshold** (-18 to +12 dBu, as on the unit) so the green **Active** lamp is lit on words and dark
+  between them. **Time Constant** (A fastest to F slowest) is how fast it follows the voice, up and down alike in RMS; **RMS / Peak**
+  lit (Peak) opens in 20 ms whatever the Time Constant. **SC Filter** on the strip under it (ours, off to start) makes it
+  listen only to the voice's part of the sound, so a kick near the microphone opens it less. The amber bar does not include
+  it; its own turn-down shows in the report. `docs/effects.md`, "The source enhancer, from the manual".
 - **Warmth** (every channel, before the EQ): a touch of valve-desk colour. **Drive** adds the
   harmonics, **Colour** leans it dark or bright, **Level** trims, and **Mix** blends the
   untouched sound back in. The loudness stays about where it was as Drive goes up.
@@ -541,6 +545,13 @@ they can go in an effects chain as well.
   listens to, so the stomp does not pump the mix; see below) and **Mix** to blend the untouched sound
   back in. Since 28 December 2026 it is worked out from the original's circuit: see "The compressors,
   made as the originals" below.
+- **SAT on every channel** (Tom, 28 December 2026: "Put the new saturator in the place of warmth turned down or off until I
+  tweak the settings and save presets"): the third block of every channel strip is the saturator, **off to start**. The
+  Warmth block that was there is gone from the mixer and from every list. An act saved with Warmth opens with the
+  saturator off at its starting settings: nothing of Warmth is carried over (Tom: "I dont need anything associated with
+  the old effect"), the rest of the strip and its order are kept (a check, part `mixer`). The `warmth` effect is still
+  made, offered nowhere, so a saved guitar chain or preset with it still loads. A stereo part from a chain ends at a
+  channel's saturator while it is switched on (one circuit, like the Console and Program EQs).
 - **SAT** (every output; it took the tape machine's place on 28 December 2026): the saturator, seven kinds of analog
   saturation on up to three bands. Its Tape type with one band is the old tape machine, and an older venue or act
   that had the tape on keeps exactly that sound. For glue on a whole mix use Tape or Master with a low Drive.
@@ -947,7 +958,20 @@ either a wedge or the in-ears.
   stereo monitor. On wedge nights XLR 7 and 8 are spare; the delay speakers never move.
 - **Its own reverb** (Tom, 30 Nov 2026): **Rev** on the channel's page, with **Rev** (how much)
   and **Decay**. A short plate after all its processing, off to start with. Only its in-ears hear
-  it; the main mix never does.
+  it; the main mix never does. **It is the steel plate since 28 Dec 2026** (Tom: "the in-ear should
+  definitely use the new plate"): **Rev** is the plate's Mix, 0 to 100 (it starts at 50), and
+  **Decay** its Reverberation Time in seconds, 0.5 to 5.5 (it starts at 1.0), on plate B with 20 ms
+  of pre delay and the Input Filter at 160 Hz. The voice itself always stays at full level. **In
+  in-ears that are left and right the plate is heard wide** (its Width, 100 where it starts; the
+  wide part rides beside the channel as a side signal, so a monitor that is one signal plays the two
+  sides together and the main mix still gets nothing: checks). An act saved while this reverb was
+  the first, simple plate opens with its settings carried over at the level they had, as a mixer
+  slot's are, and the file changes only when the act is saved. **The cost** (measured 28 Dec 2026 in the
+  build container at 96 kHz / 64, each plate at these in-ear settings): the steel plate takes 2.7% of
+  a block where the first plate took 1.2%, so 1.5% more for each in-ear channel whose Rev is on and
+  whose in-ears are live, 3.1% more with both singers' reverbs on (about 2.6% on the W1, which runs
+  these effects in about 0.85 of the container's time). Width and the length make no difference to
+  it. With Rev off, or the in-ears not live, it costs nothing, as before.
 - **It takes over the send of its own voice.** While an in-ear channel sounds, the ordinary
   channel on the same socket sends nothing to that monitor (its send reads **(IEM ch)**), so
   the voice is not in the in-ears twice. Back on wedges the ordinary send is used again.

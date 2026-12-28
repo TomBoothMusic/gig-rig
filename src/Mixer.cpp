@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "effects/Registry.h"
+#include "effects/room/RoomReverb.h"
 
 namespace gigrig
 {
@@ -105,8 +106,9 @@ namespace
 
         for (const auto& s : from.slots)
         {
-            // The first, simple plate has left the mixer (28 Dec 2026): a slot saved with it opens with the steel plate.
-            const auto here = s.type == "plate" ? steelPlateFromSimple (s) : s;
+            // The first, simple plate, room and hall have left the mixer (28 Dec 2026): a slot saved with one opens with the
+            // steel plate or the classic digital reverb.
+            const auto here = s.type == "plate" ? steelPlateFromSimple (s) : s.type == "room" ? classicFromRoom (s) : s.type == "hall" ? classicFromHall (s) : s;
 
             if (std::find (mixerFxChoices().begin(), mixerFxChoices().end(), here.type) != mixerFxChoices().end())
             {
@@ -475,7 +477,7 @@ namespace
 
                 if (words.size() > 2 && words[2] == "in-ear")
                 {
-                    ch.iemVerb = conform (fx::ChainModel::fromText (sec.body.toStdString()), defaultIemVerbModel());
+                    ch.iemVerb = conformIemVerb (fx::ChainModel::fromText (sec.body.toStdString()));
                     continue;
                 }
 
@@ -741,7 +743,7 @@ namespace
     /** A channel's blocks in their order, as the report says them: "gate > EQ > LA-2A > ...". */
     juce::String stripOrderWords (const StripOrder& order)
     {
-        const char* const words[numStripBlocks] { "gate", "source enhancer", "warmth", "EQ", "compressor", "1176 style", "LA-2A style" };
+        const char* const words[numStripBlocks] { "gate", "source enhancer", "saturator", "EQ", "compressor", "1176 style", "LA-2A style" };
         juce::StringArray said;
         for (const int k : order)
             said.add (words[k]);
@@ -767,7 +769,7 @@ juce::String stripOrderText (const StripOrder& order)
     const auto shape = defaultStripModel();
     juce::StringArray ids;
     for (const int k : order)
-        ids.add (shape.slots[(size_t) k].type);
+        ids.add (k == stripWarmth ? std::string ("warmth") : shape.slots[(size_t) k].type);      // the place's file word, kept (it held `warmth` until 28 Dec 2026): an older build still reads the order
     return ids.joinIntoString (",");
 }
 
@@ -778,7 +780,8 @@ StripOrder stripOrderFromText (const juce::String& text)
 
     for (const auto& word : juce::StringArray::fromTokens (text, ", ", {}))
         for (int k = 0; k < numStripBlocks; ++k)
-            if (word.trim() == juce::String (shape.slots[(size_t) k].type) && std::find (got.begin(), got.end(), k) == got.end())
+            if ((word.trim() == juce::String (shape.slots[(size_t) k].type) || (k == stripWarmth && word.trim() == "warmth"))     // the place's word until 28 Dec 2026
+                && std::find (got.begin(), got.end(), k) == got.end())
                 got.push_back (k);
 
     for (const int k : standardStripOrder)
@@ -800,11 +803,14 @@ static fx::SlotModel freshCompressor()
 fx::ChainModel defaultStripModel()
 {
     fx::ChainModel m;
-    // Gate, warmth (valve preamp) and EQ are the tone; then the clean compressor and two
+    // Gate, the saturator and EQ are the tone; then the clean compressor and two
     // analog-style ones (1176 style, LA-2A style). Only the EQ starts switched on.
     m.slots.push_back (slot ("gate", false));
     m.slots.push_back (slot ("enhancer", false));       // the gentle gate for a voice (Tom, 27 Nov 2026)
-    m.slots.push_back (slot ("warmth", false));
+    // The saturator, off, at its starting settings (Tom, 28 Dec 2026: "put the new saturator in the place of warmth turned
+    // down or off until I tweak the settings"). The place was `warmth` until then: an older act's warmth is not carried
+    // over (Tom: nothing of the old effect is needed), so a channel that had it on opens with the saturator off.
+    m.slots.push_back (slot ("sat", false));
     m.slots.push_back (slot ("mixeq", true));
     m.slots.push_back (freshCompressor());
     m.slots.push_back (slot ("comp", false));
@@ -820,8 +826,21 @@ fx::ChainModel defaultIemVerbModel()
 {
     fx::ChainModel m;
     // A short, gentle plate: just enough to sing into (Tom, 30 Nov 2026). The dry voice always stays at full level.
-    m.slots.push_back (slot ("plate", false, { { "reverb", 2.0f }, { "decay", 3.0f }, { "predelay", 20.0f }, { "tone", 6.0f }, { "lowcut", 180.0f } }));
+    // The steel plate since 28 Dec 2026 (Tom: "the in-ear should definitely use the new plate"): the settings below are
+    // what the first plate's starting settings (Reverb 2, Decay 3, 20 ms, low cut 180 Hz) come to in steelPlateFromSimple.
+    m.slots.push_back (slot ("steelplate", false, { { "plate", 1.0f }, { "timeb", 1.0f }, { "predelay", 20.0f }, { "filter", 3.0f }, { "reverb", 50.0f } }));
     return m;
+}
+
+fx::ChainModel conformIemVerb (const fx::ChainModel& from)
+{
+    // An act saved while the in-ear reverb was the first, simple plate: its settings are carried over at the level they had.
+    fx::ChainModel moved = from;
+    for (auto& s : moved.slots)
+        if (s.type == "plate")
+            s = steelPlateFromSimple (s);
+
+    return conform (moved, defaultIemVerbModel());
 }
 
 void setMonitorInEars (MixOutputSetup& out, bool inEars)
@@ -974,6 +993,103 @@ fx::SlotModel steelPlateFromSimple (const fx::SlotModel& simple)
     return steel;
 }
 
+namespace
+{
+    /** How much louder (in dB) the classic digital reverb at Mix 10 rings than the simple one it stands in for at Reverb 10,
+        measured on the made-up strum of the self-test's level check (two strums a second, mostly noise with a quiet chord in
+        it, so that no one note rings a room's resonance; 4 s after 2 s of settling), with
+        the classic reverb's Decay Opt and Vintage on, as it starts. The classic one's Mix is turned up by the difference. */
+    float roomLouder (int size, float decay) noexcept
+    {
+        static constexpr float table[3][5]
+        {
+            {  0.64f, -0.75f, -1.76f, -2.54f, -3.95f },     // Small room, Decay 0, 2.5, 5, 7.5, 10
+            {  2.93f,  1.23f, -0.76f, -2.73f, -4.14f },     // Room
+            {  2.12f, -0.76f, -3.01f, -4.54f, -5.41f },     // Hall
+        };
+        const auto& row = table[juce::jlimit (0, 2, size)];
+        const float at = juce::jlimit (0.0f, 4.0f, decay / 2.5f);
+        const int i = juce::jmin (3, (int) at);
+        return row[i] + (row[i + 1] - row[i]) * (at - (float) i);
+    }
+
+    float hallLouder (int space, float size, float seconds) noexcept
+    {
+        static constexpr float table[3][5][5]       // Space (Hall, Chamber, Church); Size 0, 2.5, 5, 7.5, 10; Decay 0.5, 1, 2, 4, 8 s
+        {
+            { {  -3.71f,  -4.37f,  -5.70f,  -6.53f,  -6.60f }, {  -3.72f,  -4.18f,  -5.38f,  -6.15f,  -6.21f }, {  -3.49f,  -3.82f,  -4.88f,  -5.55f,  -5.64f }, {  -3.70f,  -3.84f,  -4.87f,  -5.82f,  -6.27f }, {  -3.43f,  -3.38f,  -4.33f,  -5.19f,  -5.51f } },
+            { {  -4.34f,  -5.15f,  -6.45f,  -7.12f,  -7.15f }, {  -4.01f,  -4.68f,  -5.92f,  -6.63f,  -6.68f }, {  -3.36f,  -3.97f,  -5.18f,  -5.82f,  -5.80f }, {  -3.03f,  -3.51f,  -4.72f,  -5.43f,  -5.47f }, {  -2.71f,  -3.08f,  -4.30f,  -5.20f,  -5.71f } },
+            { {  -3.69f,  -4.08f,  -5.45f,  -6.71f,  -7.54f }, {  -3.65f,  -3.68f,  -4.74f,  -5.76f,  -6.35f }, {  -3.47f,  -3.27f,  -4.08f,  -4.83f,  -5.17f }, {  -2.87f,  -2.62f,  -3.39f,  -4.17f,  -4.56f }, {  -2.73f,  -2.38f,  -3.00f,  -3.66f,  -3.97f } },
+        };
+        const auto& sheet = table[juce::jlimit (0, 2, space)];
+        const float x = juce::jlimit (0.0f, 4.0f, size / 2.5f);
+        const float y = juce::jlimit (0.0f, 4.0f, std::log2 (juce::jmax (0.1f, seconds) / 0.5f));
+        const int i = juce::jmin (3, (int) x), j = juce::jmin (3, (int) y);
+        const float fx = x - (float) i, fy = y - (float) j;
+        const float a = sheet[i][j] + (sheet[i][j + 1] - sheet[i][j]) * fy;
+        const float b = sheet[i + 1][j] + (sheet[i + 1][j + 1] - sheet[i + 1][j]) * fy;
+        return a + (b - a) * fx;
+    }
+
+    /** The simple reverbs' Tone knob as the classic one's Treble (Hz): the middle of the knob is the Treble it starts at. */
+    float trebleFromTone (float tone, float middle) noexcept
+    {
+        return juce::jlimit (100.0f, 10900.0f, 6500.0f * std::pow (2.0f, (tone - middle) * 0.5f));
+    }
+
+    /** The classic reverb's Mix for a simple reverb's Reverb knob, with the reverb as loud as it was. */
+    float mixFromReverb (float reverb, float louderDb) noexcept
+    {
+        return juce::jlimit (0.0f, 10.0f, reverb * juce::Decibels::decibelsToGain (-louderDb));
+    }
+}
+
+fx::SlotModel classicFromRoom (const fx::SlotModel& room)
+{
+    fx::SlotModel c;
+    c.type = "classicverb";
+    c.on = room.on;
+
+    const int size = juce::jlimit (0, 2, juce::roundToInt (room.param ("size", 1.0f)));
+    const float decay = juce::jlimit (0.0f, 10.0f, room.param ("decay", 5.0f));
+    const float seconds = (float) fx::RoomReverb::decaySeconds (size, decay);
+    static constexpr float preMs[3] { 2.0f, 8.0f, 22.0f };      // the room's own pre-delay for each size
+
+    c.setParam ("program", size == 2 ? 5.0f : 6.0f);           // Small room and Room: Room A. Hall: Sm Hall A
+    c.setParam ("mid", juce::jlimit (0.6f, 70.0f, seconds));
+    c.setParam ("bass", juce::jlimit (0.6f, 70.0f, seconds * 1.2f));
+    c.setParam ("treble", trebleFromTone (room.param ("tone", 5.0f), 5.0f));
+    c.setParam ("predelay", preMs[size]);
+    c.setParam ("lowcut", juce::jlimit (20.0f, 500.0f, room.param ("lowcut", 120.0f)));
+    c.setParam ("width", juce::jlimit (0.0f, 10.0f, room.param ("width", 0.0f)));
+    c.setParam ("reverb", mixFromReverb (room.param ("reverb", 2.5f), roomLouder (size, decay)));
+    return c;
+}
+
+fx::SlotModel classicFromHall (const fx::SlotModel& hall)
+{
+    fx::SlotModel c;
+    c.type = "classicverb";
+    c.on = hall.on;
+
+    const int space = juce::jlimit (0, 2, juce::roundToInt (hall.param ("space", 0.0f)));
+    const float size = juce::jlimit (0.0f, 10.0f, hall.param ("size", 5.0f));
+    const float seconds = juce::jlimit (0.3f, 12.0f, hall.param ("decay", 2.4f));
+
+    // Hall: Sm Hall B, or Lg Hall B from Size 6 up. Chamber: Chamber. Church: Lg Hall B.
+    c.setParam ("program", space == 1 ? 3.0f : (space == 2 || size >= 6.0f) ? 2.0f : 0.0f);
+    c.setParam ("mid", juce::jlimit (0.6f, 70.0f, seconds));
+    c.setParam ("bass", juce::jlimit (0.6f, 70.0f, seconds * juce::jlimit (0.5f, 2.0f, hall.param ("lowx", 1.2f))));
+    c.setParam ("treble", trebleFromTone (hall.param ("tone", 6.0f), 6.0f));
+    c.setParam ("predelay", juce::jlimit (0.0f, 200.0f, hall.param ("predelay", 25.0f)));
+    c.setParam ("diff", juce::jlimit (0.0f, 10.0f, hall.param ("diff", 6.0f)));
+    c.setParam ("mod", juce::jlimit (0.0f, 10.0f, hall.param ("mod", 3.0f)));
+    c.setParam ("lowcut", juce::jlimit (20.0f, 500.0f, hall.param ("lowcut", 150.0f)));
+    c.setParam ("width", juce::jlimit (0.0f, 10.0f, hall.param ("width", 0.0f)));
+    c.setParam ("reverb", mixFromReverb (hall.param ("reverb", 3.0f), hallLouder (space, size, seconds)));
+    return c;
+}
+
 juce::String mixerFxGroup (const std::string& type)
 {
     const auto* info = fx::findEffectType (type);
@@ -1062,18 +1178,22 @@ MixerSetup defaultMixerSetup()
     // (the dynamic digital delay and the three-head tape echo). An act or song that names the old ones still loads them.
     s.fx[1].effect.slots.push_back (slot ("dyndelay", true, { { "follow", 1.0f }, { "time", 375.0f }, { "feedback", 30.0f }, { "mix", 100.0f } }));
     s.fx[2] = { "FX 3", true, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
-    s.fx[2].effect.slots.push_back (slot ("room", true, { { "reverb", 5.0f }, { "size", 1.0f }, { "decay", 5.0f }, { "tone", 5.0f }, { "lowcut", 20.0f } }));
+    // Since 28 Dec 2026 a fresh rig's third effect is the classic digital reverb on Room A (the simple room left the mixer).
+    s.fx[2].effect.slots.push_back (slot ("classicverb", true, { { "program", 6.0f } }));
     s.fx[3] = { "FX 4", false, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
     s.fx[3].effect.slots.push_back (slot ("tapeecho", true, { { "mix", 100.0f } }));
     // FX 5 to FX 8 (Tom, 28 Dec 2026): four spare slots, off and off every screen until he adds one. What each holds is
     // only somewhere to start: one of each kind of studio reverb and delay the first four do not start with.
     {
-        static const char* const types[numMixFx - firstSpareFx] { "hall", "studiodelay", "classicverb", "spatialchorus" };     // the last was the first, simple plate until it left the mixer (28 Dec 2026)
+        // The first was the simple hall and the last the first, simple plate until each left the mixer (28 Dec 2026).
+        static const char* const types[numMixFx - firstSpareFx] { "delayproc", "studiodelay", "classicverb", "spatialchorus" };
         for (int f = firstSpareFx; f < numMixFx; ++f)
         {
             s.fx[(size_t) f] = { "FX " + juce::String (f + 1), false, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
             s.fx[(size_t) f].effect.slots.push_back (slot (types[f - firstSpareFx], true));
         }
+        s.fx[4].effect.slots[0].setParam ("mix", 100.0f);          // FX 5: all repeats, as FX 2's delay
+        s.fx[6].effect.slots[0].setParam ("program", 2.0f);        // FX 7: Lg Hall B, so it is not FX 3's Room A
     }
 
     // The cuts above were on the wet sound until 7 Dec 2026; now they are the HPF and LPF of each effect's own EQ.
@@ -1126,7 +1246,7 @@ void Mixer::pushChannel (int c, bool first)
     auto& a = chans[(size_t) c];
     auto& s = now.channel[(size_t) c];
     s.strip = conform (s.strip, defaultStripModel());
-    s.iemVerb = conform (s.iemVerb, defaultIemVerbModel());
+    s.iemVerb = conformIemVerb (s.iemVerb);
 
     a.socket.store (s.socket);
     a.record.store ((int) s.record);
@@ -2803,6 +2923,22 @@ float Mixer::channelBlockDb (int c, int k) const
     return 0.0f;
 }
 
+bool Mixer::channelBlockLamp (int c, int k) const
+{
+    if (c < 0 || c >= numMixChannels || k < 0 || k >= numStripBlocks)
+        return false;
+
+    const auto& a = chans[(size_t) c];
+    const int p = a.pair.load();
+    const int at = a.place[(size_t) k];
+    const auto& chain = at >= 100 ? a.strip2[(size_t) p] : a.strip[(size_t) p];
+
+    if (const auto* e = chain.effect (at % 100); e != nullptr && now.channel[(size_t) c].strip.slots[(size_t) k].on)
+        return e->hasLamp() && e->lampLit();
+
+    return false;
+}
+
 float Mixer::channelCompDb (int c) const
 {
     // The compressor, the 1176-style insert and the levelling amplifier together.
@@ -3383,7 +3519,7 @@ juce::String Mixer::reportText() const
                                 : ! (outputInEars (ch.iem) || earsLive (ch.iem - 1)) ? juce::String ("silent: that monitor is set to a wedge")
                                                                        : juce::String ("silent: the voice on its socket is off")) << "; its fader is its send there, "
               << "own reverb " << (! ch.iemVerb.slots.empty() && ch.iemVerb.slots[0].on
-                                    ? "on (" + juce::String (ch.iemVerb.slots[0].param ("reverb", 2.0f), 1) + ", decay " + juce::String (ch.iemVerb.slots[0].param ("decay", 3.0f), 1) + ")"
+                                    ? "on (" + juce::String (ch.iemVerb.slots[0].param ("reverb", 50.0f), 1) + ", decay " + juce::String (ch.iemVerb.slots[0].param ("timeb", 1.0f), 1) + " s)"
                                     : juce::String ("off")) << ", ";
         t << inputs::reportName (ch.socket) << ", trim " << juce::String (ch.trimDb, 1) << " dB"
           << (ch.gainDb >= 0.0f ? ", preamp gain " + juce::String (ch.gainDb, 1) + " dB" : juce::String())
@@ -3404,7 +3540,7 @@ juce::String Mixer::reportText() const
                 t << ", to " << now.fx[(size_t) f].name << " " << dbText (sendDb (c, f)) << (hasSongSend (c, f) ? " (this song's own; the act says " + dbText (ch.fxDb[(size_t) f]) + ")" : juce::String());
         t << ", gate " << (ch.strip.slots[stripGate].on ? "on" : "off") << ", source enhancer " << (ch.strip.slots[stripEnhancer].on ? "on" : "off")
           << ", EQ " << (ch.strip.slots[stripEq].on ? "on" : "off") << (ch.eqKind == eqConsole ? " [the console EQ in its place]" : ch.eqKind == eqProgram ? " [the program EQ in its place]" : "") << " (low cut " << juce::String (ch.strip.slots[stripEq].param ("lowcut", 20.0f), 0) << " Hz)"
-          << ", warmth " << (ch.strip.slots[stripWarmth].on ? "on" : "off")
+          << ", saturator " << (ch.strip.slots[stripWarmth].on ? "on" : "off")
           << ", compressor " << (ch.strip.slots[stripComp].on ? "on" : "off") << scHpfWords (ch.strip.slots[stripComp])
           << (ch.compKey >= 0 ? ", KEY from channel " + juce::String (ch.compKey + 1) + " " + now.channel[(size_t) ch.compKey].name
                                   + (ch.strip.slots[stripComp].on ? " (it ducks this channel, live and looped, after the looper)" : " (not working: the compressor is off)")
@@ -3779,9 +3915,15 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
 
         if (looking == c)
             lookTap.write (mid, nullptr, n);
-        // An in-ear channel's own reverb, after all its processing: only its in-ears ever hear this channel.
+        // An in-ear channel's own reverb, after all its processing: only its in-ears ever hear this channel. The steel
+        // plate is left and right (its Width): that part rides beside the channel as a side signal, so the in-ears hear
+        // the plate wide and the voice itself, and anything that is one signal, as they were.
         if (ch.iemTo.load (std::memory_order_relaxed) >= 0)
+        {
+            ch.verb.carrySide (sidePost, widePost);
             ch.verb.process (post, n);
+            widePost = ch.verb.sideSounding();
+        }
         stripped[(size_t) c] = true;
         chanWide[(size_t) c] = (widePre ? 1 : 0) | (wideMidNow ? 2 : 0) | (widePost ? 4 : 0);
 

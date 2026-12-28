@@ -109,6 +109,7 @@ inline int channelColourIndex (const juce::String& word)
 inline std::array<int, numDirectSockets> noDirectOuts() noexcept  { std::array<int, numDirectSockets> a; a.fill (-1); return a; }
 
 /** Where each block sits in a channel's processing (MixChannelSetup::strip). */
+/** `stripWarmth` is the saturator's place since 28 Dec 2026 (effect `sat`; until then `warmth`, whose word an older act's `order=` line still says). */
 constexpr int stripGate = 0, stripEnhancer = 1, stripWarmth = 2, stripEq = 3, stripComp = 4, stripInsert = 5, stripOpto = 6, numStripBlocks = 7;
 /** The EQ's place can hold one of three equalisers (Tom, 28 Dec 2026: "having these options is a great idea", with the
     curve EQ "most often"; docs/mixer.md, "Three kinds of channel EQ"). The strip keeps a slot for each, so each keeps its
@@ -140,7 +141,7 @@ using StripOrder = std::array<int, numStripBlocks>;
 constexpr StripOrder standardStripOrder { stripGate, stripEnhancer, stripWarmth, stripEq, stripComp, stripInsert, stripOpto };
 /** Whether an order holds every block exactly once. */
 bool validStripOrder (const StripOrder&) noexcept;
-/** An order as act files keep it, the blocks' ids with commas ("gate,enhancer,warmth,mixeq,mixcomp,comp,la2a").
+/** An order as act files keep it, the blocks' ids with commas ("gate,enhancer,warmth,mixeq,mixcomp,comp,la2a": `warmth` is the file word of the saturator's place, never renamed).
     THE IDS ARE SAVED ON TOM'S DISK: never rename one. */
 juce::String stripOrderText (const StripOrder&);
 /** And back. An id not known or listed twice is passed over, and a block left out goes after the
@@ -397,6 +398,9 @@ MixerSetup defaultMixerSetup();
 fx::ChainModel defaultStripModel();
 /** An in-ear channel's own reverb: one plate, switched off. */
 fx::ChainModel defaultIemVerbModel();
+/** An in-ear channel's reverb as the rig keeps it: one steel plate. A model that still holds the first, simple plate (an
+    act saved before 28 Dec 2026) has its settings carried over (steelPlateFromSimple). */
+fx::ChainModel conformIemVerb (const fx::ChainModel& from);
 /** A monitor set to in-ears goes stereo on its pair of sockets; set back to a wedge it is mono on its first socket
     (the board's in-ear jacks are wired across each pair of XLRs, so one click swaps them, Tom 30 Nov 2026). */
 void setMonitorInEars (MixOutputSetup&, bool inEars);
@@ -424,6 +428,18 @@ juce::String mixerFxGroup (const std::string& type);
                                           except a very short plate turned right up, which Mix at 100 cannot reach)
     The file it was read from is not changed until it is saved again. */
 fx::SlotModel steelPlateFromSimple (const fx::SlotModel& simple);
+/** The simple room and hall reverbs have left the mixer too (Tom, 28 Dec 2026: "These older reverbs can be removed now"):
+    a mixer effect slot saved with one opens with the classic digital reverb, its settings carried over:
+      Room: Size Small room or Room -> Room A, Hall -> Sm Hall A; Decay -> Mid (in seconds, at least 0.6), Bass 1.2 x Mid;
+            the room's own pre-delay for its size; HPF and Width the same; Tone -> Treble (Tone 5 = 6.5 kHz, an octave
+            every 2 steps)
+      Hall: Space Hall -> Sm Hall B (Lg Hall B from Size 6), Chamber -> Chamber, Church -> Lg Hall B; Decay -> Mid,
+            Low x -> Bass as Mid x Low x; Pre-delay (to 200 ms), Diff, Mod, HPF, Width the same; Tone -> Treble (Tone 6 =
+            6.5 kHz); Early is left out (the classic unit has no such control)
+      Reverb -> Mix, at the level the reverb had, from a table measured on a made-up strum (Mix stops at 10)
+    Decay Opt and Vintage start on, as the classic reverb starts. The file is not changed until it is saved again. */
+fx::SlotModel classicFromRoom (const fx::SlotModel& room);
+fx::SlotModel classicFromHall (const fx::SlotModel& hall);
 juce::String mixOutputName (int output);
 /** The six output sockets as the finished rig has them (Tom, 7 Dec 2026, the Scarlett 18i16): Out 1, Out 2, Out 3, Out 4,
     and the two stereo in-ear sockets, which are the interface's two headphone outputs: IEM 1 L, IEM 1 R, IEM 2 L, IEM 2 R.
@@ -712,6 +728,8 @@ public:
     float channelCompDb (int c) const;
     /** One compressor's own figure (k = stripComp, stripInsert or stripOpto; outComp or outBus), in dB down, 0 or more. */
     float channelBlockDb (int c, int k) const;
+    /** A strip block's lamp that the sound lights (the source enhancer's Active), false while the block is off. */
+    bool channelBlockLamp (int c, int k) const;
     float outputBlockDb (int o, int k) const;
     /** Dynamic EQ on the screens (second round, 18 Dec 2026, Tom: "a visual line to show what it's doing"): how far each of
         the six bells of one EQ has been moved from its Gain by its dynamics just now, in dB. `at`: 0 a channel's EQ, 1 an

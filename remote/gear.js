@@ -658,6 +658,16 @@ const frame = (t) =>
             n.level.forEach ((lamp, i) => { const lit = n.pos >= levelMarks[i] - 0.5; if (lamp.lit !== lit) { lamp.lit = lit; lamp.el.classList.toggle ('lit', lit); } });
             return;
         }
+        if (n.act)
+        {
+            const l = GR.live || {}, b = n.block;
+            let lit = false;
+            if (b.on && GR.demo) lit = Math.sin (t / 1400 + n.seed) > -0.35;      // the demo: a pretend singer, phrases and gaps
+            else if (b.on && n.channel >= 0) lit = !! (l.mix && l.mix.lamp && l.mix.lamp[n.channel]);
+            else if (b.on && n.chain >= 0) lit = !! ((l.fxl || [])[n.chain] || [])[n.slot];
+            if (n.lit !== lit) { n.lit = lit; n.el.classList.toggle ('lit', lit); }
+            return;
+        }
         if (n.over)
         {
             // An overload lamp: lit while the effect's own meter reads at or over its mark (0 dB), held a moment so a short peak is seen.
@@ -988,10 +998,18 @@ const FACES =
     'sat.Fold':   satLook ('f-black', 'red', 'FOLD', 'wave folder', 'vu', null),
     warmth: { kind: 'rack', cls: 'f-valve', knob: 'chicken', title: 'VALVE PREAMP', m: { k: 'rack', n: ['drive', 'colour', 'level'], win: 'valve' },
             lay: [[K ('drive', 'L', 'Drive'), K ('colour', 'M', 'Colour'), K ('level', 'M', 'Level'), K ('mix', 'M', 'Mix'), X ('valve')]] },
+    // The source enhancer (28 Dec 2026, from the unit's manual): Engage, Time Constant, RMS/Peak, Threshold printed -18 to +12 (dBu,
+    // -3 at twelve o'clock), the green Active lamp the sound lights (live mix.lamp / fxl), Depth printed 0 to -20 (-10 at twelve).
+    // Our SC Filter sits on the strip under it.
     enhancer: { kind: 'rack', cls: 'f-rnd', knob: 'cream', title: 'SOURCE ENHANCER', sub: 'primary source', m: { k: 'rack', n: ['time', 'threshold', 'depth'], caps: ['#c81f2b', '', ''] },
             lay: [[TITLE, PWR ('lit', 'ENGAGE'), K ('time', 'L', 'Time Constant', { w: 'rot', style: 'red', short: (c) => c.charAt (0) }),
-                   K ('mode', 'S', 'RMS / Peak', { w: 'lit', ends: ['RMS', 'PEAK'] }), K ('threshold', 'M', 'Threshold'),
-                   COL (LED, X ('cap', 'Active')), K ('depth', 'M', 'Depth')]] },
+                   K ('mode', 'S', 'RMS / Peak', { w: 'lit', ends: ['RMS', 'PEAK'] }),
+                   K ('threshold', 'M', 'Threshold', { marks: [{ f: 0, t: '-18' }, { f: 0.5, t: '-3' }, { f: 1, t: '+12' }],
+                                                     say: (x) => { const u = Math.round (x + 24); return (u > 0 ? '+' : '') + u + ' dBu'; } }),
+                   COL (X ('act'), X ('cap', 'Active')),
+                   K ('depth', 'M', 'Depth', { marks: [{ f: 0, t: '0' }, { f: 0.5, t: '-10' }, { f: 1, t: '-20' }],
+                                             say: (x) => x < 0.05 ? '0 dB' : '\u2212' + Number (x).toFixed (1) + ' dB' })]],
+            add: [K ('listen', 'S', 'SC Filter', { w: 'lit' })] },
     limiter: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'LIMITER', sub: 'brick wall', m: { k: 'rack', n: ['ceiling', 'release'], win: 'leds' },
             lay: [[K ('ceiling', 'L', 'Ceiling'), K ('release', 'L', 'Release'), LADDER]] },
     linedelay: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'DELAY LINE', sub: 'speaker time', m: { k: 'rack', n: ['ms'], win: 'lcd' }, lay: [[K ('ms', 'L', 'Delay')]] },
@@ -1062,9 +1080,9 @@ const FACES =
                          [K ('follow', 'S', 'Sync', { w: 'bat' }), K ('lowcut', 'S', 'HPF'), K ('highcut', 'S', 'LPF'), K ('drive', 'S', 'Drive'), K ('diff', 'S', 'Diff'), K ('mod', 'S', 'Mod'), K ('modrate', 'S', 'Rate'), K ('width', 'S', 'Width')]] },
     // The delays from Tom's table (28 Dec 2026). The dynamic digital delay: a black rack with a white box round each section,
     // red figures and lit keys, the sections and key names the unit's own (Delay, Feedback, and Modulation's three: Delay, Pan, Dyn).
-    dyndelay: { kind: 'rack', cls: 'f-dyn', knob: 'grey', title: 'DYNAMIC DIGITAL DELAY', sub: 'duck, pan and sweep', m: { k: 'rack', n: ['time', 'feedback', 'mix'], win: 'lcd' },
+    dyndelay: { kind: 'rack', cls: 'f-dyn f-2u', knob: 'grey', title: 'DYNAMIC DIGITAL DELAY', sub: 'duck, pan and sweep', m: { k: 'rack', n: ['time', 'feedback', 'mix'], win: 'lcd' },
                 lay: [[BOX ('dsec', X ('sec', 'Delay'), ROW (K ('time', 'L', 'Delay'), COL (K ('dmod', 'S', 'Mod', { w: 'lit' }), K ('follow', 'S', 'Sync', { w: 'lit' }))), K ('division', 'S', 'Div', { w: 'lcd' })),
-                       BOX ('dsec', X ('sec', 'Feedback'), ROW (K ('feedback', 'L', 'Level'), COL (K ('fbhigh', 'S', 'High', { w: 'lcd' }), K ('fblow', 'S', 'Low', { w: 'lcd' }))), K ('fbinv', 'S', 'F.Back Inv', { w: 'lit' })),
+                       BOX ('dsec', X ('sec', 'Feedback'), ROW (K ('feedback', 'L', 'Level'), COL (K ('fbhigh', 'S', 'High', { w: 'lcd' }), K ('fblow', 'S', 'Low', { w: 'lcd' })), K ('fbinv', 'S', 'F.Back Inv', { w: 'lit' }))),
                        BOX ('dsec', TITLE, ROW (K ('mix', 'L', 'Mix'), PWR ('lit', 'DELAY ON')))],
                       [BOX ('dsec', X ('sec', 'Modulation: Delay'), K ('dwave', 'S', 'Waveform', { w: 'lcd' }), ROW (K ('dspeed', 'M', 'Speed'), K ('ddepth', 'M', 'Depth'))),
                        BOX ('dsec', X ('sec', 'Modulation: Pan'), ROW (K ('pandelay', 'S', 'Delay', { w: 'lit' }), K ('panmod', 'S', 'Pan Mod', { w: 'lit' }), K ('pwave', 'S', 'Waveform', { w: 'lcd' })),
@@ -1073,14 +1091,17 @@ const FACES =
                             ROW (K ('dynspeed', 'M', 'Speed'), K ('dyndepth', 'M', 'Depth'), K ('thresh', 'S', 'Thresh')))]] },
     // The digital delay processor (28 Dec 2026): the unit's panel left to right, Input, Feedback with its two keys, Output Mix, the delay with X2 and
     // Inf Rpt, then the VCO Sweep's four knobs. Sync, Div and Width are ours, on the plain strip.
-    delayproc: { kind: 'rack', cls: 'f-dyn f-proc', knob: 'grey', title: 'DIGITAL DELAY PROCESSOR', sub: 'sweep and hold', m: { k: 'rack', n: ['time', 'feedback', 'mix'], win: 'lcd' },
+    delayproc: { kind: 'rack', cls: 'f-dyn f-proc f-2u', knob: 'grey', title: 'DIGITAL DELAY PROCESSOR', sub: 'sweep and hold', m: { k: 'rack', n: ['time', 'feedback', 'mix'], win: 'lcd' },
+                 // Two rack units, one over the other (Tom, 28 Dec 2026: the real unit is one long row, too long for a screen, so its
+                 // controls are spread across two units in the unit's own order), each one row of controls; ours on the plain strip.
                  lay: [[BOX ('dsec', X ('sec', 'Input'), K ('input', 'M', 'Input')),
-                        BOX ('dsec', X ('sec', 'Feedback'), ROW (K ('feedback', 'L', 'Feedback'), COL (K ('fbinv', 'S', 'Fdbk Inv', { w: 'lit' }), K ('hicut', 'S', 'Hi Cut', { w: 'lit' })))),
-                        BOX ('dsec', X ('sec', 'Output'), ROW (K ('mix', 'L', 'Output Mix'), K ('dlyinv', 'S', 'Dly Inv', { w: 'lit' }))),
-                        BOX ('dsec', TITLE, ROW (BOX ('dled', K ('time', 'L', 'Delay')), COL (K ('x2', 'S', 'X2', { w: 'lit' }), K ('rpt', 'S', 'Inf Rpt', { w: 'lit' })), PWR ('lit', 'POWER')))],
+                        BOX ('dsec', X ('sec', 'Feedback'), ROW (K ('feedback', 'M', 'Feedback'), K ('fbinv', 'S', 'Fdbk Inv', { w: 'lit' }), K ('hicut', 'S', 'Hi Cut', { w: 'lit' }))),
+                        BOX ('dsec', X ('sec', 'Output'), ROW (K ('mix', 'M', 'Output Mix'), K ('dlyinv', 'S', 'Dly Inv', { w: 'lit' }))),
+                        BOX ('dname', TITLE, PWR ('lit', 'POWER'))],
                        [BOX ('dsec', X ('sec', 'VCO Sweep'), ROW (K ('manual', 'M', 'Manual', { marks: [{ f: 0, t: 'X.5' }, { f: 0.5, t: 'X1' }, { f: 1, t: 'X1.5' }] }), K ('depth', 'M', 'Depth'),
                                                               K ('waveform', 'M', 'Waveform', { marks: [{ f: 0, t: 'SINE' }, { f: 0.5, t: 'ENV' }, { f: 1, t: 'SQ' }] }), K ('rate', 'M', 'Rate'))),
-                        BOX ('plus', K ('follow', 'S', 'Sync', { w: 'lit' }), K ('division', 'S', 'Div', { w: 'lcd' }), K ('width', 'S', 'Width'))]] },
+                        BOX ('dsec', X ('sec', 'Delay'), ROW (BOX ('dled', K ('time', 'M', 'Delay')), K ('x2', 'S', 'X2', { w: 'lit' }), K ('rpt', 'S', 'Inf Rpt', { w: 'lit' })))],
+                       [BOX ('plus', K ('follow', 'S', 'Sync', { w: 'lit' }), K ('division', 'S', 'Div', { w: 'lcd' }), K ('width', 'S', 'Width'))]] },
     ir: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'RESPONSE', sub: 'file player', m: { k: 'rack', n: ['mix', 'level'], win: 'lcd' }, lay: [[K ('mix', 'L', 'Mix'), K ('level', 'L', 'Level')]] },
     harmony: { kind: 'stomp', cls: 'f-harm', knob: 'ivory', title: 'HARMONY', sub: 'vocal', foot: 'metal', m: { k: 'box', n: ['voice', 'level', 'voice2'] },
                lay: [[BRAND],
@@ -1499,6 +1520,14 @@ const buildFace = (key, block, o, type, f) =>
         {
             const el = h ('div', { class: 'gx gx-dlxover', text: n.text || '' }), fx = /^fx(\d+)\.(\d+)/.exec (key), mfx = /^mfx(\d+)\./.exec (key);
             if (fx || mfx) { needles.set (key + '.over', { over: true, el, block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : -1, mixfx: mfx ? Number (mfx[1]) : -1, seen: performance.now() }); startNeedles(); }
+            return el;
+        }
+        if (n.deco === 'act')          // the source enhancer's Active lamp: lit while its detector reads over Threshold
+        {
+            const el = h ('i', { class: 'gf-led green' }), fx = /^fx(\d+)\.(\d+)/.exec (key), ch = /^ch(\d+)\.(\d+)/.exec (key);
+            needles.set (key + '.act', { act: true, el, block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : ch ? Number (ch[2]) : -1,
+                                         channel: ch ? Number (ch[1]) : -1, seed: needles.size, seen: performance.now() });
+            startNeedles();
             return el;
         }
         if (n.deco === 'dlxdiag') return h ('div', { class: 'gx gx-dlxdiag', 'aria-hidden': 'true' }, h ('span', { text: n.text || '' }));   // lettering that runs along the panel's slanted edge

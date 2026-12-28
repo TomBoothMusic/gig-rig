@@ -1912,8 +1912,8 @@ GR.makeDemoRig = (data) =>
                 }
                 else if (k === 'iemVerb' || k === 'iemVerbAmount' || k === 'iemVerbDecay')
                 {
-                    const v = ch.iemVerb = ch.iemVerb || { on: false, amount: 2, decay: 3 };
-                    if (k === 'iemVerb') v.on = !! c.value; else if (k === 'iemVerbAmount') v.amount = num (c.value, 0, 10); else v.decay = num (c.value, 0, 10);
+                    const v = ch.iemVerb = ch.iemVerb || { on: false, amount: 50, decay: 1 };
+                    if (k === 'iemVerb') v.on = !! c.value; else if (k === 'iemVerbAmount') v.amount = num (c.value, 0, 100); else v.decay = num (c.value, 0.5, 5.5);
                 }
                 else if (k === 'recLevel') ch.recLevel = num (c.value, m.offDb, 12); else if (k === 'recPan') ch.recPan = num (c.value, -1, 1);
                 else if (k === 'rec') { if (! m.rec.points.some ((p) => p.id === c.value)) return fail ('A channel can record "none", "raw", "effects", "looper" or "processed".'); ch.rec = c.value; recFiles(); }

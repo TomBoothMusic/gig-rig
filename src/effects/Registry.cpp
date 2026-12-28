@@ -129,9 +129,9 @@ const std::vector<EffectType>& effectTypes()
         { "analogdelay",  "Analog delay",          "Time", "Short, warm bucket-brigade echo for slapback: each repeat darker and a little dirty. Not synced (DM-2 / Carbon Copy).",
           [] { return std::make_unique<AnalogDelay>(); }, [] (const Check& c) { delayChecks ("analogdelay", c); }, "Kept" },
         { "digitaldelay", "Digital delay",         "Time", "Clean echo with a touch of chorus on the repeats; follows the song's tempo in note values, or its own time.",
-          [] { return std::make_unique<DigitalDelay>(); }, [] (const Check& c) { delayChecks ("digitaldelay", c); }, "Kept" },      // off the mixer's list since the dynamic digital delay (Tom, 28 Dec 2026); older acts and songs with it in a slot still load
+          [] { return std::make_unique<DigitalDelay>(); }, [] (const Check& c) { delayChecks ("digitaldelay", c); }, "Kept", true },   // retired: off the Add list too (Tom, 28 Dec 2026)      // off the mixer's list since the dynamic digital delay (Tom, 28 Dec 2026); older acts and songs with it in a slot still load
         { "tapedelay",    "Tape delay",            "Time", "Tape echo (Space Echo / Echoplex): wow, flutter and darkening, saturating repeats. Lovely on vocals.",
-          [] { return std::make_unique<TapeDelay>(); }, [] (const Check& c) { delayChecks ("tapedelay", c); }, "Kept" },         // off the mixer's list since the three-head tape echo (Tom, 28 Dec 2026); older acts and songs with it in a slot still load
+          [] { return std::make_unique<TapeDelay>(); }, [] (const Check& c) { delayChecks ("tapedelay", c); }, "Kept", true },   // retired: off the Add list too (Tom, 28 Dec 2026)         // off the mixer's list since the three-head tape echo (Tom, 28 Dec 2026); older acts and songs with it in a slot still load
         { "spring",       "Spring reverb",         "Time", "Two-spring tank like a Fender Deluxe Reverb's, with the drip. Put it after the amp.",
           [] { return std::make_unique<SpringReverb>(); }, springChecks, "Kept" },      // in the chains only (Tom, 28 Dec 2026); older acts and songs with it in a mixer slot still load
         { "tremolo",      "Tremolo",               "Modulation", "The amp's pulsing volume (the Dream calls it vibrato): speed, intensity and a smooth-to-choppy shape. After the amp.",
@@ -144,8 +144,6 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<Flanger>(); }, [] (const Check& c) { sweepChecks ("flanger", c); } },
         { "univibe",      "Uni-Vibe",              "Modulation", "The swirling, throbbing phase sound of a Uni-Vibe (rotary-speaker style), with its lopsided lamp pulse. Chorus or Vibrato.",
           [] { return std::make_unique<UniVibe>(); }, [] (const Check& c) { sweepChecks ("univibe", c); } },
-        { "room",         "Room reverb",           "Time", "Small room, room or hall around an acoustic guitar or a voice. A simple one to try now; its home will be the mixer.",
-          [] { return std::make_unique<RoomReverb>(); }, [] (const Check& c) { reverbChecks ("room", c); }, "Reverb" },
         { "peq",          "Channel EQ",            "Utility", "Mixer-style EQ: low cut, high cut, low and high shelves and two sweepable mid bands. For the acoustic's boost-and-EQ sounds and the voice.",
           [] { return std::make_unique<ChannelEq>(); }, channelEqChecks },
         { "body",         "Acoustic body",         "Acoustic", "Makes a pickup sound more like the guitar's wooden body and less like a quack (BodyRez style): one Body knob and a phase flip for feedback.",
@@ -162,10 +160,8 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<VolumePedal>(); }, volumeChecks },
         { "la2a",         "LA-2A style compressor", "Studio", "The slow, smooth optical compressor for voices and bass: Peak reduction and Gain, Compress or Limit. On every mixer channel, and here for a chain.",
           [] { return std::make_unique<OptoComp>(); }, optoCompChecks },
-        { "enhancer",     "Source enhancer",        "Studio", "The gentle alternative to a gate on a microphone, in the style of the Portico 5045: untouched while you sing, turned down a few dB between phrases, never shut. On every mixer channel, and here for a chain.",
+        { "enhancer",     "Source enhancer",        "Studio", "The gentle alternative to a gate on a microphone, made as the well-known live source enhancer rack unit: untouched while you sing, turned down a few dB between phrases, never shut. On every mixer channel, and here for a chain.",
           [] { return std::make_unique<SourceEnhancer>(); }, sourceEnhancerChecks },
-        { "warmth",       "Warmth (valve preamp)",  "Studio", "A valve preamp's colour: clean when quiet, rounder and richer as Drive comes up. On every mixer channel, and here for a chain.",
-          [] { return std::make_unique<Warmth>(); }, warmthChecks },
         { "sat",          "Saturator",              "Studio", "Analog saturation of many kinds in one: Tape, Tube, Trans, Solid, Diode, Master and Fold, each with three flavours, on up to three bands. Drive, Tone, Low Cut, High Cut, Dyn and Mix per band. On the mixer's outputs, and here for a chain.",
           [] { return std::make_unique<Saturator>(); }, satChecks },
         { "programeq",    "Program EQ (passive, valve)", "Studio", "The passive valve program equaliser of the 1950s: Boost and Atten on one low switch (both at once is the well-known trick), a coil bell with Bandwidth for the top, a high shelf cut, and the valve amplifier's own colour.",
@@ -181,8 +177,6 @@ const std::vector<EffectType>& effectTypes()
         { "noisesnare", "Noise snare", "Acoustic", "A short, quiet burst of noise under muted-string hits, for a snare feel in percussive playing and loops. The burst starts at once and a strum keeps only a faint touch (Early off: none). Sens sets how dead a hit must be. Fast: every hit at once, for snare-drum bars.",
           [] { return std::make_unique<NoiseSnare>(); }, noiseSnareChecks },
         // The fuller reverb and delay (Tom's wanted-later list, 18 Dec 2026): made for the mixer's four effect slots.
-        { "hall",        "Hall reverb",   "Time", "The full studio reverb: early reflections, a dense wobbling tail, its own low and high decay. Hall, Chamber or Church, any size. Best in the mixer.",
-          [] { return std::make_unique<HallReverb>(); }, hallChecks, "Reverb" },
         { "studiodelay", "Studio delay",  "Time", "A vocal delay the studio way: filters and drive inside the repeats, Diff to smear them, Duck to keep them out of the words. Best in the mixer.",
           [] { return std::make_unique<StudioDelay>(); }, studioDelayChecks, "Kept" },        // off the slots' list since the digital delay processor (28 Dec 2026); still loads
         // The classic digital reverb (Tom's idea, 27 Dec 2026): the 1978 studio unit's programs and split decay, for the mixer and any chain.
@@ -238,11 +232,21 @@ const std::vector<EffectType>& mixerEffectTypes()
           [] { return std::make_unique<WetFilter>(); }, {} },
         { "tape",         "Tape machine",           "Studio", "A mix printed to reel-to-reel tape: soft squash on the peaks, the top tamed first, a bass bump set by the tape speed. Replaced by the Saturator's Tape type (28 Dec 2026); kept so an older chain or preset still loads it.",
           [] { return std::make_unique<TapeMachine>(); }, tapeChecks },
+        // Warmth left the channel strip and every list the same day (Tom: "we dont think we need this one now we have the saturator").
+        { "warmth",       "Warmth (valve preamp)",  "Studio", "A valve preamp's colour: clean when quiet, rounder and richer as Drive comes up. The Saturator took its place on every mixer channel (Tom, 28 Dec 2026); kept so an older chain or preset still loads it.",
+          [] { return std::make_unique<Warmth>(); }, warmthChecks },
         // The first, simple plate (Tom, 28 Dec 2026: "New plate absolutely. The old plate can be removed"): offered nowhere now.
         // It is still made, because a guitar chain or a preset saved with it must load and sound as it did, and because it is
         // the in-ear channels' own small reverb. A mixer effect slot saved with it opens with the steel plate (Mixer.cpp).
         { "plate",        "Plate reverb (simple)", "Time", "The first, simple plate: bright and smooth, and light on the processor. The steel plate reverb took its place.",
           [] { return std::make_unique<PlateReverb>(); }, [] (const Check& c) { reverbChecks ("plate", c); } },
+        // The simple room and hall reverbs (Tom, 28 Dec 2026: "These older reverbs can be removed now"): offered nowhere now,
+        // like the simple plate. Still made, because a guitar chain or a preset saved with one must load and sound as it did.
+        // A mixer effect slot saved with either opens with the classic digital reverb (classicFromRoom, classicFromHall in Mixer.cpp).
+        { "room",         "Room reverb (simple)",  "Time", "The first, simple room reverb: small room, room or hall. The classic digital reverb took its place.",
+          [] { return std::make_unique<RoomReverb>(); }, [] (const Check& c) { reverbChecks ("room", c); } },
+        { "hall",         "Hall reverb (simple)",  "Time", "The first hall reverb: Hall, Chamber or Church, any size. The classic digital reverb took its place.",
+          [] { return std::make_unique<HallReverb>(); }, hallChecks },
     };
 
     return list;

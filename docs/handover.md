@@ -474,11 +474,14 @@ over all of `tr.lanes`, or take the side lane (`maxLoopLanes + l`) with it**; th
 no side lane. Owed: Tom's ears.
 **28 Dec 2026: the steel plate reverb** (`steelplate`, `docs/effects.md`, "The steel plate reverb") is the mixer's plate now. On Tom's word the same day
 the first plate (`plate`) left the mixer and every list: a slot saved with it, in an act or a song, opens with the steel plate with its settings carried over
-(`steelPlateFromSimple` in `src/Mixer.cpp`); it is still made for saved guitar chains and as the in-ear reverb, so never delete its folder. The VU needle moves
+(`steelPlateFromSimple` in `src/Mixer.cpp`); it is still made for saved guitar chains, so never delete its folder. The in-ear channels' own reverb is the steel plate too (Tom, the same evening; `conformIemVerb`; heard left and right in the in-ears; state `iemVerb.amount` is now its Mix 0 to 100 and `decay` its seconds). The VU needle moves
 (live `mix.fxm`, a mixer slot's own meter). Owed: Tom's ears (plates A and C are set either side of the measured B by judgement; whether a moved-over act's
 reverb sits where it did). Its footswitch picture is the 63rd (1670 of the controller's 3072 shapes).
+**28 Dec 2026: the simple room (`room`) and hall (`hall`) left the mixer and every list too** (Tom: "These older reverbs can be removed now"): a slot saved
+with either opens with the classic digital reverb (`classicFromRoom`, `classicFromHall` in `src/Mixer.cpp`, level from measured tables; a check). Both are still
+made for saved guitar chains (Tom's acoustic chain has the room): never delete their folders. The classic reverb's real name is in Tom's `Gear names.txt` only.
 
-**28 Dec 2026: the saturator** (`sat`, `docs/effects.md`, "The saturator") took the tape block's place on the outputs. Owed: Tom's ears on every type; its faces are a first pass.
+**28 Dec 2026: the saturator** (`sat`, `docs/effects.md`, "The saturator") took the tape block's place on the outputs, and the same day Warmth's place on every channel (off to start; `warmth` is kept, offered nowhere; the place's file word in an `order=` line stays `warmth`). Owed: Tom's ears on every type; its faces are a first pass.
 
 **Where the project stands.** The software is built as far as it can be without Tom's hands. Everything he asked
 for up to 24 Dec is merged and self-tested, and whatever needs no ears was checked on the W1 with the Scarlett.

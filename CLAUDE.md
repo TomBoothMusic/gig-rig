@@ -214,7 +214,7 @@ Since 29 Nov 2026 (Tom's ask): **in-ear channels** (`MixChannelSetup::iem`, chan
 a vocal): the fader is the send to one monitor only, after all its own processing; never in the main mix, a
 reverb, a fill or the recording mix, and silent unless that monitor is ticked **IEM** (`inears`) and the ordinary
 channel on its socket is on (Tom, 30 Nov 2026: both start on and come in by themselves); drawn teal; its own reverb
-(`iemVerb`, section `[channel N in-ear reverb]`) is heard only there. IEM makes a monitor stereo on its pair (`setMonitorInEars`).
+(`iemVerb`, section `[channel N in-ear reverb]`; the steel plate since 28 Dec 2026, heard wide in in-ears that are left and right, `conformIemVerb` carries an older act's plate over) is heard only there. IEM makes a monitor stereo on its pair (`setMonitorInEars`).
 **A monitor can follow the main mix** (Tom, 14 Dec 2026, one wedge for a duo; `docs/mixer.md`, "One wedge for a duo"): `MixOutputSetup::follow` on a monitor (starts false; a monitors set-up without `source=` reads as false), the main mix at the fills' tap (`fohTap`) with the monitor's own chain and level; **never the FOH fader, the main's EQ/limiter/level, break music or the tuner's whole-mix silence** (checks). **Fill 1 and Fill 2** (outputs 3 and 4, on no socket by default, saved with the venue): follow the main mix (since 10 Dec 2026 taken
 before the main output's EQ, see "The FOH fader" below) with their own EQ, speaker delay (set in metres, plus `fillLeadMs`) and level, or take their own sends (an aux or sub).
 **What an act and a venue recall** (Tom's decision, 4 Dec 2026; `docs/mixer.md` has the section): **the act is the mix, everything before the
@@ -559,6 +559,12 @@ the mix after the reduction; the ratio switch moves the threshold; attack and re
 1.6 s): the face puts them in the unit's order (`order`, `old` on a rotary in `remote/gear.js`). `comp`: **4 to 1 untouched**, the other buttons start later; `la2a`:
 Limit is the 1966 manual's curve. A setting can word its own value (`ParamInfo::say`). Ids: never rename, only add at the end.
 
+**The source enhancer, from the manual** (28 Dec 2026, Tom: "how well was this emulated?"; `docs/effects.md`, "The source enhancer, from the manual";
+**not heard by Tom until he says so**): `enhancer`'s Time Constant is the specification's detector time (RMS up and down alike 50 ms to 3 s; Peak up
+20 ms, down 20 ms to 30 s), Threshold the panel's -18 to +12 dBu (stored in dBFS, 0 dBFS read as +24 dBu: our assumption), Depth worded 0 to -20, the green
+**Active** lamp lit by the detector (`Effect::hasLamp`/`lampLit`, live `mix.lamp` and `fxl`). Its old listening filter is `listen` (SC Filter, ours, off).
+The curve under Threshold is still ours (nothing published). Ids never rename, only add at the end.
+
 **Dynamic EQ, the hall reverb and the studio delay** (18 Dec 2026, Tom's wanted-later list; **not heard by Tom until he says so**; `docs/mixer.md`,
 "Dynamic EQ" and "The fuller reverb and delay"; `docs/effects.md`, "The hall reverb and the studio delay"): each bell of `mixeq` has `bNthr`, `bNrng`,
 `bNatk`, `bNrel`, `bNrat` (Tom: per band, inside the one EQ). **Range 0 is the plain bell, sample for sample, and is where every band starts and every
@@ -576,7 +582,10 @@ last sample, so a mono output plays exactly what it plays at Width 0** (checks i
 effect `classicverb` (`src/effects/classicverb/`), the late-70s studio unit's eight programs and its Chorus A (Tom, 28 Dec 2026: eight wandering voices, the four sliders their pair levels as on the unit, the face naming them Voice 1 to 4), split Bass/Mid decay with Cross(over), Treble, Depth (0 to 71),
 Diff, Mode Enh, Decay Opt (the manual's Decay Optimization: shorter tail while playing, the whole tail in the gaps; on to start), Vintage (12-bit gain-ranged grit, 10 kHz top) and Freeze, built from public descriptions: **not the unit's code, and no maker's name or
 model number in the repository**. One of `mixerFxChoices` (in the slots' Type drop-down as Classic digital). Programs only add at the end; ids never rename. The `room`
-reverb's sound is untouched; only its face changed (the cream remote is the classic one's now).
+reverb's sound is untouched; only its face changed (the cream remote is the classic one's now). **The simple room and hall have left the mixer and every list (Tom, 28 Dec 2026:
+"These older reverbs can be removed now"): a mixer slot saved with either, in an act or a song, opens with the classic reverb, settings carried over at the level it had
+(`classicFromRoom`, `classicFromHall`, `src/Mixer.cpp`; a check); both still made, never delete them: saved guitar chains load them. A fresh rig's FX 3 is the classic reverb (Room A).**
+Its real name comes only from Tom's `Gear names.txt` (`classicverb` line).
 
 **The steel plate reverb** (28 Dec 2026, Tom: the plate rebuilt as closely as possible as the real one; `docs/effects.md`, "The steel plate reverb"; **not heard
 by Tom until he says so**): effect `steelplate` (`src/effects/steelplate/`): the first 60 ms are the steel sheet itself, worked out by `tools/make_plate_onset.py`
@@ -584,7 +593,7 @@ into `PlateOnset.h` (**never edit it by hand**) and played by a short convolutio
 plate (those recordings are never in the repository). Controls are the well-known plug-in copy's own: Plate Select A/B/C, a Reverberation Time for each, Input Filter,
 Width, Balance, Mod, Equalizer, Pre Delay, Mix (0 to 100). **The first plate (`plate`) has left the mixer and every list (Tom, 28 Dec: "The old plate can be removed"):
 a mixer slot saved with it, in an act or a song, opens with the steel plate, its settings carried over at the level it had (`steelPlateFromSimple`, `src/Mixer.cpp`; a check);
-it is still made, never delete it: a saved guitar chain loads it sounding as it did and it is the in-ear reverb. A fresh rig's FX 1 is the steel plate.** The VU needle reads
+it is still made, never delete it: a saved guitar chain loads it sounding as it did. A fresh rig's FX 1 is the steel plate, and the in-ear channels' own reverb is the steel plate too (Tom, the same evening).** The VU needle reads
 the reverb leaving the unit (live `mix.fxm`: a mixer slot's own meter). A mono output plays the same at any Width or Balance (checks). No maker's name or
 model number in the repository. Ids: never rename, only add at the end. Its face is the panel from Tom's photo, with no strip under it.
 
@@ -609,6 +618,7 @@ colour (Color, Coils), Decay that can never run away. **Pan is the side signal: 
 **`deluxedelay`**, the late-1970s analog delay pedal with chorus and vibrato (`src/effects/deluxedelay/`): **chains only, no mixer word on its registry line.**
 **A reset may run on the sound thread** (`Chain::resetEach`): the standard checks time every effect's reset (under 30% of a block), so `onReset` never clears megabytes (`delayproc` keeps `silentBefore` instead).
 `GIGRIG_EFFECT=<id>` with `GIGRIG_SELFTEST_ONLY=effects` runs one effect's checks alone.
+**Retired** (Tom, 28 Dec 2026): `EffectType::retired` takes an effect off the page's Add list only (the old `digitaldelay` pedal and the old `tapedelay`); it still loads and is still added by an order that names it. **Never take an effect's line out.** A long rack unit is drawn as two units, one over the other (face class `f-2u`: `delayproc`, `dyndelay`).
 **The spatial chorus** (28 Dec 2026, Tom's ask: a rack chorus for the mixer's slots; `docs/effects.md`, "The spatial chorus"; **not heard by Tom until he says so**):
 effect `spatialchorus` (`src/effects/spatialchorus/`), the studio rack chorus of 1979 with four mode buttons and no knobs, built from the unit's service notes: two
 delays swept opposite ways (the table of sweeps and the output mix's resistor sums are held by its checks), each inside its noise reducer. Under **Mod** in the slots'
@@ -629,7 +639,9 @@ effect `sat` (`src/effects/sat/`), up to three bands (`bands`, `xlo`, `xhi`), ea
 flavours, Drive, Tone, Low Cut + Thump, High Cut + Steep, Dyn, Mix, Out; Punish, Auto, Output for the unit. **It took `tape`'s place on every output** (`outTape` is its slot;
 `conform` in `Mixer.cpp` moves an older file's tape settings into band 1; `tape` is still made, not offered). **One band of Tape at its starting knobs is the old tape block, sample
 for sample; it adds no delay** (checks). The page draws a face per Type for the band picked on the band bar (`satLook`, `satFace`, `satBar` in `remote/gear.js`; flavour names
-`GR.satFlavours`). One effect's checks alone: `GIGRIG_SELFTEST_ONLY=effect:<id>`. Ids: never rename.
+`GR.satFlavours`). **On every channel too, in Warmth's place** (Tom, 28 Dec 2026; `stripWarmth` holds `sat`, off to start; an act's warmth
+is not carried over; `warmth` is still made, offered nowhere; **the place's word in an act's `order=` line stays `warmth`**; a check, part `mixer`). On a wide, short
+screen the page draws tighter so it fits the board's screen (end of `remote/app.css`). One effect's checks alone: `GIGRIG_SELFTEST_ONLY=effect:<id>`. Ids: never rename.
 
 **The two studio equalisers and the three kinds of channel EQ** (28 Dec 2026, Tom: keep the curve EQ, add a transistor console EQ and a passive valve
 EQ as swappable options; `docs/effects.md`, "The two studio equalisers"; `docs/mixer.md`, "Three kinds of channel EQ"; **not heard or seen by Tom until

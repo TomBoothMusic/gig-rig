@@ -815,12 +815,13 @@ juce::var RemoteApi::mixerJson()
         o->setProperty ("iem", ch.iem);
         o->setProperty ("iemLive", mixer.inEarLive (c));
         {
-            // An in-ear channel's own reverb (30 Nov 2026): heard only in its in-ears.
+            // An in-ear channel's own reverb (30 Nov 2026): heard only in its in-ears. The steel plate since 28 Dec 2026:
+            // amount is its Mix (0 to 100) and decay its Reverberation Time in seconds (0.5 to 5.5).
             const auto verb = ch.iemVerb.slots.empty() ? defaultIemVerbModel().slots[0] : ch.iemVerb.slots[0];
             auto* v = new juce::DynamicObject();
             v->setProperty ("on", verb.on);
-            v->setProperty ("amount", tidy (verb.param ("reverb", 2.0f)));
-            v->setProperty ("decay", tidy (verb.param ("decay", 3.0f)));
+            v->setProperty ("amount", tidy (verb.param ("reverb", 50.0f)));
+            v->setProperty ("decay", tidy (verb.param ("timeb", 1.0f)));
             o->setProperty ("iemVerb", juce::var (v));
         }
         juce::Array<juce::var> taken;
@@ -1761,6 +1762,8 @@ juce::var RemoteApi::state()
             o->setProperty ("group", juce::String (t.group));
             if (t.mixerSlot == "Reverb" || t.mixerSlot == "Delay" || t.mixerSlot == "Mod")      // it may be picked for a mixer effect slot, under that heading (28 Dec 2026)
                 o->setProperty ("slot", juce::String (t.mixerSlot));
+            if (t.retired)      // still made and still loads, but the page's Add list leaves it out (the old digital delay pedal, 28 Dec 2026)
+                o->setProperty ("retired", true);
             catalogue.add (juce::var (o));
         }
 
@@ -1948,6 +1951,32 @@ juce::var RemoteApi::live()
         }
 
         l->setProperty ("fxm", chains);
+
+        // Each chain effect's lamp that the sound lights (the source enhancer's Active, 28 Dec 2026): listed only while some
+        // chain holds an effect that has one, 1 or 0 for those, null for the rest.
+        {
+            juce::Array<juce::var> lamps;
+            bool any = false;
+
+            for (int c = 0; c < EffectsRack::numChains; ++c)
+            {
+                juce::Array<juce::var> slots;
+                const int n = (int) rack.chain (c).model().slots.size();
+
+                for (int s = 0; s < n; ++s)
+                {
+                    const auto* f = rack.chain (c).effect (s);
+                    const bool has = f != nullptr && f->hasLamp();
+                    any = any || has;
+                    slots.add (has ? juce::var (f->lampLit() ? 1 : 0) : juce::var());
+                }
+
+                lamps.add (slots);
+            }
+
+            if (any)
+                l->setProperty ("fxl", lamps);
+        }
     }
 
     auto& mixer = engine.mixer();
@@ -1955,7 +1984,7 @@ juce::var RemoteApi::live()
     if (mixer.isOn())
     {
         auto* mo = obj();
-        juce::Array<juce::var> ch, gr, grb, ogr, olim, out, fxp;
+        juce::Array<juce::var> ch, gr, grb, ogr, olim, out, fxp, act;
 
         for (int c = 0; c < numMixChannels; ++c)
         {
@@ -1967,6 +1996,7 @@ juce::var RemoteApi::live()
             for (int k : { stripComp, stripInsert, stripOpto })
                 own.add (tidy (0.0 - (double) mixer.channelBlockDb (c, k)));
             grb.add (own);
+            act.add (mixer.channelBlockLamp (c, stripEnhancer) ? 1 : 0);      // the source enhancer's Active lamp (28 Dec 2026)
         }
 
         for (int o = 0; o < numMixOutputs; ++o)
@@ -1989,6 +2019,7 @@ juce::var RemoteApi::live()
         mo->setProperty ("ch", ch);
         mo->setProperty ("gr", gr);
         mo->setProperty ("grb", grb);
+        mo->setProperty ("lamp", act);
         mo->setProperty ("ogr", ogr);
         mo->setProperty ("olim", olim);
         mo->setProperty ("out", out);
@@ -3620,8 +3651,8 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
                 ch.iemVerb = defaultIemVerbModel();
             auto& v = ch.iemVerb.slots[0];
             if (key == "iemVerb")               v.on = (bool) value;
-            else if (key == "iemVerbAmount")    v.setParam ("reverb", db (0.0f, 10.0f));
-            else                                v.setParam ("decay", db (0.0f, 10.0f));
+            else if (key == "iemVerbAmount")    v.setParam ("reverb", db (0.0f, 100.0f));
+            else                                { v.setParam ("plate", 1.0f); v.setParam ("timeb", db (0.5f, 5.5f)); }
         }
         else if (key == "recLevel")     ch.recDb = db (mixOffDb, 12.0f);
         else if (key == "recPan")       ch.recPan = db (-1.0f, 1.0f);

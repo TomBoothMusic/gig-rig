@@ -587,7 +587,7 @@ namespace
         return unique ? name.trim() : juce::String (kind) + " " + juce::String (index + 1);
     }
 
-    bool isMixerReverb (const std::string& type)   { return mixerFxGroup (type) == "Reverb" || type == "spring" || type == "plate"; }     // the spring and the first, simple plate: reverbs, though the mixer's list no longer offers them (a plate moved to the mixer opens there as the steel plate)
+    bool isMixerReverb (const std::string& type)   { return mixerFxGroup (type) == "Reverb" || type == "spring" || type == "plate" || type == "room" || type == "hall"; }     // the spring and the first, simple plate: reverbs, though the mixer's list no longer offers them (a plate moved to the mixer opens there as the steel plate)
     bool isMixerDelay (const std::string& type)    // the plain delays: delays still, though the mixer's list stops offering each as its replacement lands (28 Dec 2026)
     {
         return mixerFxGroup (type) == "Delay" || type == "digitaldelay" || type == "tapedelay" || type == "analogdelay" || type == "studiodelay";
@@ -749,9 +749,10 @@ std::vector<Mixer::SongFx> resolveMixerEffects (const SongSounds& song, const So
                 continue;
             }
 
-            // The first, simple plate ("plate") is no longer one of the mixer's, but a song written with it keeps its line: the
-            // mixer opens it as the steel plate, its settings carried over (steelPlateFromSimple, 28 Dec 2026).
-            if (x.type != "plate" && std::find (mixerFxChoices().begin(), mixerFxChoices().end(), x.type.toStdString()) == mixerFxChoices().end())
+            // The first, simple plate ("plate"), room and hall are no longer the mixer's, but a song written with one keeps its
+            // line: the mixer opens it as the steel plate or the classic digital reverb, its settings carried over
+            // (steelPlateFromSimple, classicFromRoom, classicFromHall, 28 Dec 2026).
+            if (x.type != "plate" && x.type != "room" && x.type != "hall" && std::find (mixerFxChoices().begin(), mixerFxChoices().end(), x.type.toStdString()) == mixerFxChoices().end())
             {
                 problems.add (said + "\"" + x.type + "\" is not a reverb or delay the mixer has, so the line was left out.");
                 continue;
