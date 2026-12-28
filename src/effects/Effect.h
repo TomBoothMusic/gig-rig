@@ -131,6 +131,35 @@ public:
         Audio thread, straight after process. */
     const float* side() const noexcept                      { return sideMade ? sideBuf.data() : nullptr; }
 
+    /** What this effect does with a side signal that a stereo effect EARLIER in the same chain made (28 Dec 2026, Tom's
+        "pedal in the chain, hidden stereo": a chorus in a guitar chain heard wide in the recording mix, the in-ears and
+        a stereo main mix; docs/effects.md, "Stereo from a chain"). The chain's own sound never depends on the answer:
+        it is worked on exactly as it always was, and only the side signal beside it is treated one of four ways.
+          ends    = the side signal stops here: the effect bends the sound (an amp, a drive, a pitch effect), so two
+                    sides through it would not be the two sides of anything. How every effect without a tail starts.
+          passes  = it goes round untouched: the effect leaves what it is given whole and adds to it (a delay's
+                    repeats, a reverb's tail), so the stereo part of the dry sound stays as it was. How every effect
+                    with a tail starts (hasTail).
+          rides   = it goes through as a second channel: the effect does the same work on each channel by itself and
+                    that work is a filter or a level (an EQ, a volume pedal), so left and right come out as if each
+                    had gone through alone.
+          follows = it goes through as a second channel and is given the level the chain's own sound sets: a
+                    compressor or a gate, which then listens to the first channel only (listened(), below), so the
+                    chain's sound is squeezed exactly as it is with no side signal there.
+        An effect that says rides or follows must give the first channel the same samples whether or not a second is
+        there: the standard checks hold every one of them to it (EffectChecks.cpp). */
+    enum class SideRule { ends, passes, rides, follows };
+    virtual SideRule sideRule() const noexcept              { return hasTail() ? SideRule::passes : SideRule::ends; }
+    /** Audio thread, for an effect whose rule is rides or follows: the chain's sound with the side signal carried
+        beside it, both worked on in place. */
+    void processCarrying (float* sound, float* carried, int numSamples) noexcept
+    {
+        float* two[2] { sound, carried };
+        carrying = true;
+        process (two, 2, numSamples);
+        carrying = false;
+    }
+
     double sampleRate() const noexcept                      { return rate; }
 
     /** The song's tempo in beats per minute (0 = not known yet), for effects that follow it,
@@ -148,6 +177,12 @@ protected:
     int addChoice (std::string id, std::string label, std::vector<std::string> choices, int def);
     /** The "SC HPF" knob every compressor has (id "listencut"): see ListenCut below. Fully down is off. */
     int addListenCut (float def = 20.0f);
+
+    /** For an effect that listens to its sound to set a level (rule `follows`): how many of the channels it was handed
+        it should listen to. All of them, as ever, unless the second is a side signal carried beside a chain's sound. */
+    int listened (int numChannels) const noexcept           { return carrying ? 1 : numChannels; }
+    /** True while the second channel is a carried side signal (see processCarrying). */
+    bool carryingSide() const noexcept                      { return carrying; }
 
     /** The current (gliding) value. Audio thread. */
     float value (int index) const noexcept                  { return smooth[(size_t) index].current; }
@@ -190,6 +225,7 @@ private:
     double rate = 48000.0;
     bool changedFlag = true;
     std::vector<float> sideBuf;         // empty unless the effect called useSide
+    bool carrying = false;              // audio thread, inside processCarrying
     int sideAt = 0, sideLeft = 0;       // where this chunk starts in it, and how long the chunk is
     bool sideMade = false, sideAsked = false;
     bool prepared = false;

@@ -447,13 +447,33 @@ against a real unit.
 
 **28 Dec 2026: the spatial chorus** (`spatialchorus`, `docs/effects.md`, "The spatial chorus"): the studio rack chorus of 1979 for the mixer's
 effect slots, under Mod. Owed: Tom's ears on real speakers (he liked it on his phone, and the face). The pedal chorus left the mixer's list on his word
-the same day (registry word "Kept": still loads, still told `send`). The footswitch pictures' store is full again (1536 of 3072 shapes).
+the same day (registry word "Kept": still loads, still told `send`).
+
+**28 Dec 2026: the two studio equalisers and the three kinds of channel EQ** (`consoleeq`, `programeq`; `docs/effects.md`, "The two studio
+equalisers"; `docs/mixer.md`, "Three kinds of channel EQ"): a channel's EQ place holds the curve EQ (still what every channel starts with), the console
+equaliser or the program equaliser, picked on the EQ's page. Both are solved as circuits, part by part (`src/effects/circuit/Circuit.h`): **change a
+component value and the checks against the true analog answer say at once whether the sound moved.** Both faces were checked against photos of the real units (Tom's yes to fetching them, 28 Dec). Owed: Tom's ears and eyes (run sheet step
+`eq-kinds`); the outputs, the mixer's effects and the recording mix still have the curve EQ only. **The footswitch pictures' room:** with these two the 62 pictures
+take 1,648 of the controller's 3,072 shapes; the check asks only that the set fits with a tenth to spare (`docs/switch-screens.md`, "The gear pictures").
 
 **28 Dec 2026: the four compressors, made as the originals** (`docs/effects.md`, "The four compressors against their originals"; `docs/mixer.md`,
 "The compressors, made as the originals"). `mixcomp` is the 1970s VCA unit on its new **Auto** switch and the compressor of before on Manual, **and every
 set-up saved before the switch reads as Manual** (`conform` in `src/Mixer.cpp`: never take that out, it is what keeps Tom's mixes sounding as they did);
 `buscomp` is worked out from the desk unit's circuit (its Auto pairs the two resistors the other way round from the drawing: the guide says why). Owed: Tom's
 ears on all four, his answer on switching his acts' channel compressors to Auto, and whether the Wing's "auto" he remembers is the Auto release.
+
+**28 Dec 2026: stereo from a chain** (`docs/effects.md` and `docs/mixer.md`, "Stereo from a chain"; Tom's pick the same day, for every stereo effect): a
+stereo effect in a guitar chain hands its stereo part on beside the one signal, and the mixer adds it only to what plays left and right. **The trap:** an
+effect or strip block that takes the side as a second channel (`Effect::SideRule` `rides` or `follows`) must leave the first channel's samples exactly as
+they are with one channel (a standard check); never let a compressor listen to the side. **Step two, loops in stereo, the same day** (`Looper::setSides`):
+every lane has a hidden side lane written by the very code that writes the lane, so **anything new that touches a lane's memory in `Looper.cpp` must go
+over all of `tr.lanes`, or take the side lane (`maxLoopLanes + l`) with it**; the looper's memory doubled (3.3 GB at 96 kHz / 120 s); crash recovery keeps
+no side lane. Owed: Tom's ears.
+**28 Dec 2026: the steel plate reverb** (`steelplate`, `docs/effects.md`, "The steel plate reverb") is the mixer's plate now. On Tom's word the same day
+the first plate (`plate`) left the mixer and every list: a slot saved with it, in an act or a song, opens with the steel plate with its settings carried over
+(`steelPlateFromSimple` in `src/Mixer.cpp`); it is still made for saved guitar chains and as the in-ear reverb, so never delete its folder. The VU needle moves
+(live `mix.fxm`, a mixer slot's own meter). Owed: Tom's ears (plates A and C are set either side of the measured B by judgement; whether a moved-over act's
+reverb sits where it did). Its footswitch picture is the 63rd (1670 of the controller's 3072 shapes).
 
 **28 Dec 2026: the saturator** (`sat`, `docs/effects.md`, "The saturator") took the tape block's place on the outputs. Owed: Tom's ears on every type; its faces are a first pass.
 

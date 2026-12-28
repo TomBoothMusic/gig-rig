@@ -6,7 +6,8 @@ rig's page needs no internet and no extra file type. Never edit remote/desk-font
 
 Since 28 Dec 2026 the same file also carries two typefaces for the gear faces' names (Tom: match the text style of the
 real gear): 'GearWide' (Michroma, the wide rounded lettering of the compact pedals) and 'GearScript' (Kaushan Script, the
-brush script on an amp's panel and the vibe unit). Both SIL Open Font Licence, letters and digits only.
+brush script on an amp's panel and the vibe unit) and, the same day, 'GearNarrow' (Barlow Condensed Medium, the tall narrow
+lettering a studio unit's panel is printed in). All SIL Open Font Licence, letters and digits only.
 
 Needs Python with fonttools and brotli (pip install fonttools brotli).
 
@@ -30,7 +31,9 @@ CHARS = [*range(0x20, 0x7F), 0xB0, 0xB7, 0xD7, 0x2013, 0x2018, 0x2019, 0x201C, 0
 
 # The gear faces' own typefaces: (family name in the CSS, file, who made it). Names are short, so plain ASCII is enough.
 GEAR = [("GearWide", "Michroma-Regular.ttf", "Michroma, (c) The Michroma Project Authors"),
-        ("GearScript", "KaushanScript-Regular.ttf", "Kaushan Script, (c) Pablo Impallari and Igino Marini")]
+        ("GearScript", "KaushanScript-Regular.ttf", "Kaushan Script, (c) Pablo Impallari and Igino Marini"),
+        # the tall narrow lettering of a studio unit's panel, at the weight a panel is printed in (the steel plate reverb, 28 Dec 2026)
+        ("GearNarrow", "BarlowCondensed-Medium.ttf", "Barlow Condensed Medium, (c) The Barlow Project Authors", [0x2212])]
 
 
 def packed(path, chars):
@@ -57,10 +60,10 @@ def main():
            "   Licence 1.1 (tools/fonts/). Made by tools/make_desk_font.py: never edit by hand. Used as 'Desk' in app.css. */\n"
            "@font-face { font-family: 'Desk'; font-weight: 100 900; font-style: normal; font-display: swap;\n"
            "  src: url(data:font/woff2;base64," + data + ") format('woff2'); }\n")
-    for family, name, credit in GEAR:
+    for family, name, credit, *more in GEAR:
         css += (f"/* A gear-face typeface: {credit}, SIL Open Font Licence 1.1 (tools/fonts/). Used as '{family}' in app.css. */\n"
                 f"@font-face {{ font-family: '{family}'; font-weight: 100 900; font-style: normal; font-display: swap;\n"
-                "  src: url(data:font/woff2;base64," + packed(ROOT / "tools" / "fonts" / name, list(range(0x20, 0x7F))) + ") format('woff2'); }\n")
+                "  src: url(data:font/woff2;base64," + packed(ROOT / "tools" / "fonts" / name, list(range(0x20, 0x7F)) + (more[0] if more else [])) + ") format('woff2'); }\n")
     OUT.write_text(css, encoding="utf-8")
     print(f"Wrote {OUT.relative_to(ROOT)}: {len(css) // 1024} KB")
 

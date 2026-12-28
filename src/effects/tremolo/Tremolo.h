@@ -14,6 +14,7 @@ class Tremolo final : public Effect
 public:
     Tremolo();
     std::string typeId() const override         { return "tremolo"; }
+    SideRule sideRule() const noexcept override { return SideRule::rides; }     // Effect.h: a side signal from an earlier stereo effect in the chain
 
 private:
     void onPrepare (double rate, int maxBlock) override;

@@ -62,9 +62,10 @@ jobs:
       # the matching logic is right, and a real device scan runs without crashing.
       - name: Self-test and device scan (Windows)
         if: runner.os == 'Windows'
-        # 10 since 18 Dec 2026: the self-test had grown to 4 min 45 s on Windows and the merge of pull request 235
-        # ran past the old 5 minutes with every check passing. A stuck self-test is still stopped.
-        timeout-minutes: 10
+        # 20 since 28 Dec 2026: the self-test had grown to about 9 minutes on Windows (4,000 checks) and the release
+        # run after pull request 312 ran past the old 10 minutes with every check passing. (10 since 18 Dec 2026,
+        # when it ran past 5 the same way.) A stuck self-test is still stopped.
+        timeout-minutes: 20
         shell: pwsh
         run: |
           $exe = "build/GigRig_artefacts/Release/GigRig.exe"
@@ -89,8 +90,8 @@ jobs:
 
       - name: Self-test and device scan (Linux)
         if: runner.os == 'Linux'
-        # 10 minutes, as on Windows: about 4 are used (18 Dec 2026), and the random checks grow.
-        timeout-minutes: 10
+        # 20 minutes, as on Windows: about 6 and a half are used (28 Dec 2026), and the checks grow.
+        timeout-minutes: 20
         run: |
           exe=build/GigRig_artefacts/Release/GigRig
           for mode in self-test report; do
@@ -285,7 +286,8 @@ jobs:
         run: cmake --build build --parallel
 
       - name: The whole self-test, with the sound thread watched
-        timeout-minutes: 15
+        # 25 since 28 Dec 2026: about 8 minutes are used, and it grows with the self-test (see the Windows step).
+        timeout-minutes: 25
         run: |
           status=0
           GIGRIG_RT_WATCH_FILE="$PWD/rt-watch.txt" xvfb-run -a build/GigRig_artefacts/RelWithDebInfo/GigRig --self-test self-test.txt || status=$?

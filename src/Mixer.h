@@ -110,6 +110,26 @@ inline std::array<int, numDirectSockets> noDirectOuts() noexcept  { std::array<i
 
 /** Where each block sits in a channel's processing (MixChannelSetup::strip). */
 constexpr int stripGate = 0, stripEnhancer = 1, stripWarmth = 2, stripEq = 3, stripComp = 4, stripInsert = 5, stripOpto = 6, numStripBlocks = 7;
+/** The EQ's place can hold one of three equalisers (Tom, 28 Dec 2026: "having these options is a great idea", with the
+    curve EQ "most often"; docs/mixer.md, "Three kinds of channel EQ"). The strip keeps a slot for each, so each keeps its
+    own settings while another is in use: the curve EQ (`mixeq`) stays at stripEq, as in every older act, and the two
+    studio equalisers sit AFTER the seven blocks, where an older build skips them and so still finds the curve EQ as it
+    was left. MixChannelSetup::eqKind says which of the three the sound goes through; it runs at the EQ's place in the
+    order and obeys the EQ place's own on/off switch (strip.slots[stripEq].on). The two extra slots' own switches mean
+    nothing. */
+constexpr int stripEqConsole = 7, stripEqProgram = 8, numStripSlots = 9;
+constexpr int eqCurve = 0, eqConsole = 1, eqProgram = 2, numEqKinds = 3;
+/** The words an act file and the page use for the three. On Tom's disk: never rename, only add. */
+constexpr const char* eqKindWords[numEqKinds] { "curve", "console", "program" };
+/** The strip slot that holds an EQ kind's settings. */
+constexpr int eqSlotFor (int kind) noexcept       { return kind == eqConsole ? stripEqConsole : kind == eqProgram ? stripEqProgram : stripEq; }
+inline int eqKindIndex (const juce::String& word) noexcept
+{
+    for (int k = 0; k < numEqKinds; ++k)
+        if (word.equalsIgnoreCase (eqKindWords[k]))
+            return k;
+    return -1;
+}
 /** The first blocks (gate, source enhancer, warmth, EQ) are the channel's tone; from here on it is the compressors. A monitor can take its sends between the two. */
 constexpr int stripSplit = 4;
 /** The order a channel's blocks run in (Tom's Rearrange, 3 Dec 2026, docs/mixer.md "Rearranging a channel"):
@@ -240,6 +260,10 @@ struct MixChannelSetup
         (and the compressor switched on) it works AFTER the looper, on the channel's live sound and its loops
         together, so a loop already playing is ducked too and no loop is recorded with the ducking in it. */
     int compKey = -1;
+    /** Which equaliser the EQ's place holds (28 Dec 2026): eqCurve (the curve EQ, as every channel starts and all an older
+        act holds), eqConsole or eqProgram. Act key `eq=`, written only when it is not the curve EQ. Each kind keeps its own
+        settings in its own strip slot (eqSlotFor), so going back finds the curve as it was left. */
+    int eqKind = eqCurve;
     /** The colour the screens draw this channel in (Tom, 23 Dec 2026): -1 = the colour of its sound (the effects chain on its
         socket, the duo partner green), as every channel starts and all an older act holds; else an index into channelColourWords.
         Looks only: it changes nothing that is heard. Saved with the act. */
@@ -389,6 +413,17 @@ const std::vector<std::string>& mixerFxChoices();
 /** "Reverb" or "Delay" for an effect a slot may hold (the heading it is picked under), "Kept" for one a slot may hold
     but the page does not offer, empty for any other. */
 juce::String mixerFxGroup (const std::string& type);
+/** The first, simple plate has left the mixer (Tom, 28 Dec 2026: "New plate absolutely. The old plate can be removed"): what
+    a mixer effect slot saved with it ("plate") opens with, the steel plate with its settings carried over:
+      Decay (0.4 to 8 s on its knob)  ->  plate B's Reverberation Time, as far as the gauge goes (0.5 to 5.5 s)
+      Pre Delay                       ->  Pre Delay, the same
+      HPF                             ->  the nearest place of the Input Filter (Off below 60 Hz)
+      Tone                            ->  the Equalizer's high shelf at 4 kHz, 2 dB for each step off 6 (In only when Tone was off 6)
+      Width                           ->  Width; a plate that was never widened plays as wide as the steel plate starts (100)
+      Reverb                          ->  Mix, at the level the reverb had (measured on Tom's own takes: within about 2 dB,
+                                          except a very short plate turned right up, which Mix at 100 cannot reach)
+    The file it was read from is not changed until it is saved again. */
+fx::SlotModel steelPlateFromSimple (const fx::SlotModel& simple);
 juce::String mixOutputName (int output);
 /** The six output sockets as the finished rig has them (Tom, 7 Dec 2026, the Scarlett 18i16): Out 1, Out 2, Out 3, Out 4,
     and the two stereo in-ear sockets, which are the interface's two headphone outputs: IEM 1 L, IEM 1 R, IEM 2 L, IEM 2 R.
@@ -685,6 +720,10 @@ public:
     bool eqDynamicDb (int at, int index, std::array<float, 6>& db) const;
     float outputCompDb (int o) const;
     float outputLimiterDb (int o) const;
+    /** A mixer effect's own meter (28 Dec 2026: the steel plate's VU, a studio delay's overload lamp), in dB against the
+        mark the unit calls 0. False when the effect in that slot has no meter. A slot switched off reads far down.
+        Message thread; it only reads the figure the effect already keeps. */
+    bool fxMeterDb (int f, float& db) const;
     /** Loudest the loops with no channel of their own got since the last call. */
     float takeStrayPeak() noexcept                      { return strayPeak.exchange (0.0f); }
     bool guardTripped() const noexcept                  { return guard.load(); }
@@ -755,7 +794,29 @@ public:
     bool startBlock (int numSamples) noexcept;
 
     /** Where the looper adds each loop: one bus per socket (null where no channel listens to that socket). */
+    /** Stereo from a chain (Tom, 28 Dec 2026: "pedal in the chain, hidden stereo"; docs/mixer.md, "Stereo from a chain").
+        Audio thread, before stripChannels: for each socket the side signal of the effects chain that feeds it
+        (EffectsRack::looperSides), or null. A channel on such a socket carries it beside its own sound: through its
+        Trim, its blocks (each by its own rule, fx::Effect::SideRule), its keyed compressor, its fader and its pans,
+        and adds it, left plus and right minus, ONLY to what is heard in stereo: a main mix that is left and right, the
+        recording mix, a stereo monitor and the in-ears outputs. The channel's own sound is never touched by it, so the
+        looper, a mono main mix, a wedge, a fill, the mixer's reverbs and delays and a direct out get exactly what they
+        got. Null, or no side on any socket (every block of a rig with no stereo effect on in a chain): nothing more is
+        worked on and no sample changes (checks, part `mixer`). An in-ear channel never carries one. */
+    void setChainSides (const float* const* sides, int numSockets) noexcept
+    {
+        chainSides = sides;
+        numChainSides = sides != nullptr ? numSockets : 0;
+    }
     float* const* laneBuses() noexcept                  { return busPtrs.data(); }
+    /** Loops in stereo (28 Dec 2026, step two of "stereo from a chain"; Looper::setSides). loopSides(): after
+        stripChannels(), for each socket the side signal that goes with what the looper hears there, or null.
+        laneSideBuses(): where the looper plays a loop's own side signal back, per socket. setLoopSidesPlayed():
+        after the looper's block and before process(), the sockets whose bus it played into; only those are read.
+        Audio thread. With no loop holding a stereo part none of it costs anything. */
+    const float* const* loopSides() const noexcept      { return loopSideFeed.data(); }
+    float* const* laneSideBuses() noexcept              { return sideBusPtrs.data(); }
+    void setLoopSidesPlayed (juce::uint32 sockets) noexcept { loopSidesPlayed = sockets; }
     float* strayBus() noexcept                          { return stray.data(); }
     /** Before audio starts: time each channel, each reverb or delay and each output into 'laps' (`effects/BlockLaps.h`, 17 Dec 2026). It only reads the clock. */
     void setLaps (BlockLaps* l) noexcept                { laps = l; }
@@ -1021,8 +1082,19 @@ private:
     float fastStep = 0.0f, slowStep = 0.0f, masterStep = 0.0f;
     std::vector<float> laneData, stray, silence, directData;
     std::vector<float> chanPre, chanMid, chanPost;      // each channel's live sound before, between and after its two strips
+    // Stereo from a chain (setChainSides): the side signal of each channel's live sound at the same three places, and
+    // which of them hold one in this block (bit 0 before, bit 1 between, bit 2 after; 0 = none, as for every channel
+    // whose chain has no stereo effect sounding).
+    std::vector<float> chanSidePre, chanSideMid, chanSidePost, altSide, altSideMid, tuneSide;
+    std::array<int, numMixChannels> chanWide {};
+    const float* const* chainSides = nullptr;           // audio thread, this block's (setChainSides)
+    int numChainSides = 0;
     std::vector<float> altMid, altPost;                 // a channel's new order warming up (one channel at a time)
     std::array<const float*, 64> loopFeed {};
+    std::array<const float*, 64> loopSideFeed {};       // loops in stereo (loopSides)
+    std::array<float*, numMixSockets> sideBusPtrs {};
+    std::vector<float> laneSideData;
+    juce::uint32 loopSidesPlayed = 0;
     std::array<bool, numMixChannels> stripped {};
     std::array<bool, 8> directUsed {};
     std::array<float*, numMixSockets> busPtrs {};

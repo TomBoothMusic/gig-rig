@@ -337,6 +337,25 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             check (hall && same && refused && delay, "remote: a mixer effect's type is picked from the page (the hall reverb, the studio delay); a pedal such as the Klon is refused");
         }
 
+        // A mixer effect's own meter for its face (28 Dec 2026, live "mix.fxm", the steel plate's VU needle): one reading per
+        // slot, a number for an effect with a meter and empty for one without, and no list at all while no slot holds one.
+        {
+            const auto before = mixer.setup().fx;
+            const bool wasOn = mixer.isOn();
+            mixer.setOn (true);         // the live part has the mixer's figures only while the mixer is on
+            const auto number = [] (const juce::var& v) { return v.isDouble() || v.isInt(); };
+            for (int f = 0; f < numMixFx; ++f)
+                cmd ("{\"op\":\"mix.fx\",\"f\":" + juce::String (f) + ",\"key\":\"type\",\"value\":\"room\"}");
+            const bool none = api.live()["mix"]["fxm"].isVoid();
+            const bool picked = fine (cmd ("{\"op\":\"mix.fx\",\"f\":1,\"key\":\"type\",\"value\":\"steelplate\"}"));
+            const auto fxm = api.live()["mix"]["fxm"];
+            const bool shaped = fxm.size() == numMixFx && number (fxm[1]) && (double) fxm[1] <= 6.0 && fxm[0].isVoid() && fxm[2].isVoid();
+            for (int f = 0; f < numMixFx; ++f)
+                mixer.setFx (f, before[(size_t) f]);
+            mixer.setOn (wasOn);
+            check (none && picked && shaped, "remote: the live part carries a mixer effect's own meter for its face (the steel plate reads, a room reverb has none), and no list while no slot holds an effect with one");
+        }
+
         // The dynamic bands' moving line (second round, 18 Dec 2026): the live data lists an EQ only while one of its bells has a
         // Range, with a figure for each of the six bells; an EQ with none, or one switched off, is not listed, so nothing more is sent.
         {
@@ -535,6 +554,38 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             const bool cleared = fine (cmd ("{\"op\":\"mix.ch\",\"c\":4,\"key\":\"compKey\",\"value\":0}")) && mixer.setup().channel[4].compKey == -1;
             check (none && set && refused && cleared,
                    "remote: a channel compressor's key is chosen from the page (mix.ch, compKey) and taken away again, and its own channel or a channel that does not exist is refused");
+        }
+
+        // Three kinds of channel EQ (Tom, 28 Dec 2026): the page picks curve, console or program for the EQ's place (mix.ch, eq);
+        // the state shows seven blocks with the chosen one at the EQ's place, and that place's settings go to the chosen EQ.
+        {
+            const auto before = mixer.setup();
+            const auto shown = [&] { return api.state()["mixer"]["channels"][5]; };
+            const auto typeAt = [&] { return shown()["strip"][stripEq]["type"].toString(); };
+            const juce::String place (stripEq);
+            const bool starts = shown()["eq"].toString() == "curve" && typeAt() == "mixeq" && shown()["strip"].size() == numStripBlocks;
+            fine (cmd ("{\"op\":\"mix.param\",\"where\":\"ch\",\"i\":5,\"slot\":" + place + ",\"id\":\"lowcut\",\"value\":90}"));
+            const bool console = fine (cmd ("{\"op\":\"mix.ch\",\"c\":5,\"key\":\"eq\",\"value\":\"console\"}")) && mixer.setup().channel[5].eqKind == eqConsole
+                                   && shown()["eq"].toString() == "console" && typeAt() == "consoleeq" && shown()["strip"].size() == numStripBlocks;
+            // the curve EQ's HPF came across at the first swap: 90 Hz is nearest the console's 80
+            const bool carried = (int) std::lround (mixer.setup().channel[5].strip.slots[(size_t) stripEqConsole].param ("hpf", 0.0f)) == 2;
+            const bool setThere = fine (cmd ("{\"op\":\"mix.param\",\"where\":\"ch\",\"i\":5,\"slot\":" + place + ",\"id\":\"mid\",\"value\":6}"))
+                                    && std::abs (mixer.setup().channel[5].strip.slots[(size_t) stripEqConsole].param ("mid", 0.0f) - 6.0f) < 0.01f
+                                    && std::abs ((double) shown()["strip"][stripEq]["v"]["mid"] - 6.0) < 0.01;
+            const bool onIsPlace = fine (cmd ("{\"op\":\"mix.param\",\"where\":\"ch\",\"i\":5,\"slot\":" + place + ",\"id\":\"on\",\"value\":true}"))
+                                     && mixer.setup().channel[5].strip.slots[(size_t) stripEq].on && (bool) shown()["strip"][stripEq]["on"];
+            const bool program = fine (cmd ("{\"op\":\"mix.ch\",\"c\":5,\"key\":\"eq\",\"value\":\"program\"}")) && typeAt() == "programeq" && shown()["eq"].toString() == "program"
+                                   && std::abs (mixer.setup().channel[5].strip.slots[(size_t) stripEqProgram].param ("hpf", 0.0f) - 90.0f) < 0.5f;
+            const bool refused = ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":5,\"key\":\"eq\",\"value\":\"graphic\"}")) && mixer.setup().channel[5].eqKind == eqProgram
+                                   && ! fine (cmd ("{\"op\":\"mix.param\",\"where\":\"ch\",\"i\":5,\"slot\":" + juce::String (stripEqConsole) + ",\"id\":\"mid\",\"value\":3}"));
+            const bool back = fine (cmd ("{\"op\":\"mix.ch\",\"c\":5,\"key\":\"eq\",\"value\":\"curve\"}")) && typeAt() == "mixeq"
+                                && std::abs ((double) shown()["strip"][stripEq]["v"]["lowcut"] - 90.0) < 0.5
+                                && fine (cmd ("{\"op\":\"mix.ch\",\"c\":5,\"key\":\"eq\",\"value\":\"console\"}"))
+                                && std::abs ((double) shown()["strip"][stripEq]["v"]["mid"] - 6.0) < 0.01;
+            mixer.setAll (before);
+            check (starts && console && carried, "remote: a channel's EQ starts as the curve EQ; the page swaps it for the console EQ (mix.ch, eq) and the state still shows seven blocks, the console EQ at the EQ's place with the curve EQ's HPF carried across");
+            check (setThere && onIsPlace, "remote: a setting sent to the EQ's place goes to the EQ that is in it, and On there is the place's own switch");
+            check (program && refused && back, "remote: the program EQ takes the place the same way, a kind that does not exist and a setting sent straight to a held EQ are refused, and each kind keeps its settings while another is in the place");
         }
 
         // The strip's own colour (Tom, 23 Dec 2026): one of the colour words, "" for its sound's colour; looks only.

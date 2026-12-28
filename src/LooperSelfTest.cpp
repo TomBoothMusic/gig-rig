@@ -1369,6 +1369,149 @@ void runLooperSelfTest (const Check& check)
         rig.run (blockSize * 4);
         check (rig.track (0).state == TrackState::stopped && rig.track (1).state == TrackState::stopped, "the next song: asking with nothing going changes nothing");
     }
+
+    // =========================================================================
+    // Loops in stereo (28 Dec 2026, step two of "stereo from a chain"; Looper::setSides)
+    // =========================================================================
+    // A stereo effect in a chain hands on a side signal beside the chain's own sound. Every lane keeps a hidden side lane
+    // for it, written and played by the very code that does the lane. So: handed the SAME signal as its loop, the stereo
+    // part must come back exactly as the loop does, sample for sample, through a recording, an overdub, the loop going
+    // round and a clear's fade. Handed none, no side bus is ever touched, and the loop is the same samples either way.
+    {
+        constexpr double rate = 48000.0;
+        constexpr int blockSize = 64, socket = 5;       // the looper's own vocal socket
+
+        struct Run
+        {
+            std::vector<float> loop, side;      // what the mixer was played, block after block
+            juce::int64 played = 0, wrong = 0;  // blocks a side bus was played into; samples where it was not the loop
+            bool overdubbed = false, touchedUnasked = false;
+            int wideSeen = 0;
+        };
+
+        // sideFrom, sideTo: the stretch (in blocks) in which the side signal is there; it is the loop's own input then.
+        const auto play = [&] (juce::int64 sideFrom, juce::int64 sideTo)
+        {
+            Run r;
+            auto looper = std::make_unique<Looper>();
+            looper->prepare (rate, 10.0);
+
+            SongSetup song;
+            juce::String ("Stereo loop").copyToUTF8 (song.name, sizeof (song.name));
+            song.quantise = false;
+            song.track[0].rcInputs = rcMic1;
+            song.bank[0][0] = 1;        // T1 REC/PLAY
+            looper->setSong (song);
+
+            std::vector<float> in ((size_t) blockSize), bus ((size_t) blockSize), sideBus ((size_t) blockSize, 99.0f), stray ((size_t) blockSize);
+            std::array<const float*, 16> ins {}, sides {};
+            std::array<float*, 16> buses {}, sideBuses {};
+            std::array<float*, numLoopOutputs> outs {};
+            ins[socket] = in.data();
+            buses[socket] = bus.data();
+            sideBuses[socket] = sideBus.data();
+            juce::int64 block = 0, time = 0;
+
+            const auto run = [&] (int blocks)
+            {
+                for (int b = 0; b < blocks; ++b, ++block, time += blockSize)
+                {
+                    for (int i = 0; i < blockSize; ++i)
+                    {
+                        auto x = (juce::uint64) (time + i + 1000003) * 0x9E3779B97F4A7C15ull;
+                        x ^= x >> 31;  x *= 0x94D049BB133111EBull;  x ^= x >> 29;
+                        in[(size_t) i] = (float) ((double) (x >> 40) / (double) (1 << 24) - 0.5) * 0.25f;
+                    }
+
+                    std::fill (bus.begin(), bus.end(), 0.0f);
+                    std::fill (stray.begin(), stray.end(), 0.0f);
+                    std::fill (sideBus.begin(), sideBus.end(), 99.0f);      // the looper must clear a bus it plays into, and leave any other alone
+                    sides[socket] = block >= sideFrom && block < sideTo ? in.data() : nullptr;
+
+                    looper->setLaneBuses (buses.data(), 16, stray.data());
+                    looper->setSides (sides.data(), 16, sideBuses.data(), 16);
+                    looper->process (ins.data(), 16, outs.data(), blockSize);
+
+                    const bool sidePlayed = (looper->sideBusesPlayed() >> socket & 1u) != 0;
+                    r.loop.insert (r.loop.end(), bus.begin(), bus.end());
+
+                    if (sidePlayed)
+                    {
+                        ++r.played;
+                        r.side.insert (r.side.end(), sideBus.begin(), sideBus.end());
+                        for (int i = 0; i < blockSize; ++i)
+                            r.wrong += sideBus[(size_t) i] != bus[(size_t) i] ? 1 : 0;
+                    }
+                    else
+                    {
+                        r.side.insert (r.side.end(), (size_t) blockSize, 0.0f);
+                        for (int i = 0; i < blockSize; ++i)
+                            r.touchedUnasked = r.touchedUnasked || sideBus[(size_t) i] != 99.0f;
+                    }
+
+                    const auto view = looper->snapshot().track[0];
+                    r.overdubbed = r.overdubbed || view.hasOverdub;
+                    r.wideSeen |= view.wide;
+                }
+            };
+
+            const auto tap = [&]
+            {
+                PedalEvent e;
+                e.kind = PedalEvent::Kind::down;
+                e.sw = 0;
+                looper->pedal (e);
+                run (8);
+                e.kind = PedalEvent::Kind::up;
+                looper->pedal (e);
+                run (1);
+            };
+
+            run (40);
+            tap();          // record
+            run (700);
+            tap();          // play
+            run (900);
+            tap();          // overdub
+            run (500);
+            tap();          // play
+            run (1500);
+            looper->clearAll();
+            run (60);       // the cleared loop's last few milliseconds fade away
+            return r;
+        };
+
+        const auto never = play (0, 0);
+        const auto always = play (0, 1000000);
+        const auto dubOnly = play (1300, 1000000);      // the side signal comes in after the first loop is closed
+
+        float loud = 0.0f;
+        for (const auto v : always.loop)
+            loud = juce::jmax (loud, std::abs (v));
+
+        check (loud > 0.05f && always.overdubbed && always.played > 2000 && always.wrong == 0 && ! always.touchedUnasked && always.wideSeen == 1,
+               "loops in stereo: handed the very signal its loop is recorded from, a loop's stereo part comes back exactly as the loop does, sample for sample, through the recording, an overdub, the loop going round and a clear's fade ("
+               + juce::String (always.played) + " blocks played, " + juce::String (always.wrong) + " samples apart" + (always.overdubbed ? "" : ", NO overdub was made") + ")");
+
+        check (never.played == 0 && ! never.touchedUnasked && never.wideSeen == 0 && never.loop == always.loop && dubOnly.loop == always.loop,
+               "loops in stereo: with no stereo part handed over no side bus is touched and the track says it holds none, and the loop itself is the same samples with a stereo part beside it, with none, or with one in the overdub only");
+
+        // A stereo part that arrives with the overdub: nothing is played for the first loop, and after the overdub what is
+        // played is the overdub alone (the first loop was recorded with none).
+        juce::int64 firstPlayed = -1;
+        float sideLoud = 0.0f, bothLoud = 0.0f;
+        for (size_t i = 0; i < dubOnly.side.size(); ++i)
+        {
+            if (dubOnly.side[i] != 0.0f && firstPlayed < 0)
+                firstPlayed = (juce::int64) i / blockSize;
+            sideLoud = juce::jmax (sideLoud, std::abs (dubOnly.side[i]));
+            bothLoud = juce::jmax (bothLoud, std::abs (dubOnly.loop[i]));
+        }
+
+        check (firstPlayed >= 1650 && dubOnly.wideSeen == 1 && sideLoud > 0.05f && sideLoud < bothLoud * 0.9f && ! dubOnly.touchedUnasked,
+               "loops in stereo: a stereo part that comes in with an overdub is kept with that layer only: nothing of it plays before the overdub (first heard in block "
+               + juce::String (firstPlayed) + "), and after it the stereo part is the overdub alone (peak " + juce::String (sideLoud, 3) + " beside the loop's " + juce::String (bothLoud, 3) + ")");
+    }
 }
 
 } // namespace gigrig

@@ -943,6 +943,111 @@ Width's sides sum to the mono reverb to the last sample; everything at full stay
 test sounds through it, their responses compared with this one's, program by program. Until then it is tuned by the
 manual's descriptions and on Tom's own takes.
 
+## The steel plate reverb (28 December 2026)
+
+Tom's ask (28 Dec 2026): rebuild the mixer's plate "as closely as possible" as the famous studio reverb plate of 1957,
+from the original's documents, the best plug-in copy and open-source work, with a face exactly like it. **Not heard
+by Tom until he says so.** Effect id `steelplate` (`src/effects/steelplate/`); no maker's name or model number anywhere
+in the repository: Tom's real name for it goes in his own `Gear names.txt`.
+
+**What the real thing is.** A sheet of steel two metres by one and half a millimetre thick, hung under tension in a
+frame. A driver shakes it, two pickups (left and right) hear it, and a damping pad moved closer to the sheet shortens
+the ring from about 5 seconds to under 1. Highs travel faster through steel than lows, so a click arrives as a short
+downward "chirp" and the sound is dense from the first instant: that, and no early echoes, is the plate sound.
+
+**How this one is built** (three parts, each from public knowledge):
+
+1. **The start is the sheet itself.** `tools/make_plate_onset.py` works out the first 60 ms of the sheet's answer to a
+   click from the textbook equation of a thin tensioned steel sheet (about 29,000 resonances below 22 kHz, for the
+   driver's and each pickup's place on it), and writes it as a table, `src/effects/steelplate/PlateOnset.h` (**never
+   edit it by hand: run the tool**; `--check` prints the finished reverb against the worked-out sheet). The effect plays
+   the table with a quick block-by-block convolution (32 samples, no added delay: the sheet's own travel time covers it).
+2. **The tail is a ring of 32 delay lines** fed from the start, each with its own loss by pitch. The well-known
+   plug-in copies are built the same way (their makers published the method in 2009): a short true start, then a
+   cheaper tail that matches it in level and decay where they join.
+3. **How long each pitch rings is measured, not guessed.** Fifteen freely licensed recordings of a real plate at
+   different damper settings were measured band by band; the plate's own loss and the damper's fit a simple curve
+   (the numbers are in the tool). **The recordings are not in the repository and are never played**: they were the
+   measuring stick only. Reverberation Time is the time at 500 Hz, as on the original's gauge; the lows ring longer
+   and the highs die sooner, as on the plate (at 4.5 s: about 11 s at 125 Hz, 1 s at 8 kHz).
+
+Above a rig rate of 88 kHz the reverb itself works at half the rate (a plate has nothing above 20 kHz); the dry
+sound is never touched and nothing is delayed. It uses about 3% of a block (budget 8%).
+
+**The plug-in copy's manual is the guide** (Tom, 27 Dec 2026: an emulation uses the original's words). The hardware
+had one control, the damper's remote; every other control here is the well-known plug-in copy's, under its own name
+and range, so that manual explains ours (its address is in the project's notes, not here).
+
+**The controls** (ids in brackets: never rename, only add at the end):
+
+- **Plate Select** (`plate`): A, B or C, three different plates: A the brightest, B in between (where it starts),
+  C the darkest. Each has its own pickups' places and tone. A change fades the sound going in, lets the old plate ring
+  for a moment, swaps and fades back: no click (a check).
+- **Reverberation Time** (`timea`, `timeb`, `timec`): one gauge per plate, 0.5 to 5.5 seconds, each remembered, so
+  three plates can be set up and switched between. The **-** and **+** under a gauge move it a tenth of a second.
+  They start at 1.5, 2.0 and 3.0 s.
+- **Input Filter** (`filter`): what goes into the plate. Off; a 12 dB an octave low cut at 90, 125, 160, 250, 270 or
+  350 Hz (the red figures); or a gentle shelf at 80 Hz of -4, -10 or -16 dB (the black figures).
+- **Width** (`width`, 0 to 100 %): 100 = the two pickups as they are (where it starts), 0 = mono. **Balance**
+  (`balance`): leans the reverb left or right. Both only on a stereo output; **a mono output plays the same sound at
+  any Width or Balance** (the side signal, as on every other effect with a Width).
+- **Mod**: **Rate** (`rate`, 0.01 to 1 Hz) and **Depth** (`depth`, 0 to 10 cents): a slow drift of pitch in the tail.
+  A real plate has none, so Depth starts at 0.
+- **Equalizer** (`eq`, Out or In): two shelves on the reverb only. **LF** (`lofreq`, 20 Hz to 2 kHz) with its
+  **Gain** (`logain`, -12 to +12 dB), and **HF** (`hifreq`, 200 Hz to 20 kHz) with its **Gain** (`higain`).
+- **Pre Delay** (`predelay`, 0 to 250 ms; glides, never clicks) and **Mix** (`reverb`, 0 to 100 %): the reverb's
+  level. In a mixer slot the dry sound is never in it (the send is the wet sound alone), which is what the panel's
+  Wet Solo tag says; in a chain the dry sound always passes untouched and Mix is how much reverb joins it. Mix 100 is
+  as loud as what goes in (for a steady sound at 2 seconds); it starts at 50.
+
+**The first, simple plate has left the mixer** (Tom, 28 Dec 2026: "New plate absolutely. The old plate can be
+removed"). Effect `plate` (a ring of delays with a Tone knob) is offered nowhere now: not in a mixer slot's Type list
+and not under **Add an effect** (its line moved to the list of effects that are made but not offered, in
+`src/effects/Registry.cpp`). It is still made, for two reasons: **a guitar chain or a preset saved with it loads and
+sounds as it did, and it is the in-ear channels' own small reverb.**
+
+**A mixer effect slot saved with it opens with the steel plate**, in an act and in a song's `mixer effect =` line
+alike (`steelPlateFromSimple` in `src/Mixer.cpp`, called where every slot is read). The file is not changed until it
+is saved again. What is carried over:
+
+| The simple plate | The steel plate |
+|---|---|
+| Decay (0.4 to 8 s on its knob) | Plate B's Reverberation Time, as far as the gauge goes (0.5 to 5.5 s) |
+| Pre Delay | Pre Delay, the same |
+| HPF | The nearest place of the Input Filter (Off below 60 Hz) |
+| Tone | 6 is the plate as it is; off 6, the Equalizer is In with its high shelf at 4 kHz, 2 dB for each step |
+| Width | Width; a plate that was never widened plays as wide as the steel plate starts (100), which a mono output never hears |
+| Reverb | Mix, at the level the reverb had |
+
+The level is a measured law, not a guess: the simple plate turned its reverb down as its decay grew, a real plate
+rings louder the longer it rings, so on Tom's acoustic and electric takes the simple plate at Reverb 10 was 1.72 times
+(seconds to the power -0.63) as loud as the steel plate at Mix 100. It holds within about 2 dB on those takes; how
+loud a plate rings depends on what is played into it. A very short plate turned right up is the one case Mix at 100
+cannot reach. **A fresh rig's FX 1 is the steel plate**, and so is a slot whose file names no effect the mixer has.
+
+**Its checks** (`SteelPlateChecks.cpp`, eleven besides the standard ones; one effect alone:
+`GIGRIG_SELFTEST_ONLY=effects GIGRIG_EFFECT=steelplate`): the first 29 ms of a click are the table to the last digit;
+nothing before the sheet's travel time, and the highs before the lows; Reverberation Time holds at 500 Hz on all three
+plates; every pitch from 125 Hz to 8 kHz dies as the measured plate does at 1 s and 4.5 s; the level falls in a
+straight line where the start hands over to the tail (within 3 dB); Mix 100 is level with what goes in and Mix 0 is
+silent; no side signal at Width 0, the two sides unlike each other, the two together the mono sound; A brighter than B
+brighter than C; a plate change makes no click; the filter, the Equalizer, Mod and Pre Delay each do what they say;
+and the same plate at 44.1, 48 and 96 kHz.
+
+**The face** (`steelplate` in `remote/gear.js`, block "The steel plate reverb" in `remote/app.css`): the plug-in
+copy's panel part for part, from Tom's photo of it, compared against the photo three times. Every control on it is the
+panel's own, so there is no strip under it. Three small departures, on purpose: each knob's figure is shown live where
+the panel prints the figure at twelve o'clock; the gauge of the plate in use is lit and the other two are a shade
+darker; and the seconds are shown in small figures under each gauge's buttons. **The VU needle moves** (Tom, 28 Dec
+2026): it reads the reverb leaving the unit, averaged over about 60 ms, with 0 at 18 dB under full scale
+(`SteelPlate::meterZero`); a vocal sent to it at an ordinary level swings the needle to about -5. In a chain the page
+reads it from live `fxm`, in a mixer slot from live `mix.fxm` (new that day: every slot's own meter).
+
+**Guesses, for Tom's ears or a real plate to settle:** where each plate's pickups sit and how bright A and C are
+against B (B's tone is the measured one, A and C are set either side of it); the damper's curve below 0.8 s and above
+4 s (the recordings covered 0.8 to 4.2 s); the lows in the first 100 ms on plate B are a few dB under the worked-out
+sheet at 125 Hz.
+
 ## The delays from Tom's table (28 December 2026)
 
 Tom's table of classic studio delays, 28 Dec 2026. His rules for choosing: **one of each type** (clean digital, digital with
@@ -1228,8 +1333,9 @@ Power switch are drawn and do nothing. On the plain strip under the face, ours: 
 balance) and **Width** (10 is the unit's own stereo, 0 the two sides as one).
 
 **In a mixer slot and in a chain.** A chain is one signal, so in a chain it is heard as its two sides added together
-(still a gentle chorus in modes 1 to 3; mode 4 is nearly the dry sound there, as on the unit in mono). Only a mixer
-slot plays it wide. There the mixer tells it, with the never-saved text word `send`, to pass its input whole, so the
+(still a gentle chorus in modes 1 to 3; mode 4 is nearly the dry sound there, as on the unit in mono), and since
+"Stereo from a chain" (below) its stereo part reaches whatever plays left and right. A mixer slot plays it wide
+too. There the mixer tells it, with the never-saved text word `send`, to pass its input whole, so the
 send carries the delays alone at the level they have beside a dry sound at full level. **Every effect whose registry
 word is "Mod" must answer `send`** (`Mixer.cpp` sets it by the word, and on the pedal chorus by its id, now that its word is "Kept").
 
@@ -1256,8 +1362,85 @@ strummed guitar. About 0.8% of a block at 96 kHz.
 Ids `mode`, `mix`, `width`: never rename. The modes only add at the end.
 
 **The footswitch pictures' store was full**, so two older pictures were thinned to make room for this one: the plain
-analog delay's sparkle (11 flecks, was 12) and the plain studio delay's faders (four, was six). The store is again at
-exactly half the controller's room (1536 of 3072 shapes): the next new picture needs the same.
+analog delay's sparkle (11 flecks, was 12) and the plain studio delay's faders (four, was six). The store was then at
+exactly half the controller's room (1536 of 3072 shapes), which the check asked for until later the same day; it now asks only
+for a tenth to spare (`docs/switch-screens.md`), so a new picture needs no older one thinned.
+
+## Stereo from a chain (28 December 2026)
+
+Tom, 28 Dec 2026, after hearing the rack chorus: he wanted it on a footswitch like any pedal, and still in stereo in
+his recordings. His pick of three ways: **the pedal sits in the chain, and its stereo part travels unseen.** The same
+day he asked that every stereo effect get the same road ("basically all of them have a place"), so it is built for
+all of them. **Not heard by Tom until he says so.**
+
+**What it does, in plain words.** A chain is still one signal. The room on one speaker, a wedge, a fill, the looper,
+the mixer's reverbs and delays and a direct out hear a chain exactly as they always did, to the last sample. But a
+stereo effect in a chain (the spatial chorus, the classic digital reverb, the plate, room and hall, and every delay
+with a Width or a Pan, with its **Width** up) now also hands on its stereo part, and that part reaches everything
+that plays left and right: **a main mix on Out 1 + 2 with Stereo on, the recording mix (always, even with the main
+mix mono), stereo monitors and the in-ears.** Nothing shows on any screen and nothing is to be set: put the effect in
+the chain, give it a footswitch on the Switches screen (**FX on/off**), and turn its Width up.
+
+**Loops are in stereo too** (step two, built the same day). A loop recorded with a stereo effect on keeps that
+effect's stereo part beside it, layer by layer: record a loop with the chorus on and the loop plays back wide in the
+recording mix, the in-ears and a stereo main mix; overdub with the chorus off and that layer is narrow, as played.
+**The loop itself is the one signal it always was**: a wedge, a fill and a main mix on one speaker play a loop
+exactly as before, to the last sample (checks). Two things to know: after a crash a loop comes back as the one
+signal (its stereo part is not kept on the disk), and the looper now holds twice the memory (about 3.3 GB at
+96 kHz in place of 1.7 GB; the W1 has 16 GB).
+
+**The report says when it is at work.** Under a chain's line in the Effects part of the report (Copy report), a line
+starting `Stereo:` says for how many seconds since the start that chain has handed the mixer a stereo part. No such
+line means no stereo part ever left that chain: the effect's Width is at 0, the effect is off, or something after it
+in the chain ended it (the table below).
+
+**What comes after the stereo effect in the chain decides how far the stereo part gets:**
+
+| After it | What happens to the stereo part |
+| --- | --- |
+| An EQ (`eq`, `peq`), a volume pedal, a tremolo | It goes through them as the sound does: left and right come out as if each had gone through alone. |
+| A compressor or a gate (`comp`, `la2a`, `gate`) | It is turned up and down with the sound. The compressor listens to the chain's own sound only, so that is squeezed exactly as before. |
+| A delay or a reverb | It goes round untouched. The echo or the tail is added to the one signal (unless that effect is stereo too, with its own Width). |
+| An amp, a drive, a fuzz, a pitch effect, another modulation, a Split | It ends there: the chain is one signal from that point, as before. |
+
+So a stereo effect belongs **after the amp**, where a studio would put it. Before the amp it is mono, as a stereo
+pedal plugged into one amp is.
+
+**For a developer.** `fx::Chain` always could collect a side signal (`setSide`: half of left minus right; the chain's
+own sound is the sum). What is new:
+
+- `Effect::SideRule` (`ends`, `passes`, `rides`, `follows`; `src/effects/Effect.h`) is what an effect does with a side
+  signal made earlier in its chain. An effect with a tail starts as `passes`, every other as `ends`. `rides` and
+  `follows` take it as a second channel (`Effect::processCarrying`); a `follows` effect listens to the first channel
+  only (`listened()`). **Such an effect must give the first channel the same samples with or without a second**: a
+  standard check holds every one to it, and a `rides` effect to "left and right each put through it alone".
+- `Chain::runBuilt` applies the rules, fades a side across when an effect is switched, and keeps the riding effects
+  running on silence for half a second after a side stops (`sideWarm`), so they start clean the next time.
+  `Chain::carrySide` hands a chain a side signal made elsewhere.
+- `EffectsRack::looperSides` is each socket's side signal, with the chain's level, compare fades, BASS switch level
+  and on/off fade. `AudioEngine` hands it to `Mixer::setChainSides`; `Mixer::stripChannels` carries it through Trim
+  and the strip's blocks (the strips are chains: gate, enhancer and compressors follow, the EQ and warmth ride), and
+  `Mixer::process` adds it, left plus and right minus, only to outputs that are not mono, the recording mix and the
+  in-ears, with the channel's fader, pan, keyed compressor and the tuner's fade. An in-ear channel takes none.
+- **No stereo effect sounding in any chain: not one sample more is worked on.** Checks: the standard one, the chain's
+  (part `effects`) and "stereo from a chain" (part `mixer`).
+- A new effect: say `rides` only for a filter or a level that treats each channel by itself, `follows` for a level
+  set by listening, and leave everything that bends the sound at `ends`. The one exception is the channel strip's
+  `warmth`: it bends the sound gently, so with a side beside it it runs a second warmth on the left side and on the
+  right side (its own filters) and hands on half of what lies between them, which is what the check asks of `rides`.
+- The report's `Stereo:` line is `EffectsRack`'s `playedWide` (a count of samples, one add in a block). Never rename
+  the word.
+- **Loops in stereo** (`Looper::setSides`): every lane of every track has a hidden **side lane** (lanes
+  `maxLoopLanes` and up, `Lane::side`). It listens to the side signal of the same sockets
+  (`Mixer::loopSides`, the channel's side after its strip, where the looper hears the channel) and is written by
+  the very loops that write the lane: the ring, a first recording, the join's blend, an overdub, the fold, a
+  clear's fade. So a lane and its side lane can never drift apart: **handed the very signal its loop is recorded
+  from, a side lane plays back exactly as the lane does, sample for sample** (a check, part `looper`).
+  `Track::wide` says which side lanes hold something, so a loop with no stereo part is played with not one sample
+  more work. A side lane is played to the mixer's side bus for its socket (`Mixer::laneSideBuses`, cleared by the
+  looper only when it plays into one) and the mixer adds it to the channel's side signal where the loops rejoin.
+  With the mixer off nothing is recorded or played of it. Crash recovery keeps the lanes only: a loop put back
+  after a crash has no stereo part. The report's track line ends ", in stereo" for a loop that holds one.
 
 ## Split and Join: a DI side and an amp side (27 December 2026)
 
@@ -1599,3 +1782,92 @@ band's own Drive, Tone, Dynamics, Mix and Level; Low Cut and Tone before the dri
 Thump, Punish and Auto; Dyn and the drive meter. The Tube and Solid flavours follow one manual's descriptions of its
 styles (a tape preamp, two transistor desk channels, a triode and a pentode valve). Master Soft's curve is the
 "spiral" of the open-source (MIT) Airwindows saturators.
+
+## The two studio equalisers (28 December 2026)
+
+Tom, 28 Dec 2026: beside the curve EQ, a transistor console channel's EQ with "a transistor analog kind of sound"
+and a passive valve program EQ, "swappable" (the two units he named are in the design doc and his own
+`Gear names.txt`, never here). Two effects, group Studio: `consoleeq` (`src/effects/consoleeq/`) and
+`programeq` (`src/effects/programeq/`). In the mixer either can stand in a channel's EQ place (`docs/mixer.md`,
+"Three kinds of channel EQ"); both are in the Effects list too, so they can go in a chain. **Not heard or seen by Tom
+until he says so.** No maker's name or model number is in the repository: Tom's real names for them go in his own
+`Gear names.txt`, and the links to the manuals, schematics and measurements used are in the project's notes.
+
+### How they are built: the circuit itself
+
+Neither is a set of ordinary digital filters tuned to look right. Each one's tone circuit is written down part by
+part (every resistor, capacitor, coil and pot of the original's published circuit diagram) and the circuit is solved
+every sample (`src/effects/circuit/Circuit.h`: nodal analysis with the trapezoid rule, plain C++, no library). So the
+things these two are loved for come out by themselves and were not drawn in by hand: the passive unit's boost and cut
+at one frequency that do not cancel, the way its bell's height changes with its width, the console unit's bell that
+narrows as it is turned up, its low shelf that reaches further on the lower frequencies.
+
+- `Circuit.h` also gives the true analog answer of the same circuit at any frequency (`Net::response`). The checks hold
+  the sound to it: within 0.3 dB on the low shelves and filters and 0.6 dB on the bells and high shelves, at 96 kHz and
+  at 48 kHz.
+- A resonant pair (coil and capacitor) is pre-warped with `warpCoil` and `warpCap`, which put both the centre and the
+  width where the analog circuit has them. One factor on the pair is not enough: the first try had the bells up to
+  1 dB off.
+- A knob that moves re-solves the circuit (a small matrix, only in the block where something moved) and corrects what
+  the capacitors and coils hold, so a turn or a switch makes no click (checks).
+- `Iron` is a transformer's low end (it gives way sooner the lower the note and the hotter the level) and `stage` is
+  an amplifier's soft, slightly lopsided curve. Both are quiet-clean: a small signal passes exactly as it came.
+- The level these are worked out at: full scale (0 dBFS) is +24 dBu.
+- They add no delay (an impulse comes out on its own sample; a check) and take 0.6% and 0.8% of a block at 96 kHz / 64.
+
+`src/effects/circuit/EqCheckTools.h` has what both check files use (the gain at a frequency, distortion by harmonic,
+the biggest step for click checks).
+
+### The passive program equaliser (`programeq`)
+
+The 1950s valve unit with the passive tone circuit and a make-up amplifier. **Its own manual is the guide**: the
+controls below have the panel's names and its 0 to 10 dials, and the manual's own figures are in the checks, each met
+to about half a dB (the bell's boost by dial number, 16 dB of high cut at 10 kHz, 13.5 dB of low boost, 17.5 dB of low cut).
+
+- **BOOST** and **ATTEN** (left pair, `lowboost`, `lowatten`): the low shelf up and down, both at **CPS** (`cps`: 20,
+  30, 60, 100). They are two different circuits, not one knob with two ends: with both up, the boost lifts the
+  bottom and the cut scoops just above it. That is the famous trick, and it is in the checks.
+- **BOOST** (right, `highboost`) with **BANDWIDTH** (`bandwidth`, 0 SHARP to 10 BROAD) and **KCS** (`kcs`: 3, 4, 5, 8,
+  10, 12, 16): the high bell. Sharp it reaches 18 dB, broad about 10: the width changes the height, as on the unit.
+- **ATTEN** (right, `highatten`) with **ATTEN SEL** (`attensel`: 5, 10, 20): the high shelf cut.
+- **IN / OUT** (`eqin`): the tone circuit in or out. The valve stage and both transformers stay in the path, as on the
+  unit, which is why people run sound through it set flat.
+- Under the face, ours: **HPF** (`hpf`, 20 Hz = Off, to 400 Hz; the unit has none and a channel needs one), **Drive**
+  (`drive`, how hard the valve stage is driven, with the level held), **Out** (`out`).
+- The valve stage: about 0.15% distortion at +10 dBm, mostly the octave, rising with level and giving way softly at
+  about +21 dBm; the transformers add their own at the bottom. Quiet sound passes clean.
+- Left out: the unit's power switch is the block's on / off.
+
+### The console channel equaliser (`consoleeq`)
+
+The early-1970s transistor console channel's equaliser, in its line-level form. No manual of the module gives its
+curves, so the figures come from its published circuit diagram and from an open hardware copy that was measured:
+the checks hold the low shelf's reach (about 21 dB on 35 Hz down to 18 on 220), the bell's 18 dB and the filter's
+18 dB an octave to those.
+
+- **LINE** (the red knob, `gain`: +10 to -20 in 5 dB steps): the sensitivity switch. Toward -20 is more gain into the
+  amplifiers and transformers, so more of their colour.
+- **The high shelf** (`high`, a true 16 dB up or down at 12 kHz). A fixed frequency, as on the unit.
+- **The mid bell, in KHz** (`mid`, 18 dB up or down; ring `midfreq`: Off, 0.36, 0.7, 1.6, 3.2, 4.8, 7.2): the bell. It is wide
+  for a small boost and narrows as it is turned up.
+- **The low shelf, in Hz** (`low`, the pot's whole travel; ring `lowfreq`: Off, 35, 60, 110, 220).
+- **The high-pass filter, in Hz** (the blue knob, `hpf`: Off, 50, 80, 160, 300): 18 dB an octave.
+- **EQL** (`eql`): the equaliser in or out; the amplifiers and transformers stay in. **PHASE** (`phase`).
+- Under the face, ours: **Auto** (`auto`, on to start: the level is put back after the red knob, so the knob is
+  colour and no louder; off, it is the unit's own gain as well), **Out** (`out`).
+- Its colour: 0.07% at +20 dBu at 1 kHz, several times that at 30 Hz where the transformers work; with the red knob
+  at -20 and Auto on, a hot signal reaches a few per cent.
+- Left out: the microphone positions of the red knob (the interface's own preamp does that job), so the knob is the
+  line half only.
+
+**Their faces** were both checked against photographs of the real units on 28 Dec 2026 (kept in the project files,
+`gear-faces/reference-photos/`, never here). The console equaliser's was redrawn from its photo: the dark blue-grey
+panel, the module's symbols over the bands in place of words, white dots for the places, each gain knob with its 0 at
+the bottom, each frequency switch starting at OFF on the right and stepping clockwise round the bottom, the red
+switch's LINE places running anticlockwise from +10 to -20, two ivory keys. The page's knobs learned three things for
+it, which any later face may use (`remote/gear.js`): `turn` (where the middle of a knob's scale points), a negative
+`detent` (a switch whose places run anticlockwise) and `glyph` (a symbol for a name). What is ours on those faces: the
+figure under each knob, the amber glow of a key that is in, and the round button at the console module's end, which
+is the block's on / off.
+
+Every id above is saved in acts, presets and songs: never rename, only add at the end.

@@ -621,7 +621,8 @@ juce::String LooperPanel::reportText()
         if (v.hasAudio)
             line << ", " << barsText (v.bars) << ", " << juce::String (v.seconds, 4) << " s"
                  << (v.hasOverdub ? (v.overdubUndone ? ", overdub undone" : ", with overdub") : "")
-                 << (v.undone ? ", undone" : "");
+                 << (v.undone ? ", undone" : "")
+                 << (v.wide != 0 ? ", in stereo" : "");       // loops in stereo (28 Dec 2026): it keeps a stereo part; never reword
 
         lines.add (line);
     }

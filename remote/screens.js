@@ -315,7 +315,7 @@ const icons = {
     block:    '<rect x="4" y="6" width="16" height="12" rx="2"/>',
 };
 
-const typeIcon = { gate: 'gate', enhancer: 'enhancer', warmth: 'warmth', mixeq: 'eq', peq: 'eq', eq: 'eq', mixcomp: 'comp', comp: 'comp', la2a: 'comp', buscomp: 'comp',
+const typeIcon = { gate: 'gate', enhancer: 'enhancer', warmth: 'warmth', mixeq: 'eq', peq: 'eq', eq: 'eq', consoleeq: 'eq', programeq: 'eq', mixcomp: 'comp', comp: 'comp', la2a: 'comp', buscomp: 'comp',
                    limiter: 'limiter', notches: 'notch', tape: 'tape', sat: 'sat', linedelay: 'delay', digitaldelay: 'delay', tapedelay: 'delay', analogdelay: 'delay',
                    plate: 'reverb', room: 'reverb', spring: 'reverb', hall: 'reverb', studiodelay: 'delay', classicverb: 'reverb', dyndelay: 'delay', tapeecho: 'delay', delayproc: 'delay', drumecho: 'delay', tubedelay: 'delay', chorus: 'chorus', spatialchorus: 'chorus', deluxedelay: 'delay' };
 
@@ -408,7 +408,8 @@ const paneOf = (it) =>
     const title = h ('h3', { class: 'pane-title', text: it.title || it.label });
     let readout = null;
     [].concat (body).forEach ((el) => { if (! readout && el && el.querySelector) readout = el.querySelector ('.eq-wrap:not(.eq-full) > .eq-readout'); });
-    return h ('div', { class: 'pane' }, readout ? h ('div', { class: 'pane-head' }, title, readout) : title, body);
+    const head = it.head ? it.head() : null;          // a page's own buttons beside its title (the three kinds of channel EQ)
+    return h ('div', { class: 'pane' }, readout || head ? h ('div', { class: 'pane-head' }, title, head, readout) : title, body);
 };
 
 /** One block of a chain as a chain page item: its controls are always open, with nothing to unfold. */
@@ -435,7 +436,7 @@ const blockItem = (key, block, o, after) =>
 // own page (remote/gear.js, docs/remote.md "The gear faces").
 // k: stomp (a pedal), rack (a studio unit), amp, rocker (a pedal the foot tilts), sliders (a graphic EQ).
 const pedalLook = {
-    comp: { k: 'rack', c: '#17181b' }, la2a: { k: 'rack', c: '#b9bcc0' }, peq: { k: 'rack', c: '#2b3440' }, plate: { k: 'rack', c: '#8f979f' }, room: { k: 'rack', c: '#3a4652' },
+    comp: { k: 'rack', c: '#17181b' }, la2a: { k: 'rack', c: '#b9bcc0' }, peq: { k: 'rack', c: '#2b3440' }, programeq: { k: 'rack', c: '#33718d' }, consoleeq: { k: 'rack', c: '#3e4b57' }, plate: { k: 'rack', c: '#8f979f' }, steelplate: { k: 'rack', c: '#e6e3d8' }, room: { k: 'rack', c: '#3a4652' },
     harmony: { k: 'rack', c: '#4a3a6e' }, ir: { k: 'rack', c: '#4f4436' }, body: { k: 'stomp', c: '#8a5a2b' },
     eq: { k: 'sliders', c: '#c9d2d8' }, gate: { k: 'stomp', c: '#e4e6e4' },
     bd: { k: 'stomp', c: '#2f6fd0' }, klon: { k: 'stomp', c: '#b89b4a' }, ts: { k: 'stomp', c: '#3fa35a' }, marshall: { k: 'stomp', c: '#d9b24a' },
@@ -1037,6 +1038,23 @@ function inMeter (c)
     return el;
 }
 
+/** Three kinds of channel EQ (Tom, 28 Dec 2026: the curve EQ "most often", the two studio equalisers as options; docs/mixer.md,
+    "Three kinds of channel EQ"). The EQ's page gets three buttons over it: Curve (the mixer's EQ with its curve), Console and
+    Program. Each kind keeps its own settings, so going back finds the curve as it was left. Order `mix.ch`, key `eq`. */
+const eqKinds = [{ id: 'curve', label: 'Curve', type: 'mixeq' }, { id: 'console', label: 'Console', type: 'consoleeq' }, { id: 'program', label: 'Program', type: 'programeq' }];
+const eqKindItem = (c, ch, i, item) =>
+{
+    if (! eqKinds.some ((k) => k.type === ch.strip[i].type) || ch.eq === undefined) return item;      // not the EQ's place, or a rig from before
+    const pick = (id) =>
+    {
+        if (id === ch.eq) return;
+        GR.send ({ op: 'mix.ch', c, key: 'eq', value: id }, true).then (() => GR.render());
+    };
+    return Object.assign ({}, item, { label: 'EQ', ico: 'eq', head: () =>
+        h ('div', { class: 'eq-kinds', role: 'group', 'aria-label': 'Kind of EQ' }, eqKinds.map ((k) =>
+            h ('button', { class: 'btn' + (k.id === ch.eq ? ' on' : ''), 'aria-pressed': k.id === ch.eq ? 'true' : 'false', onclick: () => pick (k.id) }, k.label))) });
+};
+
 /** Stereo (Tom, 7 Dec 2026: a duo partner's keyboard on two sockets): one strip and one fader for two sockets. Any channel but an
     in-ear one: press Stereo, pick L from and R from. Inside the rig a spare channel that is not in use carries the right side and
     follows every setting (the rig picks it, ch.right is its number); it has no strip while it does, and no channel beside this one changes. */
@@ -1143,11 +1161,11 @@ function channelItems (c)
             h ('div', { class: 'param' }, h ('label', { text: 'IEM' }),
                 GR.select (iemChoices, ch.iem || 0, (v) => { ch.iem = Number (v); GR.send ({ op: 'mix.ch', c, key: 'iem', value: ch.iem }, true).then (() => GR.render()); }, 'IEM')),
             directParam (c, ch) ] },
-    ].concat (stripOrder (ch).map ((i) => blockItem ('ch' + c + '.' + i, ch.strip[i], {
+    ].concat (stripOrder (ch).map ((i) => eqKindItem (c, ch, i, blockItem ('ch' + c + '.' + i, ch.strip[i], {
         rta: { where: 'ch', i: c }, name: ch.name,
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'ch', i: c, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('chp' + c + '.' + i + id, { op: 'mix.param', where: 'ch', i: c, slot: i, id, value }),
-    }, ch.strip[i].type === 'mixcomp' ? () => compKeyRow (c) : undefined)), [
+    }, ch.strip[i].type === 'mixcomp' ? () => compKeyRow (c) : undefined))), [
         // An in-ear channel has one send: its fader, into that singer's in-ears, before any main fader.
         ch.iem ? { ico: 'sends', label: 'IEM', title: iemName (ch) + ' (pre-fader)', build: () => [
             h ('p', { class: 'note iem', text: ch.iemLive ? 'Not in the main mix.' : ((GR.state.mixer.outputs[ch.iem] || {}).inEars || (GR.state.mixer.outputs[ch.iem] || {}).hasEars) ? 'Silent: the voice it copies is off.' : 'Silent: that monitor is set to a wedge.' }),

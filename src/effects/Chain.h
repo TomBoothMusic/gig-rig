@@ -92,8 +92,14 @@ public:
     /** Audio thread (or before audio starts): where to put the side signal of the stereo effects in this chain
         (Effect::side; 18 Dec 2026), one sample per sample of each process call, faded with every fade the chain
         makes. Null, which is how every chain starts, collects none, and the chain's own sound is the same either way. */
-    void setSide (float* to) noexcept               { sideTo = to; }
-    /** Audio thread, after process: whether that call put anything but silence into the side signal. */
+    void setSide (float* to) noexcept               { sideTo = to; sideIn = false; }
+    /** Audio thread, before each process call: the same, but `to` ALREADY holds a side signal for this call when
+        `sounding` is true (one made earlier, in another chain: a guitar chain's stereo chorus reaching the mixer's
+        channel strip; 28 Dec 2026). It is then carried through this chain's effects, each by its own rule
+        (Effect::SideRule), with whatever side signal this chain's own stereo effects add. Not sounding, this is setSide. */
+    void carrySide (float* to, bool sounding) noexcept  { sideTo = to; sideIn = to != nullptr && sounding; }
+    /** Audio thread, after process: whether the side signal holds anything after that call (made here or carried in,
+        and not ended by an effect that bends the sound). */
     bool sideSounding() const noexcept              { return sideHeard; }
     void reset() noexcept;
     /** Audio thread: start every effect of one type afresh in the row in use (its settings at where they were last set, no
@@ -124,6 +130,7 @@ private:
     Built* build (const ChainModel& m) const;
     void submit (Built* b);
     void runBuilt (Built& b, float* buffer, int numSamples, int from = 0, float* side = nullptr) noexcept;
+    void processInner (float* buffer, int numSamples) noexcept;
     void retireFading() noexcept;
     void freeAll();
 
@@ -150,12 +157,17 @@ private:
     float tailGain = 1.0f, tailStep = 0.0f;
     std::atomic<bool> tailsOn { true }, ringing { false };
 
-    std::vector<float> wet, old, sideOld;
+    std::vector<float> wet, old, sideOld, wetSide;
     std::vector<float> splitBase, splitDi;  // audio thread: a split's sound as it reached the split, and its DI side's
     int tapAt = 0;                  // audio thread (setTap)
     float* tapTo = nullptr;
     float* sideTo = nullptr;        // audio thread (setSide)
     bool sideHeard = false;
+    bool sideIn = false;            // audio thread (carrySide): the side buffer came in holding sound
+    // After a side signal stops, the effects it rode through (an EQ's second channel) go on being run on silence for
+    // this many samples more, so what they still held of it has died away before they rest: started again later they
+    // start clean.
+    int sideWarm = 0;
     BlockLaps* lapsTo = nullptr;    // audio thread (setLaps)
     int lapFirst = 0, lapRest = 0;
 };

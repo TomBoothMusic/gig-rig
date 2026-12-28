@@ -61,7 +61,7 @@ void OptoComp::processChunk (float* const* ch, int numCh, int n) noexcept
     for (int i = 0; i < n; ++i)
     {
         double level = 0.0;
-        for (int c = 0; c < numCh; ++c)
+        for (int c = 0; c < listened (numCh); ++c)      // a carried side signal is not listened to (Effect.h, SideRule)
             level = std::max (level, std::abs ((double) listen.run (ch[c][i], c)));
 
         const double over = (level > 1.0e-9 ? 20.0 * std::log10 (level) : -180.0) - thresholdDb;

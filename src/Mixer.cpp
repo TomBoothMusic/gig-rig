@@ -104,14 +104,19 @@ namespace
         fx::ChainModel m;
 
         for (const auto& s : from.slots)
-            if (std::find (mixerFxChoices().begin(), mixerFxChoices().end(), s.type) != mixerFxChoices().end())
+        {
+            // The first, simple plate has left the mixer (28 Dec 2026): a slot saved with it opens with the steel plate.
+            const auto here = s.type == "plate" ? steelPlateFromSimple (s) : s;
+
+            if (std::find (mixerFxChoices().begin(), mixerFxChoices().end(), here.type) != mixerFxChoices().end())
             {
-                m.slots.push_back (s);
+                m.slots.push_back (here);
                 break;
             }
+        }
 
         if (m.slots.empty())
-            m.slots.push_back (slot ("plate", true, { { "reverb", 5.0f } }));
+            m.slots.push_back (slot ("steelplate", true, { { "reverb", 70.0f } }));
 
         return m;
     }
@@ -208,6 +213,8 @@ namespace
             t << "compkey=" << (s.compKey + 1) << "\n";
         if (s.colour >= 0 && s.colour < numChannelColours)     // the strip's own colour (23 Dec 2026): written only when picked
             t << "colour=" << channelColourWords[s.colour] << "\n";
+        if (s.eqKind > eqCurve && s.eqKind < numEqKinds)       // which equaliser the EQ's place holds (28 Dec 2026): written only when not the curve EQ
+            t << "eq=" << eqKindWords[s.eqKind] << "\n";
         t << "[channel " << (c + 1) << " processing]\n" << juce::String (s.strip.toText());
         if (s.iem > 0)
             t << "[channel " << (c + 1) << " in-ear reverb]\n" << juce::String (s.iemVerb.toText());
@@ -544,6 +551,8 @@ namespace
                     ch.compKey = -1;
                 // The strip's own colour (23 Dec 2026). No line, or a word this build does not know, is the colour of its sound.
                 ch.colour = has ("colour") ? channelColourIndex (sec.values["colour"].trim()) : -1;
+                // Which equaliser the EQ's place holds (28 Dec 2026). No line, or a word this build does not know, is the curve EQ.
+                ch.eqKind = has ("eq") ? std::max (0, eqKindIndex (sec.values["eq"].trim())) : eqCurve;
             }
             else if (sec.name == rigSocketSection && (wanted & mainPart) != 0)
             {
@@ -800,6 +809,10 @@ fx::ChainModel defaultStripModel()
     m.slots.push_back (freshCompressor());
     m.slots.push_back (slot ("comp", false));
     m.slots.push_back (slot ("la2a", false));
+    // The two studio equalisers the EQ's place can hold in place of the curve EQ (28 Dec 2026, Mixer.h "stripEqConsole"):
+    // after the seven blocks, never in the order, and only run when MixChannelSetup::eqKind names one.
+    m.slots.push_back (slot ("consoleeq", false));
+    m.slots.push_back (slot ("programeq", false));
     return m;
 }
 
@@ -897,6 +910,7 @@ const std::vector<std::string>& mixerFxChoices()
     // an effect is on this list because its line in effects/Registry.cpp ends with "Reverb" or "Delay". The reverbs first.
     // Then the chorus, under Mod, for its Width (27 Dec 2026).
     // Last come those the page no longer offers but an older act or song may still hold in a slot ("Kept": the spring).
+    // The first, simple plate is not among them: a slot saved with it opens with the steel plate (steelPlateFromSimple).
     static const std::vector<std::string> list = []
     {
         std::vector<std::string> ids;
@@ -907,6 +921,57 @@ const std::vector<std::string>& mixerFxChoices()
         return ids;
     }();
     return list;
+}
+
+fx::SlotModel steelPlateFromSimple (const fx::SlotModel& simple)
+{
+    fx::SlotModel steel;
+    steel.type = "steelplate";
+    steel.on = simple.on;
+
+    // The simple plate's own starting values stand in for what the file did not say.
+    const float reverb = simple.param ("reverb", 3.0f), decay = simple.param ("decay", 5.0f), tone = simple.param ("tone", 6.0f);
+    const float lowCut = simple.param ("lowcut", 180.0f), width = simple.param ("width", 0.0f);
+
+    // Decay: the simple plate's knob ran from 0.4 s to 8 s (PlateReverb::decaySeconds).
+    const float seconds = juce::jlimit (0.5f, 5.5f, 0.4f * std::pow (20.0f, juce::jlimit (0.0f, 10.0f, decay) * 0.1f));
+    steel.setParam ("plate", 1.0f);
+    steel.setParam ("timeb", seconds);
+    steel.setParam ("predelay", juce::jlimit (0.0f, 250.0f, simple.param ("predelay", 30.0f)));
+
+    // HPF: the nearest of the Input Filter's six low cuts by ear (in octaves), Off when it was as good as off.
+    {
+        static constexpr float places[] { 90.0f, 125.0f, 160.0f, 250.0f, 270.0f, 350.0f };
+        int nearest = 0;
+        if (lowCut >= 60.0f)
+        {
+            nearest = 1;
+            for (int i = 1; i < 6; ++i)
+                if (std::abs (std::log (lowCut / places[i])) < std::abs (std::log (lowCut / places[nearest - 1])))
+                    nearest = i + 1;
+        }
+        steel.setParam ("filter", (float) nearest);
+    }
+
+    // Tone: 6 was where it started, and is the steel plate as it is. Off 6, the Equalizer's high shelf does the same job.
+    if (std::abs (tone - 6.0f) >= 0.25f)
+    {
+        steel.setParam ("eq", 1.0f);
+        steel.setParam ("hifreq", 4000.0f);
+        steel.setParam ("higain", juce::jlimit (-12.0f, 12.0f, (tone - 6.0f) * 2.0f));
+    }
+
+    if (width > 0.0f)
+        steel.setParam ("width", juce::jlimit (0.0f, 100.0f, width * 10.0f));
+
+    // Reverb: the simple plate turned its reverb down as the decay grew, so that the knob meant the same at any decay; a
+    // real plate rings louder the longer it rings. Measured on Tom's acoustic and electric takes, the simple plate at
+    // Reverb 10 was 1.72 x (seconds to the power -0.63) times as loud as the steel plate at Mix 100, and Mix is the
+    // level to the power 1.5.
+    const float level = juce::jlimit (0.0f, 1.0f, reverb * 0.1f * 1.72f * std::pow (seconds, -0.63f));
+    steel.setParam ("reverb", 100.0f * std::pow (level, 1.0f / 1.5f));
+
+    return steel;
 }
 
 juce::String mixerFxGroup (const std::string& type)
@@ -990,7 +1055,8 @@ MixerSetup defaultMixerSetup()
     // "Instrument room" and "Spare (tape echo)", each with its own cuts: songs that name those still find the slot,
     // mixerEffectFromWords in SongBook.cpp.) What each holds to start with is only somewhere to start.
     s.fx[0] = { "FX 1", true, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
-    s.fx[0].effect.slots.push_back (slot ("plate", true, { { "reverb", 5.0f }, { "decay", 5.0f }, { "predelay", 30.0f }, { "tone", 6.0f }, { "lowcut", 20.0f } }));
+    // Since 28 Dec 2026 a fresh rig's first effect is the steel plate (the plate rebuilt as a real one). An act or song that names the old plate still loads it.
+    s.fx[0].effect.slots.push_back (slot ("steelplate", true, { { "reverb", 70.0f } }));
     s.fx[1] = { "FX 2", true, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
     // Since 28 Dec 2026 a fresh rig's two delays are the studio units that took the plain delays' places in the slots' list
     // (the dynamic digital delay and the three-head tape echo). An act or song that names the old ones still loads them.
@@ -1002,7 +1068,7 @@ MixerSetup defaultMixerSetup()
     // FX 5 to FX 8 (Tom, 28 Dec 2026): four spare slots, off and off every screen until he adds one. What each holds is
     // only somewhere to start: one of each kind of studio reverb and delay the first four do not start with.
     {
-        static const char* const types[numMixFx - firstSpareFx] { "hall", "studiodelay", "classicverb", "plate" };
+        static const char* const types[numMixFx - firstSpareFx] { "hall", "studiodelay", "classicverb", "spatialchorus" };     // the last was the first, simple plate until it left the mixer (28 Dec 2026)
         for (int f = firstSpareFx; f < numMixFx; ++f)
         {
             s.fx[(size_t) f] = { "FX " + juce::String (f + 1), false, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
@@ -1089,6 +1155,8 @@ void Mixer::pushChannel (int c, bool first)
     // settings go to the channel's keyed compressor, which works after the looper (process).
     if (s.compKey < 0 || s.compKey >= numMixChannels || s.compKey == c)
         s.compKey = -1;
+    if (s.eqKind < 0 || s.eqKind >= numEqKinds)
+        s.eqKind = eqCurve;
 
     const auto& compSlot = s.strip.slots[(size_t) stripComp];
     const bool keyed = s.compKey >= 0 && compSlot.on;
@@ -1106,6 +1174,12 @@ void Mixer::pushChannel (int c, bool first)
         auto& into = pastEq ? squeeze : tone;
         place[(size_t) k] = (pastEq ? 100 : 0) + (int) into.slots.size();
         into.slots.push_back (s.strip.slots[(size_t) k]);
+        if (k == stripEq && s.eqKind != eqCurve)
+        {
+            // Another equaliser in the EQ's place: its own settings, the place's own switch.
+            into.slots.back() = s.strip.slots[(size_t) eqSlotFor (s.eqKind)];
+            into.slots.back().on = s.strip.slots[(size_t) stripEq].on;
+        }
         if (keyed && k == stripComp)
             into.slots.back().on = false;
         pastEq = pastEq || k == stripEq;
@@ -2748,6 +2822,19 @@ float Mixer::outputBlockDb (int o, int k) const
     return 0.0f;
 }
 
+bool Mixer::fxMeterDb (int f, float& db) const
+{
+    if (f < 0 || f >= numMixFx)
+        return false;
+
+    const auto* e = fxs[(size_t) f].chain.effect (0);
+    if (e == nullptr || ! e->hasMeter())
+        return false;
+
+    db = now.fx[(size_t) f].on ? e->meterValue() : -100.0f;
+    return true;
+}
+
 bool Mixer::eqDynamicDb (int at, int index, std::array<float, 6>& db) const
 {
     const fx::SlotModel* model = nullptr;
@@ -3316,7 +3403,7 @@ juce::String Mixer::reportText() const
             if (sendDb (c, f) > mixOffDb || hasSongSend (c, f))
                 t << ", to " << now.fx[(size_t) f].name << " " << dbText (sendDb (c, f)) << (hasSongSend (c, f) ? " (this song's own; the act says " + dbText (ch.fxDb[(size_t) f]) + ")" : juce::String());
         t << ", gate " << (ch.strip.slots[stripGate].on ? "on" : "off") << ", source enhancer " << (ch.strip.slots[stripEnhancer].on ? "on" : "off")
-          << ", EQ " << (ch.strip.slots[stripEq].on ? "on" : "off") << " (low cut " << juce::String (ch.strip.slots[stripEq].param ("lowcut", 20.0f), 0) << " Hz)"
+          << ", EQ " << (ch.strip.slots[stripEq].on ? "on" : "off") << (ch.eqKind == eqConsole ? " [the console EQ in its place]" : ch.eqKind == eqProgram ? " [the program EQ in its place]" : "") << " (low cut " << juce::String (ch.strip.slots[stripEq].param ("lowcut", 20.0f), 0) << " Hz)"
           << ", warmth " << (ch.strip.slots[stripWarmth].on ? "on" : "off")
           << ", compressor " << (ch.strip.slots[stripComp].on ? "on" : "off") << scHpfWords (ch.strip.slots[stripComp])
           << (ch.compKey >= 0 ? ", KEY from channel " + juce::String (ch.compKey + 1) + " " + now.channel[(size_t) ch.compKey].name
@@ -3413,8 +3500,15 @@ void Mixer::prepare (double sampleRate, int maxBlock)
     capacity = juce::jmax (16, maxBlock);
 
     laneData.assign ((size_t) numMixSockets * (size_t) capacity, 0.0f);
+    laneSideData.assign ((size_t) numMixSockets * (size_t) capacity, 0.0f);
     stray.assign ((size_t) capacity, 0.0f);
     chanPre.assign ((size_t) numMixChannels * (size_t) capacity, 0.0f);
+    chanSidePre.assign ((size_t) numMixChannels * (size_t) capacity, 0.0f);
+    chanSideMid.assign ((size_t) numMixChannels * (size_t) capacity, 0.0f);
+    chanSidePost.assign ((size_t) numMixChannels * (size_t) capacity, 0.0f);
+    altSide.assign ((size_t) capacity, 0.0f);
+    altSideMid.assign ((size_t) capacity, 0.0f);
+    tuneSide.assign ((size_t) capacity, 0.0f);
     chanMid.assign ((size_t) numMixChannels * (size_t) capacity, 0.0f);
     chanPost.assign ((size_t) numMixChannels * (size_t) capacity, 0.0f);
     altMid.assign ((size_t) capacity, 0.0f);
@@ -3535,7 +3629,11 @@ bool Mixer::startBlock (int n) noexcept
         }
         else
             busPtrs[(size_t) s] = nullptr;
+
+        sideBusPtrs[(size_t) s] = busPtrs[(size_t) s] != nullptr ? laneSideData.data() + (size_t) s * (size_t) capacity : nullptr;     // cleared by the looper when it plays into one
     }
+
+    loopSidesPlayed = 0;
 
     juce::FloatVectorOperations::clear (stray.data(), n);
     return true;
@@ -3544,6 +3642,8 @@ bool Mixer::startBlock (int n) noexcept
 const float* const* Mixer::stripChannels (const float* const* feed, int numIns, int n) noexcept
 {
     stripped.fill (false);
+    chanWide.fill (0);
+    loopSideFeed.fill (nullptr);
 
     if (n <= 0 || n > capacity || numIns > (int) loopFeed.size())
         return feed;
@@ -3582,6 +3682,17 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
         for (int i = 0; i < n; ++i)
             pre[i] = live[i] * (start + step * (float) i);
 
+        // Stereo from a chain (setChainSides): the side signal of this channel's chain, carried beside its sound from here.
+        // An in-ear channel is one signal into one monitor and takes none.
+        const float* sideIn = plugged && socket < numChainSides && ch.iemTo.load (std::memory_order_relaxed) == -1 ? chainSides[socket] : nullptr;
+        float* sidePre = chanSidePre.data() + (size_t) c * (size_t) capacity;
+        float* sideMid = chanSideMid.data() + (size_t) c * (size_t) capacity;
+        float* sidePost = chanSidePost.data() + (size_t) c * (size_t) capacity;
+        const bool widePre = sideIn != nullptr;
+        if (widePre)
+            for (int i = 0; i < n; ++i)
+                sidePre[i] = sideIn[i] * (start + step * (float) i);
+
         // The EQ curve's live picture: a copy of this channel for the screen, read only (Spectrum.h).
         const int looking = lookCode.load (std::memory_order_relaxed);
         if (looking == (c | lookBeforeBit))
@@ -3598,9 +3709,18 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
         }
 
         juce::FloatVectorOperations::copy (post, pre, n);
+        if (widePre)
+            juce::FloatVectorOperations::copy (sidePost, sidePre, n);
+        ch.strip[(size_t) playing].carrySide (sidePost, widePre);       // no side: the strip runs exactly as it always did
         ch.strip[(size_t) playing].process (post, n);
         juce::FloatVectorOperations::copy (mid, post, n);
+        const bool wideMid = ch.strip[(size_t) playing].sideSounding();
+        if (wideMid)
+            juce::FloatVectorOperations::copy (sideMid, sidePost, n);
+        ch.strip2[(size_t) playing].carrySide (sidePost, wideMid);
         ch.strip2[(size_t) playing].process (post, n);
+        bool widePost = ch.strip2[(size_t) playing].sideSounding();
+        bool wideMidNow = wideMid;
 
         if (ch.changeTo >= 0)
         {
@@ -3609,17 +3729,45 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
             const int to = ch.changeTo;
             const int warm = (int) (reorderWarmSeconds * rate), fade = juce::jmax (1, (int) (reorderFadeSeconds * rate));
             juce::FloatVectorOperations::copy (altPost.data(), pre, n);
+            if (widePre)
+                juce::FloatVectorOperations::copy (altSide.data(), sidePre, n);
+            ch.strip[(size_t) to].carrySide (altSide.data(), widePre);
             ch.strip[(size_t) to].process (altPost.data(), n);
             juce::FloatVectorOperations::copy (altMid.data(), altPost.data(), n);
+            const bool altWideMid = ch.strip[(size_t) to].sideSounding();
+            juce::FloatVectorOperations::copy (altSideMid.data(), altSide.data(), n);
+            ch.strip2[(size_t) to].carrySide (altSide.data(), altWideMid);
             ch.strip2[(size_t) to].process (altPost.data(), n);
+            const bool altWidePost = ch.strip2[(size_t) to].sideSounding();
 
             if (ch.changePos + n > warm)
+            {
                 for (int i = 0; i < n; ++i)
                 {
                     const float t = juce::jlimit (0.0f, 1.0f, (float) (ch.changePos + i - warm) / (float) fade);
                     mid[i] += (altMid[(size_t) i] - mid[i]) * t;
                     post[i] += (altPost[(size_t) i] - post[i]) * t;
                 }
+
+                // The side signal fades across with the sound (a side that either order has none of counts as silence).
+                if (wideMidNow || altWideMid || widePost || altWidePost)
+                {
+                    if (! wideMidNow)   juce::FloatVectorOperations::clear (sideMid, n);
+                    if (! widePost)     juce::FloatVectorOperations::clear (sidePost, n);
+                    if (! altWideMid)   juce::FloatVectorOperations::clear (altSideMid.data(), n);
+                    if (! altWidePost)  juce::FloatVectorOperations::clear (altSide.data(), n);
+
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const float t = juce::jlimit (0.0f, 1.0f, (float) (ch.changePos + i - warm) / (float) fade);
+                        sideMid[i] += (altSideMid[(size_t) i] - sideMid[i]) * t;
+                        sidePost[i] += (altSide[(size_t) i] - sidePost[i]) * t;
+                    }
+
+                    wideMidNow = wideMidNow || altWideMid;
+                    widePost = widePost || altWidePost;
+                }
+            }
 
             ch.changePos += n;
             if (ch.changePos >= warm + fade)
@@ -3635,10 +3783,14 @@ const float* const* Mixer::stripChannels (const float* const* feed, int numIns, 
         if (ch.iemTo.load (std::memory_order_relaxed) >= 0)
             ch.verb.process (post, n);
         stripped[(size_t) c] = true;
+        chanWide[(size_t) c] = (widePre ? 1 : 0) | (wideMidNow ? 2 : 0) | (widePost ? 4 : 0);
 
         // The looper hears the first channel that is on and listens to this socket.
         if (on && plugged && loopFeed[(size_t) socket] == feed[socket])
+        {
             loopFeed[(size_t) socket] = post;
+            loopSideFeed[(size_t) socket] = widePost ? sidePost : nullptr;      // and its stereo part, for loops in stereo (loopSides)
+        }
     }
 
     return loopFeed.data();
@@ -3727,6 +3879,36 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         juce::FloatVectorOperations::add (tapPre, loops, n);
         juce::FloatVectorOperations::add (tapMid, loops, n);
 
+        // Stereo from a chain (setChainSides): this channel's side signal at the same three places, where it has one.
+        // It is live sound only: a loop is one signal. Everything below that uses it is skipped when there is none.
+        const int wide = stripped[(size_t) c] ? chanWide[(size_t) c] : 0;
+        float* const storePre = chanSidePre.data() + (size_t) c * (size_t) capacity;
+        float* const storeMid = chanSideMid.data() + (size_t) c * (size_t) capacity;
+        float* const storePost = chanSidePost.data() + (size_t) c * (size_t) capacity;
+        const float* sidePre = (wide & 1) != 0 ? storePre : nullptr;
+        const float* sideMid = (wide & 2) != 0 ? storeMid : nullptr;
+        float* sidePost = (wide & 4) != 0 ? storePost : nullptr;
+        const float* sideMain = sidePost;       // what the main mix and the recording mix get of it
+
+        // Loops in stereo (step two, 28 Dec 2026): the stereo part of the loops recorded from this channel's socket, as the
+        // looper played it in this block (Looper::setSides), rejoins where the loops do. Null when no such loop plays.
+        const float* const loopSide = iemTo == -1 && plugged && socket < 32 && (loopSidesPlayed >> socket & 1u) != 0 ? sideBusPtrs[(size_t) socket] : nullptr;
+        if (loopSide != nullptr)
+        {
+            if (sidePre != nullptr) juce::FloatVectorOperations::add (storePre, loopSide, n);  else juce::FloatVectorOperations::copy (storePre, loopSide, n);
+            if (sideMid != nullptr) juce::FloatVectorOperations::add (storeMid, loopSide, n);  else juce::FloatVectorOperations::copy (storeMid, loopSide, n);
+            sidePre = storePre;
+            sideMid = storeMid;
+        }
+        const auto addWide = [n] (Out& to, const float* side, float leftStart, float leftStep, float rightStart, float rightStep) noexcept
+        {
+            if (side != nullptr && ! to.mono.load (std::memory_order_relaxed))
+            {
+                addGliding (to.bus[0].data(), side, leftStart, leftStep, n);
+                addGliding (to.bus[1].data(), side, -rightStart, -rightStep, n);
+            }
+        };
+
         // The tuner, with the monitors kept: the main mix, the reverbs and the sound crew's direct
         // out get this channel's loops without its live sound (20 ms down and back, no click); the
         // monitors get both as always. (Tom, 28 Nov 2026: with an outside sound crew on direct
@@ -3745,14 +3927,25 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
                 g = target > g ? juce::jmin (target, g + pace) : juce::jmax (target, g - pace);
                 tuneFeed[(size_t) i] = work[i] * g + loops[i];
                 tuneDirect[(size_t) i] = (tapPre[i] - loops[i]) * g + loops[i];     // tapPre already holds the loops
+                if (sidePost != nullptr || loopSide != nullptr)                     // the live side goes with the live sound, a loop's stays
+                    tuneSide[(size_t) i] = (sidePost != nullptr ? sidePost[i] * g : 0.0f) + (loopSide != nullptr ? loopSide[i] : 0.0f);
             }
 
             ch.tuneMain = g;
             forMain = tuneFeed.data();
             forDirect = tuneDirect.data();
+            if (sidePost != nullptr || loopSide != nullptr)
+                sideMain = tuneSide.data();
         }
 
         juce::FloatVectorOperations::add (work, loops, n);
+        if (loopSide != nullptr)
+        {
+            if (sidePost != nullptr) juce::FloatVectorOperations::add (storePost, loopSide, n);  else juce::FloatVectorOperations::copy (storePost, loopSide, n);
+            sidePost = storePost;
+            if (sideMain != tuneSide.data())
+                sideMain = sidePost;
+        }
         float start, step;
 
         // The compressor with a key (Tom, 4 Dec 2026: the stomp ducking the bass). It listens to another
@@ -3803,6 +3996,12 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
 
                 if (forMain != work)
                     juce::FloatVectorOperations::multiply (tuneFeed.data(), gains, n);
+                if (sidePost != nullptr)
+                {
+                    juce::FloatVectorOperations::multiply (sidePost, gains, n);     // ducked with the sound it belongs to
+                    if (sideMain != sidePost)
+                        juce::FloatVectorOperations::multiply (tuneSide.data(), gains, n);
+                }
 
                 ch.ducking = keyed || ch.duckG.now != 0.0f;
             }
@@ -3847,9 +4046,11 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         ch.mainL.advance (toMain * left, fastStep, n, start, step);
         addGliding (outs[0].bus[0].data(), forMain, start, step, n);
         sounding = sounding || ch.mainL.now != 0.0f;
-        ch.mainR.advance (toMain * right, fastStep, n, start, step);
-        addGliding (outs[0].bus[1].data(), forMain, start, step, n);
+        float startR, stepR;
+        ch.mainR.advance (toMain * right, fastStep, n, startR, stepR);
+        addGliding (outs[0].bus[1].data(), forMain, startR, stepR, n);
         sounding = sounding || ch.mainR.now != 0.0f;
+        addWide (outs[0], sideMain, start, step, startR, stepR);       // only a main mix that is left and right
 
         // The recording mix: the same channel as the main mix hears it (so it follows the fader and
         // the mute), a little louder or quieter, and panned its own way.
@@ -3859,8 +4060,12 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
             const float recLevel = toMain * ch.recGain.load (std::memory_order_relaxed);
             ch.recL.advance (recLevel * juce::jmin (1.0f, 1.0f - recPan), fastStep, n, start, step);
             addGliding (recOut.bus[0].data(), forMain, start, step, n);
+            if (sideMain != nullptr)
+                addGliding (recOut.bus[0].data(), sideMain, start, step, n);        // the recording mix is always left and right
             ch.recR.advance (recLevel * juce::jmin (1.0f, 1.0f + recPan), fastStep, n, start, step);
             addGliding (recOut.bus[1].data(), forMain, start, step, n);
+            if (sideMain != nullptr)
+                addGliding (recOut.bus[1].data(), sideMain, -start, -step, n);
         }
 
         for (int m = 0; m < numMixMonitors; ++m)
@@ -3883,10 +4088,12 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
             const float send = ! twin ? asEars : ! on || inEar ? 0.0f : usual;
             const int tap = inEar ? 2 : ownTap < 0 ? out.tap.load (std::memory_order_relaxed) : pre ? ch.preTap.load (std::memory_order_relaxed) : 2;
             const float* from = tap == 0 ? tapPre : tap == 1 ? tapMid : work;
+            const float* sideFrom = tap == 0 ? sidePre : tap == 1 ? sideMid : sidePost;
             ch.monL[(size_t) m].advance (send * left, fastStep, n, start, step);
             addGliding (out.bus[0].data(), from, start, step, n);
-            ch.monR[(size_t) m].advance (send * right, fastStep, n, start, step);
-            addGliding (out.bus[1].data(), from, start, step, n);
+            ch.monR[(size_t) m].advance (send * right, fastStep, n, startR, stepR);
+            addGliding (out.bus[1].data(), from, startR, stepR, n);
+            addWide (out, sideFrom, start, step, startR, stepR);       // only a monitor that is left and right
             sounding = sounding || ch.monL[(size_t) m].now != 0.0f || ch.monR[(size_t) m].now != 0.0f;
 
             if (twin || ch.earL[(size_t) m].now != 0.0f || ch.earR[(size_t) m].now != 0.0f)
@@ -3894,8 +4101,9 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
                 auto& ears = outs[(size_t) (firstEarsOutput + m)];
                 ch.earL[(size_t) m].advance (twin ? asEars * left : 0.0f, fastStep, n, start, step);
                 addGliding (ears.bus[0].data(), from, start, step, n);
-                ch.earR[(size_t) m].advance (twin ? asEars * right : 0.0f, fastStep, n, start, step);
-                addGliding (ears.bus[1].data(), from, start, step, n);
+                ch.earR[(size_t) m].advance (twin ? asEars * right : 0.0f, fastStep, n, startR, stepR);
+                addGliding (ears.bus[1].data(), from, startR, stepR, n);
+                addWide (ears, sideFrom, start, step, startR, stepR);
                 sounding = sounding || ch.earL[(size_t) m].now != 0.0f || ch.earR[(size_t) m].now != 0.0f;
             }
         }

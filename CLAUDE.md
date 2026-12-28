@@ -578,6 +578,16 @@ Diff, Mode Enh, Decay Opt (the manual's Decay Optimization: shorter tail while p
 model number in the repository**. One of `mixerFxChoices` (in the slots' Type drop-down as Classic digital). Programs only add at the end; ids never rename. The `room`
 reverb's sound is untouched; only its face changed (the cream remote is the classic one's now).
 
+**The steel plate reverb** (28 Dec 2026, Tom: the plate rebuilt as closely as possible as the real one; `docs/effects.md`, "The steel plate reverb"; **not heard
+by Tom until he says so**): effect `steelplate` (`src/effects/steelplate/`): the first 60 ms are the steel sheet itself, worked out by `tools/make_plate_onset.py`
+into `PlateOnset.h` (**never edit it by hand**) and played by a short convolution, the tail a ring of 32 delay lines whose loss by pitch is measured from a real
+plate (those recordings are never in the repository). Controls are the well-known plug-in copy's own: Plate Select A/B/C, a Reverberation Time for each, Input Filter,
+Width, Balance, Mod, Equalizer, Pre Delay, Mix (0 to 100). **The first plate (`plate`) has left the mixer and every list (Tom, 28 Dec: "The old plate can be removed"):
+a mixer slot saved with it, in an act or a song, opens with the steel plate, its settings carried over at the level it had (`steelPlateFromSimple`, `src/Mixer.cpp`; a check);
+it is still made, never delete it: a saved guitar chain loads it sounding as it did and it is the in-ear reverb. A fresh rig's FX 1 is the steel plate.** The VU needle reads
+the reverb leaving the unit (live `mix.fxm`: a mixer slot's own meter). A mono output plays the same at any Width or Balance (checks). No maker's name or
+model number in the repository. Ids: never rename, only add at the end. Its face is the panel from Tom's photo, with no strip under it.
+
 **The delays from Tom's table** (28 Dec 2026; `docs/effects.md`, "The delays from Tom's table"; **none heard by Tom until he says so**): one well-known
 unit of each type, each built from the original's manual with its own control names; studio gear for the mixer, a stomp box only in a guitar chain (Tom's
 rule). No maker's name or model number in the repository. Built so far: **`dyndelay`**, the 1980s studio rack delay (`src/effects/dyndelay/`): one clean
@@ -604,13 +614,34 @@ effect `spatialchorus` (`src/effects/spatialchorus/`), the studio rack chorus of
 delays swept opposite ways (the table of sweeps and the output mix's resistor sums are held by its checks), each inside its noise reducer. Under **Mod** in the slots'
 Type list; **every "Mod" effect answers the mixer's text word `send`** (`Mixer.cpp` sets it by the word). **The pedal `chorus` left the mixer's list the same day** (Tom; word "Kept", still loaded and still told `send`). The face is the unit's own (keys, level lamps; `modeButtons`,
 `levelColumn` in `remote/gear.js`), Mix and Width on the strip. **No maker's name or model number in the repository.** Ids `mode`, `mix`, `width`: never rename; modes
-only add at the end (3+4 was left out). **The footswitch pictures' store is full** (1536 of 3072 shapes): a new picture needs older ones thinned.
+only add at the end (3+4 was left out). The footswitch pictures' store has room for new pictures (a tenth to spare is all the check asks; `docs/switch-screens.md`).
+**Stereo from a chain** (Tom, 28 Dec 2026: "pedal in the chain, hidden stereo", for every stereo effect; `docs/effects.md` and `docs/mixer.md`, "Stereo from a chain"; **not heard by Tom until he says so**):
+a chain is still one signal, but a stereo effect in it hands its side signal on (`EffectsRack::looperSides`, `Mixer::setChainSides`) and the mixer adds it only to what plays left and right
+(a stereo main, the recording mix always, stereo monitors, in-ears). What an effect later in the chain, or a block of the channel strip, does with it is its `Effect::SideRule`
+(`ends` unless it has a tail, then `passes`; `rides` for a filter or level; `follows` for a compressor or gate, which then listens to the first channel only: `listened()`).
+**The chain's own sound, the looper, every loop and every mono output must be the samples they were, and with no stereo effect sounding nothing more is worked on** (checks: standard,
+chain, and part `mixer` "stereo from a chain"). Report: a chain's `Stereo:` line (seconds it handed a stereo part on; never rename).
+**A channel on the Console or Program EQ ends the stereo part there** (`consoleeq`, `programeq`: one circuit each, rule `ends`; a check); the Curve EQ carries it. Carrying it would need two more copies of the circuit: Tom has not been asked.
+**Loops in stereo** (step two, the same day; `Looper::setSides`): every lane has a hidden side lane (`maxLoopLanes + l`, `Lane::side`) written by the very code that writes the lane, played to `Mixer::laneSideBuses` only where `Track::wide` says it holds something. **The loop itself is the samples it was; handed the signal its loop is recorded from, a side lane plays back exactly as the lane** (checks, parts `looper` and `mixer`). New looper code that touches a lane's memory takes its side lane with it. The looper's memory doubled (3.3 GB at 96 kHz); a loop put back after a crash has no stereo part; the report's track line ends ", in stereo".
+
 **The saturator** (28 Dec 2026, Tom: one effect with many kinds of saturation, not one copied box; `docs/effects.md`, "The saturator"; **not heard by Tom until he says so**):
 effect `sat` (`src/effects/sat/`), up to three bands (`bands`, `xlo`, `xhi`), each with a Type (Tape, Tube, Trans, Solid, Diode, Master, Fold: **only add at the end**) and three
 flavours, Drive, Tone, Low Cut + Thump, High Cut + Steep, Dyn, Mix, Out; Punish, Auto, Output for the unit. **It took `tape`'s place on every output** (`outTape` is its slot;
 `conform` in `Mixer.cpp` moves an older file's tape settings into band 1; `tape` is still made, not offered). **One band of Tape at its starting knobs is the old tape block, sample
 for sample; it adds no delay** (checks). The page draws a face per Type for the band picked on the band bar (`satLook`, `satFace`, `satBar` in `remote/gear.js`; flavour names
 `GR.satFlavours`). One effect's checks alone: `GIGRIG_SELFTEST_ONLY=effect:<id>`. Ids: never rename.
+
+**The two studio equalisers and the three kinds of channel EQ** (28 Dec 2026, Tom: keep the curve EQ, add a transistor console EQ and a passive valve
+EQ as swappable options; `docs/effects.md`, "The two studio equalisers"; `docs/mixer.md`, "Three kinds of channel EQ"; **not heard or seen by Tom until
+he says so**): effects `consoleeq` and `programeq` are each the original's tone circuit written down part by part and solved every sample
+(`src/effects/circuit/Circuit.h`; `Net::response` is the true analog answer and **the checks hold the sound to it**, so a changed component value shows
+at once; a resonant pair is pre-warped with `warpCoil` and `warpCap`, never one factor). They add no delay. No maker's name or model number in the
+repository. In the mixer a channel's EQ place holds one of three (`MixChannelSetup::eqKind`, act key `eq=` with words `curve`, `console`, `program`,
+written only when not curve: never rename): the two extra equalisers live in strip slots 8 and 9 (`stripEqConsole`, `stripEqProgram`, after the seven;
+`numStripBlocks` and every order stay 7) and `Mixer::pushChannel` puts the chosen one at the EQ's place with the place's own on switch. **A channel on
+the curve EQ must send every return the same samples whatever the other two hold; a swap makes no click; an older build still finds the curve EQ's
+settings** (checks, part `mixer`). Page: Curve / Console / Program beside the EQ page's title (`eqKindItem` in `remote/screens.js`, `mix.ch` key `eq`; the
+state's `strip` stays seven blocks). Ids: never rename, only add at the end.
 
 **Split and Join** (27 Dec 2026, Tom's DI and amp blend for the bass; `docs/effects.md`, "Split and Join"): blocks `split`,
 `splitamp`, `join` (`src/effects/split/`) mark a DI side and an amp side inside one chain; `Chain::runBuilt` does the splitting

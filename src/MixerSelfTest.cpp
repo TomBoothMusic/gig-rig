@@ -7,6 +7,7 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <tuple>
 #include <memory>
 
 // Checks for the mixer stage (26 Nov 2026), run by the automatic builds (GigRig --self-test).
@@ -188,6 +189,9 @@ namespace
 
         return s;
     }
+
+    /** The top of an effect's Mix and of its Width: the steel plate's run 0 to 100 as its panel prints them, every other's 0 to 10. */
+    float topOf (const juce::String& type)   { return type == "steelplate" ? 100.0f : 10.0f; }
 
     /** A song with the vocal on track 1 (switch 1) and the acoustic and the electric together on track 2 (switch 2). */
     SongSetup mixerSong()
@@ -702,7 +706,7 @@ void runMixerSelfTest (const Check& check)
             s.channel[0].fxDb[0] = 0.0f;
             s.channel[0].faderDb = 0.0f;
             s.fx[0].on = true;
-            s.fx[0].effect.slots = { { type, true, { { "mix", 100.0f }, { "reverb", 10.0f } }, {} } };
+            s.fx[0].effect.slots = { { type, true, { { "mix", 100.0f }, { "reverb", topOf (type) } }, {} } };
             s.fx[0].returnDb = mixOffDb;
             s.fx[0].monDb = { 0.0f, mixOffDb };
             b.engine.mixer().setAll (s);
@@ -725,8 +729,9 @@ void runMixerSelfTest (const Check& check)
         // Width (second round, 18 Dec 2026, Tom: "stereo everywhere except when output channels are in mono"): a stereo output
         // hears the hall reverb and the studio delay different on its two sides; an output that is one signal plays exactly what
         // it played with Width at 0, to the last sample; the two sides of the stereo output together are still the mono effect.
-        // Since 27 Dec 2026 the plate, room and the three older delays have Width too; the spring stays mono.
-        const std::vector<const char*> wideTypes { "hall", "studiodelay", "plate", "room", "digitaldelay", "tapedelay", "analogdelay", "chorus", "spatialchorus" };
+        // Since 27 Dec 2026 the room and the three older delays have Width too; the spring stays mono. (The first, simple plate
+        // was here until it left the mixer, 28 Dec 2026: the steel plate is.)
+        const std::vector<const char*> wideTypes { "hall", "studiodelay", "room", "digitaldelay", "tapedelay", "analogdelay", "chorus", "spatialchorus", "steelplate" };
         {
             juce::StringArray wrong;
             juce::String said;
@@ -741,13 +746,14 @@ void runMixerSelfTest (const Check& check)
                     s.channel[0].fxDb[0] = 0.0f;
                     s.channel[0].faderDb = 0.0f;       // the sends are after the fader
                     s.fx[0].on = true;
-                    s.fx[0].effect.slots = { { type, true, { { "mix", 100.0f }, { "reverb", 10.0f }, { "follow", 0.0f }, { "time", 120.0f }, { "feedback", 60.0f }, { "width", width } }, {} } };
+                    s.fx[0].effect.slots = { { type, true, { { "mix", 100.0f }, { "reverb", topOf (type) }, { "follow", 0.0f }, { "time", 120.0f }, { "feedback", 60.0f }, { "width", width * topOf (type) / 10.0f } }, {} } };
                     s.fx[0].returnDb = 0.0f;
                     s.fx[0].monDb = { 0.0f, mixOffDb };
                     s.output[0].mono = mainMono;
                     s.output[1].mono = true;
                     b.engine.mixer().setAll (s);
                     b.engine.mixer().setOn (true);
+                    b.run (0.3);        // in silence, so the effect a fresh rig starts with (the steel plate, wide) has heard nothing when it gives way to this one
                     b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket && (t / 9600) % 3 == 0 ? tone (330.0, 0.2, t, b.rate) : 0.0f; };
                     b.run (2.0);
                     return std::array<std::vector<float>, 3> { b.last (4, 1.5), b.last (5, 1.5), b.last (2, 1.5) };       // the main mix leaves on returns 5 and 6, monitor 1 on return 3
@@ -765,7 +771,8 @@ void runMixerSelfTest (const Check& check)
                 const bool ok = narrow[0] == narrow[1] && loud > 0.01 && apart > 0.01 && sumGap < 2.0e-6
                                 && wide[2] == narrow[2] && wideMono[0] == narrow[0] && wideMono[1] == narrow[1];
                 if (! ok)
-                    wrong.add (type);
+                    wrong.add (juce::String (type) + (narrow[0] == narrow[1] ? "" : " [sides differ at Width 0]") + (wide[2] == narrow[2] ? "" : " [the wedge changed]")
+                               + (wideMono[0] == narrow[0] && wideMono[1] == narrow[1] ? "" : " [the mono main mix changed]"));
                 said << (said.isEmpty() ? "" : "; ") << type << ": the sides differ by up to " << juce::String (apart, 3) << " with the main mix peaking at " << juce::String (loud, 3)
                      << ", and together are within " << juce::String (sumGap * 1.0e6, 2) << " millionths of full level of the mono effect";
             }
@@ -793,7 +800,7 @@ void runMixerSelfTest (const Check& check)
                     s.channel[0].faderDb = 0.0f;
                     s.channel[0].recDb = mixOffDb;     // only the effect in the recording mix
                     s.fx[0].on = true;
-                    s.fx[0].effect.slots = { { type, true, { { "mix", 100.0f }, { "reverb", 10.0f }, { "follow", 0.0f }, { "time", 120.0f }, { "feedback", 60.0f }, { "width", width } }, {} } };
+                    s.fx[0].effect.slots = { { type, true, { { "mix", 100.0f }, { "reverb", topOf (type) }, { "follow", 0.0f }, { "time", 120.0f }, { "feedback", 60.0f }, { "width", width * topOf (type) / 10.0f } }, {} } };
                     s.fx[0].returnDb = 0.0f;
                     s.output[0].mono = true;
                     b.engine.mixer().setAll (s);
@@ -839,6 +846,187 @@ void runMixerSelfTest (const Check& check)
 
             check (wrong.isEmpty(), "mixer: with the main mix mono, the recording mix still hears every reverb and delay with a Width in full stereo, and its two sides together are what they are at Width 0 ("
                                     + said + ")" + (wrong.isEmpty() ? juce::String() : ": WRONG for " + wrong.joinIntoString (", ")));
+        }
+
+        // Stereo from a chain (Tom, 28 Dec 2026: "pedal in the chain, hidden stereo"; docs/mixer.md, "Stereo from a chain"). A stereo
+        // effect in a GUITAR CHAIN (the rack chorus on a footswitch, a reverb or a delay with Width up) is one signal to the looper
+        // and to everything that is one signal, exactly as before; its side signal travels beside the channel, through the strip,
+        // and is added only to what is heard in stereo. So: a main mix that is left and right hears its two sides differ, and
+        // together they are the mono sound; a main mix that is one signal and a mono wedge play the very samples they play with
+        // Width at 0; and the recording mix has the width even then.
+        {
+            const auto setUp = [] (Bench& b, const char* type, float width, bool mainMono, bool strip, int eqKind = eqCurve)
+            {
+                auto s = bareSetup();
+                s.channel[0].on = true;
+                s.channel[0].eqKind = eqKind;
+                s.channel[0].strip.slots[(size_t) stripEq].on = true;
+                s.channel[0].faderDb = -3.0f;
+                s.channel[0].monDb = { 0.0f, mixOffDb };
+                if (strip)
+                    for (auto& slot : s.channel[0].strip.slots)
+                    {
+                        if (slot.type == "mixeq")   { slot.on = true; slot.setParam ("lowcut", 150.0f); slot.setParam ("hsg", 6.0f); }
+                        if (slot.type == "mixcomp") { slot.on = true; slot.setParam ("threshold", -30.0f); slot.setParam ("ratio", 4.0f); }
+                        if (slot.type == "gate")    { slot.on = true; }
+                    }
+                s.output[0].mono = mainMono;
+                s.output[1].mono = true;
+                b.engine.mixer().setAll (s);
+                b.engine.mixer().setOn (true);
+
+                b.engine.effects().setEnabled (true);
+                auto r = b.engine.effects().routing (0);
+                r.on = true;
+                r.source = vocalSocket;
+                b.engine.effects().setRouting (0, r);
+                fx::ChainModel chain;
+                chain.slots = { { type, true, { { "mode", 2.0f }, { "mix", 100.0f }, { "reverb", 8.0f }, { "width", width } }, {} }, { "volume", true, { { "pedal", 80.0f } }, {} } };
+                b.engine.effects().chain (0).setModel (chain);
+                b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket && (t / 9600) % 3 != 2 ? tone (330.0, 0.2, t, b.rate) + tone (495.0, 0.1, t, b.rate) : 0.0f; };
+            };
+
+            juce::StringArray wrong;
+            juce::String said;
+
+            for (const char* type : { "spatialchorus", "plate" })
+                for (const bool strip : { false, true })
+                {
+                    const auto play = [&setUp, type, strip] (float width, bool mainMono)
+                    {
+                        Bench b;
+                        setUp (b, type, width, mainMono, strip);
+                        b.run (2.0);
+                        return std::array<std::vector<float>, 3> { b.last (4, 1.5), b.last (5, 1.5), b.last (2, 1.5) };       // main left, main right, monitor 1
+                    };
+
+                    const auto narrow = play (0.0f, false), wide = play (10.0f, false), wideMono = play (10.0f, true), narrowMono = play (0.0f, true);
+                    double apart = 0.0, sumGap = 0.0, loud = 0.0;
+                    for (size_t i = 0; i < wide[0].size(); ++i)
+                    {
+                        apart = std::max (apart, (double) std::abs (wide[0][i] - wide[1][i]));
+                        sumGap = std::max (sumGap, (double) std::abs ((wide[0][i] + wide[1][i]) - (narrow[0][i] + narrow[1][i])));
+                        loud = std::max (loud, (double) std::abs (narrow[0][i]));
+                    }
+
+                    const bool ok = narrow[0] == narrow[1] && loud > 0.01 && apart > 0.01 && sumGap < 4.0e-6
+                                    && wide[2] == narrow[2] && wideMono[0] == narrowMono[0] && wideMono[1] == narrowMono[1] && wideMono[2] == narrowMono[2];
+                    const auto label = juce::String (type) + (strip ? " through a gate, EQ and compressor" : "");
+                    if (! ok)
+                        wrong.add (label);
+                    said << (said.isEmpty() ? "" : "; ") << label << ": sides " << juce::String (apart, 3) << " apart at a peak of " << juce::String (loud, 3)
+                         << ", together within " << juce::String (sumGap * 1.0e6, 2) << " millionths of the mono sound";
+                }
+
+            check (wrong.isEmpty(), "stereo from a chain: a stereo effect in a guitar chain is heard left and right by a stereo main mix, whose two sides together are the mono sound, while a mono main mix and a mono wedge play the very samples they play at Width 0 ("
+                                    + said + ")" + (wrong.isEmpty() ? juce::String() : ": WRONG for " + wrong.joinIntoString (", ")));
+
+            // The two studio equalisers (28 Dec 2026, "Three kinds of channel EQ") are each one circuit that colours the sound, and
+            // cannot be handed a stereo part beside it: a channel on one of them ends it there. So a stereo main mix plays the chain's
+            // chorus as the one signal, both sides alike, and exactly what it plays at Width 0. The curve EQ carries it (above).
+            {
+                juce::StringArray ended;
+                bool ok = true;
+                for (const int kind : { eqConsole, eqProgram })
+                {
+                    const auto play = [&setUp, kind] (float width)
+                    {
+                        Bench b;
+                        setUp (b, "spatialchorus", width, false, false, kind);
+                        b.run (2.0);
+                        return std::array<std::vector<float>, 2> { b.last (4, 1.5), b.last (5, 1.5) };
+                    };
+
+                    const auto narrow = play (0.0f), wide = play (10.0f);
+                    double loud = 0.0;
+                    for (const float v : wide[0])
+                        loud = std::max (loud, (double) std::abs (v));
+                    const bool one = loud > 0.01 && wide[0] == wide[1] && wide[0] == narrow[0] && wide[1] == narrow[1];
+                    ok = ok && one;
+                    ended.add (juce::String (kind == eqConsole ? "the console EQ" : "the program EQ") + (one ? "" : " (WRONG)") + " at a peak of " + juce::String (loud, 3));
+                }
+                check (ok, "stereo from a chain: a channel on one of the two studio equalisers ends the stereo part there: a stereo main mix plays the chain's chorus as one signal, both sides alike and the very samples of Width 0 ("
+                               + ended.joinIntoString ("; ") + ")");
+            }
+
+            // The recording mix has the width with the main mix mono.
+            const auto record = [&temp, &setUp] (float width)
+            {
+                Bench b;
+                setUp (b, "spatialchorus", width, true, true);
+                b.run (0.1);
+                const auto error = b.engine.mixer().startRecording (temp.getChildFile (juce::String ("rec chain width ") + juce::String (width)));
+                b.run (1.5);
+                b.engine.mixer().stopRecording();
+
+                std::array<std::vector<float>, 2> sides;
+                auto& rec = b.engine.mixer().recorder();
+                juce::WavAudioFormat wav;
+                for (const auto& name : rec.fileNames())
+                    if (name.endsWith ("Recording mix.wav"))
+                        if (auto reader = std::unique_ptr<juce::AudioFormatReader> (openWav (wav, rec.folder().getChildFile (name))); reader != nullptr && reader->numChannels == 2)
+                        {
+                            juce::AudioBuffer<float> buffer (2, (int) reader->lengthInSamples);
+                            reader->read (&buffer, 0, buffer.getNumSamples(), 0, true, true);
+                            for (int c = 0; c < 2; ++c)
+                                sides[(size_t) c].assign (buffer.getReadPointer (c), buffer.getReadPointer (c) + buffer.getNumSamples());
+                        }
+
+                rec.folder().deleteRecursively();
+                return error.isEmpty() ? sides : std::array<std::vector<float>, 2> {};
+            };
+
+            const auto narrow = record (0.0f), wide = record (10.0f);
+            double apart = 0.0, sumGap = 0.0, loud = 0.0;
+            const bool sized = ! narrow[0].empty() && narrow[0].size() == wide[0].size();
+            for (size_t i = 0; sized && i < wide[0].size(); ++i)
+            {
+                apart = std::max (apart, (double) std::abs (wide[0][i] - wide[1][i]));
+                sumGap = std::max (sumGap, (double) std::abs ((wide[0][i] + wide[1][i]) - (narrow[0][i] + narrow[1][i])));
+                loud = std::max (loud, (double) std::abs (narrow[0][i]));
+            }
+            check (sized && loud > 0.01 && apart > 0.01 && sumGap < 1.0e-6,
+                   "stereo from a chain: with the main mix mono, the recording mix still has a chain's stereo chorus left and right, and its two sides together are what they are at Width 0 (sides "
+                   + juce::String (apart, 3) + " apart, together within " + juce::String (sumGap * 1.0e6, 2) + " millionths)");
+
+            // Loops in stereo (step two, the same day; Looper::setSides): a loop recorded under a chain's stereo chorus keeps the
+            // chorus's stereo part beside it. Played back with nothing live, a stereo main mix hears the loop left and right,
+            // and its two sides together are the very loop a rig with Width at 0 recorded; a main mix that is one signal and
+            // a mono wedge play the very samples they play at Width 0. The report says how long the chain handed its stereo
+            // part on, and says nothing when there was none.
+            const auto loop = [&setUp] (float width, bool mainMono)
+            {
+                Bench b;
+                setUp (b, "spatialchorus", width, mainMono, true);
+                b.engine.looper().setSong (mixerSong());
+                b.run (0.3);
+                b.tap (0);
+                b.run (1.0);
+                b.tap (0);
+                b.source = [] (int, juce::int64) { return 0.0f; };
+                b.run (2.0);
+                return std::tuple<std::vector<float>, std::vector<float>, std::vector<float>, bool> { b.last (4, 1.0), b.last (5, 1.0), b.last (2, 1.0),
+                                                                                                    b.engine.effects().reportText().contains ("  Stereo: ") };
+            };
+
+            const auto [flatL, flatR, flatWedge, flatSays] = loop (0.0f, false);
+            const auto [wideL, wideR, wideWedge, wideSays] = loop (10.0f, false);
+            const auto [monoFlatL, monoFlatR, monoFlatWedge, monoFlatSays] = loop (0.0f, true);
+            const auto [monoWideL, monoWideR, monoWideWedge, monoWideSays] = loop (10.0f, true);
+            double sidesApart = 0.0, loopGap = 0.0, loopLoud = 0.0;
+            for (size_t i = 0; i < wideL.size() && i < flatL.size(); ++i)
+            {
+                sidesApart = std::max (sidesApart, (double) std::abs (wideL[i] - wideR[i]));
+                loopGap = std::max (loopGap, (double) std::abs ((wideL[i] + wideR[i]) - (flatL[i] + flatR[i])));
+                loopLoud = std::max (loopLoud, (double) std::abs (flatL[i]));
+            }
+            check (! wideL.empty() && wideL.size() == flatL.size() && loopLoud > 0.01 && sidesApart > 0.005 && loopGap < 4.0e-6
+                       && monoWideL == monoFlatL && monoWideR == monoFlatR && monoWideWedge == monoFlatWedge && wideWedge == flatWedge
+                       && wideSays && ! flatSays,
+                   "stereo from a chain: a loop recorded under a chain's stereo chorus keeps its stereo part: a stereo main mix hears the loop left and right and its two sides together are the very loop recorded at Width 0, a mono main mix and a mono wedge play the very samples they play at Width 0, and the report's Stereo line is there only when a stereo part was handed on (loop peaks at "
+                   + juce::String (loopLoud, 3) + ", sides " + juce::String (sidesApart, 3) + " apart, together within " + juce::String (loopGap * 1.0e6, 2) + " millionths"
+                   + (monoWideL == monoFlatL && monoWideWedge == monoFlatWedge && wideWedge == flatWedge ? "" : "; A MONO OUTPUT CHANGED")
+                   + (wideSays ? "" : "; NO Stereo line with Width up") + (flatSays ? "; a Stereo line with Width at 0" : "") + ")");
         }
 
         // A reverb's level in the recording mix is its own (Tom, 27 Dec 2026, "it should probably just stand on its own"): with its
@@ -1152,6 +1340,127 @@ void runMixerSelfTest (const Check& check)
                "rearrange: three changes of order made quicker than the warm-up still end on the last one asked for");
     }
 
+    // ---- Three kinds of channel EQ (28 Dec 2026): the curve EQ, the console EQ or the program EQ in the EQ's place ----
+    {
+        const auto eqSetup = [] (int kind)
+        {
+            auto s = bareSetup();
+            s.channel[1].on = true;   s.channel[1].socket = acousticSocket;
+            auto& strip = s.channel[1].strip;
+            strip.slots[stripEq].on = true;
+            strip.slots[stripEq].setParam ("b2gain", 6.0f);                     // the curve EQ: its own settings
+            strip.slots[stripEqConsole].setParam ("mid", 12.0f);               // the console EQ: 12 dB up at 1.6 kHz ...
+            strip.slots[stripEqConsole].setParam ("midfreq", 3.0f);
+            strip.slots[stripEqProgram].setParam ("highatten", 10.0f);         // ... and the program EQ: the top taken off
+            strip.slots[stripEqProgram].setParam ("attensel", 0.0f);
+            s.channel[1].eqKind = kind;
+            return s;
+        };
+        const double hz = 1600.0;
+        const auto note = [hz] (double rate) { return [rate, hz] (int socket, juce::int64 t) { return socket == acousticSocket ? tone (hz, 0.05, t, rate) : 0.0f; }; };
+        const auto level = [hz] (Bench& b) { return 20.0 * std::log10 (strength (b.last (4, 0.2), hz, b.rate) / 0.05); };
+
+        // A rig whose two studio equalisers hold wild settings but are not in use, against one that never heard of them.
+        Bench plain, unused;
+        auto never = eqSetup (eqCurve);
+        never.channel[1].strip.slots[stripEqConsole] = defaultStripModel().slots[stripEqConsole];
+        never.channel[1].strip.slots[stripEqProgram] = defaultStripModel().slots[stripEqProgram];
+        plain.engine.mixer().setAll (never);
+        unused.engine.mixer().setAll (eqSetup (eqCurve));
+        plain.engine.mixer().setOn (true);
+        unused.engine.mixer().setOn (true);
+        plain.source = note (plain.rate);
+        unused.source = note (unused.rate);
+        plain.run (0.5);
+        unused.run (0.5);
+        float apart = 0.0f;
+        for (int r = 0; r < numReturns; ++r)
+            for (size_t i = 0; i < plain.heard[(size_t) r].size(); ++i)
+                apart = std::max (apart, std::abs (plain.heard[(size_t) r][i] - unused.heard[(size_t) r][i]));
+        const double curveDb = level (unused);
+        check (apart == 0.0f, "eq kinds: a channel on the curve EQ sends every return the same samples whatever the two studio equalisers are set to (they are not run)");
+
+        // Each kind in the EQ's place does its own work, and going back finds the curve EQ as it was left.
+        Bench b;
+        b.engine.mixer().setAll (eqSetup (eqConsole));
+        b.engine.mixer().setOn (true);
+        b.source = note (b.rate);
+        b.run (0.5);
+        const double consoleDb = level (b);
+        b.engine.mixer().setAll (eqSetup (eqProgram));
+        b.run (0.5);
+        const double programDb = level (b);
+        b.engine.mixer().setAll (eqSetup (eqCurve));
+        b.run (0.5);
+        const double backDb = level (b);
+        check (std::abs (consoleDb - 12.0) < 0.5 && programDb < -1.0 && std::abs (backDb - curveDb) < 0.01 && std::abs (consoleDb - curveDb) > 3.0,
+               "eq kinds: the console EQ in the EQ's place gives its 12 dB at 1.6 kHz (" + juce::String (consoleDb, 1) + " dB), the program EQ its cut ("
+                   + juce::String (programDb, 1) + " dB), and back on the curve EQ the channel sounds as before (" + juce::String (backDb, 2) + " against " + juce::String (curveDb, 2) + " dB)");
+
+        // The swap fades: no click.
+        {
+            Bench c;
+            c.engine.mixer().setAll (eqSetup (eqCurve));
+            c.engine.mixer().setOn (true);
+            c.source = note (c.rate);
+            c.run (0.5);
+            const auto stepOf = [] (const std::vector<float>& x) { float top = 0.0f; for (size_t i = 1; i < x.size(); ++i) top = std::max (top, std::abs (x[i] - x[i - 1])); return top; };
+            const float before = stepOf (c.last (4, 0.2));
+            c.engine.mixer().setAll (eqSetup (eqConsole));
+            c.run (0.3);
+            const float across = stepOf (c.last (4, 0.3));
+            const double after = level (c);
+            check (across < 1.2f * before * (float) std::pow (10.0, std::max (0.0, after - curveDb) / 20.0),
+                   "eq kinds: swapping the curve EQ for the console EQ while a note sounds makes no click (biggest step " + juce::String (across, 5) + ", " + juce::String (before, 5) + " before)");
+        }
+
+        // The EQ place's own switch is the one obeyed, whichever equaliser is in it.
+        {
+            auto off = eqSetup (eqConsole);
+            off.channel[1].strip.slots[stripEq].on = false;
+            off.channel[1].strip.slots[stripEqConsole].on = true;
+            Bench c;
+            c.engine.mixer().setAll (off);
+            c.engine.mixer().setOn (true);
+            c.source = note (c.rate);
+            c.run (0.5);
+            check (std::abs (level (c)) < 0.01, "eq kinds: with the EQ switched off the console EQ in its place does nothing (" + juce::String (level (c), 3) + " dB)");
+        }
+
+        // The files: one line in the act, only when it is not the curve EQ; an act from before is the curve EQ; a build
+        // from before skips the two new blocks and finds the curve EQ's settings where they always were.
+        Mixer mixer;
+        const auto plainAct = mixer.actText();
+        auto s = defaultMixerSetup();
+        s.channel[4].eqKind = eqProgram;
+        s.channel[4].strip.slots[stripEq].setParam ("b3gain", -4.0f);
+        s.channel[4].strip.slots[stripEqProgram].setParam ("lowboost", 6.0f);
+        mixer.setAll (s);
+        const auto text = mixer.stateText();
+        Mixer other, odd, old;
+        other.loadStateText (text);
+        odd.loadStateText ("[channel 3]\neq=parametric\n[channel 4]\neq=console\n");
+        const auto& back = other.setup().channel[4];
+        // What a build from before does with the processing section: its seven blocks, found by type.
+        fx::ChainModel seven;
+        for (const char* type : { "gate", "enhancer", "warmth", "mixeq", "mixcomp", "comp", "la2a" })
+        {
+            fx::SlotModel slot;
+            slot.type = type;
+            seven.slots.push_back (slot);
+        }
+        const auto asWritten = fx::ChainModel::fromText (back.strip.toText());
+        bool oldFindsCurve = false;
+        for (const auto& slot : asWritten.slots)
+            if (slot.type == "mixeq")
+                oldFindsCurve = std::abs (slot.param ("b3gain", 0.0f) + 4.0f) < 1.0e-6f;
+        check (! plainAct.contains ("\neq=") && mixer.actText().contains ("eq=program") && back.eqKind == eqProgram
+                 && std::abs (back.strip.slots[stripEqProgram].param ("lowboost", 0.0f) - 6.0f) < 1.0e-6f && std::abs (back.strip.slots[stripEq].param ("b3gain", 0.0f) + 4.0f) < 1.0e-6f
+                 && other.setup().channel[3].eqKind == eqCurve && odd.setup().channel[2].eqKind == eqCurve && odd.setup().channel[3].eqKind == eqConsole
+                 && oldFindsCurve && (int) back.strip.slots.size() == numStripSlots && back.strip.slots[stripEq].type == "mixeq",
+               "eq kinds: which equaliser a channel uses is one line in the act (eq), written only when it is not the curve EQ; each keeps its own settings; a word this build does not know is the curve EQ; and the curve EQ's settings are still where a build from before looks for them");
+    }
+
     // ---- The compressor's key (4 Dec 2026): one channel ducked by another, live and looped ----
     {
         // The voice stands in for the stomp (the key), the acoustic for the bass (the channel turned down).
@@ -1352,8 +1661,81 @@ void runMixerSelfTest (const Check& check)
             sprung.loadStateText ("[fx 1]\nname=Old spring\non=1\n[fx 1 effect]\n" + juce::String (fx::ChainModel { { { "spring", true, { { "reverb", 7.0f } }, {} } } }.toText()));
             const bool springLoads = sprung.setup().fx[0].effect.slots.size() == 1 && sprung.setup().fx[0].effect.slots[0].type == "spring"
                                        && sprung.setup().fx[0].effect.slots[0].param ("reverb", 0.0f) == 7.0f;
+            // The first, simple plate has left the mixer (Tom, 28 Dec 2026: "New plate absolutely. The old plate can be removed"):
+            // an act or a song saved with it in a slot opens with the steel plate, its settings carried over, playing its
+            // reverb about as loud as it was; the file is not touched. Offered nowhere, it is still made for the chains.
+            {
+                Mixer plated, sung, wide;
+                plated.loadStateText ("[fx 1]\nname=Vocal plate\non=1\n[fx 1 effect]\n"
+                                        + juce::String (fx::ChainModel { { { "plate", true, { { "reverb", 4.0f }, { "decay", 6.5f }, { "predelay", 45.0f }, { "tone", 3.0f }, { "lowcut", 180.0f }, { "width", 0.0f } }, {} } } }.toText()));
+                const auto moved = plated.setup().fx[0].effect.slots;
+                const float seconds = 0.4f * std::pow (20.0f, 0.65f);
+                const bool carried = moved.size() == 1 && moved[0].type == "steelplate" && moved[0].on && plated.setup().fx[0].name == "Vocal plate"
+                                       && moved[0].param ("plate", -1.0f) == 1.0f && std::abs (moved[0].param ("timeb", 0.0f) - seconds) < 0.01f
+                                       && moved[0].param ("predelay", 0.0f) == 45.0f && moved[0].param ("filter", -1.0f) == 3.0f      // 160 Hz, the nearest to 180
+                                       && moved[0].param ("eq", 0.0f) == 1.0f && moved[0].param ("hifreq", 0.0f) == 4000.0f && moved[0].param ("higain", 0.0f) == -6.0f
+                                       && moved[0].param ("width", -1.0f) == -1.0f                                                   // never widened: the steel plate's own Width
+                                       && moved[0].param ("reverb", 0.0f) > 20.0f && moved[0].param ("reverb", 0.0f) < 80.0f;
+
+                // A song's own line for the slot, and a plate that was widened and left at Tone 6 with no low cut.
+                sung.setSongFx (0, fx::ChainModel { { { "plate", true, { { "decay", 3.5f } }, {} } } });
+                const auto songs = sung.songFx();
+                wide.setFx (2, [] { auto e = Mixer().setup().fx[2]; e.effect = fx::ChainModel { { { "plate", false, { { "width", 4.0f }, { "lowcut", 20.0f }, { "decay", 10.0f } }, {} } } }; return e; }());
+                const auto widened = wide.setup().fx[2].effect.slots;
+                const bool others = songs.size() == 1 && songs[0].effect.slots.size() == 1 && songs[0].effect.slots[0].type == "steelplate"
+                                      && std::abs (songs[0].effect.slots[0].param ("timeb", 0.0f) - 0.4f * std::pow (20.0f, 0.35f)) < 0.01f
+                                      && widened.size() == 1 && widened[0].type == "steelplate" && ! widened[0].on && widened[0].param ("width", 0.0f) == 40.0f
+                                      && widened[0].param ("filter", -1.0f) == 0.0f && widened[0].param ("eq", 0.0f) == 0.0f && widened[0].param ("timeb", 0.0f) == 5.5f;
+
+                // The level: the same played notes through the simple plate as saved and through the steel plate it becomes.
+                juce::String levels;
+                bool levelHeld = true;
+                for (const auto& saved : { fx::SlotModel { "plate", true, { { "reverb", 4.0f }, { "decay", 6.5f } }, {} },
+                                           fx::SlotModel { "plate", true, { { "reverb", 5.0f }, { "decay", 3.0f } }, {} },
+                                           fx::SlotModel { "plate", true, { { "reverb", 2.0f }, { "decay", 8.0f } }, {} } })
+                {
+                    const auto wetOf = [] (const fx::SlotModel& model)
+                    {
+                        auto unit = fx::makeEffect (model.type);
+                        unit->prepare (48000.0, 64);
+                        for (const auto& [id, v] : model.params)
+                            unit->setParam (id, v);
+                        juce::Random dice (7);
+                        double sum = 0.0, tone = 0.0;
+                        float low = 0.0f;
+                        for (int at = 0; at < 4 * 48000; at += 64)
+                        {
+                            float in[64], out[64];
+                            for (int i = 0; i < 64; ++i)
+                            {
+                                // Strummed-guitar-like: a chord of three notes with a hiss on top, struck twice a second and dying away.
+                                const double t = (at + i) / 48000.0, since = std::fmod (t, 0.5);
+                                tone = 0.3 * (std::sin (6.2832 * 196.0 * t) + std::sin (6.2832 * 247.0 * t) + 0.6 * std::sin (6.2832 * 587.0 * t));
+                                low += 0.2f * ((dice.nextFloat() * 2.0f - 1.0f) - low);
+                                in[i] = out[i] = (float) ((tone + 0.2 * low) * std::exp (-6.0 * since));
+                            }
+                            float* io[1] { out };
+                            unit->process (io, 1, 64);
+                            if (at >= 48000)
+                                for (int i = 0; i < 64; ++i)
+                                    sum += (double) (out[i] - in[i]) * (out[i] - in[i]);
+                        }
+                        return 10.0 * std::log10 (sum / (3.0 * 48000.0) + 1.0e-20);
+                    };
+                    const double apart = wetOf (steelPlateFromSimple (saved)) - wetOf (saved);
+                    levelHeld = levelHeld && std::abs (apart) < 5.0;      // how loud a plate rings depends on what is played into it: the law was fitted to Tom's own takes (about 2 dB there)
+                    levels << (levels.isEmpty() ? "" : ", ") << juce::String (apart, 1);
+                }
+
+                check (carried && others && levelHeld && ! has ("plate") && mixerFxGroup ("plate").isEmpty() && fx::findEffectType ("plate") != nullptr
+                         && has ("steelplate") && mixerFxGroup ("steelplate") == "Reverb"
+                         && ! fresh.fx[0].effect.slots.empty() && fresh.fx[0].effect.slots[0].type == "steelplate",
+                       "effect slots: the first, simple plate has left the mixer: an act or a song saved with it in a slot opens with the steel plate, its decay, pre delay, low cut, tone and width "
+                       "carried over and its reverb about as loud as it was (the steel plate less the simple one on a made-up strum: " + levels + " dB); it is offered nowhere, still made for the chains, and a fresh rig's FX 1 is the steel plate");
+            }
+
             check (wrong == 0 && reverbs >= 3 && delays >= 4 && reverbs + delays + mods + kept == (int) mixerFxChoices().size() && reverbsFirst && mixerFxGroup ("klon").isEmpty()
-                     && has ("plate") && has ("room") && has ("hall") && has ("digitaldelay") && has ("tapedelay") && has ("analogdelay") && has ("studiodelay")
+                     && has ("steelplate") && has ("room") && has ("hall") && has ("digitaldelay") && has ("tapedelay") && has ("analogdelay") && has ("studiodelay")
                      && has ("chorus") && mixerFxGroup ("chorus") == "Kept" && has ("spatialchorus") && mixerFxGroup ("spatialchorus") == "Mod" && mods == 1 && has ("spring") && mixerFxGroup ("spring") == "Kept" && springLoads,
                    "effect slots: a slot is offered every studio reverb and delay on the effects list and nothing else (" + juce::String (reverbs) + " reverbs, " + juce::String (delays)
                    + " delays), each known by the word on its own line of the effects list; under Mod is the rack chorus alone; the spring reverb and the pedal chorus are not offered, and an act saved with the spring in a slot still loads with it");
@@ -1505,7 +1887,7 @@ void runMixerSelfTest (const Check& check)
         Mixer odd;
         odd.loadStateText ("[channel 1]\nfader=999\nsocket=77\nsomething new=1\n[channel 1 processing]\nslot=fuzz\nslot=mixcomp\non=1\nratio=8\n[channel 44]\nfader=3\n[output main processing]\nslot=limiter\nceiling=-9\n");
         const auto& ch = odd.setup().channel[0];
-        check (ch.faderDb == 10.0f && ch.socket == numMixSockets - 1 && ch.strip.slots.size() == (size_t) numStripBlocks && ch.strip.slots[stripGate].type == "gate" && ch.strip.slots[stripEq].type == "mixeq" && ch.strip.slots[stripComp].type == "mixcomp" && ch.strip.slots[stripInsert].type == "comp"
+        check (ch.faderDb == 10.0f && ch.socket == numMixSockets - 1 && ch.strip.slots.size() == (size_t) numStripSlots && ch.strip.slots[stripEqConsole].type == "consoleeq" && ch.strip.slots[stripEqProgram].type == "programeq" && ch.strip.slots[stripGate].type == "gate" && ch.strip.slots[stripEq].type == "mixeq" && ch.strip.slots[stripComp].type == "mixcomp" && ch.strip.slots[stripInsert].type == "comp"
                && ch.strip.slots[stripComp].param ("ratio", 0.0f) == 8.0f && odd.setup().output[0].chain.slots.size() == (size_t) numOutBlocks && odd.setup().output[0].chain.slots[outLimiter].param ("ceiling", 0.0f) == -9.0f,
                "mixer presets: a file with values out of range, unknown lines or the wrong blocks is read as far as it makes sense, and a channel always keeps its EQ and compressor");
     }

@@ -49,6 +49,7 @@ const valueText = (p, v) =>
     if (p.kind === 'choice' && p.choices) return p.choices[Math.round (v)] || String (v);
     if (p.kind === 'toggle') return v >= 0.5 ? 'On' : 'Off';
     if (p.id === 'listencut' && v <= p.min + 0.5) return 'Off';      // a compressor's SC HPF, fully down
+    if (p.id === 'hpf' && p.unit === 'Hz' && v <= p.min + 0.5) return 'Off';   // a studio equaliser's own HPF, fully down
     if (p.id === 'ratio' && p.max === 21 && v > 20) return v >= 20.995 ? '\u221e :1' : Math.round (20 / (21 - v)) + ' :1';      // the channel compressor's last stretch, 20 on up to infinity
     if (p.speaker) return GR.speakerDelayText (v);                    // a speaker's delay: ms and metres
     if (p.unit === 'Hz') return shortHz (v) + ' Hz';
@@ -71,6 +72,15 @@ const autoMarks = (p, style, size) =>
 };
 
 // ---------------------------------------------------------------- a knob that turns by dragging
+
+/** The small symbols a console prints over a band in place of a word: a shelf opening to the right (high), a bell on a line (mid),
+    a shelf opening to the left (low), a corner that rises and runs flat (high-pass). */
+const GLYPHS = {
+    high: 'M2 8 H13 M13 8 C17 8 18 3 22 3 H26 M13 8 C17 8 18 13 22 13 H26',
+    bell: 'M2 8 H9 M19 8 H26 M9 8 A5 5 0 1 0 19 8 A5 5 0 1 0 9 8',
+    low:  'M26 8 H15 M15 8 C11 8 10 3 6 3 H2 M15 8 C11 8 10 13 6 13 H2',
+    hpf:  'M4 13 C6 6 8 4 12 4 H25' };
+const glyph = (name) => svg ('svg', { viewBox: '0 0 28 16', class: 'gk-glyph-svg', 'aria-hidden': 'true' }, svg ('path', { d: GLYPHS[name] || '', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
 
 const SWEEP = 150;    // degrees each side of straight up, as on most pots
 
@@ -102,6 +112,8 @@ const knob = (p, value, change, o) =>
     const marks = o.marks ? o.marks.map ((m) => typeof m === 'number' ? { f: toF (m), t: String (m) } : m) : autoMarks (p, style, size);
     const snap = (x) => o.step || o.stops ? Math.round (x) : tidy (p, x);      // o.step: a rotary switch, one click a choice
     const say = (x) => o.say ? o.say (x) : valueText (p, x);
+    const mid = o.turn || 0;               // o.turn: where the middle of the scale points, in degrees clockwise from straight up (180: its 0 at the bottom)
+    const angle = (f) => mid - sweep + 2 * sweep * f;
     const fontUnits = { L: 9.5, M: 11.5, S: 14 }[size];
     let v = clamp (value, p.min, p.max);
 
@@ -110,19 +122,19 @@ const knob = (p, value, change, o) =>
     const ticks = svg ('svg', { viewBox: '0 0 100 100', 'aria-hidden': 'true' },
         (style === 'skirt' ? [] : o.step || o.stops || o.dots ? marks.map ((m) => m.f) : Array.from ({ length: 11 }, (x, i) => i / 10)).map ((f) =>
         {
-            const a = (-sweep + 2 * sweep * f) * Math.PI / 180;
+            const a = angle (f) * Math.PI / 180;
             return svg ('line', { class: 'gk-tick', x1: 50 + 35 * Math.sin (a), y1: 50 - 35 * Math.cos (a), x2: 50 + 38.5 * Math.sin (a), y2: 50 - 38.5 * Math.cos (a) });
         }),
         marks.map ((m) =>
         {
-            const a = (-sweep + 2 * sweep * m.f) * Math.PI / 180, r = style === 'skirt' ? 43 : 47;
+            const a = angle (m.f) * Math.PI / 180, r = style === 'skirt' ? 43 : 47;
             return svgText ({ class: 'gk-mark', x: 50 + r * Math.sin (a), y: 50 - r * Math.cos (a), style: 'font-size:' + fontUnits + 'px' }, m.t);
         }));
 
     const dial = h ('div', { class: 'gk-dial', tabindex: '0', role: 'slider', 'aria-label': o.name || p.label }, ticks, turn);
     const place = () =>
     {
-        turn.style.transform = 'rotate(' + (-sweep + 2 * sweep * toF (v)).toFixed (1) + 'deg)';
+        turn.style.transform = 'rotate(' + angle (toF (v)).toFixed (1) + 'deg)';
         val.textContent = say (v);
         dial.setAttribute ('aria-valuetext', say (v));
     };
@@ -164,7 +176,9 @@ const knob = (p, value, change, o) =>
     dial.addEventListener ('pointerup', end);
     dial.addEventListener ('pointercancel', end);
 
-    const el = h ('div', { class: 'gk gk-size-' + size + (o.step ? ' gk-step' : '') + (o.cls ? ' ' + o.cls : '') }, h ('div', { class: 'gk-cap', text: o.name || p.label }), dial, val);
+    const el = h ('div', { class: 'gk gk-size-' + size + (o.step ? ' gk-step' : '') + (o.cls ? ' ' + o.cls : '') },
+        o.glyph ? h ('div', { class: 'gk-cap gk-glyph', 'aria-label': o.name || p.label }, glyph (o.glyph))
+                : h ('div', { class: 'gk-cap', text: o.print || o.name || p.label }), dial, val);     // o.print: the word on the panel, where two knobs share one ("Gain")
     if (o.cap) el.style.setProperty ('--cap', o.cap);
 
     // The Adjust knob (ENC 6) and the arrow keys: 2% of the turn a click, 0.4% when fine; a rotary switch goes one choice a click.
@@ -222,8 +236,11 @@ const rotary = (p, value, change, o) =>
     if (! order.includes (now)) order.push (now);
     const n = order.length, at = (i) => Math.max (0, order.indexOf (i));
     const pp = { id: p.id, label: p.label, min: 0, max: n - 1, def: at (p.def), kind: 'choice', choices: order.map ((i) => p.choices[i]), unit: '' };
-    const marks = n <= 8 || o.ring ? order.map ((c, i) => ({ f: i / (n - 1), t: short (p.choices[c]) })) : [];
-    return knob (pp, at (now), (x, done) => change (order[Math.round (x)], done), Object.assign ({}, o, { marks, step: true, say: o.say || ((x) => short (pp.choices[Math.round (x)] || '')) }));
+    const marks = (n <= 8 || o.ring ? order.map ((c, i) => ({ f: i / (n - 1), t: o.mark ? o.mark (p.choices[c], i) : short (p.choices[c]) })) : []).concat (o.extra || []);    // o.extra: more dots and signs on the same ring
+    const said = (c) => o.unit && /\d/.test (c) ? short (c) + ' ' + o.unit : short (c);
+    // o.detent: the degrees between two places, as the real switch has them (30 on most), in place of the whole turn
+    return knob (pp, at (now), (x, done) => change (order[Math.round (x)], done),
+                 Object.assign ({}, o, { marks, step: true, sweep: o.detent ? o.detent * (n - 1) / 2 : (o.sweep || 0), say: o.say || ((x) => said (pp.choices[Math.round (x)] || '')) }));
 };
 
 /** A push button that lights when it is in (a two-way setting on gear that has lit buttons). */
@@ -336,6 +353,113 @@ const treadle = (p, value, change, o) =>
     const el = h ('div', { class: 'gtr' }, h ('div', { class: 'gk-cap', text: o.name || 'Toe' }), pad, val);
     return GR.adjustable (el, o.name || p.label, { text: () => valueText (p, v),
         step: (dir, fine) => { const nv = tidy (p, fromFrac (p, toFrac (p, v) + dir * (fine ? 0.004 : 0.02))); if (nv === v) return; v = nv; place(); change (v, false); GR.adjustDone (() => change (v, true)); } });
+};
+
+/** A reverb plate's time gauge: an upright window with the plate's own printed scale and a red needle, and a - and a +
+    button under it that move it a tenth of a second (the needle can be dragged too). The scale is not even, as on the
+    plate: SCALE_TG says how far down the window each time is printed. */
+const SCALE_TG = [[5.5, 0.085], [5, 0.2], [4, 0.445], [3, 0.55], [2, 0.63], [1, 0.76], [0.5, 0.93]];
+const tgDown = (v) =>
+{
+    for (let i = 1; i < SCALE_TG.length; ++i)
+        if (v >= SCALE_TG[i][0]) { const a = SCALE_TG[i - 1], b = SCALE_TG[i]; return a[1] + (b[1] - a[1]) * (a[0] - v) / (a[0] - b[0]); }
+    return SCALE_TG[SCALE_TG.length - 1][1];
+};
+const tgTime = (f) =>
+{
+    for (let i = 1; i < SCALE_TG.length; ++i)
+        if (f <= SCALE_TG[i][1]) { const a = SCALE_TG[i - 1], b = SCALE_TG[i]; return a[0] - (a[0] - b[0]) * clamp ((f - a[1]) / (b[1] - a[1]), 0, 1); }
+    return SCALE_TG[SCALE_TG.length - 1][0];
+};
+const timeGauge = (p, value, change, o) =>
+{
+    const tenth = (x) => Math.round (clamp (x, p.min, p.max) * 10) / 10;
+    let v = tenth (value);
+    const say = () => v.toFixed (1) + ' s';
+    const words = [['max.', 0.085], ['5', 0.2], ['sek.', 0.27], ['4', 0.445], ['3', 0.55], ['2', 0.63], ['1', 0.76], ['min.', 0.93]];
+    const lines = [0.085, 0.2, 0.36, 0.445, 0.5, 0.55, 0.59, 0.63, 0.68, 0.72, 0.76, 0.8, 0.84, 0.88, 0.93];
+    const scale = svg ('svg', { viewBox: '0 0 40 120', 'aria-hidden': 'true' },
+        lines.map ((f) => svg ('line', { x1: words.some ((w) => w[1] === f) ? 19 : 23, y1: 120 * f, x2: 34, y2: 120 * f })),
+        words.map ((w) => svgText ({ x: 11, y: 120 * w[1], class: /\./.test (w[0]) ? 'small' : '' }, w[0])));
+    const needle = h ('i', { class: 'gtg-needle' });
+    const val = h ('span', { class: 'gtg-val' });
+    const win = h ('div', { class: 'gtg-win', role: 'slider', tabindex: '0', 'aria-label': o.name || p.label }, scale, needle);
+    const place = () => { needle.style.top = (tgDown (v) * 100).toFixed (1) + '%'; val.textContent = say(); win.setAttribute ('aria-valuetext', say()); };
+    place();
+    let from = null;
+    win.addEventListener ('pointerdown', (ev) => { win.setPointerCapture (ev.pointerId); from = { y: ev.clientY, f: tgDown (v), moved: false }; GR.dragging++; ev.preventDefault(); });
+    win.addEventListener ('pointermove', (ev) =>
+    {
+        if (! from) return;
+        const d = ev.clientY - from.y;
+        if (! from.moved && Math.abs (d) < 4) return;
+        from.moved = true;
+        const nv = tenth (tgTime (from.f + d / Math.max (60, win.clientHeight)));
+        if (nv === v) return;
+        v = nv; place(); change (v, false);
+    });
+    const end = () => { if (! from) return; const moved = from.moved; from = null; if (GR.dragging > 0) GR.dragging--; if (moved) change (v, true); };
+    win.addEventListener ('pointerup', end);
+    win.addEventListener ('pointercancel', end);
+    const step = (dir, done) => { const nv = tenth (v + dir * 0.1); if (nv === v) return; v = nv; place(); change (v, done); };
+    const el = h ('div', { class: 'gtg' + (o.dim ? ' rest' : '') }, h ('i', { class: 'gtg-screw' }), win,
+        h ('div', { class: 'gtg-btns' },
+            h ('button', { class: 'gtg-b', 'aria-label': (o.name || p.label) + ' shorter', onclick: () => step (-1, true) }, h ('i', { text: '\u2212' })),
+            h ('button', { class: 'gtg-b', 'aria-label': (o.name || p.label) + ' longer', onclick: () => step (1, true) }, h ('i', { text: '+' }))), val);
+    return GR.adjustable (el, o.name || p.label, { text: say, step: (dir) => { step (dir, false); GR.adjustDone (() => change (v, true)); } });
+};
+
+/** A pointer knob under its letters (a plate's Plate Select): it leans to the letter picked. A touch on a letter picks it, a
+    touch on the knob goes to the next, and a finger slid across it moves it. */
+const pointerSwitch = (p, value, change, o) =>
+{
+    const n = p.choices.length;
+    let v = clamp (Math.round (value), 0, n - 1);
+    const knob_ = h ('i', { class: 'gps-knob' });
+    const well = h ('div', { class: 'gps-well', role: 'slider', tabindex: '0', 'aria-label': o.name || p.label }, knob_);
+    const place = () => { knob_.style.setProperty ('--lean', n > 1 ? (v / (n - 1) * 2 - 1).toFixed (3) : '0'); well.setAttribute ('aria-valuetext', p.choices[v] || ''); };
+    const pick = (i, done) => { i = clamp (i, 0, n - 1); if (i === v) { if (done) change (v, true); return; } v = i; place(); change (v, done); };
+    place();
+    let from = null;
+    const at = (ev) => { const r = well.getBoundingClientRect(); return Math.floor ((ev.clientX - r.left) / r.width * n); };
+    well.addEventListener ('pointerdown', (ev) => { well.setPointerCapture (ev.pointerId); from = { x: ev.clientX, moved: false }; GR.dragging++; ev.preventDefault(); });
+    well.addEventListener ('pointermove', (ev) => { if (! from) return; if (! from.moved && Math.abs (ev.clientX - from.x) < 6) return; from.moved = true; pick (at (ev), false); });
+    const end = () =>
+    {
+        if (! from) return;
+        const moved = from.moved; from = null;
+        if (GR.dragging > 0) GR.dragging--;
+        if (moved) change (v, true); else pick ((v + 1) % n, true);
+    };
+    well.addEventListener ('pointerup', end);
+    well.addEventListener ('pointercancel', end);
+    const el = h ('div', { class: 'gps' },
+        h ('div', { class: 'gps-marks' }, p.choices.map ((c, i) => h ('button', { class: 'gps-mark', 'aria-label': (o.name || p.label) + ' ' + c, onclick: () => pick (i, true) }, h ('span', { text: c }), h ('i')))), well);
+    return GR.adjustable (el, o.name || p.label, { text: () => p.choices[v] || '', step: (dir) => pick (v + dir, true) });
+};
+
+/** A slider lying on its side that clicks from one choice to the next, each printed under its place (a plate's Input Filter).
+    o.red (i): true for the places printed in red. */
+const stepSlide = (p, value, change, o) =>
+{
+    const n = p.choices.length, short = o.short || ((c) => c);
+    let v = clamp (Math.round (value), 0, n - 1);
+    const cap = h ('i', { class: 'ghs-cap' });
+    const place = () => { cap.style.left = ((v + 0.5) / n * 100).toFixed (2) + '%'; track.setAttribute ('aria-valuetext', p.choices[v] || ''); };
+    const pick = (i, done) => { i = clamp (i, 0, n - 1); if (i === v) { if (done) change (v, true); return; } v = i; place(); change (v, done); };
+    const track = h ('div', { class: 'ghs-track', role: 'slider', tabindex: '0', 'aria-label': o.name || p.label }, h ('i', { class: 'ghs-line' }), cap);
+    const marks = h ('div', { class: 'ghs-marks' }, p.choices.map ((c, i) =>
+        h ('button', { class: 'ghs-mark' + (o.red && o.red (i) ? ' red' : ''), onclick: () => pick (i, true) }, h ('i'), h ('span', { text: short (c) }))));
+    place();
+    let down = false;
+    const at = (ev) => { const r = track.getBoundingClientRect(); return Math.floor ((ev.clientX - r.left) / r.width * n); };
+    track.addEventListener ('pointerdown', (ev) => { track.setPointerCapture (ev.pointerId); down = true; GR.dragging++; pick (at (ev), false); ev.preventDefault(); });
+    track.addEventListener ('pointermove', (ev) => { if (down) pick (at (ev), false); });
+    const end = () => { if (! down) return; down = false; if (GR.dragging > 0) GR.dragging--; change (v, true); };
+    track.addEventListener ('pointerup', end);
+    track.addEventListener ('pointercancel', end);
+    const el = h ('div', { class: 'ghs' }, track, marks);
+    return GR.adjustable (el, o.name || p.label, { text: () => p.choices[v] || '', step: (dir) => pick (v + dir, true) });
 };
 
 /** The spatial chorus's row of five push buttons, as its panel has them: OFF, then 1 to 4. OFF is the effect's own switch (o.on,
@@ -464,6 +588,24 @@ const pretendLevel = (t, seed) =>
     return -30 + 22 * hit * Math.exp (-3.2 * x) + 1.5 * Math.sin (t / 90 + seed);
 };
 
+/** An effect's own meter right now (dB against the mark its panel calls 0), or undefined where it has none: live "fxm" for
+    an effect in a chain, live "mix.fxm" for one in a mixer effect slot (28 Dec 2026). */
+const ownMeter = (n) =>
+{
+    const l = GR.live || {};
+    const m = n.chain >= 0 ? ((l.fxm || [])[n.chain] || [])[n.slot] : n.mixfx >= 0 ? ((l.mix || {}).fxm || [])[n.mixfx] : undefined;
+    return typeof m === 'number' ? m : undefined;
+};
+
+/** What a VU that shows a level reads (the steel plate's: the reverb leaving the unit). The demo plays a pretend guitar. */
+const meterLevel = (n, t) =>
+{
+    if (! n.block.on) return -60;
+    if (GR.demo) return pretendLevel (t, n.seed) + 8;
+    const m = ownMeter (n);
+    return m === undefined ? -60 : m;
+};
+
 /** Gain reduction in dB (0 or below) for one block right now. */
 const reductionNow = (n, t, dt) =>
 {
@@ -519,13 +661,14 @@ const frame = (t) =>
         if (n.over)
         {
             // An overload lamp: lit while the effect's own meter reads at or over its mark (0 dB), held a moment so a short peak is seen.
-            const m = n.block.on && ! GR.demo && n.chain >= 0 ? (((GR.live || {}).fxm || [])[n.chain] || [])[n.slot] : undefined;
-            if (typeof m === 'number' && m >= 0) n.until = t + 160;
+            const m = n.block.on && ! GR.demo ? ownMeter (n) : undefined;
+            if (m !== undefined && m >= 0) n.until = t + 160;
             const lit = t < (n.until || 0);
             if (n.lit !== lit) { n.lit = lit; n.el.classList.toggle ('lit', lit); }
             return;
         }
-        reductionNow (n, t, dt);
+        if (n.lvl) n.gr = meterLevel (n, t);        // a level meter: the same needle, fed the effect's own meter
+        else reductionNow (n, t, dt);
         if (n.leds)
         {
             // A ladder of lamps: up at once, down slowly enough for the eye to catch a short peak.
@@ -551,13 +694,14 @@ const frame = (t) =>
 const startNeedles = () => { if (! running && needles.size) { running = true; last = performance.now(); requestAnimationFrame (frame); } };
 document.addEventListener ('visibilitychange', () => { if (! document.hidden) startNeedles(); });
 
-/** A VU meter that follows one block's gain reduction, with a lamp that is lit while the block is on. */
-const meter = (key, block, look, words, rest) =>
+/** A VU meter that follows one block's gain reduction, with a lamp that is lit while the block is on. With `lvl` it shows a
+    level in place of gain reduction: the effect's own meter (meterLevel). */
+const meter = (key, block, look, words, rest, lvl) =>
 {
     const m = /^gr/.test (look) ? grFace (look === 'grd') : look === 'db' ? dbFace() : vuFace (look, words);
-    const fx = /^fx(\d+)\.(\d+)/.exec (key), ch = /^ch(\d+)\.(\d+)/.exec (key), out = /^out(\d+)\.(\d+)/.exec (key);
+    const fx = /^fx(\d+)\.(\d+)/.exec (key), ch = /^ch(\d+)\.(\d+)/.exec (key), out = /^out(\d+)\.(\d+)/.exec (key), mfx = /^mfx(\d+)\./.exec (key);
     const n = needles.get (key) || { pos: /^gr/.test (look) ? grAngle (0) : look === 'db' ? dbAngle (0) : vuAngle (-60), vel: 0, gr: 0, seed: needles.size, off: false };
-    Object.assign (n, { off: !! rest, look, el: m.needle, lamps: undefined, block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : ch ? Number (ch[2]) : out ? Number (out[2]) : -1, channel: ch ? Number (ch[1]) : -1, output: out ? Number (out[1]) : -1, seen: performance.now() });
+    Object.assign (n, { off: !! rest, lvl: !! lvl, mixfx: mfx ? Number (mfx[1]) : -1, look, el: m.needle, lamps: undefined, block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : ch ? Number (ch[2]) : out ? Number (out[2]) : -1, channel: ch ? Number (ch[1]) : -1, output: out ? Number (out[1]) : -1, seen: performance.now() });
     m.needle.style.transform = 'rotate(' + n.pos.toFixed (2) + 'deg)';
     needles.set (key, n);
     startNeedles();
@@ -642,7 +786,7 @@ const K = (id, s, n, more) => Object.assign ({ id, s, n }, more || {});
 const ROW = (...kids) => ({ box: 'row', kids });
 const COL = (...kids) => ({ box: 'col', kids });
 const BOX = (cls, ...kids) => ({ box: cls, kids });
-const VU = (look, words, more) => Object.assign ({ vu: look, words }, more || {});   // more: { rest: true } for a meter that is only lit (the effect has no reading for it)
+const VU = (look, words, more) => Object.assign ({ vu: look, words }, more || {});   // more: { rest: true } for a meter that is only lit (the effect has no reading for it), { lvl: true } for one that shows the effect's own level
 const LEVEL = { level: true };        // a column of lamps for the level coming out (the spatial chorus)
 const LADDER = { ladder: true };      // a row of lamps for how far a limiter is turning down (live "olim" for an output's limiter)
 const PWR = (how, text) => ({ power: how, text });
@@ -654,7 +798,13 @@ const GAUGE = (id, words, marks) => ({ gauge: id, words, marks });
 const X = (cls, text) => ({ deco: cls, text });
 const TITLE = { title: true }, LED = { led: true }, REEL = { reel: true };
 const NAME = { title: true, part: 'name' }, BRAND = { title: true, part: 'brand' };   // the name and the maker's line, when the gear prints them apart
+// The steel plate's figures as its panel prints them: a decimal comma, "2 kHz", "0 dB".
+const COMMA = (t) => String (t).replace ('.', ',');
+const PLATEHZ = (x) => x >= 1000 ? COMMA ((x / 1000).toFixed (x >= 10000 ? 1 : 2).replace (/\.?0+$/, '')) + ' kHz' : Math.round (x) + ' Hz';
+const PLATEDB = (x) => Math.abs (x) < 0.05 ? '0 dB' : (x > 0 ? '+' : '\u2212') + COMMA (Math.abs (x).toFixed (1)) + ' dB';
+const NAMEB = { title: true, part: 'b' }, SUBLINE = { title: true, part: 'sub' };     // the name with no small line under it, and that small line alone
 const SCALE = (top, steps) => Array.from ({ length: steps + 1 }, (x, i) => ({ f: i / steps, t: String (Math.round (top * i / steps)) }));   // a printed scale that is not the setting's own units
+const DUAL = (outer, inner) => ({ box: 'dual', kids: [outer, inner] });     // two controls on one spindle: a switch ring with a knob inside it
 const SL = (id, n, more) => K (id, 'S', n, Object.assign ({ w: 'slider' }, more || {}));
 // The classic reverb's Chorus A (its ninth program, Tom 28 Dec 2026): as on the unit, Bass, Mid, Cross and Treble each become the level
 // of one pair of voices, a straight fader (halfway = -6 dB). The fader keeps its place; only its name and figure change.
@@ -761,6 +911,38 @@ const FACES =
                    K ('reduction', 'L', 'Peak Reduction', { marks: SCALE (100, 10) }),
                    PWR ('bat')]],
             add: [K ('listencut', 'M', 'SC HPF')] },
+    // ---- the two studio equalisers a channel's EQ place can hold in place of the curve EQ (28 Dec 2026; docs/mixer.md, "Three kinds of channel EQ")
+    // The passive program equaliser, as the photograph in its own manual has it: the four big dials along the top with ATTEN SEL
+    // at the top right; under them the IN / OUT key, CPS, BANDWIDTH, KCS, the pilot lamp and its switch. HPF, Drive and Out are ours.
+    programeq: { kind: 'rack', cls: 'f-passive', knob: 'skirted', title: 'PROGRAM EQUALIZER', m: { k: 'rack', n: ['lowboost', 'lowatten', 'highboost', 'highatten'] },
+            lay: [[BOX ('pq-left', TITLE, K ('eqin', 'S', '', { w: 'bat', ends: ['', 'IN'] })),
+                   BOX ('pq-sect', ROW (K ('lowboost', 'L', 'BOOST', { marks: SCALE (10, 10) }), K ('lowatten', 'L', 'ATTEN', { marks: SCALE (10, 10) })),
+                        K ('cps', 'M', 'CPS', { w: 'rot', style: 'chicken', detent: 30 }), X ('pq-leg', 'LOW FREQUENCY')),
+                   BOX ('pq-mid', X ('pq-gap'), ROW (X ('pq-tiny', 'SHARP'), K ('bandwidth', 'L', '', { marks: SCALE (10, 10) }), X ('pq-tiny', 'BROAD')), X ('pq-leg', 'BANDWIDTH')),
+                   BOX ('pq-sect', ROW (K ('highboost', 'L', 'BOOST', { marks: SCALE (10, 10) }), K ('highatten', 'L', 'ATTEN', { marks: SCALE (10, 10) })),
+                        K ('kcs', 'M', 'KCS', { w: 'rot', style: 'chicken', detent: 30 }), X ('pq-leg', 'HIGH FREQUENCY')),
+                   BOX ('pq-right', K ('attensel', 'M', 'ATTEN SEL', { w: 'rot', style: 'chicken', detent: 30 }), PWR ('bat'))]],
+            add: [K ('hpf', 'M', 'HPF'), K ('drive', 'M', 'Drive'), K ('out', 'M', 'Out')] },
+    // The console channel equaliser, laid on its side as its one-unit rack version is: the red sensitivity knob, HIGH, the two
+    // bands whose frequency switch is a ring round the gain knob, the blue filter knob, then EQL and phase. Auto and Out are ours.
+    consoleeq: { kind: 'rack', cls: 'f-ceq', knob: 'winged', title: 'CHANNEL EQUALISER', m: { k: 'rack', n: ['gain', 'high', 'mid', 'low'], caps: ['#c3262e', '#7d8a96', '#7d8a96', '#7d8a96'] },
+            // Laid out from a photograph of the module (28 Dec 2026): the red switch's LINE places run anticlockwise from +10 to -20, the three
+            // gain knobs have their 0 at the bottom with + up the left and - up the right, and each frequency switch starts at OFF on the right
+            // and steps clockwise round the bottom. Symbols stand over the bands in place of words, dots in place of lines.
+            lay: [[BOX ('ceq-gain', { title: true, part: 'brand' },
+                        K ('gain', 'L', 'LINE', { w: 'rot', cap: '#c3262e', detent: -15, turn: 75, unit: 'dB', mark: (c, i) => i % 2 ? '' : c })),
+                   K ('high', 'L', 'High', { style: 'fluted', cls: 'dish', glyph: 'high', turn: 180, marks: [{ f: 0, t: '\u2013' }, { f: 0.5, t: '0' }, { f: 1, t: '+' }] }),
+                   DUAL (K ('midfreq', 'L', 'Mid KHz', { w: 'rot', style: 'ring', glyph: 'bell', detent: 30, turn: 180, unit: 'KHz', mark: (c) => c === 'Off' ? 'OFF' : c.replace ('.', '\u00b7'),
+                                extra: [{ f: -1 / 3, t: '\u2013' }, { f: -1 / 6, t: '' }, { f: 7 / 6, t: '' }, { f: 4 / 3, t: '+' }] }),
+                         K ('mid', 'S', 'Mid', { style: 'fluted', turn: 180 })),
+                   DUAL (K ('lowfreq', 'L', 'Low Hz', { w: 'rot', style: 'ring', glyph: 'low', detent: 30, turn: 150, unit: 'Hz', mark: (c) => c === 'Off' ? 'OFF' : c,
+                                extra: [{ f: -0.5, t: '\u2013' }, { f: -0.25, t: '' }, { f: 1.25, t: '' }, { f: 1.5, t: '' }, { f: 1.75, t: '' }, { f: 2, t: '+' }] }),
+                         K ('low', 'S', 'Low', { style: 'fluted', turn: 180 })),
+                   K ('hpf', 'L', 'HPF Hz', { w: 'rot', cap: '#1f5f8f', cls: 'dish', glyph: 'hpf', detent: 30, turn: 150, unit: 'Hz', mark: (c) => c === 'Off' ? 'OFF' : c }),
+                   COL (K ('phase', 'S', 'Phase', { w: 'lit', cls: 'ceq-key ceq-small', ends: ['PHASE', 'PHASE'] }), K ('eql', 'S', 'EQL', { w: 'lit', cls: 'ceq-key', ends: ['EQL', 'EQL'] }),
+                        { title: true, part: 'name' }),
+                   PWR ('latch')]],
+            add: [K ('auto', 'M', 'Auto', { w: 'lit' }), K ('out', 'M', 'Out')] },
     // The channel compressor (28 Dec 2026, now the original inside as well): the 1970s VCA unit's three knobs printed as its
     // panel prints them. Threshold in volts (.01 to 3: 0 dB here is taken as +18 on its scale), Compression with 4 at the
     // top and infinity fully up, Output Gain from -20 to +20; its two threshold lamps under the word, POWER, the METER
@@ -829,6 +1011,33 @@ const FACES =
                     COL (NAME, BRAND, PWR ('bat')),
                     BOX ('sect', X ('sec', 'Equalizer'), K ('tone', 'S', 'Tone', { marks: SCALE (10, 2) })),
                     COL (VU ('cream', 'LEVEL', { rest: true }), BOX ('sect', X ('sec', 'Blend'), ROW (K ('predelay', 'S', 'Pre Delay', { marks: [0, 150] }), K ('reverb', 'S', 'Mix', { marks: SCALE (100, 1) }))))]] },
+    // The steel plate reverb (28 Dec 2026): the plug-in copy's panel, part for part, from Tom's photo of it. Plate Select, three
+    // time gauges with their - and + buttons, the Input Filter's slider, Stereo, the name with its red badge, lamp and switch,
+    // Mod, the Equalizer with its Out / In switch and shelf signs, the meter and Blend. Each knob's figure is printed over it,
+    // where the panel prints the figure at twelve o'clock. Nothing on it is ours, so there is no strip under it.
+    steelplate: { kind: 'rack', cls: 'f-steel', knob: 'black', title: 'PLATE', sub: 'steel plate reverb', m: { k: 'rack', n: ['timeb', 'width', 'predelay', 'reverb'], win: 'vu' },
+             lay: [[COL (BOX ('sect', X ('sec', 'Plate Select'), K ('plate', 'M', 'Plate Select', { w: 'pointer' })),
+                         X ('fuse', '100\u00f7130V \u223c 0,5A\n190\u00f7260V \u223c 0,25A')),
+                    COL (BOX ('sect', X ('sec', 'Reverberation Time'),
+                              ROW (K ('timea', 'S', 'Time A', { w: 'tgauge', dim: (val) => Math.round (val ('plate')) !== 0 }),
+                                   K ('timeb', 'S', 'Time B', { w: 'tgauge', dim: (val) => Math.round (val ('plate')) !== 1 }),
+                                   K ('timec', 'S', 'Time C', { w: 'tgauge', dim: (val) => Math.round (val ('plate')) !== 2 }))),
+                         BOX ('sect', ROW (X ('sec red', '12 dB'), X ('sec', 'Input Filter'), X ('sec thin', '80 Hz')),
+                              K ('filter', 'S', 'Input Filter', { w: 'hslide', red: (i) => i >= 1 && i <= 6, short: (c) => c === 'Off' ? 'OFF' : c.replace ('-', '\u2212') }))),
+                    BOX ('sect', X ('sec', 'Stereo'), K ('width', 'S', 'Width', { marks: [0, 100], say: (x) => Math.round (x) + ' %' }), X ('rule'),
+                         K ('balance', 'S', 'Balance', { marks: [{ f: 0, t: 'L' }, { f: 1, t: 'R' }], say: (x) => Math.abs (x) < 0.5 ? 'C' : (x < 0 ? 'L ' : 'R ') + Math.round (Math.abs (x)) })),
+                    COL (NAMEB, BRAND, X ('lines', 'Nachhallplatte\nPlate Reverb'), PWR ('bat'), SUBLINE),
+                    BOX ('sect', X ('sec', 'Mod'), K ('rate', 'S', 'Rate', { marks: [{ f: 0, t: '0,01' }, { f: 1, t: '1' }], say: (x) => COMMA (Number (x).toFixed (2).replace (/0$/, '')) + ' Hz' }), X ('rule'),
+                         K ('depth', 'S', 'Depth', { marks: [0, 10], say: (x) => COMMA (Number (x).toFixed (1).replace (/\.0$/, '')) + ' c' })),
+                    BOX ('sect', X ('sec', 'Equalizer'), K ('eq', 'S', 'Equalizer', { w: 'bat', ends: ['Out', 'In'] }),
+                         ROW (COL (X ('shelf lo'), K ('lofreq', 'S', 'LF', { cls: 'nocap', marks: [{ f: 0, t: '20' }, { f: 1, t: '2k' }], say: PLATEHZ }), X ('rule'),
+                                   K ('logain', 'S', 'LF Gain', { print: 'Gain', marks: [{ f: 0, t: '\u221212' }, { f: 1, t: '+12' }], say: PLATEDB })),
+                              X ('upright'),
+                              COL (X ('shelf hi'), K ('hifreq', 'S', 'HF', { cls: 'nocap', marks: [{ f: 0, t: '0,2' }, { f: 1, t: '20' }], say: PLATEHZ }), X ('rule'),
+                                   K ('higain', 'S', 'HF Gain', { print: 'Gain', marks: [{ f: 0, t: '\u221212' }, { f: 1, t: '+12' }], say: PLATEDB })))),
+                    COL (VU ('cream', ' ', { lvl: true }),
+                         BOX ('sect', X ('sec', 'Blend'), ROW (K ('predelay', 'S', 'Pre Delay', { marks: [0, 250], say: (x) => Math.round (x) + ' ms' }), X ('upright'),
+                                                               COL (X ('wetsolo', 'Wet Solo'), K ('reverb', 'S', 'Mix', { marks: [0, { f: 1.1, t: '%' }, 100], say: (x) => Math.round (x) + ' %' })))))]] },
     // The simple room reverb (25 Nov 2026). It wore the classic remote's look until the classic digital reverb was built (27 Dec 2026);
     // now a plain dark unit, so the cream remote belongs to the classic one.
     room: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'ROOM', sub: 'simple reverb', m: { k: 'rack', n: ['decay', 'reverb'], win: 'lcd' },
@@ -1194,8 +1403,9 @@ const buildFace = (key, block, o, type, f) =>
         const p = P[spec.id];
         if (! p) return null;
         const w = widgetFor (p, spec), opts = { name: spec.n === '' ? ' ' : (spec.n || p.label), size: spec.s || 'M', style: spec.style || f.knob, marks: spec.marks, cls: spec.cls, ends: spec.ends, short: spec.short,
-                                                show: spec.show, col: spec.col, cap: spec.cap, pick: spec.pick, ring: spec.ring,
-                                                taper: spec.taper, stops: spec.stops, dots: spec.dots, say: spec.say, order: spec.order, old: spec.old, sweep: spec.sweep };
+                                                show: spec.show, col: spec.col, cap: spec.cap, pick: spec.pick, ring: spec.ring, detent: spec.detent, turn: spec.turn, glyph: spec.glyph, extra: spec.extra, unit: spec.unit, mark: spec.mark,
+                                                taper: spec.taper, stops: spec.stops, dots: spec.dots, say: spec.say, order: spec.order, old: spec.old, sweep: spec.sweep,
+                                                red: spec.red, print: spec.print, dim: spec.dim ? spec.dim (val) : false };
         if (spec.rests && spec.rests (val)) opts.cls = (opts.cls ? opts.cls + ' ' : '') + 'rests';      // a knob that does nothing as things stand (Attack while Auto is on)
         if (spec.alt && spec.alt.when (val)) { opts.name = spec.alt.n; opts.textOf = spec.alt.text; }
         if (w === 'dim' && p.choices)    return modeButtons (p, val (p.id), set (p.id), Object.assign (opts, { on, setOn }));
@@ -1207,6 +1417,9 @@ const buildFace = (key, block, o, type, f) =>
         if (w === 'foot')                return footSwitch (p, val (p.id), set (p.id), opts);
         if (w === 'slider')              return slider (p, val (p.id), set (p.id), opts);
         if (w === 'treadle')             return treadle (p, val (p.id), set (p.id), opts);
+        if (w === 'tgauge')              return timeGauge (p, val (p.id), set (p.id), opts);
+        if (w === 'pointer' && p.choices) return pointerSwitch (p, val (p.id), set (p.id), opts);
+        if (w === 'hslide' && p.choices) return stepSlide (p, val (p.id), set (p.id), opts);
         return knob (p, val (p.id), set (p.id), opts);
     };
 
@@ -1220,8 +1433,9 @@ const buildFace = (key, block, o, type, f) =>
     {
         if (! part && placed.brand) part = 'name';          // the maker's line already has its own place
         if (part === 'brand') return W.brand ? h ('div', { class: 'gf-words own brand-only' }, h ('em', { text: W.brand })) : null;
+        if (part === 'sub') return W.sub ? h ('div', { class: 'gf-words sub-only' + (W.own ? ' own' : '') }, h ('small', { text: W.sub })) : null;      // the small line where the gear prints it apart from its name
         return h ('div', { class: 'gf-words' + (W.own ? ' own' : '') + (cls ? ' ' + cls : '') },
-            W.brand && part !== 'name' ? h ('em', { text: W.brand }) : null, nameEl(), W.sub ? h ('small', { text: W.sub }) : null);
+            W.brand && part !== 'name' && part !== 'b' ? h ('em', { text: W.brand }) : null, nameEl(), W.sub && part !== 'b' ? h ('small', { text: W.sub }) : null);
     };
     const lamp = () => h ('i', { class: 'gf-led' + (f.lamp ? ' ' + f.lamp : '') + (on ? ' lit' : '') });
 
@@ -1242,6 +1456,8 @@ const buildFace = (key, block, o, type, f) =>
                 h ('button', { role: 'switch', 'aria-checked': on ? 'false' : 'true', 'aria-label': 'Bypass', onclick: setOn }));
         if (how === 'lit')         // a push button that lights
             return h ('div', { class: 'gb glit' }, h ('button', Object.assign ({ class: 'glit-btn big' + (on ? ' on' : '') }, sw), text || 'IN'));
+        if (how === 'latch')       // the round metal button at the end of a console module
+            return h ('button', Object.assign ({ class: 'gf-latch' + (on ? ' on' : '') }, sw), h ('i'));
         if (how === 'foot')        // a small footswitch under its lamp
             return h ('div', { class: 'gfs' }, h ('i', { class: 'gf-led' + (on ? ' lit' : '') }), h ('button', Object.assign ({ class: 'gf-fsw' }, sw), h ('i')), h ('div', { class: 'gk-cap', text: text || 'On' }));
         return h ('button', Object.assign ({ class: 'gf-power' + (on ? ' on' : '') }, sw), h ('i'), h ('span', { text: text || 'IN' }));
@@ -1253,7 +1469,7 @@ const buildFace = (key, block, o, type, f) =>
         if (Array.isArray (n)) return h ('div', { class: 'gf-row' }, n.map (node));
         if (n.id) return control (n);
         if (n.box) return h ('div', { class: 'gl gl-' + n.box }, n.kids.map (node));
-        if (n.vu) return h ('div', { class: 'gf-side' }, meter (key, block, n.vu, n.words, n.rest));
+        if (n.vu) return h ('div', { class: 'gf-side' }, meter (key, block, n.vu, n.words, n.rest, n.lvl));
         if (n.ladder) return h ('div', { class: 'gf-side' }, ladder (key, block));
         if (n.level) return levelColumn (key, block);
         if (n.title) { if (n.part === 'brand') { placed.brand = true; return words ('', 'brand'); } placed.title = true; return words ('', n.part); }
@@ -1281,8 +1497,8 @@ const buildFace = (key, block, o, type, f) =>
         if (n.deco === 'horseman') return h ('div', { class: 'gx gx-horseman', 'aria-hidden': 'true' }, horseman());
         if (n.deco === 'dlxover')      // the pedal's OverLoad lamp, lit by the effect's own meter
         {
-            const el = h ('div', { class: 'gx gx-dlxover', text: n.text || '' }), fx = /^fx(\d+)\.(\d+)/.exec (key);
-            if (fx) { needles.set (key + '.over', { over: true, el, block, chain: Number (fx[1]), slot: Number (fx[2]), seen: performance.now() }); startNeedles(); }
+            const el = h ('div', { class: 'gx gx-dlxover', text: n.text || '' }), fx = /^fx(\d+)\.(\d+)/.exec (key), mfx = /^mfx(\d+)\./.exec (key);
+            if (fx || mfx) { needles.set (key + '.over', { over: true, el, block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : -1, mixfx: mfx ? Number (mfx[1]) : -1, seen: performance.now() }); startNeedles(); }
             return el;
         }
         if (n.deco === 'dlxdiag') return h ('div', { class: 'gx gx-dlxdiag', 'aria-hidden': 'true' }, h ('span', { text: n.text || '' }));   // lettering that runs along the panel's slanted edge

@@ -836,7 +836,23 @@ juce::var RemoteApi::mixerJson()
         }
         o->setProperty ("fx", sends);
         o->setProperty ("fxSong", own);
-        o->setProperty ("strip", chainJson (ch.strip));
+        {
+            // The seven blocks, as the page has always had them. The EQ's place holds whichever equaliser is in use
+            // (28 Dec 2026): its type and settings, with the place's own switch. "eq" says which: curve, console, program.
+            auto shown = ch.strip;
+            if ((int) shown.slots.size() >= numStripSlots)
+            {
+                if (ch.eqKind != eqCurve)
+                {
+                    const bool on = shown.slots[(size_t) stripEq].on;
+                    shown.slots[(size_t) stripEq] = shown.slots[(size_t) eqSlotFor (ch.eqKind)];
+                    shown.slots[(size_t) stripEq].on = on;
+                }
+                shown.slots.resize ((size_t) numStripBlocks);
+            }
+            o->setProperty ("strip", chainJson (shown));
+            o->setProperty ("eq", eqKindWords[juce::jlimit (0, numEqKinds - 1, ch.eqKind)]);
+        }
         {
             // The order the sound meets the strip's blocks (Rearrange, 3 Dec 2026): places in "strip", first to last.
             juce::Array<juce::var> order;
@@ -1977,6 +1993,25 @@ juce::var RemoteApi::live()
         mo->setProperty ("olim", olim);
         mo->setProperty ("out", out);
         mo->setProperty ("fx", fxp);
+
+        // A mixer effect's own meter (28 Dec 2026: the steel plate's VU needle, a studio delay's overload lamp): listed
+        // only while some slot holds an effect that has one, null for the slots that do not.
+        {
+            juce::Array<juce::var> fxm;
+            bool any = false;
+
+            for (int f = 0; f < numMixFx; ++f)
+            {
+                float db = 0.0f;
+                const bool has = mixer.fxMeterDb (f, db);
+                any = any || has;
+                fxm.add (has ? juce::var (tidy ((double) db)) : juce::var());
+            }
+
+            if (any)
+                mo->setProperty ("fxm", fxm);
+        }
+
         mo->setProperty ("limit", tidy ((double) mixer.outputLimiterDb (0)));
         mo->setProperty ("guard", mixer.guardTripped());
 
@@ -3545,6 +3580,30 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
 
             ch.colour = k;
         }
+        else if (key == "eq")
+        {
+            // Which equaliser the EQ's place holds (Tom, 28 Dec 2026): "curve" (the mixer's EQ with the curve), "console" or "program".
+            const int k = eqKindIndex (value.toString().trim());
+            if (k < 0)
+                return "A channel's EQ is curve, console or program.";
+
+            if (k != eqCurve && k != ch.eqKind && (int) ch.strip.slots.size() >= numStripSlots)
+            {
+                // The first time a studio equaliser is put in, it takes the curve EQ's low cut as its own high-pass
+                // filter, so a voice's or a guitar's low cut is not lost by the swap. After that its settings are its own.
+                auto& into = ch.strip.slots[(size_t) eqSlotFor (k)];
+                const float lowCut = ch.strip.slots[(size_t) stripEq].param ("lowcut", 20.0f);
+                if (into.params.empty() && lowCut > 21.0f)
+                {
+                    if (k == eqProgram)
+                        into.setParam ("hpf", juce::jlimit (20.0f, 400.0f, lowCut));
+                    else
+                        into.setParam ("hpf", lowCut < 38.0f ? 0.0f : lowCut < 64.0f ? 1.0f : lowCut < 115.0f ? 2.0f : lowCut < 220.0f ? 3.0f : 4.0f);
+                }
+            }
+
+            ch.eqKind = k;
+        }
         else if (key == "mon0")         ch.monDb[0] = db (mixOffDb, 10.0f);
         else if (key == "mon1")         ch.monDb[1] = db (mixOffDb, 10.0f);
         else if (key.startsWith ("fill") && key.length() == 5 && key[4] >= '0' && key[4] < '0' + numMixFills)
@@ -3755,7 +3814,11 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         if (where == "ch" && i >= 0 && i < numMixChannels)
         {
             auto ch = now.channel[(size_t) i];
-            if (const auto error = setInModel (ch.strip, slot, id, v); error.isNotEmpty())
+            if (slot >= numStripBlocks)
+                return "That effect is not there any more.";
+            // The EQ's place: its switch is the place's own; every other setting is the equaliser's that is in use (28 Dec 2026).
+            const int held = slot == stripEq && id != "on" ? eqSlotFor (ch.eqKind) : slot;
+            if (const auto error = setInModel (ch.strip, held, id, v); error.isNotEmpty())
                 return error;
             mixer.setChannel (i, ch);
             return {};

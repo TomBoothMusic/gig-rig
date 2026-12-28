@@ -23,6 +23,7 @@ class Comp1176 final : public Effect
 public:
     Comp1176();
     std::string typeId() const override         { return "comp"; }
+    SideRule sideRule() const noexcept override { return SideRule::follows; }     // Effect.h: a side signal from an earlier stereo effect in the chain
     bool hasMeter() const noexcept override     { return true; }
 
 private:

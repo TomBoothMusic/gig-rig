@@ -111,11 +111,12 @@ with his names in the project files, `switch-screens/gear-pictures-2026-12-17.pn
   eight shapes, with every number exact, so a sent picture is drawn dot for dot as the app draws it (a check). A sent
   picture is drawn in place of the controller's own copy of the same number, and a number it has no copy of is drawn
   from what was sent. The store has room for 3,072 shapes in every controller program that keeps sent pictures, and is lost at power-off.
-  **The whole set must fit in it with a tenth to spare** (a check in part `screens`; 59 pictures took 1,584 on 28 Dec 2026, so
-  there is room for about 25 more pictures of today's size). Until 28 Dec 2026 the check asked for half the room, a margin
+  **The whole set must fit in it with a tenth to spare** (a check in part `screens`; 62 pictures took 1,648 on 28 Dec 2026, so
+  there is room for about 23 more pictures of today's size). Until 28 Dec 2026 the check asked for half the room, a margin
   with no use: a picture sent again goes back into its own room, so the set never needs more than its own size. A new
   picture needs no controller program loaded while the set fits; growing the store would need one load, so it stays.
-  If eight rounds in a row get no picture across (three until 27 Dec 2026: the biggest picture comes in seven pieces, and on a lead losing one piece in eight it gets across whole only two rounds in five), the app stops sending and the report says so (unplug and plug in again).
+  If eight rounds in a row get no picture across while the controller holds none (three until 27 Dec 2026), the app stops sending and the report says so (unplug and plug in again).
+  Once the controller holds even one picture the lead and its store are proven, and the app goes on for forty rounds in a row with none across before it stops (28 Dec 2026: the pictures grew, the biggest goes in about thirteen pieces and on a lead losing one piece in eight gets across whole only one round in six, so eight rounds stopped the app one picture short about one time in five). Those rounds send only the pictures still missing.
   A check plays a lead that loses one piece in eight: every picture still gets across.
   The report's Switch screens part has a **Gear pictures:** line.
 - **A controller program from before that** (build 511 and older) keeps its own built-in pictures and is sent none:

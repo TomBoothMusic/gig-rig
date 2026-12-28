@@ -1,5 +1,6 @@
 #pragma once
 
+#include <limits>
 #include <juce_core/juce_core.h>
 
 #include "Pedal.h"
@@ -191,6 +192,7 @@ struct TrackView
     TrackState state = TrackState::empty;
     bool hasAudio = false, hasOverdub = false, undone = false, overdubUndone = false, tentative = false;
     int lanes = 1;              // 2 or 3 when the track keeps its sources apart
+    int wide = 0;               // loops in stereo (28 Dec 2026): bit l is set when lane l's loop holds a stereo part
     double seconds = 0.0;       // loop length
     double bars = 0.0;
     float position = 0.0f;      // 0..1 through the loop (or through the recording so far, in seconds)
@@ -292,6 +294,25 @@ public:
         numLaneBuses = buses != nullptr ? numBuses : 0;
         strayBus = stray;
     }
+
+    /** Loops in stereo (28 Dec 2026, step two of "stereo from a chain"; docs/mixer.md). A stereo effect in a chain
+        hands the mixer a side signal beside the chain's own sound (left is the sound plus it, right the sound less it).
+        `sides[socket]` is that side signal as it stands where the looper hears the socket, or null when there is none
+        in this block; `buses[socket]` is where a loop's own side signal is played back to. Every lane keeps a second,
+        hidden lane for it, recorded, overdubbed, undone and played by the very code that does the lane itself, so the
+        two can never drift apart. **The loop itself, the one signal, is the samples it always was** (a check); a loop
+        with no stereo part costs nothing more to play. A bus is only touched when a loop plays into it: it is cleared
+        then, and `sideBusesPlayed()` has that socket's bit set after process(). Audio thread, before process(); null
+        for both (the mixer off) records and plays no stereo part. */
+    void setSides (const float* const* sides, int numSides, float* const* buses, int numBuses) noexcept
+    {
+        inputSides = sides;
+        numInputSides = sides != nullptr ? numSides : 0;
+        laneSideBuses = buses;
+        numLaneSideBuses = buses != nullptr ? numBuses : 0;
+        sideBusUsed = 0;
+    }
+    juce::uint32 sideBusesPlayed() const noexcept   { return sideBusUsed; }
 
     //==============================================================================
     // For the virtual soundcheck (docs/recording.md, "Loops, kicks and switches in a soundcheck"). Audio thread only.
@@ -413,6 +434,13 @@ private:
         std::vector<float> base, dub, ring, pre;
         juce::uint32 inputMask = 0, outputMask = 0;
 
+        // Loops in stereo (setSides): lanes maxLoopLanes and up are the side lanes, lane maxLoopLanes + l the stereo part
+        // of lane l. A side lane listens to the same sockets' side signals. sideUntil is the end of the last block in
+        // which one was there; ringZeros counts the silence written to its ring since, so a ring that is all silence
+        // is left alone.
+        bool side = false;
+        juce::int64 sideUntil = std::numeric_limits<juce::int64>::min(), ringZeros = 0;
+
         // The last few milliseconds of a loop that was thrown away while it was sounding (fadeAway)
         std::vector<float> tail;
         juce::uint32 tailInputMask = 0, tailOutputMask = 0;
@@ -420,8 +448,9 @@ private:
 
     struct Track
     {
-        std::array<Lane, maxLoopLanes> lanes;
+        std::array<Lane, maxLoopLanes * 2> lanes;       // the lanes, then each one's side lane (Lane::side)
         int numLanes = 1;
+        juce::uint32 wide = 0, tailWide = 0;            // bit l: lane l's side lane holds something (of the loop, of its fading tail)
 
         TrackState state = TrackState::empty;
         juce::int64 length = 0, phase = 0;
@@ -559,6 +588,11 @@ private:
     float* const* laneBuses = nullptr;
     int numLaneBuses = 0;
     float* strayBus = nullptr;
+
+    const float* const* inputSides = nullptr;       // loops in stereo (setSides)
+    float* const* laneSideBuses = nullptr;
+    int numInputSides = 0, numLaneSideBuses = 0;
+    juce::uint32 sideBusUsed = 0;
 
     double rate = 0.0;
     juce::int64 capacity = 0, ringSize = 0, ringMask = 0;

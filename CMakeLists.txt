@@ -256,6 +256,8 @@ target_sources(GigRig PRIVATE
     src/effects/hall/HallChecks.cpp
     src/effects/classicverb/ClassicReverb.cpp
     src/effects/classicverb/ClassicChecks.cpp
+    src/effects/steelplate/SteelPlate.cpp
+    src/effects/steelplate/SteelPlateChecks.cpp
     src/effects/studiodelay/StudioDelay.cpp
     src/effects/studiodelay/StudioDelayChecks.cpp
     src/effects/dyndelay/DynDelay.cpp
@@ -268,6 +270,10 @@ target_sources(GigRig PRIVATE
     src/effects/drumecho/DrumEchoChecks.cpp
     src/effects/tubedelay/TubeDelay.cpp
     src/effects/tubedelay/TubeDelayChecks.cpp
+    src/effects/programeq/ProgramEq.cpp
+    src/effects/programeq/ProgramEqChecks.cpp
+    src/effects/consoleeq/ConsoleEq.cpp
+    src/effects/consoleeq/ConsoleEqChecks.cpp
     src/effects/spatialchorus/SpatialChorus.cpp
     src/effects/spatialchorus/SpatialChorusChecks.cpp
     src/effects/deluxedelay/DeluxeDelay.cpp

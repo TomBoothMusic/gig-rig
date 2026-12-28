@@ -10,6 +10,7 @@
 #include "effects/classicverb/ClassicReverb.h"
 #include "effects/hall/HallReverb.h"
 #include "effects/plate/PlateReverb.h"
+#include "effects/steelplate/SteelPlate.h"
 #include "effects/room/RoomReverb.h"
 #include "effects/sat/Saturator.h"
 #include "effects/dyndelay/DynDelay.h"
@@ -109,7 +110,7 @@ namespace
 
 namespace
 {
-    /** bench render <in.wav> <out.wav> <classicverb|hall|plate|room|sat|dyndelay|tapeecho|delayproc|drumecho|tubedelay|deluxedelay|spatialchorus> [id=value ...] [ingain=dB] [outgain=dB]:
+    /** bench render <in.wav> <out.wav> <classicverb|hall|plate|steelplate|room|sat|dyndelay|tapeecho|delayproc|drumecho|tubedelay|deluxedelay|spatialchorus> [id=value ...] [ingain=dB] [outgain=dB]:
         a take through one reverb as the rig plays it (mono reverb, plus its Width side signal), written as a stereo
         float file, left = mono + side, right = mono - side. For listening pages; changes nothing in the app. */
     int render (int argc, char** argv)
@@ -122,6 +123,7 @@ namespace
         if (type == "classicverb") fx = std::make_unique<ClassicReverb>();
         else if (type == "hall") fx = std::make_unique<HallReverb>();
         else if (type == "plate") fx = std::make_unique<PlateReverb>();
+        else if (type == "steelplate") fx = std::make_unique<SteelPlate>();
         else if (type == "room") fx = std::make_unique<RoomReverb>();
         else if (type == "sat") fx = std::make_unique<Saturator>();
         else if (type == "dyndelay") fx = std::make_unique<DynDelay>();
