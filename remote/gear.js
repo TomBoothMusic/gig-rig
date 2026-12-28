@@ -1100,7 +1100,9 @@ const FACES =
                    BOX ('faders', SL ('bass', 'Bass', VOICE (1)), SL ('mid', 'Mid', VOICE (2)), SL ('xover', 'Cross', VOICE (3))),
                    BOX ('faders', SL ('treble', 'Treble', VOICE (4)), SL ('depth', 'Depth'), SL ('predelay', 'Pre-Dly'))],
                   [K ('reverb', 'M', 'Mix'), K ('diff', 'S', 'Diff'), K ('mod', 'S', 'Mode Enh'), K ('lowcut', 'S', 'HPF'), K ('width', 'S', 'Width'),
-                   K ('decayopt', 'S', 'Decay Opt', { w: 'lit' }), K ('vintage', 'S', 'Vintage', { w: 'lit' }), K ('freeze', 'S', 'Freeze', { w: 'lit' })]] },
+                   K ('decayopt', 'S', 'Decay Opt', { w: 'lit' }), K ('vintage', 'S', 'Vintage', { w: 'lit' }), K ('freeze', 'S', 'Freeze', { w: 'lit' })]],
+                   // Not on the unit (28 Dec 2026, Tom's front, back and room reverbs): early reflections and tail apart, on the plain strip.
+                   add: [K ('split', 'S', 'E/L', { w: 'lit' }), K ('early', 'M', 'Early')] },
     // The fuller reverb and delay (18 Dec 2026): two dark studio units, for the mixer's effect slots and any chain.
     hall: { kind: 'rack', cls: 'f-hall', knob: 'grey', title: 'HALL', sub: 'studio reverb', m: { k: 'rack', n: ['decay', 'reverb'], win: 'lcd' },
             lay: [[COL (TITLE, K ('space', 'M', 'Space', { w: 'lcd' }), PWR ('in')),
