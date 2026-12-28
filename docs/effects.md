@@ -292,7 +292,7 @@ in the Effects tab too. None adds delay.
 |---|---|---|---|
 | `la2a` | `src/effects/la2a/` | LA-2A style optical leveller: slow, programme-dependent release | `reduction`, `gain`, `mode` (Compress, Limit), `listencut` |
 | `warmth` | `src/effects/warmth/` | Valve-desk colour with the loudness held steady as Drive rises | `drive`, `colour`, `level`, `mix` |
-| `enhancer` | `src/effects/enhancer/` | Source enhancer in the style of the Portico 5045: turns a microphone down by a set depth between phrases, never shut | `threshold`, `depth`, `time` (A to F), `mode` (RMS, Peak) |
+| `enhancer` | `src/effects/enhancer/` | Source enhancer made as the well-known live rack unit from its manual (see "The source enhancer, from the manual"): turns a microphone down by a set depth between phrases, never shut | `threshold`, `depth`, `time` (A to F), `mode` (RMS, Peak), `listen` |
 | `tape` | `src/effects/tape/` | Tape machine: soft squeeze on peaks, head bump, softer top | `drive`, `speed` (7.5, 15, 30), `level` |
 | `sat` | `src/effects/sat/` | The saturator: seven kinds of analog saturation on up to three bands (see "The saturator") | `bands`, `xlo`, `xhi`, `punish`, `auto`, `level`, then per band `bNtype`, `bNflav`, `bNdrive`, `bNtone`, `bNlow`, `bNthump`, `bNhigh`, `bNsteep`, `bNdyn`, `bNmix`, `bNout` |
 | `buscomp` | `src/effects/buscomp/` | The desk's bus compressor, from its circuit (see "The four compressors against their originals") | `threshold`, `ratio`, `attack`, `release`, `makeup`, `listencut`, `mix` |
@@ -1770,6 +1770,39 @@ band's own Drive, Tone, Dynamics, Mix and Level; Low Cut and Tone before the dri
 Thump, Punish and Auto; Dyn and the drive meter. The Tube and Solid flavours follow one manual's descriptions of its
 styles (a tape preamp, two transistor desk channels, a triode and a pentode valve). Master Soft's curve is the
 "spiral" of the open-source (MIT) Airwindows saturators.
+
+## The source enhancer, from the manual (28 December 2026)
+
+Tom, 28 Dec 2026, looking at its face: "How well was this effect emulated? We went pretty in depth from memory." The answer
+was: right controls and look, but the timing, the knob scales and the Active lamp were guesses. Reworked the same day from
+the unit's operations manual (Rev C2, on the maker's site) and its specification page, and the licensed digital desk copy's
+manual page (the same time table). No maker's name in the repository.
+
+- **Time Constant** (`time`, A to F) is now the detector's own time, from the specification. RMS: attack and release
+  50 ms, 100 ms, 200 ms, 750 ms, 1.5 s, 3 s (a true average of the power over that time, up and down alike). Peak: attack
+  20 ms fixed, release 20 ms, 200 ms, 1 s, 2 s, 5 s, 30 s. The turn-down follows the detector with no smoothing of its own:
+  no hold and no quick opening (the build before opened in 4 ms, held 60 ms and closed in 80 ms to 2.5 s in both modes).
+  So a slow RMS setting fades the start of a phrase in as well as the end out, which is what the manual warns about
+  ("choose the time constant that doesn't soften the beginnings and endings of phrases"). **Our reading**: the
+  specification gives the times without saying whether they are the detector's or the gain's; equal attack and release in
+  RMS and a fixed attack in Peak are a detector's signature, so that is how it is built. If Tom hears it fade words in too
+  much, B or Peak is the unit's own answer.
+- **Threshold** (`threshold`) is the unit's knob, printed -18 to +12 dBu (the specification says -20 to +10; the panel
+  wins, it is what the knob reads). Kept in dBFS as saved acts have it, -42 to -12 dBFS, with **0 dBFS read as +24 dBu**
+  (our assumption: a digital desk's usual line-up). A saved Threshold outside that range is held at its end (the old knob
+  ran -70 to 0). `ParamInfo::say` words it in dBu.
+- **Depth** (`depth`) 0 to 20 dB as before, worded 0 to -20 dB as the panel prints it.
+- **Active** is lit while the detector reads over Threshold (`Effect::hasLamp`, `setLamp`, `lampLit`; live `mix.lamp`
+  and `fxl`; the face's green lamp, `X ('act')`). Before it only showed the effect was in, so the manual's set-up (lit on
+  words, dark between) could not be followed.
+- **SC Filter** (`listen`, ours, on the strip under the face, **off to start**): the old listening filter (150 Hz high pass,
+  5 kHz low pass) as a choice. The unit's block diagram has none, so off is the unit.
+- **Still ours, because nothing is published**: the curve under Threshold (2 dB down for every dB under, a 6 dB soft knee,
+  held at Depth). The block diagram shows the plain path and a VCA path meeting at a mix amp, so the real one may blend
+  rather than turn down; that would sound the same at full Depth and differ only on the knee. The unit's transformer colour
+  is left out (it sits on a desk channel that has its own).
+- Checks (`sourceEnhancerChecks`): the four of before, the panel's scales, each mode's times to 15% (RMS A and D, Peak A
+  and C), how a phrase opens at RMS A, RMS F and Peak F, the lamp, and SC Filter on and off.
 
 ## The two studio equalisers (28 December 2026)
 

@@ -99,6 +99,10 @@ public:
         (0 = none, negative = turned down). Written by the audio thread, read by the screen. */
     virtual bool hasMeter() const noexcept                  { return false; }
     float meterValue() const noexcept                       { return meter.load (std::memory_order_relaxed); }
+    /** A lamp the sound lights (the source enhancer's Active: lit while the sound is over its Threshold). False for an
+        effect with none. Written by the audio thread, read by the screen. */
+    virtual bool hasLamp() const noexcept                   { return false; }
+    bool lampLit() const noexcept                           { return lamp.load (std::memory_order_relaxed); }
 
     /** True for effects meant to make sound on their own (a tail, a tone). */
     virtual bool makesSoundFromSilence() const noexcept     { return false; }
@@ -209,6 +213,8 @@ protected:
 
     /** Audio thread: sets what meterValue() reads. */
     void setMeter (float v) noexcept                        { meter.store (v, std::memory_order_relaxed); }
+    /** Audio thread: sets what lampLit() reads. */
+    void setLamp (bool lit) noexcept                        { lamp.store (lit, std::memory_order_relaxed); }
 
 private:
     struct Smooth
@@ -218,6 +224,7 @@ private:
     };
 
     std::atomic<float> meter { 0.0f };
+    std::atomic<bool> lamp { false };
     std::atomic<double> tempoBpm { 0.0 };
     std::vector<ParamInfo> infos;
     std::unique_ptr<std::atomic<float>[]> targets;

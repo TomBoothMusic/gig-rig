@@ -519,15 +519,14 @@ each (`BlockLaps::mixFxTimed`).
 All four start switched off, and all are in the Effects tab's list too (under **Studio**), so
 they can go in an effects chain as well.
 
-- **Enhancer** (every channel, after the gate): a source enhancer in the style of the Rupert
-  Neve Portico 5045, the gentle alternative to a gate on a voice. While you sing the channel
-  is untouched; between phrases it is turned down by **Depth** (a few dB), never shut, so
-  spill and feedback in the gaps drop and no word is cut. Set **Threshold** just under your
-  quietest singing. **Time** (A fastest to F slowest) is how slowly it closes, and it opens
-  again within a few thousandths of a second. It listens to the voice's part of the sound,
-  so a kick or a cymbal near the microphone opens it less than a voice does. **Listens to**
-  chooses RMS (loudness, the usual) or Peak. The amber bar does not include it; its own
-  turn-down shows in the report.
+- **Enhancer** (every channel, after the gate): a source enhancer made as the
+  well-known live source enhancer rack unit from its manual (28 December 2026), the gentle alternative to a gate on a voice. While you sing the
+  channel is untouched; between phrases it is turned down by **Depth** (0 to -20 dB), never shut, so spill and feedback
+  in the gaps drop. Set **Threshold** (-18 to +12 dBu, as on the unit) so the green **Active** lamp is lit on words and dark
+  between them. **Time Constant** (A fastest to F slowest) is how fast it follows the voice, up and down alike in RMS; **RMS / Peak**
+  lit (Peak) opens in 20 ms whatever the Time Constant. **SC Filter** on the strip under it (ours, off to start) makes it
+  listen only to the voice's part of the sound, so a kick near the microphone opens it less. The amber bar does not include
+  it; its own turn-down shows in the report. `docs/effects.md`, "The source enhancer, from the manual".
 - **Warmth** (every channel, before the EQ): a touch of valve-desk colour. **Drive** adds the
   harmonics, **Colour** leans it dark or bright, **Level** trims, and **Mix** blends the
   untouched sound back in. The loudness stays about where it was as Drive goes up.

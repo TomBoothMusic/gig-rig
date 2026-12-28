@@ -43,6 +43,17 @@ squeezed onto the copy's panel. It sits as a plain knob on a dark strip under th
 | **Out** (strip) | Ours: an output trim. |
 | **Curve**, **Console**, **Program** | The three kinds of EQ a channel's EQ place can hold (`docs/mixer.md`, "Three kinds of channel EQ"). |
 
+**The source enhancer** (28 Dec 2026, from the unit's manual; `docs/effects.md`, "The source enhancer, from the manual"):
+
+| On the face | Means |
+| --- | --- |
+| **Threshold** | Printed -18 to +12, in dBu as on the unit (-3 at twelve o'clock). We read 0 dBFS as +24 dBu, so -18 dBu is -42 dBFS. Under it the channel is turned down. |
+| **Depth** | Printed 0 to -20: how far it turns the channel down under Threshold (-10 at twelve o'clock). 0 does nothing. |
+| **Time Constant** | A to F, fast to slow: the detector's own time, as the unit's specification gives it (RMS: 50 ms, 100 ms, 200 ms, 750 ms, 1.5 s, 3 s, up and down alike; Peak: up in 20 ms, down in 20 ms, 200 ms, 1 s, 2 s, 5 s, 30 s). |
+| **RMS / Peak** | The unit's lit button: RMS (out) listens to the average, Peak (lit) to the sharpest sounds and opens faster. |
+| **Active** | The green lamp: lit while the sound is over Threshold. Set Threshold so it is lit on words and dark between them. |
+| **SC Filter** (strip) | Ours: the detector hears only the voice's part of the sound (about 150 Hz to 5 kHz), so a kick by the microphone opens it less. Off, as on the unit. |
+
 ## Words used everywhere
 
 | Label | Means |
@@ -73,7 +84,7 @@ squeezed onto the copy's panel. It sits as a plain knob on a dark strip under th
 | **DI**, **AMP**, **DRY** | On the pedalboard, the two lanes of a split (27 Dec 2026): **DI** is the side from Split to Amp side, **AMP** the side from Amp side to Join, **DRY** the sound as it reached Split when there is no Amp side. A lane drawn faint, its wire dashed, is not heard (Join off, or Blend at the other end). |
 | **SPLIT**, **JOIN** | The fork and the blend at each end of a split on the pedalboard; **JOIN** shows DI and AMP as the share of each in the blend. On Join's page, the **DI** and **AMP** marks are the two ends of **Blend**. |
 | **Gain**, **Master**, **Drive**, **Level**, **Volume** | The amp's two settings (Input and Output) as each capture's gear names them: a bass head's Gain and Master, a DI box's Drive and Level, a flip-top's Volume and Master, a combo's Volume and Master. Only the words change. |
-| **Detect** | What the source enhancer measures: RMS or peak. Was "Listens to". |
+| **Detect** | What the source enhancer measured: RMS or peak. Was "Listens to"; since 28 Dec 2026 the face says **RMS / Peak**, as the unit. |
 | **Fdbk** | Feedback of a delay. Was "Repeats". |
 | **Sync**, **Div** | A delay follows the tempo, and the note value it plays. Was "Follow tempo" and "Note value". |
 | **Glide** | How long the wah or whammy takes to travel heel to toe. Was "Sweep time" and "Bend time". |
@@ -133,7 +144,7 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Peak Reduction** | On the levelling amplifier: how hard it compresses. |
 | **Meter: GR, OFF** | The peak limiter's in/out switch, as that unit has it: GR is in (the meter shows gain reduction), OFF is out. |
 | **Engage** | The source enhancer's in/out button. |
-| **Time Constant** | The source enhancer's Time, as a stepped switch (A to F, fast to slow). |
+| **Time Constant** | The source enhancer's Time, as a stepped switch (A to F, fast to slow): the unit's own times since 28 Dec 2026 (above). |
 | **SC HPF** | On the strip under three compressors (peak limiter, levelling amplifier, channel compressor): their side-chain high-pass. Bass below it does not make it compress. Fully down is Off. |
 | **HPF** (bus compressor) | The same side-chain high-pass, on the bus compressor's face under its original's own word: that unit has it on its panel. |
 | **Below**, **Above** | The channel compressor's two lamps under the word Threshold: Above lights while it is turning the sound down. |
@@ -154,7 +165,7 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Mixer**, **Dwell** | The spring reverb's mix, and how hard the springs are driven. |
 | **CHECK** | The lamp on a compact pedal: lit when it is on. |
 | **Compression**, **Output Gain** | The mixer compressor's ratio and make-up gain, as that unit prints them. **Make Up** on the bus compressor is the same thing. |
-| **Active** | The source enhancer's lamp: lit when it is in. |
+| **Active** | The source enhancer's green lamp: lit while the sound is over Threshold (until 28 Dec 2026 it only showed the effect was in). |
 | **LF**, **LMF**, **HMF**, **HF** tags with **dB** and **Hz** knobs | The Channel EQ's four bands, each with its boost or cut, and for the two middle bands where it sits. |
 | **← OUTPUT**, **INPUT ←** | Printed on a compact pedal as on the real ones: only decoration. |
 | **0 to 100** round a knob | The levelling amplifier's printed scale. It is only a scale: the figure under the knob is the real setting. |

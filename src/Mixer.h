@@ -712,6 +712,8 @@ public:
     float channelCompDb (int c) const;
     /** One compressor's own figure (k = stripComp, stripInsert or stripOpto; outComp or outBus), in dB down, 0 or more. */
     float channelBlockDb (int c, int k) const;
+    /** A strip block's lamp that the sound lights (the source enhancer's Active), false while the block is off. */
+    bool channelBlockLamp (int c, int k) const;
     float outputBlockDb (int o, int k) const;
     /** Dynamic EQ on the screens (second round, 18 Dec 2026, Tom: "a visual line to show what it's doing"): how far each of
         the six bells of one EQ has been moved from its Gain by its dynamics just now, in dB. `at`: 0 a channel's EQ, 1 an
