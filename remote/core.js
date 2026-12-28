@@ -1028,6 +1028,10 @@ function frame()
                                    onclick: () => GR.send ({ op: 'mix.foh', key: 'mute', value: false }).then (() => GR.render()) }, 'FOH MUTED');
     // Hear (live "hear", 28 Dec 2026): an amber chip on every screen while the main speakers play the recording mix in place of
     // the main mix. It is a switch for a listen at home, and nothing but the Record screen's own page said it was on. A tap puts the main mix back.
+    // Studio (live "studio", 28 Dec 2026): amber on every screen while OUT 1 and 2 play the recording mix in place of what the venue
+    // puts there (the Remix window and the master player switch it on). A tap puts the venue's outputs back.
+    const studio = h ('button', { class: 'tag warn-chip hear-rec', hidden: true, title: 'OUT 1 and 2 are playing the recording mix at the Speakers level (Studio). Tap to put the venue\'s outputs back.',
+                                  onclick: () => GR.send ({ op: 'rec.set', key: 'studio', value: false }).then (() => GR.render()) }, 'STUDIO \u00b7 OUT 1+2');
     const hearRec = h ('button', { class: 'tag warn-chip hear-rec', hidden: true, title: 'The main speakers are playing the recording mix, not the main mix (Hear, on the Record screen). Tap to put the main mix back.',
                                    onclick: () => GR.send ({ op: 'rec.set', key: 'hear', value: false }).then (() => GR.render()) }, 'REC MIX ON MAIN');
     // Gig mode (18 Dec 2026): a quiet chip on every screen while set-ups cannot be changed. A tap opens the Rig screen, where it is switched.
@@ -1041,7 +1045,7 @@ function frame()
     app.replaceChildren (
         h ('header', { class: 'top' },
             h ('div', { class: 'top-left' }, dot, song),
-            h ('div', { class: 'top-right' }, howl, inMute, fohMute, hearRec, warn, gig, adjRead, tempo, beat, bat, dim, clock, GR.demo ? h ('button', { class: 'tag demo' + (GR.offline ? ' offline' : ''), onclick: () => GR.go ('rig') }, 'DEMO') : null)),
+            h ('div', { class: 'top-right' }, howl, inMute, fohMute, hearRec, studio, warn, gig, adjRead, tempo, beat, bat, dim, clock, GR.demo ? h ('button', { class: 'tag demo' + (GR.offline ? ' offline' : ''), onclick: () => GR.go ('rig') }, 'DEMO') : null)),
         h ('div', { id: 'banner', class: 'banner', hidden: true }),
         h ('main', { id: 'main' }),
         h ('nav', { class: 'tabs', 'aria-label': 'Screens' }, tabs.filter ((t) => ! (GR.board && t.id === 'book')).map ((t) =>
@@ -1050,7 +1054,7 @@ function frame()
         h ('div', { id: 'sheets' }),
         h ('div', { id: 'toast', class: 'toast', role: 'status' }));
 
-    liveHead = { beat, tempo, song, dot, beats: 0, clock, warn, inMute, fohMute, hearRec, howl, gig, warnText: '', warnLevel: 0, dim, dimWord: '', bat, batLevel: 0 };
+    liveHead = { beat, tempo, song, dot, beats: 0, clock, warn, inMute, fohMute, hearRec, studio, howl, gig, warnText: '', warnLevel: 0, dim, dimWord: '', bat, batLevel: 0 };
 }
 
 // A screen's own pages (a switch, a strip, an effect, a recording) live in these. A tap on a screen's tile or button opens
@@ -1306,79 +1310,321 @@ GR.drawBye = (l) =>
 document.addEventListener ('focusout', () => { setTimeout (() => { if (renderOwed) GR.render(); }, 50); });
 window.addEventListener ('pointerup', () => { setTimeout (() => { if (renderOwed && GR.dragging === 0) GR.render(); }, 80); });
 
-// ---- the soundcheck controls (18 Dec 2026, Tom: "a hovering widget ... play, pause, next"; docs/recording.md, "The soundcheck controls") ----
-// A small panel that floats over every screen while a virtual soundcheck plays or is paused, so the EQ (even popped out full screen)
-// stays open beside it. Dragged by its top line to anywhere; the place is remembered on this screen. What each button does is the
-// rig's (src/SoundcheckDeck.h): this only draws and sends check.* orders. The song line opens the recording's songs to pick one.
-let checkDeckUi = null;
-function drawCheckDeck (c)
+// ---- the player bar (28 Dec 2026, Tom: "a little player, it takes up just a very small part of the screen down the bottom ...
+// I could literally use it like a DAW"; docs/recording.md, "The player bar") ----
+// One thin bar under every screen while a virtual soundcheck plays or is paused, or a recording is open in the master player, so the
+// mixer, the EQ and the recording mix's meters stay in view above it. It took the place of the floating soundcheck panel of 18 Dec.
+// Two kinds, told apart by colour and title:
+//   SOUNDCHECK (red): the raw files through the whole rig, loops built again. The timeline is the recording's songs; a tap goes to the
+//     start of one (never the middle: src/SoundcheckDeck.h says why). Rec plays it once from the top and records it as a new recording.
+//   MASTER (amber): the recording mix from before its mastering chain (src/MasterPlayer.h). A tap on the timeline goes there, a drag
+//     marks a section that goes round and round, and Rec writes a new master of the section or the whole recording.
+// What each button does is the rig's: this only draws and sends check.* and master.* orders.
+let barUi = null;
+const barClock = (sec) =>
 {
-    const show = !! (c && (c.on || c.paused));
-    if (! show) { if (checkDeckUi) checkDeckUi.el.hidden = true; return; }
+    sec = Math.max (0, Math.floor (sec || 0));
+    const hr = Math.floor (sec / 3600), m = Math.floor ((sec % 3600) / 60), x = String (sec % 60).padStart (2, '0');
+    return hr ? hr + ':' + String (m).padStart (2, '0') + ':' + x : m + ':' + x;
+};
 
-    if (! checkDeckUi)
+/** Keep or Discard (Tom, 28 Dec 2026: "I might end up stopping recording halfway through because I messed something up"):
+    a pop-up when a re-recording or a master stops. Discard deletes it; Keep leaves it (and goes on, where there is a next step). */
+GR.keepOrDiscard = (name, what, onKeep, onDiscard) =>
+{
+    GR.openSheet ({
+        small: true,
+        title: 'Keep it?',
+        build: (close) => [
+            h ('p', { class: 'ask-text', text: what + ' ' + name }),
+            h ('div', { class: 'row end' },
+                h ('button', { class: 'btn danger', onclick: () => { close(); onDiscard(); } }, 'Discard'),
+                h ('button', { class: 'btn primary', onclick: () => { close(); if (onKeep) onKeep(); } }, onKeep ? 'Keep, then master' : 'Keep')),
+        ],
+    });
+};
+
+/** A soundcheck's Rec (28 Dec 2026): this song or the whole recording, with stems or not; a new recording each time. */
+GR.recordSoundcheck = (c) =>
+{
+    const songs = c.songs || [], at = c.at || 0, here = songs[at];
+    GR.openSheet ({
+        small: true,
+        title: 'Record again',
+        build: (close) =>
+        {
+            const stems = GR.ui.recStems === true;
+            const go = (song) => { close(); GR.send ({ op: 'check.rec', name: c.name, stems, song }, true); };
+            return [
+                h ('p', { class: 'ask-text', text: 'Plays from the start of the song through the mix as it is now and records a new recording. The old one is not changed.' }),
+                h ('div', { class: 'choices' },
+                    songs.length > 1 ? h ('button', { class: 'choice', onclick: () => go (at) }, h ('b', { text: 'This song' }), h ('small', { text: (at + 1) + '. ' + ((here && here.song) || 'Start') })) : null,
+                    h ('button', { class: 'choice', onclick: () => go (-1) }, h ('b', { text: 'Whole recording' }), h ('small', { text: barClock (c.len || 0) })),
+                    h ('button', { class: 'choice' + (stems ? ' on' : ''), 'aria-pressed': stems ? 'true' : 'false', onclick: () => { GR.ui.recStems = ! stems; GR.renderSheets(); } },
+                        h ('b', { text: stems ? 'Stems: on' : 'Stems: off' }), h ('small', { text: 'A file per channel and effect too.' }))),
+                h ('div', { class: 'row end' }, h ('button', { class: 'btn', onclick: close }, 'Cancel')),
+            ];
+        },
+    });
+};
+
+function drawPlayerBar (l)
+{
+    const c = (l && l.check) || {}, m = (l && l.master) || {};
+    const kind = m.on ? 'master' : (c.on || c.paused) ? 'check' : '';
+
+    // A soundcheck's Rec has stopped: keep the new recording or throw it away (Tom, 28 Dec 2026). Asked once on each screen;
+    // the first answer settles it for all. Keep goes straight on to mastering it.
+    if (c.made && c.made !== GR.madeAsked)
+    {
+        GR.madeAsked = c.made;
+        GR.keepOrDiscard (c.made, 'The new recording has stopped.',
+            () => GR.send ({ op: 'check.keep' }, true).then (() => GR.send ({ op: 'check.stop' }, true)).then (() => GR.send ({ op: 'master.open', name: c.made }, true))
+                      .then ((r) => { if (r && r.ok) { GR.ui.recPage = { kind: 'mix' }; GR.go ('record'); } else GR.render(); }),
+            () => GR.send ({ op: 'check.discard' }).then (() => GR.render()));
+    }
+    if (! c.made) GR.madeAsked = '';
+    const app = document.getElementById ('app');
+    document.documentElement.classList.toggle ('has-bar', !! kind);
+
+    if (! kind) { if (barUi) barUi.el.hidden = true; return; }
+
+    if (! barUi || ! barUi.el.isConnected)
     {
         const send = (o) => GR.send (o, true);
-        const btn = (text, label, onclick, cls) => h ('button', { class: 'deck-btn' + (cls ? ' ' + cls : ''), 'aria-label': label, title: label, onclick }, text);
-        const grip = h ('div', { class: 'deck-grip' }, h ('span', { class: 'deck-title', text: 'Soundcheck' }),
-            btn ('\u2715', 'Stop the soundcheck', () => send ({ op: 'check.stop' }), 'deck-stop'));
-        const song = h ('button', { class: 'deck-song', onclick: () => { checkDeckUi.open = ! checkDeckUi.open; checkDeckUi.songsKey = ''; drawCheckDeck (GR.live && GR.live.check); } });
-        const time = h ('span', { class: 'deck-time' });
-        const list = h ('div', { class: 'deck-list', hidden: true });
-        const play = btn ('\u25b6', 'Play', () => send ({ op: checkDeckUi.paused ? 'check.play' : 'check.pause' }), 'deck-play');
-        const rpt = btn ('Rpt', 'Repeat this song', () => send ({ op: 'check.repeat', on: ! checkDeckUi.repeat }), 'deck-rpt');
-        const el = h ('div', { id: 'checkdeck', class: 'check-deck', role: 'group', 'aria-label': 'Soundcheck controls' },
-            grip, h ('div', { class: 'deck-line' }, song, time), list,
-            h ('div', { class: 'deck-row' }, btn ('\u23ee', 'Previous song', () => send ({ op: 'check.prev' })), play, btn ('\u23ed', 'Next song', () => send ({ op: 'check.next' })), rpt));
-        checkDeckUi = { el, song, time, list, play, rpt, open: false, songsKey: '', paused: false, repeat: false };
-        document.body.append (el);
+        const btn = (text, label, onclick, cls) => h ('button', { class: 'bar-btn' + (cls ? ' ' + cls : ''), 'aria-label': label, title: label, onclick }, text);
+        const ui = {};
+        // The title opens the window that goes with it: Remix for a soundcheck, the mastering screen for the master player.
+        ui.title = h ('button', { class: 'bar-kind', title: 'Open its window', onclick: () => { GR.ui.recPage = { kind: ui.kind === 'master' ? 'mix' : 'remix' }; GR.go ('record'); } });
+        ui.name = h ('button', { class: 'bar-name', onclick: () => { if (ui.kind === 'check') { ui.open = ! ui.open; ui.listKey = ''; drawPlayerBar (GR.live); } } });
+        ui.time = h ('span', { class: 'bar-time' });
+        ui.close = btn ('\u2715', 'Stop', () => send (ui.kind === 'master' ? { op: 'master.close' } : { op: 'check.stop' })
+            .then (() => { if ((GR.live.studio || {}).on) send ({ op: 'rec.set', key: 'studio', value: false }); }), 'bar-close');
+        // Back: the start of this song; again within three seconds of it, the song before. Top: the very start of the recording.
+        ui.back = btn ('\u23ee', 'Back to the start of this song (again: the song before)', () =>
+        {
+            if (ui.kind !== 'master') { send ({ op: 'check.prev' }); return; }
+            const songs = ui.songs || [], pos = ui.m.pos || 0;
+            let n = -1;
+            songs.forEach ((x, i) => { if (pos >= x.t) n = i; });
+            if (n > 0 && pos - songs[n].t < 3) n--;
+            send ({ op: 'master.seek', t: n >= 0 ? songs[n].t : 0 });
+        });
+        ui.top = btn ('Top', 'The very start of the recording', () => send (ui.kind === 'master' ? { op: 'master.seek', t: 0 } : { op: 'check.song', n: 0 }), 'bar-word');
+        ui.play = btn ('\u25b6', 'Play', () => ui.kind === 'master' ? send ({ op: ui.m.play ? 'master.pause' : 'master.play' }) : send ({ op: ui.c.paused ? 'check.play' : 'check.pause' }), 'bar-play');
+        ui.next = btn ('\u23ed', 'Next song', () => send ({ op: 'check.next' }));
+        ui.loop = btn ('Loop', 'Loop', () => ui.kind === 'master'
+            ? (ui.m.b > ui.m.a ? send ({ op: 'master.loop', on: ! ui.m.loop }) : GR.toast ('Drag along the timeline to mark a section first.'))
+            : send ({ op: 'check.repeat', on: ! ui.c.repeat }), 'bar-word');
+        ui.clear = btn ('Clr', 'Clear the section', () => send ({ op: 'master.section', a: 0, b: 0 }), 'bar-word');
+        ui.rec = btn ('\u25cf Rec', 'Record', () =>
+        {
+            if (ui.kind === 'master')
+            {
+                if (ui.m.rec) { send ({ op: 'master.stop' }); return; }
+                const part = ui.m.b > ui.m.a, len = part ? ui.m.b - ui.m.a : ui.m.len;
+                GR.ask ('Write a new master of ' + (part ? 'the section' : 'the whole recording') + '? It plays through as it is written (' + barClock (len) + '). The recording itself is not changed.', 'Rec', () => send ({ op: 'master.rec' }));
+            }
+            else if (ui.c.rec) send ({ op: 'check.stop' });
+            else GR.recordSoundcheck (ui.c);
+        }, 'bar-rec');
+        ui.canvas = h ('canvas', { class: 'bar-line', 'aria-label': 'Timeline' });
+        ui.list = h ('div', { class: 'bar-list', hidden: true });
+        ui.el = h ('div', { id: 'playerbar', class: 'player-bar', role: 'group', 'aria-label': 'Player' },
+            h ('div', { class: 'bar-head' }, ui.title, ui.name),
+            h ('div', { class: 'bar-btns' }, ui.top, ui.back, ui.play, ui.next, ui.loop, ui.clear, ui.rec),
+            h ('div', { class: 'bar-track' }, ui.canvas, ui.time), ui.close, ui.list);
+        ui.peaks = []; ui.songs = []; ui.peakName = ''; ui.drag = null; ui.open = false; ui.listKey = '';
+        (app || document.body).append (ui.el);
+        barUi = ui;
 
-        // Dragged by its top line; kept inside the screen; the place remembered on this screen only.
-        const place = (x, y) =>
+        // The timeline: a tap goes there (a soundcheck: to the start of that song); on the master, a drag marks a section.
+        const timeAt = (ev) => { const r = ui.canvas.getBoundingClientRect(); return GR.clamp ((ev.clientX - r.left) / Math.max (1, r.width), 0, 1) * (ui.len || 0); };
+        ui.canvas.addEventListener ('pointerdown', (ev) =>
         {
-            const w = el.offsetWidth || 220, hgt = el.offsetHeight || 120;
-            x = GR.clamp (x, 0, Math.max (0, window.innerWidth - w)); y = GR.clamp (y, 0, Math.max (0, window.innerHeight - hgt));
-            el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = 'auto'; el.style.bottom = 'auto';
-            return [x, y];
-        };
-        const kept = GR.recall ('deckAt', null);
-        if (kept && kept.length === 2) requestAnimationFrame (() => place (kept[0], kept[1]));
-        let from = null;
-        grip.addEventListener ('pointerdown', (ev) =>
-        {
-            if (ev.target.closest ('button')) return;
-            const r = el.getBoundingClientRect();
-            from = [ev.clientX - r.left, ev.clientY - r.top];
-            grip.setPointerCapture (ev.pointerId);
+            ui.drag = { x: ev.clientX, from: timeAt (ev), to: timeAt (ev), moved: false };
+            ui.canvas.setPointerCapture (ev.pointerId);
             ev.preventDefault();
         });
-        grip.addEventListener ('pointermove', (ev) => { if (from) place (ev.clientX - from[0], ev.clientY - from[1]); });
-        const drop = () => { if (! from) return; from = null; const r = el.getBoundingClientRect(); GR.remember ('deckAt', place (r.left, r.top)); };
-        grip.addEventListener ('pointerup', drop);
-        grip.addEventListener ('pointercancel', drop);
+        ui.canvas.addEventListener ('pointermove', (ev) =>
+        {
+            if (! ui.drag) return;
+            ui.drag.to = timeAt (ev);
+            if (Math.abs (ev.clientX - ui.drag.x) > 8 && ui.kind === 'master' && ! ui.m.rec) ui.drag.moved = true;
+            paintBar();
+        });
+        const up = (ev) =>
+        {
+            const d = ui.drag; ui.drag = null;
+            if (! d || ev.type === 'pointercancel') { paintBar(); return; }
+            if (ui.kind === 'master')
+            {
+                if (ui.m.rec) return;
+                if (d.moved) send ({ op: 'master.section', a: Math.min (d.from, d.to), b: Math.max (d.from, d.to) }).then (() => send ({ op: 'master.loop', on: true }));
+                else send ({ op: 'master.seek', t: d.to });
+            }
+            else
+            {
+                const songs = ui.c.songs || [];
+                let n = 0;
+                songs.forEach ((x, i) => { if (d.to >= x.t) n = i; });
+                if (songs.length) send ({ op: 'check.song', n });
+            }
+        };
+        ui.canvas.addEventListener ('pointerup', up);
+        ui.canvas.addEventListener ('pointercancel', up);
     }
 
-    checkDeckUi.el.hidden = false;
-    checkDeckUi.paused = !! c.paused;
-    checkDeckUi.repeat = !! c.repeat;
-    const songs = c.songs || [], at = c.at || 0, here = songs[at];
-    const clock = (sec) => Math.floor (sec / 60) + ':' + String (Math.floor (sec % 60)).padStart (2, '0');
-    checkDeckUi.song.textContent = (songs.length > 1 ? (at + 1) + '/' + songs.length + ' ' : '') + (here && here.song ? here.song : c.name);
-    checkDeckUi.time.textContent = clock (c.pos || 0) + ' / ' + clock (c.len || 0);
-    checkDeckUi.play.textContent = c.paused ? '\u25b6' : '\u275a\u275a';
-    checkDeckUi.play.setAttribute ('aria-label', c.paused ? 'Play' : 'Pause');
-    checkDeckUi.play.classList.toggle ('on', ! c.paused);
-    checkDeckUi.rpt.classList.toggle ('on', !! c.repeat);
-    checkDeckUi.el.classList.toggle ('paused', !! c.paused);
+    const ui = barUi;
+    ui.el.hidden = false;
+    ui.kind = kind; ui.c = c; ui.m = m;
+    ui.el.className = 'player-bar ' + kind + (kind === 'master' ? (m.rec ? ' recording' : '') : (c.rec ? ' recording' : '') + (c.paused ? ' paused' : ''));
 
-    const key = checkDeckUi.open + JSON.stringify (songs) + at;
-    if (key !== checkDeckUi.songsKey)
+    const playing = kind === 'master' ? !! m.play : ! c.paused;
+    ui.play.textContent = playing ? '\u275a\u275a' : '\u25b6';
+    ui.play.setAttribute ('aria-label', playing ? 'Pause' : 'Play');
+    ui.play.classList.toggle ('on', playing);
+    ui.next.hidden = kind === 'master';
+    ui.clear.hidden = kind !== 'master' || ! (m.b > m.a);
+    ui.loop.textContent = kind === 'master' ? 'Loop' : 'Rpt';
+    ui.loop.classList.toggle ('on', kind === 'master' ? !! m.loop : !! c.repeat);
+    const recNow = kind === 'master' ? !! m.rec : !! c.rec;
+    ui.rec.textContent = recNow ? '\u25a0 ' + (kind === 'master' ? Math.round ((m.done || 0) * 100) + '%' : 'Rec') : '\u25cf Rec';
+    ui.rec.classList.toggle ('on', recNow);
+    ui.title.textContent = kind === 'master' ? (m.rec ? 'MASTERING' : 'MASTER') : (c.rec ? 'RE-RECORD' : 'SOUNDCHECK');
+
+    if (kind === 'master')
     {
-        checkDeckUi.songsKey = key;
-        checkDeckUi.list.hidden = ! checkDeckUi.open || songs.length < 2;
-        checkDeckUi.list.replaceChildren (...(checkDeckUi.open ? songs.map ((x, i) => h ('button', { class: 'deck-pick' + (i === at ? ' on' : ''),
-            onclick: () => { checkDeckUi.open = false; GR.send ({ op: 'check.song', n: i }, true); } }, (i + 1) + '. ' + (x.song || 'Start') + ' \u00b7 ' + clock (x.t))) : []));
+        ui.len = m.len || 0;
+        ui.pos = m.pos || 0;
+        ui.name.textContent = m.name || '';
+        // The picture and the songs, asked for once for each recording opened (again until the rig has read the whole file).
+        if (ui.peakName !== m.name || (! ui.peaks.length && m.peaks && ! ui.asking))
+        {
+            ui.peakName = m.name; ui.peaks = []; ui.songs = []; ui.asking = true;
+            GR.send ({ op: 'master.peaks' }, true).then ((r) =>
+            {
+                ui.asking = false;
+                const got = (r && r.master) || {};
+                if (got.ready) { ui.peaks = got.peaks || []; ui.songs = got.songs || []; paintBar(); }
+            });
+        }
+        // A master written: say so once, with its name.
+        if (ui.saidFile !== undefined && m.file && m.file !== ui.saidFile && ! m.rec)
+            GR.keepOrDiscard (m.file, /cut short/.test (m.file) ? 'Stopped early.' : 'The master is written.', null, () => GR.send ({ op: 'master.discard' }));
+        if (! m.rec) ui.saidFile = m.file || '';
     }
+    else
+    {
+        ui.len = c.len || 0;
+        ui.pos = c.pos || 0;
+        ui.songs = c.songs || [];
+        ui.peaks = []; ui.peakName = '';
+        const at = c.at || 0, here = ui.songs[at];
+        ui.name.textContent = (ui.songs.length > 1 ? (at + 1) + '/' + ui.songs.length + ' ' : '') + (here && here.song ? here.song : c.name || '');
+    }
+
+    ui.time.textContent = barClock (ui.pos) + ' / ' + barClock (ui.len);
+    ui.at = performance.now();
+    ui.playing = playing;
+
+    // A soundcheck's songs as a list, opened from its name.
+    const key = kind + ui.open + JSON.stringify (ui.songs) + (c.at || 0);
+    if (key !== ui.listKey)
+    {
+        ui.listKey = key;
+        const show = kind === 'check' && ui.open && ui.songs.length > 1;
+        ui.list.hidden = ! show;
+        ui.list.replaceChildren (...(show ? ui.songs.map ((x, i) => h ('button', { class: 'bar-pick' + (i === (c.at || 0) ? ' on' : ''),
+            onclick: () => { ui.open = false; GR.send ({ op: 'check.song', n: i }, true); } }, (i + 1) + '. ' + (x.song || 'Start') + ' \u00b7 ' + barClock (x.t))) : []));
+    }
+
+    paintBar();
+    if (! ui.ticking) { ui.ticking = true; requestAnimationFrame (barFrame); }
+}
+
+// Between the rig's live answers the playhead moves on by itself, so it glides rather than jumps.
+function barFrame()
+{
+    if (! barUi || barUi.el.hidden) { if (barUi) barUi.ticking = false; return; }
+    if (barUi.playing) paintBar();
+    requestAnimationFrame (barFrame);
+}
+
+function paintBar()
+{
+    const ui = barUi, cv = ui && ui.canvas;
+    if (! cv || ui.el.hidden) return;
+    const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    const w = Math.max (1, Math.round (r.width * dpr)), hgt = Math.max (1, Math.round (r.height * dpr));
+    if (cv.width !== w || cv.height !== hgt) { cv.width = w; cv.height = hgt; }
+    const g = cv.getContext ('2d'), len = ui.len || 0;
+    const x = (t) => len > 0 ? GR.clamp (t / len, 0, 1) * w : 0;
+    const master = ui.kind === 'master';
+    const accent = master ? '#ffb340' : '#ff5a52';
+    g.clearRect (0, 0, w, hgt);
+    g.fillStyle = '#0d1117'; g.fillRect (0, 0, w, hgt);
+
+    // The songs: shaded bands one after another, each named at its start.
+    const songs = ui.songs || [];
+    songs.forEach ((s, i) =>
+    {
+        const x0 = x (s.t), x1 = i + 1 < songs.length ? x (songs[i + 1].t) : w;
+        g.fillStyle = i % 2 ? '#161d26' : '#1b2430';
+        g.fillRect (x0, 0, x1 - x0, hgt);
+        if (! master && i === (ui.c.at || 0)) { g.fillStyle = '#ff5a5222'; g.fillRect (x0, 0, x1 - x0, hgt); }
+    });
+
+    // The section (master): amber, brighter while it goes round.
+    const a = ui.drag && ui.drag.moved ? Math.min (ui.drag.from, ui.drag.to) : ui.m && ui.m.a, b = ui.drag && ui.drag.moved ? Math.max (ui.drag.from, ui.drag.to) : ui.m && ui.m.b;
+    if (master && b > a)
+    {
+        g.fillStyle = ui.m.loop || (ui.drag && ui.drag.moved) ? '#ffb34040' : '#ffb34022';
+        g.fillRect (x (a), 0, x (b) - x (a), hgt);
+        g.fillStyle = '#ffb340'; g.fillRect (x (a), 0, 2 * dpr, hgt); g.fillRect (x (b) - 2 * dpr, 0, 2 * dpr, hgt);
+    }
+
+    // The picture of the sound (master): the loudest point of each stretch, drawn about the middle.
+    const peaks = ui.peaks || [];
+    if (peaks.length)
+    {
+        const mid = hgt * 0.56, half = hgt * 0.4;
+        g.fillStyle = '#8ea0b4';
+        for (let px = 0; px < w; px += Math.max (1, Math.round (dpr)))
+        {
+            const p = peaks[Math.min (peaks.length - 1, Math.floor (px / w * peaks.length))] || 0, y = Math.max (dpr * 0.5, p * half);
+            g.fillRect (px, mid - y, Math.max (1, Math.round (dpr)), y * 2);
+        }
+    }
+
+    // Song names, small, at the top of their bands.
+    g.font = (10 * dpr) + 'px system-ui, sans-serif';
+    g.textBaseline = 'top';
+    songs.forEach ((s, i) =>
+    {
+        const x0 = x (s.t), x1 = i + 1 < songs.length ? x (songs[i + 1].t) : w;
+        g.fillStyle = '#ffffff30'; g.fillRect (x0, 0, dpr, hgt);
+        if (x1 - x0 > 28 * dpr)
+        {
+            g.save (); g.beginPath (); g.rect (x0, 0, x1 - x0 - 3 * dpr, hgt); g.clip ();
+            g.fillStyle = '#c9d3de'; g.fillText ((i + 1) + ' ' + (s.song || ''), x0 + 3 * dpr, 2 * dpr);
+            g.restore ();
+        }
+    });
+
+    // Written so far (a master): a red line along the bottom from the start of what is being mastered.
+    if (master && ui.m.rec)
+    {
+        const from = ui.m.b > ui.m.a ? ui.m.a : 0, to = ui.m.b > ui.m.a ? ui.m.b : len;
+        g.fillStyle = '#ff3b30'; g.fillRect (x (from), hgt - 4 * dpr, (x (to) - x (from)) * (ui.m.done || 0), 4 * dpr);
+    }
+
+    // The playhead, moved on by the time since the rig last said where it was.
+    let pos = ui.pos || 0;
+    if (ui.playing && len > 0) pos = Math.min (len, pos + (performance.now() - ui.at) / 1000);
+    if (master && ui.m.loop && b > a && pos > b) pos = b;
+    g.fillStyle = accent; g.fillRect (x (pos) - dpr, 0, 2 * dpr, hgt);
+    if (ui.drag && ! ui.drag.moved) { g.fillStyle = '#ffffff80'; g.fillRect (x (ui.drag.to) - dpr * 0.5, 0, dpr, hgt); }
 }
 
 function liveTick()
@@ -1405,6 +1651,7 @@ function liveTick()
     liveHead.inMute.hidden = ! l.inMute;
     liveHead.fohMute.hidden = ! l.fohMute;
     liveHead.hearRec.hidden = ! l.hear;
+    liveHead.studio.hidden = ! (l.studio && l.studio.on);
     liveHead.howl.hidden = ! l.howl;
     const w = l.warn || { lv: 0 };
     liveHead.warn.hidden = ! w.lv;
@@ -1443,7 +1690,7 @@ function liveTick()
     if (GR.dimCover) GR.dimCover.style.opacity = String (dm ? GR.clamp (1 - (dm.page || 100) / 100, 0, 0.9) : 0);
 
     followFeet (l.feet);
-    drawCheckDeck (l.check);
+    drawPlayerBar (l);
     if (GR.strobe) GR.strobe.follow (l);
     if (GR.onLive) GR.onLive (l);
     GR.paintTiles();

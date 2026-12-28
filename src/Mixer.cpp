@@ -2718,14 +2718,23 @@ juce::String Mixer::venueScreen (double nowMs) const
 }
 
 //==============================================================================
-std::vector<Mixer::RecordTrack> Mixer::recordTracks() const
+std::vector<Mixer::RecordTrack> Mixer::recordTracks (bool stems) const
 {
     std::vector<RecordTrack> tracks;
     const bool mixing = wanted.load();
+    stems = stems && mixing;
 
     for (int c = 0; c < numMixChannels; ++c)
     {
         const auto& ch = now.channel[(size_t) c];
+
+        // Stems: every channel heard in the mix (never an in-ear channel: monitors only), after its processing. A stereo channel's two sides are two stems.
+        if (stems)
+        {
+            if (ch.on && ch.socket >= 0 && ch.iem == 0)
+                tracks.push_back ({ c, ch.name + " (stem)", 1, -1 });
+            continue;
+        }
 
         if (! ch.on || ch.record == RecordPoint::none || ch.socket < 0)
             continue;
@@ -2737,7 +2746,7 @@ std::vector<Mixer::RecordTrack> Mixer::recordTracks() const
 
     if (mixing)
     {
-        if (now.rec.fxTracks)
+        if (now.rec.fxTracks || stems)
             for (int f = 0; f < numMixFx; ++f)
                 if (now.fx[(size_t) f].on)
                 {
@@ -2749,6 +2758,8 @@ std::vector<Mixer::RecordTrack> Mixer::recordTracks() const
 
         if (now.rec.mainMix)    tracks.push_back ({ recSlotMain, "Main mix", 2 });
         if (now.rec.mix)        tracks.push_back ({ recSlotMix, "Recording mix", 2 });
+        // The same mix from just before its mastering chain, so it can be mastered again later (MasterPlayer).
+        if (now.rec.mix)        tracks.push_back ({ recSlotPreMaster, MasterPlayer::preMasterTrack, 2 });
     }
 
     // The soundcheck copy: every socket a channel uses, raw, once (a socket already recorded raw needs no second file).
@@ -2794,10 +2805,14 @@ Mixer::RecordRoom Mixer::recordRoom (const juce::File& parentFolder) const
     return r;
 }
 
-juce::String Mixer::startRecording (const juce::File& parentFolder)
+juce::String Mixer::startRecording (const juce::File& parentFolder, bool stems)
 {
+    if (player != nullptr && player->isOpen())
+        return "The master player has a recording open: close it first (it stands in for the recording mix).";
+
     std::vector<MixRecorder::Track> tracks;
-    const auto list = recordTracks();
+    const auto list = recordTracks (stems);
+    stemTaps.store (stems && wanted.load());
 
     for (const auto& t : list)
         tracks.push_back ({ t.slot, t.name, t.channels });
@@ -2846,7 +2861,10 @@ juce::String Mixer::startRecording (const juce::File& parentFolder)
                  "  after channel processing: the live sound and its loops together, after the channel's gate, EQ and compressors, before its fader.\n"
                  "  Effect: one of the mixer's reverbs or delays alone (only its wet sound), at the level it has in the main mix.\n"
                  "  Main mix: what the PA was sent.\n"
-                 "  Recording mix: the separate balance set on the Recording tab.\n";
+                 "  Recording mix: the separate balance set on the Recording tab.\n"
+                 "  stem: a channel after its own gate, EQ and compressors, with its loops, before its fader (a recording made with Stems).\n"
+                 "  Recording mix before mastering: the same balance before its EQ, compressors and limiter, so it can be mastered again on the rig.\n"
+                 "  Master (written later, by the player): the recording mix mastered again from that file.\n";
         folder.getChildFile ("About this recording.txt").replaceWithText (about);
     }
 
@@ -3677,6 +3695,11 @@ void Mixer::prepare (double sampleRate, int maxBlock)
     phoneMade = false;
     for (auto& b : phoneBuf)
         b.assign ((size_t) capacity, 0.0f);
+    studioG = {};
+    studioMade = false;
+    for (auto& b : studioBuf)
+        b.assign ((size_t) capacity, 0.0f);
+    studioFade.assign ((size_t) capacity, 0.0f);
 
     for (auto& c : chans)
     {
@@ -3959,7 +3982,10 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
     // Since 14 Dec 2026 also while the phone feed is live: it is the recording mix, sent to a phone.
     const bool phoneNow = phoneLive();
     const bool hearing = hearRec.load (std::memory_order_relaxed) || hearG.now != 0.0f;     // the recording mix on the main speakers (27 Dec 2026)
-    const bool recMixing = rec.wants (recSlotMix) || phoneNow || hearing;
+    const bool studioNow = studioOn.load (std::memory_order_relaxed) || studioG.now != 0.0f;       // Studio: the recording mix on OUT 1 and 2 (28 Dec 2026)
+    studioMade = false;
+    const bool playerOpen = player != nullptr && player->isOpen();                          // the master player stands in for the mix (28 Dec 2026)
+    const bool recMixing = rec.wants (recSlotMix) || phoneNow || hearing || playerOpen || studioNow;
     phoneMade = false;
 
     if (recMixing)
@@ -4151,7 +4177,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
 
         if (rec.wants (c))
         {
-            const auto point = (RecordPoint) ch.record.load (std::memory_order_relaxed);
+            const auto point = stemTaps.load (std::memory_order_relaxed) ? RecordPoint::afterProcessing : (RecordPoint) ch.record.load (std::memory_order_relaxed);
             const float* tap = point == RecordPoint::raw ? (plugged && raw[socket] != nullptr ? raw[socket] : silence.data())
                              : point == RecordPoint::afterEffects ? live
                              : point == RecordPoint::afterProcessing ? work : tapPre;
@@ -4577,6 +4603,14 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         float start, step;
         recOut.levelG.advance (recOut.level.load (std::memory_order_relaxed), fastStep, n, start, step);
 
+        // Just before the mastering chain: kept as a file of its own, and, while the master player has a recording open,
+        // replaced by that recording (the live mix is then in no part of the recording mix).
+        if (rec.wants (recSlotPreMaster))
+            rec.write (recSlotPreMaster, recOut.bus[0].data(), recOut.bus[1].data(), n);
+
+        if (playerOpen)
+            player->replace (recOut.bus[0].data(), recOut.bus[1].data(), n);
+
         for (int s = 0; s < 2; ++s)
         {
             float* bus = recOut.bus[(size_t) s].data();
@@ -4590,6 +4624,9 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
 
         if (rec.wants (recSlotMix))
             rec.write (recSlotMix, recOut.bus[0].data(), recOut.bus[1].data(), n);
+
+        if (playerOpen)
+            player->take (recOut.bus[0].data(), recOut.bus[1].data(), n);
 
         // The phone feed: the finished recording mix at the phone's own level (the recording itself is untouched).
         if (phoneNow)
@@ -4611,6 +4648,24 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         else
         {
             phoneG = {};        // the next time it comes on, it fades in from silence
+        }
+
+        // Studio: the finished recording mix for returns 1 and 2, at the Studio level, crossed over in 20 ms.
+        if (studioNow)
+        {
+            float sStart, sStep;
+            studioG.advance (studioOn.load (std::memory_order_relaxed) ? 1.0f : 0.0f, (float) (1.0 / (0.02 * rate)), n, sStart, sStep);
+            const float level = studioGain.load (std::memory_order_relaxed);
+
+            for (int i = 0; i < n; ++i)
+            {
+                const float w = sStart + sStep * (float) i;
+                studioFade[(size_t) i] = w;
+                studioBuf[0][(size_t) i] = recOut.bus[0][(size_t) i] * w * level;
+                studioBuf[1][(size_t) i] = recOut.bus[1][(size_t) i] * w * level;
+            }
+
+            studioMade = true;
         }
 
         // Hear: the main output plays the finished recording mix in place of the main mix, at the main's level (Mixer.h).
@@ -4636,7 +4691,10 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         }
     }
     else
+    {
         hearG = {};
+        studioG = {};
+    }
 
     // ---- the tuner: the live mix to the audience goes silent (after the recording, before the
     // break music, which plays on). The front of house is the main mix and both fills, never a monitor or the in-ears. ----

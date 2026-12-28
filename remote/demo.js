@@ -344,10 +344,11 @@ GR.makeDemoRig = (data) =>
         tunerChannels();
         // The demo has no drive, so it pretends three recordings are on the rig and a USB stick is plugged in.
         rig.state.recordings = { free: 212, drives: [{ name: 'USB STICK', free: 58 }], list: [
-            { name: '2026-11-27 20-04-12', files: 12, min: 47.5, gb: 3.9, kept: false, copied: false, check: 5 },
-            { name: '2026-11-21 19-31-40', files: 12, min: 132.0, gb: 10.8, kept: false, copied: true, check: 5 },
-            { name: '2026-11-20 16-02-05', files: 7, min: 6.2, gb: 0.3, kept: true, copied: true, check: 5 }] };
+            { name: '2026-11-27 20-04-12', files: 13, min: 47.5, gb: 4.4, kept: false, copied: false, check: 5, pre: true, masters: 0 },
+            { name: '2026-11-21 19-31-40', files: 12, min: 132.0, gb: 10.8, kept: false, copied: true, check: 5, pre: false, masters: 0 },
+            { name: '2026-11-20 16-02-05', files: 7, min: 6.2, gb: 0.3, kept: true, copied: true, check: 5, pre: false, masters: 0 }] };
         vsc = { on: false, name: '', since: 0, len: 0, from: 0, paused: false, at: 0, repeat: false, songs: [] };
+        mp = { on: false, said: '', file: '' };
         usb = { on: false, since: 0, names: [], result: '', ms: 6000 };
         // The safety net (docs/backup.md): the pretend USB stick holds two backups; the demo copies nothing.
         rig.state.backup = { pending: '', atStart: '', places: [
@@ -698,7 +699,35 @@ GR.makeDemoRig = (data) =>
             if (checkPos (t) >= end) { vsc.from = vsc.songs[m].t; vsc.since = t; }
         }
         if (vsc.on) vsc.at = checkPos (t);
-        live.check = { on: vsc.on, name: vsc.name, pos: Math.floor (vsc.at), len: vsc.len, missed: 0, paused: vsc.paused, repeat: vsc.repeat, said: vsc.said || '',
+        // A soundcheck's Rec stops at the end of its song (or of the recording): the new recording waits for Keep or Discard.
+        if (vsc.on && vsc.rec && vsc.at >= vsc.recTo - 0.05)
+        {
+            vsc.on = false; vsc.rec = false; vsc.made = stamp();
+            st().recordings.list.unshift ({ name: vsc.made, files: 13, min: Math.round ((vsc.recTo - vsc.recFrom) / 6) / 10, gb: 0.4, kept: false, copied: false, check: 5, pre: true, masters: 0 });
+            rig.changed = true;
+        }
+        // The master player (28 Dec 2026): it plays on, round a section with Loop, and a master is written in real time.
+        if (mp.on && mp.play)
+        {
+            let at = mp.from + (t - mp.since) / 1000;
+            const end = mp.rec ? mp.recTo : mp.loop && mp.b > mp.a ? mp.b : mp.len;
+            if (at >= end)
+            {
+                if (mp.rec)
+                {
+                    mp.rec = false; mp.play = false; at = mp.recFrom;
+                    const x = recOf (mp.name); if (x) x.masters = (x.masters || 0) + 1;
+                    mp.said = 'Written: ' + mp.file + '. (The demo only pretends: nothing was written.)'; rig.changed = true;
+                }
+                else if (mp.loop && mp.b > mp.a) { at = mp.a; mp.from = mp.a; mp.since = t; }
+                else { at = mp.len; mp.play = false; mp.said = 'The end of the recording.'; }
+            }
+            mp.pos = at;
+        }
+        live.master = mp.on ? { on: true, name: mp.name, pos: Math.round (mp.pos * 1000) / 1000, len: mp.len, play: mp.play, a: mp.a, b: mp.b, loop: mp.loop, rec: mp.rec,
+                                done: mp.rec ? Math.min (1, Math.max (0, (mp.pos - mp.recFrom) / (mp.recTo - mp.recFrom))) : 0, peaks: true, missed: 0, said: mp.said, file: mp.file }
+                            : { on: false, said: mp.said, file: mp.file };
+        live.check = { on: vsc.on, name: vsc.name, pos: Math.floor (vsc.at), len: vsc.len, missed: 0, paused: vsc.paused, repeat: vsc.repeat, said: vsc.said || '', rec: !! vsc.rec, made: vsc.made || '',
                        songs: vsc.on || vsc.paused ? vsc.songs : undefined, at: vsc.on || vsc.paused ? checkSong (vsc.at) : undefined,
                        loops: vsc.on && vsc.loops ? 'Made again as it plays: 6 looper presses, 48 kicks, 2 effect switch presses, all through the sound as it is now.' : '' };
         if (bk.on && t - bk.since >= bk.ms)
@@ -773,6 +802,7 @@ GR.makeDemoRig = (data) =>
                          : 'Controller 11, channel 1 from \'EV-1-WL\', heel 0, toe 127. Now at ' + Math.round (rock) + ' (0 heel, 100 toe).' + (ex.toeSwitch ? ' Toe switch: controller 12.' : ' No toe switch.') };
 
         live.inMute = !! (st().mixer.on && st().mixer.inMute);
+        live.studio = { on: studio.on, db: studio.db };
         live.hear = !! (st().mixer.on && st().mixer.rec && st().mixer.rec.hear);
         live.fohMute = !! (st().mixer.on && st().mixer.foh && st().mixer.foh.mute);
         live.howl = false;
@@ -865,6 +895,8 @@ GR.makeDemoRig = (data) =>
     const checkPos = (t) => vsc.len > 0 ? (vsc.from + (t - vsc.since) / 1000) % vsc.len : 0;
     const checkSong = (pos) => { let m = 0; vsc.songs.forEach ((x, i) => { if (x.t <= pos + 0.01) m = i; }); return m; };
     const checkGo = (m, said) => { vsc.from = vsc.songs[m].t; vsc.since = now(); vsc.at = vsc.from; vsc.on = true; vsc.paused = false; vsc.said = said || 'Playing song ' + (m + 1) + ' of ' + vsc.songs.length + ' (' + vsc.songs[m].song + ').'; return ok (vsc.said); };
+    let studio = { on: false, db: -20 };            // Studio: the recording mix on OUT 1 and 2 (never saved)
+    let mp = { on: false, said: '', file: '' };       // the master player (28 Dec 2026): a pretend recording, nothing heard
     let vsc = { on: false, name: '', since: 0, len: 0, from: 0, paused: false, at: 0, repeat: false, songs: [] }, usb = { on: false, since: 0, names: [], result: '', ms: 6000 };
     // The stand-in for a backup or a restore being read: it only counts time.
     let bk = { on: false, since: 0, ms: 4000, kind: '', place: '', name: '', result: '' };
@@ -1618,6 +1650,7 @@ GR.makeDemoRig = (data) =>
                 return fail ('The FOH fader has no "' + c.key + '".');
             case 'rec.start':
                 if (rec.on) return fail ('It is already recording.');
+                if (mp.on) return fail ('The master player has a recording open: close it first (it stands in for the recording mix).');
                 recFiles();
                 if (! m.rec.files.length) return fail ('Nothing is set to be recorded. Give at least one channel a record point.');
                 rec.on = true; rec.since = now(); rec.files = m.rec.files.length; rec.folder = 'a pretend folder (the demo writes no files)';
@@ -1639,12 +1672,14 @@ GR.makeDemoRig = (data) =>
             }
             case 'check.stop':
                 if (! vsc.on && ! vsc.paused) return fail ('No soundcheck is playing.');
-                vsc.on = false; vsc.paused = false; vsc.repeat = false;
+                if (vsc.rec) { vsc.made = stamp(); st().recordings.list.unshift ({ name: vsc.made, files: 13, min: 0.5, gb: 0.1, kept: false, copied: false, check: 5, pre: true, masters: 0 }); }
+                vsc.on = false; vsc.paused = false; vsc.repeat = false; vsc.rec = false;
                 return ok ('Stopped. The sockets hear what is plugged in again.');
             // The soundcheck controls (18 Dec 2026): the same answers as src/SoundcheckDeck.cpp, on a pretend recording.
             case 'check.pause':
                 if (vsc.paused) return fail ('It is already paused.');
                 if (! vsc.on) return fail ('No soundcheck is playing.');
+                if (vsc.rec) { vsc.rec = false; vsc.made = stamp(); st().recordings.list.unshift ({ name: vsc.made, files: 13, min: 0.5, gb: 0.1, kept: false, copied: false, check: 5, pre: true, masters: 0 }); }
                 vsc.at = checkPos (now()); vsc.on = false; vsc.paused = true; vsc.said = 'Paused. The sockets hear what is plugged in until Play.';
                 return ok (vsc.said);
             case 'check.play':
@@ -1665,6 +1700,97 @@ GR.makeDemoRig = (data) =>
                 vsc.repeat = c.on !== false;
                 vsc.said = vsc.repeat ? 'Repeat: this song starts again at its end.' : 'Repeat off: it plays on into the next song.';
                 return ok (vsc.said);
+            // The soundcheck controls' Rec (28 Dec 2026): the soundcheck from its start, once, recorded as a new recording.
+            case 'check.rec':
+            {
+                const x = recOf (c.name || vsc.name);
+                if (! x) return fail ('There is no recording called "' + (c.name || vsc.name) + '".');
+                if (rec.on) return fail ('A recording is running already.');
+                if (mp.on) return fail ('Close the master player first.');
+                const len = Math.max (3, Math.round (x.min * 60)), names = st().songs.slice (0, 3).map ((y) => y.name);
+                const songs = names.map ((song, i) => ({ t: Math.round (len * i / names.length), song }));
+                const n = Number (c.song), one = n >= 0 && n < songs.length;
+                const from = one ? songs[n].t : 0, to = one && n + 1 < songs.length ? songs[n + 1].t : len;
+                vsc = { on: true, name: x.name, since: now(), len, loops: true, from, paused: false, at: from, repeat: false, rec: true, recFrom: from, recTo: to, songs, said: '', made: '' };
+                return ok ((one ? 'Recording song ' + (n + 1) + ' of ' + x.name + ' again through the mix as it is now' : 'Recording ' + x.name + ' again through the mix as it is now, from its start')
+                           + (c.stems ? ', with stems' : '') + '. It stops at the end. (The demo only pretends.)');
+            }
+            case 'check.keep':
+            case 'check.discard':
+            {
+                if (! vsc.made) return fail ('No new recording is waiting for an answer.');
+                const made = vsc.made; vsc.made = '';
+                if (c.op === 'check.discard') st().recordings.list = st().recordings.list.filter ((y) => y.name !== made);
+                return ok (c.op === 'check.keep' ? 'Kept ' + made + '.' : 'Discarded ' + made + '.');
+            }
+            case 'master.discard':
+            {
+                if (mp.rec) return fail ('It is still being written. Stop it first.');
+                if (! mp.file) return fail ('There is no master to discard.');
+                const name = mp.file; mp.file = '';
+                const x = recOf (mp.name); if (x && x.masters > 0 && ! /cut short/.test (name)) x.masters--;
+                mp.said = 'Discarded ' + name + '.';
+                return ok (mp.said);
+            }
+            // The master player (28 Dec 2026): the same answers as src/MasterPlayer.cpp, on a pretend recording.
+            case 'master.open':
+            {
+                const x = recOf (c.name);
+                if (! x) return fail ('There is no recording called "' + c.name + '".');
+                if (rec.on) return fail ('Stop the recording first: the player stands in for the recording mix.');
+                if (vsc.on || vsc.paused) return fail ('Stop the soundcheck first.');
+                if (! x.pre) return fail ('This recording has no "Recording mix before mastering" file, so it cannot be mastered again. Recordings made from build 830 on have one.');
+                const len = Math.max (3, Math.round (x.min * 60)), names = st().songs.slice (0, 5).map ((y) => y.name);
+                mp = { on: true, name: x.name, len, pos: 0, from: 0, since: now(), play: false, a: 0, b: 0, loop: false, rec: false, file: '',
+                       songs: names.map ((song, i) => ({ t: Math.round (len * i / names.length * 10) / 10, song })), said: 'Opened ' + x.name + ' to master again. Paused at the start.' };
+                studio.on = true;
+                return ok (mp.said + ' Heard on OUT 1 and 2 until Close.');
+            }
+            case 'master.peaks':
+            {
+                const bins = [], songs = mp.on ? mp.songs : [];
+                for (let i = 0; i < 600; i++)
+                {
+                    const sec = (i + 0.5) / 600 * (mp.len || 1), k = songs.findIndex ((x, j) => sec >= x.t && (j + 1 >= songs.length || sec < songs[j + 1].t));
+                    const into = k >= 0 ? sec - songs[k].t : 0, gap = into < 4 ? into / 4 : 1;
+                    const shape = 0.45 + 0.25 * Math.sin (sec / 23 + k) + 0.12 * Math.sin (sec * 1.7) + 0.08 * Math.sin (sec * 7.3 + k * 2);
+                    bins.push (Math.round (Math.max (0.02, Math.min (0.98, shape * gap)) * 1000) / 1000);
+                }
+                return { ok: true, note: '', master: { ready: true, peaks: mp.on ? bins : [], songs } };
+            }
+            case 'master.close':
+                if (! mp.on) return fail ('No recording is open in the master player.');
+                mp = { on: false, said: '', file: mp.file };
+                studio.on = false;
+                return ok ('Closed. The recording mix is the live mix again.');
+            case 'master.play': case 'master.pause': case 'master.seek': case 'master.section': case 'master.loop': case 'master.rec': case 'master.stop':
+            {
+                if (! mp.on) return fail ('No recording is open in the master player.');
+                const t = now(), here = () => (mp.pos || 0);
+                if (c.op === 'master.play') { if (here() >= mp.len - 0.05) mp.pos = mp.b > mp.a ? mp.a : 0; mp.from = here(); mp.since = t; mp.play = true; mp.said = 'Playing from ' + here().toFixed (1) + ' s.'; }
+                if (c.op === 'master.pause') { if (mp.rec) { mp.rec = false; mp.file += ' (cut short)'; } mp.play = false; mp.said = 'Paused at ' + here().toFixed (1) + ' s.'; }
+                if (c.op === 'master.seek' && ! mp.rec) { mp.pos = Math.max (0, Math.min (mp.len, Number (c.t) || 0)); mp.from = mp.pos; mp.since = t; mp.said = 'At ' + mp.pos.toFixed (1) + ' s.'; }
+                if (c.op === 'master.section' && ! mp.rec)
+                {
+                    let a = Math.max (0, Math.min (mp.len, Number (c.a) || 0)), b = Math.max (0, Math.min (mp.len, Number (c.b) || 0));
+                    if (b < a) [a, b] = [b, a];
+                    if (b - a < 0.25) a = b = 0;
+                    mp.a = a; mp.b = b; if (! (b > a)) mp.loop = false;
+                    mp.said = b > a ? 'Section ' + a.toFixed (1) + ' to ' + b.toFixed (1) + ' s.' : 'Section cleared.';
+                }
+                if (c.op === 'master.loop' && ! mp.rec) { mp.loop = c.on !== false && mp.b > mp.a; mp.said = mp.loop ? 'The section goes round and round.' : 'Plays on past the section.'; }
+                if (c.op === 'master.rec')
+                {
+                    if (mp.rec) return fail ('A master is being written already.');
+                    const d = new Date(), two = (n) => String (n).padStart (2, '0');
+                    mp.recFrom = mp.b > mp.a ? mp.a : 0; mp.recTo = mp.b > mp.a ? mp.b : mp.len;
+                    mp.file = 'Master ' + d.getFullYear() + '-' + two (d.getMonth() + 1) + '-' + two (d.getDate()) + ' ' + two (d.getHours()) + '-' + two (d.getMinutes()) + '-' + two (d.getSeconds())
+                              + (mp.b > mp.a ? ' (' + Math.round (mp.a) + ' to ' + Math.round (mp.b) + ' s)' : '') + '.wav';
+                    mp.rec = true; mp.pos = mp.recFrom; mp.from = mp.recFrom; mp.since = t; mp.play = true; mp.said = 'Writing ' + mp.file + '.';
+                }
+                if (c.op === 'master.stop' && mp.rec) { mp.rec = false; mp.play = false; mp.file = mp.file.replace ('.wav', ' (cut short).wav'); mp.said = 'Stopped early: ' + mp.file + '.'; }
+                return ok (mp.said);
+            }
             case 'recs.keep':
             {
                 const x = recOf (c.name);
@@ -1823,6 +1949,8 @@ GR.makeDemoRig = (data) =>
                 usb.on = false; usb.result = 'The copy stopped: The copy was stopped.';
                 return ok();
             case 'rec.set':
+                if (c.key === 'studio') { studio.on = !! c.value; return ok (studio.on ? 'Studio: OUT 1 and 2 play the recording mix at the Speakers level. Nothing of the venue is changed.' : 'Studio off: OUT 1 and 2 play what the venue puts there again.'); }
+                if (c.key === 'studioDb') { studio.db = Math.max (-60, Math.min (6, Number (c.value) || 0)); return ok(); }
                 if (c.key === 'phone') { m.rec.phone = !! c.value; return ok(); }          // kept by the rig, not the act
                 if (c.key === 'hear') { m.rec.hear = !! c.value; return ok (m.rec.hear ? 'The main speakers play the recording mix, at the main\'s level.' : 'The main speakers play the main mix again.'); }     // never saved
                 if (c.key === 'phoneDb') { m.rec.phoneDb = Math.max (m.rec.phoneMin ?? -40, Math.min (m.rec.phoneMax ?? 12, Number (c.value) || 0)); return ok(); }

@@ -886,6 +886,47 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                              + (moved ? "" : "move ") + (stopsPaused ? "" : "stop ") + ")");
                 }
 
+                // The player bar, the Remix window and mastering again (28 Dec 2026, Tom's ask): Studio, the master player, Rec.
+                {
+                    const bool studio = fine (cmd ("{\"op\":\"rec.set\",\"key\":\"studio\",\"value\":true}")) && (bool) api.live()["studio"]["on"]
+                                          && fine (cmd ("{\"op\":\"rec.set\",\"key\":\"studioDb\",\"value\":-30}")) && std::abs ((double) api.live()["studio"]["db"] + 30.0) < 0.01
+                                          && fine (cmd ("{\"op\":\"rec.set\",\"key\":\"studio\",\"value\":false}")) && ! (bool) api.live()["studio"]["on"];
+                    const bool closed = ! fine (cmd ("{\"op\":\"master.play\"}")) && ! fine (cmd ("{\"op\":\"master.rec\"}")) && ! fine (cmd ("{\"op\":\"master.close\"}"))
+                                          && ! fine (cmd ("{\"op\":\"master.open\",\"name\":\"no such recording\"}")) && ! (bool) api.live()["master"]["on"]
+                                          && ! fine (cmd ("{\"op\":\"master.discard\"}")) && ! fine (cmd ("{\"op\":\"check.keep\"}")) && ! fine (cmd ("{\"op\":\"check.discard\"}"));
+                    bool player = true;
+
+                    if ((bool) newest()["pre"])      // the recording holds its mix from before the mastering chain
+                    {
+                        const bool opened = fine (cmd ("{\"op\":\"master.open\",\"name\":" + q (recName) + "}")) && (bool) api.live()["master"]["on"]
+                                              && api.live()["master"]["name"].toString() == recName && (double) api.live()["master"]["len"] > 0.0 && (bool) api.live()["studio"]["on"];
+                        const bool busy = ! fine (cmd ("{\"op\":\"rec.start\"}")) && ! fine (cmd ("{\"op\":\"check.start\",\"name\":" + q (recName) + "}"))
+                                            && ! fine (cmd ("{\"op\":\"recs.delete\",\"name\":" + q (recName) + "}"));
+                        const bool moves = fine (cmd ("{\"op\":\"master.seek\",\"t\":0.05}")) && fine (cmd ("{\"op\":\"master.section\",\"a\":0.0,\"b\":0.3}"))
+                                             && fine (cmd ("{\"op\":\"master.loop\",\"on\":true}")) && (bool) api.live()["master"]["loop"] && (double) api.live()["master"]["b"] > 0.2
+                                             && fine (cmd ("{\"op\":\"master.play\"}")) && (bool) api.live()["master"]["play"]
+                                             && fine (cmd ("{\"op\":\"master.pause\"}")) && ! (bool) api.live()["master"]["play"]
+                                             && fine (cmd ("{\"op\":\"master.section\",\"a\":0.0,\"b\":0.0}"));
+                        const auto picture = cmd ("{\"op\":\"master.peaks\"}");
+                        const bool drawn = fine (picture) && picture["master"]["peaks"].isArray() && picture["master"]["songs"].isArray();
+                        const bool shut = fine (cmd ("{\"op\":\"master.close\"}")) && ! (bool) api.live()["master"]["on"] && ! (bool) api.live()["studio"]["on"];
+                        player = opened && busy && moves && drawn && shut && ! juce::JSON::toString (api.live()["master"]).contains (root.getFullPathName());
+                    }
+
+                    // Rec on a soundcheck, then Discard: the list is as it was.
+                    const int before = listNow().size();
+                    const bool rec = fine (cmd ("{\"op\":\"check.rec\",\"name\":" + q (recName) + "}")) && (bool) api.live()["check"]["rec"]
+                                       && ! fine (cmd ("{\"op\":\"check.rec\",\"name\":" + q (recName) + "}"));
+                    cmd ("{\"op\":\"check.stop\"}");
+                    engine.tick();
+                    const auto made = api.live()["check"]["made"].toString();
+                    const bool asked = made.isNotEmpty() && made != recName && ! (bool) api.live()["check"]["rec"];
+                    const bool gone = fine (cmd ("{\"op\":\"check.discard\"}")) && listNow().size() == before && api.live()["check"]["made"].toString().isEmpty();
+                    check (studio && closed && player && rec && asked && gone,
+                           juce::String ("remote: Studio goes on and off with its level, the master player opens a recording, seeks, loops a section and closes (and is refused with nothing open), and a soundcheck's Rec asks Keep or Discard and Discard leaves the list as it was")
+                             + " (" + (studio ? "" : "studio ") + (closed ? "" : "closed ") + (player ? "" : "player ") + (rec ? "" : "rec ") + (asked ? "" : "asked ") + (gone ? "" : "gone ") + ")");
+                }
+
                 // Gig mode (18 Dec 2026, Tom's yes): set-ups cannot be changed from the screens; playing and mixing work as normal.
                 {
                     api.gigModeFile = root.getChildFile ("gig-mode.txt");

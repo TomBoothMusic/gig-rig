@@ -575,6 +575,16 @@ credits). A job bigger than a tweak in a quieter month: tell him so plainly firs
 
 ### Each piece of work, newest first
 
+**28 Dec 2026: the player bar, the Remix window and mastering again** (`docs/recording.md`, "Recording a soundcheck again, and the Remix
+window" and "Mastering a recording again"; `src/MasterPlayer.*`). A soundcheck can be recorded again as a new recording (one song or all,
+with stems), every recording keeps its mix from before the mastering chain, and that file can be played from anywhere, looped and written
+out as a new master. **The trap:** the master player stands in for the recording mix inside `Mixer::process`, so while it is open the
+recording mix is not the live mix: every new door that starts a recording, a soundcheck or a copy must refuse then, as the ones there do.
+Studio writes over returns 1 and 2 after everything else and is never saved. Owed: Tom's eyes and ears on all of it; **fader and send
+moves remembered between passes** (he rides channels in one pass and sends in the next: today the second pass loses the first's rides);
+**a stem for each loop and overdub** (the looper would have to hand each layer out by itself, the same length and lined up) and **raw
+stems that still play the loops** (the looper keeps no dry copy of a loop: a second lane per loop, as the stereo side lanes are kept).
+
 **28 Dec 2026, the studio gear day (merged by Claude, builds 787 to 824, none heard by Tom):** Tom's heavy-use plan came back and he asked for one really good copy of each studio unit, from its manual, faced like the original (section 2b). What was built, and the trap in each:
 
 **28 Dec 2026: the delays from Tom's table** (all six built and in: `dyndelay`, `tapeecho`, `delayproc`, `drumecho`, `tubedelay`, `deluxedelay`, the last in guitar chains only; `docs/effects.md`, "The delays from Tom's table"). The plain delays they replace (`digitaldelay`, `tapedelay`, `analogdelay`, `studiodelay`) went to "Kept" or retired and still load. Owed: Tom's ears (every setting is a first guess from a manual), the tape echo's face against a photo of the real machine, the drum echo's Switch table against a real unit.

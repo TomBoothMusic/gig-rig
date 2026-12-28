@@ -3,6 +3,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include "FaderBanks.h"
+#include "MasterPlayer.h"
 #include "MixRecorder.h"
 #include "Spectrum.h"
 #include "effects/Chain.h"
@@ -191,6 +192,9 @@ constexpr int numRecordPoints = 5;
 constexpr int recSlotMain = numMixChannels, recSlotMix = numMixChannels + 1, recSlotFx = numMixChannels + 2;
 /** Then one for each channel's socket, raw: the copy a virtual soundcheck plays back (docs/recording.md). */
 constexpr int recSlotRaw = recSlotFx + numMixFx;
+/** Then the recording mix from just before its mastering chain (28 Dec 2026, Tom: master a recording again;
+    MasterPlayer, docs/recording.md, "Mastering a recording again"): written whenever the recording mix is. */
+constexpr int recSlotPreMaster = recSlotRaw + numMixChannels;
 
 struct MixChannelSetup
 {
@@ -663,11 +667,14 @@ public:
         The self-test fails if it finds anything here at its end. */
     static juce::File strayRecordingFolder();
     /** Starts a new folder of WAV files. Returns an error, or an empty string. */
-    juce::String startRecording (const juce::File& parentFolder);
+    /** stems (28 Dec 2026, Tom: "full stems would be a very clean way of getting the correct files into reaper"): this recording
+        also writes every channel in use after its own processing, before its fader (its loops in it), and each mixer effect
+        on its own, whatever the act's record points say; the act is not changed. */
+    juce::String startRecording (const juce::File& parentFolder, bool stems = false);
     void stopRecording();
     /** The files a recording started now would hold, in order (what the Recording tab lists). */
     struct RecordTrack { int slot = 0; juce::String name; int channels = 1; int socket = -1; };     // socket: set for a raw file, which a virtual soundcheck can play back into it
-    std::vector<RecordTrack> recordTracks() const;
+    std::vector<RecordTrack> recordTracks (bool stems = false) const;
     /** Room left on the recordings drive, and how long that lasts with the tracks chosen now. Message thread. */
     struct RecordRoom { double freeGb = 0.0, gbPerHour = 0.0, hours = 0.0; };
     RecordRoom recordRoom (const juce::File& parentFolder) const;
@@ -703,8 +710,38 @@ public:
         if (left != nullptr)    juce::FloatVectorOperations::add (left, phoneBuf[0].data(), numSamples);
         if (right != nullptr)   juce::FloatVectorOperations::add (right, phoneBuf[1].data(), numSamples);
     }
+    /** Studio (28 Dec 2026, Tom: remixing at home, "automatically just send that signal to output 1 and 2, because I'd be
+        doing this on studio monitors", with "a master volume knob just to control the level I'm sending to the speakers"):
+        while on, the rig's returns 1 and 2 (OUT 1 and OUT 2) play the finished recording mix, left and right, at the Studio
+        level, IN PLACE of whatever the venue puts there; nothing of the venue, the act or the main output is changed, and
+        every other output plays on as it was. Never saved: the rig always starts with it off. Off, it touches no sample. */
+    void setStudio (bool on) noexcept                   { studioOn.store (on, std::memory_order_relaxed); }
+    bool studio() const noexcept                        { return studioOn.load (std::memory_order_relaxed); }
+    void setStudioDb (float db) noexcept                { studioLevelDb = juce::jlimit (studioMinDb, studioMaxDb, db); studioGain.store (juce::Decibels::decibelsToGain (studioLevelDb), std::memory_order_relaxed); }
+    float studioDb() const noexcept                     { return studioLevelDb; }
+    static constexpr float studioMinDb = -60.0f, studioMaxDb = 6.0f, studioStartDb = -20.0f;
+    /** Audio thread, after addOutputs(): the first two returns (either may be null) cross over to the Studio feed. */
+    void studioOut (float* left, float* right, int numSamples) noexcept
+    {
+        if (! studioMade)
+            return;
+
+        float* to[2] { left, right };
+
+        for (int s = 0; s < 2; ++s)
+            if (to[s] != nullptr)
+                for (int i = 0; i < numSamples; ++i)
+                    to[s][i] = to[s][i] * (1.0f - studioFade[(size_t) i]) + studioBuf[(size_t) s][(size_t) i];
+    }
+
     /** Switched on and with somewhere to go (the mixer still has to be on for sound). */
     bool phoneLive() const noexcept                     { return phoneOn() && phoneOutput() >= 0; }
+
+    /** The master player (28 Dec 2026; MasterPlayer.h): while it has a recording open, it stands in for the recording mix
+        just before the mastering chain, and a master being written takes what leaves the chain. Set once, before the sound starts. */
+    void setMasterPlayer (MasterPlayer* p) noexcept     { player = p; }
+    /** The recording mix's mastering chain's own delay, in samples (a master leaves it out). Message thread. */
+    int recordingChainDelay() const                     { return recOut.chain[0].latencySamples(); }
     float takePhonePeak (int side) noexcept             { return phonePeak[(size_t) side].exchange (0.0f); }
     /** The report's line, "Phone feed: ...". */
     juce::String phoneReportLine() const;
@@ -1154,6 +1191,8 @@ private:
     std::vector<float> recScratch;
     bool recMixWas = false;
     std::atomic<bool> phoneWanted { true };
+    MasterPlayer* player = nullptr;                         // the master player (set once by the engine)
+    std::atomic<bool> stemTaps { false };                   // this recording takes every channel after its processing (stems)
     std::atomic<bool> hearRec { false };                    // the recording mix on the main speakers (never saved)
     Glide hearG;                                            // audio thread: how far across to the recording mix
     std::atomic<int> phoneFirst { -1 };
@@ -1162,6 +1201,13 @@ private:
     std::array<std::atomic<float>, 2> phonePeak {};
     Glide phoneG;
     std::array<std::vector<float>, 2> phoneBuf;
+    std::atomic<bool> studioOn { false };                   // Studio: the recording mix on returns 1 and 2 (never saved)
+    std::atomic<float> studioGain { 0.1f };
+    float studioLevelDb = studioStartDb;
+    Glide studioG;                                          // 0 to 1: how far returns 1 and 2 have crossed over
+    std::array<std::vector<float>, 2> studioBuf;
+    std::vector<float> studioFade;
+    bool studioMade = false;                                // audio thread: studioBuf holds this block's Studio feed
     bool phoneMade = false;                                 // audio thread: phoneBuf holds this block's phone feed
     juce::String recNote;
     juce::File recParent;

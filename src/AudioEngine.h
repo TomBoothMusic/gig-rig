@@ -10,6 +10,7 @@
 #include "Tuner.h"
 #include "GigMode.h"
 #include "Soundcheck.h"
+#include "MasterPlayer.h"
 #include "SoundcheckDeck.h"
 #include "LoopReplay.h"
 #include "Backup.h"
@@ -359,6 +360,27 @@ public:
     SoundcheckDeck& soundcheckDeck() noexcept       { return deck; }
     /** For the self-test: the soundcheck controls start the soundcheck without its reading thread (the test fills it). */
     void soundcheckDeckWithoutThread() noexcept     { deckOwnThread = false; }
+    /** The master player (28 Dec 2026; src/MasterPlayer.h, docs/recording.md, "Mastering a recording again"). Message thread. */
+    MasterPlayer& masterPlayer() noexcept           { return masterCore; }
+    /** Opens a recording (by its folder's name) in the master player, and puts the recording mix on OUT 1 and 2
+        (Mixer::setStudio) while it is open. Returns an error, or empty. */
+    juce::String openMaster (const juce::String& recordingName, bool ownThreads = true);
+    /** Closes the master player, and switches Studio off. */
+    void closeMaster();
+    /** Starts writing a new master from the open recording. Returns an error, or empty. */
+    juce::String startMastering();
+    /** The soundcheck controls' Rec (28 Dec 2026, Tom: play the soundcheck, set the mix, "record that ... as its own
+        file"): plays the recording from its start once, as a soundcheck with its footwork, and records a new recording
+        of it (with its own file before mastering), stopping both at its end (song 0 or more: only that song, from
+        its start to the next song's); with stems, every channel after its
+        processing and each mixer effect as files of their own too (Mixer::startRecording). Returns an error, or empty. */
+    juce::String recordSoundcheck (const juce::String& recordingName, bool stems = false, int song = -1);
+    /** The recording a soundcheck's Rec has just made, waiting for Tom's Keep or Discard (empty: none). */
+    juce::String soundcheckRecordingMade() const    { return checkRecMade; }
+    /** Keep (nothing is touched) or Discard (the new recording is deleted). Returns an error, or empty. */
+    juce::String answerSoundcheckRecording (bool keep);
+    /** The recording a soundcheck's Rec is making (empty when none). */
+    juce::String soundcheckRecordingOf() const      { return checkRecOf; }
     /** The looper presses noted in recordings and made again in a soundcheck. */
     LoopReplay& loopReplay() noexcept               { return replay; }
     /** The mixer channels (switched on) that go silent while the tuner is on, or with false the ones that stay live. Message thread. */
@@ -502,6 +524,10 @@ private:
     std::vector<float> musicL, musicR;      // the break music and the Bluetooth fader together, when both sound
     Tuner tunerCore;
     Soundcheck checkCore;
+    MasterPlayer masterCore;
+    juce::uint32 studioIdleSince = 0;   // when Studio was last in use (it switches itself off a minute later)
+    juce::String checkRecMade;          // the recording a soundcheck's Rec made, until Keep or Discard
+    juce::String checkRecOf;            // the recording a soundcheck's Rec plays (its new recording stops with it)
     LoopReplay replay { loopCore, fxRack, kickCore };
     bool deckOwnThread = true;          // the self-test drives the soundcheck without its reading thread
     SoundcheckDeck deck { checkCore, [this] (const juce::String& n, bool round, bool loops, double from) { return startSoundcheck (n, round, loops, deckOwnThread, from); } };

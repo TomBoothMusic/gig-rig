@@ -243,19 +243,22 @@ What to know:
 
 ## The soundcheck controls
 
-Built 18 Dec 2026 (Tom: "a hovering widget style thing on the screen that you could move around and have like a just like play,
-pause, next"; he wanted the EQ open beside it). While a virtual soundcheck plays or is paused, a small panel with a red edge
-floats over every screen of the phone, the tablet and the board's screen, the EQ popped out to full screen too. Drag it by its
-top line to wherever it is out of the way; each screen remembers where.
+Built 18 Dec 2026 as a small floating panel (Tom: "a hovering widget style thing on the screen"). **Since 28 Dec 2026 it is the
+player bar** (Tom: "a little player, it takes up just a very small part of the screen down the bottom"): a strip along the
+bottom of every screen of the phone, the tablet and the board's screen while a virtual soundcheck plays or is paused, with a
+timeline of the recording's songs on its right. Tap a song on the timeline to go to its start. Tap the bar's title to open the
+Remix window (below).
 
 | Button | What it does |
 | --- | --- |
-| **⏮** | Back to the start of this song. Pressed in the first three seconds of a song, to the song before. |
+| **Top** | The very start of the recording. |
+| **⏮** | Back to the start of this song. Pressed again within three seconds, or in the first three seconds of a song, to the song before. |
 | **▶** / **❚❚** | Play, Pause. Paused, the sockets hear what is plugged in again. |
 | **⏭** | The start of the next song (after the last song, the first, when the soundcheck goes round and round). |
 | **Rpt** | Repeat: this song plays to its end and starts again, until Rpt is pressed again. |
-| The song's name | Opens the list of the recording's songs: tap one to go there. |
-| **✕** | Stops the soundcheck. |
+| **● Rec** | Records the soundcheck again as a new recording: see "Recording a soundcheck again". |
+| The timeline | The recording's songs in a row with their names: tap one to go to its start. |
+| **✕** | Stops the soundcheck, and switches Studio off. |
 
 **Where the songs come from.** Every song loaded while the recording was made (a program change from Songbook Pro, the SONG
 knob, a tap on the Songs screen) is noted in its `Looper presses.txt` already, so nothing new is written while recording. A
@@ -280,6 +283,68 @@ middle of a song, loops started earlier in it would be missing. So:
 starts after a loop began would be missing that loop; Rpt on a whole song is the clean version of it.
 
 In the report: "Soundcheck controls:" says what they have in hand, how many times Rpt went round and the last thing done.
+
+## Recording a soundcheck again, and the Remix window
+
+Built 28 Dec 2026 (Tom's ask: play a recording back through the board "like a DAW", get the levels and effects right, and
+record that as its own new file; **not tried by Tom until he says so**).
+
+**The Remix window** is a page of the Record screen: Record, Recordings, a recording, **Remix**. It starts the soundcheck and
+shows only what changes the stereo file:
+
+- **The songs** along the top, each with the time it starts. Tap one to go to its start.
+- **The faders** of the recording mix: every channel in use and every mixer effect that is on. Tap a fader's name to open
+  that channel's or effect's own page on the Mixer screen; the player bar stays along the bottom wherever you go.
+- **Speakers**: one big knob, the level sent to the studio monitors. It changes nothing in any file.
+- **OUT 1+2** (Studio): while it is on, the recording mix plays on outputs 1 and 2 in place of what is there, and an amber
+  **STUDIO · OUT 1+2** chip shows in the top bar of every screen (tap it to switch off). It is never saved, it changes no
+  venue, act or socket choice, and it switches itself off a minute after nothing is playing. It is not offered on a CQ.
+- **Pk**: the recording mix's peak meter. **FX** and **Master** go to the Mixer's effects and the mastering page.
+
+**● Rec** on the player bar asks **This song** or **Whole recording**, with **Stems** as a switch. The soundcheck then plays
+from that start, once, through the effects, looper and mixer as they are now, and a **new recording** is written beside the
+old one, which is never changed. It stops by itself at the end of the song or the recording.
+
+**Stems** adds a file for every channel in use, taken after all its own processing (its loops included), and one for every
+mixer effect, whatever the act's record points say. Every file of a recording is the same length and starts at the same
+moment, so they drop straight into a DAW lined up. The names end "(stem)".
+
+**Keep or Discard.** When the new recording stops, by itself or by a press, every screen asks **Keep it?** Discard deletes it
+(Tom: "That'd stop me from filling up the hard drive when I mess up like 30 times"). **Keep, then master** keeps it and opens
+it in the mastering screen.
+
+**Not built yet:** a fader moved during one pass is not moved again by itself on the next (remembering the moves is planned);
+a stem for each loop and each overdub; raw stems that still play the loops (the looper keeps no dry copy of a loop).
+
+## Mastering a recording again
+
+Built 28 Dec 2026 (**not tried by Tom until he says so**). Every recording that writes the recording mix now also writes
+**"Recording mix before mastering"**: the same stereo mix taken just before the recording mix's own chain (its EQ, compressors
+and limiter). It costs about 1 GB an hour at 48 kHz. Because it is a plain stereo file with nothing to rebuild, it can be
+played from any point, which the soundcheck (with its loops made again) can not.
+
+Record, Recordings, a recording, **Master again** opens that file in the **master player** (`src/MasterPlayer.*`). It stands
+in for the live recording mix exactly where the chain begins, so the chain's pages, meters and lamps work on it as they do on
+a live mix, and it plays on the studio monitors (Studio goes on). The chain is the one general set-up: what is changed here
+is what the next live recording gets.
+
+The player bar turns amber and says MASTER:
+
+| Control | What it does |
+| --- | --- |
+| The timeline | The file's waveform with its songs. Tap to play from there. Drag across to mark a section: it loops. |
+| **Top**, **⏮** | The start of the file; the start of this song (again within three seconds: the song before). |
+| **▶** / **❚❚** | Play, Pause. |
+| **Loop** | The section (or the whole file) round and round. |
+| **Clr** | Clears the section. |
+| **● Rec** | Writes a new master: the section, or the whole file. It starts two seconds early so the compressors have settled, and stops by itself. The file is `Master <time>.wav` in the recording's folder, at the recordings' own rate. |
+| **✕** | Closes the player; Studio goes off. |
+
+When a master is written the screen asks **Keep or Discard**. While the player is open a new recording, a soundcheck, a copy
+to USB and the rate switch are refused: the recording mix is not the live mix then.
+
+**What it can never do.** With the player closed and Studio off, not one sample of anything changes (checks). The original
+files of a recording are never written to. A master made with nothing changed is the recording mix as it was recorded (a check).
 
 ## The Recordings tab
 

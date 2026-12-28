@@ -850,6 +850,24 @@ song's end, never a sample of the next song) and starts the song afresh. `Soundc
 list is in `GigMode::changesSetUp` and `GR.gigRefuses`: **keep them in step**. Not the carry lock. **The FOH fader in fader
 banks** (file word `foh`, page key `foh`, 18 Dec 2026).
 
+## The player bar, the Remix window and mastering again
+
+Built 28 Dec 2026 (Tom's asks; **not tried by Tom until he says so**; `docs/recording.md`, "Recording a soundcheck again, and the
+Remix window" and "Mastering a recording again"). **The player bar** (`drawPlayerBar` in `remote/core.js`, a row of the page's
+grid, in place of the floating soundcheck panel) is along the bottom of every screen while a soundcheck or the master player is in
+use. **A recording that writes the recording mix also writes it from before its chain** (`recSlotPreMaster`, file "Recording mix
+before mastering": never rename). `src/MasterPlayer.*` plays that file back into `Mixer::process` where the chain begins
+(`replace`) and writes the chain's output as a new `Master <time>.wav` (`take`, through `QueuedWriter`): seek anywhere, loop a
+section, a two-second lead-in. **Closed, `replace` touches no sample; the original files are never written to; a master made with
+nothing changed is the recording mix as recorded** (checks, part `recordings`). While it is open a new recording, a soundcheck, a
+USB copy and the rate switch are refused. **Studio** (`Mixer::setStudio`, `studioOut`, `rec.set` keys `studio`/`studioDb`): the
+recording mix on returns 1 and 2 in place of what is there, at its own level; **never saved, never on a CQ, off by itself a minute
+after nothing plays, and off it changes no sample**. **Rec on a soundcheck** (`AudioEngine::recordSoundcheck`, order `check.rec`):
+the replay from a song's or the recording's start, once, as a new recording, optionally with **stems** (every channel in use after
+its processing and every mixer effect, whatever the act's record points; the act is untouched); it stops by itself and every screen
+asks **Keep or Discard** (`check.keep`/`check.discard`; a master: `master.discard`). The Remix window is the Record screen's page
+`remix`. **Not built:** fader and send moves remembered between passes, a stem per loop and overdub, raw stems with loops.
+
 ## The safety net and the Rig screen
 
 Built 3 Dec 2026; **`docs/backup.md` is the guide. Keep it true.** `src/Backup.*` copies songs, presets, mixer set-ups and

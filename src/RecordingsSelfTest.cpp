@@ -39,6 +39,8 @@ namespace
             for (auto& v : outs) outPtrs.push_back (v.data());
         }
 
+        bool tickEngine = false;        // the engine's own tick too (a soundcheck's Rec stops there)
+
         void run (int blocks)
         {
             for (int b = 0; b < blocks; ++b)
@@ -49,10 +51,14 @@ namespace
 
                 t += block;
                 engine.soundcheck().fillNow();
+                engine.masterPlayer().fillNow();
                 engine.processBlock (inPtrs.data(), 16, outPtrs.data(), 16, block);
 
                 if (b % 16 == 15)
+                {
                     engine.mixer().tick();
+                    if (tickEngine) engine.tick();
+                }
             }
         }
     };
@@ -776,6 +782,249 @@ static void runLoopReplaySelfTest (const Check& check, const juce::File& root)
     }
 }
 
+namespace
+{
+    std::array<std::vector<float>, 2> stereoFile (const juce::File& f, double* rate = nullptr)
+    {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> r (f.existsAsFile() ? formats.createReaderFor (f) : nullptr);
+
+        if (r == nullptr)
+            return {};
+
+        juce::AudioBuffer<float> buf (2, (int) r->lengthInSamples);
+        r->read (&buf, 0, (int) r->lengthInSamples, 0, true, true);
+
+        if (rate != nullptr)
+            *rate = r->sampleRate;
+
+        return { std::vector<float> (buf.getReadPointer (0), buf.getReadPointer (0) + buf.getNumSamples()),
+                 std::vector<float> (buf.getReadPointer (1), buf.getReadPointer (1) + buf.getNumSamples()) };
+    }
+
+    juce::File findWav (const juce::File& folder, const juce::String& ending)
+    {
+        for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, "*.wav"))
+            if (f.getFileNameWithoutExtension().endsWith (ending))
+                return f;
+        return {};
+    }
+}
+
+// The master player (28 Dec 2026, Tom: play a recording through the mastering chain like a DAW and write a new master;
+// src/MasterPlayer.h, docs/recording.md "Mastering a recording again").
+static void runMasterPlayerSelfTest (const Check& check, const juce::File& root)
+{
+    // ---- the player on its own, on a made-up file ----
+    {
+        constexpr double rate = 48000.0;
+        const auto folder = root.getChildFile ("master-test");
+        folder.createDirectory();
+        const int len = 72000;      // 1.5 s
+        std::array<std::vector<float>, 2> made { std::vector<float> ((size_t) len), std::vector<float> ((size_t) len) };
+        juce::Random noise (7);
+
+        for (int i = 0; i < len; ++i)
+        {
+            made[0][(size_t) i] = 0.3f * (float) std::sin (twoPi * 440.0 * i / rate) + 0.05f * (noise.nextFloat() - 0.5f);
+            made[1][(size_t) i] = 0.2f * (float) std::sin (twoPi * 997.0 * i / rate) + 0.05f * (noise.nextFloat() - 0.5f);
+        }
+
+        {
+            const auto file = folder.getChildFile (juce::String ("07 ") + MasterPlayer::preMasterTrack + ".wav");
+            std::unique_ptr<juce::OutputStream> out = file.createOutputStream();
+            juce::WavAudioFormat wav;
+            auto w = wav.createWriterFor (out, juce::AudioFormatWriterOptions{}.withSampleRate (rate).withNumChannels (2).withBitsPerSample (24));
+            const float* chans[2] { made[0].data(), made[1].data() };
+            w->writeFromFloatArrays (chans, 2, len);
+        }
+
+        const auto read = stereoFile (MasterPlayer::preMasterIn (folder));      // as 24 bits hold it
+        MasterPlayer mp;
+        mp.prepare (rate, block);
+        std::vector<float> l ((size_t) block, 0.5f), r ((size_t) block, 0.5f);
+        const bool untouched = ! mp.replace (l.data(), r.data(), block) && l[3] == 0.5f && r[60] == 0.5f;
+        check (untouched, "master player: closed, it hands the recording mix back untouched (not one sample changes)");
+
+        const auto error = mp.open (folder, false);
+        mp.scanPeaksNow();
+        const auto peaks = mp.peaks();
+        const float loudest = peaks.empty() ? 0.0f : *std::max_element (peaks.begin(), peaks.end());
+        check (error.isEmpty() && read[0].size() == (size_t) len && std::abs (mp.lengthSeconds() - 1.5) < 1.0e-9 && peaks.size() == (size_t) MasterPlayer::peakBins && loudest > 0.3f && loudest < 0.36f,
+               "master player: it opens a recording's file from before mastering, knows its length and draws its picture (" + error + ")");
+
+        // Plays out the next 'blocks' blocks, as the sound thread would; 'delayed' feeds take() what came out 'delay' samples before.
+        std::array<std::vector<float>, 2> heard;
+        std::vector<float> lineL (4096, 0.0f), lineR (4096, 0.0f);
+        int lineAt = 0, delay = 0;
+        const auto play = [&] (int blocks)
+        {
+            heard[0].clear(); heard[1].clear();
+            for (int b = 0; b < blocks; ++b)
+            {
+                mp.fillNow();
+                mp.replace (l.data(), r.data(), block);
+                heard[0].insert (heard[0].end(), l.begin(), l.end());
+                heard[1].insert (heard[1].end(), r.begin(), r.end());
+                std::vector<float> dl ((size_t) block), dr ((size_t) block);
+                for (int i = 0; i < block; ++i)
+                {
+                    lineL[(size_t) lineAt] = l[(size_t) i]; lineR[(size_t) lineAt] = r[(size_t) i];
+                    const int from = (lineAt - delay + 4096) % 4096;
+                    dl[(size_t) i] = lineL[(size_t) from]; dr[(size_t) i] = lineR[(size_t) from];
+                    lineAt = (lineAt + 1) % 4096;
+                }
+                mp.take (dl.data(), dr.data(), block);
+                if (b % 8 == 7) mp.tick();
+            }
+        };
+        // After the 10 ms fade in, the samples are the file's, from 'from' on, both sides.
+        const auto matches = [&] (int skip, const std::function<int (int)>& fileAt)
+        {
+            for (int k = skip; k < (int) heard[0].size(); ++k)
+            {
+                const int at = fileAt (k);
+                if (at < 0 || at >= len || heard[0][(size_t) k] != read[0][(size_t) at] || heard[1][(size_t) k] != read[1][(size_t) at])
+                    return false;
+            }
+            return ! heard[0].empty();
+        };
+
+        play (20);
+        const bool silentPaused = std::all_of (heard[0].begin(), heard[0].end(), [] (float x) { return x == 0.0f; });
+        mp.play();
+        play (400);
+        const int fade = 480;
+        check (silentPaused && matches (fade, [] (int k) { return k; }) && std::abs (mp.positionSeconds() - 400.0 * block / rate) < 0.002,
+               "master player: paused it is silent; playing, it is the file sample for sample on both sides, and it says where it is (" + juce::String (mp.positionSeconds(), 3) + " s)");
+
+        mp.seek (1.0);
+        play (100);
+        check (matches (fade, [] (int k) { return 48000 + k; }), "master player: a tap on the timeline goes to that point exactly (1.000 s) and plays on from there");
+
+        mp.setSection (0.5, 0.75);
+        mp.setLoop (true);
+        play (500);         // 32000 samples: round the 12000-sample section more than twice
+        check (mp.isLooping() && matches (fade, [] (int k) { return 24000 + k % 12000; }),
+               "master player: a section goes round and round, its end running straight into its start with not a sample lost or doubled");
+
+        // A master of the section, through a pretend chain 37 samples late: the file is the section, exactly, at its length.
+        delay = 37;
+        mp.setSection (0.5, 1.0);
+        const auto started = mp.startMaster (delay);
+        for (int i = 0; i < 60 && mp.isMastering(); ++i)
+            play (20);
+        const auto master = stereoFile (mp.lastMaster());
+        bool exact = started.isEmpty() && ! mp.isMastering() && master[0].size() == 24000 && mp.lastMaster().getFileName().startsWith (MasterPlayer::masterPrefix);
+        for (size_t k = 0; exact && k < master[0].size(); ++k)
+            exact = master[0][k] == read[0][24000 + k] && master[1][k] == read[1][24000 + k];
+        check (exact, "master player: Rec writes a new master of the section, the chain's own delay left out, sample for sample and the section's length exactly ("
+                        + mp.lastMaster().getFileName() + ", " + juce::String ((int) master[0].size()) + " samples)");
+
+        // The whole recording, from its very first sample (no fade in), then a master stopped part way is kept, named so.
+        delay = 0;
+        mp.setSection (0.0, 0.0);
+        mp.startMaster (0);
+        for (int i = 0; i < 80 && mp.isMastering(); ++i)
+            play (20);
+        const auto whole = stereoFile (mp.lastMaster());
+        bool wholeRight = whole[0].size() == (size_t) len;
+        for (size_t k = 0; wholeRight && k < whole[0].size(); ++k)
+            wholeRight = whole[0][k] == read[0][k] && whole[1][k] == read[1][k];
+        mp.startMaster (0);
+        play (100);
+        mp.stopMaster();
+        const bool cut = mp.lastMaster().getFileName().contains ("(cut short)") && mp.lastMaster().existsAsFile() && MasterPlayer::mastersIn (folder).size() == 3;
+        check (wholeRight && cut && stereoFile (MasterPlayer::preMasterIn (folder))[0] == read[0],
+               "master player: a master of the whole recording starts at its first sample, full; one stopped early is kept and named \"(cut short)\"; the recording's own file is never changed");
+        mp.close();
+    }
+
+    // ---- through the engine at 48 kHz: the file is written, the player stands in for the recording mix, and stems ----
+    {
+        auto bench = std::make_unique<Bench> (48000.0);
+        auto& b = *bench;
+        auto& mixer = b.engine.mixer();
+        auto setup = defaultMixerSetup();
+        mixer.setAll (setup);
+        mixer.setOn (true);
+        b.source = [&b] (int s, juce::int64 t) { return 0.05f * (float) std::sin (twoPi * (220.0 + 130.0 * s) * (double) t / b.rate); };
+        b.run (40);
+
+        juce::Thread::sleep (1100);
+        const auto error = mixer.startRecording (Mixer::recordingFolder());
+        b.run (750);        // a second
+        mixer.stopRecording();
+        const auto folder = mixer.recorder().folder();
+        const auto pre = stereoFile (MasterPlayer::preMasterIn (folder));
+        const auto mix = stereoFile (findWav (folder, "Recording mix"));
+        double level = 0.0;
+        for (float x : pre[0]) level = std::max (level, (double) std::abs (x));
+        check (error.isEmpty() && pre[0].size() == 48000 && mix[0].size() == 48000 && level > 0.01
+                   && folder.getChildFile ("About this recording.txt").loadFileAsString().contains ("Recording mix before mastering"),
+               "master player: a recording that writes the recording mix also writes it from before its mastering chain, the same length, and its note says what it is ("
+                   + error + " " + juce::String ((int) pre[0].size()) + " and " + juce::String ((int) mix[0].size()) + " samples, peak " + juce::String (level, 4) + ")");
+
+        // Opened in the player: the recording mix is the file now, on the studio monitors (Studio on, never Hear), recording
+        // is refused, and closed, Studio is off again and Hear is as it was.
+        const bool hearBefore = mixer.recordingHeard();
+        const auto opened = b.engine.openMaster (folder.getFileName(), false);
+        const auto refused = mixer.startRecording (Mixer::recordingFolder());
+        const bool hearing = mixer.studio() && mixer.recordingHeard() == hearBefore;
+        auto& mp = b.engine.masterPlayer();
+        const auto masterError = b.engine.startMastering();
+        b.tickEngine = true;
+        for (int i = 0; i < 100 && mp.isMastering(); ++i)
+            b.run (20);
+        b.tickEngine = false;
+        const auto master = stereoFile (mp.lastMaster());
+        double worst = 0.0;
+        if (master[0].size() == mix[0].size())
+            for (size_t k = 4800; k < master[0].size(); ++k)      // past the first tenth of a second (where the recording faded its mix in)
+                worst = std::max ({ worst, (double) std::abs (master[0][k] - mix[0][k]), (double) std::abs (master[1][k] - mix[1][k]) });
+        b.engine.closeMaster();
+        check (opened.isEmpty() && refused.isNotEmpty() && hearing && ! mixer.studio() && mixer.recordingHeard() == hearBefore && ! mp.isOpen(),
+               "master player: open, it plays on the studio monitors (Studio on, Hear untouched), a new recording is refused (it stands in for the recording mix), and closed, Studio is off again");
+        check (masterError.isEmpty() && master[0].size() == mix[0].size() && worst < 1.0e-3,
+               "master player: mastered again with nothing changed, the new master is the recording mix as it was recorded (" + masterError + " largest difference " + juce::String (worst, 6)
+                   + ", " + juce::String ((int) master[0].size()) + " and " + juce::String ((int) mix[0].size()) + " samples)");
+
+        // Stems: every channel in use after its processing, each mixer effect, whatever the act's record points; the act is untouched.
+        const auto pointsBefore = mixer.setup().channel[0].record;
+        juce::Thread::sleep (1100);     // a recording's folder is named to the second
+        const auto stemError = mixer.startRecording (Mixer::recordingFolder(), true);
+        b.run (100);
+        mixer.stopRecording();
+        const auto names = mixer.recorder().fileNames();
+        int stemFiles = 0, effectFiles = 0, on = 0;
+        for (const auto& n : names) { if (n.contains ("(stem)")) ++stemFiles; if (n.contains (" Effect ")) ++effectFiles; }
+        for (const auto& ch : mixer.setup().channel) if (ch.on && ch.socket >= 0 && ch.iem == 0) ++on;
+        int fxOn = 0;
+        for (const auto& f : mixer.setup().fx) if (f.on) ++fxOn;
+        check (stemError.isEmpty() && stemFiles == on && on > 0 && effectFiles == fxOn && mixer.setup().channel[0].record == pointsBefore,
+               "stems: a recording with Stems writes every channel in use (" + juce::String (stemFiles) + ") and each mixer effect (" + juce::String (effectFiles)
+               + ") as files of their own, all from the same first sample, and changes no record point of the act");
+
+        // A soundcheck's Rec: the recording from its start, once, recorded as a new recording that stops by itself at its end.
+        juce::Thread::sleep (1100);
+        b.engine.soundcheckDeckWithoutThread();
+        b.tickEngine = true;
+        const int before = Mixer::recordingFolder().findChildFiles (juce::File::findDirectories, false).size();
+        const auto again = b.engine.recordSoundcheck (folder.getFileName());
+        const bool recordingNow = mixer.recorder().isRecording();
+        b.run (1000);
+        const int after = Mixer::recordingFolder().findChildFiles (juce::File::findDirectories, false).size();
+        const auto newFolder = mixer.recorder().folder();
+        const auto newPre = stereoFile (MasterPlayer::preMasterIn (newFolder));
+        check (again.isEmpty() && recordingNow && ! mixer.recorder().isRecording() && ! b.engine.soundcheck().isPlaying() && after == before + 1
+                   && newFolder != folder && newPre[0].size() > 40000 && b.engine.soundcheckRecordingOf().isEmpty(),
+               "soundcheck Rec: the soundcheck plays once from its start and is recorded as a new recording (its own file before mastering too), which stops at the end; the old one is untouched ("
+                   + again + " " + juce::String ((int) recordingNow) + juce::String ((int) mixer.recorder().isRecording()) + juce::String ((int) b.engine.soundcheck().isPlaying()) + " folders " + juce::String (after - before) + ", " + juce::String ((int) newPre[0].size()) + " samples)");
+        b.tickEngine = false;
+    }
+}
+
 void runRecordingsSelfTest (const Check& check)
 {
     const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("gigrig-recordings-test-" + juce::String (juce::Random::getSystemRandom().nextInt (1000000)));
@@ -1025,6 +1274,7 @@ void runRecordingsSelfTest (const Check& check)
     }
 
     runLoopReplaySelfTest (check, root);
+    runMasterPlayerSelfTest (check, root);
 
     Mixer::recordingFolderOverride = juce::File();
     root.deleteRecursively();

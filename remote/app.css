@@ -2263,27 +2263,62 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 }
 .picks.sources .pick.dim.on { opacity: .8; }     /* a picked input whose channel is off in this act, or not in it (14 Dec 2026) */
 
-/* ---- the soundcheck controls (18 Dec 2026, docs/recording.md "The soundcheck controls"): floats over every screen, the EQ too ---- */
-.check-deck { position: fixed; right: 12px; bottom: 76px; z-index: 45; width: 230px; background: #141a22f2; border: 2px solid #ff5a52; border-radius: 12px;
-              box-shadow: 0 6px 24px #000c; padding: 6px 8px 8px; display: flex; flex-direction: column; gap: 6px; touch-action: none; user-select: none; }
-.check-deck[hidden] { display: none; }
-.check-deck.paused { border-color: #8a8f96; }
-.deck-grip { display: flex; align-items: center; justify-content: space-between; cursor: grab; padding: 2px 0 2px 4px;
-             background: repeating-linear-gradient(90deg, #ffffff14 0 2px, transparent 2px 6px) left center / 40px 10px no-repeat; }
-.deck-title { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #ff8a84; padding-left: 46px; }
-.deck-line { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
-.deck-song { flex: 1; min-width: 0; background: none; border: 0; color: var(--fg); font-weight: 700; font-size: 14px; text-align: left; padding: 2px;
-             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: underline dotted #ffffff55; }
-.deck-time { font-variant-numeric: tabular-nums; font-size: 12px; color: #aab3bd; }
-.deck-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.deck-btn { min-height: 44px; border-radius: 9px; border: 1px solid #ffffff2a; background: #222b36; color: #e8ecf1; font-size: 20px; font-weight: 700; }
-.deck-btn.on { background: #ff5a52; color: #160404; border-color: #ff5a52; }
-.deck-btn.deck-rpt { font-size: 13px; }
-.deck-btn.deck-stop { min-height: 30px; width: 34px; font-size: 14px; background: none; }
-.deck-list { display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; }
-.deck-list[hidden] { display: none; }
-.deck-pick { text-align: left; min-height: 38px; border-radius: 8px; border: 1px solid #ffffff22; background: #1b222b; color: #e8ecf1; padding: 4px 8px; font-size: 13px; }
-.deck-pick.on { border-color: #ff5a52; color: #ff8a84; }
+/* ---- the player bar (28 Dec 2026, docs/recording.md "The player bar"): a thin bar under every screen while a soundcheck plays or a
+   recording is open in the master player. It has a row of its own in #app's grid ("bar"), so it never covers the screen above it. ---- */
+#app { grid-template: "top" auto "banner" auto "main" 1fr "bar" auto "tabs" auto / minmax(0, 1fr); }
+@media (orientation: landscape) and (min-width: 700px) { #app { grid-template: "tabs top" auto "tabs banner" auto "tabs main" 1fr "tabs bar" auto / auto minmax(0, 1fr); } }
+html.rail #app { grid-template: "tabs top" auto "tabs banner" auto "tabs main" 1fr "tabs bar" auto / 104px minmax(0, 1fr); }
+html.book-full #app { grid-template: "banner" auto "main" 1fr "bar" auto / minmax(0, 1fr); }
+.player-bar { grid-area: bar; position: relative; display: flex; align-items: center; gap: 8px; padding: 5px 8px; background: #11161d;
+              border-top: 2px solid #ff5a52; user-select: none; min-width: 0; }
+.player-bar[hidden] { display: none; }
+.player-bar.master { border-top-color: #ffb340; }
+.player-bar.paused { border-top-color: #8a8f96; }
+.player-bar.recording { border-top-color: #ff3b30; box-shadow: inset 0 2px 0 #ff3b3088; }
+.bar-head { display: flex; flex-direction: column; min-width: 0; width: 128px; flex: 0 0 auto; }
+.bar-kind { font-size: 10px; letter-spacing: .1em; color: #ff8a84; background: none; border: 0; padding: 0; text-align: left; font-weight: 800; }
+.player-bar.master .bar-kind { color: #ffc56b; }
+.player-bar.recording .bar-kind { color: #ff3b30; animation: bar-blink 1s steps(2) infinite; }
+@keyframes bar-blink { 50% { opacity: .35; } }
+.bar-name { background: none; border: 0; padding: 0; color: var(--fg); font-weight: 700; font-size: 13px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player-bar.check .bar-name { text-decoration: underline dotted #ffffff55; }
+.bar-btns { display: flex; gap: 5px; flex: 0 0 auto; }
+.bar-btn { min-width: 44px; height: 44px; border-radius: 9px; border: 1px solid #ffffff2a; background: #222b36; color: #e8ecf1; font-size: 18px; font-weight: 700; padding: 0 6px; }
+.bar-btn[hidden] { display: none; }
+.bar-btn.bar-word { font-size: 13px; }
+.bar-btn.on { background: #ff5a52; color: #160404; border-color: #ff5a52; }
+.player-bar.master .bar-btn.on { background: #ffb340; border-color: #ffb340; color: #1a1000; }
+.bar-btn.bar-rec { font-size: 13px; color: #ff6b62; min-width: 58px; }
+.player-bar .bar-btn.bar-rec.on { background: #ff3b30; border-color: #ff3b30; color: #fff; }
+.bar-btn.bar-close { background: none; min-width: 36px; font-size: 15px; }
+.bar-track { flex: 1 1 auto; min-width: 80px; display: flex; flex-direction: column; gap: 2px; }
+.bar-line { width: 100%; height: 34px; border-radius: 6px; touch-action: none; cursor: pointer; display: block; }
+.bar-time { font-variant-numeric: tabular-nums; font-size: 11px; color: #aab3bd; text-align: right; line-height: 1; }
+.bar-list { position: absolute; left: 8px; bottom: calc(100% + 4px); width: 300px; display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow-y: auto;
+            background: #141a22f5; border: 2px solid #ff5a52; border-radius: 10px; padding: 6px; z-index: 46; box-shadow: 0 6px 24px #000c; }
+.bar-list[hidden] { display: none; }
+.bar-pick { text-align: left; min-height: 38px; border-radius: 8px; border: 1px solid #ffffff22; background: #1b222b; color: #e8ecf1; padding: 4px 8px; font-size: 13px; }
+.bar-pick.on { border-color: #ff5a52; color: #ff8a84; }
+@media (max-width: 640px) {         /* an upright phone: the name over the buttons, the timeline on a line of its own */
+    .player-bar { flex-wrap: wrap; gap: 5px; }
+    .bar-head { width: auto; flex: 1 1 0; }
+    .bar-track { flex-basis: 100%; order: 5; }
+    .bar-btn { min-width: 40px; height: 40px; }
+}
+
+/* ---- the Remix window (28 Dec 2026, docs/recording.md "The Remix window") ---- */
+.remix-songs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 6px; flex: 0 0 auto; }
+.remix-song { flex: 0 0 auto; min-height: 40px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 3px 10px; border-radius: 9px;
+              border: 1px solid #ffffff22; background: #1b222b; color: #e8ecf1; font-size: 13px; max-width: 190px; }
+.remix-song b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.remix-song small { font-variant-numeric: tabular-nums; color: #aab3bd; font-size: 11px; }
+.remix-song.on { border-color: #ff5a52; background: #2a1b1d; }
+.remix-body { display: flex; gap: 12px; align-items: stretch; flex: 1 1 auto; min-height: 0; }
+.remix-faders { flex: 1 1 auto; min-width: 0; align-content: start; overflow-y: auto; }
+.remix-side { flex: 0 0 150px; display: flex; flex-direction: column; align-items: center; gap: 10px; border-left: 1px solid var(--line); padding-left: 10px; }
+.remix-speakers { width: 130px; }
+.remix-open { cursor: pointer; text-decoration: underline dotted #ffffff55; }
+@media (max-width: 640px) { .remix-body { flex-direction: column; } .remix-side { flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; border-left: 0; border-top: 1px solid var(--line); padding: 8px 0 0; justify-content: center; } }
 
 /* ---- gig mode (18 Dec 2026, docs/gig-mode.md): its chip, and Build and Switches shut ---- */
 .tag.gig-chip { background: #2a3a2a; color: #9be59b; border: 1px solid #4f8f4f; font-weight: 800; letter-spacing: .06em; }
@@ -2915,3 +2950,6 @@ button.lane-tag { min-height: 0; }
     .pane:has(.f-sat) { padding-top: 6px; padding-bottom: 6px; } .pane:has(.f-sat) > .pane-title { margin: 0 0 -10px; padding-bottom: 2px; }
     .blocks.solo > .block.has-face:has(.f-sat) > .block-body { padding-top: 0; border-top: 0; } .f-tape.f-sat.gf-rack { border-width: 6px; }
 }
+.remix-side { width: 176px; }
+.remix-speakers .mk-dial { --d: 96px; margin: 26px 30px 4px; }
+.remix-speakers .mk-val { min-width: 84px; font-size: 17px; padding: 3px 8px; }

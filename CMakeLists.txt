@@ -195,6 +195,7 @@ target_sources(GigRig PRIVATE
     src/RecoverySelfTest.cpp
     src/GigMode.cpp
     src/Soundcheck.cpp
+    src/MasterPlayer.cpp
     src/SoundcheckDeck.cpp
     src/LoopReplay.cpp
     src/Brightness.cpp
