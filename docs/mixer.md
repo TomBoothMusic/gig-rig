@@ -423,11 +423,14 @@ chain are in `docs/effects.md`, "Stereo from a chain". **Not heard by Tom until 
 - It follows the channel: Trim, the gate, EQ and compressors (the compressors listen to the channel's own sound
   only, so that is squeezed as before), the keyed compressor, the fader, the mute, both pans, each monitor send
   and its Pre or Post, and the tuner's silence.
-- **The two studio equalisers end it** ("Three kinds of channel EQ"): a channel whose EQ is the **Console** or the
-  **Program** kind plays the chain's stereo effects as the one signal, in every output. Each of the two is one
-  circuit worked out sample by sample, and a circuit that colours the sound cannot be handed a stereo part beside
-  it; it would take two more copies of the circuit. The **Curve** EQ, where every channel starts, carries the
-  stereo part. Not asked of Tom yet: whether a channel on a studio equaliser should carry it at that cost.
+- **All three kinds of channel EQ carry it** ("Three kinds of channel EQ"). Tom, 28 Dec 2026, on hearing that a
+  channel on the **Console** or the **Program** equaliser would play its chain's stereo effects as one signal: carry
+  it, "otherwise I'll just get confused". So it goes through whichever EQ the channel has, with that EQ's boosts,
+  cuts and filters. Each of the two studio equalisers is a circuit that colours the sound, so while a stereo part is
+  there the rig runs two more copies of that circuit, one for the left and one for the right; the channel's own
+  sound goes through its own copy and is the samples it always was. The two extra copies work only while a stereo
+  effect is sounding in that chain (each is about a third of a hundredth of a block's time). **Not heard by Tom
+  until he says so.**
 - Nothing is to be set and nothing shows. With no stereo effect on in a chain, nothing more is worked on.
 
 `Mixer::setChainSides`, `stripChannels` and `process`; for loops `Looper::setSides`, `Mixer::loopSides` and

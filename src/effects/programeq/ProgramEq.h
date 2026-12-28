@@ -44,6 +44,10 @@ public:
     ProgramEq();
     std::string typeId() const override                 { return "programeq"; }
 
+    /** A chain's stereo part goes through it on two more copies of the circuit, left and right (Effect.h, makeSideTwin):
+        the sound itself is the samples it always was. */
+    SideRule sideRule() const noexcept override         { return SideRule::rides; }
+
     /** The dials, as the screen has them. */
     struct Dials
     {
@@ -67,6 +71,8 @@ private:
     void onPrepare (double rate, int maxBlock) override;
     void onReset() noexcept override;
     void processChunk (float* const* ch, int numCh, int n) noexcept override;
+    std::unique_ptr<Effect> makeSideTwin() const override   { return std::make_unique<ProgramEq>(); }
+    void copyStateTo (Effect& twin) const noexcept override;
 
     /** The parts' values for one moment: what the dials and switches come to. */
     struct Values
