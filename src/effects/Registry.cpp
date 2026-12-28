@@ -164,8 +164,6 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<OptoComp>(); }, optoCompChecks },
         { "enhancer",     "Source enhancer",        "Studio", "The gentle alternative to a gate on a microphone, in the style of the Portico 5045: untouched while you sing, turned down a few dB between phrases, never shut. On every mixer channel, and here for a chain.",
           [] { return std::make_unique<SourceEnhancer>(); }, sourceEnhancerChecks },
-        { "warmth",       "Warmth (valve preamp)",  "Studio", "A valve preamp's colour: clean when quiet, rounder and richer as Drive comes up. On every mixer channel, and here for a chain.",
-          [] { return std::make_unique<Warmth>(); }, warmthChecks },
         { "sat",          "Saturator",              "Studio", "Analog saturation of many kinds in one: Tape, Tube, Trans, Solid, Diode, Master and Fold, each with three flavours, on up to three bands. Drive, Tone, Low Cut, High Cut, Dyn and Mix per band. On the mixer's outputs, and here for a chain.",
           [] { return std::make_unique<Saturator>(); }, satChecks },
         { "programeq",    "Program EQ (passive, valve)", "Studio", "The passive valve program equaliser of the 1950s: Boost and Atten on one low switch (both at once is the well-known trick), a coil bell with Bandwidth for the top, a high shelf cut, and the valve amplifier's own colour.",
@@ -238,6 +236,9 @@ const std::vector<EffectType>& mixerEffectTypes()
           [] { return std::make_unique<WetFilter>(); }, {} },
         { "tape",         "Tape machine",           "Studio", "A mix printed to reel-to-reel tape: soft squash on the peaks, the top tamed first, a bass bump set by the tape speed. Replaced by the Saturator's Tape type (28 Dec 2026); kept so an older chain or preset still loads it.",
           [] { return std::make_unique<TapeMachine>(); }, tapeChecks },
+        // Warmth left the channel strip and every list the same day (Tom: "we dont think we need this one now we have the saturator").
+        { "warmth",       "Warmth (valve preamp)",  "Studio", "A valve preamp's colour: clean when quiet, rounder and richer as Drive comes up. The Saturator took its place on every mixer channel (Tom, 28 Dec 2026); kept so an older chain or preset still loads it.",
+          [] { return std::make_unique<Warmth>(); }, warmthChecks },
         // The first, simple plate (Tom, 28 Dec 2026: "New plate absolutely. The old plate can be removed"): offered nowhere now.
         // It is still made, because a guitar chain or a preset saved with it must load and sound as it did, and because it is
         // the in-ear channels' own small reverb. A mixer effect slot saved with it opens with the steel plate (Mixer.cpp).

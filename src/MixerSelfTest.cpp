@@ -1461,6 +1461,37 @@ void runMixerSelfTest (const Check& check)
                "eq kinds: which equaliser a channel uses is one line in the act (eq), written only when it is not the curve EQ; each keeps its own settings; a word this build does not know is the curve EQ; and the curve EQ's settings are still where a build from before looks for them");
     }
 
+    // ---- The saturator in warmth's place (Tom, 28 Dec 2026): every channel's third block is the saturator, off to start ----
+    {
+        Mixer fresh;
+        const auto& slot = fresh.setup().channel[2].strip.slots[stripWarmth];
+        const auto shape = defaultStripModel();
+
+        // An act saved before: the same strip with `warmth` in that place, switched on and turned up, in another order.
+        auto before = fresh.setup().channel[2].strip;
+        before.slots[stripWarmth] = fx::SlotModel {};
+        before.slots[stripWarmth].type = "warmth";
+        before.slots[stripWarmth].on = true;
+        before.slots[stripWarmth].setParam ("drive", 9.0f);
+        before.slots[stripGate].on = true;
+        const auto oldText = "[channel 3]\norder=gate,enhancer,mixcomp,warmth,mixeq,comp,la2a\n[channel 3 processing]\n" + juce::String (before.toText());
+
+        Mixer old;
+        old.loadStateText (oldText);
+        const auto& got = old.setup().channel[2];
+        const auto& sat = got.strip.slots[stripWarmth];
+        bool atStart = sat.type == "sat" && ! sat.on;
+        for (const auto& p : shape.slots[stripWarmth].params)
+            atStart = atStart && std::abs (sat.param (p.first, -99.0f) - p.second) < 1.0e-6f;
+
+        const StripOrder moved { stripGate, stripEnhancer, stripComp, stripWarmth, stripEq, stripInsert, stripOpto };
+        check (slot.type == "sat" && ! slot.on && fx::findEffectType ("warmth") != nullptr
+                 && atStart && (int) sat.params.size() == (int) shape.slots[stripWarmth].params.size() && got.strip.slots[stripGate].on && got.order == moved
+                 && stripOrderText (moved) == "gate,enhancer,mixcomp,warmth,mixeq,comp,la2a" && stripOrderFromText ("gate,enhancer,mixcomp,sat,mixeq,comp,la2a") == moved,
+               "saturator on the channels: every channel's third block is the saturator, off; an act saved with warmth there, on and turned up, opens with the saturator off at its starting "
+               "settings (nothing of warmth is carried over) and keeps the rest of the strip and its order; the order line still says the place's old word, so an older build reads it; and warmth is still made for a saved chain");
+    }
+
     // ---- The compressor's key (4 Dec 2026): one channel ducked by another, live and looped ----
     {
         // The voice stands in for the stomp (the key), the acoustic for the bass (the channel turned down).
@@ -1816,7 +1847,7 @@ void runMixerSelfTest (const Check& check)
         other.loadStateText (plainAct);
         const bool oldFile = other.setup().channel[2].order == standardStripOrder;
 
-        check (kept && written && mended && oldFile && other.reportText().isNotEmpty() && mixer.reportText().contains ("REARRANGED: gate > source enhancer > warmth > compressor > EQ"),
+        check (kept && written && mended && oldFile && other.reportText().isNotEmpty() && mixer.reportText().contains ("REARRANGED: gate > source enhancer > saturator > compressor > EQ"),
                "rearrange: an order is kept in the act (as block ids) and the rig's memory and comes back; the right side of a stereo pair takes the left's; an act from before (no order line) is the standard order; "
                "a damaged order line still gives every block once; and the report says which channels are rearranged");
     }
@@ -3906,7 +3937,7 @@ void runMixerSelfTest (const Check& check)
         }
         b.run (1.5);
         const double average = b.engine.mixer().load().average * 100.0;
-        check (average <= 55.0, "mixer: all 8 channels with gate, source enhancer, warmth, EQ, compressor, the 1176-style and the LA-2A style compressors, 4 reverbs and delays and 3 stereo outputs with their compressors and tape on use "
+        check (average <= 55.0, "mixer: all 8 channels with gate, source enhancer, saturator, EQ, compressor, the 1176-style and the LA-2A style compressors, 4 reverbs and delays and 3 stereo outputs with their compressors and tape on use "
                                 + juce::String (average, 1) + "% of each block at 96 kHz / 64 samples (budget 55%)");
         juce::ignoreUnused (best);
     }

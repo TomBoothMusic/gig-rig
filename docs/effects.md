@@ -291,7 +291,7 @@ in the Effects tab too. None adds delay.
 | Id | Folder | What | Settings |
 |---|---|---|---|
 | `la2a` | `src/effects/la2a/` | LA-2A style optical leveller: slow, programme-dependent release | `reduction`, `gain`, `mode` (Compress, Limit), `listencut` |
-| `warmth` | `src/effects/warmth/` | Valve-desk colour with the loudness held steady as Drive rises | `drive`, `colour`, `level`, `mix` |
+| `warmth` | `src/effects/warmth/` | Valve-desk colour with the loudness held steady as Drive rises. Offered nowhere since 28 Dec 2026 (the saturator took its place on the channels); kept so a saved chain loads | `drive`, `colour`, `level`, `mix` |
 | `enhancer` | `src/effects/enhancer/` | Source enhancer in the style of the Portico 5045: turns a microphone down by a set depth between phrases, never shut | `threshold`, `depth`, `time` (A to F), `mode` (RMS, Peak) |
 | `tape` | `src/effects/tape/` | Tape machine: soft squeeze on peaks, head bump, softer top | `drive`, `speed` (7.5, 15, 30), `level` |
 | `sat` | `src/effects/sat/` | The saturator: seven kinds of analog saturation on up to three bands (see "The saturator") | `bands`, `xlo`, `xhi`, `punish`, `auto`, `level`, then per band `bNtype`, `bNflav`, `bNdrive`, `bNtone`, `bNlow`, `bNthump`, `bNhigh`, `bNsteep`, `bNdyn`, `bNmix`, `bNout` |
@@ -304,8 +304,8 @@ compressor uses those two, and `listenCutChecks` in `EffectChecks.cpp` then hold
 (add it to that function's list, which fails the build if a compressor is left out). `comp`, `la2a` and
 the mixer's `mixcomp` and `buscomp` all start at Off (`buscomp` started at 60 Hz until 5 Dec 2026, Tom's decision); `buscomp` keeps its gentler 6 dB filter.
 
-Each has its own character checks beside the standard ones. In the mixer, `enhancer`, `warmth` and `la2a`
-sit on every channel and `buscomp` and `tape` on every output (`docs/mixer.md`).
+Each has its own character checks beside the standard ones. In the mixer, `enhancer`, `sat` and `la2a`
+sit on every channel and `buscomp` and `sat` on every output (`docs/mixer.md`).
 
 ## The mixer's own blocks
 
@@ -1419,14 +1419,14 @@ own sound is the sum). What is new:
   `Chain::carrySide` hands a chain a side signal made elsewhere.
 - `EffectsRack::looperSides` is each socket's side signal, with the chain's level, compare fades, BASS switch level
   and on/off fade. `AudioEngine` hands it to `Mixer::setChainSides`; `Mixer::stripChannels` carries it through Trim
-  and the strip's blocks (the strips are chains: gate, enhancer and compressors follow, the EQ and warmth ride), and
+  and the strip's blocks (the strips are chains: gate, enhancer and compressors follow, the EQ rides; the saturator, switched on, ends it), and
   `Mixer::process` adds it, left plus and right minus, only to outputs that are not mono, the recording mix and the
   in-ears, with the channel's fader, pan, keyed compressor and the tuner's fade. An in-ear channel takes none.
 - **No stereo effect sounding in any chain: not one sample more is worked on.** Checks: the standard one, the chain's
   (part `effects`) and "stereo from a chain" (part `mixer`).
 - A new effect: say `rides` only for a filter or a level that treats each channel by itself, `follows` for a level
-  set by listening, and leave everything that bends the sound at `ends`. The one exception is the channel strip's
-  `warmth`: it bends the sound gently, so with a side beside it it runs a second warmth on the left side and on the
+  set by listening, and leave everything that bends the sound at `ends`. The one exception is
+  `warmth` (on the channel strip until 28 Dec 2026): it bends the sound gently, so with a side beside it it runs a second warmth on the left side and on the
   right side (its own filters) and hands on half of what lies between them, which is what the check asks of `rides`.
 - The report's `Stereo:` line is `EffectsRack`'s `playedWide` (a count of samples, one add in a block). Never rename
   the word.
@@ -1770,6 +1770,16 @@ band's own Drive, Tone, Dynamics, Mix and Level; Low Cut and Tone before the dri
 Thump, Punish and Auto; Dyn and the drive meter. The Tube and Solid flavours follow one manual's descriptions of its
 styles (a tape preamp, two transistor desk channels, a triode and a pentode valve). Master Soft's curve is the
 "spiral" of the open-source (MIT) Airwindows saturators.
+
+**On the board's screen** (Tom, 28 Dec 2026: "Is the band control section cut off?"). It was: at 1024 x 600 the band bar,
+the face and the unit's strip were taller than the screen, and on six of the seven faces the knobs wrapped onto a second
+line. On a wide, short screen (`@media (min-width: 900px) and (max-height: 720px)` at the end of `remote/app.css`) the page
+now draws the same face tighter: every row on one line, smaller knobs, meter and reels, a slimmer band bar (no Drive
+figure, its strip stays), and the block's own title row left out (the face's IN switch does its job). All seven faces
+fit with nothing to scroll. A taller screen (an upright tablet, the laptop) draws the full-size face as before. Tom's
+word the same day: the look comes first, and a scroll is fine if the big face looks better; say so and that block goes.
+
+**On every channel** since 28 Dec 2026, in Warmth's place, off to start: `docs/mixer.md`, "SAT on every channel".
 
 ## The two studio equalisers (28 December 2026)
 

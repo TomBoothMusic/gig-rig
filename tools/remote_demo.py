@@ -144,6 +144,16 @@ def top_up(base):
     except KeyError:
         pass
 
+    # The same for a channel's strip (28 Dec 2026: warmth became the saturator, off).
+    try:
+        for have, new in zip(data["state"]["mixer"]["channels"], real["mixer"]["channels"]):
+            for i, block in enumerate(new["strip"]):
+                if i < len(have["strip"]) and have["strip"][i]["type"] != block["type"]:
+                    added.append(f"mixer channel block {have['strip'][i]['type']} -> {block['type']}")
+                    have["strip"][i] = block
+    except KeyError:
+        pass
+
     # What can be added, and what a mixer effect slot offers, is the app's own list and not Tom's set-up: it follows the
     # app whole (28 Dec 2026: the demo still offered the first, simple plate and none of that week's studio units).
     if real.get("fxCatalogue") and data["state"].get("fxCatalogue") != real["fxCatalogue"]:

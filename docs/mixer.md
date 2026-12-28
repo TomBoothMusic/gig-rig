@@ -15,7 +15,7 @@ instead; untick it and you are back where you were.
 
 ```
 a socket, after its effects chain
-  -> the channel: Trim, gate, source enhancer, warmth, EQ, compressor, 1176-style compressor, LA-2A style compressor
+  -> the channel: Trim, gate, source enhancer, saturator, EQ, compressor, 1176-style compressor, LA-2A style compressor
   -> out to the looper, which records the channel here, after all of its processing
   + every loop that was recorded from that socket      (each loop comes back on its own channel, at the same point)
   -> fader, pan, mute -> main mix
@@ -34,7 +34,7 @@ an in-ear channel -> its fader -> one monitor only (nothing else)
 What follows from that order:
 
 - **A loop is processed once, as it was played** (Tom, 27 Nov 2026). The channel's Trim, gate,
-  enhancer, warmth, EQ and compressors are in the loop when it is recorded, and the loop comes
+  enhancer, saturator, EQ and compressors are in the loop when it is recorded, and the loop comes
   back after them. So layers never pile into a channel's compressor, and changing the Trim or
   the EQ later does not change a loop already down. From there a loop shares the live sound's
   fader, mute, monitor sends and reverb. A track that recorded the acoustic and the electric
@@ -81,7 +81,7 @@ and no swell from a compressor starting from nothing (both checked by the self-t
 changes, that one channel costs twice its usual work for that tenth of a second.
 
 **Files.** The order is saved in the act as one line in the channel's section, the blocks' ids
-in order: `order=gate,enhancer,warmth,mixcomp,mixeq,comp,la2a`. The line is written only when the
+in order: `order=gate,enhancer,warmth,mixcomp,mixeq,comp,la2a` (`warmth` is the file word of the saturator's place: it held the Warmth block until 28 December 2026, and the word is kept so an older build still reads the line). The line is written only when the
 order is not the standard one, so an act in the standard order saves exactly as before, and an
 act with no `order` line (every act from before) is the standard order. An older build ignores
 the line and plays the standard order, so rolling back is safe. The report's channel line ends
@@ -538,6 +538,13 @@ they can go in an effects chain as well.
   listens to, so the stomp does not pump the mix; see below) and **Mix** to blend the untouched sound
   back in. Since 28 December 2026 it is worked out from the original's circuit: see "The compressors,
   made as the originals" below.
+- **SAT on every channel** (Tom, 28 December 2026: "Put the new saturator in the place of warmth turned down or off until I
+  tweak the settings and save presets"): the third block of every channel strip is the saturator, **off to start**. The
+  Warmth block that was there is gone from the mixer and from every list. An act saved with Warmth opens with the
+  saturator off at its starting settings: nothing of Warmth is carried over (Tom: "I dont need anything associated with
+  the old effect"), the rest of the strip and its order are kept (a check, part `mixer`). The `warmth` effect is still
+  made, offered nowhere, so a saved guitar chain or preset with it still loads. A stereo part from a chain ends at a
+  channel's saturator while it is switched on (one circuit, like the Console and Program EQs).
 - **SAT** (every output; it took the tape machine's place on 28 December 2026): the saturator, seven kinds of analog
   saturation on up to three bands. Its Tape type with one band is the old tape machine, and an older venue or act
   that had the tape on keeps exactly that sound. For glue on a whole mix use Tape or Master with a low Drive.

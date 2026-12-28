@@ -629,7 +629,9 @@ effect `sat` (`src/effects/sat/`), up to three bands (`bands`, `xlo`, `xhi`), ea
 flavours, Drive, Tone, Low Cut + Thump, High Cut + Steep, Dyn, Mix, Out; Punish, Auto, Output for the unit. **It took `tape`'s place on every output** (`outTape` is its slot;
 `conform` in `Mixer.cpp` moves an older file's tape settings into band 1; `tape` is still made, not offered). **One band of Tape at its starting knobs is the old tape block, sample
 for sample; it adds no delay** (checks). The page draws a face per Type for the band picked on the band bar (`satLook`, `satFace`, `satBar` in `remote/gear.js`; flavour names
-`GR.satFlavours`). One effect's checks alone: `GIGRIG_SELFTEST_ONLY=effect:<id>`. Ids: never rename.
+`GR.satFlavours`). **On every channel too, in Warmth's place** (Tom, 28 Dec 2026; `stripWarmth` holds `sat`, off to start; an act's warmth
+is not carried over; `warmth` is still made, offered nowhere; **the place's word in an act's `order=` line stays `warmth`**; a check, part `mixer`). On a wide, short
+screen the page draws tighter so it fits the board's screen (end of `remote/app.css`). One effect's checks alone: `GIGRIG_SELFTEST_ONLY=effect:<id>`. Ids: never rename.
 
 **The two studio equalisers and the three kinds of channel EQ** (28 Dec 2026, Tom: keep the curve EQ, add a transistor console EQ and a passive valve
 EQ as swappable options; `docs/effects.md`, "The two studio equalisers"; `docs/mixer.md`, "Three kinds of channel EQ"; **not heard or seen by Tom until
