@@ -25,6 +25,7 @@ class VolumePedal final : public Effect
 public:
     VolumePedal();
     std::string typeId() const override     { return "volume"; }
+    SideRule sideRule() const noexcept override { return SideRule::rides; }     // Effect.h: a side signal from an earlier stereo effect in the chain
 
     /** The gain for a pedal position (0..100) and a heel level in dB. For checks and the screen. */
     static double gainFor (double pedal, double heelDb, bool blend = false) noexcept;

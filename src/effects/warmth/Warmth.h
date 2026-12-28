@@ -17,6 +17,7 @@ class Warmth final : public Effect
 public:
     Warmth();
     std::string typeId() const override     { return "warmth"; }
+    SideRule sideRule() const noexcept override { return SideRule::rides; }     // Effect.h: a side signal from an earlier stereo effect in the chain
 
 private:
     void onPrepare (double rate, int maxBlock) override;
@@ -27,6 +28,8 @@ private:
     int pDrive, pColour, pLevel, pMix;
     Biquad low, high;
     OnePole dc;
+    Biquad sideLow, sideHigh;       // the left and right sides' own filters while a side signal is carried (Effect::SideRule)
+    OnePole sideDc;
     double k = 0.5, bias = 0.0, offset = 0.0, norm = 1.0, out = 1.0, mix = 1.0;
 };
 

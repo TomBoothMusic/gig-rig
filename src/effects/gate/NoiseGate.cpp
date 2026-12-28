@@ -42,7 +42,7 @@ void NoiseGate::processChunk (float* const* ch, int numCh, int n) noexcept
     for (int i = 0; i < n; ++i)
     {
         double level = 0.0;
-        for (int c = 0; c < numCh; ++c)
+        for (int c = 0; c < listened (numCh); ++c)      // a carried side signal is not listened to (Effect.h, SideRule)
             level = std::max (level, (double) std::abs (ch[c][i]));
 
         env += (level > env ? envUp : envDown) * (level - env);

@@ -21,6 +21,7 @@ class NoiseGate final : public Effect
 public:
     NoiseGate();
     std::string typeId() const override         { return "gate"; }
+    SideRule sideRule() const noexcept override { return SideRule::follows; }     // Effect.h: a side signal from an earlier stereo effect in the chain
     bool hasMeter() const noexcept override     { return true; }
 
 private:

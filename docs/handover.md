@@ -462,6 +462,13 @@ set-up saved before the switch reads as Manual** (`conform` in `src/Mixer.cpp`: 
 `buscomp` is worked out from the desk unit's circuit (its Auto pairs the two resistors the other way round from the drawing: the guide says why). Owed: Tom's
 ears on all four, his answer on switching his acts' channel compressors to Auto, and whether the Wing's "auto" he remembers is the Auto release.
 
+**28 Dec 2026: stereo from a chain** (`docs/effects.md` and `docs/mixer.md`, "Stereo from a chain"; Tom's pick the same day, for every stereo effect): a
+stereo effect in a guitar chain hands its stereo part on beside the one signal, and the mixer adds it only to what plays left and right. **The trap:** an
+effect or strip block that takes the side as a second channel (`Effect::SideRule` `rides` or `follows`) must leave the first channel's samples exactly as
+they are with one channel (a standard check); never let a compressor listen to the side. **Step two, loops in stereo, the same day** (`Looper::setSides`):
+every lane has a hidden side lane written by the very code that writes the lane, so **anything new that touches a lane's memory in `Looper.cpp` must go
+over all of `tr.lanes`, or take the side lane (`maxLoopLanes + l`) with it**; the looper's memory doubled (3.3 GB at 96 kHz / 120 s); crash recovery keeps
+no side lane. Owed: Tom's ears.
 **28 Dec 2026: the steel plate reverb** (`steelplate`, `docs/effects.md`, "The steel plate reverb") is the mixer's plate now. On Tom's word the same day
 the first plate (`plate`) left the mixer and every list: a slot saved with it, in an act or a song, opens with the steel plate with its settings carried over
 (`steelPlateFromSimple` in `src/Mixer.cpp`); it is still made for saved guitar chains and as the in-ear reverb, so never delete its folder. The VU needle moves

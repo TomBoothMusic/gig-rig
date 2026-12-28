@@ -1934,6 +1934,7 @@ void EffectsRack::prepare (double sampleRate, int maxBlock, int numIns)
     returnMix.assign ((size_t) blockCapacity * 8, 0.0f);
     captureOut.assign ((size_t) blockCapacity, 0.0f);
     feed.assign ((size_t) juce::jmax (numIns, 1), nullptr);
+    sideFeed.assign (feed.size(), nullptr);
 
     for (auto& s : chains)
     {
@@ -1941,6 +1942,9 @@ void EffectsRack::prepare (double sampleRate, int maxBlock, int numIns)
         s.wet.assign ((size_t) blockCapacity, 0.0f);
         s.heard.assign ((size_t) blockCapacity, 0.0f);
         s.takeDry.assign ((size_t) blockCapacity, 0.0f);
+        s.side.assign ((size_t) blockCapacity, 0.0f);
+        s.sideHeard.assign ((size_t) blockCapacity, 0.0f);
+        s.chain.setSide (s.side.data());        // audio is stopped here
         s.trimNow = s.trim.load();
         s.hot = 0;
         s.wasOn = false;
@@ -1964,6 +1968,7 @@ void EffectsRack::bypassBlock (const float* const* inputs, int numIns, int) noex
     for (int i = 0; i < juce::jmin (numIns, (int) feed.size()); ++i)
         feed[(size_t) i] = inputs[i];
 
+    std::fill (sideFeed.begin(), sideFeed.end(), nullptr);
     running = false;
     captureBlock = false;
 }
@@ -1977,6 +1982,7 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
     for (int i = 0; i < numIns; ++i)
         feed[(size_t) i] = inputs[i];
 
+    std::fill (sideFeed.begin(), sideFeed.end(), nullptr);
     running = false;
     captureBlock = false;
 
@@ -2193,6 +2199,8 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
             if (laps != nullptr)
                 laps->mark (BlockLaps::rackRest);       // the chain presses a lap for each of its effects
             s.chain.process (s.wet.data(), n);
+            // Stereo from a chain (looperSides): the side signal of its stereo effects, given every level and fade below.
+            const bool wide = s.chain.sideSounding();
 
             // The chain's level, gliding.
             const float trimTarget = s.trim.load();
@@ -2232,11 +2240,15 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
                 s.wet[(size_t) i] = e;
                 glide (s.mixEffects, te); glide (s.mixDry, td); glide (s.mixRef, tr);
                 s.heard[(size_t) i] = e * s.mixEffects + dry[i] * s.mixDry + ref[i] * s.mixRef;
+                if (wide)
+                    s.sideHeard[(size_t) i] = s.side[(size_t) i] * s.trimNow * s.mixEffects;     // only the effects have a side
 
                 if (bassGlides)
                 {
                     glide (s.bassNow, bassTarget);
                     s.heard[(size_t) i] *= s.bassNow;
+                    if (wide)
+                        s.sideHeard[(size_t) i] *= s.bassNow;
                 }
 
                 s.env += envCoeff * (std::abs (dry[i]) - s.env);
@@ -2268,6 +2280,8 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
                 {
                     glide (s.onGain, onTarget);
                     s.heard[(size_t) i] *= s.onGain;
+                    if (wide)
+                        s.sideHeard[(size_t) i] *= s.onGain;
                 }
 
             const float outPeak = peakOf (s.heard.data(), n);
@@ -2299,6 +2313,9 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
             {
                 // Fading out, the looper and the mixer hear the chain fade with it: a chain switched off is silent (Tom, 18 Dec 2026).
                 feed[(size_t) socket] = s.heard.data();
+                sideFeed[(size_t) socket] = wide ? s.sideHeard.data() : nullptr;
+                if (wide)
+                    s.playedWide.fetch_add (n, std::memory_order_relaxed);
             }
 
             // Capture.
@@ -2430,6 +2447,11 @@ juce::String EffectsRack::reportText() const
             t << "  Processor: this chain uses " << juce::String (load.average * 100.0, 1) << "% of each block on average, "
               << juce::String (load.busiest * 100.0, 1) << "% at its busiest in the last 10 seconds\n";
         }
+
+        // Stereo from a chain (28 Dec 2026): never rename the word "Stereo:" here, Tom pastes it back.
+        if (const auto wide = s.playedWide.load(); wide > 0)
+            t << "  Stereo: its stereo effects have handed the mixer their stereo part for " << juce::String ((double) wide / rate, 1)
+              << " s since the start (heard only where an output plays left and right: a stereo main mix, the recording mix, stereo monitors and in-ears)\n";
 
         const auto& m = s.chain.model();
 
