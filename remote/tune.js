@@ -86,8 +86,7 @@ function picture (st)
             g.strokeStyle = pc === st.set.key ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.10)';
             g.lineWidth = 1;
             g.beginPath (); g.moveTo (0, yy); g.lineTo (w, yy); g.stroke();
-            g.fillStyle = 'rgba(255,255,255,0.45)';
-            g.fillText (noteName (st, m), 4, yy - 2);
+            if (ht / (hi - lo) >= 9 || pc === st.set.key) { g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillText (noteName (st, m), 4, yy - 2); }
         }
 
         // The loop.
@@ -207,15 +206,13 @@ GR.tunePage = (root, page, back) =>
     const live = (GR.live || {}).tune || {};
     const song = st.songs[st.song] || { name: '', from: 0, to: 0 };
     const len = st.len || (song.to - song.from);
-    if (! (view.to > view.from) || view.to > len + 0.01 || view.song !== st.song) view = { from: 0, to: len, song: st.song };
+    if (! (view.to > view.from) || view.to > len + 0.01 || view.song !== st.song) view = { from: 0, to: Math.min (len, 10), song: st.song };   // a phrase or two: a whole song is too close to read
     fetchLines (st);
 
-    // ---- head: the song ----
-    root.append (GR.pageHead (leave, 'Recording', 'Tune vocal', st.file.replace (/ \(raw for soundcheck\)/, '').replace (/\.wav$/i, '') + ' · ' + st.rec));
-    root.append (h ('div', { class: 'tv-songs' },
-        GR.select (st.songs.map ((s, i) => ({ id: i, label: (s.kept ? '✓ ' : '') + (i + 1) + '. ' + s.name + '  (' + fmt (s.from) + ')' })), st.song,
-            (i) => { lines = null; GR.sendQuiet ({ op: 'tune.song', i: Number (i) }).then (() => GR.render()); }, 'Song'),
-        h ('span', { class: 'tv-fig', text: st.ready ? (st.notes + ' notes · off key ' + st.offBefore + ' c → ' + st.offAfter + ' c' + (st.held ? ' · ' + st.held + ' left alone' : '')) : (st.busy || 'reading') + '…' })));
+    // ---- head: the song (each song of the recording has its own key and settings) ----
+    const songPick = GR.select (st.songs.map ((s, i) => ({ id: i, label: (s.kept ? '✓ ' : '') + (i + 1) + '. ' + s.name + '  (' + fmt (s.from) + ')' })), st.song,
+        (i) => { lines = null; GR.sendQuiet ({ op: 'tune.song', i: Number (i) }).then (() => GR.render()); }, 'Song');
+    root.append (GR.pageHead (leave, 'Recording', 'Tune vocal', st.file.replace (/ \(raw for soundcheck\)/, '').replace (/\.wav$/i, '') + ' · ' + st.rec, songPick));
 
     // ---- the picture and the transport ----
     const pic = picture (st);
@@ -225,45 +222,52 @@ GR.tunePage = (root, page, back) =>
             live.p ? '■ Stop' : '▶ Play'),
         h ('button', { class: 'btn big tv-ab' + (live.orig ? ' orig' : ''), onclick: () => GR.sendQuiet ({ op: 'tune.orig', on: ! live.orig }) }, live.orig ? 'ORIGINAL' : 'TUNED'),
         h ('button', { class: 'btn' + (live.lb > live.la ? ' on' : ''), disabled: ! (live.lb > live.la), onclick: () => GR.sendQuiet ({ op: 'tune.loop', from: 0, to: 0 }) }, live.lb > live.la ? 'Loop ' + fmt (live.la) + '–' + fmt (live.lb) + ' ✕' : 'Loop: drag'),
-        h ('span', { class: 'tv-time', text: fmt (live.pos || 0) + ' / ' + fmt (len) }),
+        h ('span', { class: 'tv-time' }, h ('b', { text: fmt (live.pos || 0) + ' / ' + fmt (len) }),
+            h ('small', { text: st.ready ? st.notes + ' notes · ' + st.offBefore + ' c → ' + st.offAfter + ' c' + (st.held ? ' · ' + st.held + ' left' : '') : (st.busy || 'reading') + '…' })),
         GR.chips ([{ id: 10, label: '10 s' }, { id: 30, label: '30 s' }, { id: 9999, label: 'Song' }],
             view.to - view.from >= len - 0.01 ? 9999 : Math.round (view.to - view.from), (secs) => zoom (secs), 'tv-zoom')));
     if (st.why) root.append (h ('p', { class: 'hint warn', text: st.why }));
 
-    // ---- the key ----
-    root.append (h ('section', { class: 'card tv-key' },
-        h ('div', { class: 'tv-row' },
+    // ---- under the transport, one card at a time (the board's screen holds the page without scrolling) ----
+    const panel = GR.ui.tunePanel || 'tune';
+    const panels = [{ id: 'key', label: 'Key ' + st.keys[st.set.key] + (st.set.scale === 1 ? 'm' : st.set.scale === 2 ? ' chr' : '') },
+                    { id: 'tune', label: 'Correction' }, { id: 'stages', label: 'Stages' },
+                    { id: 'keep', label: song.kept ? 'Keep ✓' : 'Keep', cls: st.keptNow ? '' : song.kept ? 'tv-stale' : '' }];
+    root.append (GR.chips (panels, panel, (id) => { GR.ui.tunePanel = id; GR.render(); }, 'tv-panels'));
+
+    const gateAuto = st.set.gate === 'auto';
+    const tunedName = st.hasTuned ? 'Soundcheck plays the ' + (st.use === 'tuned' ? 'tuned copy.' : 'raw file.') : 'Nothing kept yet.';
+    if (panel === 'key')
+        root.append (h ('section', { class: 'card tv-row tv-card' },
             h ('label', {}, 'Key', GR.select (st.keys.map ((k, i) => ({ id: i, label: k })), st.set.key, (v) => setting (st, 'key', Number (v)), 'Key')),
             h ('label', {}, 'Scale', GR.select (st.scales.map ((k, i) => ({ id: i, label: k })), st.set.scale, (v) => setting (st, 'scale', Number (v)), 'Scale')),
-            knobOf (st, 'ref', 'Ref', -50, 50, 'c', 0, 'S'),
-            h ('button', { class: 'btn', disabled: ! st.ready, onclick: () => send ({ op: 'tune.find' }) }, 'Find key'),
-            st.ready && st.found ? h ('small', { class: 'tv-found', text: 'Found ' + st.keys[st.found.key] + ' ' + st.scales[st.found.scale] + ', Ref ' + st.found.ref + ' c (' + st.found.sure + '%)' }) : null)));
-
-    // ---- how hard ----
-    const gateAuto = st.set.gate === 'auto';
-    root.append (h ('section', { class: 'card tv-knobs' },
-        knobOf (st, 'amount', 'Amount', 0, 100, '%', 100),
-        knobOf (st, 'speed', 'Speed', 25, 400, '%', 100),
-        knobOf (st, 'tol', 'Tol', 0, 50, 'c', 0),
-        knobOf (st, 'reach', 'Reach', 20, 100, 'c', 60),
-        h ('div', { class: 'tv-gate' },
-            gateAuto ? h ('div', { class: 'tv-gate-auto', text: 'Gate ' + st.gate + ' dB' }) :
-                GR.gearKnob ({ id: 'gate', label: 'Gate', min: -90, max: -10, def: st.gate, unit: 'dB' }, Number (st.set.gate), (v, done) => { if (done) setting (st, 'gate', v); }, { name: 'Gate', size: 'M', style: 'black' }),
-            h ('button', { class: 'btn tiny' + (gateAuto ? ' on' : ''), onclick: () => setting (st, 'gate', gateAuto ? st.gate : 'auto') }, 'Auto'))));
-
-    root.append (h ('section', { class: 'card tv-stages' }, [0, 1, 2].map ((i) => stageRow (st, i))));
-
-    // ---- keep it ----
-    const tunedName = st.hasTuned ? 'Soundcheck plays: ' + (st.use === 'tuned' ? 'the tuned copy' : 'the raw file') : 'Nothing kept yet';
-    root.append (h ('section', { class: 'card' },
-        h ('div', { class: 'choices' },
-            h ('button', { class: 'choice' + (st.keptNow ? ' on' : ''), disabled: ! st.ready || !! st.busy, onclick: () => send ({ op: 'tune.keep' }) },
-                h ('b', { text: st.keptNow ? 'Kept' : song.kept ? 'Keep again' : 'Keep this song' }), h ('small', { text: 'Into the tuned copy. The raw file is never changed.' })),
-            h ('button', { class: 'choice', disabled: ! song.kept || !! st.busy, onclick: () => GR.ask ('Put the raw sound of "' + song.name + '" back in the tuned copy?', 'Put back', () => send ({ op: 'tune.back' })) },
-                h ('b', { text: 'Put back' }), h ('small', { text: 'This song as sung.' })),
-            h ('button', { class: 'choice' + (st.use === 'tuned' && st.hasTuned ? ' on' : ''), disabled: ! st.hasTuned, onclick: () => send ({ op: 'tune.use', tuned: st.use !== 'tuned' }) },
-                h ('b', { text: st.use === 'tuned' ? 'Use: Tuned' : 'Use: Raw' }), h ('small', { text: tunedName }))),
-        st.error ? h ('p', { class: 'hint warn', text: st.error }) : null));
+            knobOf (st, 'ref', 'Ref', -50, 50, 'c', 0),
+            h ('div', { class: 'tv-find' },
+                h ('button', { class: 'btn big', disabled: ! st.ready, onclick: () => send ({ op: 'tune.find' }) }, 'Find key'),
+                st.ready && st.found ? h ('small', { class: 'tv-found', text: 'Found ' + st.keys[st.found.key] + ' ' + st.scales[st.found.scale] + ', Ref ' + st.found.ref + ' c (' + st.found.sure + '%)' }) : null)));
+    else if (panel === 'tune')
+        root.append (h ('section', { class: 'card tv-knobs tv-card' },
+            knobOf (st, 'amount', 'Amount', 0, 100, '%', 100),
+            knobOf (st, 'speed', 'Speed', 25, 400, '%', 100),
+            knobOf (st, 'tol', 'Tol', 0, 50, 'c', 0),
+            knobOf (st, 'reach', 'Reach', 20, 100, 'c', 60),
+            h ('div', { class: 'tv-gate' },
+                gateAuto ? h ('div', { class: 'tv-gate-auto' }, h ('b', { text: 'GATE' }), h ('span', { text: st.gate + ' dB' })) :
+                    GR.gearKnob ({ id: 'gate', label: 'Gate', min: -90, max: -10, def: st.gate, unit: 'dB' }, Number (st.set.gate), (v, done) => { if (done) setting (st, 'gate', v); }, { name: 'Gate', size: 'M', style: 'black' }),
+                h ('button', { class: 'btn tiny' + (gateAuto ? ' on' : ''), onclick: () => setting (st, 'gate', gateAuto ? st.gate : 'auto') }, 'Auto'))));
+    else if (panel === 'stages')
+        root.append (h ('section', { class: 'card tv-stages tv-card' }, [0, 1, 2].map ((i) => stageRow (st, i))));
+    else
+        root.append (h ('section', { class: 'card tv-card' },
+            h ('div', { class: 'choices' },
+                h ('button', { class: 'choice' + (st.keptNow ? ' on' : ''), disabled: ! st.ready || !! st.busy, onclick: () => send ({ op: 'tune.keep' }) },
+                    h ('b', { text: st.keptNow ? 'Kept' : song.kept ? 'Keep again' : 'Keep this song' }), h ('small', { text: 'Into the tuned copy. Raw file never changed.' })),
+                h ('button', { class: 'choice', disabled: ! song.kept || !! st.busy, onclick: () => GR.ask ('Put the raw sound of "' + song.name + '" back in the tuned copy?', 'Put back', () => send ({ op: 'tune.back' })) },
+                    h ('b', { text: 'Put back' }), h ('small', { text: 'This song as sung.' })),
+                h ('button', { class: 'choice' + (st.use === 'tuned' && st.hasTuned ? ' on' : ''), disabled: ! st.hasTuned, onclick: () => send ({ op: 'tune.use', tuned: st.use !== 'tuned' }) },
+                    h ('b', { text: st.use === 'tuned' ? 'Use: Tuned' : 'Use: Raw' }), h ('small', { text: tunedName }))),
+            st.error ? h ('p', { class: 'hint warn', text: st.error }) : null));
+    if (panel !== 'keep' && st.error) root.append (h ('p', { class: 'hint warn', text: st.error }));
 
     // The playhead and the busy line move with the live data alone; the picture follows the playhead while playing.
     const wasPlaying = !! live.p, wasBusy = st.busy;

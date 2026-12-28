@@ -327,6 +327,7 @@ void runTuneSelfTest (const Check& check)
         check (vt.open (rec, "../" + rawName).isNotEmpty() && vt.open (rec, "Not there.wav").isNotEmpty(), "tune: only a raw file the recording names can be opened");
         check (vt.open (rec, rawName).isEmpty(), "tune: the vocal's raw file opens");
         settle (vt);
+        check (vt.open (rec, "Not there.wav").isNotEmpty() && vt.isOpen() && vt.status().ready, "tune: a file that cannot be opened leaves the open vocal as it was");
         auto st = vt.status();
         check (st.songs.size() == 2 && st.songs[0].name == "Song A" && st.songs[1].name == "Song B"
                    && std::abs (st.songs[1].from - (double) songTwoAt / rate) < 0.001,

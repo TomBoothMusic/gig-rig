@@ -251,6 +251,27 @@ The file names are unchanged, so old and new recordings sit together.
 | **Soundcheck** panel (18 Dec 2026): **⏮**, **▶**, **❚❚**, **⏭**, **Rpt**, **✕** | The soundcheck controls that float over every screen: the start of this song (or the one before), Play, Pause, the next song, Repeat this song, Stop. The song's name opens the list of songs. `docs/recording.md`, "The soundcheck controls". |
 | **Clear copied**, **Clear all** (phone) | Clear the copied ones, Clear all but the kept |
 
+## Tune vocal (28 Dec 2026; `docs/vocal-tune.md`)
+
+| Label | Means |
+| --- | --- |
+| **Tune vocal** (page title) | Subtle pitch correction of a recording's raw vocal, before a remix |
+| **TUNED / ORIGINAL** | Hear the tuned vocal or the raw one, in place |
+| **Loop: drag** | Drag across the picture to play that stretch round and round; the button then clears it |
+| **Key**, **Scale** | The notes a sung note may be moved to (Major, Minor, Chromatic) |
+| **Ref** | The band's tuning in cents from A 440 |
+| **Find key** | Sets Key, Scale and Ref from what was sung |
+| **Correction** (card) | Amount, Speed, Tol, Reach, Gate |
+| **Amount** | How much of the stages' correction is used |
+| **Speed** | All three stages faster or slower together (100% as set) |
+| **Tol** | Tolerance: a note this close to its note is left alone |
+| **Reach** | A note further than this from its note is left as sung (100 = no limit) |
+| **Gate** | Quieter than this is never moved; **Auto** sets it from the take |
+| **Stage 1 / 2 / 3** (Gentle, Firmer, Firmest) | The three correctors in series; each has **Speed** (ms) and **Amount** |
+| **Keep this song**, **Keep again**, **Kept** | Write this song into the tuned copy (the raw file is never changed) |
+| **Put back** | This song's raw sound back into the tuned copy |
+| **Use: Tuned / Raw** | Which file the soundcheck plays in this socket |
+
 ## Recall (4 Dec 2026)
 
 | Label | Meaning |

@@ -2088,6 +2088,53 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                    "remote: the Stomp page shows its knobs and sounds, turns them, saves and loads a preset, sets the song's stomp line, and gig mode keeps the presets but lets the knobs turn ("
                      + juce::String ((int) shown) + juce::String ((int) knobs) + juce::String ((int) voice) + juce::String ((int) hit) + juce::String ((int) saved) + juce::String ((int) song) + juce::String ((int) gig) + ")");
         }
+        // Tune vocal (28 Dec 2026, docs/vocal-tune.md): the orders reach the page's engine; the tuning itself is checked in part `tune`.
+        {
+            const auto rec = Mixer::recordingFolder().getChildFile ("2026-12-28 Tune night");
+            rec.createDirectory();
+            const auto wav = rec.getChildFile ("01 Vocal (raw for soundcheck).wav");
+            {
+                std::unique_ptr<juce::OutputStream> stream = wav.createOutputStream();
+                juce::WavAudioFormat format;
+                auto writer = format.createWriterFor (stream, juce::AudioFormatWriterOptions{}.withSampleRate (48000.0).withNumChannels (1).withBitsPerSample (24));
+                juce::AudioBuffer<float> sung (1, 96000);
+                for (int k = 0; k < sung.getNumSamples(); ++k)        // two seconds of a made-up voice, A 440 sung 20 cents flat
+                {
+                    double v = 0.0;
+                    for (int h = 1; h < 10; ++h) v += std::sin (6.283185307179586 * 434.9 * h * k / 48000.0) / h;
+                    sung.setSample (0, k, (float) (0.1 * v * std::min (1.0, std::min (k, 96000 - k) / 2400.0)));
+                }
+                if (writer != nullptr) writer->writeFromAudioSampleBuffer (sung, 0, sung.getNumSamples());
+            }
+            rec.getChildFile ("About this recording.txt").replaceWithText ("soundcheck: 01 Vocal (raw for soundcheck).wav = socket 6\n");
+
+            const auto settled = [&engine]
+            {
+                bool idle = true;
+                for (int i = 0; i < 4; ++i) { idle = engine.vocalTune().waitIdle (20000) && idle; engine.vocalTune().tick (false); }   // as the engine's tick would
+                return idle;
+            };
+            const auto listed = cmd ("{\"op\":\"tune.list\",\"name\":\"2026-12-28 Tune night\"}");
+            const bool lists = fine (listed) && listed["answer"].size() == 1 && listed["answer"][0]["socket"].toString() == "6"
+                               && ! fine (cmd ("{\"op\":\"tune.list\",\"name\":\"../Recordings\"}"));
+            const bool refuses = ! fine (cmd ("{\"op\":\"tune.keep\"}")) && ! (bool) api.state()["tune"]["open"];
+            const bool opens = fine (cmd ("{\"op\":\"tune.open\",\"name\":\"2026-12-28 Tune night\",\"file\":\"01 Vocal (raw for soundcheck).wav\"}"))
+                               && ! fine (cmd ("{\"op\":\"tune.open\",\"name\":\"2026-12-28 Tune night\",\"file\":\"../x.wav\"}"))
+                               && settled() && (bool) api.state()["tune"]["open"] && (bool) api.state()["tune"]["ready"];
+            const bool sets = fine (cmd ("{\"op\":\"tune.set\",\"key\":\"reach\",\"value\":40}")) && settled()
+                              && (double) api.state()["tune"]["set"]["reach"] == 40.0
+                              && fine (cmd ("{\"op\":\"tune.set\",\"key\":\"s2on\",\"value\":false}")) && ! (bool) api.state()["tune"]["set"]["stages"][1]["on"];
+            settled();
+            const auto picture = cmd ("{\"op\":\"tune.lines\",\"from\":0,\"to\":2,\"n\":50}");
+            const bool draws = fine (picture) && picture["answer"]["sung"].size() == 50;
+            const bool here = fine (cmd ("{\"op\":\"tune.here\"}")) && fine (cmd ("{\"op\":\"tune.orig\",\"on\":true}")) && fine (cmd ("{\"op\":\"tune.loop\",\"from\":0.5,\"to\":1.5}"));
+            const bool closes = fine (cmd ("{\"op\":\"tune.close\"}")) && ! (bool) api.state()["tune"]["open"] && ! api.live().hasProperty ("tune");
+            check (lists && refuses && opens && sets && draws && here && closes,
+                   "remote: Tune vocal lists a recording's raw files, opens one, takes its settings, draws its pitch and closes, and refuses a path or an order with nothing open ("
+                     + juce::String ((int) lists) + juce::String ((int) refuses) + juce::String ((int) opens) + juce::String ((int) sets) + juce::String ((int) draws)
+                     + juce::String ((int) here) + juce::String ((int) closes) + ")");
+        }
+
         Mixer::recordingFolderOverride = juce::File();
 
 

@@ -3,7 +3,8 @@
 //
 //   vt <raw.wav> <tuned.wav> [key=B] [scale=major|minor|chromatic] [ref=<cents>|auto] [amount=%] [speed=%] [tol=cents]
 //      [s1=<ms>,<amount>] [s2=...] [s3=...] [s1=off] [lines=<file.csv>] [from=<s>] [to=<s>]
-// With no key the key found is used. lines= writes frame time, pitch, tuned pitch, voiced, level.
+// With no key the key found is used. lines= writes frame time, pitch, tuned pitch, voiced, level. With VT_NOTES=1 in front it
+// also lists every note found: its time, centre, level, shiver, voice or steady instrument, and how far it was moved.
 #include "wav.h"
 #include "tune/VocalTune.h"
 #include <chrono>

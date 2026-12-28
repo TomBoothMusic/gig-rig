@@ -58,7 +58,7 @@ xvfb-run -a build/GigRig_artefacts/Release/GigRig --self-test result.txt
 ```
 
 The whole self-test takes a few minutes. While working on one part,
-`GIGRIG_SELFTEST_ONLY=break` (or `bass`, `pedal`, `tuner`, `remote`, `looper`, `feet`, `mixer`, `hands`, `setlist`, `stomps`, `race`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`, `book`, `effects`; with `effects`, `GIGRIG_EFFECT=<id>` runs one effect's own checks) in front of the
+`GIGRIG_SELFTEST_ONLY=break` (or `bass`, `pedal`, `tuner`, `remote`, `looper`, `feet`, `mixer`, `hands`, `setlist`, `stomps`, `race`, `recordings`, `songs`, `screens`, `kick`, `lock`, `board`, `backup`, `pages`, `recover`, `bringup`, `bright`, `spare`, `gain`, `inputs`, `book`, `tune`, `effects`; with `effects`, `GIGRIG_EFFECT=<id>` runs one effect's own checks) in front of the
 last line runs only that part's checks. CI always runs all of them.
 
 **The sound thread's watch** (18 Dec 2026, `src/RtWatch.h`; `docs/handover.md`, "The audio thread" and "1d"): add `-DGIGRIG_RT_WATCH=ON`
@@ -375,6 +375,14 @@ moves into `masterlimit`. Its shape never changes, so the sound thread builds no
 `rec.vu`; Pk; LUFS, `src/Loudness.h`, live `rec.lufs`, `rec.set` key `lufs`) only read the sound, and **while a screen has the page open
 (`rec.set` key `watch`, a 3 s lease) the recording mix is worked on unrecorded, heard nowhere but by Hear**. The new blocks are mixer blocks
 (`mixerEffectTypes`): offered in no chain. Ids never rename, only add at the end.
+
+**Tune vocal** (Tom, 28 Dec 2026; `docs/vocal-tune.md`; **not tried by Tom on the rig until he says so**): subtle pitch correction of a
+recording's RAW vocal before a remix, never live. `src/tune/VocalTune.*` (plain C++: pitch, notes, Tom's three stages in series on the pitch
+line, one PSOLA pass only where the line moves; **where nothing moves the output is the input, sample for sample**, checks), `src/tune/TuneSession.*`
+(`VocalTuning`, `AudioEngine::vocalTune()`: worker thread, the solo player read lock-free on the sound thread, Keep / Put back). **The raw file is
+never written**: Keep writes `<raw name> tuned.wav`, exactly as long, and `Soundcheck::sourcesIn` plays it only when `Tuned vocals.txt` says `use = tuned`
+and the sizes match. That file's words are on Tom's disk: never rename, only add. Reach (60 c) leaves a far-off note as sung (Tom: notes "pulled into a weird
+place"). Page `remote/tune.js` (`GR.tunePage`), orders `tune.*`. Checks: part `tune`. Bench: `tools/vocal_tune` (never commit a real take).
 
 Since 28 Nov 2026 (second round, Tom's ask): **virtual soundcheck** (`src/Soundcheck.*`) plays a
 recording's raw files back into the sockets they came from, first thing in

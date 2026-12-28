@@ -269,8 +269,7 @@ std::vector<VocalTuning::Song> VocalTuning::songsOf (const juce::File& f, double
 
 juce::String VocalTuning::open (const juce::File& recordingFolder, const juce::String& name)
 {
-    close();
-
+    // a file that cannot be opened leaves the one open as it was
     if (! recordingFolder.isDirectory())
         return "That recording is not there.";
 
@@ -289,6 +288,12 @@ juce::String VocalTuning::open (const juce::File& recordingFolder, const juce::S
         return "\"" + name + "\" has more than one channel: only a single socket's raw file can be tuned.";
     if (! layoutOf (file).ok())
         return "\"" + name + "\" is not a WAV file of the kind the rig records.";
+
+    reader.reset();
+    close();
+    reader.reset (formats.createReaderFor (file));
+    if (reader == nullptr)
+        return "\"" + name + "\" cannot be read.";
 
     folder = recordingFolder;
     rawFile = file;
@@ -1111,7 +1116,7 @@ bool VocalTuning::lines (double from, double to, int points, std::vector<float>&
 juce::String VocalTuning::reportText() const
 {
     if (! opened)
-        return "Tune vocal: nothing open.";
+        return "Tune vocal: nothing open.\n";
 
     const auto s = status();
     int kept = 0;
@@ -1123,16 +1128,19 @@ juce::String VocalTuning::reportText() const
     if (s.song >= 0)
         t << " (" << s.songs[(size_t) s.song].name << ")";
     t << "; key " << juce::String (tune::keyNames()[(size_t) s.settings.key]) << " " << juce::String (tune::scaleNames()[(size_t) s.settings.scale])
-      << ", Ref " << juce::String (s.settings.refCents, 0) << " c";
+      << ", Ref " << juce::roundToInt (s.settings.refCents) << " c, Amount " << juce::roundToInt (s.settings.amount) << "%, Speed "
+      << juce::roundToInt (s.settings.speed) << "%, Tol " << juce::roundToInt (s.settings.tolCents) << " c, Reach " << juce::roundToInt (s.settings.reachCents) << " c, stages";
+    for (const auto& st : s.settings.stages)
+        t << " " << (st.on ? juce::String (juce::roundToInt (st.speedMs)) + " ms " + juce::String (juce::roundToInt (st.amount)) + "%" : juce::String ("off"));
     if (s.ready)
-        t << "; " << s.notes << " notes, " << s.held << " left alone, Gate " << juce::String (s.gateUsed, 0) << " dB; off the key "
+        t << "; " << s.notes << " notes, " << s.held << " left alone, Gate " << juce::roundToInt (s.gateUsed) << " dB; off the key "
           << juce::String (s.offBefore, 1) << " c sung, " << juce::String (s.offAfter, 1) << " c tuned";
     t << "; " << kept << " song" << (kept == 1 ? "" : "s") << " kept; soundcheck plays the " << (s.useTuned ? "tuned" : "raw") << " file";
     if (s.busy.isNotEmpty())
         t << "; busy " << s.busy;
     if (s.error.isNotEmpty())
         t << "; trouble: " << s.error;
-    return t + ".";
+    return t + ".\n";
 }
 
 //==============================================================================

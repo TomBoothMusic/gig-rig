@@ -381,6 +381,14 @@ listening.** A recording that is being recorded or played cannot be deleted or c
 Two small files in a recording's folder are the memory of this: `Keep.txt` and
 `Copied to USB.txt`. Deleting either by hand undoes it.
 
+## Tune vocal: pitch correction before a remix (28 Dec 2026)
+
+A recording's raw vocal can be tuned, gently, before a remix: **Record**, **Recordings**, the recording, **Tune vocal**.
+The tuning goes into a copy beside the raw file (`<raw name> tuned.wav`, exactly as long, in time), the raw file is
+never written, and the virtual soundcheck plays the copy in that socket once **Use: Tuned** is on, so every loop of
+the voice is built again from it. The whole guide: `docs/vocal-tune.md`. The recording's `Tuned vocals.txt` holds
+the settings; its words are on Tom's disk.
+
 ## Not built yet
 
 - Listening to the recording mix on headphones before recording it (Tom, 28 Nov 2026: not needed).
