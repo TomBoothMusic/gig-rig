@@ -2616,7 +2616,7 @@ button.lane-tag { min-height: 0; }
 @container (max-width: 340px) {
     .f-dim.gf-rack { padding: 0 9px; } .f-dim .gf-ear { width: 9px; } .f-dim .gf-ear::before { display: none; }
     .f-dim .gl-dimmode { order: -1; flex: 1 1 100%; border-left-color: transparent !important; padding-left: 2px !important; }
-    .f-dim .gl-dimby { flex: 0 0 58px; } .f-dim .gl-dimlev { flex: 1 1 50%; border-left-color: #ecebe6e0 !important; }
+    .f-dim .gl-dimby { flex: 0 0 58px; margin-top: 0 !important; padding-top: 8px !important; } .f-dim .gl-dimlev { flex: 1 1 50%; border-left-color: #ecebe6e0 !important; padding-top: 8px !important; }
     .f-dim .gl-dimname { flex: 1 1 100%; border-left-color: transparent !important; padding-bottom: 26px !important; }
     .f-dim .gl-dimname .gf-words:not(.brand-only):first-child { margin-top: 4px; }
     .f-dim .gf-foot { left: 14px; }
