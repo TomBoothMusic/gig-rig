@@ -1060,7 +1060,7 @@ std::vector<BoardCheck::Line> BoardCheck::linesAt (double t) const
         }
 
         const auto& p = pins::knobs[i];
-        juce::String fix = "Plug P" + juce::String (pins::firstKnobPlug + i) + ": pin 1 A (Teensy pin " + juce::String (p.a) + "), pin 2 B (pin " + juce::String (p.b)
+        juce::String fix = "Plug P" + juce::String (pins::knobPlug (i)) + ": pin 1 A (Teensy pin " + juce::String (p.a) + "), pin 2 B (pin " + juce::String (p.b)
                          + "), pin 3 the push (pin " + juce::String (p.push) + "), pin 4 ground; the middle leg of the three and one push leg go to ground. ";
 
         if (k.backwards)

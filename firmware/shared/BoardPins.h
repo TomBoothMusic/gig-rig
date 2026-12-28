@@ -41,7 +41,7 @@ constexpr int pad = 22;                 // marked 22 and A8 on the Teensy
     the pad counted a soft hit every 42 ms with nobody touching it. Each hit redraws screen 1, the redraw's clock
     makes the next "hit": a loop. Pin 22 has spare pins on both sides and is far from the screen wires.
     The pin to try next if 22 is ever disturbed too: able to measure, nothing on either side of it. */
-constexpr int padSecondChoice = 21;    // 16 until 21 Dec 2026 (now VENUE's push); 21 sits beside the pad itself
+constexpr int padSecondChoice = 21;    // 16 until 21 Dec 2026 (now ADJUST's push; VENUE's from 21 to 28 Dec); 21 sits beside the pad itself
 
 //==============================================================================
 // The screens (both builds). The Teensy's own fast screen wires are fixed on 11, 12 and 13.
@@ -173,16 +173,18 @@ constexpr int noSocketPins[numNoSocketPins] = { 7, 17, 27 };
 
 //==============================================================================
 // The knobs (board build): ENC 1 to 6 are FOH, MON 1, MON 2, SONG, VENUE, ADJUST. Since 21 Dec 2026 each
-// knob plug sits in the strips of its own three pins on the Teensy board (ADJUST's is wired: 3, 29 and 37).
+// knob plug sits in the strips of its own three pins on the Teensy board (plug P6's is wired: 3, 29 and 37).
+// 28 Dec 2026 (Tom wired the test board's VENUE lead to P6): VENUE and ADJUST swapped plugs, so VENUE is on
+// P6 (3, 29, 37) and ADJUST on P5 (14, 15, 16). The knobs' jobs and ENC numbers are unchanged.
 struct Knob { int a, b, push; };
-constexpr Knob knobs[board::numEncoders] = { { 2, 1, 0 }, { 4, 5, 6 }, { 24, 25, 26 }, { 30, 31, 32 }, { 14, 15, 16 }, { 3, 29, 37 } };
+constexpr Knob knobs[board::numEncoders] = { { 2, 1, 0 }, { 4, 5, 6 }, { 24, 25, 26 }, { 30, 31, 32 }, { 3, 29, 37 }, { 14, 15, 16 } };
 
 //==============================================================================
 // The plugs (board build, 22 Dec 2026): the numbers Tom writes on the headers of the three Perma-Protos, from
 // the build steps page (part J to L, "proto_boards.py" in the project's test-board files), and which pin of its
 // plug each wire is on. Only for words: the controller's own read-outs ("SW 7", "P19 pin 1") and the board
 // check's fault finding name a plug and pin with them. Change a plug on the drawing and change it here.
-//   P1 to P6   the knobs FOH, MON 1, MON 2, SONG, VENUE, ADJUST: pin 1 A, 2 B, 3 push, 4 ground
+//   P1 to P6   the knobs FOH, MON 1, MON 2, SONG, ADJUST, VENUE: pin 1 A, 2 B, 3 push, 4 ground
 //   P7         the screens' signal wires: 1 SCL, 2 SDA, 3 RST, 4 DC
 //   P8 to P13  the screens' CS wires, three to a plug (front L, front R, middle L, middle R, back L, back R)
 //   P14        5 V in for the screens' supply, P15 the screens' 3.3 V, P16 the kick pad
@@ -199,7 +201,10 @@ constexpr PlugPin screenPlugs[numChipScreens] = { { 8, 1 }, { 8, 2 }, { 8, 3 }, 
                                                   { 10, 1 }, { 10, 2 }, { 10, 3 },   { 11, 1 }, { 11, 2 }, { 11, 3 },
                                                   { 12, 2 }, { 12, 3 }, { 13, 1 },   { 13, 2 }, { 13, 3 }, { 12, 1 } };
 
-constexpr int firstKnobPlug = 1;        // ENC 1 (FOH) is P1 ... ENC 6 (ADJUST) is P6
+constexpr int firstKnobPlug = 1;        // the knob plugs are P1 to P6
+/** ENC 1 to 6 (index 0 to 5): its plug. ENC 5 (VENUE) is P6 and ENC 6 (ADJUST) is P5 (28 Dec 2026). */
+constexpr int knobPlugs[board::numEncoders] = { 1, 2, 3, 4, 6, 5 };
+constexpr int knobPlug (int enc) { return enc >= 0 && enc < board::numEncoders ? knobPlugs[enc] : -1; }
 constexpr int firstScreenCsPlug = 8;
 constexpr int firstSwitchPlug = 17;
 
@@ -341,7 +346,24 @@ constexpr bool quietSpareBut (int pin)
 }
 
 // A build with a clash stops here, in the controller's build and the app's alike.
+constexpr bool knobPlugsEachOnce()
+{
+    for (int plug = firstKnobPlug; plug < firstKnobPlug + board::numEncoders; ++plug)
+    {
+        int found = 0;
+
+        for (int enc = 0; enc < board::numEncoders; ++enc)
+            found += knobPlug (enc) == plug;
+
+        if (found != 1)
+            return false;
+    }
+
+    return true;
+}
+
 static_assert (boardHasNoClash(), "two jobs on one Teensy pin in the board build");
+static_assert (knobPlugsEachOnce(), "each of the knob plugs P1 to P6 must carry exactly one knob");
 static_assert (benchHasNoClash(), "two jobs on one Teensy pin in the bench build");
 static_assert (canMeasure (pad), "the kick pad must be on a pin that can measure a voltage");
 static_assert (canMeasure (padSecondChoice) && jobsOnBoard (padSecondChoice) == 0, "the pad's second-choice pin must be spare and able to measure");

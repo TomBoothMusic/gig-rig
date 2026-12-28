@@ -10,7 +10,7 @@
 //       as inputs (the maker's warning: a read can be corrupted).
 //   Footswitches 13 to 18: Teensy pins 40, 41, 35, 34, 33 and 39 (PAGE), each with GND.
 //   ENC 1 to ENC 6 (FOH, MON 1, MON 2, SONG, VENUE, ADJUST): A, B and push on 2-1-0, 4-5-6, 24-25-26,
-//       30-31-32, 14-15-16, 3-29-37. The middle leg of the two-leg side and one push leg go to GND.
+//       30-31-32, 3-29-37, 14-15-16 (VENUE on plug P6 and ADJUST on P5 since 28 Dec 2026). The middle leg of the two-leg side and one push leg go to GND.
 //
 // With no app, every press and turn shows on a screen with the plug and pin its wire is on ("SW 7",
 // "P19 pin 1"), and the serial line says the same, so a dead or crossed wire points at its plug.
@@ -195,13 +195,13 @@ void readSwitches()
         {
             send (pushMessage (enc, change == Debouncer::wentDown));
             Serial.printf ("ENC %d (%s) push %s (plug P%d pin 3, Teensy pin %d)\n", enc + 1, encoderNames[enc], change == Debouncer::wentDown ? "down" : "up",
-                           pins::firstKnobPlug + enc, encoderPins[enc].push);
+                           pins::knobPlug (enc), encoderPins[enc].push);
 
             if (change == Debouncer::wentDown)
             {
                 char big[16], small[16];
                 snprintf (big, sizeof big, "ENC %d", enc + 1);
-                snprintf (small, sizeof small, "P%d push", pins::firstKnobPlug + enc);
+                snprintf (small, sizeof small, "P%d push", pins::knobPlug (enc));
                 screens::noteOn (0, big, small);
             }
         }
@@ -221,12 +221,12 @@ void sendTurns()
         send (turnMessage (enc, clicks));
         clicksSent[enc] += clicks;
 
-        Serial.printf ("ENC %d (%s) turned %+d (plug P%d, A pin %d, B pin %d)\n", enc + 1, encoderNames[enc], clicks, pins::firstKnobPlug + enc,
+        Serial.printf ("ENC %d (%s) turned %+d (plug P%d, A pin %d, B pin %d)\n", enc + 1, encoderNames[enc], clicks, pins::knobPlug (enc),
                        encoderPins[enc].a, encoderPins[enc].b);
         clicksShown[enc] += clicks;
         char big[16], small[28];
         snprintf (big, sizeof big, "ENC %d", enc + 1);
-        snprintf (small, sizeof small, "P%d %s %+ld", pins::firstKnobPlug + enc, encoderNames[enc], (long) clicksShown[enc]);
+        snprintf (small, sizeof small, "P%d %s %+ld", pins::knobPlug (enc), encoderNames[enc], (long) clicksShown[enc]);
         screens::noteOn (0, big, small);
     }
 }
@@ -307,7 +307,7 @@ bool command (const char* line)
     for (int enc = 0; enc < numEncoders; ++enc)
         if (pushes[enc].isDown())
         {
-            Serial.printf (" ENC %d push (P%d pin 3)", enc + 1, pins::firstKnobPlug + enc);
+            Serial.printf (" ENC %d push (P%d pin 3)", enc + 1, pins::knobPlug (enc));
             any = true;
         }
 
