@@ -567,8 +567,8 @@ int mixerEffectFromWords (const juce::String& words, const MixerSetup& mixer)
     // The names the four slots had until 28 Dec 2026, when each belonged to a job. Tom's song files name them so
     // ("mixer effect = Vocal delay / ..."), and a slot he has since renamed must still be found: a name no slot has now
     // means the slot that started with it. On Tom's disk: never take one out.
-    static const char* const oldNames[numMixFx] { "Vocal plate", "Vocal delay", "Instrument room", "Spare (tape echo)" };
-    for (int f = 0; f < numMixFx; ++f)
+    static const char* const oldNames[4] { "Vocal plate", "Vocal delay", "Instrument room", "Spare (tape echo)" };
+    for (int f = 0; f < 4; ++f)
         if (words.trim().equalsIgnoreCase (oldNames[f]))
             return f;
 
