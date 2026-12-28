@@ -1,12 +1,13 @@
 # Hand-over guide: picking this project up cold
 
 Written 9 Dec 2026, brought up to date on 19 Dec 2026 (build 611, the day Tom's heavy-use subscription ended)
-and again on 24 Dec 2026 (**build 658**, the three-board test board half wired). It is for any later Claude chat:
-most likely Opus on the Pro plan with little usage, or Claude Code on the rig computer itself. **Bulk mode** (Tom,
+again on 24 Dec 2026 (build 658, the three-board test board half wired) and on 28 Dec 2026 (**build 824**, the week
+of studio gear copies, stereo from the chains, the test board wired). It is for any later Claude chat, on any model and
+plan, or Claude Code on the rig computer itself. **Bulk mode** (Tom,
 20 Dec 2026, until the rig plays gigs): no separate test builds; work is merged into the app and put on the W1, and
 he tests it all in bulk on the run sheet. **Claude merges any pull request whose checks all pass** (Tom, 22 and 23
 Dec 2026, bulk mode only), confirms the release and tells him the build number.
-**In a hurry? Read "Start here" under "Open work" near the end, then section 6b.**
+**In a hurry? Read "Start here" under "Open work" near the end, then sections 6b and 7.**
 
 This page is short on purpose. It does not repeat what is already written down. It says where
 things are, then spends its words on the parts of this code where a small change can do quiet
@@ -57,7 +58,8 @@ kick pad, and drives 18 small screens. Tom's present board stays in use until th
    `GIGRIG_SELFTEST_ONLY=<part>` for speed).
 3. Open a pull request. **CI green is the only proof**: Windows and Linux builds, the whole
    self-test, the Linux install script, the spare drive script, the two firmware builds.
-4. Tom merges. The run on `main` publishes `build-<n>` on the Releases page.
+4. In bulk mode Claude merges once every check is green (Tom's rule), **one pull request at a time, and only after the
+   release of the merge before it has published** (section 7). The run on `main` publishes `build-<n>`.
 5. **Confirm the release really published before telling Tom** (see "Releases" below).
 6. Put his test steps on the run sheet **and** click-by-click in the reply. Update the guide in
    `docs/`, `CLAUDE.md`, the design doc and project memory in the same sitting.
@@ -98,6 +100,20 @@ and must always finish in time (on the W1 a usual block takes a little under hal
   was pressed (10 Dec 2026). Use `launch::open` and `launch::run` (`src/Launch.h`); CI's
   `tools/check_no_fork.sh` fails the build otherwise (`docs/health-warning.md`, "A folder button made
   one late block").
+- **A reset can run on the sound thread** (`Chain::resetEach`, when a chain comes back from off or BASS lets a guitar
+  go). The standard checks time every effect's reset and fail it over 30% of a block: never clear megabytes in
+  `onReset` (`delayproc` keeps a "written" count instead; 28 Dec 2026). Time reset as well as `process` for anything
+  with a tail.
+- **An effect that is off still runs, unheard, by design** (`Chain::runBuilt`: no thump when it comes on, the same load on
+  or off). So the load follows what SITS in each place: putting a dearer effect in a place every channel has (the saturator
+  in Warmth's place, the steel plate as the in-ear reverb) raises the load with nothing switched on. Measure on the W1 when
+  you change a default.
+- **Stereo rides beside the mono sound** (28 Dec 2026, `docs/mixer.md`, "Stereo from a chain"): a stereo effect hands on a
+  side signal (`Effect::side`), each block says what it does with it (`Effect::SideRule`), the mixer adds it only to outputs
+  that play left and right, and every looper lane has a hidden side lane (`maxLoopLanes + l`). **The traps:** new code that
+  touches a lane's memory in `Looper.cpp` must take its side lane too; an effect that `rides` with side twins must copy
+  EVERY member it remembers in `copyStateTo`; a compressor never listens to the side. A mono output, the chain's own sound
+  and every loop must stay the samples they were (checks).
 - **"Must change no sample" promises.** Many features promise that off is exactly as before
   (mixer off, recording, the tuner with the mixer off, soundcheck not playing, the live picture,
   Gain, fader banks). Each has a check comparing two rigs sample for sample. If your change
@@ -227,6 +243,28 @@ and "The chord bass".
 - **Budget:** these are the dearest effects (the Bass9 copy's CPU budget is 20% of a block, not
   5%). A change that adds work per sample is felt on the W1.
 
+### 2b. Copies of real gear (the faces, the names, the circuits)
+
+Since 27 Dec 2026 most new effects copy one well-known unit each: the compressors, the console and program EQs, the
+plate, the classic reverb, the rack chorus, the delays. Guides: `docs/effects.md` (one section each), `docs/labels.md`,
+"Copies of real gear".
+
+- **Find the original's manual first** and use its own control names and ranges (Tom, 27 Dec 2026), so the manual works
+  as our guide. Our own extras (Width, SC HPF, Mix, Key, Auto Make Up) sit on a plain strip of knobs under the face.
+- **Check a face against a real photo of the unit at least once** before showing Tom (his rule, 28 Dec 2026; he said yes
+  to fetching photos). Looks have needed more rounds than sound.
+- **No maker's name, model number, logo or the words that match one in the repository**, not even in a seed or a match
+  pattern (the dynamic delay's seeds were a model number once). Tom's screens get the real names from his own
+  `Gear names.txt` on the W1.
+- **The mixer's slots take studio gear only** (a registry line ending "Reverb", "Delay" or "Mod"); stomp boxes go in the
+  chains only (Tom's rule).
+- **The two equalisers are circuits solved part by part** (`src/effects/circuit/Circuit.h`), and their checks hold the
+  sound to the true analog answer: change a component value and the checks say at once. Pre-warp a resonant pair with
+  `warpCoil` and `warpCap`, never one factor.
+- **Anything an off switch promises is "the build before, sample for sample"** (Manual on the channel compressor, Auto
+  Make Up off, Swell 0, Even 0, Early off, Width 0): keep those checks when you add a setting.
+- Steps for a new effect, its face, its footswitch picture: `docs/effects.md` and section "Adding an effect" below.
+
 ### 3. The EQ's sums live in three places
 
 `src/effects/mixer/EqCurveMath.h` (the one C++ copy, used by the laptop's curve and by the
@@ -252,6 +290,11 @@ names, MIDI controller numbers in `firmware/shared/`, message command numbers.
   (`[output fill 3]` is In-ears 1; `prefader=` is still written but not read). Leave them.
 - **Labels may change, ids may not.** If Tom asks for a new name on screen, change the label and
   add it to `docs/labels.md`.
+- **An effect is never taken off the list.** One that is replaced gets the registry word "Kept" (still loads, not
+  offered in the mixer) or `retired` (off the Add list too); a mixer slot saved with a removed effect opens as its
+  replacement with the settings carried over (`classicFromRoom`, `classicFromHall`, `steelPlateFromSimple` in
+  `src/Mixer.cpp`), and a file read with no line for a new switch keeps the old sound (`conform`: a `mixcomp` with no
+  `auto` line is Manual). Guitar chains still load the old effect sounding as it did, so never delete its folder.
 - **A new key is written only when set**, so files from before it stay as they were and older
   builds can still read newer files. Keep that habit: it is what makes going back a build safe.
 
@@ -270,14 +313,15 @@ two separately. A Teensy with an older program is on his bench.
   moves only with his say-so.**
 - **The test board is three Perma-Proto boards** (Tom, 21 Dec 2026): the **Teensy board**, the **chip board** (the
   three 74HC595s that choose a screen) and the **switch board** (the MCP23017, the level shifter, the kick pad's and the
-  sense wire's parts), joined by wires W1 to W11. Every lead plugs in by a numbered plug, **P1 to P22** (P1 to P6 the
+  sense wire's parts), joined by wires W1 to W11. Every lead plugs in by a numbered plug, **P1 to P23** (P1 to P6 the
   knobs, P7 the screens' signal, P8 to P13 the screens' CS, P14 5V IN, P15 SCREENS 3.3V, P16 KICK, P17 to P22 the
-  switch groups); the numbers are in `BoardPins.h` beside the pins. The drawings, hole by hole, are made by
+  switch groups, P23 the battery and power sense wires); the numbers are in `BoardPins.h` beside the pins. The drawings, hole by hole, are made by
   `test-board/build-steps/proto_boards.py`, `boards_in_place.py` and `harness.py` in the **project files** (not the
   repository); `harness.py` checks every pin against `BoardPins.h` and stops if one differs. **Tom looks at the boards
   from underneath** (back at the top, the left wall on the right): draw them that way for him. Where the soldering
-  stands is in project memory (`test-board-plugs`); on 24 Dec 2026 the chip and Teensy boards were soldered and
-  beep-tested and the switch board wired, W6 to W11 still to do. **The pins are soldered now: none moves without his
+  stands is in project memory (`test-board-plugs`); by 28 Dec 2026 all three boards were wired and all six knobs
+  plugged in, as Tom wired them: **SONG on P4, ADJUST on P5, VENUE on P6** (VENUE and ADJUST swapped from the first plan,
+  PR 322: the Teensy needs that build's program). Not powered up yet. **The pins are soldered now: none moves without his
   say-so.** A group-to-plug swap needs no soldering (`switchChipBits`, `screenChipBits`).
 - **The board program on pretend parts** (`firmware/sim/run.sh`, CI's controller job, 22 Dec 2026): it runs the real
   `Screens.cpp` and `Board.cpp` against three pretend 74HC595s, 18 pretend screens and an MCP23017. It found two faults
@@ -324,11 +368,15 @@ The W1 sits on Tom's bench with the Scarlett, switched on, with a Claude link th
 W1; the code is in `~/gig-rig-code` there. This is how every build since 10 Dec 2026 was checked without Tom.
 
 - **An update or an app restart needs Tom's own yes, in the thread, naming the build.** The W1 session's safety
-  check refused a yes that another chat passed along as a quote (19 Dec 2026). Post a decision card that names
-  the build ("Update the W1 to build 611?") and wait for his tap. Never while he may be playing or on a gig day.
-- **Start a W1 session on Opus** (`model: opus`) while Fable's allowance is used up: on 19 Dec 2026 sessions
-  started without a model ran on Fable and paused at once on its limit, even after Tom switched the model on his
-  phone. The W1's Terminal window ("Claude remote connection") takes no typing; red "Session failed" lines there
+  check refused a yes that another chat passed along as a quote (19 and 28 Dec 2026; it let one through once, so do not
+  count on it). Post a decision card that names the build ("Update the W1 to build 824?") straight away and wait for
+  his tap. Never while he may be playing or on a gig day.
+- **`update.sh` pulls the checkout**, so `~/gig-rig-code` can sit past the build that is installed: read the report or
+  `~/gigrig/current` for what runs. After an update, add any new effect's line to `Gear names.txt` (keep a copy first)
+  and check that nothing was written to Tom's own files.
+- **Start a W1 session on a named model** (`model: opus` unless Tom said Fable for that thread): on 19 Dec 2026
+  sessions started without a model ran on Fable and paused at once on its limit, even after Tom switched the model on
+  his phone. The W1's Terminal window ("Claude remote connection") takes no typing; red "Session failed" lines there
   are sessions that stopped.
 - **The routine that has worked every time:** `linux/update.sh` (fetches, self-tests, switches; it starts the app
   in a scope of its own with `systemd-run --user --scope`, which keeps the real-time rights and an ordinary
@@ -371,8 +419,11 @@ W1; the code is in `~/gig-rig-code` there. This is how every build since 10 Dec 
   twice, fix the check so it compares like with like; never loosen a budget just to go green, and
   never skip or disable a check.
 - The firmware jobs can never hold up an app release, by design.
-- **Ask Tom to merge one pull request at a time** when two are open, or tell him only the later
-  merge publishes.
+- **One merge at a time, and the next only after the release before it has published** (28 Dec 2026): a `main` run
+  now takes 41 to 44 minutes, and a merge while one runs cancels it, so that build never appears. When several threads
+  wait to merge, the project's coordinator sets the order; tell the next thread when yours has published.
+- In bulk mode Claude merges a green pull request itself (Tom, 22 and 23 Dec 2026). Once the rig gigs, his rule of a
+  separate test build and a one-step way back returns.
 
 ### 8. The remote page
 
@@ -432,18 +483,102 @@ Kept on purpose: all the code, the RC-600 song import (`tools/`, `docs/songs.md`
 RC-600 numbers (song files on Tom's disk). **Remove for good only after the new rig has done a few
 gigs and Tom says so**; then also the RC-600 view of the switch pages and `rcMemory` lines.
 
-## Open work and known issues (refreshed 24 Dec 2026)
+## Open work and known issues (refreshed 28 Dec 2026)
 
 Project memory and the run sheet are the live lists; this is the picture on the day of writing.
-Latest build seen published: **build-658** (24 Dec 2026). **The W1 runs build 658** (one step back is 656).
-No pull request was open when this was written.
+Latest build seen published: **build-824** (28 Dec 2026, 10:37 UTC). **The W1 runs build 824** (one step back is 822).
+PR 322 (the VENUE and ADJUST knobs swapped to plugs 6 and 5, as Tom wired them) was merged and its release was still
+running when this was written: read `releases/latest` for its number. **The Teensy needs that build's board program
+loaded** (`linux/teensy-load.sh`) before its knobs read right.
 
-### Start here (24 Dec 2026)
+### Start here (28 Dec 2026)
 
-**28 Dec 2026: the delays from Tom's table (all six built: `dyndelay`, `tapeecho`, `delayproc`, `drumecho`, `tubedelay`, `deluxedelay`; none heard by Tom)** (`docs/effects.md`, "The delays from Tom's table"): `dyndelay`, `tapeecho`, `delayproc` and `drumecho` are in; **The footswitch pictures** (28 Dec 2026): the check in part `screens` now asks for the whole set to fit the controller's 3,072-shape store with a tenth to spare (it asked for half, which had no use); 1,584 used, so new pictures need neither thinning nor a controller program load (`docs/switch-screens.md`).
-the tube doubler and the analog delay pedal (guitar chains only) are owed, and when the last lands `analogdelay`'s registry word goes to "Kept". Owed for all:
-Tom's ears (every setting is a first guess from a manual), the tape echo's face against a photo of the real machine, and the drum echo's Switch table
-against a real unit.
+**Where the project stands.** The software is built as far as it can be without Tom's hands and ears. Everything he
+asked for up to 28 Dec is merged, self-tested and on the W1. The last week was almost all **sound**: copies of real
+studio gear, each from its manual (section 2b), and stereo carried beside the mono chains. **Almost none of it has been
+heard by Tom.** He is away gigging until late on Wednesday 30 Dec 2026. The test board is wired (all six knobs on
+28 Dec) and waits for its first power-up; the enclosure is drawn (Rev C) and not ordered. A later chat should expect
+its work to be: read a result Tom pastes, mend one thing, one pull request.
+
+**Queued when this was written** (Tom, 28 Dec 2026, each its own thread): a **mastering chain for the recording mix**
+(serial compression, a limiter for loudness, an "inflator" style enhancer, a mid-side EQ; Neve and Pultec style EQs on
+the recording mix and outputs; design to be worked through with him), and **chain colours on the footswitch screens**
+(a coloured border for the chain a switch belongs to, decided long ago, not built). **After both: a bug check of
+everything after PR 303** (the compressors, EQs, steel plate, stereo chains and loops); the model is his to pick.
+Effect presets: Tom tinkers himself and asks Claude to save them live on the W1.
+
+**Owed by Tom, all on the run sheet** (his ticks and notes live in the page's own store, collection `results`, one entry
+per step id: read them there). Since the sheet's tidy of 28 Dec its PACK lists only open steps, in seven groups by the
+gear each needs. **New this week, none tried:** `board-look`, `fx-bank-2`, `rec-mix-stereo`, `classic-reverb`,
+`effect-slots`, `effect-slots-eight`, `saturator`, `delays-table`, `review-28-dec`, `eq-kinds`, `compressors-originals`,
+`spatial-chorus`, `stereo-chain`, `steel-plate`. **Older, not started on 19 Dec and probably still open:** `songbook`
+(his own backup is imported), `noise-snare`, `stomp-page`, `dyn-eq`, `dyn-eq-line`, `hall-reverb`, `fx-width`,
+`one-wedge`, `scarlett-48v-mute`, `harmony-key-knob`, `rig-wifi-gig`, `phone-feed`, `power-draw`, `amp-mic-capture`
+(low priority), `look-round-21-dec`, `tablet-app`. **Claude's half done on the W1, his ears owed:** `bass-switch`,
+`next-song-loops`, `chain-switch-clean`, `chain-off-silent`, `soundcheck-controls`, `festival-directs`, `scarlett-move`,
+`rta-look`. **Waiting on the test board:** Part T, the board check, the footswitch screens' bench and sun tests, and
+`w1-take` (his heaviest song recorded on the W1, then played back as a full load).
+
+**Things on the W1 a later chat must know** (section 6b for the routine):
+
+- **Tom's acts were changed for him on 28 Dec 2026, on his word:** every act's channel compressors moved to Auto
+  (`tools/acts_to_auto.py --go`; old files in `Acts/Before Auto`, `--undo` puts them back) and the Program EQ on the
+  acoustic channel of all seven acts (old files in `Acts/Before Program EQ`). Duo Nikayla was reloaded and lost an unsaved
+  acoustic Trim of +18 dB (old values kept; Tom asked whether it was meant). **The act loaded now may hold unsaved changes
+  of his: never reload or save it without asking.**
+- **`Gear names.txt` on the W1** carries the real names for the screens (never in the repository): each new effect needs
+  its line there (`classicverb`, `steelplate`, `programeq`, `consoleeq`, the six delays, `spatialchorus` were added;
+  the old `plate` and `room` lines are emptied). Keep a copy of the file before changing it.
+- **The app now locks about 4.2 GB** (the looper's memory doubled for stereo loops; 9.3 GB of 15.3 free, no swap). A
+  feature that wants much more memory must say so first.
+- **The load:** a usual block on build 824 takes about 0.28 ms of its 0.667 (about 42%). The mixer's channels rose by
+  2.5% of a block from 822 to 824 only because the blocks sitting in their places changed (section 1, "An effect that is
+  off still runs").
+- **A week of the health log's daily lines** after the deepest-sleep cure of 18 Dec: read the Rig screen's History card;
+  test days are marked with `health.testDay`.
+- Still not done on the W1: an amp capture on a build from 599 on (the laptop window's tab only), the spare drive
+  (`docs/spare-drive.md`), `docs/linux-setup.md` Part D as one sitting, and the phone feed's routing line in the report.
+
+**Known small flaws, none mended, none urgent:**
+
+- At power-on the Ubuntu desktop showed on the Newhaven for a moment before the page (24 Dec); the Black Box cover (`linux/board-cover.py`, 27 Dec) is meant to hide it. Not yet seen at a cold start.
+- A looper switch is let go after a bank change where the effects hold it; holding the bank switch 2 s asks for an
+  effect page; the compressors work out their curve every sample even at rest (1 to 2% of a block, a bit-exact skip is
+  possible). From the 28 Dec review.
+- `tools/page_crawl.js` (the button-pressing robot) is not in CI: run it by hand after any `remote/*.js` change.
+- Songbook: header lines from the site ("Capo 2", "Tuning: ...") stay as plain words at the top of a chart; three things
+  assumed and never answered by Tom (a tap of PAGE is page down; gig mode refuses only delete, a backup import and "Its
+  own sounds"; Full screen hides the warning chips on the tablet). Ask before changing any.
+- The Electric channel's Gain and Inst read **Not sent** in an act saved before the Scarlett's input layout: Tom sets
+  them once and saves the act.
+- CI's **Sound thread watch** job warns but does not hold up a release. Tom was never asked whether it should.
+- No random check covers the orders that need real files (the recordings library, backup) or a soundcheck's jumps.
+- Nothing checks the page's JavaScript copy of the EQ sums against the C++ (section 3).
+- Now and then the Scarlett's USB interrupt thread takes the sound thread's core for a moment. Small, open.
+- The amp model is the biggest single piece of every block (about 7% of a block on the W1). Never the library's "fast
+  tanh" without Tom's word.
+- First guesses waiting on his ears: the steel plate's plates A and C (set either side of the measured B), the tape
+  echo's face against a photo of the real machine, the drum echo's Switch table against a real unit, the source
+  enhancer's curve under Threshold (nothing published).
+
+**The 48-sample buffer: measured, not adopted** (19 Dec 2026, build 587, an hour at full load): 48 looks safe by the
+numbers (2.0 slow blocks a minute, none late, worst 182%); keep 64 the standard until Tom has played at 48 at a
+rehearsal. Evidence on the W1: `~/claude-checks/b587-buf48/`.
+
+**Undecided, Tom's to decide** (the design doc marks each): the name (**Black Box** is a trial since 27 Dec 2026); a WIDI
+Jack or Bluetooth page turner; a bare piezo disc for the kick pad; the buffer at 48; the chord bass's level on the
+expression pedal (not built, on his word); the phone feed's parts; whether the W1's Claude link is switched off at gigs;
+the mastering chain's shape.
+
+**Usage:** Tom's heavy-use plan is back since 28 Dec 2026 ("go all out"). Fable needs his yes in each thread (it can use
+credits). A job bigger than a tweak in a quieter month: tell him so plainly first (below, "If you are short on usage").
+
+### Each piece of work, newest first
+
+**28 Dec 2026, the studio gear day (merged by Claude, builds 787 to 824, none heard by Tom):** Tom's heavy-use plan came back and he asked for one really good copy of each studio unit, from its manual, faced like the original (section 2b). What was built, and the trap in each:
+
+**28 Dec 2026: the delays from Tom's table** (all six built and in: `dyndelay`, `tapeecho`, `delayproc`, `drumecho`, `tubedelay`, `deluxedelay`, the last in guitar chains only; `docs/effects.md`, "The delays from Tom's table"). The plain delays they replace (`digitaldelay`, `tapedelay`, `analogdelay`, `studiodelay`) went to "Kept" or retired and still load. Owed: Tom's ears (every setting is a first guess from a manual), the tape echo's face against a photo of the real machine, the drum echo's Switch table against a real unit.
+**The footswitch pictures** (28 Dec 2026): the check in part `screens` asks only that the whole set fits the controller's 3,072-shape store with a tenth to spare (it asked for half); 63 pictures take about 1,670, so a new picture needs neither thinning nor a controller program load (`docs/switch-screens.md`).
 
 **28 Dec 2026: the spatial chorus** (`spatialchorus`, `docs/effects.md`, "The spatial chorus"): the studio rack chorus of 1979 for the mixer's
 effect slots, under Mod. Owed: Tom's ears on real speakers (he liked it on his phone, and the face). The pedal chorus left the mixer's list on his word
@@ -459,8 +594,9 @@ take 1,648 of the controller's 3,072 shapes; the check asks only that the set fi
 **28 Dec 2026: the four compressors, made as the originals** (`docs/effects.md`, "The four compressors against their originals"; `docs/mixer.md`,
 "The compressors, made as the originals"). `mixcomp` is the 1970s VCA unit on its new **Auto** switch and the compressor of before on Manual, **and every
 set-up saved before the switch reads as Manual** (`conform` in `src/Mixer.cpp`: never take that out, it is what keeps Tom's mixes sounding as they did);
-`buscomp` is worked out from the desk unit's circuit (its Auto pairs the two resistors the other way round from the drawing: the guide says why). Owed: Tom's
-ears on all four, his answer on switching his acts' channel compressors to Auto, and whether the Wing's "auto" he remembers is the Auto release.
+`buscomp` is worked out from the desk unit's circuit (its Auto pairs the two resistors the other way round from the drawing: the guide says why). Tom's answers
+the same day: Auto is the baseline on his acts' channel compressors (moved by `tools/acts_to_auto.py`, Start here), the Wing's "auto" he
+meant is the bus compressor's Auto release, and **Auto Make Up** went on the bus compressor only, off to start. Owed: his ears on all four.
 
 **28 Dec 2026: stereo from a chain** (`docs/effects.md` and `docs/mixer.md`, "Stereo from a chain"; Tom's pick the same day, for every stereo effect): a
 stereo effect in a guitar chain hands its stereo part on beside the one signal, and the mixer adds it only to what plays left and right. **The trap:** an
@@ -483,92 +619,15 @@ made for saved guitar chains (Tom's acoustic chain has the room): never delete t
 
 **28 Dec 2026: the saturator** (`sat`, `docs/effects.md`, "The saturator") took the tape block's place on the outputs, and the same day Warmth's place on every channel (off to start; `warmth` is kept, offered nowhere; the place's file word in an `order=` line stays `warmth`). Owed: Tom's ears on every type; its faces are a first pass.
 
-**Where the project stands.** The software is built as far as it can be without Tom's hands. Everything he asked
-for up to 24 Dec is merged and self-tested, and whatever needs no ears was checked on the W1 with the Scarlett.
-**The Newhaven main screen arrived on 23 Dec and works on the W1** (picture and touch turned, page on it, a real
-unplug and replug passed). **The test board is being wired** (section 5): after it, Tom's order is a few days of
-the run sheet. The enclosure is drawn (Rev C, the controller plate's E24 now L-shaped for the third board) and not
-ordered. A later chat should expect its work to be: read a result Tom pastes, mend one thing, one pull request.
-
-**Owed by Tom, all on the run sheet** (his ticks and notes live in the page's own store, collection `results`,
-one entry per step id: read them there, this list is only the picture on the day of writing). Everything not named
-here was ticked Worked.
-
-- **Not started:** `songbook` (Tom imported his Songbook Pro backup from the tablet on 23 Dec: 250 songs, 90
-  setlists, 6 folders, 3 skipped; one song he expected is missing, probably a PDF or picture chart, nothing built
-  for it; his look round on the tablet is owed), `chord-bass` (build 599, third round, played live; he heard the
-  files: the whistle is gone, the level may be low), `noise-snare` **and a test take of his real muted hits**
-  (nothing more can be tuned without it), `stomp-page` (unheard), `dyn-eq`, `dyn-eq-line`, `hall-reverb`,
-  `studio-delay`, `fx-width`, `one-wedge`, `scarlett-48v-mute`, `harmony-key-knob`, `rig-wifi-gig`, `phone-feed`,
-  `power-draw`, `amp-mic-capture` (low priority), `look-round-21-dec`, `newhaven-bench`, and the phone EQ page's
-  retest (builds 620 and 622).
-- **New since 21 Dec, not yet tried by him:** the channel strip colours (build 656), the longer faders with no step
-  buttons on the board's screen (656), and **Keep this song?** for a song fetched from Ultimate Guitar (658).
-- **Claude's half done on the W1, the note is in the store, his ears or eyes owed:** `bass-switch`,
-  `next-song-loops`, `chain-switch-clean`, `chain-off-silent`, `soundcheck-controls`, `festival-directs`,
-  `scarlett-move`, `rta-look`, `screen-tidy-14-dec`, `rc600-hidden`.
-- **Skipped by him for now:** `w1-take` (five minutes of his heaviest song recorded on the W1, which Claude then
-  plays back as a full load): he will do it once the test board is built.
-- **Waiting on the test board:** its steps (Part T), the board check, the footswitch screens' bench and sun tests,
-  and the chip board's beep test (owed since he soldered it without a meter; he does it with the switch board).
-
-**Owed on the W1, no ears needed** (ask Tom first where it restarts the app, section 6b):
-
-- **A week of the health log's daily lines** after the deepest-sleep cure (about eighty slow blocks a day
-  before; the first half hour with the cure had one). The Rig screen's History card or the report. 17 to 19 Dec
-  are test days and are left out.
-- **An amp capture** on a build from 599 on: the capture's file writer changed (`QueuedWriter`). It starts only
-  from the laptop window's Amp capture tab, there is no remote order for it, so it needs Tom or a click on the
-  W1's own window. The other half, a real recording, passed on build 599 (18 files, every one the same length).
-- **The spare drive** is not set up on the W1 (`docs/spare-drive.md`), and `docs/linux-setup.md` Part D's
-  acceptance tests were never run as one sitting, though most of their parts have been done one by one.
-- (Ultimate Guitar on the real site: done. Twelve awkward songs were looked at with their words masked and five
-  imported for real on build 611; capo or none, flat keys, tab riffs, chord shapes all read right.)
-- The phone feed's routing line in the report ("S/PDIF out plays PCM 9 and 10"), not yet looked for.
-
-**Known small flaws, none mended, none urgent:**
-
-- At power-on the Ubuntu desktop shows on the Newhaven for a few seconds before the page. Cosmetic; a black
-  start-up screen was asked for on 24 Dec 2026 (its own thread).
-- The board's screen had about 214 "blocks over time" in the health list on the day build 656 went on; most likely
-  `update.sh`'s own self-test running beside the app. Watch that it stays quiet.
-
-- Songbook: header lines from the site ("Capo 2", "Tuning: ...") stay as plain words at the top of a chart. (The
-  "x4" coloured as a chord was mended in build 611; a line of riff notes with no chord, over the words, keeps its
-  place since the build after 611.)
-- Songbook, three things assumed and never answered by Tom: a tap of PAGE is page down (not "start the scroll");
-  gig mode refuses only delete, a backup import and "Its own sounds"; Full screen hides the warning chips on the
-  tablet. Ask before changing any.
-- The Electric channel's Gain and Inst read **Not sent** in an act saved before the Scarlett's input layout:
-  Tom sets them once and saves the act.
-- Tom's rule that the Bass mixer channel is on in every act was applied to the acts on the W1 only; the copies
-  on his laptop were not checked.
-- CI's **Sound thread watch** job warns but does not hold up a release. Tom was never asked whether it should.
-- No random check covers the orders that need real files (the recordings library, backup) or a soundcheck's
-  jumps (section 1d).
-- Nothing checks the page's JavaScript copy of the EQ sums against the C++ (section 3).
-- Now and then the Scarlett's USB interrupt thread takes the sound thread's core for a moment. Small, open.
-- The amp model is the biggest single piece of every block (the Electric chain, about 13% on the W1). If more
-  headroom is ever wanted, that is where it is. Never the library's "fast tanh" without Tom's word.
-
-**The 48-sample buffer: measured, not adopted** (19 Dec 2026, build 587, full load, an hour). 64 samples: 0.8
-slow blocks a minute, none late. **48: 2.0 a minute, none late, no driver dropouts, worst block 182%.** 32: 7.2 a
-minute, none late. The slow blocks are the processor running slowly for a moment straight after idling, not the
-app's margin (a usual block takes about 59% of its time at every size), not wake-up delay and not USB. Holding the
-cores out of their lighter sleep too made no clear difference and is not worth the heat. **Advice given to Tom:
-48 looks safe by the numbers; keep 64 the standard until he has played at 48 at a rehearsal** (the Audio tab's
-buffer; no build needed). The there-and-back delay at 48 was not measured (the loop lead was out; 5.2 ms at 64).
-Evidence on the W1: `~/claude-checks/b587-buf48/`.
-
-**Undecided, Tom's to decide** (the design doc marks each): the software's name; a WIDI Jack or Bluetooth page
-turner now that the songbook is inside the rig (he will test at home first); a bare piezo disc for the kick pad;
-the buffer at 48; the chord bass's level on the expression pedal (not built, on his word); the phone feed's
-parts; whether the W1's Claude link is switched off at gigs.
-
-**Tom may pay for another month** of the heavy-use subscription if the test board throws up big problems. A job
-bigger than a tweak: tell him so plainly first (below, "If you are short on usage").
-
-### Each piece of work, newest first
+**28 Dec 2026 (the mixer's effect slots, unseen by Tom):** the four mixer effects are plain slots, FX 1 to FX 4, each with
+Tom's own name and colour (the act's) and a flat EQ to start; the Type drop-down lists every reverb and delay, and **a new
+reverb or delay gets on that list by ending its line in `src/effects/Registry.cpp` with "Reverb" or "Delay"**, nothing else.
+Song files that name a slot by its old name still find it; the rig now writes `fx N`. `docs/mixer.md`, "The effect slots".
+**The same day, eight slots (unseen by Tom):** `numMixFx` 8, `firstSpareFx` 4. FX 5 to FX 8 are spare: off to start, on no screen
+until **+ FX** switches one on, no work done for an off one, and an act saved before them switches them off again
+(`docs/mixer.md`, "Eight effect slots"). **The trap:** anything that lists the mixer's effects on a screen must pass over a
+hidden one (`hiddenFx` in `remote/screens.js`), and on a phone the FX bank stays ONE tab that turns its page (Tom: no squashed
+tabs, no shorter faders). A new list of "four" things sized by `numMixFx` needs all eight filled in.
 
 **28 Dec 2026, the review of everything since build 615 (Fable; merged by Claude, untried by Tom):** the whole self-test
 under the sound thread's watch and under the memory fault detectors found nothing. Found and mended: the looper's safety
@@ -591,6 +650,18 @@ in the mixer's EQ goes through `take`, and "is it flat" is asked of the filter's
 **The race check sends the newest orders too** (part `race`: the Stomp page's knobs, voices and hits with the kick on,
 Hear, the phone feed, the effect slots' names and colours): clean under the thread checker, 3,000 orders. A new order
 that reaches something the sound thread reads goes in its list (`src/RaceSelfTest.cpp`, the `switch`).
+
+**25 to 27 Dec 2026 (bulk mode, merged by Claude, untried by Tom unless said):** the battery wire (pin 23, pack volts as
+CC 104, a BAT chip that only shows; `docs/brightness.md`, "The battery"); the chord bass's fourth to sixth rounds on Tom's
+new takes (Change, Tilt, Swell, Even, Ring on, quicker first notes; `docs/effects.md`, "Sixth round"), the noise snare's
+**Fast** and **Early** picked by Tom by ear from files made on the rig, judged on **his real muted hits** (the take is on the
+W1 only, `Recordings/2026-12-26 00-19-04`, with `tools/take_bench`); the amp player reads the newer (A2) captures (NAM core
+0.7.0); **Split and Join** for a DI and amp blend in the bass chain, drawn as two lanes on the pedalboard, and each amp
+capture drawn as its own gear (`faceOf`, the words to match only in Tom's `Gear names.txt`); **the board look** on the Looper
+and Switches screens (the very tiles the controller is sent, live `tiles`); **FX switches by bank** (Bank 2 = Bank 1 unless
+customised); the **Black Box** loading screen and cover (`linux/board-cover.py`, `#splash`, the app icon); Width on more
+reverbs and delays and the main output's **To** picking sockets; the classic digital reverb (`classicverb`); pedal and
+compressor faces redrawn after the real gear, our own controls on a strip under the face.
 
 **22 to 24 Dec 2026 (bulk mode, merged by Claude, untried by Tom unless said):** build 640 moved the board's pins for the
 three boards (switches 8 and 16 straight to the Teensy, never the MCP23017's GPA7 or GPB7, which may not be inputs);
@@ -641,16 +712,6 @@ files' copies into one (it does in every released build; now compared by its let
 the same length, nothing lost, no new slow blocks). Still owed: an amp capture (no remote order starts one). Not covered yet by a random check: the remote orders that need
 real files (recordings library, backup), and a soundcheck's jumps. The songs part run alone used to fail its amp switch check
 (it leaned on the amp models folder the effects part left behind); it now sets its own up.
-
-**28 Dec 2026 (the mixer's effect slots, unseen by Tom):** the four mixer effects are plain slots, FX 1 to FX 4, each with
-Tom's own name and colour (the act's) and a flat EQ to start; the Type drop-down lists every reverb and delay, and **a new
-reverb or delay gets on that list by ending its line in `src/effects/Registry.cpp` with "Reverb" or "Delay"**, nothing else.
-Song files that name a slot by its old name still find it; the rig now writes `fx N`. `docs/mixer.md`, "The effect slots".
-**The same day, eight slots (unseen by Tom):** `numMixFx` 8, `firstSpareFx` 4. FX 5 to FX 8 are spare: off to start, on no screen
-until **+ FX** switches one on, no work done for an off one, and an act saved before them switches them off again
-(`docs/mixer.md`, "Eight effect slots"). **The trap:** anything that lists the mixer's effects on a screen must pass over a
-hidden one (`hiddenFx` in `remote/screens.js`), and on a phone the FX bank stays ONE tab that turns its page (Tom: no squashed
-tabs, no shorter faders). A new list of "four" things sized by `numMixFx` needs all eight filled in.
 
 **18 Dec 2026 (dynamic EQ, the hall reverb and the studio delay, unheard):** each bell of the mixer EQ has Thresh, Range,
 Att, Rel and Ratio (Range 0 = the plain band, sample for sample); two new effects, `hall` and `studiodelay`, are choices for
@@ -788,6 +849,7 @@ every act, the Bass chain stays off** (the BASS switch brings it in). Owed: his 
   supply's output with its own plug; the switch and screen wiring kept above and clear of the tray.
   Later: cells and pack build, BMS, charger and its Schottky diode, straps and foam. The pack's size
   waits on Tom's power meter reading (run sheet step `power-draw`).
+  (Since 25 Dec 2026 a plain **BAT** chip shows the pack's volts from the battery wire, pin 23, and changes nothing.)
   **The battery chip (DECIDED by Tom 13 Dec 2026, build it when the battery goes in, not before):** a chip in
   the top bar of every screen beside the health and clock chips, showing the battery's percent and time left,
   amber at about 20% and red at about 10%, and whether mains is in and the pack is charging. The figures come
@@ -798,7 +860,7 @@ every act, the Bass chain stays off** (the BASS switch brings it in). Owed: his 
   section, the parts list's "Ready for battery" and "Battery inside: fit LATER" groups, and
   `rev-c/README.txt`.
 - **The starter manual** (`docs/starter-manual.md`) is a first chapter and outlines.
-- **The software has no name yet.** A name is a label swap; ids and file names stay.
+- **The name is a trial: Black Box** (27 Dec 2026, may change). A name is a label swap; ids and file names stay.
 
 ## If you are short on usage
 
@@ -811,5 +873,5 @@ every act, the Bass chain stays off** (the BASS switch brings it in). Owed: his 
   branch and let CI build it; the rig only ever runs a numbered release fetched by `linux/update.sh`, never
   something built by hand there. `CLAUDE.md`, "The rig computer", says what may not be done while Tom might be
   playing; section 6b above is the routine.
-- **Keep project memory small and true:** its index (`MEMORY.md`) is long. Update the one line and the one
+- **Keep project memory small and true:** its index (`MEMORY.md`) is kept under 12 KB, one line a topic. Update the one line and the one
   file for the part you touched; say "confirmed published" for a build only after reading the release.
