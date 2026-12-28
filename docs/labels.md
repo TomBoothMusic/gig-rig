@@ -23,6 +23,26 @@ maker's name and model number still never go in the repository (`Gear names.txt`
 squeezed onto the copy's panel. It sits as a plain knob on a dark strip under the face (`add` in a `FACES` entry,
 `remote/gear.js`), so the face stays the original's own and the strip shows at a glance what is ours.
 
+**The two studio equalisers** (28 Dec 2026; `docs/effects.md`, "The two studio equalisers") keep their panels' own words:
+
+| On the face | Means |
+| --- | --- |
+| **BOOST**, **ATTEN** (left pair) | The passive program equaliser's low shelf: boost and cut, both at the frequency **CPS** picks. Dials 0 to 10. |
+| **CPS** | Cycles per second, the old word for Hz: 20, 30, 60 or 100. |
+| **BOOST**, **BANDWIDTH**, **KCS** | Its high bell: how much, how wide (0 SHARP to 10 BROAD), and where, in thousands of cycles a second (kHz): 3, 4, 5, 8, 10, 12, 16. |
+| **ATTEN**, **ATTEN SEL** (right) | Its high shelf cut, and where that cut starts: 5, 10 or 20 (kHz). |
+| **IN** (the small metal switch) | Up, the equaliser is in the path; down, out of it. The valve stage and transformers stay in, as on the unit. |
+| **LINE** (red knob) | The console equaliser's sensitivity switch, in 5 dB steps: toward -20 is more gain into its amplifiers. |
+| The three symbols over its grey knobs | Its three bands, drawn as the module draws them and not written: a line that opens to the right is the **high** shelf, a ring on a line is the **mid** bell (ring switch in **KHz**), a line that opens to the left is the **low** shelf (ring switch in **Hz**). Each grey knob has its 0 at the bottom, **+** up the left side and **-** up the right, as on the module. Mid and low have the gain knob in the middle and the frequency switch as the silver ring round it; **OFF** is on the ring, at the right. |
+| The corner symbol (blue knob) | Its high-pass filter, in Hz: OFF, 50, 80, 160, 300. |
+| **EQL** (ivory key) | The console equaliser in or out. The key glows amber when it is in. |
+| **PHASE** (ivory key) | Turns the signal upside down. Amber when it is turned. |
+| The round metal button at its end | Ours, standing where the module has its release button: the whole block on or off (its small lamp is red when on). |
+| **Drive** (strip) | Ours: how hard the program equaliser's valve stage is driven; the level stays put. |
+| **Auto** (strip) | Ours: the console equaliser's level stays put as the red knob is turned, so the knob is colour only. Off, the knob is also a gain, as on the unit. |
+| **Out** (strip) | Ours: an output trim. |
+| **Curve**, **Console**, **Program** | The three kinds of EQ a channel's EQ place can hold (`docs/mixer.md`, "Three kinds of channel EQ"). |
+
 ## Words used everywhere
 
 | Label | Means |

@@ -2527,3 +2527,113 @@ button.lane-tag { min-height: 0; }
 .f-tape.f-sat .gf-row:nth-child(2) > * { order: 0; }
 .f-sat .gl-satall { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 8px 18px; padding: 8px 14px; border-radius: 6px; background: #00000022; box-shadow: inset 0 0 0 1px #00000038; }
 .f-sat .gl-win .gf-reel { width: clamp(84px, 13cqi, 112px); } .f-sat .gf-head { display: none; }
+
+/* ---- the two studio equalisers of a channel's EQ place (28 Dec 2026; docs/mixer.md, "Three kinds of channel EQ") ---- */
+/* The passive program equaliser, from the photograph in its own manual and one of the unit as built today: the blue panel with no
+   metal ears (a rack slot and a bright screw at each corner), white lettering, black dials. */
+.f-passive { --body: linear-gradient(180deg, #3c7e9b, #33718d 55%, #2c6681); --ink: #f4f7f8; --ink2: #dcebf1; }
+.f-passive.gf-rack { border-radius: 2px; box-shadow: inset 0 1px 0 #ffffff38, inset 0 -1px 0 #000, 0 3px 8px #0009; }
+.f-passive .gf-ear { border: 0; }
+.f-passive .gf-ear.l { background: linear-gradient(#0c1216, #0c1216) left 34% / 13px 7px no-repeat, linear-gradient(#0c1216, #0c1216) left 66% / 13px 7px no-repeat; }
+.f-passive .gf-ear.r { background: linear-gradient(#0c1216, #0c1216) right 34% / 13px 7px no-repeat, linear-gradient(#0c1216, #0c1216) right 66% / 13px 7px no-repeat; }
+.f-passive .gf-ear::before, .f-passive .gf-ear::after { left: auto; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff, #c9cdd0 45%, #7f8589); box-shadow: 0 1px 2px #0009; }
+.f-passive .gf-ear.l::before, .f-passive .gf-ear.l::after { left: 20px; } .f-passive .gf-ear.r::before, .f-passive .gf-ear.r::after { right: 20px; }
+.f-passive .gf-ear::before { top: 16%; } .f-passive .gf-ear::after { bottom: 16%; }
+.f-passive .gf-head { display: none; }
+.f-passive .gf-rows { align-self: stretch; }
+.f-passive .gf-row { flex-wrap: nowrap; align-items: stretch; justify-content: space-between; gap: 0 clamp(2px, 1.2cqi, 14px); }
+.f-passive .gl-pq-left, .f-passive .gl-pq-sect, .f-passive .gl-pq-mid, .f-passive .gl-pq-right { flex-direction: column; gap: 0; }
+.f-passive .gl-pq-left { justify-content: space-between; align-items: flex-start; padding: clamp(60px, 16cqi, 126px) 0 22px 0; margin-right: -30px; }
+.f-passive .gl-pq-left .gf-words { align-items: center; text-align: center; gap: 3px; margin-left: 14px; }        /* three small lines, centred: the maker, what it is, its number */
+.f-passive .gl-pq-left .gf-words b, .f-passive .gl-pq-left .gf-words em, .f-passive .gl-pq-left .gf-words small { font: 700 9px/1.2 Helvetica, Arial, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--ink); opacity: 1; font-style: normal; white-space: nowrap; }
+.f-passive .gl-pq-left .gf-words b { order: 3; max-width: 11em; white-space: normal; } .f-passive .gl-pq-left .gf-words small { order: 2; }
+.f-passive .gl-pq-left .gt { margin-left: 30px; }
+.f-passive .gl-pq-sect .gl-row { flex-wrap: nowrap; gap: 0 clamp(0px, 1cqi, 12px); }
+.f-passive .gl-pq-mid { justify-content: flex-end; } .f-passive .gx-pq-gap { height: clamp(40px, 8cqi, 78px); }
+.f-passive .gl-pq-right { justify-content: space-between; padding-bottom: 4px; }
+.f-passive .gk-cap { font-size: 10.5px; letter-spacing: .14em; }
+.f-passive .gk-size-L .gk-dial { --d: clamp(66px, 11.4cqi, 112px); }
+.f-passive .gk-size-M .gk-dial { --d: clamp(56px, 9cqi, 84px); } .f-passive .gk-size-S .gk-dial { --d: clamp(50px, 7.4cqi, 68px); }
+.f-passive .gk-tick { stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: .1 20; opacity: .95; }      /* a dot at each number, as the panel has */
+.f-passive .gl-pq-mid .gl-row { flex-wrap: nowrap; align-items: flex-end; gap: 0; } .f-passive .gx-pq-tiny { font-size: 7.5px; font-weight: 700; letter-spacing: .08em; margin: 0 -12px 20px; position: relative; z-index: 1; }
+.f-passive .gx-pq-leg { font-size: 10px; font-weight: 700; letter-spacing: .16em; white-space: nowrap; margin-top: 2px; color: var(--ink); }
+.f-passive .gl-pq-sect .gk-val, .f-passive .gl-pq-right .gk-step .gk-val { min-height: 13px; font-size: 11px; }
+.f-passive .gf-pbat .gk-cap { display: none; } .f-passive .gf-pbat { flex-direction: column; }
+/* an upright tablet: the two pairs of dials over the row of switches and BANDWIDTH; a phone: one pair to a row */
+@container (max-width: 640px) {
+    .f-passive .gf-row { flex-wrap: wrap; justify-content: space-around; gap: 6px 4px; }
+    .f-passive .gl-pq-sect { order: 1; flex: 1 1 46%; } .f-passive .gl-pq-left, .f-passive .gl-pq-mid, .f-passive .gl-pq-right { order: 2; }
+    .f-passive .gx-pq-gap { display: none; } .f-passive .gl-pq-left { padding: 0 6px 0 0; gap: 6px; justify-content: flex-end; align-items: center; }
+    .f-passive .gl-pq-right { flex-direction: row; align-items: flex-end; gap: 14px; }
+    .f-passive .gk-size-L .gk-dial { --d: clamp(60px, 17cqi, 104px); }
+}
+@container (max-width: 400px) {
+    .f-passive .gl-pq-sect { flex: 1 1 100%; } .f-passive .gl-pq-mid { flex: 1 1 100%; }
+    .f-passive .gl-pq-left, .f-passive .gl-pq-right { order: 3; flex-direction: row; align-items: center; gap: 8px; padding: 0; }
+    .f-passive .gl-pq-left .gf-words { display: none; } .f-passive .gf-ear { display: none; }
+}
+/* its dial: a black fluted knob on a flat black skirt, the white line on the skirt */
+.gk-skirted { inset: 15%; background: radial-gradient(circle at 40% 30%, #2b2b2b, #0a0a0a 72%); box-shadow: 0 3px 7px #000c, 0 0 0 1px #000, inset 0 1px 0 #ffffff22; }
+.gk-skirted::before { inset: 19%; background: repeating-conic-gradient(#0b0b0b 0 9deg, #303030 9deg 18deg); box-shadow: 0 2px 4px #000c, inset 0 0 0 5px #161616, inset 0 0 0 6px #3a3a3a; }
+.gk-skirted::after { top: 2%; height: 17%; width: 3px; margin-left: -1.5px; background: #fff; }
+
+/* The console channel equaliser, from a photograph of the module: the dark blue-grey panel with a black screw at each corner, the red
+   and blue winged knobs, the grey fluted ones, the two bands whose frequency switch is a silver ring round the gain knob, white dots
+   and symbols in place of lines and words, two ivory keys and the round metal button at the end. */
+.f-ceq { --body: linear-gradient(180deg, #485663, #3e4b57 55%, #36424d); --ink: #f6f8f9; --ink2: #dfe6eb; }
+.f-ceq.gf-rack { border-radius: 2px; padding-top: 14px; box-shadow: inset 0 1px 0 #ffffff30, inset 0 -1px 0 #000, 0 3px 8px #0009; }
+.f-ceq .gf-ear { border: 0; }
+.f-ceq .gf-ear::before, .f-ceq .gf-ear::after { left: 8px; width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #33383d 0 2.5px, #07080a 3.5px); box-shadow: 0 0 0 1px #5e6b7680; }
+.f-ceq .gf-row { flex-wrap: nowrap; align-items: flex-end; justify-content: space-between; gap: 0 clamp(0px, .8cqi, 10px); }
+.f-ceq .gf-rows { align-self: stretch; }
+.f-ceq .gk-cap { font-size: 10.5px; letter-spacing: .12em; }
+.f-ceq .gk-glyph { display: flex; justify-content: center; align-items: center; height: 17px; } .gk-glyph-svg { width: 31px; height: 18px; color: var(--ink); overflow: visible; }
+.f-ceq .gk-size-L .gk-dial { --d: clamp(84px, 13.6cqi, 128px); margin: 6px clamp(6px, 1.2cqi, 12px); }
+.f-ceq .gf-row > .gk::after, .f-ceq .gl-ceq-gain > .gk::after { content: ""; display: block; height: 15px; }      /* the line a band's second figure takes, so every dial sits on one line */
+.f-ceq .gk-tick { stroke-width: 3.2; stroke-linecap: round; stroke-dasharray: .1 20; opacity: 1; }                 /* a white dot at each place */
+.f-ceq .gk-mark { font-weight: 700; }
+.f-ceq .gk-val { font-weight: 700; color: var(--ink); min-height: 14px; }
+.f-ceq .gl-ceq-gain { flex-direction: column; align-items: center; gap: 0; }
+.f-ceq .gl-ceq-gain .gf-words em { font-size: 11px; letter-spacing: .2em; opacity: .9; }
+.f-ceq .dish .gk-turn { box-shadow: 0 0 0 calc(var(--d) * .065) #12161a, 0 0 0 calc(var(--d) * .065 + 1px) #6b7884, 0 4px 9px calc(var(--d) * .065) #0008; }
+.f-ceq .gk-dial.moving .gk-turn { box-shadow: 0 3px 6px #000b, 0 0 0 1px #000, 0 0 0 4px #f2a93b77; }
+/* the two ivory keys, the module's number under them, and the round button at its end (our In) */
+.f-ceq .gl-col { gap: 0; align-self: center; align-items: center; }
+.f-ceq .ceq-key .gk-cap { display: none; }
+.f-ceq .ceq-key .glit-btn { width: 40px; min-width: 40px; min-height: 60px; padding: 0; border-radius: 2px; writing-mode: vertical-rl; text-orientation: upright; letter-spacing: -.06em;
+    font: 800 14px/1 Helvetica, Arial, sans-serif; color: #14171a; background: linear-gradient(90deg, #d9d5c9, #f7f4ec 18%, #f2efe6 82%, #cfcbbf); box-shadow: 0 2px 3px #000b, 0 0 0 1px #0009, inset 0 1px 0 #fff; text-shadow: none; }
+.f-ceq .ceq-small .glit-btn { font-size: 9.5px; letter-spacing: -.02em; margin-bottom: 1px; }
+.f-ceq .ceq-key .glit-btn.on { color: #14171a; background: linear-gradient(90deg, #e2c77c, #ffeeb4 18%, #fbe49a 82%, #d8bb6c); box-shadow: inset 0 3px 5px #0008, 0 0 0 1px #0009, 0 0 10px 1px #ffd66f80; }
+.f-ceq .gl-col .gf-words { margin-top: 5px; align-items: center; } .f-ceq .gl-col .gf-words b { font-size: 11px; letter-spacing: .06em; font-weight: 700; max-width: 7em; text-align: center; line-height: 1.15; }
+.f-ceq .gl-col .gf-words em, .f-ceq .gl-col .gf-words small { display: none; }
+.gf-latch { align-self: center; flex: none; width: 34px; height: 34px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; display: grid; place-items: center;
+    background: radial-gradient(circle at 40% 32%, #fbfbfa, #c3c5c7 52%, #84878a); box-shadow: 0 2px 4px #000c, 0 0 0 1px #000a, 0 0 0 4px #2a333b; }
+.gf-latch i { width: 9px; height: 9px; border-radius: 50%; background: #5a1c16; box-shadow: inset 0 1px 2px #000a; }
+.gf-latch.on i { background: radial-gradient(circle at 40% 35%, #ffd0c8, #ff4a36 60%, #b3180c); box-shadow: 0 0 7px 2px #ff5a4a99; }
+@container (max-width: 640px) { .f-ceq .gf-row { flex-wrap: wrap; justify-content: space-around; gap: 10px 4px; } .f-ceq .gl-col { flex-direction: row; gap: 4px; } .f-ceq .gl-col .gf-words { display: none; } }
+.gk-winged { inset: 25%; background: radial-gradient(circle at 40% 30%, color-mix(in srgb, var(--cap, #7d8a96) 72%, #fff), var(--cap, #7d8a96) 55%, color-mix(in srgb, var(--cap, #7d8a96) 58%, #000)); box-shadow: 0 3px 6px #000b, 0 0 0 1px #0009; }
+.f-ceq .gk:not(.dish) > .gk-dial > .gk-winged { inset: 22%; box-shadow: 0 3px 6px #000b, 0 0 0 1px #0009, 0 0 0 3px #c9ccce, 0 0 0 4px #0008; }      /* the red switch's metal skirt */
+.gk-winged::before { inset: auto; left: 33%; right: 33%; top: -7%; bottom: -7%; border-radius: 8px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--cap, #7d8a96) 62%, #000), color-mix(in srgb, var(--cap, #7d8a96) 70%, #fff) 30%, color-mix(in srgb, var(--cap, #7d8a96) 70%, #fff) 70%, color-mix(in srgb, var(--cap, #7d8a96) 55%, #000)); box-shadow: 0 1px 3px #0008; }
+.gk-winged::after { top: -5%; height: 30%; width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 0 .5px #0006; }
+/* the grey knob with the black fluted collar (the gain of each band) */
+.gk-fluted { inset: 26%; background: repeating-conic-gradient(#090b0d 0 5deg, #3d444b 5deg 10deg); box-shadow: 0 3px 6px #000b, 0 0 0 1px #000; }
+.gk-fluted::before { inset: 10%; background: radial-gradient(circle at 40% 30%, #b3bcc4, #838d96 58%, #5f6870); box-shadow: inset 0 1px 0 #ffffff66, 0 1px 3px #000c; }
+.gk-fluted::after { top: 10%; height: 22%; width: 3px; margin-left: -1.5px; background: #fff; }
+.gk-ring { inset: 21%; background: conic-gradient(from 0deg, #e2e4e6, #9da1a5 9%, #f4f5f6 19%, #8c9094 32%, #e0e2e4 44%, #9a9ea2 57%, #f2f3f4 69%, #8e9296 82%, #e2e4e6); box-shadow: 0 3px 6px #000b, 0 0 0 1px #000; }
+.gk-ring::before { inset: 21%; background: #14181b; box-shadow: inset 0 2px 4px #000; }
+.gk-ring::after { top: 0; height: 21%; width: 3px; margin-left: -1.5px; background: #101214; border-radius: 0; }
+/* two controls on one spindle: the first is the ring with its printed places, the second the knob in its middle */
+.gl-dual { display: grid; grid-template-columns: auto; justify-items: center; align-items: center; gap: 1px; }
+.gl-dual > .gk { display: contents; }
+.gl-dual > .gk > * { grid-column: 1; }
+.gl-dual > .gk:first-child > .gk-cap { grid-row: 1; } .gl-dual > .gk:first-child > .gk-dial { grid-row: 2; } .gl-dual > .gk:first-child > .gk-val { grid-row: 3; }
+.gl-dual > .gk:last-child > .gk-cap { display: none; }
+.gl-dual > .gk:last-child > .gk-dial { grid-row: 2; z-index: 1; margin: 0; --d: clamp(34px, 5.6cqi, 52px); }
+.gl-dual > .gk:last-child > .gk-dial svg { display: none; } .gl-dual > .gk:last-child > .gk-dial .gk-turn { inset: 0; }
+.gl-dual > .gk:last-child > .gk-val { grid-row: 4; color: var(--ink); font-weight: 700; min-height: 14px; }
+.gl-dual > .gk:first-child > .gk-val { min-height: 13px; font-size: 11px; }
+
+/* the three kinds of EQ, over the EQ's own page */
+.eq-kinds { display: flex; flex: 0 1 312px; gap: 8px; align-items: center; margin: 0 auto 0 8px; min-width: 0; }
+.eq-kinds .btn { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; } .eq-kinds .btn.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }

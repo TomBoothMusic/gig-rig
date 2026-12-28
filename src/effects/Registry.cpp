@@ -35,6 +35,8 @@
 #include "delayproc/DelayProcessor.h"
 #include "drumecho/DrumEcho.h"
 #include "tubedelay/TubeDelay.h"
+#include "programeq/ProgramEq.h"
+#include "consoleeq/ConsoleEq.h"
 #include "deluxedelay/DeluxeDelay.h"
 #include "univibe/UniVibe.h"
 #include "bluesdriver/BluesDriver.h"
@@ -71,6 +73,8 @@ void tapeEchoChecks (const Check&);
 void delayProcessorChecks (const Check&);
 void drumEchoChecks (const Check&);
 void tubeDelayChecks (const Check&);
+void programEqChecks (const Check&);
+void consoleEqChecks (const Check&);
 void deluxeDelayChecks (const Check&);
 void tremoloChecks (const Check&);
 void springChecks (const Check&);
@@ -162,6 +166,10 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<Warmth>(); }, warmthChecks },
         { "sat",          "Saturator",              "Studio", "Analog saturation of many kinds in one: Tape, Tube, Trans, Solid, Diode, Master and Fold, each with three flavours, on up to three bands. Drive, Tone, Low Cut, High Cut, Dyn and Mix per band. On the mixer's outputs, and here for a chain.",
           [] { return std::make_unique<Saturator>(); }, satChecks },
+        { "programeq",    "Program EQ (passive, valve)", "Studio", "The passive valve program equaliser of the 1950s: Boost and Atten on one low switch (both at once is the well-known trick), a coil bell with Bandwidth for the top, a high shelf cut, and the valve amplifier's own colour.",
+          [] { return std::make_unique<ProgramEq>(); }, programEqChecks },
+        { "consoleeq",    "Console EQ (transistor)", "Studio", "The three-band channel equaliser of the British transistor console of 1970: a 12 kHz shelf, a coil bell from 0.36 to 7.2 kHz, a low shelf, a steep high-pass filter, and the red knob that drives its amplifiers and transformers.",
+          [] { return std::make_unique<ConsoleEq>(); }, consoleEqChecks },
         { "buscomp",      "Bus compressor (SSL style)", "Studio", "The mix-bus glue compressor from the centre of a big desk: Threshold, Ratio, stepped Attack and Release. On the mixer's outputs, and here for a chain.",
           [] { return std::make_unique<BusComp>(); }, busCompChecks },
         { "bass9",    "Bass9 PRECISION copy", "Bass", "Guitar in, P-bass out: the app's copy of the EHX Bass9 PRECISION patch.",

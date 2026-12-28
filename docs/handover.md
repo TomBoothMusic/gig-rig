@@ -445,6 +445,14 @@ the tube doubler and the analog delay pedal (guitar chains only) are owed, and w
 Tom's ears (every setting is a first guess from a manual), the tape echo's face against a photo of the real machine, and the drum echo's Switch table
 against a real unit.
 
+**28 Dec 2026: the two studio equalisers and the three kinds of channel EQ** (`consoleeq`, `programeq`; `docs/effects.md`, "The two studio
+equalisers"; `docs/mixer.md`, "Three kinds of channel EQ"): a channel's EQ place holds the curve EQ (still what every channel starts with), the console
+equaliser or the program equaliser, picked on the EQ's page. Both are solved as circuits, part by part (`src/effects/circuit/Circuit.h`): **change a
+component value and the checks against the true analog answer say at once whether the sound moved.** Both faces were checked against photos of the real units (Tom's yes to fetching them, 28 Dec). Owed: Tom's ears and eyes (run sheet step
+`eq-kinds`); the outputs, the mixer's effects and the recording mix still have the curve EQ only. **The footswitch pictures' room:** the 61 pictures
+now take 1,600 of the controller's 3,072 shapes and the self-test's bound went from half to two thirds (`SwitchScreensSelfTest.cpp` says why); before
+it fills, give the controller's program a bigger store (`SentPictures::maxShapes`) and ask Tom to load it once.
+
 **28 Dec 2026: the saturator** (`sat`, `docs/effects.md`, "The saturator") took the tape block's place on the outputs. Owed: Tom's ears on every type; its faces are a first pass.
 
 **Where the project stands.** The software is built as far as it can be without Tom's hands. Everything he asked

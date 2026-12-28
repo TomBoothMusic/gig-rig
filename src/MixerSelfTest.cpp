@@ -1152,6 +1152,127 @@ void runMixerSelfTest (const Check& check)
                "rearrange: three changes of order made quicker than the warm-up still end on the last one asked for");
     }
 
+    // ---- Three kinds of channel EQ (28 Dec 2026): the curve EQ, the console EQ or the program EQ in the EQ's place ----
+    {
+        const auto eqSetup = [] (int kind)
+        {
+            auto s = bareSetup();
+            s.channel[1].on = true;   s.channel[1].socket = acousticSocket;
+            auto& strip = s.channel[1].strip;
+            strip.slots[stripEq].on = true;
+            strip.slots[stripEq].setParam ("b2gain", 6.0f);                     // the curve EQ: its own settings
+            strip.slots[stripEqConsole].setParam ("mid", 12.0f);               // the console EQ: 12 dB up at 1.6 kHz ...
+            strip.slots[stripEqConsole].setParam ("midfreq", 3.0f);
+            strip.slots[stripEqProgram].setParam ("highatten", 10.0f);         // ... and the program EQ: the top taken off
+            strip.slots[stripEqProgram].setParam ("attensel", 0.0f);
+            s.channel[1].eqKind = kind;
+            return s;
+        };
+        const double hz = 1600.0;
+        const auto note = [hz] (double rate) { return [rate, hz] (int socket, juce::int64 t) { return socket == acousticSocket ? tone (hz, 0.05, t, rate) : 0.0f; }; };
+        const auto level = [hz] (Bench& b) { return 20.0 * std::log10 (strength (b.last (4, 0.2), hz, b.rate) / 0.05); };
+
+        // A rig whose two studio equalisers hold wild settings but are not in use, against one that never heard of them.
+        Bench plain, unused;
+        auto never = eqSetup (eqCurve);
+        never.channel[1].strip.slots[stripEqConsole] = defaultStripModel().slots[stripEqConsole];
+        never.channel[1].strip.slots[stripEqProgram] = defaultStripModel().slots[stripEqProgram];
+        plain.engine.mixer().setAll (never);
+        unused.engine.mixer().setAll (eqSetup (eqCurve));
+        plain.engine.mixer().setOn (true);
+        unused.engine.mixer().setOn (true);
+        plain.source = note (plain.rate);
+        unused.source = note (unused.rate);
+        plain.run (0.5);
+        unused.run (0.5);
+        float apart = 0.0f;
+        for (int r = 0; r < numReturns; ++r)
+            for (size_t i = 0; i < plain.heard[(size_t) r].size(); ++i)
+                apart = std::max (apart, std::abs (plain.heard[(size_t) r][i] - unused.heard[(size_t) r][i]));
+        const double curveDb = level (unused);
+        check (apart == 0.0f, "eq kinds: a channel on the curve EQ sends every return the same samples whatever the two studio equalisers are set to (they are not run)");
+
+        // Each kind in the EQ's place does its own work, and going back finds the curve EQ as it was left.
+        Bench b;
+        b.engine.mixer().setAll (eqSetup (eqConsole));
+        b.engine.mixer().setOn (true);
+        b.source = note (b.rate);
+        b.run (0.5);
+        const double consoleDb = level (b);
+        b.engine.mixer().setAll (eqSetup (eqProgram));
+        b.run (0.5);
+        const double programDb = level (b);
+        b.engine.mixer().setAll (eqSetup (eqCurve));
+        b.run (0.5);
+        const double backDb = level (b);
+        check (std::abs (consoleDb - 12.0) < 0.5 && programDb < -1.0 && std::abs (backDb - curveDb) < 0.01 && std::abs (consoleDb - curveDb) > 3.0,
+               "eq kinds: the console EQ in the EQ's place gives its 12 dB at 1.6 kHz (" + juce::String (consoleDb, 1) + " dB), the program EQ its cut ("
+                   + juce::String (programDb, 1) + " dB), and back on the curve EQ the channel sounds as before (" + juce::String (backDb, 2) + " against " + juce::String (curveDb, 2) + " dB)");
+
+        // The swap fades: no click.
+        {
+            Bench c;
+            c.engine.mixer().setAll (eqSetup (eqCurve));
+            c.engine.mixer().setOn (true);
+            c.source = note (c.rate);
+            c.run (0.5);
+            const auto stepOf = [] (const std::vector<float>& x) { float top = 0.0f; for (size_t i = 1; i < x.size(); ++i) top = std::max (top, std::abs (x[i] - x[i - 1])); return top; };
+            const float before = stepOf (c.last (4, 0.2));
+            c.engine.mixer().setAll (eqSetup (eqConsole));
+            c.run (0.3);
+            const float across = stepOf (c.last (4, 0.3));
+            const double after = level (c);
+            check (across < 1.2f * before * (float) std::pow (10.0, std::max (0.0, after - curveDb) / 20.0),
+                   "eq kinds: swapping the curve EQ for the console EQ while a note sounds makes no click (biggest step " + juce::String (across, 5) + ", " + juce::String (before, 5) + " before)");
+        }
+
+        // The EQ place's own switch is the one obeyed, whichever equaliser is in it.
+        {
+            auto off = eqSetup (eqConsole);
+            off.channel[1].strip.slots[stripEq].on = false;
+            off.channel[1].strip.slots[stripEqConsole].on = true;
+            Bench c;
+            c.engine.mixer().setAll (off);
+            c.engine.mixer().setOn (true);
+            c.source = note (c.rate);
+            c.run (0.5);
+            check (std::abs (level (c)) < 0.01, "eq kinds: with the EQ switched off the console EQ in its place does nothing (" + juce::String (level (c), 3) + " dB)");
+        }
+
+        // The files: one line in the act, only when it is not the curve EQ; an act from before is the curve EQ; a build
+        // from before skips the two new blocks and finds the curve EQ's settings where they always were.
+        Mixer mixer;
+        const auto plainAct = mixer.actText();
+        auto s = defaultMixerSetup();
+        s.channel[4].eqKind = eqProgram;
+        s.channel[4].strip.slots[stripEq].setParam ("b3gain", -4.0f);
+        s.channel[4].strip.slots[stripEqProgram].setParam ("lowboost", 6.0f);
+        mixer.setAll (s);
+        const auto text = mixer.stateText();
+        Mixer other, odd, old;
+        other.loadStateText (text);
+        odd.loadStateText ("[channel 3]\neq=parametric\n[channel 4]\neq=console\n");
+        const auto& back = other.setup().channel[4];
+        // What a build from before does with the processing section: its seven blocks, found by type.
+        fx::ChainModel seven;
+        for (const char* type : { "gate", "enhancer", "warmth", "mixeq", "mixcomp", "comp", "la2a" })
+        {
+            fx::SlotModel slot;
+            slot.type = type;
+            seven.slots.push_back (slot);
+        }
+        const auto asWritten = fx::ChainModel::fromText (back.strip.toText());
+        bool oldFindsCurve = false;
+        for (const auto& slot : asWritten.slots)
+            if (slot.type == "mixeq")
+                oldFindsCurve = std::abs (slot.param ("b3gain", 0.0f) + 4.0f) < 1.0e-6f;
+        check (! plainAct.contains ("\neq=") && mixer.actText().contains ("eq=program") && back.eqKind == eqProgram
+                 && std::abs (back.strip.slots[stripEqProgram].param ("lowboost", 0.0f) - 6.0f) < 1.0e-6f && std::abs (back.strip.slots[stripEq].param ("b3gain", 0.0f) + 4.0f) < 1.0e-6f
+                 && other.setup().channel[3].eqKind == eqCurve && odd.setup().channel[2].eqKind == eqCurve && odd.setup().channel[3].eqKind == eqConsole
+                 && oldFindsCurve && (int) back.strip.slots.size() == numStripSlots && back.strip.slots[stripEq].type == "mixeq",
+               "eq kinds: which equaliser a channel uses is one line in the act (eq), written only when it is not the curve EQ; each keeps its own settings; a word this build does not know is the curve EQ; and the curve EQ's settings are still where a build from before looks for them");
+    }
+
     // ---- The compressor's key (4 Dec 2026): one channel ducked by another, live and looped ----
     {
         // The voice stands in for the stomp (the key), the acoustic for the bass (the channel turned down).
@@ -1505,7 +1626,7 @@ void runMixerSelfTest (const Check& check)
         Mixer odd;
         odd.loadStateText ("[channel 1]\nfader=999\nsocket=77\nsomething new=1\n[channel 1 processing]\nslot=fuzz\nslot=mixcomp\non=1\nratio=8\n[channel 44]\nfader=3\n[output main processing]\nslot=limiter\nceiling=-9\n");
         const auto& ch = odd.setup().channel[0];
-        check (ch.faderDb == 10.0f && ch.socket == numMixSockets - 1 && ch.strip.slots.size() == (size_t) numStripBlocks && ch.strip.slots[stripGate].type == "gate" && ch.strip.slots[stripEq].type == "mixeq" && ch.strip.slots[stripComp].type == "mixcomp" && ch.strip.slots[stripInsert].type == "comp"
+        check (ch.faderDb == 10.0f && ch.socket == numMixSockets - 1 && ch.strip.slots.size() == (size_t) numStripSlots && ch.strip.slots[stripEqConsole].type == "consoleeq" && ch.strip.slots[stripEqProgram].type == "programeq" && ch.strip.slots[stripGate].type == "gate" && ch.strip.slots[stripEq].type == "mixeq" && ch.strip.slots[stripComp].type == "mixcomp" && ch.strip.slots[stripInsert].type == "comp"
                && ch.strip.slots[stripComp].param ("ratio", 0.0f) == 8.0f && odd.setup().output[0].chain.slots.size() == (size_t) numOutBlocks && odd.setup().output[0].chain.slots[outLimiter].param ("ceiling", 0.0f) == -9.0f,
                "mixer presets: a file with values out of range, unknown lines or the wrong blocks is read as far as it makes sense, and a channel always keeps its EQ and compressor");
     }

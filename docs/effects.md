@@ -1419,3 +1419,92 @@ band's own Drive, Tone, Dynamics, Mix and Level; Low Cut and Tone before the dri
 Thump, Punish and Auto; Dyn and the drive meter. The Tube and Solid flavours follow one manual's descriptions of its
 styles (a tape preamp, two transistor desk channels, a triode and a pentode valve). Master Soft's curve is the
 "spiral" of the open-source (MIT) Airwindows saturators.
+
+## The two studio equalisers (28 December 2026)
+
+Tom, 28 Dec 2026: beside the curve EQ, a transistor console channel's EQ with "a transistor analog kind of sound"
+and a passive valve program EQ, "swappable" (the two units he named are in the design doc and his own
+`Gear names.txt`, never here). Two effects, group Studio: `consoleeq` (`src/effects/consoleeq/`) and
+`programeq` (`src/effects/programeq/`). In the mixer either can stand in a channel's EQ place (`docs/mixer.md`,
+"Three kinds of channel EQ"); both are in the Effects list too, so they can go in a chain. **Not heard or seen by Tom
+until he says so.** No maker's name or model number is in the repository: Tom's real names for them go in his own
+`Gear names.txt`, and the links to the manuals, schematics and measurements used are in the project's notes.
+
+### How they are built: the circuit itself
+
+Neither is a set of ordinary digital filters tuned to look right. Each one's tone circuit is written down part by
+part (every resistor, capacitor, coil and pot of the original's published circuit diagram) and the circuit is solved
+every sample (`src/effects/circuit/Circuit.h`: nodal analysis with the trapezoid rule, plain C++, no library). So the
+things these two are loved for come out by themselves and were not drawn in by hand: the passive unit's boost and cut
+at one frequency that do not cancel, the way its bell's height changes with its width, the console unit's bell that
+narrows as it is turned up, its low shelf that reaches further on the lower frequencies.
+
+- `Circuit.h` also gives the true analog answer of the same circuit at any frequency (`Net::response`). The checks hold
+  the sound to it: within 0.3 dB on the low shelves and filters and 0.6 dB on the bells and high shelves, at 96 kHz and
+  at 48 kHz.
+- A resonant pair (coil and capacitor) is pre-warped with `warpCoil` and `warpCap`, which put both the centre and the
+  width where the analog circuit has them. One factor on the pair is not enough: the first try had the bells up to
+  1 dB off.
+- A knob that moves re-solves the circuit (a small matrix, only in the block where something moved) and corrects what
+  the capacitors and coils hold, so a turn or a switch makes no click (checks).
+- `Iron` is a transformer's low end (it gives way sooner the lower the note and the hotter the level) and `stage` is
+  an amplifier's soft, slightly lopsided curve. Both are quiet-clean: a small signal passes exactly as it came.
+- The level these are worked out at: full scale (0 dBFS) is +24 dBu.
+- They add no delay (an impulse comes out on its own sample; a check) and take 0.6% and 0.8% of a block at 96 kHz / 64.
+
+`src/effects/circuit/EqCheckTools.h` has what both check files use (the gain at a frequency, distortion by harmonic,
+the biggest step for click checks).
+
+### The passive program equaliser (`programeq`)
+
+The 1950s valve unit with the passive tone circuit and a make-up amplifier. **Its own manual is the guide**: the
+controls below have the panel's names and its 0 to 10 dials, and the manual's own figures are in the checks, each met
+to about half a dB (the bell's boost by dial number, 16 dB of high cut at 10 kHz, 13.5 dB of low boost, 17.5 dB of low cut).
+
+- **BOOST** and **ATTEN** (left pair, `lowboost`, `lowatten`): the low shelf up and down, both at **CPS** (`cps`: 20,
+  30, 60, 100). They are two different circuits, not one knob with two ends: with both up, the boost lifts the
+  bottom and the cut scoops just above it. That is the famous trick, and it is in the checks.
+- **BOOST** (right, `highboost`) with **BANDWIDTH** (`bandwidth`, 0 SHARP to 10 BROAD) and **KCS** (`kcs`: 3, 4, 5, 8,
+  10, 12, 16): the high bell. Sharp it reaches 18 dB, broad about 10: the width changes the height, as on the unit.
+- **ATTEN** (right, `highatten`) with **ATTEN SEL** (`attensel`: 5, 10, 20): the high shelf cut.
+- **IN / OUT** (`eqin`): the tone circuit in or out. The valve stage and both transformers stay in the path, as on the
+  unit, which is why people run sound through it set flat.
+- Under the face, ours: **HPF** (`hpf`, 20 Hz = Off, to 400 Hz; the unit has none and a channel needs one), **Drive**
+  (`drive`, how hard the valve stage is driven, with the level held), **Out** (`out`).
+- The valve stage: about 0.15% distortion at +10 dBm, mostly the octave, rising with level and giving way softly at
+  about +21 dBm; the transformers add their own at the bottom. Quiet sound passes clean.
+- Left out: the unit's power switch is the block's on / off.
+
+### The console channel equaliser (`consoleeq`)
+
+The early-1970s transistor console channel's equaliser, in its line-level form. No manual of the module gives its
+curves, so the figures come from its published circuit diagram and from an open hardware copy that was measured:
+the checks hold the low shelf's reach (about 21 dB on 35 Hz down to 18 on 220), the bell's 18 dB and the filter's
+18 dB an octave to those.
+
+- **LINE** (the red knob, `gain`: +10 to -20 in 5 dB steps): the sensitivity switch. Toward -20 is more gain into the
+  amplifiers and transformers, so more of their colour.
+- **The high shelf** (`high`, a true 16 dB up or down at 12 kHz). A fixed frequency, as on the unit.
+- **The mid bell, in KHz** (`mid`, 18 dB up or down; ring `midfreq`: Off, 0.36, 0.7, 1.6, 3.2, 4.8, 7.2): the bell. It is wide
+  for a small boost and narrows as it is turned up.
+- **The low shelf, in Hz** (`low`, the pot's whole travel; ring `lowfreq`: Off, 35, 60, 110, 220).
+- **The high-pass filter, in Hz** (the blue knob, `hpf`: Off, 50, 80, 160, 300): 18 dB an octave.
+- **EQL** (`eql`): the equaliser in or out; the amplifiers and transformers stay in. **PHASE** (`phase`).
+- Under the face, ours: **Auto** (`auto`, on to start: the level is put back after the red knob, so the knob is
+  colour and no louder; off, it is the unit's own gain as well), **Out** (`out`).
+- Its colour: 0.07% at +20 dBu at 1 kHz, several times that at 30 Hz where the transformers work; with the red knob
+  at -20 and Auto on, a hot signal reaches a few per cent.
+- Left out: the microphone positions of the red knob (the interface's own preamp does that job), so the knob is the
+  line half only.
+
+**Their faces** were both checked against photographs of the real units on 28 Dec 2026 (kept in the project files,
+`gear-faces/reference-photos/`, never here). The console equaliser's was redrawn from its photo: the dark blue-grey
+panel, the module's symbols over the bands in place of words, white dots for the places, each gain knob with its 0 at
+the bottom, each frequency switch starting at OFF on the right and stepping clockwise round the bottom, the red
+switch's LINE places running anticlockwise from +10 to -20, two ivory keys. The page's knobs learned three things for
+it, which any later face may use (`remote/gear.js`): `turn` (where the middle of a knob's scale points), a negative
+`detent` (a switch whose places run anticlockwise) and `glyph` (a symbol for a name). What is ours on those faces: the
+figure under each knob, the amber glow of a key that is in, and the round button at the console module's end, which
+is the block's on / off.
+
+Every id above is saved in acts, presets and songs: never rename, only add at the end.

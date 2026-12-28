@@ -679,9 +679,13 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
         sendAll (*store, messages, allSmall);
         int shapes = 0;
         for (int i = 0; i < numGearPictures(); ++i) shapes += gearPictureShapes (i);
-        check (allSmall && store->complete() == numGearPictures() && shapes <= SentPictures::maxShapes / 2,
+        // The bound was half the store until 28 Dec 2026, when 59 pictures filled exactly half and each new effect had to thin an
+        // older picture to fit. The store is emptied at the app's first send after a start and a picture sent again goes back into
+        // its own room (the checks below), so a set only has to fit; two thirds leaves a third spare. Past that, give the
+        // controller's program a bigger store (SentPictures::maxShapes) before adding more.
+        check (allSmall && store->complete() == numGearPictures() && shapes <= SentPictures::maxShapes * 2 / 3,
                "switch screens: every gear picture goes to the controller in " + juce::String (messages) + " messages of 7-bit bytes, and comes back whole ("
-               + juce::String (shapes) + " shapes, under half the controller's room)");
+               + juce::String (shapes) + " shapes, under two thirds of the controller's room)");
 
         // Drawn from what was sent, every picture is dot for dot the built-in one, lit and unlit, in every look.
         bool same = true;

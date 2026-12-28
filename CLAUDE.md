@@ -590,6 +590,18 @@ flavours, Drive, Tone, Low Cut + Thump, High Cut + Steep, Dyn, Mix, Out; Punish,
 for sample; it adds no delay** (checks). The page draws a face per Type for the band picked on the band bar (`satLook`, `satFace`, `satBar` in `remote/gear.js`; flavour names
 `GR.satFlavours`). One effect's checks alone: `GIGRIG_SELFTEST_ONLY=effect:<id>`. Ids: never rename.
 
+**The two studio equalisers and the three kinds of channel EQ** (28 Dec 2026, Tom: keep the curve EQ, add a transistor console EQ and a passive valve
+EQ as swappable options; `docs/effects.md`, "The two studio equalisers"; `docs/mixer.md`, "Three kinds of channel EQ"; **not heard or seen by Tom until
+he says so**): effects `consoleeq` and `programeq` are each the original's tone circuit written down part by part and solved every sample
+(`src/effects/circuit/Circuit.h`; `Net::response` is the true analog answer and **the checks hold the sound to it**, so a changed component value shows
+at once; a resonant pair is pre-warped with `warpCoil` and `warpCap`, never one factor). They add no delay. No maker's name or model number in the
+repository. In the mixer a channel's EQ place holds one of three (`MixChannelSetup::eqKind`, act key `eq=` with words `curve`, `console`, `program`,
+written only when not curve: never rename): the two extra equalisers live in strip slots 8 and 9 (`stripEqConsole`, `stripEqProgram`, after the seven;
+`numStripBlocks` and every order stay 7) and `Mixer::pushChannel` puts the chosen one at the EQ's place with the place's own on switch. **A channel on
+the curve EQ must send every return the same samples whatever the other two hold; a swap makes no click; an older build still finds the curve EQ's
+settings** (checks, part `mixer`). Page: Curve / Console / Program beside the EQ page's title (`eqKindItem` in `remote/screens.js`, `mix.ch` key `eq`; the
+state's `strip` stays seven blocks). Ids: never rename, only add at the end.
+
 **Split and Join** (27 Dec 2026, Tom's DI and amp blend for the bass; `docs/effects.md`, "Split and Join"): blocks `split`,
 `splitamp`, `join` (`src/effects/split/`) mark a DI side and an amp side inside one chain; `Chain::runBuilt` does the splitting
 (`Effect::lane`, `Effect::joinWith`), Join lines both sides' delays up and blends (`blend`, `align`). **No Split in a chain changes
