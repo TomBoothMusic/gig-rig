@@ -943,6 +943,111 @@ Width's sides sum to the mono reverb to the last sample; everything at full stay
 test sounds through it, their responses compared with this one's, program by program. Until then it is tuned by the
 manual's descriptions and on Tom's own takes.
 
+## The steel plate reverb (28 December 2026)
+
+Tom's ask (28 Dec 2026): rebuild the mixer's plate "as closely as possible" as the famous studio reverb plate of 1957,
+from the original's documents, the best plug-in copy and open-source work, with a face exactly like it. **Not heard
+by Tom until he says so.** Effect id `steelplate` (`src/effects/steelplate/`); no maker's name or model number anywhere
+in the repository: Tom's real name for it goes in his own `Gear names.txt`.
+
+**What the real thing is.** A sheet of steel two metres by one and half a millimetre thick, hung under tension in a
+frame. A driver shakes it, two pickups (left and right) hear it, and a damping pad moved closer to the sheet shortens
+the ring from about 5 seconds to under 1. Highs travel faster through steel than lows, so a click arrives as a short
+downward "chirp" and the sound is dense from the first instant: that, and no early echoes, is the plate sound.
+
+**How this one is built** (three parts, each from public knowledge):
+
+1. **The start is the sheet itself.** `tools/make_plate_onset.py` works out the first 60 ms of the sheet's answer to a
+   click from the textbook equation of a thin tensioned steel sheet (about 29,000 resonances below 22 kHz, for the
+   driver's and each pickup's place on it), and writes it as a table, `src/effects/steelplate/PlateOnset.h` (**never
+   edit it by hand: run the tool**; `--check` prints the finished reverb against the worked-out sheet). The effect plays
+   the table with a quick block-by-block convolution (32 samples, no added delay: the sheet's own travel time covers it).
+2. **The tail is a ring of 32 delay lines** fed from the start, each with its own loss by pitch. The well-known
+   plug-in copies are built the same way (their makers published the method in 2009): a short true start, then a
+   cheaper tail that matches it in level and decay where they join.
+3. **How long each pitch rings is measured, not guessed.** Fifteen freely licensed recordings of a real plate at
+   different damper settings were measured band by band; the plate's own loss and the damper's fit a simple curve
+   (the numbers are in the tool). **The recordings are not in the repository and are never played**: they were the
+   measuring stick only. Reverberation Time is the time at 500 Hz, as on the original's gauge; the lows ring longer
+   and the highs die sooner, as on the plate (at 4.5 s: about 11 s at 125 Hz, 1 s at 8 kHz).
+
+Above a rig rate of 88 kHz the reverb itself works at half the rate (a plate has nothing above 20 kHz); the dry
+sound is never touched and nothing is delayed. It uses about 3% of a block (budget 8%).
+
+**The plug-in copy's manual is the guide** (Tom, 27 Dec 2026: an emulation uses the original's words). The hardware
+had one control, the damper's remote; every other control here is the well-known plug-in copy's, under its own name
+and range, so that manual explains ours (its address is in the project's notes, not here).
+
+**The controls** (ids in brackets: never rename, only add at the end):
+
+- **Plate Select** (`plate`): A, B or C, three different plates: A the brightest, B in between (where it starts),
+  C the darkest. Each has its own pickups' places and tone. A change fades the sound going in, lets the old plate ring
+  for a moment, swaps and fades back: no click (a check).
+- **Reverberation Time** (`timea`, `timeb`, `timec`): one gauge per plate, 0.5 to 5.5 seconds, each remembered, so
+  three plates can be set up and switched between. The **-** and **+** under a gauge move it a tenth of a second.
+  They start at 1.5, 2.0 and 3.0 s.
+- **Input Filter** (`filter`): what goes into the plate. Off; a 12 dB an octave low cut at 90, 125, 160, 250, 270 or
+  350 Hz (the red figures); or a gentle shelf at 80 Hz of -4, -10 or -16 dB (the black figures).
+- **Width** (`width`, 0 to 100 %): 100 = the two pickups as they are (where it starts), 0 = mono. **Balance**
+  (`balance`): leans the reverb left or right. Both only on a stereo output; **a mono output plays the same sound at
+  any Width or Balance** (the side signal, as on every other effect with a Width).
+- **Mod**: **Rate** (`rate`, 0.01 to 1 Hz) and **Depth** (`depth`, 0 to 10 cents): a slow drift of pitch in the tail.
+  A real plate has none, so Depth starts at 0.
+- **Equalizer** (`eq`, Out or In): two shelves on the reverb only. **LF** (`lofreq`, 20 Hz to 2 kHz) with its
+  **Gain** (`logain`, -12 to +12 dB), and **HF** (`hifreq`, 200 Hz to 20 kHz) with its **Gain** (`higain`).
+- **Pre Delay** (`predelay`, 0 to 250 ms; glides, never clicks) and **Mix** (`reverb`, 0 to 100 %): the reverb's
+  level. In a mixer slot the dry sound is never in it (the send is the wet sound alone), which is what the panel's
+  Wet Solo tag says; in a chain the dry sound always passes untouched and Mix is how much reverb joins it. Mix 100 is
+  as loud as what goes in (for a steady sound at 2 seconds); it starts at 50.
+
+**The first, simple plate has left the mixer** (Tom, 28 Dec 2026: "New plate absolutely. The old plate can be
+removed"). Effect `plate` (a ring of delays with a Tone knob) is offered nowhere now: not in a mixer slot's Type list
+and not under **Add an effect** (its line moved to the list of effects that are made but not offered, in
+`src/effects/Registry.cpp`). It is still made, for two reasons: **a guitar chain or a preset saved with it loads and
+sounds as it did, and it is the in-ear channels' own small reverb.**
+
+**A mixer effect slot saved with it opens with the steel plate**, in an act and in a song's `mixer effect =` line
+alike (`steelPlateFromSimple` in `src/Mixer.cpp`, called where every slot is read). The file is not changed until it
+is saved again. What is carried over:
+
+| The simple plate | The steel plate |
+|---|---|
+| Decay (0.4 to 8 s on its knob) | Plate B's Reverberation Time, as far as the gauge goes (0.5 to 5.5 s) |
+| Pre Delay | Pre Delay, the same |
+| HPF | The nearest place of the Input Filter (Off below 60 Hz) |
+| Tone | 6 is the plate as it is; off 6, the Equalizer is In with its high shelf at 4 kHz, 2 dB for each step |
+| Width | Width; a plate that was never widened plays as wide as the steel plate starts (100), which a mono output never hears |
+| Reverb | Mix, at the level the reverb had |
+
+The level is a measured law, not a guess: the simple plate turned its reverb down as its decay grew, a real plate
+rings louder the longer it rings, so on Tom's acoustic and electric takes the simple plate at Reverb 10 was 1.72 times
+(seconds to the power -0.63) as loud as the steel plate at Mix 100. It holds within about 2 dB on those takes; how
+loud a plate rings depends on what is played into it. A very short plate turned right up is the one case Mix at 100
+cannot reach. **A fresh rig's FX 1 is the steel plate**, and so is a slot whose file names no effect the mixer has.
+
+**Its checks** (`SteelPlateChecks.cpp`, eleven besides the standard ones; one effect alone:
+`GIGRIG_SELFTEST_ONLY=effects GIGRIG_EFFECT=steelplate`): the first 29 ms of a click are the table to the last digit;
+nothing before the sheet's travel time, and the highs before the lows; Reverberation Time holds at 500 Hz on all three
+plates; every pitch from 125 Hz to 8 kHz dies as the measured plate does at 1 s and 4.5 s; the level falls in a
+straight line where the start hands over to the tail (within 3 dB); Mix 100 is level with what goes in and Mix 0 is
+silent; no side signal at Width 0, the two sides unlike each other, the two together the mono sound; A brighter than B
+brighter than C; a plate change makes no click; the filter, the Equalizer, Mod and Pre Delay each do what they say;
+and the same plate at 44.1, 48 and 96 kHz.
+
+**The face** (`steelplate` in `remote/gear.js`, block "The steel plate reverb" in `remote/app.css`): the plug-in
+copy's panel part for part, from Tom's photo of it, compared against the photo three times. Every control on it is the
+panel's own, so there is no strip under it. Three small departures, on purpose: each knob's figure is shown live where
+the panel prints the figure at twelve o'clock; the gauge of the plate in use is lit and the other two are a shade
+darker; and the seconds are shown in small figures under each gauge's buttons. **The VU needle moves** (Tom, 28 Dec
+2026): it reads the reverb leaving the unit, averaged over about 60 ms, with 0 at 18 dB under full scale
+(`SteelPlate::meterZero`); a vocal sent to it at an ordinary level swings the needle to about -5. In a chain the page
+reads it from live `fxm`, in a mixer slot from live `mix.fxm` (new that day: every slot's own meter).
+
+**Guesses, for Tom's ears or a real plate to settle:** where each plate's pickups sit and how bright A and C are
+against B (B's tone is the measured one, A and C are set either side of it); the damper's curve below 0.8 s and above
+4 s (the recordings covered 0.8 to 4.2 s); the lows in the first 100 ms on plate B are a few dB under the worked-out
+sheet at 125 Hz.
+
 ## The delays from Tom's table (28 December 2026)
 
 Tom's table of classic studio delays, 28 Dec 2026. His rules for choosing: **one of each type** (clean digital, digital with

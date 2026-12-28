@@ -1851,8 +1851,33 @@ static const Shape shapes61[] = {
     { 0, 1, 255, 0xfbe49a, { 175.f, 40.f, 9.f, 21.f, 1.f } },
     { 0, 2, 255, 0xa9a69c, { 175.f, 40.f, 9.f, 21.f, 1.f } },
 };
+// 62: steelplate, Steel plate reverb: a cream panel in a wooden frame, three time gauges with red needles, a red lamp, a meter
+static const Shape shapes62[] = {
+    { 0, 0, 255, 0x9a5827, { 0.f, 0.f, 200.f, 76.f, 3.f } },
+    { 0, 0, 255, 0xe6e3d8, { 5.f, 5.f, 190.f, 66.f, 2.f } },
+    { 0, 0, 255, 0x17181a, { 22.f, 11.f, 22.f, 46.f, 3.f } },
+    { 0, 0, 255, 0xefe6c4, { 27.f, 16.f, 12.f, 30.f, 1.f } },
+    { 2, 0, 255, 0xd3261a, { 31.f, 32.5f, 39.f, 32.5f, 2.2f } },
+    { 0, 0, 255, 0x17181a, { 48.f, 11.f, 22.f, 46.f, 3.f } },
+    { 0, 0, 255, 0xefe6c4, { 53.f, 16.f, 12.f, 30.f, 1.f } },
+    { 2, 0, 255, 0xd3261a, { 57.f, 28.f, 65.f, 28.f, 2.2f } },
+    { 0, 0, 255, 0x17181a, { 74.f, 11.f, 22.f, 46.f, 3.f } },
+    { 0, 0, 255, 0xefe6c4, { 79.f, 16.f, 12.f, 30.f, 1.f } },
+    { 2, 0, 255, 0xd3261a, { 83.f, 37.f, 91.f, 37.f, 2.2f } },
+    { 1, 0, 255, 0x0b0c0d, { 112.f, 52.f, 8.1f, 0.f, 0.f } },
+    { 1, 0, 255, 0x141416, { 112.f, 52.f, 6.5f, 0.f, 0.f } },
+    { 2, 0, 255, 0xf4f4f1, { 111.35f, 50.87f, 109.33f, 47.38f, 1.8f } },
+    { 1, 1, 70, 0xff3b30, { 112.f, 28.f, 7.48f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 112.f, 28.f, 4.2f, 0.f, 0.f } },
+    { 1, 1, 255, 0xff3b30, { 112.f, 28.f, 3.4f, 0.f, 0.f } },
+    { 1, 2, 255, 0x47110d, { 112.f, 28.f, 3.4f, 0.f, 0.f } },
+    { 0, 0, 255, 0x8d8a7e, { 136.f, 11.f, 50.f, 34.f, 3.f } },
+    { 0, 1, 255, 0xf6e7b8, { 139.f, 14.f, 44.f, 28.f, 2.f } },
+    { 0, 2, 255, 0x8f8566, { 139.f, 14.f, 44.f, 28.f, 2.f } },
+    { 2, 0, 255, 0x111111, { 161.f, 43.f, 150.f, 20.f, 1.6f } },
+};
 
-constexpr int numPictures = 62;
+constexpr int numPictures = 63;
 static const Picture pictures[numPictures] = {
     { "ts", 110.f, 150.f, shapes0, 17 },
     { "bd", 100.f, 150.f, shapes1, 25 },
@@ -1916,6 +1941,7 @@ static const Picture pictures[numPictures] = {
     { "spatialchorus", 190.f, 80.f, shapes59, 17 },
     { "programeq", 190.f, 96.f, shapes60, 38 },
     { "consoleeq", 190.f, 80.f, shapes61, 26 },
+    { "steelplate", 200.f, 76.f, shapes62, 22 },
 };
 
 } } } // namespace gigrig::tile::gear

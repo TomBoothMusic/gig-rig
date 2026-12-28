@@ -337,6 +337,25 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             check (hall && same && refused && delay, "remote: a mixer effect's type is picked from the page (the hall reverb, the studio delay); a pedal such as the Klon is refused");
         }
 
+        // A mixer effect's own meter for its face (28 Dec 2026, live "mix.fxm", the steel plate's VU needle): one reading per
+        // slot, a number for an effect with a meter and empty for one without, and no list at all while no slot holds one.
+        {
+            const auto before = mixer.setup().fx;
+            const bool wasOn = mixer.isOn();
+            mixer.setOn (true);         // the live part has the mixer's figures only while the mixer is on
+            const auto number = [] (const juce::var& v) { return v.isDouble() || v.isInt(); };
+            for (int f = 0; f < numMixFx; ++f)
+                cmd ("{\"op\":\"mix.fx\",\"f\":" + juce::String (f) + ",\"key\":\"type\",\"value\":\"room\"}");
+            const bool none = api.live()["mix"]["fxm"].isVoid();
+            const bool picked = fine (cmd ("{\"op\":\"mix.fx\",\"f\":1,\"key\":\"type\",\"value\":\"steelplate\"}"));
+            const auto fxm = api.live()["mix"]["fxm"];
+            const bool shaped = fxm.size() == numMixFx && number (fxm[1]) && (double) fxm[1] <= 6.0 && fxm[0].isVoid() && fxm[2].isVoid();
+            for (int f = 0; f < numMixFx; ++f)
+                mixer.setFx (f, before[(size_t) f]);
+            mixer.setOn (wasOn);
+            check (none && picked && shaped, "remote: the live part carries a mixer effect's own meter for its face (the steel plate reads, a room reverb has none), and no list while no slot holds an effect with one");
+        }
+
         // The dynamic bands' moving line (second round, 18 Dec 2026): the live data lists an EQ only while one of its bells has a
         // Range, with a figure for each of the six bells; an EQ with none, or one switched off, is not listed, so nothing more is sent.
         {

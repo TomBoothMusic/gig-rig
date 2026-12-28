@@ -735,6 +735,21 @@ p.rect(175, 18, 9, 21, 1, 0xf2efe6)
 p.rect(175, 40, 9, 21, 1, 0xfbe49a, when=LIT)
 p.rect(175, 40, 9, 21, 1, 0xa9a69c, when=UNLIT)
 
+p = picture("steelplate", 200, 76, "Steel plate reverb: a cream panel in a wooden frame, three time gauges with red needles, a red lamp, a meter")
+p.rect(0, 0, 200, 76, 3, 0x9a5827)
+p.rect(5, 5, 190, 66, 2, 0xe6e3d8)
+for i, at in enumerate((0.45, 0.6, 0.3)):
+    x = 22 + i * 26
+    p.rect(x, 11, 22, 46, 3, 0x17181a)
+    p.rect(x + 5, 16, 12, 30, 1, 0xefe6c4)
+    p.line(x + 9, 46 - 30 * at, x + 17, 46 - 30 * at, 2.2, 0xd3261a)
+p.knob(112, 52, 6.5, BLACK, -30)
+p.lamp(112, 28, 3.4)
+p.rect(136, 11, 50, 34, 3, 0x8d8a7e)
+p.rect(139, 14, 44, 28, 2, 0xf6e7b8, when=LIT)
+p.rect(139, 14, 44, 28, 2, 0x8f8566, when=UNLIT)
+p.line(161, 43, 150, 20, 1.6, 0x111111)
+
 def main():
     ids = [p.id for p in PICTURES]
     assert len(ids) == len(set(ids)), "two pictures with one id"

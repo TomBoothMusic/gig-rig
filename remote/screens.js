@@ -436,7 +436,7 @@ const blockItem = (key, block, o, after) =>
 // own page (remote/gear.js, docs/remote.md "The gear faces").
 // k: stomp (a pedal), rack (a studio unit), amp, rocker (a pedal the foot tilts), sliders (a graphic EQ).
 const pedalLook = {
-    comp: { k: 'rack', c: '#17181b' }, la2a: { k: 'rack', c: '#b9bcc0' }, peq: { k: 'rack', c: '#2b3440' }, programeq: { k: 'rack', c: '#33718d' }, consoleeq: { k: 'rack', c: '#3e4b57' }, plate: { k: 'rack', c: '#8f979f' }, room: { k: 'rack', c: '#3a4652' },
+    comp: { k: 'rack', c: '#17181b' }, la2a: { k: 'rack', c: '#b9bcc0' }, peq: { k: 'rack', c: '#2b3440' }, programeq: { k: 'rack', c: '#33718d' }, consoleeq: { k: 'rack', c: '#3e4b57' }, plate: { k: 'rack', c: '#8f979f' }, steelplate: { k: 'rack', c: '#e6e3d8' }, room: { k: 'rack', c: '#3a4652' },
     harmony: { k: 'rack', c: '#4a3a6e' }, ir: { k: 'rack', c: '#4f4436' }, body: { k: 'stomp', c: '#8a5a2b' },
     eq: { k: 'sliders', c: '#c9d2d8' }, gate: { k: 'stomp', c: '#e4e6e4' },
     bd: { k: 'stomp', c: '#2f6fd0' }, klon: { k: 'stomp', c: '#b89b4a' }, ts: { k: 'stomp', c: '#3fa35a' }, marshall: { k: 'stomp', c: '#d9b24a' },
