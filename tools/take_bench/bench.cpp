@@ -20,6 +20,18 @@
 #include "effects/tubedelay/TubeDelay.h"
 #include "effects/deluxedelay/DeluxeDelay.h"
 #include "effects/spatialchorus/SpatialChorus.h"
+#include "effects/mixer/MixerBlocks.h"
+#include "effects/buscomp/BusComp.h"
+#include "effects/la2a/OptoComp.h"
+#include "effects/consoleeq/ConsoleEq.h"
+#include "effects/programeq/ProgramEq.h"
+#include "effects/mseq/MidSideEq.h"
+#include "effects/inflate/Inflator.h"
+#include "effects/masterlimit/MasterLimiter.h"
+#include "effects/cleancomp/CleanComp.h"
+#include "effects/air/AirLift.h"
+#include "effects/clipper/Clipper.h"
+#include "Loudness.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -169,9 +181,118 @@ namespace
     }
 }
 
+namespace
+{
+    /** bench master <in.wav> <out.wav> [block.id=value ...] [off=block,block] [on=block] [only=block,block] [ingain=dB] [match=LUFS]:
+        a stereo mix (a recording mix's file, or any two-channel WAV) through the recording mix's master chain, both sides at
+        once, in the rig's working order (recRunOrder in src/Mixer.h), starting from the rig's own starting settings
+        (defaultRecordModel in src/Mixer.cpp: keep the two in step). Blocks: eq ms comp1 comp2 console program bus opto sat air inflate clip limit.
+        Prints the loudness (LUFS, as the rig's meter) and peak before and after. match= turns the result to that loudness, for a
+        fair A/B by ear. Changes nothing in the app. */
+    int master (int argc, char** argv)
+    {
+        if (argc < 4) { printf ("bench master <in.wav> <out.wav> [block.id=value ...]\n"); return 1; }
+        std::vector<float> l, r; double rate = 48000;
+        if (! readWav (argv[2], l, rate, 0)) { printf ("cannot read %s\n", argv[2]); return 1; }
+        if (! readWav (argv[2], r, rate, 1)) r = l;
+
+        struct Block { std::string name; std::unique_ptr<Effect> fx; bool on; };
+        std::vector<Block> chain;
+        auto add = [&] (const char* name, std::unique_ptr<Effect> fx, bool on, std::vector<std::pair<const char*, float>> set)
+        {
+            for (auto& [k, v] : set) fx->setParam (k, v);
+            chain.push_back ({ name, std::move (fx), on });
+        };
+        // The rig's working order and starting settings (src/Mixer.h recRunOrder, src/Mixer.cpp defaultRecordModel).
+        add ("eq", std::make_unique<MixEq>(), true, {});
+        add ("ms", std::make_unique<MidSideEq>(), true, { { "b2on", 1 }, { "b2type", 3 }, { "b2st", 4 }, { "b2f", 120 }, { "b2q", 0.71f },
+                                                          { "b5on", 1 }, { "b5type", 2 }, { "b5st", 4 }, { "b5f", 8000 }, { "b5g", 1.5f } });
+        add ("comp1", std::make_unique<CleanComp>(), true, { { "threshold", -18 }, { "crest", 3 }, { "knee", 6 }, { "ratio", 2 },
+                                                            { "attack", 1 }, { "relpeak", 40 }, { "relrms", 200 } });
+        add ("comp2", std::make_unique<CleanComp>(), true, { { "threshold", -24 }, { "crest", 8 }, { "knee", 9 }, { "ratio", 1.5f },
+                                                            { "attack", 30 }, { "relpeak", 100 }, { "relrms", 600 } });
+        add ("console", std::make_unique<ConsoleEq>(), false, {});
+        add ("program", std::make_unique<ProgramEq>(), false, {});
+        add ("bus", std::make_unique<BusComp>(), false, { { "threshold", -16 }, { "ratio", 0 }, { "attack", 5 }, { "release", 4 } });
+        add ("opto", std::make_unique<OptoComp>(), false, { { "reduction", 30 } });
+        add ("sat", std::make_unique<Saturator>(), false, { { "b1type", 0 }, { "b1drive", 2 }, { "b1mix", 50 } });
+        add ("air", std::make_unique<AirLift>(), false, { { "mid", 20 }, { "high", 20 } });
+        add ("inflate", std::make_unique<Inflator>(), false, { { "effect", 40 }, { "curve", 0 } });
+        add ("clip", std::make_unique<Clipper>(), false, { { "ceiling", -2 }, { "knee", 30 } });
+        add ("limit", std::make_unique<MasterLimiter>(), true, { { "threshold", -9 }, { "ceiling", -1 }, { "release", 100 }, { "auto", 1 } });
+
+        float ingain = 1.0f; double match = 0.0;
+        auto names = [] (const std::string& list) { std::vector<std::string> out; size_t a = 0; while (a <= list.size()) { const auto b = list.find (',', a); out.push_back (list.substr (a, b == std::string::npos ? std::string::npos : b - a)); if (b == std::string::npos) break; a = b + 1; } return out; };
+        for (int i = 4; i < argc; ++i)
+        {
+            const std::string a = argv[i]; const auto e = a.find ('=');
+            if (e == std::string::npos) continue;
+            const std::string k = a.substr (0, e), v = a.substr (e + 1);
+            if (k == "ingain") { ingain = std::pow (10.0f, std::stof (v) / 20.0f); continue; }
+            if (k == "match") { match = std::stod (v); continue; }
+            if (k == "off" || k == "on" || k == "only")
+            {
+                const auto list = names (v);
+                for (auto& b : chain)
+                {
+                    const bool named = std::find (list.begin(), list.end(), b.name) != list.end();
+                    if (k == "only") b.on = named; else if (named) b.on = k == "on";
+                }
+                continue;
+            }
+            const auto dot = k.find ('.');
+            bool done = false;
+            for (auto& b : chain)
+                if (dot != std::string::npos && b.name == k.substr (0, dot))
+                    done = b.fx->setParam (k.substr (dot + 1), std::stof (v));
+            if (! done) printf ("(no setting %s)\n", a.c_str());
+        }
+
+        for (auto& b : chain) b.fx->prepare (rate, 64);
+        for (size_t i = 0; i < l.size(); ++i) { l[i] *= ingain; r[i] *= ingain; }
+
+        gigrig::LoudnessMeter before, after;
+        before.prepare (rate); after.prepare (rate);
+        before.add (l.data(), r.data(), (int) l.size()); before.poll();
+        float topIn = 0.0f; for (size_t i = 0; i < l.size(); ++i) topIn = std::max ({ topIn, std::abs (l[i]), std::abs (r[i]) });
+
+        std::vector<std::vector<float>> out (2);
+        out[0] = l; out[1] = r;
+        std::vector<float> lowest (chain.size(), 0.0f);
+        for (size_t at = 0; at < l.size(); at += 64)
+        {
+            const int n = (int) std::min<size_t> (64, l.size() - at);
+            float* chs[2] = { out[0].data() + at, out[1].data() + at };
+            for (size_t k = 0; k < chain.size(); ++k)
+                if (chain[k].on)
+                {
+                    chain[k].fx->process (chs, 2, n);
+                    if (chain[k].fx->hasMeter()) lowest[k] = std::min (lowest[k], chain[k].fx->meterValue());
+                }
+        }
+        after.add (out[0].data(), out[1].data(), (int) l.size()); after.poll();
+        double lufs = after.reading().integrated;
+        if (match != 0.0)
+        {
+            const float g = (float) std::pow (10.0, (match - lufs) / 20.0);
+            for (auto& c : out) for (auto& v : c) v *= g;
+            gigrig::LoudnessMeter m2; m2.prepare (rate); m2.add (out[0].data(), out[1].data(), (int) l.size()); m2.poll(); lufs = m2.reading().integrated;
+        }
+        float top = 0.0f; for (auto& c : out) for (auto v : c) top = std::max (top, std::abs (v));
+        writeWav (argv[3], out, rate);
+        printf ("%s -> %s: %.1f s. Before: %.1f LUFS, peak %.1f dB. After: %.1f LUFS, peak %.1f dB. Blocks on:", argv[2], argv[3], l.size() / rate,
+                before.reading().integrated, 20.0 * std::log10 (std::max (topIn, 1.0e-9f)), lufs, 20.0 * std::log10 (std::max (top, 1.0e-9f)));
+        for (size_t k = 0; k < chain.size(); ++k)
+            if (chain[k].on) printf (" %s%s", chain[k].name.c_str(), chain[k].fx->hasMeter() ? (" (" + std::to_string ((int) std::lround (lowest[k])) + " dB most)").c_str() : "");
+        printf ("\n");
+        return 0;
+    }
+}
+
 int main (int argc, char** argv)
 {
     if (argc >= 2 && std::string (argv[1]) == "render") return render (argc, argv);
+    if (argc >= 2 && std::string (argv[1]) == "master") return master (argc, argv);
     if (argc < 3) { printf ("bench snare|chord <wav> [id=value ...], or bench render <in.wav> <out.wav> <reverb> [id=value ...]\n"); return 1; }
     const std::string what = argv[1];
     std::vector<float> x; double rate = 48000;

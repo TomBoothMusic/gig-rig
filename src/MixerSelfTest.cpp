@@ -174,6 +174,10 @@ namespace
     {
         auto s = defaultMixerSetup();
         s.rec.checkCopy = false;        // the raw copies for a virtual soundcheck have their own checks (RecordingsSelfTest.cpp)
+        // The recording mix's master chain (28 Dec 2026) starts with compressors, a saturator, the inflator and a looking-ahead
+        // limiter on: a bare rig has only its flat EQ, so the recording mix is the plain sum these checks reason about.
+        for (int k = 0; k < numRecBlocks; ++k)
+            s.rec.chain.slots[(size_t) k].on = k == recEq;
 
         for (auto& ch : s.channel)
         {
@@ -1229,9 +1233,9 @@ void runMixerSelfTest (const Check& check)
         juce::StringArray types;
         for (const auto& slot : run.slots)
             types.add (slot.type);
-        const bool listed = types.joinIntoString (",") == "mixcomp,buscomp,mixeq,notches,sat,limiter,linedelay" && ! defaultOutputModel().slots[outNotches].on
+        const bool listed = types.joinIntoString (",") == "mixcomp,buscomp,mixeq,notches,sat,inflate,limiter,linedelay" && ! defaultOutputModel().slots[outNotches].on
                               && defaultOutputModel().slots[outEq].type == "mixeq" && defaultOutputModel().slots[outDelay].type == "linedelay"
-                              && outputRunPlace (outComp) == 0 && outputRunPlace (outEq) == 2 && outputRunPlace (outLimiter) == 5;
+                              && outputRunPlace (outComp) == 0 && outputRunPlace (outEq) == 2 && outputRunPlace (outInflate) == 5 && outputRunPlace (outLimiter) == 6;
 
         // Heard: a loud 100 Hz note and a quiet 2 kHz one, the EQ's HPF taking the 100 Hz out, the compressor set hard.
         // The compressor is before the EQ, so it still hears the 100 Hz and turns the 2 kHz down with it. (EQ first, it would not.)
@@ -2429,7 +2433,7 @@ void runMixerSelfTest (const Check& check)
             return t;
         };
         const auto room = [&] { return block (outEq) + block (outNotches) + block (outLimiter) + block (outDelay) + juce::String (mixer.setup().fx[0].returnDb); };
-        const auto mainComps = [&] { return block (outComp) + block (outBus) + block (outTape); };
+        const auto mainComps = [&] { return block (outComp) + block (outBus) + block (outTape) + block (outInflate); };
         // The sound of the four reverbs and delays, without their levels: which each is, its settings, EQ, cuts, on or off.
         const auto fxSound = [&mixer]
         {
@@ -2448,6 +2452,8 @@ void runMixerSelfTest (const Check& check)
         out.chain.slots[outComp].on = true;
         out.chain.slots[outComp].setParam ("ratio", 2.0f);
         out.chain.slots[outBus].on = true;
+        out.chain.slots[outInflate].on = true;                       // the inflator on the main bus is the act's too (28 Dec 2026)
+        out.chain.slots[outInflate].setParam ("effect", 80.0f);
         mixer.setOutput (0, out);
         auto fxs = mixer.setup().fx[0];
         fxs.returnDb = -6.0f;
@@ -2475,6 +2481,7 @@ void runMixerSelfTest (const Check& check)
         out.chain.slots[outComp].setParam ("ratio", 6.0f);
         out.chain.slots[outBus].on = false;
         out.chain.slots[outTape].on = ! out.chain.slots[outTape].on;
+        out.chain.slots[outInflate].on = false;
         mixer.setOutput (0, out);
         fxs = mixer.setup().fx[0];
         fxs.returnDb = -15.0f;
@@ -2547,9 +2554,31 @@ void runMixerSelfTest (const Check& check)
         const auto compsNow = mainComps(), fxNow = fxSound();
         check (mixer.loadAct ("Old act").isEmpty() && mainComps() == compsNow && mixer.setup().channel[5].name == "Damien vocal",
                "recall: an act saved before acts held the main compressors loads as it always did and leaves them as they are");
+
         check (fxNow == soloFx && fxSound() == fxNow && ! actFile.upToFirstOccurrenceOf ("[main compressors]", false, false).contains ("[fx 1")
                && actFile.contains ("[fx 1 effect]") && ! actFile.fromFirstOccurrenceOf ("[fx 1]", false, false).upToFirstOccurrenceOf ("[fx 1 effect]", false, false).contains ("return="),
                "recall: an act holds the reverbs and delays without their levels, and an act saved before acts held them leaves every reverb and delay as it is");
+
+        // An act saved before the main output had an inflator (28 Dec 2026) was mixed without one: it switches it off and
+        // leaves its settings, and the act's compressors and tape still come back.
+        {
+            mixer.loadAct ("Duo Damien");
+            const bool inflating = mixer.setup().output[0].chain.slots[outInflate].on;
+            fx::ChainModel three;
+            for (const int k : { outComp, outBus, outTape })
+                three.slots.push_back (mixer.setup().output[0].chain.slots[(size_t) k]);
+            const auto head = actFile.upToFirstOccurrenceOf ("[main compressors]", false, false);
+            const auto tail = actFile.fromFirstOccurrenceOf ("[main compressors]", false, false).fromFirstOccurrenceOf ("\n[", true, false);
+            folder.getChildFile ("Acts").getChildFile ("Before inflator.txt").replaceWithText (head + "[main compressors]\n" + juce::String (three.toText()) + tail);
+            const auto compsBefore = block (outComp) + block (outBus) + block (outTape);
+            check (inflating && actFile.contains ("inflate") && mixer.loadAct ("Before inflator").isEmpty()
+                   && ! mixer.setup().output[0].chain.slots[outInflate].on && block (outComp) + block (outBus) + block (outTape) == compsBefore
+                   && mixer.setup().output[0].chain.slots[outInflate].param ("effect", 0.0f) == 80.0f,
+                   "the main bus's inflator: an act brings it back, and an act saved before it switches it off and moves nothing else");
+            check (defaultOutputModel().slots.size() == (size_t) numOutBlocks && defaultOutputModel().slots[outInflate].type == "inflate"
+                   && ! defaultOutputModel().slots[outInflate].on,
+                   "the main bus's inflator: every output has one, off to start");
+        }
 
         // The channel compressor's Auto switch (28 Dec 2026). A new channel and a new output have the original
         // unit (Auto, hard knee) and an act keeps that; a set-up saved before the switch says nothing about it
@@ -2896,7 +2925,7 @@ void runMixerSelfTest (const Check& check)
         float worst = vocal.size() == 48000 ? 0.0f : 1000.0f;
         for (size_t i = 0; i < vocal.size() && worst < 1000.0f; ++i)
             worst = std::max (worst, std::abs (vocal[i] - tone (vocalHz, 0.1, startAt + (juce::int64) i, b.rate)));
-        check (error.isEmpty() && files.size() == 4 && files.contains ("04 Recording mix.wav") && channels == 1 && bits == 24 && std::abs (fileRate - 48000.0) < 0.5 && worst < 1.0e-6f && rec.lostSamples() == 0,
+        check (error.isEmpty() && files.size() == 5 && files.contains ("04 Recording mix.wav") && files.contains ("05 Recording mix before mastering.wav") && channels == 1 && bits == 24 && std::abs (fileRate - 48000.0) < 0.5 && worst < 1.0e-6f && rec.lostSamples() == 0,
                "recorder: at 48 kHz a channel's file is 24-bit and holds exactly what was played from the first sample to the last (" + files.joinIntoString (", ") + "; worst difference " + juce::String (worst, 8) + ")");
 
         const auto raw = read ("02 Acoustic (raw).wav", channels, fileRate, bits);
@@ -3024,7 +3053,7 @@ void runMixerSelfTest (const Check& check)
         const auto vocal = readTake (rec, "Vocal (after looper)"), processed = readTake (rec, "(after channel processing)"), electric = readTake (rec, "Electric (after effects)");
         const auto mainMix = readTake (rec, "Main mix"), recMix = readTake (rec, "Recording mix");
         const double plain = strength (vocal.left, vocalHz, 48000.0), cut = strength (processed.left, vocalHz, 48000.0);
-        check (planned.size() == 6 && rec.fileNames().size() == 6 && std::abs (plain - 0.1) < 0.001 && cut < 0.09 && cut > 0.02,
+        check (planned.size() == 7 && rec.fileNames().size() == 7 && std::abs (plain - 0.1) < 0.001 && cut < 0.09 && cut > 0.02,
                "recording: 'after the looper' holds a channel before its own EQ (" + db (plain) + ") and 'after channel processing' holds it after (" + db (cut) + " with a low cut on)");
 
         const auto half = [] (const std::vector<float>& x, bool second) { const auto mid = x.begin() + (std::ptrdiff_t) (x.size() / 2); return second ? std::vector<float> (mid + 4800, x.end()) : std::vector<float> (x.begin(), mid - 4800); };
@@ -3040,8 +3069,8 @@ void runMixerSelfTest (const Check& check)
                && std::abs (mainVocal - 0.1) < 0.001 && std::abs (mainElectric - 0.1) < 0.001,
                "recording mix: its own balance (vocal " + db (vocalL) + " hard left, acoustic " + db (acousticR) + " hard right, electric left out) while the main mix keeps the live one (vocal " + db (mainVocal) + ", electric " + db (mainElectric) + ")");
 
-        check (room.gbPerHour > 4.1 && room.gbPerHour < 4.2 && room.freeGb > 0.0,
-               "recording: the room left on the drive is worked out from the files chosen (four single and two stereo files at 48 kHz take " + juce::String (room.gbPerHour, 2) + " GB an hour)");
+        check (room.gbPerHour > 5.1 && room.gbPerHour < 5.25 && room.freeGb > 0.0,
+               "recording: the room left on the drive is worked out from the files chosen (four single and three stereo files, the recording mix from before its mastering chain among them, at 48 kHz take " + juce::String (room.gbPerHour, 2) + " GB an hour)");
 
         // The recording mix's own EQ and level reach its file and nothing else.
         auto s = mixer.setup();
@@ -3101,7 +3130,7 @@ void runMixerSelfTest (const Check& check)
             reader->read (&buffer, 0, buffer.getNumSamples(), 0, true, true);
             wet.assign (buffer.getReadPointer (0), buffer.getReadPointer (0) + buffer.getNumSamples());
         }
-        check (error.isEmpty() && files.size() == 4 && wet.size() == 48000 && peak (wet) > 0.005f && peak (wet) < 0.5f && rec.folder().getChildFile ("About this recording.txt").existsAsFile(),
+        check (error.isEmpty() && files.size() == 5 && wet.size() == 48000 && peak (wet) > 0.005f && peak (wet) < 0.5f && rec.folder().getChildFile ("About this recording.txt").existsAsFile(),
                "recording: a mixer reverb can be written as a file of its own (" + files.joinIntoString (", ") + "; the plate alone peaks at " + db (peak (wet)) + "), and the folder gets a note saying what each file is");
     }
     {

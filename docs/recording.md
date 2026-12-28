@@ -95,9 +95,9 @@ the live balance does not.
   always stereo, even when the main output is mono. A stereo pair of channels sits hard left
   and right. On the screen each pan is a fader lying on its side: drag it right and the sound
   moves right.
-- **EQ, bus compressor, limiter:** the recording mix's own. The EQ is its own curve (low cut,
-  low shelf, four bands, high shelf, high cut). The limiter starts switched on so a loud chorus
-  cannot clip the file. The bus compressor starts off.
+- **The master chain** (since 28 Dec 2026; see "The master chain" below): the recording mix's own
+  EQ, mid-side EQ, two studio equalisers, bus compressor, optical compressor, saturator,
+  inflator and mastering limiter, in that order, working on both sides at once.
 - **Pk and Hear** (Tom, 27 Dec 2026), on the Level page: **Pk** is the recording mix's highest
   peak of the last three seconds (aim for about -6 dB, ready to master). **Hear** puts the
   recording mix on the main speakers in place of the main mix, so a virtual soundcheck can be
@@ -121,6 +121,77 @@ recording mix costs no processing at all unless it is being recorded.
 
 It is saved with the **act** (it is a balance of that act's channels). An act saved before
 this build has no recording mix in it and leaves the one in use alone.
+
+## The master chain
+
+Built 28 Dec 2026 (Tom: a recording good enough to hand a wedding client who has no recording
+software, "more serial compression options ... and a limiter at the end, just to get that LUFS
+level a bit higher, make it sound a little bit more polished"). **Not heard by Tom until he says so.**
+
+The recording mix runs through these blocks, in this order (each on the Rec mix page, in the same
+order, each drawn as its gear). The order is Tom's own (28 Dec 2026): clean fixes first, two gentle
+compressors in series as on his mix bus, colour later, the extras there to play with, and the clipper
+and limiter last. His word: "EQ and compression and panning is like the main thing anyway", so the
+start sounds finished with only the EQs, the two compressors and the limiter on.
+
+| Block | What it is for | Starts |
+| --- | --- | --- |
+| **EQ** | The recording mix's own curve EQ, as before. Its bands' dynamic settings (Thresh, Range) are also the multiband compressor Tom reaches for now and then: one band reined in where the track needs it | On, flat |
+| **Mid / Side EQ** | Six bands, each Stereo, Left, Right, Mid or Side: keep the lows in the middle, open the top at the edges, plain stereo bands beside them for cleanup. Width and Out. | On: a low cut at 120 Hz on the sides (lows to the middle), +1.5 dB at 8 kHz on the sides |
+| **Comp 1** | The clean mastering compressor (two detectors, peak and RMS, each with its own release; made from the manual of the free digital one Tom uses). Quick, on the peaks as much as the body | On: Threshold -18, Peak Crest 3, Soft Knee 6, 2:1, Attack 1 ms, Release Peak 40 ms, Release RMS 200 ms: 2 dB at most |
+| **Comp 2** | The same compressor again, slower, on the body | On: Threshold -24, Peak Crest 8, Soft Knee 9, 1.5:1, Attack 30 ms, Release Peak 100 ms, Release RMS 600 ms: 2 dB at most |
+| **Console EQ**, **Program EQ** | The transistor console equaliser and the passive valve equaliser, for colour and tone | Off |
+| **Bus comp** | Glue | Off (2:1, 30 ms, Auto release, Thresh -16 when switched on) |
+| **Opto comp** | Slow levelling | Off (Peak reduction 30) |
+| **SAT** | One band of Tape, gently | Off (Drive 2, Mix 50) |
+| **Air** | Lifts the high mids (Mid Air, above 3 kHz) and the very top (High Air, above 9 kHz) where they are quiet, and leaves them where they are already loud, after the two-knob plug-in Tom uses sparingly | Off (Mid Air 20 %, High Air 20 %) |
+| **Inflator** | Lifts the body and quiet detail without raising the peaks | Off (Effect 40 %, Curve 0) |
+| **Clipper** | Shaves the very tops of the loudest peaks before the limiter. No oversampling (the mixer adds no delay), so a dB or two | Off (Ceiling -2, Knee 30 %) |
+| **Mastering limiter** | Pulls the mix up into a ceiling no sample passes | On: Thresh -9, Ceiling -1, Auto |
+
+The starting settings were tuned on a mix of Tom's own acoustic take with the chord bass and the steel plate: from peaks of -6 dB on **Pk** (set the Rec mix Level for that first) they give about -12 LUFS with peaks at -1, each compressor working 2 dB at most and the limiter 3. Tom's ears decide them. Where each
+block sits is one line in the code (`recRunOrder`, `src/Mixer.h`), so the order can be workshopped.
+**Changing the order** (Tom, 28 Dec 2026: "pretty bang on for 90% of applications, but there might be a certain circumstance where I'd
+like to change it"): the Rec mix page's **Order** lists the blocks in working order, each with up and down; **Standard** puts the usual
+order back. The order is saved with the act (`order=` under `[recording]`, written only when not standard). A change dips the
+recording mix out and back over 20 ms (every block starts afresh at the bottom of the dip), so change it between takes.
+The two compressors are the same block twice: a file holds them in order, and the first one read is
+Comp 1 (`conform` in `src/Mixer.cpp` takes a repeated type in order).
+
+**It is apart from the main mix's processing.** The recording mix takes each channel after its own
+processing (as it always did) and never goes through the main output's EQ, compressors or limiter:
+those are set for the room, and a client's recording should not carry the room's corrections.
+
+**Both sides at once** (`src/MasterChain.*`): until 28 Dec 2026 the recording mix ran two separate
+chains, one a side, so its compressor and limiter moved left and right apart and could pull the
+picture about. Now every block works on left and right together: the compressors and the limiter
+turn both sides down by the same amount, and the mid-side EQ can see the middle and the edges.
+
+**The mastering limiter looks ahead 1.5 ms**, which is how it holds a peak at its Ceiling smoothly
+with no click. So the recording mix's file (and the phone feed, and Hear) is 1.5 ms later than the
+other files of a recording. It is never on a speaker of the room.
+
+An act saved before that day keeps its EQ and bus compressor as they were (the bus compressor
+stays off if it was off); its limiter becomes the mastering limiter at the same Ceiling, pulling
+nothing up (Thresh 0); the new blocks come in with their starting settings. An older build reading
+a newer act finds the EQ and bus compressor, and an ordinary limiter at -1 dB.
+
+### The meters over every page
+
+Over every page of the Rec mix (Tom, 28 Dec 2026: "a loudness meter and a VU meter. Visible
+throughout"): a **VU** of the finished recording mix (the louder side; 0 VU is -18 dB, the usual
+calibration), the peak bars and **Pk** (the highest peak of the last few seconds), and **LUFS I, S,
+M**, the loudness of what goes into the file in the broadcast standard's measure. **I** (Integrated)
+is the whole since the last reset, with the standard's gates (silence and quiet gaps between songs
+are left out); **S** (Short-term) the last 3 seconds; **M** (Momentary) the last 0.4 s. It starts
+afresh at every recording, when Hear is switched on (unless recording), and with **Reset**. About -14
+LUFS is what the streaming services play at; a finished pop or acoustic mix is often -12 to -9.
+
+**They move whenever the Rec mix page is open**, recorded or not: the page asks the rig once a second
+to keep working on the recording mix (`rec.set` key `watch`, a three-second lease), so Tom can play
+and watch the compressors and the limiter work while he sets them. Watching is heard nowhere: the
+recording mix reaches a speaker only with Hear. Each block's own meter (the compressors' and the
+limiter's lamps, the inflator's needle) moves the same way. The report has the loudness line.
 
 ## The phone feed
 
@@ -258,9 +329,21 @@ Remix window (below).
 | **Rpt** | Repeat: this song plays to its end and starts again, until Rpt is pressed again. |
 | **● Rec** | Records the soundcheck again as a new recording: see "Recording a soundcheck again". |
 | The timeline | The recording's songs in a row with their names: tap one to go to its start. |
+| The recording's name | Opens **Songs**: the list of the recording's songs with their times. Tap one to go to its start. |
 | **✕** | Stops the soundcheck, and switches Studio off. |
 
-**Where the songs come from.** Every song loaded while the recording was made (a program change from Songbook Pro, the SONG
+**Song times come from the songbook** (Tom, 28 Dec 2026: "it'd have to work off the song book, not the song list, because
+obviously a great deal of the songs will just be using the general looper layout"). Every song opened in the songbook while a
+recording is made is noted in `Looper presses.txt` with its title (a line `book = <title>`), whether or not it loaded another
+looper song, and those are the songs the bar, the song list and the Remix window show. A songbook song that also loaded a
+looper song is one song, not two. A recording made before this has only the looper's own song loads, as below.
+
+**A songbook song on the looper song already loaded** clears no loop. So the file also notes each moment the looper came to
+hold nothing (`looper empty`). Started at a song where loops were still going on the night, the soundcheck leaves out the
+looper presses up to the next such moment (or song load, or clear all): a press that stopped or cleared a loop then can not
+start one on an empty track now. Kicks, effect switches and the pedal are made as always.
+
+**The looper's own song loads.** Every song loaded while the recording was made (a program change from Songbook Pro, the SONG
 knob, a tap on the Songs screen) is noted in its `Looper presses.txt` already, so nothing new is written while recording. A
 recording made before 28 Nov 2026 has no songs: it is one song from the start. The file keeps each song by the looper's name for it (a built-in
 layout's song is "Dirty Slap" there); the panel shows the name the Songs screen shows ("General set-up"), and so does the
@@ -289,7 +372,8 @@ In the report: "Soundcheck controls:" says what they have in hand, how many time
 Built 28 Dec 2026 (Tom's ask: play a recording back through the board "like a DAW", get the levels and effects right, and
 record that as its own new file; **not tried by Tom until he says so**).
 
-**The Remix window** is a page of the Record screen: Record, Recordings, a recording, **Remix**. It starts the soundcheck and
+**The Remix window** is a page of the Record screen: Record, Recordings, a recording, **Remix**. It takes the whole screen
+(the top bar and the screens' buttons go; **Exit** is the way out, and the soundcheck plays on), starts the soundcheck and
 shows only what changes the stereo file:
 
 - **The songs** along the top, each with the time it starts. Tap one to go to its start.
@@ -299,9 +383,16 @@ shows only what changes the stereo file:
 - **OUT 1+2** (Studio): while it is on, the recording mix plays on outputs 1 and 2 in place of what is there, and an amber
   **STUDIO · OUT 1+2** chip shows in the top bar of every screen (tap it to switch off). It is never saved, it changes no
   venue, act or socket choice, and it switches itself off a minute after nothing is playing. It is not offered on a CQ.
-- **Pk**: the recording mix's peak meter. **FX** and **Master** go to the Mixer's effects and the mastering page.
+- **Pk**: the recording mix's peak meter. **Mixer** and **Master** go to the Mixer screen and the mastering chain.
+- With more faders than fit one row (more than nine), **Ch** and **FX** in the heading turn the page between the channels
+  and the effects.
+- The pedalboard's effects are not here (Tom: he sets those in an ordinary soundcheck first). **A song load during the replay
+  brings back that song's saved sounds, so a pedalboard change must be saved to the song before a remix pass.**
 
-**● Rec** on the player bar asks **This song** or **Whole recording**, with **Stems** as a switch. The soundcheck then plays
+**● Rec** on the player bar asks **From here**, **This song** or **Whole recording**, with **Stems** as a switch. **From here**
+(Tom: "hit play and then wait until about 5 seconds before the song actually starts and then hit record") starts nothing again:
+the recording begins at once, where the soundcheck is playing, and ends at the end of this song or when **Rec is pressed
+again**, so the talk before and after a song never gets into the file. With the other two the soundcheck plays
 from that start, once, through the effects, looper and mixer as they are now, and a **new recording** is written beside the
 old one, which is never changed. It stops by itself at the end of the song or the recording.
 
@@ -323,7 +414,10 @@ Built 28 Dec 2026 (**not tried by Tom until he says so**). Every recording that 
 and limiter). It costs about 1 GB an hour at 48 kHz. Because it is a plain stereo file with nothing to rebuild, it can be
 played from any point, which the soundcheck (with its loops made again) can not.
 
-Record, Recordings, a recording, **Master again** opens that file in the **master player** (`src/MasterPlayer.*`). It stands
+Record, Recordings, a recording, **Master again** opens that file in the **master player** (`src/MasterPlayer.*`) and the
+**Remaster window**: the whole screen, one stereo file, the meters (VU, peak, LUFS), the mastering chain's blocks in their
+working order, its Order and its Level, **Spk** (the studio monitors' level) and **OUT 1+2**. There is no Balance and no Pan
+there (Tom: those belong to the live recording mix, not to a finished file). **Exit** closes the player. It stands
 in for the live recording mix exactly where the chain begins, so the chain's pages, meters and lamps work on it as they do on
 a live mix, and it plays on the studio monitors (Studio goes on). The chain is the one general set-up: what is changed here
 is what the next live recording gets.

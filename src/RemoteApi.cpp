@@ -928,6 +928,17 @@ juce::var RemoteApi::mixerJson()
         r->setProperty ("check", now.rec.checkCopy);
         r->setProperty ("level", tidy (now.rec.levelDb));
         r->setProperty ("chain", chainJson (now.rec.chain));
+        // The master chain's working order (28 Dec 2026): the act's own or the standard one (recRunOrder); the page draws the blocks
+        // in it, and "orderStd" says whether it is the standard. Each block keeps its own number in the chain above, which is what
+        // mix.param's `slot` names. rec.set key "order" changes it.
+        {
+            juce::Array<juce::var> order;
+            const auto run = recordRunOrder (now.rec);
+            for (const int k : run)
+                order.add (k);
+            r->setProperty ("order", order);
+            r->setProperty ("orderStd", run == std::vector<int> (recRunOrder.begin(), recRunOrder.end()));
+        }
         // The phone feed (14 Dec 2026, docs/recording.md "The phone feed"): the recording mix to the USB OUT socket, its own level.
         r->setProperty ("phone", mixer.phoneOn());
         r->setProperty ("phoneDb", tidy (mixer.phoneDb()));
@@ -2117,6 +2128,25 @@ juce::var RemoteApi::live()
         ro->setProperty ("free", tidy (room.freeGb));
         ro->setProperty ("hours", tidy (room.hours));
         ro->setProperty ("pk", pk);
+        // The master chain's meters (each block's own figure: a compressor's or limiter's reduction, the inflator's lift, in dB)
+        // and the loudness of the recording mix, LUFS: [Momentary, Short-term, Integrated], -100 = nothing yet (28 Dec 2026).
+        {
+            juce::Array<juce::var> gr, lufs;
+            for (int k = 0; k < numRecBlocks; ++k)
+            {
+                const auto* e = mixer.recordEffect (k);
+                gr.add (e != nullptr && e->hasMeter() ? tidy ((double) e->meterValue()) : 0.0);
+            }
+            const auto loud = mixer.recordLoudness();
+            lufs.add (tidy ((double) loud.momentary)); lufs.add (tidy ((double) loud.shortTerm)); lufs.add (tidy ((double) loud.integrated));
+            ro->setProperty ("gr", gr);
+            ro->setProperty ("lufs", lufs);
+            // Its VU, each side in dB against full scale (the page reads 0 VU at -18 dB), and whether a screen is watching it.
+            juce::Array<juce::var> vu;
+            vu.add (tidy ((double) mixer.recordVu (0)));
+            vu.add (tidy ((double) mixer.recordVu (1)));
+            ro->setProperty ("vu", vu);
+        }
         ro->setProperty ("note", mixer.recordNote());
         l->setProperty ("rec", juce::var (ro));
     }
@@ -3079,6 +3109,30 @@ juce::String RemoteApi::doRecord (const juce::String& op, const juce::var& c, ju
         const auto value = c.getProperty ("value", 0.0);
         auto r = mixer.setup().rec;
 
+        // A screen has the Rec mix page open (28 Dec 2026): asked once a second, it keeps the recording mix worked on for three
+        // seconds, so the master chain's meters, the VU and the loudness meter move with nothing recorded. Changes nothing saved.
+        if (key == "watch")
+        {
+            mixer.watchRecordMix (juce::Time::getMillisecondCounter());
+            return {};
+        }
+
+        // The master chain's order (Tom, 28 Dec 2026): a list of every slot number once, in working order, or "standard" (saved
+        // with the act). A change dips the recording mix out and back over 20 ms.
+        if (key == "order")
+        {
+            std::vector<int> o;
+            if (const auto* list = value.getArray())
+                for (const auto& v : *list)
+                    o.push_back ((int) v);
+            if (value.toString() != "standard" && ! isRecordOrder (o))
+                return "The order must name every block of the master chain once.";
+            r.order = value.toString() == "standard" ? std::vector<int>() : o;
+            mixer.setRecord (r);
+            answer = r.order.empty() ? "The master chain works in the standard order again." : "The master chain works in your order.";
+            return {};
+        }
+
         // The phone feed is kept by the rig, not the act (Mixer::setPhone).
         if (key == "phone" || key == "phoneDb")
         {
@@ -3104,6 +3158,14 @@ juce::String RemoteApi::doRecord (const juce::String& op, const juce::var& c, ju
         {
             mixer.setRecordingHeard ((bool) value);
             answer = (bool) value ? "The main speakers play the recording mix, at the main's level." : "The main speakers play the main mix again.";
+            return {};
+        }
+
+        // The loudness meter's Integrated figure, started afresh (28 Dec 2026; never saved, no value needed).
+        if (key == "lufs")
+        {
+            mixer.resetRecordLoudness();
+            answer = "The loudness meter starts afresh.";
             return {};
         }
 

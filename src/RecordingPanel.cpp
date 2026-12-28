@@ -47,8 +47,8 @@ namespace
         s.setTooltip (tip);
     }
 
-    const char* const blockNames[numRecBlocks] { "EQ", "Bus comp", "Limiter" };
-    const char* const blockWords[numRecBlocks] { "", "", "" };      // Tom knows the gear: no tips (28 Nov 2026)
+    const char* const blockNames[numRecBlocks] { "EQ", "Bus comp", "Limiter", "M/S EQ", "Console EQ", "Program EQ", "Opto comp", "SAT", "Inflator", "Comp 1", "Comp 2", "Air", "Clipper" };
+    const char* const blockWords[numRecBlocks] { "", "", "", "", "", "", "", "", "", "", "", "", "" };      // Tom knows the gear: no tips (28 Nov 2026)
 
     juce::String clockText (double seconds)
     {
@@ -534,9 +534,11 @@ void RecordingPanel::resized()
     right.removeFromTop (8);
     auto blockRow = right.removeFromTop (26);
 
+    // Nine blocks since the master chain (28 Dec 2026): they share the row, the On switch keeps its room.
+    const int each = juce::jlimit (60, 128, (blockRow.getWidth() - 140) / numRecBlocks - 4);
     for (auto& b : blockButtons)
     {
-        b.setBounds (blockRow.removeFromLeft (128));
+        b.setBounds (blockRow.removeFromLeft (each));
         blockRow.removeFromLeft (4);
     }
 

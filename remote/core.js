@@ -1139,6 +1139,7 @@ GR.openEffectOnHold = openEffectOnHold;
 
 GR.go = (tab, home) =>
 {
+    if (tab !== 'record') document.documentElement.classList.remove ('work-full');      // the Remix and Remaster windows end with the Record screen
     if (GR.gigOn() && gigClosed.includes (tab)) { GR.toast ('Gig mode is on: Build and Switches are closed. Turn it off on the Rig screen.', true); return; }
     if (home) subPages.forEach ((k) => { GR.ui[k] = null; });
     GR.ui.tab = tab;
@@ -1382,7 +1383,7 @@ function drawPlayerBar (l)
         GR.madeAsked = c.made;
         GR.keepOrDiscard (c.made, 'The new recording has stopped.',
             () => GR.send ({ op: 'check.keep' }, true).then (() => GR.send ({ op: 'check.stop' }, true)).then (() => GR.send ({ op: 'master.open', name: c.made }, true))
-                      .then ((r) => { if (r && r.ok) { GR.ui.recPage = { kind: 'mix' }; GR.go ('record'); } else GR.render(); }),
+                      .then ((r) => { if (r && r.ok) { GR.ui.recPage = { kind: 'remaster' }; GR.go ('record'); } else GR.render(); }),
             () => GR.send ({ op: 'check.discard' }).then (() => GR.render()));
     }
     if (! c.made) GR.madeAsked = '';
@@ -1397,8 +1398,19 @@ function drawPlayerBar (l)
         const btn = (text, label, onclick, cls) => h ('button', { class: 'bar-btn' + (cls ? ' ' + cls : ''), 'aria-label': label, title: label, onclick }, text);
         const ui = {};
         // The title opens the window that goes with it: Remix for a soundcheck, the mastering screen for the master player.
-        ui.title = h ('button', { class: 'bar-kind', title: 'Open its window', onclick: () => { GR.ui.recPage = { kind: ui.kind === 'master' ? 'mix' : 'remix' }; GR.go ('record'); } });
-        ui.name = h ('button', { class: 'bar-name', onclick: () => { if (ui.kind === 'check') { ui.open = ! ui.open; ui.listKey = ''; drawPlayerBar (GR.live); } } });
+        ui.title = h ('button', { class: 'bar-kind', title: 'Open its window', onclick: () => { GR.ui.recPage = { kind: ui.kind === 'master' ? 'remaster' : 'remix' }; GR.go ('record'); } });
+        // The name opens the list of the recording's songs with their times (Tom, 28 Dec 2026): tap one to go to its start.
+        ui.name = h ('button', { class: 'bar-name', title: 'The songs of this recording', onclick: () =>
+        {
+            const master = ui.kind === 'master', songs = (master ? ui.songs : ui.c.songs) || [];
+            if (! songs.length) { GR.toast ('This recording has no song times.'); return; }
+            GR.openSheet ({
+                title: 'Songs',
+                build: (close) => [h ('div', { class: 'choices bar-songs' }, songs.map ((x, i) => h ('button', { class: 'choice bar-song' + (! master && i === (ui.c.at || 0) ? ' on' : ''),
+                    onclick: () => { close(); send (master ? { op: 'master.seek', t: x.t } : { op: 'check.song', n: i }); } },
+                    h ('b', { text: (i + 1) + '. ' + (x.song || 'Start') }), h ('small', { text: barClock (x.t) }))))],
+            });
+        } });
         ui.time = h ('span', { class: 'bar-time' });
         ui.close = btn ('\u2715', 'Stop', () => send (ui.kind === 'master' ? { op: 'master.close' } : { op: 'check.stop' })
             .then (() => { if ((GR.live.studio || {}).on) send ({ op: 'rec.set', key: 'studio', value: false }); }), 'bar-close');

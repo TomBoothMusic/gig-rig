@@ -995,14 +995,14 @@ static void runMasterPlayerSelfTest (const Check& check, const juce::File& root)
 
         juce::Thread::sleep (1100);
         const auto error = mixer.startRecording (Mixer::recordingFolder());
-        b.run (750);        // a second
+        b.run (2250);       // three seconds: long enough for the mastering chain's slow compressor to have settled
         mixer.stopRecording();
         const auto folder = mixer.recorder().folder();
         const auto pre = stereoFile (MasterPlayer::preMasterIn (folder));
         const auto mix = stereoFile (findWav (folder, "Recording mix"));
         double level = 0.0;
         for (float x : pre[0]) level = std::max (level, (double) std::abs (x));
-        check (error.isEmpty() && pre[0].size() == 48000 && mix[0].size() == 48000 && level > 0.01
+        check (error.isEmpty() && pre[0].size() == 144000 && mix[0].size() == 144000 && level > 0.01
                    && folder.getChildFile ("About this recording.txt").loadFileAsString().contains ("Recording mix before mastering"),
                "master player: a recording that writes the recording mix also writes it from before its mastering chain, the same length, and its note says what it is ("
                    + error + " " + juce::String ((int) pre[0].size()) + " and " + juce::String ((int) mix[0].size()) + " samples, peak " + juce::String (level, 4) + ")");
@@ -1016,20 +1016,54 @@ static void runMasterPlayerSelfTest (const Check& check, const juce::File& root)
         auto& mp = b.engine.masterPlayer();
         const auto masterError = b.engine.startMastering();
         b.tickEngine = true;
-        for (int i = 0; i < 100 && mp.isMastering(); ++i)
+        for (int i = 0; i < 300 && mp.isMastering(); ++i)
             b.run (20);
         b.tickEngine = false;
         const auto master = stereoFile (mp.lastMaster());
         double worst = 0.0;
+        // The recording's own mix file is late by the mastering chain's delay (its limiter looks ahead); a master leaves that
+        // delay out, so it lines up with the file it was made from.
+        const size_t late = (size_t) juce::jmax (0, mixer.recordingChainDelay());
         if (master[0].size() == mix[0].size())
-            for (size_t k = 4800; k < master[0].size(); ++k)      // past the first tenth of a second (where the recording faded its mix in)
-                worst = std::max ({ worst, (double) std::abs (master[0][k] - mix[0][k]), (double) std::abs (master[1][k] - mix[1][k]) });
+            // Compared over the last second. Earlier the two differ, and should: the recording's compressors began the take from
+            // rest, while a master's have already heard the mix (measured 28 Dec 2026: 0.1 apart at first, 0.004 after a second).
+            for (size_t k = 96000; k + late < master[0].size(); ++k)
+                worst = std::max ({ worst, (double) std::abs (master[0][k] - mix[0][k + late]), (double) std::abs (master[1][k] - mix[1][k + late]) });
+        // Told when it fails: the shift at which the two files agree best, and where they differ most at the expected one.
+        int bestLag = 0, worstAt = 0;
+        double bestWorst = 1.0e9;
+        if (master[0].size() == mix[0].size() && worst >= 1.0e-3)
+        {
+            for (int lag = 0; lag <= 400; ++lag)
+            {
+                double w = 0.0;
+                for (size_t k = 9600; k + (size_t) lag < master[0].size(); ++k)
+                    w = std::max (w, (double) std::abs (master[0][k] - mix[0][k + (size_t) lag]));
+                if (w < bestWorst) { bestWorst = w; bestLag = lag; }
+            }
+            double w = 0.0;
+            for (size_t k = 4800; k + late < master[0].size(); ++k)
+                if (const double d = std::abs (master[0][k] - mix[0][k + late]); d > w) { w = d; worstAt = (int) k; }
+        }
+        juce::String overTime;
+        if (master[0].size() == mix[0].size() && worst >= 1.0e-3)
+            for (size_t from = 0; from + 4800 + late <= master[0].size(); from += 4800)
+            {
+                double w = 0.0, a = 0.0, m2 = 0.0;
+                for (size_t k = from; k < from + 4800; ++k)
+                {
+                    w = std::max (w, (double) std::abs (master[0][k] - mix[0][k + late]));
+                    a = std::max (a, (double) std::abs (master[0][k]));
+                    m2 = std::max (m2, (double) std::abs (mix[0][k + late]));
+                }
+                overTime << " " << juce::String (w, 3) << "/" << juce::String (a, 3) << "/" << juce::String (m2, 3);
+            }
         b.engine.closeMaster();
         check (opened.isEmpty() && refused.isNotEmpty() && hearing && ! mixer.studio() && mixer.recordingHeard() == hearBefore && ! mp.isOpen(),
                "master player: open, it plays on the studio monitors (Studio on, Hear untouched), a new recording is refused (it stands in for the recording mix), and closed, Studio is off again");
         check (masterError.isEmpty() && master[0].size() == mix[0].size() && worst < 1.0e-3,
-               "master player: mastered again with nothing changed, the new master is the recording mix as it was recorded (" + masterError + " largest difference " + juce::String (worst, 6)
-                   + ", " + juce::String ((int) master[0].size()) + " and " + juce::String ((int) mix[0].size()) + " samples)");
+               "master player: mastered again with nothing changed, the new master is the recording mix as it was recorded, once the compressors have settled (" + masterError + " largest difference " + juce::String (worst, 6)
+                   + ", " + juce::String ((int) master[0].size()) + " and " + juce::String ((int) mix[0].size()) + " samples, chain delay " + juce::String ((int) late) + ", best shift " + juce::String (bestLag) + " at " + juce::String (bestWorst, 6) + ", worst at sample " + juce::String (worstAt) + "; by tenth of a second, difference/master/mix:" + overTime + ")");
 
         // Stems: every channel in use after its processing, each mixer effect, whatever the act's record points; the act is untouched.
         const auto pointsBefore = mixer.setup().channel[0].record;
@@ -1054,7 +1088,7 @@ static void runMasterPlayerSelfTest (const Check& check, const juce::File& root)
         const int before = Mixer::recordingFolder().findChildFiles (juce::File::findDirectories, false).size();
         const auto again = b.engine.recordSoundcheck (folder.getFileName());
         const bool recordingNow = mixer.recorder().isRecording();
-        b.run (1000);
+        b.run (2600);
         const int after = Mixer::recordingFolder().findChildFiles (juce::File::findDirectories, false).size();
         const auto newFolder = mixer.recorder().folder();
         const auto newPre = stereoFile (MasterPlayer::preMasterIn (newFolder));

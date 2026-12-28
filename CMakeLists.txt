@@ -298,6 +298,13 @@ target_sources(GigRig PRIVATE
     src/effects/sat/Saturator.cpp
     src/effects/buscomp/BusComp.cpp
     src/effects/mixer/MixerBlocks.cpp
+    src/effects/mseq/MidSideEq.cpp
+    src/effects/inflate/Inflator.cpp
+    src/effects/masterlimit/MasterLimiter.cpp
+    src/effects/cleancomp/CleanComp.cpp
+    src/effects/air/AirLift.cpp
+    src/effects/clipper/Clipper.cpp
+    src/MasterChain.cpp
     src/effects/mixer/MixerBlockChecks.cpp
     src/effects/amp/NamAmp.cpp
     src/effects/amp/QuickTanh.cpp
