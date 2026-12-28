@@ -10,6 +10,7 @@
 #include "Tuner.h"
 #include "GigMode.h"
 #include "Soundcheck.h"
+#include "tune/TuneSession.h"
 #include "SoundcheckDeck.h"
 #include "LoopReplay.h"
 #include "Backup.h"
@@ -351,6 +352,10 @@ public:
     Soundcheck& soundcheck() noexcept               { return checkCore; }
     /** The recordings on the drive: keeping, copying to USB, clearing. */
     RecordingLibrary& recordings() noexcept         { return library; }
+    /** The Tune vocal page (docs/vocal-tune.md): a recording's raw vocal tuned, heard alone on OUT 1 and 2. */
+    VocalTuning& vocalTune() noexcept               { return tuneCore; }
+    /** Why the Tune vocal page may not play now (it takes OUT 1 and 2 for itself), or empty. Message thread. */
+    juce::String whyTuneCannotPlay();
     /** The safety net: songs, presets, mixer set-ups and settings to a USB drive and back (docs/backup.md). */
     Backup& backup() noexcept                       { return backupCore; }
     /** Starts a recording (by its folder's name) playing as a virtual soundcheck. Returns an error, or empty. */
@@ -507,6 +512,7 @@ private:
     SoundcheckDeck deck { checkCore, [this] (const juce::String& n, bool round, bool loops, double from) { return startSoundcheck (n, round, loops, deckOwnThread, from); } };
     std::array<Looper::Timed, 64> replayPresses {};
     RecordingLibrary library;
+    VocalTuning tuneCore;
     Backup backupCore;
     VenueKnob knob { mixCore, breakCore };
 

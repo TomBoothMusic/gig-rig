@@ -34,7 +34,7 @@ inline bool readWav (const std::string& path, std::vector<float>& out, double& r
 }
 inline void writeWav (const std::string& path, const std::vector<std::vector<float>>& chans, double rate)
 {
-    FILE* f = fopen (path.c_str(), "wb"); const uint32_t c = chans.size(), n = chans[0].size(), bytes = n * c * 4;
+    FILE* f = fopen (path.c_str(), "wb"); if (! f) { std::fprintf (stderr, "cannot write %s\n", path.c_str()); return; } const uint32_t c = chans.size(), n = chans[0].size(), bytes = n * c * 4;
     auto w32 = [&](uint32_t v){ fwrite (&v,4,1,f); }; auto w16 = [&](uint16_t v){ fwrite(&v,2,1,f); };
     fwrite ("RIFF",1,4,f); w32 (36 + bytes); fwrite ("WAVEfmt ",1,8,f); w32 (16); w16 (3); w16 (c); w32 ((uint32_t) rate); w32 ((uint32_t) rate * 4 * c); w16 (4*c); w16 (32);
     fwrite ("data",1,4,f); w32 (bytes);

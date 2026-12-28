@@ -26,6 +26,7 @@ void runEffectsSelfTest (const std::function<void (bool, const juce::String&)>& 
 void runSongSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runMixerSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runRecordingsSelfTest (const std::function<void (bool, const juce::String&)>& check);
+void runTuneSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runBreakMusicSelfTest (const std::function<void (bool, const juce::String&)>& check);
 void runExpressionSelfTest (const std::function<void (bool, const juce::String&)>& check);
@@ -97,7 +98,7 @@ juce::String runSelfTest (bool& passed)
     };
 
     // For working on one part without waiting for the rest (never used by the automatic builds):
-    // GIGRIG_SELFTEST_ONLY=break runs only that part's checks. Parts: break, pedal, tuner, remote, looper, feet, hands, setlist, stomps, race, mixer, recordings, songs, screens, kick, lock, board, backup, pages, book, recover, bringup, bright, spare, gain, inputs, effects.
+    // GIGRIG_SELFTEST_ONLY=break runs only that part's checks. Parts: break, pedal, tuner, tune, remote, looper, feet, hands, setlist, stomps, race, mixer, recordings, songs, screens, kick, lock, board, backup, pages, book, recover, bringup, bright, spare, gain, inputs, effects.
     if (const auto only = juce::SystemStats::getEnvironmentVariable ("GIGRIG_SELFTEST_ONLY", {}); only.isNotEmpty())
     {
         if (only == "break")        runBreakMusicSelfTest (check);
@@ -106,6 +107,7 @@ juce::String runSelfTest (bool& passed)
         else if (only == "remote")  runRemoteSelfTest (check);
         else if (only == "mixer")   runMixerSelfTest (check);
         else if (only == "recordings") runRecordingsSelfTest (check);
+        else if (only == "tune")    runTuneSelfTest (check);
         else if (only == "songs")   runSongSelfTest (check);
         else if (only == "screens") runSwitchScreensSelfTest (check);
         else if (only == "kick")    runKickPadSelfTest (check);
@@ -770,6 +772,7 @@ juce::String runSelfTest (bool& passed)
     runStompsSelfTest (check);
     runRaceSelfTest (check);
     runRecordingsSelfTest (check);
+    runTuneSelfTest (check);
     runRemoteSelfTest (check);
     runBreakMusicSelfTest (check);
     runExpressionSelfTest (check);

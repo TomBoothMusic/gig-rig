@@ -1033,6 +1033,207 @@ juce::var RemoteApi::stompJson()
     return juce::var (o);
 }
 
+/** The Tune vocal page (28 Dec 2026, docs/vocal-tune.md): which vocal of which recording is open, its songs, the settings
+    of the song in hand and what the tuning found. Names only, never a path. Closed, just { "open": false }. */
+juce::var RemoteApi::tuneJson()
+{
+    auto* o = obj();
+    const auto st = engine.vocalTune().status();
+    o->setProperty ("open", st.open);
+
+    juce::StringArray keys, scales;
+    for (const auto& k : tune::keyNames())   keys.add (juce::String (k));
+    for (const auto& k : tune::scaleNames()) scales.add (juce::String (k));
+    o->setProperty ("keys", strings (keys));
+    o->setProperty ("scales", strings (scales));
+
+    if (! st.open)
+        return juce::var (o);
+
+    o->setProperty ("rec", st.recording);
+    o->setProperty ("file", st.file);
+    o->setProperty ("socket", st.socket + 1);
+    o->setProperty ("song", st.song);
+    o->setProperty ("use", st.useTuned ? "tuned" : "raw");
+    o->setProperty ("hasTuned", st.hasTuned);
+    o->setProperty ("busy", st.busy);
+    o->setProperty ("ready", st.ready);
+    o->setProperty ("error", st.error);
+    o->setProperty ("len", tidy (st.songSeconds));
+    o->setProperty ("keptNow", st.keptNow);
+    o->setProperty ("notes", st.notes);
+    o->setProperty ("held", st.held);
+    o->setProperty ("gate", tidy (std::round (st.gateUsed)));
+    o->setProperty ("offBefore", tidy (std::round (st.offBefore * 10.0) / 10.0));
+    o->setProperty ("offAfter", tidy (std::round (st.offAfter * 10.0) / 10.0));
+    o->setProperty ("why", engine.whyTuneCannotPlay());
+
+    juce::Array<juce::var> songs;
+    for (const auto& song : st.songs)
+    {
+        auto* so = obj();
+        so->setProperty ("name", song.name);
+        so->setProperty ("from", tidy (std::round (song.from * 10.0) / 10.0));
+        so->setProperty ("to", tidy (std::round (song.to * 10.0) / 10.0));
+        so->setProperty ("kept", song.kept);
+        songs.add (juce::var (so));
+    }
+    o->setProperty ("songs", songs);
+
+    const auto& t = st.settings;
+    auto* so = obj();
+    so->setProperty ("key", t.key);
+    so->setProperty ("scale", t.scale);
+    so->setProperty ("ref", tidy (t.refCents));
+    so->setProperty ("amount", tidy (t.amount));
+    so->setProperty ("speed", tidy (t.speed));
+    so->setProperty ("tol", tidy (t.tolCents));
+    so->setProperty ("reach", tidy (t.reachCents));
+    so->setProperty ("gate", t.gateDb > 0.0 ? juce::var ("auto") : juce::var (tidy (t.gateDb)));
+    juce::Array<juce::var> stages;
+    for (const auto& stage : t.stages)
+    {
+        auto* g = obj();
+        g->setProperty ("on", stage.on);
+        g->setProperty ("ms", tidy (stage.speedMs));
+        g->setProperty ("amt", tidy (stage.amount));
+        stages.add (juce::var (g));
+    }
+    so->setProperty ("stages", stages);
+    o->setProperty ("set", juce::var (so));
+
+    auto* f = obj();
+    f->setProperty ("key", st.found.key);
+    f->setProperty ("scale", st.found.scale);
+    f->setProperty ("ref", tidy (std::round (st.found.refCents)));
+    f->setProperty ("sure", tidy (std::round (st.found.confidence * 100.0)));
+    o->setProperty ("found", juce::var (f));
+    return juce::var (o);
+}
+
+juce::String RemoteApi::doTune (const juce::String& op, const juce::var& c, juce::var& answer)
+{
+    auto& vt = engine.vocalTune();
+
+    // A recording by its folder's name, straight inside the recordings folder: never a path.
+    const auto recording = [] (const juce::String& name)
+    {
+        if (name.isEmpty() || name.containsAnyOf ("/\\:") || name == "." || name == "..")
+            return juce::File();
+        const auto f = Mixer::recordingFolder().getChildFile (name);
+        return f.isDirectory() ? f : juce::File();
+    };
+
+    if (op == "tune.list")
+    {
+        // The raw files of one recording, for the page's pick, and which of them has a tuned copy in use.
+        const auto folder = recording (c.getProperty ("name", {}).toString());
+        if (folder == juce::File())
+            return "There is no such recording.";
+
+        juce::Array<juce::var> list;
+        for (const auto& v : VocalTuning::vocalsIn (folder))
+        {
+            auto* o = obj();
+            o->setProperty ("file", v.file);
+            o->setProperty ("socket", v.socket + 1);
+            o->setProperty ("tuned", VocalTuning::fileToPlay (folder, folder.getChildFile (v.file)).getFileName() != v.file);
+            list.add (juce::var (o));
+        }
+        answer = list;
+        return {};
+    }
+
+    if (op == "tune.open")
+    {
+        const auto folder = recording (c.getProperty ("name", {}).toString());
+        if (folder == juce::File())
+            return "There is no such recording.";
+        return vt.open (folder, c.getProperty ("file", {}).toString());
+    }
+
+    if (op == "tune.here")
+    {
+        vt.lease();
+        return {};
+    }
+
+    if (! vt.isOpen())
+        return "No vocal is open on the Tune vocal page.";
+
+    if (op == "tune.close")     { vt.close(); return {}; }
+    if (op == "tune.song")      return vt.pickSong ((int) c.getProperty ("i", -1));
+    if (op == "tune.find")      return vt.findKey();
+    if (op == "tune.keep")      return vt.keep();
+    if (op == "tune.back")      return vt.putBack();
+    if (op == "tune.use")       return vt.setUse ((bool) c.getProperty ("tuned", true));
+    if (op == "tune.stop")      { vt.stop(); return {}; }
+    if (op == "tune.orig")      { vt.setOriginal ((bool) c.getProperty ("on", false)); return {}; }
+    if (op == "tune.level")     { vt.setLevel ((float) (double) c.getProperty ("db", 0.0)); return {}; }
+    if (op == "tune.loop")      { vt.setLoop ((double) c.getProperty ("from", 0.0), (double) c.getProperty ("to", 0.0)); return {}; }
+
+    if (op == "tune.play")
+    {
+        if (const auto why = engine.whyTuneCannotPlay(); why.isNotEmpty())
+            return why;
+        return vt.play ((double) c.getProperty ("from", 0.0));
+    }
+
+    if (op == "tune.set")
+    {
+        auto t = vt.status().settings;
+        const auto key = c.getProperty ("key", {}).toString();
+        const auto& v = c.getProperty ("value", {});
+        const double x = v.isString() ? v.toString().getDoubleValue() : (double) v;
+
+        if (key == "key")            t.key = juce::jlimit (0, 11, (int) x);
+        else if (key == "scale")     t.scale = juce::jlimit (0, 2, (int) x);
+        else if (key == "ref")       t.refCents = x;
+        else if (key == "amount")    t.amount = x;
+        else if (key == "speed")     t.speed = x;
+        else if (key == "tol")       t.tolCents = x;
+        else if (key == "reach")     t.reachCents = x;
+        else if (key == "gate")      t.gateDb = v.toString() == "auto" ? tune::Settings::autoGate : juce::jmin (0.0, x);
+        else if (key.length() == 4 && key.startsWithChar ('s') && key[1] >= '1' && key[1] <= '3')
+        {
+            auto& stage = t.stages[(size_t) (key[1] - '1')];
+            const auto what = key.substring (2);
+            if (what == "on")        stage.on = (bool) v;
+            else if (what == "ms")   stage.speedMs = juce::jlimit (20.0, 2000.0, x);
+            else if (what == "am")   stage.amount = juce::jlimit (0.0, 100.0, x);
+            else return "Unknown setting: " + key;
+        }
+        else
+            return "Unknown setting: " + key;
+
+        return vt.setSettings (t);
+    }
+
+    if (op == "tune.lines")
+    {
+        std::vector<float> sung, tuned;
+        std::vector<bool> held;
+        if (! vt.lines ((double) c.getProperty ("from", 0.0), (double) c.getProperty ("to", 0.0), (int) c.getProperty ("n", 400), sung, tuned, held))
+            return "The song's pitch is still being worked out.";
+
+        juce::Array<juce::var> a, b, h;
+        for (size_t i = 0; i < sung.size(); ++i)
+        {
+            a.add (sung[i] > 0.0f ? juce::var (std::round (sung[i] * 100.0f) / 100.0) : juce::var (0));
+            b.add (tuned[i] > 0.0f ? juce::var (std::round (tuned[i] * 100.0f) / 100.0) : juce::var (0));
+            h.add (held[i] ? 1 : 0);
+        }
+        auto* o = obj();
+        o->setProperty ("sung", a);
+        o->setProperty ("tuned", b);
+        o->setProperty ("held", h);
+        answer = juce::var (o);
+        return {};
+    }
+
+    return "Unknown order: " + op;
+}
+
 juce::String RemoteApi::doStomp (const juce::String& op, const juce::var& c, juce::var& answer)
 {
     if (stompSound == nullptr)
@@ -1679,6 +1880,7 @@ juce::var RemoteApi::state()
     }
     s->setProperty ("pages", pagesJson());
     s->setProperty ("stomp", stompJson());
+    s->setProperty ("tune", tuneJson());
     s->setProperty ("book", bookJson());
     s->setProperty ("exp", expressionJson (false));
 
@@ -2152,6 +2354,20 @@ juce::var RemoteApi::live()
         }
 
         l->setProperty ("check", juce::var (co));
+
+        // The Tune vocal page (docs/vocal-tune.md): only while a vocal is open.
+        if (auto& vt = engine.vocalTune(); vt.isOpen())
+        {
+            auto* to = obj();
+            to->setProperty ("p", vt.isPlaying());
+            to->setProperty ("pos", tidy (vt.positionSeconds()));
+            to->setProperty ("orig", vt.isOriginal());
+            to->setProperty ("la", tidy (vt.loopFrom()));
+            to->setProperty ("lb", tidy (vt.loopTo()));
+            to->setProperty ("lvl", tidy ((double) vt.level()));
+            to->setProperty ("prog", tidy ((double) vt.progress()));
+            l->setProperty ("tune", juce::var (to));
+        }
 
         const auto p = engine.recordings().progress();
         auto* po = obj();
@@ -4339,6 +4555,7 @@ juce::var RemoteApi::command (const juce::var& c)
     else if (op.startsWith ("book."))                               error = doBook (op, c, answer);
     else if (op.startsWith ("exp."))                                error = doExpression (op, c, answer);
     else if (op.startsWith ("stomp."))                              error = doStomp (op, c, answer);
+    else if (op.startsWith ("tune."))                               error = doTune (op, c, answer);
     else if (op.startsWith ("audio."))                              error = doAudio (op, c, answer);
     else if (op.startsWith ("mix."))                                error = doMixer (op, c, answer);
     else if (op.startsWith ("rec."))                                error = doRecord (op, c, answer);
@@ -4538,7 +4755,8 @@ juce::var RemoteApi::command (const juce::var& c)
     ++done;
     listsRead = false;
 
-    if (onRigChanged != nullptr && op != "report" && op != "stomp.hit" && op != "layout.of" && op != "layout.check" && op != "health.log" && op != "audio.tests" && op != "book.get")
+    if (onRigChanged != nullptr && op != "report" && op != "stomp.hit" && op != "layout.of" && op != "layout.check" && op != "health.log" && op != "audio.tests" && op != "book.get"
+        && ! op.startsWith ("tune."))      // the Tune vocal page changes nothing the laptop's tabs show
         onRigChanged();
 
     auto result = ok (answer.isString() ? answer.toString() : juce::String());
@@ -4563,6 +4781,9 @@ juce::var RemoteApi::command (const juce::var& c)
 
     if (op == "book.save")
         result.getDynamicObject()->setProperty ("book", answer);
+
+    if (op == "tune.list" || op == "tune.lines")
+        result.getDynamicObject()->setProperty ("answer", answer);
 
     return result;
 }

@@ -818,6 +818,7 @@ void AudioEngine::prepare (double rate, int block, int ins, int outs)
     musicR.assign ((size_t) scratchSize, 0.0f);
     tunerCore.prepare (rate);
     checkCore.prepare (rate, scratchSize);
+    tuneCore.prepare (rate);
     resetDropoutStats();
 }
 
@@ -1047,10 +1048,24 @@ void AudioEngine::endJob()
     updateLoopTiming();
 }
 
+juce::String AudioEngine::whyTuneCannotPlay()
+{
+    if (deviceIsCQ)
+        return "The Tune vocal page plays only through the rig's own interface, not the CQ.";
+    if (mixCore.recorder().isRecording())
+        return "Recording: the Tune vocal page cannot play until the recording stops.";
+    if (checkCore.isPlaying())
+        return "A soundcheck is playing: stop it first.";
+    if (fxRack.isCapturing())
+        return "The amp capture is using the outputs.";
+    return {};
+}
+
 void AudioEngine::tick()
 {
     reopenScarlettIfDue();
     deck.tick();            // the soundcheck controls' Repeat
+    tuneCore.tick (whyTuneCannotPlay().isNotEmpty());     // the Tune vocal page stops when a recording, a soundcheck or a capture wants the outputs
     preampCore.follow (mixCore);   // with no interface the rig can set, this does nothing at all
 
     if (! job.active)
@@ -1693,6 +1708,18 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
                 juce::FloatVectorOperations::clear (outputs[ch], numSamples);
 
         fxRack.writeCaptureOutputs (output, numSamples);
+    }
+
+    // ---- the Tune vocal page (28 Dec 2026, docs/vocal-tune.md): while it plays, the vocal alone is all the rig plays, on
+    // OUT 1 and 2, so Tom hears every turn of a knob on the voice by itself. It is never started while recording, soundchecking,
+    // capturing or on a CQ, and it stops when one of those begins. Not playing, this reads one flag and changes no sample.
+    else if (tuneCore.sounding())
+    {
+        for (int ch = 0; ch < numOuts; ++ch)
+            if (outputs[ch] != nullptr)
+                juce::FloatVectorOperations::clear (outputs[ch], numSamples);
+
+        tuneCore.addTo (output (0), output (1), numSamples);
     }
 
     // ---- meters, clipping and the feedback guard ----------------------------
