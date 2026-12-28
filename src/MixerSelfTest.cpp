@@ -2045,6 +2045,43 @@ void runMixerSelfTest (const Check& check)
                && actFile.contains ("[fx 1 effect]") && ! actFile.fromFirstOccurrenceOf ("[fx 1]", false, false).upToFirstOccurrenceOf ("[fx 1 effect]", false, false).contains ("return="),
                "recall: an act holds the reverbs and delays without their levels, and an act saved before acts held them leaves every reverb and delay as it is");
 
+        // The channel compressor's Auto switch (28 Dec 2026). A new channel and a new output have the original
+        // unit (Auto, hard knee) and an act keeps that; a set-up saved before the switch says nothing about it
+        // and stays the compressor it was saved with (Manual, its own knee), so no saved mix changes its sound.
+        {
+            const auto autoOf = [] (const fx::SlotModel& slot) { return slot.param ("auto", -1.0f); };
+            const bool fresh = autoOf (defaultStripModel().slots[stripComp]) == 1.0f && autoOf (defaultOutputModel().slots[outComp]) == 1.0f
+                                 && defaultStripModel().slots[stripComp].param ("knee", -1.0f) == 0.0f;
+
+            auto newChannel = mixer.setup().channel[1];
+            newChannel.strip.slots[stripComp] = defaultStripModel().slots[stripComp];
+            newChannel.strip.slots[stripComp].setParam ("ratio", 6.0f);
+            mixer.setChannel (1, newChannel);
+            mixer.saveAct ("Auto act");
+            const auto withAuto = folder.getChildFile ("Acts").getChildFile ("Auto act.txt").loadFileAsString();
+
+            juce::StringArray lines;
+            lines.addLines (withAuto);
+            for (int i = lines.size(); --i >= 0;)
+                if (lines[i].startsWith ("auto="))
+                    lines.remove (i);
+            folder.getChildFile ("Acts").getChildFile ("Before auto.txt").replaceWithText (lines.joinIntoString ("\n"));
+
+            const bool oldLoads = mixer.loadAct ("Before auto").isEmpty();
+            bool allManual = true;
+            for (int c = 0; c < numMixChannels; ++c)
+                allManual = allManual && autoOf (mixer.setup().channel[(size_t) c].strip.slots[stripComp]) == 0.0f;
+            const bool outManual = autoOf (mixer.setup().output[0].chain.slots[outComp]) == 0.0f;
+            const bool kept = mixer.setup().channel[1].strip.slots[stripComp].param ("ratio", 0.0f) == 6.0f;
+
+            const bool newLoads = mixer.loadAct ("Auto act").isEmpty();
+            const bool stillAuto = autoOf (mixer.setup().channel[1].strip.slots[stripComp]) == 1.0f;
+            check (fresh && withAuto.contains ("auto=1") && oldLoads && allManual && outManual && kept && newLoads && stillAuto,
+                   "recall: a new channel's and a new output's compressor is the original (Auto, hard knee) and an act keeps that; an act saved before the Auto switch reads as Manual on every channel and the main output, "
+                   "so it is the compressor it was saved with");
+            mixer.loadAct ("Duo Damien");
+        }
+
         // Channels 10 to 12 (4 Dec 2026): spare channels for an eight-socket interface. They start off on no
         // socket; an act keeps them; an act saved before they existed switches them off again (an act is every channel).
         {

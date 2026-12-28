@@ -22,6 +22,9 @@ std::string ParamInfo::format (float v) const
     if (! minText.empty() && v <= min + 0.5f * (max - min) / 480.0f)
         return minText;
 
+    if (say != nullptr)
+        return say (v);
+
     char text[48];
     const auto a = std::abs (v);
     std::snprintf (text, sizeof (text), a >= 100.0f ? "%.0f" : (a >= 10.0f ? "%.1f" : "%.2f"), (double) v);

@@ -462,14 +462,77 @@ they can go in an effects chain as well.
 - **LA-2A style** (every channel, last): the slow, smooth studio leveller with two knobs,
   **Peak reduction** and **Gain**, and a Compress or Limit switch. Kind to a voice or a bass.
 - **Bus comp** (main and both monitors): the desk-style compressor that glues a mix together.
-  Threshold, ratio (2, 4 or 10), attack, release, make-up, **SC HPF** (a low cut on what it
-  listens to, so the stomp does not pump the mix; see below) and **Mix** to blend the untouched sound back in.
+  Threshold, Ratio, Attack, Release (with Auto), Make Up, **HPF** (the SC HPF: a low cut on what it
+  listens to, so the stomp does not pump the mix; see below) and **Mix** to blend the untouched sound
+  back in. Since 28 December 2026 it is worked out from the original's circuit: see "The compressors,
+  made as the originals" below.
 - **SAT** (every output; it took the tape machine's place on 28 December 2026): the saturator, seven kinds of analog
   saturation on up to three bands. Its Tape type with one band is the old tape machine, and an older venue or act
   that had the tape on keeps exactly that sound. For glue on a whole mix use Tape or Master with a low Drive.
   `docs/effects.md`, "The saturator", has every control.
 
 The amber bar beside a strip's meter adds up every compressor on that strip.
+
+### The compressors, made as the originals (28 December 2026)
+
+Tom's ask: the four compressors already look like the gear they copy, so make them behave like it too, from
+the originals' manuals and circuits. **Not heard by Tom until he says so.** What each is built from, and what was
+left out, is in `docs/effects.md`, "The four compressors against their originals".
+
+**The channel Compressor** (every channel, and first on every output) is now the 1970s VCA compressor its face
+shows. It has a new switch under the face, **Auto**:
+
+- **Auto on is the original.** That unit has no attack or release knob: it measures the true loudness (RMS) of
+  what it hears, and that one measurement is its whole timing. The harder it is hit the quicker it grabs (about
+  15 ms for a sound 10 dB over the threshold, 5 ms for 20 dB, 3 ms for 30 dB) and it always lets go at 120 dB a
+  second. The knee is hard. **Compression** runs from 1 through 4 at the top to infinity fully up, where it is
+  a limiter. **Output Gain** runs from 20 dB down to 24 dB up. It adds the original's trace of colour (a little
+  second harmonic, and a little third harmonic on low notes when it is squeezing hard).
+- **Threshold is printed in volts, as on the unit** (.01 to 3). The figure under the knob is still in dB. On
+  Auto the threshold is the sound's RMS level, which for a steady note is 3 dB under its peaks, so the same
+  figure starts working about 3 dB later than on Manual.
+- **Auto off is Manual: the compressor every build before had, to the last sample**, with its Attack, Release
+  and Knee knobs (they are greyed on Auto, where the first two do nothing). A check holds it to that.
+- **Nothing you have saved changed.** An act, venue or monitor set-up saved before the switch existed reads as
+  Manual on every channel and output, so every mix sounds as it did. A channel or output that is new, or that
+  you switch to Auto, is the original. To try it on an existing act: open the channel, **Comp**, flick **Auto**
+  on, set the knee to 0, and save the act.
+- **The Key and SC HPF work on both.** With a key, Manual is usually the one to use: ducking a bass under the
+  stomp wants a 1 ms attack, and the original's own timing is slower than that. With a key the compressor adds
+  no colour (it is only a gain then).
+- The meter is the unit's own: amber, in decibels. It rests at 0 and swings left by as much as the compressor
+  is turning down (the unit's GAIN CHANGE button). The two lamps under THRESHOLD show Below and Above.
+
+**The Bus comp** is now worked out from a published drawing of the original desk compressor's circuit:
+
+- **It listens to the mix after it has turned it down**, as the original does. So it is gentle just over the
+  threshold and firmer the harder it works: the ratio on the knob is true at the threshold and grows by about 1
+  for every 9 dB of reduction.
+- **Ratio moves the threshold too**, as the original's switch does: 2 starts about 7 dB lower than 4, and 10
+  starts about 3.5 dB higher, so switching ratio changes the feel more than the amount.
+- **Attack and Release pull against each other**, because in the circuit they fill and empty one capacitor. A
+  slow attack with a quick release lets a mix through nearly untouched; a quick attack with a slow release
+  holds it down. The times on the knobs are right at ratio 4.
+- **Auto release** is the circuit's two-stage one: a short peak (a snare, a stomp) is let go in a few
+  hundredths of a second, so it leaves no hole, while what a long loud passage has built up is let go over
+  about five seconds, so the mix does not pump. This is the Auto on the Wing's version of this compressor.
+- **The face is the rack module's** (Tom's photo): Threshold -20 to +20 (0 there is 18 dB under full level),
+  Ratio 1.5, 2, 3, 4, 5, 10, Release .1, .2, .4, .8, 1.6, Auto, and **HPF** with the module's six places (Off,
+  30, 60, 105, 125, 185 Hz). The desk unit's own .3, .6 and 1.2 s releases are still there for mixes saved with
+  them, and are drawn only while one is in use. Make Up now goes to 20 dB.
+- **A mix saved with the Bus comp on will sound a little different** at the same settings: about the same
+  amount of reduction on a steady mix, but less on short peaks with a slow attack. Check it by ear and save.
+- It is one compressor for the whole mix: it hears left and right added together.
+
+**The 1176 style and the LA-2A style** were checked against their manuals and mended in small ways:
+
+- 1176 style: 4 to 1 is exactly as it was (it is what your sounds use). 8, 12 and 20 now start a little
+  later and bend more sharply, as the original's buttons do, and all buttons in is about 16 to 1 (the manual:
+  "between 12 and 20"). Its Input and Output knobs are printed as the original's are: how far the knob is
+  turned down from full, infinity at the left, 24 at the top, 0 fully up.
+- LA-2A style: Limit now follows the curve table in the original's 1966 manual (a bend 10 dB wide, then all but
+  flat; it was 12 to 1 before), Compress has the same bend and then 3 to 1, and half of the reduction is gone
+  0.06 seconds after a note stops, as the manual says (it was a little quicker).
 
 ### SC HPF: a low cut on what a compressor listens to (4 December 2026)
 
@@ -508,6 +571,9 @@ LA-2A style) has a **Key** list under its controls: **Off**, or any other channe
   it is never ducked twice). A monitor that takes its sends "after its compressors" hears the
   ducking; one that takes them earlier does not. Rearranging the channel does not move it.
 - Key **Off** is the ordinary compressor in its ordinary place, exactly as before.
+- Since 28 December 2026 the compressor has an **Auto** switch (see "The compressors, made as the originals").
+  For ducking, leave it on **Manual**, where Attack and Release are yours to set; an act saved before that
+  day is on Manual already.
 - The compressor must be switched on for the key to do anything. If the key's channel is
   switched off the Mixer tab and the report say so.
 - The key is saved with the act (one line, `compkey=`, written only when there is one). The

@@ -1050,6 +1050,16 @@ compressor's Attack, Release, Knee and SC HPF (and its Key, which `blockItem` in
 bus compressor's Mix (its HPF stays on the face: the original module has one). The channel compressor's face has its
 original's Below/Above lamps (Above lit while the meter shows it turning down) and METER buttons. Looks only: no setting,
 order or file changed.
+**A knob printed as the original's is** (28 Dec 2026, the compressors made as the originals). A knob on a face may now say
+how the original's is drawn: `taper` (pairs of value and place round the dial, for a scale that is not even, such as the
+channel compressor's Compression with 4 at the top and infinity at the end), `stops` (a knob that clicks between a few
+values, such as the bus compressor's HPF), `dots` (a dot at each mark), `sweep` (how far the dial turns each side of
+straight up: 90 for a switch whose places run from 9 o'clock to 3 o'clock, as the bus compressor module's do), `say` (its
+own wording of the value) and, on a rotary switch, `order` (the places in the original's order when the choices were added
+to the list later) with `old` (choices drawn only while a saved mix still uses one). A control with `rests` is dimmed
+while another setting makes it do nothing (the channel compressor's Attack and Release while Auto is on). The channel
+compressor's meter is the unit's own decibel meter (`VU ('db')`). On a phone the bus compressor's six knobs sit two across
+and three down, as the module itself has them. Looks only: the same settings and orders.
 Since 28 Dec 2026 the pedals use the strip too: the green overdrive's Low, the round fuzz's Tone and Bias, the chorus's
 E.Level (and a Width, when it gains one: a setting the face leaves out lands on the strip by itself), the flanger's Mix, the
 acoustic body pedal's Level and Phase, and the spring reverb's Decay. Their faces now carry only the original's own knobs.

@@ -116,7 +116,14 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Time Constant** | The source enhancer's Time, as a stepped switch (A to F, fast to slow). |
 | **SC HPF** | On the strip under three compressors (peak limiter, levelling amplifier, channel compressor): their side-chain high-pass. Bass below it does not make it compress. Fully down is Off. |
 | **HPF** (bus compressor) | The same side-chain high-pass, on the bus compressor's face under its original's own word: that unit has it on its panel. |
-| **Below**, **Above** | The channel compressor's two lamps over Threshold: Above lights while it is turning the sound down. |
+| **Below**, **Above** | The channel compressor's two lamps under the word Threshold: Above lights while it is turning the sound down. |
+| **Auto**, **Manual** (the channel compressor's switch, under its face) | Auto: the original unit's own timing, which has no attack or release knob (it grabs faster the harder it is hit and lets go at 120 dB a second). Manual: the compressor of every build before, with Attack, Release and Knee. A mix saved before 28 Dec 2026 is on Manual. `docs/mixer.md`, "The compressors, made as the originals". |
+| **.01 to 3** round the channel compressor's Threshold | Volts, as the original's panel prints its threshold. The figure under the knob is the same threshold in dB. |
+| **∞** on the channel compressor's Compression | Infinity to 1: fully up it is a limiter. |
+| **Decibels** (the channel compressor's meter) | The original's meter on its GAIN CHANGE button: it rests at 0 and swings left by as many dB as the compressor is turning down. |
+| **∞, 48, 36 ... 0** round the 1176 style's Input and Output | As the original prints them: how many dB the knob is turned down from full. The figure under the knob is the gain. |
+| **HPF** on the Bus comp, **Off, 30, 60, 105, 125, 185** | Its SC HPF under the rack module's own name, with the module's six places in Hz. |
+| **AUTO** on the Bus comp's Release | The original's two-stage release: a short peak is let go at once, a long loud passage over about five seconds. |
 | **Meter: Input, Output, Gain Change** | The channel compressor's meter buttons as its panel has them. Ours always shows the gain change, so that one stays pressed. |
 | **Attack ms**, **Release s** | The bus compressor's stepped switches, in milliseconds and seconds. |
 | **LF**, **HF** | The Channel EQ's low and high bands. |
