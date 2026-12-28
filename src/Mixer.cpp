@@ -966,7 +966,8 @@ MixerSetup defaultMixerSetup()
     // "Instrument room" and "Spare (tape echo)", each with its own cuts: songs that name those still find the slot,
     // mixerEffectFromWords in SongBook.cpp.) What each holds to start with is only somewhere to start.
     s.fx[0] = { "FX 1", true, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
-    s.fx[0].effect.slots.push_back (slot ("plate", true, { { "reverb", 5.0f }, { "decay", 5.0f }, { "predelay", 30.0f }, { "tone", 6.0f }, { "lowcut", 20.0f } }));
+    // Since 28 Dec 2026 a fresh rig's first effect is the steel plate (the plate rebuilt as a real one). An act or song that names the old plate still loads it.
+    s.fx[0].effect.slots.push_back (slot ("steelplate", true, { { "reverb", 70.0f } }));
     s.fx[1] = { "FX 2", true, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
     // Since 28 Dec 2026 a fresh rig's two delays are the studio units that took the plain delays' places in the slots' list
     // (the dynamic digital delay and the three-head tape echo). An act or song that names the old ones still loads them.

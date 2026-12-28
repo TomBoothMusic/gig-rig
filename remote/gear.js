@@ -142,7 +142,7 @@ const knob = (p, value, change, o) =>
     dial.addEventListener ('pointerup', end);
     dial.addEventListener ('pointercancel', end);
 
-    const el = h ('div', { class: 'gk gk-size-' + size + (o.step ? ' gk-step' : '') + (o.cls ? ' ' + o.cls : '') }, h ('div', { class: 'gk-cap', text: o.name || p.label }), dial, val);
+    const el = h ('div', { class: 'gk gk-size-' + size + (o.step ? ' gk-step' : '') + (o.cls ? ' ' + o.cls : '') }, h ('div', { class: 'gk-cap', text: o.print || o.name || p.label }), dial, val);     // o.print: the word on the panel, where two knobs share one ("Gain")
     if (o.cap) el.style.setProperty ('--cap', o.cap);
 
     // The Adjust knob (ENC 6) and the arrow keys: 2% of the turn a click, 0.4% when fine; a rotary switch goes one choice a click.
@@ -306,6 +306,113 @@ const treadle = (p, value, change, o) =>
     const el = h ('div', { class: 'gtr' }, h ('div', { class: 'gk-cap', text: o.name || 'Toe' }), pad, val);
     return GR.adjustable (el, o.name || p.label, { text: () => valueText (p, v),
         step: (dir, fine) => { const nv = tidy (p, fromFrac (p, toFrac (p, v) + dir * (fine ? 0.004 : 0.02))); if (nv === v) return; v = nv; place(); change (v, false); GR.adjustDone (() => change (v, true)); } });
+};
+
+/** A reverb plate's time gauge: an upright window with the plate's own printed scale and a red needle, and a - and a +
+    button under it that move it a tenth of a second (the needle can be dragged too). The scale is not even, as on the
+    plate: SCALE_TG says how far down the window each time is printed. */
+const SCALE_TG = [[5.5, 0.085], [5, 0.2], [4, 0.445], [3, 0.55], [2, 0.63], [1, 0.76], [0.5, 0.93]];
+const tgDown = (v) =>
+{
+    for (let i = 1; i < SCALE_TG.length; ++i)
+        if (v >= SCALE_TG[i][0]) { const a = SCALE_TG[i - 1], b = SCALE_TG[i]; return a[1] + (b[1] - a[1]) * (a[0] - v) / (a[0] - b[0]); }
+    return SCALE_TG[SCALE_TG.length - 1][1];
+};
+const tgTime = (f) =>
+{
+    for (let i = 1; i < SCALE_TG.length; ++i)
+        if (f <= SCALE_TG[i][1]) { const a = SCALE_TG[i - 1], b = SCALE_TG[i]; return a[0] - (a[0] - b[0]) * clamp ((f - a[1]) / (b[1] - a[1]), 0, 1); }
+    return SCALE_TG[SCALE_TG.length - 1][0];
+};
+const timeGauge = (p, value, change, o) =>
+{
+    const tenth = (x) => Math.round (clamp (x, p.min, p.max) * 10) / 10;
+    let v = tenth (value);
+    const say = () => v.toFixed (1) + ' s';
+    const words = [['max.', 0.085], ['5', 0.2], ['sek.', 0.27], ['4', 0.445], ['3', 0.55], ['2', 0.63], ['1', 0.76], ['min.', 0.93]];
+    const lines = [0.085, 0.2, 0.36, 0.445, 0.5, 0.55, 0.59, 0.63, 0.68, 0.72, 0.76, 0.8, 0.84, 0.88, 0.93];
+    const scale = svg ('svg', { viewBox: '0 0 40 120', 'aria-hidden': 'true' },
+        lines.map ((f) => svg ('line', { x1: words.some ((w) => w[1] === f) ? 19 : 23, y1: 120 * f, x2: 34, y2: 120 * f })),
+        words.map ((w) => svgText ({ x: 11, y: 120 * w[1], class: /\./.test (w[0]) ? 'small' : '' }, w[0])));
+    const needle = h ('i', { class: 'gtg-needle' });
+    const val = h ('span', { class: 'gtg-val' });
+    const win = h ('div', { class: 'gtg-win', role: 'slider', tabindex: '0', 'aria-label': o.name || p.label }, scale, needle);
+    const place = () => { needle.style.top = (tgDown (v) * 100).toFixed (1) + '%'; val.textContent = say(); win.setAttribute ('aria-valuetext', say()); };
+    place();
+    let from = null;
+    win.addEventListener ('pointerdown', (ev) => { win.setPointerCapture (ev.pointerId); from = { y: ev.clientY, f: tgDown (v), moved: false }; GR.dragging++; ev.preventDefault(); });
+    win.addEventListener ('pointermove', (ev) =>
+    {
+        if (! from) return;
+        const d = ev.clientY - from.y;
+        if (! from.moved && Math.abs (d) < 4) return;
+        from.moved = true;
+        const nv = tenth (tgTime (from.f + d / Math.max (60, win.clientHeight)));
+        if (nv === v) return;
+        v = nv; place(); change (v, false);
+    });
+    const end = () => { if (! from) return; const moved = from.moved; from = null; if (GR.dragging > 0) GR.dragging--; if (moved) change (v, true); };
+    win.addEventListener ('pointerup', end);
+    win.addEventListener ('pointercancel', end);
+    const step = (dir, done) => { const nv = tenth (v + dir * 0.1); if (nv === v) return; v = nv; place(); change (v, done); };
+    const el = h ('div', { class: 'gtg' + (o.dim ? ' rest' : '') }, h ('i', { class: 'gtg-screw' }), win,
+        h ('div', { class: 'gtg-btns' },
+            h ('button', { class: 'gtg-b', 'aria-label': (o.name || p.label) + ' shorter', onclick: () => step (-1, true) }, h ('i', { text: '\u2212' })),
+            h ('button', { class: 'gtg-b', 'aria-label': (o.name || p.label) + ' longer', onclick: () => step (1, true) }, h ('i', { text: '+' }))), val);
+    return GR.adjustable (el, o.name || p.label, { text: say, step: (dir) => { step (dir, false); GR.adjustDone (() => change (v, true)); } });
+};
+
+/** A pointer knob under its letters (a plate's Plate Select): it leans to the letter picked. A touch on a letter picks it, a
+    touch on the knob goes to the next, and a finger slid across it moves it. */
+const pointerSwitch = (p, value, change, o) =>
+{
+    const n = p.choices.length;
+    let v = clamp (Math.round (value), 0, n - 1);
+    const knob_ = h ('i', { class: 'gps-knob' });
+    const well = h ('div', { class: 'gps-well', role: 'slider', tabindex: '0', 'aria-label': o.name || p.label }, knob_);
+    const place = () => { knob_.style.setProperty ('--lean', n > 1 ? (v / (n - 1) * 2 - 1).toFixed (3) : '0'); well.setAttribute ('aria-valuetext', p.choices[v] || ''); };
+    const pick = (i, done) => { i = clamp (i, 0, n - 1); if (i === v) { if (done) change (v, true); return; } v = i; place(); change (v, done); };
+    place();
+    let from = null;
+    const at = (ev) => { const r = well.getBoundingClientRect(); return Math.floor ((ev.clientX - r.left) / r.width * n); };
+    well.addEventListener ('pointerdown', (ev) => { well.setPointerCapture (ev.pointerId); from = { x: ev.clientX, moved: false }; GR.dragging++; ev.preventDefault(); });
+    well.addEventListener ('pointermove', (ev) => { if (! from) return; if (! from.moved && Math.abs (ev.clientX - from.x) < 6) return; from.moved = true; pick (at (ev), false); });
+    const end = () =>
+    {
+        if (! from) return;
+        const moved = from.moved; from = null;
+        if (GR.dragging > 0) GR.dragging--;
+        if (moved) change (v, true); else pick ((v + 1) % n, true);
+    };
+    well.addEventListener ('pointerup', end);
+    well.addEventListener ('pointercancel', end);
+    const el = h ('div', { class: 'gps' },
+        h ('div', { class: 'gps-marks' }, p.choices.map ((c, i) => h ('button', { class: 'gps-mark', 'aria-label': (o.name || p.label) + ' ' + c, onclick: () => pick (i, true) }, h ('span', { text: c }), h ('i')))), well);
+    return GR.adjustable (el, o.name || p.label, { text: () => p.choices[v] || '', step: (dir) => pick (v + dir, true) });
+};
+
+/** A slider lying on its side that clicks from one choice to the next, each printed under its place (a plate's Input Filter).
+    o.red (i): true for the places printed in red. */
+const stepSlide = (p, value, change, o) =>
+{
+    const n = p.choices.length, short = o.short || ((c) => c);
+    let v = clamp (Math.round (value), 0, n - 1);
+    const cap = h ('i', { class: 'ghs-cap' });
+    const place = () => { cap.style.left = ((v + 0.5) / n * 100).toFixed (2) + '%'; track.setAttribute ('aria-valuetext', p.choices[v] || ''); };
+    const pick = (i, done) => { i = clamp (i, 0, n - 1); if (i === v) { if (done) change (v, true); return; } v = i; place(); change (v, done); };
+    const track = h ('div', { class: 'ghs-track', role: 'slider', tabindex: '0', 'aria-label': o.name || p.label }, h ('i', { class: 'ghs-line' }), cap);
+    const marks = h ('div', { class: 'ghs-marks' }, p.choices.map ((c, i) =>
+        h ('button', { class: 'ghs-mark' + (o.red && o.red (i) ? ' red' : ''), onclick: () => pick (i, true) }, h ('i'), h ('span', { text: short (c) }))));
+    place();
+    let down = false;
+    const at = (ev) => { const r = track.getBoundingClientRect(); return Math.floor ((ev.clientX - r.left) / r.width * n); };
+    track.addEventListener ('pointerdown', (ev) => { track.setPointerCapture (ev.pointerId); down = true; GR.dragging++; pick (at (ev), false); ev.preventDefault(); });
+    track.addEventListener ('pointermove', (ev) => { if (down) pick (at (ev), false); });
+    const end = () => { if (! down) return; down = false; if (GR.dragging > 0) GR.dragging--; change (v, true); };
+    track.addEventListener ('pointerup', end);
+    track.addEventListener ('pointercancel', end);
+    const el = h ('div', { class: 'ghs' }, track, marks);
+    return GR.adjustable (el, o.name || p.label, { text: () => p.choices[v] || '', step: (dir) => pick (v + dir, true) });
 };
 
 // ---------------------------------------------------------------- the VU meter
@@ -520,6 +627,11 @@ const GAUGE = (id, words, marks) => ({ gauge: id, words, marks });
 const X = (cls, text) => ({ deco: cls, text });
 const TITLE = { title: true }, LED = { led: true }, REEL = { reel: true };
 const NAME = { title: true, part: 'name' }, BRAND = { title: true, part: 'brand' };   // the name and the maker's line, when the gear prints them apart
+// The steel plate's figures as its panel prints them: a decimal comma, "2 kHz", "0 dB".
+const COMMA = (t) => String (t).replace ('.', ',');
+const PLATEHZ = (x) => x >= 1000 ? COMMA ((x / 1000).toFixed (x >= 10000 ? 1 : 2).replace (/\.?0+$/, '')) + ' kHz' : Math.round (x) + ' Hz';
+const PLATEDB = (x) => Math.abs (x) < 0.05 ? '0 dB' : (x > 0 ? '+' : '\u2212') + COMMA (Math.abs (x).toFixed (1)) + ' dB';
+const NAMEB = { title: true, part: 'b' }, SUBLINE = { title: true, part: 'sub' };     // the name with no small line under it, and that small line alone
 const SCALE = (top, steps) => Array.from ({ length: steps + 1 }, (x, i) => ({ f: i / steps, t: String (Math.round (top * i / steps)) }));   // a printed scale that is not the setting's own units
 const SL = (id, n, more) => K (id, 'S', n, Object.assign ({ w: 'slider' }, more || {}));
 // The classic reverb's Chorus A (its ninth program, Tom 28 Dec 2026): as on the unit, Bass, Mid, Cross and Treble each become the level
@@ -678,6 +790,33 @@ const FACES =
                     COL (NAME, BRAND, PWR ('bat')),
                     BOX ('sect', X ('sec', 'Equalizer'), K ('tone', 'S', 'Tone', { marks: SCALE (10, 2) })),
                     COL (VU ('cream', 'LEVEL', { rest: true }), BOX ('sect', X ('sec', 'Blend'), ROW (K ('predelay', 'S', 'Pre Delay', { marks: [0, 150] }), K ('reverb', 'S', 'Mix', { marks: SCALE (100, 1) }))))]] },
+    // The steel plate reverb (28 Dec 2026): the plug-in copy's panel, part for part, from Tom's photo of it. Plate Select, three
+    // time gauges with their - and + buttons, the Input Filter's slider, Stereo, the name with its red badge, lamp and switch,
+    // Mod, the Equalizer with its Out / In switch and shelf signs, the meter and Blend. Each knob's figure is printed over it,
+    // where the panel prints the figure at twelve o'clock. Nothing on it is ours, so there is no strip under it.
+    steelplate: { kind: 'rack', cls: 'f-steel', knob: 'black', title: 'PLATE', sub: 'steel plate reverb', m: { k: 'rack', n: ['timeb', 'width', 'predelay', 'reverb'], win: 'vu' },
+             lay: [[COL (BOX ('sect', X ('sec', 'Plate Select'), K ('plate', 'M', 'Plate Select', { w: 'pointer' })),
+                         X ('fuse', '100\u00f7130V \u223c 0,5A\n190\u00f7260V \u223c 0,25A')),
+                    COL (BOX ('sect', X ('sec', 'Reverberation Time'),
+                              ROW (K ('timea', 'S', 'Time A', { w: 'tgauge', dim: (val) => Math.round (val ('plate')) !== 0 }),
+                                   K ('timeb', 'S', 'Time B', { w: 'tgauge', dim: (val) => Math.round (val ('plate')) !== 1 }),
+                                   K ('timec', 'S', 'Time C', { w: 'tgauge', dim: (val) => Math.round (val ('plate')) !== 2 }))),
+                         BOX ('sect', ROW (X ('sec red', '12 dB'), X ('sec', 'Input Filter'), X ('sec thin', '80 Hz')),
+                              K ('filter', 'S', 'Input Filter', { w: 'hslide', red: (i) => i >= 1 && i <= 6, short: (c) => c === 'Off' ? 'OFF' : c.replace ('-', '\u2212') }))),
+                    BOX ('sect', X ('sec', 'Stereo'), K ('width', 'S', 'Width', { marks: [0, 100], say: (x) => Math.round (x) + ' %' }), X ('rule'),
+                         K ('balance', 'S', 'Balance', { marks: [{ f: 0, t: 'L' }, { f: 1, t: 'R' }], say: (x) => Math.abs (x) < 0.5 ? 'C' : (x < 0 ? 'L ' : 'R ') + Math.round (Math.abs (x)) })),
+                    COL (NAMEB, BRAND, X ('lines', 'Nachhallplatte\nPlate Reverb'), PWR ('bat'), SUBLINE),
+                    BOX ('sect', X ('sec', 'Mod'), K ('rate', 'S', 'Rate', { marks: [{ f: 0, t: '0,01' }, { f: 1, t: '1' }], say: (x) => COMMA (Number (x).toFixed (2).replace (/0$/, '')) + ' Hz' }), X ('rule'),
+                         K ('depth', 'S', 'Depth', { marks: [0, 10], say: (x) => COMMA (Number (x).toFixed (1).replace (/\.0$/, '')) + ' c' })),
+                    BOX ('sect', X ('sec', 'Equalizer'), K ('eq', 'S', 'Equalizer', { w: 'bat', ends: ['Out', 'In'] }),
+                         ROW (COL (X ('shelf lo'), K ('lofreq', 'S', 'LF', { cls: 'nocap', marks: [{ f: 0, t: '20' }, { f: 1, t: '2k' }], say: PLATEHZ }), X ('rule'),
+                                   K ('logain', 'S', 'LF Gain', { print: 'Gain', marks: [{ f: 0, t: '\u221212' }, { f: 1, t: '+12' }], say: PLATEDB })),
+                              X ('upright'),
+                              COL (X ('shelf hi'), K ('hifreq', 'S', 'HF', { cls: 'nocap', marks: [{ f: 0, t: '0,2' }, { f: 1, t: '20' }], say: PLATEHZ }), X ('rule'),
+                                   K ('higain', 'S', 'HF Gain', { print: 'Gain', marks: [{ f: 0, t: '\u221212' }, { f: 1, t: '+12' }], say: PLATEDB })))),
+                    COL (VU ('cream', ' ', { rest: true }),
+                         BOX ('sect', X ('sec', 'Blend'), ROW (K ('predelay', 'S', 'Pre Delay', { marks: [0, 250], say: (x) => Math.round (x) + ' ms' }), X ('upright'),
+                                                               COL (X ('wetsolo', 'Wet Solo'), K ('reverb', 'S', 'Mix', { marks: [0, { f: 1.1, t: '%' }, 100], say: (x) => Math.round (x) + ' %' })))))]] },
     // The simple room reverb (25 Nov 2026). It wore the classic remote's look until the classic digital reverb was built (27 Dec 2026);
     // now a plain dark unit, so the cream remote belongs to the classic one.
     room: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'ROOM', sub: 'simple reverb', m: { k: 'rack', n: ['decay', 'reverb'], win: 'lcd' },
@@ -1034,7 +1173,7 @@ const buildFace = (key, block, o, type, f) =>
         const p = P[spec.id];
         if (! p) return null;
         const w = widgetFor (p, spec), opts = { name: spec.n === '' ? ' ' : (spec.n || p.label), size: spec.s || 'M', style: spec.style || f.knob, marks: spec.marks, cls: spec.cls, ends: spec.ends, short: spec.short,
-                                                show: spec.show, col: spec.col, cap: spec.cap, pick: spec.pick, ring: spec.ring };
+                                                show: spec.show, col: spec.col, cap: spec.cap, pick: spec.pick, ring: spec.ring, red: spec.red, say: spec.say, print: spec.print, dim: spec.dim ? spec.dim (val) : false };
         if (spec.alt && spec.alt.when (val)) { opts.name = spec.alt.n; opts.textOf = spec.alt.text; }
         if (w === 'btns' && p.choices)   return buttons (p, val (p.id), set (p.id), opts);
         if (w === 'rot' && p.choices)    return rotary (p, val (p.id), set (p.id), opts);
@@ -1044,6 +1183,9 @@ const buildFace = (key, block, o, type, f) =>
         if (w === 'foot')                return footSwitch (p, val (p.id), set (p.id), opts);
         if (w === 'slider')              return slider (p, val (p.id), set (p.id), opts);
         if (w === 'treadle')             return treadle (p, val (p.id), set (p.id), opts);
+        if (w === 'tgauge')              return timeGauge (p, val (p.id), set (p.id), opts);
+        if (w === 'pointer' && p.choices) return pointerSwitch (p, val (p.id), set (p.id), opts);
+        if (w === 'hslide' && p.choices) return stepSlide (p, val (p.id), set (p.id), opts);
         return knob (p, val (p.id), set (p.id), opts);
     };
 
@@ -1057,8 +1199,9 @@ const buildFace = (key, block, o, type, f) =>
     {
         if (! part && placed.brand) part = 'name';          // the maker's line already has its own place
         if (part === 'brand') return W.brand ? h ('div', { class: 'gf-words own brand-only' }, h ('em', { text: W.brand })) : null;
+        if (part === 'sub') return W.sub ? h ('div', { class: 'gf-words sub-only' + (W.own ? ' own' : '') }, h ('small', { text: W.sub })) : null;      // the small line where the gear prints it apart from its name
         return h ('div', { class: 'gf-words' + (W.own ? ' own' : '') + (cls ? ' ' + cls : '') },
-            W.brand && part !== 'name' ? h ('em', { text: W.brand }) : null, nameEl(), W.sub ? h ('small', { text: W.sub }) : null);
+            W.brand && part !== 'name' && part !== 'b' ? h ('em', { text: W.brand }) : null, nameEl(), W.sub && part !== 'b' ? h ('small', { text: W.sub }) : null);
     };
     const lamp = () => h ('i', { class: 'gf-led' + (f.lamp ? ' ' + f.lamp : '') + (on ? ' lit' : '') });
 

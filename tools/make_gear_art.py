@@ -360,7 +360,7 @@ p.foot(65, 86, 13)
 
 p = picture("analogdelay", 130, 130, "Analog delay: dark green, four black knobs, blue lamp, metal switch")
 p.box(0, 0, 130, 130, 10, 0x1f5a35)
-for k in range(24):     # its sparkle
+for k in range(8):      # its sparkle (24 dots until 28 Dec 2026: thinned to make room for the steel plate's picture)
     p.circle(12 + (k * 37) % 106, 60 + (k * 23) % 60, 1.1, 0x5fae7a, a=140)
 for i, ang in enumerate((-50, -10, 20, 50)):
     p.knob(22 + i * 29, 28, 10.5, BLACK, ang)
@@ -387,8 +387,8 @@ p.lamp(160, 66, 2.4)
 
 amp("spring", "Spring reverb: a brown cabinet, three cream knobs, wheat cloth", 0x6b4a2c, 0x4a3420, 0xd8c48c, CREAM, knobs=3, cloth_lines=0x8a6f3a)
 
-p = picture("plate", 190, 80, "Plate reverb: a cream unit with an orange edge, two knobs and a meter")
-p.rack(190, 80, 0xc8742c)
+p = picture("plate", 190, 80, "Plate reverb (the simple one): a cream unit with an orange edge, two knobs and a meter")
+p.box(0, 0, 190, 80, 4, 0xc8742c)       # (rack ears until 28 Dec 2026: thinned to make room for the steel plate's picture)
 p.rect(20, 6, 150, 68, 3, 0xeee9dc)
 p.knob(48, 40, 12, BLACK, -30)
 p.knob(84, 40, 12, BLACK, 30)
@@ -662,6 +662,22 @@ for i, ang in enumerate((-40, 0, -70, 20, -120)):
     p.knob(20 + i * 32.5, 28, 9.5, BLACK, ang)
 p.lamp(150, 66, 3.0)
 p.foot(40, 92, 12)
+
+p = picture("steelplate", 200, 76, "Steel plate reverb: a cream panel in a wooden frame, three time gauges with red needles, a red lamp, a meter")
+p.rect(0, 0, 200, 76, 3, 0x9a5827)
+p.rect(5, 5, 190, 66, 2, 0xe6e3d8)
+for i, at in enumerate((0.45, 0.6, 0.3)):
+    x = 22 + i * 26
+    p.rect(x, 11, 22, 46, 3, 0x17181a)
+    p.rect(x + 5, 16, 12, 30, 1, 0xefe6c4)
+    p.line(x + 9, 46 - 30 * at, x + 17, 46 - 30 * at, 2.2, 0xd3261a)
+p.knob(112, 52, 6.5, BLACK, -30)
+p.lamp(112, 28, 3.4)
+p.rect(136, 11, 50, 34, 3, 0x8d8a7e)
+p.rect(139, 14, 44, 28, 2, 0xf6e7b8, when=LIT)
+p.rect(139, 14, 44, 28, 2, 0x8f8566, when=UNLIT)
+p.line(161, 43, 150, 20, 1.6, 0x111111)
+
 
 def main():
     ids = [p.id for p in PICTURES]

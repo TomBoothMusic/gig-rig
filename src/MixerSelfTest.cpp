@@ -189,6 +189,9 @@ namespace
         return s;
     }
 
+    /** The top of an effect's Mix and of its Width: the steel plate's run 0 to 100 as its panel prints them, every other's 0 to 10. */
+    float topOf (const juce::String& type)   { return type == "steelplate" ? 100.0f : 10.0f; }
+
     /** A song with the vocal on track 1 (switch 1) and the acoustic and the electric together on track 2 (switch 2). */
     SongSetup mixerSong()
     {
@@ -702,7 +705,7 @@ void runMixerSelfTest (const Check& check)
             s.channel[0].fxDb[0] = 0.0f;
             s.channel[0].faderDb = 0.0f;
             s.fx[0].on = true;
-            s.fx[0].effect.slots = { { type, true, { { "mix", 100.0f }, { "reverb", 10.0f } }, {} } };
+            s.fx[0].effect.slots = { { type, true, { { "mix", 100.0f }, { "reverb", topOf (type) } }, {} } };
             s.fx[0].returnDb = mixOffDb;
             s.fx[0].monDb = { 0.0f, mixOffDb };
             b.engine.mixer().setAll (s);
@@ -726,7 +729,7 @@ void runMixerSelfTest (const Check& check)
         // hears the hall reverb and the studio delay different on its two sides; an output that is one signal plays exactly what
         // it played with Width at 0, to the last sample; the two sides of the stereo output together are still the mono effect.
         // Since 27 Dec 2026 the plate, room and the three older delays have Width too; the spring stays mono.
-        const std::vector<const char*> wideTypes { "hall", "studiodelay", "plate", "room", "digitaldelay", "tapedelay", "analogdelay", "chorus" };
+        const std::vector<const char*> wideTypes { "hall", "studiodelay", "plate", "room", "digitaldelay", "tapedelay", "analogdelay", "chorus", "steelplate" };
         {
             juce::StringArray wrong;
             juce::String said;
@@ -741,13 +744,14 @@ void runMixerSelfTest (const Check& check)
                     s.channel[0].fxDb[0] = 0.0f;
                     s.channel[0].faderDb = 0.0f;       // the sends are after the fader
                     s.fx[0].on = true;
-                    s.fx[0].effect.slots = { { type, true, { { "mix", 100.0f }, { "reverb", 10.0f }, { "follow", 0.0f }, { "time", 120.0f }, { "feedback", 60.0f }, { "width", width } }, {} } };
+                    s.fx[0].effect.slots = { { type, true, { { "mix", 100.0f }, { "reverb", topOf (type) }, { "follow", 0.0f }, { "time", 120.0f }, { "feedback", 60.0f }, { "width", width * topOf (type) / 10.0f } }, {} } };
                     s.fx[0].returnDb = 0.0f;
                     s.fx[0].monDb = { 0.0f, mixOffDb };
                     s.output[0].mono = mainMono;
                     s.output[1].mono = true;
                     b.engine.mixer().setAll (s);
                     b.engine.mixer().setOn (true);
+                    b.run (0.3);        // in silence, so the effect a fresh rig starts with (the steel plate, wide) has heard nothing when it gives way to this one
                     b.source = [&b] (int socket, juce::int64 t) { return socket == vocalSocket && (t / 9600) % 3 == 0 ? tone (330.0, 0.2, t, b.rate) : 0.0f; };
                     b.run (2.0);
                     return std::array<std::vector<float>, 3> { b.last (4, 1.5), b.last (5, 1.5), b.last (2, 1.5) };       // the main mix leaves on returns 5 and 6, monitor 1 on return 3
@@ -765,7 +769,8 @@ void runMixerSelfTest (const Check& check)
                 const bool ok = narrow[0] == narrow[1] && loud > 0.01 && apart > 0.01 && sumGap < 2.0e-6
                                 && wide[2] == narrow[2] && wideMono[0] == narrow[0] && wideMono[1] == narrow[1];
                 if (! ok)
-                    wrong.add (type);
+                    wrong.add (juce::String (type) + (narrow[0] == narrow[1] ? "" : " [sides differ at Width 0]") + (wide[2] == narrow[2] ? "" : " [the wedge changed]")
+                               + (wideMono[0] == narrow[0] && wideMono[1] == narrow[1] ? "" : " [the mono main mix changed]"));
                 said << (said.isEmpty() ? "" : "; ") << type << ": the sides differ by up to " << juce::String (apart, 3) << " with the main mix peaking at " << juce::String (loud, 3)
                      << ", and together are within " << juce::String (sumGap * 1.0e6, 2) << " millionths of full level of the mono effect";
             }
@@ -793,7 +798,7 @@ void runMixerSelfTest (const Check& check)
                     s.channel[0].faderDb = 0.0f;
                     s.channel[0].recDb = mixOffDb;     // only the effect in the recording mix
                     s.fx[0].on = true;
-                    s.fx[0].effect.slots = { { type, true, { { "mix", 100.0f }, { "reverb", 10.0f }, { "follow", 0.0f }, { "time", 120.0f }, { "feedback", 60.0f }, { "width", width } }, {} } };
+                    s.fx[0].effect.slots = { { type, true, { { "mix", 100.0f }, { "reverb", topOf (type) }, { "follow", 0.0f }, { "time", 120.0f }, { "feedback", 60.0f }, { "width", width * topOf (type) / 10.0f } }, {} } };
                     s.fx[0].returnDb = 0.0f;
                     s.output[0].mono = true;
                     b.engine.mixer().setAll (s);
@@ -1352,6 +1357,15 @@ void runMixerSelfTest (const Check& check)
             sprung.loadStateText ("[fx 1]\nname=Old spring\non=1\n[fx 1 effect]\n" + juce::String (fx::ChainModel { { { "spring", true, { { "reverb", 7.0f } }, {} } } }.toText()));
             const bool springLoads = sprung.setup().fx[0].effect.slots.size() == 1 && sprung.setup().fx[0].effect.slots[0].type == "spring"
                                        && sprung.setup().fx[0].effect.slots[0].param ("reverb", 0.0f) == 7.0f;
+            // The first, simple plate (28 Dec 2026, when the steel plate took its place on the list): the same, with every setting it was saved with.
+            Mixer plated;
+            plated.loadStateText ("[fx 1]\nname=Vocal plate\non=1\n[fx 1 effect]\n" + juce::String (fx::ChainModel { { { "plate", true, { { "reverb", 4.0f }, { "decay", 6.5f }, { "tone", 3.0f } }, {} } } }.toText()));
+            const auto& oldPlate = plated.setup().fx[0].effect.slots;
+            const bool plateLoads = oldPlate.size() == 1 && oldPlate[0].type == "plate" && oldPlate[0].param ("reverb", 0.0f) == 4.0f && oldPlate[0].param ("decay", 0.0f) == 6.5f && oldPlate[0].param ("tone", 0.0f) == 3.0f
+                                      && mixerFxGroup ("plate") == "Kept" && has ("steelplate") && mixerFxGroup ("steelplate") == "Reverb"
+                                      && ! fresh.fx[0].effect.slots.empty() && fresh.fx[0].effect.slots[0].type == "steelplate";
+            check (plateLoads, "effect slots: the first, simple plate is not offered now the steel plate is, an act saved with it in a slot still loads with it and its settings, and a fresh rig's FX 1 is the steel plate");
+
             check (wrong == 0 && reverbs >= 3 && delays >= 4 && reverbs + delays + mods + kept == (int) mixerFxChoices().size() && reverbsFirst && mixerFxGroup ("klon").isEmpty()
                      && has ("plate") && has ("room") && has ("hall") && has ("digitaldelay") && has ("tapedelay") && has ("analogdelay") && has ("studiodelay")
                      && has ("chorus") && mixerFxGroup ("chorus") == "Mod" && has ("spring") && mixerFxGroup ("spring") == "Kept" && springLoads,

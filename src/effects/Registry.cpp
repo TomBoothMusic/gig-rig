@@ -29,6 +29,7 @@
 #include "room/RoomReverb.h"
 #include "hall/HallReverb.h"
 #include "classicverb/ClassicReverb.h"
+#include "steelplate/SteelPlate.h"
 #include "studiodelay/StudioDelay.h"
 #include "dyndelay/DynDelay.h"
 #include "tapeecho/TapeEcho.h"
@@ -59,6 +60,7 @@ void chordBassChecks (const Check&);
 void noiseSnareChecks (const Check&);
 void hallChecks (const Check&);
 void classicReverbChecks (const Check&);
+void steelPlateChecks (const Check&);
 void dynDelayChecks (const Check&);
 void studioDelayChecks (const Check&);
 void fuzzChecks (const Check&);
@@ -136,8 +138,8 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<Flanger>(); }, [] (const Check& c) { sweepChecks ("flanger", c); } },
         { "univibe",      "Uni-Vibe",              "Modulation", "The swirling, throbbing phase sound of a Uni-Vibe (rotary-speaker style), with its lopsided lamp pulse. Chorus or Vibrato.",
           [] { return std::make_unique<UniVibe>(); }, [] (const Check& c) { sweepChecks ("univibe", c); } },
-        { "plate",        "Plate reverb",          "Time", "Bright, smooth studio plate for the voice. A simple one to try now; its home will be the mixer.",
-          [] { return std::make_unique<PlateReverb>(); }, [] (const Check& c) { reverbChecks ("plate", c); }, "Reverb" },
+        { "plate",        "Plate reverb (simple)", "Time", "The first, simple plate: bright and smooth, and light on the processor. The steel plate reverb is the real one.",
+          [] { return std::make_unique<PlateReverb>(); }, [] (const Check& c) { reverbChecks ("plate", c); }, "Kept" },        // off the slots' list since the steel plate (28 Dec 2026); still loads, and still the in-ears' own reverb
         { "room",         "Room reverb",           "Time", "Small room, room or hall around an acoustic guitar or a voice. A simple one to try now; its home will be the mixer.",
           [] { return std::make_unique<RoomReverb>(); }, [] (const Check& c) { reverbChecks ("room", c); }, "Reverb" },
         { "peq",          "Channel EQ",            "Utility", "Mixer-style EQ: low cut, high cut, low and high shelves and two sweepable mid bands. For the acoustic's boost-and-EQ sounds and the voice.",
@@ -178,6 +180,9 @@ const std::vector<EffectType>& effectTypes()
         // The classic digital reverb (Tom's idea, 27 Dec 2026): the 1978 studio unit's programs and split decay, for the mixer and any chain.
         { "classicverb", "Classic digital reverb", "Time", "The classic late-70s studio digital reverb: eight programs (halls, plates, chamber, room), Bass and Mid decay split at Xover, Treble decay, Depth, Diff, Mod. Vintage: the old machine's grit. Freeze holds the tail for big guitar washes.",
           [] { return std::make_unique<ClassicReverb>(); }, classicReverbChecks, "Reverb" },
+        // The plate reverb rebuilt as a real plate (Tom, 28 Dec 2026): the studio steel plate of the late 1950s, its start worked out from the sheet's physics.
+        { "steelplate",  "Steel plate reverb", "Time", "The studio reverb plate: a two-metre sheet of steel, a driver and two pickups, its start worked out from the sheet's own physics and its decay from a real plate's. Three plates, each with its own Reverberation Time; Input Filter, Width, Mod and a two-band Equalizer. Best in the mixer.",
+          [] { return std::make_unique<SteelPlate>(); }, steelPlateChecks, "Reverb" },
         // The delays from Tom's table (28 Dec 2026): each a copy of one well-known unit, with that unit's own control names.
         { "dyndelay",    "Dynamic digital delay", "Time", "The studio rack delay of the 1980s: a clean echo that ducks under the playing and comes up in the gaps, pans from side to side, and sweeps into chorus and flanger. Mixer or guitar chain.",
           [] { return std::make_unique<DynDelay>(); }, dynDelayChecks, "Delay" },

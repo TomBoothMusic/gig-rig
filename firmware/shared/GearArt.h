@@ -682,22 +682,6 @@ static const Shape shapes24[] = {
     { 1, 0, 140, 0x5fae7a, { 91.f, 115.f, 1.1f, 0.f, 0.f } },
     { 1, 0, 140, 0x5fae7a, { 22.f, 78.f, 1.1f, 0.f, 0.f } },
     { 1, 0, 140, 0x5fae7a, { 59.f, 101.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 96.f, 64.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 27.f, 87.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 64.f, 110.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 101.f, 73.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 32.f, 96.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 69.f, 119.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 106.f, 82.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 37.f, 105.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 74.f, 68.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 111.f, 91.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 42.f, 114.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 79.f, 77.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 116.f, 100.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 47.f, 63.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 84.f, 86.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 15.f, 109.f, 1.1f, 0.f, 0.f } },
     { 1, 0, 255, 0x0b0c0d, { 22.f, 28.f, 12.1f, 0.f, 0.f } },
     { 1, 0, 255, 0x141416, { 22.f, 28.f, 10.5f, 0.f, 0.f } },
     { 2, 0, 255, 0xf4f4f1, { 20.39f, 26.65f, 15.4f, 22.47f, 1.89f } },
@@ -837,16 +821,10 @@ static const Shape shapes27[] = {
     { 2, 0, 60, 0x8a6f3a, { 14.f, 100.5f, 142.f, 100.5f, 1.2f } },
     { 2, 0, 60, 0x8a6f3a, { 14.f, 109.f, 142.f, 109.f, 1.2f } },
 };
-// 28: plate, Plate reverb: a cream unit with an orange edge, two knobs and a meter
+// 28: plate, Plate reverb (the simple one): a cream unit with an orange edge, two knobs and a meter
 static const Shape shapes28[] = {
     { 0, 0, 255, 0x0b0c0d, { 0.f, 0.f, 190.f, 80.f, 4.f } },
-    { 0, 0, 255, 0xc3c9cf, { 2.f, 2.f, 14.f, 76.f, 2.f } },
-    { 0, 0, 255, 0xc3c9cf, { 174.f, 2.f, 14.f, 76.f, 2.f } },
-    { 0, 0, 255, 0x0b0c0d, { 5.5f, 11.f, 7.f, 4.f, 2.f } },
-    { 0, 0, 255, 0x0b0c0d, { 5.5f, 65.f, 7.f, 4.f, 2.f } },
-    { 0, 0, 255, 0x0b0c0d, { 177.5f, 11.f, 7.f, 4.f, 2.f } },
-    { 0, 0, 255, 0x0b0c0d, { 177.5f, 65.f, 7.f, 4.f, 2.f } },
-    { 0, 0, 255, 0xc8742c, { 17.f, 2.f, 156.f, 76.f, 2.f } },
+    { 0, 0, 255, 0xc8742c, { 2.5f, 2.5f, 185.f, 75.f, 2.f } },
     { 0, 0, 255, 0xeee9dc, { 20.f, 6.f, 150.f, 68.f, 3.f } },
     { 1, 0, 255, 0x0b0c0d, { 48.f, 40.f, 13.6f, 0.f, 0.f } },
     { 1, 0, 255, 0x141416, { 48.f, 40.f, 12.f, 0.f, 0.f } },
@@ -1730,8 +1708,33 @@ static const Shape shapes58[] = {
     { 1, 0, 255, 0xc3c9cf, { 40.f, 91.4f, 9.84f, 0.f, 0.f } },
     { 1, 0, 200, 0xe9edf0, { 37.6f, 88.64f, 4.08f, 0.f, 0.f } },
 };
+// 59: steelplate, Steel plate reverb: a cream panel in a wooden frame, three time gauges with red needles, a red lamp, a meter
+static const Shape shapes59[] = {
+    { 0, 0, 255, 0x9a5827, { 0.f, 0.f, 200.f, 76.f, 3.f } },
+    { 0, 0, 255, 0xe6e3d8, { 5.f, 5.f, 190.f, 66.f, 2.f } },
+    { 0, 0, 255, 0x17181a, { 22.f, 11.f, 22.f, 46.f, 3.f } },
+    { 0, 0, 255, 0xefe6c4, { 27.f, 16.f, 12.f, 30.f, 1.f } },
+    { 2, 0, 255, 0xd3261a, { 31.f, 32.5f, 39.f, 32.5f, 2.2f } },
+    { 0, 0, 255, 0x17181a, { 48.f, 11.f, 22.f, 46.f, 3.f } },
+    { 0, 0, 255, 0xefe6c4, { 53.f, 16.f, 12.f, 30.f, 1.f } },
+    { 2, 0, 255, 0xd3261a, { 57.f, 28.f, 65.f, 28.f, 2.2f } },
+    { 0, 0, 255, 0x17181a, { 74.f, 11.f, 22.f, 46.f, 3.f } },
+    { 0, 0, 255, 0xefe6c4, { 79.f, 16.f, 12.f, 30.f, 1.f } },
+    { 2, 0, 255, 0xd3261a, { 83.f, 37.f, 91.f, 37.f, 2.2f } },
+    { 1, 0, 255, 0x0b0c0d, { 112.f, 52.f, 8.1f, 0.f, 0.f } },
+    { 1, 0, 255, 0x141416, { 112.f, 52.f, 6.5f, 0.f, 0.f } },
+    { 2, 0, 255, 0xf4f4f1, { 111.35f, 50.87f, 109.33f, 47.38f, 1.8f } },
+    { 1, 1, 70, 0xff3b30, { 112.f, 28.f, 7.48f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 112.f, 28.f, 4.2f, 0.f, 0.f } },
+    { 1, 1, 255, 0xff3b30, { 112.f, 28.f, 3.4f, 0.f, 0.f } },
+    { 1, 2, 255, 0x47110d, { 112.f, 28.f, 3.4f, 0.f, 0.f } },
+    { 0, 0, 255, 0x8d8a7e, { 136.f, 11.f, 50.f, 34.f, 3.f } },
+    { 0, 1, 255, 0xf6e7b8, { 139.f, 14.f, 44.f, 28.f, 2.f } },
+    { 0, 2, 255, 0x8f8566, { 139.f, 14.f, 44.f, 28.f, 2.f } },
+    { 2, 0, 255, 0x111111, { 161.f, 43.f, 150.f, 20.f, 1.6f } },
+};
 
-constexpr int numPictures = 59;
+constexpr int numPictures = 60;
 static const Picture pictures[numPictures] = {
     { "ts", 110.f, 150.f, shapes0, 17 },
     { "bd", 100.f, 150.f, shapes1, 25 },
@@ -1757,11 +1760,11 @@ static const Picture pictures[numPictures] = {
     { "tremolo", 100.f, 150.f, shapes21, 25 },
     { "flanger", 100.f, 150.f, shapes22, 30 },
     { "univibe", 130.f, 118.f, shapes23, 20 },
-    { "analogdelay", 130.f, 130.f, shapes24, 46 },
+    { "analogdelay", 130.f, 130.f, shapes24, 30 },
     { "digitaldelay", 170.f, 112.f, shapes25, 55 },
     { "tapedelay", 180.f, 84.f, shapes26, 29 },
     { "spring", 156.f, 126.f, shapes27, 25 },
-    { "plate", 190.f, 80.f, shapes28, 25 },
+    { "plate", 190.f, 80.f, shapes28, 19 },
     { "room", 180.f, 90.f, shapes29, 22 },
     { "ir", 190.f, 80.f, shapes30, 25 },
     { "limiter", 190.f, 80.f, shapes31, 30 },
@@ -1792,6 +1795,7 @@ static const Picture pictures[numPictures] = {
     { "drumecho", 190.f, 80.f, shapes56, 32 },
     { "tubedelay", 190.f, 80.f, shapes57, 28 },
     { "deluxedelay", 170.f, 120.f, shapes58, 26 },
+    { "steelplate", 200.f, 76.f, shapes59, 22 },
 };
 
 } } } // namespace gigrig::tile::gear

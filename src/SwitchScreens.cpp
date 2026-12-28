@@ -30,7 +30,7 @@ namespace
 
     const PedalLook pedalLooks[] =
     {
-        { "comp", pedalRack, 0x17181b }, { "la2a", pedalRack, 0xb9bcc0 }, { "peq", pedalRack, 0x2b3440 }, { "plate", pedalRack, 0x8f979f },
+        { "comp", pedalRack, 0x17181b }, { "la2a", pedalRack, 0xb9bcc0 }, { "peq", pedalRack, 0x2b3440 }, { "plate", pedalRack, 0x8f979f }, { "steelplate", pedalRack, 0xe6e3d8 },
         { "room", pedalRack, 0x3a4652 }, { "harmony", pedalRack, 0x4a3a6e }, { "ir", pedalRack, 0x4f4436 }, { "body", pedalStomp, 0x8a5a2b },
         { "eq", pedalSliders, 0xc9d2d8 }, { "gate", pedalStomp, 0x6b7480 },
         { "bd", pedalStomp, 0x2f6fd0 }, { "klon", pedalStomp, 0xb89b4a }, { "ts", pedalStomp, 0x3fa35a }, { "marshall", pedalStomp, 0x26262a },
