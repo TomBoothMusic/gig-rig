@@ -579,6 +579,22 @@ credits). A job bigger than a tweak in a quieter month: tell him so plainly firs
 
 ### Each piece of work, newest first
 
+**28 Dec 2026: the player bar, the Remix window and mastering again** (`docs/recording.md`, "Recording a soundcheck again, and the Remix
+window" and "Mastering a recording again"; `src/MasterPlayer.*`). A soundcheck can be recorded again as a new recording (one song or all,
+with stems), every recording keeps its mix from before the mastering chain, and that file can be played from anywhere, looped and written
+out as a new master. **The trap:** the master player stands in for the recording mix inside `Mixer::process`, so while it is open the
+recording mix is not the live mix: every new door that starts a recording, a soundcheck or a copy must refuse then, as the ones there do.
+Studio writes over returns 1 and 2 after everything else and is never saved. Owed: Tom's eyes and ears on all of it;
+**a stem for each loop and overdub** (the looper would have to hand each layer out by itself, the same length and lined up) and **raw
+stems that still play the loops** (the looper keeps no dry copy of a loop: a second lane per loop, as the stereo side lanes are kept).
+**A song's start and the listening cursor** (the same day; `docs/recording.md`, "A song's start, and listening"; `SoundcheckDeck::setStart`,
+`listenAt`): **the trap** is that a start later than a song's first looper press leaves that press out and its loop is never built, so
+`startLimits` is the one place that says how far a start may go; listening leaves the looper out on purpose and Rec is refused meanwhile.
+**Moves remembered between passes** (`src/MixMoves.*`, the same day): **the trap** is that only an ORDER is noted (`RemoteApi::command`), so a
+new fader a remix should remember needs its words in `AudioEngine::moveValue` and `makeMove`; and the moves are made again only in a Rec
+pass or when the Remix window asked, never in an ordinary soundcheck. When the master chain gains a block, run `tools/remote_demo.py top-up`
+or the demo (and every picture made from it) shows the old chain; a check in part `remote` now fails until it is done.
+
 **28 Dec 2026, the studio gear day (merged by Claude, builds 787 to 824, none heard by Tom):** Tom's heavy-use plan came back and he asked for one really good copy of each studio unit, from its manual, faced like the original (section 2b). What was built, and the trap in each:
 
 **28 Dec 2026: the recording mix's master chain** (`docs/recording.md`, "The master chain"; `src/MasterChain.*`): one linked stereo

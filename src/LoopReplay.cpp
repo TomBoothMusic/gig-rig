@@ -1,6 +1,8 @@
 #include "RtWatch.h"
 #include "LoopReplay.h"
 
+#include <limits>
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -49,6 +51,10 @@ juce::String LoopReplay::lineFor (const Step& s)
         t << "clear all";
     else if (s.what == What::song)
         t << "song = " << s.song;
+    else if (s.what == What::book)
+        t << "book = " << s.song;
+    else if (s.what == What::empty)
+        t << "looper empty";
     else if (s.what == What::kick)
         t << "kick " << juce::roundToInt (s.value);
     else if (s.what == What::expression)
@@ -129,6 +135,13 @@ LoopReplay::Tape LoopReplay::parse (const juce::String& text)
             s.what = What::song;
             s.song = what.fromFirstOccurrenceOf ("song = ", false, false).trim();
         }
+        else if (what.startsWith ("book = "))
+        {
+            s.what = What::book;
+            s.song = what.fromFirstOccurrenceOf ("book = ", false, false).trim();
+        }
+        else if (what == "looper empty")
+            s.what = What::empty;
         else if (what.startsWith ("kick ") && words.size() >= 2)
         {
             s.what = What::kick;
@@ -248,6 +261,67 @@ void LoopReplay::noteBlock (const Looper& l, const KickPad& k, bool recording, j
         std::memcpy (note.name, t.name, sizeof (note.name));
         push (note);
     }
+
+    // The looper has just come to hold nothing (28 Dec 2026): a clean place for a soundcheck to pick up from.
+    const bool holding = l.holdsAnything();
+
+    bool saidSo = false;        // a song load or a clear all in this block says it already
+
+    for (int i = 0; i < l.numTapped(); ++i)
+        saidSo = saidSo || l.tapped (i).kind == Looper::Timed::Kind::clearAll || l.tapped (i).kind == Looper::Timed::Kind::song;
+
+    if (wasHolding && ! holding && ! first && ! saidSo)
+    {
+        Note note;
+        note.at = base + n;
+        note.what = What::empty;
+        push (note);
+    }
+
+    wasHolding = holding;
+}
+
+void LoopReplay::noteBook (const juce::String& title)
+{
+    const auto at = recordedSamples != nullptr ? recordedSamples() : (juce::int64) -1;
+
+    if (at < 0 || title.trim().isEmpty())
+        return;
+
+    Step s;
+    s.at = at;
+    s.what = What::book;
+    s.song = title.trim().replaceCharacters ("\r\n", "  ");
+    const juce::ScopedLock guard (controlLock);
+    controlNotes.push_back (s);
+}
+
+juce::int64 LoopReplay::pressesFrom (const Tape& tape, juce::int64 startFrames)
+{
+    if (startFrames <= 0)
+        return 0;
+
+    auto steps = tape.steps;
+    std::stable_sort (steps.begin(), steps.end(), [] (const Step& a, const Step& b) { return a.at < b.at; });
+
+    bool going = tape.loopsGoing;
+
+    for (const auto& s : steps)
+    {
+        const bool clean = s.what == What::song || s.what == What::clearAll || s.what == What::empty;
+
+        if (s.at < startFrames)
+        {
+            if (s.what == What::pedal)  going = true;
+            else if (clean)             going = false;
+        }
+        else if (! going)
+            return startFrames;
+        else if (clean)
+            return s.at;
+    }
+
+    return going ? std::numeric_limits<juce::int64>::max() : startFrames;
 }
 
 void LoopReplay::noteSwitch (const PedalEvent& e)
@@ -382,7 +456,7 @@ std::vector<LoopReplay::Marker> LoopReplay::markers (const Tape& tape)
     std::vector<Step> songs;
 
     for (const auto& s : tape.steps)
-        if (s.what == What::song && s.song.isNotEmpty())
+        if ((s.what == What::song || s.what == What::book) && s.song.isNotEmpty())
             songs.push_back (s);
 
     std::stable_sort (songs.begin(), songs.end(), [] (const Step& a, const Step& b) { return a.at < b.at; });
@@ -391,14 +465,27 @@ std::vector<LoopReplay::Marker> LoopReplay::markers (const Tape& tape)
     {
         const double secs = (double) s.at / tape.rate;
         auto& last = list.back();
+        const bool book = s.what == What::book;
 
-        if (secs - last.seconds < 2.0 && (s.song == last.song || last.song.isEmpty() || secs < 0.5))
+        // A songbook song and the looper song it loaded are one moment: one marker, named by the book.
+        if (secs - last.seconds < 2.0 && (book != last.book || secs < 0.5))
         {
-            last.song = s.song;         // a load at the very start, or the same song again a moment later: one marker
+            if (book || ! last.book)
+            {
+                last.song = s.song;
+                last.book = book;
+            }
+
             continue;
         }
 
-        list.push_back ({ secs, s.song });
+        if (! book && secs - last.seconds < 2.0 && (s.song == last.song || last.song.isEmpty()))
+        {
+            last.song = s.song;         // the same song again a moment later: one marker
+            continue;
+        }
+
+        list.push_back ({ secs, s.song, book });
     }
 
     return list;
@@ -420,7 +507,7 @@ bool LoopReplay::loopsBuiltBetween (const Tape& tape, double fromSeconds, double
     return false;
 }
 
-juce::String LoopReplay::arm (const juce::File& folder, double engineRate, juce::int64 passFrames, bool roundAndRound, juce::int64 startFrames)
+juce::String LoopReplay::arm (const juce::File& folder, double engineRate, juce::int64 passFrames, bool roundAndRound, juce::int64 startFrames, bool looperOut)
 {
     poll();         // a recording stopped a moment ago has its last presses written first
     disarm();
@@ -436,14 +523,25 @@ juce::String LoopReplay::arm (const juce::File& folder, double engineRate, juce:
         return status = "Nothing is made again: no audio device is open.";
 
     const int presses = tape.count (What::pedal) + tape.count (What::clearAll);
-    const bool loops = presses > 0 && ! tape.loopsGoing;
-    const juce::String noLoops = tape.loopsGoing ? "No loops: loops were already going when this recording began, so they cannot be built again." : "";
+    const bool loops = presses > 0 && ! tape.loopsGoing && ! looperOut;
+    const juce::String noLoops = looperOut ? "" : tape.loopsGoing ? "No loops: loops were already going when this recording began, so they cannot be built again." : "";
+
+    // Picked up where loops were still going on the night, the looper presses up to the next clean moment are left out.
+    const auto pressFromTape = pressesFrom (tape, (juce::int64) std::llround ((double) startFrames * tape.rate / engineRate));
+    const auto pressFrom = pressFromTape == std::numeric_limits<juce::int64>::max() ? pressFromTape
+                                                                                    : (juce::int64) std::llround ((double) pressFromTape * engineRate / tape.rate);
 
     std::vector<Step> forAudio, forControls;
 
     for (auto s : tape.steps)
     {
         s.at = (juce::int64) std::llround ((double) s.at * engineRate / tape.rate);
+
+        if (s.what == What::book || s.what == What::empty)
+            continue;                   // notes for the song list and for picking up part way in: nothing to make again
+
+        if (s.what == What::pedal && s.at < pressFrom)
+            continue;                   // loops were still going there on the night: see pressesFrom()
 
         if (s.what == What::fxSwitch || s.what == What::expression)
             forControls.push_back (s);
@@ -468,7 +566,7 @@ juce::String LoopReplay::arm (const juce::File& folder, double engineRate, juce:
         if (loadSong == nullptr || ! loadSong (firstSong))
             return status = "Nothing is made again: the song \"" + firstSong + "\" this recording was made with is not in the Songs list, and another song is loaded.";
 
-    if (loops)
+    if (loops || looperOut)
         looper.clearAll();
 
     counts = tape;

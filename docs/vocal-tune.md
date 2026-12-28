@@ -20,8 +20,8 @@ socket, so the remix, and every loop of the voice that the soundcheck builds aga
 
 ## Click by click
 
-1. On the phone, tablet or board: **Record**, **Recordings**, tap the recording, **Tune vocal**. (Until the
-   Remix window's change is in, this button comes in that same release; see "Where it sits".)
+1. On the phone, tablet or board: **Record**, **Recordings**, tap the recording, **Tune vocal**. (It needs the
+   recording's raw files, and is greyed while a soundcheck plays or the master player is open.)
 2. Tap the vocal's raw file (for example **01 Vocal**). The rig reads the song's pitch, which takes a few
    seconds, and picks the key by itself.
 3. Pick the song from the list at the top right. Each song opens at its start.
@@ -115,9 +115,10 @@ The takes stay on Tom's drive.
 
 ## Where it sits
 
-Agreed with the Remix window's work: a **Tune vocal** button on a recording's own page (Record, Recordings, the
-recording), opening this page full screen, beside Remix and Master. Until that change is merged the page is
-built and checked but has no button.
+A **Tune vocal** button on a recording's own page (Record, Recordings, the recording), beside Remix and Master
+again, opens this page full screen like the Remix and Remaster windows (`page.kind === 'tune'` in
+`GR.screens.record`, `remote/screens.js`); its Back goes to the recording's page. While it plays, Studio's
+one-minute switch-off waits, and it will not play while a master is being written.
 
 ## Open
 

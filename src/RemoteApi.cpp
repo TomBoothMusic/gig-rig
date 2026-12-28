@@ -1909,6 +1909,8 @@ juce::var RemoteApi::state()
             o->setProperty ("kept", i.kept);
             o->setProperty ("copied", i.copied);
             o->setProperty ("check", i.soundcheckSockets);
+            o->setProperty ("pre", MasterPlayer::preMasterIn (i.folder).existsAsFile());     // it can be mastered again
+            o->setProperty ("masters", MasterPlayer::mastersIn (i.folder).size());
             list.add (juce::var (o));
         }
 
@@ -2371,18 +2373,44 @@ juce::var RemoteApi::live()
         {
             juce::Array<juce::var> songs;
 
+            int n = 0;
+
             for (const auto& m : deck.markers())
             {
+                // t: where the song was opened; b: where it starts (moved or not); hi: the latest its start may be.
+                double lo = 0.0, hi = 0.0;
+                deck.startLimits (n, lo, hi);
                 auto* mo = obj();
                 mo->setProperty ("t", std::round (m.seconds));
+                mo->setProperty ("b", tidy (deck.startOf (n)));
+                mo->setProperty ("lo", tidy (lo));
+                mo->setProperty ("hi", tidy (hi));
                 mo->setProperty ("song", m.song);
                 songs.add (juce::var (mo));
+                ++n;
             }
 
             co->setProperty ("songs", songs);
             co->setProperty ("at", deck.currentMarker());
         }
 
+        co->setProperty ("listen", deck.isListening() && (sc.isPlaying() || deck.isPaused()));     // the listening cursor: no loops
+        {
+            // Fader and send moves remembered between passes of a remix (docs/recording.md).
+            const auto& moves = engine.mixMoves();
+            auto* mo = new juce::DynamicObject();
+            mo->setProperty ("n", moves.count());
+            mo->setProperty ("on", moves.isOn());
+            mo->setProperty ("undo", moves.canUndo() ? moves.lastPassCount() : -1);
+            co->setProperty ("moves", juce::var (mo));
+        }
+        co->setProperty ("rec", engine.soundcheckRecordingOf().isNotEmpty());
+        co->setProperty ("made", engine.soundcheckRecordingMade());      // a new recording waiting for Keep or Discard
+        // Studio: the recording mix on OUT 1 and 2 at its own level (never saved).
+        auto* so = obj();
+        so->setProperty ("on", mixer.studio());
+        so->setProperty ("db", tidy (mixer.studioDb()));
+        l->setProperty ("studio", juce::var (so));
         l->setProperty ("check", juce::var (co));
 
         // The Tune vocal page (docs/vocal-tune.md): only while a vocal is open.
@@ -2398,6 +2426,30 @@ juce::var RemoteApi::live()
             to->setProperty ("prog", tidy ((double) vt.progress()));
             l->setProperty ("tune", juce::var (to));
         }
+
+        // The master player: where it is, its section, and a master being written.
+        auto& mp = engine.masterPlayer();
+        auto* mo = obj();
+        mo->setProperty ("on", mp.isOpen());
+
+        if (mp.isOpen())
+        {
+            mo->setProperty ("name", mp.name());
+            mo->setProperty ("pos", tidy (mp.positionSeconds()));
+            mo->setProperty ("len", tidy (mp.lengthSeconds()));
+            mo->setProperty ("play", mp.isPlaying());
+            mo->setProperty ("a", tidy (mp.sectionStart()));
+            mo->setProperty ("b", tidy (mp.sectionEnd()));
+            mo->setProperty ("loop", mp.isLooping());
+            mo->setProperty ("rec", mp.isMastering());
+            mo->setProperty ("done", tidy (mp.masterDone()));
+            mo->setProperty ("peaks", mp.peaksReady());
+            mo->setProperty ("missed", mp.missedBlocks());
+        }
+
+        mo->setProperty ("said", mp.lastWords());
+        mo->setProperty ("file", mp.lastMaster() != juce::File() ? mp.lastMaster().getFileName() : juce::String());
+        l->setProperty ("master", juce::var (mo));
 
         const auto p = engine.recordings().progress();
         auto* po = obj();
@@ -3324,6 +3376,18 @@ juce::String RemoteApi::doRecord (const juce::String& op, const juce::var& c, ju
             return {};
         }
 
+        // Studio (28 Dec 2026): the recording mix on OUT 1 and 2 at its own level, never saved (Mixer::setStudio).
+        if (key == "studio" || key == "studioDb")
+        {
+            if (key == "studio")    mixer.setStudio ((bool) value);
+            else                    mixer.setStudioDb ((float) (double) value);
+
+            if (key == "studio")
+                answer = (bool) value ? "Studio: OUT 1 and 2 play the recording mix at the Speakers level. Nothing of the venue is changed."
+                                      : "Studio off: OUT 1 and 2 play what the venue puts there again.";
+            return {};
+        }
+
         // Hear (27 Dec 2026): the recording mix on the main speakers, never saved (Mixer::setRecordingHeard).
         if (key == "hear")
         {
@@ -3383,13 +3447,175 @@ juce::String RemoteApi::doRecordings (const juce::String& op, const juce::var& c
         return {};
     }
 
+    // The soundcheck controls' Rec (28 Dec 2026): the soundcheck from its start, once, recorded as a new recording.
+    if (op == "check.rec")
+    {
+        const auto which = name.isNotEmpty() ? name : engine.soundcheckDeck().name();
+
+        const bool stems = (bool) c.getProperty ("stems", false);
+        const int song = (int) c.getProperty ("song", -1);
+
+        const bool now = (bool) c.getProperty ("now", false);
+
+        if (const auto error = engine.recordSoundcheck (which, stems, song, now); error.isNotEmpty())
+            return error;
+
+        if (now)
+        {
+            answer = "Recording from here" + (stems ? juce::String (", with stems") : juce::String()) + ". It stops at the end of this song, or press Rec again.";
+            return {};
+        }
+
+        answer = (song >= 0 ? "Recording song " + juce::String (song + 1) + " of " + which + " again through the mix as it is now"
+                            : "Recording " + which + " again through the mix as it is now, from its start")
+                 + (stems ? juce::String (", with stems") : juce::String()) + ". It stops at the end.";
+        return {};
+    }
+
+    if (op == "check.recStop")      // Rec pressed again: the new recording ends here, the soundcheck plays on
+    {
+        if (const auto error = engine.stopSoundcheckRecording(); error.isNotEmpty())
+            return error;
+
+        answer = "Stopped. Keep it or discard it?";
+        return {};
+    }
+
+    // Keep or Discard (Tom, 28 Dec 2026): the new recording a soundcheck's Rec made stays, or is deleted.
+    if (op == "check.keep" || op == "check.discard")
+    {
+        const auto made = engine.soundcheckRecordingMade();
+
+        if (const auto error = engine.answerSoundcheckRecording (op == "check.keep"); error.isNotEmpty())
+            return error;
+
+        answer = op == "check.keep" ? "Kept " + made + "." : "Discarded " + made + ".";
+        return {};
+    }
+
+    // The master player (28 Dec 2026, Tom's ask; docs/recording.md, "Mastering a recording again").
+    if (op.startsWith ("master."))
+    {
+        auto& mp = engine.masterPlayer();
+
+        if (op == "master.discard")
+        {
+            if (const auto error = mp.discardLast(); error.isNotEmpty())
+                return error;
+
+            answer = mp.lastWords();
+            return {};
+        }
+
+        if (op == "master.open")
+        {
+            if (const auto error = engine.openMaster (name); error.isNotEmpty())
+                return error;
+
+            answer = mp.lastWords() + " Heard on OUT 1 and 2 until Close.";
+            return {};
+        }
+
+        if (op == "master.peaks")       // the timeline's picture and the songs of the recording (changes nothing)
+        {
+            auto* o = obj();
+            juce::Array<juce::var> bins, songs;
+
+            for (const float p : mp.peaks())
+                bins.add (std::round (p * 1000.0f) / 1000.0f);
+
+            if (mp.isOpen())
+                for (const auto& m : LoopReplay::markers (LoopReplay::read (mp.folder())))
+                {
+                    auto* mo = obj();
+                    mo->setProperty ("t", tidy (m.seconds));
+                    const auto shown = ! m.book && engine.soundcheckDeck().shownName != nullptr ? engine.soundcheckDeck().shownName (m.song) : juce::String();
+                    mo->setProperty ("song", shown.isNotEmpty() ? shown : m.song);
+                    songs.add (juce::var (mo));
+                }
+
+            o->setProperty ("ready", mp.peaksReady());
+            o->setProperty ("peaks", bins);
+            o->setProperty ("songs", songs);
+            answer = juce::var (o);
+            return {};
+        }
+
+        if (! mp.isOpen())
+            return "No recording is open in the master player.";
+
+        if (op == "master.close")       { engine.closeMaster(); answer = "Closed. The recording mix is the live mix again."; return {}; }
+        if (op == "master.play")        mp.play();
+        else if (op == "master.pause")  mp.pause();
+        else if (op == "master.seek")   mp.seek ((double) c.getProperty ("t", 0.0));
+        else if (op == "master.section") mp.setSection ((double) c.getProperty ("a", 0.0), (double) c.getProperty ("b", 0.0));
+        else if (op == "master.loop")   mp.setLoop ((bool) c.getProperty ("on", true));
+        else if (op == "master.rec")
+        {
+            if (const auto error = engine.startMastering(); error.isNotEmpty())
+                return error;
+        }
+        else if (op == "master.stop")   mp.stopMaster();
+        else                            return "Unknown order " + op;
+
+        answer = mp.lastWords();
+        return {};
+    }
+
     // The soundcheck controls (18 Dec 2026, Tom's ask; docs/recording.md, "The soundcheck controls"): the little floating panel.
-    if (op == "check.pause" || op == "check.play" || op == "check.next" || op == "check.prev" || op == "check.song" || op == "check.repeat")
+    // Moves remembered between passes of a remix: made again while it only plays (the Remix window asks), the last pass
+    // taken back, or all of them forgotten.
+    if (op == "check.moves")
+    {
+        auto& moves = engine.mixMoves();
+        juce::String error;
+
+        if (c.hasProperty ("on"))
+        {
+            if ((bool) c.getProperty ("on", false) && engine.soundcheckDeck().name().isEmpty())
+                return "No soundcheck is playing.";
+
+            moves.setOn ((bool) c.getProperty ("on", false));
+        }
+
+        if ((bool) c.getProperty ("undo", false))        error = moves.undo();
+        else if ((bool) c.getProperty ("clear", false))  error = moves.clear();
+
+        if (error.isEmpty())
+            answer = juce::String (moves.count()) + (moves.count() == 1 ? " move remembered." : " moves remembered.");
+
+        return error;
+    }
+
+    if (op == "check.pause" || op == "check.play" || op == "check.next" || op == "check.prev" || op == "check.song" || op == "check.repeat"
+        || op == "check.startAt" || op == "check.listen")
     {
         auto& deck = engine.soundcheckDeck();
         juce::String error;
 
-        if (op == "check.pause")        error = deck.pause();
+        if (engine.soundcheckRecordingOf().isNotEmpty() && (op == "check.startAt" || op == "check.listen"))
+            return "A recording of this soundcheck is running. Stop it first.";
+
+        // A song's start, moved (never past its first looper press), and the listening cursor (docs/recording.md).
+        if (op == "check.startAt")
+        {
+            const int n = (int) c.getProperty ("n", -1);
+            error = c.hasProperty ("t") ? deck.setStart (n, (double) c.getProperty ("t", 0.0)) : deck.resetStart (n);
+
+            if (error.isEmpty() && (bool) c.getProperty ("play", false))
+            {
+                const auto said = deck.lastWords();
+                error = deck.jumpTo (n);
+
+                if (error.isEmpty())
+                {
+                    answer = said;
+                    return {};
+                }
+            }
+        }
+        else if (op == "check.listen")  error = deck.listenAt ((double) c.getProperty ("t", 0.0));
+        else if (op == "check.pause")   error = deck.pause();
         else if (op == "check.play")    error = deck.resume();
         else if (op == "check.next")    error = deck.next();
         else if (op == "check.prev")    error = deck.previous();
@@ -4635,9 +4861,24 @@ juce::var RemoteApi::command (const juce::var& c)
     else if (op.startsWith ("stomp."))                              error = doStomp (op, c, answer);
     else if (op.startsWith ("tune."))                               error = doTune (op, c, answer);
     else if (op.startsWith ("audio."))                              error = doAudio (op, c, answer);
-    else if (op.startsWith ("mix."))                                error = doMixer (op, c, answer);
+    else if (op.startsWith ("mix."))
+    {
+        // A fader, mute, pan or send moved while a soundcheck is recorded again is remembered for the next pass (MixMoves).
+        juce::String control;
+        float was = 0.0f, is = 0.0f;
+
+        if (op == "mix.ch" || op == "mix.fx")
+            control = (op == "mix.ch" ? "ch " + juce::String ((int) c.getProperty ("c", -1)) : "fx " + juce::String ((int) c.getProperty ("f", -1)))
+                        + " " + c.getProperty ("key", {}).toString();
+
+        const bool remembered = control.isNotEmpty() && engine.moveValue (control, was);
+        error = doMixer (op, c, answer);
+
+        if (error.isEmpty() && remembered && engine.moveValue (control, is) && is != was)
+            engine.mixMoves().note (control, was, is);
+    }
     else if (op.startsWith ("rec."))                                error = doRecord (op, c, answer);
-    else if (op.startsWith ("recs.") || op.startsWith ("check."))   error = doRecordings (op, c, answer);
+    else if (op.startsWith ("recs.") || op.startsWith ("check.") || op.startsWith ("master."))   error = doRecordings (op, c, answer);
     else if (op.startsWith ("backup.") || op == "notes.set")        error = doBackup (op, c, answer);
     else if (op == "start.reset")       // the start-up check's Check again: every socket starts unheard
     {
@@ -4833,7 +5074,7 @@ juce::var RemoteApi::command (const juce::var& c)
     ++done;
     listsRead = false;
 
-    if (onRigChanged != nullptr && op != "report" && op != "stomp.hit" && op != "layout.of" && op != "layout.check" && op != "health.log" && op != "audio.tests" && op != "book.get"
+    if (onRigChanged != nullptr && op != "report" && op != "stomp.hit" && op != "layout.of" && op != "layout.check" && op != "health.log" && op != "audio.tests" && op != "book.get" && op != "master.peaks"
         && ! op.startsWith ("tune."))      // the Tune vocal page changes nothing the laptop's tabs show
         onRigChanged();
 
@@ -4856,6 +5097,9 @@ juce::var RemoteApi::command (const juce::var& c)
 
     if (op == "book.get")
         result.getDynamicObject()->setProperty ("chart", answer);
+
+    if (op == "master.peaks")
+        result.getDynamicObject()->setProperty ("master", answer);
 
     if (op == "book.save")
         result.getDynamicObject()->setProperty ("book", answer);

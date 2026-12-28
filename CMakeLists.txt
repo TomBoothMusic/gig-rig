@@ -199,7 +199,9 @@ target_sources(GigRig PRIVATE
     src/tune/VocalTune.cpp
     src/tune/TuneSession.cpp
     src/tune/TuneSelfTest.cpp
+    src/MasterPlayer.cpp
     src/SoundcheckDeck.cpp
+    src/MixMoves.cpp
     src/LoopReplay.cpp
     src/Brightness.cpp
     src/Launch.cpp

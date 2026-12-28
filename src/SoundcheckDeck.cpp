@@ -40,14 +40,119 @@ static juce::String songWords (const std::vector<LoopReplay::Marker>& marks, int
     return "song " + juce::String (m + 1) + " of " + juce::String ((int) marks.size()) + (k.song.isNotEmpty() ? " (" + k.song + ")" : juce::String());
 }
 
-juce::String SoundcheckDeck::startAt (double seconds)
+double SoundcheckDeck::startOf (int m) const
+{
+    if (m < 0 || m >= (int) marks.size())
+        return 0.0;
+
+    double lo, hi;
+    startLimits (m, lo, hi);
+    const double moved = m < (int) begins.size() ? begins[(size_t) m] : -1.0;
+    return moved >= 0.0 ? juce::jlimit (lo, hi, moved) : lo;
+}
+
+void SoundcheckDeck::startLimits (int m, double& earliest, double& latest) const
+{
+    earliest = latest = 0.0;
+
+    if (m < 0 || m >= (int) marks.size())
+        return;
+
+    earliest = marks[(size_t) m].seconds;
+    const double end = m + 1 < (int) marks.size() ? marks[(size_t) (m + 1)].seconds : length > 0.0 ? juce::jmax (earliest, length) : 1.0e12;      // (the length is known once it has played)
+    latest = juce::jmax (earliest, end - 1.0);
+
+    // Never past the song's first looper press (a quarter of a second of room before it).
+    if (tape.found && tape.rate > 0.0)
+        for (const auto& s : tape.steps)
+        {
+            const double at = (double) s.at / tape.rate;
+
+            if (s.what == LoopReplay::What::pedal && at >= earliest && at < end)
+                latest = juce::jmin (latest, juce::jmax (earliest, at - 0.25));
+        }
+}
+
+void SoundcheckDeck::readStarts()
+{
+    begins.assign (marks.size(), -1.0);
+
+    for (const auto& line : juce::StringArray::fromLines (folder.getChildFile (startsFile).loadFileAsString()))
+    {
+        if (! line.containsChar ('=') || line.trimStart().startsWithChar ('#'))
+            continue;
+
+        const double opened = line.upToFirstOccurrenceOf ("=", false, false).trim().getDoubleValue();
+        const double start = line.fromFirstOccurrenceOf ("=", false, false).trim().getDoubleValue();
+
+        for (size_t i = 0; i < marks.size(); ++i)
+            if (std::abs (marks[i].seconds - opened) < 0.05)
+                begins[i] = start;
+    }
+}
+
+void SoundcheckDeck::writeStarts() const
+{
+    juce::String text ("# Where each song starts when this recording is played back (seconds). The time before the = is where the song was opened.\n");
+    bool any = false;
+
+    for (size_t i = 0; i < marks.size() && i < begins.size(); ++i)
+        if (begins[i] >= 0.0)
+        {
+            text << juce::String (marks[i].seconds, 3) << " = " << juce::String (begins[i], 3) << "\n";
+            any = true;
+        }
+
+    const auto file = folder.getChildFile (startsFile);
+
+    if (any)                file.replaceWithText (text);
+    else if (file.exists()) file.deleteFile();
+}
+
+juce::String SoundcheckDeck::setStart (int m, double seconds)
+{
+    if (current.isEmpty() || m < 0 || m >= (int) marks.size())
+        return "There is no song " + juce::String (m + 1) + " in this recording.";
+
+    double lo, hi;
+    startLimits (m, lo, hi);
+    begins.resize (marks.size(), -1.0);
+    const double to = juce::jlimit (lo, hi, seconds);
+    begins[(size_t) m] = to - lo < 0.05 ? -1.0 : to;
+    writeStarts();
+    words = seconds > hi + 0.05 ? "The start can not go past this song's first looper press."
+          : begins[(size_t) m] < 0.0 ? "The start is where the song was opened."
+                                     : "The start is " + juce::String (to - lo, 1) + " s after the song was opened.";
+    return {};
+}
+
+juce::String SoundcheckDeck::resetStart (int m)
+{
+    return setStart (m, -1.0);
+}
+
+juce::String SoundcheckDeck::listenAt (double seconds)
+{
+    if (current.isEmpty() || (! paused && ! check.isPlaying()))
+        return "No soundcheck is playing.";
+
+    if (const auto error = startAt (juce::jlimit (0.0, juce::jmax (0.0, length - 0.5), seconds), true); error.isNotEmpty())
+        return error;
+
+    words = "Listening from here with the loops left out. Go back to the song's start for the loops.";
+    return {};
+}
+
+juce::String SoundcheckDeck::startAt (double seconds, bool listen)
 {
     if (current.isEmpty())
         return "No soundcheck is playing.";
 
-    if (const auto error = starter (current, round, withLoops, seconds); error.isNotEmpty())
+    if (const auto error = listen ? (listener != nullptr ? listener (current, seconds) : starter (current, false, false, seconds))
+                                  : starter (current, round, withLoops, seconds); error.isNotEmpty())
         return error;
 
+    listening = listen;
     paused = false;
     length = check.lengthSeconds();
 
@@ -70,12 +175,13 @@ juce::String SoundcheckDeck::play (const juce::String& name, const juce::File& r
     tape = LoopReplay::read (recordingFolder);
     marks = LoopReplay::markers (tape);
     showNames();
+    readStarts();
     round = roundAndRound;
     withLoops = loops;
     repeat = false;
     paused = false;
 
-    if (const auto error = startAt (0.0); error.isNotEmpty())
+    if (const auto error = startAt (startOf (0)); error.isNotEmpty())
     {
         current = check.isPlaying() ? before : juce::String();
         return error;
@@ -90,6 +196,7 @@ void SoundcheckDeck::stop()
     check.stop();
     paused = false;
     repeat = false;
+    listening = false;
     current = {};
     words = "Stopped. The sockets hear what is plugged in again.";
 }
@@ -115,8 +222,18 @@ juce::String SoundcheckDeck::resume()
         return check.isPlaying() ? "It is already playing." : "No soundcheck is paused.";
 
     const int m = markerAt (pausedAt);
-    const double songStart = marks[(size_t) m].seconds;
-    const bool again = withLoops && LoopReplay::loopsBuiltBetween (tape, songStart, pausedAt);
+    const double songStart = juce::jmin (startOf (m), pausedAt);
+
+    if (listening)      // the listening cursor picks up where it was, still without the loops
+    {
+        if (const auto error = startAt (pausedAt, true); error.isNotEmpty())
+            return error;
+
+        words = "Listening on from where it was paused, with the loops left out.";
+        return {};
+    }
+
+    const bool again = withLoops && LoopReplay::loopsBuiltBetween (tape, marks[(size_t) m].seconds, pausedAt);
 
     if (const auto error = startAt (again ? songStart : pausedAt); error.isNotEmpty())
         return error;
@@ -134,7 +251,7 @@ juce::String SoundcheckDeck::jumpTo (int m)
     if (m < 0 || m >= (int) marks.size())
         return "There is no song " + juce::String (m + 1) + " in this recording.";
 
-    if (const auto error = startAt (marks[(size_t) m].seconds); error.isNotEmpty())
+    if (const auto error = startAt (startOf (m)); error.isNotEmpty())
         return error;
 
     words = "Playing " + songWords (marks, m) + ".";
@@ -164,7 +281,7 @@ juce::String SoundcheckDeck::previous()
 
     const double pos = positionSeconds();
     const int m = markerAt (pos);
-    return jumpTo (m > 0 && pos - marks[(size_t) m].seconds < 3.0 ? m - 1 : m);
+    return jumpTo (m > 0 && ! listening && pos - startOf (m) < 3.0 ? m - 1 : m);
 }
 
 void SoundcheckDeck::armRepeat()
@@ -227,7 +344,7 @@ void SoundcheckDeck::tick()
     {
         const int keep = repeats + 1;
 
-        if (startAt (marks[(size_t) repeatMarker].seconds).isEmpty())
+        if (startAt (startOf (repeatMarker)).isEmpty())
             repeats = keep;
     }
 }
@@ -255,7 +372,7 @@ void SoundcheckDeck::showNames()
         return;
 
     for (auto& m : marks)
-        if (m.song.isNotEmpty())
+        if (m.song.isNotEmpty() && ! m.book)
             if (const auto shown = shownName (m.song); shown.isNotEmpty())
                 m.song = shown;
 }

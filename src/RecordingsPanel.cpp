@@ -166,7 +166,7 @@ RecordingsPanel::~RecordingsPanel() = default;
 
 juce::String RecordingsPanel::reportText() const
 {
-    return engine.soundcheck().reportText() + engine.loopReplay().reportText() + engine.soundcheckDeck().reportText() + engine.recordings().reportText()
+    return engine.soundcheck().reportText() + engine.loopReplay().reportText() + engine.soundcheckDeck().reportText() + engine.mixMoves().reportText() + engine.recordings().reportText()
          + engine.vocalTune().reportText();
 }
 

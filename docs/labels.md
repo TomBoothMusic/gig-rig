@@ -248,7 +248,14 @@ The file names are unchanged, so old and new recordings sit together.
 | **Virtual soundcheck** (phone) | Play as a soundcheck |
 | **Loop** | Round and round |
 | **Replay footwork** | With its loops, kicks and switches |
-| **Soundcheck** panel (18 Dec 2026): **⏮**, **▶**, **❚❚**, **⏭**, **Rpt**, **✕** | The soundcheck controls that float over every screen: the start of this song (or the one before), Play, Pause, the next song, Repeat this song, Stop. The song's name opens the list of songs. `docs/recording.md`, "The soundcheck controls". |
+| **Soundcheck** bar (18 Dec 2026; along the bottom since 28 Dec 2026): **Top**, **⏮**, **▶**, **❚❚**, **⏭**, **Rpt**, **● Rec**, **✕** | The player bar while a soundcheck plays: the very start, the start of this song (again: the one before), Play, Pause, the next song, Repeat this song, record it again as a new recording, Stop. The timeline's songs are tapped to go there. `docs/recording.md`, "The soundcheck controls". |
+| **Master** bar (28 Dec 2026): **Top**, **⏮**, **▶**, **❚❚**, **Loop**, **Clr**, **● Rec**, **✕** | The player bar while a recording is open for mastering again: Loop plays the marked section round and round, Clr clears the section, Rec writes a new master. `docs/recording.md`, "Mastering a recording again". |
+| **Remix**, **Master again**, **Stems** (a recording's page) | Open the Remix window on this recording; open it in the master player; a file per channel and effect too when it is recorded again. |
+| **Speakers**, **OUT 1+2**, **STUDIO · OUT 1+2** (Remix window, top bar) | The level to the studio monitors; the recording mix on outputs 1 and 2 (Studio) on or off; the chip that shows on every screen while it is on. |
+| **Exit**, **Ch**, **FX**, **Mixer**, **Master**, **Spk**, **Songs**, **From here** (Remix and Remaster windows, the player bar) | Exit leaves the full-screen window; Ch and FX turn the Remix faders between channels and effects; Mixer and Master open the Mixer screen and the mastering chain; Spk is the studio monitors' level; Songs is the list of the recording's songs with their times; From here starts the new recording where the soundcheck is playing. |
+| **Start**, **Listen**, **Put back**, **Back to start**, **LISTEN · NO LOOPS** (the Song start pop-up and the player bar) | Start moves where a song begins in a soundcheck (never past its first looper press); Listen plays from any point with the loops left out; Put back makes the start the place the song was opened; Back to start leaves listening and builds the loops again; the bar says LISTEN · NO LOOPS while listening. |
+| **Moves**, **Undo pass**, **Clear** (the Remix window) | Moves shows how many fader and send moves are remembered from the passes recorded so far; Undo pass takes back the last pass's; Clear forgets them all. |
+| **Keep it?**, **Keep**, **Discard**, **Keep, then master** | Asked when a recording made from a soundcheck, or a master, stops: Discard deletes it. |
 | **Clear copied**, **Clear all** (phone) | Clear the copied ones, Clear all but the kept |
 
 ## Tune vocal (28 Dec 2026; `docs/vocal-tune.md`)
