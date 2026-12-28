@@ -354,8 +354,9 @@ the Input Filter, Width and Balance, Mod, a two-band Equalizer, Pre Delay and Mi
 **The first, simple plate has left the mixer** (Tom, 28 Dec 2026): an act or a song saved with it in a slot opens with
 the steel plate in its place, with its decay, pre delay, low cut, tone and width carried over and its reverb about as
 loud as it was (the table is in [effects.md](effects.md)). Nothing is written to the file until the act is saved. The
-in-ear channels' own reverb is still the small simple one. The VU needle on its face shows the reverb leaving the
-plate. Not heard by Tom until he says so.
+in-ear channels' own reverb is the steel plate as well (see "In-ear channels"). The VU needle on its face shows the
+reverb leaving the plate. Tom on the listening page's clips and pictures, 28 Dec 2026: "looks really cool, as well as
+sounding much better"; not played live by him until he says so.
 **The simple room and hall have left the mixer too** (Tom, 28 Dec 2026: "These older reverbs can be removed now"): an act or a
 song saved with either in a slot opens with the classic digital reverb (Room A, a hall program or Chamber), its settings carried
 over and its reverb about as loud as it was (the tables are in [effects.md](effects.md), "The classic digital reverb"). A fresh
@@ -418,7 +419,7 @@ chain are in `docs/effects.md`, "Stereo from a chain". **Not heard by Tom until 
 - **Gets the stereo part:** the main mix when it is on Out 1 + 2 with **Stereo** on, **the recording mix always**
   (so a mono night still gives a stereo recording), a monitor that is left and right, and the in-ears outputs.
 - **Never gets it, and plays exactly what it played before:** a main mix that is one signal, a wedge, a fill,
-  the mixer's reverbs and delays, a direct out and a channel's own recording file. An in-ear channel never carries one. (The phone feed is the
+  the mixer's reverbs and delays, a direct out and a channel's own recording file. An in-ear channel never carries a chain's (its own reverb's wide part is its only one, and only its in-ears get it). (The phone feed is the
   recording mix, so it has it.)
 - **Loops are in stereo too** (step two, the same day): a loop recorded with a stereo effect on keeps the stereo
   part beside it and plays it back to the same stereo places, following the channel's fader, pans and sends as
@@ -957,7 +958,20 @@ either a wedge or the in-ears.
   stereo monitor. On wedge nights XLR 7 and 8 are spare; the delay speakers never move.
 - **Its own reverb** (Tom, 30 Nov 2026): **Rev** on the channel's page, with **Rev** (how much)
   and **Decay**. A short plate after all its processing, off to start with. Only its in-ears hear
-  it; the main mix never does.
+  it; the main mix never does. **It is the steel plate since 28 Dec 2026** (Tom: "the in-ear should
+  definitely use the new plate"): **Rev** is the plate's Mix, 0 to 100 (it starts at 50), and
+  **Decay** its Reverberation Time in seconds, 0.5 to 5.5 (it starts at 1.0), on plate B with 20 ms
+  of pre delay and the Input Filter at 160 Hz. The voice itself always stays at full level. **In
+  in-ears that are left and right the plate is heard wide** (its Width, 100 where it starts; the
+  wide part rides beside the channel as a side signal, so a monitor that is one signal plays the two
+  sides together and the main mix still gets nothing: checks). An act saved while this reverb was
+  the first, simple plate opens with its settings carried over at the level they had, as a mixer
+  slot's are, and the file changes only when the act is saved. **The cost** (measured 28 Dec 2026 in the
+  build container at 96 kHz / 64, each plate at these in-ear settings): the steel plate takes 2.7% of
+  a block where the first plate took 1.2%, so 1.5% more for each in-ear channel whose Rev is on and
+  whose in-ears are live, 3.1% more with both singers' reverbs on (about 2.6% on the W1, which runs
+  these effects in about 0.85 of the container's time). Width and the length make no difference to
+  it. With Rev off, or the in-ears not live, it costs nothing, as before.
 - **It takes over the send of its own voice.** While an in-ear channel sounds, the ordinary
   channel on the same socket sends nothing to that monitor (its send reads **(IEM ch)**), so
   the voice is not in the in-ears twice. Back on wedges the ordinary send is used again.

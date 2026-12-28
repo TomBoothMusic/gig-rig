@@ -1499,12 +1499,14 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             // 30 Nov 2026: in-ears also makes the monitor stereo on its pair; the in-ear channel's own reverb.
             const bool stereo = ! mixer.setup().output[1].mono && mixer.setup().output[1].pair;
             const bool verb = fine (cmd ("{\"op\":\"mix.ch\",\"c\":7,\"key\":\"iemVerb\",\"value\":true}"))
-                           && fine (cmd ("{\"op\":\"mix.ch\",\"c\":7,\"key\":\"iemVerbAmount\",\"value\":4.5}"))
+                           && fine (cmd ("{\"op\":\"mix.ch\",\"c\":7,\"key\":\"iemVerbAmount\",\"value\":45}"))
                            && fine (cmd ("{\"op\":\"mix.ch\",\"c\":7,\"key\":\"iemVerbDecay\",\"value\":2}"));
             const auto vs = api.state()["mixer"]["channels"][7]["iemVerb"];
-            check (stereo && verb && (bool) vs["on"] && std::abs ((double) vs["amount"] - 4.5) < 0.01 && std::abs ((double) vs["decay"] - 2.0) < 0.01
-                     && mixer.setup().channel[7].iemVerb.slots[0].on,
-                   "remote: in-ears makes the monitor stereo on its pair of sockets, and the page switches an in-ear channel's own reverb on and sets it");
+            const auto plate = mixer.setup().channel[7].iemVerb.slots[0];
+            check (stereo && verb && (bool) vs["on"] && std::abs ((double) vs["amount"] - 45.0) < 0.01 && std::abs ((double) vs["decay"] - 2.0) < 0.01
+                     && plate.on && plate.type == "steelplate" && std::abs (plate.param ("reverb", 0.0f) - 45.0f) < 0.01f && std::abs (plate.param ("timeb", 0.0f) - 2.0f) < 0.01f,
+                   "remote: in-ears makes the monitor stereo on its pair of sockets, and the page switches an in-ear channel's own reverb on and sets it (the steel plate's "
+                   "Mix, 0 to 100, and its time in seconds)");
             cmd ("{\"op\":\"mix.ch\",\"c\":7,\"key\":\"iemVerb\",\"value\":false}");
             cmd ("{\"op\":\"mix.out\",\"o\":1,\"key\":\"inEars\",\"value\":false}");
             cmd ("{\"op\":\"mix.out\",\"o\":3,\"key\":\"follow\",\"value\":true}");

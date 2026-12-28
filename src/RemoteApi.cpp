@@ -815,12 +815,13 @@ juce::var RemoteApi::mixerJson()
         o->setProperty ("iem", ch.iem);
         o->setProperty ("iemLive", mixer.inEarLive (c));
         {
-            // An in-ear channel's own reverb (30 Nov 2026): heard only in its in-ears.
+            // An in-ear channel's own reverb (30 Nov 2026): heard only in its in-ears. The steel plate since 28 Dec 2026:
+            // amount is its Mix (0 to 100) and decay its Reverberation Time in seconds (0.5 to 5.5).
             const auto verb = ch.iemVerb.slots.empty() ? defaultIemVerbModel().slots[0] : ch.iemVerb.slots[0];
             auto* v = new juce::DynamicObject();
             v->setProperty ("on", verb.on);
-            v->setProperty ("amount", tidy (verb.param ("reverb", 2.0f)));
-            v->setProperty ("decay", tidy (verb.param ("decay", 3.0f)));
+            v->setProperty ("amount", tidy (verb.param ("reverb", 50.0f)));
+            v->setProperty ("decay", tidy (verb.param ("timeb", 1.0f)));
             o->setProperty ("iemVerb", juce::var (v));
         }
         juce::Array<juce::var> taken;
@@ -3650,8 +3651,8 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
                 ch.iemVerb = defaultIemVerbModel();
             auto& v = ch.iemVerb.slots[0];
             if (key == "iemVerb")               v.on = (bool) value;
-            else if (key == "iemVerbAmount")    v.setParam ("reverb", db (0.0f, 10.0f));
-            else                                v.setParam ("decay", db (0.0f, 10.0f));
+            else if (key == "iemVerbAmount")    v.setParam ("reverb", db (0.0f, 100.0f));
+            else                                { v.setParam ("plate", 1.0f); v.setParam ("timeb", db (0.5f, 5.5f)); }
         }
         else if (key == "recLevel")     ch.recDb = db (mixOffDb, 12.0f);
         else if (key == "recPan")       ch.recPan = db (-1.0f, 1.0f);
