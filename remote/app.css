@@ -2868,3 +2868,25 @@ button.lane-tag { min-height: 0; }
 /* the three kinds of EQ, over the EQ's own page */
 .eq-kinds { display: flex; flex: 0 1 312px; gap: 8px; align-items: center; margin: 0 auto 0 8px; min-width: 0; }
 .eq-kinds .btn { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; } .eq-kinds .btn.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+/* ---- the saturator on the board's own screen (Tom, 28 Dec 2026: "Is the band control section cut off?"). On a wide, short screen
+        (the board's 1024 x 600, a landscape tablet) the band bar, the face and the unit's own strip fit with no scrolling: every
+        row on one line, smaller knobs and meter, a slimmer bar. Looks only. */
+@media (min-width: 900px) and (max-height: 720px)
+{
+    .sat-bar { height: 46px; margin-bottom: 4px; } .sat-band { padding: 3px 8px; gap: 1px; } .sat-band b { font-size: 11px; } .sat-band small { display: none; } .sat-drive { height: 4px; }
+    .sat-x span { top: 2px; }
+    .f-sat.gf-rack, .f-tape.f-sat.gf-rack { padding: 4px 10px 2px; } .f-sat .gf-ear { display: none; }
+    .f-sat .gf-rows { gap: 4px; } .f-sat .gf-row, .f-tape.f-sat .gf-row:nth-child(n) { flex-wrap: nowrap; gap: 4px 10px; }
+    .f-sat .gf-row.first .gl-col { gap: 1px; } .f-sat .gb-btn { min-width: 0; height: 34px; padding: 0 8px; } .f-sat .gf-words small { display: none; } .f-sat .gf-words b { font-size: 15px; }
+    .blocks.solo > .block.has-face:has(.f-sat) > .block-head { display: none; }      /* the face's own IN switch does its job */
+    .f-sat .gvu { width: 132px; padding: 4px; } .f-sat .gl-win .gf-reel { width: 76px; } .f-sat .gl-win .gf-valve { padding: 3px 5px; }
+    .f-sat .gk-size-L .gk-dial, .f-sat.gf-rack .gk-size-L .gk-dial { --d: 66px; margin: 2px 4px; } .f-sat .gk-size-M .gk-dial { --d: 48px; margin: 2px 4px; } .f-sat .gk-size-S .gk-dial { --d: 42px; margin: 2px 4px; }
+    .f-sat .glit-btn { min-width: 54px; min-height: 34px; } .f-sat .gf-power { min-height: 34px; }
+    .f-sat .gl-satall { flex-wrap: nowrap; padding: 3px 12px; gap: 4px 16px; }
+    .f-sat .gf-foot { margin-top: -22px; justify-content: flex-end; }
+    .f-sat .gb-row { flex-wrap: nowrap; } .f-sat .gl-win { gap: 4px; flex: none; } .f-tape.f-sat .gf-reel { width: 68px; } .f-tape.f-sat .gx-heads { width: 74px; height: 26px; margin: 0 -8px; } .f-tape.f-sat .gb-btn { padding: 0 6px; font-size: 12px; } .f-sat .gf-side { flex: none; }
+    .f-sat .gl-satall .gk-size-S .gk-dial { --d: 36px; margin: 1px 4px; } .f-sat .gl-satall .gk-val { min-height: 13px; font-size: 11px; }
+    .pane:has(.f-sat) { padding-top: 6px; padding-bottom: 6px; } .pane:has(.f-sat) > .pane-title { margin: 0 0 -10px; padding-bottom: 2px; }
+    .blocks.solo > .block.has-face:has(.f-sat) > .block-body { padding-top: 0; border-top: 0; } .f-tape.f-sat.gf-rack { border-width: 6px; }
+}

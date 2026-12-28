@@ -743,7 +743,7 @@ namespace
     /** A channel's blocks in their order, as the report says them: "gate > EQ > LA-2A > ...". */
     juce::String stripOrderWords (const StripOrder& order)
     {
-        const char* const words[numStripBlocks] { "gate", "source enhancer", "warmth", "EQ", "compressor", "1176 style", "LA-2A style" };
+        const char* const words[numStripBlocks] { "gate", "source enhancer", "saturator", "EQ", "compressor", "1176 style", "LA-2A style" };
         juce::StringArray said;
         for (const int k : order)
             said.add (words[k]);
@@ -769,7 +769,7 @@ juce::String stripOrderText (const StripOrder& order)
     const auto shape = defaultStripModel();
     juce::StringArray ids;
     for (const int k : order)
-        ids.add (shape.slots[(size_t) k].type);
+        ids.add (k == stripWarmth ? std::string ("warmth") : shape.slots[(size_t) k].type);      // the place's file word, kept (it held `warmth` until 28 Dec 2026): an older build still reads the order
     return ids.joinIntoString (",");
 }
 
@@ -780,7 +780,8 @@ StripOrder stripOrderFromText (const juce::String& text)
 
     for (const auto& word : juce::StringArray::fromTokens (text, ", ", {}))
         for (int k = 0; k < numStripBlocks; ++k)
-            if (word.trim() == juce::String (shape.slots[(size_t) k].type) && std::find (got.begin(), got.end(), k) == got.end())
+            if ((word.trim() == juce::String (shape.slots[(size_t) k].type) || (k == stripWarmth && word.trim() == "warmth"))     // the place's word until 28 Dec 2026
+                && std::find (got.begin(), got.end(), k) == got.end())
                 got.push_back (k);
 
     for (const int k : standardStripOrder)
@@ -802,11 +803,14 @@ static fx::SlotModel freshCompressor()
 fx::ChainModel defaultStripModel()
 {
     fx::ChainModel m;
-    // Gate, warmth (valve preamp) and EQ are the tone; then the clean compressor and two
+    // Gate, the saturator and EQ are the tone; then the clean compressor and two
     // analog-style ones (1176 style, LA-2A style). Only the EQ starts switched on.
     m.slots.push_back (slot ("gate", false));
     m.slots.push_back (slot ("enhancer", false));       // the gentle gate for a voice (Tom, 27 Nov 2026)
-    m.slots.push_back (slot ("warmth", false));
+    // The saturator, off, at its starting settings (Tom, 28 Dec 2026: "put the new saturator in the place of warmth turned
+    // down or off until I tweak the settings"). The place was `warmth` until then: an older act's warmth is not carried
+    // over (Tom: nothing of the old effect is needed), so a channel that had it on opens with the saturator off.
+    m.slots.push_back (slot ("sat", false));
     m.slots.push_back (slot ("mixeq", true));
     m.slots.push_back (freshCompressor());
     m.slots.push_back (slot ("comp", false));
@@ -3523,7 +3527,7 @@ juce::String Mixer::reportText() const
                 t << ", to " << now.fx[(size_t) f].name << " " << dbText (sendDb (c, f)) << (hasSongSend (c, f) ? " (this song's own; the act says " + dbText (ch.fxDb[(size_t) f]) + ")" : juce::String());
         t << ", gate " << (ch.strip.slots[stripGate].on ? "on" : "off") << ", source enhancer " << (ch.strip.slots[stripEnhancer].on ? "on" : "off")
           << ", EQ " << (ch.strip.slots[stripEq].on ? "on" : "off") << (ch.eqKind == eqConsole ? " [the console EQ in its place]" : ch.eqKind == eqProgram ? " [the program EQ in its place]" : "") << " (low cut " << juce::String (ch.strip.slots[stripEq].param ("lowcut", 20.0f), 0) << " Hz)"
-          << ", warmth " << (ch.strip.slots[stripWarmth].on ? "on" : "off")
+          << ", saturator " << (ch.strip.slots[stripWarmth].on ? "on" : "off")
           << ", compressor " << (ch.strip.slots[stripComp].on ? "on" : "off") << scHpfWords (ch.strip.slots[stripComp])
           << (ch.compKey >= 0 ? ", KEY from channel " + juce::String (ch.compKey + 1) + " " + now.channel[(size_t) ch.compKey].name
                                   + (ch.strip.slots[stripComp].on ? " (it ducks this channel, live and looped, after the looper)" : " (not working: the compressor is off)")

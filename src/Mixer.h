@@ -109,6 +109,7 @@ inline int channelColourIndex (const juce::String& word)
 inline std::array<int, numDirectSockets> noDirectOuts() noexcept  { std::array<int, numDirectSockets> a; a.fill (-1); return a; }
 
 /** Where each block sits in a channel's processing (MixChannelSetup::strip). */
+/** `stripWarmth` is the saturator's place since 28 Dec 2026 (effect `sat`; until then `warmth`, whose word an older act's `order=` line still says). */
 constexpr int stripGate = 0, stripEnhancer = 1, stripWarmth = 2, stripEq = 3, stripComp = 4, stripInsert = 5, stripOpto = 6, numStripBlocks = 7;
 /** The EQ's place can hold one of three equalisers (Tom, 28 Dec 2026: "having these options is a great idea", with the
     curve EQ "most often"; docs/mixer.md, "Three kinds of channel EQ"). The strip keeps a slot for each, so each keeps its
@@ -140,7 +141,7 @@ using StripOrder = std::array<int, numStripBlocks>;
 constexpr StripOrder standardStripOrder { stripGate, stripEnhancer, stripWarmth, stripEq, stripComp, stripInsert, stripOpto };
 /** Whether an order holds every block exactly once. */
 bool validStripOrder (const StripOrder&) noexcept;
-/** An order as act files keep it, the blocks' ids with commas ("gate,enhancer,warmth,mixeq,mixcomp,comp,la2a").
+/** An order as act files keep it, the blocks' ids with commas ("gate,enhancer,warmth,mixeq,mixcomp,comp,la2a": `warmth` is the file word of the saturator's place, never renamed).
     THE IDS ARE SAVED ON TOM'S DISK: never rename one. */
 juce::String stripOrderText (const StripOrder&);
 /** And back. An id not known or listed twice is passed over, and a block left out goes after the
