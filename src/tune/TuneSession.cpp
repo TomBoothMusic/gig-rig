@@ -617,10 +617,13 @@ void VocalTuning::tick (bool mustStop)
 
         if (fresh != nullptr && opened)
         {
-            if (liveTake != nullptr)
-                retired.push_back ({ std::move (liveTake), passes.load() });
+            // The new take goes in first, and only then is the pass count noted (bug check, 28 Dec 2026): noted first, a pass
+            // that began between the two could still hold the old take after the count had moved on, and it was freed under it.
+            auto old = std::move (liveTake);
             liveTake = std::move (fresh);
             forSound.store (liveTake.get());
+            if (old != nullptr)
+                retired.push_back ({ std::move (old), passes.load() });
         }
     }
 

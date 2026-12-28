@@ -173,6 +173,7 @@ private:
     std::array<std::vector<float>, 2> half;
     std::array<float, 2> carry {};
     bool haveCarry = false;
+    bool masterFed = false;                                     // sound thread (and startMaster under lock): the player has fed the chain since Rec
     int factor = 1;
     std::atomic<bool> mastering { false }, masterFull { false };
     std::atomic<juce::int64> masterWritten { 0 };

@@ -1047,9 +1047,17 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                     const bool off = fine (cmd ("{\"op\":\"gig.set\",\"on\":false}")) && ! (bool) api.state()["rig"]["gig"] && api.gigModeFile.loadFileAsString().contains ("gig = off")
                                        && engine.gigMode().turnedAway() >= 6;
                     bool every = true;
+                    const auto gigKey = [] (const char* key) { auto* o = new juce::DynamicObject(); o->setProperty ("key", key); return juce::var (o); };
 
                     for (const auto* op : { "layout.save", "layout.try", "fx.switches", "fx.bassSetup", "fx.save", "song.new", "mix.save", "mix.forget", "mix.name", "mix.bank", "backup.restore", "wifi.password", "audio.open", "audio.tests" })
                         every = every && GigMode::changesSetUp (op, {});
+
+                    // The studio work of 28 Dec 2026: a master, a tuned vocal, a soundcheck's new recording, and the two players that
+                    // stand in for the main mix on OUT 1 and 2 (bug check). Their meters and Hear still work.
+                    for (const auto* op : { "master.open", "master.rec", "master.discard", "check.rec", "check.discard", "tune.play", "tune.keep", "tune.back", "tune.use" })
+                        every = every && GigMode::changesSetUp (op, {});
+                    every = every && GigMode::changesSetUp ("rec.set", gigKey ("order")) && GigMode::changesSetUp ("rec.set", gigKey ("studio"))
+                                  && ! GigMode::changesSetUp ("rec.set", gigKey ("watch")) && ! GigMode::changesSetUp ("rec.set", gigKey ("level"));
 
                     for (const auto* op : { "pedal", "song.load", "mix.foh", "mix.muteIn", "mix.preset", "mix.param", "fx.param", "fx.preset", "check.start", "check.pause", "check.next", "rec.start", "tuner.on", "break.play", "lock.set", "knob", "report" })
                         every = every && ! GigMode::changesSetUp (op, {});

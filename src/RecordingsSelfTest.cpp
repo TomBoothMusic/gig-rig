@@ -1081,12 +1081,14 @@ static void runMasterPlayerSelfTest (const Check& check, const juce::File& root)
         std::array<std::vector<float>, 2> heard;
         std::vector<float> lineL (4096, 0.0f), lineR (4096, 0.0f);
         int lineAt = 0, delay = 0;
+        int starve = 0;     // blocks the reading thread is late by (the queue empty), as after a jump on a busy computer
         const auto play = [&] (int blocks)
         {
             heard[0].clear(); heard[1].clear();
             for (int b = 0; b < blocks; ++b)
             {
-                mp.fillNow();
+                if (starve > 0) --starve;
+                else            mp.fillNow();
                 mp.replace (l.data(), r.data(), block);
                 heard[0].insert (heard[0].end(), l.begin(), l.end());
                 heard[1].insert (heard[1].end(), r.begin(), r.end());
@@ -1136,19 +1138,21 @@ static void runMasterPlayerSelfTest (const Check& check, const juce::File& root)
         delay = 37;
         mp.setSection (0.5, 1.0);
         const auto started = mp.startMaster (delay);
+        starve = 7;         // the first blocks after Rec find the queue empty: they must not count (bug check, 28 Dec 2026)
         for (int i = 0; i < 60 && mp.isMastering(); ++i)
             play (20);
         const auto master = stereoFile (mp.lastMaster());
         bool exact = started.isEmpty() && ! mp.isMastering() && master[0].size() == 24000 && mp.lastMaster().getFileName().startsWith (MasterPlayer::masterPrefix);
         for (size_t k = 0; exact && k < master[0].size(); ++k)
             exact = master[0][k] == read[0][24000 + k] && master[1][k] == read[1][24000 + k];
-        check (exact, "master player: Rec writes a new master of the section, the chain's own delay left out, sample for sample and the section's length exactly ("
+        check (exact, "master player: Rec writes a new master of the section, the chain's own delay left out, sample for sample and the section's length exactly, even when the reading is late to start ("
                         + mp.lastMaster().getFileName() + ", " + juce::String ((int) master[0].size()) + " samples)");
 
         // The whole recording, from its very first sample (no fade in), then a master stopped part way is kept, named so.
         delay = 0;
         mp.setSection (0.0, 0.0);
         mp.startMaster (0);
+        starve = 5;
         for (int i = 0; i < 80 && mp.isMastering(); ++i)
             play (20);
         const auto whole = stereoFile (mp.lastMaster());

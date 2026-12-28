@@ -1479,6 +1479,35 @@ void runMixerSelfTest (const Check& check)
                  && other.setup().channel[3].eqKind == eqCurve && odd.setup().channel[2].eqKind == eqCurve && odd.setup().channel[3].eqKind == eqConsole
                  && oldFindsCurve && (int) back.strip.slots.size() == numStripSlots && back.strip.slots[stripEq].type == "mixeq",
                "eq kinds: which equaliser a channel uses is one line in the act (eq), written only when it is not the curve EQ; each keeps its own settings; a word this build does not know is the curve EQ; and the curve EQ's settings are still where a build from before looks for them");
+
+        // A "names and routing" act (Tom's, 14 Dec 2026: "every sound stays as it was") holds a channel's section with no
+        // processing: it must leave which EQ the place holds, the blocks' order and the compressor's key as they were
+        // (bug check, 28 Dec 2026: it put the acoustic's Program EQ back to the curve EQ). A whole act with no eq line is
+        // still the curve EQ.
+        {
+            const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("gigrig-eq-routing-" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
+            Mixer m;
+            m.setPresetRoot (folder);
+            auto r = defaultMixerSetup();
+            r.channel[1].eqKind = eqProgram;
+            r.channel[1].compKey = 0;
+            r.channel[1].order = { stripOpto, stripInsert, stripComp, stripEq, stripWarmth, stripEnhancer, stripGate };
+            r.channel[2].eqKind = eqConsole;
+            m.setAll (r);
+            const auto wholeAct = m.actText();
+            Mixer::presetFolder (Mixer::Preset::act, folder).createDirectory();
+            Mixer::presetFolder (Mixer::Preset::act, folder).getChildFile ("Routing.txt").replaceWithText ("[channel 2]\nname=Acoustic\non=1\nsocket=7\n[channel 3]\nname=Stomp\n");
+            const bool routed = m.loadAct ("Routing").isEmpty();
+            const auto& two = m.setup().channel[1];
+            const bool kept = two.eqKind == eqProgram && two.compKey == 0 && two.order == StripOrder { stripOpto, stripInsert, stripComp, stripEq, stripWarmth, stripEnhancer, stripGate }
+                              && m.setup().channel[2].eqKind == eqConsole && two.name == "Acoustic";
+            auto plain = wholeAct.replace ("eq=program\n", "").replace ("eq=console\n", "");
+            Mixer::presetFolder (Mixer::Preset::act, folder).getChildFile ("Whole.txt").replaceWithText (plain);
+            const bool whole = m.loadAct ("Whole").isEmpty() && m.setup().channel[1].eqKind == eqCurve && m.setup().channel[2].eqKind == eqCurve;
+            folder.deleteRecursively();
+            check (routed && kept && whole && wholeAct.contains ("eq=program"),
+                   "eq kinds: an act of names and routing only (no processing section) leaves a channel's kind of EQ, its blocks' order and its compressor's key as they were; a whole act with no eq line is the curve EQ");
+        }
     }
 
     // ---- The saturator in warmth's place (Tom, 28 Dec 2026): every channel's third block is the saturator, off to start ----
