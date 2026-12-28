@@ -460,6 +460,15 @@ const frame = (t) =>
             n.level.forEach ((lamp, i) => { const lit = n.pos >= levelMarks[i] - 0.5; if (lamp.lit !== lit) { lamp.lit = lit; lamp.el.classList.toggle ('lit', lit); } });
             return;
         }
+        if (n.over)
+        {
+            // An overload lamp: lit while the effect's own meter reads at or over its mark (0 dB), held a moment so a short peak is seen.
+            const m = n.block.on && ! GR.demo && n.chain >= 0 ? (((GR.live || {}).fxm || [])[n.chain] || [])[n.slot] : undefined;
+            if (typeof m === 'number' && m >= 0) n.until = t + 160;
+            const lit = t < (n.until || 0);
+            if (n.lit !== lit) { n.lit = lit; n.el.classList.toggle ('lit', lit); }
+            return;
+        }
         reductionNow (n, t, dt);
         if (n.leds)
         {
@@ -1191,6 +1200,12 @@ const buildFace = (key, block, o, type, f) =>
                 h ('div', { class: 'gdim-push in' }, h ('b'), h ('div', { class: 'gdim-marks' }, h ('span', { text: 'ON' }), h ('span', { text: 'OFF' }))));
         if (n.deco === 'valve') return h ('div', { class: 'gf-valve' + (on ? ' lit' : '') }, h ('i'));
         if (n.deco === 'horseman') return h ('div', { class: 'gx gx-horseman', 'aria-hidden': 'true' }, horseman());
+        if (n.deco === 'dlxover')      // the pedal's OverLoad lamp, lit by the effect's own meter
+        {
+            const el = h ('div', { class: 'gx gx-dlxover', text: n.text || '' }), fx = /^fx(\d+)\.(\d+)/.exec (key);
+            if (fx) { needles.set (key + '.over', { over: true, el, block, chain: Number (fx[1]), slot: Number (fx[2]), seen: performance.now() }); startNeedles(); }
+            return el;
+        }
         if (n.deco === 'dlxdiag') return h ('div', { class: 'gx gx-dlxdiag', 'aria-hidden': 'true' }, h ('span', { text: n.text || '' }));   // lettering that runs along the panel's slanted edge
         if (n.deco) return h ('div', { class: 'gx gx-' + n.deco, text: n.text || '' });
         return null;
