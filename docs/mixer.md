@@ -242,6 +242,41 @@ Two things changed in the mixer itself for it, and neither changes the sound:
   rig that is being looked at sends every return exactly what a rig that is not sends (a check).
   The report's Mixer part has a line for it ("EQ curve's live picture").
 
+### Three kinds of channel EQ: Curve, Console, Program (28 Dec 2026)
+
+Tom, 28 Dec 2026: the curve EQ stays ("I'm so used to using the squiggly line"), and two studio equalisers can stand
+in its place when a sound wants their colour. **Not heard or seen by Tom until he says so.**
+
+Open a channel and tap **EQ**. Three buttons sit beside the page's title:
+
+- **Curve**: the mixer's own EQ with the curve and its draggable points, as before. Every channel starts here, and
+  every act saved before 28 Dec 2026 loads here.
+- **Console**: the transistor console channel equaliser (three bands and a high-pass filter, through transformers).
+- **Program**: the passive valve program equaliser (the low boost-and-cut pair, the high bell, the high cut).
+
+What each knob does is in `docs/effects.md`, "The two studio equalisers".
+
+- **One place, one equaliser.** The chosen one runs where the EQ runs in the channel's order (so Order still moves
+  "EQ"), and the EQ's own on switch is the same switch whichever kind is in. The other two are not run at all: they
+  cost nothing and cannot change a sample (a check).
+- **Each kind keeps its own settings.** Go to Console, set it, go back to Curve: the curve is as it was left, and
+  Console remembers its knobs for next time.
+- **The low cut comes across once.** The first time a channel is given the console or the program equaliser, it takes
+  the curve EQ's HPF as its own (the console's nearest step: 50, 80, 160 or 300), so a voice's low cut is not lost by
+  the swap. After that its HPF is its own.
+- **A swap makes no click**: the new equaliser warms up beside the old one and the two cross over (a check).
+- **Saved with the act.** A line `eq=console` or `eq=program` in the channel's section, written only when it is not
+  the curve EQ, and the two equalisers' settings as two more `slot=` blocks after the seven. An older build reading
+  such an act skips what it does not know and uses the curve EQ's settings (a check). On Tom's disk: never rename.
+- The curve's live picture (RTA) and the dynamic bands belong to the curve EQ only.
+- **Not on the outputs, the mixer's effects or the recording mix** (yet): those keep the curve EQ. On the laptop's
+  Mixer tab the two equalisers show as two more blocks of sliders on a channel; the kind is picked on the page.
+
+For developers: `MixChannelSetup::eqKind` (`eqCurve`, `eqConsole`, `eqProgram`; words `eqKindWords`), slots
+`stripEqConsole` and `stripEqProgram` after the seven (`numStripSlots` 9; `numStripBlocks` and the order arrays stay
+7), `Mixer::pushChannel` puts the chosen slot at the EQ's place; order `mix.ch` key `eq`; the page's chooser is
+`eqKindItem` in `remote/screens.js`. Checks: part `mixer` ("eq kinds") and part `remote`.
+
 ### A band at 0 dB costs nothing (28 Dec 2026)
 
 Every channel, every output, the recording mix and each mixer effect has its own EQ of ten filters, and each output
@@ -379,6 +414,11 @@ chain are in `docs/effects.md`, "Stereo from a chain". **Not heard by Tom until 
 - It follows the channel: Trim, the gate, EQ and compressors (the compressors listen to the channel's own sound
   only, so that is squeezed as before), the keyed compressor, the fader, the mute, both pans, each monitor send
   and its Pre or Post, and the tuner's silence.
+- **The two studio equalisers end it** ("Three kinds of channel EQ"): a channel whose EQ is the **Console** or the
+  **Program** kind plays the chain's stereo effects as the one signal, in every output. Each of the two is one
+  circuit worked out sample by sample, and a circuit that colours the sound cannot be handed a stereo part beside
+  it; it would take two more copies of the circuit. The **Curve** EQ, where every channel starts, carries the
+  stereo part. Not asked of Tom yet: whether a channel on a studio equaliser should carry it at that cost.
 - Nothing is to be set and nothing shows. With no stereo effect on in a chain, nothing more is worked on.
 
 `Mixer::setChainSides`, `stripChannels` and `process`; for loops `Looper::setSides`, `Mixer::loopSides` and

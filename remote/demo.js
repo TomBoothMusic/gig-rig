@@ -1850,6 +1850,22 @@ GR.makeDemoRig = (data) =>
                 else if (k === 'preTap') ch.preTap = Math.round (num (c.value, 0, 2));
                 else if (/^fillTap[0-3]$/.test (k)) { ch.fillTap = ch.fillTap || [0, 0, 0, 0]; ch.fillTap[Number (k[7])] = Math.round (num (c.value, 0, 1)); }
                 else if (k === 'iem') ch.iem = Math.round (num (c.value, 0, 2));
+                else if (k === 'eq')            // the kind of EQ in the EQ's place (28 Dec 2026); each kind keeps its own settings
+                {
+                    const kinds = { curve: 'mixeq', console: 'consoleeq', program: 'programeq' }, type = kinds[c.value], at = 3;
+                    if (! type) return fail ("A channel's EQ is curve, console or program.");
+                    if ((ch.eq || 'curve') !== c.value)
+                    {
+                        const was = ch.strip[at];
+                        ch.eqKept = ch.eqKept || {};
+                        ch.eqKept[was.type] = was.v;
+                        let v = ch.eqKept[type];
+                        if (! v) { v = {}; ((st().types[type] || {}).params || []).forEach ((p) => { v[p.id] = p.def; }); }
+                        ch.strip[at] = { type, on: was.on, v };
+                        ch.eq = c.value;
+                        m.actChanged = true;
+                    }
+                }
                 else if (k === 'colour')        // the strip's own colour (23 Dec 2026); looks only
                 {
                     if (c.value && ! GR.stripColours.some ((x) => x.id === c.value)) return fail ('That is not one of the strip colours.');
