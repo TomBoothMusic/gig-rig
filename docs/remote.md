@@ -1179,7 +1179,10 @@ controls (the chorus is a light blue pedal with Rate and Depth, the tape delay a
 - The VU meters (the 1176 and levelling amplifier styles, the mixer and bus compressors) follow
   the engine's own meters: `live.fxm[chain][slot]` for an effect in a chain (added 2 Dec 2026: it
   only reads the figure an effect already keeps, `Effect::meterValue`, so the audio thread does
-  no extra work; a self-test check holds its shape). In the mixer each compressor has its own
+  no extra work; a self-test check holds its shape). An effect in a mixer effect slot has the same
+  in `live.mix.fxm[slot]` (28 Dec 2026, `Mixer::fxMeterDb`: sent only while some slot holds an effect
+  with a meter, null for the slots without one). A VU that shows a level and not gain reduction says
+  so on its face (`VU (..., { lvl: true })`: the steel plate's, the reverb leaving the unit). In the mixer each compressor has its own
   figure: `live.mix.grb[channel]` holds three (the compressor, the 1176 style, the levelling
   amplifier) and `live.mix.ogr[output]` two (the compressor, the bus compressor);
   `live.mix.olim[output]` is each output's limiter (10 Dec 2026), drawn as a row of ten lamps on the

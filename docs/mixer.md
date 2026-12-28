@@ -351,8 +351,11 @@ Mid decay, Treble, Depth, Vintage grit and Freeze. It has Width too. Not heard b
 **The steel plate reverb** (28 Dec 2026, Tom's ask; [effects.md](effects.md), "The steel plate reverb"): the plate
 rebuilt as a real one (**Steel plate reverb** in the Type drop-down): three plates, a Reverberation Time gauge for each,
 the Input Filter, Width and Balance, Mod, a two-band Equalizer, Pre Delay and Mix. **A fresh rig's FX 1 is this one.**
-The first, simple plate is no longer on the list but every act and song saved with it loads it as it was; to move a
-saved act over, open the slot, pick Steel plate reverb under Type and save the act. Not heard by Tom until he says so.
+**The first, simple plate has left the mixer** (Tom, 28 Dec 2026): an act or a song saved with it in a slot opens with
+the steel plate in its place, with its decay, pre delay, low cut, tone and width carried over and its reverb about as
+loud as it was (the table is in [effects.md](effects.md)). Nothing is written to the file until the act is saved. The
+in-ear channels' own reverb is still the small simple one. The VU needle on its face shows the reverb leaving the
+plate. Not heard by Tom until he says so.
 
 **Stereo: the Width knob** (second round, 18 Dec 2026, Tom: "Lets do stereo verbs and delays ...
 stereo everywhere except when output channels are in mono"). Each of the two has a **Width**

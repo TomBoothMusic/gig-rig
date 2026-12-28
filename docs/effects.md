@@ -1000,11 +1000,30 @@ and range, so that manual explains ours (its address is in the project's notes, 
   Wet Solo tag says; in a chain the dry sound always passes untouched and Mix is how much reverb joins it. Mix 100 is
   as loud as what goes in (for a steady sound at 2 seconds); it starts at 50.
 
-**The first, simple plate is kept.** Effect `plate` (a ring of delays with a Tone knob) still loads from every act,
-song and preset that names it, with its own settings and its own sound, but the mixer's Type list no longer offers it
-(its line in the effects list ends "Kept"). **A fresh rig's FX 1 is the steel plate.** The in-ear channels' own small
-reverb is still the simple one. Tom's saved acts keep the simple plate in their slot until he picks **Steel plate
-reverb** in the slot's Type list.
+**The first, simple plate has left the mixer** (Tom, 28 Dec 2026: "New plate absolutely. The old plate can be
+removed"). Effect `plate` (a ring of delays with a Tone knob) is offered nowhere now: not in a mixer slot's Type list
+and not under **Add an effect** (its line moved to the list of effects that are made but not offered, in
+`src/effects/Registry.cpp`). It is still made, for two reasons: **a guitar chain or a preset saved with it loads and
+sounds as it did, and it is the in-ear channels' own small reverb.**
+
+**A mixer effect slot saved with it opens with the steel plate**, in an act and in a song's `mixer effect =` line
+alike (`steelPlateFromSimple` in `src/Mixer.cpp`, called where every slot is read). The file is not changed until it
+is saved again. What is carried over:
+
+| The simple plate | The steel plate |
+|---|---|
+| Decay (0.4 to 8 s on its knob) | Plate B's Reverberation Time, as far as the gauge goes (0.5 to 5.5 s) |
+| Pre Delay | Pre Delay, the same |
+| HPF | The nearest place of the Input Filter (Off below 60 Hz) |
+| Tone | 6 is the plate as it is; off 6, the Equalizer is In with its high shelf at 4 kHz, 2 dB for each step |
+| Width | Width; a plate that was never widened plays as wide as the steel plate starts (100), which a mono output never hears |
+| Reverb | Mix, at the level the reverb had |
+
+The level is a measured law, not a guess: the simple plate turned its reverb down as its decay grew, a real plate
+rings louder the longer it rings, so on Tom's acoustic and electric takes the simple plate at Reverb 10 was 1.72 times
+(seconds to the power -0.63) as loud as the steel plate at Mix 100. It holds within about 2 dB on those takes; how
+loud a plate rings depends on what is played into it. A very short plate turned right up is the one case Mix at 100
+cannot reach. **A fresh rig's FX 1 is the steel plate**, and so is a slot whose file names no effect the mixer has.
 
 **Its checks** (`SteelPlateChecks.cpp`, eleven besides the standard ones; one effect alone:
 `GIGRIG_SELFTEST_ONLY=effects GIGRIG_EFFECT=steelplate`): the first 29 ms of a click are the table to the last digit;
@@ -1019,8 +1038,10 @@ and the same plate at 44.1, 48 and 96 kHz.
 copy's panel part for part, from Tom's photo of it, compared against the photo three times. Every control on it is the
 panel's own, so there is no strip under it. Three small departures, on purpose: each knob's figure is shown live where
 the panel prints the figure at twelve o'clock; the gauge of the plate in use is lit and the other two are a shade
-darker; and the seconds are shown in small figures under each gauge's buttons. The meter is lit but its needle rests
-(the rig keeps no reading for it yet).
+darker; and the seconds are shown in small figures under each gauge's buttons. **The VU needle moves** (Tom, 28 Dec
+2026): it reads the reverb leaving the unit, averaged over about 60 ms, with 0 at 18 dB under full scale
+(`SteelPlate::meterZero`); a vocal sent to it at an ordinary level swings the needle to about -5. In a chain the page
+reads it from live `fxm`, in a mixer slot from live `mix.fxm` (new that day: every slot's own meter).
 
 **Guesses, for Tom's ears or a real plate to settle:** where each plate's pickups sit and how bright A and C are
 against B (B's tone is the measured one, A and C are set either side of it); the damper's curve below 0.8 s and above

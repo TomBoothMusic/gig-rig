@@ -462,9 +462,11 @@ set-up saved before the switch reads as Manual** (`conform` in `src/Mixer.cpp`: 
 `buscomp` is worked out from the desk unit's circuit (its Auto pairs the two resistors the other way round from the drawing: the guide says why). Owed: Tom's
 ears on all four, his answer on switching his acts' channel compressors to Auto, and whether the Wing's "auto" he remembers is the Auto release.
 
-**28 Dec 2026: the steel plate reverb** (`steelplate`, `docs/effects.md`, "The steel plate reverb") is the mixer's plate now; the first plate is "Kept". Owed: Tom's
-ears (plates A and C are set either side of the measured B by judgement), whether his saved acts' vocal plate should move over to it, and a live needle for its meter.
-Its footswitch picture is the 61st (1606 of the controller's 3072 shapes).
+**28 Dec 2026: the steel plate reverb** (`steelplate`, `docs/effects.md`, "The steel plate reverb") is the mixer's plate now. On Tom's word the same day
+the first plate (`plate`) left the mixer and every list: a slot saved with it, in an act or a song, opens with the steel plate with its settings carried over
+(`steelPlateFromSimple` in `src/Mixer.cpp`); it is still made for saved guitar chains and as the in-ear reverb, so never delete its folder. The VU needle moves
+(live `mix.fxm`, a mixer slot's own meter). Owed: Tom's ears (plates A and C are set either side of the measured B by judgement; whether a moved-over act's
+reverb sits where it did). Its footswitch picture is the 63rd (1670 of the controller's 3072 shapes).
 
 **28 Dec 2026: the saturator** (`sat`, `docs/effects.md`, "The saturator") took the tape block's place on the outputs. Owed: Tom's ears on every type; its faces are a first pass.
 
