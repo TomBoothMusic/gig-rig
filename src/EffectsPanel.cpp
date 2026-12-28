@@ -551,7 +551,10 @@ void EffectsPanel::rebuildEditor()
 
     const auto& slot = m.slots[(size_t) slotIndex];
     const auto* type = fx::findEffectType (slot.type);
-    typeBox.setSelectedId (type != nullptr ? (int) (type - fx::effectTypes().data()) + 1 : 0, juce::dontSendNotification);
+    // An effect that is still made but no longer offered (the first, simple plate in an older preset) is not in the box.
+    const auto& offered = fx::effectTypes();
+    const bool inBox = type != nullptr && type >= offered.data() && type < offered.data() + offered.size();
+    typeBox.setSelectedId (inBox ? (int) (type - offered.data()) + 1 : 0, juce::dontSendNotification);
     descriptionLabel.setText (type != nullptr ? juce::String (type->description) : "", juce::dontSendNotification);
 
     auto* fx = ch.effect (slotIndex);

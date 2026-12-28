@@ -1031,6 +1031,18 @@ Looks only: no setting, order or sound changed. Two more typefaces ride in `remo
   tucked under its end (`gf-two`, made in `nameEl` in `remote/gear.js`), the arrows beside OUTPUT and INPUT are bold, and
   the maker's word is pressed into the rubber pad as an outline. The pad is a little shorter under a two-line name, so
   the pedal is no taller than before.
+- **The steel plate reverb** (28 Dec 2026) is drawn from Tom's photo of the plug-in copy's panel and brought three
+  things to `remote/gear.js` that any later face may use: a third typeface in `remote/desk-font.css`, **`GearNarrow`**
+  (Barlow Condensed Medium: the tall narrow lettering a studio panel is printed in, at a lighter weight than `Desk`),
+  and three controls: `w: 'tgauge'` (an upright gauge with a printed scale, a red needle that can be dragged, and a
+  **-** and **+** under it; the scale's places are `SCALE_TG`), `w: 'hslide'` (a slider on its side that clicks from one
+  choice to the next, each printed under its place; `red` says which are printed in red) and `w: 'pointer'` (a pointer
+  knob under its letters: touch a letter, touch the knob for the next, or slide a finger across). A face can also give
+  a knob its own way of writing its figure (`say`), print another word than the setting's name over it (`print`: both
+  Equalizer knobs say GAIN, the Adjust knob still calls them LF Gain and HF Gain), and place the name, the maker's
+  badge and the small line apart (`NAMEB`, `BRAND`, `SUBLINE`). On an upright tablet or a phone on its side the
+  panel's seven parts fold into two rows, on an upright phone into four (the container rules at the end of its block
+  in `remote/app.css`). `tools/face_shots.js` photographs it in a mixer slot as well as in a chain.
 - **The green overdrive's** name is tall and narrow (the `Desk` typeface); the acoustic body pedal, the clean boost and
   the noise snare use `Desk` too, in place of a narrow font most tablets do not have.
 - **The gold overdrive** has a horseman on the left of its lid (`X ('horseman')`, `HORSEMAN` in `remote/gear.js`: our own
@@ -1167,7 +1179,10 @@ controls (the chorus is a light blue pedal with Rate and Depth, the tape delay a
 - The VU meters (the 1176 and levelling amplifier styles, the mixer and bus compressors) follow
   the engine's own meters: `live.fxm[chain][slot]` for an effect in a chain (added 2 Dec 2026: it
   only reads the figure an effect already keeps, `Effect::meterValue`, so the audio thread does
-  no extra work; a self-test check holds its shape). In the mixer each compressor has its own
+  no extra work; a self-test check holds its shape). An effect in a mixer effect slot has the same
+  in `live.mix.fxm[slot]` (28 Dec 2026, `Mixer::fxMeterDb`: sent only while some slot holds an effect
+  with a meter, null for the slots without one). A VU that shows a level and not gain reduction says
+  so on its face (`VU (..., { lvl: true })`: the steel plate's, the reverb leaving the unit). In the mixer each compressor has its own
   figure: `live.mix.grb[channel]` holds three (the compressor, the 1176 style, the levelling
   amplifier) and `live.mix.ogr[output]` two (the compressor, the bus compressor);
   `live.mix.olim[output]` is each output's limiter (10 Dec 2026), drawn as a row of ten lamps on the

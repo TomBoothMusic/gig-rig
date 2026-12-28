@@ -555,7 +555,7 @@ harmonic); **off is Manual, the compressor of every build before, to the last sa
 Manual** (`conform` in `src/Mixer.cpp`), so no saved act, venue or monitor set-up changes its sound; a new strip says `auto=1`, `knee=0` (`freshCompressor`).
 `ratio` runs to 21 (up to 20 the ratio as before, 21 infinity to 1); **with a key it adds no colour.** `buscomp` is the desk unit's circuit (the detector hears
 the mix after the reduction; the ratio switch moves the threshold; attack and release are its resistors on one capacitor; Auto is its two capacitors in a row,
-43 ms and 5 s, paired the other way round from the drawing on purpose). **Choices of `ratio` and `release` are only added at the END** (1.5, 3, 5; 0.2, 0.4, 0.8,
+43 ms and 5 s, paired the other way round from the drawing on purpose; `automakeup`, ours, off to start, gives back the loud parts' average reduction and **off must be the unit without it, sample for sample**). **Choices of `ratio` and `release` are only added at the END** (1.5, 3, 5; 0.2, 0.4, 0.8,
 1.6 s): the face puts them in the unit's order (`order`, `old` on a rotary in `remote/gear.js`). `comp`: **4 to 1 untouched**, the other buttons start later; `la2a`:
 Limit is the 1966 manual's curve. A setting can word its own value (`ParamInfo::say`). Ids: never rename, only add at the end.
 
@@ -577,6 +577,16 @@ effect `classicverb` (`src/effects/classicverb/`), the late-70s studio unit's ei
 Diff, Mode Enh, Decay Opt (the manual's Decay Optimization: shorter tail while playing, the whole tail in the gaps; on to start), Vintage (12-bit gain-ranged grit, 10 kHz top) and Freeze, built from public descriptions: **not the unit's code, and no maker's name or
 model number in the repository**. One of `mixerFxChoices` (in the slots' Type drop-down as Classic digital). Programs only add at the end; ids never rename. The `room`
 reverb's sound is untouched; only its face changed (the cream remote is the classic one's now).
+
+**The steel plate reverb** (28 Dec 2026, Tom: the plate rebuilt as closely as possible as the real one; `docs/effects.md`, "The steel plate reverb"; **not heard
+by Tom until he says so**): effect `steelplate` (`src/effects/steelplate/`): the first 60 ms are the steel sheet itself, worked out by `tools/make_plate_onset.py`
+into `PlateOnset.h` (**never edit it by hand**) and played by a short convolution, the tail a ring of 32 delay lines whose loss by pitch is measured from a real
+plate (those recordings are never in the repository). Controls are the well-known plug-in copy's own: Plate Select A/B/C, a Reverberation Time for each, Input Filter,
+Width, Balance, Mod, Equalizer, Pre Delay, Mix (0 to 100). **The first plate (`plate`) has left the mixer and every list (Tom, 28 Dec: "The old plate can be removed"):
+a mixer slot saved with it, in an act or a song, opens with the steel plate, its settings carried over at the level it had (`steelPlateFromSimple`, `src/Mixer.cpp`; a check);
+it is still made, never delete it: a saved guitar chain loads it sounding as it did and it is the in-ear reverb. A fresh rig's FX 1 is the steel plate.** The VU needle reads
+the reverb leaving the unit (live `mix.fxm`: a mixer slot's own meter). A mono output plays the same at any Width or Balance (checks). No maker's name or
+model number in the repository. Ids: never rename, only add at the end. Its face is the panel from Tom's photo, with no strip under it.
 
 **The delays from Tom's table** (28 Dec 2026; `docs/effects.md`, "The delays from Tom's table"; **none heard by Tom until he says so**): one well-known
 unit of each type, each built from the original's manual with its own control names; studio gear for the mixer, a stomp box only in a guitar chain (Tom's

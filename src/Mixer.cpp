@@ -104,14 +104,19 @@ namespace
         fx::ChainModel m;
 
         for (const auto& s : from.slots)
-            if (std::find (mixerFxChoices().begin(), mixerFxChoices().end(), s.type) != mixerFxChoices().end())
+        {
+            // The first, simple plate has left the mixer (28 Dec 2026): a slot saved with it opens with the steel plate.
+            const auto here = s.type == "plate" ? steelPlateFromSimple (s) : s;
+
+            if (std::find (mixerFxChoices().begin(), mixerFxChoices().end(), here.type) != mixerFxChoices().end())
             {
-                m.slots.push_back (s);
+                m.slots.push_back (here);
                 break;
             }
+        }
 
         if (m.slots.empty())
-            m.slots.push_back (slot ("plate", true, { { "reverb", 5.0f } }));
+            m.slots.push_back (slot ("steelplate", true, { { "reverb", 70.0f } }));
 
         return m;
     }
@@ -905,6 +910,7 @@ const std::vector<std::string>& mixerFxChoices()
     // an effect is on this list because its line in effects/Registry.cpp ends with "Reverb" or "Delay". The reverbs first.
     // Then the chorus, under Mod, for its Width (27 Dec 2026).
     // Last come those the page no longer offers but an older act or song may still hold in a slot ("Kept": the spring).
+    // The first, simple plate is not among them: a slot saved with it opens with the steel plate (steelPlateFromSimple).
     static const std::vector<std::string> list = []
     {
         std::vector<std::string> ids;
@@ -915,6 +921,57 @@ const std::vector<std::string>& mixerFxChoices()
         return ids;
     }();
     return list;
+}
+
+fx::SlotModel steelPlateFromSimple (const fx::SlotModel& simple)
+{
+    fx::SlotModel steel;
+    steel.type = "steelplate";
+    steel.on = simple.on;
+
+    // The simple plate's own starting values stand in for what the file did not say.
+    const float reverb = simple.param ("reverb", 3.0f), decay = simple.param ("decay", 5.0f), tone = simple.param ("tone", 6.0f);
+    const float lowCut = simple.param ("lowcut", 180.0f), width = simple.param ("width", 0.0f);
+
+    // Decay: the simple plate's knob ran from 0.4 s to 8 s (PlateReverb::decaySeconds).
+    const float seconds = juce::jlimit (0.5f, 5.5f, 0.4f * std::pow (20.0f, juce::jlimit (0.0f, 10.0f, decay) * 0.1f));
+    steel.setParam ("plate", 1.0f);
+    steel.setParam ("timeb", seconds);
+    steel.setParam ("predelay", juce::jlimit (0.0f, 250.0f, simple.param ("predelay", 30.0f)));
+
+    // HPF: the nearest of the Input Filter's six low cuts by ear (in octaves), Off when it was as good as off.
+    {
+        static constexpr float places[] { 90.0f, 125.0f, 160.0f, 250.0f, 270.0f, 350.0f };
+        int nearest = 0;
+        if (lowCut >= 60.0f)
+        {
+            nearest = 1;
+            for (int i = 1; i < 6; ++i)
+                if (std::abs (std::log (lowCut / places[i])) < std::abs (std::log (lowCut / places[nearest - 1])))
+                    nearest = i + 1;
+        }
+        steel.setParam ("filter", (float) nearest);
+    }
+
+    // Tone: 6 was where it started, and is the steel plate as it is. Off 6, the Equalizer's high shelf does the same job.
+    if (std::abs (tone - 6.0f) >= 0.25f)
+    {
+        steel.setParam ("eq", 1.0f);
+        steel.setParam ("hifreq", 4000.0f);
+        steel.setParam ("higain", juce::jlimit (-12.0f, 12.0f, (tone - 6.0f) * 2.0f));
+    }
+
+    if (width > 0.0f)
+        steel.setParam ("width", juce::jlimit (0.0f, 100.0f, width * 10.0f));
+
+    // Reverb: the simple plate turned its reverb down as the decay grew, so that the knob meant the same at any decay; a
+    // real plate rings louder the longer it rings. Measured on Tom's acoustic and electric takes, the simple plate at
+    // Reverb 10 was 1.72 x (seconds to the power -0.63) times as loud as the steel plate at Mix 100, and Mix is the
+    // level to the power 1.5.
+    const float level = juce::jlimit (0.0f, 1.0f, reverb * 0.1f * 1.72f * std::pow (seconds, -0.63f));
+    steel.setParam ("reverb", 100.0f * std::pow (level, 1.0f / 1.5f));
+
+    return steel;
 }
 
 juce::String mixerFxGroup (const std::string& type)
@@ -998,7 +1055,8 @@ MixerSetup defaultMixerSetup()
     // "Instrument room" and "Spare (tape echo)", each with its own cuts: songs that name those still find the slot,
     // mixerEffectFromWords in SongBook.cpp.) What each holds to start with is only somewhere to start.
     s.fx[0] = { "FX 1", true, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
-    s.fx[0].effect.slots.push_back (slot ("plate", true, { { "reverb", 5.0f }, { "decay", 5.0f }, { "predelay", 30.0f }, { "tone", 6.0f }, { "lowcut", 20.0f } }));
+    // Since 28 Dec 2026 a fresh rig's first effect is the steel plate (the plate rebuilt as a real one). An act or song that names the old plate still loads it.
+    s.fx[0].effect.slots.push_back (slot ("steelplate", true, { { "reverb", 70.0f } }));
     s.fx[1] = { "FX 2", true, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
     // Since 28 Dec 2026 a fresh rig's two delays are the studio units that took the plain delays' places in the slots' list
     // (the dynamic digital delay and the three-head tape echo). An act or song that names the old ones still loads them.
@@ -1010,7 +1068,7 @@ MixerSetup defaultMixerSetup()
     // FX 5 to FX 8 (Tom, 28 Dec 2026): four spare slots, off and off every screen until he adds one. What each holds is
     // only somewhere to start: one of each kind of studio reverb and delay the first four do not start with.
     {
-        static const char* const types[numMixFx - firstSpareFx] { "hall", "studiodelay", "classicverb", "plate" };
+        static const char* const types[numMixFx - firstSpareFx] { "hall", "studiodelay", "classicverb", "spatialchorus" };     // the last was the first, simple plate until it left the mixer (28 Dec 2026)
         for (int f = firstSpareFx; f < numMixFx; ++f)
         {
             s.fx[(size_t) f] = { "FX " + juce::String (f + 1), false, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
@@ -2762,6 +2820,19 @@ float Mixer::outputBlockDb (int o, int k) const
         return std::abs (e->meterValue());
 
     return 0.0f;
+}
+
+bool Mixer::fxMeterDb (int f, float& db) const
+{
+    if (f < 0 || f >= numMixFx)
+        return false;
+
+    const auto* e = fxs[(size_t) f].chain.effect (0);
+    if (e == nullptr || ! e->hasMeter())
+        return false;
+
+    db = now.fx[(size_t) f].on ? e->meterValue() : -100.0f;
+    return true;
 }
 
 bool Mixer::eqDynamicDb (int at, int index, std::array<float, 6>& db) const

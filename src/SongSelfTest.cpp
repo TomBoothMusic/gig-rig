@@ -409,13 +409,14 @@ void runSongSelfTest (const Check& check)
         check (stillGoing && ! g.chain.tailRinging() && peak (end, 2.2) == 0.0f && biggestStep (end) < 0.01f,
                "tails: repeats that will not die are faded away by " + juce::String (fx::Chain::maxTailSeconds, 0) + " seconds, without a click");
 
-        // The reverbs and the other delays count as having tails; a drive does not.
+        // The reverbs and the other delays count as having tails; a drive does not. (The first, simple plate rings out too, but
+        // is no longer on the list of effects that can be added: 28 Dec 2026.)
         juce::StringArray withTails;
         for (const auto& type : fx::effectTypes())
             if (auto made = type.make(); made->hasTail())
                 withTails.add (type.id);
         withTails.sort (true);
-        check (withTails.joinIntoString (" ") == "analogdelay classicverb delayproc deluxedelay digitaldelay drumecho dyndelay hall plate room spring studiodelay tapedelay tapeecho tubedelay",
+        check (withTails.joinIntoString (" ") == "analogdelay classicverb delayproc deluxedelay digitaldelay drumecho dyndelay hall room spring steelplate studiodelay tapedelay tapeecho tubedelay",
                "tails: the delays and reverbs are the effects that ring out (" + withTails.joinIntoString (", ") + ")");
     }
 

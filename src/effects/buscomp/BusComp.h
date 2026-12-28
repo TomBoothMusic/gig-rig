@@ -30,7 +30,13 @@ namespace gigrig::fx
     Wing and his reference photo show); they are worked out between the desk unit's own. Choices only ever get
     added at the END of their lists (their numbers are in saved mixes); the face draws them in the unit's order.
 
-    Two additions under or beside the original's: a low cut on what it listens to (the module's HPF) and Mix.
+    Additions under or beside the original's: a low cut on what it listens to (the module's HPF), Mix, and Auto
+    make-up (Tom, 28 Dec 2026: "may be useful but usually off"): a switch, off to start, that gives back what the
+    loud parts of the mix have lost on average over the last few seconds, so the mix stays as loud as it was
+    while Threshold and Ratio are turned, whatever level the mix runs at. It only counts while the mix is within
+    12 dB of the threshold, so it stands still through a quiet passage or a silence; after a turn of a knob it
+    is back in about a second. Make Up is added on top. Off, it is not there at all: the same samples as a
+    unit without the switch.
     No delay. Its meter shows how far it is turning down. docs/mixer.md, "The bus compressor". */
 class BusComp final : public Effect
 {
@@ -44,11 +50,13 @@ private:
     void onReset() noexcept override;
     void processChunk (float* const* ch, int numCh, int n) noexcept override;
 
-    int pThreshold, pRatio, pAttack, pRelease, pMakeup, pListenCut, pMix;
+    int pThreshold, pRatio, pAttack, pRelease, pMakeup, pListenCut, pMix, pAutoMakeup;
     OnePole listen;
     bool listenOff = false;
     double g1 = 0.0, g2 = 0.0;                      // the reduction in dB held by the timing capacitor (Auto: by its two)
     std::array<double, maxChannels> dc {};          // what the VCA's second harmonic adds that is no sound
+    double autoDb = 0.0, autoEnv = 0.0;             // Auto make-up: the dB it gives back (exactly 0 while off) and the mix's level as it judges "loud"
+    double autoLoudCount = 0.0, autoSettings = -1.0e9;   // ...how much loud mix its average has heard since a knob moved, and where the knobs stood
 };
 
 } // namespace gigrig::fx

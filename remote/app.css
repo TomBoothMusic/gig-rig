@@ -1499,6 +1499,123 @@ html.rail .screen-switches .pads.brow .pad-who { font-size: 13px; } html.rail .s
 .gm.f-harm .gm-name { color: #c9ccd6; }
 .gm-unit.f-plate { border: 3px solid #a7622e; } .gm-unit.f-plate .gm-ear { display: none; }
 .f-plate .gt-bat { margin: 0 9px; }
+
+/* The steel plate reverb (28 Dec 2026): the plug-in copy's panel from Tom's photo. Seven parts side by side in the photo's
+   own widths: Plate Select over the fuse, the three time gauges over the Input Filter, Stereo, the name with its badge,
+   lamp and switch, Mod, the Equalizer, the meter over Blend. Each knob has its figure over it, as the panel prints one. */
+.f-steel   { --body: radial-gradient(circle at 20% 30%, #00000008 0 1px, #0000 2px) 0 0 / 7px 9px, radial-gradient(circle at 70% 60%, #ffffff30 0 1px, #0000 2px) 0 0 / 11px 13px, linear-gradient(180deg, #e6e5de, #d8d7cf); --ink: #1b1b1b; --ink2: #2b2b2b; --red: #8f1a12;
+             --kd: clamp(52px, 7.4cqi, 76px); --desk: 'GearNarrow', 'Desk', "Arial Narrow", "Helvetica Neue", Arial, sans-serif; }
+.f-steel.gf-rack { padding: 7px 8px 0; border: 9px solid #a7622e; border-image: repeating-linear-gradient(8deg, #a9642f 0 5px, #9a5827 5px 9px, #b06a33 9px 12px) 9; border-radius: 0; box-shadow: inset 0 0 0 1px #00000050, inset 0 2px 3px #0005, 0 3px 8px #0009; }
+.f-steel .gf-ear { display: none; } .f-steel .gf-rows { align-items: stretch; }
+.f-steel .gf-row.first { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 5px; width: 100%; }
+.f-steel .gf-row.first > * { min-width: 0; }
+.f-steel .gf-row.first > :nth-child(1) { flex: 82 1 0; } .f-steel .gf-row.first > :nth-child(2) { flex: 257 1 0; } .f-steel .gf-row.first > :nth-child(3) { flex: 82 1 0; }
+.f-steel .gf-row.first > :nth-child(4) { flex: 146 1 0; } .f-steel .gf-row.first > :nth-child(5) { flex: 82 1 0; } .f-steel .gf-row.first > :nth-child(6) { flex: 170 1 0; } .f-steel .gf-row.first > :nth-child(7) { flex: 172 1 0; }
+.f-steel .gl { gap: 3px 4px; } .f-steel .gl-col { align-items: stretch; justify-content: flex-start; } .f-steel .gl-sect { padding: 3px 4px 3px; align-items: center; }
+.f-steel .gl-row { flex-wrap: nowrap; align-items: flex-start; justify-content: space-around; align-self: stretch; }
+.f-steel .gx-sec { font-family: var(--desk); font-weight: 600; font-size: clamp(12.5px, 1.85cqi, 18px); letter-spacing: .04em; white-space: normal; text-align: center; line-height: 1.05; }
+.f-steel .gx-sec.red { color: var(--red); text-transform: none; white-space: nowrap; font-weight: 500; } .f-steel .gx-sec.thin { font-weight: 500; text-transform: none; white-space: nowrap; }
+.f-steel .gl-sect:has(.ghs) .gx-sec { white-space: nowrap; }
+/* a knob: its name, its figure, the knob with a dot over it, and the ends of its turn printed under it */
+.f-steel .gk { gap: 0; } .f-steel .gk-cap { order: 1; font-family: var(--desk); font-weight: 600; font-size: clamp(12px, 1.75cqi, 17px); letter-spacing: .04em; line-height: 1.1; }
+.f-steel .gk-val { order: 2; margin-top: 2px; font-family: var(--desk); font-weight: 500; font-size: clamp(11.5px, 1.6cqi, 15px); min-height: 0; line-height: 1.15; color: var(--ink); }
+.f-steel .gk-dial { order: 3; --d: var(--kd); margin: 0 -5px 4px; } .f-steel .nocap .gk-cap { display: none; }
+.f-steel .gk-tick { display: none; }
+.f-steel .gk-dial::after { content: ""; position: absolute; left: 50%; top: 9%; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: #1b1b1b; }
+.f-steel .gk-mark { font-family: var(--desk); font-weight: 500; font-size: 18px !important; }
+.f-steel .gk-black { inset: 21%; background: repeating-conic-gradient(#101010 0 6deg, #2a2a2a 6deg 12deg); box-shadow: 0 3px 5px #0009, 0 0 0 1px #000; }
+.f-steel .gk-black::before { inset: 9%; background: radial-gradient(circle at 42% 30%, #585858, #323232 50%, #1a1a1a); box-shadow: 0 0 0 1px #000a; }
+.f-steel .gk-black::after { top: 5%; width: 12%; height: 12%; margin-left: -6%; border-radius: 50%; background: #f1eee2; }
+.f-steel .gx-rule { align-self: stretch; height: 0; border-top: 1.5px solid #1b1b1b; margin: 1px 2px; }
+.f-steel .gx-upright { align-self: stretch; width: 0; border-left: 1.5px solid #1b1b1b; margin: 2px 0; }
+/* Plate Select: the pointer knob under A, B and C, and the fuse under its box */
+.gps { align-self: stretch; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 96px; margin-inline: auto; }
+.gps-marks { display: flex; align-self: stretch; } .gps-mark { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 0; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; color: #1b1b1b; font: 500 clamp(13px, 1.9cqi, 17px)/1 var(--desk); }
+.gps-mark:nth-child(2) { padding-bottom: 9%; } .gps-mark i { width: 4px; height: 4px; border-radius: 50%; background: #1b1b1b; }
+.gps-well { position: relative; align-self: stretch; aspect-ratio: 1 / 1.24; touch-action: none; cursor: pointer; }
+.gps-knob { position: absolute; left: 25%; width: 50%; top: 2%; bottom: 5%; transform-origin: 50% 78%; transform: rotate(calc(var(--lean, 0) * 17deg)); transition: transform .12s; filter: drop-shadow(0 3px 3px #0008); }
+.gps-knob::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #4a4a4a, #1a1a1a 55%, #060606); box-shadow: inset 0 0 0 2px #0009; }
+.gps-knob::after { content: ""; position: absolute; left: 14%; right: 14%; top: 0; bottom: 18%; clip-path: polygon(34% 0, 66% 0, 100% 78%, 86% 100%, 14% 100%, 0 78%); background: linear-gradient(90deg, #050505, #4b4b4b 46%, #1c1c1c 60%, #050505); }
+.f-steel .gl-col > .gl-sect:first-child { flex: 1 1 auto; }
+.f-steel .gx-fuse { position: relative; padding-top: clamp(38px, 5.2cqi, 54px); font: 500 clamp(5.5px, .82cqi, 7.5px)/1.25 Arial, sans-serif; white-space: pre; text-align: center; color: #1b1b1b; margin: 3px 0 2px; }
+.f-steel .gx-fuse::before { content: ""; position: absolute; left: 50%; top: 0; width: clamp(34px, 4.7cqi, 50px); aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%;
+                            background: linear-gradient(-20deg, #0000 45%, #000 45% 53%, #555 53% 55%, #0000 55%) 50% 50% / 62% 62% no-repeat, radial-gradient(circle, #2e2e2e 0 30%, #161616 31% 54%, #303030 55% 62%, #0c0c0c 63%); box-shadow: 0 2px 4px #0008; }
+/* the three time gauges: a black frame with a screw, a lit window with the plate's scale and a red needle, - and + under it */
+.f-steel .gl-sect:has(.gtg) { padding: 2px 3px 3px; } .f-steel .gl-sect:has(.gtg) > .gl-row { gap: 3px; align-items: stretch; }
+.gtg { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 15px 0 4px; border-radius: 9px 9px 5px 5px; background: linear-gradient(180deg, #2b2c2e, #0f1011 12%, #17181a); box-shadow: inset 0 0 0 1px #000, inset 0 1px 0 1px #ffffff26, 0 2px 4px #0008; }
+.gtg-screw { position: absolute; left: 50%; top: 3px; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: linear-gradient(60deg, #0000 42%, #333 42% 58%, #0000 58%), radial-gradient(circle at 40% 30%, #f2f2f2, #8d8d8d); box-shadow: 0 0 0 1px #000; }
+.gtg-win { position: relative; width: max(50%, min(34px, 80%)); aspect-ratio: 40 / 122; border-radius: 3px; background: linear-gradient(180deg, #f6efd0, #efe3b4 50%, #dccb93); box-shadow: 0 0 0 1.5px #55554f, 0 0 0 4px #050505, inset 0 0 8px #a0803a70; touch-action: none; cursor: ns-resize; overflow: hidden; }
+.gtg.rest .gtg-win { background: linear-gradient(180deg, #d9d2b6, #cfc59e 50%, #b9ab7e); }
+.gtg-win svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } .gtg-win line { stroke: #1b1b1b; stroke-width: .9; }
+.gtg-win text { font: 700 9.5px Arial, sans-serif; fill: #1b1b1b; text-anchor: middle; dominant-baseline: central; } .gtg-win text.small { font-size: 7px; font-weight: 600; }
+.gtg-needle { position: absolute; left: 40%; right: 5%; height: 4.5%; margin-top: -2.2%; border-radius: 1px; background: #d3261a; box-shadow: 0 1px 2px #0008; pointer-events: none; }
+.gtg-btns { display: flex; gap: 0; align-self: stretch; justify-content: center; }
+.gtg-b { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 4px 0 0; border: 0; background: none; display: grid; place-items: start center; }
+.gtg-b i { display: grid; place-items: center; width: min(78%, 30px); aspect-ratio: 1.08; border-radius: 3px; background: linear-gradient(180deg, #e9e7dc, #bdbbae); box-shadow: 0 0 0 1px #000, 0 0 0 2.5px #2c2d2f, 0 2px 2px 2px #000c; font: 800 17px/1 Arial, sans-serif; font-style: normal; color: #111; }
+.gtg-b:active i { transform: translateY(1px); background: #bdb9aa; }
+.gtg-val { position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; font: 600 10px/1 var(--desk); letter-spacing: .04em; color: #d8d3bf; pointer-events: none; }
+.gtg.rest .gtg-val { color: #8d8a7d; }
+/* the Input Filter: a slider lying on its side, its ten places printed under it (the cut-off steps in red) */
+.f-steel .gl-sect:has(.ghs) { padding: 3px 6px 2px; } .f-steel .gl-sect:has(.ghs) > .gl-row { justify-content: space-between; padding: 0 12% 0 8%; }
+.ghs { align-self: stretch; display: flex; flex-direction: column; margin: 0 2px; }
+.ghs-track { position: relative; height: 32px; margin-bottom: -7px; z-index: 1; touch-action: none; cursor: ew-resize; }
+.ghs-line { position: absolute; left: 2%; right: 2%; top: 50%; height: 5px; margin-top: -2.5px; border-radius: 2px; background: #0c0c0c; box-shadow: 0 1px 0 #fff8; }
+.ghs-cap { position: absolute; top: 1px; bottom: 1px; width: 17px; margin-left: -8.5px; border-radius: 2px; background: linear-gradient(90deg, #262626 0 40%, #f1eee2 40% 54%, #262626 54%); box-shadow: 0 0 0 1px #000, 0 2px 3px #0009; }
+.ghs-marks { display: flex; } .ghs-mark { flex: 1 1 0; min-width: 0; min-height: 24px; padding: 0; border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 1px; color: #1b1b1b; font: 500 clamp(9.5px, 1.32cqi, 15px)/1 var(--desk); letter-spacing: -.01em; }
+.ghs-mark i { width: 1.5px; height: 13px; background: currentColor; } .ghs-mark.red { color: var(--red); }
+/* the middle: the name, the red badge, the two lines, the lamp, Off / On, the maker's line */
+.f-steel .gf-row.first > .gl-col:nth-child(4) { align-items: center; justify-content: space-between; gap: 4px; padding: 6px 0 4px; }
+.f-steel .gf-words b { font: 500 clamp(23px, 3.5cqi, 37px)/1 var(--desk); letter-spacing: .02em; }
+.f-steel .brand-only em { display: grid; place-items: center; width: clamp(26px, 3.4cqi, 32px); aspect-ratio: 1; border-radius: 3px; background: linear-gradient(180deg, #c92a20, #8f1810); color: #f6dcd6; font: 800 8.5px/1 Arial, sans-serif; letter-spacing: .04em; opacity: 1; box-shadow: 0 0 0 1px #5a0d08, 0 0 0 2.5px #2a2a2a, 0 1px 3px 2px #0007; }
+.f-steel .gx-lines { font: 700 clamp(12px, 1.75cqi, 17px)/1.15 'Desk', var(--desk); letter-spacing: .05em; text-transform: uppercase; white-space: pre; text-align: center; color: #1b1b1b; }
+.f-steel .gf-pbat { gap: 6px; } .f-steel .gf-pbat .gk-cap { display: none; }
+.f-steel .gf-jewel-lamp { width: clamp(26px, 3.6cqi, 34px); height: auto; aspect-ratio: 1; background: radial-gradient(circle at 40% 35%, #7a1c16, #3a0605); box-shadow: 0 0 0 2px #2a2a2a; }
+.f-steel .gf-jewel-lamp.lit { background: radial-gradient(circle at 48% 45%, #fff0c8, #ff5a3a 28%, #e0261a 60%, #a8160e); box-shadow: 0 0 0 2px #5a1a14, 0 0 18px 8px #ff3b2f77; }
+.f-steel .gt-sw { flex-direction: row; gap: 3px; min-height: 40px; min-width: 0; padding: 2px 0; } .f-steel .gt-bat { order: 2; transform: rotate(90deg); margin: 0 9px; } .f-steel .gt-bat::before { background: radial-gradient(circle at 40% 30%, #fff, #b5b5b5 45%, #6a6a6a 62%, #2a2a2a 66%, #8a8a8a 70%, #3a3a3a); left: -2px; top: 8px; width: 26px; height: 26px; }
+.f-steel .gt-end { order: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font: 500 clamp(12px, 1.7cqi, 16px)/1 var(--desk); letter-spacing: .04em; opacity: 1; } .f-steel .gt-end.hi { order: 3; }
+.f-steel .gt-end::before { content: ""; width: 7px; height: 7px; border-radius: 50%; box-shadow: inset 0 0 0 1.4px #1b1b1b; } .f-steel .gt-end.hi::before { background: radial-gradient(circle, #1b1b1b 0 34%, #0000 38%); }
+.f-steel .gl-sect .gt .gk-cap { display: none; }
+.f-steel .sub-only { align-self: stretch; } .f-steel .sub-only small { font: 500 clamp(8.5px, 1.22cqi, 14px)/1.2 var(--desk); letter-spacing: .1em; margin: 0 -.1em 0 0; color: #1b1b1b; text-align: center; white-space: normal; text-wrap: balance; }
+/* the Equalizer's two shelf signs; the meter; the tag over the Mix knob */
+.f-steel .gx-shelf { width: 22px; height: 9px; align-self: center; background: linear-gradient(#1b1b1b, #1b1b1b) 0 50% / 8px 1.5px no-repeat, linear-gradient(#1b1b1b, #1b1b1b) 100% 0 / 8px 1.5px no-repeat, linear-gradient(#1b1b1b, #1b1b1b) 100% 100% / 8px 1.5px no-repeat; position: relative; }
+.f-steel .gx-shelf::before { content: ""; position: absolute; left: 7px; top: 0; bottom: 0; width: 8px; border-radius: 50%/60%; border: 1.5px solid #1b1b1b; border-right-color: #0000; }
+.f-steel .gx-shelf.lo { transform: scaleX(-1); }
+.f-steel .gf-row.first > .gl-col:nth-child(7) { gap: 5px; } .f-steel .gf-row.first > .gl-col:nth-child(7) > .gl-sect { flex: 0 0 auto; padding-bottom: 5px; }
+.f-steel .gf-side { align-self: stretch; flex: 1 1 auto; align-items: center; } .f-steel .gvu { position: relative; width: 100%; padding: 6px 6px 19%; border-radius: 7px; background: linear-gradient(180deg, #efede2, #c4c2b6 70%, #aeac9f); box-shadow: inset 0 0 0 1px #8a877a, inset 0 2px 0 #fff9, 0 2px 4px #0007; }
+.f-steel .gvu::after { content: ""; position: absolute; left: 50%; bottom: 7%; width: 9%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: linear-gradient(60deg, #0000 43%, #444 43% 57%, #0000 57%), radial-gradient(circle at 40% 30%, #f4f4f4, #8d8d8d); box-shadow: 0 0 0 1px #0009, 0 1px 2px #0008; }
+.f-steel .gm-vu, .f-steel .gvu svg { border-radius: 4px; }
+.f-steel .gl-col:has(> .gx-wetsolo) { align-items: center; gap: 0; } .f-steel .gl-col:has(> .gx-wetsolo) > .gk { display: contents; }
+.f-steel .gx-wetsolo { order: 2; padding: 2px 3px 2px; border: 1.5px solid #1b1b1b; border-radius: 2px; background: #f4f2ea; font: 700 clamp(7.5px, 1.05cqi, 9px)/1 var(--desk); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; color: #1b1b1b; margin: 1px 0; }
+.f-steel .gl-col:has(> .gx-wetsolo) .gk-val { order: 4; margin-top: -1px; }
+.gm-unit.f-steel { border: 3px solid #a7622e; } .gm-unit.f-steel .gm-ear { display: none; }
+/* the steel plate on an upright tablet or a phone on its side: two rows (the plate's own controls over the name, Equalizer and Blend) */
+@container (max-width: 700px) {
+    .f-steel { --kd: clamp(52px, 10cqi, 64px); }
+    .f-steel .gf-row.first { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 5px; }
+    .f-steel .gf-row.first > :nth-child(1) { grid-area: 1 / 1 / auto / span 4; } .f-steel .gf-row.first > :nth-child(2) { grid-area: 1 / 5 / auto / span 12; }
+    .f-steel .gf-row.first > :nth-child(3) { grid-area: 1 / 17 / auto / span 4; } .f-steel .gf-row.first > :nth-child(5) { grid-area: 1 / 21 / auto / span 4; }
+    .f-steel .gf-row.first > :nth-child(4) { grid-area: 2 / 1 / auto / span 7; } .f-steel .gf-row.first > :nth-child(6) { grid-area: 2 / 8 / auto / span 9; } .f-steel .gf-row.first > :nth-child(7) { grid-area: 2 / 17 / auto / span 8; }
+    .f-steel .gx-sec { font-size: clamp(12.5px, 2.6cqi, 16px); } .f-steel .gk-cap { font-size: clamp(12px, 2.4cqi, 15px); } .f-steel .gk-val { font-size: clamp(11.5px, 2.2cqi, 14px); }
+    .f-steel .gf-words b { font-size: clamp(24px, 5cqi, 32px); } .f-steel .gx-lines { font-size: clamp(12px, 2.4cqi, 15px); } .f-steel .sub-only small { font-size: clamp(9px, 1.9cqi, 12px); }
+    .f-steel .gt-end { font-size: clamp(12px, 2.3cqi, 14px); } .ghs-mark { font-size: clamp(10px, 2.2cqi, 14px); } .f-steel .gx-wetsolo { font-size: 8px; }
+    .f-steel .gx-fuse { font-size: 6px; padding-top: 40px; } .f-steel .gx-fuse::before { width: 36px; }
+    .f-steel .gf-jewel-lamp { width: 28px; } .f-steel .brand-only em { width: 28px; } .gps-mark { font-size: 14px; }
+    .f-steel .gf-row.first > .gl-col:nth-child(4) { padding: 4px 0 2px; }
+}
+/* on an upright phone: the name along the top, then Plate Select beside the gauges and the filter, then Stereo, Mod and the Equalizer, then the meter beside Blend */
+@container (max-width: 460px) {
+    .f-steel { --kd: clamp(50px, 16cqi, 60px); } .f-steel.gf-rack { padding: 5px 4px 0; border-width: 7px; }
+    .f-steel .gf-row.first { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }
+    .f-steel .gf-row.first > :nth-child(4) { grid-area: 1 / 1 / auto / -1; flex-direction: row; flex-wrap: wrap; justify-content: space-around; align-items: center; gap: 4px 10px; padding: 2px 2px 4px; }
+    .f-steel .gf-row.first > :nth-child(1) { grid-area: 2 / 1 / auto / span 3; } .f-steel .gf-row.first > :nth-child(2) { grid-area: 2 / 4 / auto / span 9; }
+    .f-steel .gf-row.first > :nth-child(3) { grid-area: 3 / 1 / auto / span 3; } .f-steel .gf-row.first > :nth-child(5) { grid-area: 3 / 4 / auto / span 3; }
+    .f-steel .gf-row.first > :nth-child(6) { grid-area: 3 / 7 / auto / span 6; } .f-steel .gf-row.first > :nth-child(7) { grid-area: 4 / 1 / auto / -1; flex-direction: row; align-items: stretch; }
+    .f-steel .gf-row.first > .gl-col:nth-child(7) > .gf-side { flex: 0 0 42%; } .f-steel .gf-row.first > .gl-col:nth-child(7) > .gl-sect { flex: 1 1 auto; }
+    .f-steel .gf-pbat { flex-direction: row; gap: 10px; } .f-steel .sub-only { flex: 1 0 100%; } .f-steel .sub-only small { font-size: 10px; letter-spacing: .2em; }
+    .f-steel .gx-sec { font-size: 13px; } .f-steel .gk-cap { font-size: 12.5px; } .f-steel .gk-val { font-size: 12px; } .ghs-mark { font-size: clamp(9.5px, 3.3cqi, 13px); }
+    .f-steel .gl-sect { padding-left: 2px; padding-right: 2px; } .f-steel .gk-dial { margin-inline: -4px; }
+}
+@container (max-width: 260px) { .ghs-mark { font-size: 8px; letter-spacing: -.04em; } .f-steel .gl-sect:has(.ghs) .gx-sec { font-size: 11px; letter-spacing: 0; } .f-steel .gl-sect:has(.ghs) > .gl-row { padding: 0 2%; } .gps-mark { font-size: 12px; } }
 .f-bass9 .gk-size-M .gk-dial { --d: 56px; margin: 2px 4px; } .f-bass9 .gk-size-S .gk-dial { --d: 38px; margin: 0 4px; } .f-bass9 .gk-val { min-height: 14px; font-size: 11px; line-height: 1.1; } .f-bass9 .gk-cap { font-size: 10.5px; }
 .f-bass9.gf-stomp { padding-top: 8px; } .f-bass9 .gx-nine { font-size: 124px; }
 

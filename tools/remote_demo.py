@@ -144,6 +144,24 @@ def top_up(base):
     except KeyError:
         pass
 
+    # What can be added, and what a mixer effect slot offers, is the app's own list and not Tom's set-up: it follows the
+    # app whole (28 Dec 2026: the demo still offered the first, simple plate and none of that week's studio units).
+    if real.get("fxCatalogue") and data["state"].get("fxCatalogue") != real["fxCatalogue"]:
+        data["state"]["fxCatalogue"] = real["fxCatalogue"]
+        added.append("fxCatalogue (the app's list)")
+
+    # A mixer effect slot that holds the first, simple plate opens with the steel plate in the app (28 Dec 2026), so
+    # the demo's does too: the app's own steel plate as a fresh rig has it.
+    try:
+        steel = next((block for fx in real["mixer"]["fx"] for block in fx["effect"] if block["type"] == "steelplate"), None)
+        for fx in data["state"]["mixer"]["fx"]:
+            for i, block in enumerate(fx["effect"]):
+                if block["type"] == "plate" and steel is not None:
+                    fx["effect"][i] = json.loads(json.dumps(steel))
+                    added.append("mixer effect slot: plate -> steelplate")
+    except KeyError:
+        pass
+
     # An effect whose description changed in the app (a setting gained, a range widened) is described afresh.
     refreshed = []
     for kind, facts in ask(base, "/api/state")["s"]["types"].items():

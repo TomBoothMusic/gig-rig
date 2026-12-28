@@ -868,7 +868,7 @@ void runSwitchScreensSelfTest (const std::function<void (bool, const juce::Strin
         lose = 8;
         const int before = pieces;
         int rounds = 0;
-        for (; rounds < 14 && pretend->complete() < numGearPictures(); ++rounds)
+        for (; rounds < 48 && pretend->complete() < numGearPictures(); ++rounds)     // (14 until 28 Dec 2026: see SwitchScreens.cpp, forty rounds)
         {
             juce::Thread::sleep (1550);
             answerFromStore();
