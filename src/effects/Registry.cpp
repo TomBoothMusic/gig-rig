@@ -144,8 +144,6 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<Flanger>(); }, [] (const Check& c) { sweepChecks ("flanger", c); } },
         { "univibe",      "Uni-Vibe",              "Modulation", "The swirling, throbbing phase sound of a Uni-Vibe (rotary-speaker style), with its lopsided lamp pulse. Chorus or Vibrato.",
           [] { return std::make_unique<UniVibe>(); }, [] (const Check& c) { sweepChecks ("univibe", c); } },
-        { "room",         "Room reverb",           "Time", "Small room, room or hall around an acoustic guitar or a voice. A simple one to try now; its home will be the mixer.",
-          [] { return std::make_unique<RoomReverb>(); }, [] (const Check& c) { reverbChecks ("room", c); }, "Reverb" },
         { "peq",          "Channel EQ",            "Utility", "Mixer-style EQ: low cut, high cut, low and high shelves and two sweepable mid bands. For the acoustic's boost-and-EQ sounds and the voice.",
           [] { return std::make_unique<ChannelEq>(); }, channelEqChecks },
         { "body",         "Acoustic body",         "Acoustic", "Makes a pickup sound more like the guitar's wooden body and less like a quack (BodyRez style): one Body knob and a phase flip for feedback.",
@@ -181,8 +179,6 @@ const std::vector<EffectType>& effectTypes()
         { "noisesnare", "Noise snare", "Acoustic", "A short, quiet burst of noise under muted-string hits, for a snare feel in percussive playing and loops. The burst starts at once and a strum keeps only a faint touch (Early off: none). Sens sets how dead a hit must be. Fast: every hit at once, for snare-drum bars.",
           [] { return std::make_unique<NoiseSnare>(); }, noiseSnareChecks },
         // The fuller reverb and delay (Tom's wanted-later list, 18 Dec 2026): made for the mixer's four effect slots.
-        { "hall",        "Hall reverb",   "Time", "The full studio reverb: early reflections, a dense wobbling tail, its own low and high decay. Hall, Chamber or Church, any size. Best in the mixer.",
-          [] { return std::make_unique<HallReverb>(); }, hallChecks, "Reverb" },
         { "studiodelay", "Studio delay",  "Time", "A vocal delay the studio way: filters and drive inside the repeats, Diff to smear them, Duck to keep them out of the words. Best in the mixer.",
           [] { return std::make_unique<StudioDelay>(); }, studioDelayChecks, "Kept" },        // off the slots' list since the digital delay processor (28 Dec 2026); still loads
         // The classic digital reverb (Tom's idea, 27 Dec 2026): the 1978 studio unit's programs and split decay, for the mixer and any chain.
@@ -243,6 +239,13 @@ const std::vector<EffectType>& mixerEffectTypes()
         // the in-ear channels' own small reverb. A mixer effect slot saved with it opens with the steel plate (Mixer.cpp).
         { "plate",        "Plate reverb (simple)", "Time", "The first, simple plate: bright and smooth, and light on the processor. The steel plate reverb took its place.",
           [] { return std::make_unique<PlateReverb>(); }, [] (const Check& c) { reverbChecks ("plate", c); } },
+        // The simple room and hall reverbs (Tom, 28 Dec 2026: "These older reverbs can be removed now"): offered nowhere now,
+        // like the simple plate. Still made, because a guitar chain or a preset saved with one must load and sound as it did.
+        // A mixer effect slot saved with either opens with the classic digital reverb (classicFromRoom, classicFromHall in Mixer.cpp).
+        { "room",         "Room reverb (simple)",  "Time", "The first, simple room reverb: small room, room or hall. The classic digital reverb took its place.",
+          [] { return std::make_unique<RoomReverb>(); }, [] (const Check& c) { reverbChecks ("room", c); } },
+        { "hall",         "Hall reverb (simple)",  "Time", "The first hall reverb: Hall, Chamber or Church, any size. The classic digital reverb took its place.",
+          [] { return std::make_unique<HallReverb>(); }, hallChecks },
     };
 
     return list;

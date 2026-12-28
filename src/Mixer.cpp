@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "effects/Registry.h"
+#include "effects/room/RoomReverb.h"
 
 namespace gigrig
 {
@@ -105,8 +106,9 @@ namespace
 
         for (const auto& s : from.slots)
         {
-            // The first, simple plate has left the mixer (28 Dec 2026): a slot saved with it opens with the steel plate.
-            const auto here = s.type == "plate" ? steelPlateFromSimple (s) : s;
+            // The first, simple plate, room and hall have left the mixer (28 Dec 2026): a slot saved with one opens with the
+            // steel plate or the classic digital reverb.
+            const auto here = s.type == "plate" ? steelPlateFromSimple (s) : s.type == "room" ? classicFromRoom (s) : s.type == "hall" ? classicFromHall (s) : s;
 
             if (std::find (mixerFxChoices().begin(), mixerFxChoices().end(), here.type) != mixerFxChoices().end())
             {
@@ -974,6 +976,103 @@ fx::SlotModel steelPlateFromSimple (const fx::SlotModel& simple)
     return steel;
 }
 
+namespace
+{
+    /** How much louder (in dB) the classic digital reverb at Mix 10 rings than the simple one it stands in for at Reverb 10,
+        measured on the made-up strum of the self-test's level check (two strums a second, mostly noise with a quiet chord in
+        it, so that no one note rings a room's resonance; 4 s after 2 s of settling), with
+        the classic reverb's Decay Opt and Vintage on, as it starts. The classic one's Mix is turned up by the difference. */
+    float roomLouder (int size, float decay) noexcept
+    {
+        static constexpr float table[3][5]
+        {
+            {  0.64f, -0.75f, -1.76f, -2.54f, -3.95f },     // Small room, Decay 0, 2.5, 5, 7.5, 10
+            {  2.93f,  1.23f, -0.76f, -2.73f, -4.14f },     // Room
+            {  2.12f, -0.76f, -3.01f, -4.54f, -5.41f },     // Hall
+        };
+        const auto& row = table[juce::jlimit (0, 2, size)];
+        const float at = juce::jlimit (0.0f, 4.0f, decay / 2.5f);
+        const int i = juce::jmin (3, (int) at);
+        return row[i] + (row[i + 1] - row[i]) * (at - (float) i);
+    }
+
+    float hallLouder (int space, float size, float seconds) noexcept
+    {
+        static constexpr float table[3][5][5]       // Space (Hall, Chamber, Church); Size 0, 2.5, 5, 7.5, 10; Decay 0.5, 1, 2, 4, 8 s
+        {
+            { {  -3.71f,  -4.37f,  -5.70f,  -6.53f,  -6.60f }, {  -3.72f,  -4.18f,  -5.38f,  -6.15f,  -6.21f }, {  -3.49f,  -3.82f,  -4.88f,  -5.55f,  -5.64f }, {  -3.70f,  -3.84f,  -4.87f,  -5.82f,  -6.27f }, {  -3.43f,  -3.38f,  -4.33f,  -5.19f,  -5.51f } },
+            { {  -4.34f,  -5.15f,  -6.45f,  -7.12f,  -7.15f }, {  -4.01f,  -4.68f,  -5.92f,  -6.63f,  -6.68f }, {  -3.36f,  -3.97f,  -5.18f,  -5.82f,  -5.80f }, {  -3.03f,  -3.51f,  -4.72f,  -5.43f,  -5.47f }, {  -2.71f,  -3.08f,  -4.30f,  -5.20f,  -5.71f } },
+            { {  -3.69f,  -4.08f,  -5.45f,  -6.71f,  -7.54f }, {  -3.65f,  -3.68f,  -4.74f,  -5.76f,  -6.35f }, {  -3.47f,  -3.27f,  -4.08f,  -4.83f,  -5.17f }, {  -2.87f,  -2.62f,  -3.39f,  -4.17f,  -4.56f }, {  -2.73f,  -2.38f,  -3.00f,  -3.66f,  -3.97f } },
+        };
+        const auto& sheet = table[juce::jlimit (0, 2, space)];
+        const float x = juce::jlimit (0.0f, 4.0f, size / 2.5f);
+        const float y = juce::jlimit (0.0f, 4.0f, std::log2 (juce::jmax (0.1f, seconds) / 0.5f));
+        const int i = juce::jmin (3, (int) x), j = juce::jmin (3, (int) y);
+        const float fx = x - (float) i, fy = y - (float) j;
+        const float a = sheet[i][j] + (sheet[i][j + 1] - sheet[i][j]) * fy;
+        const float b = sheet[i + 1][j] + (sheet[i + 1][j + 1] - sheet[i + 1][j]) * fy;
+        return a + (b - a) * fx;
+    }
+
+    /** The simple reverbs' Tone knob as the classic one's Treble (Hz): the middle of the knob is the Treble it starts at. */
+    float trebleFromTone (float tone, float middle) noexcept
+    {
+        return juce::jlimit (100.0f, 10900.0f, 6500.0f * std::pow (2.0f, (tone - middle) * 0.5f));
+    }
+
+    /** The classic reverb's Mix for a simple reverb's Reverb knob, with the reverb as loud as it was. */
+    float mixFromReverb (float reverb, float louderDb) noexcept
+    {
+        return juce::jlimit (0.0f, 10.0f, reverb * juce::Decibels::decibelsToGain (-louderDb));
+    }
+}
+
+fx::SlotModel classicFromRoom (const fx::SlotModel& room)
+{
+    fx::SlotModel c;
+    c.type = "classicverb";
+    c.on = room.on;
+
+    const int size = juce::jlimit (0, 2, juce::roundToInt (room.param ("size", 1.0f)));
+    const float decay = juce::jlimit (0.0f, 10.0f, room.param ("decay", 5.0f));
+    const float seconds = (float) fx::RoomReverb::decaySeconds (size, decay);
+    static constexpr float preMs[3] { 2.0f, 8.0f, 22.0f };      // the room's own pre-delay for each size
+
+    c.setParam ("program", size == 2 ? 5.0f : 6.0f);           // Small room and Room: Room A. Hall: Sm Hall A
+    c.setParam ("mid", juce::jlimit (0.6f, 70.0f, seconds));
+    c.setParam ("bass", juce::jlimit (0.6f, 70.0f, seconds * 1.2f));
+    c.setParam ("treble", trebleFromTone (room.param ("tone", 5.0f), 5.0f));
+    c.setParam ("predelay", preMs[size]);
+    c.setParam ("lowcut", juce::jlimit (20.0f, 500.0f, room.param ("lowcut", 120.0f)));
+    c.setParam ("width", juce::jlimit (0.0f, 10.0f, room.param ("width", 0.0f)));
+    c.setParam ("reverb", mixFromReverb (room.param ("reverb", 2.5f), roomLouder (size, decay)));
+    return c;
+}
+
+fx::SlotModel classicFromHall (const fx::SlotModel& hall)
+{
+    fx::SlotModel c;
+    c.type = "classicverb";
+    c.on = hall.on;
+
+    const int space = juce::jlimit (0, 2, juce::roundToInt (hall.param ("space", 0.0f)));
+    const float size = juce::jlimit (0.0f, 10.0f, hall.param ("size", 5.0f));
+    const float seconds = juce::jlimit (0.3f, 12.0f, hall.param ("decay", 2.4f));
+
+    // Hall: Sm Hall B, or Lg Hall B from Size 6 up. Chamber: Chamber. Church: Lg Hall B.
+    c.setParam ("program", space == 1 ? 3.0f : (space == 2 || size >= 6.0f) ? 2.0f : 0.0f);
+    c.setParam ("mid", juce::jlimit (0.6f, 70.0f, seconds));
+    c.setParam ("bass", juce::jlimit (0.6f, 70.0f, seconds * juce::jlimit (0.5f, 2.0f, hall.param ("lowx", 1.2f))));
+    c.setParam ("treble", trebleFromTone (hall.param ("tone", 6.0f), 6.0f));
+    c.setParam ("predelay", juce::jlimit (0.0f, 200.0f, hall.param ("predelay", 25.0f)));
+    c.setParam ("diff", juce::jlimit (0.0f, 10.0f, hall.param ("diff", 6.0f)));
+    c.setParam ("mod", juce::jlimit (0.0f, 10.0f, hall.param ("mod", 3.0f)));
+    c.setParam ("lowcut", juce::jlimit (20.0f, 500.0f, hall.param ("lowcut", 150.0f)));
+    c.setParam ("width", juce::jlimit (0.0f, 10.0f, hall.param ("width", 0.0f)));
+    c.setParam ("reverb", mixFromReverb (hall.param ("reverb", 3.0f), hallLouder (space, size, seconds)));
+    return c;
+}
+
 juce::String mixerFxGroup (const std::string& type)
 {
     const auto* info = fx::findEffectType (type);
@@ -1062,18 +1161,22 @@ MixerSetup defaultMixerSetup()
     // (the dynamic digital delay and the three-head tape echo). An act or song that names the old ones still loads them.
     s.fx[1].effect.slots.push_back (slot ("dyndelay", true, { { "follow", 1.0f }, { "time", 375.0f }, { "feedback", 30.0f }, { "mix", 100.0f } }));
     s.fx[2] = { "FX 3", true, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
-    s.fx[2].effect.slots.push_back (slot ("room", true, { { "reverb", 5.0f }, { "size", 1.0f }, { "decay", 5.0f }, { "tone", 5.0f }, { "lowcut", 20.0f } }));
+    // Since 28 Dec 2026 a fresh rig's third effect is the classic digital reverb on Room A (the simple room left the mixer).
+    s.fx[2].effect.slots.push_back (slot ("classicverb", true, { { "program", 6.0f } }));
     s.fx[3] = { "FX 4", false, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
     s.fx[3].effect.slots.push_back (slot ("tapeecho", true, { { "mix", 100.0f } }));
     // FX 5 to FX 8 (Tom, 28 Dec 2026): four spare slots, off and off every screen until he adds one. What each holds is
     // only somewhere to start: one of each kind of studio reverb and delay the first four do not start with.
     {
-        static const char* const types[numMixFx - firstSpareFx] { "hall", "studiodelay", "classicverb", "spatialchorus" };     // the last was the first, simple plate until it left the mixer (28 Dec 2026)
+        // The first was the simple hall and the last the first, simple plate until each left the mixer (28 Dec 2026).
+        static const char* const types[numMixFx - firstSpareFx] { "delayproc", "studiodelay", "classicverb", "spatialchorus" };
         for (int f = firstSpareFx; f < numMixFx; ++f)
         {
             s.fx[(size_t) f] = { "FX " + juce::String (f + 1), false, {}, 20.0f, 20000.0f, 0.0f, { mixOffDb, mixOffDb } };
             s.fx[(size_t) f].effect.slots.push_back (slot (types[f - firstSpareFx], true));
         }
+        s.fx[4].effect.slots[0].setParam ("mix", 100.0f);          // FX 5: all repeats, as FX 2's delay
+        s.fx[6].effect.slots[0].setParam ("program", 2.0f);        // FX 7: Lg Hall B, so it is not FX 3's Room A
     }
 
     // The cuts above were on the wet sound until 7 Dec 2026; now they are the HPF and LPF of each effect's own EQ.

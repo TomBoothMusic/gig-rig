@@ -1236,6 +1236,11 @@ html.rail .screen-switches .pads.brow .pad-who { font-size: 13px; } html.rail .s
 .f-console .gf-row { gap: 8px clamp(6px, 1.5cqi, 16px); }
 .f-remote    { --body: linear-gradient(180deg, #e2dfd4, #c9c5b8); --ink: #23262a; --ink2: #3d4147; }
 .f-remote .gd-win { background: #1b0606; color: #ff5a45; text-shadow: 0 0 6px #ff5a4588; text-transform: uppercase; letter-spacing: .12em; min-width: 150px; }
+/* The remote's lettering (Tom, 28 Dec 2026: "Needs the ... branding"): the maker's word in its own heavy lower-case logotype over
+   a big model number, as the real remote prints them, when Tom's own names file gives them. No maker's name in the code. */
+.f-remote .gf-words.own em { text-transform: none; font-size: clamp(18px, 3cqi, 24px); font-weight: 900; letter-spacing: -.03em; opacity: 1; color: var(--ink); }
+.f-remote .gf-words.own b { font-size: clamp(24px, 4cqi, 32px); font-weight: 800; letter-spacing: .02em; line-height: .95; }
+.f-remote .gf-words.own small { font-size: 9px; letter-spacing: .22em; margin-top: 2px; }
 .gl-faders { align-items: flex-end; gap: 0 clamp(6px, 2cqi, 22px); padding: 10px 18px 6px; border-radius: 6px; background: linear-gradient(180deg, #2b2f35, #1b1e22); box-shadow: inset 0 2px 5px #000, 0 1px 0 #ffffff70; --ink: #e9ebee; --ink2: #b3bac2; color: var(--ink); }
 .gl-faders .gs-track { width: 56px; }
 .gl-faders .gs-cap { background: linear-gradient(180deg, #f4f4f4, #c9c9c9 45%, #7d7d7d 55%, #dcdcdc); }

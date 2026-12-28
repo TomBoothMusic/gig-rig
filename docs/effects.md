@@ -929,7 +929,47 @@ IMMEDIATE (our presets do that job). Decay Optimization (button 8) is here as **
 Where it goes: any chain (the electric for the over-the-top sounds), and the mixer's four effect slots (the last of
 `mixerFxChoices`; in the slots' Type drop-down it is **Classic digital**), so it can be the vocal reverb or the room reverb. The plain room
 reverb (`room`) is untouched in sound; its face, which borrowed this unit's remote, is now a plain dark unit (Tom,
-27 Dec 2026: the old one could change or go).
+27 Dec 2026: the old one could change or go). Since 28 Dec 2026 the simple room and hall have left the mixer and every
+list, and a slot saved with either opens with this reverb ("The simple room and hall leave the mixer", below).
+
+**The real name on its face** (Tom, 28 Dec 2026: "Needs the ... branding"): only from Tom's own `Gear names.txt`, line
+`classicverb = <model> | <small line> | <maker>` (the project files' copy holds it; the room's old line there is empty now, so
+the simple room no longer takes the name). The remote's title then prints the maker's word in a heavy lower-case logotype over a
+big model number, as the real remote does (`.f-remote .gf-words.own` in `remote/app.css`). No maker's name in the repository.
+
+**The simple room and hall leave the mixer** (Tom, 28 Dec 2026, on the room's face: "These older reverbs can be removed now").
+Effects `room` and `hall` are offered nowhere now, as the simple plate before them: their lines moved to the list of effects that
+are made but not offered (`src/effects/Registry.cpp`). Both are still made, so **a guitar chain or preset saved with either loads
+and sounds as it did** (Tom's acoustic chain has the room). **A mixer effect slot saved with either opens with this reverb**, in
+an act and in a song's `mixer effect =` line alike (`classicFromRoom`, `classicFromHall` in `src/Mixer.cpp`, called where every
+slot is read); the file is not changed until it is saved. A fresh rig's FX 3 is this reverb on Room A, FX 7 on Lg Hall B, and the
+spare FX 5 (the hall until then) the digital delay processor.
+
+| The simple room | This reverb |
+|---|---|
+| Size Small room or Room | Room A |
+| Size Hall | Sm Hall A |
+| Decay (seconds for its size) | Mid, in seconds (at least 0.6); Bass 1.2 x Mid |
+| (its own pre-delay: 2, 8 or 22 ms by size) | Pre-Dly, the same |
+| Tone | Treble: 5 = 6.5 kHz, an octave each 2 steps |
+| HPF, Width | the same |
+
+| The simple hall | This reverb |
+|---|---|
+| Space Hall | Sm Hall B; Lg Hall B from Size 6 |
+| Space Chamber | Chamber |
+| Space Church | Lg Hall B |
+| Decay, Low x | Mid = Decay; Bass = Decay x Low x |
+| Pre-delay | Pre-Dly (to 200 ms) |
+| Tone | Treble: 6 = 6.5 kHz, an octave each 2 steps |
+| Diff, Mod, HPF, Width | Diff, Mode Enh, HPF, Width |
+| Early | left out: the unit has no such control |
+
+Reverb becomes Mix at the level the reverb had, from a table of how much louder this reverb rings than the old one at each size
+and decay, measured on a made-up strum (mostly noise with a quiet chord in it: the chord's notes alone made a room's resonances
+swing the reading by 3 dB). Decay Opt and Vintage start on, as this reverb starts. A check holds six saved settings to within
+2 dB of the level they had (they land within 0.6 dB); Mix stops at 10, so a very quiet old setting turned right up is the case
+it cannot reach.
 
 Its checks (`ClassicChecks.cpp`): Mid is the time in seconds in all eight programs; Bass and Mid ring apart round Xover;
 Treble darkens; the level at Mix 3 and 10; Mix 0 leaves the sound exactly as it was; Pre; Depth; Room denser than

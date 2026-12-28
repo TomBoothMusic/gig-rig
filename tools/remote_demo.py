@@ -150,15 +150,17 @@ def top_up(base):
         data["state"]["fxCatalogue"] = real["fxCatalogue"]
         added.append("fxCatalogue (the app's list)")
 
-    # A mixer effect slot that holds the first, simple plate opens with the steel plate in the app (28 Dec 2026), so
-    # the demo's does too: the app's own steel plate as a fresh rig has it.
+    # A mixer effect slot that holds the first, simple plate opens with the steel plate in the app, and one that holds the
+    # simple room or hall with the classic digital reverb (28 Dec 2026), so the demo's does too: the app's own unit as a
+    # fresh rig has it.
     try:
-        steel = next((block for fx in real["mixer"]["fx"] for block in fx["effect"] if block["type"] == "steelplate"), None)
-        for fx in data["state"]["mixer"]["fx"]:
-            for i, block in enumerate(fx["effect"]):
-                if block["type"] == "plate" and steel is not None:
-                    fx["effect"][i] = json.loads(json.dumps(steel))
-                    added.append("mixer effect slot: plate -> steelplate")
+        for old, new in (("plate", "steelplate"), ("room", "classicverb"), ("hall", "classicverb")):
+            unit = next((block for fx in real["mixer"]["fx"] for block in fx["effect"] if block["type"] == new), None)
+            for fx in data["state"]["mixer"]["fx"]:
+                for i, block in enumerate(fx["effect"]):
+                    if block["type"] == old and unit is not None:
+                        fx["effect"][i] = json.loads(json.dumps(unit))
+                        added.append(f"mixer effect slot: {old} -> {new}")
     except KeyError:
         pass
 

@@ -324,17 +324,20 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                  && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":40,\"key\":\"fader\",\"value\":0}")) && ! fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"volume\",\"value\":0}")),
                "remote: faders, sends, effect returns and the output level are set from the page, kept inside their limits, and moving them does not switch the mixer on");
 
-        // Which reverb or delay a mixer effect is (18 Dec 2026, mix.fx key type): the hall and the studio delay can be picked from the
-        // page, anything that is not a reverb or delay is refused, and picking the one it already is changes nothing.
+        // Which reverb or delay a mixer effect is (18 Dec 2026, mix.fx key type): a reverb and a delay can be picked from the
+        // page, anything that is not one of the slots' is refused (a pedal, and since 28 Dec 2026 the simple room and hall), and
+        // picking the one it already is changes nothing.
         {
             const auto before = mixer.setup().fx[3];
-            const bool hall = fine (cmd ("{\"op\":\"mix.fx\",\"f\":3,\"key\":\"type\",\"value\":\"hall\"}"))
-                                && mixer.effectNow (3).slots.size() == 1 && mixer.effectNow (3).slots[0].type == "hall";
-            const bool same = fine (cmd ("{\"op\":\"mix.fx\",\"f\":3,\"key\":\"type\",\"value\":\"hall\"}")) && mixer.effectNow (3).slots[0].type == "hall";
-            const bool refused = ! fine (cmd ("{\"op\":\"mix.fx\",\"f\":3,\"key\":\"type\",\"value\":\"klon\"}")) && mixer.effectNow (3).slots[0].type == "hall";
+            const bool hall = fine (cmd ("{\"op\":\"mix.fx\",\"f\":3,\"key\":\"type\",\"value\":\"classicverb\"}"))
+                                && mixer.effectNow (3).slots.size() == 1 && mixer.effectNow (3).slots[0].type == "classicverb";
+            const bool same = fine (cmd ("{\"op\":\"mix.fx\",\"f\":3,\"key\":\"type\",\"value\":\"classicverb\"}")) && mixer.effectNow (3).slots[0].type == "classicverb";
+            const bool refused = ! fine (cmd ("{\"op\":\"mix.fx\",\"f\":3,\"key\":\"type\",\"value\":\"klon\"}"))
+                                   && ! fine (cmd ("{\"op\":\"mix.fx\",\"f\":3,\"key\":\"type\",\"value\":\"room\"}"))
+                                   && ! fine (cmd ("{\"op\":\"mix.fx\",\"f\":3,\"key\":\"type\",\"value\":\"hall\"}")) && mixer.effectNow (3).slots[0].type == "classicverb";
             const bool delay = fine (cmd ("{\"op\":\"mix.fx\",\"f\":3,\"key\":\"type\",\"value\":\"studiodelay\"}")) && mixer.effectNow (3).slots[0].type == "studiodelay";
             mixer.setFx (3, before);
-            check (hall && same && refused && delay, "remote: a mixer effect's type is picked from the page (the hall reverb, the studio delay); a pedal such as the Klon is refused");
+            check (hall && same && refused && delay, "remote: a mixer effect's type is picked from the page (the classic reverb, the studio delay); a pedal such as the Klon, and the simple room and hall, are refused");
         }
 
         // A mixer effect's own meter for its face (28 Dec 2026, live "mix.fxm", the steel plate's VU needle): one reading per
@@ -345,7 +348,7 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             mixer.setOn (true);         // the live part has the mixer's figures only while the mixer is on
             const auto number = [] (const juce::var& v) { return v.isDouble() || v.isInt(); };
             for (int f = 0; f < numMixFx; ++f)
-                cmd ("{\"op\":\"mix.fx\",\"f\":" + juce::String (f) + ",\"key\":\"type\",\"value\":\"room\"}");
+                cmd ("{\"op\":\"mix.fx\",\"f\":" + juce::String (f) + ",\"key\":\"type\",\"value\":\"classicverb\"}");
             const bool none = api.live()["mix"]["fxm"].isVoid();
             const bool picked = fine (cmd ("{\"op\":\"mix.fx\",\"f\":1,\"key\":\"type\",\"value\":\"steelplate\"}"));
             const auto fxm = api.live()["mix"]["fxm"];
@@ -353,7 +356,7 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             for (int f = 0; f < numMixFx; ++f)
                 mixer.setFx (f, before[(size_t) f]);
             mixer.setOn (wasOn);
-            check (none && picked && shaped, "remote: the live part carries a mixer effect's own meter for its face (the steel plate reads, a room reverb has none), and no list while no slot holds an effect with one");
+            check (none && picked && shaped, "remote: the live part carries a mixer effect's own meter for its face (the steel plate reads, the classic reverb has none), and no list while no slot holds an effect with one");
         }
 
         // The dynamic bands' moving line (second round, 18 Dec 2026): the live data lists an EQ only while one of its bells has a

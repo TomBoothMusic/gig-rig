@@ -2,6 +2,7 @@
 #include "EqCurveView.h"
 #include "MixerPanel.h"
 #include "effects/Registry.h"
+#include "effects/room/RoomReverb.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1734,8 +1735,85 @@ void runMixerSelfTest (const Check& check)
                        "carried over and its reverb about as loud as it was (the steel plate less the simple one on a made-up strum: " + levels + " dB); it is offered nowhere, still made for the chains, and a fresh rig's FX 1 is the steel plate");
             }
 
-            check (wrong == 0 && reverbs >= 3 && delays >= 4 && reverbs + delays + mods + kept == (int) mixerFxChoices().size() && reverbsFirst && mixerFxGroup ("klon").isEmpty()
-                     && has ("steelplate") && has ("room") && has ("hall") && has ("digitaldelay") && has ("tapedelay") && has ("analogdelay") && has ("studiodelay")
+            // The simple room and hall have left the mixer too (Tom, 28 Dec 2026: "These older reverbs can be removed now"): a
+            // slot saved with either, in an act or a song, opens with the classic digital reverb, its settings carried over and
+            // its reverb about as loud as it was; offered nowhere, both are still made for the chains.
+            {
+                Mixer roomed, sung;
+                roomed.loadStateText ("[fx 3]\nname=Instrument room\non=1\n[fx 3 effect]\n"
+                                        + juce::String (fx::ChainModel { { { "room", true, { { "reverb", 4.0f }, { "size", 2.0f }, { "decay", 5.0f }, { "tone", 7.0f }, { "lowcut", 200.0f }, { "width", 3.0f } }, {} } } }.toText())
+                                        + "[fx 5]\nname=Big hall\non=1\n[fx 5 effect]\n"
+                                        + juce::String (fx::ChainModel { { { "hall", false, { { "reverb", 3.0f }, { "space", 0.0f }, { "size", 8.0f }, { "decay", 3.5f }, { "lowx", 1.5f }, { "predelay", 40.0f }, { "diff", 8.0f }, { "mod", 2.0f } }, {} } } }.toText()));
+                const auto r = roomed.setup().fx[2].effect.slots;
+                const auto hl = roomed.setup().fx[4].effect.slots;
+                const float roomSeconds = (float) fx::RoomReverb::decaySeconds (2, 5.0f);
+                const bool carried = r.size() == 1 && r[0].type == "classicverb" && r[0].on && roomed.setup().fx[2].name == "Instrument room"
+                                       && r[0].param ("program", -1.0f) == 5.0f && std::abs (r[0].param ("mid", 0.0f) - roomSeconds) < 0.01f
+                                       && std::abs (r[0].param ("bass", 0.0f) - roomSeconds * 1.2f) < 0.01f && r[0].param ("predelay", 0.0f) == 22.0f
+                                       && r[0].param ("lowcut", 0.0f) == 200.0f && r[0].param ("width", 0.0f) == 3.0f
+                                       && r[0].param ("treble", 0.0f) == 10900.0f       // Tone 7: an octave over 6.5 kHz, as far as Treble goes
+                                       && hl.size() == 1 && hl[0].type == "classicverb" && ! hl[0].on && roomed.setup().fx[4].name == "Big hall"
+                                       && hl[0].param ("program", -1.0f) == 2.0f && hl[0].param ("mid", 0.0f) == 3.5f && std::abs (hl[0].param ("bass", 0.0f) - 5.25f) < 0.01f
+                                       && hl[0].param ("predelay", 0.0f) == 40.0f && hl[0].param ("diff", 0.0f) == 8.0f && hl[0].param ("mod", 0.0f) == 2.0f;
+
+                sung.setSongFx (1, fx::ChainModel { { { "hall", true, { { "space", 1.0f } }, {} } } });
+                const auto songs = sung.songFx();
+                const bool songMoved = songs.size() == 1 && songs[0].effect.slots.size() == 1 && songs[0].effect.slots[0].type == "classicverb"
+                                         && songs[0].effect.slots[0].param ("program", -1.0f) == 3.0f;
+
+                // The level: the same played notes through the simple reverb as saved and through the classic one it becomes.
+                const auto wetOf = [] (const fx::SlotModel& model)
+                {
+                    auto unit = fx::makeEffect (model.type);
+                    unit->prepare (48000.0, 64);
+                    for (const auto& [id, v] : model.params)
+                        unit->setParam (id, v);
+                    juce::Random dice (7);
+                    double sum = 0.0;
+                    float low = 0.0f;
+                    for (int at = 0; at < 6 * 48000; at += 64)
+                    {
+                        float in[64], out[64];
+                        for (int i = 0; i < 64; ++i)
+                        {
+                            const double t = (at + i) / 48000.0, since = std::fmod (t, 0.5);
+                            const double tone = 0.3 * (std::sin (6.2832 * 196.0 * t) + std::sin (6.2832 * 247.0 * t) + 0.6 * std::sin (6.2832 * 587.0 * t));
+                            low += 0.2f * ((dice.nextFloat() * 2.0f - 1.0f) - low);
+                            in[i] = out[i] = (float) ((0.15 * tone + 0.8 * low) * std::exp (-6.0 * since));     // mostly noise: a chord's notes ring a small room's resonances
+                        }
+                        float* io[1] { out };
+                        unit->process (io, 1, 64);
+                        if (at >= 2 * 48000)
+                            for (int i = 0; i < 64; ++i)
+                                sum += (double) (out[i] - in[i]) * (out[i] - in[i]);
+                    }
+                    return 10.0 * std::log10 (sum / (4.0 * 48000.0) + 1.0e-20);
+                };
+                juce::String levels;
+                bool levelHeld = true;
+                for (const auto& saved : { fx::SlotModel { "room", true, { { "reverb", 3.0f }, { "size", 1.0f }, { "decay", 5.0f } }, {} },
+                                           fx::SlotModel { "room", true, { { "reverb", 2.0f }, { "size", 0.0f }, { "decay", 8.0f } }, {} },
+                                           fx::SlotModel { "room", true, { { "reverb", 4.0f }, { "size", 2.0f }, { "decay", 3.0f } }, {} },
+                                           fx::SlotModel { "hall", true, { { "reverb", 3.0f }, { "space", 0.0f }, { "size", 5.0f }, { "decay", 2.4f } }, {} },
+                                           fx::SlotModel { "hall", true, { { "reverb", 2.0f }, { "space", 1.0f }, { "size", 4.0f }, { "decay", 1.5f } }, {} },
+                                           fx::SlotModel { "hall", true, { { "reverb", 3.0f }, { "space", 2.0f }, { "size", 8.0f }, { "decay", 5.0f } }, {} } })
+                {
+                    const double apart = wetOf (saved.type == "room" ? classicFromRoom (saved) : classicFromHall (saved)) - wetOf (saved);
+                    levelHeld = levelHeld && std::abs (apart) < 2.0;
+                    levels << (levels.isEmpty() ? "" : ", ") << juce::String (apart, 1);
+                }
+
+                check (carried && songMoved && levelHeld && mixerFxGroup ("room").isEmpty() && mixerFxGroup ("hall").isEmpty()
+                         && fx::findEffectType ("room") != nullptr && fx::findEffectType ("hall") != nullptr
+                         && fresh.fx[2].effect.slots.size() == 1 && fresh.fx[2].effect.slots[0].type == "classicverb"
+                         && std::none_of (fresh.fx.begin(), fresh.fx.end(), [] (const MixFxSetup& e) { return ! e.effect.slots.empty() && (e.effect.slots[0].type == "room" || e.effect.slots[0].type == "hall"); }),
+                       "effect slots: the simple room and hall have left the mixer: an act or a song saved with either in a slot opens with the classic digital reverb, "
+                       "its program, decay, pre-delay, low cut, tone, width, diffusion and movement carried over and its reverb about as loud as it was (classic less simple on a "
+                       "made-up strum: " + levels + " dB); offered nowhere, both still made for the chains, and a fresh rig's FX 3 is the classic reverb");
+            }
+
+            check (wrong == 0 && reverbs >= 2 && delays >= 4 && reverbs + delays + mods + kept == (int) mixerFxChoices().size() && reverbsFirst && mixerFxGroup ("klon").isEmpty()
+                     && has ("steelplate") && has ("classicverb") && ! has ("room") && ! has ("hall") && has ("digitaldelay") && has ("tapedelay") && has ("analogdelay") && has ("studiodelay")
                      && has ("chorus") && mixerFxGroup ("chorus") == "Kept" && has ("spatialchorus") && mixerFxGroup ("spatialchorus") == "Mod" && mods == 1 && has ("spring") && mixerFxGroup ("spring") == "Kept" && springLoads,
                    "effect slots: a slot is offered every studio reverb and delay on the effects list and nothing else (" + juce::String (reverbs) + " reverbs, " + juce::String (delays)
                    + " delays), each known by the word on its own line of the effects list; under Mod is the rack chorus alone; the spring reverb and the pedal chorus are not offered, and an act saved with the spring in a slot still loads with it");

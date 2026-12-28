@@ -356,6 +356,10 @@ the steel plate in its place, with its decay, pre delay, low cut, tone and width
 loud as it was (the table is in [effects.md](effects.md)). Nothing is written to the file until the act is saved. The
 in-ear channels' own reverb is still the small simple one. The VU needle on its face shows the reverb leaving the
 plate. Not heard by Tom until he says so.
+**The simple room and hall have left the mixer too** (Tom, 28 Dec 2026: "These older reverbs can be removed now"): an act or a
+song saved with either in a slot opens with the classic digital reverb (Room A, a hall program or Chamber), its settings carried
+over and its reverb about as loud as it was (the tables are in [effects.md](effects.md), "The classic digital reverb"). A fresh
+rig's FX 3 is the classic reverb on Room A. Both are still made for saved guitar chains.
 
 **Stereo: the Width knob** (second round, 18 Dec 2026, Tom: "Lets do stereo verbs and delays ...
 stereo everywhere except when output channels are in mono"). Each of the two has a **Width**

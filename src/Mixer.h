@@ -424,6 +424,18 @@ juce::String mixerFxGroup (const std::string& type);
                                           except a very short plate turned right up, which Mix at 100 cannot reach)
     The file it was read from is not changed until it is saved again. */
 fx::SlotModel steelPlateFromSimple (const fx::SlotModel& simple);
+/** The simple room and hall reverbs have left the mixer too (Tom, 28 Dec 2026: "These older reverbs can be removed now"):
+    a mixer effect slot saved with one opens with the classic digital reverb, its settings carried over:
+      Room: Size Small room or Room -> Room A, Hall -> Sm Hall A; Decay -> Mid (in seconds, at least 0.6), Bass 1.2 x Mid;
+            the room's own pre-delay for its size; HPF and Width the same; Tone -> Treble (Tone 5 = 6.5 kHz, an octave
+            every 2 steps)
+      Hall: Space Hall -> Sm Hall B (Lg Hall B from Size 6), Chamber -> Chamber, Church -> Lg Hall B; Decay -> Mid,
+            Low x -> Bass as Mid x Low x; Pre-delay (to 200 ms), Diff, Mod, HPF, Width the same; Tone -> Treble (Tone 6 =
+            6.5 kHz); Early is left out (the classic unit has no such control)
+      Reverb -> Mix, at the level the reverb had, from a table measured on a made-up strum (Mix stops at 10)
+    Decay Opt and Vintage start on, as the classic reverb starts. The file is not changed until it is saved again. */
+fx::SlotModel classicFromRoom (const fx::SlotModel& room);
+fx::SlotModel classicFromHall (const fx::SlotModel& hall);
 juce::String mixOutputName (int output);
 /** The six output sockets as the finished rig has them (Tom, 7 Dec 2026, the Scarlett 18i16): Out 1, Out 2, Out 3, Out 4,
     and the two stereo in-ear sockets, which are the interface's two headphone outputs: IEM 1 L, IEM 1 R, IEM 2 L, IEM 2 R.
