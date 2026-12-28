@@ -962,7 +962,7 @@ const FACES =
     // The bus compressor, as the rack module of it is printed (28 Dec 2026, from Tom's photo): Threshold -20 to +20 (its 0 is
     // 18 dB under full level here), Make Up, Attack .1 to 30 ms, Release .1 .2 .4 .8 1.6 Auto, Ratio 1.5 2 3 4 5 10, and the
     // module's HPF with its six places. The desk unit's own .3, .6 and 1.2 s releases are kept for mixes saved with them
-    // and drawn only while one is in use. Mix is ours, under the face.
+    // and drawn only while one is in use. Mix and Auto Make Up are ours, under the face.
     buscomp: { kind: 'rack', cls: 'f-bus', knob: 'desk', title: 'BUS COMPRESSOR', sub: 'stereo', m: { k: 'rack', n: ['threshold', 'attack', 'ratio'], win: 'vu-left', caps: ['#5b8fd0', '#5b8fd0', '#5b8fd0'] },
             lay: [[COL (TITLE, VU ('grd')),
                    BOX ('frame', COL (K ('threshold', 'M', 'Threshold', { cap: '#5b8fd0', marks: [{ f: 2 / 42, t: '-20' }, { f: 22 / 42, t: '0' }, { f: 1, t: '+20' }] }),
@@ -972,7 +972,7 @@ const FACES =
                                  COL (K ('ratio', 'M', 'Ratio', { w: 'rot', sweep: 90, order: [3, 0, 4, 1, 5, 2], cap: '#5b8fd0' }),
                                       K ('listencut', 'M', 'HPF', { cap: '#5b8fd0', sweep: 90, stops: [20, 30, 60, 105, 125, 185], marks: ['OFF', '30', '60', '105', '125', '185'].map ((t, i) => ({ f: i / 5, t })) }))),
                    PWR ('lit', 'IN')]],
-            add: [K ('mix', 'M', 'Mix')] },
+            add: [K ('mix', 'M', 'Mix'), K ('automakeup', 'M', 'Auto Make Up', { w: 'bat', ends: ['Off', 'On'] })] },
     tape: { kind: 'rack', cls: 'f-tape', knob: 'grey', title: 'TAPE MACHINE', sub: 'multichannel recorder', m: { k: 'rack', n: ['drive', 'level'], win: 'reels' },
             lay: [[BOX ('deck', REEL, X ('heads'), REEL)],
                   [COL (NAME, K ('speed', 'S', 'IPS', { w: 'btns', short: (c) => c.replace (' ips', '') })),

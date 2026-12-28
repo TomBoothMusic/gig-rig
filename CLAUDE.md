@@ -555,7 +555,7 @@ harmonic); **off is Manual, the compressor of every build before, to the last sa
 Manual** (`conform` in `src/Mixer.cpp`), so no saved act, venue or monitor set-up changes its sound; a new strip says `auto=1`, `knee=0` (`freshCompressor`).
 `ratio` runs to 21 (up to 20 the ratio as before, 21 infinity to 1); **with a key it adds no colour.** `buscomp` is the desk unit's circuit (the detector hears
 the mix after the reduction; the ratio switch moves the threshold; attack and release are its resistors on one capacitor; Auto is its two capacitors in a row,
-43 ms and 5 s, paired the other way round from the drawing on purpose). **Choices of `ratio` and `release` are only added at the END** (1.5, 3, 5; 0.2, 0.4, 0.8,
+43 ms and 5 s, paired the other way round from the drawing on purpose; `automakeup`, ours, off to start, gives back the loud parts' average reduction and **off must be the unit without it, sample for sample**). **Choices of `ratio` and `release` are only added at the END** (1.5, 3, 5; 0.2, 0.4, 0.8,
 1.6 s): the face puts them in the unit's order (`order`, `old` on a rotary in `remote/gear.js`). `comp`: **4 to 1 untouched**, the other buttons start later; `la2a`:
 Limit is the 1966 manual's curve. A setting can word its own value (`ParamInfo::say`). Ids: never rename, only add at the end.
 
