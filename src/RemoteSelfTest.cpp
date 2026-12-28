@@ -412,6 +412,25 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             check (quiet && on && notOff && off, "remote: while Hear has the recording mix on the main speakers every screen is told (the REC MIX ON MAIN chip), and the same order switches it off");
         }
 
+        // The master chain and its loudness meter (28 Dec 2026): the page is told the order the blocks work in (every block once),
+        // each block's meter and the three loudness figures, and rec.set lufs starts the meter afresh.
+        {
+            const auto st = api.state();
+            const auto* order = st["mixer"]["rec"]["order"].getArray();
+            bool everyOnce = order != nullptr && order->size() == numRecBlocks;
+            for (int k = 0; everyOnce && k < numRecBlocks; ++k)
+                everyOnce = order->contains (k);
+            const auto lv = api.live()["rec"];
+            const bool told = lv["gr"].size() == numRecBlocks && lv["lufs"].size() == 3;
+            const bool reset = fine (cmd ("{\"op\":\"rec.set\",\"key\":\"lufs\"}")) && mixer.recordLoudness().integrated < -99.0f;
+            check (everyOnce && told && reset, "remote: the recording mix's master chain is drawn in its working order, with each block's meter and the loudness in LUFS; rec.set lufs starts the meter afresh");
+            // rec.set watch: a screen on the Rec mix page keeps the recording mix worked on, so its meters move; it saves nothing.
+            const auto before = mixer.setup().rec.chain.toText();
+            const bool watched = fine (cmd ("{\"op\":\"rec.set\",\"key\":\"watch\"}")) && mixer.recordMixWatched() && lv["vu"].size() == 2
+                                 && mixer.setup().rec.chain.toText() == before;
+            check (watched, "remote: rec.set watch keeps the recording mix worked on while its page is open (its VU is sent as live rec.vu), and changes nothing saved");
+        }
+
         // The 48 V question (12 Dec 2026): with no interface the rig can set, nothing waits, nothing is asked, and the answer is refused.
         {
             const auto r = cmd ("{\"op\":\"mix.phantomGo\",\"value\":true}");

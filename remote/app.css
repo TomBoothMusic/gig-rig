@@ -574,6 +574,15 @@ summary { cursor: pointer; color: var(--muted); }
 .meter.flat { height: 6px; width: 100%; background: var(--line); border-radius: 3px; overflow: hidden; position: relative; }
 .meter.flat i { position: static; display: block; height: 100%; width: 0; background: var(--play); }
 .hint.bad { color: var(--bad); }
+/* The recording mix's meter bar, over every one of its pages (28 Dec 2026): a small VU, the peak bars and LUFS. */
+.rec-bar { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; }
+.rec-vu { flex: 0 0 auto; width: 112px; border-radius: 4px; overflow: hidden; line-height: 0; box-shadow: 0 0 0 1px var(--line); }
+.rec-vu svg { width: 100%; height: auto; display: block; }
+.rec-bar-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.rec-bar .rec-peak-row { flex-direction: row; align-items: center; gap: 6px; }
+.rec-bar .rec-peak-row .meter.flat { flex: 1; }
+.rec-bar .rec-peak { font-variant-numeric: tabular-nums; min-width: 5.5em; text-align: right; }
+.rec-bar .rec-lufs { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
 .choice { text-align: left; background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 14px 16px; min-height: 68px; color: var(--fg); font: inherit;
           display: flex; flex-direction: column; gap: 4px; justify-content: center; cursor: pointer; touch-action: manipulation; }
@@ -1231,6 +1240,8 @@ html.rail .screen-switches .pads.brow .pad-who { font-size: 13px; } html.rail .s
 .f-rnd .gf-words b { font-weight: 600; letter-spacing: .16em; }
 .f-rnd .glit-btn.on:not(.big) { color: #221300; background: radial-gradient(circle at 50% 40%, #fff6dc, #ffb83d 55%, #d0811f); box-shadow: inset 0 1px 0 #ffffff80, 0 0 14px 2px #ffb83daa, 0 1px 0 #000; }
 .f-black   { --body: linear-gradient(180deg, #1f2022, #0f1011); --ink: #e6e3da; --ink2: #a9a69b; }
+.f-slate { --body: linear-gradient(180deg, #4a5058, #353a41); --ink: #eef2f6; --ink2: #b9c7d6; }
+.f-air { --body: radial-gradient(120% 140% at 50% 0%, #1d3550, #0b1522 70%); --ink: #e6f3ff; --ink2: #7fc4ff; }
 .f-console { --body: repeating-linear-gradient(0deg, #ffffff06 0 1px, #0000 1px 3px), linear-gradient(180deg, #44474c, #34373c); --ink: #f5f6f7; --ink2: #d5d9dd; }
 .f-console .glit-btn { color: #2b2d30; background: linear-gradient(180deg, #b9bcc0, #8e9195); }
 .f-console .glit-btn.on { color: #111; background: radial-gradient(circle at 50% 40%, #ffffff, #e9eef2 60%, #c4ccd3); box-shadow: inset 0 1px 0 #fff, 0 0 14px 2px #ffffff88, 0 1px 0 #000; }
@@ -2915,3 +2926,13 @@ button.lane-tag { min-height: 0; }
     .pane:has(.f-sat) { padding-top: 6px; padding-bottom: 6px; } .pane:has(.f-sat) > .pane-title { margin: 0 0 -10px; padding-bottom: 2px; }
     .blocks.solo > .block.has-face:has(.f-sat) > .block-body { padding-top: 0; border-top: 0; } .f-tape.f-sat.gf-rack { border-width: 6px; }
 }
+
+/* The mid-side EQ's band bar (28 Dec 2026, gear.js msBar): six buttons over the face, each its band's shape, place, frequency and gain;
+   the colour is the band's place in the picture (grey stereo, amber one side, green mid, blue side); dim while the band is off. */
+.ms-bar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 0 0 6px; }
+.ms-band { background: #1b1d21; color: #cfd6dd; border: 1px solid #33373d; border-left: 4px solid var(--c, #9aa7b4); border-radius: 4px;
+           padding: 4px 5px; text-align: left; opacity: .55; min-height: 40px; }
+.ms-band.live { opacity: 1; }
+.ms-band.on { outline: 2px solid var(--c, #9aa7b4); }
+.ms-band b { display: block; font-size: 12px; }
+.ms-band small { display: block; font-size: 11px; color: #9aa3ad; }

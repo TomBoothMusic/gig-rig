@@ -174,6 +174,10 @@ namespace
     {
         auto s = defaultMixerSetup();
         s.rec.checkCopy = false;        // the raw copies for a virtual soundcheck have their own checks (RecordingsSelfTest.cpp)
+        // The recording mix's master chain (28 Dec 2026) starts with compressors, a saturator, the inflator and a looking-ahead
+        // limiter on: a bare rig has only its flat EQ, so the recording mix is the plain sum these checks reason about.
+        for (int k = 0; k < numRecBlocks; ++k)
+            s.rec.chain.slots[(size_t) k].on = k == recEq;
 
         for (auto& ch : s.channel)
         {

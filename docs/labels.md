@@ -227,7 +227,17 @@ The file names are unchanged, so old and new recordings sit together.
 | **Rec mix** | Recording mix |
 | **Phone** (Rec mix's last page) | The phone feed: the recording mix to the USB OUT socket, at its own level |
 | **Pre** (after a reverb's or delay's name on Rec mix, Balance; 27 Dec 2026) | Its level in the recording mix is its own: the room's level of that reverb does not move it. Channels there are post-fader. |
-| **Pk** (Rec mix, Level) | The recording mix's highest peak in the last three seconds, in dB (aim for about -6). |
+| **Pk** (Rec mix, the meter bar over every page) | The recording mix's highest peak in the last three seconds, in dB (aim for about -6). |
+| **LUFS I / S / M** (Rec mix, the meter bar over every page; 28 Dec 2026) | The recording mix's loudness: Integrated (since the reset), Short-term (3 s), Momentary (0.4 s). **Reset** starts it afresh. |
+| **VU**, **REC MIX** (Rec mix, the meter bar; 28 Dec 2026) | A VU meter of the finished recording mix, the louder side; 0 VU is -18 dB. |
+| **Comp 1**, **Comp 2** (Rec mix) | The two clean mastering compressors in series: the first quick, the second slower. |
+| **Threshold**, **Peak Crest**, **Soft Knee**, **Ratio**, **Attack**, **Release Peak**, **Release RMS**, **Low Freq Relax**, **Slope**, **Stereo Diff**, **Makeup**, **Dry Mix**, **Output** (Mastering compressor) | The plug-in's own words: the RMS detector's threshold; how much higher the peak detector's is (full left RMS off, full right peak off); the knee's width; the ratio; the peak detector's attack; how fast each detector lets go; a high pass on what it listens to (Off, 3, 6 or 12 dB an octave); 0 % listens to the sum, 100 % to the louder side; the compressed sound's level; the untouched sound added back (fully down off); the level out. |
+| **Mid Air**, **High Air**, **Link**, **Trim** (Air) | The plug-in's own words: the lift above 3 kHz and above 9 kHz, both turned together, and the level out. |
+| **Input**, **Ceiling**, **Knee**, **Output** (Clipper) | Into it, where it shaves, 0 % a hard corner to 100 % a rounded shoulder, and out. |
+| **St** (Mid / Side EQ) | Where a band works: Stereo (both sides alike), Left, Right, Mid (the centre) or Side (the edges). |
+| **Width** (Mid / Side EQ) | The sides' level: 100 % as it came, 0 % mono, 200 % twice as wide. |
+| **Effect**, **Curve**, **Clip 0dB**, **Band Split**, **EFFECT IN** (Inflator) | The plug-in's own words: how much of the curve, its shape (0 the original's, up more low-level lift), hold anything over full level at full level first, shape three bands apart, the block's switch. |
+| **Threshold**, **Out Ceiling**, **Auto** (Mastering limiter) | How far the mix is pulled up into the limiter (-6 = 6 dB louder), the most any sample may reach, and the automatic release. |
 | **Hear** (Rec mix, Level) | The main speakers play the recording mix instead of the main mix, at the main's level and under the FOH fader. Never saved. **On main** shows while it is on. |
 | **Phone out** (page title) | The same |
 | **L**, **C**, **R** (over a pan fader) | Left, centre, right. The read-out beside it says **C**, or **L 35** for 35% left. |
