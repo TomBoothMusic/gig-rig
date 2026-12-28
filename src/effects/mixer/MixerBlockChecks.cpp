@@ -358,7 +358,7 @@ void mixerBlockChecks (const Check& check)
 
         // A note that swells and dies away three times, with hiss: over the knee, through it and under it.
         std::vector<float> x ((size_t) (1.5 * rate));
-        std::mt19937 dice (160);
+        std::mt19937 dice (2812);
         std::uniform_real_distribution<float> hiss (-0.01f, 0.01f);
         for (size_t i = 0; i < x.size(); ++i)
         {
