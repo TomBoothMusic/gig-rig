@@ -1707,6 +1707,13 @@ GR.makeDemoRig = (data) =>
                 if (! x) return fail ('There is no recording called "' + (c.name || vsc.name) + '".');
                 if (rec.on) return fail ('A recording is running already.');
                 if (mp.on) return fail ('Close the master player first.');
+                if (c.now)
+                {
+                    if (! vsc.on || vsc.rec) return fail ('Play the soundcheck first, then press Rec where the recording should begin.');
+                    const next = (vsc.songs || []).find ((y) => y.t > vsc.at + 0.05);
+                    vsc.rec = true; vsc.recFrom = vsc.at; vsc.recTo = next ? next.t : vsc.len; vsc.made = '';
+                    return ok ('Recording from here' + (c.stems ? ', with stems' : '') + '. It stops at the end of this song, or press Rec again. (The demo only pretends.)');
+                }
                 const len = Math.max (3, Math.round (x.min * 60)), names = st().songs.slice (0, 3).map ((y) => y.name);
                 const songs = names.map ((song, i) => ({ t: Math.round (len * i / names.length), song }));
                 const n = Number (c.song), one = n >= 0 && n < songs.length;
@@ -1715,6 +1722,11 @@ GR.makeDemoRig = (data) =>
                 return ok ((one ? 'Recording song ' + (n + 1) + ' of ' + x.name + ' again through the mix as it is now' : 'Recording ' + x.name + ' again through the mix as it is now, from its start')
                            + (c.stems ? ', with stems' : '') + '. It stops at the end. (The demo only pretends.)');
             }
+            case 'check.recStop':
+                if (! vsc.rec) return fail ('No soundcheck is being recorded.');
+                vsc.rec = false; vsc.made = stamp();
+                st().recordings.list.unshift ({ name: vsc.made, files: 13, min: Math.max (0.1, Math.round ((vsc.at - vsc.recFrom) / 6) / 10), gb: 0.1, kept: false, copied: false, check: 5, pre: true, masters: 0 });
+                return ok ('Stopped. Keep it or discard it?');
             case 'check.keep':
             case 'check.discard':
             {

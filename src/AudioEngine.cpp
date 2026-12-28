@@ -1076,6 +1076,13 @@ void AudioEngine::tick()
         studioIdleSince = 0;
 
     // A soundcheck's Rec: the new recording stops when the soundcheck has played to its end (or was stopped).
+    // Stopped by another road (the Record screen's Stop, a full drive): the screens still ask.
+    if (checkRecOf.isNotEmpty() && ! mixCore.recorder().isRecording())
+    {
+        checkRecMade = mixCore.recorder().folder().getFileName();
+        checkRecOf.clear();
+    }
+
     if (checkRecOf.isNotEmpty() && (! checkCore.isPlaying() || checkCore.reachedStop()))     // at its end (or its song's), a Stop or a Pause
     {
         if (mixCore.recorder().isRecording())
@@ -1225,13 +1232,46 @@ juce::String AudioEngine::answerSoundcheckRecording (bool keep)
     return library.remove (name);
 }
 
-juce::String AudioEngine::recordSoundcheck (const juce::String& name, bool stems, int song)
+juce::String AudioEngine::stopSoundcheckRecording()
+{
+    if (checkRecOf.isEmpty() || ! mixCore.recorder().isRecording())
+        return "No soundcheck is being recorded.";
+
+    mixCore.stopRecording();
+    checkRecMade = mixCore.recorder().folder().getFileName();
+    checkRecOf.clear();
+
+    if (! deck.isRepeating())
+        checkCore.setStopAt (-1);       // it plays on past the song's end
+    return {};
+}
+
+juce::String AudioEngine::recordSoundcheck (const juce::String& name, bool stems, int song, bool fromNow)
 {
     if (mixCore.recorder().isRecording())
         return "A recording is running already.";
 
     if (masterCore.isOpen())
         return "Close the master player first.";
+
+    // From where it is playing now (Tom, 28 Dec 2026: "hit play and then wait until about 5 seconds before the song actually
+    // starts and then hit record"): nothing is started again, the recording begins at once and stops at the end of this
+    // song (the next song opened on the night) or when Rec is pressed again.
+    if (fromNow)
+    {
+        if (! checkCore.isPlaying() || deck.name() != name)
+            return "Play the soundcheck first, then press Rec where the recording should begin.";
+
+        if (const auto error = mixCore.startRecording (Mixer::recordingFolder(), stems); error.isNotEmpty())
+            return error;
+
+        if (! deck.isRepeating())
+            deck.stopAtSongEnd();
+
+        checkRecMade.clear();
+        checkRecOf = name;
+        return {};
+    }
 
     // From the very start, once, with the footwork: the new recording is the whole night again, through the mix as it is now.
     deck.stop();

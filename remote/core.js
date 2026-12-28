@@ -1355,11 +1355,13 @@ GR.recordSoundcheck = (c) =>
         {
             const stems = GR.ui.recStems === true;
             const go = (song) => { close(); GR.send ({ op: 'check.rec', name: c.name, stems, song }, true); };
+            const here2 = () => { close(); GR.send ({ op: 'check.rec', name: c.name, stems, now: true }, true); };
             return [
-                h ('p', { class: 'ask-text', text: 'Plays from the start of the song through the mix as it is now and records a new recording. The old one is not changed.' }),
+                h ('p', { class: 'ask-text', text: 'Records a new recording through the mix as it is now. The old one is not changed. Press Rec again to end it.' }),
                 h ('div', { class: 'choices' },
-                    songs.length > 1 ? h ('button', { class: 'choice', onclick: () => go (at) }, h ('b', { text: 'This song' }), h ('small', { text: (at + 1) + '. ' + ((here && here.song) || 'Start') })) : null,
-                    h ('button', { class: 'choice', onclick: () => go (-1) }, h ('b', { text: 'Whole recording' }), h ('small', { text: barClock (c.len || 0) })),
+                    c.on ? h ('button', { class: 'choice', onclick: here2 }, h ('b', { text: 'From here' }), h ('small', { text: 'Starts now, to the end of this song.' })) : null,
+                    songs.length > 1 ? h ('button', { class: 'choice', onclick: () => go (at) }, h ('b', { text: 'This song' }), h ('small', { text: 'From its start: ' + (at + 1) + '. ' + ((here && here.song) || 'Start') })) : null,
+                    h ('button', { class: 'choice', onclick: () => go (-1) }, h ('b', { text: 'Whole recording' }), h ('small', { text: 'From the top: ' + barClock (c.len || 0) })),
                     h ('button', { class: 'choice' + (stems ? ' on' : ''), 'aria-pressed': stems ? 'true' : 'false', onclick: () => { GR.ui.recStems = ! stems; GR.renderSheets(); } },
                         h ('b', { text: stems ? 'Stems: on' : 'Stems: off' }), h ('small', { text: 'A file per channel and effect too.' }))),
                 h ('div', { class: 'row end' }, h ('button', { class: 'btn', onclick: close }, 'Cancel')),
@@ -1425,7 +1427,7 @@ function drawPlayerBar (l)
                 const part = ui.m.b > ui.m.a, len = part ? ui.m.b - ui.m.a : ui.m.len;
                 GR.ask ('Write a new master of ' + (part ? 'the section' : 'the whole recording') + '? It plays through as it is written (' + barClock (len) + '). The recording itself is not changed.', 'Rec', () => send ({ op: 'master.rec' }));
             }
-            else if (ui.c.rec) send ({ op: 'check.stop' });
+            else if (ui.c.rec) send ({ op: 'check.recStop' });
             else GR.recordSoundcheck (ui.c);
         }, 'bar-rec');
         ui.canvas = h ('canvas', { class: 'bar-line', 'aria-label': 'Timeline' });

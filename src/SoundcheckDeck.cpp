@@ -255,7 +255,7 @@ void SoundcheckDeck::showNames()
         return;
 
     for (auto& m : marks)
-        if (m.song.isNotEmpty())
+        if (m.song.isNotEmpty() && ! m.book)
             if (const auto shown = shownName (m.song); shown.isNotEmpty())
                 m.song = shown;
 }

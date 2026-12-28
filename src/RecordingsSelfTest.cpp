@@ -1,5 +1,6 @@
 #include "AudioEngine.h"
 
+#include <limits>
 #include <cmath>
 #include <functional>
 
@@ -816,6 +817,46 @@ namespace
 // src/MasterPlayer.h, docs/recording.md "Mastering a recording again").
 static void runMasterPlayerSelfTest (const Check& check, const juce::File& root)
 {
+    // ---- songbook songs as the recording's song times (Tom, 28 Dec 2026), with made-up titles ----
+    {
+        using What = LoopReplay::What;
+        const auto step = [] (juce::int64 at, What what, const juce::String& song = {})
+        {
+            LoopReplay::Step s;
+            s.at = at;
+            s.what = what;
+            s.song = song;
+            s.event.sw = 0;
+            s.event.kind = PedalEvent::Kind::down;
+            return LoopReplay::lineFor (s);
+        };
+
+        // Three songbook songs: the second on the looper song already loaded, with a loop still going that is stopped and
+        // cleared a moment into it; the third loads another looper song.
+        const auto text = LoopReplay::headerText (48000.0, "General", false, {}, -1.0f)
+                            + step (0, What::book, "Made-up tune one") + step (48000, What::pedal)
+                            + step (480000, What::book, "Made-up tune two") + step (500000, What::pedal) + step (520000, What::empty)
+                            + step (600000, What::pedal)
+                            + step (960000, What::song, "Other layout") + step (960480, What::book, "Made-up tune three");
+        const auto tape = LoopReplay::parse (text);
+        const auto marks = LoopReplay::markers (tape);
+        const bool three = marks.size() == 3 && marks[0].song == "Made-up tune one" && marks[0].book && marks[0].seconds == 0.0
+                             && marks[1].song == "Made-up tune two" && marks[1].book && std::abs (marks[1].seconds - 10.0) < 1.0e-9
+                             && marks[2].song == "Made-up tune three" && marks[2].book && std::abs (marks[2].seconds - 20.0) < 1.0e-9;
+        const bool noted = tape.count (What::book) == 3 && tape.count (What::empty) == 1 && tape.count (What::pedal) == 3 && tape.count (What::song) == 1;
+        check (three && noted,
+               "songbook times: every song opened in the songbook is a song of the recording by its title, on the looper song already loaded too, and one that loads a looper song is one song, not two ("
+                 + juce::String ((int) marks.size()) + " songs)");
+
+        const bool clean = LoopReplay::pressesFrom (tape, 0) == 0 && LoopReplay::pressesFrom (tape, 960000) == 960000
+                             && LoopReplay::pressesFrom (tape, 480000) == 520000 && LoopReplay::pressesFrom (tape, 530000) == 530000
+                             && LoopReplay::pressesFrom (tape, 490000) == 520000;
+        auto never = tape;
+        never.steps.erase (std::remove_if (never.steps.begin(), never.steps.end(), [] (const LoopReplay::Step& x) { return x.what == What::empty || x.what == What::song; }), never.steps.end());
+        check (clean && LoopReplay::pressesFrom (never, 480000) == std::numeric_limits<juce::int64>::max(),
+               "songbook times: picked up at a song where loops were still going on the night, the looper presses are left out until the looper was empty (a press that stopped a loop can not start one); at a clean start none is left out");
+    }
+
     // ---- the player on its own, on a made-up file ----
     {
         constexpr double rate = 48000.0;

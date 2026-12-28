@@ -57,6 +57,8 @@ public:
     /** Goes to the start of the n-th song (from 0). */
     juce::String jumpTo (int marker);
     void setRepeat (bool on);
+    /** The soundcheck goes silent at the end of the song it is in (a soundcheck's Rec from where it is playing). */
+    void stopAtSongEnd()                    { armRepeat(); }
 
     /** A few times a second: Repeat's next start, and noticing that the soundcheck was stopped some other way. */
     void tick();

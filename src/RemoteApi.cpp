@@ -3158,12 +3158,29 @@ juce::String RemoteApi::doRecordings (const juce::String& op, const juce::var& c
         const bool stems = (bool) c.getProperty ("stems", false);
         const int song = (int) c.getProperty ("song", -1);
 
-        if (const auto error = engine.recordSoundcheck (which, stems, song); error.isNotEmpty())
+        const bool now = (bool) c.getProperty ("now", false);
+
+        if (const auto error = engine.recordSoundcheck (which, stems, song, now); error.isNotEmpty())
             return error;
+
+        if (now)
+        {
+            answer = "Recording from here" + (stems ? juce::String (", with stems") : juce::String()) + ". It stops at the end of this song, or press Rec again.";
+            return {};
+        }
 
         answer = (song >= 0 ? "Recording song " + juce::String (song + 1) + " of " + which + " again through the mix as it is now"
                             : "Recording " + which + " again through the mix as it is now, from its start")
                  + (stems ? juce::String (", with stems") : juce::String()) + ". It stops at the end.";
+        return {};
+    }
+
+    if (op == "check.recStop")      // Rec pressed again: the new recording ends here, the soundcheck plays on
+    {
+        if (const auto error = engine.stopSoundcheckRecording(); error.isNotEmpty())
+            return error;
+
+        answer = "Stopped. Keep it or discard it?";
         return {};
     }
 
@@ -3215,7 +3232,8 @@ juce::String RemoteApi::doRecordings (const juce::String& op, const juce::var& c
                 {
                     auto* mo = obj();
                     mo->setProperty ("t", tidy (m.seconds));
-                    mo->setProperty ("song", engine.soundcheckDeck().shownName != nullptr ? engine.soundcheckDeck().shownName (m.song) : m.song);
+                    const auto shown = ! m.book && engine.soundcheckDeck().shownName != nullptr ? engine.soundcheckDeck().shownName (m.song) : juce::String();
+                    mo->setProperty ("song", shown.isNotEmpty() ? shown : m.song);
                     songs.add (juce::var (mo));
                 }
 
