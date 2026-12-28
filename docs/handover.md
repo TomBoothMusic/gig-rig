@@ -445,6 +445,10 @@ the tube doubler and the analog delay pedal (guitar chains only) are owed, and w
 Tom's ears (every setting is a first guess from a manual), the tape echo's face against a photo of the real machine, and the drum echo's Switch table
 against a real unit.
 
+**28 Dec 2026: the spatial chorus** (`spatialchorus`, `docs/effects.md`, "The spatial chorus"): the studio rack chorus of 1979 for the mixer's
+effect slots, under Mod. Owed: Tom's ears on real speakers (he liked it on his phone, and the face). The pedal chorus left the mixer's list on his word
+the same day (registry word "Kept": still loads, still told `send`). The footswitch pictures' store is full again (1536 of 3072 shapes).
+
 **28 Dec 2026: the four compressors, made as the originals** (`docs/effects.md`, "The four compressors against their originals"; `docs/mixer.md`,
 "The compressors, made as the originals"). `mixcomp` is the 1970s VCA unit on its new **Auto** switch and the compressor of before on Manual, **and every
 set-up saved before the switch reads as Manual** (`conform` in `src/Mixer.cpp`: never take that out, it is what keeps Tom's mixes sounding as they did);

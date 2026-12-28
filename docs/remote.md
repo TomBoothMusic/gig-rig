@@ -1064,6 +1064,23 @@ Since 28 Dec 2026 the pedals use the strip too: the green overdrive's Low, the r
 E.Level (and a Width, when it gains one: a setting the face leaves out lands on the strip by itself), the flanger's Mix, the
 acoustic body pedal's Level and Phase, and the spring reverb's Decay. Their faces now carry only the original's own knobs.
 
+**The spatial chorus's face (28 Dec 2026).** The rack chorus (`docs/effects.md`, "The spatial chorus") is drawn from
+photos of the real unit and compared with them three times: a black panel with big handles, thin white lines between its
+parts, a Bypass push switch, five long keys (orange OFF, three ivory, one grey), the red effect lamp over the Remote
+socket, a tall red window of ten level lamps and the name in orange over a white line. It has no knobs: Mix and Width
+are on the strip under it. Three things on it are new to the faces (`remote/gear.js`):
+
+- **The mode keys** (`modeButtons`, a setting with `w: 'dim'`): OFF switches the effect off, 1 to 3 switch it on in that
+  mode, and 4 goes in beside 1 or 2 at the first touch (the choices 1+4 and 2+4) and stands alone at the second. The keys
+  that are in are drawn pushed down. Bypass does the same as OFF. The same orders as any on switch and choice.
+- **The level lamps** (`levelColumn`, `LEVEL` in a layout): ten lamps from +5 to -30, read from the effect's own meter in
+  a chain (live `fxm`) and from the slot's own level in a mixer slot (live `mix.fx`). It only reads.
+- **Upright phones**: under 560 points wide the panel stands in two rows, and under 340 the keys take a row of their own
+  so each is still a finger wide. The keys and switches are bigger than on the unit, on purpose.
+
+The keys are wider apart and the panel is shorter than the real one, so that it fits beside the other faces; the
+reference photo is in the project files (`gear-faces/reference-photos/spatialchorus.png`), never in the repository.
+
 **On an upright tablet and on a phone (11 Dec 2026).** Tom looked at every face on his tablet held upright and on his
 phone, both ways up: the tablet on its side was "absolutely perfect", upright two faces ran their words together, and
 on the phone many did not fit at all. What was done, all of it in the last block of `remote/app.css` ("11 Dec 2026,

@@ -2536,3 +2536,101 @@ button.lane-tag { min-height: 0; }
 .f-tape.f-sat .gf-row:nth-child(2) > * { order: 0; }
 .f-sat .gl-satall { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 8px 18px; padding: 8px 14px; border-radius: 6px; background: #00000022; box-shadow: inset 0 0 0 1px #00000038; }
 .f-sat .gl-win .gf-reel { width: clamp(84px, 13cqi, 112px); } .f-sat .gf-head { display: none; }
+
+/* ---- the spatial chorus (28 Dec 2026): the studio rack chorus's own panel. A black 2U front with big handles on the ears, thin
+        white lines between its parts, five long push keys (orange OFF, three ivory, one grey), a tall red window of level
+        lamps and the name in orange over a white line. No knobs at all. Finishes only: gear.js ('spatialchorus') lays it out.
+        The keys and switches are bigger than on the unit, so a finger finds them; everything else keeps its place. */
+.f-dim { --body: linear-gradient(180deg, #1a1b1d, #101011 50%, #0c0c0d); --ink: #f3f2ee; --ink2: #c7c5bd; --wide: 'GearWide', 'Eurostile', 'Microgramma', 'Helvetica Neue', Arial, sans-serif; }
+.f-dim.gf-rack { padding: 0 clamp(46px, 7.2cqi, 76px); box-shadow: inset 0 1px 0 #ffffff26, inset 0 -1px 0 #000, 0 3px 8px #0009; }
+.f-dim .gf-ear { width: clamp(46px, 7.2cqi, 76px); border: 0;
+    background: radial-gradient(ellipse 6px 5px at 20% 9%, #b9bbbe 0 96%, transparent 100%), radial-gradient(ellipse 6px 5px at 20% 91%, #b9bbbe 0 96%, transparent 100%),
+                radial-gradient(circle at 88% 14%, #5b5d61 0 1.5px, #1b1c1e 2px 3.5px, #000 4px 5px, transparent 5.5px), radial-gradient(circle at 88% 86%, #5b5d61 0 1.5px, #1b1c1e 2px 3.5px, #000 4px 5px, transparent 5.5px),
+                linear-gradient(180deg, #202123, #121213); }
+.f-dim .gf-ear.r { transform: scaleX(-1); }
+.f-dim .gf-ear::before { top: 7%; bottom: 3%; left: 30%; width: 46%; height: auto; border-radius: 4px 4px 3px 3px;
+    background: linear-gradient(90deg, #0a0a0a, #2b2c2f 16%, #1d1e20 48%, #121213 80%, #050505); box-shadow: 3px 5px 6px #000d, -1px 0 0 #000, inset 0 3px 0 #ffffff24, inset 0 -5px 0 #0009; }
+.f-dim .gf-ear::after { display: none; }
+.f-dim .gf-rows { align-items: stretch; gap: 0; }
+.f-dim .gf-row { flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 0; min-height: clamp(172px, 21cqi, 208px); }
+.f-dim .gf-row > .gl { flex-direction: column; justify-content: flex-start; align-items: center; gap: 0; padding: clamp(8px, 1.3cqi, 13px) clamp(5px, .9cqi, 10px) 4px; border-left: 1.5px solid #ecebe6e0; margin: 5px 0 6px; }
+.f-dim .gk-cap, .f-dim .gx { font-family: var(--wide); font-weight: 400; text-transform: uppercase; color: var(--ink); white-space: nowrap; }
+.f-dim .gx-dimhead, .f-dim .gdim > .gk-cap { font-size: clamp(7.5px, .98cqi, 10.5px); letter-spacing: 0; line-height: 1.2; }
+.f-dim .gl-dimby { flex: 0 0 clamp(60px, 8.2cqi, 86px); margin-left: clamp(2px, 1.6cqi, 16px); }
+.f-dim .gl-dimmode { flex: 1 1 auto; align-items: flex-start !important; padding-left: clamp(8px, 5.4cqi, 58px) !important; min-width: 0; }
+.f-dim .gl-dimlev { flex: 0 0 clamp(100px, 14.2cqi, 150px); align-items: flex-start !important; padding-left: clamp(8px, 1.6cqi, 17px) !important; }
+.f-dim .gl-dimname { flex: 0 0 clamp(118px, 16.4cqi, 172px); padding-right: 0 !important; }
+/* a black push switch with its two small marks: out and in */
+.gdim-push { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: clamp(10px, 1.8cqi, 18px); }
+.gdim-marks { display: flex; flex-direction: column; gap: 3px; font-size: 7px; line-height: 1; color: var(--ink); font-family: var(--wide); }
+.gdim-marks span { display: flex; align-items: center; gap: 4px; }
+.gdim-marks span::before { content: ""; width: 7px; height: 3px; background: currentColor; border-radius: 1px 1px 0 0; }
+.gdim-marks span + span::before { height: 5px; border: 1px solid currentColor; border-top: 0; background: linear-gradient(currentColor, currentColor) 50% 0 / 3px 3px no-repeat; box-sizing: border-box; }
+.gdim-push button, .gdim-push b { display: block; width: 46px; height: 44px; padding: 0; border: 0; border-radius: 3px; background: linear-gradient(180deg, #303134 0 14%, #151516 15% 78%, #060606);
+    box-shadow: 0 0 0 2px #000, 0 0 0 3px #38393c, 0 5px 0 0 #000, inset 0 1px 0 #ffffff38, inset 3px 0 0 -1px #ffffff12, inset -3px 0 0 -1px #00000080; cursor: pointer; }
+.gdim-push.in button, .gdim-push.in b { transform: translateY(3px); box-shadow: 0 0 0 2px #000, 0 0 0 3px #38393c, 0 2px 0 0 #000, inset 0 1px 0 #ffffff24; background: linear-gradient(180deg, #232426 0 12%, #0f0f10 13% 78%, #040404); }
+/* the five long keys */
+.gdim { display: flex; flex-direction: column; align-items: center; gap: clamp(9px, 1.5cqi, 15px); }
+.gdim-keys { display: flex; gap: 2px; }
+.gdim-key { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.gdim-key span { font-size: clamp(7px, .88cqi, 9px); line-height: 1; color: var(--ink); font-family: var(--wide); }
+.gdim-key button { width: clamp(44px, 5.6cqi, 58px); height: clamp(44px, 4.9cqi, 50px); padding: 0; border: 0; border-radius: 3px 3px 2px 2px; cursor: pointer; --key: #f3eddc; --lip: #b7b09c;
+    background: linear-gradient(180deg, #ffffff80 0 5%, transparent 12%), linear-gradient(90deg, #00000026, transparent 7% 93%, #00000030), linear-gradient(180deg, var(--key) 0 72%, var(--lip) 96%, #00000080);
+    box-shadow: 0 5px 0 0 #050505, 0 0 0 1px #000, inset 0 -7px 5px -4px #00000045; }
+.gdim-key.k-off button { --key: #ee5422; --lip: #a03a14; } .gdim-key.k-grey button { --key: #c8c6bf; --lip: #8a8880; }
+.gdim-key.in button { transform: translateY(4px); box-shadow: 0 1px 0 0 #050505, 0 0 0 1px #000, inset 0 6px 7px -2px #00000080; filter: brightness(.84); }
+.gx-dimlamp { display: block; width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #7a2420, #3a0d0b 70%); box-shadow: 0 0 0 1px #000; flex: none; }
+.gx-dimlamp.lit { background: radial-gradient(circle at 40% 35%, #ffb3a6, #ff3520 55%, #b01408); box-shadow: 0 0 0 1px #000, 0 0 8px 2px #ff3a2599; }
+.f-dim .gl-dimmode > .gx-dimlamp { margin: clamp(12px, 2.3cqi, 22px) 0 0 clamp(24px, 3.1cqi, 32px); }
+.gx-dimjack { display: flex; flex-direction: column; align-items: center; gap: 5px; margin: clamp(7px, 1.4cqi, 13px) 0 0 clamp(4px, .9cqi, 10px); font-size: clamp(7px, .88cqi, 9px) !important; }
+.gx-dimjack i { width: clamp(22px, 2.9cqi, 28px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #050505 0 34%, #3b3b3d 36% 44%, #a3a4a6 46% 62%, #55565a 64% 70%, #111 72%); box-shadow: 0 1px 2px #000; }
+/* the level window: ten lamps behind one red glass, the scale beside it */
+.gdl { display: flex; align-items: stretch; gap: 7px; margin: clamp(10px, 1.9cqi, 19px) 0 6px clamp(4px, 1cqi, 10px); flex: 1 1 auto; min-height: 108px; max-height: 142px; }
+.gdl-win { display: flex; flex-direction: column; gap: 1px; width: clamp(13px, 1.7cqi, 17px); padding: 3px 3px; background: #33060a; border-radius: 2px; box-shadow: 0 0 0 1px #000, 0 0 0 2.5px #2c2d30, inset 0 0 5px #000a; }
+.gdl-win i { flex: 1 1 0; background: #5b0e14; } .gdl-win i.lit { background: linear-gradient(90deg, #ff6a48, #ff2a1a 50%, #ff6a48); box-shadow: 0 0 6px 1px #ff2a1a88; }
+.gdl.dark .gdl-win i { background: #3c090d; }
+.gdl-scale { display: flex; flex-direction: column; padding: 3px 0; font-size: clamp(7px, .88cqi, 9px); line-height: 1; color: var(--ink); font-family: var(--wide); }
+.gdl-scale span { flex: 1 1 0; display: flex; align-items: center; white-space: nowrap; }
+.gdl-scale span.tri::before { content: ""; border: 3px solid transparent; border-left: 0; border-right: 8px solid currentColor; }
+/* the name: orange, wide and rounded, over a white line, the model's line in white under it; then the power lamp and switch */
+.f-dim .gl-dimname .gf-words { align-self: stretch; align-items: flex-start; padding-left: 3px; }
+.f-dim .gl-dimname .gf-words em { color: #ee7d22; font-family: var(--wide); font-size: clamp(9px, 1.25cqi, 13px); font-weight: 400; letter-spacing: 0; text-transform: none; opacity: 1; margin: 0 auto clamp(8px, 1.9cqi, 18px); -webkit-text-stroke: .5px currentColor; }
+.f-dim .gl-dimname .gf-words:not(.brand-only):first-child { margin-top: clamp(22px, 4.4cqi, 44px); }
+.f-dim .gl-dimname .gf-words b { display: block; align-self: stretch; color: #ee7d22; font-family: var(--wide); font-size: clamp(8px, 1.06cqi, 11.5px); font-weight: 400; letter-spacing: -.03em; -webkit-text-stroke: .8px currentColor;
+    text-transform: uppercase; white-space: nowrap; padding-bottom: 3px; border-bottom: 1.5px solid #dedcd4; }
+.f-dim .gl-dimname .gf-words.own b { font-size: clamp(11px, 1.5cqi, 15.5px); letter-spacing: -.03em; }
+.f-dim .gl-dimname .gf-words small { color: var(--ink); font-family: var(--wide); font-size: clamp(8px, 1.15cqi, 12px); letter-spacing: 0; margin: 4px 0 0 18%; text-transform: none; }
+.gx-dimpower { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: clamp(6px, 1.2cqi, 11px); }
+.gx-dimpower .gx { font-size: clamp(7px, .88cqi, 9px); }
+.gx-dimpower .gdim-push { flex-direction: row; margin-top: 0; gap: 7px; margin-left: 30px; } .gx-dimpower .gdim-push b { width: 40px; height: 34px; cursor: default; }
+.f-dim .gf-foot { position: absolute; left: clamp(52px, 8cqi, 84px); bottom: 2px; width: auto; } .f-dim .gf-foot span { display: none; }
+.f-dim.off .gdim-key.in button { filter: none; }
+/* an upright small tablet: the panel is far too long for it, so it stands in two rows: Bypass and the keys, then the level and the name */
+@container (max-width: 560px) {
+    .f-dim.gf-rack { padding: 0 22px; } .f-dim .gf-ear { width: 22px; background: linear-gradient(180deg, #202123, #121213); } .f-dim .gf-ear::before { left: 18%; width: 60%; }
+    .f-dim .gf-row { flex-wrap: wrap; min-height: 0; }
+    .f-dim .gl-dimby { flex: 0 0 54px; margin-left: 0; border-left-color: transparent !important; }
+    .f-dim .gl-dimmode { flex: 1 1 calc(100% - 60px); padding-left: 6px !important; padding-right: 0 !important; align-items: center !important; }
+    .f-dim .gl-dimmode > .gx-dimlamp { margin-left: 0; align-self: flex-start; margin-left: 22px; } .f-dim .gl-dimmode > .gx-dimjack { align-self: flex-start; }
+    .f-dim .gl-dimlev { flex: 1 1 42%; border-left-color: transparent !important; padding-bottom: 26px !important; margin-top: 0 !important; }
+    .f-dim .gl-dimname { flex: 1 1 52%; margin-top: 0 !important; }
+    .f-dim .gdim { align-self: stretch; align-items: stretch; } .f-dim .gdim > .gk-cap { text-align: center; }
+    .f-dim .gdim-keys { gap: 1px; padding-right: 3px; } .f-dim .gdim-key { flex: 1 1 0; min-width: 0; } .f-dim .gdim-key button { width: 100%; min-width: 0; }
+    .f-dim .gdim-push button { width: 44px; }
+    .f-dim .gx-dimhead, .f-dim .gdim > .gk-cap { font-size: 8px; }
+    .f-dim .gl-dimname .gf-words b { font-size: 9.5px; } .f-dim .gl-dimname .gf-words.own b { font-size: 12px; }
+    .f-dim .gf-foot { left: 30px; }
+}
+/* an upright phone: the keys take a row of their own, so each is still a finger wide */
+@container (max-width: 340px) {
+    .f-dim.gf-rack { padding: 0 9px; } .f-dim .gf-ear { width: 9px; } .f-dim .gf-ear::before { display: none; }
+    .f-dim .gl-dimmode { order: -1; flex: 1 1 100%; border-left-color: transparent !important; padding-left: 2px !important; }
+    .f-dim .gl-dimby { flex: 0 0 58px; margin-top: 0 !important; padding-top: 8px !important; } .f-dim .gl-dimlev { flex: 1 1 50%; border-left-color: #ecebe6e0 !important; padding-top: 8px !important; }
+    .f-dim .gl-dimname { flex: 1 1 100%; border-left-color: transparent !important; padding-bottom: 26px !important; }
+    .f-dim .gl-dimname .gf-words:not(.brand-only):first-child { margin-top: 4px; }
+    .f-dim .gf-foot { left: 14px; }
+}
+/* small, on the pedalboard: five keys and the red window */
+.gm-unit.f-dim .gm-btns { flex-direction: row; gap: .6cqi; } .gm-unit.f-dim .gm-btns i { width: 7cqi; height: 6cqi; background: #f1ead8; } .gm-unit.f-dim .gm-btns i:first-child { background: #ee5a26; } .gm-unit.f-dim .gm-btns i:last-child { background: #c9c7c0; }
+.gm-unit.f-dim .gm-leds { flex-direction: column; gap: .5cqi; } .gm-unit.f-dim .gm-leds i, .gm.on .gm-unit.f-dim .gm-leds i, .gm.on .gm-unit.f-dim .gm-leds i:nth-child(4) { width: 3.4cqi; height: 2cqi; background: #5a0d11; }
+.gm.on .gm-unit.f-dim .gm-leds i:nth-child(n+3) { background: #ff3a25; }
