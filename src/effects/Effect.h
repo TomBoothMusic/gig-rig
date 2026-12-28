@@ -151,14 +151,9 @@ public:
     enum class SideRule { ends, passes, rides, follows };
     virtual SideRule sideRule() const noexcept              { return hasTail() ? SideRule::passes : SideRule::ends; }
     /** Audio thread, for an effect whose rule is rides or follows: the chain's sound with the side signal carried
-        beside it, both worked on in place. */
-    void processCarrying (float* sound, float* carried, int numSamples) noexcept
-    {
-        float* two[2] { sound, carried };
-        carrying = true;
-        process (two, 2, numSamples);
-        carrying = false;
-    }
+        beside it, both worked on in place. An effect with side twins (makeSideTwin, below) has the sound worked on
+        alone, as ever, and the side signal made by its twins. */
+    void processCarrying (float* sound, float* carried, int numSamples) noexcept;
 
     double sampleRate() const noexcept                      { return rate; }
 
@@ -183,6 +178,22 @@ protected:
     int listened (int numChannels) const noexcept           { return carrying ? 1 : numChannels; }
     /** True while the second channel is a carried side signal (see processCarrying). */
     bool carryingSide() const noexcept                      { return carrying; }
+
+    /** Side twins (28 Dec 2026, Tom: a channel on a studio equaliser must carry a chain's stereo part as the curve EQ
+        does, "otherwise I'll just get confused"). For an effect whose rule is rides but whose work bends the sound a
+        little (a circuit with iron in it), so that a side signal cannot simply go through it as a second channel:
+        left and right must each go through a whole copy of it. Such an effect hands out two more of itself here
+        (called from prepare, never on the audio thread) and copies everything it remembers between blocks in
+        copyStateTo. The base class then does the rest in processCarrying: the sound goes through this effect alone,
+        the very samples it gives with no side signal there; left (the sound plus the side) and right (the sound
+        minus it) go through the two twins, with this effect's settings as they glide; and half of their difference
+        is the side signal that goes on. The twins are worked only while a side signal is carried. When one starts
+        after a gap they are first given this effect's own state (copyStateTo), so they start exactly where the
+        sound is and nothing jumps. Null (how every effect starts) = no twins. */
+    virtual std::unique_ptr<Effect> makeSideTwin() const    { return nullptr; }
+    /** Audio thread: copy to a twin (always this effect's own class) everything onReset would clear and everything
+        worked out from the settings, so that the twin carries on exactly as this effect would. No memory asked for. */
+    virtual void copyStateTo (Effect& /*twin*/) const noexcept {}
 
     /** The current (gliding) value. Audio thread. */
     float value (int index) const noexcept                  { return smooth[(size_t) index].current; }
@@ -226,6 +237,11 @@ private:
     bool changedFlag = true;
     std::vector<float> sideBuf;         // empty unless the effect called useSide
     bool carrying = false;              // audio thread, inside processCarrying
+    std::unique_ptr<Effect> twinLeft, twinRight;        // makeSideTwin: null unless the effect rides on twins
+    std::vector<float> twinL, twinR;                    // left and right for them, one block's worth
+    bool isTwin = false;                // a twin has no twins of its own
+    bool twinsWarm = false;             // audio thread: the twins ran in the last call, so they hold where they were
+    bool onTwins = false;               // audio thread, inside processCarrying with twins
     int sideAt = 0, sideLeft = 0;       // where this chunk starts in it, and how long the chunk is
     bool sideMade = false, sideAsked = false;
     bool prepared = false;

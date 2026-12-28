@@ -155,6 +155,28 @@ void Effect::prepare (double sampleRate, int maxBlockSize)
     onPrepare (rate, std::max (1, maxBlockSize));
     prepared = true;
     onReset();
+
+    // Side twins (Effect.h, makeSideTwin): made here, off the audio thread, once.
+    if (! isTwin)
+    {
+        if (twinLeft == nullptr)
+            if ((twinLeft = makeSideTwin()) != nullptr)
+                if ((twinRight = makeSideTwin()) == nullptr)
+                    twinLeft.reset();
+
+        if (twinLeft != nullptr)
+        {
+            for (auto* t : { twinLeft.get(), twinRight.get() })
+            {
+                t->isTwin = true;
+                t->prepare (rate, maxBlockSize);
+            }
+            twinL.assign ((size_t) std::max (1, maxBlockSize), 0.0f);
+            twinR.assign ((size_t) std::max (1, maxBlockSize), 0.0f);
+        }
+
+        twinsWarm = false;
+    }
 }
 
 void Effect::reset() noexcept
@@ -163,7 +185,65 @@ void Effect::reset() noexcept
         smooth[i].current = targets[i].load (std::memory_order_relaxed);
 
     changedFlag = true;
+    twinsWarm = false;
     onReset();
+}
+
+void Effect::processCarrying (float* sound, float* carried, int numSamples) noexcept
+{
+    if (twinLeft == nullptr || twinL.empty())
+    {
+        float* two[2] { sound, carried };
+        carrying = true;
+        process (two, 2, numSamples);
+        carrying = false;
+        return;
+    }
+
+    // Side twins: the sound alone through this effect, left and right through its two twins.
+    const int room = (int) twinL.size();
+
+    for (int start = 0; start < numSamples; start += room)
+    {
+        const int n = std::min (room, numSamples - start);
+        float* snd = sound + start;
+        float* car = carried + start;
+        float* l = twinL.data();
+        float* r = twinR.data();
+
+        for (int i = 0; i < n; ++i)
+        {
+            l[i] = snd[i] + car[i];
+            r[i] = snd[i] - car[i];
+        }
+
+        for (auto* t : { twinLeft.get(), twinRight.get() })
+        {
+            // After a gap a twin starts from where this effect is, so it starts where the sound is.
+            if (! twinsWarm)
+                copyStateTo (*t);
+
+            // The settings as they stand and as they glide, so the twins move with this effect step for step.
+            for (size_t i = 0; i < infos.size(); ++i)
+            {
+                t->targets[i].store (targets[i].load (std::memory_order_relaxed), std::memory_order_relaxed);
+                t->smooth[i].current = smooth[i].current;
+            }
+            t->changedFlag = changedFlag;
+            t->tempoBpm.store (tempoBpm.load (std::memory_order_relaxed), std::memory_order_relaxed);
+        }
+
+        twinLeft->process (&l, 1, n);
+        twinRight->process (&r, 1, n);
+
+        onTwins = true;
+        process (&snd, 1, n);
+        onTwins = false;
+        twinsWarm = true;
+
+        for (int i = 0; i < n; ++i)
+            car[i] = 0.5f * (l[i] - r[i]);
+    }
 }
 
 void Effect::process (float* const* channels, int numChannels, int numSamples) noexcept
@@ -175,6 +255,10 @@ void Effect::process (float* const* channels, int numChannels, int numSamples) n
 
     const int piece = std::max (1, pieceSize());
     sideMade = false;
+
+    // A call with no side signal carried: the twins rest, and start afresh from this effect when one comes back.
+    if (! onTwins)
+        twinsWarm = false;
 
     for (int start = 0; start < numSamples; start += piece)
     {

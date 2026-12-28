@@ -1293,7 +1293,7 @@ in the chain ended it (the table below).
 
 | After it | What happens to the stereo part |
 | --- | --- |
-| An EQ (`eq`, `peq`), a volume pedal, a tremolo | It goes through them as the sound does: left and right come out as if each had gone through alone. |
+| An EQ (`eq`, `peq`, and the two studio equalisers `consoleeq` and `programeq`), a volume pedal, a tremolo | It goes through them as the sound does: left and right come out as if each had gone through alone. |
 | A compressor or a gate (`comp`, `la2a`, `gate`) | It is turned up and down with the sound. The compressor listens to the chain's own sound only, so that is squeezed exactly as before. |
 | A delay or a reverb | It goes round untouched. The echo or the tail is added to the one signal (unless that effect is stereo too, with its own Width). |
 | An amp, a drive, a fuzz, a pitch effect, another modulation, a Split | It ends there: the chain is one signal from that point, as before. |
@@ -1323,6 +1323,16 @@ own sound is the sum). What is new:
   set by listening, and leave everything that bends the sound at `ends`. The one exception is the channel strip's
   `warmth`: it bends the sound gently, so with a side beside it it runs a second warmth on the left side and on the
   right side (its own filters) and hands on half of what lies between them, which is what the check asks of `rides`.
+- **Side twins** (28 Dec 2026, Tom: the two studio equalisers must carry the stereo part as the curve EQ does). An
+  effect that bends the sound gently and holds a great deal between samples (`consoleeq`, `programeq`: each a
+  circuit) says `rides` and hands out two more of itself from `makeSideTwin()`. `Effect::processCarrying` then puts
+  the sound through the effect alone (the samples it always gives), the left side and the right side through the
+  two twins with the effect's settings as they glide, and hands on half of what lies between them. The twins work
+  only while a side is carried. When one starts after a gap each twin is first given the effect's own state
+  (`copyStateTo`, which **must copy everything the effect remembers between blocks and everything it has worked out
+  from its settings**: a member left out is a click or a wrong curve on the stereo part, and the standard `rides`
+  check is what catches it), so it starts exactly where the sound is. Twins are made in `prepare`, never on the
+  sound thread.
 - The report's `Stereo:` line is `EffectsRack`'s `playedWide` (a count of samples, one add in a block). Never rename
   the word.
 - **Loops in stereo** (`Looper::setSides`): every lane of every track has a hidden **side lane** (lanes

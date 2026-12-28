@@ -915,32 +915,47 @@ void runMixerSelfTest (const Check& check)
             check (wrong.isEmpty(), "stereo from a chain: a stereo effect in a guitar chain is heard left and right by a stereo main mix, whose two sides together are the mono sound, while a mono main mix and a mono wedge play the very samples they play at Width 0 ("
                                     + said + ")" + (wrong.isEmpty() ? juce::String() : ": WRONG for " + wrong.joinIntoString (", ")));
 
-            // The two studio equalisers (28 Dec 2026, "Three kinds of channel EQ") are each one circuit that colours the sound, and
-            // cannot be handed a stereo part beside it: a channel on one of them ends it there. So a stereo main mix plays the chain's
-            // chorus as the one signal, both sides alike, and exactly what it plays at Width 0. The curve EQ carries it (above).
+            // The two studio equalisers (28 Dec 2026, "Three kinds of channel EQ") carry the stereo part too (Tom, the same day: a
+            // channel on one of them must not lose it, "otherwise I'll just get confused"). Each is a circuit that colours the sound,
+            // so left and right go through two more copies of it (Effect.h, makeSideTwin) while the sound itself goes through the
+            // channel's own, as ever. So with either in the EQ's place, boosting and filtering: a stereo main mix hears the chain's
+            // chorus left and right, a mono main mix and a mono wedge play the very samples they play at Width 0, and the stereo
+            // main's two sides together are the mono sound.
             {
-                juce::StringArray ended;
+                juce::StringArray carried;
                 bool ok = true;
                 for (const int kind : { eqConsole, eqProgram })
                 {
-                    const auto play = [&setUp, kind] (float width)
+                    const auto play = [&setUp, kind] (float width, bool mainMono)
                     {
                         Bench b;
-                        setUp (b, "spatialchorus", width, false, false, kind);
+                        setUp (b, "spatialchorus", width, mainMono, false, kind);
+                        auto s = b.engine.mixer().setup();
+                        auto& eq = s.channel[0].strip.slots[(size_t) eqSlotFor (kind)];
+                        if (kind == eqConsole)  { eq.setParam ("high", 6.0f); eq.setParam ("mid", 4.0f); eq.setParam ("hpf", 2.0f); }
+                        else                    { eq.setParam ("lowboost", 4.0f); eq.setParam ("highboost", 5.0f); }
+                        b.engine.mixer().setAll (s);
                         b.run (2.0);
-                        return std::array<std::vector<float>, 2> { b.last (4, 1.5), b.last (5, 1.5) };
+                        return std::array<std::vector<float>, 3> { b.last (4, 1.5), b.last (5, 1.5), b.last (2, 1.5) };       // main left, main right, monitor 1
                     };
 
-                    const auto narrow = play (0.0f), wide = play (10.0f);
-                    double loud = 0.0;
-                    for (const float v : wide[0])
-                        loud = std::max (loud, (double) std::abs (v));
-                    const bool one = loud > 0.01 && wide[0] == wide[1] && wide[0] == narrow[0] && wide[1] == narrow[1];
+                    const auto narrow = play (0.0f, false), wide = play (10.0f, false), wideMono = play (10.0f, true), narrowMono = play (0.0f, true);
+                    double apart = 0.0, sumGap = 0.0, loud = 0.0;
+                    for (size_t i = 0; i < wide[0].size(); ++i)
+                    {
+                        apart = std::max (apart, (double) std::abs (wide[0][i] - wide[1][i]));
+                        sumGap = std::max (sumGap, (double) std::abs ((wide[0][i] + wide[1][i]) - (narrow[0][i] + narrow[1][i])));
+                        loud = std::max (loud, (double) std::abs (narrow[0][i]));
+                    }
+
+                    const bool one = narrow[0] == narrow[1] && loud > 0.01 && apart > 0.01 && sumGap < 4.0e-6
+                                     && wide[2] == narrow[2] && wideMono[0] == narrowMono[0] && wideMono[1] == narrowMono[1] && wideMono[2] == narrowMono[2];
                     ok = ok && one;
-                    ended.add (juce::String (kind == eqConsole ? "the console EQ" : "the program EQ") + (one ? "" : " (WRONG)") + " at a peak of " + juce::String (loud, 3));
+                    carried.add (juce::String (kind == eqConsole ? "the console EQ" : "the program EQ") + (one ? "" : " (WRONG)") + ": sides " + juce::String (apart, 3)
+                                 + " apart at a peak of " + juce::String (loud, 3) + ", together within " + juce::String (sumGap * 1.0e6, 2) + " millionths of the mono sound");
                 }
-                check (ok, "stereo from a chain: a channel on one of the two studio equalisers ends the stereo part there: a stereo main mix plays the chain's chorus as one signal, both sides alike and the very samples of Width 0 ("
-                               + ended.joinIntoString ("; ") + ")");
+                check (ok, "stereo from a chain: a channel on one of the two studio equalisers carries the stereo part through it: a stereo main mix hears the chain's chorus left and right, its two sides together are the mono sound, and a mono main mix and a mono wedge play the very samples of Width 0 ("
+                               + carried.joinIntoString ("; ") + ")");
             }
 
             // The recording mix has the width with the main mix mono.
