@@ -698,6 +698,35 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                        "remote: the state marks effect slots 5 to 8 as spare (off on a fresh rig, so the page leaves them out until + FX), and a spare slot is switched on, sent to and named like the first four");
             }
 
+            // Tom's front, middle, back and room reverbs (28 Dec 2026): a slot set up as one becomes the classic reverb with E/L on
+            // and that one's settings, the EQ in front gets its HPF and LPF, an "FX N" name becomes the role's; its sends, return and
+            // on switch stay as they were. A name of Tom's own is kept, and a word that is no role is refused.
+            {
+                auto start = before.fx[5];
+                start.on = true;
+                start.returnDb = -4.0f;
+                mixer.setFx (5, start);
+                const bool set = fine (cmd ("{\"op\":\"mix.fx\",\"f\":5,\"key\":\"spatial\",\"value\":\"back\"}"));
+                const auto& e = mixer.setup().fx[5];
+                const auto& r = e.effect.slots.empty() ? fx::SlotModel {} : e.effect.slots[0];
+                const bool back = set && r.type == "classicverb" && r.param ("split", 0.0f) == 1.0f && r.param ("early", 0.0f) == 82.0f
+                                    && r.param ("width", 0.0f) == 8.0f && r.param ("depth", 0.0f) == 55.0f && r.param ("predelay", -1.0f) == 12.0f
+                                    && e.eq.slots[0].param ("lowcut", 0.0f) == 200.0f && e.eq.slots[0].param ("highcut", 0.0f) == 7000.0f
+                                    && e.name == "Back" && e.on && e.returnDb == -4.0f;
+                auto own = mixer.setup().fx[5];
+                own.name = "Far";
+                mixer.setFx (5, own);
+                const bool room = fine (cmd ("{\"op\":\"mix.fx\",\"f\":5,\"key\":\"spatial\",\"value\":\"Room\"}"))
+                                    && mixer.setup().fx[5].name == "Far" && mixer.setup().fx[5].effect.slots[0].param ("early", 0.0f) == 5.0f
+                                    && mixer.setup().fx[5].effect.slots[0].param ("predelay", -1.0f) == 0.0f;
+                const bool refused = ! fine (cmd ("{\"op\":\"mix.fx\",\"f\":5,\"key\":\"spatial\",\"value\":\"side\"}"));
+                const auto demo = juce::String::fromUTF8 (BinaryData::demo_js, BinaryData::demo_jsSize);
+                mixer.setFx (5, before.fx[5]);
+                check (back && room && refused && screens.contains ("spatial:") && demo.contains ("'spatial'"),
+                       "remote: a slot set up as the Back reverb is the classic reverb with E/L, Early 82, its Width, Depth, Pre-Dly, HPF and LPF, and is named Back; its "
+                       "return and on switch stay; Room keeps a name of Tom's own; a place that is not front, mid, back or room is refused");
+            }
+
             check (named && nameRefused && none && coloured && colourRefused && cleared && offered == (int) mixerFxChoices().size() - kept && wrong == 0 && everyPicked      // all but the ones kept for older acts and not offered (the spring, the plain digital delay) && notAnEffect
                      && screens.contains ("GR.mixFxGroups") && ! screens.contains ("GR.mixFxTypes = ["),
                    "remote: a mixer effect slot is named (mix.name with f) and coloured (mix.fx, colour) from the page, an empty name and a colour not on the list are refused, "

@@ -1216,10 +1216,19 @@ const fxTypePick = (f, e) =>
     const now = (e.effect[0] || {}).type, groups = GR.mixFxGroups();
     // A slot that holds one the list no longer offers (the spring, from an older act or song) shows it, so nothing reads wrongly.
     const listed = groups.some ((g) => g.list.some ((t) => t.id === now));
+    const spatialOk = groups.some ((g) => g.list.some ((t) => t.id === 'classicverb'));
     return h ('label', { class: 'field fx-type' }, 'Type',
-        h ('select', { 'aria-label': 'Type', onchange: (ev) => { if (ev.target.value !== now) GR.send ({ op: 'mix.fx', f, key: 'type', value: ev.target.value }); } },
+        h ('select', { 'aria-label': 'Type', onchange: (ev) =>
+        {
+            const v = ev.target.value;
+            if (v.startsWith ('spatial:')) GR.send ({ op: 'mix.fx', f, key: 'spatial', value: v.slice (8) });
+            else if (v !== now) GR.send ({ op: 'mix.fx', f, key: 'type', value: v });
+        } },
             listed || ! now ? null : h ('option', { value: now, selected: true }, typeOf (now).name),
-            groups.map ((g) => h ('optgroup', { label: g.label }, g.list.map ((t) => h ('option', { value: t.id, selected: t.id === now }, t.label))))));
+            groups.map ((g) => h ('optgroup', { label: g.label }, g.list.map ((t) => h ('option', { value: t.id, selected: t.id === now }, t.label)))),
+            // Tom's front, middle, back and room reverbs (28 Dec 2026; docs/mixer.md, "Front, back and room reverbs"): the classic
+            // digital reverb set up as that one, a starting point. The drop-down then reads Classic digital, as for any reverb.
+            spatialOk ? h ('optgroup', { label: 'Start as' }, ['Front', 'Mid', 'Back', 'Room'].map ((w) => h ('option', { value: 'spatial:' + w.toLowerCase() }, w + ' reverb'))) : null));
 };
 
 /** A slot's own name and colour (Tom, 28 Dec 2026: the slots are plain effect slots, his to name and colour like a channel).

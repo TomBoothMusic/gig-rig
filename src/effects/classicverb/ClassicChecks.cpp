@@ -525,6 +525,86 @@ void classicReverbChecks (const Check& check)
         check (finite && jump <= steady * 2.0f + 1.0e-4f, "classicverb: Chorus A's faders flung end to end, and Chorus A in and out, never click (biggest step "
                + num (jump, 4) + ", music alone " + num (steady, 4) + ")");
     }
+
+    // ---- E/L and Early (28 Dec 2026, Tom's front, back and room reverbs) ----
+    {
+        const auto split = [&] (int program, float early, float depth = 21.0f, float width = 0.0f)
+        {
+            auto fx = fresh();
+            fx->setParam ("program", (float) program);
+            fx->setParam ("decayopt", 0.0f);
+            fx->setParam ("split", 1.0f);
+            fx->setParam ("early", early);
+            fx->setParam ("depth", depth);
+            fx->setParam ("width", width);
+            fx->reset();
+            return fx;
+        };
+
+        // Off, Early does nothing at all: the reverb is the one before E/L, to the last sample.
+        auto x = noise (0.5, 0.1, 11);
+        x.resize ((size_t) (1.5 * rate), 0.0f);
+        auto plain = fresh();
+        const auto a = wetOf (*plain, x);
+        auto moved = fresh();
+        moved->setParam ("early", 95.0f);
+        moved->reset();
+        const auto b = wetOf (*moved, x);
+        check (a == b, "classicverb: with E/L off, Early changes not one sample");
+
+        // The two parts are matched at Early 50 on a held sound, in every program, so Early's per cent means what it says.
+        std::string said;
+        bool matched = true;
+        for (int p = 0; p < ClassicReverb::reverbPrograms; ++p)
+        {
+            const auto held = noise (3.0, 0.1, 12);
+            auto e = split (p, 100.0f), l = split (p, 0.0f);
+            const double gap = db (windowRms (wetOf (*e, held), 2.0, 3.0) / windowRms (wetOf (*l, held), 2.0, 3.0));
+            matched = matched && std::abs (gap) < 2.5;
+            said += (p > 0 ? ", " : "") + num (gap, 1);
+        }
+        check (matched, "classicverb: E/L's early part and tail are as loud as each other on a held sound in every program (early against tail " + said + " dB)");
+
+        // Early 100 is early reflections only: nothing left a third of a second after a click. Early 0 is the tail only: it rings.
+        std::vector<float> click ((size_t) (1.0 * rate), 0.0f);
+        click[0] = 0.5f;
+        auto e = split (0, 100.0f), l = split (0, 0.0f);
+        const auto ey = wetOf (*e, click), ly = wetOf (*l, click);
+        const double eTop = windowRms (ey, 0.0, 0.15), eAfter = windowRms (ey, 0.33, 1.0), lAfter = windowRms (ly, 0.33, 1.0);
+        check (eAfter < eTop * 1.0e-4 && lAfter > windowRms (ly, 0.0, 0.15) * 0.05,
+               "classicverb: Early 100 leaves no tail (" + num (db (eAfter / eTop)) + " dB after a third of a second) and Early 0 is the tail");
+
+        // At 95 the tail is about 26 dB under the early reflections (5 against 95), within the parts' own match.
+        auto f95 = split (0, 95.0f);
+        const auto held = noise (3.0, 0.1, 13);
+        const auto y95 = wetOf (*f95, held);
+        auto e100 = split (0, 100.0f);
+        const auto ye = wetOf (*e100, held);
+        std::vector<float> tailPart (y95.size());
+        for (size_t i = 0; i < y95.size(); ++i) tailPart[i] = y95[i] - 0.95f * ye[i];
+        const double tailUnder = db (windowRms (tailPart, 2.0, 3.0) / windowRms (ye, 2.0, 3.0) / 0.95);
+        check (tailUnder < -22.0 && tailUnder > -29.0, "classicverb: at Early 95 the tail is " + num (tailUnder) + " dB under the early reflections (5 against 95 is -25.6)");
+
+        // Depth moves the early reflections' weight later: the source sits further back.
+        const auto weight = [&] (float depth)
+        {
+            auto fx = split (0, 100.0f, depth);
+            fx->setParam ("predelay", 0.0f);
+            fx->reset();
+            const auto y = wetOf (*fx, click);
+            return windowRms (y, 0.0, 0.025) / windowRms (y, 0.04, 0.08);
+        };
+        const double nearW = weight (0.0f), farW = weight (71.0f);
+        check (nearW > farW * 2.0, "classicverb: with E/L on, Depth moves the early reflections later (first 25 ms against 40 to 80 ms: "
+               + num (db (nearW)) + " dB at 0, " + num (db (farW)) + " dB at 71)");
+
+        // A mono output: the two sides together are the mono reverb, at any Width.
+        auto m = split (0, 88.0f, 30.0f, 0.0f), w = split (0, 88.0f, 30.0f, 10.0f);
+        const auto ms = sidesOf (*m, x), ws = sidesOf (*w, x);
+        double sumGap = 0.0;
+        for (size_t i = 0; i < x.size(); ++i) sumGap = std::max (sumGap, (double) std::abs (ws.mid[i] - ms.mid[i]));
+        check (! ms.any && ws.any && sumGap == 0.0, "classicverb: with E/L on, Width still leaves a mono output the mono reverb to the last sample");
+    }
 }
 
 } // namespace gigrig::fx

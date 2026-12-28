@@ -4116,6 +4116,22 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
 
             e.effect.slots = { slot };
         }
+        else if (key == "spatial")
+        {
+            // Tom's front, middle, back and room reverbs (28 Dec 2026; docs/mixer.md, "Front, back and room reverbs"): the slot
+            // becomes that one, a starting point. A song's own effect in this slot changes in the song's copy, as a Type does.
+            const int role = spatialRoleOf (value.toString());
+            if (role < 0)
+                return "A reverb's place is front, mid, back or room.";
+
+            const auto actEffect = e.effect;
+            startSpatialReverb (e, i, role);
+            if (mixer.hasSongFx (i))
+            {
+                mixer.setSongFx (i, e.effect);
+                e.effect = actEffect;           // the EQ and name are the act's; the reverb is the song's
+            }
+        }
         else                            return "A mixer effect has no \"" + key + "\".";
 
         mixer.setFx (i, e);

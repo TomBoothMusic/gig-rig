@@ -1676,7 +1676,8 @@ GR.makeDemoRig = (data) =>
                 if (! x) return fail ('There is no recording called "' + c.name + '".');
                 if (! (x.check > 0)) return fail ('This recording has no raw files, so it cannot be played back as a soundcheck.');
                 const len = Math.max (3, Math.round (x.min * 60)), names = st().songs.slice (0, 3).map ((y) => y.name);
-                vsc = { on: true, name: x.name, since: now(), len, loops: c.loops !== false, from: 0, paused: false, at: 0, repeat: false,
+                const kept = vsc && vsc.name === x.name ? { moves: vsc.moves, movesBefore: vsc.movesBefore } : {};      // a recording's moves stay with it
+                vsc = { on: true, name: x.name, since: now(), len, loops: c.loops !== false, from: 0, paused: false, at: 0, repeat: false, moves: kept.moves, movesBefore: kept.movesBefore,
                         songs: names.map ((song, i) => { const t = Math.round (len * i / names.length); return { t, b: t, lo: t, hi: t + Math.round (len / names.length * 0.3), song }; }), said: '' };
                 return ok ('Playing ' + x.name + ' through the rig. (The demo only pretends: nothing is heard.)');
             }
@@ -2204,6 +2205,19 @@ GR.makeDemoRig = (data) =>
                 {
                     if (! (st().fxCatalogue.find ((t) => t.id === c.value) || {}).slot) return fail ('A mixer effect cannot be "' + c.value + '".');
                     if ((e.effect[0] || {}).type !== c.value) { const v = {}; ((st().types[c.value] || {}).params || []).forEach ((p) => { v[p.id] = p.def; }); e.effect = [{ type: c.value, on: true, v }]; }
+                }
+                else if (k === 'spatial')
+                {
+                    // Tom's front, middle, back and room reverbs (28 Dec 2026): the rig's own recipe (startSpatialReverb in src/Mixer.cpp).
+                    const r = { front: ['Front', 95, 3, 35, 10, 250, 9000], mid: ['Mid', 88, 5, 22, 30, 220, 8000],
+                                back: ['Back', 82, 8, 12, 55, 200, 7000], room: ['Room', 5, 10, 0, 21, 180, 8000] }[String (c.value).toLowerCase()];
+                    if (! r) return fail ("A reverb's place is front, mid, back or room.");
+                    const v = {}; ((st().types.classicverb || {}).params || []).forEach ((p) => { v[p.id] = p.def; });
+                    Object.assign (v, { program: 0, bass: 2.4, mid: 2, decayopt: 0, split: 1, early: r[1], width: r[2], predelay: r[3], depth: r[4] });
+                    e.effect = [{ type: 'classicverb', on: true, v }];
+                    const eq = (e.eq || [])[0];
+                    if (eq) { eq.on = true; eq.v = Object.assign (eq.v || {}, { lowcut: r[5], highcut: r[6] }); }
+                    if (! e.name || e.name === 'FX ' + (c.f + 1)) e.name = r[0];
                 }
                 else return fail ('A mixer effect has no "' + k + '".');
                 m.venueChanged = true;

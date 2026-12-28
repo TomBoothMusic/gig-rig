@@ -418,6 +418,14 @@ inline int stereoLeftOf (const MixerSetup& s, int c) noexcept
     behind it), and the wet cuts go to their ends, where they do nothing. Every file that is read goes through this.
     The lowcut= and highcut= lines are still written (at their ends), so an older build reads a newer file. */
 void foldWetCuts (MixFxSetup&);
+/** Tom's front, middle, back and room reverbs (28 Dec 2026, his way of placing instruments in one room for a mix; docs/mixer.md,
+    "Front, back and room reverbs"): the same classic digital reverb in each slot, with E/L on and its Early share, Width,
+    Pre-Dly and Depth set as he described them, decays alike, and an HPF and LPF on the EQ in front. Only somewhere to start: he
+    tunes them by ear. The words "front", "mid", "back" and "room" are the page's (order mix.fx key spatial); -1 for any other. */
+int spatialRoleOf (const juce::String& word);
+/** Sets the slot up as that role: its reverb (the classic digital reverb with the role's settings), the HPF and LPF of the EQ in
+    front, and its name if it still has the one it started with ("FX N"). Its sends, return, on switch and colour are left alone. */
+void startSpatialReverb (MixFxSetup&, int slot, int role);
 
 /** The mixer as it starts: Tom's sources in the design doc's order, three ready effects with
     every send off, everything flat. */
