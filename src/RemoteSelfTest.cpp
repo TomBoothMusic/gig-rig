@@ -429,6 +429,18 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             const bool watched = fine (cmd ("{\"op\":\"rec.set\",\"key\":\"watch\"}")) && mixer.recordMixWatched() && lv["vu"].size() == 2
                                  && mixer.setup().rec.chain.toText() == before;
             check (watched, "remote: rec.set watch keeps the recording mix worked on while its page is open (its VU is sent as live rec.vu), and changes nothing saved");
+
+            // rec.set order: Tom's own order (every block once), refused otherwise, "standard" puts it back; the state says which.
+            std::vector<int> back (recRunOrder.rbegin(), recRunOrder.rend());
+            juce::String list;
+            for (const int k : back) list << (list.isEmpty() ? "" : ",") << k;
+            const bool mine = fine (cmd ("{\"op\":\"rec.set\",\"key\":\"order\",\"value\":[" + list + "]}"))
+                              && recordRunOrder (mixer.setup().rec) == back && ! (bool) api.state()["mixer"]["rec"]["orderStd"]
+                              && (int) api.state()["mixer"]["rec"]["order"][0] == back[0];
+            const bool refused = ! fine (cmd ("{\"op\":\"rec.set\",\"key\":\"order\",\"value\":[0,1,2]}")) && recordRunOrder (mixer.setup().rec) == back;
+            const bool standard = fine (cmd ("{\"op\":\"rec.set\",\"key\":\"order\",\"value\":\"standard\"}")) && mixer.setup().rec.order.empty()
+                                  && (bool) api.state()["mixer"]["rec"]["orderStd"];
+            check (mine && refused && standard, "remote: rec.set order sets the master chain's own order, refuses one that misses a block, and \"standard\" puts it back");
         }
 
         // The 48 V question (12 Dec 2026): with no interface the rig can set, nothing waits, nothing is asked, and the answer is refused.

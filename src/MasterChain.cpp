@@ -26,13 +26,11 @@ void MasterChain::prepare (double sampleRate, int maxBlockSize, const fx::ChainM
         b.resting = ! b.wanted.load();
     }
 
-    order.clear();
-    for (const int k : runOrder)
-        if (k >= 0 && k < count && std::find (order.begin(), order.end(), k) == order.end())
-            order.push_back (k);
-    for (int k = 0; k < count; ++k)
-        if (std::find (order.begin(), order.end(), k) == order.end())
-            order.push_back (k);
+    runOrderNow = pack (runOrder);
+    wantOrder.store (runOrderNow);
+    for (int i = 0; i < count; ++i)
+        run[(size_t) i] = (int) ((runOrderNow >> (4 * i)) & 0xF);
+    swapG = 1.0f;
 
     for (auto& d : dry)
         d.assign ((size_t) std::max (1, maxBlockSize), 0.0f);
@@ -86,8 +84,30 @@ int MasterChain::latencySamples() const
     return total;
 }
 
+uint64_t MasterChain::pack (const std::vector<int>& runOrder) const noexcept
+{
+    // Every slot once: the order asked for, then any slot it left out, in its own place.
+    std::array<bool, maxBlocks> used {};
+    uint64_t packed = 0;
+    int at = 0;
+    const auto put = [&] (int k) { if (k >= 0 && k < count && ! used[(size_t) k]) { used[(size_t) k] = true; packed |= (uint64_t) k << (4 * at++); } };
+    for (const int k : runOrder) put (k);
+    for (int k = 0; k < count; ++k) put (k);
+    return packed;
+}
+
+void MasterChain::setOrder (const std::vector<int>& runOrder) noexcept
+{
+    wantOrder.store (pack (runOrder), std::memory_order_relaxed);
+}
+
 void MasterChain::snap() noexcept
 {
+    runOrderNow = wantOrder.load (std::memory_order_relaxed);
+    for (int i = 0; i < count; ++i)
+        run[(size_t) i] = (int) ((runOrderNow >> (4 * i)) & 0xF);
+    swapG = 1.0f;
+
     for (int i = 0; i < count; ++i)
     {
         auto& b = blocks[(size_t) i];
@@ -103,8 +123,9 @@ void MasterChain::process (float* left, float* right, int n) noexcept
 {
     float* both[2] { left, right };
 
-    for (const int k : order)
+    for (int at = 0; at < count; ++at)
     {
+        const int k = run[(size_t) at];
         auto& b = blocks[(size_t) k];
         if (b.fx == nullptr)
             continue;
@@ -143,6 +164,30 @@ void MasterChain::process (float* left, float* right, int n) noexcept
             right[i] = dry[1][(size_t) i] + (right[i] - dry[1][(size_t) i]) * g;
         }
         b.g = g;
+    }
+
+    // A new order: dip out, switch and start every block afresh at the bottom of the dip, come back in.
+    const uint64_t want = wantOrder.load (std::memory_order_relaxed);
+    if (want != runOrderNow || swapG < 1.0f)
+    {
+        float g = swapG;
+        for (int i = 0; i < n; ++i)
+        {
+            g = want != runOrderNow ? std::max (0.0f, g - step) : std::min (1.0f, g + step);
+            left[i] *= g;
+            right[i] *= g;
+        }
+        swapG = g;
+
+        if (want != runOrderNow && g <= 0.0f)
+        {
+            runOrderNow = want;
+            for (int i = 0; i < count; ++i)
+                run[(size_t) i] = (int) ((want >> (4 * i)) & 0xF);
+            for (int i = 0; i < count; ++i)
+                if (blocks[(size_t) i].fx != nullptr && ! blocks[(size_t) i].resting)
+                    blocks[(size_t) i].fx->reset();
+        }
     }
 }
 

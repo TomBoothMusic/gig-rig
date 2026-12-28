@@ -928,13 +928,16 @@ juce::var RemoteApi::mixerJson()
         r->setProperty ("check", now.rec.checkCopy);
         r->setProperty ("level", tidy (now.rec.levelDb));
         r->setProperty ("chain", chainJson (now.rec.chain));
-        // The master chain's working order (28 Dec 2026, recRunOrder): the page draws the blocks in it. Each block keeps its own
-        // number in the chain above, which is what mix.param's `slot` names.
+        // The master chain's working order (28 Dec 2026): the act's own or the standard one (recRunOrder); the page draws the blocks
+        // in it, and "orderStd" says whether it is the standard. Each block keeps its own number in the chain above, which is what
+        // mix.param's `slot` names. rec.set key "order" changes it.
         {
             juce::Array<juce::var> order;
-            for (const int k : recRunOrder)
+            const auto run = recordRunOrder (now.rec);
+            for (const int k : run)
                 order.add (k);
             r->setProperty ("order", order);
+            r->setProperty ("orderStd", run == std::vector<int> (recRunOrder.begin(), recRunOrder.end()));
         }
         // The phone feed (14 Dec 2026, docs/recording.md "The phone feed"): the recording mix to the USB OUT socket, its own level.
         r->setProperty ("phone", mixer.phoneOn());
@@ -3078,6 +3081,22 @@ juce::String RemoteApi::doRecord (const juce::String& op, const juce::var& c, ju
         if (key == "watch")
         {
             mixer.watchRecordMix (juce::Time::getMillisecondCounter());
+            return {};
+        }
+
+        // The master chain's order (Tom, 28 Dec 2026): a list of every slot number once, in working order, or "standard" (saved
+        // with the act). A change dips the recording mix out and back over 20 ms.
+        if (key == "order")
+        {
+            std::vector<int> o;
+            if (const auto* list = value.getArray())
+                for (const auto& v : *list)
+                    o.push_back ((int) v);
+            if (value.toString() != "standard" && ! isRecordOrder (o))
+                return "The order must name every block of the master chain once.";
+            r.order = value.toString() == "standard" ? std::vector<int>() : o;
+            mixer.setRecord (r);
+            answer = r.order.empty() ? "The master chain works in the standard order again." : "The master chain works in your order.";
             return {};
         }
 

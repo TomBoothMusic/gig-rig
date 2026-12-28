@@ -367,7 +367,7 @@ never rename, only add.
 
 **The master chain** (Tom, 28 Dec 2026; `docs/recording.md`, "The master chain"; **not heard by Tom until he says so**): the recording mix
 runs `src/MasterChain.*`, one row of effects on BOTH sides at once (linked; before, a mono chain a side), in `recRunOrder` (`src/Mixer.h`,
-the one place to change the order; Tom's): curve EQ, `mseq` (mid-side EQ), two `cleancomp` (Comp 1 quick, Comp 2 slower, his mix bus),
+the one place to change the STANDARD order; Tom's; an act may hold its own, `MixRecordSetup::order`, key `order=`, `rec.set` key `order`, page **Order**; a change dips the rec mix 20 ms, `MasterChain::setOrder`): curve EQ, `mseq` (mid-side EQ), two `cleancomp` (Comp 1 quick, Comp 2 slower, his mix bus),
 `consoleeq`, `programeq`, `buscomp`, `la2a`, `sat`, `air`, `inflate`, `clipper`, `masterlimit` (looks ahead 1.5 ms, so the rec mix file is
 1.5 ms late; never on a speaker). On to start: the EQs, the two compressors and the limiter only. Files hold the slots in
 `MixRecordSetup::chain` order, which only grows at its end; a type held twice is matched in order (`conform`); an older act's `limiter`

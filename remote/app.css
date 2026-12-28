@@ -575,6 +575,11 @@ summary { cursor: pointer; color: var(--muted); }
 .meter.flat i { position: static; display: block; height: 100%; width: 0; background: var(--play); }
 .hint.bad { color: var(--bad); }
 /* The recording mix's meter bar, over every one of its pages (28 Dec 2026): a small VU, the peak bars and LUFS. */
+.rec-order { display: grid; gap: 6px; margin-bottom: 10px; }
+.rec-order-row { display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+.rec-order-row b { flex: 1; } .rec-order-row:not(.on) b { color: var(--muted); }
+.rec-order-n { width: 1.6em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rec-order-row .btn { min-width: 52px; }
 .rec-bar { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; }
 .rec-vu { flex: 0 0 auto; width: 112px; border-radius: 4px; overflow: hidden; line-height: 0; box-shadow: 0 0 0 1px var(--line); }
 .rec-vu svg { width: 100%; height: auto; display: block; }

@@ -7,7 +7,7 @@
 //
 // Its shape never changes once built (the recording mix's model is always conformed to defaultRecordModel), so the sound
 // thread never builds anything: the message thread only moves settings (which glide) and switches (which fade over 10 ms).
-// The blocks run in the order given at prepare, which need not be the order the model holds them in (the file's order only
+// The blocks run in the order given at prepare or setOrder (Tom can change it), which need not be the order the model holds them in (the file's order only
 // ever grows at its end). A block that is off and faded out does no work at all.
 //
 // Threads: prepare on the message thread while the sound is stopped; setModel and effect() on the message thread; process on
@@ -17,6 +17,7 @@
 
 #include <array>
 #include <atomic>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -34,6 +35,9 @@ public:
     void setModel (const fx::ChainModel& model);
     /** The effect of slot `i` (the model's numbering), or null. Message thread: for meters. */
     fx::Effect* effect (int i) const;
+    /** A new working order (message thread; slot numbers, every slot once, else ignored). The sound thread dips the chain's output
+        out over 10 ms, switches, starts every block afresh and brings it back over 10 ms: no click, a 20 ms dip. */
+    void setOrder (const std::vector<int>& runOrder) noexcept;
     /** Delay through the blocks that are on, in samples. */
     int latencySamples() const;
 
@@ -54,9 +58,15 @@ private:
         bool resting = true;
     };
 
+    /** An order packed four bits a slot (16 slots fill 64 bits), so the two threads pass it in one atomic word. */
+    uint64_t pack (const std::vector<int>& runOrder) const noexcept;
+
     std::array<Block, maxBlocks> blocks;
     int count = 0;
-    std::vector<int> order;
+    std::atomic<uint64_t> wantOrder { 0 };
+    uint64_t runOrderNow = 0;                   // sound thread: the order it runs in (packed) ...
+    std::array<int, maxBlocks> run {};          // ... and unpacked
+    float swapG = 1.0f;                         // sound thread: the dip while the order changes
     std::array<std::vector<float>, 2> dry;
     float step = 1.0f;
 };

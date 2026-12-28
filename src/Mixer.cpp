@@ -360,6 +360,13 @@ namespace
         t << "effects=" << (s.fxTracks ? 1 : 0) << "\n";
         t << "soundcheck=" << (s.checkCopy ? 1 : 0) << "\n";
         t << "level=" << num (s.levelDb) << "\n";
+        if (isRecordOrder (s.order) && recordRunOrder (s) != std::vector<int> (recRunOrder.begin(), recRunOrder.end()))
+        {
+            juce::StringArray o;
+            for (const int k : s.order)
+                o.add (juce::String (k));
+            t << "order=" << o.joinIntoString (" ") << "\n";       // the master chain's own order (only when not standard)
+        }
         t << "[recording processing]\n" << juce::String (s.chain.toText());
     }
 
@@ -628,6 +635,13 @@ namespace
                 if (has ("effects")) s.rec.fxTracks = b ("effects");
                 if (has ("soundcheck")) s.rec.checkCopy = b ("soundcheck");
                 if (has ("level"))   s.rec.levelDb = juce::jlimit (mixOffDb, 10.0f, f ("level"));
+                if (has ("order"))
+                {
+                    std::vector<int> o;
+                    for (const auto& w : juce::StringArray::fromTokens (sec.values["order"], " ", ""))
+                        if (w.isNotEmpty()) o.push_back (w.getIntValue());
+                    s.rec.order = isRecordOrder (o) ? o : std::vector<int>();
+                }
             }
             else if (words[0] == "fx" && (wanted & fxParts) != 0)
             {
@@ -916,6 +930,25 @@ fx::ChainModel musicRunModel (const fx::ChainModel& chain)
             run.slots.push_back (chain.slots[(size_t) k]);
 
     return run;
+}
+
+bool isRecordOrder (const std::vector<int>& order)
+{
+    if (order.size() != (size_t) numRecBlocks)
+        return false;
+    std::array<bool, numRecBlocks> seen {};
+    for (const int k : order)
+    {
+        if (k < 0 || k >= numRecBlocks || seen[(size_t) k])
+            return false;
+        seen[(size_t) k] = true;
+    }
+    return true;
+}
+
+std::vector<int> recordRunOrder (const MixRecordSetup& s)
+{
+    return isRecordOrder (s.order) ? s.order : std::vector<int> (recRunOrder.begin(), recRunOrder.end());
 }
 
 fx::ChainModel defaultRecordModel()
@@ -1535,6 +1568,7 @@ void Mixer::pushRecord (bool first)
     recOut.level.store (gainOf (s.levelDb));
     juce::ignoreUnused (first);
     recOut.chain.setModel (s.chain);       // its shape never changes: only settings glide and switches fade (MasterChain.h)
+    recOut.chain.setOrder (recordRunOrder (s));   // a new order dips the recording mix out and back over 20 ms (MasterChain.h)
 }
 
 void Mixer::setRecord (const MixRecordSetup& s)
@@ -2931,13 +2965,13 @@ juce::String Mixer::recordingReportText() const
     {
         static const char* const names[numRecBlocks] { "EQ", "Bus comp", "Limiter", "M/S EQ", "Console EQ", "Program EQ", "Opto comp", "SAT", "Inflator", "Comp 1", "Comp 2", "Air", "Clipper" };
         t << "Master chain (recording mix, in working order):";
-        for (const int k : recRunOrder)
+        for (const int k : recordRunOrder (now.rec))
         {
             const auto& sl = now.rec.chain.slots[(size_t) k];
             t << " " << names[k] << " " << (sl.on ? "on" : "off");
             if (const auto* e = recOut.chain.effect (k); sl.on && e != nullptr && e->hasMeter() && rec.wants (recSlotMix))
                 t << " (" << juce::String (e->meterValue(), 1) << " dB)";
-            t << (k == recRunOrder.back() ? "" : ",");
+            t << (k == recordRunOrder (now.rec).back() ? "" : ",");
         }
         if (now.rec.chain.slots[recLimiter].on)
             t << ". Limiter Thresh " << dbText (now.rec.chain.slots[recLimiter].param ("threshold", 0.0f)) << ", Ceiling "
@@ -3732,7 +3766,7 @@ void Mixer::prepare (double sampleRate, int maxBlock)
     recMixWas = false;
 
     now.rec.chain = conform (now.rec.chain, defaultRecordModel());
-    recOut.chain.prepare (rate, capacity, now.rec.chain, std::vector<int> (recRunOrder.begin(), recRunOrder.end()));
+    recOut.chain.prepare (rate, capacity, now.rec.chain, recordRunOrder (now.rec));
     recOut.loudness.prepare (rate);
     for (int side = 0; side < 2; ++side)
         recOut.bus[(size_t) side].assign ((size_t) capacity, 0.0f);

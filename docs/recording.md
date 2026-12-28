@@ -151,6 +151,10 @@ start sounds finished with only the EQs, the two compressors and the limiter on.
 
 The starting settings were tuned on a mix of Tom's own acoustic take with the chord bass and the steel plate: from peaks of -6 dB on **Pk** (set the Rec mix Level for that first) they give about -12 LUFS with peaks at -1, each compressor working 2 dB at most and the limiter 3. Tom's ears decide them. Where each
 block sits is one line in the code (`recRunOrder`, `src/Mixer.h`), so the order can be workshopped.
+**Changing the order** (Tom, 28 Dec 2026: "pretty bang on for 90% of applications, but there might be a certain circumstance where I'd
+like to change it"): the Rec mix page's **Order** lists the blocks in working order, each with up and down; **Standard** puts the usual
+order back. The order is saved with the act (`order=` under `[recording]`, written only when not standard). A change dips the
+recording mix out and back over 20 ms (every block starts afresh at the bottom of the dip), so change it between takes.
 The two compressors are the same block twice: a file holds them in order, and the first one read is
 Comp 1 (`conform` in `src/Mixer.cpp` takes a repeated type in order).
 

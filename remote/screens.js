@@ -2263,6 +2263,27 @@ function recMixItems()
         if (twice) { const n = 1 + r.chain.slice (0, i).filter ((b) => b.type === r.chain[i].type).length; item.label = 'Comp ' + n; item.title += ' ' + n; }
         return item;
     }), [
+        // The chain's order (Tom, 28 Dec 2026: the standard order is right for most things, but he wants to change it now and then):
+        // a row a block, moved up or down; Standard puts it back. Saved with the act. A change dips the recording mix for 20 ms.
+        { ico: 'sends', label: 'Order', title: 'Chain order', build: () =>
+        {
+            const order = (r.order || r.chain.map ((b, i) => i)).filter ((i) => r.chain[i]);
+            const name = (i) =>
+            {
+                const t = r.chain[i].type, same = r.chain.filter ((b) => b.type === t).length > 1;
+                return same ? 'Comp ' + (1 + r.chain.slice (0, i).filter ((b) => b.type === t).length) : shortName (typeOf (t).name);
+            };
+            const put = (o) => { r.order = o; r.orderStd = false; GR.send ({ op: 'rec.set', key: 'order', value: o }, true).then (() => GR.render()); GR.render(); };
+            const move = (at, by) => { const o = order.slice(), to = at + by; if (to < 0 || to >= o.length) return; [o[at], o[to]] = [o[to], o[at]]; put (o); };
+            return [
+                h ('div', { class: 'rec-order' }, order.map ((i, at) => h ('div', { class: 'rec-order-row' + (r.chain[i].on ? ' on' : '') },
+                    h ('span', { class: 'rec-order-n', text: String (at + 1) }), h ('b', { text: name (i) }),
+                    h ('button', { class: 'btn', disabled: at === 0, 'aria-label': 'Earlier', onclick: () => move (at, -1) }, '\u25B2'),
+                    h ('button', { class: 'btn', disabled: at === order.length - 1, 'aria-label': 'Later', onclick: () => move (at, 1) }, '\u25BC')))),
+                h ('div', { class: 'fader-side' }, h ('button', { class: 'btn', disabled: r.orderStd !== false,
+                    onclick: () => { r.orderStd = true; GR.send ({ op: 'rec.set', key: 'order', value: 'standard' }, true).then (() => GR.render()); } }, 'Standard'))];
+        } },
+    ], [
         { ico: 'level', label: 'Level', title: 'Rec mix level', build: () => [
             recMaster (r.level, (v) => { r.level = v; GR.sendValue ('reclevel', { op: 'rec.set', key: 'level', value: v }); }),
             // The peak (Tom, 27 Dec 2026: aim for peaks around -6) and the loudness are in the meter bar over every page (recBar).
@@ -2285,6 +2306,10 @@ function recMixItems()
             r.phoneOut ? null : h ('p', { class: 'hint', text: 'Scarlett 18i16 only (S/PDIF out).' }) ] },
     ]);
 }
+
+// The remaster page (another screen, 28 Dec 2026) shows this same chain full screen: the meter bar and the chain's pages, as here.
+GR.recBar = recBar;
+GR.recMixItems = recMixItems;
 
 GR.screens.record = (root) =>
 {

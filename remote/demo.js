@@ -1825,6 +1825,7 @@ GR.makeDemoRig = (data) =>
             case 'rec.set':
                 if (c.key === 'phone') { m.rec.phone = !! c.value; return ok(); }          // kept by the rig, not the act
                 if (c.key === 'lufs') return ok ('The loudness meter starts afresh.');        // the pretend rig measures nothing
+                if (c.key === 'order') { m.rec.stdOrder = m.rec.stdOrder || m.rec.order; m.rec.order = c.value === 'standard' ? m.rec.stdOrder : c.value; m.rec.orderStd = c.value === 'standard'; return ok(); }   // the pretend rig keeps the act's order
                 if (c.key === 'watch') return ok();                                             // the Rec mix page is open: nothing to keep working here
                 if (c.key === 'hear') { m.rec.hear = !! c.value; return ok (m.rec.hear ? 'The main speakers play the recording mix, at the main\'s level.' : 'The main speakers play the main mix again.'); }     // never saved
                 if (c.key === 'phoneDb') { m.rec.phoneDb = Math.max (m.rec.phoneMin ?? -40, Math.min (m.rec.phoneMax ?? 12, Number (c.value) || 0)); return ok(); }

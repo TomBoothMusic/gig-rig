@@ -337,6 +337,10 @@ struct MixRecordSetup
         at its end: mixeq, buscomp, masterlimit (a "limiter" before that day: conform carries its Ceiling and Release over),
         mseq, consoleeq, programeq, la2a, sat, inflate, cleancomp, cleancomp, air, clipper. It RUNS in recRunOrder. */
     fx::ChainModel chain;
+    /** Tom's own order for the master chain (28 Dec 2026: "the order that you have set up is pretty bang on for 90% of
+        applications, but there might be a certain circumstance where I'd like to change it"): slot numbers in working order.
+        Empty = the standard order, recRunOrder. Saved with the act (key order= under [recording], only when not standard). */
+    std::vector<int> order;
 };
 
 constexpr int recEq = 0, recBus = 1, recLimiter = 2, recMs = 3, recConsole = 4, recProgram = 5, recLevelComp = 6, recSat = 7, recInflate = 8,
@@ -347,6 +351,10 @@ constexpr int recEq = 0, recBus = 1, recLimiter = 2, recMs = 3, recConsole = 4, 
     compressor, saturation, Air), the inflator, the clipper and the limiter last. */
 constexpr std::array<int, numRecBlocks> recRunOrder { recEq, recMs, recComp1, recComp2, recConsole, recProgram, recBus, recLevelComp,
                                                       recSat, recAir, recInflate, recClip, recLimiter };
+/** The order the recording mix's chain works in now: its own order if it holds every slot once, else the standard order. */
+std::vector<int> recordRunOrder (const MixRecordSetup& s);
+/** Whether an order holds every slot of the master chain exactly once. */
+bool isRecordOrder (const std::vector<int>& order);
 
 struct MixerSetup
 {
