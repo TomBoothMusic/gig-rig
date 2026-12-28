@@ -392,7 +392,7 @@ void MixComp::processChunk (float* const* ch, int numCh, int n) noexcept
             sq = level * level;
         }
         else
-            for (int c = 0; c < numCh; ++c)
+            for (int c = 0; c < listened (numCh); ++c)      // a carried side signal is not listened to (Effect.h, SideRule)
             {
                 const double s = std::abs (listen.run (ch[c][i], c));
                 level = std::max (level, s);
