@@ -447,7 +447,14 @@ against a real unit.
 
 **28 Dec 2026: the spatial chorus** (`spatialchorus`, `docs/effects.md`, "The spatial chorus"): the studio rack chorus of 1979 for the mixer's
 effect slots, under Mod. Owed: Tom's ears on real speakers (he liked it on his phone, and the face). The pedal chorus left the mixer's list on his word
-the same day (registry word "Kept": still loads, still told `send`). The footswitch pictures' store is full again (1536 of 3072 shapes).
+the same day (registry word "Kept": still loads, still told `send`).
+
+**28 Dec 2026: the two studio equalisers and the three kinds of channel EQ** (`consoleeq`, `programeq`; `docs/effects.md`, "The two studio
+equalisers"; `docs/mixer.md`, "Three kinds of channel EQ"): a channel's EQ place holds the curve EQ (still what every channel starts with), the console
+equaliser or the program equaliser, picked on the EQ's page. Both are solved as circuits, part by part (`src/effects/circuit/Circuit.h`): **change a
+component value and the checks against the true analog answer say at once whether the sound moved.** Both faces were checked against photos of the real units (Tom's yes to fetching them, 28 Dec). Owed: Tom's ears and eyes (run sheet step
+`eq-kinds`); the outputs, the mixer's effects and the recording mix still have the curve EQ only. **The footswitch pictures' room:** with these two the 62 pictures
+take 1,648 of the controller's 3,072 shapes; the check asks only that the set fits with a tenth to spare (`docs/switch-screens.md`, "The gear pictures").
 
 **28 Dec 2026: the four compressors, made as the originals** (`docs/effects.md`, "The four compressors against their originals"; `docs/mixer.md`,
 "The compressors, made as the originals"). `mixcomp` is the 1970s VCA unit on its new **Auto** switch and the compressor of before on Manual, **and every

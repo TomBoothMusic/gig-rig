@@ -703,6 +703,38 @@ p.rect(141, 14, 8, 52, 1, 0x5a0d11)
 p.rect(142.5, 32, 5, 32.5, 1, 0xff3a25, when=LIT)
 p.rect(159, 10, 1.4, 60, 0, 0xe9e8e2)
 
+# The two studio equalisers of a channel's EQ place (28 Dec 2026).
+p = picture("programeq", 190, 96, "Passive program equaliser: a tall blue studio unit, four big black dials along the top, pointer switches and one dial under them, a red lamp")
+p.rect(0, 0, 190, 96, 3, OUTLINE)
+p.rect(2, 2, 186, 92, 2, 0x33718d)
+for x in (10, 180):
+    for y in (22, 74):
+        p.circle(x, y, 2.6, 0xd4d7d9)
+for x, ang in ((46, -40), (72, -100), (114, 0), (140, -130)):
+    p.knob(x, 30, 10.5, 0x141516, ang, pointer=0xf4f4f1)
+p.knob(59, 66, 6, 0x141516, 20, chicken=True)
+p.knob(93, 66, 10.5, 0x141516, 30, pointer=0xf4f4f1)
+p.knob(127, 66, 6, 0x141516, 40, chicken=True)
+p.knob(164, 26, 5, 0x141516, 30, chicken=True)
+p.lamp(164, 54, 3.0)
+p.rect(26, 60, 5, 14, 2, 0xd4d7d9)
+
+p = picture("consoleeq", 190, 80, "Console channel equaliser: a dark blue-grey module, one red knob, three grey knobs (two inside silver rings), one blue knob, two ivory keys")
+p.rect(0, 0, 190, 80, 3, OUTLINE)
+p.rect(2, 2, 186, 76, 2, 0x3e4b57)
+p.knob(28, 40, 11, 0xc3262e, 90, pointer=0xffffff)
+p.circle(61, 40, 13, 0x12161a)
+p.knob(61, 40, 8, 0x838d96, -140, pointer=0xffffff)
+for x, ang in ((94, 160), (127, -170)):
+    p.circle(x, 40, 13.5, OUTLINE)
+    p.circle(x, 40, 12.5, 0xd4d7d9)
+    p.knob(x, 40, 7.5, 0x838d96, ang, pointer=0xffffff)
+p.circle(158, 40, 13, 0x12161a)
+p.knob(158, 40, 9, 0x1f5f8f, 150, pointer=0xffffff)
+p.rect(175, 18, 9, 21, 1, 0xf2efe6)
+p.rect(175, 40, 9, 21, 1, 0xfbe49a, when=LIT)
+p.rect(175, 40, 9, 21, 1, 0xa9a69c, when=UNLIT)
+
 p = picture("steelplate", 200, 76, "Steel plate reverb: a cream panel in a wooden frame, three time gauges with red needles, a red lamp, a meter")
 p.rect(0, 0, 200, 76, 3, 0x9a5827)
 p.rect(5, 5, 190, 66, 2, 0xe6e3d8)

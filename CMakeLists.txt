@@ -270,6 +270,10 @@ target_sources(GigRig PRIVATE
     src/effects/drumecho/DrumEchoChecks.cpp
     src/effects/tubedelay/TubeDelay.cpp
     src/effects/tubedelay/TubeDelayChecks.cpp
+    src/effects/programeq/ProgramEq.cpp
+    src/effects/programeq/ProgramEqChecks.cpp
+    src/effects/consoleeq/ConsoleEq.cpp
+    src/effects/consoleeq/ConsoleEqChecks.cpp
     src/effects/spatialchorus/SpatialChorus.cpp
     src/effects/spatialchorus/SpatialChorusChecks.cpp
     src/effects/deluxedelay/DeluxeDelay.cpp

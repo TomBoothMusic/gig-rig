@@ -441,7 +441,8 @@ void runRaceSelfTest (const Check& check)
                 case 45: send (order ("stomp.voice", { { "voice", d.upTo (KickPad::numVoices) } })); break;
                 case 46: send (order ("stomp.hit", { { "strength", 1 + d.upTo (127) } })); break;
                 case 47:
-                    if (d.chance (0.5)) send (order ("mix.name", { { "f", d.upTo (numMixFx) }, { "name", d.chance (0.3) ? juce::String() : "Slot " + juce::String (d.upTo (9)) } }));
+                    if (d.chance (0.3))      send (order ("mix.ch", { { "c", c }, { "key", "eq" }, { "value", juce::String (eqKindWords[d.upTo (numEqKinds)]) } }));   // the kind of EQ in a channel's EQ place (28 Dec 2026)
+                    else if (d.chance (0.5)) send (order ("mix.name", { { "f", d.upTo (numMixFx) }, { "name", d.chance (0.3) ? juce::String() : "Slot " + juce::String (d.upTo (9)) } }));
                     else                send (order ("mix.fx", { { "f", d.upTo (numMixFx) }, { "key", "colour" }, { "value", d.chance (0.3) ? juce::String() : juce::String (channelColourWords[d.upTo (numChannelColours)]) } }));
                     break;
                 default: if (d.chance (0.5)) (void) api.state(); else (void) api.live(); break;

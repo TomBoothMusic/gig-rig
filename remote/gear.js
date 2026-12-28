@@ -49,6 +49,7 @@ const valueText = (p, v) =>
     if (p.kind === 'choice' && p.choices) return p.choices[Math.round (v)] || String (v);
     if (p.kind === 'toggle') return v >= 0.5 ? 'On' : 'Off';
     if (p.id === 'listencut' && v <= p.min + 0.5) return 'Off';      // a compressor's SC HPF, fully down
+    if (p.id === 'hpf' && p.unit === 'Hz' && v <= p.min + 0.5) return 'Off';   // a studio equaliser's own HPF, fully down
     if (p.id === 'ratio' && p.max === 21 && v > 20) return v >= 20.995 ? '\u221e :1' : Math.round (20 / (21 - v)) + ' :1';      // the channel compressor's last stretch, 20 on up to infinity
     if (p.speaker) return GR.speakerDelayText (v);                    // a speaker's delay: ms and metres
     if (p.unit === 'Hz') return shortHz (v) + ' Hz';
@@ -71,6 +72,15 @@ const autoMarks = (p, style, size) =>
 };
 
 // ---------------------------------------------------------------- a knob that turns by dragging
+
+/** The small symbols a console prints over a band in place of a word: a shelf opening to the right (high), a bell on a line (mid),
+    a shelf opening to the left (low), a corner that rises and runs flat (high-pass). */
+const GLYPHS = {
+    high: 'M2 8 H13 M13 8 C17 8 18 3 22 3 H26 M13 8 C17 8 18 13 22 13 H26',
+    bell: 'M2 8 H9 M19 8 H26 M9 8 A5 5 0 1 0 19 8 A5 5 0 1 0 9 8',
+    low:  'M26 8 H15 M15 8 C11 8 10 3 6 3 H2 M15 8 C11 8 10 13 6 13 H2',
+    hpf:  'M4 13 C6 6 8 4 12 4 H25' };
+const glyph = (name) => svg ('svg', { viewBox: '0 0 28 16', class: 'gk-glyph-svg', 'aria-hidden': 'true' }, svg ('path', { d: GLYPHS[name] || '', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
 
 const SWEEP = 150;    // degrees each side of straight up, as on most pots
 
@@ -102,6 +112,8 @@ const knob = (p, value, change, o) =>
     const marks = o.marks ? o.marks.map ((m) => typeof m === 'number' ? { f: toF (m), t: String (m) } : m) : autoMarks (p, style, size);
     const snap = (x) => o.step || o.stops ? Math.round (x) : tidy (p, x);      // o.step: a rotary switch, one click a choice
     const say = (x) => o.say ? o.say (x) : valueText (p, x);
+    const mid = o.turn || 0;               // o.turn: where the middle of the scale points, in degrees clockwise from straight up (180: its 0 at the bottom)
+    const angle = (f) => mid - sweep + 2 * sweep * f;
     const fontUnits = { L: 9.5, M: 11.5, S: 14 }[size];
     let v = clamp (value, p.min, p.max);
 
@@ -110,19 +122,19 @@ const knob = (p, value, change, o) =>
     const ticks = svg ('svg', { viewBox: '0 0 100 100', 'aria-hidden': 'true' },
         (style === 'skirt' ? [] : o.step || o.stops || o.dots ? marks.map ((m) => m.f) : Array.from ({ length: 11 }, (x, i) => i / 10)).map ((f) =>
         {
-            const a = (-sweep + 2 * sweep * f) * Math.PI / 180;
+            const a = angle (f) * Math.PI / 180;
             return svg ('line', { class: 'gk-tick', x1: 50 + 35 * Math.sin (a), y1: 50 - 35 * Math.cos (a), x2: 50 + 38.5 * Math.sin (a), y2: 50 - 38.5 * Math.cos (a) });
         }),
         marks.map ((m) =>
         {
-            const a = (-sweep + 2 * sweep * m.f) * Math.PI / 180, r = style === 'skirt' ? 43 : 47;
+            const a = angle (m.f) * Math.PI / 180, r = style === 'skirt' ? 43 : 47;
             return svgText ({ class: 'gk-mark', x: 50 + r * Math.sin (a), y: 50 - r * Math.cos (a), style: 'font-size:' + fontUnits + 'px' }, m.t);
         }));
 
     const dial = h ('div', { class: 'gk-dial', tabindex: '0', role: 'slider', 'aria-label': o.name || p.label }, ticks, turn);
     const place = () =>
     {
-        turn.style.transform = 'rotate(' + (-sweep + 2 * sweep * toF (v)).toFixed (1) + 'deg)';
+        turn.style.transform = 'rotate(' + angle (toF (v)).toFixed (1) + 'deg)';
         val.textContent = say (v);
         dial.setAttribute ('aria-valuetext', say (v));
     };
@@ -164,7 +176,9 @@ const knob = (p, value, change, o) =>
     dial.addEventListener ('pointerup', end);
     dial.addEventListener ('pointercancel', end);
 
-    const el = h ('div', { class: 'gk gk-size-' + size + (o.step ? ' gk-step' : '') + (o.cls ? ' ' + o.cls : '') }, h ('div', { class: 'gk-cap', text: o.print || o.name || p.label }), dial, val);     // o.print: the word on the panel, where two knobs share one ("Gain")
+    const el = h ('div', { class: 'gk gk-size-' + size + (o.step ? ' gk-step' : '') + (o.cls ? ' ' + o.cls : '') },
+        o.glyph ? h ('div', { class: 'gk-cap gk-glyph', 'aria-label': o.name || p.label }, glyph (o.glyph))
+                : h ('div', { class: 'gk-cap', text: o.print || o.name || p.label }), dial, val);     // o.print: the word on the panel, where two knobs share one ("Gain")
     if (o.cap) el.style.setProperty ('--cap', o.cap);
 
     // The Adjust knob (ENC 6) and the arrow keys: 2% of the turn a click, 0.4% when fine; a rotary switch goes one choice a click.
@@ -222,8 +236,11 @@ const rotary = (p, value, change, o) =>
     if (! order.includes (now)) order.push (now);
     const n = order.length, at = (i) => Math.max (0, order.indexOf (i));
     const pp = { id: p.id, label: p.label, min: 0, max: n - 1, def: at (p.def), kind: 'choice', choices: order.map ((i) => p.choices[i]), unit: '' };
-    const marks = n <= 8 || o.ring ? order.map ((c, i) => ({ f: i / (n - 1), t: short (p.choices[c]) })) : [];
-    return knob (pp, at (now), (x, done) => change (order[Math.round (x)], done), Object.assign ({}, o, { marks, step: true, say: o.say || ((x) => short (pp.choices[Math.round (x)] || '')) }));
+    const marks = (n <= 8 || o.ring ? order.map ((c, i) => ({ f: i / (n - 1), t: o.mark ? o.mark (p.choices[c], i) : short (p.choices[c]) })) : []).concat (o.extra || []);    // o.extra: more dots and signs on the same ring
+    const said = (c) => o.unit && /\d/.test (c) ? short (c) + ' ' + o.unit : short (c);
+    // o.detent: the degrees between two places, as the real switch has them (30 on most), in place of the whole turn
+    return knob (pp, at (now), (x, done) => change (order[Math.round (x)], done),
+                 Object.assign ({}, o, { marks, step: true, sweep: o.detent ? o.detent * (n - 1) / 2 : (o.sweep || 0), say: o.say || ((x) => said (pp.choices[Math.round (x)] || '')) }));
 };
 
 /** A push button that lights when it is in (a two-way setting on gear that has lit buttons). */
@@ -787,6 +804,7 @@ const PLATEHZ = (x) => x >= 1000 ? COMMA ((x / 1000).toFixed (x >= 10000 ? 1 : 2
 const PLATEDB = (x) => Math.abs (x) < 0.05 ? '0 dB' : (x > 0 ? '+' : '\u2212') + COMMA (Math.abs (x).toFixed (1)) + ' dB';
 const NAMEB = { title: true, part: 'b' }, SUBLINE = { title: true, part: 'sub' };     // the name with no small line under it, and that small line alone
 const SCALE = (top, steps) => Array.from ({ length: steps + 1 }, (x, i) => ({ f: i / steps, t: String (Math.round (top * i / steps)) }));   // a printed scale that is not the setting's own units
+const DUAL = (outer, inner) => ({ box: 'dual', kids: [outer, inner] });     // two controls on one spindle: a switch ring with a knob inside it
 const SL = (id, n, more) => K (id, 'S', n, Object.assign ({ w: 'slider' }, more || {}));
 // The classic reverb's Chorus A (its ninth program, Tom 28 Dec 2026): as on the unit, Bass, Mid, Cross and Treble each become the level
 // of one pair of voices, a straight fader (halfway = -6 dB). The fader keeps its place; only its name and figure change.
@@ -893,6 +911,38 @@ const FACES =
                    K ('reduction', 'L', 'Peak Reduction', { marks: SCALE (100, 10) }),
                    PWR ('bat')]],
             add: [K ('listencut', 'M', 'SC HPF')] },
+    // ---- the two studio equalisers a channel's EQ place can hold in place of the curve EQ (28 Dec 2026; docs/mixer.md, "Three kinds of channel EQ")
+    // The passive program equaliser, as the photograph in its own manual has it: the four big dials along the top with ATTEN SEL
+    // at the top right; under them the IN / OUT key, CPS, BANDWIDTH, KCS, the pilot lamp and its switch. HPF, Drive and Out are ours.
+    programeq: { kind: 'rack', cls: 'f-passive', knob: 'skirted', title: 'PROGRAM EQUALIZER', m: { k: 'rack', n: ['lowboost', 'lowatten', 'highboost', 'highatten'] },
+            lay: [[BOX ('pq-left', TITLE, K ('eqin', 'S', '', { w: 'bat', ends: ['', 'IN'] })),
+                   BOX ('pq-sect', ROW (K ('lowboost', 'L', 'BOOST', { marks: SCALE (10, 10) }), K ('lowatten', 'L', 'ATTEN', { marks: SCALE (10, 10) })),
+                        K ('cps', 'M', 'CPS', { w: 'rot', style: 'chicken', detent: 30 }), X ('pq-leg', 'LOW FREQUENCY')),
+                   BOX ('pq-mid', X ('pq-gap'), ROW (X ('pq-tiny', 'SHARP'), K ('bandwidth', 'L', '', { marks: SCALE (10, 10) }), X ('pq-tiny', 'BROAD')), X ('pq-leg', 'BANDWIDTH')),
+                   BOX ('pq-sect', ROW (K ('highboost', 'L', 'BOOST', { marks: SCALE (10, 10) }), K ('highatten', 'L', 'ATTEN', { marks: SCALE (10, 10) })),
+                        K ('kcs', 'M', 'KCS', { w: 'rot', style: 'chicken', detent: 30 }), X ('pq-leg', 'HIGH FREQUENCY')),
+                   BOX ('pq-right', K ('attensel', 'M', 'ATTEN SEL', { w: 'rot', style: 'chicken', detent: 30 }), PWR ('bat'))]],
+            add: [K ('hpf', 'M', 'HPF'), K ('drive', 'M', 'Drive'), K ('out', 'M', 'Out')] },
+    // The console channel equaliser, laid on its side as its one-unit rack version is: the red sensitivity knob, HIGH, the two
+    // bands whose frequency switch is a ring round the gain knob, the blue filter knob, then EQL and phase. Auto and Out are ours.
+    consoleeq: { kind: 'rack', cls: 'f-ceq', knob: 'winged', title: 'CHANNEL EQUALISER', m: { k: 'rack', n: ['gain', 'high', 'mid', 'low'], caps: ['#c3262e', '#7d8a96', '#7d8a96', '#7d8a96'] },
+            // Laid out from a photograph of the module (28 Dec 2026): the red switch's LINE places run anticlockwise from +10 to -20, the three
+            // gain knobs have their 0 at the bottom with + up the left and - up the right, and each frequency switch starts at OFF on the right
+            // and steps clockwise round the bottom. Symbols stand over the bands in place of words, dots in place of lines.
+            lay: [[BOX ('ceq-gain', { title: true, part: 'brand' },
+                        K ('gain', 'L', 'LINE', { w: 'rot', cap: '#c3262e', detent: -15, turn: 75, unit: 'dB', mark: (c, i) => i % 2 ? '' : c })),
+                   K ('high', 'L', 'High', { style: 'fluted', cls: 'dish', glyph: 'high', turn: 180, marks: [{ f: 0, t: '\u2013' }, { f: 0.5, t: '0' }, { f: 1, t: '+' }] }),
+                   DUAL (K ('midfreq', 'L', 'Mid KHz', { w: 'rot', style: 'ring', glyph: 'bell', detent: 30, turn: 180, unit: 'KHz', mark: (c) => c === 'Off' ? 'OFF' : c.replace ('.', '\u00b7'),
+                                extra: [{ f: -1 / 3, t: '\u2013' }, { f: -1 / 6, t: '' }, { f: 7 / 6, t: '' }, { f: 4 / 3, t: '+' }] }),
+                         K ('mid', 'S', 'Mid', { style: 'fluted', turn: 180 })),
+                   DUAL (K ('lowfreq', 'L', 'Low Hz', { w: 'rot', style: 'ring', glyph: 'low', detent: 30, turn: 150, unit: 'Hz', mark: (c) => c === 'Off' ? 'OFF' : c,
+                                extra: [{ f: -0.5, t: '\u2013' }, { f: -0.25, t: '' }, { f: 1.25, t: '' }, { f: 1.5, t: '' }, { f: 1.75, t: '' }, { f: 2, t: '+' }] }),
+                         K ('low', 'S', 'Low', { style: 'fluted', turn: 180 })),
+                   K ('hpf', 'L', 'HPF Hz', { w: 'rot', cap: '#1f5f8f', cls: 'dish', glyph: 'hpf', detent: 30, turn: 150, unit: 'Hz', mark: (c) => c === 'Off' ? 'OFF' : c }),
+                   COL (K ('phase', 'S', 'Phase', { w: 'lit', cls: 'ceq-key ceq-small', ends: ['PHASE', 'PHASE'] }), K ('eql', 'S', 'EQL', { w: 'lit', cls: 'ceq-key', ends: ['EQL', 'EQL'] }),
+                        { title: true, part: 'name' }),
+                   PWR ('latch')]],
+            add: [K ('auto', 'M', 'Auto', { w: 'lit' }), K ('out', 'M', 'Out')] },
     // The channel compressor (28 Dec 2026, now the original inside as well): the 1970s VCA unit's three knobs printed as its
     // panel prints them. Threshold in volts (.01 to 3: 0 dB here is taken as +18 on its scale), Compression with 4 at the
     // top and infinity fully up, Output Gain from -20 to +20; its two threshold lamps under the word, POWER, the METER
@@ -1353,7 +1403,7 @@ const buildFace = (key, block, o, type, f) =>
         const p = P[spec.id];
         if (! p) return null;
         const w = widgetFor (p, spec), opts = { name: spec.n === '' ? ' ' : (spec.n || p.label), size: spec.s || 'M', style: spec.style || f.knob, marks: spec.marks, cls: spec.cls, ends: spec.ends, short: spec.short,
-                                                show: spec.show, col: spec.col, cap: spec.cap, pick: spec.pick, ring: spec.ring,
+                                                show: spec.show, col: spec.col, cap: spec.cap, pick: spec.pick, ring: spec.ring, detent: spec.detent, turn: spec.turn, glyph: spec.glyph, extra: spec.extra, unit: spec.unit, mark: spec.mark,
                                                 taper: spec.taper, stops: spec.stops, dots: spec.dots, say: spec.say, order: spec.order, old: spec.old, sweep: spec.sweep,
                                                 red: spec.red, print: spec.print, dim: spec.dim ? spec.dim (val) : false };
         if (spec.rests && spec.rests (val)) opts.cls = (opts.cls ? opts.cls + ' ' : '') + 'rests';      // a knob that does nothing as things stand (Attack while Auto is on)
@@ -1406,6 +1456,8 @@ const buildFace = (key, block, o, type, f) =>
                 h ('button', { role: 'switch', 'aria-checked': on ? 'false' : 'true', 'aria-label': 'Bypass', onclick: setOn }));
         if (how === 'lit')         // a push button that lights
             return h ('div', { class: 'gb glit' }, h ('button', Object.assign ({ class: 'glit-btn big' + (on ? ' on' : '') }, sw), text || 'IN'));
+        if (how === 'latch')       // the round metal button at the end of a console module
+            return h ('button', Object.assign ({ class: 'gf-latch' + (on ? ' on' : '') }, sw), h ('i'));
         if (how === 'foot')        // a small footswitch under its lamp
             return h ('div', { class: 'gfs' }, h ('i', { class: 'gf-led' + (on ? ' lit' : '') }), h ('button', Object.assign ({ class: 'gf-fsw' }, sw), h ('i')), h ('div', { class: 'gk-cap', text: text || 'On' }));
         return h ('button', Object.assign ({ class: 'gf-power' + (on ? ' on' : '') }, sw), h ('i'), h ('span', { text: text || 'IN' }));
