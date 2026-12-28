@@ -111,8 +111,8 @@ with his names in the project files, `switch-screens/gear-pictures-2026-12-17.pn
   eight shapes, with every number exact, so a sent picture is drawn dot for dot as the app draws it (a check). A sent
   picture is drawn in place of the controller's own copy of the same number, and a number it has no copy of is drawn
   from what was sent. The store has room for 3,072 shapes in every controller program that keeps sent pictures, and is lost at power-off.
-  **The whole set must fit in it with a tenth to spare** (a check in part `screens`; 59 pictures took 1,584 on 28 Dec 2026, so
-  there is room for about 25 more pictures of today's size). Until 28 Dec 2026 the check asked for half the room, a margin
+  **The whole set must fit in it with a tenth to spare** (a check in part `screens`; 62 pictures took 1,648 on 28 Dec 2026, so
+  there is room for about 23 more pictures of today's size). Until 28 Dec 2026 the check asked for half the room, a margin
   with no use: a picture sent again goes back into its own room, so the set never needs more than its own size. A new
   picture needs no controller program loaded while the set fits; growing the store would need one load, so it stays.
   If eight rounds in a row get no picture across (three until 27 Dec 2026: the biggest picture comes in seven pieces, and on a lead losing one piece in eight it gets across whole only two rounds in five), the app stops sending and the report says so (unplug and plug in again).

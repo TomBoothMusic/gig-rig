@@ -208,6 +208,8 @@ namespace
             t << "compkey=" << (s.compKey + 1) << "\n";
         if (s.colour >= 0 && s.colour < numChannelColours)     // the strip's own colour (23 Dec 2026): written only when picked
             t << "colour=" << channelColourWords[s.colour] << "\n";
+        if (s.eqKind > eqCurve && s.eqKind < numEqKinds)       // which equaliser the EQ's place holds (28 Dec 2026): written only when not the curve EQ
+            t << "eq=" << eqKindWords[s.eqKind] << "\n";
         t << "[channel " << (c + 1) << " processing]\n" << juce::String (s.strip.toText());
         if (s.iem > 0)
             t << "[channel " << (c + 1) << " in-ear reverb]\n" << juce::String (s.iemVerb.toText());
@@ -544,6 +546,8 @@ namespace
                     ch.compKey = -1;
                 // The strip's own colour (23 Dec 2026). No line, or a word this build does not know, is the colour of its sound.
                 ch.colour = has ("colour") ? channelColourIndex (sec.values["colour"].trim()) : -1;
+                // Which equaliser the EQ's place holds (28 Dec 2026). No line, or a word this build does not know, is the curve EQ.
+                ch.eqKind = has ("eq") ? std::max (0, eqKindIndex (sec.values["eq"].trim())) : eqCurve;
             }
             else if (sec.name == rigSocketSection && (wanted & mainPart) != 0)
             {
@@ -800,6 +804,10 @@ fx::ChainModel defaultStripModel()
     m.slots.push_back (freshCompressor());
     m.slots.push_back (slot ("comp", false));
     m.slots.push_back (slot ("la2a", false));
+    // The two studio equalisers the EQ's place can hold in place of the curve EQ (28 Dec 2026, Mixer.h "stripEqConsole"):
+    // after the seven blocks, never in the order, and only run when MixChannelSetup::eqKind names one.
+    m.slots.push_back (slot ("consoleeq", false));
+    m.slots.push_back (slot ("programeq", false));
     return m;
 }
 
@@ -1089,6 +1097,8 @@ void Mixer::pushChannel (int c, bool first)
     // settings go to the channel's keyed compressor, which works after the looper (process).
     if (s.compKey < 0 || s.compKey >= numMixChannels || s.compKey == c)
         s.compKey = -1;
+    if (s.eqKind < 0 || s.eqKind >= numEqKinds)
+        s.eqKind = eqCurve;
 
     const auto& compSlot = s.strip.slots[(size_t) stripComp];
     const bool keyed = s.compKey >= 0 && compSlot.on;
@@ -1106,6 +1116,12 @@ void Mixer::pushChannel (int c, bool first)
         auto& into = pastEq ? squeeze : tone;
         place[(size_t) k] = (pastEq ? 100 : 0) + (int) into.slots.size();
         into.slots.push_back (s.strip.slots[(size_t) k]);
+        if (k == stripEq && s.eqKind != eqCurve)
+        {
+            // Another equaliser in the EQ's place: its own settings, the place's own switch.
+            into.slots.back() = s.strip.slots[(size_t) eqSlotFor (s.eqKind)];
+            into.slots.back().on = s.strip.slots[(size_t) stripEq].on;
+        }
         if (keyed && k == stripComp)
             into.slots.back().on = false;
         pastEq = pastEq || k == stripEq;
@@ -3316,7 +3332,7 @@ juce::String Mixer::reportText() const
             if (sendDb (c, f) > mixOffDb || hasSongSend (c, f))
                 t << ", to " << now.fx[(size_t) f].name << " " << dbText (sendDb (c, f)) << (hasSongSend (c, f) ? " (this song's own; the act says " + dbText (ch.fxDb[(size_t) f]) + ")" : juce::String());
         t << ", gate " << (ch.strip.slots[stripGate].on ? "on" : "off") << ", source enhancer " << (ch.strip.slots[stripEnhancer].on ? "on" : "off")
-          << ", EQ " << (ch.strip.slots[stripEq].on ? "on" : "off") << " (low cut " << juce::String (ch.strip.slots[stripEq].param ("lowcut", 20.0f), 0) << " Hz)"
+          << ", EQ " << (ch.strip.slots[stripEq].on ? "on" : "off") << (ch.eqKind == eqConsole ? " [the console EQ in its place]" : ch.eqKind == eqProgram ? " [the program EQ in its place]" : "") << " (low cut " << juce::String (ch.strip.slots[stripEq].param ("lowcut", 20.0f), 0) << " Hz)"
           << ", warmth " << (ch.strip.slots[stripWarmth].on ? "on" : "off")
           << ", compressor " << (ch.strip.slots[stripComp].on ? "on" : "off") << scHpfWords (ch.strip.slots[stripComp])
           << (ch.compKey >= 0 ? ", KEY from channel " + juce::String (ch.compKey + 1) + " " + now.channel[(size_t) ch.compKey].name

@@ -110,6 +110,26 @@ inline std::array<int, numDirectSockets> noDirectOuts() noexcept  { std::array<i
 
 /** Where each block sits in a channel's processing (MixChannelSetup::strip). */
 constexpr int stripGate = 0, stripEnhancer = 1, stripWarmth = 2, stripEq = 3, stripComp = 4, stripInsert = 5, stripOpto = 6, numStripBlocks = 7;
+/** The EQ's place can hold one of three equalisers (Tom, 28 Dec 2026: "having these options is a great idea", with the
+    curve EQ "most often"; docs/mixer.md, "Three kinds of channel EQ"). The strip keeps a slot for each, so each keeps its
+    own settings while another is in use: the curve EQ (`mixeq`) stays at stripEq, as in every older act, and the two
+    studio equalisers sit AFTER the seven blocks, where an older build skips them and so still finds the curve EQ as it
+    was left. MixChannelSetup::eqKind says which of the three the sound goes through; it runs at the EQ's place in the
+    order and obeys the EQ place's own on/off switch (strip.slots[stripEq].on). The two extra slots' own switches mean
+    nothing. */
+constexpr int stripEqConsole = 7, stripEqProgram = 8, numStripSlots = 9;
+constexpr int eqCurve = 0, eqConsole = 1, eqProgram = 2, numEqKinds = 3;
+/** The words an act file and the page use for the three. On Tom's disk: never rename, only add. */
+constexpr const char* eqKindWords[numEqKinds] { "curve", "console", "program" };
+/** The strip slot that holds an EQ kind's settings. */
+constexpr int eqSlotFor (int kind) noexcept       { return kind == eqConsole ? stripEqConsole : kind == eqProgram ? stripEqProgram : stripEq; }
+inline int eqKindIndex (const juce::String& word) noexcept
+{
+    for (int k = 0; k < numEqKinds; ++k)
+        if (word.equalsIgnoreCase (eqKindWords[k]))
+            return k;
+    return -1;
+}
 /** The first blocks (gate, source enhancer, warmth, EQ) are the channel's tone; from here on it is the compressors. A monitor can take its sends between the two. */
 constexpr int stripSplit = 4;
 /** The order a channel's blocks run in (Tom's Rearrange, 3 Dec 2026, docs/mixer.md "Rearranging a channel"):
@@ -240,6 +260,10 @@ struct MixChannelSetup
         (and the compressor switched on) it works AFTER the looper, on the channel's live sound and its loops
         together, so a loop already playing is ducked too and no loop is recorded with the ducking in it. */
     int compKey = -1;
+    /** Which equaliser the EQ's place holds (28 Dec 2026): eqCurve (the curve EQ, as every channel starts and all an older
+        act holds), eqConsole or eqProgram. Act key `eq=`, written only when it is not the curve EQ. Each kind keeps its own
+        settings in its own strip slot (eqSlotFor), so going back finds the curve as it was left. */
+    int eqKind = eqCurve;
     /** The colour the screens draw this channel in (Tom, 23 Dec 2026): -1 = the colour of its sound (the effects chain on its
         socket, the duo partner green), as every channel starts and all an older act holds; else an index into channelColourWords.
         Looks only: it changes nothing that is heard. Saved with the act. */
