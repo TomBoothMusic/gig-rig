@@ -1256,8 +1256,9 @@ strummed guitar. About 0.8% of a block at 96 kHz.
 Ids `mode`, `mix`, `width`: never rename. The modes only add at the end.
 
 **The footswitch pictures' store was full**, so two older pictures were thinned to make room for this one: the plain
-analog delay's sparkle (11 flecks, was 12) and the plain studio delay's faders (four, was six). The store is again at
-exactly half the controller's room (1536 of 3072 shapes): the next new picture needs the same.
+analog delay's sparkle (11 flecks, was 12) and the plain studio delay's faders (four, was six). The store was then at
+exactly half the controller's room (1536 of 3072 shapes), which the check asked for until later the same day; it now asks only
+for a tenth to spare (`docs/switch-screens.md`), so a new picture needs no older one thinned.
 
 ## Split and Join: a DI side and an amp side (27 December 2026)
 

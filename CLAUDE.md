@@ -593,7 +593,7 @@ effect `spatialchorus` (`src/effects/spatialchorus/`), the studio rack chorus of
 delays swept opposite ways (the table of sweeps and the output mix's resistor sums are held by its checks), each inside its noise reducer. Under **Mod** in the slots'
 Type list; **every "Mod" effect answers the mixer's text word `send`** (`Mixer.cpp` sets it by the word). **The pedal `chorus` left the mixer's list the same day** (Tom; word "Kept", still loaded and still told `send`). The face is the unit's own (keys, level lamps; `modeButtons`,
 `levelColumn` in `remote/gear.js`), Mix and Width on the strip. **No maker's name or model number in the repository.** Ids `mode`, `mix`, `width`: never rename; modes
-only add at the end (3+4 was left out). **The footswitch pictures' store is full** (1536 of 3072 shapes): a new picture needs older ones thinned.
+only add at the end (3+4 was left out). The footswitch pictures' store has room for new pictures (a tenth to spare is all the check asks; `docs/switch-screens.md`).
 **The saturator** (28 Dec 2026, Tom: one effect with many kinds of saturation, not one copied box; `docs/effects.md`, "The saturator"; **not heard by Tom until he says so**):
 effect `sat` (`src/effects/sat/`), up to three bands (`bands`, `xlo`, `xhi`), each with a Type (Tape, Tube, Trans, Solid, Diode, Master, Fold: **only add at the end**) and three
 flavours, Drive, Tone, Low Cut + Thump, High Cut + Steep, Dyn, Mix, Out; Punish, Auto, Output for the unit. **It took `tape`'s place on every output** (`outTape` is its slot;
