@@ -370,11 +370,17 @@ left (a ping-pong), further apart the higher Width is.
   mono, on one socket or on Out 1 + 2, the recording mix still has every effect's full Width.**
   The other effects in an instrument's chain stay mono (chains are one signal up to the looper and
   the channel strip). **The chorus** (Tom, later the same day: "build a width function into the chorus
-  too") has a Width knob and may be put in a mixer effect slot, under the drop-down's **Mod** heading (its line in
-  `src/effects/Registry.cpp` ends with "Mod"; the one stomp box there, because only there is it heard wide): on a
+  too") has a Width knob and, for one day, could be picked for a mixer effect slot under the drop-down's **Mod**
+  heading (the one stomp box there; no longer offered, see the end of this paragraph): on a
   send its two voices go one to each side. There the mixer tells it, with the text word `send` that is
   never saved, to pass its input whole, so the send is its voices alone; in a chain Width changes nothing
   that is heard and its dry share is as before.
+  **The spatial chorus** (28 Dec 2026, Tom's ask: a rack chorus for the slots; `docs/effects.md`, "The spatial
+  chorus") is the choice under **Mod**: a studio rack unit, stereo by nature, with its own four mode
+  buttons. Every effect under Mod answers the word `send` (the mixer sets it by the heading, not by the effect).
+  **The pedal chorus left the list the same day** (Tom: "the pedal chorus can probably leave the mixer list now
+  that we have the dimension"): its registry word is "Kept", so an act or song saved with it in a slot still
+  loads it and it still sounds as it did there (the mixer still tells it `send`); it stays in Add effect for the chains.
 
 For a developer: chains stay mono. A stereo effect puts the sum of its sides through the chain as
 always and keeps half their difference as a **side signal** (`fx::Effect::side`, `useSide`,

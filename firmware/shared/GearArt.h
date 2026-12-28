@@ -675,29 +675,16 @@ static const Shape shapes24[] = {
     { 0, 0, 255, 0x666c74, { 0.f, 0.f, 130.f, 130.f, 10.f } },
     { 0, 0, 255, 0x1f5a35, { 2.5f, 2.5f, 125.f, 125.f, 8.f } },
     { 1, 0, 140, 0x5fae7a, { 12.f, 60.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 49.f, 83.f, 1.1f, 0.f, 0.f } },
     { 1, 0, 140, 0x5fae7a, { 86.f, 106.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 17.f, 69.f, 1.1f, 0.f, 0.f } },
     { 1, 0, 140, 0x5fae7a, { 54.f, 92.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 91.f, 115.f, 1.1f, 0.f, 0.f } },
     { 1, 0, 140, 0x5fae7a, { 22.f, 78.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 59.f, 101.f, 1.1f, 0.f, 0.f } },
     { 1, 0, 140, 0x5fae7a, { 96.f, 64.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 27.f, 87.f, 1.1f, 0.f, 0.f } },
     { 1, 0, 140, 0x5fae7a, { 64.f, 110.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 101.f, 73.f, 1.1f, 0.f, 0.f } },
     { 1, 0, 140, 0x5fae7a, { 32.f, 96.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 69.f, 119.f, 1.1f, 0.f, 0.f } },
     { 1, 0, 140, 0x5fae7a, { 106.f, 82.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 37.f, 105.f, 1.1f, 0.f, 0.f } },
     { 1, 0, 140, 0x5fae7a, { 74.f, 68.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 111.f, 91.f, 1.1f, 0.f, 0.f } },
     { 1, 0, 140, 0x5fae7a, { 42.f, 114.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 79.f, 77.f, 1.1f, 0.f, 0.f } },
     { 1, 0, 140, 0x5fae7a, { 116.f, 100.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 47.f, 63.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 84.f, 86.f, 1.1f, 0.f, 0.f } },
-    { 1, 0, 140, 0x5fae7a, { 15.f, 109.f, 1.1f, 0.f, 0.f } },
     { 1, 0, 255, 0x0b0c0d, { 22.f, 28.f, 12.1f, 0.f, 0.f } },
     { 1, 0, 255, 0x141416, { 22.f, 28.f, 10.5f, 0.f, 0.f } },
     { 2, 0, 255, 0xf4f4f1, { 20.39f, 26.65f, 15.4f, 22.47f, 1.89f } },
@@ -1347,18 +1334,14 @@ static const Shape shapes47[] = {
     { 1, 0, 255, 0x0b0c0d, { 150.f, 22.f, 10.1f, 0.f, 0.f } },
     { 1, 0, 255, 0xc9ccd1, { 150.f, 22.f, 8.5f, 0.f, 0.f } },
     { 2, 0, 255, 0x111111, { 150.3f, 20.33f, 151.21f, 15.14f, 1.8f } },
-    { 2, 0, 255, 0x5d6066, { 80.f, 42.f, 80.f, 72.f, 1.3f } },
-    { 0, 0, 255, 0xf2f2ee, { 76.f, 56.4f, 8.f, 6.f, 1.5f } },
-    { 2, 0, 255, 0x5d6066, { 94.f, 42.f, 94.f, 72.f, 1.3f } },
-    { 0, 0, 255, 0xf2f2ee, { 90.f, 49.2f, 8.f, 6.f, 1.5f } },
-    { 2, 0, 255, 0x5d6066, { 108.f, 42.f, 108.f, 72.f, 1.3f } },
-    { 0, 0, 255, 0xf2f2ee, { 104.f, 54.f, 8.f, 6.f, 1.5f } },
-    { 2, 0, 255, 0x5d6066, { 122.f, 42.f, 122.f, 72.f, 1.3f } },
-    { 0, 0, 255, 0xf2f2ee, { 118.f, 51.6f, 8.f, 6.f, 1.5f } },
-    { 2, 0, 255, 0x5d6066, { 136.f, 42.f, 136.f, 72.f, 1.3f } },
-    { 0, 0, 255, 0xf2f2ee, { 132.f, 58.8f, 8.f, 6.f, 1.5f } },
-    { 2, 0, 255, 0x5d6066, { 150.f, 42.f, 150.f, 72.f, 1.3f } },
-    { 0, 0, 255, 0xf2f2ee, { 146.f, 52.8f, 8.f, 6.f, 1.5f } },
+    { 2, 0, 255, 0x5d6066, { 82.f, 42.f, 82.f, 72.f, 1.3f } },
+    { 0, 0, 255, 0xf2f2ee, { 78.f, 56.4f, 8.f, 6.f, 1.5f } },
+    { 2, 0, 255, 0x5d6066, { 104.f, 42.f, 104.f, 72.f, 1.3f } },
+    { 0, 0, 255, 0xf2f2ee, { 100.f, 49.2f, 8.f, 6.f, 1.5f } },
+    { 2, 0, 255, 0x5d6066, { 126.f, 42.f, 126.f, 72.f, 1.3f } },
+    { 0, 0, 255, 0xf2f2ee, { 122.f, 54.f, 8.f, 6.f, 1.5f } },
+    { 2, 0, 255, 0x5d6066, { 148.f, 42.f, 148.f, 72.f, 1.3f } },
+    { 0, 0, 255, 0xf2f2ee, { 144.f, 58.8f, 8.f, 6.f, 1.5f } },
     { 1, 1, 70, 0xff3b30, { 41.f, 60.f, 6.6f, 0.f, 0.f } },
     { 1, 0, 255, 0x0b0c0d, { 41.f, 60.f, 3.8f, 0.f, 0.f } },
     { 1, 1, 255, 0xff3b30, { 41.f, 60.f, 3.f, 0.f, 0.f } },
@@ -1730,8 +1713,28 @@ static const Shape shapes58[] = {
     { 1, 0, 255, 0xc3c9cf, { 40.f, 91.4f, 9.84f, 0.f, 0.f } },
     { 1, 0, 200, 0xe9edf0, { 37.6f, 88.64f, 4.08f, 0.f, 0.f } },
 };
-// 59: programeq, Passive program equaliser: a tall blue studio unit, four big black dials along the top, pointer switches and one dial under them, a red lamp
+// 59: spatialchorus, Spatial chorus: a black studio unit with dark handles, five long keys (orange, three ivory, one grey) and a tall red level window
 static const Shape shapes59[] = {
+    { 0, 0, 255, 0x0b0c0d, { 0.f, 0.f, 190.f, 80.f, 4.f } },
+    { 0, 0, 255, 0x101012, { 2.f, 2.f, 186.f, 76.f, 2.f } },
+    { 0, 0, 255, 0x2a2b2f, { 5.f, 12.f, 9.f, 56.f, 2.f } },
+    { 0, 0, 255, 0x2a2b2f, { 176.f, 12.f, 9.f, 56.f, 2.f } },
+    { 0, 0, 255, 0xee5a26, { 26.f, 24.f, 18.f, 15.f, 1.5f } },
+    { 0, 0, 255, 0xf1ead8, { 45.f, 24.f, 18.f, 15.f, 1.5f } },
+    { 0, 0, 255, 0xf1ead8, { 64.f, 24.f, 18.f, 15.f, 1.5f } },
+    { 0, 0, 255, 0xf1ead8, { 83.f, 24.f, 18.f, 15.f, 1.5f } },
+    { 0, 0, 255, 0xc9c7c0, { 102.f, 24.f, 18.f, 15.f, 1.5f } },
+    { 1, 1, 70, 0xff3b30, { 46.f, 54.f, 4.84f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 46.f, 54.f, 3.f, 0.f, 0.f } },
+    { 1, 1, 255, 0xff3b30, { 46.f, 54.f, 2.2f, 0.f, 0.f } },
+    { 1, 2, 255, 0x47110d, { 46.f, 54.f, 2.2f, 0.f, 0.f } },
+    { 0, 0, 255, 0xe9e8e2, { 131.f, 10.f, 1.4f, 60.f, 0.f } },
+    { 0, 0, 255, 0x5a0d11, { 141.f, 14.f, 8.f, 52.f, 1.f } },
+    { 0, 1, 255, 0xff3a25, { 142.5f, 32.f, 5.f, 32.5f, 1.f } },
+    { 0, 0, 255, 0xe9e8e2, { 159.f, 10.f, 1.4f, 60.f, 0.f } },
+};
+// 60: programeq, Passive program equaliser: a tall blue studio unit, four big black dials along the top, pointer switches and one dial under them, a red lamp
+static const Shape shapes60[] = {
     { 0, 0, 255, 0x0b0c0d, { 0.f, 0.f, 190.f, 96.f, 3.f } },
     { 0, 0, 255, 0x33718d, { 2.f, 2.f, 186.f, 92.f, 2.f } },
     { 1, 0, 255, 0xd4d7d9, { 10.f, 22.f, 2.6f, 0.f, 0.f } },
@@ -1771,8 +1774,8 @@ static const Shape shapes59[] = {
     { 1, 2, 255, 0x47110d, { 164.f, 54.f, 3.f, 0.f, 0.f } },
     { 0, 0, 255, 0xd4d7d9, { 26.f, 60.f, 5.f, 14.f, 2.f } },
 };
-// 60: consoleeq, Console channel equaliser: a dark blue-grey module, one red knob, three grey knobs (two inside silver rings), one blue knob, two ivory keys
-static const Shape shapes60[] = {
+// 61: consoleeq, Console channel equaliser: a dark blue-grey module, one red knob, three grey knobs (two inside silver rings), one blue knob, two ivory keys
+static const Shape shapes61[] = {
     { 0, 0, 255, 0x0b0c0d, { 0.f, 0.f, 190.f, 80.f, 3.f } },
     { 0, 0, 255, 0x3e4b57, { 2.f, 2.f, 186.f, 76.f, 2.f } },
     { 1, 0, 255, 0x0b0c0d, { 28.f, 40.f, 12.6f, 0.f, 0.f } },
@@ -1801,7 +1804,7 @@ static const Shape shapes60[] = {
     { 0, 2, 255, 0xa9a69c, { 175.f, 40.f, 9.f, 21.f, 1.f } },
 };
 
-constexpr int numPictures = 61;
+constexpr int numPictures = 62;
 static const Picture pictures[numPictures] = {
     { "ts", 110.f, 150.f, shapes0, 17 },
     { "bd", 100.f, 150.f, shapes1, 25 },
@@ -1827,7 +1830,7 @@ static const Picture pictures[numPictures] = {
     { "tremolo", 100.f, 150.f, shapes21, 25 },
     { "flanger", 100.f, 150.f, shapes22, 30 },
     { "univibe", 130.f, 118.f, shapes23, 20 },
-    { "analogdelay", 130.f, 130.f, shapes24, 46 },
+    { "analogdelay", 130.f, 130.f, shapes24, 33 },
     { "digitaldelay", 170.f, 112.f, shapes25, 55 },
     { "tapedelay", 180.f, 84.f, shapes26, 29 },
     { "spring", 156.f, 126.f, shapes27, 25 },
@@ -1850,7 +1853,7 @@ static const Picture pictures[numPictures] = {
     { "@ab", 140.f, 100.f, shapes44, 18 },
     { "noisesnare", 110.f, 150.f, shapes45, 28 },
     { "hall", 190.f, 80.f, shapes46, 39 },
-    { "studiodelay", 190.f, 80.f, shapes47, 39 },
+    { "studiodelay", 190.f, 80.f, shapes47, 35 },
     { "split", 110.f, 150.f, shapes48, 13 },
     { "splitamp", 110.f, 150.f, shapes49, 13 },
     { "join", 110.f, 150.f, shapes50, 16 },
@@ -1862,8 +1865,9 @@ static const Picture pictures[numPictures] = {
     { "drumecho", 190.f, 80.f, shapes56, 32 },
     { "tubedelay", 190.f, 80.f, shapes57, 28 },
     { "deluxedelay", 170.f, 120.f, shapes58, 26 },
-    { "programeq", 190.f, 96.f, shapes59, 38 },
-    { "consoleeq", 190.f, 80.f, shapes60, 26 },
+    { "spatialchorus", 190.f, 80.f, shapes59, 17 },
+    { "programeq", 190.f, 96.f, shapes60, 38 },
+    { "consoleeq", 190.f, 80.f, shapes61, 26 },
 };
 
 } } } // namespace gigrig::tile::gear

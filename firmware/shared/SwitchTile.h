@@ -89,7 +89,7 @@ class SentPictures
 {
 public:
     static constexpr int maxPictures = 128 - firstGearKind;    // every pedal kind a MIDI byte can name
-    static constexpr int maxShapes = 3072;                      // 45 pictures took 1097 on 17 Dec 2026, 61 took 1600 on 28 Dec: the app's self-test holds the set under two thirds of this
+    static constexpr int maxShapes = 3072;                      // 45 pictures took 1097 on 17 Dec 2026, 62 took 1600 on 28 Dec: the app's self-test holds the set under two thirds of this
 
     void clear();
     /** Takes one piece of a picture (a "picture" message). True when it finished a picture. A piece out of

@@ -272,6 +272,8 @@ target_sources(GigRig PRIVATE
     src/effects/programeq/ProgramEqChecks.cpp
     src/effects/consoleeq/ConsoleEq.cpp
     src/effects/consoleeq/ConsoleEqChecks.cpp
+    src/effects/spatialchorus/SpatialChorus.cpp
+    src/effects/spatialchorus/SpatialChorusChecks.cpp
     src/effects/deluxedelay/DeluxeDelay.cpp
     src/effects/deluxedelay/DeluxeDelayChecks.cpp
     src/effects/peq/ChannelEq.cpp

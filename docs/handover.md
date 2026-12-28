@@ -445,11 +445,15 @@ the tube doubler and the analog delay pedal (guitar chains only) are owed, and w
 Tom's ears (every setting is a first guess from a manual), the tape echo's face against a photo of the real machine, and the drum echo's Switch table
 against a real unit.
 
+**28 Dec 2026: the spatial chorus** (`spatialchorus`, `docs/effects.md`, "The spatial chorus"): the studio rack chorus of 1979 for the mixer's
+effect slots, under Mod. Owed: Tom's ears on real speakers (he liked it on his phone, and the face). The pedal chorus left the mixer's list on his word
+the same day (registry word "Kept": still loads, still told `send`). For the footswitch pictures' room, see the next paragraph.
+
 **28 Dec 2026: the two studio equalisers and the three kinds of channel EQ** (`consoleeq`, `programeq`; `docs/effects.md`, "The two studio
 equalisers"; `docs/mixer.md`, "Three kinds of channel EQ"): a channel's EQ place holds the curve EQ (still what every channel starts with), the console
 equaliser or the program equaliser, picked on the EQ's page. Both are solved as circuits, part by part (`src/effects/circuit/Circuit.h`): **change a
 component value and the checks against the true analog answer say at once whether the sound moved.** Both faces were checked against photos of the real units (Tom's yes to fetching them, 28 Dec). Owed: Tom's ears and eyes (run sheet step
-`eq-kinds`); the outputs, the mixer's effects and the recording mix still have the curve EQ only. **The footswitch pictures' room:** the 61 pictures
+`eq-kinds`); the outputs, the mixer's effects and the recording mix still have the curve EQ only. **The footswitch pictures' room:** the 62 pictures
 now take 1,600 of the controller's 3,072 shapes and the self-test's bound went from half to two thirds (`SwitchScreensSelfTest.cpp` says why); before
 it fills, give the controller's program a bigger store (`SentPictures::maxShapes`) and ask Tom to load it once.
 
