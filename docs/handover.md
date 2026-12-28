@@ -445,6 +445,12 @@ the tube doubler and the analog delay pedal (guitar chains only) are owed, and w
 Tom's ears (every setting is a first guess from a manual), the tape echo's face against a photo of the real machine, and the drum echo's Switch table
 against a real unit.
 
+**28 Dec 2026: the four compressors, made as the originals** (`docs/effects.md`, "The four compressors against their originals"; `docs/mixer.md`,
+"The compressors, made as the originals"). `mixcomp` is the 1970s VCA unit on its new **Auto** switch and the compressor of before on Manual, **and every
+set-up saved before the switch reads as Manual** (`conform` in `src/Mixer.cpp`: never take that out, it is what keeps Tom's mixes sounding as they did);
+`buscomp` is worked out from the desk unit's circuit (its Auto pairs the two resistors the other way round from the drawing: the guide says why). Owed: Tom's
+ears on all four, his answer on switching his acts' channel compressors to Auto, and whether the Wing's "auto" he remembers is the Auto release.
+
 **28 Dec 2026: the saturator** (`sat`, `docs/effects.md`, "The saturator") took the tape block's place on the outputs. Owed: Tom's ears on every type; its faces are a first pass.
 
 **Where the project stands.** The software is built as far as it can be without Tom's hands. Everything he asked

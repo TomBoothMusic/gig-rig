@@ -49,6 +49,7 @@ const valueText = (p, v) =>
     if (p.kind === 'choice' && p.choices) return p.choices[Math.round (v)] || String (v);
     if (p.kind === 'toggle') return v >= 0.5 ? 'On' : 'Off';
     if (p.id === 'listencut' && v <= p.min + 0.5) return 'Off';      // a compressor's SC HPF, fully down
+    if (p.id === 'ratio' && p.max === 21 && v > 20) return v >= 20.995 ? '\u221e :1' : Math.round (20 / (21 - v)) + ' :1';      // the channel compressor's last stretch, 20 on up to infinity
     if (p.speaker) return GR.speakerDelayText (v);                    // a speaker's delay: ms and metres
     if (p.unit === 'Hz') return shortHz (v) + ' Hz';
     const span = p.max - p.min, digits = span > 200 ? 0 : span > 20 ? 1 : span > 2 ? 1 : 2;
@@ -76,9 +77,30 @@ const SWEEP = 150;    // degrees each side of straight up, as on most pots
 /** A knob. p is the setting as the rig describes it; o: { name, size 'L' | 'M' | 'S', style, marks }. */
 const knob = (p, value, change, o) =>
 {
-    const size = o.size || 'M', style = o.style || 'black';
-    const marks = o.marks ? o.marks.map ((m) => typeof m === 'number' ? { f: toFrac (p, m), t: String (m) } : m) : autoMarks (p, style, size);
-    const snap = (x) => o.step ? Math.round (x) : tidy (p, x);                 // o.step: a rotary switch, one click a choice
+    const size = o.size || 'M', style = o.style || 'black', sweep = o.sweep || SWEEP;     // o.sweep: degrees each side of straight up (a switch whose places run from 9 to 3 o'clock: 90)
+    // o.taper: how the original's knob is printed where that is not even, as [[value, 0..1], ...] from fully down to fully up
+    // (a compression knob with 4 at the top and infinity at the end). o.stops: the few values a switch on the original
+    // clicks between, spread evenly round the knob; the setting itself stays the continuous one.
+    const taper = o.stops ? o.stops.map ((x, i) => [x, i / (o.stops.length - 1)]) : o.taper;
+    const toF = (x) =>
+    {
+        if (! taper) return toFrac (p, x);
+        x = clamp (x, taper[0][0], taper[taper.length - 1][0]);
+        for (let i = 1; i < taper.length; ++i)
+            if (x <= taper[i][0]) return taper[i - 1][1] + (taper[i][1] - taper[i - 1][1]) * (x - taper[i - 1][0]) / ((taper[i][0] - taper[i - 1][0]) || 1);
+        return 1;
+    };
+    const fromF = (f) =>
+    {
+        if (! taper) return fromFrac (p, f);
+        f = clamp (f, 0, 1);
+        if (o.stops) return o.stops[Math.round (f * (o.stops.length - 1))];
+        for (let i = 1; i < taper.length; ++i)
+            if (f <= taper[i][1]) return taper[i - 1][0] + (taper[i][0] - taper[i - 1][0]) * (f - taper[i - 1][1]) / ((taper[i][1] - taper[i - 1][1]) || 1);
+        return taper[taper.length - 1][0];
+    };
+    const marks = o.marks ? o.marks.map ((m) => typeof m === 'number' ? { f: toF (m), t: String (m) } : m) : autoMarks (p, style, size);
+    const snap = (x) => o.step || o.stops ? Math.round (x) : tidy (p, x);      // o.step: a rotary switch, one click a choice
     const say = (x) => o.say ? o.say (x) : valueText (p, x);
     const fontUnits = { L: 9.5, M: 11.5, S: 14 }[size];
     let v = clamp (value, p.min, p.max);
@@ -86,21 +108,21 @@ const knob = (p, value, change, o) =>
     const turn = h ('div', { class: 'gk-turn gk-' + style });
     const val = h ('div', { class: 'gk-val' });
     const ticks = svg ('svg', { viewBox: '0 0 100 100', 'aria-hidden': 'true' },
-        (style === 'skirt' ? [] : o.step ? marks.map ((m) => m.f) : Array.from ({ length: 11 }, (x, i) => i / 10)).map ((f) =>
+        (style === 'skirt' ? [] : o.step || o.stops || o.dots ? marks.map ((m) => m.f) : Array.from ({ length: 11 }, (x, i) => i / 10)).map ((f) =>
         {
-            const a = (-SWEEP + 2 * SWEEP * f) * Math.PI / 180;
+            const a = (-sweep + 2 * sweep * f) * Math.PI / 180;
             return svg ('line', { class: 'gk-tick', x1: 50 + 35 * Math.sin (a), y1: 50 - 35 * Math.cos (a), x2: 50 + 38.5 * Math.sin (a), y2: 50 - 38.5 * Math.cos (a) });
         }),
         marks.map ((m) =>
         {
-            const a = (-SWEEP + 2 * SWEEP * m.f) * Math.PI / 180, r = style === 'skirt' ? 43 : 47;
+            const a = (-sweep + 2 * sweep * m.f) * Math.PI / 180, r = style === 'skirt' ? 43 : 47;
             return svgText ({ class: 'gk-mark', x: 50 + r * Math.sin (a), y: 50 - r * Math.cos (a), style: 'font-size:' + fontUnits + 'px' }, m.t);
         }));
 
     const dial = h ('div', { class: 'gk-dial', tabindex: '0', role: 'slider', 'aria-label': o.name || p.label }, ticks, turn);
     const place = () =>
     {
-        turn.style.transform = 'rotate(' + (-SWEEP + 2 * SWEEP * toFrac (p, v)).toFixed (1) + 'deg)';
+        turn.style.transform = 'rotate(' + (-sweep + 2 * sweep * toF (v)).toFixed (1) + 'deg)';
         val.textContent = say (v);
         dial.setAttribute ('aria-valuetext', say (v));
     };
@@ -110,7 +132,7 @@ const knob = (p, value, change, o) =>
     dial.addEventListener ('pointerdown', (ev) =>
     {
         dial.setPointerCapture (ev.pointerId);
-        from = { x: ev.clientX, y: ev.clientY, f: toFrac (p, v), moved: false };
+        from = { x: ev.clientX, y: ev.clientY, f: toF (v), moved: false };
         GR.dragging++;
         dial.classList.add ('moving');
         ev.preventDefault();
@@ -121,7 +143,7 @@ const knob = (p, value, change, o) =>
         const d = (from.y - ev.clientY) + (ev.clientX - from.x);     // up or right turns it up
         if (! from.moved && Math.abs (d) < 4) return;
         from.moved = true;
-        const nv = snap (fromFrac (p, from.f + d / 240));            // 240 points of finger for the whole turn
+        const nv = snap (fromF (from.f + d / 240));            // 240 points of finger for the whole turn
         if (nv === v) return;
         v = nv;
         place();
@@ -150,9 +172,10 @@ const knob = (p, value, change, o) =>
         text: () => say (v),
         step: (dir, fine) =>
         {
-            let f = toFrac (p, v), nv = v;
+            let f = toF (v), nv = v;
             if (o.step) nv = clamp (v + dir, p.min, p.max);
-            else for (let i = 0; i < 40 && nv === v; ++i) { f = clamp (f + dir * (fine ? 0.004 : 0.02), 0, 1); nv = tidy (p, fromFrac (p, f)); if (f <= 0 || f >= 1) break; }
+            else if (o.stops) nv = fromF (toF (v) + dir / (o.stops.length - 1));
+            else for (let i = 0; i < 40 && nv === v; ++i) { f = clamp (f + dir * (fine ? 0.004 : 0.02), 0, 1); nv = tidy (p, fromF (f)); if (f <= 0 || f >= 1) break; }
             if (nv === v) return;
             v = nv; place(); change (v, false);
             GR.adjustDone (() => change (v, true));
@@ -187,13 +210,20 @@ const toggle = (p, value, change, o) =>
     return GR.adjustable (el, o.name || p.label, { text: () => ends[on ? 1 : 0], step: (dir) => { if ((dir > 0) !== on) flip(); } });
 };
 
-/** A rotary switch: a knob that clicks from one choice to the next, with the choices printed round it. */
+/** A rotary switch: a knob that clicks from one choice to the next, with the choices printed round it.
+    o.order: the choices' numbers in the order the unit's switch has them (a setting's choices are only ever added at the
+    end of its list, so a copy of a real switch names its order here). o.old: choices the unit's switch does not have,
+    kept for mixes saved with them: one is drawn, in its place in o.order, only while it is the one in use. */
 const rotary = (p, value, change, o) =>
 {
-    const n = p.choices.length, short = o.short || ((c) => c.replace (/:.*$/, ''));
-    const pp = { id: p.id, label: p.label, min: 0, max: n - 1, def: p.def, kind: 'choice', choices: p.choices, unit: '' };
-    const marks = n <= 8 || o.ring ? p.choices.map ((c, i) => ({ f: i / (n - 1), t: short (c) })) : [];
-    return knob (pp, Math.round (value), change, Object.assign ({}, o, { marks, step: true, say: (x) => short (p.choices[Math.round (x)] || '') }));
+    const short = o.short || ((c) => c.replace (/:.*$/, ''));
+    const now = Math.round (value);
+    const order = (o.order || p.choices.map ((c, i) => i)).filter ((i) => i < p.choices.length && (i === now || ! (o.old || []).includes (i)));
+    if (! order.includes (now)) order.push (now);
+    const n = order.length, at = (i) => Math.max (0, order.indexOf (i));
+    const pp = { id: p.id, label: p.label, min: 0, max: n - 1, def: at (p.def), kind: 'choice', choices: order.map ((i) => p.choices[i]), unit: '' };
+    const marks = n <= 8 || o.ring ? order.map ((c, i) => ({ f: i / (n - 1), t: short (p.choices[c]) })) : [];
+    return knob (pp, at (now), (x, done) => change (order[Math.round (x)], done), Object.assign ({}, o, { marks, step: true, say: o.say || ((x) => short (pp.choices[Math.round (x)] || '')) }));
 };
 
 /** A push button that lights when it is in (a two-way setting on gear that has lit buttons). */
@@ -347,6 +377,30 @@ const vuFace = (look, words) =>
     return { face, needle };
 };
 
+/** The meter of the VCA compressor: a plain amber card from -40 to +20 "decibels". On GAIN CHANGE it rests at 0 and swings
+    left by as much as the unit is turning down. */
+const dbAngle = (db) => -40 + 80 * clamp ((db + 40) / 60, -0.03, 1.03);
+const dbFace = () =>
+{
+    const id = 'gvu' + (++vuCount), cx = 100, cy = 150, r = 104;
+    const pt = (db, rad) => { const a = dbAngle (db) * Math.PI / 180; return [cx + rad * Math.sin (a), cy - rad * Math.cos (a)]; };
+    const a = pt (-40, r), b = pt (20, r), ink = '#1a1208';
+    const needle = svg ('g', { class: 'gvu-needle db' }, svg ('line', { x1: cx, y1: cy - 52, x2: cx, y2: cy - r - 8, stroke: ink, 'stroke-width': 1.3, 'stroke-linecap': 'round' }));
+    const face = svg ('svg', { viewBox: '0 0 200 112', role: 'img', 'aria-label': 'Level meter in decibels' },
+        svg ('defs', {}, svg ('radialGradient', { id: id + 'l', cx: '50%', cy: '70%', r: '80%' },
+            ['#fff3c4', '#ffd27a', '#f5a53c', '#d07a22'].map ((c, i) => svg ('stop', { offset: [0, .45, .8, 1][i], 'stop-color': c })))),
+        svg ('rect', { width: 200, height: 112, fill: '#3b2a17' }),
+        svg ('rect', { class: 'gvu-lamp', width: 200, height: 112, fill: 'url(#' + id + 'l)' }),
+        svg ('path', { d: 'M' + a[0] + ' ' + a[1] + ' A' + r + ' ' + r + ' 0 0 1 ' + b[0] + ' ' + b[1], fill: 'none', stroke: ink, 'stroke-width': 1.5 }),
+        [-40, -30, -20, -10, 0, 10, 20].map ((m) => { const p1 = pt (m, r), p2 = pt (m, r + 7), t = pt (m, r + 16);
+            return [svg ('line', { x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stroke: ink, 'stroke-width': 1.5 }),
+                    svgText ({ x: t[0], y: t[1] + 3, 'font-size': 10, 'font-weight': 700, 'text-anchor': 'middle', fill: ink, 'font-family': 'Helvetica, Arial, sans-serif' }, (m > 0 ? '+' : '') + m)]; }),
+        [-35, -25, -15, -5, 5, 15].map ((m) => { const p1 = pt (m, r), p2 = pt (m, r + 4); return svg ('line', { x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stroke: ink, 'stroke-width': 1 }); }),
+        svgText ({ x: 100, y: 70, 'font-size': 9, 'font-weight': 700, 'text-anchor': 'middle', fill: ink, 'letter-spacing': '.14em', 'font-family': 'Helvetica, Arial, sans-serif' }, 'DECIBELS'),
+        needle);
+    return { face, needle };
+};
+
 /** A gain reduction meter as a mixing desk's bus compressor has it: 0 at the left, 20 dB at the right. */
 const grAngle = (db) => -42 + 84 * clamp (db / 20, 0, 1.03);
 const grFace = (dark) =>
@@ -363,7 +417,9 @@ const grFace = (dark) =>
             return [svg ('line', { x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stroke: ink, 'stroke-width': 1.4 }),
                     svgText ({ x: t[0], y: t[1] + 3, 'font-size': 9.5, 'font-weight': 700, 'text-anchor': 'middle', fill: ink, 'font-family': 'Helvetica, Arial, sans-serif' }, String (m))]; }),
         [2, 6, 10, 14, 18].map ((m) => { const p1 = pt (m, r), p2 = pt (m, r + 4); return svg ('line', { x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stroke: ink, 'stroke-width': 1 }); }),
-        svgText ({ x: 100, y: 88, 'font-size': 7.5, 'font-weight': 700, 'text-anchor': 'middle', fill: ink, 'letter-spacing': '.1em', 'font-family': 'Helvetica, Arial, sans-serif' }, 'dB COMPRESSION'),
+        dark ? [svgText ({ x: 100, y: 82, 'font-size': 13, 'font-weight': 700, 'text-anchor': 'middle', fill: ink, 'font-family': 'Helvetica, Arial, sans-serif' }, 'dB'),
+                svgText ({ x: 100, y: 93, 'font-size': 8.5, 'font-weight': 700, 'text-anchor': 'middle', fill: ink, 'letter-spacing': '.04em', 'font-family': 'Helvetica, Arial, sans-serif' }, 'COMPRESSION')]
+             : svgText ({ x: 100, y: 88, 'font-size': 7.5, 'font-weight': 700, 'text-anchor': 'middle', fill: ink, 'letter-spacing': '.1em', 'font-family': 'Helvetica, Arial, sans-serif' }, 'dB COMPRESSION'),
         needle,
         svg ('rect', { y: 100, width: 200, height: 12, fill: '#0d0d0e' }));
     return { face, needle };
@@ -406,7 +462,7 @@ const reductionNow = (n, t, dt) =>
 
     // The demo: a rough compressor on a pretend guitar, turned by the block's own knobs where it has them.
     const level = pretendLevel (t, n.seed) + v ('input', 0) + v ('gain', 0) * 0.3 + 3;
-    const ratio = b.type === 'comp' ? [4, 8, 12, 20, 30][Math.round (v ('ratio', 0))] || 4 : b.type === 'la2a' ? (v ('mode', 0) >= 1 ? 20 : 3) : b.type === 'buscomp' ? [2, 4, 10][Math.round (v ('ratio', 1))] : b.type === 'limiter' ? 20 : v ('ratio', 4);
+    const ratio = b.type === 'comp' ? [4, 8, 12, 20, 16][Math.round (v ('ratio', 0))] || 4 : b.type === 'la2a' ? (v ('mode', 0) >= 1 ? 20 : 3) : b.type === 'buscomp' ? [2, 4, 10, 1.5, 3, 5][Math.round (v ('ratio', 1))] || 4 : b.type === 'limiter' ? 20 : v ('ratio', 4);
     const thresh = b.type === 'limiter' ? -17 + v ('ceiling', -1) : b.type === 'la2a' ? -2 - v ('reduction', 40) * 0.3 : b.type === 'comp' ? -10 : v ('threshold', -18);
     const over = level - thresh;
     const want = over > 0 ? -over * (1 - 1 / ratio) : 0;
@@ -434,7 +490,7 @@ const frame = (t) =>
             n.leds.forEach ((lamp, i) => { const lit = n.pos >= ladderMarks[i] - 0.25; if (lamp.lit !== lit) { lamp.lit = lit; lamp.el.classList.toggle ('lit', lit); } });
             return;
         }
-        const target = /^gr/.test (n.look) ? grAngle (-n.gr) : vuAngle (n.off ? -60 : Math.max (-40, n.gr));
+        const target = /^gr/.test (n.look) ? grAngle (-n.gr) : n.look === 'db' ? dbAngle (n.gr) : vuAngle (n.off ? -60 : Math.max (-40, n.gr));
         // A real needle has weight: it swings to the reading and settles in about a third of a second.
         const steps = Math.max (1, Math.round (dt / 4)), hStep = dt / steps / 1000, w = 2 * Math.PI * 3.2, z = 0.72;
         for (let i = 0; i < steps; ++i) { n.vel += (w * w * (target - n.pos) - 2 * z * w * n.vel) * hStep; n.pos += n.vel * hStep; }
@@ -454,9 +510,9 @@ document.addEventListener ('visibilitychange', () => { if (! document.hidden) st
 /** A VU meter that follows one block's gain reduction, with a lamp that is lit while the block is on. */
 const meter = (key, block, look, words, rest) =>
 {
-    const m = /^gr/.test (look) ? grFace (look === 'grd') : vuFace (look, words);
+    const m = /^gr/.test (look) ? grFace (look === 'grd') : look === 'db' ? dbFace() : vuFace (look, words);
     const fx = /^fx(\d+)\.(\d+)/.exec (key), ch = /^ch(\d+)\.(\d+)/.exec (key), out = /^out(\d+)\.(\d+)/.exec (key);
-    const n = needles.get (key) || { pos: /^gr/.test (look) ? grAngle (0) : vuAngle (-60), vel: 0, gr: 0, seed: needles.size, off: false };
+    const n = needles.get (key) || { pos: /^gr/.test (look) ? grAngle (0) : look === 'db' ? dbAngle (0) : vuAngle (-60), vel: 0, gr: 0, seed: needles.size, off: false };
     Object.assign (n, { off: !! rest, look, el: m.needle, lamps: undefined, block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : ch ? Number (ch[2]) : out ? Number (out[2]) : -1, channel: ch ? Number (ch[1]) : -1, output: out ? Number (out[1]) : -1, seen: performance.now() });
     m.needle.style.transform = 'rotate(' + n.pos.toFixed (2) + 'deg)';
     needles.set (key, n);
@@ -516,6 +572,10 @@ const BOX = (cls, ...kids) => ({ box: cls, kids });
 const VU = (look, words, more) => Object.assign ({ vu: look, words }, more || {});   // more: { rest: true } for a meter that is only lit (the effect has no reading for it)
 const LADDER = { ladder: true };      // a row of lamps for how far a limiter is turning down (live "olim" for an output's limiter)
 const PWR = (how, text) => ({ power: how, text });
+/** A gain knob printed as the old limiter prints it: how far it is turned down from full, in dB (infinity at the left, 24 at
+    the top, 0 fully up). 'top' is the setting's highest value. */
+const DOWNFROM = (top) => ({ dots: true, taper: [[top - 50, 0], [top - 48, 1 / 8], [top - 36, 2 / 8], [top - 30, 3 / 8], [top - 24, 4 / 8], [top - 18, 5 / 8], [top - 12, 6 / 8], [top - 6, 7 / 8], [top, 1]],
+                             marks: ['\u221e', '48', '36', '30', '24', '18', '12', '6', '0'].map ((t, i) => ({ f: i / 8, t })) });
 const GAUGE = (id, words, marks) => ({ gauge: id, words, marks });
 const X = (cls, text) => ({ deco: cls, text });
 const TITLE = { title: true }, LED = { led: true }, REEL = { reel: true };
@@ -612,8 +672,10 @@ const FACES =
     // ---- the studio units
     // The four compressors (27 Dec 2026, Tom: keep each one's own face; what the original never had sits on a row of knobs
     // under it, "add", so it reads as our addition): Mix and SC HPF on three of them, Attack, Release and Knee on the third.
+    // Its Input and Output are printed as the original's are: how far the knob is turned DOWN from full, infinity at the
+    // left, 24 at the top, 0 fully up (28 Dec 2026). The figure under each knob is still the gain in dB.
     comp: { kind: 'rack', cls: 'f-1176', knob: 'ua', title: 'PEAK LIMITER', sub: 'limiting amplifier', m: { k: 'rack', n: ['input', 'output'], win: 'vu', btns: 4 },
-            lay: [[K ('input', 'L', 'Input', { marks: [-20, -10, 0, 10, 20, 30] }), K ('output', 'L', 'Output', { marks: [-30, -20, -10, 0, 10, 20] }),
+            lay: [[K ('input', 'L', 'Input', DOWNFROM (30)), K ('output', 'L', 'Output', DOWNFROM (20)),
                    COL (K ('attack', 'S', 'Attack', { marks: [1, 3, 5, 7] }), K ('release', 'S', 'Release', { marks: [1, 3, 5, 7] })),
                    K ('ratio', 'S', 'Ratio', { w: 'btns', col: true }),
                    COL (VU ('amber'), TITLE),
@@ -625,19 +687,34 @@ const FACES =
                    K ('reduction', 'L', 'Peak Reduction', { marks: SCALE (100, 10) }),
                    PWR ('bat')]],
             add: [K ('listencut', 'M', 'SC HPF')] },
-    // The channel compressor: the old VCA unit's three knobs with its two threshold lamps, POWER, the METER buttons, the VU.
+    // The channel compressor (28 Dec 2026, now the original inside as well): the 1970s VCA unit's three knobs printed as its
+    // panel prints them. Threshold in volts (.01 to 3: 0 dB here is taken as +18 on its scale), Compression with 4 at the
+    // top and infinity fully up, Output Gain from -20 to +20; its two threshold lamps under the word, POWER, the METER
+    // buttons and its amber meter in decibels, which rests at 0 and swings left by the gain change. Under the face, ours:
+    // Auto (the original's own timing; off is Manual, with the Attack, Release and Knee of before), SC HPF and the Key.
     mixcomp: { kind: 'rack', cls: 'f-vca', knob: 'captop', title: 'COMPRESSOR', sub: 'limiter', m: { k: 'rack', n: ['threshold', 'ratio', 'makeup'], win: 'vu-right' },
-            lay: [[COL (ROW (COL (X ('lamps'), K ('threshold', 'L', 'Threshold')), K ('ratio', 'L', 'Compression'), K ('makeup', 'L', 'Output Gain')),
+            lay: [[COL (ROW (COL (X ('kcap', 'Threshold'), X ('lamps'),
+                                  K ('threshold', 'L', 'Threshold', { cls: 'nocap', dots: true, marks: [['.01', -55.8], ['.03', -46.2], ['.1', -35.8], ['.3', -26.2], ['1', -15.8], ['3', -6.2]].map (([t, db]) => ({ f: (db + 60) / 60, t })) })),
+                             K ('ratio', 'L', 'Compression', { dots: true, taper: [[1, 0], [1.5, 1 / 8], [2, 2 / 8], [3, 3 / 8], [4, 4 / 8], [6, 5 / 8], [10, 6 / 8], [20, 7 / 8], [21, 1]],
+                                 marks: ['1', '1.5', '2', '3', '4', '6', '10', '20', '\u221e'].map ((t, i) => ({ f: i / 8, t })) }),
+                             K ('makeup', 'L', 'Output Gain', { dots: true, taper: [[-20, 0], [0, 0.5], [20, 0.94], [24, 1]], marks: [[-20, 0], [-10, 0.25], [0, 0.5], [10, 0.72], [20, 0.94]].map (([v, f]) => ({ f, t: (v > 0 ? '+' : '') + v })) })),
                         ROW (PWR ('in', 'POWER'), X ('meterbtns'))),
-                   COL (VU ('amber'), TITLE)]],
-            add: [K ('attack', 'M', 'Attack'), K ('release', 'M', 'Release'), K ('knee', 'M', 'Knee'), K ('listencut', 'M', 'SC HPF')] },
-    // The bus compressor's own module has its side chain's high-pass on it, as HPF: it stays on the face under that name.
+                   COL (VU ('db'), TITLE)]],
+            add: [K ('auto', 'M', 'Auto', { w: 'bat', ends: ['Manual', 'Auto'] }),
+                  K ('attack', 'M', 'Attack', { rests: (val) => val ('auto') >= 0.5 }), K ('release', 'M', 'Release', { rests: (val) => val ('auto') >= 0.5 }),
+                  K ('knee', 'M', 'Knee'), K ('listencut', 'M', 'SC HPF')] },
+    // The bus compressor, as the rack module of it is printed (28 Dec 2026, from Tom's photo): Threshold -20 to +20 (its 0 is
+    // 18 dB under full level here), Make Up, Attack .1 to 30 ms, Release .1 .2 .4 .8 1.6 Auto, Ratio 1.5 2 3 4 5 10, and the
+    // module's HPF with its six places. The desk unit's own .3, .6 and 1.2 s releases are kept for mixes saved with them
+    // and drawn only while one is in use. Mix is ours, under the face.
     buscomp: { kind: 'rack', cls: 'f-bus', knob: 'desk', title: 'BUS COMPRESSOR', sub: 'stereo', m: { k: 'rack', n: ['threshold', 'attack', 'ratio'], win: 'vu-left', caps: ['#5b8fd0', '#5b8fd0', '#5b8fd0'] },
             lay: [[COL (TITLE, VU ('grd')),
-                   BOX ('frame', COL (K ('threshold', 'M', 'Threshold', { cap: '#5b8fd0' }), K ('makeup', 'M', 'Make Up', { cap: '#5b8fd0' })),
-                                 COL (K ('attack', 'M', 'Attack ms', { w: 'rot', short: (c) => c.replace (' ms', ''), cap: '#5b8fd0' }),
-                                      K ('release', 'M', 'Release s', { w: 'rot', short: (c) => c.replace (' s', ''), cap: '#5b8fd0' })),
-                                 COL (K ('ratio', 'M', 'Ratio', { w: 'rot', cap: '#5b8fd0' }), K ('listencut', 'M', 'HPF', { cap: '#5b8fd0' }))),
+                   BOX ('frame', COL (K ('threshold', 'M', 'Threshold', { cap: '#5b8fd0', marks: [{ f: 2 / 42, t: '-20' }, { f: 22 / 42, t: '0' }, { f: 1, t: '+20' }] }),
+                                      K ('makeup', 'M', 'Make Up', { cap: '#5b8fd0', marks: [{ f: 0, t: '0' }, { f: 1, t: '+20' }] })),
+                                 COL (K ('attack', 'M', 'Attack', { w: 'rot', sweep: 90, short: (c) => c.replace (' ms', '').replace (/^0\./, '.'), say: (x) => ['0.1', '0.3', '1', '3', '10', '30'][Math.round (x)] + ' ms', cap: '#5b8fd0' }),
+                                      K ('release', 'M', 'Release', { w: 'rot', sweep: 90, order: [0, 5, 1, 6, 2, 7, 3, 8, 4], old: [1, 2, 3], short: (c) => c.replace (' s', '').replace (/^0\./, '.').replace ('Auto', 'AUTO'), cap: '#5b8fd0' })),
+                                 COL (K ('ratio', 'M', 'Ratio', { w: 'rot', sweep: 90, order: [3, 0, 4, 1, 5, 2], cap: '#5b8fd0' }),
+                                      K ('listencut', 'M', 'HPF', { cap: '#5b8fd0', sweep: 90, stops: [20, 30, 60, 105, 125, 185], marks: ['OFF', '30', '60', '105', '125', '185'].map ((t, i) => ({ f: i / 5, t })) }))),
                    PWR ('lit', 'IN')]],
             add: [K ('mix', 'M', 'Mix')] },
     tape: { kind: 'rack', cls: 'f-tape', knob: 'grey', title: 'TAPE MACHINE', sub: 'multichannel recorder', m: { k: 'rack', n: ['drive', 'level'], win: 'reels' },
@@ -1020,7 +1097,7 @@ const buildFace = (key, block, o, type, f) =>
 {
     const P = {};
     type.params.forEach ((p) => { P[p.id] = p; });
-    const val = (id) => block.v[id] !== undefined ? block.v[id] : P[id].def;
+    const val = (id) => block.v[id] !== undefined ? block.v[id] : P[id] ? P[id].def : undefined;
     const watchers = {};
     const set = (id) => (v, done) => { block.v[id] = v; (watchers[id] || []).forEach ((w) => w (v)); o.setParam (id, v); if (done && ! GR.dragging) GR.render(); };
 
@@ -1034,7 +1111,9 @@ const buildFace = (key, block, o, type, f) =>
         const p = P[spec.id];
         if (! p) return null;
         const w = widgetFor (p, spec), opts = { name: spec.n === '' ? ' ' : (spec.n || p.label), size: spec.s || 'M', style: spec.style || f.knob, marks: spec.marks, cls: spec.cls, ends: spec.ends, short: spec.short,
-                                                show: spec.show, col: spec.col, cap: spec.cap, pick: spec.pick, ring: spec.ring };
+                                                show: spec.show, col: spec.col, cap: spec.cap, pick: spec.pick, ring: spec.ring,
+                                                taper: spec.taper, stops: spec.stops, dots: spec.dots, say: spec.say, order: spec.order, old: spec.old, sweep: spec.sweep };
+        if (spec.rests && spec.rests (val)) opts.cls = (opts.cls ? opts.cls + ' ' : '') + 'rests';      // a knob that does nothing as things stand (Attack while Auto is on)
         if (spec.alt && spec.alt.when (val)) { opts.name = spec.alt.n; opts.textOf = spec.alt.text; }
         if (w === 'btns' && p.choices)   return buttons (p, val (p.id), set (p.id), opts);
         if (w === 'rot' && p.choices)    return rotary (p, val (p.id), set (p.id), opts);

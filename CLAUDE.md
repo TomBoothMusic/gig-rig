@@ -543,6 +543,17 @@ starts at once, softer, MutedHits beside it takes a muted hit up to full and a s
 short touch (Tom's choice; the "nothing on a strum, to the last sample" checks run with Early off). **Early off must be the build of
 before, sample for sample.**
 
+**The four compressors, made as the originals** (28 Dec 2026, Tom's ask; `docs/effects.md`, "The four compressors against their originals"; `docs/mixer.md`,
+"The compressors, made as the originals"; **not heard by Tom until he says so**). `mixcomp` has a switch `auto` (on to start): on it is the 1970s VCA unit from
+its specification (an RMS detector of 36.2 ms is its whole timing: 120 dB a second release, the manual's three attack times; hard knee; a trace of second
+harmonic); **off is Manual, the compressor of every build before, to the last sample** (a check). **A `mixcomp` slot read from a file with no `auto` line is
+Manual** (`conform` in `src/Mixer.cpp`), so no saved act, venue or monitor set-up changes its sound; a new strip says `auto=1`, `knee=0` (`freshCompressor`).
+`ratio` runs to 21 (up to 20 the ratio as before, 21 infinity to 1); **with a key it adds no colour.** `buscomp` is the desk unit's circuit (the detector hears
+the mix after the reduction; the ratio switch moves the threshold; attack and release are its resistors on one capacitor; Auto is its two capacitors in a row,
+43 ms and 5 s, paired the other way round from the drawing on purpose). **Choices of `ratio` and `release` are only added at the END** (1.5, 3, 5; 0.2, 0.4, 0.8,
+1.6 s): the face puts them in the unit's order (`order`, `old` on a rotary in `remote/gear.js`). `comp`: **4 to 1 untouched**, the other buttons start later; `la2a`:
+Limit is the 1966 manual's curve. A setting can word its own value (`ParamInfo::say`). Ids: never rename, only add at the end.
+
 **Dynamic EQ, the hall reverb and the studio delay** (18 Dec 2026, Tom's wanted-later list; **not heard by Tom until he says so**; `docs/mixer.md`,
 "Dynamic EQ" and "The fuller reverb and delay"; `docs/effects.md`, "The hall reverb and the studio delay"): each bell of `mixeq` has `bNthr`, `bNrng`,
 `bNatk`, `bNrel`, `bNrat` (Tom: per band, inside the one EQ). **Range 0 is the plain bell, sample for sample, and is where every band starts and every
