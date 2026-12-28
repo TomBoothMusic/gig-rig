@@ -101,6 +101,8 @@ input socket --> chain (effect 1 -> effect 2 -> ...) --> chain level --> Listen 
    not a stomp box: Tom keeps those in the chains, and the spring's word is `"Kept"`, still loaded but not offered). That
    word alone puts it in the **Type** drop-down of the mixer's four effect slots, under that heading (`docs/mixer.md`, "The
    effect slots"). Such an effect must give only its wet sound with `mix` at 100: the mixer's own check then runs on it.
+   A studio modulation unit ends its line with `"Mod"` (the spatial chorus; the pedal chorus was there for a day and is now `"Kept"`): it must also answer the mixer's
+   never-saved text word `send` by passing its input whole, so a send carries its voices alone.
 3. In `CMakeLists.txt`: add `src/effects/<id>/<Name>.cpp` under the effects list.
 4. Build and run the self-test (see the README, "For developers"). Every standard check
    runs on the new effect automatically: no broken numbers on silence, noise, a sweep and
@@ -1181,6 +1183,81 @@ the sound thread, inside one block. So every effect's reset is timed by the stan
 of one block (96 kHz, 64 samples). The delay processor's first reset cleared about 8 MB and took nearly half a block;
 it now clears nothing (every sample written before the reset reads as silence). **A new long delay must not clear
 megabytes in `onReset`.**
+
+## The spatial chorus (28 December 2026)
+
+Tom's ask (27 Dec 2026): a rack chorus for the mixer's effect slots, to put on a song at a time, copied as closely as
+we can from the original. Effect `spatialchorus` (`src/effects/spatialchorus/`) is the studio rack chorus of 1979 with
+four push buttons and no knobs. It is in a mixer slot's Type list under **Mod** and in Add effect for the chains.
+**Not heard by Tom until he says so.** No maker's name or model number is in the repository: Tom's `Gear names.txt`
+names it on his screens.
+
+Built from the unit's own service notes (the circuit diagram, read part by part, and the adjustment table), with the
+manual of its best-known plug-in copy as a second opinion. The links are in the project's memory, not here, because
+their addresses hold the maker's name.
+
+**How the unit works, and so how this does.** Two short delays on analog delay chips, one for each side. A slow
+triangle sweeps one delay longer while it sweeps the other shorter, so the two sides drift against each other. That is
+why it widens a sound without the wobble of an ordinary chorus.
+
+| Dimension Mode | Delay sweep | One sweep takes | The cross-mix (below) |
+|---|---|---|---|
+| **1** | 8 to 12 ms | 4 s | 0.31 |
+| **2** | 5 to 10 ms | 4 s | 0.31 |
+| **3** | 6 to 9 ms | 2 s | 0.31 |
+| **4** | 6 to 9 ms | 2 s | 0.99 |
+| **1+4**, **2+4** | as 1, as 2 | 4 s | 0.99 |
+
+The sweep moves the chip's clock, not the delay, so the delay spends longer near its long end (the sum in
+`SpatialChorus::delayAt`), as on the unit.
+
+**The output mix**, from the diagram's resistors. Each side plays the dry sound, the OTHER side's delay whole, and its
+OWN delay upside down with its lows taken out (482 Hz), at the cross-mix level in the table. So in mode 4, above about
+500 Hz, the two delays all but cancel when the sides are added (a mono speaker hears almost only the dry sound) and
+double when they are heard apart: wide in stereo, clean in mono. The dry sound gets a little bass back (+1.7 dB at
+the bottom) and the whole output is 3.25 dB down with the effect on, so on and off are about as loud.
+
+**The noise reducer round each chip** is copied too, because it shapes the sound: the lows are turned down going in
+and back up coming out, a compressor halves the dynamic range before the chip and an expander doubles it after, both
+with a 2.2 ms ear, and steep filters hold the delayed sound to about 9 kHz.
+
+**The controls.** On the face, as on the unit: **Bypass** (the effect's on and off), **Dimension Mode** (OFF, 1, 2,
+3, 4: OFF is also the effect's on and off; a touch on 4 while 1 or 2 is in pushes it in beside that one, a second
+touch leaves 4 alone), the red effect lamp, and **Output Level** (ten lamps, +5 to -30). The Remote socket and the
+Power switch are drawn and do nothing. On the plain strip under the face, ours: **Mix** (100 is the unit's own
+balance) and **Width** (10 is the unit's own stereo, 0 the two sides as one).
+
+**In a mixer slot and in a chain.** A chain is one signal, so in a chain it is heard as its two sides added together
+(still a gentle chorus in modes 1 to 3; mode 4 is nearly the dry sound there, as on the unit in mono). Only a mixer
+slot plays it wide. There the mixer tells it, with the never-saved text word `send`, to pass its input whole, so the
+send carries the delays alone at the level they have beside a dry sound at full level. **Every effect whose registry
+word is "Mod" must answer `send`** (`Mixer.cpp` sets it by the word, and on the pedal chorus by its id, now that its word is "Kept").
+
+**Guesses, for Tom's ears or a real unit to settle:**
+
+- The last filter after each chip: one of its stages could not be read off the diagram. It is taken as flat to 8 kHz,
+  1.6 dB down at 9 kHz and 17 dB down at 12 kHz (before the expander doubles that).
+- How loud the chip runs inside the noise reducer (how soon it saturates). Taken so an ordinary level is clean (third
+  harmonic about 80 dB under a 1 kHz note) and only a very hot one thickens.
+- 1+4 and 2+4 are taken as that mode's sweep with button 4's cross-mix. 3+4 is left out, because nothing we found
+  says it differs from 4 alone; it can be added at the end of the list later.
+- Which side takes which delay, and the unit's INPUT MODE switch on the back (taken as MONO: one signal in).
+- No hiss is added. The real unit has a little.
+- On a send the dry sound's bass lift is left out (a send has no dry path).
+- The level lamps' unmarked steps are taken as +3, -3, -6, -13 and -16, and 0 dB as a peak of a quarter of full scale.
+
+**Its own checks** (`SpatialChorusChecks.cpp`, 14): every mode's sweep timed on each side with noise bursts (its ends
+within 0.3 ms of the table, its period, and the two sides opposite at every moment); button 4 against button 3 by the
+resistors' sums; the dry sound's level and bass lift; a send carrying the delays alone and Mix 0 untouched; the noise
+reducer leaving the level alone over 40 dB, its distortion and its top end; Width (0 makes no side signal, and the two
+sides together are the same to the last sample at any Width); a change of mode with no click; the meter; and a
+strummed guitar. About 0.8% of a block at 96 kHz.
+
+Ids `mode`, `mix`, `width`: never rename. The modes only add at the end.
+
+**The footswitch pictures' store was full**, so two older pictures were thinned to make room for this one: the plain
+analog delay's sparkle (11 flecks, was 12) and the plain studio delay's faders (four, was six). The store is again at
+exactly half the controller's room (1536 of 3072 shapes): the next new picture needs the same.
 
 ## Split and Join: a DI side and an amp side (27 December 2026)
 

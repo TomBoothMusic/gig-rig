@@ -1146,9 +1146,11 @@ void Mixer::pushFx (int f, bool first)
 
     // A chorus keeps part of the dry sound in a chain; as a mixer effect it is told to pass its input whole, so the send
     // carries only its voices (27 Dec 2026). The word is never saved: the chorus does not list it among its text keys.
+    // Since 28 Dec 2026 every effect under Mod is told so (the studio rack chorus): a new one there must answer the same
+    // word. The pedal chorus is told too: it was under Mod for a day, and an act saved with it in a slot must sound as it did.
     auto run = effectNow (f);
     for (auto& slot : run.slots)
-        if (slot.type == "chorus")
+        if (mixerFxGroup (slot.type) == "Mod" || slot.type == "chorus")
             slot.setText ("send", "1");
 
     if (first)  a.chain.setModel (run);
