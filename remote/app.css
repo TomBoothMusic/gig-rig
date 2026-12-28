@@ -2980,6 +2980,42 @@ button.lane-tag { min-height: 0; }
 .ms-band b { display: block; font-size: 12px; }
 .ms-band small { display: block; font-size: 11px; color: #9aa3ad; }
 
+/* ---- Tune vocal (28 Dec 2026, remote/tune.js; docs/vocal-tune.md): the pitch picture over the transport, then the key, the knobs, the
+        three stages and Keep. Looks only. */
+
+
+
+.tv-picwrap { position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #121418; }
+.tv-pic { display: block; width: 100%; height: clamp(150px, 34vh, 300px); touch-action: none; cursor: crosshair; }
+.tv-transport { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+.tv-transport .btn.big.on { background: var(--page); border-color: var(--page); color: #14110a; }
+.tv-ab { min-width: 130px; font-weight: 800; letter-spacing: .06em; background: color-mix(in srgb, var(--page) 80%, var(--panel2)); color: #14110a; border-color: var(--page); }
+.tv-ab.orig { background: var(--panel2); color: var(--fg); border-color: var(--line); }
+.tv-time { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 92px; }
+.tv-transport .chips { margin-left: auto; }
+.tv-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.tv-row label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.tv-found { color: var(--muted); }
+.tv-knobs { display: flex; align-items: flex-start; justify-content: space-around; gap: 8px; flex-wrap: wrap; }
+.tv-gate { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 96px; }
+.tv-gate-auto { min-height: 84px; display: grid; place-items: center; color: var(--muted); font-size: 13px; text-align: center; }
+.tv-stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.tv-stage { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
+.tv-stage.off { opacity: .5; }
+.tv-stage-name { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 70px; }
+.tv-stage-name small { color: var(--muted); }
+html.work-full .tv-pic { height: clamp(150px, 30vh, 260px); }
+.tv-time { display: flex; flex-direction: column; } .tv-time b { font-weight: 600; color: var(--fg); } .tv-time small { font-size: 12px; }
+.page-head select { max-width: 300px; }
+.tv-panels { margin: 2px 0 8px; } .tv-panels .chip.tv-stale { font-style: italic; }
+.tv-card { min-height: 128px; }
+.tv-find { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.tv-gate-auto { display: flex; flex-direction: column; gap: 4px; } .tv-gate-auto b { font-size: 11px; letter-spacing: .08em; color: var(--fg); }
+@media (min-width: 900px) and (max-height: 720px) { .tv-pic { height: 170px; } .tv-transport { margin: 6px 0; } .tv-card { padding-top: 6px; padding-bottom: 6px; } }
+.tv-knobs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-items: center; align-items: start; }
+section.card.tv-row.tv-card { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-around; gap: 14px; }
+.tv-stage .gk { flex: 1 1 0; min-width: 0; }
+@media (max-width: 600px) { .tv-knobs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* The Remix and Remaster windows (28 Dec 2026, Tom): the whole screen, with the player bar; Exit is the way out. */
 html.work-full #app { grid-template: "banner" auto "main" 1fr "bar" auto / minmax(0, 1fr); }
 html.work-full .top, html.work-full .tabs { display: none; }

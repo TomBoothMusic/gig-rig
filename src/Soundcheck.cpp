@@ -1,5 +1,6 @@
 #include "RtWatch.h"
 #include "Soundcheck.h"
+#include "tune/TuneSession.h"
 
 namespace gigrig
 {
@@ -22,6 +23,16 @@ Soundcheck::~Soundcheck()
 }
 
 std::vector<Soundcheck::Source> Soundcheck::sourcesIn (const juce::File& folder)
+{
+    // A vocal tuned on the Tune vocal page (docs/vocal-tune.md) plays its tuned copy, same length, same socket, so every
+    // loop of it is built again from the tuned voice. Nothing in the list, or the list says raw: the raw file, as ever.
+    auto found = rawSourcesIn (folder);
+    for (auto& s : found)
+        s.file = VocalTuning::fileToPlay (folder, s.file);
+    return found;
+}
+
+std::vector<Soundcheck::Source> Soundcheck::rawSourcesIn (const juce::File& folder)
 {
     std::vector<Source> found;
     juce::StringArray lines;

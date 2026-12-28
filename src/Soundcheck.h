@@ -47,8 +47,11 @@ public:
     //==============================================================================
     // Message thread.
 
-    /** The raw files of a recording and the sockets they came from (empty: it cannot be played). */
+    /** The files a soundcheck plays and the sockets they go to (empty: it cannot be played): each socket's raw file, or
+        its tuned copy where the Tune vocal page's list says so (VocalTuning::fileToPlay, 28 Dec 2026). */
     static std::vector<Source> sourcesIn (const juce::File& recordingFolder);
+    /** The raw files of a recording and the sockets they came from, as its "soundcheck:" lines name them. */
+    static std::vector<Source> rawSourcesIn (const juce::File& recordingFolder);
 
     /** The interface (re)opened. Stops anything playing. */
     void prepare (double sampleRate, int maxBlock);

@@ -14,3 +14,4 @@ fast/
 # Python's compiled copies of the scripts (made when a script is run or checked; never commit them)
 __pycache__/
 *.pyc
+tools/vocal_tune/vt

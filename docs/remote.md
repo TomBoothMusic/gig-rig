@@ -991,6 +991,21 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `stomp.hit` | `strength` (1 to 127): the TAP pad plays one kick |
 | `stomp.save`, `stomp.load` | `name`: saves the stomp as it is now as a Stomp preset, or loads one. Save is refused in gig mode |
 | `stomp.song` | `name` (a Stomp preset, or empty), `default`: writes `stomp =` in the loaded song (or Default sounds) and loads it. Refused in gig mode |
+| `tune.list` | `name` (a recording): answers in `answer` the recording's raw files (`file`, `socket`, `tuned`: its tuned copy is in use). `docs/vocal-tune.md` |
+| `tune.open` | `name`, `file` (one of those raw files, never a path): opens it on the Tune vocal page; the song's pitch is read in the background (state `tune.busy`, live `tune.prog`). A file that cannot be opened leaves the open one as it was |
+| `tune.here` | The page is still open (once a second; without it the player stops after 3 s) |
+| `tune.close` | Closes the page's vocal |
+| `tune.song` | `i`: the recording's song to work on (state `tune.songs`) |
+| `tune.set` | `key` (`key`, `scale`, `ref`, `amount`, `speed`, `tol`, `reach`, `gate` (a number or `auto`), `s1on`/`s1ms`/`s1am` to `s3...`) and `value`: the song's settings; the song is sung again |
+| `tune.find` | Sets Key, Scale and Ref from what was sung (state `tune.found`) |
+| `tune.play`, `tune.stop` | `from` (seconds into the song): the vocal alone on OUT 1 and 2. Play is refused while recording, soundchecking, capturing or on a CQ |
+| `tune.orig` | `on`: hear the raw vocal in place of the tuned one |
+| `tune.loop` | `from`, `to` (seconds; both 0 clears): play that stretch round and round |
+| `tune.level` | `db`: the player's level |
+| `tune.lines` | `from`, `to`, `n`: answers `sung`, `tuned` (MIDI notes, 0 where unvoiced) and `held` for the picture |
+| `tune.keep` | Writes the song into `<raw name> tuned.wav` (made the first time as a copy of the raw file); the raw file is never written |
+| `tune.back` | Copies the song's raw sound back into the tuned copy |
+| `tune.use` | `tuned`: the soundcheck plays the tuned copy (true) or the raw file (false) in that socket |
 | `rig.off` | `sure` (must be true): shuts the rig computer down (above, "Shut down"). Refused while recording and on any computer but the Linux rig |
 | `break.play` | `name` (a mix from the state's `breakMusic.mixes`; left out = the last one), `fromStart` |
 | `break.stop`, `break.up`, `break.down` | |

@@ -507,6 +507,10 @@ the recording mix and outputs; design to be worked through with him), and **chai
 everything after PR 303** (the compressors, EQs, steel plate, stereo chains and loops); the model is his to pick.
 Effect presets: Tom tinkers himself and asks Claude to save them live on the W1.
 
+**Tune vocal** (28 Dec 2026, `docs/vocal-tune.md`): subtle pitch correction of a recording's raw vocal before a remix, its
+own page, the soundcheck playing the tuned copy. Tom judged the method on his own takes through a listening page; not tried
+on the rig. Its button on a recording's page waits for the Remix window's pull request (325) to merge.
+
 **Owed by Tom, all on the run sheet** (his ticks and notes live in the page's own store, collection `results`, one entry
 per step id: read them there). Since the sheet's tidy of 28 Dec its PACK lists only open steps, in seven groups by the
 gear each needs. **New this week, none tried:** `board-look`, `fx-bank-2`, `rec-mix-stereo`, `classic-reverb`,

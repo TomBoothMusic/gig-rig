@@ -2334,7 +2334,7 @@ GR.screens.record = (root) =>
     const go = (to) => { GR.ui.recPage = to; GR.render(); };
     // The Remix and Remaster windows take the whole screen (Tom, 28 Dec 2026: no need to go into other menus, and it tells them
     // apart from the live pages); Exit is their way out, and leaving the Record screen any other way ends it too (workFullOff).
-    const full = !! (page && (page.kind === 'remix' || page.kind === 'remaster'));
+    const full = !! (page && (page.kind === 'remix' || page.kind === 'remaster' || page.kind === 'tune'));
     document.documentElement.classList.toggle ('work-full', full);
     // Record's own pages are buttons and switches only: no scroll strip (Tom, 21 Dec 2026). The recording mix has faders and keeps it.
     if (! (page && (page.kind === 'mix' || page.kind === 'remix' || page.kind === 'remaster'))) root.classList.add ('strip-none');
@@ -2522,6 +2522,13 @@ GR.screens.record = (root) =>
         GR.onLive ({ check: liveCheck, copy: liveCopy });
     };
 
+    // Tune vocal (28 Dec 2026, remote/tune.js, docs/vocal-tune.md): a raw vocal of this recording tuned before a remix, full screen.
+    if (page && page.kind === 'tune')
+    {
+        GR.tunePage (root, page, () => go ({ kind: 'rec1', name: page.name }));
+        return;
+    }
+
     if (page && page.kind === 'rec1' && recs.list.some ((x) => x.name === page.name))
     {
         const x = recs.list.find ((y) => y.name === page.name);
@@ -2552,6 +2559,9 @@ GR.screens.record = (root) =>
                             : GR.send ({ op: 'master.open', name: x.name }).then ((r) => { if (r && r.ok) go ({ kind: 'remaster' }); }) },
                     h ('b', { text: liveMaster.on && liveMaster.name === x.name ? 'Close master' : 'Master again' }),
                     h ('small', { text: x.pre ? 'Rec mix through the mastering chain. Scrub, loop, Rec.' : 'No pre-master file.' })),
+                // Tune vocal (28 Dec 2026): a raw vocal tuned gently in three stages; a remix then plays the tuned file.
+                h ('button', { class: 'choice', disabled: ! (x.check > 0) || playing || !! liveMaster.on, onclick: () => go ({ kind: 'tune', name: x.name }) },
+                    h ('b', { text: 'Tune vocal' }), h ('small', { text: x.check > 0 ? 'Pick a raw vocal, a key and three stages.' : 'No raw files.' })),
                 h ('button', { class: 'choice' + (stems ? ' on' : ''), 'aria-pressed': stems ? 'true' : 'false', disabled: ! (x.check > 0), onclick: () => { GR.ui.recStems = ! stems; GR.render(); } },
                     h ('b', { text: stems ? 'Stems: on' : 'Stems: off' }), h ('small', { text: 'Soundcheck Rec adds a file per channel.' })),
                 h ('button', { class: 'choice' + (x.kept ? ' on' : ''), 'aria-pressed': x.kept ? 'true' : 'false', onclick: () => order ({ op: 'recs.keep', name: x.name, on: ! x.kept }) },

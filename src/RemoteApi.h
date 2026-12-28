@@ -148,6 +148,8 @@ private:
     juce::String doBreak (const juce::String& op, const juce::var& c, juce::var& answer);
     juce::var pagesJson();
     juce::var stompJson();
+    juce::var tuneJson();
+    juce::String doTune (const juce::String& op, const juce::var& c, juce::var& answer);
     juce::String doStomp (const juce::String& op, const juce::var& c, juce::var& answer);
     StompSound* stompSound = nullptr;
     juce::var expressionJson (bool live);

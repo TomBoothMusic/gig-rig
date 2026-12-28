@@ -109,6 +109,7 @@ juce_add_binary_data(GigRigData SOURCES
     remote/gear.js
     remote/boardcheck.js
     remote/book.js
+    remote/tune.js
     remote/demo-data.js
     # The tablet app (docs/tablet-app.md): its description, its helper and its icon.
     remote/manifest.webmanifest
@@ -195,6 +196,9 @@ target_sources(GigRig PRIVATE
     src/RecoverySelfTest.cpp
     src/GigMode.cpp
     src/Soundcheck.cpp
+    src/tune/VocalTune.cpp
+    src/tune/TuneSession.cpp
+    src/tune/TuneSelfTest.cpp
     src/MasterPlayer.cpp
     src/SoundcheckDeck.cpp
     src/MixMoves.cpp

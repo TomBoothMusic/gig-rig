@@ -699,6 +699,12 @@ GR.makeDemoRig = (data) =>
             if (checkPos (t) >= end) { vsc.from = vsc.songs[m].t; vsc.since = t; }
         }
         if (vsc.on) vsc.at = checkPos (t);
+        if (tv.open)
+        {
+            if (tv.p && ! (tv.lb > tv.la) && tvPos() >= tvLen()) { tv.p = false; tv.from = tvLen(); }
+            live.tune = { p: tv.p, pos: Math.round (tvPos() * 100) / 100, orig: tv.orig, la: tv.la, lb: tv.lb, lvl: tv.lvl, prog: now() > tv.settled ? 1 : 0.5 };
+            if (now() > tv.settled && tv.settled > 0) { tv.settled = 0; tvTouch(); }
+        }
         // A soundcheck's Rec stops at the end of its song (or of the recording): the new recording waits for Keep or Discard.
         if (vsc.on && vsc.rec && vsc.at >= vsc.recTo - 0.05)
         {
@@ -1073,6 +1079,84 @@ GR.makeDemoRig = (data) =>
         return b;
     };
 
+    // ---------------------------------------------------------------- the pretend Tune vocal page (28 Dec 2026, docs/vocal-tune.md)
+    // A made-up voice (no real singing in the demo): the pitch lines are drawn from a made-up melody, a little off its notes,
+    // and Tuned / Original, the loop and Keep only pretend. The real work is src/tune/, checked by part `tune`.
+    const tv = { open: false, song: 0, keep: [false, false, false], use: 'raw', has: false, p: false, from: 0, since: 0, orig: false, la: 0, lb: 0, lvl: 0, settled: 0 };
+    const tvSongs = [{ name: 'Made-up song 1', from: 12.4, to: 214.0 }, { name: 'Made-up song 2', from: 214.0, to: 431.5 }, { name: 'Made-up song 3', from: 431.5, to: 655.0 }];
+    const tvKeys = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+    const tvSet = () => ({ key: [7, 2, 9][tv.song], scale: 0, ref: 0, amount: 100, speed: 100, tol: 0, reach: 60, gate: 'auto',
+                           stages: [{ on: true, ms: 420, amt: 35 }, { on: true, ms: 220, amt: 45 }, { on: true, ms: 110, amt: 55 }] });
+    let tvSettings = [tvSet()];
+    const tvLen = () => tvSongs[tv.song].to - tvSongs[tv.song].from;
+    const tvPos = () => tv.p ? (() => { let x = tv.from + (now() - tv.since) / 1000; if (tv.lb > tv.la && x >= tv.lb) x = tv.la + (x - tv.la) % (tv.lb - tv.la); return Math.min (x, tvLen()); })() : tv.from;
+    const tvState = () =>
+    {
+        const keys = { open: false, keys: tvKeys, scales: ['Major', 'Minor', 'Chromatic'] };
+        if (! tv.open) return keys;
+        const set = tvSettings[tv.song] || (tvSettings[tv.song] = tvSet());
+        const ready = now() > tv.settled;
+        return Object.assign (keys, { open: true, rec: tv.rec, file: tv.file, socket: 6, song: tv.song, use: tv.use, hasTuned: tv.has, busy: ready ? '' : 'finding the pitch', ready,
+            error: '', len: Math.round (tvLen() * 10) / 10, keptNow: tv.keep[tv.song], notes: 142, held: 9, gate: -52, offBefore: 17.8, offAfter: Math.round (17.8 * (1 - 0.82 * set.amount / 100) * 10) / 10, why: '',
+            songs: tvSongs.map ((x, i) => Object.assign ({ kept: tv.keep[i] }, x)), set, found: { key: [7, 2, 9][tv.song], scale: 0, ref: 3, sure: 71 } });
+    };
+    const tvLines = (from, to, n) =>
+    {
+        const set = tvSettings[tv.song] || tvSet(), sung = [], tuned = [], held = [];
+        const scale = [0, 2, 4, 5, 7, 9, 11].map ((x) => x + set.key);
+        const k = (1 - 0.82 * set.amount / 100);
+        for (let i = 0; i < n; ++i)
+        {
+            const t = from + (to - from) * (i + 0.5) / n, note = Math.floor (t / 0.7), phase = (t / 0.7) % 1;
+            if (phase > 0.82 || Math.sin (note * 1.7) > 0.93) { sung.push (0); tuned.push (0); held.push (0); continue; }
+            const step = Math.round (3 * Math.sin (note * 0.9) + 2 * Math.sin (note * 0.37)), deg = ((step % 7) + 7) % 7;
+            const centre = 60 + scale[deg] + 12 * Math.floor (step / 7) - 12 * (scale[deg] >= 12 ? 1 : 0);
+            const off = 0.28 * Math.sin (note * 2.3), vib = phase > 0.35 ? 0.15 * Math.sin (t * 2 * Math.PI * 5.5) : 0;
+            sung.push (Math.round ((centre + off + vib) * 100) / 100);
+            tuned.push (Math.round ((centre + off * k + vib * 0.9) * 100) / 100);
+            held.push (note % 23 === 5 ? 1 : 0);
+        }
+        return { sung, tuned, held };
+    };
+    const tvTouch = () => { st().tune = tvState(); touch(); };
+    const tuneCommand = (c) =>
+    {
+        const a = (x) => ({ ok: true, note: '', answer: x });
+        switch (c.op)
+        {
+            case 'tune.list':  return a ([{ file: '01 Vocal (raw for soundcheck).wav', socket: 6, tuned: tv.has && tv.use === 'tuned' }, { file: '02 Acoustic (raw for soundcheck).wav', socket: 7, tuned: false }]);
+            case 'tune.open':  Object.assign (tv, { open: true, rec: c.name, file: c.file, song: 0, p: false, from: 0, la: 0, lb: 0, settled: now() + 1500 }); tvTouch(); return ok();
+            case 'tune.here':  return ok();
+        }
+        if (! tv.open) return fail ('No vocal is open on the Tune vocal page.');
+        const set = tvSettings[tv.song] || (tvSettings[tv.song] = tvSet());
+        switch (c.op)
+        {
+            case 'tune.close': tv.open = false; tv.p = false; tvTouch(); return ok();
+            case 'tune.song':  if (! (c.i >= 0 && c.i < tvSongs.length)) return fail ('There is no such song.'); Object.assign (tv, { song: c.i, p: false, from: 0, la: 0, lb: 0, settled: now() + 1500 }); tvTouch(); return ok();
+            case 'tune.find':  set.key = [7, 2, 9][tv.song]; set.scale = 0; set.ref = 3; tvTouch(); return ok();
+            case 'tune.keep':  tv.keep[tv.song] = true; if (! tv.has) { tv.has = true; tv.use = 'tuned'; } tvTouch(); return ok();
+            case 'tune.back':  tv.keep[tv.song] = false; tvTouch(); return ok();
+            case 'tune.use':   if (! tv.has) return fail ('Nothing has been kept yet, so there is no tuned file to play.'); tv.use = c.tuned ? 'tuned' : 'raw'; tvTouch(); return ok();
+            case 'tune.play':  Object.assign (tv, { p: true, from: Math.max (0, Number (c.from) || 0), since: now() }); return ok();
+            case 'tune.stop':  Object.assign (tv, { from: tvPos(), p: false }); return ok();
+            case 'tune.orig':  tv.orig = !! c.on; return ok();
+            case 'tune.loop':  { const f = Number (c.from) || 0, t = Number (c.to) || 0; if (t > f + 0.05) { tv.la = f; tv.lb = t; } else { tv.la = tv.lb = 0; } return ok(); }
+            case 'tune.level': tv.lvl = Number (c.db) || 0; return ok();
+            case 'tune.lines': return a (tvLines (Number (c.from) || 0, Number (c.to) || tvLen(), Math.min (4000, Number (c.n) || 400)));
+            case 'tune.set':
+            {
+                const key = String (c.key || ''), v = c.value;
+                if (/^s[123](on|ms|am)$/.test (key)) { const g = set.stages[Number (key[1]) - 1]; if (key.endsWith ('on')) g.on = !! v; else if (key.endsWith ('ms')) g.ms = Number (v); else g.amt = Number (v); }
+                else if (['key', 'scale', 'ref', 'amount', 'speed', 'tol', 'reach'].includes (key)) set[key] = Number (v);
+                else if (key === 'gate') set.gate = v === 'auto' ? 'auto' : Number (v);
+                else return fail ('Unknown setting: ' + key);
+                tvTouch(); return ok();
+            }
+        }
+        return fail ('Unknown order: ' + c.op);
+    };
+
     const bringCommand = (c) =>
     {
         const t = now(), s = Number (c.stage), i = Number (c.i);
@@ -1322,6 +1406,7 @@ GR.makeDemoRig = (data) =>
         if (op === 'feet.pick')         { feet.pickUntil = c.on ? now() + 3000 : 0; return ok(); }
         if (op.startsWith ('book.'))    return bookCommand (c);         // the pretend songbook
         if (op.startsWith ('bring.'))   return bringCommand (c);        // the Board check: nothing else on the pretend rig changes
+        if (op.startsWith ('tune.'))    return tuneCommand (c);         // the Tune vocal page: a made-up voice
         if (op === 'pedal')             { pedal (c.sw, !! c.down); return ok(); }
 
         commands++;
