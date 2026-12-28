@@ -516,6 +516,14 @@ shows. It has a new switch under the face, **Auto**:
 - **Auto release** is the circuit's two-stage one: a short peak (a snare, a stomp) is let go in a few
   hundredths of a second, so it leaves no hole, while what a long loud passage has built up is let go over
   about five seconds, so the mix does not pump. This is the Auto on the Wing's version of this compressor.
+- **Auto Make Up** (Tom, 28 Dec 2026: "may be useful but usually off") is a switch of ours under the face,
+  **off to start**. On, the rig gives back what the loud parts of the mix have lost on average over the last
+  few seconds, so the mix stays about as loud as it went in while you turn Threshold and Ratio, whatever level
+  the mix runs at. It only counts while the mix is near or over the threshold, so it stands still through a
+  quiet passage and between songs (nothing creeps up in a silence). After a turn of a knob most of it is back
+  within a second and it then settles over about four. **Make Up** is added on top of it. The meter still
+  shows only how far the compressor is turning down. Off, it is not there at all (a check). It is saved with
+  the mix like every other setting (`automakeup`).
 - **The face is the rack module's** (Tom's photo): Threshold -20 to +20 (0 there is 18 dB under full level),
   Ratio 1.5, 2, 3, 4, 5, 10, Release .1, .2, .4, .8, 1.6, Auto, and **HPF** with the module's six places (Off,
   30, 60, 105, 125, 185 Hz). The desk unit's own .3, .6 and 1.2 s releases are still there for mixes saved with

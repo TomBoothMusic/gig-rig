@@ -124,6 +124,7 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **∞, 48, 36 ... 0** round the 1176 style's Input and Output | As the original prints them: how many dB the knob is turned down from full. The figure under the knob is the gain. |
 | **HPF** on the Bus comp, **Off, 30, 60, 105, 125, 185** | Its SC HPF under the rack module's own name, with the module's six places in Hz. |
 | **AUTO** on the Bus comp's Release | The original's two-stage release: a short peak is let go at once, a long loud passage over about five seconds. |
+| **Auto Make Up** on the Bus comp | Ours, under the face, off to start. On, the rig gives back what the loud parts of the mix lose, so the mix stays as loud while Threshold and Ratio are turned. Make Up is added on top. |
 | **Meter: Input, Output, Gain Change** | The channel compressor's meter buttons as its panel has them. Ours always shows the gain change, so that one stays pressed. |
 | **Attack ms**, **Release s** | The bus compressor's stepped switches, in milliseconds and seconds. |
 | **LF**, **HF** | The Channel EQ's low and high bands. |
