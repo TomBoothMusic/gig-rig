@@ -497,6 +497,12 @@ shows. It has a new switch under the face, **Auto**:
   Manual on every channel and output, so every mix sounds as it did. A channel or output that is new, or that
   you switch to Auto, is the original. To try it on an existing act: open the channel, **Comp**, flick **Auto**
   on, set the knee to 0, and save the act.
+- **Moving every act over at once** (Tom, 28 Dec 2026: "Auto as a baseline setting? Sure we will try it"):
+  `python3 tools/acts_to_auto.py ~/Documents/GigRig/Mixer/Acts` lists what it would do, and with `--go` it sets
+  every channel's compressor in every act to Auto (knee 0, threshold 4 dB lower so it squeezes about as much as
+  before), leaving a channel with a Key on Manual and the outputs' compressors alone. A copy of every act as it
+  was is kept in the folder `Before Auto` beside the acts, and `--undo` puts them back. Load the act again
+  afterwards, because the act in use is in the rig's memory and not in its file.
 - **The Key and SC HPF work on both.** With a key, Manual is usually the one to use: ducking a bass under the
   stomp wants a 1 ms attack, and the original's own timing is slower than that. With a key the compressor adds
   no colour (it is only a gain then).
