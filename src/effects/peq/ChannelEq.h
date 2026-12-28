@@ -22,6 +22,7 @@ class ChannelEq final : public Effect
 public:
     ChannelEq();
     std::string typeId() const override     { return "peq"; }
+    SideRule sideRule() const noexcept override { return SideRule::rides; }     // Effect.h: a side signal from an earlier stereo effect in the chain
 
 private:
     void onPrepare (double rate, int maxBlock) override;

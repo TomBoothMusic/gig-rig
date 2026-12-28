@@ -1228,8 +1228,9 @@ Power switch are drawn and do nothing. On the plain strip under the face, ours: 
 balance) and **Width** (10 is the unit's own stereo, 0 the two sides as one).
 
 **In a mixer slot and in a chain.** A chain is one signal, so in a chain it is heard as its two sides added together
-(still a gentle chorus in modes 1 to 3; mode 4 is nearly the dry sound there, as on the unit in mono). Only a mixer
-slot plays it wide. There the mixer tells it, with the never-saved text word `send`, to pass its input whole, so the
+(still a gentle chorus in modes 1 to 3; mode 4 is nearly the dry sound there, as on the unit in mono), and since
+"Stereo from a chain" (below) its stereo part reaches whatever plays left and right. A mixer slot plays it wide
+too. There the mixer tells it, with the never-saved text word `send`, to pass its input whole, so the
 send carries the delays alone at the level they have beside a dry sound at full level. **Every effect whose registry
 word is "Mod" must answer `send`** (`Mixer.cpp` sets it by the word, and on the pedal chorus by its id, now that its word is "Kept").
 
@@ -1258,6 +1259,66 @@ Ids `mode`, `mix`, `width`: never rename. The modes only add at the end.
 **The footswitch pictures' store was full**, so two older pictures were thinned to make room for this one: the plain
 analog delay's sparkle (11 flecks, was 12) and the plain studio delay's faders (four, was six). The store is again at
 exactly half the controller's room (1536 of 3072 shapes): the next new picture needs the same.
+
+## Stereo from a chain (28 December 2026)
+
+Tom, 28 Dec 2026, after hearing the rack chorus: he wanted it on a footswitch like any pedal, and still in stereo in
+his recordings. His pick of three ways: **the pedal sits in the chain, and its stereo part travels unseen.** The same
+day he asked that every stereo effect get the same road ("basically all of them have a place"), so it is built for
+all of them. **Not heard by Tom until he says so.**
+
+**What it does, in plain words.** A chain is still one signal. The room on one speaker, a wedge, a fill, the looper,
+the mixer's reverbs and delays and a direct out hear a chain exactly as they always did, to the last sample. But a
+stereo effect in a chain (the spatial chorus, the classic digital reverb, the plate, room and hall, and every delay
+with a Width or a Pan, with its **Width** up) now also hands on its stereo part, and that part reaches everything
+that plays left and right: **a main mix on Out 1 + 2 with Stereo on, the recording mix (always, even with the main
+mix mono), stereo monitors and the in-ears.** Nothing shows on any screen and nothing is to be set: put the effect in
+the chain, give it a footswitch on the Switches screen (**FX on/off**), and turn its Width up.
+
+**A loop is still one signal** (step two, not built: loops recorded in stereo). A loop recorded with the chorus on
+keeps the chorus as the room hears it; only the live playing is wide (a check).
+
+**The report says when it is at work.** Under a chain's line in the Effects part of the report (Copy report), a line
+starting `Stereo:` says for how many seconds since the start that chain has handed the mixer a stereo part. No such
+line means no stereo part ever left that chain: the effect's Width is at 0, the effect is off, or something after it
+in the chain ended it (the table below).
+
+**What comes after the stereo effect in the chain decides how far the stereo part gets:**
+
+| After it | What happens to the stereo part |
+| --- | --- |
+| An EQ (`eq`, `peq`), a volume pedal, a tremolo | It goes through them as the sound does: left and right come out as if each had gone through alone. |
+| A compressor or a gate (`comp`, `la2a`, `gate`) | It is turned up and down with the sound. The compressor listens to the chain's own sound only, so that is squeezed exactly as before. |
+| A delay or a reverb | It goes round untouched. The echo or the tail is added to the one signal (unless that effect is stereo too, with its own Width). |
+| An amp, a drive, a fuzz, a pitch effect, another modulation, a Split | It ends there: the chain is one signal from that point, as before. |
+
+So a stereo effect belongs **after the amp**, where a studio would put it. Before the amp it is mono, as a stereo
+pedal plugged into one amp is.
+
+**For a developer.** `fx::Chain` always could collect a side signal (`setSide`: half of left minus right; the chain's
+own sound is the sum). What is new:
+
+- `Effect::SideRule` (`ends`, `passes`, `rides`, `follows`; `src/effects/Effect.h`) is what an effect does with a side
+  signal made earlier in its chain. An effect with a tail starts as `passes`, every other as `ends`. `rides` and
+  `follows` take it as a second channel (`Effect::processCarrying`); a `follows` effect listens to the first channel
+  only (`listened()`). **Such an effect must give the first channel the same samples with or without a second**: a
+  standard check holds every one to it, and a `rides` effect to "left and right each put through it alone".
+- `Chain::runBuilt` applies the rules, fades a side across when an effect is switched, and keeps the riding effects
+  running on silence for half a second after a side stops (`sideWarm`), so they start clean the next time.
+  `Chain::carrySide` hands a chain a side signal made elsewhere.
+- `EffectsRack::looperSides` is each socket's side signal, with the chain's level, compare fades, BASS switch level
+  and on/off fade. `AudioEngine` hands it to `Mixer::setChainSides`; `Mixer::stripChannels` carries it through Trim
+  and the strip's blocks (the strips are chains: gate, enhancer and compressors follow, the EQ and warmth ride), and
+  `Mixer::process` adds it, left plus and right minus, only to outputs that are not mono, the recording mix and the
+  in-ears, with the channel's fader, pan, keyed compressor and the tuner's fade. An in-ear channel takes none.
+- **No stereo effect sounding in any chain: not one sample more is worked on.** Checks: the standard one, the chain's
+  (part `effects`) and "stereo from a chain" (part `mixer`).
+- A new effect: say `rides` only for a filter or a level that treats each channel by itself, `follows` for a level
+  set by listening, and leave everything that bends the sound at `ends`. The one exception is the channel strip's
+  `warmth`: it bends the sound gently, so with a side beside it it runs a second warmth on the left side and on the
+  right side (its own filters) and hands on half of what lies between them, which is what the check asks of `rides`.
+- The report's `Stereo:` line is `EffectsRack`'s `playedWide` (a count of samples, one add in a block). Never rename
+  the word.
 
 ## Split and Join: a DI side and an amp side (27 December 2026)
 

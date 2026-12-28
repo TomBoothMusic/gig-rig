@@ -84,6 +84,7 @@ class MixEq final : public Effect
 public:
     MixEq();
     std::string typeId() const override     { return "mixeq"; }
+    SideRule sideRule() const noexcept override { return SideRule::rides; }     // Effect.h: a side signal from an earlier stereo effect in the chain
 
     static constexpr int numBells = 6;     // four at first; B5 and B6 added 7 Dec 2026
 
@@ -116,6 +117,7 @@ class MixComp final : public Effect
 public:
     MixComp();
     std::string typeId() const override         { return "mixcomp"; }
+    SideRule sideRule() const noexcept override { return SideRule::follows; }     // Effect.h: a side signal from an earlier stereo effect in the chain
     bool hasMeter() const noexcept override     { return true; }
 
     /** A key (an outside side-chain): for the next process() call the compressor listens to this
@@ -143,6 +145,7 @@ class Notches final : public Effect
 public:
     Notches();
     std::string typeId() const override     { return "notches"; }
+    SideRule sideRule() const noexcept override { return SideRule::rides; }     // Effect.h: a side signal from an earlier stereo effect in the chain
 
     static constexpr int count = 6;
 
@@ -187,6 +190,7 @@ class LineDelay final : public Effect
 public:
     LineDelay();
     std::string typeId() const override     { return "linedelay"; }
+    SideRule sideRule() const noexcept override { return SideRule::rides; }     // Effect.h: a side signal from an earlier stereo effect in the chain
     int latencySamples() const noexcept override;
 
     static constexpr double maxMs = 300.0;
@@ -212,6 +216,7 @@ class WetFilter final : public Effect
 public:
     WetFilter();
     std::string typeId() const override     { return "wetfilter"; }
+    SideRule sideRule() const noexcept override { return SideRule::rides; }     // Effect.h: a side signal from an earlier stereo effect in the chain
 
 private:
     void onPrepare (double rate, int maxBlock) override;

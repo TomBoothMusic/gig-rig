@@ -463,6 +463,15 @@ public:
     {
         return (int) feed.size() >= numIns && numIns > 0 ? feed.data() : inputs;
     }
+    /** Stereo from a chain (Tom, 28 Dec 2026: "pedal in the chain, hidden stereo"; docs/effects.md, "Stereo from a
+        chain"). A chain is one signal, and what looperInputs hands on is that one signal exactly as it always was.
+        A stereo effect in the chain (a chorus, a reverb or a delay with Width up) also makes a side signal: left is
+        the chain's sound plus it, right the chain's sound minus it. Audio thread, after process: for each socket the
+        side signal of the chain that feeds it, at the chain's own level and fades, or null where there is none in
+        this block (which is every socket, always, unless such an effect is on and sounding). Only the mixer takes
+        it, and adds it only to what is heard in stereo. */
+    const float* const* looperSides() const noexcept    { return sideFeed.data(); }
+    int numLooperSides() const noexcept                 { return (int) sideFeed.size(); }
 
     /** Adds the chains' sound (and the amp capture's test sound) to the returns. outputFor(r) gives return r's buffer or null. */
     template <typename OutputFor>
@@ -546,9 +555,11 @@ private:
         int loadRingAt = 0;
         std::atomic<double> effSum { 0.0 }, cmpSum { 0.0 };
         std::atomic<juce::int64> played { 0 };
+        std::atomic<juce::int64> playedWide { 0 };      // samples for which it handed the mixer a side signal (the report's "Stereo:" line)
 
         // audio thread
         std::vector<float> wet, heard, takeDry;
+        std::vector<float> side, sideHeard;     // the chain's stereo effects' side signal, and as the mixer is handed it (looperSides)
         float trimNow = 1.0f;
         float mixEffects = 1.0f, mixDry = 0.0f, mixRef = 0.0f;
         float bassNow = 1.0f;
@@ -575,6 +586,7 @@ private:
     std::vector<float> silence, returnMix;
     std::array<bool, 8> returnUsed {};
     std::vector<const float*> feed;
+    std::vector<const float*> sideFeed;         // per socket: a chain's side signal for that block, or null (looperSides)
     std::atomic<double> peakLoad { 0.0 };
     std::array<std::atomic<float>, 16> socketMax {};
     std::array<std::atomic<int>, numPedalAssigns> assignSw, assignChain, assignAction, assignBank;

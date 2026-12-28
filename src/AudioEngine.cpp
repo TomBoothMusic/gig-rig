@@ -1615,6 +1615,9 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
 
         // With the mixer on, the looper hears each channel after that channel's own processing.
         laps.mark (BlockLaps::rest);
+        // Stereo from a chain (28 Dec 2026): the side signal of each socket's chain, for the mixer's stereo outputs only.
+        // The looper and everything that is one signal get the chain's own sound, which this never touches.
+        mixCore.setChainSides (fxRack.looperSides(), juce::jmin (numIns, fxRack.numLooperSides()));
         const auto* heard = mixing ? mixCore.stripChannels (afterEffects, numSockets, numSamples) : afterEffects;
         laps.mark (BlockLaps::mixRest);
 

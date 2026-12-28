@@ -178,13 +178,14 @@ void MixEq::processChunk (float* const* ch, int numCh, int n) noexcept
 
         const double attack  = 1.0 - std::exp (-1.0 / std::max (1.0, value (pAttack[i])  * 0.001 * rate));
         const double release = 1.0 - std::exp (-1.0 / std::max (1.0, value (pRelease[i]) * 0.001 * rate));
-        const float half = numCh > 1 ? 0.5f : 1.0f;
+        const bool both = listened (numCh) > 1;      // a carried side signal is not listened to (Effect.h, SideRule)
+        const float half = both ? 0.5f : 1.0f;
         double e = env[i];
 
         for (int s = 0; s < n; ++s)
         {
             float x = ch[0][s];
-            if (numCh > 1) x = (x + ch[1][s]) * half;
+            if (both) x = (x + ch[1][s]) * half;
             const double level = std::abs ((double) ear[i].run (x, 0));
             e += (level - e) * (level > e ? attack : release);
         }
@@ -285,7 +286,7 @@ void MixComp::processChunk (float* const* ch, int numCh, int n) noexcept
         if (key != nullptr)
             level = std::abs (listen.run (key[i], 0));
         else
-            for (int c = 0; c < numCh; ++c)
+            for (int c = 0; c < listened (numCh); ++c)      // a carried side signal is not listened to (Effect.h, SideRule)
                 level = std::max (level, (double) std::abs (listen.run (ch[c][i], c)));
 
         env = level > env ? level : env + ripple * (level - env);

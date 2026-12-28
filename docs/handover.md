@@ -449,6 +449,12 @@ against a real unit.
 effect slots, under Mod. Owed: Tom's ears on real speakers (he liked it on his phone, and the face). The pedal chorus left the mixer's list on his word
 the same day (registry word "Kept": still loads, still told `send`). The footswitch pictures' store is full again (1536 of 3072 shapes).
 
+**28 Dec 2026: stereo from a chain** (`docs/effects.md` and `docs/mixer.md`, "Stereo from a chain"; Tom's pick the same day, for every stereo effect): a
+stereo effect in a guitar chain hands its stereo part on beside the one signal, and the mixer adds it only to what plays left and right. **The trap:** an
+effect or strip block that takes the side as a second channel (`Effect::SideRule` `rides` or `follows`) must leave the first channel's samples exactly as
+they are with one channel (a standard check); never let a compressor listen to the side. Owed: Tom's ears; **step two, loops in stereo** (a hidden looper
+lane for the side: lanes already share length and state; each costs two full buffers a track), which he was told comes next.
+
 **28 Dec 2026: the saturator** (`sat`, `docs/effects.md`, "The saturator") took the tape block's place on the outputs. Owed: Tom's ears on every type; its faces are a first pass.
 
 **Where the project stands.** The software is built as far as it can be without Tom's hands. Everything he asked

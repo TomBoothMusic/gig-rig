@@ -218,6 +218,7 @@ void Chain::prepare (double sampleRate, int maxBlockSize)
     wet.assign ((size_t) maxBlock, 0.0f);
     old.assign ((size_t) maxBlock, 0.0f);
     sideOld.assign ((size_t) maxBlock, 0.0f);
+    wetSide.assign ((size_t) maxBlock, 0.0f);
     splitBase.assign ((size_t) maxBlock, 0.0f);
     splitDi.assign ((size_t) maxBlock, 0.0f);
 
@@ -422,6 +423,11 @@ void Chain::runBuilt (Built& b, float* buffer, int n, int from, float* side) noe
                     std::memcpy (splitBase.data(), buffer, bytes);
                     in = Effect::Lane::split;
                     diDelay = ampDelay = 0;
+                    if (side != nullptr && sideHeard)       // a side signal made before a split ends at it (an amp is on one side)
+                    {
+                        std::memset (side, 0, bytes);
+                        sideHeard = false;
+                    }
                     side = nullptr;
                 }
                 continue;
@@ -454,11 +460,28 @@ void Chain::runBuilt (Built& b, float* buffer, int n, int from, float* side) noe
                 break;
         }
 
+        // A side signal that reaches this effect from an earlier one (or from another chain: carrySide) is treated by
+        // the effect's own rule (Effect::SideRule, 28 Dec 2026). The chain's own sound is worked on as it always was:
+        // an effect that takes the side signal as a second channel gives the first the same samples either way.
+        const auto rule = s.fx->sideRule();
+        const bool carry = side != nullptr && (sideHeard || sideWarm > 0);
+        const bool second = carry && (rule == Effect::SideRule::rides || rule == Effect::SideRule::follows);
+        const bool ending = carry && rule == Effect::SideRule::ends;
+
         // An effect that is off keeps running unheard, so switching it on never starts it from
         // cold (a cold start can thump) and the processor load is the same either way.
         if (s.mix == 1.0f && target == 1.0f)
         {
-            s.fx->process (&buffer, 1, n);
+            if (second)
+                s.fx->processCarrying (buffer, side, n);
+            else
+                s.fx->process (&buffer, 1, n);
+
+            if (ending)
+            {
+                std::memset (side, 0, bytes);
+                sideHeard = false;
+            }
 
             if (side != nullptr)
                 if (const float* sd = s.fx->side())
@@ -472,23 +495,37 @@ void Chain::runBuilt (Built& b, float* buffer, int n, int from, float* side) noe
         }
 
         // Off, or fading in or out: run the effect on a copy and blend.
-        std::memcpy (wet.data(), buffer, sizeof (float) * (size_t) n);
+        std::memcpy (wet.data(), buffer, bytes);
         float* w = wet.data();
-        s.fx->process (&w, 1, n);
+
+        if (second)
+        {
+            std::memcpy (wetSide.data(), side, bytes);
+            s.fx->processCarrying (w, wetSide.data(), n);
+        }
+        else
+            s.fx->process (&w, 1, n);
 
         if (s.mix == 0.0f && target == 0.0f)
             continue;
 
         const float* sd = side != nullptr ? s.fx->side() : nullptr;
-        sideHeard = sideHeard || sd != nullptr;
 
         for (int i = 0; i < n; ++i)
         {
             s.mix = target > s.mix ? std::min (target, s.mix + step) : std::max (target, s.mix - step);
             buffer[i] += (w[i] - buffer[i]) * s.mix;
+            if (second)
+                side[i] += (wetSide[(size_t) i] - side[i]) * s.mix;     // the carried side signal fades across with the effect
+            else if (ending)
+                side[i] *= 1.0f - s.mix;                                // or fades out as an effect that ends it fades in
             if (sd != nullptr)
-                side[i] += sd[i] * s.mix;       // the side signal fades with the effect
+                side[i] += sd[i] * s.mix;       // the effect's own side signal fades with it
         }
+
+        if (ending && s.mix == 1.0f)
+            sideHeard = false;
+        sideHeard = sideHeard || sd != nullptr;
     }
 
     if (laps != nullptr)
@@ -509,6 +546,16 @@ void Chain::process (float* buffer, int n) noexcept
 
     if (n <= 0 || n > maxBlock)
         return;
+
+    processInner (buffer, n);
+
+    // A side signal that has just stopped: its effects are run on silence for half a second more (see sideWarm).
+    if (sideTo != nullptr)
+        sideWarm = sideHeard ? (int) (0.5 * rate) : std::max (0, sideWarm - n);
+}
+
+void Chain::processInner (float* buffer, int n) noexcept
+{
 
     // Start a change-over only once the last one's old set has been collected.
     if (fading == nullptr && retired.load() == nullptr)
@@ -543,8 +590,8 @@ void Chain::process (float* buffer, int n) noexcept
     if (tapTo != nullptr && (live == nullptr || tapAt <= 0 || tapAt >= (int) live->slots.size()))
         std::memcpy (tapTo, buffer, sizeof (float) * (size_t) n);
 
-    sideHeard = false;
-    if (sideTo != nullptr)
+    sideHeard = sideTo != nullptr && sideIn;
+    if (sideTo != nullptr && ! sideIn)
         std::memset (sideTo, 0, sizeof (float) * (size_t) n);
 
     if (live == nullptr)
@@ -567,12 +614,21 @@ void Chain::process (float* buffer, int n) noexcept
     if (sideWas != nullptr)
         std::memset (sideWas, 0, sizeof (float) * (size_t) n);
 
+    // A side signal carried in goes through the old set too while the two fade across; an old set that is ringing
+    // out is fed silence, and so is its side.
+    const bool sideCame = sideHeard;
+    if (sideWas != nullptr && sideCame && tailFrom < 0)
+        std::memcpy (sideWas, sideTo, sizeof (float) * (size_t) n);
+
     if (tailFrom < 0)
     {
         // Change-over: old set and new set side by side, fading from one to the other.
         std::memcpy (old.data(), buffer, sizeof (float) * (size_t) n);
         runBuilt (*fading, old.data(), n, 0, sideWas);
+        const bool oldHeard = sideHeard;
+        sideHeard = sideCame;                       // each set starts from what came in, whatever the other did with it
         runBuilt (*live, buffer, n, 0, sideTo);
+        sideHeard = sideHeard || oldHeard;
 
         for (int i = 0; i < n; ++i)
         {
@@ -622,8 +678,12 @@ void Chain::process (float* buffer, int n) noexcept
         std::memset (old.data(), 0, sizeof (float) * (size_t) n);
     }
 
+    sideHeard = false;
     runBuilt (*fading, old.data(), n, tailFrom, sideWas);
+    const bool oldHeard = sideHeard;
+    sideHeard = sideCame;
     runBuilt (*live, buffer, n, 0, sideTo);
+    sideHeard = sideHeard || oldHeard;
 
     // Ends: by itself once it has been quiet for 0.3 s; faded over the last second of its
     // longest time; or faded in 10 ms because another change is waiting for its turn.

@@ -23,6 +23,7 @@ class SourceEnhancer final : public Effect
 public:
     SourceEnhancer();
     std::string typeId() const override         { return "enhancer"; }
+    SideRule sideRule() const noexcept override { return SideRule::follows; }     // Effect.h: a side signal from an earlier stereo effect in the chain
     bool hasMeter() const noexcept override     { return true; }
 
 private:
