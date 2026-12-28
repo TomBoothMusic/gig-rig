@@ -266,7 +266,12 @@ channel (or -1) per output signal (Out 1 to 4, IEM 1 L to IEM 2 R), `Mixer::setD
 section has none**. **The main mix may be on no socket** (Tom: no main mix with direct outs; `Mixer::setMainNoSocket`, `mix.out` `socket` -1, a warning while it lasts), so four directs fit Out 1 to 4. Never on a socket the main mix is on (`directHeardOn`); a wedge or fill there goes to none and a later one takes it back; a direct on an in-ear jack takes
 that In-ears output off it (`settledRigSocket`). Locked only: **on the rig's sockets the old per-channel `directReturn` (a CQ return) is never heard** (`directReturnNow`);
 **unlocked, a festival direct changes no sample** (checks, part `mixer`).
-**The effect slots** (Tom, 28 Dec 2026; `docs/mixer.md`, "The effect slots"; **not seen by Tom until he says so**): the four mixer effects belong to no job.
+**Eight effect slots** (Tom, 28 Dec 2026, the same day; `docs/mixer.md`, "Eight effect slots"; **not seen by Tom until he says so**): `numMixFx` 8,
+`firstSpareFx` 4. FX 5 to FX 8 are spare: off to start, **on no screen until + FX switches one on** (Tom: "disappearing works well"; `hiddenFx` in
+`remote/screens.js`, state `spare`), **an off slot changes no sample whatever is sent to it, and an act saved before them switches them off again with
+nothing sent** (checks). Slots 1 to 4 keep their numbers; `[fx 5]` to `[fx 8]` and `fx5=` to `fx8=` are only added. **On an upright phone the FX bank
+is one tab that turns its page (FX 1/2): never add a tab or a row there** (Tom: tabs squashed too small to press, faders kept long).
+**The effect slots** (Tom, 28 Dec 2026; `docs/mixer.md`, "The effect slots"; **not seen by Tom until he says so**): the mixer effects belong to no job.
 A fresh rig names them FX 1 to FX 4 with a flat EQ in front; `MixFxSetup::name` and `colour` are Tom's own (the act's: `[fx N]` keys `name=`, `colour=`, never
 rename; orders `mix.name` with `f`, `mix.fx` key `colour`; **looks only, a check**). **What a slot may hold is every effect whose line in
 `src/effects/Registry.cpp` ends with "Reverb" or "Delay"** (or "Mod": the chorus, 27 Dec 2026, for its Width, which only a mixer slot plays wide; the mixer sets its never-saved text `send` so a send is its voices alone) (`EffectType::mixerSlot`; `mixerFxChoices()` and the page's Type drop-down, `GR.mixFxGroups`, both read

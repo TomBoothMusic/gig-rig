@@ -284,7 +284,10 @@ void runSongSelfTest (const Check& check)
                    && mixerEffectFromWords ("Spare (tape echo)", bare) == 3 && mixerEffectFromWords ("Echo", bare) == 1 && mixerEffectFromWords ("Vocal delay", moved) == 3
                    && mixerEffectFromWords ("Nobody", bare) == -1 && mixerEffectFromWords ("FX 2", defaultMixerSetup()) == 1
                    && oldSends.size() == 1 && oldSends[0].fx == 0 && oldFx.size() == 2 && problems.isEmpty()
-                   && mixerEffectLine (1, {}, bare).effect == "fx 2",
+                   && mixerEffectLine (1, {}, bare).effect == "fx 2"
+                   // Slots 5 to 8 (28 Dec 2026) are named the same way, and no number past the last finds one.
+                   && mixerEffectFromWords ("fx 8", bare) == 7 && mixerEffectFromWords ("FX 5", defaultMixerSetup()) == 4 && mixerEffectFromWords ("fx 9", bare) == -1
+                   && mixerEffectLine (6, {}, bare).effect == "fx 7",
                    "mixer effect slots: a song that names a slot as it was called before the slots became plain ones (Vocal plate, Vocal delay, Instrument room) still finds it "
                    "after Tom renames it, a name a slot has now comes first, and the rig writes a slot by its number so a rename never loses a line");
         }

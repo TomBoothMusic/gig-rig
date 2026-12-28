@@ -1327,7 +1327,7 @@ void runMixerSelfTest (const Check& check)
                     flat = flat && ! e.eq.slots.empty() && e.eq.slots[0].param (info.id, info.def) == info.def;
             }
             check (plainNames && flat && eqType->params().size() > 10,
-                   "effect slots: a fresh rig's four mixer effects are plain slots, FX 1 to FX 4 with no colour, and the EQ in front of each starts flat (every setting where the EQ itself starts, no cuts)");
+                   "effect slots: a fresh rig's mixer effects are plain slots, FX 1 to FX 8 with no colour, and the EQ in front of each starts flat (every setting where the EQ itself starts, no cuts)");
 
             // Every reverb and delay, and nothing else: the list is made from the effects list's own word for each.
             int reverbs = 0, delays = 0, mods = 0, kept = 0, wrong = 0;
@@ -1377,7 +1377,7 @@ void runMixerSelfTest (const Check& check)
             auto p = fresh, n = fresh;
             for (auto* setup : { &p, &n })
                 for (int c = 0; c < numMixChannels; ++c)
-                    setup->channel[(size_t) c].fxDb = { -6.0f, -6.0f, -6.0f, -6.0f };
+                    setup->channel[(size_t) c].fxDb.fill (-6.0f);
             for (int f = 0; f < numMixFx; ++f)
             {
                 n.fx[(size_t) f].name = "Slot " + juce::String (f + 5);
@@ -2119,6 +2119,82 @@ void runMixerSelfTest (const Check& check)
             check (startOff && oldSwitchesOff && kept,
                    "mixer: channels 10 to 12 start switched off on no socket, an act keeps one that is set up, and an act saved before they existed switches them off again");
             mixer.loadAct ("Old act");
+        }
+
+        // Effect slots 5 to 8 (Tom, 28 Dec 2026): spare slots. They start off with nothing sent to them; an act keeps one that
+        // is in use, with every send to it; an act saved before they existed switches them off again and sends them nothing;
+        // slots 1 to 4 come back as the act has them.
+        {
+            const auto fresh = defaultMixerSetup();
+            bool startOff = numMixFx == 8 && firstSpareFx == 4;
+            for (int f = firstSpareFx; f < numMixFx; ++f)
+            {
+                const auto& e = fresh.fx[(size_t) f];
+                startOff = startOff && ! e.on && e.name == "FX " + juce::String (f + 1) && e.effect.slots.size() == 1 && e.eq.slots.size() == 1
+                                    && std::find (mixerFxChoices().begin(), mixerFxChoices().end(), e.effect.slots[0].type) != mixerFxChoices().end();
+                for (const auto& ch : fresh.channel)
+                    startOff = startOff && ch.fxDb[(size_t) f] <= mixOffDb;
+            }
+
+            const auto fx2 = mixer.setup().fx[1].name;
+            auto e = mixer.setup().fx[5];
+            e.on = true;
+            e.name = "Big hall";
+            mixer.setFx (5, e);
+            auto ch = mixer.setup().channel[0];
+            ch.fxDb[5] = -9.0f;
+            mixer.setChannel (0, ch);
+            mixer.saveAct ("Six effects");
+            const auto file = folder.getChildFile ("Acts").getChildFile ("Six effects.txt").loadFileAsString();
+
+            // The same act as a build with four effects wrote it: no section for effect 5 to 8, no send to one.
+            juce::StringArray four;
+            bool skipping = false;
+            for (const auto& line : juce::StringArray::fromLines (file))
+            {
+                if (line.startsWith ("["))
+                    skipping = line.startsWith ("[fx 5") || line.startsWith ("[fx 6") || line.startsWith ("[fx 7") || line.startsWith ("[fx 8");
+                if (! skipping && ! line.startsWith ("fx5=") && ! line.startsWith ("fx6=") && ! line.startsWith ("fx7=") && ! line.startsWith ("fx8="))
+                    four.add (line);
+            }
+            folder.getChildFile ("Acts").getChildFile ("Four effects.txt").replaceWithText (four.joinIntoString ("\n"));
+            const bool oldSwitchesOff = file.contains ("[fx 6]") && file.contains ("fx6=-9") && ! four.joinIntoString ("\n").contains ("[fx 6") && mixer.loadAct ("Four effects").isEmpty()
+                                          && ! mixer.setup().fx[5].on && mixer.setup().fx[5].name == "FX 6" && mixer.setup().channel[0].fxDb[5] <= mixOffDb
+                                          && mixer.setup().fx[1].name == fx2;
+            const bool kept = mixer.loadAct ("Six effects").isEmpty() && mixer.setup().fx[5].on && mixer.setup().fx[5].name == "Big hall"
+                                && std::abs (mixer.setup().channel[0].fxDb[5] + 9.0f) < 0.01f && mixer.setup().fx[1].name == fx2;
+            check (startOff && oldSwitchesOff && kept,
+                   "effect slots: slots 5 to 8 start switched off with nothing sent to them, an act keeps one that is in use and every send to it, and an act saved before they existed switches them off again");
+            mixer.loadAct ("Old act");
+
+            // A spare slot that is off is not there: a rig with every channel sending to all four of them plays every return
+            // exactly what a rig with nothing sent plays. Switched on, the same slot is heard.
+            Bench quiet, sent, heardRig;
+            auto q = fresh, s = fresh, on = fresh;
+            for (auto* setup : { &s, &on })
+                for (auto& c : setup->channel)
+                    for (int f = firstSpareFx; f < numMixFx; ++f)
+                        c.fxDb[(size_t) f] = 0.0f;
+            on.fx[4].on = true;
+            quiet.engine.mixer().setAll (q);
+            sent.engine.mixer().setAll (s);
+            heardRig.engine.mixer().setAll (on);
+            for (auto* b : { &quiet, &sent, &heardRig })
+            {
+                b->source = [] (int socket, juce::int64 t) { return tone (110.0 * (socket + 1), 0.2, t, 96000.0); };
+                b->engine.mixer().setOn (true);
+                b->run (0.5);
+            }
+            bool same = true, differs = false;
+            float loudest = 0.0f;
+            for (int r = 0; r < numReturns; ++r)
+            {
+                same = same && quiet.heard[(size_t) r] == sent.heard[(size_t) r];
+                differs = differs || quiet.heard[(size_t) r] != heardRig.heard[(size_t) r];
+                loudest = std::max (loudest, peak (quiet.heard[(size_t) r]));
+            }
+            check (same && differs && loudest > 0.01f,
+                   "effect slots: a spare slot that is off changes no sample on any output whatever is sent to it, and the same slot switched on is heard");
         }
 
         // Tom's own fader banks (5 Dec 2026): a name and a row of faders the page draws together. Saved with the act; an act

@@ -1169,7 +1169,7 @@ Level works on the delayed sound only; on the pedal it also lifts the direct sou
 
 Its face is laid out from Tom's photo of the pedal he remembers (28 Dec 2026; the photo is in the project files, never here): a black panel cut on
 the slant with the name, Level and Blend across the top, Feedback and Delay down the right, Chorus-Vibrato at the foot of the
-panel, its switch at the top right. The OverLoad lamp is drawn but does not light yet.
+panel, its switch at the top right. The OverLoad lamp lights from the effect's own meter (at or over 0 dB, where the chain starts to bend; `dlxover` in `remote/gear.js`).
 
 Its own checks (`DeluxeDelayChecks.cpp`): where the echo lands, Blend's three places, Feedback from one repeat to
 singing, repeats getting duller, Level's overload, the two wobbles, a turn of Delay with no click, and Sync.

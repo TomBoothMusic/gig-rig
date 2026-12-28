@@ -1844,7 +1844,7 @@ GR.makeDemoRig = (data) =>
                 else if (k === 'safe') return fail ('The rig cannot switch this interface\'s Safe. Use the SAFE button on the interface itself.');
                 else if (k === 'phantom') return fail ('The rig cannot switch this interface\'s 48 V. Use the 48V button on the interface itself.');
                 else if (k === 'on') { ch.on = !! c.value; recFiles(); }
-                else if (/^mon[01]$/.test (k)) ch.mon[Number (k[3])] = level (c.value); else if (/^fx[0-3]$/.test (k)) ch.fx[Number (k[2])] = level (c.value);
+                else if (/^mon[01]$/.test (k)) ch.mon[Number (k[3])] = level (c.value); else if (/^fx[0-7]$/.test (k)) ch.fx[Number (k[2])] = level (c.value);
                 else if (/^fill[0-3]$/.test (k)) { ch.fill = ch.fill || []; while (ch.fill.length < 4) ch.fill.push (m.offDb); ch.fill[Number (k[4])] = level (c.value); }
                 else if (/^monTap[01]$/.test (k)) { ch.monTap = ch.monTap || [0, 0]; ch.monTap[Number (k[6])] = Math.round (num (c.value, 0, 1)); }
                 else if (k === 'preTap') ch.preTap = Math.round (num (c.value, 0, 2));
