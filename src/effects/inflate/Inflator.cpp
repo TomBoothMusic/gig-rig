@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <vector>
 
 namespace gigrig::fx
@@ -32,7 +33,7 @@ double Inflator::shape (double y, double curve) noexcept
 // what is left. The three add up to the sound exactly.
 void Inflator::Split::set (double rate, double hz) noexcept
 {
-    c = std::tan (M_PI * (hz / rate - 0.25)) * 0.5 + 0.5;
+    c = std::tan (std::numbers::pi * (hz / rate - 0.25)) * 0.5 + 0.5;
 }
 
 double Inflator::Split::low (double x, int ch) noexcept
@@ -152,7 +153,7 @@ void inflatorChecks (const std::function<void (bool, const std::string&)>& check
     {
         Inflator inf; inf.setParam ("effect", 0.0f); inf.setParam ("split", (float) split); inf.prepare (rate, 64);
         std::vector<float> l (4800), r (4800);
-        for (size_t i = 0; i < l.size(); ++i) { l[i] = (float) (0.7 * std::sin (2 * M_PI * 110 * (double) i / rate)); r[i] = (float) (0.4 * std::sin (2 * M_PI * 3000 * (double) i / rate)); }
+        for (size_t i = 0; i < l.size(); ++i) { l[i] = (float) (0.7 * std::sin (2 * std::numbers::pi * 110 * (double) i / rate)); r[i] = (float) (0.4 * std::sin (2 * std::numbers::pi * 3000 * (double) i / rate)); }
         auto l0 = l, r0 = r;
         for (size_t at = 0; at < l.size(); at += 64) { float* c[2] { l.data() + at, r.data() + at }; inf.process (c, 2, 64); }
         double most = 0; for (size_t i = 0; i < l.size(); ++i) most = std::max ({ most, std::abs ((double) l[i] - l0[i]), std::abs ((double) r[i] - r0[i]) });
@@ -163,7 +164,7 @@ void inflatorChecks (const std::function<void (bool, const std::string&)>& check
     {
         Inflator inf; inf.setParam ("effect", 100.0f); inf.prepare (rate, 64);
         std::vector<float> l (9600), r (9600);
-        for (size_t i = 0; i < l.size(); ++i) l[i] = r[i] = (float) (0.25 * std::sin (2 * M_PI * 220 * (double) i / rate));
+        for (size_t i = 0; i < l.size(); ++i) l[i] = r[i] = (float) (0.25 * std::sin (2 * std::numbers::pi * 220 * (double) i / rate));
         double inSq = 0; for (auto v : l) inSq += (double) v * v;
         for (size_t at = 0; at < l.size(); at += 64) { float* c[2] { l.data() + at, r.data() + at }; inf.process (c, 2, 64); }
         double outSq = 0, peak = 0; for (auto v : l) { outSq += (double) v * v; peak = std::max (peak, (double) std::abs (v)); }

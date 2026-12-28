@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <vector>
 
 namespace gigrig::fx
@@ -51,7 +52,7 @@ void clipperChecks (const std::function<void (bool, const std::string&)>& check)
     constexpr double rate = 48000.0;
     Clipper c; c.setParam ("ceiling", -6.0f); c.prepare (rate, 64);
     std::vector<float> v (4800), quiet (4800);
-    for (int i = 0; i < 4800; ++i) { v[(size_t) i] = (float) (0.9 * std::sin (2 * M_PI * 100 * i / rate)); quiet[(size_t) i] = v[(size_t) i] * 0.3f; }
+    for (int i = 0; i < 4800; ++i) { v[(size_t) i] = (float) (0.9 * std::sin (2 * std::numbers::pi * 100 * i / rate)); quiet[(size_t) i] = v[(size_t) i] * 0.3f; }
     const auto q0 = quiet;
     for (int a = 0; a < 4800; a += 64) { float* p[1] { v.data() + a }; c.process (p, 1, 64); }
     double most = 0.0;

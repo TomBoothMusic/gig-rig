@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <vector>
 
 namespace gigrig::fx
@@ -38,7 +39,7 @@ double CleanComp::reductionFor (double over, double knee, double ratio) noexcept
 void CleanComp::Shelf::set (double rate, double zeroHz, double poleHz) noexcept
 {
     const double K = 2.0 * rate;
-    const auto warp = [rate] (double hz) { return hz <= 0.0 ? 0.0 : 2.0 * rate * std::tan (M_PI * std::min (hz, rate * 0.45) / rate); };
+    const auto warp = [rate] (double hz) { return hz <= 0.0 ? 0.0 : 2.0 * rate * std::tan (std::numbers::pi * std::min (hz, rate * 0.45) / rate); };
     const double wz = warp (zeroHz), wp = warp (poleHz);
     b0 = (K + wz) / (K + wp);
     b1 = (wz - K) / (K + wp);
@@ -55,7 +56,7 @@ double CleanComp::Shelf::run (double x, int c) noexcept
 
 void CleanComp::HighPass2::set (double rate, double hz) noexcept
 {
-    const double w = 2.0 * M_PI * hz / rate, cw = std::cos (w), alpha = std::sin (w) / (2.0 * 0.70710678);
+    const double w = 2.0 * std::numbers::pi * hz / rate, cw = std::cos (w), alpha = std::sin (w) / (2.0 * 0.70710678);
     const double a0 = 1.0 + alpha;
     b0 = (1.0 + cw) * 0.5 / a0;
     b1 = -(1.0 + cw) / a0;
@@ -196,7 +197,7 @@ void cleanCompChecks (const std::function<void (bool, const std::string&)>& chec
         c.prepare (rate, 64);
         for (int a = 0; a < len; a += 64) { float* p[2] { l.data() + a, r.data() + a }; c.process (p, 2, 64); }
     };
-    const auto sine = [&] (double amp, double hz) { std::vector<float> v ((size_t) len); for (int i = 0; i < len; ++i) v[(size_t) i] = (float) (amp * std::sin (2 * M_PI * hz * i / rate)); return v; };
+    const auto sine = [&] (double amp, double hz) { std::vector<float> v ((size_t) len); for (int i = 0; i < len; ++i) v[(size_t) i] = (float) (amp * std::sin (2 * std::numbers::pi * hz * i / rate)); return v; };
     const auto rmsOf = [&] (const std::vector<float>& v, int from) { double s = 0; for (int i = from; i < len; ++i) s += (double) v[(size_t) i] * v[(size_t) i]; return std::sqrt (s / (len - from)); };
 
     // Under Threshold and its knee: every sample exactly as it came.

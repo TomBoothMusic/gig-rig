@@ -1246,7 +1246,7 @@ html.rail .screen-switches .pads.brow .pad-who { font-size: 13px; } html.rail .s
 .f-rnd .glit-btn.on:not(.big) { color: #221300; background: radial-gradient(circle at 50% 40%, #fff6dc, #ffb83d 55%, #d0811f); box-shadow: inset 0 1px 0 #ffffff80, 0 0 14px 2px #ffb83daa, 0 1px 0 #000; }
 .f-black   { --body: linear-gradient(180deg, #1f2022, #0f1011); --ink: #e6e3da; --ink2: #a9a69b; }
 .f-slate { --body: linear-gradient(180deg, #4a5058, #353a41); --ink: #eef2f6; --ink2: #b9c7d6; }
-.f-air { --body: radial-gradient(120% 140% at 50% 0%, #1d3550, #0b1522 70%); --ink: #e6f3ff; --ink2: #7fc4ff; }
+.f-air { --body: linear-gradient(180deg, #f6f8fa, #e1e6eb); --ink: #1d3c63; --ink2: #2f7fd0; }  /* white, as Tom sees it (28 Dec 2026) */
 .f-console { --body: repeating-linear-gradient(0deg, #ffffff06 0 1px, #0000 1px 3px), linear-gradient(180deg, #44474c, #34373c); --ink: #f5f6f7; --ink2: #d5d9dd; }
 .f-console .glit-btn { color: #2b2d30; background: linear-gradient(180deg, #b9bcc0, #8e9195); }
 .f-console .glit-btn.on { color: #111; background: radial-gradient(circle at 50% 40%, #ffffff, #e9eef2 60%, #c4ccd3); box-shadow: inset 0 1px 0 #fff, 0 0 14px 2px #ffffff88, 0 1px 0 #000; }

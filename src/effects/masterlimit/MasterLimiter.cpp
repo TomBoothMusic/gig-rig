@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace gigrig::fx
 {
@@ -103,8 +104,8 @@ void masterLimiterChecks (const std::function<void (bool, const std::string&)>& 
     for (int i = 0; i < len; ++i)
     {
         const double t = i / rate, beat = std::fmod (t, 0.5) < 0.02 ? 1.0 : 0.3;
-        l[(size_t) i] = (float) (beat * 0.5 * std::sin (2 * M_PI * 80 * t) + 0.1 * std::sin (2 * M_PI * 1000 * t));
-        r[(size_t) i] = (float) (beat * 0.4 * std::sin (2 * M_PI * 80 * t) - 0.1 * std::sin (2 * M_PI * 1300 * t));
+        l[(size_t) i] = (float) (beat * 0.5 * std::sin (2 * std::numbers::pi * 80 * t) + 0.1 * std::sin (2 * std::numbers::pi * 1000 * t));
+        r[(size_t) i] = (float) (beat * 0.4 * std::sin (2 * std::numbers::pi * 80 * t) - 0.1 * std::sin (2 * std::numbers::pi * 1300 * t));
     }
     auto l0 = l, r0 = r;
     for (int a = 0; a < len; a += 64) { float* c[2] { l.data() + a, r.data() + a }; lim.process (c, 2, 64); }

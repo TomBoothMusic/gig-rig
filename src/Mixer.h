@@ -150,14 +150,17 @@ juce::String stripOrderText (const StripOrder&);
     ones listed, in the standard order, so any text gives a whole order. */
 StripOrder stripOrderFromText (const juce::String&);
 /** Where each block sits in an output's processing (MixOutputSetup::chain). */
-constexpr int outEq = 0, outNotches = 1, outComp = 2, outBus = 3, outTape = 4 /* the saturator (sat) since 28 Dec 2026 */, outLimiter = 5, outDelay = 6, numOutBlocks = 7;
+constexpr int outEq = 0, outNotches = 1, outComp = 2, outBus = 3, outTape = 4 /* the saturator (sat) since 28 Dec 2026 */, outLimiter = 5, outDelay = 6,
+              outInflate = 7 /* added 28 Dec 2026, Tom: the inflator on the main bus; off to start */, numOutBlocks = 8;
 
 /** The order an output's blocks RUN in (Tom, 7 Dec 2026): compressor, bus compressor, EQ, tape, limiter, line delay,
     then its level. The blocks keep their places in MixOutputSetup::chain (above), so every venue, monitor and
     output file on Tom's disk reads as it always did; only the order the sound meets them changed. The notch
     filters are no longer on the screens (the EQ does their job, and has two more bands for it): they start
     switched off, and a venue saved with cuts in them still plays them, right after the EQ, until it is saved without. */
-constexpr std::array<int, numOutBlocks> outputRunOrder { outComp, outBus, outEq, outNotches, outTape, outLimiter, outDelay };
+constexpr std::array<int, numOutBlocks> outputRunOrder { outComp, outBus, outEq, outNotches, outTape, outInflate, outLimiter, outDelay };
+/** The main output's blocks that belong to the act, the mix's own (Tom, 4 Dec 2026; the inflator 28 Dec 2026): the rest is the venue's. */
+constexpr std::array<int, 4> mainActBlocks { outComp, outBus, outTape, outInflate };
 /** Where block k (outEq ...) runs in that order. */
 constexpr int outputRunPlace (int k) noexcept
 {

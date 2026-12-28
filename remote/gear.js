@@ -1037,7 +1037,7 @@ const FACES =
                    COL (K ('relax', 'S', 'Low Freq Relax'), K ('slope', 'S', 'Slope', { w: 'btns' })), K ('diff', 'S', 'Stereo Diff'),
                    K ('makeup', 'M', 'Makeup'), K ('dry', 'S', 'Dry Mix'), K ('output', 'M', 'Output'), PWR ('in')]] },
     // The high lift, as the two-knob plug-in has it: Mid Air and High Air, Link between them, and Trim. From memory, as above.
-    air: { kind: 'rack', cls: 'f-black f-air', knob: 'chrome', title: 'AIR', sub: 'dynamic high lift', m: { k: 'rack', n: ['mid', 'high'], win: 'vu-right' },
+    air: { kind: 'rack', cls: 'f-air', knob: 'black', title: 'AIR', sub: 'dynamic high lift', m: { k: 'rack', n: ['mid', 'high'], win: 'vu-right' },
             lay: [[K ('mid', 'L', 'Mid Air'), K ('link', 'S', 'Link', { w: 'lit' }), K ('high', 'L', 'High Air'), K ('trim', 'M', 'Trim'), PWR ('lit', 'IN')]] },
     // The clipper before the limiter: Input, Ceiling, Knee, Output, and how much it shaves on lamps.
     clipper: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'CLIPPER', sub: 'before the limiter', m: { k: 'rack', n: ['input', 'ceiling', 'knee'], win: 'leds' },

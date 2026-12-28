@@ -556,6 +556,12 @@ they can go in an effects chain as well.
   saturation on up to three bands. Its Tape type with one band is the old tape machine, and an older venue or act
   that had the tape on keeps exactly that sound. For glue on a whole mix use Tape or Master with a low Drive.
   `docs/effects.md`, "The saturator", has every control.
+- **Inflator** (the main output only, Tom, 28 December 2026: "it would be nice to add the inflator to the main bus"):
+  the recording mix's inflator, after the SAT and before the limiter, **off to start**. It lifts the body of the mix
+  without raising its peaks. It belongs to the act, like the main compressors and the SAT. An act saved before it
+  switches it off; a venue never moves it. Every output holds one (the files keep one shape), but only the main
+  output's page shows it. The colour EQs stay off the main output on purpose (Tom: the curve EQ is the surgical tool a
+  room needs, and the SAT already adds colour). `docs/recording.md`, "The master chain", has its controls.
 
 The amber bar beside a strip's meter adds up every compressor on that strip.
 
@@ -1227,7 +1233,7 @@ neither ever touches the other's half.
 - **The act is the mix: everything before the main fader.** Every channel as it stands (which
   channels are on, their names, levels, EQ, compressors, and every send: to the monitors, the
   fills and the reverbs and delays), and the main output's **compressor, bus compressor and
-  tape**. Those three travel with the act because more players or fewer hit them harder or
+  tape** (the SAT since 28 Dec 2026), and since 28 Dec 2026 its **inflator**. Those travel with the act because more players or fewer hit them harder or
   softer. A duo partner who needs more reverb than Tom has it in the act, as a send.
   **The sound of the four reverbs and delays is the act's too** (Tom, 6 Dec 2026: "I'll adjust
   the reverb sound as part of the mix"): which reverb or delay each one is, its settings, the

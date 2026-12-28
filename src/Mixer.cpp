@@ -446,7 +446,7 @@ namespace
     {
         fx::ChainModel part;
         if (chain.slots.size() == (size_t) numOutBlocks)
-            for (const int k : { outComp, outBus, outTape })
+            for (const int k : mainActBlocks)
                 part.slots.push_back (chain.slots[(size_t) k]);
         return juce::String (part.toText());
     }
@@ -892,6 +892,7 @@ fx::ChainModel defaultOutputModel()
     m.slots.push_back (slot ("sat", false));      // was "tape" until 28 Dec 2026: conform moves an older tape into it
     m.slots.push_back (slot ("limiter", true));
     m.slots.push_back (slot ("linedelay", true));
+    m.slots.push_back (slot ("inflate", false));  // added 28 Dec 2026 (Tom: the inflator on the main bus); runs before the limiter
     return m;
 }
 
@@ -2168,7 +2169,7 @@ void Mixer::setOutput (int o, const MixOutputSetup& s)
         if (mainCompressorsText (before.chain) != mainCompressorsText (after.chain))
             actDirty = true;
 
-        for (const int k : { outComp, outBus, outTape })
+        for (const int k : mainActBlocks)
             before.chain.slots[(size_t) k] = after.chain.slots[(size_t) k];
     }
     const bool sameSound = before.levelDb == after.levelDb && before.mute == after.mute && before.mono == after.mono
@@ -2397,10 +2398,13 @@ juce::String Mixer::loadAct (const juce::String& name)
             auto& chain = now.output[0].chain;
             chain = conform (chain, defaultOutputModel());
 
-            for (const int k : { outComp, outBus, outTape })
+            for (const int k : mainActBlocks)
                 for (const auto& slot : part.slots)
                     if (slot.type == chain.slots[(size_t) k].type)
                         chain.slots[(size_t) k] = slot;
+            // An act saved before the main output had an inflator (28 Dec 2026) was mixed without one.
+            if (std::none_of (part.slots.begin(), part.slots.end(), [] (const fx::SlotModel& b) { return b.type == "inflate"; }))
+                chain.slots[(size_t) outInflate].on = false;
 
             pushOutput (0);
         }
@@ -2657,7 +2661,7 @@ juce::String Mixer::applyVenue (const MixerSetup& from, const juce::String& name
     // Tom's rule (4 Dec 2026): the room changes the EQ, the notches, the limiter and the speaker delay.
     // The main output's compressors and tape are part of the mix (they travel with the act), so they stay exactly as they are.
     if (const auto mine = conform (old.chain, defaultOutputModel()); mine.slots.size() == main.chain.slots.size())
-        for (const int k : { outComp, outBus, outTape })
+        for (const int k : mainActBlocks)
             main.chain.slots[(size_t) k] = mine.slots[(size_t) k];
 
     // Never louder in a jump: a venue saved louder than the main is now keeps the level as it
@@ -3711,6 +3715,7 @@ juce::String Mixer::reportText() const
           << ", compressor " << (s.chain.slots[outComp].on ? "on" : "off") << scHpfWords (s.chain.slots[outComp])
           << ", bus compressor " << (s.chain.slots[outBus].on ? "on" : "off") << scHpfWords (s.chain.slots[outBus])
           << ", tape " << (s.chain.slots[outTape].on ? "on" : "off")
+          << ", inflator " << (s.chain.slots[outInflate].on ? "on" : "off")
           << ", limiter " << (s.chain.slots[outLimiter].on ? "on at " + juce::String (s.chain.slots[outLimiter].param ("ceiling", -1.0f), 1) + " dB" : juce::String ("off"))
           << ", delay " << juce::String (s.chain.slots[outDelay].on ? s.chain.slots[outDelay].param ("ms", 0.0f) : 0.0f, 1) << " ms"
           << " (" << juce::String (speakerDistanceM (s.chain.slots[outDelay].on ? s.chain.slots[outDelay].param ("ms", 0.0f) : 0.0f, isFillOutput (o)), 1) << " m"

@@ -1233,9 +1233,9 @@ void runMixerSelfTest (const Check& check)
         juce::StringArray types;
         for (const auto& slot : run.slots)
             types.add (slot.type);
-        const bool listed = types.joinIntoString (",") == "mixcomp,buscomp,mixeq,notches,sat,limiter,linedelay" && ! defaultOutputModel().slots[outNotches].on
+        const bool listed = types.joinIntoString (",") == "mixcomp,buscomp,mixeq,notches,sat,inflate,limiter,linedelay" && ! defaultOutputModel().slots[outNotches].on
                               && defaultOutputModel().slots[outEq].type == "mixeq" && defaultOutputModel().slots[outDelay].type == "linedelay"
-                              && outputRunPlace (outComp) == 0 && outputRunPlace (outEq) == 2 && outputRunPlace (outLimiter) == 5;
+                              && outputRunPlace (outComp) == 0 && outputRunPlace (outEq) == 2 && outputRunPlace (outInflate) == 5 && outputRunPlace (outLimiter) == 6;
 
         // Heard: a loud 100 Hz note and a quiet 2 kHz one, the EQ's HPF taking the 100 Hz out, the compressor set hard.
         // The compressor is before the EQ, so it still hears the 100 Hz and turns the 2 kHz down with it. (EQ first, it would not.)
@@ -2433,7 +2433,7 @@ void runMixerSelfTest (const Check& check)
             return t;
         };
         const auto room = [&] { return block (outEq) + block (outNotches) + block (outLimiter) + block (outDelay) + juce::String (mixer.setup().fx[0].returnDb); };
-        const auto mainComps = [&] { return block (outComp) + block (outBus) + block (outTape); };
+        const auto mainComps = [&] { return block (outComp) + block (outBus) + block (outTape) + block (outInflate); };
         // The sound of the four reverbs and delays, without their levels: which each is, its settings, EQ, cuts, on or off.
         const auto fxSound = [&mixer]
         {
@@ -2452,6 +2452,8 @@ void runMixerSelfTest (const Check& check)
         out.chain.slots[outComp].on = true;
         out.chain.slots[outComp].setParam ("ratio", 2.0f);
         out.chain.slots[outBus].on = true;
+        out.chain.slots[outInflate].on = true;                       // the inflator on the main bus is the act's too (28 Dec 2026)
+        out.chain.slots[outInflate].setParam ("effect", 80.0f);
         mixer.setOutput (0, out);
         auto fxs = mixer.setup().fx[0];
         fxs.returnDb = -6.0f;
@@ -2479,6 +2481,7 @@ void runMixerSelfTest (const Check& check)
         out.chain.slots[outComp].setParam ("ratio", 6.0f);
         out.chain.slots[outBus].on = false;
         out.chain.slots[outTape].on = ! out.chain.slots[outTape].on;
+        out.chain.slots[outInflate].on = false;
         mixer.setOutput (0, out);
         fxs = mixer.setup().fx[0];
         fxs.returnDb = -15.0f;
@@ -2551,9 +2554,31 @@ void runMixerSelfTest (const Check& check)
         const auto compsNow = mainComps(), fxNow = fxSound();
         check (mixer.loadAct ("Old act").isEmpty() && mainComps() == compsNow && mixer.setup().channel[5].name == "Damien vocal",
                "recall: an act saved before acts held the main compressors loads as it always did and leaves them as they are");
+
         check (fxNow == soloFx && fxSound() == fxNow && ! actFile.upToFirstOccurrenceOf ("[main compressors]", false, false).contains ("[fx 1")
                && actFile.contains ("[fx 1 effect]") && ! actFile.fromFirstOccurrenceOf ("[fx 1]", false, false).upToFirstOccurrenceOf ("[fx 1 effect]", false, false).contains ("return="),
                "recall: an act holds the reverbs and delays without their levels, and an act saved before acts held them leaves every reverb and delay as it is");
+
+        // An act saved before the main output had an inflator (28 Dec 2026) was mixed without one: it switches it off and
+        // leaves its settings, and the act's compressors and tape still come back.
+        {
+            mixer.loadAct ("Duo Damien");
+            const bool inflating = mixer.setup().output[0].chain.slots[outInflate].on;
+            fx::ChainModel three;
+            for (const int k : { outComp, outBus, outTape })
+                three.slots.push_back (mixer.setup().output[0].chain.slots[(size_t) k]);
+            const auto head = actFile.upToFirstOccurrenceOf ("[main compressors]", false, false);
+            const auto tail = actFile.fromFirstOccurrenceOf ("[main compressors]", false, false).fromFirstOccurrenceOf ("\n[", true, false);
+            folder.getChildFile ("Acts").getChildFile ("Before inflator.txt").replaceWithText (head + "[main compressors]\n" + juce::String (three.toText()) + tail);
+            const auto compsBefore = block (outComp) + block (outBus) + block (outTape);
+            check (inflating && actFile.contains ("inflate") && mixer.loadAct ("Before inflator").isEmpty()
+                   && ! mixer.setup().output[0].chain.slots[outInflate].on && block (outComp) + block (outBus) + block (outTape) == compsBefore
+                   && mixer.setup().output[0].chain.slots[outInflate].param ("effect", 0.0f) == 80.0f,
+                   "the main bus's inflator: an act brings it back, and an act saved before it switches it off and moves nothing else");
+            check (defaultOutputModel().slots.size() == (size_t) numOutBlocks && defaultOutputModel().slots[outInflate].type == "inflate"
+                   && ! defaultOutputModel().slots[outInflate].on,
+                   "the main bus's inflator: every output has one, off to start");
+        }
 
         // The channel compressor's Auto switch (28 Dec 2026). A new channel and a new output have the original
         // unit (Auto, hard knee) and an act keeps that; a set-up saved before the switch says nothing about it

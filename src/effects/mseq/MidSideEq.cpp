@@ -1,6 +1,7 @@
 #include "MidSideEq.h"
 
 #include <cmath>
+#include <numbers>
 #include <string>
 #include <vector>
 
@@ -160,7 +161,7 @@ void midSideEqChecks (const std::function<void (bool, const std::string&)>& chec
     for (int i = 0; i < len; ++i)
     {
         const double t = i / rate;
-        const float lowLeft = (float) (0.3 * std::sin (2 * M_PI * 60 * t)), highMid = (float) (0.2 * std::sin (2 * M_PI * 5000 * t));
+        const float lowLeft = (float) (0.3 * std::sin (2 * std::numbers::pi * 60 * t)), highMid = (float) (0.2 * std::sin (2 * std::numbers::pi * 5000 * t));
         l0[(size_t) i] = lowLeft + highMid;
         r0[(size_t) i] = highMid;
     }
@@ -180,7 +181,7 @@ void midSideEqChecks (const std::function<void (bool, const std::string&)>& chec
         eq.setParam ("b1f", 150.0f); eq.setParam ("b1q", 0.71f);
         eq.prepare (rate, 64);
         std::vector<float> l (len), r (len);
-        for (int i = 0; i < len; ++i) { l[(size_t) i] = (float) (0.3 * std::sin (2 * M_PI * 60 * i / rate)); r[(size_t) i] = 0.0f; }
+        for (int i = 0; i < len; ++i) { l[(size_t) i] = (float) (0.3 * std::sin (2 * std::numbers::pi * 60 * i / rate)); r[(size_t) i] = 0.0f; }
         run (eq, l, r);
         std::vector<float> m (len / 2), d (len / 2);
         for (int i = 0; i < len / 2; ++i) { m[(size_t) i] = 0.5f * (l[(size_t) (i + len / 2)] + r[(size_t) (i + len / 2)]); d[(size_t) i] = 0.5f * (l[(size_t) (i + len / 2)] - r[(size_t) (i + len / 2)]); }

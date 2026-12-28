@@ -13,6 +13,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <numbers>
 #include <vector>
 
 namespace gigrig
@@ -133,7 +134,7 @@ private:
         void shelf (double fs) noexcept
         {
             const double f0 = 1681.974450955533, g = 3.999843853973347, q = 0.7071752369554196;
-            const double k = std::tan (M_PI * f0 / fs), vh = std::pow (10.0, g / 20.0), vb = std::pow (vh, 0.4996667741545416);
+            const double k = std::tan (std::numbers::pi * f0 / fs), vh = std::pow (10.0, g / 20.0), vb = std::pow (vh, 0.4996667741545416);
             const double a0 = 1.0 + k / q + k * k;
             b0 = (vh + vb * k / q + k * k) / a0; b1 = 2.0 * (k * k - vh) / a0; b2 = (vh - vb * k / q + k * k) / a0;
             a1 = 2.0 * (k * k - 1.0) / a0; a2 = (1.0 - k / q + k * k) / a0;
@@ -141,7 +142,7 @@ private:
         void cut (double fs) noexcept
         {
             const double f0 = 38.13547087602444, q = 0.5003270373238773;
-            const double k = std::tan (M_PI * f0 / fs), a0 = 1.0 + k / q + k * k;
+            const double k = std::tan (std::numbers::pi * f0 / fs), a0 = 1.0 + k / q + k * k;
             b0 = 1.0; b1 = -2.0; b2 = 1.0;
             a1 = 2.0 * (k * k - 1.0) / a0; a2 = (1.0 - k / q + k * k) / a0;
         }

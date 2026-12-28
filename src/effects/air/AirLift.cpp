@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <vector>
 
 namespace gigrig::fx
@@ -17,7 +18,7 @@ AirLift::AirLift()
 
 void AirLift::HighPass::set (double rate, double hz, double q) noexcept
 {
-    const double w = 2.0 * M_PI * std::min (hz, rate * 0.45) / rate, cw = std::cos (w), alpha = std::sin (w) / (2.0 * q);
+    const double w = 2.0 * std::numbers::pi * std::min (hz, rate * 0.45) / rate, cw = std::cos (w), alpha = std::sin (w) / (2.0 * q);
     const double a0 = 1.0 + alpha;
     b0 = (1.0 + cw) * 0.5 / a0;
     b1 = -(1.0 + cw) / a0;
@@ -120,7 +121,7 @@ void airLiftChecks (const std::function<void (bool, const std::string&)>& check)
     constexpr double rate = 48000.0;
     const int len = 48000;
     const auto run = [&] (AirLift& a, std::vector<float>& v) { a.prepare (rate, 64); for (int s = 0; s < len; s += 64) { float* p[1] { v.data() + s }; a.process (p, 1, 64); } };
-    const auto tone = [&] (double amp, double hz) { std::vector<float> v ((size_t) len); for (int i = 0; i < len; ++i) v[(size_t) i] = (float) (amp * std::sin (2 * M_PI * hz * i / rate)); return v; };
+    const auto tone = [&] (double amp, double hz) { std::vector<float> v ((size_t) len); for (int i = 0; i < len; ++i) v[(size_t) i] = (float) (amp * std::sin (2 * std::numbers::pi * hz * i / rate)); return v; };
     const auto rms = [&] (const std::vector<float>& v) { double s = 0; for (int i = len / 2; i < len; ++i) s += (double) v[(size_t) i] * v[(size_t) i]; return std::sqrt (s / (len / 2)); };
 
     {

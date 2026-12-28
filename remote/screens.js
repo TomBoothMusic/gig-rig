@@ -1315,7 +1315,7 @@ function outSocketParam (o, out)
     return h ('div', { class: 'param' }, h ('label', { text: 'To' }), GR.select (list, now, send, 'To'));
 }
 
-const outputRun = ['mixcomp', 'buscomp', 'mixeq', 'notches', 'sat', 'limiter', 'linedelay'];
+const outputRun = ['mixcomp', 'buscomp', 'mixeq', 'notches', 'sat', 'inflate', 'limiter', 'linedelay'];
 const notchesInUse = (b) => b.on && Object.keys (b.v || {}).some ((k) => /^n\d+g$/.test (k) && Math.abs (b.v[k]) > 0.05);
 
 /** One output: its chain, then its level. */
@@ -1329,6 +1329,8 @@ function outputItems (o)
     // job): they are drawn only for a venue saved with cuts in them, so those can be seen and switched off.
     return out.chain.map ((b, i) => ({ b, i }))
         .filter ((x) => x.b.type !== 'notches' || notchesInUse (x.b))
+        // The inflator is the main output's (Tom, 28 Dec 2026): a monitor, fill or in-ears shows it only if a file switched it on.
+        .filter ((x) => x.b.type !== 'inflate' || o === 0 || x.b.on)
         .sort ((x, y) => outputRun.indexOf (x.b.type) - outputRun.indexOf (y.b.type))
         .map (({ b, i }) => blockItem ('out' + o + '.' + i, b, {
         rta: { where: 'out', i: o }, name: out.name,
