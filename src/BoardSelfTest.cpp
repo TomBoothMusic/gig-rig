@@ -159,7 +159,8 @@ void runBoardSelfTest (const std::function<void (bool, const juce::String&)>& ch
                          && pn::chipBitsForScreens (1ul << 17) == (1ul << 17) && pn::chipBitsForScreens (1ul << 12) == (1ul << 18),
                        "board pins: each of the 18 screens has its own output of the 74HC595 chips, never a QA or QE (screen 1 = the first chip's QB, 18 PAGE = the third's QB)");
             }
-            check (pn::knobs[0].a == 2 && pn::knobs[0].push == 0 && pn::knobs[4].a == 14 && pn::knobs[5].b == 29
+            check (pn::knobs[0].a == 2 && pn::knobs[0].push == 0 && pn::knobs[4].a == 3 && pn::knobs[4].b == 29 && pn::knobs[5].a == 14
+                     && pn::knobPlug (3) == 4 && pn::knobPlug (4) == 6 && pn::knobPlug (5) == 5     // VENUE on P6, ADJUST on P5 (28 Dec 2026, Tom's wiring)
                      && pn::jobsOnBoard (7) == 1 && pn::jobsOnBoard (17) == 1 && pn::jobsOnBoard (27) == 1,
                    "board pins: the knobs sit beside their plugs, and pins 7, 17 and 27 (no socket contact) are kept from every other job");
             check (spare.joinIntoString (" ") == "21" && pn::freeOnBoard() == 1 && pn::screenSense == 38 && pn::powerSense == 20 && pn::batterySense == 23,
