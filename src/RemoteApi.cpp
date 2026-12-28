@@ -856,6 +856,7 @@ juce::var RemoteApi::mixerJson()
         auto* o = obj();
         o->setProperty ("name", e.name.isNotEmpty() ? e.name : "Effect " + juce::String (f + 1));
         o->setProperty ("on", e.on);
+        o->setProperty ("spare", f >= firstSpareFx);     // slots 5 to 8 (28 Dec 2026): the screens leave one out until it is switched on (+ FX)
         o->setProperty ("ret", tidy (e.returnDb));
         o->setProperty ("mon", floats (e.monDb.data(), numMixMonitors));
         o->setProperty ("fill", floats (e.fillDb.data(), numMixFills));

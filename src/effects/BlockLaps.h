@@ -23,7 +23,7 @@ namespace gigrig
 
 struct BlockLaps
 {
-    static constexpr int chainsTimed = 4, slotsTimed = 18, channelsTimed = 12, mixFxTimed = 4, outputsTimed = 7;
+    static constexpr int chainsTimed = 4, slotsTimed = 18, channelsTimed = 12, mixFxTimed = 8, outputsTimed = 7;
 
     // The pieces. A chain's effects are chainSlot + chain * slotsTimed + slot.
     static constexpr int chainSlot   = 0;
@@ -31,7 +31,7 @@ struct BlockLaps
     static constexpr int strip       = rackRest + 1;                           // a mixer channel's own processing, before the looper
     static constexpr int looper      = strip + channelsTimed;
     static constexpr int mixChannel  = looper + 1;                             // a mixer channel after the looper: loops, fader, sends
-    static constexpr int mixFx       = mixChannel + channelsTimed;             // the mixer's four reverbs and delays
+    static constexpr int mixFx       = mixChannel + channelsTimed;             // the mixer's eight effect slots
     static constexpr int mixOutput   = mixFx + mixFxTimed;
     static constexpr int mixRest     = mixOutput + outputsTimed;               // the recording mix, break music, FOH fader, following fills
     static constexpr int rest        = mixRest + 1;                            // everything else in the block

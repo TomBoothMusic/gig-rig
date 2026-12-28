@@ -659,7 +659,28 @@ void runMixerRandomSelfTest (const Check& check)
                 fresh.run (tFresh, 10.0, true);
             }
 
-            compare (4.0, 6.0, "reverbs and delays playing");
+            // What the rig that was worked on still carries from the steps before is not in its memory and cannot be on the one
+            // started afresh: the tail of a delay with its feedback high, which takes many seconds to die, and an echo left
+            // singing that nothing reaches now, so the fresh rig's never starts. (Eight slots, 28 Dec 2026, made both likely in
+            // six rounds; four had only met them by luck.) Both rigs play on until such tails are gone, and a slot that sings
+            // on the one rig and is silent on the other, with nothing sent to start it, is not a difference of the memory.
+            rig.run (t, 20.0, true);
+            fresh.run (tFresh, 20.0, true);
+            bool strandedSong = false;
+            for (int f = 0; f < numMixFx; ++f)
+            {
+                const float worked = m.takeFxPeak (f), afresh = fresh.mixer().takeFxPeak (f);
+                bool singer = false;
+                for (const auto& sl : m.setup().fx[(size_t) f].effect.slots)
+                    if (const auto e = fx::makeEffect (sl.type))
+                        singer = singer || e->singsByItself();
+                strandedSong = strandedSong || (singer && worked > 1.0e-3f && afresh < 1.0e-5f);
+            }
+            if (talk && strandedSong)
+                std::cerr << "   an echo left singing on the rig that was worked on, with nothing sent to start the fresh rig's: not compared while playing" << std::endl;
+
+            if (! strandedSong)
+                compare (4.0, 6.0, "reverbs and delays playing");
 
             for (auto* mixer : { &m, &fresh.mixer() })
                 for (int f = 0; f < numMixFx; ++f)
