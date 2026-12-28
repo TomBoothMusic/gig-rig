@@ -154,8 +154,8 @@ and loaded the same way. It is the same code built with `GIGRIG_BOARD` (the `boa
 - **18 footswitches** (the 18th, PAGE, added 2 Dec 2026; where it sits in the top row is Tom's call): twelve on an MCP23017 at address 0x20 on pins 18 (SDA) and 19 (SCL),
   switches 13 to 18 straight to the Teensy (the pin map below, since 21 Dec 2026). Each switch goes
   to ground. Read once a millisecond; a press is sent about 2 ms after the contact closes.
-- **6 knobs** (ENC 1 to 6: FOH (MAIN until 10 Dec 2026), MON 1, MON 2, SONG, VENUE, ADJUST; plugs P1 to P6): A, B and push on pins
-  2-1-0, 4-5-6, 24-25-26, 30-31-32, 14-15-16, 3-29-37 (since 21 Dec 2026), the common legs to ground. Watched 5,000
+- **6 knobs** (ENC 1 to 6: FOH (MAIN until 10 Dec 2026), MON 1, MON 2, SONG, VENUE, ADJUST; plugs P1 to P4, then VENUE on P6 and ADJUST on P5 since 28 Dec 2026): A, B and push on pins
+  2-1-0, 4-5-6, 24-25-26, 30-31-32, 3-29-37, 14-15-16 (since 21 Dec 2026; VENUE and ADJUST swapped 28 Dec, Tom's wiring), the common legs to ground. Watched 5,000
   times a second by their own timer. If a knob counts the wrong way round, swap its A and B wires.
 - **Its own check, with no app** (the fault finder, 22 Dec 2026): for 20 seconds after it starts,
   every screen shows **its own number** on its CS plug's colour (P8 red, P9 orange, P10 yellow, P11
@@ -207,7 +207,7 @@ hole-by-hole drawing is on Tom's build steps page, part J.
 | Teensy pin | Job in the board program |
 |---|---|
 | 0, 1, 2 | ENC 1 (FOH): push, B, A (A is pin 2) |
-| 3 | ENC 6 (ADJUST): A (wired to its plug) |
+| 3 | ENC 5 (VENUE): A (wired to its plug, P6) |
 | 4, 5, 6 | ENC 2 (MON 1): A, B, push |
 | 7 | **no socket contact**: its strip is MON 1's plug ground |
 | 8 | screens' RST |
@@ -216,8 +216,8 @@ hole-by-hole drawing is on Tom's build steps page, part J.
 | 11 | screens' SDA, and the first chip's data in |
 | 12 | nothing wired, but kept by the Teensy for the screen wires: do not use |
 | 13 | screens' SCL, and the chips' clock |
-| 14, 15, 16 | ENC 5 (VENUE): A, B, push |
-| 17 | **no socket contact**: its strip is VENUE's plug ground |
+| 14, 15, 16 | ENC 6 (ADJUST): A, B, push (plug P5) |
+| 17 | **no socket contact**: its strip is ADJUST's plug ground |
 | 18, 19 | the MCP23017's SDA and SCL: footswitches 1 to 12 |
 | **20** | **the power sense wire** (optional): the mains supply's DC output through a 100 kΩ resistor, with an 18 kΩ from this pin to ground (`docs/brightness.md`, "Saver by itself"). Reaches the Teensy board as W12 from P23 on the switch board, into hole H7 |
 | 21 | spare (can measure a voltage); the pad's next choice |
@@ -226,13 +226,13 @@ hole-by-hole drawing is on Tom's build steps page, part J.
 | 24, 25, 26 | ENC 3 (MON 2): A, B, push |
 | 27 | **no socket contact**: its strip is MON 2's plug ground |
 | 28 | **the main screen's dimming wire** (optional, for a screen with a PWM input) |
-| 29 | ENC 6 (ADJUST): B (wired to its plug) |
+| 29 | ENC 5 (VENUE): B (wired to its plug) |
 | 30, 31, 32 | ENC 4 (SONG): A, B, push |
 | 33 | footswitch 17 (FX E) |
 | 34 | footswitch 16 |
 | 35 | footswitch 15 |
 | 36 | **the small screens' dimmer** (optional): through 100 Ω to the gate of the backlight transistor (`docs/brightness.md`) |
-| 37 | ENC 6 (ADJUST): push (wired to its plug) |
+| 37 | ENC 5 (VENUE): push (wired to its plug) |
 | **38 (A14)** | **the sense wire**: the screens' 3.3 V through a 10 kΩ resistor, with a second 10 kΩ from this pin to ground |
 | 39 | footswitch 18 (PAGE) |
 | 40 | footswitch 13 |

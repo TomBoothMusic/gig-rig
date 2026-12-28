@@ -945,14 +945,14 @@ GR.makeDemoRig = (data) =>
                  'Step 3, Wiring: Leads cut for the finished board', 'wiring');
         }
 
-        const knobPins = [[2, 1, 0], [4, 5, 6], [24, 25, 26], [30, 31, 32], [14, 15, 16], [3, 29, 37]];
+        const knobPins = [[2, 1, 0], [4, 5, 6], [24, 25, 26], [30, 31, 32], [3, 29, 37], [14, 15, 16]], knobPlugs = [1, 2, 3, 4, 6, 5];
 
         for (let i = 0; i < 6; i++)
         {
             const st = bring.enc[i] || 0, p = knobPins[i];
             add (4, i, 'enc' + (i + 1), 'ENC ' + (i + 1) + ' (' + bringKnobs[i] + ')', st,
                  st === 1 ? '6 clicks clockwise, 5 anticlockwise, 1 push.' : st === 2 ? 'Counts backwards: turned clockwise, it counted down.' : 'Still to do: turn clockwise, turn anticlockwise, push.',
-                 'Plug P' + (i + 1) + ': pin 1 A (Teensy pin ' + p[0] + '), pin 2 B (pin ' + p[1] + '), pin 3 the push (pin ' + p[2] + '), pin 4 ground; the middle leg of the three and one push leg go to ground. '
+                 'Plug P' + knobPlugs[i] + ': pin 1 A (Teensy pin ' + p[0] + '), pin 2 B (pin ' + p[1] + '), pin 3 the push (pin ' + p[2] + '), pin 4 ground; the middle leg of the three and one push leg go to ground. '
                    + (st === 2 ? 'Swap its A and B wires (pins ' + p[0] + ' and ' + p[1] + '), then turn it clockwise again.' : 'No count when turned: A or B is not reaching its pin, or the ground is missing.'),
                  'Step 3, Wiring: The rest, one line each (Encoders)', 'wiring');
         }
