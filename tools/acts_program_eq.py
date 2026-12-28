@@ -10,6 +10,8 @@ In each act, for each channel whose name holds the word given (default "acoust")
   - the EQ's place is switched on if it was off (the place's switch is the curve EQ block's "on" line);
   - a programeq block with the settings goes in the channel's processing section, with the curve EQ's low cut as its HPF
     if one was set.
+An act that holds names and routing only (no processing section; it is loaded over an act with the sounds) gets the
+line eq=program alone, so that loading it does not put the channel back on the curve EQ.
 
   python3 acts_program_eq.py <Acts folder>            says what each act has and what it would do; changes nothing
   python3 acts_program_eq.py <Acts folder> --go       does it (copies first, in "Before Program EQ" beside the acts)
@@ -66,7 +68,16 @@ def change(text, word):
         # The channel's processing section, looked up afresh because lines move.
         proc = [s for s in sections(lines) if s[0] == 'channel %d processing' % number]
         if not proc:
-            notes.append('    NOT CHANGED: no processing section')
+            # A names-and-routing act: it holds no sounds, and is loaded over an act that does. Without the line it
+            # would put the channel back on the curve EQ; with it the Program EQ stays, set as the act before it had it.
+            own = [i for i in range(a + 1, b) if lines[i].startswith('eq=')]
+            notes.append('    no processing section (names and routing only); EQ kind now: ' + values.get('eq', 'curve'))
+            if own:
+                lines[own[0]] = 'eq=program'
+            else:
+                lines.insert(b, 'eq=program')
+            notes.append('    -> eq=program, the line only: the settings are those of the act loaded before this one')
+            done += 1
             continue
         _, pa, pb = proc[0]
         eq = [k for k in blocks(lines, pa + 1, pb) if k[0] == 'mixeq']
