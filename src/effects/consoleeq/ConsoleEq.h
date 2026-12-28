@@ -46,6 +46,10 @@ public:
     ConsoleEq();
     std::string typeId() const override                 { return "consoleeq"; }
 
+    /** A chain's stereo part goes through it on two more copies of the circuit, left and right (Effect.h, makeSideTwin):
+        the sound itself is the samples it always was. */
+    SideRule sideRule() const noexcept override         { return SideRule::rides; }
+
     struct Knobs
     {
         double high = 0.0, mid = 0.0, low = 0.0;        // dB as the screen has them
@@ -64,6 +68,8 @@ private:
     void onPrepare (double rate, int maxBlock) override;
     void onReset() noexcept override;
     void processChunk (float* const* ch, int numCh, int n) noexcept override;
+    std::unique_ptr<Effect> makeSideTwin() const override   { return std::make_unique<ConsoleEq>(); }
+    void copyStateTo (Effect& twin) const noexcept override;
 
     struct Values
     {

@@ -149,6 +149,22 @@ void ProgramEq::onReset() noexcept
     cutMix = value (hpfAt) > 20.5f ? 1.0 : 0.0;
 }
 
+void ProgramEq::copyStateTo (Effect& twin) const noexcept
+{
+    // Everything the circuit remembers and everything worked out from the dials: a twin then carries on as this one would.
+    auto& t = static_cast<ProgramEq&> (twin);
+    t.net = net;
+    t.ironIn = ironIn;
+    t.ironOut = ironOut;
+    t.lowCut = lowCut;
+    t.now = now;
+    t.madeUp = madeUp;
+    t.inMix = inMix;
+    t.cutMix = cutMix;
+    t.lastHpf = lastHpf;
+    t.built = built;
+}
+
 void ProgramEq::processChunk (float* const* ch, int numCh, int n) noexcept
 {
     const double rate = sampleRate();

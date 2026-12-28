@@ -182,6 +182,25 @@ void ConsoleEq::onReset() noexcept
     gainNow = std::pow (10.0, 0.05 * (5.0 * value (gainAt) - 10.0));
 }
 
+void ConsoleEq::copyStateTo (Effect& twin) const noexcept
+{
+    // Everything the circuit remembers and everything worked out from the knobs: a twin then carries on as this one would.
+    auto& t = static_cast<ConsoleEq&> (twin);
+    t.shelves = shelves;
+    t.presence = presence;
+    t.cut = cut;
+    t.ironIn = ironIn;
+    t.ironOut = ironOut;
+    t.now = now;
+    t.midOn = midOn;
+    t.lowOn = lowOn;
+    t.eqMix = eqMix;
+    t.cutMix = cutMix;
+    t.turn = turn;
+    t.gainNow = gainNow;
+    t.built = built;
+}
+
 void ConsoleEq::processChunk (float* const* ch, int numCh, int n) noexcept
 {
     const double rate = sampleRate();

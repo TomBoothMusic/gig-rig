@@ -465,7 +465,10 @@ ears on all four, his answer on switching his acts' channel compressors to Auto,
 **28 Dec 2026: stereo from a chain** (`docs/effects.md` and `docs/mixer.md`, "Stereo from a chain"; Tom's pick the same day, for every stereo effect): a
 stereo effect in a guitar chain hands its stereo part on beside the one signal, and the mixer adds it only to what plays left and right. **The trap:** an
 effect or strip block that takes the side as a second channel (`Effect::SideRule` `rides` or `follows`) must leave the first channel's samples exactly as
-they are with one channel (a standard check); never let a compressor listen to the side. **Step two, loops in stereo, the same day** (`Looper::setSides`):
+they are with one channel (a standard check); never let a compressor listen to the side. **Side twins** (the same day, Tom: the Console and Program EQs
+must carry it too): an effect that bends the sound gently says `rides` and hands out two more of itself (`makeSideTwin`); **its `copyStateTo` must copy
+every member it remembers between blocks, so a member added to `ConsoleEq` or `ProgramEq` later goes in there too** (the standard `rides` check and
+the mixer's "carries the stereo part through it" check are what notice). **Step two, loops in stereo, the same day** (`Looper::setSides`):
 every lane has a hidden side lane written by the very code that writes the lane, so **anything new that touches a lane's memory in `Looper.cpp` must go
 over all of `tr.lanes`, or take the side lane (`maxLoopLanes + l`) with it**; the looper's memory doubled (3.3 GB at 96 kHz / 120 s); crash recovery keeps
 no side lane. Owed: Tom's ears.
