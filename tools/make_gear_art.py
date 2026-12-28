@@ -566,19 +566,26 @@ p.foot(55, 120, 13)
 
 
 # The classic digital reverb (27 Dec 2026): the old studio unit's remote, a cream box with red digits, a row of program buttons and six faders.
-p = picture("classicverb", 190, 80, "Classic digital reverb: a cream remote, red digits, eight program buttons and six faders")
-p.rack(190, 80, 0xd9d4c6)
-p.rect(14, 10, 40, 14, 2, 0x2a0a0a)
-p.rect(17, 13, 34, 8, 1, 0xff3b30, when=LIT)
-p.rect(17, 13, 34, 8, 1, 0x5a1612, when=UNLIT)
-for i in range(8):
-    p.rect(62 + i * 15, 11, 11, 8, 1.5, 0x3a3d42)
-p.rect(62, 11, 11, 8, 1.5, 0xff5a45, when=LIT)
-for i, at in enumerate((0.5, 0.45, 0.3, 0.6, 0.4, 0.25)):
-    x = 70 + i * 18
-    p.line(x, 32, x, 72, 1.6, 0x55524a)
-    p.rect(x - 5, 32 + 32 * at, 10, 7, 1.5, 0x2a2c30)
-p.lamp(34, 56, 3)
+p = picture("classicverb", 190, 80, "Classic digital reverb: the cream remote as the app draws it: red program digits between two keys, two black fader windows, a row of knobs, two blue keys (redrawn 28 Dec 2026)")
+p.rack(190, 80, 0xddd8ca)
+p.rect(24, 12, 9, 9, 1.5, 0x2a2c30)
+p.rect(36, 10, 30, 13, 2, 0x2a0a0a)
+p.rect(39, 13, 24, 7, 1, 0xff3b30, when=LIT)
+p.rect(39, 13, 24, 7, 1, 0x5a1612, when=UNLIT)
+p.rect(69, 12, 9, 9, 1.5, 0x2a2c30)
+p.lamp(51, 31, 2.2)
+for left, ats in ((86, (0.55, 0.6, 0.4)), (132, (0.1, 0.55, 0.85))):
+    p.rect(left, 7, 42, 40, 2, 0x16171a)
+    for i, at in enumerate(ats):
+        x = left + 8 + i * 13
+        p.line(x, 12, x, 42, 1.2, 0x5d6066)
+        p.rect(x - 5, 12 + 25 * at, 10, 5, 1, 0xf2f2ee)
+for i in range(5):
+    p.knob(30 + i * 22, 62, 6.5 if i else 8, 0x5a5d62, -40 + 25 * i)
+p.rect(140, 58, 12, 8, 1.5, 0x2f8bff, when=LIT)
+p.rect(140, 58, 12, 8, 1.5, 0x1a3150, when=UNLIT)
+p.rect(156, 58, 12, 8, 1.5, 0x2f8bff, when=LIT)
+p.rect(156, 58, 12, 8, 1.5, 0x1a3150, when=UNLIT)
 
 # The delays from Tom's table (28 Dec 2026). Added at the end: only add here.
 p = picture("dyndelay", 190, 80, "Dynamic digital delay: a black studio rack, three white-lined sections with red digits, and a row of keys")
@@ -634,34 +641,54 @@ for i in range(4):
     p.knob(136 + i * 10, 40, 4, 0x8d9299, -40 + 25 * i)
 p.lamp(171, 22, 2.4)
 
-p = picture("drumecho", 190, 80, "Drum echo: a gold panel with a green magic eye, a row of black knobs and a spinning drum at the right")
+p = picture("drumecho", 190, 80, "Drum echo: the gold panel as the app draws it: the green eye window on the left, four black knobs, the small selector, the big twelve-place switch and the green ON key (redrawn 28 Dec 2026)")
 p.rack(190, 80, 0xc9a24a)
-p.rect(22, 30, 16, 20, 2, 0x10301a)
-p.rect(25, 34, 10, 12, 1, 0x4dff8a, when=LIT)
-p.rect(25, 34, 10, 12, 1, 0x1d5a33, when=UNLIT)
-for i in range(5):
-    p.knob(54 + i * 19, 40, 6.5, 0x17181b, -50 + 25 * i)
-p.circle(160, 40, 15, 0x8d9299)
-p.circle(160, 40, 4, 0x2a2c30)
-p.lamp(160, 18, 2.2)
+p.rect(22, 12, 36, 56, 3, 0xb8913d)
+p.rect(25, 24, 30, 24, 2, OUTLINE)
+p.rect(27, 26, 26, 20, 1.5, 0x4dff8a, when=LIT)
+p.rect(27, 26, 26, 20, 1.5, 0x1d5a33, when=UNLIT)
+p.line(40, 45, 46, 31, 1.2, 0x10301a)
+for row in range(2):
+    for col in range(2):
+        p.knob(76 + col * 26, 26 + row * 28, 7.5, 0x17181b, -40 + 50 * col - 20 * row)
+p.knob(128, 32, 6, 0x17181b, 0)
+p.knob(154, 32, 11, 0x17181b, 40, skirt=0xd8d9db)
+p.rect(144, 54, 20, 11, 2, 0x37d05a, when=LIT)
+p.rect(144, 54, 20, 11, 2, 0x1d4a2a, when=UNLIT)
 
-
-p = picture("tubedelay", 190, 80, "Tube doubler: a slate blue studio unit with a meter, two rows of small knobs and a coil of tube")
+p = picture("tubedelay", 190, 80, "Tube doubler: the slate blue panel as the app draws it: the meter with its two red keys, two rows of four knobs, the COILS and COLOR keys (redrawn 28 Dec 2026)")
 p.rack(190, 80, 0x3c4a5a)
-p.vu(22, 24, 34, 26)
-for i in range(2):
-    p.knob(82 + i * 30, 28, 6.5, 0x17181b, -40 + 50 * i)
-    p.knob(82 + i * 30, 54, 6.5, 0x17181b, 30 - 50 * i)
-p.circle(160, 40, 15, 0xd9c9a0)
-p.circle(160, 40, 11, 0x3c4a5a)
+p.vu(24, 12, 32, 24)
+p.rect(24, 46, 13, 9, 1.5, 0xe0302a, when=LIT)
+p.rect(24, 46, 13, 9, 1.5, 0x5a1612, when=UNLIT)
+p.rect(41, 46, 15, 9, 1.5, 0xe0302a)
+for row in range(2):
+    for col in range(4):
+        p.knob(72 + col * 18, 24 + row * 30, 5.5, 0x17181b, -30 + 20 * col)
+for row in range(2):
+    for col in range(2):
+        p.rect(144 + col * 14, 28 + row * 18, 11, 12, 1.5, 0xe9e9e4)
 
-p = picture("deluxedelay", 170, 120, "Deluxe analog delay: a wide brushed metal box, five black knobs in a row, red lamp, metal footswitch")
-p.box(0, 0, 170, 120, 6, 0xb9bcc0)
-p.rect(6, 50, 158, 3, 1, 0x1a4fa0)
-for i, ang in enumerate((-40, 0, -70, 20, -120)):
-    p.knob(20 + i * 32.5, 28, 9.5, BLACK, ang)
-p.lamp(150, 66, 3.0)
-p.foot(40, 92, 12)
+p = picture("deluxedelay", 180, 110, "Deluxe analog delay: the box from Tom's photo: brushed metal, a black panel cut on the slant with the red name label and the footswitch, four knobs on the metal and the two small keys (redrawn 28 Dec 2026)")
+p.box(0, 0, 180, 110, 6, 0xc6c9cc)
+p.rect(3, 58, 121, 49, 3, 0x111214)          # the black panel: square below the slant ...
+for k in range(6):                            # ... and in steps up to it (overlapping, on whole dots: no seams)
+    top = 3 + k * 10
+    p.rect(3, top, round((top - 3) / 0.471) + 1, 12, 0 if k else 2, 0x111214)
+p.line(7.3, 9.8, 120.6, 62.8, 10, 0x111214)  # the slant itself, smooth
+p.lamp(8, 51, 2.4)
+p.foot(18, 51, 7)
+p.rect(7, 66, 30, 10, 1, 0xd2232a)
+p.line(7, 83, 46, 83, 2.2, 0xe9e9e4)
+p.line(7, 92, 40, 92, 2.2, 0xe9e9e4)
+p.knob(100, 83, 6.5, 0x2a2b2e, -20, pointer=0xe9e9e9)
+p.knob(100, 28, 7.5, BLACK, 0)
+for i, ang in enumerate((-20, 40, 10)):
+    p.knob(149, 28 + i * 28, 7.5, BLACK, ang)
+p.rect(136, 7, 12, 8, 1.5, 0x26272a)
+p.rect(151, 7, 12, 8, 1.5, 0xe9e9e4)
+p.circle(113, 48, 1.8, 0xff3b30, when=LIT)
+p.circle(113, 48, 1.8, 0x5a1612, when=UNLIT)
 
 def main():
     ids = [p.id for p in PICTURES]
