@@ -295,7 +295,7 @@ in the Effects tab too. None adds delay.
 | `enhancer` | `src/effects/enhancer/` | Source enhancer in the style of the Portico 5045: turns a microphone down by a set depth between phrases, never shut | `threshold`, `depth`, `time` (A to F), `mode` (RMS, Peak) |
 | `tape` | `src/effects/tape/` | Tape machine: soft squeeze on peaks, head bump, softer top | `drive`, `speed` (7.5, 15, 30), `level` |
 | `sat` | `src/effects/sat/` | The saturator: seven kinds of analog saturation on up to three bands (see "The saturator") | `bands`, `xlo`, `xhi`, `punish`, `auto`, `level`, then per band `bNtype`, `bNflav`, `bNdrive`, `bNtone`, `bNlow`, `bNthump`, `bNhigh`, `bNsteep`, `bNdyn`, `bNmix`, `bNout` |
-| `buscomp` | `src/effects/buscomp/` | The desk's bus compressor, from its circuit (see "The four compressors against their originals") | `threshold`, `ratio`, `attack`, `release`, `makeup`, `listencut`, `mix` |
+| `buscomp` | `src/effects/buscomp/` | The desk's bus compressor, from its circuit (see "The four compressors against their originals") | `threshold`, `ratio`, `attack`, `release`, `makeup`, `listencut`, `mix`, `automakeup` |
 
 **Every compressor has `listencut`** (label SC HPF, 4 Dec 2026): a 12 dB an octave low cut on what it
 listens to, never on the sound, 20 Hz (shown as Off, and then not there at all) to 500 Hz. One helper
@@ -1741,6 +1741,18 @@ Wing's effects guide.
 - **Choices are added at the end of their lists** (their numbers are in saved mixes): `ratio` is 2, 4, 10, then
   1.5, 3, 5; `release` is 0.1, 0.3, 0.6, 1.2, Auto, then 0.2, 0.4, 0.8, 1.6. The face draws them in the unit's
   order (`order` and `old` on a rotary in `remote/gear.js`). `threshold` now runs to +2 dB and `makeup` to 20 dB.
+- **Auto make-up** (`automakeup`, a switch, off to start; Tom, 28 Dec 2026) is ours and not the unit's. It is not
+  the usual sum from Threshold and Ratio, which has to guess how loud the mix is and is nearly always too loud
+  (on Tom's take of 10 Dec the usual "half of what a full-level mix loses" came out 5 to 10 dB too loud). It is
+  the average of the reduction itself over the loud parts of the mix (`autoDb`): while the mix's level is within
+  12 dB of the detector's start it moves toward the reduction, looking back about 4 seconds once settled and
+  0.1 second straight after switch-on or a turn of Threshold, Ratio, Attack or Release; under that level it
+  stands still. On Tom's take it holds the mix within 0.1 to 1.5 dB of its level in (a little under, the harder
+  it is squeezed) from 1 to 14 dB of reduction, at any mix level. It is given back inside the one `exp` the gain
+  already needs, so it costs next to nothing; off, `autoDb` is exactly 0 and the samples are those of a unit
+  without the switch. Switched off it leaves in 30 ms. Checks: a steady mix comes out as loud as it went in, the
+  same at another level, it stands still through a quiet passage, under the threshold on is off sample for
+  sample, and switched off it is gone sample for sample.
 
 ### `comp`: the 1970s FET limiter, and `la2a`: the 1960s optical leveller
 

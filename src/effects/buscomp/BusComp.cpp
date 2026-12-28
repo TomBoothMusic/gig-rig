@@ -44,6 +44,13 @@ namespace
 
     constexpr double dbPerNeper = 0.11512925464970228;      // ln(10) / 20
     constexpr double vcaSecond = 0.0028;                     // the VCA's second harmonic: about 75 dB under a mix at -18 dB
+
+    // Auto make-up: what the loud parts of the mix have lost on average, given back.
+    constexpr double autoSlowSeconds = 4.0;                  // of loud mix: how long its average looks back once it has settled
+    constexpr double autoQuickSeconds = 0.1;                 // ...and at switch-on, or after a turn of a knob, so most of it is back within a second
+    constexpr double autoLoud = 0.25;                        // "loud" = within 12 dB of where the detector starts, or over it
+    constexpr double autoEnvSeconds = 0.05;                  // how long a peak counts as the mix's level
+    constexpr double autoOffSeconds = 0.03;                  // switched off, it goes without a click
 }
 
 BusComp::BusComp()
@@ -59,6 +66,8 @@ BusComp::BusComp()
     // 6 dB per octave, as it always has.
     pListenCut = addListenCut();
     pMix       = addParam ("mix", "Mix", "%", 0.0f, 100.0f, 100.0f);
+    // Ours, under the face, and off to start (Tom, 28 Dec 2026). Added after every older setting.
+    pAutoMakeup = addToggle ("automakeup", "Auto Make Up", false);
 }
 
 void BusComp::onPrepare (double, int)   { onReset(); }
@@ -68,6 +77,8 @@ void BusComp::onReset() noexcept
     listen.clear();
     g1 = g2 = 0.0;
     dc = {};
+    autoDb = autoEnv = 0.0;
+    autoLoudCount = 0.0;
     setMeter (0.0f);
 }
 
@@ -95,6 +106,21 @@ void BusComp::processChunk (float* const* ch, int numCh, int n) noexcept
 
     const double perThreshold = 1.0 / std::pow (10.0, value (pThreshold) * 0.05);
     const double makeup = dbToGain (value (pMakeup));
+
+    // Auto make-up. A knob that changes what the unit does starts its average afresh, so the level is back
+    // about a second after the hand comes off, not four.
+    const bool autoOn = value (pAutoMakeup) >= 0.5f;
+    const double settings = value (pThreshold) + 100.0 * (value (pRatio) + 10.0 * (value (pAttack) + 10.0 * value (pRelease)));
+    if (settings != autoSettings)
+    {
+        autoSettings = settings;
+        autoLoudCount = 0.0;
+    }
+    const double autoC = std::max (dt / autoSlowSeconds, 1.0 / (autoLoudCount + autoQuickSeconds * rate));
+    const double autoEnvFall = 1.0 - dt / autoEnvSeconds;
+    const double autoGate = autoLoud * place.start;
+    const double autoOffC = dt / autoOffSeconds;
+    int loudNow = 0;
     const double wet = value (pMix) * 0.01;
     const double dcC = 1.0 - std::exp (-1.0 / (0.03 * rate));
     const double sides = numCh > 0 ? 1.0 / (double) numCh : 1.0;
@@ -154,7 +180,26 @@ void BusComp::processChunk (float* const* ch, int numCh, int n) noexcept
 
         const double now = g1 + g2;
         deepest = std::max (deepest, now);
-        const double g = (now > 0.0 ? std::exp (-now * dbPerNeper) : 1.0) * makeup;
+
+        // Auto make-up: the average of the reduction over the loud parts of the mix, given back. It stands still
+        // through a quiet passage or a silence, so nothing creeps up between songs.
+        if (autoOn)
+        {
+            autoEnv = std::max (std::abs (heard) * perThreshold, autoEnv * autoEnvFall);
+            if (autoEnv > autoGate)
+            {
+                autoDb += autoC * (now - autoDb);
+                ++loudNow;
+            }
+        }
+        else if (autoDb != 0.0)
+        {
+            autoDb -= autoDb * autoOffC;
+            if (autoDb < 1.0e-6) autoDb = 0.0;
+        }
+
+        const double net = now - autoDb;                     // with Auto make-up off, autoDb is exactly 0 and this is 'now'
+        const double g = (net != 0.0 ? std::exp (-net * dbPerNeper) : 1.0) * makeup;
 
         for (int c = 0; c < numCh; ++c)
         {
@@ -166,6 +211,7 @@ void BusComp::processChunk (float* const* ch, int numCh, int n) noexcept
         }
     }
 
+    autoLoudCount += loudNow;
     setMeter ((float) -deepest);
 }
 
@@ -343,6 +389,93 @@ void busCompChecks (const Check& check)
     set ("mix", 0.0f);
     const double dry = changeDb (1000.0, -2.0);
     check (std::abs (dry) < 0.05, "buscomp: with Mix at 0 the mix passes untouched (" + num (dry, 2) + " dB)");
+    set ("mix", 100.0f);
+
+    // Auto make-up (Tom, 28 Dec 2026): what the loud parts of the mix lose is given back, whatever level the mix
+    // runs at; it stands still through a quiet passage; under the threshold, and switched off again, it is not there.
+    {
+        set ("attack", 4.0f);
+        set ("release", release01);
+        const auto longChange = [&] (double inDb, double seconds)
+        {
+            fx->reset();
+            const auto x = sine (1000.0, seconds, std::pow (10.0, inDb / 20.0), rate);
+            const size_t late = x.size() - (size_t) (0.5 * rate);
+            return 20.0 * std::log10 (std::max (rms (run (*fx, x), late), 1.0e-12) / rms (x, late));
+        };
+        const double without = longChange (-2.0, 6.0);
+        set ("automakeup", 1.0f);
+        const double with = longChange (-2.0, 6.0), soon = longChange (-2.0, 1.5);
+        set ("threshold", -26.0f);
+        const double lower = longChange (-14.0, 6.0);
+        set ("threshold", -14.0f);
+        check (without < -7.0 && std::abs (with) < 0.6 && std::abs (soon) < 1.5 && std::abs (lower - with) < 0.05,
+               "buscomp: Auto make-up gives back what the mix loses: a mix turned down " + num (-without) + " dB comes out " + num (with, 2) + " dB from where it went in ("
+                   + num (soon, 2) + " dB a second after it starts), and the same mix 12 dB quieter under a threshold 12 dB lower comes out the same (" + num (lower, 2) + " dB)");
+
+        // A loud passage, then a quiet one far under the threshold: what it gives back stands still.
+        fx->reset();
+        auto x = sine (1000.0, 10.0, std::pow (10.0, -2.0 / 20.0), rate);
+        const size_t quietFrom = (size_t) (3.0 * rate);
+        for (size_t i = quietFrom; i < x.size(); ++i)
+            x[i] *= 0.01f;
+        const auto y = run (*fx, x);
+        const auto gainAt = [&] (double seconds)
+        {
+            const size_t at = (size_t) (seconds * rate), half = (size_t) (0.05 * rate);
+            double in = 0.0, out = 0.0;
+            for (size_t i = at - half; i < at + half; ++i)
+            {
+                in += (double) x[i] * x[i];
+                out += (double) y[i] * y[i];
+            }
+            return 10.0 * std::log10 (std::max (out, 1.0e-30) / in);
+        };
+        const double early = gainAt (4.5), late = gainAt (9.5);
+        check (early > -without - 1.5 && early < -without + 0.5 && std::abs (late - early) < 0.02,
+               "buscomp: Auto make-up stands still through a quiet passage: a second and a half into it the mix is " + num (early, 2) + " dB up, and five seconds later " + num (late, 2) + " dB");
+
+        // Under the threshold there is nothing to give back: the same samples as with the switch off.
+        const auto under = sine (700.0, 1.0, 0.02, rate);
+        fx->reset();
+        const auto on = run (*fx, under);
+        set ("automakeup", 0.0f);
+        fx->reset();
+        const auto off = run (*fx, under);
+        bool same = on.size() == off.size();
+        for (size_t i = 0; same && i < on.size(); ++i)
+            same = on[i] == off[i];
+        check (same, "buscomp: with nothing over the threshold, Auto make-up on is Auto make-up off, sample for sample");
+
+        // Switched off again in the middle of a loud mix, it leaves, and the unit is one that never had it on.
+        auto twin = makeEffect ("buscomp");
+        twin->prepare (rate, 64);
+        twin->setParam ("attack", 4.0f);
+        twin->setParam ("release", release01);
+        const auto loudMix = sine (1000.0, 6.0, std::pow (10.0, -2.0 / 20.0), rate);
+        const auto plain = run (*twin, loudMix);
+        fx->reset();
+        set ("automakeup", 1.0f);
+        const size_t offAt = (size_t) (2.0 * rate);
+        auto first = std::vector<float> (loudMix.begin(), loudMix.begin() + (long) offAt);
+        auto rest = std::vector<float> (loudMix.begin() + (long) offAt, loudMix.end());
+        run (*fx, first);
+        set ("automakeup", 0.0f);
+        const auto restOut = run (*fx, rest);
+        float jump = 0.0f, before = 0.0f;
+        for (size_t i = 0; i < (size_t) (0.2 * rate); ++i)
+            if (std::abs (rest[i]) > 0.3f)
+            {
+                const float gainNow = restOut[i] / rest[i];
+                if (before != 0.0f)
+                    jump = std::max (jump, std::abs (gainNow - before));
+                before = gainNow;
+            }
+        bool gone = true;
+        for (size_t i = restOut.size() - (size_t) (0.5 * rate); i < restOut.size(); ++i)
+            gone = gone && restOut[i] == plain[offAt + i];
+        check (gone && jump < 0.03f, "buscomp: Auto make-up switched off in the middle of a loud mix leaves without a click, and the unit is then one that never had it on, sample for sample");
+    }
 }
 
 } // namespace gigrig::fx
