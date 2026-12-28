@@ -62,15 +62,19 @@ namespace
     fx::ChainModel conform (const fx::ChainModel& from, const fx::ChainModel& shape)
     {
         fx::ChainModel m = shape;
+        // A shape may hold one type twice (the recording mix's two mastering compressors, 28 Dec 2026): the first of them takes
+        // the file's first of that type, the second its second, so each keeps its own settings.
+        std::vector<bool> taken (from.slots.size(), false);
 
         for (auto& want : m.slots)
         {
             bool found = false;
-            for (const auto& have : from.slots)
-                if (have.type == want.type)
+            for (size_t h = 0; h < from.slots.size(); ++h)
+                if (const auto& have = from.slots[h]; ! taken[h] && have.type == want.type)
                 {
                     want = have;
                     found = true;
+                    taken[h] = true;
 
                     // The channel compressor's Auto switch (28 Dec 2026): on, it is the original VCA unit, with that
                     // unit's own detector and timing; off, the compressor every build before had. A set-up saved
@@ -81,6 +85,20 @@ namespace
 
                     break;
                 }
+
+            // The recording mix's limiter became the looking-ahead mastering limiter (28 Dec 2026): an older file's limiter
+            // keeps its switch, Ceiling and Release, and pulls nothing up (Thresh 0).
+            if (! found && want.type == "masterlimit")
+                for (const auto& have : from.slots)
+                    if (have.type == "limiter")
+                    {
+                        want.on = have.on;
+                        want.setParam ("threshold", 0.0f);
+                        want.setParam ("ceiling", have.param ("ceiling", -1.0f));
+                        want.setParam ("release", std::clamp (have.param ("release", 120.0f), 1.0f, 1000.0f));
+                        want.setParam ("auto", 0.0f);
+                        break;
+                    }
 
             // The outputs' `tape` block became the saturator's Tape type (Tom, 28 Dec 2026): an older file's tape
             // settings move into band 1, which then sounds exactly as the tape did (a check in satChecks).
@@ -342,6 +360,13 @@ namespace
         t << "effects=" << (s.fxTracks ? 1 : 0) << "\n";
         t << "soundcheck=" << (s.checkCopy ? 1 : 0) << "\n";
         t << "level=" << num (s.levelDb) << "\n";
+        if (isRecordOrder (s.order) && recordRunOrder (s) != std::vector<int> (recRunOrder.begin(), recRunOrder.end()))
+        {
+            juce::StringArray o;
+            for (const int k : s.order)
+                o.add (juce::String (k));
+            t << "order=" << o.joinIntoString (" ") << "\n";       // the master chain's own order (only when not standard)
+        }
         t << "[recording processing]\n" << juce::String (s.chain.toText());
     }
 
@@ -421,7 +446,7 @@ namespace
     {
         fx::ChainModel part;
         if (chain.slots.size() == (size_t) numOutBlocks)
-            for (const int k : { outComp, outBus, outTape })
+            for (const int k : mainActBlocks)
                 part.slots.push_back (chain.slots[(size_t) k]);
         return juce::String (part.toText());
     }
@@ -610,6 +635,13 @@ namespace
                 if (has ("effects")) s.rec.fxTracks = b ("effects");
                 if (has ("soundcheck")) s.rec.checkCopy = b ("soundcheck");
                 if (has ("level"))   s.rec.levelDb = juce::jlimit (mixOffDb, 10.0f, f ("level"));
+                if (has ("order"))
+                {
+                    std::vector<int> o;
+                    for (const auto& w : juce::StringArray::fromTokens (sec.values["order"], " ", ""))
+                        if (w.isNotEmpty()) o.push_back (w.getIntValue());
+                    s.rec.order = isRecordOrder (o) ? o : std::vector<int>();
+                }
             }
             else if (words[0] == "fx" && (wanted & fxParts) != 0)
             {
@@ -860,6 +892,7 @@ fx::ChainModel defaultOutputModel()
     m.slots.push_back (slot ("sat", false));      // was "tape" until 28 Dec 2026: conform moves an older tape into it
     m.slots.push_back (slot ("limiter", true));
     m.slots.push_back (slot ("linedelay", true));
+    m.slots.push_back (slot ("inflate", false));  // added 28 Dec 2026 (Tom: the inflator on the main bus); runs before the limiter
     return m;
 }
 
@@ -876,6 +909,45 @@ void foldWetCuts (MixFxSetup& e)
 
     e.lowCutHz = 20.0f;
     e.highCutHz = 20000.0f;
+}
+
+int spatialRoleOf (const juce::String& word)
+{
+    static const char* const words[] { "front", "mid", "back", "room" };     // the page's words: never rename
+    for (int r = 0; r < 4; ++r)
+        if (word.trim().equalsIgnoreCase (words[r]))
+            return r;
+    return -1;
+}
+
+void startSpatialReverb (MixFxSetup& e, int f, int role)
+{
+    if (role < 0 || role > 3)
+        return;
+
+    // Tom, 28 Dec 2026: front about 95% early and narrower with the most pre-delay; back 80 to 85% early, wider, more Depth, less
+    // pre-delay; room about 5% early, wide, next to no pre-delay; sometimes a middle one between front and back. Decays the same:
+    // with the tail taken out of the front and back, it sorts itself out. One program for all, so they sound one room.
+    struct Recipe { const char* name; float early, width, pre, depth, hpf, lpf; };
+    static constexpr Recipe recipes[4]
+    {
+        { "Front", 95.0f,  3.0f, 35.0f, 10.0f, 250.0f, 9000.0f },
+        { "Mid",   88.0f,  5.0f, 22.0f, 30.0f, 220.0f, 8000.0f },
+        { "Back",  82.0f,  8.0f, 12.0f, 55.0f, 200.0f, 7000.0f },
+        { "Room",   5.0f, 10.0f,  0.0f, 21.0f, 180.0f, 8000.0f },
+    };
+    const auto& r = recipes[role];
+
+    e.effect.slots = { slot ("classicverb", true, { { "program", 0.0f }, { "bass", 2.4f }, { "mid", 2.0f }, { "decayopt", 0.0f },
+                                                     { "split", 1.0f }, { "early", r.early }, { "width", r.width },
+                                                     { "predelay", r.pre }, { "depth", r.depth } }) };
+    e.eq = conformFxEq (e.eq);
+    e.eq.slots[0].on = true;
+    e.eq.slots[0].setParam ("lowcut", r.hpf);
+    e.eq.slots[0].setParam ("highcut", r.lpf);
+
+    if (e.name.trim().isEmpty() || e.name.trim() == "FX " + juce::String (f + 1))
+        e.name = r.name;
 }
 
 fx::ChainModel outputRunModel (const fx::ChainModel& chain)
@@ -900,14 +972,57 @@ fx::ChainModel musicRunModel (const fx::ChainModel& chain)
     return run;
 }
 
+bool isRecordOrder (const std::vector<int>& order)
+{
+    if (order.size() != (size_t) numRecBlocks)
+        return false;
+    std::array<bool, numRecBlocks> seen {};
+    for (const int k : order)
+    {
+        if (k < 0 || k >= numRecBlocks || seen[(size_t) k])
+            return false;
+        seen[(size_t) k] = true;
+    }
+    return true;
+}
+
+std::vector<int> recordRunOrder (const MixRecordSetup& s)
+{
+    return isRecordOrder (s.order) ? s.order : std::vector<int> (recRunOrder.begin(), recRunOrder.end());
+}
+
 fx::ChainModel defaultRecordModel()
 {
-    // The recording mix: an EQ curve of its own, the bus compressor for those who want it, and
-    // a limiter so nothing in the file goes over full level.
+    // The recording mix's master chain (Tom, 28 Dec 2026; docs/recording.md, "The master chain"). Held in this order in files
+    // (it only grows at its end); it runs in recRunOrder. The first three were there from the start: an EQ curve of its own,
+    // the bus compressor, and a limiter so nothing in the file goes over full level (since that day the looking-ahead
+    // mastering limiter; an older file's "limiter" moves into it, conform).
+    //
+    // A starting master in Tom's own way of working (28 Dec 2026: "EQ and compression and panning is like the main thing anyway";
+    // the start should sound finished with only these on): the lows of the edges into the middle and a little air on them
+    // (mid-side EQ), two clean compressors in series, each 1 to 2 dB on the loud parts, the first quick and the second slower
+    // (his mix bus), and the limiter pulling the mix up into -1 dB. Tuned on a mix of Tom's own takes peaking at -6 dB (his aim
+    // on Pk): it comes out at about -12 LUFS. Everything else is there to play with, off: the two studio equalisers for colour,
+    // the bus compressor's glue, the optical compressor, one band of Tape, the Air lift, the inflator and the clipper.
     fx::ChainModel m;
     m.slots.push_back (slot ("mixeq", true));
-    m.slots.push_back (slot ("buscomp", false));
-    m.slots.push_back (slot ("limiter", true));
+    m.slots.push_back (slot ("buscomp", false, { { "threshold", -16.0f }, { "ratio", 0.0f }, { "attack", 5.0f }, { "release", 4.0f } }));
+    m.slots.push_back (slot ("masterlimit", true, { { "threshold", -9.0f }, { "ceiling", -1.0f }, { "release", 100.0f }, { "auto", 1.0f } }));
+    m.slots.push_back (slot ("mseq", true, { { "b2on", 1.0f }, { "b2type", 3.0f }, { "b2st", 4.0f }, { "b2f", 120.0f }, { "b2q", 0.71f },
+                                             { "b5on", 1.0f }, { "b5type", 2.0f }, { "b5st", 4.0f }, { "b5f", 8000.0f }, { "b5g", 1.5f } }));
+    m.slots.push_back (slot ("consoleeq", false));
+    m.slots.push_back (slot ("programeq", false));
+    m.slots.push_back (slot ("la2a", false, { { "reduction", 30.0f } }));
+    m.slots.push_back (slot ("sat", false, { { "b1type", 0.0f }, { "b1drive", 2.0f }, { "b1mix", 50.0f } }));
+    m.slots.push_back (slot ("inflate", false, { { "effect", 40.0f }, { "curve", 0.0f } }));
+    // The first compressor: quick, on the peaks as much as the body (Peak Crest 3).
+    m.slots.push_back (slot ("cleancomp", true, { { "threshold", -18.0f }, { "crest", 3.0f }, { "knee", 6.0f }, { "ratio", 2.0f },
+                                                  { "attack", 1.0f }, { "relpeak", 40.0f }, { "relrms", 200.0f } }));
+    // The second: slower, on the body (Peak Crest 8), at a gentler ratio.
+    m.slots.push_back (slot ("cleancomp", true, { { "threshold", -24.0f }, { "crest", 8.0f }, { "knee", 9.0f }, { "ratio", 1.5f },
+                                                  { "attack", 30.0f }, { "relpeak", 100.0f }, { "relrms", 600.0f } }));
+    m.slots.push_back (slot ("air", false, { { "mid", 20.0f }, { "high", 20.0f } }));
+    m.slots.push_back (slot ("clipper", false, { { "ceiling", -2.0f }, { "knee", 30.0f } }));
     return m;
 }
 
@@ -1491,12 +1606,9 @@ void Mixer::pushRecord (bool first)
     auto& s = now.rec;
     s.chain = conform (s.chain, defaultRecordModel());
     recOut.level.store (gainOf (s.levelDb));
-
-    for (auto& side : recOut.chain)
-    {
-        if (first)  side.setModel (s.chain);
-        else        side.setModelGently (s.chain);
-    }
+    juce::ignoreUnused (first);
+    recOut.chain.setModel (s.chain);       // its shape never changes: only settings glide and switches fade (MasterChain.h)
+    recOut.chain.setOrder (recordRunOrder (s));   // a new order dips the recording mix out and back over 20 ms (MasterChain.h)
 }
 
 void Mixer::setRecord (const MixRecordSetup& s)
@@ -2096,7 +2208,7 @@ void Mixer::setOutput (int o, const MixOutputSetup& s)
         if (mainCompressorsText (before.chain) != mainCompressorsText (after.chain))
             actDirty = true;
 
-        for (const int k : { outComp, outBus, outTape })
+        for (const int k : mainActBlocks)
             before.chain.slots[(size_t) k] = after.chain.slots[(size_t) k];
     }
     const bool sameSound = before.levelDb == after.levelDb && before.mute == after.mute && before.mono == after.mono
@@ -2325,10 +2437,13 @@ juce::String Mixer::loadAct (const juce::String& name)
             auto& chain = now.output[0].chain;
             chain = conform (chain, defaultOutputModel());
 
-            for (const int k : { outComp, outBus, outTape })
+            for (const int k : mainActBlocks)
                 for (const auto& slot : part.slots)
                     if (slot.type == chain.slots[(size_t) k].type)
                         chain.slots[(size_t) k] = slot;
+            // An act saved before the main output had an inflator (28 Dec 2026) was mixed without one.
+            if (std::none_of (part.slots.begin(), part.slots.end(), [] (const fx::SlotModel& b) { return b.type == "inflate"; }))
+                chain.slots[(size_t) outInflate].on = false;
 
             pushOutput (0);
         }
@@ -2585,7 +2700,7 @@ juce::String Mixer::applyVenue (const MixerSetup& from, const juce::String& name
     // Tom's rule (4 Dec 2026): the room changes the EQ, the notches, the limiter and the speaker delay.
     // The main output's compressors and tape are part of the mix (they travel with the act), so they stay exactly as they are.
     if (const auto mine = conform (old.chain, defaultOutputModel()); mine.slots.size() == main.chain.slots.size())
-        for (const int k : { outComp, outBus, outTape })
+        for (const int k : mainActBlocks)
             main.chain.slots[(size_t) k] = mine.slots[(size_t) k];
 
     // Never louder in a jump: a venue saved louder than the main is now keeps the level as it
@@ -2811,6 +2926,8 @@ juce::String Mixer::startRecording (const juce::File& parentFolder)
     const auto stamp = juce::Time::getCurrentTime();
     const auto folder = parentFolder.getChildFile (stamp.formatted ("%Y-%m-%d %H-%M-%S"));
     const auto error = rec.start (folder, tracks, rate, capacity);
+    if (error.isEmpty())
+        recOut.loudness.reset();        // the Integrated figure is the recording's own
 
     if (error.isEmpty())
     {
@@ -2886,6 +3003,29 @@ juce::String Mixer::recordingReportText() const
       << ". Main mix file: " << (now.rec.mainMix ? "written" : "not written") << ". Reverbs and delays as files of their own: " << (now.rec.fxTracks ? "yes" : "no")
       << ". Raw copy for a virtual soundcheck: " << (now.rec.checkCopy ? "yes" : "no")
       << ". Heard on the main speakers (Hear): " << (recordingHeard() ? "YES, the main output plays the recording mix" : "no") << ".\n";
+
+    // The master chain (28 Dec 2026), in the order it works, with how far each dynamic block is working now, and the loudness.
+    {
+        static const char* const names[numRecBlocks] { "EQ", "Bus comp", "Limiter", "M/S EQ", "Console EQ", "Program EQ", "Opto comp", "SAT", "Inflator", "Comp 1", "Comp 2", "Air", "Clipper" };
+        t << "Master chain (recording mix, in working order):";
+        for (const int k : recordRunOrder (now.rec))
+        {
+            const auto& sl = now.rec.chain.slots[(size_t) k];
+            t << " " << names[k] << " " << (sl.on ? "on" : "off");
+            if (const auto* e = recOut.chain.effect (k); sl.on && e != nullptr && e->hasMeter() && rec.wants (recSlotMix))
+                t << " (" << juce::String (e->meterValue(), 1) << " dB)";
+            t << (k == recordRunOrder (now.rec).back() ? "" : ",");
+        }
+        if (now.rec.chain.slots[recLimiter].on)
+            t << ". Limiter Thresh " << dbText (now.rec.chain.slots[recLimiter].param ("threshold", 0.0f)) << ", Ceiling "
+              << dbText (now.rec.chain.slots[recLimiter].param ("ceiling", -1.0f)) << " (1.5 ms later than the other files)";
+        const auto loud = recordLoudness();
+        t << ".\nLoudness of the recording mix: " << (loud.seconds > 0.0
+              ? "Integrated " + (loud.integrated > -99.0f ? juce::String (loud.integrated, 1) + " LUFS" : juce::String ("--"))
+                + ", Short-term " + (loud.shortTerm > -99.0f ? juce::String (loud.shortTerm, 1) : juce::String ("--"))
+                + ", over " + juce::String (loud.seconds, 0) + " s"
+              : juce::String ("nothing measured yet (it is measured while the recording mix is recorded, sent to the phone or heard)")) << ".\n";
+    }
 
     for (int c = 0; c < numMixChannels; ++c)
     {
@@ -3107,7 +3247,9 @@ void Mixer::tick()
         c.verb.collectGarbage();
     }
     for (auto& f : fxs)     f.chain.collectGarbage();
-    for (auto& side : recOut.chain) side.collectGarbage();
+    recOut.loudness.poll();
+    if (recWatched.load (std::memory_order_relaxed) && juce::Time::getMillisecondCounter() - recWatchedAt > 3000)
+        recWatched.store (false, std::memory_order_relaxed);
 
     // A recording never fills the drive: every few seconds the room left is looked at, away from the sound.
     if (rec.isRecording() && ++recTicks >= 50)
@@ -3612,6 +3754,7 @@ juce::String Mixer::reportText() const
           << ", compressor " << (s.chain.slots[outComp].on ? "on" : "off") << scHpfWords (s.chain.slots[outComp])
           << ", bus compressor " << (s.chain.slots[outBus].on ? "on" : "off") << scHpfWords (s.chain.slots[outBus])
           << ", tape " << (s.chain.slots[outTape].on ? "on" : "off")
+          << ", inflator " << (s.chain.slots[outInflate].on ? "on" : "off")
           << ", limiter " << (s.chain.slots[outLimiter].on ? "on at " + juce::String (s.chain.slots[outLimiter].param ("ceiling", -1.0f), 1) + " dB" : juce::String ("off"))
           << ", delay " << juce::String (s.chain.slots[outDelay].on ? s.chain.slots[outDelay].param ("ms", 0.0f) : 0.0f, 1) << " ms"
           << " (" << juce::String (speakerDistanceM (s.chain.slots[outDelay].on ? s.chain.slots[outDelay].param ("ms", 0.0f) : 0.0f, isFillOutput (o)), 1) << " m"
@@ -3666,11 +3809,11 @@ void Mixer::prepare (double sampleRate, int maxBlock)
     recScratch.assign ((size_t) capacity, 0.0f);
     recMixWas = false;
 
+    now.rec.chain = conform (now.rec.chain, defaultRecordModel());
+    recOut.chain.prepare (rate, capacity, now.rec.chain, recordRunOrder (now.rec));
+    recOut.loudness.prepare (rate);
     for (int side = 0; side < 2; ++side)
-    {
-        recOut.chain[(size_t) side].prepare (rate, capacity);
         recOut.bus[(size_t) side].assign ((size_t) capacity, 0.0f);
-    }
 
     recOut.levelG = {};
     phoneG = {};
@@ -3959,7 +4102,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
     // Since 14 Dec 2026 also while the phone feed is live: it is the recording mix, sent to a phone.
     const bool phoneNow = phoneLive();
     const bool hearing = hearRec.load (std::memory_order_relaxed) || hearG.now != 0.0f;     // the recording mix on the main speakers (27 Dec 2026)
-    const bool recMixing = rec.wants (recSlotMix) || phoneNow || hearing;
+    const bool recMixing = rec.wants (recSlotMix) || phoneNow || hearing || recWatched.load (std::memory_order_relaxed);
     phoneMade = false;
 
     if (recMixing)
@@ -3973,6 +4116,8 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         for (auto& c : chans)   c.recL = c.recR = {};
         for (auto& f : fxs)     f.recG = {};
         recOut.levelG = {};
+        if (recMixing)
+            recOut.chain.snap();        // its switches as they are now, no fade from a moment long gone (MasterChain.h)
         recMixWas = recMixing;
     }
 
@@ -4577,15 +4722,32 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         float start, step;
         recOut.levelG.advance (recOut.level.load (std::memory_order_relaxed), fastStep, n, start, step);
 
+        recOut.chain.process (recOut.bus[0].data(), recOut.bus[1].data(), n);     // both sides at once, linked (MasterChain.h)
+
         for (int s = 0; s < 2; ++s)
         {
             float* bus = recOut.bus[(size_t) s].data();
-            recOut.chain[(size_t) s].process (bus, n);
 
             for (int i = 0; i < n; ++i)
                 bus[i] *= (start + step * (float) i) * (masterStart + masterInc * (float) i);
 
             raise (recOut.peak[(size_t) s], peakOf (bus, n));
+        }
+
+        recOut.loudness.add (recOut.bus[0].data(), recOut.bus[1].data(), n);        // only reads the sound
+
+        // The VU (only reads the sound): the size of each side averaged so a step reaches 99 % in about 300 ms, as a VU's
+        // needle does, times 1.11 so a steady sine reads its RMS level. The page's needle swings on its own springs.
+        for (int s = 0; s < 2; ++s)
+        {
+            const float* bus = recOut.bus[(size_t) s].data();
+            float v = recOut.vuNow[(size_t) s], sum = 0.0f;
+            for (int i = 0; i < n; ++i)
+                sum += std::abs (bus[i]);
+            const float c = 1.0f - std::exp (-(float) n / (0.065f * (float) rate));
+            v += (sum / (float) std::max (1, n) * 1.1107f - v) * c;
+            recOut.vuNow[(size_t) s] = v;
+            recOut.vu[(size_t) s].store (v > 1.0e-6f ? 20.0f * std::log10 (v) : -120.0f, std::memory_order_relaxed);
         }
 
         if (rec.wants (recSlotMix))

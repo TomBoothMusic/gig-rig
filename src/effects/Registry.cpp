@@ -52,6 +52,12 @@
 #include "mixer/MixerBlocks.h"
 #include "tubescreamer/TubeScreamer.h"
 #include "split/SplitBlocks.h"
+#include "mseq/MidSideEq.h"
+#include "inflate/Inflator.h"
+#include "masterlimit/MasterLimiter.h"
+#include "cleancomp/CleanComp.h"
+#include "air/AirLift.h"
+#include "clipper/Clipper.h"
 
 namespace gigrig::fx
 {
@@ -247,6 +253,20 @@ const std::vector<EffectType>& mixerEffectTypes()
           [] { return std::make_unique<RoomReverb>(); }, [] (const Check& c) { reverbChecks ("room", c); } },
         { "hall",         "Hall reverb (simple)",  "Time", "The first hall reverb: Hall, Chamber or Church, any size. The classic digital reverb took its place.",
           [] { return std::make_unique<HallReverb>(); }, hallChecks },
+        // The recording mix's master chain (Tom, 28 Dec 2026: a mix good enough to hand a client): offered nowhere else yet.
+        { "mseq",         "Mid-side EQ",           "Mixer", "Six bands, each Stereo, Left, Right, Mid or Side: keep the lows in the middle and open the top at the edges. Width and Out.",
+          [] { return std::make_unique<MidSideEq>(); }, midSideEqChecks },
+        { "inflate",      "Inflator",              "Mixer", "Lifts the body and the quiet detail of a mix without raising its peaks, so it sounds louder and more alive. Input, Effect, Curve, Clip 0 dB, Band Split, Output.",
+          [] { return std::make_unique<Inflator>(); }, inflatorChecks },
+        { "masterlimit",  "Mastering limiter",     "Mixer", "Pulls the mix up into a ceiling no sample passes, looking 1.5 ms ahead so it never clicks. Thresh, Ceiling, Release, Auto. On the recording mix only.",
+          [] { return std::make_unique<MasterLimiter>(); }, masterLimiterChecks },
+        // Tom's own mastering habits (28 Dec 2026): two clean compressors in series, a high lift now and then, a clipper before the limiter.
+        { "cleancomp",    "Mastering compressor",  "Mixer", "A clean two-detector compressor (peak and RMS, each its own release), for a dB or two on a whole mix. Threshold, Peak Crest, Soft Knee, Ratio, Attack, Release Peak, Release RMS, Low Freq Relax, Stereo Diff, Makeup, Dry Mix, Output.",
+          [] { return std::make_unique<CleanComp>(); }, cleanCompChecks },
+        { "air",          "Air",                   "Mixer", "Lifts the high mids and the very top where they are quiet and leaves them where they are already loud. Mid Air, High Air, Link, Trim.",
+          [] { return std::make_unique<AirLift>(); }, airLiftChecks },
+        { "clipper",      "Clipper",               "Mixer", "Shaves the very tops of the loudest peaks before the limiter. Input, Ceiling, Knee, Output.",
+          [] { return std::make_unique<Clipper>(); }, clipperChecks },
     };
 
     return list;

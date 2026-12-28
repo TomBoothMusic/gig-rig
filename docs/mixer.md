@@ -522,6 +522,54 @@ them `spare` (`mixer.fx[n].spare`); the page's rule is `hiddenFx` in `remote/scr
 recorder has a slot for each (`MixRecorder::maxTracks`), and the slow-block stopwatch times
 each (`BlockLaps::mixFxTimed`).
 
+
+### Front, back and room reverbs (28 Dec 2026)
+
+Tom's way of placing instruments in one room for a mix: the **same** reverb in three slots
+(sometimes four), each a different distance. Tom, 28 Dec 2026: the front reverb about 95%
+early reflections and 5% tail, narrower, with the most pre-delay; the back one about 80 to
+85% early, wider, more Depth, less pre-delay; the room about 5% early and 95% tail, wide,
+next to no pre-delay ("that's already built in by getting rid of the early reflections");
+on a dense mix a middle one too. Decays all the same or nearly ("it sorts itself out when
+you get rid of the late reflections in the other two"). An HPF and LPF in front of each. Each
+instrument's sends say where it sits; the room's fader says how much of the room there is.
+
+**Not tried by Tom until he says so.** He wants to judge it in a whole mix, for remixes first
+and perhaps live.
+
+- **To set one up:** Mixer, **FX**, **+ FX** (or any slot), then in **Type** pick, under
+  **Start as**, **Front reverb**, **Mid reverb**, **Back reverb** or **Room reverb**. The slot
+  becomes the classic digital reverb set up as that one, its EQ's **HPF** and **LPF** are set,
+  and it takes the name Front, Mid, Back or Room if it still had its own "FX N". Its sends,
+  return, colour and on switch are left as they were. Then send to it from each channel.
+- **Only somewhere to start.** All four: program Sm Hall B, Mid 2.0 s, Bass 2.4 s, Decay Opt
+  off, **E/L** on. Then:
+
+  | | Early | Width | Pre-Dly | Depth | HPF | LPF |
+  |---|---|---|---|---|---|---|
+  | Front | 95% | 3 | 35 ms | 10 | 250 Hz | 9 kHz |
+  | Mid | 88% | 5 | 22 ms | 30 | 220 Hz | 8 kHz |
+  | Back | 82% | 8 | 12 ms | 55 | 200 Hz | 7 kHz |
+  | Room | 5% | 10 | 0 ms | 21 | 180 Hz | 8 kHz |
+
+  Change the program on all of them together to keep them one room.
+- **Nothing is saved by itself.** It changes the act that is loaded, as any knob does. To
+  keep your gig acts as they are, use **Save as** with a new name (say "Duo Bianca remix");
+  your gig act is never touched unless you save over it. The level of each slot (its return)
+  is the venue's, as for every mixer effect, so in a lively room the room reverb can come
+  down without changing the act.
+- **E/L** and **Early** are on the plain strip under the classic reverb's face (they are not
+  on the original): `docs/effects.md`, "The classic digital reverb", E/L.
+- **A mono main** hears no Width: each reverb is its left and right added, as for every
+  stereo effect. The front, back and room still differ there by early share, pre-delay and
+  Depth.
+- **Cost:** with E/L on the reverb does about a third more work (about 3.4% of one core each
+  at 96 kHz against 2.6%, measured on the build machine), so four of them are about the cost
+  of five plain ones.
+
+For developers: `spatialRoleOf` and `startSpatialReverb` in `src/Mixer.cpp` (the recipe), order
+`mix.fx` key `spatial` (words `front`, `mid`, `back`, `room`: the page's, never rename).
+
 ### The studio-style blocks
 
 All four start switched off, and all are in the Effects tab's list too (under **Studio**), so
@@ -556,6 +604,12 @@ they can go in an effects chain as well.
   saturation on up to three bands. Its Tape type with one band is the old tape machine, and an older venue or act
   that had the tape on keeps exactly that sound. For glue on a whole mix use Tape or Master with a low Drive.
   `docs/effects.md`, "The saturator", has every control.
+- **Inflator** (the main output only, Tom, 28 December 2026: "it would be nice to add the inflator to the main bus"):
+  the recording mix's inflator, after the SAT and before the limiter, **off to start**. It lifts the body of the mix
+  without raising its peaks. It belongs to the act, like the main compressors and the SAT. An act saved before it
+  switches it off; a venue never moves it. Every output holds one (the files keep one shape), but only the main
+  output's page shows it. The colour EQs stay off the main output on purpose (Tom: the curve EQ is the surgical tool a
+  room needs, and the SAT already adds colour). `docs/recording.md`, "The master chain", has its controls.
 
 The amber bar beside a strip's meter adds up every compressor on that strip.
 
@@ -1227,7 +1281,7 @@ neither ever touches the other's half.
 - **The act is the mix: everything before the main fader.** Every channel as it stands (which
   channels are on, their names, levels, EQ, compressors, and every send: to the monitors, the
   fills and the reverbs and delays), and the main output's **compressor, bus compressor and
-  tape**. Those three travel with the act because more players or fewer hit them harder or
+  tape** (the SAT since 28 Dec 2026), and since 28 Dec 2026 its **inflator**. Those travel with the act because more players or fewer hit them harder or
   softer. A duo partner who needs more reverb than Tom has it in the act, as a send.
   **The sound of the four reverbs and delays is the act's too** (Tom, 6 Dec 2026: "I'll adjust
   the reverb sound as part of the mix"): which reverb or delay each one is, its settings, the

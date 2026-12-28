@@ -1211,10 +1211,19 @@ const fxTypePick = (f, e) =>
     const now = (e.effect[0] || {}).type, groups = GR.mixFxGroups();
     // A slot that holds one the list no longer offers (the spring, from an older act or song) shows it, so nothing reads wrongly.
     const listed = groups.some ((g) => g.list.some ((t) => t.id === now));
+    const spatialOk = groups.some ((g) => g.list.some ((t) => t.id === 'classicverb'));
     return h ('label', { class: 'field fx-type' }, 'Type',
-        h ('select', { 'aria-label': 'Type', onchange: (ev) => { if (ev.target.value !== now) GR.send ({ op: 'mix.fx', f, key: 'type', value: ev.target.value }); } },
+        h ('select', { 'aria-label': 'Type', onchange: (ev) =>
+        {
+            const v = ev.target.value;
+            if (v.startsWith ('spatial:')) GR.send ({ op: 'mix.fx', f, key: 'spatial', value: v.slice (8) });
+            else if (v !== now) GR.send ({ op: 'mix.fx', f, key: 'type', value: v });
+        } },
             listed || ! now ? null : h ('option', { value: now, selected: true }, typeOf (now).name),
-            groups.map ((g) => h ('optgroup', { label: g.label }, g.list.map ((t) => h ('option', { value: t.id, selected: t.id === now }, t.label))))));
+            groups.map ((g) => h ('optgroup', { label: g.label }, g.list.map ((t) => h ('option', { value: t.id, selected: t.id === now }, t.label)))),
+            // Tom's front, middle, back and room reverbs (28 Dec 2026; docs/mixer.md, "Front, back and room reverbs"): the classic
+            // digital reverb set up as that one, a starting point. The drop-down then reads Classic digital, as for any reverb.
+            spatialOk ? h ('optgroup', { label: 'Start as' }, ['Front', 'Mid', 'Back', 'Room'].map ((w) => h ('option', { value: 'spatial:' + w.toLowerCase() }, w + ' reverb'))) : null));
 };
 
 /** A slot's own name and colour (Tom, 28 Dec 2026: the slots are plain effect slots, his to name and colour like a channel).
@@ -1315,7 +1324,7 @@ function outSocketParam (o, out)
     return h ('div', { class: 'param' }, h ('label', { text: 'To' }), GR.select (list, now, send, 'To'));
 }
 
-const outputRun = ['mixcomp', 'buscomp', 'mixeq', 'notches', 'sat', 'limiter', 'linedelay'];
+const outputRun = ['mixcomp', 'buscomp', 'mixeq', 'notches', 'sat', 'inflate', 'limiter', 'linedelay'];
 const notchesInUse = (b) => b.on && Object.keys (b.v || {}).some ((k) => /^n\d+g$/.test (k) && Math.abs (b.v[k]) > 0.05);
 
 /** One output: its chain, then its level. */
@@ -1329,6 +1338,8 @@ function outputItems (o)
     // job): they are drawn only for a venue saved with cuts in them, so those can be seen and switched off.
     return out.chain.map ((b, i) => ({ b, i }))
         .filter ((x) => x.b.type !== 'notches' || notchesInUse (x.b))
+        // The inflator is the main output's (Tom, 28 Dec 2026): a monitor, fill or in-ears shows it only if a file switched it on.
+        .filter ((x) => x.b.type !== 'inflate' || o === 0 || x.b.on)
         .sort ((x, y) => outputRun.indexOf (x.b.type) - outputRun.indexOf (y.b.type))
         .map (({ b, i }) => blockItem ('out' + o + '.' + i, b, {
         rta: { where: 'out', i: o }, name: out.name,
@@ -2199,6 +2210,42 @@ recPeak.show = (pk) =>
     recPeak.text.textContent = recPeak.held > -90 ? 'Pk ' + recPeak.held.toFixed (1) : 'Pk --';
 };
 
+/** The loudness readout on the recording mix's Level page (live rec.lufs: Momentary, Short-term, Integrated, -100 = none yet). */
+const recLufs = { el: h ('span', { class: 'rec-lufs-text', text: 'LUFS I -- S -- M --' }) };
+GR.recLufsLive = (lufs) =>
+{
+    const f = (x) => typeof x === 'number' && x > -99 ? x.toFixed (1) : '--';
+    const [m, s, i] = lufs || [];
+    recLufs.el.textContent = 'LUFS I ' + f (i) + '  S ' + f (s) + '  M ' + f (m);
+};
+
+/** The recording mix's meters, over every one of its pages (Tom, 28 Dec 2026: "a loudness meter and a VU meter. Visible
+    throughout"): a VU of the finished mix (0 VU at -18 dB, the louder side), its peak bars and the held peak, and LUFS with its
+    Reset. The page asks the rig to keep the recording mix worked on while it is open (rec.set watch), so they move unrecorded. */
+const recBar = { vu: null, pos: -47, asked: 0 };
+recBar.build = () =>
+{
+    recBar.vu = GR.vuFace ? GR.vuFace ('amber', 'REC MIX') : null;
+    return h ('div', { class: 'rec-bar' },
+        recBar.vu ? h ('div', { class: 'rec-vu' }, recBar.vu.face) : null,
+        h ('div', { class: 'rec-bar-side' },
+            h ('div', { class: 'rec-meters rec-peak-row' }, recPeak.meters.map ((i) => h ('div', { class: 'meter flat' }, i)), recPeak.text),
+            h ('div', { class: 'rec-lufs' }, recLufs.el, h ('button', { class: 'btn tiny ghost', onclick: () => GR.send ({ op: 'rec.set', key: 'lufs' }, true) }, 'Reset'))));
+};
+recBar.live = (l) =>
+{
+    const r = l.rec || {}, now = performance.now();
+    recPeak.show (r.pk);
+    GR.recLufsLive (r.lufs);
+    if (now - recBar.asked > 1000) { recBar.asked = now; GR.send ({ op: 'rec.set', key: 'watch' }, true); }
+    if (! recBar.vu) return;
+    const db = GR.demo ? -24 + 8 * Math.abs (Math.sin (now / 700)) + 3 * Math.sin (now / 130)
+                       : Math.max (...(r.vu || [-120]).map (Number));
+    const want = GR.vuAngle (db + 18);
+    recBar.pos += (want - recBar.pos) * 0.35;
+    recBar.vu.needle.style.transform = 'rotate(' + recBar.pos.toFixed (2) + 'deg)';
+};
+
 /** The recording mix as a chain page: its balance, its pans, then its own EQ, compressor and limiter, then its level. */
 function recMixItems()
 {
@@ -2215,15 +2262,43 @@ function recMixItems()
         { ico: 'sends', label: 'Pan', title: 'Pan', build: () => h ('div', { class: 'pan-rows' },
             chans.map ((x) => x.ch.link ? h ('p', { class: 'hint', text: x.ch.name + ': stereo pair, hard L/R' })
                 : recPanRow (x.ch.name, x.ch.recPan, channelColour (x.ch), (v) => { x.ch.recPan = v; setCh (x.c, 'recPan', v); }))) },
-    ].concat (r.chain.map ((b, i) => blockItem ('rec.' + i, b, {
-        setOn: (on) => GR.send ({ op: 'mix.param', where: 'rec', i: 0, slot: i, id: 'on', value: on }, true),
-        setParam: (id, value) => GR.sendValue ('recp' + i + id, { op: 'mix.param', where: 'rec', i: 0, slot: i, id, value }),
-    })), [
+    // The master chain (28 Dec 2026): its blocks in the order they work (state "order"; a rig without it: as the chain holds them).
+    ].concat ((r.order || r.chain.map ((b, i) => i)).filter ((i) => r.chain[i]).map ((i) =>
+    {
+        const item = blockItem ('rec.' + i, r.chain[i], {
+            setOn: (on) => GR.send ({ op: 'mix.param', where: 'rec', i: 0, slot: i, id: 'on', value: on }, true),
+            setParam: (id, value) => GR.sendValue ('recp' + i + id, { op: 'mix.param', where: 'rec', i: 0, slot: i, id, value }),
+        });
+        // The two mastering compressors are one kind of block twice (28 Dec 2026): named by their place, as the report names them.
+        const twice = r.chain.filter ((b) => b.type === r.chain[i].type).length > 1;
+        if (twice) { const n = 1 + r.chain.slice (0, i).filter ((b) => b.type === r.chain[i].type).length; item.label = 'Comp ' + n; item.title += ' ' + n; }
+        return item;
+    }), [
+        // The chain's order (Tom, 28 Dec 2026: the standard order is right for most things, but he wants to change it now and then):
+        // a row a block, moved up or down; Standard puts it back. Saved with the act. A change dips the recording mix for 20 ms.
+        { ico: 'sends', label: 'Order', title: 'Chain order', build: () =>
+        {
+            const order = (r.order || r.chain.map ((b, i) => i)).filter ((i) => r.chain[i]);
+            const name = (i) =>
+            {
+                const t = r.chain[i].type, same = r.chain.filter ((b) => b.type === t).length > 1;
+                return same ? 'Comp ' + (1 + r.chain.slice (0, i).filter ((b) => b.type === t).length) : shortName (typeOf (t).name);
+            };
+            const put = (o) => { r.order = o; r.orderStd = false; GR.send ({ op: 'rec.set', key: 'order', value: o }, true).then (() => GR.render()); GR.render(); };
+            const move = (at, by) => { const o = order.slice(), to = at + by; if (to < 0 || to >= o.length) return; [o[at], o[to]] = [o[to], o[at]]; put (o); };
+            return [
+                h ('div', { class: 'rec-order' }, order.map ((i, at) => h ('div', { class: 'rec-order-row' + (r.chain[i].on ? ' on' : '') },
+                    h ('span', { class: 'rec-order-n', text: String (at + 1) }), h ('b', { text: name (i) }),
+                    h ('button', { class: 'btn', disabled: at === 0, 'aria-label': 'Earlier', onclick: () => move (at, -1) }, '\u25B2'),
+                    h ('button', { class: 'btn', disabled: at === order.length - 1, 'aria-label': 'Later', onclick: () => move (at, 1) }, '\u25BC')))),
+                h ('div', { class: 'fader-side' }, h ('button', { class: 'btn', disabled: r.orderStd !== false,
+                    onclick: () => { r.orderStd = true; GR.send ({ op: 'rec.set', key: 'order', value: 'standard' }, true).then (() => GR.render()); } }, 'Standard'))];
+        } },
+    ], [
         { ico: 'level', label: 'Level', title: 'Rec mix level', build: () => [
             recMaster (r.level, (v) => { r.level = v; GR.sendValue ('reclevel', { op: 'rec.set', key: 'level', value: v }); }),
-            // The peak of the finished recording mix, held for a few seconds (Tom, 27 Dec 2026: aim for peaks around -6), and Hear:
-            // the recording mix on the main speakers at the main's level, never saved.
-            h ('div', { class: 'rec-meters rec-peak-row' }, recPeak.meters.map ((i) => h ('div', { class: 'meter flat' }, i)), recPeak.text),
+            // The peak (Tom, 27 Dec 2026: aim for peaks around -6) and the loudness are in the meter bar over every page (recBar).
+            // Hear: the recording mix on the main speakers at the main's level, never saved.
             r.hear === undefined ? null : h ('label', { class: 'inline' }, 'Hear', GR.toggle (!! r.hear, (on) =>
             {
                 r.hear = on;
@@ -2242,6 +2317,10 @@ function recMixItems()
             r.phoneOut ? null : h ('p', { class: 'hint', text: 'Scarlett 18i16 only (S/PDIF out).' }) ] },
     ]);
 }
+
+// The remaster page (another screen, 28 Dec 2026) shows this same chain full screen: the meter bar and the chain's pages, as here.
+GR.recBar = recBar;
+GR.recMixItems = recMixItems;
 
 GR.screens.record = (root) =>
 {
@@ -2297,8 +2376,9 @@ GR.screens.record = (root) =>
         const picked = GR.clamp (GR.ui.recRail || 0, 0, items.length - 1);
         root.append (
             pageHead (() => go (null), 'Record', 'Rec mix', r.hear ? 'On main' : 'File only'),
+            recBar.build(),
             chainPage (items, picked, (n) => { GR.ui.recRail = n; GR.render(); }));
-        GR.onLive = (l) => recPeak.show ((l.rec || {}).pk);
+        GR.onLive = recBar.live;
         return;
     }
 

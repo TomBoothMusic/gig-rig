@@ -412,6 +412,37 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             check (quiet && on && notOff && off, "remote: while Hear has the recording mix on the main speakers every screen is told (the REC MIX ON MAIN chip), and the same order switches it off");
         }
 
+        // The master chain and its loudness meter (28 Dec 2026): the page is told the order the blocks work in (every block once),
+        // each block's meter and the three loudness figures, and rec.set lufs starts the meter afresh.
+        {
+            const auto st = api.state();
+            const auto* order = st["mixer"]["rec"]["order"].getArray();
+            bool everyOnce = order != nullptr && order->size() == numRecBlocks;
+            for (int k = 0; everyOnce && k < numRecBlocks; ++k)
+                everyOnce = order->contains (k);
+            const auto lv = api.live()["rec"];
+            const bool told = lv["gr"].size() == numRecBlocks && lv["lufs"].size() == 3;
+            const bool reset = fine (cmd ("{\"op\":\"rec.set\",\"key\":\"lufs\"}")) && mixer.recordLoudness().integrated < -99.0f;
+            check (everyOnce && told && reset, "remote: the recording mix's master chain is drawn in its working order, with each block's meter and the loudness in LUFS; rec.set lufs starts the meter afresh");
+            // rec.set watch: a screen on the Rec mix page keeps the recording mix worked on, so its meters move; it saves nothing.
+            const auto before = mixer.setup().rec.chain.toText();
+            const bool watched = fine (cmd ("{\"op\":\"rec.set\",\"key\":\"watch\"}")) && mixer.recordMixWatched() && lv["vu"].size() == 2
+                                 && mixer.setup().rec.chain.toText() == before;
+            check (watched, "remote: rec.set watch keeps the recording mix worked on while its page is open (its VU is sent as live rec.vu), and changes nothing saved");
+
+            // rec.set order: Tom's own order (every block once), refused otherwise, "standard" puts it back; the state says which.
+            std::vector<int> back (recRunOrder.rbegin(), recRunOrder.rend());
+            juce::String list;
+            for (const int k : back) list << (list.isEmpty() ? "" : ",") << k;
+            const bool mine = fine (cmd ("{\"op\":\"rec.set\",\"key\":\"order\",\"value\":[" + list + "]}"))
+                              && recordRunOrder (mixer.setup().rec) == back && ! (bool) api.state()["mixer"]["rec"]["orderStd"]
+                              && (int) api.state()["mixer"]["rec"]["order"][0] == back[0];
+            const bool refused = ! fine (cmd ("{\"op\":\"rec.set\",\"key\":\"order\",\"value\":[0,1,2]}")) && recordRunOrder (mixer.setup().rec) == back;
+            const bool standard = fine (cmd ("{\"op\":\"rec.set\",\"key\":\"order\",\"value\":\"standard\"}")) && mixer.setup().rec.order.empty()
+                                  && (bool) api.state()["mixer"]["rec"]["orderStd"];
+            check (mine && refused && standard, "remote: rec.set order sets the master chain's own order, refuses one that misses a block, and \"standard\" puts it back");
+        }
+
         // The 48 V question (12 Dec 2026): with no interface the rig can set, nothing waits, nothing is asked, and the answer is refused.
         {
             const auto r = cmd ("{\"op\":\"mix.phantomGo\",\"value\":true}");
@@ -665,6 +696,35 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                 mixer.setChannel (1, before.channel[1]);
                 check (marked && used && screens.contains ("hiddenFx") && screens.contains ("'+ FX'"),
                        "remote: the state marks effect slots 5 to 8 as spare (off on a fresh rig, so the page leaves them out until + FX), and a spare slot is switched on, sent to and named like the first four");
+            }
+
+            // Tom's front, middle, back and room reverbs (28 Dec 2026): a slot set up as one becomes the classic reverb with E/L on
+            // and that one's settings, the EQ in front gets its HPF and LPF, an "FX N" name becomes the role's; its sends, return and
+            // on switch stay as they were. A name of Tom's own is kept, and a word that is no role is refused.
+            {
+                auto start = before.fx[5];
+                start.on = true;
+                start.returnDb = -4.0f;
+                mixer.setFx (5, start);
+                const bool set = fine (cmd ("{\"op\":\"mix.fx\",\"f\":5,\"key\":\"spatial\",\"value\":\"back\"}"));
+                const auto& e = mixer.setup().fx[5];
+                const auto& r = e.effect.slots.empty() ? fx::SlotModel {} : e.effect.slots[0];
+                const bool back = set && r.type == "classicverb" && r.param ("split", 0.0f) == 1.0f && r.param ("early", 0.0f) == 82.0f
+                                    && r.param ("width", 0.0f) == 8.0f && r.param ("depth", 0.0f) == 55.0f && r.param ("predelay", -1.0f) == 12.0f
+                                    && e.eq.slots[0].param ("lowcut", 0.0f) == 200.0f && e.eq.slots[0].param ("highcut", 0.0f) == 7000.0f
+                                    && e.name == "Back" && e.on && e.returnDb == -4.0f;
+                auto own = mixer.setup().fx[5];
+                own.name = "Far";
+                mixer.setFx (5, own);
+                const bool room = fine (cmd ("{\"op\":\"mix.fx\",\"f\":5,\"key\":\"spatial\",\"value\":\"Room\"}"))
+                                    && mixer.setup().fx[5].name == "Far" && mixer.setup().fx[5].effect.slots[0].param ("early", 0.0f) == 5.0f
+                                    && mixer.setup().fx[5].effect.slots[0].param ("predelay", -1.0f) == 0.0f;
+                const bool refused = ! fine (cmd ("{\"op\":\"mix.fx\",\"f\":5,\"key\":\"spatial\",\"value\":\"side\"}"));
+                const auto demo = juce::String::fromUTF8 (BinaryData::demo_js, BinaryData::demo_jsSize);
+                mixer.setFx (5, before.fx[5]);
+                check (back && room && refused && screens.contains ("spatial:") && demo.contains ("'spatial'"),
+                       "remote: a slot set up as the Back reverb is the classic reverb with E/L, Early 82, its Width, Depth, Pre-Dly, HPF and LPF, and is named Back; its "
+                       "return and on switch stay; Room keeps a name of Tom's own; a place that is not front, mid, back or room is refused");
             }
 
             check (named && nameRefused && none && coloured && colourRefused && cleared && offered == (int) mixerFxChoices().size() - kept && wrong == 0 && everyPicked      // all but the ones kept for older acts and not offered (the spring, the plain digital delay) && notAnEffect
