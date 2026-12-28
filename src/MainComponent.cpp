@@ -394,7 +394,7 @@ MainComponent::MainComponent()
 
     // The songbook inside the rig (docs/songbook.md): a song picked there loads its sounds and looper layout, as a program
     // change from Songbook Pro did; a song with neither a rig song nor a program number uses the general set-up.
-    chordBook.onPick = [this] (const Chart& c, const juce::String& why) { songBook.chooseFromBook (c.song, c.program, "the songbook: " + c.title + " (" + why + ")"); };
+    chordBook.onPick = [this] (const Chart& c, const juce::String& why) { engine.loopReplay().noteBook (c.title); songBook.chooseFromBook (c.song, c.program, "the songbook: " + c.title + " (" + why + ")"); };
     remoteApi.setChordBook (&chordBook);
     engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + chordBook.reportText(); };
     remoteApi.setPageTurner (&pageTurner);

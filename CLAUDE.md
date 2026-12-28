@@ -861,6 +861,28 @@ song's end, never a sample of the next song) and starts the song afresh. `Soundc
 list is in `GigMode::changesSetUp` and `GR.gigRefuses`: **keep them in step**. Not the carry lock. **The FOH fader in fader
 banks** (file word `foh`, page key `foh`, 18 Dec 2026).
 
+## The player bar, the Remix window and mastering again
+
+Built 28 Dec 2026 (Tom's asks; **not tried by Tom until he says so**; `docs/recording.md`, "Recording a soundcheck again, and the
+Remix window" and "Mastering a recording again"). **The player bar** (`drawPlayerBar` in `remote/core.js`, a row of the page's
+grid, in place of the floating soundcheck panel) is along the bottom of every screen while a soundcheck or the master player is in
+use. **A recording that writes the recording mix also writes it from before its chain** (`recSlotPreMaster`, file "Recording mix
+before mastering": never rename). `src/MasterPlayer.*` plays that file back into `Mixer::process` where the chain begins
+(`replace`) and writes the chain's output as a new `Master <time>.wav` (`take`, through `QueuedWriter`): seek anywhere, loop a
+section, a two-second lead-in. **Closed, `replace` touches no sample; the original files are never written to; a master made with
+nothing changed is the recording mix as recorded** (checks, part `recordings`). While it is open a new recording, a soundcheck, a
+USB copy and the rate switch are refused. **Studio** (`Mixer::setStudio`, `studioOut`, `rec.set` keys `studio`/`studioDb`): the
+recording mix on returns 1 and 2 in place of what is there, at its own level; **never saved, never on a CQ, off by itself a minute
+after nothing plays, and off it changes no sample**. **Rec on a soundcheck** (`AudioEngine::recordSoundcheck`, order `check.rec`):
+the replay from a song's or the recording's start, once, as a new recording, optionally with **stems** (every channel in use after
+its processing and every mixer effect, whatever the act's record points; the act is untouched); it stops by itself and every screen
+asks **Keep or Discard** (`check.keep`/`check.discard`; a master: `master.discard`). The Remix window is the Record screen's page
+`remix`, the Remaster window its page `remaster` (the chain only, through `GR.recMixItems` less Balance, Pan and Phone); both are full
+screen (`html.work-full`, Exit). **Song times come from the songbook** (Tom): `LoopReplay::noteBook` writes `book = <title>` for every
+song opened there and the looper notes `looper empty`; `LoopReplay::markers` lists them, and `pressesFrom` leaves out the looper presses
+after a start where loops were still going until the looper was empty on the night (lines on Tom's disk: never rename). `check.rec` with
+`now` records from where the soundcheck is playing; `check.recStop` ends it. **A song's start and listening** (Tom, 28 Dec 2026; `docs/recording.md`, "A song's start, and listening"; not tried by Tom): `SoundcheckDeck::setStart` moves where a song starts, never before where it was opened or later than a quarter of a second before its first looper press (`startLimits`; a start after a press would leave the loop unbuilt), kept in the recording's `Song starts.txt` (lines `<opened seconds> = <start seconds>`: never rename); `listenAt` plays from any point with the looper left out (`LoopReplay::arm`'s `looperOut`), Rec refused meanwhile; orders `check.startAt`, `check.listen`, page `GR.songStart`. **Moves remembered between passes** (Tom, 28 Dec 2026; `docs/recording.md`, "Moves remembered between passes"; not tried by Tom): `src/MixMoves.*` (message thread only) notes every move of a channel's fader, mute, pan, sends and rec level or pan, and a mixer effect's level, made by an order while a soundcheck's Rec runs (`RemoteApi::command`, `AudioEngine::moveValue`/`makeMove`), with its place, in the recording's `Remix moves.txt` (lines `<seconds> <control> = <value>`, controls `ch N key` / `fx N key`: never rename), and makes them again on the next Rec pass, or while it only plays when the Remix window asked (`check.moves`); **an ordinary soundcheck moves no fader; a control touched in a pass replaces its older moves; no soundcheck in hand, it does nothing** (checks, part `recordings`). **The master chain on the Remaster page:** the state names all `numRecBlocks` blocks in their order and the demo holds the same row (a check, part `remote`; `tools/remote_demo.py top-up` brings the demo's chain up to date). **Not built:** a stem per loop and overdub, raw stems with loops.
+
 ## The safety net and the Rig screen
 
 Built 3 Dec 2026; **`docs/backup.md` is the guide. Keep it true.** `src/Backup.*` copies songs, presets, mixer set-ups and

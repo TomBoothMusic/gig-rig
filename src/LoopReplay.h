@@ -36,7 +36,9 @@ public:
     /** The file in a recording's folder. On Tom's disk: never rename it or reword its lines. */
     static constexpr const char* fileName = "Looper presses.txt";
 
-    enum class What : juce::uint8 { pedal, clearAll, song, kick, fxSwitch, expression };
+    enum class What : juce::uint8 { pedal, clearAll, song, kick, fxSwitch, expression,
+                                     book,      // a song opened in the songbook (28 Dec 2026): its title in 'song'; nothing is made again
+                                     empty };   // the looper held nothing from here (28 Dec 2026): a clean place to pick up
 
     struct Step
     {
@@ -77,7 +79,21 @@ public:
     {
         double seconds = 0.0;
         juce::String song;
+        bool book = false;              // a songbook title (shown as it is), not a looper song's name
     };
+
+    /** Tom, 28 Dec 2026: "it'd have to work off the song book, not the song list, because obviously a great deal of the
+        songs will just be using the general looper layout". Every song opened in the songbook while a recording is made
+        is noted with its title ("book = <title>"), whether or not it loaded another looper song, and markers() lists
+        them beside the looper's own song loads (one marker where the two are the same moment, named by the book).
+
+        A songbook song on the looper song already loaded clears no loop. So the looper also notes each moment it came
+        to hold nothing ("looper empty"), and a soundcheck started at a point where loops were still going leaves out
+        the looper presses up to the next such moment (or song load, or clear all): a press that stopped or cleared a
+        loop on the night must not start one on an empty track. See pressesFrom(). */
+    void noteBook (const juce::String& title);
+    /** Started at startFrames (the tape's own rate), the first sample from which looper presses can be made again. */
+    static juce::int64 pressesFrom (const Tape&, juce::int64 startFrames);
 
     /** The songs of a recording in the order they were played. Two loads of the same song less than two seconds apart
         are one. A recording made before presses were noted has one marker, at 0, with no song. */
@@ -117,7 +133,8 @@ public:
         Started part way in (startFrames, the soundcheck controls, 18 Dec 2026): the song that was loaded at that point is
         loaded, and every effect switch press and pedal move before it is made at once, in order, so the switches stand
         where they stood there on the night. Looper presses and kicks before it are skipped. */
-    juce::String arm (const juce::File& recordingFolder, double engineRate, juce::int64 passFrames, bool roundAndRound, juce::int64 startFrames = 0);
+    juce::String arm (const juce::File& recordingFolder, double engineRate, juce::int64 passFrames, bool roundAndRound, juce::int64 startFrames = 0,
+                      bool looperOut = false);     // looperOut (the listening cursor, 28 Dec 2026): no looper press is made, the rest is
     /** Nothing more is made again. The loops the soundcheck built are cleared and the switches
         and the pedal go back to where they were before it began. */
     void disarm();
@@ -173,6 +190,7 @@ private:
     juce::AbstractFifo noteFifo { 2048 };
     std::array<Note, 2048> notes {};
     bool wasRecording = false;                      // audio thread
+    bool wasHolding = false;                        // audio thread: the looper held something at the last block
     std::atomic<int> dropped { 0 };
     juce::File writingTo;                           // message thread
     int written = 0;

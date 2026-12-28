@@ -395,7 +395,7 @@ GR.typeOf = typeOf;
 /** A page made of a signal chain: the chain runs down the left as small pictures, and the one that is picked fills the rest. */
 const chainPage = (items, picked, pick) =>
     h ('div', { class: 'chain-page' },
-        h ('nav', { class: 'rail', 'aria-label': 'The signal chain, top to bottom' }, items.map ((it, i) =>
+        h ('nav', { class: 'rail', 'aria-label': 'The signal chain, top to bottom', 'data-keep-scroll': 'chain-rail' }, items.map ((it, i) =>
             h ('button', { class: 'rail-item' + (i === picked ? ' on' : '') + (it.on === false ? ' off' : ''), 'aria-current': i === picked ? 'true' : null, onclick: () => pick (i) },
                 icon (it.ico), h ('span', { text: it.label }), it.on === undefined ? null : h ('i', { class: 'rail-led' })))),
         paneOf (items[picked]));
@@ -409,7 +409,12 @@ const paneOf = (it) =>
     let readout = null;
     [].concat (body).forEach ((el) => { if (! readout && el && el.querySelector) readout = el.querySelector ('.eq-wrap:not(.eq-full) > .eq-readout'); });
     const head = it.head ? it.head() : null;          // a page's own buttons beside its title (the three kinds of channel EQ)
-    return h ('div', { class: 'pane' }, readout || head ? h ('div', { class: 'pane-head' }, title, head, readout) : title, body);
+    // The curve EQ's own top row (EQ on, the band buttons, Flat, Full) goes up beside the title too (Tom, 28 Dec 2026: one row
+    // less, so the graph is in reach above the player bar). Where they do not fit on the row they wrap under it, as before.
+    let eqHead = null;
+    [].concat (body).forEach ((el) => { if (! eqHead && el && el.matches && el.matches ('.eq-wrap:not(.eq-full)')) eqHead = el.querySelector (':scope > .eq-head'); });
+    if (eqHead) eqHead.classList.add ('eq-head-up');
+    return h ('div', { class: 'pane' + (eqHead ? ' pane-eq' : '') }, readout || head || eqHead ? h ('div', { class: 'pane-head' }, title, head, eqHead, readout) : title, body);
 };
 
 /** One block of a chain as a chain page item: its controls are always open, with nothing to unfold. */
@@ -2327,8 +2332,12 @@ GR.screens.record = (root) =>
     const m = GR.state.mixer, r = m.rec, live0 = (GR.live || {}).rec || {};
     const page = GR.ui.recPage;
     const go = (to) => { GR.ui.recPage = to; GR.render(); };
+    // The Remix and Remaster windows take the whole screen (Tom, 28 Dec 2026: no need to go into other menus, and it tells them
+    // apart from the live pages); Exit is their way out, and leaving the Record screen any other way ends it too (workFullOff).
+    const full = !! (page && (page.kind === 'remix' || page.kind === 'remaster'));
+    document.documentElement.classList.toggle ('work-full', full);
     // Record's own pages are buttons and switches only: no scroll strip (Tom, 21 Dec 2026). The recording mix has faders and keeps it.
-    if (! (page && page.kind === 'mix')) root.classList.add ('strip-none');
+    if (! (page && (page.kind === 'mix' || page.kind === 'remix' || page.kind === 'remaster'))) root.classList.add ('strip-none');
     const listed = m.channels.map ((ch, c) => ({ ch, c })).filter ((x) => x.ch.on && ! x.ch.linked);
     const unused = m.channels.map ((ch, c) => ({ ch, c })).filter ((x) => ! x.ch.on && ! x.ch.linked);     // the duo channels, on a solo night
 
@@ -2369,6 +2378,110 @@ GR.screens.record = (root) =>
         return;
     }
 
+    // ---- the Remix window (28 Dec 2026, Tom; docs/recording.md "The Remix window"): a recording played back as a soundcheck, with
+    // only the faders that change the stereo file (the recording mix's balance: every channel in use and every effect), the songs of
+    // the recording with their times, and the Speakers knob (Studio: the recording mix on OUT 1 and 2). The player bar below has
+    // play, back and Rec. A fader's name opens that channel's or effect's own page; the bar's title comes back here. ----
+    if (page && page.kind === 'remix')
+    {
+        const chk = (GR.live && GR.live.check) || {}, studio = (GR.live && GR.live.studio) || { on: false, db: -20 };
+        const songs = chk.songs || [], at = chk.at || 0, moves = chk.moves || { n: 0, on: false, undo: -1 };
+        // The Remix window has the remembered moves made again while the soundcheck only plays (an ordinary soundcheck never does).
+        if ((chk.on || chk.paused) && ! moves.on && ! GR.ui.movesAsked) { GR.ui.movesAsked = true; GR.send ({ op: 'check.moves', on: true }, true).then (() => { GR.ui.movesAsked = false; }); }
+        const chans = m.channels.map ((ch, c) => ({ ch, c })).filter ((x) => x.ch.on && ! x.ch.linked);
+        const setCh = (c, key, value) => GR.sendValue ('rec' + c + key, { op: 'mix.ch', c, key, value });
+        const open = (kind, i) => { GR.ui.mixPage = { kind, i }; GR.go ('mixer'); };
+        const strip = (label, db, colour, change, onOpen) =>
+        {
+            const f = recFader (label, db, colour, change);
+            const name = f.querySelector ('.send-name');
+            if (name) { name.classList.add ('remix-open'); name.title = 'Open its processing'; name.onclick = onOpen; }
+            return f;
+        };
+        const speakers = GR.masterKnob (studio.db, (v) => GR.sendValue ('studiodb', { op: 'rec.set', key: 'studioDb', value: v }), { label: 'Speakers', min: -60, max: 6 });
+        const songRow = h ('div', { class: 'remix-songs' }, songs.map ((x, i) => h ('button', { class: 'remix-song' + (i === at ? ' on' : ''),
+            onclick: () => GR.send ({ op: 'check.song', n: i }, true) }, h ('b', { text: (i + 1) + '. ' + (x.song || 'Start') }), h ('small', { text: recClock (x.b === undefined ? x.t : x.b) }))));
+        // Too many faders for one row (a trio that all sing and play, six effects): a page of channels and a page of effects.
+        const fxOn = m.fx.map ((e, f) => ({ e, f })).filter ((x) => x.e.on);
+        const split = chans.length + fxOn.length > 9;
+        const tab = split ? (GR.ui.remixTab === 'fx' ? 'fx' : 'ch') : 'all';
+        const tabBtn = (id, label) => h ('button', { class: 'btn' + (tab === id ? ' on' : ''), 'aria-pressed': tab === id ? 'true' : 'false',
+            onclick: () => { GR.ui.remixTab = id; GR.render(); } }, label);
+        root.classList.add ('remix');
+        root.append (
+            pageHead (() => go ({ kind: 'recs' }), 'Exit', 'Remix', chk.on || chk.paused ? chk.name : 'No soundcheck playing',
+                (split ? [tabBtn ('ch', 'Ch'), tabBtn ('fx', 'FX')] : []).concat (songs.length ? [h ('button', { class: 'btn' + (chk.listen ? ' on' : ''), title: 'Move where this song starts, or listen from any point', onclick: () => GR.songStart (at) }, 'Start')] : [],
+                [h ('button', { class: 'btn' + (moves.n ? ' on' : ''), title: 'Fader and send moves remembered from the passes recorded so far', disabled: ! (chk.on || chk.paused),
+                     onclick: () => GR.openSheet ({ title: 'Moves', build: (close) =>
+                     {
+                         const mv = ((GR.live && GR.live.check) || {}).moves || { n: 0, undo: -1 };
+                         const act = (o) => GR.send (Object.assign ({ op: 'check.moves' }, o)).then (() => GR.renderSheets());
+                         return [
+                             h ('p', { text: mv.n ? mv.n + (mv.n === 1 ? ' move is' : ' moves are') + ' remembered for this recording. They are made again on every pass.'
+                                                  : 'No moves yet. Press Rec and ride the faders: the next pass makes the same moves again.' }),
+                             h ('p', { class: 'hint', text: 'A fader you touch in a pass is yours for that pass: its older moves are replaced as you go.' }),
+                             h ('div', { class: 'row' },
+                                 h ('button', { class: 'btn', disabled: ! (mv.undo >= 0), onclick: () => act ({ undo: true }) }, 'Undo pass'),
+                                 h ('button', { class: 'btn danger', disabled: ! mv.n, onclick: () => GR.ask ('Forget every move remembered for this recording?', 'Clear', () => act ({ clear: true })) }, 'Clear'))];
+                     } }) }, moves.n ? 'Moves ' + moves.n : 'Moves'),
+                 h ('button', { class: 'btn', title: 'The mixer\'s effects', onclick: () => { GR.ui.mixPage = null; GR.go ('mixer'); } }, 'Mixer'),
+                 h ('button', { class: 'btn', title: 'The mastering chain', onclick: () => go ({ kind: 'mix' }) }, 'Master')])),
+            songs.length ? songRow : h ('p', { class: 'hint', text: chk.on || chk.paused ? 'One song.' : 'Pick a recording, then Remix.' }),
+            h ('div', { class: 'remix-body' },
+                h ('div', { class: 'send-faders rec-faders remix-faders' },
+                    tab === 'fx' ? null : chans.map ((x) => strip (x.ch.name, x.ch.recLevel, channelColour (x.ch), (v) => { x.ch.recLevel = v; setCh (x.c, 'recLevel', v); }, () => open ('ch', x.c))),
+                    tab === 'ch' ? null : fxOn.map (({ e, f }) => strip (e.name, e.recLevel, null, (v) => { e.recLevel = v; GR.sendValue ('recfx' + f, { op: 'mix.fx', f, key: 'recLevel', value: v }); }, () => open ('fx', f)))),
+                h ('div', { class: 'remix-side' },
+                    GR.adjustable (h ('div', { class: 'remix-speakers' }, speakers.el), 'Speakers', { text: () => GR.db (speakers.get()),
+                        step: (dir, fine) => { const v = GR.clamp (GR.stepDb (speakers.get(), dir * (fine ? 0.1 : 1)), -60, 6); speakers.set (v); GR.sendValue ('studiodb', { op: 'rec.set', key: 'studioDb', value: v }); } }),
+                    h ('button', { class: 'btn' + (studio.on ? ' on' : ''), 'aria-pressed': studio.on ? 'true' : 'false',
+                        onclick: () => GR.send ({ op: 'rec.set', key: 'studio', value: ! studio.on }, true).then (() => GR.render()) }, studio.on ? 'OUT 1+2: on' : 'OUT 1+2: off'),
+                    h ('div', { class: 'rec-meters rec-peak-row' }, recPeak.meters.map ((i) => h ('div', { class: 'meter flat' }, i)), recPeak.text))));
+        let was = JSON.stringify ([songs, at, studio.on, chk.on, chk.paused, !! chk.listen, moves.n, moves.on]);
+        GR.onLive = (l) =>
+        {
+            recPeak.show ((l.rec || {}).pk);
+            const c = l.check || {}, st = l.studio || {};
+            const key = JSON.stringify ([c.songs || [], c.at || 0, !! st.on, c.on, c.paused, !! c.listen, (c.moves || {}).n || 0, !! (c.moves || {}).on]);
+            if (key !== was && GR.dragging === 0) { was = key; GR.render(); }
+        };
+        return;
+    }
+
+    // ---- the Remaster window (28 Dec 2026, Tom): one finished stereo file through the mastering chain, full screen. No balance and
+    // no pans (they belong to the live recording mix: the file is already mixed): the meters, the chain's blocks in their working
+    // order, its Order and its Level. The chain is the one general set-up, so what is changed here is what the next live recording
+    // gets. The player bar below scrubs, loops a section and writes the new master. ----
+    if (page && page.kind === 'remaster')
+    {
+        const mp = (GR.live && GR.live.master) || {}, studio = (GR.live && GR.live.studio) || { on: false, db: -20 };
+        const items = recMixItems().filter ((x) => x.label !== 'Balance' && x.label !== 'Pan' && x.label !== 'Phone');
+        const picked = GR.clamp (GR.ui.masterRail || 0, 0, items.length - 1);
+        const spk = (by) => GR.send ({ op: 'rec.set', key: 'studioDb', value: GR.clamp (Math.round (studio.db) + by, -60, 6) }, true).then (() => GR.render());
+        const exit = () => GR.send ({ op: 'master.close' }, true).then (() => go ({ kind: 'recs' }));
+        root.classList.add ('remaster');
+        root.append (
+            pageHead (exit, 'Exit', 'Remaster', mp.on ? mp.name + ' \u00b7 one stereo file' : 'No recording open',
+                [h ('span', { class: 'remaster-spk' },
+                    h ('button', { class: 'btn', 'aria-label': 'Speakers down', onclick: () => spk (-2) }, '\u2212'),
+                    h ('b', { text: 'Spk ' + GR.db (studio.db) }),
+                    h ('button', { class: 'btn', 'aria-label': 'Speakers up', onclick: () => spk (2) }, '+')),
+                 h ('button', { class: 'btn' + (studio.on ? ' on' : ''), 'aria-pressed': studio.on ? 'true' : 'false',
+                    onclick: () => GR.send ({ op: 'rec.set', key: 'studio', value: ! studio.on }, true).then (() => GR.render()) }, studio.on ? 'OUT 1+2: on' : 'OUT 1+2: off')]),
+            recBar.build(),
+            mp.on ? chainPage (items, picked, (n) => { GR.ui.masterRail = n; GR.render(); })
+                  : h ('p', { class: 'hint', text: 'Pick a recording, then Master again.' }));
+        let was = JSON.stringify ([!! mp.on, !! studio.on, Math.round (studio.db)]);
+        GR.onLive = (l) =>
+        {
+            recBar.live (l);
+            const a = l.master || {}, st = l.studio || {};
+            const key = JSON.stringify ([!! a.on, !! st.on, Math.round (st.db)]);
+            if (key !== was && GR.dragging === 0) { was = key; GR.render(); }
+        };
+        return;
+    }
+
     // ---- the recording mix ----
     if (page && page.kind === 'mix')
     {
@@ -2386,7 +2499,7 @@ GR.screens.record = (root) =>
     const recs = GR.state.recordings || { list: [], drives: [], free: 0 };
     const liveCheck = (GR.live && GR.live.check) || {}, liveCopy = (GR.live && GR.live.copy) || {};
     const facts = (x) => [recLength (x.min), x.files + ' files', Number (x.gb).toFixed (x.gb < 1 ? 2 : 1) + ' GB', x.kept ? 'kept' : null, x.copied ? 'on USB' : 'not copied',
-                          x.check > 0 ? null : 'no raw files'].filter (Boolean).join (', ');
+                          x.check > 0 ? null : 'no raw files', x.masters > 0 ? x.masters + (x.masters === 1 ? ' master' : ' masters') : null].filter (Boolean).join (', ');
     const order = (c) => GR.send (c).then (() => GR.render());
     const copyTo = (names) =>
     {
@@ -2415,6 +2528,8 @@ GR.screens.record = (root) =>
         const playing = liveCheck.on && liveCheck.name === x.name;
         const line = h ('p', { class: 'hint' });
         const withLoops = GR.ui.recLoops !== false;     // remembered on this phone only
+        const stems = GR.ui.recStems === true;          // a soundcheck's Rec writes stems too (this screen's own choice)
+        const liveMaster = (GR.live && GR.live.master) || {};
         root.append (
             pageHead (() => go ({ kind: 'recs' }), 'Recordings', x.name, facts (x)),
             line,
@@ -2425,6 +2540,20 @@ GR.screens.record = (root) =>
                         h ('small', { text: x.check > 0 ? 'Raw files into their inputs, looped.' : 'No raw files.' })),
                 h ('button', { class: 'choice' + (withLoops ? ' on' : ''), 'aria-pressed': withLoops ? 'true' : 'false', disabled: playing || ! (x.check > 0), onclick: () => { GR.ui.recLoops = ! withLoops; GR.render(); } },
                     h ('b', { text: withLoops ? 'Replay footwork: on' : 'Replay footwork: off' }), h ('small', { text: 'Looper presses, kicks, FX switches, pedal moves.' })),
+                // Remix (28 Dec 2026): the soundcheck, played once, heard on OUT 1 and 2, in the window with only the recording mix's faders.
+                h ('button', { class: 'choice', disabled: ! (x.check > 0) || !! liveMaster.on,
+                        onclick: () => GR.send ({ op: 'check.start', name: x.name, loop: false, loops: true }, true)
+                            .then ((r) => r && r.ok ? GR.send ({ op: 'rec.set', key: 'studio', value: true }, true) : r).then ((r) => { if (r && r.ok) go ({ kind: 'remix' }); }) },
+                    h ('b', { text: 'Remix' }), h ('small', { text: 'Replay with the mix faders. Rec a song or all.' })),
+                // The master player (28 Dec 2026, docs/recording.md "Mastering a recording again"): the recording mix from before its
+                // mastering chain, played back through the chain with the player bar; opens the Rec mix page to watch the meters.
+                h ('button', { class: 'choice' + (liveMaster.on && liveMaster.name === x.name ? ' on' : ''), disabled: ! x.pre,
+                        onclick: () => liveMaster.on && liveMaster.name === x.name ? order ({ op: 'master.close' })
+                            : GR.send ({ op: 'master.open', name: x.name }).then ((r) => { if (r && r.ok) go ({ kind: 'remaster' }); }) },
+                    h ('b', { text: liveMaster.on && liveMaster.name === x.name ? 'Close master' : 'Master again' }),
+                    h ('small', { text: x.pre ? 'Rec mix through the mastering chain. Scrub, loop, Rec.' : 'No pre-master file.' })),
+                h ('button', { class: 'choice' + (stems ? ' on' : ''), 'aria-pressed': stems ? 'true' : 'false', disabled: ! (x.check > 0), onclick: () => { GR.ui.recStems = ! stems; GR.render(); } },
+                    h ('b', { text: stems ? 'Stems: on' : 'Stems: off' }), h ('small', { text: 'Soundcheck Rec adds a file per channel.' })),
                 h ('button', { class: 'choice' + (x.kept ? ' on' : ''), 'aria-pressed': x.kept ? 'true' : 'false', onclick: () => order ({ op: 'recs.keep', name: x.name, on: ! x.kept }) },
                     h ('b', { text: x.kept ? 'Kept' : 'Keep' }), h ('small', { text: 'Safe from Clear.' })),
                 h ('button', { class: 'choice', disabled: ! recs.drives.length || !! liveCopy.on, onclick: () => copyTo ([x.name]) }, h ('b', { text: 'Copy to USB' }),

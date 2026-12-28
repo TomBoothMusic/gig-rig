@@ -270,10 +270,23 @@ AudioEngine::AudioEngine()
 
     tunerCore.beforeTick = [this] { tellTunerTheGuitars(); };
 
+    mixCore.setMasterPlayer (&masterCore);
     replay.recordingFolder = [this] { return mixCore.recorder().folder(); };
     replay.recordedSamples = [this] { return mixCore.recorder().isRecording() ? mixCore.recorder().samplesNow() : (juce::int64) -1; };
     replay.soundcheckPlayed = [this] { return checkCore.playedNow(); };
     deck.folderFor = [] (const juce::String& n) { return Mixer::recordingFolder().getChildFile (n); };
+    deck.listener = [this] (const juce::String& n, double from) { return listenToSoundcheck (n, from); };
+    movesCore.apply = [this] (const juce::String& control, float value) { makeMove (control, value); };
+    movesCore.now = [this]
+    {
+        MixMoves::Now n;
+        n.folder = deck.recordingFolder();
+        n.playing = n.folder != juce::File() && checkCore.isPlaying() && ! deck.isPaused();
+        n.writing = n.playing && checkRecOf.isNotEmpty() && mixCore.recorder().isRecording();
+        n.seconds = checkCore.positionSeconds();
+        n.start = deck.startCount();
+        return n;
+    };
     library.root = [] { return Mixer::recordingFolder(); };
     library.busy = [this] (const juce::String& name) -> juce::String
     {
@@ -283,6 +296,9 @@ AudioEngine::AudioEngine()
         if (checkCore.isPlaying() && checkCore.name() == name)
             return "It is playing as a soundcheck. Stop the soundcheck first.";
 
+        if (masterCore.isOpen() && masterCore.name() == name)
+            return "It is open in the master player. Close the player first.";
+
         return {};
     };
     library.copyBlocked = [this] () -> juce::String
@@ -290,6 +306,7 @@ AudioEngine::AudioEngine()
         // A USB drive at work can make the sound click (found on the laptop, 20 Nov 2026), so never while it matters.
         if (mixCore.recorder().isRecording())   return "Stop the recording first: a USB drive at work can make the sound click.";
         if (checkCore.isPlaying())              return "Stop the soundcheck first: a USB drive at work can make the sound click.";
+        if (masterCore.isOpen())                return "Close the master player first: a USB drive at work can make the sound click.";
         return {};
     };
     backupCore.drives = [this] { return library.drives(); };
@@ -727,6 +744,8 @@ juce::String AudioEngine::rateSwitchRefusal()
         return "Stop the recording first: a recording is at one rate from start to end.";
     if (checkCore.isPlaying())
         return "Stop the soundcheck first.";
+    if (masterCore.isOpen())
+        return "Close the master player first.";
     return {};
 }
 
@@ -818,6 +837,7 @@ void AudioEngine::prepare (double rate, int block, int ins, int outs)
     musicR.assign ((size_t) scratchSize, 0.0f);
     tunerCore.prepare (rate);
     checkCore.prepare (rate, scratchSize);
+    masterCore.prepare (rate, scratchSize);
     resetDropoutStats();
 }
 
@@ -1051,6 +1071,46 @@ void AudioEngine::tick()
 {
     reopenScarlettIfDue();
     deck.tick();            // the soundcheck controls' Repeat
+    masterCore.tick();      // a finished master is closed
+
+    // Studio (the recording mix on OUT 1 and 2) is for remixing and mastering a recording: a minute after the last
+    // soundcheck or player has gone it switches itself off, so it can never be left on into a gig.
+    if (mixCore.studio())
+    {
+        const auto nowMs = juce::Time::getMillisecondCounter();
+
+        if (masterCore.isOpen() || checkCore.isPlaying() || deck.isPaused() || checkRecMade.isNotEmpty() || studioIdleSince == 0)
+            studioIdleSince = nowMs;
+        else if (nowMs - studioIdleSince > 60000)
+            mixCore.setStudio (false);
+    }
+    else
+        studioIdleSince = 0;
+
+    // A soundcheck's Rec: the new recording stops when the soundcheck has played to its end (or was stopped).
+    // Stopped by another road (the Record screen's Stop, a full drive): the screens still ask.
+    if (checkRecOf.isNotEmpty() && ! mixCore.recorder().isRecording())
+    {
+        checkRecMade = mixCore.recorder().folder().getFileName();
+        checkRecOf.clear();
+    }
+
+    if (checkRecOf.isNotEmpty() && (! checkCore.isPlaying() || checkCore.reachedStop()))     // at its end (or its song's), a Stop or a Pause
+    {
+        if (mixCore.recorder().isRecording())
+        {
+            mixCore.stopRecording();
+            checkRecMade = mixCore.recorder().folder().getFileName();      // the screens ask: keep or discard?
+        }
+
+        if (checkCore.reachedStop())
+        {
+            deck.stop();
+            checkCore.stop();
+        }
+
+        checkRecOf.clear();
+    }
     preampCore.follow (mixCore);   // with no interface the rig can set, this does nothing at all
 
     if (! job.active)
@@ -1120,8 +1180,280 @@ juce::String AudioEngine::measuringStatus() const
              + juce::String (juce::jmin (pingsPerRow, (int) job.pings.size() + 1)) + " of " + juce::String (pingsPerRow);
 }
 
+juce::String AudioEngine::openMaster (const juce::String& name, bool ownThreads)
+{
+    if (job.active || measuring.load())
+        return "A latency test is running. Wait for it to finish.";
+
+    if (mixCore.recorder().isRecording())
+        return "Stop the recording first: the player stands in for the recording mix.";
+
+    if (checkCore.isPlaying() || deck.isPaused())
+        return "Stop the soundcheck first.";
+
+    if (! mixCore.isOn())
+        return "Switch the mixer on first: the player plays through the recording mix's mastering chain.";
+
+    if (name.isEmpty() || name.containsAnyOf ("/\\:"))
+        return "There is no recording called \"" + name + "\".";
+
+    const auto folder = Mixer::recordingFolder().getChildFile (name);
+
+    if (! folder.isDirectory())
+        return "There is no recording called \"" + name + "\".";
+
+    if (const auto error = masterCore.open (folder, ownThreads); error.isNotEmpty())
+    {
+        mixCore.setStudio (false);
+        return error;
+    }
+
+    mixCore.setStudio (true);       // heard on OUT 1 and 2 at the Studio level while it is open
+    return {};
+}
+
+void AudioEngine::closeMaster()
+{
+    if (! masterCore.isOpen())
+        return;
+
+    masterCore.close();
+    mixCore.setStudio (false);
+}
+
+juce::String AudioEngine::startMastering()
+{
+    if (! masterCore.isOpen())
+        return "No recording is open in the player.";
+
+    return masterCore.startMaster (mixCore.recordingChainDelay());
+}
+
+juce::String AudioEngine::answerSoundcheckRecording (bool keep)
+{
+    const auto name = checkRecMade;
+
+    if (name.isEmpty())
+        return "No new recording is waiting for an answer.";
+
+    checkRecMade.clear();
+
+    if (keep)
+        return {};
+
+    return library.remove (name);
+}
+
+juce::String AudioEngine::stopSoundcheckRecording()
+{
+    if (checkRecOf.isEmpty() || ! mixCore.recorder().isRecording())
+        return "No soundcheck is being recorded.";
+
+    mixCore.stopRecording();
+    checkRecMade = mixCore.recorder().folder().getFileName();
+    checkRecOf.clear();
+
+    if (! deck.isRepeating())
+        checkCore.setStopAt (-1);       // it plays on past the song's end
+    return {};
+}
+
+juce::String AudioEngine::recordSoundcheck (const juce::String& name, bool stems, int song, bool fromNow)
+{
+    if (mixCore.recorder().isRecording())
+        return "A recording is running already.";
+
+    if (masterCore.isOpen())
+        return "Close the master player first.";
+
+    // From where it is playing now (Tom, 28 Dec 2026: "hit play and then wait until about 5 seconds before the song actually
+    // starts and then hit record"): nothing is started again, the recording begins at once and stops at the end of this
+    // song (the next song opened on the night) or when Rec is pressed again.
+    if (fromNow)
+    {
+        if (! checkCore.isPlaying() || deck.name() != name)
+            return "Play the soundcheck first, then press Rec where the recording should begin.";
+
+        if (deck.isListening())
+            return "The loops are left out while listening. Go back to the song's start, then press Rec.";
+
+        if (const auto error = mixCore.startRecording (Mixer::recordingFolder(), stems); error.isNotEmpty())
+            return error;
+
+        if (! deck.isRepeating())
+            deck.stopAtSongEnd();
+
+        checkRecMade.clear();
+        checkRecOf = name;
+        return {};
+    }
+
+    // From the very start, once, with the footwork: the new recording is the whole night again, through the mix as it is now.
+    deck.stop();
+    checkCore.stop();
+
+    if (const auto error = deck.play (name, Mixer::recordingFolder().getChildFile (name), false, true); error.isNotEmpty())
+        return error;
+
+    // One song of a long set (Tom, 28 Dec 2026): from that song's start (a clean place: a song load clears every loop)
+    // to the start of the next one, where the soundcheck goes silent and the recording stops.
+    if (song >= 0)
+    {
+        const auto marks = deck.markers();
+
+        if (song >= (int) marks.size())
+        {
+            deck.stop();
+            checkCore.stop();
+            return "There is no song " + juce::String (song + 1) + " in this recording.";
+        }
+
+        if (song > 0)
+            if (const auto error = deck.jumpTo (song); error.isNotEmpty())
+            {
+                deck.stop();
+                checkCore.stop();
+                return error;
+            }
+
+        if (song + 1 < (int) marks.size())
+            checkCore.setStopAt ((juce::int64) std::llround (marks[(size_t) (song + 1)].seconds * currentSampleRate));
+    }
+
+    if (const auto error = mixCore.startRecording (Mixer::recordingFolder(), stems); error.isNotEmpty())
+    {
+        deck.stop();
+        checkCore.stop();
+        return error;
+    }
+
+    checkRecMade.clear();
+    checkRecOf = name;
+    return {};
+}
+
+namespace
+{
+    struct MoveWords { bool channel = false; int index = -1; juce::String key; int send = -1; };
+
+    MoveWords moveWords (const juce::String& control)
+    {
+        MoveWords w;
+        const auto parts = juce::StringArray::fromTokens (control, " ", "");
+
+        if (parts.size() != 3 || ! parts[1].containsOnly ("0123456789"))
+            return w;
+
+        w.channel = parts[0] == "ch";
+        w.index = (parts[0] == "ch" || parts[0] == "fx") ? parts[1].getIntValue() : -1;
+        w.key = parts[2];
+
+        if (w.channel && w.key.startsWith ("fx") && w.key.length() == 3)
+            w.send = w.key.getLastCharacter() - '0';
+
+        if (w.index >= (w.channel ? numMixChannels : numMixFx) || (w.send >= numMixFx))
+            w.index = -1;
+
+        return w;
+    }
+}
+
+bool AudioEngine::moveValue (const juce::String& control, float& value) const
+{
+    const auto w = moveWords (control);
+
+    if (w.index < 0)
+        return false;
+
+    const auto now = mixCore.setup();
+
+    if (w.channel)
+    {
+        const auto& ch = now.channel[(size_t) w.index];
+
+        if (w.send >= 0)
+        {
+            value = ch.fxDb[(size_t) w.send];
+
+            if (mixCore.hasSongSend (w.index, w.send))
+                for (const auto& s : mixCore.songSends())
+                    if (s.channel == w.index && s.fx == w.send)
+                        value = s.db;
+        }
+        else if (w.key == "fader")      value = ch.faderDb;
+        else if (w.key == "mute")       value = ch.mute ? 1.0f : 0.0f;
+        else if (w.key == "pan")        value = ch.pan;
+        else if (w.key == "recLevel")   value = ch.recDb;
+        else if (w.key == "recPan")     value = ch.recPan;
+        else                            return false;
+
+        return true;
+    }
+
+    const auto& e = now.fx[(size_t) w.index];
+
+    if (w.key == "ret")                 value = e.returnDb;
+    else if (w.key == "recLevel")       value = e.recDb;
+    else                                return false;
+
+    return true;
+}
+
+void AudioEngine::makeMove (const juce::String& control, float value)
+{
+    float was = 0.0f;
+
+    if (! moveValue (control, was) || was == value)
+        return;
+
+    const auto w = moveWords (control);
+    const auto now = mixCore.setup();
+
+    if (w.channel)
+    {
+        auto ch = now.channel[(size_t) w.index];
+
+        if (w.send >= 0)
+        {
+            if (mixCore.hasSongSend (w.index, w.send))
+            {
+                mixCore.setSongSend (w.index, w.send, juce::jlimit (mixOffDb, 10.0f, value));
+                return;
+            }
+
+            ch.fxDb[(size_t) w.send] = juce::jlimit (mixOffDb, 10.0f, value);
+        }
+        else if (w.key == "fader")      ch.faderDb = juce::jlimit (mixOffDb, 10.0f, value);
+        else if (w.key == "mute")       ch.mute = value >= 0.5f;
+        else if (w.key == "pan")        ch.pan = juce::jlimit (-1.0f, 1.0f, value);
+        else if (w.key == "recLevel")   ch.recDb = juce::jlimit (mixOffDb, 12.0f, value);
+        else if (w.key == "recPan")     ch.recPan = juce::jlimit (-1.0f, 1.0f, value);
+
+        mixCore.setChannel (w.index, ch);
+        return;
+    }
+
+    auto e = now.fx[(size_t) w.index];
+
+    if (w.key == "ret")                 e.returnDb = juce::jlimit (mixOffDb, 10.0f, value);
+    else if (w.key == "recLevel")       e.recDb = juce::jlimit (mixOffDb, 12.0f, value);
+
+    mixCore.setFx (w.index, e);
+}
+
+juce::String AudioEngine::listenToSoundcheck (const juce::String& name, double fromSeconds)
+{
+    looperOut = true;
+    const auto error = startSoundcheck (name, false, true, deckOwnThread, fromSeconds);
+    looperOut = false;
+    return error;
+}
+
 juce::String AudioEngine::startSoundcheck (const juce::String& name, bool roundAndRound, bool withLoops, bool ownThread, double fromSeconds)
 {
+    if (masterCore.isOpen())
+        return "Close the master player first.";
+
     if (job.active || measuring.load())
         return "A latency test is running. Wait for it to finish.";
 
@@ -1139,7 +1471,7 @@ juce::String AudioEngine::startSoundcheck (const juce::String& name, bool roundA
     const auto error = checkCore.start (folder, roundAndRound, ownThread, [&]
     {
         if (withLoops)
-            replay.arm (folder, currentSampleRate, checkCore.passFrames(), roundAndRound, checkCore.startFrames());
+            replay.arm (folder, currentSampleRate, checkCore.passFrames(), roundAndRound, checkCore.startFrames(), looperOut);
         else
             replay.disarm();
     }, fromSeconds);
@@ -1647,6 +1979,8 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
             mixCore.setBreakFeed (music ? musicLeft : nullptr, music ? musicRight : nullptr);
             mixCore.process (rawSockets, afterEffects, numSockets, numSamples);
             mixCore.addOutputs (output, numSamples);
+            if (! deviceIsCQ)       // Studio: the recording mix on OUT 1 and 2 (off: touches nothing)
+                mixCore.studioOut (output (0), output (1), numSamples);
 
             // The phone feed (14 Dec 2026): on two outputs past the rig's eight returns, never on a CQ.
             if (const int ph = mixCore.phoneOutput(); ph >= 0 && ! deviceIsCQ)
