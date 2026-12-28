@@ -1371,6 +1371,64 @@ GR.recordSoundcheck = (c) =>
     });
 };
 
+/** A song's start and the listening cursor (Tom, 28 Dec 2026; docs/recording.md, "A song's start, and listening"): a big track of
+    one song, from where it was opened to its end. START mode: drag the flag to just before the playing begins; it can not go
+    past the song's first looper press (the hatched part). LISTEN mode: tap anywhere to hear from there with the loops left out. */
+GR.songStart = (n) =>
+{
+    const st = { mode: 'start', b: null };
+    GR.openSheet ({
+        title: 'Song start',
+        build: (close) =>
+        {
+            const c = (GR.live && GR.live.check) || {}, songs = c.songs || [], x = songs[n];
+            if (! x) return [h ('p', { class: 'hint', text: 'No soundcheck is playing.' })];
+            const end = n + 1 < songs.length ? songs[n + 1].t : (c.len || x.hi + 1), span = Math.max (1, end - x.lo);
+            const b = st.b === null ? x.b : st.b, pct = (t) => (GR.clamp ((t - x.lo) / span, 0, 1) * 100).toFixed (2) + '%';
+            const send = (o) => GR.send (o, true).then (() => { st.b = null; GR.renderSheets(); });
+            const flag = h ('div', { class: 'ss-flag', style: { left: pct (b) } }, h ('b', { text: barClock (b) }));
+            const head = h ('div', { class: 'ss-head', style: { left: pct (c.pos || 0) }, hidden: ! ((c.pos || 0) >= x.lo && (c.pos || 0) <= end) });
+            const track = h ('div', { class: 'ss-track' + (st.mode === 'listen' ? ' listen' : ''), 'aria-label': 'The song' },
+                h ('div', { class: 'ss-barrier', style: { left: pct (x.hi) }, title: 'After the first looper press' }), head, flag);
+            const timeAt = (ev) => { const r = track.getBoundingClientRect(); return x.lo + GR.clamp ((ev.clientX - r.left) / Math.max (1, r.width), 0, 1) * span; };
+            let down = false;
+            track.addEventListener ('pointerdown', (ev) => { down = true; track.setPointerCapture (ev.pointerId); ev.preventDefault(); move (ev); });
+            const move = (ev) =>
+            {
+                if (! down) return;
+                const t = timeAt (ev);
+                if (st.mode === 'start') { st.b = Math.min (x.hi, t); flag.style.left = pct (st.b); flag.firstChild.textContent = barClock (st.b); }
+                else head.style.left = pct (t), head.hidden = false;
+            };
+            track.addEventListener ('pointermove', move);
+            const up = (ev) =>
+            {
+                if (! down) return;
+                down = false;
+                const t = timeAt (ev);
+                if (st.mode === 'start') send ({ op: 'check.startAt', n, t: Math.min (x.hi, t), play: true });
+                else send ({ op: 'check.listen', t });
+            };
+            track.addEventListener ('pointerup', up);
+            track.addEventListener ('pointercancel', () => { down = false; });
+            const nudge = (by) => h ('button', { class: 'btn', onclick: () => send ({ op: 'check.startAt', n, t: GR.clamp (x.b + by, x.lo, x.hi), play: true }) }, (by > 0 ? '+' : '\u2212') + Math.abs (by) + ' s');
+            const mode = (id, label) => h ('button', { class: 'btn' + (st.mode === id ? ' primary' : ''), 'aria-pressed': st.mode === id ? 'true' : 'false',
+                onclick: () => { st.mode = id; GR.renderSheets(); } }, label);
+            return [
+                h ('div', { class: 'row' }, h ('b', { class: 'ss-name', text: (n + 1) + '. ' + (x.song || 'Start') }), h ('span', { class: 'ss-gap' }), mode ('start', 'Start'), mode ('listen', 'Listen')),
+                track,
+                h ('div', { class: 'ss-scale' }, h ('span', { text: 'Opened ' + barClock (x.lo) }), h ('span', { text: 'First loop ' + barClock (x.hi) }), h ('span', { text: 'Ends ' + barClock (end) })),
+                st.mode === 'start'
+                    ? h ('div', { class: 'row' }, nudge (-5), nudge (-1), nudge (1), nudge (5), h ('span', { class: 'ss-gap' }),
+                        h ('button', { class: 'btn', disabled: x.b - x.lo < 0.05, onclick: () => send ({ op: 'check.startAt', n, play: true }) }, 'Put back'))
+                    : h ('div', { class: 'row' }, h ('p', { class: 'hint', text: 'No loops while listening. Rec is off.' }), h ('span', { class: 'ss-gap' }),
+                        h ('button', { class: 'btn primary', onclick: () => send ({ op: 'check.song', n }) }, 'Back to start')),
+                c.listen ? h ('p', { class: 'hint bad', text: 'Listening: loops left out.' }) : null,
+            ];
+        },
+    });
+};
+
 function drawPlayerBar (l)
 {
     const c = (l && l.check) || {}, m = (l && l.master) || {};
@@ -1406,9 +1464,11 @@ function drawPlayerBar (l)
             if (! songs.length) { GR.toast ('This recording has no song times.'); return; }
             GR.openSheet ({
                 title: 'Songs',
-                build: (close) => [h ('div', { class: 'choices bar-songs' }, songs.map ((x, i) => h ('button', { class: 'choice bar-song' + (! master && i === (ui.c.at || 0) ? ' on' : ''),
-                    onclick: () => { close(); send (master ? { op: 'master.seek', t: x.t } : { op: 'check.song', n: i }); } },
-                    h ('b', { text: (i + 1) + '. ' + (x.song || 'Start') }), h ('small', { text: barClock (x.t) }))))],
+                build: (close) => [h ('div', { class: 'choices bar-songs' }, songs.map ((x, i) => h ('div', { class: 'bar-song-row' },
+                    h ('button', { class: 'choice bar-song' + (! master && i === (ui.c.at || 0) ? ' on' : ''),
+                        onclick: () => { close(); send (master ? { op: 'master.seek', t: x.t } : { op: 'check.song', n: i }); } },
+                        h ('b', { text: (i + 1) + '. ' + (x.song || 'Start') }), h ('small', { text: barClock (master || x.b === undefined ? x.t : x.b) })),
+                    master ? null : h ('button', { class: 'btn', title: 'Move where this song starts, or listen from any point', onclick: () => { close(); GR.songStart (i); } }, 'Start'))))],
             });
         } });
         ui.time = h ('span', { class: 'bar-time' });
@@ -1505,7 +1565,7 @@ function drawPlayerBar (l)
     const recNow = kind === 'master' ? !! m.rec : !! c.rec;
     ui.rec.textContent = recNow ? '\u25a0 ' + (kind === 'master' ? Math.round ((m.done || 0) * 100) + '%' : 'Rec') : '\u25cf Rec';
     ui.rec.classList.toggle ('on', recNow);
-    ui.title.textContent = kind === 'master' ? (m.rec ? 'MASTERING' : 'MASTER') : (c.rec ? 'RE-RECORD' : 'SOUNDCHECK');
+    ui.title.textContent = kind === 'master' ? (m.rec ? 'MASTERING' : 'MASTER') : (c.rec ? 'RE-RECORD' : c.listen ? 'LISTEN \u00b7 NO LOOPS' : 'SOUNDCHECK');
 
     if (kind === 'master')
     {

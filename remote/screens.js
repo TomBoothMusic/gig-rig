@@ -395,7 +395,7 @@ GR.typeOf = typeOf;
 /** A page made of a signal chain: the chain runs down the left as small pictures, and the one that is picked fills the rest. */
 const chainPage = (items, picked, pick) =>
     h ('div', { class: 'chain-page' },
-        h ('nav', { class: 'rail', 'aria-label': 'The signal chain, top to bottom' }, items.map ((it, i) =>
+        h ('nav', { class: 'rail', 'aria-label': 'The signal chain, top to bottom', 'data-keep-scroll': 'chain-rail' }, items.map ((it, i) =>
             h ('button', { class: 'rail-item' + (i === picked ? ' on' : '') + (it.on === false ? ' off' : ''), 'aria-current': i === picked ? 'true' : null, onclick: () => pick (i) },
                 icon (it.ico), h ('span', { text: it.label }), it.on === undefined ? null : h ('i', { class: 'rail-led' })))),
         paneOf (items[picked]));
@@ -409,7 +409,12 @@ const paneOf = (it) =>
     let readout = null;
     [].concat (body).forEach ((el) => { if (! readout && el && el.querySelector) readout = el.querySelector ('.eq-wrap:not(.eq-full) > .eq-readout'); });
     const head = it.head ? it.head() : null;          // a page's own buttons beside its title (the three kinds of channel EQ)
-    return h ('div', { class: 'pane' }, readout || head ? h ('div', { class: 'pane-head' }, title, head, readout) : title, body);
+    // The curve EQ's own top row (EQ on, the band buttons, Flat, Full) goes up beside the title too (Tom, 28 Dec 2026: one row
+    // less, so the graph is in reach above the player bar). Where they do not fit on the row they wrap under it, as before.
+    let eqHead = null;
+    [].concat (body).forEach ((el) => { if (! eqHead && el && el.matches && el.matches ('.eq-wrap:not(.eq-full)')) eqHead = el.querySelector (':scope > .eq-head'); });
+    if (eqHead) eqHead.classList.add ('eq-head-up');
+    return h ('div', { class: 'pane' + (eqHead ? ' pane-eq' : '') }, readout || head || eqHead ? h ('div', { class: 'pane-head' }, title, head, eqHead, readout) : title, body);
 };
 
 /** One block of a chain as a chain page item: its controls are always open, with nothing to unfold. */
@@ -2371,7 +2376,9 @@ GR.screens.record = (root) =>
     if (page && page.kind === 'remix')
     {
         const chk = (GR.live && GR.live.check) || {}, studio = (GR.live && GR.live.studio) || { on: false, db: -20 };
-        const songs = chk.songs || [], at = chk.at || 0;
+        const songs = chk.songs || [], at = chk.at || 0, moves = chk.moves || { n: 0, on: false, undo: -1 };
+        // The Remix window has the remembered moves made again while the soundcheck only plays (an ordinary soundcheck never does).
+        if ((chk.on || chk.paused) && ! moves.on && ! GR.ui.movesAsked) { GR.ui.movesAsked = true; GR.send ({ op: 'check.moves', on: true }, true).then (() => { GR.ui.movesAsked = false; }); }
         const chans = m.channels.map ((ch, c) => ({ ch, c })).filter ((x) => x.ch.on && ! x.ch.linked);
         const setCh = (c, key, value) => GR.sendValue ('rec' + c + key, { op: 'mix.ch', c, key, value });
         const open = (kind, i) => { GR.ui.mixPage = { kind, i }; GR.go ('mixer'); };
@@ -2384,7 +2391,7 @@ GR.screens.record = (root) =>
         };
         const speakers = GR.masterKnob (studio.db, (v) => GR.sendValue ('studiodb', { op: 'rec.set', key: 'studioDb', value: v }), { label: 'Speakers', min: -60, max: 6 });
         const songRow = h ('div', { class: 'remix-songs' }, songs.map ((x, i) => h ('button', { class: 'remix-song' + (i === at ? ' on' : ''),
-            onclick: () => GR.send ({ op: 'check.song', n: i }, true) }, h ('b', { text: (i + 1) + '. ' + (x.song || 'Start') }), h ('small', { text: recClock (x.t) }))));
+            onclick: () => GR.send ({ op: 'check.song', n: i }, true) }, h ('b', { text: (i + 1) + '. ' + (x.song || 'Start') }), h ('small', { text: recClock (x.b === undefined ? x.t : x.b) }))));
         // Too many faders for one row (a trio that all sing and play, six effects): a page of channels and a page of effects.
         const fxOn = m.fx.map ((e, f) => ({ e, f })).filter ((x) => x.e.on);
         const split = chans.length + fxOn.length > 9;
@@ -2394,8 +2401,21 @@ GR.screens.record = (root) =>
         root.classList.add ('remix');
         root.append (
             pageHead (() => go ({ kind: 'recs' }), 'Exit', 'Remix', chk.on || chk.paused ? chk.name : 'No soundcheck playing',
-                (split ? [tabBtn ('ch', 'Ch'), tabBtn ('fx', 'FX')] : []).concat (
-                [h ('button', { class: 'btn', title: 'The mixer\'s effects', onclick: () => { GR.ui.mixPage = null; GR.go ('mixer'); } }, 'Mixer'),
+                (split ? [tabBtn ('ch', 'Ch'), tabBtn ('fx', 'FX')] : []).concat (songs.length ? [h ('button', { class: 'btn' + (chk.listen ? ' on' : ''), title: 'Move where this song starts, or listen from any point', onclick: () => GR.songStart (at) }, 'Start')] : [],
+                [h ('button', { class: 'btn' + (moves.n ? ' on' : ''), title: 'Fader and send moves remembered from the passes recorded so far', disabled: ! (chk.on || chk.paused),
+                     onclick: () => GR.openSheet ({ title: 'Moves', build: (close) =>
+                     {
+                         const mv = ((GR.live && GR.live.check) || {}).moves || { n: 0, undo: -1 };
+                         const act = (o) => GR.send (Object.assign ({ op: 'check.moves' }, o)).then (() => GR.renderSheets());
+                         return [
+                             h ('p', { text: mv.n ? mv.n + (mv.n === 1 ? ' move is' : ' moves are') + ' remembered for this recording. They are made again on every pass.'
+                                                  : 'No moves yet. Press Rec and ride the faders: the next pass makes the same moves again.' }),
+                             h ('p', { class: 'hint', text: 'A fader you touch in a pass is yours for that pass: its older moves are replaced as you go.' }),
+                             h ('div', { class: 'row' },
+                                 h ('button', { class: 'btn', disabled: ! (mv.undo >= 0), onclick: () => act ({ undo: true }) }, 'Undo pass'),
+                                 h ('button', { class: 'btn danger', disabled: ! mv.n, onclick: () => GR.ask ('Forget every move remembered for this recording?', 'Clear', () => act ({ clear: true })) }, 'Clear'))];
+                     } }) }, moves.n ? 'Moves ' + moves.n : 'Moves'),
+                 h ('button', { class: 'btn', title: 'The mixer\'s effects', onclick: () => { GR.ui.mixPage = null; GR.go ('mixer'); } }, 'Mixer'),
                  h ('button', { class: 'btn', title: 'The mastering chain', onclick: () => go ({ kind: 'mix' }) }, 'Master')])),
             songs.length ? songRow : h ('p', { class: 'hint', text: chk.on || chk.paused ? 'One song.' : 'Pick a recording, then Remix.' }),
             h ('div', { class: 'remix-body' },
@@ -2408,12 +2428,12 @@ GR.screens.record = (root) =>
                     h ('button', { class: 'btn' + (studio.on ? ' on' : ''), 'aria-pressed': studio.on ? 'true' : 'false',
                         onclick: () => GR.send ({ op: 'rec.set', key: 'studio', value: ! studio.on }, true).then (() => GR.render()) }, studio.on ? 'OUT 1+2: on' : 'OUT 1+2: off'),
                     h ('div', { class: 'rec-meters rec-peak-row' }, recPeak.meters.map ((i) => h ('div', { class: 'meter flat' }, i)), recPeak.text))));
-        let was = JSON.stringify ([songs, at, studio.on, chk.on, chk.paused]);
+        let was = JSON.stringify ([songs, at, studio.on, chk.on, chk.paused, !! chk.listen, moves.n, moves.on]);
         GR.onLive = (l) =>
         {
             recPeak.show ((l.rec || {}).pk);
             const c = l.check || {}, st = l.studio || {};
-            const key = JSON.stringify ([c.songs || [], c.at || 0, !! st.on, c.on, c.paused]);
+            const key = JSON.stringify ([c.songs || [], c.at || 0, !! st.on, c.on, c.paused, !! c.listen, (c.moves || {}).n || 0, !! (c.moves || {}).on]);
             if (key !== was && GR.dragging === 0) { was = key; GR.render(); }
         };
         return;

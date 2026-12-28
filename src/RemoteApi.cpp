@@ -2171,18 +2171,37 @@ juce::var RemoteApi::live()
         {
             juce::Array<juce::var> songs;
 
+            int n = 0;
+
             for (const auto& m : deck.markers())
             {
+                // t: where the song was opened; b: where it starts (moved or not); hi: the latest its start may be.
+                double lo = 0.0, hi = 0.0;
+                deck.startLimits (n, lo, hi);
                 auto* mo = obj();
                 mo->setProperty ("t", std::round (m.seconds));
+                mo->setProperty ("b", tidy (deck.startOf (n)));
+                mo->setProperty ("lo", tidy (lo));
+                mo->setProperty ("hi", tidy (hi));
                 mo->setProperty ("song", m.song);
                 songs.add (juce::var (mo));
+                ++n;
             }
 
             co->setProperty ("songs", songs);
             co->setProperty ("at", deck.currentMarker());
         }
 
+        co->setProperty ("listen", deck.isListening() && (sc.isPlaying() || deck.isPaused()));     // the listening cursor: no loops
+        {
+            // Fader and send moves remembered between passes of a remix (docs/recording.md).
+            const auto& moves = engine.mixMoves();
+            auto* mo = new juce::DynamicObject();
+            mo->setProperty ("n", moves.count());
+            mo->setProperty ("on", moves.isOn());
+            mo->setProperty ("undo", moves.canUndo() ? moves.lastPassCount() : -1);
+            co->setProperty ("moves", juce::var (mo));
+        }
         co->setProperty ("rec", engine.soundcheckRecordingOf().isNotEmpty());
         co->setProperty ("made", engine.soundcheckRecordingMade());      // a new recording waiting for Keep or Discard
         // Studio: the recording mix on OUT 1 and 2 at its own level (never saved).
@@ -3328,12 +3347,59 @@ juce::String RemoteApi::doRecordings (const juce::String& op, const juce::var& c
     }
 
     // The soundcheck controls (18 Dec 2026, Tom's ask; docs/recording.md, "The soundcheck controls"): the little floating panel.
-    if (op == "check.pause" || op == "check.play" || op == "check.next" || op == "check.prev" || op == "check.song" || op == "check.repeat")
+    // Moves remembered between passes of a remix: made again while it only plays (the Remix window asks), the last pass
+    // taken back, or all of them forgotten.
+    if (op == "check.moves")
+    {
+        auto& moves = engine.mixMoves();
+        juce::String error;
+
+        if (c.hasProperty ("on"))
+        {
+            if ((bool) c.getProperty ("on", false) && engine.soundcheckDeck().name().isEmpty())
+                return "No soundcheck is playing.";
+
+            moves.setOn ((bool) c.getProperty ("on", false));
+        }
+
+        if ((bool) c.getProperty ("undo", false))        error = moves.undo();
+        else if ((bool) c.getProperty ("clear", false))  error = moves.clear();
+
+        if (error.isEmpty())
+            answer = juce::String (moves.count()) + (moves.count() == 1 ? " move remembered." : " moves remembered.");
+
+        return error;
+    }
+
+    if (op == "check.pause" || op == "check.play" || op == "check.next" || op == "check.prev" || op == "check.song" || op == "check.repeat"
+        || op == "check.startAt" || op == "check.listen")
     {
         auto& deck = engine.soundcheckDeck();
         juce::String error;
 
-        if (op == "check.pause")        error = deck.pause();
+        if (engine.soundcheckRecordingOf().isNotEmpty() && (op == "check.startAt" || op == "check.listen"))
+            return "A recording of this soundcheck is running. Stop it first.";
+
+        // A song's start, moved (never past its first looper press), and the listening cursor (docs/recording.md).
+        if (op == "check.startAt")
+        {
+            const int n = (int) c.getProperty ("n", -1);
+            error = c.hasProperty ("t") ? deck.setStart (n, (double) c.getProperty ("t", 0.0)) : deck.resetStart (n);
+
+            if (error.isEmpty() && (bool) c.getProperty ("play", false))
+            {
+                const auto said = deck.lastWords();
+                error = deck.jumpTo (n);
+
+                if (error.isEmpty())
+                {
+                    answer = said;
+                    return {};
+                }
+            }
+        }
+        else if (op == "check.listen")  error = deck.listenAt ((double) c.getProperty ("t", 0.0));
+        else if (op == "check.pause")   error = deck.pause();
         else if (op == "check.play")    error = deck.resume();
         else if (op == "check.next")    error = deck.next();
         else if (op == "check.prev")    error = deck.previous();
@@ -4562,7 +4628,22 @@ juce::var RemoteApi::command (const juce::var& c)
     else if (op.startsWith ("exp."))                                error = doExpression (op, c, answer);
     else if (op.startsWith ("stomp."))                              error = doStomp (op, c, answer);
     else if (op.startsWith ("audio."))                              error = doAudio (op, c, answer);
-    else if (op.startsWith ("mix."))                                error = doMixer (op, c, answer);
+    else if (op.startsWith ("mix."))
+    {
+        // A fader, mute, pan or send moved while a soundcheck is recorded again is remembered for the next pass (MixMoves).
+        juce::String control;
+        float was = 0.0f, is = 0.0f;
+
+        if (op == "mix.ch" || op == "mix.fx")
+            control = (op == "mix.ch" ? "ch " + juce::String ((int) c.getProperty ("c", -1)) : "fx " + juce::String ((int) c.getProperty ("f", -1)))
+                        + " " + c.getProperty ("key", {}).toString();
+
+        const bool remembered = control.isNotEmpty() && engine.moveValue (control, was);
+        error = doMixer (op, c, answer);
+
+        if (error.isEmpty() && remembered && engine.moveValue (control, is) && is != was)
+            engine.mixMoves().note (control, was, is);
+    }
     else if (op.startsWith ("rec."))                                error = doRecord (op, c, answer);
     else if (op.startsWith ("recs.") || op.startsWith ("check.") || op.startsWith ("master."))   error = doRecordings (op, c, answer);
     else if (op.startsWith ("backup.") || op == "notes.set")        error = doBackup (op, c, answer);

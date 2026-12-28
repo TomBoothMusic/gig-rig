@@ -728,6 +728,8 @@ GR.makeDemoRig = (data) =>
                                 done: mp.rec ? Math.min (1, Math.max (0, (mp.pos - mp.recFrom) / (mp.recTo - mp.recFrom))) : 0, peaks: true, missed: 0, said: mp.said, file: mp.file }
                             : { on: false, said: mp.said, file: mp.file };
         live.check = { on: vsc.on, name: vsc.name, pos: Math.floor (vsc.at), len: vsc.len, missed: 0, paused: vsc.paused, repeat: vsc.repeat, said: vsc.said || '', rec: !! vsc.rec, made: vsc.made || '',
+                       listen: !! vsc.listen && (vsc.on || vsc.paused),
+                       moves: { n: (vsc.moves || []).length, on: !! vsc.movesOn && (vsc.on || vsc.paused), undo: vsc.movesBefore ? (vsc.moves || []).length - vsc.movesBefore.length : -1 },
                        songs: vsc.on || vsc.paused ? vsc.songs : undefined, at: vsc.on || vsc.paused ? checkSong (vsc.at) : undefined,
                        loops: vsc.on && vsc.loops ? 'Made again as it plays: 6 looper presses, 48 kicks, 2 effect switch presses, all through the sound as it is now.' : '' };
         if (bk.on && t - bk.since >= bk.ms)
@@ -894,7 +896,15 @@ GR.makeDemoRig = (data) =>
     // The stand-ins for a virtual soundcheck and a copy to USB: they only count time.
     const checkPos = (t) => vsc.len > 0 ? (vsc.from + (t - vsc.since) / 1000) % vsc.len : 0;
     const checkSong = (pos) => { let m = 0; vsc.songs.forEach ((x, i) => { if (x.t <= pos + 0.01) m = i; }); return m; };
-    const checkGo = (m, said) => { vsc.from = vsc.songs[m].t; vsc.since = now(); vsc.at = vsc.from; vsc.on = true; vsc.paused = false; vsc.said = said || 'Playing song ' + (m + 1) + ' of ' + vsc.songs.length + ' (' + vsc.songs[m].song + ').'; return ok (vsc.said); };
+    // A move noted while Rec runs (the demo keeps only a count; a control dragged is one move every 0.3 s).
+    const noteMove = (control) =>
+    {
+        if (! vsc.movesPass) { vsc.movesBefore = (vsc.moves || []).slice(); vsc.movesPass = true; }
+        vsc.moves = vsc.moves || [];
+        const last = vsc.moves[vsc.moves.length - 1];
+        if (! (last && last.c === control && now() - last.w < 300)) vsc.moves.push ({ c: control, w: now() });
+    };
+    const checkGo = (m, said) => { vsc.listen = false; vsc.from = vsc.songs[m].b === undefined ? vsc.songs[m].t : vsc.songs[m].b; vsc.since = now(); vsc.at = vsc.from; vsc.on = true; vsc.paused = false; vsc.said = said || 'Playing song ' + (m + 1) + ' of ' + vsc.songs.length + ' (' + vsc.songs[m].song + ').'; return ok (vsc.said); };
     let studio = { on: false, db: -20 };            // Studio: the recording mix on OUT 1 and 2 (never saved)
     let mp = { on: false, said: '', file: '' };       // the master player (28 Dec 2026): a pretend recording, nothing heard
     let vsc = { on: false, name: '', since: 0, len: 0, from: 0, paused: false, at: 0, repeat: false, songs: [] }, usb = { on: false, since: 0, names: [], result: '', ms: 6000 };
@@ -1667,13 +1677,13 @@ GR.makeDemoRig = (data) =>
                 if (! (x.check > 0)) return fail ('This recording has no raw files, so it cannot be played back as a soundcheck.');
                 const len = Math.max (3, Math.round (x.min * 60)), names = st().songs.slice (0, 3).map ((y) => y.name);
                 vsc = { on: true, name: x.name, since: now(), len, loops: c.loops !== false, from: 0, paused: false, at: 0, repeat: false,
-                        songs: names.map ((song, i) => ({ t: Math.round (len * i / names.length), song })), said: '' };
+                        songs: names.map ((song, i) => { const t = Math.round (len * i / names.length); return { t, b: t, lo: t, hi: t + Math.round (len / names.length * 0.3), song }; }), said: '' };
                 return ok ('Playing ' + x.name + ' through the rig. (The demo only pretends: nothing is heard.)');
             }
             case 'check.stop':
                 if (! vsc.on && ! vsc.paused) return fail ('No soundcheck is playing.');
                 if (vsc.rec) { vsc.made = stamp(); st().recordings.list.unshift ({ name: vsc.made, files: 13, min: 0.5, gb: 0.1, kept: false, copied: false, check: 5, pre: true, masters: 0 }); }
-                vsc.on = false; vsc.paused = false; vsc.repeat = false; vsc.rec = false;
+                vsc.on = false; vsc.paused = false; vsc.repeat = false; vsc.rec = false; vsc.movesOn = false;
                 return ok ('Stopped. The sockets hear what is plugged in again.');
             // The soundcheck controls (18 Dec 2026): the same answers as src/SoundcheckDeck.cpp, on a pretend recording.
             case 'check.pause':
@@ -1696,6 +1706,34 @@ GR.makeDemoRig = (data) =>
                 if (! (to >= 0 && to < vsc.songs.length)) return fail ('There is no song ' + (Number (c.n) + 1) + ' in this recording.');
                 return checkGo (to);
             }
+            // A song's start, moved (held between where the song was opened and its first looper press), and the listening cursor.
+            case 'check.startAt':
+            {
+                if (! vsc.on && ! vsc.paused) return fail ('No soundcheck is playing.');
+                if (vsc.rec) return fail ('A recording of this soundcheck is running. Stop it first.');
+                const x = vsc.songs[Number (c.n)];
+                if (! x) return fail ('There is no song ' + (Number (c.n) + 1) + ' in this recording.');
+                const want = c.t === undefined ? x.lo : Number (c.t);
+                x.b = Math.min (x.hi, Math.max (x.lo, want));
+                const said = want > x.hi + 0.05 ? 'The start can not go past this song\'s first looper press.'
+                           : x.b - x.lo < 0.05 ? 'The start is where the song was opened.' : 'The start is ' + (x.b - x.lo).toFixed (1) + ' s after the song was opened.';
+                if (c.play) { checkGo (Number (c.n)); vsc.said = said; }
+                return ok (said);
+            }
+            // Moves remembered between passes of a remix (the demo only counts them: a fader moved while Rec runs is one move).
+            case 'check.moves':
+                if (c.on && ! vsc.on && ! vsc.paused) return fail ('No soundcheck is playing.');
+                if (c.on !== undefined) vsc.movesOn = !! c.on;
+                if ((c.undo || c.clear) && vsc.rec) return fail ('A recording is running. Stop it first.');
+                if (c.undo) { if (! vsc.movesBefore) return fail ('There is no pass to take back.'); vsc.moves = vsc.movesBefore; vsc.movesBefore = null; }
+                else if (c.clear) { vsc.movesBefore = (vsc.moves || []).length ? vsc.moves : null; vsc.moves = []; }
+                return ok ((vsc.moves || []).length + ((vsc.moves || []).length === 1 ? ' move remembered.' : ' moves remembered.'));
+            case 'check.listen':
+                if (! vsc.on && ! vsc.paused) return fail ('No soundcheck is playing.');
+                if (vsc.rec) return fail ('A recording of this soundcheck is running. Stop it first.');
+                vsc.from = Math.min (Math.max (0, vsc.len - 0.5), Math.max (0, Number (c.t) || 0)); vsc.since = now(); vsc.at = vsc.from; vsc.on = true; vsc.paused = false; vsc.listen = true;
+                vsc.said = 'Listening from here with the loops left out. Go back to the song\'s start for the loops.';
+                return ok (vsc.said);
             case 'check.repeat':
                 vsc.repeat = c.on !== false;
                 vsc.said = vsc.repeat ? 'Repeat: this song starts again at its end.' : 'Repeat off: it plays on into the next song.';
@@ -1710,12 +1748,13 @@ GR.makeDemoRig = (data) =>
                 if (c.now)
                 {
                     if (! vsc.on || vsc.rec) return fail ('Play the soundcheck first, then press Rec where the recording should begin.');
+                    if (vsc.listen) return fail ('The loops are left out while listening. Go back to the song\'s start, then press Rec.');
                     const next = (vsc.songs || []).find ((y) => y.t > vsc.at + 0.05);
-                    vsc.rec = true; vsc.recFrom = vsc.at; vsc.recTo = next ? next.t : vsc.len; vsc.made = '';
+                    vsc.rec = true; vsc.movesPass = false; vsc.recFrom = vsc.at; vsc.recTo = next ? next.t : vsc.len; vsc.made = '';
                     return ok ('Recording from here' + (c.stems ? ', with stems' : '') + '. It stops at the end of this song, or press Rec again. (The demo only pretends.)');
                 }
                 const len = Math.max (3, Math.round (x.min * 60)), names = st().songs.slice (0, 3).map ((y) => y.name);
-                const songs = names.map ((song, i) => ({ t: Math.round (len * i / names.length), song }));
+                const songs = names.map ((song, i) => { const t = Math.round (len * i / names.length); return { t, b: t, lo: t, hi: t + Math.round (len / names.length * 0.3), song }; });
                 const n = Number (c.song), one = n >= 0 && n < songs.length;
                 const from = one ? songs[n].t : 0, to = one && n + 1 < songs.length ? songs[n + 1].t : len;
                 vsc = { on: true, name: x.name, since: now(), len, loops: true, from, paused: false, at: from, repeat: false, rec: true, recFrom: from, recTo: to, songs, said: '', made: '' };
@@ -1978,6 +2017,7 @@ GR.makeDemoRig = (data) =>
             {
                 const ch = m.channels[c.c], k = c.key;
                 if (! ch) return fail ('There is no channel with that number.');
+                if (vsc.rec && vsc.on && (['fader', 'mute', 'pan', 'recLevel', 'recPan'].includes (k) || /^fx\d$/.test (k))) noteMove ('ch ' + c.c + ' ' + k);
                 if (k === 'fader') ch.fader = level (c.value); else if (k === 'mute') ch.mute = !! c.value; else if (k === 'pan') ch.pan = num (c.value, -1, 1);
                 else if (k === 'trim') ch.trim = num (c.value, -24, 24);
                 else if (k === 'gain') return fail ('The rig cannot set this interface\'s Gain. Set it on the interface itself and use Trim here.');     // the pretend rig has no control, like every rig but a Scarlett 4th gen on Linux

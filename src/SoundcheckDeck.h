@@ -43,6 +43,9 @@ public:
     /** The name Tom sees for a song noted in a recording (the file holds the song's own name: a built-in layout's
         song reads "Dirty Slap" there but is shown as "General set-up"). Words only: the file and the loading keep the noted name. */
     std::function<juce::String (const juce::String&)> shownName;
+    /** Starts the named recording from a point with the looper left out (its kicks, switches and pedal still made). Not set:
+        the starter without its footwork. */
+    std::function<juce::String (const juce::String& name, double fromSeconds)> listener;
 
     /** Starts a recording from its start (the old Virtual soundcheck button). Forgets any pause. */
     juce::String play (const juce::String& name, const juce::File& folder, bool roundAndRound, bool withLoops);
@@ -57,6 +60,26 @@ public:
     /** Goes to the start of the n-th song (from 0). */
     juce::String jumpTo (int marker);
     void setRepeat (bool on);
+    /** A song's start, moved (Tom, 28 Dec 2026: "scrub the timestamp along and place it right before the song starts ...
+        put up barriers so that it can't be scrubbed past the first looper press"). A song opened in the songbook a minute
+        before it was played starts, in every jump, Repeat and Rec, at the moved start: never before where the song was
+        opened and never after its first looper press (startLimits). Kept in the recording's folder in "Song starts.txt"
+        (lines "<opened at, seconds> = <start, seconds>": on Tom's disk, never rename), so the original time is never lost
+        and "Looper presses.txt" is never touched. */
+    static constexpr const char* startsFile = "Song starts.txt";
+    juce::String setStart (int marker, double seconds);
+    juce::String resetStart (int marker);
+    /** Where song n starts (its moved start, or where it was opened). */
+    double startOf (int marker) const;
+    /** The earliest and latest a song's start may be. */
+    void startLimits (int marker, double& earliest, double& latest) const;
+
+    /** The listening cursor (Tom, 28 Dec 2026: "scrub to the start of each instrument and tweak each instrument
+        individually"): plays from any point with the looper left out (the live inputs, kicks, switches and pedal only),
+        so nothing has to be built again. Any jump to a song's start brings the loops back. Rec is refused meanwhile. */
+    juce::String listenAt (double seconds);
+    bool isListening() const noexcept       { return listening; }
+
     /** The soundcheck goes silent at the end of the song it is in (a soundcheck's Rec from where it is playing). */
     void stopAtSongEnd()                    { armRepeat(); }
 
@@ -67,6 +90,10 @@ public:
     bool isRepeating() const noexcept       { return repeat; }
     /** The recording in the controls' hands (playing or paused), or empty. */
     juce::String name() const               { return current; }
+    /** That recording's folder (none when nothing is in hand). */
+    juce::File recordingFolder() const      { return current.isEmpty() ? juce::File() : folder; }
+    /** Counts every start and jump (a pass of the remembered moves begins at each). */
+    int startCount() const noexcept         { return jumps; }
     /** Where it is (paused: where it was held), in seconds. */
     double positionSeconds() const;
     double lengthSeconds() const noexcept   { return length; }
@@ -80,7 +107,9 @@ public:
 
 private:
     void showNames();
-    juce::String startAt (double seconds);
+    juce::String startAt (double seconds, bool listen = false);
+    void readStarts();
+    void writeStarts() const;
     double endOf (int marker) const;
     void armRepeat();
 
@@ -91,7 +120,8 @@ private:
     juce::File folder;
     LoopReplay::Tape tape;
     std::vector<LoopReplay::Marker> marks;
-    bool round = true, withLoops = true, paused = false, repeat = false;
+    std::vector<double> begins;             // one a marker: its moved start, or under 0 = where it was opened
+    bool round = true, withLoops = true, paused = false, repeat = false, listening = false;
     double pausedAt = 0.0, length = 0.0;
     int repeatMarker = -1, repeats = 0, jumps = 0;
 };

@@ -133,7 +133,8 @@ public:
         Started part way in (startFrames, the soundcheck controls, 18 Dec 2026): the song that was loaded at that point is
         loaded, and every effect switch press and pedal move before it is made at once, in order, so the switches stand
         where they stood there on the night. Looper presses and kicks before it are skipped. */
-    juce::String arm (const juce::File& recordingFolder, double engineRate, juce::int64 passFrames, bool roundAndRound, juce::int64 startFrames = 0);
+    juce::String arm (const juce::File& recordingFolder, double engineRate, juce::int64 passFrames, bool roundAndRound, juce::int64 startFrames = 0,
+                      bool looperOut = false);     // looperOut (the listening cursor, 28 Dec 2026): no looper press is made, the rest is
     /** Nothing more is made again. The loops the soundcheck built are cleared and the switches
         and the pedal go back to where they were before it began. */
     void disarm();

@@ -954,18 +954,50 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
 
                     // Rec from where it is playing (Tom: wait out the chat, press Rec just before the song), and Rec again ends it.
                     const bool notPlaying = ! fine (cmd ("{\"op\":\"check.rec\",\"name\":" + q (recName) + ",\"now\":true}")) && ! fine (cmd ("{\"op\":\"check.recStop\"}"));
-                    const bool fromHere = fine (cmd ("{\"op\":\"check.start\",\"name\":" + q (recName) + "}"))
-                                            && fine (cmd ("{\"op\":\"check.rec\",\"name\":" + q (recName) + ",\"now\":true}")) && (bool) api.live()["check"]["rec"]
-                                            && (bool) api.live()["check"]["on"] && fine (cmd ("{\"op\":\"check.recStop\"}")) && ! (bool) api.live()["check"]["rec"]
-                                            && (bool) api.live()["check"]["on"];
+                    engine.mixMoves().withoutTimer();
+                    const bool noMoves = ! fine (cmd ("{\"op\":\"check.moves\",\"on\":true}"));
+                    bool fromHere = fine (cmd ("{\"op\":\"check.start\",\"name\":" + q (recName) + "}"))
+                                      && fine (cmd ("{\"op\":\"check.rec\",\"name\":" + q (recName) + ",\"now\":true}")) && (bool) api.live()["check"]["rec"]
+                                      && (bool) api.live()["check"]["on"];
+
+                    // A fader moved while Rec runs is remembered (its value before, and the move); Undo takes the pass back.
+                    engine.mixMoves().poll();
+                    const float faderWas = engine.mixer().setup().channel[0].faderDb;
+                    const bool rode = fine (cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"fader\",\"value\":" + juce::String (faderWas - 3.0f) + "}"))
+                                        && (int) api.live()["check"]["moves"]["n"] == 2 && ! fine (cmd ("{\"op\":\"check.moves\",\"undo\":true}"));
+                    fromHere = fromHere && fine (cmd ("{\"op\":\"check.recStop\"}")) && ! (bool) api.live()["check"]["rec"] && (bool) api.live()["check"]["on"];
+                    engine.mixMoves().poll();
+                    const bool movesKept = rode && fine (cmd ("{\"op\":\"check.moves\",\"on\":true}")) && (bool) api.live()["check"]["moves"]["on"]
+                                             && (int) api.live()["check"]["moves"]["undo"] == 2 && fine (cmd ("{\"op\":\"check.moves\",\"undo\":true}"))
+                                             && (int) api.live()["check"]["moves"]["n"] == 0 && fine (cmd ("{\"op\":\"check.moves\",\"clear\":true}")) && noMoves;
+                    cmd ("{\"op\":\"mix.ch\",\"c\":0,\"key\":\"fader\",\"value\":" + juce::String (faderWas) + "}");
                     cmd ("{\"op\":\"check.stop\"}");
                     engine.tick();
                     const auto made = api.live()["check"]["made"].toString();
                     const bool asked = made.isNotEmpty() && made != recName && ! (bool) api.live()["check"]["rec"];
                     const bool gone = fine (cmd ("{\"op\":\"check.discard\"}")) && listNow().size() == before && api.live()["check"]["made"].toString().isEmpty();
-                    check (studio && closed && player && rec && notPlaying && fromHere && asked && gone,
-                           juce::String ("remote: Studio goes on and off with its level, the master player opens a recording, seeks, loops a section and closes (and is refused with nothing open), and a soundcheck's Rec (from its start, or from where it is playing until Rec again) asks Keep or Discard and Discard leaves the list as it was")
-                             + " (" + (studio ? "" : "studio ") + (closed ? "" : "closed ") + (player ? "" : "player ") + (rec ? "" : "rec ") + (notPlaying ? "" : "notPlaying ") + (fromHere ? "" : "fromHere ") + (asked ? "" : "asked ") + (gone ? "" : "gone ") + ")");
+                    check (studio && closed && player && rec && notPlaying && fromHere && movesKept && asked && gone,
+                           juce::String ("remote: Studio goes on and off with its level, the master player opens a recording, seeks, loops a section and closes (and is refused with nothing open), and a soundcheck's Rec (from its start, or from where it is playing until Rec again; a fader moved meanwhile is remembered and Undo takes it back) asks Keep or Discard and Discard leaves the list as it was")
+                             + " (" + (studio ? "" : "studio ") + (closed ? "" : "closed ") + (player ? "" : "player ") + (rec ? "" : "rec ") + (notPlaying ? "" : "notPlaying ") + (fromHere ? "" : "fromHere ") + (movesKept ? "" : "moves ") + (asked ? "" : "asked ") + (gone ? "" : "gone ") + ")");
+
+                    // A song's start and the listening cursor (28 Dec 2026).
+                    const bool idle = ! fine (cmd ("{\"op\":\"check.listen\",\"t\":0.1}")) && ! fine (cmd ("{\"op\":\"check.startAt\",\"n\":0,\"t\":0.1}"));
+                    const bool going = fine (cmd ("{\"op\":\"check.start\",\"name\":" + q (recName) + "}")) && ! (bool) api.live()["check"]["listen"];
+                    const auto songsNow = api.live()["check"]["songs"];
+                    const int songCount = songsNow.isArray() ? songsNow.size() : 0;
+                    const bool noSuchSong = ! fine (cmd ("{\"op\":\"check.startAt\",\"n\":99,\"t\":0.1}"));
+                    const bool startOk = songCount == 0 ? ! fine (cmd ("{\"op\":\"check.startAt\",\"n\":0,\"t\":0.1}"))
+                                                        : (songsNow[0].hasProperty ("b") && songsNow[0].hasProperty ("lo") && songsNow[0].hasProperty ("hi")
+                                                             && fine (cmd ("{\"op\":\"check.startAt\",\"n\":0,\"t\":0.1,\"play\":true}")) && fine (cmd ("{\"op\":\"check.startAt\",\"n\":0}"))
+                                                             && (double) api.live()["check"]["songs"][0]["b"] == (double) api.live()["check"]["songs"][0]["lo"]);
+                    const bool hears = fine (cmd ("{\"op\":\"check.listen\",\"t\":0.1}")) && (bool) api.live()["check"]["listen"] && (bool) api.live()["check"]["on"]
+                                         && ! fine (cmd ("{\"op\":\"check.rec\",\"name\":" + q (recName) + ",\"now\":true}"));
+                    cmd ("{\"op\":\"check.stop\"}");
+                    engine.tick();
+                    const bool over = ! (bool) api.live()["check"]["listen"] && ! (bool) api.live()["check"]["on"];
+                    check (idle && going && noSuchSong && startOk && hears && over,
+                           juce::String ("remote: a song's start is moved and put back by an order (refused for a song that is not there or with nothing playing), and listening from a point is an order too, shown in the live data, with Rec refused while it lasts")
+                             + " (" + (idle ? "" : "idle ") + (going ? "" : "going ") + (noSuchSong ? "" : "noSuchSong ") + (startOk ? "" : "start ") + (hears ? "" : "hears ") + (over ? "" : "over ") + ")");
                 }
 
                 // Gig mode (18 Dec 2026, Tom's yes): set-ups cannot be changed from the screens; playing and mixing work as normal.
@@ -2116,6 +2148,43 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
         sameShape (api.state(), demo["state"], {});
         check (demo["songs"].size() > 0 && demo["songs"].size() == demo["state"]["songs"].size() && missing.isEmpty(),
                "remote demo: the demo's copy of the rig has every part the real state has" + (missing.isEmpty() ? juce::String() : " (missing: " + missing.joinIntoString (", ") + ")"));
+
+        // The master chain on the screens (Tom, 28 Dec 2026: the Remaster picture showed three blocks of thirteen, because the demo's
+        // copy was an older build's). The state names every block of the chain, each with its description, in the order they work
+        // (a whole order: every block once); a changed order is the order the state gives; and the demo holds the very same row.
+        {
+            const auto recNow = [&] { return api.state()["mixer"]["rec"]; };
+            const auto rec = recNow();
+            const auto types = api.state()["types"];
+            bool whole = rec["chain"].isArray() && rec["chain"].size() == numRecBlocks && rec["order"].isArray() && rec["order"].size() == numRecBlocks;
+            juce::StringArray lacking;
+
+            for (int i = 0; i < numRecBlocks && whole; ++i)
+            {
+                const auto type = rec["chain"][i]["type"].toString();
+                if (! types.hasProperty (type)) lacking.add (type);
+                if (! demo["state"]["types"].hasProperty (type)) lacking.add ("demo " + type);
+                whole = (int) rec["order"][i] == recRunOrder[(size_t) i] && demo["state"]["mixer"]["rec"]["chain"][i]["type"].toString() == type;
+                int times = 0;
+                for (int j = 0; j < numRecBlocks; ++j) times += (int) rec["order"][j] == i ? 1 : 0;
+                whole = whole && times == 1;
+            }
+
+            // Tom's own order: the last block first.
+            juce::String moved = "[" + juce::String (recRunOrder[numRecBlocks - 1]);
+            for (int i = 0; i + 1 < numRecBlocks; ++i) moved << "," << recRunOrder[(size_t) i];
+            moved << "]";
+            const bool set = fine (cmd ("{\"op\":\"rec.set\",\"key\":\"order\",\"value\":" + moved + "}"));
+            const auto after = recNow();
+            bool followed = set && after["order"].size() == numRecBlocks && (int) after["order"][0] == recRunOrder[numRecBlocks - 1] && after["chain"].size() == numRecBlocks;
+            for (int i = 0; i + 1 < numRecBlocks && followed; ++i) followed = (int) after["order"][i + 1] == recRunOrder[(size_t) i];
+            juce::String back = "[";
+            for (int i = 0; i < numRecBlocks; ++i) back << (i ? "," : "") << recRunOrder[(size_t) i];
+            cmd ("{\"op\":\"rec.set\",\"key\":\"order\",\"value\":" + back + "]}");
+            check (whole && lacking.isEmpty() && followed,
+                   juce::String ("remote: the screens are told every block of the master chain (") + juce::String (numRecBlocks) + "), each with its description, in the order they work, a changed order is the order they are told, and the demo holds the same row"
+                     + " (" + (whole ? "" : "whole ") + (followed ? "" : "order ") + lacking.joinIntoString (" ") + ")");
+        }
     }
 
     root.deleteRecursively();

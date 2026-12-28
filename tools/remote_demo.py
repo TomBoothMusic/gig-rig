@@ -125,6 +125,22 @@ def top_up(base):
             types[entry["id"]] = seen[entry["id"]]
             described += 1
 
+    # The recording mix's master chain is the app's own fixed row of blocks, not Tom's set-up (28 Dec 2026): when the app's
+    # row is not the demo's (a block added), the demo takes the app's chain and its order whole, with every description.
+    try:
+        rec, real_rec = data["state"]["mixer"]["rec"], real["mixer"]["rec"]
+        if [b["type"] for b in rec["chain"]] != [b["type"] for b in real_rec["chain"]]:
+            for key in ("chain", "order", "orderStd"):
+                if key in real_rec:
+                    rec[key] = real_rec[key]
+            added.append("mixer.rec.chain (the master chain as the app has it)")
+        for b in real_rec["chain"]:
+            if b["type"] in real["types"] and types.get(b["type"]) != real["types"][b["type"]]:
+                types[b["type"]] = real["types"][b["type"]]
+                described += 1
+    except KeyError:
+        pass
+
     # Word lists that are the app's own and not Tom's set-up follow the app (the record points' names).
     try:
         if data["state"]["mixer"]["rec"]["points"] != real["mixer"]["rec"]["points"]:

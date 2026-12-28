@@ -407,6 +407,59 @@ it in the mastering screen.
 **Not built yet:** a fader moved during one pass is not moved again by itself on the next (remembering the moves is planned);
 a stem for each loop and each overdub; raw stems that still play the loops (the looper keeps no dry copy of a loop).
 
+## A song's start, and listening
+
+Built 28 December 2026 (Tom's ask). **Not tried by Tom until he says so.**
+
+A song's time in a recording is the moment the song was opened in the songbook, which is usually a while before the playing
+starts. The **Song start** pop-up moves a song's start to just before the playing, so Play, the back button, Rpt and
+**Rec, This song** all begin there and nothing needs trimming afterwards.
+
+To open it: while a soundcheck plays, press the song's name on the player bar, then **Start** beside a song. In the Remix
+window, **Start** at the top right opens it for the song that is playing.
+
+- The pop-up draws the one song as a wide track. The amber flag is the song's start. Drag it, or press **-5 s**, **-1 s**,
+  **+1 s** or **+5 s**. The song plays from the new start each time, so the start can be heard at once.
+- The flag can not go before the place the song was opened, and it can not go into the hatched part, which begins a quarter of
+  a second before the song's first looper press. A start after a looper press would leave that press out and the loop would
+  never be built.
+- **Put back** makes the start the place the song was opened again. The recording's own files are never changed: moved
+  starts are kept in a small file in the recording's folder, `Song starts.txt`.
+
+**Listen** in the same pop-up is the listening cursor. With Listen picked, a press anywhere on the track plays the recording
+from that point **with the loops left out**: only what was played and sung live at that moment is heard, through the
+effects and mixer as they are now. It is for setting up one instrument at the place it comes in. The player bar says
+**LISTEN · NO LOOPS** while it lasts, and Rec is refused, because a recording without its loops would be wrong. **Back to
+start**, the back button, or a press on a song goes back to the song's start, and the loops are built again from there.
+
+## Moves remembered between passes
+
+Built 28 December 2026 (Tom's ask: "automate the volumes first for the instruments and then go through and do effects on a
+second run"). **Not tried by Tom until he says so.**
+
+While a soundcheck is being recorded again (Rec on the player bar is red), the rig remembers every move of:
+
+- a channel's fader, mute and pan, and its sends to the mixer's effects;
+- a mixer effect's level;
+- the recording mix's own levels and pans (the faders of the Remix window).
+
+Each move is kept with its place in the recording. The next time that recording is recorded again, the same moves are made
+again at the same places, by themselves, and the faders on the screen move with them. So a first pass can ride the
+instruments, and a second pass can ride the effect sends while the first pass's rides play back.
+
+- **A fader touched in a pass belongs to that pass.** Its older moves are replaced from the start of the pass as far as the
+  pass gets. Everything not touched keeps its older moves.
+- **Every pass starts right.** At a start, a jump or Rec, every remembered fader is first put where it stood at that point.
+- The moves are also made while the soundcheck only plays, but **only from the Remix window**. An ordinary soundcheck at a
+  venue never has its faders moved for it.
+- **Moves** at the top of the Remix window shows how many are remembered. **Undo pass** takes back what the last pass
+  noted. **Clear** forgets them all (Undo pass brings them back until the next pass).
+- Moves are remembered whether the new recording is kept or discarded: a pass that went wrong is taken back with Undo pass.
+- They are kept in the recording's folder in `Remix moves.txt`. The recording's own files are never changed.
+
+Not remembered: knobs inside an effect or a processing block (EQ, compressor settings), the pedalboard, and the mastering
+chain. Set those before the pass.
+
 ## Mastering a recording again
 
 Built 28 Dec 2026 (**not tried by Tom until he says so**). Every recording that writes the recording mix now also writes

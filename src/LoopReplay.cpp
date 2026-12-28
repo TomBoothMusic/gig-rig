@@ -507,7 +507,7 @@ bool LoopReplay::loopsBuiltBetween (const Tape& tape, double fromSeconds, double
     return false;
 }
 
-juce::String LoopReplay::arm (const juce::File& folder, double engineRate, juce::int64 passFrames, bool roundAndRound, juce::int64 startFrames)
+juce::String LoopReplay::arm (const juce::File& folder, double engineRate, juce::int64 passFrames, bool roundAndRound, juce::int64 startFrames, bool looperOut)
 {
     poll();         // a recording stopped a moment ago has its last presses written first
     disarm();
@@ -523,8 +523,8 @@ juce::String LoopReplay::arm (const juce::File& folder, double engineRate, juce:
         return status = "Nothing is made again: no audio device is open.";
 
     const int presses = tape.count (What::pedal) + tape.count (What::clearAll);
-    const bool loops = presses > 0 && ! tape.loopsGoing;
-    const juce::String noLoops = tape.loopsGoing ? "No loops: loops were already going when this recording began, so they cannot be built again." : "";
+    const bool loops = presses > 0 && ! tape.loopsGoing && ! looperOut;
+    const juce::String noLoops = looperOut ? "" : tape.loopsGoing ? "No loops: loops were already going when this recording began, so they cannot be built again." : "";
 
     // Picked up where loops were still going on the night, the looper presses up to the next clean moment are left out.
     const auto pressFromTape = pressesFrom (tape, (juce::int64) std::llround ((double) startFrames * tape.rate / engineRate));
@@ -566,7 +566,7 @@ juce::String LoopReplay::arm (const juce::File& folder, double engineRate, juce:
         if (loadSong == nullptr || ! loadSong (firstSong))
             return status = "Nothing is made again: the song \"" + firstSong + "\" this recording was made with is not in the Songs list, and another song is loaded.";
 
-    if (loops)
+    if (loops || looperOut)
         looper.clearAll();
 
     counts = tape;

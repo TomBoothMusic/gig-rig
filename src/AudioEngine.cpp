@@ -275,6 +275,18 @@ AudioEngine::AudioEngine()
     replay.recordedSamples = [this] { return mixCore.recorder().isRecording() ? mixCore.recorder().samplesNow() : (juce::int64) -1; };
     replay.soundcheckPlayed = [this] { return checkCore.playedNow(); };
     deck.folderFor = [] (const juce::String& n) { return Mixer::recordingFolder().getChildFile (n); };
+    deck.listener = [this] (const juce::String& n, double from) { return listenToSoundcheck (n, from); };
+    movesCore.apply = [this] (const juce::String& control, float value) { makeMove (control, value); };
+    movesCore.now = [this]
+    {
+        MixMoves::Now n;
+        n.folder = deck.recordingFolder();
+        n.playing = n.folder != juce::File() && checkCore.isPlaying() && ! deck.isPaused();
+        n.writing = n.playing && checkRecOf.isNotEmpty() && mixCore.recorder().isRecording();
+        n.seconds = checkCore.positionSeconds();
+        n.start = deck.startCount();
+        return n;
+    };
     library.root = [] { return Mixer::recordingFolder(); };
     library.busy = [this] (const juce::String& name) -> juce::String
     {
@@ -1262,6 +1274,9 @@ juce::String AudioEngine::recordSoundcheck (const juce::String& name, bool stems
         if (! checkCore.isPlaying() || deck.name() != name)
             return "Play the soundcheck first, then press Rec where the recording should begin.";
 
+        if (deck.isListening())
+            return "The loops are left out while listening. Go back to the song's start, then press Rec.";
+
         if (const auto error = mixCore.startRecording (Mixer::recordingFolder(), stems); error.isNotEmpty())
             return error;
 
@@ -1317,6 +1332,123 @@ juce::String AudioEngine::recordSoundcheck (const juce::String& name, bool stems
     return {};
 }
 
+namespace
+{
+    struct MoveWords { bool channel = false; int index = -1; juce::String key; int send = -1; };
+
+    MoveWords moveWords (const juce::String& control)
+    {
+        MoveWords w;
+        const auto parts = juce::StringArray::fromTokens (control, " ", "");
+
+        if (parts.size() != 3 || ! parts[1].containsOnly ("0123456789"))
+            return w;
+
+        w.channel = parts[0] == "ch";
+        w.index = (parts[0] == "ch" || parts[0] == "fx") ? parts[1].getIntValue() : -1;
+        w.key = parts[2];
+
+        if (w.channel && w.key.startsWith ("fx") && w.key.length() == 3)
+            w.send = w.key.getLastCharacter() - '0';
+
+        if (w.index >= (w.channel ? numMixChannels : numMixFx) || (w.send >= numMixFx))
+            w.index = -1;
+
+        return w;
+    }
+}
+
+bool AudioEngine::moveValue (const juce::String& control, float& value) const
+{
+    const auto w = moveWords (control);
+
+    if (w.index < 0)
+        return false;
+
+    const auto now = mixCore.setup();
+
+    if (w.channel)
+    {
+        const auto& ch = now.channel[(size_t) w.index];
+
+        if (w.send >= 0)
+        {
+            value = ch.fxDb[(size_t) w.send];
+
+            if (mixCore.hasSongSend (w.index, w.send))
+                for (const auto& s : mixCore.songSends())
+                    if (s.channel == w.index && s.fx == w.send)
+                        value = s.db;
+        }
+        else if (w.key == "fader")      value = ch.faderDb;
+        else if (w.key == "mute")       value = ch.mute ? 1.0f : 0.0f;
+        else if (w.key == "pan")        value = ch.pan;
+        else if (w.key == "recLevel")   value = ch.recDb;
+        else if (w.key == "recPan")     value = ch.recPan;
+        else                            return false;
+
+        return true;
+    }
+
+    const auto& e = now.fx[(size_t) w.index];
+
+    if (w.key == "ret")                 value = e.returnDb;
+    else if (w.key == "recLevel")       value = e.recDb;
+    else                                return false;
+
+    return true;
+}
+
+void AudioEngine::makeMove (const juce::String& control, float value)
+{
+    float was = 0.0f;
+
+    if (! moveValue (control, was) || was == value)
+        return;
+
+    const auto w = moveWords (control);
+    const auto now = mixCore.setup();
+
+    if (w.channel)
+    {
+        auto ch = now.channel[(size_t) w.index];
+
+        if (w.send >= 0)
+        {
+            if (mixCore.hasSongSend (w.index, w.send))
+            {
+                mixCore.setSongSend (w.index, w.send, juce::jlimit (mixOffDb, 10.0f, value));
+                return;
+            }
+
+            ch.fxDb[(size_t) w.send] = juce::jlimit (mixOffDb, 10.0f, value);
+        }
+        else if (w.key == "fader")      ch.faderDb = juce::jlimit (mixOffDb, 10.0f, value);
+        else if (w.key == "mute")       ch.mute = value >= 0.5f;
+        else if (w.key == "pan")        ch.pan = juce::jlimit (-1.0f, 1.0f, value);
+        else if (w.key == "recLevel")   ch.recDb = juce::jlimit (mixOffDb, 12.0f, value);
+        else if (w.key == "recPan")     ch.recPan = juce::jlimit (-1.0f, 1.0f, value);
+
+        mixCore.setChannel (w.index, ch);
+        return;
+    }
+
+    auto e = now.fx[(size_t) w.index];
+
+    if (w.key == "ret")                 e.returnDb = juce::jlimit (mixOffDb, 10.0f, value);
+    else if (w.key == "recLevel")       e.recDb = juce::jlimit (mixOffDb, 12.0f, value);
+
+    mixCore.setFx (w.index, e);
+}
+
+juce::String AudioEngine::listenToSoundcheck (const juce::String& name, double fromSeconds)
+{
+    looperOut = true;
+    const auto error = startSoundcheck (name, false, true, deckOwnThread, fromSeconds);
+    looperOut = false;
+    return error;
+}
+
 juce::String AudioEngine::startSoundcheck (const juce::String& name, bool roundAndRound, bool withLoops, bool ownThread, double fromSeconds)
 {
     if (masterCore.isOpen())
@@ -1339,7 +1471,7 @@ juce::String AudioEngine::startSoundcheck (const juce::String& name, bool roundA
     const auto error = checkCore.start (folder, roundAndRound, ownThread, [&]
     {
         if (withLoops)
-            replay.arm (folder, currentSampleRate, checkCore.passFrames(), roundAndRound, checkCore.startFrames());
+            replay.arm (folder, currentSampleRate, checkCore.passFrames(), roundAndRound, checkCore.startFrames(), looperOut);
         else
             replay.disarm();
     }, fromSeconds);

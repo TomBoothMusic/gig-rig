@@ -2988,3 +2988,42 @@ html.work-full .top, html.work-full .tabs { display: none; }
 .bar-songs { max-height: 62vh; overflow-y: auto; }
 .bar-song { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .bar-song small { font-variant-numeric: tabular-nums; }
+
+/* A song's start and the listening cursor (28 Dec 2026): one song as a big track; the flag is its start, the hatched part is after
+   its first looper press (the start can not go there), the thin line is where it is playing or listening. */
+.bar-song-row { display: flex; gap: 8px; align-items: stretch; }
+.bar-song-row .bar-song { flex: 1 1 auto; }
+.ss-name { font-size: 18px; }
+.ss-gap { flex: 1 1 auto; }
+.ss-track { position: relative; height: 96px; margin: 12px 0 4px; border-radius: 10px; background: #0b0f14; box-shadow: inset 0 0 0 1px #2c343d; touch-action: none; cursor: ew-resize; overflow: hidden; }
+.ss-track.listen { cursor: crosshair; }
+.ss-barrier { position: absolute; top: 0; bottom: 0; right: 0; background: repeating-linear-gradient(135deg, #ffffff10 0 8px, #ffffff04 8px 16px); border-left: 2px dashed #ff6b62; }
+.ss-track.listen .ss-barrier { border-left-color: #ffffff33; }
+.ss-flag { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #f2a93b; }
+.ss-flag b { position: absolute; top: 6px; left: 6px; padding: 2px 8px; border-radius: 6px; background: #f2a93b; color: #1a1000; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ss-track.listen .ss-flag { opacity: .45; }
+.ss-head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; }
+.ss-scale { display: flex; justify-content: space-between; font-size: 13px; color: #9aa3ad; font-variant-numeric: tabular-nums; margin-bottom: 10px; }
+.remix .btn.on, .remaster .btn.on { background: var(--accent, #f2a93b); border-color: var(--accent, #f2a93b); color: var(--accent-ink, #1a1000); }
+
+/* The curve EQ in less height (Tom, 28 Dec 2026): its top row sits beside the page's title, the three knobs are a touch smaller
+   on the board's screen, and in the full-screen Remaster window the chain's list and the page each scroll by themselves, so every
+   block is in reach above the player bar and the graph takes what height is left (never less than it needs to be easy to use). */
+.pane-head .eq-head-up { flex: 1 1 520px; min-width: 0; margin: 0; }
+html.rail .pane-eq .eq-top { zoom: .88; }
+html.rail.has-bar .pane-eq .eq-box { height: clamp(210px, calc(100dvh - 400px), 420px); }
+html.work-full .remaster { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; }
+html.work-full .remaster > * { flex: none; }
+html.work-full .remaster > .chain-page { flex: 1 1 auto; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
+html.work-full .remaster > .chain-page > .rail { position: static; overflow-y: auto; min-height: 0; padding-right: 2px; scrollbar-width: thin; }
+html.work-full .remaster > .chain-page > .rail .rail-item { min-height: 46px; flex: none; }
+html.work-full .remaster > .chain-page > .pane { overflow-y: auto; min-height: 0; }
+html.work-full .remaster .pane-eq .eq-wrap { flex: 1 1 auto; min-height: 0; }
+html.work-full .remaster .pane-eq .eq-box { flex: 1 1 auto; height: auto; min-height: 210px; }
+html.work-full .remaster > .chain-page { grid-template-columns: 132px minmax(0, 1fr); }
+html.work-full .remaster > .chain-page > .rail .rail-item { min-height: 34px; flex-direction: row; justify-content: flex-start; gap: 6px; padding: 3px 8px; margin-bottom: 4px; text-align: left; font-size: 12px; line-height: 1.1; }
+html.work-full .remaster > .chain-page > .rail .rail-item svg { width: 18px; height: 18px; flex: none; }
+html.work-full .remaster > .chain-page > .rail .rail-item:not(:last-child)::after { display: none; }
+html.rail.has-bar .pane.pane-eq { gap: 6px; padding-top: 8px; padding-bottom: 8px; }
+html.rail.has-bar .pane-eq .eq-wrap { gap: 6px; }
+html.rail.has-bar .pane-eq .pane-head { gap: 4px 12px; }

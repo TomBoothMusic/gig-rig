@@ -11,6 +11,7 @@
 #include "GigMode.h"
 #include "Soundcheck.h"
 #include "MasterPlayer.h"
+#include "MixMoves.h"
 #include "SoundcheckDeck.h"
 #include "LoopReplay.h"
 #include "Backup.h"
@@ -360,8 +361,17 @@ public:
     SoundcheckDeck& soundcheckDeck() noexcept       { return deck; }
     /** For the self-test: the soundcheck controls start the soundcheck without its reading thread (the test fills it). */
     void soundcheckDeckWithoutThread() noexcept     { deckOwnThread = false; }
+    /** The listening cursor (SoundcheckDeck::listenAt): the recording from a point, once, with the looper left out. */
+    juce::String listenToSoundcheck (const juce::String& name, double fromSeconds);
     /** The master player (28 Dec 2026; src/MasterPlayer.h, docs/recording.md, "Mastering a recording again"). Message thread. */
     MasterPlayer& masterPlayer() noexcept           { return masterCore; }
+    /** Fader and send moves remembered between passes of a remix (docs/recording.md). */
+    MixMoves& mixMoves() noexcept                   { return movesCore; }
+    /** A control a remix pass may remember, by its words ("ch 3 fader", "ch 3 fx1", "ch 3 mute", "ch 3 pan", "ch 3 recLevel",
+        "ch 3 recPan", "fx 1 ret", "fx 1 recLevel"; channels and effects counted from 0): its value now (false = no such control). */
+    bool moveValue (const juce::String& control, float& value) const;
+    /** Puts it there, as a screen's order would (a send that belongs to the loaded song is changed in the song's copy). */
+    void makeMove (const juce::String& control, float value);
     /** Opens a recording (by its folder's name) in the master player, and puts the recording mix on OUT 1 and 2
         (Mixer::setStudio) while it is open. Returns an error, or empty. */
     juce::String openMaster (const juce::String& recordingName, bool ownThreads = true);
@@ -532,6 +542,8 @@ private:
     juce::String checkRecOf;            // the recording a soundcheck's Rec plays (its new recording stops with it)
     LoopReplay replay { loopCore, fxRack, kickCore };
     bool deckOwnThread = true;          // the self-test drives the soundcheck without its reading thread
+    bool looperOut = false;             // message thread: the soundcheck being started leaves the looper out (the listening cursor)
+    MixMoves movesCore;
     SoundcheckDeck deck { checkCore, [this] (const juce::String& n, bool round, bool loops, double from) { return startSoundcheck (n, round, loops, deckOwnThread, from); } };
     std::array<Looper::Timed, 64> replayPresses {};
     RecordingLibrary library;

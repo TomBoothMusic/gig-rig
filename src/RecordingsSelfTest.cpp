@@ -1,3 +1,5 @@
+#include <map>
+#include "MixMoves.h"
 #include "AudioEngine.h"
 
 #include <limits>
@@ -779,6 +781,186 @@ static void runLoopReplaySelfTest (const Check& check, const juce::File& root)
         check (neverB && cameBack && quietAtEnd && repeating && onToB && ! deck.isPaused() && ! b.engine.soundcheck().isPlaying() && deck.name().isEmpty(),
                juce::String ("soundcheck controls: Repeat plays a song to its end and starts it again, never reaching the next song or a sample of it; Repeat off plays on into the next song; Stop ends it all")
                  + " (" + (neverB ? "" : "reachedB ") + (cameBack ? "" : "noRepeat ") + (quietAtEnd ? "" : "leak ") + (repeating ? "" : "notRepeating ") + (onToB ? "" : "noB ") + ")");
+
+        // A song's start moved to just before the playing, and the listening cursor (28 Dec 2026). A recording with 1.2 s of
+        // talk before its first looper press.
+        {
+            looper.setSong (loopSong ("Song A"));
+            b.source = [] (int s, juce::int64 t) { return s == 5 ? 0.05f * (float) std::sin (twoPi * 220.0 * (double) t / 48000.0) * (float) (1 + (t / 6000) % 4) : 0.0f; };
+            b.run (20);
+            logOf (looper);
+            const auto liveStart = looper.snapshot().now;
+            const auto startError = b.engine.mixer().startRecording (Mixer::recordingFolder());
+            b.run (900);            // talk
+            press (300);            // 900: record
+            press (800);            // 1200: the loop closes; to 2000
+            b.engine.mixer().stopRecording();
+            const auto talk = b.engine.mixer().recorder().folder();
+            const auto liveTalk = logOf (looper);
+            replay.poll();
+            b.source = [] (int, juce::int64) { return 0.0f; };
+            b.run (40);
+
+            const auto firstPress = 900.0 * block / 48000.0;
+            const auto playedTalk = deck.play (talk.getFileName(), talk, false, true);
+            double lo = -1.0, hi = -1.0;
+            deck.startLimits (0, lo, hi);
+            const bool limits = startError.isEmpty() && playedTalk.isEmpty() && lo == 0.0 && std::abs (hi - (firstPress - 0.25)) < 1.0e-6 && deck.startOf (0) == 0.0;
+
+            const auto tooFar = deck.setStart (0, 3.0);
+            const bool barrier = tooFar.isEmpty() && std::abs (deck.startOf (0) - hi) < 1.0e-9 && deck.lastWords().contains ("first looper press");
+            const auto moved = deck.setStart (0, 0.7);
+            const bool kept = moved.isEmpty() && std::abs (deck.startOf (0) - 0.7) < 1.0e-9 && talk.getChildFile (SoundcheckDeck::startsFile).existsAsFile();
+
+            // The song's start is now 0.7 s in: its loops are built on the samples of the night all the same.
+            const auto startFrames = (juce::int64) std::llround (0.7 * 48000.0);
+            logOf (looper);
+            const auto jumped = deck.jumpTo (0);
+            juce::int64 from = -1;
+
+            for (int i = 0; i < 40 && from < 0; ++i)
+            {
+                const auto before = looper.snapshot().now;
+                b.run (1);
+                replay.poll();
+
+                if (b.engine.soundcheck().blockStart() >= 0 && b.engine.soundcheck().blockStart() <= startFrames + block && from < 0)
+                    from = before - (b.engine.soundcheck().blockStart() - startFrames);
+            }
+
+            for (int i = 0; i < 1500; ++i) { b.run (1); if (i % 4 == 0) replay.poll(); }
+            const auto movedLog = logOf (looper);
+            bool same = jumped.isEmpty() && from >= 0 && ! liveTalk.empty() && liveTalk.size() == movedLog.size() && b.engine.soundcheck().startFrames() == startFrames;
+
+            for (size_t i = 0; i < liveTalk.size() && same; ++i)
+                same = liveTalk[i].kind == movedLog[i].kind && liveTalk[i].a == movedLog[i].a && liveTalk[i].when - liveStart - startFrames == movedLog[i].when - from;
+
+            check (limits && barrier && kept && same,
+                   juce::String ("a song's start: it can be moved from where the song was opened up to a quarter of a second before its first looper press and no further, it is kept in the recording's folder, ")
+                     + "and the song then plays from there with its loops built on the same samples as on the night"
+                     + " (" + (limits ? "" : "limits " + juce::String (lo, 3) + " to " + juce::String (hi, 3) + " ") + (barrier ? "" : "barrier ") + (kept ? "" : "kept ")
+                     + (same ? "" : "loops " + juce::String ((int) liveTalk.size()) + "/" + juce::String ((int) movedLog.size()) + " from " + juce::String (from) + " ") + ")");
+
+            // Opened again, the start is still there; Put back takes it away.
+            deck.stop();
+            b.run (4);
+            replay.poll();
+            const auto again = deck.play (talk.getFileName(), talk, false, true);
+            const bool remembered = again.isEmpty() && std::abs (deck.startOf (0) - 0.7) < 1.0e-9 && b.engine.soundcheck().startFrames() == startFrames;
+            const auto back = deck.resetStart (0);
+            const bool putBack = back.isEmpty() && deck.startOf (0) == 0.0 && ! talk.getChildFile (SoundcheckDeck::startsFile).loadFileAsString().containsChar ('=');
+            check (remembered && putBack, juce::String ("a song's start: a recording opened again starts where the start was put, and Put back makes it where the song was opened")
+                                            + " (" + (remembered ? "" : "forgot ") + (putBack ? "" : "notBack ") + ")");
+
+            // Listening from before the presses: they go by and no loop is built; back at the song's start they are.
+            b.run (20);
+            logOf (looper);
+            const auto listen = deck.listenAt (0.3);
+            bool noLoops = true;
+
+            for (int i = 0; i < 1500; ++i)
+            {
+                b.run (1);
+                if (i % 4 == 0) replay.poll();
+
+                for (const auto& tr : looper.snapshot().track)
+                    noLoops = noLoops && tr.state == TrackState::empty;
+            }
+
+            const bool listened = listen.isEmpty() && deck.isListening() && noLoops && logOf (looper).empty() && b.engine.soundcheck().isPlaying()
+                                    && b.engine.soundcheck().startFrames() == (juce::int64) std::llround (0.3 * 48000.0);
+            const auto toStart = deck.jumpTo (0);
+            for (int i = 0; i < 1500; ++i) { b.run (1); if (i % 4 == 0) replay.poll(); }
+            const bool loopsBack = toStart.isEmpty() && ! deck.isListening() && logOf (looper).size() == liveTalk.size();
+            deck.stop();
+            b.run (4);
+            replay.poll();
+            check (listened && loopsBack, juce::String ("listening: a soundcheck can be heard from any point with the looper presses of the night left out (no loop is built), and going back to the song's start builds its loops again")
+                                            + " (" + (listened ? "" : "listened ") + (noLoops ? "" : "loops ") + (loopsBack ? "" : "notBack ") + ")");
+        }
+
+        // Fader and send moves remembered between passes of a remix (28 Dec 2026): a pretend soundcheck and a pretend desk.
+        {
+            const auto dir = root.getChildFile ("Moves recording");
+            dir.createDirectory();
+            MixMoves mv;
+            mv.withoutTimer();
+            MixMoves::Now n;
+            std::map<juce::String, float> desk { { "ch 0 fader", 0.0f }, { "ch 0 fx1", -60.0f } };
+            int applied = 0;
+            mv.now = [&] { return n; };
+            mv.apply = [&] (const juce::String& c, float v) { desk[c] = v; ++applied; };
+            const auto at = [&] (double seconds) { n.seconds = seconds; mv.poll(); };
+            const auto move = [&] (const char* c, float v) { const float was = desk[c]; desk[c] = v; mv.note (c, was, v); };
+            const auto begin = [&] (bool rec, double from) { n.folder = dir; n.playing = true; n.writing = rec; ++n.start; at (from); };
+            const auto end = [&] { n.playing = n.writing = false; mv.poll(); };
+
+            // Not recording: a move is not remembered.
+            begin (false, 0.0);
+            at (0.5);
+            move ("ch 0 fader", -2.0f);
+            end();
+            const bool onlyInRec = mv.count() == 0 && ! dir.getChildFile (MixMoves::fileName).exists();
+            desk["ch 0 fader"] = 0.0f;
+
+            // Pass one: the fader is ridden.
+            begin (true, 0.0);
+            at (1.0);  move ("ch 0 fader", -3.0f);
+            at (2.0);  move ("ch 0 fader", -6.0f);
+            at (3.0);
+            end();
+            const auto one = MixMoves::read (dir);
+            const bool noted = one.size() == 3 && one[0].at == 0.0 && one[0].value == 0.0f && std::abs (one[1].at - 1.0) < 1.0e-6 && one[1].value == -3.0f
+                                 && one[2].value == -6.0f && one[2].control == "ch 0 fader" && applied == 0;
+
+            // Pass two: only the send is touched; the fader starts where pass one started and makes its ride again.
+            begin (true, 0.0);
+            const bool fromTheTop = desk["ch 0 fader"] == 0.0f;
+            at (1.01);
+            const bool first = desk["ch 0 fader"] == -3.0f;
+            move ("ch 0 fx1", -10.0f);
+            at (2.5);
+            const bool second = desk["ch 0 fader"] == -6.0f;
+            end();
+            const bool both = fromTheTop && first && second && mv.count() == 5 && MixMoves::read (dir).size() == 5;
+
+            // An ordinary soundcheck never has its faders moved; the Remix window's asks for it, and a jump lands right.
+            desk["ch 0 fader"] = 4.0f;
+            const int before = applied;
+            begin (false, 0.0);
+            at (2.5);
+            end();
+            const bool leftAlone = applied == before && desk["ch 0 fader"] == 4.0f;
+            begin (false, 0.0);
+            mv.setOn (true);
+            begin (false, 1.5);       // a jump to the middle
+            const bool landed = desk["ch 0 fader"] == -3.0f && desk["ch 0 fx1"] == -10.0f;
+            at (2.2);
+            const bool playedOn = desk["ch 0 fader"] == -6.0f;
+            end();
+
+            // Pass three: the fader is touched, so its older moves are replaced as the pass goes by them; the send's stay.
+            begin (true, 0.0);
+            at (0.5);  move ("ch 0 fader", -1.0f);
+            at (2.5);
+            const bool mine = desk["ch 0 fader"] == -1.0f && desk["ch 0 fx1"] == -10.0f;
+            end();
+            const int afterThree = mv.count();
+            const bool replaced = mine && afterThree == 4;
+            const bool undone = mv.undo().isEmpty() && mv.count() == 5 && MixMoves::read (dir).size() == 5 && mv.undo().isNotEmpty();
+            const bool cleared = mv.clear().isEmpty() && mv.count() == 0 && ! dir.getChildFile (MixMoves::fileName).exists() && mv.undo().isEmpty() && mv.count() == 5;
+
+            // No soundcheck in hand: nothing is asked for and the switch is off again.
+            n.folder = juce::File();
+            mv.poll();
+            const bool closed = ! mv.isOn() && mv.count() == 0;
+
+            check (onlyInRec && noted && both && leftAlone && landed && playedOn && replaced && undone && cleared && closed,
+                   juce::String ("remix moves: a fader or send moved while a soundcheck is recorded again is remembered with its place, kept in the recording's folder and made again on the next pass ")
+                     + "(from where it stood at the pass's start); a control touched in a pass replaces its older moves; an ordinary soundcheck moves nothing; a jump lands on the right values; Undo and Clear work"
+                     + " (" + (onlyInRec ? "" : "onlyInRec ") + (noted ? "" : "noted " + juce::String ((int) one.size()) + " ") + (both ? "" : "both ") + (leftAlone ? "" : "leftAlone ")
+                     + (landed ? "" : "landed ") + (playedOn ? "" : "playedOn ") + (replaced ? "" : "replaced " + juce::String (afterThree) + (mine ? " " : " notMine ")) + (undone ? "" : "undone ") + (cleared ? "" : "cleared ") + (closed ? "" : "closed ") + ")");
+        }
         Mixer::recordingFolderOverride = root.getChildFile ("Recordings");
     }
 }
