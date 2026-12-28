@@ -449,6 +449,12 @@ against a real unit.
 effect slots, under Mod. Owed: Tom's ears on real speakers (he liked it on his phone, and the face). The pedal chorus left the mixer's list on his word
 the same day (registry word "Kept": still loads, still told `send`). The footswitch pictures' store is full again (1536 of 3072 shapes).
 
+**28 Dec 2026: the four compressors, made as the originals** (`docs/effects.md`, "The four compressors against their originals"; `docs/mixer.md`,
+"The compressors, made as the originals"). `mixcomp` is the 1970s VCA unit on its new **Auto** switch and the compressor of before on Manual, **and every
+set-up saved before the switch reads as Manual** (`conform` in `src/Mixer.cpp`: never take that out, it is what keeps Tom's mixes sounding as they did);
+`buscomp` is worked out from the desk unit's circuit (its Auto pairs the two resistors the other way round from the drawing: the guide says why). Owed: Tom's
+ears on all four, his answer on switching his acts' channel compressors to Auto, and whether the Wing's "auto" he remembers is the Auto release.
+
 **28 Dec 2026: the steel plate reverb** (`steelplate`, `docs/effects.md`, "The steel plate reverb") is the mixer's plate now; the first plate is "Kept". Owed: Tom's
 ears (plates A and C are set either side of the measured B by judgement), whether his saved acts' vocal plate should move over to it, and a live needle for its meter.
 Its footswitch picture is the 61st (1606 of the controller's 3072 shapes).
