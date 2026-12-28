@@ -726,7 +726,7 @@ void runMixerSelfTest (const Check& check)
         // hears the hall reverb and the studio delay different on its two sides; an output that is one signal plays exactly what
         // it played with Width at 0, to the last sample; the two sides of the stereo output together are still the mono effect.
         // Since 27 Dec 2026 the plate, room and the three older delays have Width too; the spring stays mono.
-        const std::vector<const char*> wideTypes { "hall", "studiodelay", "plate", "room", "digitaldelay", "tapedelay", "analogdelay", "chorus" };
+        const std::vector<const char*> wideTypes { "hall", "studiodelay", "plate", "room", "digitaldelay", "tapedelay", "analogdelay", "chorus", "spatialchorus" };
         {
             juce::StringArray wrong;
             juce::String said;
@@ -1354,7 +1354,7 @@ void runMixerSelfTest (const Check& check)
                                        && sprung.setup().fx[0].effect.slots[0].param ("reverb", 0.0f) == 7.0f;
             check (wrong == 0 && reverbs >= 3 && delays >= 4 && reverbs + delays + mods + kept == (int) mixerFxChoices().size() && reverbsFirst && mixerFxGroup ("klon").isEmpty()
                      && has ("plate") && has ("room") && has ("hall") && has ("digitaldelay") && has ("tapedelay") && has ("analogdelay") && has ("studiodelay")
-                     && has ("chorus") && mixerFxGroup ("chorus") == "Mod" && has ("spring") && mixerFxGroup ("spring") == "Kept" && springLoads,
+                     && has ("chorus") && mixerFxGroup ("chorus") == "Mod" && has ("spatialchorus") && mixerFxGroup ("spatialchorus") == "Mod" && has ("spring") && mixerFxGroup ("spring") == "Kept" && springLoads,
                    "effect slots: a slot is offered every studio reverb and delay on the effects list and nothing else (" + juce::String (reverbs) + " reverbs, " + juce::String (delays)
                    + " delays), each known by the word on its own line of the effects list; the spring reverb is not offered, and an act saved with it in a slot still loads with it");
 

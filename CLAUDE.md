@@ -583,6 +583,12 @@ colour (Color, Coils), Decay that can never run away. **Pan is the side signal: 
 **`deluxedelay`**, the late-1970s analog delay pedal with chorus and vibrato (`src/effects/deluxedelay/`): **chains only, no mixer word on its registry line.**
 **A reset may run on the sound thread** (`Chain::resetEach`): the standard checks time every effect's reset (under 30% of a block), so `onReset` never clears megabytes (`delayproc` keeps `silentBefore` instead).
 `GIGRIG_EFFECT=<id>` with `GIGRIG_SELFTEST_ONLY=effects` runs one effect's checks alone.
+**The spatial chorus** (28 Dec 2026, Tom's ask: a rack chorus for the mixer's slots; `docs/effects.md`, "The spatial chorus"; **not heard by Tom until he says so**):
+effect `spatialchorus` (`src/effects/spatialchorus/`), the studio rack chorus of 1979 with four mode buttons and no knobs, built from the unit's service notes: two
+delays swept opposite ways (the table of sweeps and the output mix's resistor sums are held by its checks), each inside its noise reducer. Under **Mod** in the slots'
+Type list; **every "Mod" effect answers the mixer's text word `send`** (`Mixer.cpp` sets it by the word). The face is the unit's own (keys, level lamps; `modeButtons`,
+`levelColumn` in `remote/gear.js`), Mix and Width on the strip. **No maker's name or model number in the repository.** Ids `mode`, `mix`, `width`: never rename; modes
+only add at the end (3+4 was left out). **The footswitch pictures' store is full** (1536 of 3072 shapes): a new picture needs older ones thinned.
 **The saturator** (28 Dec 2026, Tom: one effect with many kinds of saturation, not one copied box; `docs/effects.md`, "The saturator"; **not heard by Tom until he says so**):
 effect `sat` (`src/effects/sat/`), up to three bands (`bands`, `xlo`, `xhi`), each with a Type (Tape, Tube, Trans, Solid, Diode, Master, Fold: **only add at the end**) and three
 flavours, Drive, Tone, Low Cut + Thump, High Cut + Steep, Dyn, Mix, Out; Punish, Auto, Output for the unit. **It took `tape`'s place on every output** (`outTape` is its slot;

@@ -360,7 +360,7 @@ p.foot(65, 86, 13)
 
 p = picture("analogdelay", 130, 130, "Analog delay: dark green, four black knobs, blue lamp, metal switch")
 p.box(0, 0, 130, 130, 10, 0x1f5a35)
-for k in range(24):     # its sparkle
+for k in range(0, 22, 2):     # its sparkle (every other fleck since 28 Dec 2026: room in the controller's store for the spatial chorus)
     p.circle(12 + (k * 37) % 106, 60 + (k * 23) % 60, 1.1, 0x5fae7a, a=140)
 for i, ang in enumerate((-50, -10, 20, 50)):
     p.knob(22 + i * 29, 28, 10.5, BLACK, ang)
@@ -527,8 +527,8 @@ p.rect(27, 13, 28, 8, 1, 0xff3b30, when=LIT)
 p.rect(27, 13, 28, 8, 1, 0x5a1612, when=UNLIT)
 for i, ang in enumerate((-20, 30, -30, 10)):
     p.knob(78 + i * 24, 22, 8.5, 0xc9ccd1, ang)
-for i, at in enumerate((0.6, 0.3, 0.5, 0.4, 0.7, 0.45)):
-    x = 80 + i * 14
+for i, at in enumerate((0.6, 0.3, 0.5, 0.7)):       # four faders, not six, since 28 Dec 2026: room in the controller's store
+    x = 82 + i * 22
     p.line(x, 42, x, 72, 1.3, 0x5d6066)
     p.rect(x - 4, 42 + 24 * at, 8, 6, 1.5, 0xf2f2ee)
 p.lamp(41, 60, 3)
@@ -662,6 +662,19 @@ for i, ang in enumerate((-40, 0, -70, 20, -120)):
     p.knob(20 + i * 32.5, 28, 9.5, BLACK, ang)
 p.lamp(150, 66, 3.0)
 p.foot(40, 92, 12)
+
+p = picture("spatialchorus", 190, 80, "Spatial chorus: a black studio unit with dark handles, five long keys (orange, three ivory, one grey) and a tall red level window")
+p.rect(0, 0, 190, 80, 4, OUTLINE)
+p.rect(2, 2, 186, 76, 2, 0x101012)
+p.rect(5, 12, 9, 56, 2, 0x2a2b2f)
+p.rect(176, 12, 9, 56, 2, 0x2a2b2f)
+for i, c in enumerate((0xee5a26, 0xf1ead8, 0xf1ead8, 0xf1ead8, 0xc9c7c0)):
+    p.rect(26 + i * 19, 24, 18, 15, 1.5, c)
+p.lamp(46, 54, 2.2)
+p.rect(131, 10, 1.4, 60, 0, 0xe9e8e2)
+p.rect(141, 14, 8, 52, 1, 0x5a0d11)
+p.rect(142.5, 32, 5, 32.5, 1, 0xff3a25, when=LIT)
+p.rect(159, 10, 1.4, 60, 0, 0xe9e8e2)
 
 def main():
     ids = [p.id for p in PICTURES]

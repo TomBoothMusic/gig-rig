@@ -340,6 +340,9 @@ left (a ping-pong), further apart the higher Width is.
   send its two voices go one to each side. There the mixer tells it, with the text word `send` that is
   never saved, to pass its input whole, so the send is its voices alone; in a chain Width changes nothing
   that is heard and its dry share is as before.
+  **The spatial chorus** (28 Dec 2026, Tom's ask: a rack chorus for the slots; `docs/effects.md`, "The spatial
+  chorus") is the second choice under **Mod**: a studio rack unit, stereo by nature, with its own four mode
+  buttons. Every effect under Mod answers the word `send` (the mixer sets it by the heading, not by the effect).
 
 For a developer: chains stay mono. A stereo effect puts the sum of its sides through the chain as
 always and keeps half their difference as a **side signal** (`fx::Effect::side`, `useSide`,
