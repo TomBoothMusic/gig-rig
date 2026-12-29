@@ -3063,3 +3063,8 @@ html.work-full .remaster > .chain-page > .rail .rail-item:not(:last-child)::afte
 html.rail.has-bar .pane.pane-eq { gap: 6px; padding-top: 8px; padding-bottom: 8px; }
 html.rail.has-bar .pane-eq .eq-wrap { gap: 6px; }
 html.rail.has-bar .pane-eq .pane-head { gap: 4px 12px; }
+
+/* The Record screen's groups (29 Dec 2026): a soft tint of the group's colour, its heading in that colour. */
+.card.rec-group { border-color: color-mix(in srgb, var(--chain) 45%, var(--line)); background: linear-gradient(180deg, color-mix(in srgb, var(--chain) 10%, var(--panel)), var(--panel) 70%); }
+.card.rec-group > h2 { color: var(--chain); }
+.rec-filelist summary { cursor: pointer; color: var(--dim, #9aa4b2); padding: 4px 0; }

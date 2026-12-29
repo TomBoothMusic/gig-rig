@@ -344,7 +344,7 @@ GR.makeDemoRig = (data) =>
         tunerChannels();
         // The demo has no drive, so it pretends three recordings are on the rig and a USB stick is plugged in.
         rig.state.recordings = { free: 212, drives: [{ name: 'USB STICK', free: 58 }], list: [
-            { name: '2026-11-27 20-04-12', files: 13, min: 47.5, gb: 4.4, kept: false, copied: false, check: 5, pre: true, masters: 0 },
+            { name: '2026-11-27 20-04-12', files: 13, min: 47.5, gb: 4.4, kept: false, copied: false, check: 5, pre: true, masters: 0, tuned: 0 },
             { name: '2026-11-21 19-31-40', files: 12, min: 132.0, gb: 10.8, kept: false, copied: true, check: 5, pre: false, masters: 0 },
             { name: '2026-11-20 16-02-05', files: 7, min: 6.2, gb: 0.3, kept: true, copied: true, check: 5, pre: false, masters: 0 }] };
         vsc = { on: false, name: '', since: 0, len: 0, from: 0, paused: false, at: 0, repeat: false, songs: [] };
@@ -1135,9 +1135,9 @@ GR.makeDemoRig = (data) =>
             case 'tune.close': tv.open = false; tv.p = false; tvTouch(); return ok();
             case 'tune.song':  if (! (c.i >= 0 && c.i < tvSongs.length)) return fail ('There is no such song.'); Object.assign (tv, { song: c.i, p: false, from: 0, la: 0, lb: 0, settled: now() + 1500 }); tvTouch(); return ok();
             case 'tune.find':  set.key = [7, 2, 9][tv.song]; set.scale = 0; set.ref = 3; tvTouch(); return ok();
-            case 'tune.keep':  tv.keep[tv.song] = true; if (! tv.has) { tv.has = true; tv.use = 'tuned'; } tvTouch(); return ok();
+            case 'tune.keep':  tv.keep[tv.song] = true; if (! tv.has) { tv.has = true; tv.use = 'tuned'; } { const x = st().recordings.list.find ((y) => y.name === tv.rec); if (x) x.tuned = tv.use === 'tuned' ? 1 : 0; } tvTouch(); return ok();
             case 'tune.back':  tv.keep[tv.song] = false; tvTouch(); return ok();
-            case 'tune.use':   if (! tv.has) return fail ('Nothing has been kept yet, so there is no tuned file to play.'); tv.use = c.tuned ? 'tuned' : 'raw'; tvTouch(); return ok();
+            case 'tune.use':   if (! tv.has) return fail ('Nothing has been kept yet, so there is no tuned file to play.'); tv.use = c.tuned ? 'tuned' : 'raw'; { const x = st().recordings.list.find ((y) => y.name === tv.rec); if (x) x.tuned = tv.use === 'tuned' ? 1 : 0; } tvTouch(); return ok();
             case 'tune.play':  Object.assign (tv, { p: true, from: Math.max (0, Number (c.from) || 0), since: now() }); return ok();
             case 'tune.stop':  Object.assign (tv, { from: tvPos(), p: false }); return ok();
             case 'tune.orig':  tv.orig = !! c.on; return ok();
