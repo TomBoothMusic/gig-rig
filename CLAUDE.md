@@ -81,7 +81,7 @@ Real audio and MIDI are proven only on Tom's hardware.
   PipeWire masked so the app opens the interface directly through ALSA.
 - Builds: `~/gigrig/builds/<tag>/GigRig`, the one in use at `~/gigrig/current`.
   Launcher `~/.local/bin/gigrig` (restarts after a crash). Logs: `~/gigrig/logs/`.
-- App data: `~/.config/GigRig/` (`audio-settings.txt`, `audio-tuning.txt`, `loop-timing-2.txt`, `driver-delay.txt`, `kick-pad.txt`, `effects-rack.txt`, `mixer.txt`, `remote.txt`, `break-music.txt`, `bluetooth.txt`, `input-patch.txt`, `expression-pedal.txt`, `tuner.txt`, `switch-screens.txt`, `page-turner.txt`, `recovery.txt`, `board-check.txt`, `health-log.txt`, `clock.txt`, `brightness.txt`, `spare-drive.txt`, and the folder `Recovery`: see "Crash recovery").
+- App data: `~/.config/GigRig/` (`audio-settings.txt`, `audio-tuning.txt`, `loop-timing-2.txt`, `driver-delay.txt`, `kick-pad.txt`, `effects-rack.txt`, `mixer.txt`, `remote.txt`, `break-music.txt`, `bluetooth.txt`, `input-patch.txt`, `expression-pedal.txt`, `tuner.txt`, `switch-screens.txt`, `page-turner.txt`, `recovery.txt`, `board-check.txt`, `health-log.txt`, `clock.txt`, `brightness.txt`, `spare-drive.txt`, `rig-busy.txt` (the Drive upload's "not now"), and the folder `Recovery`: see "Crash recovery").
   Tom's presets, songs and mixer set-ups: `~/Documents/GigRig/`. Moving them from the laptop: `docs/linux-setup.md`, B4.
 - **The Scarlett 18i16** (11 Dec 2026, first night on the W1): **only a CQ by its name is a CQ** (`deviceIsCQ`; `returnToOutput (r, outs, cq)`: return N on output N on any other interface, whatever its output count). On ALSA an interface that refuses every channel it names is opened with fewer (`AudioEngine::fewerChannels`; the Scarlett names 20 / 18, has 16 / 14 at 96 kHz), and the report says so ("Channels:"). The tests can be run from afar: orders `audio.open`, `audio.latency`, `audio.glitch`, `audio.tests` (`RemoteApi::doAudio`, `docs/remote.md`), so Claude on the rig can run them with nobody at the window.
 - **The Scarlett's inputs** (12 Dec 2026, Tom: "I'll be using the Scarlett from now on"; `docs/linux-setup.md`, "The Scarlett's inputs"): **no saved file
@@ -129,6 +129,13 @@ Real audio and MIDI are proven only on Tom's hardware.
   (`RemoteServer::isThisComputer`). `remote/sw.js` (registered only over https, never on the board) fetches every page file from the rig first and
   keeps a copy only to open the **demo** with an amber DEMO bar when the rig can not be reached (Tom: show friends; it reopens the real rig by
   itself). A new script in `remote/index.html` goes in `sw.js`'s `FILES` too (a check). In plain Chrome a touch asks for full screen.
+- **Finished recordings to Google Drive** (Tom, 29 Dec 2026: "once I'm on my own Wi-Fi", masters and client copies only; `docs/drive-upload.md`;
+  **not set up or tried on the W1 until Tom says so**): `linux/drive-upload.sh setup` (once, at the rig's screen: rclone, Google's sign-in with the
+  `drive.file` scope, notes the home Wi-Fi, a systemd user timer every ten minutes). **Its five rules are at the top of the script: never weaken them**
+  (never delete or sync; only on the noted home Wi-Fi and never on the hotspot; never while the app's `rig-busy.txt` says anything but `none`, or is
+  over three minutes old while the app runs; only `Master *.wav` and files named in `Client copies.txt`; nothing secret in a file the app reads; CI:
+  `linux/drive-upload-test.sh`). The app writes `rig-busy.txt` (`src/DriveUpload.*`, only from `MainComponent`, never a self-test's engine) and reads
+  the script's `state.txt` for the report's "DRIVE UPLOAD:" line. Words on Tom's disk: never rename, only add.
 - **Looking live** (Tom's idea, 9 Dec 2026): a Claude session on the rig itself runs `linux/spike-look.sh` (looks only; `--deep` with sudo adds the kernel's stall detector and a trace) while the app plays. The brief, what may be tried live and each way back: `docs/health-warning.md`, "Looking live on the rig computer". One change at a time; nothing is a fix until it is in a script or the app, through a pull request.
 - **The board's screen** (the Newhaven 10.1 inch, 1024 x 600, mounted turned round; 15 Dec 2026): `linux/board-screen.sh --on-start`
   turns its picture and touch upside down (`xrandr`, `xinput map-to-output`, again at each log-in and plug-in), opens the page only on
@@ -368,6 +375,10 @@ never rename, only add.
 **The Record screen by job** (Tom, 29 Dec 2026; `docs/recording.md`, "The Record screen, by job"): front page Tonight / After the gig (Files is its own page),
 a recording's page Play it back / Make a new mix (1 Tune vocal, 2 Remix, 3 Remaster) / Look after it; the recording mix's row is the "master chain" on every page;
 channels and effects are drawn in their mixer colours (`channelColour`, `fxColour`). Only buttons moved: the same orders.
+**4 Client copy** (Tom, 29 Dec 2026; `docs/recording.md`, "The client copy"; not tried by Tom): `src/ClientCopy.*` makes a master into
+"<song> - <date>.mp3" (320 kbps, `lame` or `ffmpeg` through `launch::run` at nice 19 on its own thread; neither there, a 16-bit WAV) in the
+same recording's folder; **the master is never written to** (a check). Order `recs.client`, live `client`, state `masterList`; the file
+`Client copies.txt` (lines `<copy> = <master>`) and the master's name ending `(a to b s)` are read: never rename.
 
 **The master chain** (Tom, 28 Dec 2026; `docs/recording.md`, "The master chain"; **not heard by Tom until he says so**): the recording mix
 runs `src/MasterChain.*`, one row of effects on BOTH sides at once (linked; before, a mono chain a side), in `recRunOrder` (`src/Mixer.h`,

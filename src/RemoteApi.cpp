@@ -1911,6 +1911,19 @@ juce::var RemoteApi::state()
             o->setProperty ("check", i.soundcheckSockets);
             o->setProperty ("pre", MasterPlayer::preMasterIn (i.folder).existsAsFile());     // it can be mastered again
             o->setProperty ("masters", MasterPlayer::mastersIn (i.folder).size());
+
+            // Each master by its file's name, newest last, with the client copy made from it (names only, never a path).
+            juce::Array<juce::var> ml;
+
+            for (const auto& m : MasterPlayer::mastersIn (i.folder))
+            {
+                auto* mo = obj();
+                mo->setProperty ("file", m.getFileName());
+                mo->setProperty ("client", ClientCopy::madeFrom (i.folder, m.getFileName()));
+                ml.add (juce::var (mo));
+            }
+
+            o->setProperty ("masterList", ml);
             // How many of its raw vocals the soundcheck plays tuned (29 Dec 2026: the list says where Tom got to with it).
             int tuned = 0;
             if (i.soundcheckSockets > 0 && VocalTuning::listFile (i.folder).existsAsFile())
@@ -2466,6 +2479,17 @@ juce::var RemoteApi::live()
         po->setProperty ("result", p.result);
         po->setProperty ("failed", p.failed);
         l->setProperty ("copy", juce::var (po));
+
+        // The client copy being made (29 Dec 2026, docs/recording.md "The client copy").
+        const auto cp = engine.clientCopy().progress();
+        auto* cco = obj();
+        cco->setProperty ("on", cp.running);
+        cco->setProperty ("done", tidy (cp.done));
+        cco->setProperty ("now", cp.now);
+        cco->setProperty ("result", cp.result);
+        cco->setProperty ("file", cp.file);
+        cco->setProperty ("failed", cp.failed);
+        l->setProperty ("client", juce::var (cco));
     }
 
     // ---- the break music, and the knob that works it and the venue presets ----
@@ -3643,6 +3667,16 @@ juce::String RemoteApi::doRecordings (const juce::String& op, const juce::var& c
     }
 
     if (op == "recs.keep")      return lib.setKept (name, (bool) c.getProperty ("on", true));
+
+    // The client copy (29 Dec 2026): a master as an MP3 named by song and date, in the same recording's folder.
+    if (op == "recs.client")
+    {
+        if (const auto error = engine.makeClientCopy (name, c.getProperty ("file", {}).toString()); error.isNotEmpty())
+            return error;
+
+        answer = engine.clientCopy().progress().now + ". It takes a minute or two.";
+        return {};
+    }
 
     if (op == "recs.delete")
     {

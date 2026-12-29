@@ -130,6 +130,8 @@ RUNTIME_PACKAGES=(
     alsa-utils xvfb xauth gh git curl ca-certificates pciutils usbutils
     # The board screen's loading picture (linux/board-cover.py; without it the cover is plain black)
     python3-pil
+    # The client copy of a master, as an MP3 (src/ClientCopy.h; without it the copy is a 16-bit WAV)
+    lame
     # Realtime interrupt priorities for the sound and USB hardware
     rtirq-init
 )

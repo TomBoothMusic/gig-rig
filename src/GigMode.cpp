@@ -30,7 +30,7 @@ bool GigMode::changesSetUp (const juce::String& op, const juce::var& c)
         // the studio work of 28 Dec 2026 (bug check): writing or deleting a master, a soundcheck's new recording, a tuned vocal,
         // and the two windows that put a recording in place of the live main mix on OUT 1 and 2 (the master player, Tune vocal's
         // player), so a stray tap at a gig can never swap the room's sound for a recording
-        "master.open", "master.rec", "master.discard", "check.rec", "check.discard", "tune.play", "tune.keep", "tune.back", "tune.use",
+        "master.open", "master.rec", "master.discard", "check.rec", "check.discard", "tune.play", "tune.keep", "tune.back", "tune.use", "recs.client",
     };
 
     if (op.startsWith ("audio."))       // the interface, its rate and buffer, its tests

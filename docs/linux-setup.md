@@ -612,7 +612,7 @@ Run `~/gig-rig-code/linux/rig-check.sh --save` first: it saves its output in
 
 | What | Where | Mode |
 | --- | --- | --- |
-| Packages: the app's libraries (the same list CI builds with), alsa-utils, xvfb, xauth, gh, git, rtirq-init; with `--build` also cmake, ninja, build-essential | apt | both |
+| Packages: the app's libraries (the same list CI builds with), alsa-utils, xvfb, xauth, gh, git, rtirq-init, python3-pil, lame (the client copy's MP3 maker); with `--build` also cmake, ninja, build-essential | apt | both |
 | Realtime rights: `@audio rtprio 95, memlock unlimited, nice -19`; user added to `audio` | `/etc/security/limits.d/95-gigrig-audio.conf` | both |
 | `vm.swappiness=10` | `/etc/sysctl.d/90-gigrig.conf` | both |
 | CPU governor `performance`, EPP `performance`, USB autosuspend off, all USB `power/control=on`, and the AMD graphics core never powered off (`amdgpu_gfxoff` = 0, the cure for the W1's DSP spikes; the word it leaves is in `/run/gigrig-tune/gfxoff`), and the cores' deepest sleep not used (every cpuidle state slower than 100 us to wake gets `disable` = 1, since 18 Dec 2026; word in `/run/gigrig-tune/deepsleep`), at every boot | `/usr/local/sbin/gigrig-tune`, `gigrig-tune.service`, `/etc/udev/rules.d/90-gigrig-usb-awake.rules` | both |
