@@ -180,10 +180,13 @@ function pickFile (root, page, back)
     {
         if (! r || ! r.ok) { box.replaceChildren (h ('p', { class: 'hint', text: (r && r.error) || 'Could not list the files.' })); return; }
         const list = r.answer || [];
-        box.replaceChildren (...(list.length ? list.map ((f) =>
+        // Each vocal in the colour of the mixer channel on its socket (Tom, 29 Dec 2026: the Record screen follows the mixer's colours).
+        const chOn = (sock) => ((GR.state.mixer || {}).channels || []).find ((ch) => ch.on && ! ch.linked && ! ch.iem && ch.socket === sock);
+        const hue = (el, sock) => { const ch = chOn (sock); if (ch && GR.channelColour) { el.classList.add ('hue'); el.style.setProperty ('--chain', GR.channelColour (ch)); } return el; };
+        box.replaceChildren (...(list.length ? list.map ((f) => hue (
             h ('button', { class: 'choice go', onclick: () => GR.send ({ op: 'tune.open', name: page.name, file: f.file }).then ((x) => { if (x && x.ok) { page.file = f.file; GR.render(); } }) },
                 h ('b', { text: f.file.replace (/ \(raw for soundcheck\)/, '').replace (/\.wav$/i, '') }),
-                h ('small', { text: GR.inName ? GR.inName (f.socket - 1) + (f.tuned ? ' · tuned copy in use' : '') : 'Socket ' + f.socket + (f.tuned ? ' · tuned copy in use' : '') })))
+                h ('small', { text: (chOn (f.socket) ? chOn (f.socket).name + ' \u00b7 ' : '') + (GR.inName ? GR.inName (f.socket) : 'In ' + f.socket) + (f.tuned ? ' \u00b7 tuned copy in use' : '') })), f.socket))
             : [h ('p', { class: 'hint', text: 'This recording has no raw files.' })]));
     });
 }

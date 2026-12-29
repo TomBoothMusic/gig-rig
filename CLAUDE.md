@@ -365,6 +365,10 @@ off `Mixer::recordWithoutMixing` still records the sockets. Screen: `src/Recordi
 `reclevel`/`recpan` keys and the `[recording]` sections are saved in act files on Tom's disk:
 never rename, only add.
 
+**The Record screen by job** (Tom, 29 Dec 2026; `docs/recording.md`, "The Record screen, by job"): front page Tonight / After the gig (Files is its own page),
+a recording's page Play it back / Make a new mix (1 Tune vocal, 2 Remix, 3 Remaster) / Look after it; the recording mix's row is the "master chain" on every page;
+channels and effects are drawn in their mixer colours (`channelColour`, `fxColour`). Only buttons moved: the same orders.
+
 **The master chain** (Tom, 28 Dec 2026; `docs/recording.md`, "The master chain"; **not heard by Tom until he says so**): the recording mix
 runs `src/MasterChain.*`, one row of effects on BOTH sides at once (linked; before, a mono chain a side), in `recRunOrder` (`src/Mixer.h`,
 the one place to change the STANDARD order; Tom's; an act may hold its own, `MixRecordSetup::order`, key `order=`, `rec.set` key `order`, page **Order**; a change dips the rec mix 20 ms, `MasterChain::setOrder`): curve EQ, `mseq` (mid-side EQ), two `cleancomp` (Comp 1 quick, Comp 2 slower, his mix bus),

@@ -246,7 +246,7 @@ heard as it would be live.
 
 1. Open the **Recordings** tab (on the phone: **Record**, then **Recordings**).
 2. Click a recording. Its line says how many sockets it can play, or "no raw files".
-3. Click **Play as a soundcheck** (on the phone: **Virtual soundcheck**). Click it again to stop.
+3. Click **Play as a soundcheck** (on the phone: **Soundcheck**, under **Play it back**). Click it again to stop.
 
 What to know:
 
@@ -544,7 +544,7 @@ Built 28 Dec 2026 (**not tried by Tom until he says so**). Every recording that 
 and limiter). It costs about 1 GB an hour at 48 kHz. Because it is a plain stereo file with nothing to rebuild, it can be
 played from any point, which the soundcheck (with its loops made again) can not.
 
-Record, Recordings, a recording, **Master again** opens that file in the **master player** (`src/MasterPlayer.*`) and the
+Record, Recordings, a recording, **Remaster** (once called Master again) opens that file in the **master player** (`src/MasterPlayer.*`) and the
 **Remaster window**: the whole screen, one stereo file, the meters (VU, peak, LUFS), the mastering chain's blocks in their
 working order, its Order and its Level, **Spk** (the studio monitors' level) and **OUT 1+2**. There is no Balance and no Pan
 there (Tom: those belong to the live recording mix, not to a finished file). **Exit** closes the player. It stands
@@ -606,6 +606,28 @@ The tuning goes into a copy beside the raw file (`<raw name> tuned.wav`, exactly
 never written, and the virtual soundcheck plays the copy in that socket once **Use: Tuned** is on, so every loop of
 the voice is built again from it. The whole guide: `docs/vocal-tune.md`. The recording's `Tuned vocals.txt` holds
 the settings; its words are on Tom's disk.
+
+## The Record screen, by job
+
+Tidied 29 December 2026 (Tom: "I've already lost track of everything that I've built"; he said yes to every part of the
+review page). **Not tried by Tom until he says so.** Only buttons moved and words changed: every button gives the order it
+gave before, and nothing is heard differently.
+
+- **The front page** has the Record button, then two groups in fixed colours. **Tonight: what is recorded** (red):
+  **Channels** (each channel's Rec point), **Rec mix** (the client's stereo mix: Balance, Pan, the master chain) and
+  **Files** (which files a recording writes, and the list of them; until that day the four switches and the list were on
+  the front page). **After the gig** (amber): **Recordings**.
+- **A recording's page** has three groups. **Play it back** (red): **Soundcheck** (was Virtual soundcheck) with its
+  **Footwork** switch (was Replay footwork) beside it. **Make a new mix** (amber), in the order the work is done:
+  **1 Tune vocal**, **2 Remix**, **3 Remaster** (was Master again). **Look after it** (grey): **Keep**, **Copy to USB**,
+  **Delete**. The page's own **Stems** switch has gone: it is in Rec's pop-up, where it does its job.
+- **One name for the chain:** the recording mix's row of effects is the **master chain** on every page; the Remix
+  window's button to it says **Chain** (was Master).
+- **The list** says what has been done to each recording: "vocal tuned" (a tuned copy is in use, state key `tuned`) and
+  "2 masters".
+- **Colours follow the mixer:** every channel on the Record screen (Channels, Balance, Pan, the Remix faders, and the vocals
+  to pick from in Tune vocal) is drawn in its mixer channel's colour, and every effect in its slot's colour, so a colour
+  changed on the Mixer screen changes here too.
 
 ## Not built yet
 
