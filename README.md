@@ -692,6 +692,7 @@ New effects, each its own box that can go anywhere in any chain:
 | **Response file** | The measured copy: plays back the tone of a tone-only pedal captured on the Amp capture tab (your BodyRez at your setting). A straight wire until you choose a file. | Response file, Mix, Level |
 | **Channel EQ** | Mixer-style EQ: low cut, high cut, low and high shelves, two sweepable mids. For the finger-style boost and EQ, and for the voice. | Low cut, High cut, Low, High, Low-mid at, Low-mid, High-mid at, High-mid, Mid width, Level |
 | **Uni-Vibe** | The swirling, throbbing sound for Lightning Crashes. | Speed, Intensity, Mode (Chorus or Vibrato), Level |
+| **Photocell vibe (circuit)** | The same 1969 unit built from its circuit: the lamp, the four light cells and the stages as measured. Play it against the Uni-Vibe above and pick. | Volume, Intensity, Chorus or Vibrato, Speed |
 | **Flanger** | Jet-plane sweep (BF-2 style), for the vocal in Come As You Are. | Speed, Depth, Manual, Resonance, Mix |
 | **Vocal harmony** | Sings a second voice with yours, in the song's key. Your own voice passes through untouched. First version: see Part D. | Key, Voice, Harmony level |
 | **Plate reverb** | Bright, smooth studio plate for the voice. | Reverb, Decay, Pre-delay, Tone, Low cut |

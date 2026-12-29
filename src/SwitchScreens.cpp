@@ -38,7 +38,7 @@ namespace
         { "hall", pedalRack, 0x1d2a44 }, { "studiodelay", pedalRack, 0x2b2d31 }, { "classicverb", pedalRack, 0xd9d4c6 }, { "dyndelay", pedalRack, 0x131416 }, { "tapeecho", pedalRack, 0x2f6a35 }, { "delayproc", pedalRack, 0x101216 }, { "drumecho", pedalRack, 0xc9a24a }, { "tubedelay", pedalRack, 0x3c4a5a }, { "spatialchorus", pedalRack, 0x0e0e10 }, { "deluxedelay", pedalStomp, 0xb9bcc0 },
         { "amp", pedalAmp, 0x20201f },
         { "wah", pedalRocker, 0x1b1b1d }, { "whammy", pedalRocker, 0xb3202a }, { "volume", pedalRocker, 0x5a6068 },
-        { "flanger", pedalStomp, 0x7d4bc2 }, { "chorus", pedalStomp, 0x5db6e8 }, { "vibrato", pedalStomp, 0x2aa39a }, { "univibe", pedalStomp, 0x3b3f46 },
+        { "flanger", pedalStomp, 0x7d4bc2 }, { "chorus", pedalStomp, 0x5db6e8 }, { "vibrato", pedalStomp, 0x2aa39a }, { "univibe", pedalStomp, 0x3b3f46 }, { "lampvibe", pedalStomp, 0x3b3f46 },
         { "tremolo", pedalStomp, 0xd98a2b }, { "analogdelay", pedalStomp, 0x2d6b4f }, { "tapedelay", pedalStomp, 0xd8cfb8 }, { "digitaldelay", pedalStomp, 0xdfe6ec },
         { "spring", pedalStomp, 0xa8875a },
     };

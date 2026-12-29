@@ -23,6 +23,10 @@ maker's name and model number still never go in the repository (`Gear names.txt`
 squeezed onto the copy's panel. It sits as a plain knob on a dark strip under the face (`add` in a `FACES` entry,
 `remote/gear.js`), so the face stays the original's own and the strip shows at a glance what is ours.
 
+**The photocell vibe from its circuit** (`lampvibe`, 29 Dec 2026; `docs/effects.md`, "The photocell vibe, from the circuit")
+has the unit's own **Volume** and **Intensity** (both 0 to 10, as its knobs are marked), its **Chorus / Vibrato** switch
+and **Speed** (the unit's foot pedal, shown in Hz, 0.5 to 7.6). Nothing of ours is on it.
+
 **The two studio equalisers** (28 Dec 2026; `docs/effects.md`, "The two studio equalisers") keep their panels' own words:
 
 | On the face | Means |

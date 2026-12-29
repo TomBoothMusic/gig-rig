@@ -531,7 +531,7 @@ gear each needs. **New this week, none tried:** `board-look`, `fx-bank-2`, `rec-
   acoustic Trim of +18 dB (old values kept; Tom asked whether it was meant). **The act loaded now may hold unsaved changes
   of his: never reload or save it without asking.**
 - **`Gear names.txt` on the W1** carries the real names for the screens (never in the repository): each new effect needs
-  its line there (`classicverb`, `steelplate`, `programeq`, `consoleeq`, the six delays, `spatialchorus` were added;
+  its line there (`classicverb`, `steelplate`, `programeq`, `consoleeq`, the six delays, `spatialchorus` were added; `lampvibe`, 29 Dec 2026, still needs its line;
   the old `plate` and `room` lines are emptied). Keep a copy of the file before changing it.
 - **The app now locks about 4.2 GB** (the looper's memory doubled for stereo loops; 9.3 GB of 15.3 free, no swap). A
   feature that wants much more memory must say so first.

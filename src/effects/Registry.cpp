@@ -41,6 +41,7 @@
 #include "deluxedelay/DeluxeDelay.h"
 #include "spatialchorus/SpatialChorus.h"
 #include "univibe/UniVibe.h"
+#include "lampvibe/LampVibe.h"
 #include "bluesdriver/BluesDriver.h"
 #include "boost/CleanBoost.h"
 #include "comp/Comp1176.h"
@@ -91,6 +92,7 @@ void springChecks (const Check&);
 void modulationChecks (const std::string& id, const Check&);
 void reverbChecks (const std::string& id, const Check&);
 void sweepChecks (const std::string& id, const Check&);
+void lampVibeChecks (const Check&);
 void channelEqChecks (const Check&);
 void bodyChecks (const Check&);
 void responseChecks (const Check&);
@@ -150,6 +152,8 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<Flanger>(); }, [] (const Check& c) { sweepChecks ("flanger", c); } },
         { "univibe",      "Uni-Vibe",              "Modulation", "The swirling, throbbing phase sound of a Uni-Vibe (rotary-speaker style), with its lopsided lamp pulse. Chorus or Vibrato.",
           [] { return std::make_unique<UniVibe>(); }, [] (const Check& c) { sweepChecks ("univibe", c); } },
+        { "lampvibe",     "Photocell vibe (circuit)", "Modulation", "The 1969 photocell vibe built from its circuit: a lamp that heats fast and cools slowly, four light cells that each move differently, and the unit's own Volume, Intensity, Chorus or Vibrato and foot pedal Speed.",
+          [] { return std::make_unique<LampVibe>(); }, lampVibeChecks },
         { "peq",          "Channel EQ",            "Utility", "Mixer-style EQ: low cut, high cut, low and high shelves and two sweepable mid bands. For the acoustic's boost-and-EQ sounds and the voice.",
           [] { return std::make_unique<ChannelEq>(); }, channelEqChecks },
         { "body",         "Acoustic body",         "Acoustic", "Makes a pickup sound more like the guitar's wooden body and less like a quack (BodyRez style): one Body knob and a phase flip for feedback.",
