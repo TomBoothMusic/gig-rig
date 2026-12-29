@@ -261,6 +261,8 @@ target_sources(GigRig PRIVATE
     src/effects/chorus/Chorus.cpp
     src/effects/flanger/Flanger.cpp
     src/effects/univibe/UniVibe.cpp
+    src/effects/lampvibe/LampVibe.cpp
+    src/effects/lampvibe/LampVibeChecks.cpp
     src/effects/plate/PlateReverb.cpp
     src/effects/room/RoomReverb.cpp
     src/effects/hall/HallReverb.cpp

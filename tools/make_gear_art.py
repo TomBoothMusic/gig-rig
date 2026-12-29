@@ -749,6 +749,15 @@ p.rect(136, 11, 50, 34, 3, 0x8d8a7e)
 p.rect(139, 14, 44, 28, 2, 0xf6e7b8, when=LIT)
 p.rect(139, 14, 44, 28, 2, 0x8f8566, when=UNLIT)
 p.line(161, 43, 150, 20, 1.6, 0x111111)
+p = picture("lampvibe", 130, 118, "Photocell vibe (circuit): the same black box, two chicken-head knobs, metal switch")
+p.box(0, 0, 130, 118, 9, 0x151619)
+p.rect(7, 7, 116, 104, 6, 0x6c7178, a=90)
+p.rect(9, 9, 112, 100, 5, 0x151619)
+p.knob(38, 38, 14, 0x0e0e0f, -45, chicken=True, pointer=0xf2f2f2)
+p.knob(92, 38, 14, 0x0e0e0f, 35, chicken=True, pointer=0xf2f2f2)
+p.lamp(65, 20, 3.4)
+p.foot(65, 86, 13)
+
 
 def main():
     ids = [p.id for p in PICTURES]

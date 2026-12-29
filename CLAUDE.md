@@ -706,6 +706,14 @@ and the amp's face follows the capture it plays (`faceOf` in `remote/gear.js`: c
 `amp: <words in the capture's name> = Name | sub | maker | look` in Tom's `Gear names.txt` (`GearNames.h`, field `look`). **No maker's
 or model's name in the repository, not even in a match**: the words to match live in Tom's file only.
 
+**The photocell vibe, from the circuit** (29 Dec 2026, Tom: the first vibe was made without real research; `docs/effects.md`, "The photocell vibe,
+from the circuit"; **not heard by Tom until he says so**): effect `lampvibe` (`src/effects/lampvibe/`), the 1969 unit from a conference paper's
+measurements of an original and the well-known technology article: four stages that are not all-pass (measured gains, the blocking capacitor), a
+tungsten filament that heats fast and cools slowly, four cells each with its own measured resistances, quick to fall and slow to recover
+(`lampvibe::Works`, plain sums the checks work by themselves). Controls are the unit's own: `volume`, `intensity`, `mode`, `speed`. **The old
+`univibe` is untouched and both are offered until Tom picks.** The constants at the top of `LampVibe.h` say which are measured and which are ours;
+the checks hold the model to the measured ones. No maker's name or model number in its files. Ids: never rename.
+
 **Checks every effect must pass (in the self-test, so CI enforces them)**
 
 - No crash and no NaN or infinity on silence, full-scale noise, a sine sweep,

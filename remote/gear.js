@@ -1210,6 +1210,10 @@ const FACES =
                add: [K ('mix', 'M', 'Mix')] },
     univibe: { kind: 'stomp', cls: 'f-vibe', knob: 'chicken', title: 'Vibe', foot: 'none', m: { k: 'box', n: ['level', 'intensity'] },
                lay: [[TITLE], [K ('level', 'M', 'Volume'), K ('mode', 'S', '', { w: 'bat', ends: ['Chorus', 'Vibrato'] }), K ('intensity', 'M', 'Intensity'), K ('speed', 'M', 'Speed'), PWR ('bat')]] },
+    // The photocell vibe from its circuit: the same black box; Volume and Intensity are the unit's two knobs, the switch
+    // its Chorus / Vibrato, and Speed (on the real one a foot pedal on a lead) sits beside them.
+    lampvibe: { kind: 'stomp', cls: 'f-vibe', knob: 'chicken', title: 'Vibe', foot: 'none', m: { k: 'box', n: ['volume', 'intensity'] },
+                lay: [[TITLE], [K ('volume', 'M', 'Volume'), K ('mode', 'S', '', { w: 'bat', ends: ['Chorus', 'Vibrato'] }), K ('intensity', 'M', 'Intensity'), K ('speed', 'M', 'Speed'), PWR ('bat')]] },
     // ---- time
     analogdelay: { kind: 'stomp', cls: 'f-carbon', knob: 'black', title: 'analog delay', sub: 'deluxe', foot: 'metal', lamp: 'blue', wide: true, under: true, m: { k: 'box', n: ['mix', 'feedback', 'time', 'tone', 'mod'] },
                    lay: [[K ('mix', 'L', 'Mix'), K ('feedback', 'L', 'Regen'), K ('time', 'L', 'Delay'), K ('tone', 'L', 'Tone'), K ('mod', 'L', 'Mod'), K ('width', 'M', 'Width')]] },
