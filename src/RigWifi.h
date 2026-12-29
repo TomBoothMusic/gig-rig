@@ -73,6 +73,40 @@ namespace rigwifi
         a 4-hour test that comes back by itself), false = "Back to home Wi-Fi" now (app-home). Both are set going as the
         script's own job and answer at once. Empty when set going, else why not. */
     juce::String switchHere (bool hotspot);
+
+    //==========================================================================
+    /** Internet from the phone (29 Dec 2026, Tom: "just stick to phone usb tethering"; docs/rig-wifi.md, "Internet from
+        the phone"). The rig's one Wi-Fi radio is the tablet's hotspot at a gig, so for the songbook's Ultimate Guitar search
+        the phone goes on a USB lead into the board's USB socket with USB tethering on. linux/phone-internet.sh keeps it
+        the LAST way out, so the home Wi-Fi always wins at home. This only READS what the computer already says about its
+        network links (/sys/class/net and /proc/net/route, anyone may read them): no program run, nothing changed. */
+    struct PhoneLink
+    {
+        juce::String name;                  // the computer's name for the link ("usb0", "enx...")
+        juce::String driver;                // rndis_host, cdc_ncm, cdc_ether or ipheth
+    };
+
+    struct PhoneReading
+    {
+        bool setUp = false;                 // linux/phone-internet.sh setup has been run
+        bool plugged = false;               // a phone is plugged in with USB tethering on
+        bool carries = false;               // the internet goes through the phone now
+        bool clash = false;                 // the phone's addresses overlap the rig's Wi-Fi (the tablet could lose the rig)
+        health::Level level = health::info;
+        juce::String text;                  // in a sentence; empty with no phone (no health line)
+    };
+
+    /** True for the drivers a phone's USB tethering shows up with (the script's own list). */
+    bool isPhoneDriver (const juce::String& driver);
+
+    /** links: the phone links plugged in now. routeTable: the text of /proc/net/route. */
+    PhoneReading readPhone (const juce::Array<PhoneLink>& links, const juce::String& routeTable, bool setUp);
+
+    /** The same from this computer (Linux only; elsewhere nothing). */
+    PhoneReading readPhoneHere();
+
+    /** The report's line ("PHONE INTERNET:", never rename). */
+    juce::String phoneReportText (const PhoneReading&);
 }
 
 } // namespace gigrig

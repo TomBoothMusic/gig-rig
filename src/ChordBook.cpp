@@ -2086,8 +2086,8 @@ void ChordBook::fetchPage (const juce::String& address, std::function<void (cons
         juce::String error;
 
         if (! ran.started)              error = "this computer has no curl program to fetch web pages with.";
-        else if (! ran.finished)        error = "the site did not answer in time. Is the rig on the home Wi-Fi?";
-        else if (ran.exitCode != 0)     error = "the page could not be fetched (is the rig on the home Wi-Fi?). " + ran.said.trim().substring (0, 160);
+        else if (! ran.finished)        error = "the site did not answer in time. Is the rig on the home Wi-Fi, or the phone plugged in with USB tethering on?";
+        else if (ran.exitCode != 0)     error = "the page could not be fetched (is the rig on the home Wi-Fi, or the phone plugged in with USB tethering on?). " + ran.said.trim().substring (0, 160);
 
         juce::MessageManager::callAsync ([token, done, page = ran.said, error]
         {

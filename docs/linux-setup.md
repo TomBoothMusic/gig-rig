@@ -657,6 +657,10 @@ itself), `/etc/gigrig-wifi/wifi.conf`, `/usr/local/sbin/gigrig-wifi` (a copy of 
 `/etc/NetworkManager/dnsmasq-shared.d/gigrig-wifi.conf`, Avahi, qrencode and iw installed; with `--host` only, the computer's
 name (the old one kept for `remove`). It never changes or deletes a Wi-Fi set-up it did not make.
 
+`linux/phone-internet.sh setup` (optional, never run by `install.sh` or `update.sh`; `remove` undoes it; `docs/rig-wifi.md`,
+"Internet from the phone"): one file, `/etc/NetworkManager/conf.d/90-gigrig-phone.conf` (a phone on USB tethering is the last way
+to the internet, route metric 700), and snap's `refresh.metered=hold` (the old value kept in `/etc/gigrig-phone/`).
+
 `linux/claude-remote.sh on` (optional, never run by `install.sh` or `update.sh`; `off` undoes both): a copy of the script at
 `~/.local/bin/gigrig-claude-remote` and the autostart entry `~/.config/autostart/gigrig-claude-remote.desktop`, which opens a
 Terminal that runs `claude remote-control` in `~/gig-rig-code` and starts it again whenever it stops (10 s, longer when it stops at

@@ -133,6 +133,9 @@ jobs:
       - name: The rig's own Wi-Fi never drops the home Wi-Fi for its hotspot, and a test always comes back
         run: linux/rig-wifi-test.sh
 
+      - name: The phone's internet is always the rig's last choice, and touches no Wi-Fi set-up
+        run: linux/phone-internet-test.sh
+
       - name: The Drive upload sends only finished masters and client copies, only at home, only when the rig is free, and never deletes
         run: linux/drive-upload-test.sh
 

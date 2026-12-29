@@ -124,6 +124,10 @@ namespace health
         if (in.wifi.isNotEmpty())
             add ("wifi", in.wifiLevel, "Wi-Fi", in.wifi);
 
+        // Internet from the phone (docs/rig-wifi.md, "Internet from the phone"): only while a phone is plugged in.
+        if (in.phone.isNotEmpty())
+            add ("phone", in.phoneLevel, "Phone", in.phone);
+
         if (in.locked)
             add ("lock", info, "Lock", "Locked. ENC 1 + ENC 6, 2 s, unlocks.");
 

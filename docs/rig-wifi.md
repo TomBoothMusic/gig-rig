@@ -134,6 +134,47 @@ There is no aerial extension yet (the final box hides the aerials behind the bla
 hotspot, walk the room with the page open, moving a fader now and then. Note where it gets slow or drops. Watch the
 **DSP** chip while you do it: Wi-Fi work must not disturb the sound. The run sheet has the step.
 
+## Internet from the phone (USB tethering, for song requests)
+
+Built 29 Dec 2026 (Tom: "just stick to phone usb tethering", for searching Ultimate Guitar when someone asks for a song at a
+gig). **Not tried with Tom's phone until he says so.**
+
+At a gig the rig's one Wi-Fi radio is busy being the tablet's hotspot, so the internet comes in by the phone's charging lead
+instead. The tablet stays on the rig's own Wi-Fi: if the phone drops out or leaves the room you only lose the song search,
+never the mixer. Only the rig needs the internet: it fetches the song itself, the tablet only shows it.
+
+**Once, at the rig's own screen** (a Terminal, the computer's password when it asks):
+
+    sudo ~/gig-rig-code/linux/phone-internet.sh setup
+
+That makes the phone the rig's **last** choice for the internet, so at home the home Wi-Fi always wins even with the phone
+plugged in (Claude's connection, updates and the Drive upload never run over your phone's data), and snaps never update over
+it. `sudo ~/gig-rig-code/linux/phone-internet.sh remove` is the way back.
+
+**At a gig** (Samsung Galaxy):
+
+1. Plug the phone into the board's **USB** socket (the middle one on the left wall; on the W1 alone, any USB socket) with a
+   lead that carries data, not a charge-only lead.
+2. On the phone: **Settings**, **Connections**, **Mobile Hotspot and Tethering**, switch on **USB tethering**. (The phone
+   forgets this each time it is unplugged.)
+3. The Rig screen's health list gets a **Phone** line. Green, **Phone internet on (usb0): song searches use the phone's
+   data**, means Book, **Add songs**, **Search** works.
+4. Unplug the phone when you are done; it charges a little from the rig meanwhile.
+
+**One phone, one job on its USB socket.** The phone cannot film with the rig's mix from the **USB OUT** socket and give the
+rig its internet at the same time: filming makes the phone the boss of its USB socket (it powers the little USB sound board),
+tethering makes the rig the boss. Film on one phone and tether the other, or tether only while you search.
+
+What the screens say (a **Phone** line only while a phone is plugged in, and a `PHONE INTERNET:` line in the report):
+
+- green: the phone carries the internet (at a gig).
+- plain: **Phone plugged in; the internet goes through the Wi-Fi (the phone waits)** (at home).
+- amber, **no internet from it yet**: tethering is on but the phone gave no address yet (or its own mobile data is off).
+- amber, **the phone's addresses clash with the rig's Wi-Fi**: the phone happened to pick the same kind of address as the
+  rig's hotspot (which takes the home address), so the tablet could lose the rig. Switch USB tethering off and on again and
+  the phone picks another.
+- amber, **It won over the Wi-Fi**: the set-up above was never run on this computer.
+
 ## For Claude
 
 - **The rules** are at the top of `linux/rig-wifi.sh`. The rig computer is reached by Claude over the home Wi-Fi: never
@@ -154,6 +195,15 @@ hotspot, walk the room with the page open, moving a fader now and then. Note whe
   in `RemoteApi::command`, answered only when `RemoteServer` marks the request `_here` (from 127.x, `isThisComputer`; the
   page's own `_here` is overwritten). **Never answer them for another address, never keep the password, never put it in
   the state, the report or a log** (checks, parts `remote` and `spare`).
+- **Internet from the phone** (29 Dec 2026). `linux/phone-internet.sh` (rules at its top; CI `linux/phone-internet-test.sh`)
+  writes only `/etc/NetworkManager/conf.d/90-gigrig-phone.conf` (a `[connection-gigrig-phone]` section matching the drivers
+  `rndis_host`, `cdc_ncm`, `cdc_ether`, `ipheth`, route metric 700 against Wi-Fi's 600) and `snap set system refresh.metered=hold`
+  (the old value kept in `/etc/gigrig-phone/` for `remove`); it only ever runs `nmcli general reload conf`. NetworkManager's own
+  automatic wired set-up does the joining. The app (`rigwifi::readPhone`, `readPhoneHere`) reads `/sys/class/net/*/device/driver`
+  and `/proc/net/route`: health line id `phone`, report `PHONE INTERNET:` (never rename). `linux/drive-upload.sh` also refuses
+  unless `ip route get` goes out of the Wi-Fi device. **Never let the phone win over the home Wi-Fi** (Claude's way in, and the
+  Drive upload's rule 2). Android picks its tethering addresses afresh among many: a clash with the hotspot's subnet is shown,
+  not cured. Not proven: Tom's S21 Ultra on the W1 (RNDIS or NCM), the W1's USB socket powering it, the clash ever happening.
 - **The chip.** The W1 has a MediaTek MT7922 (driver `mt7921e`). It can be an access point on Ubuntu 24.04. Whether it
   can be a hotspot and stay on the home Wi-Fi at once (same channel only) is not relied on; `status` prints what the
   chip says ("valid interface combinations").

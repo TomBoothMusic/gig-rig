@@ -495,6 +495,59 @@ void runSpareDriveSelfTest (const std::function<void (bool, const juce::String&)
         dir.deleteRecursively();
     }
 
+    // ---- internet from the phone (29 Dec 2026, docs/rig-wifi.md "Internet from the phone"): read truthfully from the
+    //      computer's own route table, no line without a phone, amber when its addresses clash with the rig's Wi-Fi ----
+    {
+        const juce::String head = "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n";
+        // The home Wi-Fi 192.168.1.0/24 (hex is the computer's own byte order), and a phone on 192.168.202.0/24.
+        const juce::String wifiRoutes = "wlp1s0\t00000000\t0101A8C0\t0003\t0\t0\t600\t00000000\t0\t0\t0\n"
+                                        "wlp1s0\t0001A8C0\t00000000\t0001\t0\t0\t600\t00FFFFFF\t0\t0\t0\n";
+        const juce::String phoneRoutes = "usb0\t00000000\t01CAA8C0\t0003\t0\t0\t700\t00000000\t0\t0\t0\n"
+                                         "usb0\t00CAA8C0\t00000000\t0001\t0\t0\t700\t00FFFFFF\t0\t0\t0\n";
+        juce::Array<rigwifi::PhoneLink> phone;
+        phone.add ({ "usb0", "rndis_host" });
+
+        auto ph = rigwifi::readPhone ({}, head + wifiRoutes, true);
+        check (! ph.plugged && ph.text.isEmpty() && rigwifi::phoneReportText (ph).contains ("no phone plugged in"),
+               "phone internet: no phone, nothing said (no health line)");
+
+        ph = rigwifi::readPhone (phone, head + wifiRoutes + phoneRoutes, true);
+        check (ph.plugged && ! ph.carries && ! ph.clash && ph.level == health::info && ph.text.contains ("through the Wi-Fi"),
+               "phone internet: at home the Wi-Fi carries the internet and the phone waits: " + ph.text);
+
+        ph = rigwifi::readPhone (phone, head + "wlp1s0\t0001A8C0\t00000000\t0001\t0\t0\t600\t00FFFFFF\t0\t0\t0\n" + phoneRoutes, true);
+        check (ph.carries && ph.level == health::good && ph.text.contains ("song searches"),
+               "phone internet: on the hotspot the phone carries the internet: " + ph.text);
+
+        ph = rigwifi::readPhone (phone, head + wifiRoutes.replace ("\t600\t00000000", "\t800\t00000000") + phoneRoutes, false);
+        check (ph.carries && ph.level == health::check && ph.text.contains ("phone-internet.sh setup")
+               && rigwifi::phoneReportText (ph).contains ("Not set up"),
+               "phone internet: not set up and winning over the Wi-Fi is amber, with the cure: " + ph.text);
+
+        ph = rigwifi::readPhone (phone, head + "wlp1s0\t0001A8C0\t00000000\t0001\t0\t0\t600\t00FFFFFF\t0\t0\t0\n"
+                                           "usb0\t00000000\t0101A8C0\t0003\t0\t0\t700\t00000000\t0\t0\t0\n"
+                                           "usb0\t0001A8C0\t00000000\t0001\t0\t0\t700\t00FFFFFF\t0\t0\t0\n", true);
+        check (ph.clash && ph.level == health::check, "phone internet: the phone on the rig's own addresses is amber: " + ph.text);
+
+        ph = rigwifi::readPhone (phone, head + wifiRoutes, true);
+        check (ph.plugged && ph.level == health::check && ph.text.contains ("no internet from it yet"),
+               "phone internet: a phone with no address yet is amber: " + ph.text);
+
+        check (rigwifi::isPhoneDriver ("rndis_host") && rigwifi::isPhoneDriver ("cdc_ncm") && rigwifi::isPhoneDriver ("ipheth")
+               && ! rigwifi::isPhoneDriver ("r8169") && ! rigwifi::isPhoneDriver ("mt7921e") && ! rigwifi::isPhoneDriver ("snd-usb-audio"),
+               "phone internet: only a phone's tethering is taken for a phone, never the Wi-Fi, the computer's socket or the Scarlett");
+
+        health::Inputs in;
+        in.phone = ph.text;
+        in.phoneLevel = ph.level;
+        bool line = false;
+        for (const auto& l : health::lines (in)) line = line || (l.id == "phone" && l.level == health::check);
+        health::Inputs none;
+        bool noLine = true;
+        for (const auto& l : health::lines (none)) noLine = noLine && l.id != "phone";
+        check (line && noLine, "phone internet: a line in the health list only while a phone is plugged in");
+    }
+
     // The password on the rig's own screen (13 Dec 2026): what the script's app-show says, the password rules, and who asks.
     {
         auto s = rigwifi::parseShow ("name: GigRig\npassword: Booth;Rig 1\ncode: PHN2Zz4=\n", true, true, 0);

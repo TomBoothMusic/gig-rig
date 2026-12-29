@@ -836,6 +836,9 @@ every act, the Bass chain stays off** (the BASS switch brings it in). Owed: his 
   Then (same day): 2.4 GHz on the quietest of 1/6/11 (5 GHz a choice; the MT7922 refused it), the password and a join code on
   the rig's own screen only, the join count from `/proc/net/arp`. Owed: one combined gig-ready test (run sheet `rig-wifi-gig`). Trap: Claude reaches the W1 over the home Wi-Fi,
   so never let the hotspot start while home is joined; test with `try`, which comes back by itself.
+- **Internet from the phone (29 Dec 2026, not tried on Tom's phone).** `linux/phone-internet.sh setup` (not yet run on the W1):
+  the phone on USB tethering for the songbook's search at a gig, always the LAST way out so the home Wi-Fi wins at home.
+  Health line `phone`, report `PHONE INTERNET:`; the Drive upload also checks the way out is the Wi-Fi (`docs/rig-wifi.md`).
 - **The Newhaven 10.1 inch main screen** (shipped 14 Dec 2026, due 21 Dec): `linux/board-screen.sh --on-start` turns its
   picture and touch upside down (mounted turned round), opens the page only while it is plugged in and closes it when it
   is unplugged (`docs/linux-setup.md`, B6; CI: `linux/board-screen-test.sh`). The controller dims it by speed on pin 7

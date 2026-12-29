@@ -3766,11 +3766,13 @@ health::Inputs RemoteApi::healthInputs()
     {
         static juce::int64 readAt = 0;
         static rigwifi::Reading wifi;
+        static rigwifi::PhoneReading phone;
 
         if (in.nowMs - readAt > 2000 || in.nowMs < readAt)
         {
             readAt = in.nowMs;
             wifi = rigwifi::readHere (0, in.nowMs);
+            phone = rigwifi::readPhoneHere();
         }
 
         if (wifi.setUp)
@@ -3778,6 +3780,10 @@ health::Inputs RemoteApi::healthInputs()
             in.wifi = wifi.text;
             in.wifiLevel = wifi.level;
         }
+
+        // Internet from the phone over USB (docs/rig-wifi.md): a line only while a phone is plugged in.
+        in.phone = phone.text;
+        in.phoneLevel = phone.level;
     }
 
     if (recover != nullptr)

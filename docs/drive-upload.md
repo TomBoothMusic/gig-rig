@@ -20,7 +20,8 @@ looks by itself every ten minutes.
 All of these must hold at once:
 
 1. The rig is joined to the **home Wi-Fi** noted at set-up. On any other Wi-Fi, on the rig's own hotspot, or on a network
-   cable alone, it waits.
+   cable alone, it waits. It also waits while the internet goes out some other way than that Wi-Fi, so a phone plugged
+   in with USB tethering at home never carries a recording over its data (`docs/rig-wifi.md`, "Internet from the phone").
 2. The app is **free**: not recording, not playing a soundcheck or a master, not tuning a vocal, not making a client copy,
    and gig mode is off. If any of those starts while a file is going up, the upload stops within ten seconds and that file
    goes up from the start at the next look. (Google only keeps a file once the whole of it has arrived, so a stopped upload
