@@ -918,6 +918,30 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                 const auto first = newest();
                 const bool listed = listNow().size() == 1 && first["name"].toString() == recName && (int) first["check"] > 0 && (int) first["files"] > 0 && ! (bool) first["kept"];
 
+                // The list says how many raw vocals the soundcheck plays tuned (29 Dec 2026): none at first, one once a tuned copy
+                // is in use, none again when the list says raw, and the raw file is never touched.
+                {
+                    const auto folder = mixer.recorder().folder();
+                    const auto vocals = VocalTuning::vocalsIn (folder);
+                    bool counts = ! vocals.empty() && (int) first["tuned"] == 0;
+                    if (counts)
+                    {
+                        const auto raw = folder.getChildFile (vocals[0].file);
+                        const auto copy = folder.getChildFile (VocalTuning::tunedNameFor (vocals[0].file));
+                        const auto rawSize = raw.getSize();
+                        counts = raw.copyFileTo (copy);
+                        const auto say = [&] (const char* use) { VocalTuning::listFile (folder).replaceWithText (juce::String ("[file ") + vocals[0].file + "]\ntuned = "
+                                                                                                                + copy.getFileName() + "\nuse = " + use + "\n"); };
+                        say ("tuned");
+                        counts = counts && (int) newest()["tuned"] == 1;
+                        say ("raw");
+                        counts = counts && (int) newest()["tuned"] == 0 && raw.getSize() == rawSize;
+                        copy.deleteFile();
+                        VocalTuning::listFile (folder).deleteFile();
+                    }
+                    check (counts, "remote: the recordings list says how many of a recording's raw vocals play tuned, none until a tuned copy is in use");
+                }
+
                 const auto played = cmd ("{\"op\":\"check.start\",\"name\":" + q (recName) + "}");
                 const bool playing = (bool) api.live()["check"]["on"] && api.live()["check"]["name"].toString() == recName;
                 const bool busy = ! fine (cmd ("{\"op\":\"recs.delete\",\"name\":" + q (recName) + "}"));

@@ -1911,6 +1911,13 @@ juce::var RemoteApi::state()
             o->setProperty ("check", i.soundcheckSockets);
             o->setProperty ("pre", MasterPlayer::preMasterIn (i.folder).existsAsFile());     // it can be mastered again
             o->setProperty ("masters", MasterPlayer::mastersIn (i.folder).size());
+            // How many of its raw vocals the soundcheck plays tuned (29 Dec 2026: the list says where Tom got to with it).
+            int tuned = 0;
+            if (i.soundcheckSockets > 0 && VocalTuning::listFile (i.folder).existsAsFile())
+                for (const auto& v : VocalTuning::vocalsIn (i.folder))
+                    if (VocalTuning::fileToPlay (i.folder, i.folder.getChildFile (v.file)).getFileName() != v.file)
+                        ++tuned;
+            o->setProperty ("tuned", tuned);
             list.add (juce::var (o));
         }
 

@@ -37,6 +37,8 @@ const VIEWS = [
     ['record-ch',     `GR.ui.tab = 'record'; GR.ui.recPage = { kind: 'ch', i: 0 }`],
     ['record-mix',    `GR.ui.tab = 'record'; GR.ui.recPage = { kind: 'mix' }`],
     ['record-recs',   `GR.ui.tab = 'record'; GR.ui.recPage = { kind: 'recs' }`],
+    ['record-files',  `GR.ui.tab = 'record'; GR.ui.recPage = { kind: 'files' }`],
+    ['record-one',    `GR.ui.tab = 'record'; GR.ui.recPage = { kind: 'rec1', name: (GR.state.recordings.list[0] || {}).name }`],
     ['tools',         `GR.ui.tab = 'tools'`],
     ['rig',           `GR.ui.tab = 'rig'`],
 ];
