@@ -1614,8 +1614,22 @@ juce::String AudioEngine::startLoopBlocks (juce::int64 from, juce::int64 length)
     const bool same = blocksCore.isPlaying() && blocksCore.name() == folder.getFileName()
                         && blocksCore.sectionFrom() == from && blocksCore.sectionLength() == length;
 
+    // The paused soundcheck's steps let go first: once the blocks play, the sound thread asks the replay for this
+    // stretch's presses, and the old steps (looper presses among them) must not answer (bug check, 30 Dec 2026).
+    if (! same)
+        replay.disarm();
+
     if (const auto error = blocksCore.start (folder, from, length, under, plan); error.isNotEmpty())
+    {
+        // The section that was looping goes on: its own steps come back with it.
+        if (! same && blocksCore.isPlaying() && blocksCore.name() == folder.getFileName())
+        {
+            replay.arm (folder, currentSampleRate, blocksCore.passFrames(), false, blocksCore.sectionFrom(), true);
+            replay.setRegion (blocksCore.sectionFrom(), blocksCore.sectionLength());
+        }
+
         return error;
+    }
 
     if (! same)
     {
@@ -1661,6 +1675,8 @@ juce::String AudioEngine::playLoopSection (double fromSeconds, int turns, double
     // shortest loop. That way it will actually loop around in time with the song"), starting where that loop starts, so
     // the turn is in time. Nothing ticked (a song with no loops): any length, in seconds.
     juce::int64 shortest = 0, grid = 0, bar = 0;
+    LoopBlocks::Block gridBlock;
+    bool gridMoved = false;
 
     if (blocksOf == deck.name())
         for (const auto& b : loopBlockList())
@@ -1669,6 +1685,8 @@ juce::String AudioEngine::playLoopSection (double fromSeconds, int turns, double
             {
                 shortest = b.length;
                 grid = b.anchor;
+                gridBlock = b;
+                gridMoved = true;
                 bar = b.bar > 0 && b.bar <= b.length ? b.bar : 0;
             }
 
@@ -1679,6 +1697,10 @@ juce::String AudioEngine::playLoopSection (double fromSeconds, int turns, double
         length = shortest * --turns;
 
     auto from = (juce::int64) std::llround (juce::jmax (0.0, fromSeconds) * currentSampleRate);
+
+    // Loops stopped and started again on the night: the bars are counted from where the looper had that loop by then.
+    if (gridMoved)
+        grid = LoopBlocks::anchorAt (deck.recordingFolder(), gridBlock, from);
 
     // The nearest bar line (Tom, 29 Dec 2026: "work in beats and not seconds ... just make it measure in bars"), counted
     // from where that loop starts; a recording that does not say how long a bar is: the nearest start of that loop.

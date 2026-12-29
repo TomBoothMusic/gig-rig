@@ -1064,6 +1064,25 @@ static void runLoopBlocksSelfTest (const Check& check, const juce::File&)
     check (! LoopBlocks::note (folder, rate, again, false) && ! LoopBlocks::note (folder, rate, touch, false) && folder.getChildFile (LoopBlocks::fileName).loadFileAsString() == before,
            "loop blocks: a loop noted again when the recording is played back, and an overdub of under a quarter of a second, add no line");
 
+    // A move (bug check, 30 Dec 2026): loops stopped and started again put a loop to play from another place; a section
+    // after the move plays it from there, one before the move as it was. In a copy of the notes, so nothing below sees it.
+    {
+        const auto copy = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("gigrig-moves", "");
+        copy.createDirectory();
+        folder.getChildFile (LoopBlocks::fileName).copyFileTo (copy.getChildFile (LoopBlocks::fileName));
+        Looper::SpanNote move;
+        move.moved = true;  move.track = first.track;  move.from = move.to = dub.to + 20000;  move.before = 5000;  move.anchor = 5000 + 777;  move.length = first.length;
+        const bool noted = LoopBlocks::note (copy, rate, move, false);
+        const bool again = LoopBlocks::note (copy, rate, move, false);      // the same night played back: noted once only
+        const auto moves = LoopBlocks::read (copy);
+        const auto later = LoopBlocks::anchorAt (copy, first, move.from + 1), earlier = LoopBlocks::anchorAt (copy, first, move.from - 1);
+        const auto dubLater = LoopBlocks::anchorAt (copy, dub, move.from + 1);
+        copy.deleteRecursively();
+        check (noted && ! again && moves.size() == 2 && later == first.anchor + 777 && earlier == first.anchor && dubLater == dub.anchor + 777,
+               "loop blocks: loops stopped and started again are noted as a move (once, however often the night is played back), and a loop under a section after it plays from where the looper had put it (moved "
+                   + juce::String (later - first.anchor) + ", before it " + juce::String (earlier - first.anchor) + ", its overdub " + juce::String (dubLater - dub.anchor) + ")");
+    }
+
     // ---- the player by itself: the raw stretch, round and round ----
     const auto sources = Soundcheck::sourcesIn (folder);
     std::vector<float> raw5, raw6;
@@ -1239,9 +1258,10 @@ static void runLoopBlocksSelfTest (const Check& check, const juce::File&)
             worstSocket = juce::jmax (worstSocket, std::abs (r.s5[(size_t) i] - at (raw5, t)));
         }
 
+        const int piecesPlaying = lb.bassPieces();
         lb.stop();
         const auto stopped = playFor (lb, block * 4);
-        check (lent.isEmpty() && lb.bassPieces() == 0 && worstLent < 1.0e-6f && worstSocket < 1.0e-6f && stopped.everLive,
+        check (lent.isEmpty() && piecesPlaying > 0 && lb.bassPieces() == 0 && worstLent < 1.0e-6f && worstSocket < 1.0e-6f && stopped.everLive,
                "loop blocks: a loop noted as played through the bass chain is handed to that chain's input and kept off its socket, so the live guitar on that socket is heard as itself; stopped, the sockets are live again (bass feed furthest "
                    + juce::String (worstLent, 9) + ", socket furthest " + juce::String (worstSocket, 9) + ")");
     }
@@ -1585,7 +1605,7 @@ static void runMasterPlayerSelfTest (const Check& check, const juce::File& root)
                 ++files;
                 if (length < 0) length = (juce::int64) sound.size();
                 if ((juce::int64) sound.size() == length) ++sameLength;
-                if (name.startsWith ("Loop stem")) ++left;
+                if (name.contains ("Loop stem ")) ++left;     // the recorder writes "NN Loop stem NN.wav"
                 if (name.contains (" live (stem)")) ++liveFiles;
 
                 if (name.contains (" layer ") && name.contains ("(stem)"))
@@ -1608,7 +1628,7 @@ static void runMasterPlayerSelfTest (const Check& check, const juce::File& root)
             const auto about = layerFolder.getChildFile ("About this recording.txt").loadFileAsString();
 
             check (layerError.isEmpty() && layerFiles >= 3 && sounding == layerFiles && quietBefore && left == 0 && liveFiles == liveWanted && files > 0 && sameLength == files
-                       && ! about.contains ("Loop stem") && about.contains (" layer 1 (stem)") && ! mixer.layerStems().isOn(),
+                       && ! about.contains ("Loop stem ") && ! layerNames.isEmpty() && about.contains (layerNames[0] + ".wav") && ! mixer.layerStems().isOn(),
                    "a stem for every loop: a recording made with layer stems holds each channel's live sound (" + juce::String (liveFiles) + ") and a file for the loop and for each of its two overdubs ("
                        + layerNames.joinIntoString (", ") + "), silent until the loop exists, every file the same length (" + juce::String (sameLength) + " of " + juce::String (files)
                        + "), the unused layer files gone (" + juce::String (left) + " left) and the folder's note naming them " + layerError);
@@ -1654,7 +1674,7 @@ static void runMasterPlayerSelfTest (const Check& check, const juce::File& root)
                 ++files;
                 if (length < 0) length = (juce::int64) sound.size();
                 if ((juce::int64) sound.size() == length) ++sameLength;
-                if (name.startsWith ("Loop stem")) ++left;
+                if (name.contains ("Loop stem ")) ++left;     // the recorder writes "NN Loop stem NN.wav"
                 if (name.contains (" live (stem)")) ++liveStems;
                 if (name.contains ("(raw for soundcheck)") || name.contains ("(raw)")) ++rawSockets;
 

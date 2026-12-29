@@ -1438,6 +1438,153 @@ analog delay's sparkle (11 flecks, was 12) and the plain studio delay's faders (
 exactly half the controller's room (1536 of 3072 shapes), which the check asked for until later the same day; it now asks only
 for a tenth to spare (`docs/switch-screens.md`), so a new picture needs no older one thinned.
 
+## The photocell vibe, from the circuit (29 December 2026)
+
+Tom, 28 Dec 2026: the first vibe (`univibe`) felt like "a vibe style effect" made without real research, and he wanted
+one as close to the original as we can get, by the method of the mixer effects: the manuals, the published papers, other
+people's copies. Effect `lampvibe` (`src/effects/lampvibe/`, in the Add list as **Photocell vibe (circuit)**) is the 1969
+photocell vibe built from its circuit. **The old `univibe` is untouched** and both are offered, so Tom can play one
+against the other and pick; his presets still load the old one. No maker's name or model number is in the new files.
+**Not heard by Tom until he says so.**
+
+**The controls are the unit's own.** The console has two knobs and a switch, and its speed is on a foot pedal on a lead:
+
+| Control | id | What it is |
+| --- | --- | --- |
+| **Volume** | `volume` | 0 to 10, a log pot as in the unit. 10 is everything the unit has, about 5 dB over the guitar. It starts at 8.5, where a low note leaves about as loud as it went in. |
+| **Intensity** | `intensity` | 0 to 10: the share of the oscillator's wave handed to the lamp driver. At 0 the lamp sits at its resting glow and nothing moves. It starts at 7. |
+| **Chorus / Vibrato** | `mode` | Chorus mixes the dry sound with the shifted sound in equal parts (the famous setting); Vibrato is the shifted sound alone. |
+| **Speed** | `speed` | The foot pedal, in Hz: 0.5 to 7.6. It starts at 2. |
+
+Nothing of ours was added, so the face has no strip under it. The pedal's Cancel switch (lamp off) was left out: the
+effect's own on and off switch does that job.
+
+**What it was built from.**
+
+1. The grey-box model paper given at the 22nd International Conference on Digital Audio Effects (DAFx 2019, paper 31),
+   and its makers' later blog post. They measured an original unit.
+   From it: the sums of one phase stage (each stage's two sides are not equal, and the 1 uF blocking capacitor in series
+   with each cell matters); each stage's measured gains (the side that does not turn the sound over 1.01, 0.98, 0.97,
+   0.95; the side that does 1.11, 1.09, 1.10, 1.09); each cell's measured average, lowest and highest resistance (405 k,
+   233 k, 290 k, 240 k; 12.7 k, 6.86 k, 7.69 k, 6.22 k; 2.79 M, 2.59 M, 3.32 M, 4.16 M); the 4.7 k in series with each
+   cell; the speed pedal's top, 7.6 Hz; that the stages clip a loud note unevenly; that the sweep's shape grows more
+   lopsided the faster the lamp is asked to move; and that Speed and Intensity pull on each other a little.
+2. The 1998 technology article on this unit at geofex.com (updated 2010) and the same writer's building notes for a
+   copy of the board.
+   From them: the four phase capacitors (15 nF, 220 nF, 470 pF, 4.7 nF); the input resistors (22 k into 47 k) and the
+   preamp's gain (1 + 3.9 k / 1.2 k); a stage's bias, so its headroom (3.4 V one way); the output mixer (dry and shifted
+   through 100 k each for Chorus, the shifted sound through 47 k with 220 k to ground for Vibrato, into a 100 k log
+   Volume pot); the lamp (28 V, 40 mA, on a 22 V rail, in the collector of a driver with 150 to 200 ohms in its emitter,
+   set to "a dim orange glow" with Intensity down, "from almost dark to very bright in almost-flashes" at full); that the
+   bulb's own slowness is part of the sound; that the oscillator swings wider the faster it runs; and the speed pedal's
+   resistors (4.7 k in series with a 100 k pot beside 220 k), which make the slowest speed about a fifteenth of the fastest.
+3. The open-source vibe in the Rakarrack effects (GPL), read for its figures and not its code: a working
+   unit's cells measured swinging from about 10 k to 250 k, a cell's time of about 45 ms that shortens toward 2.5 ms as
+   the light pulls it down, and a lamp time of about 12 ms (its writer says a guess).
+
+**What is modelled.**
+
+- **The four stages**, each exactly the paper's formula with its own capacitor, gains and cell, worked every sample
+  with the coefficient gliding between the lamp's steps. With the cells at rest the checks hold Vibrato and Chorus to
+  the formula within 0.1 dB from 60 Hz to 6 kHz. The stages are not all-pass: the top comes through stronger than the
+  bottom and the amount moves with the cells, which is the unit's throb.
+- **The lamp** as a tungsten filament: the heat going in is the current squared times a resistance that rises with
+  temperature; the heat going out rises as the fourth power of temperature; the light a cell sees follows Planck's law
+  at 580 nm. So a small change of current is a large change of light, the filament heats faster than it cools, it is
+  slower the dimmer it is, and it never goes cold. The driver cannot pull current backwards and cannot push more than
+  the 22 V rail allows, so flat out the lamp tops out at about 1700 K.
+- **The cells**: each cell's resistance is a power law of the light, and the power is worked out from that cell's own
+  measured average and lowest (0.74 to 0.76: ordinary for cadmium sulphide), with its measured highest as its dark
+  limit. A cell is quicker the lower the light has pulled it, so its resistance falls fast and creeps back.
+- **The oscillator**: a sine a little rounded, bigger at higher speeds.
+- **The mixer and Volume** from the resistor values, and **headroom**: every stage flattens a signal that nears 3.4 V
+  one way or 4.1 V the other. A guitar comes through nearly clean (harmonics about 50 dB down); a hot signal in front of
+  it is rounded off.
+
+It adds no delay and uses under 1% of a block.
+
+**What is ours (assumed), plainly.**
+
+- How many volts a full-scale sample is: 8 V (so a hard strum is about 0.8 V at the unit's jack).
+- The lamp's rated temperature (2100 K, from a bulb of that rating's light for its power), its resting glow (1260 K,
+  "dim orange"), how fast the filament follows (12 ms at rated heat, about 55 ms at its resting glow), and that a twelfth
+  of its heat leaves other than as light.
+- That a cell's measured average is its resistance with the lamp at rest, and its measured lowest its resistance with
+  the driver flat out.
+- A cell's time at rest (40 ms) and that it quickens with the square root of how far the light has pulled it.
+- How big the oscillator's wave is at the driver: at Intensity 10 and 2 Hz, half the resting current (the driver then
+  just reaches its limit); a tenth smaller at the slowest speed and a third bigger at the fastest; a twentieth of third
+  harmonic in the wave.
+- The slowest speed, 0.5 Hz, from the pedal's resistors under the measured top.
+- The shape of the stages' flattening (the headroom figures are from the bias; how sharply it sets in is ours).
+
+**Left out, and why.** The dulling of a guitar plugged straight into the unit's 69 k input (in the rig the guitar meets
+the interface first, as it would meet a buffered pedal); the small pull of Intensity on Speed (no figures published);
+hum and hiss; the differences from one unit to the next (the paper's second original scored well under its first in
+listening tests, so "the" sound is one unit's).
+
+**Checks** (`LampVibeChecks.cpp`): each cell at rest sits at its measured average; the cells' laws are a cadmium sulphide
+cell's; Intensity full at the slowest speed reaches each cell's measured lowest and never passes its highest; the lamp
+never reaches rated heat and never goes cold; at Intensity 7 and 2 Hz the swing covers the 10 k to 250 k measured on a
+working unit; the sweep shrinks at speed; every step of Intensity widens it; a cell falls faster than it recovers and
+the filament heats faster than it cools; the stages and the mixer against the formula; Chorus swells and dips the same
+way every turn; Vibrato bends the pitch with the level nearly steady; Intensity 0 is still; Volume's law and where
+unity sits; a guitar-sized note is nearly clean, an over-loud one is flattened unevenly, and nothing runs away.
+
+**To hear it against the old one**: thirteen short files over Tom's own electric guitar are in the project files,
+folder `vibe-listen` (never in the repository).
+
+## The gold overdrive, from the circuit (29 December 2026)
+
+Tom, 29 Dec 2026: he never liked the first copy (`klon`, "Klon style"), could not say why, and likes the same kind of
+sound in his multi-effects pedal. Effect `horseman` (`src/effects/horseman/`, in the Add list as **Gold overdrive
+(circuit)**) is the early-1990s transparent overdrive worked out from its circuit. **The old `klon` is untouched** and
+both are offered; his presets still load the old one. No maker's name or model number is in the new files.
+**Not heard by Tom until he says so.**
+
+**Sources.** The pedal's widely published schematic and its part values, read through two open analyses: an
+electronics site's stage-by-stage analysis (the gain stage's peak of about 40 dB near 1 kHz, the treble control's
+limits, the germanium diodes' quarter volt, the rails) and a 2020 conference paper on modelling this pedal, with its
+open plug-in (BSD licence; read for the circuit's values and how the stages join, our code is our own). A pedal
+builder's walk-through of the circuit agreed on the gain sums.
+
+**What is modelled, part by part** (designators of the schematic):
+- **The gain stage**: C3, R6 with C5, the first half of the dual 100k Gain pot (one side of its wiper in the input's leg
+  to ground, the other in the amplifier's leg with R10), R11 with C7, R12 with C8, an amplifier on 9 V. One
+  `circuit::Net`, solved part by part like the studio equalisers.
+- **Feed-forward 1**: R7, C16 and R19 off the gain stage's input: the clean low end into the summing point.
+- **The diodes**: two germanium diodes back to back behind R13 (1k), with C9 and C10 (1 uF) and 47k into the summing
+  point, solved exactly every sample (Newton's method on the one node; both capacitors by the trapezoid rule).
+- **Feed-forward 2**: R5 with C4, R8, R9 with C6, the Gain pot's second half, R15 to R18, C11, C12: a clean copy that
+  turns down as the drive turns up ("two knobs on one shaft").
+- **The summing amplifier**: inverting, R20 (392k) with C13 (820p), on 27 V (+18 and -9 round the 4.5 V bias), so it
+  leaves the bias unevenly: +11.7 and -13.1 V.
+- **Treble**: the inverting shelf round a 10k pot (R21 to R24, C14). Its limits are -7.4 and +17.2 dB: the often-quoted
+  -8 and +18.24 dB leave out R22 and R24.
+- **Output**: C15, R25, the 10k pot and the 100k (R28) after it.
+
+Everything up to the summing amplifier runs at twice the rig's rate (four times at 44.1 or 48 kHz), the treble and
+output stages at the rig's rate. A sample is about 3.3% of a block at 96 kHz / 64.
+
+**Assumed** (no published figure): the diodes (saturation current 2.6 uA, emission 1.6: about 0.25 V at 1 mA, a soft
+knee); the gain stage's amplifier gives out at 4 V either side of its bias; the pots are linear, as the builders' parts
+lists have them; the input buffer, the bypass switching and the tiny bleed through the anti-pop resistors are left out.
+Volts as every drive here: 0.5 of full scale is a volt at the jack. Starting knobs: Gain 3, Treble 5, Output 1.5, about
+as loud as the guitar on the checks' note.
+
+**What it does differently from the first copy** (measured on Tom's electric take of 10 Dec 2026): the first copy
+threw away most of the low end (about 10 dB less below 200 Hz than the guitar had) and added top (about 9 dB more above
+3 kHz than this one at the same push), which is likely what Tom heard as "adds high end". The circuit keeps the low end
+through feed-forward 1 and rolls the top off at the summing amplifier, so its Treble knob does more work: at noon it is
+darker than the first copy at Tom's setting of 0.2.
+
+**Checks** (`HorsemanChecks.cpp`): a quiet sound against the circuit's true answer (every knob at its ends and middle,
+60 Hz to 6 kHz, both rates, within 0.3 dB: change a part and the check's sums move with it); the gain stage's peak
+(34 to 43 dB, 700 Hz to 2.5 kHz; published about 40 dB near 1 kHz); the treble control's limits from its resistors; the
+diodes' quarter volt; clean at Gain 0 and driven at 10 on a guitar-level note; and the standard drive checks.
+
+Ids `gain`, `treble`, `output`: never rename, only add at the end.
+
 ## Stereo from a chain (28 December 2026)
 
 Tom, 28 Dec 2026, after hearing the rack chorus: he wanted it on a footswitch like any pedal, and still in stereo in

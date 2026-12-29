@@ -118,7 +118,7 @@ status() {
         echo "   No phone plugged in with USB tethering on."
         return 0
     fi
-    way="$(ip route get 1.1.1.1 2> /dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n 1)"
+    way="$(ip route get 1.1.1.1 2> /dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n 1 || true)"
     while read -r name drv; do
         local addr; addr="$(ip -4 -o addr show dev "$name" 2> /dev/null | awk '{ print $4; exit }')"
         echo "   Phone: $name ($drv), address ${addr:-none yet}"

@@ -78,6 +78,11 @@ public:
     /** The sockets that had something on them while the block was played (a track often listens to more than were
         used), read from the raw files: for the block's name on the screens. 0: none found, or no raw files. */
     static juce::uint32 heardIn (const juce::File& recordingFolder, const Block&);
+    /** A move noted by the looper (SpanNote::moved): the loops of that track were put to play from another place. */
+    static bool noteMove (const juce::File& recordingFolder, double rate, const Looper::SpanNote&);
+    /** Where a loop or overdub sits on the clock at 'when' (samples at its rate): its own anchor, moved by every move of
+        its track noted after it was played and up to then (bug check, 30 Dec 2026: loops stopped and started again). */
+    static juce::int64 anchorAt (const juce::File& recordingFolder, const Block&, juce::int64 when);
     /** The stretch that goes round for a block: the loop's own, or for an overdub the whole turns of the loop it was played over. */
     static void sectionOf (const Block&, juce::int64& from, juce::int64& length);
 

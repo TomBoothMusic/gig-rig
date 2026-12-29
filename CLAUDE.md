@@ -712,6 +712,22 @@ and the amp's face follows the capture it plays (`faceOf` in `remote/gear.js`: c
 `amp: <words in the capture's name> = Name | sub | maker | look` in Tom's `Gear names.txt` (`GearNames.h`, field `look`). **No maker's
 or model's name in the repository, not even in a match**: the words to match live in Tom's file only.
 
+**The photocell vibe, from the circuit** (29 Dec 2026, Tom: the first vibe was made without real research; `docs/effects.md`, "The photocell vibe,
+from the circuit"; **not heard by Tom until he says so**): effect `lampvibe` (`src/effects/lampvibe/`), the 1969 unit from a conference paper's
+measurements of an original and the well-known technology article: four stages that are not all-pass (measured gains, the blocking capacitor), a
+tungsten filament that heats fast and cools slowly, four cells each with its own measured resistances, quick to fall and slow to recover
+(`lampvibe::Works`, plain sums the checks work by themselves). Controls are the unit's own: `volume`, `intensity`, `mode`, `speed`. **The old
+`univibe` is untouched and both are offered until Tom picks.** The constants at the top of `LampVibe.h` say which are measured and which are ours;
+the checks hold the model to the measured ones. No maker's name or model number in its files. Ids: never rename.
+
+**The gold overdrive, from the circuit** (29 Dec 2026, Tom: the first copy never sounded right to him; `docs/effects.md`, "The gold overdrive,
+from the circuit"; **not heard by Tom until he says so**): effect `horseman` (`src/effects/horseman/`), the early-1990s transparent overdrive from
+the published schematic's part values: the gain stage, the two germanium diodes and both feed-forward roads as circuits (`circuit::Net`, the diode
+node by Newton's method), the summing amplifier on its uneven 27 V rails, the treble control and the Output pot. Controls are the pedal's own:
+`gain`, `treble`, `output` (0 to 10). **A quiet sound follows the circuit's true analog answer within 0.3 dB at 96 and 48 kHz** (a check: change
+a part, change the check's sums with it). **The old `klon` is untouched and both are offered until Tom picks.** No maker's name or model number in
+its files. Ids: never rename.
+
 **Checks every effect must pass (in the self-test, so CI enforces them)**
 
 - No crash and no NaN or infinity on silence, full-scale noise, a sine sweep,

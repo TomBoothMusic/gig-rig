@@ -59,7 +59,7 @@ ChannelEq::ChannelEq()
     pLmg     = addParam ("lmg",     "LMF Gain",         "dB", -15.0f, 15.0f, 0.0f);
     pHmf     = addParam ("hmf",     "HMF Freq",         "Hz", 800.0f, 8000.0f, 3000.0f);
     pHmg     = addParam ("hmg",     "HMF Gain",         "dB", -15.0f, 15.0f, 0.0f);
-    pWidth   = addParam ("width",   "Mid Q",            "",   0.0f, 10.0f, 5.0f);
+    pWidth   = addParam ("width",   "Mids Q",           "",   0.0f, 10.0f, 5.0f);
     pLevel   = addParam ("level",   "Level",            "dB", -15.0f, 15.0f, 0.0f);
 }
 

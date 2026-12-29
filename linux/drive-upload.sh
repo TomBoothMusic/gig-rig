@@ -23,7 +23,7 @@
 #      mode, nothing starts; and an upload going stops within ten seconds of any of them starting.
 #   4. Only finished masters ("Master <time>.wav", not "(cut short)", in a recording's own folder) and the client copies
 #      named in that folder's "Client copies.txt". Never a raw track, a stem or the recording mix. A file is sent only once
-#      its size has held still for a minute.
+#      its size has held still for a quarter of an hour.
 #   5. Nothing secret is in a file the app reads: Google's sign-in stays in rclone's own file (~/.config/rclone, only
 #      Tom's user can read it). The state file and the "Uploaded to Drive.txt" notes hold names and times only.
 #
@@ -43,7 +43,7 @@ UNIT_DIR="${GIGRIG_UNIT_DIR:-$HOME/.config/systemd/user}"
 REMOTE="gigrig-drive"
 LEDGER="Uploaded to Drive.txt"      # in each recording's folder: "<file> = <date and time>" (never rename)
 BWLIMIT="${GIGRIG_DRIVE_BWLIMIT:-2M}"
-STILL_SECONDS="${GIGRIG_STILL_SECONDS:-60}"
+STILL_SECONDS="${GIGRIG_STILL_SECONDS:-900}"   # a quarter of an hour: time to answer Keep or Discard first
 BUSY_STALE="${GIGRIG_BUSY_STALE:-180}"
 
 mkdir -p "$BASE"
@@ -79,9 +79,12 @@ joined_wifi() {   # the name of the Wi-Fi joined now, or nothing
 
 wifi_way_out() {   # yes when the internet's way out is the Wi-Fi itself (never a tethering phone or a cable)
     local way dev
-    way="$(ip route get 1.1.1.1 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -1)"
-    dev="$(nmcli -t -f DEVICE,TYPE device status 2>/dev/null | awk -F: '$2 == "wifi" { print $1; exit }')"
-    [ -n "$way" ] && [ "$way" = "$dev" ]
+    local way6
+    way="$(ip route get 1.1.1.1 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -1 || true)"
+    dev="$(nmcli -t -f DEVICE,TYPE device status 2>/dev/null | awk -F: '$2 == "wifi" { print $1; exit }' || true)"
+    # IPv6 too: route metrics only rank within one family, so a phone's IPv6 way out wins when the home Wi-Fi has none.
+    way6="$(ip -6 route get 2606:4700:4700::1111 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -1 || true)"
+    [ -n "$way" ] && [ "$way" = "$dev" ] && { [ -z "$way6" ] || [ "$way6" = "$dev" ]; }
 }
 
 hotspot_on() {   # yes when the rig's own hotspot is on or being tried
@@ -133,7 +136,7 @@ list_wanted() {   # each line: <recording folder name>/<file name>, for files no
             [ -n "$f" ] || continue
             case "$f" in */*|.*) continue ;; esac          # a name only, in this folder
             [ -f "$dir$f" ] || continue
-            if [ -f "$dir$LEDGER" ] && grep -Fq -- "$f = " "$dir$LEDGER"; then continue; fi
+            if [ -f "$dir$LEDGER" ] && F="$f = " awk 'index($0, ENVIRON["F"]) == 1 { found = 1 } END { exit ! found }' "$dir$LEDGER"; then continue; fi
             echo "$rec/$f"
         done
     done
@@ -176,7 +179,7 @@ do_run() {
     why="$(why_not_home)"; [ -n "$why" ] && { write_state "waiting, $why"; say "Waiting: $why."; exit 0; }
     why="$(why_busy)";     [ -n "$why" ] && { write_state "waiting, $why"; say "Waiting: $why."; exit 0; }
 
-    local sent=0 rel
+    local sent=0 failed=0 rel
     while IFS= read -r rel; do
         [ -n "$rel" ] || continue
         held_still "$RECORDINGS/$rel" || continue
@@ -188,12 +191,15 @@ do_run() {
         else
             [ -n "$(why_busy)$(why_not_home)" ] && { write_state "waiting, $(why_busy)$(why_not_home)"; exit 0; }
             logline "could not upload $rel (see above); tried again in ten minutes"
-            write_state "could not upload ${rel#*/}, tried again in ten minutes"
-            exit 1
+            failed=$((failed + 1))          # the others still go up: one file Drive refuses never holds up the rest
         fi
     done < <(list_wanted)
 
     [ "$sent" -gt 0 ] && note_last "$(date '+%Y-%m-%d %H:%M'), $sent file(s)"
+    if [ "$failed" -gt 0 ]; then
+        write_state "could not upload $failed file(s), tried again in ten minutes"
+        exit 1
+    fi
     write_state "up to date"
 }
 

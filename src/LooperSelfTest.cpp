@@ -1807,6 +1807,45 @@ void runLooperSelfTest (const Check& check)
                "loop blocks: an overdub is noted with the two times it was open between and where it sits on the loop: the loop after it is the loop before plus what came in between those times, sample for sample ("
                + juce::String ((double) (to - from) / rig.rate, 2) + " s of overdub, furthest " + juce::String (dubWorst, 9) + ")");
 
+        // Stopped and started again (bug check, 30 Dec 2026): the looper notes that the loop now plays from another
+        // place, and the loop and its overdub then play exactly where that note says.
+        rig.tap (8);                                    // all start/stop: stop
+        rig.runSeconds (0.7);
+        rig.tap (8);                                    // and start again, from the top
+        rig.runSeconds (0.3);
+        const int third = rig.looper.takeSpans (notes, 8);
+        Looper::SpanNote move;
+        int moves = 0;
+
+        for (int i = 0; i < third; ++i)
+            if (notes[i].moved && notes[i].track == 0)
+            {
+                move = notes[i];
+                ++moves;
+            }
+
+        const auto shift = move.anchor - move.before;
+        const auto restarted = rig.time;
+        rig.runSeconds (3.0);
+
+        const float movedWorst = rig.worst (restarted + 1000, restarted + 1000 + length,
+                                            [&] (juce::int64 t)
+                                            {
+                                                const auto index = Rig::mod (t - rig.delayOut - start - shift, length);
+                                                const auto at = from + Rig::mod (index - Rig::mod (from - dubAnchor, length), length);
+                                                return in (anchor + index) + (at < to ? in (at) : 0.0f);
+                                            },
+                                            [&] (juce::int64 t)
+                                            {
+                                                const auto index = Rig::mod (t - rig.delayOut - start - shift, length);
+                                                const auto at = from + Rig::mod (index - Rig::mod (from - dubAnchor, length), length);
+                                                return rig.nearJoin (start + shift, length, t) || at < from + edge || (at > to - edge && at < to + edge);
+                                            });
+
+        check (moves == 1 && move.length == length && move.from - offset > after && Rig::mod (shift, length) != 0 && movedWorst < 1.0e-5f,
+               "loop blocks: loops stopped and started again are noted as moved, and the loop and its overdub then play where the note says, sample for sample (moved by "
+               + juce::String (Rig::mod (shift, length)) + " of " + juce::String (length) + " samples, " + juce::String (moves) + " notes, furthest " + juce::String (movedWorst, 9) + ")");
+
         // Not told the time, it notes nothing.
         auto quietOwner = std::make_unique<Rig> (48000.0, 64, 150, 250, "Standard layout");
         quietOwner->tap (0);

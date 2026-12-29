@@ -111,6 +111,9 @@ LoopBlocks::Block LoopBlocks::atRate (Block b, double newRate)
 
 bool LoopBlocks::note (const juce::File& recordingFolder, double rate, const Looper::SpanNote& n, bool bass)
 {
+    if (n.moved)
+        return noteMove (recordingFolder, rate, n);
+
     if (! recordingFolder.isDirectory() || rate <= 0.0 || n.length <= 0 || n.to <= n.from || n.from < 0)
         return false;
 
@@ -143,6 +146,62 @@ bool LoopBlocks::note (const juce::File& recordingFolder, double rate, const Loo
         file.replaceWithText (juce::String (header) + "rate = " + juce::String (theirRate, 1) + "\n");
 
     return file.appendText (lineFor (b));
+}
+
+bool LoopBlocks::noteMove (const juce::File& recordingFolder, double rate, const Looper::SpanNote& n)
+{
+    if (! recordingFolder.isDirectory() || rate <= 0.0 || n.length <= 0 || n.from < 0)
+        return false;
+
+    const auto file = recordingFolder.getChildFile (fileName);
+    const auto have = read (recordingFolder);
+
+    if (have.empty())
+        return false;           // no loop of this recording to move
+
+    const double theirRate = have.front().rate;
+    const double k = theirRate / rate;
+    const auto at = [k] (juce::int64 v) { return juce::String ((juce::int64) std::llround ((double) v * k)); };
+
+    // A recording played back as a soundcheck makes the same moves again: noted once only, or a loop would be moved twice.
+    const auto when = (juce::int64) std::llround ((double) n.from * k), length = (juce::int64) std::llround ((double) n.length * k);
+
+    for (const auto& raw : juce::StringArray::fromLines (file.loadFileAsString()))
+        if (const auto line = raw.trim(); line.startsWith ("moved =") && (int) numberAfter (line, "track") - 1 == n.track
+              && std::abs (numberAfter (line, "length") - length) <= 1 && std::abs ((double) (numberAfter (line, "at") - when)) < 0.05 * theirRate)
+            return false;
+
+    // "moved = track 1, at 345678, before 120000, after 130000, length 96000"
+    return file.appendText ("moved = track " + juce::String (n.track + 1) + ", at " + at (n.from) + ", before " + at (n.before)
+                              + ", after " + at (n.anchor) + ", length " + at (n.length) + "\n");
+}
+
+juce::int64 LoopBlocks::anchorAt (const juce::File& recordingFolder, const Block& b, juce::int64 when)
+{
+    double rate = 0.0;
+    auto anchor = b.anchor;
+
+    for (const auto& raw : juce::StringArray::fromLines (recordingFolder.getChildFile (fileName).loadFileAsString()))
+    {
+        const auto line = raw.trim();
+
+        if (line.startsWith ("rate ="))
+            rate = line.fromFirstOccurrenceOf ("=", false, false).trim().getDoubleValue();
+
+        if (! line.startsWith ("moved =") || rate <= 0.0 || b.rate <= 0.0 || b.length <= 0)
+            continue;
+
+        const double k = b.rate / rate;
+        const auto scaled = [k, &line] (const char* word) { return (juce::int64) std::llround ((double) numberAfter (line, word) * k); };
+        const auto moveAt = scaled ("at");
+
+        if ((int) numberAfter (line, "track") - 1 != b.track || std::abs (scaled ("length") - b.length) > 1 || moveAt <= b.from || moveAt > when)
+            continue;
+
+        anchor += scaled ("after") - scaled ("before");
+    }
+
+    return anchor;
 }
 
 juce::uint32 LoopBlocks::heardIn (const juce::File& recordingFolder, const Block& b)
@@ -207,6 +266,11 @@ void LoopBlocks::prepare (double sampleRate, int maxBlock)
     stop();
     rate = sampleRate;
     block = maxBlock;
+
+    // The sound thread's buffers are made once here and never swapped while a set plays: a block that took its
+    // pointers just before a new section came in may still be reading them (bug check, 30 Dec 2026).
+    out.assign ((size_t) Soundcheck::maxInputs, std::vector<float> ((size_t) juce::jmax (1, block), 0.0f));
+    bassBuf.assign ((size_t) juce::jmax (1, block), 0.0f);
 
     if (formats.getNumKnownFormats() == 0)
         formats.registerBasicFormats();
@@ -472,7 +536,7 @@ juce::String LoopBlocks::start (const juce::File& recordingFolder, juce::int64 s
                 continue;
 
             p.length = b.length;
-            p.anchor = b.anchor;
+            p.anchor = anchorAt (recordingFolder, b, sectionFrom);      // where the looper had it by then (loops stopped and started)
             p.target = target;
             p.key = ((juce::int64) (b.id + 1) << 16) | ((juce::int64) (target + 1) << 8) | (juce::int64) socket;
             basses += target < 0 ? 1 : 0;
@@ -486,18 +550,12 @@ juce::String LoopBlocks::start (const juce::File& recordingFolder, juce::int64 s
     if (! same)
         halt();             // what was looping stops only now, when the new section is ready
 
-    std::vector<std::vector<float>> newOut;
     std::array<int, Soundcheck::maxInputs> slots;
     slots.fill (-1);
 
     for (const auto& s : sources)
-        if (s.socket >= 0 && s.socket < Soundcheck::maxInputs && slots[(size_t) s.socket] < 0)
-        {
-            slots[(size_t) s.socket] = (int) newOut.size();
-            newOut.emplace_back ((size_t) block, 0.0f);
-        }
-
-    std::vector<float> newBass ((size_t) block, 0.0f);
+        if (s.socket >= 0 && s.socket < Soundcheck::maxInputs && (size_t) s.socket < out.size())
+            slots[(size_t) s.socket] = s.socket;        // each socket has its own buffer, made in prepare()
     const int count = (int) next->pieces.size();
     next->pieces.reserve (next->pieces.size() + (live != nullptr ? live->pieces.size() : 0));      // nothing is asked for while the lock is held
 
@@ -530,8 +588,6 @@ juce::String LoopBlocks::start (const juce::File& recordingFolder, juce::int64 s
         }
         else
         {
-            out.swap (newOut);
-            bassBuf.swap (newBass);
             slotOf = slots;
             played.store (0);
             blockAt = -1;
