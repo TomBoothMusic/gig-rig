@@ -368,6 +368,10 @@ never rename, only add.
 **The Record screen by job** (Tom, 29 Dec 2026; `docs/recording.md`, "The Record screen, by job"): front page Tonight / After the gig (Files is its own page),
 a recording's page Play it back / Make a new mix (1 Tune vocal, 2 Remix, 3 Remaster) / Look after it; the recording mix's row is the "master chain" on every page;
 channels and effects are drawn in their mixer colours (`channelColour`, `fxColour`). Only buttons moved: the same orders.
+**4 Client copy** (Tom, 29 Dec 2026; `docs/recording.md`, "The client copy"; not tried by Tom): `src/ClientCopy.*` makes a master into
+"<song> - <date>.mp3" (320 kbps, `lame` or `ffmpeg` through `launch::run` at nice 19 on its own thread; neither there, a 16-bit WAV) in the
+same recording's folder; **the master is never written to** (a check). Order `recs.client`, live `client`, state `masterList`; the file
+`Client copies.txt` (lines `<copy> = <master>`) and the master's name ending `(a to b s)` are read: never rename.
 
 **The master chain** (Tom, 28 Dec 2026; `docs/recording.md`, "The master chain"; **not heard by Tom until he says so**): the recording mix
 runs `src/MasterChain.*`, one row of effects on BOTH sides at once (linked; before, a mono chain a side), in `recRunOrder` (`src/Mixer.h`,

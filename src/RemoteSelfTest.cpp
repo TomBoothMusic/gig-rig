@@ -1094,7 +1094,7 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
 
                     // The studio work of 28 Dec 2026: a master, a tuned vocal, a soundcheck's new recording, and the two players that
                     // stand in for the main mix on OUT 1 and 2 (bug check). Their meters and Hear still work.
-                    for (const auto* op : { "master.open", "master.rec", "master.discard", "check.rec", "check.discard", "tune.play", "tune.keep", "tune.back", "tune.use" })
+                    for (const auto* op : { "master.open", "master.rec", "master.discard", "check.rec", "check.discard", "tune.play", "tune.keep", "tune.back", "tune.use", "recs.client" })
                         every = every && GigMode::changesSetUp (op, {});
                     every = every && GigMode::changesSetUp ("rec.set", gigKey ("order")) && GigMode::changesSetUp ("rec.set", gigKey ("studio"))
                                   && ! GigMode::changesSetUp ("rec.set", gigKey ("watch")) && ! GigMode::changesSetUp ("rec.set", gigKey ("level"));

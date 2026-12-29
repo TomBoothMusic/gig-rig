@@ -619,7 +619,7 @@ gave before, and nothing is heard differently.
   the front page). **After the gig** (amber): **Recordings**.
 - **A recording's page** has three groups. **Play it back** (red): **Soundcheck** (was Virtual soundcheck) with its
   **Footwork** switch (was Replay footwork) beside it. **Make a new mix** (amber), in the order the work is done:
-  **1 Tune vocal**, **2 Remix**, **3 Remaster** (was Master again). **Look after it** (grey): **Keep**, **Copy to USB**,
+  **1 Tune vocal**, **2 Remix**, **3 Remaster** (was Master again), **4 Client copy** (29 Dec 2026, "The client copy" below). **Look after it** (grey): **Keep**, **Copy to USB**,
   **Delete**. The page's own **Stems** switch has gone: it is in Rec's pop-up, where it does its job.
 - **One name for the chain:** the recording mix's row of effects is the **master chain** on every page; the Remix
   window's button to it says **Chain** (was Master).
@@ -628,6 +628,35 @@ gave before, and nothing is heard differently.
 - **Colours follow the mixer:** every channel on the Record screen (Channels, Balance, Pan, the Remix faders, and the vocals
   to pick from in Tune vocal) is drawn in its mixer channel's colour, and every effect in its slot's colour, so a colour
   changed on the Mixer screen changes here too.
+
+## The client copy
+
+Built 29 Dec 2026 (Tom's yes to "one button that takes a finished master, names it by song and date, and makes a small file
+to send"). **Not tried by Tom until he says so.**
+
+A master is a 24-bit WAV at the recordings' rate: right for you, too big to send. **4 Client copy** on a recording's page
+(Make a new mix) makes the same sound as an **MP3 at 320 kbps**, about 2.4 MB a minute, which plays on every phone and
+computer. With one master it starts at once; with several it asks which. The Remaster window's Keep step also has
+**Keep + client copy**, which keeps the master and makes its copy straight away.
+
+- **The name** is "<song> - <date>.mp3", for example "Made-up tune two - 2026-12-29.mp3". The song is the songbook song
+  (or looper song) that the master's section covers most of, from the night's own song times. A master of the whole
+  recording is called "Whole recording - <date>" unless one song is nearly all of it. The date is the night's, not the day
+  the copy was made. The song's title and the year are written inside the MP3 too.
+- **Where it goes:** the same recording's folder, beside the master, so **Copy to USB** takes it with the rest. The file
+  "Client copies.txt" there notes which master each copy came from (the page then says "Made: ..." under the button).
+- **The master and every other file of the recording are never changed.** A copy that fails leaves nothing behind.
+- **How:** the master is turned into 16 bits (with a little dither, as a CD is) and handed to the `lame` program, or
+  `ffmpeg` where lame is not there, at the lowest priority there is. On the rig computer `linux/install.sh` installs lame.
+  Where neither is on the computer (the laptop, or a rig computer not set up again since 29 Dec 2026) the copy is a 16-bit
+  WAV, "<song> - <date> (CD quality).wav" (about 10 MB a minute), and the answer says why.
+- **Refused** while anything is being recorded (a recording, a soundcheck's Rec or a master being written), in gig mode,
+  and when the recording has no master yet. A recording whose copy is being made can not be deleted until it has finished.
+- **The report:** a "CLIENT COPY:" part (how many were made since the app started, which program made the MP3, the last
+  result).
+
+For developers: `src/ClientCopy.*` (its own thread; the sound thread never comes near it), `AudioEngine::makeClientCopy`,
+order `recs.client`, live `client`, the state's `masterList` for each recording. Checks: part `recordings`, "client copy".
 
 ## Not built yet
 

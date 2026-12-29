@@ -11,6 +11,7 @@
 #include "GigMode.h"
 #include "Soundcheck.h"
 #include "tune/TuneSession.h"
+#include "ClientCopy.h"
 #include "MasterPlayer.h"
 #include "MixMoves.h"
 #include "SoundcheckDeck.h"
@@ -370,6 +371,10 @@ public:
     juce::String listenToSoundcheck (const juce::String& name, double fromSeconds);
     /** The master player (28 Dec 2026; src/MasterPlayer.h, docs/recording.md, "Mastering a recording again"). Message thread. */
     MasterPlayer& masterPlayer() noexcept           { return masterCore; }
+    /** The client copy of a master (29 Dec 2026; src/ClientCopy.h, docs/recording.md, "The client copy"). Message thread. */
+    ClientCopy& clientCopy() noexcept               { return clientCore; }
+    /** Makes the client copy of a master of a recording (the newest when 'masterFile' is empty). Refused while anything records. */
+    juce::String makeClientCopy (const juce::String& recordingName, const juce::String& masterFile);
     /** Fader and send moves remembered between passes of a remix (docs/recording.md). */
     MixMoves& mixMoves() noexcept                   { return movesCore; }
     /** A control a remix pass may remember, by its words ("ch 3 fader", "ch 3 fx1", "ch 3 mute", "ch 3 pan", "ch 3 recLevel",
@@ -542,6 +547,7 @@ private:
     Tuner tunerCore;
     Soundcheck checkCore;
     MasterPlayer masterCore;
+    ClientCopy clientCore;
     juce::uint32 studioIdleSince = 0;   // when Studio was last in use (it switches itself off a minute later)
     juce::String checkRecMade;          // the recording a soundcheck's Rec made, until Keep or Discard
     juce::String checkRecOf;            // the recording a soundcheck's Rec plays (its new recording stops with it)

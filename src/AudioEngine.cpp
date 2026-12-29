@@ -299,6 +299,9 @@ AudioEngine::AudioEngine()
         if (masterCore.isOpen() && masterCore.name() == name)
             return "It is open in the master player. Close the player first.";
 
+        if (clientCore.isWorkingOn (name))
+            return "Its client copy is being made. Wait for it to finish.";
+
         return {};
     };
     library.copyBlocked = [this] () -> juce::String
@@ -1236,6 +1239,28 @@ void AudioEngine::closeMaster()
 
     masterCore.close();
     mixCore.setStudio (false);
+}
+
+juce::String AudioEngine::makeClientCopy (const juce::String& recordingName, const juce::String& masterFile)
+{
+    // Making the MP3 works the computer hard for a minute or two: never while anything is being recorded.
+    if (mixCore.recorder().isRecording())
+        return "Stop the recording first: the client copy is made when nothing is being recorded.";
+
+    if (masterCore.isMastering())
+        return "Wait for the master to finish first.";
+
+    if (recordingName.isEmpty() || recordingName.containsAnyOf ("/\\:") || recordingName == "." || recordingName == "..")
+        return "No such recording.";
+
+    const auto folder = Mixer::recordingFolder().getChildFile (recordingName);
+    const auto masters = MasterPlayer::mastersIn (folder);
+
+    if (masters.isEmpty())
+        return "This recording has no master yet: Remaster it first.";
+
+    const auto which = masterFile.isNotEmpty() ? masterFile : masters.getLast().getFileName();
+    return clientCore.start (folder, which, deck.shownName);
 }
 
 juce::String AudioEngine::startMastering()

@@ -1,6 +1,8 @@
 #include <map>
 #include "MixMoves.h"
 #include "AudioEngine.h"
+#include "ClientCopy.h"
+#include "Launch.h"
 
 #include <limits>
 #include <cmath>
@@ -1411,6 +1413,129 @@ static void runMasterPlayerSelfTest (const Check& check, const juce::File& root)
     }
 }
 
+
+// The client copy (29 Dec 2026, Tom's yes: "one button that takes a finished master, names it by song and date, and makes a small
+// file to send"; src/ClientCopy.h, docs/recording.md "The client copy").
+static void runClientCopySelfTest (const Check& check, const juce::File& root)
+{
+    using What = LoopReplay::What;
+    const auto step = [] (juce::int64 at, What what, const juce::String& song = {})
+    {
+        LoopReplay::Step s;
+        s.at = at;
+        s.what = what;
+        s.song = song;
+        s.event.sw = 0;
+        s.event.kind = PedalEvent::Kind::down;
+        return LoopReplay::lineFor (s);
+    };
+
+    // ---- the names ----
+    {
+        std::vector<LoopReplay::Marker> marks { { 0.0, "Made-up tune one", true }, { 100.0, "Made-up tune two", true }, { 400.0, "Made-up tune three", true } };
+        double a = 0.0, b = 0.0;
+        const bool parsed = ClientCopy::sectionOf ("Master 2026-12-29 10-00-00 (95 to 312 s).wav", a, b) && a == 95.0 && b == 312.0
+                              && ! ClientCopy::sectionOf ("Master 2026-12-29 10-00-00.wav", a, b)
+                              && ClientCopy::sectionOf ("Master 2026-12-29 10-00-00 (95 to 312 s) (cut short).wav", a, b) && a == 95.0;
+        const bool songs = ClientCopy::songFor (marks, 95.0, 312.0, 500.0) == "Made-up tune two"
+                             && ClientCopy::songFor (marks, 401.0, 480.0, 500.0) == "Made-up tune three"
+                             && ClientCopy::songFor (marks, 0.0, 0.0, 500.0).isEmpty()
+                             && ClientCopy::songFor ({ { 0.0, "General", false }, { 2.0, "Made-up tune one", true } }, 0.0, 0.0, 300.0) == "Made-up tune one"
+                             && ClientCopy::songFor ({ { 0.0, "Layout 4", false } }, 0.0, 0.0, 60.0, [] (const juce::String& n) { return n == "Layout 4" ? juce::String ("Shown name") : juce::String(); }) == "Shown name";
+        const bool words = ClientCopy::dateOf ("2026-12-29 20-00-00") == "2026-12-29" && ClientCopy::dateOf ("Odd name").isEmpty()
+                             && ClientCopy::safeName ("AC/DC: \"Back\" ?") == "AC-DC- 'Back'" && ClientCopy::safeName ("..x..") == "x";
+        check (parsed && songs && words,
+               "client copy: a master's section is read from its name, the song is the one the section covers most of (a whole recording only when one song is nearly all of it), the date is the recording's, and the name is one every computer and phone takes ("
+                 + juce::String (parsed ? "" : "parsed ") + (songs ? "" : "songs ") + (words ? "" : "words ") + ")");
+    }
+
+    // ---- making one, as the 16-bit WAV every computer can make ----
+    const auto folder = root.getChildFile ("Recordings").getChildFile ("2026-12-29 20-00-00");
+    folder.createDirectory();
+    constexpr double rate = 48000.0;
+    const auto text = LoopReplay::headerText (rate, "General", false, {}, -1.0f)
+                        + step (0, What::book, "Made-up tune one") + step (48000, What::book, "Made-up tune two") + step (96000, What::book, "Made-up tune three");
+    folder.getChildFile (LoopReplay::fileName).replaceWithText (text);
+
+    const int len = 60000;     // 1.25 s, section 1 to 2 s = tune two
+    const auto master = folder.getChildFile ("Master 2026-12-29 21-00-00 (1 to 2 s).wav");
+    {
+        juce::AudioBuffer<float> buf (2, len);
+        for (int i = 0; i < len; ++i)
+        {
+            buf.setSample (0, i, 0.5f * (float) std::sin (twoPi * 440.0 * i / rate));
+            buf.setSample (1, i, 0.4f * (float) std::sin (twoPi * 660.0 * i / rate));
+        }
+        std::unique_ptr<juce::OutputStream> out = master.createOutputStream();
+        juce::WavAudioFormat wav;
+        auto writer = wav.createWriterFor (out, juce::AudioFormatWriterOptions{}.withSampleRate (rate).withNumChannels (2).withBitsPerSample (24));
+        if (writer != nullptr)
+            writer->writeFromAudioSampleBuffer (buf, 0, len);
+    }
+    juce::MemoryBlock before;
+    master.loadFileAsData (before);
+
+    ClientCopy cc;
+    ClientCopy::wavOnly = true;
+    const auto bad = cc.start (folder, "../" + master.getFileName()) .isNotEmpty() && cc.start (folder, "Made-up tune one.wav").isNotEmpty()
+                       && cc.start (folder, "Master nothing.wav").isNotEmpty();
+    const auto error = cc.start (folder, master.getFileName());
+    const bool finished = error.isEmpty() && cc.waitForIt (20000);
+    const auto made = folder.getChildFile ("Made-up tune two - 2026-12-29 (CD quality).wav");
+    juce::MemoryBlock after;
+    master.loadFileAsData (after);
+
+    bool same = false;
+    int bits = 0;
+    {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> r (made.existsAsFile() ? formats.createReaderFor (made) : nullptr),
+                                                 m (formats.createReaderFor (master));
+        if (r != nullptr && m != nullptr && r->lengthInSamples == len && r->numChannels == 2 && r->sampleRate == rate)
+        {
+            bits = (int) r->bitsPerSample;
+            juce::AudioBuffer<float> x (2, len), y (2, len);
+            r->read (&x, 0, len, 0, true, true);
+            m->read (&y, 0, len, 0, true, true);
+            same = true;
+            for (int c = 0; c < 2; ++c)
+                for (int i = 0; i < len && same; ++i)
+                    same = std::abs (x.getSample (c, i) - y.getSample (c, i)) < 3.0f / 32768.0f;
+        }
+    }
+
+    const bool noted = ClientCopy::madeFrom (folder, master.getFileName()) == made.getFileName()
+                         && cc.progress().file == made.getFileName() && ! cc.progress().failed;
+    bool leftovers = false;
+    for (const auto& f : folder.findChildFiles (juce::File::findFiles, false))
+        leftovers = leftovers || f.getFileName().endsWith (".part");
+
+    check (bad && finished && made.existsAsFile() && bits == 16 && same && before == after && noted && ! leftovers
+             && MasterPlayer::mastersIn (folder).size() == 1,
+           "client copy: made from a master, it is named by the song its section covers and the recording's date, as long as the master, 16 bits within the dither of it, "
+           "the master is not changed by one byte, the copy is noted beside the master, nothing half-made is left, a name that is not a master of that folder is refused ("
+             + juce::String (bad ? "" : "bad ") + (finished ? "" : "finished " + error + " ") + (made.existsAsFile() ? "" : "made ") + juce::String (bits) + " bits " + (same ? "" : "same ")
+             + (before == after ? "" : "master changed ") + (noted ? "" : "noted ") + (leftovers ? "leftovers " : "") + ")");
+
+    // ---- as an MP3, where this computer has lame or ffmpeg (the rig computer, after linux/install.sh) ----
+    ClientCopy::wavOnly = false;
+    const bool lame = launch::run ({ "lame", "--version" }, 10000).started, ffmpeg = ! lame && launch::run ({ "ffmpeg", "-version" }, 10000).started;
+
+    if (lame || ffmpeg)
+    {
+        const auto again = cc.start (folder, master.getFileName());
+        const bool done = again.isEmpty() && cc.waitForIt (60000);
+        const auto mp3 = folder.getChildFile ("Made-up tune two - 2026-12-29.mp3");
+        check (done && mp3.getSize() > 10000 && ClientCopy::madeFrom (folder, master.getFileName()) == mp3.getFileName() && ! cc.progress().failed,
+               juce::String ("client copy: with ") + (lame ? "lame" : "ffmpeg") + " on this computer it is an MP3 at 320 kbps (" + juce::String (mp3.getSize()) + " bytes; " + cc.progress().result + ")");
+    }
+    else
+    {
+        check (true, "client copy: no lame or ffmpeg on this computer, so the MP3 step is not tried here (the WAV above is what it makes without one)");
+    }
+}
+
 void runRecordingsSelfTest (const Check& check)
 {
     const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("gigrig-recordings-test-" + juce::String (juce::Random::getSystemRandom().nextInt (1000000)));
@@ -1661,6 +1786,7 @@ void runRecordingsSelfTest (const Check& check)
 
     runLoopReplaySelfTest (check, root);
     runMasterPlayerSelfTest (check, root);
+    runClientCopySelfTest (check, root);
 
     Mixer::recordingFolderOverride = juce::File();
     root.deleteRecursively();

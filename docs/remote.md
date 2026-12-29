@@ -916,6 +916,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `master.loop` | `on`: the section (or the whole file) round and round |
 | `master.rec`, `master.stop` | Writes a new master of the section, or of the whole file, into the recording's folder as `Master <time>.wav`; it starts two seconds early so the compressors have settled and stops by itself. Stop ends it early (the file's name then ends "(cut short)") |
 | `master.discard` | Deletes the master just written (Keep or Discard) |
+| `recs.client` | `name` (a recording), `file` (one of its `masterList` files; left out = the newest master): makes the client copy, an MP3 at 320 kbps named "<song> - <date>.mp3" in the same recording's folder (`src/ClientCopy.h`, `docs/recording.md`, "The client copy"). Live `client` (`on`, `done`, `now`, `result`, `file`, `failed`) follows it. Refused while anything is being recorded, while a master is being written, in gig mode, and when the recording has no master |
 | `master.peaks` | Changes nothing: the answer's `master` holds `ready`, `peaks` (600 heights for the timeline) and `songs` (`t`, `song`) |
 | `gig.set` | `on`: gig mode (`docs/gig-mode.md`). While on, every order that changes a saved set-up (`GigMode::changesSetUp`, the same list as `GR.gigRefuses` in `remote/core.js`) is refused with a sentence; the state's `rig.gig` says which |
 | `recs.keep` | `name`, `on`: a kept recording is never cleared or deleted |

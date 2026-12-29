@@ -997,7 +997,7 @@ const gigNever = ['mix.direct', 'layout.save', 'layout.saveAs', 'layout.forget',
     'mix.save', 'mix.forget', 'mix.name', 'mix.keepFx', 'mix.bank', 'mix.order', 'mix.on', 'recs.delete', 'recs.clear',
     'backup.restore', 'wifi.password', 'spare.mark', 'recover.keep', 'clock.shift', 'clock.reset', 'bright.set', 'pages.set', 'pages.mode', 'pages.forget',
     'exp.learn', 'exp.done', 'exp.swap', 'exp.forget', 'book.remove', 'book.upload', 'book.own', 'stomp.save', 'stomp.song',
-    'master.open', 'master.rec', 'master.discard', 'check.rec', 'check.discard', 'tune.play', 'tune.keep', 'tune.back', 'tune.use'];
+    'master.open', 'master.rec', 'master.discard', 'check.rec', 'check.discard', 'tune.play', 'tune.keep', 'tune.back', 'tune.use', 'recs.client'];
 GR.gigRefuses = (op, c) => op.startsWith ('audio.') || gigNever.includes (op)
     || (op === 'mix.ch' && ['socket', 'link', 'iem'].includes (c && c.key)) || (op === 'mix.out' && ['socket', 'mono'].includes (c && c.key))
     || (op === 'rec.set' && ['order', 'studio'].includes (c && c.key));
@@ -1333,8 +1333,9 @@ const barClock = (sec) =>
 
 /** Keep or Discard (Tom, 28 Dec 2026: "I might end up stopping recording halfway through because I messed something up"):
     a pop-up when a re-recording or a master stops. Discard deletes it; Keep leaves it (and goes on, where there is a next step). */
-GR.keepOrDiscard = (name, what, onKeep, onDiscard) =>
+GR.keepOrDiscard = (name, what, onKeep, onDiscard, nextLabel) =>
 {
+    // nextLabel (29 Dec 2026, the client copy): Keep stays plain, and a third button keeps it and goes on to the next step.
     GR.openSheet ({
         small: true,
         title: 'Keep it?',
@@ -1342,7 +1343,8 @@ GR.keepOrDiscard = (name, what, onKeep, onDiscard) =>
             h ('p', { class: 'ask-text', text: what + ' ' + name }),
             h ('div', { class: 'row end' },
                 h ('button', { class: 'btn danger', onclick: () => { close(); onDiscard(); } }, 'Discard'),
-                h ('button', { class: 'btn primary', onclick: () => { close(); if (onKeep) onKeep(); } }, onKeep ? 'Keep, then master' : 'Keep')),
+                nextLabel ? h ('button', { class: 'btn', onclick: () => close() }, 'Keep') : null,
+                h ('button', { class: 'btn primary', onclick: () => { close(); if (onKeep) onKeep(); } }, nextLabel || (onKeep ? 'Keep, then master' : 'Keep'))),
         ],
     });
 };
@@ -1602,7 +1604,8 @@ function drawPlayerBar (l)
         }
         // A master written: say so once, with its name.
         if (ui.saidFile !== undefined && m.file && m.file !== ui.saidFile && ! m.rec)
-            GR.keepOrDiscard (m.file, /cut short/.test (m.file) ? 'Stopped early.' : 'The master is written.', null, () => GR.send ({ op: 'master.discard' }));
+            GR.keepOrDiscard (m.file, /cut short/.test (m.file) ? 'Stopped early.' : 'The master is written.',
+                              () => GR.send ({ op: 'recs.client', name: m.name, file: m.file }), () => GR.send ({ op: 'master.discard' }), 'Keep + client copy');
         if (! m.rec) ui.saidFile = m.file || '';
     }
     else

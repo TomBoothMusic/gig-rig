@@ -2530,10 +2530,11 @@ GR.screens.record = (root) =>
     };
     const watch = (line) =>
     {
-        let wasCheck = !! liveCheck.on, wasCopy = !! liveCopy.on;
+        let wasCheck = !! liveCheck.on, wasCopy = !! liveCopy.on, wasClient = !! ((GR.live && GR.live.client) || {}).on;
         GR.onLive = (l) =>
         {
-            const c = l.check || {}, p = l.copy || {};
+            const c = l.check || {}, p = l.copy || {}, cl = l.client || {};
+            if (!! cl.on !== wasClient) { wasClient = !! cl.on; if (! cl.on && cl.result) GR.toast (cl.result, !! cl.failed); GR.render(); return; }
             if (!! c.on !== wasCheck || !! p.on !== wasCopy) { wasCheck = !! c.on; wasCopy = !! p.on; GR.render(); return; }
             line.textContent = c.on ? 'Soundcheck: ' + c.name + ', ' + recClock (c.pos || 0) + ' of ' + recClock (c.len || 0) + (c.missed > 0 ? '. Drive dropouts: ' + c.missed : '') + (c.loops ? '. ' + c.loops : '')
                 : p.on ? p.now + ' (' + Math.round ((p.done || 0) * 100) + '%). Leave the drive in.'
@@ -2562,6 +2563,16 @@ GR.screens.record = (root) =>
         // play it back, make a new mix of it (tune, remix, remaster: numbered, each its own colour), and look after the files.
         const group = (title, colour, ...items) => tint (h ('section', { class: 'card rec-group' }, h ('h2', { text: title }), h ('div', { class: 'choices' }, items)), colour);
         const masterOpen = liveMaster.on && liveMaster.name === x.name;
+        // The client copy (29 Dec 2026, docs/recording.md "The client copy"): a master as an MP3 named by song and date.
+        const masters = x.masterList || [], newest = masters[masters.length - 1], liveClient = (GR.live && GR.live.client) || {};
+        const shortMaster = (f) => f.replace (/^Master /, '').replace (/\.wav$/, '');
+        const clientFor = (m) => order ({ op: 'recs.client', name: x.name, file: m.file });
+        const pickMaster = () => GR.openSheet ({
+            title: 'Client copy',
+            build: (close) => [h ('div', { class: 'choices' }, masters.slice().reverse().map ((m) =>
+                h ('button', { class: 'choice' + (m.client ? ' on' : ''), onclick: () => { close(); clientFor (m); } },
+                    h ('b', { text: shortMaster (m.file) }), h ('small', { text: m.client ? 'Made: ' + m.client : 'No copy yet.' }))))],
+        });
         root.append (
             pageHead (() => go ({ kind: 'recs' }), 'Recordings', x.name, facts (x)),
             line,
@@ -2583,7 +2594,12 @@ GR.screens.record = (root) =>
                         onclick: () => masterOpen ? order ({ op: 'master.close' })
                             : GR.send ({ op: 'master.open', name: x.name }).then ((r) => { if (r && r.ok) go ({ kind: 'remaster' }); }) },
                     h ('b', { text: masterOpen ? 'Close remaster' : '3  Remaster' }),
-                    h ('small', { text: x.pre ? 'The stereo mix through the master chain. Rec a master.' : 'No pre-master file.' }))),
+                    h ('small', { text: x.pre ? 'The stereo mix through the master chain. Rec a master.' : 'No pre-master file.' })),
+                h ('button', { class: 'choice' + (liveClient.on ? ' on' : ''), disabled: ! newest || !! liveClient.on,
+                        onclick: () => masters.length > 1 ? pickMaster() : clientFor (newest) },
+                    h ('b', { text: '4  Client copy' }),
+                    h ('small', { text: liveClient.on ? liveClient.now + ' (' + Math.round ((liveClient.done || 0) * 100) + '%)'
+                                       : ! newest ? 'No master yet.' : newest.client ? 'Made: ' + newest.client : 'MP3 of the master to send, named by song.' }))),
             group ('Look after it', '#8a96a8',
                 h ('button', { class: 'choice' + (x.kept ? ' on' : ''), 'aria-pressed': x.kept ? 'true' : 'false', onclick: () => order ({ op: 'recs.keep', name: x.name, on: ! x.kept }) },
                     h ('b', { text: x.kept ? 'Kept' : 'Keep' }), h ('small', { text: 'Safe from Clear.' })),

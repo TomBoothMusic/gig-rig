@@ -344,11 +344,13 @@ GR.makeDemoRig = (data) =>
         tunerChannels();
         // The demo has no drive, so it pretends three recordings are on the rig and a USB stick is plugged in.
         rig.state.recordings = { free: 212, drives: [{ name: 'USB STICK', free: 58 }], list: [
-            { name: '2026-11-27 20-04-12', files: 13, min: 47.5, gb: 4.4, kept: false, copied: false, check: 5, pre: true, masters: 0, tuned: 0 },
-            { name: '2026-11-21 19-31-40', files: 12, min: 132.0, gb: 10.8, kept: false, copied: true, check: 5, pre: false, masters: 0 },
-            { name: '2026-11-20 16-02-05', files: 7, min: 6.2, gb: 0.3, kept: true, copied: true, check: 5, pre: false, masters: 0 }] };
+            { name: '2026-11-27 20-04-12', files: 13, min: 47.5, gb: 4.4, kept: false, copied: false, check: 5, pre: true, masters: 1, tuned: 0,
+              masterList: [{ file: 'Master 2026-11-28 10-12-40 (95 to 312 s).wav', client: '' }] },
+            { name: '2026-11-21 19-31-40', files: 12, min: 132.0, gb: 10.8, kept: false, copied: true, check: 5, pre: false, masters: 0, masterList: [] },
+            { name: '2026-11-20 16-02-05', files: 7, min: 6.2, gb: 0.3, kept: true, copied: true, check: 5, pre: false, masters: 0, masterList: [] }] };
         vsc = { on: false, name: '', since: 0, len: 0, from: 0, paused: false, at: 0, repeat: false, songs: [] };
         mp = { on: false, said: '', file: '' };
+        cc = { on: false, since: 0, rec: '', master: '', name: '', result: '', file: '' };
         usb = { on: false, since: 0, names: [], result: '', ms: 6000 };
         // The safety net (docs/backup.md): the pretend USB stick holds two backups; the demo copies nothing.
         rig.state.backup = { pending: '', atStart: '', places: [
@@ -722,7 +724,7 @@ GR.makeDemoRig = (data) =>
                 if (mp.rec)
                 {
                     mp.rec = false; mp.play = false; at = mp.recFrom;
-                    const x = recOf (mp.name); if (x) x.masters = (x.masters || 0) + 1;
+                    const x = recOf (mp.name); if (x) { x.masters = (x.masters || 0) + 1; (x.masterList = x.masterList || []).push ({ file: mp.file, client: '' }); }
                     mp.said = 'Written: ' + mp.file + '. (The demo only pretends: nothing was written.)'; rig.changed = true;
                 }
                 else if (mp.loop && mp.b > mp.a) { at = mp.a; mp.from = mp.a; mp.since = t; }
@@ -793,6 +795,15 @@ GR.makeDemoRig = (data) =>
         live.ins = demoSockets (t);
         live.health = demoHealth (t, live.ins);
         live.worst = live.health.reduce ((w, x) => x.level !== 3 && x.level > w ? x.level : w, 0);
+        // The client copy (29 Dec 2026): a pretend MP3, made in three seconds.
+        if (cc.on && t - cc.since > 3000)
+        {
+            cc.on = false;
+            const x = recOf (cc.rec), m = x && (x.masterList || []).find ((y) => y.file === cc.master);
+            if (m) m.client = cc.name;
+            cc.result = 'Made ' + cc.name + ' (12.4 MB, MP3 320 kbps). (The demo only pretends: nothing was written.)'; cc.file = cc.name; rig.changed = true;
+        }
+        live.client = { on: cc.on, done: cc.on ? Math.min (1, (t - cc.since) / 3000) : 0, now: cc.on ? 'Making ' + cc.name.replace (/\.mp3$/, '') : '', result: cc.result, file: cc.file, failed: false };
         live.copy = { on: usb.on, done: usb.on ? Math.min (1, (t - usb.since) / usb.ms) : 0, now: usb.on ? 'Copying ' + usb.names.length + (usb.names.length === 1 ? ' recording' : ' recordings') : '', result: usb.result, failed: false };
 
         // The pretend page turner: switched on, it always has its tablet.
@@ -912,6 +923,7 @@ GR.makeDemoRig = (data) =>
     };
     const checkGo = (m, said) => { vsc.listen = false; vsc.from = vsc.songs[m].b === undefined ? vsc.songs[m].t : vsc.songs[m].b; vsc.since = now(); vsc.at = vsc.from; vsc.on = true; vsc.paused = false; vsc.said = said || 'Playing song ' + (m + 1) + ' of ' + vsc.songs.length + ' (' + vsc.songs[m].song + ').'; return ok (vsc.said); };
     let studio = { on: false, db: -20 };            // Studio: the recording mix on OUT 1 and 2 (never saved)
+    let cc = { on: false, since: 0, rec: '', master: '', name: '', result: '', file: '' };       // the client copy being made (29 Dec 2026)
     let mp = { on: false, said: '', file: '' };       // the master player (28 Dec 2026): a pretend recording, nothing heard
     let vsc = { on: false, name: '', since: 0, len: 0, from: 0, paused: false, at: 0, repeat: false, songs: [] }, usb = { on: false, since: 0, names: [], result: '', ms: 6000 };
     // The stand-in for a backup or a restore being read: it only counts time.
@@ -1866,6 +1878,7 @@ GR.makeDemoRig = (data) =>
                 if (! mp.file) return fail ('There is no master to discard.');
                 const name = mp.file; mp.file = '';
                 const x = recOf (mp.name); if (x && x.masters > 0 && ! /cut short/.test (name)) x.masters--;
+                if (x && x.masterList) x.masterList = x.masterList.filter ((m) => m.file !== name);
                 mp.said = 'Discarded ' + name + '.';
                 return ok (mp.said);
             }
@@ -1927,6 +1940,21 @@ GR.makeDemoRig = (data) =>
                 }
                 if (c.op === 'master.stop' && mp.rec) { mp.rec = false; mp.play = false; mp.file = mp.file.replace ('.wav', ' (cut short).wav'); mp.said = 'Stopped early: ' + mp.file + '.'; }
                 return ok (mp.said);
+            }
+            case 'recs.client':
+            {
+                const x = recOf (c.name);
+                if (! x) return fail ('No such recording.');
+                if (rec.on) return fail ('Stop the recording first: the client copy is made when nothing is being recorded.');
+                if (mp.rec) return fail ('Wait for the master to finish first.');
+                const list = x.masterList || [];
+                if (! list.length) return fail ('This recording has no master yet: Remaster it first.');
+                const m = c.file ? list.find ((y) => y.file === c.file) : list[list.length - 1];
+                if (! m) return fail ('That master is not on the drive any more.');
+                if (cc.on) return fail ('A client copy is already being made. Wait for it to finish.');
+                const songs = st().songs || [], song = (songs[list.indexOf (m) % Math.max (1, songs.length)] || {}).name || 'Whole recording';
+                cc = { on: true, since: now(), rec: x.name, master: m.file, name: song + ' - ' + x.name.slice (0, 10) + '.mp3', result: '', file: cc.file };
+                return ok ('Making ' + cc.name.replace (/\.mp3$/, '') + '. It takes a minute or two.');
             }
             case 'recs.keep':
             {
