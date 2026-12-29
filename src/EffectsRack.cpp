@@ -736,6 +736,7 @@ void EffectsRack::applyBass()
 {
     const auto roles = bassRoles();
     bassTaken.store (bassSet.on);
+    bassChainIs.store (bassSet.on ? roles.bass : -1);
 
     const bool byHand = roles.bass >= 0 && chains[(size_t) roles.bass].route.on;
 
@@ -2116,8 +2117,10 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
 
             // The BASS switch (BassSwitch.h): its level for this chain, and the bass chain played even when switched off.
             // With the switch off every target is 1 and nothing below changes a sample.
-            const float bassTarget = s.bassTarget.load();
-            const bool forced = s.bassForce.load() && ! s.guard.load();
+            // A loop block lent to the bass chain (lendBass): the chain plays it, whatever the switch says.
+            const bool lent = lentBass != nullptr && c == bassChainIs.load (std::memory_order_relaxed);
+            const float bassTarget = lent ? 1.0f : s.bassTarget.load();
+            const bool forced = (s.bassForce.load() || lent) && ! s.guard.load();
             const bool fadingOut = s.wasOn && bassTarget <= 0.0f && s.bassNow > 0.0f;
 
             // Switched off: gone once it has faded out (10 ms). Until 17 Dec 2026 it stopped dead, which clicked under a
@@ -2171,6 +2174,17 @@ void EffectsRack::process (const float* const* inputs, int numIns, int n) noexce
                     s.takeDry[(size_t) i] = from[p] * (edge >= takeFade ? 1.0f : (float) edge / (float) takeFade);
                     if (++p >= tk->length) p = 0;
                 }
+                dry = s.takeDry.data();
+            }
+
+            if (lent)
+            {
+                // With the bass really playing the lent loop joins what the socket plays; otherwise it is all the chain hears.
+                const bool both = s.bassForce.load();
+
+                for (int i = 0; i < n; ++i)
+                    s.takeDry[(size_t) i] = (both ? dry[i] : 0.0f) + lentBass[i];
+
                 dry = s.takeDry.data();
             }
 

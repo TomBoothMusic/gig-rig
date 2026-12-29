@@ -537,6 +537,60 @@ instruments, and a second pass can ride the effect sends while the first pass's 
 Not remembered: knobs inside an effect or a processing block (EQ, compressor settings), the pedalboard, and the mastering
 chain. Set those before the pass.
 
+## Loop blocks: mixing to a loop in time
+
+Built 29 December 2026 (Tom's idea: "a way to click on the loops that I recorded, and it would literally just be a loop that
+plays back of the audio section that I looped in the song ... I could do my processing and EQ moves to that loop ... I'd be
+mixing to something that's in time"). **Not tried by Tom until he says so.**
+
+A loop in the looper already has its effects in it, so a change to an effect is not heard until the loop is built again. A loop
+block is the other way round: the piece of the **raw recording** that went into the loop is played over and over through the
+effects, the channel and the mixer **as they are now**, so every move is heard at once, in time.
+
+**To open it:** play a recording as a soundcheck (from the recording's page, the Remix window or an ordinary soundcheck), then
+press **Loops** on the player bar. Close the loops window and the loop
+keeps looping, so the mixer, the effects and the Remix window can be worked as usual; the player bar says **LOOPING**.
+
+- **The loops.** Every loop and overdub of the song, by the channel's name, the track and the layer ("T1.2" is track 1, first
+  overdub), and its length in bars. The song's timeline at the top has the same blocks: a tap there does the same.
+- **Tap a loop** and it loops by itself. The song is held where it was.
+- **Under** ticks a loop to play under the section, as many as wanted.
+- **Section** is a live piece of the song, a verse for example, that loops with the ticked loops under it. **Start** moves its
+  start one bar at a time (or drag the strip). The buttons are its length in bars: 1, 2, 4 or 8 times the **shortest**
+  loop that is ticked. A longer loop under it plays as much as fits and starts again with the section, so nothing drifts apart.
+- **With no loop ticked** the length is free, in seconds, for a song that has no loops.
+- **Stop** goes silent, and so does Pause on the player bar; Play then carries on with the song from where it was held.
+  **Back to song** plays the song from its start, with its loops built again through the new settings.
+
+A bass line played on the electric with the BASS switch on goes to the bass chain when it loops, not to the electric's own
+effects: the recording says which loops were made with it on.
+
+**The recording's files are never changed**, and looping is only for listening: **Rec** plays the song from its start as always, and From here is
+refused until the song itself is playing.
+
+**Which recordings have loops to show.** Every recording made from this build on. An older one gets them as it is played
+as a soundcheck: play the song through once with its footwork, and its loops are noted from then on.
+
+What it can not do:
+
+- A loop of the **kick or stomp** is silent as a loop block: the kick is made inside the rig, so there is no recorded sound of it.
+  The kick of a live section is made again as in any soundcheck.
+- An overdub that was undone on the night still shows.
+- Loops of the same socket share its one chain, so two guitar loops together go through the same amp at the same moment.
+- A section played with the BASS switch **on** has the bass chain to itself on the night; a guitar loop ticked under one goes to
+  the electric's chain, which BASS has turned down.
+- The BASS switch is taken as off at the start of a recording. If it was already down, the first loops can be marked wrong.
+- The longest section is three minutes.
+
+For developers: `src/LoopBlocks.*` (a set of pieces built on the message thread, only added up on the sound thread, first
+thing after the soundcheck's own feed). The looper says where each loop was played (`Looper::SpanNote`, `takeSpans`); the
+notes are kept in the recording's folder in `Loop blocks.txt`, lines `rate = N` and
+`loop = track 1, overdub, from N, to N, anchor N, length N, bass 0, bar N, sockets 7 8` (`first` in place of `overdub` for the loop
+itself; samples from the start of the recording). **On Tom's disk: never rename the file or its words, only add.** The switch
+presses, the pedal and the kicks of the section are made again every time round by `LoopReplay::setRegion`. Checks: the notes
+are right to the sample (part `looper`), a block loops sample for sample as the raw file, a loop under a section is where it was
+on the night, **and with nothing looping no sample changes** (part `recordings`), the orders (part `remote`).
+
 ## Mastering a recording again
 
 Built 28 Dec 2026 (**not tried by Tom until he says so**). Every recording that writes the recording mix now also writes
@@ -680,6 +734,7 @@ order `recs.client`, live `client`, the state's `masterList` for each recording.
 | `src/RecordingLibrary.*` | The recordings on the drive: list, keep, delete, clear, copy to USB (its own thread). |
 | `src/RecordingsPanel.*` | The Recordings tab. On the phone: the Record screen's Recordings pages, orders `check.*` and `recs.*`. |
 | `src/LoopReplay.*` | Loops, kicks and switches in a soundcheck. `noteBlock` (audio thread) queues what the looper acted on and the kicks the pad started while recording, `noteSwitch` and `poll` (a hundred times a second) note effect switch presses and pedal moves, and the message thread writes `Looper presses.txt`; `pressesFor` hands the looper a soundcheck's presses with their samples (`Looper::setTimedPresses`) and the kick pad its kicks (`KickPad::hitNow`); `poll` presses the switches (`EffectsRack::takePedalNow`) and moves the pedal. |
+| `src/LoopBlocks.*` | Loop blocks: a recorded loop, or a section with loops under it, looped through the effects and mixer as they are now. |
 | `src/RecordingsSelfTest.cpp` | Their checks ("soundcheck:", "recordings:"); `GIGRIG_SELFTEST_ONLY=recordings` runs them alone. |
 | `remote/screens.js` (`GR.screens.record`) | The Record screen. Orders `rec.start`, `rec.stop`, `rec.set`, and `mix.ch`, `mix.fx`, `mix.param` for the rest. |
 | `src/MixerSelfTest.cpp`, `src/RemoteSelfTest.cpp` | The checks ("recording:", "recording mix:", "recorder:"). |

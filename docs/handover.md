@@ -595,6 +595,11 @@ folded overdub is also copied into a slot of a store lent for the pass; what a l
 places (`render`, `renderLayers`), so a change to one that is not made to the other shows as layers that no longer add up to the loop
 (the check at the end of `src/LooperSelfTest.cpp`). The store is asked for on the message thread and given back only after the sound
 thread has let go of it (`LayerStems::tidy`).
+**Loop blocks** (29 Dec 2026; `docs/recording.md`, "Loop blocks: mixing to a loop in time"; `src/LoopBlocks.*`): a recorded loop, or a
+section with loops under it, looped from the raw files through everything as it is now. **The trap:** where a loop was played is said
+by the looper itself as it closes the loop or the overdub (`noteSpan`), in samples of the recording; a new way to end a loop or an
+overdub must say so too, or that loop has no block. The soundcheck's deck is only held meanwhile, so every door that starts or stops a
+soundcheck must stop the looping first (`stopLoopBlocks`), as the ones there do. Owed: Tom's eyes and ears.
 **A song's start and the listening cursor** (the same day; `docs/recording.md`, "A song's start, and listening"; `SoundcheckDeck::setStart`,
 `listenAt`): **the trap** is that a start later than a song's first looper press leaves that press out and its loop is never built, so
 `startLimits` is the one place that says how far a start may go; listening leaves the looper out on purpose and Rec is refused meanwhile.

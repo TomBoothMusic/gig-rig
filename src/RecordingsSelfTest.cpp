@@ -1000,6 +1000,286 @@ namespace
 
 // The master player (28 Dec 2026, Tom: play a recording through the mastering chain like a DAW and write a new master;
 // src/MasterPlayer.h, docs/recording.md "Mastering a recording again").
+// Loop blocks (29 Dec 2026, LoopBlocks.h; docs/recording.md, "Loop blocks"): a loop of a recording, or any stretch of it,
+// played round from the raw files with other loops under it.
+static void runLoopBlocksSelfTest (const Check& check, const juce::File&)
+{
+    constexpr double rate = 48000.0;
+    auto bench = std::make_unique<Bench> (rate);
+    auto& b = *bench;
+    b.tickEngine = true;
+    b.engine.soundcheckDeckWithoutThread();      // the bench fills the soundcheck's queue itself
+    auto& looper = b.engine.looper();
+    auto& replay = b.engine.loopReplay();
+    replay.loadSong = [&] (const juce::String& name) { looper.setSong (loopSong (name.toRawUTF8())); return true; };
+    looper.setSong (loopSong ("Loop block song"));
+
+    // A sound that never repeats, on the vocal's socket (the track's) and on one more socket nothing loops.
+    const auto voice = [] (int s, juce::int64 t)
+    {
+        auto x = (juce::uint64) (t + 7919) * 0x9E3779B97F4A7C15ull + (juce::uint64) (s + 1) * 0xBF58476D1CE4E5B9ull;
+        x ^= x >> 31;  x *= 0x94D049BB133111EBull;  x ^= x >> 29;
+        return (float) ((double) (x >> 40) / (double) (1 << 24) - 0.5) * 0.2f;
+    };
+    b.source = [&] (int s, juce::int64 t) { return s == 5 || s == 6 ? voice (s, t) : 0.0f; };
+
+    b.run (40);
+    const auto error = b.engine.mixer().startRecording (Mixer::recordingFolder());
+    b.run (150);
+    looper.pedal (foot (0, PedalEvent::Kind::down));    b.run (5);
+    looper.pedal (foot (0, PedalEvent::Kind::up));      b.run (495);
+    looper.pedal (foot (0, PedalEvent::Kind::down));    b.run (5);          // the loop closes and plays
+    looper.pedal (foot (0, PedalEvent::Kind::up));      b.run (695);
+    looper.pedal (foot (0, PedalEvent::Kind::down));    b.run (5);          // an overdub
+    looper.pedal (foot (0, PedalEvent::Kind::up));      b.run (300);
+    looper.pedal (foot (0, PedalEvent::Kind::down));    b.run (5);          // the overdub ends
+    looper.pedal (foot (0, PedalEvent::Kind::up));      b.run (1200);
+    const auto loopLength = (juce::int64) std::llround (looper.snapshot().track[0].seconds * rate);
+    b.engine.mixer().stopRecording();
+    b.run (32);
+    const auto folder = b.engine.mixer().recorder().folder();
+    const auto name = folder.getFileName();
+    looper.clearAll();
+    b.source = [] (int, juce::int64) { return 0.0f; };
+    b.run (32);
+
+    // ---- the notes ----
+    const auto blocks = LoopBlocks::read (folder);
+    const bool two = blocks.size() == 2;
+    const auto first = two ? blocks[0] : LoopBlocks::Block(), dub = two ? blocks[1] : LoopBlocks::Block();
+
+    check (error.isEmpty() && two && ! first.overdub && first.layer == 1 && first.length == loopLength && first.from == first.anchor && first.to == first.anchor + loopLength
+               && std::abs ((double) first.from - 150.0 * block) < 0.05 * rate && ! first.bass && (first.sockets & (1u << 5)) != 0
+               && dub.overdub && dub.layer == 2 && dub.track == 0 && dub.length == loopLength && std::abs ((double) dub.from - 1350.0 * block) < 0.05 * rate
+               && std::abs ((double) (dub.to - dub.from) - 305.0 * block) < 0.05 * rate && std::abs (first.rate - rate) < 0.5
+               && first.bar > 0 && loopLength % first.bar < 16 && dub.bar == first.bar,
+           juce::String ("loop blocks: a recording that is being made notes each loop and overdub in its folder, in the recording's own time (\"") + LoopBlocks::fileName + "\": "
+               + juce::String ((int) blocks.size()) + " lines; the loop " + juce::String (first.length) + " samples from " + juce::String (first.from) + ", the overdub from " + juce::String (dub.from) + " to " + juce::String (dub.to) + ")");
+
+    const auto before = folder.getChildFile (LoopBlocks::fileName).loadFileAsString();
+    Looper::SpanNote again;
+    again.track = first.track;  again.from = first.from + 100;  again.to = first.to + 100;  again.anchor = first.anchor + 100;  again.length = first.length;  again.sockets = first.sockets;
+    Looper::SpanNote touch = again;
+    touch.overdub = true;  touch.from = 500000;  touch.to = 500000 + 4000;
+    check (! LoopBlocks::note (folder, rate, again, false) && ! LoopBlocks::note (folder, rate, touch, false) && folder.getChildFile (LoopBlocks::fileName).loadFileAsString() == before,
+           "loop blocks: a loop noted again when the recording is played back, and an overdub of under a quarter of a second, add no line");
+
+    // ---- the player by itself: the raw stretch, round and round ----
+    const auto sources = Soundcheck::sourcesIn (folder);
+    std::vector<float> raw5, raw6;
+
+    for (const auto& s : sources)
+    {
+        if (s.socket == 5) raw5 = wholeFile (s.file);
+        if (s.socket == 6) raw6 = wholeFile (s.file);
+    }
+
+    const auto fade = (juce::int64) (0.005 * rate) + 2;
+    const auto at = [] (const std::vector<float>& v, juce::int64 i) { return i >= 0 && i < (juce::int64) v.size() ? v[(size_t) i] : 0.0f; };
+
+    struct Played { std::vector<float> s5, s6, bass; bool everLive = false; };
+    const auto playFor = [&] (LoopBlocks& lb, juce::int64 samples)
+    {
+        Played p;
+        std::vector<std::vector<float>> silent (16, std::vector<float> ((size_t) block, 0.0f));
+        std::vector<const float*> ptrs;
+        for (auto& v : silent) ptrs.push_back (v.data());
+
+        for (juce::int64 done = 0; done < samples; done += block)
+        {
+            const auto* fed = lb.feed (ptrs.data(), 16, block);
+            p.everLive = p.everLive || fed == ptrs.data();
+            p.s5.insert (p.s5.end(), fed[5], fed[5] + block);
+            p.s6.insert (p.s6.end(), fed[6], fed[6] + block);
+            const auto* lent = lb.bassFeed();
+            for (int i = 0; i < block; ++i) p.bass.push_back (lent != nullptr ? lent[i] : 0.0f);
+        }
+
+        return p;
+    };
+
+    {
+        LoopBlocks lb;
+        lb.prepare (rate, block);
+        const auto idle = playFor (lb, block * 4);
+        juce::int64 from = 0, length = 0;
+        LoopBlocks::sectionOf (first, from, length);
+        const auto started = lb.start (folder, from, length, {}, {});
+        const auto p = playFor (lb, length * 2 + 4096);
+        const auto settle = (juce::int64) (0.012 * rate);       // it comes in over 10 ms
+        float worst = 0.0f, loud = 0.0f;
+
+        for (juce::int64 i = settle; i < (juce::int64) p.s5.size(); ++i)
+        {
+            const auto k = i % length;
+
+            if (k >= length - fade)
+                continue;       // the join: the last 5 ms are blended into what came before the loop
+
+            worst = juce::jmax (worst, std::abs (p.s5[(size_t) i] - at (raw5, from + k)), std::abs (p.s6[(size_t) i] - at (raw6, from + k)));
+            loud = juce::jmax (loud, std::abs (p.s5[(size_t) i]));
+        }
+
+        check (idle.everLive && started.isEmpty() && ! p.everLive && raw5.size() > 100000 && from == first.anchor && length == loopLength && loud > 0.05f && worst < 1.0e-6f,
+               "loop blocks: a tapped loop is the stretch of the raw files it was played in, round and round, sample for sample, on every socket of the recording; with nothing looping the sockets are handed on untouched (furthest "
+                   + juce::String (worst, 9) + ", peak " + juce::String (loud, 3) + ")");
+
+        // A live section later in the recording with the loop and its overdub under it: each loop where it stood there.
+        const auto secFrom = first.anchor + loopLength * 5 + 0, secLength = loopLength;      // five turns on: after the overdub
+        const auto under = lb.start (folder, secFrom, secLength, blocks, {});
+        const auto q = playFor (lb, secLength * 2 + 4096);
+        float worstUnder = 0.0f;
+        int counted = 0;
+
+        for (juce::int64 i = settle; i < (juce::int64) q.s5.size(); ++i)
+        {
+            const auto k = i % secLength, t = secFrom + k;
+            const auto index = (t - first.anchor) % loopLength;                             // where the loop stands at that moment
+            auto dubAt = dub.from + ((t - dub.anchor) % loopLength - (dub.from - dub.anchor) % loopLength + loopLength) % loopLength;
+
+            if (k >= secLength - fade || index >= loopLength - fade || dubAt < dub.from + fade * 2 || (dubAt > dub.to - fade * 2 && dubAt < dub.to + fade * 2))
+                continue;
+
+            const float expected = at (raw5, t) + at (raw5, first.anchor + index) + (dubAt < dub.to ? at (raw5, dubAt) : 0.0f);
+            worstUnder = juce::jmax (worstUnder, std::abs (q.s5[(size_t) i] - expected), std::abs (q.s6[(size_t) i] - at (raw6, t)));
+            ++counted;
+        }
+
+        check (under.isEmpty() && counted > (int) loopLength && worstUnder < 2.0e-6f && lb.piecesPlaying() == (int) sources.size() + 2,
+               "loop blocks: a live section with a loop and its overdub ticked under it plays the section's raw sound with each loop where it stood at that moment of the night, sample for sample; a socket nothing was looped on gets the section alone (furthest "
+                   + juce::String (worstUnder, 9) + " over " + juce::String (counted) + " samples)");
+
+        // A section shorter than the loop under it: the loop plays part of itself and starts again with the section, with
+        // no click (its last samples before the turn run into the first after it).
+        const auto shortFrom = first.anchor + loopLength * 5 + 1000, shortLength = loopLength / 2;
+        const auto cut = lb.start (folder, shortFrom, shortLength, { first }, {});
+        const auto z = playFor (lb, shortLength * 3);
+        float worstCut = 0.0f, worstJoin = 0.0f;
+
+        for (juce::int64 i = settle; i < (juce::int64) z.s5.size(); ++i)
+        {
+            const auto k = i % shortLength;
+
+            if (k < shortLength - fade)
+                worstCut = juce::jmax (worstCut, std::abs (z.s5[(size_t) i] - at (raw5, shortFrom + k) - at (raw5, first.anchor + 1000 + k)));
+            else if (k == shortLength - 1)
+                worstJoin = juce::jmax (worstJoin, std::abs (z.s5[(size_t) i] - at (raw5, shortFrom - 1) - at (raw5, first.anchor + 999)));
+        }
+
+        check (cut.isEmpty() && worstCut < 1.0e-6f && worstJoin < 0.004f,
+               "loop blocks: a loop longer than the section plays the part that fits and starts again with it, and the turn has no step in it (furthest "
+                   + juce::String (worstCut, 9) + ", at the turn " + juce::String (worstJoin, 5) + ")");
+
+        // The rig runs at 96 kHz and writes its recordings at 48 (MixRecorder.h): the same loops, at the same moments, brought
+        // up to its rate. Every second sample is the file's own; the ones between are the sound between them.
+        {
+            LoopBlocks fast;
+            fast.prepare (rate * 2.0, block);
+            const auto there = LoopBlocks::atRate (first, rate * 2.0);
+            const auto fastError = fast.start (folder, secFrom * 2, secLength * 2, { there }, {});
+            const auto f = playFor (fast, secLength * 3);
+            float worstFast = 0.0f;
+
+            for (juce::int64 i = settle * 2; i < (juce::int64) f.s5.size(); i += 2)
+            {
+                const auto k = (i / 2) % secLength, t = secFrom + k, index = (t - first.anchor) % loopLength;
+
+                if (k < secLength - fade && index < loopLength - fade)
+                    worstFast = juce::jmax (worstFast, std::abs (f.s5[(size_t) i] - at (raw5, t) - at (raw5, first.anchor + index)));
+            }
+
+            // Between the samples: a tone written at 48 kHz, read at 96 and at 44.1.
+            const auto toneFile = folder.getSiblingFile ("loop blocks tone.wav");
+            juce::AudioBuffer<float> tone (1, 24000);
+            for (int i = 0; i < tone.getNumSamples(); ++i)
+                tone.setSample (0, i, (float) (0.5 * std::sin (twoPi * 5000.0 * i / 48000.0)));
+            {
+                std::unique_ptr<juce::OutputStream> out = toneFile.createOutputStream();
+                if (auto w = juce::WavAudioFormat().createWriterFor (out, juce::AudioFormatWriterOptions().withSampleRate (48000.0).withNumChannels (1).withBitsPerSample (24)))
+                    w->writeFromAudioSampleBuffer (tone, 0, tone.getNumSamples());
+            }
+            juce::AudioFormatManager formats;
+            formats.registerBasicFormats();
+            const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (toneFile));
+            float worstTone = reader != nullptr ? 0.0f : 1.0f;
+
+            for (const double wanted : { 96000.0, 44100.0 })
+                if (reader != nullptr)
+                {
+                    const auto v = LoopBlocks::stretchOf (*reader, wanted, 5001, 8000);
+                    for (int i = 0; i < 8000; ++i)
+                        worstTone = juce::jmax (worstTone, std::abs (v[(size_t) i] - (float) (0.5 * std::sin (twoPi * 5000.0 * (5001 + i) / wanted))));
+                }
+
+            toneFile.deleteFile();
+            fast.stop();
+            check (fastError.isEmpty() && there.length == first.length * 2 && there.from == first.from * 2 && worstFast < 1.0e-6f && worstTone < 0.001f,
+                   "loop blocks: with the rig at 96 kHz a recording written at 48 is looped at the same moments and the right pitch, every second sample the file's own (furthest "
+                       + juce::String (worstFast, 9) + "; a 5 kHz tone read at 96 and 44.1 kHz " + juce::String (worstTone, 6) + " off) " + fastError);
+        }
+
+        // A loop played through the bass chain goes to that chain's own input, not to its socket.
+        auto bassLoop = first;
+        bassLoop.bass = true;
+        LoopBlocks::Plan plan;
+        plan.bassChain = 2;  plan.bassSocket = 5;  plan.bassHeard = 5;  plan.guitarSockets = 1u << 5;
+        const auto lent = lb.start (folder, secFrom + 64, secLength, { bassLoop }, plan);
+        const auto r = playFor (lb, secLength + 4096);
+        float worstLent = 0.0f, worstSocket = 0.0f;
+
+        for (juce::int64 i = settle; i < (juce::int64) r.s5.size(); ++i)
+        {
+            const auto k = i % secLength, t = secFrom + 64 + k;
+            const auto index = (t - first.anchor) % loopLength;
+
+            if (k >= secLength - fade || index >= loopLength - fade)
+                continue;
+
+            worstLent = juce::jmax (worstLent, std::abs (r.bass[(size_t) i] - at (raw5, first.anchor + index)));
+            worstSocket = juce::jmax (worstSocket, std::abs (r.s5[(size_t) i] - at (raw5, t)));
+        }
+
+        lb.stop();
+        const auto stopped = playFor (lb, block * 4);
+        check (lent.isEmpty() && lb.bassPieces() == 0 && worstLent < 1.0e-6f && worstSocket < 1.0e-6f && stopped.everLive,
+               "loop blocks: a loop noted as played through the bass chain is handed to that chain's input and kept off its socket, so the live guitar on that socket is heard as itself; stopped, the sockets are live again (bass feed furthest "
+                   + juce::String (worstLent, 9) + ", socket furthest " + juce::String (worstSocket, 9) + ")");
+    }
+
+    // ---- through the engine: a tap holds the soundcheck, loops the stretch through the rig, and Play goes back to the song ----
+    {
+        auto& deck = b.engine.soundcheckDeck();
+        const auto played = deck.play (name, folder, false, true);
+        b.run (200);
+        const auto list = b.engine.loopBlockList();
+        const auto tapped = b.engine.playLoopBlock (0);
+        const bool held = deck.isPaused() && ! b.engine.soundcheck().isPlaying() && b.engine.loopBlocks().isPlaying() && b.engine.loopBlockTapped() == 0;
+        b.engine.takeInputPeak (5);
+        b.run (1200);
+        const float loud = b.engine.takeInputPeak (5);         // what the chains and the mixer are handed on the voice's socket
+        const bool noLoops = looper.snapshot().track[0].seconds <= 0.0;        // the looper is left out: nothing was built
+
+        const auto underOk = b.engine.setLoopBlockUnder (1, true);
+        const auto section = b.engine.playLoopSection ((double) (first.anchor + loopLength * 5 + 3000) / rate, 2);
+        const bool snapped = b.engine.loopBlocks().sectionFrom() == first.anchor + loopLength * 5 && b.engine.loopBlocks().sectionLength() == loopLength * 2
+                               && b.engine.loopBlockTapped() == -1 && b.engine.loopSectionTurns() == 2;
+        b.run (300);
+        const auto recRefused = b.engine.recordSoundcheck (name, 0, -1, true);
+        const bool refused = recRefused.isNotEmpty() && ! b.engine.mixer().recorder().isRecording();
+        const auto back = deck.resume();
+        b.run (100);
+        const bool song = ! b.engine.loopBlocks().isPlaying() && b.engine.soundcheck().isPlaying() && ! deck.isPaused();
+        deck.stop();
+        b.engine.soundcheck().stop();
+        b.run (40);
+
+        check (played.isEmpty() && list.size() == 2 && tapped.isEmpty() && held && loud > 0.01f && noLoops && underOk.isEmpty() && section.isEmpty() && snapped && refused && back.isEmpty() && song,
+               juce::String ("loop blocks: through the rig, a tap on a loop holds the soundcheck and loops its raw stretch into the sockets with the looper left out; a live section starts on the nearest start of the shortest loop ticked under it and lasts whole loops of it; Rec from here is refused meanwhile, and Play goes straight back to the song (")
+                   + (refused ? "" : "Rec was not refused ") + (held ? "" : "not held ") + (noLoops ? "" : "a loop was built ") + (snapped ? "" : "section at " + juce::String (b.engine.loopBlocks().sectionFrom()) + " for " + juce::String (b.engine.loopBlocks().sectionLength()) + " ")
+                   + (song ? "" : "not back in the song ") + tapped + section + back + "peak " + juce::String (loud, 3) + ")");
+    }
+}
+
 static void runMasterPlayerSelfTest (const Check& check, const juce::File& root)
 {
     // ---- songbook songs as the recording's song times (Tom, 28 Dec 2026), with made-up titles ----
@@ -1822,6 +2102,7 @@ void runRecordingsSelfTest (const Check& check)
     }
 
     runLoopReplaySelfTest (check, root);
+    runLoopBlocksSelfTest (check, root);
     runMasterPlayerSelfTest (check, root);
     runClientCopySelfTest (check, root);
     runDriveUploadSelfTest (check, root);

@@ -135,6 +135,13 @@ public:
         where they stood there on the night. Looper presses and kicks before it are skipped. */
     juce::String arm (const juce::File& recordingFolder, double engineRate, juce::int64 passFrames, bool roundAndRound, juce::int64 startFrames = 0,
                       bool looperOut = false);     // looperOut (the listening cursor, 28 Dec 2026): no looper press is made, the rest is
+    /** Loop blocks (LoopBlocks.h, 29 Dec 2026): after arm() with the looper left out, one stretch of the recording goes
+        round and round. The place handed to pressesFor() and by soundcheckPlayed then counts on past the stretch's end
+        and is turned back into a place inside it; each time round the switches and the pedal go back to where they
+        stood at its start (kept at this call, not made again press by press, so nothing flickers) and its own presses,
+        moves and kicks are made again. */
+    void setRegion (juce::int64 fromFrames, juce::int64 lengthFrames);
+
     /** Nothing more is made again. The loops the soundcheck built are cleared and the switches
         and the pedal go back to where they were before it began. */
     void disarm();
@@ -205,6 +212,10 @@ private:
     double engineRateNow = 0.0;
     juce::int64 pass = 0;
     bool wraps = true;
+    juce::int64 regionFrom = 0, regionLength = 0;   // setRegion: a stretch going round (0 = none)
+    std::vector<SwitchState> regionSwitches;        // message thread: the switches and the pedal as the stretch begins
+    float regionPedal = -1.0f;
+    size_t regionControl = 0;
     size_t cursor = 0;                              // audio thread
     std::atomic<bool> armed { false };
     std::atomic<int> made { 0 }, kicked { 0 };

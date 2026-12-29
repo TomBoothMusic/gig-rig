@@ -16,6 +16,7 @@
 #include "MasterPlayer.h"
 #include "MixMoves.h"
 #include "SoundcheckDeck.h"
+#include "LoopBlocks.h"
 #include "LoopReplay.h"
 #include "Backup.h"
 #include "RecordingLibrary.h"
@@ -369,6 +370,28 @@ public:
     SoundcheckDeck& soundcheckDeck() noexcept       { return deck; }
     /** For the self-test: the soundcheck controls start the soundcheck without its reading thread (the test fills it). */
     void soundcheckDeckWithoutThread() noexcept     { deckOwnThread = false; }
+    /** Loop blocks (src/LoopBlocks.h, 29 Dec 2026; docs/recording.md, "Loop blocks"): a stretch of the recording in the
+        soundcheck controls' hands goes round and round from its raw files, through the sound as it is now, with other
+        loops of that recording under it. Message thread. Starting one holds the soundcheck (as Pause does), so Play
+        goes straight back to the song. */
+    LoopBlocks& loopBlocks() noexcept               { return blocksCore; }
+    /** The loops and overdubs noted for the recording in hand (none: an older recording not played through yet). */
+    std::vector<LoopBlocks::Block> loopBlockList();
+    /** The sockets a block was played on (found once, from the raw files), or the sockets its track listens to. */
+    juce::uint32 loopBlockSockets (const LoopBlocks::Block&);
+    /** A tap on a block: its own stretch goes round. */
+    juce::String playLoopBlock (int id);
+    /** A live section: from the start of the shortest loop ticked under it nearest this point, for so many of that loop (none ticked: from this point, for so many seconds). */
+    juce::String playLoopSection (double fromSeconds, int turns, double secondsIfNoLoop = 8.0);
+    /** Ticks a block to play under whatever goes round (or unticks it). Going round already, it joins or leaves at once. */
+    juce::String setLoopBlockUnder (int id, bool on);
+    void stopLoopBlocks();
+    /** -1: a section goes round (or nothing does), else the block that was tapped. */
+    int loopBlockTapped() const noexcept            { return blocksCore.isPlaying() ? blockTapped : -1; }
+    const std::vector<int>& loopBlocksUnder() const noexcept { return blocksUnder; }
+    int loopSectionTurns() const noexcept           { return sectionTurns; }
+    juce::String loopBlockWords() const             { return blockWords; }
+
     /** The listening cursor (SoundcheckDeck::listenAt): the recording from a point, once, with the looper left out. */
     juce::String listenToSoundcheck (const juce::String& name, double fromSeconds);
     /** The master player (28 Dec 2026; src/MasterPlayer.h, docs/recording.md, "Mastering a recording again"). Message thread. */
@@ -552,6 +575,16 @@ private:
     ClientCopy clientCore;
     drive::BusyFile driveBusy;       // tells linux/drive-upload.sh when not to upload (docs/drive-upload.md)
     juce::uint32 studioIdleSince = 0;   // when Studio was last in use (it switches itself off a minute later)
+    LoopBlocks blocksCore;
+    std::vector<int> blocksUnder;       // message thread: the blocks ticked to play under
+    int blockTapped = -1, sectionTurns = 0;
+    juce::String blocksOf, blockWords;  // the recording the ticks belong to
+    juce::String startLoopBlocks (juce::int64 from, juce::int64 length);
+    std::vector<LoopBlocks::Block> blockCache;      // the file as last read, and when it was written
+    juce::File blockCacheOf;
+    juce::int64 blockCacheStamp = -1;
+    std::map<juce::int64, juce::uint32> blockHeard;
+    void noteLoopSpans();
     juce::String checkRecMade;          // the recording a soundcheck's Rec made, until Keep or Discard
     juce::String checkRecOf;            // the recording a soundcheck's Rec plays (its new recording stops with it)
     LoopReplay replay { loopCore, fxRack, kickCore };

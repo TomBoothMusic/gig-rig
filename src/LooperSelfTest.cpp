@@ -42,6 +42,8 @@ namespace
         std::vector<float> heardOn3;          // and on return 3
         std::function<float (juce::int64, int)> instrument;   // (real time, input socket) -> sample
         std::vector<LoopLogEntry> log;
+        bool spanClock = false;               // loop blocks: the looper is told the time, so it says where each loop was played
+        juce::int64 spanOffset = 0;
 
         Rig (double sampleRate, int blockSize, int in, int out, const char* song, bool fixedTempo = false, int outputMode = 0, int leadMs = 0)
             : rate (sampleRate), block (blockSize), delayIn (in), delayOut (out)
@@ -78,6 +80,9 @@ namespace
 
             for (const auto end = time + samples; time < end; time += block)
             {
+                if (spanClock)
+                    looper.setSpanClock (time + spanOffset);
+
                 for (int ch = 0; ch < 10; ++ch)
                     for (int i = 0; i < block; ++i)
                         in[(size_t) ch][(size_t) i] = instrument (time + i - delayIn, ch);
@@ -1727,6 +1732,88 @@ void runLooperSelfTest (const Check& check)
                    && raw.layersSum.size() == rawLoop.loop.size() && raw.freed,
                "raw stems: in a raw pass the loop itself is the same samples, and its four layers are the raw socket's sound, adding up at every sample to the loop a looper played the raw socket would play ("
                + juce::String (raw.outsPlayed) + " layers, furthest " + juce::String (rawWorst, 9) + ", peak " + juce::String (rawLoud, 3) + ")");
+    }
+
+    // =========================================================================
+    // Loop blocks (29 Dec 2026, LoopBlocks.h): the looper says where each loop and overdub was played
+    // =========================================================================
+    {
+        const juce::int64 offset = 123456;
+        auto rigOwner = std::make_unique<Rig> (48000.0, 64, 150, 250, "Standard layout");
+        auto& rig = *rigOwner;
+        rig.spanClock = true;
+        rig.spanOffset = offset;
+        const auto in = [&] (juce::int64 looperTime) { return rig.instrument (looperTime - rig.delayIn, 6); };      // what the looper is given at its own time
+
+        const auto start = rig.tap (0);
+        rig.runSeconds (2.0);
+        rig.tap (0);
+        rig.runSeconds (0.5);
+        const auto length = rig.length (0);
+
+        Looper::SpanNote notes[8];
+        const int first = rig.looper.takeSpans (notes, 8);
+        const auto loopNote = notes[0];
+        const auto anchor = loopNote.anchor - offset;
+
+        // The loop, index by index, is what the looper was given from the anchor on.
+        const auto playing = rig.time;
+        rig.runSeconds (3.0);
+        const float loopWorst = rig.worst (playing + 1000, playing + 1000 + length,
+                                           [&] (juce::int64 t) { return in (anchor + Rig::mod (t - rig.delayOut - start, length)); },
+                                           [&] (juce::int64 t) { return rig.nearJoin (start, length, t); });
+
+        check (first == 1 && ! loopNote.overdub && loopNote.track == 0 && loopNote.length == length && loopNote.from == loopNote.anchor
+                   && loopNote.to == loopNote.anchor + length && (loopNote.sockets & (1u << 6)) != 0 && loopWorst < exact,
+               "loop blocks: a finished loop is noted with where it was played, in the time it was told: the loop is, sample for sample, what came in from the noted start for the noted length ("
+               + juce::String (length) + " samples from " + juce::String (anchor) + ", furthest " + juce::String (loopWorst, 9) + ")");
+
+        // An overdub: what came in between its two noted times, laid round the loop from its noted anchor.
+        rig.tap (0);
+        rig.runSeconds (0.9);
+        rig.tap (0);
+        rig.runSeconds (0.5);
+        const int second = rig.looper.takeSpans (notes, 8);
+        const auto dub = notes[0];
+        const auto from = dub.from - offset, to = dub.to - offset, dubAnchor = dub.anchor - offset;
+        const auto edge = (juce::int64) (0.012 * rig.rate);
+        const auto after = rig.time;
+        rig.runSeconds (3.0);
+        int inDub = 0;
+
+        const auto dubTime = [&] (juce::int64 t)        // the time of the overdub that plays at real time t, or -1
+        {
+            const auto index = Rig::mod (t - rig.delayOut - start, length);
+            const auto at = from + Rig::mod (index - Rig::mod (from - dubAnchor, length), length);
+            return at < to ? at : (juce::int64) -1;
+        };
+
+        const float dubWorst = rig.worst (after + 1000, after + 1000 + length,
+                                          [&] (juce::int64 t)
+                                          {
+                                              const auto at = dubTime (t);
+                                              inDub += at >= 0 ? 1 : 0;
+                                              return in (anchor + Rig::mod (t - rig.delayOut - start, length)) + (at >= 0 ? in (at) : 0.0f);
+                                          },
+                                          [&] (juce::int64 t)
+                                          {
+                                              const auto index = Rig::mod (t - rig.delayOut - start, length);
+                                              const auto at = from + Rig::mod (index - Rig::mod (from - dubAnchor, length), length);
+                                              return rig.nearJoin (start, length, t) || at < from + edge || (at > to - edge && at < to + edge);
+                                          });
+
+        check (second == 1 && dub.overdub && dub.track == 0 && dub.length == length && to - from > (juce::int64) (0.7 * rig.rate) && to - from < length
+                   && inDub > (int) (0.6 * rig.rate) && dubWorst < 1.0e-5f,
+               "loop blocks: an overdub is noted with the two times it was open between and where it sits on the loop: the loop after it is the loop before plus what came in between those times, sample for sample ("
+               + juce::String ((double) (to - from) / rig.rate, 2) + " s of overdub, furthest " + juce::String (dubWorst, 9) + ")");
+
+        // Not told the time, it notes nothing.
+        auto quietOwner = std::make_unique<Rig> (48000.0, 64, 150, 250, "Standard layout");
+        quietOwner->tap (0);
+        quietOwner->runSeconds (1.0);
+        quietOwner->tap (0);
+        quietOwner->runSeconds (0.2);
+        check (quietOwner->looper.takeSpans (notes, 8) == 0 && quietOwner->length (0) > 0, "loop blocks: a looper that is not told the time (nothing recording, no soundcheck) notes nothing");
     }
 }
 

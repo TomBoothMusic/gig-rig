@@ -276,6 +276,50 @@ void runBassSwitchSelfTest (const Check& check)
     }
 
     // =========================================================================
+    // A loop block that was played through the bass chain (Tom, 29 Dec 2026; LoopBlocks.h): lent to the chain, BASS not pressed
+    // =========================================================================
+    {
+        auto lentOwner = std::make_unique<BassRig> (true), plainOwner = std::make_unique<BassRig> (true);
+        auto& lent = *lentOwner;
+        auto& plain = *plainOwner;
+        lent.play (0.2);
+        plain.play (0.2);
+
+        std::vector<float> loop ((size_t) block, 0.0f);
+        double phase = 0.0;
+        const auto both = [&] (int blocks, bool lend, float& guitarOff, float& bassPeak)
+        {
+            for (int b = 0; b < blocks; ++b)
+            {
+                for (auto& v : loop)
+                {
+                    v = (float) (0.1 * std::sin (phase));
+                    phase += twoPi * 82.4 / rate;
+                }
+
+                lent.rack().lendBass (lend ? loop.data() : nullptr);
+                lent.rack().process (lent.inPtrs.data(), 16, block);
+                plain.rack().process (plain.inPtrs.data(), 16, block);
+                const auto* a = lent.rack().looperInputs (lent.inPtrs.data(), 16);
+                const auto* p = plain.rack().looperInputs (plain.inPtrs.data(), 16);
+
+                for (int i = 0; i < block; ++i)
+                    guitarOff = juce::jmax (guitarOff, std::abs (a[6][i] - p[6][i]));
+
+                bassPeak = juce::jmax (bassPeak, lent.rack().takeOutputPeak (2));
+            }
+        };
+
+        float guitarOff = 0.0f, bassPeak = 0.0f, after = 0.0f, ignored = 0.0f;
+        both (400, true, guitarOff, bassPeak);
+        both (400, false, guitarOff, ignored);
+        both (100, false, guitarOff, after);
+        check (lent.rack().bassChainNow() == 2 && ! lent.rack().bassPlaying() && guitarOff == 0.0f && bassPeak > 0.01f && after < 1.0e-4f,
+               "bass switch: a recorded loop lent to the bass chain is played by it with BASS not pressed, the acoustic untouched sample for sample, and the chain is silent again when it ends ("
+                 + juce::String (bassPeak, 3) + ", then " + juce::String (after, 5) + ")");
+    }
+
+    // =========================================================================
     // Pressed with the pedal at the heel or half way: no blip of the electric at the press (W1, build 555)
     // =========================================================================
     for (const float at : { 0.0f, 50.0f })

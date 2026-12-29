@@ -443,6 +443,26 @@ public:
     /** Log entries since the last call. */
     int takeLog (LoopLogEntry* entries, int maxEntries);
 
+    /** Loop blocks (Tom, 29 Dec 2026; src/LoopBlocks.h): where each loop and each overdub was played, on the clock of the
+        recording being made or played back, so the same stretch of its raw files can be played round later.
+        'from' to 'to' is the stretch of input that went into it; an input sample at time t sits in the loop at
+        (t - anchor) mod length. Noted only in blocks handed a place with setSpanClock: with none, nothing is noted
+        and nothing here costs anything. It only reads what the looper does: no sample changes. */
+    struct SpanNote
+    {
+        int track = 0;
+        bool overdub = false;
+        juce::int64 from = 0, to = 0, anchor = 0, length = 0;
+        juce::int64 bar = 0;            // the looper's bar as it stood, in samples (0: none yet)
+        juce::uint32 sockets = 0;       // the sockets the track listens to, a bit each
+    };
+
+    static constexpr juce::int64 noSpanClock = std::numeric_limits<juce::int64>::min();
+    /** Audio thread, before process(): where this block's first sample is in the recording, or noSpanClock. */
+    void setSpanClock (juce::int64 placeOfBlock) noexcept       { spanPlace = placeOfBlock; }
+    /** Message thread: the spans noted since the last call. */
+    int takeSpans (SpanNote* notes, int maxNotes);
+
     double maxLoopSeconds() const noexcept          { return rate > 0.0 ? (double) capacity / rate : 0.0; }
 
 private:
@@ -701,6 +721,10 @@ private:
     std::atomic<int> restoredMask { -1 };
 
     juce::AbstractFifo logFifo { 512 };
+    juce::AbstractFifo spanFifo { 64 };            // loop blocks (setSpanClock)
+    std::array<SpanNote, 64> spanNotes {};
+    juce::int64 spanPlace = noSpanClock, spanShift = noSpanClock;
+    void noteSpan (const Track&, int track, bool overdub, juce::int64 from, juce::int64 to, juce::int64 anchor) noexcept;
     std::array<LoopLogEntry, 512> logEntries {};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Looper)
