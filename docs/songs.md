@@ -247,7 +247,8 @@ The new sound is playable at once.
 ## The next-amp switch
 
 The switch action **next amp sound** steps the chain's amp model to the next one in the song's
-`amps =` list, or through every installed model when there is no list. Only the model changes.
+`amps =` list, or through every installed model when there is no list. Only the model changes, with the cab and
+levels that model has in `Cabs.txt` (`docs/effects.md`, "An amp model's own cab and levels").
 The amp's gain, tone and level sliders stay where they are. The report line `Amp switch:` says
 which model it went to.
 

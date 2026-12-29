@@ -1810,6 +1810,37 @@ Modeler core (MIT licence, fetched by CMake at commit a17870c, its version 0.7.0
 - CPU: a standard WaveNet model is the heaviest effect so far (budget 45% of a block in the
   self-test, measured on the cloud build machine).
 
+### An amp model's own cab and levels: `Cabs.txt` (29 December 2026)
+
+Tom's high gain Marshall (29 Dec 2026): most free captures of an amp **head** are the amp alone and need a speaker cabinet
+after them, while his Dream '65 captures have the speaker built in. The amp switch (next amp, previous amp) changes only the
+model, so the cab has to travel with the model, or the Dream gets two cabs and the Marshall none. The levels differ too: a
+head capture wants the guitar about 14 dB hotter than the Dream captures, and a cab file can add 14 dB of its own, while the
+amp's Input and Output knobs are shared by every model the switch steps through.
+
+So a model may have one line in **`Cabs.txt`**, a plain text file in the same folder as the models
+(`Documents/GigRig/Amp models`):
+
+```
+# model name = cab file | level dB | input dB
+JVM OD1 green = V30 4x12 | -14 | +14
+JVM OD2 red (with its cab) = none | -2 | +14
+```
+
+- **cab file**: a WAV (its name spelt exactly as on the disk: Linux minds capitals), looked for beside the models first and then in `Documents/GigRig/Responses`, or a full path; `none` for
+  a model with its cab built in. Up to 85 ms is used (4096 points at 48 kHz), as the `ir` effect does.
+- **level**: that model's own output trim (with a cab it is put into the cab's points). **input**: how much hotter that model is
+  driven than the amp's Input knob says. Either may be left off (0 dB).
+- The cab is played inside the model, at the model's own rate (48 kHz inside 96), so it adds no delay, and it fades across
+  with the model when the amp switch or a song changes it. A cab costs about as much as an `ir` effect (a few % of a block).
+- The amp's status (and so the report's chain line) says "with its cab ..." and "its own input ..., level ...", or why a cab
+  could not be used; the model then plays without one.
+- **A model with no line, or a line of 0 dB and no cab, plays as every build before, sample for sample** (a check, with the
+  cab's points, its level and the trims each held to what they say). `NamAmp::cabFor` reads the file.
+- The file's name, its layout and the word `none` are on Tom's disk: never rename, only add.
+- Captures and cab files that are not Tom's own are kept out of the repository (their licences differ). The first ones, a
+  GPL collection of Marshall and Vox captures and two open cab files, are in the project files under `amp-models/`.
+
 ### The amp model's curve, worked out quickly (10 December 2026)
 
 An amp model bends the sound with one curve (tanh) several thousand times for every sample. The model's

@@ -3,6 +3,7 @@
 #include "Oversampler.h"
 #include "amp/NamAmp.h"
 #include "amp/QuickTanh.h"
+#include "ir/IrTools.h"
 
 #include <algorithm>
 #include <chrono>
@@ -10,6 +11,8 @@
 #include <cstdlib>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <random>
 
 namespace gigrig::fx
@@ -1408,6 +1411,117 @@ void ampChecks (const Check& check)
         const float step = biggestStep (y, from, y.size());
         check (allFinite (y) && step < std::max (steadyStep, 0.01f) * 2.5f && fx->status().find ("Clean") != std::string::npos,
                "amp: changing model while playing fades across without a click (biggest step " + num (step, 4) + ", steady " + num (steadyStep, 4) + ")");
+    }
+
+    // A model's own cab (29 Dec 2026, Tom's high gain Marshall: a capture of an amp head needs a cab after it, one with its
+    // cab built in must not get a second, and the amp switch must bring the cab with the model). Lines in Cabs.txt beside
+    // the models: a model with none is the model as before, sample for sample; a cab of one point at 1 is the same again;
+    // the level and the points do what they say; a cab that can't be read is reported and the model plays without one.
+    {
+        namespace fs = std::filesystem;
+        const auto name = makeEffect ("amp")->getText ("model");
+        fs::path source (name);
+        if (! source.is_absolute())
+            source = fs::path (NamAmp::modelFolder()) / (name + ".nam");
+        const auto dir = fs::temp_directory_path() / ("gigrig-cab-check-" + std::to_string (std::random_device{}()));
+        std::error_code ec;
+        fs::create_directories (dir, ec);
+        const std::string models[] { "Plain", "Wire", "Quiet", "Late", "Lost", "Capitals", "Trims", "Zero" };
+        for (const auto& m : models)
+            fs::copy_file (source, dir / (m + ".nam"), fs::copy_options::overwrite_existing, ec);
+
+        const auto writeTaps = [&] (const std::string& file, std::vector<float> taps)
+        {
+            ir::Wav w;
+            w.rate = 48000.0;
+            w.channels.push_back (std::move (taps));
+            std::string why;
+            ir::writeWav ((dir / file).string(), w, why);
+        };
+        writeTaps ("One.wav", { 1.0f });
+        std::vector<float> late (101, 0.0f);
+        late[100] = 1.0f;
+        writeTaps ("Hundred later.wav", late);
+        {
+            std::ofstream cabs (dir / "Cabs.txt");
+            cabs << "# model = cab file | level | input\nWire = One\nQuiet = One.wav | -6.02 dB\nLate = Hundred later\nLost = Nothing here\ncapitals = One | 0\nTrims = none | -6.02 | +6.02\nZero = none | 0 dB | 0 dB\n";
+        }
+
+        const auto x = sine (196.0, 0.8, 0.1, rate);
+        const auto through = [&] (const std::string& m, std::string* status = nullptr)
+        {
+            auto fx = makeEffect ("amp");
+            fx->setText ("model", (dir / (m + ".nam")).string());
+            if (status != nullptr) *status = fx->status();
+            fx->prepare (rate, 64);
+            return run (*fx, x);
+        };
+        std::string plainSays, wireSays, lostSays, capSays;
+        const auto plain = through ("Plain", &plainSays), wire = through ("Wire", &wireSays), quiet = through ("Quiet"),
+                   later = through ("Late"), lost = through ("Lost", &lostSays), caps = through ("Capitals", &capSays),
+                   zero = through ("Zero");
+        // Trims: the input 6 dB up and the level 6 dB down is the amp's own Input and Output knobs moved so.
+        std::string trimSays;
+        const auto trims = through ("Trims", &trimSays);
+        std::vector<float> knobs;
+        {
+            auto fx = makeEffect ("amp");
+            fx->setText ("model", (dir / "Plain.nam").string());
+            fx->setParam ("input", 6.02f);
+            fx->setParam ("output", -6.02f);
+            fx->prepare (rate, 64);
+            knobs = run (*fx, x);
+        }
+        float trimOff = 0.0f, zeroOff = 0.0f;
+        for (size_t i = 0; i < plain.size(); ++i)
+        {
+            trimOff = std::max (trimOff, std::abs (trims[i] - knobs[i]));
+            zeroOff = std::max (zeroOff, std::abs (zero[i] - plain[i]));
+        }
+
+        float sameWire = 0.0f, sameLost = 0.0f, quietOff = 0.0f, lateOff = 0.0f;
+        const float half = std::pow (10.0f, -6.02f / 20.0f);
+        for (size_t i = 0; i < plain.size(); ++i)
+        {
+            sameWire = std::max ({ sameWire, std::abs (wire[i] - plain[i]), std::abs (caps[i] - plain[i]) });
+            sameLost = std::max (sameLost, std::abs (lost[i] - plain[i]));
+            quietOff = std::max (quietOff, std::abs (quiet[i] - half * plain[i]));
+            if (i >= 200)
+                lateOff = std::max (lateOff, std::abs (later[i] - plain[i - 200]));     // 100 points at 48 kHz = 200 samples at 96
+        }
+
+        // The amp switch from a model with no cab to one with a cab, mid-note: the 20 ms fade carries the cab with it, no click.
+        float switchStep = 0.0f, steadyStep = 0.0f;
+        {
+            auto fx = makeEffect ("amp");
+            fx->setText ("model", (dir / "Plain.nam").string());
+            fx->prepare (rate, 64);
+            auto y = x;
+            for (size_t i = 0; i + 64 <= y.size(); i += 64)
+            {
+                if (i == (size_t) (0.5 * rate))
+                    fx->setText ("model", (dir / "Late.nam").string());
+                float* c[1] { y.data() + i };
+                fx->process (c, 1, 64);
+            }
+            switchStep = biggestStep (y, from, y.size());
+            steadyStep = biggestStep (plain, from, plain.size());
+        }
+        check (switchStep < std::max (steadyStep, 0.01f) * 2.5f,
+               "amp: the amp switch from a model with no cab to one with its cab fades across without a click (biggest step "
+                 + num (switchStep, 4) + ", steady " + num (steadyStep, 4) + ")");
+
+        const bool tidy = fs::remove_all (dir, ec) > 0;
+        check (allFinite (trims) && trimOff < 1.0e-4f && zeroOff == 0.0f && trimSays.find ("its own input +6.0 dB, level -6.0 dB") != std::string::npos,
+               "amp: a model's own input and level trims in Cabs.txt are its Input and Output turned so (off by " + num (trimOff, 6)
+                 + "); a line of 0 dB is the model as before, sample for sample");
+        check (allFinite (plain) && sameWire == 0.0f && sameLost == 0.0f && quietOff < 1.0e-5f && lateOff < 1.0e-5f
+                 && plainSays.find ("cab") == std::string::npos && wireSays.find ("with its cab One") != std::string::npos
+                 && capSays.find ("with its cab") != std::string::npos
+                 && lostSays.find ("can't use its cab") != std::string::npos && lostSays.find ("so no cab") != std::string::npos && tidy,
+               "amp: a model's own cab (Cabs.txt) plays after it: none is the model as before, one point at 1 is the same to the last sample, "
+               "Level and the points do what they say (off by " + num (quietOff, 6) + " and " + num (lateOff, 6) + "), a cab that can't be read is reported ("
+                 + lostSays + ") and the model plays without one");
     }
 
     // A model that isn't there says so, and the amp keeps playing the one it had.
