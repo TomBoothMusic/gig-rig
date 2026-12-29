@@ -584,8 +584,11 @@ window" and "Mastering a recording again"; `src/MasterPlayer.*`). A soundcheck c
 with stems), every recording keeps its mix from before the mastering chain, and that file can be played from anywhere, looped and written
 out as a new master. **The trap:** the master player stands in for the recording mix inside `Mixer::process`, so while it is open the
 recording mix is not the live mix: every new door that starts a recording, a soundcheck or a copy must refuse then, as the ones there do.
-Studio writes over returns 1 and 2 after everything else and is never saved. Owed: Tom's eyes and ears on all of it; **raw
-stems that still play the loops** (the looper keeps no dry copy of a loop: a second lane per loop, as the stereo side lanes are kept).
+Studio writes over returns 1 and 2 after everything else and is never saved. Owed: Tom's eyes and ears on all of it.
+**Raw stems that still play the loops** (29 Dec 2026; `docs/recording.md`, the section of that name): in a raw pass the looper's side
+lanes are fed the raw sockets in place of the side signals (`Looper::setRawInputs`, `rawPass`), and the layers are read from them.
+**The trap:** what a side lane holds then means something else, so `wide` is dropped for every track as a raw pass begins and ends,
+and `findSideOut` plays nothing meanwhile; new code that reads a side lane must ask `rawPass` first.
 **A stem for every loop and overdub** (29 Dec 2026; `docs/recording.md`, "A stem for every loop and overdub"; `src/LayerStems.h`): only in a
 soundcheck's Rec with Stems on loops. **The trap:** the looper folds an older overdub into the loop's base, and during such a pass each
 folded overdub is also copied into a slot of a store lent for the pass; what a lane plays and what its layers play are worked out in two

@@ -404,15 +404,13 @@ moment, so they drop straight into a DAW lined up. The names end "(stem)".
 (Tom: "That'd stop me from filling up the hard drive when I mess up like 30 times"). **Keep, then master** keeps it and opens
 it in the mastering screen.
 
-**Not built yet:** raw stems that still play the loops (the looper keeps no dry copy of a loop).
-
 ### A stem for every loop and overdub
 
 Built 29 December 2026 (Tom's ask: three vocal loops stacked on one track, each as its own file for Reaper). **Not tried by Tom
 until he says so.** It is for after a gig, and only when the Remix window did not get there (Tom): **a gig's own recording
 never makes these files and stays the size it is.**
 
-The **Stems** button on the Rec pop-up and on a recording's page steps through three choices:
+The **Stems** button on the Rec pop-up steps through four choices (the fourth, **Stems: raw**, is the next section):
 
 - **Stems: off**: only the mixes.
 - **Stems: ch**: a file for every channel, its loops in it, and one for every mixer effect (as before).
@@ -450,6 +448,41 @@ at a block's start; the sound thread asks for no memory). The looper's part is `
 of `src/LooperSelfTest.cpp` (the layers add up to the loop at every sample; the loop itself is the samples it was with layers
 kept, with too little memory and with none) and "a stem for every loop" in `src/RecordingsSelfTest.cpp`. **New looper code
 that changes what a lane plays must do the same to its layers** (`renderLayers`).
+
+### Raw stems that still play the loops
+
+Built 29 December 2026 (Tom: "a full raw option that bypasses all effects and processing but still plays the loops"). **Not
+tried by Tom until he says so.** Like the loop stems it is made only by a **Rec on a soundcheck**, with **Stems: raw**.
+
+What the recording then holds:
+
+- **Every input in use, raw**: the plain socket before any effect ("... (raw for soundcheck)" or "... (raw)"), whatever the
+  act's record points say. These are the live playing.
+- **Every loop and every overdub, raw**, a file each: "Tom vocal raw loop T1 layer 1 (stem)" is the first recording on track 1
+  as it came in at the socket, "layer 2" the first overdub. It goes round, stops, is undone and fades exactly as the loop did
+  on the night, at the loop's own level, but with no effect, no gate, EQ or compressor on it.
+- The mixes and the act's own files as in any recording.
+
+Every file is the same length and starts at the same moment. **The raw files are on the raw timeline:** a raw loop lines up
+with the raw inputs, to the sample. An effect that delays the sound (a pitch effect, say) makes the finished mix that much
+later than the raw files, as it always has been for a raw file.
+
+Two things to know:
+
+- **While a raw pass runs, loops play no left-and-right part** (the looper's hidden second lane, which usually holds a
+  loop's stereo part, holds the raw sound instead). So the mixes of a raw pass are a touch narrower where a stereo effect
+  sits in a chain: make the mix you mean to keep in a pass of its own.
+- With **From here**, a loop that was already going when Rec was pressed has no raw file (its raw sound was never kept).
+  A kick on a socket inside the rig has the kick itself as its raw sound.
+
+The limits of the loop stems above (eight layers a track, 32 files, sixteen minutes, an undone overdub) are the same.
+
+For developers: `Looper::setRawInputs` hands the looper the raw sockets every block; only while `LayerStems::raw()` says
+the pass is raw are the side lanes fed them in place of the side signals (`rawPass` in `Looper::process`), and every
+layer is then read from the side lane (`Looper::layerSource`). As a raw pass begins or ends every track's stereo part is
+dropped (`wide`), because what the side lanes hold has changed its meaning. `Mixer::startRecording` with `stemsRaw`.
+Checks: "raw stems" at the end of `src/LooperSelfTest.cpp` (the loop is the same samples; the raw layers add up to the
+loop a looper played the raw socket would play) and in `src/RecordingsSelfTest.cpp`.
 
 ## A song's start, and listening
 
@@ -579,7 +612,6 @@ the settings; its words are on Tom's disk.
 - Listening to the recording mix on headphones before recording it (Tom, 28 Nov 2026: not needed).
 - Pausing the sound outright during a USB copy (the earlier plan); this build refuses and warns instead.
 - Starting a soundcheck with its loops at any point but a song's start (Listen plays from anywhere with the looper left out).
-- Raw stems that still play the loops.
 - The recorder holds 68 files at most (36 until 29 Dec 2026; 32 of them are for loop layers).
 
 ## For developers

@@ -207,7 +207,7 @@ constexpr int recSlotLayer = recSlotPreMaster + 1;
 
 /** What a recording made again from a soundcheck writes beside its mixes (startRecording): nothing more, a stem for
     every channel with its loops in it, or the channel's live sound and every loop layer as files of their own. */
-constexpr int stemsOff = 0, stemsChannels = 1, stemsLayers = 2;
+constexpr int stemsOff = 0, stemsChannels = 1, stemsLayers = 2, stemsRaw = 3;
 
 struct MixChannelSetup
 {
@@ -713,6 +713,10 @@ public:
         live sound alone, and every loop and every overdub the looper builds during the recording is a file of its own
         ("<channel> loop T1 layer 2 (stem)"), each as long as every other file. They are written as "Loop stem NN" and
         given their names when the recording stops; the ones no loop played into are deleted then. */
+    /** Raw stems (stemsRaw, 29 Dec 2026; docs/recording.md, "Raw stems that still play the loops"): the act's own record
+        points as ever, every socket in use raw whatever the act says, and every loop and overdub as a file of the RAW
+        sound it was recorded from ("<channel> raw loop T1 layer 2 (stem)"): no effect, no channel processing, on the
+        raw files' own timeline. While it runs no loop plays a stereo part (the looper's side lanes hold the raw sockets). */
     juce::String startRecording (const juce::File& parentFolder, int stems = stemsOff);
     void stopRecording();
     /** The go-between of the looper and the layer files (src/LayerStems.h). The engine hands it to the looper. */
@@ -1257,6 +1261,7 @@ private:
     MasterPlayer* player = nullptr;                         // the master player (set once by the engine)
     std::atomic<bool> stemTaps { false };                   // this recording takes every channel after its processing (stems)
     std::atomic<bool> layerTaps { false };                  // ... and then without its loops, which are files of their own (layer stems)
+    std::atomic<bool> rawLayerTaps { false };               // ... or the layers are raw, and the channels' files are the act's own (raw stems)
     LayerStems layerCore;
     juce::File layerFolder;                                 // the recording whose "Loop stem NN" files are to be named when it stops
     juce::StringArray layerFiles;                           // their names, by layer output

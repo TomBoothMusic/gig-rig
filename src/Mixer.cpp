@@ -2870,7 +2870,7 @@ std::vector<Mixer::RecordTrack> Mixer::recordTracks (int stems) const
         const auto& ch = now.channel[(size_t) c];
 
         // Stems: every channel heard in the mix (never an in-ear channel: monitors only), after its processing. A stereo channel's two sides are two stems.
-        if (stems != stemsOff)
+        if (stems == stemsChannels || stems == stemsLayers)
         {
             // With layer stems the channel's own file is its live sound alone: its loops are files of their own.
             if (ch.on && ch.socket >= 0 && ch.iem == 0)
@@ -2888,7 +2888,7 @@ std::vector<Mixer::RecordTrack> Mixer::recordTracks (int stems) const
 
     if (mixing)
     {
-        if (now.rec.fxTracks || stems != stemsOff)
+        if (now.rec.fxTracks || stems == stemsChannels || stems == stemsLayers)
             for (int f = 0; f < numMixFx; ++f)
                 if (now.fx[(size_t) f].on)
                 {
@@ -2905,13 +2905,14 @@ std::vector<Mixer::RecordTrack> Mixer::recordTracks (int stems) const
 
         // A file for every loop layer the looper may build (src/LayerStems.h). Which loop each one carries is only
         // known as the loops are built, so they are named when the recording stops (finishLayerFiles).
-        if (stems == stemsLayers)
+        if (stems == stemsLayers || stems == stemsRaw)
             for (int i = 0; i < numLayerOuts; ++i)
                 tracks.push_back ({ recSlotLayer + i, "Loop stem " + juce::String (i + 1).paddedLeft ('0', 2), 1 });
     }
 
     // The soundcheck copy: every socket a channel uses, raw, once (a socket already recorded raw needs no second file).
-    if (now.rec.checkCopy)
+    // Raw stems: always, whatever the act says, because the raw sockets are the live half of them.
+    if (now.rec.checkCopy || stems == stemsRaw)
     {
         unsigned covered = 0;
 
@@ -2961,8 +2962,9 @@ juce::String Mixer::startRecording (const juce::File& parentFolder, int stems)
     std::vector<MixRecorder::Track> tracks;
     const auto list = recordTracks (stems);
     stems = wanted.load() ? stems : stemsOff;
-    stemTaps.store (stems != stemsOff);
-    layerTaps.store (stems == stemsLayers);
+    stemTaps.store (stems == stemsChannels || stems == stemsLayers);
+    layerTaps.store (stems == stemsLayers || stems == stemsRaw);
+    rawLayerTaps.store (stems == stemsRaw);
     layerFiles.clear();
 
     for (const auto& t : list)
@@ -3018,26 +3020,28 @@ juce::String Mixer::startRecording (const juce::File& parentFolder, int stems)
                  "  stem: a channel after its own gate, EQ and compressors, with its loops, before its fader (a recording made with Stems).\n"
                  "  live (stem): the same without its loops (a recording made with a stem for every loop).\n"
                  "  loop T1 layer 1 (stem): one layer of a loop alone, as the looper played it back to that channel, before the channel's fader. T1 is the looper's track; layer 1 is the first recording, layer 2 the first overdub, and so on.\n"
+                 "  raw loop T1 layer 1 (stem): one layer of a loop as it came in at the socket, with no effect and no channel processing (a recording made with raw stems). It lines up with the raw files.\n"
                  "  Recording mix before mastering: the same balance before its EQ, compressors and limiter, so it can be mastered again on the rig.\n"
                  "  Master (written later, by the player): the recording mix mastered again from that file.\n";
         folder.getChildFile ("About this recording.txt").replaceWithText (about);
 
         // Layer stems: the looper is lent memory to keep every layer apart from now on, and the files' names are
         // remembered by layer output for the naming at the end.
-        if (stems == stemsLayers)
+        if (stems == stemsLayers || stems == stemsRaw)
         {
             for (size_t i = 0; i < list.size() && (int) i < names.size(); ++i)
                 if (list[i].slot >= recSlotLayer && list[i].slot < recSlotLayer + numLayerOuts)
                     layerFiles.set (list[i].slot - recSlotLayer, names[(int) i]);
 
             layerFolder = folder;
-            layerCore.begin (rate);
+            layerCore.begin (rate, 16.0 * 60.0, stems == stemsRaw);
         }
     }
     else
     {
         stemTaps.store (false);
         layerTaps.store (false);
+        rawLayerTaps.store (false);
     }
 
     return error;
@@ -3080,12 +3084,12 @@ void Mixer::finishLayerFiles()
         }
 
         // The channel the loop came back on: the first ordinary channel on the lane's socket.
-        juce::String channel = "Loop";
+        juce::String channel = rawLayerTaps.load() ? "Raw loop" : "Loop";
 
         for (int c = 0; c < numMixChannels; ++c)
             if (const auto& ch = now.channel[(size_t) c]; ch.on && ch.iem == 0 && ch.socket == who.socket && who.socket >= 0)
             {
-                channel = ch.name + " loop";
+                channel = ch.name + (rawLayerTaps.load() ? " raw loop" : " loop");
                 break;
             }
 
@@ -3114,6 +3118,7 @@ void Mixer::finishLayerFiles()
               + (layerCore.lostLayers() > 0 ? ", " + juce::String (layerCore.lostLayers()) + " layers with no file left" : juce::String());
     layerFiles.clear();
     layerTaps.store (false);
+    rawLayerTaps.store (false);
     layerCore.end();
 }
 
@@ -4381,7 +4386,7 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
         }
 
         // Layer stems (src/LayerStems.h): the channel's own file is its live sound alone, here, before its loops rejoin.
-        const bool liveStem = layerTaps.load (std::memory_order_relaxed) && rec.wants (c);
+        const bool liveStem = layerTaps.load (std::memory_order_relaxed) && ! rawLayerTaps.load (std::memory_order_relaxed) && rec.wants (c);
         if (liveStem)
             rec.write (c, work, nullptr, n);
 

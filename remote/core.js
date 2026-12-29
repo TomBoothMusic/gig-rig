@@ -1347,16 +1347,18 @@ GR.keepOrDiscard = (name, what, onKeep, onDiscard) =>
     });
 };
 
-/** Stems for a soundcheck's Rec (29 Dec 2026): off, a file per channel (its loops in it), or the channel's live sound
-    and a file for every loop and overdub. The screens' own choice; a press steps to the next. */
+/** Stems for a soundcheck's Rec (29 Dec 2026): off, a file per channel (its loops in it), the channel's live sound
+    and a file for every loop and overdub, or raw (every input and every loop layer with no effects or processing).
+    The screens' own choice; a press steps to the next. */
 GR.stemChoice = function () {
-    const now = GR.ui.recStems === 'layers' ? 'layers' : GR.ui.recStems === true ? true : false;
+    const now = GR.ui.recStems === 'layers' || GR.ui.recStems === 'raw' ? GR.ui.recStems : GR.ui.recStems === true ? true : false;
     return {
         value: now,
         on: now !== false,
-        label: now === 'layers' ? 'Stems: loops' : now ? 'Stems: ch' : 'Stems: off',
-        hint: now === 'layers' ? 'Live sound, and a file per loop and overdub.' : now ? 'A file per channel and effect too.' : 'Only the mixes.',
-        step: function () { GR.ui.recStems = now === false ? true : now === true ? 'layers' : false; }
+        label: now === 'raw' ? 'Stems: raw' : now === 'layers' ? 'Stems: loops' : now ? 'Stems: ch' : 'Stems: off',
+        hint: now === 'raw' ? 'No effects: each input, and a file per loop and overdub.' : now === 'layers' ? 'Live sound, and a file per loop and overdub.'
+              : now ? 'A file per channel and effect too.' : 'Only the mixes.',
+        step: function () { GR.ui.recStems = now === false ? true : now === true ? 'layers' : now === 'layers' ? 'raw' : false; }
     };
 };
 

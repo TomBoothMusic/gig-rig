@@ -505,7 +505,7 @@ private:
     void applyInputLayout();
     std::atomic<int> wildBlocks { 0 }, scrubbedBlocks { 0 };
     void processInner (const float* const* inputs, int numIns, float* const* outputs, int numOuts, int numSamples) noexcept;
-    std::array<const float*, 64> withKick {}, rawWide {};
+    std::array<const float*, 64> withKick {}, rawWide {}, rawLoop {};
     juce::int64 lastCallbackTicks = 0;
     int samplesSinceReset = 0;
     juce::int64 samplesCounted = 0;

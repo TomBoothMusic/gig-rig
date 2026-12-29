@@ -1154,6 +1154,7 @@ void Looper::startRecording (int track, int sw) noexcept
 
     tr.recActive = true;
     tr.wide = 0;                // a new loop: what its side lanes hold is found as it is written (runWriters)
+    tr.rawOk = rawPass;         // raw layers (setRawInputs): from its first sample on, its side lanes hold the raw sockets
     tr.preCaptured = false;
     tr.recLength = 0;
     tr.recWrittenTo = juce::jmin (now, tr.recStart);
@@ -1522,7 +1523,7 @@ void Looper::beginOverdub (int track, juce::int64 pressedAt) noexcept
 
         if (! tr.foldDiscard)
         {
-            if (layerStems != nullptr && layerStems->keeping() && tr.layers >= 1)
+            if (layerStems != nullptr && layerStems->keeping() && tr.layers >= 1 && layerSource (tr, 0) != nullptr)
             {
                 const int slot = juce::jmin (tr.layers, maxLoopLayers - 1);
                 const bool first = tr.keptSlots == 0;
@@ -1706,7 +1707,7 @@ void Looper::fadeAway (Track& tr) noexcept
         lane.tailOutputMask = lane.outputMask;
 
         // Each layer fades away the same way into its own output (setLayerStems), so no stem stops in mid wave.
-        if (layerStems != nullptr && layerStems->keeping())
+        if (const auto* source = layerStems != nullptr && layerStems->keeping() ? layerSource (tr, l) : nullptr)
         {
             const int track = (int) (&tr - tracks.data());
             const int baseSlots = juce::jmax (1, tr.keptSlots);
@@ -1714,8 +1715,8 @@ void Looper::fadeAway (Track& tr) noexcept
 
             for (int s = 0; s < maxLoopLayers; ++s)
             {
-                const float* held = s >= baseSlots ? nullptr : tr.keptSlots > 0 ? tr.kept[(size_t) l][(size_t) s] : base;
-                const float* over = s == dubSlot && tr.dubGain > 0.0f ? dub : nullptr;
+                const float* held = s >= baseSlots ? nullptr : tr.keptSlots > 0 ? tr.kept[(size_t) l][(size_t) s] : source->base.data();
+                const float* over = s == dubSlot && tr.dubGain > 0.0f ? source->dub.data() : nullptr;
 
                 if (held == nullptr && over == nullptr)
                     continue;
@@ -1935,7 +1936,7 @@ void Looper::render (juce::int64 from, juce::int64 to, float* const* outputs, in
     // a block plays into it, and its bit says so; one that nothing plays into is never touched.
     const auto findSideOut = [&] (juce::uint32 inputMask) noexcept -> float*
     {
-        if (laneBuses == nullptr || laneSideBuses == nullptr)
+        if (laneBuses == nullptr || laneSideBuses == nullptr || rawPass)       // a raw pass: the side lanes hold raw sockets, never played
             return nullptr;
 
         for (int socket = 0; socket < numLaneBuses; ++socket)
@@ -2161,7 +2162,12 @@ float* Looper::layerOutput (Track& tr, int track, int lane, int slot) noexcept
 void Looper::renderLayers (Track& tr, int track, int l, juce::int64 startIndex, float startGain, float startDub, float dubTarget,
                            bool dubGliding, bool withDub, float dubStep, int count, int offset) noexcept
 {
-    const auto& lane = tr.lanes[(size_t) l];
+    const auto* source = layerSource (tr, l);       // the lane itself, or in a raw pass its side lane (the raw sockets)
+
+    if (source == nullptr)
+        return;
+
+    const auto& lane = *source;
     const int baseSlots = juce::jmax (1, tr.keptSlots);
 
     // The layers the loop itself holds: the first recording and every overdub folded in since.
@@ -2251,12 +2257,15 @@ void Looper::fold (Track& tr, juce::int64 count) noexcept
 
             // A stem for every layer (setLayerStems): the layer is kept by itself as it goes into the loop, and the
             // first time the loop as it stood before it. Only copies: the loop gets what it always got.
-            if (l < tr.numLanes && ! tr.foldDiscard && tr.foldSlot >= 0)
+            // In a raw pass the layer is the side lane's (it holds the raw sockets), kept under its lane's number.
+            if ((l < tr.numLanes) != rawPass && ! tr.foldDiscard && tr.foldSlot >= 0)
             {
-                if (tr.foldKeepBase && tr.kept[(size_t) l][0] != nullptr)
-                    juce::FloatVectorOperations::copy (tr.kept[(size_t) l][0] + tr.foldNext, lane.base.data() + tr.foldNext, chunk);
+                const auto of = (size_t) (l < tr.numLanes ? l : l - tr.numLanes);
 
-                if (auto* keep = tr.kept[(size_t) l][(size_t) tr.foldSlot])
+                if (tr.foldKeepBase && tr.kept[of][0] != nullptr)
+                    juce::FloatVectorOperations::copy (tr.kept[of][0] + tr.foldNext, lane.base.data() + tr.foldNext, chunk);
+
+                if (auto* keep = tr.kept[of][(size_t) tr.foldSlot])
                 {
                     if (tr.foldCopy)    juce::FloatVectorOperations::copy (keep + tr.foldNext, dub, chunk);
                     else                juce::FloatVectorOperations::add (keep + tr.foldNext, dub, chunk);
@@ -2481,6 +2490,22 @@ void Looper::process (const float* const* inputs, int numInputs, float* const* o
         forgetLayers();
     hadLayerStems = layerStems != nullptr;
 
+    // Raw layers (setRawInputs): as a raw pass begins or ends, what the side lanes hold changes its meaning (a loop's
+    // stereo part, or the raw sockets), so no loop has a stereo part or a raw layer until it is recorded afresh.
+    if (const bool raw = layerStems != nullptr && layerStems->keeping() && layerStems->raw() && rawInputs != nullptr; raw != rawPass)
+    {
+        rawPass = raw;
+
+        for (auto& tr : tracks)
+        {
+            tr.wide = tr.tailWide = 0;
+            tr.rawOk = false;
+
+            for (size_t l = (size_t) maxLoopLanes; l < tr.lanes.size(); ++l)
+                tr.lanes[l].sideUntil = std::numeric_limits<juce::int64>::min();
+        }
+    }
+
     // Every track keeps the last few seconds of its own inputs, mixed. Recordings and overdubs
     // are copied out of this, which is what lets them reach back in time.
     for (auto& tr : tracks)
@@ -2489,8 +2514,8 @@ void Looper::process (const float* const* inputs, int numInputs, float* const* o
         {
             // A side lane (setSides) keeps its sockets' side signals the same way. With none there, and its ring all
             // silence already, there is nothing to write.
-            const auto* const* from = lane.side ? inputSides : inputs;
-            const int fromCount = juce::jmin (lane.side ? numInputSides : numInputs, 32);
+            const auto* const* from = ! lane.side ? inputs : rawPass ? rawInputs : inputSides;
+            const int fromCount = juce::jmin (! lane.side ? numInputs : rawPass ? numRawInputs : numInputSides, 32);
 
             if (lane.side)
             {
@@ -2501,7 +2526,8 @@ void Looper::process (const float* const* inputs, int numInputs, float* const* o
 
                 if (any)
                 {
-                    lane.sideUntil = now + numSamples;
+                    if (! rawPass)
+                        lane.sideUntil = now + numSamples;      // a raw pass: no loop gets a stereo part from the raw sockets
                     lane.ringZeros = 0;
                 }
                 else if (lane.ringZeros >= ringSize)

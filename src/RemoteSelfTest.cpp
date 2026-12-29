@@ -988,7 +988,12 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                     cmd ("{\"op\":\"check.stop\"}");
                     engine.tick();
                     cmd ("{\"op\":\"check.discard\"}");
-                    const bool layersDone = layerRec && ! engine.mixer().layerStems().isOn() && listNow().size() == before;
+                    const bool rawRec = fine (cmd ("{\"op\":\"check.rec\",\"name\":" + q (recName) + ",\"stems\":\"raw\"}")) && (bool) api.live()["check"]["rec"]
+                                          && engine.mixer().layerStems().isOn() == engine.mixer().isOn();
+                    cmd ("{\"op\":\"check.stop\"}");
+                    engine.tick();
+                    cmd ("{\"op\":\"check.discard\"}");
+                    const bool layersDone = layerRec && rawRec && ! engine.mixer().layerStems().isOn() && listNow().size() == before;
                     const juce::String layerSaid = layersDone ? juce::String() : "layers: " + juce::JSON::toString (layerAnswer, true) + " on " + juce::String ((int) layerOn) + ", off after " + juce::String ((int) ! engine.mixer().layerStems().isOn())
                                                                                    + ", list " + juce::String (listNow().size()) + " of " + juce::String (before) + " ";
 
@@ -1017,7 +1022,7 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                     const bool asked = made.isNotEmpty() && made != recName && ! (bool) api.live()["check"]["rec"];
                     const bool gone = fine (cmd ("{\"op\":\"check.discard\"}")) && listNow().size() == before && api.live()["check"]["made"].toString().isEmpty();
                     check (studio && closed && player && rec && layersDone && notPlaying && fromHere && movesKept && asked && gone,
-                           juce::String ("remote: Studio goes on and off with its level, the master player opens a recording, seeks, loops a section and closes (and is refused with nothing open), and a soundcheck's Rec (from its start, with a stem for every loop too, or from where it is playing until Rec again; a fader moved meanwhile is remembered and Undo takes it back) asks Keep or Discard and Discard leaves the list as it was")
+                           juce::String ("remote: Studio goes on and off with its level, the master player opens a recording, seeks, loops a section and closes (and is refused with nothing open), and a soundcheck's Rec (from its start, with a stem for every loop or raw stems too, or from where it is playing until Rec again; a fader moved meanwhile is remembered and Undo takes it back) asks Keep or Discard and Discard leaves the list as it was")
                              + " (" + (studio ? "" : "studio ") + (closed ? "" : "closed ") + (player ? "" : "player ") + (rec ? "" : "rec ") + layerSaid + (notPlaying ? "" : "notPlaying ") + (fromHere ? "" : "fromHere ") + (movesKept ? "" : "moves ") + (asked ? "" : "asked ") + (gone ? "" : "gone ") + ")");
 
                     // A song's start and the listening cursor (28 Dec 2026).

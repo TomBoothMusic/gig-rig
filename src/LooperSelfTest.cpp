@@ -1528,6 +1528,7 @@ void runLooperSelfTest (const Check& check)
         struct Run
         {
             std::vector<float> loop;                                    // what the mixer was played
+            std::vector<float> layersSum;                               // every layer output added together
             std::array<std::vector<float>, numLayerOuts> layer;         // what each layer output was played
             double worstSum = 0.0;                                      // the furthest the layers were from the loop
             std::array<LayerStems::Who, numLayerOuts> who;
@@ -1536,7 +1537,8 @@ void runLooperSelfTest (const Check& check)
         };
 
         // mode 0: no layer stems at all; 1: handed over but no pass begun; 2: a pass with plenty of memory;
-        // 3: a pass with memory for the first overdub only.
+        // 3: a pass with memory for the first overdub only; 4: a raw pass (the layers are the raw socket's);
+        // 5: none of it, and the looper is played the raw socket itself (what the raw layers must add up to).
         const auto play = [&] (int mode)
         {
             Run r;
@@ -1552,8 +1554,9 @@ void runLooperSelfTest (const Check& check)
             song.bank[0][0] = 1;        // T1 REC/PLAY
             looper->setSong (song);
 
-            std::vector<float> in ((size_t) blockSize), bus ((size_t) blockSize), stray ((size_t) blockSize);
-            std::array<const float*, 16> ins {};
+            std::vector<float> in ((size_t) blockSize), rawIn ((size_t) blockSize), bus ((size_t) blockSize), stray ((size_t) blockSize);
+            std::array<const float*, 16> ins {}, raws {};
+            raws[socket] = rawIn.data();
             std::array<float*, 16> buses {};
             std::array<float*, numLoopOutputs> outs {};
             ins[socket] = in.data();
@@ -1566,12 +1569,19 @@ void runLooperSelfTest (const Check& check)
                 for (int b = 0; b < blocks; ++b, time += blockSize)
                 {
                     for (int i = 0; i < blockSize; ++i)
+                    {
                         in[(size_t) i] = 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * pitch[(size_t) stage] * (double) (time + i) / rate);
+                        rawIn[(size_t) i] = 0.15f * (float) std::sin (juce::MathConstants<double>::twoPi * 1.37 * pitch[(size_t) stage] * (double) (time + i) / rate);
+                    }
+
+                    if (mode == 5)
+                        in = rawIn;
 
                     std::fill (bus.begin(), bus.end(), 0.0f);
                     std::fill (stray.begin(), stray.end(), 0.0f);
                     looper->setLaneBuses (buses.data(), 16, stray.data());
-                    looper->setLayerStems (mode == 0 ? nullptr : &stems);
+                    looper->setLayerStems (mode == 0 || mode == 5 ? nullptr : &stems);
+                    looper->setRawInputs (raws.data(), 16);
                     looper->process (ins.data(), 16, outs.data(), blockSize);
                     r.loop.insert (r.loop.end(), bus.begin(), bus.end());
 
@@ -1581,13 +1591,14 @@ void runLooperSelfTest (const Check& check)
                         for (int o = 0; o < numLayerOuts; ++o)
                             if (const auto* played = stems.played (o))
                                 sum += played[i];
-                        if (mode >= 2)
+                        if (mode == 2 || mode == 3)
                             r.worstSum = juce::jmax (r.worstSum, std::abs (sum - (double) bus[(size_t) i]));
+                        r.layersSum.push_back ((float) sum);
                     }
 
                     for (int o = 0; o < numLayerOuts; ++o)
                     {
-                        const auto* played = mode == 0 ? nullptr : stems.played (o);
+                        const auto* played = mode == 0 || mode == 5 ? nullptr : stems.played (o);
                         if (played != nullptr)  r.layer[(size_t) o].insert (r.layer[(size_t) o].end(), played, played + blockSize);
                         else                    r.layer[(size_t) o].insert (r.layer[(size_t) o].end(), (size_t) blockSize, 0.0f);
                     }
@@ -1606,8 +1617,8 @@ void runLooperSelfTest (const Check& check)
                 run (1);
             };
 
-            if (mode >= 2)
-                stems.begin (rate, mode == 2 ? 60.0 : 2.0);     // the loop is just under a second: two seconds hold the first recording and one overdub
+            if (mode >= 2 && mode != 5)
+                stems.begin (rate, mode == 3 ? 2.0 : 60.0, mode == 4);     // the loop is just under a second: two seconds hold the first recording and one overdub
 
             run (40);
             tap();          // record (the first pitch)
@@ -1700,6 +1711,22 @@ void runLooperSelfTest (const Check& check)
         check (tight.merged >= 1 && tight.lost == 0 && tight.outsPlayed >= 2 && tight.worstSum < 2.0e-6,
                "a stem for every loop: with memory for one overdub only, the later overdubs join the layer before them and the layers still add up to the loop ("
                + juce::String (tight.outsPlayed) + " layers, " + juce::String (tight.merged) + " joined, furthest " + juce::String (tight.worstSum, 9) + ")");
+
+        // Raw stems (29 Dec 2026, Looper::setRawInputs): in a raw pass the loop is still the samples it was, and its
+        // layers are the raw socket's sound: together they are what a looper played the raw socket itself plays.
+        const auto raw = play (4), rawLoop = play (5);
+        double rawWorst = 0.0, rawLoud = 0.0;
+
+        for (size_t i = 0; i < raw.layersSum.size() && i < rawLoop.loop.size(); ++i)
+        {
+            rawWorst = juce::jmax (rawWorst, std::abs ((double) raw.layersSum[i] - (double) rawLoop.loop[i]));
+            rawLoud = juce::jmax (rawLoud, std::abs ((double) rawLoop.loop[i]));
+        }
+
+        check (raw.loop == none.loop && raw.outsPlayed == 4 && raw.merged == 0 && raw.lost == 0 && rawLoud > 0.2 && rawWorst < 2.0e-6
+                   && raw.layersSum.size() == rawLoop.loop.size() && raw.freed,
+               "raw stems: in a raw pass the loop itself is the same samples, and its four layers are the raw socket's sound, adding up at every sample to the loop a looper played the raw socket would play ("
+               + juce::String (raw.outsPlayed) + " layers, furthest " + juce::String (rawWorst, 9) + ", peak " + juce::String (rawLoud, 3) + ")");
     }
 }
 

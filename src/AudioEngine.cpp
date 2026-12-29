@@ -1977,12 +1977,28 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
             loopCore.setLaneBuses (mixCore.laneBuses(), numMixSockets, mixCore.strayBus());
             loopCore.setSides (mixCore.loopSides(), juce::jmin (numSockets, 64), mixCore.laneSideBuses(), numMixSockets);
             loopCore.setLayerStems (&mixCore.layerStems());     // a stem for every loop layer: does nothing until a recording asks
+
+            // Raw layers (29 Dec 2026): the sockets as they came in. The kick on a socket inside the rig has no input
+            // of the interface, so there the kick itself is the raw sound.
+            const float* const* rawForLoops = rawSockets;
+
+            if (inside && kickJoins && numSockets <= (int) rawLoop.size())
+            {
+                for (int s = 0; s < numSockets; ++s)
+                    rawLoop[(size_t) s] = rawSockets[s];
+
+                rawLoop[(size_t) kickSocket] = kickBuf.data();
+                rawForLoops = rawLoop.data();
+            }
+
+            loopCore.setRawInputs (rawForLoops, numSockets);
         }
         else
         {
             loopCore.setLaneBuses (nullptr, 0, nullptr);
             loopCore.setSides (nullptr, 0, nullptr, 0);
             loopCore.setLayerStems (nullptr);
+            loopCore.setRawInputs (nullptr, 0);
         }
 
         loopCore.setTimedPresses (replayPresses.data(), numReplayed);

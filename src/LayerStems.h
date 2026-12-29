@@ -51,9 +51,10 @@ public:
     }
 
     /** A pass begins: memory for `seconds` of one layer's sound in all (every layer kept takes its loop's length). */
-    void begin (double rate, double seconds = 16.0 * 60.0)
+    void begin (double rate, double seconds = 16.0 * 60.0, bool rawLayers = false)
     {
         tidy();
+        rawAsked.store (rawLayers);
         const auto wanted = (juce::int64) (juce::jmax (1.0, rate) * seconds);
 
         if (store == nullptr || storeSamples != wanted)
@@ -133,6 +134,7 @@ public:
 
         data = dataAsked.load();
         size = data != nullptr ? sizeAsked.load() : 0;
+        rawNow = data != nullptr && rawAsked.load();
         taken = 0;
         outsUsed = 0;
         for (auto& w : whoPacked)
@@ -145,6 +147,10 @@ public:
     }
 
     bool keeping() const noexcept               { return data != nullptr; }
+
+    /** Raw layers (29 Dec 2026): the pass keeps each layer as it came in at the socket, with no effect and no channel
+        processing, in place of the finished layer. The looper's own loops are what they always are. */
+    bool raw() const noexcept                   { return rawNow; }
 
     /** `count` samples of the store, or null when it is full. */
     float* take (juce::int64 count) noexcept
@@ -213,6 +219,7 @@ private:
     // shared
     std::atomic<float*> dataAsked { nullptr };
     std::atomic<juce::int64> sizeAsked { 0 };
+    std::atomic<bool> rawAsked { false };
     std::atomic<juce::uint32> serialAsked { 0 }, serialSeen { 0 };
     std::array<std::atomic<int>, numLayerOuts> whoPacked = makeEmpty();
     std::atomic<int> merged { 0 }, lost { 0 };
@@ -220,6 +227,7 @@ private:
     // sound thread
     float* data = nullptr;
     juce::int64 size = 0, taken = 0;
+    bool rawNow = false;
     juce::uint32 serialNow = 0, usedMask = 0;
     int outsUsed = 0;
     std::vector<float> outData;
