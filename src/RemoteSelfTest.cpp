@@ -981,6 +981,17 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                     engine.tick();
                     cmd ("{\"op\":\"check.discard\"}");
 
+                    // Rec with a stem for every loop and overdub (29 Dec 2026): "stems" may be the word "layers".
+                    const auto layerAnswer = cmd ("{\"op\":\"check.rec\",\"name\":" + q (recName) + ",\"stems\":\"layers\"}");
+                    const bool layerOn = engine.mixer().layerStems().isOn();
+                    const bool layerRec = fine (layerAnswer) && (bool) api.live()["check"]["rec"] && layerOn == engine.mixer().isOn();      // the layers are the mixer's: with it off there are none
+                    cmd ("{\"op\":\"check.stop\"}");
+                    engine.tick();
+                    cmd ("{\"op\":\"check.discard\"}");
+                    const bool layersDone = layerRec && ! engine.mixer().layerStems().isOn() && listNow().size() == before;
+                    const juce::String layerSaid = layersDone ? juce::String() : "layers: " + juce::JSON::toString (layerAnswer, true) + " on " + juce::String ((int) layerOn) + ", off after " + juce::String ((int) ! engine.mixer().layerStems().isOn())
+                                                                                   + ", list " + juce::String (listNow().size()) + " of " + juce::String (before) + " ";
+
                     // Rec from where it is playing (Tom: wait out the chat, press Rec just before the song), and Rec again ends it.
                     const bool notPlaying = ! fine (cmd ("{\"op\":\"check.rec\",\"name\":" + q (recName) + ",\"now\":true}")) && ! fine (cmd ("{\"op\":\"check.recStop\"}"));
                     engine.mixMoves().withoutTimer();
@@ -1005,9 +1016,9 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                     const auto made = api.live()["check"]["made"].toString();
                     const bool asked = made.isNotEmpty() && made != recName && ! (bool) api.live()["check"]["rec"];
                     const bool gone = fine (cmd ("{\"op\":\"check.discard\"}")) && listNow().size() == before && api.live()["check"]["made"].toString().isEmpty();
-                    check (studio && closed && player && rec && notPlaying && fromHere && movesKept && asked && gone,
-                           juce::String ("remote: Studio goes on and off with its level, the master player opens a recording, seeks, loops a section and closes (and is refused with nothing open), and a soundcheck's Rec (from its start, or from where it is playing until Rec again; a fader moved meanwhile is remembered and Undo takes it back) asks Keep or Discard and Discard leaves the list as it was")
-                             + " (" + (studio ? "" : "studio ") + (closed ? "" : "closed ") + (player ? "" : "player ") + (rec ? "" : "rec ") + (notPlaying ? "" : "notPlaying ") + (fromHere ? "" : "fromHere ") + (movesKept ? "" : "moves ") + (asked ? "" : "asked ") + (gone ? "" : "gone ") + ")");
+                    check (studio && closed && player && rec && layersDone && notPlaying && fromHere && movesKept && asked && gone,
+                           juce::String ("remote: Studio goes on and off with its level, the master player opens a recording, seeks, loops a section and closes (and is refused with nothing open), and a soundcheck's Rec (from its start, with a stem for every loop too, or from where it is playing until Rec again; a fader moved meanwhile is remembered and Undo takes it back) asks Keep or Discard and Discard leaves the list as it was")
+                             + " (" + (studio ? "" : "studio ") + (closed ? "" : "closed ") + (player ? "" : "player ") + (rec ? "" : "rec ") + layerSaid + (notPlaying ? "" : "notPlaying ") + (fromHere ? "" : "fromHere ") + (movesKept ? "" : "moves ") + (asked ? "" : "asked ") + (gone ? "" : "gone ") + ")");
 
                     // A song's start and the listening cursor (28 Dec 2026).
                     const bool idle = ! fine (cmd ("{\"op\":\"check.listen\",\"t\":0.1}")) && ! fine (cmd ("{\"op\":\"check.startAt\",\"n\":0,\"t\":0.1}"));

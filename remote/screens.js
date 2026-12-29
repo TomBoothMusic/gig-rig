@@ -2535,7 +2535,7 @@ GR.screens.record = (root) =>
         const playing = liveCheck.on && liveCheck.name === x.name;
         const line = h ('p', { class: 'hint' });
         const withLoops = GR.ui.recLoops !== false;     // remembered on this phone only
-        const stems = GR.ui.recStems === true;          // a soundcheck's Rec writes stems too (this screen's own choice)
+        const pick = GR.stemChoice();                    // a soundcheck's Rec writes stems too (this screen's own choice)
         const liveMaster = (GR.live && GR.live.master) || {};
         root.append (
             pageHead (() => go ({ kind: 'recs' }), 'Recordings', x.name, facts (x)),
@@ -2562,8 +2562,8 @@ GR.screens.record = (root) =>
                 // Tune vocal (28 Dec 2026): a raw vocal tuned gently in three stages; a remix then plays the tuned file.
                 h ('button', { class: 'choice', disabled: ! (x.check > 0) || playing || !! liveMaster.on, onclick: () => go ({ kind: 'tune', name: x.name }) },
                     h ('b', { text: 'Tune vocal' }), h ('small', { text: x.check > 0 ? 'Pick a raw vocal, a key and three stages.' : 'No raw files.' })),
-                h ('button', { class: 'choice' + (stems ? ' on' : ''), 'aria-pressed': stems ? 'true' : 'false', disabled: ! (x.check > 0), onclick: () => { GR.ui.recStems = ! stems; GR.render(); } },
-                    h ('b', { text: stems ? 'Stems: on' : 'Stems: off' }), h ('small', { text: 'Soundcheck Rec adds a file per channel.' })),
+                h ('button', { class: 'choice' + (pick.on ? ' on' : ''), 'aria-pressed': pick.on ? 'true' : 'false', disabled: ! (x.check > 0), onclick: () => { pick.step(); GR.render(); } },
+                    h ('b', { text: pick.label }), h ('small', { text: pick.hint })),
                 h ('button', { class: 'choice' + (x.kept ? ' on' : ''), 'aria-pressed': x.kept ? 'true' : 'false', onclick: () => order ({ op: 'recs.keep', name: x.name, on: ! x.kept }) },
                     h ('b', { text: x.kept ? 'Kept' : 'Keep' }), h ('small', { text: 'Safe from Clear.' })),
                 h ('button', { class: 'choice', disabled: ! recs.drives.length || !! liveCopy.on, onclick: () => copyTo ([x.name]) }, h ('b', { text: 'Copy to USB' }),

@@ -389,7 +389,7 @@ public:
         of it (with its own file before mastering), stopping both at its end (song 0 or more: only that song, from
         its start to the next song's); with stems, every channel after its
         processing and each mixer effect as files of their own too (Mixer::startRecording). Returns an error, or empty. */
-    juce::String recordSoundcheck (const juce::String& recordingName, bool stems = false, int song = -1, bool fromNow = false);
+    juce::String recordSoundcheck (const juce::String& recordingName, int stems = stemsOff, int song = -1, bool fromNow = false);
     /** Rec pressed again: the new recording ends here (the screens ask Keep or Discard); the soundcheck plays on. */
     juce::String stopSoundcheckRecording();
     /** The recording a soundcheck's Rec has just made, waiting for Tom's Keep or Discard (empty: none). */

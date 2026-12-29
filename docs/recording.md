@@ -404,8 +404,52 @@ moment, so they drop straight into a DAW lined up. The names end "(stem)".
 (Tom: "That'd stop me from filling up the hard drive when I mess up like 30 times"). **Keep, then master** keeps it and opens
 it in the mastering screen.
 
-**Not built yet:** a fader moved during one pass is not moved again by itself on the next (remembering the moves is planned);
-a stem for each loop and each overdub; raw stems that still play the loops (the looper keeps no dry copy of a loop).
+**Not built yet:** raw stems that still play the loops (the looper keeps no dry copy of a loop).
+
+### A stem for every loop and overdub
+
+Built 29 December 2026 (Tom's ask: three vocal loops stacked on one track, each as its own file for Reaper). **Not tried by Tom
+until he says so.** It is for after a gig, and only when the Remix window did not get there (Tom): **a gig's own recording
+never makes these files and stays the size it is.**
+
+The **Stems** button on the Rec pop-up and on a recording's page steps through three choices:
+
+- **Stems: off**: only the mixes.
+- **Stems: ch**: a file for every channel, its loops in it, and one for every mixer effect (as before).
+- **Stems: loops**: every channel's file holds its **live sound alone** (its name ends "live (stem)"), and every loop and every
+  overdub is a file of its own, named for the channel it plays on, its track and its place in the stack:
+  "Tom vocal loop T1 layer 1 (stem)" is the first recording on track 1, "layer 2" the first overdub, and so on. The mixer
+  effects have their files as before.
+
+Every file is the whole length of the recording and starts at the same moment, silent until its loop exists and after it is
+cleared, so all of them drop into Reaper lined up with nothing to slide. A layer is taken where the channel's stem is taken:
+after the channel's own processing, before its fader. **The live file and the layers of a channel add up to that channel's
+ordinary stem**, and what the room and the mixes hear is not changed by a sample.
+
+How it can be done: a loop's overdubs are added together in the looper's memory, so they can not be pulled apart afterwards.
+A soundcheck builds every loop again from the raw files, and while it does the looper keeps a copy of each overdub by itself.
+That is why layers come only from a **Rec on a soundcheck** (From here, This song or Whole recording), never from the night.
+
+The limits:
+
+- Eight layers a track. A ninth overdub and later share the eighth file, whose name ends "and later".
+- 32 layer files in one recording, and about sixteen minutes of layers in all (a four-bar loop with five overdubs is well under
+  a minute). Past either, an overdub joins the file of the one before it and the report says how many did
+  ("Loop layer stems:").
+- A layer is mono: a loop's left-and-right part from a stereo effect in the chain is in the mixes, not in a layer.
+- An overdub taken back with undo and then replaced shares its file with the one that replaced it (the first up to the undo,
+  the second after).
+- With **From here**, a loop that already had overdubs when Rec was pressed is one layer.
+- A channel compressor with a key works after the looper, so its ducking is in the channel's ordinary stem and in no layer.
+- While it records, 32 spare files "Loop stem 01" and so on are written; when it stops the ones in use are given their names
+  and the rest deleted. The folder's note lists the files that stayed.
+
+For developers: `src/LayerStems.h` is the go-between (a store lent by the message thread for the pass, taken up by the looper
+at a block's start; the sound thread asks for no memory). The looper's part is `Looper::beginOverdub`, `fold` and
+`renderLayers`; the mixer's is `Mixer::recordTracks`, `finishLayerFiles` and the writes in `Mixer::process`. Checks: the end
+of `src/LooperSelfTest.cpp` (the layers add up to the loop at every sample; the loop itself is the samples it was with layers
+kept, with too little memory and with none) and "a stem for every loop" in `src/RecordingsSelfTest.cpp`. **New looper code
+that changes what a lane plays must do the same to its layers** (`renderLayers`).
 
 ## A song's start, and listening
 
@@ -534,8 +578,9 @@ the settings; its words are on Tom's disk.
 
 - Listening to the recording mix on headphones before recording it (Tom, 28 Nov 2026: not needed).
 - Pausing the sound outright during a USB copy (the earlier plan); this build refuses and warns instead.
-- Starting a soundcheck at any point but a song's start (the soundcheck controls go by songs, and Pause picks up where it was).
-- The recorder holds 24 files at most.
+- Starting a soundcheck with its loops at any point but a song's start (Listen plays from anywhere with the looper left out).
+- Raw stems that still play the loops.
+- The recorder holds 68 files at most (36 until 29 Dec 2026; 32 of them are for loop layers).
 
 ## For developers
 

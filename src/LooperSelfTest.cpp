@@ -1512,6 +1512,195 @@ void runLooperSelfTest (const Check& check)
                "loops in stereo: a stereo part that comes in with an overdub is kept with that layer only: nothing of it plays before the overdub (first heard in block "
                + juce::String (firstPlayed) + "), and after it the stereo part is the overdub alone (peak " + juce::String (sideLoud, 3) + " beside the loop's " + juce::String (bothLoud, 3) + ")");
     }
+
+    // =========================================================================
+    // A stem for every loop and overdub (29 Dec 2026; Looper::setLayerStems, src/LayerStems.h)
+    // =========================================================================
+    // While a store is lent, every overdub folded into its loop is also kept by itself and every layer is played onto an
+    // output of its own. So: the loop itself must be the very samples it is without any of it; the layers must add up to
+    // the loop at every sample, through overdubs, the loop going round and a clear's fade; and each layer must hold its
+    // own playing and nobody else's. Each stretch of the playing here is a tone of its own pitch, so a layer can be told.
+    {
+        constexpr double rate = 48000.0;
+        constexpr int blockSize = 64, socket = 5;
+        const std::array<double, 4> pitch { 220.0, 550.0, 1300.0, 2900.0 };
+
+        struct Run
+        {
+            std::vector<float> loop;                                    // what the mixer was played
+            std::array<std::vector<float>, numLayerOuts> layer;         // what each layer output was played
+            double worstSum = 0.0;                                      // the furthest the layers were from the loop
+            std::array<LayerStems::Who, numLayerOuts> who;
+            int merged = 0, lost = 0, outsPlayed = 0;
+            bool freed = false;
+        };
+
+        // mode 0: no layer stems at all; 1: handed over but no pass begun; 2: a pass with plenty of memory;
+        // 3: a pass with memory for the first overdub only.
+        const auto play = [&] (int mode)
+        {
+            Run r;
+            auto looper = std::make_unique<Looper>();
+            looper->prepare (rate, 10.0);
+            LayerStems stems;
+            stems.prepare (blockSize);
+
+            SongSetup song;
+            juce::String ("Layers").copyToUTF8 (song.name, sizeof (song.name));
+            song.quantise = false;
+            song.track[0].rcInputs = rcMic1;
+            song.bank[0][0] = 1;        // T1 REC/PLAY
+            looper->setSong (song);
+
+            std::vector<float> in ((size_t) blockSize), bus ((size_t) blockSize), stray ((size_t) blockSize);
+            std::array<const float*, 16> ins {};
+            std::array<float*, 16> buses {};
+            std::array<float*, numLoopOutputs> outs {};
+            ins[socket] = in.data();
+            buses[socket] = bus.data();
+            juce::int64 time = 0;
+            int stage = 0;
+
+            const auto run = [&] (int blocks)
+            {
+                for (int b = 0; b < blocks; ++b, time += blockSize)
+                {
+                    for (int i = 0; i < blockSize; ++i)
+                        in[(size_t) i] = 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * pitch[(size_t) stage] * (double) (time + i) / rate);
+
+                    std::fill (bus.begin(), bus.end(), 0.0f);
+                    std::fill (stray.begin(), stray.end(), 0.0f);
+                    looper->setLaneBuses (buses.data(), 16, stray.data());
+                    looper->setLayerStems (mode == 0 ? nullptr : &stems);
+                    looper->process (ins.data(), 16, outs.data(), blockSize);
+                    r.loop.insert (r.loop.end(), bus.begin(), bus.end());
+
+                    for (int i = 0; i < blockSize; ++i)
+                    {
+                        double sum = 0.0;
+                        for (int o = 0; o < numLayerOuts; ++o)
+                            if (const auto* played = stems.played (o))
+                                sum += played[i];
+                        if (mode >= 2)
+                            r.worstSum = juce::jmax (r.worstSum, std::abs (sum - (double) bus[(size_t) i]));
+                    }
+
+                    for (int o = 0; o < numLayerOuts; ++o)
+                    {
+                        const auto* played = mode == 0 ? nullptr : stems.played (o);
+                        if (played != nullptr)  r.layer[(size_t) o].insert (r.layer[(size_t) o].end(), played, played + blockSize);
+                        else                    r.layer[(size_t) o].insert (r.layer[(size_t) o].end(), (size_t) blockSize, 0.0f);
+                    }
+                }
+            };
+
+            const auto tap = [&]
+            {
+                PedalEvent e;
+                e.kind = PedalEvent::Kind::down;
+                e.sw = 0;
+                looper->pedal (e);
+                run (8);
+                e.kind = PedalEvent::Kind::up;
+                looper->pedal (e);
+                run (1);
+            };
+
+            if (mode >= 2)
+                stems.begin (rate, mode == 2 ? 60.0 : 2.0);     // the loop is just under a second: two seconds hold the first recording and one overdub
+
+            run (40);
+            tap();          // record (the first pitch)
+            run (700);
+            tap();          // play
+            run (300);
+
+            for (int dub = 1; dub <= 3; ++dub)
+            {
+                stage = dub;
+                run (100);
+                tap();      // overdub, in its own pitch
+                run (500);
+                tap();      // play
+                run (900);
+            }
+
+            looper->clearAll();
+            run (60);       // the cleared loop's last few milliseconds fade away
+
+            for (int o = 0; o < numLayerOuts; ++o)
+            {
+                r.who[(size_t) o] = stems.who (o);
+                r.outsPlayed += r.who[(size_t) o].used() ? 1 : 0;
+            }
+
+            r.merged = stems.mergedLayers();
+            r.lost = stems.lostLayers();
+
+            // The pass ends: the looper says it has let go of the memory before it is freed.
+            stems.end();
+            run (2);
+            stems.tidy();
+            r.freed = ! stems.isOn();
+            return r;
+        };
+
+        const auto none = play (0), idle = play (1), kept = play (2), tight = play (3);
+
+        float loud = 0.0f;
+        for (const auto v : none.loop)
+            loud = juce::jmax (loud, std::abs (v));
+
+        check (loud > 0.3f && idle.loop == none.loop && kept.loop == none.loop && tight.loop == none.loop,
+               "a stem for every loop: the loop itself is the same samples with every layer kept apart, with too little memory to keep them all, with no pass begun and with none of it there (peak " + juce::String (loud, 3) + ")");
+
+        check (idle.outsPlayed == 0 && kept.outsPlayed == 4 && kept.merged == 0 && kept.lost == 0 && kept.worstSum < 2.0e-6 && kept.freed,
+               "a stem for every loop: a first recording and three overdubs come out as four layers that add up to the loop at every sample, through the overdubs, the loop going round and a clear's fade ("
+               + juce::String (kept.outsPlayed) + " layers, furthest from the loop " + juce::String (kept.worstSum, 9) + "); with no pass begun nothing is played");
+
+        // Each layer holds its own pitch and none of the others' (measured over the last second before the clear).
+        const auto strength = [&] (const std::vector<float>& x, double hz)
+        {
+            const auto end = (juce::int64) x.size() - 80 * blockSize, start = end - (juce::int64) rate;
+            double a = 0.0, b = 0.0;
+
+            for (auto i = start; i < end; ++i)
+            {
+                const double w = juce::MathConstants<double>::twoPi * hz * (double) i / rate;
+                a += x[(size_t) i] * std::sin (w);
+                b += x[(size_t) i] * std::cos (w);
+            }
+
+            return 2.0 * std::sqrt (a * a + b * b) / rate;
+        };
+
+        bool apart = true, named = true;
+        juce::String heard;
+
+        for (int o = 0; o < 4; ++o)
+        {
+            const auto& who = kept.who[(size_t) o];
+            named = named && who.track == 0 && who.socket == socket && who.layer >= 0 && who.layer < 4;
+
+            if (! named)
+                break;
+
+            for (int p = 0; p < 4; ++p)
+            {
+                const double level = strength (kept.layer[(size_t) o], pitch[(size_t) p]);
+                apart = apart && (p == who.layer ? level > 0.1 : level < 0.002);
+                heard << (p == 0 ? (o == 0 ? "" : "; ") : " ") << juce::String (level, 3);
+            }
+        }
+
+        check (named && apart, "a stem for every loop: each layer holds its own playing and none of another layer's (layer by layer, the level of each of the four pitches: " + heard + ")");
+
+        // Too little memory: the layers that found no room are in the layer before them, nothing is lost, and the
+        // layers still add up to the loop.
+        check (tight.merged >= 1 && tight.lost == 0 && tight.outsPlayed >= 2 && tight.worstSum < 2.0e-6,
+               "a stem for every loop: with memory for one overdub only, the later overdubs join the layer before them and the layers still add up to the loop ("
+               + juce::String (tight.outsPlayed) + " layers, " + juce::String (tight.merged) + " joined, furthest " + juce::String (tight.worstSum, 9) + ")");
+    }
 }
 
 } // namespace gigrig

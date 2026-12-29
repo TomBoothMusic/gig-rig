@@ -1275,7 +1275,7 @@ juce::String AudioEngine::stopSoundcheckRecording()
     return {};
 }
 
-juce::String AudioEngine::recordSoundcheck (const juce::String& name, bool stems, int song, bool fromNow)
+juce::String AudioEngine::recordSoundcheck (const juce::String& name, int stems, int song, bool fromNow)
 {
     if (mixCore.recorder().isRecording())
         return "A recording is running already.";
@@ -1976,11 +1976,13 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
         {
             loopCore.setLaneBuses (mixCore.laneBuses(), numMixSockets, mixCore.strayBus());
             loopCore.setSides (mixCore.loopSides(), juce::jmin (numSockets, 64), mixCore.laneSideBuses(), numMixSockets);
+            loopCore.setLayerStems (&mixCore.layerStems());     // a stem for every loop layer: does nothing until a recording asks
         }
         else
         {
             loopCore.setLaneBuses (nullptr, 0, nullptr);
             loopCore.setSides (nullptr, 0, nullptr, 0);
+            loopCore.setLayerStems (nullptr);
         }
 
         loopCore.setTimedPresses (replayPresses.data(), numReplayed);

@@ -4,6 +4,7 @@
 #include <juce_core/juce_core.h>
 
 #include "Pedal.h"
+#include "LayerStems.h"
 
 #include <array>
 #include <atomic>
@@ -314,6 +315,14 @@ public:
     }
     juce::uint32 sideBusesPlayed() const noexcept   { return sideBusUsed; }
 
+    /** A stem for every loop and overdub (29 Dec 2026; src/LayerStems.h, docs/recording.md "A stem for every loop").
+        While a store is lent there, every overdub that is folded into its loop is also kept by itself, and every
+        layer of a loop that plays is added to an output of its own beside the loop. **The loop itself, and every
+        sample that is heard, is untouched; the layers of a lane add up to the lane** (checks, part `looper`). A loop
+        that already held overdubs when the store came is one layer. Mono: a loop's stereo part is in no layer.
+        Audio thread, before process(); null (the mixer off) keeps nothing apart. */
+    void setLayerStems (LayerStems* s) noexcept     { layerStems = s; }
+
     //==============================================================================
     // For the virtual soundcheck (docs/recording.md, "Loops, kicks and switches in a soundcheck"). Audio thread only.
 
@@ -443,6 +452,7 @@ private:
 
         // The last few milliseconds of a loop that was thrown away while it was sounding (fadeAway)
         std::vector<float> tail;
+        std::array<std::vector<float>, maxLoopLayers> layerTail;    // the same of each layer (setLayerStems); not on a side lane
         juce::uint32 tailInputMask = 0, tailOutputMask = 0;
     };
 
@@ -487,6 +497,17 @@ private:
         // folding an old overdub into the base a piece at a time
         bool folding = false, foldDiscard = false;
         juce::int64 foldNext = 0, foldRemaining = 0;
+
+        // A stem for every layer (setLayerStems). layers: how many layers the loop itself holds (1 once recorded, one
+        // more for every overdub folded in); the overdub layer is the next one. keptSlots: how many of them are kept
+        // apart in kept[lane][slot] (0: none, the loop is one piece; never 1). Slot 0 is the first recording alone,
+        // copied out of the loop the first time an overdub was folded into it; a layer past the last slot shares it.
+        // foldSlot, foldCopy and foldKeepBase say what the fold in hand also writes there.
+        int layers = 0, keptSlots = 0, foldSlot = -1;
+        bool foldCopy = false, foldKeepBase = false;
+        std::array<std::array<float*, maxLoopLayers>, maxLoopLanes> kept {};
+        std::array<std::array<signed char, maxLoopLayers>, maxLoopLanes> layerOut {};     // the output of each (-1 not asked yet, -2 none)
+        std::array<std::array<signed char, maxLoopLayers>, maxLoopLanes> tailOut {};      // the outputs a fading tail plays into
 
         juce::int64 stopAt = -1, playStartedAt = -1;
         bool fadingOut = false;
@@ -588,6 +609,14 @@ private:
     float* const* laneBuses = nullptr;
     int numLaneBuses = 0;
     float* strayBus = nullptr;
+
+    LayerStems* layerStems = nullptr;               // a stem for every layer (setLayerStems)
+    bool hadLayerStems = false;
+    void forgetLayers() noexcept;
+    void forgetLayers (Track&) noexcept;
+    float* layerOutput (Track&, int track, int lane, int slot) noexcept;
+    void renderLayers (Track&, int track, int lane, juce::int64 startIndex, float startGain, float startDub, float dubTarget,
+                       bool dubGliding, bool withDub, float dubStep, int count, int offset) noexcept;
 
     const float* const* inputSides = nullptr;       // loops in stereo (setSides)
     float* const* laneSideBuses = nullptr;

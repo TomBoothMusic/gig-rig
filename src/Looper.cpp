@@ -372,12 +372,19 @@ void Looper::prepare (double sampleRate, double maxLoopSeconds)
             lane.ring.assign ((size_t) ringSize, 0.0f);
             lane.pre.assign ((size_t) crossfade, 0.0f);
             lane.tail.assign ((size_t) stopRamp, 0.0f);
+            if (l < (size_t) maxLoopLanes)
+                for (auto& t : lane.layerTail)
+                    t.assign ((size_t) stopRamp, 0.0f);
             lane.side = l >= (size_t) maxLoopLanes;
             lane.sideUntil = std::numeric_limits<juce::int64>::min();
             lane.ringZeros = ringSize;
         }
 
         tr.tailWide = 0;
+        for (auto& l : tr.layerOut)   l.fill (-1);      // a stem for every layer (setLayerStems): nothing kept, no output asked for
+        for (auto& l : tr.tailOut)    l.fill (-1);
+        for (auto& l : tr.kept)       l.fill (nullptr);
+        tr.keptSlots = 0;
 
         // The buffers may just have moved: nothing of what was sounding fades away over them.
         tr.gain = tr.gainTarget = tr.dubGain = 0.0f;
@@ -560,6 +567,7 @@ void Looper::resetAll (bool logIt) noexcept
         const auto dirty = tr.dubDirty || tr.hasDub;
 
         fadeAway (tr);
+        forgetLayers (tr);
         tr.state = TrackState::empty;
         tr.length = tr.phase = 0;
         tr.hasBase = tr.baseUndone = tr.hasDub = tr.dubUndone = false;
@@ -1107,6 +1115,7 @@ void Looper::startRecording (int track, int sw) noexcept
     juce::int64 lateBy = 0;
 
     fadeAway (tr);
+    forgetLayers (tr);
     tr.dubDirty = tr.dubDirty || tr.hasDub;
     tr.length = tr.phase = 0;
     tr.hasBase = tr.baseUndone = tr.hasDub = tr.dubUndone = false;
@@ -1304,6 +1313,8 @@ void Looper::closeRecording (int track, juce::int64 length) noexcept
 
     tr.length = tr.recLength = length;
     tr.hasBase = true;
+    forgetLayers (tr);
+    tr.layers = 1;
     tr.baseUndone = tr.hasDub = tr.dubUndone = false;
     tr.dubGain = 0.0f;
     tr.phase = wrap (tr.recStart - origin, length);
@@ -1502,6 +1513,57 @@ void Looper::beginOverdub (int track, juce::int64 pressedAt) noexcept
         tr.folding = true;
         tr.foldNext = wrap (tr.gateOn - tr.dubComp - origin - tr.phase, tr.length);
         tr.foldRemaining = tr.length;
+
+        // A stem for every layer (setLayerStems): the overdub about to become part of the loop is also kept by
+        // itself, in memory from the store. The first time, the loop as it stands (the first recording alone) is
+        // kept too. With the store full the layer joins the one before it; with no slot at all the loop stays one piece.
+        tr.foldSlot = -1;
+        tr.foldCopy = tr.foldKeepBase = false;
+
+        if (! tr.foldDiscard)
+        {
+            if (layerStems != nullptr && layerStems->keeping() && tr.layers >= 1)
+            {
+                const int slot = juce::jmin (tr.layers, maxLoopLayers - 1);
+                const bool first = tr.keptSlots == 0;
+                const bool fresh = first || slot >= tr.keptSlots;
+
+                if (! fresh)
+                {
+                    tr.foldSlot = slot;     // every slot is in use: this layer shares the last
+                }
+                else if (first && tr.layers > 1)
+                {
+                    // The loop already holds overdubs that were never kept apart (the store came later, or was full).
+                    // What is in it stays one layer.
+                }
+                else if (auto* room = layerStems->take ((first ? 2 : 1) * (juce::int64) tr.numLanes * tr.length))
+                {
+                    for (int l = 0; l < tr.numLanes; ++l)
+                    {
+                        if (first)
+                        {
+                            tr.kept[(size_t) l][0] = room;
+                            room += tr.length;
+                        }
+
+                        tr.kept[(size_t) l][(size_t) slot] = room;
+                        room += tr.length;
+                    }
+
+                    tr.foldKeepBase = first;
+                    tr.foldSlot = slot;
+                    tr.foldCopy = true;
+                    tr.keptSlots = slot + 1;
+                }
+                else if (! first)
+                {
+                    tr.foldSlot = tr.keptSlots - 1;     // no room: with the layer before it
+                }
+            }
+
+            ++tr.layers;
+        }
         fold (tr, juce::jmax<juce::int64> (32768, (now - tr.gateOn) + tr.dubComp + currentBlock + 8192));
     }
 
@@ -1611,6 +1673,9 @@ void Looper::fadeAway (Track& tr) noexcept
     const auto step = tr.gain / (float) count;
     const auto start = positionOf (tr, now);
 
+    for (auto& outs : tr.tailOut)
+        outs.fill (-1);
+
     for (int l = 0; l < maxLoopLanes; ++l)
     {
         auto& lane = tr.lanes[(size_t) l];
@@ -1639,6 +1704,41 @@ void Looper::fadeAway (Track& tr) noexcept
 
         lane.tailInputMask = lane.inputMask;
         lane.tailOutputMask = lane.outputMask;
+
+        // Each layer fades away the same way into its own output (setLayerStems), so no stem stops in mid wave.
+        if (layerStems != nullptr && layerStems->keeping())
+        {
+            const int track = (int) (&tr - tracks.data());
+            const int baseSlots = juce::jmax (1, tr.keptSlots);
+            const int dubSlot = juce::jmin (juce::jmax (1, tr.layers), maxLoopLayers - 1);
+
+            for (int s = 0; s < maxLoopLayers; ++s)
+            {
+                const float* held = s >= baseSlots ? nullptr : tr.keptSlots > 0 ? tr.kept[(size_t) l][(size_t) s] : base;
+                const float* over = s == dubSlot && tr.dubGain > 0.0f ? dub : nullptr;
+
+                if (held == nullptr && over == nullptr)
+                    continue;
+
+                if (layerOutput (tr, track, l, s) == nullptr)
+                    continue;
+
+                auto* layerTail = lane.layerTail[(size_t) s].data();
+                index = start;
+                gain = tr.gain;
+
+                for (int i = 0; i < count; ++i)
+                {
+                    gain = juce::jmax (0.0f, gain - step);
+                    layerTail[i] = ((held != nullptr ? held[index] : 0.0f) + (over != nullptr ? over[index] * tr.dubGain : 0.0f)) * gain * tr.level;
+
+                    if (++index >= tr.length)
+                        index = 0;
+                }
+
+                tr.tailOut[(size_t) l][(size_t) s] = tr.layerOut[(size_t) l][(size_t) s];
+            }
+        }
 
         // The loop's stereo part (setSides) fades away with it, on the same slope.
         if ((tr.wide >> l & 1u) != 0)
@@ -1674,6 +1774,7 @@ void Looper::clearTrack (int track, bool logIt) noexcept
     const bool hadSomething = tr.hasBase || tr.state != TrackState::empty;
 
     fadeAway (tr);
+    forgetLayers (tr);
     tr.dubDirty = tr.dubDirty || tr.hasDub;
     tr.state = TrackState::empty;
     tr.length = tr.phase = 0;
@@ -1876,6 +1977,12 @@ void Looper::render (juce::int64 from, juce::int64 to, float* const* outputs, in
                 if ((tr.tailWide >> l & 1u) != 0)
                     if (auto* sideOut = findSideOut (tr.lanes[(size_t) (maxLoopLanes + l)].tailInputMask))
                         juce::FloatVectorOperations::add (sideOut, tr.lanes[(size_t) (maxLoopLanes + l)].tail.data() + first, n);
+
+                // Each layer's own tail (setLayerStems), into the output its layer played into.
+                if (layerStems != nullptr && layerStems->keeping())
+                    for (int s = 0; s < maxLoopLayers; ++s)
+                        if (const int out = tr.tailOut[(size_t) l][(size_t) s]; out >= 0)
+                            juce::FloatVectorOperations::add (layerStems->play (out, currentBlock) + offset, lane.layerTail[(size_t) s].data() + first, n);
             }
 
             tr.tailLeft -= n;
@@ -1940,6 +2047,10 @@ void Looper::render (juce::int64 from, juce::int64 to, float* const* outputs, in
             endGain = gain;
             endDub = dubGain;
 
+            // A stem for every layer (setLayerStems): each layer of this lane beside the lane itself.
+            if (layerStems != nullptr && layerStems->keeping())
+                renderLayers (tr, (int) (&tr - tracks.data()), l, startIndex, startGain, startDub, dubTarget, dubGliding, withDub, dubStep, count, offset);
+
             // The lane's stereo part (setSides), where it holds one: read from the same place with the same fades.
             // It is no part of the loop's level on the screens.
             if ((tr.wide >> l & 1u) == 0)
@@ -1985,6 +2096,132 @@ void Looper::render (juce::int64 from, juce::int64 to, float* const* outputs, in
     }
 }
 
+//==============================================================================
+// A stem for every loop and overdub (setLayerStems, src/LayerStems.h)
+
+void Looper::forgetLayers (Track& tr) noexcept
+{
+    const bool held = tr.keptSlots > 0;
+
+    tr.layers = 0;
+    tr.keptSlots = 0;
+    tr.foldSlot = -1;
+    tr.foldCopy = tr.foldKeepBase = false;
+
+    for (auto& lane : tr.kept)      lane.fill (nullptr);
+    for (auto& lane : tr.layerOut)  lane.fill (-1);
+
+    // With no loop holding a layer any more, the whole store is free for the next song.
+    if (held && layerStems != nullptr)
+    {
+        bool any = false;
+
+        for (const auto& other : tracks)
+            any = any || other.keptSlots > 0;
+
+        if (! any)
+            layerStems->allFree();
+    }
+}
+
+void Looper::forgetLayers() noexcept
+{
+    for (auto& tr : tracks)
+    {
+        tr.keptSlots = 0;       // the store is no longer ours: nothing to hand back
+        forgetLayers (tr);
+        tr.layers = tr.hasBase ? 1 : 0;     // whatever a loop holds by now is one layer
+
+        for (auto& lane : tr.tailOut)
+            lane.fill (-1);
+    }
+}
+
+float* Looper::layerOutput (Track& tr, int track, int lane, int slot) noexcept
+{
+    auto& out = tr.layerOut[(size_t) lane][(size_t) slot];
+
+    if (out == -1)
+    {
+        // The lane is known by the rig socket it listens to, as the mixer knows it.
+        int socket = -1;
+        const auto mask = tr.lanes[(size_t) lane].inputMask;
+
+        for (int s = 0; s < numLaneBuses && s < 32 && socket < 0; ++s)
+            if ((mask & (1u << s)) != 0)
+                socket = s;
+
+        const int found = layerStems->outputFor (track, socket, slot);
+        out = (signed char) (found >= 0 ? found : -2);
+    }
+
+    return out >= 0 ? layerStems->play (out, currentBlock) : nullptr;
+}
+
+void Looper::renderLayers (Track& tr, int track, int l, juce::int64 startIndex, float startGain, float startDub, float dubTarget,
+                           bool dubGliding, bool withDub, float dubStep, int count, int offset) noexcept
+{
+    const auto& lane = tr.lanes[(size_t) l];
+    const int baseSlots = juce::jmax (1, tr.keptSlots);
+
+    // The layers the loop itself holds: the first recording and every overdub folded in since.
+    for (int s = 0; s < baseSlots; ++s)
+    {
+        const float* from = tr.keptSlots > 0 ? tr.kept[(size_t) l][(size_t) s] : lane.base.data();
+        auto* out = from != nullptr ? layerOutput (tr, track, l, s) : nullptr;
+
+        if (out == nullptr)
+            continue;
+
+        out += offset;
+        auto index = startIndex;
+        auto gain = startGain;
+
+        for (int i = 0; i < count; ++i)
+        {
+            if (gain < tr.gainTarget)       gain = juce::jmin (tr.gainTarget, gain + tr.gainUp);
+            else if (gain > tr.gainTarget)  gain = juce::jmax (tr.gainTarget, gain - tr.gainDown);
+
+            out[i] += from[index] * gain * tr.level;
+
+            if (++index >= tr.length)
+                index = 0;
+        }
+    }
+
+    // The overdub layer, the newest, with its own glide in and out (undo, redo).
+    if (! withDub)
+        return;
+
+    auto* out = layerOutput (tr, track, l, juce::jmin (juce::jmax (1, tr.layers), maxLoopLayers - 1));
+
+    if (out == nullptr)
+        return;
+
+    out += offset;
+    const auto* dub = lane.dub.data();
+    auto index = startIndex;
+    auto gain = startGain;
+    auto dubGain = dubGliding ? startDub : 1.0f;
+
+    for (int i = 0; i < count; ++i)
+    {
+        if (gain < tr.gainTarget)       gain = juce::jmin (tr.gainTarget, gain + tr.gainUp);
+        else if (gain > tr.gainTarget)  gain = juce::jmax (tr.gainTarget, gain - tr.gainDown);
+
+        if (dubGliding)
+        {
+            if (dubGain < dubTarget)        dubGain = juce::jmin (dubTarget, dubGain + dubStep);
+            else if (dubGain > dubTarget)   dubGain = juce::jmax (dubTarget, dubGain - dubStep);
+        }
+
+        out[i] += dub[index] * dubGain * gain * tr.level;
+
+        if (++index >= tr.length)
+            index = 0;
+    }
+}
+
 void Looper::fold (Track& tr, juce::int64 count) noexcept
 {
     if (! tr.folding || tr.length <= 0)
@@ -2011,6 +2248,20 @@ void Looper::fold (Track& tr, juce::int64 count) noexcept
         {
             auto& lane = tr.lanes[(size_t) (l < tr.numLanes ? l : maxLoopLanes + l - tr.numLanes)];
             auto* dub = lane.dub.data() + tr.foldNext;
+
+            // A stem for every layer (setLayerStems): the layer is kept by itself as it goes into the loop, and the
+            // first time the loop as it stood before it. Only copies: the loop gets what it always got.
+            if (l < tr.numLanes && ! tr.foldDiscard && tr.foldSlot >= 0)
+            {
+                if (tr.foldKeepBase && tr.kept[(size_t) l][0] != nullptr)
+                    juce::FloatVectorOperations::copy (tr.kept[(size_t) l][0] + tr.foldNext, lane.base.data() + tr.foldNext, chunk);
+
+                if (auto* keep = tr.kept[(size_t) l][(size_t) tr.foldSlot])
+                {
+                    if (tr.foldCopy)    juce::FloatVectorOperations::copy (keep + tr.foldNext, dub, chunk);
+                    else                juce::FloatVectorOperations::add (keep + tr.foldNext, dub, chunk);
+                }
+            }
 
             if (! tr.foldDiscard)
                 juce::FloatVectorOperations::add (lane.base.data() + tr.foldNext, dub, chunk);
@@ -2224,6 +2475,11 @@ void Looper::process (const float* const* inputs, int numInputs, float* const* o
 
     if (restoreWaiting.load (std::memory_order_relaxed))
         applyRestore();
+
+    // A stem for every layer (setLayerStems): a pass that began or ended takes every kept layer with it.
+    if (layerStems != nullptr ? layerStems->adopt() : hadLayerStems)
+        forgetLayers();
+    hadLayerStems = layerStems != nullptr;
 
     // Every track keeps the last few seconds of its own inputs, mixed. Recordings and overdubs
     // are copied out of this, which is what lets them reach back in time.
@@ -2614,6 +2870,8 @@ void Looper::applyRestore() noexcept
             tr.dubUndone = k.hasDub && k.dubUndone;
             tr.dubDirty = true;         // the next overdub clears or folds the overdub layer first, as after any restart
             tr.wide = 0;                // a loop comes back as the one signal: its stereo part is not kept (setSides)
+            forgetLayers (tr);          // and as one layer (setLayerStems)
+            tr.layers = 1;
             tr.state = TrackState::stopped;
             tr.gain = tr.gainTarget = 0.0f;
             tr.dubGain = tr.hasDub && ! tr.dubUndone ? 1.0f : 0.0f;
