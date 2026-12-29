@@ -101,8 +101,14 @@ void horsemanChecks (const Check& check)
         const double up = 20.0 * std::log10 (std::abs (h.analogResponse (Horseman::Part::tone, 300.0e3, 0.0, 1.0, 1.0)));
         const double down = 20.0 * std::log10 (std::abs (h.analogResponse (Horseman::Part::tone, 300.0e3, 0.0, 0.0, 1.0)));
         const double low = 20.0 * std::log10 (std::abs (h.analogResponse (Horseman::Part::tone, 60.0, 0.0, 1.0, 1.0)));
-        check (std::abs (up - 18.24) < 0.3 && std::abs (down + 8.0) < 0.3 && std::abs (low) < 0.5,
-               "horseman: Treble's shelf runs from " + num (down, 2) + " to +" + num (up, 2) + " dB (published -8 and +18.24), the lows unmoved (" + num (low, 2) + " dB)");
+        // The published -8 and +18.24 dB leave out R22 and R24 (100k each) beside the shelf's own resistors; with them
+        // the limits are R24 || (R23 + pot) over R22 || (R21 + pot).
+        const auto par = [] (double a, double b) { return a * b / (a + b); };
+        const double wantUp = 20.0 * std::log10 (par (100.0e3, 14.7e3) / par (100.0e3, 1.8e3));
+        const double wantDown = 20.0 * std::log10 (par (100.0e3, 4.7e3) / par (100.0e3, 11.8e3));
+        check (std::abs (up - wantUp) < 0.1 && std::abs (down - wantDown) < 0.1 && std::abs (low) < 0.5,
+               "horseman: Treble's shelf runs from " + num (down, 2) + " to +" + num (up, 2) + " dB (the resistors' own " + num (wantDown, 2) + " and +"
+               + num (wantUp, 2) + "; published without R22 and R24: -8 and +18.24), the lows unmoved (" + num (low, 2) + " dB)");
 
         const double ma = Horseman::diodeCurrentAtDc (0.25) * 1.0e3;
         check (ma > 0.5 && ma < 2.0, "horseman: the germanium diodes carry " + num (ma, 2) + " mA at 0.25 V (germanium: about a quarter volt at a milliamp)");

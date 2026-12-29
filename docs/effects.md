@@ -1534,6 +1534,57 @@ unity sits; a guitar-sized note is nearly clean, an over-loud one is flattened u
 **To hear it against the old one**: thirteen short files over Tom's own electric guitar are in the project files,
 folder `vibe-listen` (never in the repository).
 
+## The gold overdrive, from the circuit (29 December 2026)
+
+Tom, 29 Dec 2026: he never liked the first copy (`klon`, "Klon style"), could not say why, and likes the same kind of
+sound in his multi-effects pedal. Effect `horseman` (`src/effects/horseman/`, in the Add list as **Gold overdrive
+(circuit)**) is the early-1990s transparent overdrive worked out from its circuit. **The old `klon` is untouched** and
+both are offered; his presets still load the old one. No maker's name or model number is in the new files.
+**Not heard by Tom until he says so.**
+
+**Sources.** The pedal's widely published schematic and its part values, read through two open analyses: an
+electronics site's stage-by-stage analysis (the gain stage's peak of about 40 dB near 1 kHz, the treble control's
+limits, the germanium diodes' quarter volt, the rails) and a 2020 conference paper on modelling this pedal, with its
+open plug-in (BSD licence; read for the circuit's values and how the stages join, our code is our own). A pedal
+builder's walk-through of the circuit agreed on the gain sums.
+
+**What is modelled, part by part** (designators of the schematic):
+- **The gain stage**: C3, R6 with C5, the first half of the dual 100k Gain pot (one side of its wiper in the input's leg
+  to ground, the other in the amplifier's leg with R10), R11 with C7, R12 with C8, an amplifier on 9 V. One
+  `circuit::Net`, solved part by part like the studio equalisers.
+- **Feed-forward 1**: R7, C16 and R19 off the gain stage's input: the clean low end into the summing point.
+- **The diodes**: two germanium diodes back to back behind R13 (1k), with C9 and C10 (1 uF) and 47k into the summing
+  point, solved exactly every sample (Newton's method on the one node; both capacitors by the trapezoid rule).
+- **Feed-forward 2**: R5 with C4, R8, R9 with C6, the Gain pot's second half, R15 to R18, C11, C12: a clean copy that
+  turns down as the drive turns up ("two knobs on one shaft").
+- **The summing amplifier**: inverting, R20 (392k) with C13 (820p), on 27 V (+18 and -9 round the 4.5 V bias), so it
+  leaves the bias unevenly: +11.7 and -13.1 V.
+- **Treble**: the inverting shelf round a 10k pot (R21 to R24, C14). Its limits are -7.4 and +17.2 dB: the often-quoted
+  -8 and +18.24 dB leave out R22 and R24.
+- **Output**: C15, R25, the 10k pot and the 100k (R28) after it.
+
+Everything up to the summing amplifier runs at twice the rig's rate (four times at 44.1 or 48 kHz), the treble and
+output stages at the rig's rate. A sample is about 3.3% of a block at 96 kHz / 64.
+
+**Assumed** (no published figure): the diodes (saturation current 2.6 uA, emission 1.6: about 0.25 V at 1 mA, a soft
+knee); the gain stage's amplifier gives out at 4 V either side of its bias; the pots are linear, as the builders' parts
+lists have them; the input buffer, the bypass switching and the tiny bleed through the anti-pop resistors are left out.
+Volts as every drive here: 0.5 of full scale is a volt at the jack. Starting knobs: Gain 3, Treble 5, Output 1.5, about
+as loud as the guitar on the checks' note.
+
+**What it does differently from the first copy** (measured on Tom's electric take of 10 Dec 2026): the first copy
+threw away most of the low end (about 10 dB less below 200 Hz than the guitar had) and added top (about 9 dB more above
+3 kHz than this one at the same push), which is likely what Tom heard as "adds high end". The circuit keeps the low end
+through feed-forward 1 and rolls the top off at the summing amplifier, so its Treble knob does more work: at noon it is
+darker than the first copy at Tom's setting of 0.2.
+
+**Checks** (`HorsemanChecks.cpp`): a quiet sound against the circuit's true answer (every knob at its ends and middle,
+60 Hz to 6 kHz, both rates, within 0.3 dB: change a part and the check's sums move with it); the gain stage's peak
+(34 to 43 dB, 700 Hz to 2.5 kHz; published about 40 dB near 1 kHz); the treble control's limits from its resistors; the
+diodes' quarter volt; clean at Gain 0 and driven at 10 on a guitar-level note; and the standard drive checks.
+
+Ids `gain`, `treble`, `output`: never rename, only add at the end.
+
 ## Stereo from a chain (28 December 2026)
 
 Tom, 28 Dec 2026, after hearing the rack chorus: he wanted it on a footswitch like any pedal, and still in stereo in

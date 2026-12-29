@@ -758,6 +758,14 @@ p.knob(92, 38, 14, 0x0e0e0f, 35, chicken=True, pointer=0xf2f2f2)
 p.lamp(65, 20, 3.4)
 p.foot(65, 86, 13)
 
+p = picture("horseman", 130, 120, "Gold overdrive (circuit): the same gold box, three oxblood knobs, metal switch")
+p.box(0, 0, 130, 120, 10, 0xcaa752)
+p.rect(8, 8, 114, 104, 6, 0xd8b968, a=120)
+for i, ang in enumerate((-40, 0, 40)):
+    p.knob(28 + i * 37, 34, 14.5, 0x7d1d1d, ang)
+p.lamp(112, 14, 3.6)
+p.foot(65, 88, 13)
+
 
 def main():
     ids = [p.id for p in PICTURES]

@@ -1899,8 +1899,31 @@ static const Shape shapes63[] = {
     { 1, 0, 255, 0xc3c9cf, { 65.f, 85.4f, 10.66f, 0.f, 0.f } },
     { 1, 0, 200, 0xe9edf0, { 62.4f, 82.36f, 4.42f, 0.f, 0.f } },
 };
+// 64: horseman, Gold overdrive (circuit): the same gold box, three oxblood knobs, metal switch
+static const Shape shapes64[] = {
+    { 0, 0, 255, 0x0b0c0d, { 0.f, 0.f, 130.f, 120.f, 10.f } },
+    { 0, 0, 255, 0xcaa752, { 2.5f, 2.5f, 125.f, 115.f, 8.f } },
+    { 0, 0, 120, 0xd8b968, { 8.f, 8.f, 114.f, 104.f, 6.f } },
+    { 1, 0, 255, 0x0b0c0d, { 28.f, 34.f, 16.1f, 0.f, 0.f } },
+    { 1, 0, 255, 0x7d1d1d, { 28.f, 34.f, 14.5f, 0.f, 0.f } },
+    { 2, 0, 255, 0xf4f4f1, { 26.14f, 31.78f, 20.36f, 24.89f, 2.61f } },
+    { 1, 0, 255, 0x0b0c0d, { 65.f, 34.f, 16.1f, 0.f, 0.f } },
+    { 1, 0, 255, 0x7d1d1d, { 65.f, 34.f, 14.5f, 0.f, 0.f } },
+    { 2, 0, 255, 0xf4f4f1, { 65.f, 31.1f, 65.f, 22.11f, 2.61f } },
+    { 1, 0, 255, 0x0b0c0d, { 102.f, 34.f, 16.1f, 0.f, 0.f } },
+    { 1, 0, 255, 0x7d1d1d, { 102.f, 34.f, 14.5f, 0.f, 0.f } },
+    { 2, 0, 255, 0xf4f4f1, { 103.86f, 31.78f, 109.64f, 24.89f, 2.61f } },
+    { 1, 1, 70, 0xff3b30, { 112.f, 14.f, 7.92f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 112.f, 14.f, 4.4f, 0.f, 0.f } },
+    { 1, 1, 255, 0xff3b30, { 112.f, 14.f, 3.6f, 0.f, 0.f } },
+    { 1, 2, 255, 0x47110d, { 112.f, 14.f, 3.6f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 65.f, 88.f, 15.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x7c838a, { 65.f, 88.f, 13.f, 0.f, 0.f } },
+    { 1, 0, 255, 0xc3c9cf, { 65.f, 87.4f, 10.66f, 0.f, 0.f } },
+    { 1, 0, 200, 0xe9edf0, { 62.4f, 84.36f, 4.42f, 0.f, 0.f } },
+};
 
-constexpr int numPictures = 64;
+constexpr int numPictures = 65;
 static const Picture pictures[numPictures] = {
     { "ts", 110.f, 150.f, shapes0, 17 },
     { "bd", 100.f, 150.f, shapes1, 25 },
@@ -1966,6 +1989,7 @@ static const Picture pictures[numPictures] = {
     { "consoleeq", 190.f, 80.f, shapes61, 26 },
     { "steelplate", 200.f, 76.f, shapes62, 22 },
     { "lampvibe", 130.f, 118.f, shapes63, 20 },
+    { "horseman", 130.f, 120.f, shapes64, 20 },
 };
 
 } } } // namespace gigrig::tile::gear
