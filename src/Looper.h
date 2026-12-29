@@ -4,6 +4,7 @@
 #include <juce_core/juce_core.h>
 
 #include "Pedal.h"
+#include "LayerStems.h"
 
 #include <array>
 #include <atomic>
@@ -314,6 +315,25 @@ public:
     }
     juce::uint32 sideBusesPlayed() const noexcept   { return sideBusUsed; }
 
+    /** A stem for every loop and overdub (29 Dec 2026; src/LayerStems.h, docs/recording.md "A stem for every loop").
+        While a store is lent there, every overdub that is folded into its loop is also kept by itself, and every
+        layer of a loop that plays is added to an output of its own beside the loop. **The loop itself, and every
+        sample that is heard, is untouched; the layers of a lane add up to the lane** (checks, part `looper`). A loop
+        that already held overdubs when the store came is one layer. Mono: a loop's stereo part is in no layer.
+        Audio thread, before process(); null (the mixer off) keeps nothing apart. */
+    void setLayerStems (LayerStems* s) noexcept     { layerStems = s; }
+
+    /** Raw layers (29 Dec 2026): `raw[socket]` is the socket as it came in, before every effect and the channel's
+        processing (null: nothing there). Only used while the layer store says the pass is raw (LayerStems::raw):
+        then each lane's hidden side lane records these in place of the stereo part, by the very code that records
+        the lane, so a raw layer is the loop's own length, place, fades and undo. Meanwhile no loop plays a stereo
+        part. **The loop itself is the samples it always was** (a check). Audio thread, before process(). */
+    void setRawInputs (const float* const* raw, int numRaw) noexcept
+    {
+        rawInputs = raw;
+        numRawInputs = raw != nullptr ? numRaw : 0;
+    }
+
     //==============================================================================
     // For the virtual soundcheck (docs/recording.md, "Loops, kicks and switches in a soundcheck"). Audio thread only.
 
@@ -443,6 +463,7 @@ private:
 
         // The last few milliseconds of a loop that was thrown away while it was sounding (fadeAway)
         std::vector<float> tail;
+        std::array<std::vector<float>, maxLoopLayers> layerTail;    // the same of each layer (setLayerStems); not on a side lane
         juce::uint32 tailInputMask = 0, tailOutputMask = 0;
     };
 
@@ -487,6 +508,18 @@ private:
         // folding an old overdub into the base a piece at a time
         bool folding = false, foldDiscard = false;
         juce::int64 foldNext = 0, foldRemaining = 0;
+
+        // A stem for every layer (setLayerStems). layers: how many layers the loop itself holds (1 once recorded, one
+        // more for every overdub folded in); the overdub layer is the next one. keptSlots: how many of them are kept
+        // apart in kept[lane][slot] (0: none, the loop is one piece; never 1). Slot 0 is the first recording alone,
+        // copied out of the loop the first time an overdub was folded into it; a layer past the last slot shares it.
+        // foldSlot, foldCopy and foldKeepBase say what the fold in hand also writes there.
+        int layers = 0, keptSlots = 0, foldSlot = -1;
+        bool rawOk = false;             // raw layers: the loop was recorded inside the raw pass, so its side lanes hold the raw sockets
+        bool foldCopy = false, foldKeepBase = false;
+        std::array<std::array<float*, maxLoopLayers>, maxLoopLanes> kept {};
+        std::array<std::array<signed char, maxLoopLayers>, maxLoopLanes> layerOut {};     // the output of each (-1 not asked yet, -2 none)
+        std::array<std::array<signed char, maxLoopLayers>, maxLoopLanes> tailOut {};      // the outputs a fading tail plays into
 
         juce::int64 stopAt = -1, playStartedAt = -1;
         bool fadingOut = false;
@@ -588,6 +621,27 @@ private:
     float* const* laneBuses = nullptr;
     int numLaneBuses = 0;
     float* strayBus = nullptr;
+
+    LayerStems* layerStems = nullptr;               // a stem for every layer (setLayerStems)
+    bool hadLayerStems = false;
+    bool rawPass = false;                           // raw layers (setRawInputs): the side lanes are fed the raw sockets
+    const float* const* rawInputs = nullptr;
+    int numRawInputs = 0;
+
+    /** Which lane a layer of lane `l` is read from: the lane itself, its side lane in a raw pass (there it holds the
+        raw sockets), or none when the loop was not recorded wholly inside the raw pass. */
+    const Lane* layerSource (const Track& tr, int l) const noexcept
+    {
+        if (! rawPass)
+            return &tr.lanes[(size_t) l];
+
+        return tr.rawOk ? &tr.lanes[(size_t) (maxLoopLanes + l)] : nullptr;
+    }
+    void forgetLayers() noexcept;
+    void forgetLayers (Track&) noexcept;
+    float* layerOutput (Track&, int track, int lane, int slot) noexcept;
+    void renderLayers (Track&, int track, int lane, juce::int64 startIndex, float startGain, float startDub, float dubTarget,
+                       bool dubGliding, bool withDub, float dubStep, int count, int offset) noexcept;
 
     const float* const* inputSides = nullptr;       // loops in stereo (setSides)
     float* const* laneSideBuses = nullptr;

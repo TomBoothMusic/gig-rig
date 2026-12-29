@@ -3459,7 +3459,11 @@ juce::String RemoteApi::doRecordings (const juce::String& op, const juce::var& c
     {
         const auto which = name.isNotEmpty() ? name : engine.soundcheckDeck().name();
 
-        const bool stems = (bool) c.getProperty ("stems", false);
+        // stems: true (a file per channel, its loops in it) or "layers" (the channel's live sound and a file for every
+        // loop and overdub, 29 Dec 2026; docs/recording.md, "A stem for every loop").
+        const auto stemsAsked = c.getProperty ("stems", false);
+        const int stems = stemsAsked.isString() ? (stemsAsked.toString() == "layers" ? stemsLayers : stemsAsked.toString() == "raw" ? stemsRaw : stemsAsked.toString() == "ch" ? stemsChannels : stemsOff)
+                                                : ((bool) stemsAsked ? stemsChannels : stemsOff);
         const int song = (int) c.getProperty ("song", -1);
 
         const bool now = (bool) c.getProperty ("now", false);
@@ -3467,15 +3471,17 @@ juce::String RemoteApi::doRecordings (const juce::String& op, const juce::var& c
         if (const auto error = engine.recordSoundcheck (which, stems, song, now); error.isNotEmpty())
             return error;
 
+        const juce::String stemWords (! engine.mixer().isOn() ? "" : stems == stemsRaw ? ", with raw stems" : stems == stemsLayers ? ", with a stem for every loop" : stems == stemsChannels ? ", with stems" : "");
+
         if (now)
         {
-            answer = "Recording from here" + (stems ? juce::String (", with stems") : juce::String()) + ". It stops at the end of this song, or press Rec again.";
+            answer = "Recording from here" + stemWords + ". It stops at the end of this song, or press Rec again.";
             return {};
         }
 
         answer = (song >= 0 ? "Recording song " + juce::String (song + 1) + " of " + which + " again through the mix as it is now"
                             : "Recording " + which + " again through the mix as it is now, from its start")
-                 + (stems ? juce::String (", with stems") : juce::String()) + ". It stops at the end.";
+                 + stemWords + ". It stops at the end.";
         return {};
     }
 

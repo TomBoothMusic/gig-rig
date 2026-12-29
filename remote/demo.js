@@ -1837,7 +1837,7 @@ GR.makeDemoRig = (data) =>
                     if (vsc.listen) return fail ('The loops are left out while listening. Go back to the song\'s start, then press Rec.');
                     const next = (vsc.songs || []).find ((y) => y.t > vsc.at + 0.05);
                     vsc.rec = true; vsc.movesPass = false; vsc.recFrom = vsc.at; vsc.recTo = next ? next.t : vsc.len; vsc.made = '';
-                    return ok ('Recording from here' + (c.stems ? ', with stems' : '') + '. It stops at the end of this song, or press Rec again. (The demo only pretends.)');
+                    return ok ('Recording from here' + (c.stems === 'raw' ? ', with raw stems' : c.stems === 'layers' ? ', with a stem for every loop' : c.stems ? ', with stems' : '') + '. It stops at the end of this song, or press Rec again. (The demo only pretends.)');
                 }
                 const len = Math.max (3, Math.round (x.min * 60)), names = st().songs.slice (0, 3).map ((y) => y.name);
                 const songs = names.map ((song, i) => { const t = Math.round (len * i / names.length); return { t, b: t, lo: t, hi: t + Math.round (len / names.length * 0.3), song }; });
@@ -1845,7 +1845,7 @@ GR.makeDemoRig = (data) =>
                 const from = one ? songs[n].t : 0, to = one && n + 1 < songs.length ? songs[n + 1].t : len;
                 vsc = { on: true, name: x.name, since: now(), len, loops: true, from, paused: false, at: from, repeat: false, rec: true, recFrom: from, recTo: to, songs, said: '', made: '' };
                 return ok ((one ? 'Recording song ' + (n + 1) + ' of ' + x.name + ' again through the mix as it is now' : 'Recording ' + x.name + ' again through the mix as it is now, from its start')
-                           + (c.stems ? ', with stems' : '') + '. It stops at the end. (The demo only pretends.)');
+                           + (c.stems === 'raw' ? ', with raw stems' : c.stems === 'layers' ? ', with a stem for every loop' : c.stems ? ', with stems' : '') + '. It stops at the end. (The demo only pretends.)');
             }
             case 'check.recStop':
                 if (! vsc.rec) return fail ('No soundcheck is being recorded.');

@@ -1347,6 +1347,21 @@ GR.keepOrDiscard = (name, what, onKeep, onDiscard) =>
     });
 };
 
+/** Stems for a soundcheck's Rec (29 Dec 2026): off, a file per channel (its loops in it), the channel's live sound
+    and a file for every loop and overdub, or raw (every input and every loop layer with no effects or processing).
+    The screens' own choice; a press steps to the next. */
+GR.stemChoice = function () {
+    const now = GR.ui.recStems === 'layers' || GR.ui.recStems === 'raw' ? GR.ui.recStems : GR.ui.recStems === true ? true : false;
+    return {
+        value: now,
+        on: now !== false,
+        label: now === 'raw' ? 'Stems: raw' : now === 'layers' ? 'Stems: loops' : now ? 'Stems: ch' : 'Stems: off',
+        hint: now === 'raw' ? 'No effects: each input, and a file per loop and overdub.' : now === 'layers' ? 'Live sound, and a file per loop and overdub.'
+              : now ? 'A file per channel and effect too.' : 'Only the mixes.',
+        step: function () { GR.ui.recStems = now === false ? true : now === true ? 'layers' : now === 'layers' ? 'raw' : false; }
+    };
+};
+
 /** A soundcheck's Rec (28 Dec 2026): this song or the whole recording, with stems or not; a new recording each time. */
 GR.recordSoundcheck = (c) =>
 {
@@ -1356,7 +1371,7 @@ GR.recordSoundcheck = (c) =>
         title: 'Record again',
         build: (close) =>
         {
-            const stems = GR.ui.recStems === true;
+            const pick = GR.stemChoice(), stems = pick.value;
             const go = (song) => { close(); GR.send ({ op: 'check.rec', name: c.name, stems, song }, true); };
             const here2 = () => { close(); GR.send ({ op: 'check.rec', name: c.name, stems, now: true }, true); };
             return [
@@ -1365,8 +1380,8 @@ GR.recordSoundcheck = (c) =>
                     c.on ? h ('button', { class: 'choice', onclick: here2 }, h ('b', { text: 'From here' }), h ('small', { text: 'Starts now, to the end of this song.' })) : null,
                     songs.length > 1 ? h ('button', { class: 'choice', onclick: () => go (at) }, h ('b', { text: 'This song' }), h ('small', { text: 'From its start: ' + (at + 1) + '. ' + ((here && here.song) || 'Start') })) : null,
                     h ('button', { class: 'choice', onclick: () => go (-1) }, h ('b', { text: 'Whole recording' }), h ('small', { text: 'From the top: ' + barClock (c.len || 0) })),
-                    h ('button', { class: 'choice' + (stems ? ' on' : ''), 'aria-pressed': stems ? 'true' : 'false', onclick: () => { GR.ui.recStems = ! stems; GR.renderSheets(); } },
-                        h ('b', { text: stems ? 'Stems: on' : 'Stems: off' }), h ('small', { text: 'A file per channel and effect too.' }))),
+                    h ('button', { class: 'choice' + (pick.on ? ' on' : ''), 'aria-pressed': pick.on ? 'true' : 'false', onclick: () => { pick.step(); GR.renderSheets(); } },
+                        h ('b', { text: pick.label }), h ('small', { text: pick.hint }))),
                 h ('div', { class: 'row end' }, h ('button', { class: 'btn', onclick: close }, 'Cancel')),
             ];
         },

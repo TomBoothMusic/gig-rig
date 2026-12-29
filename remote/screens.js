@@ -2556,7 +2556,7 @@ GR.screens.record = (root) =>
         const playing = liveCheck.on && liveCheck.name === x.name;
         const line = h ('p', { class: 'hint' });
         const withLoops = GR.ui.recLoops !== false;     // remembered on this phone only
-        const stems = GR.ui.recStems === true;          // a soundcheck's Rec writes stems too (this screen's own choice)
+        const pick = GR.stemChoice();                    // a soundcheck's Rec writes stems too (this screen's own choice)
         const liveMaster = (GR.live && GR.live.master) || {};
         // Three groups in the order the work is done (29 Dec 2026, Tom: "I've already lost track of everything that I've built"):
         // play it back, make a new mix of it (tune, remix, remaster: numbered, each its own colour), and look after the files.

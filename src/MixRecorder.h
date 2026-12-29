@@ -24,7 +24,7 @@ namespace gigrig
 class MixRecorder
 {
 public:
-    static constexpr int maxTracks = 36;        // 12 channels, the main mix, the recording mix, 8 effects and a raw copy of each channel and the recording mix before mastering = 35 (28 Dec 2026)
+    static constexpr int maxTracks = 68;        // 12 channels, the main mix, the recording mix, 8 effects and a raw copy of each channel and the recording mix before mastering = 35 (28 Dec 2026), and 32 loop layers (29 Dec 2026)
 
     struct Track
     {

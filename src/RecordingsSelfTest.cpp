@@ -1267,6 +1267,131 @@ static void runMasterPlayerSelfTest (const Check& check, const juce::File& root)
                "stems: a recording with Stems writes every channel in use (" + juce::String (stemFiles) + ") and each mixer effect (" + juce::String (effectFiles)
                + ") as files of their own, all from the same first sample, and changes no record point of the act");
 
+        // A stem for every loop and overdub (29 Dec 2026): the channel's own file is its live sound, and every layer the
+        // looper builds during the recording is a file of its own, named when the recording stops; all the same length.
+        {
+            juce::Thread::sleep (1100);
+            auto& looper = b.engine.looper();
+            looper.clearAll();
+            b.run (50);
+            const auto layerError = mixer.startRecording (Mixer::recordingFolder(), stemsLayers);
+            const auto layerFolder = mixer.recorder().folder();
+            const auto press = [&] (int blocks) { looper.pedal (foot (0, PedalEvent::Kind::down)); b.run (5); looper.pedal (foot (0, PedalEvent::Kind::up)); b.run (blocks - 5); };
+            b.run (100);
+            press (400);        // record
+            press (700);        // the loop closes and plays
+            press (300);        // an overdub
+            press (600);        // ends
+            press (300);        // a second overdub: the first becomes part of the loop, and is kept by itself
+            press (600);        // ends
+            looper.clearAll();
+            b.run (100);
+            mixer.stopRecording();
+            b.run (4);
+            mixer.layerStems().tidy();
+
+            int layerFiles = 0, liveFiles = 0, left = 0, sameLength = 0, files = 0, sounding = 0;
+            juce::int64 length = -1;
+            bool quietBefore = true;
+            juce::StringArray layerNames;
+
+            for (const auto& f : layerFolder.findChildFiles (juce::File::findFiles, false, "*.wav"))
+            {
+                const auto name = f.getFileName();
+                const auto sound = wholeFile (f);
+                ++files;
+                if (length < 0) length = (juce::int64) sound.size();
+                if ((juce::int64) sound.size() == length) ++sameLength;
+                if (name.startsWith ("Loop stem")) ++left;
+                if (name.contains (" live (stem)")) ++liveFiles;
+
+                if (name.contains (" layer ") && name.contains ("(stem)"))
+                {
+                    ++layerFiles;
+                    layerNames.add (name.upToLastOccurrenceOf (".wav", false, false));
+                    float peak = 0.0f, early = 0.0f;
+                    for (size_t i = 0; i < sound.size(); ++i)
+                    {
+                        peak = juce::jmax (peak, std::abs (sound[i]));
+                        if (i < (size_t) (400 * block)) early = juce::jmax (early, std::abs (sound[i]));     // the first loop has not closed yet
+                    }
+                    if (peak > 0.01f) ++sounding;
+                    quietBefore = quietBefore && early == 0.0f;
+                }
+            }
+
+            int liveWanted = 0;
+            for (const auto& ch : mixer.setup().channel) if (ch.on && ch.socket >= 0 && ch.iem == 0) ++liveWanted;
+            const auto about = layerFolder.getChildFile ("About this recording.txt").loadFileAsString();
+
+            check (layerError.isEmpty() && layerFiles >= 3 && sounding == layerFiles && quietBefore && left == 0 && liveFiles == liveWanted && files > 0 && sameLength == files
+                       && ! about.contains ("Loop stem") && about.contains (" layer 1 (stem)") && ! mixer.layerStems().isOn(),
+                   "a stem for every loop: a recording made with layer stems holds each channel's live sound (" + juce::String (liveFiles) + ") and a file for the loop and for each of its two overdubs ("
+                       + layerNames.joinIntoString (", ") + "), silent until the loop exists, every file the same length (" + juce::String (sameLength) + " of " + juce::String (files)
+                       + "), the unused layer files gone (" + juce::String (left) + " left) and the folder's note naming them " + layerError);
+        }
+
+        // Raw stems (29 Dec 2026): the same, but each layer is the raw socket's sound, the sockets are kept raw whatever
+        // the act says, and the channels' own files are the act's record points as ever.
+        {
+            juce::Thread::sleep (1100);
+            auto& looper = b.engine.looper();
+            looper.clearAll();
+            b.run (50);
+            auto recSet = mixer.setup().rec;
+            const bool copyWas = recSet.checkCopy;
+            recSet.checkCopy = false;
+            mixer.setRecord (recSet);
+            b.run (20);
+            const auto rawError = mixer.startRecording (Mixer::recordingFolder(), stemsRaw);
+            const auto rawFolder = mixer.recorder().folder();
+            const auto press = [&] (int blocks) { looper.pedal (foot (0, PedalEvent::Kind::down)); b.run (5); looper.pedal (foot (0, PedalEvent::Kind::up)); b.run (blocks - 5); };
+            b.run (100);
+            press (400);        // record
+            press (700);        // the loop closes and plays
+            press (300);        // an overdub
+            press (600);        // ends
+            looper.clearAll();
+            b.run (100);
+            mixer.stopRecording();
+            b.run (4);
+            mixer.layerStems().tidy();
+            recSet = mixer.setup().rec;
+            recSet.checkCopy = copyWas;
+            mixer.setRecord (recSet);
+
+            int rawLayers = 0, rawSockets = 0, liveStems = 0, left = 0, sameLength = 0, files = 0, sounding = 0;
+            juce::int64 length = -1;
+            juce::StringArray layerNames;
+
+            for (const auto& f : rawFolder.findChildFiles (juce::File::findFiles, false, "*.wav"))
+            {
+                const auto name = f.getFileName();
+                const auto sound = wholeFile (f);
+                ++files;
+                if (length < 0) length = (juce::int64) sound.size();
+                if ((juce::int64) sound.size() == length) ++sameLength;
+                if (name.startsWith ("Loop stem")) ++left;
+                if (name.contains (" live (stem)")) ++liveStems;
+                if (name.contains ("(raw for soundcheck)") || name.contains ("(raw)")) ++rawSockets;
+
+                if (name.contains (" raw loop T") && name.contains ("(stem)"))
+                {
+                    ++rawLayers;
+                    layerNames.add (name.upToLastOccurrenceOf (".wav", false, false));
+                    float peak = 0.0f;
+                    for (const auto v : sound) peak = juce::jmax (peak, std::abs (v));
+                    if (peak > 0.01f) ++sounding;
+                }
+            }
+
+            check (rawError.isEmpty() && rawLayers >= 2 && sounding == rawLayers && left == 0 && liveStems == 0 && rawSockets > 0 && files > 0 && sameLength == files
+                       && ! mixer.layerStems().isOn(),
+                   "raw stems: a recording made with raw stems holds every socket in use raw, although the act keeps no raw copy (" + juce::String (rawSockets)
+                       + "), and the loop and its overdub as raw files of their own (" + layerNames.joinIntoString (", ") + "), every file the same length (" + juce::String (sameLength)
+                       + " of " + juce::String (files) + "), with no spare layer file left (" + juce::String (left) + ") " + rawError);
+        }
+
         // A soundcheck's Rec: the recording from its start, once, recorded as a new recording that stops by itself at its end.
         juce::Thread::sleep (1100);
         b.engine.soundcheckDeckWithoutThread();
