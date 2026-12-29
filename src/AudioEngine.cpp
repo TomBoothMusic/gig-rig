@@ -1614,6 +1614,11 @@ juce::String AudioEngine::startLoopBlocks (juce::int64 from, juce::int64 length)
     const bool same = blocksCore.isPlaying() && blocksCore.name() == folder.getFileName()
                         && blocksCore.sectionFrom() == from && blocksCore.sectionLength() == length;
 
+    // The paused soundcheck's steps let go first: once the blocks play, the sound thread asks the replay for this
+    // stretch's presses, and the old steps (looper presses among them) must not answer (bug check, 30 Dec 2026).
+    if (! same)
+        replay.disarm();
+
     if (const auto error = blocksCore.start (folder, from, length, under, plan); error.isNotEmpty())
         return error;
 

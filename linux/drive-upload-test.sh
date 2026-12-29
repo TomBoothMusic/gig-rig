@@ -28,6 +28,8 @@ EOF
 cat > "$T/bin/ip" <<'EOF'
 #!/usr/bin/env bash
 [ "$*" = "route get 1.1.1.1" ] && echo "1.1.1.1 via 192.168.1.1 dev $(cat "$PRETEND/way" 2>/dev/null || echo wlp1s0) src 192.168.1.118"
+[ "$*" = "-6 route get 2606:4700:4700::1111" ] && [ -f "$PRETEND/way6" ] && echo "2606:4700:4700::1111 from :: via fe80::1 dev $(cat "$PRETEND/way6") src 2001:db8::2"
+[ "$*" = "route get 1.1.1.1" ] || [ "$*" = "-6 route get 2606:4700:4700::1111" ]
 EOF
 cat > "$T/bin/pgrep" <<'EOF'
 #!/usr/bin/env bash
@@ -42,6 +44,7 @@ case "$1" in
   copyto)
     for a in "$@"; do case "$a" in gigrig-drive:*) dest="${a#gigrig-drive:}" ;; -*|copyto|[0-9]*) ;; *) [ -f "$a" ] && src="$a" ;; esac; done
     [ -n "${PRETEND_SLOW:-}" ] && sleep "$PRETEND_SLOW"
+    [ -n "${PRETEND_REFUSE:-}" ] && case "$dest" in *"$PRETEND_REFUSE"*) exit 3 ;; esac
     mkdir -p "$PRETEND/drive/$(dirname "$dest")"
     [ -e "$PRETEND/drive/$dest" ] && exit 0          # --immutable: never written again
     cp "$src" "$PRETEND/drive/$dest" ;;
@@ -138,6 +141,28 @@ check "it goes up at the next look once the rig is free" "[ -f '$D/Master 2026-1
 rm -f "$T/app" "$GIGRIG_BUSY_FILE"; echo "x" > "$R/Master 2026-12-30 13-00-00.wav"
 "$S" run > /dev/null
 check "with the app closed it uploads" "[ -f '$D/Master 2026-12-30 13-00-00.wav' ]"
+
+# IPv6 (bug check, 30 Dec 2026): metrics only rank within one family, so a phone's IPv6 way out can win with the home
+# Wi-Fi joined. Then nothing goes up.
+echo z > "$R/Master 2026-12-30 15-00-00.wav"
+echo usb0 > "$T/way6"; "$S" run > /dev/null
+check "the internet's IPv6 way out by the phone uploads nothing" "[ ! -f '$D/Master 2026-12-30 15-00-00.wav' ]"
+echo wlp1s0 > "$T/way6"; "$S" run > /dev/null
+check "with IPv6 by the Wi-Fi as well it uploads" "[ -f '$D/Master 2026-12-30 15-00-00.wav' ]"
+rm -f "$T/way6"
+
+# A copy whose name ends another one's already sent is still sent (the note is matched from the line's start).
+echo a > "$R/Girl - 2026-12-29.mp3"
+echo "Girl - 2026-12-29.mp3 = Master 2026-12-30 10-00-00 (95 to 312 s).wav" >> "$R/Client copies.txt"
+echo "Brown Eyed Girl - 2026-12-29.mp3 = 2026-12-30 09:00" >> "$R/Uploaded to Drive.txt"
+"$S" run > /dev/null
+check "a name ending another one's sent is still sent" "[ -f '$D/Girl - 2026-12-29.mp3' ]"
+
+# One file Drive refuses never holds up the others.
+echo b > "$R/Master 2026-12-30 16-00-00.wav"; echo c > "$R/Master 2026-12-30 17-00-00.wav"
+PRETEND_REFUSE="16-00-00" "$S" run > /dev/null
+check "a file Drive refuses does not stop the ones after it" \
+      "[ ! -f '$D/Master 2026-12-30 16-00-00.wav' ] && [ -f '$D/Master 2026-12-30 17-00-00.wav' ] && grep -q 'could not upload 1 file' '$T/base/state.txt'"
 
 # ---- off, on and the way back ----
 "$S" off > /dev/null; echo y > "$R/Master 2026-12-30 14-00-00.wav"; "$S" run > /dev/null

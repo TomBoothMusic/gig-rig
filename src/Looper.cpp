@@ -495,8 +495,17 @@ void Looper::noteSpan (const Track& tr, int track, bool overdub, juce::int64 fro
     if (n == nullptr)
         return;
 
+    if (! overdub)
+    {
+        // A new loop: where it plays from now is its own place, no move (noteMoves).
+        playRef[(size_t) track] = origin + tr.phase;
+        playRefLength[(size_t) track] = tr.length;
+    }
+
     n->track = track;
     n->overdub = overdub;
+    n->moved = false;
+    n->before = 0;
     n->from = from + spanShift;
     n->to = to + spanShift;
     n->anchor = anchor + spanShift;
@@ -506,6 +515,39 @@ void Looper::noteSpan (const Track& tr, int track, bool overdub, juce::int64 fro
 
     for (int l = 0; l < tr.numLanes; ++l)
         n->sockets |= tr.lanes[(size_t) l].inputMask;
+}
+
+void Looper::noteMoves() noexcept
+{
+    // Loop blocks (bug check, 30 Dec 2026): a loop put to play from another place since the last block (loops stopped
+    // and started again, a return mode) is noted, so a loop played round later under a section stays in time.
+    for (int t = 0; t < numLoopTracks; ++t)
+    {
+        const auto& tr = tracks[(size_t) t];
+        const auto ref = origin + tr.phase;
+        const auto before = playRef[(size_t) t];
+        const bool moved = tr.length > 0 && playRefLength[(size_t) t] == tr.length && wrap (ref - before, tr.length) != 0;
+        playRef[(size_t) t] = ref;
+        playRefLength[(size_t) t] = tr.length;
+
+        if (! moved || spanShift == noSpanClock)
+            continue;
+
+        const auto scope = spanFifo.write (1);
+        auto* n = scope.blockSize1 > 0 ? &spanNotes[(size_t) scope.startIndex1] : scope.blockSize2 > 0 ? &spanNotes[(size_t) scope.startIndex2] : nullptr;
+
+        if (n == nullptr)
+            continue;
+
+        *n = {};
+        n->track = t;
+        n->moved = true;
+        n->from = n->to = now + spanShift;
+        n->anchor = ref + spanShift;
+        n->before = before + spanShift;
+        n->length = tr.length;
+        n->bar = bar;
+    }
 }
 
 void Looper::log (LoopLogEntry::Kind kind, int track, juce::int64 a, double b) noexcept
@@ -1189,6 +1231,7 @@ void Looper::startRecording (int track, int sw) noexcept
     tr.recActive = true;
     tr.wide = 0;                // a new loop: what its side lanes hold is found as it is written (runWriters)
     tr.rawOk = rawPass;         // raw layers (setRawInputs): from its first sample on, its side lanes hold the raw sockets
+    tr.sideStale = false;
     tr.preCaptured = false;
     tr.recLength = 0;
     tr.recWrittenTo = juce::jmin (now, tr.recStart);
@@ -2206,6 +2249,15 @@ void Looper::renderLayers (Track& tr, int track, int l, juce::int64 startIndex, 
     const auto& lane = *source;
     const int baseSlots = juce::jmax (1, tr.keptSlots);
 
+    // While an overdub is still being folded in, the part not yet folded is not in its kept slots yet: there the first
+    // recording is still the lane's base and the overdub folded in is still the lane's dub. Linear play stays behind
+    // the fold, but a restart from the top can land ahead of it (bug check, 30 Dec 2026).
+    const bool mend = tr.folding && ! tr.foldDiscard && tr.foldSlot >= 0 && tr.keptSlots > 0;
+    const auto unfolded = [&tr, mend] (juce::int64 index) noexcept
+    {
+        return mend && wrap (index - tr.foldNext, tr.length) < tr.foldRemaining;
+    };
+
     // The layers the loop itself holds: the first recording and every overdub folded in since.
     for (int s = 0; s < baseSlots; ++s)
     {
@@ -2218,13 +2270,15 @@ void Looper::renderLayers (Track& tr, int track, int l, juce::int64 startIndex, 
         out += offset;
         auto index = startIndex;
         auto gain = startGain;
+        const bool isBase = s == 0 && tr.foldKeepBase, isFolding = s == tr.foldSlot && tr.foldCopy;
 
         for (int i = 0; i < count; ++i)
         {
             if (gain < tr.gainTarget)       gain = juce::jmin (tr.gainTarget, gain + tr.gainUp);
             else if (gain > tr.gainTarget)  gain = juce::jmax (tr.gainTarget, gain - tr.gainDown);
 
-            out[i] += from[index] * gain * tr.level;
+            const float v = ! unfolded (index) ? from[index] : isBase ? lane.base[(size_t) index] : isFolding ? 0.0f : from[index];
+            out[i] += v * gain * tr.level;
 
             if (++index >= tr.length)
                 index = 0;
@@ -2236,11 +2290,13 @@ void Looper::renderLayers (Track& tr, int track, int l, juce::int64 startIndex, 
         return;
 
     auto* out = layerOutput (tr, track, l, juce::jmin (juce::jmax (1, tr.layers), maxLoopLayers - 1));
+    auto* outFold = mend ? layerOutput (tr, track, l, tr.foldSlot) : nullptr;     // the not yet folded dub's own layer
 
-    if (out == nullptr)
+    if (out == nullptr && outFold == nullptr)
         return;
 
-    out += offset;
+    if (out != nullptr)     out += offset;
+    if (outFold != nullptr) outFold += offset;
     const auto* dub = lane.dub.data();
     auto index = startIndex;
     auto gain = startGain;
@@ -2257,7 +2313,8 @@ void Looper::renderLayers (Track& tr, int track, int l, juce::int64 startIndex, 
             else if (dubGain > dubTarget)   dubGain = juce::jmax (dubTarget, dubGain - dubStep);
         }
 
-        out[i] += dub[index] * dubGain * gain * tr.level;
+        if (auto* to = unfolded (index) ? outFold : out)
+            to[i] += dub[index] * dubGain * gain * tr.level;
 
         if (++index >= tr.length)
             index = 0;
@@ -2341,7 +2398,7 @@ void Looper::writeDub (Track& tr, juce::int64 upTo) noexcept
     const auto fadeStep = 1.0f / (float) fadeSamples;
 
     // Loops in stereo (setSides): a side lane that was handed a side signal in the stretch about to be written holds something.
-    for (int l = 0; l < maxLoopLanes; ++l)
+    for (int l = 0; l < maxLoopLanes && ! tr.sideStale; ++l)
         if (tr.lanes[(size_t) (maxLoopLanes + l)].sideUntil > tr.dubWrittenTo)
             tr.wide |= 1u << l;
 
@@ -2518,6 +2575,7 @@ void Looper::process (const float* const* inputs, int numInputs, float* const* o
     tapCount = 0;
     applyPending();
     spanShift = spanPlace == noSpanClock ? noSpanClock : spanPlace - now;       // loop blocks: this block's place in the recording
+    noteMoves();
 
     if (restoreWaiting.load (std::memory_order_relaxed))
         applyRestore();
@@ -2537,6 +2595,7 @@ void Looper::process (const float* const* inputs, int numInputs, float* const* o
         {
             tr.wide = tr.tailWide = 0;
             tr.rawOk = false;
+            tr.sideStale = true;        // a later overdub must not make it wide again (bug check, 30 Dec 2026)
 
             for (size_t l = (size_t) maxLoopLanes; l < tr.lanes.size(); ++l)
                 tr.lanes[l].sideUntil = std::numeric_limits<juce::int64>::min();

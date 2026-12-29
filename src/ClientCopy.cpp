@@ -260,8 +260,13 @@ namespace
         {
             const auto r = launch::run (low (*words), limit);
 
-            if (! r.started)
+            // On Linux the program started is "nice", which starts whether or not the maker is there: 126 or 127 from it
+            // means the maker itself could not be started (bug check, 30 Dec 2026).
+            if (! r.started || (r.finished && (r.exitCode == 126 || r.exitCode == 127)))
+            {
+                mp3.deleteFile();
                 continue;
+            }
 
             used = (*words)[0];
 

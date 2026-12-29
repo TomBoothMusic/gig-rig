@@ -455,6 +455,11 @@ public:
         juce::int64 from = 0, to = 0, anchor = 0, length = 0;
         juce::int64 bar = 0;            // the looper's bar as it stood, in samples (0: none yet)
         juce::uint32 sockets = 0;       // the sockets the track listens to, a bit each
+        // A move (bug check, 30 Dec 2026): the track's loop was put to play from another place (loops stopped and
+        // started again, a return mode): from = to = when, anchor = the new place, before = the old one. Every loop
+        // and overdub of that track noted before it then plays at (t - (its anchor + anchor - before)) mod length.
+        bool moved = false;
+        juce::int64 before = 0;
     };
 
     static constexpr juce::int64 noSpanClock = std::numeric_limits<juce::int64>::min();
@@ -536,6 +541,7 @@ private:
         // foldSlot, foldCopy and foldKeepBase say what the fold in hand also writes there.
         int layers = 0, keptSlots = 0, foldSlot = -1;
         bool rawOk = false;             // raw layers: the loop was recorded inside the raw pass, so its side lanes hold the raw sockets
+        bool sideStale = false;         // a raw pass began or ended over this loop: its side lanes hold the other kind of sound until it is recorded afresh
         bool foldCopy = false, foldKeepBase = false;
         std::array<std::array<float*, maxLoopLayers>, maxLoopLanes> kept {};
         std::array<std::array<signed char, maxLoopLayers>, maxLoopLanes> layerOut {};     // the output of each (-1 not asked yet, -2 none)
@@ -724,6 +730,8 @@ private:
     juce::AbstractFifo spanFifo { 64 };            // loop blocks (setSpanClock)
     std::array<SpanNote, 64> spanNotes {};
     juce::int64 spanPlace = noSpanClock, spanShift = noSpanClock;
+    std::array<juce::int64, numLoopTracks> playRef {}, playRefLength {};     // loop blocks: where each track played from at the last block
+    void noteMoves() noexcept;
     void noteSpan (const Track&, int track, bool overdub, juce::int64 from, juce::int64 to, juce::int64 anchor) noexcept;
     std::array<LoopLogEntry, 512> logEntries {};
 

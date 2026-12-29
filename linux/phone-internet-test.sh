@@ -26,7 +26,8 @@ EOF
 cat > "$T/bin/ip" << 'EOF'
 #!/usr/bin/env bash
 case "$*" in
-  "route get 1.1.1.1") echo "1.1.1.1 via 10.1.1.1 dev $(cat "$PRETEND/way") src 10.1.1.5 uid 1000" ;;
+  "route get 1.1.1.1") [ -s "$PRETEND/way" ] || { echo "RTNETLINK answers: Network is unreachable" >&2; exit 2; }
+                      echo "1.1.1.1 via 10.1.1.1 dev $(cat "$PRETEND/way") src 10.1.1.5 uid 1000" ;;
   *"addr show dev"*) echo "7: $5    inet 192.168.202.47/24 brd 192.168.202.255 scope global dynamic $5" ;;
 esac
 EOF
@@ -56,6 +57,8 @@ check "status names the phone and says the home Wi-Fi carries the internet" \
       "'$S' status | grep -q 'Phone: usb0 (rndis_host)' && '$S' status | grep -q 'goes through wlp1s0 now (the phone waits)'"
 echo usb0 > "$T/way"
 check "status says when the phone carries it" "'$S' status | grep -q 'goes through the phone now'"
+: > "$T/way"
+check "status with no way to the internet at all says so (bug check, 30 Dec 2026)" "'$S' status | grep -q 'No way to the internet at all'"
 
 "$S" remove > /dev/null 2>&1
 check "rule 4: remove takes its file away" "[ ! -f '$C' ] && [ ! -d '$T/root/etc/gigrig-phone' ]"

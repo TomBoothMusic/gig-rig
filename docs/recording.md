@@ -586,7 +586,9 @@ For developers: `src/LoopBlocks.*` (a set of pieces built on the message thread,
 thing after the soundcheck's own feed). The looper says where each loop was played (`Looper::SpanNote`, `takeSpans`); the
 notes are kept in the recording's folder in `Loop blocks.txt`, lines `rate = N` and
 `loop = track 1, overdub, from N, to N, anchor N, length N, bass 0, bar N, sockets 7 8` (`first` in place of `overdub` for the loop
-itself; samples from the start of the recording). **On Tom's disk: never rename the file or its words, only add.** The switch
+itself; samples from the start of the recording), and since 30 Dec 2026 `moved = track 1, at N, before N, after N, length N` when the
+loops are stopped and started again (or a return mode puts a loop elsewhere): a loop under a section after it plays moved by
+`after - before` (`LoopBlocks::anchorAt`), as the looper had it. **On Tom's disk: never rename the file or its words, only add.** The switch
 presses, the pedal and the kicks of the section are made again every time round by `LoopReplay::setRegion`. Checks: the notes
 are right to the sample (part `looper`), a block loops sample for sample as the raw file, a loop under a section is where it was
 on the night, **and with nothing looping no sample changes** (part `recordings`), the orders (part `remote`).

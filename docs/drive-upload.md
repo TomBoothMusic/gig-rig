@@ -26,7 +26,12 @@ All of these must hold at once:
    and gig mode is off. If any of those starts while a file is going up, the upload stops within ten seconds and that file
    goes up from the start at the next look. (Google only keeps a file once the whole of it has arrived, so a stopped upload
    leaves nothing half-done in Drive.)
-3. The file has not changed for a minute (a master still being written waits).
+3. The file has not changed for a quarter of an hour (a master still being written waits, and Tom has time to answer Keep or
+   Discard before it goes).
+4. The internet's way out is the home Wi-Fi itself, for IPv6 as well as IPv4 (a tethering phone's IPv6 way out can win
+   over a home Wi-Fi that has none).
+
+One file Drive refuses never holds up the others: it is tried again at the next look.
 
 It works gently: the lowest priority on the processor and the drive, and at most 2 MB a second on the internet.
 

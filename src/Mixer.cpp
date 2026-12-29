@@ -2965,6 +2965,14 @@ juce::String Mixer::startRecording (const juce::File& parentFolder, int stems)
     stemTaps.store (stems == stemsChannels || stems == stemsLayers);
     layerTaps.store (stems == stemsLayers || stems == stemsRaw);
     rawLayerTaps.store (stems == stemsRaw);
+
+    // A layer stems pass left open by any road ends before a new recording, so the looper never keeps layers apart
+    // (or plays loops without their stereo part, after a raw pass) at a gig (bug check, 30 Dec 2026).
+    if (! layerFiles.isEmpty() || layerCore.isOn())
+        finishLayerFiles();
+
+    layerTaps.store (stems == stemsLayers || stems == stemsRaw);
+    rawLayerTaps.store (stems == stemsRaw);
     layerFiles.clear();
 
     for (const auto& t : list)
@@ -3057,6 +3065,13 @@ void Mixer::finishLayerFiles()
 {
     if (layerFiles.isEmpty())
     {
+        if (layerCore.isOn())
+        {
+            layerTaps.store (false);
+            rawLayerTaps.store (false);
+            layerCore.end();
+        }
+
         layerCore.tidy();
         return;
     }
@@ -3408,7 +3423,7 @@ void Mixer::tick()
 
         if (const auto room = recordRoom (recParent); room.freeGb < recordStopGb)
         {
-            rec.stop();
+            stopRecording();        // never rec.stop() alone: a layer stems pass must end with it (bug check, 30 Dec 2026)
             recNote = "The recording stopped by itself after " + juce::String (rec.seconds() / 60.0, 1) + " minutes: the drive had less than " + juce::String (recordStopGb, 0) + " GB left.";
         }
     }
