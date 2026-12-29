@@ -2415,6 +2415,60 @@ juce::var RemoteApi::live()
         }
 
         co->setProperty ("listen", deck.isListening() && (sc.isPlaying() || deck.isPaused()));     // the listening cursor: no loops
+
+        // Loop blocks (docs/recording.md, "Loop blocks"): the loops and overdubs noted for this recording, and what goes round.
+        if (sc.isPlaying() || deck.isPaused())
+        {
+            juce::Array<juce::var> blocks;
+            const auto& under = engine.loopBlocksUnder();
+            const auto now = mixer.setup();
+
+            for (const auto& b : engine.loopBlockList())
+            {
+                // Named by the channels it was played on ("Bass" for one played through the bass chain).
+                juce::StringArray names;
+                const auto sockets = engine.loopBlockSockets (b);
+
+                if (b.bass)
+                    names.add ("Bass");
+                else
+                    for (int s = 0; s < 32; ++s)
+                        if ((sockets & (1u << s)) != 0)
+                        {
+                            const int ch = PreampControl::channelFor (now, s);
+                            names.addIfNotAlreadyThere (ch >= 0 ? mixer.channelName (ch) : inputs::label (s));
+                        }
+
+                auto* bo = obj();
+                bo->setProperty ("id", b.id);
+                bo->setProperty ("tr", b.track + 1);
+                bo->setProperty ("layer", b.layer);
+                bo->setProperty ("bass", b.bass);
+                bo->setProperty ("t", tidy ((double) b.from / b.rate));
+                bo->setProperty ("len", tidy ((double) b.length / b.rate));
+                bo->setProperty ("a", std::round ((double) b.anchor / b.rate * 1000.0) / 1000.0);       // where the loop starts (its turns are counted from here)
+                if (b.bar > 0)
+                    bo->setProperty ("bar", std::round ((double) b.bar / b.rate * 1000.0) / 1000.0);   // one bar of the song, in seconds
+                bo->setProperty ("name", names.joinIntoString (" + "));
+                bo->setProperty ("under", std::find (under.begin(), under.end(), b.id) != under.end());
+                blocks.add (juce::var (bo));
+            }
+
+            co->setProperty ("blocks", blocks);
+
+            if (auto& lb = engine.loopBlocks(); lb.isPlaying())
+            {
+                const double rate = juce::jmax (1.0, engine.sampleRate());
+                auto* go = obj();
+                go->setProperty ("id", engine.loopBlockTapped());
+                go->setProperty ("from", std::round ((double) lb.sectionFrom() / rate * 1000.0) / 1000.0);
+                go->setProperty ("len", std::round ((double) lb.sectionLength() / rate * 1000.0) / 1000.0);
+                go->setProperty ("pos", tidy (lb.positionSeconds()));
+                go->setProperty ("turns", engine.loopSectionTurns());
+                go->setProperty ("said", engine.loopBlockWords());
+                co->setProperty ("round", juce::var (go));
+            }
+        }
         {
             // Fader and send moves remembered between passes of a remix (docs/recording.md).
             const auto& moves = engine.mixMoves();
@@ -3465,6 +3519,44 @@ juce::String RemoteApi::doRecordings (const juce::String& op, const juce::var& c
         return {};
     }
 
+    // Loop blocks (29 Dec 2026; docs/recording.md, "Loop blocks"): a loop of the recording in the player, or any stretch
+    // of it, goes round from the raw files through the sound as it is now, with other loops ticked to play under it.
+    if (op == "check.block")
+    {
+        if (const auto error = engine.playLoopBlock ((int) c.getProperty ("id", -1)); error.isNotEmpty())
+            return error;
+
+        answer = engine.loopBlockWords();
+        return {};
+    }
+
+    if (op == "check.under")
+        return engine.setLoopBlockUnder ((int) c.getProperty ("id", -1), (bool) c.getProperty ("on", true));
+
+    if (op == "check.section")
+    {
+        auto& deck = engine.soundcheckDeck();
+        const double from = c.hasProperty ("t") ? (double) c.getProperty ("t", 0.0)
+                              : engine.loopBlocks().isPlaying() ? (double) engine.loopBlocks().sectionFrom() / juce::jmax (1.0, engine.sampleRate())
+                              : deck.positionSeconds();
+
+        if (const auto error = engine.playLoopSection (from, (int) c.getProperty ("turns", 1), (double) c.getProperty ("secs", 8.0)); error.isNotEmpty())
+            return error;
+
+        answer = engine.loopBlockWords();
+        return {};
+    }
+
+    if (op == "check.blockStop")
+    {
+        if (! engine.loopBlocks().isPlaying())
+            return "Nothing is looping.";
+
+        engine.stopLoopBlocks();
+        answer = engine.loopBlockWords();
+        return {};
+    }
+
     if (op == "check.stop")
     {
         auto& deck = engine.soundcheckDeck();
@@ -3472,6 +3564,7 @@ juce::String RemoteApi::doRecordings (const juce::String& op, const juce::var& c
         if (! engine.soundcheck().isPlaying() && ! deck.isPaused())
             return "No soundcheck is playing.";
 
+        engine.stopLoopBlocks();
         deck.stop();
         engine.soundcheck().stop();
         answer = "Stopped. The sockets hear what is plugged in again.";
@@ -3652,6 +3745,7 @@ juce::String RemoteApi::doRecordings (const juce::String& op, const juce::var& c
             }
         }
         else if (op == "check.listen")  error = deck.listenAt ((double) c.getProperty ("t", 0.0));
+        else if (op == "check.pause" && engine.loopBlocks().isPlaying())    engine.stopLoopBlocks();     // a loop going round: Pause stops it
         else if (op == "check.pause")   error = deck.pause();
         else if (op == "check.play")    error = deck.resume();
         else if (op == "check.next")    error = deck.next();

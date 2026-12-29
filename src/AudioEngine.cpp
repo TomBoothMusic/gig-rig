@@ -273,7 +273,7 @@ AudioEngine::AudioEngine()
     mixCore.setMasterPlayer (&masterCore);
     replay.recordingFolder = [this] { return mixCore.recorder().folder(); };
     replay.recordedSamples = [this] { return mixCore.recorder().isRecording() ? mixCore.recorder().samplesNow() : (juce::int64) -1; };
-    replay.soundcheckPlayed = [this] { return checkCore.playedNow(); };
+    replay.soundcheckPlayed = [this] { return blocksCore.isPlaying() ? blocksCore.placeNow() : checkCore.playedNow(); };
     deck.folderFor = [] (const juce::String& n) { return Mixer::recordingFolder().getChildFile (n); };
     deck.listener = [this] (const juce::String& n, double from) { return listenToSoundcheck (n, from); };
     movesCore.apply = [this] (const juce::String& control, float value) { makeMove (control, value); };
@@ -293,7 +293,7 @@ AudioEngine::AudioEngine()
         if (mixCore.recorder().isRecording() && mixCore.recorder().folder().getFileName() == name)
             return "It is being recorded now.";
 
-        if (checkCore.isPlaying() && checkCore.name() == name)
+        if ((checkCore.isPlaying() && checkCore.name() == name) || (blocksCore.isPlaying() && blocksCore.name() == name))
             return "It is playing as a soundcheck. Stop the soundcheck first.";
 
         if (masterCore.isOpen() && masterCore.name() == name)
@@ -308,7 +308,7 @@ AudioEngine::AudioEngine()
     {
         // A USB drive at work can make the sound click (found on the laptop, 20 Nov 2026), so never while it matters.
         if (mixCore.recorder().isRecording())   return "Stop the recording first: a USB drive at work can make the sound click.";
-        if (checkCore.isPlaying())              return "Stop the soundcheck first: a USB drive at work can make the sound click.";
+        if (checkCore.isPlaying() || blocksCore.isPlaying())    return "Stop the soundcheck first: a USB drive at work can make the sound click.";
         if (masterCore.isOpen())                return "Close the master player first: a USB drive at work can make the sound click.";
         return {};
     };
@@ -745,7 +745,7 @@ juce::String AudioEngine::rateSwitchRefusal()
         return "Stop the glitch check first.";
     if (mixCore.recorder().isRecording())
         return "Stop the recording first: a recording is at one rate from start to end.";
-    if (checkCore.isPlaying())
+    if (checkCore.isPlaying() || blocksCore.isPlaying())
         return "Stop the soundcheck first.";
     if (masterCore.isOpen())
         return "Close the master player first.";
@@ -840,6 +840,7 @@ void AudioEngine::prepare (double rate, int block, int ins, int outs)
     musicR.assign ((size_t) scratchSize, 0.0f);
     tunerCore.prepare (rate);
     checkCore.prepare (rate, scratchSize);
+    blocksCore.prepare (rate, scratchSize);
     tuneCore.prepare (rate);
     masterCore.prepare (rate, scratchSize);
     resetDropoutStats();
@@ -1077,7 +1078,7 @@ juce::String AudioEngine::whyTuneCannotPlay()
         return "The Tune vocal page plays only through the rig's own interface, not the CQ.";
     if (mixCore.recorder().isRecording())
         return "Recording: the Tune vocal page cannot play until the recording stops.";
-    if (checkCore.isPlaying())
+    if (checkCore.isPlaying() || blocksCore.isPlaying())
         return "A soundcheck is playing: stop it first.";
     if (fxRack.isCapturing())
         return "The amp capture is using the outputs.";
@@ -1090,6 +1091,7 @@ void AudioEngine::tick()
 {
     reopenScarlettIfDue();
     deck.tick();            // the soundcheck controls' Repeat
+    noteLoopSpans();        // loop blocks: where each loop and overdub was played
     tuneCore.tick (whyTuneCannotPlay().isNotEmpty());     // the Tune vocal page stops when a recording, a soundcheck or a capture wants the outputs
     masterCore.tick();      // a finished master is closed
 
@@ -1495,6 +1497,243 @@ void AudioEngine::makeMove (const juce::String& control, float value)
     mixCore.setFx (w.index, e);
 }
 
+//==============================================================================
+// Loop blocks (src/LoopBlocks.h).
+
+void AudioEngine::noteLoopSpans()
+{
+    std::array<Looper::SpanNote, 16> notes;
+    const int n = loopCore.takeSpans (notes.data(), (int) notes.size());
+
+    if (n <= 0 || currentSampleRate <= 0.0)
+        return;
+
+    // A recording that is playing back as a soundcheck learns its loops as they are built again; one being made learns
+    // them as Tom plays. (Loop blocks going round build no loops: the looper is left out.)
+    juce::File folder;
+
+    if (checkCore.isPlaying() && deck.recordingFolder() != juce::File())    folder = deck.recordingFolder();
+    else if (checkCore.isPlaying())                                         folder = Mixer::recordingFolder().getChildFile (checkCore.name());
+    else if (mixCore.recorder().isRecording())                              folder = mixCore.recorder().folder();
+
+    if (folder == juce::File() || blocksCore.isPlaying())
+        return;
+
+    for (int i = 0; i < n; ++i)
+        LoopBlocks::note (folder, currentSampleRate, notes[(size_t) i], fxRack.bassTakesSwitch() && fxRack.bassPlaying());
+}
+
+std::vector<LoopBlocks::Block> AudioEngine::loopBlockList()
+{
+    const auto folder = deck.recordingFolder();
+
+    if (folder == juce::File())
+        return {};
+
+    // Asked for several times a second by the screens: the file is read again only when it has been written.
+    const auto file = folder.getChildFile (LoopBlocks::fileName);
+    const auto stamp = file.existsAsFile() ? file.getLastModificationTime().toMilliseconds() + file.getSize() : (juce::int64) -1;
+
+    if (folder != blockCacheOf || stamp != blockCacheStamp)
+    {
+        if (folder != blockCacheOf)
+            blockHeard.clear();
+
+        blockCache = LoopBlocks::read (folder);
+        blockCacheOf = folder;
+        blockCacheStamp = stamp;
+    }
+
+    auto list = blockCache;
+    for (auto& b : list)
+        b = LoopBlocks::atRate (b, currentSampleRate);      // noted at another rate, it is the same moment of the recording
+    return list;
+}
+
+juce::uint32 AudioEngine::loopBlockSockets (const LoopBlocks::Block& b)
+{
+    const auto key = ((juce::int64) b.track << 48) ^ b.from;
+
+    if (const auto it = blockHeard.find (key); it != blockHeard.end())
+        return it->second != 0 ? it->second : b.sockets;
+
+    const auto heard = LoopBlocks::heardIn (deck.recordingFolder(), b);
+    blockHeard[key] = heard;
+    return heard != 0 ? heard : b.sockets;
+}
+
+juce::String AudioEngine::startLoopBlocks (juce::int64 from, juce::int64 length)
+{
+    const auto folder = deck.recordingFolder();
+
+    if (folder == juce::File())
+        return "Start the recording's soundcheck first: its loops are listed once it is in the player.";
+    if (checkRecOf.isNotEmpty() || checkRecMade.isNotEmpty())
+        return "A soundcheck is being recorded again. Finish that first.";
+    if (mixCore.recorder().isRecording())
+        return "Stop the recording first.";
+    if (masterCore.isOpen())
+        return "Close the master player first.";
+    if (job.active || measuring.load())
+        return "A latency test is running. Wait for it to finish.";
+
+    if (blocksOf != deck.name())
+    {
+        blocksOf = deck.name();
+        blocksUnder.clear();
+    }
+
+    // The soundcheck is held, as Pause holds it, so Play goes straight back to the song.
+    if (checkCore.isPlaying())
+        if (const auto error = deck.pause(); error.isNotEmpty())
+            return error;
+
+    const auto all = loopBlockList();
+    std::vector<LoopBlocks::Block> under;
+
+    for (const auto& b : all)
+        if (b.id != blockTapped && std::find (blocksUnder.begin(), blocksUnder.end(), b.id) != blocksUnder.end())
+            under.push_back (b);
+
+    LoopBlocks::Plan plan;
+    const auto roles = fxRack.bassRoles();
+
+    if (fxRack.bassTakesSwitch() && roles.bass >= 0)
+    {
+        const auto route = fxRack.routing (roles.bass);
+        plan.bassChain = roles.bass;
+        plan.bassSocket = route.source;
+        plan.bassHeard = route.looperHears == -2 ? route.source : route.looperHears;
+
+        for (int c = 0; c < EffectsRack::numChains; ++c)
+            if (roles.guitar[(size_t) c])
+                if (const int s = fxRack.routing (c).source; s >= 0 && s < 32)
+                    plan.guitarSockets |= 1u << s;
+    }
+
+    const bool same = blocksCore.isPlaying() && blocksCore.name() == folder.getFileName()
+                        && blocksCore.sectionFrom() == from && blocksCore.sectionLength() == length;
+
+    if (const auto error = blocksCore.start (folder, from, length, under, plan); error.isNotEmpty())
+        return error;
+
+    if (! same)
+    {
+        // The switches, the pedal and the kicks of that stretch, made again each time round; the looper left out.
+        replay.arm (folder, currentSampleRate, blocksCore.passFrames(), false, from, true);
+        replay.setRegion (from, length);
+    }
+
+    return {};
+}
+
+juce::String AudioEngine::playLoopBlock (int id)
+{
+    for (const auto& b : loopBlockList())
+        if (b.id == id)
+        {
+            juce::int64 from = 0, length = 0;
+            LoopBlocks::sectionOf (b, from, length);
+            const int before = blockTapped;
+            blockTapped = id;
+            sectionTurns = 0;
+
+            if (const auto error = startLoopBlocks (from, length); error.isNotEmpty())
+            {
+                blockTapped = before;
+                return error;
+            }
+
+            blockWords = "Looping track " + juce::String (b.track + 1) + (b.overdub ? "'s overdub " + juce::String (b.layer - 1) : juce::String ("'s loop"))
+                           + " from the raw recording, through the sound as it is now.";
+            return {};
+        }
+
+    return "That loop is not in this recording's list.";
+}
+
+juce::String AudioEngine::playLoopSection (double fromSeconds, int turns, double secondsIfNoLoop)
+{
+    if (currentSampleRate <= 0.0)
+        return "No audio device is open.";
+
+    // As long as so many whole turns of the SHORTEST loop ticked to play under it (Tom, 29 Dec 2026: "multiples of the
+    // shortest loop. That way it will actually loop around in time with the song"), starting where that loop starts, so
+    // the turn is in time. Nothing ticked (a song with no loops): any length, in seconds.
+    juce::int64 shortest = 0, grid = 0, bar = 0;
+
+    if (blocksOf == deck.name())
+        for (const auto& b : loopBlockList())
+            if (std::find (blocksUnder.begin(), blocksUnder.end(), b.id) != blocksUnder.end()
+                  && (shortest == 0 || b.length < shortest))
+            {
+                shortest = b.length;
+                grid = b.anchor;
+                bar = b.bar > 0 && b.bar <= b.length ? b.bar : 0;
+            }
+
+    turns = juce::jlimit (1, 64, turns);
+    auto length = shortest > 0 ? shortest * turns : (juce::int64) std::llround (juce::jlimit (1.0, LoopBlocks::longestSection, secondsIfNoLoop) * currentSampleRate);
+
+    while (shortest > 0 && turns > 1 && (double) length > LoopBlocks::longestSection * currentSampleRate)
+        length = shortest * --turns;
+
+    auto from = (juce::int64) std::llround (juce::jmax (0.0, fromSeconds) * currentSampleRate);
+
+    // The nearest bar line (Tom, 29 Dec 2026: "work in beats and not seconds ... just make it measure in bars"), counted
+    // from where that loop starts; a recording that does not say how long a bar is: the nearest start of that loop.
+    if (const auto step = bar > 0 ? bar : shortest; step > 0)
+        from = juce::jmax<juce::int64> (0, grid + (juce::int64) std::floor ((double) (from - grid) / (double) step + 0.5) * step);
+
+    const int before = blockTapped;
+    blockTapped = -1;
+
+    if (const auto error = startLoopBlocks (from, length); error.isNotEmpty())
+    {
+        blockTapped = before;
+        return error;
+    }
+
+    sectionTurns = shortest > 0 ? turns : 0;
+    blockWords = "Looping " + juce::String ((double) length / currentSampleRate, 1) + " seconds of the song"
+                   + (shortest > 0 && bar > 0 ? ": " + juce::String ((int) std::llround ((double) length / (double) bar)) + " bars."
+                        : shortest > 0 ? ": " + juce::String (turns) + (turns == 1 ? " loop" : " loops") + " of the shortest loop under it." : ".");
+    return {};
+}
+
+juce::String AudioEngine::setLoopBlockUnder (int id, bool on)
+{
+    if (deck.recordingFolder() == juce::File())
+        return "Start the recording's soundcheck first.";
+
+    if (blocksOf != deck.name())
+    {
+        blocksOf = deck.name();
+        blocksUnder.clear();
+    }
+
+    const auto at = std::find (blocksUnder.begin(), blocksUnder.end(), id);
+
+    if (on && at == blocksUnder.end())          blocksUnder.push_back (id);
+    else if (! on && at != blocksUnder.end())   blocksUnder.erase (at);
+
+    // Going round already: it joins, or leaves, without the rest missing a beat.
+    if (blocksCore.isPlaying() && blocksCore.name() == deck.name())
+        return startLoopBlocks (blocksCore.sectionFrom(), blocksCore.sectionLength());
+
+    return {};
+}
+
+void AudioEngine::stopLoopBlocks()
+{
+    if (! blocksCore.isPlaying())
+        return;
+
+    blocksCore.stop();
+    replay.poll();          // nothing is going round now: the switches and the pedal go back
+    blockWords = "Stopped. Play goes back to the song.";
+}
+
 juce::String AudioEngine::listenToSoundcheck (const juce::String& name, double fromSeconds)
 {
     looperOut = true;
@@ -1510,6 +1749,8 @@ juce::String AudioEngine::startSoundcheck (const juce::String& name, bool roundA
 
     if (job.active || measuring.load())
         return "A latency test is running. Wait for it to finish.";
+
+    stopLoopBlocks();       // loop blocks going round give way to the song
 
     if (mixCore.recorder().isRecording() && mixCore.recorder().folder().getFileName() == name)
         return "This recording is still being recorded. Stop it first.";
@@ -1778,10 +2019,17 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
     const bool checkWasPlaying = checkCore.isPlaying();
     inputs = checkCore.feed (inputs, numIns, numSamples);
 
+    // Loop blocks (LoopBlocks.h): a stretch of a recording going round, with its loops under it, stands in for the
+    // sockets in the same way. Nothing going round, this reads one flag and changes nothing.
+    const bool blocksWerePlaying = blocksCore.isPlaying();
+    inputs = blocksCore.feed (inputs, numIns, numSamples);
+    fxRack.lendBass (blocksWerePlaying ? blocksCore.bassFeed() : nullptr);
+
     // The looper presses of the recording that is playing, to be made again at their own samples.
     // Its kicks go straight to the kick pad, which is why this is before the kick pad's turn.
-    const int numReplayed = checkWasPlaying && replay.isArmed()
-                              ? replay.pressesFor (checkCore.blockStart(), checkCore.blockTaken(), replayPresses.data(), (int) replayPresses.size()) : 0;
+    const int numReplayed = ! replay.isArmed() ? 0
+                              : blocksWerePlaying ? replay.pressesFor (blocksCore.blockStart(), blocksCore.blockTaken(), replayPresses.data(), (int) replayPresses.size())
+                              : checkWasPlaying ? replay.pressesFor (checkCore.blockStart(), checkCore.blockTaken(), replayPresses.data(), (int) replayPresses.size()) : 0;
 
     for (int ch = 0; ch < juce::jmin (numIns, numMeteredInputs); ++ch)
         if (inputs[ch] != nullptr)
@@ -2036,6 +2284,14 @@ void AudioEngine::processInner (const float* const* inputs, int numIns,
             loopCore.setSides (nullptr, 0, nullptr, 0);
             loopCore.setLayerStems (nullptr);
             loopCore.setRawInputs (nullptr, 0);
+        }
+
+        // Loop blocks: the looper says where each loop was played, in the time of the recording that is playing or being made.
+        {
+            const auto pass = checkCore.passFrames();
+            loopCore.setSpanClock (checkWasPlaying && checkCore.blockTaken() > 0 && pass > 0 ? checkCore.blockStart() % pass
+                                     : ! checkWasPlaying && mixCore.recorder().isRecording() ? mixCore.recorder().samplesNow()
+                                     : Looper::noSpanClock);
         }
 
         loopCore.setTimedPresses (replayPresses.data(), numReplayed);

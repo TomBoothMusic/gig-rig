@@ -623,6 +623,22 @@ juce::String LoopReplay::arm (const juce::File& folder, double engineRate, juce:
     return status;
 }
 
+void LoopReplay::setRegion (juce::int64 fromFrames, juce::int64 lengthFrames)
+{
+    if (! armed.load() || lengthFrames <= 0)
+        return;
+
+    // arm() has just put the switches and the pedal where they stood at the stretch's start: that is what each turn goes back to.
+    regionSwitches = switchesNow();
+    regionPedal = pedalTouched ? rack.expressionNow() : -1.0f;
+    regionControl = controlCursor;
+
+    const juce::SpinLock::ScopedLockType guard (lock);
+    regionFrom = fromFrames;
+    regionLength = lengthFrames;
+    cursor = 0;
+}
+
 void LoopReplay::disarm()
 {
     if (! armed.load())
@@ -631,6 +647,7 @@ void LoopReplay::disarm()
     {
         const juce::SpinLock::ScopedLockType guard (lock);
         armed.store (false);
+        regionFrom = regionLength = 0;
     }
 
     // The loops the soundcheck built are nobody's playing: they go when it stops.
@@ -718,6 +735,28 @@ int LoopReplay::pressesFor (juce::int64 blockStart, int n, Looper::Timed* out, i
             made.fetch_add (1, std::memory_order_relaxed);
         }
     };
+
+    // A stretch going round (setRegion): its kicks, each time round.
+    if (regionLength > 0)
+    {
+        const auto position = regionFrom + juce::jmax<juce::int64> (0, blockStart - regionFrom) % regionLength;
+        const auto end = regionFrom + regionLength;
+
+        if (position == regionFrom)
+            cursor = 0;
+
+        if (position + n <= end)
+        {
+            take (position, position + n, 0);
+            return count;
+        }
+
+        const int edge = (int) (end - position);
+        take (position, end, 0);
+        cursor = 0;
+        take (regionFrom, regionFrom + (n - edge), edge);
+        return count;
+    }
 
     if (! wraps)
     {
@@ -875,6 +914,34 @@ void LoopReplay::poll()
 
     if (pass <= 0)
         return;
+
+    // A stretch going round (setRegion): each time round, the switches and the pedal as they stood at its start.
+    if (regionLength > 0)
+    {
+        const auto turn = [this] (juce::int64 place) { return juce::jmax<juce::int64> (0, place - regionFrom) / regionLength; };
+
+        if (lastPosition >= 0 && turn (played) != turn (lastPosition))
+        {
+            for (size_t sw = 0; sw < heldDown.size(); ++sw)
+                if (std::exchange (heldDown[sw], false))
+                    rack.takePedalNow ((int) sw, false, juce::Time::getMillisecondCounterHiRes());
+
+            putSwitches (regionSwitches);
+
+            if (regionPedal >= 0.0f)
+                rack.moveExpressionPedal (regionPedal);
+
+            controlCursor = regionControl;
+        }
+
+        lastPosition = played;
+        const auto position = regionFrom + juce::jmax<juce::int64> (0, played - regionFrom) % regionLength;
+
+        while (controlCursor < controlSteps.size() && controlSteps[controlCursor].at <= position)
+            doControl (controlSteps[controlCursor++], position);
+
+        return;
+    }
 
     // The recording came round: the switches and the pedal start again where they were on the night.
     if (wraps && lastPosition >= 0 && played / pass != lastPosition / pass)

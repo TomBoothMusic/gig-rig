@@ -205,6 +205,7 @@ target_sources(GigRig PRIVATE
     src/SoundcheckDeck.cpp
     src/MixMoves.cpp
     src/LoopReplay.cpp
+    src/LoopBlocks.cpp
     src/Brightness.cpp
     src/Launch.cpp
     src/RtWatch.cpp

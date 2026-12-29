@@ -474,6 +474,40 @@ int Looper::takeLog (LoopLogEntry* entries, int maxEntries)
     return count;
 }
 
+int Looper::takeSpans (SpanNote* notes, int maxNotes)
+{
+    const auto scope = spanFifo.read (juce::jmin (maxNotes, spanFifo.getNumReady()));
+
+    for (int i = 0; i < scope.blockSize1; ++i)  notes[i] = spanNotes[(size_t) (scope.startIndex1 + i)];
+    for (int i = 0; i < scope.blockSize2; ++i)  notes[scope.blockSize1 + i] = spanNotes[(size_t) (scope.startIndex2 + i)];
+
+    return scope.blockSize1 + scope.blockSize2;
+}
+
+void Looper::noteSpan (const Track& tr, int track, bool overdub, juce::int64 from, juce::int64 to, juce::int64 anchor) noexcept
+{
+    if (spanShift == noSpanClock || tr.length <= 0 || to <= from)
+        return;
+
+    const auto scope = spanFifo.write (1);
+    auto* n = scope.blockSize1 > 0 ? &spanNotes[(size_t) scope.startIndex1] : scope.blockSize2 > 0 ? &spanNotes[(size_t) scope.startIndex2] : nullptr;
+
+    if (n == nullptr)
+        return;
+
+    n->track = track;
+    n->overdub = overdub;
+    n->from = from + spanShift;
+    n->to = to + spanShift;
+    n->anchor = anchor + spanShift;
+    n->length = tr.length;
+    n->bar = bar;           // the looper's bar as it stands (set by the first loop): the screens count a section in bars
+    n->sockets = 0;
+
+    for (int l = 0; l < tr.numLanes; ++l)
+        n->sockets |= tr.lanes[(size_t) l].inputMask;
+}
+
 void Looper::log (LoopLogEntry::Kind kind, int track, juce::int64 a, double b) noexcept
 {
     const auto scope = logFifo.write (1);
@@ -1322,6 +1356,7 @@ void Looper::closeRecording (int track, juce::int64 length) noexcept
     tr.recEndAt = -1;
 
     log (LoopLogEntry::Kind::loopClosed, track, length, bar > 0 ? (double) length / (double) bar : 0.0);
+    noteSpan (tr, track, false, tr.recStart + tr.recComp, tr.recStart + tr.recComp + length, tr.recStart + tr.recComp);    // loop blocks
 
     const auto next = tr.afterClose;
     tr.state = next == TrackState::stopped ? TrackState::stopped : TrackState::playing;
@@ -1600,6 +1635,7 @@ void Looper::endOverdub (int track) noexcept
 
     tr.gateOff = now + tr.dubComp / 2;
     tr.state = TrackState::playing;
+    noteSpan (tr, track, true, tr.gateOn, tr.gateOff, origin + tr.phase + tr.dubComp);      // loop blocks
     log (LoopLogEntry::Kind::overdubEnd, track);
 }
 
@@ -2481,6 +2517,7 @@ void Looper::process (const float* const* inputs, int numInputs, float* const* o
     currentBlock = numSamples;
     tapCount = 0;
     applyPending();
+    spanShift = spanPlace == noSpanClock ? noSpanClock : spanPlace - now;       // loop blocks: this block's place in the recording
 
     if (restoreWaiting.load (std::memory_order_relaxed))
         applyRestore();

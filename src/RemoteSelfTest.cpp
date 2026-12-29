@@ -1067,6 +1067,46 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                     check (idle && going && noSuchSong && startOk && hears && over,
                            juce::String ("remote: a song's start is moved and put back by an order (refused for a song that is not there or with nothing playing), and listening from a point is an order too, shown in the live data, with Rec refused while it lasts")
                              + " (" + (idle ? "" : "idle ") + (going ? "" : "going ") + (noSuchSong ? "" : "noSuchSong ") + (startOk ? "" : "start ") + (hears ? "" : "hears ") + (over ? "" : "over ") + ")");
+
+                    // Loop blocks (29 Dec 2026; LoopBlocks.h): the loops of the recording in the player, looped on their own or under a section.
+                    {
+                        const auto recFolder = Mixer::recordingFolder().getChildFile (recName);
+                        const double r = engine.sampleRate();
+                        const auto unit = (juce::int64) (0.05 * r);
+                        Looper::SpanNote loop;
+                        loop.from = loop.anchor = unit;  loop.length = 6 * unit;  loop.to = loop.from + loop.length;  loop.bar = 2 * unit;  loop.sockets = 1u << 5;
+                        LoopBlocks::note (recFolder, r, loop, false);
+                        const bool noneYet = ! fine (cmd ("{\"op\":\"check.block\",\"id\":0}")) && ! fine (cmd ("{\"op\":\"check.section\",\"t\":0}"))
+                                               && ! fine (cmd ("{\"op\":\"check.under\",\"id\":0,\"on\":true}")) && ! fine (cmd ("{\"op\":\"check.blockStop\"}"));
+                        cmd ("{\"op\":\"check.start\",\"name\":" + q (recName) + "}");
+                        const auto seen = api.live()["check"]["blocks"];
+                        const bool listed = seen.isArray() && seen.size() == 1 && (int) seen[0]["tr"] == 1 && (int) seen[0]["layer"] == 1 && ! (bool) seen[0]["bass"] && ! (bool) seen[0]["under"]
+                                              && std::abs ((double) seen[0]["len"] - 0.3) < 0.002 && std::abs ((double) seen[0]["bar"] - 0.1) < 0.002 && seen[0]["name"].toString().isNotEmpty()
+                                              && ! api.live()["check"].hasProperty ("round");
+                        const auto tapAnswer = cmd ("{\"op\":\"check.block\",\"id\":0}");
+                        const auto round = api.live()["check"]["round"];
+                        const bool tapped = fine (tapAnswer) && (int) round["id"] == 0 && std::abs ((double) round["len"] - 0.3) < 0.002 && (bool) api.live()["check"]["paused"]
+                                              && ! fine (cmd ("{\"op\":\"check.block\",\"id\":7}")) && (int) api.live()["check"]["round"]["id"] == 0;
+                        const bool stops = fine (cmd ("{\"op\":\"check.blockStop\"}")) && ! api.live()["check"].hasProperty ("round") && (bool) api.live()["check"]["paused"];
+                        // A section: the nearest bar to where it was asked for, whole turns of the shortest loop ticked.
+                        const bool ticked = fine (cmd ("{\"op\":\"check.under\",\"id\":0,\"on\":true}")) && (bool) api.live()["check"]["blocks"][0]["under"];
+                        const auto secAnswer = cmd ("{\"op\":\"check.section\",\"t\":0.17,\"turns\":2}");
+                        const auto sec = api.live()["check"]["round"];
+                        const bool inBars = fine (secAnswer) && sec["said"].toString().contains ("6 bars") && (int) sec["id"] == -1
+                                              && std::abs ((double) sec["from"] - 0.15) < 0.002 && std::abs ((double) sec["len"] - 0.6) < 0.002 && (int) sec["turns"] == 2;
+                        cmd ("{\"op\":\"check.under\",\"id\":0,\"on\":false}");
+                        const bool freeLength = fine (cmd ("{\"op\":\"check.section\",\"t\":0.2,\"secs\":1.5}")) && std::abs ((double) api.live()["check"]["round"]["len"] - 1.5) < 0.002
+                                                  && std::abs ((double) api.live()["check"]["round"]["from"] - 0.2) < 0.002;
+                        const bool backToSong = fine (cmd ("{\"op\":\"check.play\"}")) && ! api.live()["check"].hasProperty ("round") && (bool) api.live()["check"]["on"];
+                        cmd ("{\"op\":\"check.stop\"}");
+                        engine.tick();
+                        const bool allOver = ! engine.loopBlocks().isPlaying() && ! api.live()["check"].hasProperty ("blocks");
+                        recFolder.getChildFile (LoopBlocks::fileName).deleteFile();
+                        check (noneYet && listed && tapped && stops && ticked && inBars && freeLength && backToSong && allOver,
+                               juce::String ("remote: the loops of the recording in the player are listed by channel with their length in bars; one is looped by an order (the soundcheck held), a section starts on the nearest bar and lasts whole turns of the shortest loop ticked under it, or any length with none ticked; Play goes back to the song, and with nothing in the player every one of these orders is refused")
+                                 + " (" + (noneYet ? "" : "noneYet ") + (listed ? "" : "listed ") + (tapped ? "" : "tapped ") + (stops ? "" : "stops ") + (ticked ? "" : "ticked ") + (inBars ? "" : "bars ")
+                                 + (freeLength ? "" : "free ") + (backToSong ? "" : "back ") + (allOver ? "" : "over ") + tapAnswer["error"].toString() + secAnswer["error"].toString() + ")");
+                    }
                 }
 
                 // Gig mode (18 Dec 2026, Tom's yes): set-ups cannot be changed from the screens; playing and mixing work as normal.

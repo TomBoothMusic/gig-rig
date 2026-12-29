@@ -227,6 +227,13 @@ public:
     bass::Roles bassRoles() const;
     /** True while the bass plays and the guitars are silent. Never saved: the rig always starts with the guitars. */
     bool bassPlaying() const noexcept                   { return bassOn; }
+    /** Loop blocks (LoopBlocks.h, 29 Dec 2026): a loop that was played through the bass chain, lent to that chain's own
+        input for this block, so it sits under whatever the guitars are doing. Sound thread, before process(); nullptr
+        (always, but while a bass loop block goes round) = nothing lent, and then not one sample changes. The chain is
+        heard while it is lent whatever the BASS switch says, and with the bass playing the two are added. */
+    void lendBass (const float* block) noexcept        { lentBass = block; }
+    /** The chain the BASS switch plays, as last worked out (-1: none, or the switch is off). */
+    int bassChainNow() const noexcept                   { return bassChainIs.load(); }
     /** Message thread: the press of the BASS switch, or the screen's button. Starting the bass puts the blend guitar at
         nothing until the pedal moves (heel = bass alone); stopping it puts every volume pedal back where the pedal stands. */
     void setBassPlaying (bool shouldPlay);
@@ -595,6 +602,8 @@ private:
     bool dirty = false, tails = true;
     bass::Setup bassSet;            // message thread
     std::atomic<bool> bassTaken { true };
+    std::atomic<int> bassChainIs { -1 };
+    const float* lentBass = nullptr;     // sound thread (lendBass)
     bool bassOn = false;            // message thread: the bass plays, the guitars are silent
     float bassBlend = 0.0f;         // message thread: the blend guitar's level, 0 to 1
     juce::String bassNote;          // what the first start with the BASS switch did to chains an old CTL3 row had left switched

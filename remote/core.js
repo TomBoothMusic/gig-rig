@@ -1448,6 +1448,95 @@ GR.songStart = (n) =>
     });
 };
 
+// Loop blocks (Tom, 29 Dec 2026; docs/recording.md, "Loop blocks"): the loops and overdubs of the song in the player, as
+// blocks. A tap on one plays its own stretch of the raw recording round and round through the sound as it is now, so an EQ
+// or compressor move is heard at once, in time. Under ticks a loop to play beneath whatever goes round. Section plays any
+// stretch of the song round (a live verse), as long as so many turns of the longest loop under it. The rig decides it all
+// (src/LoopBlocks.*, AudioEngine::playLoopBlock); this only draws and sends check.block, check.under, check.section.
+const blockTints = ['#35c2b0', '#f2a93b', '#7fa8ff', '#e36bd0', '#9ad04b', '#ff7a59'];
+GR.loopBlocks = () =>
+{
+    const st = { t: null, turns: 2, secs: 8 };
+    GR.openSheet ({
+        title: 'Loops',
+        build: (close) =>
+        {
+            const c = (GR.live && GR.live.check) || {}, songs = c.songs || [], at = c.at || 0, song = songs[at];
+            if (! (c.on || c.paused)) return [h ('p', { class: 'hint', text: 'No soundcheck is in the player.' })];
+            const lo = song ? song.t : 0, end = at + 1 < songs.length ? songs[at + 1].t : (c.len || lo + 1), span = Math.max (1, end - lo);
+            const all = c.blocks || [], mine = all.filter ((b) => b.t >= lo - 0.5 && b.t < end), round = c.round || null;
+            const send = (o) => GR.send (o, true).then ((r) => { if (r && r.error) GR.toast (r.error); GR.renderSheets(); });
+            const pct = (x) => (GR.clamp ((x - lo) / span, 0, 1) * 100).toFixed (2) + '%', wide = (x) => (GR.clamp (x / span, 0.006, 1) * 100).toFixed (2) + '%';
+            const label = (b) => (b.name || 'Track ' + b.tr) + (b.layer > 1 ? ' dub ' + (b.layer - 1) : '');
+            const tracks = [...new Set (mine.map ((b) => b.tr))].sort ((x, y) => x - y);
+            // The section is counted in whole loops of the SHORTEST loop ticked Under, and starts where that loop starts,
+            // so it turns in time (Tom, 29 Dec 2026). Nothing ticked: any start, a length in seconds.
+            const under = all.filter ((b) => b.under), base = under.reduce ((m, b) => (! m || b.len < m.len ? b : m), null);
+            // Bars (Tom, 29 Dec 2026): where the recording says how long a bar is, lengths read in bars and the start steps a bar at a time.
+            const bar = base && base.bar > 0 && base.bar <= base.len + 0.001 ? base.bar : 0, grid = base ? (bar || base.len) : 1, zero = base ? (base.a === undefined ? base.t : base.a) : 0;
+            const snap = (x) => base ? Math.max (0, zero + Math.round ((x - zero) / grid) * grid) : x;
+            const from = snap (st.t !== null ? st.t : round && round.id < 0 ? round.from : GR.clamp (c.pos || lo, lo, end - 1));
+            const secs = base ? base.len * st.turns : st.secs;
+            const whole = under.every ((b) => Math.abs (secs / b.len - Math.round (secs / b.len)) < 0.01);
+
+            const rowH = window.innerHeight < 700 ? 22 : 30;         // the board's screen is short
+            // The song as a strip: one row a track, each loop a bar where it was played; the orange band is the section.
+            const band = h ('div', { class: 'lb-band', style: { left: pct (from), width: wide (secs) } }, h ('b', { text: barClock (from) }));
+            const strip = h ('div', { class: 'lb-strip', style: { height: (34 + Math.max (1, tracks.length) * rowH) + 'px' }, 'aria-label': 'The song and its loops' },
+                round ? h ('div', { class: 'lb-round', style: { left: pct (round.from), width: wide (round.len) } }) : null,
+                band,
+                mine.map ((b) => h ('button', { class: 'lb-bar' + (round && round.id === b.id ? ' on' : '') + (b.under ? ' under' : ''),
+                    style: { left: pct (b.t), width: wide (b.len), top: (34 + tracks.indexOf (b.tr) * rowH) + 'px', height: (rowH - 5) + 'px', background: blockTints[(b.tr - 1) % blockTints.length] },
+                    title: label (b), onclick: (ev) => { ev.stopPropagation(); send ({ op: 'check.block', id: b.id }); } }, h ('span', { text: 'T' + b.tr + (b.layer > 1 ? '.' + b.layer : '') }))));
+            const timeAt = (ev) => { const r = strip.getBoundingClientRect(); return lo + GR.clamp ((ev.clientX - r.left) / Math.max (1, r.width), 0, 1) * span; };
+            let down = null;
+            // A touch puts the section's start there (on the nearest start of the shortest loop). With no loop ticked a
+            // drag also marks how long it is.
+            const move = (ev) =>
+            {
+                if (down === null) return;
+                const x = timeAt (ev);
+                if (! base && Math.abs (x - down) >= 1) { st.t = Math.round (Math.min (x, down) * 10) / 10; st.secs = Math.round (Math.abs (x - down) * 10) / 10; }
+                else st.t = Math.round (snap (base ? x : down) * 1000) / 1000;
+                band.style.left = pct (st.t); band.style.width = wide (base ? secs : st.secs); band.firstChild.textContent = barClock (st.t);
+            };
+            strip.addEventListener ('pointerdown', (ev) => { if (ev.target.closest ('.lb-bar')) return; down = timeAt (ev); strip.setPointerCapture (ev.pointerId); ev.preventDefault(); move (ev); });
+            strip.addEventListener ('pointermove', move);
+            strip.addEventListener ('pointerup', () => { if (down !== null) { down = null; GR.renderSheets(); } });
+            strip.addEventListener ('pointercancel', () => { down = null; });
+
+            const row = (b) => h ('div', { class: 'lb-row' },
+                h ('button', { class: 'choice lb-pick' + (round && round.id === b.id ? ' on' : ''), title: 'Loop this on its own', onclick: () => send ({ op: 'check.block', id: b.id }) },
+                    h ('i', { class: 'lb-dot', style: { background: blockTints[(b.tr - 1) % blockTints.length] } }),
+                    h ('b', { text: label (b) }), h ('small', { text: 'T' + b.tr + (b.layer > 1 ? '.' + b.layer : '') + ' \u00b7 ' + (b.bar > 0 ? Math.round (b.len / b.bar) + (Math.round (b.len / b.bar) === 1 ? ' bar' : ' bars') : b.len.toFixed (1) + ' s') })),
+                h ('button', { class: 'btn lb-under' + (b.under ? ' primary' : ''), 'aria-pressed': b.under ? 'true' : 'false', title: 'Play this loop under whatever is looping',
+                    onclick: () => send ({ op: 'check.under', id: b.id, on: ! b.under }) }, 'Under'));
+            const pick = (n) => base
+                ? h ('button', { class: 'btn lb-len' + (st.turns === n ? ' primary' : ''), 'aria-pressed': st.turns === n ? 'true' : 'false', onclick: () => { st.turns = n; GR.renderSheets(); } },
+                     h ('b', { text: bar ? Math.round (base.len * n / bar) + (Math.round (base.len * n / bar) === 1 ? ' bar' : ' bars') : n + (n === 1 ? ' loop' : ' loops') }),
+                     h ('small', { text: (base.len * n).toFixed (1).replace (/\.0$/, '') + ' s' }))
+                : h ('button', { class: 'btn lb-len' + (Math.abs (st.secs - n * 4) < 0.05 ? ' primary' : ''), onclick: () => { st.secs = n * 4; GR.renderSheets(); } }, h ('b', { text: (n * 4) + ' s' }));
+            const step = (by) => h ('button', { class: 'btn', title: 'Start one ' + (bar ? 'bar ' : base ? 'loop ' : 'second ') + (by < 0 ? 'earlier' : 'later'),
+                onclick: () => { st.t = GR.clamp (from + by * grid, 0, c.len || end); GR.renderSheets(); } }, by < 0 ? '\u25c0' : '\u25b6');
+            const go = () => send (base ? { op: 'check.section', t: from, turns: st.turns } : { op: 'check.section', t: from, turns: 1, secs: st.secs });
+            return [
+                h ('div', { class: 'row' }, h ('b', { class: 'ss-name', text: song && song.song ? (at + 1) + '. ' + song.song : c.name || '' }), h ('span', { class: 'ss-gap' }),
+                    round ? h ('span', { class: 'lb-live', text: 'LOOPING' }) : null),
+                strip,
+                mine.length ? h ('div', { class: 'lb-list' }, mine.map (row))
+                            : h ('p', { class: 'hint', text: all.length ? 'No loops in this song. Mark any stretch on the strip to loop it.' : 'No loops listed. A song played with loops lists them once it has played through; any stretch can be looped meanwhile.' }),
+                h ('div', { class: 'lb-sec' },
+                    h ('div', { class: 'row' }, h ('b', { text: 'Section' }), h ('span', { class: 'ss-gap' }), h ('small', { class: 'hint', text: bar ? 'Start (bars)' : 'Start' }), step (-1), h ('b', { class: 'lb-at', text: barClock (from) }), step (1)),
+                    h ('div', { class: 'lb-lens' }, pick (1), pick (2), pick (4), pick (8),
+                        h ('button', { class: 'btn primary lb-go', onclick: go }, '\u21bb Loop'))),
+                h ('div', { class: 'row' }, h ('button', { class: 'btn', disabled: ! round, onclick: () => send ({ op: 'check.blockStop' }) }, 'Stop'), h ('p', { class: 'hint lb-note', text: base ? 'In time with ' + label (base) + (bar ? ', ' + Math.round (base.len / bar) + (Math.round (base.len / bar) === 1 ? ' bar.' : ' bars.') : ', ' + base.len.toFixed (1) + ' s.') + (whole ? '' : ' Longer loops restart with it.')
+                                                        : 'Touch the strip for the start, drag for the length: ' + secs.toFixed (1) + ' s.' }),
+                    h ('button', { class: 'btn primary', onclick: () => { close(); GR.send ({ op: 'check.song', n: at }, true); } }, 'Back to song')),
+            ];
+        },
+    });
+};
+
 function drawPlayerBar (l)
 {
     const c = (l && l.check) || {}, m = (l && l.master) || {};
@@ -1504,7 +1593,10 @@ function drawPlayerBar (l)
             send ({ op: 'master.seek', t: n >= 0 ? songs[n].t : 0 });
         });
         ui.top = btn ('Top', 'The very start of the recording', () => send (ui.kind === 'master' ? { op: 'master.seek', t: 0 } : { op: 'check.song', n: 0 }), 'bar-word');
-        ui.play = btn ('\u25b6', 'Play', () => ui.kind === 'master' ? send ({ op: ui.m.play ? 'master.pause' : 'master.play' }) : send ({ op: ui.c.paused ? 'check.play' : 'check.pause' }), 'bar-play');
+        ui.play = btn ('\u25b6', 'Play', () => ui.kind === 'master' ? send ({ op: ui.m.play ? 'master.pause' : 'master.play' })
+            : send ({ op: ui.c.round ? 'check.blockStop' : ui.c.paused ? 'check.play' : 'check.pause' }), 'bar-play');
+        // Loops (29 Dec 2026): the song's loops as blocks, to play one round and mix to it.
+        ui.blocks = btn ('Loops', 'The loops of this song: play one round and mix to it', () => GR.loopBlocks(), 'bar-word');
         ui.next = btn ('\u23ed', 'Next song', () => send ({ op: 'check.next' }));
         ui.loop = btn ('Loop', 'Loop', () => ui.kind === 'master'
             ? (ui.m.b > ui.m.a ? send ({ op: 'master.loop', on: ! ui.m.loop }) : GR.toast ('Drag along the timeline to mark a section first.'))
@@ -1525,7 +1617,7 @@ function drawPlayerBar (l)
         ui.list = h ('div', { class: 'bar-list', hidden: true });
         ui.el = h ('div', { id: 'playerbar', class: 'player-bar', role: 'group', 'aria-label': 'Player' },
             h ('div', { class: 'bar-head' }, ui.title, ui.name),
-            h ('div', { class: 'bar-btns' }, ui.top, ui.back, ui.play, ui.next, ui.loop, ui.clear, ui.rec),
+            h ('div', { class: 'bar-btns' }, ui.top, ui.back, ui.play, ui.next, ui.loop, ui.blocks, ui.clear, ui.rec),
             h ('div', { class: 'bar-track' }, ui.canvas, ui.time), ui.close, ui.list);
         ui.peaks = []; ui.songs = []; ui.peakName = ''; ui.drag = null; ui.open = false; ui.listKey = '';
         (app || document.body).append (ui.el);
@@ -1573,7 +1665,11 @@ function drawPlayerBar (l)
     ui.kind = kind; ui.c = c; ui.m = m;
     ui.el.className = 'player-bar ' + kind + (kind === 'master' ? (m.rec ? ' recording' : '') : (c.rec ? ' recording' : '') + (c.paused ? ' paused' : ''));
 
-    const playing = kind === 'master' ? !! m.play : ! c.paused;
+    const round = kind === 'check' && c.round ? c.round : null;       // a loop block or a section going round
+    const playing = kind === 'master' ? !! m.play : ! c.paused || !! round;
+    ui.blocks.hidden = kind === 'master' || !! c.rec;
+    ui.blocks.classList.toggle ('on', !! round);
+    ui.el.classList.toggle ('round', !! round);
     ui.play.textContent = playing ? '\u275a\u275a' : '\u25b6';
     ui.play.setAttribute ('aria-label', playing ? 'Pause' : 'Play');
     ui.play.classList.toggle ('on', playing);
@@ -1584,7 +1680,7 @@ function drawPlayerBar (l)
     const recNow = kind === 'master' ? !! m.rec : !! c.rec;
     ui.rec.textContent = recNow ? '\u25a0 ' + (kind === 'master' ? Math.round ((m.done || 0) * 100) + '%' : 'Rec') : '\u25cf Rec';
     ui.rec.classList.toggle ('on', recNow);
-    ui.title.textContent = kind === 'master' ? (m.rec ? 'MASTERING' : 'MASTER') : (c.rec ? 'RE-RECORD' : c.listen ? 'LISTEN \u00b7 NO LOOPS' : 'SOUNDCHECK');
+    ui.title.textContent = kind === 'master' ? (m.rec ? 'MASTERING' : 'MASTER') : (c.rec ? 'RE-RECORD' : round ? 'LOOPING' : c.listen ? 'LISTEN \u00b7 NO LOOPS' : 'SOUNDCHECK');
 
     if (kind === 'master')
     {
@@ -1611,7 +1707,8 @@ function drawPlayerBar (l)
     else
     {
         ui.len = c.len || 0;
-        ui.pos = c.pos || 0;
+        ui.pos = round ? round.pos : c.pos || 0;
+        ui.round = round;
         ui.songs = c.songs || [];
         ui.peaks = []; ui.peakName = '';
         const at = c.at || 0, here = ui.songs[at];
@@ -1678,6 +1775,16 @@ function paintBar()
         g.fillStyle = '#ffb340'; g.fillRect (x (a), 0, 2 * dpr, hgt); g.fillRect (x (b) - 2 * dpr, 0, 2 * dpr, hgt);
     }
 
+    // A soundcheck's loops, small, along the bottom; and the stretch going round, teal.
+    if (! master)
+    {
+        ((ui.c && ui.c.blocks) || []).forEach ((k) => { g.fillStyle = blockTints[(k.tr - 1) % blockTints.length] + 'aa'; g.fillRect (x (k.t), hgt - 5 * dpr, Math.max (2 * dpr, x (k.t + k.len) - x (k.t)), 4 * dpr); });
+        if (ui.round)
+        {
+            g.fillStyle = '#35c2b055'; g.fillRect (x (ui.round.from), 0, Math.max (3 * dpr, x (ui.round.from + ui.round.len) - x (ui.round.from)), hgt);
+        }
+    }
+
     // The picture of the sound (master): the loudest point of each stretch, drawn about the middle.
     const peaks = ui.peaks || [];
     if (peaks.length)
@@ -1716,6 +1823,7 @@ function paintBar()
     // The playhead, moved on by the time since the rig last said where it was.
     let pos = ui.pos || 0;
     if (ui.playing && len > 0) pos = Math.min (len, pos + (performance.now() - ui.at) / 1000);
+    if (! master && ui.round && ui.round.len > 0) pos = ui.round.from + (pos - ui.round.from) % ui.round.len;
     if (master && ui.m.loop && b > a && pos > b) pos = b;
     g.fillStyle = accent; g.fillRect (x (pos) - dpr, 0, 2 * dpr, hgt);
     if (ui.drag && ! ui.drag.moved) { g.fillStyle = '#ffffff80'; g.fillRect (x (ui.drag.to) - dpr * 0.5, 0, dpr, hgt); }

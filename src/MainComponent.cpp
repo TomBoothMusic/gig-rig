@@ -344,7 +344,7 @@ MainComponent::MainComponent()
     // Recording: its tab goes last, so the tab numbers before it stay as they were. Its part of the report is inside the mixer's.
     tabs.addTab ("Recording", style::background, &recordingPanel, false);
     tabs.addTab ("Recordings", style::background, &recordingsPanel, false);
-    engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + recordingsPanel.reportText(); };
+    engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + recordingsPanel.reportText() + "\n" + engine.loopBlocks().reportText(); };
 
     // The tuner: in the header, so it is there whichever tab is showing.
     if (Tuner::memoryOnDisk.load() && Tuner::stateFile().existsAsFile())
