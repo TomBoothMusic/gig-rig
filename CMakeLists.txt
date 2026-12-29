@@ -201,6 +201,7 @@ target_sources(GigRig PRIVATE
     src/tune/TuneSelfTest.cpp
     src/MasterPlayer.cpp
     src/ClientCopy.cpp
+    src/DriveUpload.cpp
     src/SoundcheckDeck.cpp
     src/MixMoves.cpp
     src/LoopReplay.cpp

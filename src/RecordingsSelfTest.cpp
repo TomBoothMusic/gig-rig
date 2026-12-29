@@ -2,6 +2,7 @@
 #include "MixMoves.h"
 #include "AudioEngine.h"
 #include "ClientCopy.h"
+#include "DriveUpload.h"
 #include "Launch.h"
 
 #include <limits>
@@ -1416,6 +1417,42 @@ static void runMasterPlayerSelfTest (const Check& check, const juce::File& root)
 
 // The client copy (29 Dec 2026, Tom's yes: "one button that takes a finished master, names it by song and date, and makes a small
 // file to send"; src/ClientCopy.h, docs/recording.md "The client copy").
+/** The Drive upload's two small files (docs/drive-upload.md): the busy word the app writes for the script, and the report line. */
+static void runDriveUploadSelfTest (const Check& check, const juce::File& root)
+{
+    drive::Doing d;
+    bool words = drive::busyWord (d) == "none";
+    d.gig = true;           words = words && drive::busyWord (d) == "gig mode";
+    d.recording = true;     words = words && drive::busyWord (d) == "recording";
+    drive::Doing each[6];
+    each[0].soundcheck = true; each[1].master = true; each[2].tune = true; each[3].clientCopy = true; each[4].gig = true; each[5].recording = true;
+    for (auto& e : each)
+        words = words && drive::busyWord (e) != "none";
+    check (words, "drive upload: anything the rig is doing that an upload must not share the computer with makes the busy word other than none");
+
+    // An engine of the self-test has no file: it must write nothing (so a self-test beside the running app never says "none").
+    drive::BusyFile quiet;
+    const bool writesNothing = ! quiet.update ("none", 1000);
+
+    drive::BusyFile busy;
+    busy.file = root.getChildFile ("Drive upload").getChildFile ("rig-busy.txt");
+    const bool first = busy.update ("recording", 1000);
+    const auto text = busy.file.loadFileAsString();
+    const bool same = ! busy.update ("recording", 1030);                    // the same word within a minute: left alone
+    const bool changed = busy.update ("none", 1031) && busy.file.loadFileAsString().contains ("busy: none\nat: 1031\n");
+    const bool minute = ! busy.update ("none", 1060) && busy.update ("none", 1091);   // the same word written again once a minute
+    const bool clean = ! busy.file.getSiblingFile ("rig-busy.txt.new").exists() && ! busy.file.loadFileAsString().containsChar ('\r');   // the script reads it with sed
+    check (writesNothing && first && text.contains ("busy: recording\nat: 1000\n") && same && changed && minute && clean,
+           "drive upload: the busy file says the word and the time, again at a change and once a minute, written whole, and an engine with no file writes nothing");
+
+    const auto state = root.getChildFile ("Drive upload").getChildFile ("state.txt");
+    const bool none = drive::reportText (state).startsWith ("DRIVE UPLOAD: not set up");
+    state.replaceWithText ("# written by linux/drive-upload.sh\nnow: waiting, not on the home Wi-Fi\nlast: 2026-12-29 21:00, 2 files\n");
+    const auto line = drive::reportText (state);
+    check (none && line == "DRIVE UPLOAD: now: waiting, not on the home Wi-Fi; last: 2026-12-29 21:00, 2 files;\n",
+           "drive upload: the report's line is the script's state on one line, or says it is not set up");
+}
+
 static void runClientCopySelfTest (const Check& check, const juce::File& root)
 {
     using What = LoopReplay::What;
@@ -1787,6 +1824,7 @@ void runRecordingsSelfTest (const Check& check)
     runLoopReplaySelfTest (check, root);
     runMasterPlayerSelfTest (check, root);
     runClientCopySelfTest (check, root);
+    runDriveUploadSelfTest (check, root);
 
     Mixer::recordingFolderOverride = juce::File();
     root.deleteRecursively();

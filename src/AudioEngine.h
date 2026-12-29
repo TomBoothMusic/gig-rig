@@ -12,6 +12,7 @@
 #include "Soundcheck.h"
 #include "tune/TuneSession.h"
 #include "ClientCopy.h"
+#include "DriveUpload.h"
 #include "MasterPlayer.h"
 #include "MixMoves.h"
 #include "SoundcheckDeck.h"
@@ -357,6 +358,7 @@ public:
     RecordingLibrary& recordings() noexcept         { return library; }
     /** The Tune vocal page (docs/vocal-tune.md): a recording's raw vocal tuned, heard alone on OUT 1 and 2. */
     VocalTuning& vocalTune() noexcept               { return tuneCore; }
+    drive::BusyFile& driveBusyFile() noexcept       { return driveBusy; }
     /** Why the Tune vocal page may not play now (it takes OUT 1 and 2 for itself), or empty. Message thread. */
     juce::String whyTuneCannotPlay();
     /** The safety net: songs, presets, mixer set-ups and settings to a USB drive and back (docs/backup.md). */
@@ -548,6 +550,7 @@ private:
     Soundcheck checkCore;
     MasterPlayer masterCore;
     ClientCopy clientCore;
+    drive::BusyFile driveBusy;       // tells linux/drive-upload.sh when not to upload (docs/drive-upload.md)
     juce::uint32 studioIdleSince = 0;   // when Studio was last in use (it switches itself off a minute later)
     juce::String checkRecMade;          // the recording a soundcheck's Rec made, until Keep or Discard
     juce::String checkRecOf;            // the recording a soundcheck's Rec plays (its new recording stops with it)

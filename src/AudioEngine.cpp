@@ -1093,6 +1093,18 @@ void AudioEngine::tick()
     tuneCore.tick (whyTuneCannotPlay().isNotEmpty());     // the Tune vocal page stops when a recording, a soundcheck or a capture wants the outputs
     masterCore.tick();      // a finished master is closed
 
+    // The Drive upload (linux/drive-upload.sh) reads this word: it uploads nothing unless the rig says "none".
+    {
+        drive::Doing d;
+        d.recording  = mixCore.recorder().isRecording();
+        d.soundcheck = checkCore.isPlaying() || deck.isPaused();
+        d.master     = masterCore.isOpen();
+        d.tune       = tuneCore.isPlaying();
+        d.clientCopy = clientCore.progress().running;
+        d.gig        = gigCore.isOn();
+        driveBusy.update (drive::busyWord (d), juce::Time::currentTimeMillis() / 1000);
+    }
+
     // Studio (the recording mix on OUT 1 and 2) is for remixing and mastering a recording: a minute after the last
     // soundcheck or player has gone it switches itself off, so it can never be left on into a gig.
     if (mixCore.studio())

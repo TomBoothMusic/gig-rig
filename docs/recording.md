@@ -658,6 +658,8 @@ computer. With one master it starts at once; with several it asks which. The Rem
 For developers: `src/ClientCopy.*` (its own thread; the sound thread never comes near it), `AudioEngine::makeClientCopy`,
 order `recs.client`, live `client`, the state's `masterList` for each recording. Checks: part `recordings`, "client copy".
 
+**To Google Drive by itself:** once set up, every client copy and every finished master goes up to Google Drive when the rig is home on its own Wi-Fi and nothing is recording or playing back. See `docs/drive-upload.md`.
+
 ## Not built yet
 
 - Listening to the recording mix on headphones before recording it (Tom, 28 Nov 2026: not needed).

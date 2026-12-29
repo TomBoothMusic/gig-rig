@@ -10,6 +10,7 @@ MainComponent::MainComponent()
     // The carry lock (docs/carry-lock.md): a rig that was locked when the app closed or crashed wakes up locked.
     engine.rigLock().loadFrom (RigLock::stateFile());
     engine.gigMode().loadFrom (GigMode::stateFile());
+    engine.driveBusyFile().file = drive::BusyFile::defaultFile();    // the Drive upload's "not now" word (docs/drive-upload.md)
 
     title.setText ("Gig Rig", juce::dontSendNotification);
     title.setFont (juce::Font (juce::FontOptions (24.0f, juce::Font::bold)));
