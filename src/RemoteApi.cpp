@@ -3464,7 +3464,7 @@ juce::String RemoteApi::doRecordings (const juce::String& op, const juce::var& c
         if (const auto error = engine.recordSoundcheck (which, stems, song, now); error.isNotEmpty())
             return error;
 
-        const juce::String stemWords (stems == stemsLayers ? ", with a stem for every loop" : stems == stemsChannels ? ", with stems" : "");
+        const juce::String stemWords (! engine.mixer().isOn() ? "" : stems == stemsLayers ? ", with a stem for every loop" : stems == stemsChannels ? ", with stems" : "");
 
         if (now)
         {
