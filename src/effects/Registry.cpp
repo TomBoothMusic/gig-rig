@@ -41,6 +41,7 @@
 #include "deluxedelay/DeluxeDelay.h"
 #include "spatialchorus/SpatialChorus.h"
 #include "univibe/UniVibe.h"
+#include "lampvibe/LampVibe.h"
 #include "bluesdriver/BluesDriver.h"
 #include "boost/CleanBoost.h"
 #include "comp/Comp1176.h"
@@ -48,6 +49,7 @@
 #include "fuzz/Fuzz.h"
 #include "gate/NoiseGate.h"
 #include "klon/Klon.h"
+#include "horseman/Horseman.h"
 #include "marshall/MarshallBox.h"
 #include "mixer/MixerBlocks.h"
 #include "tubescreamer/TubeScreamer.h"
@@ -64,6 +66,7 @@ namespace gigrig::fx
 
 void tubeScreamerChecks (const Check&);
 void driveChecks (const std::string& id, const Check&);
+void horsemanChecks (const Check&);
 void bass9Checks (const Check&);
 void chordBassChecks (const Check&);
 void noiseSnareChecks (const Check&);
@@ -91,6 +94,7 @@ void springChecks (const Check&);
 void modulationChecks (const std::string& id, const Check&);
 void reverbChecks (const std::string& id, const Check&);
 void sweepChecks (const std::string& id, const Check&);
+void lampVibeChecks (const Check&);
 void channelEqChecks (const Check&);
 void bodyChecks (const Check&);
 void responseChecks (const Check&);
@@ -118,6 +122,8 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<BluesDriver>(); }, [] (const Check& c) { driveChecks ("bd", c); } },
         { "klon",     "Klon style",          "Drive", "Clean plus driven blend: a fat boost at low gain, smooth drive higher up (Centaur).",
           [] { return std::make_unique<Klon>(); }, [] (const Check& c) { driveChecks ("klon", c); } },
+        { "horseman", "Gold overdrive (circuit)", "Drive", "The gold transparent overdrive worked out from its circuit: clean and germanium-clipped roads summed, the Gain knob two pots on one shaft.",
+          [] { return std::make_unique<Horseman>(); }, horsemanChecks },
         { "marshall", "Marshall in a box",   "Drive", "Cranked Plexi / JCM800-style preamp with bass, middle, treble and presence.",
           [] { return std::make_unique<MarshallBox>(); }, [] (const Check& c) { driveChecks ("marshall", c); } },
         { "fuzz",     "Fuzz Face style",     "Drive", "Round, woolly two-transistor fuzz, with a bias knob for the sputtery dying-battery sound.",
@@ -150,6 +156,8 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<Flanger>(); }, [] (const Check& c) { sweepChecks ("flanger", c); } },
         { "univibe",      "Uni-Vibe",              "Modulation", "The swirling, throbbing phase sound of a Uni-Vibe (rotary-speaker style), with its lopsided lamp pulse. Chorus or Vibrato.",
           [] { return std::make_unique<UniVibe>(); }, [] (const Check& c) { sweepChecks ("univibe", c); } },
+        { "lampvibe",     "Photocell vibe (circuit)", "Modulation", "The 1969 photocell vibe built from its circuit: a lamp that heats fast and cools slowly, four light cells that each move differently, and the unit's own Volume, Intensity, Chorus or Vibrato and foot pedal Speed.",
+          [] { return std::make_unique<LampVibe>(); }, lampVibeChecks },
         { "peq",          "Channel EQ",            "Utility", "Mixer-style EQ: low cut, high cut, low and high shelves and two sweepable mid bands. For the acoustic's boost-and-EQ sounds and the voice.",
           [] { return std::make_unique<ChannelEq>(); }, channelEqChecks },
         { "body",         "Acoustic body",         "Acoustic", "Makes a pickup sound more like the guitar's wooden body and less like a quack (BodyRez style): one Body knob and a phase flip for feedback.",

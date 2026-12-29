@@ -1051,7 +1051,7 @@ const FACES =
                   BOX ('band', X ('tag', 'HMF'), ROW (K ('hmg', 'M', 'dB', { cap: '#4f9a5e' }), K ('hmf', 'M', 'Hz', { cap: '#4f9a5e' }))),
                   BOX ('band', X ('tag', 'HF'), K ('high', 'M', 'dB', { cap: '#c94a4f' })),
                   COL (TITLE, PWR ('lit', 'IN'))],
-                 [K ('lowcut', 'S', 'HPF', { cap: '#22252a' }), K ('width', 'S', 'Q', { cap: '#e9e9e4' }), K ('highcut', 'S', 'LPF', { cap: '#22252a' }), K ('level', 'S', 'Level', { cap: '#e9e9e4' })]] },
+                 [K ('lowcut', 'S', 'HPF', { cap: '#22252a' }), K ('width', 'S', 'Mids Q', { cap: '#e9e9e4' }), K ('highcut', 'S', 'LPF', { cap: '#22252a' }), K ('level', 'S', 'Level', { cap: '#e9e9e4' })]] },
     notches: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'NOTCH FILTERS', sub: 'six band', m: { k: 'rack', n: ['n1f', 'n2f', 'n3f', 'n4f'] },
            lay: [[1, 2, 3].map ((i) => [K ('n' + i + 'f', 'S', 'N' + i), K ('n' + i + 'g', 'S', 'N' + i + ' Cut')]).flat(),
                  [4, 5, 6].map ((i) => [K ('n' + i + 'f', 'S', 'N' + i), K ('n' + i + 'g', 'S', 'N' + i + ' Cut')]).flat().concat ([K ('width', 'S', 'Q')])] },
@@ -1166,6 +1166,9 @@ const FACES =
           lay: [[K ('level', 'L', 'Level'), BOX ('low', K ('tone', 'M', 'Tone')), K ('gain', 'L', 'Gain')]] },
     klon: { kind: 'stomp', cls: 'f-klon', knob: 'oxblood', title: 'OVERDRIVE', sub: 'professional', foot: 'metal', under: true, m: { k: 'wide' },
             lay: [[K ('gain', 'L', 'Gain'), K ('treble', 'L', 'Treble'), K ('output', 'L', 'Output')], [X ('horseman')]] },
+    // The gold overdrive worked out from its circuit (29 Dec 2026): the same box as the first copy.
+    horseman: { kind: 'stomp', cls: 'f-klon', knob: 'oxblood', title: 'OVERDRIVE', sub: 'professional', foot: 'metal', under: true, m: { k: 'wide' },
+            lay: [[K ('gain', 'L', 'Gain'), K ('treble', 'L', 'Treble'), K ('output', 'L', 'Output')], [X ('horseman')]] },
     ts: { kind: 'stomp', cls: 'f-ts', knob: 'flat', title: 'OVERDRIVE', sub: 'screamer', foot: 'square', under: true, m: { k: 'ts', n: ['drive', 'tone', 'level'] },
           lay: [[LED], [K ('drive', 'L', 'Overdrive'), BOX ('low', K ('tone', 'M', 'Tone')), K ('level', 'L', 'Level')]],
           add: [K ('low', 'M', 'Low')] },
@@ -1207,6 +1210,10 @@ const FACES =
                add: [K ('mix', 'M', 'Mix')] },
     univibe: { kind: 'stomp', cls: 'f-vibe', knob: 'chicken', title: 'Vibe', foot: 'none', m: { k: 'box', n: ['level', 'intensity'] },
                lay: [[TITLE], [K ('level', 'M', 'Volume'), K ('mode', 'S', '', { w: 'bat', ends: ['Chorus', 'Vibrato'] }), K ('intensity', 'M', 'Intensity'), K ('speed', 'M', 'Speed'), PWR ('bat')]] },
+    // The photocell vibe from its circuit: the same black box; Volume and Intensity are the unit's two knobs, the switch
+    // its Chorus / Vibrato, and Speed (on the real one a foot pedal on a lead) sits beside them.
+    lampvibe: { kind: 'stomp', cls: 'f-vibe', knob: 'chicken', title: 'Vibe', foot: 'none', m: { k: 'box', n: ['volume', 'intensity'] },
+                lay: [[TITLE], [K ('volume', 'M', 'Volume'), K ('mode', 'S', '', { w: 'bat', ends: ['Chorus', 'Vibrato'] }), K ('intensity', 'M', 'Intensity'), K ('speed', 'M', 'Speed'), PWR ('bat')]] },
     // ---- time
     analogdelay: { kind: 'stomp', cls: 'f-carbon', knob: 'black', title: 'analog delay', sub: 'deluxe', foot: 'metal', lamp: 'blue', wide: true, under: true, m: { k: 'box', n: ['mix', 'feedback', 'time', 'tone', 'mod'] },
                    lay: [[K ('mix', 'L', 'Mix'), K ('feedback', 'L', 'Regen'), K ('time', 'L', 'Delay'), K ('tone', 'L', 'Tone'), K ('mod', 'L', 'Mod'), K ('width', 'M', 'Width')]] },

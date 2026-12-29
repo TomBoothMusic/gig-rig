@@ -244,6 +244,8 @@ target_sources(GigRig PRIVATE
     src/effects/tubescreamer/TubeScreamer.cpp
     src/effects/bluesdriver/BluesDriver.cpp
     src/effects/klon/Klon.cpp
+    src/effects/horseman/Horseman.cpp
+    src/effects/horseman/HorsemanChecks.cpp
     src/effects/marshall/MarshallBox.cpp
     src/effects/fuzz/Fuzz.cpp
     src/effects/boost/CleanBoost.cpp
@@ -259,6 +261,8 @@ target_sources(GigRig PRIVATE
     src/effects/chorus/Chorus.cpp
     src/effects/flanger/Flanger.cpp
     src/effects/univibe/UniVibe.cpp
+    src/effects/lampvibe/LampVibe.cpp
+    src/effects/lampvibe/LampVibeChecks.cpp
     src/effects/plate/PlateReverb.cpp
     src/effects/room/RoomReverb.cpp
     src/effects/hall/HallReverb.cpp

@@ -23,6 +23,13 @@ maker's name and model number still never go in the repository (`Gear names.txt`
 squeezed onto the copy's panel. It sits as a plain knob on a dark strip under the face (`add` in a `FACES` entry,
 `remote/gear.js`), so the face stays the original's own and the strip shows at a glance what is ours.
 
+**The gold overdrive from its circuit** (`horseman`, 29 Dec 2026; `docs/effects.md`, "The gold overdrive, from the circuit")
+has the pedal's own **Gain**, **Treble** and **Output**, 0 to 10 as its knobs are marked. Nothing of ours is on it.
+
+**The photocell vibe from its circuit** (`lampvibe`, 29 Dec 2026; `docs/effects.md`, "The photocell vibe, from the circuit")
+has the unit's own **Volume** and **Intensity** (both 0 to 10, as its knobs are marked), its **Chorus / Vibrato** switch
+and **Speed** (the unit's foot pedal, shown in Hz, 0.5 to 7.6). Nothing of ours is on it.
+
 **The two studio equalisers** (28 Dec 2026; `docs/effects.md`, "The two studio equalisers") keep their panels' own words:
 
 | On the face | Means |
@@ -177,6 +184,7 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Regen** | Feedback (the analog delay). |
 | **Manual** | Where the flanger's sweep sits. |
 | **Rate**, **Wave** | A modulation's speed, and the tremolo's shape. |
+| **Mids Q** (Channel EQ, 29 Dec 2026) | One Q for both middle bands at once, LMF and HMF together. Was "Mid Q". |
 | **LM Gain**, **HM Gain** | The Channel EQ's low-mid and high-mid boost or cut (LMF and HMF are where they sit). |
 | **Toe**, **Toe F**, **Heel** | Where a rocker pedal is now (drag the treadle up for toe), and the wah's frequency at the toe and the heel. |
 | **Track**, **Vol**, **CTRL 1 Sub**, **CTRL 2 Tone**, **Lo Mid** | The bass machine's tracking speed, level, sub octave mix, tone and low-mid. |
