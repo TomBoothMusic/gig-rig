@@ -2453,7 +2453,7 @@ void Looper::runWriters (juce::int64 blockEnd) noexcept
             const auto to = juce::jmin (blockEnd, zero + limit);
 
             // Loops in stereo (setSides): a side lane handed a side signal since just before the loop's start holds something.
-            for (int l = 0; l < maxLoopLanes; ++l)
+            for (int l = 0; l < maxLoopLanes && ! tr.sideStale; ++l)
                 if (tr.lanes[(size_t) (maxLoopLanes + l)].sideUntil > zero - crossfade)
                     tr.wide |= 1u << l;
 

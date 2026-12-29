@@ -23,7 +23,7 @@
 #      mode, nothing starts; and an upload going stops within ten seconds of any of them starting.
 #   4. Only finished masters ("Master <time>.wav", not "(cut short)", in a recording's own folder) and the client copies
 #      named in that folder's "Client copies.txt". Never a raw track, a stem or the recording mix. A file is sent only once
-#      its size has held still for a minute.
+#      its size has held still for a quarter of an hour.
 #   5. Nothing secret is in a file the app reads: Google's sign-in stays in rclone's own file (~/.config/rclone, only
 #      Tom's user can read it). The state file and the "Uploaded to Drive.txt" notes hold names and times only.
 #

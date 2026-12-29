@@ -2963,8 +2963,6 @@ juce::String Mixer::startRecording (const juce::File& parentFolder, int stems)
     const auto list = recordTracks (stems);
     stems = wanted.load() ? stems : stemsOff;
     stemTaps.store (stems == stemsChannels || stems == stemsLayers);
-    layerTaps.store (stems == stemsLayers || stems == stemsRaw);
-    rawLayerTaps.store (stems == stemsRaw);
 
     // A layer stems pass left open by any road ends before a new recording, so the looper never keeps layers apart
     // (or plays loops without their stereo part, after a raw pass) at a gig (bug check, 30 Dec 2026).

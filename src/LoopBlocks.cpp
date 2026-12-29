@@ -163,6 +163,14 @@ bool LoopBlocks::noteMove (const juce::File& recordingFolder, double rate, const
     const double k = theirRate / rate;
     const auto at = [k] (juce::int64 v) { return juce::String ((juce::int64) std::llround ((double) v * k)); };
 
+    // A recording played back as a soundcheck makes the same moves again: noted once only, or a loop would be moved twice.
+    const auto when = (juce::int64) std::llround ((double) n.from * k), length = (juce::int64) std::llround ((double) n.length * k);
+
+    for (const auto& raw : juce::StringArray::fromLines (file.loadFileAsString()))
+        if (const auto line = raw.trim(); line.startsWith ("moved =") && (int) numberAfter (line, "track") - 1 == n.track
+              && std::abs (numberAfter (line, "length") - length) <= 1 && std::abs ((double) (numberAfter (line, "at") - when)) < 0.05 * theirRate)
+            return false;
+
     // "moved = track 1, at 345678, before 120000, after 130000, length 96000"
     return file.appendText ("moved = track " + juce::String (n.track + 1) + ", at " + at (n.from) + ", before " + at (n.before)
                               + ", after " + at (n.anchor) + ", length " + at (n.length) + "\n");

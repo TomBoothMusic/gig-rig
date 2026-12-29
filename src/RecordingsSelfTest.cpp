@@ -1073,12 +1073,13 @@ static void runLoopBlocksSelfTest (const Check& check, const juce::File&)
         Looper::SpanNote move;
         move.moved = true;  move.track = first.track;  move.from = move.to = dub.to + 20000;  move.before = 5000;  move.anchor = 5000 + 777;  move.length = first.length;
         const bool noted = LoopBlocks::note (copy, rate, move, false);
+        const bool again = LoopBlocks::note (copy, rate, move, false);      // the same night played back: noted once only
         const auto moves = LoopBlocks::read (copy);
         const auto later = LoopBlocks::anchorAt (copy, first, move.from + 1), earlier = LoopBlocks::anchorAt (copy, first, move.from - 1);
         const auto dubLater = LoopBlocks::anchorAt (copy, dub, move.from + 1);
         copy.deleteRecursively();
-        check (noted && moves.size() == 2 && later == first.anchor + 777 && earlier == first.anchor && dubLater == dub.anchor + 777,
-               "loop blocks: loops stopped and started again are noted as a move, and a loop under a section after it plays from where the looper had put it (moved "
+        check (noted && ! again && moves.size() == 2 && later == first.anchor + 777 && earlier == first.anchor && dubLater == dub.anchor + 777,
+               "loop blocks: loops stopped and started again are noted as a move (once, however often the night is played back), and a loop under a section after it plays from where the looper had put it (moved "
                    + juce::String (later - first.anchor) + ", before it " + juce::String (earlier - first.anchor) + ", its overdub " + juce::String (dubLater - dub.anchor) + ")");
     }
 
