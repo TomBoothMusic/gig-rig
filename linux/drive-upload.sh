@@ -16,6 +16,8 @@
 #      "sync", never "move"): a file already in Drive is never written again, and a change on the rig is never mirrored.
 #   2. Only on the home Wi-Fi: the Wi-Fi noted at setup must be the one joined, and never while the rig's own hotspot is
 #      on or being tried (/run/gigrig-wifi/state.txt). A network cable alone, or any other Wi-Fi, uploads nothing.
+#      And the way out to the internet must be that Wi-Fi itself (29 Dec 2026): a phone on USB tethering, plugged in at
+#      home, never carries a master over its data (linux/phone-internet.sh keeps the phone last; this checks anyway).
 #   3. Never while the rig is busy: the app's "rig-busy.txt" must say "busy: none" and be under three minutes old whenever
 #      the app is running. While it records, plays a soundcheck or a master, tunes a vocal, makes a client copy or is in gig
 #      mode, nothing starts; and an upload going stops within ten seconds of any of them starting.
@@ -75,6 +77,13 @@ joined_wifi() {   # the name of the Wi-Fi joined now, or nothing
     nmcli -t -f ACTIVE,SSID dev wifi list --rescan no 2>/dev/null | sed -n 's/^yes://p' | head -1
 }
 
+wifi_way_out() {   # yes when the internet's way out is the Wi-Fi itself (never a tethering phone or a cable)
+    local way dev
+    way="$(ip route get 1.1.1.1 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -1)"
+    dev="$(nmcli -t -f DEVICE,TYPE device status 2>/dev/null | awk -F: '$2 == "wifi" { print $1; exit }')"
+    [ -n "$way" ] && [ "$way" = "$dev" ]
+}
+
 hotspot_on() {   # yes when the rig's own hotspot is on or being tried
     if [ -f "$WIFI_STATE" ] && grep -Eq '^now: *(hotspot|try)' "$WIFI_STATE"; then return 0; fi
     nmcli -t -f NAME con show --active 2>/dev/null | grep -q '^GigRig hotspot'
@@ -85,7 +94,8 @@ why_not_home() {   # nothing when this is the home Wi-Fi; else the reason
     [ -z "$home" ] && { echo "not set up (no home Wi-Fi noted)"; return; }
     hotspot_on && { echo "the rig's own hotspot is on"; return; }
     local now; now="$(joined_wifi)"
-    [ "$now" = "$home" ] || echo "not on the home Wi-Fi"
+    [ "$now" = "$home" ] || { echo "not on the home Wi-Fi"; return; }
+    wifi_way_out || echo "the internet is not going through the home Wi-Fi (a phone or a cable?)"
 }
 
 app_running() { pgrep -x GigRig > /dev/null 2>&1; }

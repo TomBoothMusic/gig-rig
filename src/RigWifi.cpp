@@ -306,6 +306,145 @@ namespace rigwifi
         return "The rig's own Wi-Fi is only on the rig computer.";
        #endif
     }
+
+    //==========================================================================
+    bool isPhoneDriver (const juce::String& d)
+    {
+        return d == "rndis_host" || d == "cdc_ncm" || d == "cdc_ether" || d == "ipheth";
+    }
+
+    namespace
+    {
+        struct Route { juce::String dev; juce::uint32 dest = 0, mask = 0; int metric = 0; };
+
+        std::vector<Route> routesOf (const juce::String& table)
+        {
+            // /proc/net/route: "Iface Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT", numbers in hex.
+            std::vector<Route> all;
+
+            for (const auto& l : juce::StringArray::fromLines (table))
+            {
+                juce::StringArray w;
+                w.addTokens (l, " \t", "");
+                w.removeEmptyStrings();
+
+                if (w.size() < 8 || w[0] == "Iface" || (w[3].getHexValue32() & 1) == 0)     // flag 1: the route is up
+                    continue;
+
+                all.push_back ({ w[0], (juce::uint32) w[1].getHexValue32(), (juce::uint32) w[7].getHexValue32(), w[6].getIntValue() });
+            }
+
+            return all;
+        }
+
+        juce::String wayName (const juce::String& dev)
+        {
+            return dev.startsWith ("wl") ? juce::String ("the Wi-Fi") : dev.startsWith ("en") || dev.startsWith ("eth") ? juce::String ("the network cable") : dev;
+        }
+    }
+
+    PhoneReading readPhone (const juce::Array<PhoneLink>& links, const juce::String& routeTable, bool setUp)
+    {
+        PhoneReading r;
+        r.setUp = setUp;
+        r.plugged = ! links.isEmpty();
+
+        if (! r.plugged)
+            return r;
+
+        const auto isPhone = [&links] (const juce::String& dev)
+        {
+            for (const auto& l : links)
+                if (l.name == dev)
+                    return true;
+
+            return false;
+        };
+
+        const auto routes = routesOf (routeTable);
+        const Route* best = nullptr;           // the way out the computer uses: the lowest metric among the defaults
+        bool phoneAddress = false, otherDefault = false;
+
+        for (const auto& a : routes)
+        {
+            if (a.dest == 0 && a.mask == 0)
+            {
+                if (best == nullptr || a.metric < best->metric)
+                    best = &a;
+
+                otherDefault = otherDefault || ! isPhone (a.dev);
+                continue;
+            }
+
+            if (! isPhone (a.dev))
+                continue;
+
+            phoneAddress = true;
+
+            // The phone picks its own addresses (Android picks afresh among many). If they overlap the rig's own network
+            // (the hotspot takes the home address), the tablet's answers could go to the phone.
+            for (const auto& b : routes)
+                if (b.mask != 0 && ! isPhone (b.dev) && (a.dest & a.mask & b.mask) == (b.dest & a.mask & b.mask))
+                    r.clash = true;
+        }
+
+        r.carries = best != nullptr && isPhone (best->dev);
+        const auto& first = links.getReference (0);
+
+        if (r.clash)
+        {
+            r.level = health::check;
+            r.text = "The phone's addresses clash with the rig's Wi-Fi: the tablet may lose the rig. Switch the phone's USB tethering off and on.";
+        }
+        else if (! phoneAddress)
+        {
+            r.level = health::check;
+            r.text = "Phone on USB (" + first.name + "), no internet from it yet. Is the phone's own data on?";
+        }
+        else if (r.carries)
+        {
+            r.level = setUp || ! otherDefault ? health::good : health::check;
+            r.text = "Phone internet on (" + first.name + "): song searches use the phone's data.";
+
+            if (! setUp && otherDefault)
+                r.text << " It won over the Wi-Fi: run sudo linux/phone-internet.sh setup.";
+        }
+        else
+        {
+            r.level = health::info;
+            r.text = "Phone plugged in; the internet goes through " + (best != nullptr ? wayName (best->dev) : juce::String ("nothing")) + " (the phone waits).";
+        }
+
+        return r;
+    }
+
+    PhoneReading readPhoneHere()
+    {
+       #if JUCE_LINUX
+        juce::Array<PhoneLink> links;
+
+        for (const auto& dir : juce::File ("/sys/class/net").findChildFiles (juce::File::findDirectories | juce::File::ignoreHiddenFiles, false))
+        {
+            const auto driver = dir.getChildFile ("device").getChildFile ("driver").getLinkedTarget().getFileName();
+
+            if (isPhoneDriver (driver))
+                links.add ({ dir.getFileName(), driver });
+        }
+
+        return readPhone (links, juce::File ("/proc/net/route").loadFileAsString(),
+                          juce::File ("/etc/NetworkManager/conf.d/90-gigrig-phone.conf").existsAsFile());
+       #else
+        return {};
+       #endif
+    }
+
+    juce::String phoneReportText (const PhoneReading& r)
+    {
+        return "PHONE INTERNET (USB tethering, docs/rig-wifi.md): "
+               + (r.plugged ? r.text : juce::String ("no phone plugged in with USB tethering on."))
+               + (r.setUp ? juce::String() : juce::String (" Not set up on this computer (sudo linux/phone-internet.sh setup)."))
+               + "\n";
+    }
 }
 
 } // namespace gigrig

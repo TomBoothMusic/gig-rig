@@ -427,6 +427,8 @@ MainComponent::MainComponent()
     // The rig's own Wi-Fi (docs/rig-wifi.md): one line, read from linux/rig-wifi.sh's two small files.
     engine.extraReport = [this, rest = engine.extraReport]
         { return rest() + "\n" + rigwifi::reportText (rigwifi::readHere (remoteServer.isRunning() ? remoteServer.port() : 0, juce::Time::currentTimeMillis())); };
+    // Internet from the phone over USB (docs/rig-wifi.md, "Internet from the phone"): one line, read from /sys and /proc.
+    engine.extraReport = [rest = engine.extraReport] { return rest() + "\n" + rigwifi::phoneReportText (rigwifi::readPhoneHere()); };
     engine.extraReport = [this, rest = engine.extraReport] { return rest() + "\n" + brightness.reportText(); };
 
     // The board check (the Rig screen's Board check): borrows the small screens and the lead to the controller while

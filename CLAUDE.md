@@ -122,6 +122,12 @@ Real audio and MIDI are proven only on Tom's hardware.
   `input`): never answer them for another address and never keep, log or put the password in the state. Same rule for Tom's override buttons
   `wifi.hotspot` (a 4-hour `try`, comes back by itself) and `wifi.home` (`seek-home`: **leaves the hotspot only if the home Wi-Fi is seen and joins;
   otherwise the hotspot comes straight back**, Tom: never strand the tablet at a gig).
+- **Internet from the phone** (Tom, 29 Dec 2026, for song requests at a gig; `docs/rig-wifi.md`, "Internet from the phone"; **not tried
+  with his phone until he says so**): the phone on a USB lead with USB tethering on; the tablet stays on the rig's hotspot. `linux/phone-internet.sh setup`
+  writes one NetworkManager file that makes a tethering phone the LAST way to the internet (metric 700). **Its five rules are at the top of the script:
+  never weaken them; never let the phone win over the home Wi-Fi** (Claude's way in; the Drive upload also checks `ip route get` leaves by the Wi-Fi).
+  The app only reads `/sys/class/net` and `/proc/net/route` (`rigwifi::readPhone`; health line `phone`, report `PHONE INTERNET:`, never rename).
+  One phone cannot tether and film from USB OUT at once (one USB socket, two bosses).
 - **The tablet app** (Tom, 20 Dec 2026; `docs/tablet-app.md`; **not tried on his tablet until he says so**): Chrome installs the page as an app
   (no browser bar, `display: fullscreen`) only from a secure address, so `linux/rig-https.sh setup` puts nginx on 443 in front of port 8080 with
   the rig's own certificate authority (name-constrained to private addresses, `rig` and `.local`; works offline). **Its five rules are at the top

@@ -129,7 +129,8 @@ every setlist with its order and date. Songs already in the songbook are left al
 is switched on, so the same backup can be brought in again safely. A song's own key or capo in a setlist comes across where
 it is not the song's usual one. What does not come across: notes placed between songs in a setlist.
 
-**From Ultimate Guitar** (the rig must be on the home Wi-Fi: the rig fetches the song, not the tablet)
+**From Ultimate Guitar** (the rig needs the internet: the home Wi-Fi, or at a gig your phone on a USB lead with USB tethering on,
+`docs/rig-wifi.md`, "Internet from the phone". The rig fetches the song, not the tablet)
 
 1. Type the song's name in the box at the top of **Add songs** and tap **Search**.
 2. The versions are listed with their version number, star rating and how many people rated them.

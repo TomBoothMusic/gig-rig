@@ -20,8 +20,14 @@ cat > "$T/bin/nmcli" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
   *"dev wifi list"*) [ -f "$PRETEND/ssid" ] && echo "yes:$(cat "$PRETEND/ssid")"; echo "no:Next door" ;;
+  *"device status"*) echo "wlp1s0:wifi"; echo "usb0:ethernet" ;;
   *"con show --active"*) [ -f "$PRETEND/hotspot" ] && echo "GigRig hotspot 2.4 GHz"; echo "Wired connection 1" ;;
 esac
+EOF
+# The way out to the internet: the Wi-Fi unless the test says otherwise.
+cat > "$T/bin/ip" <<'EOF'
+#!/usr/bin/env bash
+[ "$*" = "route get 1.1.1.1" ] && echo "1.1.1.1 via 192.168.1.1 dev $(cat "$PRETEND/way" 2>/dev/null || echo wlp1s0) src 192.168.1.118"
 EOF
 cat > "$T/bin/pgrep" <<'EOF'
 #!/usr/bin/env bash
@@ -81,6 +87,11 @@ echo "Home net" > "$T/ssid"; echo "now: try" > "$T/run/state.txt"
 "$S" run > /dev/null
 check "a hotspot being tried uploads nothing, even with the home name joined" "[ -z \"\$(ls -A '$T/drive')\" ] && grep -q 'hotspot' '$T/base/state.txt'"
 echo "now: home" > "$T/run/state.txt"
+echo usb0 > "$T/way"
+"$S" run > /dev/null
+check "at home with a tethering phone carrying the internet, nothing goes over the phone's data" \
+      "[ -z \"\$(ls -A '$T/drive')\" ] && grep -q 'not going through the home Wi-Fi' '$T/base/state.txt'"
+rm -f "$T/way"
 
 # ---- rule 3: only when the rig is free ----
 touch "$T/app"; rm -f "$GIGRIG_BUSY_FILE"
