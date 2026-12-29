@@ -1051,7 +1051,7 @@ const FACES =
                   BOX ('band', X ('tag', 'HMF'), ROW (K ('hmg', 'M', 'dB', { cap: '#4f9a5e' }), K ('hmf', 'M', 'Hz', { cap: '#4f9a5e' }))),
                   BOX ('band', X ('tag', 'HF'), K ('high', 'M', 'dB', { cap: '#c94a4f' })),
                   COL (TITLE, PWR ('lit', 'IN'))],
-                 [K ('lowcut', 'S', 'HPF', { cap: '#22252a' }), K ('width', 'S', 'Q', { cap: '#e9e9e4' }), K ('highcut', 'S', 'LPF', { cap: '#22252a' }), K ('level', 'S', 'Level', { cap: '#e9e9e4' })]] },
+                 [K ('lowcut', 'S', 'HPF', { cap: '#22252a' }), K ('width', 'S', 'Mids Q', { cap: '#e9e9e4' }), K ('highcut', 'S', 'LPF', { cap: '#22252a' }), K ('level', 'S', 'Level', { cap: '#e9e9e4' })]] },
     notches: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'NOTCH FILTERS', sub: 'six band', m: { k: 'rack', n: ['n1f', 'n2f', 'n3f', 'n4f'] },
            lay: [[1, 2, 3].map ((i) => [K ('n' + i + 'f', 'S', 'N' + i), K ('n' + i + 'g', 'S', 'N' + i + ' Cut')]).flat(),
                  [4, 5, 6].map ((i) => [K ('n' + i + 'f', 'S', 'N' + i), K ('n' + i + 'g', 'S', 'N' + i + ' Cut')]).flat().concat ([K ('width', 'S', 'Q')])] },
@@ -1165,6 +1165,9 @@ const FACES =
     bd: { kind: 'compact', cls: 'f-bd', knob: 'boss', title: 'Blues Overdrive', under: true, m: { k: 'compact', n: ['level', 'tone', 'gain'] },
           lay: [[K ('level', 'L', 'Level'), BOX ('low', K ('tone', 'M', 'Tone')), K ('gain', 'L', 'Gain')]] },
     klon: { kind: 'stomp', cls: 'f-klon', knob: 'oxblood', title: 'OVERDRIVE', sub: 'professional', foot: 'metal', under: true, m: { k: 'wide' },
+            lay: [[K ('gain', 'L', 'Gain'), K ('treble', 'L', 'Treble'), K ('output', 'L', 'Output')], [X ('horseman')]] },
+    // The gold overdrive worked out from its circuit (29 Dec 2026): the same box as the first copy.
+    horseman: { kind: 'stomp', cls: 'f-klon', knob: 'oxblood', title: 'OVERDRIVE', sub: 'professional', foot: 'metal', under: true, m: { k: 'wide' },
             lay: [[K ('gain', 'L', 'Gain'), K ('treble', 'L', 'Treble'), K ('output', 'L', 'Output')], [X ('horseman')]] },
     ts: { kind: 'stomp', cls: 'f-ts', knob: 'flat', title: 'OVERDRIVE', sub: 'screamer', foot: 'square', under: true, m: { k: 'ts', n: ['drive', 'tone', 'level'] },
           lay: [[LED], [K ('drive', 'L', 'Overdrive'), BOX ('low', K ('tone', 'M', 'Tone')), K ('level', 'L', 'Level')]],

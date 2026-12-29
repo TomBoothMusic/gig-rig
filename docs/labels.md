@@ -177,6 +177,7 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Regen** | Feedback (the analog delay). |
 | **Manual** | Where the flanger's sweep sits. |
 | **Rate**, **Wave** | A modulation's speed, and the tremolo's shape. |
+| **Mids Q** (Channel EQ, 29 Dec 2026) | One Q for both middle bands at once, LMF and HMF together. Was "Mid Q". |
 | **LM Gain**, **HM Gain** | The Channel EQ's low-mid and high-mid boost or cut (LMF and HMF are where they sit). |
 | **Toe**, **Toe F**, **Heel** | Where a rocker pedal is now (drag the treadle up for toe), and the wah's frequency at the toe and the heel. |
 | **Track**, **Vol**, **CTRL 1 Sub**, **CTRL 2 Tone**, **Lo Mid** | The bass machine's tracking speed, level, sub octave mix, tone and low-mid. |

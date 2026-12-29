@@ -48,6 +48,7 @@
 #include "fuzz/Fuzz.h"
 #include "gate/NoiseGate.h"
 #include "klon/Klon.h"
+#include "horseman/Horseman.h"
 #include "marshall/MarshallBox.h"
 #include "mixer/MixerBlocks.h"
 #include "tubescreamer/TubeScreamer.h"
@@ -64,6 +65,7 @@ namespace gigrig::fx
 
 void tubeScreamerChecks (const Check&);
 void driveChecks (const std::string& id, const Check&);
+void horsemanChecks (const Check&);
 void bass9Checks (const Check&);
 void chordBassChecks (const Check&);
 void noiseSnareChecks (const Check&);
@@ -118,6 +120,8 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<BluesDriver>(); }, [] (const Check& c) { driveChecks ("bd", c); } },
         { "klon",     "Klon style",          "Drive", "Clean plus driven blend: a fat boost at low gain, smooth drive higher up (Centaur).",
           [] { return std::make_unique<Klon>(); }, [] (const Check& c) { driveChecks ("klon", c); } },
+        { "horseman", "Gold overdrive (circuit)", "Drive", "The gold transparent overdrive worked out from its circuit: clean and germanium-clipped roads summed, the Gain knob two pots on one shaft.",
+          [] { return std::make_unique<Horseman>(); }, horsemanChecks },
         { "marshall", "Marshall in a box",   "Drive", "Cranked Plexi / JCM800-style preamp with bass, middle, treble and presence.",
           [] { return std::make_unique<MarshallBox>(); }, [] (const Check& c) { driveChecks ("marshall", c); } },
         { "fuzz",     "Fuzz Face style",     "Drive", "Round, woolly two-transistor fuzz, with a bias knob for the sputtery dying-battery sound.",
