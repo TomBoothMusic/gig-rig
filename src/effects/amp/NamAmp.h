@@ -25,6 +25,15 @@ namespace gigrig::fx
     of a .nam file in the models folder (or a full path). Changing model fades across
     over 20 ms, so it never clicks.
 
+    Its cab (29 Dec 2026, Tom's high gain Marshall): a capture of an amp HEAD needs a speaker cabinet after it, and
+    one with its cab built in (Tom's Dream '65 captures) must not get a second. So a model can bring its own cab: a
+    line in "Cabs.txt" in the model's folder, "<model name> = <response file> | <level dB> | <input dB>", and the cab is
+    played inside the model at the model's rate (no more delay), fading across with it when the amp switch changes model.
+    Level and input are that model's own trims (a head capture and a Dream capture want very different levels, and the
+    amp's Input and Output knobs are shared by every model the switch steps through); either may be left off (0 dB), and
+    the cab may be "none" (a model with its cab built in that only needs its levels). A model with no line plays as every
+    build before, sample for sample. The file's words and layout are on Tom's disk: never rename, only add.
+
     Loading happens on the message thread; the audio thread only swaps pointers. */
 class NamAmp final : public Effect
 {
@@ -47,9 +56,16 @@ public:
     static std::string modelFolder();
     /** The model a new amp starts with when it is given none (the first of Tom's captures). */
     static void setDefaultModel (const std::string& nameOrPath);
+    /** A second place a cab file named in Cabs.txt is looked for, after the model's own folder (Documents/GigRig/Responses). */
+    static void setCabFolder (const std::string& folder);
     /** For the checks only: false makes models loaded from then on use the C library's own tanh, as every build
         before 10 Dec 2026 did. The rig always runs with the quick one (QuickTanh.h: the same curve, as exact). */
     static void setQuickCurve (bool quick);
+    /** The most points a model's cab is given: 85 ms at 48 kHz, as the response file effect ("ir"). */
+    static constexpr int maxCabTaps = 4096;
+    /** The cab file's name, its level and its line's own words, as Cabs.txt gives them for a model (empty name = none). */
+    struct CabLine { std::string file; float levelDb = 0.0f, inputDb = 0.0f; bool found = false; };
+    static CabLine cabFor (const std::string& modelFolder, const std::string& modelName);
     /** For the checks only: true while the last block ran two models (the 20 ms fade from one to the next). */
     bool runningTwoModels() const noexcept      { return twoRunning.load (std::memory_order_relaxed); }
 
@@ -63,6 +79,7 @@ private:
     std::unique_ptr<Model> load (const std::string& nameOrPath, std::string& error) const;
     void takeOutTheBin();
     void runModel (Model& m, const float* in, float* out, int n) noexcept;
+    static bool loadCab (Model& m, const std::string& modelFolder, std::string& note);
 
     int pInput, pOutput;
     std::string modelName, loadStatus = "no model chosen";

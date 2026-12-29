@@ -1,6 +1,7 @@
 #include "Responses.h"
 #include "effects/ir/IrTools.h"
 #include "effects/ir/ResponsePlayer.h"
+#include "effects/amp/NamAmp.h"
 
 #include "BinaryData.h"
 
@@ -16,6 +17,7 @@ void setUp()
 {
     folder().createDirectory();
     fx::ResponsePlayer::setFolder (folder().getFullPathName().toStdString());
+    fx::NamAmp::setCabFolder (folder().getFullPathName().toStdString());   // an amp model's cab may be a response file here
 }
 
 Made makeFromCapture (const juce::File& capture, const juce::File& target)

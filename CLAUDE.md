@@ -562,6 +562,12 @@ the exact steps, file names and rules. Keep it true.** In short:
 the C library's, four at a time, put into the NAM library's list by `QuickCurve` in `NamAmp.cpp`; it more than halved the amp's work. **Checks hold it to the true
 curve and the amp's sound to 100 dB under; never use the library's own "fast tanh" (it changes the sound) without Tom's say-so.**
 
+**An amp model's own cab and levels** (29 Dec 2026, Tom's high gain Marshall; `docs/effects.md`, "An amp model's own cab and levels"; **not heard by Tom
+until he says so**): a line in `Amp models/Cabs.txt`, `<model> = <cab file or none> | <level dB> | <input dB>` (`NamAmp::cabFor`), gives a capture of an amp
+head its cab, played inside the model at 48 kHz, and its own trims, so the amp switch carries them with the model (the Dream captures have their speaker built in).
+**No line, or a line of 0 dB and no cab, is the model as before, sample for sample** (a check). File, layout and `none`: on Tom's disk, never rename.
+Third-party captures and cab files stay out of the repository (project files `amp-models/`).
+
 **The chord bass** (9 Dec 2026, rebuilt 10 Dec after it failed on Tom's guitar; `docs/effects.md`, "The chord bass"; **not played live by Tom since the rebuild until he says so**):
 effect `chordbass` is `chordbass/LowestNote.*` (a note finder, one sharp filter per semitone, and a comb on the held note's harmonics) feeding the Bass9 copy's own
 `BassMachine`, **which it must leave untouched** (no chord mode in `BassMachine`). One bass note under a strummed chord, the chord's lowest, an octave down.
