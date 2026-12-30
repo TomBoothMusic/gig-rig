@@ -34,6 +34,10 @@ spread over its turn is ours (the same 3 dB of gain for each number; 0 and 10 ar
 from the circuit"): a switch. On, the Tone knob works the pedal's own tone circuit; off, the tone stage of the first
 copy, which is how every saved sound has it.
 
+**Circuit** on the FET limiter's strip (`comp`, 30 Dec 2026; `docs/effects.md`, "The FET limiter, from the circuit"):
+a switch. On, the compressor is the real unit's gain reduction loop worked out from its circuit; off, the compressor of
+every build before, which is what every saved preset and song still plays. One added new starts with it on.
+
 **The photocell vibe from its circuit** (`lampvibe`, 29 Dec 2026; `docs/effects.md`, "The photocell vibe, from the circuit")
 has the unit's own **Volume** and **Intensity** (both 0 to 10, as its knobs are marked), its **Chorus / Vibrato** switch
 and **Speed** (the unit's foot pedal, shown in Hz, 0.5 to 7.6; on the strip, since the face is the console alone). Nothing of ours is on it.

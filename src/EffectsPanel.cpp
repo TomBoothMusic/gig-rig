@@ -272,7 +272,7 @@ EffectsPanel::EffectsPanel (AudioEngine& e)
         if (i < 0 || i >= (int) fx::effectTypes().size() || (int) m.slots.size() >= fx::Chain::maxSlots)
             return;
 
-        m.slots.push_back ({ fx::effectTypes()[(size_t) i].id, true, {}, {} });
+        m.slots.push_back (fx::SlotModel::fresh (fx::effectTypes()[(size_t) i].id));
         ch.setModel (m);
         rack.markChanged();
         slotIndex = (int) m.slots.size() - 1;

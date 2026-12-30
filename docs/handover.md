@@ -531,6 +531,9 @@ gear each needs. **New this week, none tried:** `board-look`, `fx-bank-2`, `rec-
 - **The circuit wah** (`circuitwah`, 30 Dec 2026, heard by Tom on clips and picked, Sixties): it needs a `circuitwah` line in `Gear names.txt` on the W1.
 - **The gold overdrive's lid figure**: Tom's own copy of the real artwork is `Centaur art.svg` in the project files (`gear-faces/logos/`); it goes in
   `~/Documents/GigRig/Gear logos/` on the W1 (docs/remote.md, the five pedals' faces).
+- **The FET limiter's Circuit switch** (`comp`, 30 Dec 2026, not heard by Tom): off in every saved chain, on in a compressor added new. Tom is to
+  listen to the clips (project files, `fet-comp-30-dec`) and say whether his saved chains should be moved onto it, and whether the mixer strips'
+  compressor slot should start with it on (`docs/effects.md`, "The FET limiter, from the circuit").
 - **Tom's acts were changed for him on 28 Dec 2026, on his word:** every act's channel compressors moved to Auto
   (`tools/acts_to_auto.py --go`; old files in `Acts/Before Auto`, `--undo` puts them back) and the Program EQ on the
   acoustic channel of all seven acts (old files in `Acts/Before Program EQ`). Duo Nikayla was reloaded and lost an unsaved

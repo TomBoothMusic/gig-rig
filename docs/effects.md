@@ -135,7 +135,7 @@ input socket --> chain (effect 1 -> effect 2 -> ...) --> chain level --> Listen 
   keeping each band a fixed band-pass filter and only changing how much of it is added or
   taken away, as the GE-7's own circuit does. Use the same idea for any EQ-like effect.
 - The compressor (`src/effects/comp/`) has no look-ahead, so its latency is 0. Ids: `comp`
-  (`input`, `output`, `attack`, `release`, `ratio`, `mix`, `listencut`) and `eq` (`b100` ... `b6k4`, `level`).
+  (`input`, `output`, `attack`, `release`, `ratio`, `mix`, `listencut`, `circuit`) and `eq` (`b100` ... `b6k4`, `level`).
 
 
 ## Time effects and the song's tempo
@@ -1831,6 +1831,104 @@ silence (every capacitor starts as it rests, so there is no thump at a start), t
 Starting knobs: Fuzz 10 (as most players leave it) and Volume 6, about as loud as the guitar at the level of Tom's
 takes. Ids `fuzz`, `volume`: never rename, only add at the end.
 
+## The FET limiter, from the circuit (30 December 2026)
+
+Tom, 30 Dec 2026, wants this compressor to sound just like the real unit, "as close as possible". The first copy (`comp`)
+had the original's knobs and times but not its way of working: it measured the sound going in and turned it down by a
+drawn curve. The real unit has no curve in it. **A switch, `circuit` (on screen **Circuit**, on the strip under the
+face beside Mix and SC HPF), puts the real unit's gain reduction loop in the compressor's place, worked out from its
+circuit.** **Not heard by Tom until he says so.**
+
+**Tom's sounds do not change until he throws the switch.** The compressor is in about 99 of his saved chains. The
+switch starts off in the effect, a preset or song saved before it has no line for it and so reads as off, and **off is
+the compressor of every build before, sample for sample**: a check holds it against a copy of the old sums kept in
+`CompCircuitChecks.cpp` (`asBefore`, never to be changed), over 1.3 million samples at both rates and five settings
+(the starting knobs, Tom's electric and vocal sounds, 20 to 1, all buttons in). **A compressor newly added to a chain
+starts with Circuit on**: the page's Add and the laptop's Add button make the new slot through `SlotModel::fresh`
+(`src/effects/Chain.h`), which writes `circuit=1` into the chain in so many words, so the choice is saved with it. The
+compressor slot on the mixer's channel strips was left alone (Circuit off there), so no act changes; that is Tom's to
+ask for.
+
+**What the switch puts in** (`src/effects/comp/FetLimiterCircuit.h`, plain sums; `Comp1176::runCircuit`):
+- **The divider.** The sound goes through a 27k resistor with a field-effect transistor from there to ground. The
+  transistor is a resistor that the voltage on its gate sets; half of the sound across it is fed to its gate (two
+  2.2M resistors), which cancels most of its own bending. What is left of that bending, because two resistors are
+  never quite equal, is the unit's colour: nearly all second harmonic, and more of it the harder it works.
+- **The loop.** The detector listens AFTER the transistor has turned the sound down (feedback), through two diodes
+  that are held back by a bias voltage, and charges one 0.22 uF capacitor through the Attack control (470 ohms plus a
+  25k pot). The capacitor's voltage is the transistor's gate voltage; it leaks away through the Release control (270k
+  plus a 5M pot). The whole loop is solved together at every sample, so it is as quick as the real one and never
+  overshoots.
+- **Nothing is a ratio or a knee.** The ratio buttons change how loud the detector hears the sound and how far its
+  diodes are held back. The curves, the softer bend at 4 to 1, the attack that is far quicker than its resistor and
+  capacitor alone would be, a loud hit caught sooner than a soft one, a deep squeeze that lets go slowly at first, a
+  fast Release that follows the single swings of a low note and so adds grit to it: all of that is what the loop does
+  by itself. None of it was added.
+- **All buttons in** moves the detector's bias and pulls the transistor's resting place further off, as the maker
+  describes ("the bias points change", "a lag on the attack", a ratio "between 12 and 20 to 1"). A sudden loud note
+  gets through for the first couple of thousandths of a second and is then grabbed hard, and the distortion climbs to
+  about 2% at the fastest Release.
+- **Input drives it, Output is after it.** Input sets how hard the sound hits the loop (there is no threshold knob,
+  as on the unit). The detector's tap is before Output, so Output changes the level and nothing else. After the loop:
+  the output amplifier's small second harmonic (half a percent at full level), its ceiling, and the output
+  transformer's roll-off under 20 Hz (1 dB down at 20 Hz, the manual's figure).
+- **SC HPF** works inside the loop: the detector hears the sound with its lows cut, the sound itself keeps them.
+  **Mix** blends the dry sound back as before. The meter reads the loop's own reduction.
+- With Input at 0 it starts to work at the same level as the old compressor's 4 to 1, so throwing the switch on a
+  saved sound gives about the same amount of reduction (on Tom's electric take at his knobs: 12.3 dB on average
+  against 12.1). The switch cross-fades over a fiftieth of a second and never clicks.
+
+**Where each figure comes from.**
+- *Published by the maker* (the original's manual for the finished unit's figures, the reissue's manual for the
+  drawings with their part values): the 27k and the two 2.2M; the 0.22 uF, 470 ohms + 25k, 270k + 5M; the resting
+  place of the transistor ("1 dB of loss at rest"); thresholds 1 dB apart from button to button; attack "less than
+  20 millionths of a second to 800", release 50 ms to 1.1 s for 63% of the way back; under 0.5% distortion while
+  limiting at the slowest Release; within 1 dB from 20 Hz to 20 kHz.
+- *Measured on a real unit* (a 2017 conference paper): the distortion of a 1 kHz note held 10 dB down at every place
+  of Attack and Release, at 4 to 1 and with all buttons in.
+- *Ours, and how sure:*
+  - The transistor's own figures (the middle of its data sheet). They are not heard by themselves.
+  - How big the sound is on the transistor (7.8 thousandths of a volt where 4 to 1 starts), and how unequal the two
+    2.2M resistors are (5.5%). Both were set so the model shows the measured distortion at 4 to 1. Fairly sure.
+  - Each button's detector level and bias. **These are fitted, not read from the drawing**: the resistor ladders the
+    buttons tap are published, but taking their values as they stand spread the four thresholds over 9 dB where the
+    manual has them 1 dB apart, so we do not know the levels round them well enough. Each pair is the one that gives
+    4, 8, 12 or 20 to 1 between 10 and 20 dB over the threshold. The curves are therefore the manual's own.
+  - All buttons in: three figures of ours, set to the measured distortion and the maker's "12 to 20". The least sure
+    part.
+  - The tapers of Attack and Release (even steps of time across the turn), the diodes (an ordinary small silicon
+    diode), the output amplifier's ceiling.
+- *Left out:* the input transformer's own colour, the wild swing of the real meter with all buttons in, and the
+  Attack knob's "off" click (ours has no such place).
+
+**Against the published figures** (the checks' own lines):
+
+| | The model | Published |
+|---|---|---|
+| Ratio between 10 and 20 dB over the start | 4.00, 8.00, 12.00, 19.99 | 4, 8, 12, 20 |
+| Where each button starts | 1 dB later each | 1 dB later each |
+| All buttons in | 16.5 to 1 | "between 12 and 20" |
+| Release, 63% of the way back | 59 ms at 7, 1.16 s at 1 | 50 ms to 1.1 s |
+| Attack, a note 20 dB over at 20 to 1, to within 3 dB of settled | 21 millionths of a second at 7, 219 at 1 | "less than 20 to 800" (no yardstick given) |
+| Distortion, 1 kHz held 10 dB down, 4 to 1, Release 1 / 5 / 7 | 0.152% / 0.189% / 0.228% | 0.150% / 0.170% / 0.275% (measured) |
+| The same with all buttons in | 0.22% / 0.80% / 2.02% | 0.32% / 0.65% / 2.22% (measured) |
+| Worst distortion at the slowest Release, 50 Hz to 5 kHz | 0.33% | under 0.5% |
+| 20 Hz against 1 kHz | 0.97 dB down | within 1 dB |
+
+At 48 kHz the fastest attack is 42 millionths of a second, because two samples are that long.
+
+**Checks** (`CompCircuitChecks.cpp`, 21 of them, run with the compressor's own): off against the kept copy, to the
+sample; the switch last in the list, off to start, absent from an old preset, written on by a fresh add; every line of
+the table above; the softer bend at 4 to 1; Output after the detector's tap; no overshoot at 96, 48 and 44.1 kHz; the
+timing following the playing; the low-note grit at a fast Release; the lag with all buttons in; SC HPF inside the
+loop; Mix at 0; the switch thrown while playing; full-level noise at every button; and its work, 0.5% to 0.7% of a
+block at 96 kHz / 64 at its hardest (budget 5%). The standard checks pass with the switch off and on.
+
+**Clips for Tom** are in the project files, folder `fet-comp-30-dec` (his electric take and his acoustic take: dry,
+old, Circuit at the same knobs, both at about 6 dB of reduction, all buttons in; every clip matched in level).
+
+Ids: `circuit` was added after `listencut`. Never rename, only add at the end.
+
 ## The green overdrive's tone stage, from the circuit (30 December 2026)
 
 The same day. The first-batch overdrive `ts` already followed the pedal's circuit in its clipping stage (the 4.7k and
@@ -2291,7 +2389,8 @@ Checked against the originals' manuals and mended where the manual gives a figur
   ratio buttons also move where it starts and how sharply it bends (`curveFor`), as the manual says the original's
   do. It gives no figures for that, so the steps are our reading of its curves, and **4 to 1 is exactly as it
   was**, because Tom's sounds use it. All buttons in is 16 to 1 (the manual: "between 12 and 20"; it was 30).
-  Left as it is: it is still a feed-forward design with a soft knee; the original is feedback.
+  That first copy is still a feed-forward design with a soft knee, where the original is feedback. **Since 30 Dec
+  2026 the switch Circuit puts the original's own feedback loop in its place: "The FET limiter, from the circuit".**
 - `la2a`: the 1966 manual's table for Limit (from where it starts: 1.7 dB down 5 dB further in, 5 dB down 10 dB
   further in, then flat, "the input increases 20 dB, the output less than 1 dB") is a bend 10 dB wide and then
   all but infinity to 1 (`kneeDb`, `limitRatio`; it was 12 dB wide and 12 to 1). Compress is the same bend and
