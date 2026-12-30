@@ -243,6 +243,10 @@ NamAmp::NamAmp()
         vibratoGrid[(size_t) i] = (float) ampvibrato::gridSwingAt (knob);
     }
 
+    // The amp's own Reverb (30 Dec 2026; AmpReverb.h): the panel's word and range. After every older setting; saved with
+    // presets and songs. At 1 (how it starts, and how every older file reads) it is the amp as before, sample for sample.
+    pReverb = addParam ("reverb", "Reverb", "", 1.0f, 10.0f, 1.0f);
+
     std::string def;
     {
         std::lock_guard<std::mutex> l (folderLock);
@@ -463,6 +467,7 @@ void NamAmp::onPrepare (double rate, int /*maxBlock*/)
     here.assign ((size_t) (2 * maxInner + 4), 0.0f);
     dcBlock.highPass (rate, 5.0);
     vibratoEvery = std::max (8, (int) std::lround (rate / 3000.0));     // the lamp and cell worked 3000 times a second
+    reverb.prepare (rate);
     fadeLength = std::max (1, (int) (0.02 * rate));
 
     // Audio is stopped while preparing: take any model waiting, and settle the one in use.
@@ -503,6 +508,7 @@ void NamAmp::onReset() noexcept
     vibratoUntil = 0;
     vibratoLevel = vibratoAim = 1.0f;
     vibratoInc = 0.0f;
+    restartTail();
     std::fill (here.begin(), here.end(), 0.0f);
     hereCount = factor == 2 ? 1 : 0;    // one sample of slack, so an odd-sized chunk always has one to give
 }
@@ -618,6 +624,31 @@ void NamAmp::runModel (Model& m, const float* in, float* out, int n) noexcept
                 acc[j] += h[k + j] * p[k + j];
         out[i] = ((acc[0] + acc[1]) + (acc[2] + acc[3])) + ((acc[4] + acc[5]) + (acc[6] + acc[7]));
     }
+}
+
+void NamAmp::restartTail() noexcept
+{
+    if (! reverbAsleep)
+        reverb.clear();
+    reverbAsleep = true;
+}
+
+void NamAmp::runReverb (float* x, int n) noexcept
+{
+    // The amp's Reverb, after the whole capture and before the Vibrato (AmpReverb.h says why there). At 1 the pot's wiper
+    // is at ground: once its glide has run down the springs are left alone and not one sample is touched.
+    const float knob = value (pReverb);
+    if (reverbAsleep)
+    {
+        if (knob <= 1.0f)
+            return;
+        reverbAsleep = false;       // the springs were cleared when it went to sleep
+    }
+
+    reverb.run (x, n, knob);
+
+    if (knob <= 1.0f && reverb.silent())
+        restartTail();
 }
 
 void NamAmp::runVibrato (float* x, int n) noexcept
@@ -783,6 +814,7 @@ void NamAmp::processChunk (float* const* ch, int numCh, int n) noexcept
     for (int i = 0; i < n; ++i)
         x[i] = dcBlock.run (x[i], 0) * (outNow += outStep);
 
+    runReverb (x, n);
     runVibrato (x, n);
 
     for (int c = 1; c < numCh; ++c)

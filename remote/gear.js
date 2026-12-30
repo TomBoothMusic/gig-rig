@@ -903,8 +903,8 @@ const satBar = (key, block, o) =>
     return bar;
 };
 
-// The settings of the amp's own Vibrato: on the combo's face only, left off every other capture's.
-const VIB = ['vibrato', 'speed', 'intensity'];
+// The settings of the amp's own Reverb and Vibrato: on the combo's face only, left off every other capture's.
+const VIB = ['reverb', 'vibrato', 'speed', 'intensity'];
 const FACES =
 {
     // ---- the studio units
@@ -1150,7 +1150,9 @@ const FACES =
            // The amp's own Vibrato (Tom, 30 Dec 2026), the panel's last two knobs: Speed and Intensity, 1 to 10 as printed. The real
            // amp switches it from a footswitch, so the on switch here is ours (the switch job "Vibrato" does the same from the board).
            // Only this face has it: the other captures' amps never had this circuit (VIB below keeps it off their faces).
-           lay: [[K ('input', 'M', 'Volume'), K ('treble', 'M', 'Treble'), K ('bass', 'M', 'Bass'), K ('output', 'M', 'Master'),
+           // The amp's own Reverb (Tom, 30 Dec 2026) sits where the panel has it, between Bass and Speed: 1 to 10 as printed, 1 is off.
+           // Master is ours (the real amp has none) and stays where it was.
+           lay: [[K ('input', 'M', 'Volume'), K ('treble', 'M', 'Treble'), K ('bass', 'M', 'Bass'), K ('output', 'M', 'Master'), K ('reverb', 'M', 'Reverb'),
                   BOX ('vib', K ('vibrato', 'S', 'Vibrato', { w: 'bat', ends: ['Off', 'On'] }), K ('speed', 'M', 'Speed'), K ('intensity', 'M', 'Intensity'))]] },
     // The amp's captures drawn like the gear each was captured from (Tom, 27 Dec 2026). Which look a capture has comes from Tom's
     // file (a line "amp: words in its name = Name | small line | maker | look") or, failing that, a plain word in its name

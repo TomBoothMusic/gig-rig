@@ -219,6 +219,7 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Manual** | Where the flanger's sweep sits. |
 | **Rate**, **Wave** | A modulation's speed, and the tremolo's shape. |
 | **Vibrato**, **Speed**, **Intensity** (the amp's face, 30 Dec 2026) | The amp's own tremolo, named as the amp's panel names it: its on switch (ours: the real amp has a footswitch), how fast it pulses (1 to 10, about 3 to 11 times a second) and how deep (1 = none, 10 = nearly to silence). Only on a capture drawn as the combo. |
+| **Reverb** (the amp's face, 30 Dec 2026) | The amp's own spring reverb, numbered as the amp's panel numbers it: 1 is off, 2 to 4 is the modest setting, 10 is as much reverb as guitar. Only on a capture drawn as the combo. |
 | **Rate**, **Wave**, **Depth** (the tremolo pedal, 30 Dec 2026) | The pedal's own three knobs, 0 to 10: how fast, the pulse's shape (0 a triangle, 10 a square) and how deep. **Level** on the strip under it is ours: the real pedal is a little quieter than the guitar, and Level gives that back. |
 | **Mids Q** (Channel EQ, 29 Dec 2026) | One Q for both middle bands at once, LMF and HMF together. Was "Mid Q". |
 | **LM Gain**, **HM Gain** | The Channel EQ's low-mid and high-mid boost or cut (LMF and HMF are where they sit). |

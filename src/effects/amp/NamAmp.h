@@ -3,6 +3,7 @@
 #include "../Effect.h"
 #include "../Oversampler.h"
 #include "AmpVibrato.h"
+#include "AmpReverb.h"
 
 #include <array>
 #include <atomic>
@@ -42,6 +43,12 @@ namespace gigrig::fx
     setting and saved with presets and songs like Input and Output (not kept per capture: it is switched per song).
     Off, or Intensity at 1, is the amp as before, sample for sample.
 
+    Its Reverb (30 Dec 2026, Tom: the spring reverb on the amp's own face): the same combo's reverb, its send, its long
+    two-spring tank and its return with the Reverb pot, worked out from the drawing, the tank's data sheet and the
+    published model of a spring (AmpReverb.h), after the capture and before the Vibrato, as in the amp. Setting "reverb"
+    (1 to 10, as the panel), added after every older setting and saved with presets and songs. At 1, how it starts and how
+    every older file reads, it is the amp as before, sample for sample. With Reverb up the amp has a tail (hasTail).
+
     Loading happens on the message thread; the audio thread only swaps pointers. */
 class NamAmp final : public Effect
 {
@@ -53,6 +60,12 @@ public:
     int latencySamples() const noexcept override    { return latency; }
     double cpuBudgetPercent() const noexcept override { return 45.0; }
     int pieceSize() const noexcept override         { return 128; }
+    /** With its Reverb turned up the amp rings on like any reverb: a chain that is changed lets it ring out. */
+    bool hasTail() const noexcept override          { return pReverb >= 0 && getParam (pReverb) > 1.0f; }
+    /** But a stereo effect's side signal still ends here, Reverb or not: the amp bends the sound. */
+    SideRule sideRule() const noexcept override     { return SideRule::ends; }
+    /** Only the springs start afresh (Chain::resetEach): the model, its filters and the Vibrato carry on. */
+    void restartTail() noexcept override;
 
     std::vector<std::string> textKeys() const override { return { "model" }; }
     void setText (const std::string& key, const std::string& value) override;
@@ -97,6 +110,7 @@ private:
 
     void updateTone() noexcept;
     void runVibrato (float* x, int n) noexcept;
+    void runReverb (float* x, int n) noexcept;
 
     int pInput, pOutput, pBass = -1, pMiddle = -1, pTreble = -1, pPresence = -1;
     static constexpr int toneBands = 4;
@@ -134,6 +148,11 @@ private:
     double vibratoSleptSeconds = 1.0e6; // how long it has been so (the driver's cathode capacitor empties meanwhile)
     int vibratoEvery = 32, vibratoUntil = 0;    // the lamp and cell are worked once in this many samples...
     float vibratoLevel = 1.0f, vibratoAim = 1.0f, vibratoInc = 0.0f;   // ...and the level glides between
+
+    // The amp's Reverb (AmpReverb.h). Audio thread.
+    int pReverb = -1;
+    ampreverb::Reverb reverb;
+    bool reverbAsleep = true;           // at 1 and run down: nothing is worked on and no sample is touched
 };
 
 } // namespace gigrig::fx

@@ -770,6 +770,19 @@ rename or renumber. Effect `wavetrem` (`src/effects/wavetrem/`) is the three-kno
 loads, sound untouched). `tools/tremolo_to_vibrato.py` (list, `--go`, `--undo`) moves Tom's files and is **not run until Tom picks**. No maker's name
 or model number in their files. Ids: never rename, only add at the end.
 
+**The amp's Reverb, from the circuit** (30 Dec 2026, Tom: the spring reverb on the amp's face, the sound "bang on"; `docs/effects.md`, "The amp's
+Reverb, from the circuit"; **not heard by Tom until he says so**): the amp effect has `reverb` (1 to 10 as the panel, 1 = off, where it starts) after
+`intensity` (`src/effects/amp/AmpReverb.h`: the mid-1960s combo's send, driver, tank coil, return and Reverb pot from the factory drawing's parts; the
+long two-spring tank's data-sheet times, 33 and 41 ms, and decay; each spring the published all-pass-chain model, worked at about an eighth of the rate).
+**At 1 the amp is the amp as before, sample for sample, and the springs do no work** (a check). Added to the capture's output, before the Vibrato, so
+the tail pulses. The tank's output level (`tankFullVolts`), its decay inside the published range and the springs' 4.3 kHz top are ours and say so at
+the file's top; **the checks hold the send and return to the circuit's true answer and the tank to the data sheet: change a part, the checks' sums
+move with it.** Above 1 the amp is an effect with a tail (`hasTail`), and **`Effect::restartTail`** (new: an effect with a tail AND something that must
+not restart clears only its tail there; `Chain::resetEach` calls it) clears only the springs, never the amp model. Saved with presets and songs, not
+kept per capture. Only the combo's face shows it (`VIB` in `remote/gear.js`: a new amp face must leave it out too); **no knob on an amp that never had
+this reverb**. No switch job. `tools/spring_to_amp_reverb.py` (list, `--go`, `--undo`) moves a `spring` straight after a combo capture into it and is
+**not run until Tom picks**; `spring` itself is untouched and still offered. No maker's name or model number in its files. Id: never rename.
+
 **The green overdrive's tone stage, from the circuit** (30 Dec 2026; `docs/effects.md`, the section of that name; **not heard by Tom until he says
 so**): `ts` has a switch `circuit` (on screen Circuit, on the strip), added after `low`: on, the tone stage is the pedal's own (1k and 0.22 uF, the
 20k Tone pot between the amplifier's inputs with 220 ohms and 0.22 uF on its wiper, 1 uF into the Level pot; one `circuit::Net` at the inner rate,

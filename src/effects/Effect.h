@@ -119,6 +119,10 @@ public:
         reverb's tail. When the chain is changed (another song, another preset) the chain lets
         such an effect ring out instead of cutting it off. See Chain::process. */
     virtual bool hasTail() const noexcept                   { return false; }
+    /** Audio thread: start only the tail afresh (Chain::resetEach with `tails`: a chain coming back after it was held
+        silent must not play out what it rang with before). For a delay or a reverb that is the whole effect, so this
+        is reset(); the amp, whose Reverb is one part of it, clears its springs and nothing else (30 Dec 2026). */
+    virtual void restartTail() noexcept                     { reset(); }
 
     /** Split and Join (27 Dec 2026, Tom's DI and amp blend; docs/effects.md, "Split and Join"). Three blocks mark two
         sides inside a chain: `split` starts the DI side, `splitamp` starts the amp side (fed what reached the split),

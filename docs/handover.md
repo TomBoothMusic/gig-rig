@@ -525,6 +525,10 @@ gear each needs. **New this week, none tried:** `board-look`, `fx-bank-2`, `rec-
 
 **Things on the W1 a later chat must know** (section 6b for the routine):
 
+- **The amp's Reverb** (30 Dec 2026; `docs/effects.md`, "The amp's Reverb, from the circuit"): built, **not heard by Tom**. His listening clips are in
+  the project files, `amp-reverb-30-dec/`. `tools/spring_to_amp_reverb.py` (list, `--go`, `--undo`) is **not run and waits for his pick**. The one figure
+  to move if every number sounds too wet or too dry is `tankFullVolts` in `src/effects/amp/AmpReverb.h`. The app's own self-test has not run with it
+  (only the plain-C++ effect checks): CI must. The demo's data has not been topped up with the amp's `reverb` setting. No switch job for it yet.
 - **The amp's Vibrato and the tremolo pedal** (30 Dec 2026; `docs/effects.md`, the three sections of that day): built, **not heard by Tom**. His
   listening clips are in the project files, `tremolo-30-dec/`. `tools/tremolo_to_vibrato.py` (list, `--go`, `--undo`) is **not run and waits for his
   pick**; most of his electric presets have the tremolo slower (2.4 to 2.95 a second) than the amp's circuit can go (3.1 at Speed 1), which the list
