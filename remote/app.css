@@ -3640,3 +3640,78 @@ div.gx-tbtog span:first-child { display: none; }
 .gf-compact.f-bd .gf-deck .gf-row, .gf-compact.f-trem .gf-deck .gf-row { align-items: flex-start; }
 .gf-compact.f-bd .gl-low { margin-top: 58px; } .gf-compact.f-trem .gl-low { margin-top: 52px; }
 @container (max-width: 399.9px) { .gf-compact.f-bd .gl-low { margin-top: 13cqi; } .gf-compact.f-trem .gl-low { margin-top: 12cqi; } }
+/* ---- The de-esser module (30 Dec 2026), drawn from the original's photo: a tall black brushed panel 38 by 133 mm, every size
+   below in millimetres of it (--u), so it keeps the real panel's shape and fits the board's screen. ---- */
+.gf-module { background: none; }
+.gf-module .gf-foot { margin-top: 6px; }
+.f-dess { --u: clamp(3.3px, calc((100vh - 190px) / 133), 6.2px); --ink: #dedbd2; --ink2: #b9b6ad; }
+.f-dess > .gf-rows { position: relative; width: calc(38 * var(--u)); height: calc(133 * var(--u)); margin: 0 auto; gap: 0; justify-content: flex-start;
+    border-radius: calc(.6 * var(--u)); overflow: hidden;
+    background: repeating-linear-gradient(90deg, #0b0b0c 0 1px, #151517 1px 2px, #0e0e10 2px 4px), #0d0d0f;
+    box-shadow: inset 0 0 0 1px #2a2a2c, inset 0 1px 0 #ffffff1c, 0 4px 10px #000a; font-weight: 700; }
+.f-dess > .gf-rows > .gf-row { width: 100%; gap: 0; flex-wrap: nowrap; align-items: stretch; }
+.f-dess .gk-cap, .f-dess .gx-dsled span, .f-dess .gled-up span { color: var(--ink); font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 800; letter-spacing: 0; }
+
+/* the head: the maker's mark (Tom's own file), the slotted screw, the model */
+.f-dess .gx-dstop { position: relative; width: 100%; height: calc(10 * var(--u)); }
+.gx-dsmk { position: absolute; left: calc(3.2 * var(--u)); top: calc(3 * var(--u)); height: calc(5.6 * var(--u)); font-size: calc(5.4 * var(--u)); line-height: 1; color: #bdb59f; font-weight: 800; letter-spacing: -.04em; }
+.gx-dsmk svg, .gx-dsmk img { height: 100%; width: auto; display: block; }
+.gx-dsscrew { position: absolute; left: 50%; top: calc(.5 * var(--u)); width: calc(6.8 * var(--u)); height: calc(6.8 * var(--u)); margin-left: calc(-3.4 * var(--u)); border-radius: 50%;
+    background: linear-gradient(135deg, transparent 44%, #000 44% 56%, transparent 56%), radial-gradient(circle at 40% 35%, #3a3a3a, #121212 70%); box-shadow: 0 0 0 1px #000, inset 0 1px 1px #fff2; }
+.f-dess .gx-dstop b { position: absolute; right: calc(3 * var(--u)); top: calc(3.4 * var(--u)); font-size: calc(5 * var(--u)); line-height: 1; color: var(--ink); font-weight: 800; }
+
+/* the lamps: numbers, red lamps, the words standing letter over letter */
+.f-dess .gf-side { flex: 0 0 auto; margin-left: calc(.6 * var(--u)); margin-top: calc(-.6 * var(--u)); }
+.gled-up { display: flex; gap: calc(.9 * var(--u)); padding: 0; background: none; box-shadow: none; border-radius: 0; }
+.gled-up .gled-col { display: flex; flex-direction: column; gap: 0; }
+.gled-up .gled-one { flex-direction: row; justify-content: flex-end; gap: calc(1 * var(--u)); height: calc(4.6 * var(--u)); }
+.gled-up .gled-one span { font-size: calc(2.3 * var(--u)); min-width: calc(3 * var(--u)); text-align: right; color: var(--ink); }
+.gled-up .gled-one i, .gled-up .gled-one i.hot { width: calc(3.2 * var(--u)); height: calc(3.2 * var(--u)); border-radius: 50%;
+    background: radial-gradient(circle at 42% 35%, #7a1f1a, #3a0806 60%, #200302); box-shadow: 0 0 0 calc(.35 * var(--u)) #000, inset 0 0 1px #000; }
+.gled-up .gled-one i.lit, .gled-up .gled-one i.hot.lit { background: radial-gradient(circle at 42% 35%, #fff0ea, #ff3b2b 40%, #b0130a); box-shadow: 0 0 0 calc(.35 * var(--u)) #000, 0 0 calc(2.4 * var(--u)) #ff2a1ccc; }
+.gled-up.dark .gled-one i { opacity: 1; }
+.gled-vcap { display: flex; flex-direction: column; align-items: center; padding-top: calc(.2 * var(--u)); }
+.gled-vcap span { font-size: calc(2.9 * var(--u)); line-height: calc(2.62 * var(--u)); color: var(--ink); font-weight: 800; }
+.gled-vcap span.db { margin-top: calc(.4 * var(--u)); text-transform: none; }
+
+/* the IN and MODE push buttons and their lamps */
+.f-dess .gl-col { align-items: center; justify-content: flex-start; flex: 1 1 auto; padding-right: calc(3 * var(--u)); }
+.f-dess .gx-dsbtn { display: flex; flex-direction: column; align-items: center; gap: calc(1.2 * var(--u)); }
+.f-dess .gx-dsbtn .gk-cap { font-size: calc(3.1 * var(--u)); margin-top: calc(7 * var(--u)); }
+.gx-dspush { width: calc(6.8 * var(--u)); height: calc(6.8 * var(--u)); padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+    background: radial-gradient(circle at 50% 30%, #4a4a4a, #161616 55%, #050505); box-shadow: 0 0 0 calc(.5 * var(--u)) #000, 0 calc(.6 * var(--u)) calc(1 * var(--u)) #000c, inset 0 1px 1px #fff4; }
+.gx-dspush.in { background: radial-gradient(circle at 50% 38%, #3a3a3a, #121212 55%, #040404); box-shadow: 0 0 0 calc(.5 * var(--u)) #000, inset 0 1px 3px #000c; transform: translateY(1px); }
+.gx-dsled { display: flex; align-items: center; gap: calc(1.6 * var(--u)); }
+.gx-dsled span { font-size: calc(3 * var(--u)); line-height: 1.05; text-align: center; max-width: calc(9 * var(--u)); white-space: normal; }
+.gx-dsled i { width: calc(3.2 * var(--u)); height: calc(3.2 * var(--u)); border-radius: 50%; flex: none;
+    background: radial-gradient(circle at 42% 35%, #7a1f1a, #3a0806 60%, #200302); box-shadow: 0 0 0 calc(.35 * var(--u)) #000; }
+.gx-dsled i.lit { background: radial-gradient(circle at 42% 35%, #fff0ea, #ff3b2b 40%, #b0130a); box-shadow: 0 0 0 calc(.35 * var(--u)) #000, 0 0 calc(2.4 * var(--u)) #ff2a1ccc; }
+.f-dess .gl-col > .gx-dsbtn:first-child { margin-top: calc(-.6 * var(--u)); }
+.f-dess .gl-col > .gx-dsbtn:first-child .gx-dsled { margin-top: calc(.4 * var(--u)); }
+
+/* the two knobs: caption under, the panel's own scale */
+.f-dess > .gf-rows > .gf-row:nth-child(3), .f-dess > .gf-rows > .gf-row:nth-child(4) { justify-content: center; height: calc(24 * var(--u)); margin-top: calc(.5 * var(--u)); }
+.f-dess > .gf-rows > .gf-row:nth-child(2) { height: calc(46 * var(--u)); }
+.f-dess .gk { gap: 0; }
+.f-dess .gk .gk-cap { order: 3; font-size: calc(3.3 * var(--u)); margin-top: calc(-.6 * var(--u)); }
+.f-dess .gk .gk-val { display: none; }      /* the panel prints no figure: its marks are the scale */
+.f-dess .gk-dial, .f-dess .gk-size-L .gk-dial { --d: calc(22 * var(--u)); margin: 0; }
+.f-dess .gk-mark { fill: var(--ink); font-weight: 800; }
+.f-dess .gk-tick { stroke: var(--ink); }
+.f-dess .gk-turn { inset: 20%; }
+.gk-dsyellow { background: repeating-conic-gradient(#0c0c0c 0 6deg, #222 6deg 12deg); box-shadow: 0 3px 6px #000c, 0 0 0 1px #000; }
+.gk-dsyellow::before { inset: 9%; background: radial-gradient(circle at 42% 32%, #fbf8a8, #e8e33a 45%, #c8c21c); box-shadow: 0 0 0 1px #0006; }
+.gk-dsyellow::after { top: 4%; height: 40%; width: 3px; margin-left: -1.5px; background: #111; }
+.gk-dsblack { background: repeating-conic-gradient(#0a0a0a 0 6deg, #1f1f1f 6deg 12deg); box-shadow: 0 3px 6px #000c, 0 0 0 1px #000; }
+.gk-dsblack::before { inset: 10%; background: radial-gradient(circle at 42% 32%, #3d3d3d, #141414 70%); }
+.gk-dsblack::after { top: 2%; height: 46%; width: 3px; margin-left: -1.5px; background: #f2f2f2; }
+/* the grey NORM wedge on the panel beside the RANGE knob, at its own mark */
+.f-dess .gx-norm .gk-dial::before { content: ""; position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 0;
+    border-left: calc(2.2 * var(--u)) solid transparent; border-right: calc(2.2 * var(--u)) solid transparent; border-bottom: calc(4.6 * var(--u)) solid #9a9a98;
+    transform: rotate(-54deg) translate(-50%, calc(-9.6 * var(--u))); transform-origin: 0 0; }
+
+/* its foot: DE- and ESSER either side of the handle */
+.f-dess .gx-dsfoot { position: absolute; left: 0; right: 0; bottom: 0; height: calc(22 * var(--u)); display: flex; align-items: flex-start; justify-content: space-between; padding: calc(2.5 * var(--u)) calc(2.5 * var(--u)) 0; }
+.f-dess .gx-dsfoot span { font-size: calc(4.3 * var(--u)); color: var(--ink); font-weight: 800; letter-spacing: .01em; }
+.f-dess .gx-dsfoot i { position: absolute; left: 50%; bottom: calc(-1 * var(--u)); width: calc(5.4 * var(--u)); height: calc(18 * var(--u)); margin-left: calc(-2.7 * var(--u)); border-radius: calc(1.2 * var(--u)) calc(1.2 * var(--u)) calc(2.6 * var(--u)) calc(2.6 * var(--u));
+    background: repeating-linear-gradient(180deg, #1c1c1c 0 2px, #050505 2px 4px), #111; box-shadow: 0 0 0 1px #000, inset 1px 0 0 #ffffff22, 0 2px 4px #000; }

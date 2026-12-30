@@ -109,6 +109,16 @@ printed only. The maker's logo is drawn from Tom's own folder (`docs/remote.md`,
 | **Out** (strip) | Ours: an output trim. |
 | **Curve**, **Console**, **Program** | The three kinds of EQ a channel's EQ place can hold (`docs/mixer.md`, "Three kinds of channel EQ"). |
 
+**The de-esser** (30 Dec 2026, the classic studio module, from its manual; `docs/effects.md`, "The de-esser, from the manual"):
+
+| On the face | Means |
+| --- | --- |
+| **GAIN REDUCTION dB** | The ten red lamps down the left: how far it is turning the voice down right now (1, 2, 3, 4, 6, 8, 10, 12, 15, 20 dB). They flash with each s. |
+| **IN** | The round button and its red lamp: the de-esser in (lamp lit) or out. |
+| **MODE** | The round button: out is Normal (the whole voice is turned down on an s, the one for voices); in, its lamp **HF ONLY** lit, only the highs over Frequency are turned down. |
+| **FREQUENCY** | The yellow knob, 800Hz to 8KHz: where the highs it listens to (and, in HF ONLY, turns down) begin. 2.5K at twelve o'clock is the manual's start for a voice. |
+| **RANGE** | The black knob, 0dB to 20dB: the most it will turn down. **NORM** (5 dB) is the manual's starting point; it has no threshold, so Range is also how readily it acts. |
+
 **The source enhancer** (28 Dec 2026, from the unit's manual; `docs/effects.md`, "The source enhancer, from the manual"):
 
 | On the face | Means |

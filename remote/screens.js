@@ -304,6 +304,7 @@ const icons = {
     limiter:  '<path d="M3 21l9-12h9"/><path d="M3 21h18" opacity=".4"/>',
     notch:    '<path d="M2 8h7l3 10 3-10h7"/>',
     enhancer: '<path d="M12 2v6M12 16v6M2 12h6M16 12h6M5 5l4 4M15 15l4 4M19 5l-4 4M9 15l-4 4"/>',
+    deesser: '<path d="M16 6.5c-1-1.6-2.6-2.5-4.4-2.5-2.5 0-4.1 1.5-4.1 3.4 0 4.4 9 2.8 9 7.9 0 2-1.8 3.7-4.6 3.7-2.1 0-3.9-1-4.9-2.7"/><path d="M3 21L21 3"/>',
     warmth:   '<path d="M8 21V8a4 4 0 0 1 8 0v13M6 21h12M10 12h4M10 16h4"/>',
     tape:     '<circle cx="7" cy="12" r="4"/><circle cx="17" cy="12" r="4"/><path d="M7 16h10"/>',
     sat:      '<path d="M2 12c3 0 4-7 6-7s2 14 4 14 3-14 5-14 2 7 5 7"/>',
@@ -315,7 +316,7 @@ const icons = {
     block:    '<rect x="4" y="6" width="16" height="12" rx="2"/>',
 };
 
-const typeIcon = { gate: 'gate', enhancer: 'enhancer', warmth: 'warmth', mixeq: 'eq', peq: 'eq', eq: 'eq', consoleeq: 'eq', programeq: 'eq', mixcomp: 'comp', comp: 'comp', la2a: 'comp', buscomp: 'comp',
+const typeIcon = { gate: 'gate', enhancer: 'enhancer', deesser: 'deesser', warmth: 'warmth', mixeq: 'eq', peq: 'eq', eq: 'eq', consoleeq: 'eq', programeq: 'eq', mixcomp: 'comp', comp: 'comp', la2a: 'comp', buscomp: 'comp',
                    limiter: 'limiter', notches: 'notch', tape: 'tape', sat: 'sat', linedelay: 'delay', digitaldelay: 'delay', tapedelay: 'delay', analogdelay: 'delay',
                    plate: 'reverb', room: 'reverb', spring: 'reverb', hall: 'reverb', studiodelay: 'delay', classicverb: 'reverb', dyndelay: 'delay', tapeecho: 'delay', delayproc: 'delay', drumecho: 'delay', tubedelay: 'delay', chorus: 'chorus', spatialchorus: 'chorus', deluxedelay: 'delay' };
 
@@ -1170,7 +1171,13 @@ function channelItems (c)
         rta: { where: 'ch', i: c }, name: ch.name,
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'ch', i: c, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('chp' + c + '.' + i + id, { op: 'mix.param', where: 'ch', i: c, slot: i, id, value }),
-    }, ch.strip[i].type === 'mixcomp' ? () => compKeyRow (c) : undefined))), [
+    }, ch.strip[i].type === 'mixcomp' ? () => compKeyRow (c) : undefined))),
+    // The de-esser (30 Dec 2026): after every block of the strip, whatever their order, so its page comes after theirs. Slot 9.
+    ch.deEsser ? [blockItem ('ch' + c + '.9', ch.deEsser, {
+        name: ch.name,
+        setOn: (on) => GR.send ({ op: 'mix.param', where: 'ch', i: c, slot: 9, id: 'on', value: on }, true),
+        setParam: (id, value) => GR.sendValue ('chp' + c + '.9' + id, { op: 'mix.param', where: 'ch', i: c, slot: 9, id, value }),
+    })] : [], [
         // An in-ear channel has one send: its fader, into that singer's in-ears, before any main fader.
         ch.iem ? { ico: 'sends', label: 'IEM', title: iemName (ch) + ' (pre-fader)', build: () => [
             h ('p', { class: 'note iem', text: ch.iemLive ? 'Not in the main mix.' : ((GR.state.mixer.outputs[ch.iem] || {}).inEars || (GR.state.mixer.outputs[ch.iem] || {}).hasEars) ? 'Silent: the voice it copies is off.' : 'Silent: that monitor is set to a wedge.' }),

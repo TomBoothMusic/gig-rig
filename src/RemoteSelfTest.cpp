@@ -622,6 +622,23 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
             check (program && refused && back, "remote: the program EQ takes the place the same way, a kind that does not exist and a setting sent straight to a held EQ are refused, and each kind keeps its settings while another is in the place");
         }
 
+        // The de-esser (30 Dec 2026): every channel's state has it apart from the seven blocks ("deEsser"), off at its starting
+        // settings; the page sets it as slot stripDeEsser (mix.param), and the live news has how far each channel's is turning down ("dess").
+        {
+            const auto before = mixer.setup();
+            const auto shown = [&] { return api.state()["mixer"]["channels"][3]["deEsser"]; };
+            const juce::String slot (stripDeEsser);
+            const bool starts = shown()["type"].toString() == "deesser" && ! (bool) shown()["on"] && std::abs ((double) shown()["v"]["range"] - 5.0) < 0.01
+                                && api.state()["mixer"]["channels"][3]["strip"].size() == numStripBlocks;
+            const bool set = fine (cmd ("{\"op\":\"mix.param\",\"where\":\"ch\",\"i\":3,\"slot\":" + slot + ",\"id\":\"range\",\"value\":8}"))
+                             && fine (cmd ("{\"op\":\"mix.param\",\"where\":\"ch\",\"i\":3,\"slot\":" + slot + ",\"id\":\"on\",\"value\":true}"))
+                             && mixer.setup().channel[3].strip.slots[(size_t) stripDeEsser].on && (bool) shown()["on"]
+                             && std::abs (mixer.setup().channel[3].strip.slots[(size_t) stripDeEsser].param ("range", 0.0f) - 8.0f) < 0.01f;
+            mixer.setAll (before);
+            check (starts && set, "remote: each channel's de-esser is in the state apart from the seven blocks, off at Range 5; the page switches it on and sets it (mix.param, slot "
+                                      + slot + ")");
+        }
+
         // The strip's own colour (Tom, 23 Dec 2026): one of the colour words, "" for its sound's colour; looks only.
         {
             const auto before = mixer.setup();
@@ -796,11 +813,11 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
         {
             const auto lm = api.live()["mix"];
             bool shape = lm["gr"].size() == numMixChannels && lm["grb"].size() == numMixChannels && lm["ogr"].size() == numMixOutputs
-                         && lm["lamp"].size() == numMixChannels;
+                         && lm["lamp"].size() == numMixChannels && lm["dess"].size() == numMixChannels;
 
             for (int c = 0; shape && c < numMixChannels; ++c)
             {
-                shape = lm["grb"][c].size() == 3 && (double) lm["gr"][c] <= 0.0 && ((int) lm["lamp"][c] == 0 || (int) lm["lamp"][c] == 1);
+                shape = lm["grb"][c].size() == 3 && (double) lm["gr"][c] <= 0.0 && ((int) lm["lamp"][c] == 0 || (int) lm["lamp"][c] == 1) && (double) lm["dess"][c] <= 0.0;
                 for (int k = 0; shape && k < 3; ++k)
                     shape = (double) lm["grb"][c][k] <= 0.0;
             }
@@ -809,7 +826,7 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                 shape = lm["ogr"][o].size() == 2 && (double) lm["ogr"][o][0] <= 0.0 && (double) lm["ogr"][o][1] <= 0.0
                           && lm["olim"].size() == numMixOutputs && (double) lm["olim"][o] <= 0.0;
 
-            check (shape, "remote: the live news carries each channel's compressors (\"gr\" together, \"grb\" one figure each) and each output's two (\"ogr\") and its limiter (\"olim\"), all as dB at or below zero, which is how the page's meters read them, and each channel's source enhancer lamp (\"lamp\", 1 or 0)");
+            check (shape, "remote: the live news carries each channel's compressors (\"gr\" together, \"grb\" one figure each) and each output's two (\"ogr\") and its limiter (\"olim\"), all as dB at or below zero, which is how the page's meters read them, each channel's source enhancer lamp (\"lamp\", 1 or 0) and how far its de-esser is turning down (\"dess\", 30 Dec 2026)");
         }
         cmd ("{\"op\":\"mix.on\",\"on\":false}");
         check (nowOn && ! mixer.isOn(), "remote: the page switches the mixer on and off, and the meters come only while it is on");

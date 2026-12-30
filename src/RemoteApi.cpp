@@ -856,6 +856,15 @@ juce::var RemoteApi::mixerJson()
             }
             o->setProperty ("strip", chainJson (shown));
             o->setProperty ("eq", eqKindWords[juce::jlimit (0, numEqKinds - 1, ch.eqKind)]);
+            // The de-esser (30 Dec 2026): a block of its own after the strip, never in the order; set with mix.param slot 9.
+            if ((int) ch.strip.slots.size() > stripDeEsser)
+            {
+                fx::ChainModel one;
+                one.slots.push_back (ch.strip.slots[(size_t) stripDeEsser]);
+                const auto list = chainJson (one);
+                if (list.isArray() && list.size() == 1)
+                    o->setProperty ("deEsser", list[0]);
+            }
         }
         {
             // The order the sound meets the strip's blocks (Rearrange, 3 Dec 2026): places in "strip", first to last.
@@ -2238,7 +2247,7 @@ juce::var RemoteApi::live()
     if (mixer.isOn())
     {
         auto* mo = obj();
-        juce::Array<juce::var> ch, gr, grb, ogr, olim, out, fxp, act;
+        juce::Array<juce::var> ch, gr, grb, ogr, olim, out, fxp, act, dess;
 
         for (int c = 0; c < numMixChannels; ++c)
         {
@@ -2251,6 +2260,7 @@ juce::var RemoteApi::live()
                 own.add (tidy (0.0 - (double) mixer.channelBlockDb (c, k)));
             grb.add (own);
             act.add (mixer.channelBlockLamp (c, stripEnhancer) ? 1 : 0);      // the source enhancer's Active lamp (28 Dec 2026)
+            dess.add (tidy (0.0 - (double) mixer.channelDeEssDb (c)));            // each channel's de-esser, 0 or below (30 Dec 2026)
         }
 
         for (int o = 0; o < numMixOutputs; ++o)
@@ -2273,6 +2283,7 @@ juce::var RemoteApi::live()
         mo->setProperty ("ch", ch);
         mo->setProperty ("gr", gr);
         mo->setProperty ("grb", grb);
+        mo->setProperty ("dess", dess);
         mo->setProperty ("lamp", act);
         mo->setProperty ("ogr", ogr);
         mo->setProperty ("olim", olim);
@@ -4532,7 +4543,7 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         if (where == "ch" && i >= 0 && i < numMixChannels)
         {
             auto ch = now.channel[(size_t) i];
-            if (slot >= numStripBlocks)
+            if (slot >= numStripBlocks && slot != stripDeEsser)
                 return "That effect is not there any more.";
             // The EQ's place: its switch is the place's own; every other setting is the equaliser's that is in use (28 Dec 2026).
             const int held = slot == stripEq && id != "on" ? eqSlotFor (ch.eqKind) : slot;

@@ -779,6 +779,20 @@ p.foot(70, 102, 14)
 rocker("circuitwah", "Wah (circuit): the same black rocker and ridged tread, a chrome strip at the toe", 0x1b1b1d, tread=0x242426)
 PICTURES[-1].rect(13, 19, 70, 5, 2, 0xb9bdc2)
 
+p = picture("deesser", 56, 150, "De-esser: a tall black module, a column of red lamps, a yellow knob over a black one")
+p.rect(0, 0, 56, 150, 3, OUTLINE)
+p.rect(2, 2, 52, 146, 2, 0x121214)
+p.circle(28, 8, 4, 0x2a2a2c)
+for i in range(10):
+    p.circle(13, 20 + i * 7, 2.2, 0x4a0d0a)
+    if i < 4:
+        p.circle(13, 20 + i * 7, 2.2, RED_LAMP, when=LIT)
+p.circle(40, 24, 5, 0x2a2a2c)
+p.lamp(44, 36, 2.2)
+p.circle(40, 54, 5, 0x2a2a2c)
+p.knob(28, 96, 11, 0xe9e04a, 0, pointer=0x111111)
+p.knob(28, 124, 10, BLACK, 0, pointer=0xf2f2f2)
+p.rect(25, 136, 6, 12, 2, 0x1c1c1c)
 compact("wavetrem", "Tremolo pedal (circuit): the same teal compact pedal, three cream knobs", 0x1f9e90, [-30, 0, 40], cap=0xe9dfbf, skirt=0x111111)
 compact("bluescircuit", "Blue overdrive (circuit): the same blue compact pedal, three cream knobs", 0x2f6fd0, [-75, 0, 0], cap=0xe9dfbf, skirt=0x111111)
 

@@ -629,6 +629,13 @@ number in its files. Ids: never rename, only add at the end.
 **Active** lamp lit by the detector (`Effect::hasLamp`/`lampLit`, live `mix.lamp` and `fxl`). Its old listening filter is `listen` (SC Filter, ours, off).
 The curve under Threshold is still ours (nothing published). Ids never rename, only add at the end.
 
+**The de-esser, from the manual** (30 Dec 2026, Tom: bright vocals, slightly less essing; `docs/effects.md`, "The de-esser, from the manual"; `docs/mixer.md`,
+"The de-esser"; **not heard by Tom until he says so**): effect `deesser` (`src/effects/deesser/`), the classic studio de-esser module: no threshold, the highs over
+Frequency compared with the whole voice in dB, turned down up to Range, Normal or HF Only, release 925 dB a second from a 4.7 ms power detector; the law and the
+-64 dBFS floor are ours. **Range 0 is a wire, sample for sample.** On every mixer channel as strip slot `stripDeEsser` (9), **off to start, always run last in the
+strip whatever the order, and off it changes no sample** (checks, part `mixer`); live `mix.dess` lights the face's ten red lamps (`ladder` with `upright`, face kind
+`module` in `remote/gear.js`). No maker's name or model number in its files. Ids `frequency`, `range`, `mode`: never rename.
+
 **Dynamic EQ, the hall reverb and the studio delay** (18 Dec 2026, Tom's wanted-later list; **not heard by Tom until he says so**; `docs/mixer.md`,
 "Dynamic EQ" and "The fuller reverb and delay"; `docs/effects.md`, "The hall reverb and the studio delay"): each bell of `mixeq` has `bNthr`, `bNrng`,
 `bNatk`, `bNrel`, `bNrat` (Tom: per band, inside the one EQ). **Range 0 is the plain bell, sample for sample, and is where every band starts and every
