@@ -24,8 +24,11 @@ CircuitWah::CircuitWah()
 double CircuitWah::evenDb (int model) noexcept
 {
     // Measured on Tom's own take (the electric of the 30 Dec listening page) with the foot sweeping heel to toe and back
-    // every 4 seconds: the real pedal comes out this much louder than it goes in (6.9 dB Classic, 5.7 dB Sixties).
-    return model == 0 ? -6.9 : -5.7;
+    // every 4 seconds: the real pedal comes out 6.9 dB (Classic) and 5.7 dB (Sixties) above what goes in by plain level.
+    // Taking all of that off left the wah sounding quieter than the dry guitar to Tom (30 Dec 2026), because it takes the
+    // lows away: these figures match it by how loud it SOUNDS instead (time-varying Zwicker loudness, ISO 532-1, against the
+    // dry take; the rocked foot and a parked foot agree within half a dB). By plain level Level 0 is about 4 dB over dry.
+    return model == 0 ? -2.6 : -1.7;
 }
 
 circuitwah::Parts CircuitWah::partsFor (int model, double qKilohms, double rangeNanofarads) noexcept

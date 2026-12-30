@@ -736,7 +736,7 @@ drive whichever wah a chain has (`EffectsRack::expressionSlot`, `sweepWah`). `q`
 and start at the pedal's parts; `heelstop`, `toestop`, `gear` (Tom moved his real one's rack along the pot), `taper` are the foot's road to the
 pot; `glide`, `level`. **A quiet sound follows the circuit's true analog answer within 0.3 dB at 96 and 48 kHz, and the Classic's sweep and gains
 sit inside the manual's figures** (checks: change a part, the checks' sums move with it). The coil's loss (40 ohms) and the pot's law are ours and
-say so at the top of `WahCircuit.h`. **Tom picked Sixties (30 Dec 2026): it is where `model` starts, and Level 0 is as loud as the pedal switched off (`CircuitWah::evenDb`, measured per model on his take, the real pedal's +6 to +7 dB taken off; the checks that hold the circuit's volts set Level to minus it; a check on his take). `wah` is retired (off the Add list, still loads; the switch job "wah" drives either).** No maker's name or model number in its
+say so at the top of `WahCircuit.h`. **Tom picked Sixties (30 Dec 2026): it is where `model` starts, and Level 0 is as loud as the pedal switched off (`CircuitWah::evenDb`, matched per model on his take by how loud it sounds (Zwicker loudness; a plain level match sounded quiet to Tom); the checks that hold the circuit's volts set Level to minus it; a check on his take). `wah` is retired (off the Add list, still loads; the switch job "wah" drives either).** No maker's name or model number in its
 files: real names come only from Tom's `Gear names.txt`. Ids: never rename.
 
 **The gold overdrive, from the circuit** (29 Dec 2026, Tom: the first copy never sounded right to him; `docs/effects.md`, "The gold overdrive,

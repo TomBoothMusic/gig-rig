@@ -293,8 +293,9 @@ void circuitWahChecks (const Check& check)
                 fx.process (one, 1, (int) std::min<size_t> (64, y.size() - at));
             }
             const double db = 20.0 * std::log10 (rms (y, from) / rms (dry, from));
-            check (std::abs (db) < 2.0, std::string ("circuitwah: ") + modelNames[model] + " at Level 0, swept on Tom's own guitar, comes out "
-                                        + num (db) + " dB against the pedal switched off (the real pedal's own lift taken off)");
+            // Matched by how loud it sounds (evenDb), which by plain level is about 4 dB over dry.
+            check (db > 2.5 && db < 6.0, std::string ("circuitwah: ") + modelNames[model] + " at Level 0, swept on Tom's own guitar, comes out "
+                                        + num (db) + " dB by plain level against the pedal switched off (2.5 to 6: as loud to the ear)");
         }
     }
 }

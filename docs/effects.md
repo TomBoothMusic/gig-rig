@@ -2519,7 +2519,9 @@ Tom listened to the second listening page (fuzz, green overdrive, wah) and picke
 - **The circuit wah, Sixties** (`circuitwah`, `model` 1). It now starts on Sixties, and **Level 0 is as loud as the wah switched off**
   (Tom: no jump in level when it comes in, since the toe switch brings it in): `CircuitWah::evenDb` takes off the real pedal's own lift,
   measured on his take with the foot sweeping heel to toe and back every four seconds (6.9 dB for Classic, 5.7 dB for Sixties). Level
-  still moves it up or down from there. **`wah` is retired** (still loads). The script makes every first wah a Sixties wah at its own
+  still moves it up or down from there. **Second try, the same night:** with the whole lift taken off, Tom heard the wah as quieter than
+  the dry guitar (it takes the lows away). A hearing model (time-varying Zwicker loudness, ISO 532-1) agreed, about 4 dB short, so
+  `evenDb` now matches by how loud it sounds: -2.6 dB Classic, -1.7 dB Sixties (by plain level about 4 dB over dry). **`wah` is retired** (still loads). The script makes every first wah a Sixties wah at its own
   settings: the first wah's heel, toe, Q and depth do not mean the same things. A song's switch job `chain 2 / wah` (at the end of
   its line) drives whichever wah the chain has and is left alone.
 - **The green overdrive's circuit tone stage**: the starter presets have `circuit=1` with every knob kept, and the script does the same to
