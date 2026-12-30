@@ -1301,6 +1301,8 @@ GR.makeDemoRig = (data) =>
         });
     };
 
+    /** A channel's de-esser (30 Dec 2026); demo data captured before it has none, so one is made, off, at its starting settings. */
+    const deEsserOf = (ch) => ch.deEsser || (ch.deEsser = { type: 'deesser', on: false, v: { frequency: 2500, range: 5, mode: 0 } });
     const blocksAt = (c) =>
     {
         const m = st().mixer;
@@ -2379,7 +2381,10 @@ GR.makeDemoRig = (data) =>
                 m.venueChanged = true;
                 return ok();
             }
-            case 'mix.param':           return setBlock ((blocksAt (c) || [])[c.slot], c.id, c.value);
+            case 'mix.param':
+                // A channel's de-esser (30 Dec 2026) is slot 9, a block of its own after the strip.
+                if (c.where === 'ch' && c.slot === 9 && st().mixer.channels[c.i]) return setBlock (deEsserOf (st().mixer.channels[c.i]), c.id, c.value);
+                return setBlock ((blocksAt (c) || [])[c.slot], c.id, c.value);
             case 'mix.rta':
                 commands--;
                 if (c.where === 'off') { looking = null; return ok(); }

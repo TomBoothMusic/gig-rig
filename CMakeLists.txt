@@ -310,6 +310,7 @@ target_sources(GigRig PRIVATE
     src/effects/split/SplitChecks.cpp
     src/effects/la2a/OptoComp.cpp
     src/effects/enhancer/SourceEnhancer.cpp
+    src/effects/deesser/DeEsser.cpp
     src/effects/warmth/Warmth.cpp
     src/effects/tape/TapeMachine.cpp
     src/effects/sat/Saturator.cpp

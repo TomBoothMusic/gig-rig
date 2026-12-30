@@ -122,7 +122,12 @@ constexpr int stripGate = 0, stripEnhancer = 1, stripWarmth = 2, stripEq = 3, st
     was left. MixChannelSetup::eqKind says which of the three the sound goes through; it runs at the EQ's place in the
     order and obeys the EQ place's own on/off switch (strip.slots[stripEq].on). The two extra slots' own switches mean
     nothing. */
-constexpr int stripEqConsole = 7, stripEqProgram = 8, numStripSlots = 9;
+constexpr int stripEqConsole = 7, stripEqProgram = 8;
+/** The de-esser (Tom, 30 Dec 2026: a bright vocal on a condenser with less essing; docs/mixer.md, "The de-esser"): a slot
+    after the two studio equalisers, never in the order. It always runs LAST in the strip, after every block in whatever
+    order they are, so the compressors, the reverbs, the delays, the monitors and the loops all get the voice de-essed.
+    Off to start; an act saved before it has it off. Its own switch is obeyed. */
+constexpr int stripDeEsser = 9, numStripSlots = 10;
 constexpr int eqCurve = 0, eqConsole = 1, eqProgram = 2, numEqKinds = 3;
 /** The words an act file and the page use for the three. On Tom's disk: never rename, only add. */
 constexpr const char* eqKindWords[numEqKinds] { "curve", "console", "program" };
@@ -829,6 +834,8 @@ public:
     float channelCompDb (int c) const;
     /** One compressor's own figure (k = stripComp, stripInsert or stripOpto; outComp or outBus), in dB down, 0 or more. */
     float channelBlockDb (int c, int k) const;
+    /** How far a channel's de-esser is turning down now, in dB (0 or more; 0 while it is off). */
+    float channelDeEssDb (int c) const;
     /** A strip block's lamp that the sound lights (the source enhancer's Active), false while the block is off. */
     bool channelBlockLamp (int c, int k) const;
     float outputBlockDb (int o, int k) const;

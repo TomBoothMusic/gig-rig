@@ -13,6 +13,7 @@
 #include "volume/VolumePedal.h"
 #include "la2a/OptoComp.h"
 #include "enhancer/SourceEnhancer.h"
+#include "deesser/DeEsser.h"
 #include "warmth/Warmth.h"
 #include "sat/Saturator.h"
 #include "tape/TapeMachine.h"
@@ -110,6 +111,7 @@ void optoCompChecks (const Check&);
 void warmthChecks (const Check&);
 void satChecks (const Check&);
 void sourceEnhancerChecks (const Check&);
+void deEsserChecks (const Check&);
 void tapeChecks (const Check&);
 void busCompChecks (const Check&);
 void mixerBlockChecks (const Check&);
@@ -184,6 +186,10 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<OptoComp>(); }, optoCompChecks },
         { "enhancer",     "Source enhancer",        "Studio", "The gentle alternative to a gate on a microphone, made as the well-known live source enhancer rack unit: untouched while you sing, turned down a few dB between phrases, never shut. On every mixer channel, and here for a chain.",
           [] { return std::make_unique<SourceEnhancer>(); }, sourceEnhancerChecks },
+        // Tom, 30 Dec 2026: a bright vocal on a condenser with less essing. On every mixer channel's strip (after its other
+        // blocks, off to start) and offered in a chain too (a vocal chain, or the clicks of a close-miked guitar).
+        { "deesser",      "De-esser",               "Studio", "The classic studio de-esser module with no threshold: it compares the highs with the whole voice, so a whisper and a belt are de-essed alike. Frequency, Range, Mode (Normal or HF Only), and ten gain reduction lamps.",
+          [] { return std::make_unique<DeEsser>(); }, deEsserChecks },
         { "sat",          "Saturator",              "Studio", "Analog saturation of many kinds in one: Tape, Tube, Trans, Solid, Diode, Master and Fold, each with three flavours, on up to three bands. Drive, Tone, Low Cut, High Cut, Dyn and Mix per band. On the mixer's outputs, and here for a chain.",
           [] { return std::make_unique<Saturator>(); }, satChecks },
         { "programeq",    "Program EQ (passive, valve)", "Studio", "The passive valve program equaliser of the 1950s: Boost and Atten on one low switch (both at once is the well-known trick), a coil bell with Bandwidth for the top, a high shelf cut, and the valve amplifier's own colour.",

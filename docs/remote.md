@@ -1254,6 +1254,8 @@ controls (the chorus is a light blue pedal with Rate and Depth, the tape delay a
   `live.mix.lamp[channel]` (28 Dec 2026) is the source enhancer's **Active** lamp, 1 while its detector reads over
   Threshold and 0 otherwise or while it is off; `live.fxl[chain][slot]` is the same for an effect in a chain (sent only while
   some chain holds an effect with such a lamp, `Effect::hasLamp`, null for the rest). The face's lamp is `X ('act')` in `remote/gear.js`.
+  `live.mix.dess[channel]` (30 Dec 2026) is how far each channel's de-esser is turning down, dB at or below zero (0 while it is
+  off), lighting the ten red lamps on its face; in a chain the de-esser's lamps read `live.fxm` as a compressor's needle does.
   `live.mix.dyn` (18 Dec 2026, the dynamic bands' moving line) is a list of `{ w: "ch" | "out" | "fx", i, db: [six] }`, one for
   each EQ that is on and has a bell with a Range: how far each of its six bells has moved from its Gain just now. It is left
   out when no EQ has one. `remote/eq-curve.js` draws the curve at Gain + those figures in amber (`paintMove`). All are

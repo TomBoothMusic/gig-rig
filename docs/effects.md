@@ -2395,6 +2395,54 @@ manual page (the same time table). No maker's name in the repository.
 - Checks (`sourceEnhancerChecks`): the four of before, the panel's scales, each mode's times to 15% (RMS A and D, Peak A
   and C), how a phrase opens at RMS A, RMS F and Peak F, the lamp, and SC Filter on and off.
 
+## The de-esser, from the manual (30 December 2026)
+
+Tom, 30 Dec 2026: "I like to have a fairly bright vocal mix, and considering I use a condenser microphone ... if I could make
+it as bright as that with slightly less essing, that's a huge win", copying the circuit and the face as closely as can be.
+Built from the classic studio de-esser module of the early 1980s (the one in the well-known frame of studio modules): its
+owner's manual, its specification sheet and readers' notes on its circuit, and photographs of its panel. **No maker's name or
+model number in the repository**; its real name comes only from Tom's `Gear names.txt` (`deesser` line). **Not heard by Tom
+until he says so.**
+
+**What the original does** (manual and specification): it has **no threshold**. It splits the voice into its highs and its
+whole with a phase-coherent two-pole crossover set by **Frequency** (800 Hz to 8 kHz; 2.5 kHz, twelve o'clock, is the
+manual's start for a voice), and two RMS detectors compare the two **in dB**. When the highs are loud for their place in the
+whole voice the gain is turned down, up to **Range** (0 to 20 dB; the manual's **NORM** mark is where to start), so a
+whisper and a belt are de-essed alike. **Mode**: Normal turns the whole voice down (the manual's choice for voices: no
+lisp); **HF Only** turns down only what is over the split (the highs taken off a cymbal or a mix). The specification's
+timing: attack program dependent, 2 ms for 10 dB over threshold, 600 us for 20 dB (to 63%), release 925 dB a second. Below
+about -40 dBu it does nothing, so hiss between phrases is never pumped. The panel's ten red lamps show the gain reduction:
+1, 2, 3, 4, 6, 8, 10, 12, 15, 20 dB.
+
+**How ours is built** (`src/effects/deesser/`, id `deesser`):
+
+- The split is a two-pole maximally flat low pass at Frequency, and the highs are the whole less the lows, the way the
+  original's "phase coherent" split is made (so the two add back to the voice exactly, and the highs fall only 6 dB an
+  octave below the split, as on the unit).
+- The two detectors are power averages over **4.7 ms**, the time constant that makes a detector's level fall 925 dB a
+  second: the release is the specification's to the figure. The attack then comes out at about 1.8 ms to 63% for 10 dB
+  over (the specification says 2 ms) and quicker for more, as its "program dependent" says.
+- **The law is ours** (nothing published gives it): turn-down = the highs' share of the whole, in dB, plus Range, held
+  between 0 and Range. So at Range 5 (NORM) it starts to work when the highs are within 5 dB of the whole voice, which on
+  Tom's own vocal takes (his two "perfect" clips, played through it in the container) is only the s, sh, t and ch sounds:
+  about 6% of the time he is singing, never a vowel. Range 10 catches 18% (bright vowels start to dull); 15 is two thirds of
+  the singing and 20 nearly all of it, which is the manual's own warning about too much Range ("swallowed").
+- The -40 dBu floor reads 0 dBFS as +24 dBu (our assumption, as on the source enhancer): under -64 dBFS of voice it does
+  nothing, eased in over 6 dB.
+- **Range 0 is the voice untouched, sample for sample**, in both modes (a check). It adds no delay.
+- On a channel it is **the last block of the strip**, after every compressor and EQ whatever their order (`docs/mixer.md`,
+  "The de-esser"), so the reverbs, delays, monitors and loops all get the de-essed voice. It can also go in a chain (studio
+  gear is fine there).
+- Left out: the unit's transformer-less colour is clean already; its rear-panel switch for a different detector law and
+  the -10/+4 level switch have no meaning here.
+
+Ids `frequency`, `range`, `mode` (choices `Normal`, `HF Only`: only add at the end). Never rename.
+
+Checks (`deEsserChecks`): Range 0 a wire; a vowel untouched and an s over it turned down by Range (the lamps reading the
+same); the same at a voice 24 dB quieter; hiss under the floor left alone; a bright vowel left at 5 and pulled down at 20;
+Frequency moving where it acts; Normal against HF Only; the timing (release 9 to 4 dB in about 5.4 ms, attack to 63% in 1.4
+to 3.2 ms); the panel's scales.
+
 ## The two studio equalisers (28 December 2026)
 
 Tom, 28 Dec 2026: beside the curve EQ, a transistor console channel's EQ with "a transistor analog kind of sound"

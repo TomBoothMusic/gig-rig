@@ -254,6 +254,19 @@ const litButton = (p, value, change, o) =>
     return GR.adjustable (el, o.name || p.label, { text: () => on ? 'On' : 'Off', step: (dir) => { if ((dir > 0) !== on) flip(); } });
 };
 
+/** A round black push button with its caption over it and a red lamp beside the word for "in" under it (the de-esser
+    module's MODE, its lamp marked HF ONLY). */
+const pushLamp = (p, value, change, o) =>
+{
+    const on = Math.round (value) >= 1;
+    const flip = () => change (on ? 0 : 1, true);
+    const lampWord = (o.ends || [])[1] || (p.choices ? p.choices[1] : 'On');
+    const el = h ('div', { class: 'gx-dsbtn' + (o.cls ? ' ' + o.cls : '') }, h ('div', { class: 'gk-cap', text: o.name || p.label }),
+        h ('button', { class: 'gx-dspush' + (on ? ' in' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': o.name || p.label, onclick: flip }, h ('i')),
+        h ('div', { class: 'gx-dsled' }, h ('span', { text: lampWord }), h ('i', { class: on ? 'lit' : '' })));
+    return GR.adjustable (el, o.name || p.label, { text: () => p.choices ? p.choices[on ? 1 : 0] : on ? 'On' : 'Off', step: (dir) => { if ((dir > 0) !== on) flip(); } });
+};
+
 /** A small footswitch with its lamp over it, for a two-way setting on a pedal with a row of switches. For a setting with more
     choices, o.pick = [out, in] names the two it steps between: the lamp is lit from "in" upward. */
 const footSwitch = (p, value, change, o) =>
@@ -619,6 +632,8 @@ const reductionNow = (n, t, dt) =>
         // A mixer channel's or output's compressor: its own figure where the rig sends one ("grb", "ogr"), else the channel's total.
         // Read as "how far down" whichever side of zero it arrives on: builds before 7 Dec 2026 sent it above zero, and no needle moved.
         else if (n.channel >= 0 && b.type === 'limiter') n.gr = 0;      // no live figure for a limiter on a channel
+        // A channel's de-esser (30 Dec 2026): live "dess", how far it is turning down right now, per channel.
+        else if (n.channel >= 0 && b.type === 'deesser') { const own = l.mix && l.mix.dess ? l.mix.dess[n.channel] : undefined; n.gr = typeof own === 'number' ? -Math.abs (own) : 0; }
         else if (n.channel >= 0) { const own = l.mix && l.mix.grb && l.mix.grb[n.channel] ? l.mix.grb[n.channel][n.slot - 4] : undefined;
                                    n.gr = ! l.mix ? 0 : -Math.abs (typeof own === 'number' ? own : (l.mix.gr[n.channel] || 0)); }
         // An output's limiter (10 Dec 2026): live "olim", how far it is turning down, per output.
@@ -628,6 +643,14 @@ const reductionNow = (n, t, dt) =>
         // A block of the recording mix's master chain (28 Dec 2026): live "rec.gr", each block's own figure.
         else if (n.rec >= 0) { const m = ((l.rec || {}).gr || [])[n.rec]; n.gr = typeof m === 'number' ? Math.min (0, m) : 0; }
         else n.gr = 0;
+        return;
+    }
+
+    // The demo's de-esser: a pretend singer's esses, short bursts down by up to its Range.
+    if (b.type === 'deesser')
+    {
+        const s = Math.sin (t / 173 + n.seed * 3) * Math.sin (t / 1270 + n.seed);
+        n.gr = s > 0.6 ? -Math.min (v ('range', 5), (s - 0.6) * 40) : 0;
         return;
     }
 
@@ -686,7 +709,7 @@ const frame = (t) =>
             // A ladder of lamps: up at once, down slowly enough for the eye to catch a short peak.
             const down = -n.gr;
             n.pos = down >= n.pos ? down : Math.max (down, n.pos - dt * 0.03);
-            n.leds.forEach ((lamp, i) => { const lit = n.pos >= ladderMarks[i] - 0.25; if (lamp.lit !== lit) { lamp.lit = lit; lamp.el.classList.toggle ('lit', lit); } });
+            n.leds.forEach ((lamp, i) => { const lit = n.pos >= (n.marks || ladderMarks)[i] - 0.25; if (lamp.lit !== lit) { lamp.lit = lit; lamp.el.classList.toggle ('lit', lit); } });
             return;
         }
         const target = /^gr/.test (n.look) ? grAngle (-n.gr) : n.look === 'db' ? dbAngle (n.gr) : vuAngle (n.off ? -60 : Math.max (-40, n.gr));
@@ -721,17 +744,25 @@ const meter = (key, block, look, words, rest, lvl) =>
 };
 
 /** A ladder of lamps for a limiter (Tom, 10 Dec 2026: "some kind of visual representation of how much it is being limited",
-    as on the well-known fast compressors with a row of lamps): how far it is turning down right now, in dB. */
+    as on the well-known fast compressors with a row of lamps): how far it is turning down right now, in dB.
+    With o.upright (the de-esser module, 30 Dec 2026) it is the module's own column: its marks, every lamp red, the numbers on
+    the left and the words GAIN REDUCTION dB standing letter over letter on the right, as the panel prints them. */
 const ladderMarks = [1, 2, 3, 4, 6, 8, 10, 13, 16, 20];
-const ladder = (key, block) =>
+const ladder = (key, block, o) =>
 {
+    o = o || {};
+    const marks = o.marks || ladderMarks;
     const fx = /^fx(\d+)\.(\d+)/.exec (key), ch = /^ch(\d+)\.(\d+)/.exec (key), out = /^out(\d+)\.(\d+)/.exec (key), rec = /^rec\.(\d+)/.exec (key);
-    const lamps = ladderMarks.map ((m, i) => ({ el: h ('i', { class: i >= 6 ? 'hot' : '' }), lit: false }));
-    const el = h ('div', { class: 'gled' + (block.on ? '' : ' dark') },
-        h ('div', { class: 'gled-cap', text: 'GAIN REDUCTION dB' }),
-        h ('div', { class: 'gled-row' }, lamps.map ((x, i) => h ('div', { class: 'gled-one' }, x.el, h ('span', { text: String (ladderMarks[i]) })))));
+    const lamps = marks.map ((m, i) => ({ el: h ('i', { class: o.upright || i >= 6 ? 'hot' : '' }), lit: false }));
+    const el = o.upright
+        ? h ('div', { class: 'gled gled-up' + (block.on ? '' : ' dark') },
+            h ('div', { class: 'gled-col' }, lamps.map ((x, i) => h ('div', { class: 'gled-one' }, h ('span', { text: String (marks[i]) }), x.el))),
+            h ('div', { class: 'gled-vcap', 'aria-label': 'Gain reduction dB' }, 'GAIN REDUCTION'.split ('').map ((c) => h ('span', { text: c === ' ' ? '\u00a0' : c })), h ('span', { class: 'db', text: 'dB' })))
+        : h ('div', { class: 'gled' + (block.on ? '' : ' dark') },
+            h ('div', { class: 'gled-cap', text: 'GAIN REDUCTION dB' }),
+            h ('div', { class: 'gled-row' }, lamps.map ((x, i) => h ('div', { class: 'gled-one' }, x.el, h ('span', { text: String (marks[i]) })))));
     const n = needles.get (key + '.leds') || { pos: 0, vel: 0, gr: 0, seed: needles.size, off: false };
-    Object.assign (n, { el, leds: lamps, look: 'leds', block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : ch ? Number (ch[2]) : out ? Number (out[2]) : -1, channel: ch ? Number (ch[1]) : -1, output: out ? Number (out[1]) : -1, rec: rec ? Number (rec[1]) : -1, seen: performance.now() });
+    Object.assign (n, { el, leds: lamps, marks, look: 'leds', block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : ch ? Number (ch[2]) : out ? Number (out[2]) : -1, channel: ch ? Number (ch[1]) : -1, output: out ? Number (out[1]) : -1, rec: rec ? Number (rec[1]) : -1, seen: performance.now() });
     n.pos = 0;
     needles.set (key + '.leds', n);
     startNeedles();
@@ -1014,6 +1045,20 @@ const FACES =
                    K ('depth', 'M', 'Depth', { marks: [{ f: 0, t: '0' }, { f: 0.5, t: '-10' }, { f: 1, t: '-20' }],
                                              say: (x) => x < 0.05 ? '0 dB' : '\u2212' + Number (x).toFixed (1) + ' dB' })]],
             add: [K ('listen', 'S', 'SC Filter', { w: 'lit' })] },
+    // The de-esser (30 Dec 2026, Tom: match the original's face exactly), the classic studio module as its photo shows it: a tall
+    // black panel, the maker's mark and model at its head (only from Tom's Gear names.txt), ten red GAIN REDUCTION lamps down the
+    // left (live mix.dess on a channel, fxm in a chain), the IN and MODE push buttons with their red lamps (HF ONLY), the yellow
+    // FREQUENCY knob (800Hz, 1.8K, 2.5K at twelve, 4K, 8KHz) and the black RANGE knob (0dB, the NORM wedge, 10, 20dB). It has
+    // nothing we added, so no strip under it.
+    deesser: { kind: 'module', cls: 'f-dess', knob: 'dsblack', title: 'DE-ESSER', m: { k: 'rack', n: ['frequency', 'range'], win: 'leds', caps: ['#e9e04a', ''] },
+            lay: [[X ('dstop')],
+                  [COL ({ ladder: true, opts: { upright: true, marks: [1, 2, 3, 4, 6, 8, 10, 12, 15, 20] } }),
+                   COL (PWR ('dsin', 'IN'), K ('mode', 'S', 'MODE', { w: 'dsbtn', ends: ['', 'HF ONLY'] }))],
+                  [K ('frequency', 'L', 'FREQUENCY', { style: 'dsyellow', taper: [[800, 0], [1800, 0.3], [2500, 0.5], [4000, 0.7], [8000, 1]],
+                                                      marks: [{ f: 0, t: '800Hz' }, { f: 0.3, t: '1.8K' }, { f: 0.5, t: '2.5K' }, { f: 0.7, t: '4K' }, { f: 1, t: '8KHz' }] })],
+                  [K ('range', 'L', 'RANGE', { style: 'dsblack', taper: [[0, 0], [10, 0.6], [20, 1]], cls: 'gx-norm',
+                                              marks: [{ f: 0, t: '0dB' }, { f: 0.3, t: 'NORM' }, { f: 0.6, t: '10' }, { f: 1, t: '20dB' }] })],
+                  [X ('dsfoot')]] },
     // ---- the recording mix's master chain (28 Dec 2026). The mastering limiter, as the best-known look-ahead limiter's panel
     // has it: Threshold, Out Ceiling and Release, its Auto release, and the reduction on a row of lamps.
     masterlimit: { kind: 'rack', cls: 'f-black', knob: 'chrome', title: 'MASTERING LIMITER', sub: 'look-ahead', m: { k: 'rack', n: ['threshold', 'ceiling', 'release'], win: 'leds' },
@@ -1630,6 +1675,7 @@ const buildFace = (key, block, o, type, f) =>
         if (w === 'btns' && p.choices)   return buttons (p, val (p.id), set (p.id), opts);
         if (w === 'rot' && p.choices)    return rotary (p, val (p.id), set (p.id), opts);
         if (w === 'lit')                 return litButton (p, val (p.id), set (p.id), opts);
+        if (w === 'dsbtn')               return pushLamp (p, val (p.id), set (p.id), opts);
         if (w === 'bat')                 return toggle (p, val (p.id), set (p.id), opts);
         if (w === 'lcd' && p.choices)    return display (p, val (p.id), set (p.id), opts);
         if (w === 'foot')                return footSwitch (p, val (p.id), set (p.id), opts);
@@ -1686,6 +1732,9 @@ const buildFace = (key, block, o, type, f) =>
             return h ('div', { class: 'gx-mhpow' },
                 h ('button', Object.assign ({ class: 'gx-mhrock red' + (on ? ' on' : '') }, sw), h ('i'), h ('span', { text: 'Power' })),
                 h ('div', { class: 'gx-mhrock on', 'aria-hidden': 'true' }, h ('i'), h ('span', { text: 'Standby' })));
+        if (how === 'dsin')        // the de-esser module's IN: a round black push button, the word and its red lamp under it
+            return h ('div', { class: 'gx-dsbtn' }, h ('button', Object.assign ({ class: 'gx-dspush' + (on ? ' in' : '') }, sw), h ('i')),
+                h ('div', { class: 'gx-dsled' }, h ('span', { text: text || 'IN' }), h ('i', { class: on ? 'lit' : '' })));
         if (how === 'latch')       // the round metal button at the end of a console module
             return h ('button', Object.assign ({ class: 'gf-latch' + (on ? ' on' : '') }, sw), h ('i'));
         if (how === 'foot')        // a small footswitch under its lamp
@@ -1700,7 +1749,7 @@ const buildFace = (key, block, o, type, f) =>
         if (n.id) return control (n);
         if (n.box) return h ('div', { class: 'gl gl-' + n.box }, n.kids.map (node));
         if (n.vu) return h ('div', { class: 'gf-side' }, meter (key, block, n.vu, n.words, n.rest, n.lvl));
-        if (n.ladder) return h ('div', { class: 'gf-side' }, ladder (key, block));
+        if (n.ladder) return h ('div', { class: 'gf-side' }, ladder (key, block, n.opts));
         if (n.level) return levelColumn (key, block);
         if (n.title) { if (n.part === 'brand') { placed.brand = true; return words ('', 'brand'); } placed.title = true; return words ('', n.part); }
         if (n.power) { placed.power = true; return power (n.power, n.text); }
@@ -1735,6 +1784,10 @@ const buildFace = (key, block, o, type, f) =>
         if (n.deco === 'ffio') return h ('div', { class: 'gx-ffio', 'aria-hidden': 'true' }, h ('span', { text: 'In' }), h ('span', { text: 'Out' }));     // the round fuzz's jack hump
         if (n.deco === 'tbjack') return h ('i', { class: 'gx-tbjack', 'aria-hidden': 'true' });
         if (n.deco === 'valve') return h ('div', { class: 'gf-valve' + (on ? ' lit' : '') }, h ('i'));
+        if (n.deco === 'dstop')        // the de-esser module's head: the maker's mark, the screw, the model (from Tom's file only)
+            return h ('div', { class: 'gx-dstop' }, h ('span', { class: 'gx-dsmk' }, W.brand ? GR.gearLogo (W.brand) || W.brand : ''), h ('i', { class: 'gx-dsscrew' }), h ('b', { text: W.own ? W.title : '' }));
+        if (n.deco === 'dsfoot')       // its foot: the words either side of the handle that pulls it from the rack
+            return h ('div', { class: 'gx-dsfoot', 'aria-hidden': 'true' }, h ('span', { text: 'DE-' }), h ('i'), h ('span', { text: 'ESSER' }));
         if (n.deco === 'horseman')     // Tom's own picture of the lid's figure ("<name> art.svg" in his Gear logos folder), else our made-up one
         {
             const art = W.own && W.title ? GR.gearLogo (W.title + ' art', 'gf-lidart') : null;
@@ -1780,6 +1833,9 @@ const buildFace = (key, block, o, type, f) =>
             : h ('div', { class: 'gf-head' }, placed.title ? h ('span') : words(), placed.power ? null : h ('div', { class: 'gf-head-r' }, power ('in')));
         face = h ('div', { class: 'gf gf-rack ' + f.cls + state }, h ('i', { class: 'gf-ear l' }), h ('i', { class: 'gf-ear r' }), head, h ('div', { class: 'gf-rows' }, rowEls), foot);
     }
+    else if (f.kind === 'module')
+        // A tall narrow module for a frame of studio modules (the de-esser): no rack ears, everything on the one panel.
+        face = h ('div', { class: 'gf gf-module ' + f.cls + state }, h ('div', { class: 'gf-rows' }, rowEls), foot);
     else if (f.kind === 'amp' || f.kind === 'amphead')
     {
         const jewel = h ('button', { class: 'gf-jewel' + (on ? ' lit' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': 'On', onclick: setOn }, h ('i'), h ('span', { text: on ? 'ON' : 'OFF' }));

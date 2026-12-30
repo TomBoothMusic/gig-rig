@@ -1510,6 +1510,85 @@ void runMixerSelfTest (const Check& check)
         }
     }
 
+    // ---- The de-esser (30 Dec 2026): a block of every channel's strip, after all the others whatever their order, off to start ----
+    {
+        const auto dsSetup = [] (bool on, float range, bool reversed)
+        {
+            auto s = bareSetup();
+            s.channel[1].on = true;   s.channel[1].socket = acousticSocket;
+            auto& d = s.channel[1].strip.slots[stripDeEsser];
+            d.on = on;
+            d.setParam ("range", range);
+            if (reversed)
+                s.channel[1].order = { stripOpto, stripInsert, stripComp, stripEq, stripWarmth, stripEnhancer, stripGate };
+            return s;
+        };
+        // A sung vowel (200 Hz and its harmonics) with an s over it (6.5 kHz) from 0.25 s.
+        const auto voice = [] (double rate, bool withS) { return [rate, withS] (int socket, juce::int64 t) -> float
+        {
+            if (socket != acousticSocket) return 0.0f;
+            float x = tone (200.0, 0.25, t, rate) + tone (400.0, 0.12, t, rate) + tone (600.0, 0.06, t, rate);
+            if (withS && t > (juce::int64) (0.25 * rate)) x += tone (6500.0, 0.4, t, rate);
+            return x;
+        }; };
+        const auto runOne = [&] (MixerSetup s, bool withS, double& deEssDb)
+        {
+            auto b = std::make_unique<Bench>();
+            b->engine.mixer().setAll (s);
+            b->engine.mixer().setOn (true);
+            b->source = voice (b->rate, withS);
+            b->run (0.6);
+            deEssDb = b->engine.mixer().channelDeEssDb (1);
+            return b;
+        };
+        double dOff = 0.0, dWild = 0.0, dZero = 0.0, dOn = 0.0, dVowel = 0.0, dRev = 0.0;
+        auto off = runOne (dsSetup (false, 5.0f, false), true, dOff);
+        auto wildSetup = dsSetup (false, 20.0f, false);
+        wildSetup.channel[1].strip.slots[stripDeEsser].setParam ("frequency", 800.0f);
+        wildSetup.channel[1].strip.slots[stripDeEsser].setParam ("mode", 1.0f);
+        auto wild = runOne (wildSetup, true, dWild);
+        auto zero = runOne (dsSetup (true, 0.0f, false), true, dZero);
+        auto on = runOne (dsSetup (true, 10.0f, false), true, dOn);
+        auto vowel = runOne (dsSetup (true, 10.0f, false), false, dVowel);
+        auto rev = runOne (dsSetup (true, 10.0f, true), true, dRev);
+        // From "from" seconds on (a new order of the strip's blocks warms up and fades across first: Mixer::reorderWarmSeconds).
+        const auto apart = [] (Bench& a, Bench& b, double from = 0.0)
+        {
+            float most = 0.0f;
+            for (int r = 0; r < numReturns; ++r)
+                for (size_t i = (size_t) (from * a.rate); i < a.heard[(size_t) r].size() && i < b.heard[(size_t) r].size(); ++i)
+                    most = std::max (most, std::abs (a.heard[(size_t) r][i] - b.heard[(size_t) r][i]));
+            return most;
+        };
+        const auto sDb = [] (Bench& b, double hz) { return 20.0 * std::log10 (strength (b.last (4, 0.2), hz, b.rate) + 1.0e-12); };
+        check (apart (*off, *wild) == 0.0f && apart (*off, *zero) < 1.0e-6f && dOff == 0.0 && dZero == 0.0,
+               "de-esser: switched off, whatever it is set to, it changes no sample on any return, and on at Range 0 it passes the sound (within "
+                   + juce::String (apart (*off, *zero) * 1.0e6f, 2) + " millionths: its own check holds it to the sample)");
+        const double sDown = sDb (*on, 6500.0) - sDb (*off, 6500.0), vDown = sDb (*vowel, 200.0) - sDb (*off, 200.0);
+        check (dOn > 3.0 && dOn <= 10.0 && sDown < -3.0 && std::abs (dVowel) < 0.01 && std::abs (vDown) < 0.01,
+               "de-esser: on a channel at Range 10 an s over a vowel is turned down (the s " + juce::String (sDown, 1) + " dB, " + juce::String (dOn, 1)
+                   + " dB on the lamps) and the vowel alone is left untouched (" + juce::String (vDown, 3) + " dB)");
+        check (std::abs (dRev - dOn) < 0.01 && apart (*on, *rev, 0.3) < 1.0e-6f,
+               "de-esser: it runs after every block of the strip, whatever their order (the same with the order reversed, once the new order has faded in: " + juce::String (apart (*on, *rev, 0.3) * 1.0e6f, 2) + " millionths apart, " + juce::String (dRev, 2) + " against " + juce::String (dOn, 2) + " dB)");
+
+        // The files: an act from before has no de-esser and opens with it off at its starting settings; one switched on is kept.
+        Mixer old, now;
+        old.loadStateText ("[channel 2]\non=1\nsocket=7\n");
+        auto s = defaultMixerSetup();
+        s.channel[2].strip.slots[stripDeEsser].on = true;
+        s.channel[2].strip.slots[stripDeEsser].setParam ("range", 7.0f);
+        Mixer writer;
+        writer.setAll (s);
+        now.loadStateText (writer.stateText());
+        const auto& o = old.setup().channel[1].strip.slots[stripDeEsser];
+        const auto& n = now.setup().channel[2].strip.slots[stripDeEsser];
+        bool allOff = true;
+        for (const auto& ch : defaultMixerSetup().channel)
+            allOff = allOff && ch.strip.slots[stripDeEsser].type == "deesser" && ! ch.strip.slots[stripDeEsser].on;
+        check (allOff && o.type == "deesser" && ! o.on && n.on && std::abs (n.param ("range", 0.0f) - 7.0f) < 1.0e-6f,
+               "de-esser: every channel has one, off to start; an act from before opens with it off; one switched on is saved and loaded with its settings");
+    }
+
     // ---- The saturator in warmth's place (Tom, 28 Dec 2026): every channel's third block is the saturator, off to start ----
     {
         Mixer fresh;
