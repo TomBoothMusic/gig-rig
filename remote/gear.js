@@ -905,6 +905,8 @@ const satBar = (key, block, o) =>
     return bar;
 };
 
+// The settings of the amp's own Reverb and Vibrato: on the combo's face only, left off every other capture's.
+const VIB = ['reverb', 'vibrato', 'speed', 'intensity'];
 const FACES =
 {
     // ---- the studio units
@@ -1146,20 +1148,27 @@ const FACES =
                      [K ('key', 'S', 'Key', { w: 'lcd' }), K ('hold', 'S', 'Hold', { w: 'btns' })]] },
     // ---- the amp
     amp: { kind: 'amp', cls: 'f-blackface', knob: 'skirt', title: 'Amp', sub: 'captures', m: { k: 'amp', n: ['input', 'output'] },
-           only: (id) => id !== 'middle' && id !== 'presence', lay: [[K ('input', 'M', 'Volume'), K ('treble', 'M', 'Treble'), K ('bass', 'M', 'Bass'), K ('output', 'M', 'Master')]] },
+           only: (id) => id !== 'middle' && id !== 'presence',
+           // The amp's own Vibrato (Tom, 30 Dec 2026), the panel's last two knobs: Speed and Intensity, 1 to 10 as printed. The real
+           // amp switches it from a footswitch, so the on switch here is ours (the switch job "Vibrato" does the same from the board).
+           // Only this face has it: the other captures' amps never had this circuit (VIB below keeps it off their faces).
+           // The amp's own Reverb (Tom, 30 Dec 2026) sits where the panel has it, between Bass and Speed: 1 to 10 as printed, 1 is off.
+           // Master is ours (the real amp has none) and stays where it was.
+           lay: [[K ('input', 'M', 'Volume'), K ('treble', 'M', 'Treble'), K ('bass', 'M', 'Bass'), K ('output', 'M', 'Master'), K ('reverb', 'M', 'Reverb'),
+                  BOX ('vib', K ('vibrato', 'S', 'Vibrato', { w: 'bat', ends: ['Off', 'On'] }), K ('speed', 'M', 'Speed'), K ('intensity', 'M', 'Intensity'))]] },
     // The amp's captures drawn like the gear each was captured from (Tom, 27 Dec 2026). Which look a capture has comes from Tom's
     // file (a line "amp: words in its name = Name | small line | maker | look") or, failing that, a plain word in its name
     // (cab, DI, head). The settings are the amp's own two; only the words beside them change with the gear.
     // head: a big valve bass head (black tolex, a dark control strip with white-ruled boxes, the model's own plate on the right,
     // two rocker switches, a tall black grille with a white piping line and the maker's badge in a ruled box).
     'amp.head': { kind: 'amp', cls: 'f-bhead', knob: 'bhead', title: 'BASS', sub: 'valve head', m: { k: 'amp', n: ['input', 'output'] },
-                  only: (id) => ! ['bass', 'middle', 'treble', 'presence'].includes (id), lay: [[BOX ('ruled', K ('input', 'L', 'Gain')), BOX ('ruled', K ('output', 'L', 'Master'))]] },
+                  only: (id) => ! ['bass', 'middle', 'treble', 'presence'].concat (VIB).includes (id), lay: [[BOX ('ruled', K ('input', 'L', 'Gain')), BOX ('ruled', K ('output', 'L', 'Master'))]] },
     // di: a bass preamp and DI box (black crinkle box, gold lettering and a gold line round the controls, the name big under them).
     'amp.di': { kind: 'stomp', cls: 'f-bddi', knob: 'black', title: 'BASS DRIVER', sub: 'DI', foot: 'metal', lamp: 'red', wide: true, m: { k: 'box', n: ['output', 'input'] },
-                only: (id) => ! ['bass', 'middle', 'treble', 'presence'].includes (id), lay: [[K ('output', 'L', 'Level'), K ('input', 'L', 'Drive')]] },
+                only: (id) => ! ['bass', 'middle', 'treble', 'presence'].concat (VIB).includes (id), lay: [[K ('output', 'L', 'Level'), K ('input', 'L', 'Drive')]] },
     // fliptop: a small valve head sitting on its own tall cab (blue-black check covering, silver grille, chrome corners).
     'amp.fliptop': { kind: 'fliptop', cls: 'f-flip', knob: 'chrome', title: 'BASS', sub: 'flip top', m: { k: 'fliptop', n: ['input', 'output'] },
-                     only: (id) => ! ['bass', 'middle', 'treble', 'presence'].includes (id), lay: [[K ('input', 'M', 'Volume'), K ('output', 'M', 'Master')]] },
+                     only: (id) => ! ['bass', 'middle', 'treble', 'presence'].concat (VIB).includes (id), lay: [[K ('input', 'M', 'Volume'), K ('output', 'M', 'Master')]] },
     // topboost: a British valve combo with the bright channel (Tom, 30 Dec 2026), drawn from a photo of the real top panel:
     // a black panel with gold-ruled boxes in the unit's order (power, Master, Tremolo, Reverb, Top Boost, Normal, the inputs),
     // black chicken-head knobs, then the front: a black band with the maker's name from Tom's file and the diamond grille.
@@ -1172,7 +1181,7 @@ const FACES =
     // rockers and the model's own words (from Tom's file) beside them. Gain (how hard the capture is hit), Volume (after it) and
     // the tone knobs (Bass, Middle, Treble, Presence: the amp's EQ, 5 = the capture as it is) turn; the rest are printed (X ('fixed')).
     // dualreverb: the two-channel head with a reverb a channel; a capture is channel B (the lead channel).
-    'amp.dualreverb': { kind: 'mhead', cls: 'f-mh', knob: 'mgold', title: 'Dual Reverb', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] },
+    'amp.dualreverb': { kind: 'mhead', cls: 'f-mh', knob: 'mgold', title: 'Dual Reverb', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] }, only: (id) => ! VIB.includes (id),
                         lay: [[PWR ('mhpower'), X ('mhmodel'),
                                BOX ('mhsec mhopt mhdeco', X ('mhjack', 'Foot Switch'), X ('mhpush', 'Push On (Ch B)')),
                                BOX ('mhsec', X ('mht', 'Master (Ch B)'), ROW (K ('output', 'S', 'Volume'), X ('fixed', 'Reverb'))),
@@ -1182,7 +1191,7 @@ const FACES =
                                BOX ('mhsec mhopt', X ('mht', 'Preamp (Ch A)'), ROW (X ('fixed', 'Gain'))),
                                BOX ('mhsec mhdeco', X ('mhjack', 'Input'))]] },
     // fourchannel: the four-channel head, two rows of channels; the capture's channel (OD1, or OD2 when its name says so) turns.
-    'amp.fourchannel': { kind: 'mhead', cls: 'f-mh f-mh4', knob: 'mgold', title: 'Four Channel', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] },
+    'amp.fourchannel': { kind: 'mhead', cls: 'f-mh f-mh4', knob: 'mgold', title: 'Four Channel', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] }, only: (id) => ! VIB.includes (id),
                          lay: [[PWR ('mhpower'), X ('mhmodel'),
                                 BOX ('mhcol mhopt mhopt2', X ('mhbtn', 'Footswitch / MIDI Program'), X ('mhbtn', 'FX Loop')),
                                 BOX ('mhcol mhopt', BOX ('mhsec', X ('mht', 'Master'), ROW (X ('fixed', 'Master 2'), X ('fixed', 'Master 1'))), X ('mhbtn mhmid', 'Master'),
@@ -1192,7 +1201,7 @@ const FACES =
                                 BOX ('mhcol', BOX ('mhsec', X ('mht', 'OD1'), ROW (K ('output', 'S', 'Volume'), K ('bass', 'S', 'Bass'), K ('middle', 'S', 'Middle'), K ('treble', 'S', 'Treble'), K ('input', 'S', 'Gain'), X ('mhbtn', 'OD1 Mode'))), BOX ('mhsec', X ('mht', 'OD2'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'OD2 Mode')))),
                                 BOX ('mhcol mhopt mhopt2', BOX ('mhsec', X ('mht', 'Clean'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'Clean Mode'))), BOX ('mhsec', X ('mht', 'Crunch'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'Crunch Mode')))),
                                 BOX ('mhsec mhdeco', X ('mhjack', 'Input'))]] },
-    'amp.fourchannel2': { kind: 'mhead', cls: 'f-mh f-mh4', knob: 'mgold', title: 'Four Channel', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] },
+    'amp.fourchannel2': { kind: 'mhead', cls: 'f-mh f-mh4', knob: 'mgold', title: 'Four Channel', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] }, only: (id) => ! VIB.includes (id),
                          lay: [[PWR ('mhpower'), X ('mhmodel'),
                                 BOX ('mhcol mhopt mhopt2', X ('mhbtn', 'Footswitch / MIDI Program'), X ('mhbtn', 'FX Loop')),
                                 BOX ('mhcol mhopt', BOX ('mhsec', X ('mht', 'Master'), ROW (X ('fixed', 'Master 2'), X ('fixed', 'Master 1'))), X ('mhbtn mhmid', 'Master'),
@@ -1203,7 +1212,7 @@ const FACES =
                                 BOX ('mhcol mhopt mhopt2', BOX ('mhsec', X ('mht', 'Clean'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'Clean Mode'))), BOX ('mhsec', X ('mht', 'Crunch'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'Crunch Mode')))),
                                 BOX ('mhsec mhdeco', X ('mhjack', 'Input'))]] },
     'amp.topboost': { kind: 'topboost', cls: 'f-tb', knob: 'chicken', title: 'TOP BOOST', sub: 'valve combo', m: { k: 'amp', n: ['input', 'output'] },
-                      only: (id) => id !== 'middle' && id !== 'presence', lay: [[PWR ('tbpower'),
+                      only: (id) => ! ['middle', 'presence'].concat (VIB).includes (id), lay: [[PWR ('tbpower'),
                              BOX ('tbsec', X ('tbt', 'Master'), ROW (K ('output', 'S', 'Volume'), X ('fixed', 'Tone Cut'))),
                              BOX ('tbsec tbopt', X ('tbt', 'Tremolo'), ROW (X ('fixed', 'Depth'), X ('fixed', 'Speed'))),
                              BOX ('tbsec tbopt', X ('tbt', 'Reverb'), ROW (X ('fixed', 'Level'))),
@@ -1270,6 +1279,10 @@ const FACES =
     vibrato: { kind: 'compact', cls: 'f-vib', knob: 'knurl', title: 'Vibrato', panel: true, m: { k: 'compact' }, lay: [[K ('speed', 'L', 'Rate'), K ('depth', 'L', 'Depth')]] },
     tremolo: { kind: 'compact', cls: 'f-trem', knob: 'boss', title: 'Tremolo', under: true, m: { k: 'compact', n: ['speed', 'shape', 'intensity'] },
                lay: [[K ('speed', 'L', 'Rate'), BOX ('low', K ('shape', 'S', 'Wave')), K ('intensity', 'L', 'Depth')]] },
+    // The tremolo pedal from its circuit (30 Dec 2026): the same box, the pedal's own three knobs; Level is ours, on the strip.
+    wavetrem: { kind: 'compact', cls: 'f-trem', knob: 'boss', title: 'Tremolo', under: true, m: { k: 'compact', n: ['rate', 'wave', 'depth'] },
+                lay: [[K ('rate', 'L', 'Rate'), BOX ('low', K ('wave', 'S', 'Wave')), K ('depth', 'L', 'Depth')]],
+                add: [K ('level', 'M', 'Level')] },
     flanger: { kind: 'compact', cls: 'f-flanger', knob: 'boss', title: 'Flanger', panel: true, m: { k: 'compact', n: ['manual', 'depth', 'speed', 'resonance'] },
                lay: [[K ('manual', 'M', 'Manual'), K ('depth', 'M', 'Depth'), K ('speed', 'M', 'Rate'), K ('resonance', 'M', 'Res')]],
                add: [K ('mix', 'M', 'Mix')] },

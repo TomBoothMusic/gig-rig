@@ -1634,7 +1634,10 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
 
             // The drive- and amp-stepping actions (3 Dec 2026) are taken from the page; the looper is turned off and on for the loaded song.
             const auto steps = cmd ("{\"op\":\"fx.switches\",\"rows\":[{\"sw\":0,\"chain\":0,\"action\":91},{\"sw\":1,\"chain\":0,\"action\":92},{\"sw\":2,\"chain\":0,\"action\":93}]}");
-            const bool stepsOk = fine (steps) && rack.pedalAssign (0).action == EffectsRack::actionNextDrive && rack.pedalAssign (2).action == EffectsRack::actionPreviousAmp;
+            bool stepsOk = fine (steps) && rack.pedalAssign (0).action == EffectsRack::actionNextDrive && rack.pedalAssign (2).action == EffectsRack::actionPreviousAmp;
+            // And the amp's Vibrato on and off (30 Dec 2026); a number that is no job is still refused.
+            stepsOk = stepsOk && fine (cmd ("{\"op\":\"fx.switches\",\"rows\":[{\"sw\":3,\"chain\":0,\"action\":96}]}")) && rack.pedalAssign (0).action == EffectsRack::actionAmpVibrato
+                              && ! fine (cmd ("{\"op\":\"fx.switches\",\"rows\":[{\"sw\":3,\"chain\":0,\"action\":97}]}"));
             cmd ("{\"op\":\"fx.switches\",\"rows\":[]}");
             const auto off = cmd ("{\"op\":\"song.looper\",\"on\":false}");
             const bool offOk = fine (off) && (bool) api.state()["looperOff"] && engine.looper().isSwitchedOff() && songFile.loadFileAsString().contains ("use looper = no")

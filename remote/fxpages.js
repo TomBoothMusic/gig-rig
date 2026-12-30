@@ -247,6 +247,7 @@ const actions = [
     { id: 8,        label: 'Harmony',   chain: true, sub: 'Held' },
     { id: 7,        label: 'Next amp',  chain: true },
     { id: 93,       label: 'Prev amp',  chain: true },
+    { id: 96,       label: 'Vibrato',   chain: true, sub: 'On/off' },
     { id: 91,       label: 'Next drive', chain: true },
     { id: 92,       label: 'Prev drive', chain: true },
     { id: 9,        label: 'Toe sw',    chain: true },

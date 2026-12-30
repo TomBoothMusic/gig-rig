@@ -149,7 +149,8 @@ input socket --> chain (effect 1 -> effect 2 -> ...) --> chain level --> Listen 
   pitch bend); the analog and tape delays glide the read point at most 25% off real time (a
   musical pitch bend, and it keeps the "no clicks" check happy). Their `time` setting has
   `smoothingMs` 0 because they handle it themselves.
-- Ids: `analogdelay`, `digitaldelay`, `tapedelay`, `spring`, `tremolo`, `vibrato`, `chorus`.
+- Ids: `analogdelay`, `digitaldelay`, `tapedelay`, `spring`, `tremolo` (retired 30 Dec 2026: see "The amp's Vibrato, from the
+  circuit" and "The tremolo pedal, from the circuit"), `vibrato`, `chorus`.
   Vibrato reports its shortest delay (0.5 ms) and only ever wobbles later than that.
 - Switching a slot off fades it out in 10 ms, so its delay or reverb tail stops.
 - When the whole chain changes (a song or preset loads), tails ring out instead (25 Nov 2026,
@@ -2582,6 +2583,242 @@ figure under each knob, the amber glow of a key that is in, and the round button
 is the block's on / off.
 
 Every id above is saved in acts, presets and songs: never rename, only add at the end.
+
+## The amp's Vibrato, from the circuit (30 December 2026)
+
+Tom, 30 Dec 2026: the tremolo belongs on the amp's face, "like it should be", and it is called **Vibrato** because that is
+what the amp's own panel calls it. **Not heard by Tom in the rig until he says so.**
+
+It is part of the amp effect (`amp`, `src/effects/amp/AmpVibrato.h`, used by `NamAmp`), three settings added after every
+older one:
+
+| Setting | Id | Range | Starts at |
+| --- | --- | --- | --- |
+| **Vibrato** (a switch) | `vibrato` | off, on | off |
+| **Speed** | `speed` | 1 to 10, as the panel | 5 |
+| **Intensity** | `intensity` | 1 to 10, as the panel | 5 |
+
+**Off, or on with Intensity at 1, the amp is the amp of every build before, sample for sample** (a check, at 96 and
+48 kHz). While it is off and the light cell has gone dark the sound is not touched at all.
+
+What is built is the mid-1960s combo's own circuit, from the factory drawing's part values (a bench write-up of the same
+circuit agrees with them):
+
+- **The oscillator**: one valve whose output is fed back through a ladder of three capacitors (0.02, 0.01 and 0.01 uF)
+  and three resistors; it runs at the one speed where the ladder turns the wave upside down. The Speed pot (3 M, with
+  100 k under it) is the first of those resistors. Worked out from those parts the pulse runs from **3.1 times a second
+  at Speed 1 to 11 at Speed 10** (6.9 at 5). The checks work the ladder out a second way, node by node, and hold the two
+  to each other.
+- **The lamp**: a second valve switches a small neon lamp. The neon strikes at about 76 volts and goes out at about 58,
+  so it is either lit or dark: it is lit for about a sixth of each pulse. That is what gives this tremolo its shape, a
+  quick drop and a slower return, quite unlike a smooth wave.
+- **The light cell**: the lamp shines on a cell whose resistance falls from about 4 M in the dark to a few hundred ohms
+  in the light, quickly, and climbs back slowly (in our model: down in about a millisecond, back in about 60).
+- **Intensity**: a 50 k pot from the signal to ground with the cell from its wiper to ground. At 1 the cell is joined to
+  ground at both ends and does nothing; at 10 it pulls the signal down by about 44 dB at the bottom of each pulse.
+
+Measured on the amp: 27 pulses in four seconds at Speed 5; 44 dB deep at Intensity 10, 7.5 dB at 4.
+
+**Published:** every resistor and capacitor above, the neon's two voltages, the lamp driver's resting voltage (17 V on
+the drawing; ours settles at 17.7). **Ours** (said at the top of `AmpVibrato.h`): the valve's figures (a typical one of
+its type), how hard the oscillator swings (set so the lamp driver rests where the drawing says), the cell's speed and
+its curve of resistance against light, and the resistances the signal has before and after the pot.
+
+Three things to know:
+
+1. **It is applied after the whole capture.** In the real amp the cell sits between the preamp and the power valves, but
+   a capture is the whole amp in one piece, so the pulse is put on its output. On a clean or edge-of-break-up sound the
+   two are the same to the ear; on a hard-driven capture the real amp's power valves would clean up at the bottom of
+   each pulse and ours do not.
+2. **A reverb or delay after the amp in the chain is no longer pulsed**, as it was with the tremolo pedal at the chain's end.
+3. **Switched on, the first second is a little uneven** (the first pulse comes at once, then six or seven pulses while the
+   lamp driver settles). The real circuit does the same.
+
+Left out: the faint tick some of these amps make, and the small loss of bass with the cell lit.
+
+**It is saved with presets and songs like any other setting**, not kept per capture as the tone knobs are: a tremolo is
+part of a song's sound, and Tom's songs already carry tremolo settings.
+
+**On the face:** only a capture drawn as the combo shows the Vibrato switch and the Speed and Intensity knobs (`VIB` in
+`remote/gear.js`); the other amps never had this circuit, so their faces leave the three settings off. The settings are
+still the amp effect's, so if Vibrato is left on and the amp switch steps to another capture, it goes on pulsing with no
+knob on the screen to show it: switch it off first, or with its footswitch.
+
+**From a footswitch:** the switch job **Vibrato** (in a song file `switch 4 = Electric / amp vibrato`; pedal action 96,
+`EffectsRack::actionAmpVibrato`) flips the amp's `vibrato` setting on that chain, lights the switch's screen while it is
+on and, held, opens the amp's page. It is one new action beside the amp and drive steps, and nothing else: a switch job
+"effect on off" could not do it, because that would switch the whole amp off. A soundcheck puts it back where it stood
+like any other switch. The word and the number are on Tom's disk: never rename or renumber.
+
+## The amp's Reverb, from the circuit (30 December 2026)
+
+Tom, 30 Dec 2026: "the spring reverb could live on the amp face as well ... build the amp out like the amp, and if we end
+up putting it on the amp, we probably want to make sure we get the sound bang on". **Not heard by Tom in the rig until he
+says so.**
+
+It is part of the amp effect (`amp`, `src/effects/amp/AmpReverb.h`, used by `NamAmp`), one setting added after every
+older one:
+
+| Setting | Id | Range | Starts at |
+| --- | --- | --- | --- |
+| **Reverb** | `reverb` | 1 to 10, as the panel | 1 (off) |
+
+**At 1 the amp is the amp of every build before, sample for sample** (a check, at 96 and 48 kHz), and the springs are
+not worked on at all. Every preset and song saved before it reads as 1. It is saved with presets and songs like any other
+setting, **not** kept per capture. Only a capture drawn as the combo shows the knob (it sits where the panel has it, after
+Bass and before Speed and Intensity); the other captures' amps are other amps and get no knob (see "The other amps" below).
+
+What is built is the mid-1960s combo's own reverb, piece by piece, from the factory drawing's part values:
+
+- **The send.** The signal reaches the reverb's driver valve through a very small capacitor (500 pF into 1 M). That
+  thins the sound that goes to the springs: the guitar's lowest note is 11.8 dB down (a published analysis of the circuit
+  says 12), 100 Hz is 18.7 dB below 700 Hz. This is why the real amp's reverb never muddies the low strings.
+- **The driver and the tank's input coil.** A twin valve, both halves together, through a small transformer into the
+  tank's 8 ohm coil. What moves the springs is the coil's current, and a coil lets less current through as the note
+  rises, so the top is rolled off from about 1.1 kHz. The published figure of 28 mA through the coil at full drive
+  is the one the level is set by.
+- **The tank.** The long two-spring pan with the long decay that the amp shipped with. The maker's data sheet gives
+  the two springs **33 and 41 thousandths of a second** end to end and a decay of **2.75 to 4 seconds**; ours ring
+  3.0 seconds, and the checks hold both (a click comes out of the short spring after 32 ms and the long one after 40,
+  measured in 1 ms pieces, and again after three trips at 98 and 122).
+  The springs' own sound, the "drip" (high notes travel more slowly along a spring than low ones, so a click comes out
+  as a quick chirp), is the published model of a spring from the university papers on the subject (a long row of
+  small all-pass filters and a delay line that wanders very slightly), not the short all-pass chain of the first
+  `spring` effect. A spring carries nothing above a few thousand cycles; ours stop at 4.3 kHz.
+- **The return.** A valve brings the tank's tiny signal back up, through a .003 uF capacitor into the **Reverb pot**
+  (100 k, a straight-line pot, as the drawing has it) and a 470 k resistor into the same point the dry sound reaches
+  through 3.3 M with 10 pF across it. That mixing network is solved from its parts, so the knob has the real amp's
+  feel: most of the action is between 2 and 5.
+- **Then the Vibrato.** In the amp the reverb joins the sound before the valve the Vibrato works on, so with both on
+  the **tail pulses too**, as on the real amp (a check).
+
+**Where it sits.** The capture is the whole amp with its speaker, so the reverb is added to the capture's output and
+not inside it. In the real amp the reverb is mixed in before the power valves and the speaker, which colour it a
+little more. That is our one structural liberty and it is the same one the Vibrato takes.
+
+**How loud each number is**, measured on Tom's own dry electric take through his edge-of-break-up capture (the
+reverb against the amp alone): 2 is 19 dB under the amp, 3 is 13.5 dB under, 4 is 10 dB under, 5 is 7.6 dB under,
+7 is 4.3 dB under, 10 is about level with it. Tom's old spring settings were 12 to 24 dB under, which is **1.6 to 3.2
+on this knob**. The reverb's own sound has 12 dB less of the bottom (under 150 Hz) than the amp itself.
+
+**Published, and ours.** Published and used as they stand: every resistor and capacitor of the send, return and mix;
+the driver's 28 mA; the tank's coil (8 ohms at 1 kHz), spring times and decay range; the spring model's figures.
+**Ours, and said so at the top of `AmpReverb.h`:** the tank's output for a given drive (data sheets say 1 to 5 mV; we
+use 2.2 mV, so **the knob's strength is right only to within a few dB either way**: if Tom's ear says every number is
+too wet or too dry, that one figure moves); the decay of 3.4 s inside the published range; the 4.3 kHz top of the
+springs (the published example's; no measurement of this tank's was found); the resistances that set the coil's
+1.1 kHz corner. **Left out:** the driver valve and the tank overloading when the amp is hit very hard (the reverb
+here stays clean however hard it is driven), the springs' hum and crash when the amp is knocked, and the small
+difference between one tank and the next.
+
+**The tail.** With Reverb above 1 the amp counts as an effect with a tail: when the amp is switched off, or a song
+changes the chain, the reverb rings out as a delay's or reverb's tail does, and when a chain that was switched off
+comes back only the springs are cleared (`Effect::restartTail`), never the amp model. One cost to know: while the old
+chain rings out the old amp model runs on beside the new one for that second or two. With Reverb at 1 nothing of this
+applies and the amp behaves as before.
+
+**The cost** is small: the springs are worked out at an eighth of the rig's rate (they carry nothing above 4.3 kHz), about
+0.6% of a block at 96 kHz against the amp model's 10%.
+
+**No switch job.** The real amp's footswitch has a second button that cuts the reverb. None was built: the knob at 1
+is off, and Tom keeps it at a modest setting all night. If he wants one it is a small addition (a switch job beside
+"Vibrato").
+
+### Moving the old spring into the amp
+
+`tools/spring_to_amp_reverb.py` does for the reverb what `tools/tremolo_to_vibrato.py` does for the tremolo, with the same
+three ways to run it (a list that changes nothing, `--go`, `--undo`) and a kept copy of every file it changes, in a
+folder "Before amp reverb" beside it. **It has not been run on Tom's files and waits for his pick.**
+
+A `spring` goes into the amp's Reverb only when it comes **straight after** an amp whose capture is drawn as the combo
+(a tremolo may sit between). The knob is set so the reverb is as loud against the amp as the old one was, measured
+with both effects' own code on Tom's take. Decay, Tone and Dwell are let go (the amp has one knob; its springs ring
+about 3 seconds where Tom's old settings rang 1.2 to 2.1, so the same loudness is a longer, quieter tail). A spring
+with other effects between it and the amp **stays as it is**, because moving it would put those effects after the
+reverb where they were before it. On the copy of Tom's files of 8 Dec 2026 that means: 8 of the 16 presets with a
+spring would move (to Reverb 1.65 or 2.1), and the 8 built on his full electric chain (flanger, chorus, vibrato, vibe
+and three delays between the amp and the spring) would stay, with the five songs that set that chain's spring.
+
+### The other amps
+
+A Reverb knob goes on an amp only where the real amp had one, and only when its reverb can be built from sources.
+What the sources say about the amps Tom's other captures were taken from:
+
+- **The two-channel valve head of 1990 with a reverb knob per channel:** a real spring tank, yes, but driven and
+  recovered by transistor chips, not valves, and with a different, shorter tank. The combo's tank and valve circuit
+  would be the wrong reverb on it. To build it: its factory drawing's reverb page and the tank's type number.
+- **The four-channel valve head:** its manual says a **digital** reverb, mixed in by a valve, a level knob per
+  channel. Nothing published says what the digital reverb is, so there is nothing to copy; the classic digital or
+  the steel plate on the mixer is the honest stand-in.
+- **The British 15 watt combo:** the 1960s original had **no reverb**. Today's factory model has a spring reverb with
+  one Level knob; if Tom's captures are of that one, its tank type and drive circuit would be needed first.
+- **The bass amps and the DI box:** none.
+
+So no other face gained a knob.
+
+## The tremolo pedal, from the circuit (30 December 2026)
+
+Effect `wavetrem` (`src/effects/wavetrem/`), "Tremolo pedal (circuit)" under Modulation, for the acoustic chain or any
+other. **Not heard by Tom in the rig until he says so.** It is the well-known three-knob tremolo pedal, from its factory
+schematic (a bench write-up of the same pedal agrees with the values):
+
+| Setting | Id | Range | Starts at |
+| --- | --- | --- | --- |
+| **Rate** | `rate` | 0 to 10 | 5 |
+| **Wave** | `wave` | 0 to 10 | 5 |
+| **Depth** | `depth` | 0 to 10 | 5 |
+| **Level** (ours, on the strip under the face) | `level` | -12 to +12 dB | 0 |
+
+- **The oscillator** is the pedal's own: an integrator (56 k and 0.5 uF) and a comparator that turns it round at 3.2 and
+  7.8 volts, which makes a triangle. Rate (100 k with 10 k under it) sets how fast: **0.8 times a second at 0 to 10 at 10**.
+- **Wave** is the gain of the next stage, 0.83 to 9.2 times (12 k in, 10 k and the 100 k Wave pot round it). At 0 the
+  triangle passes whole; turned up it is made so big that the amplifier flattens its top and bottom, and by 10 it is a
+  square: on, off, on, off.
+- **Depth** (100 k) blends that wave with a steady voltage on its way to the gain cell's control pin (100 k and 0.1 uF,
+  which round the square's corners so it does not click).
+- **The gain cell** passes the guitar in proportion to that voltage. The sound's own road has the pedal's low cut at
+  about 83 Hz (0.027 uF) and is about 1 dB under the guitar at Depth 0.
+
+Two things the real pedal is known for are in the circuit and so in ours: **it is a little quieter than the guitar**
+(1 dB at Depth 0, up to 2.5 dB at the top of each pulse with Depth up), which is what Level on the strip is for, and
+**the triangle is gentle** (at Wave 0 and Depth 10 the pulse is about 8 dB deep; it only reaches silence from about Wave 7).
+
+**Published:** every resistor and capacitor named above, the comparator's two voltages, the lines the stages stand on.
+**Ours** (said at the top of `WaveTrem.h`): how far the comparator's output swings (set so the fastest Rate is 10 a
+second, the figure quoted for the pedal), how near its supply the wave stage can swing, and the small loss in the two
+buffers (set so Depth 0 is the 1 dB under that the write-up measures).
+
+Checks (39, its own and the standard ones): the speed range, Wave's gain, the number of pulses at Rate 0, 5 and 10, the
+depth at Wave 0, the silence at Wave 10, the low cut against the circuit's sum, no click at any setting, and it costs
+about 0.1% of a block.
+
+## The first tremolo is retired (30 December 2026)
+
+`tremolo` is off the Add list (`EffectType::retired`). Every preset, song and chain that names it still loads and sounds
+exactly as it did, and its line in `src/effects/Registry.cpp` stays for good.
+
+**`tools/tremolo_to_vibrato.py`** moves Tom's own files in `Documents/GigRig` once he has listened and picked. **It has
+not been run.**
+
+1. On the rig, run `python3 ~/gig-rig-code/tools/tremolo_to_vibrato.py ~/Documents/GigRig`. It lists every file it would
+   change and the settings it would write, and changes nothing.
+2. Run it again with `--go` at the end to make the changes. A copy of each file goes first into the folder
+   **Before amp vibrato** beside it.
+3. Load the song again to hear it. `--undo` puts every copy back.
+
+Where each tremolo goes: into **the amp's Vibrato** when the chain has an amp before it whose capture is drawn as the
+combo (the tremolo's slot is taken out and the amp gains Vibrato, Speed and Intensity); into **the tremolo pedal**
+everywhere else (the acoustic chain). A song's own lines follow the presets that song loads, and a switch row
+`tremolo on off` becomes `amp vibrato` or `wavetrem on off`.
+
+How the settings are matched: the same number of pulses a second, and the same depth in dB at the bottom of each pulse.
+The pedal's Wave is matched to the old Shape by how long the pulse spends between loud and quiet, and its Level is set
+to give back the pedal's own small drop. The amp has no Shape (its pulse is the lamp's), so the old Shape is let go.
+
+**One thing Tom should know before he runs it:** the amp's circuit cannot pulse slower than about 3.1 times a second,
+and most of his electric presets have the tremolo at 2.4 to 2.95. Those come out at Speed 1, a little faster than he had
+them, and the list marks each one. A chain he wants slower than that can keep the old tremolo, or have the pedal put
+after the amp by hand.
 
 ## The circuit gold overdrive and vibe in place of the first ones (30 December 2026)
 

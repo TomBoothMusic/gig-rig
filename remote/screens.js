@@ -450,7 +450,7 @@ const pedalLook = {
     amp: { k: 'amp', c: '#20201f' },
     wah: { k: 'rocker', c: '#1b1b1d' }, circuitwah: { k: 'rocker', c: '#1b1b1d' }, whammy: { k: 'rocker', c: '#b3202a' }, volume: { k: 'rocker', c: '#5a6068' },
     flanger: { k: 'stomp', c: '#7d4bc2' }, chorus: { k: 'stomp', c: '#5db6e8' }, vibrato: { k: 'stomp', c: '#2aa39a' }, univibe: { k: 'stomp', c: '#3b3f46' }, lampvibe: { k: 'stomp', c: '#3b3f46' },
-    tremolo: { k: 'stomp', c: '#d98a2b' }, analogdelay: { k: 'stomp', c: '#2d6b4f' }, tapedelay: { k: 'stomp', c: '#d8cfb8' }, digitaldelay: { k: 'stomp', c: '#dfe6ec' },
+    tremolo: { k: 'stomp', c: '#d98a2b' }, wavetrem: { k: 'stomp', c: '#d98a2b' }, analogdelay: { k: 'stomp', c: '#2d6b4f' }, tapedelay: { k: 'stomp', c: '#d8cfb8' }, digitaldelay: { k: 'stomp', c: '#dfe6ec' },
     spring: { k: 'stomp', c: '#a8875a' },
 };
 

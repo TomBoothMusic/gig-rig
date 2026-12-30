@@ -261,6 +261,10 @@ target_sources(GigRig PRIVATE
     src/effects/tapedelay/TapeDelay.cpp
     src/effects/spring/SpringReverb.cpp
     src/effects/tremolo/Tremolo.cpp
+    src/effects/wavetrem/WaveTrem.cpp
+    src/effects/wavetrem/WaveTremChecks.cpp
+    src/effects/amp/AmpVibratoChecks.cpp
+    src/effects/amp/AmpReverbChecks.cpp
     src/effects/vibrato/Vibrato.cpp
     src/effects/chorus/Chorus.cpp
     src/effects/flanger/Flanger.cpp

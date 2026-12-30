@@ -394,9 +394,9 @@ bool EffectsRack::openTargetFor (const PedalAssign& a, int& chainOut, int& slotO
 
     chainOut = juce::jlimit (0, numChains - 1, a.chain);
     slotOut = isSlotAction (a.action) ? a.action - 10
-            : a.action == 7 || a.action == actionPreviousAmp ? openTheAmp : -1;
+            : a.action == 7 || a.action == actionPreviousAmp || a.action == actionAmpVibrato ? openTheAmp : -1;
 
-    return isSlotAction (a.action) || a.action == 7 || a.action == actionPreviousAmp || a.action == 0 || a.action == 1
+    return isSlotAction (a.action) || a.action == 7 || a.action == actionPreviousAmp || a.action == actionAmpVibrato || a.action == 0 || a.action == 1
         || a.action == 9 || a.action == actionNextDrive || a.action == actionPreviousDrive;
 }
 
@@ -893,6 +893,45 @@ juce::StringArray EffectsRack::driveCycle (int c) const
     return chains[(size_t) juce::jlimit (0, numChains - 1, c)].driveCycle;
 }
 
+int EffectsRack::ampVibratoOn (int c) const
+{
+    const auto& slots = chains[(size_t) juce::jlimit (0, numChains - 1, c)].chain.model().slots;
+
+    for (const auto& slot : slots)
+        if (slot.type == "amp")
+            return slot.param ("vibrato", 0.0f) >= 0.5f ? 1 : 0;
+
+    return -1;
+}
+
+juce::String EffectsRack::flipAmpVibrato (int c)
+{
+    // The amp's footswitch: the chain's amp keeps playing and only its Vibrato goes on or off (the lamp lets go by itself,
+    // so nothing clicks). The setting is the chain's, like a knob turned on the amp's page.
+    c = juce::jlimit (0, numChains - 1, c);
+    auto& ch = chain (c);
+    const juce::String label = "Chain " + juce::String (c + 1) + " amp: ";
+
+    for (int k = 0; k < (int) ch.model().slots.size(); ++k)
+    {
+        if (ch.model().slots[(size_t) k].type != "amp")
+            continue;
+
+        auto* fx = ch.effect (k);
+        const int p = fx != nullptr ? fx->paramIndex ("vibrato") : -1;
+
+        if (p < 0)
+            break;
+
+        const bool on = ch.model().slots[(size_t) k].param ("vibrato", 0.0f) < 0.5f;
+        ch.setParam (k, p, on ? 1.0f : 0.0f);
+        dirty = true;
+        return ampNote = label + (on ? "Vibrato on" : "Vibrato off");
+    }
+
+    return ampNote = label + "this chain has no amp";
+}
+
 juce::String EffectsRack::nextAmp (int c, int step)
 {
     c = juce::jlimit (0, numChains - 1, c);
@@ -1032,6 +1071,7 @@ int EffectsRack::pedalToggleState (const PedalAssign& a) const
     if (a.action == actionBass) return bassTaken.load() ? (bassOn ? 1 : 0) : -1;
     if (a.action == 0)      return routing (c).listen == Listen::effects ? 1 : 0;
     if (a.action == 1)      return routing (c).on ? 1 : 0;
+    if (a.action == actionAmpVibrato) return ampVibratoOn (c);
 
     if (isSlotAction (a.action))
     {
@@ -1055,6 +1095,8 @@ void EffectsRack::doPedalAction (const PedalAssign& a)
         takeNote = takeStep();
     else if (a.action == 7 || a.action == actionPreviousAmp)
         nextAmp (c, a.action == 7 ? 1 : -1);
+    else if (a.action == actionAmpVibrato)
+        flipAmpVibrato (c);
     else if (a.action == actionNextDrive || a.action == actionPreviousDrive)
     {
         if (onStepDrive != nullptr)
@@ -1101,6 +1143,7 @@ juce::String EffectsRack::pedalAssignText (const PedalAssign& a, bool brief) con
                       : a.action == 9 ? (brief ? (toeOn ? "toe switch (ON)" : "toe switch (off)")
                                                : (toeOn ? "toe switch (ON: electric full, acoustic off, the pedal works the wah or whammy)" : "toe switch (off: the pedal is the acoustic and electric blend)"))
                       : a.action == 7 ? "next amp sound" : a.action == actionPreviousAmp ? "previous amp sound"
+                      : a.action == actionAmpVibrato ? "amp vibrato on/off"
                       : a.action == actionNextDrive ? "next drive preset" : a.action == actionPreviousDrive ? "previous drive preset"
                       : a.action == 0 ? "A/B" : a.action == 1 ? "chain on/off"
                       : "slot " + juce::String (a.action - 9) + (a.action - 10 < (int) m.slots.size()

@@ -78,7 +78,7 @@ Naming things:
   one of the same kind is `eq #2`.
 - A setting is its id or its name on screen. Ids are listed in `docs/effects.md`.
 - What a switch does: `compare`, `chain on off`, `tap tempo`, `whammy`, `wah`, `delay throw`,
-  `test take`, `next amp`, `previous amp`, `next drive`, `previous drive` (3 Dec 2026), `pedal toe` (no chain needed: the switch stands in for the expression pedal, toe down while held and heel down when let go; for testing until the board has a pedal), `toe switch` (the expression pedal's toe switch: electric full, acoustic muted, the chain's wah or whammy on; see `docs/mixer.md`), `harmony` (the harmony sings only while the switch is held), or `<effect> on off` (for example `chain 1 / tubescreamer on off`).
+  `test take`, `next amp`, `previous amp`, `next drive`, `previous drive` (3 Dec 2026), `pedal toe` (no chain needed: the switch stands in for the expression pedal, toe down while held and heel down when let go; for testing until the board has a pedal), `toe switch` (the expression pedal's toe switch: electric full, acoustic muted, the chain's wah or whammy on; see `docs/mixer.md`), `harmony` (the harmony sings only while the switch is held), `amp vibrato` (30 Dec 2026: the amp's own Vibrato on and off on that chain, for example `switch 4 = Electric / amp vibrato`; not the same as `vibrato on off`, which switches the vibrato pedal), or `<effect> on off` (for example `chain 1 / tubescreamer on off`).
 
 When a line cannot be used (a preset that is not in the folder, a setting no effect has), the
 song still loads. The line is reported as `PROBLEM:` on the Songs tab and in the report, and a

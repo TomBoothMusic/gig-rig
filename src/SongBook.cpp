@@ -118,7 +118,8 @@ namespace
     constexpr const char* actionWords[] = { "compare", "chain on off", "tap tempo", "whammy", "test take", "delay throw", "wah", "next amp", "harmony", "toe switch" };
     // The actions numbered 91 to 93 (EffectsRack, 3 Dec 2026). SAVED ON TOM'S DISK as song-file words: never change one, only add.
     constexpr std::pair<int, const char*> moreActionWords[] = { { EffectsRack::actionNextDrive, "next drive" }, { EffectsRack::actionPreviousDrive, "previous drive" },
-                                                                { EffectsRack::actionPreviousAmp, "previous amp" }, { EffectsRack::actionFree, "free" } };
+                                                                { EffectsRack::actionPreviousAmp, "previous amp" }, { EffectsRack::actionFree, "free" },
+                                                                { EffectsRack::actionAmpVibrato, "amp vibrato" } };
 }
 
 //==============================================================================

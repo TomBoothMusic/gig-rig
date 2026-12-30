@@ -528,6 +528,14 @@ gear each needs. **New this week, none tried:** `board-look`, `fx-bank-2`, `rec-
 - **Tom's presets and songs onto the circuit gold overdrive, vibe, fuzz and Sixties wah, and the green overdrive's circuit tone stage** (30 Dec 2026, Tom's picks): `tools/pedals_to_circuit.py` is not yet run on the W1.
   Run it there (list first, then `--go`) with Tom's yes for that session, on a build with the 30 Dec evening's pull request in it, then load the song again.
   `--undo` puts the copies back. `docs/effects.md`, "The circuit gold overdrive and vibe in place of the first ones".
+- **The amp's Reverb** (30 Dec 2026; `docs/effects.md`, "The amp's Reverb, from the circuit"): built, **not heard by Tom**. His listening clips are in
+  the project files, `amp-reverb-30-dec/`. `tools/spring_to_amp_reverb.py` (list, `--go`, `--undo`) is **not run and waits for his pick**. The one figure
+  to move if every number sounds too wet or too dry is `tankFullVolts` in `src/effects/amp/AmpReverb.h`. The app's own self-test has not run with it
+  (only the plain-C++ effect checks): CI must. The demo's data has not been topped up with the amp's `reverb` setting. No switch job for it yet.
+- **The amp's Vibrato and the tremolo pedal** (30 Dec 2026; `docs/effects.md`, the three sections of that day): built, **not heard by Tom**. His
+  listening clips are in the project files, `tremolo-30-dec/`. `tools/tremolo_to_vibrato.py` (list, `--go`, `--undo`) is **not run and waits for his
+  pick**; most of his electric presets have the tremolo slower (2.4 to 2.95 a second) than the amp's circuit can go (3.1 at Speed 1), which the list
+  marks. `Gear names.txt` wants a line for `wavetrem`. The demo's data has not been topped up with the new effect and the amp's three settings.
 - **The circuit wah** (`circuitwah`, 30 Dec 2026, heard by Tom on clips and picked, Sixties): it needs a `circuitwah` line in `Gear names.txt` on the W1.
 - **The gold overdrive's lid figure**: Tom's own copy of the real artwork is `Centaur art.svg` in the project files (`gear-faces/logos/`); it goes in
   `~/Documents/GigRig/Gear logos/` on the W1 (docs/remote.md, the five pedals' faces).

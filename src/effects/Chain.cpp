@@ -767,7 +767,12 @@ void Chain::resetEach (const char* typeId) noexcept
         for (auto& s : live->slots)
             // By its letters, never by where the word lives: two files' copies of "@tails" are one place in memory only when the
             // linker folds them, which the memory detector's build does not (found there 18 Dec 2026: no tail was ever reset).
-            if (std::strcmp (typeId, tails) == 0 ? s->fx->hasTail() : s->fx->typeId() == typeId)    // short ids fit inside the string itself: no memory is taken
+            if (std::strcmp (typeId, tails) == 0)
+            {
+                if (s->fx->hasTail())
+                    s->fx->restartTail();
+            }
+            else if (s->fx->typeId() == typeId)    // short ids fit inside the string itself: no memory is taken
                 s->fx->reset();
 }
 
