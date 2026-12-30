@@ -7,6 +7,7 @@ drive=1.5
 tone=3.7
 low=1.55
 level=0.5
+circuit=1
 slot=marshall
 on=1
 level=-17.2

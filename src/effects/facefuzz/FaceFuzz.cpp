@@ -11,12 +11,12 @@ namespace gigrig::fx
 namespace
 {
     constexpr double pi = 3.14159265358979323846;
-    constexpr int N = 9, S = 4, P = 4;
+    constexpr int N = 8, S = 3, P = 4;
 
     // The circuit's points (the mirror image: supply positive). Ground is -1.
-    enum Node { pickup = 0, afterCoil, base1, collector1, collector2, tap, potTop, emitter2, wiper };
-    // What remembers: C1, the pickup's coil, C2, C3.
-    enum State { sC1 = 0, sCoil, sC2, sC3 };
+    enum Node { pickup = 0, base1, collector1, collector2, tap, potTop, emitter2, wiper };
+    // What remembers: the three capacitors.
+    enum State { sC1 = 0, sC2, sC3 };
 
     inline double knob (float v) noexcept   { return std::clamp ((double) v / 10.0, 0.0, 1.0); }
 
@@ -105,8 +105,8 @@ namespace
     struct Wiring
     {
         // Each state's two ends, each junction's two ends, where each transistor current leaves and enters.
-        static constexpr int stateA[S] = { afterCoil, pickup, wiper, tap };
-        static constexpr int stateB[S] = { base1, afterCoil, -1, potTop };
+        static constexpr int stateA[S] = { pickup, wiper, tap };
+        static constexpr int stateB[S] = { base1, -1, potTop };
         static constexpr int portA[P] = { base1, base1, collector1, collector1 };
         static constexpr int portB[P] = { -1, collector1, emitter2, collector2 };
     };
@@ -137,8 +137,7 @@ namespace
         between (emitter2, base1, 1.0 / FaceFuzz::r4);
     }
 
-    // 'conduct' is what each state is for one sample (a capacitor 2C/T, a coil T/2L; for the circuit at rest a
-    // capacitor is nothing and the coil a plain wire).
+    // 'conduct' is what each capacitor is for one sample (2C/T; for the circuit at rest it is nothing).
     bool reduce (Reduced& r, double fuzz, const std::array<double, S>& conduct) noexcept
     {
         std::array<std::array<double, 2 * N>, N> m {};
@@ -302,7 +301,7 @@ namespace
         return steps;
     }
 
-    // Where the circuit rests: the capacitors pass nothing and the coil is a wire.
+    // Where the circuit rests: the capacitors pass nothing.
     struct AtRest
     {
         std::array<double, P> ports {}, currents {};
@@ -312,7 +311,7 @@ namespace
     AtRest findRest()
     {
         Reduced r;
-        reduce (r, 0.5, { 0.0, 1.0e3, 0.0, 0.0 });
+        reduce (r, 0.5, { 0.0, 0.0, 0.0 });
         AtRest rest;
         rest.ports = { 0.1, -0.4, 0.1, -3.0 };
         // Walks the supply up from nothing, so that Newton's method always starts close to its answer.
@@ -361,7 +360,6 @@ namespace
         resistors<cd> (fuzz, [&between] (int x, int y, double g) { between (x, y, cd (g, 0.0)); });
         const cd jw (0.0, 2.0 * pi * hz);
         between (Wiring::stateA[sC1], Wiring::stateB[sC1], jw * FaceFuzz::c1);
-        between (Wiring::stateA[sCoil], Wiring::stateB[sCoil], 1.0 / (jw * FaceFuzz::pickupHenries));
         between (Wiring::stateA[sC2], Wiring::stateB[sC2], jw * FaceFuzz::c2);
         between (Wiring::stateA[sC3], Wiring::stateB[sC3], jw * FaceFuzz::c3);
         // The transistors: current j into each point, for each junction voltage m.
@@ -413,12 +411,21 @@ double FaceFuzz::volumeTaper (double k) noexcept
     return (std::exp (a * std::clamp (k, 0.0, 1.0)) - 1.0) / (std::exp (a) - 1.0);
 }
 
+double FaceFuzz::fuzzTaper (double k) noexcept
+{
+    // OURS (the pedal's is a plain pot, on which nearly all the change sits in the last tenth of the turn): the
+    // stage's gain is very nearly one over (a little + the track left above the wiper), so the wiper is put where
+    // that sum is fuzzSpread to the power of the turn still to go. The gain then rises by the same number of dB for
+    // every number on the knob. The ends are the pot's own ends, exactly.
+    const double toGo = 1.0 - std::clamp (k, 0.0, 1.0);
+    return 1.0 - (std::pow (fuzzSpread, toGo) - 1.0) / (fuzzSpread - 1.0);
+}
+
 void FaceFuzz::onPrepare (double rate, int maxBlock)
 {
     os.prepare (rate, maxBlock);
     const double inner = rate * os.getFactor();
-    g = { 2.0 * c1 * inner, 1.0 / (2.0 * pickupHenries * inner), 2.0 * c2 * inner, 2.0 * c3 * inner };
-    sign = { 1.0, -1.0, 1.0, 1.0 };
+    g = { 2.0 * c1 * inner, 2.0 * c2 * inner, 2.0 * c3 * inner };
     const AtRest rest = findRest();
     restPorts = rest.ports;
     restBase = rest.base;
@@ -433,10 +440,10 @@ void FaceFuzz::onReset() noexcept
     os.clear();
     // Every capacitor as it sits with no sound, so that a start is silent: C1 holds Q1's base voltage, C2 the
     // wiper's share of Q2's emitter voltage, C3 the output tap's.
-    const double f = knob (value (pFuzz));
+    const double f = fuzzTaper (knob (value (pFuzz)));
     const double top = std::max ((1.0 - f) * fuzzPot, 1.0), bottom = std::max (f * fuzzPot, 1.0);
     Held h;
-    h.z = { g[sC1] * -restBase, 0.0, g[sC2] * restEmitter * bottom / (top + bottom), g[sC3] * restTap };
+    h.z = { g[sC1] * -restBase, g[sC2] * restEmitter * bottom / (top + bottom), g[sC3] * restTap };
     h.v = restPorts;
     h.before = restPorts;
     held = { h, h };
@@ -445,7 +452,7 @@ void FaceFuzz::onReset() noexcept
 void FaceFuzz::update()
 {
     Reduced r;
-    if (! reduce (r, knob (value (pFuzz)), g))
+    if (! reduce (r, fuzzTaper (knob (value (pFuzz))), g))
         return;
     portFromState = r.portFromState;        portFromCurrent = r.portFromCurrent;
     portFromIn = r.portFromIn;              portFromSupply = r.portFromSupply;
@@ -479,7 +486,7 @@ void FaceFuzz::processChunk (float* const* ch, int numCh, int n) noexcept
             for (int k = 0; k < ports; ++k)
             {
                 const auto& row = portFromState[(size_t) k];
-                p[(size_t) k] = portFromIn[(size_t) k] * vin + portFromSupply[(size_t) k] + row[0] * z[0] + row[1] * z[1] + row[2] * z[2] + row[3] * z[3];
+                p[(size_t) k] = portFromIn[(size_t) k] * vin + portFromSupply[(size_t) k] + row[0] * z[0] + row[1] * z[1] + row[2] * z[2];
             }
             // Starts Newton's method where the junctions are heading (a straight line through the last two answers):
             // on all but the corners of the wave one step is then enough.
@@ -491,7 +498,7 @@ void FaceFuzz::processChunk (float* const* ch, int numCh, int n) noexcept
             solveJunctions (p, portFromCurrent, h.v, i);
 
             const double out = outFromIn * vin + outFromSupply
-                               + outFromState[0] * z[0] + outFromState[1] * z[1] + outFromState[2] * z[2] + outFromState[3] * z[3]
+                               + outFromState[0] * z[0] + outFromState[1] * z[1] + outFromState[2] * z[2]
                                + outFromCurrent[0] * i[0] + outFromCurrent[1] * i[1] + outFromCurrent[2] * i[2] + outFromCurrent[3] * i[3];
 
             std::array<double, states> next;
@@ -500,9 +507,9 @@ void FaceFuzz::processChunk (float* const* ch, int numCh, int n) noexcept
                 const auto& a = stateFromState[(size_t) j];
                 const auto& b = stateFromCurrent[(size_t) j];
                 const double v = stateFromIn[(size_t) j] * vin + stateFromSupply[(size_t) j]
-                                 + a[0] * z[0] + a[1] * z[1] + a[2] * z[2] + a[3] * z[3]
+                                 + a[0] * z[0] + a[1] * z[1] + a[2] * z[2]
                                  + b[0] * i[0] + b[1] * i[1] + b[2] * i[2] + b[3] * i[3];
-                next[(size_t) j] = sign[(size_t) j] * (2.0 * g[(size_t) j] * v - z[(size_t) j]);
+                next[(size_t) j] = 2.0 * g[(size_t) j] * v - z[(size_t) j];
             }
             h.z = next;
             u[s] = (float) (scale * out);
@@ -525,24 +532,23 @@ FaceFuzz::Rest FaceFuzz::restingVolts()
 
 std::complex<double> FaceFuzz::analogResponse (double hz, double fuzz, double volume)
 {
-    // A volt from the pickup is 1 / pickupOhms amps into its first point.
+    // A volt from the guitar is 1 / pickupOhms amps into the pedal's input socket.
     return smallSignal (hz, fuzz, pickup)[potTop] / pickupOhms * volumeTaper (volume);
 }
 
 std::complex<double> FaceFuzz::socketResponse (double hz, double fuzz, double volume)
 {
     const auto v = smallSignal (hz, fuzz, pickup);
-    return v[potTop] / v[afterCoil] * volumeTaper (volume);
+    return v[potTop] / v[pickup] * volumeTaper (volume);
 }
 
 double FaceFuzz::inputOhms (double hz, double fuzz)
 {
-    // What an amp pushed in before C1 raises there, with the guitar taken away: the coil and the pickup's
-    // resistance are in a row to ground from that point, so they are taken off the answer again.
+    // What an amp pushed in at the socket raises there, with the guitar taken away: the guitar's resistance goes
+    // to ground from that point, so it is taken off the answer again.
     using cd = std::complex<double>;
-    const cd withGuitar = smallSignal (hz, fuzz, afterCoil)[afterCoil];
-    const cd guitar = cd (pickupOhms, 2.0 * pi * hz * pickupHenries);
-    return std::abs (1.0 / (1.0 / withGuitar - 1.0 / guitar));
+    const cd withGuitar = smallSignal (hz, fuzz, pickup)[pickup];
+    return std::abs (1.0 / (1.0 / withGuitar - 1.0 / pickupOhms));
 }
 
 } // namespace gigrig::fx

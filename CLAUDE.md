@@ -743,7 +743,7 @@ drive whichever wah a chain has (`EffectsRack::expressionSlot`, `sweepWah`). `q`
 and start at the pedal's parts; `heelstop`, `toestop`, `gear` (Tom moved his real one's rack along the pot), `taper` are the foot's road to the
 pot; `glide`, `level`. **A quiet sound follows the circuit's true analog answer within 0.3 dB at 96 and 48 kHz, and the Classic's sweep and gains
 sit inside the manual's figures** (checks: change a part, the checks' sums move with it). The coil's loss (40 ohms) and the pot's law are ours and
-say so at the top of `WahCircuit.h`. **The old `wah` is untouched and both are offered until Tom picks.** No maker's name or model number in its
+say so at the top of `WahCircuit.h`. **Tom picked Sixties (30 Dec 2026): it is where `model` starts, and Level 0 is as loud as the pedal switched off (`CircuitWah::evenDb`, matched per model on his take by how loud it sounds (Zwicker loudness; a plain level match sounded quiet to Tom); the checks that hold the circuit's volts set Level to minus it; a check on his take). `wah` is retired (off the Add list, still loads; the switch job "wah" drives either).** No maker's name or model number in its
 files: real names come only from Tom's `Gear names.txt`. Ids: never rename.
 
 **The gold overdrive, from the circuit** (29 Dec 2026, Tom: the first copy never sounded right to him; `docs/effects.md`, "The gold overdrive,
@@ -755,14 +755,17 @@ a part, change the check's sums with it). **Tom picked it over the old `klon` (3
 its files. Ids: never rename.
 
 **The round fuzz, from the circuit** (30 Dec 2026, Tom: everything as close to the originals as it can be; `docs/effects.md`, "The round fuzz,
-from the circuit"; **not heard by Tom until he says so**): effect `facefuzz` (`src/effects/facefuzz/`), the round two-transistor fuzz of 1966: all
+from the circuit"; heard by Tom on clips of his take, not yet played on the rig): effect `facefuzz` (`src/effects/facefuzz/`), the round two-transistor fuzz of 1966: all
 eleven parts of the published schematic, both germanium transistors as Ebers-Moll junctions (junction figures measured in a conference paper; the
 saturation current and gains ours, as a builder picks a pair), the feedback and every capacitor solved together every sample (Newton's method on
-the four junction voltages; its own small solver, because the transistors sit inside the loop), **and the guitar's pickup as part of the circuit**
-(6k and 2.5 H, our assumption, at the top of `FaceFuzz.h`). Controls are the pedal's own: `fuzz`, `volume` (0 to 10). **A quiet sound follows the
+the four junction voltages; its own small solver, because the transistors sit inside the loop), **and the guitar as part of the circuit: a pickup's
+resistance (6k) and no coil** (our assumption; the first build had a 2.5 H coil too, and Tom picked the brighter sound without it by ear, 30 Dec 2026:
+it suits his humbuckers and single coils; never put a coil back without his say-so). Controls are the pedal's own: `fuzz`, `volume` (0 to 10).
+**The Fuzz knob's law is ours** (Tom the same day: 5 was still clean, 10 far too much): `FaceFuzz::fuzzTaper` spreads the plain pot so each number adds
+the same 3 dB of gain; **0 and 10 are the pot's own ends, exactly** (checks). **A quiet sound follows the
 circuit's true analog answer within 0.3 dB at 96 and 48 kHz, and the circuit rests where the published analysis says a good one does** (checks:
-change a part, the checks' sums move with it). **The old `fuzz` is untouched and both are offered.** The rig cannot see the guitar's volume knob, so
-a rolled-back guitar is answered as soft picking (a "guitar volume" knob under the face is Tom's to ask for). No maker's name or model number in its
+change a part, the checks' sums move with it). **Tom picked it (30 Dec 2026): `fuzz` is retired, still loads.** The rig cannot see the guitar's volume knob, so
+a rolled-back guitar is answered as soft picking (a "guitar volume" knob under the face: Tom said no, he uses the guitar's own). No maker's name or model number in its
 files. Ids: never rename.
 
 **The green overdrive's tone stage, from the circuit** (30 Dec 2026; `docs/effects.md`, the section of that name; **not heard by Tom until he says
@@ -770,7 +773,11 @@ so**): `ts` has a switch `circuit` (on screen Circuit, on the strip), added afte
 20k Tone pot between the amplifier's inputs with 220 ohms and 0.22 uF on its wiper, 1 uF into the Level pot; one `circuit::Net` at the inner rate,
 held to its true analog answer by a check). **Off, how it starts and how every preset and song saved before it reads, is the tone stage of every
 build before, sample for sample** (a check against `asBefore` in `TubeScreamerChecks.cpp`, a kept copy of the old code: never change it). The
-circuit is darker at the same knob (Tone 9 is about where 6.6 was).
+circuit is darker at the same knob (Tone 9 is about where 6.6 was). **Tom picked the circuit (30 Dec 2026; Tone 9 too bright, he sets it by ear):
+the starter presets have `circuit=1` with their knobs kept; the switch still STARTS off in code so older files read as before.**
+**Moving Tom's files** to all of these: `tools/pedals_to_circuit.py` (also `fuzz` to `facefuzz`, Fuzz kept and Volume matched for loudness, Tone and
+Bias dropped; `wah` to `circuitwah` Sixties at its own settings; `ts` gets `circuit=1`; a song's `chain N / wah` at a line's end is the switch job and
+stays). Run on the W1 only with Tom's yes.
 
 **Checks every effect must pass (in the self-test, so CI enforces them)**
 

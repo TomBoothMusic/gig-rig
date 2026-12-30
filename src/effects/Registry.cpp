@@ -133,7 +133,7 @@ const std::vector<EffectType>& effectTypes()
         { "marshall", "Marshall in a box",   "Drive", "Cranked Plexi / JCM800-style preamp with bass, middle, treble and presence.",
           [] { return std::make_unique<MarshallBox>(); }, [] (const Check& c) { driveChecks ("marshall", c); }, "", true },   // retired: off the Add list since the high gain amp captures (Tom, 30 Dec 2026); presets and songs with it still load
         { "fuzz",     "Fuzz Face style",     "Drive", "Round, woolly two-transistor fuzz, with a bias knob for the sputtery dying-battery sound.",
-          [] { return std::make_unique<Fuzz>(); }, fuzzChecks },
+          [] { return std::make_unique<Fuzz>(); }, fuzzChecks, "", true },   // retired: Tom picked the circuit fuzz (30 Dec 2026); presets and songs with it still load
         { "facefuzz", "Round fuzz (circuit)", "Drive", "The round two-transistor fuzz of 1966 worked out from its circuit: two germanium transistors in a feedback loop, the guitar's pickup part of it. Fuzz and Volume, as on the pedal.",
           [] { return std::make_unique<FaceFuzz>(); }, faceFuzzChecks },
         { "boost",    "Clean boost",         "Drive", "Louder with a little colour, to push a drive or the amp.",
@@ -177,7 +177,7 @@ const std::vector<EffectType>& effectTypes()
         { "whammy",       "Whammy style pedal", "Pitch", "Bends the guitar up or down as far as two octaves (or a dive bomb) with the Pedal slider or a held switch; harmony and detune modes too.",
           [] { return std::make_unique<Whammy>(); }, whammyChecks },
         { "wah",          "Wah pedal",             "Filter", "A Cry Baby style wah. Rock it with the Pedal slider or a held switch; set where the sweep starts and ends, how narrow the peak is (Q) and how deep.",
-          [] { return std::make_unique<Wah>(); }, wahChecks },
+          [] { return std::make_unique<Wah>(); }, wahChecks, "", true },   // retired: Tom picked the circuit wah, Sixties (30 Dec 2026); presets and songs with it still load
         { "circuitwah",   "Wah (circuit)",         "Filter", "The classic inductor wah worked out from its circuit: the coil, the sweep capacitor and both transistors solved every sample. Classic or Sixties; Q and Range as the pedal's own parts; the feel under the foot set by Heel Stop, Toe Stop, Gear and Taper.",
           [] { return std::make_unique<CircuitWah>(); }, circuitWahChecks },
         { "volume",       "Volume pedal",          "Utility", "A volume pedal you can place anywhere: between the drives and the amp it cleans the amp up as it turns down. Slide Pedal position to work it (it moves the volume pedal in every chain at once). Quietest level sets how quiet it gets when backed right off.",

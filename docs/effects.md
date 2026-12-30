@@ -1718,7 +1718,10 @@ be, the fuzz too ("probably the most nostalgic version, so it kind of feels nice
 needs another kind of fuzz, that is another effect). Effect `facefuzz` (`src/effects/facefuzz/`, in the Add list as
 **Round fuzz (circuit)**) is the round two-transistor fuzz of 1966 worked out from its circuit. **The old `fuzz` is
 untouched** and both are offered; his presets still load the old one. No maker's name or model number is in the new
-files. **Not heard by Tom until he says so.**
+files.
+
+**Heard by Tom, 30 Dec 2026, on clips of his own take, and two things changed the same day** (below: "The guitar,
+by Tom's ear" and "The Fuzz knob's law"). He liked the clipping. Not yet played by him on the rig.
 
 **Sources.** The pedal's widely published schematic and parts list, read through an electronics site's stage-by-stage
 analysis (the part values, where a good one rests, its input impedance, its gain, how it clips); a 2017 conference
@@ -1738,9 +1741,8 @@ into simulator models and ran this circuit with them.
 - **R4** (100k) from Q2's emitter back to Q1's base: the feedback that sets where both transistors rest and makes the
   pedal's input a very low impedance.
 - **The guitar itself.** The pedal's input is so low (about 6k at full Fuzz, a few hundred ohms with Fuzz down) that
-  the pickup is part of the circuit: its coil and its resistance sit in a row before C1. That is why the real pedal
-  sounds woolly with Fuzz turned down (the coil into a near-short loses its top) and why it must be first after the
-  guitar.
+  the guitar is part of the circuit: a pickup's resistance sits in a row before C1, and the pedal's input loads it.
+  The first build had the pickup's coil there too; Tom chose the sound without it (next section but one).
 - **The transistors**: germanium, each as two junctions that work on each other (the Ebers-Moll equations): both
   junctions of both transistors, so Q1 running out of room, Q2 shutting off and Q2 bottoming are all in it, and the
   leakage germanium is known for comes with the equations.
@@ -1761,29 +1763,67 @@ solver starts each sample where the junctions are heading, so most samples take 
   (its collector at -8.3 V), a pedal that sputters. The published analysis gives the gains builders choose (70 to 80
   and 110 to 130) and where a good pedal rests (Q1's collector at -0.5 to -0.7 V, Q2's at -4.5 V, half the battery);
   with 1.2 uA and 70 / 120 ours rests at -0.66 and -4.79 V. A check holds it there.
-- *Ours*: **the guitar is one single-coil pickup with its volume full up, 6k and 2.5 henries.** The rig only ever sees
-  the voltage the guitar gave an input that does not load it, so the pickup's own impedance has to be assumed, and it
-  matters more than any other figure here. Two numbers at the top of the header (`pickupOhms`, `pickupHenries`).
+- *Ours, and Tom's pick by ear*: **the guitar is a pickup's resistance, 6k, with its volume full up, and no coil.**
+  The rig only ever sees the voltage the guitar gave an input that does not load it, so the guitar's own impedance
+  has to be assumed, and it matters more than any other figure here. One number at the top of the header
+  (`pickupOhms`).
+- *Ours*: **the Fuzz knob's law** (`fuzzTaper`, `fuzzSpread`). The pedal's pot is a plain one.
 - *Ours*: the battery is a fresh 9 V with no resistance of its own; the Volume pot's wiper feeds something that does
   not load it. Volts as every drive here: 0.5 of full scale is a volt at the guitar.
 - Left out: the transistors' small capacitances (the paper found them to matter least, and to soften the very top a
   little), and how they change with heat.
 
-**How it cleans up, honestly.** A softer note comes out cleaner, as on the pedal: at Fuzz 5 a note 20 dB softer has a
-tenth of the harmonics. But the real pedal's famous clean-up is more than that. Turning the guitar's own volume down
+**The guitar, by Tom's ear (30 Dec 2026).** The first build put a whole single-coil pickup in front of C1: 6k and a
+coil of 2.5 henries. Into this pedal's low input a coil loses its top, which is part of why a real one can sound
+woolly, and how much depends on the guitar. Tom plays humbuckers and single coils, so no one coil is right. He heard
+his own take both ways at Fuzz 10 (clips 03 and 07 of the first listening set; 07 was the same circuit with the coil
+made a thousandth of a henry, which is no coil at all for sound) and said: "The pickup removed tone, the brighter
+tone, is much better ... let's roll with the pickup removed thing." **So the coil is out of the circuit**: its point
+and what it remembered are gone from the solver (eight points and three capacitors, where there were nine and four),
+not set to a small number. The new Fuzz 10 against the clip he picked: the same to 63 dB under the sound (the last
+trace of that thousandth of a henry). The 6k stays: it is what the pedal's low input pulls against, and with the
+Fuzz knob it sets the gain.
+
+**The Fuzz knob's law (30 Dec 2026, ours).** Tom, on the same clips: "5 was like pretty clean still, and 10 was way
+too distorted." The pedal's Fuzz pot is a plain 1k pot, and the gain is very nearly one over (a little + the part of
+the track left above the wiper), so on a plain pot nearly everything happens at the top: measured on the circuit's
+own answer at 1 kHz, the gain from the guitar is 16.7 dB at 0, 22.4 dB at 5 and 46.2 dB at 10, and 12 of those dB
+are in the last tenth of the turn. `FaceFuzz::fuzzTaper` is the law between the knob and the pot's wiper:
+
+    wiper = 1 - (30 ^ (1 - knob) - 1) / 29        (knob and wiper 0 to 1; 30 is `fuzzSpread`, the gain's whole range)
+
+which makes the gain rise by the same 3 dB for every number on the knob (a check: every step is 2.7 to 3.0 dB).
+**Fuzz 0 and Fuzz 10 are the pot's own two ends, exactly, so the pedal at full Fuzz is the pedal.** Builders fit a
+pot of this kind (a reverse logarithmic one) to this circuit for the same reason. Measured on Tom's take (the share
+of the sound coming out that is not the guitar's own notes, by how well the output follows the input):
+
+| Fuzz | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| wiper, % of the track | 0 | 30 | 51 | 66 | 77 | 85 | 90 | 94 | 97 | 99 | 100 |
+| gain, dB | 16.7 | 19.6 | 22.6 | 25.5 | 28.5 | 31.5 | 34.5 | 37.5 | 40.5 | 43.5 | 46.2 |
+| bent share, the new law | 0.7% | 2.4% | 6.1% | 11% | 17% | 23% | 28% | 32% | 35% | 37% | 39% |
+| bent share, a plain pot | 0.7% | 1.0% | 1.5% | 2.4% | 3.8% | 5.8% | 8.8% | 13% | 19% | 28% | 39% |
+
+The top of the knob still closes up in how fuzzy it sounds (from 7 the take is nearly all bent whatever the gain):
+that is the pedal running out of room, not the law. **What a number on the knob means changed with this build**; Tom
+had no preset or song saved with this effect.
+
+**How it cleans up, honestly.** A softer note comes out cleaner, as on the pedal: at Fuzz 5 a note 30 dB softer has a
+fortieth of the harmonics. But the real pedal's famous clean-up is more than that. Turning the guitar's own volume down
 puts tens of kilohms of the volume pot in a row with the pickup, and into this pedal's low input that takes far more
 signal away than it takes from an amp (about 24 dB for a turn that would cost an amp 11), and brightens the sound as
 it does. **The rig cannot see where the guitar's volume knob is**, only that the signal got smaller, so our pedal
 answers a rolled-back guitar as it answers soft picking: cleaner, but at full Fuzz not clean. The listening clips of
-30 Dec 2026 have both, side by side. If Tom wants the real thing, the honest way is a third knob under the face that
-puts the guitar's volume pot into the circuit (he would leave the real knob up and turn ours, or give it to the
-expression pedal). Not built: his decision.
+30 Dec 2026 have both, side by side. The honest way to the real thing would be a third knob under the face that puts
+the guitar's volume pot into the circuit. **Tom's answer, 30 Dec 2026: not wanted, he uses the knob on his guitar.**
 
 **Checks** (`FaceFuzzChecks.cpp`): a quiet sound against the circuit's true analog answer (the transistors' slopes at
-rest, the whole network with the pickup, 40 Hz to 6 kHz, Fuzz at its ends and middle, both rates, within 0.3 dB; it
-comes within 0.03); where the circuit rests against the published figures; what the guitar sees looking in (6.5k at
-full Fuzz, published 5.2k to 8.4k); the gain at the input socket at full Fuzz (51.7 dB, published about 48); the Fuzz
-knob as the gain; the Volume pot's taper; a soft note against a hard one; which side of the wave bends at which
+rest, the whole network with the guitar's resistance, 40 Hz to 6 kHz, Fuzz at its ends and middle, both rates,
+within 0.3 dB; it comes within 0.001); where the circuit rests against the published figures; what the guitar sees
+looking in (6.5k at full Fuzz, published 5.2k to 8.4k) and the gain at the input socket at full Fuzz (51.7 dB,
+published about 48), two bench figures that have nothing of the guitar in them; the Fuzz knob as the gain; **the Fuzz
+knob's law** (its ends the pot's ends exactly, only ever upward, every number's step of gain within a fifth of even,
+and a played note at a guitar's level a middling fuzz at 5); the Volume pot's taper; a soft note against a hard one; which side of the wave bends at which
 level (the first bend on one side only, a middling note squared evenly, a hard one lopsided); the most it can put
 out; and what every drive must do. The standard checks run on it too: full-scale noise, jumped knobs, silence out of
 silence (every capacitor starts as it rests, so there is no thump at a start), the processor time.
@@ -2515,3 +2555,26 @@ Tom listened to both pairs and said the circuit ones "sound better in every circ
   unit's 0.5 to 7.6 Hz) and Level becomes the Volume knob, again matched for loudness. A quiet, subtle Chorus setting can need more than
   Volume 10 gives; the script then stops at 10, up to about 2 dB quieter than before. The loudness tables are at the top of the script,
   measured with each effect's own code.
+
+### Tom's next picks the same evening: the fuzz, the wah and the green overdrive's tone stage
+
+Tom listened to the second listening page (fuzz, green overdrive, wah) and picked:
+
+- **The circuit fuzz** (`facefuzz`), in the version without the pickup's coil, with its Fuzz knob spread out (see "The round fuzz,
+  from the circuit"). **`fuzz` is retired** (still loads). The script carries Fuzz over as the same number, sets Volume so the pedal is
+  as loud as before on Tom's take (the first fuzz's Volume was in dB), and drops Tone and Bias, which the real pedal never had. The
+  numbers on the new Fuzz knob mean more fuzz than the old ones did, so Tom sets it again by ear.
+- **The circuit wah, Sixties** (`circuitwah`, `model` 1). It now starts on Sixties, and **Level 0 is as loud as the wah switched off**
+  (Tom: no jump in level when it comes in, since the toe switch brings it in): `CircuitWah::evenDb` takes off the real pedal's own lift,
+  measured on his take with the foot sweeping heel to toe and back every four seconds (6.9 dB for Classic, 5.7 dB for Sixties). Level
+  still moves it up or down from there. **Second try, the same night:** with the whole lift taken off, Tom heard the wah as quieter than
+  the dry guitar (it takes the lows away). A hearing model (time-varying Zwicker loudness, ISO 532-1) agreed, about 4 dB short, so
+  `evenDb` now matches by how loud it sounds: -2.6 dB Classic, -1.7 dB Sixties (by plain level about 4 dB over dry). **`wah` is retired** (still loads). The script makes every first wah a Sixties wah at its own
+  settings: the first wah's heel, toe, Q and depth do not mean the same things. A song's switch job `chain 2 / wah` (at the end of
+  its line) drives whichever wah the chain has and is left alone.
+- **The green overdrive's circuit tone stage**: the starter presets have `circuit=1` with every knob kept, and the script does the same to
+  Tom's. Tone 9 was too bright for him; he sets Tone by ear. The switch still starts off in code, so an older file without the line
+  reads exactly as before.
+
+The script's loudness tables for the fuzz are at its top, measured with each effect's own code on the same take.
+
