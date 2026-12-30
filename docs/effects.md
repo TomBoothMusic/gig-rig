@@ -1791,6 +1791,95 @@ silence (every capacitor starts as it rests, so there is no thump at a start), t
 Starting knobs: Fuzz 10 (as most players leave it) and Volume 6, about as loud as the guitar at the level of Tom's
 takes. Ids `fuzz`, `volume`: never rename, only add at the end.
 
+## The blue overdrive, from the circuit (30 December 2026)
+
+Tom, 30 Dec 2026, on the first blue overdrive (`bd`): the clipping was pretty good "but the tone was a bit muddy", so
+he made up for it with the EQ and the pedal's Tone, which then has to move whenever he swaps drives. He wants a drive
+he can swap in and have sound good straight away. The investigation of that day (project files,
+`drive-tone-30-dec/Drive tone report.md`) found the mud is the first copy's own and not the pedal's: the real circuit
+lets only the upper half of the guitar reach its clipping at full strength, and the first copy sent all of it in.
+
+Effect `bluescircuit` (`src/effects/bluescircuit/`, in the Add list as **Blue overdrive (circuit)**) is the blue
+overdrive pedal of 1995 worked out from its circuit. **The old `bd` is untouched** and both are offered; his presets
+and songs still load the old one. No maker's name or model number is in the new files. **Not heard by Tom until he
+says so.**
+
+**Sources.** The factory's own drawing in the pedal's service notes, read part by part; three builders' parts lists
+that repeat it; an electronics site's stage-by-stage analysis with its measurements of each stage's gain; and the
+pot makers' data sheets for the pots' tracks. Where the three lists disagreed the factory drawing was the judge:
+- the resistor at the foot of the tone network between the stages is **15k** (one list said 18k);
+- of the two treble capacitors after the second stage, the one across the 5.6k resistor is **6.8 nF** and the one to
+  ground is **5.6 nF** (two lists gave 5.6 nF for both);
+- the Tone pot's clockwise end is the end the sound arrives at: **clockwise is brighter**.
+
+**What is modelled** (in the order the sound goes through):
+- **The way in**: the input resistor and capacitors and the two 100k and the 220k resistors on the way to the first
+  stage (a `circuit::Net`, at the rig's own rate).
+- **The first gain stage**: the pedal's "op-amps" are not chips. Each is three transistors, two JFETs and a PNP, with
+  its own resistors, and each is solved as that: every resistor and capacitor of the stage and both junctions of the
+  PNP. Its gain is set by one half of the **Gain** pot (250k) over 1.5k and 0.15 uF, and that capacitor is the heart
+  of the pedal's tone: **the stage has its full gain only above about 700 Hz**. At full Gain it gives 42.5 dB at
+  2.5 kHz and 14 to 16 dB less at 100 Hz, so the low strings go into the clipping far weaker than the high ones and
+  cannot turn to mud there.
+- **Between the stages**: the fixed tone network (it takes about 17 dB away and shapes the middle) and **the four
+  diodes**, two each way to ground, which only clip when the first stage is driven hard.
+- **The second gain stage**: the same three transistors, the other half of the Gain pot over 2.2k and 1 uF, about
+  40 dB at full Gain and flat from 100 Hz to 6 kHz. Most of the pedal's overdrive is this stage and the first one
+  running out of room against their 8 V supply, which they do nearly evenly at both ends: that is why the pedal's
+  harmonics are mostly the odd ones and why it cleans up when the guitar is played softly.
+- **After it**: the treble network, the **Tone** pot (10k) and the **Level** pot (100k), all hanging on the second
+  stage's output as they do in the pedal and solved with it. Tone only works on the top, above about 1 kHz: from 0
+  to 10 it moves 5 kHz by 15 dB and 100 Hz by nothing. It never adds bass.
+- **The output amplifier** (a `circuit::Net`): flat, but for a narrow lift of 5.7 dB at 125 Hz made by one
+  transistor wired as a coil. It puts a little weight back after the clipping, where it cannot make mud.
+
+The two stages are solved exactly, every sample, by Newton's method on the transistors' voltages, with the rest of
+each stage worked down beforehand to a small table (as the round fuzz does; the sums are in `Works.h`, written so the
+checks can work the same circuit out a second way). It runs at twice the rig's rate (four times at 44.1 or 48 kHz).
+A sample costs about 7% of a block at 96 kHz / 64 on the machine where the round fuzz costs 3.8%: there are two
+stages, each as big as that whole pedal. Its budget in the checks is 14%.
+
+**Published, and ours** (the top of `Works.h` says which is which):
+- *Published* (the factory drawing, the three lists agreeing with it): every resistor, capacitor and pot value, the
+  pots' kinds (Gain and Level "A", the audio track; Tone "B", a straight track), the 8 V supply and its 4 V bias.
+- *Published* (the pot makers' data sheets): an "A" track has 15% of its resistance at half way round.
+- *Ours*: the curve of the "A" track between its ends and that point (a smooth one through it).
+- *Ours*: the transistors' own figures. The JFETs are the drawing's type at the middle of its data sheet (4 mA,
+  0.55 V to shut off); the PNP and the diodes are ordinary small silicon parts. These move where the stages rest
+  and how sharply they hit their stops, not the tone: the gains and filters are set by the resistors and capacitors
+  round them, and the checks hold those to the published figures.
+- *Ours*: the transistor after the input socket, the electronic bypass switches and the two followers at the output
+  pass the sound on as it is; the output amplifier runs out of room near its supply, gently.
+- *Ours*: the transistor inside the 125 Hz lift is taken as its slope at rest (it only ever sees a small sound).
+- Volts as every drive here: 0.5 of full scale is a volt at the guitar.
+
+**How loud, and where Level starts.** At the level the rig's input really sees (Tom's listening take turned down
+24 dB) the pedal at Gain 5, Tone 5 is as loud as the guitar with Level a little under 2, and that is where it starts:
+**Level 2, Tone 5, Gain 5** (2.9 dB over the guitar on his take). That is low on the knob, and it is the same on every
+circuit pedal: by our rule of a volt for half of full scale, the rig's guitar is a quiet guitar. It changes nothing in
+the sound; it only means Level lives in the bottom third of its turn. A rig-wide "what is a volt" setting would move
+it, for all the circuit pedals at once: not built, Tom's to ask for.
+
+**Checks** (`BluesCircuitChecks.cpp`, 20 of its own beside the 20 standard ones): a quiet sound against the circuit's
+true analog answer (the transistors' slopes at rest, both stages with everything that hangs on them, the way in and
+the output amplifier; 60 Hz to 6 kHz, every knob at its ends and middle, both rates, within 0.3 dB: it comes within
+0.11, and within 0.28 at 10 kHz); each stage's gain and where its low end starts against the published figures; the
+lift's size and place; that Tone is brighter clockwise and leaves the bass alone; the pots' tracks; where a stage
+rests (4.07 V on a 4 V bias) and how far it swings (0.1 to 7.97 V); that the solving never gives up, even on
+full-scale noise at full Gain, and that a loud chord comes out as when every sample is solved a hundred thousand
+times finer (115 dB under the sound); clean at Gain 0, driven at 10, the harmonics mostly odd. Change a part and
+the checks' own sums move with it.
+
+**Moving Tom's sounds over, when he has picked.** `tools/bd_to_circuit.py` (list first, `--go`, `--undo`; a copy of
+every file it changes is kept in "Before circuit blue overdrive") turns each `bd` in his presets and songs into
+`bluescircuit`: Gain and Tone the same numbers, Level set so the pedal is as loud as the old one was on his take. His
+saved setting (Gain 6.55, Tone 5.9, Level -11.3 dB) becomes Level 1.36, which measures within 0.2 dB of the old one.
+**It has not been run on his files, and `bd` is not retired: both wait for his ears.** The listening clips of 30 Dec
+2026 (project files, `drive-tone-30-dec/`, B1 to B10) have the two side by side at his setting, alone and into his
+break-up and clean amp captures, every clip at the same loudness.
+
+Ids `level`, `tone`, `gain` (the panel's order): never rename, only add at the end.
+
 ## The green overdrive's tone stage, from the circuit (30 December 2026)
 
 The same day. The first-batch overdrive `ts` already followed the pedal's circuit in its clipping stage (the 4.7k and

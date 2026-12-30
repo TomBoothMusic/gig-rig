@@ -245,6 +245,8 @@ target_sources(GigRig PRIVATE
     src/effects/tubescreamer/TubeScreamerChecks.cpp
     src/effects/bluesdriver/BluesDriver.cpp
     src/effects/klon/Klon.cpp
+    src/effects/bluescircuit/BluesCircuit.cpp
+    src/effects/bluescircuit/BluesCircuitChecks.cpp
     src/effects/horseman/Horseman.cpp
     src/effects/horseman/HorsemanChecks.cpp
     src/effects/marshall/MarshallBox.cpp

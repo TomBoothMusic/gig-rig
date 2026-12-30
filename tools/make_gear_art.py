@@ -779,6 +779,8 @@ p.foot(70, 102, 14)
 rocker("circuitwah", "Wah (circuit): the same black rocker and ridged tread, a chrome strip at the toe", 0x1b1b1d, tread=0x242426)
 PICTURES[-1].rect(13, 19, 70, 5, 2, 0xb9bdc2)
 
+compact("bluescircuit", "Blue overdrive (circuit): the same blue compact pedal, three cream knobs", 0x2f6fd0, [-75, 0, 0], cap=0xe9dfbf, skirt=0x111111)
+
 
 def main():
     ids = [p.id for p in PICTURES]

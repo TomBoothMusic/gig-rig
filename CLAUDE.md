@@ -758,6 +758,18 @@ change a part, the checks' sums move with it). **The old `fuzz` is untouched and
 a rolled-back guitar is answered as soft picking (a "guitar volume" knob under the face is Tom's to ask for). No maker's name or model number in its
 files. Ids: never rename.
 
+**The blue overdrive, from the circuit** (30 Dec 2026, Tom: the first copy's clipping was good but its tone muddy, and a drive should sound good the moment it is
+swapped in; `docs/effects.md`, "The blue overdrive, from the circuit"; **not heard by Tom until he says so**): effect `bluescircuit` (`src/effects/bluescircuit/`),
+the blue overdrive pedal of 1995 from the factory drawing's part values (three builders' lists agree; where they did not, the drawing was the judge): each of its two
+gain stages is the drawing's three transistors (two JFETs and a PNP) with every resistor and capacitor round them and everything that hangs on its output (the tone
+network and four diodes, then the treble network, Tone and Level), solved together every sample by Newton's method (`Works.h`: plain sums the checks work a second
+way); the way in and the output amplifier with its 125 Hz lift are `circuit::Net`s. Controls are the pedal's own in the panel's order: `level`, `tone`, `gain` (0 to
+10; Level starts at 2, as loud as the guitar at the rig's real level). **A quiet sound follows the circuit's true analog answer within 0.3 dB at 96 and 48 kHz, each
+stage's gain and low corner sit on the published figures, and a loud chord comes out as a far finer solving gives it** (checks: change a part, the checks' sums move
+with it). The transistors' own figures and the audio pots' curve between its ends and the makers' 15% at half way are ours and say so at the top of `Works.h`. **The
+old `bd` is untouched and both are offered until Tom picks; `tools/bd_to_circuit.py` (list, `--go`, `--undo`; Level matched for loudness) is NOT run on his files
+until he does.** No maker's name or model number in its files. Ids: never rename.
+
 **The green overdrive's tone stage, from the circuit** (30 Dec 2026; `docs/effects.md`, the section of that name; **not heard by Tom until he says
 so**): `ts` has a switch `circuit` (on screen Circuit, on the strip), added after `low`: on, the tone stage is the pedal's own (1k and 0.22 uF, the
 20k Tone pot between the amplifier's inputs with 220 ohms and 0.22 uF on its wiper, 1 uF into the Level pot; one `circuit::Net` at the inner rate,

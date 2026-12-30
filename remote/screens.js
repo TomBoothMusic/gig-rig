@@ -444,7 +444,7 @@ const pedalLook = {
     comp: { k: 'rack', c: '#17181b' }, la2a: { k: 'rack', c: '#b9bcc0' }, peq: { k: 'rack', c: '#2b3440' }, programeq: { k: 'rack', c: '#33718d' }, consoleeq: { k: 'rack', c: '#3e4b57' }, plate: { k: 'rack', c: '#8f979f' }, steelplate: { k: 'rack', c: '#e6e3d8' }, room: { k: 'rack', c: '#3a4652' },
     harmony: { k: 'rack', c: '#4a3a6e' }, ir: { k: 'rack', c: '#4f4436' }, body: { k: 'stomp', c: '#8a5a2b' },
     eq: { k: 'sliders', c: '#c9d2d8' }, gate: { k: 'stomp', c: '#e4e6e4' },
-    bd: { k: 'stomp', c: '#2f6fd0' }, klon: { k: 'stomp', c: '#b89b4a' }, horseman: { k: 'stomp', c: '#b89b4a' }, ts: { k: 'stomp', c: '#3fa35a' }, marshall: { k: 'stomp', c: '#d9b24a' },
+    bd: { k: 'stomp', c: '#2f6fd0' }, bluescircuit: { k: 'stomp', c: '#2f6fd0' }, klon: { k: 'stomp', c: '#b89b4a' }, horseman: { k: 'stomp', c: '#b89b4a' }, ts: { k: 'stomp', c: '#3fa35a' }, marshall: { k: 'stomp', c: '#d9b24a' },
     fuzz: { k: 'stomp', c: '#b23a2e' }, facefuzz: { k: 'stomp', c: '#b23a2e' }, boost: { k: 'stomp', c: '#e6e6e2' }, bass9: { k: 'stomp', c: '#c4c8cc' }, chordbass: { k: 'stomp', c: '#c4c8cc' }, noisesnare: { k: 'stomp', c: '#cfd3d6' },
     hall: { k: 'rack', c: '#1d2a44' }, studiodelay: { k: 'rack', c: '#2b2d31' }, classicverb: { k: 'rack', c: '#d9d4c6' }, dyndelay: { k: 'rack', c: '#131416' }, tapeecho: { k: 'rack', c: '#2f6a35' }, delayproc: { k: 'rack', c: '#101216' }, drumecho: { k: 'rack', c: '#c9a24a' }, tubedelay: { k: 'rack', c: '#3c4a5a' }, spatialchorus: { k: 'rack', c: '#0e0e10' }, deluxedelay: { k: 'stomp', c: '#b9bcc0' },
     amp: { k: 'amp', c: '#20201f' },
