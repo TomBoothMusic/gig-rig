@@ -384,7 +384,7 @@ struct StageAndDiodes
 
     static inline void at (const std::array<double, 5>& u, double in, std::array<double, 5>& i, double d[5][5], double* dIn = nullptr) noexcept
     {
-        StageParts::at (u, in, i, d, dIn);
+        StageParts::at<5, 5> (u, in, i, d, dIn);
         const double e = quickExp (u[diodes] * perVolt), ie = quickExp (-u[diodes] * perVolt);
         i[4] = diodeIs * (e - ie);
         d[4][diodes] = diodeIs * perVolt * (e + ie);
@@ -393,7 +393,7 @@ struct StageAndDiodes
 
     static inline void slopes (const std::array<double, 5>& k, const double d[5][5], double* row) noexcept
     {
-        StageParts::slopes (k, d, row);
+        StageParts::slopes<5, 5> (k, d, row);
         row[diodes] = -(k[4] * d[4][diodes]);
     }
 
@@ -425,9 +425,9 @@ struct StageOnly
     static constexpr int ports = 4, currents = 4;
     static inline void at (const std::array<double, 4>& u, double in, std::array<double, 4>& i, double d[4][4], double* dIn = nullptr) noexcept
     {
-        StageParts::at (u, in, i, d, dIn);
+        StageParts::at<4, 4> (u, in, i, d, dIn);
     }
-    static inline void slopes (const std::array<double, 4>& k, const double d[4][4], double* row) noexcept    { StageParts::slopes (k, d, row); }
+    static inline void slopes (const std::array<double, 4>& k, const double d[4][4], double* row) noexcept    { StageParts::slopes<4, 4> (k, d, row); }
     static inline bool settled (const std::array<double, 4>& u, const double* dv, const double d[4][4], double scale) noexcept   { return StageParts::settled (u, dv, d, scale); }
     static constexpr int keys = 4;
     static inline void key (const double d[4][4], double* slope) noexcept     { StageParts::key (d, slope); }
