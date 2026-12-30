@@ -1,3 +1,6 @@
+#include <sstream>
+#include <array>
+#include <cstring>
 #include "NamAmp.h"
 #include "QuickTanh.h"
 #include "../ir/IrTools.h"
@@ -57,6 +60,7 @@ struct NamAmp::Model
     float inputTrim = 1.0f, levelTrim = 1.0f, inputDb = 0.0f, levelDb = 0.0f;
     bool trimmed = false;
     std::vector<float> scratch;     // the input times inputTrim
+    float tone[NamAmp::toneBands][2] {};    // the tone knobs' filters' memory (each model its own, so a fade across never mixes them)
 };
 
 void NamAmp::setModelFolder (const std::string& f)       { std::lock_guard<std::mutex> l (folderLock); folder = f; }
@@ -212,6 +216,19 @@ NamAmp::NamAmp()
 {
     pInput  = addParam ("input",  "Input",  "dB", -24.0f, 24.0f, 0.0f);
     pOutput = addParam ("output", "Output", "dB", -24.0f, 12.0f, 0.0f);
+    // The tone knobs (30 Dec 2026, Tom: "kind of like adjusting the EQ on a real amp"): 0 to 10, 5 = the capture as it is.
+    // They belong to the capture, not the song (Tom: "saved per capture"): kept in "Amp tones.txt" beside the models, never in a
+    // preset or song (ParamInfo::kept), and set from that file whenever a capture is loaded.
+    auto tone = [this] (const char* id, const char* label)
+    {
+        ParamInfo p;
+        p.id = id; p.label = label; p.min = 0.0f; p.max = 10.0f; p.def = 5.0f; p.kept = true;
+        return addParam (std::move (p));
+    };
+    pBass     = tone ("bass",     "Bass");
+    pMiddle   = tone ("middle",   "Middle");
+    pTreble   = tone ("treble",   "Treble");
+    pPresence = tone ("presence", "Presence");
 
     std::string def;
     {
@@ -311,6 +328,10 @@ void NamAmp::setText (const std::string& key, const std::string& value)
         return;
     }
 
+    toneModel = m->name;
+    const auto t = tonesFor (folderOf (value), m->name);
+    setParam (pBass, t[0]); setParam (pMiddle, t[1]); setParam (pTreble, t[2]); setParam (pPresence, t[3]);
+
     loadStatus = "playing " + m->name + " (trained at " + std::to_string ((int) (m->trainedRate / 1000.0 + 0.5)) + " kHz)";
     if (! m->cab.empty())
         loadStatus += " with its cab " + m->cabName;
@@ -325,6 +346,87 @@ void NamAmp::setText (const std::string& key, const std::string& value)
     delete pending.exchange (m.release());
 }
 
+std::string NamAmp::folderOf (const std::string& value)
+{
+    // The folder the capture was read from: a full path's own folder, else the models folder.
+    const std::filesystem::path given (value);
+    return given.has_parent_path() ? given.parent_path().string() : modelFolder();
+}
+
+std::array<float, 4> NamAmp::tonesFor (const std::string& folderPath, const std::string& model)
+{
+    // "Amp tones.txt": one line per capture, "<capture name> = <bass> <middle> <treble> <presence>" (0 to 10; 5 = the capture
+    // as it is). No line, or a line that can't be read, is all four at 5. The file and its layout are on Tom's disk: never rename.
+    std::array<float, 4> t { 5.0f, 5.0f, 5.0f, 5.0f };
+    std::ifstream in (std::filesystem::path (folderPath) / toneFileName);
+    std::string line;
+    auto lower = [] (std::string x) { for (auto& c : x) c = (char) std::tolower ((unsigned char) c); return x; };
+    auto trim = [] (std::string x) { const auto a = x.find_first_not_of (" \t\r"), b = x.find_last_not_of (" \t\r"); return a == std::string::npos ? std::string() : x.substr (a, b - a + 1); };
+    while (std::getline (in, line))
+    {
+        const auto eq = line.find ('=');
+        if (line.empty() || line[0] == '#' || eq == std::string::npos || lower (trim (line.substr (0, eq))) != lower (trim (model)))
+            continue;
+        std::istringstream v (line.substr (eq + 1));
+        std::array<float, 4> got {};
+        int n = 0;
+        while (n < 4 && v >> got[(size_t) n]) ++n;
+        if (n == 4)
+            for (size_t i = 0; i < 4; ++i)
+                t[i] = std::isfinite (got[i]) ? std::clamp (got[i], 0.0f, 10.0f) : 5.0f;
+    }
+    return t;
+}
+
+bool NamAmp::keepTones (const std::string& folderPath, const std::string& model, const std::array<float, 4>& t)
+{
+    // Rewrites the capture's own line (or adds one) and keeps every other line as it was, through a new file put in place.
+    const auto file = std::filesystem::path (folderPath) / toneFileName;
+    std::vector<std::string> lines;
+    {
+        std::ifstream in (file);
+        std::string line;
+        while (std::getline (in, line))
+            lines.push_back (line);
+    }
+    char mine[256];
+    std::snprintf (mine, sizeof mine, " = %.2f %.2f %.2f %.2f", t[0], t[1], t[2], t[3]);
+    auto lower = [] (std::string x) { for (auto& c : x) c = (char) std::tolower ((unsigned char) c); return x; };
+    bool placed = false;
+    for (auto& l : lines)
+    {
+        const auto eq = l.find ('=');
+        if (l.empty() || l[0] == '#' || eq == std::string::npos)
+            continue;
+        auto name = l.substr (0, eq);
+        while (! name.empty() && (name.back() == ' ' || name.back() == '\t')) name.pop_back();
+        if (lower (name) == lower (model)) { l = model + mine; placed = true; }
+    }
+    if (lines.empty())
+        lines.push_back ("# Each amp capture's own tone knobs (Bass Middle Treble Presence, 0 to 10, 5 = the capture as it is). The rig writes this file.");
+    if (! placed)
+        lines.push_back (model + mine);
+
+    const auto temp = file.string() + ".new";
+    {
+        std::ofstream out (temp, std::ios::trunc);
+        for (const auto& l : lines)
+            out << l << "\n";
+        if (! out.good())
+            return false;
+    }
+    std::error_code e;
+    std::filesystem::rename (temp, file, e);
+    return ! e;
+}
+
+void NamAmp::keepSetting (int index)
+{
+    if ((index != pBass && index != pMiddle && index != pTreble && index != pPresence) || toneModel.empty())
+        return;
+    keepTones (folderOf (modelName), toneModel, { getParam (pBass), getParam (pMiddle), getParam (pTreble), getParam (pPresence) });
+}
+
 std::string NamAmp::getText (const std::string& key) const     { return key == "model" ? modelName : std::string(); }
 std::string NamAmp::status() const                             { return loadStatus; }
 
@@ -336,6 +438,7 @@ void NamAmp::takeOutTheBin()
 //==============================================================================
 void NamAmp::onPrepare (double rate, int /*maxBlock*/)
 {
+    toneRate = 0.0;     // the tone filters are worked out afresh at the new rate
     factor = rate >= 88000.0 ? 2 : 1;
     const auto c = HalfBand::design (0.04);
     down.setCoefs (c);
@@ -373,6 +476,7 @@ void NamAmp::onPrepare (double rate, int /*maxBlock*/)
 
 void NamAmp::onReset() noexcept
 {
+    if (current != nullptr) std::memset (current->tone, 0, sizeof (current->tone));
     down.clear();
     up.clear();
     carry = 0.0f;
@@ -381,6 +485,61 @@ void NamAmp::onReset() noexcept
     dcBlock.clear();
     std::fill (here.begin(), here.end(), 0.0f);
     hereCount = factor == 2 ? 1 : 0;    // one sample of slack, so an odd-sized chunk always has one to give
+}
+
+namespace
+{
+    // One filter of the tone knobs, in the cookbook's way (direct form, a0 = 1): b0 b1 b2 a1 a2.
+    void shelfOrPeak (float* c, int kind, double hz, double q, double db, double rate)
+    {
+        const double A = std::pow (10.0, db / 40.0), w = 2.0 * 3.14159265358979323846 * hz / rate;
+        const double cw = std::cos (w), alpha = std::sin (w) / (2.0 * q);
+        double b0, b1, b2, a0, a1, a2;
+        if (kind == 0)          // a peak
+        {
+            b0 = 1 + alpha * A; b1 = -2 * cw; b2 = 1 - alpha * A; a0 = 1 + alpha / A; a1 = -2 * cw; a2 = 1 - alpha / A;
+        }
+        else
+        {
+            const double s = kind == 1 ? -1.0 : 1.0, ra = 2.0 * std::sqrt (A) * alpha;      // 1 = low shelf, 2 = high shelf
+            b0 = A * ((A + 1) + s * (A - 1) * cw + ra); b1 = -2 * s * A * ((A - 1) + s * (A + 1) * cw); b2 = A * ((A + 1) + s * (A - 1) * cw - ra);
+            a0 = (A + 1) - s * (A - 1) * cw + ra;       a1 = 2 * s * ((A - 1) - s * (A + 1) * cw);       a2 = (A + 1) - s * (A - 1) * cw - ra;
+        }
+        c[0] = (float) (b0 / a0); c[1] = (float) (b1 / a0); c[2] = (float) (b2 / a0); c[3] = (float) (a1 / a0); c[4] = (float) (a2 / a0);
+    }
+}
+
+void NamAmp::updateTone() noexcept
+{
+    const float k[toneBands] = { value (pBass), value (pMiddle), value (pTreble), value (pPresence) };
+    bool same = toneRate > 0.0, flat = true;
+    for (int b = 0; b < toneBands; ++b)
+    {
+        same = same && k[b] == toneKnob[b];
+        flat = flat && k[b] == 5.0f;
+    }
+    if (same)
+        return;
+
+    // All four at 5 is the capture as it is, sample for sample: no filter runs, and their memory starts clean next time.
+    if (flat)
+    {
+        toneOn = false;
+        toneRate = 1.0;
+        for (int b = 0; b < toneBands; ++b) toneKnob[b] = k[b];
+        if (current != nullptr)  std::memset (current->tone, 0, sizeof (current->tone));
+        if (fadingOut != nullptr) std::memset (fadingOut->tone, 0, sizeof (fadingOut->tone));
+        return;
+    }
+
+    const double r = sampleRate() / (double) factor;
+    shelfOrPeak (toneCoef[0], 1, 110.0,  0.7, (k[0] - 5.0f) * 2.4, r);      // Bass: +-12 dB, a shelf under 110 Hz
+    shelfOrPeak (toneCoef[1], 0, 650.0,  0.8, (k[1] - 5.0f) * 2.0, r);      // Middle: +-10 dB round 650 Hz
+    shelfOrPeak (toneCoef[2], 2, 2600.0, 0.7, (k[2] - 5.0f) * 2.4, r);      // Treble: +-12 dB, a shelf over 2.6 kHz
+    shelfOrPeak (toneCoef[3], 2, 5000.0, 0.7, (k[3] - 5.0f) * 1.6, r);      // Presence: +-8 dB, a shelf over 5 kHz
+    for (int b = 0; b < toneBands; ++b) toneKnob[b] = k[b];
+    toneRate = r;
+    toneOn = true;
 }
 
 void NamAmp::runModel (Model& m, const float* in, float* out, int n) noexcept
@@ -402,6 +561,23 @@ void NamAmp::runModel (Model& m, const float* in, float* out, int n) noexcept
     if (m.trimmed && m.levelTrim != 1.0f)
         for (int i = 0; i < n; ++i)
             out[i] *= m.levelTrim;
+
+    // The tone knobs, between the amp and its cab (after the whole capture when its cab is built in).
+    if (toneOn)
+        for (int i = 0; i < n; ++i)
+        {
+            float v = out[i];
+            for (int k = 0; k < toneBands; ++k)
+            {
+                const auto& c = toneCoef[k];
+                auto& z = m.tone[k];
+                const float y = c[0] * v + z[0];
+                z[0] = c[1] * v - c[3] * y + z[1];
+                z[1] = c[2] * v - c[4] * y;
+                v = y;
+            }
+            out[i] = v;
+        }
 
     if (m.cab.empty())
         return;
@@ -472,6 +648,8 @@ void NamAmp::processChunk (float* const* ch, int numCh, int n) noexcept
         for (int i = 0; i < n; ++i)
             inner[(size_t) m++] = x[i] * (inNow += inStep);
     }
+
+    updateTone();
 
     // The model (and the old one too, while fading across).
     if (current != nullptr)

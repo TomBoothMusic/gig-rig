@@ -1144,20 +1144,70 @@ const FACES =
                      [K ('key', 'S', 'Key', { w: 'lcd' }), K ('hold', 'S', 'Hold', { w: 'btns' })]] },
     // ---- the amp
     amp: { kind: 'amp', cls: 'f-blackface', knob: 'skirt', title: 'Amp', sub: 'captures', m: { k: 'amp', n: ['input', 'output'] },
-           lay: [[K ('input', 'L', 'Volume'), K ('output', 'L', 'Master')]] },
+           only: (id) => id !== 'middle' && id !== 'presence', lay: [[K ('input', 'M', 'Volume'), K ('treble', 'M', 'Treble'), K ('bass', 'M', 'Bass'), K ('output', 'M', 'Master')]] },
     // The amp's captures drawn like the gear each was captured from (Tom, 27 Dec 2026). Which look a capture has comes from Tom's
     // file (a line "amp: words in its name = Name | small line | maker | look") or, failing that, a plain word in its name
     // (cab, DI, head). The settings are the amp's own two; only the words beside them change with the gear.
     // head: a big valve bass head (black tolex, a dark control strip with white-ruled boxes, the model's own plate on the right,
     // two rocker switches, a tall black grille with a white piping line and the maker's badge in a ruled box).
     'amp.head': { kind: 'amp', cls: 'f-bhead', knob: 'bhead', title: 'BASS', sub: 'valve head', m: { k: 'amp', n: ['input', 'output'] },
-                  lay: [[BOX ('ruled', K ('input', 'L', 'Gain')), BOX ('ruled', K ('output', 'L', 'Master'))]] },
+                  only: (id) => ! ['bass', 'middle', 'treble', 'presence'].includes (id), lay: [[BOX ('ruled', K ('input', 'L', 'Gain')), BOX ('ruled', K ('output', 'L', 'Master'))]] },
     // di: a bass preamp and DI box (black crinkle box, gold lettering and a gold line round the controls, the name big under them).
     'amp.di': { kind: 'stomp', cls: 'f-bddi', knob: 'black', title: 'BASS DRIVER', sub: 'DI', foot: 'metal', lamp: 'red', wide: true, m: { k: 'box', n: ['output', 'input'] },
-                lay: [[K ('output', 'L', 'Level'), K ('input', 'L', 'Drive')]] },
+                only: (id) => ! ['bass', 'middle', 'treble', 'presence'].includes (id), lay: [[K ('output', 'L', 'Level'), K ('input', 'L', 'Drive')]] },
     // fliptop: a small valve head sitting on its own tall cab (blue-black check covering, silver grille, chrome corners).
     'amp.fliptop': { kind: 'fliptop', cls: 'f-flip', knob: 'chrome', title: 'BASS', sub: 'flip top', m: { k: 'fliptop', n: ['input', 'output'] },
-                     lay: [[K ('input', 'M', 'Volume'), K ('output', 'M', 'Master')]] },
+                     only: (id) => ! ['bass', 'middle', 'treble', 'presence'].includes (id), lay: [[K ('input', 'M', 'Volume'), K ('output', 'M', 'Master')]] },
+    // topboost: a British valve combo with the bright channel (Tom, 30 Dec 2026), drawn from a photo of the real top panel:
+    // a black panel with gold-ruled boxes in the unit's order (power, Master, Tremolo, Reverb, Top Boost, Normal, the inputs),
+    // black chicken-head knobs, then the front: a black band with the maker's name from Tom's file and the diamond grille.
+    // Volume (how hard the capture is hit), Master, and Bass and Treble (the amp's tone knobs, 30 Dec 2026: an EQ between the
+    // amp and its cab, 5 = the capture as it is) turn; the panel's other knobs are printed, fixed, to look like the real one
+    // (X ('fixed')), and are left off a narrow screen.
+    // dualreverb and fourchannel: the two British stack heads with the gold panel (Tom, 30 Dec 2026), each drawn from a photo
+    // of the real head: black tolex, a white piping line round the black cloth with the maker's name from Tom's file in white
+    // script, and the brushed gold panel under it with gold-capped knobs on black skirts, the red POWER and black STANDBY
+    // rockers and the model's own words (from Tom's file) beside them. Gain (how hard the capture is hit), Volume (after it) and
+    // the tone knobs (Bass, Middle, Treble, Presence: the amp's EQ, 5 = the capture as it is) turn; the rest are printed (X ('fixed')).
+    // dualreverb: the two-channel head with a reverb a channel; a capture is channel B (the lead channel).
+    'amp.dualreverb': { kind: 'mhead', cls: 'f-mh', knob: 'mgold', title: 'Dual Reverb', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] },
+                        lay: [[PWR ('mhpower'), X ('mhmodel'),
+                               BOX ('mhsec mhopt mhdeco', X ('mhjack', 'Foot Switch'), X ('mhpush', 'Push On (Ch B)')),
+                               BOX ('mhsec', X ('mht', 'Master (Ch B)'), ROW (K ('output', 'S', 'Volume'), X ('fixed', 'Reverb'))),
+                               BOX ('mhsec mhopt', X ('mht', 'Master (Ch A)'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Reverb'))),
+                               BOX ('mhsec', X ('mht', ''), ROW (K ('presence', 'S', 'Presence'), K ('bass', 'S', 'Bass'), K ('middle', 'S', 'Middle'), K ('treble', 'S', 'Treble'))),
+                               BOX ('mhsec', X ('mht', 'Preamp (Ch B)'), ROW (K ('input', 'S', 'Lead Gain'))),
+                               BOX ('mhsec mhopt', X ('mht', 'Preamp (Ch A)'), ROW (X ('fixed', 'Gain'))),
+                               BOX ('mhsec mhdeco', X ('mhjack', 'Input'))]] },
+    // fourchannel: the four-channel head, two rows of channels; the capture's channel (OD1, or OD2 when its name says so) turns.
+    'amp.fourchannel': { kind: 'mhead', cls: 'f-mh f-mh4', knob: 'mgold', title: 'Four Channel', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] },
+                         lay: [[PWR ('mhpower'), X ('mhmodel'),
+                                BOX ('mhcol mhopt mhopt2', X ('mhbtn', 'Footswitch / MIDI Program'), X ('mhbtn', 'FX Loop')),
+                                BOX ('mhcol mhopt', BOX ('mhsec', X ('mht', 'Master'), ROW (X ('fixed', 'Master 2'), X ('fixed', 'Master 1'))), X ('mhbtn mhmid', 'Master'),
+                                     BOX ('mhsec', ROW (X ('fixed', 'Resonance'), K ('presence', 'S', 'Presence')))),
+                                BOX ('mhcol mhopt', BOX ('mhsec', X ('mht', 'Reverb'), ROW (X ('fixed', 'Rvb OD1'), X ('fixed', 'Rvb Clean'))), X ('mhbtn mhmid', 'Reverb'),
+                                     BOX ('mhsec', ROW (X ('fixed', 'Rvb OD2'), X ('fixed', 'Rvb Crunch')))),
+                                BOX ('mhcol', BOX ('mhsec', X ('mht', 'OD1'), ROW (K ('output', 'S', 'Volume'), K ('bass', 'S', 'Bass'), K ('middle', 'S', 'Middle'), K ('treble', 'S', 'Treble'), K ('input', 'S', 'Gain'), X ('mhbtn', 'OD1 Mode'))), BOX ('mhsec', X ('mht', 'OD2'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'OD2 Mode')))),
+                                BOX ('mhcol mhopt mhopt2', BOX ('mhsec', X ('mht', 'Clean'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'Clean Mode'))), BOX ('mhsec', X ('mht', 'Crunch'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'Crunch Mode')))),
+                                BOX ('mhsec mhdeco', X ('mhjack', 'Input'))]] },
+    'amp.fourchannel2': { kind: 'mhead', cls: 'f-mh f-mh4', knob: 'mgold', title: 'Four Channel', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] },
+                         lay: [[PWR ('mhpower'), X ('mhmodel'),
+                                BOX ('mhcol mhopt mhopt2', X ('mhbtn', 'Footswitch / MIDI Program'), X ('mhbtn', 'FX Loop')),
+                                BOX ('mhcol mhopt', BOX ('mhsec', X ('mht', 'Master'), ROW (X ('fixed', 'Master 2'), X ('fixed', 'Master 1'))), X ('mhbtn mhmid', 'Master'),
+                                     BOX ('mhsec', ROW (X ('fixed', 'Resonance'), K ('presence', 'S', 'Presence')))),
+                                BOX ('mhcol mhopt', BOX ('mhsec', X ('mht', 'Reverb'), ROW (X ('fixed', 'Rvb OD1'), X ('fixed', 'Rvb Clean'))), X ('mhbtn mhmid', 'Reverb'),
+                                     BOX ('mhsec', ROW (X ('fixed', 'Rvb OD2'), X ('fixed', 'Rvb Crunch')))),
+                                BOX ('mhcol', BOX ('mhsec', X ('mht', 'OD1'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'OD1 Mode'))), BOX ('mhsec', X ('mht', 'OD2'), ROW (K ('output', 'S', 'Volume'), K ('bass', 'S', 'Bass'), K ('middle', 'S', 'Middle'), K ('treble', 'S', 'Treble'), K ('input', 'S', 'Gain'), X ('mhbtn', 'OD2 Mode')))),
+                                BOX ('mhcol mhopt mhopt2', BOX ('mhsec', X ('mht', 'Clean'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'Clean Mode'))), BOX ('mhsec', X ('mht', 'Crunch'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'Crunch Mode')))),
+                                BOX ('mhsec mhdeco', X ('mhjack', 'Input'))]] },
+    'amp.topboost': { kind: 'topboost', cls: 'f-tb', knob: 'chicken', title: 'TOP BOOST', sub: 'valve combo', m: { k: 'amp', n: ['input', 'output'] },
+                      only: (id) => id !== 'middle' && id !== 'presence', lay: [[PWR ('tbpower'),
+                             BOX ('tbsec', X ('tbt', 'Master'), ROW (K ('output', 'S', 'Volume'), X ('fixed', 'Tone Cut'))),
+                             BOX ('tbsec tbopt', X ('tbt', 'Tremolo'), ROW (X ('fixed', 'Depth'), X ('fixed', 'Speed'))),
+                             BOX ('tbsec tbopt', X ('tbt', 'Reverb'), ROW (X ('fixed', 'Level'))),
+                             BOX ('tbsec', X ('tbt', 'Top Boost'), ROW (K ('bass', 'S', 'Bass'), K ('treble', 'S', 'Treble'), K ('input', 'S', 'Volume'))),
+                             BOX ('tbsec tbopt', X ('tbt', 'Normal'), ROW (X ('fixed', 'Volume'))),
+                             BOX ('tbsec tbjacks', X ('tbt', 'Normal'), X ('tbjack'), X ('tbjack'), X ('tbt tbbot', 'Top Boost'))]] },
     marshall: { kind: 'amphead', cls: 'f-head', knob: 'gold', title: 'Amp in a box', m: { k: 'head', n: ['presence', 'bass', 'middle', 'treble', 'gain', 'level'] },
                 lay: [[K ('presence', 'M', 'Presence'), K ('bass', 'M', 'Bass'), K ('middle', 'M', 'Middle'), K ('treble', 'M', 'Treble'), K ('gain', 'M', 'Gain'), K ('level', 'M', 'Volume')]] },
 
@@ -1298,8 +1348,35 @@ GR.gearName = (type) => (window.GIGRIG_GEAR_NAMES || ((GR.state || {}).gearNames
 
 const allNames = () => window.GIGRIG_GEAR_NAMES || ((GR.state || {}).gearNames) || [];
 
+/** A maker's logo from Tom's own folder (the state's "gearLogos", Documents/GigRig/Gear logos/<maker's line>.svg; GearNames.h), drawn
+    as an SVG in the colour of the words around it, or null when he has none for that maker: the face then prints the plain words.
+    The repository holds no logo. (GIGRIG_GEAR_LOGOS: a demo page Tom builds for himself can carry his folder's, tools/remote_demo.py.) */
+GR.gearLogo = (brand, cls) =>
+{
+    if (! brand) return null;
+    const want = String (brand).trim().toLowerCase();
+    const logo = (window.GIGRIG_GEAR_LOGOS || ((GR.state || {}).gearLogos) || []).find ((x) => String (x.brand || '').toLowerCase() === want);
+    if (! logo || ! logo.box || ! (logo.d || []).length) return null;
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS (ns, 'svg');
+    svg.setAttribute ('viewBox', logo.box);
+    svg.setAttribute ('class', 'gf-logo' + (cls ? ' ' + cls : ''));
+    svg.setAttribute ('role', 'img');
+    svg.setAttribute ('aria-label', brand);
+    logo.d.forEach ((d, i) =>
+    {
+        const p = document.createElementNS (ns, 'path');
+        p.setAttribute ('d', d);
+        const fill = (logo.fill || [])[i];
+        if (fill && /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test (fill)) p.setAttribute ('fill', fill);     // a badge's own colours; the rest take the words' colour
+        svg.appendChild (p);
+    });
+    if ((logo.fill || []).some ((f) => f)) svg.classList.add ('own-colours');
+    return svg;
+};
+
 /** The amp capture a slot plays and Tom's line for it, if his file has one ("amp: Gain 3 = ... | head"): the longest words found in
-    the capture's name win. Returns { look, own }: look is combo, head, di or fliptop. */
+    the capture's name win. Returns { look, own }: look is combo, head, di, fliptop, topboost, dualreverb or fourchannel (the last two only by Tom's line). */
 const ampCapture = (block) =>
 {
     const model = ((block.t || {}).model || '').toLowerCase();
@@ -1311,7 +1388,7 @@ const ampCapture = (block) =>
             const words = n.id.slice (4).trim().toLowerCase();
             if (words && model.indexOf (words) >= 0 && (! own || words.length > own.id.length - 4)) own = n;
         });
-    const plain = /\bcab\b|flip ?top/.test (model) ? 'fliptop' : /\bdi\b/.test (model) ? 'di' : /\bhead\b/.test (model) ? 'head' : 'combo';
+    const plain = /\bcab\b|flip ?top/.test (model) ? 'fliptop' : /\bdi\b/.test (model) ? 'di' : /\bhead\b/.test (model) ? 'head' : /top ?boost/.test (model) ? 'topboost' : 'combo';
     const look = own && FACES['amp.' + own.look] ? own.look : own && own.look === 'combo' ? 'combo' : plain;
     return { look, own };
 };
@@ -1349,6 +1426,7 @@ const faceOf = (block, key) =>
     if (block.type === 'mseq') return msFace (block, key);
     if (block.type !== 'amp') return FACES[block.type];
     const look = ampCapture (block).look;
+    if (look === 'fourchannel' && /\bod ?2\b/i.test ((block.t || {}).model || '')) return FACES['amp.fourchannel2'];
     return FACES['amp.' + look] || FACES.amp;
 };
 GR.faceOf = faceOf;
@@ -1547,6 +1625,18 @@ const buildFace = (key, block, o, type, f) =>
                 h ('button', { role: 'switch', 'aria-checked': on ? 'false' : 'true', 'aria-label': 'Bypass', onclick: setOn }));
         if (how === 'lit')         // a push button that lights
             return h ('div', { class: 'gb glit' }, h ('button', Object.assign ({ class: 'glit-btn big' + (on ? ' on' : '') }, sw), text || 'IN'));
+        if (how === 'tbpower')     // the valve combo's red lamp and its two bat switches (POWER is the amp's on switch; STANDBY only a picture, at HT)
+            return h ('div', { class: 'gx-tbpow' },
+                h ('div', { class: 'gx-tbcol' }, h ('span', { class: 'gx-tbw', text: 'Power' }),
+                    h ('div', { class: 'gx-tbrow' }, h ('i', { class: 'gf-jewel-lamp' + (on ? ' lit' : '') }),
+                        h ('button', Object.assign ({ class: 'gx-tbtog' + (on ? ' on' : '') }, sw), h ('span', { text: 'Off' }), h ('i'), h ('span', { text: 'On' })))),
+                h ('div', { class: 'gx-tbcol', 'aria-hidden': 'true' }, h ('span', { class: 'gx-tbw', text: 'Standby' }),
+                    h ('div', { class: 'gx-tbrow' }, h ('div', { class: 'gx-tbtog on' }, h ('span', { text: '' }), h ('i'), h ('span', { text: 'HT' })))),
+                W.brand ? h ('div', { class: 'gx-tbprod' }, 'A ', h ('b', { text: W.brand }), ' PRODUCT') : null);
+        if (how === 'mhpower')     // the stack head's red POWER rocker (the amp's on switch) and its black STANDBY rocker (only a picture, on)
+            return h ('div', { class: 'gx-mhpow' },
+                h ('button', Object.assign ({ class: 'gx-mhrock red' + (on ? ' on' : '') }, sw), h ('i'), h ('span', { text: 'Power' })),
+                h ('div', { class: 'gx-mhrock on', 'aria-hidden': 'true' }, h ('i'), h ('span', { text: 'Standby' })));
         if (how === 'latch')       // the round metal button at the end of a console module
             return h ('button', Object.assign ({ class: 'gf-latch' + (on ? ' on' : '') }, sw), h ('i'));
         if (how === 'foot')        // a small footswitch under its lamp
@@ -1584,6 +1674,16 @@ const buildFace = (key, block, o, type, f) =>
         if (n.deco === 'dimpower')      // the power lamp and switch: only a picture (the rig is on)
             return h ('div', { class: 'gx-dimpower', 'aria-hidden': 'true' }, h ('i', { class: 'gx-dimlamp lit' }), h ('span', { class: 'gx', text: n.text || '' }),
                 h ('div', { class: 'gdim-push in' }, h ('b'), h ('div', { class: 'gdim-marks' }, h ('span', { text: 'ON' }), h ('span', { text: 'OFF' }))));
+        if (n.deco === 'fixed')        // a knob printed on the panel to look like the real one: it turns nothing, so it cannot be turned
+            return h ('div', { class: 'gk gk-size-S gk-fixed', 'aria-hidden': 'true' }, h ('div', { class: 'gk-cap', text: n.text || '' }),
+                h ('div', { class: 'gk-dial' }, h ('div', { class: 'gk-turn gk-' + f.knob, style: { transform: 'rotate(0deg)' } })), h ('div', { class: 'gk-val' }));
+        if (n.deco === 'mhmodel')      // the model's own words on the gold panel, from Tom's file (big name, small line under it)
+            return h ('div', { class: 'gx-mhmodel' }, h ('b', { text: W.own ? W.title : '' }), h ('small', { text: W.own ? W.sub : '' }));
+        if (n.deco === 'mhjack') return h ('div', { class: 'gx-mhjack', 'aria-hidden': 'true' }, h ('i'), h ('span', { text: n.text || '' }));
+        if (n.deco === 'mhpush') return h ('div', { class: 'gx-mhpush', 'aria-hidden': 'true' }, h ('span', { text: n.text || '' }), h ('i'));
+        if (n.deco.indexOf ('mhbtn') === 0) return h ('div', { class: 'gx-' + n.deco, 'aria-hidden': 'true' }, h ('i'), h ('span', { text: n.text || '' }));
+        if (n.deco === 'mht') return h ('div', { class: 'gx-mht' }, h ('span', { text: (n.text || '').replace (' (', '\n(') }));
+        if (n.deco === 'tbjack') return h ('i', { class: 'gx-tbjack', 'aria-hidden': 'true' });
         if (n.deco === 'valve') return h ('div', { class: 'gf-valve' + (on ? ' lit' : '') }, h ('i'));
         if (n.deco === 'horseman') return h ('div', { class: 'gx gx-horseman', 'aria-hidden': 'true' }, horseman());
         if (n.deco === 'dlxover')      // the pedal's OverLoad lamp, lit by the effect's own meter
@@ -1631,7 +1731,7 @@ const buildFace = (key, block, o, type, f) =>
         const jewel = h ('button', { class: 'gf-jewel' + (on ? ' lit' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': 'On', onclick: setOn }, h ('i'), h ('span', { text: on ? 'ON' : 'OFF' }));
         face = h ('div', { class: 'gf gf-' + f.kind + ' ' + f.cls + state },
             h ('div', { class: 'gf-panel' }, h ('div', { class: 'gf-rows' }, rowEls), f.kind === 'amp' ? words ('script') : null, jewel),
-            h ('div', { class: 'gf-cloth' }, f.kind === 'amp' ? (W.brand ? h ('span', { class: 'gf-badge', text: W.brand }) : null) : words ('plate')),
+            h ('div', { class: 'gf-cloth' }, f.kind === 'amp' ? (W.brand ? h ('span', { class: 'gf-badge' + (GR.gearLogo (W.brand) ? ' has-logo' : '') }, GR.gearLogo (W.brand) || W.brand) : null) : words ('plate')),
             foot);
     }
     else if (f.kind === 'fliptop')
@@ -1642,6 +1742,22 @@ const buildFace = (key, block, o, type, f) =>
             h ('div', { class: 'gf-fhead' }, h ('div', { class: 'gf-panel' }, h ('div', { class: 'gf-rows' }, rowEls), words ('script', 'name'), jewel)),
             h ('div', { class: 'gf-fcab' }, h ('i', { class: 'gf-corner tl' }), h ('i', { class: 'gf-corner tr' }), h ('i', { class: 'gf-corner bl' }), h ('i', { class: 'gf-corner br' }),
                 h ('div', { class: 'gf-grille' }, h ('span', { class: 'gf-fplate' }, h ('b', { text: W.brand || W.title }), W.sub ? h ('small', { text: W.sub }) : null))),
+            foot);
+    }
+    else if (f.kind === 'mhead')
+    {
+        // The head's front: the black cloth inside its white piping with the maker's name in script, the gold panel along the bottom.
+        face = h ('div', { class: 'gf gf-mhead ' + f.cls + state },
+            h ('div', { class: 'gf-mhcloth' }, h ('span', { class: 'gf-mhlogo' + (GR.gearLogo (W.brand) ? ' has-logo' : '') }, GR.gearLogo (W.brand) || W.brand || W.title)),
+            h ('div', { class: 'gf-mhpanel' }, h ('div', { class: 'gf-panel' }, h ('div', { class: 'gf-rows' }, rowEls))),
+            foot);
+    }
+    else if (f.kind === 'topboost')
+    {
+        // The top panel as seen from above, then the front of the cabinet: the black band with the maker's name and the diamond grille.
+        face = h ('div', { class: 'gf gf-topboost ' + f.cls + state },
+            h ('div', { class: 'gf-tbtop' }, h ('div', { class: 'gf-panel' }, h ('div', { class: 'gf-rows' }, rowEls))),
+            h ('div', { class: 'gf-tbfront' }, h ('div', { class: 'gf-tbband' }, h ('span', { class: 'gf-tblogo' + (GR.gearLogo (W.brand) ? ' has-logo' : '') }, GR.gearLogo (W.brand) || W.brand || W.title)), h ('div', { class: 'gf-tbgrille' })),
             foot);
     }
     else if (f.kind === 'rocker')

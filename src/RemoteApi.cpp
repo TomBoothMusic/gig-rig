@@ -119,7 +119,9 @@ juce::String RemoteApi::gearNamesReport()
     return juce::String ("\nGEAR NAMES (your own names on the effect faces)\n")
          + "Gear names: " + (gearNames.empty() ? juce::String ("none of your own yet")
                                                 : juce::String ((int) gearNames.size()) + " of your own")
-         + " (the file " + gearnames::fileName + " in Documents, GigRig; docs/remote.md).\n";
+         + " (the file " + gearnames::fileName + " in Documents, GigRig; docs/remote.md).\n"
+         + "Gear logos: " + (gearLogos.empty() ? juce::String ("none") : juce::String ((int) gearLogos.size())
+                                                                          + " (the folder " + gearnames::logoFolder + " beside it)") + ".\n";
 }
 
 void RemoteApi::readLists()
@@ -152,6 +154,7 @@ void RemoteApi::readLists()
     drivePresets.sortNatural();
     ampModels = ampmodels::names (juce::File (juce::String (fx::NamAmp::modelFolder())));
     gearNames = gearnames::read (book.presetsFolder().getParentDirectory());    // Documents/GigRig/Gear names.txt
+    gearLogos = gearnames::readLogos (book.presetsFolder().getParentDirectory());    // Documents/GigRig/Gear logos/*.svg
     actList = engine.mixer().presetNames (Mixer::Preset::act);
     venueList = engine.mixer().presetNames (Mixer::Preset::venue);
     venueInfo = engine.mixer().venueInfos();
@@ -2024,6 +2027,22 @@ juce::var RemoteApi::state()
         }
 
         s->setProperty ("gearNames", names);
+
+        // The makers' logos from Tom's own folder (GearNames.h): shapes only, never a path. Like the names, the
+        // repository's demo data holds none (tools/remote_demo.py capture leaves both out).
+        juce::Array<juce::var> logos;
+
+        for (const auto& l : gearLogos)
+        {
+            auto* o = obj();
+            o->setProperty ("brand", l.brand);
+            o->setProperty ("box", l.box);
+            o->setProperty ("d", strings (l.paths));
+            o->setProperty ("fill", strings (l.fills));
+            logos.add (juce::var (o));
+        }
+
+        s->setProperty ("gearLogos", logos);
     }
 
     // The effects' switch rows (the Switches page on the Effects screen, 1 Dec 2026): which switch, which chain, what it does.

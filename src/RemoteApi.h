@@ -196,6 +196,7 @@ private:
     std::vector<Mixer::VenueInfo> venueInfo;
     juce::StringArray drivePresets;                         // presets made only of drives (the Drive page swaps them)
     juce::StringArray ampModels;                            // the amp models (.nam) in the models folder, by name (the Amp page picks one)
+    std::vector<gearnames::Logo> gearLogos;                 // the makers' logos, from his folder Gear logos (GearNames.h)
     std::vector<gearnames::Name> gearNames;                 // Tom's own names for the gear faces, from his file (GearNames.h)
     std::map<juce::String, fx::ChainModel> presetModels;    // every preset as read with the lists, so the state can trace chains to presets cheaply
     PresetLoader cachedLoader() const;

@@ -30,6 +30,25 @@ has the pedal's own **Gain**, **Treble** and **Output**, 0 to 10 as its knobs ar
 has the unit's own **Volume** and **Intensity** (both 0 to 10, as its knobs are marked), its **Chorus / Vibrato** switch
 and **Speed** (the unit's foot pedal, shown in Hz, 0.5 to 7.6). Nothing of ours is on it.
 
+**The valve combo with the bright channel** (amp face `amp.topboost`, 30 Dec 2026; `docs/remote.md`, "Each amp capture drawn as its
+own gear") prints its panel's own words: **TOP BOOST Volume** is how hard the capture is hit (the amp's Input setting, in dB) and
+**MASTER Volume** its level after (the amp's Output). **Power** switches the amp on and off. Tone Cut, Depth, Speed, Level, Bass,
+Treble, the Normal channel's Volume and **Standby** are printed only, so the panel looks like the real one: a capture holds its tone
+controls where they were when it was made, and they turn nothing. *Since 30 Dec 2026 **Bass** and **Treble** turn: they are the amp's
+tone knobs below.*
+
+**The amp's tone knobs** (30 Dec 2026, Tom: "kind of like adjusting the EQ on a real amp"): **Bass**, **Middle**, **Treble** and
+**Presence** on an amp face are an EQ between the capture and its cab, 5 = flat (the capture exactly as it was made). Bass a shelf at
+110 Hz, Middle a bell at 650 Hz, Treble a shelf at 2.6 kHz (each about 12 dB from 0 to 10), Presence a shelf at 5 kHz (8 dB). Each
+face shows the knobs its real panel has (the blackface Volume, Treble, Bass, Master; the Top Boost Bass and Treble; the two big British heads
+all four). **They are kept per capture, not per song**: set once, they come back whenever the amp switch or a song picks that capture
+(Tom's file `Amp models/Amp tones.txt`). For one song's colour use an EQ pedal in the chain.
+
+**The two big British heads** (amp faces `amp.dualreverb` and `amp.fourchannel`, 30 Dec 2026) print their panels' own words: on the dual reverb head
+**Lead Gain** (Preamp Ch B) is how hard the capture is hit and **Volume** (Master Ch B) its level after; on the four-channel head the OD1 row (or the
+OD2 row for an OD2 capture) has **Gain** and **Volume** the same way. **Power** is the on switch; every other knob, button and jack is
+printed only. The maker's logo is drawn from Tom's own folder (`docs/remote.md`, "The makers' logos").
+
 **The two studio equalisers** (28 Dec 2026; `docs/effects.md`, "The two studio equalisers") keep their panels' own words:
 
 | On the face | Means |

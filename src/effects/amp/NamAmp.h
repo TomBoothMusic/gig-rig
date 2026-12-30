@@ -3,6 +3,7 @@
 #include "../Effect.h"
 #include "../Oversampler.h"
 
+#include <array>
 #include <atomic>
 #include <memory>
 #include <mutex>
@@ -50,6 +51,12 @@ public:
     void setText (const std::string& key, const std::string& value) override;
     std::string getText (const std::string& key) const override;
     std::string status() const override;
+    void keepSetting (int index) override;
+
+    /** The amp's tone knobs kept per capture (30 Dec 2026): "Amp tones.txt" beside the models. Bass Middle Treble Presence, 5 = as captured. */
+    static constexpr const char* toneFileName = "Amp tones.txt";
+    static std::array<float, 4> tonesFor (const std::string& modelFolder, const std::string& modelName);
+    static bool keepTones (const std::string& modelFolder, const std::string& modelName, const std::array<float, 4>& tones);
 
     /** Where model file names are looked up (Documents/GigRig/Amp models). Set once at start. */
     static void setModelFolder (const std::string& folder);
@@ -81,8 +88,17 @@ private:
     void runModel (Model& m, const float* in, float* out, int n) noexcept;
     static bool loadCab (Model& m, const std::string& modelFolder, std::string& note);
 
-    int pInput, pOutput;
+    void updateTone() noexcept;
+
+    int pInput, pOutput, pBass = -1, pMiddle = -1, pTreble = -1, pPresence = -1;
+    static constexpr int toneBands = 4;
+    float toneCoef[toneBands][5] {};            // audio thread: the tone knobs' filters (b0 b1 b2 a1 a2)
+    float toneKnob[toneBands] { 5.0f, 5.0f, 5.0f, 5.0f };
+    double toneRate = 0.0;
+    bool toneOn = false;
     std::string modelName, loadStatus = "no model chosen";
+    std::string toneModel;                      // the loaded capture's own name, for its line in Amp tones.txt
+    static std::string folderOf (const std::string& value);   // the folder a capture named so is read from
 
     std::unique_ptr<Model> current;             // audio thread's own (set before audio starts, or swapped in below)
     std::atomic<Model*> pending { nullptr };    // message thread -> audio thread

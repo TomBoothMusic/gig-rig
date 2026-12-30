@@ -193,7 +193,8 @@ Chain::Built* Chain::build (const ChainModel& m) const
             continue;
 
         for (const auto& [k, v] : sm.params)
-            fx->setParam (k, v);
+            if (const int i = fx->paramIndex (k); i < 0 || ! fx->params()[(size_t) i].kept)
+                fx->setParam (k, v);
 
         for (const auto& [k, v] : sm.texts)
             fx->setText (k, v);
@@ -236,6 +237,24 @@ void Chain::submit (Built* b)
         delete untaken;
 }
 
+namespace
+{
+    // A kept setting belongs to the effect (the amp's tone knobs, per capture): the model only mirrors it, so the screens show it.
+    void mirrorKept (SlotModel& sm, const Effect& fx)
+    {
+        for (int p = 0; p < (int) fx.params().size(); ++p)
+            if (const auto& info = fx.params()[(size_t) p]; info.kept && sm.param (info.id, info.def) != fx.getParam (p))
+                sm.setParam (info.id, fx.getParam (p));
+    }
+}
+
+void Chain::mirrorKeptSettings (const Built& b)
+{
+    for (size_t k = 0; k < b.slots.size() && k < current.slots.size(); ++k)
+        if (b.slots[k]->fx != nullptr && b.slots[k]->fx->typeId() == current.slots[k].type)
+            mirrorKept (current.slots[k], *b.slots[k]->fx);
+}
+
 void Chain::setModel (const ChainModel& m)
 {
     current = m;
@@ -250,10 +269,13 @@ void Chain::setModel (const ChainModel& m)
     if (latest == nullptr)
     {
         live = latest = build (current);
+        mirrorKeptSettings (*latest);
         return;
     }
 
-    submit (build (current));
+    auto* b = build (current);
+    mirrorKeptSettings (*b);
+    submit (b);
 }
 
 bool Chain::setModelGently (const ChainModel& m)
@@ -278,6 +300,8 @@ bool Chain::setModelGently (const ChainModel& m)
         for (int p = 0; p < (int) fx->params().size(); ++p)
         {
             const auto& info = fx->params()[(size_t) p];
+            if (info.kept)
+                continue;
             const float v = want.param (info.id, info.def);
 
             if (v != fx->getParam (p))
@@ -290,6 +314,7 @@ bool Chain::setModelGently (const ChainModel& m)
     }
 
     current = m;
+    mirrorKeptSettings (*latest);
     return true;
 }
 
@@ -313,6 +338,8 @@ void Chain::setParam (int slot, int index, float value)
 
     fx->setParam (index, value);
     current.slots[(size_t) slot].setParam (fx->params()[(size_t) index].id, fx->getParam (index));
+    if (fx->params()[(size_t) index].kept)
+        fx->keepSetting (index);
 }
 
 void Chain::setText (int slot, const std::string& key, const std::string& value)
@@ -324,6 +351,7 @@ void Chain::setText (int slot, const std::string& key, const std::string& value)
 
     fx->setText (key, value);
     current.slots[(size_t) slot].setText (key, value);
+    mirrorKept (current.slots[(size_t) slot], *fx);      // a new capture brings its own tone knobs
 }
 
 Effect* Chain::effect (int slot) const
