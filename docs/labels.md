@@ -30,6 +30,14 @@ has the pedal's own **Gain**, **Treble** and **Output**, 0 to 10 as its knobs ar
 has the unit's own **Volume** and **Intensity** (both 0 to 10, as its knobs are marked), its **Chorus / Vibrato** switch
 and **Speed** (the unit's foot pedal, shown in Hz, 0.5 to 7.6). Nothing of ours is on it.
 
+**The wah from its circuit** (`circuitwah`, 30 Dec 2026; `docs/effects.md`, "The wah, from the circuit"). The real pedal
+has a rocker and no knobs, so the face has the rocker (**Toe**) and a **Model** switch (**Classic**, **Sixties**: which
+pedal it is), and everything else is ours, on the strip: **Q** (the resistor across the coil, in kilohms: bigger is a
+sharper peak; 33 is the pedal's own), **Range** (the sweep capacitor, in nanofarads: bigger is a lower sweep; 10 is the
+pedal's own), **Heel Stop** and **Toe Stop** (where on the pot's track the rocker's two ends are), **Gear** (the rack
+moved along the pot, plus toward the bright end), **Taper** (the pot's law: 15 an audio pot, 50 a straight-line one),
+**Glide** and **Level**.
+
 **The two studio equalisers** (28 Dec 2026; `docs/effects.md`, "The two studio equalisers") keep their panels' own words:
 
 | On the face | Means |

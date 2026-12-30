@@ -9,6 +9,7 @@
 #include "tremolo/Tremolo.h"
 #include "vibrato/Vibrato.h"
 #include "wah/Wah.h"
+#include "circuitwah/CircuitWah.h"
 #include "volume/VolumePedal.h"
 #include "la2a/OptoComp.h"
 #include "enhancer/SourceEnhancer.h"
@@ -101,6 +102,7 @@ void responseChecks (const Check&);
 void harmonyChecks (const Check&);
 void whammyChecks (const Check&);
 void wahChecks (const Check&);
+void circuitWahChecks (const Check&);
 void volumeChecks (const Check&);
 void optoCompChecks (const Check&);
 void warmthChecks (const Check&);
@@ -170,6 +172,8 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<Whammy>(); }, whammyChecks },
         { "wah",          "Wah pedal",             "Filter", "A Cry Baby style wah. Rock it with the Pedal slider or a held switch; set where the sweep starts and ends, how narrow the peak is (Q) and how deep.",
           [] { return std::make_unique<Wah>(); }, wahChecks },
+        { "circuitwah",   "Wah (circuit)",         "Filter", "The classic inductor wah worked out from its circuit: the coil, the sweep capacitor and both transistors solved every sample. Classic or Sixties; Q and Range as the pedal's own parts; the feel under the foot set by Heel Stop, Toe Stop, Gear and Taper.",
+          [] { return std::make_unique<CircuitWah>(); }, circuitWahChecks },
         { "volume",       "Volume pedal",          "Utility", "A volume pedal you can place anywhere: between the drives and the amp it cleans the amp up as it turns down. Slide Pedal position to work it (it moves the volume pedal in every chain at once). Quietest level sets how quiet it gets when backed right off.",
           [] { return std::make_unique<VolumePedal>(); }, volumeChecks },
         { "la2a",         "LA-2A style compressor", "Studio", "The slow, smooth optical compressor for voices and bass: Peak reduction and Gain, Compress or Limit. On every mixer channel, and here for a chain.",

@@ -1276,6 +1276,12 @@ const FACES =
            lay: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [K ('heel', 'S', 'Heel'), K ('toe', 'S', 'Toe F'), K ('q', 'S', 'Q')], [K ('depth', 'S', 'Depth'), K ('level', 'S', 'Level'), K ('glide', 'S', 'Glide')]] },
     whammy: { kind: 'rocker', cls: 'f-whammy', knob: 'black', title: 'PITCH', sub: 'bend · harmony · detune', nameArt: 'angular', treadName: true, m: { k: 'rocker' },
               lay: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [BOX ('modes', X ('leds'), K ('mode', 'M', 'Mode', { w: 'rot', short: (c) => c }), X ('leds'))], [K ('glide', 'S', 'Glide'), K ('mix', 'S', 'Mix')]] },
+    // The wah worked out from its circuit (30 Dec 2026): the same black rocker with which pedal it is on a switch. The real one has
+    // no knobs: its two parts a player changes (Q, Range), the foot's feel (Heel Stop, Toe Stop, Gear, Taper), Glide and Level are on the strip.
+    circuitwah: { kind: 'rocker', cls: 'f-wah', knob: 'black', title: 'WAH', sub: 'from the circuit', m: { k: 'rocker' },
+                  lay: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [K ('model', 'M', 'Model', { w: 'rot', short: (c) => c })]],
+                  add: [K ('q', 'S', 'Q'), K ('range', 'S', 'Range'), K ('heelstop', 'S', 'Heel Stop'), K ('toestop', 'S', 'Toe Stop'), K ('gear', 'S', 'Gear'), K ('taper', 'S', 'Taper'),
+                        K ('glide', 'S', 'Glide'), K ('level', 'S', 'Level')] },
     // Split and Join (27 Dec 2026): a plain grey utility box each, as a blender or A/B box is (no one unit behind them). Join's Blend
     // knob reads from the DI side (left) to the amp side (right).
     split: { kind: 'stomp', cls: 'f-blend', knob: 'black', title: 'SPLIT', sub: 'DI side from here', foot: 'metal', m: { k: 'box', n: [] }, lay: [[TITLE], [LED]] },

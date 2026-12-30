@@ -766,6 +766,9 @@ for i, ang in enumerate((-40, 0, 40)):
 p.lamp(112, 14, 3.6)
 p.foot(65, 88, 13)
 
+rocker("circuitwah", "Wah (circuit): the same black rocker and ridged tread, a chrome strip at the toe", 0x1b1b1d, tread=0x242426)
+PICTURES[-1].rect(13, 19, 70, 5, 2, 0xb9bdc2)
+
 
 def main():
     ids = [p.id for p in PICTURES]

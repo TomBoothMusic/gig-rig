@@ -1922,8 +1922,29 @@ static const Shape shapes64[] = {
     { 1, 0, 255, 0xc3c9cf, { 65.f, 87.4f, 10.66f, 0.f, 0.f } },
     { 1, 0, 200, 0xe9edf0, { 62.4f, 84.36f, 4.42f, 0.f, 0.f } },
 };
+// 65: circuitwah, Wah (circuit): the same black rocker and ridged tread, a chrome strip at the toe
+static const Shape shapes65[] = {
+    { 0, 0, 255, 0x666c74, { 0.f, 0.f, 96.f, 150.f, 10.f } },
+    { 0, 0, 255, 0x1b1b1d, { 2.5f, 2.5f, 91.f, 145.f, 8.f } },
+    { 0, 0, 255, 0x0b0c0d, { 11.f, 17.f, 74.f, 122.f, 6.f } },
+    { 0, 0, 255, 0x242426, { 13.f, 19.f, 70.f, 118.f, 5.f } },
+    { 0, 0, 200, 0x474749, { 18.f, 27.f, 60.f, 3.f, 1.5f } },
+    { 0, 0, 200, 0x474749, { 18.f, 39.f, 60.f, 3.f, 1.5f } },
+    { 0, 0, 200, 0x474749, { 18.f, 51.f, 60.f, 3.f, 1.5f } },
+    { 0, 0, 200, 0x474749, { 18.f, 63.f, 60.f, 3.f, 1.5f } },
+    { 0, 0, 200, 0x474749, { 18.f, 75.f, 60.f, 3.f, 1.5f } },
+    { 0, 0, 200, 0x474749, { 18.f, 87.f, 60.f, 3.f, 1.5f } },
+    { 0, 0, 200, 0x474749, { 18.f, 99.f, 60.f, 3.f, 1.5f } },
+    { 0, 0, 200, 0x474749, { 18.f, 111.f, 60.f, 3.f, 1.5f } },
+    { 0, 0, 200, 0x474749, { 18.f, 123.f, 60.f, 3.f, 1.5f } },
+    { 1, 1, 70, 0xff3b30, { 48.f, 9.f, 6.6f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 48.f, 9.f, 3.8f, 0.f, 0.f } },
+    { 1, 1, 255, 0xff3b30, { 48.f, 9.f, 3.f, 0.f, 0.f } },
+    { 1, 2, 255, 0x47110d, { 48.f, 9.f, 3.f, 0.f, 0.f } },
+    { 0, 0, 255, 0xb9bdc2, { 13.f, 19.f, 70.f, 5.f, 2.f } },
+};
 
-constexpr int numPictures = 65;
+constexpr int numPictures = 66;
 static const Picture pictures[numPictures] = {
     { "ts", 110.f, 150.f, shapes0, 17 },
     { "bd", 100.f, 150.f, shapes1, 25 },
@@ -1990,6 +2011,7 @@ static const Picture pictures[numPictures] = {
     { "steelplate", 200.f, 76.f, shapes62, 22 },
     { "lampvibe", 130.f, 118.f, shapes63, 20 },
     { "horseman", 130.f, 120.f, shapes64, 20 },
+    { "circuitwah", 96.f, 150.f, shapes65, 18 },
 };
 
 } } } // namespace gigrig::tile::gear

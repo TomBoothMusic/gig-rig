@@ -660,7 +660,7 @@ void runStompsSelfTest (const Check& check)
 
         for (const auto& info : fx::effectTypes())
             for (const auto& p : factsOf (info.id).params)
-                if (const auto& type = info.id; p.id == "throw" || (p.id == "hold" && type == "harmony") || (p.id == "pedal" && (type == "wah" || type == "whammy")))
+                if (const auto& type = info.id; p.id == "throw" || (p.id == "hold" && type == "harmony") || (p.id == "pedal" && (type == "wah" || type == "circuitwah" || type == "whammy")))
                 {
                     fx::ChainModel m;
                     m.slots.push_back ({ "boost", true, {}, {} });

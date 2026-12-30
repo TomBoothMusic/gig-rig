@@ -300,6 +300,8 @@ target_sources(GigRig PRIVATE
     src/effects/harmony/HarmonyChecks.cpp
     src/effects/whammy/Whammy.cpp
     src/effects/wah/Wah.cpp
+    src/effects/circuitwah/CircuitWah.cpp
+    src/effects/circuitwah/CircuitWahChecks.cpp
     src/effects/volume/VolumePedal.cpp
     src/effects/split/SplitBlocks.cpp
     src/effects/split/SplitChecks.cpp
