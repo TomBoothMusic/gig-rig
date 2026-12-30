@@ -502,11 +502,15 @@ juce::String LoopBlocks::start (const juce::File& recordingFolder, juce::int64 s
         next->pieces.push_back (std::move (p));
     }
 
-    // The loops under it. One that was played inside the section is in it already.
+    // The loops under it. While a loop was being played on the night it is in the raw files already, so a loop played
+    // inside the section, even in part, is heard only from where it was finished on (Tom, 30 Dec 2026: no longer left
+    // out); one finished only after the section is all in it already.
     for (const auto& b : under)
     {
-        if (b.length <= 0 || std::abs (b.rate - rate) > 0.5 || (b.from < sectionFrom + sectionLength && b.to > sectionFrom))
+        if (b.length <= 0 || std::abs (b.rate - rate) > 0.5 || b.to >= sectionFrom + sectionLength)
             continue;
+
+        const auto soundsFrom = juce::jlimit<juce::int64> (0, sectionLength, b.to - sectionFrom);
 
         // Played while the BASS switch was on, on a track that listens to the bass chain: it goes to that chain's input.
         const bool toBass = b.bass && plan.bassChain >= 0 && plan.bassSocket >= 0
@@ -538,6 +542,7 @@ juce::String LoopBlocks::start (const juce::File& recordingFolder, juce::int64 s
             p.length = b.length;
             p.anchor = anchorAt (recordingFolder, b, sectionFrom);      // where the looper had it by then (loops stopped and started)
             p.target = target;
+            p.soundsFrom = soundsFrom;
             p.key = ((juce::int64) (b.id + 1) << 16) | ((juce::int64) (target + 1) << 8) | (juce::int64) socket;
             basses += target < 0 ? 1 : 0;
             next->pieces.push_back (std::move (p));
@@ -736,6 +741,14 @@ const float* const* LoopBlocks::feed (const float* const* inputs, int numIns, in
                     const float a = 1.0f - ((float) toTurn - 0.5f) / (float) turnFade;
                     v = v * (1.0f - a) + data[wrapTo (from - toTurn - p.anchor, p.length)] * a;
                 }
+
+            // A loop finished inside the section: silent each turn until the place it was finished, in and out over 5 ms.
+            if (p.soundsFrom > 0)
+            {
+                const auto pos = (at + i) % length;
+                v *= pos < p.soundsFrom ? 0.0f
+                                        : (float) juce::jmin<juce::int64> (juce::jmin (pos - p.soundsFrom, length - 1 - pos), turnFade) / (float) turnFade;
+            }
 
             if (to != nullptr)
                 to[i] += v * g;
