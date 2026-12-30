@@ -1964,8 +1964,41 @@ static const Shape shapes66[] = {
     { 1, 2, 255, 0x47110d, { 48.f, 9.f, 3.f, 0.f, 0.f } },
     { 0, 0, 255, 0xb9bdc2, { 13.f, 19.f, 70.f, 5.f, 2.f } },
 };
+// 67: deesser, De-esser: a tall black module, a column of red lamps, a yellow knob over a black one
+static const Shape shapes67[] = {
+    { 0, 0, 255, 0x0b0c0d, { 0.f, 0.f, 56.f, 150.f, 3.f } },
+    { 0, 0, 255, 0x121214, { 2.f, 2.f, 52.f, 146.f, 2.f } },
+    { 1, 0, 255, 0x2a2a2c, { 28.f, 8.f, 4.f, 0.f, 0.f } },
+    { 1, 0, 255, 0x4a0d0a, { 13.f, 20.f, 2.2f, 0.f, 0.f } },
+    { 1, 1, 255, 0xff3b30, { 13.f, 20.f, 2.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x4a0d0a, { 13.f, 27.f, 2.2f, 0.f, 0.f } },
+    { 1, 1, 255, 0xff3b30, { 13.f, 27.f, 2.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x4a0d0a, { 13.f, 34.f, 2.2f, 0.f, 0.f } },
+    { 1, 1, 255, 0xff3b30, { 13.f, 34.f, 2.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x4a0d0a, { 13.f, 41.f, 2.2f, 0.f, 0.f } },
+    { 1, 1, 255, 0xff3b30, { 13.f, 41.f, 2.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x4a0d0a, { 13.f, 48.f, 2.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x4a0d0a, { 13.f, 55.f, 2.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x4a0d0a, { 13.f, 62.f, 2.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x4a0d0a, { 13.f, 69.f, 2.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x4a0d0a, { 13.f, 76.f, 2.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x4a0d0a, { 13.f, 83.f, 2.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x2a2a2c, { 40.f, 24.f, 5.f, 0.f, 0.f } },
+    { 1, 1, 70, 0xff3b30, { 44.f, 36.f, 4.84f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 44.f, 36.f, 3.f, 0.f, 0.f } },
+    { 1, 1, 255, 0xff3b30, { 44.f, 36.f, 2.2f, 0.f, 0.f } },
+    { 1, 2, 255, 0x47110d, { 44.f, 36.f, 2.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x2a2a2c, { 40.f, 54.f, 5.f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 28.f, 96.f, 12.6f, 0.f, 0.f } },
+    { 1, 0, 255, 0xe9e04a, { 28.f, 96.f, 11.f, 0.f, 0.f } },
+    { 2, 0, 255, 0x111111, { 28.f, 93.8f, 28.f, 86.98f, 1.98f } },
+    { 1, 0, 255, 0x0b0c0d, { 28.f, 124.f, 11.6f, 0.f, 0.f } },
+    { 1, 0, 255, 0x141416, { 28.f, 124.f, 10.f, 0.f, 0.f } },
+    { 2, 0, 255, 0xf2f2f2, { 28.f, 122.f, 28.f, 115.8f, 1.8f } },
+    { 0, 0, 255, 0x1c1c1c, { 25.f, 136.f, 6.f, 12.f, 2.f } },
+};
 
-constexpr int numPictures = 67;
+constexpr int numPictures = 68;
 static const Picture pictures[numPictures] = {
     { "ts", 110.f, 150.f, shapes0, 17 },
     { "bd", 100.f, 150.f, shapes1, 25 },
@@ -2034,6 +2067,7 @@ static const Picture pictures[numPictures] = {
     { "horseman", 130.f, 120.f, shapes64, 20 },
     { "facefuzz", 140.f, 140.f, shapes65, 18 },
     { "circuitwah", 96.f, 150.f, shapes66, 18 },
+    { "deesser", 56.f, 150.f, shapes67, 30 },
 };
 
 } } } // namespace gigrig::tile::gear

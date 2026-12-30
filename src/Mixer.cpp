@@ -877,6 +877,8 @@ fx::ChainModel defaultStripModel()
     // after the seven blocks, never in the order, and only run when MixChannelSetup::eqKind names one.
     m.slots.push_back (slot ("consoleeq", false));
     m.slots.push_back (slot ("programeq", false));
+    // The de-esser (30 Dec 2026, Mixer.h "stripDeEsser"): after them, never in the order, always run last in the strip.
+    m.slots.push_back (slot ("deesser", false));
     return m;
 }
 
@@ -1445,6 +1447,8 @@ void Mixer::pushChannel (int c, bool first)
             into.slots.back().on = false;
         pastEq = pastEq || k == stripEq;
     }
+    // The de-esser, after every block whatever their order (Mixer.h, "stripDeEsser"): the last of the second chain.
+    squeeze.slots.push_back (s.strip.slots[(size_t) stripDeEsser]);
 
     if (first)
     {
@@ -3242,6 +3246,20 @@ bool Mixer::channelBlockLamp (int c, int k) const
     return false;
 }
 
+float Mixer::channelDeEssDb (int c) const
+{
+    if (c < 0 || c >= numMixChannels || ! now.channel[(size_t) c].strip.slots[(size_t) stripDeEsser].on)
+        return 0.0f;
+
+    // Always the last block of the second chain of the pair playing.
+    const auto& chain = chans[(size_t) c].strip2[(size_t) chans[(size_t) c].pair.load()];
+    const int last = (int) chain.model().slots.size() - 1;
+    if (const auto* e = last >= 0 ? chain.effect (last) : nullptr; e != nullptr && e->typeId() == "deesser")
+        return std::abs (e->meterValue());
+
+    return 0.0f;
+}
+
 float Mixer::channelCompDb (int c) const
 {
     // The compressor, the 1176-style insert and the levelling amplifier together.
@@ -3852,6 +3870,13 @@ juce::String Mixer::reportText() const
                               : juce::String())
           << ", 1176 style " << (ch.strip.slots[stripInsert].on ? "on" : "off") << scHpfWords (ch.strip.slots[stripInsert])
           << ", LA-2A style " << (ch.strip.slots[stripOpto].on ? "on" : "off") << scHpfWords (ch.strip.slots[stripOpto]) << (stereoRightOf (now, c) >= 0 ? ", STEREO, its right side on channel " + juce::String (stereoRightOf (now, c) + 1) + " (socket " + (now.channel[(size_t) stereoRightOf (now, c)].socket >= 0 ? juce::String (now.channel[(size_t) stereoRightOf (now, c)].socket + 1) : juce::String ("none")) + ")" : juce::String());
+        if ((int) ch.strip.slots.size() > stripDeEsser)
+        {
+            // The de-esser (30 Dec 2026): its settings, and how far down it is right now.
+            const auto& d = ch.strip.slots[(size_t) stripDeEsser];
+            t << ", de-esser " << (d.on ? "on (Frequency " + juce::String (d.param ("frequency", 2500.0f), 0) + " Hz, Range " + juce::String (d.param ("range", 5.0f), 1) + " dB, "
+                                         + (d.param ("mode", 0.0f) >= 0.5f ? "HF Only" : "Normal") + ", " + juce::String (channelDeEssDb (c), 1) + " dB down now)" : juce::String ("off"));
+        }
         if (ch.order != standardStripOrder)
             t << ", REARRANGED: " << stripOrderWords (ch.order);
         t

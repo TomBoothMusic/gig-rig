@@ -273,9 +273,29 @@ What each knob does is in `docs/effects.md`, "The two studio equalisers".
   Mixer tab the two equalisers show as two more blocks of sliders on a channel; the kind is picked on the page.
 
 For developers: `MixChannelSetup::eqKind` (`eqCurve`, `eqConsole`, `eqProgram`; words `eqKindWords`), slots
-`stripEqConsole` and `stripEqProgram` after the seven (`numStripSlots` 9; `numStripBlocks` and the order arrays stay
+`stripEqConsole` and `stripEqProgram` after the seven (`numStripSlots` 9, 10 since the de-esser; `numStripBlocks` and the order arrays stay
 7), `Mixer::pushChannel` puts the chosen slot at the EQ's place; order `mix.ch` key `eq`; the page's chooser is
 `eqKindItem` in `remote/screens.js`. Checks: part `mixer` ("eq kinds") and part `remote`.
+
+### The de-esser (30 Dec 2026)
+
+Tom, 30 Dec 2026: a bright vocal with slightly less essing. Every channel has a **De-esser** page after its last block (open
+a channel; it is the page after the strip's blocks, before Sends). **Off on every channel to start**, and every act saved
+before it opens with it off: switch it on for the vocal channels. What its knobs do is in `docs/effects.md`, "The de-esser,
+from the manual"; start at Frequency 2.5K, Range NORM (5), Mode Normal, then turn Range up until the esses sit right and no
+further. The ten red lamps on its face show how far it is turning down right now.
+
+- **It runs last in the strip**, after the compressors and EQ in whatever order they are, never moved by Order (the Order
+  page does not list it). So it hears the voice as the strip has shaped it, and everything after the strip (fader, sends to
+  the reverbs and delays, the monitors, the looper, the recording) gets the de-essed voice.
+- **Off, it changes no sample** on any return, whatever it is set to (a check).
+- **Saved with the act**: one more `slot=deesser` block after the strip's others in the channel's section. On Tom's disk:
+  never rename.
+
+For developers: slot `stripDeEsser` (9; `numStripSlots` 10; `numStripBlocks` and the order arrays stay 7), appended by
+`Mixer::pushChannel` to the strip's second chain after the order loop; `Mixer::channelDeEssDb` reads its meter (live
+`mix.dess`, the channel report's "de-esser" part); the state's `deEsser` per channel, set with `mix.param` slot 9. Checks:
+part `mixer` ("de-esser") and part `remote`.
 
 ### A band at 0 dB costs nothing (28 Dec 2026)
 
