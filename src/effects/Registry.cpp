@@ -154,7 +154,7 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<SpringReverb>(); }, springChecks, "Kept" },      // in the chains only (Tom, 28 Dec 2026); older acts and songs with it in a mixer slot still load
         { "tremolo",      "Tremolo",               "Modulation", "The amp's pulsing volume (the Dream calls it vibrato): speed, intensity and a smooth-to-choppy shape. After the amp.",
           [] { return std::make_unique<Tremolo>(); }, tremoloChecks },
-        { "vibrato",      "Vibrato",               "Modulation", "True pitch vibrato (VB-2 style): only the wobbled sound comes out.",
+        { "vibrato",      "Vibrato",               "Modulation", "True pitch vibrato: only the wobbled sound comes out. With Circuit on it is the compact vibrato pedal of 1982, its delay chip run by a clock the LFO moves.",
           [] { return std::make_unique<Vibrato>(); }, [] (const Check& c) { modulationChecks ("vibrato", c); } },
         { "chorus",       "Chorus",                "Modulation", "Analog-style chorus (CE-2): two swept, slightly dark copies with the dry guitar.",
           [] { return std::make_unique<Chorus>(); }, [] (const Check& c) { modulationChecks ("chorus", c); }, "Kept" },     // a mixer slot's choice for one day (27 Dec 2026); the rack chorus took its place there (Tom, 28 Dec): still loaded, not offered

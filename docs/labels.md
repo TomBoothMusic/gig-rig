@@ -26,8 +26,11 @@ squeezed onto the copy's panel. It sits as a plain knob on a dark strip under th
 **The compact pedals** (`bd`, `chorus`, `flanger`, `vibrato`, `tremolo`, `gate`, `eq`; 30 Dec 2026, Tom: "a much better match")
 carry the words the late-1980s boxes print. The vibrato has the original's **Rate**, **Depth** and **Rise Time** (new that day:
 how long the wobble takes to grow after the pedal is switched on, 0 to 5 s; the original goes from 0.15 to 5 s, and 0, ours, is
-the vibrato of every build before, at full depth at once). The original's **Mode** switch (Unlatch, Bypass, Latch: how its foot
-switch behaves) is not copied. The noise gate has **Threshold** and **Decay** with **MIN** and **MAX** at their ends, the red
+the vibrato of every build before, at full depth at once). **Rate** now runs 0.5 to 15 Hz: the original's is 2 to 15, and ours
+still goes slower. **Circuit** (ours, on the strip under the face) picks the pedal worked out from its published figures, or, off,
+the first vibrato exactly as it always sounded (`docs/effects.md`, "The vibrato, from the pedal's own figures"). The original's
+**Mode** switch (Unlatch, Bypass, Latch: how its foot switch behaves) is not copied: Latch is the slot's on/off switch, Bypass is
+the slot off, and Unlatch would need a new "on while held" switch job. The noise gate has **Threshold** and **Decay** with **MIN** and **MAX** at their ends, the red
 **REDUCTION** lamp (lit while it is turning the sound down) and **CHECK/MUTE** over its foot lamp; its **Depth** (how far down it
 turns) is on the strip under the face, because the original has no such knob, and the original's **Mode** (Reduction or Mute) is
 not copied: its "off still reduces" half cannot work through the rig's on and off switch.

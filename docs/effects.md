@@ -156,8 +156,8 @@ input socket --> chain (effect 1 -> effect 2 -> ...) --> chain level --> Listen 
   straight line (the shape of the rise is our assumption). **0 is the vibrato of every build before, sample for sample**, and a
   rise once grown is the vibrato without it (checks in `modulationChecks`, `EffectChecks.cpp`). The chain tells an effect it was
   switched on through `Effect::switchedOn` (at the start of the fade-in, never at a fresh build or a song load); only the vibrato
-  uses it. The original's Mode switch (Unlatch, Bypass, Latch: how its foot switch behaves) is not copied. Its speed range stays
-  ours (0.5 to 10 Hz; the original 2 to 15).
+  uses it. The original's Mode switch (Unlatch, Bypass, Latch: how its foot switch behaves) is not copied, and Speed now reaches
+  the original's 15 Hz: see "The vibrato, from the pedal's own figures" below.
 - **The noise gate's Mode** (Reduction or Mute on the original) is not copied: in Mute mode the original's "off" still reduces,
   which the rig's on and off switch cannot do. Its Depth (ours) is on the strip under the face.
 - Switching a slot off fades it out in 10 ms, so its delay or reverb tail stops.
@@ -2143,6 +2143,99 @@ expects a somewhat higher ESR (room and speaker noise cannot be learned).
 
 The 23 November 2026 captures (Break Up, Clean, Driven) are in the project files under
 `effects/amp-captures-2026-11-23`.
+
+## The vibrato, from the pedal's own figures (30 December 2026)
+
+Tom, 30 December 2026: "really subtle vibrato sounds really good ... it would be good to make sure the vibrato sounds
+great. I think I've heard demos of the actual [pedal's] vibrato, and I do recall it sounding very good, but I don't know
+how close our emulation is to that." **Not heard by Tom until he says so.** The first vibrato was a plain wobbling
+delay with nothing of the pedal in it but the idea. `vibrato` now has a switch, **Circuit** (id `circuit`, on the strip
+under the face, added after `rise`):
+
+- **Off** is the first vibrato, **the samples of every build before** (a check against a copy of that code kept in
+  `vibrato/VibratoChecks.cpp`: never change the copy). The effect starts off, so every preset and song saved before
+  the switch reads as off: Tom's fourteen saved vibratos (0.8 to 1 Hz, Depth 14.5 to 22) sound as they did.
+- **On** is the compact vibrato pedal of 1982 as far as its published figures go. A vibrato newly added to a chain
+  says Circuit on (`SlotModel::fresh` in `Chain.cpp`, the same road as the FET limiter's switch).
+
+No maker's name or model number is in the repository; Tom's `Gear names.txt` has the real one.
+
+### What Circuit does
+
+The sound goes through a low cut and a filter, is taken sample by sample into a delay chip of 1024 stages at each
+turn of the chip's clock, comes out 512 turns of the clock later, and goes through a second filter. The pedal's sine
+LFO moves **the clock**, never the place the delay is read from. So the delay at any moment is however long the last
+512 turns took, which is not the same as a delay line read at a moving point: the pitch leans a little differently
+on the way up than on the way down, and the wobble arrives a couple of milliseconds later than the LFO. A check works
+the output again from the clock alone and holds the effect to it within 3% (it is within half a percent; a delay read
+at a moving point would be 67% out).
+
+| Figure | Value | Where it comes from |
+| --- | --- | --- |
+| Delay at rest | 4 ms | the pedal's specification |
+| Delay chip | 1024 stages, delay = stages / (2 x clock), so 128 kHz at rest | the chip maker's data sheet |
+| LFO rate | 2 to 15 Hz | the pedal's specification |
+| LFO shape | a sine wave | builders' analysis of the pedal's oscillator (a tunable sine oscillator) |
+| Rise Time | 150 ms to 5 s | the pedal's specification |
+| Rise Time's curve | a capacitor charging, 95% at the time set | **our reading** of a clone's parts (6.8 uF through 6.8 k plus a 250 k pot: three time constants are 0.14 s to 5.2 s, the specification's range) |
+| Band | 40 Hz to 17 kHz at -3 dB | the pedal's specification |
+| Noise reduction (compander) | none | two clones' parts lists: no such chip |
+| How far full Depth swings the clock | 41%, so the delay sweeps 2.8 to 6.8 ms | **ours** |
+| Clock follows the LFO in a straight line; Depth a straight-line knob | | **ours** |
+| The filters' make-up (two third-order low-passes, one first-order low cut) | | **ours**; only their sum, the band above, is published |
+
+**What is not from the circuit, and why.** The pedal's schematic is on the web only as pictures, and from this
+session we could read the pages about it but not open the pictures. So unlike the gold overdrive, the fuzz and the
+wah, this is **not** the circuit part by part: it is the pedal's published specification, its chips' data sheet and
+what builders agree about its LFO, with the gaps filled by our own choices and marked as ours (the list is at the top
+of `vibrato/VibratoCircuit.h`). Tom's rule is that a part's value is used only when sources agree, so no resistor or
+capacitor of the audio path is claimed. When someone can read the schematic, the three things to take from it are the
+filters' real parts, the parts that set how far Depth swings the clock, and the level the chip is run at.
+
+**Left out on purpose:** the chip's hiss (the specification says -92 dBm, far below the playing) and its soft bend at
+high level (the level the pedal runs its chip at is on the schematic). The clock's own whistle is 75 kHz and higher,
+above hearing and above anything the rig carries. Adding hiss to every chain on a guess is not a kindness.
+
+### The knobs, and how a saved sound maps
+
+- **Rate** (`speed`): the Hz set, in both. The knob now runs **0.5 to 15 Hz** (it stopped at 10): the pedal's own knob
+  is 2 to 15, and ours still goes slower because Tom's saved vibratos sit between 0.8 and 1 Hz, slower than the real
+  pedal can go. A saved value is the same Hz.
+- **Depth** (`depth`): 0 to 100 in both, but **the same number is about a third shallower with Circuit on** (full
+  Depth moves the delay by about 2 ms each way; the first vibrato moved it 2.5 ms each way). For the same wobble
+  multiply the old Depth by 1.5: Tom's 22 is about 33, his 14.5 about 22. (That is for the low Depths he uses; towards
+  full Depth the two come closer, a fifth apart at 100.)
+- **Rise Time** (`rise`): 0 to 5 s in both, 0 (ours) = full depth at once; the pedal's knob starts at 0.15. With Circuit
+  off the rise is a straight line, as first built; with it on, the capacitor's curve. It starts again every time the
+  slot is switched on by a switch, never at a song load.
+- **Delay:** with Circuit on the effect delays the sound by 4 ms, as the pedal does (it says so, for a Split and Join).
+  The first vibrato's shortest delay is half a millisecond.
+- Throwing the Circuit switch while playing dips the sound for 15 ms, so it does not click (a check).
+
+**How different do they sound?** At Tom's subtle, slow settings: very little, and that is the honest answer. The
+pedal's band reaches 17 kHz, so it is not darker, and a slow, shallow sine wobble is a slow, shallow sine wobble. The
+difference grows with Depth and Rate, where the clock's way of bending the pitch shows. The clips in the project
+files, `vibrato-30-dec/`, set them side by side on his electric and acoustic.
+
+### The Mode switch (Unlatch, Bypass, Latch): not built, and what it would take
+
+On the pedal, Latch is an ordinary on and off, Bypass holds the pedal off whatever the foot does, and Unlatch plays
+the vibrato only while the foot is down (with Rise Time, a wobble that swells in under a held note). In the rig,
+**Latch is the slot's own on/off switch job and Bypass is the slot switched off**: both are there already. **Unlatch
+needs a new switch job**, "this effect on while the switch is held", beside the wah, whammy, throw and harmony hold
+jobs in `EffectsRack` (`isHoldAction`, `doHold`): a new job number, a word for song files, a row on the Switches
+screen, the demo, `docs/remote.md` and checks. That is the looper-and-switches half of the app, not the effect, and
+was not built here. **The effect is ready for it:** Rise Time starts afresh at every switch-on (`Effect::switchedOn`),
+so a hold job that switches the slot on at the press and off at the release is Unlatch, rise and all. Tom's to ask for.
+
+### Checks (in `vibrato/VibratoChecks.cpp`, run with the vibrato's standard checks)
+
+Off is the first vibrato sample for sample at Tom's saved settings and three more, at 96 and 48 kHz; on and off again
+while playing finds the first vibrato exactly where it would have been; the switch does not click. On: a quiet tone
+follows the filters' true analog answer within 0.3 dB; the band is -3 dB at 40 Hz and 17 kHz; a click comes out 4 ms
+later, where the effect says; the LFO is a sine at the Hz set (0.5, 2, 5 and 15); full Depth sweeps 2.83 to 6.83 ms;
+the output is the chip's, worked again from the clock; Rise Time is 63% a third of the way and 95% at the time set, at
+150 ms, 1 s and 5 s; it uses about half a percent of a block at 96 kHz and 64 samples.
 
 ## Test main for the plain-C++ effect checks
 

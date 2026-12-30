@@ -1277,9 +1277,11 @@ const FACES =
               lay: [[K ('speed', 'L', 'Rate'), K ('depth', 'L', 'Depth')]],
               add: [K ('mix', 'M', 'E.Level')] },      // (a Width the chorus gains goes on the strip by itself)
     // The vibrato's black panel: Rate, Depth and Rise Time (30 Dec 2026, the original's third knob). Its fourth, Mode (Unlatch, Bypass,
-    // Latch), is how its footswitch behaves: not copied, so the panel ends after Rise Time.
+    // Latch), is how its footswitch behaves: not copied, so the panel ends after Rise Time. Circuit (ours: the pedal from its
+    // published figures, or the first vibrato) is on the strip under it.
     vibrato: { kind: 'compact', cls: 'f-vib', knob: 'knurl', title: 'Vibrato', panel: true, pips: 3.6, m: { k: 'compact' },
-               lay: [[K ('speed', 'M', 'Rate'), K ('depth', 'M', 'Depth'), K ('rise', 'M', 'Rise Time')]] },
+               lay: [[K ('speed', 'M', 'Rate'), K ('depth', 'M', 'Depth'), K ('rise', 'M', 'Rise Time')]],
+               add: [K ('circuit', 'M', 'Circuit', { w: 'bat' })] },
     tremolo: { kind: 'compact', cls: 'f-trem', knob: 'boss', title: 'Tremolo', under: true, noon: true, m: { k: 'compact', n: ['speed', 'shape', 'intensity'] },
                lay: [[K ('speed', 'L', 'Rate'), BOX ('low', K ('shape', 'S', 'Wave', { cls: 'cap-top', markR: 62, marks: [{ f: 0, t: '\u22c0' }, { f: 1, t: '\u2293' }] })), K ('intensity', 'L', 'Depth')]] },
     flanger: { kind: 'compact', cls: 'f-flanger', knob: 'boss', title: 'Flanger', panel: true, m: { k: 'compact', n: ['manual', 'depth', 'speed', 'resonance'] },

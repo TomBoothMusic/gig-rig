@@ -46,6 +46,19 @@ void SlotModel::setText (const std::string& key, const std::string& value)
     texts.emplace_back (key, value);
 }
 
+SlotModel SlotModel::fresh (const std::string& type)
+{
+    SlotModel slot { type, true, {}, {} };
+
+    if (type == "comp")
+        slot.setParam ("circuit", 1.0f);
+
+    if (type == "vibrato")
+        slot.setParam ("circuit", 1.0f);
+
+    return slot;
+}
+
 std::string ChainModel::toText() const
 {
     std::ostringstream s;

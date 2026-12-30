@@ -765,6 +765,17 @@ held to its true analog answer by a check). **Off, how it starts and how every p
 build before, sample for sample** (a check against `asBefore` in `TubeScreamerChecks.cpp`, a kept copy of the old code: never change it). The
 circuit is darker at the same knob (Tone 9 is about where 6.6 was).
 
+**The vibrato, from the pedal's own figures** (30 Dec 2026, Tom: "make sure the vibrato sounds great"; `docs/effects.md`, the section of that
+name; **not heard by Tom until he says so**): `vibrato` has a switch `circuit` (on screen Circuit, on the strip), added after `rise`: on, it is
+the compact vibrato pedal of 1982 from its specification and its chip's data sheet: a 1024-stage delay chip whose CLOCK the sine LFO moves (a
+sample comes out 512 turns of the clock after it went in; 4 ms at rest), the 40 Hz to 17 kHz band, Rise Time as a capacitor's curve. **Not the
+circuit part by part** (the schematic could not be read; `vibrato/VibratoCircuit.h` says which figures are published and which are ours: mend
+them when someone can read it). **Off, how it starts and how every preset and song saved before it reads, is the vibrato of every build
+before, sample for sample** (a check against a kept copy in `VibratoChecks.cpp`: never change it); a vibrato newly added says Circuit on
+(`SlotModel::fresh`). `speed` now runs 0.5 to 15 Hz (the pedal's 2 to 15; Tom's saved ones are under 1 Hz), a saved value the same Hz; the
+same Depth is a third shallower with Circuit on. The pedal's Unlatch mode needs a new "on while held" switch job in `EffectsRack`: not built.
+Ids: never rename.
+
 **Checks every effect must pass (in the self-test, so CI enforces them)**
 
 - No crash and no NaN or infinity on silence, full-scale noise, a sine sweep,

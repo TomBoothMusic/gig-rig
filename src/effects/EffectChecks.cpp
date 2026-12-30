@@ -1082,6 +1082,8 @@ void tremoloChecks (const Check& check)
            "tremolo: at 50% the level dips to " + num (bottom / top * 100.0, 0) + "% and pulses " + std::to_string (dips) + " times in 1.5 s at 4 Hz");
 }
 
+void vibratoCircuitChecks (const Check& check);       // vibrato/VibratoChecks.cpp
+
 void modulationChecks (const std::string& id, const Check& check)
 {
     constexpr double rate = 96000.0;
@@ -1158,6 +1160,8 @@ void modulationChecks (const std::string& id, const Check& check)
         check (early < full * 0.25, "vibrato: Rise Time 0.5 s, just after a press the pitch hardly moves (" + num (early, 4) + " against " + num (full, 4) + " at full depth)");
         check (after == 0.0, "vibrato: Rise Time 0.5 s, once grown in it is the very vibrato without it");
     }
+
+    vibratoCircuitChecks (check);
 }
 
 void whammyChecks (const Check& check)

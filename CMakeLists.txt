@@ -261,6 +261,7 @@ target_sources(GigRig PRIVATE
     src/effects/spring/SpringReverb.cpp
     src/effects/tremolo/Tremolo.cpp
     src/effects/vibrato/Vibrato.cpp
+    src/effects/vibrato/VibratoChecks.cpp
     src/effects/chorus/Chorus.cpp
     src/effects/flanger/Flanger.cpp
     src/effects/univibe/UniVibe.cpp
