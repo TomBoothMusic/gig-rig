@@ -266,6 +266,7 @@ target_sources(GigRig PRIVATE
     src/effects/amp/AmpVibratoChecks.cpp
     src/effects/amp/AmpReverbChecks.cpp
     src/effects/vibrato/Vibrato.cpp
+    src/effects/vibrato/VibratoChecks.cpp
     src/effects/chorus/Chorus.cpp
     src/effects/flanger/Flanger.cpp
     src/effects/univibe/UniVibe.cpp

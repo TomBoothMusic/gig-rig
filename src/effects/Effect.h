@@ -123,6 +123,10 @@ public:
         silent must not play out what it rang with before). For a delay or a reverb that is the whole effect, so this
         is reset(); the amp, whose Reverb is one part of it, clears its springs and nothing else (30 Dec 2026). */
     virtual void restartTail() noexcept                     { reset(); }
+    /** Audio thread: the chain tells an effect the moment its slot is switched on (the start of its fade in; never at a
+        fresh build of the chain). Only an effect whose sound grows in after a press needs it: the vibrato's Rise Time
+        (30 Dec 2026). Does nothing by itself, so no other effect hears a difference. */
+    virtual void switchedOn() noexcept {}
 
     /** Split and Join (27 Dec 2026, Tom's DI and amp blend; docs/effects.md, "Split and Join"). Three blocks mark two
         sides inside a chain: `split` starts the DI side, `splitamp` starts the amp side (fed what reached the split),

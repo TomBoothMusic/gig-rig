@@ -159,7 +159,7 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<Tremolo>(); }, tremoloChecks, "", true },   // retired (30 Dec 2026: the amp's own Vibrato and the tremolo pedal from its circuit, wavetrem, take its place); still loads, its sound untouched
         { "wavetrem",     "Tremolo pedal (circuit)", "Modulation", "The 1997 compact tremolo pedal built from its circuit: a triangle that Wave turns into a square, a gain cell, and the pedal's own Rate, Wave and Depth. For the acoustic, or any chain.",
           [] { return std::make_unique<WaveTrem>(); }, waveTremChecks },
-        { "vibrato",      "Vibrato",               "Modulation", "True pitch vibrato (VB-2 style): only the wobbled sound comes out.",
+        { "vibrato",      "Vibrato",               "Modulation", "True pitch vibrato: only the wobbled sound comes out. With Circuit on it is the compact vibrato pedal of 1982, its delay chip run by a clock the LFO moves.",
           [] { return std::make_unique<Vibrato>(); }, [] (const Check& c) { modulationChecks ("vibrato", c); } },
         { "chorus",       "Chorus",                "Modulation", "Analog-style chorus (CE-2): two swept, slightly dark copies with the dry guitar.",
           [] { return std::make_unique<Chorus>(); }, [] (const Check& c) { modulationChecks ("chorus", c); }, "Kept" },     // a mixer slot's choice for one day (27 Dec 2026); the rack chorus took its place there (Tom, 28 Dec): still loaded, not offered

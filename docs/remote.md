@@ -1065,7 +1065,25 @@ Looks only: no setting, order or sound changed. Two more typefaces ride in `remo
 - **A compact pedal** prints its name in `GearWide`; a two-word name is stepped down to the right with the model number
   tucked under its end (`gf-two`, made in `nameEl` in `remote/gear.js`), the arrows beside OUTPUT and INPUT are bold, and
   the maker's word is pressed into the rubber pad as an outline. The pad is a little shorter under a two-line name, so
-  the pedal is no taller than before.
+  the pedal is no taller than before. **Since 30 Dec 2026 the seven compact pedals use their own block instead** (below).
+- **The compact pedals, matched to photos** (30 Dec 2026, Tom: "a much better match"; the late-1980s boxes; Tom's photos
+  are never in the repository). Looks only, except the vibrato's new Rise Time (`docs/effects.md`). A fourth typeface,
+  **`GearRound`**, made by `tools/make_desk_font.py` from Urbanist (SIL Open Font Licence, `tools/fonts/`): heavier, wider,
+  with taller small letters, the round geometric lettering those boxes print. The name is fitted to the plate's width
+  (`roundName`, `roundWidth` and `roundFit` in `remote/gear.js`, measured once the font has loaded): one word centred and
+  large, two words stepped (first left, second right) with the model number in `GearWide` under the end. **The maker's
+  mark on the rubber pad** is the SVG from Tom's own `Gear logos` folder (`GR.gearLogo`, the maker's file named by his
+  `Gear names.txt`; "The makers' logos" below), drawn pressed into the rubber (`gf-emboss`); without one the pad shows the
+  maker's word as before. Knobs: a fluted skirt with a metal cap (`gk-boss` in `remote/app.css`; gold on the tremolo,
+  champagne on the overdrive, white on the flanger and gate) and printed dots at the ends of the turn (knob option `pips`,
+  given by `control()` to every big or middle compact knob with no marks of its own; a face with `noon` gets a third at
+  noon). Other new knob options any face may use: `markR` (how far out the marks are printed) and `minmax` (MIN and MAX
+  under the ends). New decos: `reduce` (a lamp lit while the face's own meter, live `fxm`, shows more than 1 dB of
+  reduction: the gate's REDUCTION) and `gescale` (the graphic EQ's +15, 0, -15 column). A face may name its foot lamp
+  (`check`, the gate's CHECK/MUTE). The rules are one block at the end of `remote/app.css` ("The compact pedals, matched
+  to photos"); inside a compact pedal's body a phone rule is `@container (max-width: 340px)`, because the body is itself a
+  container and is under 400 wide even on the board. **A setting in Hz under 10 now shows up to two decimals**
+  (`shortHz`: 0.35 Hz, not "0 Hz"; on every face), and printed Hz marks under 10 one decimal.
 - **The steel plate reverb** (28 Dec 2026) is drawn from Tom's photo of the plug-in copy's panel and brought three
   things to `remote/gear.js` that any later face may use: a third typeface in `remote/desk-font.css`, **`GearNarrow`**
   (Barlow Condensed Medium: the tall narrow lettering a studio panel is printed in, at a lighter weight than `Desk`),
