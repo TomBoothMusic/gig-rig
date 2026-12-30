@@ -566,6 +566,13 @@ curve and the amp's sound to 100 dB under; never use the library's own "fast tan
 until he says so**): a line in `Amp models/Cabs.txt`, `<model> = <cab file or none> | <level dB> | <input dB>` (`NamAmp::cabFor`), gives a capture of an amp
 head its cab, played inside the model at 48 kHz, and its own trims, so the amp switch carries them with the model (the Dream captures have their speaker built in).
 **No line, or a line of 0 dB and no cab, is the model as before, sample for sample** (a check). File, layout and `none`: on Tom's disk, never rename.
+**The amp's tone knobs** (30 Dec 2026, Tom; `docs/effects.md`, "The amp's tone knobs, kept per capture"; **not heard by Tom until he says so**): `bass`, `middle`,
+`treble`, `presence` (5 = flat) are an EQ between the capture and its cab, turned on the amp face's own knobs. **All at 5 is the capture as before, sample for
+sample** (a check). They are **kept per capture** in `Amp models/Amp tones.txt` (`<capture> = b m t p`; file and layout on Tom's disk, never rename):
+`ParamInfo::kept` settings are never taken from a preset or song by a chain, and the chain's model mirrors the effect's own value (`Chain::mirrorKeptSettings`).
+**The makers' logos** (30 Dec 2026; `docs/remote.md`, "The makers' logos"): SVGs in Tom's `Documents/GigRig/Gear logos/<maker>.svg`, only shapes and plain colours
+taken (`gearnames::readLogos`), state `gearLogos`, drawn by `GR.gearLogo`; **never commit a logo**; the folder's name is on Tom's disk. The stack-in-a-box
+pedal (`marshall`) is retired from the Add list (Tom, 30 Dec 2026: his high gain amp captures replace it); saved chains still load it.
 Third-party captures and cab files stay out of the repository (project files `amp-models/`).
 
 **The chord bass** (9 Dec 2026, rebuilt 10 Dec after it failed on Tom's guitar; `docs/effects.md`, "The chord bass"; **not played live by Tom since the rebuild until he says so**):
@@ -708,7 +715,7 @@ no sample; Blend 100 is the amp side alone, sample for sample** (checks, `SplitC
 
 **The split drawn and the captures' own faces** (27 Dec 2026, Tom's ask; `docs/remote.md`, "Each amp capture drawn as its own gear"):
 the pedalboard draws Split ... Join as a DI lane over an AMP lane with Join's blend (`splitPanel` in `remote/screens.js`, looks only),
-and the amp's face follows the capture it plays (`faceOf` in `remote/gear.js`: combo, head, di, fliptop), chosen by a line
+and the amp's face follows the capture it plays (`faceOf` in `remote/gear.js`: combo, head, di, fliptop, topboost), chosen by a line
 `amp: <words in the capture's name> = Name | sub | maker | look` in Tom's `Gear names.txt` (`GearNames.h`, field `look`). **No maker's
 or model's name in the repository, not even in a match**: the words to match live in Tom's file only.
 

@@ -1,3 +1,4 @@
+#include <sstream>
 #include "EffectChecks.h"
 #include "Chain.h"
 #include "Oversampler.h"
@@ -1269,6 +1270,42 @@ void ampChecks (const Check& check)
                "amp: a guitar note comes out shaped by the model (" + num (gainDb) + " dB, harmonics " + num (100.0 * std::sqrt (h) / std::max (f, 1.0e-9)) + "%)");
     }
 
+    // The tone knobs (30 Dec 2026, Tom: the amp's own Bass, Middle, Treble and Presence, between the amp and its cab): each moves
+    // its own part of the sound the way it says, and all four at 5, or put back to 5, is the capture as it is, to the last sample.
+    {
+        auto band = [&] (const char* id, float to, double hz)
+        {
+            auto plain = makeEffect ("amp"), turned = makeEffect ("amp");
+            plain->prepare (rate, 64); turned->prepare (rate, 64);
+            turned->setParam (id, to);
+            const auto x = sine (hz, 0.6, 0.02, rate);
+            const auto a = run (*plain, x), b = run (*turned, x);
+            return 20.0 * std::log10 (strength (b, from, hz, rate) / std::max (strength (a, from, hz, rate), 1.0e-12));
+        };
+        const double bassUp = band ("bass", 10.0f, 60.0), bassAtTreble = band ("bass", 10.0f, 5000.0);
+        const double midDown = band ("middle", 0.0f, 650.0), trebleDown = band ("treble", 0.0f, 6000.0), presUp = band ("presence", 10.0f, 9000.0);
+
+        auto plain = makeEffect ("amp"), back = makeEffect ("amp");
+        plain->prepare (rate, 64); back->prepare (rate, 64);
+        for (const char* id : { "bass", "middle", "treble", "presence" }) back->setParam (id, 9.0f);
+        const auto x = sine (196.0, 0.5, 1.2, rate);
+        std::vector<float> a (x), b (x);
+        const int half = (int) (0.3 * rate);
+        auto runPart = [] (fx::Effect& e, std::vector<float>& v, int at, int count)
+        {
+            for (int i = at; i < at + count; i += 64) { float* c[1] = { v.data() + i }; e.process (c, 1, std::min (64, at + count - i)); }
+        };
+        runPart (*plain, a, 0, half); runPart (*back, b, 0, half);
+        for (const char* id : { "bass", "middle", "treble", "presence" }) back->setParam (id, 5.0f);
+        runPart (*plain, a, half, (int) x.size() - half); runPart (*back, b, half, (int) x.size() - half);
+        double worst = 0.0;
+        for (size_t i = (size_t) (0.8 * rate); i < x.size(); ++i) worst = std::max (worst, (double) std::abs (a[i] - b[i]));
+        check (bassUp > 8.0 && std::abs (bassAtTreble) < 1.0 && midDown < -6.0 && trebleDown < -8.0 && presUp > 4.0 && worst == 0.0,
+               "amp: the tone knobs do what they say (Bass 10 at 60 Hz " + num (bassUp) + " dB, at 5 kHz " + num (bassAtTreble) + " dB; Middle 0 at 650 Hz "
+               + num (midDown) + " dB; Treble 0 at 6 kHz " + num (trebleDown) + " dB; Presence 10 at 9 kHz " + num (presUp)
+               + " dB) and put back to 5 the capture is as it was, to the last sample (off by " + num (worst, 9) + ")");
+    }
+
     // The model is handed a whole block in one piece (10 Dec 2026, for the W1's headroom). However the sound is cut
     // up on its way in, the same sound must come out.
     {
@@ -1510,6 +1547,40 @@ void ampChecks (const Check& check)
         check (switchStep < std::max (steadyStep, 0.01f) * 2.5f,
                "amp: the amp switch from a model with no cab to one with its cab fades across without a click (biggest step "
                  + num (switchStep, 4) + ", steady " + num (steadyStep, 4) + ")");
+
+        // The tone knobs are kept per capture (30 Dec 2026, Tom: "saved per capture"): turned by hand through a chain they go
+        // into "Amp tones.txt" for the capture that is playing; a capture loaded later brings its own (5 with no line); a
+        // preset or song never sets them (its own bass= line is passed over); the chain's model shows the capture's own.
+        {
+            using fx::Chain;
+            using fx::ChainModel;
+            Chain c;
+            ChainModel m;
+            m.slots.resize (1);
+            m.slots[0].type = "amp";
+            m.slots[0].setText ("model", (dir / "Plain.nam").string());
+            m.slots[0].setParam ("bass", 2.0f);          // what an older song might hold: never used
+            c.setModel (m);
+            const float fresh = c.model().slots[0].param ("bass", -1.0f);
+            const int bass = c.effect (0)->paramIndex ("bass"), treble = c.effect (0)->paramIndex ("treble");
+            c.setParam (0, bass, 7.5f);
+            c.setParam (0, treble, 3.0f);
+            const auto kept = fx::NamAmp::tonesFor (dir.string(), "Plain");
+            c.setText (0, "model", (dir / "Wire.nam").string());            // the amp switch: Wire has no line of its own
+            const float wireBass = c.effect (0)->getParam (bass), wireShown = c.model().slots[0].param ("bass", -1.0f);
+            c.setText (0, "model", (dir / "Plain.nam").string());           // and back: Plain brings its own again
+            const float backBass = c.effect (0)->getParam (bass), backTreble = c.model().slots[0].param ("treble", -1.0f);
+            ChainModel song = c.model();
+            song.slots[0].setParam ("bass", 1.0f);                           // a song's stale line, loaded gently
+            c.setModelGently (song);
+            const float afterSong = c.effect (0)->getParam (bass);
+            std::string fileText;
+            { std::ifstream in (dir / fx::NamAmp::toneFileName); std::stringstream ss; ss << in.rdbuf(); fileText = ss.str(); }
+            check (fresh == 5.0f && kept[0] == 7.5f && kept[2] == 3.0f && kept[1] == 5.0f && wireBass == 5.0f && wireShown == 5.0f
+                     && backBass == 7.5f && backTreble == 3.0f && afterSong == 7.5f && fileText.find ("Plain = 7.50 5.00 3.00 5.00") != std::string::npos,
+                   "amp: the tone knobs are kept per capture in Amp tones.txt (a song's own line is passed over: " + num (fresh) + ", " + num (afterSong)
+                     + "; the amp switch brings each capture's own: " + num (wireBass) + " then " + num (backBass) + ")");
+        }
 
         const bool tidy = fs::remove_all (dir, ec) > 0;
         check (allFinite (trims) && trimOff < 1.0e-4f && zeroOff == 0.0f && trimSays.find ("its own input +6.0 dB, level -6.0 dB") != std::string::npos,

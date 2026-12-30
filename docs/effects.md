@@ -2089,6 +2089,24 @@ JVM OD2 red (with its cab) = none | -2 | +14
 - **A model with no line, or a line of 0 dB and no cab, plays as every build before, sample for sample** (a check, with the
   cab's points, its level and the trims each held to what they say). `NamAmp::cabFor` reads the file.
 - The file's name, its layout and the word `none` are on Tom's disk: never rename, only add.
+
+### The amp's tone knobs, kept per capture: `Amp tones.txt` (30 December 2026)
+
+Tom (30 Dec 2026): "swap in amp sims with the guitar set ... and the same EQ going in to the amps", tone knobs on the amp itself "kind of
+like adjusting the EQ on a real amp", and "saved per capture". The amp effect has four more settings, after `output`: `bass`, `middle`,
+`treble`, `presence` (0 to 10, 5 = flat). They are an EQ inside the model, after the capture and before its cab, at the model's own
+rate (48 kHz inside 96): bass a low shelf at 110 Hz (2.4 dB a step), middle a bell at 650 Hz Q 0.8 (2 dB a step), treble a high shelf at
+2.6 kHz (2.4 dB a step), presence a high shelf at 5 kHz (1.6 dB a step). **All four at 5 is the capture as before, to the last sample**
+(the filters are not run and their memory is cleared; a check).
+
+- **Kept per capture, never per song or preset.** A setting may be marked `ParamInfo::kept`: a chain (`fx::Chain::build`,
+  `setModelGently`) never hands such a setting from a preset or song to the effect, and copies the effect's own value back into the
+  chain's model so the page shows it (`mirrorKept`). Moving one calls `Effect::keepSetting`, and the amp writes the line for the
+  capture playing into `Amp tones.txt`, beside the models: `<capture name> = bass middle treble presence`. Choosing a capture (a song,
+  the amp switch, the page) reads its line, or 5 5 5 5 when it has none. A song file that still names `bass =` for an amp is passed
+  over. Checks in `ampChecks`: the knobs do what they say, 5 is the capture untouched, and the per-capture file (a song's line ignored,
+  the amp switch bringing each capture's own back).
+- The file's name and layout are on Tom's disk: never rename, only add. A later effect may use `kept` the same way.
 - Captures and cab files that are not Tom's own are kept out of the repository (their licences differ). The first ones, a
   GPL collection of Marshall and Vox captures and two open cab files, are in the project files under `amp-models/`.
 

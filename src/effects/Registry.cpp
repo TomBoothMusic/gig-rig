@@ -129,7 +129,7 @@ const std::vector<EffectType>& effectTypes()
         { "horseman", "Gold overdrive (circuit)", "Drive", "The gold transparent overdrive worked out from its circuit: clean and germanium-clipped roads summed, the Gain knob two pots on one shaft.",
           [] { return std::make_unique<Horseman>(); }, horsemanChecks },
         { "marshall", "Marshall in a box",   "Drive", "Cranked Plexi / JCM800-style preamp with bass, middle, treble and presence.",
-          [] { return std::make_unique<MarshallBox>(); }, [] (const Check& c) { driveChecks ("marshall", c); } },
+          [] { return std::make_unique<MarshallBox>(); }, [] (const Check& c) { driveChecks ("marshall", c); }, "", true },   // retired: off the Add list since the high gain amp captures (Tom, 30 Dec 2026); presets and songs with it still load
         { "fuzz",     "Fuzz Face style",     "Drive", "Round, woolly two-transistor fuzz, with a bias knob for the sputtery dying-battery sound.",
           [] { return std::make_unique<Fuzz>(); }, fuzzChecks },
         { "facefuzz", "Round fuzz (circuit)", "Drive", "The round two-transistor fuzz of 1966 worked out from its circuit: two germanium transistors in a feedback loop, the guitar's pickup part of it. Fuzz and Volume, as on the pedal.",
