@@ -3258,3 +3258,258 @@ div.gx-tbtog span:first-child { display: none; }
 .gf-mhlogo.has-logo .gf-logo { filter: drop-shadow(0 1px 0 #9c9a93) drop-shadow(0 2px 3px #000); }
 .gf-tblogo.has-logo { font: inherit; width: clamp(80px, 16cqi, 180px); }
 .f-blackface .gf-panel .gf-row { flex-wrap: nowrap; }
+
+/* ---- Five pedals made to match the originals (30 Dec 2026, Tom: "make sure they're an exact match"). Looks only.
+   The gold overdrive from its circuit: the lid laid out as measured from a photo of the real one, squared up (1200 x 940):
+   knob centres at 15, 49 and 83% across, their names at 37% down, the lamp left of the first name, the figure filling the
+   lower left (its own picture from Tom's folder sits exactly where the real one is printed), the switch at 67% across and
+   78% down with the name beside it. No scale round the knobs and no maker's line: the real lid has neither. */
+.gf.f-horselid { position: relative; display: block; width: 100%; max-width: 600px; aspect-ratio: 1200 / 940; padding: 0; border-radius: 16px 16px 10px 10px;
+    box-shadow: inset 0 2px 0 #fff4c066, inset 0 -6px 0 #8a6a2a55, 0 0 0 2px #9c7c34, 0 10px 18px #000b; container-type: inline-size; }
+.f-horselid .gk-tick, .f-horselid .gk-mark { display: none; }
+.f-horselid > .gf-rows { position: static; padding-top: 2.2%; margin: 0; display: block; width: 100%; }
+.f-horselid > .gf-rows > .gf-row.first { display: grid; grid-template-columns: 30% 30% 30%; column-gap: 4%; justify-items: center; align-items: start; width: 100%; }
+.f-horselid .gk-size-L { width: 100%; }
+.f-horselid .gk-size-L .gk-dial { width: 25cqi; height: 25cqi; margin-bottom: -2cqi; }
+.f-horselid .gk-cap { font-family: "Times New Roman", Georgia, serif; font-weight: 400; font-size: 2.9cqi; letter-spacing: .1em; margin-top: 2.2cqi; text-shadow: 0 0 .5px #6e1a17; color: #6e1a17; }
+.f-horselid .gk-val { font-size: 2.6cqi; color: #6e1a17bb; }
+.f-horselid > .gf-top { position: absolute; left: 4.4%; top: 37.2%; right: auto; bottom: auto; }
+.f-horselid > .gf-top .gf-led { width: 1.9cqi; height: 1.9cqi; }
+.f-horselid .gx-horseman { position: absolute; left: 4%; bottom: 3%; width: 46%; max-width: none; }
+.f-horselid .gx-horseman.has-art { left: 5.4%; top: 44.1%; bottom: auto; width: 44.6%; }
+.f-horselid .gf-lidart { color: #6e1a17; opacity: .95; }
+.f-horselid > .gf-base { position: absolute; left: 63.4%; top: 72.6%; right: 0; flex-wrap: nowrap; min-height: 0; padding: 0; display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 2.6cqi; }
+.f-horselid .gf-fsw { width: 7.6cqi; height: 7.6cqi; }
+/* the real knobs: dark glossy oxblood with a fine skirt, a thin pointer only so a finger can see where it sits */
+.f-horselid .gk-oxblood { background: radial-gradient(circle at 38% 28%, #7a2a2a, #44100f 50%, #220606 92%); box-shadow: 0 0 0 1px #1a0404, 0 .8cqi 1.6cqi #0008, inset 0 -2px 3px #0008; }
+.f-horselid .gk-oxblood::before { inset: 14%; background: radial-gradient(circle at 40% 28%, #8c3534 0, #4b1211 45%, #2c0808 100%); box-shadow: inset 0 1px 2px #ffffff26, 0 0 0 1px #1a0404aa; }
+.f-horselid .gk-oxblood::after { width: 2px; margin-left: -1px; height: 34%; background: #c99a88; opacity: .8; }
+.gf.f-horselid { --body: radial-gradient(circle at 30% 30%, #ffffff14 0 1px, #0000 2px) 0 0 / 5px 5px, radial-gradient(circle at 70% 60%, #6a4a1014 0 1px, #0000 2px) 0 0 / 7px 7px, linear-gradient(165deg, #d6b45a, #c9a448 45%, #c49d44 70%, #b18a35); }
+.f-horselid .gf-base .gf-words { order: 2; margin-top: 1.4cqi; }
+.f-horselid .gf-base .gf-words em, .f-horselid .gf-base .gf-words small { display: none; }
+.f-horselid .gf-base .gf-words b { font-family: "Times New Roman", Georgia, serif; font-weight: 400; font-size: 2.9cqi; letter-spacing: .12em; color: #6e1a17; text-transform: uppercase; }
+.f-horselid .gf-base .gf-words.own b::after { content: 'TM'; font-size: .38em; letter-spacing: .02em; margin-left: .25em; vertical-align: -.05em; }
+.f-horselid > .gf-foot { position: absolute; right: 3%; bottom: 1%; left: auto; width: auto; }
+
+/* The round fuzz from its circuit, drawn as the 1966 original (measured from a photo, in parts of the circle's width D):
+   the IN / OUT hump over the top from 26 to 74%, the knobs' centres 17% down at 22 and 78% across, 17% wide, black and
+   knurled with a white dot; VOLUME and FUZZ arched under them with a short stroke at each one's low end; the name, hand
+   lettered in cream, rising from 33 to 64% across; the ribbed mouth from 40% down, the chrome switch at 68% and the cream
+   plate at 80% with the maker's words bent along it. A dull hammered red. */
+.f-face66 { --body: radial-gradient(circle at 30% 30%, #ffffff10 0 1px, #0000 1.8px) 0 0 / 4px 4px, radial-gradient(circle at 70% 60%, #00000018 0 1.2px, #0000 2.2px) 0 0 / 5px 5px,
+    radial-gradient(circle at 40% 30%, #b8372f, #a02a25 50%, #7c1c19 100%); overflow: visible !important; }
+.f-face66.gf-round { margin-top: calc(var(--D) * .07); box-shadow: inset 0 calc(var(--D) * .01) calc(var(--D) * .02) #ffffff22, inset 0 calc(var(--D) * -.02) calc(var(--D) * .04) #0005, 0 calc(var(--D) * .03) calc(var(--D) * .05) #000b; }
+.f-face66 .gf-row:has(.gx-ffio) { display: contents; }
+.gx-ffio { position: absolute; left: 27%; right: 27%; top: calc(var(--D) * -.04); height: calc(var(--D) * .1); z-index: 0; display: flex; justify-content: space-between; padding: calc(var(--D) * .012) 13% 0; box-sizing: border-box;
+    clip-path: polygon(0 100%, 8% 12%, 14% 0, 86% 0, 92% 12%, 100% 100%); background: var(--body); filter: brightness(1.04);
+    color: #f1e6c4; font: 700 calc(var(--D) * .036)/1 "Trebuchet MS", Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.gx-ffio::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(180deg, #0000, #0002); }
+.f-face66 > .gf-rows { position: static; margin-top: calc(var(--D) * -.035); } .f-face66 .gk, .f-face66 .gf-words { position: relative; z-index: 1; }
+.f-face66 .gf-row:not(:has(.gx-ffio)) { padding: 0 calc(var(--D) * .055); }
+.f-face66 .gk-size-L .gk-dial { --d: calc(var(--D) * .2); }
+.f-face66 .gk-black { inset: 18%; background: repeating-conic-gradient(#0d0d0d 0 5deg, #262626 5deg 10deg); box-shadow: 0 0 0 calc(var(--D) * .006) #050505, 0 calc(var(--D) * .012) calc(var(--D) * .02) #000a; }
+.f-face66 .gk-black::before { inset: 16%; background: radial-gradient(circle at 40% 30%, #2c2c2c, #0b0b0b 70%); }
+.f-face66 .gk-black::after { width: calc(var(--D) * .012); height: calc(var(--D) * .012); top: 22%; margin-left: calc(var(--D) * -.006); border-radius: 50%; background: #f4efe2; }
+.f-face66 .gk-cap { color: #f1e6c4; font: 700 calc(var(--D) * .033)/1 "Trebuchet MS", "Gill Sans", Arial, sans-serif; letter-spacing: .05em; margin-top: calc(var(--D) * .005); position: relative; }
+.f-face66 .gf-row > .gk:first-child .gk-cap { transform: rotate(-9deg) translateX(calc(var(--D) * .01)); }
+.f-face66 .gf-row > .gk:last-child .gk-cap { transform: rotate(9deg) translateX(calc(var(--D) * -.01)); }
+.f-face66 .gf-row > .gk:first-child .gk-cap::before, .f-face66 .gf-row > .gk:last-child .gk-cap::after { content: ''; position: absolute; top: -.5em; width: .14em; height: .7em; border-radius: .1em; background: #f1e6c4; }
+.f-face66 .gf-row > .gk:first-child .gk-cap::before { left: -.7em; transform: rotate(-30deg); }
+.f-face66 .gf-row > .gk:last-child .gk-cap::after { right: -.7em; transform: rotate(30deg); }
+.f-face66 .gk-val { color: #f1e6c4aa; font-size: calc(var(--D) * .028); }
+.f-face66 .gf-words b.gf-art { width: calc(var(--D) * .44); margin: calc(var(--D) * .02) calc(var(--D) * -.08) 0; }
+.f-face66 .gf-arc-text { font: 700 38px/1 "GearNarrow", "Arial Narrow", sans-serif; letter-spacing: 1px; fill: #f1e2b4; transform: skewX(-4deg); }
+.f-face66 .gf-base { clip-path: polygon(39% 41.5%, 40% 40%, 60% 40%, 61% 41.5%, 86% 100%, 14% 100%); padding-bottom: calc(var(--D) * .26); background: repeating-linear-gradient(90deg, #040404 0 .55%, #3a3a3a 1%, #0b0b0b 1.6%); }
+.f-face66 .gf-fsw { width: calc(var(--D) * .085); height: calc(var(--D) * .085); }
+.f-face66 .gf-brandline.plate { top: 78.5%; width: 40%; padding: calc(var(--D) * .006) 0 calc(var(--D) * .012); border-radius: 8% 8% 50% 50% / 20% 20% 100% 100%;
+    background: linear-gradient(180deg, #f1ead2, #d9cfae); }
+.gf-brandline.plate svg { display: block; width: 100%; }
+.gf-plate-text { font: 700 15px/1 Arial, sans-serif; letter-spacing: .5px; fill: #1a1a1a; }
+
+/* The green overdrive, laid out as the real box (measured from a photo, 911 x 1501; all places in parts of the box): the lamp
+   50% across and 4% down; Overdrive and Level centred 12.7% down at 25 and 75% across, 22% wide, their names 23% down; Tone
+   centred 25% down, its name over it at 15.5%; the step between the deck and the body at 39%; the white frame from 45% to 96%
+   down and 11 to 88% across, OUTPUT and INPUT standing in its sides; the name at 52%, the small line at 59%; the switch from
+   71.6% to 88% down, 32 to 67.5% across; the maker's word breaking the frame's foot; the jacks out of the sides at 40 to 50%. */
+.gf.f-tstall { position: relative; display: block; width: min(100%, 340px); max-width: none; aspect-ratio: 911 / 1501; padding: 0; border-radius: 4.5cqi 4.5cqi 3cqi 3cqi;
+    container-type: inline-size; overflow: visible;
+    --body: linear-gradient(180deg, #2bb466 0, #24a65b 38%, #1c934f 39.2%, #27aa5e 40.5%, #22a259 100%); box-shadow: inset 0 2px 0 #ffffff40, inset 0 -3px 0 #0003, 0 8px 16px #000b; }
+.f-tstall > .gf-rows { position: static; display: block; }
+.f-tstall .gf-row.first { position: absolute; left: 50%; top: 4%; transform: translate(-50%, -50%); }
+.f-tstall .gf-row.first .gf-led { width: 4.6cqi; height: 4.6cqi; }
+.f-tstall .gf-row:nth-child(2) { display: contents; }
+.f-tstall .gf-row:nth-child(2) > .gk, .f-tstall .gl-low { position: absolute; transform: translateX(-50%); margin: 0; width: 34cqi; }
+.f-tstall .gf-row:nth-child(2) > .gk:first-child { left: 24.7%; top: 4.4%; }
+.f-tstall .gf-row:nth-child(2) > .gk:last-child { left: 75.2%; top: 4.4%; }
+.f-tstall .gl-low { left: 50%; top: 13.6%; padding: 0; }
+.f-tstall .gl-low .gk { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.f-tstall .gl-low .gk-cap { order: -1; margin: 0 0 1cqi; }
+.f-tstall .gk-size-L .gk-dial, .f-tstall .gl-low .gk-dial { width: 40cqi; height: 40cqi; margin: -3cqi 0; }
+.f-tstall .gk-flat { inset: 20%; background: radial-gradient(circle at 50% 45%, #1c1c1c, #0e0e0e 70%); box-shadow: 0 0 0 1.3cqi #0b0b0b, 0 0 0 1.5cqi #333 inset, 0 1.2cqi 2cqi #0009;
+    -webkit-mask: none; }
+.f-tstall .gk-flat::after { width: 1.2cqi; height: 4cqi; top: 4%; margin-left: -.6cqi; border-radius: .3cqi; background: #f4f4f4; }
+.f-tstall .gk-tick { stroke: #e9f6ee; stroke-width: 3.2; stroke-linecap: round; stroke-dasharray: 0 20; opacity: .95; }
+.f-tstall .gk-mark { display: none; }
+.f-tstall .gk-cap { font: 500 6.4cqi/1 'GearNarrow', "Arial Narrow", Arial, sans-serif; letter-spacing: .03em; color: #eef8f1; margin-top: .4cqi; }
+.f-tstall .gk-val { display: none; }
+.f-tstall .gx-tsio { position: absolute; top: 47.6%; font: 500 3.8cqi/1 'GearNarrow', "Arial Narrow", Arial, sans-serif; color: #eef8f1; letter-spacing: .03em; text-transform: uppercase;
+    padding: 1cqi 0; background: #24a65b; z-index: 1; }
+.f-tstall .gx-tsio.out { left: 11.35%; writing-mode: vertical-rl; transform: translateX(-50%); }
+.f-tstall .gx-tsio.in { left: 88.4%; writing-mode: vertical-rl; transform: translateX(-50%) rotate(180deg); }
+.f-tstall .gx-tsjack { position: absolute; top: 40%; width: 4.4cqi; height: 11%; border-radius: 1cqi; background: linear-gradient(90deg, #8b8f92, #e9ecee 45%, #9da1a4); box-shadow: inset 0 0 0 .4cqi #6d7173; }
+.f-tstall .gx-tsjack.l { left: -4.4cqi; } .f-tstall .gx-tsjack.r { right: -4.4cqi; }
+.f-tstall .gx-tsstep { position: absolute; left: 0; right: 0; top: 38.2%; height: 2.6%; background: linear-gradient(180deg, #0000, #0e6d3633 40%, #ffffff22 100%); pointer-events: none; }
+.f-tstall > .gf-base { position: absolute; left: 11%; right: 11.6%; top: 45.3%; bottom: 3.7%; margin: 0; padding: 0; border: .7cqi solid #eef8f1; border-radius: 1.6cqi; display: block; }
+.f-tstall .gf-base .gf-words { position: static; padding-top: 7%; display: flex; flex-direction: column; align-items: center; gap: 1.6cqi; }
+.f-tstall .gf-words b { font-size: 14cqi !important; letter-spacing: .02em; white-space: nowrap; display: inline-block; transform: scaleX(.7); margin: -1cqi -20cqi; }
+.f-tstall .gf-words small { font: 600 5cqi/1 Arial, "Helvetica Neue", sans-serif; letter-spacing: .03em; }
+.f-tstall .gf-base .gf-words em { position: absolute; top: auto; bottom: -6.8cqi; left: 50%; transform: translateX(-50%); font: italic 800 11cqi/1.1 Georgia, "Times New Roman", serif; padding: 0 3cqi; background: #22a259; }
+.f-tstall .gf-sq { position: absolute; left: 27.4%; width: 46%; top: 51.8%; height: 32.2%; border-radius: 1.6cqi; }
+.f-tstall .gf-sq i { inset: 9% 7% 12%; border-radius: 1cqi; }
+.f-tstall > .gf-foot { position: absolute; right: 2%; bottom: -1%; width: auto; }
+
+/* The photocell vibe's console (measured from a photo of the 1969 unit, 400 x 237; places in parts of the box): the black
+   panel from 3.5 to 96.5% across and 4 to 95.4% down inside the grey hammered box, a white line just inside its edge, the name
+   centred 12% down; Volume at 15.5% across and 42% down, the rocker at 34% between two screws, Intensity at 54%, the fuse
+   holder at 71%, the pilot lamp at 88% and 37% down; the sockets 69% down: INSTRUMENTS at 17 and 25%, OUTPUT at 44%, FOOT
+   CONTROL at 61%, the small socket at 74%, POWER SW at 87.5%. */
+.gf.f-uvibe { position: relative; display: block; width: min(100%, 720px); max-width: none; aspect-ratio: 400 / 237; padding: 0; border: 0; border-radius: 1.4cqi; container-type: inline-size;
+    --body: radial-gradient(circle at 30% 30%, #ffffff16 0 .8px, #0000 1.6px) 0 0 / 4px 4px, radial-gradient(circle at 60% 70%, #0000001c 0 1px, #0000 2px) 0 0 / 5px 5px, linear-gradient(180deg, #74868e, #5f7179);
+    box-shadow: inset 0 1px 0 #ffffff40, inset 0 -2px 0 #0004, 0 6px 14px #000a; }
+.f-uvibe > .gf-rows { position: static; display: block; }
+.f-uvibe .gf-row { display: contents; }
+.f-uvibe .gx-uvpanel { position: absolute; left: 3.5%; right: 3.5%; top: 4%; bottom: 4.6%; background: linear-gradient(180deg, #121212, #070707); border-radius: .6cqi;
+    box-shadow: inset 0 0 0 .5cqi #0a0a0a, inset 0 0 0 .8cqi #e8e8e8, 0 0 0 .3cqi #2a3338; }
+.f-uvibe .gf-words { position: absolute; left: 50%; top: 12.2%; transform: translate(-50%, -50%); z-index: 1; }
+.f-uvibe .gf-words b { font-size: 9.6cqi !important; letter-spacing: .02em; transform: skewX(-6deg); display: inline-block; }
+.f-uvibe .gf-words small { display: none; }
+.f-uvibe .gk, .f-uvibe .gb, .f-uvibe .gx, .f-uvibe .gf-pbat > * { position: absolute; z-index: 1; }
+.f-uvibe .gx-uvpanel { z-index: 0; }
+.f-uvibe .gf-row > .gk { width: 22cqi; transform: translate(-50%, -50%); margin: 0; }
+.f-uvibe .gf-row > .gk .gk-dial { width: 17cqi; height: 17cqi; }
+.f-uvibe .gf-row > .gk:first-child { left: 15.5%; top: 47%; }
+.f-uvibe .gf-row > .gk:nth-child(3) { left: 54%; top: 45%; }
+.f-uvibe .gk-mark { fill: #f1f1f1; font-weight: 700; }
+.f-uvibe .gk-tick { stroke: #e8e8e8; }
+.f-uvibe .gk-cap { font: 700 2.3cqi/1 Arial, "Helvetica Neue", sans-serif; letter-spacing: .02em; color: #f0f0f0; margin-top: -.6cqi; }
+.f-uvibe .gk-val { font-size: 2.1cqi; color: #f0f0f0aa; }
+.f-uvibe .gf-row > .gb { left: 34%; top: 38%; transform: translate(-50%, -50%); }
+.f-uvibe .gb > .gk-cap { display: none; }
+.f-uvibe .gb-row { display: flex; gap: 0; padding: .45cqi; background: #0b0b0b; border-radius: .5cqi; box-shadow: 0 0 0 .3cqi #444; }
+.f-uvibe .gb-btn { width: 4.4cqi; height: 6.4cqi; min-width: 0; min-height: 0; padding: 0; font-size: 0; border: 0; border-radius: 0;
+    background: linear-gradient(90deg, #c51d22, #e1373a 50%, #a5161a); box-shadow: inset -.4cqi 0 .5cqi #0006; }
+.f-uvibe .gb-btn + .gb-btn { background: linear-gradient(90deg, #eeeeea, #ffffff 50%, #cfcfc8); box-shadow: inset .4cqi 0 .5cqi #0004; }
+.f-uvibe .gb-btn.in { filter: brightness(.72); box-shadow: inset 0 0 .8cqi #000a; }
+.f-uvibe .gx-uvsw { width: 1.5cqi; height: 1.5cqi; top: 38%; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 40% 35%, #d8d8d8, #7d7d7d 70%); }
+.f-uvibe .gx-uvsw::after { content: ''; position: absolute; left: 15%; right: 15%; top: 45%; height: 10%; background: #333; transform: rotate(30deg); }
+.f-uvibe .gx-uvsw.l { left: 28.2%; } .f-uvibe .gx-uvsw.r { left: 39.8%; }
+.f-uvibe .gx-uvt { font: 700 2.1cqi/1 Arial, "Helvetica Neue", sans-serif; color: #f0f0f0; text-transform: uppercase; letter-spacing: .02em; transform: translate(-50%, -50%); white-space: nowrap; }
+.f-uvibe .gx-uvt.chorus { left: 29.6%; top: 52%; } .f-uvibe .gx-uvt.vibrato { left: 43.6%; top: 52%; }
+.f-uvibe .gx-uvt.chorus::after, .f-uvibe .gx-uvt.vibrato::before { content: ''; position: absolute; top: -3.6cqi; height: 4cqi; width: .25cqi; background: #e8e8e8; }
+.f-uvibe .gx-uvt.chorus::after { right: -.8cqi; } .f-uvibe .gx-uvt.vibrato::before { left: -.8cqi; }
+.f-uvibe .gx-uvt.instr { left: 20.5%; top: 79%; } .f-uvibe .gx-uvt.output { left: 44%; top: 79%; } .f-uvibe .gx-uvt.foot { left: 61%; top: 80.5%; white-space: normal; width: 9cqi; text-align: center; line-height: 1.05; }
+.f-uvibe .gx-uvfuse { left: 71%; top: 37%; width: 3.6cqi; height: 4.2cqi; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle at 45% 40%, #3a3a3a, #0c0c0c 70%);
+    box-shadow: 0 0 0 .5cqi #1c1c1c, inset 0 0 0 .2cqi #555; }
+.f-uvibe .gx-uvfuse::after { content: ''; position: absolute; left: 25%; right: 25%; top: 46%; height: 8%; background: #8b8b8b; }
+.f-uvibe .gx-uvjack { width: 5.4cqi; height: 5.4cqi; top: 69%; transform: translate(-50%, -50%); border-radius: 50%;
+    background: radial-gradient(circle, #050505 0 26%, #9a9a9a 29%, #e2e2e2 40%, #8d8d8d 58%, #2b2b2b 62%, #c7c7c7 70%, #6c6c6c 100%); }
+.f-uvibe .gx-uvjack.i1 { left: 16.5%; } .f-uvibe .gx-uvjack.i2 { left: 24.8%; } .f-uvibe .gx-uvjack.out { left: 44%; }
+.f-uvibe .gx-uvjack.small { left: 74%; top: 72%; width: 3.6cqi; height: 3.6cqi; }
+.f-uvibe .gx-uvfoot { left: 61%; top: 68%; width: 7.6cqi; height: 5.6cqi; transform: translate(-50%, -50%); border-radius: 1cqi;
+    background: radial-gradient(ellipse, #8d8d8d 0 30%, #5a5a5a 32%, #cfcfcf 46%, #7c7c7c 60%, #bdbdbd 70%, #6a6a6a 100%); }
+.f-uvibe .gx-uvfoot::after { content: ''; position: absolute; inset: 30% 32%; border-radius: 50%; background: radial-gradient(circle, #222 0 15%, #c9c9c9 16% 25%, #222 26% 100%); }
+.f-uvibe .gx-uvscrew { width: 1.8cqi; height: 1.8cqi; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 40% 35%, #cfcfcf, #6b6b6b 75%); }
+.f-uvibe .gx-uvscrew::after { content: ''; position: absolute; left: 12%; right: 12%; top: 45%; height: 12%; background: #3a3a3a; transform: rotate(-35deg); }
+.f-uvibe .gx-uvscrew.a { left: 6.6%; top: 7.4%; } .f-uvibe .gx-uvscrew.b { left: 93.4%; top: 7.4%; } .f-uvibe .gx-uvscrew.c { left: 6.6%; top: 91.8%; } .f-uvibe .gx-uvscrew.d { left: 93.4%; top: 91.8%; }
+.f-uvibe .gf-pbat { position: static; }
+.f-uvibe .gf-pbat > .gf-jewel-lamp { left: 88%; top: 37%; transform: translate(-50%, -50%); width: 5.2cqi; height: 5.2cqi; }
+.f-uvibe .gf-pbat > .gt-sw { left: 87.5%; top: 70%; transform: translate(-50%, -50%) scale(.9); }
+.f-uvibe .gf-pbat > .gk-cap { left: 87.5%; top: 81%; transform: translate(-50%, -50%); white-space: nowrap; }
+.f-uvibe .gf-pbat > .gk-cap::after { content: ' Sw.'; }
+.f-uvibe .gt-end { font: 700 2.1cqi/1 Arial, sans-serif; color: #f0f0f0; } .f-uvibe .gt-end:not(.hi) { visibility: hidden; }
+.f-uvibe > .gf-foot { position: absolute; right: 5%; bottom: 5.5%; width: auto; z-index: 2; }
+/* second look against the photo: the word under the knob, no figure, the name heavier, the chrome parts bigger and the labels narrow */
+.f-uvibe .gf-row > .gk { display: flex; flex-direction: column; align-items: center; }
+.f-uvibe .gf-row > .gk > .gk-cap { order: 2; margin-top: -1.4cqi; font: 500 3cqi/1 GearNarrow, "Arial Narrow", sans-serif; }
+.f-uvibe .gf-row > .gk > .gk-val { display: none; }
+.f-uvibe .gf-row > .gk:first-child { top: 44%; } .f-uvibe .gf-row > .gk:nth-child(3) { top: 43%; }
+.f-uvibe .gk-mark { font: 500 2cqi GearNarrow, "Arial Narrow", sans-serif; }
+.f-uvibe .gx-uvt { font: 500 3cqi/1 GearNarrow, "Arial Narrow", sans-serif; }
+.f-uvibe .gx-uvt.foot { width: 11cqi; }
+.f-uvibe .gf-pbat > .gk-cap { font: 500 3cqi/1 GearNarrow, "Arial Narrow", sans-serif; color: #f0f0f0; }
+.f-uvibe .gf-words b { font-size: 12.5cqi !important; font-weight: 800; -webkit-text-stroke: .25cqi currentColor; color: #ecebe6; }
+.f-uvibe .gb-btn { width: 4.4cqi; height: 6.6cqi; background: linear-gradient(90deg, #6d1414, #8a1d1f 50%, #5a1010); }
+.f-uvibe .gx-uvfuse { width: 6.4cqi; height: 6.4cqi; box-shadow: 0 0 0 .7cqi #262626, 0 0 0 1cqi #6a6a6a; }
+.f-uvibe .gf-pbat > .gf-jewel-lamp { width: 6.6cqi; height: 6.6cqi; }
+.f-uvibe .gx-uvjack { width: 7cqi; height: 7cqi; }
+.f-uvibe .gx-uvjack.small { width: 4.6cqi; height: 4.6cqi; }
+.f-uvibe .gx-uvfoot { width: 10.4cqi; height: 7.6cqi; border-radius: 50% / 45%; }
+.f-uvibe .gf-pbat > .gt-sw { transform: translate(-50%, -50%) scale(1.15); }
+.f-uvibe > .gf-foot { right: 9%; bottom: 6%; }
+
+/* The circuit wah (30 Dec 2026): the whole pedal from above, toe at the top, as the foot sees it; Model picks which pedal is
+   drawn (f-wahnow the black pedal of today with its maker's plate on the toe end of the base; f-wah67 the 1967 pedal). */
+.gf.gf-wahtop { width: min(100%, 300px); max-width: none; margin: 0 auto; padding: 0; background: none; box-shadow: none; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.gf-wbase { position: relative; width: 100%; aspect-ratio: 100 / 236; display: flex; flex-direction: column; padding: 4.5% 6.5% 5.5%; border-radius: 9% / 4%;
+    background: var(--body); box-shadow: inset 0 2px 0 #ffffff26, inset 0 -3px 0 #0007, 0 8px 18px #000c; }
+.gf-wbase > .gtr { flex: 1; display: flex; }
+.gf-wbase .gtr > .gk-cap, .gf-wbase .gtr > .gk-val { display: none; }
+.gf-wbase .gtr-pad { width: 100%; height: 100%; }
+.gf-wbase .gtr-top { transform-origin: 50% 58%; }
+.gf-wscrew { display: none; }
+.gf-wunder { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; }
+.gf-wunder > .gf-led { position: static; }
+.gf-wunder > .gf-foot { margin: 0; width: auto; }
+/* the black pedal of today: black textured base and treadle, fine ribs, the white lower-case name on the plate of the base's toe end */
+.f-wahnow { --tread: #1b1b1c; --body: radial-gradient(circle at 30% 30%, #ffffff14 0 .7px, #0000 1.5px) 0 0 / 3px 3px, radial-gradient(circle at 70% 60%, #0000002a 0 1px, #0000 2px) 0 0 / 4px 4px, linear-gradient(180deg, #2c2c2e, #19191a); --ink: #f2f2f2; }
+.f-wahnow .gf-wbase { border-radius: 7% / 3%; padding-top: 0; }
+.f-wahnow .gf-wtoe { flex: none; height: 17%; margin: 0 -6.9% 3.5%; display: grid; place-items: center; border-radius: 7cqi 7cqi 0 0 / 7cqi 7cqi 0 0;
+    background: radial-gradient(circle at 30% 30%, #ffffff16 0 .7px, #0000 1.5px) 0 0 / 3px 3px, linear-gradient(180deg, #3a3a3c, #232325); clip-path: polygon(9% 0, 91% 0, 100% 100%, 0 100%);
+    box-shadow: inset 0 -3px 4px #0009; }
+.f-wahnow .gf-wplate { display: grid; place-items: center; width: 62%; height: 60%; border-radius: 2px; background: #080808; box-shadow: 0 0 0 1px #3a3a3a, inset 0 0 0 1px #000;
+    font: 600 11cqi/1 GearNarrow, "Arial Narrow", sans-serif; letter-spacing: -.01em; text-transform: lowercase; color: #f4f4f4; transform: scaleY(1.25); }
+.f-wahnow .gf-wplate.has-logo svg { width: 88%; height: 70%; fill: currentColor; }
+.f-wahnow .gtr-top { border-radius: 6% / 3%; background: linear-gradient(180deg, #2a2a2b, #161617); box-shadow: 0 6px 12px #000c, inset 0 0 0 2px #050505, inset 0 2px 0 #ffffff1c; }
+.f-wahnow .gtr-grip { left: 6%; right: 6%; top: 3.5%; bottom: 3.5%; border-radius: 4% / 2%; background: repeating-linear-gradient(0deg, #0c0c0c 0 2px, #2a2a2b 2px 3px, #0c0c0c 3px 5px); box-shadow: inset 0 0 0 2px #000a; }
+/* the 1967 pedal: brown crinkle base, a chrome frame round brown ribbed rubber, a smooth middle with the maker's word in chrome letters */
+.f-wah67 { --tread: #8f9296; --body: radial-gradient(circle at 30% 30%, #ffffff12 0 .7px, #0000 1.5px) 0 0 / 3px 3px, radial-gradient(circle at 70% 60%, #0000002e 0 1px, #0000 2px) 0 0 / 4px 4px, linear-gradient(180deg, #4a3829, #2e2219); --ink: #e8e3da; }
+.f-wah67 .gf-wbase { padding: 3% 5.5% 9%; border-radius: 11% / 4.5%; }
+.f-wah67 .gtr-top { border-radius: 10% / 4.2%; background: linear-gradient(90deg, #6f7276, #e9ebed 9%, #fbfcfd 14%, #9da0a4 30%, #c9cccf 50%, #9da0a4 70%, #f6f7f8 86%, #dfe1e3 91%, #6a6d71);
+    box-shadow: 0 6px 12px #000c, inset 0 0 0 1px #3d3f42, inset 0 2px 0 #fff; }
+/* Its rubber as it is from above (two photos straightened, 30 Dec 2026): about 22 ribs running toe to heel over the whole of it, a smooth
+   panel from a fifth of the way down to near three quarters with the word stacked in it, first letter at the toe and every letter upright
+   to the player, and the jacks' words stacked on two narrow strips beside the panel (AMPLIFIER on the left, INSTRUMENT on the right). */
+.f-wah67 .gtr-grip { left: 8%; right: 8%; top: 3.6%; bottom: 3.6%; border-radius: 5% / 2%; container-type: size;
+    background: repeating-linear-gradient(90deg, #2a1f17 0 2.7%, #4a3828 2.7% 3.4%, #2a1f17 3.4% 4.5%); box-shadow: inset 0 0 0 2px #120c08, inset 0 0 6px #000c; }
+.f-wah67 .gtr-word { position: absolute; left: 14%; right: 14%; top: 20%; bottom: 27.5%; border-radius: 2px; pointer-events: none;
+    background: radial-gradient(circle at 30% 30%, #ffffff0a 0 .6px, #0000 1.2px) 0 0 / 3px 3px, #31251b; box-shadow: 0 0 0 1px #160f0a, 0 0 0 2px #56412f, inset 0 1px 2px #0009; }
+.f-wah67 .gtr-word > svg, .f-wah67 .gtr-letters { position: absolute; left: 11.6%; top: 11.8%; width: 76.8%; height: 72.6%; }
+.f-wah67 .gtr-word > svg { fill: #ece8de; filter: drop-shadow(0 1px 0 #000c) drop-shadow(0 -.5px 0 #ffffff30); }
+.f-wah67 .gtr-letters { display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
+.f-wah67 .gtr-letters b { display: block; font: 700 12cqh/.74 "Copperplate", "Copperplate Gothic Bold", "Copperplate Gothic", "Iowan Old Style", Georgia, "Times New Roman", serif;
+    transform: scaleX(1.85); color: #ece8de; text-shadow: 0 1px 0 #000c; text-transform: uppercase; }
+.f-wah67 .gtr-side { position: absolute; top: 26%; bottom: 43%; width: 8.5%; display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+    padding: .8cqh 0; box-sizing: border-box; background: #2f231a; box-shadow: 0 0 0 1px #160f0a, 0 0 0 1.5px #4d3a2a; pointer-events: none; }
+.f-wah67 .gtr-side.l { left: 3.5%; } .f-wah67 .gtr-side.r { right: 3.5%; }
+.f-wah67 .gtr-side b { display: block; font: 400 2.8cqh/1 "Arial Narrow", Arial, sans-serif; color: #5f4a37; text-shadow: 0 1px 0 #0009; }
+.gf-wbase > .gf-row { flex: 1; display: flex; min-height: 0; padding: 0; margin: 0; }
+.gf-wbase > .gf-row > .gtr { flex: 1; display: flex; }
+.gf.gf-wahtop { width: min(100%, 240px); }
+.f-wahnow .gf-wplate { font-size: 9cqi; width: 70%; height: 56%; }
+.gf-wbase > .gf-row { flex-direction: row; align-items: stretch; justify-content: stretch; }
+.gf-wbase > .gf-row > .gtr { align-self: stretch; }
+/* the treadle tilts less than the small rocker's (the long pedal would run off its base), the same way: toe down as it goes up */
+.gf-wbase .gtr-top { transform: perspective(1800px) rotateX(calc((9 - 18 * var(--f)) * 1deg)) !important; }
+.f-wahnow .gf-wtoe { container-type: inline-size; }
+.f-wahnow .gf-wplate { font-size: 17cqi; width: 58%; height: 62%; transform: none; line-height: .8; padding-bottom: .12em; }
+.f-wahnow .gf-wplate:not(.has-logo) { font-stretch: condensed; }
+/* second look against the photos: today's ribs run along the pedal, its name taller */
+.f-wahnow .gtr-grip { background: repeating-linear-gradient(90deg, #0c0c0c 0 3px, #2b2b2c 3px 4px, #0c0c0c 4px 6px); }
+.f-wahnow .gf-wplate { width: 66%; height: 70%; font-size: 15cqi; transform: scaleY(1.3); }
+.f-wahnow .gf-wplate { font-weight: 700; font-size: 16.5cqi; }
+.f-uvibe > .gf-foot { left: 9%; right: auto; bottom: 5.5%; }
+@container (max-width: 520px) { .f-uvibe .gf-pbat > .gt-sw { transform: translate(-50%, -50%) scale(.75); } .f-uvibe .gf-pbat > .gk-cap { top: 83%; } }
+.f-uvibe .gf-words b { font-size: 11cqi !important; } .f-uvibe .gf-words { top: 13%; }
+/* on a short screen (the board's own, a tablet on its side) the long pedal is kept to the height there is: its strip stays in sight */
+@media (max-height: 820px) { .gf.gf-wahtop { width: min(100%, 240px, 30vh); } }
+@media (max-height: 700px) { .gf.gf-wahtop { width: min(100%, 240px, 22vh); } }

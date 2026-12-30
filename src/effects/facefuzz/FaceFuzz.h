@@ -23,9 +23,12 @@ namespace gigrig::fx
       - R4 (100k) from Q2's emitter back to Q1's base: the feedback that sets where both transistors rest and
         makes the pedal's input a very low impedance.
 
-    That low input is why the pedal answers the guitar as it does, so the guitar is part of the circuit here: its
-    pickup is a coil with its resistance, in a row before C1 (`pickupOhms`, `pickupHenries`: one single-coil pickup,
-    our assumption; the rig only ever sees the voltage the guitar gave an input that does not load it).
+    That low input is why the pedal answers the guitar as it does, so the guitar is part of the circuit here: a
+    resistance in a row before C1 (`pickupOhms`: a pickup's own resistance with the guitar's volume full up; the rig
+    only ever sees the voltage the guitar gave an input that does not load it). OUR ASSUMPTION, and Tom's pick by ear
+    (30 Dec 2026): the first build also had the pickup's coil there (2.5 H), which takes the top off the sound as the
+    pedal's low input loads it; he heard both on his own take and chose the brighter one without the coil, which
+    suits both his humbuckers and his single coils. So there is no coil in the circuit.
 
     The transistors are germanium, each two junctions that work on each other (the Ebers-Moll equations), with the
     junction figures measured on a real part of the pedal's type in a published paper and the current gains builders
@@ -37,7 +40,13 @@ namespace gigrig::fx
     going in and coming out, which is the same thing. Volts: 0.5 of full scale is a volt at the guitar, as every
     drive here.
 
-    Settings, the pedal's own two: Fuzz and Volume, 0 to 10. Ids: never rename. */
+    Settings, the pedal's own two: Fuzz and Volume, 0 to 10. The Fuzz KNOB'S LAW IS OURS (30 Dec 2026, Tom: "5 was
+    pretty clean still, and 10 was way too distorted"): the pedal has a plain pot, and with one the gain goes from
+    17 to 22 dB over the first half of the turn and from 22 to 46 dB over the second, most of it in the last tenth.
+    `fuzzTaper` puts the wiper where the gain rises by the same 3 dB for each number on the knob (measured on the
+    circuit's own answer, and on Tom's take: the share of the sound that is bent goes 1%, 6%, 23%, 35%, 39% at
+    Fuzz 0, 2, 5, 8, 10, where the plain pot gave 1%, 1.5%, 6%, 19%, 39%). Fuzz 0 and Fuzz 10 are the pot's two ends,
+    as ever. Ids: never rename. */
 class FaceFuzz final : public Effect
 {
 public:
@@ -49,8 +58,11 @@ public:
     static constexpr double supply = 9.0;
     static constexpr double c1 = 2.2e-6, c2 = 20.0e-6, c3 = 10.0e-9;
     static constexpr double r1 = 33.0e3, r2 = 470.0, r3 = 8.2e3, r4 = 100.0e3, fuzzPot = 1.0e3, volumePot = 500.0e3;
-    // The guitar: one single-coil pickup with its volume full up. Our assumption.
-    static constexpr double pickupOhms = 6.0e3, pickupHenries = 2.5;
+    // The guitar: a pickup's resistance, its volume full up, and no coil. Our assumption, picked by Tom's ear.
+    static constexpr double pickupOhms = 6.0e3;
+    // The Fuzz knob's law (ours): how many times the gain grows from Fuzz 0 to Fuzz 10 (the circuit's own figure:
+    // 29.5 dB at 1 kHz, a check).
+    static constexpr double fuzzSpread = 30.0;
     // The germanium junctions. MEASURED on a part of the pedal's type (the paper named in the guide, its Ebers-Moll
     // column): the forward and reverse emission coefficients, the reverse current gain and the thermal voltage.
     static constexpr double nForward = 1.168, nReverse = 1.171, betaReverse = 4.568, thermal = 0.0255;
@@ -67,7 +79,8 @@ public:
     struct Rest { double base1 = 0.0, collector1 = 0.0, collector2 = 0.0, emitter2 = 0.0; };
     static Rest restingVolts();
     /** The true analog answer of the whole pedal to a sound too small to bend: what comes out of the Volume pot for
-        one volt from the pickup, at one frequency (fuzz and volume 0 to 1). */
+        one volt from the guitar, at one frequency (volume the knob, 0 to 1; fuzz the POT'S WIPER, 0 to 1, which is
+        fuzzTaper of the knob). */
     static std::complex<double> analogResponse (double hz, double fuzz, double volume);
     /** The same from the pedal's own input socket, with the guitar left out of it (what a bench test measures). */
     static std::complex<double> socketResponse (double hz, double fuzz, double volume);
@@ -75,6 +88,8 @@ public:
     static double inputOhms (double hz, double fuzz);
     /** How far the Volume pot's wiper is up its track's resistance (0 to 1) with the knob at 0 to 1. */
     static double volumeTaper (double knob) noexcept;
+    /** How far the Fuzz pot's wiper is up its track (0 to 1) with the knob at 0 to 1: our law, see above. */
+    static double fuzzTaper (double knob) noexcept;
 
 private:
     void onPrepare (double rate, int maxBlock) override;
@@ -82,18 +97,19 @@ private:
     void processChunk (float* const* ch, int numCh, int n) noexcept override;
     void update();
 
-    static constexpr int nodes = 9, states = 4, ports = 4;
+    static constexpr int nodes = 8, states = 3, ports = 4;
 
     int pFuzz, pVolume;
     Oversampler os;
 
     // The linear circuit worked down (update()): the junction voltages, each state's voltage and the output, from
-    // what the states hold, the guitar, the supply and the transistors' currents.
+    // what the states hold, the guitar, the supply and the transistors' currents. (A Row has four places; the three
+    // capacitors use the first three of a "FromState" row.)
     using Row = std::array<double, ports>;
     std::array<Row, ports> portFromState {}, portFromCurrent {};
     Row portFromIn {}, portFromSupply {};
     std::array<Row, states> stateFromState {}, stateFromCurrent {};
-    std::array<double, states> stateFromIn {}, stateFromSupply {}, g {}, sign {};
+    std::array<double, states> stateFromIn {}, stateFromSupply {}, g {};
     Row outFromState {}, outFromCurrent {};
     double outFromIn = 0.0, outFromSupply = 0.0;
     double volume = 0.0;

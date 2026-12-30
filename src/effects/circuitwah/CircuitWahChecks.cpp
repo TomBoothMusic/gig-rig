@@ -1,5 +1,6 @@
 #include "CircuitWah.h"
 #include "../EffectChecks.h"
+#include "../chordbass/RealTake.h"
 
 #include <cmath>
 #include <complex>
@@ -49,6 +50,7 @@ void circuitWahChecks (const Check& check)
                 const auto parts = CircuitWah::partsFor (model, q, range);
                 CircuitWah fx;
                 fx.setParam ("model", (float) model);
+                fx.setParam ("level", (float) -CircuitWah::evenDb (model));         // the circuit's own volts
                 fx.setParam ("q", (float) q);
                 fx.setParam ("range", (float) range);
                 fx.prepare (rate, 64);
@@ -148,6 +150,7 @@ void circuitWahChecks (const Check& check)
         // And through the effect itself: Gear toward the toe lifts the heel's note; Toe Stop short of the end lowers the toe's.
         constexpr double rate = 96000.0;
         CircuitWah fx;
+        fx.setParam ("model", 0.0f);
         fx.prepare (rate, 64);
         const auto loudest = [&] (double from, double to)
         {
@@ -177,6 +180,8 @@ void circuitWahChecks (const Check& check)
     {
         constexpr double rate = 96000.0;
         CircuitWah fx;
+        fx.setParam ("model", 0.0f);
+        fx.setParam ("level", (float) -CircuitWah::evenDb (0));                    // the circuit's own volts
         fx.setParam ("pedal", 40.0f);
         fx.prepare (rate, 64);
         const double wiper = wiperAt (0.4, 0.0, 1.0, 0.0, 0.15);
@@ -204,6 +209,7 @@ void circuitWahChecks (const Check& check)
     {
         constexpr double rate = 96000.0;
         CircuitWah fx;
+        fx.setParam ("model", 0.0f);
         fx.setParam ("glide", 400.0f);
         fx.prepare (rate, 64);
         fx.setParam ("pedal", 100.0f);
@@ -259,6 +265,38 @@ void circuitWahChecks (const Check& check)
         const float jumped = steepest (y, (size_t) (0.2 * rate));
         check (jumped <= held * 1.1f, "circuitwah: Range jumped between its ends under a 220 Hz note makes no click (steepest "
                                       + num (jumped, 4) + ", the peak held on the note " + num (held, 4) + ")");
+    }
+    // 7. Level 0 is as loud as the pedal switched off (Tom, 30 Dec 2026: "keep it even"), on his own guitar with the foot
+    //    sweeping heel to toe and back every 4 seconds, for each model.
+    {
+        namespace take = chordbass::take;
+        constexpr double rate = 96000.0;
+        const int up = (int) std::lround (rate / take::rate);
+        std::vector<float> dry ((size_t) take::count * (size_t) up);
+        for (int i = 0; i < take::count; ++i)
+        {
+            const double a = take::samples[i], b = take::samples[std::min (i + 1, take::count - 1)];
+            for (int j = 0; j < up; ++j)
+                dry[(size_t) i * (size_t) up + (size_t) j] = (float) ((a + (b - a) * j / up) / (32768.0 * take::gain));
+        }
+        const size_t from = (size_t) (take::restSeconds * rate);
+        for (int model = 0; model < (int) circuitwah::numModels; ++model)
+        {
+            CircuitWah fx;
+            fx.setParam ("model", (float) model);
+            fx.prepare (rate, 64);
+            auto y = dry;
+            for (size_t at = 0; at < y.size(); at += 64)
+            {
+                fx.setParam ("pedal", (float) (50.0 - 50.0 * std::cos (2.0 * pi * std::fmod ((double) at / rate, 4.0) / 4.0)));
+                float* one[] = { y.data() + at };
+                fx.process (one, 1, (int) std::min<size_t> (64, y.size() - at));
+            }
+            const double db = 20.0 * std::log10 (rms (y, from) / rms (dry, from));
+            // Matched by how loud it sounds (evenDb), which by plain level is about 4 dB over dry.
+            check (db > 2.5 && db < 6.0, std::string ("circuitwah: ") + modelNames[model] + " at Level 0, swept on Tom's own guitar, comes out "
+                                        + num (db) + " dB by plain level against the pedal switched off (2.5 to 6: as loud to the ear)");
+        }
     }
 }
 

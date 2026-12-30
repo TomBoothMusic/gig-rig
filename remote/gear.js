@@ -808,6 +808,8 @@ const DOWNFROM = (top) => ({ dots: true, taper: [[top - 50, 0], [top - 48, 1 / 8
                              marks: ['\u221e', '48', '36', '30', '24', '18', '12', '6', '0'].map ((t, i) => ({ f: i / 8, t })) });
 const GAUGE = (id, words, marks) => ({ gauge: id, words, marks });
 const X = (cls, text) => ({ deco: cls, text });
+// The vibe console's knob scale as printed round its two knobs: MIN., the odd figures, MAX.
+const UVMARKS = [{ f: 0, t: 'MIN.' }, { f: 0.1, t: '1' }, { f: 0.3, t: '3' }, { f: 0.5, t: '5' }, { f: 0.7, t: '7' }, { f: 0.9, t: '9' }, { f: 1, t: 'MAX.' }];
 const TITLE = { title: true }, LED = { led: true }, REEL = { reel: true };
 const NAME = { title: true, part: 'name' }, BRAND = { title: true, part: 'brand' };   // the name and the maker's line, when the gear prints them apart
 // The steel plate's figures as its panel prints them: a decimal comma, "2 kHz", "0 dB".
@@ -1216,18 +1218,28 @@ const FACES =
           lay: [[K ('level', 'L', 'Level'), BOX ('low', K ('tone', 'M', 'Tone')), K ('gain', 'L', 'Gain')]] },
     klon: { kind: 'stomp', cls: 'f-klon', knob: 'oxblood', title: 'OVERDRIVE', sub: 'professional', foot: 'metal', under: true, m: { k: 'wide' },
             lay: [[K ('gain', 'L', 'Gain'), K ('treble', 'L', 'Treble'), K ('output', 'L', 'Output')], [X ('horseman')]] },
-    // The gold overdrive worked out from its circuit (29 Dec 2026): the same box as the first copy.
-    horseman: { kind: 'stomp', cls: 'f-klon', knob: 'oxblood', title: 'OVERDRIVE', sub: 'professional', foot: 'metal', under: true, m: { k: 'wide' },
+    // The gold overdrive worked out from its circuit (29 Dec 2026), its lid laid out as the real one's (30 Dec 2026, measured from a
+    // photo squared up): three knobs with no scale, the names under them, the lamp left of the first, the figure lower left, the
+    // switch and the name lower right. The figure is Tom's own picture when his Gear logos folder has "<name> art.svg" (see GR.gearLogo).
+    horseman: { kind: 'stomp', cls: 'f-klon f-horselid', knob: 'oxblood', title: 'OVERDRIVE', sub: 'professional', foot: 'metal', under: true, m: { k: 'wide' },
             lay: [[K ('gain', 'L', 'Gain'), K ('treble', 'L', 'Treble'), K ('output', 'L', 'Output')], [X ('horseman')]] },
-    ts: { kind: 'stomp', cls: 'f-ts', knob: 'flat', title: 'OVERDRIVE', sub: 'screamer', foot: 'square', under: true, m: { k: 'ts', n: ['drive', 'tone', 'level'] },
-          lay: [[LED], [K ('drive', 'L', 'Overdrive'), BOX ('low', K ('tone', 'M', 'Tone')), K ('level', 'L', 'Level')]],
+    // Since 30 Dec 2026 laid out as the real box, measured from a photo (a tall box, 911 by 1501): the lamp at the top, Overdrive
+    // and Level in the top corners with their names under them, Tone lower in the middle with its name over it, white dots round
+    // the knobs and no figures, the white frame with OUTPUT and INPUT standing in its sides, the jacks out of the sides.
+    ts: { kind: 'stomp', cls: 'f-ts f-tstall', knob: 'flat', title: 'OVERDRIVE', sub: 'screamer', foot: 'square', under: true, m: { k: 'ts', n: ['drive', 'tone', 'level'] },
+          lay: [[LED], [K ('drive', 'L', 'Overdrive'), BOX ('low', K ('tone', 'M', 'Tone')), K ('level', 'L', 'Level')],
+                [X ('tsio out', 'Output'), X ('tsio in', 'Input'), X ('tsjack l'), X ('tsjack r'), X ('tsstep')]],
           add: [K ('low', 'M', 'Low'), K ('circuit', 'M', 'Circuit', { w: 'bat' })] },
     fuzz: { kind: 'round', cls: 'f-fuzz', knob: 'black', title: 'Fuzz', foot: 'metal', under: true, brandLast: true, nameArt: 'arc', m: { k: 'round', n: ['volume', 'fuzz'] },
             lay: [[K ('volume', 'L', 'Volume'), COL (NAME), K ('fuzz', 'L', 'Fuzz')]],
             add: [K ('tone', 'M', 'Tone'), K ('bias', 'M', 'Bias')] },
     // The round fuzz worked out from its circuit (30 Dec 2026): the same round pedal, and nothing under it: the original has two knobs.
-    facefuzz: { kind: 'round', cls: 'f-fuzz', knob: 'black', title: 'Fuzz', foot: 'metal', under: true, brandLast: true, nameArt: 'arc', m: { k: 'round', n: ['volume', 'fuzz'] },
-            lay: [[K ('volume', 'L', 'Volume'), COL (NAME), K ('fuzz', 'L', 'Fuzz')]] },
+    // Since 30 Dec 2026 drawn as the 1966 original (Tom: "most nostalgic"): the IN and OUT hump at the top, the dull hammered red,
+    // the two knurled knobs as eyes with their names arched under them, the hand-lettered name rising between them, and the cream
+    // plate in the ribbed mouth with the maker's words joined by dashes and "England", as the plate reads.
+    facefuzz: { kind: 'round', cls: 'f-fuzz f-face66', knob: 'black', title: 'Fuzz', foot: 'metal', under: true, brandLast: true, nameArt: 'rise', m: { k: 'round', n: ['volume', 'fuzz'] },
+            plate: (b) => b.trim().toUpperCase().split (/\s+/).concat (['ENGLAND']).join ('-'),
+            lay: [[X ('ffio')], [K ('volume', 'L', 'Volume'), COL (NAME), K ('fuzz', 'L', 'Fuzz')]] },
     boost: { kind: 'stomp', cls: 'f-boost', knob: 'cream', title: 'boost', sub: 'clean', foot: 'metal', brandLast: true, m: { k: 'box', n: ['boost', 'bright'] },
              lay: [[K ('boost', 'L', 'Gain'), K ('bright', 'L', 'Treble')], [LED], [NAME]] },
     bass9: { kind: 'stomp', cls: 'f-bass9', knob: 'flat', title: 'BASS MACHINE', sub: '', foot: 'metal', under: true, brandLast: true, m: { k: 'box', n: ['tracking', 'levelDb', 'subMix', 'tone'] },
@@ -1263,10 +1275,18 @@ const FACES =
                add: [K ('mix', 'M', 'Mix')] },
     univibe: { kind: 'stomp', cls: 'f-vibe', knob: 'chicken', title: 'Vibe', foot: 'none', m: { k: 'box', n: ['level', 'intensity'] },
                lay: [[TITLE], [K ('level', 'M', 'Volume'), K ('mode', 'S', '', { w: 'bat', ends: ['Chorus', 'Vibrato'] }), K ('intensity', 'M', 'Intensity'), K ('speed', 'M', 'Speed'), PWR ('bat')]] },
-    // The photocell vibe from its circuit: the same black box; Volume and Intensity are the unit's two knobs, the switch
-    // its Chorus / Vibrato, and Speed (on the real one a foot pedal on a lead) sits beside them.
-    lampvibe: { kind: 'stomp', cls: 'f-vibe', knob: 'chicken', title: 'Vibe', foot: 'none', m: { k: 'box', n: ['volume', 'intensity'] },
-                lay: [[TITLE], [K ('volume', 'M', 'Volume'), K ('mode', 'S', '', { w: 'bat', ends: ['Chorus', 'Vibrato'] }), K ('intensity', 'M', 'Intensity'), K ('speed', 'M', 'Speed'), PWR ('bat')]] },
+    // The photocell vibe from its circuit, drawn as the 1969 console (30 Dec 2026, measured from a photo of the real one, 400 x 237):
+    // the grey hammered box with a screw in each corner, the black panel with its white line, the name in white script; Volume, the
+    // red and white Chorus / Vibrato rocker between its two screws, Intensity, the fuse holder and the red pilot lamp across the
+    // top; the two INSTRUMENTS sockets, OUTPUT, the FOOT CONTROL socket and POWER SW across the bottom. Speed is on the real
+    // one's foot pedal, so it sits on the plain strip under the face.
+    lampvibe: { kind: 'stomp', cls: 'f-vibe f-uvibe', knob: 'chicken', title: 'Vibe', foot: 'none', m: { k: 'box', n: ['volume', 'intensity'] },
+                lay: [[TITLE],
+                      [K ('volume', 'M', 'Volume', { marks: UVMARKS }), K ('mode', 'S', '', { w: 'btns' }), K ('intensity', 'M', 'Intensity', { marks: UVMARKS }), PWR ('bat')],
+                      [X ('uvpanel'), X ('uvscrew a'), X ('uvscrew b'), X ('uvscrew c'), X ('uvscrew d'), X ('uvsw l'), X ('uvsw r'), X ('uvt chorus', 'Chorus'), X ('uvt vibrato', 'Vibrato'),
+                       X ('uvfuse'), X ('uvjack i1'), X ('uvjack i2'), X ('uvt instr', 'Instruments'), X ('uvjack out'), X ('uvt output', 'Output'),
+                       X ('uvfoot'), X ('uvt foot', 'Foot Control'), X ('uvjack small')]],
+                add: [K ('speed', 'M', 'Speed')] },
     // ---- time
     analogdelay: { kind: 'stomp', cls: 'f-carbon', knob: 'black', title: 'analog delay', sub: 'deluxe', foot: 'metal', lamp: 'blue', wide: true, under: true, m: { k: 'box', n: ['mix', 'feedback', 'time', 'tone', 'mod'] },
                    lay: [[K ('mix', 'L', 'Mix'), K ('feedback', 'L', 'Regen'), K ('time', 'L', 'Delay'), K ('tone', 'L', 'Tone'), K ('mod', 'L', 'Mod'), K ('width', 'M', 'Width')]] },
@@ -1331,10 +1351,15 @@ const FACES =
               lay: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [BOX ('modes', X ('leds'), K ('mode', 'M', 'Mode', { w: 'rot', short: (c) => c }), X ('leds'))], [K ('glide', 'S', 'Glide'), K ('mix', 'S', 'Mix')]] },
     // The wah worked out from its circuit (30 Dec 2026): the same black rocker with which pedal it is on a switch. The real one has
     // no knobs: its two parts a player changes (Q, Range), the foot's feel (Heel Stop, Toe Stop, Gear, Taper), Glide and Level are on the strip.
-    circuitwah: { kind: 'rocker', cls: 'f-wah', knob: 'black', title: 'WAH', sub: 'from the circuit', m: { k: 'rocker' },
-                  lay: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })], [K ('model', 'M', 'Model', { w: 'rot', short: (c) => c })]],
-                  add: [K ('q', 'S', 'Q'), K ('range', 'S', 'Range'), K ('heelstop', 'S', 'Heel Stop'), K ('toestop', 'S', 'Toe Stop'), K ('gear', 'S', 'Gear'), K ('taper', 'S', 'Taper'),
-                        K ('glide', 'S', 'Glide'), K ('level', 'S', 'Level')] },
+    // Since 30 Dec 2026 (Tom: "an exact match") the face is the pedal the Model setting copies, seen from above as the foot sees it
+    // (`faceOf` picks it): Classic the all-black pedal of today, its maker's plate on the toe end of the base (drawn folded up in
+    // front of the toe); Sixties the 1967 pedal, brown crinkle base, chrome treadle frame, brown ribbed rubber and the maker's word
+    // in chrome letters along the middle. Model is on the strip with the rest: the real pedals have no knobs.
+    circuitwah: { kind: 'wahtop', cls: 'f-wahtop f-wahnow', knob: 'black', title: 'WAH', sub: 'from the circuit', m: { k: 'rocker' },
+                  lay: [[K ('pedal', 'L', 'Toe', { w: 'treadle' })]],
+                  add: [K ('model', 'M', 'Model', { w: 'btns' }), K ('q', 'S', 'Q'), K ('range', 'S', 'Range'), K ('heelstop', 'S', 'Heel Stop'), K ('toestop', 'S', 'Toe Stop'),
+                        K ('gear', 'S', 'Gear'), K ('taper', 'S', 'Taper'), K ('glide', 'S', 'Glide'), K ('level', 'S', 'Level')] },
+    'circuitwah.sixties': null,     // filled in below: the Classic's face with the 1967 pedal's finish and its word on the treadle
     // Split and Join (27 Dec 2026): a plain grey utility box each, as a blender or A/B box is (no one unit behind them). Join's Blend
     // knob reads from the DI side (left) to the amp side (right).
     split: { kind: 'stomp', cls: 'f-blend', knob: 'black', title: 'SPLIT', sub: 'DI side from here', foot: 'metal', m: { k: 'box', n: [] }, lay: [[TITLE], [LED]] },
@@ -1352,6 +1377,7 @@ GR.gearKnob = knob;     // the same knob for a page outside a face (a channel's 
 
 /** The name Tom's own file gives this type of effect (the state's "gearNames"), or null: { id, name, sub, brand }.
     Nothing in the repository holds a maker's name; the rig reads them from Documents/GigRig/Gear names.txt. */
+FACES['circuitwah.sixties'] = Object.assign ({}, FACES.circuitwah, { cls: 'f-wahtop f-wah67', treadWord: true });
 GR.gearName = (type) => (window.GIGRIG_GEAR_NAMES || ((GR.state || {}).gearNames) || []).find ((x) => x.id === type) || null;
 // (GIGRIG_GEAR_NAMES: a demo page Tom builds for himself can carry his file's names, tools/remote_demo.py.)
 
@@ -1428,11 +1454,15 @@ const msBar = (key, block) =>
     }));
 };
 
+/** The circuit wah set to Sixties (choice 1 of its Model). */
+const wahSixties = (block) => Math.round ((block.v || {}).model || 0) === 1;
+
 /** The face a block is drawn with: its type's, or for the amp the look of the capture it plays. */
 const faceOf = (block, key) =>
 {
     if (block.type === 'sat') return satFace (block, key);
     if (block.type === 'mseq') return msFace (block, key);
+    if (block.type === 'circuitwah') return FACES[wahSixties (block) ? 'circuitwah.sixties' : 'circuitwah'];
     if (block.type !== 'amp') return FACES[block.type];
     const look = ampCapture (block).look;
     if (look === 'fourchannel' && /\bod ?2\b/i.test ((block.t || {}).model || '')) return FACES['amp.fourchannel2'];
@@ -1446,6 +1476,7 @@ GR.vuAngle = vuAngle;
     takes the amp's line (the combo's name on a bass head would be wrong). */
 GR.gearNameOf = (block) =>
 {
+    if (block.type === 'circuitwah' && ! wahSixties (block)) return GR.gearName ('wah');   // Classic is the same pedal as the first wah: its line
     if (block.type !== 'amp') return GR.gearName (block.type);
     const c = ampCapture (block);
     return c.own || (c.look === 'combo' ? GR.gearName ('amp') : null);
@@ -1499,11 +1530,20 @@ const gauge = (words, marks) =>
 };
 
 /** A name bent over a curve, as a round pedal prints it between its two knobs. */
-const arcName = (text, key) =>
+const arcName = (text, key, d) =>
 {
-    const id = 'ga' + String (key).replace (/[^a-z0-9]/gi, '');
+    const id = 'ga' + String (key).replace (/[^a-z0-9]/gi, '') + (d ? 'r' : '');
     const t = svg ('text', { 'text-anchor': 'middle', class: 'gf-arc-text' }, Object.assign (svg ('textPath', { href: '#' + id, startOffset: '50%' }), { textContent: text.toUpperCase() }));
-    return svg ('svg', { viewBox: '0 0 220 78', 'aria-hidden': 'true' }, svg ('path', { id, d: 'M10 74 Q110 2 210 74', fill: 'none' }), t);
+    return svg ('svg', { viewBox: '0 0 220 78', 'aria-hidden': 'true' }, svg ('path', { id, d: d || 'M10 74 Q110 2 210 74', fill: 'none' }), t);
+};
+// The 1966 round fuzz's name: hand-lettered, rising gently from left to right between the knobs (its line measured from a photo).
+const RISE = 'M6 66 Q100 40 214 36';
+// The words on the round fuzz's cream plate, bent down along the plate's smile.
+const plateName = (text, key) =>
+{
+    const id = 'gp' + String (key).replace (/[^a-z0-9]/gi, '');
+    return svg ('svg', { viewBox: '0 0 300 40', 'aria-hidden': 'true' }, svg ('path', { id, d: 'M14 10 Q150 40 286 10', fill: 'none' }),
+        svg ('text', { 'text-anchor': 'middle', class: 'gf-plate-text' }, Object.assign (svg ('textPath', { href: '#' + id, startOffset: '50%' }), { textContent: text })));
 };
 
 // Straight-sided letters on a 4 by 6 grid, for a name drawn hollow and uneven the way one pitch pedal letters its own.
@@ -1602,7 +1642,7 @@ const buildFace = (key, block, o, type, f) =>
     };
 
     // The name as the gear letters it: 'arc' bends it over a curve, 'angular' draws it in hollow straight-sided letters.
-    const nameEl = () => f.nameArt === 'arc' ? h ('b', { class: 'gf-art', 'aria-label': W.title }, arcName (W.title, key))
+    const nameEl = () => f.nameArt === 'arc' || f.nameArt === 'rise' ? h ('b', { class: 'gf-art', 'aria-label': W.title }, arcName (W.title, key, f.nameArt === 'rise' ? RISE : null))
                        : f.nameArt === 'angular' ? h ('b', { class: 'gf-art', 'aria-label': W.title }, angularName (W.title))
                        : f.kind === 'compact' && W.title.trim().split (/\s+/).length === 2      // a compact pedal steps a two-word name down to the right, as the box prints it
                            ? h ('b', { class: 'gf-two', 'aria-label': W.title }, W.title.trim().split (/\s+/).map ((w) => h ('span', { text: w })))
@@ -1692,9 +1732,14 @@ const buildFace = (key, block, o, type, f) =>
         if (n.deco === 'mhpush') return h ('div', { class: 'gx-mhpush', 'aria-hidden': 'true' }, h ('span', { text: n.text || '' }), h ('i'));
         if (n.deco.indexOf ('mhbtn') === 0) return h ('div', { class: 'gx-' + n.deco, 'aria-hidden': 'true' }, h ('i'), h ('span', { text: n.text || '' }));
         if (n.deco === 'mht') return h ('div', { class: 'gx-mht' }, h ('span', { text: (n.text || '').replace (' (', '\n(') }));
+        if (n.deco === 'ffio') return h ('div', { class: 'gx-ffio', 'aria-hidden': 'true' }, h ('span', { text: 'In' }), h ('span', { text: 'Out' }));     // the round fuzz's jack hump
         if (n.deco === 'tbjack') return h ('i', { class: 'gx-tbjack', 'aria-hidden': 'true' });
         if (n.deco === 'valve') return h ('div', { class: 'gf-valve' + (on ? ' lit' : '') }, h ('i'));
-        if (n.deco === 'horseman') return h ('div', { class: 'gx gx-horseman', 'aria-hidden': 'true' }, horseman());
+        if (n.deco === 'horseman')     // Tom's own picture of the lid's figure ("<name> art.svg" in his Gear logos folder), else our made-up one
+        {
+            const art = W.own && W.title ? GR.gearLogo (W.title + ' art', 'gf-lidart') : null;
+            return h ('div', { class: 'gx gx-horseman' + (art ? ' has-art' : ''), 'aria-hidden': 'true' }, art || horseman());
+        }
         if (n.deco === 'dlxover')      // the pedal's OverLoad lamp, lit by the effect's own meter
         {
             const el = h ('div', { class: 'gx gx-dlxover', text: n.text || '' }), fx = /^fx(\d+)\.(\d+)/.exec (key), mfx = /^mfx(\d+)\./.exec (key);
@@ -1777,6 +1822,30 @@ const buildFace = (key, block, o, type, f) =>
                 h ('button', { class: 'gf-toeswitch' + (on ? ' on' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', onclick: setOn }, on ? 'On' : 'Off'),
                 foot));
     }
+    else if (f.kind === 'wahtop')
+    {
+        // The whole pedal from above: the base round the treadle, the toe at the top. The toe end of the base is drawn folded up in
+        // front of the toe so its plate shows; the on switch is under the toe on the real pedal, so here it is a plain button below.
+        const plate = f.treadWord ? null : h ('div', { class: 'gf-wtoe' }, h ('span', { class: 'gf-wplate' + (GR.gearLogo (W.title) ? ' has-logo' : '') }, GR.gearLogo (W.title) || W.title));
+        face = h ('div', { class: 'gf gf-wahtop ' + f.cls + state },
+            h ('div', { class: 'gf-wbase' }, plate, h ('i', { class: 'gf-wscrew l' }), h ('i', { class: 'gf-wscrew r' }), rowEls[0]),
+            h ('div', { class: 'gf-wunder' }, lamp(),
+                h ('button', { class: 'gf-toeswitch' + (on ? ' on' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', onclick: setOn }, on ? 'On' : 'Off'), foot));
+        if (f.treadWord)
+        {
+            // The 1967 treadle as it is from above (two photos straightened to a top view, 30 Dec 2026): the word is not along the
+            // pedal but stacked down it, each letter upright to the player, the first letter at the toe; a smooth panel round it,
+            // the ribs running toe to heel, and the jacks' words stacked the same way on two strips beside it (the output's side
+            // on the left). The word is Tom's own picture when his Gear logos folder has "<name> art.svg" (as the gold overdrive's
+            // figure), else the letters in a wide serif face.
+            const grip = face.querySelector ('.gtr-grip'), word = W.brand || W.title;
+            const art = W.own && W.title ? GR.gearLogo (W.title + ' art', 'gtr-art') : null;
+            if (art) art.setAttribute ('preserveAspectRatio', 'none');     // the picture fills the letters' own box, measured on the 1967 photo
+            const stack = (text, cls) => h ('span', { class: cls }, Array.from (String (text).toUpperCase()).filter ((c) => c.trim()).map ((c) => h ('b', { text: c })));
+            if (grip) grip.append (stack ('Amplifier', 'gtr-side l'), stack ('Instrument', 'gtr-side r'),
+                                   h ('span', { class: 'gtr-word' + (art ? ' has-logo' : '') }, art || stack (word, 'gtr-letters')));
+        }
+    }
     else if (f.kind === 'compact')
     {
         // A compact pedal in its two steps, as the real box has them (Tom, 6 Dec 2026): the narrower deck with the lamp and the
@@ -1798,7 +1867,7 @@ const buildFace = (key, block, o, type, f) =>
             placed.led || f.foot === 'none' ? null : h ('div', { class: 'gf-top' }, lamp()),
             h ('div', { class: 'gf-rows' }, rowEls),
             f.foot === 'none' ? null : h ('div', { class: 'gf-base' }, placed.title ? null : words(), f.foot === 'square' ? sw ('gf-sq', h ('i')) : sw ('gf-fsw', h ('i'))),
-            f.brandLast && W.brand ? h ('div', { class: 'gf-brandline', text: W.brand }) : null,
+            f.brandLast && W.brand ? (f.plate ? h ('div', { class: 'gf-brandline plate', 'aria-label': W.brand }, plateName (f.plate (W.brand), key)) : h ('div', { class: 'gf-brandline', text: W.brand })) : null,
             foot);
     }
 
