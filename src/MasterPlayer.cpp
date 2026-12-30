@@ -314,6 +314,11 @@ juce::String MasterPlayer::startMaster (int chainDelay)
     auto file = where.getChildFile (juce::String (masterPrefix) + stamp + (hasSection() ? " (" + juce::String (from, 0) + " to " + juce::String (to, 0) + " s)" : juce::String()) + ".wav");
     file = file.getNonexistentSibling (false);
 
+    // Written under a name that says so, and given its own name only when it is finished (closeMaster): a master cut
+    // short by a crash is never taken for a finished one, by the Drive upload or anyone (Tom, 30 Dec 2026).
+    finalFile = file;
+    file = file.getSiblingFile (file.getFileNameWithoutExtension() + juce::String (beingWritten) + ".wav").getNonexistentSibling (false);
+
     std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
 
     if (stream == nullptr)
@@ -396,12 +401,13 @@ void MasterPlayer::closeMaster (bool cutShort)
 
     old.reset();        // writes out the rest and closes the file
 
-    if (cutShort && lastFile.existsAsFile())
+    if (lastFile.existsAsFile() && lastFile.getFileName().contains (beingWritten))
     {
-        const auto shorter = lastFile.getSiblingFile (lastFile.getFileNameWithoutExtension() + " (cut short).wav").getNonexistentSibling (false);
+        const auto done = cutShort ? finalFile.getSiblingFile (finalFile.getFileNameWithoutExtension() + " (cut short).wav").getNonexistentSibling (false)
+                                   : finalFile.getNonexistentSibling (false);
 
-        if (lastFile.moveFileTo (shorter))
-            lastFile = shorter;
+        if (lastFile.moveFileTo (done))
+            lastFile = done;
     }
 
     words = (cutShort ? "Stopped early: " : "Written: ") + lastFile.getFileName() + (masterLost.load() > 0 ? ". WARNING: the drive did not keep up, some sound is missing." : ".");

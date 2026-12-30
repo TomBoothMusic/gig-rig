@@ -12,7 +12,7 @@ looks by itself every ten minutes.
 
 - **Goes up:** each finished master (`Master <time>.wav`) and each client copy (the MP3 or CD-quality WAV made by
   **4 Client copy**).
-- **Never goes up:** the raw tracks, stems, the recording mix, a master that was cut short, or anything else on the rig.
+- **Never goes up:** the raw tracks, stems, the recording mix, a master that was cut short or that a crash left half written (its name says "(being written)"), or anything else on the rig.
   A night's multitracks are around 41 GB, which is why they stay on the rig and go to USB as before.
 
 ## When it uploads

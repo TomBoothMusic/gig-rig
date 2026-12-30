@@ -158,6 +158,11 @@ echo "Brown Eyed Girl - 2026-12-29.mp3 = 2026-12-30 09:00" >> "$R/Uploaded to Dr
 "$S" run > /dev/null
 check "a name ending another one's sent is still sent" "[ -f '$D/Girl - 2026-12-29.mp3' ]"
 
+# A master a crash left half written keeps "(being written)" in its name and never goes up.
+echo d > "$R/Master 2026-12-30 18-00-00 (being written).wav"
+"$S" run > /dev/null
+check "a master left half written by a crash is never sent" "[ ! -f '$D/Master 2026-12-30 18-00-00 (being written).wav' ]"
+
 # One file Drive refuses never holds up the others.
 echo b > "$R/Master 2026-12-30 16-00-00.wav"; echo c > "$R/Master 2026-12-30 17-00-00.wav"
 PRETEND_REFUSE="16-00-00" "$S" run > /dev/null

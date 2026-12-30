@@ -132,6 +132,7 @@ private:
     {
         Data data;
         juce::int64 length = 0, anchor = 0;
+        juce::int64 soundsFrom = 0;     // a loop finished inside the section: silent before this place in each turn
         int target = 0;                 // a socket, or -1 for the bass chain
         bool section = false, leaving = false;
         float gain = 0.0f;              // sound thread
